@@ -1,10 +1,15 @@
+import type { ExperienceSourceRelation as SourceRelation } from '../../../supabase/functions/shared/experience-source-contract'
+
+export type ExperienceSourceRelation = SourceRelation & {
+  usedFileVersion?: true
+}
+
 export type {
   ExperienceSourceKind,
   ExperienceSourceMetadata,
   ExperienceSourceStatus,
   ExperienceSourceBlock,
   ExperienceSourceReference,
-  ExperienceSourceRelation,
   ExperienceSource,
   ExtractedExperienceFile,
   ExperienceSourceVersion,

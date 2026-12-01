@@ -4,7 +4,7 @@ import { useCallback } from 'react'
 import { toast } from 'sonner'
 import { recordAssistantRunCompaction } from '../../runtime/assistant-run'
 import { resolveActiveResumeId } from '@/lib/ai/active-resume'
-import { freezeSourceScope, peekSourceScope } from '../../store/source-scope'
+import { resolveSubmissionScope } from '../../store/source-scope'
 import {
   assistantRunner as runner,
   executeAssistantRun,
@@ -42,17 +42,17 @@ export function useCompaction(drainQueue: ReturnType<typeof useQueueDrain>) {
     )
       return false
 
-    const explicitSources = freezeSourceScope([], state.composerReferences)
-
-    const sources = explicitSources.length
-      ? explicitSources
-      : (state.composerLibrarySources ??
-        peekSourceScope({
-          ownerId,
-          conversationId,
-          resumeId: targetResumeId,
-          scopeRevision: state.sourceScopeRevision,
-        }))
+    const sources = resolveSubmissionScope(
+      {
+        ownerId,
+        conversationId,
+        resumeId: targetResumeId,
+        scopeRevision: state.sourceScopeRevision,
+      },
+      state.composerReferences,
+      state.composerLibrarySources,
+      state.messages,
+    )
 
     if (!sources) return false
 

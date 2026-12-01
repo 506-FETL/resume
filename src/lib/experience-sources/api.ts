@@ -238,9 +238,13 @@ export function searchExperienceSources(options: {
   query: string
   sourceIds: string[]
   references?: Pick<ExperienceSourceReference, 'sourceId' | 'versionId'>[]
+  searchFilesByName?: true
   limit?: number
   signal?: AbortSignal
-}): Promise<{ matches: ExperienceSearchMatch[] }> {
+}): Promise<{
+  matches: ExperienceSearchMatch[]
+  fileCandidates?: ExperienceSourceReference[]
+}> {
   const { signal, ...input } = options
 
   return request({ action: 'search', ...input }, { signal })

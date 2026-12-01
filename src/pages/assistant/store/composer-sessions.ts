@@ -36,6 +36,7 @@ const sourceRelationSchema = z.object({
   name: z.string(),
   currentVersionId: z.string().uuid().nullable(),
   updatedAt: z.string(),
+  usedFileVersion: z.literal(true).optional(),
 })
 
 const pendingMessageSchema = z.object({

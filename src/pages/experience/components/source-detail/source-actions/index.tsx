@@ -125,7 +125,7 @@ export function SourceActions({
   return (
     <>
       <div className='flex flex-wrap items-center gap-2'>
-        {detail.version.blockCount > 0 && (
+        {(detail.version.fileName || detail.version.blockCount > 0) && (
           <Button
             disabled={source.status !== 'ready'}
             onClick={() => {

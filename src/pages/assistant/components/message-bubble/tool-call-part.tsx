@@ -64,7 +64,15 @@ const ToolCallRow = memo(function ToolCallRow({
   const meta = TOOL_CANVAS_META[call.toolName]
 
   const label =
-    getSkillToolLabel(call.toolName, call.args) ?? meta?.label ?? call.toolName
+    call.toolName === 'read_experience_source' &&
+    call.result &&
+    typeof call.result === 'object' &&
+    'mode' in call.result &&
+    call.result.mode === 'file'
+      ? '准备资料原件'
+      : (getSkillToolLabel(call.toolName, call.args) ??
+        meta?.label ??
+        call.toolName)
 
   const stat = statOf(call)
   const targetTab = meta?.targetTab

@@ -20,6 +20,9 @@
     "@automerge/automerge-repo": "^2.4.0",
     "@automerge/automerge-repo-storage-indexeddb": "^2.4.0",
     "@base-ui/react": "^1.7.0",
+    "@deepseek-ai/libreoffice-kit": "0.2.4",
+    "@deepseek-ai/libreoffice-kit-wasm": "0.2.4",
+    "@expo-google-fonts/noto-sans-sc": "0.4.4",
     "@floating-ui/react": "^0.27.16",
     "@fontsource-variable/arimo": "5.2.8",
     "@fontsource-variable/inter": "^5.3.0",
@@ -101,6 +104,7 @@
     "motion": "^12.23.24",
     "next-themes": "^0.4.6",
     "openai": "^6.8.1",
+    "pdf-lib": "1.17.1",
     "pdfjs-dist": "^6.4.299",
     "perfect-cursors": "^1.0.5",
     "radix-ui": "^1.4.3",
@@ -169,7 +173,14 @@
   "pnpm": {
     "overrides": {
       "@tiptap/core": "3.22.3",
-      "@tiptap/pm": "3.22.3"
+      "@tiptap/pm": "3.22.3",
+      "@deepseek-ai/libreoffice-kit>koffi": "-",
+      "@deepseek-ai/libreoffice-kit>@deepseek-ai/libreoffice-kit-darwin-arm64": "-",
+      "@deepseek-ai/libreoffice-kit>@deepseek-ai/libreoffice-kit-darwin-x64": "-",
+      "@deepseek-ai/libreoffice-kit>@deepseek-ai/libreoffice-kit-linux-x64-glibc": "-",
+      "@deepseek-ai/libreoffice-kit>@deepseek-ai/libreoffice-kit-win32-arm64": "-",
+      "@deepseek-ai/libreoffice-kit>@deepseek-ai/libreoffice-kit-win32-x64": "-",
+      "@deepseek-ai/libreoffice-kit>@deepseek-ai/libreoffice-kit-linux-arm64-glibc": "-"
     }
   }
 }

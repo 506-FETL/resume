@@ -15,13 +15,20 @@ const sourceSchema = z.object({
   name: z.string(),
 })
 
-export type CitationEvidence = z.infer<typeof sourceSchema> & {
-  block: z.infer<typeof blockSchema>
-}
+const evidenceSchema = z.union([
+  sourceSchema.extend({ block: blockSchema }),
+  sourceSchema.extend({
+    file: z.literal(true),
+    page: z.number().int().positive().optional(),
+    sheet: z.string().min(1).optional(),
+  }),
+])
+
+export type CitationEvidence = z.infer<typeof evidenceSchema>
 
 export const citationEvidencePartSchema = z.object({
   type: z.literal('citation-evidence'),
-  sources: z.array(sourceSchema.extend({ block: blockSchema })),
+  sources: z.array(evidenceSchema),
 })
 
 export function collectCitationEvidence(
@@ -82,6 +89,15 @@ export function collectCitationEvidence(
 }
 
 export function citationLabel(evidence: CitationEvidence): string {
+  if ('file' in evidence)
+    return [
+      evidence.name,
+      evidence.sheet,
+      evidence.page && `第 ${evidence.page} 页`,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+
   const { name, block } = evidence
 
   const ordinal = /^(?:f1-)?b(\d{4,})$/.exec(block.id)?.[1]
@@ -130,7 +146,9 @@ export function resolveCitationEvidence(
   reference: {
     sourceId: string
     versionId: string
-    blockId: string
+    blockId?: string
+    page?: number
+    sheet?: string
     quote?: string
   },
   linkText: string,
@@ -139,10 +157,17 @@ export function resolveCitationEvidence(
     (item) =>
       item.sourceId === reference.sourceId &&
       item.versionId === reference.versionId &&
-      item.block.id === reference.blockId,
+      ('block' in item
+        ? item.block.id === reference.blockId &&
+          !reference.page &&
+          !reference.sheet
+        : !reference.blockId &&
+          item.page === reference.page &&
+          item.sheet === reference.sheet),
   )
 
   if (!source) return
+  if ('file' in source) return reference.quote ? undefined : source
 
   const quotes = [
     ...(reference.quote ? [reference.quote] : []),

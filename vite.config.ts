@@ -4,10 +4,40 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import remarkFrontmatter from 'remark-frontmatter'
 import remarkMdxFrontmatter from 'remark-mdx-frontmatter'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
+import type { Plugin, PreviewServer, ViteDevServer } from 'vite'
 import Pages from 'vite-plugin-pages'
 import wasm from 'vite-plugin-wasm'
 import { WORKSPACE_PATH } from './src/lib/workspace-path'
+
+function experienceFileView(): Plugin {
+  let env: Record<string, string>
+
+  const install = (server: ViteDevServer | PreviewServer) => {
+    server.middlewares.use(
+      '/api/experience-file-view',
+      async (req, res, next) => {
+        try {
+          const { handleExperienceFileView } =
+            await import('./server/experience-file-view/handler.mjs')
+
+          await handleExperienceFileView(req, res, env)
+        } catch (error) {
+          next(error)
+        }
+      },
+    )
+  }
+
+  return {
+    name: 'experience-file-view',
+    configResolved(config) {
+      env = loadEnv(config.mode, config.envDir)
+    },
+    configureServer: install,
+    configurePreviewServer: install,
+  }
+}
 
 export default defineConfig({
   // Vite 7 的依赖缓存哈希不包含 entries，隔离旧扫描范围留下的缓存。
@@ -18,6 +48,7 @@ export default defineConfig({
     },
   },
   plugins: [
+    experienceFileView(),
     wasm(),
     // MDX 会去掉 query 再匹配；Skill 文档必须保留 ?raw 的原始文本。
     {

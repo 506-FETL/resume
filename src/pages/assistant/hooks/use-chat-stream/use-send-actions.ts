@@ -7,7 +7,7 @@ import { createSkillReferences } from '@/lib/ai/skills/references'
 import { uniqueReferences } from '@/lib/ai/references'
 import type { AssistantSubmission } from '../../store/composer-slice'
 import { resolveActiveResumeId } from '@/lib/ai/active-resume'
-import { freezeSourceScope, peekSourceScope } from '../../store/source-scope'
+import { resolveSubmissionScope } from '../../store/source-scope'
 import { assistantRunner as runner } from '../../runtime/assistant-run'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils'
@@ -47,17 +47,18 @@ export function useSendActions(drainQueue: ReturnType<typeof useQueueDrain>) {
         if (!trimmed && !references.length) return false
 
         const targetResumeId = resolveActiveResumeId()
-        const explicitSources = freezeSourceScope([], references)
 
-        const scope = explicitSources.length
-          ? explicitSources
-          : (state.composerLibrarySources ??
-            peekSourceScope({
-              ownerId,
-              conversationId: state.activeConversationId,
-              resumeId: targetResumeId,
-              scopeRevision: state.sourceScopeRevision,
-            }))
+        const scope = resolveSubmissionScope(
+          {
+            ownerId,
+            conversationId: state.activeConversationId,
+            resumeId: targetResumeId,
+            scopeRevision: state.sourceScopeRevision,
+          },
+          references,
+          state.composerLibrarySources,
+          state.messages,
+        )
 
         if (!scope) {
           toast.error('资料范围尚未读取完成，请稍后再发送。')
@@ -76,7 +77,7 @@ export function useSendActions(drainQueue: ReturnType<typeof useQueueDrain>) {
           references,
           thinking: state.deepThinking,
           targetResumeId,
-          sources: freezeSourceScope(scope, references),
+          sources: structuredClone(scope),
           createdAt: new Date().toISOString(),
           ...(revising ? { proposalId: pending.id } : {}),
         }

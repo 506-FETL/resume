@@ -35,9 +35,9 @@ const ExperienceSourceReader = createDeferredComponent(
   '资料正文',
 )
 
-const ExperienceOriginalPreview = createDeferredComponent(
-  () => import('@/features/experience-sources/original-preview'),
-  '原件预览',
+const FileCitationView = createDeferredComponent(
+  () => import('@/features/experience-sources/file-citation-view'),
+  '文件原件',
 )
 
 export default function SourceViewer() {
@@ -110,22 +110,28 @@ export default function SourceViewer() {
   const body = (
     <>
       <div className='min-h-0 flex-1 overflow-y-auto overscroll-contain px-5'>
-        {version?.fileName && !source.blockId && (
-          <ExperienceOriginalPreview
-            key={version.id}
+        {!source.blockId ? (
+          <FileCitationView
+            key={JSON.stringify([
+              source.sourceId,
+              source.versionId,
+              source.page,
+              source.sheet,
+            ])}
+            {...source}
+            onLoaded={onLoaded}
+          />
+        ) : (
+          <ExperienceSourceReader
             sourceId={source.sourceId}
-            version={version}
+            versionId={source.versionId}
+            blockId={source.blockId}
+            onLoaded={onLoaded}
           />
         )}
-        <ExperienceSourceReader
-          sourceId={source.sourceId}
-          versionId={source.versionId}
-          blockId={source.blockId}
-          onLoaded={onLoaded}
-        />
       </div>
       <div className='flex shrink-0 justify-end gap-2 border-t p-3'>
-        {version && (
+        {version?.fileName && (
           <Button
             variant='outline'
             size='sm'
@@ -143,7 +149,7 @@ export default function SourceViewer() {
               setOpen(false)
 
               navigate(
-                `/experience?${new URLSearchParams({ sourceId: source.sourceId, versionId: source.versionId, ...(source.blockId ? { blockId: source.blockId } : {}) })}`,
+                `/experience?${new URLSearchParams({ sourceId: source.sourceId, versionId: source.versionId, ...(source.blockId ? { blockId: source.blockId } : {}), ...(source.page ? { page: String(source.page) } : {}), ...(source.sheet ? { sheet: source.sheet } : {}) })}`,
               )
             }}
           >

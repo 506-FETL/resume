@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { createDeferredComponent } from '@/components/deferred-content'
 import { Button } from '@/components/ui/button'
 import { LoadingStatus } from '@/components/loading-status'
@@ -35,6 +36,17 @@ export default function SourceDetail({
   const [original, setOriginal] = useState<Promise<Blob>>()
   const targetVersion = versionId ?? listSource?.currentVersionId ?? undefined
 
+  const query = new URLSearchParams(useLocation().search)
+
+  const sameVersion =
+    query.get('sourceId') === sourceId &&
+    query.get('versionId') === targetVersion
+
+  const number = sameVersion ? Number(query.get('page')) : 0
+  const page = Number.isSafeInteger(number) && number > 0 ? number : undefined
+  const sheet = sameVersion ? query.get('sheet') || undefined : undefined
+  const targetedView = !blockId && !!(page || sheet)
+
   const sourceKind =
     targetVersion === listSource?.currentVersionId
       ? listSource?.kind
@@ -61,6 +73,7 @@ export default function SourceDetail({
     if (
       targetVersion &&
       sourceKind &&
+      !targetedView &&
       sourceKind !== 'file' &&
       sourceKind !== 'paste'
     )
@@ -73,7 +86,8 @@ export default function SourceDetail({
         const kind =
           next.version.fileName && experiencePreviewKind(next.version.fileName)
 
-        if (kind && !prepared) preparePreview(next.version.id, kind)
+        if (kind && !prepared && !targetedView)
+          preparePreview(next.version.id, kind)
 
         setOriginal(prepared)
         setDetail(next)
@@ -85,7 +99,7 @@ export default function SourceDetail({
     return () => {
       active = false
     }
-  }, [sourceId, targetVersion, sourceKind, readAttempt])
+  }, [sourceId, targetVersion, sourceKind, readAttempt, targetedView])
 
   const current =
     !targetVersion || targetVersion === detail?.version.id ? detail : null
@@ -111,6 +125,8 @@ export default function SourceDetail({
         <SourceDetailContent
           sourceId={sourceId}
           blockId={blockId}
+          page={page}
+          sheet={sheet}
           source={source}
           detail={current}
           onLoaded={setDetail}

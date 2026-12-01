@@ -186,7 +186,7 @@ export default defineConfig([
   {
     files: [
       '*.{js,mjs,cjs,ts,mts,cts}',
-      '{scripts,tests}/**/*.{js,mjs,cjs,ts,mts,cts}',
+      '{api,server,scripts,tests}/**/*.{js,mjs,cjs,ts,mts,cts}',
     ],
     languageOptions: { globals: globals.node },
   },

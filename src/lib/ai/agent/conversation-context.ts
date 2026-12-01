@@ -53,6 +53,7 @@ export async function prepareConversationContext(
   options: ContextOptions & {
     resumeId?: string | null
     sources?: ExperienceSourceRelation[]
+    before?: AiMessage
     forceCompaction?: boolean
   } = {},
 ) {
@@ -60,7 +61,7 @@ export async function prepareConversationContext(
     options.resumeId === undefined ? resolveActiveResumeId() : options.resumeId
 
   const [checkpoint, sources] = await Promise.all([
-    readContextCheckpoint(conversationId, signal),
+    options.before ? null : readContextCheckpoint(conversationId, signal),
     options.sources ?? readConversationSources(conversationId, signal, options),
   ])
 
@@ -72,7 +73,7 @@ export async function prepareConversationContext(
   }))
 
   const fingerprint = JSON.stringify({
-    sourceProjectionVersion: 3,
+    sourceProjectionVersion: 4,
     resumeId: targetResumeId,
     sources: sourceVersions.sort((a, b) => a.id.localeCompare(b.id)),
   })
@@ -88,7 +89,7 @@ export async function prepareConversationContext(
     : undefined
 
   let messages: AiMessage[] = []
-  let before: AiMessage | undefined
+  let before = options.before
 
   while (true) {
     signal.throwIfAborted()
@@ -233,14 +234,15 @@ export async function prepareConversationContext(
       throw error
     }
 
-    await saveContextCheckpoint(
-      conversationId,
-      boundary,
-      summary,
-      fingerprint,
-      estimateContextTokens(material),
-      signal,
-    )
+    if (!options.before)
+      await saveContextCheckpoint(
+        conversationId,
+        boundary,
+        summary,
+        fingerprint,
+        estimateContextTokens(material),
+        signal,
+      )
 
     messages = messages.slice(end)
     compactedMessageCount += earlier.length

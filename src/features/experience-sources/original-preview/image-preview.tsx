@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PhotoSlider } from 'react-photo-view'
 import { Expand, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -22,19 +22,32 @@ export default function ImagePreview({
   name: string
 }) {
   const [url, setUrl] = useState<string | null>(null)
-  const [open, setOpen] = useState(false)
-  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     const next = URL.createObjectURL(blob)
 
     setUrl(next)
-    setFailed(false)
 
     return () => URL.revokeObjectURL(next)
   }, [blob])
 
   if (!url) return null
+
+  return (
+    <div className='space-y-3'>
+      <ZoomableImage key={url} url={url} name={name} />
+      <p className='text-xs text-muted-foreground'>
+        图片原件已保存，暂不识别图中文字。
+      </p>
+    </div>
+  )
+}
+
+export function ZoomableImage({ url, name }: { url: string; name: string }) {
+  const reduced = useReducedMotion()
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
+  const [failed, setFailed] = useState(false)
 
   return (
     <div className='space-y-3'>
@@ -47,6 +60,7 @@ export default function ImagePreview({
         </p>
       ) : (
         <button
+          ref={triggerRef}
           type='button'
           className='group relative flex w-full items-center justify-center overflow-hidden rounded-lg border bg-muted/30'
           aria-label={`放大查看 ${name}`}
@@ -64,14 +78,18 @@ export default function ImagePreview({
           </span>
         </button>
       )}
-      <p className='text-xs text-muted-foreground'>
-        图片原件已保存，暂不识别图中文字。
-      </p>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           showCloseButton={false}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            triggerRef.current?.focus({ preventScroll: true })
+          }}
           className='h-dvh w-screen max-w-none rounded-none border-0 bg-transparent p-0 ring-0 sm:max-w-none'
-          overlayClassName='bg-transparent'
+          overlayClassName={
+            reduced ? 'animate-none! bg-transparent' : 'bg-transparent'
+          }
+          style={reduced ? { animationDuration: '0s' } : undefined}
         >
           <DialogTitle className='sr-only'>{name}</DialogTitle>
           <DialogDescription className='sr-only'>
@@ -81,6 +99,7 @@ export default function ImagePreview({
             url={url}
             name={name}
             open={open}
+            reduced={reduced}
             onClose={() => setOpen(false)}
           />
         </DialogContent>
@@ -93,15 +112,16 @@ function ImageLightbox({
   url,
   name,
   open,
+  reduced,
   onClose,
 }: {
   url: string
   name: string
   open: boolean
+  reduced: boolean
   onClose: () => void
 }) {
   const container = usePortalContainer()
-  const reduced = useReducedMotion()
 
   if (!container) return null
 

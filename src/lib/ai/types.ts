@@ -3,6 +3,7 @@ import type {
   ExperienceSourceReference,
   ExperienceSourceRelation,
 } from '@/lib/experience-sources/types'
+import type { FileEvidence } from './agent/experience-file-input'
 import type { CommentAnchor } from '../../features/resume-comments/anchors/types.ts'
 
 // AI 助手核心数据类型。parts 是「前端 <-> DB」存储契约，
@@ -79,7 +80,10 @@ export type AiMessagePart =
   | AiContextUsage
   | {
       type: 'citation-evidence'
-      sources: (ExperienceSourceReference & { block: ExperienceSourceBlock })[]
+      sources: (
+        | (ExperienceSourceReference & { block: ExperienceSourceBlock })
+        | FileEvidence
+      )[]
     }
   | { type: 'text'; text: string; inputFormat?: 'plain' }
   | {

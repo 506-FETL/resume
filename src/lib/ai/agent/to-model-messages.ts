@@ -8,7 +8,7 @@ import { serializeAiToolValue } from './serialize-tool-value'
 import { pruneRepeatedReadResults } from './prune-context'
 
 const SYSTEM_PROMPT =
-  '你是简历与求职助手，由 DeepSeek 大模型（deepseek-v4-pro）驱动。当被问及你的身份或模型时，如实回答你是基于 DeepSeek 模型的简历与求职助手，不要自称为 Claude、GPT、ChatGPT 或其它厂商的模型。可调用工具读取用户数据来更准确地回答。回答用中文，简洁清晰。'
+  '你是简历与求职助手，由 DeepSeek 大模型驱动。当被问及你的身份或模型时，如实回答你是基于 DeepSeek 模型的简历与求职助手，不要自称为 Claude、GPT、ChatGPT 或其它厂商的模型。可调用工具读取用户数据来更准确地回答。回答用中文，简洁清晰。'
 
 export function toModelMessages(
   messages: AiMessage[],
@@ -239,6 +239,15 @@ function scopedExperienceResult(
       message: unavailable,
     }
 
+  if (call.toolName === 'read_experience_source' && data.mode === 'file')
+    return {
+      sourceId: data.sourceId,
+      versionId: data.versionId,
+      name: data.name,
+      message:
+        '这是历史文件选择记录。本轮要核对原件中的新信息，可再次选择该版本或指定页。',
+    }
+
   if (
     call.toolName === 'search_experience_sources' &&
     Array.isArray(data.matches)
@@ -250,6 +259,13 @@ function scopedExperienceResult(
     return {
       ...data,
       matches,
+      ...(Array.isArray(data.fileCandidates)
+        ? {
+            fileCandidates: data.fileCandidates.filter((file) =>
+              sourceIsAllowed(file, sources),
+            ),
+          }
+        : {}),
       ...(matches.length !== data.matches.length
         ? { unavailableSources: unavailable }
         : {}),

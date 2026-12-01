@@ -73,31 +73,40 @@ export async function readExperienceSource(
     })
   }
 
-  let query = admin
-    .from('experience_source_blocks')
-    .select(BLOCK_FIELDS)
-    .eq('version_id', versionId)
-    .order('ordinal')
+  let blocks: Parameters<typeof blockResult>[0][] = []
 
-  if (input.blockIds) query = query.in('block_id', input.blockIds)
+  if (input.limit) {
+    let query = admin
+      .from('experience_source_blocks')
+      .select(BLOCK_FIELDS)
+      .eq('version_id', versionId)
+      .order('ordinal')
 
-  const { data: blocks, error } = await query.range(
-    input.offset,
-    input.offset + input.limit,
-  )
+    if (input.blockIds) query = query.in('block_id', input.blockIds)
 
-  if (error) throw error
-  if (
-    input.blockIds?.some(
-      (id) => !(blocks ?? []).some((block) => block.block_id === id),
+    const { data, error } = await query.range(
+      input.offset,
+      input.offset + input.limit,
     )
-  )
-    fail('block_not_found', '引用的原文段落不存在。', 404)
+
+    if (error) throw error
+
+    blocks = data ?? []
+
+    if (
+      input.blockIds?.some(
+        (id) => !blocks.some((block) => block.block_id === id),
+      )
+    )
+      fail('block_not_found', '引用的原文段落不存在。', 404)
+  }
 
   await ownedSource(admin, owner, source.id)
 
   return {
-    source: sourceResult(source),
+    source: sourceResult(
+      input.limit ? source : { ...source, preview_text: '' },
+    ),
     version: {
       id: version.id,
       sourceId: version.source_id,
@@ -111,7 +120,9 @@ export async function readExperienceSource(
       blockCount: version.block_count,
       createdAt: version.created_at,
     },
-    blocks: (blocks ?? []).slice(0, input.limit).map(blockResult),
-    hasMore: (blocks?.length ?? 0) > input.limit,
+    blocks: blocks.slice(0, input.limit).map(blockResult),
+    hasMore: input.limit
+      ? blocks.length > input.limit
+      : version.block_count > input.offset,
   }
 }

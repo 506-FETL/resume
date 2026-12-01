@@ -1,13 +1,12 @@
+import { isExperienceFiles, validateContent } from './file-request.ts'
 import { isRecord } from './values.ts'
 import type { LLMProxyRequest } from './types.ts'
-
-const ALLOWED_MODELS = new Set(['deepseek-v4-pro'])
 
 const ALLOWED_ROLES = new Set(['system', 'user', 'assistant', 'tool'])
 
 const ALLOWED_REASONING_EFFORT = new Set(['low', 'medium', 'high'])
 
-function validateMessages(value: unknown): value is unknown[] {
+function validateMessages(value: unknown): value is Record<string, unknown>[] {
   if (!Array.isArray(value) || value.length < 1 || value.length > 128)
     return false
 
@@ -44,10 +43,18 @@ export function validateRequest(value: unknown) {
   const request = value as LLMProxyRequest
   const model = request.model ?? 'deepseek-v4-pro'
 
-  if (typeof model !== 'string' || !ALLOWED_MODELS.has(model))
+  const files = request.experienceFiles
+
+  if (files !== undefined && !isExperienceFiles(files))
+    return { ok: false as const, code: 'invalid_file_references' }
+  if (model !== (files ? 'deepseek-flash' : 'deepseek-v4-pro'))
     return { ok: false as const, code: 'unsupported_model' }
   if (!validateMessages(request.messages))
     return { ok: false as const, code: 'invalid_request' }
+
+  const content = validateContent(request.messages, Boolean(files))
+
+  if (!content) return { ok: false as const, code: 'invalid_message_content' }
   if (
     request.temperature !== undefined &&
     (typeof request.temperature !== 'number' ||
@@ -87,6 +94,8 @@ export function validateRequest(value: unknown) {
   return {
     ok: true as const,
     request,
+    files,
+    ...content,
     messages: request.messages,
     model,
     stream: request.stream ?? true,
@@ -96,12 +105,13 @@ export function validateRequest(value: unknown) {
 
 export function buildUpstreamBody(
   validated: ReturnType<typeof validateRequest> & { ok: true },
+  messages = validated.messages,
 ) {
   const request = validated.request
 
   const body: Record<string, unknown> = {
     model: validated.model,
-    messages: validated.messages,
+    messages,
     temperature: validated.temperature,
     stream: validated.stream,
   }

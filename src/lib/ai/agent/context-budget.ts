@@ -1,6 +1,8 @@
 import type { ModelMessage } from 'ai'
 
 // Provider 能力见官方 models 接口；实际预算继续受本项目代理及任务成本限制。
+export const FILE_MODEL = 'deepseek-flash'
+
 export const ASSISTANT_MODEL = 'deepseek-v4-pro'
 
 export const MODEL_CONTEXT_LIMITS = {

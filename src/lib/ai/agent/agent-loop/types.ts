@@ -1,3 +1,4 @@
+import type { ExperienceFileTurn } from '../experience-file-input'
 import type { ExperienceSourceReference } from '@/lib/experience-sources/types'
 import type { createSkillRuntime } from '../../skills/runtime'
 import type { AiContextUsage, AiMessage, AiMessagePart } from '../../types'
@@ -31,6 +32,7 @@ export interface AgentRunOptions {
 }
 
 export interface AgentDependencies {
+  fileAnswer?: ExperienceFileTurn
   request?: (
     request: Record<string, unknown>,
     signal?: AbortSignal,

@@ -1,3 +1,5 @@
+import { needsPagePreview } from '@/features/experience-sources/original-preview/prepare'
+import FileCitationView from '@/features/experience-sources/file-citation-view'
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -30,6 +32,8 @@ import { SourceActions } from './source-actions'
 export default function SourceDetailContent({
   sourceId,
   blockId,
+  page,
+  sheet,
   source,
   detail,
   onLoaded,
@@ -37,6 +41,8 @@ export default function SourceDetailContent({
 }: {
   sourceId: string
   blockId?: string
+  page?: number
+  sheet?: string
   source?: ExperienceSource
   detail: ExperienceSourceReadResult | null
   onLoaded: (next: ExperienceSourceReadResult) => void
@@ -44,6 +50,13 @@ export default function SourceDetailContent({
 }) {
   const [showExtracted, setShowExtracted] = useState(false)
   const reduced = useReducedMotion()
+
+  const showFileView =
+    !!detail?.version.fileName &&
+    !blockId &&
+    (page ||
+      sheet ||
+      needsPagePreview(detail.version.fileName, detail.version.fileMime))
 
   return (
     <>
@@ -128,7 +141,16 @@ export default function SourceDetailContent({
         )}
       </div>
       {!detail && <LoadingStatus label='正在读取资料内容' className='px-0' />}
-      {detail?.version.fileName && (
+      {detail && showFileView && (
+        <FileCitationView
+          key={JSON.stringify([sourceId, detail.version.id, page, sheet])}
+          sourceId={sourceId}
+          versionId={detail.version.id}
+          page={page}
+          sheet={sheet}
+        />
+      )}
+      {detail?.version.fileName && !showFileView && (
         <ExperienceOriginalPreview
           key={detail.version.id}
           sourceId={sourceId}

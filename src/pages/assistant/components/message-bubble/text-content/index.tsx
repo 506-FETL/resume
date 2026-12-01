@@ -29,7 +29,9 @@ import type { TextPartProps } from './types'
 const citationSchema = z.object({
   sourceId: z.string().uuid(),
   versionId: z.string().uuid(),
-  blockId: z.string().min(1).max(120),
+  blockId: z.string().min(1).max(120).optional(),
+  page: z.coerce.number().int().positive().optional(),
+  sheet: z.string().min(1).max(128).optional(),
   quote: z.string().min(1).max(2400).optional(),
 })
 
@@ -133,14 +135,14 @@ function linkText(node: ReactNode): string {
 }
 
 function ExperienceCitation(props: Record<string, unknown>) {
-  const { href, children, sourceId, versionId, blockId, quote } =
+  const { href, children, sourceId, versionId, blockId, quote, page, sheet } =
     props as unknown as ComponentProps<'a'> & z.infer<typeof citationSchema>
 
   const evidence = use(CitationEvidenceContext)()
 
   const source = resolveCitationEvidence(
     evidence,
-    { sourceId, versionId, blockId, quote },
+    { sourceId, versionId, blockId, quote, page, sheet },
     linkText(children),
   )
 
@@ -177,6 +179,7 @@ function ExperienceCitation(props: Record<string, unknown>) {
               sourceId,
               versionId,
               blockId,
+              ...('file' in source ? { page, sheet } : {}),
               name: source.name,
             },
             event.currentTarget,

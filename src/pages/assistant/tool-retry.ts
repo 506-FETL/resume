@@ -1,5 +1,7 @@
 import type { AiMessage, AiMessagePart } from '@/lib/ai/types'
 import { toast } from 'sonner'
+import { ExperienceFileTurn } from '@/lib/ai/agent/experience-file-input'
+import { appendFileAnswer, retryFileAnswer } from './retry-file-answer'
 import { createEvidenceTools } from '@/lib/ai/agent/evidence-tools'
 import { getUserReferences } from '@/lib/ai/references'
 import { readExperienceSourceMetadata } from '@/lib/experience-sources/read-metadata'
@@ -199,9 +201,14 @@ export async function retryToolCall(toolCallId: string): Promise<boolean> {
             )
           })
 
+          const files = new ExperienceFileTurn(
+            message.conversationId,
+            originalUser?.id ?? '',
+          )
+
           const tool =
             registered ??
-            createEvidenceTools(sources).find(
+            createEvidenceTools(sources, files).find(
               (item) => item.name === part.toolName,
             )
 
@@ -223,6 +230,29 @@ export async function retryToolCall(toolCallId: string): Promise<boolean> {
               },
             },
           )
+
+          if (
+            files.model &&
+            originalUser &&
+            result &&
+            typeof result === 'object' &&
+            'sourceId' in result
+          ) {
+            const answer = await retryFileAnswer(
+              files,
+              originalUser,
+              message,
+              sources,
+              run.targetResumeId,
+              controller.signal,
+            )
+
+            updatedMessage = appendFileAnswer(
+              updatedMessage,
+              toolCallId,
+              answer,
+            )
+          }
 
           patch({ result, state: getToolResultState(result) })
 

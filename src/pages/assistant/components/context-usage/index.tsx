@@ -10,10 +10,7 @@ import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
 import AnimatedContent from '@/components/motion/animated-content'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import {
-  MODEL_CONTEXT_LIMITS,
-  ASSISTANT_MODEL,
-} from '@/lib/ai/agent/context-budget'
+import { MODEL_CONTEXT_LIMITS } from '@/lib/ai/agent/context-budget'
 import useAssistantStore from '../../store'
 
 const tokenFormat = new Intl.NumberFormat('en-US', {
@@ -34,10 +31,7 @@ export default function ContextUsage() {
 
   const currentUsage = useAssistantStore((state) =>
     state.streaming
-      ? state.streamingParts.find(
-          (part) =>
-            part.type === 'context-usage' && part.model === ASSISTANT_MODEL,
-        )
+      ? state.streamingParts.find((part) => part.type === 'context-usage')
       : undefined,
   )
 
@@ -71,9 +65,7 @@ export default function ContextUsage() {
           message.conversationId === conversationId,
       )
 
-    return assistant?.parts.find(
-      (part) => part.type === 'context-usage' && part.model === ASSISTANT_MODEL,
-    )
+    return assistant?.parts.find((part) => part.type === 'context-usage')
   }, [conversationId, messages])
 
   const snapshot = switchingConversation

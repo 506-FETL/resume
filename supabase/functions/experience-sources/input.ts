@@ -56,6 +56,7 @@ export type ExperienceInput =
       query: string
       sourceIds: string[]
       references?: ExperienceSourceReference[]
+      searchFilesByName?: true
       limit: number
     }
   | { action: 'relations'; target: 'conversation' | 'resume'; targetId: string }
@@ -270,7 +271,11 @@ export function parseExperienceInput(value: unknown): ExperienceInput {
       let blockIds: string[] | undefined
 
       if (input.blockIds !== undefined) {
-        if (!Array.isArray(input.blockIds) || input.blockIds.length > 20)
+        if (
+          !Array.isArray(input.blockIds) ||
+          input.blockIds.length > 20 ||
+          input.limit === 0
+        )
           invalid()
 
         blockIds = input.blockIds.map((id) => string(id, 80))
@@ -285,7 +290,7 @@ export function parseExperienceInput(value: unknown): ExperienceInput {
         offset: blockIds
           ? 0
           : integer(input.offset, 0, 0, EXPERIENCE_MAX_BLOCKS),
-        limit: blockIds ? 20 : integer(input.limit, 20, 1, 20),
+        limit: blockIds ? 20 : integer(input.limit, 20, 0, 20),
         ...(blockIds ? { blockIds } : {}),
       }
     }
@@ -327,6 +332,11 @@ export function parseExperienceInput(value: unknown): ExperienceInput {
 
       if (selected?.some((ref) => !sourceIds.includes(ref.sourceId)))
         invalid('检索资料超出了本次选择范围。')
+      if (
+        input.searchFilesByName !== undefined &&
+        (input.searchFilesByName !== true || !selected)
+      )
+        invalid('按文件名检索时需要指定本次选用的版本。')
 
       return {
         action,
@@ -334,6 +344,7 @@ export function parseExperienceInput(value: unknown): ExperienceInput {
         query: string(input.query, 200).trim(),
         limit: integer(input.limit, 12, 1, 20),
         ...(selected ? { references: selected } : {}),
+        ...(input.searchFilesByName ? { searchFilesByName: true } : {}),
       }
     }
 

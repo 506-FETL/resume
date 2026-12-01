@@ -52,6 +52,8 @@ export interface ComposerSlice {
     versionId: string
     name: string
     blockId?: string
+    page?: number
+    sheet?: string
     open: boolean
     returnFocus: HTMLElement | null
   } | null
@@ -61,6 +63,8 @@ export interface ComposerSlice {
       versionId: string
       name: string
       blockId?: string
+      page?: number
+      sheet?: string
     },
     returnFocus?: HTMLElement | null,
   ) => void

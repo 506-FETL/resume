@@ -1,3 +1,4 @@
+import { reportedUsage } from './reported-usage'
 import { createDeepSeek } from '@ai-sdk/deepseek'
 import type { ModelMessage } from 'ai'
 import {
@@ -20,6 +21,7 @@ import {
   estimateContextTokens,
   MODEL_CONTEXT_LIMITS,
 } from '../context-budget'
+import { ExperienceFileTurn } from '../experience-file-input'
 import { createEvidenceTools } from '../evidence-tools'
 import { serializeAiToolValue } from '../serialize-tool-value'
 import { createToolReadBudgetTracker } from '../tool-read-budget'
@@ -43,6 +45,17 @@ export async function runAgent(
     callbacks = {},
   } = options
 
+  const lastUser = [...history]
+    .reverse()
+    .find((message) => message.role === 'user')
+
+  const fileTurn =
+    dependencies.fileAnswer ??
+    new ExperienceFileTurn(
+      options.conversationId ?? lastUser?.conversationId ?? '',
+      lastUser?.id ?? '',
+    )
+
   const usage: AgentUsage = { input: 0, output: 0, total: 0 }
   const counter = createContextTokenCounter()
   const readBudget = createToolReadBudgetTracker()
@@ -63,7 +76,7 @@ export async function runAgent(
       outputTokens,
       reasoningTokens,
       estimated,
-      model: ASSISTANT_MODEL,
+      model: fileTurn.model ?? ASSISTANT_MODEL,
       sourceFingerprint: JSON.stringify(
         (options.sources ?? [])
           .map((source) => [source.sourceId, source.versionId])
@@ -111,21 +124,21 @@ export async function runAgent(
         },
       })
 
-      const lastUser = [...history]
-        .reverse()
-        .find((message) => message.role === 'user')
+      await fileTurn.attachExplicit(lastUser, options.sources ?? [], signal)
 
       const skillContext = await skillRuntime.loadExplicit(
         lastUser ? getSkillReferences(lastUser.parts) : [],
       )
 
-      const tools = [
-        ...(dependencies.tools ?? getTools()),
-        ...(dependencies.tools
-          ? []
-          : createEvidenceTools(options.sources ?? [])),
-        ...skillRuntime.tools,
-      ]
+      const evidenceTools = createEvidenceTools(options.sources ?? [], fileTurn)
+
+      const tools = dependencies.fileAnswer
+        ? evidenceTools.filter((tool) => tool.name === 'read_experience_source')
+        : [
+            ...(dependencies.tools ?? getTools()),
+            ...(dependencies.tools ? [] : evidenceTools),
+            ...skillRuntime.tools,
+          ]
 
       // 页面只有一个写入确认位；串行执行也保留原工具之间的读写顺序。
       const sdkTools = Object.fromEntries(
@@ -224,7 +237,14 @@ export async function runAgent(
             readBudget.start(lastRequestInput)
             reportContext(estimateContextTokens(lastRequestInput), true)
 
-            return await request(payload, init?.signal ?? signal)
+            const response = await request(
+              fileTurn.withFiles(payload),
+              init?.signal ?? signal,
+            )
+
+            if (response.ok) fileTurn.confirmDelivery()
+
+            return response
           } catch (error) {
             requestFailure = error
 
@@ -260,28 +280,10 @@ export async function runAgent(
           deepseek: { thinking: { type: thinking ? 'enabled' : 'disabled' } },
         },
         onStepFinish: ({ usage: stepUsage }) => {
-          const inputTokens =
-            typeof stepUsage.raw?.prompt_tokens === 'number'
-              ? stepUsage.inputTokens
-              : undefined
+          const { inputTokens, outputTokens, reasoningTokens } =
+            reportedUsage(stepUsage)
 
-          const outputTokens =
-            typeof stepUsage.raw?.completion_tokens === 'number'
-              ? stepUsage.outputTokens
-              : undefined
-
-          const details = stepUsage.raw?.completion_tokens_details
-
-          // DeepSeek SDK 会把缺失的推理用量补为 0，只有上游确实返回时才展示。
-          const reasoningTokens =
-            details &&
-            typeof details === 'object' &&
-            !Array.isArray(details) &&
-            typeof details.reasoning_tokens === 'number'
-              ? stepUsage.outputTokenDetails.reasoningTokens
-              : undefined
-
-          if (inputTokens != null)
+          if (inputTokens != null && !fileTurn.model)
             counter.observe(lastStepMessages, inputTokens, lastRequestInput)
 
           const reportedInput = inputTokens ?? contextUsage?.inputTokens
@@ -346,6 +348,8 @@ export async function runAgent(
         ? { ...part, targetResumeId: toolTargets.get(part.toolCallId)! }
         : part,
     )
+
+    finalParts.push(...fileTurn.evidence())
 
     if (contextUsage) finalParts.push(contextUsage)
 

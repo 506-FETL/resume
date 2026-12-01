@@ -1,3 +1,5 @@
+import { FileInputError, MAX_IMAGE_DATA_BYTES } from './file-request.ts'
+import { prepareFileMessages } from './file-input.ts'
 import { createRequestContext } from '../shared/request-context.ts'
 import {
   FUNCTION_NAME,
@@ -83,7 +85,9 @@ export async function handleLLMRequest(request: Request) {
 
     const rawBody = await request.text()
 
-    if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
+    const bytes = new TextEncoder().encode(rawBody).byteLength
+
+    if (bytes > MAX_BODY_BYTES + MAX_IMAGE_DATA_BYTES) {
       record('client_error', 413, 'payload_too_large')
 
       return context.json({ error: 'payload_too_large' }, 413)
@@ -105,6 +109,12 @@ export async function handleLLMRequest(request: Request) {
       record('client_error', 400, validated.code)
 
       return context.json({ error: validated.code }, 400)
+    }
+
+    if (bytes - validated.imageBytes > MAX_BODY_BYTES) {
+      record('client_error', 413, 'payload_too_large')
+
+      return context.json({ error: 'payload_too_large' }, 413)
     }
 
     const { cost, action } = computeCost(validated.messages)
@@ -156,6 +166,54 @@ export async function handleLLMRequest(request: Request) {
       )
     }
 
+    let messages = validated.messages
+
+    if (validated.files) {
+      const signal = AbortSignal.any([
+        request.signal,
+        AbortSignal.timeout(135_000),
+      ])
+
+      try {
+        messages = await prepareFileMessages({
+          admin,
+          owner: userId,
+          files: validated.files,
+          apiKey,
+          messages,
+          lastUser: validated.lastUser,
+          signal,
+        })
+
+        signal.throwIfAborted()
+      } catch (error) {
+        const failure =
+          error instanceof FileInputError
+            ? error
+            : new FileInputError(
+                'file_prepare_failed',
+                signal.aborted
+                  ? '本次文件读取已中断，请重试。'
+                  : '准备文件时遇到问题，请稍后重试。',
+                503,
+              )
+
+        await release(failure.code)
+
+        record(
+          failure.status < 500 ? 'client_error' : 'server_error',
+          failure.status,
+          failure.code,
+        )
+
+        return context.json(
+          { error: failure.code, message: failure.message },
+          failure.status,
+          reservationHeaders,
+        )
+      }
+    }
+
     upstreamController = new AbortController()
 
     const abortUpstream = () => upstreamController?.abort('client_cancelled')
@@ -179,7 +237,7 @@ export async function handleLLMRequest(request: Request) {
           'Content-Type': 'application/json',
           'X-Request-Id': context.requestId,
         },
-        body: JSON.stringify(buildUpstreamBody(validated)),
+        body: JSON.stringify(buildUpstreamBody(validated, messages)),
         signal: upstreamController.signal,
       })
     } catch {
@@ -224,8 +282,18 @@ export async function handleLLMRequest(request: Request) {
         mapped.code,
       )
 
+      await upstream.body?.cancel()
+
       return context.json(
-        { error: mapped.code },
+        {
+          error: mapped.code,
+          ...(validated.files && mapped.status === 400
+            ? {
+                message:
+                  'DeepSeek 未能处理这次文件问答。请减少同时引用的文件或缩小页面范围后重试。',
+              }
+            : {}),
+        },
         mapped.status,
         reservationHeaders,
       )

@@ -3,6 +3,8 @@ import type { AiUserReference } from '@/lib/ai/types'
 import supabase from '@/lib/supabase/client'
 import { useExperienceSourcesStore } from '@/store/experience-sources'
 import useUserStore from '@/store/user'
+import { restoreFileVersions } from './follow-up-sources'
+import type { AiMessage } from '@/lib/ai/types'
 
 type SourceScopeTarget = {
   ownerId: string
@@ -34,6 +36,28 @@ export function peekSourceScopeDetails(target: SourceScopeTarget) {
 
 export function peekSourceScope(target: SourceScopeTarget) {
   return scopes.get(sourceScopeKey(target))
+}
+
+export function resolveSubmissionScope(
+  target: SourceScopeTarget,
+  references: AiUserReference[],
+  library: ExperienceSourceRelation[] | null,
+  history: AiMessage[],
+) {
+  const explicit = freezeSourceScope([], references)
+
+  if (explicit.length) return explicit
+
+  const catalog = library ?? peekSourceScope(target)
+
+  return catalog
+    ? restoreFileVersions(
+        catalog,
+        history,
+        target.ownerId,
+        target.conversationId,
+      )
+    : undefined
 }
 
 export function loadSourceScope(

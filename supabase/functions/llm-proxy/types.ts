@@ -3,6 +3,7 @@ import type { RequestContext } from '../shared/request-context.ts'
 import type { createQuotaLedger } from './ledger.ts'
 
 export interface LLMProxyRequest {
+  experienceFiles?: unknown
   messages?: unknown
   model?: unknown
   response_format?: unknown

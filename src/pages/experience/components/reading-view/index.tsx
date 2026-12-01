@@ -59,7 +59,7 @@ export default function ReadingView({
         data-experience-reading-scroll
         className='min-h-0 flex-1 overflow-y-auto px-1'
       >
-        <article className='mx-auto w-full max-w-[65ch] pb-6'>
+        <article className='mx-auto w-full max-w-[65ch] pb-6 has-[[data-file-page-preview]]:max-w-5xl'>
           <AnimatePresence mode='wait' initial={false}>
             {sourceId && (
               <PresenceDiv

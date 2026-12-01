@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import {
+  fileCitationUrl,
+  type ExperienceFileTurn,
+} from './experience-file-input'
 import type { ExperienceSourceReference } from '@/lib/experience-sources/types'
 import { readExperienceContent } from '@/lib/experience-sources/read-content'
 import type { AgentTool } from './tool-registry'
@@ -15,6 +19,8 @@ import type { IndexedExperienceBlock } from './experience-read-result'
 const inputSchema = z
   .object({
     sourceId: z.string().uuid(),
+    page: z.number().int().positive().optional(),
+    sheet: z.string().trim().min(1).max(128).optional(),
     query: z.string().trim().min(1).max(200).optional(),
     offset: z.number().int().nonnegative().optional(),
     blockIds: z.array(z.string().min(1).max(80)).min(1).max(8).optional(),
@@ -23,6 +29,7 @@ const inputSchema = z
   .refine(
     (value) =>
       [
+        value.page !== undefined || value.sheet !== undefined,
         value.query !== undefined,
         value.offset !== undefined,
         !!value.blockIds,
@@ -32,17 +39,20 @@ const inputSchema = z
 
 export function createExperienceReadTool(
   sources: ExperienceSourceReference[],
+  files: ExperienceFileTurn,
 ): AgentTool {
   return {
     name: 'read_experience_source',
     description:
-      '按当前目录读取已上传的 PDF、DOCX、TXT、Markdown、Excel/CSV 或粘贴文字，不需要重传。默认在本轮剩余上下文内一次返回全文；complete=true才表示全文已返回。长文件返回partial预览与真实范围，应通过query对整份正文做本地关键词/短语检索并读取邻文，不要连续小批翻页或把预览当全文。query无命中只表示未找到字面匹配，可换词，不能断言没有经历。offset供明确续读并按预算大批返回；blockIds精确读取最多8段；三者互斥。保留版本、真实页码和citationUrl；warning说明未读到的内容。仅限当前目录。',
+      '查阅本轮选中的经历资料。文件会作为原件交给当前回答，适用于 PPT、Word、PDF、Excel、图片、文本等。问题涉及左右位置、排版、颜色、图例或文档未识别的图形时，传 page（从1开始）查看完整页面；Excel 图表用 sheet 指定工作表，可附 page。粘贴文字默认读取全文，长文可按 query 检索或 offset 续读、blockIds 定位。按实际收到的内容回答，并使用返回的 citationUrl。',
     mode: 'read',
     policy: { scope: 'selected-sources', confirmation: 'none' },
     parameters: {
       type: 'object',
       properties: {
         sourceId: { type: 'string' },
+        page: { type: 'integer', minimum: 1 },
+        sheet: { type: 'string', minLength: 1, maxLength: 128 },
         query: { type: 'string', minLength: 1, maxLength: 200 },
         offset: { type: 'integer', minimum: 0 },
         blockIds: {
@@ -56,17 +66,35 @@ export function createExperienceReadTool(
       additionalProperties: false,
     },
     execute: async (input, context) => {
-      const { sourceId, query, offset, blockIds } = inputSchema.parse(input)
+      const { sourceId, query, offset, blockIds, page, sheet } =
+        inputSchema.parse(input)
+
       const selected = sources.find((source) => source.sourceId === sourceId)
 
       if (!selected)
         return { error: '这份资料不在本轮可用范围，请用户重新发送任务。' }
+
+      const target = { page, sheet }
+
+      if (await files.select(selected, target, context?.signal))
+        return {
+          mode: 'file',
+          ...selected,
+          file: true,
+          ...target,
+          citationUrl: fileCitationUrl(selected, target),
+          message:
+            '原件已选入下一次模型请求。请根据随附文件和已提供的页面图像作答。',
+        }
+      if (page || sheet)
+        return { error: '这份资料是粘贴的文字，没有文件页或工作表。' }
 
       const result = await readExperienceContent({
         sourceId,
         versionId: selected.versionId,
         ...(blockIds ? { blockIds } : { all: true }),
         refresh: true,
+
         signal: context?.signal,
       })
 

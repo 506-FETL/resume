@@ -3,6 +3,16 @@ import type { ExperienceSourceReference } from '@/lib/experience-sources/types'
 import { collectCitationEvidence } from './citation-evidence'
 import type { CitationEvidence } from './citation-evidence'
 
+function evidenceKey(source: CitationEvidence) {
+  return JSON.stringify([
+    source.sourceId,
+    source.versionId,
+    'block' in source ? source.block.id : null,
+    'page' in source ? source.page : null,
+    'sheet' in source ? source.sheet : null,
+  ])
+}
+
 export function createCitationEvidenceRetainer(
   history: AiMessage[],
   sources: ExperienceSourceReference[],
@@ -20,10 +30,7 @@ export function createCitationEvidenceRetainer(
   const known = new Map(
     evidence
       .filter((item) => allowed.has(`${item.sourceId}:${item.versionId}`))
-      .map((item) => [
-        `${item.sourceId}:${item.versionId}:${item.block.id}`,
-        item,
-      ]),
+      .map((item) => [evidenceKey(item), item]),
   )
 
   return (parts: AiMessagePart[]): AiMessagePart[] => {
@@ -32,6 +39,12 @@ export function createCitationEvidenceRetainer(
     )
 
     const cited = new Map<string, CitationEvidence>()
+
+    for (const part of parts)
+      if (part.type === 'citation-evidence') {
+        for (const source of part.sources)
+          cited.set(evidenceKey(source), source)
+      }
 
     for (const part of result) {
       if (part.type !== 'text') continue
@@ -51,9 +64,13 @@ export function createCitationEvidenceRetainer(
         )
           continue
 
-        const key = ['sourceId', 'versionId', 'blockId']
-          .map((name) => url.searchParams.get(name))
-          .join(':')
+        const key = JSON.stringify(
+          ['sourceId', 'versionId', 'blockId', 'page', 'sheet'].map((name) => {
+            const value = url.searchParams.get(name)
+
+            return name === 'page' && value ? Number(value) : value
+          }),
+        )
 
         const source = known.get(key)
 

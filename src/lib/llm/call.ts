@@ -118,17 +118,22 @@ export async function requestLLM(
   if (!response.ok) {
     const errorText = await response.text()
     let errorCode: string | undefined
+    let fileMessage: string | undefined
 
     // 额度超限：抛出可识别的 QuotaExceededError，供上层兜底处理（本阶段不做专门 UI）
     try {
       const parsed = JSON.parse(errorText) as {
         error?: string
+        message?: string
         remaining?: number
         daily_limit?: number
         reset_at?: string
       }
 
       errorCode = parsed?.error
+
+      if (req.experienceFiles && typeof parsed?.message === 'string')
+        fileMessage = parsed.message
 
       if (response.status === 403 && errorCode === 'quota_exceeded') {
         throw new QuotaExceededError({
@@ -142,6 +147,7 @@ export async function requestLLM(
       // JSON 解析失败则回退到通用错误
     }
 
+    if (fileMessage) throw new Error(fileMessage)
     if (errorCode === 'upstream_timeout')
       throw new Error('AI 处理超时，结果未完成，请重试')
 
