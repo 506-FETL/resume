@@ -25,7 +25,7 @@
 | Invite user          | `【GResume】有人点名邀请你加入`            | `invite.html`           | `ConfirmationURL`、`Email`、`SiteURL`             |
 | Magic link or OTP    | `【GResume】登录入口到了——门只开这一次`    | `magic-link.html`       | `ConfirmationURL`、`Token`、`Email`、`SiteURL`    |
 | Change email address | `【GResume】请确认你的新邮箱`              | `email-change.html`     | `ConfirmationURL`、`NewEmail`、`Email`、`SiteURL` |
-| Reset password       | `【GResume】密码忘了就重设，别硬猜`        | `recovery.html`         | `ConfirmationURL`、`Email`、`SiteURL`             |
+| Reset password       | `【GResume】密码忘了就重设，别硬猜`        | `recovery.html`         | `RedirectTo`、`TokenHash`、`Email`、`SiteURL`     |
 | Reauthentication     | `【GResume】{{ .Token }} 是你的身份验证码` | `reauthentication.html` | `Token`、`Email`、`SiteURL`                       |
 
 ## 安全通知
@@ -78,7 +78,7 @@
 6. 确认 **Authentication → URL Configuration** 中的 Site URL 和 Redirect URLs 指向实际生产站点。
 7. 逐封发送测试邮件，检查图片、按钮、验证码、变量替换、移动端宽度以及纯文本降级后的可读性。
 
-认证链接继续使用 Supabase 提供的 `{{ .ConfirmationURL }}`，不在模板中重新拼接令牌、类型或回调地址。安全通知没有处置令牌，因此提供账号资料页与忘记密码页入口。
+找回密码邮件用 `RedirectTo` 和片段中的 `TokenHash` 返回重置页面，由页面向 Supabase 核验一次性凭据。发布时先上线支持该回调的前端，再更新 Reset password 模板。其他认证邮件沿用 `ConfirmationURL`。安全通知没有处置令牌，因此提供账号资料页与忘记密码页入口。
 
 > 注意：自 2026-06-03 起，新建的 Free 计划项目如果继续使用 Supabase 默认 SMTP，将无法自定义认证邮件。此类项目需要配置自定义 SMTP（例如 Resend）后再保存这些模板；已有项目、付费计划和自托管实例不受这项限制。
 

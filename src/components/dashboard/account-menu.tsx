@@ -1,9 +1,9 @@
 import type React from 'react'
-import { CircleUser, LogIn, LogOut, ScrollText, Settings } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { LogIn, LogOut, ScrollText, Settings } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { createDeferredComponent } from '@/components/deferred-content'
-import { LoadingStatus } from '@/components/loading-status'
+import { QuotaMenuSkeleton } from '@/components/quota/skeleton'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,6 +12,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useSidebar } from '@/components/ui/sidebar'
+import { WORKSPACE_PATH } from '@/lib/workspace-path'
 import useCurrentUser from '@/hooks/use-current-user'
 import { ChangelogIndicator } from './changelog-indicator'
 
@@ -21,10 +23,7 @@ const QuotaMenuRow = createDeferredComponent(
       default: module.QuotaMenuRow,
     })),
   'AI 额度',
-  <LoadingStatus
-    label='正在读取 AI 额度'
-    className='min-h-7 px-2 py-1.5 text-xs'
-  />,
+  <QuotaMenuSkeleton />,
   { wrapFallback: false },
 )
 
@@ -41,12 +40,24 @@ export function AccountMenu({
 }: AccountMenuProps) {
   const user = useCurrentUser()
   const navigate = useNavigate()
+  const { setOpenMobile } = useSidebar()
+  const { pathname, search, hash } = useLocation()
+
+  const returnTo = [
+    '/login',
+    '/sign-up',
+    '/forgot-password',
+    '/reset-password',
+  ].includes(pathname)
+    ? WORKSPACE_PATH
+    : pathname + search + hash
 
   const handleSignOut = async () => {
     try {
       const { SignOut } = await import('@/lib/supabase/user/auth')
 
       await SignOut()
+      setOpenMobile(false)
       navigate('/login')
     } catch (error) {
       toast.error(`登出失败，请稍后重试, ${error}`)
@@ -63,14 +74,14 @@ export function AccountMenu({
         sideOffset={6}
         collisionPadding={8}
       >
-        {user && (
-          <DropdownMenuGroup>
-            <DropdownMenuItem onClick={() => navigate('/profile')}>
-              <CircleUser />
-              账户
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
-        )}
+        <DropdownMenuGroup>
+          <DropdownMenuItem asChild>
+            <Link to='/profile'>
+              <Settings />
+              账户设置
+            </Link>
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
         {user && (
           <>
             <QuotaMenuRow />
@@ -78,10 +89,6 @@ export function AccountMenu({
           </>
         )}
         <DropdownMenuGroup>
-          <DropdownMenuItem onClick={() => navigate('/settings')}>
-            <Settings />
-            设置
-          </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <Link to='/changelog'>
               <ScrollText />
@@ -100,9 +107,11 @@ export function AccountMenu({
           </DropdownMenuGroup>
         ) : (
           <DropdownMenuGroup>
-            <DropdownMenuItem onClick={() => navigate('/login')}>
-              <LogIn />
-              登录
+            <DropdownMenuItem asChild>
+              <Link to={`/login?redirect=${encodeURIComponent(returnTo)}`}>
+                <LogIn />
+                登录
+              </Link>
             </DropdownMenuItem>
           </DropdownMenuGroup>
         )}

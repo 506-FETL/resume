@@ -31,7 +31,7 @@ export default String.raw`            <tr>
                   <tr>
                     <td bgcolor="#171a21" style="border-radius: 9px">
                       <a
-                        href="{{ .ConfirmationURL }}"
+                        href="{{ if .RedirectTo }}{{ .RedirectTo }}{{ else }}{{ .SiteURL }}/reset-password{{ end }}#type=recovery&amp;token_hash={{ .TokenHash }}"
                         style="
                           display: inline-block;
                           padding: 14px 34px;

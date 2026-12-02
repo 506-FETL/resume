@@ -1,5 +1,4 @@
 import {
-  Axe,
   FileUser,
   Files,
   FolderKanban,
@@ -7,7 +6,6 @@ import {
   HomeIcon,
   LayoutTemplate,
   PencilRuler,
-  Settings,
   Share2,
 } from 'lucide-react'
 import { WORKSPACE_PATH } from '@/lib/workspace-path'
@@ -53,18 +51,6 @@ export const Data = {
       title: '历史版本',
       url: '/history',
       icon: History,
-    },
-  ],
-  navSecondary: [
-    {
-      title: '设置',
-      url: '/settings',
-      icon: Settings,
-    },
-    {
-      title: '更新日志',
-      url: '/changelog',
-      icon: Axe,
     },
   ],
 }

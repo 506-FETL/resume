@@ -1,9 +1,7 @@
 import { Mail } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { useDebounce } from '@/hooks/use-debounce'
 import { updateProfile } from '@/lib/supabase/user'
-import { useProfileStore } from '../../../store'
 import { EditableField } from '../../editable-field'
 
 interface EmailRowProps {
@@ -12,10 +10,8 @@ interface EmailRowProps {
 
 export function EmailRow({ initialEmail }: EmailRowProps) {
   const [email, setEmail] = useState(initialEmail)
-  const editing = useProfileStore((s) => s.email.isEditing)
-  const saving = useProfileStore((s) => s.email.isSaving)
-  const setEditing = useProfileStore((s) => s.setEmailEditing)
-  const setSaving = useProfileStore((s) => s.setEmailSaving)
+  const [editing, setEditing] = useState(false)
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     setEmail(initialEmail)
@@ -53,20 +49,21 @@ export function EmailRow({ initialEmail }: EmailRowProps) {
     }
   }
 
-  const debouncedUpdateEmail = useDebounce(updateEmail, 500)
-
   return (
     <EditableField
       id='email'
       label='邮箱地址'
       icon={<Mail className='size-4 shrink-0' />}
       type='email'
-      value={email}
+      value={editing ? email : initialEmail}
       isEditing={editing}
       isSaving={saving}
       onValueChange={setEmail}
-      onEdit={() => setEditing(true)}
-      onSave={debouncedUpdateEmail}
+      onEdit={() => {
+        setEmail(initialEmail)
+        setEditing(true)
+      }}
+      onSave={updateEmail}
       onCancel={() => {
         setEmail(initialEmail)
         setEditing(false)

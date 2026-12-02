@@ -14,7 +14,9 @@ export function validateRecoveryPassword(
   return null
 }
 
-export async function verifyRecoveryIdentity(): Promise<RecoveryIdentity> {
+export async function verifyRecoveryIdentity(
+  verifiedToken?: string,
+): Promise<RecoveryIdentity> {
   const {
     data: { session },
     error,
@@ -33,9 +35,10 @@ export async function verifyRecoveryIdentity(): Promise<RecoveryIdentity> {
     !claims ||
     claims.sub !== session.user.id ||
     typeof claims.session_id !== 'string' ||
-    !claims.amr?.some(
-      (method) => typeof method !== 'string' && method.method === 'recovery',
-    )
+    (verifiedToken !== session.access_token &&
+      !claims.amr?.some(
+        (method) => typeof method !== 'string' && method.method === 'recovery',
+      ))
   ) {
     throw new Error(INVALID_RECOVERY_MESSAGE)
   }

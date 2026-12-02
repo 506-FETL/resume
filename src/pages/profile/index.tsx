@@ -12,7 +12,8 @@ export default function ProfilePage() {
   const user = useUserStore((state) => state.currentUser)
   const authStatus = useUserStore((state) => state.authStatus)
 
-  if (authStatus === 'anonymous') return <Navigate to='/login' replace />
+  if (authStatus === 'anonymous')
+    return <Navigate to='/login?redirect=%2Fprofile' replace />
 
   return (
     <AnimatedContent animationKey={!user ? 'loading' : 'ready'}>

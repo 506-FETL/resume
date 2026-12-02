@@ -3,6 +3,7 @@ const url = new URL(window.location.href)
 const hash = new URLSearchParams(url.hash.slice(1))
 
 export const recoveryCallback = {
+  tokenHash: hash.get('type') === 'recovery' ? hash.get('token_hash') : null,
   isResetPage: url.pathname === '/reset-password',
   hasCode: url.searchParams.has('code'),
   hasTokens: hash.has('access_token'),

@@ -2,9 +2,7 @@ import { User as UserIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { useCurrentUserName } from '@/hooks/use-current-user'
-import { useDebounce } from '@/hooks/use-debounce'
 import { updateProfile } from '@/lib/supabase/user'
-import { useProfileStore } from '../../../store'
 import { EditableField } from '../../editable-field'
 
 interface NameRowProps {
@@ -14,10 +12,8 @@ interface NameRowProps {
 export function NameRow({ initialFullName }: NameRowProps) {
   const currentName = useCurrentUserName()
   const [fullName, setFullName] = useState(initialFullName)
-  const editing = useProfileStore((s) => s.name.isEditing)
-  const saving = useProfileStore((s) => s.name.isSaving)
-  const setEditing = useProfileStore((s) => s.setNameEditing)
-  const setSaving = useProfileStore((s) => s.setNameSaving)
+  const [editing, setEditing] = useState(false)
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     setFullName(initialFullName)
@@ -49,8 +45,6 @@ export function NameRow({ initialFullName }: NameRowProps) {
     }
   }
 
-  const debouncedUpdateName = useDebounce(updateFullName, 500)
-
   return (
     <EditableField
       id='name'
@@ -61,7 +55,7 @@ export function NameRow({ initialFullName }: NameRowProps) {
       isSaving={saving}
       onValueChange={setFullName}
       onEdit={() => setEditing(true)}
-      onSave={debouncedUpdateName}
+      onSave={updateFullName}
       onCancel={() => {
         setFullName(initialFullName)
         setEditing(false)

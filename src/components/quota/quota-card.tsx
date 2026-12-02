@@ -25,7 +25,7 @@ import {
  * 并提供当前账户的额度说明。
  */
 export function QuotaCard() {
-  const { quota, loading, error } = useAiQuota()
+  const { quota, loading, error, refetch } = useAiQuota()
   const openDialog = useUpgradeDialogStore((s) => s.openDialog)
 
   return (
@@ -49,12 +49,22 @@ export function QuotaCard() {
       <CardContent className='px-0'>
         {loading ? (
           <QuotaCardSkeleton />
-        ) : error || !quota ? (
-          <p className='text-sm text-muted-foreground'>
-            额度信息加载失败，请稍后重试
-          </p>
+        ) : !quota ? (
+          <div className='flex items-center gap-3 text-sm text-muted-foreground'>
+            <p role='status'>额度信息加载失败</p>
+            <Button size='sm' variant='outline' onClick={refetch}>
+              重试
+            </Button>
+          </div>
         ) : (
-          <QuotaCardBody quota={quota} />
+          <>
+            <QuotaCardBody quota={quota} />
+            {error && (
+              <p role='status' className='mt-2 text-sm text-muted-foreground'>
+                刷新失败，当前显示上次查询的额度。
+              </p>
+            )}
+          </>
         )}
       </CardContent>
     </Card>

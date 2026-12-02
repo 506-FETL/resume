@@ -13,7 +13,6 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { useDebounce } from '@/hooks/use-debounce'
 import supabase from '@/lib/supabase/client'
 import { Spinner } from './ui/spinner'
 
@@ -59,7 +58,7 @@ export function UpdatePasswordDialog() {
   }, [oldPassword, newPassword, confirmPassword])
 
   const handleUpdatePassword = useCallback(async () => {
-    if (!validatePassword()) return
+    if (loading || !validatePassword()) return
 
     setLoading(true)
 
@@ -108,22 +107,33 @@ export function UpdatePasswordDialog() {
     } finally {
       setLoading(false)
     }
-  }, [validatePassword, oldPassword, newPassword])
+  }, [loading, validatePassword, oldPassword, newPassword])
 
-  // 使用防抖 hook
-  const debouncedSubmit = useDebounce(handleUpdatePassword, 500)
+  const changeOpen = (nextOpen: boolean) => {
+    if (loading) return
+    if (nextOpen) {
+      setOldPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+    }
+
+    setOpen(nextOpen)
+  }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    debouncedSubmit()
+    handleUpdatePassword()
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
         <Button variant='outline'>修改密码</Button>
       </DialogTrigger>
-      <DialogContent className='max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md'>
+      <DialogContent
+        showCloseButton={!loading}
+        className='max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md'
+      >
         <DialogHeader>
           <DialogTitle className='flex items-center gap-2'>
             <Lock className='size-5' />
@@ -139,6 +149,7 @@ export function UpdatePasswordDialog() {
               <FieldLabel htmlFor='old-password'>旧密码</FieldLabel>
               <Input
                 id='old-password'
+                autoComplete='current-password'
                 type='password'
                 placeholder='请输入旧密码'
                 value={oldPassword}
@@ -151,6 +162,7 @@ export function UpdatePasswordDialog() {
               <FieldLabel htmlFor='new-password'>新密码</FieldLabel>
               <Input
                 id='new-password'
+                autoComplete='new-password'
                 type='password'
                 placeholder='至少 6 个字符'
                 value={newPassword}
@@ -164,6 +176,7 @@ export function UpdatePasswordDialog() {
               <FieldLabel htmlFor='confirm-password'>确认新密码</FieldLabel>
               <Input
                 id='confirm-password'
+                autoComplete='new-password'
                 type='password'
                 placeholder='请再次输入新密码'
                 value={confirmPassword}
@@ -178,12 +191,12 @@ export function UpdatePasswordDialog() {
             <Button
               type='button'
               variant='outline'
-              onClick={() => setOpen(false)}
+              onClick={() => changeOpen(false)}
               disabled={loading}
             >
               取消
             </Button>
-            <Button type='submit' disabled={loading}>
+            <Button type='submit' aria-busy={loading} disabled={loading}>
               {loading && <Spinner data-icon='inline-start' />}
               确认修改
             </Button>

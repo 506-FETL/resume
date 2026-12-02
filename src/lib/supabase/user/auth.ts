@@ -1,7 +1,15 @@
 import supabase from '../client'
 
-export async function SignUpWithEmail(email: string, password: string) {
-  const { error } = await supabase.auth.signUp({ email, password })
+export async function SignUpWithEmail(
+  email: string,
+  password: string,
+  emailRedirectTo?: string,
+) {
+  const { error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: { emailRedirectTo },
+  })
 
   if (error) throw error
 }

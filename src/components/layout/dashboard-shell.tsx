@@ -92,6 +92,7 @@ export function DashboardShell({
           <AnimatePresence mode={sidebarPage ? 'sync' : 'wait'} initial={false}>
             <PresencePage
               key={routeKey}
+              data-route-viewport
               initial={reduceMotion ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{

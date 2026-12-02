@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { Check, Pencil, X } from 'lucide-react'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
@@ -36,6 +36,10 @@ export function EditableField({
 }: EditableFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null)
 
+  useLayoutEffect(() => {
+    if (isEditing) inputRef.current?.focus({ preventScroll: true })
+  }, [isEditing])
+
   const moveFocus = (action: () => void) => {
     inputRef.current?.focus({ preventScroll: true })
     action()
@@ -54,6 +58,22 @@ export function EditableField({
           type={type}
           value={value}
           onChange={(e) => onValueChange(e.target.value)}
+          onKeyDown={(event) => {
+            if (
+              !isEditing ||
+              isSaving ||
+              event.nativeEvent.isComposing ||
+              event.keyCode === 229
+            )
+              return
+
+            if (event.key === 'Enter' || event.key === 'Escape') {
+              event.preventDefault()
+
+              if (event.key === 'Enter') onSave()
+              else onCancel()
+            }
+          }}
           readOnly={!isEditing || isSaving}
           aria-busy={isSaving}
           className={
@@ -70,7 +90,7 @@ export function EditableField({
             <Button
               variant='outline'
               size='icon'
-              onClick={() => moveFocus(onEdit)}
+              onClick={onEdit}
               aria-label={`编辑${label}`}
             >
               <Pencil />

@@ -40,6 +40,8 @@ export function SignUpForm({
   const [isLoading, setIsLoading] = useState(false)
   const [success, setSuccess] = useState(false)
 
+  const loginPath = `/login?redirect=${encodeURIComponent(redirect)}`
+
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
@@ -53,7 +55,12 @@ export function SignUpForm({
     setIsLoading(true)
 
     try {
-      await SignUpWithEmail(email, password)
+      await SignUpWithEmail(
+        email,
+        password,
+        new URL(loginPath, window.location.origin).href,
+      )
+
       containerRef.current?.focus({ preventScroll: true })
       setSuccess(true)
     } catch (error: unknown) {
@@ -81,9 +88,7 @@ export function SignUpForm({
             </CardHeader>
             <CardContent className='px-0'>
               <Button asChild className='w-full'>
-                <Link to={`/login?redirect=${encodeURIComponent(redirect)}`}>
-                  返回登录
-                </Link>
+                <Link to={loginPath}>返回登录</Link>
               </Button>
             </CardContent>
           </Card>
@@ -183,10 +188,7 @@ export function SignUpForm({
                 </FieldGroup>
                 <div className='mt-4 text-center text-sm'>
                   已有账号？
-                  <Link
-                    to={`/login?redirect=${encodeURIComponent(redirect)}`}
-                    className='underline underline-offset-4'
-                  >
+                  <Link to={loginPath} className='underline underline-offset-4'>
                     登录
                   </Link>
                 </div>

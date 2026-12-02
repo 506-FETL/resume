@@ -40,11 +40,15 @@ function getSystemTheme(): ResolvedTheme {
 function getStoredTheme(storageKey: string, defaultTheme: Theme): Theme {
   if (typeof window === 'undefined') return defaultTheme
 
-  const storedTheme = window.localStorage.getItem(storageKey)
+  try {
+    const storedTheme = window.localStorage.getItem(storageKey)
 
-  return THEME_STORAGE_VALUES.includes(storedTheme as Theme)
-    ? (storedTheme as Theme)
-    : defaultTheme
+    return THEME_STORAGE_VALUES.includes(storedTheme as Theme)
+      ? (storedTheme as Theme)
+      : defaultTheme
+  } catch {
+    return defaultTheme
+  }
 }
 
 export function ThemeProvider({
@@ -79,8 +83,10 @@ export function ThemeProvider({
 
   const setTheme = useCallback(
     (nextTheme: Theme) => {
-      if (typeof window !== 'undefined') {
+      try {
         window.localStorage.setItem(storageKey, nextTheme)
+      } catch {
+        // 浏览器限制本地存储时，本次访问仍可切换主题。
       }
 
       setThemeState(nextTheme)

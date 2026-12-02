@@ -1,6 +1,8 @@
 import { useRef } from 'react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import AnimatedContent from '@/components/motion/animated-content'
+import { LoadingRegion } from '@/components/loading-skeleton'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -22,7 +24,7 @@ export function UpgradeDialog() {
   const open = useUpgradeDialogStore((s) => s.open)
   const reason = useUpgradeDialogStore((s) => s.reason)
   const setOpen = useUpgradeDialogStore((s) => s.setOpen)
-  const { quota, loading, error, refetch } = useAiQuota()
+  const { quota, loading, refreshing, error, refetch } = useAiQuota()
   const reduceMotion = useReducedMotion()
   const returnFocusRef = useRef<HTMLElement | null>(null)
 
@@ -56,16 +58,18 @@ export function UpgradeDialog() {
         </DialogHeader>
 
         <AnimatedContent
-          animationKey={
-            loading ? 'loading' : error || !quota ? 'unavailable' : 'ready'
-          }
+          animationKey={loading ? 'loading' : quota ? 'ready' : 'unavailable'}
         >
           <div className='rounded-lg border bg-muted/30 p-4 text-sm leading-6'>
             {loading ? (
-              <p role='status' className='text-muted-foreground'>
-                正在查询额度…
-              </p>
-            ) : error || !quota ? (
+              <LoadingRegion
+                label='正在读取 AI 额度'
+                className='flex h-13 flex-col justify-center gap-3'
+              >
+                <Skeleton className='h-4 w-36' />
+                <Skeleton className='h-3 w-24' />
+              </LoadingRegion>
+            ) : !quota ? (
               <p role='status' className='text-muted-foreground'>
                 没能加载额度，请重试。
               </p>
@@ -81,18 +85,24 @@ export function UpgradeDialog() {
                 </p>
               </>
             )}
+            {quota && error && (
+              <p role='status' className='mt-2 text-muted-foreground'>
+                刷新失败，当前显示上次查询的额度。
+              </p>
+            )}
           </div>
         </AnimatedContent>
         <p className='text-xs text-muted-foreground'>暂时不能购买额外额度。</p>
         <DialogFooter>
           <Button
             variant='outline'
-            disabled={loading}
+            disabled={loading || refreshing}
+            aria-busy={loading || refreshing}
             onClick={() => {
               refetch()
             }}
           >
-            {loading ? '查询中…' : '刷新额度'}
+            {loading || refreshing ? '刷新中…' : '刷新额度'}
           </Button>
           <DialogClose asChild>
             <Button>我知道了</Button>

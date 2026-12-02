@@ -1,6 +1,6 @@
 import { Infinity as InfinityIcon } from 'lucide-react'
 import { Progress } from '@/components/ui/progress'
-import { LoadingStatus } from '@/components/loading-status'
+import { QuotaMeterSkeleton } from '@/components/quota/skeleton'
 import { useAiQuota } from '@/hooks/use-ai-quota'
 import { cn } from '@/lib/utils'
 import { getQuotaTone, getUsedPercent } from './utils'
@@ -13,12 +13,7 @@ export function QuotaMeter({ className }: { className?: string }) {
   const { quota, loading, error } = useAiQuota()
 
   if (loading) {
-    return (
-      <LoadingStatus
-        label='正在读取 AI 额度'
-        className={cn('min-h-6 py-1 text-center text-xs', className)}
-      />
-    )
+    return <QuotaMeterSkeleton className={className} />
   }
 
   // 拉取失败或无数据时静默隐藏，不打扰输入

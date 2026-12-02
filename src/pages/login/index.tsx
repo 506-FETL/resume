@@ -8,7 +8,7 @@ function Login() {
   const [searchParams] = useSearchParams()
   const redirect = sanitizeAppRedirect(searchParams.get('redirect'))
 
-  useAlreadyLoggedRedirect(redirect)
+  useAlreadyLoggedRedirect('/login', redirect)
 
   return (
     <AuthLayout>

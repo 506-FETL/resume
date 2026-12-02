@@ -15,7 +15,7 @@ export default String.raw`            <tr>
                     word-break: break-all;
                   "
                 >
-                  {{ .ConfirmationURL }}
+                  {{ if .RedirectTo }}{{ .RedirectTo }}{{ else }}{{ .SiteURL }}/reset-password{{ end }}#type=recovery&amp;token_hash={{ .TokenHash }}
                 </p>
               </td>
             </tr>

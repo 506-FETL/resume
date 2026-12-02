@@ -1,6 +1,6 @@
 import { Infinity as InfinityIcon } from 'lucide-react'
 import { Progress } from '@/components/ui/progress'
-import { LoadingStatus } from '@/components/loading-status'
+import { QuotaMenuSkeleton } from '@/components/quota/skeleton'
 import { useAiQuota } from '@/hooks/use-ai-quota'
 import { cn } from '@/lib/utils'
 import { getPlanBadge, getQuotaTone, getUsedPercent } from './utils'
@@ -10,18 +10,13 @@ import { getPlanBadge, getQuotaTone, getUsedPercent } from './utils'
  * root 等无限额度账户展示「无限」并带角色标签。作为只读信息块渲染，非可点击菜单项。
  */
 export function QuotaMenuRow() {
-  const { quota, loading, error } = useAiQuota()
+  const { quota, loading } = useAiQuota()
 
   if (loading) {
-    return (
-      <LoadingStatus
-        label='正在读取 AI 额度'
-        className='min-h-7 px-2 py-1.5 text-xs'
-      />
-    )
+    return <QuotaMenuSkeleton />
   }
 
-  if (error || !quota) return null
+  if (!quota) return null
 
   const { remaining, dailyLimit, usedToday, plan, unlimited } = quota
   const badge = getPlanBadge(plan)

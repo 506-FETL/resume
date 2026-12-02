@@ -31,6 +31,7 @@ export function useAiQuota() {
       (loading ||
         currentUserId === undefined ||
         (Boolean(currentUserId) && !hasFetched)),
+    refreshing: Boolean(quota) && loading,
     error,
     refetch: fetchQuota,
   }

@@ -1,7 +1,7 @@
 import { PageTitle } from '@/components/layout/page-layout'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
 import {
@@ -18,11 +18,20 @@ import {
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
+import { sanitizeAppRedirect } from '@/lib/auth/redirect'
 import { WORKSPACE_PATH } from '@/lib/workspace-path'
 import { INVALID_RECOVERY_MESSAGE } from '../../const'
 import { useRecoveryStore } from '../../store'
 
 export function ResetPasswordForm() {
+  const [params] = useSearchParams()
+  const target = params.get('redirect')
+  const destination = sanitizeAppRedirect(target, WORKSPACE_PATH)
+
+  const retry = target
+    ? `/forgot-password?redirect=${encodeURIComponent(destination)}`
+    : '/forgot-password'
+
   const reduceMotion = useReducedMotion()
   const { status, error, submitting, submit } = useRecoveryStore()
   const [password, setPassword] = useState('')
@@ -109,7 +118,11 @@ export function ResetPasswordForm() {
               </form>
             ) : status === 'success' ? (
               <Button asChild className='w-full'>
-                <Link to={WORKSPACE_PATH}>完成，返回首页</Link>
+                <Link to={destination}>
+                  {destination === WORKSPACE_PATH
+                    ? '完成，返回首页'
+                    : '完成，返回原页面'}
+                </Link>
               </Button>
             ) : (
               <div className='space-y-4'>
@@ -117,7 +130,7 @@ export function ResetPasswordForm() {
                   {INVALID_RECOVERY_MESSAGE}
                 </p>
                 <Button asChild className='w-full'>
-                  <Link to='/forgot-password'>重新申请重置邮件</Link>
+                  <Link to={retry}>重新申请重置邮件</Link>
                 </Button>
               </div>
             )}

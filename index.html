@@ -2,6 +2,27 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      if (location.pathname !== '/') {
+        let theme
+        try {
+          theme = localStorage.getItem('vite-ui-theme')
+        } catch {
+          // 无法读取偏好时跟随系统。
+        }
+        const dark =
+          theme === 'dark' ||
+          (theme !== 'light' &&
+            matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.classList.add(dark ? 'dark' : 'light')
+      }
+    </script>
+    <style>
+      html.dark {
+        color-scheme: dark;
+        background-color: var(--background, #0a0a0a);
+      }
+    </style>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta

@@ -16,7 +16,7 @@ export const AnimatedThemeToggler = ({
   duration = DURATION.slow * 1000,
   ...props
 }: AnimatedThemeTogglerProps) => {
-  const { theme, setTheme } = useTheme()
+  const { resolvedTheme, setTheme } = useTheme()
   const buttonRef = useRef<HTMLButtonElement>(null)
   const reduceMotion = useReducedMotion()
   const activeTransition = useRef<ViewTransition | null>(null)
@@ -47,7 +47,7 @@ export const AnimatedThemeToggler = ({
     )
 
     const applyTheme = () => {
-      setTheme(theme === 'dark' ? 'light' : 'dark')
+      setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')
     }
 
     if (reduceMotion || typeof document.startViewTransition !== 'function') {
@@ -88,7 +88,7 @@ export const AnimatedThemeToggler = ({
         })
         .catch(() => undefined)
     }
-  }, [theme, duration, reduceMotion, setTheme])
+  }, [resolvedTheme, duration, reduceMotion, setTheme])
 
   return (
     <Button
@@ -99,7 +99,7 @@ export const AnimatedThemeToggler = ({
       className={cn(className)}
       {...props}
     >
-      {theme === 'dark' ? <Sun /> : <Moon />}
+      {resolvedTheme === 'dark' ? <Sun /> : <Moon />}
       <span className='sr-only'>切换主题</span>
     </Button>
   )

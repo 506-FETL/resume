@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { sanitizeAppRedirect } from '@/lib/auth/redirect'
 import { RESET_PASSWORD_PATH } from '../const'
 import { useRecoveryStore } from '../store'
 
@@ -9,7 +10,7 @@ export function useRecoveryNavigation() {
   const shouldRedirect = useRecoveryStore((state) => state.shouldRedirect)
   const finishNavigation = useRecoveryStore((state) => state.finishNavigation)
   const navigate = useNavigate()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
 
   useEffect(() => {
     initialize()
@@ -17,10 +18,17 @@ export function useRecoveryNavigation() {
 
   useEffect(() => {
     if (shouldRedirect) {
-      navigate(RESET_PASSWORD_PATH, { replace: true })
+      const target = new URLSearchParams(search).get('redirect')
+
+      const query = target
+        ? `?redirect=${encodeURIComponent(sanitizeAppRedirect(target))}`
+        : ''
+
+      navigate(RESET_PASSWORD_PATH + query, { replace: true })
+
       finishNavigation()
     }
-  }, [finishNavigation, navigate, pathname, shouldRedirect])
+  }, [finishNavigation, navigate, search, shouldRedirect])
 
   return (
     status === 'checking' ||

@@ -2,7 +2,7 @@ import { PageTitle } from '@/components/layout/page-layout'
 import { AnimatePresence, motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import React, { useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
 import {
@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
+import { sanitizeAppRedirect } from '@/lib/auth/redirect'
 import { authErrorMessage } from '@/lib/auth/feedback'
 import { DURATION, EASE } from '@/lib/motion'
 import supabase from '@/lib/supabase/client'
@@ -29,6 +30,13 @@ export function ForgotPasswordForm({
   ...props
 }: React.ComponentPropsWithoutRef<'div'>) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const [params] = useSearchParams()
+  const target = params.get('redirect')
+
+  const query = target
+    ? `?redirect=${encodeURIComponent(sanitizeAppRedirect(target))}`
+    : ''
+
   const reduceMotion = useReducedMotion()
   const [email, setEmail] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -42,7 +50,8 @@ export function ForgotPasswordForm({
 
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: new URL('/reset-password', window.location.origin).href,
+        redirectTo: new URL(`/reset-password${query}`, window.location.origin)
+          .href,
       })
 
       if (error) throw error
@@ -74,7 +83,7 @@ export function ForgotPasswordForm({
             </CardHeader>
             <CardContent className='flex flex-col gap-2 px-0'>
               <Button asChild>
-                <Link to='/login'>返回登录</Link>
+                <Link to={`/login${query}`}>返回登录</Link>
               </Button>
               <Button
                 variant='outline'
@@ -153,7 +162,10 @@ export function ForgotPasswordForm({
                   </Button>
                 </FieldGroup>
                 <div className='mt-4 text-center text-sm'>
-                  <Link to='/login' className='underline underline-offset-4'>
+                  <Link
+                    to={`/login${query}`}
+                    className='underline underline-offset-4'
+                  >
                     返回登录
                   </Link>
                 </div>

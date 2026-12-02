@@ -57,6 +57,19 @@ export const useRecoveryStore = create<RecoveryStore>((set, get) => ({
 
         return
       }
+      if (recoveryCallback.tokenHash) {
+        const { data, error: verifyError } = await supabase.auth.verifyOtp({
+          token_hash: recoveryCallback.tokenHash,
+          type: 'recovery',
+        })
+
+        if (verifyError || !data.session)
+          throw new Error(INVALID_RECOVERY_MESSAGE)
+
+        await checkRecovery(true, data.session.access_token)
+
+        return
+      }
       if (
         expectsRecovery ||
         recoveryCallback.hasTokens ||
@@ -96,7 +109,9 @@ export const useRecoveryStore = create<RecoveryStore>((set, get) => ({
     set({ submitting: true, error: null })
 
     try {
-      const current = await verifyRecoveryIdentity()
+      const current = await verifyRecoveryIdentity(
+        original.session.access_token,
+      )
 
       if (!isSameRecovery(original, current) || get().identity !== original)
         throw new Error(INVALID_RECOVERY_MESSAGE)
@@ -126,11 +141,11 @@ export const useRecoveryStore = create<RecoveryStore>((set, get) => ({
   },
 }))
 
-async function checkRecovery(required: boolean) {
+async function checkRecovery(required: boolean, verifiedToken?: string) {
   const currentRevision = ++revision
 
   try {
-    const identity = await verifyRecoveryIdentity()
+    const identity = await verifyRecoveryIdentity(verifiedToken)
 
     if (revision === currentRevision)
       useRecoveryStore.setState({
@@ -153,7 +168,11 @@ async function checkRecovery(required: boolean) {
 supabase.auth.onAuthStateChange((event, session) => {
   const state = useRecoveryStore.getState()
 
-  if (event === 'PASSWORD_RECOVERY' && state.status !== 'success') {
+  if (
+    event === 'PASSWORD_RECOVERY' &&
+    !recoveryCallback.tokenHash &&
+    state.status !== 'success'
+  ) {
     // Auth callbacks run under the SDK lock: never await Auth methods here.
     setTimeout(() => {
       checkRecovery(true)

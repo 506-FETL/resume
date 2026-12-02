@@ -76,7 +76,7 @@ export function LoginForm({ redirect, className, ...props }: LoginFormProps) {
                 <div className='flex items-center justify-between gap-2'>
                   <FieldLabel htmlFor='password'>密码</FieldLabel>
                   <Link
-                    to='/forgot-password'
+                    to={`/forgot-password?redirect=${encodeURIComponent(redirect)}`}
                     className='text-sm underline-offset-4 hover:underline'
                   >
                     忘记密码？
