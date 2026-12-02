@@ -1,5 +1,5 @@
 import { createDeferredComponent } from '@/components/deferred-content'
-import { LoadingStatus } from '@/components/loading-status'
+import { CalendarSkeleton, FormSkeleton } from '@/components/loading-skeleton'
 import type { ComponentProps } from 'react'
 
 export const DrawerStageDetail = createDeferredComponent<
@@ -8,7 +8,12 @@ export const DrawerStageDetail = createDeferredComponent<
 
 export const DrawerEditForm = createDeferredComponent<
   ComponentProps<typeof import('../edit-form').default>
->(() => import('../edit-form'), '职位编辑表单')
+>(
+  () => import('../edit-form'),
+  '职位编辑表单',
+  <FormSkeleton label='正在加载职位编辑表单' className='px-0' />,
+  { wrapFallback: false },
+)
 
 export const TrackerCalendar = createDeferredComponent<
   ComponentProps<typeof import('@/components/ui/calendar').Calendar>
@@ -18,9 +23,6 @@ export const TrackerCalendar = createDeferredComponent<
       default: Calendar,
     })),
   '日期选择器',
-  <LoadingStatus
-    label='正在加载日历'
-    className='grid h-68 w-64 place-items-center'
-  />,
+  <CalendarSkeleton />,
   { wrapFallback: false },
 )

@@ -20,7 +20,7 @@ export const DropZoneContent: React.FC<{ maxSize: number; limit: number }> = ({
         <em>点击上传</em> 或拖放图片文件到此处
       </span>
       <span className='tiptap-image-upload-subtext'>
-        最多 {limit} 个文件, 每个 {maxSize / 1024 / 1024} MB
+        最多 {limit} 张图片，每张不超过 {maxSize / 1024 / 1024} MB
       </span>
     </div>
   </>

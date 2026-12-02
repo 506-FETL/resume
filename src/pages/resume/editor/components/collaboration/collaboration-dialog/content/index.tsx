@@ -3,6 +3,8 @@ import { Copy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DialogFooter } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { useId } from 'react'
 import { useCollaborationPanel } from '../../context'
 
 export default function CollaborationDialogContent() {
@@ -57,19 +59,25 @@ function SharingContent({
   onClose: () => void
   isStopping: boolean
 }) {
+  const linkId = useId()
+
   return (
     <>
       <div className='space-y-6'>
         <div className='space-y-2'>
-          <p className='text-sm text-muted-foreground'>分享链接</p>
+          <Label htmlFor={linkId} className='text-sm text-muted-foreground'>
+            分享链接
+          </Label>
           <div className='flex items-center gap-2'>
             <Input
+              id={linkId}
               readOnly
               value={shareUrl ?? ''}
               className='flex-1 text-xs md:text-sm'
             />
             <Button
               type='button'
+              aria-label='复制协作链接'
               size='sm'
               variant='outline'
               onClick={onCopyShareLink}

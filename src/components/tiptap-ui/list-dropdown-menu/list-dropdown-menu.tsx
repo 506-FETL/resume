@@ -87,7 +87,7 @@ export function ListDropdownMenu({
           tabIndex={-1}
           disabled={!canToggle}
           data-disabled={!canToggle}
-          aria-label='List options'
+          aria-label='设置列表格式'
           {...props}
         >
           <Icon className='tiptap-button-icon' />

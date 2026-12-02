@@ -7,7 +7,7 @@ export async function setResumeShareActive(shareId: string, isActive: boolean) {
     .from('resume_shares')
     .update({ is_active: isActive })
     .eq('id', shareId)
-    .select('is_active,updated_at')
+    .select('is_active,updated_at,view_count,last_viewed_at')
     .single()
 
   if (error) throw error

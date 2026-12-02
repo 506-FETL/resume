@@ -1,3 +1,5 @@
+import { LoadingRegion } from '@/components/loading-skeleton'
+import { Skeleton } from '@/components/ui/skeleton'
 import useUserStore from '@/store/user'
 import { useJobContextStore } from '@/lib/job-context'
 import type { SnapshotProvider } from '../../types'
@@ -22,6 +24,29 @@ import ShareDrawer from '../share-drawer'
 const QuickDialogContent = createDeferredComponent(
   () => import('./content'),
   '分享面板',
+  <LoadingRegion label='正在加载分享面板' className='space-y-6'>
+    <div className='space-y-4'>
+      <h3 className='text-sm font-medium'>用途与隐私</h3>
+      <div className='grid grid-cols-2 gap-2'>
+        <Skeleton className='h-16' />
+        <Skeleton className='h-16' />
+      </div>
+      <Skeleton className='h-9 w-full' />
+    </div>
+    <div className='space-y-4 border-t pt-5'>
+      <h3 className='text-sm font-medium'>链接设置</h3>
+      <div className='grid gap-4 sm:grid-cols-2'>
+        <Skeleton className='h-9' />
+        <Skeleton className='h-9' />
+      </div>
+      <Skeleton className='h-9 w-full' />
+    </div>
+    <div className='space-y-3 border-t pt-5'>
+      <h3 className='text-sm font-medium'>已有链接</h3>
+      <Skeleton className='h-4 w-2/3' />
+    </div>
+  </LoadingRegion>,
+  { wrapFallback: false },
 )
 
 interface QuickDialogProps {

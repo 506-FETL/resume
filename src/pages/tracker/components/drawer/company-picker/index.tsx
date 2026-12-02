@@ -1,3 +1,4 @@
+import { OptionRowsSkeleton } from '@/components/loading-skeleton'
 import type { TrackerCompanyOption } from '@/lib/supabase/resume/tracker-companies'
 import { useEffect, useMemo, useState } from 'react'
 import { Combobox as BaseCombobox } from '@base-ui/react/combobox'
@@ -247,11 +248,13 @@ export function CompanyPicker({
           }}
         >
           <ComboboxEmpty>
-            {companiesLoading
-              ? '正在加载公司…'
-              : companiesError
-                ? '公司加载失败，请重试'
-                : '没有匹配的公司'}
+            {companiesLoading ? (
+              <OptionRowsSkeleton label='正在加载公司' />
+            ) : companiesError ? (
+              '公司加载失败，请重试'
+            ) : (
+              '没有匹配的公司'
+            )}
           </ComboboxEmpty>
           <ComboboxList
             onScroll={(event) => {

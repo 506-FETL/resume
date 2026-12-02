@@ -13,6 +13,7 @@ import {
   canToggleList,
   isListActive,
   listIcons,
+  listLabels,
 } from '@/components/tiptap-ui/list-button'
 // --- Hooks ---
 import { useTiptapEditor } from '@/hooks/use-tiptap-editor'
@@ -47,17 +48,17 @@ export interface ListOption {
 
 export const listOptions: ListOption[] = [
   {
-    label: 'Bullet List',
+    label: listLabels.bulletList,
     type: 'bulletList',
     icon: ListIcon,
   },
   {
-    label: 'Ordered List',
+    label: listLabels.orderedList,
     type: 'orderedList',
     icon: ListOrderedIcon,
   },
   {
-    label: 'Task List',
+    label: listLabels.taskList,
     type: 'taskList',
     icon: ListTodoIcon,
   },
@@ -223,7 +224,7 @@ export function useListDropdownMenu(config?: UseListDropdownMenuConfig) {
     canToggle: canToggleAny,
     types,
     filteredLists,
-    label: 'List',
+    label: '列表',
     Icon: activeList ? listIcons[activeList.type] : ListIcon,
   }
 }

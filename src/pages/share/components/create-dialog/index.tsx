@@ -171,7 +171,7 @@ export default function CreateDialog({
           </h3>
           <FieldGroup className='grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2'>
             <Field className='min-w-0 sm:col-span-2'>
-              <FieldLabel>选择简历</FieldLabel>
+              <FieldLabel htmlFor='new-share-resume'>选择简历</FieldLabel>
               <Popover
                 modal
                 open={open && resumeOpen}
@@ -179,6 +179,7 @@ export default function CreateDialog({
               >
                 <PopoverTrigger asChild>
                   <Button
+                    id='new-share-resume'
                     variant='outline'
                     role='combobox'
                     aria-expanded={resumeOpen}

@@ -190,6 +190,7 @@ export function CollaborationControls({
             className='block'
           >
             {renderSyncStatus({
+              isOffline,
               isSyncing,
               syncError,
               pendingChanges,
@@ -207,11 +208,13 @@ export function CollaborationControls({
 }
 
 function renderSyncStatus({
+  isOffline,
   isSyncing,
   syncError,
   pendingChanges,
   lastSyncTime,
 }: {
+  isOffline: boolean
   isSyncing: boolean
   syncError: string | null
   pendingChanges: boolean
@@ -221,7 +224,7 @@ function renderSyncStatus({
     return (
       <span className='flex items-center gap-2 text-sm text-muted-foreground font-normal'>
         <Spinner />
-        同步中...
+        {isOffline ? '正在保存到本地' : '正在同步'}
       </span>
     )
   }
@@ -246,8 +249,7 @@ function renderSyncStatus({
   if (lastSyncTime) {
     return (
       <span className='text-sm text-green-600 font-normal dark:text-green-400'>
-        已同步
-        {formatTime(lastSyncTime)}
+        {isOffline ? '已保存到本地' : '已同步'} {formatTime(lastSyncTime)}
       </span>
     )
   }

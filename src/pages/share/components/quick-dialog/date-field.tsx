@@ -2,7 +2,7 @@ import { CalendarIcon, X } from 'lucide-react'
 import { useState } from 'react'
 import { createDeferredComponent } from '@/components/deferred-content'
 import { Button } from '@/components/ui/button'
-import { LoadingStatus } from '@/components/loading-status'
+import { CalendarSkeleton } from '@/components/loading-skeleton'
 import {
   Popover,
   PopoverContent,
@@ -14,10 +14,7 @@ import { formatDate } from '@/utils/date'
 const Calendar = createDeferredComponent(
   () => import('./calendar-content'),
   '日历',
-  <LoadingStatus
-    label='正在加载日历'
-    className='grid h-68 w-64 place-items-center'
-  />,
+  <CalendarSkeleton />,
   { wrapFallback: false },
 )
 
@@ -68,7 +65,8 @@ export default function DateField({
           <Calendar
             autoFocus={open}
             mode='single'
-            captionLayout='dropdown'
+            defaultMonth={value}
+            startMonth={startOfToday()}
             selected={value}
             disabled={(date) => date < startOfToday()}
             onSelect={onChange}

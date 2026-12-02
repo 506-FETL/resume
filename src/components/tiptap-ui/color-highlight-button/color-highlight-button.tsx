@@ -71,7 +71,7 @@ export function ColorHighlightButton({
   } = useColorHighlight({
     editor,
     highlightColor,
-    label: text || `Toggle highlight (${highlightColor})`,
+    label: text || '切换文字高亮',
     hideWhenUnavailable,
     onApplied,
   })

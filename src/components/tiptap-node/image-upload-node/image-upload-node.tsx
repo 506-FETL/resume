@@ -71,7 +71,7 @@ export const ImageUploadNode: React.FC<NodeViewProps> = (props) => {
     const files = e.target.files
 
     if (!files || files.length === 0) {
-      extension.options.onError?.(new Error('No file selected'))
+      extension.options.onError?.(new Error('请选择图片'))
 
       return
     }
@@ -104,10 +104,7 @@ export const ImageUploadNode: React.FC<NodeViewProps> = (props) => {
         <div className='tiptap-image-upload-previews'>
           {fileItems.length > 1 && (
             <div className='tiptap-image-upload-header'>
-              <span>
-                Uploading
-                {fileItems.length} files
-              </span>
+              <span>正在上传 {fileItems.length} 张图片</span>
               <Button
                 type='button'
                 data-style='ghost'
@@ -116,7 +113,7 @@ export const ImageUploadNode: React.FC<NodeViewProps> = (props) => {
                   clearAllFiles()
                 }}
               >
-                Clear All
+                清空列表
               </Button>
             </div>
           )}

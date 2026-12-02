@@ -1,4 +1,4 @@
-import { LoadingStatus } from '@/components/loading-status'
+import { OptionRowsSkeleton } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
 import type { ReactNode } from 'react'
 import type { useOptionPage } from '../../hooks/use-option-page'
@@ -34,7 +34,13 @@ export function OptionResults({
       </div>
     )
 
-  if (result.loading) return <LoadingStatus label={`正在加载${label}`} />
+  if (result.loading)
+    return (
+      <OptionRowsSkeleton
+        label={`正在加载${label}`}
+        rows={result.items.length ? 1 : 3}
+      />
+    )
 
   if (!result.items.length && showEmpty)
     return (

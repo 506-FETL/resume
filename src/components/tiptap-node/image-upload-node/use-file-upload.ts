@@ -8,7 +8,7 @@ export function useFileUpload(options: UploadOptions) {
   const uploadFile = async (file: File): Promise<string | null> => {
     if (file.size > options.maxSize) {
       const error = new Error(
-        `File size exceeds maximum allowed (${options.maxSize / 1024 / 1024}MB)`,
+        `每张图片不能超过 ${options.maxSize / 1024 / 1024} MB`,
       )
 
       options.onError?.(error)
@@ -31,7 +31,7 @@ export function useFileUpload(options: UploadOptions) {
 
     try {
       if (!options.upload) {
-        throw new Error('Upload function is not defined')
+        throw new Error('暂时无法上传图片')
       }
 
       const url = await options.upload(
@@ -46,7 +46,7 @@ export function useFileUpload(options: UploadOptions) {
         abortController.signal,
       )
 
-      if (!url) throw new Error('Upload failed: No URL returned')
+      if (!url) throw new Error('未能获取图片地址，请重新上传')
 
       if (!abortController.signal.aborted) {
         setFileItems((prev) =>
@@ -74,7 +74,7 @@ export function useFileUpload(options: UploadOptions) {
         )
 
         options.onError?.(
-          error instanceof Error ? error : new Error('Upload failed'),
+          error instanceof Error ? error : new Error('图片上传失败，请重试'),
         )
       }
 
@@ -84,17 +84,13 @@ export function useFileUpload(options: UploadOptions) {
 
   const uploadFiles = async (files: File[]): Promise<string[]> => {
     if (!files || files.length === 0) {
-      options.onError?.(new Error('No files to upload'))
+      options.onError?.(new Error('请选择图片'))
 
       return []
     }
 
     if (options.limit && files.length > options.limit) {
-      options.onError?.(
-        new Error(
-          `Maximum ${options.limit} file${options.limit === 1 ? '' : 's'} allowed`,
-        ),
-      )
+      options.onError?.(new Error(`每次最多上传 ${options.limit} 张图片`))
 
       return []
     }

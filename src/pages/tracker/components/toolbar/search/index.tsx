@@ -1,5 +1,5 @@
 import { Search, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { Button } from '@/components/ui/button'
@@ -16,14 +16,18 @@ export function TrackerSearch({ isMobile }: { isMobile: boolean }) {
   const local = useTrackerStore((state) => state.baseScopeComplete)
   const [draft, setDraft] = useState(keyword)
   const [composing, setComposing] = useState(false)
+  const previousKeywordRef = useRef(keyword)
   const reduce = useReducedMotion()
   const { clearSearch } = useTrackerFilterActions()
 
   useEffect(() => {
-    setDraft(keyword)
-  }, [keyword])
+    if (previousKeywordRef.current !== keyword) {
+      previousKeywordRef.current = keyword
+      setDraft(keyword)
 
-  useEffect(() => {
+      return
+    }
+
     if (composing || draft === keyword) return
     if (local || !draft) {
       useTrackerStore.getState().setSearchKeyword(draft)

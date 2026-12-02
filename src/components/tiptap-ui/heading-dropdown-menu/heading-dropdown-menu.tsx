@@ -83,7 +83,7 @@ export function HeadingDropdownMenu({
           tabIndex={-1}
           disabled={!canToggle}
           data-disabled={!canToggle}
-          aria-label='Format text as heading'
+          aria-label='设置标题级别'
           aria-pressed={isActive}
           {...buttonProps}
           ref={ref}
@@ -114,7 +114,7 @@ export function HeadingDropdownMenu({
                     <HeadingButton
                       editor={editor}
                       level={level}
-                      text={`Heading ${level}`}
+                      text={`${level} 级标题`}
                     />
                   </DropdownMenuItem>
                 ))}

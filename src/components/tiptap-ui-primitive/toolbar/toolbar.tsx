@@ -100,7 +100,7 @@ export function Toolbar({
     <div
       ref={composedRef}
       role='toolbar'
-      aria-label='toolbar'
+      aria-label='文字格式'
       data-variant={variant}
       className={cn('tiptap-toolbar', className)}
       {...props}

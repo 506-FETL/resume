@@ -122,7 +122,7 @@ const MainToolbarContent = React.memo(function MainToolbarContent({
       <ToolbarSeparator />
 
       <ToolbarGroup>
-        <ImageUploadButton text='Add' />
+        <ImageUploadButton text='插入图片' />
       </ToolbarGroup>
 
       <Spacer />
@@ -142,7 +142,7 @@ function MobileToolbarContent({
   return (
     <>
       <ToolbarGroup>
-        <Button data-style='ghost' onClick={onBack}>
+        <Button data-style='ghost' aria-label='返回格式工具栏' onClick={onBack}>
           <ArrowLeftIcon className='tiptap-button-icon' />
           {type === 'highlighter' ? (
             <HighlighterIcon className='tiptap-button-icon' />
@@ -201,13 +201,13 @@ export function SimpleEditor({
           autocomplete: 'off',
           autocorrect: 'off',
           autocapitalize: 'off',
-          'aria-label': 'Main content area, start typing to enter text.',
+          'aria-label': '正文编辑区',
           class: 'simple-editor',
         },
       },
       extensions: buildEditorExtensions({
         collab,
-        onImageError: (message) => toast.error(`上传图片失败: ${message}`),
+        onImageError: (message) => toast.error(message),
       }),
       // 协作模式下 Yjs 是内容真源，不能传初始 content（否则每个 peer 都注入导致重复）
       ...(isCollab ? {} : { content }),

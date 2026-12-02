@@ -12,10 +12,10 @@ interface ImageUploadPreviewProps {
 }
 
 function formatFileSize(bytes: number) {
-  if (bytes === 0) return '0 Bytes'
+  if (bytes === 0) return '0 B'
 
   const k = 1024
-  const sizes = ['Bytes', 'KB', 'MB', 'GB']
+  const sizes = ['B', 'KB', 'MB', 'GB']
   const i = Math.floor(Math.log(bytes) / Math.log(k))
 
   return `${Number.parseFloat((bytes / k ** i).toFixed(2))} ${sizes[i]}`
@@ -57,6 +57,7 @@ export const ImageUploadPreview: React.FC<ImageUploadPreviewProps> = ({
           <Button
             type='button'
             data-style='ghost'
+            aria-label={`移除${fileItem.file.name}`}
             onClick={(e) => {
               e.stopPropagation()
               onRemove()

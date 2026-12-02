@@ -87,7 +87,7 @@ export function LinkButton({
       data-style='ghost'
       role='button'
       tabIndex={-1}
-      aria-label='Link'
+      aria-label='链接'
       ref={ref}
       {...props}
     >
@@ -133,7 +133,8 @@ const LinkMain: React.FC<LinkMainProps> = ({
           <InputGroup>
             <Input
               type='url'
-              placeholder='Paste a link...'
+              aria-label='链接地址'
+              placeholder='粘贴链接地址'
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               onKeyDown={handleKeyDown}

@@ -73,7 +73,7 @@ export function ColorHighlightPopoverButton({
       data-appearance='default'
       role='button'
       tabIndex={-1}
-      aria-label='Highlight text'
+      aria-label='文字高亮'
       ref={ref}
       {...props}
     >
@@ -99,7 +99,7 @@ export function ColorHighlightPopoverContent({
   const containerRef = React.useRef<HTMLDivElement>(null)
 
   const menuItems = React.useMemo(
-    () => [...colors, { label: 'Remove highlight', value: 'none' }],
+    () => [...colors, { label: '清除高亮', value: 'none' }],
     [colors],
   )
 
@@ -134,7 +134,7 @@ export function ColorHighlightPopoverContent({
                 key={color.value}
                 editor={editor}
                 highlightColor={color.value}
-                aria-label={`${color.label} highlight color`}
+                aria-label={color.label}
                 tabIndex={index === selectedIndex ? 0 : -1}
                 data-highlighted={selectedIndex === index}
               />
@@ -144,7 +144,7 @@ export function ColorHighlightPopoverContent({
           <ButtonGroup orientation='horizontal'>
             <Button
               onClick={handleRemoveHighlight}
-              aria-label='Remove highlight'
+              aria-label='清除高亮'
               tabIndex={selectedIndex === colors.length ? 0 : -1}
               type='button'
               role='menuitem'
@@ -199,7 +199,7 @@ export function ColorHighlightPopover({
           <Icon className='tiptap-button-icon' />
         </ColorHighlightPopoverButton>
       </PopoverTrigger>
-      <PopoverContent aria-label='Highlight colors'>
+      <PopoverContent aria-label='高亮颜色'>
         <ColorHighlightPopoverContent editor={editor} colors={colors} />
       </PopoverContent>
     </Popover>
