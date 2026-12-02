@@ -1,4 +1,5 @@
 import type { ORDERType, ResumeSchema } from '@/lib/schema'
+import { DEFAULT_ORDER, DEFAULT_VISIBILITY } from '@/lib/schema'
 import type {
   CreationTemplateSelection,
   ImportDraft,
@@ -35,6 +36,33 @@ export function populatedSections(content: ResumeSchema): ORDERType[] {
       }),
     )
   }).map((module) => module.section)
+}
+
+export function importedVisibility(content: ResumeSchema) {
+  const populated = new Set(populatedSections(content))
+  const hidden = { ...DEFAULT_VISIBILITY }
+
+  if (
+    content.job_intent.expectedSalary > 0 ||
+    (content.job_intent.dateEntry && content.job_intent.dateEntry !== '不填')
+  )
+    populated.add('job_intent')
+  if (content.skill_specialty.skills.some((item) => !item.hidden && item.label))
+    populated.add('skill_specialty')
+  if (
+    content.honors_certificates.certificates.some(
+      (item) => !item.hidden && item.name,
+    )
+  )
+    populated.add('honors_certificates')
+  if (content.hobbies.hobbies.some((item) => !item.hidden && item.name))
+    populated.add('hobbies')
+
+  for (const section of DEFAULT_ORDER) {
+    if (section !== 'basics') hidden[section] = !populated.has(section)
+  }
+
+  return hidden
 }
 
 export function importReady(draft: ImportDraft) {

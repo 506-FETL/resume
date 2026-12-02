@@ -1,3 +1,4 @@
+import { openPdfDocument } from '@/lib/pdf-document'
 import { createExperienceBlocks } from '../../experience-sources/extract'
 import { MAX_RESUME_PDF_PAGES, MAX_RESUME_TEXT_LENGTH } from '../const'
 import { createPdfTextAssembler } from '../pdf-text'
@@ -19,11 +20,7 @@ export async function extractPdf(
   const port = new Worker(workerUrl, { type: 'module' })
   const worker = pdfjs.PDFWorker.create({ port })
 
-  const task = pdfjs.getDocument({
-    data,
-    worker,
-    useSystemFonts: true,
-  })
+  const task = openPdfDocument(pdfjs, data, worker)
 
   const abort = () => {
     task.destroy().catch(() => {})

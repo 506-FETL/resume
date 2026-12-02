@@ -7,9 +7,12 @@ import CatalogSkeleton from '@/pages/template/components/catalog-skeleton'
 
 export function TemplateFilterOptionsSkeleton() {
   return (
-    <LoadingRegion label='正在加载筛选选项' className='space-y-2 px-3 py-2'>
-      <Skeleton className='h-3 w-20' />
-      <Skeleton className='h-3 w-16' />
+    <LoadingRegion label='正在加载筛选选项' className='grid gap-1'>
+      {['w-16', 'w-20'].map((width) => (
+        <div key={width} className='flex h-9 items-center px-3'>
+          <Skeleton className={`h-3 ${width}`} />
+        </div>
+      ))}
     </LoadingRegion>
   )
 }
@@ -19,7 +22,11 @@ export function TemplatePageSkeleton() {
     <PageLayout>
       <PageHeader title='简历模板' />
       <div className='grid min-w-0 items-start gap-6 lg:grid-cols-[11rem_minmax(0,1fr)]'>
-        <aside aria-label='筛选模板' className='self-start lg:sticky lg:top-6'>
+        <aside
+          aria-label='筛选模板'
+          aria-busy='true'
+          className='self-start lg:sticky lg:top-6'
+        >
           <div className='flex items-center justify-between gap-1 pb-2.5'>
             <h2 className='min-w-0 flex-1'>
               <Button
@@ -36,7 +43,6 @@ export function TemplatePageSkeleton() {
               重置
             </Button>
           </div>
-          <TemplateFilterOptionsSkeleton />
           <div className='grid gap-3 border-t border-border/60 py-3 lg:gap-5 lg:py-4'>
             {[
               { title: '模板风格', all: '全部风格', icon: Palette },
@@ -67,7 +73,7 @@ export function TemplatePageSkeleton() {
                     {title}
                     <ChevronDown className='ml-auto size-3.5' />
                   </Button>
-                  <div className='px-1 pt-1 pb-1'>
+                  <div className='flex flex-col gap-1 px-1 pt-1 pb-1'>
                     <Button
                       disabled
                       variant='secondary'
@@ -75,6 +81,7 @@ export function TemplatePageSkeleton() {
                     >
                       {all}
                     </Button>
+                    <TemplateFilterOptionsSkeleton />
                   </div>
                 </div>
               </div>

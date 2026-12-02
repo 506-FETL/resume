@@ -1,3 +1,4 @@
+import { OptionRowsSkeleton } from '@/components/loading-skeleton'
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
@@ -10,6 +11,8 @@ import { useResumeCheckStore } from '../../store/checks'
 const CheckPanel = createDeferredComponent(
   () => import('../check-panel'),
   '检查面板',
+  <OptionRowsSkeleton label='正在加载检查面板' />,
+  { wrapFallback: false },
 )
 
 export default function CheckWorkspace({

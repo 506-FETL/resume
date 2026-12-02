@@ -93,6 +93,7 @@ function JobIntentForm({ className }: { className?: string }) {
                 <FormControl>
                   <Input
                     type='number'
+                    min={0}
                     inputMode='numeric'
                     pattern={REGEXP_ONLY_DIGITS}
                     placeholder='例如：20'
@@ -101,7 +102,9 @@ function JobIntentForm({ className }: { className?: string }) {
                       const v = e.target.value
 
                       if (Number(v) < 0) {
-                        toast.error('倒贴上班吗，有点意思')
+                        toast.error('期望薪资不能小于 0')
+
+                        return
                       }
 
                       field.onChange(v && Number(v))

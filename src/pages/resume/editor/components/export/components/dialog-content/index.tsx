@@ -1,11 +1,13 @@
+import { useExportReadiness } from '../../use-export-readiness'
 import type { CheckFilter } from '@/pages/resume/editor/store/checks'
 import type { PreparationRecord } from '@/lib/resume-preparation/types'
-import { AlertCircle, FileText, Printer, Sparkles } from 'lucide-react'
+import { AlertCircle, Sparkles } from 'lucide-react'
 import { useMemo } from 'react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { DialogFooter } from '@/components/ui/dialog'
+import { ExportFooter, ExportNotes } from '../../footer'
+import { ExportSummarySkeleton } from '../../skeleton'
 import { checkResume } from '@/lib/resume-checks/rules'
 import useResumeExportStore from '@/store/resume/export'
 import useResumeStore from '@/store/resume/form'
@@ -39,8 +41,7 @@ export default function ExportContent({
   setOpen,
   viewChecks,
 }: ExportContentProps) {
-  const { documentState, sourceRef, handlePrint, isSourceCurrent } =
-    useResumeExportStore()
+  const ready = useExportReadiness()
 
   const form = useResumeStore()
   const checks = useResumeCheckStore()
@@ -92,9 +93,6 @@ export default function ExportContent({
 
   const snapshotReady = !!snapshot && !!resumeId && !reviewActive
   const blocked = !open || busy || !snapshotReady
-  const sourceReady = documentState.status === 'ready' && !!isSourceCurrent?.()
-  const pdfReady = sourceReady && !!handlePrint
-  const wordReady = sourceReady && !!sourceRef?.current
   const sourceStatus = sameIdentity ? checks.sourceStatus : 'loading'
   const sourceFailed = sourceStatus === 'error'
   const proofreadFailed = sameIdentity && checks.proofreadStatus === 'error'
@@ -147,9 +145,13 @@ export default function ExportContent({
     <>
       <div className='min-h-0 flex-1 space-y-3 overflow-y-auto'>
         {!snapshotReady ? (
-          <p role='status' className='text-sm text-muted-foreground'>
-            {reviewActive ? '请先回到当前简历，再导出。' : '正在准备简历内容…'}
-          </p>
+          reviewActive ? (
+            <p role='status' className='text-sm text-muted-foreground'>
+              请先回到当前简历，再导出。
+            </p>
+          ) : (
+            <ExportSummarySkeleton />
+          )
         ) : (
           <>
             <div className='divide-y rounded-lg border px-4'>
@@ -249,45 +251,18 @@ export default function ExportContent({
             )}
           </>
         )}
-        {snapshotReady && !pdfReady && (
-          <p role='status' className='text-xs text-muted-foreground'>
-            {documentState.error ?? 'PDF 分页准备中…'}
-          </p>
-        )}
-        {snapshotReady && !wordReady && (
-          <p role='status' className='text-xs text-muted-foreground'>
-            Word 内容准备中…
-          </p>
-        )}
-        <p className='text-xs text-muted-foreground'>
-          Word 可能替换设备中缺失的字体。
-        </p>
+        <ExportNotes ready={ready} enabled={snapshotReady} />
       </div>
-      <DialogFooter className='grid shrink-0 grid-cols-2 gap-2 border-t pt-4 sm:flex sm:justify-end'>
-        <Button
-          className='col-span-2 sm:mr-auto'
-          variant='ghost'
-          onClick={() => setOpen(false)}
-        >
-          返回编辑
-        </Button>
-        <Button
-          variant={errors.length ? 'destructive' : 'outline'}
-          onClick={() => exportDocument('pdf')}
-          disabled={blocked || !pdfReady}
-        >
-          <Printer data-icon='inline-start' />
-          导出 PDF
-        </Button>
-        <Button
-          variant={errors.length ? 'destructive' : 'default'}
-          onClick={() => exportDocument('word')}
-          disabled={blocked || !wordReady}
-        >
-          <FileText data-icon='inline-start' />
-          导出 Word
-        </Button>
-      </DialogFooter>
+      <ExportFooter
+        onBack={() => setOpen(false)}
+        onPdf={
+          !blocked && ready.pdfReady ? () => exportDocument('pdf') : undefined
+        }
+        onWord={
+          !blocked && ready.wordReady ? () => exportDocument('word') : undefined
+        }
+        hasErrors={errors.length > 0}
+      />
     </>
   )
 }

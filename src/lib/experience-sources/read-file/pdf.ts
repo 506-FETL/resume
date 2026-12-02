@@ -1,3 +1,4 @@
+import { openPdfDocument } from '@/lib/pdf-document'
 import { createPdfTextAssembler } from '../../resume-import/pdf-text'
 import { checkAbort, createFileContent } from './shared'
 
@@ -11,7 +12,7 @@ export async function readPdf(data: ArrayBuffer, signal?: AbortSignal) {
 
   const port = new Worker(workerUrl, { type: 'module' })
   const worker = pdfjs.PDFWorker.create({ port })
-  const task = pdfjs.getDocument({ data, worker, useSystemFonts: true })
+  const task = openPdfDocument(pdfjs, data, worker)
   let interrupted = false
   let rejectInterruption: (error: Error) => void
 

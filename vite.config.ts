@@ -1,4 +1,6 @@
 import path from 'node:path'
+import { readdir, readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import mdx from '@mdx-js/rollup'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -49,6 +51,26 @@ export default defineConfig({
   },
   plugins: [
     experienceFileView(),
+    {
+      name: 'pdf-character-maps',
+      apply: 'build',
+      async generateBundle() {
+        const resolvePackage = createRequire(import.meta.url)
+        const packageFile = resolvePackage.resolve('pdfjs-dist/package.json')
+        const { version } = resolvePackage(packageFile)
+        const directory = path.join(path.dirname(packageFile), 'cmaps')
+
+        await Promise.all(
+          (await readdir(directory)).map(async (name) => {
+            this.emitFile({
+              type: 'asset',
+              fileName: `assets/pdf-cmaps/${version}/${name}`,
+              source: await readFile(path.join(directory, name)),
+            })
+          }),
+        )
+      },
+    },
     wasm(),
     // MDX 会去掉 query 再匹配；Skill 文档必须保留 ?raw 的原始文本。
     {
@@ -101,6 +123,10 @@ export default defineConfig({
         manualChunks(id) {
           if (id.endsWith('/pages/history/components/workspace/index.tsx'))
             return 'history-workspace'
+
+          // 导出和模板选项也使用部分工具栏依赖。重试工具栏后，它们不能再引用已失败的入口 URL。
+          if (id.endsWith('/pages/resume/editor/components/toolbar/index.tsx'))
+            return 'resume-editor-toolbar'
         },
       },
     },

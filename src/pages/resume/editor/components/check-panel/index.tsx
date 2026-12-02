@@ -1,3 +1,4 @@
+import { OptionRowsSkeleton } from '@/components/loading-skeleton'
 import { CheckPanelFooter } from './footer'
 import { memo, useRef } from 'react'
 import { AnimatePresence } from 'motion/react'
@@ -156,7 +157,11 @@ function CheckPanel() {
               : `empty-${state.filter}-${state.ruleStatus}`
           }
         >
-          {visible.length === 0 ? (
+          {visible.length === 0 &&
+          state.ruleStatus !== 'ready' &&
+          state.ruleStatus !== 'error' ? (
+            <OptionRowsSkeleton label='正在准备检查结果' />
+          ) : visible.length === 0 ? (
             <div className='flex items-start gap-2 py-8 text-sm text-muted-foreground'>
               <Check className='mt-0.5 size-4 shrink-0' />
               <div>
@@ -164,9 +169,7 @@ function CheckPanel() {
                   ? state.filter === 'all'
                     ? '本地规则未发现待处理问题'
                     : '这一类没有待处理的问题'
-                  : state.ruleStatus === 'error'
-                    ? '暂时无法完成本地检查，请重试'
-                    : '正在准备检查结果…'}
+                  : '暂时无法完成本地检查，请重试'}
                 {state.filter === 'all' &&
                   state.proofreadStatus !== 'ready' && (
                     <p className='mt-1 text-xs'>

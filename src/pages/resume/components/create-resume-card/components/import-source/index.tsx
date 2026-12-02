@@ -92,10 +92,7 @@ export default function ImportSource({
               className='mb-4 size-8 text-muted-foreground'
               aria-hidden
             />
-            <p className='mb-3 text-sm font-medium'>
-              拖动文件到这里 <br />
-              or
-            </p>
+            <p className='mb-3 text-sm font-medium'>将简历文件拖到这里</p>
             <Button disabled={locked} onClick={() => fileRef.current?.click()}>
               <Upload className='size-4' />
               {stage ? '换一个文件' : '选择文件'}

@@ -48,6 +48,7 @@ import type {
   OfflineResumeRecord,
 } from './task-state'
 import { computeDepth, type makePatch } from './task-state'
+import { readVariantModel } from './model-timeout'
 
 export async function runGeneration(
   args: GenerateVariantArgs,
@@ -87,17 +88,20 @@ export async function runGeneration(
   let summary: string | undefined
 
   if (keywords.length === 0) {
-    const { content } = await runJdVariantParse(
-      args.jdText,
-      ({ content: c, reasoning }) => {
-        const cur = get().tasks[parentResumeId] ?? makeIdleTask(parentResumeId)
+    const { content } = await readVariantModel(ctrl.signal, (request) =>
+      runJdVariantParse(
+        args.jdText,
+        ({ content: c, reasoning }) => {
+          const cur =
+            get().tasks[parentResumeId] ?? makeIdleTask(parentResumeId)
 
-        patch(parentResumeId, {
-          parseReasoning: reasoning ?? cur.parseReasoning,
-          rewriteContent: c ?? cur.rewriteContent,
-        })
-      },
-      { abortController: ctrl },
+          patch(parentResumeId, {
+            parseReasoning: reasoning ?? cur.parseReasoning,
+            rewriteContent: c ?? cur.rewriteContent,
+          })
+        },
+        { abortController: request },
+      ),
     )
 
     if (ctrl.signal.aborted) {
@@ -152,7 +156,10 @@ export async function runGeneration(
     }
 
     parentMetadata = cloudParent.derived_metadata
-    parentSnapshot = cloudParent
+    parentSnapshot = {
+      ...cloudParent,
+      templateBinding: cloudParent.template_binding,
+    }
     parentDisplayName = cloudParent.display_name
   }
 
@@ -218,33 +225,38 @@ export async function runGeneration(
   // Phase 2: rewrite
   const editable = buildEditableView(parentSnapshot)
 
-  const { content: rewriteRaw } = await runJdVariantRewrite(
-    { resumeJson: editable, jdText: args.jdText, keywords },
-    ({ content, reasoning }) => {
-      const cur = get().tasks[parentResumeId] ?? makeIdleTask(parentResumeId)
+  const { content: rewriteRaw } = await readVariantModel(
+    ctrl.signal,
+    (request) =>
+      runJdVariantRewrite(
+        { resumeJson: editable, jdText: args.jdText, keywords },
+        ({ content, reasoning }) => {
+          const cur =
+            get().tasks[parentResumeId] ?? makeIdleTask(parentResumeId)
 
-      const next: Partial<VariantTask> = {
-        rewriteContent: content ?? cur.rewriteContent,
-        rewriteReasoning: reasoning ?? cur.rewriteReasoning,
-      }
+          const next: Partial<VariantTask> = {
+            rewriteContent: content ?? cur.rewriteContent,
+            rewriteReasoning: reasoning ?? cur.rewriteReasoning,
+          }
 
-      try {
-        const partial = parseVariantResponse(content ?? '', {
-          strict: false,
-        })
+          try {
+            const partial = parseVariantResponse(content ?? '', {
+              strict: false,
+            })
 
-        next.completedSections = Array.from(
-          new Set(partial.changes.map((c) => c.section)),
-        )
+            next.completedSections = Array.from(
+              new Set(partial.changes.map((c) => c.section)),
+            )
 
-        next.changes = partial.changes
-      } catch {
-        /* ignore partial errors */
-      }
+            next.changes = partial.changes
+          } catch {
+            /* ignore partial errors */
+          }
 
-      patch(parentResumeId, next)
-    },
-    { abortController: ctrl },
+          patch(parentResumeId, next)
+        },
+        { abortController: request },
+      ),
   )
 
   if (ctrl.signal.aborted) {

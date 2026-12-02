@@ -3,13 +3,14 @@ import { useMemo } from 'react'
 import { useStore } from 'zustand'
 import type { versionOptions } from './version-options'
 import useUserStore from '@/store/user'
+import { formatDate } from '@/utils/date'
 import useHistoryStore from '../../store'
 import HistoryOptionPicker from '../shared/option-picker'
 
 function label(option: ComparisonChoice) {
   return option === 'current'
     ? '当前内容'
-    : `第 ${option.version_no} 版 · ${new Date(option.created_at).toLocaleDateString()}`
+    : `第 ${option.version_no} 版 · ${formatDate(option.created_at, 'YYYY-MM-DD')}`
 }
 
 function itemId(option: ComparisonChoice) {

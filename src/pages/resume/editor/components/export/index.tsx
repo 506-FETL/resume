@@ -1,3 +1,4 @@
+import { useExportReadiness } from './use-export-readiness'
 import type { ReactNode } from 'react'
 import type { CheckFilter } from '../../store/checks'
 import { useEffect, useRef, useState } from 'react'
@@ -12,9 +13,13 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { loadComponent } from '@/lib/load-component'
 import { DURATION, EASE } from '@/lib/motion'
 import useResumeStore from '@/store/resume/form'
 import useUserStore from '@/store/user'
+import { ExportFooter, ExportNotes } from './footer'
+import { ExportSummarySkeleton } from './skeleton'
+import { useResumeReviewStore } from '../../review-store'
 import { useResumeCheckStore } from '../../store/checks'
 
 interface ExportDialogProps {
@@ -22,9 +27,30 @@ interface ExportDialogProps {
 }
 
 const ExportContent = createDeferredComponent(
-  () => import('./components/dialog-content'),
+  loadComponent(() => import('./components/dialog-content'), 'default'),
   '导出选项',
+  ({ setOpen }) => <ExportPlaceholder onBack={() => setOpen(false)} />,
 )
+
+function ExportPlaceholder({ onBack }: { onBack: () => void }) {
+  const ready = useExportReadiness()
+
+  const initialized = useResumeStore(
+    (s) => s.isInitialized && !!s.currentResumeId,
+  )
+
+  const reviewActive = useResumeReviewStore((s) => s.active)
+
+  return (
+    <>
+      <div className='min-h-0 flex-1 space-y-3 overflow-y-auto'>
+        <ExportSummarySkeleton />
+        <ExportNotes ready={ready} enabled={initialized && !reviewActive} />
+      </div>
+      <ExportFooter onBack={onBack} />
+    </>
+  )
+}
 
 export default function ExportDialog({ trigger }: ExportDialogProps) {
   const initialized = useResumeStore((state) => state.isInitialized)

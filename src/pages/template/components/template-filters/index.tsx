@@ -72,6 +72,8 @@ export default function TemplateFilters() {
     animationTimingFunction: `cubic-bezier(${(expanded ? EASE.out : EASE.in).join(',')})`,
   })
 
+  const loading = facets.status === 'idle' || facets.status === 'loading'
+
   const groups = [
     {
       key: 'style' as const,
@@ -100,7 +102,11 @@ export default function TemplateFilters() {
       }}
       asChild
     >
-      <aside aria-label='筛选模板' className='self-start lg:sticky lg:top-6'>
+      <aside
+        aria-label='筛选模板'
+        aria-busy={loading}
+        className='self-start lg:sticky lg:top-6'
+      >
         <div className='flex items-center justify-between gap-1 pb-2.5'>
           <h2 className='min-w-0 flex-1'>
             <CollapsibleTrigger asChild>
@@ -150,9 +156,6 @@ export default function TemplateFilters() {
                 重试
               </Button>
             </div>
-          )}
-          {(facets.status === 'idle' || facets.status === 'loading') && (
-            <TemplateFilterOptionsSkeleton />
           )}
           <div className='grid gap-3 border-t border-border/60 py-3 lg:gap-5 lg:py-4'>
             {groups.map(({ key, title, all, icon: Icon, value, onChange }) => {
@@ -271,6 +274,7 @@ export default function TemplateFilters() {
                             {option ?? all}
                           </Button>
                         ))}
+                        {loading && <TemplateFilterOptionsSkeleton />}
                       </div>
                     </CollapsibleContent>
                   </Collapsible>

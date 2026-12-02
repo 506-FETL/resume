@@ -29,7 +29,13 @@ export function FixedTab({
     >
       {!isMobile && <div className='size-4' aria-hidden='true' />}
 
-      <Tab id={id} onClick={onActivate} disabled={!visible}>
+      <Tab
+        id={id}
+        aria-label={label}
+        aria-pressed={active}
+        onClick={onActivate}
+        disabled={!visible}
+      >
         {icon}
         {!isMobile && label}
       </Tab>

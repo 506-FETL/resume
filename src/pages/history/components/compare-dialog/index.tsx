@@ -1,5 +1,5 @@
 import type { ComparisonChoice, VersionOption } from './use-comparison'
-import { ArrowRight, CheckCheck, RefreshCcw } from 'lucide-react'
+import { ArrowRight, CheckCheck, RefreshCcw, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useLayoutEffect, useMemo, useState } from 'react'
 import { PresenceDiv } from '@/components/motion/presence-item'
@@ -82,7 +82,18 @@ export default function CompareDialog({
       <style>{dialogMotion.styles}</style>
       <ResponsiveDialogContent className='min-h-0 sm:max-h-[82vh]'>
         <ResponsiveDialogHeader className='shrink-0 gap-3 border-b px-5 pb-4 pt-5 text-left'>
-          <ResponsiveDialogTitle>版本对比</ResponsiveDialogTitle>
+          <div className='flex items-center justify-between gap-2'>
+            <ResponsiveDialogTitle>版本对比</ResponsiveDialogTitle>
+            <Button
+              variant='ghost'
+              size='icon'
+              className='md:hidden'
+              aria-label='关闭版本对比'
+              onClick={() => onOpenChange(false)}
+            >
+              <X />
+            </Button>
+          </div>
           <ResponsiveDialogDescription className='sr-only'>
             对比两个简历版本的内容。
           </ResponsiveDialogDescription>

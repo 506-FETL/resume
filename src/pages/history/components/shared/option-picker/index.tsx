@@ -4,7 +4,7 @@ import type { OptionWindow } from '../../../store/option-window'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { LoadingStatus } from '@/components/loading-status'
+import { OptionRowsSkeleton } from '@/components/loading-skeleton'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -133,7 +133,10 @@ export default function HistoryOptionPicker<Row>({
             </DropdownMenuItem>
           </>
         ) : data.loading || !data.ready ? (
-          <LoadingStatus label={`正在加载${label}`} />
+          <OptionRowsSkeleton
+            label={`正在加载${label}`}
+            rows={data.items.length ? 1 : 3}
+          />
         ) : data.hasMore ? (
           <DropdownMenuItem
             onSelect={(event) => {

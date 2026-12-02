@@ -1,3 +1,4 @@
+import { openPdfDocument } from '@/lib/pdf-document'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { experienceError } from '../utils'
@@ -60,7 +61,7 @@ export function usePdfPreview(blob: Blob) {
 
       const port = new Worker(workerUrl, { type: 'module' })
       const worker = pdfjs.PDFWorker.create({ port })
-      const task = pdfjs.getDocument({ data, worker, useSystemFonts: true })
+      const task = openPdfDocument(pdfjs, data, worker)
 
       dispose = () => {
         task.destroy().catch(() => {})

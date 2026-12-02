@@ -37,7 +37,13 @@ export function StaticTab({
         />
       </div>
 
-      <Tab id={id} onClick={onActivate} disabled={!visible}>
+      <Tab
+        id={id}
+        aria-label={label}
+        aria-pressed={active}
+        onClick={onActivate}
+        disabled={!visible}
+      >
         {icon}
         {!isMobile && label}
       </Tab>

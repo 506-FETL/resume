@@ -58,6 +58,7 @@ export function createDraft(spacing: Spacing): FineSpacingDraft {
 export function validateDraftValue(
   field: FineSpacingField,
   rawValue: string,
+  initialValue?: number,
 ): ValidationResult {
   const value = rawValue.trim()
 
@@ -71,11 +72,12 @@ export function validateDraftValue(
 
   const fractionDigits = value.split('.')[1]?.length ?? 0
 
-  if (fractionDigits > field.decimals) {
+  const parsed = Number(value)
+
+  // 模板自带的间距可能比编辑步长更精细，修改其他字段时保留原值。
+  if (fractionDigits > field.decimals && parsed !== initialValue) {
     return { value: null, error: `最多保留 ${field.decimals} 位小数` }
   }
-
-  const parsed = Number(value)
 
   if (parsed < field.min || parsed > field.max) {
     return { value: null, error: `请输入 ${field.min}–${field.max} 之间的数值` }

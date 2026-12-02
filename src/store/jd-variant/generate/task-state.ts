@@ -30,7 +30,11 @@ export interface OfflineResumeRecord {
   derived_metadata?: VariantMetadata | null
 }
 
-export interface CloudResumeRecord extends PersistedResumeSnapshot {
+export interface CloudResumeRecord extends Omit<
+  PersistedResumeSnapshot,
+  'templateBinding'
+> {
+  template_binding: PersistedResumeSnapshot['templateBinding']
   derived_metadata?: VariantMetadata | null
   resume_id: string
   display_name?: string

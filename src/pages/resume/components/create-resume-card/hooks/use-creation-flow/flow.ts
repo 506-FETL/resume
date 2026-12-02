@@ -18,7 +18,7 @@ import {
 } from '@/lib/resume-preparation/storage'
 import { getDefaultTemplateSelection } from '@/lib/resume-template/runtime/default-selection'
 import { resumeTemplateSource } from '@/lib/resume-template/source'
-import { DEFAULT_ORDER, DEFAULT_VISIBILITY } from '@/lib/schema'
+import { DEFAULT_ORDER } from '@/lib/schema'
 import useResumeListStore from '@/pages/resume/store'
 import { useResumeCreationStore } from '@/store/resume-creation'
 import useCurrentResumeStore from '@/store/resume/current'
@@ -28,7 +28,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useCreationDraftStore } from '../../store'
-import { importReady, populatedSections } from '../../utils'
+import { importedVisibility, importReady } from '../../utils'
 import { prepareProfileDraft } from './profile'
 
 export function useCreationFlow({
@@ -134,14 +134,7 @@ export function useCreationFlow({
         content: {
           ...result.content,
           order: [...DEFAULT_ORDER],
-          visibility: {
-            ...DEFAULT_VISIBILITY,
-            ...Object.fromEntries(
-              populatedSections(result.content)
-                .filter((key) => key !== 'basics')
-                .map((key) => [key, false]),
-            ),
-          },
+          visibility: importedVisibility(result.content),
         },
         profile:
           result.content.work_experience.items.length > 0
@@ -219,19 +212,8 @@ export function useCreationFlow({
       if (!isCurrent()) return
 
       const content =
-        original && !exampleSource
-          ? {
-              ...original,
-              visibility: {
-                ...DEFAULT_VISIBILITY,
-                ...original.visibility,
-                ...Object.fromEntries(
-                  populatedSections(original)
-                    .filter((key) => key !== 'basics')
-                    .map((key) => [key, false]),
-                ),
-              },
-            }
+        original && !exampleSource && !state.draft.creation
+          ? { ...original, visibility: importedVisibility(original) }
           : original
 
       if (!content) throw new Error('请先准备简历内容')

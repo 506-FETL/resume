@@ -34,9 +34,13 @@ export function useSpacingSettings() {
     () =>
       FINE_SPACING_FIELDS.map((field) => ({
         field,
-        validation: validateDraftValue(field, draft[field.key]),
+        validation: validateDraftValue(
+          field,
+          draft[field.key],
+          baseline?.[field.key],
+        ),
       })),
-    [draft],
+    [draft, baseline],
   )
 
   const allFieldsValid = fieldStates.every(
@@ -127,7 +131,7 @@ export function useSpacingSettings() {
   function handleDraftChange(field: FineSpacingField, value: string) {
     setDraft((current) => ({ ...current, [field.key]: value }))
 
-    const validation = validateDraftValue(field, value)
+    const validation = validateDraftValue(field, value, baseline?.[field.key])
 
     if (validation.value !== null) {
       updateSpacingPreview({ [field.key]: validation.value })

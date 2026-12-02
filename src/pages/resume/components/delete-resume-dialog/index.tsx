@@ -42,7 +42,7 @@ export default function DeleteResumeDialog({
         }}
       >
         <DialogHeader>
-          <DialogTitle>确认删除简历?</DialogTitle>
+          <DialogTitle>删除这份简历？</DialogTitle>
           <DialogDescription>
             <Badge
               variant='secondary'

@@ -1,6 +1,6 @@
 import { createDeferredComponent } from '@/components/deferred-content'
 import CatalogSkeleton from '@/pages/template/components/catalog-skeleton'
-import { LoadingStatus } from '@/components/loading-status'
+import { CreationChoicesSkeleton } from '../choose-step/skeleton'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import useResumeListStore from '@/pages/resume/store'
@@ -173,7 +173,7 @@ export default function CreationContent({
           </p>
         </div>
         {!draftReady ? (
-          <LoadingStatus label='正在读取草稿' className='px-0' />
+          <CreationChoicesSkeleton />
         ) : (
           <>
             <div

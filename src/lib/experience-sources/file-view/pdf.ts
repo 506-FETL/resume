@@ -1,3 +1,4 @@
+import { openPdfDocument } from '@/lib/pdf-document'
 import { loadPdfEngine } from '@/features/experience-sources/original-preview/pdf-engine'
 
 export async function readPdfPage(
@@ -14,7 +15,7 @@ export async function readPdfPage(
 
   const port = new Worker(workerUrl, { type: 'module' })
   const worker = pdfjs.PDFWorker.create({ port })
-  const task = pdfjs.getDocument({ data, worker, useSystemFonts: true })
+  const task = openPdfDocument(pdfjs, data, worker)
   let interruptedWorker = false
   let rejectWait: (error: Error) => void
 

@@ -1,8 +1,14 @@
 import { FileDown, ListChecks } from 'lucide-react'
+import {
+  editorToolbarLayout,
+  editorToolbarGroup,
+  editorToolbarDivider,
+} from '@/components/page-skeletons/editor-toolbar'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { cn } from '@/lib/utils'
 import { DURATION } from '@/lib/motion'
 import useResumeStore from '@/store/resume/form'
 import { useResumeReviewStore } from '../../review-store'
@@ -19,7 +25,7 @@ import { SpacingSettings } from './spacing-settings'
 import TemplateSettings from './template-settings'
 import { VariantLineageButton } from './variant-lineage-button'
 
-export default function ResumeConfigToolbar() {
+export function ResumeConfigToolbar() {
   const isMobile = useIsMobile()
   const reduced = useReducedMotion()
   const isToolbarLoading = useResumeStore((state) => !state.isInitialized)
@@ -35,28 +41,17 @@ export default function ResumeConfigToolbar() {
     <div
       role='group'
       aria-label='简历工具栏'
-      className='flex min-w-0 flex-wrap items-center justify-center gap-x-0.5 gap-y-1 sm:gap-1.5 @max-[46rem]/editor-toolbar:[&_button]:size-9 @max-[46rem]/editor-toolbar:[&_button]:shrink-0 @max-[46rem]/editor-toolbar:[&_button]:p-0 @max-[46rem]/editor-toolbar:[&_button>span]:hidden'
+      className={`${editorToolbarLayout} @max-[46rem]/editor-toolbar:[&_button]:size-9 @max-[46rem]/editor-toolbar:[&_button]:shrink-0 @max-[46rem]/editor-toolbar:[&_button]:p-0 @max-[46rem]/editor-toolbar:[&_button>span]:hidden`}
     >
-      <div
-        role='group'
-        aria-label='排版设置'
-        className='flex items-center gap-1 sm:gap-2'
-      >
+      <div role='group' aria-label='排版设置' className={editorToolbarGroup}>
         <SpacingSettings isMobile={isMobile} disabled={editingDisabled} />
 
         <FontSettings isMobile={isMobile} disabled={editingDisabled} />
 
         <TemplateSettings isMobile={isMobile} disabled={editingDisabled} />
       </div>
-      <Separator
-        orientation='vertical'
-        className='mx-0.5 hidden h-5 sm:block @max-[46rem]/editor-toolbar:hidden'
-      />
-      <div
-        role='group'
-        aria-label='版本管理'
-        className='flex items-center gap-1 sm:gap-2'
-      >
+      <Separator orientation='vertical' className={editorToolbarDivider} />
+      <div role='group' aria-label='版本管理' className={editorToolbarGroup}>
         <ResumeHistoryVersionDropdown reviewActive={reviewActive} />
 
         <VariantLineageButton reviewActive={reviewActive} />
@@ -67,7 +62,10 @@ export default function ResumeConfigToolbar() {
         size={isMobile ? 'icon' : 'sm'}
         disabled={editingDisabled}
         data-severity={severity}
-        className={severity ? CHECK_LEVELS[severity].control : undefined}
+        className={cn(
+          '@min-[46rem]/editor-toolbar:min-w-22',
+          severity && CHECK_LEVELS[severity].control,
+        )}
         style={{ transitionDuration: `${reduced ? 0 : DURATION.fast}s` }}
         aria-label={`检查简历${count ? `，${count}项待查看` : ''}${severity ? `，包含${CHECK_LEVELS[severity].label}` : ''}`}
         onClick={() => requestChecks()}

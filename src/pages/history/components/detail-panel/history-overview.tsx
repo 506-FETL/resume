@@ -4,7 +4,7 @@ import { Briefcase, Send } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { LoadingRegion } from '@/components/loading-skeleton'
+import { FormSkeleton, LoadingRegion } from '@/components/loading-skeleton'
 import { useJobSummaries } from '../../hooks/use-job-summaries'
 import HistoryMotionContent from '../motion-content'
 import { createDeferredComponent } from '@/components/deferred-content'
@@ -16,6 +16,8 @@ const VersionMetadataFields = createDeferredComponent(
     'VersionMetadataFields',
   ),
   '版本编辑表单',
+  <FormSkeleton rows={5} label='正在加载版本编辑表单' className='px-0' />,
+  { wrapFallback: false },
 )
 
 interface HistoryVersionOverviewProps {

@@ -1,5 +1,5 @@
 import { createDeferredComponent } from '@/components/deferred-content'
-import { LoadingStatus } from '@/components/loading-status'
+import { CreationChoicesSkeleton } from './components/choose-step/skeleton'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -19,9 +19,11 @@ import { useCreationDraftStore } from './store'
 const CreationContent = createDeferredComponent(
   () => import('./components/creation-content'),
   '创建简历',
-  <div className='flex w-[min(600px,calc(100vw-2rem))] flex-col gap-4 p-5'>
-    <h2 className='pr-8 text-lg font-medium'>创建简历</h2>
-    <LoadingStatus label='正在加载创建选项' className='px-0' />
+  <div className='flex max-h-[90dvh] w-[min(600px,calc(100vw-2rem))] flex-col gap-4 overflow-y-auto p-5'>
+    <h2 className='pr-8 font-heading text-lg leading-none font-medium'>
+      创建简历
+    </h2>
+    <CreationChoicesSkeleton />
   </div>,
   { wrapFallback: false },
 )

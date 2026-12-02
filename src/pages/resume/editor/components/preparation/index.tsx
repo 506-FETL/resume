@@ -1,3 +1,4 @@
+import { ContentSkeleton } from '@/components/loading-skeleton'
 import type { ResumeProfile } from '@/lib/resume-preparation/types'
 import type { ORDERType } from '@/lib/schema'
 import { Lightbulb } from 'lucide-react'
@@ -21,6 +22,8 @@ import { usePreparationUiStore } from '../../preparation-store'
 const PreparationContent = createDeferredComponent(
   () => import('./components/dialog-content'),
   '填写建议',
+  <ContentSkeleton label='正在读取填写记录' className='px-0' />,
+  { wrapFallback: false },
 )
 
 export default function Preparation({
