@@ -87,7 +87,7 @@ export default function IssueAnalysis() {
             </p>
             {!reportId && !hasError && (
               <p className='mt-2 text-sm'>
-                选择简历并开始检测后，这里会按优先级展示问题。
+                检测完成后，这里会按优先级列出需要调整的内容。
               </p>
             )}
           </div>

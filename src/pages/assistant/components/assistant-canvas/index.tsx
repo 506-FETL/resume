@@ -1,3 +1,6 @@
+import { BoardSnapshotSkeleton } from './board-snapshot/skeleton'
+import { LoadingRegion } from '@/components/loading-skeleton'
+import { Skeleton } from '@/components/ui/skeleton'
 import type {
   CSSProperties,
   PointerEvent as ReactPointerEvent,
@@ -31,6 +34,8 @@ import ResumePreview from './resume-preview'
 const BoardSnapshot = createDeferredComponent(
   () => import('./board-snapshot'),
   '求职看板',
+  <BoardSnapshotSkeleton />,
+  { wrapFallback: false },
 )
 
 const ChangeLog = createDeferredComponent(
@@ -41,6 +46,14 @@ const ChangeLog = createDeferredComponent(
 const VersionTimeline = createDeferredComponent(
   () => import('./version-timeline'),
   '历史版本',
+  <LoadingRegion
+    label='正在加载历史版本'
+    className='flex h-full min-h-0 flex-col items-center justify-center gap-5 p-6'
+  >
+    <Skeleton className='h-5 w-24' />
+    <Skeleton className='h-9 w-32' />
+  </LoadingRegion>,
+  { wrapFallback: false },
 )
 
 function CanvasPanel({

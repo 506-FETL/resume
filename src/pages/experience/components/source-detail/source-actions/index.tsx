@@ -43,12 +43,14 @@ export function SourceActions({
   sourceId,
   source,
   detail,
+  versionReady,
   reference,
   onRenamed,
 }: {
   sourceId: string
   source: ExperienceSource
   detail: ExperienceSourceReadResult
+  versionReady: boolean
   reference: ExperienceSourceReference
   onRenamed: (source: ExperienceSource) => void
 }) {
@@ -125,20 +127,21 @@ export function SourceActions({
   return (
     <>
       <div className='flex flex-wrap items-center gap-2'>
-        {(detail.version.fileName || detail.version.blockCount > 0) && (
-          <Button
-            disabled={source.status !== 'ready'}
-            onClick={() => {
-              navigate('/assistant', {
-                state: { experienceReferences: [reference] },
-              })
-            }}
-          >
-            <Sparkles />
-            用于 AI 助手
-          </Button>
-        )}
-        {detail.version.fileName && (
+        {versionReady &&
+          (detail.version.fileName || detail.version.blockCount > 0) && (
+            <Button
+              disabled={source.status !== 'ready'}
+              onClick={() => {
+                navigate('/assistant', {
+                  state: { experienceReferences: [reference] },
+                })
+              }}
+            >
+              <Sparkles />
+              用于 AI 助手
+            </Button>
+          )}
+        {versionReady && detail.version.fileName && (
           <Button
             variant='outline'
             disabled={busy}
@@ -148,7 +151,7 @@ export function SourceActions({
             下载原件
           </Button>
         )}
-        {!detail.version.fileName && (
+        {versionReady && !detail.version.fileName && (
           <CopySourceButton sourceId={sourceId} versionId={detail.version.id} />
         )}
         <DropdownMenu>
@@ -178,6 +181,7 @@ export function SourceActions({
             }}
           >
             <DropdownMenuItem
+              disabled={!versionReady}
               onSelect={() =>
                 requestDialog(() => {
                   setError(null)
@@ -204,6 +208,7 @@ export function SourceActions({
               上传新版本
             </DropdownMenuItem>
             <DropdownMenuItem
+              disabled={!versionReady}
               onSelect={() => requestDialog(() => setRelationOpen(true))}
             >
               <Link2 />
@@ -234,6 +239,7 @@ export function SourceActions({
         open={updateOpen}
         onOpenChange={setUpdateOpen}
         sourceId={sourceId}
+        sourceName={source.name}
         onComplete={(references) => {
           const reference = references.find(
             (item) => item.sourceId === sourceId,

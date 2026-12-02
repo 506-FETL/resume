@@ -43,6 +43,7 @@ export interface StepConfig {
 
 // 分析状态接口
 export interface AnalysisState {
+  resumeId?: string
   status: AnalysisStatus
   logs: Record<string, string>
   reasoning: string

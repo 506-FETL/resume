@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LoadingRegion } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -8,6 +9,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   ResponsiveDialog,
   ResponsiveDialogHeader,
@@ -128,12 +130,16 @@ export function ExperienceResumeRelations({
           }}
           disabled={!options.length || saving}
         >
-          <SelectTrigger className='w-full' aria-label='选择关联简历'>
-            <SelectValue
-              placeholder={
-                loading && !options.length ? '正在读取简历' : '选择一份云端简历'
-              }
-            />
+          <SelectTrigger
+            className='w-full'
+            aria-label='选择关联简历'
+            aria-busy={loading && !options.length}
+          >
+            {loading && !options.length ? (
+              <Skeleton className='h-4 w-28' />
+            ) : (
+              <SelectValue placeholder='选择一份云端简历' />
+            )}
           </SelectTrigger>
           <SelectContent>
             {options.map((option) => (
@@ -168,7 +174,12 @@ export function ExperienceResumeRelations({
           </p>
         )}
         {targetId && !references && !error && (
-          <p className='text-sm text-muted-foreground'>正在读取关联状态…</p>
+          <LoadingRegion
+            label='正在读取关联状态'
+            className='flex h-5 items-center'
+          >
+            <Skeleton className='h-3 w-48 max-w-full' />
+          </LoadingRegion>
         )}
         {references && (
           <p className='text-sm text-muted-foreground'>

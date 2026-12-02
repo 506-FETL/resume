@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Skeleton } from '@/components/ui/skeleton'
+import { BoardSnapshotSkeleton } from './skeleton'
 import {
   Table,
   TableBody,
@@ -109,11 +109,7 @@ export default function BoardSnapshot({ model }: { model: CanvasModel }) {
   }
 
   if (!jobs || loadedGeneration !== generation) {
-    return (
-      <AnimatedContent animationKey='loading' className='p-3'>
-        <Skeleton className='h-64 w-full' />
-      </AnimatedContent>
-    )
+    return <BoardSnapshotSkeleton />
   }
 
   return (

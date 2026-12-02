@@ -26,9 +26,9 @@ import { WORKSPACE_PATH } from '@/lib/workspace-path'
 
 const authPages: Record<string, { title: string; rows: number }> = {
   '/login': { title: '登录', rows: 2 },
-  '/sign-up': { title: '创建账户', rows: 3 },
-  '/forgot-password': { title: '忘记密码', rows: 1 },
-  '/reset-password': { title: '重置密码', rows: 2 },
+  '/sign-up': { title: '注册', rows: 3 },
+  '/forgot-password': { title: '找回密码', rows: 1 },
+  '/reset-password': { title: '设置新密码', rows: 2 },
 }
 
 // 骨架随外壳就绪，避免先显示通用占位、再切换页面骨架。
@@ -54,14 +54,21 @@ export function RouteSkeleton({
   if (path === '/optimize') return <OptimizePageSkeleton />
   if (path === '/share') return <SharePageSkeleton />
   if (path === '/experience') {
-    return location && getExperienceTarget(location.search, location.state) ? (
-      <ExperienceReadingSkeleton />
+    const target =
+      location && getExperienceTarget(location.search, location.state)
+
+    return target ? (
+      <ExperienceReadingSkeleton
+        search={location.search}
+        blockId={target.blockId}
+      />
     ) : (
       <ExperiencePageSkeleton />
     )
   }
   if (path === '/history') return <HistoryPageSkeleton />
-  if (path === '/profile') return <ProfilePageSkeleton />
+  if (path === '/profile' || path === '/settings')
+    return <ProfilePageSkeleton />
   if (path.startsWith('/assistant'))
     return <AssistantPageSkeleton shellPending={shellPending} />
 

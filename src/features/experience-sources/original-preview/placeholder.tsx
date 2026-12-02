@@ -1,14 +1,20 @@
-import type { experiencePreviewKind } from '../../../../supabase/functions/shared/experience-file-formats'
+import type { ExperienceSourceKind } from '@/lib/experience-sources/types'
 import { Skeleton } from '@/components/ui/skeleton'
-import { LoadingStatus } from '@/components/loading-status'
+import { ContentSkeleton } from '@/components/loading-skeleton'
 
 export function OriginalPreviewPlaceholder({
   kind,
 }: {
-  kind: ReturnType<typeof experiencePreviewKind>
+  kind?: ExperienceSourceKind | null
 }) {
-  if (!kind || kind === 'text')
-    return <LoadingStatus label='正在读取原文' className='px-0' />
+  if (
+    !kind ||
+    kind === 'text' ||
+    kind === 'paste' ||
+    kind === 'markdown' ||
+    kind === 'file'
+  )
+    return <ContentSkeleton label='正在读取原文' className='px-0' rows={3} />
 
   const size = {
     pdf: 'aspect-[210/297]',

@@ -1,3 +1,5 @@
+import { LoadingRegion } from '@/components/loading-skeleton'
+import { Skeleton } from '@/components/ui/skeleton'
 import type { Severity, Suggestion } from '@/pages/optimize/types'
 import {
   AlertTriangle,
@@ -21,7 +23,24 @@ import { SuggestionCompareCard } from '../custom-editor/renderer'
 
 const CodeComparison = createDeferredComponent<
   ComponentProps<typeof import('./code-comparison').default>
->(() => import('./code-comparison'), '代码对比')
+>(
+  () => import('./code-comparison'),
+  '代码对比',
+  <LoadingRegion
+    label='正在加载代码对比'
+    className='grid gap-3 lg:grid-cols-2 lg:gap-6'
+  >
+    {['before.json', 'after.json'].map((name) => (
+      <div key={name} className='space-y-3 rounded-md border p-3'>
+        <p className='font-mono text-xs'>{name}</p>
+        <Skeleton className='h-3 w-2/3' />
+        <Skeleton className='h-3 w-4/5' />
+        <Skeleton className='h-3 w-1/2' />
+      </div>
+    ))}
+  </LoadingRegion>,
+  { wrapFallback: false },
+)
 
 interface IssueFixContentProps {
   severity: Severity

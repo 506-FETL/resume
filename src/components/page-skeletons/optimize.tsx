@@ -24,7 +24,8 @@ export function OptimizeSummarySkeleton() {
         </div>
         <div className='space-y-5'>
           <div className='space-y-2'>
-            <Skeleton className='h-7 w-3/4' />
+            <Skeleton className='h-8 w-full sm:hidden' />
+            <Skeleton className='h-8 w-3/4 sm:h-7' />
             <Skeleton className='h-7 w-full max-w-xl' />
           </div>
           <Skeleton className='h-8 w-36' />
@@ -106,7 +107,7 @@ export function OptimizeBasisSkeleton() {
 export function OptimizePageSkeleton() {
   return (
     <PageLayout>
-      <div className='min-w-0 space-y-4'>
+      <div className='min-w-0 space-y-4 max-sm:[&>header]:flex-col'>
         <PageHeader
           title='简历优化'
           actions={

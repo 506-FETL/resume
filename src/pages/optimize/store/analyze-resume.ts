@@ -80,7 +80,10 @@ export async function analyzeResume({
 
   const assessment = buildAtsAssessmentInput(resume)
 
-  progress({ status: 'sending' }, { send: '正在提交检测…' })
+  progress(
+    { status: 'sending' },
+    { fetch: '已读取简历内容', send: '正在提交检测…' },
+  )
 
   const { content } = await runAtsStructured(
     assessment,
@@ -93,7 +96,7 @@ export async function analyzeResume({
           content: content ?? '',
           reasoning: reasoning ?? '',
         },
-        reasoning ? { send: '已提交，正在分析…' } : undefined,
+        { send: '已提交检测' },
       )
     },
   )

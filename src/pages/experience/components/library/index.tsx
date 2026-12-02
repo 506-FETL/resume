@@ -5,6 +5,7 @@ import { FileStack, Upload } from 'lucide-react'
 import { PageHeader } from '@/components/layout/page-layout'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { ExperienceRowsSkeleton } from '@/components/page-skeletons/experience'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import {
   Empty,
@@ -151,17 +152,21 @@ export default function ExperienceLibrary({
       </div>
       <div className='shrink-0'>
         <div className='flex min-h-8 items-center justify-between gap-3 text-xs text-muted-foreground'>
-          <p aria-live='polite'>
-            {error
-              ? displayed
-                ? `上次读取到 ${displayed.page.total} 份资料`
-                : '资料数量暂不可用'
-              : page
-                ? `共 ${page.total} 份资料`
-                : displayed
-                  ? '正在更新资料'
-                  : '正在读取资料'}
-          </p>
+          <div aria-live='polite'>
+            {error ? (
+              displayed ? (
+                `上次读取到 ${displayed.page.total} 份资料`
+              ) : (
+                '资料数量暂不可用'
+              )
+            ) : page ? (
+              `共 ${page.total} 份资料`
+            ) : displayed ? (
+              '正在更新资料'
+            ) : (
+              <Skeleton className='h-3 w-20' />
+            )}
+          </div>
           <div className='flex items-center gap-3'>
             <p className='hidden @min-[400px]/workspace:block'>最近更新</p>
             <Button

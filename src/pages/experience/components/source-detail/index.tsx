@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { createDeferredComponent } from '@/components/deferred-content'
 import { Button } from '@/components/ui/button'
-import { LoadingStatus } from '@/components/loading-status'
+import { OriginalPreviewPlaceholder } from '@/features/experience-sources/original-preview/placeholder'
 import { prepareOriginalViewer } from '@/features/experience-sources/original-preview/prepare'
 import { experienceError } from '@/features/experience-sources/utils'
 import type {
@@ -15,8 +15,7 @@ import { experiencePreviewKind } from '../../../../../supabase/functions/shared/
 const SourceDetailContent = createDeferredComponent(
   () => import('./content'),
   '资料详情',
-  <LoadingStatus label='正在读取资料内容' className='px-0' />,
-  { wrapFallback: false },
+  ({ previewKind }) => <OriginalPreviewPlaceholder kind={previewKind} />,
 )
 
 export default function SourceDetail({
@@ -33,6 +32,7 @@ export default function SourceDetail({
   const [readAttempt, setReadAttempt] = useState(0)
   const [readError, setReadError] = useState<string | null>(null)
   const [detail, setDetail] = useState<ExperienceSourceReadResult | null>(null)
+  const [readVersion, setReadVersion] = useState<string>()
   const [original, setOriginal] = useState<Promise<Blob>>()
   const targetVersion = versionId ?? listSource?.currentVersionId ?? undefined
 
@@ -59,7 +59,6 @@ export default function SourceDetail({
     const metadata = store.read(sourceId, targetVersion, 0, readAttempt > 0)
 
     setReadError(null)
-    setDetail(null)
     setOriginal(undefined)
 
     function preparePreview(version: string, kind: string) {
@@ -90,6 +89,7 @@ export default function SourceDetail({
           preparePreview(next.version.id, kind)
 
         setOriginal(prepared)
+        setReadVersion(targetVersion)
         setDetail(next)
       })
       .catch((cause) => {
@@ -101,8 +101,11 @@ export default function SourceDetail({
     }
   }, [sourceId, targetVersion, sourceKind, readAttempt, targetedView])
 
-  const current =
-    !targetVersion || targetVersion === detail?.version.id ? detail : null
+  const versionMatches = targetVersion
+    ? targetVersion === detail?.version.id
+    : readVersion === undefined
+
+  const current = versionMatches ? detail : null
 
   const source = listSource ?? current?.source
 
@@ -123,7 +126,19 @@ export default function SourceDetail({
         </div>
       ) : (
         <SourceDetailContent
+          actionDetail={detail}
           sourceId={sourceId}
+          previewKind={
+            blockId
+              ? 'text'
+              : sheet
+                ? 'spreadsheet'
+                : page
+                  ? 'pdf'
+                  : current?.version.fileName
+                    ? experiencePreviewKind(current.version.fileName)
+                    : sourceKind
+          }
           blockId={blockId}
           page={page}
           sheet={sheet}

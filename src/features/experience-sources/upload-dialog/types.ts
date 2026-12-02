@@ -9,6 +9,7 @@ export type UploadJob = {
   operationId: string
   sourceId?: string
   name: string
+  archiveName?: string
   file?: File
   text?: string
   extracted?: ExtractedExperienceFile
@@ -31,4 +32,5 @@ export interface ExperienceUploadDialogProps {
   onComplete?: (references: ExperienceSourceReference[]) => void
   initialTab?: UploadTab
   sourceId?: string
+  sourceName?: string
 }

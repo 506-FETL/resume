@@ -13,6 +13,27 @@ interface SearchResultProps {
   onSelect: () => void
 }
 
+function messageExcerpt(result: AiConversationSearchResult, query: string) {
+  const raw = readableMessageText(result.excerpt)
+
+  if (result.role !== 'assistant') return raw
+
+  // 检索只返回一段原文，页面链接可能在右括号前截断。
+  const text = raw
+    .replace(
+      /\[([^\]\n]+)\]\((?:https?:\/\/[^/\s)]+)?\/experience\?sourceId=[^\s)]*(?:\)|$)/gi,
+      '$1',
+    )
+    .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+
+  const term = query.toLocaleLowerCase()
+
+  return raw.toLocaleLowerCase().includes(term) &&
+    !text.toLocaleLowerCase().includes(term)
+    ? raw
+    : text
+}
+
 function HighlightedText({ text, query }: { text: string; query: string }) {
   const normalizedText = text.toLocaleLowerCase()
   const normalizedQuery = query.toLocaleLowerCase()
@@ -66,7 +87,7 @@ export default function ConversationSearchResult({
         {result.matchType === 'message' && (
           <p className='mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground'>
             <HighlightedText
-              text={readableMessageText(result.excerpt)}
+              text={messageExcerpt(result, query)}
               query={query}
             />
           </p>

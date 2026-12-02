@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
+import { OriginalPreviewPlaceholder } from '../original-preview/placeholder'
 import { Spinner } from '@/components/ui/spinner'
 import type { ExperienceSourceReadResult } from '@/lib/experience-sources/types'
 import {
@@ -107,13 +107,7 @@ function ReaderContent({
       {result?.warning && (
         <p className='text-sm text-muted-foreground'>{result.warning}</p>
       )}
-      {!result && loading ? (
-        <div aria-label='正在读取原文' className='space-y-4'>
-          {[0, 1, 2, 3].map((item) => (
-            <Skeleton key={item} className='h-16 w-full' />
-          ))}
-        </div>
-      ) : null}
+      {!result && loading ? <OriginalPreviewPlaceholder kind='text' /> : null}
       {result?.blocks.map((block, index) => (
         <section
           key={block.id}

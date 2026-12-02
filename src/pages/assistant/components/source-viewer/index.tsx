@@ -1,3 +1,4 @@
+import { OriginalPreviewPlaceholder } from '@/features/experience-sources/original-preview/placeholder'
 import { useCallback, useState } from 'react'
 import type { ExperienceSourceReadResult } from '@/lib/experience-sources/types'
 import type { CSSProperties } from 'react'
@@ -33,11 +34,15 @@ const ExperienceSourceReader = createDeferredComponent(
       ({ ExperienceSourceReader }) => ({ default: ExperienceSourceReader }),
     ),
   '资料正文',
+  <OriginalPreviewPlaceholder kind='text' />,
+  { wrapFallback: false },
 )
 
 const FileCitationView = createDeferredComponent(
   () => import('@/features/experience-sources/file-citation-view'),
   '文件原件',
+  <OriginalPreviewPlaceholder kind='pdf' />,
+  { wrapFallback: false },
 )
 
 export default function SourceViewer() {

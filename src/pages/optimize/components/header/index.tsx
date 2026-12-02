@@ -21,7 +21,8 @@ function Header() {
   const [isOpen, setIsOpen] = useState(false)
 
   const hasAnalysis = useAtsStore(
-    ({ analysisState }) =>
+    ({ analysisState, selectedResumeId }) =>
+      analysisState.resumeId === selectedResumeId &&
       analysisState.status !== 'idle' &&
       Boolean(
         analysisState.reasoning ||
@@ -60,7 +61,7 @@ function Header() {
   }, [])
 
   return (
-    <div className='min-w-0'>
+    <div className='min-w-0 max-sm:[&>header]:flex-col'>
       <PageHeader
         title='简历优化'
         actions={
@@ -68,6 +69,7 @@ function Header() {
             <ResumeManager />
             <AnalysisActions
               hasAnalysis={hasAnalysis}
+              hasReport={hasReport}
               isProcessing={isProcessing}
               onViewAnalysis={handleViewAnalysis}
               onStartAnalysis={handleStartAnalysis}
@@ -92,7 +94,9 @@ function Header() {
             role='status'
             className='mt-4 rounded-lg bg-muted px-4 py-3 text-sm'
           >
-            正在检测简历，完成后会更新报告。你可以通过“查看分析”查看进度。
+            {hasAnalysis
+              ? '正在检测这份简历，可在“查看分析”中查看进度。'
+              : '另一份简历正在检测，完成后可以开始新的检测。'}
           </p>
         ) : loadError || analysisError ? (
           <div

@@ -45,10 +45,12 @@ function UploadDialogContent({
   onComplete,
   initialTab = 'files',
   sourceId,
+  sourceName,
 }: ExperienceUploadDialogProps) {
   const reduced = useReducedMotion()
   const [tab, setTab] = useState<UploadTab>(initialTab)
-  const [title, setTitle] = useState('')
+  const [title, setTitle] = useState(sourceName ?? '')
+  const defaultTitle = sourceName ?? '职业背景与经历'
   const [text, setText] = useState('')
   const [jobs, setJobs] = useState<UploadJob[]>([])
   const [saving, setSaving] = useState(false)
@@ -70,7 +72,7 @@ function UploadDialogContent({
     (job) =>
       !job.file &&
       job.sourceId === sourceId &&
-      job.name === (title.trim().slice(0, 160) || '职业背景与经历') &&
+      job.name === (title.trim().slice(0, 160) || defaultTitle) &&
       job.text === text &&
       job.status !== 'ready',
   )
@@ -129,7 +131,7 @@ function UploadDialogContent({
         operationId: job.operationId,
         firstAttempt,
         sourceId: job.sourceId,
-        name: job.name,
+        name: job.archiveName ?? job.name,
         extracted: job.extracted,
         file: job.file,
         text: job.text,
@@ -183,12 +185,12 @@ function UploadDialogContent({
     if (
       job.file ||
       job.text !== draft.text ||
-      job.name !== (draft.title.trim().slice(0, 160) || '职业背景与经历')
+      job.name !== (draft.title.trim().slice(0, 160) || defaultTitle)
     )
       return
 
     setText('')
-    setTitle('')
+    setTitle(sourceName ?? '')
   }
 
   function addFiles(files: File[]) {
@@ -197,6 +199,7 @@ function UploadDialogContent({
         operationId: crypto.randomUUID(),
         sourceId,
         name: file.name.slice(0, 160),
+        archiveName: sourceName,
         file,
         status: 'queued',
         controller: new AbortController(),
@@ -217,7 +220,7 @@ function UploadDialogContent({
       const job: UploadJob = pendingPaste ?? {
         operationId: crypto.randomUUID(),
         sourceId,
-        name: title.trim().slice(0, 160) || '职业背景与经历',
+        name: title.trim().slice(0, 160) || defaultTitle,
         text,
         status: 'queued',
         controller: new AbortController(),

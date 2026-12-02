@@ -5,6 +5,7 @@ import useAtsStore from '../../../store'
 
 interface AnalysisActionsProps {
   hasAnalysis: boolean
+  hasReport: boolean
   isProcessing: boolean
   onViewAnalysis: () => void
   onStartAnalysis: () => void
@@ -12,11 +13,13 @@ interface AnalysisActionsProps {
 
 export function AnalysisActions({
   hasAnalysis,
+  hasReport,
   isProcessing,
   onViewAnalysis,
   onStartAnalysis,
 }: AnalysisActionsProps) {
   const selectedResumeId = useAtsStore((s) => s.selectedResumeId)
+  const analyzingSelection = isProcessing && hasAnalysis
 
   return (
     <>
@@ -32,9 +35,10 @@ export function AnalysisActions({
         size='sm'
         onClick={onStartAnalysis}
         disabled={isProcessing || !selectedResumeId}
+        aria-busy={analyzingSelection}
       >
-        {isProcessing ? <Spinner /> : <RefreshCcw />}
-        {hasAnalysis ? '重新检测' : '开始检测'}
+        {analyzingSelection ? <Spinner aria-hidden /> : <RefreshCcw />}
+        {analyzingSelection ? '检测中' : hasReport ? '重新检测' : '开始检测'}
       </Button>
     </>
   )

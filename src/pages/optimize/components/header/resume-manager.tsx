@@ -12,11 +12,31 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { LoadingStatus } from '@/components/loading-status'
+import { LoadingRegion } from '@/components/loading-skeleton'
+import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import useAtsStore from '../../store'
 import { ResumeItem } from './resume-item'
 import { useResumeManager } from './use-resume-manager'
+
+function ResumeOptionSkeleton({ label }: { label: string }) {
+  return (
+    <LoadingRegion label={label} className='space-y-2'>
+      {[1, 2, 3].map((row) => (
+        <div
+          key={row}
+          className='flex items-center gap-2.5 rounded-md border p-2.5 sm:gap-3 sm:p-3'
+        >
+          <Skeleton className='size-7 shrink-0 sm:size-8' />
+          <div className='flex-1 space-y-2'>
+            <Skeleton className='h-3 w-1/2' />
+            <Skeleton className='h-2.5 w-1/4' />
+          </div>
+        </div>
+      ))}
+    </LoadingRegion>
+  )
+}
 
 export function ResumeManager() {
   const {
@@ -51,7 +71,12 @@ export function ResumeManager() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant='outline' size='sm' aria-busy={open && initialLoading}>
+        <Button
+          variant='outline'
+          size='sm'
+          className='max-w-full'
+          aria-busy={open && initialLoading}
+        >
           <ButtonIcon className={cn(iconColorClass)} />
           <span className='truncate text-xs'>{selectedResumeName}</span>
           <ChevronDown className='shrink-0 opacity-50' />
@@ -72,7 +97,7 @@ export function ResumeManager() {
             }
           >
             {initialLoading ? (
-              <LoadingStatus label='正在加载简历列表' />
+              <ResumeOptionSkeleton label='正在加载简历列表' />
             ) : (
               <div className='space-y-4'>
                 {groups.map(({ label, source, page }) => (
@@ -107,7 +132,7 @@ export function ResumeManager() {
                       ))}
                     </AnimatedContent>
                     {page.loading && !page.items.length && (
-                      <LoadingStatus label={`正在加载${label}`} />
+                      <ResumeOptionSkeleton label={`正在加载${label}`} />
                     )}
                     {(page.error || page.hasMore) && (
                       <div className='flex items-center justify-between gap-3 text-xs text-muted-foreground'>

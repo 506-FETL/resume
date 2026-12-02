@@ -1,3 +1,4 @@
+import type { ExperienceSourceKind } from '@/lib/experience-sources/types'
 import { needsPagePreview } from '@/features/experience-sources/original-preview/prepare'
 import FileCitationView from '@/features/experience-sources/file-citation-view'
 import { useState } from 'react'
@@ -14,7 +15,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
-import { LoadingStatus } from '@/components/loading-status'
+import { OriginalPreviewPlaceholder } from '@/features/experience-sources/original-preview/placeholder'
 import { ExperienceSourceReader } from '@/features/experience-sources/source-reader'
 import {
   formatSourceDate,
@@ -30,6 +31,7 @@ import type {
 import { SourceActions } from './source-actions'
 
 export default function SourceDetailContent({
+  actionDetail,
   sourceId,
   blockId,
   page,
@@ -38,7 +40,9 @@ export default function SourceDetailContent({
   detail,
   onLoaded,
   preparedOriginal,
+  previewKind,
 }: {
+  actionDetail: ExperienceSourceReadResult | null
   sourceId: string
   blockId?: string
   page?: number
@@ -47,6 +51,7 @@ export default function SourceDetailContent({
   detail: ExperienceSourceReadResult | null
   onLoaded: (next: ExperienceSourceReadResult) => void
   preparedOriginal?: Promise<Blob>
+  previewKind?: ExperienceSourceKind | null
 }) {
   const [showExtracted, setShowExtracted] = useState(false)
   const reduced = useReducedMotion()
@@ -85,18 +90,19 @@ export default function SourceDetailContent({
             )}
           </div>
         )}
-        {detail && (
+        {actionDetail && (
           <SourceActions
             sourceId={sourceId}
-            source={source ?? detail.source}
-            detail={detail}
+            source={source ?? actionDetail.source}
+            detail={actionDetail}
+            versionReady={Boolean(detail)}
             reference={{
               sourceId,
-              versionId: detail.version.id,
-              name: source?.name ?? detail.source.name,
+              versionId: actionDetail.version.id,
+              name: source?.name ?? actionDetail.source.name,
             }}
             onRenamed={(updatedSource) =>
-              onLoaded({ ...detail, source: updatedSource })
+              onLoaded({ ...actionDetail, source: updatedSource })
             }
           />
         )}
@@ -140,7 +146,7 @@ export default function SourceDetailContent({
           </Collapsible>
         )}
       </div>
-      {!detail && <LoadingStatus label='正在读取资料内容' className='px-0' />}
+      {!detail && <OriginalPreviewPlaceholder kind={previewKind} />}
       {detail && showFileView && (
         <FileCitationView
           key={JSON.stringify([sourceId, detail.version.id, page, sheet])}

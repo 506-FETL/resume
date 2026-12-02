@@ -171,6 +171,7 @@ const useAtsStore = create<AtsStore>()((set, get) => {
       analysisError: null,
       analysisState: {
         ...ANALYSIS_INITIAL_STATE,
+        resumeId: selectedResumeId,
         status: offline ? 'uploading' : 'fetching',
         logs: offline
           ? { upload: '正在上传本地简历…' }
@@ -189,6 +190,8 @@ const useAtsStore = create<AtsStore>()((set, get) => {
         offline,
         isCurrent,
         selectUploaded: (label) => {
+          setAnalysisState({ resumeId: label.resume_id })
+
           if (get().selectedResumeId === selectedResumeId)
             reportActions.selectUploadedResume(label)
         },
@@ -218,8 +221,10 @@ const useAtsStore = create<AtsStore>()((set, get) => {
         },
       })
 
-      toast.success('ATS 分析报告已生成')
-      options?.onComplete?.()
+      if (get().selectedResumeId === report.resume_id) {
+        toast.success('检测报告已保存')
+        options?.onComplete?.()
+      } else toast.success('另一份简历的检测报告已保存')
     } catch (error) {
       if (!isCurrent()) return
 
@@ -228,7 +233,10 @@ const useAtsStore = create<AtsStore>()((set, get) => {
       toast.error(message)
 
       set({
-        analysisError: message,
+        analysisError:
+          get().selectedResumeId === get().analysisState.resumeId
+            ? message
+            : null,
         analysisState: { ...get().analysisState, status: 'idle' },
       })
     }

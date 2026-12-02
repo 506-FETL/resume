@@ -7,12 +7,28 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from '@/components/ui/input-group'
-import { LoadingStatus } from '@/components/loading-status'
+import { OriginalPreviewPlaceholder } from '@/features/experience-sources/original-preview/placeholder'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { EXPERIENCE_GRID_CLASS } from '@/pages/experience/const'
 
-export function ExperienceReadingSkeleton() {
+export function ExperienceReadingSkeleton({
+  search,
+  blockId,
+}: {
+  search: string
+  blockId?: string
+}) {
+  const params = new URLSearchParams(search)
+
+  const kind = blockId
+    ? 'text'
+    : params.get('sheet')
+      ? 'spreadsheet'
+      : Number(params.get('page')) > 0
+        ? 'pdf'
+        : 'text'
+
   return (
     <PageLayout workspace aria-busy='true' aria-label='正在打开资料原文'>
       <div className='shrink-0'>
@@ -24,7 +40,7 @@ export function ExperienceReadingSkeleton() {
       <div className='mx-auto w-full max-w-[65ch] space-y-4 px-1'>
         <Skeleton className='h-8 w-1/2' />
         <Skeleton className='h-4 w-1/3' />
-        <LoadingStatus label='正在读取资料内容' className='px-0' />
+        <OriginalPreviewPlaceholder kind={kind} />
       </div>
     </PageLayout>
   )
@@ -127,7 +143,7 @@ export function ExperiencePageSkeleton() {
         </div>
       </div>
       <div className='flex min-h-8 shrink-0 items-center justify-between gap-3 text-xs text-muted-foreground'>
-        <span>正在读取资料</span>
+        <Skeleton className='h-3 w-20' />
         <div className='flex items-center gap-3'>
           <span className='hidden @min-[400px]/workspace:block'>最近更新</span>
           <Button variant='ghost' size='sm' disabled>

@@ -6,6 +6,7 @@ import {
 import type { ResumeToolContext } from '../shared/types'
 import type { ComponentProps } from 'react'
 import { createDeferredComponent } from '@/components/deferred-content'
+import { ContentSkeleton } from '@/components/loading-skeleton'
 import { GitBranch, Search, Target } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -160,6 +161,9 @@ function JobDescriptionTool({
 
   const jobDescriptionLength = jobDescription.trim().length
 
+  const fillingDescription =
+    jdStatus === 'loading' && !jobDescription && !session.jobDescriptionEdited
+
   const hasAnalysisFlow = useMemo(
     () => hasJobDescriptionAnalysisFlow(analysisState, analysisError),
     [analysisError, analysisState],
@@ -261,29 +265,38 @@ function JobDescriptionTool({
           <FieldGroup>
             <Field>
               <FieldLabel htmlFor={jobDescriptionId}>职位描述</FieldLabel>
-              <Textarea
-                id={jobDescriptionId}
-                value={jobDescription}
-                onChange={(event) => {
-                  editedRef.current = true
+              <div className='relative'>
+                <Textarea
+                  id={jobDescriptionId}
+                  aria-busy={fillingDescription}
+                  value={jobDescription}
+                  onChange={(event) => {
+                    editedRef.current = true
 
-                  update(
-                    sessionKey,
-                    {
-                      jobDescription: event.target.value,
-                      jobDescriptionEdited: true,
-                    },
-                    'draft',
-                  )
-                }}
-                className='min-h-40 resize-y border-border/60 bg-background sm:max-h-60 lg:max-h-80 xl:max-h-100'
-                placeholder='粘贴职位描述、岗位职责、任职要求或加分项。'
-              />
-              {jdStatus === 'loading' && (
-                <p role='status' className='text-sm text-muted-foreground'>
-                  正在读取岗位描述…
-                </p>
-              )}
+                    update(
+                      sessionKey,
+                      {
+                        jobDescription: event.target.value,
+                        jobDescriptionEdited: true,
+                      },
+                      'draft',
+                    )
+                  }}
+                  className='peer min-h-40 resize-y border-border/60 bg-background sm:max-h-60 lg:max-h-80 xl:max-h-100'
+                  placeholder={
+                    fillingDescription
+                      ? undefined
+                      : '粘贴职位描述、岗位职责、任职要求或加分项。'
+                  }
+                />
+                {fillingDescription && (
+                  <ContentSkeleton
+                    label='正在读取岗位描述'
+                    rows={1}
+                    className='pointer-events-none absolute inset-x-0 top-0 p-3 peer-focus:hidden'
+                  />
+                )}
+              </div>
               {jdStatus === 'error' && (
                 <div role='alert' className='flex items-center gap-2 text-sm'>
                   <span>岗位描述读取失败，可以手动填写。</span>

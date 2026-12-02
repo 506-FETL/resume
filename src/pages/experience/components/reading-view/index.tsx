@@ -63,7 +63,7 @@ export default function ReadingView({
           <AnimatePresence mode='wait' initial={false}>
             {sourceId && (
               <PresenceDiv
-                key={`${sourceId}:${versionId ?? 'current'}:${blockId ?? ''}`}
+                key={`${sourceId}:${blockId ?? ''}`}
                 initial={{ opacity: 0, y: reduced ? 0 : 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{

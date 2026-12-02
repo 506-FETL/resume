@@ -1,4 +1,6 @@
+import { X } from 'lucide-react'
 import { createDeferredComponent } from '@/components/deferred-content'
+import { Button } from '@/components/ui/button'
 import {
   ResponsiveDialog,
   ResponsiveDialogContent,
@@ -26,7 +28,19 @@ export function AnalysisDialog({ open, onOpenChange }: AnalysisDialogProps) {
     >
       <ResponsiveDialogContent className='min-h-0 flex-col overflow-hidden p-0'>
         <ResponsiveDialogHeader className='px-6 pt-6 pb-2 shrink-0 border-b'>
-          <ResponsiveDialogTitle>ATS 分析过程</ResponsiveDialogTitle>
+          <div className='flex items-center justify-between gap-3'>
+            <ResponsiveDialogTitle>ATS 分析过程</ResponsiveDialogTitle>
+            <Button
+              type='button'
+              variant='ghost'
+              size='icon-sm'
+              className='md:hidden'
+              aria-label='关闭分析过程'
+              onClick={() => onOpenChange(false)}
+            >
+              <X />
+            </Button>
+          </div>
           <ResponsiveDialogDescription>
             分析结果仅供参考，请核对后再应用修改。
           </ResponsiveDialogDescription>

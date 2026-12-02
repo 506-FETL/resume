@@ -30,6 +30,7 @@ export default function OverviewSummaryCard({
 
   const loadError = useAtsStore((s) => s.loadError)
   const analysisError = useAtsStore((s) => s.analysisError)
+  const hasSelection = useAtsStore((s) => Boolean(s.selectedResumeId))
   const { meta, readabilityIndex, summary } = currentAtsConfig ?? {}
   const assessment = meta?.rubricVersion === '2.0' ? meta.assessment : undefined
 
@@ -46,7 +47,9 @@ export default function OverviewSummaryCard({
             ? '重新加载成功后，可在这里查看评分和建议。'
             : analysisError
               ? '本次检测未完成，重试后可查看评分和建议。'
-              : '选择简历后，点击“开始检测”。'}
+              : hasSelection
+                ? '检测完成后，这里会显示评分和建议。'
+                : '选择简历后，点击“开始检测”。'}
         </p>
       </section>
     )

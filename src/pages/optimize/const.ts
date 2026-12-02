@@ -250,37 +250,37 @@ export const ANALYSIS_STEPS_CONFIG: StepConfig[] = [
   {
     id: 'fetch',
     icon: Database,
-    label: '获取简历字段',
+    label: '读取简历',
     activeStatus: 'fetching',
   },
   {
     id: 'send',
     icon: CloudUpload,
-    label: '上传给 LLM',
+    label: '提交检测',
     activeStatus: 'sending',
   },
   {
     id: 'thinking',
     icon: Brain,
-    label: 'LLM',
+    label: '分析简历',
     activeStatus: 'thinking',
   },
   {
     id: 'result',
     icon: FileText,
-    label: '返回结果',
+    label: '生成报告',
     activeStatus: ['generating', 'received'],
   },
   {
     id: 'save',
     icon: Database,
-    label: '更新到 ATS 并获取字段',
+    label: '保存报告',
     activeStatus: 'saving',
   },
   {
     id: 'display',
     icon: Sparkles,
-    label: '展示',
+    label: '查看结果',
     activeStatus: 'complete',
   },
 ]

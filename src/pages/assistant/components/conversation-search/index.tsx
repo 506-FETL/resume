@@ -1,6 +1,7 @@
 import { useShallow } from 'zustand/react/shallow'
 import { MessageSquare, Search } from 'lucide-react'
 import { useEffect } from 'react'
+import { AssistantConversationListSkeleton } from '@/components/page-skeletons/assistant'
 import {
   CommandDialog,
   CommandGroup,
@@ -94,15 +95,16 @@ function SearchDialog() {
                 <span className='truncate'>{conversation.title}</span>
               </CommandItem>
             ))}
-            {conversations.length === 0 && (
+            {conversations.length === 0 && loadingConversations && (
+              <AssistantConversationListSkeleton />
+            )}
+            {conversations.length === 0 && !loadingConversations && (
               <div className='flex flex-col items-center gap-2 px-6 py-10 text-center'>
                 <Search className='size-5 text-muted-foreground' />
                 <p className='text-sm font-medium'>
-                  {loadingConversations
-                    ? '正在读取最近对话…'
-                    : conversationListError
-                      ? '最近对话暂时未能加载'
-                      : '还没有历史对话'}
+                  {conversationListError
+                    ? '最近对话暂时未能加载'
+                    : '还没有历史对话'}
                 </p>
               </div>
             )}
