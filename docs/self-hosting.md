@@ -29,7 +29,7 @@ pnpm preview
 
 生产资源位于 `dist/`。静态托管需将前端路由回退到 `index.html`，仓库的 [`vercel.json`](../vercel.json) 已包含 Vercel 配置。环境变量在构建时生效，修改后需重新构建。
 
-经历资料中的 Office 指定页、工作表预览和问答还需要同源的 `POST /api/experience-file-view`。在 Vercel 发布时一并部署仓库中的 `api/` 函数，运行环境配置与前端相同的 `VITE_SUPABASE_URL` 和 `VITE_SUPABASE_PUBLISHABLE_KEY`。在其他平台托管时，为该路径接入仓库提供的 Node 处理函数，并随包保留 LibreOffice WASM 和中文字体。此路径须优先于静态路由回退。本地 `pnpm dev` 和 `pnpm preview` 均已接入该接口。
+经历资料中的 Office 指定页、工作表预览和问答使用同源的 `POST /api/experience-file-view`。Vercel 构建 `api/` 函数时会读取与前端相同的生产配置，随函数保存 Supabase 项目 URL、公开密钥和函数区域。在 Vercel 单独设置的同名运行时变量优先。通过其他平台部署该函数时，先运行 `pnpm run vercel-build`，将生成的 `build/experience-file-view-config.json`、LibreOffice WASM 和中文字体与函数一起打包。该路径须优先于静态路由回退。本地 `pnpm dev` 和 `pnpm preview` 均已接入该接口。
 
 构建沿用 Vite 7 默认浏览器基线、自动分包和 Terser，保留 WASM 插件。公开分享与普通外壳不提前加载编辑工具栏；不要重新合并成包含编辑器的全站 vendor 包。Vercel 配置仅对带内容哈希的 `/assets/` 设置一年 immutable，HTML 与其他 public 文件继续 no-cache。部署到其他静态服务器时也需分别设置这两类规则；不要长期缓存分享接口返回的正文。
 

@@ -71,6 +71,9 @@ web_modules/
 # Output of 'npm pack'
 *.tgz
 
+# Office 预览函数的构建配置
+/build/experience-file-view-config.json
+
 # Yarn Integrity file
 .yarn-integrity
 
