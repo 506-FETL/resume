@@ -1,7 +1,9 @@
 import { StarIcon } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { loadComponent } from '@/lib/load-component'
+import { createDeferredComponent } from '@/components/deferred-content'
 import { Link, useLocation } from 'react-router-dom'
 import { Fragment } from 'react/jsx-runtime'
 import {
@@ -24,10 +26,21 @@ import { SidebarTrigger } from '@/components/ui/sidebar'
 import { useBreadcrumbs } from '@/hooks/use-breadcrumbs'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
+import {
+  editorHeaderLayout,
+  EditorToolbarSkeleton,
+  editorToolbarContainer,
+} from '@/components/page-skeletons/editor-toolbar'
 import { AnimatedThemeToggler } from '../ui/animated-theme-toggler'
 
-const ResumeConfigToolbar = lazy(
-  () => import('@/pages/resume/editor/components/toolbar'),
+const ResumeConfigToolbar = createDeferredComponent(
+  loadComponent(
+    () => import('@/pages/resume/editor/components/toolbar'),
+    'ResumeConfigToolbar',
+  ),
+  '简历工具栏',
+  <EditorToolbarSkeleton />,
+  { wrapFallback: false, errorClassName: 'min-h-9 flex-row gap-2 p-0' },
 )
 
 export function SiteHeader() {
@@ -44,12 +57,11 @@ export function SiteHeader() {
 
   return (
     <div
-      className={cn(
-        'relative w-full min-w-0 items-center gap-1 px-2 sm:px-4 lg:gap-2',
+      className={
         isResumeEditor
-          ? 'grid grid-cols-[2rem_minmax(0,1fr)_2rem] gap-0 px-0 sm:gap-1 sm:px-4'
-          : 'flex',
-      )}
+          ? editorHeaderLayout
+          : 'relative flex w-full min-w-0 items-center gap-1 px-2 sm:px-4 lg:gap-2'
+      }
     >
       <SidebarTrigger
         className={cn('shrink-0', !isResumeEditor && '-ml-1')}
@@ -93,32 +105,30 @@ export function SiteHeader() {
         </Breadcrumb>
       )}
 
-      <Suspense fallback={null}>
-        <AnimatePresence mode='wait'>
-          {location.pathname.includes('/editor') && (
-            <motion.div
-              key='toolbar'
-              initial={{ opacity: 0, y: reduceMotion ? 0 : -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{
-                opacity: 0,
-                y: reduceMotion ? 0 : -4,
-                transition: {
-                  duration: reduceMotion ? 0 : DURATION.fast,
-                  ease: EASE.in,
-                },
-              }}
-              transition={{
-                duration: reduceMotion ? 0 : DURATION.base,
-                ease: EASE.out,
-              }}
-              className='@container/editor-toolbar flex min-w-0 flex-1 justify-center'
-            >
-              <ResumeConfigToolbar />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </Suspense>
+      <AnimatePresence mode='wait' initial={false}>
+        {isResumeEditor && (
+          <motion.div
+            key='toolbar'
+            initial={{ opacity: 0, y: reduceMotion ? 0 : -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{
+              opacity: 0,
+              y: reduceMotion ? 0 : -4,
+              transition: {
+                duration: reduceMotion ? 0 : DURATION.fast,
+                ease: EASE.in,
+              },
+            }}
+            transition={{
+              duration: reduceMotion ? 0 : DURATION.base,
+              ease: EASE.out,
+            }}
+            className={editorToolbarContainer}
+          >
+            <ResumeConfigToolbar />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className='ml-auto flex shrink-0 items-center gap-2'>
         {hasShownStars && (

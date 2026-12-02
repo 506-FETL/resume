@@ -107,3 +107,48 @@ export function FormSkeleton({
     </LoadingRegion>
   )
 }
+
+export function OptionRowsSkeleton({
+  label,
+  rows = 3,
+}: {
+  label: string
+  rows?: number
+}) {
+  return (
+    <LoadingRegion label={label} className='px-2 py-1'>
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} className='flex h-8 items-center gap-2'>
+          <Skeleton className='size-4 shrink-0' />
+          <Skeleton className={index % 2 ? 'h-3 w-2/5' : 'h-3 w-3/5'} />
+        </div>
+      ))}
+    </LoadingRegion>
+  )
+}
+
+export function CalendarSkeleton() {
+  return (
+    <LoadingRegion label='正在加载日历' className='w-[15.5rem] p-3'>
+      <div className='flex h-8 items-center justify-between'>
+        <Skeleton className='size-6' />
+        <Skeleton className='h-4 w-20' />
+        <Skeleton className='size-6' />
+      </div>
+      <div className='mt-4 grid grid-cols-7 justify-items-center gap-y-2'>
+        {Array.from({ length: 42 }, (_, index) => (
+          <div
+            className={
+              index < 7
+                ? 'grid h-4 place-items-center'
+                : 'grid size-8 place-items-center'
+            }
+            key={index}
+          >
+            <Skeleton className='h-3 w-4' />
+          </div>
+        ))}
+      </div>
+    </LoadingRegion>
+  )
+}

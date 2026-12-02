@@ -3,9 +3,10 @@ import type { MotionProps } from 'motion/react'
 import { motion } from 'motion/react'
 import { lazy, Suspense, useState } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
-import { LoadingStatus } from '@/components/loading-status'
+import { ContentSkeleton } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { cn } from '@/lib/utils'
 import { fadeInUp } from '@/lib/motion'
 
 interface DeferredModule<Props> {
@@ -16,7 +17,7 @@ export function createDeferredComponent<Props extends object>(
   loader: () => Promise<DeferredModule<Props>>,
   label: string,
   fallback?: ReactNode | ((props: Props) => ReactNode),
-  options?: { wrapFallback?: boolean },
+  options?: { wrapFallback?: boolean; errorClassName?: string },
 ): ComponentType<Props> & {
   preload: () => Promise<DeferredModule<Props>>
 } {
@@ -62,7 +63,10 @@ export function createDeferredComponent<Props extends object>(
         fallbackRender={({ resetErrorBoundary }) => (
           <motion.div
             {...feedbackMotion}
-            className='flex min-h-32 flex-col items-center justify-center gap-3 p-4 text-center text-sm'
+            className={cn(
+              'flex min-h-32 flex-col items-center justify-center gap-3 p-4 text-center text-sm',
+              options?.errorClassName,
+            )}
           >
             <p role='alert' className='text-muted-foreground'>
               暂时无法加载{label}
@@ -78,7 +82,11 @@ export function createDeferredComponent<Props extends object>(
             typeof fallback === 'function' ? (
               fallback(props)
             ) : fallback === undefined ? (
-              <LoadingStatus label={`正在加载${label}`} />
+              <ContentSkeleton
+                label={`正在加载${label}`}
+                className='px-0'
+                rows={2}
+              />
             ) : options?.wrapFallback === false ? (
               fallback
             ) : (

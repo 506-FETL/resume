@@ -1,3 +1,10 @@
+import { useLocation } from 'react-router-dom'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  editorHeaderLayout,
+  editorToolbarContainer,
+  EditorToolbarSkeleton,
+} from '@/components/page-skeletons/editor-toolbar'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useBreadcrumbs } from '@/hooks/use-breadcrumbs'
@@ -13,6 +20,7 @@ export function DashboardOpening({
   fullBleed?: boolean
 }) {
   const crumbs = useBreadcrumbs()
+  const editor = useLocation().pathname.startsWith('/resume/editor')
   const [sidebarOpen] = useState(readSidebarOpen)
 
   return (
@@ -36,11 +44,22 @@ export function DashboardOpening({
         </a>
       </div>
       <main className='flex min-w-0 flex-1 flex-col'>
-        {!fullBleed && (
-          <div className='flex min-h-14 items-center border-b border-border/70 px-4 text-sm text-muted-foreground'>
-            {crumbs.at(-1)?.label}
-          </div>
-        )}
+        {!fullBleed &&
+          (editor ? (
+            <div className='flex min-h-14 shrink-0 items-center border-b border-border/70 p-2'>
+              <div className={editorHeaderLayout}>
+                <Skeleton className='size-7' />
+                <div className={editorToolbarContainer}>
+                  <EditorToolbarSkeleton />
+                </div>
+                <Skeleton className='ml-auto size-9' />
+              </div>
+            </div>
+          ) : (
+            <div className='flex min-h-14 items-center border-b border-border/70 px-4 text-sm text-muted-foreground'>
+              {crumbs.at(-1)?.label}
+            </div>
+          ))}
         <div
           className={
             fullBleed

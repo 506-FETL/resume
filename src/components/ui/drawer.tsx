@@ -57,6 +57,7 @@ function useDrawerMotion(forwardedRef: React.Ref<HTMLDivElement> | undefined) {
 
 function Drawer({
   modal = true,
+  onOpenChange,
   showSwipeHandle = false,
   snapPoints,
   swipeDirection = 'down',
@@ -78,6 +79,28 @@ function Drawer({
         modal={modal}
         snapPoints={snapPoints}
         swipeDirection={swipeDirection}
+        onOpenChange={(open, details) => {
+          if (!open && details.reason === 'escape-key') {
+            // Radix 和 Base UI 各自监听 Escape，交给事件路径中最内层的面板。
+            const panel = details.event
+              .composedPath()
+              .find(
+                (node): node is Element =>
+                  node instanceof Element &&
+                  node.matches(
+                    '[data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="drawer-popup"]',
+                  ),
+              )
+
+            if (panel && panel.getAttribute('data-slot') !== 'drawer-popup') {
+              details.cancel()
+
+              return
+            }
+          }
+
+          onOpenChange?.(open, details)
+        }}
         {...props}
       />
     </DrawerContext.Provider>
@@ -114,6 +137,7 @@ function DrawerOverlay({
       })}
       className={cn(
         'fixed inset-0 z-50 min-h-dvh bg-black/30 opacity-[max(var(--drawer-overlay-min-opacity,0),calc(1-var(--drawer-swipe-progress)))] transition-opacity duration-(--ui-motion-slow) ease-(--ui-motion-enter-ease) select-none data-ending-style:pointer-events-none data-ending-style:opacity-0 data-ending-style:duration-(--ui-motion-fast) data-snap-points:[--drawer-overlay-min-opacity:0.5] data-starting-style:opacity-0 data-swiping:duration-0 supports-backdrop-filter:backdrop-blur-sm supports-[-webkit-touch-callout:none]:absolute',
+        'data-open:starting:opacity-0',
         className,
       )}
       {...props}
@@ -192,6 +216,8 @@ function DrawerContent({
             '[--bleed:3rem] [--peek:1rem] [--stack-height:var(--drawer-frontmost-height,var(--drawer-height,0px))] [--stack-peek-offset:max(0px,calc((var(--nested-drawers)-var(--stack-progress))*var(--peek)))] [--stack-progress:clamp(0,var(--drawer-swipe-progress),1)] [--stack-scale-base:max(0,calc(1-(var(--nested-drawers)*var(--stack-step))))] [--stack-scale:clamp(0,calc(var(--stack-scale-base)+(var(--stack-step)*var(--stack-progress))),1)] [--stack-shrink:calc(1-var(--stack-scale))] [--stack-step:0.05]',
             // Transitions.
             'data-ending-style:transform-(--closed-transform) data-ending-style:opacity-[0.9999] data-ending-style:duration-(--ui-motion-fast) data-nested-drawer-swiping:duration-0 data-ending-style:data-nested-drawer-swiping:duration-(--ui-motion-fast) data-starting-style:transform-(--closed-transform) data-swiping:duration-0 data-ending-style:data-swiping:duration-(--ui-motion-fast)',
+            // 分包就绪时可能已经打开，Base UI 此时不会设置 data-starting-style。
+            'data-open:starting:transform-(--closed-transform)',
             // Axis: y.
             'data-[swipe-axis=y]:inset-x-0 data-[swipe-axis=y]:data-nested-drawer-open:h-(--stack-height)',
             // Axis: x.
