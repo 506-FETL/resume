@@ -1,8 +1,9 @@
 import type { AutomergeUrl, DocHandle, Repo } from '@automerge/automerge-repo'
-import type {
-  DocumentInitializationSource,
-  DocumentSaveResult,
-} from '../shared'
+import type { DocumentInitializationSource } from '../shared'
+import {
+  saveResumeDocument,
+  type ResumeDocumentWrite,
+} from '@/lib/supabase/resume/document'
 import type { AutomergeResumeDocument } from './schema'
 import type { AutomergeSnapshotRow } from './read-snapshot'
 import type { PersistedResumeSnapshot } from '@/lib/schema'
@@ -24,6 +25,7 @@ export class AutomergeDocumentPersistence {
   private readonly resumeId: string
   private readonly userId: string
   private readonly canPersistToSupabase: boolean
+  private savedHeads: string[] | null = null
 
   constructor(
     resumeId: string,
@@ -77,6 +79,7 @@ export class AutomergeDocumentPersistence {
       const handle = repo.import<AutomergeResumeDocument>(bytes)
 
       await handle.whenReady()
+      this.savedHeads = Automerge.getHeads(handle.doc())
 
       return handle
     } catch (error) {
@@ -137,62 +140,49 @@ export class AutomergeDocumentPersistence {
       throw new Error('所有者简历配置不存在，无法初始化文档')
     }
 
-    const config = data as unknown as Record<string, unknown>
+    const { template_binding, ...snapshot } = data as unknown as Record<
+      string,
+      unknown
+    >
 
     const templateBinding = await ensureCloudResumeTemplateBinding(
       this.resumeId,
       this.userId,
-      config.template_binding,
+      template_binding,
     )
-
-    const { template_binding: _binding, ...snapshot } = config
 
     return { ...snapshot, templateBinding } as Partial<PersistedResumeSnapshot>
   }
 
   async saveHandle(
     handle: DocHandle<AutomergeResumeDocument>,
+    write: ResumeDocumentWrite,
     snapshot?: AutomergeResumeDocument,
-  ): Promise<DocumentSaveResult> {
+  ) {
     const doc = snapshot ?? handle.doc()
 
-    if (!doc) {
-      return { success: true }
-    }
+    if (!this.canPersistToSupabase || !doc)
+      throw new Error('当前简历文档不可保存')
 
-    if (!this.canPersistToSupabase) {
-      return { success: true }
-    }
-
-    const binary = Automerge.save(doc)
     const heads = Automerge.getHeads(doc)
 
-    const { error } = await supabase.from('automerge_documents').upsert(
+    const record = await saveResumeDocument(
+      this.resumeId,
+      this.userId,
       {
-        resume_id: this.resumeId,
-        user_id: this.userId,
-        document_data: encodeBytesToBase64(binary),
+        document_data: encodeBytesToBase64(Automerge.save(doc)),
         heads,
         document_version: doc._metadata?.version ?? 1,
-        change_count: 0,
-        updated_at: new Date().toISOString(),
-        metadata: {
-          ...(doc._metadata ? { docMetadata: doc._metadata } : {}),
-        },
+        metadata: doc._metadata ? { docMetadata: doc._metadata } : {},
       },
-      {
-        onConflict: 'resume_id',
-      },
+      this.savedHeads,
+      write,
     )
 
-    if (error) {
-      return {
-        success: false,
-        error,
-      }
-    }
+    // 同一文档排队的快照以刚确认的版本为基线，失败不推进。
+    this.savedHeads = heads
 
-    return { success: true }
+    return record
   }
 
   async fetchSnapshotRow(): Promise<AutomergeSnapshotRow | null> {

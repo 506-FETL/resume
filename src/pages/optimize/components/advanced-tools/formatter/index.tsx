@@ -131,7 +131,6 @@ function FormatterTool({ onResumeUpdated, resumeContext }: FormatterToolProps) {
         const patch = await syncAutomergeDocument(
           resumeContext.resumeId,
           batchResult.suggestionsToApply,
-          { syncToResumeConfig: true },
         )
 
         updatedResume = { ...resumeContext.resume, ...patch }

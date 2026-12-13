@@ -46,7 +46,18 @@ export async function restoreResumeHistoryVersion(
   }
 
   const { snapshot: restoredSnapshot, record } =
-    await replaceAutomergeDocumentSnapshot(resumeId, targetSnapshot)
+    await replaceAutomergeDocumentSnapshot(
+      resumeId,
+      targetSnapshot,
+      currentUpdatedAt,
+    ).catch((cause: unknown) => {
+      if (strategy !== 'with_backup') throw cause
+
+      const reason =
+        cause instanceof Error ? cause.message : '未能确认正文已恢复'
+
+      throw new Error(`恢复前备份已保留。${reason}`, { cause })
+    })
 
   const contentHash = await createResumeSnapshotHash(restoredSnapshot)
 
@@ -66,5 +77,12 @@ export async function restoreResumeHistoryVersion(
     snapshot: restoredSnapshot,
     content_hash: contentHash,
     base_updated_at: currentUpdatedAt,
+  }).catch((cause: unknown) => {
+    throw new Error(
+      '正文已恢复，未能确认恢复记录已保存。请刷新版本列表核对。',
+      {
+        cause,
+      },
+    )
   })
 }

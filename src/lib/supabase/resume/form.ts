@@ -194,11 +194,18 @@ export async function createNewResume(
     description: new Date().toLocaleDateString(),
   },
   type: ResumeType = 'default',
-  options?: { templateBinding?: ResumeTemplateBinding },
+  options?: {
+    templateBinding?: ResumeTemplateBinding
+    expectedOwner?: string
+    sections?: Partial<Record<(typeof FORM_DATA_KEYS)[number], unknown>>
+  },
 ) {
   const user = await getCurrentUser()
 
   if (!user) throw new Error('用户未登陆')
+
+  if (options?.expectedOwner && user.id !== options.expectedOwner)
+    throw new Error('登录账号已改变，请重新确认创建简历')
 
   const binding =
     options?.templateBinding ??
@@ -209,22 +216,26 @@ export async function createNewResume(
   const { data, error } = await supabase
     .from('resume_config')
     .insert({
+      ...options?.sections,
       user_id: user.id,
       type,
       template_binding: binding,
       ...definition.appearanceDefaults,
       ...info,
     })
-    .select()
+    .select('resume_id')
     .single()
 
   if (error) {
     throw error
   }
 
+  if (!isCloudResumeId(data?.resume_id))
+    throw new Error('未收到新简历的编号，请在简历库中核对')
+
   notifyResumeReadChanged(data.resume_id)
 
-  return data
+  return { resume_id: data.resume_id }
 }
 
 /**

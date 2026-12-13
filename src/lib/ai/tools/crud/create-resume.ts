@@ -1,4 +1,4 @@
-import { createNewResume, updateResumeConfig } from '@/lib/supabase/resume'
+import { createNewResume } from '@/lib/supabase/resume'
 import useAssistantStore from '@/pages/assistant/store'
 import { FORM_DATA_KEYS, useCurrentResumeStore } from '@/store/resume'
 import useUserStore from '@/store/user'
@@ -36,7 +36,8 @@ registerTool({
   policy: { scope: 'account', confirmation: 'required' },
   execute: async (args, context) => {
     const displayName = String(args.display_name ?? '').trim()
-    const ownerId = useUserStore.getState().currentUser?.id
+    const { currentUser, accountRevision } = useUserStore.getState()
+    const ownerId = currentUser?.id
 
     const conversationId =
       context?.target?.conversationId ??
@@ -63,7 +64,10 @@ registerTool({
           summary,
         },
         apply: async () => {
-          const created = await createNewResume(
+          if (useUserStore.getState().accountRevision !== accountRevision)
+            throw new Error('登录账号已改变，请重新确认创建简历')
+
+          const { resume_id: resumeId } = await createNewResume(
             {
               display_name: displayName,
               description: args.description
@@ -71,27 +75,20 @@ registerTool({
                 : undefined,
             },
             type,
+            { expectedOwner: ownerId, sections: sectionColumns },
           )
 
-          const resumeId = (created as { resume_id: string }).resume_id
-
-          if (useUserStore.getState().currentUser?.id !== ownerId)
+          if (useUserStore.getState().accountRevision !== accountRevision)
             return {
               ok: true,
               resumeId,
               opened: false,
               before: '',
               after: `名称：${displayName}`,
-              message:
-                '简历已在原账户创建。登录状态已改变，未继续预填或切换当前简历。',
+              message: '简历已在原账户创建。登录状态已改变，未切换当前简历。',
             }
 
-          // 有初始内容时写入 section 列，首次打开会 seed 进正文文档
-          if (filledKeys.length)
-            await updateResumeConfig(resumeId, sectionColumns)
-
           const opened =
-            useUserStore.getState().currentUser?.id === ownerId &&
             !context?.signal?.aborted &&
             useAssistantStore.getState().activeConversationId === conversationId
 

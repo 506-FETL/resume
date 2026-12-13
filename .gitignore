@@ -13,7 +13,8 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 # supabase
 supabase/functions/.env
 
-tests/*
+/tests/*
+!/tests/p0/
 
 # Runtime data
 pids

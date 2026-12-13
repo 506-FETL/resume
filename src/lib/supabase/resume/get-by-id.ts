@@ -1,4 +1,5 @@
 import { isCloudResumeId, ResumeNotFoundError } from '@/lib/resume-id'
+import { readResumeListTemplateBinding } from '@/lib/resume-template/list-binding'
 import { readOwnedResumeRow } from './read-owned-row'
 import { getCurrentUser } from '../user/profile'
 import { ensureCloudResumeTemplateBinding } from './template-binding'
@@ -15,12 +16,19 @@ export async function getResumeById<T = Record<string, unknown>>(
 
   const data = await readOwnedResumeRow(id, user.id, selector)
 
-  if ('template_binding' in data)
+  if ('template_binding' in data) {
+    const needsBinding = !readResumeListTemplateBinding(data.template_binding)
+
     data.template_binding = await ensureCloudResumeTemplateBinding(
       id,
       user.id,
       data.template_binding,
     )
+
+    // 补齐模板会推进 updated_at，恢复时正文和时间必须来自同一行。
+    if (needsBinding && 'updated_at' in data)
+      return (await readOwnedResumeRow(id, user.id, selector)) as T
+  }
 
   return data as T
 }

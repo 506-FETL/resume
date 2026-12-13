@@ -1,4 +1,5 @@
 import type { z } from 'zod'
+import isEqual from 'lodash/isEqual'
 import { recordAppliedAiEvidence } from '@/lib/resume-preparation/evidence'
 import useUserStore from '@/store/user'
 import { resolveActiveResumeId } from '@/lib/ai/active-resume'
@@ -8,7 +9,11 @@ import {
   listAccessibleResumes,
 } from '@/lib/resume-access'
 import { normalizeResumeSection, resumeSchema } from '@/lib/schema'
-import { applyResumeFieldToDocument, FORM_DATA_KEYS } from '@/store/resume'
+import {
+  applyResumeFieldToDocument,
+  FORM_DATA_KEYS,
+  useResumeStore,
+} from '@/store/resume'
 import { requestConfirm } from '../agent/confirm-bridge'
 import { registerTool } from '../agent/tool-registry'
 
@@ -92,6 +97,15 @@ function formatSectionIssues(error: z.ZodError): string {
     .join('；')
 }
 
+// 仅在原栏目对象仍待保存时保留撤销基线，切换文档或再次编辑后自动失效。
+const pendingEdits = new WeakMap<
+  object,
+  {
+    accountRevision: number
+    before: unknown
+  }
+>()
+
 registerTool({
   name: 'update_current_resume_field',
   description: `修改「本对话正在操作」的简历的某个模块内容。仅当本对话已用 open_resume/create_resume 绑定某份简历时可用。sectionKey 可选值：${FORM_DATA_KEYS.join(', ')}。value 为该模块的新内容对象，其字段结构必须严格匹配 system 中「简历模块字段结构」的说明（特别注意：列表字段是对象数组而非字符串数组；时间字段是长度为 2 的字符串数组；enum 只能取给定值）。此操作需用户确认。`,
@@ -115,7 +129,8 @@ registerTool({
       ? context.target.resumeId
       : resolveActiveResumeId()
 
-    const ownerId = useUserStore.getState().currentUser?.id ?? null
+    const { currentUser, accountRevision } = useUserStore.getState()
+    const ownerId = currentUser?.id ?? null
 
     if (!currentId)
       return {
@@ -141,7 +156,7 @@ registerTool({
       }
     }
 
-    const before = current[sectionKey]
+    const stored = current[sectionKey]
 
     // value 必须是对象；以完整模块内容为基线合并本次改动，再按该模块的字段结构（zod schema）校验，
     // 拒绝结构错误的写入（如把技能写成空对象/字符串数组），避免简历渲染成一排空标签。
@@ -156,7 +171,7 @@ registerTool({
       return { error: '照片请在简历编辑器中选择或替换，AI 工具只修改文字内容' }
 
     const merged = {
-      ...((before as Record<string, unknown> | null) ?? {}),
+      ...((stored as Record<string, unknown> | null) ?? {}),
       ...(rawValue as Record<string, unknown>),
     }
 
@@ -171,6 +186,17 @@ registerTool({
 
     // 使用校验并规范化（去空格、补默认值）后的完整模块内容
     const after = parsed.data
+    const editor = useResumeStore.getState()
+    const pending = pendingEdits.get(editor[sectionKey])
+
+    const before =
+      pending?.accountRevision === accountRevision &&
+      editor.currentResumeId === currentId &&
+      editor.pendingChanges &&
+      isEqual(editor[sectionKey], after) &&
+      isEqual(stored, after)
+        ? pending.before
+        : stored
 
     return requestConfirm(
       {
@@ -184,12 +210,15 @@ registerTool({
           after,
         },
         apply: async () => {
-          if ((useUserStore.getState().currentUser?.id ?? null) !== ownerId)
+          if (useUserStore.getState().accountRevision !== accountRevision)
             throw new Error('登录账号已改变，请重新确认修改')
 
           const latest = await getAccessibleResumeSection(currentId, sectionKey)
 
-          if (JSON.stringify(latest[sectionKey]) !== JSON.stringify(before))
+          if (useUserStore.getState().accountRevision !== accountRevision)
+            throw new Error('登录账号已改变，请重新确认修改')
+
+          if (!isEqual(latest[sectionKey], stored))
             return {
               error:
                 '这部分简历在等待确认时已被修改。请读取最新内容，重新生成差异并请用户确认。',
@@ -197,11 +226,23 @@ registerTool({
             }
 
           // 经编辑器 store 写入 Automerge 文档并落库，保证编辑器与画布一致
-          await applyResumeFieldToDocument(
-            currentId,
-            sectionKey,
-            after as Record<string, unknown>,
-          )
+          try {
+            await applyResumeFieldToDocument(currentId, sectionKey, after)
+          } catch (error) {
+            const failed = useResumeStore.getState()
+
+            if (
+              failed.currentResumeId === currentId &&
+              failed.pendingChanges &&
+              failed.syncError &&
+              isEqual(failed[sectionKey], after)
+            )
+              pendingEdits.set(failed[sectionKey], { accountRevision, before })
+
+            throw error
+          }
+
+          pendingEdits.delete(useResumeStore.getState()[sectionKey])
 
           await recordAppliedAiEvidence(
             currentId,

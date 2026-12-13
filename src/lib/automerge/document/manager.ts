@@ -6,6 +6,7 @@ import type {
 } from '../shared'
 import type { AutomergeResumeDocument, ChangeFn } from './schema'
 import type { AutomergeSnapshotRow } from './persistence'
+import type { ResumeDocumentWrite } from '@/lib/supabase/resume/document'
 import type { WriteOp } from '@/hooks/collab/write-plan'
 import type {
   PersistedResumeSnapshot,
@@ -129,7 +130,8 @@ export class DocumentManager {
 
       onTemplateBindingReady?.(binding)
 
-      if (needsBinding) await this.saveToSupabase(existingHandle)
+      if (needsBinding)
+        await this.saveToSupabase(existingHandle, { config: {} })
 
       return this.attachHandle(existingHandle)
     }
@@ -149,7 +151,7 @@ export class DocumentManager {
     if (binding) onTemplateBindingReady?.(binding)
 
     if (this.persistence.canPersist()) {
-      await this.saveToSupabase(handle)
+      await this.saveToSupabase(handle, { config: {} })
     }
 
     return this.attachHandle(handle)
@@ -160,23 +162,22 @@ export class DocumentManager {
   }
 
   async saveToSupabase(
-    handle: DocHandle<AutomergeResumeDocument> | null = this.handle,
+    handle: DocHandle<AutomergeResumeDocument>,
+    write: ResumeDocumentWrite,
     snapshot?: AutomergeResumeDocument,
   ) {
-    if (!handle) {
-      return
-    }
+    this.notifySaveStart()
 
-    if (this.persistence.canPersist()) {
-      this.notifySaveStart()
-    }
+    try {
+      const record = await this.persistence.saveHandle(handle, write, snapshot)
 
-    const result = await this.persistence.saveHandle(handle, snapshot)
+      this.notifySaveListeners({ success: true })
 
-    this.notifySaveListeners(result)
+      return record
+    } catch (error) {
+      this.notifySaveListeners({ success: false, error })
 
-    if (!result.success) {
-      throw normalizeSaveError(result.error)
+      throw normalizeSaveError(error)
     }
   }
 

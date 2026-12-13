@@ -165,8 +165,16 @@ export function useChangeActions(model: CanvasModel) {
             if (await markChangeState(change.id, true, messagesSnapshot))
               successCount++
             else break
-          } catch {
-            // 跳过单条失败，继续其他
+          } catch (error) {
+            // 同一字段的后续操作依赖前一项，失败后不能继续写。
+            if (successCount) bumpCanvasRefresh()
+
+            toast.error(`已撤销 ${successCount} 项，剩余修改未完成`, {
+              description:
+                error instanceof Error ? error.message : '请稍后重试',
+            })
+
+            return
           }
         }
 
@@ -226,8 +234,16 @@ export function useChangeActions(model: CanvasModel) {
             if (await markChangeState(change.id, false, messagesSnapshot))
               successCount++
             else break
-          } catch {
-            // 跳过单条失败，继续其他
+          } catch (error) {
+            // 同一字段的后续操作依赖前一项，失败后不能继续写。
+            if (successCount) bumpCanvasRefresh()
+
+            toast.error(`已重新应用 ${successCount} 项，剩余修改未完成`, {
+              description:
+                error instanceof Error ? error.message : '请稍后重试',
+            })
+
+            return
           }
         }
 

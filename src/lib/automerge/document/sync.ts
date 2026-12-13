@@ -16,10 +16,6 @@ import {
   applyResumeEntryIdPatches,
   collectMissingResumeEntryIdPatches,
 } from '@/lib/schema/resume/entry-id'
-import {
-  saveRestoredResumeConfig,
-  updateResumeConfig,
-} from '@/lib/supabase/resume/config'
 import { getCurrentUser } from '@/lib/supabase/user'
 import { setLeaf } from '@/pages/optimize/utils/values'
 import { DocumentManager } from './manager'
@@ -29,7 +25,6 @@ export type ResumeDocumentSnapshot = PersistedResumeSnapshot
 export async function syncAutomergeDocument(
   resumeId: string,
   updates: Suggestion[],
-  options: { syncToResumeConfig?: boolean } = {},
 ) {
   const suggestions = updates.filter(
     (suggestion) => suggestion.locate.path && !suggestion.fixed,
@@ -61,26 +56,26 @@ export async function syncAutomergeDocument(
 
     const [handle, initialRow] = await Promise.all([
       manager.initialize(),
-      options.syncToResumeConfig ? readSections() : null,
+      readSections(),
     ])
 
     // 初始化旧文档可能补写模板并改变 updated_at。
-    const row =
-      initialRow && !readResumeListTemplateBinding(initialRow.template_binding)
-        ? await readSections()
-        : initialRow
+    const row = !readResumeListTemplateBinding(initialRow.template_binding)
+      ? await readSections()
+      : initialRow
+
+    if (row.updated_at !== null && typeof row.updated_at !== 'string')
+      throw new Error('未取得简历的更新记录，请重新加载')
 
     const doc = handle.doc()
 
     if (!doc) throw new Error('未取得简历正文')
 
     const patch = Object.fromEntries(
-      keys.map((key) => [key, normalizeResumeSection(key, row?.[key])]),
+      keys.map((key) => [key, normalizeResumeSection(key, row[key])]),
     )
 
-    const configChanges = row
-      ? pendingSuggestionChanges(patch, suggestions)
-      : []
+    const configChanges = pendingSuggestionChanges(patch, suggestions)
 
     const documentSections = Object.fromEntries(
       keys.map((key) => [key, normalizeResumeSection(key, doc[key])]),
@@ -92,7 +87,15 @@ export async function syncAutomergeDocument(
     )
 
     if (documentChanges.length) {
+      // 旧条目的身份取决于原文，字段修改前先固定，新增条目再按新内容补齐。
+      const originalIds = collectMissingResumeEntryIdPatches(
+        doc,
+        normalizeResumeFormData(doc),
+      )
+
       manager.change((next) => {
+        applyResumeEntryIdPatches(next, originalIds)
+
         for (const suggestion of documentChanges)
           setLeaf(next, toPath(suggestion.locate.path), suggestion.after)
 
@@ -103,27 +106,22 @@ export async function syncAutomergeDocument(
           collectMissingResumeEntryIdPatches(next, normalized),
         )
       })
-
-      await manager.saveToSupabase(handle)
     }
 
-    if (row) {
-      if (configChanges.length) {
-        for (const suggestion of configChanges)
-          setLeaf(patch, toPath(suggestion.locate.path), suggestion.after)
+    if (documentChanges.length || configChanges.length) {
+      for (const suggestion of configChanges)
+        setLeaf(patch, toPath(suggestion.locate.path), suggestion.after)
 
-        for (const key of keys)
-          patch[key] = normalizeResumeSection(key, patch[key])
+      for (const key of keys)
+        patch[key] = normalizeResumeSection(key, patch[key])
 
-        await updateResumeConfig(
-          resumeId,
-          patch,
-          row.updated_at as string | null,
-        )
-      }
-
-      return patch
+      await manager.saveToSupabase(handle, {
+        config: patch,
+        expectedUpdatedAt: row.updated_at,
+      })
     }
+
+    return patch
   } finally {
     manager.destroy()
   }
@@ -144,6 +142,7 @@ function pendingSuggestionChanges(source: object, suggestions: Suggestion[]) {
 export async function replaceAutomergeDocumentSnapshot(
   resumeId: string,
   snapshot: ResumeDocumentSnapshot,
+  expectedUpdatedAt: string | null,
 ) {
   const user = await getCurrentUser()
 
@@ -160,15 +159,13 @@ export async function replaceAutomergeDocumentSnapshot(
       applySnapshotToDocument(doc, snapshot)
     })
 
-    await manager.saveToSupabase(handle)
-
     const resolvedDoc = handle.doc()
     const payload = pickResumePayload(resolvedDoc ?? snapshot, snapshot)
     const { templateBinding, ...resumeConfig } = payload
 
-    const record = await saveRestoredResumeConfig(resumeId, {
-      ...resumeConfig,
-      template_binding: templateBinding,
+    const record = await manager.saveToSupabase(handle, {
+      config: { ...resumeConfig, template_binding: templateBinding },
+      expectedUpdatedAt,
     })
 
     return { snapshot: payload, record }

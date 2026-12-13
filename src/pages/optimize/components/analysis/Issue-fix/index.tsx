@@ -129,7 +129,6 @@ function IssueFix({ id, severity, children }: IssueFixProps) {
       await syncAutomergeDocument(
         currentAtsConfig.resume_id,
         updatedSuggestions,
-        { syncToResumeConfig: true },
       )
 
       if (!isCurrent()) return

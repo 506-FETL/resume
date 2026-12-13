@@ -151,11 +151,10 @@ export async function updateAccessibleResumeMeta(
     return
   }
 
-  await getResumeById(resumeId, 'resume_id')
+  const { updateResumeLibraryMeta } =
+    await import('@/lib/supabase/resume/config')
 
-  const { updateResumeConfig } = await import('@/lib/supabase/resume/config')
-
-  await updateResumeConfig(resumeId, patch)
+  await updateResumeLibraryMeta(resumeId, patch)
 }
 
 export async function deleteAccessibleResume(resumeId: string): Promise<void> {

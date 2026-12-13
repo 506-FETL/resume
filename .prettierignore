@@ -12,6 +12,8 @@ coverage/
 .worktrees/
 supabase/.temp/
 supabase/.branches/
+/tests/*
+!/tests/p0/
 
 # 锁文件与外部技能
 pnpm-lock.yaml

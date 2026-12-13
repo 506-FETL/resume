@@ -1,0 +1,45 @@
+name: 简历保存回归
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      VITE_SUPABASE_URL: https://p0.invalid
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test_p0
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: resume_p0
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d resume_p0"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test
+      - run: pnpm test:db
+        env:
+          P0_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/resume_p0

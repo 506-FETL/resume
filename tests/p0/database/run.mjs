@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { test } from 'node:test'
+import { Client } from 'pg'
+import { checkSave } from './save-resume-document.ts'
+
+const migrations = [
+  '20260220021550_create_resume_config',
+  '20260220021702_create_ats',
+  '20260220021731_automerge_documents',
+  '20260220021810_company',
+  '20260321000100_create_resume_config_versions',
+  '20260328090000_add_resume_appearance_to_resume_config',
+  '20260408130000_create_resume_templates',
+  '20260409093000_add_template_binding_to_resume_config',
+  '20260528000001_add_resume_variant_columns',
+  '20260811000002_add_resume_shares',
+  '20260812000001_add_resume_share_version_source',
+  '20260813000001_add_resume_share_releases',
+  '20260816072828_harden_base_table_rls',
+  '20261113123136_compact_automerge_snapshot',
+]
+
+function connectionOptions() {
+  const url = URL.parse(process.env.P0_DATABASE_URL ?? '')
+
+  assert(
+    url &&
+      ['postgres:', 'postgresql:'].includes(url.protocol) &&
+      ['127.0.0.1', 'localhost'].includes(url.hostname) &&
+      url.pathname === '/resume_p0' &&
+      !url.search &&
+      !url.hash,
+    'P0_DATABASE_URL 只接受本机专用 PostgreSQL 测试库 resume_p0，不允许附加参数',
+  )
+
+  return {
+    host: '127.0.0.1',
+    database: 'resume_p0',
+    port: Number(url.port || 5432),
+    user: decodeURIComponent(url.username) || 'postgres',
+    password: decodeURIComponent(url.password),
+    connectionTimeoutMillis: 5000,
+    statement_timeout: 10000,
+  }
+}
+
+test('PostgreSQL 简历保存事务', async (t) => {
+  const options = connectionOptions()
+  const admin = new Client(options)
+
+  await admin.connect()
+
+  try {
+    const { rows } = await admin.query(`
+      SELECT current_database() AS db,
+             NOT EXISTS (
+               SELECT FROM pg_catalog.pg_tables
+               WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
+             ) AS empty,
+             to_regprocedure('auth.p0_fail_write()') IS NOT NULL AS prepared
+    `)
+
+    assert.equal(rows[0].db, 'resume_p0')
+
+    assert(
+      rows[0].empty || rows[0].prepared,
+      '首次运行需要专用空库，已拒绝在现有数据库中执行迁移',
+    )
+
+    const files = rows[0].prepared ? [] : migrations
+
+    await admin.query('BEGIN')
+
+    if (rows[0].prepared) {
+      // 只在本测试创建的库中重装当前迁移，重跑时不清空任何表。
+      await admin.query(`
+        DROP FUNCTION IF EXISTS public.save_resume_document(
+          uuid, uuid, jsonb, jsonb, text[], timestamptz
+        )
+      `)
+    } else {
+      await admin.query(`
+        CREATE ROLE anon;
+        CREATE ROLE authenticated;
+        CREATE ROLE service_role BYPASSRLS;
+        CREATE SCHEMA extensions;
+        CREATE SCHEMA auth;
+        CREATE TABLE auth.users (id uuid PRIMARY KEY);
+        CREATE FUNCTION auth.uid() RETURNS uuid STABLE LANGUAGE sql AS $$
+          SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+        $$;
+        GRANT USAGE ON SCHEMA auth, extensions TO anon, authenticated, service_role;
+      `)
+    }
+
+    for (const name of [...files, '20261214010000_save_resume_document']) {
+      const file = new URL(
+        `../../../supabase/migrations/${name}.sql`,
+        import.meta.url,
+      )
+
+      await admin.query(await readFile(file, 'utf8'))
+    }
+
+    // 在实际写入之后注入异常，让 PostgreSQL 自行回滚整个 RPC。
+    if (!rows[0].prepared) {
+      await admin.query(`
+        CREATE FUNCTION auth.p0_fail_write() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          IF current_setting('p0.fail_on', true) = TG_TABLE_NAME THEN
+            RAISE EXCEPTION 'P0 %', TG_TABLE_NAME;
+          END IF;
+          RETURN NEW;
+        END
+        $$;
+        CREATE TRIGGER p0_fail AFTER INSERT OR UPDATE ON public.resume_config
+          FOR EACH ROW EXECUTE FUNCTION auth.p0_fail_write();
+        CREATE TRIGGER p0_fail AFTER INSERT OR UPDATE ON public.automerge_documents
+          FOR EACH ROW EXECUTE FUNCTION auth.p0_fail_write();
+      `)
+    }
+
+    await admin.query('COMMIT')
+    await checkSave(t, admin, options)
+  } finally {
+    await admin.end()
+  }
+})

@@ -7,7 +7,6 @@ import {
   updateOfflineResume,
 } from '@/lib/offline-resume-manager'
 import { hasCompleteResumeEntryIds } from '@/lib/schema/resume/entry-id'
-import { updateResumeConfig } from '@/lib/supabase/resume/config'
 import { getTimestamp } from '@/utils/date'
 import { mapSourceToPersistedSnapshot } from '../helpers'
 import {
@@ -68,7 +67,7 @@ export function createSyncSlice(
     // doc 的字段视图不可变，但 save() 会读取共享后端的新变化；排队前必须 clone。
     const doc = sourceDoc ? manager!.cloneDocument(sourceDoc) : undefined
     // 普通表单与外观也必须在切换前深拷贝。
-    const snapshot = cloneDeep(getPersistedSnapshot(state))
+    const snapshot = offline ? cloneDeep(getPersistedSnapshot(state)) : null
 
     const payload = offline
       ? null
@@ -92,11 +91,9 @@ export function createSyncSlice(
 
           try {
             if (offline) {
-              await updateOfflineResume(resumeId, snapshot)
+              await updateOfflineResume(resumeId, snapshot!)
             } else {
-              await manager!.saveToSupabase(handle, doc)
-              // 即使当前编辑器已经切换，也必须完成旧文档配置与评论通道的写入。
-              await updateResumeConfig(resumeId, payload!)
+              await manager!.saveToSupabase(handle!, { config: payload! }, doc)
 
               await notifyWorkingDocumentPersisted(
                 resumeId,
