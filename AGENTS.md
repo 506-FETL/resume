@@ -7,7 +7,6 @@
 - 开工前阅读[产品开发防回归清单](docs/product-development-guardrails.md)，再按涉及模块查看其中引用的规格、计划和验收记录。新问题在清单中写明触发场景、根因、长期约束和验收方法。
 - `using-superpowers` 按需启用。涉及规划、设计、重构或新增功能，先用 `brainstorming`。轻量改动可直接实施。复杂工作将规格写入 `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`，获批后用 `writing-plans` 将计划写入 `docs/superpowers/plans/YYYY-MM-DD-<feature>.md`。
 - 只做已授权期次，完成实现与验证后交用户审查，三项状态分别记录。本期授权无需重复确认。默认在当前分支工作，创建或切换分支、执行 `git push` 均须用户明确要求。
-- 沿用仓库工具和流程，不要求 TDD。按改动从真实入口验收。测试调用真实实现，少用 mock。新增验收脚本和数据放 `tests/` 对应功能目录，完成后清理本次临时材料，用户要求保留的除外。`scripts/` 用于构建、迁移和维护。
 - 改动 Supabase 迁移或 Edge Functions，完成开发与验证后由代理部署到当前已链接项目，核对迁移账本、函数版本并在线上实测。部署受阻时先排查或做等价隔离验证，仅在缺少外部授权时请用户介入。前后端发布状态分别说明。
 - 中文提交信息只有一个标题，格式为 `type(scope): description`。类型限 `feat`、`fix`、`docs`、`style`、`refactor`、`perf`、`test`、`chore`，范围必填，描述尽量在 50 字以内。正文用 `-` 分条，只写相关改动，省去代码、路径、个人及敏感信息。
 
