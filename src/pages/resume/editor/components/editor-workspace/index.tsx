@@ -18,7 +18,7 @@ import {
 import { CommentSourceSelector } from '@/features/resume-comments/components/comment-source-selector.tsx'
 import { ResumeCommentProvider } from '@/features/resume-comments/context.tsx'
 import { DURATION, EASE } from '@/lib/motion'
-import QuickDialog from '@/pages/share/components/quick-dialog'
+import QuickDialog from '@/features/share/components/quick-dialog'
 import CollaborationPanelProvider from '../../components/collaboration'
 import { CollaborationControls } from '../../components/collaboration/collaboration-controls'
 import { CollaborationDialog } from '../../components/collaboration/collaboration-dialog'
@@ -38,6 +38,7 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
     isMobile,
     reduceMotion,
     open,
+    checkTab,
     sortDialogOpen,
     setSortDialogOpen,
     commentsOpen,
@@ -339,7 +340,10 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
               !commentsOpen,
             )}
             sortingEnabled={
-              commentReview.isWorking && (panelOpen || open) && !sortDialogOpen
+              checkTab === 'edit' &&
+              commentReview.isWorking &&
+              (panelOpen || open) &&
+              !sortDialogOpen
             }
           />
         </Suspense>

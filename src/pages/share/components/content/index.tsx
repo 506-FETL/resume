@@ -10,7 +10,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { ShareContentSkeleton } from '@/components/page-skeletons/share'
-import useShareStore from '../../store'
+import useShareStore from '@/store/share'
 import EmptyState from '../empty-state'
 import Grid from '../grid'
 

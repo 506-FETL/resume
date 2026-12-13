@@ -6,7 +6,7 @@ import {
   assertTrackerAccountScope,
   createTrackerAccountGuard,
   getTrackerAccountScope,
-} from '@/pages/tracker/lib/account-scope'
+} from '@/features/tracker/account-scope'
 import { trackerProcessError } from '@/lib/supabase/resume/tracker-companies'
 
 interface JobContextRow {

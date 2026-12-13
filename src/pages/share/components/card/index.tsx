@@ -11,11 +11,11 @@ import {
   SHARE_MOTION,
   SHARE_PURPOSE_ICONS,
   SHARE_STATUS_META,
-} from '../../const'
-import useShareStore from '../../store'
-import { deriveShareStatus } from '../../utils'
+} from '@/features/share/const'
+import useShareStore from '@/store/share'
+import { deriveShareStatus } from '@/features/share/utils'
 import CardActions from '../card-actions'
-import VersionBadge from '../version-badge'
+import VersionBadge from '@/features/share/components/version-badge'
 
 interface LinkCardProps {
   ref?: Ref<HTMLDivElement>

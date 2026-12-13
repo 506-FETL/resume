@@ -1,5 +1,5 @@
 import { FocusButton } from '../../../focus-button'
-import type { JobApplication } from '../../../../types'
+import type { JobApplication } from '@/features/tracker/types'
 import {
   Archive,
   ArrowRight,

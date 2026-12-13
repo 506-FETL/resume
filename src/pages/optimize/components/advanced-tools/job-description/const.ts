@@ -1,4 +1,4 @@
-import type { ResumeToolContext } from '../shared/types'
+import type { ResumeToolContext } from '@/features/optimization-tools/types'
 import type { JobDescriptionComparisonResult } from './types'
 import type { AnalysisState, StepConfig } from '@/pages/optimize/types'
 import { Brain, CloudUpload, FileText, Sparkles } from 'lucide-react'

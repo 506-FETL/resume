@@ -10,7 +10,7 @@ import {
 import { OriginalPreviewPlaceholder } from '@/features/experience-sources/original-preview/placeholder'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { EXPERIENCE_GRID_CLASS } from '@/pages/experience/const'
+import { EXPERIENCE_GRID_CLASS } from '@/features/experience-sources/appearance'
 
 export function ExperienceReadingSkeleton({
   search,

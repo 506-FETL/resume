@@ -1,6 +1,6 @@
 import { AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useLocation, useRoutes } from 'react-router-dom'
 import routes from '~react-pages'
 import { AuthRequired } from '@/components/auth-required'
@@ -12,33 +12,12 @@ import { RouteSkeleton } from '@/components/route-skeleton'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
 import { DURATION, EASE } from '@/lib/motion'
-import {
-  isResumeLibrary,
-  selectResumeLibrary,
-} from '@/lib/resume-library-route'
-import { isAssistantPage, selectAssistantPage } from '@/lib/assistant-route'
-import {
-  isShareManagement,
-  selectShareManagement,
-} from '@/lib/share-management-route'
-import {
-  isTemplateGallery,
-  selectTemplateGallery,
-} from '@/lib/template-gallery-route'
-import { isHistoryPage, selectHistoryPage } from '@/lib/history-route'
-import { isOptimizePage, selectOptimizePage } from '@/lib/optimize-route'
-import { isTrackerPage, selectTrackerPage } from '@/lib/tracker-route'
 import { hasAuthCallback } from '@/lib/auth/recovery-callback'
-import {
-  isExperienceArchive,
-  selectExperienceArchive,
-} from '@/lib/experience-route'
+import { ACCOUNT_PAGES } from '@/routes/account-pages'
+import { describeRoute, paths } from '@/routes/policy'
+import { selectWorkspaceVisit } from '@/routes/visit'
 import useUpgradeDialogStore from '@/store/upgrade-dialog'
 import useUserStore from '@/store/user'
-import {
-  isWorkspaceHome,
-  selectWorkspaceData,
-} from '@/lib/workspace-data-route'
 
 const DeferredDashboardShell = lazy(dashboardShell.load)
 
@@ -58,33 +37,6 @@ const loadAuthSession = () => import('@/components/auth-session')
 
 const loadRecoveryGate = () =>
   import('@/pages/reset-password/components/recovery-gate')
-
-const ACCOUNT_PAGES: Record<string, { title: string; description: string }> = {
-  '/tracker': {
-    title: '登录后管理求职进展',
-    description: '记录投递职位、跟进面试进度，并同步你的求职记录。',
-  },
-  '/share': {
-    title: '登录后管理分享链接',
-    description: '创建和管理简历分享链接，查看访问记录与分享状态。',
-  },
-  '/history': {
-    title: '登录后查看历史版本',
-    description: '查看云端简历的版本记录，对比修改并恢复历史内容。',
-  },
-  '/experience': {
-    title: '登录后管理职业档案',
-    description: '保存职业背景、工作经历和项目资料',
-  },
-  '/assistant': {
-    title: '登录后使用 AI 助手',
-    description: '与 AI 助手一起完善简历、管理求职进展，并保存对话记录。',
-  },
-  '/optimize': {
-    title: '登录后优化简历',
-    description: '选择简历进行 ATS 检测，获取优化建议并保存分析报告。',
-  },
-}
 
 function App() {
   const [DashboardShell] = useState(
@@ -106,95 +58,28 @@ function App() {
 
   const authStatus = useUserStore((state) => state.authStatus)
 
-  useEffect(() => {
-    const home = isWorkspaceHome(location.pathname)
-
-    if (!home || !hasAuthCallback) selectWorkspaceData(home)
-  }, [location.pathname])
-
-  useEffect(() => {
-    const library = isResumeLibrary(location.pathname)
-
-    selectResumeLibrary(
-      library &&
-        !hasAuthCallback &&
-        !new URLSearchParams(location.search).get('jobId'),
-    )
-  }, [location.pathname, location.search])
-
-  const archiveRoute = isExperienceArchive(location.pathname)
+  const route = useMemo(
+    () => describeRoute(location.pathname, location.search, hasAuthCallback),
+    [location.pathname, location.search],
+  )
 
   useEffect(() => {
-    selectExperienceArchive(
-      archiveRoute && !hasAuthCallback ? location.key : undefined,
-    )
-  }, [archiveRoute, location.key])
+    selectWorkspaceVisit(route, location.key)
+  }, [route, location.key])
 
-  const galleryPage = isTemplateGallery(location.pathname)
-
-  useEffect(() => {
-    if (!galleryPage || !hasAuthCallback) selectTemplateGallery(galleryPage)
-  }, [galleryPage])
-
-  const historyPage = isHistoryPage(location.pathname)
-
-  const historyJobId = historyPage
-    ? new URLSearchParams(location.search).get('jobId') || null
-    : null
-
-  useEffect(() => {
-    if (!historyPage || !hasAuthCallback)
-      selectHistoryPage(historyPage, historyJobId)
-  }, [historyPage, historyJobId])
-
-  const optimizePage = isOptimizePage(location.pathname)
-
-  const optimizeJobId = optimizePage
-    ? new URLSearchParams(location.search).get('jobId') || null
-    : null
-
-  useEffect(() => {
-    if (!optimizePage || !hasAuthCallback)
-      selectOptimizePage(optimizePage, optimizeJobId)
-  }, [optimizePage, optimizeJobId])
-
-  const trackerPage = isTrackerPage(location.pathname)
-
-  useEffect(() => {
-    selectTrackerPage(trackerPage)
-  }, [trackerPage])
-
-  const shareManagement = isShareManagement(location.pathname)
-
-  useEffect(() => {
-    selectShareManagement(
-      shareManagement &&
-        !hasAuthCallback &&
-        !new URLSearchParams(location.search).has('jobId'),
-    )
-  }, [shareManagement, location.search])
-
-  const assistantPage = isAssistantPage(location.pathname)
-
-  useEffect(() => {
-    selectAssistantPage(assistantPage)
-  }, [assistantPage])
+  const assistantPage = route.path === paths.assistant
 
   const isAssistantRoute =
-    location.pathname === '/assistant' ||
-    location.pathname.startsWith('/assistant/')
+    assistantPage || route.path.startsWith(paths.assistant + '/')
 
-  const isShareViewRoute = location.pathname.startsWith('/share/view/')
-  const accountPage = ACCOUNT_PAGES[location.pathname.replace(/\/+$/, '')]
+  const isShareViewRoute = route.isShareView
+  const accountPage = ACCOUNT_PAGES[route.path]
 
-  const contextualElement =
-    ['/resume', '/resume/editor', '/optimize', '/history', '/share'].includes(
-      location.pathname.replace(/\/+$/, ''),
-    ) && new URLSearchParams(location.search).has('jobId') ? (
-      <JobContextGate>{element}</JobContextGate>
-    ) : (
-      element
-    )
+  const contextualElement = route.jobGate ? (
+    <JobContextGate>{element}</JobContextGate>
+  ) : (
+    element
+  )
 
   const page = accountPage ? (
     <AuthRequired {...accountPage}>{contextualElement}</AuthRequired>

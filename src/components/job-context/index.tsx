@@ -16,8 +16,9 @@ import {
   readJobContext,
   useJobContextStore,
 } from '@/lib/job-context'
-import { isHistoryPage, prepareHistoryTarget } from '@/lib/history-route'
-import { isOptimizePage, prepareOptimizeReport } from '@/lib/optimize-route'
+import { isHistoryPage, prepareHistoryTarget } from '@/routes/history'
+import { isResumeLibrary } from '@/routes/library'
+import { isOptimizePage, prepareOptimizeReport } from '@/routes/optimize'
 import useCurrentResumeStore from '@/store/resume/current'
 import useUserStore from '@/store/user'
 
@@ -108,7 +109,7 @@ export function JobContextGate({ children }: { children: ReactNode }) {
     )
 
   const context = useJobContextStore.getState().context
-  const requiresResume = location.pathname !== '/resume'
+  const requiresResume = !isResumeLibrary(location.pathname)
 
   if (requiresResume && !context?.resumeId)
     return (

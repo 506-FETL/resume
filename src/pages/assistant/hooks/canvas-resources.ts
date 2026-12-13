@@ -1,8 +1,9 @@
 import { invalidateCanvasResumes } from './canvas-resume'
 import { create } from 'zustand'
+import { ReadCache } from '@/lib/data/read-cache'
 import { subscribeResumeReadChanges } from '@/lib/resume-read-events'
 import { listAssistantJobOverviews } from '@/lib/supabase/resume/company'
-import useTrackerStore from '@/pages/tracker/store'
+import useTrackerStore from '@/store/tracker'
 import useUserStore from '@/store/user'
 
 export const useCanvasResources = create(() => ({
@@ -20,8 +21,10 @@ type BoardPage = {
   hasMore: boolean
 }
 
-const boardPages = new Map<number, { data: BoardPage; expires: number }>()
-const boardPending = new Map<number, Promise<BoardPage>>()
+const boardPages = new ReadCache<number, BoardPage>({
+  ttlMs: 30_000,
+  capacity: 8,
+})
 
 export function invalidateCanvasSnapshot(resumeId?: string) {
   invalidateCanvasResumes(resumeId)
@@ -33,7 +36,6 @@ export function invalidateCanvasSnapshot(resumeId?: string) {
 
 export function invalidateCanvasBoard() {
   boardPages.clear()
-  boardPending.clear()
 
   useCanvasResources.setState((state) => ({
     boardRevision: state.boardRevision + 1,
@@ -58,34 +60,15 @@ useTrackerStore.subscribe((state, previous) => {
 })
 
 export function loadCanvasBoard(page: number) {
-  const cached = boardPages.get(page)
+  return boardPages.read(page, async () => {
+    const rows = await listAssistantJobOverviews(
+      BOARD_PAGE_SIZE + 1,
+      page * BOARD_PAGE_SIZE,
+    )
 
-  if (cached && cached.expires > Date.now()) return Promise.resolve(cached.data)
-
-  const pending = boardPending.get(page)
-
-  if (pending) return pending
-
-  const request = listAssistantJobOverviews(
-    BOARD_PAGE_SIZE + 1,
-    page * BOARD_PAGE_SIZE,
-  )
-    .then((rows) => {
-      const data = {
-        rows: rows.slice(0, BOARD_PAGE_SIZE),
-        hasMore: rows.length > BOARD_PAGE_SIZE,
-      }
-
-      if (boardPending.get(page) === request)
-        boardPages.set(page, { data, expires: Date.now() + 30_000 })
-
-      return data
-    })
-    .finally(() => {
-      if (boardPending.get(page) === request) boardPending.delete(page)
-    })
-
-  boardPending.set(page, request)
-
-  return request
+    return {
+      rows: rows.slice(0, BOARD_PAGE_SIZE),
+      hasMore: rows.length > BOARD_PAGE_SIZE,
+    }
+  })
 }

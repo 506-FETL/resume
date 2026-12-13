@@ -5,7 +5,7 @@ import type {
 } from '@/lib/resume-template/source/types'
 import { useCallback, useEffect, useRef } from 'react'
 import { TEMPLATE_PREFETCH_DELAY_MS } from '../const'
-import { prefetchTemplatePreview } from '../utils'
+import { prefetchTemplatePreview } from '@/features/template-catalog/utils'
 
 /** 划过卡片不会下载详情；点击仍立即启动必要数据加载。 */
 export function useTemplatePrefetch(

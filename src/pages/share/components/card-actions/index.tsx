@@ -20,9 +20,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
-import useShareStore from '../../store'
-import { hasShareOperationDialog } from '../../store/selectors'
-import { buildShareUrl } from '../../utils'
+import useShareStore from '@/store/share'
+import { hasShareOperationDialog } from '@/store/share/selectors'
+import { buildShareUrl } from '@/features/share/utils'
 import CopyLinkButton from '../copy-link-button'
 
 export default function CardActions({ share }: { share: ResumeShareRecord }) {

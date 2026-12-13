@@ -1,5 +1,8 @@
 import type { MDXContent } from 'mdx/types'
-import type { ChangelogEntry, ChangelogFrontmatter } from './types'
+import type {
+  ChangelogEntry,
+  ChangelogFrontmatter,
+} from '@/features/changelog/types'
 import { formatDate } from '@/utils/date'
 
 const modules = import.meta.glob('./content/*.mdx', { eager: true }) as Record<

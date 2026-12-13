@@ -14,7 +14,7 @@ import {
   STATUS_LABEL,
 } from '@/features/experience-sources/utils'
 import { cn } from '@/lib/utils'
-import { EXPERIENCE_SOURCE_APPEARANCE } from '../../const'
+import { EXPERIENCE_SOURCE_APPEARANCE } from '@/features/experience-sources/appearance'
 import { useExperiencePageStore } from '../../store'
 import type { ExperienceView } from '../../types'
 

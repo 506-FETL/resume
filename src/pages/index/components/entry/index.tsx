@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { AnimatedContent } from '@/components/motion/animated-content'
-import { TimelineSkeleton } from '../skeleton'
+import { TimelineSkeleton } from '@/features/dashboard/skeleton'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {

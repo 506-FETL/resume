@@ -1,7 +1,7 @@
 import { deferDialog } from '@/components/deferred-dialog'
 
 export const LibraryShareDialog = deferDialog(
-  () => import('@/pages/share/components/quick-dialog'),
+  () => import('@/features/share/components/quick-dialog'),
   '分享简历',
 )
 

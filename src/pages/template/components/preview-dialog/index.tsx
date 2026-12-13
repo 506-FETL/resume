@@ -24,7 +24,7 @@ import type {
   TemplateCatalogItem,
 } from '@/lib/resume-template/source/types'
 import { useTemplatePageStore } from '../../store'
-import { prefetchTemplatePreview } from '../../utils'
+import { prefetchTemplatePreview } from '@/features/template-catalog/utils'
 
 const previewSkeleton = <PreviewPlaceholder />
 

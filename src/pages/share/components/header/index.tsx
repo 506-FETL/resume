@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react'
 import { PageHeader } from '@/components/layout/page-layout'
 import { Button } from '@/components/ui/button'
-import useShareStore from '../../store'
+import useShareStore from '@/store/share'
 import Overview from '../overview'
 import { CreateShareDialog } from '../create-dialog/deferred'
 

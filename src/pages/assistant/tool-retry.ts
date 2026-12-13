@@ -11,12 +11,12 @@ import useAssistantStore from './store'
 import {
   getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
-} from './store/composer-sessions'
+} from '@/store/assistant/composer-sessions'
 import {
   assistantRunner,
   executeAssistantRun,
   recordAssistantRunToolResult,
-} from './runtime/assistant-run'
+} from '@/store/assistant/assistant-run'
 import { persistAssistantMessageUpdate } from './runtime/message-persistence'
 import { freezeSourceScope } from './store/source-scope'
 

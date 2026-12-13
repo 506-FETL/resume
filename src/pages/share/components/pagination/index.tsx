@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { SHARE_PAGE_SIZE } from '@/lib/supabase/resume/share/management'
-import useShareStore from '../../store'
+import useShareStore from '@/store/share'
 
 export default function SharePagination() {
   const page = useShareStore((state) => state.pageNumber)

@@ -1,3 +1,4 @@
+import type { CanvasTabKey } from '@/store/assistant/preferences'
 import type { AiUserReference } from '@/lib/ai/types'
 import type { AiConversation, AiMessage, AiToolCallState } from '@/lib/ai/types'
 import type { KeyboardEvent, ReactNode, RefObject } from 'react'
@@ -97,9 +98,10 @@ export type ConversationSearchStatus =
   | 'error'
   | 'unavailable'
 
-export type AssistantLayoutMode = 'split' | 'drawer'
-
-export type CanvasTabKey = 'resume' | 'board' | 'version' | 'changes'
+export type {
+  CanvasTabKey,
+  AssistantLayoutMode,
+} from '@/store/assistant/preferences'
 
 export type CanvasChangeCategory = 'resume' | 'board' | 'version' | 'read'
 

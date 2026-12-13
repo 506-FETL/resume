@@ -1,4 +1,4 @@
-import type { ApplicationStatus } from '../../../types'
+import type { ApplicationStatus } from '@/features/tracker/types'
 
 export interface AddJobFormData {
   position: string

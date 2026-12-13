@@ -1,5 +1,5 @@
 import { createNewResume } from '@/lib/supabase/resume'
-import useAssistantStore from '@/pages/assistant/store'
+import { activeConversationId } from '../../active-resume'
 import { FORM_DATA_KEYS, useCurrentResumeStore } from '@/store/resume'
 import useUserStore from '@/store/user'
 import { requestConfirm } from '../../agent/confirm-bridge'
@@ -40,8 +40,7 @@ registerTool({
     const ownerId = currentUser?.id
 
     const conversationId =
-      context?.target?.conversationId ??
-      useAssistantStore.getState().activeConversationId
+      context?.target?.conversationId ?? activeConversationId()
 
     if (!displayName) return { error: '新建简历需要 display_name（简历名称）' }
     if (!ownerId) return { error: '请先登录后创建简历。' }
@@ -90,7 +89,7 @@ registerTool({
 
           const opened =
             !context?.signal?.aborted &&
-            useAssistantStore.getState().activeConversationId === conversationId
+            activeConversationId() === conversationId
 
           if (opened)
             useCurrentResumeStore.getState().setCurrentResume(resumeId, type)

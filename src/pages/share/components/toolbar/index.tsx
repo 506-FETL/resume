@@ -1,4 +1,4 @@
-import type { ShareStatusFilter } from '../../utils'
+import type { ShareStatusFilter } from '@/features/share/utils'
 import { ChevronDown, FileUser, Search, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
@@ -14,9 +14,12 @@ import {
 } from '@/components/ui/popover'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DURATION, EASE } from '@/lib/motion'
-import { SHARE_SEARCH_INPUT_ID, SHARE_STATUS_FILTERS } from '../../const'
+import {
+  SHARE_SEARCH_INPUT_ID,
+  SHARE_STATUS_FILTERS,
+} from '@/features/share/const'
 import { useShareFilterActions } from '../../hooks/use-share-filter-actions'
-import useShareStore from '../../store'
+import useShareStore from '@/store/share'
 import { useDebouncedValue } from '@/hooks/use-debounce'
 
 export default function Toolbar() {

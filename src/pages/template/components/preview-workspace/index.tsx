@@ -12,9 +12,12 @@ import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { exampleKey } from '@/lib/resume-template/source/types'
 import { Skeleton } from '@/components/ui/skeleton'
-import { publishedPreview, defaultCardPreview } from '../../utils'
+import {
+  publishedPreview,
+  defaultCardPreview,
+} from '@/features/template-catalog/utils'
 import { cn } from '@/lib/utils'
-import { useTemplatePreview } from '../../hooks/use-template-preview'
+import { useTemplatePreview } from '@/features/template-catalog/hooks/use-template-preview'
 import { useTemplatePageStore } from '../../store'
 import ExamplePicker from '../example-picker'
 import ExamplePreview from '../example-preview'

@@ -1,6 +1,6 @@
 import { createDeferredComponent } from '@/components/deferred-content'
 import { TrackerContentSkeleton } from '@/components/page-skeletons/tracker'
-import type { JobApplication } from '../../types'
+import type { JobApplication } from '@/features/tracker/types'
 
 type ViewProps = { jobs: JobApplication[] }
 

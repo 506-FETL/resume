@@ -14,7 +14,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { staggerDelay } from '@/lib/motion'
 import { cn } from '@/lib/utils'
-import { DiffLines } from '@/pages/assistant/components/diff/diff-view'
+import { DiffLines } from '@/components/diff/diff-view'
 import { useHistoryDialogMotion } from '../../hooks/use-history-dialog-motion'
 import useHistoryStore from '../../store'
 import { useComparison, useDefaultBase } from './use-comparison'

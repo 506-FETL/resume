@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { InterviewSubStage } from '../../../types'
+import type { InterviewSubStage } from '@/features/tracker/types'
 
 type RoundContent = Partial<
   Pick<InterviewSubStage, 'label' | 'start_date' | 'notes'>

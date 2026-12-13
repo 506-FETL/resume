@@ -6,19 +6,16 @@ import { Spinner } from '@/components/ui/spinner'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { RESUME_LIBRARY_PAGE_SIZE } from '@/lib/supabase/resume/library'
-import useResumeListStore from '@/pages/resume/store'
+import useResumeListStore from '@/store/resume-library'
 import useUserStore from '@/store/user'
 import { AnimatePresence } from 'motion/react'
 import type { MouseEvent } from 'react'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { hasAuthCallback } from '@/lib/auth/recovery-callback'
-import {
-  isResumeLibrary,
-  selectResumeLibrary,
-} from '@/lib/resume-library-route'
+import { isResumeLibrary, selectResumeLibrary } from '@/routes/library'
 import { openLibraryVisit } from '../../store/visit'
-import CreateResumeCard from '../create-resume-card'
+import CreateResumeCard from '@/features/resume-creation'
 import HeadBars from '../head-bars'
 import { LibraryFilters } from '../library-filters'
 import { LibraryPagination } from '../library-pagination'
@@ -26,7 +23,7 @@ import { LibraryResults } from '../library-results'
 import LibrarySearch from '../library-search'
 import { LibraryActions } from '../library-dialogs/actions'
 import { useJobPreparation } from '../../hooks/use-job-preparation'
-import type { ResumeItem } from '../../types'
+import type { ResumeItem } from '@/store/resume-library/item'
 
 const EMPTY_RESUMES: ResumeItem[] = []
 const LOADING_HINT_DELAY_MS = 200

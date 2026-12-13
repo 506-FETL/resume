@@ -9,7 +9,7 @@ import {
   SHARE_GROUP_CLASS,
   SHARE_GROUP_HEADER_CLASS,
   SHARE_STATUS_FILTERS,
-} from '@/pages/share/const'
+} from '@/features/share/const'
 
 export function ShareContentSkeleton() {
   return (

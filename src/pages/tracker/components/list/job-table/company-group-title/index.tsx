@@ -1,11 +1,11 @@
-import type { JobApplication } from '../../../../types'
+import type { JobApplication } from '@/features/tracker/types'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   useCompanyFacts,
   invalidateCompany,
-} from '../../../../lib/company-reads'
+} from '@/features/tracker/company-reads'
 import { Button } from '@/components/ui/button'
-import { COMPANY_POLICY_LABELS } from '../../../../store/companies'
+import { COMPANY_POLICY_LABELS } from '@/store/tracker/companies'
 
 export function CompanyGroupTitle({ job }: { job: JobApplication }) {
   const facts = useCompanyFacts(job.tracker_company_id, true)

@@ -1,4 +1,4 @@
-import type { JobApplication } from '../../types'
+import type { JobApplication } from '@/features/tracker/types'
 import { useSortedJobs } from '../../hooks/use-sorted-jobs'
 import { JobTable } from './job-table/table'
 

@@ -1,4 +1,4 @@
-import useResumeListStore from '@/pages/resume/store'
+import useResumeListStore from '@/store/resume-library'
 import type { FormEvent } from 'react'
 import type { ResumeListItem } from '@/lib/schema'
 import { useEffect, useState } from 'react'

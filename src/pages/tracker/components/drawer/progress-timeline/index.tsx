@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import type { ApplicationStatus } from '../../../types'
+import type { ApplicationStatus } from '@/features/tracker/types'
 import { linkHorizontal } from 'd3-shape'
 import { Check, CircleCheck, CircleMinus, Minus } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -17,7 +17,7 @@ import { selectTrackerDrawerJob } from '../../../store/selectors'
 import {
   getApplicationStageProgress,
   getEndedApplicationStage,
-} from '../../../workflow'
+} from '@/features/tracker/workflow'
 import {
   Stepper,
   StepperIndicator,

@@ -12,10 +12,10 @@ import {
   createTrackerAccountGuard,
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '../../../lib/account-scope'
+} from '@/features/tracker/account-scope'
 import useTrackerStore, { getTrackerConflictAction } from '../../../store'
 import { getTrackerErrorMessage } from '../../../utils'
-import { readCompanyMembers } from '../../../lib/company-reads'
+import { readCompanyMembers } from '@/features/tracker/company-reads'
 import { INITIAL_FORM_DATA } from './types'
 import { buildJobPayload, validateAddJobForm } from './utils'
 

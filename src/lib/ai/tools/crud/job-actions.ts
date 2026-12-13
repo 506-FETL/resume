@@ -3,8 +3,8 @@ import {
   assertTrackerAccountScope,
   createTrackerAccountGuard,
   getTrackerAccountScope,
-} from '@/pages/tracker/lib/account-scope'
-import useTrackerStore from '@/pages/tracker/store'
+} from '@/features/tracker/account-scope'
+import useTrackerStore from '@/store/tracker'
 import { requestConfirm } from '../../agent/confirm-bridge'
 import { registerTool } from '../../agent/tool-registry'
 

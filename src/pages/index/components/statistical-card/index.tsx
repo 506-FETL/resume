@@ -6,7 +6,7 @@ import { AnimatedContent } from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
 import { NumberTicker } from '@/components/ui/number-ticker'
 import { cn } from '@/lib/utils'
-import { StatSkeleton } from '../skeleton'
+import { StatSkeleton } from '@/features/dashboard/skeleton'
 
 interface StatisticalCardProps {
   funnel: DashboardFunnel

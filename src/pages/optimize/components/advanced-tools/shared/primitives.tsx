@@ -1,11 +1,11 @@
 import type { ComponentType, PropsWithChildren, ReactNode } from 'react'
-import type { ToolTone } from './types'
+import type { ToolTone } from '@/features/optimization-tools/types'
 import { Sparkles } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { TOOL_TONE_CLASS_MAP } from './const'
 
-export type { ToolTone } from './types'
+export type { ToolTone } from '@/features/optimization-tools/types'
 
 export function ToolPanelCard({
   children,

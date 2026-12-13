@@ -13,13 +13,13 @@ import {
   SHARE_ICON_STYLES,
   SHARE_MOTION,
   SHARE_STATUS_META,
-} from '../../const'
+} from '@/features/share/const'
 import {
   buildShareUrl,
   deriveShareStatus,
   formatShareUrlForDisplay,
-} from '../../utils'
-import VersionBadge from '../version-badge'
+} from '@/features/share/utils'
+import VersionBadge from '@/features/share/components/version-badge'
 
 interface MobileItemProps {
   ref?: Ref<HTMLDivElement>

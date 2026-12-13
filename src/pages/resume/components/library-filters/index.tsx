@@ -1,6 +1,6 @@
 import type { Ref } from 'react'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import useResumeListStore from '../../store'
+import useResumeListStore from '@/store/resume-library'
 
 export function LibraryFilters({
   disabled,

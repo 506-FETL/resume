@@ -6,7 +6,7 @@ import { inView, useIsPresent } from 'motion/react'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Badge } from '@/components/ui/badge'
 import { DURATION } from '@/lib/motion'
-import useResumeListStore from '../../store'
+import useResumeListStore from '@/store/resume-library'
 
 export default function TemplateBadge({
   binding,

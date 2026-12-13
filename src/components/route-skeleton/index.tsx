@@ -13,8 +13,10 @@ import {
   ExperiencePageSkeleton,
   ExperienceReadingSkeleton,
 } from '@/components/page-skeletons/experience'
-import { getExperienceTarget } from '@/lib/experience-route'
-import type { ExperienceLocationState } from '@/pages/experience/types'
+import {
+  getExperienceTarget,
+  type ExperienceLocationState,
+} from '@/routes/experience-target'
 import { HistoryPageSkeleton } from '@/components/page-skeletons/history'
 import { OptimizePageSkeleton } from '@/components/page-skeletons/optimize'
 import { ProfilePageSkeleton } from '@/components/page-skeletons/profile'
@@ -22,7 +24,7 @@ import { SharePageSkeleton } from '@/components/page-skeletons/share'
 import { TemplatePageSkeleton } from '@/components/page-skeletons/template'
 import { TrackerPageSkeleton } from '@/components/page-skeletons/tracker'
 import { ResumeLibrarySkeleton } from '@/components/resume/library-skeleton'
-import { WORKSPACE_PATH } from '@/lib/workspace-path'
+import { normalizePath, paths } from '@/routes/policy'
 
 const authPages: Record<string, { title: string; rows: number }> = {
   '/login': { title: '登录', rows: 2 },
@@ -45,15 +47,15 @@ export function RouteSkeleton({
   shellPending?: boolean
   location?: { search: string; state: ExperienceLocationState | null }
 }) {
-  const path = pathname.replace(/\/+$/, '') || '/'
+  const path = normalizePath(pathname)
 
-  if (path === '/resume') return <ResumeLibrarySkeleton />
-  if (path === WORKSPACE_PATH) return <DashboardPageSkeleton guest={guest} />
-  if (path === '/template') return <TemplatePageSkeleton />
-  if (path === '/tracker') return <TrackerPageSkeleton />
-  if (path === '/optimize') return <OptimizePageSkeleton />
-  if (path === '/share') return <SharePageSkeleton />
-  if (path === '/experience') {
+  if (path === paths.library) return <ResumeLibrarySkeleton />
+  if (path === paths.home) return <DashboardPageSkeleton guest={guest} />
+  if (path === paths.template) return <TemplatePageSkeleton />
+  if (path === paths.tracker) return <TrackerPageSkeleton />
+  if (path === paths.optimize) return <OptimizePageSkeleton />
+  if (path === paths.share) return <SharePageSkeleton />
+  if (path === paths.experience) {
     const target =
       location && getExperienceTarget(location.search, location.state)
 
@@ -66,13 +68,13 @@ export function RouteSkeleton({
       <ExperiencePageSkeleton />
     )
   }
-  if (path === '/history') return <HistoryPageSkeleton />
+  if (path === paths.history) return <HistoryPageSkeleton />
   if (path === '/profile' || path === '/settings')
     return <ProfilePageSkeleton />
-  if (path.startsWith('/assistant'))
+  if (path.startsWith(paths.assistant))
     return <AssistantPageSkeleton shellPending={shellPending} />
 
-  if (path.startsWith('/share/view/')) {
+  if (path.startsWith(paths.share + '/view/')) {
     return (
       <LoadingRegion
         label='正在加载简历'
@@ -83,7 +85,7 @@ export function RouteSkeleton({
     )
   }
 
-  if (path === '/resume/editor') {
+  if (path === paths.editor) {
     return (
       <LoadingRegion
         label='正在加载简历'

@@ -19,7 +19,7 @@ import {
 } from '@/components/ui/drawer'
 import { isOfflineResumeId } from '@/lib/offline-resume-manager'
 import { cn } from '@/lib/utils'
-import useShareStore from '@/pages/share/store'
+import useShareStore from '@/store/share'
 import { useCurrentResumeStore } from '@/store/resume'
 import useResumeStore from '@/store/resume/form'
 import { formatTime } from '@/utils/date'

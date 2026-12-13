@@ -15,12 +15,12 @@ import { Textarea } from '@/components/ui/textarea'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { updateJobSubmissionDetails } from '@/lib/supabase/resume/submissions'
 import { DURATION } from '@/lib/motion'
-import type { JobSubmission } from '../../../submission-types'
+import type { JobSubmission } from '@/features/tracker/submission-types'
 import {
   createTrackerAccountGuard,
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '../../../lib/account-scope'
+} from '@/features/tracker/account-scope'
 import useTrackerStore from '../../../store'
 import { getTrackerErrorMessage } from '../../../utils'
 import WorkflowDateField from '../workflow-date-field'

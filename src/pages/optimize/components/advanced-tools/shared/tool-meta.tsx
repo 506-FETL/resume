@@ -1,4 +1,4 @@
-import type { ResumeToolContext } from './types'
+import type { ResumeToolContext } from '@/features/optimization-tools/types'
 import { useMemo } from 'react'
 import type { ResumeSchema } from '@/lib/schema'
 import { getResumeEvidenceCount } from '@/lib/ats/evidence'

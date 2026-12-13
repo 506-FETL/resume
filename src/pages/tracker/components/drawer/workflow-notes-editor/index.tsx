@@ -1,5 +1,5 @@
 import type { Editor } from '@tiptap/react'
-import type { ApplicationStatus } from '../../../types'
+import type { ApplicationStatus } from '@/features/tracker/types'
 import { memo, useCallback } from 'react'
 import { SimpleEditor } from '@/components/tiptap-templates/simple/simple-editor'
 import useTrackerStore from '../../../store'

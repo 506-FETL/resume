@@ -2,9 +2,9 @@ export * from './resume-preview'
 
 export * from './workflow'
 
-export * from './errors'
+export * from '@/features/tracker/errors'
 
-export * from './filtering'
+export * from '@/features/tracker/filtering'
 
 export {
   TRACKER_FOLLOW_UP_STALE_DAYS,
@@ -12,12 +12,12 @@ export {
   getDaysUntil,
   isJobPendingFollowUp,
   getNextActionBadge,
-} from './follow-up'
+} from '@/features/tracker/follow-up'
 
 export type {
   PendingFollowUpJob,
   NextActionTone,
   NextActionBadge,
-} from './follow-up'
+} from '@/features/tracker/follow-up'
 
 export * from './statistics'

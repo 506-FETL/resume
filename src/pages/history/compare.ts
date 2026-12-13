@@ -1,6 +1,6 @@
 import type { ResumeSnapshot } from '@/lib/supabase/resume/history'
-import type { DiffLine } from '@/pages/assistant/components/diff/compute-line-diff'
-import { computeLineDiff } from '@/pages/assistant/components/diff/compute-line-diff'
+import type { DiffLine } from '@/components/diff/compute-line-diff'
+import { computeLineDiff } from '@/components/diff/compute-line-diff'
 import { FIELD_LABEL_MAP, SECTION_LABEL_MAP } from './const'
 import { getOrderedSections } from './utils'
 

@@ -2,7 +2,7 @@ import type { SubmissionFormProps } from './types'
 import type {
   JobSubmission,
   SubmissionMaterialKind,
-} from '../../../submission-types'
+} from '@/features/tracker/submission-types'
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
@@ -15,10 +15,10 @@ import {
   createTrackerAccountGuard,
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '../../../lib/account-scope'
+} from '@/features/tracker/account-scope'
 import { useTrackerResumeName } from '../../../lib/resume-resources'
 import useTrackerStore from '../../../store'
-import { SubmissionRefreshError } from '../../../store/workflow-save'
+import { SubmissionRefreshError } from '@/store/tracker/workflow-save'
 import { getTrackerErrorMessage } from '../../../utils'
 
 export function useSubmissionForm({

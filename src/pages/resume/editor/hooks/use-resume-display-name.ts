@@ -1,4 +1,4 @@
-import useResumeListStore from '@/pages/resume/store'
+import useResumeListStore from '@/store/resume-library'
 import useCurrentResumeStore from '@/store/resume/current'
 import useResumeStore from '@/store/resume/form'
 

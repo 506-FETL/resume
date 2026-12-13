@@ -1,5 +1,5 @@
 import { ShareOverviewSkeleton } from '@/components/page-skeletons/share'
-import useShareStore from '../../store'
+import useShareStore from '@/store/share'
 
 export default function Overview() {
   const overview = useShareStore((state) => state.overview)

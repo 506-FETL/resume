@@ -4,7 +4,7 @@ import type { Finding, FindingsGroup, Suggestion } from '@/pages/optimize/types'
 import toPath from 'lodash/toPath'
 import { isSuggestionReadyToApply } from '@/lib/ats'
 import { ensureResumeEntryIds } from '@/lib/schema/resume/entry-id'
-import { setLeaf } from '@/pages/optimize/utils'
+import { setLeaf } from '@/lib/automerge/document/set-leaf'
 import { SEVERITY_ORDER } from './const'
 
 function buildLocationText(finding: Finding) {

@@ -10,8 +10,8 @@ import {
   SHARE_GROUP_CLASS,
   SHARE_GROUP_HEADER_CLASS,
   SHARE_MOTION,
-} from '../../const'
-import useShareStore from '../../store'
+} from '@/features/share/const'
+import useShareStore from '@/store/share'
 import LinkCard from '../card'
 
 interface GridProps {

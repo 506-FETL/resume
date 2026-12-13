@@ -1,9 +1,0 @@
-{
-  "extends": "../../tsconfig.app.json",
-  "compilerOptions": {
-    "types": ["node", "vite/client"],
-    "allowJs": true,
-    "checkJs": true
-  },
-  "include": ["./**/*.ts", "./**/*.tsx", "./**/*.mjs", "../../src/*.d.ts"]
-}

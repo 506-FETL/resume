@@ -9,7 +9,7 @@ import {
 import {
   assertTrackerAccountScope,
   getTrackerAccountScope,
-} from '../../../lib/account-scope'
+} from '@/features/tracker/account-scope'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'

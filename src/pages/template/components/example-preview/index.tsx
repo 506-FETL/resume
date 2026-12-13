@@ -17,9 +17,9 @@ import TemplateResourceStatus from '@/components/resume/template-resource-status
 import { useResolvedResumeTemplate } from '@/hooks/use-resolved-resume-template'
 import { toTemplateBinding } from '@/lib/resume-template/binding'
 import { useTemplateExample } from '../../hooks/use-template-example'
-import { useTemplatePreview } from '../../hooks/use-template-preview'
+import { useTemplatePreview } from '@/features/template-catalog/hooks/use-template-preview'
 import { usePreviewReady } from '../../hooks/use-preview-ready'
-import { catalogTemplateRef } from '../../utils.ts'
+import { catalogTemplateRef } from '@/features/template-catalog/utils.ts'
 
 interface PreviewProps {
   item: TemplateCardSummary

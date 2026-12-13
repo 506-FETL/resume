@@ -9,7 +9,7 @@ import {
 import { CreationLookupFailedError } from '@/lib/resume-template/create/types'
 import { exampleKey, templateKey } from '@/lib/resume-template/source/types'
 import { DEFAULT_ORDER } from '@/lib/schema/resume/form'
-import useResumeListStore from '@/pages/resume/store'
+import useResumeListStore from '@/store/resume-library'
 import { useResumeCreationStore } from '@/store/resume-creation'
 import { useResumeTemplateStore } from '@/store/resume-template'
 import useCurrentResumeStore from '@/store/resume/current'

@@ -1,4 +1,4 @@
-import type { JobSubmissionMaterial } from '../../../../submission-types'
+import type { JobSubmissionMaterial } from '@/features/tracker/submission-types'
 import { buildTemplateResumeData } from '@/components/resume/runtime/context/resume-data-context'
 import ScaledReadonlyPreview from '@/components/resume/scaled-readonly-preview'
 import { useMemo } from 'react'

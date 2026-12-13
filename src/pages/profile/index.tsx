@@ -5,7 +5,7 @@ import { QuotaCard } from '@/components/quota/quota-card'
 import { ProfilePageSkeleton } from '@/components/page-skeletons/profile'
 import useUserStore from '@/store/user'
 import { AccountSettingsCard } from './components/account-settings-card'
-import { PreferencesCard } from './components/preferences-card'
+import { PreferencesCard } from '@/features/profile/preferences-card'
 import { ProfileInfoCard } from './components/profile-info-card'
 
 export default function ProfilePage() {

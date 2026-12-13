@@ -1,5 +1,5 @@
 import type { useActivityTimeline } from '../use-activity-timeline'
-import type { TrackerActivityType } from '../../../../types'
+import type { TrackerActivityType } from '@/features/tracker/types'
 import dayjs from 'dayjs'
 import {
   Check,

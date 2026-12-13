@@ -1,5 +1,5 @@
 import useUserStore from '@/store/user'
-import useResumeListStore from './index'
+import useResumeListStore from '@/store/resume-library'
 
 export function openLibraryVisit() {
   function load() {

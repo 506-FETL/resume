@@ -10,7 +10,10 @@ import {
   getFrozenVersionForRestore,
   restoreResumeHistoryVersion,
 } from '@/lib/supabase/resume'
-import { buildResumeSnapshot, normalizeTags } from '@/pages/history/utils'
+import {
+  buildResumeSnapshot,
+  normalizeTags,
+} from '@/lib/supabase/resume/history/build-snapshot'
 import { requestConfirm } from '../../agent/confirm-bridge'
 import { registerTool } from '../../agent/tool-registry'
 

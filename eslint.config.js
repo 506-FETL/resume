@@ -8,6 +8,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import unusedImports from 'eslint-plugin-unused-imports'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
+import { pageBoundaries } from './scripts/page-boundaries.mjs'
 
 const codeFiles = ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}']
 const typescriptFiles = ['**/*.{ts,mts,cts,tsx}']
@@ -82,6 +83,13 @@ export default defineConfig([
     'supabase/.temp/**',
     'supabase/.branches/**',
   ]),
+  {
+    files: ['src/**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'],
+    plugins: {
+      architecture: { rules: { 'page-boundaries': pageBoundaries } },
+    },
+    rules: { 'architecture/page-boundaries': 'error' },
+  },
   {
     files: codeFiles,
     rules: {

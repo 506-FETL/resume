@@ -1,4 +1,4 @@
-import { LATEST_CHANGELOG_ENTRY } from '@/lib/changelog-release'
+import { LATEST_CHANGELOG_ENTRY } from '@/routes/changelog-release'
 import { useChangelogStore } from '@/store/changelog'
 import useUserStore from '@/store/user'
 

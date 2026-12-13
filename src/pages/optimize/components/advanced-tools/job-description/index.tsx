@@ -3,7 +3,7 @@ import {
   readJobContextDescription,
   useJobContextStore,
 } from '@/lib/job-context'
-import type { ResumeToolContext } from '../shared/types'
+import type { ResumeToolContext } from '@/features/optimization-tools/types'
 import type { ComponentProps } from 'react'
 import { createDeferredComponent } from '@/components/deferred-content'
 import { ContentSkeleton } from '@/components/loading-skeleton'

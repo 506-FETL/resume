@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import useTrackerStore from '../store'
-import type { JobApplication } from '../types'
-import { sortJobs } from '../utils/filtering'
+import type { JobApplication } from '@/features/tracker/types'
+import { sortJobs } from '@/features/tracker/filtering'
 
 export function useSortedJobs(jobs: JobApplication[]) {
   const { sortBy, sortDir, groupByCompany } = useTrackerStore(

@@ -12,8 +12,8 @@ import dayjs from 'dayjs'
 import { normalizeResumeType } from '@/lib/schema'
 import { createResumeSnapshotHash } from '@/lib/supabase/resume/history/snapshot'
 import { RESUME_TYPE_LABEL_MAP } from '../const'
-import { normalizeTags } from './snapshot'
-import { buildResumeSnapshot } from './snapshot'
+import { normalizeTags } from '@/lib/supabase/resume/history/build-snapshot'
+import { buildResumeSnapshot } from '@/lib/supabase/resume/history/build-snapshot'
 
 export function normalizeHistoryVersionListItem(
   row: ResumeHistoryVersionListRow,

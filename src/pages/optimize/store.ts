@@ -1,7 +1,7 @@
 import type {
   AdvancedToolKey,
   ResumeToolContext,
-} from './components/advanced-tools/shared/types'
+} from '@/features/optimization-tools/types'
 import type { AnalysisState } from './types'
 import { toast } from 'sonner'
 import { create } from 'zustand'

@@ -1,4 +1,4 @@
-import type { InterviewSubStage } from '../../../types'
+import type { InterviewSubStage } from '@/features/tracker/types'
 
 export function roundStatusLabel(round: InterviewSubStage) {
   if (round.is_history)

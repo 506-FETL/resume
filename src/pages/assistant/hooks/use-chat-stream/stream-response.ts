@@ -12,9 +12,9 @@ import type { ContextCompactionEvent } from '@/lib/ai/agent/context-events'
 import {
   recordAssistantRunCompaction,
   recordAssistantRunToolResult,
-} from '../../runtime/assistant-run'
-import { type AssistantRun } from '../../runtime/assistant-run'
-import { updateConversationDraft } from '../../store/composer-sessions'
+} from '@/store/assistant/assistant-run'
+import { type AssistantRun } from '@/store/assistant/assistant-run'
+import { updateConversationDraft } from '@/store/assistant/composer-sessions'
 import { prepareConversationContext } from '@/lib/ai/agent/conversation-context'
 import { createCitationEvidenceRetainer } from '@/lib/ai/agent/retain-citation-evidence'
 import { QuotaExceededError } from '@/lib/llm/call'

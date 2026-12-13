@@ -1,7 +1,7 @@
 import { PageHeader, PageLayout } from '@/components/layout/page-layout'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
-import { PreferencesCard } from '@/pages/profile/components/preferences-card'
+import { PreferencesCard } from '@/features/profile/preferences-card'
 
 export function ProfilePageSkeleton() {
   return (

@@ -13,9 +13,12 @@ import {
   listShareResumeOptions,
   type ShareResumeOption,
 } from '@/lib/supabase/resume/share/option-pages'
-import { useOptionPage } from '../../hooks/use-option-page'
-import { resumeOptionPages } from '../../store/data/option-pages'
-import { OptionPagination, OptionResults } from '../option-results'
+import { useOptionPage } from '@/features/resume-options/use-option-page'
+import { resumeOptionPages } from '@/features/resume-options/pages'
+import {
+  OptionPagination,
+  OptionResults,
+} from '@/features/resume-options/option-results'
 
 function readResumePage(_target: string, keyword: string, offset: number) {
   return listShareResumeOptions(keyword, offset)

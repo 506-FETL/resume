@@ -12,8 +12,8 @@ import { Button } from '@/components/ui/button'
 import { exampleKey } from '@/lib/resume-template/source/types'
 import { cn } from '@/lib/utils'
 import { TEMPLATE_PREVIEW_ROOT_MARGIN } from '../../const'
-import { useTemplateIntersection } from '../../hooks/use-template-intersection'
-import { useTemplatePreview } from '../../hooks/use-template-preview'
+import { useTemplateIntersection } from '@/features/template-catalog/hooks/use-template-intersection'
+import { useTemplatePreview } from '@/features/template-catalog/hooks/use-template-preview'
 
 export default function CardPreview({
   item,

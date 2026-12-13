@@ -30,7 +30,7 @@ import useAssistantStore from '../../store'
 import { retryToolCall } from '../../tool-retry'
 import { TOOL_CANVAS_META } from '../../utils'
 import { fieldDiffStat } from '../diff/compute-field-diff'
-import { DiffStat } from '../diff/diff-view'
+import { DiffStat } from '@/components/diff/diff-view'
 
 type ToolCallPart = Extract<AiMessagePart, { type: 'tool-call' }>
 

@@ -4,14 +4,14 @@ import { streamAssistantResponse } from './stream-response'
 import type { AiMessage, AiMessagePart, AiUserReference } from '@/lib/ai/types'
 import { toast } from 'sonner'
 import { createUserParts } from '@/lib/ai/references'
-import type { AssistantSubmission } from '../../store/composer-slice'
+import type { AssistantSubmission } from '@/store/assistant/composer-slice'
 import { freezeSourceScope } from '../../store/source-scope'
-import { type AssistantRun } from '../../runtime/assistant-run'
+import { type AssistantRun } from '@/store/assistant/assistant-run'
 import {
   getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
   updateConversationDraft,
-} from '../../store/composer-sessions'
+} from '@/store/assistant/composer-sessions'
 import {
   createConversation,
   deleteConversation,

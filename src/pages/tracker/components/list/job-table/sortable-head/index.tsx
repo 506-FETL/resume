@@ -1,4 +1,4 @@
-import type { TrackerSortBy } from '../../../../types'
+import type { TrackerSortBy } from '@/features/tracker/types'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { DURATION } from '@/lib/motion'

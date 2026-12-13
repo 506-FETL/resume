@@ -1,11 +1,26 @@
 import { deferDialog } from '@/components/deferred-dialog'
-import useShareStore from '../../store'
+import useShareStore from '@/store/share'
 import { CreateShareDialog } from '../create-dialog/deferred'
 
-const Settings = deferDialog(() => import('../settings-dialog'), '分享设置')
-const Version = deferDialog(() => import('../version-dialog'), '更换分享版本')
-const Archive = deferDialog(() => import('../archive-dialog'), '归档分享链接')
-const Delete = deferDialog(() => import('../delete-dialog'), '删除分享链接')
+const Settings = deferDialog(
+  () => import('@/features/share/components/settings-dialog'),
+  '分享设置',
+)
+
+const Version = deferDialog(
+  () => import('@/features/share/components/version-dialog'),
+  '更换分享版本',
+)
+
+const Archive = deferDialog(
+  () => import('@/features/share/components/archive-dialog'),
+  '归档分享链接',
+)
+
+const Delete = deferDialog(
+  () => import('@/features/share/components/delete-dialog'),
+  '删除分享链接',
+)
 
 async function getCurrentSnapshot(resumeId: string) {
   const { getResumeSnapshotById } =

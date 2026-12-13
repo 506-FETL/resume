@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import useUserStore from '@/store/user'
-import useShareStore from '../store'
+import useShareStore from '@/store/share'
 
 export function useSharePageBootstrap() {
   const ownerId = useUserStore((state) => state.currentUser?.id)

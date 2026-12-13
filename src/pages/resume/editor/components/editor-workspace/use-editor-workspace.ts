@@ -346,6 +346,7 @@ export function useEditorWorkspace(loading: boolean) {
   return {
     isMobile,
     reduceMotion,
+    checkTab,
     open,
     sortDialogOpen,
     setSortDialogOpen,

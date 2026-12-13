@@ -1,8 +1,8 @@
 import type { MDXComponents } from 'mdx/types'
-import type { ChangelogEntry } from '../../types'
+import type { ChangelogEntry } from '@/features/changelog/types'
 import { motion } from 'motion/react'
 import { useReleaseMotion } from '../../hooks/use-release-motion'
-import { ReleaseCover } from '../release-cover'
+import { ReleaseCover } from '@/features/changelog/release-cover'
 import { ReleaseFeature, ReleaseFeatures } from '../release-feature'
 
 const components: MDXComponents = { ReleaseFeature, ReleaseFeatures }

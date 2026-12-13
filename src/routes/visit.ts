@@ -1,0 +1,45 @@
+import { selectAssistantPage } from './assistant'
+import { selectExperienceArchive } from './experience'
+import { selectHistoryPage } from './history'
+import { selectWorkspaceData } from './home'
+import { resumeLibraryPage, selectResumeLibrary } from './library'
+import { selectOptimizePage } from './optimize'
+import { paths, type WorkspaceRoute } from './policy'
+import { selectShareManagement } from './share'
+import { selectTemplateGallery } from './template'
+import { selectTrackerPage } from './tracker'
+
+export function preloadPage({ path }: WorkspaceRoute) {
+  if (path === paths.home) {
+    import('@/pages/index').catch(() => {})
+  } else if (path === paths.library) {
+    resumeLibraryPage.load().catch(() => {})
+  }
+}
+
+// 直达和站内跳转都通知离开的页面释放订阅。各页面负责复用当前访问。
+export function selectWorkspaceVisit(route: WorkspaceRoute, key: string) {
+  const { path, authCallback, jobId } = route
+  const home = path === paths.home
+  const template = path === paths.template
+  const history = path === paths.history
+  const optimize = path === paths.optimize
+
+  if (!home || !authCallback) selectWorkspaceData(home)
+
+  selectResumeLibrary(route.prepareLibrary)
+
+  selectExperienceArchive(
+    path === paths.experience && !authCallback ? key : undefined,
+  )
+
+  if (!template || !authCallback) selectTemplateGallery(template)
+  if (!history || !authCallback)
+    selectHistoryPage(history, history ? jobId : null)
+  if (!optimize || !authCallback)
+    selectOptimizePage(optimize, optimize ? jobId : null)
+
+  selectTrackerPage(path === paths.tracker)
+  selectShareManagement(route.prepareShare)
+  selectAssistantPage(path === paths.assistant)
+}

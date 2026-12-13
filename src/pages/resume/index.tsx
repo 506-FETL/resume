@@ -1,5 +1,5 @@
 import { lazy, useState } from 'react'
-import { resumeLibraryPage } from '@/lib/resume-library-route'
+import { resumeLibraryPage } from '@/routes/library'
 
 const DeferredPage = lazy(resumeLibraryPage.load)
 

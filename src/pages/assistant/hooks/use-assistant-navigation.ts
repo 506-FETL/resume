@@ -21,7 +21,7 @@ import useAssistantStore, { cancelActiveAssistantRun } from '../store'
 import {
   clearLastConversationId,
   writeLastConversationId,
-} from '../utils/storage'
+} from '@/store/assistant/storage'
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false

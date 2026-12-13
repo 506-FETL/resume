@@ -6,7 +6,7 @@ import { PresenceDiv } from '@/components/motion/presence-item'
 import { useJobWindow } from '../../hooks/use-job-window'
 import { DURATION, EASE, SPRING, staggerDelay } from '@/lib/motion'
 import { useSortedJobs } from '../../hooks/use-sorted-jobs'
-import type { JobApplication } from '../../types'
+import type { JobApplication } from '@/features/tracker/types'
 import { JobCard } from './job-card'
 import { CompanyGroupTitle } from './job-table/company-group-title'
 

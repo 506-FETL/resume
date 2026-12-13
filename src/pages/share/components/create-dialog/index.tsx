@@ -1,7 +1,7 @@
 import { useJobContextStore } from '@/lib/job-context-store'
 import type { SharePurpose } from '@/lib/supabase/resume/share.types'
 import { sharePurposeDefaults } from '@/lib/share-purpose'
-import PurposeFields from '../purpose-fields'
+import PurposeFields from '@/features/share/components/purpose-fields'
 import type { ShareVersionSelection } from '@/lib/supabase/resume/share.types'
 import { ChevronsUpDown, Plus } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
@@ -20,12 +20,12 @@ import {
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { DURATION, EASE } from '@/lib/motion'
-import useShareStore from '../../store'
-import { dateToExpiryIso } from '../../utils'
-import DateField from '../quick-dialog/date-field'
-import VersionSelector from '../version-selector'
-import VisibilityIcon from '../visibility-icon'
-import ShareDrawer from '../share-drawer'
+import useShareStore from '@/store/share'
+import { dateToExpiryIso } from '@/features/share/utils'
+import DateField from '@/features/share/components/quick-dialog/date-field'
+import VersionSelector from '@/features/share/components/version-selector'
+import VisibilityIcon from '@/features/share/components/visibility-icon'
+import ShareDrawer from '@/features/share/components/share-drawer'
 
 interface CreateDialogProps {
   open: boolean

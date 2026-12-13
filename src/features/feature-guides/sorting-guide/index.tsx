@@ -1,6 +1,5 @@
 import type { RefObject } from 'react'
 import { useDesktopSortLayout } from './use-desktop-sort-layout'
-import { useResumeCheckStore } from '@/pages/resume/editor/store/checks'
 import GuidePresentation from '../components/guide-presentation'
 import { useFeatureGuide } from '../use-feature-guide'
 
@@ -15,16 +14,11 @@ export default function SortingGuide({
   contextKey: string
   mobile: boolean
 }) {
-  const editing = useResumeCheckStore((state) => state.tab === 'edit')
-
-  const layoutReady = useDesktopSortLayout(
-    editPanelRef,
-    enabled && editing && !mobile,
-  )
+  const layoutReady = useDesktopSortLayout(editPanelRef, enabled && !mobile)
 
   const guide = useFeatureGuide({
     id: 'sorting',
-    enabled: enabled && editing && (mobile || layoutReady),
+    enabled: enabled && (mobile || layoutReady),
     contextKey,
     steps: [
       {

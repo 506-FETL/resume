@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import type { TrackerMetricKey } from '../../types'
+import type { TrackerMetricKey } from '@/features/tracker/types'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { memo } from 'react'
 import { Button } from '@/components/ui/button'

@@ -1,4 +1,4 @@
-import type { AssistantSubmission } from '../../store/composer-slice'
+import type { AssistantSubmission } from '@/store/assistant/composer-slice'
 import { ChevronDown, Pencil, Play, Send, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'

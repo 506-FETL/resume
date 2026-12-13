@@ -1,10 +1,10 @@
-import type { ResumePreviewRequest } from '@/pages/resume/store/preview-types'
+import type { ResumePreviewRequest } from '@/features/resume-preview/preview-types'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { inView } from 'motion/react'
 import { PaperSkeleton } from '@/components/loading-skeleton'
-import { PreviewContent } from '@/pages/resume/components/resume-card/resume-focus-preview'
-import { useResumePreviewStore } from '@/pages/resume/store/preview-cache'
-import { resumePreviewKey } from '@/pages/resume/store/preview-types'
+import { PreviewContent } from '@/features/resume-preview/components/resume-focus-preview'
+import { useResumePreviewStore } from '@/features/resume-preview/preview-cache'
+import { resumePreviewKey } from '@/features/resume-preview/preview-types'
 
 export default function ResumeThumbnail({
   accountId,

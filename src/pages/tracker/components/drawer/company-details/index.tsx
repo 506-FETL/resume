@@ -1,4 +1,7 @@
-import type { CompanyProcessPolicy, JobApplication } from '../../../types'
+import type {
+  CompanyProcessPolicy,
+  JobApplication,
+} from '@/features/tracker/types'
 import { Building2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
@@ -29,16 +32,16 @@ import { ContentSkeleton } from '@/components/loading-skeleton'
 import { DURATION, EASE } from '@/lib/motion'
 import { TrackerProcessError } from '@/lib/supabase/resume/tracker-companies'
 import { APPLICATION_STATUS_CONFIG } from '../../../const'
-import { isTrackerAccountScopeError } from '../../../lib/account-scope'
+import { isTrackerAccountScopeError } from '@/features/tracker/account-scope'
 import useTrackerStore from '../../../store'
 import { getTrackerErrorMessage } from '../../../utils'
 import {
   useCompanyMembers,
   useCompanyFacts,
   invalidateCompany,
-} from '../../../lib/company-reads'
+} from '@/features/tracker/company-reads'
 import { openTrackerTarget } from '../../../store/open-target'
-import { COMPANY_POLICY_LABELS } from '../../../store/companies'
+import { COMPANY_POLICY_LABELS } from '@/store/tracker/companies'
 
 export function CompanyDetails({ job }: { job: JobApplication }) {
   const [open, setOpen] = useState(false)

@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { DURATION } from '@/lib/motion'
-import type { JobSubmission } from '../../../submission-types'
+import type { JobSubmission } from '@/features/tracker/submission-types'
 
 export default function SubmissionFileRow({
   record,

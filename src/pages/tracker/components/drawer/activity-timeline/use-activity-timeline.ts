@@ -1,8 +1,8 @@
-import type { JobApplication, TrackerActivity } from '../../../types'
+import type { JobApplication, TrackerActivity } from '@/features/tracker/types'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { isTrackerAccountScopeError } from '../../../lib/account-scope'
+import { isTrackerAccountScopeError } from '@/features/tracker/account-scope'
 import useTrackerStore from '../../../store'
 import { getTrackerErrorMessage } from '../../../utils'
 

@@ -1,7 +1,8 @@
 import { DrawerEditForm, DrawerStageDetail } from './deferred-sections'
 import { useSearchParams } from 'react-router-dom'
 import type { ComponentProps } from 'react'
-import type { ApplicationStatus, DrawerTab } from '../../types'
+import type { ApplicationStatus } from '@/features/tracker/types'
+import type { DrawerTab } from '../../types'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import {
   useEffect,
@@ -20,7 +21,7 @@ import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
   isTrackerAccountScopeError,
-} from '../../lib/account-scope'
+} from '@/features/tracker/account-scope'
 import useTrackerStore, { getTrackerConflictAction } from '../../store'
 import { selectTrackerDrawerJob } from '../../store/selectors'
 import { getTrackerErrorMessage } from '../../utils'

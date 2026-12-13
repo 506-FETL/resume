@@ -6,9 +6,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import useResumeListStore from '@/pages/resume/store'
+import useResumeListStore from '@/store/resume-library'
 import useJdVariantStore from '@/store/jd-variant'
-import { RESUME_BADGE_COLORS } from '../resume-card/const'
+import { RESUME_BADGE_COLORS } from '@/features/resume-preview/badge'
 
 function HeadBars({
   authPending,

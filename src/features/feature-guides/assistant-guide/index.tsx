@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import useAssistantStore from '@/pages/assistant/store'
+import useAssistantStore from '@/store/assistant'
 import GuidePresentation from '../components/guide-presentation'
 import SelectionDemo, { type GuideSelection } from '../selection'
 import { pickGuideSelection } from '../selection/geometry'

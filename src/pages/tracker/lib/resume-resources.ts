@@ -1,5 +1,5 @@
 import type { ResumePreviewData } from '../components/drawer/types'
-import type { TrackerAccountScope as ResumeScope } from './account-scope'
+import type { TrackerAccountScope as ResumeScope } from '@/features/tracker/account-scope'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { readOwnedResumeRow } from '@/lib/supabase/resume/read-owned-row'
 import { subscribeResumeReadChanges } from '@/lib/resume-read-events'
@@ -7,7 +7,7 @@ import { getTrackerErrorMessage } from '../utils'
 import {
   getTrackerAccountScope,
   subscribeTrackerAccountScope,
-} from './account-scope'
+} from '@/features/tracker/account-scope'
 
 const CACHE_TTL = 60_000
 

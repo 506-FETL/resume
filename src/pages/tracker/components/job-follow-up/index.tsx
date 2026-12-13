@@ -1,4 +1,4 @@
-import type { JobApplication } from '../../types'
+import type { JobApplication } from '@/features/tracker/types'
 import { Bell } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { NEXT_ACTION_TONE_CLASSES } from '../../const'

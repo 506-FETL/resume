@@ -2,7 +2,7 @@ import type { AiMessage } from '@/lib/ai/types'
 import {
   getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
-} from '../../../store/composer-sessions'
+} from '@/store/assistant/composer-sessions'
 import useUserStore from '@/store/user'
 import { resolveActiveResumeId } from '@/lib/ai/active-resume'
 import { persistAssistantMessageUpdate } from '../../../runtime/message-persistence'
@@ -10,7 +10,7 @@ import {
   assistantRunner,
   executeAssistantRun,
   getAssistantRun,
-} from '../../../runtime/assistant-run'
+} from '@/store/assistant/assistant-run'
 import useAssistantStore from '../../../store'
 
 export async function markChangeState(

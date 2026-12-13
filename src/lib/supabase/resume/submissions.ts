@@ -5,7 +5,7 @@ import type {
   SubmissionMaterialInput,
   SubmissionRevision,
   JobSubmissionState,
-} from '@/pages/tracker/submission-types'
+} from '@/features/tracker/submission-types'
 import { parseSharedTemplateDefinition } from '@/lib/resume-template/share'
 import { mapSourceToPersistedSnapshot } from '@/store/resume/helpers'
 import supabase from '../client'

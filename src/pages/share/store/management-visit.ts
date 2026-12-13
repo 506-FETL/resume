@@ -1,5 +1,8 @@
-import useShareStore from './index'
-import { clearManagementCache, preloadManagement } from './data/management'
+import useShareStore from '@/store/share'
+import {
+  clearManagementCache,
+  preloadManagement,
+} from '@/store/share/data/management'
 
 export function prepareManagementVisit() {
   const state = useShareStore.getState()

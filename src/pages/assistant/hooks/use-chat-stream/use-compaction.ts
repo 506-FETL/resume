@@ -2,17 +2,17 @@ import type { useQueueDrain } from './use-queue-drain'
 import { loadRunSources } from './load-run-sources'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
-import { recordAssistantRunCompaction } from '../../runtime/assistant-run'
+import { recordAssistantRunCompaction } from '@/store/assistant/assistant-run'
 import { resolveActiveResumeId } from '@/lib/ai/active-resume'
 import { resolveSubmissionScope } from '../../store/source-scope'
 import {
   assistantRunner as runner,
   executeAssistantRun,
-} from '../../runtime/assistant-run'
+} from '@/store/assistant/assistant-run'
 import {
   getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
-} from '../../store/composer-sessions'
+} from '@/store/assistant/composer-sessions'
 import { prepareConversationContext } from '@/lib/ai/agent/conversation-context'
 import { QuotaExceededError } from '@/lib/llm/call'
 import { refetchAiQuota } from '@/store/ai-quota'

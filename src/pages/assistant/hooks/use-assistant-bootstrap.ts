@@ -6,7 +6,7 @@ import useAssistantStore, { cancelActiveAssistantRun } from '../store'
 import {
   readLastConversationId,
   writeLastConversationId,
-} from '../utils/storage'
+} from '@/store/assistant/storage'
 import {
   applyAssistantConversationPage,
   consumeAssistantPreload,

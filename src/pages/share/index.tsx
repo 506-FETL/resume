@@ -8,7 +8,7 @@ import Content from './components/content'
 import Header from './components/header'
 import SharePagination from './components/pagination'
 import Toolbar from './components/toolbar'
-import { SHARE_MOTION } from './const'
+import { SHARE_MOTION } from '@/features/share/const'
 import { useSharePageBootstrap } from './hooks/use-share-page-bootstrap'
 
 const JobContextBar = lazy(() =>

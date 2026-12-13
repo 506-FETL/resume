@@ -12,7 +12,7 @@ import {
   getDraftRecoveryEpoch,
   reserveNewConversationDraft,
   updateConversationDraft,
-} from '../store/composer-sessions'
+} from '@/store/assistant/composer-sessions'
 import { writeLastConversationId } from '../utils'
 
 type UploadConversation = {

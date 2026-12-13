@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import { Card, CardContent } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
-import { TodoSkeleton } from '../skeleton'
+import { TodoSkeleton } from '@/features/dashboard/skeleton'
 import { TodoHeader } from './todo-header'
 
 interface TodoCardProps {

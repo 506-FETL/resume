@@ -1,7 +1,7 @@
 import { isOfflineResumeId } from '@/lib/resume-id'
 import { getResumeHistoryVersionSnapshot } from '@/lib/supabase/resume/history/queries/versions'
 import useUserStore from '@/store/user'
-import { buildResumeSnapshot } from '../../utils/snapshot'
+import { buildResumeSnapshot } from '@/lib/supabase/resume/history/build-snapshot'
 import { isCurrent, readCurrentResume } from './readers'
 import { initialTimeline, pageKey, showVersionPage } from './timeline'
 import type { Get, HistoryDataSlice, HistoryRuntime, Set } from './types'

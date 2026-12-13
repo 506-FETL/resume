@@ -1,5 +1,5 @@
 import { lazy, useState } from 'react'
-import { experiencePage } from '@/lib/experience-route'
+import { experiencePage } from '@/routes/experience'
 
 const DeferredPage = lazy(experiencePage.load)
 

@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button'
 import { RESUME_LIBRARY_PAGE_SIZE } from '@/lib/supabase/resume/library'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { MouseEvent, RefObject } from 'react'
-import useResumeListStore from '../../store'
+import useResumeListStore from '@/store/resume-library'
 
 export function LibraryPagination({
   loading,

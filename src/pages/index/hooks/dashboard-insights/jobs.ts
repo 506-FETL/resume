@@ -1,5 +1,5 @@
-import type { ApplicationStatus } from '@/pages/tracker/types'
-import { TRACKER_FOLLOW_UP_STALE_DAYS } from '@/pages/tracker/utils/follow-up'
+import type { ApplicationStatus } from '@/features/tracker/types'
+import { TRACKER_FOLLOW_UP_STALE_DAYS } from '@/features/tracker/follow-up'
 import { dashboardDayStarts, localDateKey } from '../../utils'
 
 interface PriorityJob {

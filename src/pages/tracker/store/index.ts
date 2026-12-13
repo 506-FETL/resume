@@ -1,5 +1,3 @@
-export { default } from './state'
+export { default, showFocusedTrackerJobs } from '@/store/tracker'
 
 export { getTrackerConflictAction } from './conflict'
-
-export { showFocusedTrackerJobs } from './focus-route'

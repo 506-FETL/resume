@@ -4,10 +4,10 @@ import AnimatedContent from '@/components/motion/animated-content'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import useResumeListStore from '@/pages/resume/store'
-import type { ResumeItem } from '@/pages/resume/types'
+import useResumeListStore from '@/store/resume-library'
+import type { ResumeItem } from '@/store/resume-library/item'
 import useCurrentResumeStore from '@/store/resume/current'
-import { RESUME_BADGE_COLORS } from '../const'
+import { RESUME_BADGE_COLORS } from '@/features/resume-preview/badge'
 import { VariantBadge } from '../variant-badge'
 
 export function VariantDetails({

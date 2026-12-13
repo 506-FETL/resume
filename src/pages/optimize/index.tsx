@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom'
-import { prepareOptimizeReport } from '@/lib/optimize-route'
+import { prepareOptimizeReport } from '@/routes/optimize'
 import { useJobContextStore } from '@/lib/job-context-store'
 import { JobContextBar } from '@/components/job-context/bar'
 import { useEffect } from 'react'

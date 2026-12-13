@@ -12,7 +12,7 @@ import supabase from '@/lib/supabase/client'
 import { RESUME_RENDER_SELECTOR } from '@/lib/supabase/resume/persisted-fields'
 import { readOwnedResumeRow } from '@/lib/supabase/resume/read-owned-row'
 import { ensureCloudResumeTemplateBinding } from '@/lib/supabase/resume/template-binding'
-import { buildResumeSnapshot } from '@/pages/history/utils/snapshot'
+import { buildResumeSnapshot } from '@/lib/supabase/resume/history/build-snapshot'
 
 export interface CanvasResume {
   id: string

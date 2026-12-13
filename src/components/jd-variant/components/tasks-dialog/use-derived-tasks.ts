@@ -6,7 +6,7 @@ import {
   isOfflineResumeId,
 } from '@/lib/offline-resume-manager'
 import { deleteDraftVariant } from '@/lib/supabase/resume/variant'
-import useResumeListStore from '@/pages/resume/store'
+import useResumeListStore from '@/store/resume-library'
 import useJdVariantStore from '@/store/jd-variant'
 
 type RunningItem =

@@ -22,7 +22,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { BOARD_COLUMNS } from '@/pages/tracker/const'
+import { BOARD_COLUMNS } from '@/features/tracker/status'
 
 export function TrackerContentSkeleton({
   viewMode = 'board',

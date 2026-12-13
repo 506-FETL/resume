@@ -1,6 +1,9 @@
 import type { ResumeType } from '@/lib/schema'
 import { updateConversationResumeBinding } from '@/lib/supabase/ai'
-import useAssistantStore from '@/pages/assistant/store'
+import {
+  activeConversationId,
+  setConversationResume,
+} from '../../active-resume'
 import { FORM_DATA_KEYS } from '@/store/resume'
 import useUserStore from '@/store/user'
 
@@ -13,10 +16,7 @@ export function bindResumeToActiveConversation(
   resumeId: string,
   target?: import('../../agent/tool-registry').AgentToolContext['target'],
 ): void {
-  const { activeConversationId, conversations, upsertConversation } =
-    useAssistantStore.getState()
-
-  const conversationId = target?.conversationId ?? activeConversationId
+  const conversationId = target?.conversationId ?? activeConversationId()
 
   if (target) target.resumeId = resumeId
   if (target && useUserStore.getState().currentUser?.id !== target.ownerId)
@@ -24,10 +24,7 @@ export function bindResumeToActiveConversation(
 
   if (!conversationId) return
 
-  const conversation = conversations.find((c) => c.id === conversationId)
-
-  if (conversation && conversation.resumeId !== resumeId)
-    upsertConversation({ ...conversation, resumeId })
+  setConversationResume(conversationId, resumeId)
 
   updateConversationResumeBinding(conversationId, resumeId).catch(() => {
     // 持久化失败静默：内存态已更新，切设备时回退到全局当前简历

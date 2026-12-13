@@ -5,14 +5,14 @@ import { useNavigate } from 'react-router-dom'
 import AnimatedContent from '@/components/motion/animated-content'
 import { PageLayout } from '@/components/layout/page-layout'
 import { Button } from '@/components/ui/button'
-import { RecentResumesSkeleton } from './components/skeleton'
+import { RecentResumesSkeleton } from '@/features/dashboard/skeleton'
 import { DashboardPageSkeleton } from '@/components/page-skeletons/dashboard'
 import useUserStore from '@/store/user'
-import CreateResumeCard from '@/pages/resume/components/create-resume-card'
+import CreateResumeCard from '@/features/resume-creation'
 import RecentResumeCard from './components/recent-resume-card'
 import Entry from './components/entry'
 import Header from './components/header'
-import GettingStarted from './components/getting-started'
+import GettingStarted from '@/features/dashboard/getting-started'
 import ImportDraftNotice from './components/import-draft'
 import { useDashboardMode } from './hooks/use-dashboard-mode'
 import {
@@ -30,10 +30,7 @@ import {
   useDashboardTimeline,
 } from './insights'
 import useIndexStore from './store'
-import {
-  selectWorkspaceData,
-  isWorkspaceHome,
-} from '@/lib/workspace-data-route'
+import { selectWorkspaceData, isWorkspaceHome } from '@/routes/home'
 import { hasAuthCallback } from '@/lib/auth/recovery-callback'
 
 const EMPTY_RESUMES: Resume[] = []

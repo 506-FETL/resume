@@ -14,7 +14,7 @@ import useCurrentResumeStore from '@/store/resume/current'
 import {
   RESUME_BADGE_COLORS,
   RESUME_CARD_APPEARANCE,
-} from '@/pages/resume/components/resume-card/const'
+} from '@/features/resume-preview/badge'
 import type { Resume } from '../../types'
 import ResumeThumbnail from './resume-thumbnail'
 

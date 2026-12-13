@@ -1,7 +1,7 @@
 import { jobContextUrl } from '@/lib/job-context-url'
 import { toast } from 'sonner'
 import type { MouseEvent } from 'react'
-import type { ResumeItem } from '../../types'
+import type { ResumeItem } from '@/store/resume-library/item'
 import {
   Check,
   Cloud,
@@ -25,17 +25,20 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { DURATION } from '@/lib/motion'
-import useResumeListStore from '@/pages/resume/store'
-import useShareStore from '@/pages/share/store'
+import useResumeListStore from '@/store/resume-library'
+import useShareStore from '@/store/share'
 import useJdVariantStore from '@/store/jd-variant'
 import useCurrentResumeStore from '@/store/resume/current'
 import useUserStore from '@/store/user'
 import DeleteResumeDialog from '../delete-resume-dialog'
 import EditResumeDialog from '../edit-resume-dialog'
 import TemplateBadge from '../template-badge'
-import { RESUME_BADGE_COLORS, RESUME_CARD_APPEARANCE } from './const'
+import {
+  RESUME_BADGE_COLORS,
+  RESUME_CARD_APPEARANCE,
+} from '@/features/resume-preview/badge'
 import { VariantDetails } from './variant-details'
-import ResumeFocusPreview from './resume-focus-preview'
+import ResumeFocusPreview from '@/features/resume-preview/components/resume-focus-preview'
 
 interface ResumeCardProps {
   resume: ResumeItem

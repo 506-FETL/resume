@@ -8,7 +8,7 @@ import {
 import { fetchVariantTree } from '@/lib/supabase/resume/variant'
 import useUserStore from '@/store/user'
 import { subscribeResumeReadChanges } from '@/lib/resume-read-events'
-import useResumeListStore from '@/pages/resume/store'
+import useResumeListStore from '@/store/resume-library'
 
 interface LineageResource {
   data: VariantLineage | null

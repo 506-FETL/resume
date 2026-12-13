@@ -2,12 +2,12 @@ import { useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { jobContextUrl } from '@/lib/job-context'
-import useResumeListStore from '../../store'
-import useShareStore from '@/pages/share/store'
+import useResumeListStore from '@/store/resume-library'
+import useShareStore from '@/store/share'
 import useCurrentResumeStore from '@/store/resume/current'
 import { useDeriveJd } from '../../hooks/use-derive-jd'
 import type { useJobPreparation } from '../../hooks/use-job-preparation'
-import type { ResumeItem } from '../../types'
+import type { ResumeItem } from '@/store/resume-library/item'
 import {
   LibraryShareDialog,
   LibrarySyncDialog,

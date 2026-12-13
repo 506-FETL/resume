@@ -1,4 +1,4 @@
-import type { ResumeToolContext } from '../shared/types'
+import type { ResumeToolContext } from '@/features/optimization-tools/types'
 import type { FindingsGroup, Suggestion } from '@/pages/optimize/types'
 import {
   CircleAlert,
@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button'
 import { updateAtsConfig } from '@/lib/supabase/resume/ats'
 import useAtsStore from '@/pages/optimize/store'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { formatToolError } from '../shared/config'
+import { formatToolError } from '@/features/optimization-tools/config'
 import {
   ToolEmptyState,
   ToolMetaBadge,

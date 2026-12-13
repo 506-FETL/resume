@@ -1,4 +1,4 @@
-import type { JobSubmission } from '../../../submission-types'
+import type { JobSubmission } from '@/features/tracker/submission-types'
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/dialog'
 import { createDeferredComponent } from '@/components/deferred-content'
 import useTrackerStore from '../../../store'
-import { submissionMaterialKey } from '../../../store/submissions'
+import { submissionMaterialKey } from '@/store/tracker/submissions'
 import { SubmissionJdContent } from '../submission-jd'
 
 const PlatformPreview = createDeferredComponent(

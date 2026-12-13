@@ -13,17 +13,13 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
-import { useOptionPage } from '@/pages/share/hooks/use-option-page'
 import {
   OptionPagination,
   OptionResults,
-} from '@/pages/share/components/option-results'
+} from '@/features/resume-options/option-results'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import {
-  readTrackerResumePage,
-  readTrackerVersionPage,
-  trackerResumePages,
-  trackerVersionPages,
+  useTrackerOptions,
   type TrackerOption,
 } from '../../../lib/option-pages'
 
@@ -52,12 +48,7 @@ export default function ResourcePicker({
   const reduce = useReducedMotion()
   const name = versions ? '历史版本' : '简历'
 
-  const result = useOptionPage(
-    versions ? trackerVersionPages : trackerResumePages,
-    resumeId ?? '',
-    open && (!versions || Boolean(resumeId)),
-    versions ? readTrackerVersionPage : readTrackerResumePage,
-  )
+  const result = useTrackerOptions(open, resumeId)
 
   const selectedLabel =
     (picked?.value === value && picked.label) ||

@@ -17,7 +17,7 @@ import {
   collectMissingResumeEntryIdPatches,
 } from '@/lib/schema/resume/entry-id'
 import { getCurrentUser } from '@/lib/supabase/user'
-import { setLeaf } from '@/pages/optimize/utils/values'
+import { setLeaf } from '@/lib/automerge/document/set-leaf'
 import { DocumentManager } from './manager'
 
 export type ResumeDocumentSnapshot = PersistedResumeSnapshot

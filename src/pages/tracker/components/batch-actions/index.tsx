@@ -1,5 +1,5 @@
 import { useBatchWrites } from './use-batch-writes'
-import type { ApplicationStatus } from '../../types'
+import type { ApplicationStatus } from '@/features/tracker/types'
 import { Archive, ArrowRightLeft, Trash2, X } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
@@ -33,7 +33,7 @@ import {
 import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '../../lib/account-scope'
+} from '@/features/tracker/account-scope'
 import useTrackerStore from '../../store'
 import { getTrackerErrorMessage } from '../../utils'
 

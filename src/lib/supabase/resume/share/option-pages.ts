@@ -57,3 +57,20 @@ export async function getShareVersionOption(
 
   return data
 }
+
+export async function listRecentResumeOptions(owner: string, offset: number) {
+  const { data, error } = await supabase
+    .from('resume_config')
+    .select('resume_id,display_name')
+    .eq('user_id', owner)
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .range(offset, offset + SHARE_OPTION_PAGE_SIZE)
+
+  if (error) throw error
+
+  return data.map((row) => ({
+    ...row,
+    display_name: row.display_name || '未命名简历',
+  }))
+}

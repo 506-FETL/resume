@@ -1,8 +1,8 @@
 import { PageHeader, PageLayout } from '@/components/layout/page-layout'
 import { LoadingRegion } from '@/components/loading-skeleton'
 import { Skeleton } from '@/components/ui/skeleton'
-import { ReleaseCover } from '@/pages/changelog/components/release-cover'
-import { RELEASE_1_0 } from '@/pages/changelog/const'
+import { ReleaseCover } from '@/features/changelog/release-cover'
+import { RELEASE_1_0 } from '@/features/changelog/const'
 
 export function ChangelogPageSkeleton() {
   return (

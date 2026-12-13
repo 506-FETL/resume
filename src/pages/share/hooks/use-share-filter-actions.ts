@@ -1,5 +1,5 @@
-import { SHARE_SEARCH_INPUT_ID } from '../const'
-import useShareStore from '../store'
+import { SHARE_SEARCH_INPUT_ID } from '@/features/share/const'
+import useShareStore from '@/store/share'
 
 function focusSearchInput() {
   // 先将焦点移出即将退出的按钮，再更新状态，避免隐藏仍持有焦点的节点。

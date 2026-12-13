@@ -15,6 +15,9 @@ supabase/functions/.env
 
 /tests/*
 !/tests/p0/
+!/tests/p1/
+!/tests/playwright.config.ts
+!/tests/tsconfig.json
 
 # Runtime data
 pids

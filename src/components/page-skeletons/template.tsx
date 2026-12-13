@@ -3,7 +3,7 @@ import { PageHeader, PageLayout } from '@/components/layout/page-layout'
 import { LoadingRegion } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import CatalogSkeleton from '@/pages/template/components/catalog-skeleton'
+import CatalogSkeleton from '@/features/template-catalog/components/catalog-skeleton'
 
 export function TemplateFilterOptionsSkeleton() {
   return (

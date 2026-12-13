@@ -1,76 +1,68 @@
-import { createOptionPages } from '@/pages/share/store/data/option-pages'
+import {
+  clearOptionPages,
+  resumeOptionPages,
+  versionOptionPages,
+} from '@/features/resume-options/pages'
+import { useOptionPage } from '@/features/resume-options/use-option-page'
 import {
   listShareResumeOptions,
   listShareVersionOptions,
-  SHARE_OPTION_PAGE_SIZE,
+  listRecentResumeOptions,
 } from '@/lib/supabase/resume/share/option-pages'
-import { subscribeResumeReadChanges } from '@/lib/resume-read-events'
-import supabase from '@/lib/supabase/client'
 import {
   getTrackerAccountScope,
   onTrackerVisitEnd,
-  subscribeTrackerAccountScope,
-} from './account-scope'
+} from '@/features/tracker/account-scope'
 
 export interface TrackerOption {
   value: string
   label: string
 }
 
-export const trackerResumePages = createOptionPages<TrackerOption>()
+onTrackerVisitEnd(clearOptionPages)
 
-export const trackerVersionPages = createOptionPages<TrackerOption>()
+function readResumes(_target: string, keyword: string, offset: number) {
+  if (keyword) return listShareResumeOptions(keyword, offset)
 
-export function clearTrackerOptionPages() {
-  trackerResumePages.store.setState(new Map(), true)
-  trackerVersionPages.store.setState(new Map(), true)
+  const { userId } = getTrackerAccountScope()
+
+  if (!userId) throw new Error('登录状态已改变')
+
+  return listRecentResumeOptions(userId, offset)
 }
 
-onTrackerVisitEnd(clearTrackerOptionPages)
-subscribeTrackerAccountScope(clearTrackerOptionPages)
-subscribeResumeReadChanges(clearTrackerOptionPages)
+export function useTrackerOptions(open: boolean, resumeId?: string) {
+  const resumes = useOptionPage(
+    resumeOptionPages,
+    '',
+    open && resumeId === undefined,
+    readResumes,
+    'recent',
+  )
 
-export async function readTrackerResumePage(
-  _target: string,
-  keyword: string,
-  offset: number,
-) {
-  if (keyword) {
-    const rows = await listShareResumeOptions(keyword, offset)
+  const versions = useOptionPage(
+    versionOptionPages,
+    resumeId ?? '',
+    open && Boolean(resumeId),
+    listShareVersionOptions,
+  )
 
-    return rows.map((row) => ({
-      value: row.resume_id,
-      label: row.display_name,
-    }))
+  if (resumeId === undefined)
+    return {
+      ...resumes,
+      items: resumes.items.map((row) => ({
+        value: row.resume_id,
+        label: row.display_name,
+      })),
+    }
+
+  return {
+    ...versions,
+    items: versions.items.map((row) => ({
+      value: String(row.id),
+      label: row.version_name
+        ? 'V' + row.version_no + ' · ' + row.version_name
+        : 'V' + row.version_no,
+    })),
   }
-
-  const { data, error } = await supabase
-    .from('resume_config')
-    .select('resume_id,display_name')
-    .eq('user_id', getTrackerAccountScope().userId!)
-    .order('created_at', { ascending: false })
-    .order('id', { ascending: false })
-    .range(offset, offset + SHARE_OPTION_PAGE_SIZE)
-
-  if (error) throw error
-
-  return data.map((row) => ({
-    value: row.resume_id,
-    label: row.display_name || '未命名简历',
-  }))
-}
-
-export async function readTrackerVersionPage(
-  resumeId: string,
-  keyword: string,
-  offset: number,
-) {
-  const rows = await listShareVersionOptions(resumeId, keyword, offset)
-
-  return rows.map((row) => ({
-    value: String(row.id),
-    label: row.version_name
-      ? `V${row.version_no} · ${row.version_name}`
-      : `V${row.version_no}`,
-  }))
 }

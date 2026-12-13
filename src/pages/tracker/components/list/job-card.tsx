@@ -1,5 +1,5 @@
 import { FocusButton } from '../focus-button'
-import type { JobApplication } from '../../types'
+import type { JobApplication } from '@/features/tracker/types'
 import { Archive, Building2, MoreVertical, Trash2 } from 'lucide-react'
 import { useIsPresent } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
@@ -33,7 +33,7 @@ import {
   APPLICATION_STATUS_DOT_CLASSES,
   APPLICATION_STATUS_ORDER,
 } from '../../const'
-import { isTrackerAccountScopeError } from '../../lib/account-scope'
+import { isTrackerAccountScopeError } from '@/features/tracker/account-scope'
 import useTrackerStore, { getTrackerConflictAction } from '../../store'
 import { getTrackerErrorMessage } from '../../utils'
 import { CompanyLogo } from '../company-logo'

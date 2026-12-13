@@ -13,7 +13,7 @@ import useCurrentResumeStore from '@/store/resume/current'
 import useUserStore from '@/store/user'
 import { useTemplatePageStore } from '../store'
 import { useTemplateCreationDraftStore } from '../store/creation'
-import { catalogTemplateRef } from '../utils'
+import { catalogTemplateRef } from '@/features/template-catalog/utils'
 
 export function useTemplateCreation(
   item: Pick<

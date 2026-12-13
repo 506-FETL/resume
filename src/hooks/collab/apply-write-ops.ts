@@ -1,7 +1,7 @@
 import type { WriteDeps } from './apply-write-ops.core'
 import type { WriteOp } from './write-plan'
 import { next as Automerge } from '@automerge/automerge'
-import { setLeaf } from '@/pages/optimize/utils'
+import { setLeaf } from '@/lib/automerge/document/set-leaf'
 import { applyWriteOps } from './apply-write-ops.core'
 
 /**

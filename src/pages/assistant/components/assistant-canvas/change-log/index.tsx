@@ -23,7 +23,7 @@ import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { DURATION, EASE, staggerDelay } from '@/lib/motion'
 import useAssistantStore from '../../../store'
-import { DiffStat } from '../../diff/diff-view'
+import { DiffStat } from '@/components/diff/diff-view'
 import { FieldDiffView } from '../../diff/field-diff-view'
 
 function StateBadge({ state }: { state: CanvasChange['state'] }) {

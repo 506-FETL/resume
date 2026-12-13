@@ -2,8 +2,8 @@ import type {
   JobApplication,
   ReopenProcessInput,
   TrackerActivity,
-} from '@/pages/tracker/types'
-import { normalizeJobWorkflow } from '@/pages/tracker/workflow'
+} from '@/features/tracker/types'
+import { normalizeJobWorkflow } from '@/features/tracker/workflow'
 import supabase from '../../client'
 import { getCurrentUser } from '../../user'
 import { trackerProcessError } from '../tracker-companies'

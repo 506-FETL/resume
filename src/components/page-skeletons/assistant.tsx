@@ -18,8 +18,8 @@ import {
   SidebarMenuItem,
   SidebarTrigger,
 } from '@/components/ui/sidebar'
-import { readAssistantCanvasPreferences } from '@/pages/assistant/canvas-preferences'
-import { CHAT_MIN_WIDTH } from '@/pages/assistant/const'
+import { readAssistantCanvasPreferences } from '@/store/assistant/canvas-preferences'
+import { CHAT_MIN_WIDTH } from '@/store/assistant/preferences'
 
 export function AssistantMessagesSkeleton() {
   return (

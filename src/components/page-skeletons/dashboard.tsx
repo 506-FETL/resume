@@ -29,13 +29,13 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import GettingStarted from '@/pages/index/components/getting-started'
+import GettingStarted from '@/features/dashboard/getting-started'
 import {
   RecentResumesSkeleton,
   StatSkeleton,
   TimelineSkeleton,
   TodoSkeleton,
-} from '@/pages/index/components/skeleton'
+} from '@/features/dashboard/skeleton'
 
 export function DashboardPriorityContentSkeleton({ title }: { title: string }) {
   return (

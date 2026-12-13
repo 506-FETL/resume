@@ -14,8 +14,6 @@ export { renderValue } from './values'
 
 export { renderPreview } from './values'
 
-export { setLeaf } from './values'
-
 export { analysisReducer } from './analysis'
 
 export { getStepStatus } from './analysis'

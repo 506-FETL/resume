@@ -1,4 +1,4 @@
-import type { JobSubmission } from '../../../submission-types'
+import type { JobSubmission } from '@/features/tracker/submission-types'
 
 export interface SubmissionFormProps {
   opener?: HTMLElement | null

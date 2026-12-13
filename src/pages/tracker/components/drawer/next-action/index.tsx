@@ -1,5 +1,5 @@
 import { Spinner } from '@/components/ui/spinner'
-import type { JobApplication } from '../../../types'
+import type { JobApplication } from '@/features/tracker/types'
 import dayjs from 'dayjs'
 import { Bell, CalendarIcon, Check, ChevronDown, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
@@ -17,7 +17,7 @@ import {
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { NEXT_ACTION_TONE_CLASSES } from '../../../const'
-import { isTrackerAccountScopeError } from '../../../lib/account-scope'
+import { isTrackerAccountScopeError } from '@/features/tracker/account-scope'
 import useTrackerStore from '../../../store'
 import { getNextActionBadge, getTrackerErrorMessage } from '../../../utils'
 

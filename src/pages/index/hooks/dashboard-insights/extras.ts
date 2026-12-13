@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import {
   APPLICATION_STATUS_CONFIG,
   APPLICATION_STATUS_ORDER,
-} from '@/pages/tracker/const'
+} from '@/features/tracker/status'
 import { formatDateTime } from '@/utils/date'
 import { dashboardDayStarts, localDateKey } from '../../utils'
 import type { DashboardExtras, DashboardResources } from './types'

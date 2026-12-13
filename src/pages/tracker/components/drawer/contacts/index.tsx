@@ -1,5 +1,5 @@
 import { contactEqual } from './utils'
-import type { TrackerContact } from '../../../types'
+import type { TrackerContact } from '@/features/tracker/types'
 import { Plus, Trash2, UserRound } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
@@ -20,7 +20,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { DURATION, EASE, SPRING } from '@/lib/motion'
-import { isTrackerAccountScopeError } from '../../../lib/account-scope'
+import { isTrackerAccountScopeError } from '@/features/tracker/account-scope'
 import useTrackerStore from '../../../store'
 import { getTrackerErrorMessage } from '../../../utils'
 

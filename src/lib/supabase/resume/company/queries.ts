@@ -4,8 +4,8 @@ import type {
   JobApplication,
   StageDetail,
   TrackerActivity,
-} from '@/pages/tracker/types'
-import { normalizeJobWorkflow } from '@/pages/tracker/workflow'
+} from '@/features/tracker/types'
+import { normalizeJobWorkflow } from '@/features/tracker/workflow'
 import supabase from '../../client'
 import { collectPages } from '../../pagination'
 import { getCurrentUser } from '../../user'

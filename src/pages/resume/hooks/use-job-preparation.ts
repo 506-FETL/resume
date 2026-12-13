@@ -1,10 +1,10 @@
 import { bindJobResume, useJobContextStore } from '@/lib/job-context'
-import useResumeListStore from '@/pages/resume/store'
-import useShareStore from '@/pages/share/store'
+import useResumeListStore from '@/store/resume-library'
+import useShareStore from '@/store/share'
 import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/pages/tracker/lib/account-scope'
+} from '@/features/tracker/account-scope'
 import useUserStore from '@/store/user'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'

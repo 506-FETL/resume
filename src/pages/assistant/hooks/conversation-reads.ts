@@ -17,8 +17,8 @@ import {
 } from '@/lib/supabase/ai/history-cache'
 import useUserStore from '@/store/user'
 import useAssistantStore, { cancelActiveAssistantRun } from '../store'
-import { mergeConversations } from '../store/history-slice'
-import { readLastConversationId } from '../utils/storage'
+import { mergeConversations } from '@/store/assistant/history-slice'
+import { readLastConversationId } from '@/store/assistant/storage'
 
 export const useConversationReadScope = create(() => ({
   owner: useUserStore.getState().currentUser?.id ?? null,

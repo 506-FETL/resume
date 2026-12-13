@@ -1,4 +1,4 @@
-import type { ToolTone } from './types'
+import type { ToolTone } from '@/features/optimization-tools/types'
 import type { ResumeSchema } from '@/lib/schema'
 
 export const NORMALIZED_PRESENT_TOKENS = new Set([

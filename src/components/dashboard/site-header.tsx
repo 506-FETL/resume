@@ -2,8 +2,7 @@ import { StarIcon } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useEffect, useState } from 'react'
-import { loadComponent } from '@/lib/load-component'
-import { createDeferredComponent } from '@/components/deferred-content'
+import { ResumeConfigToolbar } from '@/routes/editor-toolbar'
 import { Link, useLocation } from 'react-router-dom'
 import { Fragment } from 'react/jsx-runtime'
 import {
@@ -28,20 +27,9 @@ import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import {
   editorHeaderLayout,
-  EditorToolbarSkeleton,
   editorToolbarContainer,
 } from '@/components/page-skeletons/editor-toolbar'
 import { AnimatedThemeToggler } from '../ui/animated-theme-toggler'
-
-const ResumeConfigToolbar = createDeferredComponent(
-  loadComponent(
-    () => import('@/pages/resume/editor/components/toolbar'),
-    'ResumeConfigToolbar',
-  ),
-  '简历工具栏',
-  <EditorToolbarSkeleton />,
-  { wrapFallback: false, errorClassName: 'min-h-9 flex-row gap-2 p-0' },
-)
 
 export function SiteHeader() {
   const reduceMotion = useReducedMotion()

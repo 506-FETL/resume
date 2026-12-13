@@ -6,7 +6,7 @@ import useAssistantStore from '../store'
 import {
   getDraftRecoveryEpoch,
   updateConversationDraft,
-} from '../store/composer-sessions'
+} from '@/store/assistant/composer-sessions'
 
 export async function persistAssistantMessageUpdate(
   message: AiMessage,

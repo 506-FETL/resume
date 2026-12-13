@@ -1,4 +1,4 @@
-import type { AdvancedToolKey } from './shared/types'
+import type { AdvancedToolKey } from '@/features/optimization-tools/types'
 import { DialogClose } from '@radix-ui/react-dialog'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -15,7 +15,7 @@ import {
   formatToolError,
   getToolDefinition,
   TOOL_DEFINITIONS,
-} from './shared/config'
+} from '@/features/optimization-tools/config'
 import { AdvancedToolsModal } from './shared/modal'
 import { useJobContextStore } from '@/lib/job-context-store'
 import {
@@ -25,7 +25,7 @@ import {
   JobDescriptionTool,
   ToolMeta,
 } from './tool-modules'
-import { ToolCard } from './shared/tool-card'
+import { ToolCard } from '@/features/optimization-tools/tool-card'
 
 const toolContents = {
   'ats-preview': AtsPreviewTool,

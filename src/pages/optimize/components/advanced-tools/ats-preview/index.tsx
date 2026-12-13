@@ -1,4 +1,4 @@
-import type { ResumeToolContext } from '../shared/types'
+import type { ResumeToolContext } from '@/features/optimization-tools/types'
 import {
   Copy,
   FileText,
