@@ -29,6 +29,65 @@ function getPrintElements(printDocument: Document) {
   return { firstPage, viewport, source }
 }
 
+// 手机系统可能在 print() 返回后才读取纸张。等用户重新操作原页面或离开时再释放副本。
+function releaseOnReturn(iframe: HTMLIFrameElement) {
+  const controller = new AbortController()
+  const options = { capture: true, signal: controller.signal }
+
+  function release() {
+    controller.abort()
+    iframe.remove()
+  }
+
+  window.addEventListener('pointerdown', release, options)
+  window.addEventListener('keydown', release, options)
+  window.addEventListener('pagehide', release, options)
+  window.addEventListener('popstate', release, options)
+}
+
+async function printResume(
+  iframe: HTMLIFrameElement,
+  documentState: ResumeDocumentState,
+) {
+  if (!documentState.signature) throw new Error('简历分页尚未准备完成')
+
+  const printDocument = iframe.contentDocument
+  const printWindow = iframe.contentWindow
+
+  if (!printDocument || !printWindow)
+    throw new Error('当前浏览器无法创建打印窗口')
+  if (typeof printWindow.print !== 'function')
+    throw new TypeError('当前浏览器不支持 PDF 导出，请使用 Safari 或 Chrome')
+
+  // react-to-print 不复制根节点语言；WebKit 会据此选择不同的标点字形。
+  printDocument.documentElement.lang = iframe.ownerDocument.documentElement.lang
+
+  await waitForResumeFont(
+    printDocument,
+    documentState.fontFamily,
+    documentState.fontWeights,
+  )
+
+  await waitForResumeImages(printDocument)
+
+  const { firstPage, viewport, source } = getPrintElements(printDocument)
+
+  const clone = measurePaginationSnapshot({
+    page: firstPage,
+    viewport,
+    source,
+    fontFamily: printWindow.getComputedStyle(source).fontFamily,
+  })
+
+  if (!layoutSignaturesEqual(documentState.signature, clone.signature))
+    throw new Error('打印布局尚未稳定，请重试')
+
+  validatePrintRegions(printDocument, clone.signature)
+
+  printWindow.focus()
+  printWindow.print()
+}
+
 export function useResumePrint({
   contentRef,
   documentState,
@@ -42,47 +101,16 @@ export function useResumePrint({
     contentRef,
     documentTitle,
     pageStyle: RESUME_PRINT_PAGE_STYLE,
+    preserveAfterPrint: true,
     print: async (iframe) => {
-      if (!documentState.signature) throw new Error('简历分页尚未准备完成')
+      try {
+        await printResume(iframe, documentState)
+        releaseOnReturn(iframe)
+      } catch (error) {
+        iframe.remove()
 
-      const printDocument = iframe.contentDocument
-      const printWindow = iframe.contentWindow
-
-      if (!printDocument || !printWindow)
-        throw new Error('当前浏览器无法创建打印窗口')
-      if (typeof printWindow.print !== 'function')
-        throw new TypeError(
-          '当前浏览器不支持 PDF 导出，请使用 Safari 或 Chrome',
-        )
-
-      // react-to-print 不复制根节点语言；WebKit 会据此选择不同的标点字形。
-      printDocument.documentElement.lang =
-        iframe.ownerDocument.documentElement.lang
-
-      await waitForResumeFont(
-        printDocument,
-        documentState.fontFamily,
-        documentState.fontWeights,
-      )
-
-      await waitForResumeImages(printDocument)
-
-      const { firstPage, viewport, source } = getPrintElements(printDocument)
-
-      const clone = measurePaginationSnapshot({
-        page: firstPage,
-        viewport,
-        source,
-        fontFamily: printWindow.getComputedStyle(source).fontFamily,
-      })
-
-      if (!layoutSignaturesEqual(documentState.signature, clone.signature))
-        throw new Error('打印布局尚未稳定，请重试')
-
-      validatePrintRegions(printDocument, clone.signature)
-
-      printWindow.focus()
-      printWindow.print()
+        throw error
+      }
     },
     onPrintError: (_location, error) => {
       toast.error(error.message || 'PDF 导出失败')

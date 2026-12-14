@@ -11,7 +11,7 @@
 
 ### 为什么浏览器测试里有 HTML 和 TSX
 
-- `routes`、`journeys`、`editor`、`drafts` 和 `*-flow` 从应用路由操作真实页面。编辑器用真实 IndexedDB 保存，PDF 用例检查交给打印窗口的内容，未检查操作系统生成的 PDF 文件。
+- `routes`、`journeys`、`editor`、`drafts` 和 `*-flow` 从应用路由操作真实页面。编辑器用真实 IndexedDB 保存。手机 PDF 用例从编辑器进入预览，在 `print()` 返回后读取打印副本，检查返回编辑时的清理和再次导出的内容。真机验收还要查看系统打印预览，保存后重新打开 PDF，核对首尾页和中文正文。
 - `assistant.html` 和 `assistant.tsx` 单独挂载确认卡和画布记录。`assistant`、`cloud`、`create`、`history` 用例通过这个入口调用正式工具、编辑器和保存逻辑，模拟写入失败、冲突或回执丢失。历史版本页面用例也借它准备初始快照。这里没有调用真实模型或线上数据库。
 - `options.html` 和 `options.tsx` 把分享和求职跟进的候选组件放在同一页，验证共享请求、失效和重试。两个正式弹层会限制外部交互，不能同时操作。
 

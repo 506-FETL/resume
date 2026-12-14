@@ -151,3 +151,56 @@ test('窄屏栏目管理与预览逐层返回，导出前检查示例并下载�
   await button('前往修改').click()
   await expect(page.getByRole('textbox', { name: /电话/ })).toBeFocused()
 })
+
+test.describe('手机 PDF 导出', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  })
+
+  test('系统在 print 返回后仍能读取简历，重新导出使用更新后的正文', async ({
+    page,
+    baseURL,
+  }) => {
+    await page.addInitScript(() => {
+      if (window === parent) return
+
+      // 只标记打印请求。系统稍后才读取正文，在 print 内抓取文字会漏掉副本过早销毁的问题。
+      window.print = () => {
+        window.frameElement?.setAttribute('data-test-print', '')
+
+        const state = parent.document.body.dataset
+
+        state.printCount = String(Number(state.printCount ?? 0) + 1)
+      }
+    })
+
+    const name = await createExample(page, baseURL)
+
+    const button = (name: string) =>
+      page.getByRole('button', { name, exact: true })
+
+    const frame = page.locator('iframe[data-test-print]')
+
+    for (const [index, value] of ['林知秋', '宋清河'].entries()) {
+      await name.fill(value)
+      await button('预览').click()
+      await expect(button('返回编辑')).toBeVisible()
+      await button('导出简历').click()
+      await button('导出 PDF').click()
+
+      await expect(page.locator('body')).toHaveAttribute(
+        'data-print-count',
+        String(index + 1),
+        { timeout: 15000 },
+      )
+
+      const paper = frame.contentFrame().locator('[data-resume-page]').first()
+
+      await expect(paper).toContainText(value)
+      await button('返回编辑').click()
+      await expect(frame).toHaveCount(0)
+    }
+  })
+})
