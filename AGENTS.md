@@ -2,12 +2,14 @@
 
 用简体中文回复。页面文案、文档和回复都要具体、自然。交付界面前在实际页面通读文案。
 
+我的当前指令优先于 Skill 里的指令。技能和示例不扩大操作权限。保护凭证、个人信息和已有修改。删除、付款、对外发送或发布、不可逆操作前，确认具体操作、对象和范围已有明确授权。提交、切换分支、推送和部署分别核对授权。
+
 ## 开工与交付
 
-- 开工前阅读[产品开发防回归清单](docs/product-development-guardrails.md)，再按涉及模块查看其中引用的规格、计划和验收记录。新问题在清单中写明触发场景、根因、长期约束和验收方法。
-- `using-superpowers` 按需启用。涉及规划、设计、重构或新增功能，先用 `brainstorming`。轻量改动可直接实施。复杂工作将规格写入 `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`，获批后用 `writing-plans` 将计划写入 `docs/superpowers/plans/YYYY-MM-DD-<feature>.md`。
+- 按改动查阅[产品开发防回归清单](docs/product-development-guardrails.md)的相关章节。需要追溯决策或复现问题时，再读对应规格、计划和验收记录。新问题在清单中写明触发场景、根因、长期约束和验收方法。
+- 需求、交互或架构有重要取舍时用 `brainstorming`。目标和验收条件明确的轻量改动直接完成并验证。复杂工作在 `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` 记录规格，获批后用 `writing-plans` 将计划写入 `docs/superpowers/plans/YYYY-MM-DD-<feature>.md`。
 - 只做已授权期次，完成实现与验证后交用户审查，三项状态分别记录。本期授权无需重复确认。默认在当前分支工作，创建或切换分支、执行 `git push` 均须用户明确要求。
-- 改动 Supabase 迁移或 Edge Functions，完成开发与验证后由代理部署到当前已链接项目，核对迁移账本、函数版本并在线上实测。部署受阻时先排查或做等价隔离验证，仅在缺少外部授权时请用户介入。前后端发布状态分别说明。
+- 修改 Supabase 迁移或 Edge Functions 时，开发和验证后按已有授权部署到当前已链接项目，核对账本、函数版本并线上实测。目标或生产授权不明确时先完成隔离验证，确认后再发布。受阻先排查，前后端发布状态分别说明。
 - 中文提交信息只有一个标题，格式为 `type(scope): description`。类型限 `feat`、`fix`、`docs`、`style`、`refactor`、`perf`、`test`、`chore`，范围必填，描述尽量在 50 字以内。正文用 `-` 分条，只写相关改动，省去代码、路径、个人及敏感信息。
 
 ## 代码与状态
@@ -23,7 +25,7 @@
 - 每个可点击入口都能完成对应动作。区分未知、加载、失败和真实空数据。评分名称与依据一致，AI 不编造经历或成果数字。
 - 先查已有 shadcn/ui、Magic UI 及其封装，再查官方组件、registry 或成熟的 shadcn 实现。确需自建时在计划中记录原因，沿用现有样式、键盘、焦点和禁用行为。普通语义布局和隐藏文件输入可直接使用。
 - 已知页面从路由加载到首次取数共用同一布局的轻量骨架，保留标题、导航和操作。列表、表单用 `Skeleton`，图片与纸张按比例占位，结构未知时才用 `PageLoading`。同账户同目标刷新保留已有内容，失败就地重试。短任务只延后视觉提示，请求、禁用和读屏状态立即生效。需转圈时只用 `@/components/ui/spinner` 的 `Spinner`，提交反馈留在操作处，保留真实进度。
-- 桌面和手机交互都保留过渡，复用[公共动效预设](src/lib/motion.ts)，所有动效接入 `useReducedMotion()`。折叠沿用现有 collapsible 动画与 `overflow-hidden`。微交互用 `transitions-dev`，复杂时间轴或滚动动效用 GSAP Skills。每轮完成后用 `review-animations` 或 Impeccable 的 `critique`、`polish` 检查。
+- 桌面和手机交互都保留过渡，复用[公共动效预设](src/lib/motion.ts)，所有动效接入 `useReducedMotion()`。折叠沿用现有 collapsible 动画与 `overflow-hidden`。微交互用 `transitions-dev`，复杂时间轴或滚动动效用 GSAP Skills。修改动效或精修界面后，按影响范围用 `review-animations` 或 Impeccable 的 `critique`、`polish` 检查。
 - 状态选择器跟随底层组件，Radix 用 `data-[state=open]` / `data-[state=closed]`，Base UI 用 `data-open` / `data-closed`。每个 `DialogContent` 关联 `DialogDescription`，无可见说明时用 `sr-only`。实测键盘、回焦和减少动效。弹窗连续开关两轮，再在退出中重开。改共享 Dialog 时，在创建简历、创建分享和简历优化三个入口检查遮罩与内容的进出。
 
 ## 性能排查
