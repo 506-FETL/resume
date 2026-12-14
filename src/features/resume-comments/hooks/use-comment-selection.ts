@@ -3,7 +3,7 @@ import type { PendingCommentSelection } from '../store/types.ts'
 import { useCallback, useEffect, useRef } from 'react'
 import { rangeToVisiblePageRects } from '../anchors/geometry.ts'
 import { resolveCommentSelection } from '../anchors/selection.ts'
-import { useResumeCommentContext } from '../context.tsx'
+import { useResumeCommentContext } from '../context'
 
 interface UseCommentSelectionOptions {
   rootRef: RefObject<HTMLElement | null>
@@ -48,21 +48,21 @@ export function useCommentSelection({
   onInvalidSelection,
 }: UseCommentSelectionOptions) {
   const { store } = useResumeCommentContext()
-  const pointerSelecting = useRef(false)
-  const keyboardSelecting = useRef(false)
-  const completionArmed = useRef(false)
-  const interactionGeneration = useRef(0)
-  const evaluationFrame = useRef(0)
-  const stabilizationFrame = useRef(0)
-  const evaluationTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pointerSelectingRef = useRef(false)
+  const keyboardSelectingRef = useRef(false)
+  const completionArmedRef = useRef(false)
+  const interactionGenerationRef = useRef(0)
+  const evaluationFrameRef = useRef(0)
+  const stabilizationFrameRef = useRef(0)
+  const evaluationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const hidePendingSelection = useCallback(() => {
     store.getState().setSelection(null)
   }, [store])
 
   const clearSelection = useCallback(() => {
-    completionArmed.current = false
-    interactionGeneration.current += 1
+    completionArmedRef.current = false
+    interactionGenerationRef.current += 1
     hidePendingSelection()
     window.getSelection()?.removeAllRanges()
   }, [hidePendingSelection])
@@ -71,8 +71,8 @@ export function useCommentSelection({
     if (
       !enabled ||
       !documentHash ||
-      pointerSelecting.current ||
-      keyboardSelecting.current
+      pointerSelectingRef.current ||
+      keyboardSelectingRef.current
     ) {
       return
     }
@@ -126,29 +126,29 @@ export function useCommentSelection({
     if (!root) return
 
     const cancelScheduledEvaluation = () => {
-      if (evaluationTimer.current !== null) {
-        clearTimeout(evaluationTimer.current)
-        evaluationTimer.current = null
+      if (evaluationTimerRef.current !== null) {
+        clearTimeout(evaluationTimerRef.current)
+        evaluationTimerRef.current = null
       }
 
-      cancelAnimationFrame(evaluationFrame.current)
-      cancelAnimationFrame(stabilizationFrame.current)
+      cancelAnimationFrame(evaluationFrameRef.current)
+      cancelAnimationFrame(stabilizationFrameRef.current)
     }
 
     const scheduleEvaluation = (delay = 0) => {
       cancelScheduledEvaluation()
 
-      const generation = interactionGeneration.current
+      const generation = interactionGenerationRef.current
 
-      evaluationTimer.current = setTimeout(() => {
-        evaluationTimer.current = null
+      evaluationTimerRef.current = setTimeout(() => {
+        evaluationTimerRef.current = null
 
-        evaluationFrame.current = requestAnimationFrame(() => {
-          stabilizationFrame.current = requestAnimationFrame(() => {
+        evaluationFrameRef.current = requestAnimationFrame(() => {
+          stabilizationFrameRef.current = requestAnimationFrame(() => {
             if (
-              generation !== interactionGeneration.current ||
-              pointerSelecting.current ||
-              keyboardSelecting.current
+              generation !== interactionGenerationRef.current ||
+              pointerSelectingRef.current ||
+              keyboardSelectingRef.current
             ) {
               return
             }
@@ -160,12 +160,12 @@ export function useCommentSelection({
     }
 
     const beginSelectionInteraction = (kind: 'pointer' | 'keyboard') => {
-      interactionGeneration.current += 1
+      interactionGenerationRef.current += 1
 
-      if (kind === 'pointer') pointerSelecting.current = true
-      else keyboardSelecting.current = true
+      if (kind === 'pointer') pointerSelectingRef.current = true
+      else keyboardSelectingRef.current = true
 
-      completionArmed.current = false
+      completionArmedRef.current = false
       cancelScheduledEvaluation()
       hidePendingSelection()
     }
@@ -173,17 +173,17 @@ export function useCommentSelection({
     const finishSelectionInteraction = (kind: 'pointer' | 'keyboard') => {
       const wasSelecting =
         kind === 'pointer'
-          ? pointerSelecting.current
-          : keyboardSelecting.current
+          ? pointerSelectingRef.current
+          : keyboardSelectingRef.current
 
       if (!wasSelecting) {
         return
       }
-      if (kind === 'pointer') pointerSelecting.current = false
-      else keyboardSelecting.current = false
+      if (kind === 'pointer') pointerSelectingRef.current = false
+      else keyboardSelectingRef.current = false
 
-      completionArmed.current = true
-      interactionGeneration.current += 1
+      completionArmedRef.current = true
+      interactionGenerationRef.current += 1
       scheduleEvaluation(120)
     }
 
@@ -208,15 +208,15 @@ export function useCommentSelection({
         !target ||
         !root.contains(target) ||
         target.closest('[data-resume-comment-ui]') ||
-        pointerSelecting.current ||
-        keyboardSelecting.current
+        pointerSelectingRef.current ||
+        keyboardSelectingRef.current
       ) {
         return
       }
 
       // 原生选词可能在 pointerup 之后继续派发 selectstart；不能因此
       // 重新锁定为“正在拖动”，否则再也等不到对应的 pointerup。
-      completionArmed.current = true
+      completionArmedRef.current = true
       hidePendingSelection()
       scheduleEvaluation(120)
     }
@@ -238,10 +238,10 @@ export function useCommentSelection({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        pointerSelecting.current = false
-        keyboardSelecting.current = false
-        completionArmed.current = false
-        interactionGeneration.current += 1
+        pointerSelectingRef.current = false
+        keyboardSelectingRef.current = false
+        completionArmedRef.current = false
+        interactionGenerationRef.current += 1
         cancelScheduledEvaluation()
         hidePendingSelection()
 
@@ -253,7 +253,7 @@ export function useCommentSelection({
 
       if (
         ((event.shiftKey && selectionKeys.has(event.key)) || selectsAll) &&
-        !keyboardSelecting.current
+        !keyboardSelectingRef.current
       ) {
         beginSelectionInteraction('keyboard')
       }
@@ -262,13 +262,13 @@ export function useCommentSelection({
     const handleKeyUp = (event: KeyboardEvent) => {
       if (
         event.key === 'Shift' ||
-        (keyboardSelecting.current && !event.shiftKey)
+        (keyboardSelectingRef.current && !event.shiftKey)
       )
         finishSelectionInteraction('keyboard')
     }
 
     const handleSelectionChange = () => {
-      if (pointerSelecting.current || keyboardSelecting.current) {
+      if (pointerSelectingRef.current || keyboardSelectingRef.current) {
         cancelScheduledEvaluation()
         hidePendingSelection()
 
@@ -278,15 +278,15 @@ export function useCommentSelection({
       cancelScheduledEvaluation()
 
       // 同一次已完成选择的后续通知仍需重新读取选区，不能把有效按钮清掉。
-      if (completionArmed.current) scheduleEvaluation(120)
+      if (completionArmedRef.current) scheduleEvaluation(120)
       else hidePendingSelection()
     }
 
     const cancelInteraction = () => {
-      pointerSelecting.current = false
-      keyboardSelecting.current = false
-      completionArmed.current = false
-      interactionGeneration.current += 1
+      pointerSelectingRef.current = false
+      keyboardSelectingRef.current = false
+      completionArmedRef.current = false
+      interactionGenerationRef.current += 1
       cancelScheduledEvaluation()
       hidePendingSelection()
     }

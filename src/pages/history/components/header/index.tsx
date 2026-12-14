@@ -7,9 +7,13 @@ import HistoryHeaderSummary from './summary'
 
 interface HistoryHeaderProps {
   activeResumeId: string | null
+  hasOptions: boolean
 }
 
-export default function HistoryHeader({ activeResumeId }: HistoryHeaderProps) {
+export default function HistoryHeader({
+  activeResumeId,
+  hasOptions,
+}: HistoryHeaderProps) {
   const reduceMotion = useReducedMotion()
 
   return (
@@ -25,13 +29,17 @@ export default function HistoryHeader({ activeResumeId }: HistoryHeaderProps) {
       <div className='min-w-0 self-start'>
         <HistoryHeaderSummary />
       </div>
-      <div className='col-start-2 row-start-1 @min-[760px]/workspace:col-start-3'>
-        <HistoryHeaderActions activeResumeId={activeResumeId} />
-      </div>
+      {activeResumeId && (
+        <div className='col-start-2 row-start-1 @min-[760px]/workspace:col-start-3'>
+          <HistoryHeaderActions activeResumeId={activeResumeId} />
+        </div>
+      )}
 
-      <div className='col-span-2 min-w-0 @min-[760px]/workspace:col-span-1 @min-[760px]/workspace:col-start-2 @min-[760px]/workspace:row-start-1 @min-[760px]/workspace:max-w-md'>
-        <HistoryResumeSelector value={activeResumeId} />
-      </div>
+      {(activeResumeId || hasOptions) && (
+        <div className='col-span-2 min-w-0 @min-[760px]/workspace:col-span-1 @min-[760px]/workspace:col-start-2 @min-[760px]/workspace:row-start-1 @min-[760px]/workspace:max-w-md'>
+          <HistoryResumeSelector value={activeResumeId} />
+        </div>
+      )}
     </motion.header>
   )
 }

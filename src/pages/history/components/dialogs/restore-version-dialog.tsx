@@ -129,9 +129,7 @@ export default function RestoreVersionDialog({
             ) : (
               <div className='grid gap-3 text-sm text-muted-foreground'>
                 <div className='rounded-xl border border-border/70 bg-muted/20 px-4 py-3'>
-                  <div className='font-medium text-foreground'>
-                    恢复并保留当前内容
-                  </div>
+                  <div className='font-medium text-foreground'>备份并恢复</div>
                   <p className='mt-1 leading-6'>
                     先将当前内容保存为“恢复前备份”，再恢复所选版本。
                   </p>
@@ -164,7 +162,7 @@ export default function RestoreVersionDialog({
                       <Spinner data-icon='inline-start' />
                     )}
                     {restoring && restoreStrategy === 'without_backup'
-                      ? '恢复中...'
+                      ? '正在恢复…'
                       : '仍要直接恢复'}
                   </Button>
                 </>
@@ -188,8 +186,8 @@ export default function RestoreVersionDialog({
                       <Spinner data-icon='inline-start' />
                     )}
                     {restoring && restoreStrategy === 'with_backup'
-                      ? '恢复中...'
-                      : '恢复并保留当前内容'}
+                      ? '正在恢复…'
+                      : '备份并恢复'}
                   </Button>
                 </>
               )}

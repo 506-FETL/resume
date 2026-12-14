@@ -1,8 +1,18 @@
+import { useShallow } from 'zustand/react/shallow'
 import useResumeExportStore from '@/store/resume/export'
 
 export function useExportReadiness() {
   const { documentState, sourceRef, handlePrint, isSourceCurrent } =
-    useResumeExportStore()
+    useResumeExportStore(
+      useShallow(
+        ({ documentState, sourceRef, handlePrint, isSourceCurrent }) => ({
+          documentState,
+          sourceRef,
+          handlePrint,
+          isSourceCurrent,
+        }),
+      ),
+    )
 
   const ready = documentState.status === 'ready' && !!isSourceCurrent?.()
 

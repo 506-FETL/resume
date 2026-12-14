@@ -17,12 +17,29 @@ export function ContactFields({ form }: ContactFieldsProps) {
     <>
       <FormField
         control={form.control}
+        name='name'
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>姓名</FormLabel>
+            <FormControl>
+              <Input autoComplete='name' placeholder='请输入姓名' {...field} />
+            </FormControl>
+          </FormItem>
+        )}
+      />
+      <FormField
+        control={form.control}
         name='phone'
         render={({ field }) => (
           <FormItem>
-            <FormLabel>联系方式</FormLabel>
+            <FormLabel>电话</FormLabel>
             <FormControl>
-              <Input placeholder='手机号' {...field} />
+              <Input
+                inputMode='tel'
+                autoComplete='tel'
+                placeholder='手机或固定电话'
+                {...field}
+              />
             </FormControl>
           </FormItem>
         )}
@@ -32,9 +49,14 @@ export function ContactFields({ form }: ContactFieldsProps) {
         name='email'
         render={({ field }) => (
           <FormItem>
-            <FormLabel>联系邮箱</FormLabel>
+            <FormLabel>邮箱</FormLabel>
             <FormControl>
-              <Input placeholder='you@example.com' {...field} />
+              <Input
+                inputMode='email'
+                autoComplete='email'
+                placeholder='you@example.com'
+                {...field}
+              />
             </FormControl>
           </FormItem>
         )}

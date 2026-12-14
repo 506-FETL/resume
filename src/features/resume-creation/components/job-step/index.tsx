@@ -6,29 +6,24 @@ import useUserStore from '@/store/user'
 import { ArrowRight } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import type { CreationStep } from '../../types'
 
-export function CreationJob({
-  go,
-  onClose,
-}: {
-  go: (next: CreationStep) => void
-  onClose: () => void
-}) {
+export function CreationJob({ onClose }: { onClose: () => void }) {
   const user = useUserStore((state) => state.currentUser)
   const jobContext = useJobContextStore((state) => state.context)
   const navigate = useNavigate()
-  const list = useResumeListStore()
-  const listLoading = list.libraryOptionsLoading
-  const listError = list.libraryOptionsError
-  const loadOptions = list.loadLibraryOptions
+  const listLoading = useResumeListStore((s) => s.libraryOptionsLoading)
+  const listError = useResumeListStore((s) => s.libraryOptionsError)
+  const loadOptions = useResumeListStore((s) => s.loadLibraryOptions)
+  const options = useResumeListStore((s) => s.libraryOptions)
+  const accountId = useResumeListStore((s) => s.libraryAccountId)
 
   const resumes =
-    list.libraryAccountId === (user?.id ?? null) ? list.libraryOptions : []
+    accountId === (user?.id ?? null)
+      ? options.filter((resume) => resume.derived_status !== 'generating')
+      : []
 
   return (
     <div className='space-y-3'>
-      <p className='text-sm text-muted-foreground'>针对 JD 客制化</p>
       {listLoading ? (
         <ContentSkeleton label='正在读取简历选项' rows={3} className='px-0' />
       ) : listError ? (
@@ -39,48 +34,38 @@ export function CreationJob({
           </Button>
         </div>
       ) : (
-        resumes
-          .filter((resume) => resume.derived_status !== 'generating')
-          .map((resume) => (
-            <Button
-              key={resume.resume_id}
-              variant='outline'
-              className='w-full justify-between'
-              onClick={() => {
-                if (jobContext && !jobContext.jdText?.trim()) {
-                  toast.info('请先返回岗位补充 JD 原文')
+        resumes.map((resume) => (
+          <Button
+            key={resume.resume_id}
+            variant='outline'
+            className='w-full justify-between'
+            onClick={() => {
+              if (jobContext && !jobContext.jdText?.trim()) {
+                toast.info('请先在岗位中补充职位描述')
 
-                  return
-                }
+                return
+              }
 
-                useResumeListStore.getState().openDeriveFor(resume.resume_id)
+              useResumeListStore.getState().openDeriveFor(resume.resume_id)
 
-                onClose()
+              onClose()
 
-                navigate(
-                  jobContext
-                    ? jobContextUrl('/resume', jobContext.id)
-                    : '/resume',
-                )
-              }}
-            >
-              <span className='truncate'>
-                {resume.display_name || '未命名简历'}
-              </span>
-              <ArrowRight className='size-4 shrink-0' />
-            </Button>
-          ))
+              navigate(
+                jobContext
+                  ? jobContextUrl('/resume', jobContext.id)
+                  : '/resume',
+              )
+            }}
+          >
+            <span className='truncate'>
+              {resume.display_name || '未命名简历'}
+            </span>
+            <ArrowRight className='size-4 shrink-0' />
+          </Button>
+        ))
       )}
       {!listLoading && !listError && resumes.length === 0 && (
-        <>
-          <p className='text-sm'>先准备一份简历，再带入目标岗位。</p>
-          <Button variant='outline' onClick={() => go('import')}>
-            导入旧简历
-          </Button>
-          <Button variant='ghost' onClick={() => go('profile')}>
-            从零开始
-          </Button>
-        </>
+        <p className='text-sm'>没有可改写的简历，请返回选择其他创建方式。</p>
       )}
     </div>
   )

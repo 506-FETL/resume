@@ -1,13 +1,12 @@
 import type { MouseEventHandler, ReactNode } from 'react'
 import type { TimelineEvent, TimelineEventType } from '../../insights'
 import {
-  ArrowRight,
   Clock,
   FileUser,
   FolderKanban,
   LayoutTemplate,
   PencilRuler,
-  Plus,
+  Files,
   Send,
   Sparkles,
 } from 'lucide-react'
@@ -18,7 +17,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Empty,
-  EmptyContent,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
@@ -29,13 +27,11 @@ function Entry({
   events,
   timelineLoading,
   resumeCount,
-  onCreate,
   unavailable,
 }: {
   events: TimelineEvent[]
   timelineLoading: boolean
   resumeCount?: number
-  onCreate: MouseEventHandler<HTMLButtonElement>
   unavailable?: boolean
 }) {
   const navigate = useNavigate()
@@ -55,9 +51,9 @@ function Entry({
         <CardContent className='min-w-0 flex-1 px-0 pt-0'>
           <div className='grid grid-cols-2 gap-2.5'>
             <QuickAction
-              title='创建简历'
-              icon={<Plus className='size-4' />}
-              onClick={onCreate}
+              title='职业档案'
+              icon={<Files className='size-4' />}
+              onClick={() => navigate('/experience')}
               iconBg='bg-primary/10 text-primary'
               highlight
             />
@@ -126,15 +122,6 @@ function Entry({
                       ? '简历数量暂不可用'
                       : `共 ${resumeCount} 份简历`}
                   </p>
-                  <Button
-                    variant='ghost'
-                    size='sm'
-                    className='h-7 gap-1 text-xs text-muted-foreground hover:text-foreground'
-                    onClick={() => navigate('/resume')}
-                  >
-                    查看全部
-                    <ArrowRight className='size-3' />
-                  </Button>
                 </div>
               </div>
             ) : timelineLoading && !unavailable ? (
@@ -149,18 +136,6 @@ function Entry({
                     {unavailable ? '暂时无法读取动态' : '暂无动态'}
                   </EmptyTitle>
                 </EmptyHeader>
-                {!unavailable && !timelineLoading && resumeCount === 0 && (
-                  <EmptyContent>
-                    <Button
-                      variant='outline'
-                      size='sm'
-                      className='h-8 text-xs'
-                      onClick={onCreate}
-                    >
-                      创建第一份简历
-                    </Button>
-                  </EmptyContent>
-                )}
               </Empty>
             )}
           </AnimatedContent>

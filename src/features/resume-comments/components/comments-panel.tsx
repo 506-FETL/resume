@@ -8,7 +8,7 @@ import {
   DrawerTitle,
   DrawerVirtualKeyboardProvider,
 } from '@/components/ui/drawer'
-import { useResumeCommentStore } from '../context.tsx'
+import { useResumeCommentStore } from '../context'
 import { useCommentMobileLayout } from '../hooks/use-comment-mobile-layout.ts'
 
 const PanelBody = createDeferredComponent(

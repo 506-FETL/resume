@@ -56,7 +56,7 @@ export function ThemeProvider({
   defaultTheme = 'system',
   storageKey = 'vite-ui-theme',
 }: ThemeProviderProps) {
-  const [theme, setThemeState] = useState<Theme>(() =>
+  const [theme, setTheme] = useState<Theme>(() =>
     getStoredTheme(storageKey, defaultTheme),
   )
 
@@ -81,7 +81,7 @@ export function ThemeProvider({
 
   const resolvedTheme = theme === 'system' ? systemTheme : theme
 
-  const setTheme = useCallback(
+  const persistTheme = useCallback(
     (nextTheme: Theme) => {
       try {
         window.localStorage.setItem(storageKey, nextTheme)
@@ -89,7 +89,7 @@ export function ThemeProvider({
         // 浏览器限制本地存储时，本次访问仍可切换主题。
       }
 
-      setThemeState(nextTheme)
+      setTheme(nextTheme)
     },
     [storageKey],
   )
@@ -108,9 +108,9 @@ export function ThemeProvider({
       theme,
       resolvedTheme,
       systemTheme,
-      setTheme,
+      setTheme: persistTheme,
     }),
-    [theme, resolvedTheme, systemTheme, setTheme],
+    [theme, resolvedTheme, systemTheme, persistTheme],
   )
 
   return <ThemeProviderContext value={value}>{children}</ThemeProviderContext>

@@ -1,4 +1,4 @@
-import type { MouseEventHandler, Ref } from 'react'
+import type { MouseEventHandler } from 'react'
 import { Cloud, CloudUpload, GitBranch, HardDrive, Plus } from 'lucide-react'
 import { PageHeader } from '@/components/layout/page-layout'
 import AnimatedContent from '@/components/motion/animated-content'
@@ -16,7 +16,7 @@ function HeadBars({
   counts,
   isOnline,
   offlineCount,
-  createButtonRef,
+  emptyLibrary,
 }: {
   authPending: boolean
   onCreate: MouseEventHandler<HTMLButtonElement>
@@ -29,7 +29,7 @@ function HeadBars({
   } | null
   isOnline: boolean
   offlineCount: number
-  createButtonRef?: Ref<HTMLButtonElement>
+  emptyLibrary: boolean
 }) {
   const libraryCountsError = useResumeListStore((s) => s.libraryCountsError)
   const libraryCountsLoading = useResumeListStore((s) => s.libraryCountsLoading)
@@ -47,6 +47,14 @@ function HeadBars({
 
   const hasPendingTasks =
     !authPending && ((counts?.pending ?? 0) > 0 || running)
+
+  if (
+    emptyLibrary &&
+    !hasPendingTasks &&
+    !hasOfflineResumesToSync &&
+    !libraryCountsError
+  )
+    return <PageHeader title='我的简历' />
 
   const resumeTags = [
     { tone: 'cloud', label: '云端', icon: Cloud },
@@ -68,15 +76,12 @@ function HeadBars({
           </span>
         }
         actions={
-          <Button
-            ref={createButtonRef}
-            aria-label='打开创建简历表单'
-            disabled={authPending}
-            onClick={onCreate}
-          >
-            <Plus />
-            创建简历
-          </Button>
+          !emptyLibrary && (
+            <Button disabled={authPending} onClick={onCreate}>
+              <Plus />
+              创建简历
+            </Button>
+          )
         }
       >
         <div className='flex flex-wrap items-center gap-2'>
@@ -109,7 +114,7 @@ function HeadBars({
                 ) : (
                   <Badge variant='outline'>
                     <HardDrive aria-hidden />
-                    本地保存
+                    本地
                   </Badge>
                 )}
               </div>

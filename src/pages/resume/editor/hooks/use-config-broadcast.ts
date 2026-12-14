@@ -18,30 +18,32 @@ export function useConfigBroadcast({
   isApplyingRemote,
   broadcastUIAction,
 }: UseConfigBroadcastOptions) {
-  const previousSpacing = useRef(spacing)
-  const previousFont = useRef(font)
-  const previousTheme = useRef(theme)
+  const previousSpacingRef = useRef(spacing)
+  const previousFontRef = useRef(font)
+  const previousThemeRef = useRef(theme)
 
   useEffect(() => {
     if (isApplyingRemote.current) return
-    if (JSON.stringify(previousSpacing.current) !== JSON.stringify(spacing)) {
-      previousSpacing.current = spacing
+    if (
+      JSON.stringify(previousSpacingRef.current) !== JSON.stringify(spacing)
+    ) {
+      previousSpacingRef.current = spacing
       broadcastUIAction({ kind: 'config-spacing', data: spacing })
     }
   }, [spacing, broadcastUIAction, isApplyingRemote])
 
   useEffect(() => {
     if (isApplyingRemote.current) return
-    if (JSON.stringify(previousFont.current) !== JSON.stringify(font)) {
-      previousFont.current = font
+    if (JSON.stringify(previousFontRef.current) !== JSON.stringify(font)) {
+      previousFontRef.current = font
       broadcastUIAction({ kind: 'config-font', data: font })
     }
   }, [font, broadcastUIAction, isApplyingRemote])
 
   useEffect(() => {
     if (isApplyingRemote.current) return
-    if (JSON.stringify(previousTheme.current) !== JSON.stringify(theme)) {
-      previousTheme.current = theme
+    if (JSON.stringify(previousThemeRef.current) !== JSON.stringify(theme)) {
+      previousThemeRef.current = theme
       broadcastUIAction({ kind: 'config-theme', data: theme })
     }
   }, [theme, broadcastUIAction, isApplyingRemote])

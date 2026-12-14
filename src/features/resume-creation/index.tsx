@@ -15,6 +15,7 @@ import type { ReactNode, RefObject } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import useMeasure from 'react-use-measure'
 import { useCreationDraftStore } from './store'
+import type { CreationEntry, OnResumeCreated } from './types'
 
 const CreationContent = createDeferredComponent(
   () => import('./components/creation-content'),
@@ -30,6 +31,8 @@ const CreationContent = createDeferredComponent(
 
 export default function CreateResumeCard({
   trigger,
+  entry = 'choose',
+  hasResumes = false,
   online,
   onCreated,
   open,
@@ -38,8 +41,10 @@ export default function CreateResumeCard({
   returnFocusRef,
 }: {
   trigger?: ReactNode
+  entry?: CreationEntry
+  hasResumes?: boolean
   online?: boolean
-  onCreated?: () => void
+  onCreated?: OnResumeCreated
   open?: boolean
   onOpenChange?: (open: boolean) => void
   hideTrigger?: boolean
@@ -51,6 +56,7 @@ export default function CreateResumeCard({
   const [creating, setCreating] = useState(false)
   const isOpen = open ?? localOpen
   const setIsOpen = onOpenChange ?? setLocalOpen
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
   const panelHostRef = useRef<HTMLDivElement | null>(null)
   const cancelReadRef = useRef<(() => void) | null>(null)
 
@@ -90,16 +96,18 @@ export default function CreateResumeCard({
     <Dialog open={isOpen} onOpenChange={close}>
       {!hideTrigger &&
         (trigger ? (
-          <DialogTrigger asChild>{trigger}</DialogTrigger>
+          <DialogTrigger asChild ref={triggerRef}>
+            {trigger}
+          </DialogTrigger>
         ) : (
-          <DialogTrigger asChild>
+          <DialogTrigger asChild ref={triggerRef}>
             <Button
               variant='outline'
               type='button'
               className='h-full min-h-48 w-full flex-col gap-3 rounded-xl border-2 border-dashed bg-card p-6 transition-colors hover:border-primary/50 hover:bg-accent/40 motion-reduce:transition-none'
             >
               <Plus className='size-6' />
-              创建新简历
+              创建简历
             </Button>
           </DialogTrigger>
         ))}
@@ -120,11 +128,11 @@ export default function CreateResumeCard({
           if (creating) event.preventDefault()
         }}
         onCloseAutoFocus={(event) => {
-          const target = returnFocusRef?.current
+          const target = returnFocusRef?.current ?? triggerRef.current
 
           if (target?.isConnected) {
             event.preventDefault()
-            target.focus()
+            target.focus({ preventScroll: true })
           }
         }}
       >
@@ -135,6 +143,8 @@ export default function CreateResumeCard({
         <div ref={panelHostRef} tabIndex={-1} className='outline-none'>
           <CreationContent
             isOpen={isOpen}
+            entry={entry}
+            hasResumes={hasResumes}
             setIsOpen={setIsOpen}
             online={online}
             onCreated={onCreated}

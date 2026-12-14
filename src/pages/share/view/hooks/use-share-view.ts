@@ -10,7 +10,7 @@ export function useShareView(token: string | undefined) {
   const store = useMemo(createShareViewStore, [token])
   const state = useStore(store, (value) => value.state)
 
-  const lifecycle = useRef({
+  const lifecycleRef = useRef({
     generation: 0,
     failures: 0,
     password: undefined as string | undefined,
@@ -23,7 +23,7 @@ export function useShareView(token: string | undefined) {
       password?: string,
       refresh = false,
     ): Promise<ShareViewResult | undefined> => {
-      const session = lifecycle.current
+      const session = lifecycleRef.current
 
       if (session.pending) return session.pending
       if (!token) {
@@ -108,7 +108,7 @@ export function useShareView(token: string | undefined) {
   )
 
   useEffect(() => {
-    const session = lifecycle.current
+    const session = lifecycleRef.current
 
     session.generation += 1
     session.failures = 0
@@ -139,7 +139,7 @@ export function useShareView(token: string | undefined) {
 
       timer = setTimeout(
         check,
-        refreshDelay(store.getState().state, lifecycle.current.failures),
+        refreshDelay(store.getState().state, lifecycleRef.current.failures),
       )
     }
 

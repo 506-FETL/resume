@@ -62,16 +62,16 @@ function getSelectedLabel(
   version?: ResumeHistoryShareOption | null,
   source?: ShareVersionSource,
 ) {
-  if (value.kind === 'current') return '当前版本'
+  if (value.kind === 'current') return '随编辑更新'
   if (value.kind === 'deleted-history')
-    return `V${value.versionNo} · ${value.versionLabel}`
+    return `固定版本 · V${value.versionNo} · ${value.versionLabel}`
 
   if (version?.id === value.versionId)
-    return `V${version.version_no} · ${getVersionLabel(version)}`
+    return `固定版本 · V${version.version_no} · ${getVersionLabel(version)}`
   if (source?.kind === 'history' && source.versionId === value.versionId)
-    return `V${source.versionNo} · ${source.versionLabel}`
+    return `固定版本 · V${source.versionNo} · ${source.versionLabel}`
 
-  return '所选历史版本'
+  return '固定版本'
 }
 
 export default function VersionSelector({
@@ -103,7 +103,7 @@ export default function VersionSelector({
 
   const selectedLabel =
     value.kind === 'current' && freezeCurrent
-      ? '云端已保存的当前内容（生成后固定）'
+      ? '固定版本 · 最新云端内容'
       : getSelectedLabel(
           value,
           value.kind === 'history' && picked?.id === value.versionId
@@ -113,7 +113,10 @@ export default function VersionSelector({
         )
 
   const search = result.search.trim().toLocaleLowerCase()
-  const showCurrent = defaultFilter('当前版本 current', search) > 0
+  const currentLabel = freezeCurrent ? '固定版本 · 最新云端内容' : '随编辑更新'
+
+  const showCurrent =
+    !currentDisabled && defaultFilter(`${currentLabel} current`, search) > 0
 
   const showDeleted =
     value.kind === 'deleted-history' &&
@@ -158,7 +161,7 @@ export default function VersionSelector({
                   y: reduceMotion ? 0 : -4,
                   transition: {
                     duration: reduceMotion ? 0 : DURATION.fast,
-                    ease: EASE.in,
+                    ease: EASE.out,
                   },
                 }}
                 transition={{
@@ -182,7 +185,7 @@ export default function VersionSelector({
                   scale: reduceMotion ? 1 : 0.9,
                   transition: {
                     duration: reduceMotion ? 0 : DURATION.fast,
-                    ease: EASE.in,
+                    ease: EASE.out,
                   },
                 }}
                 transition={{
@@ -206,7 +209,7 @@ export default function VersionSelector({
         align='start'
         style={{
           animationDuration: `${(reduceMotion ? 0 : popoverOpen ? DURATION.base : DURATION.fast) * 1000}ms`,
-          animationTimingFunction: `cubic-bezier(${(popoverOpen ? EASE.out : EASE.in).join(',')})`,
+          animationTimingFunction: `cubic-bezier(${EASE.out.join(',')})`,
         }}
       >
         <Command shouldFilter={false}>
@@ -221,7 +224,7 @@ export default function VersionSelector({
             <CommandGroup heading='发布内容'>
               {showCurrent && (
                 <CommandItem
-                  value='当前版本 current'
+                  value={`${currentLabel} current`}
                   disabled={currentDisabled}
                   onSelect={() => {
                     onChange({ kind: 'current' })
@@ -230,9 +233,7 @@ export default function VersionSelector({
                 >
                   <Clock3 className='size-4' />
                   <div className='min-w-0 flex-1'>
-                    <p className='truncate'>
-                      {freezeCurrent ? '云端已保存的当前内容' : '当前版本'}
-                    </p>
+                    <p className='truncate'>{currentLabel}</p>
                     <p className='truncate text-xs text-muted-foreground'>
                       {freezeCurrent
                         ? '生成链接时固定，后续保存不会改变'
@@ -318,9 +319,7 @@ export default function VersionSelector({
               <OptionResults
                 result={result}
                 label='历史版本'
-                emptyMessage={
-                  search ? '没有匹配的版本' : '还没有冻结的历史版本'
-                }
+                emptyMessage={search ? '没有匹配的版本' : '还没有保存历史版本'}
                 showEmpty={!search || (!showCurrent && !showDeleted)}
               />
             )}

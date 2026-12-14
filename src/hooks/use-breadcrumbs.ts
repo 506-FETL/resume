@@ -42,7 +42,7 @@ export function useBreadcrumbs(): Breadcrumb[] {
       'reset-password': '重置密码',
     }
 
-    const result: Breadcrumb[] = [{ href: WORKSPACE_PATH, label: '首页' }]
+    const result: Breadcrumb[] = [{ href: WORKSPACE_PATH, label: '工作台' }]
 
     if (pathname.replace(/\/+$/, '') === WORKSPACE_PATH) return result
 

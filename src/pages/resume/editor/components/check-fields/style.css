@@ -29,7 +29,7 @@
 }
 
 .resume-check-fields
-  [data-feedback]
+  [data-feedback]:not(:has([aria-label='示例']))
   :is(
     input:not([type='hidden']),
     textarea,
@@ -38,4 +38,24 @@
     .simple-editor-wrapper
   ) {
   border-color: var(--field-check-color);
+}
+
+.resume-check-fields
+  [data-slot='form-label']:has([aria-label='示例']):not([data-error='true']) {
+  color: var(--foreground);
+}
+
+.resume-check-fields [data-slot='form-label'] [aria-label='示例'] {
+  color: var(--muted-foreground);
+  font-weight: 400;
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.resume-check-fields [data-slot='form-label'] [aria-label='示例'] svg {
+  display: none;
+}
+
+.resume-check-fields [data-slot='form-label'] [aria-label='示例']::after {
+  content: attr(aria-label);
 }

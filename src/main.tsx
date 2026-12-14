@@ -1,3 +1,4 @@
+import { startDiagnostics, record } from './lib/diagnostics'
 import { StrictMode } from 'react'
 import { preload } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -6,6 +7,8 @@ import { hasAuthCallback } from '@/lib/auth/recovery-callback'
 import { WORKSPACE_PATH } from '@/lib/workspace-path'
 import { describeRoute } from '@/routes/policy'
 import { selectWorkspaceVisit, preloadPage } from '@/routes/visit'
+
+startDiagnostics()
 
 const { pathname, search, hash } = window.location
 const route = describeRoute(pathname, search, hasAuthCallback)
@@ -68,5 +71,8 @@ async function loadPage() {
 
 loadPage().then(
   (page) => root.render(<StrictMode>{page}</StrictMode>),
-  () => root.render(<p role='alert'>页面未能加载，请刷新后重试。</p>),
+  () => {
+    record('startup', 'failed')
+    root.render(<p role='alert'>页面未能加载，请刷新后重试。</p>)
+  },
 )

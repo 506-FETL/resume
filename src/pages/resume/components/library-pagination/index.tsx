@@ -31,6 +31,8 @@ export function LibraryPagination({
 
   const loadLibraryPage = useResumeListStore((state) => state.loadLibraryPage)
 
+  if (pageCount === 1 && libraryPage === 1 && !searchCountError) return null
+
   return (
     <footer className='shrink-0 border-t bg-background pt-3 pb-[env(safe-area-inset-bottom)] [@media(max-height:500px)]:pt-1'>
       <nav

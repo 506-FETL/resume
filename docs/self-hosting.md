@@ -81,7 +81,13 @@ supabase secrets list
 supabase functions deploy resume-share
 supabase functions deploy resume-comments
 supabase functions deploy llm-proxy
+supabase functions deploy resume-import
+supabase functions deploy job-profile
+supabase functions deploy job-submissions
+supabase functions deploy experience-sources
 ```
+
+用 `supabase functions list` 核对七个业务函数。简历导入和职位描述解析使用 DeepSeek，可单独设置 `DEEPSEEK_API_KEY`，未设置时兼容上面的密钥。线上导入日限额可用 `RESUME_IMPORT_USER_DAILY_LIMIT`、`RESUME_IMPORT_GLOBAL_DAILY_LIMIT` 调整。本机读取不依赖在线识别。
 
 ### 4. 配置认证回调并验收
 
@@ -93,7 +99,7 @@ supabase functions deploy llm-proxy
 
 不要使用允许任意来源的通配符。密码恢复页要求有效恢复会话；PKCE 回调还需要发起流程的浏览器保有 verifier。普通登录状态不能直接通过恢复页改密码。
 
-部署后用普通用户验证登录、密码恢复、简历保存、分享访问、评论与 AI 请求，并检查跨用户数据隔离。仅函数返回 200 或未登录请求被拒绝，不足以确认完整业务可用。
+部署后用普通用户验证登录、密码恢复、简历保存、分享访问、评论与 AI 请求。再用测试材料分别完成勾选在线辅助识别后导入简历、解析职位描述、保存并重新打开投递材料、在职业档案中上传和读取资料，并检查跨用户数据隔离。仅函数返回 200 或未登录请求被拒绝，不足以确认完整业务可用。
 
 ## 可选运维任务
 
@@ -144,7 +150,7 @@ select private.invoke_backend_edge_job_v1('github-stars-refresh');
 
 ## 开发验证
 
-前端使用 `pnpm lint` 与 `pnpm build`。协作、AI、评论等专项脚本列在 [`package.json`](../package.json) 中，应按变更范围选择。
+Node.js 24 下执行 `pnpm check` 校验格式、类型、Vitest 和生产构建。开发时用 `pnpm test:watch`，覆盖率用 `pnpm test:coverage`。安装 Chromium 后执行 `pnpm test:e2e`。隔离服务、浏览器和 PostgreSQL 测试步骤见[测试说明](../tests/README.md)。
 
 数据库合约位于 [`supabase/tests/database`](../supabase/tests/database/)。在已安装 Supabase CLI 和容器运行环境的本机执行：
 

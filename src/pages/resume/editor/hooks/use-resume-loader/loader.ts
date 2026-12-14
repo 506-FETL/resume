@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow'
 import { createOwnerResumeLoader } from './owner'
 import type { LoadedDocumentIdentity } from './route'
 import { parseCollaborationRoute, getCollaborationLoadKey } from './route'
@@ -41,7 +42,13 @@ export function useResumeLoader() {
   const loadedDocumentIdentityRef = useRef<LoadedDocumentIdentity | null>(null)
 
   const { resumeId, setCurrentResume, clearCurrentResume } =
-    useCurrentResumeStore()
+    useCurrentResumeStore(
+      useShallow(({ resumeId, setCurrentResume, clearCurrentResume }) => ({
+        resumeId,
+        setCurrentResume,
+        clearCurrentResume,
+      })),
+    )
 
   const loadResumeData = useResumeStore((state) => state.loadResumeData)
   const currentUser = useUserStore((state) => state.currentUser)

@@ -43,6 +43,8 @@ const steps: GuideStep[] = [
 export default function AssistantGuide() {
   const enabled = useAssistantStore(
     (state) =>
+      !!state.previewResumeId &&
+      state.messages.length > 0 &&
       !state.initializing &&
       !state.loadingConversations &&
       !state.loadingMessages &&

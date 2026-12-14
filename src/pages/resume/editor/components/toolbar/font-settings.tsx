@@ -26,8 +26,6 @@ interface FontSettingsProps {
 }
 
 export function FontSettings({ isMobile, disabled }: FontSettingsProps) {
-  const { font, updateFont } = useResumeConfigStore()
-
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -54,56 +52,65 @@ export function FontSettings({ isMobile, disabled }: FontSettingsProps) {
         <div className='p-2 text-base font-medium md:text-sm'>字体设置</div>
         <Separator />
 
-        <div className='flex flex-col gap-4 p-3 md:gap-6 md:p-4'>
-          <div className='flex flex-col gap-2'>
-            <Label className='text-sm font-medium'>字体样式</Label>
-            <Select
-              value={font.fontFamily}
-              disabled={disabled}
-              onValueChange={(value) => {
-                const parsed = fontFamilyEnum.safeParse(value)
-
-                if (parsed.success) {
-                  updateFont({ fontFamily: parsed.data })
-                }
-              }}
-            >
-              <SelectTrigger className='h-10 w-full'>
-                <SelectValue placeholder='选择字体' />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {fontFamilyOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className='flex flex-col gap-2'>
-            <div className='flex items-center justify-between gap-4'>
-              <Label className='text-sm font-medium'>文字大小</Label>
-              <span className='text-sm font-semibold text-muted-foreground'>
-                {font.fontSize}
-                px
-              </span>
-            </div>
-            <Slider
-              aria-label='文字大小'
-              aria-valuetext={`${font.fontSize}px`}
-              value={[font.fontSize]}
-              min={10}
-              max={24}
-              step={1}
-              disabled={disabled}
-              onValueChange={([fontSize]) => updateFont({ fontSize })}
-            />
-          </div>
-        </div>
+        <FontFields disabled={disabled} />
       </PopoverContent>
     </Popover>
+  )
+}
+
+export function FontFields({ disabled }: { disabled: boolean }) {
+  const font = useResumeConfigStore((state) => state.font)
+  const updateFont = useResumeConfigStore((state) => state.updateFont)
+
+  return (
+    <div className='flex flex-col gap-4 p-3 md:gap-6 md:p-4'>
+      <div className='flex flex-col gap-2'>
+        <Label className='text-sm font-medium'>字体样式</Label>
+        <Select
+          value={font.fontFamily}
+          disabled={disabled}
+          onValueChange={(value) => {
+            const parsed = fontFamilyEnum.safeParse(value)
+
+            if (parsed.success) {
+              updateFont({ fontFamily: parsed.data })
+            }
+          }}
+        >
+          <SelectTrigger className='h-10 w-full'>
+            <SelectValue placeholder='选择字体' />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              {fontFamilyOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className='flex flex-col gap-2'>
+        <div className='flex items-center justify-between gap-4'>
+          <Label className='text-sm font-medium'>文字大小</Label>
+          <span className='text-sm font-semibold text-muted-foreground'>
+            {font.fontSize}
+            px
+          </span>
+        </div>
+        <Slider
+          aria-label='文字大小'
+          aria-valuetext={`${font.fontSize}px`}
+          value={[font.fontSize]}
+          min={10}
+          max={24}
+          step={1}
+          disabled={disabled}
+          onValueChange={([fontSize]) => updateFont({ fontSize })}
+        />
+      </div>
+    </div>
   )
 }

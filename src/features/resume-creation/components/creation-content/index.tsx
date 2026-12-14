@@ -16,7 +16,7 @@ import { CreationJob } from '../job-step'
 import { CreationProfile } from '../profile-step'
 import { useCreationFlow } from '../../hooks/use-creation-flow'
 import { useCreationDraftStore } from '../../store'
-import type { CreationStep } from '../../types'
+import type { CreationStep, CreationEntry, OnResumeCreated } from '../../types'
 
 const ImportPreview = createDeferredComponent(
   () => import('../import-preview'),
@@ -31,10 +31,12 @@ const TemplatePicker = createDeferredComponent(
 )
 
 interface CreationContentProps {
+  entry: CreationEntry
+  hasResumes: boolean
   isOpen: boolean
   setIsOpen: (open: boolean) => void
   online?: boolean
-  onCreated?: () => void
+  onCreated?: OnResumeCreated
   creating: boolean
   setCreating: Dispatch<SetStateAction<boolean>>
   panelHostRef: RefObject<HTMLDivElement | null>
@@ -45,6 +47,8 @@ interface CreationContentProps {
 
 export default function CreationContent({
   isOpen,
+  entry,
+  hasResumes,
   setIsOpen,
   online,
   onCreated,
@@ -69,6 +73,7 @@ export default function CreationContent({
 
   const flow = useCreationFlow({
     open: isOpen,
+    entry,
     online: isOnline,
     onCreated,
     onClose: () => setIsOpen(false),
@@ -76,9 +81,11 @@ export default function CreationContent({
     setCreating,
   })
 
-  const list = useResumeListStore()
-  const loadOptions = list.loadLibraryOptions
-  const auxiliaryRevision = list.libraryAuxiliaryRevision
+  const loadOptions = useResumeListStore((state) => state.loadLibraryOptions)
+
+  const auxiliaryRevision = useResumeListStore(
+    (state) => state.libraryAuxiliaryRevision,
+  )
 
   useEffect(() => {
     if (isOpen && step === 'job') loadOptions()
@@ -98,13 +105,13 @@ export default function CreationContent({
       : step === 'template'
         ? '选择模板'
         : step === 'details'
-          ? '填写简历信息'
+          ? '简历信息'
           : step === 'import'
             ? '导入旧简历'
             : step === 'profile'
-              ? '从哪里开始写'
+              ? '选择示例'
               : step === 'job'
-                ? '选择用于岗位定制的简历'
+                ? '选择要改写的简历'
                 : '创建简历'
 
   const draftReady = ready && loadedScope === flow.scope
@@ -156,20 +163,14 @@ export default function CreationContent({
           >
             {title}
           </h2>
-          <p
-            className={
-              step === 'profile' ? 'text-sm text-muted-foreground' : 'sr-only'
-            }
-          >
-            {step === 'profile'
-              ? '将填入对应示例，创建后可修改。'
-              : step === 'review'
-                ? '查看简历，选择模板或按需修改。'
-                : step === 'template'
-                  ? '选择简历排版。'
-                  : step === 'details'
-                    ? '填写简历名称和描述后创建，两项都可以留空。'
-                    : '选择创建简历的方式。'}
+          <p className='sr-only'>
+            {step === 'review'
+              ? '查看简历，选择模板或按需修改。'
+              : step === 'template'
+                ? '选择简历排版。'
+                : step === 'details'
+                  ? '填写简历名称和描述后创建，两项都可以留空。'
+                  : '选择创建简历的方式。'}
           </p>
         </div>
         {!draftReady ? (
@@ -186,13 +187,22 @@ export default function CreationContent({
               )}
             >
               {step === 'choose' && (
-                <CreationChoices go={go} headingRef={headingRef} />
+                <CreationChoices
+                  go={go}
+                  headingRef={headingRef}
+                  hasResumes={hasResumes}
+                  onBlank={() => {
+                    panelHostRef.current?.focus()
+                    flow.clearError()
+                    flow.prepareProfile('blank')
+                  }}
+                />
               )}
               {step === 'profile' && <CreationProfile />}
               {step === 'import' && (
                 <ImportSource
-                  onFile={flow.readFile}
-                  onParse={flow.parseText}
+                  online={isOnline}
+                  onImport={flow.importSource}
                   onCancel={flow.cancelRead}
                   stage={flow.importStage}
                 />
@@ -207,7 +217,7 @@ export default function CreationContent({
                 />
               )}
               {step === 'job' && (
-                <CreationJob go={go} onClose={() => setIsOpen(false)} />
+                <CreationJob onClose={() => setIsOpen(false)} />
               )}
             </div>
             {(flow.error || saveError) && (

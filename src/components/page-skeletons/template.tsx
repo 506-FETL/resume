@@ -39,9 +39,6 @@ export function TemplatePageSkeleton() {
                 <ChevronDown className='ml-auto size-3.5' />
               </Button>
             </h2>
-            <Button disabled variant='ghost' size='xs' className='px-1 text-xs'>
-              重置
-            </Button>
           </div>
           <div className='grid gap-3 border-t border-border/60 py-3 lg:gap-5 lg:py-4'>
             {[

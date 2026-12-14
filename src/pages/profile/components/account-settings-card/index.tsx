@@ -1,6 +1,5 @@
 import type { User } from '@supabase/supabase-js'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { UpdatePasswordDialog } from '@/components/update-password-dialog'
 import { formatRelativeTime } from '@/utils/date'
@@ -18,7 +17,7 @@ export function AccountSettingsCard({ user }: AccountSettingsCardProps) {
       </CardHeader>
       <CardContent className='px-0 flex flex-col gap-4'>
         <div className='flex items-center justify-between'>
-          <Label>修改密码</Label>
+          <span className='text-sm'>登录密码</span>
           <UpdatePasswordDialog />
         </div>
         <Separator />

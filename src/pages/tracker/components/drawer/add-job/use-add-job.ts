@@ -19,7 +19,7 @@ import { readCompanyMembers } from '@/features/tracker/company-reads'
 import { INITIAL_FORM_DATA } from './types'
 import { buildJobPayload, validateAddJobForm } from './utils'
 
-export function useAddJob() {
+export function useAddJob(inline = false) {
   const scope = getTrackerAccountScope()
 
   const { addDrawerOpen, closeAddDrawer, prependJob, referralSourceId } =
@@ -55,19 +55,20 @@ export function useAddJob() {
       setFormData({
         ...INITIAL_FORM_DATA,
         company: source.company,
+        companyConfirmed: true,
         tracker_company_id: source.tracker_company_id,
         referred_from_job_id: source.id,
       })
   }, [addDrawerOpen, referralSourceId])
 
   useEffect(() => {
-    if (!addDrawerOpen) {
+    if (!inline && !addDrawerOpen) {
       extractRef.current?.abort()
       setExtracting(false)
     }
 
     return () => extractRef.current?.abort()
-  }, [addDrawerOpen, scope])
+  }, [inline, addDrawerOpen, scope])
 
   const handleChange = (field: keyof AddJobFormData, value: string) => {
     fieldVersionsRef.current[field] = (fieldVersionsRef.current[field] ?? 0) + 1
@@ -110,7 +111,7 @@ export function useAddJob() {
         ] as const) {
           if (
             profile[field] &&
-            (field !== 'company' || current.tracker_company_id === null) &&
+            (field !== 'company' || !current.companyConfirmed) &&
             fieldVersionsRef.current[field] === versions[field]
           )
             next[field] = profile[field]
@@ -146,7 +147,11 @@ export function useAddJob() {
     setFormData((prev) => ({ ...prev, resume_id: resumeId }))
   }
 
-  const handleCompanyChange = (id: string | null, name: string) => {
+  const handleCompanyChange = (
+    id: string | null,
+    name: string,
+    confirmed: boolean,
+  ) => {
     fieldVersionsRef.current.company =
       (fieldVersionsRef.current.company ?? 0) + 1
 
@@ -154,6 +159,7 @@ export function useAddJob() {
       ...current,
       tracker_company_id: id,
       company: name,
+      companyConfirmed: confirmed,
     }))
   }
 
@@ -177,7 +183,7 @@ export function useAddJob() {
 
       prependJob(newJob, scope)
       closeAddDrawer()
-      toast.success('添加成功')
+      toast.success('已添加职位')
       resetForm()
 
       if (formData.status === 'applied') {
@@ -200,18 +206,9 @@ export function useAddJob() {
 
   const handleSubmit = async () => {
     if (!validateAddJobForm(formData)) {
-      const missingField = (['position', 'company'] as const).find(
-        (field) => !formData[field].trim(),
-      )
+      const field = formData.position.trim() ? 'company' : 'position'
 
-      if (missingField)
-        document
-          .getElementById(
-            missingField === 'company' && formData.tracker_company_id === null
-              ? 'company-new'
-              : missingField,
-          )
-          ?.focus()
+      document.getElementById(field)?.focus()
 
       return
     }

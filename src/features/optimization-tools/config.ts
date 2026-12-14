@@ -17,8 +17,8 @@ export const TOOL_DEFINITIONS: ToolVisualDefinition[] = [
   },
   {
     key: 'formatter',
-    title: '一键格式化',
-    description: '批量应用检测建议，直接修改当前简历。',
+    title: '批量应用建议',
+    description: '核对即将修改的字段。',
     icon: RefreshCcw,
     iconClassName:
       'bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
@@ -33,8 +33,8 @@ export const TOOL_DEFINITIONS: ToolVisualDefinition[] = [
   },
   {
     key: 'benchmark',
-    title: '行业基准对比',
-    description: '按岗位方向对比简历内容指标。',
+    title: '岗位内容参考',
+    description: '对照岗位预设值检查简历。',
     icon: Settings2,
     iconClassName:
       'bg-rose-500/10 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',

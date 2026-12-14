@@ -57,9 +57,7 @@ export default function RepairChecklist() {
             <OptimizeChecklistSkeleton />
           ) : fixList.length === 0 ? (
             <p className='text-sm leading-6 text-muted-foreground'>
-              {hasReport
-                ? '本次检测没有待处理建议。'
-                : '检测后可在这里记录处理进度。'}
+              本次检测没有待处理建议。
             </p>
           ) : (
             <Collapsible

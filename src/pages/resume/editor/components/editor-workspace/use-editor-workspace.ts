@@ -3,7 +3,6 @@ import type { ORDERType } from '@/lib/schema'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useTheme } from '@/components/theme-provider'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useCollaborationStore } from '@/lib/collaboration'
 import useResumeStore from '@/store/resume/form'
@@ -23,7 +22,6 @@ export function useEditorWorkspace(loading: boolean) {
   const isMobile = useIsMobile()
   const reduceMotion = useReducedMotion()
   const [open, setOpen] = useState(false)
-  const [sortDialogOpen, setSortDialogOpen] = useState(false)
   const [commentsOpen, setCommentsOpen] = useState(false)
   const restoreEditPanelRef = useRef(false)
   const restoreEditFocusRef = useRef(false)
@@ -36,8 +34,6 @@ export function useEditorWorkspace(loading: boolean) {
     panelOpen: boolean
     scrollTop: number
   } | null>(null)
-
-  const { theme } = useTheme()
 
   const {
     documentRef,
@@ -88,9 +84,6 @@ export function useEditorWorkspace(loading: boolean) {
   const updateOrder = useResumeStore((state) => state.updateOrder)
   const toggleVisibility = useResumeStore((state) => state.toggleVisibility)
   const visibilityState = useResumeStore((state) => state.visibility)
-
-  const fill = theme === 'dark' ? '#0c0a09' : '#fafaf9'
-  const stroke = theme === 'dark' ? '#3d3b3b' : '#e7e5e4'
 
   // 桌面编辑面板开关 + 左导航自动让位（桌面恒为右侧常驻侧栏）
   const { open: panelOpen, setOpen: setPanelOpen } = useEditPanel()
@@ -231,10 +224,6 @@ export function useEditorWorkspace(loading: boolean) {
     ],
   )
 
-  const handleOpenSortDialog = useCallback(() => {
-    setSortDialogOpen(true)
-  }, [])
-
   const editRequest = usePreparationUiStore((state) => state.editRequest)
   const checkRequest = useResumeCheckStore((state) => state.requestVersion)
   const checkTab = useResumeCheckStore((state) => state.tab)
@@ -344,12 +333,8 @@ export function useEditorWorkspace(loading: boolean) {
   ])
 
   return {
-    isMobile,
     reduceMotion,
-    checkTab,
     open,
-    sortDialogOpen,
-    setSortDialogOpen,
     commentsOpen,
     setCommentsOpen,
     focusEditPanelRef,
@@ -373,8 +358,6 @@ export function useEditorWorkspace(loading: boolean) {
     updateOrder,
     toggleVisibility,
     visibilityState,
-    fill,
-    stroke,
     panelOpen,
     setPanelOpen,
     closeEditPanel,
@@ -385,6 +368,5 @@ export function useEditorWorkspace(loading: boolean) {
     useSidebarMode,
     handleActivateWithScroll,
     handleCommentSourceChange,
-    handleOpenSortDialog,
   }
 }

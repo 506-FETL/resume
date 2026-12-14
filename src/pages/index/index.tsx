@@ -1,6 +1,5 @@
-import type { MouseEvent } from 'react'
 import type { Resume } from './types'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AnimatedContent from '@/components/motion/animated-content'
 import { PageLayout } from '@/components/layout/page-layout'
@@ -9,6 +8,8 @@ import { RecentResumesSkeleton } from '@/features/dashboard/skeleton'
 import { DashboardPageSkeleton } from '@/components/page-skeletons/dashboard'
 import useUserStore from '@/store/user'
 import CreateResumeCard from '@/features/resume-creation'
+import { StorageNote } from '@/features/resume-creation/components/storage-note'
+import { useCreationDialog } from '@/features/resume-creation/hooks/use-creation-dialog'
 import RecentResumeCard from './components/recent-resume-card'
 import Entry from './components/entry'
 import Header from './components/header'
@@ -39,13 +40,7 @@ export default function DashboardPage() {
   const user = useUserStore((state) => state.currentUser)
   const authStatus = useUserStore((state) => state.authStatus)
   const navigate = useNavigate()
-  const [createOpen, setCreateOpen] = useState(false)
-  const createTriggerRef = useRef<HTMLElement | null>(null)
-
-  function openCreate(event: MouseEvent<HTMLButtonElement>) {
-    createTriggerRef.current = event.currentTarget
-    setCreateOpen(true)
-  }
+  const { openCreate, dialogProps } = useCreationDialog()
 
   const retrySource = useIndexStore((s) => s.retrySource)
   const accountId = useIndexStore((s) => s.accountId)
@@ -90,16 +85,18 @@ export default function DashboardPage() {
   const extras = useDashboardExtras(resources)
   const timeline = useDashboardTimeline(resources)
 
+  const resumesReady =
+    accountMatches &&
+    cloudState.hasLoaded &&
+    localState.hasLoaded &&
+    !cloudState.loading &&
+    !localState.loading &&
+    !resumeError
+
   const mode = useDashboardMode({
     accountMatches,
     resumeCount,
-    resumesConfirmedEmpty:
-      accountMatches &&
-      cloudState.hasLoaded &&
-      localState.hasLoaded &&
-      !cloudState.loading &&
-      !localState.loading &&
-      !resumeError,
+    resumesConfirmedEmpty: resumesReady,
     jobsCount: resources.jobs.data.total,
     jobsConfirmedEmpty:
       resources.jobs.hasLoaded &&
@@ -107,13 +104,7 @@ export default function DashboardPage() {
       !resources.jobs.error,
   })
 
-  const isGettingStarted = mode === 'guest' || mode === 'onboarding'
-
-  const showRecentResumes =
-    !isGettingStarted ||
-    recentResumes.length > 0 ||
-    resumesLoading ||
-    Boolean(resumeError)
+  const firstResume = resumesReady && resumeCount === 0
 
   useEffect(() => {
     // 恢复链接等待会话门禁通过后，才从实际首页启动读取。
@@ -124,13 +115,9 @@ export default function DashboardPage() {
   return (
     <PageLayout>
       <div className='relative flex min-w-0 flex-col gap-(--page-section-gap)'>
-        <div>
-          <Header onCreate={openCreate} createDisabled={mode === 'pending'} />
-        </div>
-
         <AnimatedContent
           key={user?.id ?? 'guest'}
-          animationKey={mode}
+          animationKey={firstResume ? 'start' : mode}
           mode='popLayout'
         >
           <div className='flex min-w-0 flex-col gap-(--page-section-gap)'>
@@ -138,34 +125,17 @@ export default function DashboardPage() {
               <DashboardPageSkeleton contentOnly />
             ) : (
               <>
-                <ImportDraftNotice onResume={openCreate} />
-                {isGettingStarted && (
+                {firstResume ? (
                   <GettingStarted
                     isAuthenticated={isOnline}
-                    hasResume={recentResumes.length > 0}
                     onCreate={openCreate}
                   />
-                )}
-                {showRecentResumes && (
+                ) : (
                   <section
                     className='flex flex-col gap-3'
-                    aria-labelledby='recent-resumes-title'
+                    aria-label='最近简历'
                   >
-                    <div className='flex items-center justify-between gap-3'>
-                      <h2
-                        id='recent-resumes-title'
-                        className='text-base font-semibold'
-                      >
-                        最近简历
-                      </h2>
-                      <Button
-                        variant='ghost'
-                        size='sm'
-                        onClick={() => navigate('/resume')}
-                      >
-                        查看全部
-                      </Button>
-                    </div>
+                    <Header onCreate={openCreate} />
                     <div className='relative'>
                       <AnimatedContent
                         mode='popLayout'
@@ -181,9 +151,7 @@ export default function DashboardPage() {
                           <RecentResumesSkeleton />
                         ) : recentResumes.length === 0 ? (
                           <p className='rounded-lg border p-4 text-sm text-muted-foreground'>
-                            {resumeError
-                              ? '暂时无法加载简历'
-                              : '还没有简历，点击“创建简历”开始填写。'}
+                            暂时无法加载简历
                           </p>
                         ) : (
                           <div className='grid gap-3 md:grid-cols-2'>
@@ -197,6 +165,16 @@ export default function DashboardPage() {
                         )}
                       </AnimatedContent>
                     </div>
+                    {recentResumes.length > 0 && (
+                      <Button
+                        variant='ghost'
+                        size='sm'
+                        className='self-end'
+                        onClick={() => navigate('/resume')}
+                      >
+                        查看全部简历
+                      </Button>
+                    )}
                     {accountMatches && cloudState.error && (
                       <ResourceError
                         label='云端简历'
@@ -213,6 +191,12 @@ export default function DashboardPage() {
                     )}
                   </section>
                 )}
+                {!isOnline && recentResumes.length > 0 && (
+                  <StorageNote online={false} hasResume />
+                )}
+                <ImportDraftNotice
+                  onResume={(event) => openCreate(event, 'resume')}
+                />
                 {mode === 'workspace' && (
                   <>
                     <div>
@@ -299,7 +283,6 @@ export default function DashboardPage() {
                           (resources.versions.error &&
                             !resources.versions.hasLoaded),
                         )}
-                        onCreate={openCreate}
                         events={timeline.events}
                         timelineLoading={timeline.loading}
                         resumeCount={
@@ -317,10 +300,11 @@ export default function DashboardPage() {
         </AnimatedContent>
       </div>
       <CreateResumeCard
-        returnFocusRef={createTriggerRef}
+        {...dialogProps}
+        hasResumes={recentResumes.some(
+          (item) => item.derived_status !== 'generating',
+        )}
         hideTrigger
-        open={createOpen}
-        onOpenChange={setCreateOpen}
         online={isOnline}
       />
     </PageLayout>

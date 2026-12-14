@@ -2,26 +2,13 @@ import { LoadingRegion } from '@/components/loading-skeleton'
 import { Skeleton } from '@/components/ui/skeleton'
 
 const gridFields = {
-  basics: [
-    '您的姓名',
-    '性别',
-    '出生年月',
-    '工作年限',
-    '联系方式',
-    '联系邮箱',
-    '婚姻状况',
-    '身高(cm)',
-    '体重(kg)',
-    '民族',
-    '籍贯',
-    '政治面貌',
-  ],
+  basics: ['姓名', '电话', '邮箱'],
   job_intent: ['期望岗位', '意向城市', '期望薪资 (K/月)', '到岗时间'],
   application_info: ['报考院校', '报考专业'],
 }
 
 const fieldColumns = {
-  basics: '@lg/panel:grid-cols-2 @3xl/panel:grid-cols-3 @5xl/panel:grid-cols-4',
+  basics: '@3xl/panel:grid-cols-3',
   job_intent: '@lg/panel:grid-cols-2 @5xl/panel:grid-cols-4',
   application_info: '@lg/panel:grid-cols-2',
 }
@@ -50,39 +37,20 @@ export function GridFormSkeleton({
 }) {
   return (
     <LoadingRegion label={`正在加载${label}`}>
-      {section === 'basics' && (
-        <div className='mb-6 flex items-start gap-4'>
-          <Skeleton className='h-24 w-18 shrink-0' />
-          <div className='min-w-0 space-y-2'>
-            <p className='text-sm font-medium'>简历照片</p>
-            <Skeleton className='h-4 w-52 max-w-full' />
-            <Skeleton className='h-8 w-22' />
-          </div>
-        </div>
-      )}
       <div
         className={`grid grid-cols-1 items-start gap-4 ${fieldColumns[section]}`}
       >
         {gridFields[section].map((name) => (
-          <FieldSlot
-            key={name}
-            label={name}
-            compact={[
-              '性别',
-              '工作年限',
-              '婚姻状况',
-              '身高(cm)',
-              '体重(kg)',
-              '政治面貌',
-              '到岗时间',
-            ].includes(name)}
-          />
+          <FieldSlot key={name} label={name} compact={name === '到岗时间'} />
         ))}
       </div>
       {section === 'basics' && (
-        <div className='mt-6 border-t pt-6'>
-          <Skeleton className='mb-6 size-9 md:h-8 md:w-28' />
-        </div>
+        <>
+          <Skeleton className='mt-4 h-8 w-24' />
+          <div className='mt-4 border-t pt-2'>
+            <Skeleton className='h-9 w-28' />
+          </div>
+        </>
       )}
     </LoadingRegion>
   )

@@ -6,10 +6,7 @@ import { PreferencesCard } from '@/features/profile/preferences-card'
 export function ProfilePageSkeleton() {
   return (
     <PageLayout aria-label='正在加载个人信息' aria-busy='true'>
-      <PageHeader
-        title='个人信息'
-        description='管理个人资料、账户安全与使用偏好。'
-      />
+      <PageHeader title='个人信息' />
       <div className='flex flex-col gap-5 border-b pb-6'>
         <h2 className='text-base font-semibold'>个人资料</h2>
         <div className='flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6'>
@@ -35,7 +32,7 @@ export function ProfilePageSkeleton() {
         <h2 className='text-base font-semibold'>账户设置</h2>
         <div className='space-y-4'>
           <div className='flex items-center justify-between gap-4'>
-            <span className='text-sm font-medium'>修改密码</span>
+            <span className='text-sm font-medium'>登录密码</span>
             <Skeleton className='h-9 w-24' />
           </div>
           <Separator />

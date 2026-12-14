@@ -124,26 +124,6 @@ export function buildBatchOptimizationResult(
     })
   })
 
-  const summary = !findings
-    ? ['请先运行简历检测。']
-    : totalIssueCount === 0
-      ? ['未发现待处理问题。']
-      : pendingIssueCount === 0
-        ? ['自动修复建议已全部处理。']
-        : [
-            `${pendingIssueCount} 个问题待处理，共 ${pendingSuggestionCount} 条建议。`,
-            `本次可应用 ${autoApplicableSuggestionCount} 条建议，预计解决 ${autoApplicableIssueCount} 个问题。`,
-            requiresInputSuggestionCount > 0
-              ? `${requiresInputSuggestionCount} 条建议需补充真实信息。`
-              : '',
-            conflictedSuggestionCount > 0
-              ? `${conflictedSuggestionCount} 条建议与高优先级建议修改了同一字段，暂不应用。`
-              : requiresInputSuggestionCount > 0
-                ? '补充信息后可继续批量应用。'
-                : '待处理建议均可批量应用。',
-            fixedIssueCount > 0 ? `此前已修复 ${fixedIssueCount} 个问题。` : '',
-          ].filter(Boolean)
-
   return {
     appliedSuggestionIds,
     autoApplicableIssueCount,
@@ -155,7 +135,6 @@ export function buildBatchOptimizationResult(
     pendingSuggestionCount,
     requiresInputSuggestionCount,
     suggestionsToApply,
-    summary,
     totalIssueCount,
   }
 }

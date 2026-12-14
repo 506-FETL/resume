@@ -1,0 +1,17 @@
+{
+  "extends": "../tsconfig.app.json",
+  "compilerOptions": {
+    "types": ["node", "vite/client"],
+    "allowJs": true,
+    "checkJs": true
+  },
+  "include": [
+    "./*.config.ts",
+    "./smoke/**/*",
+    "./browser/**/*",
+    "./database/**/*",
+    "./unit/**/*",
+    "./setup.ts",
+    "../src/*.d.ts"
+  ]
+}

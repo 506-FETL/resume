@@ -14,7 +14,7 @@ interface UseScrollSyncOptions {
 }
 
 interface UseScrollSyncResult {
-  isAnimatingRemoteScroll: RefObject<boolean>
+  isAnimatingRemoteScrollRef: RefObject<boolean>
   suppressScrollSync: (durationMs?: number) => void
   animateRemoteScrollTo: (target: ScrollTarget, position: number) => void
   cancelRemoteScrollAnimation: () => void
@@ -28,7 +28,7 @@ export function useScrollSync({
   broadcastUIAction,
 }: UseScrollSyncOptions): UseScrollSyncResult {
   const reduced = useReducedMotion()
-  const isAnimatingRemoteScroll = useRef(false)
+  const isAnimatingRemoteScrollRef = useRef(false)
   const suppressScrollSyncUntilRef = useRef(0)
   const remoteScrollAnimationFrameRef = useRef<number | null>(null)
 
@@ -122,7 +122,7 @@ export function useScrollSync({
     }
 
     remoteScrollTargetRef.current = null
-    isAnimatingRemoteScroll.current = false
+    isAnimatingRemoteScrollRef.current = false
   }, [])
 
   const stepRemoteScroll = useCallback(() => {
@@ -182,7 +182,7 @@ export function useScrollSync({
       }
 
       remoteScrollTargetRef.current = { target, position }
-      isAnimatingRemoteScroll.current = true
+      isAnimatingRemoteScrollRef.current = true
 
       if (remoteScrollAnimationFrameRef.current !== null) return
 
@@ -211,7 +211,7 @@ export function useScrollSync({
     (target: ScrollTarget) => {
       if (
         isApplyingRemote.current ||
-        isAnimatingRemoteScroll.current ||
+        isAnimatingRemoteScrollRef.current ||
         shouldIgnoreScrollSync()
       )
         return
@@ -268,7 +268,7 @@ export function useScrollSync({
   }, [cancelRemoteScrollAnimation])
 
   return {
-    isAnimatingRemoteScroll,
+    isAnimatingRemoteScrollRef,
     suppressScrollSync,
     animateRemoteScrollTo,
     cancelRemoteScrollAnimation,

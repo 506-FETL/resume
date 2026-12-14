@@ -130,16 +130,17 @@ export default function TemplateFilters() {
               </Button>
             </CollapsibleTrigger>
           </h2>
-          <Button
-            variant='ghost'
-            size='xs'
-            disabled={!styleFilter && !layoutFilter}
-            onClick={resetFilters}
-            className='px-1 text-xs text-muted-foreground motion-reduce:transform-none'
-            style={transitionStyle}
-          >
-            重置
-          </Button>
+          {(styleFilter || layoutFilter) && (
+            <Button
+              variant='ghost'
+              size='xs'
+              onClick={resetFilters}
+              className='px-1 text-xs text-muted-foreground motion-reduce:transform-none'
+              style={transitionStyle}
+            >
+              重置
+            </Button>
+          )}
         </div>
         <CollapsibleContent
           inert={!open}

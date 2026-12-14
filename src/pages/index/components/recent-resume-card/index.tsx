@@ -1,37 +1,16 @@
-import {
-  ArrowUpRight,
-  Cloud,
-  FileCheck2,
-  GitBranch,
-  HardDrive,
-} from 'lucide-react'
+import { ArrowUpRight, FileCheck2, GitBranch } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { cn } from '@/lib/utils'
 import useUserStore from '@/store/user'
 import useCurrentResumeStore from '@/store/resume/current'
-import {
-  RESUME_BADGE_COLORS,
-  RESUME_CARD_APPEARANCE,
-} from '@/features/resume-preview/badge'
+import { RESUME_BADGE_COLORS } from '@/features/resume-preview/badge'
 import type { Resume } from '../../types'
 import ResumeThumbnail from './resume-thumbnail'
 
 export default function RecentResumeCard({ resume }: { resume: Resume }) {
   const navigate = useNavigate()
   const accountId = useUserStore((state) => state.currentUser?.id ?? null)
-
-  const tone = resume.parent_resume_id
-    ? 'variant'
-    : resume.isOffline
-      ? 'local'
-      : 'cloud'
-
-  const appearance = RESUME_CARD_APPEARANCE[tone]
-
-  const Icon =
-    tone === 'variant' ? GitBranch : resume.isOffline ? HardDrive : Cloud
 
   const updatedAt = resume.updated_at || resume.created_at
 
@@ -57,22 +36,20 @@ export default function RecentResumeCard({ resume }: { resume: Resume }) {
       </div>
       <div className='flex min-w-0 flex-col gap-3 p-3 sm:p-4'>
         <div className='min-w-0'>
-          <Badge
-            variant='outline'
-            className={cn('mb-1.5', RESUME_BADGE_COLORS[tone])}
-          >
-            <Icon className='size-3' />
-            {appearance.label}
-          </Badge>
-          <h3 className='line-clamp-2 text-base leading-6 font-semibold break-words'>
+          {resume.parent_resume_id && (
+            <Badge variant='outline' className={RESUME_BADGE_COLORS.variant}>
+              <GitBranch aria-hidden />
+              岗位版本
+            </Badge>
+          )}
+          <h3 className='line-clamp-2 text-base leading-6 font-semibold [overflow-wrap:anywhere] sm:text-lg'>
             {resume.display_name || '未命名简历'}
           </h3>
           <p className='mt-1 text-xs text-muted-foreground'>
-            {tone === 'variant' &&
-              `${resume.isOffline ? '本地' : '云端'}保存 · `}
+            {resume.isOffline ? '本地' : '云端'} ·{' '}
             {updatedAt ? (
               <time dateTime={updatedAt}>
-                {new Date(updatedAt).toLocaleDateString('zh-CN')} 更新
+                {new Date(updatedAt).toLocaleDateString('zh-CN')} 编辑
               </time>
             ) : (
               '更新时间未知'

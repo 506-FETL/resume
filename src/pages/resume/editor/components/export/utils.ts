@@ -6,7 +6,7 @@ export const CHECK_KIND_LABELS: Record<ResumeCheckIssue['kind'], string> = {
   date: '日期',
   term: '技术名称',
   spelling: '文字',
-  example: '示例残留',
+  example: '示例内容',
   layout: '排版',
 }
 

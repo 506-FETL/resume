@@ -16,22 +16,22 @@ export function useTabDrawerBroadcast({
   isApplyingRemote,
   broadcastUIAction,
 }: UseTabDrawerBroadcastOptions) {
-  const previousDrawerOpen = useRef(drawerOpen)
+  const previousDrawerOpenRef = useRef(drawerOpen)
 
   useEffect(() => {
-    if (previousDrawerOpen.current !== drawerOpen) {
-      previousDrawerOpen.current = drawerOpen
+    if (previousDrawerOpenRef.current !== drawerOpen) {
+      previousDrawerOpenRef.current = drawerOpen
 
       if (!isApplyingRemote.current)
         broadcastUIAction({ kind: 'drawer-toggle', open: drawerOpen })
     }
   }, [drawerOpen, broadcastUIAction, isApplyingRemote])
 
-  const previousActiveTab = useRef(activeTabId)
+  const previousActiveTabRef = useRef(activeTabId)
 
   useEffect(() => {
-    if (previousActiveTab.current !== activeTabId) {
-      previousActiveTab.current = activeTabId
+    if (previousActiveTabRef.current !== activeTabId) {
+      previousActiveTabRef.current = activeTabId
 
       if (!isApplyingRemote.current)
         broadcastUIAction({ kind: 'tab-switch', tabId: activeTabId })

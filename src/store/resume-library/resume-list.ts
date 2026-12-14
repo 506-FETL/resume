@@ -141,15 +141,20 @@ export function createResumeListSlice(
       }
 
       const deletePromise = (async () => {
-        const remove = isOffline
-          ? (await import('@/lib/offline-resume-manager/mutations'))
-              .deleteOfflineResume
-          : (await import('@/lib/supabase/resume/form')).deleteResume
+        const offline = isOffline
+          ? await import('@/lib/offline-resume-manager/mutations')
+          : null
+
+        const online = !isOffline
+          ? await import('@/lib/supabase/resume/form')
+          : null
 
         if (generation !== get().libraryGeneration)
           throw new Error('登录状态已改变')
 
-        await remove(id)
+        const removed = await offline?.deleteOfflineResume(id)
+
+        if (online) await online.deleteResume(id)
 
         if (generation !== get().libraryGeneration) return
 
@@ -162,11 +167,36 @@ export function createResumeListSlice(
 
         clearDeletedCurrentResume(id)
         await get().invalidateLibrary()
+
+        if (offline && removed && generation === get().libraryGeneration)
+          return async () => {
+            if (generation !== get().libraryGeneration)
+              throw new Error('登录状态已改变')
+
+            await offline.undoOfflineDeletion(removed)
+            await get().invalidateLibrary()
+          }
       })()
 
       toast.promise(deletePromise, {
         loading: '正在删除简历...',
-        success: '简历已删除',
+        success: (undo) =>
+          undo
+            ? {
+                message: '本地简历已删除',
+                duration: 10000,
+                action: {
+                  label: '撤销删除',
+                  onClick: () => {
+                    toast.promise(undo(), {
+                      loading: '正在恢复',
+                      success: '已恢复本地简历',
+                      error: '恢复失败，请在原账户重试',
+                    })
+                  },
+                },
+              }
+            : { message: '简历已删除' },
         error: () => {
           if (!isOffline && generation === get().libraryGeneration) {
             set((state) => {

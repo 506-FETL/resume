@@ -26,7 +26,7 @@ export function VariantLineageButton({
   reviewActive?: boolean
 }) {
   const isMobile = useIsMobile()
-  const { resumeId } = useCurrentResumeStore()
+  const resumeId = useCurrentResumeStore((state) => state.resumeId)
 
   const parentId = useResumeStore((state) =>
     state.currentResumeId === resumeId ? state.documentParentResumeId : null,
@@ -36,7 +36,10 @@ export function VariantLineageButton({
   const [treeOpen, setTreeOpen] = useState(false)
   const navigate = useNavigate()
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const { setCurrentResume } = useCurrentResumeStore()
+
+  const setCurrentResume = useCurrentResumeStore(
+    (state) => state.setCurrentResume,
+  )
 
   const lineageId = !reviewActive && parentId ? resumeId : null
 

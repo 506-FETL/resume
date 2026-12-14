@@ -8,10 +8,19 @@ import type {
 
 export type { ShareManagementStatus as ShareStatusFilter } from '@/lib/supabase/resume/share/management'
 
+export function formatSharedContacts({
+  showPhone,
+  showEmail,
+}: Pick<ResumeShareRecord, 'showPhone' | 'showEmail'>) {
+  if (showPhone) return showEmail ? '显示手机号和邮箱' : '仅显示手机号'
+
+  return showEmail ? '仅显示邮箱' : '隐藏手机号和邮箱'
+}
+
 export function formatShareVersionSource(source: ShareVersionSource) {
   return source.kind === 'current'
-    ? '当前版本'
-    : `V${source.versionNo} · ${source.versionLabel}`
+    ? '随编辑更新'
+    : `固定版本 · V${source.versionNo} · ${source.versionLabel}`
 }
 
 export function toVersionDialogSelection(

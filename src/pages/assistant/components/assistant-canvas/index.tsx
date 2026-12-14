@@ -168,7 +168,7 @@ function CanvasInner() {
           {model.touchedBoard && <BoardSnapshot model={model} />}
         </CanvasPanel>
         <CanvasPanel value='version' {...panelProps}>
-          {model.touchedVersion && <VersionTimeline model={model} />}
+          {model.touchedVersion && <VersionTimeline />}
         </CanvasPanel>
         <CanvasPanel value='changes' {...panelProps}>
           {model.hasWrites && <ChangeLog model={model} />}

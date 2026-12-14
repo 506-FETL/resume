@@ -3,7 +3,6 @@ import { DialogClose } from '@radix-ui/react-dialog'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import AnimatedContent from '@/components/motion/animated-content'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ContentSkeleton } from '@/components/loading-skeleton'
@@ -210,28 +209,12 @@ function AdvancedTools() {
   return (
     <>
       <section className='min-w-0 border-t pt-6'>
-        <header className='pb-4'>
-          <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
-            <div className='flex min-w-0 flex-wrap items-center gap-2'>
-              <h2 className='text-lg font-semibold tracking-tight'>简历工具</h2>
-            </div>
-
-            <div className='flex shrink-0 flex-wrap items-center gap-2'>
-              <Badge
-                className={
-                  hasSelectedResume
-                    ? 'rounded-full border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                    : 'rounded-full border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                }
-              >
-                {hasSelectedResume ? '已选择简历' : '请先选择简历'}
-              </Badge>
-            </div>
-          </div>
-        </header>
+        <h2 className='pb-4 text-lg font-semibold tracking-tight'>简历工具</h2>
 
         <div className='grid min-w-0 grid-cols-1 gap-x-8 sm:grid-cols-2'>
-          {TOOL_DEFINITIONS.map((tool) => (
+          {TOOL_DEFINITIONS.filter(
+            (tool) => tool.key !== 'formatter' || currentAtsConfig,
+          ).map((tool) => (
             <ToolCard
               key={tool.key}
               disabled={!hasSelectedResume}

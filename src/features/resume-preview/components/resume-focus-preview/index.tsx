@@ -120,6 +120,8 @@ export function PreviewContent({
               height: paper.height,
               transform: `scale(${width / paper.width})`,
             }}
+            // 来源是预览引擎已渲染纸页的 DOM 快照，不能传入外部 HTML。
+            // eslint-disable-next-line @eslint-react/dom/no-dangerously-set-innerhtml
             dangerouslySetInnerHTML={{ __html: paper.html }}
           />
         </motion.div>

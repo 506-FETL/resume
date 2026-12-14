@@ -1,9 +1,10 @@
-import type { ReactNode, RefObject } from 'react'
-import type { ORDERType } from '@/lib/schema'
+import type { ReactElement, ReactNode, RefObject } from 'react'
+import type { ORDERType, VisibilityItemsType } from '@/lib/schema'
 import { GripVertical } from 'lucide-react'
 import { Reorder, useDragControls } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { useEffect, useRef } from 'react'
+import { useRef, useState } from 'react'
+import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 import {
   Drawer,
@@ -12,6 +13,7 @@ import {
   DrawerFooter,
   DrawerHeader,
   DrawerTitle,
+  DrawerTrigger,
 } from '@/components/ui/drawer'
 import {
   autoScrollAtEdge,
@@ -21,9 +23,10 @@ import {
 import { ITEMS } from '../../const'
 
 interface MobileSortDrawerProps {
-  open: boolean
+  trigger: ReactElement
+  visibilityState: Record<string, boolean>
   order: ORDERType[]
-  onOpenChange: (open: boolean) => void
+  onToggleVisibility: (id: VisibilityItemsType) => void
   onConfirm: (order: ORDERType[]) => void
 }
 
@@ -32,6 +35,8 @@ function MobileSortItem({
   label,
   icon,
   scrollRef,
+  visible,
+  onVisibleChange,
   onDragStart,
   onDragEnd,
   onKeyboardMove,
@@ -39,6 +44,8 @@ function MobileSortItem({
   id: ORDERType
   label: string
   icon: ReactNode
+  visible: boolean
+  onVisibleChange: (next: boolean) => void
   scrollRef: RefObject<HTMLUListElement | null>
   onDragStart: () => void
   onDragEnd: () => void
@@ -70,7 +77,7 @@ function MobileSortItem({
       onDrag={(_event, info) => {
         autoScrollAtEdge(scrollRef.current, info.point, 'y')
       }}
-      className='relative flex select-none items-center gap-2 rounded-md border bg-background px-2 py-2'
+      className='relative flex select-none items-center gap-2 rounded-md bg-background px-2 py-1.5'
     >
       <span
         role='button'
@@ -89,21 +96,28 @@ function MobileSortItem({
       >
         <GripVertical className='size-4' />
       </span>
-      <span className='text-foreground/80'>{icon}</span>
-      <span className='min-w-0 truncate text-sm'>{label}</span>
+      <span className='text-muted-foreground [&_svg]:size-4'>{icon}</span>
+      <span className='min-w-0 flex-1 truncate text-sm'>{label}</span>
+      <Switch
+        checked={visible}
+        aria-label={`${label}栏目可见`}
+        onCheckedChange={onVisibleChange}
+      />
     </Reorder.Item>
   )
 }
 
 export function MobileSortDrawer({
-  open,
+  trigger,
   order,
-  onOpenChange,
+  visibilityState,
+  onToggleVisibility,
   onConfirm,
 }: MobileSortDrawerProps) {
   const initialDraft = order.filter((id) => id !== 'basics')
   const listRef = useRef<HTMLUListElement | null>(null)
-  const wasOpenRef = useRef(false)
+  const [open, setOpen] = useState(false)
+  const [changed, setChanged] = useState<Record<string, boolean>>({})
 
   const { draft, setDraft, startDragging, finishDragging, moveByKeyboard } =
     useMotionReorder({
@@ -114,15 +128,24 @@ export function MobileSortDrawer({
       syncValuesWhileIdle: false,
     })
 
-  useEffect(() => {
-    if (open && !wasOpenRef.current)
-      setDraft(order.filter((id) => id !== 'basics'))
+  const onOpenChange = (next: boolean) => {
+    if (next) {
+      setDraft(initialDraft)
+      setChanged({})
+    }
 
-    wasOpenRef.current = open
-  }, [open, order, setDraft])
+    setOpen(next)
+  }
 
   const handleConfirm = () => {
-    onConfirm(['basics', ...draft])
+    if (draft.some((id, index) => id !== initialDraft[index]))
+      onConfirm(['basics', ...draft])
+
+    for (const id of draft) {
+      if (id in changed && changed[id] !== !!visibilityState[id])
+        onToggleVisibility(id)
+    }
+
     onOpenChange(false)
   }
 
@@ -134,13 +157,13 @@ export function MobileSortDrawer({
       swipeDirection='down'
       showSwipeHandle
     >
-      <DrawerContent aria-label='调整模块顺序' className='z-[60]'>
+      <DrawerTrigger render={trigger} />
+      <DrawerContent aria-label='管理栏目' className='z-[60]'>
         <DrawerHeader className='px-6 pt-4 pb-4 text-left'>
-          <DrawerTitle className='text-lg font-semibold'>
-            调整模块顺序
-          </DrawerTitle>
-          <DrawerDescription className='sr-only'>
-            使用拖动手柄或上下方向键排序，确认后生效。
+          <DrawerTitle className='text-lg font-semibold'>管理栏目</DrawerTitle>
+          <DrawerDescription className='text-xs'>
+            拖动调整顺序。隐藏栏目会保留已填写的内容。
+            <span className='sr-only'>也可选中手柄后用上下方向键排序。</span>
           </DrawerDescription>
         </DrawerHeader>
 
@@ -151,7 +174,7 @@ export function MobileSortDrawer({
           onReorder={setDraft}
           layoutScroll
           data-base-ui-swipe-ignore=''
-          className='flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain px-4 pb-2'
+          className='flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain px-4 pb-2'
         >
           {draft.map((id) => {
             const item = ITEMS.find((it) => it.id === id)
@@ -165,6 +188,10 @@ export function MobileSortDrawer({
                 label={item.label}
                 icon={item.icon}
                 scrollRef={listRef}
+                visible={!(changed[id] ?? visibilityState[id])}
+                onVisibleChange={(visible) =>
+                  setChanged((previous) => ({ ...previous, [id]: !visible }))
+                }
                 onDragStart={startDragging}
                 onDragEnd={finishDragging}
                 onKeyboardMove={(itemId, direction) => {

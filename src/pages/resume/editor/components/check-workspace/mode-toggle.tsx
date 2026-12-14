@@ -1,4 +1,3 @@
-import { ListChecks, PencilLine } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useId } from 'react'
@@ -32,8 +31,6 @@ export function CheckModeToggle() {
       )}
     >
       {(['edit', 'checks'] as const).map((value) => {
-        const Icon = value === 'edit' ? PencilLine : ListChecks
-
         const label =
           value === 'edit' ? '编辑' : `检查${count ? ` ${count}` : ''}`
 
@@ -46,7 +43,7 @@ export function CheckModeToggle() {
             aria-label={label}
             className={cn(
               'relative isolate transition-colors data-[state=active]:bg-transparent data-[state=active]:shadow-none dark:data-[state=active]:bg-transparent',
-              isMobile ? 'size-8 px-0' : 'px-2.5',
+              'px-2.5',
               value === 'checks' && severity && CHECK_LEVELS[severity].color,
               value === 'checks' &&
                 severity === 'error' &&
@@ -75,7 +72,7 @@ export function CheckModeToggle() {
                 }}
               />
             )}
-            {isMobile ? <Icon /> : label}
+            {label}
           </TabsTrigger>
         )
       })}

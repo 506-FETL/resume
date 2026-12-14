@@ -29,11 +29,8 @@ function isAvailable(node: HTMLElement) {
   )
 }
 
-// 画布开合改变页头宽度，编辑表单展开改变栏目列表高度，入口自身尺寸不变。
+// 画布开合改变页头宽度，入口自身尺寸不变。
 export function guidePositionContext(target: HTMLElement) {
-  if (target.matches('[data-feature-guide-sort]'))
-    return target.closest('[data-slot="accordion"]') ?? target
-
   return target.closest('[data-assistant-chat] > header') ?? target
 }
 
@@ -72,7 +69,7 @@ export function useGuideAnchor(
   useLayoutEffect(() => {
     if (!enabled) return
 
-    const minimumIntersection = id === 'sorting' ? 0.99 : 0.01
+    const minimumIntersection = 0.01
     const candidates = new Map<HTMLElement, boolean | null>()
     let layers: HTMLElement[] = []
 

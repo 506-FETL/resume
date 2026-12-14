@@ -2,21 +2,22 @@ import type { EditorWorkspaceProps } from './types'
 import { useEditorWorkspace } from './use-editor-workspace'
 import { WorkingResumeComments } from './working-resume-comments'
 import { JobContextBar } from '@/components/job-context'
-import { lazy, Suspense, type CSSProperties } from 'react'
+import { lazy, Suspense, useState, type CSSProperties } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
-import { Edit } from 'lucide-react'
+import { Edit, Eye } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { RouteSkeleton } from '@/components/route-skeleton'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { Button } from '@/components/ui/button'
 import {
   Drawer,
+  DrawerClose,
   DrawerContent,
   DrawerTrigger,
   DrawerVirtualKeyboardProvider,
 } from '@/components/ui/drawer'
 import { CommentSourceSelector } from '@/features/resume-comments/components/comment-source-selector.tsx'
-import { ResumeCommentProvider } from '@/features/resume-comments/context.tsx'
+import { ResumeCommentProvider } from '@/features/resume-comments/context'
 import { DURATION, EASE } from '@/lib/motion'
 import QuickDialog from '@/features/share/components/quick-dialog'
 import CollaborationPanelProvider from '../../components/collaboration'
@@ -31,16 +32,16 @@ import CheckRuntime from '../../components/check-runtime'
 import ResumePreview from '../../components/preview'
 import SidebarEditor from '../../components/sidebar'
 
-const EditorGuides = lazy(() => import('@/features/feature-guides/editor'))
+const CommentGuide = lazy(
+  () => import('@/features/feature-guides/comment-guide'),
+)
 
 function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
+  const [previewId, setPreviewId] = useState<string | null>(null)
+
   const {
-    isMobile,
     reduceMotion,
     open,
-    checkTab,
-    sortDialogOpen,
-    setSortDialogOpen,
     commentsOpen,
     setCommentsOpen,
     focusEditPanelRef,
@@ -64,8 +65,6 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
     updateOrder,
     toggleVisibility,
     visibilityState,
-    fill,
-    stroke,
     panelOpen,
     setPanelOpen,
     closeEditPanel,
@@ -76,7 +75,6 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
     useSidebarMode,
     handleActivateWithScroll,
     handleCommentSourceChange,
-    handleOpenSortDialog,
   } = useEditorWorkspace(loading)
 
   if (loading) {
@@ -187,19 +185,39 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
           {commentReview.isWorking && (
             <Drawer
               open={open}
-              onOpenChange={handleMobileEditOpenChange}
+              onOpenChange={(next, details) => {
+                // Radix 的选项列表不属于 Base UI 抽屉树，Escape 只关闭当前层。
+                if (
+                  !next &&
+                  details.reason === 'escape-key' &&
+                  details.event
+                    .composedPath()
+                    .some(
+                      (node) =>
+                        node instanceof Element &&
+                        node.matches(
+                          '[role="listbox"], [role="menu"], [data-slot="popover-content"]',
+                        ),
+                    )
+                ) {
+                  details.cancel()
+
+                  return
+                }
+
+                handleMobileEditOpenChange(next)
+              }}
               showSwipeHandle
             >
               <DrawerTrigger
                 render={
-                  <Button
-                    aria-label='编辑简历'
-                    className='fixed bottom-6 left-1/2 z-1 -transform -translate-x-1/2'
-                    size='icon'
-                  />
+                  <Button className='fixed bottom-6 left-1/2 z-1 -transform -translate-x-1/2' />
                 }
               >
-                <Edit />
+                <Edit />{' '}
+                {previewId && previewId === currentResumeId
+                  ? '返回编辑'
+                  : '编辑简历'}
               </DrawerTrigger>
               <DrawerVirtualKeyboardProvider>
                 <DrawerContent
@@ -215,22 +233,26 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
                     header={
                       <div className='shrink-0 [@container_editor-drawer_(max-height:320px)]:**:data-[slot=drawer-header]:gap-1 [@container_editor-drawer_(max-height:320px)]:**:data-[slot=drawer-header]:p-2'>
                         <CollaborationControls
-                          onOpenSortDialog={handleOpenSortDialog}
+                          headingAction={
+                            <DrawerClose
+                              onClick={() =>
+                                setPreviewId(currentResumeId ?? null)
+                              }
+                              render={<Button variant='outline' />}
+                            >
+                              <Eye /> 预览
+                            </DrawerClose>
+                          }
                           actions={<CheckModeToggle />}
                         />
                       </div>
                     }
                   >
-                    <div className='@container/panel flex min-h-0 flex-1 flex-col overflow-hidden p-4 [@container_editor-drawer_(max-height:320px)]:p-0'>
+                    <div className='@container/panel flex min-h-0 flex-1 flex-col overflow-hidden'>
                       <SidebarEditor
                         activeTabId={activeTabId}
                         order={order}
                         visibilityState={visibilityState}
-                        fill={fill}
-                        stroke={stroke}
-                        isMobile={isMobile}
-                        sortDialogOpen={sortDialogOpen}
-                        onSortDialogOpenChange={setSortDialogOpen}
                         onUpdateActiveTabId={updateActiveTabId}
                         onUpdateOrder={updateOrder}
                         onToggleVisibility={toggleVisibility}
@@ -323,12 +345,10 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
       <QuickDialog getSnapshot={getShareSnapshot} />
       <ErrorBoundary fallback={null}>
         <Suspense fallback={null}>
-          <EditorGuides
+          <CommentGuide
             rootRef={documentRef}
-            editPanelRef={editPanelElementRef}
             contextKey={`${currentResumeId}:${commentReview.selectedKey}`}
-            mobile={isMobile}
-            commentEnabled={Boolean(
+            enabled={Boolean(
               currentResumeId &&
               currentUser &&
               editorMode === 'online' &&
@@ -339,12 +359,6 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
               !open &&
               !commentsOpen,
             )}
-            sortingEnabled={
-              checkTab === 'edit' &&
-              commentReview.isWorking &&
-              (panelOpen || open) &&
-              !sortDialogOpen
-            }
           />
         </Suspense>
       </ErrorBoundary>

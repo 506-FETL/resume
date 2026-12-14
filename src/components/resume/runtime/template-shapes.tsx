@@ -29,6 +29,7 @@ export function ShapeView({
         ...style,
       }}
     >
+      {/* 模板图层只有绘制顺序，无稳定 ID，重复叠加的相同图形必须保留。 */}
       {shapes.map((shape, index) => {
         const paint = {
           fill: shape.fill ? resolveColor(shape.fill, environment) : 'none',
@@ -40,6 +41,7 @@ export function ShapeView({
           vectorEffect: 'non-scaling-stroke' as const,
         }
 
+        /* eslint-disable @eslint-react/no-array-index-key -- 静态 SVG 仅按图层绘制 */
         if (shape.kind === 'path')
           return <path key={index} d={shape.d} {...paint} />
         if (shape.kind === 'circle')
@@ -64,6 +66,7 @@ export function ShapeView({
             {...paint}
           />
         )
+        /* eslint-enable @eslint-react/no-array-index-key */
       })}
     </svg>
   )

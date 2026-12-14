@@ -7,7 +7,33 @@ import type {
 import type { TemplateCatalogItem } from '@/lib/resume-template/source/types'
 import { resumeHtmlToText } from '@/lib/resume-import/text'
 import { hasResumeContent } from '@/lib/resume-import/mapping'
+import type { CreationStep } from './types'
 import { REVIEW_MODULES } from './const'
+
+export function creationName(draft: ImportDraft) {
+  if (draft.contentSource === 'profile' || draft.contentSource === 'template')
+    return '示例简历'
+
+  if (draft.contentSource === 'import' && draft.sourceName !== '粘贴内容')
+    return (
+      draft.sourceName
+        .replace(/\.(pdf|docx)$/i, '')
+        .trim()
+        .slice(0, 50) || '我的简历'
+    )
+
+  return '我的简历'
+}
+
+export function resumeDraftStep(draft: ImportDraft): CreationStep {
+  if (draft.creation || draft.selectedTemplate) return 'details'
+  if (draft.content && draft.contentSource && draft.contentSource !== 'import')
+    return 'template'
+  if (draft.content) return 'review'
+  if (draft.sourceText) return 'import'
+
+  return 'choose'
+}
 
 export function populatedSections(content: ResumeSchema): ORDERType[] {
   return REVIEW_MODULES.filter((module) => {

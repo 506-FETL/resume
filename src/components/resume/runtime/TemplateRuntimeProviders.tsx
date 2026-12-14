@@ -3,7 +3,7 @@ import type { TemplateResumeData } from '@/components/resume/runtime/context/res
 import type { TemplateDefinition } from '@/lib/resume-template/definition-schema'
 import type { ResumeAppearanceConfig } from '@/lib/schema'
 import { useMemo } from 'react'
-import { ResumeContextProvider } from '@/components/resume/runtime/context/resume-context'
+import { ResumeContext } from '@/components/resume/runtime/context/resume-context'
 import { TemplateResumeDataProvider } from '@/components/resume/runtime/context/resume-data-context'
 import { getTemplateProjection } from './template-projection'
 import { resolveResumeAppearanceStyles } from '@/lib/resume-template/runtime/resolve-appearance'
@@ -61,7 +61,7 @@ export function TemplateRuntimeProviders({
 
   return (
     <TemplateResumeDataProvider value={data}>
-      <ResumeContextProvider value={resumeContext}>
+      <ResumeContext value={resumeContext}>
         <div
           data-resume-runtime-root
           data-resume-runtime-ready='true'
@@ -80,7 +80,7 @@ export function TemplateRuntimeProviders({
         >
           {children}
         </div>
-      </ResumeContextProvider>
+      </ResumeContext>
     </TemplateResumeDataProvider>
   )
 }

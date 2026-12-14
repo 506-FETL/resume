@@ -3,7 +3,7 @@ import type { TrackerCompanyOption } from '@/lib/supabase/resume/tracker-compani
 import { useEffect, useMemo, useState } from 'react'
 import { Combobox as BaseCombobox } from '@base-ui/react/combobox'
 import { AnimatePresence } from 'motion/react'
-import { RotateCcw } from 'lucide-react'
+import { Plus, RotateCcw } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useShallow } from 'zustand/react/shallow'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -17,8 +17,8 @@ import {
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
+  useComboboxAnchor,
 } from '@/components/ui/combobox'
-import { Input } from '@/components/ui/input'
 import { InputGroupAddon, InputGroupButton } from '@/components/ui/input-group'
 import { useDelayedBusy } from '@/hooks/use-delayed-busy'
 import { Spinner } from '@/components/ui/spinner'
@@ -31,6 +31,7 @@ export function CompanyPicker({
   name = '',
   onChange,
   allowCreate = false,
+  confirmed = false,
   allLabel,
   disabled = false,
   inputClassName,
@@ -39,7 +40,8 @@ export function CompanyPicker({
   id: string
   value: string | null
   name?: string
-  onChange: (id: string | null, name: string) => void
+  onChange: (id: string | null, name: string, confirmed: boolean) => void
+  confirmed?: boolean
   allowCreate?: boolean
   allLabel?: string
   disabled?: boolean
@@ -75,8 +77,10 @@ export function CompanyPicker({
   )
 
   const reduce = useReducedMotion()
+  const anchor = useComboboxAnchor()
   const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState('')
+  const [search, setSearch] = useState('')
+  const query = allowCreate ? name.trim() : search
   const [limit, setLimit] = useState(30)
   const { contains } = BaseCombobox.useFilter({ multiple: true })
 
@@ -89,6 +93,18 @@ export function CompanyPicker({
   )
 
   const shown = useMemo(() => matches.slice(0, limit), [matches, limit])
+
+  const createOption = useMemo(
+    () => (allowCreate && query ? { id: '', name: query } : null),
+    [allowCreate, query],
+  )
+
+  const options = useMemo(
+    () => (createOption ? [...shown, createOption] : shown),
+    [createOption, shown],
+  )
+
+  const sameName = matches.some((company) => company.name === query)
   const more = matches.length > limit || !complete
 
   const nextPage = () => {
@@ -96,7 +112,7 @@ export function CompanyPicker({
   }
 
   const selected = useMemo(() => {
-    if (!value) return null
+    if (!value) return confirmed ? createOption : null
 
     return (
       companies.find((company) => company.id === value) ?? {
@@ -104,7 +120,7 @@ export function CompanyPicker({
         name: name || boundName || '',
       }
     )
-  }, [value, companies, name, boundName])
+  }, [value, companies, name, boundName, confirmed, createOption])
 
   const duplicates = useMemo(() => {
     const names = new Set<string>()
@@ -164,13 +180,14 @@ export function CompanyPicker({
   return (
     <div className='flex min-w-0 flex-col gap-2'>
       <Combobox
-        items={companies}
-        filteredItems={shown}
+        items={options}
+        filteredItems={options}
+        inputValue={allowCreate ? name : undefined}
         onOpenChange={(next) => {
           setOpen(next)
 
           if (!next) {
-            setQuery('')
+            setSearch('')
             setLimit(30)
           }
         }}
@@ -179,7 +196,9 @@ export function CompanyPicker({
             details.reason === 'input-change' ||
             details.reason === 'clear-press'
           ) {
-            setQuery(input)
+            if (allowCreate) onChange(null, input, false)
+            else setSearch(input)
+
             setLimit(30)
           }
         }}
@@ -193,55 +212,63 @@ export function CompanyPicker({
           left: TrackerCompanyOption,
           right: TrackerCompanyOption,
         ) => left.id === right.id}
-        onValueChange={(company) =>
-          onChange(company?.id ?? null, company?.name ?? '')
-        }
+        onValueChange={(company) => {
+          if (company) onChange(company.id || null, company.name, true)
+          else if (!allowCreate) onChange(null, '', false)
+        }}
         disabled={disabled}
       >
-        <ComboboxInput
-          id={id}
-          className={inputClassName}
-          placeholder={
-            inlineFeedback && companiesError && !companiesLoading
-              ? '公司加载失败'
-              : (allLabel ?? '搜索并选择已有公司')
-          }
-          showClear={Boolean(allLabel)}
-          disabled={disabled}
-          aria-busy={
-            open && (companiesLoading || (!initialized && !companiesError))
-          }
-          aria-invalid={inlineFeedback && Boolean(companiesError)}
-          aria-describedby={`${id}-status`}
-        >
-          <InputGroupAddon
-            align='inline-end'
-            className='order-none w-6 shrink-0 justify-center p-0'
+        <div ref={anchor}>
+          <ComboboxInput
+            id={id}
+            className={inputClassName}
+            placeholder={
+              inlineFeedback && companiesError && !companiesLoading
+                ? '公司加载失败'
+                : (allLabel ??
+                  (allowCreate
+                    ? '输入公司名称，选择或新建'
+                    : '搜索并选择已有公司'))
+            }
+            showClear={Boolean(allLabel) || allowCreate}
+            disabled={disabled}
+            aria-busy={
+              open && (companiesLoading || (!initialized && !companiesError))
+            }
+            aria-invalid={inlineFeedback && Boolean(companiesError)}
+            aria-describedby={`${id}-status`}
           >
-            <AnimatedContent
-              animationKey={feedbackState}
-              className='flex size-6 items-center justify-center'
+            <InputGroupAddon
+              align='inline-end'
+              className='order-none w-6 shrink-0 justify-center p-0'
             >
-              {showLoading ? (
-                <Spinner aria-hidden className='size-3.5' />
-              ) : companiesError && inlineFeedback ? (
-                <InputGroupButton
-                  size='icon-xs'
-                  aria-label='重新加载公司'
-                  className='text-destructive hover:text-destructive'
-                  disabled={disabled}
-                  onClick={() => {
-                    document.getElementById(id)?.focus()
-                    loadCompanies()
-                  }}
-                >
-                  <RotateCcw className='size-3.5' aria-hidden />
-                </InputGroupButton>
-              ) : null}
-            </AnimatedContent>
-          </InputGroupAddon>
-        </ComboboxInput>
+              <AnimatedContent
+                animationKey={feedbackState}
+                className='flex size-6 items-center justify-center'
+              >
+                {showLoading ? (
+                  <Spinner aria-hidden className='size-3.5' />
+                ) : companiesError && inlineFeedback ? (
+                  <InputGroupButton
+                    size='icon-xs'
+                    aria-label='重新加载公司'
+                    className='text-destructive hover:text-destructive'
+                    disabled={disabled}
+                    onClick={() => {
+                      document.getElementById(id)?.focus()
+                      loadCompanies()
+                    }}
+                  >
+                    <RotateCcw className='size-3.5' aria-hidden />
+                  </InputGroupButton>
+                ) : null}
+              </AnimatedContent>
+            </InputGroupAddon>
+          </ComboboxInput>
+        </div>
         <ComboboxContent
+          anchor={anchor}
+          className='min-w-(--anchor-width)'
           style={{
             animationDuration: `${reduce ? 0 : DURATION.base}s`,
             animationTimingFunction: `cubic-bezier(${EASE.out.join(',')})`,
@@ -252,6 +279,8 @@ export function CompanyPicker({
               <OptionRowsSkeleton label='正在加载公司' />
             ) : companiesError ? (
               '公司加载失败，请重试'
+            ) : allowCreate && !query ? (
+              '输入名称可新建公司'
             ) : (
               '没有匹配的公司'
             )}
@@ -261,7 +290,7 @@ export function CompanyPicker({
               const list = event.currentTarget
 
               if (
-                !complete &&
+                more &&
                 !companiesError &&
                 list.scrollTop + list.clientHeight >= list.scrollHeight - 24
               )
@@ -270,24 +299,54 @@ export function CompanyPicker({
           >
             {(company: TrackerCompanyOption) => (
               <ComboboxItem key={company.id} value={company}>
-                <span className='min-w-0 truncate'>{company.name}</span>
-                {duplicates.has(company.name) && (
-                  <span className='shrink-0 text-xs text-muted-foreground'>
-                    {hints[company.id] ??
-                      `${hints[company.id] === null ? '暂无岗位' : '公司编号'} · ${company.id.slice(0, 6)}`}
+                {company.id ? (
+                  <span className='flex min-w-0 flex-col gap-0.5'>
+                    <span className='truncate'>{company.name}</span>
+                    {duplicates.has(company.name) && (
+                      <span className='flex gap-1 text-xs text-muted-foreground'>
+                        <span className='truncate'>
+                          {hints[company.id] ??
+                            (hints[company.id] === null
+                              ? '暂无职位'
+                              : '公司编号')}
+                        </span>
+                        <span className='shrink-0'>
+                          · {company.id.slice(0, 6)}
+                        </span>
+                      </span>
+                    )}
                   </span>
+                ) : (
+                  <>
+                    <Plus aria-hidden className='shrink-0' />
+                    <span className='min-w-0 wrap-anywhere'>
+                      {sameName ? '新建同名公司' : '新建公司'}“{company.name}”
+                    </span>
+                  </>
                 )}
               </ComboboxItem>
             )}
           </ComboboxList>
         </ComboboxContent>
       </Combobox>
-      <span id={`${id}-status`} role='status' className='sr-only'>
+      <span
+        id={`${id}-status`}
+        role='status'
+        className={
+          allowCreate ? 'text-xs text-muted-foreground empty:hidden' : 'sr-only'
+        }
+      >
         {companiesLoading
-          ? '正在加载公司'
-          : companiesError
+          ? '正在搜索公司…'
+          : companiesError && !allowCreate
             ? `公司加载失败：${companiesError}，请重试`
-            : ''}
+            : allowCreate && query
+              ? value
+                ? `已选中公司${duplicates.has(query) ? ` · ${hints[value] ?? '公司编号'} · ${value.slice(0, 6)}` : ''}`
+                : confirmed
+                  ? '将新建独立公司'
+                  : '请选择已有公司或新建公司'
+              : ''}
       </span>
       <AnimatePresence initial={false}>
         {!inlineFeedback && companiesError && (
@@ -317,41 +376,6 @@ export function CompanyPicker({
           </PresenceDiv>
         )}
       </AnimatePresence>
-      {allowCreate && (
-        <AnimatedContent
-          animationKey={value === null ? 'new-company' : 'existing-company'}
-        >
-          {value === null ? (
-            <div className='space-y-1.5'>
-              <Input
-                id={`${id}-new`}
-                aria-label='新公司名称'
-                placeholder='新建公司：填写公司名称'
-                value={name}
-                disabled={disabled}
-                onChange={(event) => onChange(null, event.target.value)}
-              />
-              <p className='text-xs text-muted-foreground'>
-                填写名称将新建独立公司；已有公司请从上方选择，同名公司不会自动合并。
-              </p>
-            </div>
-          ) : (
-            <Button
-              type='button'
-              variant='link'
-              size='sm'
-              className='h-auto px-0'
-              disabled={disabled}
-              onClick={() => {
-                document.getElementById(id)?.focus()
-                onChange(null, '')
-              }}
-            >
-              改为新建公司
-            </Button>
-          )}
-        </AnimatedContent>
-      )}
     </div>
   )
 }

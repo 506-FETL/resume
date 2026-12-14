@@ -20,6 +20,10 @@ export default function Content() {
   const pageError = useShareStore((state) => state.pageError)
   const pageLoaded = useShareStore((state) => state.pageLoaded)
 
+  const waitingForStats = useShareStore(
+    (state) => !state.pageStats && state.statsLoading && !state.statsError,
+  )
+
   const resolvingPage = useShareStore(
     (state) => state.pageNumber > 1 && state.statsLoading,
   )
@@ -34,7 +38,9 @@ export default function Content() {
   )
 
   const contentState =
-    pageShares.length === 0 && (pageLoading || (resolvingPage && !pageError))
+    pageShares.length === 0 &&
+    (pageLoading ||
+      (!pageError && (resolvingPage || (!hasFilter && waitingForStats))))
       ? 'loading'
       : pageShares.length === 0 && pageError
         ? 'error'
@@ -68,7 +74,15 @@ export default function Content() {
           </div>
         )}
       </AnimatedContent>
-      <AnimatedContent animationKey={contentState} mode='popLayout'>
+      <AnimatedContent
+        animationKey={contentState}
+        mode='popLayout'
+        className={
+          contentState === 'empty' && !hasFilter
+            ? 'flex min-h-full flex-col'
+            : undefined
+        }
+      >
         {contentState === 'loading' ? (
           <ShareContentSkeleton />
         ) : contentState === 'error' ? (

@@ -114,17 +114,20 @@ export function CreateForm({
             onShowPhoneChange={setShowPhone}
             onShowEmailChange={setShowEmail}
             disabled={submitting}
-          />
-          <Field className='min-w-0 sm:col-span-2'>
-            <FieldLabel>分享版本</FieldLabel>
-            <VersionSelector
-              value={selection}
-              freezeCurrent={purpose === 'application'}
-              resumeId={resumeId}
-              disabled={submitting || purpose !== 'application'}
-              onChange={setSelection}
-            />
-          </Field>
+          >
+            {purpose === 'application' && (
+              <Field className='min-w-0 sm:col-span-2'>
+                <FieldLabel>固定版本来源</FieldLabel>
+                <VersionSelector
+                  value={selection}
+                  freezeCurrent
+                  resumeId={resumeId}
+                  disabled={submitting}
+                  onChange={setSelection}
+                />
+              </Field>
+            )}
+          </PurposeFields>
         </FieldGroup>
       </section>
       <section

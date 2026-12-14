@@ -13,7 +13,7 @@ import {
   SHARE_STATUS_META,
 } from '@/features/share/const'
 import useShareStore from '@/store/share'
-import { deriveShareStatus } from '@/features/share/utils'
+import { deriveShareStatus, formatSharedContacts } from '@/features/share/utils'
 import CardActions from '../card-actions'
 import VersionBadge from '@/features/share/components/version-badge'
 
@@ -44,13 +44,7 @@ export default function LinkCard({
     share.label ||
     (share.purpose ? SHARE_PURPOSE_LABELS[share.purpose] : '未设置用途')
 
-  const contactLabel = share.showPhone
-    ? share.showEmail
-      ? '显示联系方式'
-      : '仅显示手机号'
-    : share.showEmail
-      ? '仅显示邮箱'
-      : '隐藏联系方式'
+  const contactLabel = formatSharedContacts(share)
 
   const expiry = share.expires_at
     ? new Date(share.expires_at).toLocaleDateString('zh-CN', {

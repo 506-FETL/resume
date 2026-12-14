@@ -91,6 +91,8 @@ export default function ContextUsage() {
             ? '未记录'
             : '未发送'
 
+  if (status === '未发送') return null
+
   const output =
     outputTotal == null
       ? undefined
@@ -224,26 +226,16 @@ export default function ContextUsage() {
           <dt className='text-muted-foreground'>模型输入</dt>
           <dd className='text-right tabular-nums'>
             {input == null
-              ? status === '未发送'
-                ? '发送后统计'
-                : '未统计'
+              ? '未统计'
               : `${estimated ? '约 ' : ''}${tokenFormat.format(input)}`}
           </dd>
           <dt className='text-muted-foreground'>输出</dt>
           <dd className='text-right tabular-nums'>
-            {output == null
-              ? status === '未发送'
-                ? '尚未生成'
-                : '未返回'
-              : tokenFormat.format(output)}
+            {output == null ? '未返回' : tokenFormat.format(output)}
           </dd>
           <dt className='text-muted-foreground'>推理</dt>
           <dd className='text-right tabular-nums'>
-            {reasoning == null
-              ? status === '未发送'
-                ? '尚未生成'
-                : '未返回'
-              : tokenFormat.format(reasoning)}
+            {reasoning == null ? '未返回' : tokenFormat.format(reasoning)}
           </dd>
         </dl>
         <AnimatedContent

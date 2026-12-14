@@ -6,15 +6,11 @@ export type ImageProps = Experimental_GeneratedImage & {
   alt?: string
 }
 
-export function Image({ base64, uint8Array, mediaType, ...props }: ImageProps) {
+export function Image({ base64, mediaType, alt, className }: ImageProps) {
   return (
     <img
-      {...props}
-      alt={props.alt}
-      className={cn(
-        'h-auto max-w-full overflow-hidden rounded-md',
-        props.className,
-      )}
+      alt={alt}
+      className={cn('h-auto max-w-full overflow-hidden rounded-md', className)}
       height={400}
       src={`data:${mediaType};base64,${base64}`}
       width={400}

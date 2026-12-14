@@ -1,5 +1,4 @@
 import { useShallow } from 'zustand/react/shallow'
-import { Sparkles } from 'lucide-react'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
 import { AssistantMessagesSkeleton } from '@/components/page-skeletons/assistant'
@@ -94,17 +93,7 @@ export default function MessageList() {
               重新加载
             </Button>
           </div>
-        ) : viewState === 'empty' ? (
-          <div className='flex h-full flex-col items-center justify-center gap-3 overflow-y-auto px-6 py-6 text-center'>
-            <div className='flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary'>
-              <Sparkles className='size-6' />
-            </div>
-            <p className='text-base font-medium'>想先处理哪件求职的事？</p>
-            <p className='max-w-sm text-sm leading-relaxed text-muted-foreground'>
-              直接描述你的问题，或从下方工具中选择简历修改、岗位分析等任务。已有简历或职位时，可用加号加入参考。
-            </p>
-          </div>
-        ) : (
+        ) : viewState === 'empty' ? null : (
           <LoadedMessages key={conversationViewVersion} snapshot={snapshot} />
         )}
       </AnimatedContent>

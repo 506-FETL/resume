@@ -1,12 +1,12 @@
 import { useExportReadiness } from '../../use-export-readiness'
 import type { CheckFilter } from '@/pages/resume/editor/store/checks'
 import type { PreparationRecord } from '@/lib/resume-preparation/types'
-import { AlertCircle, Sparkles } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
+import { useEditorSnapshot } from '../../../../hooks/use-editor-snapshot'
+import { ExportSummary } from './summary'
 import { useMemo } from 'react'
 import { toast } from 'sonner'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { ExportFooter, ExportNotes } from '../../footer'
+import { ExportFooter, ExportNotes, type ExportFormat } from '../../footer'
 import { ExportSummarySkeleton } from '../../skeleton'
 import { checkResume } from '@/lib/resume-checks/rules'
 import useResumeExportStore from '@/store/resume/export'
@@ -14,11 +14,9 @@ import useResumeStore from '@/store/resume/form'
 import useUserStore from '@/store/user'
 import { useResumeReviewStore } from '@/pages/resume/editor/review-store'
 import { useResumeCheckStore } from '@/pages/resume/editor/store/checks'
-import { getCheckCategories } from '../../utils'
-import { CHECK_LEVELS } from '@/pages/resume/editor/utils/check-presentation'
-import { cn } from '@/lib/utils'
 
 interface ExportContentProps {
+  format: ExportFormat
   open: boolean
   enabled: boolean
   busy: boolean
@@ -32,6 +30,7 @@ interface ExportContentProps {
 const EMPTY_RECORD: PreparationRecord = { evidence: [], resolutions: {} }
 
 export default function ExportContent({
+  format,
   open,
   enabled,
   busy,
@@ -43,19 +42,38 @@ export default function ExportContent({
 }: ExportContentProps) {
   const ready = useExportReadiness()
 
-  const form = useResumeStore()
-  const checks = useResumeCheckStore()
+  const initialized = useResumeStore((state) => state.isInitialized)
+
+  const checks = useResumeCheckStore(
+    useShallow(
+      ({
+        identity,
+        record,
+        snapshotSignature,
+        ruleStatus,
+        issues,
+        sourceStatus,
+        proofreadStatus,
+      }) => ({
+        identity,
+        record,
+        snapshotSignature,
+        ruleStatus,
+        issues,
+        sourceStatus,
+        proofreadStatus,
+      }),
+    ),
+  )
+
   const ownerId = useUserStore((state) => state.currentUser?.id ?? null)
   const reviewActive = useResumeReviewStore((state) => state.active)
-  const resumeId = form.currentResumeId
+  const resumeId = useResumeStore((state) => state.currentResumeId)
   const identity = `${ownerId ?? 'guest'}:${resumeId}`
   const sameIdentity = checks.identity === identity
   const record = sameIdentity ? checks.record : null
 
-  const snapshot = useMemo(
-    () => (enabled && form.isInitialized ? form.getPersistedSnapshot() : null),
-    [enabled, form],
-  )
+  const snapshot = useEditorSnapshot(enabled && initialized)
 
   const snapshotSignature = snapshot ? JSON.stringify(snapshot) : ''
   const snapshotKey = JSON.stringify([identity, snapshotSignature])
@@ -87,17 +105,19 @@ export default function ExportContent({
 
   const issues = [...(localCheck?.result?.issues ?? []), ...additionalIssues]
 
-  const errors = issues.filter(
-    (issue) => !issue.resolved && issue.severity === 'error',
-  )
-
   const snapshotReady = !!snapshot && !!resumeId && !reviewActive
   const blocked = !open || busy || !snapshotReady
   const sourceStatus = sameIdentity ? checks.sourceStatus : 'loading'
-  const sourceFailed = sourceStatus === 'error'
-  const proofreadFailed = sameIdentity && checks.proofreadStatus === 'error'
 
-  const exportDocument = async (format: 'pdf' | 'word') => {
+  const rules = rulesFailed
+    ? 'error'
+    : currentChecks
+      ? checks.ruleStatus
+      : 'checking'
+
+  const formatReady = format === 'pdf' ? ready.pdfReady : ready.wordReady
+
+  const exportDocument = async () => {
     if (busy || useResumeReviewStore.getState().active) return
 
     const current = useResumeStore.getState()
@@ -154,114 +174,23 @@ export default function ExportContent({
           )
         ) : (
           <>
-            <div className='divide-y rounded-lg border px-4'>
-              {(['error', 'warning', 'suggestion'] as const).map((severity) => {
-                const level = CHECK_LEVELS[severity]
-                const Icon = level.icon
-
-                const items = issues.filter(
-                  (issue) => !issue.resolved && issue.severity === severity,
-                )
-
-                const emptyLabel =
-                  severity === 'error'
-                    ? '未发现明确错误'
-                    : severity === 'warning'
-                      ? '暂无待核对内容'
-                      : '暂无建议'
-
-                return (
-                  <div
-                    key={severity}
-                    data-export-severity={severity}
-                    className='flex items-center gap-3 py-3'
-                  >
-                    <div className='min-w-0 flex-1'>
-                      <p
-                        className={cn(
-                          'flex items-center gap-2 font-medium',
-                          level.color,
-                        )}
-                      >
-                        <Icon className='size-4 shrink-0' aria-hidden />
-                        {level.label}
-                        <Badge className={level.badge} variant='secondary'>
-                          {rulesFailed && severity === 'error'
-                            ? '未完成'
-                            : items.length}
-                        </Badge>
-                      </p>
-                      <p className='mt-1 text-xs text-muted-foreground'>
-                        {items.length
-                          ? `${getCheckCategories(items)}${severity === 'error' ? '' : '，不影响导出。'}`
-                          : rulesFailed
-                            ? '部分检查未完成，仍可导出。'
-                            : emptyLabel}
-                      </p>
-                    </div>
-                    {items.length > 0 && (
-                      <Button
-                        size='sm'
-                        variant='ghost'
-                        disabled={!open}
-                        aria-label={`查看${level.label}`}
-                        onClick={() => viewChecks(severity, items[0]?.id)}
-                      >
-                        查看
-                      </Button>
-                    )}
-                  </div>
-                )
-              })}
-              <div className='py-3'>
-                <p
-                  className={cn(
-                    'flex items-center gap-2 font-medium',
-                    sourceFailed || checks.aiCount > 0
-                      ? CHECK_LEVELS.warning.color
-                      : 'text-muted-foreground',
-                  )}
-                >
-                  <Sparkles className='size-4 shrink-0' aria-hidden />
-                  AI 来源
-                </p>
-                <p className='mt-1 text-xs text-muted-foreground'>
-                  {sourceFailed
-                    ? '来源记录读取失败，无法统计；仍可导出。'
-                    : sourceStatus === 'loading'
-                      ? '正在读取来源记录，可继续导出。'
-                      : !currentChecks
-                        ? '正在核对当前内容的 AI 来源，可继续导出。'
-                        : sameIdentity && checks.aiCount
-                          ? `有 ${checks.aiCount} 处内容使用过 AI，请自行核实。`
-                          : '未记录 AI 生成内容。'}
-                </p>
-              </div>
-            </div>
-            {proofreadFailed && (
-              <p
-                role='status'
-                className='flex items-start gap-2 text-xs text-muted-foreground'
-              >
-                <AlertCircle className='mt-0.5 size-3.5 shrink-0' />
-                {rulesFailed
-                  ? 'AI 校对也未完成，可继续导出。'
-                  : 'AI 校对失败，本地检查仍可用，可继续导出。'}
-              </p>
-            )}
+            <ExportSummary
+              issues={issues}
+              aiEvidence={localCheck?.result?.aiEvidence ?? []}
+              rules={rules}
+              source={sourceStatus}
+              proofread={sameIdentity ? checks.proofreadStatus : 'idle'}
+              disabled={!open}
+              viewChecks={viewChecks}
+            />
+            <ExportNotes ready={ready} format={format} />
           </>
         )}
-        <ExportNotes ready={ready} enabled={snapshotReady} />
       </div>
       <ExportFooter
+        format={format}
         onBack={() => setOpen(false)}
-        onPdf={
-          !blocked && ready.pdfReady ? () => exportDocument('pdf') : undefined
-        }
-        onWord={
-          !blocked && ready.wordReady ? () => exportDocument('word') : undefined
-        }
-        hasErrors={errors.length > 0}
+        onExport={!blocked && formatReady ? exportDocument : undefined}
       />
     </>
   )

@@ -12,8 +12,8 @@ import { DURATION, EASE } from '@/lib/motion'
 import { templateKey } from '@/lib/resume-template/source/types'
 import { cn } from '@/lib/utils'
 import { useResumeTemplateStore } from '@/store/resume-template'
-import useResumeConfigStore from '@/store/resume/config'
-import useResumeStore from '@/store/resume/form'
+import { useEditorSnapshot } from '../../../../hooks/use-editor-snapshot'
+import { useShallow } from 'zustand/react/shallow'
 import { useTemplateCatalogEntry } from '@/pages/resume/editor/hooks/use-template-catalog-entry'
 import { useTemplateSwitchStore } from '@/pages/resume/editor/template-switch/store'
 import {
@@ -26,14 +26,28 @@ import TemplateSwitchGallery from '@/pages/resume/editor/components/template-swi
 import TemplateSwitchPreview from '@/pages/resume/editor/components/template-switch-preview'
 
 export default function TemplateSwitchDialogBody() {
-  const live = useResumeStore()
+  const snapshot = useEditorSnapshot()!
 
-  // 外观单独存储；协作/本地外观变化也必须使预览就绪证据失效。
-  useResumeConfigStore()
+  const state = useTemplateSwitchStore(
+    useShallow(
+      ({
+        selectedBinding,
+        conflictBinding,
+        applyTemplate,
+        closeDialog,
+        open,
+      }) => ({
+        selectedBinding,
+        conflictBinding,
+        applyTemplate,
+        closeDialog,
+        open,
+      }),
+    ),
+  )
 
-  const state = useTemplateSwitchStore()
-  const binding = state.selectedBinding ?? live.templateBinding
-  const current = useTemplateCatalogEntry(live.templateBinding?.templateId)
+  const binding = state.selectedBinding ?? snapshot.templateBinding
+  const current = useTemplateCatalogEntry(snapshot.templateBinding?.templateId)
   const selected = useTemplateCatalogEntry(binding?.templateId)
 
   const definition = useResumeTemplateStore((store) =>
@@ -48,7 +62,6 @@ export default function TemplateSwitchDialogBody() {
     null,
   )
 
-  const snapshot = live.getPersistedSnapshot()
   const referenceDate = templateSwitchReferenceDate()
 
   const contentKey = binding
@@ -63,7 +76,7 @@ export default function TemplateSwitchDialogBody() {
   const previewError =
     prepared?.contentKey === contentKey && prepared.document.status === 'error'
 
-  const same = sameTemplateBinding(binding, live.templateBinding)
+  const same = sameTemplateBinding(binding, snapshot.templateBinding)
 
   const pageCount = ready
     ? prepared.document.signature?.pages.length

@@ -13,7 +13,7 @@ export function ObjectValue({
 }: FieldRendererProps<Record<string, unknown>>) {
   if (isEmptyValue(value)) return <EmptyValue />
 
-  const entries = Object.entries(value).filter(([_, v]) => !isEmptyValue(v))
+  const entries = Object.entries(value).filter(([, v]) => !isEmptyValue(v))
 
   if (entries.length === 0) return <EmptyValue />
 

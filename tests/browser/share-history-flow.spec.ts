@@ -1,0 +1,190 @@
+import { expect, test } from '@playwright/test'
+import { setupNetwork, signIn } from './page'
+import { resumeId, serveCloudResume } from './cloud'
+
+const rest = 'https://p0.invalid/rest/v1'
+
+test.beforeEach(async ({ page, baseURL }) => {
+  await setupNetwork(page, baseURL)
+  await signIn(page)
+
+  await page.route(rest + '/rpc/get_app_github_stars', (route) =>
+    route.fulfill({ json: null }),
+  )
+
+  await page.setViewportSize({ width: 390, height: 844 })
+})
+
+test('分享管理区分缺少简历和缺少链接，明确版本与隐私并回焦', async ({
+  page,
+}) => {
+  let hasResumes = false
+
+  await page.route(rest + '/rpc/get_share_management_summary', (route) =>
+    route.fulfill({
+      json: {
+        hasResumes,
+        overview: { total: 0, active: 0, views: 0 },
+        counts: { all: 0, active: 0, inactive: 0, expired: 0, archived: 0 },
+        nextExpiry: null,
+      },
+    }),
+  )
+
+  await page.route(rest + '/rpc/get_share_management_cards', (route) =>
+    route.fulfill({ json: [] }),
+  )
+
+  await page.route(rest + '/rpc/get_share_resume_options', (route) =>
+    route.fulfill({
+      json: [{ resume_id: resumeId, display_name: '工作简历' }],
+    }),
+  )
+
+  await page.route(rest + '/rpc/get_share_version_options', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 128,
+          version_no: 3,
+          version_name: '研发版',
+          created_at: '2026-12-14T00:00:00Z',
+        },
+      ],
+    }),
+  )
+
+  await page.goto('/share')
+  await expect(page.getByText('分享需要云端简历')).toBeVisible()
+
+  await expect(
+    page.getByRole('link', { name: '前往我的简历' }),
+  ).toHaveAttribute('href', '/resume')
+
+  const create = page.getByRole('button', { name: '新建分享' })
+
+  await expect(create).toHaveCount(0)
+
+  await expect(
+    page.getByRole('tablist', { name: '按分享状态筛选' }),
+  ).toHaveCount(0)
+
+  await expect(page.getByLabel('分享概览')).toHaveCount(0)
+  hasResumes = true
+  await page.reload()
+  await expect(page.getByText('还没有分享链接')).toBeVisible()
+  await expect(create).toHaveCount(1)
+  await create.press('Enter')
+
+  const drawer = page.getByRole('dialog')
+
+  await expect(drawer).toContainText('随编辑更新')
+  await expect(drawer).toContainText('不能编辑')
+
+  await expect(drawer.getByRole('combobox', { name: /分享版本/ })).toHaveCount(
+    0,
+  )
+
+  await drawer.getByRole('switch', { name: /手机号/ }).click()
+  await expect(drawer.getByRole('switch', { name: /邮箱/ })).toBeChecked()
+  await expect(drawer.getByRole('switch', { name: /评论/ })).toBeDisabled()
+  await expect(drawer).toContainText('无法查看评论和附件')
+  await drawer.getByRole('combobox', { name: '选择简历' }).click()
+  await page.getByRole('option', { name: '工作简历' }).click()
+  await drawer.getByRole('combobox', { name: '分享用途' }).click()
+  await page.getByRole('option', { name: '正式投递' }).click()
+  await drawer.getByRole('combobox', { name: /分享版本/ }).click()
+  await page.getByRole('option', { name: /研发版/ }).click()
+  await expect(drawer).toContainText('固定版本 · V3 · 研发版')
+  await expect(drawer).toContainText('单独记录投递')
+  await page.keyboard.press('Escape')
+  await expect(create).toBeFocused()
+  await create.press('Enter')
+  await expect(drawer).toContainText('随编辑更新')
+  await page.keyboard.press('Escape')
+  await expect(create).toBeFocused()
+})
+
+test('历史版本列表失败可重试，空账户不显示无效控件', async ({ page }) => {
+  let failing = true
+
+  await page.route(rest + '/resume_config?*', (route) =>
+    failing
+      ? route.fulfill({ status: 403, json: { message: '列表读取失败' } })
+      : route.fulfill({ json: [] }),
+  )
+
+  await page.goto('/history')
+  await expect(page.getByText('简历列表暂时不可用')).toBeVisible()
+  failing = false
+  await page.getByRole('button', { name: '重新加载' }).click()
+  await expect(page.getByText('同步后即可保存版本')).toBeVisible()
+
+  await expect(
+    page.getByRole('link', { name: '前往我的简历' }),
+  ).toHaveAttribute('href', '/resume')
+
+  await expect(
+    page.getByRole('button', { name: /选择简历|保存.*版本/ }),
+  ).toHaveCount(0)
+})
+
+test('历史版本先选云端简历，保存首版后显示版本记录', async ({ page }) => {
+  await page.goto('/tests/browser/assistant.html')
+  await page.waitForFunction(() => Boolean(window.assistant))
+
+  const cloud = await serveCloudResume(page)
+  const writes: unknown[] = []
+
+  await page.route(rest + '/resume_config?*', (route) => {
+    const params = new URL(route.request().url()).searchParams
+
+    if (params.has('resume_id')) return route.fallback()
+
+    return route.fulfill({
+      json: params.get('offset') === '0' ? [cloud.summary] : [],
+    })
+  })
+
+  await page.route(rest + '/rpc/list_history_version_page', (route) =>
+    route.fulfill({
+      json: { items: [], total: 0, latest: null },
+    }),
+  )
+
+  await page.route(rest + '/resume_config_versions?*', (route) => {
+    const body = route.request().postDataJSON()
+
+    writes.push(body)
+
+    return route.fulfill({
+      json: {
+        ...body,
+        id: 1,
+        version_no: 1,
+        created_at: new Date().toISOString(),
+      },
+    })
+  })
+
+  await page.goto('/history')
+  await page.getByRole('button', { name: '选择简历' }).click()
+  await page.getByRole('menuitemradio', { name: /测试简历/ }).click()
+  await page.getByRole('button', { name: '保存首个版本' }).click()
+  await page.getByLabel('版本名称').fill('首份投递稿')
+  await page.getByRole('button', { name: '保存为新版本' }).click()
+
+  await expect(
+    page.getByText('首份投递稿', { exact: true }).first(),
+  ).toBeVisible()
+
+  await expect(page.getByRole('button', { name: '保存当前版本' })).toBeEnabled()
+
+  expect(writes).toEqual([
+    expect.objectContaining({
+      resume_id: resumeId,
+      version_name: '首份投递稿',
+      status: 'frozen',
+    }),
+  ])
+})

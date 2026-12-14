@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import { ensureAnonymousCommentIdentity } from '../../api/anonymous-identity.ts'
 import { deriveCommentCacheKey } from '../../api/cache.ts'
 import { ResumeCommentClientError } from '../../api/client.ts'
-import { useResumeCommentContext } from '../../context.tsx'
+import { useResumeCommentContext } from '../../context'
 
 export function useCommentReadContext() {
   const { client, store } = useResumeCommentContext()

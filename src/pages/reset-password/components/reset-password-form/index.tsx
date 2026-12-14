@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow'
 import { PageTitle } from '@/components/layout/page-layout'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useState } from 'react'
@@ -33,7 +34,16 @@ export function ResetPasswordForm() {
     : '/forgot-password'
 
   const reduceMotion = useReducedMotion()
-  const { status, error, submitting, submit } = useRecoveryStore()
+
+  const { status, error, submitting, submit } = useRecoveryStore(
+    useShallow(({ status, error, submitting, submit }) => ({
+      status,
+      error,
+      submitting,
+      submit,
+    })),
+  )
+
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
 

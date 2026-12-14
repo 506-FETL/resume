@@ -1,15 +1,6 @@
-import {
-  BrainCircuit,
-  ChevronDown,
-  ClipboardCheck,
-  FileText,
-  RefreshCcw,
-} from 'lucide-react'
+import { BrainCircuit, ChevronDown } from 'lucide-react'
 import { PageHeader, PageLayout } from '@/components/layout/page-layout'
 import { ContentSkeleton, LoadingRegion } from '@/components/loading-skeleton'
-import { Badge } from '@/components/ui/badge'
-import { TOOL_DEFINITIONS } from '@/features/optimization-tools/config'
-import { ToolCard } from '@/features/optimization-tools/tool-card'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -106,62 +97,12 @@ export function OptimizeBasisSkeleton() {
 
 export function OptimizePageSkeleton() {
   return (
-    <PageLayout>
-      <div className='min-w-0 space-y-4 max-sm:[&>header]:flex-col'>
-        <PageHeader
-          title='简历优化'
-          actions={
-            <>
-              <Button variant='outline' size='sm' disabled>
-                <FileText />
-                <span className='text-xs'>选择简历</span>
-                <ChevronDown className='opacity-50' />
-              </Button>
-              <Button size='sm' disabled>
-                <RefreshCcw />
-                开始检测
-              </Button>
-            </>
-          }
-        />
+    <PageLayout aria-label='正在加载简历优化' aria-busy='true'>
+      <PageHeader title='简历优化' />
+      <div className='flex min-h-[45vh] flex-col items-center justify-center gap-6'>
+        <Skeleton className='h-6 w-40' />
+        <Skeleton className='h-9 w-28' />
       </div>
-      <OptimizeSummarySkeleton />
-      <div className='grid min-w-0 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_18rem] xl:gap-10'>
-        <section className='min-w-0 xl:col-start-1 xl:row-start-1'>
-          <header className='flex flex-wrap items-center justify-between gap-3 pb-4'>
-            <h2 className='text-lg font-semibold tracking-tight'>问题分析</h2>
-          </header>
-          <OptimizeFindingsSkeleton />
-        </section>
-        <aside className='min-w-0 border-t pt-6 xl:col-start-2 xl:row-start-1 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-6'>
-          <header className='pb-4'>
-            <h2 className='flex items-center gap-2 text-base font-semibold'>
-              <ClipboardCheck
-                aria-hidden
-                className='size-4 text-muted-foreground'
-              />
-              修复清单
-            </h2>
-          </header>
-          <OptimizeChecklistSkeleton />
-        </aside>
-      </div>
-      <OptimizeBasisSkeleton />
-      <section className='min-w-0 border-t pt-6'>
-        <header className='pb-4'>
-          <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
-            <h2 className='text-lg font-semibold tracking-tight'>简历工具</h2>
-            <Badge className='w-fit rounded-full border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300'>
-              请先选择简历
-            </Badge>
-          </div>
-        </header>
-        <div className='grid min-w-0 grid-cols-1 gap-x-8 sm:grid-cols-2'>
-          {TOOL_DEFINITIONS.map((tool) => (
-            <ToolCard key={tool.key} tool={tool} disabled />
-          ))}
-        </div>
-      </section>
     </PageLayout>
   )
 }

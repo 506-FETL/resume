@@ -1,13 +1,18 @@
 import { useSearchParams } from 'react-router-dom'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { PageLayout } from '@/components/layout/page-layout'
+import { PageLayout, PageTitle } from '@/components/layout/page-layout'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useDelayedBusy } from '@/hooks/use-delayed-busy'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { BoardView, DesktopList, MobileList } from './components/views'
+import {
+  BoardView,
+  DesktopList,
+  FirstJob,
+  MobileList,
+} from './components/views'
 import { TrackerDialogs } from './components/page-dialogs'
 import { toast } from 'sonner'
 import { useTrackerOverview } from './hooks/use-tracker-overview'
@@ -19,7 +24,12 @@ import ViewTransition from './components/view-transition'
 import { useTrackerJobs } from './hooks/use-tracker-jobs'
 import useTrackerStore, { showFocusedTrackerJobs } from './store'
 import { selectTrackerListJobs } from './store/selectors'
-import { filterJobs, getTrackerLoadErrorMeta } from './utils'
+import {
+  filterJobs,
+  getPendingJob,
+  getNextActionBadge,
+  getTrackerLoadErrorMeta,
+} from './utils'
 
 function TrackerContent() {
   const {
@@ -145,6 +155,10 @@ function TrackerContent() {
   const complete = useTrackerStore((state) => state.scopeComplete)
   const overview = useTrackerOverview()
 
+  const noArchives = useTrackerStore(
+    (state) => state.historyCounts?.archivedTotal === 0 && !state.countsError,
+  )
+
   const visibleCount = complete
     ? visibleJobs.length
     : overview.busy || overview.error
@@ -182,78 +196,127 @@ function TrackerContent() {
       useTrackerStore.setState({ selectedIds: nextSelectedIds })
   }, [visibleJobs])
 
-  const state = busy
-    ? 'loading'
-    : error && !isInitialized
-      ? 'error'
-      : visibleJobs.length || more
-        ? viewMode
-        : filtering
-          ? 'filtered'
-          : showArchived
-            ? 'archived'
-            : 'empty'
+  const selecting = useTrackerStore((state) => state.isSelectMode)
+
+  const nextJob = useMemo(
+    () =>
+      selecting || filtering || showArchived
+        ? undefined
+        : getPendingJob(visibleJobs),
+    [selecting, filtering, showArchived, visibleJobs],
+  )
+
+  const firstJob =
+    !busy &&
+    !error &&
+    !filtering &&
+    !showArchived &&
+    !visibleJobs.length &&
+    !more &&
+    noArchives &&
+    !overview.busy &&
+    overview.stats.total === 0
+
+  const state = firstJob
+    ? 'first'
+    : busy
+      ? 'loading'
+      : error && !isInitialized
+        ? 'error'
+        : visibleJobs.length || more
+          ? viewMode
+          : filtering
+            ? 'filtered'
+            : showArchived
+              ? 'archived'
+              : 'empty'
 
   return (
     <>
       <PageLayout workspace>
-        <TrackerHeader />
+        {firstJob ? <PageTitle>求职跟进</PageTitle> : <TrackerHeader />}
         <main
           aria-label='职位工作区'
-          className='@container/tracker flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background md:border-t'
+          className={`@container/tracker flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background ${firstJob ? '' : 'md:border-t'}`}
         >
-          <TrackerToolbar visibleCount={visibleCount} />
-          <div className='flex min-h-7 shrink-0 items-center text-xs text-muted-foreground'>
-            {isInitialized && (
-              <>
-                <span role='status' className='sr-only'>
-                  {loading ? '正在刷新职位' : error ? `刷新失败：${error}` : ''}
-                </span>
-                <AnimatedContent
-                  animationKey={
-                    error ? 'error' : showRefreshing ? 'refreshing' : 'idle'
-                  }
-                >
-                  {error ? (
-                    <div className='flex min-w-0 flex-wrap items-center gap-2'>
-                      <span className='break-words'>
-                        刷新失败，仍显示上次结果：{error}
-                      </span>
-                      <Button
-                        variant='ghost'
-                        size='sm'
-                        className='h-7 px-2 text-xs'
-                        onClick={reload}
-                        disabled={loading}
+          {!firstJob && <TrackerToolbar visibleCount={visibleCount} />}
+          {!firstJob && (
+            <div className='flex min-h-7 shrink-0 items-center text-xs text-muted-foreground'>
+              {isInitialized && (
+                <>
+                  <span role='status' className='sr-only'>
+                    {loading
+                      ? '正在刷新职位'
+                      : error
+                        ? `刷新失败：${error}`
+                        : ''}
+                  </span>
+                  <AnimatedContent
+                    className='min-w-0'
+                    animationKey={
+                      error ? 'error' : showRefreshing ? 'refreshing' : 'idle'
+                    }
+                  >
+                    {error ? (
+                      <div className='flex min-w-0 flex-wrap items-center gap-2'>
+                        <span className='break-words'>
+                          刷新失败，仍显示上次结果：{error}
+                        </span>
+                        <Button
+                          variant='ghost'
+                          size='sm'
+                          className='h-7 px-2 text-xs'
+                          onClick={reload}
+                          disabled={loading}
+                        >
+                          重试
+                        </Button>
+                      </div>
+                    ) : showRefreshing ? (
+                      <span
+                        className='inline-flex items-center gap-1.5'
+                        aria-hidden
                       >
-                        重试
+                        <Spinner className='size-3' aria-hidden />
+                        正在刷新职位
+                      </span>
+                    ) : nextJob ? (
+                      <Button
+                        variant='link'
+                        size='sm'
+                        className='h-8 max-w-full justify-start gap-2 px-1 text-xs'
+                        onClick={() =>
+                          useTrackerStore.getState().openJobDrawer(nextJob)
+                        }
+                      >
+                        <span className='shrink-0 font-medium text-amber-700 dark:text-amber-400'>
+                          {getNextActionBadge(nextJob)?.label ?? '待跟进'}
+                        </span>
+                        <span className='truncate'>
+                          {nextJob.company} ·{' '}
+                          {nextJob.next_action || nextJob.position}
+                        </span>
                       </Button>
-                    </div>
-                  ) : showRefreshing ? (
-                    <span
-                      className='inline-flex items-center gap-1.5'
-                      aria-hidden
-                    >
-                      <Spinner className='size-3' aria-hidden />
-                      正在刷新职位
-                    </span>
-                  ) : null}
-                </AnimatedContent>
-              </>
-            )}
-          </div>
+                    ) : null}
+                  </AnimatedContent>
+                </>
+              )}
+            </div>
+          )}
           <ViewTransition
-            id={isMobile ? 'tracker-mobile-results' : undefined}
-            role={isMobile ? 'tabpanel' : undefined}
+            id={isMobile && !firstJob ? 'tracker-mobile-results' : undefined}
+            role={isMobile && !firstJob ? 'tabpanel' : undefined}
             aria-labelledby={
-              isMobile
+              isMobile && !firstJob
                 ? `tracker-filter-${filterStatus ?? metricFilter ?? 'all'}`
                 : undefined
             }
             animationKey={state}
             className='flex min-h-0 min-w-0 flex-1 flex-col pt-1 md:pt-3'
           >
-            {state === 'loading' ? (
+            {state === 'first' ? (
+              <FirstJob inline />
+            ) : state === 'loading' ? (
               <TrackerContentSkeleton viewMode={viewMode} />
             ) : state === 'board' ? (
               <BoardView jobs={visibleJobs} />

@@ -31,7 +31,15 @@ export function CreationProfile() {
           )}
         >
           <span className='block text-sm font-medium'>{guide.label}</span>
-          <span className='mt-1 block text-xs leading-5 text-muted-foreground'></span>
+          <span className='mt-1 block text-xs leading-5 text-muted-foreground'>
+            {
+              {
+                graduate: '前端开发工程师',
+                experienced: '客户运营专员',
+                'career-change': '用户运营转产品经理',
+              }[key]
+            }
+          </span>
         </Button>
       ))}
     </div>

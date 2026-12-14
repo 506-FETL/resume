@@ -4,7 +4,7 @@ import type { WriteOp } from './write-plan'
  * 写操作执行器的可注入依赖。
  *
  * `updateText` 与 `setLeaf` 从外部注入，使本模块**不 import 任何 `@/` 别名或 Automerge**，
- * 从而可脱离构建工具用 `node --test` 直接测试。真实依赖在 `apply-write-ops.ts` 组装。
+ * 可独立验证操作分发。真实依赖在 `apply-write-ops.ts` 组装。
  */
 export interface WriteDeps {
   updateText: (doc: any, path: (string | number)[], value: string) => void

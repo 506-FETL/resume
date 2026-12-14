@@ -1,3 +1,4 @@
+import { measureRequest } from '@/lib/diagnostics'
 import { createClient } from '@supabase/supabase-js'
 import { recoveryCallback } from '@/lib/auth/recovery-callback'
 
@@ -14,6 +15,7 @@ const supabase = createClient(
     },
     // 全局配置
     global: {
+      fetch: measureRequest,
       headers: {
         'x-client-info': 'resume-app',
       },

@@ -3,20 +3,15 @@ import { PageHeader } from '@/components/layout/page-layout'
 import { Button } from '@/components/ui/button'
 
 interface HeaderProps {
-  createDisabled?: boolean
   onCreate: MouseEventHandler<HTMLButtonElement>
 }
 
-function Header({ onCreate, createDisabled }: HeaderProps) {
+function Header({ onCreate }: HeaderProps) {
   return (
     <PageHeader
-      title='首页'
+      title='最近简历'
       actions={
-        <Button
-          aria-label='打开创建简历表单'
-          onClick={onCreate}
-          disabled={createDisabled}
-        >
+        <Button variant='outline' onClick={onCreate}>
           创建简历
         </Button>
       }

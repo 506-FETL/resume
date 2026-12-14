@@ -1,13 +1,19 @@
 import type { RemoteFieldArrayAdapters } from '@/hooks/form-remote-sync'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { motion } from 'motion/react'
+import { ChevronDown } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useMemo, useState } from 'react'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { Form } from '@/components/ui/form'
 import { Separator } from '@/components/ui/separator'
 import { ResumeFormSync } from '../shared/resume-form-sync'
-import { SPRING } from '@/lib/motion'
+import { DURATION } from '@/lib/motion'
 import { resumeSchema } from '@/lib/schema'
 import { cn } from '@/lib/utils'
 import useResumeStore from '@/store/resume/form'
@@ -51,23 +57,43 @@ function BasicResumeForm({ className }: { className?: string }) {
         fieldArrays={remoteFieldArrays}
       />
       <form id='basic-resume-form' className={cn(className)}>
-        <ResumePhotoField form={form} />
-        <motion.div
-          layout={!reduceMotion}
-          transition={reduceMotion ? { duration: 0 } : SPRING.layout}
-          className='grid grid-cols-1 items-start gap-4 @lg/panel:grid-cols-2 @3xl/panel:grid-cols-3 @5xl/panel:grid-cols-4 [&>[data-slot=form-item]]:min-w-0'
-        >
-          <PersonalFields form={form} />
+        <div className='grid grid-cols-1 items-start gap-4 @3xl/panel:grid-cols-3 [&>[data-slot=form-item]]:min-w-0'>
           <ContactFields form={form} />
-          <DemographicFields form={form} />
-        </motion.div>
-        <Separator className='mt-6' />
-        <CustomFields
-          form={form}
-          fields={fields}
-          append={append}
-          remove={remove}
-        />
+        </div>
+        <ResumePhotoField form={form} />
+        <Collapsible className='mt-4 border-t pt-2'>
+          <CollapsibleTrigger asChild>
+            <Button
+              type='button'
+              variant='ghost'
+              data-extra-personal-fields
+              className='group w-full justify-between px-0 hover:bg-transparent'
+            >
+              更多个人信息
+              <ChevronDown
+                className='text-muted-foreground transition-transform ease-(--ui-motion-enter-ease) group-data-[state=open]:rotate-180'
+                style={{
+                  transitionDuration: `${reduceMotion ? 0 : DURATION.base}s`,
+                }}
+              />
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent
+            style={reduceMotion ? { animation: 'none' } : undefined}
+          >
+            <div className='grid grid-cols-1 items-start gap-4 py-3 px-1 @lg/panel:grid-cols-2 @3xl/panel:grid-cols-3 [&>[data-slot=form-item]]:min-w-0'>
+              <PersonalFields form={form} />
+              <DemographicFields form={form} />
+            </div>
+            <Separator className='mt-2' />
+            <CustomFields
+              form={form}
+              fields={fields}
+              append={append}
+              remove={remove}
+            />
+          </CollapsibleContent>
+        </Collapsible>
       </form>
     </Form>
   )

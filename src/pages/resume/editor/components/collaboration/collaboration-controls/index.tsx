@@ -1,7 +1,6 @@
 import { Spinner } from '@/components/ui/spinner'
 import type { ReactNode } from 'react'
 import {
-  ArrowUpDown,
   Clock,
   Cloud,
   HardDrive,
@@ -27,7 +26,6 @@ import { useResumeDisplayName } from '../../../hooks/use-resume-display-name'
 import { useCollaborationPanel } from '../context'
 
 interface CollaborationControlsProps {
-  onOpenSortDialog?: () => void
   /** 侧栏形态：不使用 Drawer 原语，改用普通元素 */
   plain?: boolean
   actions?: ReactNode
@@ -35,7 +33,6 @@ interface CollaborationControlsProps {
 }
 
 export function CollaborationControls({
-  onOpenSortDialog,
   plain = false,
   actions,
   headingAction,
@@ -57,14 +54,14 @@ export function CollaborationControls({
   const resumeId = useCurrentResumeStore((state) => state.resumeId)
   const resumeName = useResumeDisplayName()
   const syncError = useResumeStore((state) => state.syncError)
-  const { openDialog: openQuickDialog } = useShareStore()
+  const openQuickDialog = useShareStore((state) => state.openDialog)
   const isOffline = Boolean(resumeId) && isOfflineResumeId(resumeId!)
   const canShare = Boolean(resumeId) && !isOffline
 
   const shareDisabledReason = !resumeId
     ? '当前未选择简历'
     : isOffline
-      ? '离线简历需先同步到云端才能分享'
+      ? '同步到云端后即可分享'
       : undefined
 
   const HeaderTag = plain ? 'div' : DrawerHeader
@@ -84,9 +81,10 @@ export function CollaborationControls({
     <div
       className={cn(
         'text-sm text-muted-foreground flex flex-wrap items-center gap-2',
-        isMobile && 'justify-center',
+        isMobile && 'justify-between gap-1',
       )}
     >
+      {isMobile && actions}
       <div
         className={cn(
           'flex flex-wrap items-center gap-2',
@@ -94,69 +92,60 @@ export function CollaborationControls({
         )}
       >
         <Button
-          size={isMobile ? 'icon' : 'sm'}
-          variant='outline'
+          size={isMobile && !syncError ? 'icon' : 'sm'}
+          variant={syncError ? 'outline' : 'ghost'}
           onClick={onManualSync}
           disabled={isSyncing || !pendingChanges}
-          aria-label='手动保存'
+          aria-label={syncError ? '重试保存' : '手动保存'}
         >
           <Save className='size-4' />
-          {!isMobile && '手动保存'}
+          {syncError ? '重试' : !isMobile && '手动保存'}
         </Button>
-        <span>
-          <Button
-            size={isMobile ? 'icon' : 'sm'}
-            variant={isSharing ? 'default' : 'outline'}
-            onClick={openCollaborationDialog}
-            disabled={Boolean(collabDisabledReason) || isCollabConnecting}
-            aria-description={collabDisabledReason ?? undefined}
-            aria-label={
-              collaborationConnectionLabel ??
-              (isSharing ? '协作中' : '开启协作')
-            }
-            className={cn(
-              'transition-colors',
-              isSharing &&
-                !isCollabConnecting &&
-                'bg-emerald-500 text-white hover:bg-emerald-600 shadow-sm',
-            )}
-          >
-            {isCollabConnecting ? (
-              <Spinner className='size-4' />
-            ) : isSharing ? (
-              <Radio className='size-4' />
-            ) : (
-              <Share2 className='size-4' />
-            )}
-            {!isMobile &&
-              (collaborationConnectionLabel ??
-                (isSharing ? '协作中' : '开启协作'))}
-          </Button>
-        </span>
-        <Button
-          size={isMobile ? 'icon' : 'sm'}
-          variant='outline'
-          onClick={() => resumeId && openQuickDialog(resumeId, resumeName)}
-          disabled={!canShare}
-          aria-label='分享简历'
-          aria-description={shareDisabledReason}
-        >
-          <Link2 className='size-4' />
-          {!isMobile && '分享'}
-        </Button>
-        {isMobile && onOpenSortDialog && (
-          <Button
-            size='icon'
-            variant='outline'
-            onClick={onOpenSortDialog}
-            aria-label='调整模块顺序'
-            data-feature-guide-sort
-          >
-            <ArrowUpDown className='size-4' />
-          </Button>
+        {(!isMobile || !isOffline) && (
+          <>
+            <Button
+              size={isMobile ? 'icon' : 'sm'}
+              variant={isSharing ? 'default' : 'outline'}
+              onClick={openCollaborationDialog}
+              disabled={Boolean(collabDisabledReason) || isCollabConnecting}
+              aria-description={collabDisabledReason ?? undefined}
+              aria-label={
+                collaborationConnectionLabel ??
+                (isSharing ? '协作中' : '开启协作')
+              }
+              className={cn(
+                'transition-colors',
+                isSharing &&
+                  !isCollabConnecting &&
+                  'bg-emerald-500 text-white hover:bg-emerald-600 shadow-sm',
+              )}
+            >
+              {isCollabConnecting ? (
+                <Spinner className='size-4' />
+              ) : isSharing ? (
+                <Radio className='size-4' />
+              ) : (
+                <Share2 className='size-4' />
+              )}
+              {!isMobile &&
+                (collaborationConnectionLabel ??
+                  (isSharing ? '协作中' : '开启协作'))}
+            </Button>
+            <Button
+              size={isMobile ? 'icon' : 'sm'}
+              variant='outline'
+              onClick={() => resumeId && openQuickDialog(resumeId, resumeName)}
+              disabled={!canShare}
+              aria-label='分享简历'
+              aria-description={shareDisabledReason}
+            >
+              <Link2 className='size-4' />
+              {!isMobile && '分享'}
+            </Button>
+          </>
         )}
       </div>
-      {actions}
+      {!isMobile && actions}
       {isSharing && (
         <span className='text-xs font-medium text-emerald-600 dark:text-emerald-400'>
           协作人数
@@ -167,42 +156,56 @@ export function CollaborationControls({
   )
 
   return (
-    <HeaderTag className={cn('relative gap-3', plain && 'flex flex-col p-4')}>
+    <HeaderTag
+      className={cn(
+        'relative gap-3',
+        plain
+          ? 'flex flex-col p-4'
+          : 'gap-2 pt-3 group-data-[swipe-axis=y]/drawer-popup:text-left',
+      )}
+    >
       <div className='flex min-w-0 items-center gap-3'>
-        <TitleTag className='flex min-w-0 items-center gap-2 font-semibold'>
-          {isOffline ? (
-            <HardDrive
-              aria-hidden
-              className='size-4 shrink-0 text-muted-foreground'
-            />
-          ) : (
-            <Cloud
-              aria-hidden
-              className='size-4 shrink-0 text-muted-foreground'
-            />
-          )}
-          <span className='truncate'>{resumeName}</span>
-        </TitleTag>
-        <span role='status' aria-live='polite' className='shrink-0'>
-          <AnimatedContent
-            as='span'
-            animationKey={syncStatusKey}
-            className='block'
-          >
-            {renderSyncStatus({
-              isOffline,
-              isSyncing,
-              syncError,
-              pendingChanges,
-              lastSyncTime,
-            })}
-          </AnimatedContent>
-        </span>
+        <div className='flex min-w-0 flex-1 flex-col gap-1'>
+          <TitleTag className='flex min-w-0 items-center gap-2 font-semibold'>
+            {isOffline ? (
+              <HardDrive
+                aria-hidden
+                className='size-4 shrink-0 text-muted-foreground'
+              />
+            ) : (
+              <Cloud
+                aria-hidden
+                className='size-4 shrink-0 text-muted-foreground'
+              />
+            )}
+            <span className='truncate'>{resumeName}</span>
+          </TitleTag>
+          <span role='status' aria-live='polite' className='shrink-0'>
+            <AnimatedContent
+              as='span'
+              animationKey={syncStatusKey}
+              className='block'
+            >
+              {renderSyncStatus({
+                isOffline,
+                isSyncing,
+                syncError,
+                pendingChanges,
+                lastSyncTime,
+              })}
+            </AnimatedContent>
+          </span>
+        </div>
         {headingAction && (
           <div className='ml-auto shrink-0'>{headingAction}</div>
         )}
       </div>
-      {plain ? body : <DrawerDescription render={body} />}
+      {!plain && (
+        <DrawerDescription className='sr-only'>
+          切换栏目编辑简历，或逐项查看检查结果。
+        </DrawerDescription>
+      )}
+      {body}
     </HeaderTag>
   )
 }
@@ -231,8 +234,8 @@ function renderSyncStatus({
 
   if (syncError) {
     return (
-      <span className='text-sm text-destructive font-normal'>
-        保存失败，请重试
+      <span className='inline-block max-h-16 overflow-y-auto text-xs break-all text-destructive font-normal'>
+        本次修改仍在编辑器中，保存失败。{syncError}
       </span>
     )
   }
@@ -248,11 +251,16 @@ function renderSyncStatus({
 
   if (lastSyncTime) {
     return (
-      <span className='text-sm text-green-600 font-normal dark:text-green-400'>
-        {isOffline ? '已保存到本地' : '已同步'} {formatTime(lastSyncTime)}
+      <span className='text-xs text-muted-foreground font-normal'>
+        {isOffline ? '已保存到本地' : '已同步到云端'} ·{' '}
+        {formatTime(lastSyncTime)}
       </span>
     )
   }
 
-  return null
+  return (
+    <span className='text-xs text-muted-foreground'>
+      {isOffline ? '仅保存在此浏览器' : '云端简历'}
+    </span>
+  )
 }

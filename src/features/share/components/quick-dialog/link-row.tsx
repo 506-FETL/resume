@@ -23,7 +23,11 @@ import { DURATION, EASE } from '@/lib/motion'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import useShareStore from '@/store/share'
 import { hasShareOperationDialog } from '@/store/share/selectors'
-import { buildShareUrl, formatShareUrlForDisplay } from '../../utils'
+import {
+  buildShareUrl,
+  formatShareUrlForDisplay,
+  formatSharedContacts,
+} from '../../utils'
 import VersionBadge from '../version-badge'
 
 interface LinkRowProps {
@@ -39,7 +43,7 @@ export function LinkRow({ ref, share, busy }: LinkRowProps) {
     openSettingsDialog,
     openArchiveDialog,
     openDeleteDialog,
-  } = useShareStore()
+  } = useShareStore.getState()
 
   const reduceMotion = useReducedMotion()
 
@@ -165,6 +169,7 @@ export function LinkRow({ ref, share, busy }: LinkRowProps) {
       </div>
 
       <div className='flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground'>
+        <span>{formatSharedContacts(share)}</span>
         <span>打开 {share.view_count} 次</span>
         {share.last_viewed_at && (
           <span>

@@ -1,13 +1,17 @@
 import type { ResumeToolContext } from '@/features/optimization-tools/types'
 import type { FindingsGroup, Suggestion } from '@/pages/optimize/types'
+import { ListChecks } from 'lucide-react'
 import {
-  CircleAlert,
-  FileText,
-  ListChecks,
-  Sparkles,
-  TriangleAlert,
-  Wand2,
-} from 'lucide-react'
+  AlertDialog,
+  AlertDialogTrigger,
+  AlertDialogContent,
+  AlertDialogTitle,
+  AlertDialogHeader,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+  AlertDialogAction,
+} from '@/components/ui/alert-dialog'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -21,8 +25,6 @@ import {
   ToolPanelBody,
   ToolPanelCard,
   ToolPanelHeader,
-  ToolStatCard,
-  ToolStatsGrid,
 } from '../shared/primitives'
 import FormatterFindingCard from './finding-card'
 import {
@@ -101,7 +103,7 @@ function FormatterTool({ onResumeUpdated, resumeContext }: FormatterToolProps) {
     if (batchResult.autoApplicableSuggestionCount === 0) {
       toast.info(
         batchResult.requiresInputSuggestionCount > 0
-          ? '请先在下方补充真实信息，再一键应用'
+          ? '请先在下方补充真实信息，再应用建议'
           : '剩余问题存在同字段冲突，请逐条确认',
       )
 
@@ -178,7 +180,7 @@ function FormatterTool({ onResumeUpdated, resumeContext }: FormatterToolProps) {
         batchResult.conflictedSuggestionCount > 0 ||
           batchResult.requiresInputSuggestionCount > 0
           ? `已应用 ${batchResult.autoApplicableSuggestionCount} 条优化，剩余建议请补充或逐条确认`
-          : '已完成当前简历的一键优化',
+          : `已应用 ${batchResult.autoApplicableSuggestionCount} 条建议`,
       )
     } catch (error) {
       if (isCurrent()) toast.error(formatToolError(error))
@@ -187,151 +189,76 @@ function FormatterTool({ onResumeUpdated, resumeContext }: FormatterToolProps) {
     }
   }
 
-  const actionLabel = applying
-    ? '应用中...'
-    : batchResult.autoApplicableSuggestionCount > 0
-      ? `一键应用 ${batchResult.autoApplicableSuggestionCount} 条建议`
-      : batchResult.pendingIssueCount > 0
-        ? batchResult.requiresInputSuggestionCount > 0
-          ? '先补充真实信息'
-          : '存在冲突，需逐项确认'
-        : '已全部处理'
+  const count = batchResult.autoApplicableSuggestionCount
+
+  const fields = [
+    ...new Map(
+      batchResult.suggestionsToApply.map(({ locate }) => [
+        locate.path,
+        [locate.sectionLabel, locate.itemLabel, locate.fieldLabel]
+          .filter(Boolean)
+          .join(' / ') || locate.path,
+      ]),
+    ).entries(),
+  ]
+
+  const review =
+    batchResult.requiresInputSuggestionCount +
+    batchResult.conflictedSuggestionCount
 
   return (
-    <div className='space-y-8'>
-      <ToolPanelCard>
-        <ToolPanelHeader
-          action={
-            <Button
-              ref={actionButtonRef}
-              className='w-full sm:w-auto'
-              onClick={handleApply}
-              disabled={
-                applying ||
-                !activeAtsConfig ||
-                batchResult.pendingIssueCount === 0
-              }
-            >
-              <Wand2 className='size-4' />
-              {actionLabel}
-            </Button>
-          }
-          title='一键优化'
-          icon={Wand2}
-          badge={
-            <ToolMetaBadge
-              tone={batchResult.pendingIssueCount > 0 ? 'warning' : 'success'}
-            >
-              {batchResult.pendingIssueCount > 0
-                ? `${batchResult.pendingIssueCount} 个待处理问题`
-                : '自动修复已完成'}
-            </ToolMetaBadge>
-          }
-        />
-        <ToolPanelBody>
-          <ToolStatsGrid>
-            <ToolStatCard
-              label='待处理问题'
-              value={batchResult.pendingIssueCount}
-              icon={CircleAlert}
-              tone={batchResult.pendingIssueCount > 0 ? 'warning' : 'success'}
-              badge={
-                <ToolMetaBadge
-                  tone={
-                    batchResult.pendingIssueCount > 0 ? 'warning' : 'success'
-                  }
+    <div className='space-y-6'>
+      {activeAtsConfig && batchResult.pendingIssueCount > 0 && (
+        <div className='flex flex-wrap items-center justify-between gap-3'>
+          <p className='text-sm text-muted-foreground' role='status'>
+            可应用 {count} 条建议{review > 0 && `，另有 ${review} 条需确认`}
+          </p>
+          {count > 0 && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  ref={actionButtonRef}
+                  disabled={applying}
+                  aria-busy={applying}
                 >
-                  问题总览
-                </ToolMetaBadge>
-              }
-            />
-            <ToolStatCard
-              label='待执行建议'
-              value={batchResult.pendingSuggestionCount}
-              icon={ListChecks}
-              tone='info'
-              badge={<ToolMetaBadge tone='info'>建议池</ToolMetaBadge>}
-            />
-            <ToolStatCard
-              label='可一键完成'
-              value={batchResult.autoApplicableIssueCount}
-              icon={Sparkles}
-              tone='success'
-              badge={<ToolMetaBadge tone='success'>自动应用</ToolMetaBadge>}
-            />
-            <ToolStatCard
-              label='需人工确认'
-              value={
-                batchResult.conflictedSuggestionCount +
-                batchResult.requiresInputSuggestionCount
-              }
-              hint='补充真实信息或确认同字段冲突'
-              icon={TriangleAlert}
-              tone={
-                batchResult.conflictedSuggestionCount +
-                  batchResult.requiresInputSuggestionCount >
-                0
-                  ? 'warning'
-                  : 'default'
-              }
-              badge={
-                <ToolMetaBadge
-                  tone={
-                    batchResult.conflictedSuggestionCount +
-                      batchResult.requiresInputSuggestionCount >
-                    0
-                      ? 'warning'
-                      : 'default'
-                  }
-                >
-                  {batchResult.conflictedSuggestionCount +
-                    batchResult.requiresInputSuggestionCount >
-                  0
-                    ? '待确认'
-                    : '无需确认'}
-                </ToolMetaBadge>
-              }
-            />
-          </ToolStatsGrid>
-        </ToolPanelBody>
-      </ToolPanelCard>
-
-      <ToolPanelCard>
-        <ToolPanelHeader
-          title='执行摘要'
-          icon={FileText}
-          badge={
-            <ToolMetaBadge tone='primary'>{`${batchResult.summary.length} 条说明`}</ToolMetaBadge>
-          }
-        />
-        <ToolPanelBody>
-          <div className='space-y-3'>
-            {batchResult.summary.map((line) => (
-              <div
-                key={line}
-                className='flex items-start gap-3 text-sm leading-6 text-muted-foreground'
-              >
-                <div className='mt-1 shrink-0 text-muted-foreground'>
-                  <Sparkles className='size-3.5' />
-                </div>
-                <p>{line}</p>
-              </div>
-            ))}
-          </div>
-        </ToolPanelBody>
-      </ToolPanelCard>
-
+                  {applying ? '正在应用' : '核对修改'}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>将修改当前简历</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    本次涉及 {fields.length} 个字段。
+                    {review > 0 && '需要补充或存在冲突的建议将保留。'}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <ul className='max-h-[40dvh] space-y-2 overflow-y-auto text-sm break-words'>
+                  {fields.map(([path, field]) => (
+                    <li key={path}>{field}</li>
+                  ))}
+                </ul>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>取消</AlertDialogCancel>
+                  <AlertDialogAction disabled={applying} onClick={handleApply}>
+                    应用 {count} 条建议
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
+        </div>
+      )}
       {!activeAtsConfig ? (
         <ToolEmptyState
           title='当前简历还没有问题分析结果'
           description='请先在页面顶部运行检测。'
         />
       ) : batchResult.pendingIssueCount === 0 ? (
-        <ToolEmptyState title='当前自动修复建议已全部完成' />
+        <ToolEmptyState title='没有待处理的建议' />
       ) : (
         <ToolPanelCard>
           <ToolPanelHeader
-            title='待执行问题'
+            title='待处理建议'
             description='同一字段有多条建议时，优先应用严重程度较高的一条，其余需逐项确认。'
             icon={ListChecks}
             badge={

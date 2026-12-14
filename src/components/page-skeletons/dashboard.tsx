@@ -11,7 +11,7 @@ import {
   LineChart,
   MessagesSquare,
   PencilRuler,
-  Plus,
+  Files,
   Send,
   Sparkles,
   TrendingUp,
@@ -29,7 +29,6 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import GettingStarted from '@/features/dashboard/getting-started'
 import {
   RecentResumesSkeleton,
   StatSkeleton,
@@ -68,18 +67,19 @@ export function DashboardPageSkeleton({
 
   return (
     <Wrapper>
-      {!contentOnly && (
-        <PageHeader title='首页' actions={<Button disabled>创建简历</Button>} />
-      )}
-      {guest && <GettingStarted isAuthenticated={false} hasResume={false} />}
       <section className='flex flex-col gap-3'>
-        <div className='flex items-center justify-between gap-3'>
-          <h2 className='text-base font-semibold'>最近简历</h2>
-          <Button asChild variant='ghost' size='sm'>
-            <Link to='/resume'>查看全部</Link>
-          </Button>
-        </div>
+        <PageHeader
+          title='最近简历'
+          actions={
+            <Button variant='outline' disabled>
+              创建简历
+            </Button>
+          }
+        />
         <RecentResumesSkeleton />
+        <Button asChild variant='ghost' size='sm' className='self-end'>
+          <Link to='/resume'>查看全部简历</Link>
+        </Button>
       </section>
       {!guest && (
         <>
@@ -240,8 +240,8 @@ export function DashboardPageSkeleton({
                     <div className='grid grid-cols-2 gap-2.5'>
                       {[
                         {
-                          label: '创建简历',
-                          icon: Plus,
+                          label: '职业档案',
+                          icon: Files,
                           color: 'bg-primary/10 text-primary',
                         },
                         {

@@ -15,7 +15,10 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
-import { HistoryWorkspaceSkeleton } from '@/components/page-skeletons/history'
+import {
+  HistoryHeaderSkeleton,
+  HistoryWorkspaceSkeleton,
+} from '@/components/page-skeletons/history'
 import { DURATION, EASE } from '@/lib/motion'
 import HistoryHeader from './components/header'
 import { createDeferredComponent } from '@/components/deferred-content'
@@ -55,7 +58,14 @@ function History() {
       <div className='shrink-0 empty:hidden [@media(max-height:500px)]:[&>div]:flex-nowrap'>
         <JobContextBar />
       </div>
-      <HistoryHeader activeResumeId={activeResumeId} />
+      {loading ? (
+        <HistoryHeaderSkeleton />
+      ) : (
+        <HistoryHeader
+          activeResumeId={activeResumeId}
+          hasOptions={hasOptions}
+        />
+      )}
 
       <AnimatePresence mode='wait' initial={false}>
         <PresenceDiv
@@ -79,7 +89,7 @@ function History() {
           {!activeResumeId && loading ? (
             <HistoryWorkspaceSkeleton />
           ) : !activeResumeId ? (
-            <Empty className='min-h-0 flex-1 overflow-y-auto rounded-xl border bg-muted/10'>
+            <Empty className='min-h-0 flex-1 justify-center-safe overflow-y-auto px-4'>
               <EmptyHeader>
                 <EmptyMedia variant='icon'>
                   <HistoryIcon />
@@ -89,11 +99,11 @@ function History() {
                     ? '简历列表暂时不可用'
                     : hasOptions
                       ? '请选择一份简历'
-                      : '暂无云端简历'}
+                      : '同步后即可保存版本'}
                 </EmptyTitle>
                 {(error || !hasOptions) && (
                   <EmptyDescription>
-                    {error || '版本记录仅支持云端简历，请先创建或同步简历。'}
+                    {error || '先把本地简历同步到云端，或新建一份云端简历。'}
                   </EmptyDescription>
                 )}
               </EmptyHeader>

@@ -17,7 +17,6 @@ import {
   FormLabel,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { useIsMobile } from '@/hooks/use-mobile'
 import { DURATION, EASE, SPRING } from '@/lib/motion'
 import { ResumeFieldExitSnapshot } from '../../../shared/resume-field-exit-snapshot'
 import { focusBeforeFieldRemoval } from '../../../shared/focus-before-field-removal'
@@ -35,7 +34,6 @@ export function CustomFields({
   append,
   remove,
 }: CustomFieldsProps) {
-  const isMobile = useIsMobile()
   const reduceMotion = useReducedMotion()
 
   function onAddField() {
@@ -53,14 +51,14 @@ export function CustomFields({
         <Button
           type='button'
           variant='outline'
-          size={isMobile ? 'icon' : 'sm'}
+          size='sm'
           onClick={onAddField}
           data-resume-field-add
           aria-label='添加自定义字段'
           className='mt-6'
         >
           <Plus />
-          {!isMobile && '添加自定义字段'}
+          添加自定义字段
         </Button>
       </motion.div>
       <div className='mt-6 flex min-w-0 flex-col gap-4'>

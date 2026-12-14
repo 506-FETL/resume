@@ -19,6 +19,12 @@ export function validateAddJobForm(formData: AddJobFormData): boolean {
     return false
   }
 
+  if (!formData.companyConfirmed) {
+    toast.error('请选择已有公司或新建公司')
+
+    return false
+  }
+
   return true
 }
 

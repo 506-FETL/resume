@@ -3,6 +3,8 @@ import type { CheckTarget } from '@/lib/resume-checks/types'
 import { create } from 'zustand'
 
 interface PreparationUiState {
+  panelOpen: boolean
+  setPanelOpen: (open: boolean) => void
   editRequest: {
     resumeId: string
     section: ORDERType
@@ -19,6 +21,8 @@ interface PreparationUiState {
 
 /** 编辑器在检查弹窗关闭后接收请求，打开桌面编辑栏或手机抽屉。 */
 export const usePreparationUiStore = create<PreparationUiState>((set) => ({
+  panelOpen: false,
+  setPanelOpen: (panelOpen) => set({ panelOpen }),
   editRequest: null,
   requestEdit: (resumeId, section, target) =>
     set((state) => ({

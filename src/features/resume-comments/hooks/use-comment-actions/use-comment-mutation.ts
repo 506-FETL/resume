@@ -5,7 +5,7 @@ import type {
 } from '../../api/client.ts'
 import { ResumeCommentClientError } from '../../api/client.ts'
 import { beginCommentPerformance } from '../../api/performance.ts'
-import { useResumeCommentContext } from '../../context.tsx'
+import { useResumeCommentContext } from '../../context'
 import type { ResumeCommentThread } from '../../types.ts'
 import { CommentScopeChangedError } from './helpers'
 import type { useCommentActor } from './use-comment-access'

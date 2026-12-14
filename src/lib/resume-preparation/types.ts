@@ -21,7 +21,7 @@ export interface ImportDraft {
   sourceText: string
   sourceName: string
   content: CreationContent | null
-  contentSource?: 'import' | 'profile' | 'template'
+  contentSource?: 'import' | 'profile' | 'template' | 'blank'
   creationMode?: 'local' | 'cloud'
   selectedTemplate?: CreationTemplateSelection
   unassignedText: string

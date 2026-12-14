@@ -12,6 +12,46 @@ import Pages from 'vite-plugin-pages'
 import wasm from 'vite-plugin-wasm'
 import { WORKSPACE_PATH } from './src/lib/workspace-path'
 
+// 仅合并各工作台入口实测共用的图标，首页和编辑器专用图标仍随各自入口加载。
+const workspaceIcons = new Set([
+  'arrow-right',
+  'file-user',
+  'share-2',
+  'pencil-ruler',
+  'layout-template',
+  'history',
+  'check',
+  'ellipsis-vertical',
+  'chevron-right',
+  'star',
+  'plus',
+  'file-text',
+  'search',
+  'users',
+  'flag',
+  'send',
+  'circle-check-big',
+  'trending-up',
+  'arrow-left',
+  'list',
+  'upload',
+  'save',
+  'chevron-down',
+  'refresh-ccw',
+  'settings-2',
+  'briefcase-business',
+  'archive',
+  'message-square-text',
+  'circle-x',
+  'palette',
+  'check-check',
+  'list-filter',
+  'list-checks',
+  'triangle-alert',
+  'info',
+  'messages-square',
+])
+
 function experienceFileView(): Plugin {
   let env: Record<string, string>
 
@@ -46,7 +86,7 @@ export default defineConfig({
   cacheDir: 'node_modules/.vite/source-scan',
   server: {
     watch: {
-      ignored: ['**/.superpowers/**', '**/tests/**'],
+      ignored: ['**/.superpowers/**', '**/tests/**', '**/coverage/**'],
     },
   },
   plugins: [
@@ -87,6 +127,7 @@ export default defineConfig({
     tailwindcss(),
     Pages({
       exclude: [
+        '**/__SPEC__/**',
         '**/components/**',
         '**/utils/**',
         '**/*.test.*',
@@ -121,6 +162,15 @@ export default defineConfig({
         onlyExplicitManualChunks: true,
         // 详情与时间线共享预览上下文；重试工作区入口时，两者仍应引用同一份实例。
         manualChunks(id) {
+          // 工作台路由骨架随外壳一起加载，合并共享小模块，保留编辑工具独立的重试入口。
+          if (/\/src\/components\/(page-skeletons|route-skeleton)\//.test(id))
+            return 'workspace-skeletons'
+          if (
+            id.includes('/lucide-react/dist/esm/icons/') &&
+            workspaceIcons.has(path.basename(id, '.js'))
+          )
+            return 'workspace-icons'
+
           if (id.endsWith('/pages/history/components/workspace/index.tsx'))
             return 'history-workspace'
 
@@ -134,7 +184,7 @@ export default defineConfig({
   optimizeDeps: {
     esbuildOptions: { minify: true },
     // 路由来自虚拟模块；直接扫描前端源码，避免首次打开功能时补构建并整页刷新。
-    entries: ['index.html', 'src/**/*.{ts,tsx}'],
+    entries: ['index.html', 'src/**/*.{ts,tsx}', '!src/**/__SPEC__/**'],
     include: [
       'react',
       'react-dom',

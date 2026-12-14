@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog'
 
 interface DeleteResumeDialogProps {
+  local: boolean
   resumeName: string
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -20,6 +21,7 @@ interface DeleteResumeDialogProps {
 
 export default function DeleteResumeDialog({
   resumeName,
+  local,
   open,
   onOpenChange,
   onConfirm,
@@ -50,7 +52,9 @@ export default function DeleteResumeDialog({
             >
               {resumeName}
             </Badge>
-            的所有数据将永久删除，无法恢复。
+            {local
+              ? ' 将从此浏览器删除。删除后可在提示中撤销。'
+              : ' 的所有数据将永久删除，无法恢复。'}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

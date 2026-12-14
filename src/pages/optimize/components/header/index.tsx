@@ -9,6 +9,7 @@ import { AnalysisDialog } from './analysis-dialog'
 import { ResumeManager } from './resume-manager'
 
 function Header() {
+  const selected = useAtsStore((s) => Boolean(s.selectedResumeId))
   const startAnalysis = useAtsStore((s) => s.startAnalysis)
   const status = useAtsStore((s) => s.analysisState.status)
   const loadError = useAtsStore((s) => s.loadError)
@@ -62,11 +63,24 @@ function Header() {
 
   return (
     <div className='min-w-0 max-sm:[&>header]:flex-col'>
-      <PageHeader
-        title='简历优化'
-        actions={
-          <>
-            <ResumeManager />
+      <div
+        className={
+          selected ? 'flex flex-wrap items-center justify-between gap-3' : ''
+        }
+      >
+        <PageHeader title='简历优化' />
+        <div
+          className={
+            selected
+              ? 'flex max-w-full flex-wrap items-center gap-2'
+              : 'flex min-h-[45vh] flex-col items-center justify-center gap-6'
+          }
+        >
+          {!selected && (
+            <h2 className='text-lg font-medium'>想检查哪份简历？</h2>
+          )}
+          <ResumeManager />
+          {selected && (
             <AnalysisActions
               hasAnalysis={hasAnalysis}
               hasReport={hasReport}
@@ -74,9 +88,9 @@ function Header() {
               onViewAnalysis={handleViewAnalysis}
               onStartAnalysis={handleStartAnalysis}
             />
-          </>
-        }
-      />
+          )}
+        </div>
+      </div>
       <AnimatedContent
         animationKey={
           isProcessing

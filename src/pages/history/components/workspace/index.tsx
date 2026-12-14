@@ -202,7 +202,7 @@ export default function HistoryWorkspace({
 
   if (error) {
     return (
-      <Empty className='min-h-0 flex-1 overflow-y-auto border border-dashed bg-muted/20'>
+      <Empty className='min-h-0 flex-1 overflow-y-auto justify-center-safe px-4'>
         <EmptyHeader>
           <EmptyMedia variant='icon'>
             <HistoryIcon />

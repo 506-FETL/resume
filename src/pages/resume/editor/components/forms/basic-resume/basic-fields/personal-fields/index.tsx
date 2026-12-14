@@ -9,7 +9,6 @@ import {
   FormItem,
   FormLabel,
 } from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
 import { MonthPicker } from '@/components/ui/month-picker'
 import {
   Popover,
@@ -35,18 +34,6 @@ export function PersonalFields({ form }: PersonalFieldsProps) {
 
   return (
     <>
-      <FormField
-        control={form.control}
-        name='name'
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>您的姓名</FormLabel>
-            <FormControl>
-              <Input placeholder='输入您的姓名' {...field} />
-            </FormControl>
-          </FormItem>
-        )}
-      />
       <FormField
         control={form.control}
         name='gender'

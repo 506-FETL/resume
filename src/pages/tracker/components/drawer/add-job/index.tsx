@@ -10,6 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Spinner } from '@/components/ui/spinner'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -36,8 +37,10 @@ import { AddJobStageSection } from './add-job-stage-section'
 
 export default function AddJobDrawer({
   opener,
+  inline = false,
 }: {
   opener?: HTMLElement | null
+  inline?: boolean
 }) {
   const {
     addDrawerOpen,
@@ -60,29 +63,36 @@ export default function AddJobDrawer({
     handleSubmit,
     handleCancel,
     handleOpenChange,
-  } = useAddJob()
+  } = useAddJob(inline)
 
   const fields = (
     <AddJobForm
       formData={formData}
       onChange={handleChange}
       onCompanyChange={handleCompanyChange}
-    >
-      <div className='space-y-2'>
-        <Button
-          type='button'
-          variant='outline'
-          disabled={extracting || !formData.jd_text.trim()}
-          onClick={extract}
-        >
-          {extracting ? '正在提取…' : '提取岗位'}
-        </Button>
-        {extractError && (
-          <p role='alert' className='text-sm text-destructive'>
-            {extractError}
+      inline={inline}
+      extractAction={
+        <div className='space-y-2'>
+          <p className='text-xs leading-5 text-muted-foreground'>
+            提取时会将职位描述发送到在线识别服务。
           </p>
-        )}
-      </div>
+          <Button
+            type='button'
+            variant='outline'
+            disabled={submitting || extracting || !formData.jd_text.trim()}
+            onClick={extract}
+          >
+            {extracting && <Spinner data-icon='inline-start' />}
+            {extracting ? '正在提取…' : '提取职位信息'}
+          </Button>
+          {extractError && (
+            <p role='alert' className='text-sm text-destructive'>
+              {extractError}
+            </p>
+          )}
+        </div>
+      }
+    >
       <AddJobStageSection
         formData={formData}
         onChange={handleChange}
@@ -93,28 +103,47 @@ export default function AddJobDrawer({
 
   const actions = (
     <>
-      <Button
-        variant='outline'
-        className={cn(isMobile && 'h-11 w-full')}
-        onClick={handleCancel}
-        disabled={submitting}
-      >
-        取消
-      </Button>
+      {!inline && (
+        <Button
+          variant='outline'
+          className={cn(isMobile && 'h-11 w-full')}
+          onClick={handleCancel}
+          disabled={submitting}
+        >
+          取消
+        </Button>
+      )}
       <Button
         ref={createButtonRef}
-        className={cn(isMobile && 'h-11 w-full')}
+        className={cn((isMobile || inline) && 'h-11 w-full')}
         onClick={() => handleSubmit()}
-        disabled={submitting}
+        disabled={submitting || extracting}
       >
-        {submitting ? '提交中...' : '创建职位'}
+        {submitting && <Spinner data-icon='inline-start' />}
+        {submitting ? '正在添加…' : '添加职位'}
       </Button>
     </>
   )
 
   return (
     <>
-      {isMobile ? (
+      {inline ? (
+        <div className='min-h-0 flex-1 overflow-y-auto'>
+          <section
+            className='mx-auto w-full max-w-md space-y-6 px-1 pt-4 pb-8 sm:pt-[8vh]'
+            aria-labelledby='first-job-title'
+          >
+            <h2
+              id='first-job-title'
+              className='text-lg font-semibold tracking-tight'
+            >
+              记录第一份意向职位
+            </h2>
+            {fields}
+            {actions}
+          </section>
+        </div>
+      ) : isMobile ? (
         <Drawer
           open={addDrawerOpen}
           onOpenChange={handleOpenChange}
@@ -166,7 +195,7 @@ export default function AddJobDrawer({
             event.preventDefault()
 
             if (
-              useTrackerStore.getState().addDrawerOpen &&
+              (inline || useTrackerStore.getState().addDrawerOpen) &&
               !createButtonRef.current?.disabled
             )
               createButtonRef.current?.focus({ preventScroll: true })

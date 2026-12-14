@@ -36,6 +36,10 @@ export function resolveTrackerMetricStatus(
     )
   if (metric !== 'pending') return metric
 
+  return getPendingJob(jobs)?.status ?? null
+}
+
+export function getPendingJob(jobs: JobApplication[]) {
   let pendingJob: JobApplication | undefined
 
   for (const job of jobs) {
@@ -46,7 +50,7 @@ export function resolveTrackerMetricStatus(
       pendingJob = job
   }
 
-  return pendingJob?.status ?? null
+  return pendingJob
 }
 
 // 历史到达过的最深阶段索引（基于 APPLICATION_STATUS_ORDER）。

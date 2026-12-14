@@ -1,93 +1,81 @@
-import type { MouseEventHandler } from 'react'
-import { ArrowRight, FilePlus2, LayoutTemplate } from 'lucide-react'
+import {
+  ChevronRight,
+  FilePlus2,
+  FileText,
+  LayoutTemplate,
+  Upload,
+} from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { PageTitle } from '@/components/layout/page-layout'
 import { Button } from '@/components/ui/button'
-import { GETTING_STARTED_STEPS } from '../const'
-
-interface GettingStartedProps {
-  isAuthenticated: boolean
-  hasResume: boolean
-  onCreate?: MouseEventHandler<HTMLButtonElement>
-}
+import {
+  Empty,
+  EmptyContent,
+  EmptyHeader,
+  EmptyMedia,
+} from '@/components/ui/empty'
+import { StorageNote } from '@/features/resume-creation/components/storage-note'
+import type { OpenCreation } from '@/features/resume-creation/types'
 
 export default function GettingStarted({
   isAuthenticated,
-  hasResume,
   onCreate,
-}: GettingStartedProps) {
-  if (hasResume) {
-    return (
-      <section
-        aria-label='本地保存说明'
-        className='flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-xl border bg-muted/20 px-5 py-4'
-      >
-        <p className='min-w-0 text-sm leading-6 text-muted-foreground'>
-          简历保存在这个浏览器里。登录后可同步到云端，清理浏览器数据前请先备份。
-        </p>
-        <Button asChild variant='outline' size='sm'>
-          <Link to='/login?redirect=%2Fresume'>
-            登录并同步
-            <ArrowRight aria-hidden />
-          </Link>
-        </Button>
-      </section>
-    )
-  }
-
+}: {
+  isAuthenticated: boolean
+  onCreate: OpenCreation
+}) {
   return (
-    <section
-      aria-labelledby='getting-started-title'
-      className='overflow-hidden rounded-xl border bg-card'
-    >
-      <div className='grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-10'>
-        <div className='min-w-0'>
-          <h2
-            id='getting-started-title'
-            className='text-xl font-semibold tracking-tight sm:text-2xl'
-          >
-            打造你的第一份简历
-          </h2>
-          <p className='mt-3 max-w-lg text-sm leading-6 text-muted-foreground'>
-            可以导入 也可以从空白开始创建
-          </p>
-          <div className='mt-5 flex flex-wrap gap-2'>
-            <Button onClick={onCreate} disabled={!onCreate}>
-              <FilePlus2 aria-hidden />
-              创建简历
-            </Button>
-            <Button asChild variant='outline'>
-              <Link to='/template'>
-                <LayoutTemplate aria-hidden />
-                浏览模板
-              </Link>
-            </Button>
-          </div>
-        </div>
-        <ol className='flex flex-col gap-4 border-t pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6'>
-          {GETTING_STARTED_STEPS.map((step, index) => (
-            <li key={step.title} className='flex gap-3'>
-              <span className='flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs tabular-nums text-muted-foreground'>
-                {index + 1}
-              </span>
-              <div className='min-w-0'>
-                <p className='text-sm font-medium'>{step.title}</p>
-                <p className='mt-1 text-xs leading-5 text-muted-foreground'>
-                  {step.description}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </div>
-      <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t bg-muted/20 px-5 py-3 text-xs leading-5 text-muted-foreground sm:px-6'>
-        <Link
-          to={isAuthenticated ? '/tracker' : '/login?redirect=%2Fresume'}
-          className='inline-flex shrink-0 items-center gap-1 rounded-sm text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+    <Empty className='gap-6 px-0 py-[clamp(0.5rem,8dvh,5rem)]'>
+      <EmptyHeader className='gap-3'>
+        <EmptyMedia>
+          <img src='/favicon.svg' alt='' className='size-16' />
+        </EmptyMedia>
+        <PageTitle>写第一份简历</PageTitle>
+      </EmptyHeader>
+      <EmptyContent className='max-w-xs gap-2'>
+        <Button
+          size='lg'
+          className='h-11 w-full'
+          onClick={(event) => onCreate(event, 'import')}
         >
-          {isAuthenticated ? '记录目标岗位' : '登录并同步'}
-          <ArrowRight className='size-3' aria-hidden />
-        </Link>
-      </div>
-    </section>
+          <Upload aria-hidden /> 导入旧简历
+        </Button>
+        <p className='mb-3 text-xs leading-5 text-muted-foreground'>
+          支持 PDF、DOCX，也可以粘贴文字。
+        </p>
+        <div className='w-full divide-y border-y'>
+          {[
+            { title: '从示例开始', icon: FileText, entry: 'profile' as const },
+            { title: '新建空白简历', icon: FilePlus2, entry: 'blank' as const },
+          ].map(({ title, icon: Icon, entry }) => (
+            <Button
+              key={entry}
+              variant='ghost'
+              className='h-12 w-full justify-start gap-3'
+              onClick={(event) => onCreate(event, entry)}
+            >
+              <Icon aria-hidden className='text-muted-foreground' />
+              {title}
+              <ChevronRight
+                aria-hidden
+                className='ml-auto text-muted-foreground'
+              />
+            </Button>
+          ))}
+          <Button
+            asChild
+            variant='ghost'
+            className='h-12 w-full justify-start gap-3 text-muted-foreground'
+          >
+            <Link to='/template'>
+              <LayoutTemplate aria-hidden />
+              浏览模板
+              <ChevronRight aria-hidden className='ml-auto' />
+            </Link>
+          </Button>
+        </div>
+      </EmptyContent>
+      <StorageNote online={isAuthenticated} />
+    </Empty>
   )
 }

@@ -1,6 +1,8 @@
+import { useRef } from 'react'
 import { ChevronDown, FileText } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { Link } from 'react-router-dom'
+import { useCreationDialog } from '@/features/resume-creation/hooks/use-creation-dialog'
+import CreateResumeCard from '@/features/resume-creation'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
 import {
@@ -53,6 +55,8 @@ export function ResumeManager() {
     handleSelect,
   } = useResumeManager()
 
+  const { openCreate, dialogProps } = useCreationDialog()
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const scoresLoading = useAtsStore((s) => s.optionScoresLoading)
   const retryScores = useAtsStore((s) => s.retryOptionScores)
   const reduceMotion = useReducedMotion()
@@ -62,7 +66,9 @@ export function ResumeManager() {
     { source: 'offline', label: '本地简历', page: pages.offline },
   ] as const
 
-  const empty = groups.every(({ page }) => page.ready && !page.items.length)
+  const empty = groups.every(
+    ({ page }) => page.ready && !page.error && !page.items.length,
+  )
 
   const initialLoading =
     !authReady ||
@@ -70,25 +76,33 @@ export function ResumeManager() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
+      <DialogTrigger asChild ref={triggerRef}>
         <Button
-          variant='outline'
-          size='sm'
+          variant={selectedResumeId ? 'outline' : 'default'}
+          size={selectedResumeId ? 'sm' : 'default'}
           className='max-w-full'
           aria-busy={open && initialLoading}
         >
-          <ButtonIcon className={cn(iconColorClass)} />
-          <span className='truncate text-xs'>{selectedResumeName}</span>
+          <ButtonIcon className={cn(selectedResumeId && iconColorClass)} />
+          <span className='truncate'>{selectedResumeName}</span>
           <ChevronDown className='shrink-0 opacity-50' />
         </Button>
       </DialogTrigger>
       <DialogContent
+        onCloseAutoFocus={(event) => {
+          if (!triggerRef.current?.isConnected) return
+
+          event.preventDefault()
+          triggerRef.current.focus({ preventScroll: true })
+        }}
         className='max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] grid-rows-[auto_minmax(0,1fr)] sm:max-w-125'
         style={reduceMotion ? { animationDuration: '0s' } : undefined}
       >
         <DialogHeader>
           <DialogTitle>选择要优化的简历</DialogTitle>
-          <DialogDescription>从已有简历中选择</DialogDescription>
+          <DialogDescription className='sr-only'>
+            从已有简历中选择
+          </DialogDescription>
         </DialogHeader>
         <ScrollArea className='-mx-2 min-h-0 max-h-[min(350px,55dvh)] px-2'>
           <AnimatedContent
@@ -179,16 +193,23 @@ export function ResumeManager() {
                 {empty && (
                   <div className='flex min-h-48 flex-col items-center justify-center gap-3 text-muted-foreground'>
                     <FileText className='size-9 opacity-50' aria-hidden />
-                    <p className='text-sm'>
-                      还没有简历，先去“我的简历”创建一份。
-                    </p>
-                    <Button
-                      asChild
-                      variant='outline'
-                      onClick={() => setOpen(false)}
-                    >
-                      <Link to='/resume'>前往我的简历</Link>
-                    </Button>
+                    <p>还没有简历</p>
+                    <div className='flex flex-wrap justify-center gap-2'>
+                      <Button onClick={(event) => openCreate(event)}>
+                        创建简历
+                      </Button>
+                      <Button
+                        variant='outline'
+                        onClick={(event) => openCreate(event, 'import')}
+                      >
+                        导入旧简历
+                      </Button>
+                    </div>
+                    <CreateResumeCard
+                      hideTrigger
+                      {...dialogProps}
+                      onCreated={handleSelect}
+                    />
                   </div>
                 )}
               </div>

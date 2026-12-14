@@ -28,32 +28,12 @@ export default function OverviewSummaryCard({
     ),
   )
 
-  const loadError = useAtsStore((s) => s.loadError)
-  const analysisError = useAtsStore((s) => s.analysisError)
-  const hasSelection = useAtsStore((s) => Boolean(s.selectedResumeId))
   const { meta, readabilityIndex, summary } = currentAtsConfig ?? {}
   const assessment = meta?.rubricVersion === '2.0' ? meta.assessment : undefined
 
   if (loading && !currentAtsConfig) return <OptimizeSummarySkeleton />
 
-  if (!currentAtsConfig) {
-    return (
-      <section className='flex min-h-28 min-w-0 flex-col justify-center gap-2 py-6'>
-        <h2 className='text-lg font-semibold'>
-          {loadError || analysisError ? '检测报告尚未就绪' : '检测结果'}
-        </h2>
-        <p className='max-w-xl text-sm leading-6 text-muted-foreground'>
-          {loadError
-            ? '重新加载成功后，可在这里查看评分和建议。'
-            : analysisError
-              ? '本次检测未完成，重试后可查看评分和建议。'
-              : hasSelection
-                ? '检测完成后，这里会显示评分和建议。'
-                : '选择简历后，点击“开始检测”。'}
-        </p>
-      </section>
-    )
-  }
+  if (!currentAtsConfig) return null
 
   const overallScore = summary?.overall_score ?? 0
   const scoreAccent = calculateRating(overallScore)

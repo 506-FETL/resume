@@ -6,6 +6,7 @@ import {
   Check,
   Cloud,
   Edit2,
+  Download,
   GitBranch,
   HardDrive,
   MoreHorizontal,
@@ -33,10 +34,7 @@ import useUserStore from '@/store/user'
 import DeleteResumeDialog from '../delete-resume-dialog'
 import EditResumeDialog from '../edit-resume-dialog'
 import TemplateBadge from '../template-badge'
-import {
-  RESUME_BADGE_COLORS,
-  RESUME_CARD_APPEARANCE,
-} from '@/features/resume-preview/badge'
+import { RESUME_BADGE_COLORS } from '@/features/resume-preview/badge'
 import { VariantDetails } from './variant-details'
 import ResumeFocusPreview from '@/features/resume-preview/components/resume-focus-preview'
 
@@ -63,6 +61,7 @@ function ResumeCard({
   const [routeParams] = useSearchParams()
 
   // 首次打开前不挂载；关闭后让 Radix 完成退出和回焦。
+  const [downloading, setDownloading] = useState(false)
   const [showEditDialog, setShowEditDialog] = useState<boolean>()
   const [showDeleteDialog, setShowDeleteDialog] = useState<boolean>()
   const menuTriggerRef = useRef<HTMLButtonElement>(null)
@@ -71,7 +70,6 @@ function ResumeCard({
   const shouldReduceMotion = useReducedMotion()
   const isVariant = Boolean(resume.parent_resume_id)
   const tone = isVariant ? 'variant' : resume.isOffline ? 'local' : 'cloud'
-  const appearance = RESUME_CARD_APPEARANCE[tone]
   const TypeIcon = isVariant ? GitBranch : resume.isOffline ? HardDrive : Cloud
   const updatedAt = resume.updated_at || resume.created_at
   const updatedLabel = new Date(updatedAt).toLocaleDateString('zh-CN')
@@ -139,6 +137,21 @@ function ResumeCard({
     useResumeListStore.getState().openDeriveFor(resume.resume_id)
   }
 
+  async function download() {
+    setDownloading(true)
+
+    try {
+      const { downloadBackup } =
+        await import('@/lib/offline-resume-manager/backup')
+
+      await downloadBackup(resume.resume_id)
+    } catch {
+      toast.error('备份失败，请检查简历内容后重试。')
+    } finally {
+      setDownloading(false)
+    }
+  }
+
   const handleShareClick = (e: MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation()
 
@@ -180,7 +193,7 @@ function ResumeCard({
             <div className='mt-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-muted-foreground'>
               <Badge variant='outline' className={RESUME_BADGE_COLORS[tone]}>
                 <TypeIcon aria-hidden />
-                {appearance.label}
+                {isVariant ? '岗位版本' : resume.isOffline ? '本地' : '云端'}
               </Badge>
               <TemplateBadge binding={resume.templateBinding} />
               {isVariant && (
@@ -190,7 +203,7 @@ function ResumeCard({
                   ) : (
                     <Cloud className='size-3' aria-hidden />
                   )}
-                  {resume.isOffline ? '本地保存' : '云端保存'}
+                  {resume.isOffline ? '本地' : '云端'}
                 </span>
               )}
               <time dateTime={updatedAt} className='tabular-nums'>
@@ -255,12 +268,23 @@ function ResumeCard({
             <Button
               size='sm'
               variant='ghost'
-              onClick={handleShareClick}
-              className='h-9 gap-1 px-2 text-xs text-muted-foreground'
-              disabled={resume.isOffline}
+              onClick={resume.isOffline ? download : handleShareClick}
+              disabled={downloading}
+              aria-busy={downloading}
+              title={
+                resume.isOffline
+                  ? '下载含正文与排版的本地备份，请妥善保管个人信息'
+                  : undefined
+              }
             >
-              <Share2 className='size-3.5' />
-              分享
+              {resume.isOffline ? (
+                <>{downloading ? <Spinner /> : <Download />}备份</>
+              ) : (
+                <>
+                  <Share2 className='size-3.5' />
+                  分享
+                </>
+              )}
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -320,6 +344,7 @@ function ResumeCard({
       )}
       {showDeleteDialog !== undefined && (
         <DeleteResumeDialog
+          local={!!resume.isOffline}
           resumeName={resume.display_name || '未命名简历'}
           open={showDeleteDialog}
           onOpenChange={setShowDeleteDialog}

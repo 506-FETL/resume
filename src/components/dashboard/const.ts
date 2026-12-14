@@ -13,7 +13,7 @@ import { WORKSPACE_PATH } from '@/lib/workspace-path'
 export const Data = {
   modules: [
     {
-      title: '首页',
+      title: '工作台',
       url: WORKSPACE_PATH,
       icon: HomeIcon,
     },

@@ -1,10 +1,18 @@
 import type { CanvasModel } from '../types'
-import { useMemo } from 'react'
+import { useLayoutEffect, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import useAssistantStore from '../store'
 import { buildCanvasModel, deriveCanvasChanges } from '../utils/canvas-model'
 
 export function useCanvasModel(): CanvasModel {
+  const hasJob = useAssistantStore((s) =>
+    s.composerReferences.some(
+      (ref) => ref.type === 'reference' && ref.kind === 'job',
+    ),
+  )
+
+  const active = useAssistantStore((s) => s.canvasActiveTab)
+  const ready = useAssistantStore((s) => !s.initializing && !s.loadingMessages)
   const messages = useAssistantStore((s) => s.messages)
 
   const streamingTools = useAssistantStore(
@@ -29,8 +37,29 @@ export function useCanvasModel(): CanvasModel {
     [history, streamingTools],
   )
 
-  return useMemo(
-    () => buildCanvasModel(changes, previewResumeId),
-    [changes, previewResumeId],
-  )
+  const model = useMemo(() => {
+    const current = buildCanvasModel(changes, previewResumeId)
+
+    const quoted = messages.some((message) =>
+      message.parts.some(
+        (part) => part.type === 'reference' && part.kind === 'job',
+      ),
+    )
+
+    return hasJob || quoted ? { ...current, touchedBoard: true } : current
+  }, [changes, previewResumeId, hasJob, messages])
+
+  useLayoutEffect(() => {
+    if (!ready) return
+    if (
+      (active === 'board' && !model.touchedBoard) ||
+      (active === 'version' && !model.touchedVersion) ||
+      (active === 'changes' && !model.hasWrites)
+    ) {
+      // 只回退当前视图，保留用户固定的首选页签。
+      useAssistantStore.setState({ canvasActiveTab: 'resume' })
+    }
+  }, [active, model, ready])
+
+  return model
 }

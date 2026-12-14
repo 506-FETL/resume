@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { usePreparationUiStore } from '../preparation-store'
+import { useCallback, useEffect, useRef } from 'react'
 import { useSidebar } from '@/components/ui/sidebar'
 
 const PANEL_WIDTH = 420 // 编辑侧栏参考宽度（用于让位判断）
@@ -12,7 +13,11 @@ const NAV_WIDTH = 256 // 左侧 App 导航展开宽度
  */
 export function useEditPanel() {
   const { open: navOpen, setOpen: setNavOpen } = useSidebar()
-  const [open, setOpen] = useState(false)
+  const open = usePreparationUiStore((state) => state.panelOpen)
+  const setOpen = usePreparationUiStore((state) => state.setPanelOpen)
+
+  useEffect(() => () => setOpen(false), [setOpen])
+
   // 记录左导航是否由我们自动收起
   const autoCollapsedRef = useRef(false)
 

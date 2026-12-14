@@ -2,7 +2,7 @@ export const DEFAULT_CONVERSATION_TITLE = '新对话'
 
 export const CONVERSATION_TITLE_MAX_LEN = 24
 
-export const COMPOSER_PLACEHOLDER = '给 AI 助手发消息…'
+export const COMPOSER_PLACEHOLDER = '粘贴原文，或说说想改的地方…'
 
 export const CONVERSATION_SEARCH_MIN_LENGTH = 2
 

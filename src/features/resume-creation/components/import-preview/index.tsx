@@ -32,13 +32,11 @@ export default function ImportPreview() {
       <div className='flex flex-wrap items-start justify-between gap-3'>
         <div className='min-w-0 flex-1'>
           <p className='text-sm font-medium'>
-            {filled ? '内容已填入，可以选择模板了' : '尚未识别到可填充的内容'}
+            {filled ? '请核对识别结果' : '未识别到简历内容'}
           </p>
           <p className='mt-1 break-words text-xs text-muted-foreground'>
             {draft.sourceName}
-            {filled
-              ? ' · 创建后仍可继续编辑'
-              : ' · 可返回换一个文件，或展开修改内容'}
+            {!filled && ' · 可返回换一个文件，或点“修改内容”手动填写'}
           </p>
         </div>
         <Button

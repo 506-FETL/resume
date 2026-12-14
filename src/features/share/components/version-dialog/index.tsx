@@ -280,8 +280,8 @@ export default function VersionDialog({
           )}
           <p className='text-xs text-muted-foreground'>
             {selection.kind === 'current'
-              ? '当前简历保存后自动同步到这个链接。'
-              : '历史版本分享为固定内容，不随当前简历编辑变化。'}
+              ? '随编辑更新，访问者会看到你保存到云端的最新内容。'
+              : '固定版本，后续编辑不会改变此链接的内容。'}
           </p>
         </div>
 

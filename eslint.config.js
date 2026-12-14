@@ -70,6 +70,7 @@ export default defineConfig([
     '**/dist/**',
     '**/build/**',
     '**/coverage/**',
+    'tests/.cache/**',
     '.trae/**',
     '.vscode/**',
     'skills/**',
@@ -125,7 +126,7 @@ export default defineConfig([
         { destructuring: 'all', ignoreReadBeforeAssign: true },
       ],
       // 由 unused-imports 统一处理，避免重复报告并保留自动移除导入能力。
-      'no-unused-vars': 'warn',
+      'no-unused-vars': 'off',
       'unused-imports/no-unused-imports': 'warn',
       'unused-imports/no-unused-vars': [
         'warn',
@@ -144,7 +145,8 @@ export default defineConfig([
     ignores: generatedComponentFiles,
     extends: [tseslint.configs.recommended],
     rules: {
-      '@typescript-eslint/no-unused-vars': 'warn',
+      // unused-imports 已基于 TypeScript 规则校验变量和导入，避免重复报告。
+      '@typescript-eslint/no-unused-vars': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-empty-object-type': [
         'error',

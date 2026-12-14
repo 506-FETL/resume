@@ -20,7 +20,9 @@ import useTrackerStore from '../../../../store'
 interface AddJobFormProps {
   formData: AddJobFormData
   onChange: (field: keyof AddJobFormData, value: string) => void
-  onCompanyChange: (id: string | null, name: string) => void
+  onCompanyChange: (id: string | null, name: string, confirmed: boolean) => void
+  inline: boolean
+  extractAction: ReactNode
   children?: ReactNode
 }
 
@@ -28,6 +30,8 @@ export function AddJobForm({
   formData,
   onChange,
   onCompanyChange,
+  inline,
+  extractAction,
   children,
 }: AddJobFormProps) {
   const reduceMotion = useReducedMotion()
@@ -66,50 +70,53 @@ export function AddJobForm({
             id='company'
             value={formData.tracker_company_id}
             name={formData.company}
+            confirmed={formData.companyConfirmed}
             onChange={onCompanyChange}
             disabled={Boolean(formData.referred_from_job_id)}
             allowCreate
           />
         </Field>
-        <Field>
-          <FieldLabel htmlFor='location'>工作地点</FieldLabel>
-          <TrackerCombobox
-            id='location'
-            placeholder='搜索或输入城市'
-            value={formData.location}
-            onChange={(value) => onChange('location', value)}
-            options={COMMON_CITIES}
-          />
-        </Field>
       </FieldGroup>
-      <Field>
-        <FieldLabel htmlFor='recruitment-batch'>招聘批次（选填）</FieldLabel>
-        <Input
-          id='recruitment-batch'
-          value={formData.recruitment_batch}
-          onChange={(event) =>
-            onChange('recruitment_batch', event.target.value)
-          }
-          placeholder='例如：2027 届秋招、研发二部'
-        />
-      </Field>
       {formData.referred_from_job_id && (
         <p className='text-sm text-muted-foreground'>
           由「{sourceJob?.position ?? '原岗位'}」转岗 /
           推荐，原岗位流程继续保留。
         </p>
       )}
-      <Field>
-        <FieldLabel htmlFor='new-job-jd'>JD 原文（选填）</FieldLabel>
-        <Textarea
-          id='new-job-jd'
-          value={formData.jd_text}
-          maxLength={30000}
-          onChange={(event) => onChange('jd_text', event.target.value)}
-          placeholder='粘贴岗位描述，可免费提取基本字段，也可以直接手填'
-        />
-      </Field>
-      {children}
+      <Collapsible defaultOpen={!inline}>
+        {inline && (
+          <CollapsibleTrigger asChild>
+            <Button variant='link' type='button' className='group h-auto px-0'>
+              粘贴职位描述
+              <ChevronDown
+                className='size-4 transition-transform group-data-[state=open]:rotate-180'
+                style={{
+                  transitionDuration: `${reduceMotion ? 0 : DURATION.fast}s`,
+                }}
+              />
+            </Button>
+          </CollapsibleTrigger>
+        )}
+        <CollapsibleContent className='overflow-hidden' style={motionStyle}>
+          <div
+            className={inline ? 'space-y-3 px-1 pt-3 pb-1' : 'space-y-3 p-1'}
+          >
+            <Field>
+              <FieldLabel htmlFor='new-job-jd'>职位描述（选填）</FieldLabel>
+              <Textarea
+                id='new-job-jd'
+                value={formData.jd_text}
+                maxLength={30000}
+                onChange={(event) => onChange('jd_text', event.target.value)}
+                placeholder='粘贴招聘信息，提取公司、职位等信息'
+              />
+            </Field>
+
+            {extractAction}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+      {!inline && children}
       <Collapsible>
         <CollapsibleTrigger asChild>
           <Button
@@ -117,7 +124,7 @@ export function AddJobForm({
             variant='ghost'
             className='group w-full justify-between px-0 text-muted-foreground hover:bg-transparent'
           >
-            更多信息（选填）
+            {inline ? '申请状态与更多信息' : '工作地点、招聘批次等（选填）'}
             <ChevronDown
               className='size-4 transition-transform group-data-[state=open]:rotate-180'
               style={{
@@ -126,10 +133,35 @@ export function AddJobForm({
             />
           </Button>
         </CollapsibleTrigger>
-        <CollapsibleContent style={motionStyle}>
-          <FieldGroup className='gap-4 pt-3 pb-1'>
+        <CollapsibleContent className='overflow-hidden' style={motionStyle}>
+          <FieldGroup className='gap-4 px-1 pt-3 pb-1'>
+            {inline && children}
             <Field>
-              <FieldLabel htmlFor='job-url'>JD 链接</FieldLabel>
+              <FieldLabel htmlFor='location'>工作地点</FieldLabel>
+              <TrackerCombobox
+                id='location'
+                placeholder='搜索或输入城市'
+                value={formData.location}
+                onChange={(value) => onChange('location', value)}
+                options={COMMON_CITIES}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor='recruitment-batch'>
+                招聘批次（选填）
+              </FieldLabel>
+              <Input
+                id='recruitment-batch'
+                value={formData.recruitment_batch}
+                onChange={(event) =>
+                  onChange('recruitment_batch', event.target.value)
+                }
+                placeholder='例如：2027 届秋招、研发二部'
+              />
+            </Field>
+
+            <Field>
+              <FieldLabel htmlFor='job-url'>职位链接</FieldLabel>
               <Input
                 id='job-url'
                 placeholder='https://...'

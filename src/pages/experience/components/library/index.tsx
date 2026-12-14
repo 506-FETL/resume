@@ -68,7 +68,9 @@ export default function ExperienceLibrary({
   const unresolved = !page && (loading || !!error)
 
   const empty =
-    !items.length && !error && !loading && !deleting && !hasSelection
+    !!page && !items.length && !error && !loading && !deleting && !hasSelection
+
+  const firstUse = empty && !filtered && page?.total === 0 && !selectionMode
 
   useEffect(() => {
     focusPageRef.current = false
@@ -148,43 +150,45 @@ export default function ExperienceLibrary({
             </>
           }
         />
-        <LibraryToolbar />
+        {!firstUse && <LibraryToolbar />}
       </div>
-      <div className='shrink-0'>
-        <div className='flex min-h-8 items-center justify-between gap-3 text-xs text-muted-foreground'>
-          <div aria-live='polite'>
-            {error ? (
-              displayed ? (
-                `上次读取到 ${displayed.page.total} 份资料`
+      {!firstUse && (
+        <div className='shrink-0'>
+          <div className='flex min-h-8 items-center justify-between gap-3 text-xs text-muted-foreground'>
+            <div aria-live='polite'>
+              {error ? (
+                displayed ? (
+                  `上次读取到 ${displayed.page.total} 份资料`
+                ) : (
+                  '资料数量暂不可用'
+                )
+              ) : page ? (
+                `共 ${page.total} 份资料`
+              ) : displayed ? (
+                '正在更新资料'
               ) : (
-                '资料数量暂不可用'
-              )
-            ) : page ? (
-              `共 ${page.total} 份资料`
-            ) : displayed ? (
-              '正在更新资料'
-            ) : (
-              <Skeleton className='h-3 w-20' />
-            )}
+                <Skeleton className='h-3 w-20' />
+              )}
+            </div>
+            <div className='flex items-center gap-3'>
+              <p className='hidden @min-[400px]/workspace:block'>最近更新</p>
+              <Button
+                variant='ghost'
+                size='sm'
+                data-experience-selection
+                aria-pressed={selectionMode}
+                disabled={
+                  deleting || (!selectionMode && (!items.length || unresolved))
+                }
+                onClick={() => setSelectionMode(!selectionMode)}
+              >
+                {selectionMode ? '退出选择' : '批量选择'}
+              </Button>
+            </div>
           </div>
-          <div className='flex items-center gap-3'>
-            <p className='hidden @min-[400px]/workspace:block'>最近更新</p>
-            <Button
-              variant='ghost'
-              size='sm'
-              data-experience-selection
-              aria-pressed={selectionMode}
-              disabled={
-                deleting || (!selectionMode && (!items.length || unresolved))
-              }
-              onClick={() => setSelectionMode(!selectionMode)}
-            >
-              {selectionMode ? '退出选择' : '批量选择'}
-            </Button>
-          </div>
+          <LibrarySelection sources={items} disabled={unresolved || loading} />
         </div>
-        <LibrarySelection sources={items} disabled={unresolved || loading} />
-      </div>
+      )}
       {error && (
         <div
           role='alert'
@@ -237,39 +241,16 @@ export default function ExperienceLibrary({
                     <EmptyDescription>
                       {filtered
                         ? '换个名称搜索，或清除筛选查看全部资料。'
-                        : '上传职业背景、工作经历或项目资料，也可以直接粘贴文字。'}
+                        : '把项目复盘或工作记录放在这里，写简历时可以引用。'}
                     </EmptyDescription>
                   </EmptyHeader>
-                  <EmptyContent className='flex-row flex-wrap justify-center'>
-                    {filtered ? (
+                  {filtered && (
+                    <EmptyContent>
                       <Button variant='outline' onClick={clearFilters}>
                         清除筛选
                       </Button>
-                    ) : (
-                      <>
-                        <Button
-                          onPointerEnter={
-                            DeferredExperienceUploadDialog.preload
-                          }
-                          onFocus={DeferredExperienceUploadDialog.preload}
-                          onClick={() => openUpload('files')}
-                        >
-                          <Upload />
-                          上传资料
-                        </Button>
-                        <Button
-                          variant='outline'
-                          onPointerEnter={
-                            DeferredExperienceUploadDialog.preload
-                          }
-                          onFocus={DeferredExperienceUploadDialog.preload}
-                          onClick={() => openUpload('paste')}
-                        >
-                          粘贴文字
-                        </Button>
-                      </>
-                    )}
-                  </EmptyContent>
+                    </EmptyContent>
+                  )}
                 </Empty>
               </PresenceDiv>
             ) : (

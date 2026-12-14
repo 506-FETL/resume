@@ -116,6 +116,16 @@ export async function deleteOfflineResume(
   await tx.store.delete(resumeId)
   await tx.done
   notifyResumeReadChanged(resumeId)
+
+  return current
+}
+
+export async function undoOfflineDeletion(record: OfflineResumeRecord) {
+  const db = await getDB()
+
+  // 恢复被删的同一条记录，保留引用。add 不覆盖已存在的同 ID 内容。
+  await db.add('resumes', record)
+  notifyResumeReadChanged(record.resume_id)
 }
 
 /**

@@ -14,6 +14,15 @@ import useAtsStore from './store'
 import useUserStore from '@/store/user'
 
 function Optimize() {
+  const selected = useAtsStore((s) => Boolean(s.selectedResumeId))
+
+  const report = useAtsStore((s) =>
+    Boolean(
+      s.currentAtsConfig && s.currentAtsConfig.resume_id === s.selectedResumeId,
+    ),
+  )
+
+  const loading = useAtsStore((s) => s.loading)
   const jobContext = useJobContextStore((state) => state.context)
   const [params] = useSearchParams()
   const jobId = params.get('jobId') || null
@@ -35,23 +44,26 @@ function Optimize() {
     <PageLayout>
       <JobContextBar />
       <Header />
-      <OptimizeDashboard />
+      {selected && (report || loading) && (
+        <>
+          <OptimizeDashboard />
+          <div className='grid min-w-0 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_18rem] xl:gap-10'>
+            <section
+              id='optimization-findings'
+              aria-label='待处理项'
+              className='min-w-0 scroll-mt-6 xl:col-start-1 xl:row-start-1'
+            >
+              <IssueAnalysis />
+            </section>
 
-      <div className='grid min-w-0 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_18rem] xl:gap-10'>
-        <section
-          id='optimization-findings'
-          aria-label='待处理项'
-          className='min-w-0 scroll-mt-6 xl:col-start-1 xl:row-start-1'
-        >
-          <IssueAnalysis />
-        </section>
-
-        <aside className='min-w-0 border-t pt-6 xl:col-start-2 xl:row-start-1 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-6'>
-          <RepairChecklist />
-        </aside>
-      </div>
-      <AssessmentBasisCard />
-      <AdvancedTools />
+            <aside className='min-w-0 border-t pt-6 xl:col-start-2 xl:row-start-1 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-6'>
+              <RepairChecklist />
+            </aside>
+          </div>
+          <AssessmentBasisCard />
+        </>
+      )}
+      {selected && <AdvancedTools />}
     </PageLayout>
   )
 }

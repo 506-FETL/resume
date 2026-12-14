@@ -17,7 +17,7 @@ import { buildTemplateResumeData } from '@/components/resume/runtime/context/res
 import ScaledReadonlyPreview from '@/components/resume/scaled-readonly-preview'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { ResumeCommentProvider } from '@/features/resume-comments/context.tsx'
+import { ResumeCommentProvider } from '@/features/resume-comments/context'
 import useCurrentUser from '@/hooks/use-current-user'
 import PdfExport from '../components/pdf-export'
 import CenteredMessage from './components/centered-message'
@@ -46,29 +46,29 @@ export default function ResumeSharePage() {
   const snapshot = state.phase === 'ready' ? state.snapshot : null
   const definition = state.phase === 'ready' ? state.templateDefinition : null
 
-  const measuredContent = useRef<{
+  const measuredContentRef = useRef<{
     snapshot: typeof snapshot
     definition: typeof definition
   } | null>(null)
 
   const handleDocumentStateChange = useCallback(
     (next: ResumeDocumentState) => {
-      measuredContent.current = { snapshot, definition }
+      measuredContentRef.current = { snapshot, definition }
       setDocumentState(next)
     },
     [snapshot, definition],
   )
 
   const exportDocumentState =
-    measuredContent.current?.snapshot === snapshot &&
-    measuredContent.current?.definition === definition
+    measuredContentRef.current?.snapshot === snapshot &&
+    measuredContentRef.current?.definition === definition
       ? documentState
       : INITIAL_DOCUMENT_STATE
 
   useEffect(() => {
     setPassword('')
     setCommentsOpen(false)
-    measuredContent.current = null
+    measuredContentRef.current = null
   }, [token])
 
   const handleCommentAccessInvalidated = useCallback(() => {
@@ -185,7 +185,7 @@ export default function ResumeSharePage() {
               {state.displayName || '简历'}
             </h1>
             <p className='text-xs text-muted-foreground'>
-              {state.sourceKind === 'current' ? '保存后自动同步' : '固定内容'}
+              {state.sourceKind === 'current' ? '随编辑更新' : '固定版本'}
             </p>
           </div>
           <PdfExport
@@ -232,7 +232,7 @@ export default function ResumeSharePage() {
             >
               <ShareResumeComments
                 rootRef={documentRef}
-                sourceLabel={`${state.displayName || '简历'}${state.sourceKind === 'current' ? ' · 当前版本' : state.releaseNo ? ` · 第 ${state.releaseNo} 版` : ''}`}
+                sourceLabel={`${state.displayName || '简历'}${state.sourceKind === 'current' ? ' · 随编辑更新' : state.releaseNo ? ` · 固定版本 · 第 ${state.releaseNo} 次发布` : ' · 固定版本'}`}
                 allowComments={state.allowComments}
                 currentUserId={currentUser?.id ?? null}
                 open={commentsOpen}

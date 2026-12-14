@@ -84,8 +84,7 @@ function BenchmarkTool({ resumeContext }: BenchmarkToolProps) {
   return (
     <div className='space-y-8'>
       <div className='max-w-[75ch] text-sm leading-6 text-muted-foreground'>
-        这些参考值是我们预设的，用来提醒你检查简历内容，不是招聘要求或行业统计。
-        你不需要填满所有模块，这些指标也不会改变 ATS 总分或预测筛选结果。
+        预设参考值仅用于检查内容，不计入 ATS 评分。
       </div>
       <ToolPanelCard>
         <ToolPanelHeader
@@ -156,7 +155,7 @@ function BenchmarkTool({ resumeContext }: BenchmarkToolProps) {
               className='h-2 bg-muted'
             />
             <p className='text-xs leading-5 text-muted-foreground'>
-              我们为每类岗位列了一组关键词。这个比例表示你的简历出现了其中多少词，只用来判断参考哪个岗位，不代表你的能力高低。
+              岗位方向按预设关键词的匹配比例推荐。
             </p>
           </div>
         </ToolPanelBody>
@@ -187,7 +186,7 @@ function BenchmarkTool({ resumeContext }: BenchmarkToolProps) {
           return (
             <ToolPanelCard key={metric.key}>
               <ToolPanelBody>
-                <div className='flex items-start justify-between gap-3'>
+                <div className='flex flex-wrap items-start justify-between gap-3'>
                   <div className='flex items-center gap-2'>
                     <div className='shrink-0 text-muted-foreground'>
                       <Icon className='size-4' />
@@ -195,7 +194,7 @@ function BenchmarkTool({ resumeContext }: BenchmarkToolProps) {
                     <p className='text-sm font-medium'>{metric.label}</p>
                   </div>
                   <ToolMetaBadge tone={tone}>
-                    {metric.displayCurrent} / {metric.displayTarget}
+                    {metric.displayCurrent} · 预设参考值 {metric.displayTarget}
                   </ToolMetaBadge>
                 </div>
                 <p className='text-sm leading-6 text-muted-foreground'>
@@ -264,7 +263,7 @@ function BenchmarkTool({ resumeContext }: BenchmarkToolProps) {
             title='修改建议'
             icon={TriangleAlert}
             badge={
-              <ToolMetaBadge tone='warning'>{`${benchmarkResult.recommendations.length || 1} 条建议`}</ToolMetaBadge>
+              <ToolMetaBadge tone='warning'>{`${benchmarkResult.recommendations.length} 条建议`}</ToolMetaBadge>
             }
           />
           <ToolPanelBody>

@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 import { useMemo } from 'react'
 import { countCommentGraphemes } from '../anchors/graphemes.ts'
 import { COMMENT_BODY_MAX_GRAPHEMES } from '../const.ts'
-import { useResumeCommentStore } from '../context.tsx'
+import { useResumeCommentStore } from '../context'
 
 export function CommentComposer({
   draftKey,

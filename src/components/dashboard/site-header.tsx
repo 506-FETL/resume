@@ -1,4 +1,4 @@
-import { StarIcon } from 'lucide-react'
+import { ArrowLeft, StarIcon } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useEffect, useState } from 'react'
@@ -67,10 +67,7 @@ export function SiteHeader() {
             {crumbs.map((crumb, idx) => (
               <Fragment key={crumb.href}>
                 <BreadcrumbItem
-                  className={cn(
-                    'min-w-0',
-                    idx < crumbs.length - 1 && 'hidden md:block',
-                  )}
+                  className={cn('min-w-0', idx > 0 && 'hidden md:block')}
                 >
                   {idx === crumbs.length - 1 ? (
                     <BreadcrumbPage className='truncate'>
@@ -78,7 +75,11 @@ export function SiteHeader() {
                     </BreadcrumbPage>
                   ) : (
                     <BreadcrumbLink asChild>
-                      <Link to={crumb.href} className='whitespace-nowrap'>
+                      <Link
+                        to={crumb.href}
+                        className='flex min-h-9 items-center gap-1 whitespace-nowrap'
+                      >
+                        <ArrowLeft className='size-3.5 md:hidden' aria-hidden />
                         {crumb.label}
                       </Link>
                     </BreadcrumbLink>

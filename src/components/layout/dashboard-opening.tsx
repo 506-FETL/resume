@@ -57,7 +57,8 @@ export function DashboardOpening({
             </div>
           ) : (
             <div className='flex min-h-14 items-center border-b border-border/70 px-4 text-sm text-muted-foreground'>
-              {crumbs.at(-1)?.label}
+              <span className='md:hidden'>{crumbs[0]?.label}</span>
+              <span className='hidden md:block'>{crumbs.at(-1)?.label}</span>
             </div>
           ))}
         <div

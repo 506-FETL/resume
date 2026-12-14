@@ -33,16 +33,18 @@ export default function ActionDrawer({
   onOpenChange,
 }: ActionDrawerProps) {
   const {
-    pendingShareIds,
     openSettingsDialog,
     openArchiveDialog,
     openDeleteDialog,
     openVersionDialog,
     setActive,
-  } = useShareStore()
+  } = useShareStore.getState()
 
   const reduceMotion = useReducedMotion()
-  const busy = Boolean(share && pendingShareIds.includes(share.id))
+
+  const busy = useShareStore((state) =>
+    Boolean(share && state.pendingShareIds.includes(share.id)),
+  )
 
   const operationInDialog = useShareStore((state) =>
     hasShareOperationDialog(state, share?.id ?? null),

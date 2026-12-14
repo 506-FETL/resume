@@ -9,11 +9,11 @@ import {
 import { hasResumeContent, mergeImportMapping } from './mapping'
 import { parseResumeText } from './parse'
 
-export type ImportStage = 'reading' | 'organizing'
+export type ImportStage = 'reading' | 'organizing' | 'online'
 
 export function needsImportHelp(result: ResumeParseResult) {
   // Nonempty local fields do not establish correct semantic roles or grouping.
-  // Use one cached, platform-funded classification for every nonempty import.
+  // Only use the free classifier after the person opts in.
   return Boolean(
     result.unassignedText.trim() || hasResumeContent(result.content),
   )
@@ -24,10 +24,12 @@ export async function organizeResumeText(
   {
     signal,
     ownerId,
+    allowOnline,
     onStage,
   }: {
     signal: AbortSignal
     ownerId: string | null
+    allowOnline: boolean
     onStage: (stage: ImportStage) => void
   },
 ): Promise<ResumeParseResult> {
@@ -40,12 +42,7 @@ export async function organizeResumeText(
   // Warnings describe actual fallback reasons; unassigned text has its own UI.
   local.warnings = []
 
-  if (!needsImportHelp(local)) return local
-  if (!ownerId)
-    return {
-      ...local,
-      warnings: ['已在本机填充；登录后导入可使用免费智能识别。'],
-    }
+  if (!allowOnline || !ownerId || !needsImportHelp(local)) return local
   if (
     normalized.length > MAX_IMPORT_AI_CHARACTERS ||
     lines.length > MAX_IMPORT_AI_LINES
@@ -53,7 +50,7 @@ export async function organizeResumeText(
     return { ...local, warnings: ['内容较长，已使用本机识别；原文完整保留。'] }
   }
 
-  onStage('organizing')
+  onStage('online')
 
   try {
     const { data } = await supabase.auth.getSession()

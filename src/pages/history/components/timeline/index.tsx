@@ -117,7 +117,7 @@ export default function HistoryTimeline({
           <span className='text-xs tabular-nums text-muted-foreground'>
             {versionTotal === null && !versionsError ? (
               <Skeleton className='h-3 w-14' />
-            ) : versionTotal !== null ? (
+            ) : versionTotal === 0 ? null : versionTotal !== null ? (
               `${versionTotal} 个版本`
             ) : (
               '—'

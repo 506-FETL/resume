@@ -56,6 +56,17 @@ export function focusCheckField(target: CheckTarget, reduced: boolean) {
       return
     }
 
+    if (
+      target.section === 'basics' &&
+      !['name', 'phone', 'email', 'photo'].includes(path)
+    ) {
+      document
+        .querySelector<HTMLButtonElement>(
+          '[data-resume-check-workspace] [data-extra-personal-fields][aria-expanded="false"]',
+        )
+        ?.click()
+    }
+
     const fields = Array.from(
       document.querySelectorAll<HTMLElement>(
         '[data-resume-check-workspace] [data-form-field]',

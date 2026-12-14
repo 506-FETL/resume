@@ -29,7 +29,7 @@ export function createTemplateSwitchContentKey(
   binding: ResumeTemplateBinding,
   referenceDate = templateSwitchReferenceDate(),
 ): string {
-  const { templateBinding: _binding, ...content } = snapshot
+  const content = { ...snapshot, templateBinding: undefined }
 
   return JSON.stringify([templateBindingKey(binding), referenceDate, content])
 }

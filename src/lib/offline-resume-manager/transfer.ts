@@ -6,12 +6,10 @@ import {
   prepareOfflineTransfer,
   updatePreparation,
 } from '@/lib/resume-preparation/storage'
-import { notifyResumeReadChanged } from '@/lib/resume-read-events'
 import type { PersistedResumeSnapshot, ResumeType } from '@/lib/schema'
 import { getCurrentUser } from '@/lib/supabase/user'
 import { getDB } from './database'
-import { hydrateOfflineResumeData } from './hydrate'
-import { deleteOfflineResume, generateResumeId } from './mutations'
+import { deleteOfflineResume } from './mutations'
 import { getOfflineResumeById } from './queries'
 
 /**
@@ -135,39 +133,4 @@ export async function migrateOfflineResumesToCloud(
   return { success, failed, errors, successIds }
 }
 
-/**
- * 导出离线简历为 JSON（用于备份或迁移）
- */
-export async function exportOfflineResume(resumeId: string): Promise<string> {
-  const resume = await getOfflineResumeById(resumeId)
-
-  if (!resume) {
-    throw new Error('简历不存在')
-  }
-
-  return JSON.stringify(resume, null, 2)
-}
-
-/**
- * 导入离线简历（从 JSON）
- */
-export async function importOfflineResume(jsonData: string): Promise<string> {
-  const data = JSON.parse(jsonData)
-  const db = await getDB()
-
-  // 生成新的 ID 避免冲突
-  const newResumeId = generateResumeId()
-
-  const resume = {
-    ...data,
-    resume_id: newResumeId,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    data: hydrateOfflineResumeData(data.data),
-  }
-
-  await db.add('resumes', resume)
-  notifyResumeReadChanged(resume.resume_id)
-
-  return newResumeId
-}
+export { exportOfflineResume, importOfflineResume } from './backup'

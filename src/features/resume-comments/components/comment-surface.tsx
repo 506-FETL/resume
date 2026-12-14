@@ -9,7 +9,7 @@ import {
   useResumeCommentClient,
   useResumeCommentContext,
   useResumeCommentStore,
-} from '../context.tsx'
+} from '../context'
 import { useCommentActions } from '../hooks/use-comment-actions.ts'
 import { useCommentSelection } from '../hooks/use-comment-selection.ts'
 import { useHighlightGeometry } from '../hooks/use-highlight-geometry.ts'

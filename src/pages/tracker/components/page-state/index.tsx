@@ -3,7 +3,6 @@ import {
   ArrowRight,
   BriefcaseBusiness,
   FilterX,
-  Plus,
   RefreshCcw,
   SearchX,
   TriangleAlert,
@@ -19,11 +18,10 @@ interface TrackerPageStateProps {
 }
 
 export function TrackerPageState({ mode, onRetry }: TrackerPageStateProps) {
-  const { error, openAddDrawer, hasArchived } = useTrackerStore(
+  const { error, archivedTotal } = useTrackerStore(
     useShallow((state) => ({
       error: state.error,
-      openAddDrawer: state.openAddDrawer,
-      hasArchived: (state.historyCounts?.archivedTotal ?? 0) > 0,
+      archivedTotal: state.historyCounts?.archivedTotal,
     })),
   )
 
@@ -31,7 +29,11 @@ export function TrackerPageState({ mode, onRetry }: TrackerPageStateProps) {
     useTrackerFilterActions()
 
   const content = {
-    empty: { icon: BriefcaseBusiness, title: '暂无职位', description: null },
+    empty: {
+      icon: BriefcaseBusiness,
+      title: archivedTotal ? `${archivedTotal} 个职位已归档` : '暂无职位',
+      description: null,
+    },
     archived: { icon: Archive, title: '暂无归档职位', description: null },
     filtered: { icon: SearchX, title: '没有找到匹配的职位', description: null },
     error: {
@@ -85,13 +87,7 @@ export function TrackerPageState({ mode, onRetry }: TrackerPageStateProps) {
               返回职位进展
             </Button>
           )}
-          {mode === 'empty' && (
-            <Button onClick={() => openAddDrawer()}>
-              <Plus />
-              新增职位
-            </Button>
-          )}
-          {mode === 'empty' && hasArchived && (
+          {mode === 'empty' && Boolean(archivedTotal) && (
             <Button variant='outline' onClick={() => setShowArchived(true)}>
               <Archive />
               查看已归档

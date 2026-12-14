@@ -252,7 +252,7 @@ export default function Composer() {
                   )}
                 >
                   <Brain className='size-4' />
-                  深度思考
+                  <span className='max-[360px]:sr-only'>深度思考</span>
                 </InputGroupButton>
                 <ContextUsage />
                 <div className='ml-auto flex items-center gap-1'>

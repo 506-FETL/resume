@@ -1,3 +1,5 @@
+import { readAssistantCanvasPreferences } from '@/store/assistant/canvas-preferences'
+import useAssistantStore from '../../../store'
 import type { AiUserReference } from '@/lib/ai/types'
 import { Archive, Briefcase, FileText, Plus, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -46,6 +48,27 @@ export function ComposerReferencePicker({
     selectionRef.current = true
     textareaRef.current?.focus({ preventScroll: true })
     onSelect(reference)
+
+    if (
+      reference.type === 'reference' &&
+      (reference.kind === 'job' || reference.kind === 'resume')
+    ) {
+      const state = useAssistantStore.getState()
+      const resume = reference.kind === 'resume'
+
+      if (resume)
+        useAssistantStore.setState({ explicitPreviewResumeId: reference.id })
+
+      state.requestCanvasTab(resume ? 'resume' : 'board')
+
+      if (
+        state.layoutMode === 'split' &&
+        readAssistantCanvasPreferences().autoOpen
+      ) {
+        useAssistantStore.setState({ canvasOpen: true })
+      }
+    }
+
     setOpen(false)
   }
 
@@ -79,13 +102,13 @@ export function ComposerReferencePicker({
         <PopoverTrigger asChild>
           <InputGroupButton
             ref={anchorRef}
-            size='icon-sm'
+            size='sm'
             variant='outline'
-            aria-label='添加引用或上传文件'
+            aria-label='添加简历或岗位、引用资料或上传文件'
             disabled={disabled}
             className='shrink-0 rounded-full'
           >
-            <Plus />
+            <Plus /> 添加简历或岗位
           </InputGroupButton>
         </PopoverTrigger>
         <PopoverContent

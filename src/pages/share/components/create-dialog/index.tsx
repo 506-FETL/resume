@@ -201,7 +201,7 @@ export default function CreateDialog({
                   align='start'
                   style={{
                     animationDuration: `${(reduceMotion ? 0 : resumeOpen ? DURATION.base : DURATION.fast) * 1000}ms`,
-                    animationTimingFunction: `cubic-bezier(${(resumeOpen ? EASE.out : EASE.in).join(',')})`,
+                    animationTimingFunction: `cubic-bezier(${EASE.out.join(',')})`,
                   }}
                 >
                   <ResumeCommand
@@ -216,20 +216,6 @@ export default function CreateDialog({
                   />
                 </PopoverContent>
               </Popover>
-            </Field>
-
-            <Field className='min-w-0 sm:col-span-2'>
-              <FieldLabel>分享版本</FieldLabel>
-              <VersionSelector
-                value={selection}
-                freezeCurrent={purpose === 'application'}
-                key={resumeId}
-                resumeId={resumeId}
-                disabled={
-                  !open || !resumeId || submitting || purpose !== 'application'
-                }
-                onChange={setSelection}
-              />
             </Field>
           </FieldGroup>
         </section>
@@ -248,7 +234,21 @@ export default function CreateDialog({
             onShowPhoneChange={setShowPhone}
             onShowEmailChange={setShowEmail}
             disabled={submitting}
-          />
+          >
+            {purpose === 'application' && (
+              <Field className='min-w-0 sm:col-span-2'>
+                <FieldLabel>固定版本来源</FieldLabel>
+                <VersionSelector
+                  value={selection}
+                  freezeCurrent
+                  key={resumeId}
+                  resumeId={resumeId}
+                  disabled={!open || !resumeId || submitting}
+                  onChange={setSelection}
+                />
+              </Field>
+            )}
+          </PurposeFields>
         </section>
         <section
           className='space-y-4 border-t pt-5'

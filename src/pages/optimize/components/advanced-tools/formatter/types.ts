@@ -25,6 +25,5 @@ export interface BatchOptimizationResult {
   pendingSuggestionCount: number
   requiresInputSuggestionCount: number
   suggestionsToApply: Suggestion[]
-  summary: string[]
   totalIssueCount: number
 }

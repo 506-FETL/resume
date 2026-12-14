@@ -1,7 +1,6 @@
-import { ChevronDown, History, Save } from 'lucide-react'
+import { History } from 'lucide-react'
 import { PageLayout, PageTitle } from '@/components/layout/page-layout'
 import { LoadingRegion, PaperSkeleton } from '@/components/loading-skeleton'
-import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 
 export function HistoryVersionRowsSkeleton({ count = 3 }: { count?: number }) {
@@ -82,30 +81,26 @@ export function HistoryWorkspaceSkeleton() {
   )
 }
 
+export function HistoryHeaderSkeleton() {
+  return (
+    <header className='grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 @min-[760px]/workspace:grid-cols-[auto_minmax(0,1fr)_auto] [@media(max-height:500px)]:gap-2'>
+      <div className='min-w-0 self-start'>
+        <PageTitle className='whitespace-nowrap'>历史版本</PageTitle>
+      </div>
+      <div className='col-start-2 row-start-1 @min-[760px]/workspace:col-start-3'>
+        <Skeleton className='h-9 w-28' />
+      </div>
+      <div className='col-span-2 min-w-0 @min-[760px]/workspace:col-span-1 @min-[760px]/workspace:col-start-2 @min-[760px]/workspace:row-start-1 @min-[760px]/workspace:max-w-md'>
+        <Skeleton className='h-9 w-full' />
+      </div>
+    </header>
+  )
+}
+
 export function HistoryPageSkeleton() {
   return (
     <PageLayout workspace className='overflow-hidden'>
-      <header className='grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 @min-[760px]/workspace:grid-cols-[auto_minmax(0,1fr)_auto] [@media(max-height:500px)]:gap-2'>
-        <div className='min-w-0 self-start'>
-          <PageTitle className='whitespace-nowrap'>历史版本</PageTitle>
-        </div>
-        <div className='col-start-2 row-start-1 @min-[760px]/workspace:col-start-3'>
-          <Button disabled>
-            <Save data-icon='inline-start' />
-            保存当前版本
-          </Button>
-        </div>
-        <div className='col-span-2 min-w-0 @min-[760px]/workspace:col-span-1 @min-[760px]/workspace:col-start-2 @min-[760px]/workspace:row-start-1 @min-[760px]/workspace:max-w-md'>
-          <Button
-            variant='outline'
-            disabled
-            className='w-full justify-between font-normal shadow-none'
-          >
-            <span>选择一份云端简历</span>
-            <ChevronDown className='opacity-50' />
-          </Button>
-        </div>
-      </header>
+      <HistoryHeaderSkeleton />
       <HistoryWorkspaceSkeleton />
     </PageLayout>
   )

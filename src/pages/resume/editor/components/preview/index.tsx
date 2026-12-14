@@ -9,7 +9,7 @@ import {
   useMemo,
   useRef,
 } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { useEditorContent } from '../../hooks/use-editor-snapshot'
 import { useDebouncedValue } from '@/hooks/use-debounce'
 import { buildTemplateResumeData } from '@/components/resume/runtime/context/resume-data-context'
 import ScaledReadonlyPreview from '@/components/resume/scaled-readonly-preview'
@@ -42,27 +42,7 @@ export default function ResumePreview({
   const fallbackScrollRef = useRef<HTMLDivElement | null>(null)
   const scrollRef = scrollContainerRef ?? fallbackScrollRef
 
-  const input = useResumeStore(
-    useShallow((state) => ({
-      currentResumeId: state.currentResumeId,
-      type: state.type,
-      templateBinding: state.templateBinding,
-      basics: state.basics,
-      job_intent: state.job_intent,
-      application_info: state.application_info,
-      edu_background: state.edu_background,
-      work_experience: state.work_experience,
-      internship_experience: state.internship_experience,
-      campus_experience: state.campus_experience,
-      project_experience: state.project_experience,
-      skill_specialty: state.skill_specialty,
-      honors_certificates: state.honors_certificates,
-      self_evaluation: state.self_evaluation,
-      hobbies: state.hobbies,
-      order: state.order,
-      visibility: state.visibility,
-    })),
-  )
+  const input = useEditorContent()
 
   // 合并连续输入/粘贴，避免在每个空隙反复渲染和分页；正文写入与保存不延迟。
   const settledInput = useDebouncedValue(input, 180)

@@ -61,13 +61,18 @@ export default function CheckFields({
       for (const name of names) {
         if (
           fields[name] &&
-          PRIORITY[fields[name].severity] <= PRIORITY[issue.severity]
+          (issue.kind === 'example' ||
+            (fields[name].message !== '示例' &&
+              PRIORITY[fields[name].severity] <= PRIORITY[issue.severity]))
         )
           continue
 
         fields[name] = {
           severity: issue.severity,
-          message: `${CHECK_LEVELS[issue.severity].label}：${issue.title}`,
+          message:
+            issue.kind === 'example'
+              ? '示例'
+              : `${CHECK_LEVELS[issue.severity].label}：${issue.title}`,
         }
       }
     })

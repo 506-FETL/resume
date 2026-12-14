@@ -39,12 +39,12 @@ export default function ShareResumeComments({
     (state) => state.setContentNotice,
   )
 
-  const previousRevision = useRef(documentRevision)
+  const previousRevisionRef = useRef(documentRevision)
 
   useEffect(() => {
-    if (previousRevision.current === documentRevision) return
+    if (previousRevisionRef.current === documentRevision) return
 
-    previousRevision.current = documentRevision
+    previousRevisionRef.current = documentRevision
 
     if (!selection) return
 

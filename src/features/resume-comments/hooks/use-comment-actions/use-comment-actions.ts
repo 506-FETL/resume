@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import { deleteCommentCache } from '../../api/cache.ts'
-import { useResumeCommentContext } from '../../context.tsx'
+import { useResumeCommentContext } from '../../context'
 import type { ResumeCommentThread } from '../../types.ts'
 import { countsAfterThreadRemoval } from './helpers'
 import { useCommentActor, useCommentReadContext } from './use-comment-access'

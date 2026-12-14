@@ -21,10 +21,7 @@ export default function ProfilePage() {
         <ProfilePageSkeleton />
       ) : (
         <PageLayout key={user.id}>
-          <PageHeader
-            title='个人信息'
-            description='管理个人资料、账户安全与使用偏好。'
-          />
+          <PageHeader title='个人信息' />
 
           <ProfileInfoCard user={user} />
           <AccountSettingsCard user={user} />

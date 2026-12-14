@@ -32,6 +32,7 @@ export default function Template() {
     })),
   )
 
+  const filtered = Boolean(styleFilter || layoutFilter)
   const items = catalog.status === 'ready' ? catalog.data : []
 
   const { nextOffset, refreshingCatalog, catalogRefreshError } =
@@ -70,7 +71,7 @@ export default function Template() {
               <section aria-label='模板列表' className='min-w-0 space-y-4'>
                 <div className='flex min-h-9 flex-wrap items-center justify-between gap-2'>
                   <h2 className='flex items-center gap-2 text-sm font-medium'>
-                    {styleFilter || layoutFilter ? '筛选结果' : '全部模板'}
+                    {filtered ? '筛选结果' : '全部模板'}
                     <Badge variant='secondary'>
                       {nextOffset !== null ? `${items.length}+` : items.length}
                     </Badge>
@@ -144,39 +145,45 @@ export default function Template() {
                         <TemplateCard item={item} />
                       </PresenceDiv>
                     ))}
-                    {!items.length && (
-                      <PresenceDiv
-                        key='empty'
-                        className='col-span-full flex min-h-72 flex-col items-center justify-center gap-3 rounded-xl border border-dashed text-center'
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        transition={{
-                          duration: reduceMotion ? 0 : DURATION.base,
-                        }}
-                      >
-                        <ScanSearch
-                          aria-hidden
-                          className='size-7 text-muted-foreground'
-                        />
-                        <p className='text-sm font-medium'>
-                          暂无符合条件的模板
-                        </p>
-                        <Button
-                          variant='outline'
-                          size='sm'
-                          onClick={resetFilters}
-                          className='motion-reduce:transform-none'
-                          style={{
-                            transitionDuration: reduceMotion
-                              ? '0s'
-                              : `${DURATION.base}s`,
+                    {!items.length &&
+                      !catalogRefreshError &&
+                      !refreshingCatalog && (
+                        <PresenceDiv
+                          key='empty'
+                          className='col-span-full flex min-h-72 flex-col items-center justify-center gap-3 text-center'
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          transition={{
+                            duration: reduceMotion ? 0 : DURATION.base,
                           }}
                         >
-                          清除筛选
-                        </Button>
-                      </PresenceDiv>
-                    )}
+                          <ScanSearch
+                            aria-hidden
+                            className='size-7 text-muted-foreground'
+                          />
+                          <p className='text-sm font-medium'>
+                            {filtered
+                              ? '没有符合筛选条件的模板'
+                              : '暂时没有可用模板'}
+                          </p>
+                          {filtered && (
+                            <Button
+                              variant='outline'
+                              size='sm'
+                              onClick={resetFilters}
+                              className='motion-reduce:transform-none'
+                              style={{
+                                transitionDuration: reduceMotion
+                                  ? '0s'
+                                  : `${DURATION.base}s`,
+                              }}
+                            >
+                              清除筛选
+                            </Button>
+                          )}
+                        </PresenceDiv>
+                      )}
                   </AnimatePresence>
                 </div>
                 {items.length > 0 &&
@@ -187,7 +194,7 @@ export default function Template() {
           ) : catalog.status !== 'error' ? (
             <section aria-label='模板列表' className='space-y-4'>
               <h2 className='flex min-h-9 items-center text-sm font-medium'>
-                {styleFilter || layoutFilter ? '筛选结果' : '全部模板'}
+                {filtered ? '筛选结果' : '全部模板'}
               </h2>
               <CatalogSkeleton />
             </section>

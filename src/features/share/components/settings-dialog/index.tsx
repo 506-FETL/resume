@@ -198,8 +198,8 @@ export default function SettingsDialog({
           )}
           <p className='text-xs text-muted-foreground'>
             {renderedShare?.source.kind === 'history'
-              ? '当前链接固定为发布时的版本。'
-              : '当前链接随云端保存更新。'}
+              ? `固定版本 · V${renderedShare.source.versionNo}，后续编辑不会改变此链接的内容。`
+              : '随编辑更新，访问者会看到你保存到云端的最新内容。'}
           </p>
           <Field>
             <FieldLabel htmlFor='edit-share-label'>链接名称</FieldLabel>

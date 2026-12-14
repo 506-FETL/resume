@@ -46,7 +46,8 @@ export function CreationFooter({
               : step === 'details'
                 ? 'template'
                 : step === 'template'
-                  ? draft.contentSource === 'template'
+                  ? draft.contentSource === 'template' ||
+                    draft.contentSource === 'blank'
                     ? 'choose'
                     : draft.contentSource === 'profile'
                       ? 'profile'
@@ -62,12 +63,14 @@ export function CreationFooter({
       </Button>
       <div className='flex min-w-0 flex-1 items-center justify-end gap-3'>
         {templateWorkspace && (
-          <span className='max-w-44 truncate text-xs text-muted-foreground'>
-            {draft.selectedTemplate?.name ??
-              draft.creation?.selection?.name ??
-              '请选择模板'}{' '}
-            · {storageMode === 'cloud' ? '云端' : '本地'}
-          </span>
+          <div className='flex min-w-0 flex-col items-end gap-1 text-xs text-muted-foreground'>
+            <span className='max-w-full truncate'>
+              {draft.selectedTemplate?.name ?? draft.creation?.selection?.name}
+            </span>
+            <span className='whitespace-nowrap'>
+              {storageMode === 'cloud' ? '保存到云端' : '保存到本地'}
+            </span>
+          </div>
         )}
         {step === 'review' && (
           <Button
@@ -83,6 +86,7 @@ export function CreationFooter({
             disabled={busy || Boolean(draft.creation)}
             onClick={() => {
               headingRef.current?.focus()
+              flow.clearError()
               flow.prepareProfile()
             }}
           >

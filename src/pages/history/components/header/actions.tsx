@@ -22,6 +22,13 @@ export default function HistoryHeaderActions({
     ),
   )
 
+  const firstVersion = useHistoryStore(
+    (state) =>
+      state.currentResume?.resumeId === activeResumeId &&
+      state.versionSummaryReady &&
+      state.versionTotal === 0,
+  )
+
   const [saveDialogOpen, setSaveDialogOpen] = useState(false)
 
   useEffect(() => {
@@ -36,7 +43,7 @@ export default function HistoryHeaderActions({
         onClick={() => setSaveDialogOpen(true)}
       >
         <Save data-icon='inline-start' />
-        保存当前版本
+        {firstVersion ? '保存首个版本' : '保存当前版本'}
       </Button>
 
       <SaveVersionDialog

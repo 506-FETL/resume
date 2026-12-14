@@ -204,7 +204,9 @@ export function renderCollectionsNode(
           }}
         >
           {paint}
+          {/* block 是无状态排版插槽，同一栏目可能有多个同类插槽。 */}
           {scope.section?.blocks.map((block, index) => (
+            // eslint-disable-next-line @eslint-react/no-array-index-key
             <div key={`${block.kind}-${index}`} data-content-kind={block.kind}>
               {renderNodes(
                 scope.region?.contentByKind?.[block.kind] ??

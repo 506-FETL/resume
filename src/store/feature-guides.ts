@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
-export type FeatureGuideId = 'comments' | 'assistant-quote' | 'sorting'
+export type FeatureGuideId = 'comments' | 'assistant-quote'
 
 interface FeatureGuidesState {
   dismissed: Record<string, FeatureGuideId[]>

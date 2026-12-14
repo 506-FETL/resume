@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { useResumeCommentStore } from '../context.tsx'
+import { useResumeCommentStore } from '../context'
 
 export type CommentSourceOption =
   | {

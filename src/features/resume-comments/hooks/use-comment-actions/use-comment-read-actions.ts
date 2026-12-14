@@ -3,7 +3,7 @@ import {
   updateCommentCacheReadCursor,
   updateCommentCacheThreadReadCursor,
 } from '../../api/cache.ts'
-import { useResumeCommentContext } from '../../context.tsx'
+import { useResumeCommentContext } from '../../context'
 import { CommentScopeChangedError } from './helpers'
 import type { useCommentReadContext } from './use-comment-access'
 

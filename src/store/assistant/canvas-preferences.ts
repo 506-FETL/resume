@@ -7,7 +7,8 @@ import {
 } from './preferences'
 
 export function readAssistantCanvasPreferences() {
-  let open = true
+  let open = false
+  let autoOpen = true
   let width = CANVAS_DEFAULT_WIDTH
 
   try {
@@ -17,7 +18,8 @@ export function readAssistantCanvasPreferences() {
       localStorage.getItem(ASSISTANT_CANVAS_WIDTH_STORAGE_KEY),
     )
 
-    open = storedOpen === null || storedOpen === 'true'
+    open = storedOpen === 'true'
+    autoOpen = storedOpen !== 'false'
 
     if (Number.isFinite(storedWidth) && storedWidth > 0)
       width = Math.min(
@@ -26,5 +28,5 @@ export function readAssistantCanvasPreferences() {
       )
   } catch {}
 
-  return { open, width }
+  return { open, width, autoOpen }
 }

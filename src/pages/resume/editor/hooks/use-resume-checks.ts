@@ -8,7 +8,7 @@ import {
   useDerivedMetadata,
   usePreparationRecord,
 } from '@/lib/resume-preparation/hooks'
-import useResumeConfigStore from '@/store/resume/config'
+import { useEditorSnapshot } from './use-editor-snapshot'
 import useResumeStore from '@/store/resume/form'
 import useUserStore from '@/store/user'
 import { cancelProofreading } from '../utils/check-actions'
@@ -20,15 +20,13 @@ const INPUT_CHECK_DELAY = 250
 
 /** 编辑器只挂载一次；侧栏与导出共享检查结果和请求状态。 */
 export function useResumeChecks() {
-  const form = useResumeStore()
-
-  useResumeConfigStore()
+  const initialized = useResumeStore((state) => state.isInitialized)
 
   const ownerId = useUserStore((state) => state.currentUser?.id ?? null)
-  const resumeId = form.currentResumeId
+  const resumeId = useResumeStore((state) => state.currentResumeId)
   const identity = `${ownerId ?? 'guest'}:${resumeId}`
-  const preparation = usePreparationRecord(resumeId, form.isInitialized)
-  const derived = useDerivedMetadata(resumeId, form.isInitialized)
+  const preparation = usePreparationRecord(resumeId, initialized)
+  const derived = useDerivedMetadata(resumeId, initialized)
   const revision = useResumeCheckStore((state) => state.revision)
   const proofreadIssues = useResumeCheckStore((state) => state.proofreadIssues)
   const layoutIssues = useResumeCheckStore((state) => state.layoutIssues)
@@ -39,7 +37,7 @@ export function useResumeChecks() {
 
   const review = useResumeReviewStore((state) => state.active)
 
-  const snapshot = form.isInitialized ? form.getPersistedSnapshot() : null
+  const snapshot = useEditorSnapshot(initialized)
 
   const snapshotSignature = snapshot ? JSON.stringify(snapshot) : ''
   const inputKey = JSON.stringify([identity, snapshotSignature])
@@ -94,12 +92,7 @@ export function useResumeChecks() {
   }, [revision])
 
   useEffect(() => {
-    if (
-      !resumeId ||
-      !form.isInitialized ||
-      !snapshot ||
-      settledInput !== inputKey
-    )
+    if (!resumeId || !initialized || !snapshot || settledInput !== inputKey)
       return
 
     const state = useResumeCheckStore.getState()
@@ -224,7 +217,7 @@ export function useResumeChecks() {
   }, [
     identity,
     resumeId,
-    form.isInitialized,
+    initialized,
     snapshotSignature,
     inputKey,
     settledInput,

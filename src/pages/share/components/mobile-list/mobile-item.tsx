@@ -1,6 +1,6 @@
 import type { Ref } from 'react'
 import type { ResumeShareRecord } from '@/lib/supabase/resume/share.types'
-import { Copy, Eye, LockKeyhole, MessageSquareText } from 'lucide-react'
+import { Copy, MessageSquareText } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { toast } from 'sonner'
 import { PresenceDiv } from '@/components/motion/presence-item'
@@ -18,6 +18,7 @@ import {
   buildShareUrl,
   deriveShareStatus,
   formatShareUrlForDisplay,
+  formatSharedContacts,
 } from '@/features/share/utils'
 import VersionBadge from '@/features/share/components/version-badge'
 
@@ -141,18 +142,9 @@ export default function MobileItem({
           </Button>
         </div>
 
-        <div className='mt-2 flex items-center gap-3 text-[10px] text-muted-foreground'>
-          <VersionBadge source={share.source} />
-          {share.has_password && (
-            <span className='inline-flex items-center gap-1 text-amber-700 dark:text-amber-300'>
-              <LockKeyhole className='size-3' />
-              密码
-            </span>
-          )}
-          <span className='inline-flex items-center gap-1'>
-            <Eye className='size-3' />
-            {share.view_count}
-          </span>
+        <div className='mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground'>
+          <VersionBadge source={share.source} appearance='plain' />
+          <span>{formatSharedContacts(share)}</span>
           <span className='inline-flex items-center gap-1'>
             <MessageSquareText className='size-3' />
             {share.allowComments ? '允许评论' : '仅查看'}

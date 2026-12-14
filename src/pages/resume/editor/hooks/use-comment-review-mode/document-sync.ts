@@ -7,7 +7,7 @@ import { registerWorkingDocumentSync } from '@/features/resume-comments/api/work
 import {
   useResumeCommentContext,
   useResumeCommentStore,
-} from '@/features/resume-comments/context.tsx'
+} from '@/features/resume-comments/context'
 
 export function useWorkingDocumentCommentSync(
   resumeId: string,

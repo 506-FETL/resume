@@ -1,3 +1,4 @@
+import { storeImportResult } from './import-result'
 import {
   bindJobResume,
   jobContextUrl,
@@ -26,13 +27,14 @@ import useUserStore from '@/store/user'
 import type { Dispatch, SetStateAction } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { toast } from 'sonner'
+import type { CreationEntry, OnResumeCreated } from '../../types'
 import { useCreationDraftStore } from '../../store'
-import { importedVisibility, importReady } from '../../utils'
-import { prepareProfileDraft } from './profile'
+import { creationName, importedVisibility, importReady } from '../../utils'
+import { openCreationEntry, prepareProfileDraft } from './profile'
 
 export function useCreationFlow({
   open,
+  entry,
   online,
   onCreated,
   onClose,
@@ -40,8 +42,9 @@ export function useCreationFlow({
   setCreating,
 }: {
   open: boolean
+  entry: CreationEntry
   online: boolean
-  onCreated?: () => void
+  onCreated?: OnResumeCreated
   onClose: () => void
   creating: boolean
   setCreating: Dispatch<SetStateAction<boolean>>
@@ -75,12 +78,27 @@ export function useCreationFlow({
     setError(null)
 
     if (open) {
-      useCreationDraftStore.getState().setStep('choose')
-      useCreationDraftStore.getState().load(scope)
-    }
-  }, [open, scope, setCreating])
+      const session = sessionRef.current
+      const state = useCreationDraftStore.getState()
 
-  async function importSource(file?: File) {
+      state.setStep('choose')
+
+      state.load(scope).then(() => {
+        if (
+          mountedRef.current &&
+          sessionRef.current === session &&
+          useCreationDraftStore.getState().scope === scope
+        )
+          openCreationEntry(entry)
+      })
+    }
+  }, [open, entry, scope, setCreating])
+
+  async function importSource(
+    allowOnline: boolean,
+    file?: File,
+    backup = false,
+  ) {
     const state = useCreationDraftStore.getState()
 
     if (state.draft.creation || state.scope !== scope) return
@@ -105,6 +123,27 @@ export function useCreationFlow({
       useCreationDraftStore.getState().draft.sourceText === originalText
 
     try {
+      if (backup && file) {
+        const { restoreBackup } =
+          await import('@/lib/offline-resume-manager/backup')
+
+        if (!isCurrent()) return
+
+        const item = await restoreBackup(file, controller.signal)
+
+        if (!isCurrent()) return
+
+        useCurrentResumeStore
+          .getState()
+          .setCurrentResume(item.resume_id, item.type)
+
+        onClose()
+        onCreated?.(item.resume_id, 'offline')
+        navigate('/resume/editor')
+
+        return
+      }
+
       const source = file
         ? await extractResumeFile(file, controller.signal)
         : {
@@ -117,6 +156,7 @@ export function useCreationFlow({
       const result = await organizeResumeText(source.text, {
         signal: controller.signal,
         ownerId: userId,
+        allowOnline: online && allowOnline,
         onStage: (stage) => {
           if (isCurrent()) setImportStage(stage)
         },
@@ -124,24 +164,7 @@ export function useCreationFlow({
 
       if (!isCurrent()) return
 
-      state.patch({
-        ...result,
-        sourceText: source.text,
-        sourceName: source.sourceName,
-        selectedTemplate: undefined,
-        contentSource: 'import',
-        creationMode: undefined,
-        content: {
-          ...result.content,
-          order: [...DEFAULT_ORDER],
-          visibility: importedVisibility(result.content),
-        },
-        profile:
-          result.content.work_experience.items.length > 0
-            ? 'experienced'
-            : state.draft.profile,
-      })
-
+      storeImportResult(result, source, file)
       state.setStep('review')
     } catch (reason) {
       if (isCurrent())
@@ -154,19 +177,6 @@ export function useCreationFlow({
       if (abortRef.current === controller && mountedRef.current)
         setImportStage(null)
     }
-  }
-
-  function parseText() {
-    return importSource()
-  }
-
-  function readFile(file: File) {
-    return importSource(file)
-  }
-
-  function prepareProfile() {
-    prepareProfileDraft()
-    setError(null)
   }
 
   async function create() {
@@ -212,12 +222,20 @@ export function useCreationFlow({
       if (!isCurrent()) return
 
       const content =
-        original && !exampleSource && !state.draft.creation
+        original &&
+        !exampleSource &&
+        state.draft.contentSource !== 'blank' &&
+        !state.draft.creation
           ? { ...original, visibility: importedVisibility(original) }
           : original
 
       if (!content) throw new Error('请先准备简历内容')
-      if (!state.draft.creation && !exampleSource && !importReady(state.draft))
+      if (
+        !state.draft.creation &&
+        !exampleSource &&
+        state.draft.contentSource !== 'blank' &&
+        !importReady(state.draft)
+      )
         throw new Error('尚未识别到可填充的内容，请补充内容或重新导入')
 
       const creation = state.draft.creation ?? {
@@ -226,7 +244,8 @@ export function useCreationFlow({
           state.draft.creationMode ??
           (online ? ('cloud' as const) : ('local' as const)),
         selection,
-        displayName: state.draft.displayName.trim() || '示例简历',
+        displayName:
+          state.draft.displayName.trim() || creationName(state.draft),
         description: state.draft.description.trim(),
       }
 
@@ -320,14 +339,12 @@ export function useCreationFlow({
 
       if (!isCurrent()) return
 
-      toast.success(
-        result.mode === 'local'
-          ? '已保存到本设备，可继续编辑或导出'
-          : '已保存到云端，可继续编辑或导出',
-      )
-
       onClose()
-      onCreated?.()
+
+      onCreated?.(
+        result.resumeId,
+        result.mode === 'local' ? 'offline' : 'online',
+      )
 
       navigate(
         capturedJobId
@@ -360,10 +377,9 @@ export function useCreationFlow({
     reading,
     importStage,
     creating,
-    parseText,
-    readFile,
+    importSource,
     create,
-    prepareProfile,
+    prepareProfile: prepareProfileDraft,
     clearError: () => setError(null),
     cancelRead: () => {
       abortRef.current?.abort()

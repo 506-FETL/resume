@@ -16,6 +16,8 @@ import { hasAuthCallback } from '@/lib/auth/recovery-callback'
 import { isResumeLibrary, selectResumeLibrary } from '@/routes/library'
 import { openLibraryVisit } from '../../store/visit'
 import CreateResumeCard from '@/features/resume-creation'
+import { useCreationDialog } from '@/features/resume-creation/hooks/use-creation-dialog'
+import { isEmptyLibrary } from '../../utils'
 import HeadBars from '../head-bars'
 import { LibraryFilters } from '../library-filters'
 import { LibraryPagination } from '../library-pagination'
@@ -32,20 +34,15 @@ export default function ResumePage() {
   const libraryResultsId = useId()
   const user = useUserStore((state) => state.currentUser)
   const authStatus = useUserStore((state) => state.authStatus)
-  const [createOpen, setCreateOpen] = useState(false)
-  const createTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const { openCreate, dialogProps } = useCreationDialog()
   const allFilterTriggerRef = useRef<HTMLButtonElement | null>(null)
   const pageTriggerRef = useRef<HTMLButtonElement | null>(null)
   const pageStatusRef = useRef<HTMLSpanElement | null>(null)
   const resumeListRef = useRef<HTMLDivElement | null>(null)
   const [showLoadingHint, setShowLoadingHint] = useState(false)
 
-  function openCreate(event: MouseEvent<HTMLButtonElement>) {
-    createTriggerRef.current = event.currentTarget
-    setCreateOpen(true)
-  }
-
   const {
+    emptyLibrary,
     libraryAccountId: accountId,
     libraryError: storeError,
     libraryItems: rawResumes,
@@ -60,6 +57,7 @@ export default function ResumePage() {
     filterMode,
   } = useResumeListStore(
     useShallow((s) => ({
+      emptyLibrary: isEmptyLibrary(s),
       libraryAccountId: s.libraryAccountId,
       libraryError: s.libraryError,
       libraryItems: s.libraryItems,
@@ -82,6 +80,13 @@ export default function ResumePage() {
   const loading = !accountMatches || storeLoading
   const loadError = accountMatches ? storeError : null
   const isOnline = Boolean(user)
+  const showStart = accountMatches && emptyLibrary
+
+  const hasResumes =
+    accountMatches &&
+    (resumes.some((item) => item.derived_status !== 'generating') ||
+      Boolean(libraryCounts && libraryCounts.all > libraryCounts.pending))
+
   const shouldReduceMotion = useReducedMotion()
 
   useEffect(() => {
@@ -167,7 +172,7 @@ export default function ResumePage() {
               isOnline={isOnline}
               offlineCount={accountMatches ? (libraryCounts?.offline ?? 0) : 0}
               onCreate={openCreate}
-              createButtonRef={createTriggerRef}
+              emptyLibrary={showStart}
             />
             {loadError && (
               <div
@@ -188,52 +193,54 @@ export default function ResumePage() {
               </div>
             )}
           </div>
-          <div className='flex min-w-0 flex-col gap-2 sm:flex-row sm:justify-between [@media(max-height:500px)]:gap-1'>
-            <LibrarySearch disabled={!accountMatches} />
-            <div className='flex min-w-0 items-center gap-2'>
-              <LibraryFilters
-                disabled={!accountMatches}
-                resultsId={libraryResultsId}
-                allTriggerRef={allFilterTriggerRef}
-              />
-              <div className='flex h-4 w-16 shrink-0 items-center text-muted-foreground'>
-                <AnimatePresence initial={false}>
-                  {loading && !initialLoading && showLoadingHint && (
-                    <PresenceDiv
-                      key='library-loading'
-                      className='flex'
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{
-                        opacity: 0,
-                        transition: {
-                          duration: shouldReduceMotion ? 0 : DURATION.fast,
-                          ease: EASE.in,
-                        },
-                      }}
-                      transition={{
-                        duration: shouldReduceMotion ? 0 : DURATION.base,
-                        ease: EASE.out,
-                      }}
-                    >
-                      <Spinner className='size-4' aria-label='正在加载简历' />
-                    </PresenceDiv>
-                  )}
-                </AnimatePresence>
+          {!showStart && (
+            <div className='flex min-w-0 flex-col gap-2 sm:flex-row sm:justify-between [@media(max-height:500px)]:gap-1'>
+              <LibrarySearch disabled={!accountMatches} />
+              <div className='flex min-w-0 items-center gap-2'>
+                <LibraryFilters
+                  disabled={!accountMatches}
+                  resultsId={libraryResultsId}
+                  allTriggerRef={allFilterTriggerRef}
+                />
+                <div className='flex h-4 w-16 shrink-0 items-center text-muted-foreground'>
+                  <AnimatePresence initial={false}>
+                    {loading && !initialLoading && showLoadingHint && (
+                      <PresenceDiv
+                        key='library-loading'
+                        className='flex'
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{
+                          opacity: 0,
+                          transition: {
+                            duration: shouldReduceMotion ? 0 : DURATION.fast,
+                            ease: EASE.out,
+                          },
+                        }}
+                        transition={{
+                          duration: shouldReduceMotion ? 0 : DURATION.base,
+                          ease: EASE.out,
+                        }}
+                      >
+                        <Spinner className='size-4' aria-label='正在加载简历' />
+                      </PresenceDiv>
+                    )}
+                  </AnimatePresence>
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
 
         <LibraryResults
           key={user?.id ?? 'guest'}
+          emptyLibrary={showStart}
           initialLoading={initialLoading}
           id={libraryResultsId}
           resumes={resumes}
           loading={loading}
           loadError={loadError}
           resumeListRef={resumeListRef}
-          pageStatusRef={pageStatusRef}
           allFilterTriggerRef={allFilterTriggerRef}
           openCreate={openCreate}
           jobPreparation={jobPreparation}
@@ -248,10 +255,9 @@ export default function ResumePage() {
 
       <CreateResumeCard
         online={isOnline}
-        returnFocusRef={createTriggerRef}
+        {...dialogProps}
+        hasResumes={hasResumes}
         hideTrigger
-        open={createOpen}
-        onOpenChange={setCreateOpen}
       />
       <LibraryActions
         key={user?.id ?? 'guest'}

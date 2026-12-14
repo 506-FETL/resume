@@ -177,6 +177,8 @@ export default function SpreadsheetPreview({
               aria-label={`${sheet} 单元格 ${result.range}`}
               tabIndex={0}
               className='experience-spreadsheet max-h-[65dvh] overflow-auto rounded-lg border'
+              // 只渲染本组件通过 DOMPurify 白名单过滤的工作表。
+              // eslint-disable-next-line @eslint-react/dom/no-dangerously-set-innerhtml
               dangerouslySetInnerHTML={{ __html: result.html }}
             />
           ) : (

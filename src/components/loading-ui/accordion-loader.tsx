@@ -18,9 +18,10 @@ function AccordionLoader({
 }: AccordionLoaderProps) {
   const columns = Math.max(2, Math.floor(trackLength))
 
-  const glyphs = ACCORDION_LOADER_BLOCKS.map(
-    (_, index) => blocks[index] ?? ACCORDION_LOADER_BLOCKS[index],
-  )
+  const glyphs = ACCORDION_LOADER_BLOCKS.map((layer, index) => ({
+    layer,
+    glyph: blocks[index] ?? layer,
+  }))
 
   return (
     <>
@@ -57,9 +58,9 @@ function AccordionLoader({
         >
           {track.repeat(columns)}
         </span>
-        {glyphs.map((glyph, index) => (
+        {glyphs.map(({ layer, glyph }, index) => (
           <span
-            key={`${glyph}-${index}`}
+            key={layer}
             aria-hidden='true'
             className={cn(
               'pointer-events-none absolute top-0 left-0 flex h-full w-[1ch] items-center justify-center text-center',

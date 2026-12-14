@@ -1,4 +1,14 @@
+import type { MouseEvent } from 'react'
 import type { ORDERType } from '@/lib/schema'
+
+export type CreationEntry = 'choose' | 'import' | 'profile' | 'blank' | 'resume'
+
+export type OnResumeCreated = (id: string, source: 'online' | 'offline') => void
+
+export type OpenCreation = (
+  event: MouseEvent<HTMLButtonElement>,
+  entry?: CreationEntry,
+) => void
 
 export type CreationStep =
   | 'choose'

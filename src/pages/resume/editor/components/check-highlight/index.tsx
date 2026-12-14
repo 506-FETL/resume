@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow'
 import type { RefObject } from 'react'
 import type { CheckGeometry } from '../../utils/check-geometry'
 import { AnimatePresence } from 'motion/react'
@@ -17,7 +18,20 @@ export default function CheckHighlight({
   rootRef: RefObject<HTMLDivElement | null>
   scrollRef: RefObject<HTMLDivElement | null>
 }) {
-  const state = useResumeCheckStore()
+  const state = useResumeCheckStore(
+    useShallow((source) => ({
+      tab: source.tab,
+      filter: source.filter,
+      identity: source.identity,
+      locationVersion: source.locationVersion,
+      selectedTargetIndex: source.selectedTargetIndex,
+      issue:
+        enabled && source.tab === 'checks'
+          ? source.issues.find((item) => item.id === source.selectedIssueId)
+          : undefined,
+    })),
+  )
+
   const review = useResumeReviewStore((value) => value.active)
   const reduced = useReducedMotion()
 
@@ -26,7 +40,7 @@ export default function CheckHighlight({
   >(null)
 
   const scrolledRef = useRef('')
-  const issue = state.issues.find((item) => item.id === state.selectedIssueId)
+  const issue = state.issue
 
   const visible =
     enabled &&
@@ -46,7 +60,7 @@ export default function CheckHighlight({
     const root = rootRef.current
     const scroller = scrollRef.current
 
-    if (!root || !scroller || !target || review || !state.selectedIssueId) {
+    if (!root || !scroller || !target || review) {
       setMeasurement(null)
       scrolledRef.current = ''
 

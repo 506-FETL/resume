@@ -1,6 +1,6 @@
 import AnimatedContent from '@/components/motion/animated-content'
 import type { SharePurpose } from '@/lib/supabase/resume/share.types'
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { Field, FieldLabel } from '@/components/ui/field'
 import {
@@ -21,6 +21,7 @@ export default function PurposeFields({
   onShowPhoneChange,
   onShowEmailChange,
   disabled = false,
+  children,
 }: {
   purpose: SharePurpose
   showPhone: boolean
@@ -29,6 +30,7 @@ export default function PurposeFields({
   onShowPhoneChange: (value: boolean) => void
   onShowEmailChange: (value: boolean) => void
   disabled?: boolean
+  children?: ReactNode
 }) {
   const id = useId()
   const reduceMotion = useReducedMotion()
@@ -62,18 +64,22 @@ export default function PurposeFields({
         ) : (
           <p className='text-sm'>{SHARE_PURPOSE_LABELS[purpose]}</p>
         )}
-        <AnimatedContent animationKey={purpose}>
-          <p className='text-xs text-muted-foreground'>
-            {purpose === 'application'
-              ? '固定云端已保存的内容。生成链接后仍需单独记录投递。'
-              : purpose === 'showcase'
-                ? '随云端保存更新，不公开评论和附件。'
-                : '随云端保存更新，可邀请他人评论。'}
-          </p>
-        </AnimatedContent>
+        {onPurposeChange && (
+          <AnimatedContent
+            className='space-y-3'
+            animationKey={purpose === 'application' ? 'fixed' : 'live'}
+          >
+            <p className='text-xs leading-5 text-muted-foreground'>
+              {purpose === 'application'
+                ? '固定版本，后续编辑不会改变链接内容。生成链接后仍需单独记录投递。'
+                : '随编辑更新，访问者会看到你保存到云端的最新内容。'}
+            </p>
+            {children}
+          </AnimatedContent>
+        )}
       </Field>
       <Field orientation='horizontal'>
-        <FieldLabel htmlFor={`${id}-phone`}>显示手机号</FieldLabel>
+        <FieldLabel htmlFor={`${id}-phone`}>向访问者显示手机号</FieldLabel>
         <Switch
           id={`${id}-phone`}
           className={
@@ -87,7 +93,7 @@ export default function PurposeFields({
         />
       </Field>
       <Field orientation='horizontal'>
-        <FieldLabel htmlFor={`${id}-email`}>显示邮箱</FieldLabel>
+        <FieldLabel htmlFor={`${id}-email`}>向访问者显示邮箱</FieldLabel>
         <Switch
           id={`${id}-email`}
           className={
@@ -101,7 +107,10 @@ export default function PurposeFields({
         />
       </Field>
       <p className='text-xs text-muted-foreground'>
-        公开展示或隐藏联系方式时，访问者不能读取评论和附件。
+        访问者可以查看简历，不能编辑。
+        {purpose === 'showcase' || !showPhone || !showEmail
+          ? '公开展示或隐藏任一联系方式时，访问者无法查看评论和附件。'
+          : ''}
       </p>
     </div>
   )

@@ -31,9 +31,9 @@ export function useInterviewRounds({
   )
 
   const selectedLabel = selectedRound?.label || `第 ${selectedIndex + 1} 轮面试`
-  const focusNewRound = useRef<string | null>(null)
+  const focusNewRoundRef = useRef<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const triggerRefs = useRef(new Map<string, HTMLButtonElement>())
+  const triggersRef = useRef(new Map<string, HTMLButtonElement>())
   const scrollRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const addRef = useRef<HTMLButtonElement>(null)
@@ -44,7 +44,7 @@ export function useInterviewRounds({
 
   const revealSelectedRound = useCallback(() => {
     const viewport = scrollRef.current
-    const trigger = activeRoundId && triggerRefs.current.get(activeRoundId)
+    const trigger = activeRoundId && triggersRef.current.get(activeRoundId)
 
     if (!viewport || !trigger || exitingRoundIdRef.current) return
 
@@ -87,12 +87,12 @@ export function useInterviewRounds({
     if (viewport) observer.observe(viewport)
 
     const frame =
-      focusNewRound.current === activeRoundId
+      focusNewRoundRef.current === activeRoundId
         ? requestAnimationFrame(() => {
             if (inputRef.current) {
               inputRef.current.focus({ preventScroll: true })
               inputRef.current.select()
-              focusNewRound.current = null
+              focusNewRoundRef.current = null
             }
           })
         : null
@@ -107,7 +107,7 @@ export function useInterviewRounds({
   const handleSelect = (id: string) => {
     if (id === selectedRound?.id) return
     if (panelRef.current?.contains(document.activeElement))
-      triggerRefs.current.get(id)?.focus({ preventScroll: true })
+      triggersRef.current.get(id)?.focus({ preventScroll: true })
 
     onFlush()
     setSelectedId(id)
@@ -119,7 +119,7 @@ export function useInterviewRounds({
     const id = onAddSubStage()
 
     if (id) {
-      focusNewRound.current = id
+      focusNewRoundRef.current = id
       setSelectedId(id)
     }
   }
@@ -137,7 +137,7 @@ export function useInterviewRounds({
     selectedIndex,
     selectedLabel,
     inputRef,
-    triggerRefs,
+    triggerRefs: triggersRef,
     scrollRef,
     panelRef,
     addRef,

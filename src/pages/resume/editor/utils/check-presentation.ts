@@ -34,6 +34,11 @@ export const CHECK_LEVELS = {
 
 export function highestCheckSeverity(issues: ResumeCheckIssue[]) {
   return (['error', 'warning', 'suggestion'] as const).find((severity) =>
-    issues.some((issue) => !issue.resolved && issue.severity === severity),
+    issues.some(
+      (issue) =>
+        !issue.resolved &&
+        issue.kind !== 'example' &&
+        issue.severity === severity,
+    ),
   )
 }

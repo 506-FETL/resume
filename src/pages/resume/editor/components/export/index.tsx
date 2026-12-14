@@ -17,7 +17,12 @@ import { loadComponent } from '@/lib/load-component'
 import { DURATION, EASE } from '@/lib/motion'
 import useResumeStore from '@/store/resume/form'
 import useUserStore from '@/store/user'
-import { ExportFooter, ExportNotes } from './footer'
+import {
+  ExportFooter,
+  ExportNotes,
+  ExportOptions,
+  type ExportFormat,
+} from './footer'
 import { ExportSummarySkeleton } from './skeleton'
 import { useResumeReviewStore } from '../../review-store'
 import { useResumeCheckStore } from '../../store/checks'
@@ -29,10 +34,18 @@ interface ExportDialogProps {
 const ExportContent = createDeferredComponent(
   loadComponent(() => import('./components/dialog-content'), 'default'),
   '导出选项',
-  ({ setOpen }) => <ExportPlaceholder onBack={() => setOpen(false)} />,
+  ({ setOpen, format }) => (
+    <ExportPlaceholder format={format} onBack={() => setOpen(false)} />
+  ),
 )
 
-function ExportPlaceholder({ onBack }: { onBack: () => void }) {
+function ExportPlaceholder({
+  onBack,
+  format,
+}: {
+  onBack: () => void
+  format: ExportFormat
+}) {
   const ready = useExportReadiness()
 
   const initialized = useResumeStore(
@@ -45,9 +58,11 @@ function ExportPlaceholder({ onBack }: { onBack: () => void }) {
     <>
       <div className='min-h-0 flex-1 space-y-3 overflow-y-auto'>
         <ExportSummarySkeleton />
-        <ExportNotes ready={ready} enabled={initialized && !reviewActive} />
+        {initialized && !reviewActive && (
+          <ExportNotes ready={ready} format={format} />
+        )}
       </div>
-      <ExportFooter onBack={onBack} />
+      <ExportFooter format={format} onBack={onBack} />
     </>
   )
 }
@@ -58,6 +73,7 @@ export default function ExportDialog({ trigger }: ExportDialogProps) {
   const name = useResumeStore((state) => state.basics.name)
   const ownerId = useUserStore((state) => state.currentUser?.id ?? null)
   const [open, setOpen] = useState(false)
+  const [format, setFormat] = useState<ExportFormat>('pdf')
   const [contentMounted, setContentMounted] = useState(false)
   const [busy, setBusy] = useState(false)
   const [clickFailure, setClickFailure] = useState<string | null>(null)
@@ -74,6 +90,7 @@ export default function ExportDialog({ trigger }: ExportDialogProps) {
   useEffect(() => {
     if (searchParams.get('check') !== '1' || !initialized) return
 
+    setFormat('pdf')
     setOpen(true)
 
     const next = new URLSearchParams(searchParams)
@@ -84,6 +101,7 @@ export default function ExportDialog({ trigger }: ExportDialogProps) {
 
   const changeOpen = (next: boolean) => {
     if (next) {
+      setFormat('pdf')
       pendingCheckRef.current = null
       setClickFailure(null)
     }
@@ -100,7 +118,7 @@ export default function ExportDialog({ trigger }: ExportDialogProps) {
           animationDuration: `${reducedMotion ? 0 : open ? DURATION.base : DURATION.fast}s`,
           animationTimingFunction: `cubic-bezier(${(open ? EASE.out : EASE.in).join(',')})`,
         }}
-        className='flex max-h-[85dvh] flex-col gap-4 sm:max-w-lg'
+        className='flex max-h-[calc(100dvh-2rem)] flex-col gap-4 p-4 sm:max-w-lg sm:p-6'
         overlayClassName='resume-export-overlay'
         onCloseAutoFocus={() => {
           // 保留退出中的正文，实际卸载后再处理检查跳转。
@@ -136,11 +154,15 @@ export default function ExportDialog({ trigger }: ExportDialogProps) {
           <DialogDescription className='sr-only'>
             查看当前简历的检查摘要，选择 PDF 或 Word 导出。
           </DialogDescription>
-          <p className='truncate pr-6 text-sm text-muted-foreground'>
-            {name ? `${name}的简历` : '当前简历'}
-          </p>
         </DialogHeader>
+        <ExportOptions
+          name={name}
+          format={format}
+          onChange={setFormat}
+          disabled={!open || busy}
+        />
         <ExportContent
+          format={format}
           open={open}
           enabled={open || contentMounted}
           busy={busy}

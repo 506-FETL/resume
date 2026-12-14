@@ -1,5 +1,4 @@
 import { Spinner } from '@/components/ui/spinner'
-import type { CanvasModel } from '../../../types'
 import type { ResumeType } from '@/lib/schema'
 import { History } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -18,11 +17,7 @@ import { getResumeById } from '@/lib/supabase/resume/get-by-id'
 import useCurrentResumeStore from '@/store/resume/current'
 import useAssistantStore from '../../../store'
 
-export default function VersionTimeline({
-  model: _model,
-}: {
-  model: CanvasModel
-}) {
+export default function VersionTimeline() {
   const previewResumeId = useAssistantStore((s) => s.previewResumeId)
   const setCurrentResume = useCurrentResumeStore((s) => s.setCurrentResume)
   const navigate = useNavigate()

@@ -4,7 +4,6 @@ import type {
 } from '@/lib/resume-template/source/types'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { toast } from 'sonner'
 import { isOfflineResumeId } from '@/lib/resume-id'
 import { preparationScope } from '@/lib/resume-preparation/storage'
 import { exampleKey, templateKey } from '@/lib/resume-template/source/types'
@@ -178,12 +177,6 @@ export function useTemplateCreation(
       if (!isCurrent()) return
 
       submission.openCreatedResume(result)
-
-      toast.success(
-        result.mode === 'local'
-          ? '已保存到本设备，可继续编辑或导出'
-          : '已保存到云端，可继续编辑或导出',
-      )
 
       useTemplatePageStore.getState().setPreviewOpen(false)
       navigate('/resume/editor?prepare=1')

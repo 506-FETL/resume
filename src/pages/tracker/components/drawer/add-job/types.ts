@@ -3,6 +3,7 @@ import type { ApplicationStatus } from '@/features/tracker/types'
 export interface AddJobFormData {
   position: string
   company: string
+  companyConfirmed: boolean
   tracker_company_id: string | null
   recruitment_batch: string
   referred_from_job_id: string | null
@@ -20,6 +21,7 @@ export interface AddJobFormData {
 export const INITIAL_FORM_DATA: AddJobFormData = {
   position: '',
   company: '',
+  companyConfirmed: false,
   tracker_company_id: null,
   recruitment_batch: '',
   referred_from_job_id: null,

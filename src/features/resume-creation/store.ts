@@ -50,9 +50,7 @@ export const useCreationDraftStore = create<CreationDraftState>((set, get) => ({
             ? {
                 ...draft,
                 displayName:
-                  draft.displayName ??
-                  draft.creation?.displayName ??
-                  '示例简历',
+                  draft.displayName ?? draft.creation?.displayName ?? '',
                 description:
                   draft.description ?? draft.creation?.description ?? '',
                 creation: draft.creation
@@ -69,7 +67,7 @@ export const useCreationDraftStore = create<CreationDraftState>((set, get) => ({
       if (version === loadVersion)
         set({
           ready: true,
-          saveError: '无法读取本设备草稿。可以继续填写，请保持页面打开。',
+          saveError: '无法读取本地草稿。可以继续填写，请保持页面打开。',
         })
     }
   },
@@ -103,7 +101,7 @@ export const useCreationDraftStore = create<CreationDraftState>((set, get) => ({
         if (get().scope === scope && version === editVersion)
           set({
             saving: false,
-            saveError: '草稿没有保存到本设备，请重试或先复制原文。',
+            saveError: '草稿尚未保存到本地，请重试或先复制原文。',
           })
 
         throw new Error('草稿保存失败，请重试')
@@ -139,7 +137,7 @@ export const useCreationDraftStore = create<CreationDraftState>((set, get) => ({
 
 function emptyDraft(): ImportDraft {
   return {
-    displayName: '示例简历',
+    displayName: '',
     description: '',
     sourceText: '',
     sourceName: '粘贴内容',

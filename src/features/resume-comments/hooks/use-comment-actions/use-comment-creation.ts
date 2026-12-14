@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { ResumeCommentClientError } from '../../api/client.ts'
 import { beginCommentPerformance } from '../../api/performance.ts'
-import { useResumeCommentContext } from '../../context.tsx'
+import { useResumeCommentContext } from '../../context'
 import type {
   PendingCommentCreation,
   PendingCommentCreationSnapshot,

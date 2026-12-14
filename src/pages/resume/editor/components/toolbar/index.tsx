@@ -11,6 +11,7 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
 import { DURATION } from '@/lib/motion'
 import useResumeStore from '@/store/resume/form'
+import { usePreparationUiStore } from '../../preparation-store'
 import { useResumeReviewStore } from '../../review-store'
 import { useResumeCheckStore } from '../../store/checks'
 import {
@@ -29,6 +30,7 @@ export function ResumeConfigToolbar() {
   const isMobile = useIsMobile()
   const reduced = useReducedMotion()
   const isToolbarLoading = useResumeStore((state) => !state.isInitialized)
+  const panelOpen = usePreparationUiStore((state) => state.panelOpen)
   const reviewActive = useResumeReviewStore((state) => state.active)
   const editingDisabled = isToolbarLoading || reviewActive
   const requestChecks = useResumeCheckStore((state) => state.requestChecks)
@@ -41,12 +43,14 @@ export function ResumeConfigToolbar() {
     <div
       role='group'
       aria-label='简历工具栏'
-      className={`${editorToolbarLayout} @max-[46rem]/editor-toolbar:[&_button]:size-9 @max-[46rem]/editor-toolbar:[&_button]:shrink-0 @max-[46rem]/editor-toolbar:[&_button]:p-0 @max-[46rem]/editor-toolbar:[&_button>span]:hidden`}
+      className={`${editorToolbarLayout} @min-[17rem]/editor-toolbar:@max-[46rem]/editor-toolbar:[&_button]:size-9 @max-[17rem]/editor-toolbar:[&_button]:size-8 @max-[46rem]/editor-toolbar:[&_button]:shrink-0 @max-[46rem]/editor-toolbar:[&_button]:p-0 @max-[46rem]/editor-toolbar:[&_button>span]:hidden`}
     >
       <div role='group' aria-label='排版设置' className={editorToolbarGroup}>
         <SpacingSettings isMobile={isMobile} disabled={editingDisabled} />
 
-        <FontSettings isMobile={isMobile} disabled={editingDisabled} />
+        {!isMobile && (
+          <FontSettings isMobile={false} disabled={editingDisabled} />
+        )}
 
         <TemplateSettings isMobile={isMobile} disabled={editingDisabled} />
       </div>
@@ -57,22 +61,24 @@ export function ResumeConfigToolbar() {
         <VariantLineageButton reviewActive={reviewActive} />
       </div>
       <Preparation isMobile={isMobile} />
-      <Button
-        variant='outline'
-        size={isMobile ? 'icon' : 'sm'}
-        disabled={editingDisabled}
-        data-severity={severity}
-        className={cn(
-          '@min-[46rem]/editor-toolbar:min-w-22',
-          severity && CHECK_LEVELS[severity].control,
-        )}
-        style={{ transitionDuration: `${reduced ? 0 : DURATION.fast}s` }}
-        aria-label={`检查简历${count ? `，${count}项待查看` : ''}${severity ? `，包含${CHECK_LEVELS[severity].label}` : ''}`}
-        onClick={() => requestChecks()}
-      >
-        <ListChecks data-icon='inline-start' />
-        {!isMobile && <span>检查{count ? ` ${count}` : ''}</span>}
-      </Button>
+      {(isMobile || !panelOpen) && (
+        <Button
+          variant='outline'
+          size={isMobile ? 'icon' : 'sm'}
+          disabled={editingDisabled}
+          data-severity={severity}
+          className={cn(
+            '@min-[46rem]/editor-toolbar:min-w-22',
+            severity && CHECK_LEVELS[severity].control,
+          )}
+          style={{ transitionDuration: `${reduced ? 0 : DURATION.fast}s` }}
+          aria-label={`检查简历${count ? `，${count}项待查看` : ''}${severity ? `，包含${CHECK_LEVELS[severity].label}` : ''}`}
+          onClick={() => requestChecks()}
+        >
+          <ListChecks data-icon='inline-start' />
+          {!isMobile && <span>检查{count ? ` ${count}` : ''}</span>}
+        </Button>
+      )}
       <ExportDialog
         trigger={
           <Button

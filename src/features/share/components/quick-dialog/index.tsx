@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow'
 import { LoadingRegion } from '@/components/loading-skeleton'
 import { Skeleton } from '@/components/ui/skeleton'
 import useUserStore from '@/store/user'
@@ -64,10 +65,19 @@ function QuickDialog({ getSnapshot, returnFocusTo }: QuickDialogProps) {
     dialogLoading,
     dialogError,
     pendingShareIds,
-    closeDialog,
-    createRelease,
-    loadDialogShares,
-  } = useShareStore()
+  } = useShareStore(
+    useShallow((state) => ({
+      openForResumeId: state.openForResumeId,
+      openForResumeName: state.openForResumeName,
+      shares: state.shares,
+      dialogLoading: state.dialogLoading,
+      dialogError: state.dialogError,
+      pendingShareIds: state.pendingShareIds,
+    })),
+  )
+
+  const { closeDialog, createRelease, loadDialogShares } =
+    useShareStore.getState()
 
   const navigate = useNavigate()
   const formId = useId()

@@ -6,9 +6,6 @@ import { applyWriteOps } from './apply-write-ops.core'
 
 /**
  * 组装真实写依赖：Automerge `next.updateText`（字符级合并）+ 项目 `setLeaf`（原子赋值）。
- *
- * 本模块 import `@/` 别名与 Automerge，故不参与 `node --test` 纯函数测试；
- * 分发逻辑由 `apply-write-ops.core.ts` 覆盖。
  */
 const defaultDeps: WriteDeps = {
   updateText: (doc, path, value) => Automerge.updateText(doc, path, value),

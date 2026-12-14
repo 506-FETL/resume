@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -22,23 +23,33 @@ export function useDerivedTasks(
   open: boolean,
   onOpenChange: (next: boolean) => void,
 ) {
-  const list = useResumeListStore()
-  const { openDeriveFor } = list
-  const auxiliaryRevision = list.libraryAuxiliaryRevision
-  const resumes = list.libraryActive ? list.libraryPendingItems : list.resumes
-  const loading = list.libraryActive ? list.libraryPendingLoading : list.loading
-
-  const loadError = list.libraryActive
-    ? list.libraryPendingError
-    : list.loadError
-
-  const loadPending = list.libraryActive
-    ? list.loadLibraryPendingItems
-    : list.loadResumes
-
-  const loadResumes = list.libraryActive
-    ? list.refreshLibrary
-    : list.loadResumes
+  const {
+    openDeriveFor,
+    auxiliaryRevision,
+    resumes,
+    loading,
+    loadError,
+    loadPending,
+    loadResumes,
+    loadParents,
+    libraryActive,
+    libraryParents,
+    libraryParentErrors,
+  } = useResumeListStore(
+    useShallow((s) => ({
+      openDeriveFor: s.openDeriveFor,
+      auxiliaryRevision: s.libraryAuxiliaryRevision,
+      resumes: s.libraryActive ? s.libraryPendingItems : s.resumes,
+      loading: s.libraryActive ? s.libraryPendingLoading : s.loading,
+      loadError: s.libraryActive ? s.libraryPendingError : s.loadError,
+      loadPending: s.libraryActive ? s.loadLibraryPendingItems : s.loadResumes,
+      loadResumes: s.libraryActive ? s.refreshLibrary : s.loadResumes,
+      loadParents: s.loadLibraryParents,
+      libraryActive: s.libraryActive,
+      libraryParents: s.libraryParents,
+      libraryParentErrors: s.libraryParentErrors,
+    })),
+  )
 
   useEffect(() => {
     if (open) loadPending()
@@ -49,10 +60,8 @@ export function useDerivedTasks(
   const runningTabRef = useRef<HTMLButtonElement>(null)
   const [pendingId, setPendingId] = useState<string | null>(null)
 
-  const loadParents = list.loadLibraryParents
-
   useEffect(() => {
-    if (!open || !list.libraryActive) return
+    if (!open || !libraryActive) return
 
     const activeIds = Object.values(tasks)
       .filter((task) => task.phase === 'parsing' || task.phase === 'rewriting')
@@ -66,23 +75,20 @@ export function useDerivedTasks(
 
     if (activeIds.length || storedIds.length)
       loadParents([...activeIds, ...storedIds])
-  }, [open, list.libraryActive, resumes, tasks, loadParents, auxiliaryRevision])
+  }, [open, libraryActive, resumes, tasks, loadParents, auxiliaryRevision])
 
   const runningItems = useMemo<RunningItem[]>(() => {
     const resumeNameById = new Map(
-      [
-        ...Object.values(list.libraryActive ? list.libraryParents : {}),
-        ...resumes,
-      ]
+      [...Object.values(libraryActive ? libraryParents : {}), ...resumes]
         .filter((resume) => resume !== null)
         .map((resume) => [resume.resume_id, resume.display_name]),
     )
 
     function parentName(id: string) {
       if (resumeNameById.has(id)) return resumeNameById.get(id) || '未命名简历'
-      if (!list.libraryActive) return '未命名简历'
-      if (list.libraryParentErrors[id]) return '来源名称读取失败'
-      if (list.libraryParents[id] === null) return '来源简历已删除'
+      if (!libraryActive) return '未命名简历'
+      if (libraryParentErrors[id]) return '来源名称读取失败'
+      if (libraryParents[id] === null) return '来源简历已删除'
 
       return '正在读取来源名称'
     }
@@ -121,13 +127,7 @@ export function useDerivedTasks(
     }
 
     return [...storeRunning, ...dbRunning]
-  }, [
-    tasks,
-    resumes,
-    list.libraryActive,
-    list.libraryParents,
-    list.libraryParentErrors,
-  ])
+  }, [tasks, resumes, libraryActive, libraryParents, libraryParentErrors])
 
   const failed = useMemo(
     () => resumes.filter((r) => r.derived_status === 'failed'),
@@ -190,7 +190,7 @@ export function useDerivedTasks(
     runningTabRef,
     pendingId,
     runningItems,
-    parentErrors: list.libraryActive ? list.libraryParentErrors : {},
+    parentErrors: libraryActive ? libraryParentErrors : {},
     loadParents,
     failed,
     tasks,

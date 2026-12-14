@@ -2,6 +2,7 @@ import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import type { Ref } from 'react'
+import { creationName } from '../../utils'
 import { useCreationDraftStore } from '../../store'
 
 export default function ResumeDetails({
@@ -41,7 +42,7 @@ export default function ResumeDetails({
             id={`${formId}-name`}
             name='displayName'
             value={displayName}
-            placeholder='示例简历'
+            placeholder={creationName(draft)}
             maxLength={50}
             disabled={locked}
             className='bg-background'

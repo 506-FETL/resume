@@ -36,7 +36,7 @@ export function CollaborationUISync({
   const spacing = useResumeConfigStore((state) => state.spacing)
   const font = useResumeConfigStore((state) => state.font)
   const theme = useResumeConfigStore((state) => state.theme)
-  const isApplyingRemote = useRef(false)
+  const isApplyingRemoteRef = useRef(false)
   const broadcastUIActionRef = useRef<(action: UIAction) => void>(() => {})
 
   const stableBroadcastUIAction = useCallback((action: UIAction) => {
@@ -45,14 +45,14 @@ export function CollaborationUISync({
 
   const { suppressScrollSync, animateRemoteScrollTo } = useScrollSync({
     scrollContainerRef,
-    isApplyingRemote,
+    isApplyingRemote: isApplyingRemoteRef,
     followMode,
     broadcastUIAction: stableBroadcastUIAction,
   })
 
   const handleRemoteAction = useRemoteCollaborationAction({
     followMode,
-    isApplyingRemote,
+    isApplyingRemote: isApplyingRemoteRef,
     setDrawerOpen,
     updateActiveTabId,
     suppressScrollSync,
@@ -76,12 +76,12 @@ export function CollaborationUISync({
   useTabDrawerBroadcast({
     drawerOpen,
     activeTabId,
-    isApplyingRemote,
+    isApplyingRemote: isApplyingRemoteRef,
     broadcastUIAction,
   })
 
   useSectionToggleBroadcast({
-    isApplyingRemote,
+    isApplyingRemote: isApplyingRemoteRef,
     broadcastUIAction,
   })
 
@@ -89,7 +89,7 @@ export function CollaborationUISync({
     spacing,
     font,
     theme,
-    isApplyingRemote,
+    isApplyingRemote: isApplyingRemoteRef,
     broadcastUIAction,
   })
 

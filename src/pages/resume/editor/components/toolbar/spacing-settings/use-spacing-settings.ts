@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow'
 import { FINE_SPACING_FIELDS, createDraft, validateDraftValue } from './fields'
 import type {
   FineSpacingDraft,
@@ -17,7 +18,16 @@ export function useSpacingSettings() {
     updateSpacingPreview,
     commitSpacingPreview,
     discardSpacingPreview,
-  } = useResumeConfigStore()
+  } = useResumeConfigStore(
+    useShallow((state) => ({
+      spacing: state.spacing,
+      updateSpacing: state.updateSpacing,
+      beginSpacingPreview: state.beginSpacingPreview,
+      updateSpacingPreview: state.updateSpacingPreview,
+      commitSpacingPreview: state.commitSpacingPreview,
+      discardSpacingPreview: state.discardSpacingPreview,
+    })),
+  )
 
   const [open, setOpen] = useState(false)
   const [fineMode, setFineMode] = useState(false)
