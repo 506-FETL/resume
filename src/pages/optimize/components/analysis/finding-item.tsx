@@ -1,231 +1,289 @@
-import type { Finding, Severity } from '../../types'
-import { Check, ChevronDown } from 'lucide-react'
-import { memo, useEffect, useRef, useState } from 'react'
-import { Badge } from '@/components/ui/badge'
+import type { Issue } from './source-document/utils'
+import type { Suggestion } from '../../types'
+import { Check, ChevronDown, Minus, Plus, Pencil } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+import { Spinner } from '@/components/ui/spinner'
+import { Textarea } from '@/components/ui/textarea'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { hasUnresolvedSuggestionInput } from '@/lib/ats/result/suggestion-readiness'
-import { isAtsFindingPending } from '@/lib/ats/status'
+import { isSuggestionReadyToApply } from '@/lib/ats/result/suggestion-readiness'
 import { cn } from '@/lib/utils'
 import { severityConfig } from '../../const'
+import { useIssueSave } from '../../hooks/use-issue-save'
+import { fieldName } from '../advanced-tools/shared/suggestions'
+import { SuggestionValueRenderer } from './custom-editor/renderer'
+import { ValueEditor } from './custom-editor/deferred'
 import IssueFix from './Issue-fix'
 
-interface FindingItemProps {
-  finding: Finding
-  severity: Severity
-  featured?: boolean
+interface Props {
+  issue: Issue
+  expanded: boolean
+  onExpand: (open: boolean) => void
+  onSaved: () => void
+  canApply: boolean
+  stale: boolean
+  synced: boolean
 }
 
-function FindingItem({
-  finding,
-  severity,
-  featured = false,
-}: FindingItemProps) {
-  const [open, setOpen] = useState(featured)
-  const hasToggledRef = useRef(false)
+export default function FindingItem({
+  issue,
+  expanded,
+  onExpand,
+  onSaved,
+  canApply,
+  stale,
+  synced,
+}: Props) {
+  const { finding, severity, done } = issue
+  const reduced = useReducedMotion()
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const contentRef = useRef<HTMLDivElement>(null)
-  const reduceMotion = useReducedMotion()
+  const [draft, setDraft] = useState<string>()
+  const [opener, setOpener] = useState<HTMLElement | null>(null)
+
+  const { apply, saving, error, clearError } = useIssueSave(issue, () => {
+    setOpener(null)
+    setDraft(undefined)
+    onSaved()
+  })
+
   const config = severityConfig[severity]
+  const suggestions = finding.fix.suggestions
+  const pending = suggestions.filter((s) => !s.fixed)
+  const first = done ? suggestions[0] : pending[0]
+  const rich = first?.valueType === 'html_string'
 
-  useEffect(() => {
-    if (featured && !hasToggledRef.current) setOpen(true)
-  }, [featured])
+  const inline =
+    (first?.valueType === 'string' || rich) && pending.length === 1 && !stale
 
-  const suggestions = finding.fix.suggestions || []
-  const needsUserInput = hasUnresolvedSuggestionInput(suggestions)
-  const isFixed = !isAtsFindingPending(finding)
-  const evidence = finding.why.evidence[0]
+  const editing = inline && draft !== undefined && !synced
+
+  const candidate: Suggestion = editing
+    ? { ...first, after: draft, requiresUserInput: false }
+    : first
+
+  const ready =
+    !!candidate &&
+    isSuggestionReadyToApply(candidate) &&
+    (!editing || draft !== first.before)
+
+  const canSave = canApply && !stale && !!pending.length
+  const location = fieldName(first?.locate ?? finding.locate)
+  const reason = finding.why.summary || finding.fix.summary
+
+  function saveInline() {
+    apply(suggestions.map((s) => (s === first ? candidate : s)))
+  }
+
+  function edit() {
+    clearError()
+    setDraft(ready ? String(first.after) : String(first.before ?? ''))
+  }
 
   return (
-    <Collapsible
-      open={open}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen && contentRef.current?.contains(document.activeElement)) {
-          triggerRef.current?.focus()
-        }
-
-        hasToggledRef.current = true
-        setOpen(nextOpen)
-      }}
-      className={cn(
-        'min-w-0 border-b border-border/60 last:border-b-0',
-        featured && 'mb-5 border-border pb-2',
-      )}
-    >
+    <Collapsible open={expanded} onOpenChange={onExpand} className='min-w-0'>
       <CollapsibleTrigger asChild>
         <Button
           ref={triggerRef}
+          data-issue={issue.id}
           variant='ghost'
-          className={cn(
-            'h-auto min-h-16 w-full justify-between gap-3 rounded-xl px-2 py-4 text-left whitespace-normal aria-expanded:bg-transparent aria-expanded:hover:bg-muted dark:aria-expanded:hover:bg-muted/50',
-            featured && 'items-start py-5',
-          )}
+          className='group h-auto min-h-16 w-full justify-start gap-2.5 rounded-none px-4 py-4 text-left whitespace-normal aria-expanded:bg-transparent sm:px-5'
         >
-          <span className='flex min-w-0 flex-1 items-start gap-2.5 text-left sm:gap-3'>
-            {isFixed ? (
-              <span className='mt-1 shrink-0 rounded-full bg-green-100 p-1 text-green-600 dark:bg-green-900/30'>
-                <Check aria-hidden className='size-3' />
-              </span>
-            ) : (
-              <span className={cn('mt-1.5 shrink-0', config.textColor)}>
-                <config.icon aria-hidden className='size-4' />
-              </span>
-            )}
-            <span className='flex min-w-0 flex-col gap-2'>
-              <span
-                className={cn(
-                  'wrap-break-word pr-2 text-sm leading-6 font-medium whitespace-normal',
-                  featured && 'text-xl leading-8 font-semibold tracking-tight',
-                  isFixed && 'text-muted-foreground',
-                )}
-              >
-                {finding.title}
-              </span>
-              {featured ? (
-                <span className='flex flex-wrap items-center gap-2'>
-                  <Badge
-                    variant='secondary'
-                    className={cn(config.badgeBg, config.badgeText)}
-                  >
-                    优先处理
-                  </Badge>
-                  <span className={cn('text-xs font-normal', config.badgeText)}>
-                    {config.label}
-                  </span>
-                </span>
-              ) : isFixed ? (
-                <span className='text-xs font-normal text-green-700 dark:text-green-300'>
-                  已修复
-                </span>
-              ) : null}
-            </span>
-          </span>
-          {!featured && !isFixed && (
-            <span
-              className={cn('shrink-0 text-xs font-normal', config.badgeText)}
-            >
-              {config.label}
-            </span>
+          {done ? (
+            <Check className='text-emerald-600' />
+          ) : (
+            <config.icon className={cn('size-[17px]', config.textColor)} />
           )}
-          <ChevronDown
-            aria-hidden
+          <span
             className={cn(
-              'size-4 shrink-0 text-muted-foreground transition-transform duration-(--ui-motion-base) ease-(--ui-motion-enter-ease) [[data-state=open]>&]:rotate-180',
-              featured && 'mt-2',
+              'min-w-0 flex-1 text-[15px] leading-6 font-semibold wrap-anywhere',
+              done && 'font-medium text-muted-foreground',
             )}
-            style={reduceMotion ? { transitionDuration: '0s' } : undefined}
+          >
+            {finding.title}
+          </span>
+          <span
+            className={cn(
+              'shrink-0 text-xs font-normal',
+              done
+                ? 'text-emerald-700 dark:text-emerald-400'
+                : config.badgeText,
+            )}
+          >
+            {done ? '已处理' : config.label}
+          </span>
+          <ChevronDown
+            className={cn(
+              'size-4 text-muted-foreground group-aria-expanded:rotate-180',
+              !reduced && 'transition-transform duration-(--ui-motion-base)',
+            )}
           />
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent
-        ref={contentRef}
-        inert={!open}
-        style={reduceMotion ? { animationDuration: '0s' } : undefined}
-        className='overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down'
+        aria-hidden={!expanded}
+        inert={!expanded}
+        style={reduced ? { animationDuration: '0s' } : undefined}
       >
-        <div className='px-2 pb-6 sm:pl-9'>
-          <div
-            className={cn(
-              'grid max-w-[72ch] gap-6 text-sm',
-              featured && 'max-w-none md:grid-cols-2 md:gap-8',
-            )}
-          >
-            <div className='min-w-0 space-y-5'>
-              <div className='space-y-2'>
-                <h3 className='text-xs font-medium text-muted-foreground'>
-                  为什么需要调整
-                </h3>
-                <p className='wrap-break-word leading-7'>
-                  {finding.why.summary}
-                </p>
+        <div className='space-y-4 px-4 pb-5 text-sm leading-6 wrap-anywhere sm:pr-5 sm:pl-[3rem]'>
+          {reason && <p className='text-muted-foreground'>{reason}</p>}
+          {first ? (
+            <div className='min-w-0 space-y-1.5'>
+              <div className='text-xs leading-5 text-muted-foreground'>
+                {location}
               </div>
-
-              {evidence && (
-                <div className='space-y-2'>
-                  <h3 className='text-xs font-medium text-muted-foreground'>
-                    简历中的内容
-                  </h3>
-                  {evidence.text && (
-                    <blockquote className='border-l border-border pl-3'>
-                      <p className='line-clamp-4 wrap-break-word leading-6 text-foreground/80'>
-                        {evidence.text}
-                      </p>
-                    </blockquote>
-                  )}
-                  <p className='wrap-break-word text-xs leading-5 text-muted-foreground'>
-                    {[
-                      evidence.locate.sectionLabel,
-                      evidence.locate.itemLabel,
-                      evidence.locate.fieldLabel,
-                    ]
-                      .filter(Boolean)
-                      .join(' / ')}
-                  </p>
+              <div className='overflow-hidden rounded-lg border text-[13px]'>
+                <div className='flex items-start gap-2 bg-muted/45 px-3 py-2.5'>
+                  <Minus
+                    aria-label='修改前'
+                    className='mt-1 size-4 shrink-0 text-muted-foreground'
+                  />
+                  <div className='min-w-0 flex-1 text-muted-foreground'>
+                    <SuggestionValueRenderer
+                      value={first.before}
+                      valueType={first.valueType}
+                    />
+                  </div>
                 </div>
-              )}
-            </div>
-
-            <div className='min-w-0 space-y-4'>
-              <div className='space-y-2'>
-                <h3 className='text-xs font-medium text-muted-foreground'>
-                  修复建议
-                </h3>
-                <p className='wrap-break-word leading-7'>
-                  {finding.fix.summary}
-                </p>
-
-                {finding.fix.steps.length > 0 && (
-                  <ul className='space-y-2 pt-1'>
-                    {finding.fix.steps.map((step) => (
-                      <li
-                        key={step}
-                        className='flex items-start gap-2 text-xs leading-5 text-muted-foreground'
-                      >
-                        <span className='mt-2 size-1 shrink-0 rounded-full bg-muted-foreground/60' />
-                        <span className='min-w-0 wrap-break-word'>{step}</span>
-                      </li>
-                    ))}
-                  </ul>
+                {editing && rich ? (
+                  <div inert={saving} className='border-t p-2'>
+                    <ValueEditor
+                      value={draft}
+                      valueType='html_string'
+                      onChange={(html) => {
+                        clearError()
+                        setDraft(String(html))
+                      }}
+                    />
+                  </div>
+                ) : editing ? (
+                  <Textarea
+                    autoFocus
+                    aria-label={'修改' + first.locate.fieldLabel}
+                    value={draft}
+                    readOnly={saving}
+                    onChange={(event) => {
+                      clearError()
+                      setDraft(event.target.value)
+                    }}
+                    placeholder={first.locate.fieldLabel}
+                    className='min-h-20 rounded-t-none p-3 leading-6'
+                  />
+                ) : (
+                  <div className='flex items-start gap-2 border-t border-emerald-600/10 bg-emerald-500/[0.07] px-3 py-2.5'>
+                    <Plus
+                      aria-label='修改后'
+                      className='mt-1 size-4 shrink-0 text-emerald-600'
+                    />
+                    <div className='min-w-0 flex-1'>
+                      <SuggestionValueRenderer
+                        value={first.after}
+                        valueType={first.valueType}
+                      />
+                    </div>
+                  </div>
                 )}
               </div>
-              <IssueFix id={finding.id} severity={severity}>
+            </div>
+          ) : (
+            <p>{finding.fix.summary}</p>
+          )}
+          {stale && (
+            <p className='text-amber-700 dark:text-amber-300'>
+              原文已变化，请重新检测。
+            </p>
+          )}
+          {synced && !done && !error && (
+            <p className='text-muted-foreground'>
+              简历内容已一致，只需同步报告。
+            </p>
+          )}
+          {!opener && error && (
+            <p role='alert' className='text-destructive'>
+              {error}
+            </p>
+          )}
+          {first && (
+            <div className='flex flex-wrap items-center justify-between gap-2'>
+              {editing ? (
                 <Button
                   size='sm'
-                  variant={isFixed ? 'outline' : 'default'}
-                  className={cn(
-                    'text-xs font-medium',
-                    !isFixed &&
-                      severity === 'high' &&
-                      'bg-destructive text-white hover:bg-destructive/90',
-                    !isFixed &&
-                      severity === 'medium' &&
-                      'bg-amber-700 text-white hover:bg-amber-800',
-                    !isFixed &&
-                      severity === 'low' &&
-                      'bg-blue-600 text-white hover:bg-blue-700',
-                    isFixed &&
-                      'border-green-200 text-green-700 hover:bg-green-50 hover:text-green-800 dark:border-green-900 dark:text-green-300 dark:hover:bg-green-950 dark:hover:text-green-200',
-                  )}
+                  variant='ghost'
+                  disabled={saving}
+                  onClick={() => {
+                    setDraft(undefined)
+                    clearError()
+                    triggerRef.current?.focus()
+                  }}
                 >
-                  {isFixed
-                    ? '查看详情'
-                    : needsUserInput
-                      ? '补充信息并修复'
-                      : '查看并修复'}
+                  取消
                 </Button>
-              </IssueFix>
+              ) : (
+                <Button
+                  size='sm'
+                  variant={inline || done || stale ? 'ghost' : 'default'}
+                  disabled={saving}
+                  className={cn(
+                    (inline || done || stale) &&
+                      '-ml-2 px-2 text-muted-foreground',
+                  )}
+                  onClick={(event) => {
+                    clearError()
+                    setOpener(event.currentTarget)
+                  }}
+                >
+                  {inline || done || stale
+                    ? '查看详情'
+                    : pending.length > 1
+                      ? '核对 ' + pending.length + ' 条修改'
+                      : '核对修改'}
+                </Button>
+              )}
+              {inline && (
+                <div className='ml-auto flex flex-wrap justify-end gap-2'>
+                  {!editing && !synced && (
+                    <Button
+                      size='sm'
+                      variant='outline'
+                      onClick={edit}
+                      disabled={saving}
+                    >
+                      <Pencil className='size-3.5' />
+                      {ready ? '编辑' : '补充内容'}
+                    </Button>
+                  )}
+                  <Button
+                    size='sm'
+                    disabled={!ready || !canSave || saving}
+                    aria-busy={saving}
+                    onClick={saveInline}
+                  >
+                    {saving ? <Spinner /> : <Check />}
+                    {synced ? '同步报告' : '应用修改'}
+                  </Button>
+                </div>
+              )}
+              <IssueFix
+                finding={finding}
+                opener={opener}
+                open={!!opener}
+                canApply={canSave}
+                saving={saving}
+                error={error}
+                apply={apply}
+                onClose={() => {
+                  clearError()
+                  setOpener(null)
+                }}
+              />
             </div>
-          </div>
+          )}
         </div>
       </CollapsibleContent>
     </Collapsible>
   )
 }
-
-export default memo(FindingItem)

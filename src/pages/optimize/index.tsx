@@ -7,21 +7,14 @@ import { PageLayout } from '@/components/layout/page-layout'
 import AdvancedTools from './components/advanced-tools'
 import IssueAnalysis from './components/analysis'
 import OptimizeDashboard from './components/dashboard'
-import AssessmentBasisCard from './components/dashboard/assessment-basis-card'
 import Header from './components/header'
-import RepairChecklist from './components/repair-checklist'
+import { OptimizeReportSkeleton } from '@/components/page-skeletons/optimize'
 import useAtsStore from './store'
 import useUserStore from '@/store/user'
 
 function Optimize() {
-  const selected = useAtsStore((s) => Boolean(s.selectedResumeId))
-
-  const report = useAtsStore((s) =>
-    Boolean(
-      s.currentAtsConfig && s.currentAtsConfig.resume_id === s.selectedResumeId,
-    ),
-  )
-
+  const selected = useAtsStore((s) => s.selectedResumeId)
+  const reportId = useAtsStore((s) => s.currentAtsConfig?.id)
   const loading = useAtsStore((s) => s.loading)
   const jobContext = useJobContextStore((state) => state.context)
   const [params] = useSearchParams()
@@ -41,29 +34,26 @@ function Optimize() {
   }, [jobId, target, ownerId])
 
   return (
-    <PageLayout>
+    <PageLayout className='gap-5 sm:py-6'>
       <JobContextBar />
       <Header />
-      {selected && (report || loading) && (
+      {!selected && loading && <OptimizeReportSkeleton />}
+      {selected && (
         <>
           <OptimizeDashboard />
-          <div className='grid min-w-0 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_18rem] xl:gap-10'>
-            <section
-              id='optimization-findings'
-              aria-label='待处理项'
-              className='min-w-0 scroll-mt-6 xl:col-start-1 xl:row-start-1'
-            >
-              <IssueAnalysis />
-            </section>
-
-            <aside className='min-w-0 border-t pt-6 xl:col-start-2 xl:row-start-1 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-6'>
-              <RepairChecklist />
-            </aside>
-          </div>
-          <AssessmentBasisCard />
+          <section aria-label='对照修改' className='min-w-0 space-y-2'>
+            <div className='flex flex-wrap items-center justify-between gap-x-3'>
+              <h2 className='hidden text-lg font-semibold tracking-tight lg:block'>
+                对照修改
+              </h2>
+              <div className='w-full min-w-0 lg:w-[37rem]'>
+                <AdvancedTools />
+              </div>
+            </div>
+            <IssueAnalysis key={[ownerId, selected, reportId].join(':')} />
+          </section>
         </>
       )}
-      {selected && <AdvancedTools />}
     </PageLayout>
   )
 }

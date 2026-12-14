@@ -224,10 +224,13 @@ async function openSignedInImport(page: Page) {
 
   await page.goto('/resume')
 
-  await expect(page.getByText('还没有简历', { exact: true })).toBeVisible({
+  await expect(
+    page.getByRole('heading', { name: '开始写第一份简历' }),
+  ).toBeVisible({
     timeout: 15000,
   })
 
+  await expect(page.getByRole('link', { name: '登录并同步' })).toHaveCount(0)
   await page.getByRole('button', { name: '创建简历', exact: true }).click()
 
   const dialog = page.getByRole('dialog')

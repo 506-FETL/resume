@@ -45,30 +45,6 @@ export const SECTION_LABEL_MAP: Record<keyof ResumeSchema, string> = {
   hobbies: '兴趣爱好',
 }
 
-export const COLLECTION_LABEL_MAP: Record<string, string> = {
-  'basics.customFields': '自定义字段',
-  'edu_background.items': '教育列表',
-  'work_experience.items': '工作列表',
-  'internship_experience.items': '实习列表',
-  'campus_experience.items': '校园经历列表',
-  'project_experience.items': '项目列表',
-  'skill_specialty.skills': '技能列表',
-  'honors_certificates.certificates': '证书列表',
-  'hobbies.hobbies': '爱好列表',
-}
-
-export const ITEM_LABEL_PREFIX_MAP: Record<string, string> = {
-  'basics.customFields': '自定义字段',
-  'edu_background.items': '教育',
-  'work_experience.items': '工作',
-  'internship_experience.items': '实习',
-  'campus_experience.items': '校园',
-  'project_experience.items': '项目',
-  'skill_specialty.skills': '技能',
-  'honors_certificates.certificates': '证书',
-  'hobbies.hobbies': '爱好',
-}
-
 export const JD_STOPWORDS = new Set([
   '负责',
   '相关',
@@ -110,40 +86,25 @@ export const JD_STOPWORDS = new Set([
   'your',
 ])
 
-export const TOOL_TONE_CLASS_MAP: Record<
-  ToolTone,
-  { badge: string; card: string; icon: string }
-> = {
+export const TOOL_TONE_CLASS_MAP: Record<ToolTone, { badge: string }> = {
   default: {
-    card: 'border-border/60 bg-muted/20',
-    icon: 'bg-background text-foreground',
     badge: 'border-border/60 bg-background text-foreground',
   },
   primary: {
-    card: 'border-primary/20 bg-primary/5',
-    icon: 'bg-primary/10 text-primary',
     badge: 'border-primary/20 bg-primary/10 text-primary',
   },
   success: {
-    card: 'border-green-500/20 bg-green-500/5',
-    icon: 'bg-green-500/10 text-green-700 dark:text-green-300',
     badge:
       'border-green-500/20 bg-green-500/10 text-green-700 dark:text-green-300',
   },
   warning: {
-    card: 'border-amber-500/20 bg-amber-500/5',
-    icon: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
     badge:
       'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-300',
   },
   danger: {
-    card: 'border-red-500/20 bg-red-500/5',
-    icon: 'bg-red-500/10 text-red-700 dark:text-red-300',
     badge: 'border-red-500/20 bg-red-500/10 text-red-700 dark:text-red-300',
   },
   info: {
-    card: 'border-sky-500/20 bg-sky-500/5',
-    icon: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
     badge: 'border-sky-500/20 bg-sky-500/10 text-sky-700 dark:text-sky-300',
   },
 }

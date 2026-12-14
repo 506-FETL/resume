@@ -1,49 +1,57 @@
-import type { AtsPreviewResult } from './types'
+import type { AtsPreviewResult, TextCheck } from './types'
 import type { ResumeSchema } from '@/lib/schema'
-import { getResumeEvidenceStats } from '@/lib/ats/evidence'
 import { getResumeSections } from '../shared/resume'
-import { extractKeywords } from '../shared/text'
 
-const previews = new WeakMap<ResumeSchema, AtsPreviewResult>()
+function check(label: string, hint?: string): TextCheck {
+  return { label, passed: !hint, hint }
+}
 
 export function buildAtsPreview(resume: ResumeSchema): AtsPreviewResult {
-  const cached = previews.get(resume)
-
-  if (cached) return cached
-
   const sections = getResumeSections(resume)
-  const evidenceStats = getResumeEvidenceStats(resume)
 
   const plainText = sections
-    .filter((section) => section.lines.length > 0)
-    .map((section) => [`[${section.label}]`, ...section.lines].join('\n'))
+    .map((section) =>
+      ['【' + section.label + '】', ...section.lines].join('\n'),
+    )
     .join('\n\n')
 
-  const stats = {
-    evidenceCount: evidenceStats.evidenceCount,
-    lineCount: plainText ? plainText.split('\n').length : 0,
-    characterCount: plainText.replace(/\s/g, '').length,
-    keywordCount: new Set(extractKeywords(plainText)).size,
+  const phone = resume.basics.phone?.trim()
+  const email = resume.basics.email?.trim()
+  const hasPhone = Boolean(phone && phone.replace(/\D/g, '').length >= 7)
+  const hasEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email ?? '')
+  const name = resume.basics.name?.trim()
+  const hasName = Boolean(name && name.toLowerCase() !== 'granular resume')
+
+  const experiences = sections.filter((section) =>
+    section.key.endsWith('_experience'),
+  )
+
+  const hasDescription = experiences.some((section) => section.samples?.length)
+
+  const placeholder = plainText.match(
+    /待补充|待填写|待确认|请填写|\bTODO\b/i,
+  )?.[0]
+
+  const contactIssue =
+    email && !hasEmail
+      ? '邮箱格式有误'
+      : phone && !hasPhone
+        ? '电话号码不足 7 位'
+        : !hasPhone && !hasEmail
+          ? '请填写电话或邮箱'
+          : undefined
+
+  return {
+    plainText,
+    checks: [
+      check('姓名', hasName ? undefined : '未填写姓名'),
+      check('联系方式', contactIssue),
+      check(
+        '求职意向',
+        resume.job_intent.jobIntent.trim() ? undefined : '未填写意向岗位',
+      ),
+      check('经历描述', hasDescription ? undefined : '缺少经历详情'),
+      check('待填文字', placeholder ? '仍有“' + placeholder + '”' : undefined),
+    ],
   }
-
-  const warnings = [
-    !resume.basics.phone?.trim() && !resume.basics.email?.trim()
-      ? '手机号和邮箱都为空，ATS 与招聘方缺少可用的联系途径。'
-      : '',
-    evidenceStats.positioningConsistency < 0.4
-      ? '现有内容的岗位定位较分散，建议统一经历重点与能力关键词。'
-      : '',
-    evidenceStats.impactEvidenceRatio < 0.35
-      ? '现有经历的成果支撑偏少，建议补充真实交付、影响范围、问题解决情况或数据证据。'
-      : '',
-    resume.self_evaluation.content.trim().length > 180
-      ? '自我评价偏长，ATS 预览里会挤压更关键的经历信息。'
-      : '',
-  ].filter(Boolean)
-
-  const preview = { plainText, stats, warnings }
-
-  previews.set(resume, preview)
-
-  return preview
 }

@@ -1,284 +1,155 @@
-import type { BatchOptimizationItem, BatchOptimizationResult } from './types'
+import type { Edits, ReviewItem } from './types'
 import type { ResumeSchema } from '@/lib/schema'
-import type { Finding, FindingsGroup, Suggestion } from '@/pages/optimize/types'
+import type { FindingsGroup, Suggestion } from '@/pages/optimize/types'
+import { fieldName } from '../shared/suggestions'
+import get from 'lodash/get'
 import toPath from 'lodash/toPath'
-import { isSuggestionReadyToApply } from '@/lib/ats'
+import { isSuggestionReadyToApply } from '@/lib/ats/result/suggestion-readiness'
+import { deepEqual } from '@/lib/ats/result/values'
 import { ensureResumeEntryIds } from '@/lib/schema/resume/entry-id'
 import { setLeaf } from '@/lib/automerge/document/set-leaf'
 import { SEVERITY_ORDER } from './const'
 
-function buildLocationText(finding: Finding) {
-  const locate = finding.why.evidence[0]?.locate ?? finding.locate
-
-  return (
-    [locate?.sectionLabel, locate?.itemLabel, locate?.fieldLabel]
-      .filter(Boolean)
-      .join(' / ') || '未定位到具体位置'
-  )
+function sameChange(a: Suggestion, b: Suggestion) {
+  return a.locate.path === b.locate.path && deepEqual(a.after, b.after)
 }
 
-function getPendingSuggestionEntries(finding: Finding) {
-  return (finding.fix.suggestions ?? [])
-    .map((suggestion, index) => ({
-      id: `${finding.id}:${index}`,
-      suggestion,
-    }))
-    .filter(({ suggestion }) => !suggestion.fixed && suggestion.locate.path)
+function overlaps(a: Suggestion, b: Suggestion) {
+  const left = toPath(a.locate.path)
+  const right = toPath(b.locate.path)
+
+  return left
+    .slice(0, Math.min(left.length, right.length))
+    .every((part, i) => part === right[i])
+}
+
+export function reviewItems(
+  findings: FindingsGroup,
+  resume: ResumeSchema,
+  edits: Edits = {},
+) {
+  const items: ReviewItem[] = []
+
+  for (const severity of SEVERITY_ORDER) {
+    for (const finding of findings[severity]) {
+      finding.fix.suggestions.forEach((original, index) => {
+        if (original.fixed || !original.locate.path) return
+
+        const id = finding.id + ':' + index
+        const suggestion = edits[id] ?? original
+        const { locate, before, after } = suggestion
+        const current = get(resume, toPath(locate.path)) ?? null
+        const synced = deepEqual(current, after)
+        const stale = !synced && !deepEqual(current, before)
+        const ready = !stale && isSuggestionReadyToApply(suggestion)
+
+        const field = fieldName(locate)
+
+        items.push({
+          id,
+          field,
+          original,
+          suggestion,
+          severity,
+          title: finding.title,
+          reason: suggestion.reason || finding.fix.summary,
+          ready,
+          stale,
+          synced,
+          conflict: false,
+        })
+      })
+    }
+  }
+
+  const available = items.filter((item) => item.ready)
+
+  for (const item of available) {
+    item.conflict = available.some(
+      (other) =>
+        overlaps(item.suggestion, other.suggestion) &&
+        !sameChange(item.suggestion, other.suggestion),
+    )
+  }
+
+  return items
+}
+
+export function toggleReview(
+  items: ReviewItem[],
+  selected: string[],
+  target: ReviewItem,
+  checked: boolean,
+) {
+  return items
+    .filter((item) => {
+      if (!item.ready) return false
+      if (sameChange(target.suggestion, item.suggestion)) return checked
+      if (checked && overlaps(target.suggestion, item.suggestion)) return false
+
+      return selected.includes(item.id)
+    })
+    .map((item) => item.id)
 }
 
 export function buildBatchOptimizationResult(
-  findings: FindingsGroup | null | undefined,
-): BatchOptimizationResult {
-  const items: BatchOptimizationItem[] = []
-  const suggestionsToApply: Suggestion[] = []
-  const appliedSuggestionIds: string[] = []
-  const appliedAfterByPath = new Map<string, string>()
+  items: ReviewItem[],
+  selected: string[],
+) {
+  const chosen: ReviewItem[] = []
+  const edits: Edits = {}
 
-  let totalIssueCount = 0
-  let pendingIssueCount = 0
-  let fixedIssueCount = 0
-  let pendingSuggestionCount = 0
-  let autoApplicableSuggestionCount = 0
-  let conflictedSuggestionCount = 0
-  let requiresInputSuggestionCount = 0
-  let autoApplicableIssueCount = 0
+  for (const item of items) {
+    if (!item.ready || !selected.includes(item.id)) continue
+    if (
+      chosen.some(
+        (other) =>
+          overlaps(other.suggestion, item.suggestion) &&
+          !sameChange(other.suggestion, item.suggestion),
+      )
+    )
+      throw new Error('同一字段只能选择一种修改。')
+    if (!chosen.some((other) => sameChange(other.suggestion, item.suggestion)))
+      chosen.push(item)
 
-  SEVERITY_ORDER.forEach((severity) => {
-    const findingsInSeverity = findings?.[severity] ?? []
-
-    findingsInSeverity.forEach((finding) => {
-      totalIssueCount += 1
-
-      const suggestions = finding.fix.suggestions ?? []
-      const pendingSuggestions = getPendingSuggestionEntries(finding)
-
-      if (pendingSuggestions.length === 0) {
-        if (
-          suggestions.length > 0 &&
-          suggestions.every((suggestion) => suggestion.fixed)
-        ) {
-          fixedIssueCount += 1
-        }
-
-        return
-      }
-
-      pendingIssueCount += 1
-
-      let autoApplicableInFinding = 0
-      let conflictedInFinding = 0
-      let requiresInputInFinding = 0
-
-      pendingSuggestions.forEach(({ id, suggestion }) => {
-        const nextAfterKey = JSON.stringify(suggestion.after)
-        const existingAfterKey = appliedAfterByPath.get(suggestion.locate.path)
-
-        pendingSuggestionCount += 1
-
-        if (!isSuggestionReadyToApply(suggestion)) {
-          requiresInputSuggestionCount += 1
-          requiresInputInFinding += 1
-
-          return
-        }
-
-        if (!existingAfterKey) {
-          suggestionsToApply.push(suggestion)
-          appliedSuggestionIds.push(id)
-          appliedAfterByPath.set(suggestion.locate.path, nextAfterKey)
-          autoApplicableSuggestionCount += 1
-          autoApplicableInFinding += 1
-
-          return
-        }
-
-        if (existingAfterKey === nextAfterKey) {
-          appliedSuggestionIds.push(id)
-          autoApplicableSuggestionCount += 1
-          autoApplicableInFinding += 1
-
-          return
-        }
-
-        conflictedSuggestionCount += 1
-        conflictedInFinding += 1
-      })
-
-      if (conflictedInFinding === 0 && requiresInputInFinding === 0) {
-        autoApplicableIssueCount += 1
-      }
-
-      items.push({
-        autoApplicableSuggestionCount: autoApplicableInFinding,
-        conflictedSuggestionCount: conflictedInFinding,
-        findingId: finding.id,
-        fixSummary: finding.fix.summary,
-        locationText: buildLocationText(finding),
-        pendingSuggestionCount: pendingSuggestions.length,
-        pendingSuggestions: pendingSuggestions.map((item) => item.suggestion),
-        requiresInputSuggestionCount: requiresInputInFinding,
-        severity,
-        steps: finding.fix.steps,
-        title: finding.title,
-      })
-    })
-  })
-
-  return {
-    appliedSuggestionIds,
-    autoApplicableIssueCount,
-    autoApplicableSuggestionCount,
-    conflictedSuggestionCount,
-    fixedIssueCount,
-    items,
-    pendingIssueCount,
-    pendingSuggestionCount,
-    requiresInputSuggestionCount,
-    suggestionsToApply,
-    totalIssueCount,
+    edits[item.id] = item.suggestion
   }
+
+  return { chosen, edits }
 }
 
 export function markAppliedSuggestionsAsFixed(
   findings: FindingsGroup,
-  appliedSuggestionIds: string[],
+  edits: Edits,
+  fixed = true,
 ): FindingsGroup {
-  const appliedSet = new Set(appliedSuggestionIds)
+  const next = { ...findings }
 
-  return {
-    high: findings.high.map((finding) => ({
+  for (const severity of SEVERITY_ORDER) {
+    next[severity] = findings[severity].map((finding) => ({
       ...finding,
       fix: {
         ...finding.fix,
-        suggestions: (finding.fix.suggestions ?? []).map((suggestion, index) =>
-          appliedSet.has(`${finding.id}:${index}`)
-            ? { ...suggestion, fixed: true }
-            : suggestion,
-        ),
+        suggestions: finding.fix.suggestions.map((suggestion, index) => {
+          const applied = edits[finding.id + ':' + index]
+
+          return applied ? { ...applied, fixed } : suggestion
+        }),
       },
-    })),
-    medium: findings.medium.map((finding) => ({
-      ...finding,
-      fix: {
-        ...finding.fix,
-        suggestions: (finding.fix.suggestions ?? []).map((suggestion, index) =>
-          appliedSet.has(`${finding.id}:${index}`)
-            ? { ...suggestion, fixed: true }
-            : suggestion,
-        ),
-      },
-    })),
-    low: findings.low.map((finding) => ({
-      ...finding,
-      fix: {
-        ...finding.fix,
-        suggestions: (finding.fix.suggestions ?? []).map((suggestion, index) =>
-          appliedSet.has(`${finding.id}:${index}`)
-            ? { ...suggestion, fixed: true }
-            : suggestion,
-        ),
-      },
-    })),
+    }))
   }
-}
 
-export function updateFindingPendingSuggestions(
-  findings: FindingsGroup,
-  findingId: string,
-  nextPendingSuggestions: Suggestion[],
-) {
-  return {
-    high: findings.high.map((finding) => {
-      if (finding.id !== findingId) {
-        return finding
-      }
-
-      let pendingIndex = 0
-
-      return {
-        ...finding,
-        fix: {
-          ...finding.fix,
-          suggestions: (finding.fix.suggestions ?? []).map((suggestion) => {
-            if (suggestion.fixed || !suggestion.locate.path) {
-              return suggestion
-            }
-
-            const nextSuggestion = nextPendingSuggestions[pendingIndex]
-
-            pendingIndex += 1
-
-            return nextSuggestion ?? suggestion
-          }),
-        },
-      }
-    }),
-    medium: findings.medium.map((finding) => {
-      if (finding.id !== findingId) {
-        return finding
-      }
-
-      let pendingIndex = 0
-
-      return {
-        ...finding,
-        fix: {
-          ...finding.fix,
-          suggestions: (finding.fix.suggestions ?? []).map((suggestion) => {
-            if (suggestion.fixed || !suggestion.locate.path) {
-              return suggestion
-            }
-
-            const nextSuggestion = nextPendingSuggestions[pendingIndex]
-
-            pendingIndex += 1
-
-            return nextSuggestion ?? suggestion
-          }),
-        },
-      }
-    }),
-    low: findings.low.map((finding) => {
-      if (finding.id !== findingId) {
-        return finding
-      }
-
-      let pendingIndex = 0
-
-      return {
-        ...finding,
-        fix: {
-          ...finding.fix,
-          suggestions: (finding.fix.suggestions ?? []).map((suggestion) => {
-            if (suggestion.fixed || !suggestion.locate.path) {
-              return suggestion
-            }
-
-            const nextSuggestion = nextPendingSuggestions[pendingIndex]
-
-            pendingIndex += 1
-
-            return nextSuggestion ?? suggestion
-          }),
-        },
-      }
-    }),
-  }
+  return next
 }
 
 export function applySuggestionsToResume(
   resume: ResumeSchema,
   suggestions: Suggestion[],
 ) {
-  const nextResume = JSON.parse(JSON.stringify(resume)) as ResumeSchema
+  const next = structuredClone(resume)
 
-  suggestions.forEach((suggestion) => {
-    if (!suggestion.locate.path) {
-      return
-    }
+  for (const suggestion of suggestions)
+    setLeaf(next, toPath(suggestion.locate.path), suggestion.after)
 
-    setLeaf(nextResume, toPath(suggestion.locate.path), suggestion.after)
-  })
-
-  return ensureResumeEntryIds(nextResume)
+  return ensureResumeEntryIds(next)
 }

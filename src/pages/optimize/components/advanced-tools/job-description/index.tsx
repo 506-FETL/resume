@@ -7,33 +7,29 @@ import type { ResumeToolContext } from '@/features/optimization-tools/types'
 import type { ComponentProps } from 'react'
 import { createDeferredComponent } from '@/components/deferred-content'
 import { ContentSkeleton } from '@/components/loading-skeleton'
-import { GitBranch, Search, Target } from 'lucide-react'
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { GitBranch, Sparkles } from 'lucide-react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useDeferredValue,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useNavigate } from 'react-router-dom'
-import { toast } from 'sonner'
+import { analyzeDescription } from './analyze'
 import { deferDialog } from '@/components/deferred-dialog'
 import type { JdVariantDialogProps } from '@/components/jd-variant/components/generator-dialog'
 import { MIN_JD_CHARS } from '@/components/jd-variant/const'
-import AnimatedContent from '@/components/motion/animated-content'
+import { LocalComparison } from './local-comparison'
+import { resumeStamp } from './keywords'
+import { Workspace } from '../shared/workspace'
 import { Button } from '@/components/ui/button'
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from '@/components/ui/field'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import useUserStore from '@/store/user'
-import useAtsStore from '@/pages/optimize/store'
 import useCurrentResumeStore from '@/store/resume/current'
-import {
-  ToolEmptyState,
-  ToolMetaBadge,
-  ToolPanelBody,
-  ToolPanelCard,
-  ToolPanelHeader,
-} from '../shared/primitives'
 import { getJobDescriptionSessionKey } from './const'
 import useJobDescriptionToolStore, {
   initialSession,
@@ -59,6 +55,7 @@ interface JobDescriptionToolProps {
   resumeType: ResumeToolContext['resumeType']
   resume: ResumeToolContext['resume'] | undefined
   initialJobDescription?: Promise<string>
+  loadFailed?: boolean
 }
 
 function JobDescriptionTool({
@@ -66,11 +63,17 @@ function JobDescriptionTool({
   resumeType,
   resume,
   initialJobDescription,
+  loadFailed,
 }: JobDescriptionToolProps) {
   const owner = useUserStore((state) => state.currentUser?.id ?? 'guest')
 
   const jobContext = useJobContextStore((state) =>
-    state.context?.userId === owner ? state.context : null,
+    state.context?.userId === owner &&
+    state.context.resumeId === resumeId &&
+    state.context.id ===
+      new URLSearchParams(window.location.search).get('jobId')
+      ? state.context
+      : null,
   )
 
   const target = getJobDescriptionSessionKey(resumeId, resumeType)
@@ -169,8 +172,21 @@ function JobDescriptionTool({
     [analysisError, analysisState],
   )
 
-  const analysisDone = analysisState.status === 'complete' && Boolean(result)
-  const canDerive = analysisDone && jobDescription.trim().length >= MIN_JD_CHARS
+  const stamp = useMemo(() => resume && resumeStamp(resume), [resume])
+
+  const current = Boolean(
+    stamp &&
+    stamp === session.comparedResume &&
+    jobDescription.trim() === session.comparedDescription,
+  )
+
+  const description = useDeferredValue(jobDescription.trim())
+
+  const analysisDone =
+    current && analysisState.status === 'complete' && Boolean(result)
+
+  const canDerive = analysisDone && jobDescriptionLength >= MIN_JD_CHARS
+
   const [deriveOpen, setDeriveOpen] = useState(false)
   const navigate = useNavigate()
 
@@ -179,221 +195,177 @@ function JobDescriptionTool({
   )
 
   const jobDescriptionId = useId()
+  const noticeId = useId()
+  const canCompare = Boolean(resume && jobDescriptionLength)
 
   const setAnalysisOpen = useCallback(
     (open: boolean) => update(sessionKey, { analysisOpen: open }),
     [sessionKey, update],
   )
 
-  const handleCompare = async () => {
-    const normalizedJobDescription = jobDescription.trim()
-
-    if (!normalizedJobDescription || !resume) {
-      return
-    }
-
-    const isCurrent = useAtsStore.getState().isReportAccountCurrent()
-
-    const initial = {
-      ...initialSession.analysisState,
-      status: 'sending' as const,
-      logs: { send: '正在提交简历和岗位描述…' },
-    }
-
-    update(sessionKey, {
-      analyzing: true,
-      result: null,
-      analysisError: null,
-      analysisOpen: true,
-      analysisState: initial,
-    })
-
-    try {
-      const { compareJobDescription } = await import('./compare')
-
-      if (!isCurrent()) return
-
-      const completed = await compareJobDescription(
-        sessionKey,
-        resume,
-        normalizedJobDescription,
-        isCurrent,
-      )
-
-      if (!completed || !isCurrent()) return
-
-      const { comparison, content, reasoning } = completed
-
-      update(sessionKey, {
-        analyzing: false,
-        result: comparison,
-        analysisState: {
-          status: 'complete',
-          content,
-          reasoning,
-          logs: {
-            send: '已提交',
-            result: '已收到比对结果',
-            display: '已展示结果',
-          },
-        },
-      })
-    } catch (error) {
-      if (!isCurrent()) return
-
-      const message =
-        error instanceof Error ? error.message : '职位描述分析失败，请稍后重试'
-
-      update(sessionKey, { analyzing: false, analysisError: message })
-      toast.error(message)
-    }
-  }
-
   return (
-    <div className='flex flex-col gap-8'>
-      <ToolPanelCard>
-        <ToolPanelHeader
-          title='岗位描述输入'
-          icon={Search}
-          badge={
-            jobDescriptionLength > 0 ? (
-              <ToolMetaBadge tone='info'>{`已输入 ${jobDescriptionLength} 字`}</ToolMetaBadge>
-            ) : null
+    <Workspace
+      className='md:grid-cols-[38%_minmax(0,1fr)]'
+      side={
+        <>
+          <div className='space-y-3'>
+            <label
+              htmlFor={jobDescriptionId}
+              className='block text-base font-semibold'
+            >
+              职位描述
+            </label>
+            {jobContext && (
+              <p className='text-xs text-muted-foreground'>
+                {jobContext.company} · {jobContext.position}
+              </p>
+            )}
+            <div className='relative'>
+              <Textarea
+                id={jobDescriptionId}
+                value={jobDescription}
+                aria-busy={fillingDescription}
+                readOnly={analyzing}
+                onChange={(event) => {
+                  editedRef.current = true
+
+                  update(
+                    sessionKey,
+                    {
+                      jobDescription: event.target.value,
+                      jobDescriptionEdited: true,
+                    },
+                    'draft',
+                  )
+                }}
+                placeholder={
+                  fillingDescription ? undefined : '粘贴岗位职责和任职要求'
+                }
+                className='peer max-h-96 min-h-36 resize-y bg-background p-3 leading-6 md:min-h-60'
+              />
+              {fillingDescription && (
+                <ContentSkeleton
+                  label='正在读取岗位描述'
+                  rows={2}
+                  className='pointer-events-none absolute inset-x-0 top-0 p-3 peer-focus:hidden'
+                />
+              )}
+            </div>
+            {jdStatus === 'error' && (
+              <div role='alert' className='flex flex-wrap items-center gap-2'>
+                岗位描述读取失败。
+                <Button
+                  variant='outline'
+                  size='sm'
+                  onClick={() => setJdRetry((count) => count + 1)}
+                >
+                  重试
+                </Button>
+              </div>
+            )}
+          </div>
+          <div className='space-y-2'>
+            {canCompare && (
+              <p
+                id={noticeId}
+                className='text-xs leading-5 text-balance text-muted-foreground'
+              >
+                发送职位描述和简历正文（不含基本信息栏），消耗额度。
+              </p>
+            )}
+            <Button
+              aria-describedby={canCompare ? noticeId : undefined}
+              className='w-full'
+              onClick={() =>
+                resume &&
+                stamp &&
+                analyzeDescription(sessionKey, resume, jobDescription, stamp)
+              }
+              disabled={analyzing || !canCompare}
+              aria-busy={analyzing}
+            >
+              {analyzing ? <Spinner /> : <Sparkles />}
+              {analyzing
+                ? '正在比对'
+                : current && analysisError
+                  ? '重试 AI 比对'
+                  : analysisDone
+                    ? '重新比对'
+                    : '开始 AI 比对'}
+            </Button>
+            {analysisDone &&
+              (canDerive ? (
+                <Button
+                  variant='outline'
+                  className='w-full'
+                  onClick={() => setDeriveOpen(true)}
+                >
+                  <GitBranch />
+                  生成岗位版简历
+                </Button>
+              ) : (
+                <p className='text-xs leading-5 text-muted-foreground'>
+                  再补 {MIN_JD_CHARS - jobDescriptionLength}{' '}
+                  字可生成岗位版简历。
+                </p>
+              ))}
+          </div>
+          {result && stamp && !current && (
+            <p
+              role='status'
+              className='text-sm leading-6 text-muted-foreground'
+            >
+              内容已变更，请重新比对。
+            </p>
+          )}
+          {(analyzing || current) && hasAnalysisFlow && (
+            <AnalysisTrace
+              analysisError={analysisError}
+              analysisOpen={analysisOpen}
+              analysisState={analysisState}
+              onAnalysisOpenChange={setAnalysisOpen}
+            />
+          )}
+          <VariantDialog open={deriveOpen} onClose={() => setDeriveOpen(false)}>
+            {(DialogContent, opener) => (
+              <DialogContent
+                open={deriveOpen}
+                returnFocusTo={opener}
+                onOpenChange={setDeriveOpen}
+                parentResumeId={resumeId}
+                jobId={jobContext?.id}
+                initialJd={jobDescription.trim()}
+                skipInputStep
+                recentJds={[]}
+                onOpenResume={(draftId) => {
+                  setCurrentResume(draftId, 'default')
+
+                  navigate(
+                    jobContext
+                      ? jobContextUrl('/resume/editor', jobContext.id)
+                      : '/resume/editor',
+                  )
+                }}
+              />
+            )}
+          </VariantDialog>
+        </>
+      }
+    >
+      {analysisDone && result && <ComparisonResultView result={result} />}
+      {resume ? (
+        <LocalComparison
+          description={description}
+          resume={resume}
+          id={resumeId}
+          aiTerms={
+            analysisDone && result ? result.extractedKeywords : undefined
           }
         />
-        <ToolPanelBody className='space-y-4'>
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor={jobDescriptionId}>职位描述</FieldLabel>
-              <div className='relative'>
-                <Textarea
-                  id={jobDescriptionId}
-                  aria-busy={fillingDescription}
-                  value={jobDescription}
-                  onChange={(event) => {
-                    editedRef.current = true
-
-                    update(
-                      sessionKey,
-                      {
-                        jobDescription: event.target.value,
-                        jobDescriptionEdited: true,
-                      },
-                      'draft',
-                    )
-                  }}
-                  className='peer min-h-40 resize-y border-border/60 bg-background sm:max-h-60 lg:max-h-80 xl:max-h-100'
-                  placeholder={
-                    fillingDescription
-                      ? undefined
-                      : '粘贴职位描述、岗位职责、任职要求或加分项。'
-                  }
-                />
-                {fillingDescription && (
-                  <ContentSkeleton
-                    label='正在读取岗位描述'
-                    rows={1}
-                    className='pointer-events-none absolute inset-x-0 top-0 p-3 peer-focus:hidden'
-                  />
-                )}
-              </div>
-              {jdStatus === 'error' && (
-                <div role='alert' className='flex items-center gap-2 text-sm'>
-                  <span>岗位描述读取失败，可以手动填写。</span>
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    onClick={() => setJdRetry((count) => count + 1)}
-                  >
-                    重试
-                  </Button>
-                </div>
-              )}
-              <FieldDescription>
-                派生针对性简历至少需要 {MIN_JD_CHARS} 字。
-              </FieldDescription>
-            </Field>
-          </FieldGroup>
-          <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3'>
-            <Button
-              className='w-full sm:w-auto'
-              onClick={handleCompare}
-              disabled={analyzing || !resume || !jobDescription.trim()}
-            >
-              {analyzing ? (
-                <Spinner data-icon='inline-start' />
-              ) : (
-                <Target data-icon='inline-start' />
-              )}
-              {analyzing ? '分析中...' : '开始比对'}
-            </Button>
-            <Button
-              type='button'
-              variant='outline'
-              className='w-full sm:w-auto'
-              disabled={!canDerive}
-              onClick={() => {
-                setDeriveOpen(true)
-              }}
-            >
-              <GitBranch data-icon='inline-start' />
-              派生针对性简历
-            </Button>
-          </div>
-        </ToolPanelBody>
-      </ToolPanelCard>
-
-      <AnimatedContent
-        animationKey={hasAnalysisFlow ? 'analysis' : 'idle'}
-        className='empty:hidden'
-      >
-        {hasAnalysisFlow && (
-          <AnalysisTrace
-            analysisError={analysisError}
-            analysisOpen={analysisOpen}
-            analysisState={analysisState}
-            onAnalysisOpenChange={setAnalysisOpen}
-          />
-        )}
-      </AnimatedContent>
-
-      <AnimatedContent
-        animationKey={
-          result ? 'result' : !hasAnalysisFlow ? 'empty' : 'pending'
-        }
-        className='empty:hidden'
-      >
-        {result ? (
-          <ComparisonResultView result={result} />
-        ) : !hasAnalysisFlow ? (
-          <ToolEmptyState title='还没有生成比对结果' />
-        ) : null}
-      </AnimatedContent>
-
-      <VariantDialog open={deriveOpen} onClose={() => setDeriveOpen(false)}>
-        {(DialogContent, opener) => (
-          <DialogContent
-            open={deriveOpen}
-            returnFocusTo={opener}
-            onOpenChange={setDeriveOpen}
-            parentResumeId={resumeId}
-            jobId={jobContext?.id}
-            initialJd={jobDescription.trim()}
-            skipInputStep
-            recentJds={[]}
-            onOpenResume={(draftId) => {
-              setCurrentResume(draftId, 'default')
-
-              navigate(
-                jobContext
-                  ? jobContextUrl('/resume/editor', jobContext.id)
-                  : '/resume/editor',
-              )
-            }}
-          />
-        )}
-      </VariantDialog>
-    </div>
+      ) : loadFailed ? null : (
+        <ContentSkeleton label='正在读取简历' rows={4} />
+      )}
+    </Workspace>
   )
 }
 

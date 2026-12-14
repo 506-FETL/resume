@@ -10,19 +10,14 @@ import type { SkillItem } from '@/lib/schema'
 import {
   AlertCircle,
   AlertTriangle,
-  BookOpenText,
   Brain,
   Calendar,
-  ChartColumnIncreasing,
   CloudUpload,
   Database,
-  FileSearch,
   FileText,
   Info,
-  ListChecks,
   Sparkles,
   Tag,
-  Target,
 } from 'lucide-react'
 
 export const SCORE_LABELS = {
@@ -33,12 +28,12 @@ export const SCORE_LABELS = {
   format_readability: '表达与阅读体验',
 }
 
-export const SCORE_ICONS = {
-  job_match: Target,
-  content_completeness: ListChecks,
-  impact_quantification: ChartColumnIncreasing,
-  ats_parsing: FileSearch,
-  format_readability: BookOpenText,
+export const SCORE_AXIS_LABELS = {
+  job_match: '岗位匹配',
+  content_completeness: '内容充分',
+  impact_quantification: '成果证据',
+  ats_parsing: 'ATS 解析',
+  format_readability: '阅读体验',
 }
 
 export const severityConfig: Record<Severity, SeverityConfigVariant> = {

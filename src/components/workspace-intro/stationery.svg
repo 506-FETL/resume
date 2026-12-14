@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 252 200">
+  <defs>
+    <g id="paper">
+      <path fill="#fffdf6" d="M0 1Q49 0 94 2L96 123Q41 121 1 123Z"/>
+      <circle cx="24" cy="26" r="12" fill="#cddcf2"/>
+      <path d="M45 21h28m-28 9h18M14 54l67 1m-67 11h57M14 78l64 1m-64 11h45M14 104h60" stroke-width="2"/>
+    </g>
+    <g id="pencil">
+      <path fill="#f8bd48" d="M0 0L15 0 16 88 9 106 0 88Z"/>
+      <path fill="#fff4d7" d="M0 88l4 -3 4 3 4 -3 4 3 -7 18Z"/>
+      <path fill="#242522" d="M6 99h6l-3 7Z"/>
+      <path fill="#cddcf2" d="M0 13V3q0-4 4-4h8q3 0 3 4v10Z"/>
+      <path d="M5 14v70M1 18h13" stroke-width="1.6"/>
+    </g>
+    <g id="rays" stroke="currentColor">
+      <path d="M0 0l3 -11m6 16l11 -12m-7 20l10 -2"/>
+    </g>
+  </defs>
+
+  <g id="experience">
+    <path fill="#f8bd48" d="M43 77l31 -2 6 -11 43 -3 8 10 69 -4 6 97 -151 8Z"/>
+    <path fill="#cddcf2" d="M57 61l101 -27 27 108 -104 22Z"/>
+    <path d="M68 70l45 -12m-43 20l18 -5" stroke-width="1.7"/>
+    <use href="#paper" transform="translate(98 21) rotate(8)"/>
+    <path fill="#fffdf6" d="M66 46l-2 -7c-2 -13 14 -17 17 -5l6 24c2 10 -10 13 -12 3l-5 -21c-1 -4 4 -6 5 -1l4 16"/>
+    <path fill="#f8bd48" d="M35 96l54 -4 12 12 100 -7q5 0 5 5l9 59q1 5 -5 5L56 175q-8 0 -9 -6Z"/>
+    <path d="M39 102l46 -4m-32 52l3 16 12 -1M193 104h6l2 13" stroke-width="1.6"/>
+    <path fill="#fff4d7" d="M68 120l47 -3 2 21 -46 3Z"/>
+    <path d="M78 128l24 -2m-22 8l14 -1" stroke-width="1.6"/>
+    <use href="#rays" transform="translate(204 48) rotate(14)"/>
+  </g>
+
+  <g id="share">
+    <path fill="#f8bd48" d="M49 95L119 31q6 -5 12 0L209 90l-9 65 -139 9Z"/>
+    <use href="#paper" transform="translate(70 31) rotate(-8)"/>
+    <path fill="#ffd677" d="M49 95l80 36 80 -41 -1 77 -154 6Z"/>
+    <path fill="#f8bd48" d="M55 172l62 -52q10 -7 19 -1l72 48Z"/>
+    <path d="M72 165l43 -36m72 31l-16 -10" stroke-width="1.5"/>
+    <g transform="translate(184 48) rotate(-41)">
+      <g stroke-width="12">
+        <rect x="-37" y="-11" width="34" height="22" rx="11"/>
+        <rect x="3" y="-11" width="34" height="22" rx="11"/>
+        <path d="M-13 0H13"/>
+      </g>
+      <g stroke="#cddcf2" stroke-width="7">
+        <rect x="-37" y="-11" width="34" height="22" rx="11"/>
+        <rect x="3" y="-11" width="34" height="22" rx="11"/>
+        <path d="M-13 0H13"/>
+      </g>
+    </g>
+    <path stroke="currentColor" d="M29 110h10m-21 14l23 -1m-11 13h12"/>
+  </g>
+
+  <g id="tracker">
+    <g transform="translate(45 45) rotate(-5)">
+      <path fill="#cddcf2" d="M9 11l144 1 2 121 -145 1Z"/>
+      <rect width="148" height="126" rx="6" fill="#fffdf6"/>
+      <path fill="#f8bd48" d="M0 32V6Q0 0 6 0h136q6 0 6 6v26Z"/>
+      <path d="M28 13V-5q0 -12 10 -11T48 -3M97 13V-5q0 -12 10 -11T117 -3" stroke-width="6"/>
+      <path d="M28 13V-5q0 -12 10 -11T48 -3M97 13V-5q0 -12 10 -11T117 -3" stroke="#fffdf6" stroke-width="2"/>
+      <path d="M14 56h121M14 83h119M14 110h115M37 43v71M64 43v71M91 43v71M118 43v71" stroke-width="1.5"/>
+      <path fill="#f8bd48" d="M41 60h20v20H41Z" stroke="none"/>
+      <path d="M46 68l5 5 10 -13M19 91l10 10m-10 0l10 -10M79 63c-16 -2 -18 17 -2 15s15 -18 1 -18" />
+    </g>
+    <use href="#pencil" transform="translate(213 71) rotate(38)"/>
+    <use href="#rays" transform="translate(194 39)"/>
+  </g>
+  <g id="history">
+    <path fill="#cddcf2" d="M39 55L131 24l43 117 -95 32Z"/>
+    <path fill="#fff4d7" d="M67 36L163 21l21 127 -96 16Z"/>
+    <use href="#paper" transform="translate(102 29) rotate(6)"/>
+    <g transform="translate(175 135) rotate(9)">
+      <circle r="41" fill="#f8bd48"/>
+      <circle r="32" fill="#fffdf6"/>
+      <path d="M0 -26v4M0 22v4M-26 0h4m44 0h4M0 -15V0l14 7" stroke-width="3"/>
+      <circle r="2" fill="#242522"/>
+    </g>
+    <path stroke="currentColor" d="M50 144c-28 -16 -34 -49 -17 -71m-14 5l15 -7 2 17" stroke-width="3"/>
+  </g>
+
+  <g id="optimize">
+    <g transform="translate(60 32) rotate(-7)">
+      <path fill="#cddcf2" d="M8 10h108l4 142 -111 -2Z"/>
+      <use href="#paper" transform="scale(1.16)"/>
+      <path d="M17 97l36 -1" stroke="#f8bd48" stroke-width="7"/>
+      <path d="M17 96h28" stroke-width="1.8"/>
+    </g>
+    <g transform="translate(153 92) rotate(-35)">
+      <path stroke-width="10" d="M0 39v20"/>
+      <rect x="-9" y="55" width="18" height="54" rx="7" fill="#f8bd48"/>
+      <path d="M-8 65H8m-12 7v28" stroke-width="1.6"/>
+      <circle r="43" fill="#cddcf2"/>
+      <circle r="35" fill="#fffdf6"/>
+      <g transform="rotate(28)">
+        <path d="M-21 -14h40M-25 -2h48M-21 11h34" stroke-width="3.5"/>
+        <path d="M-23 18l7 -2 7 2 7 -2 7 2 7 -2" stroke="#d58e10"/>
+      </g>
+    </g>
+    <use href="#rays" transform="translate(192 50)"/>
+  </g>
+
+  <g id="assistant">
+    <g transform="translate(43 33) rotate(-6)">
+      <path fill="#f8bd48" d="M0 10Q0 0 11 0h99q12 0 12 11l1 58q0 11 -12 11H42l-22 20 2 -20H10Q0 80 0 70Z"/>
+      <path d="M21 24h60M21 39h81M21 54h48" stroke-width="3"/>
+    </g>
+    <g transform="translate(94 75) rotate(5)">
+      <path fill="#cddcf2" d="M-6 11Q-6 0 9 0h97q10 0 10 12v52q0 10 -11 10H91l2 25 -26 -23H6Q-6 76 -6 65Z"/>
+      <path fill="#fffdf6" d="M0 7Q0 -5 12 -5h97q12 0 12 12v51q0 11 -11 11H97l1 25 -25 -25H11Q0 69 0 58Z"/>
+      <path d="M25 26h54M25 41h38M89 21v26" stroke-width="3"/>
+      <path d="M84 21h10M84 47h10"/>
+    </g>
+    <use href="#pencil" transform="translate(123 94) rotate(53) scale(.9)"/>
+    <use href="#rays" transform="translate(182 54) rotate(10)"/>
+  </g>
+
+  <g id="resume">
+    <path fill="#cddcf2" d="M47 38l117 -16 21 139 -116 17Z"/>
+    <g transform="translate(76 17) rotate(6)">
+      <path fill="#fffdf6" d="M0 0h92l22 23v132H1Z"/>
+      <path fill="#fff4d7" d="M92 0l-1 24 23 -1Z"/>
+      <circle cx="30" cy="34" r="15" fill="#f8bd48"/>
+      <path d="M56 31h22m-22 9h14M18 68h74M18 80h54m-54 12h64M18 118h46m-46 13h37" stroke-width="2"/>
+      <path d="M16 57h25" stroke-width="5"/>
+      <path d="M66 134q6 -16 8 -5t7 1l4 2" stroke-width="2"/>
+    </g>
+    <use href="#pencil" transform="translate(212 66) rotate(43) scale(1.2)"/>
+    <use href="#rays" transform="translate(193 37)"/>
+  </g>
+</svg>

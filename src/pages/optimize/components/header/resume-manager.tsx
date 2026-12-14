@@ -78,9 +78,12 @@ export function ResumeManager() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild ref={triggerRef}>
         <Button
-          variant={selectedResumeId ? 'outline' : 'default'}
+          variant={selectedResumeId ? 'ghost' : 'default'}
           size={selectedResumeId ? 'sm' : 'default'}
-          className='max-w-full'
+          className={cn(
+            'max-w-full',
+            selectedResumeId && 'px-2 text-sm font-medium',
+          )}
           aria-busy={open && initialLoading}
         >
           <ButtonIcon className={cn(selectedResumeId && iconColorClass)} />

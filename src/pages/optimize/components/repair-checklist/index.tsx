@@ -1,153 +1,86 @@
-import { ChevronDown, ClipboardCheck } from 'lucide-react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { useId, useRef, useState } from 'react'
-import AnimatedContent from '@/components/motion/animated-content'
-import { Badge } from '@/components/ui/badge'
+import { ClipboardCheck, ChevronDown } from 'lucide-react'
+import { useId } from 'react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible'
-import { Progress } from '@/components/ui/progress'
-import { OptimizeChecklistSkeleton } from '@/components/page-skeletons/optimize'
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
+import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { cn } from '@/lib/utils'
 import useAtsStore from '../../store'
 
 export default function RepairChecklist() {
-  const checklist = useAtsStore((s) => s.currentAtsConfig?.fixChecklist)
-  const hasReport = useAtsStore((s) => Boolean(s.currentAtsConfig))
-  const loading = useAtsStore((s) => s.loading)
-  const revertFixChecklist = useAtsStore((s) => s.revertFixChecklist)
-  const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const contentRef = useRef<HTMLDivElement>(null)
-  const reduceMotion = useReducedMotion()
-  const checkboxGroupId = useId()
-  const initialLoading = loading && !hasReport
-  const fixList = checklist ?? []
-  const completed = fixList.filter((item) => item.isDone).length
-  const progress = fixList.length ? (completed / fixList.length) * 100 : 0
+  const items = useAtsStore((s) => s.currentAtsConfig?.fixChecklist)
+  const toggle = useAtsStore((s) => s.revertFixChecklist)
+  const reduced = useReducedMotion()
+  const id = useId()
+
+  if (!items?.length) return null
 
   return (
-    <section className='min-w-0'>
-      <header className='pb-4'>
-        <h2 className='flex items-center gap-2 text-base font-semibold'>
-          <ClipboardCheck
-            aria-hidden
-            className='size-4 text-muted-foreground'
-          />
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant='outline' size='sm' className='group h-8 text-xs'>
+          <ClipboardCheck />
           修复清单
-        </h2>
-      </header>
-      <div>
-        <AnimatedContent
-          animationKey={
-            initialLoading
-              ? 'loading'
-              : !hasReport
-                ? 'unassessed'
-                : fixList.length === 0
-                  ? 'empty'
-                  : 'checklist'
-          }
-        >
-          {initialLoading ? (
-            <OptimizeChecklistSkeleton />
-          ) : fixList.length === 0 ? (
-            <p className='text-sm leading-6 text-muted-foreground'>
-              本次检测没有待处理建议。
-            </p>
-          ) : (
-            <Collapsible
-              open={open}
-              onOpenChange={(nextOpen) => {
-                if (
-                  !nextOpen &&
-                  contentRef.current?.contains(document.activeElement)
-                ) {
-                  triggerRef.current?.focus()
-                }
-
-                setOpen(nextOpen)
-              }}
-            >
-              <div className='flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1'>
-                <p className='text-sm font-medium tabular-nums'>
-                  已处理 {completed} / {fixList.length} 项
-                </p>
-                <CollapsibleTrigger asChild>
-                  <Button
-                    ref={triggerRef}
-                    variant='ghost'
-                    size='sm'
-                    className='-mr-2 text-xs text-muted-foreground'
-                  >
-                    {open ? '收起清单' : '查看清单'}
-                    <ChevronDown
-                      aria-hidden
-                      className={cn(
-                        'size-3.5 transition-transform duration-(--ui-motion-base) ease-(--ui-motion-enter-ease)',
-                        open && 'rotate-180',
-                      )}
-                    />
-                  </Button>
-                </CollapsibleTrigger>
-              </div>
-              <Progress
-                value={progress}
-                aria-label={`已处理 ${completed} 项，共 ${fixList.length} 项`}
-                className='mt-2 h-1.5'
+          <ChevronDown
+            className={cn(
+              'size-3.5 group-data-[state=open]:rotate-180',
+              !reduced && 'transition-transform duration-(--ui-motion-fast)',
+            )}
+          />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align='end'
+        aria-label='修复清单'
+        className='max-h-[min(26rem,var(--radix-popover-content-available-height))] w-[min(21rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain p-0'
+        style={reduced ? { animationDuration: '0s' } : undefined}
+      >
+        <div className='sticky top-0 z-10 space-y-1 border-b bg-popover p-4'>
+          <div className='flex items-center justify-between font-semibold'>
+            修复清单
+            <span className='text-xs font-normal text-muted-foreground tabular-nums'>
+              已勾选 {items.filter((item) => item.isDone).length} /{' '}
+              {items.length}
+            </span>
+          </div>
+          <p className='text-xs text-muted-foreground'>
+            勾选只记录进度，不修改简历。
+          </p>
+        </div>
+        <ul className='divide-y px-4'>
+          {items.map((item) => (
+            <li key={item.id} className='flex gap-3 py-3'>
+              <Checkbox
+                id={id + item.id}
+                checked={item.isDone}
+                onCheckedChange={() => toggle(item.id)}
+                className='mt-0.5'
               />
-              <p className='mt-2 text-xs leading-5 text-muted-foreground'>
-                勾选只记录进度，具体修改请查看问题详情。
-              </p>
-              <CollapsibleContent
-                ref={contentRef}
-                inert={!open}
-                style={reduceMotion ? { animationDuration: '0s' } : undefined}
+              <label
+                htmlFor={id + item.id}
+                className='min-w-0 flex-1 cursor-pointer text-sm leading-5 wrap-anywhere'
               >
-                <div className='mt-5 space-y-4'>
-                  {fixList.map((item) => (
-                    <div key={item.id} className='flex items-start gap-3'>
-                      <Checkbox
-                        id={`${checkboxGroupId}-${item.id}`}
-                        checked={item.isDone}
-                        onCheckedChange={() => revertFixChecklist(item.id)}
-                        className='mt-0.5 shrink-0'
-                      />
-                      <label
-                        htmlFor={`${checkboxGroupId}-${item.id}`}
-                        className='min-w-0 flex-1 cursor-pointer space-y-1.5'
-                      >
-                        <span
-                          className={cn(
-                            'block wrap-break-word text-sm leading-5 transition-colors duration-(--ui-motion-fast)',
-                            item.isDone && 'text-muted-foreground line-through',
-                          )}
-                        >
-                          {item.title}
-                        </span>
-                        <Badge
-                          variant='outline'
-                          className={
-                            item.option === 'required'
-                              ? 'border-destructive/20 bg-destructive/5 text-destructive'
-                              : 'font-normal text-muted-foreground'
-                          }
-                        >
-                          {item.option === 'required' ? '需处理' : '可选建议'}
-                        </Badge>
-                      </label>
-                    </div>
-                  ))}
-                </div>
-              </CollapsibleContent>
-            </Collapsible>
-          )}
-        </AnimatedContent>
-      </div>
-    </section>
+                <span
+                  className={cn(
+                    item.isDone && 'text-muted-foreground line-through',
+                  )}
+                >
+                  {item.title}
+                </span>
+                {item.option === 'optional' && (
+                  <span className='ml-2 text-xs text-muted-foreground'>
+                    可选
+                  </span>
+                )}
+              </label>
+            </li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
   )
 }

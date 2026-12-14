@@ -1,119 +1,225 @@
-import { useShallow } from 'zustand/react/shallow'
-import { ArrowDown } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import type { Scores, ScoreKey } from '../../types'
+import { ChevronDown } from 'lucide-react'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { OptimizeSummarySkeleton } from '@/components/page-skeletons/optimize'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
+import { Progress } from '@/components/ui/progress'
+import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { isAtsFindingPending } from '@/lib/ats/status'
 import { cn } from '@/lib/utils'
+import { SCORE_LABELS } from '../../const'
 import useAtsStore from '../../store'
-import { calculateRating, calculateReadabilityRating } from '../../utils/values'
-import '@fontsource/racing-sans-one/latin-400.css'
+import { calculateRating } from '../../utils/values'
+import RepairChecklist from '../repair-checklist'
+import AssessmentBasisCard from './assessment-basis-card'
 
-interface OverviewSummaryCardProps {
-  loading: boolean
-}
-
-export default function OverviewSummaryCard({
-  loading,
-}: OverviewSummaryCardProps) {
-  const currentAtsConfig = useAtsStore(
-    useShallow(
-      ({ currentAtsConfig: report }) =>
-        report && {
-          meta: report.meta,
-          summary: report.summary,
-          readabilityIndex: report.readabilityIndex,
-          findings: report.findings,
-        },
-    ),
-  )
-
-  const { meta, readabilityIndex, summary } = currentAtsConfig ?? {}
-  const assessment = meta?.rubricVersion === '2.0' ? meta.assessment : undefined
-
-  if (loading && !currentAtsConfig) return <OptimizeSummarySkeleton />
-
-  if (!currentAtsConfig) return null
-
-  const overallScore = summary?.overall_score ?? 0
-  const scoreAccent = calculateRating(overallScore)
-  const readabilityScore = readabilityIndex?.score ?? 0
-
-  const hasPendingFindings = Object.values(currentAtsConfig.findings).some(
-    (findings) => findings.some(isAtsFindingPending),
-  )
+function ScoreRing({ score }: { score: number }) {
+  const reduced = useReducedMotion()
+  const ratio = Math.max(0, Math.min(100, score))
 
   return (
-    <section className='relative isolate min-w-0 py-6 sm:py-8'>
-      <div
+    <div className='relative grid size-[4.5rem] shrink-0 place-items-center sm:size-24'>
+      <svg
         aria-hidden
-        className={cn(
-          'pointer-events-none absolute inset-y-0 -left-4 -z-1 w-80 max-w-[calc(100%+1rem)] select-none',
-          scoreAccent,
-        )}
+        viewBox='0 0 100 100'
+        fill='none'
+        strokeWidth={6}
+        className='absolute inset-0 -rotate-90'
       >
-        <div
-          className='absolute inset-0 opacity-[0.14] dark:opacity-[0.12]'
-          style={{
-            backgroundImage:
-              'radial-gradient(ellipse 48% 46% at 50% 50%, currentColor 0%, transparent 100%)',
-          }}
+        <circle
+          cx='50'
+          cy='50'
+          r='46'
+          stroke='currentColor'
+          className='text-muted'
         />
-        <span className="absolute top-0 left-3 -rotate-6 font-['Racing_Sans_One',sans-serif] text-[9rem] leading-none font-normal tracking-tighter tabular-nums opacity-[0.08] sm:text-[10rem] dark:opacity-[0.12]">
-          {overallScore}
-        </span>
-      </div>
-      <div className='relative grid min-w-0 items-center gap-6 sm:grid-cols-[11rem_minmax(0,1fr)] md:gap-10'>
-        <div className='relative z-10 space-y-3'>
-          <p
-            className={cn(
-              'text-5xl font-semibold tracking-[-0.03em] tabular-nums',
-              scoreAccent,
-            )}
-          >
-            {overallScore}
-            <span className='ml-1 text-sm font-normal text-muted-foreground'>
-              / 100
-            </span>
-          </p>
-          <div className='flex flex-wrap items-center gap-2'>
-            <p className='text-xs font-medium text-muted-foreground'>
-              简历评分
-            </p>
-            <Badge variant='secondary' className='rounded-full px-2'>
-              {summary?.grade || '待评估'}
-            </Badge>
-          </div>
-        </div>
-        <div className='relative z-10 min-w-0 space-y-5'>
-          <h2 className='max-w-[38ch] wrap-break-word text-[22px] leading-[1.5] font-semibold tracking-tight text-balance md:text-2xl'>
-            {assessment?.basisSummary ||
-              readabilityIndex?.summary ||
-              '已完成当前简历的综合评估'}
-          </h2>
-          <div className='flex flex-wrap items-center gap-x-6 gap-y-3'>
-            {hasPendingFindings && (
-              <Button asChild variant='outline' size='sm'>
-                <a href='#optimization-findings'>
-                  查看待处理项
-                  <ArrowDown aria-hidden />
-                </a>
-              </Button>
-            )}
-            <p className='text-xs text-muted-foreground'>
-              可读性指数
-              <span
+        <circle
+          cx='50'
+          cy='50'
+          r='46'
+          pathLength={100}
+          stroke='currentColor'
+          strokeLinecap={ratio ? 'round' : 'butt'}
+          strokeDasharray='100'
+          strokeDashoffset={100 - ratio}
+          className={cn(
+            calculateRating(score),
+            !reduced &&
+              'transition-[stroke-dashoffset] duration-(--ui-motion-base) ease-(--ui-motion-enter-ease)',
+          )}
+        />
+      </svg>
+      <span className='text-[1.65rem] font-semibold tracking-tighter tabular-nums sm:text-4xl'>
+        {score}
+        <span className='sr-only'> / 100 分</span>
+      </span>
+    </div>
+  )
+}
+
+function Dimensions({ scores }: { scores: Scores }) {
+  const reduced = useReducedMotion()
+
+  return (
+    <dl
+      aria-label='各项得分'
+      className='hidden min-w-0 grid-cols-[auto_1fr_auto] items-center gap-x-4 gap-y-1.5 text-xs @min-[52rem]:grid'
+    >
+      {(Object.keys(SCORE_LABELS) as ScoreKey[]).map((key) => {
+        const item = scores[key]
+
+        if (!item || item.max <= 0) return null
+
+        return (
+          <div key={key} className='contents'>
+            <dt className='text-muted-foreground'>{SCORE_LABELS[key]}</dt>
+            <dd className='col-span-2 grid grid-cols-subgrid items-center'>
+              <Progress
+                aria-hidden
+                value={(100 * item.score) / item.max}
                 className={cn(
-                  'ml-2 text-sm font-medium tabular-nums',
-                  calculateReadabilityRating(readabilityScore),
+                  'h-1.5 bg-muted [&>div]:rounded-full [&>div]:bg-foreground/70',
+                  reduced && '[&>div]:transition-none',
+                )}
+              />
+              <span className='text-right font-medium tabular-nums'>
+                {item.score}
+                <span className='font-normal text-muted-foreground'>
+                  {' '}
+                  / {item.max}
+                </span>
+              </span>
+            </dd>
+          </div>
+        )
+      })}
+    </dl>
+  )
+}
+
+export default function OverviewSummaryCard() {
+  const report = useAtsStore((s) => s.currentAtsConfig)
+  const reduced = useReducedMotion()
+  const [open, setOpen] = useState(false)
+
+  if (!report) return null
+
+  const { summary, readabilityIndex, findings, meta, scores } = report
+  const all = Object.values(findings).flat()
+  const pending = all.filter(isAtsFindingPending).length
+  const done = all.length - pending
+  const conclusion = meta?.assessment?.basisSummary || readabilityIndex?.summary
+  const hasDetails = Boolean(scores)
+
+  return (
+    <Collapsible
+      open={open}
+      onOpenChange={setOpen}
+      className='@container min-w-0 rounded-xl border bg-card'
+    >
+      <section
+        aria-label='诊断概览'
+        className='grid min-w-0 items-center gap-4 p-4 @min-[38rem]:grid-cols-[minmax(0,1fr)_11rem] @min-[38rem]:gap-6 @min-[38rem]:px-6 @min-[38rem]:py-5 @min-[52rem]:grid-cols-[minmax(0,1.5fr)_minmax(15rem,1fr)_11rem] @min-[64rem]:gap-9 @min-[64rem]:grid-cols-[minmax(0,1.45fr)_minmax(17rem,1fr)_13rem]'
+      >
+        <div className='flex min-w-0 items-center gap-4 sm:gap-6'>
+          <ScoreRing score={summary.overall_score} />
+          <div className='min-w-0 space-y-1.5'>
+            <div className='flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground'>
+              <h2>{done ? '上次检测评分' : '简历评分'}</h2>
+              {summary.grade && (
+                <span
+                  className={cn(
+                    'font-medium',
+                    calculateRating(summary.overall_score),
+                  )}
+                >
+                  {summary.grade}
+                </span>
+              )}
+            </div>
+            {conclusion && (
+              <p
+                className={cn(
+                  'font-semibold leading-6 text-pretty wrap-anywhere sm:text-[17px] sm:leading-[1.55]',
+                  !open && hasDetails && 'line-clamp-2',
                 )}
               >
-                {readabilityScore} / 10
-              </span>
-            </p>
+                {conclusion}
+              </p>
+            )}
+            <div className='flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground'>
+              {readabilityIndex?.score != null && (
+                <span>可读性 {readabilityIndex.score} / 10</span>
+              )}
+              {hasDetails && (
+                <CollapsibleTrigger asChild>
+                  <Button
+                    size='sm'
+                    variant='link'
+                    className='group h-6 gap-1 px-0 text-xs'
+                  >
+                    {open ? '收起详情' : '评分详情'}
+                    <ChevronDown
+                      className={cn(
+                        'size-3.5 group-data-[state=open]:rotate-180',
+                        !reduced &&
+                          'transition-transform duration-(--ui-motion-fast)',
+                      )}
+                    />
+                  </Button>
+                </CollapsibleTrigger>
+              )}
+            </div>
           </div>
         </div>
-      </div>
-    </section>
+        {scores ? (
+          <Dimensions scores={scores} />
+        ) : (
+          <div className='hidden @min-[52rem]:block' />
+        )}
+        <div className='flex items-center justify-between gap-4 border-t pt-3 @min-[38rem]:flex-col @min-[38rem]:items-stretch @min-[38rem]:gap-4 @min-[38rem]:border-t-0 @min-[38rem]:border-l @min-[38rem]:pt-0 @min-[38rem]:pl-6 @min-[64rem]:pl-9'>
+          <div className='min-w-0 flex-1 space-y-2.5'>
+            {all.length ? (
+              <>
+                <div className='flex items-center justify-between gap-1 text-[13px]'>
+                  <span>已处理</span>
+                  <span
+                    role='status'
+                    className='font-medium whitespace-nowrap tabular-nums'
+                  >
+                    {done} / {all.length}
+                    <span className='sr-only'> 个问题</span>
+                  </span>
+                </div>
+                <Progress
+                  aria-label='问题处理进度'
+                  value={(100 * done) / all.length}
+                  className={cn(
+                    '[&>div]:bg-emerald-600',
+                    reduced && '[&>div]:transition-none',
+                  )}
+                />
+              </>
+            ) : (
+              <span className='text-sm font-medium'>未发现问题</span>
+            )}
+          </div>
+          <RepairChecklist />
+        </div>
+      </section>
+      <CollapsibleContent
+        inert={!open}
+        className='overflow-hidden px-4 sm:px-6'
+        style={reduced ? { animationDuration: '0s' } : undefined}
+      >
+        <div className='pb-5'>
+          <AssessmentBasisCard />
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
   )
 }

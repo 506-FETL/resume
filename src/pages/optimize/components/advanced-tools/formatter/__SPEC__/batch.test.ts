@@ -1,9 +1,11 @@
+import { normalizeResumeFormData } from '@/lib/schema'
 import { describe, test, expect } from 'vitest'
 import type { Finding, FindingsGroup, Suggestion } from '@/lib/schema/ats'
 import {
   buildBatchOptimizationResult,
   markAppliedSuggestionsAsFixed,
-  updateFindingPendingSuggestions,
+  reviewItems,
+  toggleReview,
 } from '../utils'
 import { isSuggestionReadyToApply } from '@/lib/ats/result/suggestion-readiness'
 
@@ -37,34 +39,38 @@ function issue(id: string, ...suggestions: Suggestion[]): Finding {
   }
 }
 
+const resume = normalizeResumeFormData({})
+
+resume.basics.name = '林'
+
 describe('批量应用建议', () => {
-  test('同字段只写入最高优先级的建议，其他修改和待补充项保留', () => {
+  test('冲突不自动选中，换选后只写入用户指定的改法', () => {
     const input: FindingsGroup = {
       high: [issue('a', suggestion('林知秋'))],
       medium: [issue('b', suggestion('林小秋'))],
       low: [issue('c', suggestion('（待补充：真实姓名）'))],
     }
 
-    const result = buildBatchOptimizationResult(input)
+    const items = reviewItems(input, resume)
 
-    expect(result.suggestionsToApply.map((item) => item.after)).toEqual([
-      '林知秋',
-    ])
+    expect(items.map((item) => item.conflict)).toEqual([true, true, false])
+    expect(items[2].ready).toBe(false)
+    expect(buildBatchOptimizationResult(items, []).chosen).toHaveLength(0)
 
-    expect(result).toMatchObject({
-      conflictedSuggestionCount: 1,
-      requiresInputSuggestionCount: 1,
-      autoApplicableSuggestionCount: 1,
-    })
+    const selected = toggleReview(items, ['a:0'], items[1], true)
 
-    const updated = markAppliedSuggestionsAsFixed(
-      input,
-      result.appliedSuggestionIds,
-    )
+    expect(selected).toEqual(['b:0'])
 
-    expect(updated.high[0].fix.suggestions[0].fixed).toBe(true)
-    expect(input.high[0].fix.suggestions[0].fixed).toBe(false)
-    expect(buildBatchOptimizationResult(updated).pendingIssueCount).toBe(2)
+    const result = buildBatchOptimizationResult(items, selected)
+
+    expect(result.chosen[0].suggestion.after).toBe('林小秋')
+
+    const updated = markAppliedSuggestionsAsFixed(input, result.edits)
+
+    expect(updated.medium[0].fix.suggestions[0].fixed).toBe(true)
+    expect(input.medium[0].fix.suggestions[0].fixed).toBe(false)
+    expect(reviewItems(updated, resume)).toHaveLength(2)
+    expect(() => buildBatchOptimizationResult(items, ['a:0', 'b:0'])).toThrow()
   })
 
   test('相同修改只写入一次，两个相关问题同时标记完成', () => {
@@ -74,10 +80,15 @@ describe('批量应用建议', () => {
       low: [issue('b', suggestion('林知秋'))],
     }
 
-    const result = buildBatchOptimizationResult(data)
+    const items = reviewItems(data, resume)
 
-    expect(result.suggestionsToApply).toHaveLength(1)
-    expect(result.appliedSuggestionIds).toEqual(['a:0', 'b:0'])
+    const result = buildBatchOptimizationResult(
+      items,
+      toggleReview(items, [], items[0], true),
+    )
+
+    expect(result.chosen).toHaveLength(1)
+    expect(Object.keys(result.edits)).toEqual(['a:0', 'b:0'])
   })
 
   test('补充真实内容不覆盖已处理项', () => {
@@ -89,15 +100,30 @@ describe('批量应用建议', () => {
       low: [],
     }
 
-    const next = updateFindingPendingSuggestions(data, 'a', [
-      suggestion('林小秋'),
+    const items = reviewItems(data, resume, { 'a:1': suggestion('林小秋') })
+    const result = buildBatchOptimizationResult(items, ['a:1'])
+    const next = markAppliedSuggestionsAsFixed(data, result.edits)
+
+    expect(next.medium[0].fix.suggestions).toEqual([
+      done,
+      { ...suggestion('林小秋'), fixed: true },
     ])
 
-    expect(next.medium[0].fix.suggestions).toEqual([done, suggestion('林小秋')])
+    expect(reviewItems(next, resume)).toHaveLength(0)
+  })
 
-    expect(
-      buildBatchOptimizationResult(next).autoApplicableSuggestionCount,
-    ).toBe(1)
+  test('原文已变化时跳过，写入后报告失败时可同步', () => {
+    const data = {
+      high: [issue('a', suggestion('林小秋'))],
+      medium: [],
+      low: [],
+    }
+
+    const change = (name: string) =>
+      reviewItems(data, { ...resume, basics: { ...resume.basics, name } })[0]
+
+    expect(change('新姓名')).toMatchObject({ stale: true, ready: false })
+    expect(change('林小秋')).toMatchObject({ synced: true, ready: true })
   })
 
   test.each(['', '   ', '待补充: 公司', '<p>待补充：实际项目数据</p>'])(

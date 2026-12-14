@@ -24,7 +24,9 @@ interface AtsStore
 
   startAnalysis: (options?: { onComplete?: () => void }) => Promise<void>
 
-  // Advanced tools (P6.2)
+  writingDrafts: Record<string, string>
+  setWritingDraft: (key: string, text: string) => void
+
   advancedToolActiveTool: AdvancedToolKey | null
   advancedToolOpen: boolean
   advancedToolLoadingContext: boolean
@@ -258,11 +260,16 @@ const useAtsStore = create<AtsStore>()((set, get) => {
     ...createAtsResumeOptions(set, get),
     startAnalysis,
 
+    writingDrafts: {},
     advancedToolActiveTool: null,
     advancedToolOpen: false,
     advancedToolLoadingContext: false,
     advancedToolResumeContext: null,
     advancedToolContextSource: null,
+    setWritingDraft: (key, text) =>
+      set((state) => ({
+        writingDrafts: { ...state.writingDrafts, [key]: text },
+      })),
     loadAdvancedToolContext,
     invalidateToolContext: () => {
       toolRevision += 1
@@ -294,6 +301,7 @@ useUserStore.subscribe((state, previous) => {
 
   useAtsStore.setState({
     analysisState: ANALYSIS_INITIAL_STATE,
+    writingDrafts: {},
     advancedToolActiveTool: null,
     advancedToolOpen: false,
     advancedToolLoadingContext: false,

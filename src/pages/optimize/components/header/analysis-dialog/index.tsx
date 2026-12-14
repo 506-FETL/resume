@@ -41,8 +41,8 @@ export function AnalysisDialog({ open, onOpenChange }: AnalysisDialogProps) {
               <X />
             </Button>
           </div>
-          <ResponsiveDialogDescription>
-            分析结果仅供参考，请核对后再应用修改。
+          <ResponsiveDialogDescription className='sr-only'>
+            查看当前简历的检测进度和结果。
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
         <AnalysisProgress />

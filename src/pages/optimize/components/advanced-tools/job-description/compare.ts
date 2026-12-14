@@ -1,8 +1,8 @@
 import type { ResumeSchema } from '@/lib/schema'
-import type { JobDescriptionComparisonResult } from './types'
 import { runJobDescriptionStructured, parseLlmJsonObject } from '@/lib/llm'
 import useJobDescriptionToolStore from './store'
 import { normalizeJobDescriptionComparisonResult } from './utils'
+import { comparisonSections } from './keywords'
 
 export async function compareJobDescription(
   sessionKey: string,
@@ -10,25 +10,21 @@ export async function compareJobDescription(
   jobDescription: string,
   isCurrent: () => boolean,
 ) {
-  const { content, reasoning } = await runJobDescriptionStructured(
-    resume,
+  const { content } = await runJobDescriptionStructured(
+    comparisonSections(resume),
     jobDescription,
-    ({ content, reasoning }) => {
+    ({ content }) => {
       if (!isCurrent()) return
 
-      useJobDescriptionToolStore.getState().update(
+      const store = useJobDescriptionToolStore.getState()
+      const state = store.sessions[sessionKey]?.analysisState
+      const status = content ? 'generating' : 'thinking'
+
+      if (!state || status === state.status) return
+
+      store.update(
         sessionKey,
-        {
-          analysisState: {
-            status: content ? 'generating' : 'thinking',
-            content: content ?? '',
-            reasoning: reasoning ?? '',
-            logs: {
-              send: '已提交，正在分析岗位匹配情况…',
-              ...(content ? { result: '正在生成比对结果…' } : {}),
-            },
-          },
-        },
+        { analysisState: { ...state, status } },
         'stream',
       )
     },
@@ -36,10 +32,5 @@ export async function compareJobDescription(
 
   if (!isCurrent()) return
 
-  const parsed =
-    parseLlmJsonObject<Partial<JobDescriptionComparisonResult>>(content)
-
-  const comparison = normalizeJobDescriptionComparisonResult(parsed)
-
-  return { content, reasoning, comparison }
+  return normalizeJobDescriptionComparisonResult(parseLlmJsonObject(content))
 }

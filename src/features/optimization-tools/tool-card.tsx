@@ -1,52 +1,39 @@
 import type { ToolVisualDefinition } from './config'
-import { ArrowUpRight } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { useReducedMotion } from '@/hooks/use-reduced-motion'
 
 interface ToolCardProps {
-  disabled: boolean
-  onClick?: () => void
+  onOpen: (element: HTMLButtonElement) => void
   tool: ToolVisualDefinition
+  detail?: string
+  pending?: number
 }
 
-export function ToolCard({ disabled, onClick, tool }: ToolCardProps) {
-  const Icon = tool.icon
+export function ToolCard({ onOpen, tool, detail, pending }: ToolCardProps) {
+  const reduced = useReducedMotion()
 
   return (
     <Button
+      aria-haspopup='dialog'
       variant='ghost'
-      className={cn(
-        'group h-auto min-h-0 w-full items-stretch justify-start rounded-none whitespace-normal border-0 border-b border-border/60 p-0 text-left hover:bg-muted/30',
-        disabled && 'cursor-not-allowed opacity-60',
-      )}
-      disabled={disabled}
-      onClick={onClick}
+      className='h-auto min-w-0 flex-col gap-1 px-0 py-1.5 text-xs @[36rem]:h-9 @[36rem]:flex-row @[36rem]:gap-2 @[36rem]:px-2 @[36rem]:text-[13px] text-foreground/85 hover:text-foreground @[38rem]:px-3'
+      style={reduced ? { transitionDuration: '0s' } : undefined}
+      aria-label={detail ? tool.title + '，' + detail : tool.title}
+      onClick={(event) => onOpen(event.currentTarget)}
     >
-      <div className='flex min-w-0 w-full items-center gap-3 px-2 py-4'>
-        <div
-          className={cn(
-            'flex size-8 shrink-0 items-center justify-center rounded-md',
-            tool.iconClassName,
-          )}
+      <tool.icon aria-hidden strokeWidth={1.65} className='size-4' />
+      <span className='hidden font-medium @[27rem]:inline'>{tool.title}</span>
+      <span className='font-medium @[27rem]:hidden'>{tool.shortTitle}</span>
+      {pending !== undefined && pending > 0 && (
+        <Badge
+          aria-hidden
+          variant='secondary'
+          className='hidden min-w-5 px-1.5 tabular-nums @[36rem]:inline-flex'
         >
-          <Icon className='size-4' />
-        </div>
-
-        <div className='min-w-0 flex-1 space-y-1'>
-          <div className='flex min-w-0 flex-wrap items-center gap-2'>
-            <span className='min-w-0 wrap-break-word text-sm font-semibold text-foreground'>
-              {tool.title}
-            </span>
-          </div>
-          {tool.description && (
-            <p className='wrap-break-word text-xs leading-5 text-muted-foreground'>
-              {tool.description}
-            </p>
-          )}
-        </div>
-
-        <ArrowUpRight className='mt-0.5 size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary' />
-      </div>
+          {pending}
+        </Badge>
+      )}
     </Button>
   )
 }

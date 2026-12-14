@@ -303,7 +303,7 @@ function SuggestionEditCard({
   )
 }
 
-function ValueEditor({
+export function ValueEditor({
   value,
   valueType,
   onChange,

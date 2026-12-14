@@ -39,6 +39,10 @@ function readSession(
       ...initialSession,
       ...raw,
       analyzing: false,
+      analysisOpen: !raw.analyzing && Boolean(raw.analysisOpen),
+      analysisError: raw.analyzing
+        ? '上次比对已中断，请重试。'
+        : (raw.analysisError ?? null),
       analysisState: {
         ...initialSession.analysisState,
         ...raw.analysisState,
@@ -112,7 +116,11 @@ useUserStore.subscribe((state, previous) => {
 
   for (const [key, session] of Object.entries(sessions)) {
     if (session.analyzing && key.startsWith(`${owner}:`))
-      update(key, { analyzing: false })
+      update(key, {
+        analyzing: false,
+        analysisOpen: false,
+        analysisError: '上次比对已中断，请重试。',
+      })
   }
 })
 

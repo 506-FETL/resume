@@ -1,297 +1,166 @@
 import type { ResumeToolContext } from '@/features/optimization-tools/types'
-import type { BenchmarkMetric } from './types'
+import { ArrowDownToLine, ChevronRight, Quote } from 'lucide-react'
+import useAtsStore from '../../../store'
+import { useMemo, useState, useRef } from 'react'
+import { Button } from '@/components/ui/button'
 import {
-  AlignLeft,
-  BriefcaseBusiness,
-  Gauge,
-  Sparkles,
-  Target,
-  TrendingUp,
-  TriangleAlert,
-  Trophy,
-} from 'lucide-react'
-import { useMemo } from 'react'
-import { Progress } from '@/components/ui/progress'
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
-import {
-  ToolMetaBadge,
-  ToolPanelBody,
-  ToolPanelCard,
-  ToolPanelHeader,
-  ToolStatCard,
-  ToolStatsGrid,
-} from '../shared/primitives'
-import { getMetricStatusClassName } from '../shared/suggestions'
-import { buildBenchmarkReport } from './utils'
+import { CopyText, EditResume, Workspace } from '../shared/workspace'
+import { SourcePicker } from './source-picker'
+import { guides } from './const'
+import { suggestGuide, writingSamples } from './utils'
 
-interface BenchmarkToolProps {
+export default function BenchmarkTool({
+  resumeContext,
+}: {
   resumeContext: ResumeToolContext
-}
+}) {
+  const { resume, resumeId } = resumeContext
+  const suggested = useMemo(() => suggestGuide(resume), [resume])
+  const samples = useMemo(() => writingSamples(resume), [resume])
+  const [role, setRole] = useState('')
+  const [index, setIndex] = useState(0)
+  const draftKey = resumeContext.resumeType + ':' + resumeId
+  const draft = useAtsStore((state) => state.writingDrafts[draftKey] ?? '')
+  const setDraft = useAtsStore((state) => state.setWritingDraft)
+  const draftRef = useRef<HTMLTextAreaElement>(null)
+  const guide = guides.find((item) => item.key === role) ?? suggested
+  const topic = guide.topics[index]
 
-function getMetricTone(metric: BenchmarkMetric) {
-  if (metric.target === null) return 'default'
+  function append(text: string) {
+    const next = draft ? draft + '\n' + text : text
 
-  if (metric.current >= metric.target) {
-    return 'success'
+    setDraft(draftKey, next)
+
+    requestAnimationFrame(() => {
+      const field = draftRef.current
+
+      if (!field) return
+
+      field.focus({ preventScroll: true })
+      field.setSelectionRange(next.length, next.length)
+      field.scrollIntoView({ block: 'nearest' })
+    })
   }
-
-  if (metric.status !== 'missing') {
-    return 'warning'
-  }
-
-  return 'danger'
-}
-
-function getMetricIcon(metricKey: string) {
-  switch (metricKey) {
-    case 'evidenceCount':
-      return BriefcaseBusiness
-    case 'substantiveRatio':
-      return AlignLeft
-    case 'impactEvidenceRatio':
-      return TrendingUp
-    case 'positioningConsistency':
-      return Target
-    case 'atsScore':
-      return Gauge
-    default:
-      return Gauge
-  }
-}
-
-function BenchmarkTool({ resumeContext }: BenchmarkToolProps) {
-  const benchmarkResult = useMemo(
-    () =>
-      buildBenchmarkReport(
-        resumeContext.resume,
-        resumeContext.atsConfig?.summary?.overall_score ?? null,
-      ),
-    [resumeContext],
-  )
-
-  const goodMetricCount = benchmarkResult.metrics.filter(
-    (metric) => metric.target !== null && metric.current >= metric.target,
-  ).length
-
-  const pendingMetricCount = benchmarkResult.metrics.filter(
-    (metric) => metric.target !== null && metric.current < metric.target,
-  ).length
-
-  const atsMetric = benchmarkResult.metrics.find(
-    (metric) => metric.key === 'atsScore',
-  )
 
   return (
-    <div className='space-y-8'>
-      <div className='max-w-[75ch] text-sm leading-6 text-muted-foreground'>
-        预设参考值仅用于检查内容，不计入 ATS 评分。
-      </div>
-      <ToolPanelCard>
-        <ToolPanelHeader
-          title={benchmarkResult.profileLabel}
-          description={benchmarkResult.summary}
-          icon={Gauge}
-          badge={
-            <ToolMetaBadge
-              tone={'default'}
-            >{`关键词覆盖 ${benchmarkResult.keywordCoverage}%`}</ToolMetaBadge>
-          }
-        />
-        <ToolPanelBody className='space-y-4'>
-          <ToolStatsGrid>
-            <ToolStatCard
-              label='关键词覆盖率'
-              value={`${benchmarkResult.keywordCoverage}%`}
-              icon={Gauge}
-              tone={'default'}
-              badge={
-                <ToolMetaBadge tone={'default'}>用于识别岗位</ToolMetaBadge>
-              }
-            />
-            <ToolStatCard
-              label='达到参考值'
-              value={goodMetricCount}
-              icon={Trophy}
-              tone='success'
-              badge={<ToolMetaBadge tone='success'>已达到</ToolMetaBadge>}
-            />
-            <ToolStatCard
-              label='低于参考值'
-              value={pendingMetricCount}
-              icon={TriangleAlert}
-              tone={pendingMetricCount > 0 ? 'warning' : 'success'}
-              badge={
-                <ToolMetaBadge
-                  tone={pendingMetricCount > 0 ? 'warning' : 'success'}
-                >
-                  {pendingMetricCount > 0 ? '建议检查' : '达到参考值'}
-                </ToolMetaBadge>
-              }
-            />
-            <ToolStatCard
-              label='ATS 总分'
-              value={atsMetric?.displayCurrent ?? '0'}
-              icon={Target}
-              tone={atsMetric ? getMetricTone(atsMetric) : 'default'}
-              badge={
-                <ToolMetaBadge
-                  tone={atsMetric ? getMetricTone(atsMetric) : 'default'}
-                >
-                  关键指标
-                </ToolMetaBadge>
-              }
-            />
-          </ToolStatsGrid>
-
-          <div className='space-y-3 border-t border-border/60 pt-4'>
-            <div className='flex items-center justify-between gap-3'>
-              <p className='text-sm font-medium'>关键词覆盖率</p>
-              <ToolMetaBadge tone={'default'}>
-                {benchmarkResult.keywordCoverage}%
-              </ToolMetaBadge>
-            </div>
-            <Progress
-              value={benchmarkResult.keywordCoverage}
-              className='h-2 bg-muted'
-            />
-            <p className='text-xs leading-5 text-muted-foreground'>
-              岗位方向按预设关键词的匹配比例推荐。
-            </p>
+    <Workspace
+      side={
+        <>
+          <div className='space-y-3'>
+            <h3 className='text-base font-semibold'>目标岗位</h3>
+            <Select
+              value={guide.key}
+              onValueChange={(value) => {
+                setRole(value)
+                setIndex(0)
+              }}
+            >
+              <SelectTrigger
+                aria-label='目标岗位'
+                className='w-full bg-background'
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {guides.map((item) => (
+                  <SelectItem key={item.key} value={item.key}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-        </ToolPanelBody>
-      </ToolPanelCard>
-
-      <div className='grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8'>
-        {benchmarkResult.metrics.map((metric) => {
-          const progressValue =
-            metric.target && metric.target > 0
-              ? Math.min(
-                  100,
-                  Math.round((metric.current / metric.target) * 100),
-                )
-              : 0
-
-          const Icon = getMetricIcon(metric.key)
-          const tone = getMetricTone(metric)
-
-          const status =
-            metric.target === null
-              ? null
-              : metric.current >= metric.target
-                ? 'good'
-                : metric.status === 'missing'
-                  ? 'missing'
-                  : 'warn'
-
-          return (
-            <ToolPanelCard key={metric.key}>
-              <ToolPanelBody>
-                <div className='flex flex-wrap items-start justify-between gap-3'>
-                  <div className='flex items-center gap-2'>
-                    <div className='shrink-0 text-muted-foreground'>
-                      <Icon className='size-4' />
-                    </div>
-                    <p className='text-sm font-medium'>{metric.label}</p>
-                  </div>
-                  <ToolMetaBadge tone={tone}>
-                    {metric.displayCurrent} · 预设参考值 {metric.displayTarget}
-                  </ToolMetaBadge>
-                </div>
-                <p className='text-sm leading-6 text-muted-foreground'>
-                  {metric.description}
-                </p>
-                <Progress value={progressValue} className='mt-4 h-2 bg-muted' />
-                <div className='mt-4 flex flex-wrap gap-2'>
-                  <span
-                    className={cn(
-                      'inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium',
-                      status
-                        ? getMetricStatusClassName(status)
-                        : 'text-muted-foreground',
-                    )}
-                  >
-                    {status === null
-                      ? '尚未评估'
-                      : status === 'good'
-                        ? '达到参考值'
-                        : status === 'warn'
-                          ? '建议检查'
-                          : '低于参考值'}
-                  </span>
-                </div>
-              </ToolPanelBody>
-            </ToolPanelCard>
-          )
-        })}
-      </div>
-
-      <div className='grid gap-6 lg:grid-cols-2 lg:gap-8'>
-        <ToolPanelCard>
-          <ToolPanelHeader
-            title='已达到参考值'
-            icon={Trophy}
-            badge={
-              <ToolMetaBadge tone='success'>{`${benchmarkResult.strengths.length} 项`}</ToolMetaBadge>
-            }
+          <div className='space-y-2' role='group' aria-label='写作主题'>
+            {guide.topics.map((item, i) => (
+              <Button
+                key={item.title}
+                variant='ghost'
+                aria-pressed={i === index}
+                onClick={() => setIndex(i)}
+                className={cn(
+                  'h-auto w-full justify-start gap-3 px-3 py-3 text-left whitespace-normal',
+                  i === index &&
+                    'bg-background font-semibold shadow-xs hover:bg-background',
+                )}
+              >
+                <span className='text-xs tabular-nums opacity-65'>
+                  0{i + 1}
+                </span>
+                <span className='min-w-0 flex-1'>{item.title}</span>
+                {i === index && <ChevronRight />}
+              </Button>
+            ))}
+          </div>
+        </>
+      }
+    >
+      <section className='space-y-4'>
+        <h3 className='text-lg leading-7 font-semibold tracking-tight'>
+          {topic.question}
+        </h3>
+        <div className='space-y-2 rounded-lg bg-muted/60 p-4'>
+          <div className='flex flex-wrap items-center justify-between gap-2'>
+            <h4 className='flex items-center gap-2 font-medium'>
+              <Quote className='size-4' />
+              参考句式
+            </h4>
+            <Button
+              variant='ghost'
+              size='sm'
+              onClick={() => append(topic.example)}
+            >
+              <ArrowDownToLine />
+              加入草稿
+            </Button>
+          </div>
+          <p className='leading-7'>{topic.example}</p>
+        </div>
+      </section>
+      <SourcePicker
+        key={guide.key + index}
+        samples={samples}
+        words={topic.words}
+        onQuote={append}
+      />
+      <div className='space-y-3'>
+        <div className='flex items-center justify-between gap-2'>
+          <label htmlFor='role-draft' className='font-medium'>
+            我的草稿
+          </label>
+          {draft.trim() && (
+            <span
+              id='role-draft-note'
+              className='text-xs text-muted-foreground'
+            >
+              刷新后草稿会丢失
+            </span>
+          )}
+        </div>
+        <Textarea
+          ref={draftRef}
+          id='role-draft'
+          value={draft}
+          onChange={(event) => setDraft(draftKey, event.target.value)}
+          aria-describedby={draft.trim() ? 'role-draft-note' : undefined}
+          className='max-h-64 min-h-32 p-3 leading-6'
+        />
+        <div className='flex flex-wrap justify-end gap-2'>
+          <EditResume id={resumeId} />
+          <CopyText
+            label='复制草稿'
+            className='bg-primary text-primary-foreground hover:bg-primary/80 hover:text-primary-foreground'
+            text={draft}
           />
-          <ToolPanelBody>
-            <div className='space-y-3'>
-              {benchmarkResult.strengths.length > 0 ? (
-                benchmarkResult.strengths.map((strength) => (
-                  <div
-                    key={strength}
-                    className='flex items-start gap-3 text-sm leading-6 text-green-800 dark:text-green-200'
-                  >
-                    <Sparkles className='mt-0.5 size-4 shrink-0' />
-                    <span>{strength}</span>
-                  </div>
-                ))
-              ) : (
-                <div className='flex items-start gap-3 text-sm leading-6 text-muted-foreground'>
-                  <Sparkles className='mt-0.5 size-4 shrink-0' />
-                  <span>
-                    暂时没有达到参考值的项目。可以先检查经历是否写完整，不必为了凑数添加内容。
-                  </span>
-                </div>
-              )}
-            </div>
-          </ToolPanelBody>
-        </ToolPanelCard>
-
-        <ToolPanelCard>
-          <ToolPanelHeader
-            title='修改建议'
-            icon={TriangleAlert}
-            badge={
-              <ToolMetaBadge tone='warning'>{`${benchmarkResult.recommendations.length} 条建议`}</ToolMetaBadge>
-            }
-          />
-          <ToolPanelBody>
-            <div className='space-y-3'>
-              {benchmarkResult.recommendations.length > 0 ? (
-                benchmarkResult.recommendations.map((item) => (
-                  <div
-                    key={item}
-                    className='flex items-start gap-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-3 text-sm leading-6 text-amber-800 dark:text-amber-200'
-                  >
-                    <TriangleAlert className='mt-0.5 size-4 shrink-0' />
-                    <span>{item}</span>
-                  </div>
-                ))
-              ) : (
-                <div className='flex items-start gap-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-3 text-sm leading-6 text-amber-800 dark:text-amber-200'>
-                  <TriangleAlert className='mt-0.5 size-4 shrink-0' />
-                  <span>
-                    这些项目都已达到参考值。接下来可以通读一遍，检查内容是否准确、好读。
-                  </span>
-                </div>
-              )}
-            </div>
-          </ToolPanelBody>
-        </ToolPanelCard>
+        </div>
       </div>
-    </div>
+    </Workspace>
   )
 }
-
-export default BenchmarkTool

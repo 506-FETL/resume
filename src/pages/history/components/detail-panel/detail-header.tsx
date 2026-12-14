@@ -64,6 +64,7 @@ export default function DetailHeader({
   const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null)
   const [compareOpen, setCompareOpen] = useState(false)
   const { selectedEntry, selectedVersion, editing } = state
+  const compareRef = useRef<HTMLButtonElement>(null)
   const restoreRef = useRef<HTMLButtonElement>(null)
   const moreRef = useRef<HTMLButtonElement>(null)
   const editButtonRef = useRef<HTMLButtonElement>(null)
@@ -200,6 +201,7 @@ export default function DetailHeader({
         ) : (
           <>
             <HistoryActionButton
+              ref={compareRef}
               label='对比'
               disabled={!canCompare}
               onClick={() => {
@@ -270,12 +272,12 @@ export default function DetailHeader({
         )}
       </div>
       <DeferredCompare open={compareOpen} onClose={() => setCompareOpen(false)}>
-        {(Dialog, opener) => (
+        {(Dialog) => (
           <Dialog
             open={compareOpen}
             onOpenChange={setCompareOpen}
             selectedVersion={selectedVersion}
-            returnFocusTo={opener}
+            returnFocusTo={compareRef.current}
           />
         )}
       </DeferredCompare>

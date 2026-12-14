@@ -1,12 +1,10 @@
-export interface AtsPreviewStats {
-  evidenceCount: number
-  lineCount: number
-  characterCount: number
-  keywordCount: number
+export interface TextCheck {
+  label: string
+  hint?: string
+  passed: boolean
 }
 
 export interface AtsPreviewResult {
   plainText: string
-  stats: AtsPreviewStats
-  warnings: string[]
+  checks: TextCheck[]
 }

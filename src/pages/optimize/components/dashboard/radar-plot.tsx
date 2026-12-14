@@ -5,14 +5,20 @@ import {
   ChartTooltipContent,
 } from '@/components/ui/chart'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { PolarAngleAxis, PolarGrid, Radar, RadarChart } from 'recharts'
+import {
+  PolarAngleAxis,
+  PolarGrid,
+  PolarRadiusAxis,
+  Radar,
+  RadarChart,
+} from 'recharts'
 import { DURATION } from '@/lib/motion'
-import { SCORE_LABELS } from '../../const'
+import { SCORE_LABELS, SCORE_AXIS_LABELS } from '../../const'
 
 const chartConfig = {
   score: {
     label: '得分',
-    color: 'var(--chart-1)',
+    color: 'var(--color-emerald-600)',
   },
 } satisfies ChartConfig
 
@@ -40,8 +46,8 @@ export default function RadarPlot({
         data={chartData}
         cx='50%'
         cy='50%'
-        margin={{ top: 30, right: 52, bottom: 30, left: 52 }}
-        outerRadius='64%'
+        margin={{ top: 8, right: 8, bottom: 8, left: 8 }}
+        outerRadius='70%'
       >
         <ChartTooltip
           cursor={false}
@@ -76,17 +82,27 @@ export default function RadarPlot({
         <PolarAngleAxis
           dataKey='category'
           tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
+          tickFormatter={(key) =>
+            SCORE_AXIS_LABELS[key as keyof typeof SCORE_AXIS_LABELS]
+          }
           tickLine={false}
+        />
+        <PolarRadiusAxis
+          domain={[0, 100]}
+          tickCount={6}
+          tick={false}
+          axisLine={false}
         />
         <PolarGrid gridType='polygon' stroke='var(--border)' />
         <Radar
           isAnimationActive={!reduceMotion}
+          animationBegin={0}
           animationDuration={DURATION.slow * 1000}
           animationEasing='ease-out'
           dataKey='score'
-          fill='var(--chart-1)'
-          fillOpacity={0.28}
-          stroke='var(--chart-1)'
+          fill='var(--color-emerald-600)'
+          fillOpacity={0.15}
+          stroke='var(--color-emerald-600)'
           strokeWidth={2}
         />
       </RadarChart>

@@ -7,14 +7,14 @@ import {
   Empty,
   EmptyContent,
   EmptyHeader,
-  EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { DURATION, EASE, SPRING, staggerDelay } from '@/lib/motion'
 import useResumeListStore from '@/store/resume-library'
 import useUserStore from '@/store/user'
-import { FileText, Plus, Upload } from 'lucide-react'
+import { WorkspaceIntro } from '@/components/workspace-intro'
+import { Plus, Upload } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useCallback } from 'react'
 import ResumeCard from '../../components/resume-card'
@@ -91,7 +91,10 @@ export function LibraryResults({
       className='relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain outline-none [scrollbar-gutter:stable]'
       aria-busy={loading}
     >
-      <div inert={(loading && !initialLoading) || undefined}>
+      <div
+        className={emptyLibrary ? 'flex min-h-full flex-col' : undefined}
+        inert={(loading && !initialLoading) || undefined}
+      >
         {initialLoading && <LibraryRowsSkeleton />}
         <AnimatePresence mode='popLayout' initial={false}>
           {resumes.map((resume, index) => {
@@ -175,71 +178,85 @@ export function LibraryResults({
                   ease: EASE.out,
                   layout: shouldReduceMotion ? { duration: 0 } : SPRING.layout,
                 }}
+                className={
+                  emptyLibrary
+                    ? 'my-auto py-4 pb-[clamp(1rem,14dvh,10rem)] [@media(max-height:500px)]:py-2'
+                    : undefined
+                }
               >
-                <Empty className='min-h-64 gap-6 px-0 py-[clamp(0.5rem,9dvh,6rem)]'>
-                  <EmptyHeader>
-                    <EmptyMedia variant='icon'>
-                      <FileText aria-hidden />
-                    </EmptyMedia>
-                    <EmptyTitle>
-                      {libraryQuery
-                        ? '未找到匹配的简历'
-                        : emptyLibrary
-                          ? '还没有简历'
+                {emptyLibrary ? (
+                  <WorkspaceIntro
+                    illustration='resume'
+                    title={
+                      <h2 className='text-xl font-semibold tracking-tight sm:text-2xl'>
+                        开始写第一份简历
+                      </h2>
+                    }
+                  >
+                    <div className='flex flex-wrap items-center justify-center gap-2 @xl:justify-start'>
+                      <Button size='lg' onClick={openCreate}>
+                        <Plus aria-hidden />
+                        创建简历
+                      </Button>
+                      <Button
+                        size='lg'
+                        variant='outline'
+                        onClick={(event) => openCreate(event, 'import')}
+                      >
+                        <Upload aria-hidden />
+                        导入旧简历
+                      </Button>
+                    </div>
+                    {!user && (
+                      <div className='mx-auto mt-2 w-fit @xl:mx-0'>
+                        <StorageNote online={false} />
+                      </div>
+                    )}
+                  </WorkspaceIntro>
+                ) : (
+                  <Empty className='min-h-48 gap-4 px-0'>
+                    <EmptyHeader>
+                      <EmptyTitle>
+                        {libraryQuery
+                          ? '未找到匹配的简历'
                           : filterMode === 'variants'
                             ? '还没有可用的岗位版本'
                             : '没有原始简历'}
-                    </EmptyTitle>
-                  </EmptyHeader>
-                  <EmptyContent className='max-w-xs gap-2'>
-                    {emptyLibrary && (
-                      <>
-                        <Button className='h-11 w-full' onClick={openCreate}>
-                          <Plus aria-hidden />
-                          创建简历
-                        </Button>
+                      </EmptyTitle>
+                    </EmptyHeader>
+                    <EmptyContent>
+                      {libraryQuery && (
                         <Button
-                          variant='ghost'
-                          className='h-11 w-full'
-                          onClick={(event) => openCreate(event, 'import')}
+                          variant='outline'
+                          onClick={() => {
+                            document
+                              .getElementById('resume-library-search')
+                              ?.focus({ preventScroll: true })
+
+                            setLibrarySearchInput('')
+                            setLibraryQuery('')
+                          }}
                         >
-                          <Upload aria-hidden />
-                          导入旧简历
+                          清空搜索
                         </Button>
-                        <StorageNote online={Boolean(user)} />
-                      </>
-                    )}
-                    {libraryQuery && (
-                      <Button
-                        variant='outline'
-                        onClick={() => {
-                          document
-                            .getElementById('resume-library-search')
-                            ?.focus({ preventScroll: true })
+                      )}
+                      {filtered && !libraryQuery && (
+                        <Button
+                          variant='outline'
+                          onClick={() => {
+                            allFilterTriggerRef.current?.focus({
+                              preventScroll: true,
+                            })
 
-                          setLibrarySearchInput('')
-                          setLibraryQuery('')
-                        }}
-                      >
-                        清空搜索
-                      </Button>
-                    )}
-                    {filtered && !libraryQuery && (
-                      <Button
-                        variant='outline'
-                        onClick={() => {
-                          allFilterTriggerRef.current?.focus({
-                            preventScroll: true,
-                          })
-
-                          setLibraryFilter('all')
-                        }}
-                      >
-                        查看全部简历
-                      </Button>
-                    )}
-                  </EmptyContent>
-                </Empty>
+                            setLibraryFilter('all')
+                          }}
+                        >
+                          查看全部简历
+                        </Button>
+                      )}
+                    </EmptyContent>
+                  </Empty>
+                )}
               </PresenceDiv>
             )}
         </AnimatePresence>

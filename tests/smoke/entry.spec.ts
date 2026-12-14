@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 const routes = [
   ['/', '进入工作台', 15],
   ['/resume', '导入旧简历', 140],
-  ['/assistant', '登录后使用 AI 助手', 96],
+  ['/assistant', '登录开始对话', 96],
   ['/changelog', '更新日志', 100],
 ] as const
 
@@ -26,7 +26,8 @@ for (const [path, ready, budget] of routes) {
 
     await expect(target).toBeVisible()
 
-    if (path === '/resume' || path === '/') await target.click({ trial: true })
+    if (path === '/resume' || path === '/' || path === '/assistant')
+      await target.click({ trial: true })
 
     const interactive = await page.evaluate(() => Math.round(performance.now()))
 

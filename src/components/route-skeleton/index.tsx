@@ -1,6 +1,7 @@
 import { PageLoading } from '@/components/page-loading'
 import { AuthLayout } from '@/components/layout/auth-layout'
-import { PageHeader } from '@/components/layout/page-layout'
+import { Skeleton } from '@/components/ui/skeleton'
+import { PageHeader, PageTitle } from '@/components/layout/page-layout'
 import {
   FormSkeleton,
   LoadingRegion,
@@ -101,12 +102,31 @@ export function RouteSkeleton({
   if (authPage) {
     return (
       <AuthLayout>
-        <PageHeader title={authPage.title} />
+        {path === '/reset-password' ? (
+          <PageHeader title={authPage.title} />
+        ) : (
+          <div className='text-center'>
+            <div className='mx-auto flex h-28 items-center justify-center [@media(max-height:740px)]:h-20 [@media(max-height:580px)]:h-14'>
+              <Skeleton className='h-4/5 aspect-[1.35] rounded-xl' />
+            </div>
+            <PageTitle className='mt-3'>{authPage.title}</PageTitle>
+          </div>
+        )}
         <FormSkeleton
           label={label}
           rows={authPage.rows}
-          className='px-0 pt-(--page-section-gap)'
+          className={
+            path === '/reset-password'
+              ? 'px-0 pt-(--page-section-gap)'
+              : 'px-0 pt-6 pb-0 [&_.h-9]:h-11'
+          }
         />
+        {path !== '/reset-password' && (
+          <>
+            <Skeleton className='mt-6 h-11 w-full' />
+            <Skeleton className='mx-auto mt-5 h-5 w-32' />
+          </>
+        )}
       </AuthLayout>
     )
   }

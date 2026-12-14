@@ -14,16 +14,10 @@ export interface ResumeToolContext {
   atsConfig: AtsEvaluationResult | null
 }
 
-export interface ResumeToolSummary {
-  title: string
-  jobIntent: string
-  evidenceCount: number
-}
-
 export interface AdvancedToolDefinition {
   key: AdvancedToolKey
   title: string
-  description?: string
+  description: string
 }
 
 export type ToolTone =

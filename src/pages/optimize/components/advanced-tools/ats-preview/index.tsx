@@ -1,160 +1,153 @@
 import type { ResumeToolContext } from '@/features/optimization-tools/types'
-import {
-  Copy,
-  FileText,
-  List,
-  Search,
-  ShieldAlert,
-  ShieldCheck,
-  Type,
-} from 'lucide-react'
-import { useMemo } from 'react'
-import Markdown from 'react-markdown'
-import { toast } from 'sonner'
+import { ArrowDown, ArrowUp, Download, Search } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import escapeRegExp from 'lodash/escapeRegExp'
 import { Button } from '@/components/ui/button'
-import {
-  ToolMetaBadge,
-  ToolPanelBody,
-  ToolPanelCard,
-  ToolPanelHeader,
-  ToolStatCard,
-  ToolStatsGrid,
-} from '../shared/primitives'
+import { Input } from '@/components/ui/input'
+import { Checks } from './checks'
+import { CopyText, Workspace } from '../shared/workspace'
 import { buildAtsPreview } from './utils'
 
-interface AtsPreviewToolProps {
+export default function AtsPreviewTool({
+  resumeContext,
+}: {
   resumeContext: ResumeToolContext
-}
-
-function AtsPreviewTool({ resumeContext }: AtsPreviewToolProps) {
-  const preview = useMemo(
+}) {
+  const { plainText, checks } = useMemo(
     () => buildAtsPreview(resumeContext.resume),
-    [resumeContext],
+    [resumeContext.resume],
   )
 
-  const hasWarnings = preview.warnings.length > 0
-  const RiskIcon = hasWarnings ? ShieldAlert : ShieldCheck
+  const [query, setQuery] = useState('')
+  const [position, setPosition] = useState(0)
+  const activeRef = useRef<HTMLElement>(null)
+  const term = query.trim()
 
-  const handleCopy = async () => {
-    if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
-      toast.error('当前环境不支持复制到剪贴板')
+  const pieces = useMemo(
+    () =>
+      term
+        ? plainText.split(new RegExp('(' + escapeRegExp(term) + ')', 'gi'))
+        : [plainText],
+    [plainText, term],
+  )
 
-      return
-    }
+  const count = (pieces.length - 1) / 2
+  const index = count ? position % count : 0
 
-    await navigator.clipboard.writeText(preview.plainText)
-    toast.success('已复制')
+  useEffect(() => {
+    if (count) activeRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [index, count, term])
+
+  function move(step: number) {
+    if (count) setPosition((index + step + count) % count)
+  }
+
+  function download() {
+    const url = URL.createObjectURL(
+      new Blob([plainText], { type: 'text/plain;charset=utf-8' }),
+    )
+
+    const link = document.createElement('a')
+
+    link.download = '简历纯文本.txt'
+    link.href = url
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
   return (
-    <div className='space-y-8'>
-      <ToolPanelCard>
-        <ToolPanelHeader
-          title='ATS 纯文本预览'
-          icon={FileText}
-          badge={
-            <ToolMetaBadge tone={hasWarnings ? 'warning' : 'success'}>
-              {hasWarnings
-                ? `${preview.warnings.length} 个风险提醒`
-                : '结构稳定'}
-            </ToolMetaBadge>
-          }
-        />
-        <ToolPanelBody>
-          <ToolStatsGrid>
-            <ToolStatCard
-              label='有效能力证据'
-              value={preview.stats.evidenceCount}
-              hint='工作、项目等经历中的有效内容'
-              icon={FileText}
-              tone='info'
-              badge={<ToolMetaBadge tone='info'>结构信息</ToolMetaBadge>}
-            />
-            <ToolStatCard
-              label='文本行数'
-              value={preview.stats.lineCount}
-              icon={List}
-              tone='primary'
-              badge={<ToolMetaBadge tone='primary'>阅读长度</ToolMetaBadge>}
-            />
-            <ToolStatCard
-              label='字符数'
-              value={preview.stats.characterCount}
-              hint='不含空白的文本长度'
-              icon={Type}
-              tone='default'
-              badge={<ToolMetaBadge tone='default'>文本体量</ToolMetaBadge>}
-            />
-            <ToolStatCard
-              label='关键词数'
-              value={preview.stats.keywordCount}
-              icon={Search}
-              tone='success'
-              badge={<ToolMetaBadge tone='success'>检索线索</ToolMetaBadge>}
-            />
-          </ToolStatsGrid>
-        </ToolPanelBody>
-      </ToolPanelCard>
-
-      <div className='grid min-w-0 gap-6 lg:grid-cols-[0.96fr_1.44fr] lg:gap-8'>
-        <ToolPanelCard>
-          <ToolPanelHeader
-            title='ATS 风险提醒'
-            icon={RiskIcon}
-            badge={
-              <ToolMetaBadge tone={hasWarnings ? 'warning' : 'success'}>
-                {hasWarnings
-                  ? `${preview.warnings.length} 项待关注`
-                  : '暂无明显风险'}
-              </ToolMetaBadge>
-            }
-          />
-          <ToolPanelBody>
-            <div className='space-y-3'>
-              {hasWarnings ? (
-                preview.warnings.map((warning) => (
-                  <div
-                    key={warning}
-                    className='flex items-start gap-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-3 text-sm leading-6 text-amber-800 dark:text-amber-200'
-                  >
-                    <ShieldAlert className='mt-0.5 size-4 shrink-0' />
-                    <span>{warning}</span>
-                  </div>
-                ))
-              ) : (
-                <div className='flex items-start gap-3 rounded-xl border border-green-500/20 bg-green-500/10 p-3 text-sm leading-6 text-green-700 dark:text-green-300'>
-                  <ShieldCheck className='mt-0.5 size-4 shrink-0' />
-                  <span>当前没有检测到明显的 ATS 结构风险。</span>
-                </div>
-              )}
-            </div>
-          </ToolPanelBody>
-        </ToolPanelCard>
-
-        <ToolPanelCard>
-          <ToolPanelHeader
-            title='纯文本预览'
-            icon={FileText}
-            badge={<ToolMetaBadge tone='primary'>ATS 解析视角</ToolMetaBadge>}
-          />
-          <ToolPanelBody className='space-y-4'>
-            <div className='flex flex-wrap gap-2'>
-              <ToolMetaBadge tone='info'>{`${preview.stats.evidenceCount} 条有效证据`}</ToolMetaBadge>
-              <ToolMetaBadge tone='success'>{`${preview.stats.keywordCount} 个关键词`}</ToolMetaBadge>
-              <ToolMetaBadge tone='default'>{`${preview.stats.lineCount} 行文本`}</ToolMetaBadge>
-              <Button size='xs' onClick={handleCopy}>
-                <Copy />
-                复制纯文本
-              </Button>
-            </div>
-            <div className='overflow-x-auto rounded-xl border border-border/60 bg-muted/20 p-4 text-[13px] leading-6 text-foreground [&_blockquote]:mb-3 [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_code]:rounded [&_code]:bg-background/80 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_h1]:mb-2 [&_h1]:text-sm [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-sm [&_h2]:font-semibold [&_h3]:mb-1 [&_h3]:text-sm [&_h3]:font-medium [&_li]:mb-1 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-2 [&_p:last-child]:mb-0 [&_pre]:mb-3 [&_pre]:overflow-auto [&_pre]:rounded-lg [&_pre]:bg-background/80 [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_strong]:font-semibold [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-5'>
-              <Markdown>{preview.plainText || '暂无可预览内容'}</Markdown>
-            </div>
-          </ToolPanelBody>
-        </ToolPanelCard>
+    <Workspace side={<Checks checks={checks} id={resumeContext.resumeId} />}>
+      <div className='flex flex-wrap items-center justify-between gap-3'>
+        <h3 className='text-lg font-semibold'>简历纯文本</h3>
+        <div className='flex gap-2'>
+          <CopyText text={plainText} label='复制全文' />
+          <Button size='sm' disabled={!plainText} onClick={download}>
+            <Download />
+            下载 TXT
+          </Button>
+        </div>
       </div>
-    </div>
+      {plainText ? (
+        <div className='space-y-4'>
+          <div className='sticky top-0 z-10 flex items-center gap-1 bg-popover py-2 md:-top-6'>
+            <div className='relative min-w-0 flex-1'>
+              <Search
+                aria-hidden
+                className='absolute top-2.5 left-3 size-4 text-muted-foreground'
+              />
+              <Input
+                value={query}
+                type='search'
+                aria-label='查找简历文字'
+                className='pr-2 pl-9'
+                placeholder='查找关键词'
+                onChange={(e) => {
+                  setQuery(e.target.value)
+                  setPosition(0)
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing)
+                    move(e.shiftKey ? -1 : 1)
+                }}
+              />
+            </div>
+            {term && (
+              <span
+                role='status'
+                className='px-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums'
+              >
+                {count ? `${index + 1} / ${count}` : '未找到'}
+              </span>
+            )}
+            <Button
+              variant='ghost'
+              size='icon-sm'
+              aria-label='上一处'
+              disabled={count < 2}
+              onClick={() => move(-1)}
+            >
+              <ArrowUp />
+            </Button>
+            <Button
+              variant='ghost'
+              size='icon-sm'
+              aria-label='下一处'
+              disabled={count < 2}
+              onClick={() => move(1)}
+            >
+              <ArrowDown />
+            </Button>
+          </div>
+          <pre
+            aria-label='简历文本'
+            className='font-sans text-sm leading-7 whitespace-pre-wrap wrap-anywhere select-text'
+          >
+            {pieces.map((piece, i) => {
+              if (i % 2 === 0) return piece
+
+              const matchPosition = (i - 1) / 2
+              const current = matchPosition === index
+
+              return (
+                <mark
+                  key={matchPosition}
+                  ref={current ? activeRef : undefined}
+                  aria-current={current}
+                  className={
+                    current
+                      ? 'scroll-mt-16 rounded-sm bg-orange-300 text-black'
+                      : 'rounded-sm bg-yellow-200 text-black'
+                  }
+                >
+                  {piece}
+                </mark>
+              )
+            })}
+          </pre>
+        </div>
+      ) : (
+        <p className='text-muted-foreground'>暂无可预览的文字</p>
+      )}
+    </Workspace>
   )
 }
-
-export default AtsPreviewTool

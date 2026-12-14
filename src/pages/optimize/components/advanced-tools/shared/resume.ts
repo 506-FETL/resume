@@ -1,5 +1,6 @@
 import type { ResumeSchema } from '@/lib/schema'
 import { isMeaningfulAtsValue } from '@/lib/ats/assessment-input/fields'
+import { resumeHtmlToText } from '@/lib/resume-import/text'
 import { SECTION_LABEL_MAP } from './const'
 import {
   isStructurallyEmpty,
@@ -9,44 +10,91 @@ import {
   normalizeMultilineText,
 } from './text'
 
-interface ResumeSection {
+export interface WritingSample {
+  key: string
+  label: string
+  detail: string
+  text: string
+}
+
+export interface ResumeSection {
   key: keyof ResumeSchema
   label: string
   lines: string[]
+  samples?: WritingSample[]
+}
+
+function richText(value: string) {
+  return normalizeMultilineText(resumeHtmlToText(value))
 }
 
 function buildExperienceBlock(
-  title: string,
+  key: keyof ResumeSchema,
   entries: Array<{
+    entryId: string
     heading: string
     subheading: string[]
     duration: string[]
     description: string
   }>,
 ) {
+  const label = SECTION_LABEL_MAP[key]
+  const samples: WritingSample[] = []
+
   const lines = entries.flatMap((entry, index) => {
     const metaParts = [...entry.subheading, ...entry.duration.filter(Boolean)]
     const metaLine = metaParts.filter(Boolean).join(' | ')
 
-    const descriptionLines = normalizeMultilineText(entry.description)
-      .split('\n')
+    const text = richText(entry.description)
+    const descriptionLines = text.split('\n').filter(Boolean)
+
+    const heading = normalizeInlineText(entry.heading)
+
+    const title =
+      heading || entry.subheading.find(Boolean) || '第 ' + (index + 1) + ' 条'
+
+    const detail = [
+      ...entry.subheading.filter((part) => part && part !== title),
+      entry.duration.filter(Boolean).join(' – '),
+    ]
       .filter(Boolean)
-      .map((line) => `- ${line}`)
+      .join(' · ')
+
+    if (text)
+      samples.push({
+        key: key + ':' + entry.entryId,
+        label: label + ' · ' + title,
+        detail,
+        text,
+      })
 
     return [
-      `${index + 1}. ${normalizeInlineText(entry.heading) || '未命名条目'}`,
+      heading ? `${index + 1}. ${heading}` : '',
       metaLine ? `   ${metaLine}` : '',
-      ...descriptionLines.map((line) => `   ${line}`),
+      ...descriptionLines.map((line) => `   - ${line}`),
     ].filter(Boolean)
   })
 
-  return {
-    label: title,
-    lines,
-  }
+  return { key, label, lines, samples }
 }
 
-export function getResumeSections(resume: ResumeSchema): ResumeSection[] {
+const sectionsByResume = new WeakMap<ResumeSchema, ResumeSection[]>()
+
+export function getResumeSections(resume: ResumeSchema) {
+  const cached = sectionsByResume.get(resume)
+
+  if (cached) return cached
+
+  const sections = readSections(resume).filter(
+    (section) => section.lines.length,
+  )
+
+  sectionsByResume.set(resume, sections)
+
+  return sections
+}
+
+function readSections(resume: ResumeSchema): ResumeSection[] {
   const candidateName = normalizeInlineText(resume.basics.name)
 
   const basicsLines = [
@@ -55,11 +103,18 @@ export function getResumeSections(resume: ResumeSchema): ResumeSection[] {
       candidateName.toLowerCase() === 'granular resume' ? '' : candidateName,
     ],
     ['电话', normalizeInlineText(resume.basics.phone)],
-    ['邮箱', normalizeInlineText(resume.basics.email).toLowerCase()],
+    ['邮箱', normalizeInlineText(resume.basics.email)],
     [
       '工作年限',
       resume.basics.workYears === '不填' ? '' : resume.basics.workYears,
     ],
+    ['性别', resume.basics.gender === '不填' ? '' : resume.basics.gender],
+    [
+      '婚姻状况',
+      resume.basics.maritalStatus === '不填' ? '' : resume.basics.maritalStatus,
+    ],
+    ['身高', resume.basics.heightCm ? resume.basics.heightCm + ' cm' : ''],
+    ['体重', resume.basics.weightKg ? resume.basics.weightKg + ' kg' : ''],
     ['出生年月', normalizeDateToken(resume.basics.birthMonth)],
     ['籍贯', resume.basics.nativePlace],
     ['民族', resume.basics.nation],
@@ -106,45 +161,47 @@ export function getResumeSections(resume: ResumeSchema): ResumeSection[] {
     .filter(([, value]) => !isStructurallyEmpty(value))
     .map(([label, value]) => `${label}：${value}`)
 
-  const educationLines = resume.edu_background.items
-    .filter((item) =>
-      [
-        item.schoolName,
-        item.professional,
-        item.degree,
-        item.duration,
-        item.eduInfo,
-      ].some(isMeaningfulAtsValue),
-    )
-    .flatMap((item, index) => {
-      const meta = [
-        normalizeInlineText(item.professional),
-        item.degree === '不填' ? '' : item.degree,
-        ...normalizeDateRange(item.duration).filter(Boolean),
-      ].filter(Boolean)
-
-      return [
-        `${index + 1}. ${normalizeInlineText(item.schoolName) || '未填写学校'}`,
-        meta.length > 0 ? `   ${meta.join(' | ')}` : '',
-        ...normalizeMultilineText(item.eduInfo)
-          .split('\n')
-          .filter(Boolean)
-          .map((line) => `   - ${line}`),
-      ].filter(Boolean)
-    })
-
-  const workBlock = buildExperienceBlock(
-    '工作经历',
-    resume.work_experience.items
-      .filter((item) =>
-        [
-          item.companyName,
-          item.position,
-          item.workDuration,
-          item.workInfo,
-        ].some(isMeaningfulAtsValue),
+  const educationBlock = buildExperienceBlock(
+    'edu_background',
+    resume.edu_background.items
+      .filter(
+        (item) =>
+          !item.hidden &&
+          [
+            item.schoolName,
+            item.professional,
+            item.degree,
+            item.duration,
+            item.eduInfo,
+          ].some(isMeaningfulAtsValue),
       )
       .map((item) => ({
+        entryId: item.entryId,
+        heading: item.schoolName,
+        subheading: [
+          normalizeInlineText(item.professional),
+          item.degree === '不填' ? '' : item.degree,
+        ],
+        duration: normalizeDateRange(item.duration),
+        description: item.eduInfo,
+      })),
+  )
+
+  const workBlock = buildExperienceBlock(
+    'work_experience',
+    resume.work_experience.items
+      .filter(
+        (item) =>
+          !item.hidden &&
+          [
+            item.companyName,
+            item.position,
+            item.workDuration,
+            item.workInfo,
+          ].some(isMeaningfulAtsValue),
+      )
+      .map((item) => ({
+        entryId: item.entryId,
         heading: item.companyName,
         subheading: [item.position],
         duration: normalizeDateRange(item.workDuration),
@@ -153,17 +210,20 @@ export function getResumeSections(resume: ResumeSchema): ResumeSection[] {
   )
 
   const internshipBlock = buildExperienceBlock(
-    '实习经历',
+    'internship_experience',
     resume.internship_experience.items
-      .filter((item) =>
-        [
-          item.companyName,
-          item.position,
-          item.internshipDuration,
-          item.internshipInfo,
-        ].some(isMeaningfulAtsValue),
+      .filter(
+        (item) =>
+          !item.hidden &&
+          [
+            item.companyName,
+            item.position,
+            item.internshipDuration,
+            item.internshipInfo,
+          ].some(isMeaningfulAtsValue),
       )
       .map((item) => ({
+        entryId: item.entryId,
         heading: item.companyName,
         subheading: [item.position],
         duration: normalizeDateRange(item.internshipDuration),
@@ -172,14 +232,17 @@ export function getResumeSections(resume: ResumeSchema): ResumeSection[] {
   )
 
   const campusBlock = buildExperienceBlock(
-    '校园经历',
+    'campus_experience',
     resume.campus_experience.items
-      .filter((item) =>
-        [item.experienceName, item.role, item.duration, item.campusInfo].some(
-          isMeaningfulAtsValue,
-        ),
+      .filter(
+        (item) =>
+          !item.hidden &&
+          [item.experienceName, item.role, item.duration, item.campusInfo].some(
+            isMeaningfulAtsValue,
+          ),
       )
       .map((item) => ({
+        entryId: item.entryId,
         heading: item.experienceName,
         subheading: [item.role],
         duration: normalizeDateRange(item.duration),
@@ -188,17 +251,20 @@ export function getResumeSections(resume: ResumeSchema): ResumeSection[] {
   )
 
   const projectBlock = buildExperienceBlock(
-    '项目经历',
+    'project_experience',
     resume.project_experience.items
-      .filter((item) =>
-        [
-          item.projectName,
-          item.participantRole,
-          item.projectDuration,
-          item.projectInfo,
-        ].some(isMeaningfulAtsValue),
+      .filter(
+        (item) =>
+          !item.hidden &&
+          [
+            item.projectName,
+            item.participantRole,
+            item.projectDuration,
+            item.projectInfo,
+          ].some(isMeaningfulAtsValue),
       )
       .map((item) => ({
+        entryId: item.entryId,
         heading: item.projectName,
         subheading: [item.participantRole],
         duration: normalizeDateRange(item.projectDuration),
@@ -207,29 +273,29 @@ export function getResumeSections(resume: ResumeSchema): ResumeSection[] {
   )
 
   const skillLines = [
-    normalizeMultilineText(resume.skill_specialty.description),
+    richText(resume.skill_specialty.description),
     ...resume.skill_specialty.skills
-      .filter((skill) => normalizeInlineText(skill.label))
+      .filter((skill) => !skill.hidden && normalizeInlineText(skill.label))
       .map((skill) => `${skill.label} (${skill.proficiencyLevel})`),
   ].filter(Boolean)
 
   const certificateLines = [
-    normalizeMultilineText(resume.honors_certificates.description),
+    richText(resume.honors_certificates.description),
     ...resume.honors_certificates.certificates
+      .filter((item) => !item.hidden)
       .map((item) => normalizeInlineText(item.name))
       .filter(Boolean)
       .map((name) => `- ${name}`),
   ].filter(Boolean)
 
-  const selfEvaluationLines = normalizeMultilineText(
-    resume.self_evaluation.content,
-  )
+  const selfEvaluationLines = richText(resume.self_evaluation.content)
     .split('\n')
     .filter(Boolean)
 
   const hobbyLines = [
-    normalizeMultilineText(resume.hobbies.description),
+    richText(resume.hobbies.description),
     ...resume.hobbies.hobbies
+      .filter((item) => !item.hidden)
       .map((item) => normalizeInlineText(item.name))
       .filter(Boolean)
       .map((name) => `- ${name}`),
@@ -251,31 +317,11 @@ export function getResumeSections(resume: ResumeSchema): ResumeSection[] {
       label: SECTION_LABEL_MAP.application_info,
       lines: applicationInfoLines,
     },
-    {
-      key: 'edu_background' as const,
-      label: SECTION_LABEL_MAP.edu_background,
-      lines: educationLines,
-    },
-    {
-      key: 'work_experience' as const,
-      label: workBlock.label,
-      lines: workBlock.lines,
-    },
-    {
-      key: 'internship_experience' as const,
-      label: internshipBlock.label,
-      lines: internshipBlock.lines,
-    },
-    {
-      key: 'campus_experience' as const,
-      label: campusBlock.label,
-      lines: campusBlock.lines,
-    },
-    {
-      key: 'project_experience' as const,
-      label: projectBlock.label,
-      lines: projectBlock.lines,
-    },
+    educationBlock,
+    workBlock,
+    internshipBlock,
+    campusBlock,
+    projectBlock,
     {
       key: 'skill_specialty' as const,
       label: SECTION_LABEL_MAP.skill_specialty,

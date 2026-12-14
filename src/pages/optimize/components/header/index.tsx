@@ -1,6 +1,7 @@
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useCallback, useEffect, useState } from 'react'
-import { PageHeader } from '@/components/layout/page-layout'
+import { WorkspaceIntro } from '@/components/workspace-intro'
+import { PageTitle } from '@/components/layout/page-layout'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
 import useAtsStore from '../../store'
@@ -62,35 +63,36 @@ function Header() {
   }, [])
 
   return (
-    <div className='min-w-0 max-sm:[&>header]:flex-col'>
-      <div
-        className={
-          selected ? 'flex flex-wrap items-center justify-between gap-3' : ''
-        }
-      >
-        <PageHeader title='简历优化' />
-        <div
-          className={
-            selected
-              ? 'flex max-w-full flex-wrap items-center gap-2'
-              : 'flex min-h-[45vh] flex-col items-center justify-center gap-6'
-          }
-        >
-          {!selected && (
-            <h2 className='text-lg font-medium'>想检查哪份简历？</h2>
-          )}
-          <ResumeManager />
-          {selected && (
-            <AnalysisActions
-              hasAnalysis={hasAnalysis}
-              hasReport={hasReport}
-              isProcessing={isProcessing}
-              onViewAnalysis={handleViewAnalysis}
-              onStartAnalysis={handleStartAnalysis}
-            />
-          )}
+    <div className='min-w-0'>
+      <header className='flex flex-wrap items-center gap-x-4 gap-y-3'>
+        <PageTitle>简历优化</PageTitle>
+        {selected && (
+          <>
+            <div className='order-3 w-full min-w-0 sm:order-none sm:w-fit sm:max-w-[45%] sm:border-l sm:pl-5'>
+              <ResumeManager />
+            </div>
+            <div className='ml-auto flex flex-wrap items-center justify-end gap-2'>
+              <AnalysisActions
+                hasAnalysis={hasAnalysis}
+                hasReport={hasReport}
+                isProcessing={isProcessing}
+                onViewAnalysis={handleViewAnalysis}
+                onStartAnalysis={handleStartAnalysis}
+              />
+            </div>
+          </>
+        )}
+      </header>
+      {!selected && !loading && (
+        <div className='grid min-h-[60vh] items-center'>
+          <WorkspaceIntro
+            illustration='optimize'
+            title={<h2 className='text-xl font-semibold'>想检查哪份简历？</h2>}
+          >
+            <ResumeManager />
+          </WorkspaceIntro>
         </div>
-      </div>
+      )}
       <AnimatedContent
         animationKey={
           isProcessing
@@ -106,11 +108,15 @@ function Header() {
         {isProcessing ? (
           <p
             role='status'
-            className='mt-4 rounded-lg bg-muted px-4 py-3 text-sm'
+            className={
+              hasAnalysis
+                ? 'sr-only'
+                : 'mt-4 rounded-lg bg-muted px-4 py-3 text-sm'
+            }
           >
             {hasAnalysis
-              ? '正在检测这份简历，可在“查看分析”中查看进度。'
-              : '另一份简历正在检测，完成后可以开始新的检测。'}
+              ? '正在检测这份简历。'
+              : '请等另一份简历检测完成后再试。'}
           </p>
         ) : loadError || analysisError ? (
           <div

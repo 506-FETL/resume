@@ -53,9 +53,7 @@ test('游客从展示首页进入工作台和简历库，访问求职跟进后�
   await page.getByRole('link', { name: '求职跟进' }).click()
   await expect(page).toHaveURL('/tracker')
 
-  await expect(
-    page.getByRole('heading', { name: '登录后管理求职进展' }),
-  ).toBeVisible()
+  await expect(page.getByRole('heading', { name: '求职跟进' })).toBeVisible()
 
   await page.goBack()
   await expect(page).toHaveURL('/resume')
@@ -70,11 +68,52 @@ test('游客直达带岗位的历史版本，登录入口保留完整目标地�
   const destination = `/history?jobId=${jobId}`
 
   await page.goto(destination)
-  await page.getByRole('link', { name: '去登录' }).click()
+  await page.getByRole('link', { name: '登录查看版本' }).click()
 
   await expect(page).toHaveURL(
     `/login?redirect=${encodeURIComponent(destination)}`,
   )
+
+  expect(requests).toEqual([])
+})
+
+test('六个账户页面向访客说明用途，登录后保留原路径、参数和锚点', async ({
+  page,
+}) => {
+  const requests = watchGuestRequests(page)
+
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+
+  for (const [path, title, action] of [
+    ['experience', '职业档案', '登录整理档案'],
+    ['share', '分享管理', '登录管理链接'],
+    ['tracker', '求职跟进', '登录查看进度'],
+    ['history', '历史版本', '登录查看版本'],
+    ['optimize', '简历优化', '登录检查简历'],
+    ['assistant', 'AI 助手', '登录开始对话'],
+  ] as const) {
+    const target = `/${path}?from=workspace#detail`
+
+    await page.goto(target)
+
+    await expect(
+      page.getByRole('heading', { name: title, level: 1 }),
+    ).toBeVisible()
+
+    const link = page.getByRole('link', { name: action })
+
+    await expect(link).toBeInViewport()
+
+    await expect(link).toHaveAttribute(
+      'href',
+      `/login?redirect=${encodeURIComponent(target)}`,
+    )
+
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(320)
+  }
 
   expect(requests).toEqual([])
 })

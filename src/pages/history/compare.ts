@@ -1,13 +1,15 @@
 import type { ResumeSnapshot } from '@/lib/supabase/resume/history'
-import type { DiffLine } from '@/components/diff/compute-line-diff'
-import { computeLineDiff } from '@/components/diff/compute-line-diff'
+import { resumeHtmlToText } from '@/lib/resume-import/text'
 import { FIELD_LABEL_MAP, SECTION_LABEL_MAP } from './const'
 import { getOrderedSections } from './utils'
 
 export interface FieldDiff {
   key: string
   label: string
-  lines: DiffLine[]
+  before: string
+  after: string
+  kind: 'added' | 'removed' | 'modified'
+  photo?: boolean
 }
 
 export interface SectionDiff {
@@ -16,162 +18,236 @@ export interface SectionDiff {
   fields: FieldDiff[]
 }
 
-function fieldLabel(key: string): string {
-  return (
-    FIELD_LABEL_MAP[key] ??
-    key.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2')
-  )
-}
+type Row = Record<string, unknown>
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is Row {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-// 长度为 2、元素均为字符串/空 的数组视为「时间段」（与简历展示逻辑一致）
-function isDateRange(value: unknown): value is [string, string] {
-  return (
-    Array.isArray(value) &&
-    value.length === 2 &&
-    value.every(
-      (item) => typeof item === 'string' || item === null || item === '',
-    )
-  )
-}
+const optionalChoices = new Set([
+  'gender',
+  'workYears',
+  'maritalStatus',
+  'politicalStatus',
+  'degree',
+  'dateEntry',
+])
 
-function isStringArray(value: unknown): value is string[] {
-  return (
-    Array.isArray(value) &&
-    value.length > 0 &&
-    value.every((item) => typeof item === 'string')
-  )
-}
+const richFields = new Set([
+  'content',
+  'description',
+  'eduInfo',
+  'workInfo',
+  'projectInfo',
+  'campusInfo',
+  'internshipInfo',
+])
 
-// 富文本 HTML → 纯文本：块级标签转换行，其余标签去除，便于按行 diff
-function htmlToText(html: string): string {
-  return html
-    .replace(/<\/(p|li|div|h[1-6]|tr)>/gi, '\n')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .join('\n')
-}
-
-function isHtml(value: string): boolean {
-  return /<\/?[a-z][\s\S]*>/i.test(value)
-}
-
-// 把叶子值转成用户可读文本（供逐行 diff 用）
-function valueToText(value: unknown): string {
+function valueToText(key: string, value: unknown): string {
   if (value == null || value === '') return ''
-  if (typeof value === 'string')
-    return isHtml(value) ? htmlToText(value) : value
-  if (typeof value === 'number' || typeof value === 'boolean')
-    return String(value)
-  if (isDateRange(value)) return `${value[0] || '未填'} 至 ${value[1] || '今'}`
-  if (Array.isArray(value))
-    return value.map(valueToText).filter(Boolean).join('、')
+  if (optionalChoices.has(key) && value === '不填') return ''
+  if (value === 0 && ['expectedSalary', 'heightCm', 'weightKg'].includes(key))
+    return ''
+  if (key === 'photo')
+    return isRecord(value) &&
+      typeof value.dataUrl === 'string' &&
+      value.dataUrl.startsWith('data:image/jpeg;base64,')
+      ? value.dataUrl
+      : ''
+  if (typeof value === 'boolean') return value ? '是' : '否'
+  if (typeof value === 'string') {
+    if (key === 'displayType')
+      return value === 'text'
+        ? '文字'
+        : value === 'percentage'
+          ? '百分比'
+          : value
 
-  return JSON.stringify(value)
-}
+    return richFields.has(key)
+      ? resumeHtmlToText(value).replace(/\u00a0/g, ' ')
+      : value.trim()
+  }
+  if (Array.isArray(value)) {
+    if (/duration$/i.test(key) && value.length === 2) {
+      return value.some(Boolean)
+        ? `${value[0] || '未填写'} 至 ${value[1] || '今'}`
+        : ''
+    }
 
-// 只含单个 items 数组的对象 → 直接展开为该数组（跳过「条目」这层标签）
-function unwrapItems(value: unknown): unknown {
-  if (isRecord(value)) {
-    const entries = Object.entries(value)
-
-    if (entries.length === 1 && entries[0][0] === 'items') return entries[0][1]
+    return value.filter(Boolean).join('、')
   }
 
-  return value
+  return String(value)
 }
 
-// 叶子：字符串/数字/布尔/时间段/字符串数组/空值
-function isLeaf(value: unknown): boolean {
-  if (value == null || typeof value !== 'object') return true
-
-  return isDateRange(value) || isStringArray(value)
-}
-
-// 递归比较，产出「叶子字段级」差异；只保留真正有变化的叶子
-function diffValue(
-  before: unknown,
-  after: unknown,
-  path: string[],
+function recordChange(
   out: FieldDiff[],
+  key: string,
+  label: string,
+  before: string,
+  after: string,
+  photo = false,
 ) {
   if (before === after) return
 
-  const b = unwrapItems(before)
-  const a = unwrapItems(after)
-  const shapeSource = a !== undefined && a !== null ? a : b
-
-  // 对象 → 按字段递归
-  if (isRecord(shapeSource) && !isLeaf(shapeSource)) {
-    const bObj = isRecord(b) ? b : {}
-    const aObj = isRecord(a) ? a : {}
-    const keys = [...new Set([...Object.keys(bObj), ...Object.keys(aObj)])]
-
-    for (const key of keys)
-      diffValue(bObj[key], aObj[key], [...path, fieldLabel(key)], out)
-
-    return
-  }
-
-  // 对象数组 → 按「第 N 项」递归
-  if (Array.isArray(shapeSource) && !isLeaf(shapeSource)) {
-    const bArr = Array.isArray(b) ? b : []
-    const aArr = Array.isArray(a) ? a : []
-    const len = Math.max(bArr.length, aArr.length)
-
-    for (let i = 0; i < len; i++)
-      diffValue(bArr[i], aArr[i], [...path, `第 ${i + 1} 项`], out)
-
-    return
-  }
-
-  // 叶子 → 文本比较
-  const beforeText = valueToText(before)
-  const afterText = valueToText(after)
-
-  if (beforeText === afterText) return
-
-  const lines = computeLineDiff(beforeText, afterText)
-
   out.push({
-    key: path.join('/') || 'value',
-    label: path.join(' · ') || '内容',
-    lines,
+    key,
+    label,
+    before,
+    after,
+    kind: !before ? 'added' : !after ? 'removed' : 'modified',
+    photo,
   })
 }
 
-/** 逐 section 递归比较两个快照，只返回内容有变化的叶子字段。 */
+function entryName(item: Row, index: number) {
+  for (const key of [
+    'companyName',
+    'schoolName',
+    'projectName',
+    'experienceName',
+    'name',
+    'label',
+  ]) {
+    const name = item[key]
+
+    if (typeof name === 'string' && name.trim()) return name.trim()
+  }
+
+  return `第 ${index + 1} 项`
+}
+
+// 稳定身份用于匹配，不作为简历内容展示。没有身份的旧快照沿用原来的位置。
+function compareRows(
+  before: Row[],
+  after: Row[],
+  key: string,
+  out: FieldDiff[],
+) {
+  const ids = before.map((item) => item.entryId)
+  const nextIds = after.map((item) => item.entryId)
+  const oldIndex = new Map(ids.map((id, index) => [id, index]))
+
+  const useIds =
+    ids.every(Boolean) &&
+    nextIds.every(Boolean) &&
+    oldIndex.size === ids.length &&
+    new Set(nextIds).size === nextIds.length &&
+    nextIds.some((id) => oldIndex.has(id))
+
+  const matched = new Set<number>()
+  const positions: number[] = []
+  const group = key === 'customFields' ? '自定义字段 · ' : ''
+
+  function compareItem(a: Row | undefined, b: Row | undefined, index: number) {
+    const name = entryName(b ?? a!, index)
+
+    compareObject(
+      a ?? {},
+      b ?? {},
+      out,
+      `${key}/${b ? 'after' : 'before'}/${index}`,
+      group + name,
+    )
+  }
+
+  after.forEach((item, index) => {
+    const old = useIds ? oldIndex.get(item.entryId) : index
+
+    if (old !== undefined && before[old]) {
+      matched.add(old)
+      positions.push(old)
+    }
+
+    compareItem(old === undefined ? undefined : before[old], item, index)
+  })
+
+  before.forEach((item, index) => {
+    if (!matched.has(index)) compareItem(item, undefined, index)
+  })
+
+  if (positions.some((old, i) => i > 0 && old < positions[i - 1])) {
+    const order = (rows: Row[]) => rows.map(entryName).join(' → ')
+
+    recordChange(
+      out,
+      key + '/order',
+      group + '条目顺序',
+      order(before),
+      order(after),
+    )
+  }
+}
+
+function compareObject(
+  before: Row,
+  after: Row,
+  out: FieldDiff[],
+  prefix = '',
+  context = '',
+) {
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)])
+
+  for (const key of keys) {
+    if (key === 'entryId') continue
+
+    const a = before[key]
+    const b = after[key]
+
+    if (a === b) continue
+
+    const left = Array.isArray(a) ? a : []
+    const right = Array.isArray(b) ? b : []
+
+    if (left.some(isRecord) || right.some(isRecord)) {
+      compareRows(left.filter(isRecord), right.filter(isRecord), key, out)
+      continue
+    }
+
+    const field =
+      key === 'name' && context ? '名称' : (FIELD_LABEL_MAP[key] ?? key)
+
+    const label = context ? `${context} · ${field}` : field
+    const id = `${prefix}/${key}`
+
+    if (key === 'hidden') {
+      if (
+        prefix &&
+        (Object.keys(before).length === 0 || Object.keys(after).length === 0)
+      )
+        continue
+      if (Boolean(a) !== Boolean(b))
+        recordChange(out, id, label, a ? '隐藏' : '显示', b ? '隐藏' : '显示')
+
+      continue
+    }
+
+    recordChange(
+      out,
+      id,
+      label,
+      valueToText(key, a),
+      valueToText(key, b),
+      key === 'photo',
+    )
+  }
+}
+
 export function diffSnapshots(
   before: ResumeSnapshot,
   after: ResumeSnapshot,
 ): SectionDiff[] {
-  const order = getOrderedSections(after)
-
-  const extra = getOrderedSections(before).filter(
-    (section) => !order.includes(section),
-  )
-
-  const sections = [...order, ...extra]
-
-  const beforeRecord = before as unknown as Record<string, unknown>
-  const afterRecord = after as unknown as Record<string, unknown>
+  const sections = new Set([
+    ...getOrderedSections(after),
+    ...getOrderedSections(before),
+  ])
 
   const result: SectionDiff[] = []
 
   for (const section of sections) {
     const fields: FieldDiff[] = []
 
-    diffValue(beforeRecord[section], afterRecord[section], [], fields)
+    compareObject(before[section] ?? {}, after[section] ?? {}, fields)
 
     if (fields.length > 0)
       result.push({
@@ -184,7 +260,6 @@ export function diffSnapshots(
   return result
 }
 
-/** 有变化的字段总数（用于顶部「共 N 处改动」）。 */
 export function totalChangedFields(diffs: SectionDiff[]): number {
   return diffs.reduce((sum, section) => sum + section.fields.length, 0)
 }

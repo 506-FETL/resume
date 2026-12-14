@@ -1,120 +1,121 @@
-import type { PropsWithChildren, ReactNode } from 'react'
-import { X } from 'lucide-react'
+import type { PropsWithChildren } from 'react'
+import type { AdvancedToolKey } from '@/features/optimization-tools/types'
+import { RefreshCw, X } from 'lucide-react'
+import ToolMeta from './tool-meta'
 import { Button } from '@/components/ui/button'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+  ResponsiveDialog,
+  ResponsiveDialogTitle,
+  ResponsiveDialogDescription,
+} from '@/components/ui/responsive-dialog'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerHeader,
-  DrawerTitle,
-} from '@/components/ui/drawer'
+  TOOL_DEFINITIONS,
+  getToolDefinition,
+} from '@/features/optimization-tools/config'
 import { useIsMobile } from '@/hooks/use-mobile'
 
-interface AdvancedToolsModalProps extends PropsWithChildren {
-  description?: string
-  footer?: ReactNode
-  meta?: ReactNode
+interface ModalProps extends PropsWithChildren {
+  activeTool: AdvancedToolKey
+  onSelect: (key: AdvancedToolKey) => void
   onOpenChange: (open: boolean) => void
   open: boolean
-  title: string
-}
-
-function ModalBody({ children }: PropsWithChildren) {
-  return (
-    <div className='min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-4 md:px-6 md:py-5'>
-      {children}
-    </div>
-  )
+  opener: HTMLElement | null
+  offline: boolean
+  name?: string
+  refreshing: boolean
+  onRefresh: () => void
 }
 
 export function AdvancedToolsModal({
   children,
-  description,
-  footer,
-  meta,
+  activeTool,
+  onSelect,
   onOpenChange,
   open,
-  title,
-}: AdvancedToolsModalProps) {
-  const isMobile = useIsMobile()
-
-  if (isMobile) {
-    return (
-      <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
-        <DrawerContent overlayClassName='supports-backdrop-filter:backdrop-blur-none'>
-          <DrawerHeader className='border-b border-border/60 pb-4 text-left'>
-            <div className='min-w-0'>
-              <div className='min-w-0 space-y-1'>
-                <DrawerTitle>{title}</DrawerTitle>
-                <DrawerDescription
-                  className={
-                    description
-                      ? 'wrap-break-word text-left leading-5'
-                      : 'sr-only'
-                  }
-                >
-                  {description || '查看当前简历的分析结果。'}
-                </DrawerDescription>
-              </div>
-            </div>
-            {meta && (
-              <div className='flex flex-wrap gap-2 pt-2 text-left'>{meta}</div>
-            )}
-          </DrawerHeader>
-
-          <ModalBody>{children}</ModalBody>
-          {footer}
-        </DrawerContent>
-      </Drawer>
-    )
-  }
+  opener,
+  offline,
+  name,
+  refreshing,
+  onRefresh,
+}: ModalProps) {
+  const mobile = useIsMobile()
+  const selected = getToolDefinition(activeTool)
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className='h-[80vh] w-[60vw] gap-0 rounded-none bg-transparent p-0 ring-0 sm:max-w-[min(90rem,calc(100vw-4rem))]'
-        showCloseButton={false}
-      >
-        <div className='flex h-full min-h-0 w-full flex-col overflow-hidden rounded-xl bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10'>
-          <DialogHeader className='shrink-0 border-b border-border/60 p-5 text-left md:px-6'>
-            <div className='flex min-w-0 items-start justify-between gap-4'>
-              <div className='min-w-0 space-y-1.5'>
-                <DialogTitle>{title}</DialogTitle>
-                <DialogDescription
-                  className={
-                    description
-                      ? 'wrap-break-word text-left leading-6'
-                      : 'sr-only'
-                  }
-                >
-                  {description || '查看当前简历的分析结果。'}
-                </DialogDescription>
-              </div>
-              <Button
-                variant='ghost'
-                size='icon-sm'
-                onClick={() => onOpenChange(false)}
-                aria-label='关闭'
-              >
-                <X className='size-4' />
-              </Button>
-            </div>
-            {meta && (
-              <div className='flex flex-wrap gap-2 pt-1 text-left'>{meta}</div>
-            )}
-          </DialogHeader>
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      returnFocusTo={opener}
+      contentClassName={
+        mobile
+          ? 'data-[swipe-axis=y]:[--drawer-content-height:94dvh] data-[swipe-axis=y]:[--drawer-content-max-height:94dvh]'
+          : 'h-[min(84dvh,50rem)] gap-0 rounded-2xl sm:max-w-[min(68rem,calc(100vw-3rem))]'
+      }
+    >
+      <header className='flex min-w-0 shrink-0 items-center gap-2 px-4 pt-2 pb-1 md:h-16 md:px-6 md:py-0 md:pr-16'>
+        <ResponsiveDialogTitle className='shrink-0 text-base font-semibold'>
+          简历工具<span className='sr-only'> · {selected?.title}</span>
+        </ResponsiveDialogTitle>
+        <ResponsiveDialogDescription className='sr-only'>
+          {selected?.description}
+        </ResponsiveDialogDescription>
+        <ToolMeta name={name} offline={offline} />
+        <Button
+          variant='ghost'
+          size='icon-sm'
+          aria-label='刷新简历'
+          title='刷新简历'
+          disabled={refreshing}
+          aria-busy={refreshing}
+          onClick={onRefresh}
+        >
+          <RefreshCw />
+        </Button>
+        {mobile && (
+          <Button
+            size='icon-sm'
+            variant='ghost'
+            aria-label='关闭'
+            onClick={() => onOpenChange(false)}
+          >
+            <X />
+          </Button>
+        )}
+      </header>
+      <Tabs
+        className='min-h-0 flex-1 gap-0'
+        value={activeTool}
+        onValueChange={(value) => {
+          const next = TOOL_DEFINITIONS.find((tool) => tool.key === value)
 
-          <ModalBody>{children}</ModalBody>
-          {footer}
+          if (next) onSelect(next.key)
+        }}
+      >
+        <div className='shrink-0 border-b px-2 md:px-5'>
+          <TabsList
+            variant='line'
+            aria-label='简历工具'
+            className='grid w-full grid-cols-4 gap-0 px-0 group-data-[orientation=horizontal]/tabs:h-11 md:flex md:w-fit md:gap-5'
+          >
+            {TOOL_DEFINITIONS.map((tool) => (
+              <TabsTrigger
+                key={tool.key}
+                value={tool.key}
+                className='px-0 text-xs min-[370px]:text-[13px] md:flex-none md:px-2 md:text-sm'
+              >
+                <tool.icon
+                  aria-hidden
+                  className='hidden md:block'
+                  strokeWidth={1.7}
+                />
+                {mobile ? tool.shortTitle : tool.title}
+              </TabsTrigger>
+            ))}
+          </TabsList>
         </div>
-      </DialogContent>
-    </Dialog>
+        {children}
+      </Tabs>
+    </ResponsiveDialog>
   )
 }

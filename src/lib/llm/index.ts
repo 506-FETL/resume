@@ -316,7 +316,9 @@ export async function runBulletRewrite(
 }
 
 export async function runJobDescriptionStructured(
-  resumeConfig: ResumeSchema,
+  resumeConfig: Partial<
+    Record<Exclude<keyof ResumeSchema, 'basics'>, string[]>
+  >,
   jobDescription: string,
   onUpdate?: (data: StreamUpdate) => void,
   options?: { throttleMs?: number },

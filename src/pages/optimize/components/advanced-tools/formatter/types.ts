@@ -1,29 +1,17 @@
 import type { Severity, Suggestion } from '@/pages/optimize/types'
 
-export interface BatchOptimizationItem {
-  autoApplicableSuggestionCount: number
-  conflictedSuggestionCount: number
-  findingId: string
-  fixSummary: string
-  locationText: string
-  pendingSuggestionCount: number
-  pendingSuggestions: Suggestion[]
-  requiresInputSuggestionCount: number
-  severity: Severity
-  steps: string[]
+export interface ReviewItem {
+  id: string
   title: string
+  severity: Severity
+  field: string
+  reason: string
+  suggestion: Suggestion
+  original: Suggestion
+  stale: boolean
+  ready: boolean
+  conflict: boolean
+  synced: boolean
 }
 
-export interface BatchOptimizationResult {
-  appliedSuggestionIds: string[]
-  autoApplicableIssueCount: number
-  autoApplicableSuggestionCount: number
-  conflictedSuggestionCount: number
-  fixedIssueCount: number
-  items: BatchOptimizationItem[]
-  pendingIssueCount: number
-  pendingSuggestionCount: number
-  requiresInputSuggestionCount: number
-  suggestionsToApply: Suggestion[]
-  totalIssueCount: number
-}
+export type Edits = Record<string, Suggestion>

@@ -1,24 +1,39 @@
 import type { ComponentProps } from 'react'
+import type { AdvancedToolKey } from '@/features/optimization-tools/types'
 import { LoadingRegion } from '@/components/loading-skeleton'
 import { Skeleton } from '@/components/ui/skeleton'
-import { ToolPanelCard, ToolStatsGrid } from './shared/primitives'
 import { createDeferredComponent } from '@/components/deferred-content'
+import { getToolDefinition } from '@/features/optimization-tools/config'
+import { Workspace } from './shared/workspace'
 
-function StatsToolSkeleton({ label }: { label: string }) {
+export function ToolSkeleton({ tool }: { tool: AdvancedToolKey }) {
   return (
-    <LoadingRegion label={`正在加载${label}`}>
-      <ToolPanelCard>
-        <Skeleton className='h-6 w-40' />
-        <ToolStatsGrid>
-          {[1, 2, 3, 4].map((row) => (
-            <div key={row} className='space-y-2'>
-              <Skeleton className='h-4 w-3/5' />
-              <Skeleton className='h-7 w-12' />
-              <Skeleton className='h-3 w-4/5' />
-            </div>
-          ))}
-        </ToolStatsGrid>
-      </ToolPanelCard>
+    <LoadingRegion
+      className='flex min-h-0 flex-1 flex-col'
+      label={'正在加载' + getToolDefinition(tool)?.title}
+    >
+      <Workspace
+        side={
+          <>
+            <Skeleton className='h-5 w-28' />
+            {tool === 'job-description' ? (
+              <Skeleton className='h-48' />
+            ) : (
+              [1, 2, 3].map((i) => <Skeleton key={i} className='h-10' />)
+            )}
+            <Skeleton className='h-9 w-full' />
+          </>
+        }
+      >
+        <Skeleton className='h-6 w-32' />
+        {[1, 2, 3].map((i) => (
+          <div key={i} className='space-y-3'>
+            <Skeleton className='h-4 w-1/3' />
+            <Skeleton className='h-4 w-full' />
+            <Skeleton className='h-4 w-4/5' />
+          </div>
+        ))}
+      </Workspace>
     </LoadingRegion>
   )
 }
@@ -28,7 +43,7 @@ export const AtsPreviewTool = createDeferredComponent<
 >(
   () => import('./ats-preview'),
   'ATS 预览',
-  <StatsToolSkeleton label='ATS 预览' />,
+  <ToolSkeleton tool='ats-preview' />,
   { wrapFallback: false },
 )
 
@@ -36,8 +51,8 @@ export const BenchmarkTool = createDeferredComponent<
   ComponentProps<typeof import('./benchmark').default>
 >(
   () => import('./benchmark'),
-  '行业对标',
-  <StatsToolSkeleton label='行业对标' />,
+  '岗位内容参考',
+  <ToolSkeleton tool='benchmark' />,
   { wrapFallback: false },
 )
 
@@ -45,8 +60,8 @@ export const FormatterTool = createDeferredComponent<
   ComponentProps<typeof import('./formatter').default>
 >(
   () => import('./formatter'),
-  '格式检查',
-  <StatsToolSkeleton label='格式检查' />,
+  '批量应用建议',
+  <ToolSkeleton tool='formatter' />,
   { wrapFallback: false },
 )
 
@@ -54,20 +69,7 @@ export const JobDescriptionTool = createDeferredComponent<
   ComponentProps<typeof import('./job-description').default>
 >(
   () => import('./job-description'),
-  '岗位匹配',
-  <LoadingRegion label='正在加载岗位匹配'>
-    <ToolPanelCard>
-      <h2 className='text-base font-semibold leading-6'>岗位描述输入</h2>
-      <div className='space-y-2'>
-        <span className='text-sm font-medium'>职位描述</span>
-        <Skeleton className='h-36 w-full' />
-      </div>
-      <Skeleton className='ml-auto h-9 w-24' />
-    </ToolPanelCard>
-  </LoadingRegion>,
+  '职位描述比对',
+  <ToolSkeleton tool='job-description' />,
   { wrapFallback: false },
 )
-
-export const ToolMeta = createDeferredComponent<
-  ComponentProps<typeof import('./shared/tool-meta').default>
->(() => import('./shared/tool-meta'), '简历概况', null, { wrapFallback: false })

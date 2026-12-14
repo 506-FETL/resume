@@ -1,7 +1,8 @@
 import type { ComparisonChoice } from './use-comparison'
+import { FilePenLine, History } from 'lucide-react'
 import { useMemo } from 'react'
 import { useStore } from 'zustand'
-import type { versionOptions } from './version-options'
+import { versionName, type versionOptions } from './version-options'
 import useUserStore from '@/store/user'
 import { formatDate } from '@/utils/date'
 import useHistoryStore from '../../store'
@@ -10,7 +11,7 @@ import HistoryOptionPicker from '../shared/option-picker'
 function label(option: ComparisonChoice) {
   return option === 'current'
     ? '当前内容'
-    : `第 ${option.version_no} 版 · ${formatDate(option.created_at, 'YYYY-MM-DD')}`
+    : `${versionName(option)} · ${formatDate(option.created_at, 'YYYY-MM-DD')}`
 }
 
 function itemId(option: ComparisonChoice) {
@@ -62,13 +63,32 @@ export default function VersionPicker({
     if (option) onChange(option)
   }
 
+  const Icon = value === 'current' ? FilePenLine : History
+
   return (
     <HistoryOptionPicker
       label={ariaLabel}
-      triggerClassName='h-8 gap-1 px-2 text-xs font-normal'
+      triggerClassName='h-10 gap-1 px-2.5 text-sm font-medium sm:px-3'
       emptyLabel='没有历史版本'
       value={value ? itemId(value) : null}
-      trigger={value ? label(value) : '选择版本'}
+      trigger={
+        value ? (
+          <>
+            <Icon
+              aria-hidden
+              className='size-4 shrink-0 text-muted-foreground max-[365px]:hidden'
+            />
+            <span className='truncate'>{versionName(value)}</span>
+            {value !== 'current' && (
+              <span className='hidden text-xs font-normal text-muted-foreground tabular-nums sm:inline'>
+                {formatDate(value.created_at, 'YYYY-MM-DD')}
+              </span>
+            )}
+          </>
+        ) : (
+          '选择版本'
+        )
+      }
       data={{ ...data, items: options }}
       itemId={itemId}
       itemLabel={label}

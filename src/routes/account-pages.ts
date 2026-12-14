@@ -1,31 +1,46 @@
 import { paths } from './policy'
 
-export const ACCOUNT_PAGES: Record<
-  string,
-  { title: string; description: string }
-> = {
+export interface AccountPage {
+  illustration:
+    | 'tracker'
+    | 'share'
+    | 'history'
+    | 'experience'
+    | 'assistant'
+    | 'optimize'
+  title: string
+  action: string
+}
+
+export const ACCOUNT_PAGES: Record<string, AccountPage> = {
   [paths.tracker]: {
-    title: '登录后管理求职进展',
-    description: '记录投递职位、跟进面试进度，并同步你的求职记录。',
+    illustration: 'tracker',
+    title: '求职跟进',
+    action: '登录查看进度',
   },
   [paths.share]: {
-    title: '登录后管理分享链接',
-    description: '创建和管理简历分享链接，查看访问记录与分享状态。',
+    illustration: 'share',
+    title: '分享管理',
+    action: '登录管理链接',
   },
   [paths.history]: {
-    title: '登录后查看历史版本',
-    description: '查看云端简历的版本记录，对比修改并恢复历史内容。',
+    illustration: 'history',
+    title: '历史版本',
+    action: '登录查看版本',
   },
   [paths.experience]: {
-    title: '登录后管理职业档案',
-    description: '保存职业背景、工作经历和项目资料',
+    illustration: 'experience',
+    title: '职业档案',
+    action: '登录整理档案',
   },
   [paths.assistant]: {
-    title: '登录后使用 AI 助手',
-    description: '与 AI 助手一起完善简历、管理求职进展，并保存对话记录。',
+    illustration: 'assistant',
+    title: 'AI 助手',
+    action: '登录开始对话',
   },
   [paths.optimize]: {
-    title: '登录后优化简历',
-    description: '选择简历进行 ATS 检测，获取优化建议并保存分析报告。',
+    illustration: 'optimize',
+    title: '简历优化',
+    action: '登录检查简历',
   },
 }

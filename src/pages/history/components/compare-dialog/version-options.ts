@@ -1,7 +1,11 @@
-import type { VersionOption } from './use-comparison'
+import type { ComparisonChoice, VersionOption } from './use-comparison'
 import supabase from '@/lib/supabase/client'
 import { createOptionWindow } from '../../store/option-window'
 import useHistoryStore from '../../store'
+
+export function versionName(option: ComparisonChoice) {
+  return option === 'current' ? '当前内容' : `第 ${option.version_no} 版`
+}
 
 export function versionOptions(resumeId: string, total: number | null) {
   const pages = createOptionWindow<VersionOption>(
