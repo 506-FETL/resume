@@ -2,7 +2,13 @@ import { expect, test } from '@playwright/test'
 import { next as Automerge } from '@automerge/automerge'
 import { createLegacyResumeEntryId } from '../../supabase/functions/shared/resume-comment-core/identity.ts'
 import { decode, resumeId, serveCloudResume } from './cloud'
-import { confirmChange, openAssistant, ownerId, signIn } from './page'
+import {
+  confirmChange,
+  openAssistant,
+  ownerId,
+  signIn,
+  waitForAssistant,
+} from './page'
 
 test.beforeEach(async ({ page, baseURL }) => {
   await signIn(page)
@@ -59,7 +65,7 @@ test('云端冲突、回执缺项和目标不符均不算保存，重试沿用�
   }
 
   await page.reload()
-  await page.waitForFunction(() => Boolean(window.assistant))
+  await waitForAssistant(page)
 
   const reloaded = await page.evaluate(async (id) => {
     await window.assistant.editor().loadResumeData(id)

@@ -3,6 +3,7 @@ import { Document, Packer, Paragraph } from 'docx'
 import { setupNetwork, signIn } from './page'
 
 const api = 'https://p0.invalid'
+const counts = { all: 0, roots: 0, variants: 0, readyVariants: 0, pending: 0 }
 
 const sample = [
   '林晓云',
@@ -210,9 +211,7 @@ test('导入 DOCX 后真实创建，用十份较新的本地稿验证页外搜�
   await expect(page.getByRole('tabpanel')).toBeFocused()
 })
 
-test('登录后粘贴简历默认仅本机识别，开启辅助后仅发送文字，失败保留本机结果', async ({
-  page,
-}) => {
+async function openSignedInImport(page: Page) {
   await signIn(page)
 
   await page.route(api + '/rest/v1/resume_config?*', (r) =>
@@ -220,24 +219,8 @@ test('登录后粘贴简历默认仅本机识别，开启辅助后仅发送文�
   )
 
   await page.route(api + '/rest/v1/rpc/get_resume_library_counts', (r) =>
-    r.fulfill({
-      json: {
-        all: 0,
-        roots: 0,
-        variants: 0,
-        readyVariants: 0,
-        pending: 0,
-      },
-    }),
+    r.fulfill({ json: counts }),
   )
-
-  const sent: unknown[] = []
-
-  await page.route(api + '/functions/v1/resume-import', (r) => {
-    sent.push(r.request().postDataJSON())
-
-    return r.fulfill({ status: 429, json: { error: 'rate_limited' } })
-  })
 
   await page.goto('/resume')
 
@@ -259,6 +242,22 @@ test('登录后粘贴简历默认仅本机识别，开启辅助后仅发送文�
   await expect(dialog.getByText(/发送给在线模型/)).toBeVisible()
   await dialog.getByRole('button', { name: '粘贴文字' }).click()
 
+  return { dialog, checkbox }
+}
+
+test('登录后粘贴简历默认仅本机识别，开启辅助后仅发送文字，失败保留本机结果', async ({
+  page,
+}) => {
+  const sent: unknown[] = []
+
+  await page.route(api + '/functions/v1/resume-import', (r) => {
+    sent.push(r.request().postDataJSON())
+
+    return r.fulfill({ status: 429, json: { error: 'rate_limited' } })
+  })
+
+  const { dialog, checkbox } = await openSignedInImport(page)
+
   await dialog
     .getByRole('textbox', { name: '简历内容' })
     .fill(sample.join('\n'))
@@ -274,6 +273,49 @@ test('登录后粘贴简历默认仅本机识别，开启辅助后仅发送文�
   expect(sent).toEqual([{ text: sample.join('\n') }])
 })
 
+test('在线识别补出工作经历，预览中日期和职责分开显示', async ({ page }) => {
+  const { dialog, checkbox } = await openSignedInImport(page)
+  const heading = '海风公司 | 2020.1 至 2022.3'
+  const body = '到杭州负责招聘'
+  const text = ['林晓云', 'lin@example.com', heading, body].join('\n')
+
+  function span(value: string) {
+    const start = heading.indexOf(value)
+
+    return { line: 2, start, end: start + value.length }
+  }
+
+  const fields = {
+    title: span('海风公司'),
+    startDate: span('2020.1'),
+    endDate: span('2022.3'),
+  }
+
+  const mapping = {
+    basics: {},
+    sections: [],
+    entries: [{ section: 'work_experience', start: 2, end: 3, fields }],
+  }
+
+  await page.route(api + '/functions/v1/resume-import', (route) =>
+    route.fulfill({ json: { version: 1, mapping } }),
+  )
+
+  await dialog.getByRole('textbox', { name: '简历内容' }).fill(text)
+  await checkbox.check()
+  await dialog.getByRole('button', { name: '导入', exact: true }).click()
+
+  const preview = dialog.getByRole('article', { name: '已填充的简历内容' })
+
+  await expect(preview.getByText('海风公司', { exact: true })).toBeVisible()
+
+  await expect(
+    preview.getByText('2020-01 — 2022-03', { exact: true }),
+  ).toBeVisible()
+
+  await expect(preview.getByText(body, { exact: true })).toBeVisible()
+})
+
 test('简历数量、搜索结果和匹配数量读取失败时分别重试，不清空搜索条件', async ({
   page,
 }) => {
@@ -281,7 +323,6 @@ test('简历数量、搜索结果和匹配数量读取失败时分别重试，�
 
   const rpc = api + '/rest/v1/rpc/'
   const failure = { status: 400, json: { message: '读取失败' } }
-  const counts = { all: 0, roots: 0, variants: 0, readyVariants: 0, pending: 0 }
 
   // 所有简历均已缓存时，搜索会在本地直接完成。
   const firstPage = Array.from({ length: 10 }, (_, index) => ({

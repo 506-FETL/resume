@@ -13,10 +13,19 @@ export async function setupNetwork(page: Page, baseURL?: string) {
   await serveTemplate(page)
 }
 
+export async function waitForAssistant(page: Page) {
+  // 同名 DOM 元素也能通过 window 访问。账户加载完并挂好测试接口后才能调用。
+  await page.waitForFunction(
+    () =>
+      typeof window.assistant?.createLocal === 'function' &&
+      typeof window.assistant?.snapshot === 'function',
+  )
+}
+
 export async function openAssistant(page: Page, baseURL?: string) {
   await setupNetwork(page, baseURL)
   await page.goto('/tests/browser/assistant.html')
-  await page.waitForFunction(() => Boolean(window.assistant))
+  await waitForAssistant(page)
 }
 
 export async function signIn(page: Page) {

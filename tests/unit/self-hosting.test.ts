@@ -27,7 +27,7 @@ test('自托管指南按业务与运维列出所有配置的函数，一项不�
   expect(deployments(maintenance)).toEqual(optional)
 })
 
-test('开发验证中的 pnpm 脚本都可以执行', () => {
+test('开发验证列出的 pnpm 脚本都在 package.json 中定义', () => {
   const verification = guide.split('## 开发验证')[1]
 
   const scripts = Array.from(
@@ -37,5 +37,5 @@ test('开发验证中的 pnpm 脚本都可以执行', () => {
 
   expect(scripts).toContain('test:e2e')
 
-  for (const script of scripts) expect(commands).toHaveProperty(script)
+  for (const script of scripts) expect(commands[script]).toMatch(/\S/)
 })

@@ -208,8 +208,22 @@ export function mergeImportMapping(
           return ''
 
         const spans = Object.values(entry.fields).filter(
-          (span) => span.line === entry.start + offset,
+          (span) => span.line === sourceLine,
         )
+
+        // 日期映射只包含两端，连接词仅在同一行的两个日期之间才属于时间范围。
+        const { startDate, endDate } = entry.fields
+
+        if (
+          startDate?.line === sourceLine &&
+          endDate?.line === sourceLine &&
+          /^\s*[至到]\s*$/.test(line.slice(startDate.end, endDate.start))
+        )
+          spans.push({
+            line: sourceLine,
+            start: startDate.end,
+            end: endDate.start,
+          })
 
         // A local, more complete title/role wins over a partial copied field.
         // Only expand a span where that local value actually occurs in source.

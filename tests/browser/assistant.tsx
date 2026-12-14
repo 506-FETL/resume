@@ -181,7 +181,7 @@ function Assistant() {
   return model.hasWrites ? <ChangeLog model={model} /> : <ConfirmCard />
 }
 
-createRoot(document.getElementById('assistant')!).render(
+createRoot(document.getElementById('assistant-root')!).render(
   <MotionProvider>
     <Assistant />
     <Toaster />

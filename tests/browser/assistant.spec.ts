@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { confirmChange, openAssistant, signIn } from './page'
+import { confirmChange, openAssistant, signIn, waitForAssistant } from './page'
 
 test.beforeEach(async ({ page, baseURL }) => {
   await signIn(page)
@@ -41,7 +41,7 @@ test('本地写入失败时确认卡和工具均报错，重试成功后才记�
 
   await expect(page.getByText('修改已完成。')).toBeVisible()
   await page.reload()
-  await page.waitForFunction(() => Boolean(window.assistant))
+  await waitForAssistant(page)
 
   expect(await page.evaluate((id) => window.assistant.read(id), id)).toBe(
     '新内容',
@@ -66,7 +66,7 @@ test('初始化曾经失败的同一目标不能静默接受字段修改', async
       (id) => window.assistant.editor().loadResumeData(id),
       missing,
     ),
-  ).rejects.toThrow()
+  ).rejects.toThrow('离线简历不存在')
 
   await expect(
     page.evaluate(
@@ -74,7 +74,7 @@ test('初始化曾经失败的同一目标不能静默接受字段修改', async
         window.assistant.apply(id, 'self_evaluation', { content: '无目标' }),
       missing,
     ),
-  ).rejects.toThrow()
+  ).rejects.toThrow('简历尚未就绪')
 
   expect(
     await page.evaluate(

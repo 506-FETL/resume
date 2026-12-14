@@ -1,5 +1,24 @@
 # 本地回归
 
+## 各类测试能验证什么
+
+| 入口              | 覆盖范围                                                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm test`       | Vitest 同时收集 `src/**/__SPEC__/` 的模块测试和 `tests/unit/` 的跨模块、工程与文档约定。                                        |
+| `pnpm test:e2e`   | Playwright 在 Chromium 中运行应用页面流程和浏览器集成测试。两者共用开发服务，网络请求只放行本地站点，其余请求由测试应答或拦截。 |
+| `pnpm test:smoke` | 运行构建产物，检查四个真实路由的首屏内容、页面异常和脚本数量。                                                                  |
+| `pnpm test:db`    | 在一次性 PostgreSQL 测试库里运行迁移和事务断言，验证真实数据库行为。                                                            |
+
+### 为什么浏览器测试里有 HTML 和 TSX
+
+- `routes`、`journeys`、`editor`、`drafts` 和 `*-flow` 从应用路由操作真实页面。编辑器用真实 IndexedDB 保存，PDF 用例检查交给打印窗口的内容，未检查操作系统生成的 PDF 文件。
+- `assistant.html` 和 `assistant.tsx` 单独挂载确认卡和画布记录。`assistant`、`cloud`、`create`、`history` 用例通过这个入口调用正式工具、编辑器和保存逻辑，模拟写入失败、冲突或回执丢失。历史版本页面用例也借它准备初始快照。这里没有调用真实模型或线上数据库。
+- `options.html` 和 `options.tsx` 把分享和求职跟进的候选组件放在同一页，验证共享请求、失效和重试。两个正式弹层会限制外部交互，不能同时操作。
+
+助手页的账户读取是异步的。首次打开用 `openAssistant`，已配置网络的独立入口和刷新后用 `waitForAssistant`。浏览器可将元素 ID 暴露为同名的窗口属性，挂载节点与测试接口须分别命名。等待实际方法可调用后再操作，避免把 DOM 元素当成测试接口。
+
+## 运行方式
+
 - Node.js 24、仓库指定的 pnpm 和 `pnpm install --frozen-lockfile`。`pnpm test` 用 Vitest 跑领域函数、状态、组件、架构及文档合约。`pnpm test:coverage` 使用 V8，HTML 报告在 coverage 目录。`pnpm check` 还包含格式、类型和生产构建。
 - `pnpm exec playwright install chromium` 后运行 `pnpm test:e2e`，由 Playwright 在 4176 启动专用服务。浏览器只访问本地测试站点。编辑器使用真实 IndexedDB，云端访问使用隔离数据和可控的延迟、错误及回执。运行 `pnpm build && pnpm test:smoke` 检查 4177 的生产包。CI 每次推送和合并请求执行，夜间及手动执行另跑 WebKit 核心流程。
 - 数据库测试使用一次性空库，覆盖权限、过期写入、回执、两表回滚和并发。绝不要指定业务库。每轮使用新的容器，测试后停止本轮容器。此命令不涉及已链接的 Supabase 项目。

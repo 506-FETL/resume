@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { setupNetwork, signIn } from './page'
+import { setupNetwork, signIn, waitForAssistant } from './page'
 import { resumeId, serveCloudResume } from './cloud'
 
 const rest = 'https://p0.invalid/rest/v1'
@@ -131,7 +131,7 @@ test('历史版本列表失败可重试，空账户不显示无效控件', async
 
 test('历史版本先选云端简历，保存首版后显示版本记录', async ({ page }) => {
   await page.goto('/tests/browser/assistant.html')
-  await page.waitForFunction(() => Boolean(window.assistant))
+  await waitForAssistant(page)
 
   const cloud = await serveCloudResume(page)
   const writes: unknown[] = []
