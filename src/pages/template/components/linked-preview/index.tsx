@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { publishedPreview } from '@/features/template-catalog/utils'
@@ -8,15 +8,21 @@ import { useTemplatePageStore } from '../../store'
 
 export default function LinkedPreview() {
   const [params, setParams] = useSearchParams()
+  const clearedParamsRef = useRef<URLSearchParams | null>(null)
   const [error, setError] = useState<'missing' | 'network' | null>(null)
   const open = useTemplatePageStore((state) => state.previewOpen)
 
   useEffect(() => {
     if (!open && (!params.has('preview') || error)) releaseLinkedTemplate()
-    if (error || !params.size) return
+    if (error || !params.size || clearedParamsRef.current === params) return
 
     const id = templateIdSchema.safeParse(params.get('preview'))
-    const clear = () => setParams({}, { replace: true })
+
+    function clear() {
+      // 地址栏先于路由更新，立即关闭时仍可能读到同一组参数。
+      clearedParamsRef.current = params
+      setParams({}, { replace: true })
+    }
 
     if (open || !id.success || params.getAll('preview').length !== 1) {
       clear()

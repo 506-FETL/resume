@@ -76,7 +76,7 @@ for (const width of [390, 1440]) {
     async ({ page, baseURL }) => {
       await page.setViewportSize({ width, height: 844 })
 
-      const { rows, details } = await gallery(page, baseURL)
+      const { rows, details, offsets } = await gallery(page, baseURL)
       const templateId = 'square-date-rail'
 
       await page.route('**/official_resume_template_catalog?*', (route) =>
@@ -113,12 +113,17 @@ for (const width of [390, 1440]) {
       ).toEqual(['eq.' + templateId])
 
       expect(rows.some((row) => row.template_id === templateId)).toBe(false)
+      expect(offsets).toEqual([])
       await page.keyboard.press('Escape')
       await expect(dialog).toBeHidden()
 
       await expect(
         page.locator('.template-directory header button').first(),
       ).toBeFocused()
+
+      await expect(page.locator('[data-template-gallery-grid]')).toBeVisible()
+      await expect(dialog).toHaveCount(0)
+      expect(offsets.filter((offset) => offset === 0)).toHaveLength(1)
     },
   )
 }
