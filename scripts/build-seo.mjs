@@ -4,10 +4,10 @@ import { JSDOM } from 'jsdom'
 import { site, noindex, verification } from './seo-config.mjs'
 import { renderPublicPages } from './render-public-pages.mjs'
 
-const title = '在线简历制作与 AI 简历优化 | GResume'
+const title = '在线简历平台，简历制作、AI 优化与投递跟进 | GResume'
 
 const description =
-  '在 GResume 选模板在线制作简历，或导入已有的 PDF、DOCX 简历。AI 帮你对照岗位要求优化项目经历。你可以为不同岗位保存不同版本，跟进投递和面试进度。'
+  '在 GResume 选模板制作简历，或导入 PDF、Word 简历。参考岗位范例，用 AI 对照职位要求修改项目经历，按岗位保存不同版本，跟进投递和面试进度。'
 
 const website = {
   '@context': 'https://schema.org',
@@ -25,20 +25,22 @@ const styles = home.css.map(
 )
 
 const app = await readFile('dist/index.html', 'utf8')
-const { body, guides } = await renderPublicPages(site)
+const { body, guides } = await renderPublicPages(site, manifest)
 
 const pages = [
   { path: '/', title, description, data: website, body },
   ...guides,
 ]
 
+const links = new Map()
 const paths = new Set(pages.map((page) => page.path))
 
 if (
   paths.size !== pages.length ||
-  new Set(pages.map((page) => page.title)).size !== pages.length
+  new Set(pages.map((page) => page.title)).size !== pages.length ||
+  new Set(pages.map((page) => page.description)).size !== pages.length
 ) {
-  throw new Error('公开页面网址或标题重复')
+  throw new Error('公开页面网址、标题或摘要重复')
 }
 
 function renderDocument({
@@ -127,14 +129,29 @@ function renderDocument({
   )
     throw new Error('请检查公开页面正文、索引设置和规范网址 ' + path)
 
+  const outgoing = new Set()
+
+  links.set(path, outgoing)
+
+  for (const anchor of document.querySelectorAll('a[href^="#"]')) {
+    if (!document.getElementById(anchor.getAttribute('href').slice(1)))
+      throw new Error('页内链接缺少目标 ' + path + anchor.getAttribute('href'))
+  }
+
   for (const anchor of document.querySelectorAll('a[href^="/"]')) {
     const target = anchor.getAttribute('href')
 
+    if (paths.has(target)) {
+      outgoing.add(target)
+      continue
+    }
+
     if (
-      !paths.has(target) &&
       target !== use &&
       !(preview && target === preview + '.webp') &&
-      !['/resume', '/optimize', '/template', '/workspace'].includes(target)
+      !['/resume', '/optimize', '/template', '/workspace', '/tracker'].includes(
+        target,
+      )
     )
       throw new Error('无效的公开页面链接 ' + target)
   }
@@ -172,6 +189,16 @@ const files = pages.map((page) => ({
   file: page.path === '/' ? 'dist/index.html' : `dist${page.path}.html`,
   html: renderDocument(page),
 }))
+
+const reachable = new Set(['/', ...links.get('/')])
+
+for (const path of links.get('/')) {
+  for (const target of links.get(path)) reachable.add(target)
+}
+
+for (const path of paths) {
+  if (!reachable.has(path)) throw new Error('从首页两次点击无法到达 ' + path)
+}
 
 await Promise.all([
   writeFile('dist/app.html', app),

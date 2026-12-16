@@ -105,3 +105,68 @@ for (const [width, reduced] of [
     await expect(page).toHaveURL(/\/resume-examples$/)
   })
 }
+
+test('窄屏中文字体晚到时，检查入口和工作台保持同行', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+
+  let release!: () => void
+
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+
+  await page.route('**/*sketch-cjk*.woff2', async (route) => {
+    await pending
+    await route.continue()
+  })
+
+  const actions = page.locator('.home-intro .home-actions')
+  const height = () => actions.evaluate((el) => el.clientHeight)
+
+  try {
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+
+    await page.evaluate(async () => {
+      await document.fonts.load('16px "GResume Sketch Latin"')
+    })
+
+    expect(await height()).toBeLessThan(60)
+  } finally {
+    release()
+  }
+
+  await page.evaluate(() => document.fonts.ready)
+  expect(await height()).toBeLessThan(60)
+})
+
+test('横屏和平板首屏完整展示标题、工作台和简历检查入口', async ({ page }) => {
+  for (const [width, height] of [
+    [520, 320],
+    [568, 320],
+    [844, 390],
+    [701, 960],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/', { waitUntil: 'networkidle' })
+
+    for (const entry of await page.locator('h1, .home-intro a').all()) {
+      await expect(entry, String(width)).toBeInViewport({ ratio: 1 })
+    }
+
+    const clear = await page.evaluate(() => {
+      const bounds = (selector: string) =>
+        document.querySelector(selector)!.getBoundingClientRect()
+
+      const title = bounds('h1')
+      const clip = bounds('.cover-paperclip')
+
+      return (
+        title.bottom <= bounds('.cover-lead').top &&
+        (!clip.width || title.right < clip.left)
+      )
+    })
+
+    expect(clear, String(width)).toBe(true)
+  }
+})

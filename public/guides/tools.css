@@ -1,10 +1,7 @@
 .trail {
   margin-top: clamp(20px, 2vw, 32px);
 }
-.intro {
-  max-width: 50em;
-  margin: 12px 0 26px;
-}
+
 .tool-editor:disabled #sample,
 .tool-editor:enabled .retry {
   display: none;
@@ -17,7 +14,6 @@
 .tool-editor {
   margin: 0;
   min-width: 0;
-  padding: clamp(18px, 2vw, 28px);
 }
 .tool-top,
 .tool-actions {
@@ -33,9 +29,7 @@
   font-weight: 650;
   font-size: 18px;
 }
-.tool-editor > label {
-  margin: 12px 0 4px;
-}
+
 .tool label span,
 #terms-help {
   font-size: 14px;
@@ -138,17 +132,153 @@
 #edit {
   padding: 0;
 }
-@media (max-width: 850px) {
-  .tool {
-    gap: 32px;
-  }
-}
+
 @media (scripting: none) {
   .tool-editor {
     display: none;
   }
+}
+.tool-head,
+.tool-head span,
+.sample-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tool-head {
+  justify-content: space-between;
+  margin-bottom: 32px;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.tool-head span {
+  font-size: 14px;
+  color: #1b6554;
+}
+.tool {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 5%;
+}
+.tool-editor {
+  border: none;
+  padding: clamp(20px, 3vw, 40px);
+  background: white;
+  box-shadow: var(--lift);
+  border-radius: 16px;
+}
+.tool :is(textarea, input) {
+  border-radius: 8px;
+  border-color: #9eabbd;
+}
+.tool textarea {
+  background: #fbfcff;
+}
+.tool-actions #run {
+  border-radius: 8px;
+  font-size: 17px;
+  min-width: 132px;
+}
+.tool-actions #clear {
+  padding-inline: 12px;
+}
+.tool-editor > label {
+  margin: 20px 0 8px;
+}
+.tool-top {
+  margin-bottom: 10px;
+}
+.sample-label {
+  font-weight: 600;
+  color: var(--blue);
+  margin-bottom: 14px;
+}
+.tool aside {
+  padding: 22px 0;
+}
+.tool h2 {
+  font-size: clamp(22px, 2vw, 26px);
+  margin-bottom: 18px;
+}
+.tool h3 {
+  margin: 22px 0 6px;
+  font-size: 17px;
+}
+.tool aside p,
+.next p {
+  color: var(--muted);
+}
+.tool blockquote {
+  padding: 16px 22px;
+  background: #fff2c5;
+}
+#report dt {
+  font-weight: 650;
+}
+#report dd {
+  margin-top: 4px;
+}
+.next {
+  margin-top: 60px;
+  padding-top: 32px;
+  border-top: 1px solid var(--line);
+}
+.next p {
+  max-width: 44em;
+  margin: 14px 0 18px;
+}
+.next .jump {
+  margin-right: 24px;
+}
+@media (max-width: 850px) {
+  .tool {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .tool-head {
+    margin-bottom: 20px;
+    gap: 10px;
+  }
+
+  .tool-editor {
+    padding: 16px;
+  }
+  .tool-actions {
+    gap: 4px;
+  }
+  .tool label {
+    font-size: 16px;
+  }
+  .next {
+    margin-top: 20px;
+  }
+}
+@media (scripting: none) {
   .tool {
     display: block;
     max-width: 42em;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tool button,
+  .tool :is(textarea, input) {
+    transition:
+      background var(--snap),
+      transform var(--snap),
+      border-color var(--snap);
+  }
+  .tool button:active {
+    transform: scale(0.97);
+  }
+  #report:not([hidden]) {
+    animation: report var(--turn) var(--ease);
+  }
+  @keyframes report {
+    from {
+      opacity: 0.6;
+      transform: translateY(8px);
+    }
   }
 }

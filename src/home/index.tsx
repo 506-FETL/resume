@@ -1,6 +1,12 @@
 import type { CSSProperties } from 'react'
 import { ArrowUp, ArrowUpRight } from 'lucide-react'
-import { navigation } from '@/guides/navigation'
+import {
+  checker,
+  examples,
+  match,
+  navigation,
+  writing,
+} from '@/guides/navigation'
 import { Button } from '@/components/ui/button'
 import { DURATION, EASE } from '@/lib/motion'
 import { WORKSPACE_PATH } from '@/lib/workspace-path'
@@ -12,7 +18,14 @@ import { useDeskMotion } from './hooks/use-desk-motion'
 import { useHomeReading } from './hooks/use-home-reading'
 import './homepage.css'
 
-const coverTitle = '简历工作台'
+const coverTitle = '在线简历制作平台'
+
+const reading = [
+  { path: examples.path + '/new-graduate', label: '应届生简历范例' },
+  { path: examples.path + '/frontend-developer', label: '前端开发简历范例' },
+  writing,
+  match,
+]
 
 const timing = {
   '--fast': `${DURATION.fast}s`,
@@ -85,17 +98,17 @@ export default function PublicHomepage() {
                 <CoverPaperclip />
               </div>
               <div className='home-intro'>
-                <p className='cover-lead'>
-                  <span>选模板写简历 ·&nbsp;</span>
-                  <span>按岗位保存</span>
-                </p>
+                <p className='cover-lead'>一份简历，按岗位存成不同版本</p>
                 <p className='cover-description'>
-                  AI 可以帮你优化项目经历
+                  用 AI 对照岗位要求改写项目经历
                   <br />
-                  投了哪家 哪天面试 都能记下来
+                  记下投给哪家公司、哪天面试
                 </p>
                 <div className='home-actions'>
                   <WorkspaceLink />
+                  <a className='check-link' href={checker.path}>
+                    {checker.label} <ArrowUpRight aria-hidden size={16} />
+                  </a>
                 </div>
               </div>
               <div className='cover-object'>
@@ -118,9 +131,9 @@ export default function PublicHomepage() {
               写<span>自己</span>的简历
             </h2>
             <p>
-              第一次用可以挑一份示例
+              选模板开始写，也可以导入
               <br />
-              已有简历也能导入，支持PDF、DOCX
+              已有的 PDF 或 Word 简历
             </p>
             <div className='home-actions'>
               <WorkspaceLink />
@@ -128,6 +141,13 @@ export default function PublicHomepage() {
           </div>
           <ClosingDesk role={role} />
         </div>
+        <nav className='end-reading home-width' aria-label='写简历常用入口'>
+          {reading.map(({ path, label }) => (
+            <a href={path} key={path}>
+              {label} <span aria-hidden>↗</span>
+            </a>
+          ))}
+        </nav>
         <div className='end-colophon home-width'>
           <span className='end-brand'>
             <PaperMark /> GResume

@@ -48,6 +48,30 @@
   aspect-ratio: 500 / 315;
   pointer-events: none;
 }
+.end-reading {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  column-gap: 14px;
+  padding-bottom: 14px;
+}
+.end-reading a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid #a68b48;
+  font-size: clamp(15px, 1.45vw, 19px);
+  padding-block: 10px;
+  min-height: 48px;
+}
+.end-reading a:hover {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+@media (max-width: 780px) {
+  .end-reading {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .end-colophon {
   position: relative;
   display: flex;

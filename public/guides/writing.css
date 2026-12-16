@@ -1,0 +1,395 @@
+.journal,
+.optimize {
+  min-height: 298px;
+  padding: 42px 5%;
+  background: #f6eedc;
+  border-radius: 18px;
+  border: 0;
+  overflow: hidden;
+}
+.journal h1,
+.optimize h1 {
+  font-size: clamp(40px, 4.8vw, 66px);
+}
+.optimize {
+  background: #dae9fc;
+}
+.optimize .primary {
+  margin-top: 24px;
+}
+.chapter-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin-top: 24px;
+}
+.proof-art {
+  position: relative;
+  width: 70%;
+  max-width: 300px;
+  justify-self: center;
+  font-family: var(--hand);
+  font-size: clamp(15px, 1.6vw, 21px);
+  rotate: -6deg;
+}
+.draft-note {
+  position: relative;
+  display: grid;
+  gap: 0.45em;
+  box-shadow: var(--lift);
+  background: #fffefa;
+  padding: 1.35em 1.55em 2em;
+  line-height: 1.3;
+}
+.draft-note b {
+  padding-bottom: 8px;
+  border-bottom: 2px solid;
+}
+.draft-note del {
+  color: #504844;
+  text-decoration-color: #c0432a;
+}
+.draft-note strong {
+  color: var(--blue);
+  rotate: -3deg;
+}
+.draft-note i {
+  width: 82%;
+  height: 5px;
+  border-radius: 8px;
+  background: #d8dce6;
+  margin-top: 0.3em;
+}
+.draft-note i + i {
+  width: 56%;
+  margin: 0;
+}
+.draft-note .cover-paperclip {
+  width: 20%;
+  position: absolute;
+  top: -12%;
+  right: 8%;
+  rotate: 13deg;
+}
+.proof-art .pencil {
+  position: absolute;
+  bottom: -12%;
+  right: -29%;
+  width: 62%;
+  rotate: -14deg;
+}
+.chapter,
+.dialogue,
+.tool-pair,
+.lesson {
+  display: grid;
+  gap: clamp(30px, 6vw, 104px);
+}
+.chapter {
+  grid-template-columns: 1fr 2fr;
+  padding: 50px 0;
+  border-bottom: 1px solid var(--line);
+}
+.chapter p {
+  color: var(--muted);
+}
+.chapter a {
+  display: grid;
+  align-items: center;
+  gap: 3px 16px;
+  grid-template-columns: 1fr auto;
+  color: inherit;
+  text-decoration: none;
+  padding: 22px 0;
+}
+.chapter li + li {
+  border-top: 1px solid var(--line);
+}
+.chapter li:first-child a {
+  padding-top: 0;
+}
+.chapter a svg {
+  grid-area: 1 / 2 / 3;
+}
+.chapter a p {
+  font-size: 15px;
+  margin: 0;
+}
+.chapter a:hover,
+.tool-pair a:hover {
+  color: var(--blue);
+}
+.chapter h3 {
+  font-size: clamp(19px, 1.6vw, 23px);
+}
+.tool-pair {
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  margin: 26px 0 56px;
+}
+.tool-pair a {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  text-decoration: none;
+  color: var(--ink);
+  padding: 18px 4px 26px;
+  border-bottom: 1px solid var(--line);
+}
+.tool-pair svg {
+  flex: none;
+  color: var(--blue);
+}
+.tool-pair svg:first-child {
+  width: 32px;
+  height: 32px;
+}
+.tool-pair svg:last-child {
+  margin-left: auto;
+}
+.tool-pair b {
+  font-size: 20px;
+}
+.tool-pair p {
+  color: var(--muted);
+}
+.dialogue {
+  grid-template-columns: 1.35fr 1fr;
+  align-items: start;
+  font-size: 17px;
+}
+.dialogue h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 24px 0 12px;
+}
+.dialogue article blockquote {
+  padding: 20px;
+  background: #eeeae0;
+  margin: 20px 0;
+}
+.dialogue dt {
+  font-weight: 650;
+}
+.dialogue dd {
+  width: fit-content;
+  padding: 12px 16px;
+  background: #e6edff;
+  margin: 10px 0 16px auto;
+  border-radius: 14px 14px 2px 14px;
+}
+.dialogue .answer,
+.dialogue aside {
+  background: #fff2bf;
+}
+.dialogue .answer {
+  padding: 18px 22px;
+}
+.dialogue .jump {
+  margin-top: 14px;
+}
+@media (max-width: 880px) {
+  .lesson {
+    grid-template-columns: 1fr;
+    max-width: 690px;
+    margin: auto;
+    padding: 0;
+  }
+  .contents {
+    position: static;
+    border-block: 1px solid var(--line);
+    margin-top: 18px;
+  }
+  .lesson {
+    gap: 0;
+  }
+  .lesson article {
+    display: contents;
+  }
+  .lesson h1 {
+    order: -3;
+  }
+  .opening {
+    order: -2;
+  }
+  .contents {
+    order: -1;
+  }
+  .desktop-index {
+    display: none;
+  }
+  .contents details {
+    display: block;
+  }
+  .contents summary {
+    display: flex;
+    cursor: pointer;
+    align-items: center;
+    gap: 8px;
+    min-height: 46px;
+    color: var(--blue);
+    font-weight: 600;
+  }
+  .contents summary::-webkit-details-marker {
+    display: none;
+  }
+  .contents details[open] summary svg:last-child {
+    transform: rotate(180deg);
+  }
+  .contents a {
+    min-height: 44px;
+  }
+  .tool-pair a {
+    gap: 12px;
+  }
+  .dialogue {
+    grid-template-columns: 1fr;
+  }
+  .chapter {
+    grid-template-columns: 1fr 1.5fr;
+    gap: 18px;
+  }
+}
+@media (max-width: 760px) {
+  .journal,
+  .optimize {
+    min-height: 207px;
+    padding: 25px 6%;
+    grid-template-columns: 1fr;
+  }
+  .proof-art {
+    position: absolute;
+    width: min(30%, 144px);
+    right: 6%;
+    top: 50%;
+    translate: 0 -50%;
+    font-size: clamp(11px, 2.9vw, 15px);
+  }
+  .journal h1,
+  .optimize h1 {
+    font-size: clamp(25px, 8vw, 42px);
+  }
+  .journal h1,
+  .optimize h1 {
+    max-width: 62%;
+  }
+  .chapter-links {
+    max-width: 58%;
+    margin-top: 14px;
+    gap: 0 12px;
+  }
+  .chapter-links .jump {
+    gap: 3px;
+  }
+  .chapter-links svg {
+    width: 15px;
+  }
+  .proof-art .pencil {
+    right: -6%;
+    bottom: -7%;
+  }
+  .draft-note {
+    padding: 12px 8px;
+    white-space: nowrap;
+  }
+  .chapter {
+    grid-template-columns: 1fr;
+    padding: 30px 0;
+    gap: 18px;
+  }
+  .chapter a {
+    padding: 16px 0;
+  }
+  .chapter li:first-child a {
+    padding-top: 6px;
+  }
+  .tool-pair {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    margin: 12px 0 36px;
+  }
+  .tool-pair b {
+    font-size: 18px;
+  }
+  .tool-pair p {
+    font-size: 14px;
+  }
+  .tool-pair svg:first-child {
+    width: 26px;
+    height: 26px;
+  }
+  .tool-pair svg:last-child {
+    width: 18px;
+  }
+  .lesson section {
+    margin-top: 26px;
+  }
+  .itinerary {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .itinerary dd + dt {
+    margin-top: 12px;
+  }
+  .compare-versions {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .workshop table {
+    font-size: 14px;
+  }
+  .workshop td,
+  .workshop th {
+    padding: 6px 3px;
+  }
+  .workshop {
+    padding: 22px 16px;
+  }
+  .print-break div {
+    width: 42%;
+    padding: 10px;
+  }
+}
+@media (max-width: 520px) {
+  .chapter-links {
+    display: grid;
+    margin-top: 10px;
+    gap: 0;
+  }
+  .journal {
+    padding-block: 22px 14px;
+  }
+  .optimize .primary {
+    font-size: 15px;
+    padding-inline: 14px;
+    min-height: 44px;
+  }
+  .journal h1 {
+    max-width: none;
+  }
+  .journal .proof-art {
+    top: 61%;
+    right: 9%;
+    width: min(32%, 125px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .proof-art .pencil {
+    animation: review 0.8s var(--ease) both;
+    transform-origin: 0 100%;
+  }
+  @keyframes review {
+    from {
+      transform: translate(-70px, -14px) rotate(17deg);
+    }
+  }
+  .chapter svg,
+  .tool-pair svg:last-child {
+    transition: transform var(--turn) var(--ease);
+  }
+  .chapter a:hover svg,
+  .tool-pair a:hover svg:last-child {
+    transform: translate(4px, -4px);
+  }
+}

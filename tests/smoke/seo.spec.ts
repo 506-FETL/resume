@@ -1,13 +1,15 @@
 import { expect, test } from '@playwright/test'
+import { articles } from '../../src/guides/articles'
+import { samples } from '../../src/guides/samples'
 import { featured } from '../../src/guides/featured'
 
 const guides = [
   '/resume-templates',
   '/resume-examples',
   '/ai-resume-optimization',
-  '/resume-examples/frontend-developer',
-  '/resume-examples/product-designer',
-  '/resume-examples/new-graduate',
+  ...samples.map((item) => item.path),
+  '/resume-writing',
+  ...articles.map((item) => item.path),
 ]
 
 test.describe('公开首页的原始 HTML', () => {
@@ -18,7 +20,7 @@ test.describe('公开首页的原始 HTML', () => {
     request,
   }) => {
     await page.goto('/?utm_source=smoke')
-    await expect(page.locator('main h1')).toHaveText('简历工作台')
+    await expect(page.locator('main h1')).toHaveText('在线简历制作平台')
     await expect(page.locator('main a[href="/workspace"]')).toBeVisible()
     await expect(page.locator('#guide > ol li')).toHaveCount(8)
 
@@ -37,7 +39,7 @@ test.describe('公开首页的原始 HTML', () => {
       ).toHaveCount(0)
     }
 
-    await expect(page).toHaveTitle(/在线简历制作.*GResume/)
+    await expect(page).toHaveTitle(/在线简历平台.*GResume/)
 
     const canonical = await page
       .locator('link[rel="canonical"]')
@@ -80,7 +82,11 @@ test.describe('公开首页的原始 HTML', () => {
 
     expect(sitemap.headers()['content-type']).toContain('xml')
 
-    expect((await sitemap.text()).match(/<loc>.*?<\/loc>/g)).toEqual([
+    const urls = (await sitemap.text()).match(/<loc>.*?<\/loc>/g)
+
+    expect(urls).toHaveLength(50)
+
+    expect(urls).toEqual([
       '<loc>' + site.href + '</loc>',
       ...[
         ...guides,
@@ -124,6 +130,7 @@ test('工作台与分享页不参与收录，未知地址不回退首页', async
   for (const path of [
     '/not-a-page',
     '/resume-examples/missing-job',
+    '/resume-writing/missing-article',
     '/share/view/test/extra',
     '/api/missing',
     '/assets/missing.js',
@@ -246,7 +253,7 @@ test.describe('公开内容页', () => {
     ).origin
 
     const entry = await page
-      .locator('footer nav a')
+      .locator('footer nav[aria-label="简历指南"] a')
       .evaluateAll((links) => links.map((a) => a.getAttribute('href')))
 
     expect(entry).toEqual(guides.slice(0, 3))
@@ -272,7 +279,16 @@ test.describe('公开内容页', () => {
         origin + path,
       )
 
-      await expect(page.locator('script[src]')).toHaveCount(0)
+      const client = page.locator('script[src]')
+
+      if (path === '/resume-examples') {
+        await expect(client).toHaveCount(1)
+
+        await expect(client).toHaveAttribute(
+          'src',
+          /^\/assets\/sample-search-[\w-]+\.js$/,
+        )
+      } else await expect(client).toHaveCount(0)
 
       if (
         process.env.VERCEL_ENV !== 'preview' &&
@@ -289,7 +305,9 @@ test.describe('公开内容页', () => {
 
       const expected = path.startsWith('/resume-examples/')
         ? ['/', '/resume-examples', path]
-        : ['/', path]
+        : path.startsWith('/resume-writing/')
+          ? ['/', '/resume-writing', path]
+          : ['/', path]
 
       expect(trail['@type']).toBe('BreadcrumbList')
 
@@ -314,14 +332,18 @@ test.describe('公开内容页', () => {
         .evaluateAll((items) => items.map((a) => a.getAttribute('href')!))
 
       if (path === '/resume-examples')
-        expect(links).toEqual(expect.arrayContaining(guides.slice(3)))
+        expect(links).toEqual(
+          expect.arrayContaining(samples.map((item) => item.path)),
+        )
       if (path.startsWith('/resume-examples/'))
         expect(links).toContain('/resume')
       if (path === '/ai-resume-optimization')
         expect(links).toContain('/optimize')
       if (path === '/resume-templates') expect(links).toContain('/template')
 
-      links.forEach((link) => targets.add(link))
+      links
+        .filter((link) => !link.startsWith('#'))
+        .forEach((link) => targets.add(link))
 
       const redirect = await request.get(path + '.html?from=test', {
         maxRedirects: 0,

@@ -1,0 +1,362 @@
+.case-heading,
+.case-tabs,
+.cv header,
+.period,
+.fieldwork h3,
+.recommendation h3 a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.case-heading,
+.cv header,
+.period {
+  justify-content: space-between;
+}
+.case-heading {
+  gap: 20px;
+}
+.case-heading .primary {
+  flex: none;
+}
+.case-heading p {
+  max-width: 41em;
+  margin-top: 16px;
+  font-size: clamp(16px, 1.4vw, 19px);
+  color: var(--muted);
+}
+.case-tabs {
+  margin: 24px 0;
+  gap: 24px;
+  border-block: 1px solid var(--line);
+}
+.case-tabs a {
+  color: var(--ink);
+  padding: 12px 0;
+  font-weight: 600;
+  text-decoration: none;
+}
+.case-tabs a:hover {
+  color: var(--blue);
+}
+.case-tabs span {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 14px;
+}
+.study {
+  display: grid;
+  grid-template-columns: minmax(0, 1.67fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 4%;
+}
+.cv {
+  --tone: #234c9e;
+  --pad: clamp(30px, 4vw, 56px);
+  background: white;
+  box-shadow: var(--lift);
+  padding: var(--pad);
+  font-size: 16px;
+  line-height: 1.85;
+}
+.cv header {
+  padding-bottom: 22px;
+  border-bottom: 2px solid var(--tone);
+  margin-bottom: 21px;
+  flex-wrap: wrap;
+}
+.cv header h2 {
+  font-size: 34px;
+  letter-spacing: 3px;
+}
+.cv header p {
+  font-size: 18px;
+  color: var(--tone);
+}
+.cv header span,
+.period span {
+  font-size: 14px;
+  color: var(--muted);
+}
+.cv h3 {
+  font-size: 18px;
+  color: var(--tone);
+  margin: 28px 0 12px;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.cv h3:after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+}
+.cv p + p,
+.period + p {
+  margin-top: 8px;
+}
+.period {
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.period b {
+  font-size: 17px;
+}
+.annotation {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: #9b711c;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+  scroll-margin-block: 20vh;
+}
+#evidence,
+#interview {
+  --marker: #b4e9dd;
+  scroll-margin-top: 22vh;
+}
+#evidence .annotation {
+  text-decoration-color: #006858;
+}
+#interview .extract {
+  margin: 0 0 8px;
+}
+#interview {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+}
+.study mark {
+  color: inherit;
+  background: var(--marker, #ffe394);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.cv[data-field='技术研发'] header {
+  margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 28px;
+  background: #20385a;
+  color: white;
+  padding: calc(var(--pad) * 0.7) var(--pad);
+  border: none;
+}
+.cv[data-field='技术研发'] header :is(span, p) {
+  color: #e2ecff;
+}
+.cv[data-field='产品与设计'] {
+  --tone: #633b95;
+}
+.cv[data-field='产品与设计'] h2 {
+  color: var(--tone);
+  font-size: 44px;
+}
+.cv[data-field='校园与转行'] {
+  --tone: #12624d;
+}
+.cv[data-field='校园与转行'] header {
+  display: block;
+  text-align: center;
+}
+.cv[data-field='运营与增长'] {
+  --tone: #994521;
+}
+.cv[data-field='运营与增长'] h3:after {
+  display: none;
+}
+.cv[data-field='运营与增长'] h3 {
+  background: #fff1e3;
+  padding: 6px 10px;
+}
+.cv[data-field='职能与管理'] {
+  --tone: #27655b;
+}
+.cv[data-field='职能与管理'] .period span {
+  order: -1;
+  width: 100%;
+}
+.notes {
+  padding-top: 10px;
+}
+.revision {
+  position: relative;
+  padding: clamp(22px, 2.5vw, 36px);
+  background: #fff3c5;
+  border-radius: 3px 12px 4px 8px;
+  box-shadow: 0 9px 17px -14px #75602d70;
+}
+.revision .pencil {
+  position: absolute;
+  top: -28px;
+  right: 0;
+  width: 78px;
+  transform: rotate(4deg);
+}
+.revision h2 {
+  font-size: clamp(22px, 1.9vw, 27px);
+  max-width: 90%;
+}
+.notes h3 {
+  font-size: 16px;
+  margin: 20px 0 6px;
+}
+.revision h3 {
+  color: #775211;
+}
+.extract {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  line-height: 1.75;
+  color: inherit;
+}
+.extract svg {
+  flex: none;
+  transform: rotate(-135deg);
+}
+.extract:hover mark {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.revision del {
+  display: block;
+  margin: 18px 0 10px;
+  text-decoration-color: #b54728;
+  text-decoration-thickness: 1.5px;
+  color: #674c34;
+}
+.project:target .annotation[href='#notes'],
+#evidence:target .annotation,
+.study:has(.revision:is(:hover, :focus-within), #notes:target)
+  .annotation[href='#notes'],
+.study:has(#interview:is(:hover, :focus-within, :target))
+  .annotation[href='#interview'] {
+  text-decoration-thickness: 2px;
+  color: #182b63;
+}
+.study:has(.annotation[href='#notes']:is(:hover, :focus-visible)) .revision,
+#notes:target .revision {
+  box-shadow: 0 0 0 2px #cb8814;
+}
+.study:has(.annotation[href='#interview']:is(:hover, :focus-visible))
+  #interview
+  h3,
+#interview:target h3 {
+  color: #006858;
+}
+
+.fieldwork {
+  padding: 12px 4px 24px;
+}
+.fieldwork h3 {
+  font-size: 19px;
+}
+.fieldwork p,
+.recommendation p {
+  color: var(--muted);
+}
+.fieldwork a {
+  margin-top: 8px;
+}
+.recommendation {
+  padding-top: 26px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 22px;
+  grid-template-columns: 30% 1fr;
+}
+.recommendation img {
+  width: 100%;
+  height: auto;
+  box-shadow: var(--lift);
+}
+.recommendation h3 {
+  font-size: 18px;
+  margin: 0 0 8px;
+}
+.recommendation a {
+  width: fit-content;
+}
+.recommendation p {
+  font-size: 15px;
+}
+@media (max-width: 900px) {
+  .study {
+    grid-template-columns: 1fr;
+    gap: 26px;
+  }
+  .notes,
+  .cv {
+    width: min(100%, 680px);
+    margin: auto;
+  }
+  .case-heading {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .case-tabs {
+    margin: 20px 0;
+  }
+  .recommendation {
+    grid-template-columns: min(110px, 28%) 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .cv {
+    --pad: 22px;
+    font-size: 15px;
+  }
+  .cv header h2,
+  .cv[data-field='产品与设计'] h2 {
+    font-size: 27px;
+  }
+  .cv header p {
+    font-size: 16px;
+  }
+  .case-tabs {
+    gap: 12px;
+    font-size: 14px;
+  }
+  .case-tabs span {
+    font-size: 12px;
+  }
+  .notes {
+    padding-top: 18px;
+  }
+  .revision .pencil {
+    width: 64px;
+  }
+  .case-heading p {
+    margin-top: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .study mark {
+    background: linear-gradient(var(--marker, #ffe394), var(--marker, #ffe394))
+      no-repeat 0 85%/100% 88%;
+    animation: mark 0.64s var(--ease) both;
+  }
+  @keyframes mark {
+    from {
+      background-size: 0 88%;
+    }
+  }
+  .revision {
+    transition: box-shadow var(--snap) var(--ease);
+  }
+  .project:target .annotation[href='#notes'] mark,
+  #evidence:target mark,
+  .annotation:is(:hover, :focus-visible) mark {
+    animation: ink var(--turn) var(--ease);
+  }
+  @keyframes ink {
+    from {
+      background-size: 0 88%;
+    }
+  }
+  .revision .pencil {
+    transition: transform var(--turn) var(--ease);
+  }
+  .revision:hover .pencil {
+    transform: rotate(-5deg) translateY(-4px);
+  }
+}

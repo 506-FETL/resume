@@ -1,0 +1,187 @@
+.lesson {
+  max-width: 1080px;
+  grid-template-columns: 215px minmax(0, 710px);
+  align-items: start;
+  padding-top: 18px;
+  margin: auto;
+}
+.contents {
+  position: sticky;
+  top: 42px;
+  display: grid;
+  gap: 4px;
+}
+.contents details {
+  display: none;
+}
+.contents strong,
+.contents a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-block: 9px;
+}
+.contents a {
+  text-decoration: none;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.contents a:hover,
+.contents a:focus-visible {
+  color: var(--blue);
+  text-decoration: underline;
+}
+.lesson h1 {
+  font-size: clamp(30px, 3.6vw, 47px);
+}
+.lesson article {
+  font-size: clamp(16px, 1.34vw, 18px);
+  line-height: 1.95;
+}
+.opening {
+  color: var(--muted);
+  margin-top: 18px;
+}
+.lesson section {
+  margin-top: 40px;
+}
+.lesson section h2,
+.dialogue h2 {
+  font-size: clamp(22px, 2vw, 27px);
+  margin: 0 0 14px;
+}
+.lesson section:target h2 {
+  color: var(--blue);
+}
+.workshop,
+.dialogue aside {
+  background: white;
+  box-shadow: var(--lift);
+  padding: clamp(25px, 3.4vw, 44px);
+}
+.workshop h2 {
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.workshop h3 {
+  color: var(--blue);
+  font-size: 16px;
+  margin: 6px 0;
+}
+.drafts > div:first-child h3,
+.drafts > div:first-child p {
+  color: var(--muted);
+}
+.drafts > svg {
+  color: var(--blue);
+  margin-top: 16px;
+}
+.drafts > div:last-child p {
+  background: linear-gradient(#ffefbc, #ffefbc) 0 100%/100% 0.55em no-repeat;
+  display: inline;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.compare-versions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+}
+.compare-versions > div:last-child h3 {
+  color: #136854;
+}
+.workshop table,
+.itinerary,
+.query,
+.chain,
+.print-break {
+  margin-top: 24px;
+  font-size: 16px;
+  background: #eff4fd;
+}
+.workshop table {
+  text-align: left;
+  border-collapse: collapse;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.workshop caption {
+  font-weight: 600;
+  text-align: left;
+  margin-bottom: 8px;
+}
+.workshop td,
+.workshop th {
+  padding: 8px;
+  border-bottom: 1px solid white;
+}
+.workshop tfoot {
+  font-weight: 600;
+  color: var(--blue);
+}
+.itinerary {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 10px 20px;
+}
+.itinerary,
+.chain,
+.query,
+.print-break {
+  padding: 18px 22px;
+}
+.itinerary dt,
+.query b {
+  font-weight: 600;
+  color: var(--blue);
+}
+.query del {
+  color: #a33723;
+}
+.chain {
+  list-style: decimal;
+  padding-left: 45px;
+}
+.print-break {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+}
+.print-break div {
+  width: 32%;
+  padding: 16px;
+  background: white;
+  box-shadow: var(--lift);
+  font-size: 14px;
+}
+.print-break i {
+  width: 94%;
+  height: 5px;
+  background: #c2cce1;
+  margin: 10px 0;
+  display: block;
+}
+.checklist {
+  border-top: 1px solid var(--line);
+  padding-top: 30px;
+}
+.checklist li {
+  display: flex;
+  gap: 12px;
+  margin: 10px 0;
+}
+.checklist svg {
+  color: var(--blue);
+  margin-top: 6px;
+  flex: none;
+}
+.checklist .primary {
+  margin-top: 16px;
+  font-size: 16px;
+}
+.checklist .primary svg {
+  color: white;
+  margin: 0;
+}

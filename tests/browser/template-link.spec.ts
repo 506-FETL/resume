@@ -27,7 +27,8 @@ for (const width of [390, 1440]) {
         }),
       )
 
-      await page.goto('/template?preview=' + templateId)
+      await page.goto('/resume-examples/customer-success')
+      await page.getByRole('link', { name: '使用模板' }).click()
 
       const dialog = page.getByRole('dialog')
 

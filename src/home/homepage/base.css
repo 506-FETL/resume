@@ -217,7 +217,7 @@ body:has(.public-home) {
   display: flex;
   width: fit-content;
   align-items: baseline;
-  font: 700 clamp(86px, 13.25vw, 24svh)/1.03 var(--hand);
+  font: 700 clamp(60px, 9.65vw, 18svh)/1.03 var(--hand);
   letter-spacing: -0.072em;
   white-space: nowrap;
   color: #fffdf1;
@@ -239,14 +239,14 @@ body:has(.public-home) {
 .cover-letter:nth-child(2) {
   rotate: 2deg;
 }
-.cover-letter:nth-child(n + 3) {
+.cover-letter:nth-child(n + 3):nth-child(-n + 6) {
   color: var(--yellow);
 }
 .cover-letter:nth-child(3) {
   margin-left: 0.07em;
   rotate: -2deg;
 }
-.cover-letter:nth-child(5) {
+.cover-letter:last-child {
   rotate: 3deg;
 }
 .cover-paperclip {
@@ -269,8 +269,17 @@ body:has(.public-home) {
   line-height: 1.4;
   text-wrap: balance;
 }
-.cover-lead span {
-  display: inline-block;
+.check-link {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  min-height: 44px;
+  font-size: clamp(16px, 1.3vw, 20px);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.check-link:hover {
+  color: var(--yellow);
 }
 .cover-description {
   max-width: 21em;

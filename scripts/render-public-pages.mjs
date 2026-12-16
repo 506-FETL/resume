@@ -3,23 +3,30 @@ import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { build } from 'vite'
 
-// 公开工具只有一个轻量入口，独立构建以免跟随工作台的依赖分包。
-async function buildTools() {
+// 两个增强入口独立构建，无需下载工作台与 React。
+async function buildClients() {
   const { output } = await build({
     configFile: false,
     build: {
       emptyOutDir: false,
       copyPublicDir: false,
       rollupOptions: {
-        input: { 'public-tools': 'src/guides/tools/client.ts' },
+        input: {
+          'public-tools': 'src/guides/tools/client.ts',
+          'sample-search': 'src/guides/search.ts',
+        },
       },
     },
   })
 
-  return '/' + output.find((file) => file.isEntry).fileName
+  return Object.fromEntries(
+    output
+      .filter((file) => file.isEntry)
+      .map((file) => [file.name, '/' + file.fileName]),
+  )
 }
 
-export async function renderPublicPages(site) {
+export async function renderPublicPages(site, manifest) {
   const outDir = 'node_modules/.vite/home-ssr'
 
   await build({
@@ -40,6 +47,6 @@ export async function renderPublicPages(site) {
 
   return {
     body: renderToString(createElement(Home)),
-    guides: renderGuides(site.href, await buildTools()),
+    guides: renderGuides(site.href, await buildClients(), manifest),
   }
 }
