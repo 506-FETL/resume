@@ -58,7 +58,7 @@ export function SiteHeader() {
       {!isResumeEditor && (
         <Separator
           orientation='vertical'
-          className='mx-2 data-[orientation=vertical]:h-4'
+          className='mx-2 h-4 data-vertical:self-center'
         />
       )}
       {!isResumeEditor && (

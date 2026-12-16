@@ -259,3 +259,43 @@ test('根路径的重置邮件回调保留凭据和返回目标，失效时可�
   await expect(page).toHaveURL('/forgot-password?redirect=%2Fhistory')
   expect(requests).toEqual([])
 })
+
+test('工作台页头分隔线在收起侧栏和手机上均与导航按钮居中对齐', async ({
+  page,
+}) => {
+  await signIn(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/workspace')
+
+  const trigger = page.getByRole('button', { name: '切换导航栏' })
+
+  const line = page.locator(
+    'header [data-slot=separator][data-orientation=vertical]',
+  )
+
+  const check = async () => {
+    await expect(line).toBeVisible()
+
+    const rect = await line.boundingBox()
+    const button = await trigger.boundingBox()
+
+    expect(rect?.width).toBe(1)
+    expect(rect?.height).toBe(16)
+
+    expect(rect!.y + rect!.height / 2).toBeCloseTo(
+      button!.y + button!.height / 2,
+      0,
+    )
+  }
+
+  await check()
+  await trigger.click()
+
+  await expect(
+    page.locator('[data-slot=sidebar][data-state=collapsed]'),
+  ).toBeAttached()
+
+  await check()
+  await page.setViewportSize({ width: 390, height: 820 })
+  await check()
+})
