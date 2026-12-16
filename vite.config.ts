@@ -125,7 +125,7 @@ export default defineConfig({
             res.setHeader('Content-Type', 'text/html; charset=utf-8')
 
             res.end(
-              `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${page.title}</title><link rel="stylesheet" href="/guides.css">${page.head}</head><body>${page.body}</body></html>`,
+              `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${page.title}</title>${page.head}</head><body>${page.body}</body></html>`,
             )
           } catch (error) {
             next(error)

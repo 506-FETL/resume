@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
@@ -48,8 +49,26 @@ export async function renderPublicPages(site, manifest) {
   const { Home, renderGuides } =
     await import('../node_modules/.vite/home-ssr/home.mjs')
 
+  // 公开正文只需要几份小样式。保留开发时的层叠顺序，发布时随 HTML 一起到达。
+  const css = new Map()
+
+  function stylesheets(paths) {
+    const rules = paths.map((path) => {
+      if (!css.has(path)) css.set(path, readFileSync('public' + path, 'utf8'))
+
+      return css.get(path)
+    })
+
+    return '<style>' + rules.join('\n') + '</style>'
+  }
+
   return {
     body: renderToString(createElement(Home)),
-    guides: renderGuides(site.href, await buildClients(), manifest),
+    guides: renderGuides(
+      site.href,
+      await buildClients(),
+      manifest,
+      stylesheets,
+    ),
   }
 }

@@ -10,7 +10,6 @@ import FeatureGuide from './components/feature-guide'
 import VersionDemo from './components/version-demo'
 import { useDeskMotion } from './hooks/use-desk-motion'
 import { useHomeReading } from './hooks/use-home-reading'
-import './homepage.css'
 
 const coverTitle = '在线简历制作平台'
 

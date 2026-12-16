@@ -36,6 +36,7 @@ export function TemplateList({ items = featured }: { items?: Featured[] }) {
                   : undefined
               }
               loading={items === featured && i < 3 ? 'eager' : 'lazy'}
+              fetchPriority={items === featured && i === 0 ? 'high' : undefined}
               decoding='async'
               width='396'
               height='560'

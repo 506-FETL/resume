@@ -1,1 +1,3 @@
+@import './components/feature-guide/style.css';
+@import './components/version-demo/version-demo.css';
 @import './homepage/index.css';

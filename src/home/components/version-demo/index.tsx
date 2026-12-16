@@ -10,7 +10,6 @@ import {
   storyExamples,
   type DemoRole,
 } from '../feature-guide/story-example'
-import './version-demo.css'
 
 interface VersionDemoProps {
   role: DemoRole

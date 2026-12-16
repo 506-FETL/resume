@@ -5,18 +5,42 @@ import { tools } from '../src/guides/navigation.ts'
 import { noindex, site, verification } from './seo-config.mjs'
 import { discoveryIssues, mapDifference } from './search-monitor/discovery.ts'
 
-function locations(xml) {
+function parseMap(xml) {
   const document = new JSDOM(xml, { contentType: 'application/xml' }).window
     .document
 
-  return [...document.querySelectorAll('urlset > url > loc')].map(
-    (node) => node.textContent,
-  )
+  const namespace = 'http://www.sitemaps.org/schemas/sitemap/0.9'
+  const root = document.documentElement
+
+  if (root.namespaceURI !== namespace || root.localName !== 'urlset')
+    throw Error('站点地图根节点或命名空间不正确')
+
+  const entries = [...root.children]
+
+  const urls = entries.map((entry) => {
+    const locations = [...entry.children].filter(
+      (node) => node.localName === 'loc' && node.namespaceURI === namespace,
+    )
+
+    if (
+      entry.namespaceURI !== namespace ||
+      entry.localName !== 'url' ||
+      locations.length !== 1 ||
+      !locations[0].textContent.trim()
+    )
+      throw Error('站点地图每项应包含一个网页网址')
+
+    return locations[0].textContent.trim()
+  })
+
+  return { urls, entries }
 }
 
 export async function publicUrls() {
   // 按待验收版本取公开清单，避免线上漏发页面时只检查剩余的条目。
-  const expected = locations(await readFile('dist/sitemap.xml', 'utf8'))
+  const { urls: expected } = parseMap(
+    await readFile('dist/sitemap.xml', 'utf8'),
+  )
 
   if (
     !expected.includes(site.href) ||
@@ -47,84 +71,112 @@ export async function auditSite(expected, origin = site.href, local = false) {
   }
 
   async function request(path, status, contentType) {
-    const response = await fetch(new URL(path, origin), {
-      redirect: 'manual',
-      signal: AbortSignal.timeout(12000),
-    })
+    try {
+      const response = await fetch(new URL(path, origin), {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(12000),
+      })
 
-    check(
-      response.status === status,
-      path,
-      'HTTP ' + response.status + '，预期 ' + status,
-    )
+      const mime = response.headers.get('content-type')?.toLowerCase() ?? ''
 
-    if (contentType)
       check(
-        response.headers.get('content-type')?.includes(contentType),
+        response.status === status,
         path,
-        '响应类型应包含 ' + contentType,
+        'HTTP ' + response.status + '，预期 ' + status,
       )
 
-    return response
+      if (contentType && !mime.includes(contentType)) {
+        const message =
+          contentType === 'xml' && mime.includes('html')
+            ? '返回 HTML，请检查构建地图及静态路由'
+            : '响应类型应包含 ' + contentType
+
+        check(false, path, message)
+      }
+
+      if (
+        response.status !== status ||
+        !contentType ||
+        !mime.includes(contentType) ||
+        contentType === 'javascript' ||
+        contentType === 'image/webp'
+      ) {
+        await response.body?.cancel()
+
+        return
+      }
+
+      return { headers: response.headers, text: await response.text() }
+    } catch (error) {
+      check(
+        false,
+        path,
+        error.name === 'TimeoutError'
+          ? '请求超时'
+          : '请求失败，请检查网络或响应中断',
+      )
+    }
+  }
+
+  async function inspectMap() {
+    const sitemap = await request('/sitemap.xml', 200, 'xml')
+
+    if (!sitemap) return
+
+    let map
+
+    try {
+      map = parseMap(sitemap.text)
+    } catch {
+      issues.push('/sitemap.xml · XML 格式、命名空间或网址节点不正确')
+
+      return
+    }
+
+    const difference = mapDifference(expected, map.urls)
+
+    sitemapMatches = !difference
+
+    if (difference) issues.push('/sitemap.xml · ' + difference)
+
+    for (const item of featured) {
+      const entry = map.entries[map.urls.indexOf(new URL(item.path, site).href)]
+
+      check(
+        entry?.getElementsByTagNameNS(
+          'http://www.google.com/schemas/sitemap-image/1.1',
+          'loc',
+        )[0]?.textContent === new URL(item.image + '.webp', site).href,
+        item.path,
+        '图片地图不匹配',
+      )
+    }
   }
 
   async function inspect() {
-    const robots = await (
-      await request('/robots.txt', 200, 'text/plain')
-    ).text()
+    const robots = await request('/robots.txt', 200, 'text/plain')
 
-    check(
-      robots.includes('Sitemap: ' + site.href + 'sitemap.xml'),
-      '/robots.txt',
-      '缺少正确的地图地址',
-    )
+    if (robots) {
+      const rules = robots.text
+        .replace(/#.*$/gm, '')
+        .split(/\r?\n/)
+        .map((line) => line.trim())
 
-    check(
-      !/^Disallow:\s*\/\s*$/im.test(robots),
-      '/robots.txt',
-      '发现全站禁止抓取规则',
-    )
+      check(
+        rules.includes('Sitemap: ' + site.href + 'sitemap.xml'),
+        '/robots.txt',
+        '缺少正确的地图地址',
+      )
 
-    const sitemap = await request('/sitemap.xml', 200)
-
-    if (!sitemap.headers.get('content-type')?.includes('xml')) {
-      if (sitemap.headers.get('content-type')?.includes('html'))
-        issues.push(
-          '/sitemap.xml 返回 HTML，请先检查正式站是否已发布构建地图及静态路由。',
-        )
-      else issues.push('/sitemap.xml 响应类型不是 XML')
-
-      await sitemap.body?.cancel()
-    } else {
-      const xml = await sitemap.text()
-      const urls = locations(xml)
-
-      const map = new JSDOM(xml, { contentType: 'application/xml' }).window
-        .document
-
-      for (const item of featured) {
-        const entry = [...map.querySelectorAll('url')].find(
-          (node) =>
-            node.querySelector('loc')?.textContent ===
-            new URL(item.path, site).href,
-        )
-
-        check(
-          entry?.getElementsByTagNameNS(
-            'http://www.google.com/schemas/sitemap-image/1.1',
-            'loc',
-          )[0]?.textContent === new URL(item.image + '.webp', site).href,
-          item.path,
-          '图片地图不匹配',
-        )
-      }
-
-      const difference = mapDifference(expected, urls)
-
-      sitemapMatches = sitemap.status === 200 && !difference
-
-      if (difference) issues.push('/sitemap.xml · ' + difference)
+      // 本站发布的规则允许全部路径。只报告与该约定的偏差，不推断具体爬虫的优先级。
+      check(
+        !rules.some((line) => /^disallow\s*:\s*\S/i.test(line)),
+        '/robots.txt',
+        '出现额外的禁止抓取规则，请核对适用爬虫与路径',
+      )
     }
+
+    await inspectMap()
 
     const titles = new Set()
     const fallback = []
@@ -136,7 +188,10 @@ export async function auditSite(expected, origin = site.href, local = false) {
     for (const url of expected) {
       const { pathname } = new URL(url)
       const response = await request(pathname, 200, 'text/html')
-      const html = await response.text()
+
+      if (!response) continue
+
+      const html = response.text
 
       if (pathname === '/') homepage = html
       else if (homepage && homepage === html) {
@@ -160,7 +215,7 @@ export async function auditSite(expected, origin = site.href, local = false) {
           response.headers.get('x-robots-tag'),
           ...[
             ...doc.querySelectorAll(
-              'meta[name="robots"],meta[name="googlebot"]',
+              'meta[name="robots" i],meta[name="googlebot" i],meta[name="bingbot" i]',
             ),
           ].map((tag) => tag.content),
         ].join(' '),
@@ -206,9 +261,7 @@ export async function auditSite(expected, origin = site.href, local = false) {
         } else if (!toolScripts.has(src)) {
           toolScripts.add(src)
 
-          const script = await request(src, 200, 'javascript')
-
-          await script.body?.cancel()
+          await request(src, 200, 'javascript')
         }
       }
 
@@ -233,13 +286,7 @@ export async function auditSite(expected, origin = site.href, local = false) {
 
         await Promise.all(
           ['', '-small', '-share'].map(async (suffix) => {
-            const response = await request(
-              image + suffix + '.webp',
-              200,
-              'image/webp',
-            )
-
-            await response.body?.cancel()
+            await request(image + suffix + '.webp', 200, 'image/webp')
           }),
         )
       }
@@ -254,13 +301,14 @@ export async function auditSite(expected, origin = site.href, local = false) {
       }
     }
 
-    issues.push(
-      ...discoveryIssues(
-        expected,
-        links,
-        tools.map((tool) => tool.path),
-      ),
-    )
+    if (links.size === expected.length)
+      issues.push(
+        ...discoveryIssues(
+          expected,
+          links,
+          tools.map((tool) => tool.path),
+        ),
+      )
 
     if (fallback.length)
       issues.push(
@@ -272,7 +320,10 @@ export async function auditSite(expected, origin = site.href, local = false) {
 
     for (const path of ['/workspace', '/share/view/seo-check']) {
       const response = await request(path, 200, 'text/html')
-      const doc = new JSDOM(await response.text()).window.document
+
+      if (!response) continue
+
+      const doc = new JSDOM(response.text).window.document
 
       check(
         doc.querySelector('meta[name="robots"][content*="noindex"]') &&

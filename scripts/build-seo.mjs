@@ -20,9 +20,16 @@ const website = {
 const manifest = JSON.parse(await readFile('dist/.vite/manifest.json', 'utf8'))
 const home = manifest['src/home/index.tsx']
 
-const styles = home.css.map(
-  (file) => `<link rel="stylesheet" crossorigin href="/${file}">`,
+const styles = await readFile(
+  'dist/' + manifest['src/home/homepage.css'].file,
+  'utf8',
 )
+
+const fonts = ['cjk', 'latin'].map((name) => {
+  const { file } = manifest['src/home/assets/sketch-' + name + '.woff2']
+
+  return `<link rel="preload" as="font" type="font/woff2" crossorigin href="/${file}">`
+})
 
 const app = await readFile('dist/index.html', 'utf8')
 const { body, guides } = await renderPublicPages(site, manifest)
@@ -98,8 +105,9 @@ function renderDocument({
       'beforeend',
       [
         ...meta,
+        ...fonts,
+        `<style>${styles}</style>`,
         `<link rel="modulepreload" crossorigin href="/${home.file}">`,
-        ...styles,
       ].join('\n    '),
     )
 
@@ -110,7 +118,6 @@ function renderDocument({
     html = `<!doctype html><html lang="zh-CN"><head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="stylesheet" href="/guides.css">
   ${guideHead}
   ${meta.join('\n  ')}
   </head><body>${body}</body></html>`

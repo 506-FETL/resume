@@ -58,15 +58,20 @@ preloadPage(route)
 
 async function loadPage() {
   if (isPublicHome) {
-    for (const font of [
-      new URL('./home/assets/sketch-cjk.woff2', import.meta.url),
-      new URL('./home/assets/sketch-latin.woff2', import.meta.url),
-    ]) {
-      preload(font.href, {
-        as: 'font',
-        type: 'font/woff2',
-        crossOrigin: 'anonymous',
-      })
+    // 预渲染首页已带完整样式和字体提示。开发服务器的空壳才需自行加载。
+    if (!container.hasChildNodes()) {
+      for (const font of [
+        new URL('./home/assets/sketch-cjk.woff2', import.meta.url),
+        new URL('./home/assets/sketch-latin.woff2', import.meta.url),
+      ]) {
+        preload(font.href, {
+          as: 'font',
+          type: 'font/woff2',
+          crossOrigin: 'anonymous',
+        })
+      }
+
+      await import('./home/homepage.css')
     }
 
     const { default: PublicHomepage } = await import('./home')
