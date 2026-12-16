@@ -1,8 +1,6 @@
 import { Archive, CheckSquare, Flag } from 'lucide-react'
-import { AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useShallow } from 'zustand/react/shallow'
-import { PresenceDiv } from '@/components/motion/presence-item'
 import { Button } from '@/components/ui/button'
 import { TrackerSearch } from './search'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -10,7 +8,7 @@ import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import useTrackerStore from '../../store'
 import BatchActions from '../batch-actions'
-import { ViewToggle } from '../header/view-toggle'
+import { BoardNavigation } from './board-navigation'
 import { CompanyPicker } from '../drawer/company-picker'
 import MobileStageFilter from '../mobile-stage-filter'
 import OverviewBar from '../overview-bar'
@@ -19,8 +17,10 @@ import SortMenu from './sort-menu'
 
 export default function TrackerToolbar({
   visibleCount,
+  board,
 }: {
   visibleCount: number | null
+  board: HTMLDivElement | null
 }) {
   const {
     counts,
@@ -73,16 +73,17 @@ export default function TrackerToolbar({
     <div
       role='group'
       aria-label='职位工具'
-      className='ml-auto flex shrink-0 items-center gap-1'
+      className='flex shrink-0 items-center'
     >
       <Button
+        title='重点关注'
         id='tracker-focus-filter'
         variant={focusedOnly ? 'secondary' : 'ghost'}
         size='icon'
         aria-label='重点关注'
         aria-pressed={focusedOnly}
         className={cn(
-          'size-9 rounded-lg md:size-10 md:@min-[620px]/tracker:size-9 md:[@media(pointer:coarse)]:size-11',
+          'size-9 rounded-lg md:@min-[620px]/tracker:[@media(pointer:coarse)]:size-11',
           focusedOnly
             ? 'text-red-600 hover:text-red-600 dark:text-red-400 dark:hover:text-red-400'
             : 'text-muted-foreground',
@@ -97,10 +98,11 @@ export default function TrackerToolbar({
         />
       </Button>
       <Button
+        title='已归档'
         variant={showArchived ? 'secondary' : 'ghost'}
         size='icon'
         className={cn(
-          'size-9 rounded-lg md:size-10 md:@min-[620px]/tracker:size-9 md:[@media(pointer:coarse)]:size-11',
+          'size-9 rounded-lg md:@min-[620px]/tracker:[@media(pointer:coarse)]:size-11',
           !showArchived && 'text-muted-foreground',
         )}
         style={actionTransition}
@@ -116,11 +118,12 @@ export default function TrackerToolbar({
         variant={isSelectMode ? 'secondary' : 'ghost'}
         size='icon'
         className={cn(
-          'size-9 rounded-lg md:size-10 md:@min-[620px]/tracker:size-9 md:[@media(pointer:coarse)]:size-11',
+          'size-9 rounded-lg md:@min-[620px]/tracker:[@media(pointer:coarse)]:size-11',
           !isSelectMode && 'text-muted-foreground',
         )}
         style={actionTransition}
         aria-pressed={isSelectMode}
+        title='批量管理'
         id='tracker-batch-toggle'
         aria-label={isSelectMode ? '退出批量管理' : '批量管理'}
         onClick={isSelectMode ? exitSelectMode : enterSelectMode}
@@ -130,18 +133,24 @@ export default function TrackerToolbar({
     </div>
   )
 
+  const listTools = (
+    <>
+      <Button
+        variant={groupByCompany ? 'secondary' : 'ghost'}
+        size='sm'
+        className='px-2 text-xs'
+        aria-pressed={groupByCompany}
+        onClick={() => setGroupByCompany(!groupByCompany)}
+      >
+        按公司分组
+      </Button>
+      <SortMenu />
+    </>
+  )
+
   return (
-    <div className='shrink-0 py-1 md:border-b md:py-3 [@media(max-height:500px)]:max-h-[calc(100%-5rem)] [@media(max-height:500px)]:overflow-y-auto [@media(max-height:500px)]:overscroll-contain'>
-      <div className='flex flex-col gap-2 md:gap-3'>
-        {!isMobile && (
-          <div className='hidden shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 md:flex'>
-            <OverviewBar />
-            <div className='ml-auto flex shrink-0 items-center gap-3'>
-              <ViewToggle />
-              {actionTools}
-            </div>
-          </div>
-        )}
+    <div className='mb-3 shrink-0 [@media(max-height:570px)]:max-h-[calc(100%-6rem)] [@media(max-height:570px)]:overflow-y-auto [@media(max-height:570px)]:overscroll-contain'>
+      <div className='flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2'>
         <span className='sr-only' role='status'>
           {busy
             ? '正在加载职位'
@@ -151,8 +160,16 @@ export default function TrackerToolbar({
                 ? '职位数量暂不可用'
                 : `当前显示 ${visibleCount} 个职位`}
         </span>
-        <div className='flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-3 md:gap-x-3'>
-          <div className='flex min-w-0 basis-full items-center gap-2 md:max-w-lg md:flex-[1_1_18rem]'>
+        {!isMobile && <OverviewBar />}
+        <div
+          className={cn(
+            'order-1 flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1',
+            effectiveViewMode === 'board'
+              ? '@min-[1080px]/tracker:order-none @min-[1080px]/tracker:ml-auto @min-[1080px]/tracker:w-auto'
+              : '@min-[1190px]/tracker:order-none @min-[1190px]/tracker:ml-auto @min-[1190px]/tracker:w-auto',
+          )}
+        >
+          <div className='flex min-w-0 basis-full items-center gap-2 md:max-w-md md:flex-[1_1_14rem] @min-[1080px]/tracker:w-[19rem] @min-[1080px]/tracker:flex-none'>
             <TrackerSearch isMobile={isMobile} />
             <FilterMenu mobile={isMobile} />
           </div>
@@ -161,7 +178,7 @@ export default function TrackerToolbar({
               <MobileStageFilter />
             </div>
           )}
-          <div className='min-w-0 flex-1 md:w-44 md:flex-none'>
+          <div className='min-w-0 flex-1 md:w-32 @min-[600px]/tracker:w-36 md:flex-none @min-[1080px]/tracker:w-[8.25rem]'>
             <label htmlFor='tracker-company-filter' className='sr-only'>
               按公司筛选
             </label>
@@ -174,48 +191,22 @@ export default function TrackerToolbar({
               inputClassName={
                 isMobile
                   ? 'h-9 border-transparent bg-transparent shadow-none dark:bg-transparent [&>input]:pl-0'
-                  : undefined
+                  : 'h-9 rounded-lg shadow-none'
               }
             />
           </div>
-          <div className='order-1 flex basis-full flex-wrap items-center gap-2 empty:hidden md:order-none md:ml-auto md:basis-auto md:justify-end'>
-            <AnimatePresence initial={false}>
-              {!isMobile && effectiveViewMode === 'list' && (
-                <PresenceDiv
-                  key='company-group-toggle'
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: reduce ? 0 : DURATION.fast }}
-                >
-                  <Button
-                    variant={groupByCompany ? 'secondary' : 'outline'}
-                    size='sm'
-                    className='h-9 whitespace-nowrap text-xs'
-                    aria-pressed={groupByCompany}
-                    onClick={() => setGroupByCompany(!groupByCompany)}
-                  >
-                    按公司分组
-                  </Button>
-                </PresenceDiv>
-              )}
-            </AnimatePresence>
-            <AnimatePresence initial={false}>
-              {!isMobile && effectiveViewMode === 'list' && (
-                <PresenceDiv
-                  key='sort-menu'
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: reduce ? 0 : DURATION.fast }}
-                >
-                  <SortMenu />
-                </PresenceDiv>
-              )}
-            </AnimatePresence>
-          </div>
-          {isMobile && actionTools}
+          <div className='ml-auto'>{actionTools}</div>
         </div>
+        {!isMobile &&
+          (effectiveViewMode === 'board' ? (
+            <div className='ml-auto @min-[1080px]/tracker:ml-0'>
+              <BoardNavigation board={board} />
+            </div>
+          ) : (
+            <div className='order-2 ml-auto flex gap-1 @min-[705px]/tracker:order-none @min-[1190px]/tracker:ml-0'>
+              {listTools}
+            </div>
+          ))}
       </div>
       <BatchActions selectableCount={visibleCount ?? 0} />
     </div>

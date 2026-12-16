@@ -44,6 +44,8 @@ export interface TrackerStore
 
   // 看板 UI
   rejectedCollapsed: boolean
+  boardTarget: { metric: TrackerMetricKey } | null
+  locateBoard: (key: TrackerMetricKey | null) => void
 
   // 选择模式
   selectedIds: Set<string>

@@ -26,17 +26,16 @@ export interface TrackerOverviewStats {
 export function resolveTrackerMetricStatus(
   jobs: JobApplication[],
   metric: TrackerMetricKey | null,
+  pendingByStage: Partial<Record<ApplicationStatus, number>>,
 ): ApplicationStatus | null {
-  if (!metric) return null
-  if (metric === 'applied')
-    return (
-      APPLICATION_STATUS_ORDER.find((status) =>
-        jobs.some((job) => job.status === status && matchesMetric(job, metric)),
-      ) ?? null
-    )
   if (metric !== 'pending') return metric
 
-  return getPendingJob(jobs)?.status ?? null
+  // 到期的职位可能在列的下一页，仍可根据统计定位阶段。
+  return (
+    getPendingJob(jobs)?.status ??
+    APPLICATION_STATUS_ORDER.find((status) => pendingByStage[status]) ??
+    null
+  )
 }
 
 export function getPendingJob(jobs: JobApplication[]) {

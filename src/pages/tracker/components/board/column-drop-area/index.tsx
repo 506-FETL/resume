@@ -103,9 +103,9 @@ export function BoardColumnDropArea({
       aria-label={`${APPLICATION_STATUS_CONFIG[status].label}职位`}
       data-motion-drop-container={status}
       className={cn(
-        'flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-b-lg px-2 pt-1 pb-2 transition-[background-color,box-shadow] [scrollbar-width:thin]',
+        'flex min-h-0 flex-1 flex-col gap-2.5 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-b-xl px-2.5 pt-px pb-3 transition-[background-color,box-shadow] [scrollbar-width:thin]',
         active && 'bg-primary/5',
-        highlighted && !active && 'bg-primary/5',
+        highlighted && !active && 'bg-foreground/[0.015]',
       )}
       style={{
         boxShadow: active
@@ -126,16 +126,11 @@ export function BoardColumnDropArea({
             layoutItems={rows}
           />
         ))
-      ) : (
-        <div
-          className={cn(
-            'flex min-h-[72px] shrink-0 items-center justify-center rounded-lg border border-dashed border-border/70 px-3 text-xs text-muted-foreground',
-            active && 'border-primary/50 bg-primary/5 text-primary',
-          )}
-        >
-          拖入此列
+      ) : active ? (
+        <div className='grid min-h-20 shrink-0 place-items-center rounded-lg border border-dashed border-primary/40 text-sm text-muted-foreground'>
+          移到{APPLICATION_STATUS_CONFIG[status].label}
         </div>
-      )}
+      ) : null}
       <MoreJobs {...page} />
     </div>
   )

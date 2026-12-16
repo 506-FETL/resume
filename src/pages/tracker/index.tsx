@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom'
-import { memo, useEffect, useMemo, useRef } from 'react'
+import { memo, useState, useEffect, useMemo, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { PageLayout, PageTitle } from '@/components/layout/page-layout'
 import { AnimatedContent } from '@/components/motion/animated-content'
@@ -18,18 +18,17 @@ import { toast } from 'sonner'
 import { useTrackerOverview } from './hooks/use-tracker-overview'
 import TrackerHeader from './components/header'
 import { TrackerPageState } from './components/page-state'
-import { TrackerContentSkeleton } from '@/components/page-skeletons/tracker'
+import {
+  TrackerAgendaSkeleton,
+  TrackerContentSkeleton,
+} from '@/components/page-skeletons/tracker'
+import { Agenda } from './components/agenda'
 import TrackerToolbar from './components/toolbar'
 import ViewTransition from './components/view-transition'
 import { useTrackerJobs } from './hooks/use-tracker-jobs'
 import useTrackerStore, { showFocusedTrackerJobs } from './store'
 import { selectTrackerListJobs } from './store/selectors'
-import {
-  filterJobs,
-  getPendingJob,
-  getNextActionBadge,
-  getTrackerLoadErrorMeta,
-} from './utils'
+import { filterJobs, getTrackerLoadErrorMeta } from './utils'
 
 function TrackerContent() {
   const {
@@ -198,13 +197,7 @@ function TrackerContent() {
 
   const selecting = useTrackerStore((state) => state.isSelectMode)
 
-  const nextJob = useMemo(
-    () =>
-      selecting || filtering || showArchived
-        ? undefined
-        : getPendingJob(visibleJobs),
-    [selecting, filtering, showArchived, visibleJobs],
-  )
+  const [board, setBoard] = useState<HTMLDivElement | null>(null)
 
   const firstJob =
     !busy &&
@@ -217,13 +210,18 @@ function TrackerContent() {
     !overview.busy &&
     overview.stats.total === 0
 
+  const locating = useTrackerStore((state) => Boolean(state.boardTarget))
+
+  // 指定阶段没有匹配职位时，仍保留空列及其高亮。
+  const keepBoard = viewMode === 'board' && (filterStatus || locating)
+
   const state = firstJob
     ? 'first'
     : busy
       ? 'loading'
       : error && !isInitialized
         ? 'error'
-        : visibleJobs.length || more
+        : visibleJobs.length || more || keepBoard
           ? viewMode
           : filtering
             ? 'filtered'
@@ -233,15 +231,20 @@ function TrackerContent() {
 
   return (
     <>
-      <PageLayout workspace>
+      <PageLayout
+        workspace
+        className='gap-4 md:gap-6 [@media(max-height:500px)]:gap-2'
+      >
         {firstJob ? <PageTitle>求职跟进</PageTitle> : <TrackerHeader />}
         <main
           aria-label='职位工作区'
-          className={`@container/tracker flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background ${firstJob ? '' : 'md:border-t'}`}
+          className='@container/tracker flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background'
         >
-          {!firstJob && <TrackerToolbar visibleCount={visibleCount} />}
           {!firstJob && (
-            <div className='flex min-h-7 shrink-0 items-center text-xs text-muted-foreground'>
+            <TrackerToolbar board={board} visibleCount={visibleCount} />
+          )}
+          {!firstJob && (error || showRefreshing || loading) && (
+            <div className='flex shrink-0 items-center text-xs text-muted-foreground'>
               {isInitialized && (
                 <>
                   <span role='status' className='sr-only'>
@@ -280,29 +283,28 @@ function TrackerContent() {
                         <Spinner className='size-3' aria-hidden />
                         正在刷新职位
                       </span>
-                    ) : nextJob ? (
-                      <Button
-                        variant='link'
-                        size='sm'
-                        className='h-8 max-w-full justify-start gap-2 px-1 text-xs'
-                        onClick={() =>
-                          useTrackerStore.getState().openJobDrawer(nextJob)
-                        }
-                      >
-                        <span className='shrink-0 font-medium text-amber-700 dark:text-amber-400'>
-                          {getNextActionBadge(nextJob)?.label ?? '待跟进'}
-                        </span>
-                        <span className='truncate'>
-                          {nextJob.company} ·{' '}
-                          {nextJob.next_action || nextJob.position}
-                        </span>
-                      </Button>
                     ) : null}
                   </AnimatedContent>
                 </>
               )}
             </div>
           )}
+          {busy && !selecting && !showArchived && <TrackerAgendaSkeleton />}
+          {isInitialized &&
+            !selecting &&
+            !showArchived &&
+            (state === 'board' || state === 'list') && (
+              <Agenda
+                key={JSON.stringify([
+                  filterStatus,
+                  metricFilter,
+                  focusedOnly,
+                  filterCompanyId,
+                  searchKeyword,
+                ])}
+                jobs={visibleJobs}
+              />
+            )}
           <ViewTransition
             id={isMobile && !firstJob ? 'tracker-mobile-results' : undefined}
             role={isMobile && !firstJob ? 'tabpanel' : undefined}
@@ -312,14 +314,14 @@ function TrackerContent() {
                 : undefined
             }
             animationKey={state}
-            className='flex min-h-0 min-w-0 flex-1 flex-col pt-1 md:pt-3'
+            className='flex min-h-0 min-w-0 flex-1 flex-col'
           >
             {state === 'first' ? (
               <FirstJob inline />
             ) : state === 'loading' ? (
               <TrackerContentSkeleton viewMode={viewMode} />
             ) : state === 'board' ? (
-              <BoardView jobs={visibleJobs} />
+              <BoardView jobs={visibleJobs} onBoard={setBoard} />
             ) : state === 'list' ? (
               <div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
                 <ListView jobs={visibleJobs} />

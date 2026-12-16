@@ -1,3 +1,4 @@
+import { FirstEntry } from '../first-entry'
 import { createDeferredComponent } from '@/components/deferred-content'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TrackerContentSkeleton } from '@/components/page-skeletons/tracker'
@@ -5,7 +6,9 @@ import type { JobApplication } from '@/features/tracker/types'
 
 type ViewProps = { jobs: JobApplication[] }
 
-export const BoardView = createDeferredComponent<ViewProps>(
+export const BoardView = createDeferredComponent<
+  ViewProps & { onBoard: (node: HTMLDivElement | null) => void }
+>(
   () => import('../board'),
   '职位看板',
   <TrackerContentSkeleton viewMode='board' />,
@@ -29,14 +32,10 @@ export const MobileList = createDeferredComponent<ViewProps>(
 export const FirstJob = createDeferredComponent(
   () => import('../drawer/add-job'),
   '新增职位表单',
-  <div
-    className='mx-auto w-full max-w-md space-y-6 px-1 pt-4 sm:pt-[8vh]'
-    aria-busy='true'
-  >
-    <h2 className='text-lg font-semibold tracking-tight'>记录第一份意向职位</h2>
+  <FirstEntry>
     <Skeleton className='h-16 w-full' />
     <Skeleton className='h-16 w-full' />
     <Skeleton className='h-10 w-full' />
-  </div>,
+  </FirstEntry>,
   { wrapFallback: false },
 )

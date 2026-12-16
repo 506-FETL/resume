@@ -8,6 +8,7 @@ import {
 } from '@/features/tracker/account-scope'
 import { emptyTrackerPages } from './workflow-save/job-pages'
 import { createTrackerPersistence } from './workflow-save'
+import { createTrackerView } from './view'
 import { createTrackerCompanies } from './companies'
 import { createTrackerSubmissions } from './submissions'
 import { filterJobs } from '@/features/tracker/filtering'
@@ -139,25 +140,9 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
     referralSourceId: null,
 
     // 共享状态操作
-    setViewMode: (mode) => set({ viewMode: mode }),
-    setFilterStatus: (status) =>
-      set({ filterStatus: status, metricFilter: null, selectedIds: new Set() }),
-    setMetricFilter: (key) =>
-      set((state) => ({
-        metricFilter: state.metricFilter === key ? null : key,
-        filterStatus: null,
-        selectedIds: new Set(),
-      })),
-    clearFilters: () =>
-      set({
-        filterStatus: null,
-        metricFilter: null,
-        filterCompanyId: null,
-        focusedOnly: false,
-        selectedIds: new Set(),
-      }),
+    ...createTrackerView(set),
     setFocusedOnly: (value) =>
-      set({ focusedOnly: value, selectedIds: new Set() }),
+      set({ focusedOnly: value, boardTarget: null, selectedIds: new Set() }),
     toggleJobFocus: async (id, focused) => {
       const focusedAt = focused ? new Date().toISOString() : null
 
@@ -173,11 +158,15 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
       })
     },
     setSearchKeyword: (keyword) =>
-      set({ searchKeyword: keyword, selectedIds: new Set() }),
+      set({
+        searchKeyword: keyword,
+        boardTarget: null,
+        selectedIds: new Set(),
+      }),
     setShowArchived: (value) =>
-      set({ showArchived: value, selectedIds: new Set() }),
+      set({ showArchived: value, boardTarget: null, selectedIds: new Set() }),
     setFilterCompanyId: (id) =>
-      set({ filterCompanyId: id, selectedIds: new Set() }),
+      set({ filterCompanyId: id, boardTarget: null, selectedIds: new Set() }),
     setGroupByCompany: (value) => set({ groupByCompany: value }),
     setSort: (sortBy) =>
       set((state) =>
@@ -387,6 +376,7 @@ subscribeTrackerAccountScope(() => {
     searchKeyword: '',
     filterStatus: null,
     metricFilter: null,
+    boardTarget: null,
     showArchived: false,
     filterCompanyId: null,
     focusedOnly: false,

@@ -1,3 +1,4 @@
+import { FirstEntry } from '../../first-entry'
 import { restoreDialogFocus } from '@/lib/dialog-focus'
 import { useAddJob } from './use-add-job'
 import {
@@ -128,21 +129,10 @@ export default function AddJobDrawer({
   return (
     <>
       {inline ? (
-        <div className='min-h-0 flex-1 overflow-y-auto'>
-          <section
-            className='mx-auto w-full max-w-md space-y-6 px-1 pt-4 pb-8 sm:pt-[8vh]'
-            aria-labelledby='first-job-title'
-          >
-            <h2
-              id='first-job-title'
-              className='text-lg font-semibold tracking-tight'
-            >
-              记录第一份意向职位
-            </h2>
-            {fields}
-            {actions}
-          </section>
-        </div>
+        <FirstEntry>
+          {fields}
+          {actions}
+        </FirstEntry>
       ) : isMobile ? (
         <Drawer
           open={addDrawerOpen}
