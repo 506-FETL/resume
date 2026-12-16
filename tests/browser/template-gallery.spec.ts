@@ -7,7 +7,7 @@ test('模板目录选版不打开弹窗，方向键定位，预览退出恢复�
 }) => {
   await page.setViewportSize({ width: 1440, height: 830 })
 
-  const { details, offsets } = await gallery(page, baseURL)
+  const { details } = await gallery(page, baseURL)
 
   await page.goto('/template')
 
@@ -27,12 +27,13 @@ test('模板目录选版不打开弹窗，方向键定位，预览退出恢复�
   await stage.getByRole('button', { name: '上一套模板' }).click()
   await expect(stage.getByRole('heading')).toHaveText('纸样 4')
   await expect(cards.nth(4)).toHaveAttribute('aria-pressed', 'true')
-  await cards.nth(4).press('End')
-  await expect(cards.nth(11)).toBeInViewport()
+  await cards.nth(11).scrollIntoViewIfNeeded()
   await expect(cards).toHaveCount(18)
-  expect(offsets).toEqual([0, 12])
+  await cards.nth(4).press('End')
+  await expect(cards.last()).toBeFocused()
+  await expect(cards.last()).toBeInViewport()
   await page.keyboard.press('ArrowRight')
-  await expect(cards.nth(12)).toBeFocused()
+  await expect(cards.last()).toBeFocused()
   await page.keyboard.press('Home')
   await expect(cards.first()).toBeFocused()
   await expect(cards.first()).toBeInViewport()
@@ -51,6 +52,41 @@ test('模板目录选版不打开弹窗，方向键定位，预览退出恢复�
   await expect(dialog).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(open).toBeFocused()
+})
+
+test('模板目录追加时保留焦点，按右方向键跨页选中下一张', async ({
+  page,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 850 })
+
+  // 视口可能在首次渲染时就触发预加载，等 End 定位后再返回第二页。
+  let release!: () => void
+
+  const nextPage = new Promise<void>((resolve) => {
+    release = resolve
+  })
+
+  const { offsets } = await gallery(page, baseURL, nextPage)
+
+  await page.goto('/template')
+
+  const list = page.getByRole('region', { name: '模板列表' })
+  const cards = list.locator('[data-template-preview-trigger]')
+
+  await expect(page.getByRole('region', { name: '模板首页' })).toBeVisible()
+  await expect(cards).toHaveCount(12)
+  await cards.first().press('End')
+  await expect(cards.nth(11)).toBeFocused()
+  await expect(cards.nth(11)).toBeInViewport()
+  await expect(cards.nth(11)).toHaveAttribute('aria-pressed', 'true')
+  release()
+  await expect(cards).toHaveCount(18)
+  expect(offsets).toEqual([0, 12])
+  await expect(cards.nth(11)).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(cards.nth(12)).toBeFocused()
+  await expect(cards.nth(12)).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('模板按前后顺序切换，连续换版可打断，减少动效时直接显示', async ({

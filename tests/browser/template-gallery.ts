@@ -29,7 +29,11 @@ function entry(i: number) {
   }
 }
 
-export async function gallery(page: Page, baseURL?: string) {
+export async function gallery(
+  page: Page,
+  baseURL?: string,
+  nextPage?: Promise<void>,
+) {
   await setupNetwork(page, baseURL)
   await signIn(page)
 
@@ -49,12 +53,13 @@ export async function gallery(page: Page, baseURL?: string) {
     }),
   )
 
-  await page.route('**/official_template_card_summaries?*', (route) => {
+  await page.route('**/official_template_card_summaries?*', async (route) => {
     const q = new URL(route.request().url()).searchParams
     const offset = Number(q.get('offset'))
 
     offsets.push(offset)
 
+    if (offset > 0 && nextPage) await nextPage
     if (fail) return route.fulfill({ status: 503, json: [] })
 
     const hits = rows.filter(
