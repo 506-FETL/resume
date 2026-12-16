@@ -52,15 +52,16 @@ function saveReading(change: { role?: DemoRole; place?: ReadingPlace }) {
 }
 
 export function useHomeReading() {
-  const [role, setRole] = useState<DemoRole>(() =>
-    window.history.state?.homeReading?.role === 'frontend'
-      ? 'frontend'
-      : 'design',
-  )
-
+  const [role, setRole] = useState<DemoRole>('design')
   const selectedRoleRef = useRef(role)
 
   useLayoutEffect(() => {
+    // 初次渲染与静态首页保持一致，接管后再恢复浏览历史。
+    if (window.history.state?.homeReading?.role === 'frontend') {
+      selectedRoleRef.current = 'frontend'
+      setRole('frontend')
+    }
+
     const track = document.getElementById('guide')!
     const frame = track.querySelector<HTMLElement>('.story-frame')!
 

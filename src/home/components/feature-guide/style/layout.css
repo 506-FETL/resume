@@ -78,6 +78,7 @@
   margin: 0;
 }
 .story-drawing > svg {
+  visibility: hidden;
   pointer-events: none;
   overflow: visible;
   display: block;

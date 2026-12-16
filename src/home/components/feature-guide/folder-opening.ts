@@ -186,6 +186,9 @@ export function createFolderOpening(track: HTMLElement, reduced: boolean) {
       height: `${height}px`,
     })
 
+    // 首帧由封面原位显示文件夹，滚动画布定位后在同一帧交接。
+    origin.dataset.positioned = ''
+    desk.style.visibility = 'visible'
     fixed = false
     hero.style.setProperty('--cover-height', `${hero.offsetHeight}px`)
 

@@ -10,6 +10,10 @@ import { defineConfig, loadEnv } from 'vite'
 import type { Plugin, PreviewServer, ViteDevServer } from 'vite'
 import Pages from 'vite-plugin-pages'
 import wasm from 'vite-plugin-wasm'
+import { navigation, tools } from './src/guides/navigation'
+import { featured } from './src/guides/featured'
+import { samples } from './src/guides/samples'
+import { rewrites } from './vercel.json'
 import { WORKSPACE_PATH } from './src/lib/workspace-path'
 
 // 仅合并各工作台入口实测共用的图标，首页和编辑器专用图标仍随各自入口加载。
@@ -81,6 +85,10 @@ function experienceFileView(): Plugin {
   }
 }
 
+const guidePaths = new Set(
+  [...navigation, ...samples, ...featured, ...tools].map((page) => page.path),
+)
+
 export default defineConfig({
   // Vite 7 的依赖缓存哈希不包含 entries，隔离旧扫描范围留下的缓存。
   cacheDir: 'node_modules/.vite/source-scan',
@@ -91,6 +99,84 @@ export default defineConfig({
   },
   plugins: [
     experienceFileView(),
+    {
+      name: 'preview-public-routes',
+      config(_, env) {
+        if (env.isPreview) return { appType: 'mpa' }
+      },
+      configureServer(server) {
+        server.middlewares.use(async (req, res, next) => {
+          const { pathname } = new URL(req.url ?? '/', 'http://localhost')
+
+          if (!guidePaths.has(pathname)) return next()
+
+          try {
+            const { renderGuides } = await server.ssrLoadModule(
+              '/src/guides/render.tsx',
+            )
+
+            const page = renderGuides('http://localhost').find(
+              (item: { path: string }) => item.path === pathname,
+            )
+
+            res.setHeader('Content-Type', 'text/html; charset=utf-8')
+
+            res.end(
+              `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${page.title}</title><link rel="stylesheet" href="/guides.css">${page.head}</head><body>${page.body}</body></html>`,
+            )
+          } catch (error) {
+            next(error)
+          }
+        })
+      },
+      configurePreviewServer(server) {
+        const [app] = rewrites
+        const route = new RegExp('^' + app.source + '$')
+
+        server.middlewares.use((req, res, next) => {
+          const { pathname, search } = new URL(
+            req.url ?? '/',
+            'http://localhost',
+          )
+
+          const clean =
+            pathname
+              .replace(/\.html$/, '')
+              .replace(/\/index$/, '')
+              .replace(/\/$/, '') || '/'
+
+          if (pathname !== clean) {
+            res.writeHead(308, { Location: clean + search })
+            res.end()
+
+            return
+          }
+
+          if (route.test(pathname)) req.url = app.destination + '.html' + search
+          if (guidePaths.has(pathname)) req.url = pathname + '.html' + search
+
+          next()
+        })
+
+        // 静态文件和合法入口已由 Vite 处理，剩余导航交给原有的 404 页面。
+        return () => {
+          server.middlewares.use(async (req, res, next) => {
+            if (
+              req.url?.startsWith('/index.html') ||
+              !req.headers.accept?.includes('text/html')
+            )
+              return next()
+
+            const html = await readFile(
+              path.join(server.config.build.outDir, '404.html'),
+            )
+
+            res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' })
+            res.end(html)
+          })
+        }
+      },
+    },
     {
       name: 'pdf-character-maps',
       apply: 'build',

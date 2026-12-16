@@ -1,7 +1,7 @@
 import { startDiagnostics, record } from './lib/diagnostics'
 import { StrictMode } from 'react'
 import { preload } from 'react-dom'
-import { createRoot } from 'react-dom/client'
+import { createRoot, hydrateRoot } from 'react-dom/client'
 import { dashboardShell } from '@/components/layout/load-dashboard-shell'
 import { hasAuthCallback } from '@/lib/auth/recovery-callback'
 import { WORKSPACE_PATH } from '@/lib/workspace-path'
@@ -10,12 +10,27 @@ import { selectWorkspaceVisit, preloadPage } from '@/routes/visit'
 
 startDiagnostics()
 
+const container = document.getElementById('root')!
 const { pathname, search, hash } = window.location
 const route = describeRoute(pathname, search, hasAuthCallback)
 const { isPublicHome } = route
 
 // 旧邮件回到根路径时，保留 SDK 尚未消费的验证码或令牌。
 if (pathname === '/' && hasAuthCallback) {
+  container.replaceChildren()
+
+  document.head
+    .querySelectorAll(
+      'link[rel="canonical"], meta[property^="og:"], meta[name="description"], meta[name="twitter:card"], script[type="application/ld+json"]',
+    )
+    .forEach((tag) => tag.remove())
+
+  const robots = document.createElement('meta')
+
+  robots.name = 'robots'
+  robots.content = 'noindex'
+  document.head.append(robots)
+
   window.history.replaceState(
     window.history.state,
     '',
@@ -40,8 +55,6 @@ if (route.startSession) {
 if (!isPublicHome && !route.isShareView) dashboardShell.load().catch(() => {})
 
 preloadPage(route)
-
-const root = createRoot(document.getElementById('root')!)
 
 async function loadPage() {
   if (isPublicHome) {
@@ -70,9 +83,26 @@ async function loadPage() {
 }
 
 loadPage().then(
-  (page) => root.render(<StrictMode>{page}</StrictMode>),
+  (page) => {
+    const app = <StrictMode>{page}</StrictMode>
+
+    if (isPublicHome && container.hasChildNodes()) {
+      hydrateRoot(container, app)
+    } else {
+      createRoot(container).render(app)
+    }
+  },
   () => {
     record('startup', 'failed')
-    root.render(<p role='alert'>页面未能加载，请刷新后重试。</p>)
+
+    if (isPublicHome && container.hasChildNodes()) {
+      document.documentElement.classList.remove('js')
+
+      return
+    }
+
+    createRoot(container).render(
+      <p role='alert'>页面未能加载，请刷新后重试。</p>,
+    )
   },
 )

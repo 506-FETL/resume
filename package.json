@@ -6,10 +6,12 @@
   "packageManager": "pnpm@10.33.3",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build --manifest && node scripts/build-seo.mjs",
     "vercel-build": "node scripts/build-file-view-config.mjs",
     "build:email-templates": "node scripts/build-email-templates.mjs",
     "preview": "vite preview",
+    "seo:check": "node scripts/check-seo.mjs",
+    "seo:report": "node scripts/search-report.mjs",
     "test": "vitest run",
     "test:unit": "vitest run",
     "test:watch": "vitest",
@@ -23,7 +25,8 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier . --write && eslint . --fix --fix-type layout",
-    "format:check": "eslint . --max-warnings 0 && prettier . --check"
+    "format:check": "eslint . --max-warnings 0 && prettier . --check",
+    "seo:images": "node scripts/template-images.mjs"
   },
   "dependencies": {
     "@ai-sdk/deepseek": "^2.0.81",
@@ -166,6 +169,7 @@
     "@vitejs/plugin-react": "^5.1.0",
     "@vitest/coverage-v8": "^4.1.12",
     "baseline-browser-mapping": "^2.9.19",
+    "csv-parse": "^6.2.1",
     "eslint": "^9.39.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-react-hooks": "^7.0.1",

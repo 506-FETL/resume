@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <script>
+      document.documentElement.classList.add('js')
       if (location.pathname !== '/') {
         let theme
         try {
@@ -25,11 +26,8 @@
     </style>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      name="description"
-      content="在 GResume 写简历，为不同岗位各留一版。分享给朋友审阅，也可以在投递后记下公司、日期和当时发的版本。"
-    />
-    <title>GResume · 简历制作与求职跟进</title>
+    <meta name="robots" content="noindex" />
+    <title>GResume</title>
   </head>
   <body>
     <div id="root"></div>

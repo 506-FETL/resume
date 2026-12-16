@@ -15,6 +15,7 @@ import { useTemplateGalleryCatalog } from '@/store/resume-template/gallery-catal
 import { useGalleryNavigation } from '../../hooks/use-gallery-navigation'
 import { useTemplatePageStore } from '../../store'
 import CatalogFooter from '../catalog-footer'
+import LinkedPreview from '../linked-preview'
 import PaperPreview from '../paper-preview'
 import TemplateCard from '../template-card'
 import TemplateFilters from '../template-filters'
@@ -109,7 +110,12 @@ export default function Gallery() {
       filters={<TemplateFilters onReset={clear} />}
       preview={preview}
       previewRef={measure}
-      feedback={feedback}
+      feedback={
+        <>
+          <LinkedPreview />
+          {feedback}
+        </>
+      }
     >
       {catalog.status === 'error' ? (
         <TemplateResourceStatus error={catalog.error.message} onRetry={retry} />

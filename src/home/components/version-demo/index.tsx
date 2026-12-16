@@ -32,7 +32,12 @@ export default function VersionDemo({ role, onRoleChange }: VersionDemoProps) {
           className='cover-origin'
           viewBox='0 0 600 450'
           aria-hidden='true'
-        />
+          strokeLinecap='round'
+          strokeLinejoin='round'
+        >
+          <use href='#cover-back' />
+          <use href='#cover-front' />
+        </svg>
 
         <Tabs
           className='cover-versions'

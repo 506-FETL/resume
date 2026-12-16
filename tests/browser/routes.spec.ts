@@ -39,7 +39,7 @@ test('游客从展示首页进入工作台和简历库，访问求职跟进后�
   await page.goto('/')
 
   await page
-    .getByRole('navigation', { name: '首页导航' })
+    .getByRole('banner')
     .getByRole('link', { name: '进入工作台' })
     .click()
 

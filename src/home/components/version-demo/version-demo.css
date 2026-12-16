@@ -22,6 +22,10 @@
   pointer-events: none;
 }
 
+.cover-origin[data-positioned] use {
+  display: none;
+}
+
 .cover-artboard {
   left: 1.6%;
   transform: rotate(-6deg);

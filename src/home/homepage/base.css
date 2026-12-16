@@ -86,6 +86,18 @@ body:has(.public-home) {
   right: var(--pad);
   transform: rotate(-0.06deg);
 }
+.home-mast nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: clamp(16px, 1.3vw, 20px);
+  font-weight: 700;
+  text-underline-offset: 0.34em;
+}
+.home-mast nav a:hover,
+.home-mast nav a:focus-visible {
+  text-decoration: underline 2px var(--yellow);
+}
 .home-brand {
   display: inline-flex;
   align-items: center;

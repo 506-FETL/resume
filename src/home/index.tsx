@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { ArrowUp, ArrowUpRight } from 'lucide-react'
+import { navigation } from '@/guides/navigation'
 import { Button } from '@/components/ui/button'
 import { DURATION, EASE } from '@/lib/motion'
 import { WORKSPACE_PATH } from '@/lib/workspace-path'
@@ -51,8 +52,13 @@ export default function PublicHomepage() {
             <PaperMark /> GResume
           </a>
           <nav aria-label='首页导航'>
-            <WorkspaceLink compact />
+            {navigation.map(({ path, label }) => (
+              <a key={path} href={path}>
+                {label}
+              </a>
+            ))}
           </nav>
+          <WorkspaceLink compact />
         </div>
       </header>
       <main id='main' tabIndex={-1}>
@@ -126,6 +132,13 @@ export default function PublicHomepage() {
           <span className='end-brand'>
             <PaperMark /> GResume
           </span>
+          <nav aria-label='简历指南'>
+            {navigation.map(({ path, label }) => (
+              <a key={path} href={path}>
+                {label}
+              </a>
+            ))}
+          </nav>
           <a href='#top'>
             回到封面 <ArrowUp size={15} aria-hidden />
           </a>

@@ -1,0 +1,188 @@
+import { dirname } from 'node:path'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { JSDOM } from 'jsdom'
+import { site, noindex, verification } from './seo-config.mjs'
+import { renderPublicPages } from './render-public-pages.mjs'
+
+const title = '在线简历制作与 AI 简历优化 | GResume'
+
+const description =
+  '在 GResume 选模板在线制作简历，或导入已有的 PDF、DOCX 简历。AI 帮你对照岗位要求优化项目经历。你可以为不同岗位保存不同版本，跟进投递和面试进度。'
+
+const website = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'GResume',
+  url: site.href,
+  inLanguage: 'zh-CN',
+}
+
+const manifest = JSON.parse(await readFile('dist/.vite/manifest.json', 'utf8'))
+const home = manifest['src/home/index.tsx']
+
+const styles = home.css.map(
+  (file) => `<link rel="stylesheet" crossorigin href="/${file}">`,
+)
+
+const app = await readFile('dist/index.html', 'utf8')
+const { body, guides } = await renderPublicPages(site)
+
+const pages = [
+  { path: '/', title, description, data: website, body },
+  ...guides,
+]
+
+const paths = new Set(pages.map((page) => page.path))
+
+if (
+  paths.size !== pages.length ||
+  new Set(pages.map((page) => page.title)).size !== pages.length
+) {
+  throw new Error('公开页面网址或标题重复')
+}
+
+function renderDocument({
+  path,
+  title,
+  description,
+  data,
+  body,
+  head: guideHead,
+  image: preview,
+  use,
+}) {
+  const url = new URL(path, site)
+
+  const image = new URL(preview ? preview + '-share.webp' : 'gresume.jpg', site)
+
+  const meta = [
+    `<title>${title}</title>`,
+    `<meta name="description" content="${description}">`,
+    `<link rel="canonical" href="${url}">`,
+    '<meta property="og:type" content="website">',
+    '<meta property="og:locale" content="zh_CN">',
+    '<meta property="og:site_name" content="GResume">',
+    `<meta property="og:title" content="${title}">`,
+    `<meta property="og:description" content="${description}">`,
+    `<meta property="og:url" content="${url}">`,
+    `<meta property="og:image" content="${image}">`,
+    '<meta property="og:image:width" content="1200">',
+    '<meta property="og:image:height" content="630">',
+    `<meta property="og:image:alt" content="${preview ? title : 'GResume 简历工作台与岗位版本示例'}">`,
+    '<meta name="twitter:card" content="summary_large_image">',
+    `<script type="application/ld+json">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>`,
+  ]
+
+  if (noindex) meta.push('<meta name="robots" content="noindex">')
+
+  let html
+
+  if (path === '/') {
+    const shell = new JSDOM(app)
+    const head = shell.window.document.head
+
+    for (const { name, value } of verification) {
+      const tag = shell.window.document.createElement('meta')
+
+      tag.name = name
+      tag.content = value
+      head.append(tag)
+    }
+
+    head.querySelector('meta[name="robots"]').remove()
+    head.querySelector('title').remove()
+
+    head.insertAdjacentHTML(
+      'beforeend',
+      [
+        ...meta,
+        `<link rel="modulepreload" crossorigin href="/${home.file}">`,
+        ...styles,
+      ].join('\n    '),
+    )
+
+    html = shell
+      .serialize()
+      .replace('<div id="root"></div>', () => `<div id="root">${body}</div>`)
+  } else {
+    html = `<!doctype html><html lang="zh-CN"><head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/guides.css">
+  ${guideHead}
+  ${meta.join('\n  ')}
+  </head><body>${body}</body></html>`
+  }
+
+  const document = new JSDOM(html).window.document
+
+  if (
+    Boolean(
+      document.querySelector('meta[name="robots"][content="noindex"]'),
+    ) !== noindex ||
+    document.querySelectorAll('main h1').length !== 1 ||
+    !document.querySelector('a[href="/workspace"]') ||
+    document.querySelector('link[rel="canonical"]')?.href !== url.href
+  )
+    throw new Error('请检查公开页面正文、索引设置和规范网址 ' + path)
+
+  for (const anchor of document.querySelectorAll('a[href^="/"]')) {
+    const target = anchor.getAttribute('href')
+
+    if (
+      !paths.has(target) &&
+      target !== use &&
+      !(preview && target === preview + '.webp') &&
+      !['/resume', '/optimize', '/template', '/workspace'].includes(target)
+    )
+      throw new Error('无效的公开页面链接 ' + target)
+  }
+
+  return html
+}
+
+const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+${pages.map((page) => `  <url><loc>${new URL(page.path, site)}</loc>${page.image ? `<image:image><image:loc>${new URL(page.image + '.webp', site)}</image:loc></image:image>` : ''}</url>`).join('\n')}
+</urlset>
+`
+
+const robots = await readFile('public/robots.txt', 'utf8')
+
+const xml = new JSDOM(sitemap, { contentType: 'application/xml' }).window
+  .document
+
+if (xml.querySelectorAll('url > loc').length !== pages.length)
+  throw new Error('站点地图条目缺失')
+
+for (const page of guides) {
+  if (!page.image) continue
+
+  for (const suffix of ['', '-small', '-share']) {
+    const file = 'dist' + page.image + suffix + '.webp'
+    const data = await readFile(file)
+
+    if (data.toString('ascii', 8, 12) !== 'WEBP')
+      throw Error('无效 WebP ' + file)
+  }
+}
+
+const files = pages.map((page) => ({
+  file: page.path === '/' ? 'dist/index.html' : `dist${page.path}.html`,
+  html: renderDocument(page),
+}))
+
+await Promise.all([
+  writeFile('dist/app.html', app),
+  writeFile('dist/404.html', app),
+  ...files.map(async ({ file, html }) => {
+    await mkdir(dirname(file), { recursive: true })
+    await writeFile(file, html)
+  }),
+  writeFile(
+    'dist/robots.txt',
+    `${robots.trim()}\n\nSitemap: ${site}sitemap.xml\n`,
+  ),
+  writeFile('dist/sitemap.xml', sitemap),
+])
