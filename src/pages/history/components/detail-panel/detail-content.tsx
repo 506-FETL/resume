@@ -91,6 +91,9 @@ export default function HistoryDetailContent({
       </div>
       <div className='history-folio' role='region' aria-label='简历预览'>
         <div className='history-paper' data-failed={failed || undefined}>
+          {state.direction && (
+            <DepartingPaper departingRef={state.departingRef} />
+          )}
           <div className={failed ? undefined : 'history-paper-face'}>
             <div
               className='history-paper-render'
@@ -126,9 +129,6 @@ export default function HistoryDetailContent({
             </div>
           </div>
         </div>
-        {state.direction && (
-          <DepartingPaper departingRef={state.departingRef} />
-        )}
         {state.selectedVersion && (
           <div className='history-export'>
             <VersionPdfExportButton

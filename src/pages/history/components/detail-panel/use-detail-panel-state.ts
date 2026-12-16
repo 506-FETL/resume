@@ -8,6 +8,30 @@ export type HistoryDetailPanelState = ReturnType<
   typeof useHistoryDetailPanelState
 >
 
+// 卸载后读不到尺寸，连续选稿还要接住上一张尚未落正的纸面。
+function capturePaper(pages: HTMLDivElement | null): OutgoingPaper | null {
+  if (pages?.dataset.paginationStatus !== 'ready' || !pages.offsetWidth)
+    return null
+
+  const face = pages.closest('.history-paper-face')
+  const stack = face?.parentElement
+
+  if (!face || !stack) return null
+
+  const { transform, opacity } = getComputedStyle(face)
+
+  if (opacity === '0') return null
+
+  return {
+    pages,
+    width: pages.offsetWidth,
+    height: pages.offsetHeight,
+    top: stack.getBoundingClientRect().top,
+    transform,
+    opacity,
+  }
+}
+
 export function useHistoryDetailPanelState() {
   const documentRef = useRef<HTMLDivElement>(null)
   const departingRef = useRef<OutgoingPaper | null>(null)
@@ -24,23 +48,22 @@ export function useHistoryDetailPanelState() {
 
   const selectedEntry: HistorySelection = selectedVersion?.id ?? 'current'
 
-  function selectEntry(target: HistorySelection) {
+  function selectEntry(target: HistorySelection, source?: 'arrow-key') {
     if (target === selectedEntry) return
+
+    if (reduced || source === 'arrow-key') {
+      departingRef.current = null
+      setSelection({ entry: target })
+
+      return
+    }
 
     const { timelineVersions } = useHistoryStore.getState()
 
     const position = (id: HistorySelection) =>
       timelineVersions.findIndex((item) => item.id === id)
 
-    // 在旧稿退出前量取纸张，避免卸载后宽度变为零。
-    const pages = documentRef.current
-
-    departingRef.current =
-      !reduced &&
-      pages?.dataset.paginationStatus === 'ready' &&
-      pages.offsetWidth
-        ? { pages, width: pages.offsetWidth, height: pages.offsetHeight }
-        : null
+    departingRef.current = capturePaper(documentRef.current)
 
     setSelection({
       entry: target,

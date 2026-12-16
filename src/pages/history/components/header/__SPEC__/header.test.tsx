@@ -44,7 +44,7 @@ it('无云端简历时只保留标题，未选择时可以选择简历', () => {
   expect(screen.queryByRole('button', { name: /保存.*版本/ })).toBeNull()
 })
 
-it('首版入口跟随当前稿，有存档后由页头接手', async () => {
+it('首版入口跟随当前版本，有存档后由页头接手', async () => {
   const user = userEvent.setup()
   const header = <HistoryHeader activeResumeId='abc' hasOptions />
   const { rerender } = render(header)

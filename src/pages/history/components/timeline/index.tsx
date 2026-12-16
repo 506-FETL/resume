@@ -21,7 +21,7 @@ import VersionFilterBar from './version-filter-bar'
 
 interface HistoryTimelineProps {
   selectedEntry: HistorySelection
-  onSelectEntry: (target: HistorySelection) => void
+  onSelectEntry: (target: HistorySelection, source?: 'arrow-key') => void
 }
 
 export default function HistoryTimeline({
@@ -90,7 +90,7 @@ export default function HistoryTimeline({
         ?.querySelector<HTMLButtonElement>(`[data-history-entry="${target}"]`)
         ?.focus({ preventScroll: true })
 
-    onSelectEntry(target)
+    onSelectEntry(target, from ? 'arrow-key' : undefined)
   }
 
   useEffect(() => {

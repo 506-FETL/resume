@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { setupNetwork, signIn, waitForAssistant } from './page'
 import { serveCloudResume } from './cloud'
-import { expectPaperToTuck } from './history-motion'
+import { expectHistoryMotion } from './history-motion'
 
 const rest = 'https://p0.invalid/rest/v1'
 
@@ -231,40 +231,9 @@ test('时间轴快速切换，错误可重试，比较和编辑对应所选存�
   expect(reads.filter((id) => id === 4)).toHaveLength(1)
   await expect(page.locator('.history-departing')).toHaveCount(0)
   await expect(page.getByRole('button', { name: '放大预览' })).toBeVisible()
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expectHistoryMotion(preview, stop)
 
-  await expect(page.locator('.history-motion-surface').first()).toHaveAttribute(
-    'data-reduced-motion',
-    'false',
-  )
-
-  const freeze = await page.addStyleTag({
-    content: `
-      .history-folio :is(.history-paper,.history-paper-face,.history-departing) { animation-play-state:paused !important; }
-    `,
-  })
-
-  const leaving = preview.locator('.history-departing')
-
-  await stop(6).click()
-  await expect(preview).toContainText('历史正文6')
-  await expect(leaving).toContainText('历史正文4')
-  await expectPaperToTuck(preview, 'right')
-
-  // 前一次动画还没结束就反向切换，只允许当前纸面离场。
-  await expect(page.getByRole('button', { name: '放大预览' })).toBeVisible()
-  await stop(4).click()
-  await expect(preview).toContainText('历史正文4')
-  await expect(leaving).toContainText('历史正文6')
-  await expectPaperToTuck(preview, 'left')
-
-  await freeze.evaluate((node) => {
-    node.parentNode?.removeChild(node)
-  })
-
-  await expect(leaving).toHaveCount(0)
-
-  const compareTrigger = page.getByRole('button', { name: '与当前稿对比' })
+  const compareTrigger = page.getByRole('button', { name: '与当前版本对比' })
 
   await compareTrigger.click()
 

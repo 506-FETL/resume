@@ -126,49 +126,35 @@
 .history-stage[data-direction] .history-caption {
   animation: history-caption-in var(--history-base) var(--history-ease);
 }
-.history-stage[data-direction] .history-folio {
-  --deal-duration: calc(var(--history-base) + var(--history-slow));
-  --lift: clamp(12px, 2cqw, 26px);
+.history-paper-face {
+  aspect-ratio: 210 / 297;
+  min-height: min-content;
 }
-.history-stage[data-direction] .history-paper {
-  z-index: 0;
-}
-.history-stage[data-direction] .history-paper-face {
-  animation: history-draw var(--history-slow) var(--history-ease);
+.history-paper:has(.history-departing) .history-paper-face {
   transform-origin: top center;
-}
-.history-folio:has(.history-departing) {
-  overflow: clip;
-}
-.history-stage[data-direction='left']
-  .history-folio:has(.history-departing)
-  .history-paper::after,
-.history-stage[data-direction='right']
-  .history-folio:has(.history-departing)
-  .history-paper::before {
-  animation: history-make-room var(--deal-duration) both;
-}
-@container workspace (min-width:701px) {
-  .history-stage[data-direction='right']
-    .history-folio:has(.history-departing) {
-    mask-image: linear-gradient(to right, transparent, black 6%);
-  }
+  animation: history-draw var(--history-slow) var(--history-ease);
 }
 .history-paper-render {
   animation: history-content-in var(--history-fast) var(--history-ease);
 }
 .history-departing {
   position: absolute;
+  inset: 0 0 auto;
+  max-height: 100cqh;
   overflow: hidden;
+  background: #f7f6f3;
   border-radius: 6px;
   box-shadow:
     0 10px 32px #0002,
     0 1px 3px #0001;
-  top: var(--history-paper-top);
-  width: var(--history-paper-width);
-  max-height: calc(100% + 3rem);
   pointer-events: none;
-  animation: history-tuck var(--deal-duration) both;
+  transform-origin: top center;
+  animation: history-tuck var(--history-slow) var(--history-ease) both;
+}
+/* 旧稿正文先退，留住纸边和阴影，避免两版文字叠在一起。 */
+.history-departing > div {
+  opacity: var(--history-ink);
+  animation: history-ink-out var(--history-slow) ease-in-out both;
 }
 .history-timeline {
   animation: history-shelf var(--history-base) var(--history-ease);
@@ -198,44 +184,36 @@
     opacity: 0.55;
   }
 }
-@keyframes history-draw {
+@keyframes history-align {
   from {
-    transform: translateY(8px) scale(0.974);
-  }
-  to {
-    transform: none;
+    translate: 0 var(--history-offset, 0px);
   }
 }
-@keyframes history-make-room {
+@keyframes history-draw {
   0%,
-  100% {
-    translate: 0;
+  25% {
+    opacity: 0;
+    transform: translate(calc(var(--turn) * 5.5%), -3px)
+      rotate(calc(var(--turn) * 2deg)) scale(0.985);
   }
-  37% {
-    translate: calc(var(--turn) * 5%) 3px;
+  75% {
+    opacity: 1;
+  }
+}
+@keyframes history-ink-out {
+  25%,
+  to {
+    opacity: 0;
   }
 }
 @keyframes history-tuck {
-  0% {
-    z-index: 1;
-    transform: translate(0, 0);
-    animation-timing-function: cubic-bezier(0.32, 0.12, 0.28, 1);
+  45% {
+    opacity: 1;
   }
-  /* 旧稿抽离纸边后再换层。回程比抽出慢，整叠纸保持在阅读位置。 */
-  37%,
-  37.1% {
-    transform: translate(calc(var(--turn) * -103%), calc(-1 * var(--lift)));
-  }
-  37% {
-    z-index: 1;
-  }
-  37.1% {
-    z-index: -1;
-    animation-timing-function: cubic-bezier(0.3, 0.04, 0.23, 1);
-  }
-  100% {
-    z-index: -1;
-    transform: translate(0, 0);
+  to {
+    opacity: 0;
+    transform: translate(calc(var(--turn) * -7.5%), -4px)
+      rotate(calc(var(--turn) * -3deg)) scale(0.99);
   }
 }
 @container story (max-width:327px) {
@@ -260,6 +238,9 @@
   }
 }
 @container workspace (max-width:700px) {
+  .history-stage:has(.history-departing) :is(.history-story, .history-paper) {
+    animation: history-align var(--history-slow) var(--history-ease);
+  }
   .history-caption {
     min-width: 0;
   }

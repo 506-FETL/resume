@@ -84,7 +84,7 @@ export default function DetailHeader({ state }: DetailHeaderProps) {
       <>
         <CurrentOverview />
         <div className='history-current-name'>
-          <h2>当前稿</h2>
+          <h2>当前版本</h2>
           <svg
             viewBox='0 0 200 17'
             preserveAspectRatio='none'
@@ -110,13 +110,11 @@ export default function DetailHeader({ state }: DetailHeaderProps) {
             <Skeleton className='mt-4 h-5 w-40' />
           )
         ) : versionTotal === 0 ? (
-          <p className='history-description'>
-            保存后，可以对比改动或恢复到这一稿。
-          </p>
+          <p className='history-description'>保存后可以对比改动或恢复</p>
         ) : !latestVersionNo ? (
           <p className='history-description'>版本状态暂不可用</p>
         ) : latestVersion?.content_hash && !synced ? (
-          <p className='history-description'>当前稿有未存档的修改</p>
+          <p className='history-description'>当前有未存档的修改</p>
         ) : null}
         <div className='history-actions'>
           {versionSummaryReady && versionTotal === 0 && (
@@ -194,7 +192,7 @@ export default function DetailHeader({ state }: DetailHeaderProps) {
           }}
         >
           <GitCompare data-icon='inline-start' />
-          {currentResume ? '与当前稿对比' : '对比版本'}
+          {currentResume ? '与当前版本对比' : '对比版本'}
         </Button>
         <Button
           ref={restoreRef}

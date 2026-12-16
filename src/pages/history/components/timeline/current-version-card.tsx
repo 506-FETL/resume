@@ -29,7 +29,7 @@ export default function CurrentVersionCard({
           <time dateTime={updatedAt}>{formatDate(updatedAt, 'MM.DD')}</time>
         )}
       </span>
-      <span className='truncate'>当前稿</span>
+      <span className='truncate'>当前版本</span>
     </button>
   )
 }
