@@ -3,8 +3,8 @@ import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { AtsScoreDial } from '@/components/resume/ats-score-dial'
 import { StatSkeleton } from '@/features/dashboard/skeleton'
-import { ScoreDial } from './score-dial'
 
 export default function StatisticalCard({
   insights,
@@ -40,7 +40,7 @@ export default function StatisticalCard({
           {atsLoading ? (
             <Skeleton className='size-14 shrink-0 rounded-full sm:size-20' />
           ) : (
-            <ScoreDial score={score} />
+            <AtsScoreDial score={score} label='平均 ATS 分' />
           )}
           <div className='text-xs font-medium sm:text-[15px]'>
             平均 ATS 分

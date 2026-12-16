@@ -1,6 +1,7 @@
 import type { Issue } from './utils'
 import type { ResumeSchema } from '@/lib/schema'
 import { useEffect, useMemo, useRef } from 'react'
+import { MessageSquareText } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -18,6 +19,61 @@ const tones = {
   high: 'bg-rose-500/10 decoration-rose-500/70 hover:bg-rose-500/20',
   medium: 'bg-amber-500/15 decoration-amber-500 hover:bg-amber-500/25',
   low: 'bg-sky-500/10 decoration-sky-500/70 hover:bg-sky-500/20',
+}
+
+const annotationTones = {
+  high: 'text-rose-600 dark:text-rose-400',
+  medium: 'text-amber-600 dark:text-amber-400',
+  low: 'text-sky-600 dark:text-sky-400',
+}
+
+function AnnotatedParagraph({
+  issue,
+  path,
+  text,
+  selected,
+}: {
+  issue: Issue
+  path: string
+  text: string
+  selected: boolean
+}) {
+  const excerpt = evidenceExcerpt(issue, path, text) ?? text
+  const start = text.indexOf(excerpt)
+  const Highlight = selected ? 'mark' : 'span'
+
+  return (
+    <>
+      {text.slice(0, start)}
+      {/* 保留静态纵向位置，让页边批注跟随证据所在行。 */}
+      <span
+        aria-hidden='true'
+        className={cn(
+          'absolute right-full inline-flex h-[1lh] w-5 items-center justify-center sm:w-7',
+          issue.done
+            ? 'text-emerald-600 dark:text-emerald-400'
+            : annotationTones[issue.severity],
+        )}
+      >
+        <MessageSquareText
+          className={cn('size-3.5', selected && 'fill-current/15')}
+        />
+      </span>
+      <Highlight
+        className={cn(
+          'text-inherit transition-colors duration-[inherit] ease-(--ui-motion-enter-ease)',
+          selected
+            ? issue.done
+              ? 'bg-emerald-500/15'
+              : tones[issue.severity]
+            : 'group-hover/button:bg-muted',
+        )}
+      >
+        {excerpt}
+      </Highlight>
+      {text.slice(start + excerpt.length)}
+    </>
+  )
 }
 
 export default function SourceDocument({
@@ -132,13 +188,6 @@ export default function SourceDocument({
                       const selected = issue?.id === selection && Boolean(issue)
                       const value = text || fieldLabel + '未填写'
 
-                      const excerpt =
-                        issue && block
-                          ? evidenceExcerpt(issue, path, text)
-                          : null
-
-                      const hit = excerpt ? text.indexOf(excerpt) : -1
-
                       const showLabel =
                         !!text &&
                         (key === 'job_intent' ||
@@ -185,15 +234,10 @@ export default function SourceDocument({
                               }
                               className={cn(
                                 'inline h-auto max-w-full rounded-sm border-0 px-1 py-0 text-left align-baseline text-[length:inherit] leading-[inherit] font-[inherit] whitespace-pre-wrap decoration-1 underline-offset-4 select-text',
-                                block && 'w-full border-l-2 px-2 font-normal',
                                 block &&
-                                  (issue.severity === 'high'
-                                    ? 'border-rose-400'
-                                    : issue.severity === 'medium'
-                                      ? 'border-amber-500'
-                                      : 'border-sky-500'),
+                                  'relative block w-full rounded-none px-0 font-normal hover:bg-transparent hover:text-inherit dark:hover:bg-transparent',
                                 selected &&
-                                  !excerpt &&
+                                  !block &&
                                   (issue.done
                                     ? 'bg-emerald-500/15'
                                     : tones[issue.severity]),
@@ -208,21 +252,13 @@ export default function SourceDocument({
                                       : 'decoration-sky-600'),
                               )}
                             >
-                              {excerpt && selected ? (
-                                <>
-                                  {text.slice(0, hit)}
-                                  <mark
-                                    className={cn(
-                                      'rounded-sm text-inherit',
-                                      issue.done
-                                        ? 'bg-emerald-500/15'
-                                        : tones[issue.severity],
-                                    )}
-                                  >
-                                    {excerpt}
-                                  </mark>
-                                  {text.slice(hit + excerpt.length)}
-                                </>
+                              {block ? (
+                                <AnnotatedParagraph
+                                  issue={issue}
+                                  path={path}
+                                  text={value}
+                                  selected={selected}
+                                />
                               ) : (
                                 value
                               )}

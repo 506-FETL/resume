@@ -233,6 +233,8 @@ export default function FindingItem({
                   )}
                   onClick={(event) => {
                     clearError()
+                    // WebKit 鼠标点击按钮时不会自动聚焦，先让详情弹窗记住入口。
+                    event.currentTarget.focus({ preventScroll: true })
                     setOpener(event.currentTarget)
                   }}
                 >

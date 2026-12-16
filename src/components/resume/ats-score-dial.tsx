@@ -3,23 +3,37 @@ import { motion, useInView } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { calculateRating } from '@/lib/ats/rating'
 import { DURATION, EASE } from '@/lib/motion'
+import { cn } from '@/lib/utils'
 
-export function ScoreDial({ score }: { score: number | null }) {
+export function AtsScoreDial({
+  score,
+  label,
+  className,
+}: {
+  score: number | null
+  label: string
+  className?: string
+}) {
   const ticksId = useId()
   const ref = useRef<HTMLDivElement>(null)
   const entered = useInView(ref, { once: true, amount: 0.35 })
   const reduced = useReducedMotion()
-  const progress = entered || reduced ? (score ?? 0) : 0
+
+  const progress =
+    entered || reduced ? Math.max(0, Math.min(100, score ?? 0)) : 0
 
   return (
     <div
       ref={ref}
       role={score !== null ? 'meter' : undefined}
-      aria-label={score !== null ? '平均 ATS 分' : undefined}
+      aria-label={score !== null ? label : undefined}
       aria-valuenow={score ?? undefined}
       aria-valuemin={score !== null ? 0 : undefined}
       aria-valuemax={score !== null ? 100 : undefined}
-      className='relative grid size-14 shrink-0 place-items-center text-xl font-semibold tracking-[-0.045em] tabular-nums sm:size-20 sm:text-[1.75rem]'
+      className={cn(
+        'relative grid size-14 shrink-0 place-items-center text-xl font-semibold tracking-[-0.045em] tabular-nums sm:size-20 sm:text-[1.75rem]',
+        className,
+      )}
     >
       <svg
         aria-hidden
@@ -59,7 +73,9 @@ export function ScoreDial({ score }: { score: number | null }) {
           )}
         </g>
       </svg>
-      <span>{score ?? '—'}</span>
+      <span className={score === 100 ? 'text-[0.86em]' : undefined}>
+        {score ?? '—'}
+      </span>
     </div>
   )
 }
