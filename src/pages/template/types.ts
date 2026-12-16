@@ -11,7 +11,7 @@ export interface TemplatePageState {
   showPreview: (
     item: TemplateCardSummary,
     example: ExampleRef,
-    trigger: HTMLButtonElement,
+    trigger: HTMLButtonElement | null,
   ) => void
   previewOpen: boolean
   previewStep: 'preview' | 'details'

@@ -1,0 +1,34 @@
+name: 正式站搜索巡检
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 19 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  public-pages:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.SEO_MONITOR_ENABLED == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      VITE_SUPABASE_URL: https://p0.invalid
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test_p0
+      SEO_SITE_URL: ${{ vars.SEO_SITE_URL || 'https://www.506resume.cc/' }}
+      SEO_GOOGLE_VERIFICATION: ${{ vars.SEO_GOOGLE_VERIFICATION }}
+      SEO_BING_VERIFICATION: ${{ vars.SEO_BING_VERIFICATION }}
+      SEO_BAIDU_VERIFICATION: ${{ vars.SEO_BAIDU_VERIFICATION }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: 检查正式站响应与主分支公开页面清单
+        run: pnpm seo:check

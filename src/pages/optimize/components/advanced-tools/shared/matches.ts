@@ -1,12 +1,7 @@
 import type { ResumeSection } from './resume'
-import escapeRegExp from 'lodash/escapeRegExp'
+import { keywordPattern } from '@/lib/resume-checks/job-terms'
 
-export function keywordPattern(term: string) {
-  const start = /^[a-z0-9]/i.test(term) ? '(?<![a-z0-9])' : ''
-  const end = /[a-z0-9+#]$/i.test(term) ? '(?![a-z0-9+#])' : ''
-
-  return new RegExp(start + escapeRegExp(term) + end, 'i')
-}
+export { keywordPattern, uniqueTerms } from '@/lib/resume-checks/job-terms'
 
 export function findEvidence(sections: ResumeSection[], term: string) {
   const pattern = keywordPattern(term)
@@ -27,19 +22,5 @@ export function findEvidence(sections: ResumeSection[], term: string) {
             ]
           : [],
       )
-  })
-}
-
-export function uniqueTerms(terms: string[]) {
-  const seen = new Set<string>()
-
-  return terms.filter((term) => {
-    const key = term.toLowerCase()
-
-    if (!term || seen.has(key)) return false
-
-    seen.add(key)
-
-    return true
   })
 }

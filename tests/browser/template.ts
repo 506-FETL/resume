@@ -48,7 +48,7 @@ const preview = Buffer.from(
 const hash = createHash('sha256').update(preview).digest('hex')
 const example = { exampleId: 'graduate', version: 1 }
 
-const metadata: TemplateCatalogItem = {
+export const metadata: TemplateCatalogItem = {
   schemaVersion: 3,
   renderContract: definition.renderContract,
   templateId: definition.templateId,

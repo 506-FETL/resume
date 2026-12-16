@@ -34,7 +34,7 @@ export function StoryArt({ role }: { role: DemoRole }) {
           <rect data-pocket-mask='' x='105' y='-35' width='420' height='470' />
         </clipPath>
       </defs>
-      <g data-cover-back=''>
+      <g id='cover-back' data-cover-back=''>
         <FolderBack />
       </g>
       <g data-desk-tools=''>
@@ -122,7 +122,7 @@ export function StoryArt({ role }: { role: DemoRole }) {
         <Receipt role={role} />
         <InterviewDate />
       </g>
-      <g data-cover-front=''>
+      <g id='cover-front' data-cover-front=''>
         <g data-pocket-fold=''>
           <FolderPocket />
         </g>

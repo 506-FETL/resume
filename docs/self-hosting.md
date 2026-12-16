@@ -27,7 +27,9 @@ pnpm build
 pnpm preview
 ```
 
-生产资源位于 `dist/`。静态托管需将前端路由回退到 `index.html`，仓库的 [`vercel.json`](../vercel.json) 已包含 Vercel 配置。环境变量在构建时生效，修改后需重新构建。
+生产资源位于 `dist/`。使用 `pnpm build` 才会生成预渲染首页、六页静态指南、十套模板详情、两个公开工具、应用入口和站点地图。自托管时将 `SEO_SITE_URL` 设为对外的站点根网址，例如 `https://resume.example.com/`。默认值为 `https://www.506resume.cc/`，与认证回调地址分开配置。Vercel Preview 自动为首页、指南和工具添加 `noindex`，其他测试环境可设置 `SEO_NOINDEX=true`。修改后重新构建。
+
+静态托管请参照 [`vercel.json`](../vercel.json)。根路径提供 `index.html`。指南使用无后缀网址，例如 `/resume-examples` 读取 `resume-examples.html`，`/resume-examples/product-designer` 读取 `resume-examples/product-designer.html`。同时存在同名目录时优先匹配 HTML 文件。对带扩展名或末尾斜杠的页面地址做永久跳转，保留查询参数。列出的工作台、账号和分享路径提供 `app.html`，保留查询参数。API 和静态文件独立处理，未知路径返回 `404.html` 和 HTTP 404。不要把所有请求重写到首页。部署后检查 `/robots.txt`、`/sitemap.xml`、工作台深链接和随机无效地址。
 
 经历资料中的 Office 指定页、工作表预览和问答使用同源的 `POST /api/experience-file-view`。Vercel 构建 `api/` 函数时会读取与前端相同的生产配置，随函数保存 Supabase 项目 URL、公开密钥和函数区域。在 Vercel 单独设置的同名运行时变量优先。通过其他平台部署该函数时，先运行 `pnpm run vercel-build`，将生成的 `build/experience-file-view-config.json`、LibreOffice WASM 和中文字体与函数一起打包。该路径须优先于静态路由回退。本地 `pnpm dev` 和 `pnpm preview` 均已接入该接口。
 
@@ -38,6 +40,29 @@ pnpm preview
 在 Apple 芯片的 Mac 上，曾遇到本地编译的 Node.js 24.16.0 在工作线程中误报 `File descriptor … opened in unmanaged mode twice` 和 `closed but not opened in unmanaged mode`。同一工作线程连续开关文件 100 次，旧构建报了 199 次警告；换用同版本的官方 macOS arm64 二进制后，警告消失。
 
 遇到同样现象时，用 `node -p 'process.execPath'` 确认终端实际使用的 Node，再修复该运行时。用 nvm 新装某个版本时可用 `nvm install -b <版本号>` 只安装预编译包。修复后，在另一个使用该 Node 的目录运行 `pnpm install`，确认安装成功且没有上述警告。
+
+## 搜索验证与监控
+
+运行 `pnpm seo:report` 保存正式站巡检结果。Google 只读 API、本地 CSV、各平台提交和复查步骤见[搜索监测手册](search-monitor.md)。
+
+如需用 HTML 标签验证网站所有权，构建时可设置 `SEO_GOOGLE_VERIFICATION`、`SEO_BING_VERIFICATION` 和 `SEO_BAIDU_VERIFICATION`。只填写平台给出的公开 meta 标签的 content 值。不要填整段 HTML、账号密码、API 密钥或 OAuth 令牌。构建只在允许收录的首页输出对应标签，预览站不输出。已用 DNS 验证时无需添加标签。平台入口见 [Google](https://support.google.com/webmasters/answer/9008080?hl=zh-Hans)、[Bing](https://www.bing.com/webmasters/help/add-and-verify-site-12184f8b) 和[百度](https://ziyuan.baidu.com/college/courseinfo?id=267&page=1)。
+
+- 运行 `pnpm build` 后，用 `pnpm seo:check --local` 检查本地生产包。CI 每次构建都执行这一步。生产浏览器测试额外拦住脚本，核对接管前后导航、文件夹和首屏 CLS。
+- 发布后在相同配置和版本下运行 `pnpm seo:check`。命令会读取本地构建地图，并逐页请求正式域名，检查状态码、抓取规则、地图、索引指令、标题、摘要、规范网址、主标题、公开工具脚本和已配置的验证标签。只读检查不向平台提交数据。
+- “正式站搜索巡检”工作流可在 main 分支手动运行。需要定时检查时，发布后在 GitHub Actions 仓库变量中设置 `SEO_MONITOR_ENABLED=true`。默认关闭。自托管时在 CI 构建和检查步骤配置相同的 `SEO_SITE_URL` 及需要核对的验证值。若主分支比正式站先新增或撤下页面，检查会报告版本差异。
+- 在站长平台完成所有权验证后，再提交正式站的 `/sitemap.xml`。按页面和搜索词查看收录、曝光、点击和点击率。HTTP 检查无法确认实际收录或排名。
+
+### 刷新公开模板图片
+
+日常构建直接使用 `public/guides/previews/` 中的 WebP。更换精选模板时先复核 `src/guides/featured.ts` 的名称、版本、默认示例和关联模板。使用 Node 24，运行 `pnpm exec playwright install chromium` 安装 Chromium，确保系统已安装中文字体，配置公开的 Supabase 地址及发布密钥，运行 `pnpm seo:images`。脚本只读取已上架官方目录和对应公开示例图片。示例版本发生变化时先人工核对素材和授权，再调整脚本的版本校验。不要使用用户简历。
+
+逐张检查缩略图、完整预览和横版分享图，确认中文字体和示例信息无误。下架时同步移除公开入口、关联链接与对应三张图。运行 `pnpm build` 和 `pnpm seo:check --local`，确认每个详情页在图片地图中对应完整预览。图片使用原生元素并保留尺寸，参考 [Google 图片搜索指南](https://developers.google.com/search/docs/appearance/google-images)和[图片站点地图](https://developers.google.com/search/docs/crawling-indexing/sitemaps/image-sitemaps)。
+
+### 公开简历工具
+
+`/resume-checker` 和 `/jd-match` 使用独立的工具脚本。部署时同时提供无后缀页面、`/guides/tools.css` 和构建产物中对应的 `/assets/public-tools-*.js`。保留这些页面仅在浏览器处理简历的约定，避免接入采集表单内容的分析脚本或会话回放。
+
+完成构建后，运行 `pnpm test:smoke` 验证禁用脚本时的示例、首次加载后的断网检查和离页清空。公开检查只做文字核对。需要保存报告或使用模型时，用户自行进入工作台，粘贴内容不会随链接带过去。
 
 ## 数据库与核心函数
 

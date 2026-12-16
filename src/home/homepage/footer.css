@@ -80,3 +80,20 @@
   min-height: 44px;
   font-size: 15px;
 }
+.end-colophon nav {
+  display: flex;
+  gap: clamp(16px, 3vw, 40px);
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .end-colophon {
+    flex-wrap: wrap;
+  }
+  .end-colophon nav {
+    order: -1;
+    width: 100%;
+    justify-content: space-between;
+  }
+}

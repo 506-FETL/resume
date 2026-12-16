@@ -23,9 +23,16 @@
 }
 @media (max-width: 700px) {
   .public-home {
-    --mast-height: 58px;
+    --mast-height: 102px;
+  }
+  .home-mast > .home-width {
+    flex-wrap: wrap;
+    padding-top: 7px;
   }
   .home-mast nav {
+    order: 1;
+    width: 100%;
+    justify-content: space-between;
     gap: 12px;
   }
   .home-nav-entry {
@@ -113,8 +120,10 @@
   }
 }
 @media (min-width: 520px) and (max-height: 530px) and (orientation: landscape) {
-  .public-home {
-    --mast-height: 48px;
+  @media (min-width: 701px) {
+    .public-home {
+      --mast-height: 48px;
+    }
   }
   .cover-layout {
     grid-template-areas: 'title object' 'intro object';
@@ -171,4 +180,41 @@
   .home-entry:active {
     transform: none;
   }
+}
+
+/* 无脚本时直接阅读演示的文字版，避免空的滚动轨道和无法切换的标签。 */
+html:not(.js) .cover-object,
+html:not(.js) .cover-runway::after,
+html:not(.js) .story-frame,
+html:not(.js) .story-anchor {
+  display: none;
+}
+html:not(.js) .cover-layout {
+  grid-template-columns: 1fr;
+  grid-template-areas: 'title' 'intro';
+  min-height: auto;
+  padding-block: 8vh;
+}
+html:not(.js) .story-track {
+  height: auto;
+  padding: 3rem var(--pad);
+}
+html:not(.js) .story-track > ol {
+  position: static;
+  width: auto;
+  height: auto;
+  max-width: 42em;
+  margin: auto;
+  clip-path: none;
+  white-space: normal;
+  list-style: none;
+  line-height: 1.8;
+}
+html:not(.js) .story-track li + li {
+  margin-top: 1.5rem;
+}
+html:not(.js) .story-track strong {
+  display: block;
+  color: var(--blue);
+  font-size: 1.25em;
 }
