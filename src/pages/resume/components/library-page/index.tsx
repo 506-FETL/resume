@@ -160,18 +160,20 @@ export default function ResumePage() {
 
   return (
     <>
-      <PageLayout className='h-full min-h-0 overflow-hidden'>
-        <div className='shrink-0 space-y-(--page-section-gap)'>
+      <PageLayout className='h-full min-h-0 gap-0 overflow-hidden pb-3 sm:pb-4'>
+        <div className='shrink-0 space-y-4 sm:space-y-6 [@media(max-height:500px)]:space-y-1'>
           <div className='space-y-4 sm:space-y-6 [@media(max-height:500px)]:max-h-[calc(100dvh-16rem)] [@media(max-height:500px)]:space-y-1 [@media(max-height:500px)]:overflow-y-auto [@media(max-height:500px)]:overscroll-contain'>
             <div className='empty:hidden [@media(max-height:500px)]:[&>div]:flex-nowrap [@media(max-height:500px)]:[&_a]:h-9'>
               <JobContextBar />
             </div>
             <HeadBars
               authPending={!accountMatches}
-              counts={accountMatches ? libraryCounts : null}
-              isOnline={isOnline}
-              offlineCount={accountMatches ? (libraryCounts?.offline ?? 0) : 0}
+              pending={libraryCounts?.pending ?? 0}
+              offlineCount={
+                accountMatches && isOnline ? (libraryCounts?.offline ?? 0) : 0
+              }
               onCreate={openCreate}
+              showTemplates={!showStart && !routeJobId}
               emptyLibrary={showStart}
             />
             {loadError && (
@@ -194,15 +196,18 @@ export default function ResumePage() {
             )}
           </div>
           {!showStart && (
-            <div className='flex min-w-0 flex-col gap-2 sm:flex-row sm:justify-between [@media(max-height:500px)]:gap-1'>
-              <LibrarySearch disabled={!accountMatches} />
-              <div className='flex min-w-0 items-center gap-2'>
+            <div className='flex min-w-0 flex-col gap-3 sm:flex-row-reverse sm:items-center sm:justify-between [@media(max-height:500px)]:gap-1'>
+              <div className='min-w-0 sm:w-60 lg:w-68'>
+                <LibrarySearch disabled={!accountMatches} />
+              </div>
+              <div className='flex min-w-0 items-center gap-2 sm:shrink-0'>
                 <LibraryFilters
                   disabled={!accountMatches}
                   resultsId={libraryResultsId}
                   allTriggerRef={allFilterTriggerRef}
+                  counts={accountMatches ? libraryCounts : null}
                 />
-                <div className='flex h-4 w-16 shrink-0 items-center text-muted-foreground'>
+                <div className='flex h-4 w-4 shrink-0 items-center text-muted-foreground'>
                   <AnimatePresence initial={false}>
                     {loading && !initialLoading && showLoadingHint && (
                       <PresenceDiv

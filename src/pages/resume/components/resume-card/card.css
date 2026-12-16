@@ -1,0 +1,85 @@
+.resume-mat {
+  --mat: #eceef1;
+  --dot: #1920341a;
+  --edge: #17181a0c;
+  background-color: var(--mat);
+  background-image:
+    linear-gradient(150deg, #ffffff35, transparent 75%),
+    radial-gradient(var(--dot) 0.72px, transparent 0.95px);
+  background-size:
+    cover,
+    13px 13px;
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+.resume-mat[data-kind='local'] {
+  --mat: #f1eee8;
+}
+
+.resume-mat[data-kind='variant'] {
+  --mat: #edebf4;
+}
+
+.dark .resume-mat {
+  --mat: #252527;
+  --dot: #ffffff17;
+  --edge: #ffffff0a;
+  background-image: radial-gradient(var(--dot) 0.72px, transparent 0.95px);
+  background-size: 13px 13px;
+}
+
+.resume-mat [data-resume-preview-state] > div {
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 4%),
+    0 2px 5px rgb(0 0 0 / 4%),
+    0 8px 22px rgb(26 31 41 / 12%);
+}
+
+.resume-mat::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 14px;
+  background: linear-gradient(transparent, #00000006);
+  pointer-events: none;
+}
+
+.resume-mat[data-motion='true'] .resume-paper {
+  transition: transform var(--lift-time) var(--ui-motion-enter-ease);
+}
+
+.resume-edit-label,
+.resume-mat .resume-zoom {
+  opacity: 0;
+}
+
+.resume-mat[data-motion='true'] :is(.resume-edit-label, .resume-zoom) {
+  transition: opacity var(--fade-time) var(--ui-motion-enter-ease);
+}
+
+.resume-mat:focus-within .resume-zoom,
+.resume-edit:focus-visible ~ .resume-edit-label {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .resume-mat:hover .resume-zoom,
+  .resume-edit:hover ~ .resume-edit-label {
+    opacity: 1;
+  }
+
+  .resume-mat[data-motion='true']:has(.resume-edit:hover) .resume-paper {
+    transform: translateY(-1.5%);
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .resume-mat .resume-zoom {
+    display: none;
+  }
+}
+
+/* 纸张下半部被裁切时，重试入口始终落在可见区。 */
+.resume-mat [data-resume-preview-state='error'] [role='status'] {
+  bottom: 48%;
+}

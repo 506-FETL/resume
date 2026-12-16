@@ -21,7 +21,7 @@ export default function LibrarySearch({ disabled }: { disabled: boolean }) {
   const reduceMotion = useReducedMotion()
 
   return (
-    <InputGroup className='w-full sm:max-w-80'>
+    <InputGroup className='w-full rounded-lg shadow-none'>
       <InputGroupAddon>
         <Search aria-hidden />
       </InputGroupAddon>
@@ -38,7 +38,7 @@ export default function LibrarySearch({ disabled }: { disabled: boolean }) {
         onCompositionEnd={(event) =>
           finishComposition(event.currentTarget.value)
         }
-        className='[&::-webkit-search-cancel-button]:appearance-none'
+        className='sm:text-[13px] [&::-webkit-search-cancel-button]:appearance-none'
       />
       <InputGroupAddon align='inline-end' className='h-9 w-9 p-0'>
         <AnimatePresence initial={false}>

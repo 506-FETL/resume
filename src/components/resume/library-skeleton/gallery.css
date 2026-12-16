@@ -1,0 +1,90 @@
+/* 路由占位和真实结果按同一个可用宽度换列，包括侧栏展开和收起。 */
+.resume-library-scroll {
+  container: resume-library / inline-size;
+  scrollbar-gutter: stable;
+}
+
+.resume-gallery {
+  display: grid;
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1.4rem 0.875rem;
+  padding: 1.125rem 0 1.5rem;
+  --cover-ratio: 1.54;
+  --paper-width: 76%;
+  --paper-top: 10%;
+}
+
+.resume-cover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: var(--cover-ratio);
+  border-radius: 0.85rem;
+  width: 100%;
+}
+
+.resume-gallery .resume-paper {
+  position: absolute;
+  top: var(--paper-top);
+  width: var(--paper-width);
+  left: calc((100% - var(--paper-width)) / 2);
+}
+
+@container resume-library (min-width: 330px) {
+  .resume-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    --cover-ratio: 0.99;
+    --paper-width: 84%;
+    --paper-top: 8%;
+  }
+
+  .resume-cover {
+    border-radius: 0.65rem;
+  }
+}
+
+@container resume-library (min-width: 480px) {
+  .resume-gallery {
+    --cover-ratio: 1.32;
+    --paper-width: 79%;
+    --paper-top: 10%;
+    gap: 1.625rem 1.25rem;
+  }
+
+  .resume-cover {
+    border-radius: 0.875rem;
+  }
+}
+
+@container resume-library (min-width: 640px) {
+  .resume-gallery {
+    --cover-ratio: 1.56;
+    --paper-width: 74%;
+    --paper-top: 11%;
+    gap: 2rem 1.5rem;
+    padding-top: 1.5rem;
+  }
+}
+
+@container resume-library (min-width: 840px) {
+  .resume-gallery {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    --cover-ratio: 1.43;
+    --paper-width: 78%;
+  }
+}
+
+@container resume-library (min-width: 1024px) {
+  .resume-gallery {
+    --cover-ratio: 1.57;
+    --paper-width: 75%;
+  }
+}
+
+@media (max-height: 500px) {
+  .resume-gallery {
+    padding-top: 0.75rem;
+  }
+}
