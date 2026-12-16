@@ -19,6 +19,15 @@
       }
     </script>
     <style>
+      @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+        @view-transition {
+          navigation: auto;
+          types: navigation;
+        }
+        :root:active-view-transition-type(navigation)::view-transition {
+          pointer-events: none;
+        }
+      }
       html.dark {
         color-scheme: dark;
         background-color: var(--background, #0a0a0a);

@@ -1,5 +1,32 @@
 import { expect, test } from '@playwright/test'
 
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test('从范例到模板入口的跨页导航 · ' + reducedMotion, async ({ page }) => {
+    const errors: string[] = []
+
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.emulateMedia({ reducedMotion })
+
+    await page.route('**/official_resume_template_catalog?*', (route) =>
+      route.fulfill({ json: [] }),
+    )
+
+    await page.goto('/resume-examples/customer-success')
+    await page.getByRole('link', { name: '使用模板', exact: true }).click()
+
+    await expect(
+      page.getByText('这套模板已下架或不存在，请选择其他模板。'),
+    ).toBeVisible()
+
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex',
+    )
+
+    expect(errors).toEqual([])
+  })
+}
+
 test('首页从 HTML 发现两份手写字体，应用入口不预取', async ({
   page,
   request,

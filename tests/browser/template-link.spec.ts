@@ -72,6 +72,52 @@ test('慢页面分包不阻塞指定模板查询，返回列表后才取其他�
 
 for (const width of [390, 1440]) {
   test(
+    '指定模板先于筛选项打开，关闭后焦点回到目录 ' + width,
+    async ({ page, baseURL }) => {
+      await page.setViewportSize({ width, height: 844 })
+      await gallery(page, baseURL)
+
+      let release!: () => void
+
+      const gate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+
+      await page.route(
+        '**/rpc/official_resume_template_facets*',
+        async (route) => {
+          await gate
+          await route.fallback()
+        },
+      )
+
+      const dialog = page.getByRole('dialog')
+      const heading = page.locator('.template-directory header h1')
+      const filter = page.locator('.template-directory header button').first()
+
+      try {
+        await page.goto('/template?preview=default')
+        await expect(dialog).toBeVisible()
+        await expect(filter).toHaveCount(0)
+
+        if (width === 1440) {
+          release()
+          await expect(filter).toBeVisible()
+        }
+
+        await page.keyboard.press('Escape')
+        await expect(dialog).toBeHidden()
+        await expect(width === 1440 ? filter : heading).toBeFocused()
+      } finally {
+        release()
+      }
+
+      await expect(filter).toBeVisible()
+      await expect(width === 1440 ? filter : heading).toBeFocused()
+    },
+  )
+
+  test(
     '指定模板不依赖第一页且可正常关闭 ' + width,
     async ({ page, baseURL }) => {
       await page.setViewportSize({ width, height: 844 })

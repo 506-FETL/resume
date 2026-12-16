@@ -39,6 +39,15 @@ type DetailResult =
   | { target: TemplateCardSummary; item: TemplateCatalogItem }
   | { target: TemplateCardSummary; error: string; changed?: boolean }
 
+function returnTarget(trigger: HTMLButtonElement | null) {
+  if (trigger?.isConnected) return trigger
+
+  // 从范例直达时没有原按钮，筛选项也可能晚于预览加载。
+  const header = document.querySelector('.template-directory header')
+
+  return header?.querySelector('button') ?? header?.querySelector('h1')
+}
+
 export default function TemplatePreviewDialog() {
   const target = useTemplatePageStore((state) => state.previewTarget)
   const previewOpen = useTemplatePageStore((state) => state.previewOpen)
@@ -67,8 +76,7 @@ export default function TemplatePreviewDialog() {
   const cancelDrawerOpening = useCallback(() => {
     setPreviewOpen(false)
 
-    if (previewTrigger?.isConnected)
-      previewTrigger.focus({ preventScroll: true })
+    returnTarget(previewTrigger)?.focus({ preventScroll: true })
   }, [previewTrigger, setPreviewOpen])
 
   useEffect(() => clearPreviewPaper, [])
@@ -247,7 +255,7 @@ export default function TemplatePreviewDialog() {
               reduceMotion && 'transition-none!',
             )}
             finalFocus={() =>
-              isMobile && previewTrigger?.isConnected ? previewTrigger : false
+              isMobile && (returnTarget(previewTrigger) ?? false)
             }
           >
             {panel(true)}
@@ -281,9 +289,12 @@ export default function TemplatePreviewDialog() {
 
               return
             }
-            if (previewTrigger?.isConnected) {
+
+            const target = returnTarget(previewTrigger)
+
+            if (target) {
               event.preventDefault()
-              previewTrigger.focus()
+              target.focus()
             }
           }}
         >
