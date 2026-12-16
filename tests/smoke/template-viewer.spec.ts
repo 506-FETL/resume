@@ -25,8 +25,13 @@ for (const width of [320, 390, 1440]) {
       const dialog = page.getByRole('dialog', { name: /深蓝侧栏\s*大图/ })
       const close = dialog.getByRole('button', { name: '关闭大图' })
 
+      // 先定位再聚焦，避免把按钮聚焦触发的平滑滚动计入大图的开关过程。
+      await zoom.evaluate((button) =>
+        button.scrollIntoView({ behavior: 'instant', block: 'center' }),
+      )
+
       await zoom.focus()
-      await zoom.scrollIntoViewIfNeeded()
+      await expect(zoom).toBeInViewport({ ratio: 1 })
 
       const position = await page.evaluate(() => window.scrollY)
 
