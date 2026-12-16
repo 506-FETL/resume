@@ -1,56 +1,7 @@
-.catalog {
-  background: #e6eeff;
-  border-radius: 20px;
-  overflow: hidden;
-  padding: clamp(30px, 3vw, 48px) 5%;
-  min-height: 303px;
-}
-.catalog h1 {
-  margin-bottom: 32px;
-}
-.catalog .jump {
-  margin-left: 24px;
-}
-.fan {
-  position: absolute;
-  inset: 0 0 0 51%;
-  z-index: -1;
-  transform: rotate(-4deg);
-}
-.fan img {
-  position: absolute;
-  top: 34%;
-  left: 26%;
-  width: 44%;
-  height: auto;
-  box-shadow: 0 6px 28px #13296126;
-  transform-origin: bottom center;
-}
-.fan img:first-child {
-  left: 21%;
-  transform: rotate(-17deg);
-}
-.fan img:nth-child(2) {
-  left: 31%;
-  transform: rotate(19deg);
-}
-.fan img:nth-child(3) {
-  top: 18%;
-  transform: rotate(1deg);
-}
-.fan .cover-paperclip {
-  position: absolute;
-  top: 12%;
-  left: 58%;
-  width: 10%;
-  transform: rotate(18deg);
-}
-.view-strip,
-.view-strip a,
 .caption,
 .inspect,
 .paper-detail figcaption,
-.paper-detail figcaption a,
+.paper-detail figcaption button,
 .pairings {
   display: flex;
   align-items: center;
@@ -59,57 +10,7 @@
   justify-content: space-between;
 }
 
-.showroom {
-  position: relative;
-  padding-top: 12px;
-}
-.filter-target {
-  position: absolute;
-  inset: 0 auto auto 0;
-}
-.view-strip {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--paper);
-  padding: 12px 0;
-  margin-bottom: 10px;
-  gap: 6px;
-  border-bottom: 1px solid var(--line);
-}
-.view-strip a {
-  gap: 8px;
-  justify-content: center;
-  min-height: 44px;
-  font-weight: 600;
-  padding: 0 17px;
-  border-radius: 10px;
-  text-decoration: none;
-  color: var(--muted);
-}
-.view-strip a:hover {
-  background: #e6eeff;
-}
-.showroom:not(:has(.filter-target:target)) [href='#layout-all'],
-#layout-all:target ~ nav [href='#layout-all'],
-#layout-single:target ~ nav [href='#layout-single'],
-#layout-double:target ~ nav [href='#layout-double'],
-#layout-time:target ~ nav [href='#layout-time'] {
-  background: var(--ink);
-  color: white;
-}
-#layout-single:target ~ .papers [data-layout='双栏'],
-#layout-double:target ~ .papers [data-layout='单栏'],
-#layout-time:target
-  ~ .papers
-  [data-style]:not([data-style$='timeline'], [data-style='square-date-rail']) {
-  display: none;
-}
-.showroom .papers a {
-  scroll-margin-top: 86px;
-}
-.papers,
-.formats {
+.papers {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 40px clamp(14px, 2vw, 28px);
@@ -187,75 +88,12 @@
 .papers a:is(:hover, :focus-visible) .caption {
   color: var(--blue);
 }
-#compare,
 .neighbors,
 .pairings {
   margin-top: clamp(56px, 7vw, 98px);
   border-top: 1px solid var(--line);
   padding-top: 40px;
 }
-.sheet {
-  display: flex;
-  flex-direction: column;
-  font-size: 14px;
-  line-height: 1.55;
-  background: white;
-  box-shadow: var(--lift);
-  margin: 6px 0 26px;
-  min-height: 232px;
-}
-.person,
-.excerpt {
-  padding: 18px;
-}
-.person {
-  display: grid;
-  gap: 8px;
-  grid-template-columns: auto 1fr;
-  align-items: baseline;
-  background: #f0f3fc;
-}
-.person b {
-  font-size: 18px;
-}
-.sheet small {
-  grid-column: 1/-1;
-  color: inherit;
-  font-size: 13px;
-}
-.excerpt b {
-  display: block;
-  margin: 4px 0;
-}
-.split {
-  display: grid;
-  grid-template-columns: 34% 1fr;
-}
-.split .person {
-  display: flex;
-  flex-direction: column;
-  background: #243d65;
-  color: white;
-}
-.timeline .excerpt {
-  position: relative;
-  margin-left: 20px;
-  border-left: 1px solid #197659;
-}
-.timeline .person {
-  background: #e2f1eb;
-}
-.timeline .excerpt:before {
-  content: '';
-  position: absolute;
-  top: 24px;
-  left: -5px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #197659;
-}
-.formats article > p,
 .spec p,
 .paper-detail figcaption {
   margin-top: 10px;
@@ -274,7 +112,13 @@
   padding: 7% 9% 3%;
   border-radius: 18px;
 }
+.paper-detail button {
+  padding: 0;
+  background: none;
+  border: 0;
+}
 .zoom {
+  width: 100%;
   position: relative;
   cursor: zoom-in;
 }
@@ -288,10 +132,15 @@
   font-size: 14px;
   justify-content: flex-end;
 }
-.paper-detail figcaption a {
+.paper-detail figcaption button {
   gap: 6px;
   min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
   color: inherit;
+}
+.paper-detail figcaption button:is(:hover, :focus-visible) {
+  color: var(--blue);
 }
 .spec {
   position: sticky;

@@ -88,11 +88,17 @@ body:has(.public-home) {
 }
 .home-mast nav a {
   display: inline-flex;
+  justify-content: center;
+  min-width: 4.15em;
+  white-space: nowrap;
   align-items: center;
   min-height: 44px;
   font-size: clamp(16px, 1.3vw, 20px);
   font-weight: 700;
   text-underline-offset: 0.34em;
+}
+.home-mast nav a[href='/ai-resume-optimization'] {
+  min-width: 5.9em;
 }
 .home-mast nav a:hover,
 .home-mast nav a:focus-visible {
@@ -119,6 +125,7 @@ body:has(.public-home) {
   flex-wrap: wrap;
 }
 .home-mast nav {
+  flex-wrap: nowrap;
   gap: clamp(15px, 2.7vw, 43px);
 }
 .home-nav-entry,

@@ -133,7 +133,10 @@ export function createTemplateRenderer({
     const paint = <TemplatePaint style={style} />
 
     const common = {
-      'data-pagination-keep-with-next': node.keepWithNext || undefined,
+      'data-pagination-keep-with-next':
+        (node.keepWithNext ??
+          (node.type === 'text' && node.binding === 'section.title')) ||
+        undefined,
       id: node.sectionTarget
         ? `resume-section-${node.sectionTarget}`
         : undefined,

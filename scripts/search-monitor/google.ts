@@ -37,10 +37,12 @@ const count = z
   .transform(Number)
 
 const sitemap = z.object({
+  type: z.string().optional(),
+  lastSubmitted: z.iso.datetime({ offset: true }).optional(),
   lastDownloaded: z.iso.datetime({ offset: true }).optional(),
   isPending: z.boolean().optional(),
-  warnings: count.default(0),
-  errors: count.default(0),
+  warnings: count.optional(),
+  errors: count.optional(),
   contents: z
     .array(z.object({ type: z.string(), submitted: count.optional() }))
     .optional(),
@@ -119,11 +121,8 @@ export async function readGoogle(
 
       if (!response.ok) {
         if ([401, 403, 429].includes(response.status)) blocked = true
-        if (response.status === 404 && label === '站点地图') {
+        if (response.status === 404 && label === '站点地图')
           data.sitemap = '平台未找到该地图，请核对资源与提交记录'
-
-          return
-        }
 
         data.errors.push(
           label +
@@ -157,26 +156,45 @@ export async function readGoogle(
       (entry) => entry.type === 'web',
     )?.submitted
 
+    const earlier =
+      map.lastSubmitted &&
+      map.lastDownloaded &&
+      Date.parse(map.lastDownloaded) < Date.parse(map.lastSubmitted)
+
+    let type = '类型未知'
+
+    if (map.type === 'notSitemap') {
+      type = '未识别为站点地图'
+      data.errors.push('Google 未将该文件识别为站点地图，请核对 XML 响应。')
+    } else if (map.type && map.type !== 'unknown') type = '类型 ' + map.type
+
     data.sitemap = [
       map.isPending ? '等待处理' : '',
-      '错误 ' + map.errors + ' 项，警告 ' + map.warnings + ' 项',
+      type,
+      map.lastSubmitted ? '上次提交 ' + map.lastSubmitted : '暂无提交时间',
+      map.lastDownloaded ? '上次下载 ' + map.lastDownloaded : '暂无下载时间',
+      map.errors === undefined ? '未返回错误数' : '错误 ' + map.errors + ' 项',
+      map.warnings === undefined
+        ? '未返回警告数'
+        : '警告 ' + map.warnings + ' 项',
       submitted === undefined
         ? '未返回网页数'
         : '提交网页 ' + submitted + ' 个',
-      map.lastDownloaded
-        ? '上次下载 ' + map.lastDownloaded.slice(0, 10)
-        : '暂无下载时间',
     ]
       .filter(Boolean)
       .join(' · ')
 
-    if (map.errors > 0)
+    if (earlier) data.errors.push('地图下载早于最近提交，请等待新的下载记录。')
+    if (map.errors)
       data.errors.push(
         'Google 站点地图有错误，请查看平台详情，并用实际网址测试确认当前能否下载。',
       )
+    else if (!map.isPending && !map.lastDownloaded)
+      data.errors.push('Google 未提供地图下载记录，请核对平台的抓取状态。')
     else if (
       urls &&
       !map.isPending &&
+      !earlier &&
       submitted !== undefined &&
       submitted !== urls.length
     )

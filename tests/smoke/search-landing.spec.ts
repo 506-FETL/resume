@@ -51,7 +51,10 @@ test('目录按领域定位岗位，范例能选用推荐模板并回到对应�
 
   await page.locator('.trail a').last().click()
   await expect(page).toHaveURL(/\/resume-writing$/)
-  await expect(page.locator('main a[href^="/resume-writing/"]')).toHaveCount(10)
+
+  await expect(
+    page.locator('.chapter a[href^="/resume-writing/"]'),
+  ).toHaveCount(10)
 })
 
 test('每份简历都能打开配套指南、详情与正确的模板预览', async ({ page }) => {
@@ -131,3 +134,89 @@ test('每份简历都能打开配套指南、详情与正确的模板预览', as
     expect(links.sort(), path).toEqual(expected.sort())
   }
 })
+
+for (const width of [320, 390, 768, 1440]) {
+  test(
+    '首页页脚分开常用入口和四个栏目，回到封面 ' + width,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto('/')
+
+      const shortcuts = page
+        .getByRole('navigation', { name: '写简历常用入口' })
+        .getByRole('link')
+
+      const sections = page
+        .getByRole('navigation', { name: '简历指南' })
+        .getByRole('link')
+
+      await expect(shortcuts).toHaveText([
+        '应届生简历范例',
+        '前端开发简历范例',
+        '免费简历检查',
+        'JD 关键词匹配',
+      ])
+
+      await expect(shortcuts.locator('svg')).toHaveCount(4)
+
+      await expect(sections).toHaveText([
+        '简历模板',
+        '简历范例',
+        '写作指南',
+        'AI 简历优化',
+      ])
+
+      const header = page
+        .getByRole('navigation', { name: '首页导航' })
+        .getByRole('link')
+
+      await expect(header).toHaveText(await sections.allTextContents())
+
+      expect(
+        await header.evaluateAll((items) =>
+          items.map((item) => item.getAttribute('href')),
+        ),
+      ).toEqual(
+        await sections.evaluateAll((items) =>
+          items.map((item) => item.getAttribute('href')),
+        ),
+      )
+
+      const links = page.locator('footer nav a')
+
+      const paths = await links.evaluateAll((items) =>
+        items.map((item) => item.getAttribute('href')),
+      )
+
+      expect(new Set(paths).size).toBe(8)
+
+      const bounds = await links.evaluateAll((items) =>
+        items.map((item) => {
+          const rect = item.getBoundingClientRect()
+
+          return {
+            x: rect.x,
+            right: rect.right,
+            y: rect.y,
+            height: rect.height,
+          }
+        }),
+      )
+
+      expect(new Set(bounds.slice(0, 4).map((rect) => rect.y)).size).toBe(
+        width <= 780 ? 2 : 1,
+      )
+
+      expect(new Set(bounds.slice(4).map((rect) => rect.y)).size).toBe(1)
+
+      for (const rect of bounds) {
+        expect(rect.x).toBeGreaterThan(0)
+        expect(rect.right).toBeLessThan(width)
+        expect(rect.height).toBeGreaterThanOrEqual(44)
+      }
+
+      await page.getByRole('link', { name: '回到封面' }).click()
+      await expect(page.locator('.home-brand')).toBeInViewport()
+    },
+  )
+}

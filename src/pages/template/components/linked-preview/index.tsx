@@ -1,21 +1,28 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { publishedPreview } from '@/features/template-catalog/utils'
 import { templateIdSchema } from '@/lib/resume-template/identity'
+import { readLinkedTemplate, releaseLinkedTemplate } from '@/routes/template'
 import { useTemplatePageStore } from '../../store'
 
 export default function LinkedPreview() {
   const [params, setParams] = useSearchParams()
-  const [attempt, setAttempt] = useState(0)
+  const clearedParamsRef = useRef<URLSearchParams | null>(null)
   const [error, setError] = useState<'missing' | 'network' | null>(null)
   const open = useTemplatePageStore((state) => state.previewOpen)
 
   useEffect(() => {
-    if (!params.size) return
+    if (!open && (!params.has('preview') || error)) releaseLinkedTemplate()
+    if (error || !params.size || clearedParamsRef.current === params) return
 
     const id = templateIdSchema.safeParse(params.get('preview'))
-    const clear = () => setParams({}, { replace: true })
+
+    function clear() {
+      // 地址栏先于路由更新，立即关闭时仍可能读到同一组参数。
+      clearedParamsRef.current = params
+      setParams({}, { replace: true })
+    }
 
     if (open || !id.success || params.getAll('preview').length !== 1) {
       clear()
@@ -25,14 +32,7 @@ export default function LinkedPreview() {
 
     let active = true
 
-    import('@/lib/resume-template/source')
-      .then(({ resumeTemplateSource }) =>
-        active
-          ? resumeTemplateSource.getTemplateCatalogEntry(id.data, {
-              force: true,
-            })
-          : null,
-      )
+    readLinkedTemplate(id.data)
       .then((entry) => {
         if (!active || useTemplatePageStore.getState().previewOpen) return
         if (!entry?.listed || entry.item.templateId !== id.data) {
@@ -67,7 +67,7 @@ export default function LinkedPreview() {
     return () => {
       active = false
     }
-  }, [params, setParams, attempt, open])
+  }, [params, setParams, open, error])
 
   if (!params.has('preview') || open) return null
   if (!error)
@@ -83,14 +83,7 @@ export default function LinkedPreview() {
         ? '这套模板已下架或不存在，请选择其他模板。'
         : '暂时无法打开指定模板。'}
       {error === 'network' && (
-        <Button
-          size='sm'
-          variant='outline'
-          onClick={() => {
-            setError(null)
-            setAttempt((n) => n + 1)
-          }}
-        >
+        <Button size='sm' variant='outline' onClick={() => setError(null)}>
           重试
         </Button>
       )}

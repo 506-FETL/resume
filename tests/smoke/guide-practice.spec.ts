@@ -121,7 +121,9 @@ test('每款模板的 PDF 观察与实测版本相符，旧网址和用模板入
 
   const rows = lines.slice(1).map((line) => line.split(','))
 
-  expect(rows.filter((row) => row[2] === '1')).toHaveLength(5)
+  expect(rows.filter((row) => row[2] === '1')).toHaveLength(6)
+  expect(rows.find((row) => row[0] === '浅蓝卡片')?.[2]).toBe('1')
+  await expect(study).toContainText('标题和正文一起排在第二页')
 
   expect(rows.filter((row) => row[4] !== row[5]).map((row) => row[0])).toEqual([
     '深蓝侧栏',

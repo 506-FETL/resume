@@ -10,9 +10,8 @@ import {
   Palette,
   X,
 } from 'lucide-react'
-import { CoverPaperclip } from '../home/components/cover-marks'
 import { samples, type Sample } from './samples'
-import { Archive, Scribble } from './stationery'
+import { MarkedLine, Scribble } from './stationery'
 
 const groups = [
   { label: '技术研发', icon: CodeXml },
@@ -82,23 +81,52 @@ function RoleSearch() {
   )
 }
 
+function BinderClip() {
+  return (
+    <svg
+      className='binder-clip'
+      aria-hidden
+      viewBox='0 0 74 68'
+      fill='none'
+      stroke='#192947'
+      strokeWidth='2.6'
+      strokeLinejoin='round'
+      strokeLinecap='round'
+    >
+      <path d='M22 37 18 17Q16 7 26 6L46 5Q58 5 56 16L52 36' fill='#f1f6ff' />
+      <path d='m7 33 60-2-5 26-49 2Z' fill='#2454bf' />
+      <path d='m10 41 54-2-3 16-47 2Z' fill='#182743' />
+      <path d='m6 31 61-2 1 8-62 2Z' fill='#8cbbff' />
+      <path
+        d='M19 34h7l-2-16Q23 12 29 12L46 11Q51 11 50 17L48 33h7'
+        stroke='#17243c'
+        strokeWidth='7'
+      />
+      <path
+        d='M19 34h7l-2-16Q23 12 29 12L46 11Q51 11 50 17L48 33h7'
+        stroke='#ffd66b'
+        strokeWidth='3.2'
+      />
+      <path d='M25 14q1-2 7-2' stroke='#fff' strokeWidth='2' />
+    </svg>
+  )
+}
+
 function Peek({ item }: { item: Sample }) {
   return (
-    <article
-      data-peek={item.slug}
-      data-style={item.templateId}
-      hidden={item !== samples[0]}
-    >
-      <div className='snippet'>
-        <CoverPaperclip />
-        <h3>{item.name}</h3>
+    <article data-peek={item.slug} hidden={item !== samples[0]}>
+      <header className='letterhead'>
+        <strong>{item.name}</strong>
         <span>{item.role}</span>
-        <h4>{item.project}</h4>
-        <p>{item.focus}</p>
-        <small>{item.skills}</small>
-      </div>
+      </header>
+      <h3>{item.project}</h3>
+      <del>{item.before}</del>
+      <p>
+        <MarkedLine item={item} />
+      </p>
+      <div className='skills'>{item.skills}</div>
       <a className='jump' href={item.path}>
-        查看简历 <ArrowRight />
+        看全文与点评 <ArrowRight />
       </a>
     </article>
   )
@@ -107,19 +135,16 @@ function Peek({ item }: { item: Sample }) {
 export function ExampleList() {
   return (
     <>
-      <section className='cover collection'>
-        <div>
-          <h1>
-            简历<Scribble>范例</Scribble>
-          </h1>
-          <RoleSearch />
-        </div>
-        <Archive />
-      </section>
+      <div className='directory-head'>
+        <h1>
+          简历<Scribble>范例</Scribble>
+        </h1>
+        <RoleSearch />
+      </div>
       <div className='directory' id='roles'>
         <nav className='job-index' aria-label='按领域查找'>
           {groups.map(({ label, icon: Icon }) => (
-            <a key={label} href={'#' + label}>
+            <a className='ink' key={label} href={'#' + label}>
               <Icon size={18} />
               {label}
             </a>
@@ -142,6 +167,7 @@ export function ExampleList() {
           })}
         </div>
         <aside className='sample-preview' aria-label='项目摘录' hidden>
+          <BinderClip />
           <template>
             {samples.map((item) => (
               <Peek item={item} key={item.slug} />

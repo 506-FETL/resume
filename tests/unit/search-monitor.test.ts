@@ -184,7 +184,8 @@ test('缺少地图、无流量或单页请求失败时保留其他页面的有�
 
   expect(data.sitemap).toContain('未找到')
   expect(data.current?.endDate).toBe('2026-02-27')
-  expect(data.errors).toHaveLength(1)
+  expect(data.errors).toHaveLength(2)
+  expect(data.errors.join()).toContain('站点地图 · HTTP 404')
   expect(data.errors.join()).not.toContain('private')
   expect(data.inspections.map(inspectLabel)).toEqual(['检查失败', '收录异常'])
 

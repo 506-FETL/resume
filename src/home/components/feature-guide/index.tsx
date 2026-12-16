@@ -6,7 +6,6 @@ import StoryArt from './story-art'
 import { storyExamples } from './story-example'
 import { useChapterFocus } from './use-chapter-focus'
 import { useStoryScroll } from './use-story-scroll'
-import './style.css'
 
 type ChapterId = (typeof chapters)[number]['id']
 

@@ -1,155 +1,213 @@
 .journal {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: stretch;
-  background: #243f78;
-  border-radius: 12px 16px 16px 12px;
-  padding: 6px 7px 11px;
-  box-shadow: var(--lift);
+  display: grid;
+  position: relative;
+  grid-template-columns: 45% 55%;
+  background: #233e73;
+  padding: 7px 8px 13px;
+  border-radius: 8px 15px 15px 8px;
+  box-shadow: 0 13px 23px -10px #33302130;
 }
 .flyleaf,
-.chapter-links {
-  background: #fffef9;
-  border-radius: 8px;
-  --page-edges: 0 2px #d1c8ad, 0 4px #fff9e8;
-  box-shadow: var(--page-edges);
+.journal .toc {
+  background: #fffdf8;
+  box-shadow:
+    0 2px #d1c8ad,
+    0 5px #f8f2e2;
+  position: relative;
+  border-radius: 5px 9px 9px 5px;
 }
 .flyleaf {
-  display: grid;
-  place-items: center;
-  position: relative;
-  margin-right: 2px;
-  background: #fffcf2;
+  padding: 13% 11% 27%;
+  margin-right: 3px;
+  background: #fffbf0;
   box-shadow:
-    inset -10px 0 20px -18px #8c6b35,
-    var(--page-edges);
+    inset -12px 0 18px -17px #917d5c,
+    0 2px #d1c8ad,
+    0 5px #f8f2e2;
 }
 .journal h1 {
-  font: 700 clamp(29px, 4.25vw, 56px)/1.25 var(--hand);
-  white-space: nowrap;
-  rotate: -4deg;
-  margin: 0 6% 2% 0;
+  font-size: clamp(30px, 4vw, 57px);
 }
-.journal .pencil {
+.leaf {
+  margin-top: clamp(36px, 5vw, 66px);
+}
+.leaf h2 {
+  font-size: clamp(20px, 1.8vw, 26px);
+  line-height: 1.54;
+  white-space: pre-line;
+}
+.leaf p {
+  margin: 18px 0;
+  font-size: 17px;
+  line-height: 2;
+}
+.fountain-pen {
   position: absolute;
-  width: 27%;
-  bottom: 6%;
-  right: 7%;
-  rotate: 6deg;
+  width: 35%;
+  bottom: 5%;
+  right: 13%;
   pointer-events: none;
 }
 .binding {
   position: absolute;
+  top: 6%;
+  bottom: 6%;
   display: flex;
   flex-direction: column;
-  align-items: center;
   justify-content: space-between;
-  inset: 10% auto 10% 50%;
-  translate: -50%;
-  width: clamp(32px, 3.5vw, 48px);
+  left: 45%;
+  translate: -50% 0;
   z-index: 1;
-  pointer-events: none;
 }
 .binding svg {
-  width: 100%;
+  width: 47px;
 }
-.chapter-links {
-  display: grid;
-  padding: clamp(22px, 3.2vw, 44px) 10% clamp(22px, 3.2vw, 44px) 12%;
-  margin-left: 2px;
+.journal .toc {
+  padding: 6% 9% 6% 11%;
 }
-.chapter-links a {
+.toc h2 {
   display: flex;
   align-items: center;
-  text-decoration: none;
+  gap: 9px;
   color: var(--ink);
-  font-weight: 650;
-  font-size: clamp(17px, 1.65vw, 22px);
-  gap: 0.65em;
-  min-height: clamp(56px, 5vw, 68px);
+  margin-bottom: 8px;
+  font-size: 22px;
 }
-.chapter-links span {
+.toc section + section {
+  margin-top: 25px;
+}
+.toc h2 svg {
+  fill: #ffd768;
+  rotate: -7deg;
+  width: 22px;
+}
+.toc section:nth-child(2) h2 svg {
+  fill: #a3c4fa;
+  rotate: 5deg;
+}
+.toc section:nth-child(3) h2 svg {
+  fill: #feb393;
+}
+.toc a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 4px;
+  line-height: 1.5;
+  min-height: 43px;
+  font-weight: 525;
+  font-size: 17px;
+}
+.toc a span span {
+  display: inline-block;
+}
+.toc a:after {
+  content: '';
   flex: 1;
-  border-bottom: 2px dotted #c7c3b6;
-  margin-top: 0.4em;
+  border-bottom: 2px dotted #d1d1c7;
+  margin-top: 7px;
 }
-.chapter-links svg {
-  width: 1.1em;
-  height: 1.1em;
+.toc a svg {
+  width: 18px;
+  height: 18px;
+  order: 1;
 }
-.chapter-links svg:first-child {
-  fill: var(--accent);
-  stroke-width: 1.8;
-  rotate: -6deg;
+.journal .toc a:before {
+  background: #ffebad;
+  inset: 9% -6px;
 }
-.chapter-links a:nth-child(2) svg:first-child {
-  fill: #94baff;
-}
-.chapter-links a:nth-child(3) svg:first-child {
-  fill: #ffad90;
-}
-.chapter-links svg:last-child,
-.chapter-links a:is(:hover, :focus-visible),
-.chapter:target h2 {
-  color: var(--blue);
-}
-.chapter-links a:is(:hover, :focus-visible) span {
-  border-color: currentColor;
-}
-@media (max-width: 680px) {
-  .journal {
-    grid-template-columns: 1fr;
-    padding: 5px 5px 9px 21px;
-  }
+
+@media (max-width: 1100px) {
   .flyleaf {
-    margin: 0;
-    border-radius: 7px 7px 0 0;
-    box-shadow: none;
-    background: #fffef9;
-    justify-items: start;
-    padding: 27px 8% 14px;
+    padding-inline: 10%;
   }
-  .journal h1 {
-    font-size: clamp(25px, 7.25vw, 40px);
-    rotate: -2deg;
-    margin: 0;
+  .toc a {
+    font-size: 16px;
   }
-  .journal .pencil {
-    width: min(24%, 94px);
-    bottom: -4%;
-    right: 5%;
-    rotate: -3deg;
+  .leaf {
+    margin-top: 36px;
   }
-  .binding {
-    left: 21px;
-    width: 32px;
-  }
-  .chapter-links {
-    margin: 0;
-    padding: 4px 7% 14px 8%;
-    border-radius: 0 0 7px 7px;
-  }
-  .chapter-links a {
-    min-height: 48px;
+  .leaf p {
+    line-height: 1.8;
     font-size: 16px;
   }
 }
+@media (max-width: 870px) {
+  .journal {
+    grid-template-columns: 41% 59%;
+  }
+  .binding {
+    left: 41%;
+  }
+  .binding svg {
+    width: 38px;
+  }
+  .flyleaf {
+    padding-top: 20%;
+  }
+  .journal .toc {
+    padding: 6% 6% 6% 9%;
+  }
+}
+@media (max-width: 760px) {
+  .journal {
+    display: block;
+    padding: 5px 5px 9px 18px;
+  }
+  .flyleaf {
+    padding: 24px 0 30px 8%;
+    border-radius: 6px 6px 0 0;
+    box-shadow: none;
+    background: #fffdf8;
+    margin: 0;
+  }
+  .journal h1 {
+    font-size: clamp(25px, 7vw, 39px);
+  }
+  .fountain-pen {
+    width: min(22%, 102px);
+    right: 6%;
+    bottom: 16%;
+  }
+  .leaf {
+    display: none;
+  }
+  .binding {
+    left: 16px;
+  }
+  .binding svg {
+    width: 31px;
+  }
+  .journal .toc {
+    border-radius: 0 0 7px 7px;
+    padding: 0 6% 7% 8%;
+  }
+  .toc h2 {
+    font-size: 19px;
+  }
+  .toc a {
+    text-wrap: balance;
+    font-size: 15px;
+    gap: 6px;
+    line-height: 1.5;
+    padding: 10px 2px;
+  }
+  .toc h2 svg {
+    width: 20px;
+  }
+  .journal .toc a:before,
+  .toc a:after {
+    display: none;
+  }
+  .toc a svg {
+    margin-left: auto;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
-  .chapter-links a {
-    transition: color var(--snap);
+  .leaf {
+    animation: page-in var(--turn) var(--ease);
   }
-  .chapter-links span {
-    transition: border-color var(--snap);
-  }
-  .chapter-links svg {
-    transition: transform var(--snap) var(--ease);
-  }
-  .chapter-links a:is(:hover, :focus-visible) svg {
-    transition-duration: var(--turn);
-  }
-  .chapter-links a:is(:hover, :focus-visible) svg:first-child {
-    transform: translateY(-3px) rotate(6deg);
-  }
-  .chapter-links a:is(:hover, :focus-visible) svg:last-child {
-    transform: translateY(3px);
+  .toc a[aria-current] svg {
+    transform: translate(2px, -2px);
   }
 }

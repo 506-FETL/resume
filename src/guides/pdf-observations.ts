@@ -19,13 +19,13 @@ const results: Record<string, Observation> = {
     lines: 1,
     finding: '联系方式在教育经历前，项目在技能前。',
     detail:
-      '投校招时，担心长邮箱会换行？这份应届生简历里，47 个字符的邮箱和手机号排在同一行。用 PDFKit 全选，先读到姓名和邮箱，再读到学校。在项目末尾加了九段测试文字后，“自我评价”的标题留在页底，正文到了第二页。',
+      '投校招时，担心长邮箱会换行？这份应届生简历里，47 个字符的邮箱和手机号排在同一行。用 PDFKit 全选，先读到姓名和邮箱，再读到学校。在项目末尾加了九段测试文字后，整段自我评价连同标题一起移到了第二页。',
   },
   'classic-ribbon': {
     version: 3,
     pages: 2,
     lines: 2,
-    finding: '“自我评价”的标题在第一页，正文在第二页。',
+    finding: '第一页写到荣誉证书。“自我评价”的标题和正文一起排在第二页。',
   },
   'navy-sidebar': {
     version: 1,
@@ -39,9 +39,9 @@ const results: Record<string, Observation> = {
   },
   'sky-cards': {
     version: 1,
-    pages: 2,
+    pages: 1,
     lines: 1,
-    finding: '正文都在第一页，第二页空白。删掉自评的最后一句后只剩一页。',
+    finding: '自评刚好排在第一页底部。项目经历再加一段，最后一行就到了第二页。',
   },
   'playful-stickers': {
     version: 1,

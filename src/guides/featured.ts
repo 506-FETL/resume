@@ -55,6 +55,7 @@ const selection = [
   },
   {
     id: 'teal-timeline',
+    timeline: true,
     label: '墨绿时间线',
     version: 1,
     layout: '单栏 · 独立日期列',
@@ -73,6 +74,7 @@ const selection = [
   },
   {
     id: 'color-block-timeline',
+    timeline: true,
     label: '彩块履历轴',
     version: 1,
     layout: '双栏 · 交错色块',
@@ -82,6 +84,7 @@ const selection = [
   },
   {
     id: 'square-date-rail',
+    timeline: true,
     label: '方点日期轴',
     version: 1,
     layout: '单栏 · 方形节点',
@@ -93,6 +96,7 @@ const selection = [
 
 export const featured = selection.map((item) => ({
   ...item,
+  column: item.layout.startsWith('双栏') ? 'double' : 'single',
   example: item.id === 'default' ? 'graduate' : 'frontend',
   path: '/resume-templates/' + item.id,
   image: '/guides/previews/' + item.id + '-resume',

@@ -1,164 +1,330 @@
-.optimize {
-  padding: 30px 6%;
-  min-height: clamp(220px, 26vw, 300px);
+.workpad {
+  display: grid;
+  align-items: center;
   grid-template-columns: 1fr 1fr;
-  background: #dae9fc;
-  border-radius: 18px;
-  overflow: hidden;
+  gap: 7%;
+  padding: 5%;
+  background: #e5edfa;
 }
-.optimize h1 {
-  width: fit-content;
-  font-size: clamp(38px, 4.8vw, 66px);
-  white-space: nowrap;
-}
-.optimize .primary {
-  margin-top: 24px;
-}
-.draft-note {
-  position: relative;
-  font: clamp(16px, 1.6vw, 22px)/1.2 var(--hand);
-  width: min(100%, 420px);
-  aspect-ratio: 1.8;
-  justify-self: center;
-  pointer-events: none;
-}
-.draft-sheet {
-  position: absolute;
-  inset: 5% 29% 3% 4%;
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  padding: 6% 7%;
-  rotate: -7deg;
+.workpad article {
+  background: white;
   box-shadow: var(--lift);
-  background: #fffefa;
-  border-radius: 4px;
+  padding: 9%;
+  position: relative;
+  min-height: 390px;
+  rotate: -2deg;
 }
-.draft-sheet b {
-  width: 100%;
-  padding-bottom: 0.35em;
+.workpad article:before {
+  content: '';
+  position: absolute;
+  width: 31%;
+  height: 31px;
+  left: 34%;
+  top: -16px;
+  rotate: 5deg;
+  background: repeating-linear-gradient(
+    125deg,
+    #ffdc73ad 0 6px,
+    #ffe998ad 6px 10px
+  );
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    98% 16%,
+    100% 27%,
+    99% 51%,
+    100% 72%,
+    98% 82%,
+    100% 100%,
+    0 100%,
+    1% 78%,
+    0 66%,
+    2% 47%,
+    0 21%
+  );
+}
+.workpad article > h2 {
+  font-size: 27px;
   border-bottom: 2px solid;
+  padding-bottom: 8px;
+  margin-bottom: 18px;
 }
-.draft-sheet del {
-  margin: 0.58em 0;
-  color: #504844;
-  text-decoration: line-through #c0432a 2px;
+.workpad article h3 {
+  font-size: 18px;
+  margin-bottom: 10px;
 }
-.draft-sheet i {
-  width: 92%;
-  height: 0.24em;
-  background: #d8dce6;
-  border-radius: 6px;
+.drafts {
+  margin-top: 22px;
 }
-.draft-sheet i + i {
-  margin-top: 0.5em;
-  width: 65%;
+.question {
+  font: 700 35px/1.3 var(--hand);
+  color: var(--blue);
+  rotate: -5deg;
+  position: relative;
+  margin: 22px 0;
 }
-.draft-sheet i:last-child {
-  width: 36%;
-}
-.ink-arrow {
+.question svg {
   position: absolute;
-  top: 9%;
-  left: 64%;
-  width: 23%;
+  right: -14%;
+  top: 0;
+  width: 33%;
+  rotate: -45deg;
 }
-.reply {
-  position: absolute;
-  top: 51%;
-  right: 0;
-  width: 62%;
-  aspect-ratio: 2.96;
-  background: var(--blue);
-  color: white;
-  rotate: 4deg;
-  border-radius: 1.3em 1.3em 1.3em 0.2em;
+.drafts p {
+  font-size: 18px;
+  line-height: 1.85;
+}
+.drafts .jump {
+  margin-top: 15px;
+}
+.steps h2 {
+  font-size: clamp(22px, 2vw, 28px);
+  text-wrap: pretty;
+}
+.turn {
+  padding-top: 25px;
+}
+.turn h3 {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  font-size: 18px;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+.turn h3 span span {
+  display: inline-block;
+}
+.turn h3 svg {
+  width: 46px;
+  height: 46px;
+  rotate: -6deg;
+}
+.turn p {
+  margin: 12px 0 0 60px;
+  line-height: 1.8;
+}
+.turnbuttons,
+.turnbuttons button,
+.tool-pair,
+.tool-pair a {
   display: flex;
   align-items: center;
+  gap: 14px;
+}
+.turnbuttons {
+  margin-top: 24px;
+}
+.turnbuttons button {
   justify-content: center;
-  gap: 5%;
-  box-shadow: 0 10px 18px -8px #11398859;
-}
-.reply strong {
-  font-size: 1.28em;
-}
-.reply span {
-  width: 21%;
-  aspect-ratio: 1;
-  display: grid;
-  place-items: center;
-  background: var(--accent);
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
+  border: 1px solid #8e99af;
+  font-weight: 650;
 }
-.reply span svg {
-  width: 73%;
-  rotate: -12deg;
-}
-.reply-rays {
-  position: absolute;
-  width: 17%;
-  top: -45%;
-  right: -6%;
+.turnbuttons button:enabled:is(:hover, :focus-visible) {
   color: var(--blue);
+  border-color: var(--blue);
+}
+.turnbuttons button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.turnbuttons svg {
+  width: 18px;
+  height: 18px;
+}
+/* 让最长的回答决定纸张和按钮的位置。 */
+.drafts,
+.steps:has(.turnbuttons:not([hidden])) .turns {
+  display: grid;
+}
+.drafts > div,
+.turn {
+  grid-area: 1/1;
+}
+.drafts > div[hidden],
+.turn[hidden] {
+  display: block !important;
+  visibility: hidden;
+}
+.turns {
+  min-height: 166px;
+}
+.tool-pair {
+  gap: 7%;
+  border-block: 1px solid #ced0c8;
+  margin-top: 76px;
+  padding: 22px 0;
+}
+.tool-pair a {
+  flex: 1;
+  min-height: 52px;
+  gap: 15px;
+  font-size: 19px;
+}
+.tool-pair svg:first-child {
+  color: var(--blue);
+  width: 28px;
+  height: 28px;
+}
+.tool-pair svg:last-child {
+  margin-left: auto;
+  width: 20px;
+}
+.prompt {
+  max-width: 680px;
+  margin: 74px auto 0;
+}
+.prompt blockquote {
+  margin: 16px 0;
+  padding: 20px 24px;
+  background: #fff2bf;
+  font-size: 17px;
+  line-height: 1.85;
+}
+@media (max-width: 1050px) {
+  .workpad {
+    padding: 4%;
+    gap: 6%;
+  }
+  .turn p {
+    margin-left: 0;
+  }
+  .turn h3 {
+    align-items: start;
+  }
+  .turn h3 svg {
+    width: 40px;
+    height: 40px;
+  }
+  .question svg {
+    right: -11%;
+    width: 29%;
+  }
 }
 @media (max-width: 760px) {
-  .optimize {
-    padding: 26px 5%;
-    min-height: 192px;
+  .directory-head {
+    margin-bottom: 34px;
+    gap: 6px;
   }
-  .optimize h1 {
-    font-size: clamp(24px, 6.8vw, 39px);
+  .directory-head h1 {
+    font-size: clamp(25px, 7.9vw, 42px);
   }
-  .optimize .primary {
-    font-size: 15px;
-    padding: 10px 14px;
-    min-height: 44px;
-    margin-top: 18px;
+  .workpad {
+    display: block;
+    padding: 7% 5%;
   }
-  .draft-note {
-    font-size: clamp(12px, 2.15vw, 16px);
+  .workpad article {
+    min-height: 0;
+    padding: 7%;
+  }
+  .workpad article:before {
+    height: 24px;
+    top: -12px;
+  }
+  .workpad article > h2 {
+    font-size: 21px;
+    margin-bottom: 12px;
+  }
+  .drafts .jump {
+    position: absolute;
+    top: calc(7% - 8px);
+    right: 7%;
+    margin: 0;
+    font-size: 14px;
+  }
+  .drafts {
+    margin-top: 12px;
+  }
+  .drafts p {
+    font-size: 16px;
+    line-height: 1.7;
+  }
+  .question {
+    font-size: 26px;
+    margin: 14px 0;
+  }
+  .question svg {
+    right: 6%;
+    width: 24%;
+    rotate: 0deg;
+  }
+  .steps {
+    margin-top: 31px;
+  }
+  .turn {
+    padding-top: 14px;
+  }
+  .turn p {
+    line-height: 1.65;
+    margin-top: 9px;
+  }
+  .turns {
+    min-height: 0;
+  }
+  .turn h3 {
+    font-size: 16px;
+    gap: 10px;
+  }
+  .turnbuttons {
+    margin-top: 16px;
+    gap: 11px;
+  }
+  .tool-pair {
+    display: block;
+    margin-top: 38px;
+    padding: 10px 0;
+  }
+  .tool-pair a {
+    font-size: 17px;
+  }
+  .tool-pair svg:first-child {
+    width: 22px;
+  }
+  .prompt {
+    margin-top: 42px;
   }
 }
-@media (max-width: 580px) {
-  .optimize {
-    grid-template-columns: 1fr 0.95fr;
-    min-height: 178px;
+@media (max-width: 370px) {
+  .steps h2 {
+    font-size: 20px;
+    text-wrap: balance;
   }
-  .draft-note {
-    aspect-ratio: 1.26;
-    font-size: clamp(12px, 3.15vw, 16px);
+  .workpad article h3 {
+    font-size: 17px;
   }
-  .draft-sheet {
-    inset: 5% 13% 10% 1%;
-    padding: 8%;
+  .workpad article {
+    padding: 6%;
   }
-  .draft-sheet b {
-    border-width: 1px;
+  .workpad .jump {
+    font-size: 13px;
+    right: 6%;
+    top: calc(6% - 8px);
   }
-  .draft-sheet del {
-    margin-block: 0.5em;
-    text-decoration-thickness: 1px;
-  }
-  .ink-arrow {
-    display: none;
-  }
-  .reply {
-    top: 66%;
-    width: 84%;
-    border-radius: 12px 12px 12px 2px;
-  }
-  .reply strong {
-    font-size: 1.1em;
+  .turn p {
+    font-size: 15px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .reply {
-    transform-origin: 0 100%;
-    animation: respond var(--turn) var(--ease) both;
+  .turn:not([hidden]),
+  .drafts > div:not([hidden]) > :is(.question, p) {
+    animation: page-in var(--turn) var(--ease);
   }
-  @keyframes respond {
-    from {
-      transform: translateY(8px) scale(0.86);
-    }
+  .turnbuttons button,
+  .turnbuttons svg {
+    transition:
+      transform var(--snap) var(--ease),
+      border-color var(--snap);
+  }
+  .turnbuttons button:enabled:active {
+    transform: scale(0.96);
+  }
+  .turnbuttons button:last-child:hover svg {
+    transform: translateX(3px);
+  }
+  .turnbuttons button:first-child:hover:enabled svg {
+    transform: translateX(-3px);
   }
 }

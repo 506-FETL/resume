@@ -40,3 +40,29 @@ export async function guideLinks(page: Page, path: string) {
     .filter((link) => link.download === null && link.href !== feedback)
     .map((link) => link.href)
 }
+
+const clients = new Map([
+  ['/resume-examples', 'sample-search'],
+  ['/resume-writing', 'writing-preview'],
+  ['/ai-resume-optimization', 'revision-demo'],
+])
+
+export async function checkGuideAssets(page: Page, path: string) {
+  const client = page.locator('script[src]')
+
+  const entry = clients.get(path)
+
+  if (entry) {
+    await expect(client).toHaveCount(1)
+
+    await expect(client).toHaveAttribute(
+      'src',
+      new RegExp('^/assets/' + entry + '-[\\w-]+\\.js$'),
+    )
+  } else await expect(client).toHaveCount(0)
+
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute(
+    'href',
+    '/favicon.svg',
+  )
+}

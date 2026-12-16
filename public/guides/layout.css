@@ -49,12 +49,6 @@
   .line-title {
     margin-bottom: 16px;
   }
-  .cover {
-    grid-template-columns: 1fr;
-  }
-  .cover p {
-    margin: 14px 0 8px;
-  }
   .jump {
     font-size: 15px;
   }
