@@ -4,7 +4,7 @@ import type { TemplateDefinition } from '@/lib/resume-template/definition-schema
 import type { TemplateCatalogItem } from '@/lib/resume-template/source/types'
 
 // 创建向导验证远端模板和缩略图的精确引用。测试只需要能展示姓名和自评的合成模板。
-const definition: TemplateDefinition = {
+export const definition: TemplateDefinition = {
   schemaVersion: 3,
   templateId: 'default',
   version: 3,

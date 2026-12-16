@@ -10,11 +10,29 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { ShareContentSkeleton } from '@/components/page-skeletons/share'
+import useMeasure from 'react-use-measure'
+import {
+  SHARE_DIRECTORY_CLASS,
+  SHARE_RESULTS_CLASS,
+  SHARE_WORKSPACE_CLASS,
+  SHARE_SPLIT_WIDTH,
+} from '@/features/share/const'
 import useShareStore from '@/store/share'
+import { SHARE_LIST_ID } from '../../const'
+import { useLinkSelection } from '../../store'
+import SharePagination from '../pagination'
+import Toolbar from '../toolbar'
+import Detail from '../detail'
 import EmptyState from '../empty-state'
 import Grid from '../grid'
 
-export default function Content() {
+export default function Content({
+  showManagement,
+}: {
+  showManagement: boolean
+}) {
+  const [measure, { width }] = useMeasure()
+  const { current, choose } = useLinkSelection()
   const pageShares = useShareStore((state) => state.pageShares)
   const pageLoading = useShareStore((state) => state.pageLoading)
   const pageError = useShareStore((state) => state.pageError)
@@ -50,63 +68,96 @@ export default function Content() {
 
   const hasPartialError = pageError && pageShares.length > 0
 
+  const split =
+    showManagement &&
+    width >= SHARE_SPLIT_WIDTH &&
+    (contentState === 'loading' || contentState === 'content')
+
+  const measuring = showManagement && !width
+
   return (
-    <>
-      <AnimatedContent animationKey={hasPartialError ? 'error' : 'ready'}>
-        {hasPartialError && (
-          <div
-            role='alert'
-            className='mb-3 flex items-center justify-between gap-3 text-sm text-muted-foreground'
+    <section
+      ref={measure}
+      aria-label='分享链接'
+      className={SHARE_WORKSPACE_CLASS}
+    >
+      <div className={SHARE_DIRECTORY_CLASS}>
+        {showManagement && <Toolbar fullWidth={!split && !measuring} />}
+        <div
+          id={SHARE_LIST_ID}
+          role='region'
+          aria-label='分享链接列表'
+          tabIndex={0}
+          className={SHARE_RESULTS_CLASS}
+        >
+          <AnimatedContent animationKey={hasPartialError ? 'error' : 'ready'}>
+            {hasPartialError && (
+              <div
+                role='alert'
+                className='mb-3 flex items-center justify-between gap-3 text-sm text-muted-foreground'
+              >
+                <p>
+                  {pageLoaded
+                    ? '分享链接刷新失败，已保留原有内容。'
+                    : '分享列表加载失败，已显示刚创建的链接。'}
+                </p>
+                <Button
+                  variant='outline'
+                  size='sm'
+                  disabled={pageLoading}
+                  onClick={() => reloadCards()}
+                >
+                  重试
+                </Button>
+              </div>
+            )}
+          </AnimatedContent>
+          <AnimatedContent
+            animationKey={contentState}
+            mode='popLayout'
+            className={
+              contentState === 'empty' && !hasFilter
+                ? 'flex min-h-full flex-col'
+                : undefined
+            }
           >
-            <p>
-              {pageLoaded
-                ? '分享链接刷新失败，已保留原有内容。'
-                : '分享列表加载失败，已显示刚创建的链接。'}
-            </p>
-            <Button
-              variant='outline'
-              size='sm'
-              disabled={pageLoading}
-              onClick={() => reloadCards()}
-            >
-              重试
-            </Button>
-          </div>
-        )}
-      </AnimatedContent>
-      <AnimatedContent
-        animationKey={contentState}
-        mode='popLayout'
-        className={
-          contentState === 'empty' && !hasFilter
-            ? 'flex min-h-full flex-col'
-            : undefined
-        }
-      >
-        {contentState === 'loading' ? (
-          <ShareContentSkeleton />
-        ) : contentState === 'error' ? (
-          <Empty className='min-h-80 border-t border-border/60 rounded-none'>
-            <EmptyHeader>
-              <EmptyMedia variant='icon'>
-                <RefreshCcw />
-              </EmptyMedia>
-              <EmptyTitle>分享链接暂时不可用</EmptyTitle>
-              <EmptyDescription>{pageError}</EmptyDescription>
-            </EmptyHeader>
-            <EmptyContent>
-              <Button variant='outline' onClick={() => reloadCards()}>
-                <RefreshCcw data-icon='inline-start' />
-                重试
-              </Button>
-            </EmptyContent>
-          </Empty>
-        ) : contentState === 'empty' ? (
-          <EmptyState filtered={hasFilter} />
-        ) : (
-          <Grid shares={pageShares} />
-        )}
-      </AnimatedContent>
-    </>
+            {contentState === 'loading' || measuring ? (
+              <ShareContentSkeleton />
+            ) : contentState === 'error' ? (
+              <Empty className='min-h-80 border-t border-border/60 rounded-none'>
+                <EmptyHeader>
+                  <EmptyMedia variant='icon'>
+                    <RefreshCcw />
+                  </EmptyMedia>
+                  <EmptyTitle>分享链接暂时不可用</EmptyTitle>
+                  <EmptyDescription>{pageError}</EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  <Button variant='outline' onClick={() => reloadCards()}>
+                    <RefreshCcw data-icon='inline-start' />
+                    重试
+                  </Button>
+                </EmptyContent>
+              </Empty>
+            ) : contentState === 'empty' ? (
+              <EmptyState filtered={hasFilter} />
+            ) : (
+              <Grid
+                shares={pageShares}
+                selection={{ currentId: current.id, choose }}
+                split={split}
+              />
+            )}
+          </AnimatedContent>
+        </div>
+        {showManagement && <SharePagination />}
+      </div>
+      {(split || measuring) && (
+        <Detail
+          share={current}
+          loading={measuring || contentState === 'loading'}
+        />
+      )}
+    </section>
   )
 }

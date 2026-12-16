@@ -25,13 +25,19 @@ export const SHARE_STATUS_FILTERS = [
   { value: 'archived', label: '已归档' },
 ] as const
 
-export const SHARE_GRID_CLASS =
-  '@container/share-list flex min-w-0 flex-col gap-8 sm:gap-10'
+export const SHARE_SPLIT_WIDTH = 860
 
-export const SHARE_GROUP_CLASS = 'min-w-0'
+export const SHARE_WORKSPACE_CLASS =
+  'flex min-h-0 min-w-0 flex-1 gap-7 @min-[1060px]/workspace:gap-12'
 
-export const SHARE_GROUP_HEADER_CLASS =
-  'flex min-w-0 items-center gap-3 border-b border-border/80 px-3 pb-4 sm:gap-3.5 sm:px-4'
+export const SHARE_DIRECTORY_CLASS =
+  'flex min-h-0 min-w-0 flex-1 flex-col gap-3 [@media(max-height:500px)]:gap-2'
+
+export const SHARE_RESULTS_CLASS =
+  'relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [scrollbar-gutter:stable]'
+
+export const SHARE_DETAIL_CLASS =
+  'hidden min-h-0 min-w-0 w-[46%] shrink-0 flex-col overflow-hidden rounded-xl border border-border/80 bg-muted/70 @min-[860px]/workspace:flex'
 
 export const SHARE_PURPOSE_ICONS: Record<SharePurpose, LucideIcon> = {
   review: MessageSquareText,

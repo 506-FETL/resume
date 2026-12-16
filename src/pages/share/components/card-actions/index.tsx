@@ -1,7 +1,6 @@
 import type { ResumeShareRecord } from '@/lib/supabase/resume/share.types'
 import {
   Archive,
-  ArrowUpRight,
   History,
   MoreHorizontal,
   Power,
@@ -22,10 +21,17 @@ import {
 import { Spinner } from '@/components/ui/spinner'
 import useShareStore from '@/store/share'
 import { hasShareOperationDialog } from '@/store/share/selectors'
+import { linkName } from '../../utils'
 import { buildShareUrl } from '@/features/share/utils'
 import CopyLinkButton from '../copy-link-button'
 
-export default function CardActions({ share }: { share: ResumeShareRecord }) {
+export default function CardActions({
+  share,
+  open,
+}: {
+  share: ResumeShareRecord
+  open: boolean
+}) {
   const {
     openSettingsDialog,
     openArchiveDialog,
@@ -46,7 +52,7 @@ export default function CardActions({ share }: { share: ResumeShareRecord }) {
   )
 
   const archived = Boolean(share.archivedAt)
-  const title = share.label || share.display_name || '未命名简历'
+  const title = linkName(share)
   const url = buildShareUrl(share.token)
 
   const handleToggleActive = async () => {
@@ -62,25 +68,34 @@ export default function CardActions({ share }: { share: ResumeShareRecord }) {
     <div
       role='group'
       aria-label={`${title}的操作`}
-      className='flex items-center gap-1.5 @min-[600px]/share-links:w-56'
+      className='flex shrink-0 items-center gap-1'
     >
-      <CopyLinkButton url={url} />
-      <Button
-        variant='ghost'
-        className='h-9 gap-1.5 px-3 text-xs shadow-none'
-        disabled={archived}
-        aria-label={`预览简历：${title}`}
-        onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
-      >
-        预览
-        <ArrowUpRight className='size-3.5' />
-      </Button>
+      {open ? (
+        !archived && (
+          <Button
+            size='sm'
+            variant='ghost'
+            className='gap-1.5 rounded-lg px-2 text-[13px] @max-[385px]/links:w-8'
+            aria-label='编辑设置'
+            disabled={busy}
+            onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true })
+              openSettingsDialog(share.id)
+            }}
+          >
+            <Settings2 className='size-4' />
+            <span className='@max-[385px]/links:sr-only'>编辑设置</span>
+          </Button>
+        )
+      ) : (
+        <CopyLinkButton url={url} compact />
+      )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
             ref={menuTriggerRef}
             variant='ghost'
-            size='icon'
+            size='icon-sm'
             aria-label={`更多操作：${title}`}
             disabled={busy}
             aria-busy={busy}

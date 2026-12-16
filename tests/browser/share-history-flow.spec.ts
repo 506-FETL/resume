@@ -66,7 +66,7 @@ test('分享管理区分缺少简历和缺少链接，明确版本与隐私并�
   await expect(create).toHaveCount(0)
 
   await expect(
-    page.getByRole('tablist', { name: '按分享状态筛选' }),
+    page.getByRole('combobox', { name: /按分享状态筛选/ }),
   ).toHaveCount(0)
 
   await expect(page.getByLabel('分享概览')).toHaveCount(0)
