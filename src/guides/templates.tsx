@@ -16,17 +16,17 @@ const formats = [
   {
     layout: 'single',
     name: '单栏简历模板',
-    use: '项目写得长，单栏能用满一行。导出时留意标题和第一行正文有没有分到两页。',
+    use: '从上到下依次阅读，每行都有足够的空间。适合需要详细介绍项目的求职者。',
   },
   {
     layout: 'split',
     name: '双栏简历模板',
-    use: '左边放作品集和技能，右边写项目。试着复制 PDF 正文，看看两栏的文字会不会混在一起。',
+    use: '技能和联系方式单独成栏。适合希望同时展示专业技能和工作经验的求职者。',
   },
   {
     layout: 'timeline',
     name: '时间轴简历模板',
-    use: '适合展示晋升和转岗。同期做了几个项目，放在同一职位下就好。',
+    use: '每段经历对应一个时间点。适合有多次晋升、转岗或项目派驻经历的求职者。',
   },
 ]
 
@@ -96,9 +96,9 @@ export function TemplateGuide() {
       </section>
       <section id='compare'>
         <div className='line-title'>
-          <h2>三种版式对照</h2>
+          <h2>哪种版式适合你？</h2>
           <a className='jump' href={examples.path + '/product-designer'}>
-            陈禾的完整简历 <ArrowUpRight />
+            产品设计师简历范例 <ArrowUpRight />
           </a>
         </div>
         <div className='formats'>
@@ -113,7 +113,7 @@ export function TemplateGuide() {
                 <div className='excerpt'>
                   <small>2025.03 — 05</small>
                   <b>退款申请页改版</b>
-                  <p>将可退余额放在申请金额旁，在输入框下显示超出的金额。</p>
+                  <p>将可退余额移到退款金额输入框旁，超额时显示差额。</p>
                 </div>
               </div>
               <h3>{format.name}</h3>

@@ -1,4 +1,6 @@
-import { checkResume, compareJob, type Finding } from './analyze'
+import { checkResume, compareJob } from './analyze'
+import { frontend, internshipSample } from './examples'
+import { appendItem, changes, jobItems, type ReportItem } from './findings'
 
 const editor = document.querySelector<HTMLFieldSetElement>('.tool-editor')!
 const resume = editor.querySelector<HTMLTextAreaElement>('#resume-text')!
@@ -16,7 +18,20 @@ const walkthrough = document.getElementById('walkthrough')!
 const report = document.getElementById('report')!
 const title = document.getElementById('report-title')!
 const findings = report.querySelector('dl')!
-const summary = document.getElementById('summary')!
+const submit = document.getElementById('run')!
+const delta = document.getElementById('job-changes')
+const revision = document.getElementById('sample-revision')!
+
+const sampleText = job
+  ? '项目经历\n' + frontend.project
+  : internshipSample(false)
+
+let previous: Set<string> | undefined
+let originalSample = false
+
+function updateAction() {
+  if (job) submit.textContent = previous ? '重新核对' : '查找关键词'
+}
 
 function resetReport() {
   report.hidden = true
@@ -24,7 +39,12 @@ function resetReport() {
   warning.textContent = ''
   title.textContent = ''
   findings.replaceChildren()
-  summary.textContent = ''
+
+  if (delta) delta.textContent = ''
+
+  revision.hidden = true
+
+  updateAction()
 
   for (const field of fields) {
     field.removeAttribute('aria-invalid')
@@ -37,6 +57,8 @@ function resetReport() {
 
 function clearEditor() {
   for (const field of fields) field.value = ''
+  previous = undefined
+  originalSample = false
   resetReport()
 }
 
@@ -51,26 +73,20 @@ function invalid(
   field.focus()
 }
 
-function showReport(heading: string, items: Finding[], note: string) {
+function showReport(heading: string, items: ReportItem[]) {
   title.textContent = heading
 
-  for (const item of items) {
-    const term = document.createElement('dt')
-    const evidence = document.createElement('dd')
+  for (const item of items) appendItem(findings, item, resume)
 
-    term.textContent = item.title
-    evidence.textContent = item.detail
-    findings.append(term, evidence)
-  }
-
-  summary.textContent = note
   walkthrough.hidden = true
+  revision.hidden = !originalSample
   report.hidden = false
   report.focus({ preventScroll: true })
 
-  if (report.offsetHeight > window.innerHeight)
+  const box = report.getBoundingClientRect()
+
+  if (box.top < 0 || box.bottom > window.innerHeight)
     title.scrollIntoView({ block: 'start' })
-  else report.scrollIntoView({ block: 'nearest' })
 }
 
 function run() {
@@ -88,11 +104,8 @@ function run() {
     showReport(
       issues.length
         ? '有 ' + issues.length + ' 项需要核对'
-        : '五项检查未发现明显问题',
+        : '这 5 项暂未发现问题',
       issues,
-      issues.length
-        ? '修改后可再次检查。若使用了其他标题，请对照原文自行确认。'
-        : '请再核对联系方式是否有效，以及项目描述是否符合实际。',
     )
 
     return
@@ -101,62 +114,67 @@ function run() {
   const custom = terms.value.trim()
 
   if (!custom && !job.value.trim())
-    return invalid(job, '请粘贴职位描述，或指定要对照的关键词。')
+    return invalid(job, '请填写职位描述或关键词。')
   if (!custom && job.value.length > 30000)
-    return invalid(job, '职位描述超过 3 万字，请只保留岗位职责和要求。')
+    return invalid(job, '职位描述超过 3 万字，请删减后再试。')
   if (custom.length > 1000)
-    return invalid(terms, '指定关键词请控制在 1000 字以内。')
+    return invalid(terms, '关键词合计不能超过 1000 字。')
 
-  const { hits, missing, total } = compareJob(text, job.value, custom)
+  const { hits, missing, total } = compareJob(resume.value, job.value, custom)
 
   if (!total)
     return invalid(
       terms,
-      '没有提取到关键词，请指定技能或工作内容，例如 React、用户研究。',
+      '没找到关键词，请直接输入想查的词，如 React、用户研究。',
     )
-  if (total > 24) return invalid(terms, '请将指定关键词减少到 24 个以内。')
+  if (total > 24) return invalid(terms, '一次最多查 24 个关键词。')
 
-  const items: Finding[] = []
+  const current = new Set(hits.map((hit) => hit.title))
 
-  if (missing.length)
-    items.push({ title: '简历中未出现', detail: missing.join('、') })
+  if (delta) delta.textContent = changes(previous, current)
 
-  const quotes = new Map<string, string[]>()
-
-  for (const hit of hits) {
-    const labels = quotes.get(hit.detail) ?? []
-
-    labels.push(hit.title)
-    quotes.set(hit.detail, labels)
-  }
-
-  for (const [detail, labels] of quotes)
-    items.push({ title: labels.join('、'), detail })
+  previous = current
+  updateAction()
 
   showReport(
     total + ' 个关键词中找到 ' + hits.length + ' 个',
-    items,
-    missing.length
-      ? '确认是否用其他说法描述过这些经历。只补充你实际做过的内容。'
-      : '关键词均已出现，请对照原句核实职责和成果。',
+    jobItems(hits, missing),
   )
 }
 
 sample.addEventListener('click', () => {
-  if (job) {
-    resume.value = '项目经历\n用 React 搭建内部组件库，为表单控件编写回归脚本。'
-    job.value = '熟悉 React，有组件库和自动化测试经验。'
-  } else {
-    resume.value =
-      '林晓  lin@example.com\n教育背景\n2022.09 — 2026.06  本科 · 新闻学\n实习经历\n2025.07 — 2025.03  某某公司 · 运营实习生\n整理活动反馈，参与下次选题。'
-  }
+  originalSample = true
+  resume.value = sampleText
+
+  if (job) job.value = frontend.job
 
   resetReport()
   resume.focus()
 })
 
-editor.addEventListener('input', resetReport)
-document.getElementById('run')!.addEventListener('click', run)
+document.getElementById('revise')!.addEventListener('click', () => {
+  if (
+    !originalSample ||
+    resume.value !== sampleText ||
+    (job && job.value !== frontend.job) ||
+    terms?.value
+  )
+    return
+
+  resume.value = job ? '项目经历\n' + frontend.rewrite : internshipSample(true)
+  originalSample = false
+  run()
+})
+
+editor.addEventListener('input', (event) => {
+  originalSample = false
+
+  if (event.target !== resume || !resume.value.trim()) previous = undefined
+
+  resetReport()
+})
+
+submit.addEventListener('click', run)
 document.getElementById('edit')!.addEventListener('click', () => resume.focus())
 
 clear.addEventListener('click', () => {

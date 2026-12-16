@@ -1,8 +1,8 @@
 .case-heading,
+.case-actions,
 .case-tabs,
 .cv header,
 .period,
-.fieldwork h3,
 .recommendation h3 a {
   display: flex;
   align-items: center;
@@ -16,14 +16,12 @@
 .case-heading {
   gap: 20px;
 }
+.case-actions {
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
 .case-heading .primary {
   flex: none;
-}
-.case-heading p {
-  max-width: 41em;
-  margin-top: 16px;
-  font-size: clamp(16px, 1.4vw, 19px);
-  color: var(--muted);
 }
 .case-tabs {
   margin: 24px 0;
@@ -39,16 +37,37 @@
 .case-tabs a:hover {
   color: var(--blue);
 }
-.case-tabs span {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 14px;
-}
 .study {
   display: grid;
   grid-template-columns: minmax(0, 1.67fr) minmax(0, 1fr);
   align-items: start;
   gap: 4%;
+}
+#frontend-projects {
+  margin-top: clamp(38px, 5vw, 70px);
+  border-top: 1px solid var(--line);
+  padding-top: 30px;
+}
+#frontend-projects h2 {
+  font-size: clamp(22px, 2vw, 28px);
+}
+#frontend-projects > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 28px 4%;
+  margin: 24px 0 14px;
+  line-height: 1.85;
+}
+#frontend-projects h3 {
+  font-size: 18px;
+}
+#frontend-projects blockquote {
+  margin: 12px 0;
+  background: white;
+  padding: 14px 20px;
+}
+#frontend-projects p {
+  color: var(--muted);
 }
 .cv {
   --tone: #234c9e;
@@ -198,8 +217,8 @@
   font-size: 16px;
   margin: 20px 0 6px;
 }
-.revision h3 {
-  color: #775211;
+.revision p {
+  margin-top: 16px;
 }
 .extract {
   display: flex;
@@ -250,8 +269,7 @@
 .fieldwork h3 {
   font-size: 19px;
 }
-.fieldwork p,
-.recommendation p {
+.fieldwork p {
   color: var(--muted);
 }
 .fieldwork a {
@@ -273,11 +291,12 @@
   font-size: 18px;
   margin: 0 0 8px;
 }
+.recommendation p {
+  color: var(--muted);
+  margin-bottom: 6px;
+}
 .recommendation a {
   width: fit-content;
-}
-.recommendation p {
-  font-size: 15px;
 }
 @media (max-width: 900px) {
   .study {
@@ -316,17 +335,11 @@
     gap: 12px;
     font-size: 14px;
   }
-  .case-tabs span {
-    font-size: 12px;
-  }
   .notes {
     padding-top: 18px;
   }
   .revision .pencil {
     width: 64px;
-  }
-  .case-heading p {
-    margin-top: 12px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

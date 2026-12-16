@@ -1,19 +1,15 @@
-import {
-  ArrowUpRight,
-  ArrowDown,
-  ArrowRight,
-  Check,
-  Bookmark,
-} from 'lucide-react'
+import { ArrowUpRight, ArrowDown, ArrowRight, Bookmark } from 'lucide-react'
 import { articles, type Article } from './articles'
 import { SampleLinks } from './examples'
+import { PdfStudy } from './pdf-study'
+import { studyHeading } from './pdf-observations'
 import { samples } from './samples'
-import { Scribble, Markup } from './stationery'
+import { Binding, Pencil, Scribble } from './stationery'
 import { Workshop } from './workshop'
 
 const chapters = [
   {
-    title: '求职方向',
+    title: '经历怎么选',
     topics: ['no-internship', 'career-change', 'summary'],
   },
   {
@@ -30,19 +26,23 @@ export function WritingDirectory() {
   return (
     <>
       <section className='cover journal'>
-        <div>
+        <div className='flyleaf'>
           <h1>
             简历<Scribble>写作指南</Scribble>
           </h1>
-          <nav className='chapter-links' aria-label='文章分类'>
-            {chapters.map(({ title }) => (
-              <a key={title} className='jump' href={'#' + title}>
-                {title} <ArrowDown />
-              </a>
-            ))}
-          </nav>
+          <Pencil />
         </div>
-        <Markup />
+        <Binding />
+        <nav className='chapter-links' aria-label='文章分类'>
+          {chapters.map(({ title }) => (
+            <a key={title} href={'#' + title}>
+              <Bookmark aria-hidden />
+              {title}
+              <span aria-hidden />
+              <ArrowDown aria-hidden />
+            </a>
+          ))}
+        </nav>
       </section>
       <div id='chapters'>
         {chapters.map((section) => (
@@ -56,7 +56,6 @@ export function WritingDirectory() {
                   <li key={topic}>
                     <a href={item.path}>
                       <h3>{item.label}</h3>
-                      <p>{item.caseTitle}</p>
                       <ArrowUpRight />
                     </a>
                   </li>
@@ -73,21 +72,29 @@ export function WritingDirectory() {
 function Contents({ item }: { item: Article }) {
   return (
     <>
-      <a href='#case'>{item.caseTitle}</a>
-      {item.steps.map(([title], i) => (
-        <a key={title} href={'#part-' + i}>
-          {title}
-        </a>
-      ))}
-      <a href='#review'>自查</a>
+      {item.sections.map((section, i) =>
+        typeof section === 'string' ? (
+          <a key={section} href={section === 'study' ? '#pdf-study' : '#case'}>
+            {section === 'study' ? studyHeading : item.caseTitle}
+          </a>
+        ) : (
+          <a key={section[0]} href={'#part-' + i}>
+            {section[0]}
+          </a>
+        ),
+      )}
     </>
   )
 }
 
 export function WritingGuide({ item }: { item: Article }) {
   const related = samples.filter((sample) => sample.topic === item.topic)
+  const { action } = item
 
-  if (!related.length) throw new Error('指南缺少对应范例 ' + item.topic)
+  const lead = related.find((sample) => sample.lead)
+
+  if (!related.length || ('sample' in action && !lead))
+    throw new Error('指南缺少对应范例 ' + item.topic)
 
   return (
     <>
@@ -109,30 +116,41 @@ export function WritingGuide({ item }: { item: Article }) {
           </details>
         </nav>
         <article>
-          <h1>{item.label}</h1>
-          <p className='opening'>{item.intro}</p>
-          <Workshop item={item} />
-          {item.steps.map(([title, body], i) => (
-            <section id={'part-' + i} key={title}>
-              <h2>{title}</h2>
-              <p>{body}</p>
-            </section>
-          ))}
-          <section className='checklist' id='review'>
-            <h2>自查</h2>
-            <ul>
-              {item.checks.map((check) => (
-                <li key={check}>
-                  <Check size={19} />
-                  {check}
-                </li>
-              ))}
-            </ul>
-            <a className='primary' href={item.action.path}>
-              {item.action.label}
+          <h1>
+            {item.heading?.map((phrase) => (
+              <span key={phrase}>{phrase}</span>
+            )) ?? item.label}
+          </h1>
+          <p className='opening'>
+            {item.intro}
+            {lead && (
+              <a href={lead.path} className='jump'>
+                查看{lead.label} <ArrowRight />
+              </a>
+            )}
+          </p>
+          {item.sections.map((section, i) => {
+            if (section === 'study') return <PdfStudy key='study' />
+            if (typeof section === 'string')
+              return <Workshop key='case' item={item} />
+
+            const [title, ...paragraphs] = section
+
+            return (
+              <section id={'part-' + i} key={title}>
+                <h2>{title}</h2>
+                {paragraphs.map((paragraph) => (
+                  <p key={paragraph}>{paragraph}</p>
+                ))}
+              </section>
+            )
+          })}
+          {'path' in action && (
+            <a className='primary' href={action.path}>
+              {action.label}
               <ArrowRight />
             </a>
-          </section>
+          )}
         </article>
       </div>
       <section className='related'>

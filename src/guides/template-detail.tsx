@@ -1,11 +1,12 @@
 import { ArrowRight, ArrowUpRight, Expand, MoveUpRight } from 'lucide-react'
 import { featured, type Featured } from './featured'
 import { templates } from './navigation'
+import { observation } from './pdf-observations'
 import { samples } from './samples'
 import { CoverPaperclip } from '../home/components/cover-marks'
 
 function alt(item: Featured) {
-  return item.label + '简历范例，' + item.feature
+  return item.label + '预览，' + item.feature
 }
 
 export function TemplateList({ items = featured }: { items?: Featured[] }) {
@@ -50,6 +51,8 @@ export function TemplateList({ items = featured }: { items?: Featured[] }) {
 }
 
 export function TemplateDetail({ item }: { item: Featured }) {
+  const result = observation(item)
+
   const related = samples
     .filter((sample) => sample.templateId === item.id)
     .slice(0, 3)
@@ -64,10 +67,6 @@ export function TemplateDetail({ item }: { item: Featured }) {
           <a className='choose primary' href={item.use}>
             使用模板 <ArrowUpRight />
           </a>
-          <div className='fit'>
-            <h2>排版建议</h2>
-            <p>{item.tip}</p>
-          </div>
         </div>
         <figure>
           <a href={item.image + '.webp'} className='zoom'>
@@ -82,7 +81,6 @@ export function TemplateDetail({ item }: { item: Featured }) {
             <CoverPaperclip />
           </a>
           <figcaption>
-            {item.example === 'graduate' ? '应届生' : '前端开发'}简历示例
             <a href={item.image + '.webp'}>
               <Expand size={16} />
               查看大图
@@ -90,12 +88,22 @@ export function TemplateDetail({ item }: { item: Featured }) {
           </figcaption>
         </figure>
       </section>
+      <section className='print-note'>
+        <h2>导出 PDF 后</h2>
+        <p>
+          {result.detail ??
+            `用同一份应届生简历试排，共 ${result.pages} 页，长邮箱占 ${result.lines} 行。${result.finding}`}
+        </p>
+        <a className='jump' href='/resume-writing/pdf'>
+          比较十套模板的分页和复制顺序 <ArrowRight />
+        </a>
+      </section>
       {related.length > 0 && (
         <section className='pairings'>
-          <h2>岗位范例</h2>
+          <h2>简历范例</h2>
           {related.map((sample) => (
             <a className='jump' href={sample.path} key={sample.slug}>
-              {sample.label}
+              {sample.shortLabel}
               <ArrowUpRight />
             </a>
           ))}

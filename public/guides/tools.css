@@ -126,10 +126,8 @@
 #report dd {
   white-space: pre-wrap;
 }
-#summary {
-  margin: 22px 0 10px;
-}
 #edit {
+  margin-top: 16px;
   padding: 0;
 }
 
@@ -139,8 +137,7 @@
   }
 }
 .tool-head,
-.tool-head span,
-.sample-label {
+.tool-head span {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -190,10 +187,8 @@
 .tool-top {
   margin-bottom: 10px;
 }
-.sample-label {
-  font-weight: 600;
-  color: var(--blue);
-  margin-bottom: 14px;
+#walkthrough p {
+  margin-top: 18px;
 }
 .tool aside {
   padding: 22px 0;
@@ -216,6 +211,46 @@
 }
 #report dt {
   font-weight: 650;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+#report dt button {
+  padding: 0;
+  font-size: 15px;
+}
+#report dt:has(button) {
+  margin-top: 10px;
+}
+.tool mark {
+  color: inherit;
+  background: #ffe7a0;
+}
+#walkthrough .rewrite,
+#sample-revision {
+  margin-top: 6px;
+  padding: 16px 22px;
+  color: var(--ink);
+  background: #e5f4ec;
+}
+#sample-revision {
+  margin-top: 22px;
+  padding-block: 14px 6px;
+}
+#sample-revision h3 {
+  margin-top: 0;
+}
+#revise {
+  padding: 0;
+  margin-top: 4px;
+}
+#job-changes:not(:empty) {
+  color: #165541;
+  font-weight: 650;
+  margin-bottom: 12px;
+  white-space: pre-line;
 }
 #report dd {
   margin-top: 4px;

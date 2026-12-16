@@ -1,16 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { articles } from '../../src/guides/articles'
+import { guideLinks, guides } from './guide-links'
 import { samples } from '../../src/guides/samples'
 import { featured } from '../../src/guides/featured'
-
-const guides = [
-  '/resume-templates',
-  '/resume-examples',
-  '/ai-resume-optimization',
-  ...samples.map((item) => item.path),
-  '/resume-writing',
-  ...articles.map((item) => item.path),
-]
 
 test.describe('公开首页的原始 HTML', () => {
   test.use({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } })
@@ -327,9 +318,7 @@ test.describe('公开内容页', () => {
           .getAttribute('content'))!,
       )
 
-      const links = await page
-        .locator('main a')
-        .evaluateAll((items) => items.map((a) => a.getAttribute('href')!))
+      const links = await guideLinks(page, path)
 
       if (path === '/resume-examples')
         expect(links).toEqual(

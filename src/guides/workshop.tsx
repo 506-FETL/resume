@@ -1,18 +1,19 @@
 import { ArrowDown, ArrowRight } from 'lucide-react'
 import type { Article } from './articles'
+import { ApplicationSheet } from './application-sheet'
 
 function Exhibit({ topic }: { topic: string }) {
   switch (topic) {
     case 'metrics':
       return (
         <table>
-          <caption>普通工单首次回复时间（示例）</caption>
+          <caption>工作日收到的普通工单</caption>
           <thead>
             <tr>
               <th>月份</th>
-              <th>24 小时内</th>
-              <th>总计</th>
-              <th>占比</th>
+              <th>24 小时内回复</th>
+              <th>总数</th>
+              <th>回复率</th>
             </tr>
           </thead>
           <tbody>
@@ -31,7 +32,7 @@ function Exhibit({ topic }: { topic: string }) {
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan={4}>72% − 60% = 12 个百分点</td>
+              <td colSpan={4}>5 月比 4 月高 12 个百分点</td>
             </tr>
           </tfoot>
         </table>
@@ -40,36 +41,36 @@ function Exhibit({ topic }: { topic: string }) {
       return (
         <dl className='itinerary'>
           <dt>6 月 3 日</dt>
-          <dd>官网投递 · 社区运营-0603.pdf</dd>
+          <dd>官网投递《社区运营-0603.pdf》</dd>
           <dt>6 月 6 日</dt>
-          <dd>收到改期邮件，已回复确认</dd>
+          <dd>收到改期邮件，已确认新时间</dd>
           <dt>6 月 9 日</dt>
-          <dd>核对活动复盘材料</dd>
+          <dd>准备阅读周的报名表和签到统计</dd>
           <dt>6 月 10 日</dt>
-          <dd>北京时间 14 时 · 视频面试</dd>
+          <dd>视频面试，下午两点（北京时间）</dd>
         </dl>
       )
     case 'no-internship':
       return (
         <table>
-          <caption>交给市集场地组的摊位表节选</caption>
+          <caption>发给场地组的名单（节选）</caption>
           <thead>
             <tr>
               <th>摊位</th>
-              <th>报名核对</th>
+              <th>报名情况</th>
               <th>用电</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td>旧书</td>
-              <td>已合并重复项</td>
+              <td>两次报名，已合并</td>
               <td>需要插座</td>
             </tr>
             <tr>
               <td>文具</td>
               <td>已确认</td>
-              <td>不用电</td>
+              <td>无需用电</td>
             </tr>
           </tbody>
         </table>
@@ -77,32 +78,36 @@ function Exhibit({ topic }: { topic: string }) {
     case 'career-change':
       return (
         <dl className='itinerary'>
-          <dt>收集反馈</dt>
-          <dd>晚班交接时，店员找不到退货负责人</dd>
-          <dt>调整流程</dt>
-          <dd>交接表增加负责人和待办状态</dd>
-          <dt>复查效果</dt>
-          <dd>早班同事知道找谁，仍不清楚去哪查单</dd>
+          <dt>早班来电</dt>
+          <dd>“这笔退货昨晚交给谁了？”</dd>
+          <dt>第一版</dt>
+          <dd>写上经办人和处理状态</dd>
+          <dt>试用一周</dt>
+          <dd>“知道找谁了。单子在哪儿查？”</dd>
         </dl>
       )
     case 'ai-rewrite':
       return (
         <div className='query'>
-          <b>逐词核对</b>
+          <b>听写稿和章节表能证明什么？</b>
           <p>
-            <del>主导</del> 谁负责策划？
+            <del>主导策划</del> 文件里只有校对和时间标记。
           </p>
           <p>
-            <del>整季</del> 交付记录覆盖了哪几期？
+            <del>整季</del> 看不出参与了多少期。
           </p>
           <p>
-            <del>增长 30%</del> 数据来自哪里？
+            <del>增长 30%</del> 没有收听数据。
           </p>
         </div>
       )
     case 'pdf':
       return (
-        <div className='print-break' aria-label='分页前后对照'>
+        <div
+          className='print-break'
+          role='img'
+          aria-label='调整前，项目经历的标题单独落在第一页底部。调整后，标题和正文一起从第二页开始。'
+        >
           <div>
             <i />
             <i />
@@ -122,29 +127,31 @@ function Exhibit({ topic }: { topic: string }) {
       return (
         <dl className='itinerary'>
           <dt>数据组</dt>
-          <dd>用 SQL 取数，提供库存快照</dd>
+          <dd>用 SQL 导出盘点日的账面库存</dd>
           <dt>我</dt>
-          <dd>合并盘点表，核对差异</dd>
+          <dd>合并两张表，找出数量对不上的货品</dd>
           <dt>仓管员</dt>
-          <dd>按清单复核现场数量</dd>
+          <dd>拿着差异清单到库区复点</dd>
         </dl>
       )
     case 'project-experience':
       return (
-        <ol className='chain'>
-          <li>首次预约已写入</li>
-          <li>响应丢失，按原编号重试</li>
-          <li>前台只有一张预约单</li>
+        <ol className='chain' aria-label='修改前的预约流程'>
+          <li>顾客提交预约，前台收到预约单。</li>
+          <li>手机没收到回复，提示超时。</li>
+          <li>顾客重新提交，前台多出一张相同的单。</li>
         </ol>
       )
     case 'summary':
       return (
-        <div className='query'>
-          <b>日结对照表</b>
-          <p>服务对象 · 连锁门店的店长和财务</p>
-          <p>难点 · 午夜之后的订单算在哪天</p>
-          <p>用途 · 新店开业前试结账</p>
-        </div>
+        <dl className='itinerary'>
+          <dt>同一笔订单</dt>
+          <dd>周六凌晨 1 点成交</dd>
+          <dt>店长交班</dt>
+          <dd>记在周五的夜班</dd>
+          <dt>财务对账</dt>
+          <dd>记在周六的日报</dd>
+        </dl>
       )
     default:
       return null
@@ -158,21 +165,29 @@ export function Workshop({ item }: { item: Article }) {
     <section className='workshop' id='case'>
       <h2>{item.caseTitle}</h2>
       <div className={versions ? 'compare-versions' : 'drafts'}>
-        <div>
-          <h3>{item.firstLabel ?? '原句'}</h3>
-          <p>{item.before}</p>
-        </div>
-        {!versions && (
+        {item.before && (
+          <div>
+            <h3>{item.firstLabel}</h3>
+            <p>{item.before}</p>
+          </div>
+        )}
+        <Exhibit topic={item.topic} />
+        {item.after && (
           <>
-            <Exhibit topic={item.topic} />
-            <ArrowDown size={20} />
+            {!versions && <ArrowDown size={20} />}
+            <div>
+              <h3>{item.secondLabel}</h3>
+              <p>{item.after}</p>
+            </div>
           </>
         )}
-        <div>
-          <h3>{item.secondLabel ?? '改写示例'}</h3>
-          <p>{item.after}</p>
-        </div>
       </div>
+      {item.topic === 'applications' && <ApplicationSheet />}
+      {versions && (
+        <a className='jump records-link' href='/resume-writing/applications'>
+          用投递记录表区分两份简历 <ArrowRight />
+        </a>
+      )}
     </section>
   )
 }

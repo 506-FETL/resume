@@ -88,14 +88,15 @@ test('Google 只读采集区分收录状态和曝光，汇总独立获取，排�
     expect(body.dataState).toBe('final')
     expect(body.aggregationType).toBe('byPage')
 
-    const dimension = body.dimensions[0]
-    const keys = dimension === 'page' ? [site.href] : ['<script>query</script>']
+    const keys = body.dimensions.map((dimension: string) =>
+      dimension === 'page' ? site.href : '<script>query</script>',
+    )
 
     return Response.json({
       rows: [
         {
-          keys: dimension ? keys : undefined,
-          clicks: dimension ? 3 : 8,
+          keys: keys.length ? keys : undefined,
+          clicks: keys.length ? 3 : 8,
           impressions: 100,
           position: 5,
         },
@@ -112,7 +113,7 @@ test('Google 只读采集区分收录状态和曝光，汇总独立获取，排�
     now,
   )
 
-  expect(calls).toHaveLength(10)
+  expect(calls).toHaveLength(16)
   expect(data.errors).toEqual([])
   expect(data.sitemap).toContain('警告 1')
   expect(data.inspections.map(inspectLabel)).toEqual(['已收录', '已排除'])

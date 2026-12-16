@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import { checker, match, writing } from './navigation'
 import { developer } from './samples'
-import { Markup, Scribble } from './stationery'
+import { Revision, Scribble } from './stationery'
 
 export function OptimizationGuide() {
   return (
@@ -22,43 +22,37 @@ export function OptimizationGuide() {
             开始优化 <ArrowUpRight />
           </a>
         </div>
-        <Markup ai />
+        <Revision />
       </section>
       <div className='tool-pair'>
         <a href={checker.path}>
           <ListChecks />
-          <div>
-            <b>{checker.label}</b>
-            <p>检查日期、联系方式和占位文字</p>
-          </div>
+          <b>{checker.label}</b>
           <ArrowUpRight />
         </a>
         <a href={match.path}>
           <ScanText />
-          <div>
-            <b>{match.label}</b>
-            <p>对照招聘要求，找到简历里的原句</p>
-          </div>
+          <b>{match.label}</b>
           <ArrowUpRight />
         </a>
       </div>
       <section className='dialogue'>
         <article>
-          <h2>离线盘点项目怎么写</h2>
+          <h2>“优化弱网体验”怎么写得具体？</h2>
           <p>
-            岗位要求手持终端断网也能盘点，联网后补交记录。林澈的初稿没提这部分。
+            假设你应聘前端开发，招聘要求里有一条“有离线应用开发经验”。你给仓库做过一套盘点工具，简历上却只写了这么一句。
           </p>
           <blockquote>{developer.before}</blockquote>
           <dl>
-            <dt>断网时，盘点记录存在哪里？</dt>
-            <dd>我负责把待提交记录写入浏览器的 IndexedDB。</dd>
-            <dt>什么时候重新提交？</dt>
-            <dd>网络恢复就用原编号重试，确认成功后再清理本地记录。</dd>
-            <dt>谁负责处理重复请求？</dt>
-            <dd>我和后端约定编号规则，服务端负责识别重复请求。</dd>
+            <dt>仓库里没信号，刚才扫的货要重新扫吗？</dt>
+            <dd>不用。我把记录先存进浏览器的 IndexedDB，有网了再发。</dd>
+            <dt>发出去以后，怎么知道仓库那边收到了？</dt>
+            <dd>
+              服务器确认收到，我才删掉本地记录。没收到回执，就用原来的编号再发一次，后端会按编号去重。
+            </dd>
           </dl>
           <h3>
-            <ArrowDown size={18} /> 改写稿
+            <ArrowDown size={18} /> 修改后的项目经历
           </h3>
           <p className='answer'>{developer.focus}</p>
           <a href={developer.path} className='jump'>
@@ -66,16 +60,12 @@ export function OptimizationGuide() {
           </a>
         </article>
         <aside>
-          <h2>给 AI 的提示词</h2>
+          <h2>让 AI 先问你几个问题</h2>
           <blockquote>
-            对照岗位要求，问我负责了哪部分、遇到什么问题、怎么验证。一次问一件事。保留原稿，只用我确认过的事实改写，别补数字。
+            这份工作要求有离线开发经验。读完我的盘点项目，你还想问什么？一次问一件事。等我答完，把我确认过的内容另写一版，别改原稿，也别编数字。
           </blockquote>
-          <h3>核对分工</h3>
-          <p>
-            如果只做了离线录入，改写稿就保留第一句。服务端做的去重，别算进前端的工作。
-          </p>
           <a className='jump' href={writing.path + '/ai-rewrite'}>
-            逐句核对 AI 改写稿 <ArrowRight />
+            AI 把经历写过头了怎么办？ <ArrowRight />
           </a>
         </aside>
       </section>

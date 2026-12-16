@@ -33,7 +33,7 @@ test('目录按领域定位岗位，范例能选用推荐模板并回到对应�
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/resume-examples\/java-developer$/)
   await expect(page.locator('.paper')).toContainText('项目经历')
-  await expect(page.locator('aside')).toContainText('为什么这样改')
+  await expect(page.locator('.revision p')).toContainText('同一笔付款')
 
   await expect(
     page.locator('main a[href^="/template?preview="]'),
@@ -66,6 +66,22 @@ test('每份简历都能打开配套指南、详情与正确的模板预览', as
   for (const path of paths) {
     await page.goto(path)
 
+    await expect(page.locator('.trail [aria-current]')).not.toContainText(
+      '简历范例',
+    )
+
+    await expect(page.locator('.case-tabs')).toHaveText('简历全文简历点评')
+
+    const highlights = await page.locator('.project mark').allTextContents()
+
+    const annotations = await page
+      .locator('.notes .extract mark')
+      .allTextContents()
+
+    expect(highlights, path).toHaveLength(2)
+    expect(annotations, path).toEqual(highlights)
+    await expect(page.locator('.revision h2')).toHaveText('这份简历好在哪里？')
+
     const article = await page
       .locator('aside a[href^="/resume-writing/"]')
       .getAttribute('href')
@@ -74,9 +90,18 @@ test('每份简历都能打开配套指南、详情与正确的模板预览', as
       .locator('aside a[href^="/resume-templates/"]')
       .getAttribute('href')
 
-    await expect(
-      page.locator('main a[href^="/template?preview="]'),
-    ).toHaveAttribute('href', '/template?preview=' + template!.split('/').pop())
+    const previews = page.locator('main a[href^="/template?preview="]')
+
+    await expect(previews).toHaveCount(
+      path === '/resume-examples/new-graduate' ? 2 : 1,
+    )
+
+    for (const link of await previews.all()) {
+      await expect(link).toHaveAttribute(
+        'href',
+        '/template?preview=' + template!.split('/').pop(),
+      )
+    }
 
     await expect(page.locator('aside img')).toHaveAttribute(
       'src',
@@ -91,6 +116,13 @@ test('每份简历都能打开配套指南、详情与正确的模板预览', as
 
   for (const [path, expected] of backlinks) {
     await page.goto(path)
+
+    const headings = await page
+      .locator('.lesson article section > h2')
+      .allTextContents()
+
+    await expect(page.locator('.contents details a')).toHaveText(headings)
+    await expect(page.locator('#case')).toHaveCount(1)
 
     const links = await page
       .locator('.related .jobs a')

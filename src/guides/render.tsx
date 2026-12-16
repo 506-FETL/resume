@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { DURATION, EASE } from '../lib/motion'
 import { GuideBody } from './guide-body'
 import { pages, type Guide } from './content'
-import { examples, templates } from './navigation'
+import { examples, optimization, templates, writing } from './navigation'
 
 const timing = `:root{--snap:${DURATION.fast}s;--turn:${DURATION.slow}s;--ease:cubic-bezier(${EASE.out.join(',')})}`
 
@@ -25,6 +25,9 @@ function guideHead(page: Guide, scripts: Clients) {
     client = scripts['sample-search']
   } else {
     styles = ['lesson', 'writing']
+
+    if (page.path === writing.path) styles.push('journal')
+    if (page.path === optimization.path) styles.push('optimization')
   }
 
   const links = ['layout', ...styles]

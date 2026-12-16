@@ -10,6 +10,9 @@ export type Period = Window & {
   total?: Metric
   pages: Map<string, Metric>
   queries: Map<string, Metric>
+  devices: Map<string, Metric>
+  countries: Map<string, Metric>
+  pairs?: Map<string, Map<string, Metric>>
 }
 
 export type Inspection = {
@@ -19,6 +22,7 @@ export type Inspection = {
   googleCanonical?: string
   userCanonical?: string
   lastCrawlTime?: string
+  firstSeenCrawl?: string
 }
 
 export type SearchData = {
@@ -51,6 +55,8 @@ export function period(endDate: string): Period {
     endDate,
     pages: new Map(),
     queries: new Map(),
+    devices: new Map(),
+    countries: new Map(),
   }
 }
 
@@ -58,7 +64,30 @@ export function rate(metric: Metric) {
   return metric.impressions ? metric.clicks / metric.impressions : null
 }
 
+export function addPair(
+  pairs: NonNullable<Period['pairs']>,
+  page: string,
+  query: string,
+  metric: Metric,
+) {
+  const rows = pairs.get(page) ?? new Map<string, Metric>()
+
+  if (rows.has(query)) throw Error('同一网页与搜索词出现了重复记录')
+
+  rows.set(query, metric)
+  pairs.set(page, rows)
+}
+
 export function inspectLabel(row: Inspection) {
+  if (
+    row.verdict === 'NEUTRAL' &&
+    !row.lastCrawlTime &&
+    /无法识别此网址|Google 不知道此网址|网址未知|URL is unknown to Google/i.test(
+      row.coverageState ?? '',
+    )
+  )
+    return '尚未识别'
+
   switch (row.verdict) {
     case 'PASS':
       return '已收录'

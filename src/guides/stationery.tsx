@@ -1,4 +1,4 @@
-import { CoverPaperclip, HandPencil } from '../home/components/cover-marks'
+import { HandPencil, PaperMark } from '../home/components/cover-marks'
 import {
   FolderBack,
   FolderPocket,
@@ -79,18 +79,69 @@ export function Archive() {
   )
 }
 
-export function Markup({ ai = false }: { ai?: boolean }) {
+export function Binding() {
   return (
-    <div className='proof-art' aria-hidden>
-      <div className='draft-note'>
-        <CoverPaperclip />
-        <b>{ai ? '项目经历' : '工作经历'}</b>
-        <del>{ai ? '优化体验' : '负责运营'}</del>
-        <strong>{ai ? '断网后呢？' : '做了什么？'}</strong>
+    <div className='binding' aria-hidden>
+      {Array.from({ length: 6 }, (_, index) => (
+        <svg key={index} viewBox='0 0 52 20' fill='var(--ink)'>
+          <circle cx='7' cy='12' r='6' />
+          <circle cx='45' cy='12' r='6' />
+          <g fill='none' strokeLinecap='round'>
+            <path
+              d='M7 12C12 1 40 1 45 12'
+              stroke='var(--ink)'
+              strokeWidth='7'
+            />
+            <path
+              d='M7 12C12 1 40 1 45 12'
+              stroke='#ffcf58'
+              strokeWidth='3.5'
+            />
+            <path d='M13 6Q19 3 27 3' stroke='#fffef5' strokeWidth='1.8' />
+          </g>
+        </svg>
+      ))}
+    </div>
+  )
+}
+
+export function Revision() {
+  return (
+    <div className='draft-note' aria-hidden>
+      <div className='draft-sheet'>
+        <b>项目经历</b>
+        <del>优化体验</del>
+        <i />
         <i />
         <i />
       </div>
-      <Pencil />
+      <svg
+        className='ink-arrow'
+        viewBox='0 0 98 91'
+        fill='none'
+        stroke='var(--blue)'
+        strokeWidth='4'
+        strokeLinecap='round'
+        strokeLinejoin='round'
+      >
+        <path d='M5 17C28 1 56 6 56 23C56 36 34 35 39 22C46 5 91 24 80 83M68 67L80 85L96 70' />
+      </svg>
+      <div className='reply'>
+        <span>
+          <PaperMark />
+        </span>
+        <strong>断网后呢？</strong>
+        <svg
+          className='reply-rays'
+          viewBox='0 0 48 40'
+          fill='none'
+          stroke='currentColor'
+          strokeWidth='5'
+          strokeLinecap='round'
+        >
+          <path d='M6 20L10 4M21 24L37 10M27 35L44 33' />
+        </svg>
+      </div>
     </div>
   )
 }

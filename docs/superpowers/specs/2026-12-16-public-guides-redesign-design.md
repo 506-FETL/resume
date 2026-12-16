@@ -6,7 +6,7 @@
 
 - [Resume.io](https://resume.io/resume-templates) 的按样式浏览和 [Jobscan](https://www.jobscan.co/resume-examples) 的模板选用入口。读者先看十套真实预览，按版式缩小范围，在详情看整页、填写建议并打开指定模板。把三套示意压缩为可对照的局部排版。
 - [Kickresume](https://www.kickresume.com/en/help-center/resume-samples/) 按职业查找，[超级简历](https://www.wondercv.com/) 支持搜索。岗位目录可搜岗位、技能或项目，分组快速定位。用项目和真实摘句取代 23 次同句式问答。桌面浏览行时预览同步变更，手机直接读要点。空结果能清空重试。
-- [BeamJobs](https://www.beamjobs.com/resumes/software-engineer-resume-examples) 将具体材料和点评连起来。每份简历先给读者看可核实的改写，原句、项目证据和修改理由相邻。按岗位选用不同纸张布局和批注，重写泛泛的摘要。保留虚构说明、完整可选中文字、模板和指南。
+- [BeamJobs](https://www.beamjobs.com/resumes/software-engineer-resume-examples) 将具体材料和点评连起来。每份简历先给读者看可核实的改写，原句、项目证据和修改理由相邻。按岗位选用不同纸张布局和批注，重写泛泛的摘要。保留完整可选中文字、模板和指南。标题已表明是简历范例，正文不再重复标注。
 - 写作指南按求职阶段查找，文章采用适合阅读的行宽、篇内导航和各自的实例，如量化计算、版本对比、投递记录。AI 优化直接演示逐句修改，两项工具保留本地处理和无脚本示例。
 - 桌面和手机重排页头导航、当前位置、操作和页尾。动效跟随放入纸页、翻看预览、标注原句、聚焦输入等动作。限制位移，尊重系统减少动效。拒绝自动轮播和滚动劫持。
 
@@ -25,8 +25,14 @@
 - [BeamJobs](https://www.beamjobs.com/resumes/software-engineer-resume-examples) 解释具体范例的写法，[Grammarly](https://support.grammarly.com/hc/en-us/articles/115000091411-Grammarly-agent-user-guide) 将原文标记与建议对应。每份简历用两处可操作标注区分修改依据和面试时可核实的材料，便签能回到对应句子。
 - 参考 [CyberAgent 的列表到文章转场](https://developer.chrome.com/blog/view-transitions-case-studies)和 [IBM Carbon 动效原则](https://carbondesignsystem.com/elements/motion/overview/)。模板缩略图过渡到同一张大图，检索、批注只在反馈处短暂变化。[跨文档转场](https://developer.chrome.com/docs/web-platform/view-transitions/cross-document)仅增强原生导航，减少动效或不支持时直接跳转。首页纸张、铅笔和文件夹用本站已有图形。
 
+## 公开内容的写法
+
+- 写作指南参考超级简历的[项目经历](https://www.wondercv.com/blog/cb9ktapj.html)和[大学生实习简历](https://www.wondercv.com/blog/lf9u418y.html)。从求职者拿不准的地方写起，结合不同岗位或经历给出简历原句。例子跟着问题走，结尾不重复整篇建议。
+- 岗位点评参考 [BeamJobs 的工程师范例](https://www.beamjobs.com/resumes/software-engineer-resume-examples)。指出这份简历哪里写得好，结合项目中的一句话说明原因。简历正文使用求职者的书面表达，面试题直接问项目细节。
+- 模板参照 [FlowCV 的分类目录](https://flowcv.com/resume-templates)。简短介绍版式和适用人群，保留模板库中的正式名称和真实预览。修改工具中的对话、例句和检查反馈时，核对分工、数字和输入去向。
+
 ## 进度
 
 - 实现已完成，首页之外的 49 页已在本地工作树更新。
 - 本地验证已完成，见[实施与验收记录](../plans/2026-12-16-public-guides-redesign.md)。
-- 用户审查待进行。暂未发布。
+- 用户于 12 月 17 日完成审查。

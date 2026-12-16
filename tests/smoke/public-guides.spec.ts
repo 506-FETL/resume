@@ -38,12 +38,12 @@ test('按技能搜索范例、清除、用键盘预览、进入批注', async ({
   await expect(java).toBeFocused()
 
   await expect(page.locator('.sample-preview')).toContainText(
-    '支付回调重复入账排查',
+    '商户收款系统 · 支付回调',
   )
 
   await page.keyboard.press('Enter')
   await expect(page.locator('.revision')).toContainText('平台交易号')
-  await expect(page.locator('.revision')).toContainText('优化订单接口')
+  await expect(page.locator('.revision')).toContainText('处理重复回调')
 
   await expect(page.locator('.mast [aria-current="true"]')).toHaveText(
     '简历范例',
@@ -103,6 +103,49 @@ test('批注能定位到简历里对应的原文，不重复展示整段', async
   await expect(page.locator('#evidence:target')).toBeInViewport()
 })
 
+for (const width of [320, 768, 1440]) {
+  test(
+    '写作指南可翻到各章，AI 优化有独立的改稿入口 ' + width,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 820 })
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.goto('/resume-writing')
+
+      const chapters = page.getByRole('navigation', { name: '文章分类' })
+      const links = chapters.getByRole('link')
+
+      await expect(links).toHaveText(
+        await page.locator('.chapter h2').allTextContents(),
+      )
+
+      await expect(page.locator('.draft-note')).toHaveCount(0)
+      await expect(chapters).toBeInViewport()
+
+      for (const link of await links.all()) {
+        await link.press('Enter')
+
+        await expect(page.locator('.chapter:target h2')).toHaveText(
+          await link.innerText(),
+        )
+
+        await expect(page.locator('.chapter:target h2')).toBeInViewport()
+      }
+
+      await page.goto('/ai-resume-optimization')
+
+      const cover = page.locator('.optimize')
+
+      await expect(
+        cover.getByRole('link', { name: '开始优化' }),
+      ).toHaveAttribute('href', '/optimize')
+
+      await expect(cover.locator('.draft-note strong')).toBeInViewport()
+      await expect(page.locator('.tool-pair a')).toHaveCount(2)
+      expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
+    },
+  )
+}
+
 test('手绘插图的每个字都使用站内字体', async ({ page, browserName }) => {
   test.skip(
     browserName !== 'chromium',
@@ -116,7 +159,7 @@ test('手绘插图的每个字都使用站内字体', async ({ page, browserName
 
   for (const [path, selector] of [
     ['/resume-examples', '.archive text'],
-    ['/resume-writing', '.draft-note :is(b,del,strong)'],
+    ['/resume-writing', '.journal h1, .journal .swash'],
     ['/ai-resume-optimization', '.draft-note :is(b,del,strong)'],
   ]) {
     await page.goto(path)

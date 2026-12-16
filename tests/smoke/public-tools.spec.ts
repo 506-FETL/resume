@@ -86,6 +86,21 @@ for (const path of [checker, match]) {
       await expect(page.getByRole('alert')).toContainText('请先粘贴')
       await page.getByRole('button', { name: '填入示例' }).click()
       await expect(page.locator('#sample')).toBeDisabled()
+
+      const sampleLines = await page
+        .locator('#walkthrough blockquote')
+        .allInnerTexts()
+
+      const inputs = await page.getByRole('textbox').all()
+
+      const filled = (
+        await Promise.all(inputs.map((field) => field.inputValue()))
+      ).join('\n')
+
+      for (const line of sampleLines.join('\n').split('\n')) {
+        expect(filled).toContain(line)
+      }
+
       await run.press('Enter')
       await expect(report).toBeFocused()
 
@@ -117,7 +132,7 @@ for (const path of [checker, match]) {
       await page.getByRole('button', { name: '清空' }).click()
       await expect(resume).toBeFocused()
       await expect(report).toBeHidden()
-      await expect(report.locator('h2,dl,p')).toHaveText(['', '', ''])
+      await expect(report.locator('h2,dl')).toHaveText(['', ''])
 
       for (const field of await page.getByRole('textbox').all())
         await expect(field).toHaveValue('')

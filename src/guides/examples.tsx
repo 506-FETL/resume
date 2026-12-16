@@ -49,7 +49,7 @@ export function SampleLinks({
           }
         >
           <a href={item.path} aria-label={item.label}>
-            <b>{item.label.replace('简历范例', '')}</b>
+            <b>{item.shortLabel}</b>
             <span>{item.project}</span>
             <ArrowUpRight size={19} />
           </a>
@@ -98,7 +98,7 @@ function Peek({ item }: { item: Sample }) {
         <small>{item.skills}</small>
       </div>
       <a className='jump' href={item.path}>
-        完整简历 <ArrowRight />
+        查看简历 <ArrowRight />
       </a>
     </article>
   )

@@ -35,6 +35,9 @@
 .lesson h1 {
   font-size: clamp(30px, 3.6vw, 47px);
 }
+.lesson h1 span {
+  display: inline-block;
+}
 .lesson article {
   font-size: clamp(16px, 1.34vw, 18px);
   line-height: 1.95;
@@ -42,6 +45,10 @@
 .opening {
   color: var(--muted);
   margin-top: 18px;
+}
+.opening .jump {
+  display: flex;
+  margin-top: 8px;
 }
 .lesson section {
   margin-top: 40px;
@@ -77,7 +84,7 @@
   color: var(--blue);
   margin-top: 16px;
 }
-.drafts > div:last-child p {
+.drafts > div:last-child:not(.query) p {
   background: linear-gradient(#ffefbc, #ffefbc) 0 100%/100% 0.55em no-repeat;
   display: inline;
   box-decoration-break: clone;
@@ -163,25 +170,127 @@
   margin: 10px 0;
   display: block;
 }
-.checklist {
+.lesson article > section > p + p {
+  margin-top: 1em;
+}
+.lesson article > .primary {
+  margin-top: 32px;
+  font-size: 16px;
+  justify-self: start;
+}
+.records-link,
+.application-sheet {
+  margin-top: 24px;
+}
+.application-sheet {
   border-top: 1px solid var(--line);
-  padding-top: 30px;
+  padding-top: 16px;
 }
-.checklist li {
-  display: flex;
-  gap: 12px;
-  margin: 10px 0;
-}
-.checklist svg {
-  color: var(--blue);
-  margin-top: 6px;
-  flex: none;
-}
-.checklist .primary {
-  margin-top: 16px;
+.application-sheet label {
+  display: block;
+  font-weight: 650;
+  margin-block: 12px 4px;
   font-size: 16px;
 }
-.checklist .primary svg {
-  color: white;
-  margin: 0;
+.application-sheet textarea {
+  width: 100%;
+  display: block;
+  border: 1px solid #9eabbd;
+  border-radius: 6px;
+  background: #fbfcff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  padding: 8px 12px;
+  resize: vertical;
+}
+.application-sheet table {
+  margin: 14px 0 8px;
+}
+.application-sheet th span {
+  font-weight: 400;
+  white-space: nowrap;
+}
+#pdf-study table {
+  width: 100%;
+  text-align: left;
+  margin-block: 22px 8px;
+  border-collapse: collapse;
+  font-size: 16px;
+  line-height: 1.65;
+  background: white;
+}
+#pdf-study caption {
+  text-align: left;
+  margin-bottom: 8px;
+  color: var(--muted);
+}
+#pdf-study td,
+#pdf-study th {
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+#pdf-study thead {
+  background: #eff4fd;
+}
+#pdf-study th:first-child {
+  width: 25%;
+}
+#pdf-study th span {
+  font-weight: 400;
+  color: var(--muted);
+}
+#pdf-study :is(th, td):nth-child(2),
+#pdf-study :is(th, td):nth-child(3) {
+  white-space: nowrap;
+}
+#pdf-study h3 {
+  margin: 22px 0 10px;
+  font-size: 20px;
+}
+#pdf-study details {
+  margin-top: 18px;
+  overflow-wrap: anywhere;
+}
+#pdf-study details p {
+  margin-block: 12px;
+  font-size: 16px;
+}
+#pdf-study summary {
+  color: var(--blue);
+  font-weight: 600;
+  padding-block: 8px;
+  cursor: pointer;
+}
+@media (max-width: 640px) {
+  .application-sheet th span {
+    display: block;
+  }
+  .application-sheet tr > :first-child {
+    width: 4.75em;
+  }
+  .application-sheet tr > :last-child {
+    white-space: nowrap;
+    width: 5.75em;
+  }
+  .application-sheet td:nth-child(2) {
+    word-break: keep-all;
+    text-wrap: wrap;
+  }
+  .application-sheet th,
+  .application-sheet td,
+  #pdf-study tbody th,
+  #pdf-study h2 {
+    text-wrap: balance;
+  }
+  #pdf-study table {
+    font-size: 14px;
+  }
+  #pdf-study td,
+  #pdf-study th {
+    padding: 10px 5px;
+  }
+  #pdf-study th span {
+    display: block;
+  }
 }

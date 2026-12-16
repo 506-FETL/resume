@@ -55,8 +55,7 @@
   display: flex;
   align-items: center;
 }
-.caption,
-.paper-detail figcaption {
+.caption {
   justify-content: space-between;
 }
 
@@ -287,8 +286,7 @@
 }
 .paper-detail figcaption {
   font-size: 14px;
-  gap: 10px;
-  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 .paper-detail figcaption a {
   gap: 6px;
@@ -307,13 +305,6 @@
 }
 .spec .choose {
   margin: 28px 0 34px;
-}
-.fit {
-  border-top: 1px solid var(--line);
-}
-.fit h2 {
-  font-size: 20px;
-  margin: 28px 0 4px;
 }
 .pairings {
   gap: 12px 32px;

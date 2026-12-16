@@ -1,3 +1,16 @@
+.print-note {
+  margin-top: 40px;
+  border-block: 1px solid var(--line);
+  padding: 24px 0;
+}
+.print-note h2 {
+  font-size: 22px;
+}
+.print-note p {
+  max-width: 42em;
+  margin: 10px 0 6px;
+  line-height: 1.85;
+}
 @media (max-width: 950px) {
   .fan {
     inset: 0 0 0 54%;
@@ -120,13 +133,6 @@
   }
   .spec .choose {
     width: 100%;
-  }
-  .fit {
-    order: 2;
-    border: none;
-  }
-  .fit h2 {
-    margin-top: 16px;
   }
   .neighbors .mount {
     padding: 8%;
