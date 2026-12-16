@@ -4,11 +4,11 @@ import { Camera } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { CurrentUserAvatar } from '@/components/current-user-avatar'
-import { AnimatedContent } from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { createCroppedImageFile } from '@/lib/crop-image'
 import { changeAvatar } from '@/lib/supabase/user'
+import { MAX_AVATAR_SIZE } from '../../const'
 import { AvatarCropDialog } from '../avatar-crop-dialog'
 
 interface PendingAvatarSelection {
@@ -54,7 +54,7 @@ export function ProfileAvatar() {
     }
 
     // 验证文件大小（最大 5MB）
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > MAX_AVATAR_SIZE) {
       toast.error('图片大小不能超过 5MB')
       e.target.value = ''
 
@@ -70,10 +70,6 @@ export function ProfileAvatar() {
 
     setCropOpen(true)
     e.target.value = ''
-  }
-
-  const handleAvatarClick = () => {
-    fileInputRef.current?.click()
   }
 
   const handleCropOpenChange = (open: boolean) => {
@@ -115,26 +111,22 @@ export function ProfileAvatar() {
 
   return (
     <>
-      <div className='relative'>
-        <CurrentUserAvatar className='size-24' />
+      <div className='flex shrink-0'>
         <Button
           aria-label={uploading ? '正在上传头像' : '更换头像'}
-          onClick={handleAvatarClick}
+          onClick={(event) => {
+            event.currentTarget.focus({ preventScroll: true })
+            fileInputRef.current?.click()
+          }}
           disabled={uploading}
+          variant='ghost'
           size='icon'
-          className='absolute bottom-0 right-0 flex size-8 items-center justify-center rounded-full hover:cursor-pointer hover:shadow-md'
+          className='relative size-16 rounded-full @min-[780px]/profile:size-[78px]'
         >
-          <AnimatedContent
-            as='span'
-            animationKey={uploading ? 'uploading' : 'idle'}
-            className='flex items-center'
-          >
-            {uploading ? (
-              <Spinner className='size-4' />
-            ) : (
-              <Camera className='size-4' />
-            )}
-          </AnimatedContent>
+          <CurrentUserAvatar className='size-full [&_svg]:size-7' />
+          <span className='absolute -right-0.5 -bottom-0.5 grid size-[30px] place-items-center rounded-full border bg-card text-foreground shadow-sm group-hover/button:bg-muted'>
+            {uploading ? <Spinner /> : <Camera className='size-[15px]' />}
+          </span>
         </Button>
         <input
           ref={fileInputRef}

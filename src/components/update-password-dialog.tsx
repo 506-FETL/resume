@@ -128,7 +128,9 @@ export function UpdatePasswordDialog() {
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
-        <Button variant='outline'>修改密码</Button>
+        <Button variant='outline' size='sm' className='text-[13px]'>
+          修改密码
+        </Button>
       </DialogTrigger>
       <DialogContent
         showCloseButton={!loading}

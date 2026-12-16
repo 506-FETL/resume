@@ -1,29 +1,16 @@
-import type { ReactNode } from 'react'
+import { formatProfileDate } from '../../utils'
 
-interface ReadonlyFieldProps {
-  id: string
+export function ReadonlyField({
+  label,
+  value,
+}: {
   label: string
-  icon: ReactNode
-  value: string
-}
-
-export function ReadonlyField({ id, label, icon, value }: ReadonlyFieldProps) {
+  value?: string
+}) {
   return (
-    <dl className='grid gap-2 py-4 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-center'>
-      <dt
-        id={`${id}-label`}
-        className='flex items-center gap-2 text-sm font-medium'
-      >
-        {icon}
-        {label}
-      </dt>
-      <dd
-        id={id}
-        aria-labelledby={`${id}-label`}
-        className='text-sm leading-6 text-muted-foreground break-words'
-      >
-        {value}
-      </dd>
-    </dl>
+    <div className='flex flex-wrap items-baseline justify-between gap-x-3'>
+      <dt className='text-muted-foreground'>{label}</dt>
+      <dd className='text-foreground/80'>{formatProfileDate(value)}</dd>
+    </div>
   )
 }

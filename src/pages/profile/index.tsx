@@ -1,34 +1,24 @@
 import { Navigate } from 'react-router-dom'
-import { PageHeader, PageLayout } from '@/components/layout/page-layout'
-import { AnimatedContent } from '@/components/motion/animated-content'
-import { QuotaCard } from '@/components/quota/quota-card'
 import { ProfilePageSkeleton } from '@/components/page-skeletons/profile'
-import useUserStore from '@/store/user'
-import { AccountSettingsCard } from './components/account-settings-card'
+import { QuotaCard } from '@/components/quota/quota-card'
 import { PreferencesCard } from '@/features/profile/preferences-card'
+import { ProfileLayout } from '@/features/profile/profile-layout'
+import { AccountSettingsCard } from './components/account-settings-card'
 import { ProfileInfoCard } from './components/profile-info-card'
+import { useProfileAccount } from './store'
 
 export default function ProfilePage() {
-  const user = useUserStore((state) => state.currentUser)
-  const authStatus = useUserStore((state) => state.authStatus)
+  const user = useProfileAccount()
 
-  if (authStatus === 'anonymous')
-    return <Navigate to='/login?redirect=%2Fprofile' replace />
+  if (user === null) return <Navigate to='/login?redirect=%2Fprofile' replace />
+  if (!user) return <ProfilePageSkeleton />
 
   return (
-    <AnimatedContent animationKey={!user ? 'loading' : 'ready'}>
-      {!user ? (
-        <ProfilePageSkeleton />
-      ) : (
-        <PageLayout key={user.id}>
-          <PageHeader title='个人信息' />
-
-          <ProfileInfoCard user={user} />
-          <AccountSettingsCard user={user} />
-          <QuotaCard />
-          <PreferencesCard />
-        </PageLayout>
-      )}
-    </AnimatedContent>
+    <ProfileLayout key={user.id}>
+      <ProfileInfoCard user={user} />
+      <AccountSettingsCard user={user} />
+      <QuotaCard />
+      <PreferencesCard />
+    </ProfileLayout>
   )
 }

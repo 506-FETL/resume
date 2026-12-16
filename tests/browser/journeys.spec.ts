@@ -112,12 +112,17 @@ test('320 像素下减少动效仍可切换和恢复主题', async ({ page }) =>
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' })
   await page.goto('/profile')
 
-  const section = page.getByText('外观偏好').locator('../..')
+  const section = page.getByRole('group', { name: '外观偏好' })
 
   await expect(section).toContainText('浅色主题')
-  await section.getByRole('button', { name: '切换主题' }).click()
+  await section.getByText('深色', { exact: true }).click()
   await expect(section).toContainText('深色主题')
   await page.reload()
+  await expect(section.getByRole('radio', { name: '深色' })).toBeChecked()
+  await expect(section).toContainText('深色主题')
+  await section.getByText('跟随系统').click()
+  await expect(section).toContainText('浅色主题')
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' })
   await expect(section).toContainText('深色主题')
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
