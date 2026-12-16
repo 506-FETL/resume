@@ -7,6 +7,7 @@ export function showFocusedTrackerJobs() {
     state.focusedOnly &&
     !state.searchKeyword &&
     !state.metricFilter &&
+    !state.boardTarget &&
     !state.filterCompanyId &&
     !state.showArchived &&
     !state.filterStatus &&
@@ -19,6 +20,7 @@ export function showFocusedTrackerJobs() {
     filterCompanyId: null,
     filterStatus: null,
     metricFilter: null,
+    boardTarget: null,
     searchKeyword: '',
     selectedIds: new Set(),
     focusedOnly: true,

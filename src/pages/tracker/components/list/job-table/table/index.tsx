@@ -144,7 +144,7 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
     <div className='@container/jobs flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'>
       <div className='scrollbar-thin-subtle min-h-0 flex-1 overflow-auto'>
         <table className='w-full min-w-[420px] table-fixed text-sm'>
-          <thead className='sticky top-0 z-10 bg-muted text-xs text-muted-foreground'>
+          <thead className='sticky top-0 z-10 bg-background text-xs text-muted-foreground [&_th]:bg-muted/65 [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg'>
             <tr>
               {isSelectMode && (
                 <th className='w-12 px-4 py-3.5 text-left'>
@@ -163,13 +163,13 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
               )}
               <SortableHead
                 field='company'
-                label='公司 / 职位'
+                label='职位与公司'
                 sortBy={sortBy}
                 sortDir={sortDir}
                 onSort={setSort}
               />
               <th className='hidden w-[14%] px-3 py-3 text-left font-medium @min-[880px]/jobs:table-cell'>
-                地点 / 薪资
+                地点与薪资
               </th>
               <SortableHead
                 field='status'
@@ -179,7 +179,7 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
                 onSort={setSort}
               />
               <th className='hidden w-[24%] px-3 py-3 text-left font-medium @min-[680px]/jobs:table-cell @min-[880px]/jobs:w-[20%]'>
-                下一步跟进
+                跟进安排
               </th>
               <SortableHead
                 field='updated'
@@ -188,7 +188,7 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
                 sortDir={sortDir}
                 onSort={setSort}
               />
-              <th className='w-16 px-3 py-3 text-right font-medium @min-[680px]/jobs:w-[18%]'>
+              <th className='w-16 px-3 py-3 text-right font-medium @min-[745px]/jobs:w-44'>
                 操作
               </th>
             </tr>

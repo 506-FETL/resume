@@ -1,6 +1,7 @@
 import type { Scores, ScoreKey } from '../../types'
 import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
+import { AtsScoreDial } from '@/components/resume/ats-score-dial'
 import { Button } from '@/components/ui/button'
 import {
   Collapsible,
@@ -16,50 +17,6 @@ import useAtsStore from '../../store'
 import { calculateRating } from '../../utils/values'
 import RepairChecklist from '../repair-checklist'
 import AssessmentBasisCard from './assessment-basis-card'
-
-function ScoreRing({ score }: { score: number }) {
-  const reduced = useReducedMotion()
-  const ratio = Math.max(0, Math.min(100, score))
-
-  return (
-    <div className='relative grid size-[4.5rem] shrink-0 place-items-center sm:size-24'>
-      <svg
-        aria-hidden
-        viewBox='0 0 100 100'
-        fill='none'
-        strokeWidth={6}
-        className='absolute inset-0 -rotate-90'
-      >
-        <circle
-          cx='50'
-          cy='50'
-          r='46'
-          stroke='currentColor'
-          className='text-muted'
-        />
-        <circle
-          cx='50'
-          cy='50'
-          r='46'
-          pathLength={100}
-          stroke='currentColor'
-          strokeLinecap={ratio ? 'round' : 'butt'}
-          strokeDasharray='100'
-          strokeDashoffset={100 - ratio}
-          className={cn(
-            calculateRating(score),
-            !reduced &&
-              'transition-[stroke-dashoffset] duration-(--ui-motion-base) ease-(--ui-motion-enter-ease)',
-          )}
-        />
-      </svg>
-      <span className='text-[1.65rem] font-semibold tracking-tighter tabular-nums sm:text-4xl'>
-        {score}
-        <span className='sr-only'> / 100 分</span>
-      </span>
-    </div>
-  )
-}
 
 function Dimensions({ scores }: { scores: Scores }) {
   const reduced = useReducedMotion()
@@ -126,7 +83,11 @@ export default function OverviewSummaryCard() {
         className='grid min-w-0 items-center gap-4 p-4 @min-[38rem]:grid-cols-[minmax(0,1fr)_11rem] @min-[38rem]:gap-6 @min-[38rem]:px-6 @min-[38rem]:py-5 @min-[52rem]:grid-cols-[minmax(0,1.5fr)_minmax(15rem,1fr)_11rem] @min-[64rem]:gap-9 @min-[64rem]:grid-cols-[minmax(0,1.45fr)_minmax(17rem,1fr)_13rem]'
       >
         <div className='flex min-w-0 items-center gap-4 sm:gap-6'>
-          <ScoreRing score={summary.overall_score} />
+          <AtsScoreDial
+            score={summary.overall_score}
+            label={done ? '上次检测 ATS 评分' : '简历 ATS 评分'}
+            className='size-[4.5rem] text-[1.625rem] sm:size-24 sm:text-[2.125rem]'
+          />
           <div className='min-w-0 space-y-1.5'>
             <div className='flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground'>
               <h2>{done ? '上次检测评分' : '简历评分'}</h2>

@@ -1,37 +1,58 @@
 import type { JobApplication } from '@/features/tracker/types'
-import { Bell } from 'lucide-react'
+import { CalendarDays } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { NEXT_ACTION_TONE_CLASSES } from '../../const'
 import { getNextActionBadge } from '../../utils'
 
-export function JobFollowUp({ job }: { job: JobApplication }) {
+export function JobFollowUp({
+  job,
+  board = false,
+  table = false,
+}: {
+  job: JobApplication
+  board?: boolean
+  table?: boolean
+}) {
   const badge = getNextActionBadge(job)
 
   if (!job.next_action && !badge) return null
 
   return (
-    <div className='mt-2.5 mr-1 ml-12 flex min-w-0 items-start gap-2'>
-      <Bell
-        aria-hidden
-        className='mt-0.5 size-3.5 shrink-0 text-muted-foreground'
-      />
-      <div className='flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1.5'>
-        {job.next_action && (
-          <span className='min-w-0 flex-[1_1_9rem] break-words text-sm leading-5 text-foreground/85'>
-            {job.next_action}
-          </span>
-        )}
-        {badge && (
-          <span
-            className={cn(
-              'shrink-0 rounded-md px-1.5 py-0.5 text-xs leading-4',
-              NEXT_ACTION_TONE_CLASSES[badge.tone],
-            )}
-          >
-            {badge.tone === 'today' ? '今天跟进' : badge.label}
-          </span>
-        )}
-      </div>
+    <div
+      className={cn(
+        'flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-xs leading-5 text-muted-foreground',
+        table
+          ? 'flex-col-reverse'
+          : board
+            ? 'mt-3 border-t border-border/65 pt-2.5'
+            : 'mt-2 ml-12 mr-1',
+      )}
+    >
+      {badge && (
+        <span
+          className={cn(
+            'inline-flex shrink-0 items-center gap-1 font-medium tabular-nums',
+            badge.tone === 'today' && 'text-amber-800 dark:text-amber-400',
+            badge.tone === 'overdue' && 'text-red-700 dark:text-red-400',
+          )}
+        >
+          <CalendarDays className='size-3.5' />
+          {badge.label}
+        </span>
+      )}
+      {job.next_action && (
+        <span
+          className={cn(
+            'min-w-0 max-w-full wrap-anywhere text-[13px] text-foreground/80',
+            board
+              ? 'flex-1 truncate'
+              : table
+                ? 'line-clamp-2'
+                : 'flex-[1_1_9rem]',
+          )}
+        >
+          {job.next_action}
+        </span>
+      )}
     </div>
   )
 }

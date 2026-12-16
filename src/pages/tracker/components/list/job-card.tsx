@@ -30,13 +30,13 @@ import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import {
   APPLICATION_STATUS_CONFIG,
-  APPLICATION_STATUS_DOT_CLASSES,
   APPLICATION_STATUS_ORDER,
 } from '../../const'
 import { isTrackerAccountScopeError } from '@/features/tracker/account-scope'
 import useTrackerStore, { getTrackerConflictAction } from '../../store'
 import { getTrackerErrorMessage } from '../../utils'
 import { CompanyLogo } from '../company-logo'
+import { StageMark } from '../stage-mark'
 import { JobFollowUp } from '../job-follow-up'
 
 interface JobCardProps {
@@ -149,7 +149,7 @@ function JobCardComponent({ job }: JobCardProps) {
         onClick={handleClick}
       >
         <div className='flex min-w-0 items-start gap-2.5 px-1'>
-          <div className='mt-1 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground'>
+          <div className='mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground'>
             <CompanyLogo
               logo={job.company_logo}
               company={job.company}
@@ -175,12 +175,16 @@ function JobCardComponent({ job }: JobCardProps) {
             </span>
             <span className='mt-1 flex min-w-0 items-center text-xs leading-4 text-muted-foreground'>
               <span className='truncate'>{job.company}</span>
-              <span aria-hidden='true' className='shrink-0 px-1'>
-                ·
-              </span>
-              <span className='max-w-16 shrink-0 truncate'>
-                {job.location || '地点未填写'}
-              </span>
+              {job.location && (
+                <span className='max-w-16 shrink-0 truncate before:mx-1 before:content-["·"]'>
+                  {job.location}
+                </span>
+              )}
+              {job.salary && (
+                <span className='max-w-24 truncate before:mx-1 before:content-["·"] @max-[370px]/tracker:hidden'>
+                  {job.salary}
+                </span>
+              )}
             </span>
             {job.recruitment_batch && (
               <span className='mt-1 block truncate text-xs text-muted-foreground'>
@@ -264,13 +268,7 @@ function JobCardComponent({ job }: JobCardProps) {
               )}
             </div>
             <span className='inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground'>
-              <span
-                aria-hidden='true'
-                className={cn(
-                  'size-1.5 rounded-full',
-                  APPLICATION_STATUS_DOT_CLASSES[job.status],
-                )}
-              />
+              <StageMark status={job.status} />
               {statusConfig.label}
             </span>
           </div>

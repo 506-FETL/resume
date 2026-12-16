@@ -10,10 +10,14 @@ interface CompanyLogoProps {
   iconClassName?: string
 }
 
-/**
- * 公司 Logo：有 URL 且能正常加载时显示图片，否则（无 URL 或加载失败）回退到占位图标。
- * 集中处理 onError 兜底，避免各处 <img> 坏 URL 碎图。
- */
+const inks = [
+  'bg-[#e5ebf5] text-[#3f577c]',
+  'bg-[#eee8dc] text-[#735c35]',
+  'bg-[#dfece7] text-[#315e53]',
+  'bg-[#f3e5e2] text-[#864d47]',
+  'bg-[#eae7f1] text-[#5e5077]',
+]
+
 export function CompanyLogo({
   logo,
   company,
@@ -28,7 +32,28 @@ export function CompanyLogo({
     setFailed(false)
   }, [logo])
 
-  if (!logo || failed) return <Icon className={cn('size-4', iconClassName)} />
+  if (!logo || failed) {
+    const [letter] = company.trim()
+
+    if (!letter) return <Icon className={cn('size-4', iconClassName)} />
+
+    const hash = Array.from(company).reduce(
+      (sum, char) => sum + char.charCodeAt(0),
+      0,
+    )
+
+    return (
+      <span
+        aria-hidden
+        className={cn(
+          'grid size-full place-items-center rounded-[inherit] text-[15px] font-semibold dark:brightness-85',
+          inks[hash % inks.length],
+        )}
+      >
+        {letter.toUpperCase()}
+      </span>
+    )
+  }
 
   return (
     <img

@@ -1,226 +1,82 @@
-import type {
-  HistorySelection,
-  PendingDiscardAction,
-  VersionMetadataDraft,
-} from '../../types'
-import type { ResumeHistoryVersionListItem } from '@/lib/supabase/resume/history'
-import { useCallback, useEffect, useState } from 'react'
+import type { HistorySelection } from '../../types'
+import { useRef, useState } from 'react'
+import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import type { OutgoingPaper } from './departing-paper'
 import useHistoryStore from '../../store'
-import {
-  applyMetadataDraftPatch,
-  createMetadataDraft,
-  isMetadataDraftDirty,
-} from '../../utils'
 
-const EMPTY_DRAFT = createMetadataDraft()
+export type HistoryDetailPanelState = ReturnType<
+  typeof useHistoryDetailPanelState
+>
 
-export interface HistoryDetailPanelState {
-  selectedEntry: HistorySelection
-  selectedVersion: ResumeHistoryVersionListItem | null
-  editing: boolean
-  editDraft: VersionMetadataDraft
-  discardDialogOpen: boolean
-  overviewOpen: boolean
-  setOverviewOpen: (open: boolean) => void
-  selectEntry: (target: HistorySelection) => void
-  requestSelectEntry: (target: HistorySelection) => void
-  requestCloseDetail: () => void
-  requestBackToTimeline: () => void
-  startEditing: () => void
-  cancelEditing: () => void
-  updateEditDraft: (patch: Partial<VersionMetadataDraft>) => void
-  submitEditDraft: () => Promise<void>
-  confirmDiscardChanges: () => void
-  cancelDiscardChanges: () => void
-}
+// 卸载后读不到尺寸，连续选稿还要接住上一张尚未落正的纸面。
+function capturePaper(pages: HTMLDivElement | null): OutgoingPaper | null {
+  if (pages?.dataset.paginationStatus !== 'ready' || !pages.offsetWidth)
+    return null
 
-export function useHistoryDetailPanelState(
-  activeResumeId: string | null,
-): HistoryDetailPanelState {
-  const updateVersionMetadata = useHistoryStore(
-    (state) => state.updateVersionMetadata,
-  )
+  const face = pages.closest('.history-paper-face')
+  const stack = face?.parentElement
 
-  const showDetail = useHistoryStore((state) => state.showDetail)
-  const showTimeline = useHistoryStore((state) => state.showTimeline)
+  if (!face || !stack) return null
 
-  const [selectedEntry, setSelectedEntry] =
-    useState<HistorySelection>('current')
+  const { transform, opacity } = getComputedStyle(face)
 
-  const [editing, setEditing] = useState(false)
-  const [editDraft, setEditDraft] = useState<VersionMetadataDraft>(EMPTY_DRAFT)
-  const [discardDialogOpen, setDiscardDialogOpen] = useState(false)
-
-  const [pendingDiscardAction, setPendingDiscardAction] =
-    useState<PendingDiscardAction>(null)
-
-  const [overviewOpen, setOverviewOpen] = useState(false)
-
-  const selectedVersion = useHistoryStore((s) =>
-    typeof selectedEntry === 'number'
-      ? (s.versions.find((row) => row.id === selectedEntry) ?? null)
-      : null,
-  )
-
-  const resetEditingState = useCallback(() => {
-    setEditing(false)
-    setEditDraft(EMPTY_DRAFT)
-  }, [])
-
-  const clearPendingDiscard = useCallback(() => {
-    setDiscardDialogOpen(false)
-    setPendingDiscardAction(null)
-  }, [])
-
-  const selectEntry = useCallback(
-    (target: HistorySelection) => {
-      setSelectedEntry(target)
-      resetEditingState()
-      clearPendingDiscard()
-
-      if (target !== null) showDetail()
-    },
-    [clearPendingDiscard, resetEditingState, showDetail],
-  )
-
-  useEffect(() => {
-    setSelectedEntry('current')
-    resetEditingState()
-    clearPendingDiscard()
-    showTimeline(null)
-  }, [activeResumeId, clearPendingDiscard, resetEditingState, showTimeline])
-
-  useEffect(() => {
-    if (typeof selectedEntry === 'number' && !selectedVersion) {
-      setSelectedEntry('current')
-      resetEditingState()
-      clearPendingDiscard()
-    }
-  }, [clearPendingDiscard, resetEditingState, selectedEntry, selectedVersion])
-
-  const hasDirtyEditDraft =
-    editing && isMetadataDraftDirty(editDraft, selectedVersion)
-
-  const requestDiscard = useCallback(
-    (action: PendingDiscardAction) => {
-      if (!hasDirtyEditDraft) {
-        return false
-      }
-
-      setPendingDiscardAction(action)
-      setDiscardDialogOpen(true)
-
-      return true
-    },
-    [hasDirtyEditDraft],
-  )
-
-  const requestSelectEntry = useCallback(
-    (target: HistorySelection) => {
-      if (selectedEntry === target) {
-        if (target !== null) showDetail()
-
-        return
-      }
-
-      if (requestDiscard({ type: 'select', target })) {
-        return
-      }
-
-      selectEntry(target)
-    },
-    [requestDiscard, selectEntry, selectedEntry, showDetail],
-  )
-
-  const backToTimeline = useCallback(() => {
-    resetEditingState()
-    clearPendingDiscard()
-    showTimeline(selectedEntry)
-  }, [clearPendingDiscard, resetEditingState, selectedEntry, showTimeline])
-
-  const requestBackToTimeline = useCallback(() => {
-    if (!requestDiscard({ type: 'back' })) backToTimeline()
-  }, [backToTimeline, requestDiscard])
-
-  const requestCloseDetail = useCallback(() => {
-    if (requestDiscard({ type: 'close' })) {
-      return
-    }
-
-    selectEntry(null)
-  }, [requestDiscard, selectEntry])
-
-  const startEditing = useCallback(() => {
-    if (!selectedVersion) {
-      return
-    }
-
-    setEditing(true)
-    setOverviewOpen(true)
-    setEditDraft(createMetadataDraft(selectedVersion))
-  }, [selectedVersion])
-
-  const cancelEditing = useCallback(() => {
-    resetEditingState()
-  }, [resetEditingState])
-
-  const updateEditDraft = useCallback(
-    (patch: Partial<VersionMetadataDraft>) => {
-      setEditDraft((current) => applyMetadataDraftPatch(current, patch))
-    },
-    [],
-  )
-
-  const submitEditDraft = useCallback(async () => {
-    if (!selectedVersion) {
-      return
-    }
-
-    const updated = await updateVersionMetadata(selectedVersion.id, editDraft)
-
-    if (!updated) {
-      return
-    }
-
-    resetEditingState()
-  }, [editDraft, resetEditingState, selectedVersion, updateVersionMetadata])
-
-  const confirmDiscardChanges = useCallback(() => {
-    if (pendingDiscardAction?.type === 'back') {
-      backToTimeline()
-
-      return
-    }
-    if (pendingDiscardAction?.type === 'select') {
-      selectEntry(pendingDiscardAction.target)
-
-      return
-    }
-
-    selectEntry(null)
-  }, [backToTimeline, pendingDiscardAction, selectEntry])
-
-  const cancelDiscardChanges = useCallback(() => {
-    clearPendingDiscard()
-  }, [clearPendingDiscard])
+  if (opacity === '0') return null
 
   return {
+    pages,
+    width: pages.offsetWidth,
+    height: pages.offsetHeight,
+    top: stack.getBoundingClientRect().top,
+    transform,
+    opacity,
+  }
+}
+
+export function useHistoryDetailPanelState() {
+  const documentRef = useRef<HTMLDivElement>(null)
+  const departingRef = useRef<OutgoingPaper | null>(null)
+  const reduced = useReducedMotion()
+
+  const [selection, setSelection] = useState<{
+    entry: HistorySelection
+    direction?: 'left' | 'right'
+  }>({ entry: 'current' })
+
+  const selectedVersion = useHistoryStore(
+    (s) => s.versions.find((v) => v.id === selection.entry) ?? null,
+  )
+
+  const selectedEntry: HistorySelection = selectedVersion?.id ?? 'current'
+
+  function selectEntry(target: HistorySelection, source?: 'arrow-key') {
+    if (target === selectedEntry) return
+
+    if (reduced || source === 'arrow-key') {
+      departingRef.current = null
+      setSelection({ entry: target })
+
+      return
+    }
+
+    const { timelineVersions } = useHistoryStore.getState()
+
+    const position = (id: HistorySelection) =>
+      timelineVersions.findIndex((item) => item.id === id)
+
+    departingRef.current = capturePaper(documentRef.current)
+
+    setSelection({
+      entry: target,
+      direction: position(target) > position(selectedEntry) ? 'right' : 'left',
+    })
+  }
+
+  return {
+    documentRef,
+    departingRef,
     selectedEntry,
     selectedVersion,
-    editing,
-    editDraft,
-    discardDialogOpen,
-    overviewOpen,
-    setOverviewOpen,
+    direction: selection.direction,
     selectEntry,
-    requestSelectEntry,
-    requestCloseDetail,
-    requestBackToTimeline,
-    startEditing,
-    cancelEditing,
-    updateEditDraft,
-    submitEditDraft,
-    confirmDiscardChanges,
-    cancelDiscardChanges,
   }
 }

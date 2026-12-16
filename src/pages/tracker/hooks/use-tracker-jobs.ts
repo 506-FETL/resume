@@ -19,7 +19,7 @@ export function useTrackerJobs(mode: ViewMode) {
       state.showArchived,
       state.searchKeyword.trim(),
       state.filterStatus,
-      state.metricFilter,
+      mode === 'list' ? state.metricFilter : null,
       state.filterCompanyId,
       state.focusedOnly,
       state.groupByCompany,
@@ -37,10 +37,13 @@ export function useTrackerJobs(mode: ViewMode) {
   useEffect(() => {
     if (!scope.userId) return
 
-    useTrackerStore
-      .getState()
-      .ensureJobsView(mode)
-      .catch(() => {})
+    const store = useTrackerStore.getState()
+
+    // 手机列表切回桌面看板也走这里，定位目标不参与分页查询。
+    if (mode === 'board' && store.metricFilter)
+      store.locateBoard(store.metricFilter)
+
+    store.ensureJobsView(mode).catch(() => {})
   }, [mode, query, scope])
 
   const reload = useCallback(async () => {

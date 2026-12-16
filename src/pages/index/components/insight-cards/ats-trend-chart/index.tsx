@@ -4,20 +4,16 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from '@/components/ui/chart'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { DURATION } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import type { AtsTrendPoint } from '../../../insights'
 import { CHART_HEIGHT, NUMERIC_AXIS_CHART_MARGIN } from '../const'
 
 const trendConfig = {
-  score: { label: 'ATS 分', color: 'var(--chart-2)' },
+  score: { label: 'ATS 分', color: 'var(--foreground)' },
 } satisfies ChartConfig
 
 export default function AtsTrendChart({ trend }: { trend: AtsTrendPoint[] }) {
-  const reduceMotion = useReducedMotion()
-
   return (
     <ChartContainer config={trendConfig} className={cn(CHART_HEIGHT, 'w-full')}>
       <AreaChart
@@ -27,8 +23,16 @@ export default function AtsTrendChart({ trend }: { trend: AtsTrendPoint[] }) {
       >
         <defs>
           <linearGradient id='ats-trend-fill' x1='0' y1='0' x2='0' y2='1'>
-            <stop offset='5%' stopColor='var(--chart-2)' stopOpacity={0.3} />
-            <stop offset='95%' stopColor='var(--chart-2)' stopOpacity={0.02} />
+            <stop
+              offset='5%'
+              stopColor='var(--foreground)'
+              stopOpacity={0.17}
+            />
+            <stop
+              offset='95%'
+              stopColor='var(--foreground)'
+              stopOpacity={0.02}
+            />
           </linearGradient>
         </defs>
         <CartesianGrid
@@ -41,7 +45,7 @@ export default function AtsTrendChart({ trend }: { trend: AtsTrendPoint[] }) {
           type='number'
           domain={['dataMin', 'dataMax']}
           ticks={trend.map((point) => point.index)}
-          interval={0}
+          minTickGap={6}
           tickMargin={8}
           height={24}
           tickFormatter={(value: number) => trend[value]?.label ?? ''}
@@ -67,24 +71,22 @@ export default function AtsTrendChart({ trend }: { trend: AtsTrendPoint[] }) {
           }
         />
         <Area
-          isAnimationActive={!reduceMotion}
-          animationDuration={DURATION.slow * 1000}
-          animationEasing='ease-out'
+          isAnimationActive={false}
           dataKey='score'
           type='monotone'
-          stroke='var(--chart-2)'
+          stroke='var(--foreground)'
           strokeWidth={2}
           fill='url(#ats-trend-fill)'
           // 常驻数据点：每次检测都有一个圆点，hover 时放大，避免只有折线看不出「几次检测」
           dot={{
-            r: 3,
-            fill: 'var(--chart-2)',
-            stroke: 'var(--background)',
-            strokeWidth: 1.5,
+            r: 4,
+            fill: 'var(--background)',
+            stroke: 'var(--foreground)',
+            strokeWidth: 2,
           }}
           activeDot={{
             r: 5,
-            fill: 'var(--chart-2)',
+            fill: 'var(--foreground)',
             stroke: 'var(--background)',
             strokeWidth: 2,
           }}

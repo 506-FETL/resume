@@ -4,12 +4,7 @@ import { CalendarIcon, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { ComponentProps } from 'react'
 import { createDeferredComponent } from '@/components/deferred-content'
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from '@/components/ui/field'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
   Popover,
@@ -44,102 +39,120 @@ export default function VersionMetadataFields({
   const { surfaceProps } = useHistoryMotion()
 
   return (
-    <FieldGroup {...surfaceProps} className={`${surfaceProps.className} gap-5`}>
-      <Field>
-        <FieldLabel htmlFor='version-name'>版本名称</FieldLabel>
-        <Input
-          id='version-name'
-          value={draft.versionName}
-          placeholder='例如：项目优化版、字节投递版'
-          maxLength={60}
-          onChange={(event) => onChange({ versionName: event.target.value })}
-        />
-        <FieldDescription>留空时显示版本号。</FieldDescription>
-      </Field>
+    <FieldGroup
+      {...surfaceProps}
+      className={`${surfaceProps.className} gap-5 [&_[data-slot=field]]:gap-2`}
+    >
+      <div className='grid gap-4 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]'>
+        <Field>
+          <FieldLabel htmlFor='version-name'>版本名称</FieldLabel>
+          <Input
+            id='version-name'
+            autoFocus={window.matchMedia('(pointer:fine)').matches}
+            value={draft.versionName}
+            placeholder='留空则使用版本号'
+            maxLength={60}
+            onChange={(event) => onChange({ versionName: event.target.value })}
+          />
+        </Field>
+
+        <Field>
+          <FieldLabel htmlFor='milestone-name'>重点标记</FieldLabel>
+          <Input
+            id='milestone-name'
+            value={draft.milestoneName}
+            placeholder='如春招终稿'
+            maxLength={40}
+            onChange={(event) =>
+              onChange({ milestoneName: event.target.value })
+            }
+          />
+        </Field>
+      </div>
 
       <Field>
-        <FieldLabel htmlFor='milestone-name'>重点标记（可选）</FieldLabel>
-        <Input
-          id='milestone-name'
-          value={draft.milestoneName}
-          placeholder='例如：终版、春招投递版'
-          maxLength={40}
-          onChange={(event) => onChange({ milestoneName: event.target.value })}
-        />
-      </Field>
-
-      <Field>
-        <FieldLabel htmlFor='version-description'>版本说明</FieldLabel>
+        <div className='flex items-center justify-between'>
+          <FieldLabel htmlFor='version-description'>版本说明</FieldLabel>
+          <span className='text-xs text-muted-foreground tabular-nums'>
+            {draft.description.length}/240
+          </span>
+        </div>
         <Textarea
           id='version-description'
           value={draft.description}
-          placeholder='记录本次保存的原因、用途或主要改动'
-          rows={4}
+          placeholder='记录这次改动'
+          rows={3}
           maxLength={240}
           onChange={(event) => onChange({ description: event.target.value })}
         />
-        <FieldDescription>
-          {draft.description.length}
-          /240
-        </FieldDescription>
       </Field>
 
       <Field>
-        <FieldLabel>标签</FieldLabel>
+        <FieldLabel htmlFor='version-tags'>标签</FieldLabel>
         <VersionTagInput
           value={draft.tags}
           onChange={(tags) => onChange({ tags })}
         />
       </Field>
 
-      <VersionJobPicker
-        value={draft.companyId}
-        onChange={(companyId) => onChange({ companyId })}
-      />
-      <Field>
-        <FieldLabel>投递日期</FieldLabel>
-        <div className='flex items-center gap-2'>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant='outline' className='justify-start font-normal'>
-                <CalendarIcon data-icon='inline-start' />
-                {draft.submittedAt ? draft.submittedAt : '选择日期'}
+      <div className='grid gap-4 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]'>
+        <VersionJobPicker
+          value={draft.companyId}
+          onChange={(companyId) => onChange({ companyId })}
+        />
+        <Field>
+          <FieldLabel htmlFor='version-date'>投递日期</FieldLabel>
+          <div className='flex items-center gap-2'>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  id='version-date'
+                  type='button'
+                  variant='outline'
+                  className='flex-1 justify-start font-normal'
+                >
+                  <CalendarIcon data-icon='inline-start' />
+                  {draft.submittedAt ? draft.submittedAt : '选择日期'}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent
+                {...surfaceProps}
+                align='start'
+                className={`${surfaceProps.className} history-popup-motion w-auto p-0`}
+              >
+                <Calendar
+                  mode='single'
+                  captionLayout='dropdown'
+                  selected={
+                    draft.submittedAt
+                      ? dayjs(draft.submittedAt).toDate()
+                      : undefined
+                  }
+                  disabled={(date) => date > new Date()}
+                  onSelect={(date) =>
+                    onChange({
+                      submittedAt: date
+                        ? dayjs(date).format('YYYY-MM-DD')
+                        : null,
+                    })
+                  }
+                />
+              </PopoverContent>
+            </Popover>
+            {draft.submittedAt && (
+              <Button
+                variant='ghost'
+                size='icon-sm'
+                type='button'
+                aria-label='清除投递日期'
+                onClick={() => onChange({ submittedAt: null })}
+              >
+                <X className='size-3.5' />
               </Button>
-            </PopoverTrigger>
-            <PopoverContent
-              {...surfaceProps}
-              align='start'
-              className={`${surfaceProps.className} history-popup-motion w-auto p-0`}
-            >
-              <Calendar
-                mode='single'
-                captionLayout='dropdown'
-                selected={
-                  draft.submittedAt
-                    ? dayjs(draft.submittedAt).toDate()
-                    : undefined
-                }
-                disabled={(date) => date > new Date()}
-                onSelect={(date) =>
-                  onChange({
-                    submittedAt: date ? dayjs(date).format('YYYY-MM-DD') : null,
-                  })
-                }
-              />
-            </PopoverContent>
-          </Popover>
-          {draft.submittedAt && (
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              aria-label='清除投递日期'
-              onClick={() => onChange({ submittedAt: null })}
-            >
-              <X className='size-3.5' />
-            </Button>
-          )}
-        </div>
-      </Field>
+            )}
+          </div>
+        </Field>
+      </div>
     </FieldGroup>
   )
 }

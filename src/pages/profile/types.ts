@@ -6,3 +6,5 @@ export interface AvatarPercentCrop {
   width: number
   height: number
 }
+
+export type ProfileField = 'name' | 'email'

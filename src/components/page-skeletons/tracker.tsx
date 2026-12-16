@@ -1,8 +1,8 @@
 import {
   Archive,
+  ArrowLeft,
+  ArrowRight,
   ArrowUpDown,
-  BellRing,
-  CheckCheck,
   ChevronDown,
   CircleHelp,
   Flag,
@@ -12,8 +12,6 @@ import {
   ListChecks,
   Plus,
   Search,
-  Send,
-  Users,
 } from 'lucide-react'
 import { PageLayout, PageTitle } from '@/components/layout/page-layout'
 import { LoadingRegion } from '@/components/loading-skeleton'
@@ -23,6 +21,21 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { BOARD_COLUMNS } from '@/features/tracker/status'
+
+export function TrackerAgendaSkeleton() {
+  return (
+    <div
+      aria-hidden
+      className='mb-4 flex shrink-0 items-center gap-3 rounded-xl border border-border/70 px-3 py-3 @min-[610px]/tracker:gap-5 @min-[610px]/tracker:px-5 [@media(max-height:610px)]:hidden'
+    >
+      <Skeleton className='h-12 w-11 shrink-0' />
+      <span className='hidden shrink-0 border-r pr-5 text-sm font-semibold @min-[750px]/tracker:block'>
+        跟进安排
+      </span>
+      <Skeleton className='h-4 w-36' />
+    </div>
+  )
+}
 
 export function TrackerContentSkeleton({
   viewMode = 'board',
@@ -59,23 +72,22 @@ export function TrackerContentSkeleton({
             <table className='w-full min-w-[420px] table-fixed text-sm'>
               <thead className='sticky top-0 z-10 bg-muted text-xs text-muted-foreground'>
                 <tr>
-                  <th className='w-[32%] px-3 py-3 text-left font-medium @min-[880px]/jobs:w-[26%]'>
-                    公司 / 职位
+                  <th className='w-[32%] px-3 py-2.5 text-left font-medium @min-[880px]/jobs:w-[26%]'>
+                    职位与公司
                   </th>
-                  <th className='hidden w-[14%] px-3 py-3 text-left font-medium @min-[880px]/jobs:table-cell'>
-                    地点 / 薪资
+                  <th className='hidden w-[14%] px-3 py-2.5 text-left font-medium @min-[880px]/jobs:table-cell'>
+                    地点与薪资
                   </th>
-                  <th className='w-[24%] px-3 py-3 text-left font-medium @min-[680px]/jobs:w-[20%] @min-[880px]/jobs:w-[16%]'>
+                  <th className='w-[24%] px-3 py-2.5 text-left font-medium @min-[680px]/jobs:w-[20%] @min-[880px]/jobs:w-[16%]'>
                     当前阶段
-                    <span className='mt-1 block text-xs'>未更新时间</span>
                   </th>
-                  <th className='hidden w-[24%] px-3 py-3 text-left font-medium @min-[680px]/jobs:table-cell @min-[880px]/jobs:w-[20%]'>
-                    下一步跟进
+                  <th className='hidden w-[24%] px-3 py-2.5 text-left font-medium @min-[680px]/jobs:table-cell @min-[880px]/jobs:w-[20%]'>
+                    跟进安排
                   </th>
-                  <th className='hidden w-[13%] px-3 py-3 text-left font-medium @min-[1100px]/jobs:table-cell'>
+                  <th className='hidden w-[13%] px-3 py-2.5 text-left font-medium @min-[1100px]/jobs:table-cell'>
                     最近更新
                   </th>
-                  <th className='w-16 px-3 py-3 text-right font-medium @min-[680px]/jobs:w-[18%]'>
+                  <th className='w-16 px-3 py-2.5 text-right font-medium @min-[680px]/jobs:w-[18%]'>
                     操作
                   </th>
                 </tr>
@@ -117,24 +129,32 @@ export function TrackerContentSkeleton({
           </div>
         </div>
       ) : (
-        <div className='flex w-full gap-2'>
-          {BOARD_COLUMNS.map((column) => (
-            <div
-              key={column.status}
-              className='min-w-64 flex-1 space-y-3 rounded-xl bg-muted/40 p-3'
-            >
-              <div className='flex h-8 items-center justify-between'>
-                <span className='text-sm font-medium'>{column.label}</span>
-                <Skeleton className='h-4 w-5' />
+        <div className='flex w-full gap-3'>
+          <div className='@container/board flex min-w-0 flex-1 gap-3 overflow-hidden pb-1'>
+            {BOARD_COLUMNS.slice(0, 4).map((column) => (
+              <div
+                key={column.status}
+                className='w-full min-w-0 shrink-0 rounded-xl bg-muted/65 px-2.5 @min-[436px]/board:w-[calc((100%-12px)/2)] @min-[792px]/board:w-[calc((100%-24px)/3)] @min-[1060px]/board:w-[calc((100%-36px)/4)]'
+              >
+                <div className='flex h-12 items-center gap-2 px-1.5'>
+                  <Skeleton className='size-4' />
+                  <span className='text-sm font-semibold'>{column.label}</span>
+                  <Skeleton className='h-4 w-5' />
+                </div>
+                <div className='space-y-3 rounded-lg border border-border/70 bg-card p-3.5'>
+                  <div className='flex items-center gap-2'>
+                    <Skeleton className='size-7 rounded-lg' />
+                    <Skeleton className='h-3.5 w-1/3' />
+                  </div>
+                  <Skeleton className='h-4 w-3/4' />
+                  <Skeleton className='h-3 w-1/2' />
+                </div>
               </div>
-              <div className='space-y-3 rounded-xl border bg-card p-4'>
-                <Skeleton className='size-8 rounded-lg' />
-                <Skeleton className='h-4 w-3/4' />
-                <Skeleton className='h-3 w-1/2' />
-                <Skeleton className='h-5 w-20' />
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
+          <div className='w-11 shrink-0 rounded-xl bg-muted/65 pt-11 text-center text-sm text-muted-foreground'>
+            <span className='[writing-mode:vertical-rl]'>已结束</span>
+          </div>
         </div>
       )}
     </LoadingRegion>
@@ -145,7 +165,10 @@ export function TrackerPageSkeleton() {
   const isMobile = useIsMobile()
 
   return (
-    <PageLayout workspace>
+    <PageLayout
+      workspace
+      className='gap-4 md:gap-6 [@media(max-height:500px)]:gap-2'
+    >
       <header className='flex shrink-0 items-start justify-between gap-2'>
         <div className='flex min-w-0 flex-col gap-x-4 md:flex-row md:items-center'>
           <PageTitle>求职跟进</PageTitle>
@@ -168,128 +191,123 @@ export function TrackerPageSkeleton() {
             </Button>
           </div>
         </div>
-        <Button
-          disabled
-          className='h-10 shrink-0 rounded-xl px-3 md:h-9 md:rounded-lg'
-        >
-          <Plus data-icon='inline-start' />
-          {isMobile ? '新增' : '新增职位'}
-        </Button>
+        <div className='flex items-center gap-4'>
+          {!isMobile && (
+            <Tabs value='board'>
+              <TabsList className='h-9 rounded-lg bg-muted/70 p-1'>
+                <TabsTrigger disabled value='list'>
+                  <List data-icon='inline-start' />
+                  列表
+                </TabsTrigger>
+                <TabsTrigger disabled value='board'>
+                  <Kanban data-icon='inline-start' />
+                  看板
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
+          <Button
+            disabled
+            className='h-10 shrink-0 rounded-xl px-3 md:h-9 md:rounded-lg'
+          >
+            <Plus data-icon='inline-start' />
+            {isMobile ? '新增' : '新增职位'}
+          </Button>
+        </div>
       </header>
       <main
         aria-label='职位工作区'
-        className='@container/tracker flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background md:border-t'
+        className='@container/tracker flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background'
       >
-        <div className='shrink-0 py-1 md:border-b md:py-3'>
-          <div className='flex flex-col gap-2 md:gap-3'>
-            <div className='hidden flex-wrap items-center justify-between gap-x-4 gap-y-2 md:flex'>
-              <div className='flex flex-wrap items-center gap-1'>
-                {[
-                  { label: '全部职位', icon: null },
-                  { label: '已投递', icon: Send },
-                  { label: '面试中', icon: Users },
-                  { label: '已录用', icon: CheckCheck },
-                  { label: '待跟进', icon: BellRing },
-                ].map(({ label, icon: Icon }) => (
-                  <Button
+        <div className='mb-3 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2'>
+          {!isMobile && (
+            <div className='flex h-9 items-center gap-4 @min-[800px]/tracker:gap-6'>
+              {['全部职位', '已投递', '面试中', '已录用', '待跟进'].map(
+                (label) => (
+                  <div
                     key={label}
-                    disabled
-                    variant='ghost'
-                    size='sm'
-                    className='h-9 min-w-0 gap-2 rounded-lg px-3 text-muted-foreground'
+                    className='flex items-center gap-1.5 text-[13px] text-muted-foreground'
                   >
-                    {Icon && <Icon aria-hidden className='size-3.5' />}
                     {label}
-                    <Skeleton className='h-4 w-5 shrink-0' />
-                  </Button>
-                ))}
-              </div>
-              <div className='ml-auto flex items-center gap-3'>
-                <Tabs value='board'>
-                  <TabsList className='h-9 rounded-lg bg-muted/70 p-1'>
-                    <TabsTrigger disabled value='list' className='gap-1.5'>
-                      <List data-icon='inline-start' />
-                      列表
-                    </TabsTrigger>
-                    <TabsTrigger disabled value='board' className='gap-1.5'>
-                      <Kanban data-icon='inline-start' />
-                      看板
-                    </TabsTrigger>
-                  </TabsList>
-                </Tabs>
-                <TrackerActionSkeleton />
-              </div>
+                    <Skeleton className='h-4 w-3' />
+                  </div>
+                ),
+              )}
             </div>
-            <div className='flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-3 md:gap-x-3'>
-              <div className='flex min-w-0 basis-full items-center gap-2 md:max-w-lg md:flex-[1_1_18rem]'>
-                <div className='relative min-w-0 flex-1'>
-                  <Search className='absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
-                  <Input
-                    disabled
-                    placeholder='搜索职位…'
-                    aria-label='搜索职位'
-                    className='h-11 rounded-xl border-transparent bg-muted/50 pr-9 pl-9 shadow-none md:h-9 md:rounded-lg md:border-input md:bg-transparent'
-                  />
-                </div>
-                <Button
+          )}
+          <div className='order-1 flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @min-[1080px]/tracker:order-none @min-[1080px]/tracker:ml-auto @min-[1080px]/tracker:w-auto'>
+            <div className='flex min-w-0 basis-full items-center gap-2 md:max-w-md md:flex-[1_1_14rem] @min-[1080px]/tracker:w-[19rem] @min-[1080px]/tracker:flex-none'>
+              <div className='relative min-w-0 flex-1'>
+                <Search className='absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
+                <Input
                   disabled
-                  variant={isMobile ? 'ghost' : 'outline'}
-                  size={isMobile ? 'icon' : 'sm'}
-                  aria-label='筛选职位'
-                  className={
-                    isMobile
-                      ? 'size-11 shrink-0 rounded-xl text-muted-foreground'
-                      : 'relative h-9 shrink-0 gap-1.5 rounded-lg px-2.5 shadow-none sm:px-3'
-                  }
-                >
-                  {isMobile ? (
-                    <ArrowUpDown className='size-4' />
-                  ) : (
-                    <>
-                      <ListFilter className='size-4' />
-                      <span>全部阶段</span>
-                    </>
-                  )}
-                </Button>
+                  placeholder='搜索职位或公司'
+                  aria-label='搜索职位'
+                  className='h-10 rounded-lg pl-9 shadow-none md:h-9'
+                />
               </div>
-              <div className='flex basis-full items-center justify-between md:hidden'>
-                <Tabs value='all' className='pb-1.5'>
-                  <TabsList variant='line' className='h-11 gap-3'>
-                    <TabsTrigger value='all' disabled className='h-11 px-1'>
+              {isMobile ? (
+                <Button disabled variant='ghost' size='icon' aria-label='排序'>
+                  <ArrowUpDown />
+                </Button>
+              ) : (
+                <Button disabled variant='outline' className='shadow-none'>
+                  <ListFilter />
+                  全部阶段
+                </Button>
+              )}
+            </div>
+            {isMobile && (
+              <div className='flex w-full items-center justify-between'>
+                <Tabs value='all'>
+                  <TabsList variant='line'>
+                    <TabsTrigger disabled value='all'>
                       全部 —
                     </TabsTrigger>
-                    <TabsTrigger value='pending' disabled className='h-11 px-1'>
+                    <TabsTrigger disabled value='pending'>
                       待跟进 —
                     </TabsTrigger>
                   </TabsList>
                 </Tabs>
-                <Button
-                  disabled
-                  variant='ghost'
-                  className='h-10 px-2 font-normal'
-                >
+                <Button variant='ghost' disabled>
                   全部阶段
                   <ChevronDown />
                 </Button>
               </div>
+            )}
+            <Button
+              disabled
+              variant={isMobile ? 'ghost' : 'outline'}
+              className='min-w-0 flex-1 justify-between shadow-none md:w-32 @min-[600px]/tracker:w-36 md:flex-none @min-[1080px]/tracker:w-[8.25rem]'
+            >
+              全部公司
+              <ChevronDown />
+            </Button>
+            <TrackerActionSkeleton />
+          </div>
+          {!isMobile && (
+            <div className='ml-auto flex border-l pl-2 @min-[1080px]/tracker:ml-0'>
               <Button
                 disabled
-                variant='outline'
-                className='min-w-0 flex-1 justify-between md:w-44 md:flex-none'
+                size='icon-sm'
+                variant='ghost'
+                aria-label='查看前面的阶段'
               >
-                全部公司
-                <ChevronDown />
+                <ArrowLeft />
               </Button>
-              <div className='md:hidden'>
-                <TrackerActionSkeleton />
-              </div>
+              <Button
+                disabled
+                size='icon-sm'
+                variant='ghost'
+                aria-label='查看后面的阶段'
+              >
+                <ArrowRight />
+              </Button>
             </div>
-          </div>
+          )}
         </div>
-        <div aria-hidden className='min-h-7 shrink-0' />
-        <div className='flex min-h-0 min-w-0 flex-1 flex-col pt-1 md:pt-3'>
-          <TrackerContentSkeleton />
-        </div>
+        <TrackerAgendaSkeleton />
+        <TrackerContentSkeleton />
       </main>
     </PageLayout>
   )
@@ -297,7 +315,7 @@ export function TrackerPageSkeleton() {
 
 function TrackerActionSkeleton() {
   return (
-    <div className='flex items-center gap-1'>
+    <div className='ml-auto flex items-center'>
       {[
         { icon: Flag, label: '重点关注' },
         { icon: Archive, label: '归档职位' },

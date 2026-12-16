@@ -52,6 +52,10 @@ test('原文和问题双向定位，编辑后更新正文，报告失败重试�
     page.getByRole('heading', { name: '上次检测评分' }),
   ).toBeVisible()
 
+  await expect(
+    page.getByRole('meter', { name: '上次检测 ATS 评分' }),
+  ).toHaveAttribute('aria-valuenow', '78')
+
   expect(cloud.calls).toHaveLength(count)
   expect(report.findings.high[0].fix.suggestions[0].after).toBe('前端工程师')
   await expect(city).toHaveAttribute('aria-pressed', 'true')
@@ -75,6 +79,31 @@ test('原文和问题双向定位，编辑后更新正文，报告失败重试�
   await page.reload()
   await expect(source).toContainText('前端工程师')
   await expect(progress).toHaveAttribute('aria-valuenow', '100')
+})
+
+test('诊断概览的刻度环显示当前报告分数，减少动效时直接到位', async ({
+  page,
+  baseURL,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+
+  const { report } = await openTools(page, baseURL)
+  const dial = page.getByRole('meter', { name: '简历 ATS 评分' })
+
+  await expect(dial).toHaveAttribute('aria-valuenow', '78')
+  await expect(dial).toHaveText('78')
+  await expect(dial.locator('mask circle[stroke-dasharray]')).toHaveCount(1)
+
+  const progress = () =>
+    dial
+      .locator('circle[stroke="currentColor"]')
+      .evaluate((node) => parseFloat(getComputedStyle(node).strokeDasharray))
+
+  expect(await progress()).toBe(0.78)
+  report.summary.overall_score = 0
+  await page.reload()
+  await expect(dial).toHaveText('0')
+  expect(await progress()).toBe(0)
 })
 
 test('评分详情、原文和修改详情可用键盘切换，取消不改报告', async ({
@@ -221,13 +250,29 @@ test('重复经历按原下标定位，只修改命中证据的那一条富文�
   const source = page.getByRole('region', { name: '简历原文' })
   const panel = page.getByRole('region', { name: '修改建议' })
   const hit = source.locator('mark')
+  const paragraph = source.getByRole('button', { name: /工作描述/ })
 
   await expect(hit).toHaveText('重构 React 组件库')
   await expect(source).not.toContainText('隐藏公司')
 
-  await expect(
-    source.getByRole('button', { name: /工作描述/ }),
-  ).toHaveAttribute('data-path', 'work_experience.items.2.workInfo')
+  await expect(paragraph).toHaveAttribute(
+    'data-path',
+    'work_experience.items.2.workInfo',
+  )
+
+  await expect(paragraph).toHaveCSS('border-left-width', '0px')
+  await expect(paragraph).toHaveCSS('padding-left', '0px')
+  await expect(paragraph).toHaveCSS('text-decoration-line', 'none')
+
+  const note = paragraph.locator('svg')
+  const marker = await note.boundingBox()
+  const quote = await hit.boundingBox()
+
+  expect(marker!.x + marker!.width).toBeLessThan(quote!.x)
+
+  expect(
+    Math.abs(marker!.y + marker!.height / 2 - quote!.y - quote!.height / 2),
+  ).toBeLessThan(3)
 
   await panel.getByRole('button', { name: '编辑', exact: true }).click()
 

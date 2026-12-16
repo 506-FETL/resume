@@ -1,32 +1,21 @@
 import type { User } from '@supabase/supabase-js'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Separator } from '@/components/ui/separator'
 import { UpdatePasswordDialog } from '@/components/update-password-dialog'
-import { formatRelativeTime } from '@/utils/date'
+import { LoginRow, LoginSection } from '@/features/profile/profile-layout'
+import { getLoginMethod } from '../../utils'
 import { SessionInfo } from '../session-info'
+import { EmailRow } from './email-row'
 
-interface AccountSettingsCardProps {
-  user: User
-}
-
-export function AccountSettingsCard({ user }: AccountSettingsCardProps) {
+export function AccountSettingsCard({ user }: { user: User }) {
   return (
-    <Card className='gap-5 overflow-visible rounded-none border-0 border-b bg-transparent pt-0 pb-6 shadow-none ring-0'>
-      <CardHeader className='px-0 pt-0'>
-        <CardTitle>账户设置</CardTitle>
-      </CardHeader>
-      <CardContent className='px-0 flex flex-col gap-4'>
-        <div className='flex items-center justify-between'>
-          <span className='text-sm'>登录密码</span>
-          <UpdatePasswordDialog />
-        </div>
-        <Separator />
-        <SessionInfo
-          lastSignInAt={user.last_sign_in_at}
-          provider={user.app_metadata.provider}
-          formatDate={(date) => formatRelativeTime(date, true)}
-        />
-      </CardContent>
-    </Card>
+    <LoginSection>
+      <EmailRow
+        email={user.email || ''}
+        verified={Boolean(user.email_confirmed_at)}
+      />
+      <LoginRow label='登录方式' action={<UpdatePasswordDialog />}>
+        {getLoginMethod(user.app_metadata.provider)}
+      </LoginRow>
+      <SessionInfo lastSignInAt={user.last_sign_in_at} />
+    </LoginSection>
   )
 }

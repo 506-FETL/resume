@@ -1,76 +1,120 @@
-import { memo } from 'react'
 import type { TemplateCardSummary } from '@/lib/resume-template/source/types'
-import { ArrowRight } from 'lucide-react'
+import { Check } from 'lucide-react'
+import { motion } from 'motion/react'
+import { memo } from 'react'
+import { Button } from '@/components/ui/button'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { DURATION } from '@/lib/motion'
+import { SPRING } from '@/lib/motion'
+import { cn } from '@/lib/utils'
+import { usePaper } from '../../hooks/use-paper'
 import { useTemplatePrefetch } from '../../hooks/use-template-prefetch'
-import { useTemplatePageStore } from '../../store.ts'
+import { useTemplatePageStore } from '../../store'
 import CardPreview from '../card-preview'
 
-function TemplateCard({ item }: { item: TemplateCardSummary }) {
-  const showPreview = useTemplatePageStore((state) => state.showPreview)
+function TemplateCard({
+  item,
+  index,
+  split,
+  current,
+  selectionGroup,
+  onSelect,
+}: {
+  item: TemplateCardSummary
+  index: number
+  split: boolean
+  current: boolean
+  selectionGroup?: string
+  onSelect: (id: string) => void
+}) {
+  const { example, thumbnail } = usePaper(item)
+  const prefetch = useTemplatePrefetch(item, example, split)
+  const reduced = useReducedMotion()
+  const selected = split && current
 
-  const selection = useTemplatePageStore(
-    (state) => state.selectedExamples[item.templateId],
-  )
-
-  const current =
-    selection?.templateVersion === item.currentVersion ? selection : undefined
-
-  const selectedExample = current?.example ?? item.defaultExample
-
-  const preview = current
-    ? current.preview
-    : (item.cardPreview ?? item.defaultPreview)
-
-  const prefetchEvents = useTemplatePrefetch(item, selectedExample)
-  const category = item.category
-  const reduceMotion = useReducedMotion()
-
-  const transitionStyle = {
-    transitionDuration: reduceMotion ? '0s' : `${DURATION.base}s`,
+  function open(trigger: HTMLButtonElement) {
+    useTemplatePageStore.getState().showPreview(item, example, trigger)
   }
 
   return (
-    <article
-      className='group relative min-w-0 overflow-hidden rounded-lg bg-card text-card-foreground transition-colors ease-(--ui-motion-enter-ease) hover:bg-muted/40'
-      style={transitionStyle}
+    <motion.article
+      layout={reduced ? false : 'position'}
+      layoutDependency={index}
+      transition={{ layout: SPRING.layout }}
+      className='group relative min-w-0 bg-background data-current:z-10'
+      data-current={selected || undefined}
     >
-      <div className='relative aspect-[210/297] overflow-hidden rounded-lg border border-border/60 bg-muted/20'>
-        <CardPreview item={item} example={selectedExample} preview={preview} />
+      <div className='template-frame'>
         <div
-          aria-hidden
-          className='pointer-events-none absolute inset-x-0 bottom-0 translate-y-2 bg-background/95 p-4 opacity-0 backdrop-blur-sm transition-[opacity,translate] duration-(--ui-motion-fast) ease-(--ui-motion-exit-ease) group-hover:translate-y-0 group-hover:opacity-100 group-hover:duration-(--ui-motion-base) group-hover:ease-(--ui-motion-enter-ease) group-focus-within:translate-y-0 group-focus-within:opacity-100 group-focus-within:duration-(--ui-motion-base) group-focus-within:ease-(--ui-motion-enter-ease) motion-reduce:translate-none'
-          style={reduceMotion ? { transitionDuration: '0s' } : undefined}
+          className={cn(
+            'template-sheet',
+            !reduced &&
+              'transition-transform duration-(--ui-motion-base) ease-(--ui-motion-enter-ease)',
+            !reduced &&
+              (selected
+                ? 'scale-[1.035]'
+                : '[@media(hover:hover)_and_(pointer:fine)]:group-hover:-translate-y-0.5'),
+          )}
         >
-          <p className='line-clamp-3 text-xs leading-5 text-muted-foreground'>
-            {item.description}
-          </p>
+          <CardPreview item={item} example={example} preview={thumbnail} />
         </div>
+        {selected && (
+          <motion.span
+            key={selectionGroup}
+            aria-hidden
+            layoutId={
+              reduced || !selectionGroup
+                ? undefined
+                : 'template-selection-' + selectionGroup
+            }
+            transition={SPRING.layout}
+            className='pointer-events-none absolute inset-0 z-10 rounded-[inherit] ring-[1.5px] ring-foreground'
+          >
+            <span className='absolute -top-px right-3 flex h-[26px] w-5 justify-center bg-[#ffc439] pt-1 text-black [clip-path:polygon(0_0,100%_0,100%_100%,50%_82%,0_100%)]'>
+              <Check className='size-3.5' />
+            </span>
+          </motion.span>
+        )}
       </div>
-      <div className='flex min-w-0 items-center gap-3 px-1 py-3'>
-        <div className='min-w-0 flex-1'>
-          <h2 className='truncate text-sm font-semibold'>{item.name}</h2>
-          <p className='mt-1 text-xs leading-5 text-muted-foreground'>
-            {category ? `${category.style} · ${category.layout}` : '完整示例'}
-          </p>
-        </div>
-        <span className='inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground'>
-          预览
-          <ArrowRight aria-hidden className='size-3.5' />
+      <div className='mt-2.5 flex items-baseline justify-between gap-2 text-[13px] leading-5'>
+        <h2
+          className={cn(
+            'min-w-0 truncate',
+            selected ? 'font-semibold' : 'font-medium text-foreground/85',
+          )}
+          title={item.name}
+        >
+          {item.name}
+        </h2>
+        <span
+          className='max-w-[40%] shrink-0 truncate text-xs text-muted-foreground'
+          title={item.category.layout}
+        >
+          {item.category.layout}
         </span>
       </div>
-      <button
+      <Button
         type='button'
+        variant='ghost'
         aria-label={`预览${item.name}`}
+        aria-pressed={split ? current : undefined}
+        tabIndex={split && !current ? -1 : 0}
         data-template-preview-trigger={item.templateId}
-        {...prefetchEvents}
-        onClick={(event) =>
-          showPreview(item, selectedExample, event.currentTarget)
-        }
-        className='absolute inset-0 cursor-pointer rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+        {...prefetch}
+        onKeyDown={(event) => {
+          if (split && event.key === 'Enter') {
+            event.preventDefault()
+            open(event.currentTarget)
+          }
+        }}
+        onClick={(event) => {
+          onSelect(item.templateId)
+
+          if (!split) open(event.currentTarget)
+        }}
+        className='absolute inset-0 h-full w-full cursor-pointer rounded-lg border-0 p-0 hover:bg-transparent focus-visible:ring-2 dark:hover:bg-transparent'
+        style={reduced ? { transitionDuration: '0s' } : undefined}
       />
-    </article>
+    </motion.article>
   )
 }
 

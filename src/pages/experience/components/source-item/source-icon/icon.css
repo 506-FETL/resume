@@ -1,0 +1,95 @@
+.archive-icon {
+  --format-ink: #586476;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.75rem;
+  font-size: 8px;
+}
+
+.archive-icon[data-format='docx'] {
+  --format-ink: #3468b9;
+}
+
+.archive-icon[data-format='pdf'] {
+  --format-ink: #bf4b44;
+}
+
+.archive-icon[data-format='spreadsheet'] {
+  --format-ink: #217760;
+}
+
+.archive-document {
+  position: relative;
+  width: 3.875em;
+  height: 4.875em;
+  filter: drop-shadow(0 1px 1px #232e4533);
+}
+
+.archive-document::before,
+.archive-document::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.archive-document::before {
+  border-radius: 0.42em;
+  background:
+    linear-gradient(#d7dce4 0 0) 0.63em 0.94em / 1.42em 0.16em,
+    linear-gradient(#d7dce4 0 0) 0.63em 1.45em / 2.08em 0.16em,
+    linear-gradient(135deg, white 40%, #f5f6f9);
+  background-repeat: no-repeat;
+  clip-path: polygon(
+    0 0,
+    calc(100% - 1.15em) 0,
+    100% 1.15em,
+    100% 100%,
+    0 100%
+  );
+}
+
+.archive-document::after {
+  inset: 0 0 auto auto;
+  width: 1.15em;
+  height: 1.15em;
+  background: linear-gradient(45deg, #dbe0e8, #f9fafb);
+  border-bottom-left-radius: 0.28em;
+  box-shadow: -1px 1px 2px #26375a19;
+  clip-path: polygon(-20% -20%, 120% 120%, -20% 120%);
+}
+
+.archive-format {
+  position: absolute;
+  bottom: 14%;
+  left: -13%;
+  display: grid;
+  place-items: center;
+  min-width: 3.2em;
+  padding: 0.25em 0.4em;
+  border-radius: 0.34em;
+  box-shadow:
+    0 1px 2px #2027351a,
+    inset 0 1px 1px #ffffff35;
+  background: var(--format-ink);
+  color: white;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.025em;
+}
+
+button[data-motion='true'] .archive-icon {
+  transition: transform var(--ui-motion-base) var(--ui-motion-enter-ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button[data-motion='true']:hover .archive-icon {
+    transform: translateY(-1px) rotate(-4deg);
+  }
+}
+
+button[data-motion='true']:active .archive-icon {
+  transform: scale(0.95);
+}

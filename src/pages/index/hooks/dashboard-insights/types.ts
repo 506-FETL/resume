@@ -16,22 +16,18 @@ export interface DashboardFunnel {
   scoredResumeCount: number
 }
 
-export type DashboardActionTone = 'urgent' | 'warning' | 'info' | 'muted'
-
 // 聚合后的单条行动项（首页今日待办数据源）
 export interface DashboardAction {
   id: string
   count: number
   label: string
-  hint?: string
-  tone: DashboardActionTone
+  unit: '份' | '个' | '项'
   to: string
 }
 
 export interface DashboardInsights {
   funnel: DashboardFunnel
   actions: DashboardAction[]
-  hasCloudResume: boolean
   loading: boolean
   jobsLoading: boolean
   atsLoading: boolean
@@ -100,13 +96,13 @@ export interface FunnelStage {
 export interface AtsTrendPoint {
   index: number
   score: number
-  // x 轴刻度短文案（相对时间；同一相对时间的多次检测追加 HH:mm 以区分）
+  // 横轴显示月日，完整时间在提示中展示。
   label: string
   // tooltip 完整时间文案
   fullLabel: string
 }
 
-// 近 7 天单日活跃度
+// 本周一至周日的单日活跃度
 export interface ActivityDay {
   label: string
   date: string

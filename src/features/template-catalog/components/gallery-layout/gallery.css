@@ -1,0 +1,154 @@
+/* 以实际可用区域决定分栏。侧栏收放、短横屏及路由骨架共用同一规则。 */
+.template-layout {
+  container: template-layout / size;
+  max-width: 92rem;
+  padding: 0;
+}
+.template-split {
+  display: grid;
+  min-height: 0;
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+.template-directory {
+  --inset: clamp(1rem, 5cqw, 2rem);
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  container: directory / inline-size;
+}
+.template-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 1.875rem var(--inset) 1.625rem;
+}
+.template-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: 0 var(--inset) 1.5rem;
+  container: templates / inline-size;
+  scroll-padding-block: 0.5rem;
+}
+.template-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1.25rem 0.875rem;
+  padding: 3px 0;
+}
+.template-frame {
+  position: relative;
+  border-radius: 0.6rem;
+  background: color-mix(in oklab, var(--foreground) 4%, var(--background));
+  padding: clamp(0.625rem, 2.6cqw, 1rem);
+}
+.template-sheet {
+  background: white;
+  aspect-ratio: 210/297;
+  box-shadow:
+    0 1px 3px #19181912,
+    0 0 0 1px #0000000a,
+    0 4px 10px -5px #1313112b;
+}
+/* 纸张缩放会创建层叠上下文，让重试按钮仍可在整卡点击层上操作。 */
+.template-sheet:has([data-preview-status='error']) {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.template-proof {
+  display: none;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+}
+@container template-layout (min-width:800px) and (min-height:480px) {
+  .template-split {
+    --catalog-width: 53%;
+    grid-template-columns: var(--catalog-width) minmax(0, 1fr);
+  }
+  .template-directory:only-child {
+    grid-column: 1 / -1;
+  }
+  .template-directory:only-child .template-heading {
+    width: var(--catalog-width);
+  }
+  .template-proof {
+    display: flex;
+    flex-direction: column;
+  }
+}
+@container directory (max-width:530px) {
+  .template-heading {
+    padding-block: 1.25rem 1rem;
+  }
+}
+@container templates (min-width:500px) {
+  .template-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.4rem 1.125rem;
+  }
+}
+@container templates (min-width:706px) {
+  .template-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-height: 530px) {
+  .template-heading {
+    padding-block: 0.625rem;
+    gap: 0.5rem;
+  }
+}
+
+/* 标尺只在纸外，预览图始终按 A4 等比放入余下空间。 */
+.template-desk {
+  position: relative;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  flex: 1;
+  padding: clamp(1.25rem, 2.25cqw, 2rem);
+  background: #f3f3f1;
+  --tick: color-mix(in oklab, var(--foreground) 16%, transparent);
+}
+.dark .template-desk {
+  background: #20201f;
+}
+.template-desk::before,
+.template-desk::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+.template-desk::before {
+  inset: 0 0 auto 18px;
+  height: 10px;
+  background:
+    repeating-linear-gradient(90deg, var(--tick) 0 1px, transparent 1px 50px),
+    repeating-linear-gradient(90deg, var(--tick) 0 1px, transparent 1px 10px)
+      top/100% 5px no-repeat;
+}
+.template-desk::after {
+  inset: 18px auto 0 0;
+  width: 10px;
+  background:
+    repeating-linear-gradient(var(--tick) 0 1px, transparent 1px 50px),
+    repeating-linear-gradient(var(--tick) 0 1px, transparent 1px 10px) left/5px
+      100% no-repeat;
+}
+.template-desk-paper {
+  width: min(100cqw, calc(100cqh * 210 / 297));
+  aspect-ratio: 210/297;
+  box-shadow:
+    0 1px 3px #19181924,
+    0 0 0 1px #0000000a,
+    0 12px 28px -12px #13131133;
+}

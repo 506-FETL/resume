@@ -31,6 +31,7 @@ export default function HistoryResumeSelector({
       emptyLabel='暂无可选简历'
       id='history-resume-selector'
       label='选择简历'
+      triggerClassName='border-transparent bg-transparent hover:bg-muted dark:bg-transparent dark:hover:bg-muted px-2'
       value={value}
       data={data}
       trigger={
@@ -41,9 +42,6 @@ export default function HistoryResumeSelector({
               className='size-4 shrink-0 text-muted-foreground'
             />
             <span className='truncate font-medium'>{selected.displayName}</span>
-            <span className='hidden shrink-0 text-xs text-muted-foreground sm:inline'>
-              {RESUME_TYPE_LABEL_MAP[selected.type]}
-            </span>
           </>
         ) : value ? (
           unavailable ? (

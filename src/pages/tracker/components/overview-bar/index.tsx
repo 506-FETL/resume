@@ -1,4 +1,3 @@
-import { BellRing, CheckCheck, Send, Users } from 'lucide-react'
 import { memo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -10,11 +9,16 @@ function OverviewBar() {
   const isMobile = useIsMobile()
   const { stats, busy, error, showArchived } = useTrackerOverview()
 
-  const { filterStatus, metricFilter, setMetricFilter } = useTrackerStore(
+  const { board, selected, onSelect, filterStatus } = useTrackerStore(
     useShallow((state) => ({
+      board: state.viewMode === 'board',
+      selected:
+        state.viewMode === 'board'
+          ? (state.boardTarget?.metric ?? null)
+          : state.metricFilter,
+      onSelect:
+        state.viewMode === 'board' ? state.locateBoard : state.setMetricFilter,
       filterStatus: state.filterStatus,
-      metricFilter: state.metricFilter,
-      setMetricFilter: state.setMetricFilter,
     })),
   )
 
@@ -28,24 +32,18 @@ function OverviewBar() {
       label: '已投递',
       value: stats.applied,
       description: `${scopeDescription}，已投递或进入后续流程，不含已录用和已结束`,
-      icon: Send,
-      iconClassName: 'text-blue-600 dark:text-blue-400',
     },
     {
       key: 'interview',
       label: '面试中',
       value: stats.interview,
       description: `${scopeDescription}，当前处于面试阶段`,
-      icon: Users,
-      iconClassName: 'text-violet-600 dark:text-violet-400',
     },
     {
       key: 'offer',
       label: '已录用',
       value: stats.offer,
       description: `${scopeDescription}，当前已录用`,
-      icon: CheckCheck,
-      iconClassName: 'text-emerald-600 dark:text-emerald-400',
     },
     {
       key: 'pending',
@@ -53,8 +51,6 @@ function OverviewBar() {
       value: stats.pending,
       description:
         '当前搜索范围内已到期或多日未更新的职位，不含已结束、已录用和已归档',
-      icon: BellRing,
-      iconClassName: 'text-amber-600 dark:text-amber-400',
       accent: true,
     },
   ] as const
@@ -64,9 +60,9 @@ function OverviewBar() {
   return (
     <div
       role='group'
-      aria-label='快捷筛选职位'
+      aria-label={board ? '快捷定位职位' : '快捷筛选职位'}
       aria-busy={busy}
-      className='flex min-w-0 flex-wrap items-center gap-1'
+      className='flex min-w-0 items-center gap-4 @min-[800px]/tracker:gap-6'
     >
       <MetricCard
         metricKey={null}
@@ -75,8 +71,9 @@ function OverviewBar() {
         value={stats.total}
         loading={busy}
         error={error}
-        active={metricFilter === null && filterStatus === null}
-        onClick={setMetricFilter}
+        active={selected === null && filterStatus === null}
+        board={board}
+        onClick={onSelect}
       />
       {metrics.map(({ key, ...metric }) => (
         <MetricCard
@@ -85,8 +82,9 @@ function OverviewBar() {
           {...metric}
           loading={busy}
           error={error}
-          active={metricFilter === key}
-          onClick={setMetricFilter}
+          active={selected === key}
+          board={board}
+          onClick={onSelect}
         />
       ))}
     </div>

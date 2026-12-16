@@ -56,6 +56,7 @@ export default function VersionPdfExportButton({
     <>
       <HistoryActionButton
         variant='outline'
+        title='导出 PDF'
         label={pending ? '准备中…' : '导出 PDF'}
         compact
         aria-busy={pending}

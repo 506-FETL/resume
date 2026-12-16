@@ -1,42 +1,31 @@
 import { ShareOverviewSkeleton } from '@/components/page-skeletons/share'
+import { cn } from '@/lib/utils'
 import useShareStore from '@/store/share'
 
 export default function Overview() {
   const overview = useShareStore((state) => state.overview)
   const loading = useShareStore((state) => state.statsLoading)
-
-  const metrics = [
-    { label: '个分享', value: overview?.total },
-    { label: '个有效', value: overview?.active },
-    { label: '次访问', value: overview?.views },
-  ]
+  const error = useShareStore((state) => state.statsError)
 
   if (loading && !overview) return <ShareOverviewSkeleton />
 
+  const stats = error ? null : overview
+  const single = stats?.total === 1
+
   return (
-    <dl
-      className='flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-xs text-muted-foreground sm:text-sm'
+    <div
       aria-label='分享概览'
+      role='group'
+      className={cn(
+        'flex flex-wrap items-baseline gap-x-2 text-[13px] text-muted-foreground tabular-nums @max-[540px]/workspace:order-last @max-[540px]/workspace:w-full',
+        single && 'sr-only',
+      )}
     >
-      {metrics.map(({ label, value }, index) => (
-        <div key={label} className='flex items-center gap-1'>
-          {index > 0 && (
-            <span aria-hidden className='mr-1 text-border'>
-              ·
-            </span>
-          )}
-          <dt className='sr-only'>
-            {index === 2 ? '累计访问次数，包含重复访问' : label.slice(1)}
-          </dt>
-          <dd className='inline-flex items-center gap-1'>
-            {index === 2 && <span>累计</span>}
-            <span className='font-medium text-foreground tabular-nums'>
-              {value?.toLocaleString() ?? '—'}
-            </span>
-            <span>{label}</span>
-          </dd>
-        </div>
-      ))}
-    </dl>
+      <span>{stats?.total.toLocaleString() ?? '—'} 个链接</span>
+      <span aria-hidden>·</span>
+      <span>{stats?.active.toLocaleString() ?? '—'} 个有效</span>
+      <span aria-hidden>·</span>
+      <span>共 {stats?.views.toLocaleString() ?? '—'} 次访问</span>
+    </div>
   )
 }

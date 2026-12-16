@@ -1,0 +1,307 @@
+.history-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-width: 0;
+}
+.history-stamp {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.history-stamp strong {
+  font-weight: 600;
+  color: var(--foreground);
+}
+.history-stamp svg {
+  width: 14px;
+  height: 14px;
+}
+.history-stamp span:not(:last-child):after {
+  content: '·';
+  margin-left: 8px;
+}
+.history-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 14px;
+}
+.history-name button {
+  margin-top: 3px;
+}
+.history-name[data-long] {
+  align-items: flex-start;
+}
+.history-name[data-long] h2 {
+  font-size: clamp(1.35rem, 7.6cqw, 2rem);
+  line-height: 1.38;
+}
+.history-name h2,
+.history-current-name h2 {
+  font-size: clamp(1.875rem, 10.8cqw, 2.9rem);
+  font-weight: 620;
+  line-height: 1.23;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+.history-current-name {
+  position: relative;
+  margin-top: 2px;
+  isolation: isolate;
+  margin-bottom: 18px;
+}
+.history-current-name h2 {
+  font-size: clamp(2.25rem, 14.5cqw, 4rem);
+}
+.history-current-name svg {
+  position: absolute;
+  left: 0;
+  bottom: -3px;
+  width: 102%;
+  z-index: -1;
+  color: var(--color-amber-400);
+}
+.history-current-name path {
+  stroke-dasharray: 1;
+  animation: history-underline var(--history-slow) var(--history-ease) both;
+}
+
+.history-description {
+  font-size: 14px;
+  margin-top: 14px;
+  max-width: 25em;
+  line-height: 1.8;
+  color: color-mix(in oklab, var(--foreground) 75%, var(--background));
+  overflow-wrap: anywhere;
+}
+.history-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  padding-top: clamp(1.125rem, 5cqh, 2rem);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.history-actions button {
+  height: 36px;
+}
+.history-export {
+  position: absolute;
+  right: 14px;
+  top: 54px;
+  z-index: 2;
+}
+.history-export button {
+  background: var(--background);
+  box-shadow: 0 1px 3px #0001;
+}
+.history-export button:hover,
+.history-open:hover .history-expand {
+  background: var(--muted);
+}
+.history-open:focus-visible {
+  box-shadow: none;
+}
+.history-open:focus-visible .history-expand {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.history-stage[data-direction] {
+  --turn: 1;
+}
+.history-stage[data-direction='left'] {
+  --turn: -1;
+}
+.history-stage[data-direction] .history-caption {
+  animation: history-caption-in var(--history-base) var(--history-ease);
+}
+.history-paper-face {
+  aspect-ratio: 210 / 297;
+  min-height: min-content;
+}
+.history-paper:has(.history-departing) .history-paper-face {
+  transform-origin: top center;
+  animation: history-draw var(--history-slow) var(--history-ease);
+}
+.history-paper-render {
+  animation: history-content-in var(--history-fast) var(--history-ease);
+}
+.history-departing {
+  position: absolute;
+  inset: 0 0 auto;
+  max-height: 100cqh;
+  overflow: hidden;
+  background: #f7f6f3;
+  border-radius: 6px;
+  box-shadow:
+    0 10px 32px #0002,
+    0 1px 3px #0001;
+  pointer-events: none;
+  transform-origin: top center;
+  animation: history-tuck var(--history-slow) var(--history-ease) both;
+}
+/* 旧稿正文先退，留住纸边和阴影，避免两版文字叠在一起。 */
+.history-departing > div {
+  opacity: var(--history-ink);
+  animation: history-ink-out var(--history-slow) ease-in-out both;
+}
+.history-timeline {
+  animation: history-shelf var(--history-base) var(--history-ease);
+}
+@keyframes history-shelf {
+  from {
+    opacity: 0.35;
+    transform: translateY(8px);
+  }
+}
+@keyframes history-underline {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes history-caption-in {
+  from {
+    opacity: 0.3;
+    transform: translateX(calc(var(--turn) * 9px));
+  }
+}
+@keyframes history-content-in {
+  from {
+    opacity: 0.55;
+  }
+}
+@keyframes history-align {
+  from {
+    translate: 0 var(--history-offset, 0px);
+  }
+}
+@keyframes history-draw {
+  0%,
+  25% {
+    opacity: 0;
+    transform: translate(calc(var(--turn) * 5.5%), -3px)
+      rotate(calc(var(--turn) * 2deg)) scale(0.985);
+  }
+  75% {
+    opacity: 1;
+  }
+}
+@keyframes history-ink-out {
+  25%,
+  to {
+    opacity: 0;
+  }
+}
+@keyframes history-tuck {
+  45% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(calc(var(--turn) * -7.5%), -4px)
+      rotate(calc(var(--turn) * -3deg)) scale(0.99);
+  }
+}
+@container story (max-width:327px) {
+  .history-actions {
+    gap: 5px;
+  }
+  .history-actions button {
+    font-size: 13px;
+    padding-inline: 10px;
+  }
+}
+@container story (max-width:281px) {
+  .history-actions button {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .history-actions button:nth-child(2) svg {
+    display: none;
+  }
+  .history-actions button:nth-child(3) {
+    width: 32px;
+  }
+}
+@container workspace (max-width:700px) {
+  .history-stage:has(.history-departing) :is(.history-story, .history-paper) {
+    animation: history-align var(--history-slow) var(--history-ease);
+  }
+  .history-caption {
+    min-width: 0;
+  }
+  .history-name {
+    margin-top: 7px;
+    gap: 5px;
+  }
+  .history-name h2,
+  .history-name[data-long] h2 {
+    font-size: clamp(1.25rem, 6.8cqw, 1.65rem);
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+  .history-name button {
+    margin-top: 0;
+  }
+  .history-stamp {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .history-description {
+    margin-top: 8px;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .history-current-name {
+    margin-bottom: 12px;
+  }
+  .history-current-name h2 {
+    font-size: 2.125rem;
+  }
+  .history-actions {
+    padding-top: clamp(10px, 3cqh, 16px);
+    width: 100%;
+  }
+  .history-export {
+    top: auto;
+    bottom: 12px;
+    right: 52px;
+  }
+  .history-export button {
+    width: 32px;
+    height: 32px;
+  }
+
+  @container history-view (max-height: 355px) {
+    .history-name {
+      margin-top: 2px;
+    }
+    .history-stamp {
+      font-size: 11px;
+    }
+    .history-description {
+      margin-top: 4px;
+    }
+    .history-bookmarks {
+      margin-top: 6px;
+      font-size: 12px;
+    }
+  }
+}

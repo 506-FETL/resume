@@ -1,14 +1,17 @@
-import { Save } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { BookmarkPlus, Check } from 'lucide-react'
+import { useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import useHistoryStore from '../../store'
+import { getCurrentSyncState } from '../../utils'
 import SaveVersionDialog from '../save-version-dialog'
 
-export default function HistoryHeaderActions({
+export function SaveHistoryButton({
   activeResumeId,
 }: {
   activeResumeId: string | null
 }) {
+  const setOpen = useHistoryStore((state) => state.setSaveDialogOpen)
+
   const canSave = useHistoryStore((state) =>
     Boolean(
       state.currentResume &&
@@ -29,27 +32,54 @@ export default function HistoryHeaderActions({
       state.versionTotal === 0,
   )
 
-  const [saveDialogOpen, setSaveDialogOpen] = useState(false)
+  return (
+    <Button
+      className='shrink-0'
+      disabled={!canSave}
+      onClick={() => setOpen(true)}
+    >
+      <BookmarkPlus data-icon='inline-start' />
+      {firstVersion ? '保存首个版本' : '保存当前版本'}
+    </Button>
+  )
+}
 
-  useEffect(() => {
-    setSaveDialogOpen(false)
-  }, [activeResumeId])
+export default function HistoryHeaderActions({
+  activeResumeId,
+}: {
+  activeResumeId: string
+}) {
+  const open = useHistoryStore((s) => s.saveDialogOpen)
+  const setOpen = useHistoryStore((s) => s.setSaveDialogOpen)
+
+  const syncedVersion = useHistoryStore((s) =>
+    s.resumeId === activeResumeId &&
+    s.versionSummaryReady &&
+    getCurrentSyncState(s.currentResume, s.latestVersion).synced
+      ? s.latestVersion?.version_no
+      : null,
+  )
+
+  const hasSaved = useHistoryStore(
+    (s) => s.resumeId === activeResumeId && Boolean(s.versionTotal),
+  )
+
+  useEffect(() => () => setOpen(false), [activeResumeId, setOpen])
 
   return (
     <>
-      <Button
-        className='shrink-0'
-        disabled={!canSave}
-        onClick={() => setSaveDialogOpen(true)}
-      >
-        <Save data-icon='inline-start' />
-        {firstVersion ? '保存首个版本' : '保存当前版本'}
-      </Button>
-
-      <SaveVersionDialog
-        open={saveDialogOpen}
-        onOpenChange={setSaveDialogOpen}
-      />
+      {syncedVersion ? (
+        <div
+          role='status'
+          className='flex items-center gap-1.5 text-xs text-muted-foreground'
+        >
+          <Check className='size-4' />
+          已保存至 V{syncedVersion}
+        </div>
+      ) : (
+        hasSaved && <SaveHistoryButton activeResumeId={activeResumeId} />
+      )}
+      <SaveVersionDialog open={open} onOpenChange={setOpen} />
     </>
   )
 }

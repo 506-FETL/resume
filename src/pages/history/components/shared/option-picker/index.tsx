@@ -107,7 +107,7 @@ export default function HistoryOptionPicker<Row>({
         ref={contentRef}
         {...surfaceProps}
         align='start'
-        className={`${surfaceProps.className} history-popup-motion scrollbar-thin-subtle max-h-80 w-(--radix-dropdown-menu-trigger-width) overflow-y-auto`}
+        className={`${surfaceProps.className} history-popup-motion scrollbar-thin-subtle max-h-80 w-(--radix-dropdown-menu-trigger-width) min-w-[min(18rem,calc(100vw-2rem))] overflow-y-auto`}
       >
         <OptionRows
           items={data.items}

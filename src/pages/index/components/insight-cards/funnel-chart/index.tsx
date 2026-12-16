@@ -4,20 +4,16 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from '@/components/ui/chart'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { DURATION } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import type { FunnelStage } from '../../../insights'
 import { CHART_HEIGHT, CHART_MARGIN } from '../const'
 
 const funnelConfig = {
-  count: { label: '岗位数', color: 'var(--chart-1)' },
+  count: { label: '岗位数', color: 'var(--foreground)' },
 } satisfies ChartConfig
 
 export default function FunnelChart({ funnel }: { funnel: FunnelStage[] }) {
-  const reduceMotion = useReducedMotion()
-
   return (
     <ChartContainer
       config={funnelConfig}
@@ -44,11 +40,9 @@ export default function FunnelChart({ funnel }: { funnel: FunnelStage[] }) {
         />
         <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
         <Bar
-          isAnimationActive={!reduceMotion}
-          animationDuration={DURATION.slow * 1000}
-          animationEasing='ease-out'
+          isAnimationActive={false}
           dataKey='count'
-          fill='var(--chart-1)'
+          fill='var(--foreground)'
           radius={[4, 4, 0, 0]}
           maxBarSize={44}
         />

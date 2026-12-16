@@ -23,7 +23,6 @@ export function useDefaultBase(
   const versions = useHistoryStore((state) => state.versions)
   const total = useHistoryStore((state) => state.versionTotal)
   const resumeId = useHistoryStore((state) => state.resumeId)
-  const hasCurrent = useHistoryStore((state) => Boolean(state.currentResume))
   const owner = useUserStore((state) => state.currentUser?.id)
   const [remote, setRemote] = useState<VersionOption | null>()
   const [error, setError] = useState(false)
@@ -34,9 +33,15 @@ export function useDefaultBase(
 
   const complete = versions.length === total
 
-  const fallback: ComparisonChoice | undefined = hasCurrent
-    ? 'current'
-    : versions.find((row) => row.id !== selected.id)
+  // 从最早的存档发起版本间对比时，找离它最近的后一版。
+  const newer = versions.reduce<VersionOption | undefined>(
+    (best, row) =>
+      row.version_no > selected.version_no &&
+      (!best || row.version_no < best.version_no)
+        ? row
+        : best,
+    undefined,
+  )
 
   const nearest = complete
     ? versions.reduce<VersionOption | undefined>(
@@ -52,7 +57,7 @@ export function useDefaultBase(
   const known =
     previous ??
     nearest ??
-    (complete || selected.version_no === 1 ? fallback : undefined)
+    (complete || selected.version_no === 1 ? newer : undefined)
 
   useEffect(() => {
     if (!open || known || remote !== undefined || error || !resumeId || !owner)
@@ -60,29 +65,46 @@ export function useDefaultBase(
 
     let active = true
 
-    supabase
-      .from('resume_config_versions')
-      .select('id,version_no,created_at')
-      .eq('user_id', owner)
-      .eq('resume_id', resumeId)
-      .eq('status', 'frozen')
-      .lt('version_no', selected.version_no)
-      .order('version_no', { ascending: false })
-      .limit(1)
-      .maybeSingle<VersionOption>()
-      .then(({ data, error }) => {
-        if (!active) return
-        if (error) setError(true)
-        else setRemote(data)
-      })
+    const candidates = () =>
+      supabase
+        .from('resume_config_versions')
+        .select('id,version_no,created_at')
+        .eq('user_id', owner)
+        .eq('resume_id', resumeId)
+        .eq('status', 'frozen')
+
+    async function findNeighbor() {
+      if (selected.version_no > 1) {
+        const earlier = await candidates()
+          .lt('version_no', selected.version_no)
+          .order('version_no', { ascending: false })
+          .limit(1)
+          .maybeSingle<VersionOption>()
+
+        if (earlier.error || earlier.data || !active) return earlier
+      }
+      if (newer) return { data: newer, error: null }
+
+      return candidates()
+        .gt('version_no', selected.version_no)
+        .order('version_no', { ascending: true })
+        .limit(1)
+        .maybeSingle<VersionOption>()
+    }
+
+    findNeighbor().then(({ data, error }) => {
+      if (!active) return
+      if (error || !data) setError(true)
+      else setRemote(data)
+    })
 
     return () => {
       active = false
     }
-  }, [open, known, remote, error, resumeId, owner, selected.version_no])
+  }, [open, known, remote, error, resumeId, owner, selected.version_no, newer])
 
   return {
-    choice: known ?? (remote === null ? fallback : remote),
+    choice: known ?? remote ?? undefined,
     error,
     retry: () => setError(false),
   }

@@ -1,21 +1,7 @@
-import { createDeferredComponent } from '@/components/deferred-content'
-import { DashboardChartSkeleton } from '@/components/page-skeletons/dashboard'
+import { Skeleton } from '@/components/ui/skeleton'
 import { AnimatedContent } from '@/components/motion/animated-content'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { Activity, ArrowRight, CalendarDays } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
 import type { ActivityDay, DashboardResources } from '../../../insights'
-import { CardHead } from '../card-head/index'
-import { ChartEmpty } from '../chart-empty/index'
-import { ChartViewport } from '../chart-viewport'
-
-const ActivityChart = createDeferredComponent(
-  () => import('../activity-chart'),
-  '本周活跃度',
-  <DashboardChartSkeleton />,
-  { wrapFallback: false },
-)
+import ActivityChart from '../activity-chart'
 
 export function ActivityCard({
   activity,
@@ -28,66 +14,58 @@ export function ActivityCard({
   edits: DashboardResources['weeklyEdits']
   jobs: DashboardResources['jobs']
 }) {
-  const navigate = useNavigate()
-  const total = activity.reduce((sum, day) => sum + day.total, 0)
-  const hasData = total > 0
+  const totalEdits = activity.reduce((sum, day) => sum + (day.edits ?? 0), 0)
 
-  const missing = [
-    !edits.hasLoaded && (edits.error ? '编辑数据暂不可用' : '编辑数据加载中'),
-    !jobs.hasLoaded && (jobs.error ? '投递数据暂不可用' : '投递数据加载中'),
-  ]
-    .filter(Boolean)
-    .join('，')
+  const totalApplies = activity.reduce(
+    (sum, day) => sum + (day.applies ?? 0),
+    0,
+  )
+
+  const loaded = edits.hasLoaded || jobs.hasLoaded
 
   return (
-    <Card className='flex min-w-0 flex-col gap-0 rounded-none border-0 border-t bg-transparent py-5 shadow-none ring-0'>
-      <CardHead
-        icon={<Activity className='size-4' />}
-        title='本周活跃度'
-        description={missing || '本周的编辑与投递'}
-      />
-      <CardContent className='min-w-0 flex-1 px-0 pt-0'>
-        <AnimatedContent
-          animationKey={
-            hasData
-              ? 'ready'
-              : loading
-                ? 'loading'
-                : missing
-                  ? 'error'
-                  : 'empty'
-          }
-        >
-          {hasData ? (
-            <ChartViewport>
-              <ActivityChart activity={activity} />
-            </ChartViewport>
-          ) : loading ? (
-            <DashboardChartSkeleton />
-          ) : missing ? (
-            <ChartEmpty
-              icon={<CalendarDays className='size-4' aria-hidden />}
-              title='本周活动数据不完整'
-              description='请重试未能加载的数据。'
+    <section
+      aria-label='本周活跃度'
+      className='mt-auto flex max-h-36 min-w-0 grow flex-col'
+    >
+      <div className='mb-2 flex flex-wrap items-center justify-between gap-2'>
+        <h2 className='text-base font-semibold'>本周活跃度</h2>
+        <span className='flex gap-3 text-xs text-muted-foreground tabular-nums'>
+          <span className='flex items-center gap-1.5'>
+            <span
+              aria-hidden
+              className='h-1.5 w-2.5 rounded-[2px] bg-foreground'
             />
-          ) : (
-            <ChartEmpty
-              icon={<CalendarDays className='size-4' aria-hidden />}
-              title='本周暂无活动'
-              description='编辑简历或记录投递后，在这里查看。'
-            >
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => navigate('/resume')}
-              >
-                管理简历
-                <ArrowRight aria-hidden />
-              </Button>
-            </ChartEmpty>
-          )}
-        </AnimatedContent>
-      </CardContent>
-    </Card>
+            {edits.hasLoaded
+              ? `编辑 ${totalEdits} 次`
+              : edits.error
+                ? '编辑数据不可用'
+                : '编辑加载中'}
+          </span>
+          <span className='flex items-center gap-1.5'>
+            <span
+              aria-hidden
+              className='h-1.5 w-2.5 rounded-[2px] bg-muted-foreground'
+            />
+            {jobs.hasLoaded
+              ? `投递 ${totalApplies} 次`
+              : jobs.error
+                ? '投递数据不可用'
+                : '投递加载中'}
+          </span>
+        </span>
+      </div>
+      <AnimatedContent
+        mode='popLayout'
+        className='flex grow flex-col'
+        animationKey={loaded ? 'chart' : loading ? 'loading' : 'failed'}
+      >
+        {loaded ? (
+          <ActivityChart activity={activity} />
+        ) : loading ? (
+          <Skeleton className='h-24 w-full' />
+        ) : null}
+      </AnimatedContent>
+    </section>
   )
 }

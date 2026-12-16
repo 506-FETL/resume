@@ -51,11 +51,11 @@ export function TrackerSearch({ isMobile }: { isMobile: boolean }) {
         type='search'
         aria-label='搜索职位'
         value={draft}
-        placeholder='搜索职位…'
+        placeholder='搜索职位或公司'
         className={cn(
-          'pl-9 pr-9 shadow-none [&::-webkit-search-cancel-button]:appearance-none',
+          'pl-9 pr-9 placeholder-shown:pr-2 shadow-none [&::-webkit-search-cancel-button]:appearance-none',
           isMobile
-            ? 'h-11 rounded-xl border-transparent bg-muted/50 dark:bg-muted/50'
+            ? 'h-10 rounded-lg bg-muted/30 dark:bg-muted/50'
             : 'rounded-lg',
         )}
         onChange={(event) => setDraft(event.target.value)}

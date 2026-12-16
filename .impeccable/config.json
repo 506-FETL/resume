@@ -66,6 +66,43 @@
         "files": ["src/styles/resume-fonts.css"],
         "createdAt": "2026-11-18T06:37:21.590Z",
         "reason": "Agent: existing resume font declarations moved unchanged from src/index.css; supported font option in src/lib/schema/resume/config/font.ts; no brand typography change"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          ".superpowers/brainstorm/99737-1797345966/content/folio.html",
+          ".superpowers/brainstorm/99737-1797345966/content/paper-desk.html",
+          ".superpowers/brainstorm/99737-1797345966/content/workspace-desk.html",
+          ".superpowers/brainstorm/99737-1797345966/content/workspace-ink.html",
+          ".superpowers/brainstorm/99737-1797345966/content/workspace.html"
+        ],
+        "createdAt": "2026-12-15T15:34:54.482Z",
+        "reason": "Agent: 本次概念稿的插画允许贴边，文字列桌面至少内缩 24px，手机内缩 20px。"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          ".superpowers/brainstorm/99737-1797345966/content/folio.html",
+          ".superpowers/brainstorm/99737-1797345966/content/paper-desk.html",
+          ".superpowers/brainstorm/99737-1797345966/content/workspace-desk.html",
+          ".superpowers/brainstorm/99737-1797345966/content/workspace-ink.html",
+          ".superpowers/brainstorm/99737-1797345966/content/workspace.html"
+        ],
+        "createdAt": "2026-12-15T15:34:54.605Z",
+        "reason": "Agent: 本次概念稿的两张叠纸是 aria-hidden 插画中的图层，不是嵌套操作卡片。"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          ".superpowers/brainstorm/99737-1797345966/content/documents.html",
+          ".superpowers/brainstorm/99737-1797345966/content/print.html",
+          ".superpowers/brainstorm/99737-1797345966/content/today.html"
+        ],
+        "createdAt": "2026-12-15T15:34:54.698Z",
+        "reason": "Agent: 这三份草稿的纸页使用 7% 和 6% 内边距，分隔线前保留 4% 至 7% 间距，窄屏取消分隔线。"
       }
     ]
   }

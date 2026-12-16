@@ -1,5 +1,4 @@
 import { useMemo } from 'react'
-import { jobContextUrl } from '@/lib/job-context-url'
 import type { DashboardAction } from './types'
 import type { DashboardInsights } from './types'
 import type { DashboardResources } from './types'
@@ -29,25 +28,12 @@ export function useDashboardInsights(
 
     const actions: DashboardAction[] = []
 
-    if (jobs.firstPendingId && jobs.pending > 0) {
-      actions.push({
-        id: 'pending',
-        count: jobs.pending,
-        label: '个岗位待跟进',
-        hint: '有岗位到期或长时间未推进',
-        tone: 'urgent',
-        to: jobContextUrl('/tracker', jobs.firstPendingId, {
-          tab: 'follow-up',
-        }),
-      })
-    }
     if (ats.atsTodoTotal > 0) {
       actions.push({
         id: 'ats-todo',
         count: ats.atsTodoTotal,
-        label: '项简历优化待完成',
-        hint: 'ATS 检测给出的改进建议',
-        tone: 'warning',
+        label: '简历优化建议',
+        unit: '项',
         to: '/optimize',
       })
     }
@@ -55,8 +41,8 @@ export function useDashboardInsights(
       actions.push({
         id: 'to-apply',
         count: savedToApply,
-        label: '个收藏岗位待投递',
-        tone: 'info',
+        label: '待投递的收藏岗位',
+        unit: '个',
         to: '/tracker',
       })
     }
@@ -64,8 +50,8 @@ export function useDashboardInsights(
       actions.push({
         id: 'no-ats',
         count: resumesWithoutAts,
-        label: '份简历还没做 ATS 检测',
-        tone: 'muted',
+        label: '待检测的简历',
+        unit: '份',
         to: '/optimize',
       })
     }
@@ -80,7 +66,6 @@ export function useDashboardInsights(
         scoredResumeCount: ats.scoredResumeCount,
       },
       actions,
-      hasCloudResume,
       loading:
         (!jobsReady && jobsLoading) ||
         (!atsReady && atsLoading) ||

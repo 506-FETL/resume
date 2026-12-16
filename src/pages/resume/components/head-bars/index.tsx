@@ -1,43 +1,32 @@
 import type { MouseEventHandler } from 'react'
-import { Cloud, CloudUpload, GitBranch, HardDrive, Plus } from 'lucide-react'
-import { PageHeader } from '@/components/layout/page-layout'
+import { Link } from 'react-router-dom'
+import { CloudUpload, GitBranch, LayoutTemplate, Plus } from 'lucide-react'
+import { PageTitle } from '@/components/layout/page-layout'
 import AnimatedContent from '@/components/motion/animated-content'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import useResumeListStore from '@/store/resume-library'
 import useJdVariantStore from '@/store/jd-variant'
-import { RESUME_BADGE_COLORS } from '@/features/resume-preview/badge'
 
-function HeadBars({
+export default function HeadBars({
   authPending,
   onCreate,
-  counts,
-  isOnline,
+  pending,
+  showTemplates,
   offlineCount,
   emptyLibrary,
 }: {
   authPending: boolean
   onCreate: MouseEventHandler<HTMLButtonElement>
-  counts: {
-    all: number
-    cloud: number
-    local: number
-    variant: number
-    pending: number
-  } | null
-  isOnline: boolean
+  pending: number
+  showTemplates: boolean
   offlineCount: number
   emptyLibrary: boolean
 }) {
   const libraryCountsError = useResumeListStore((s) => s.libraryCountsError)
   const libraryCountsLoading = useResumeListStore((s) => s.libraryCountsLoading)
   const loadLibraryCounts = useResumeListStore((s) => s.loadLibraryCounts)
-
   const setShowSyncDialog = useResumeListStore((s) => s.setShowSyncDialog)
   const setDerivedJobsOpen = useResumeListStore((s) => s.setDerivedJobsOpen)
-  const hasOfflineResumesToSync = isOnline && offlineCount > 0
 
   const running = useJdVariantStore((s) =>
     Object.values(s.tasks).some(
@@ -45,122 +34,70 @@ function HeadBars({
     ),
   )
 
-  const hasPendingTasks =
-    !authPending && ((counts?.pending ?? 0) > 0 || running)
-
-  if (
-    emptyLibrary &&
-    !hasPendingTasks &&
-    !hasOfflineResumesToSync &&
-    !libraryCountsError
-  )
-    return <PageHeader title='我的简历' />
-
-  const resumeTags = [
-    { tone: 'cloud', label: '云端', icon: Cloud },
-    { tone: 'local', label: '本地', icon: HardDrive },
-    { tone: 'variant', label: '岗位版本', icon: GitBranch },
-  ] as const
-
   return (
-    <div className='[@media(max-height:500px)]:[&_header_p]:text-xs'>
-      <PageHeader
-        layout='compact'
-        title='我的简历'
-        description={
-          <span
-            className='inline-block min-w-[4em] whitespace-nowrap tabular-nums'
-            aria-label={counts ? `${counts.all} 份简历` : '简历数量暂不可用'}
+    <div>
+      <header className='flex flex-wrap items-center gap-x-1.5 gap-y-2 max-[360px]:gap-x-0.5 sm:gap-x-2'>
+        <PageTitle className='mr-auto max-[360px]:text-[22px]'>
+          我的简历
+        </PageTitle>
+        {!authPending && (pending > 0 || running) && (
+          <Button
+            variant='ghost'
+            onClick={() => setDerivedJobsOpen(true)}
+            className='max-lg:size-9 max-[360px]:size-8!'
+            title='岗位版本任务'
+            aria-label='岗位版本任务'
           >
-            {counts?.all ?? '—'} 份
-          </span>
-        }
-        actions={
-          !emptyLibrary && (
-            <Button disabled={authPending} onClick={onCreate}>
-              <Plus />
-              创建简历
-            </Button>
-          )
-        }
-      >
-        <div className='flex flex-wrap items-center gap-2'>
-          {authPending ? (
-            <Skeleton className='h-5 w-48 max-w-full' />
-          ) : (
-            <div>
-              <div className='flex flex-wrap items-center gap-1.5'>
-                {isOnline ? (
-                  resumeTags.map(({ tone, label, icon: Icon }) => (
-                    <Badge
-                      key={tone}
-                      variant='outline'
-                      className={cn(
-                        RESUME_BADGE_COLORS[tone],
-                        '[@media(max-height:500px)]:px-1',
-                      )}
-                      aria-label={`${label}简历 ${counts?.[tone] ?? '未知'} 份`}
-                    >
-                      <Icon
-                        aria-hidden
-                        className='[@media(max-height:500px)]:hidden'
-                      />
-                      {label}
-                      <span className='min-w-[2ch] text-center tabular-nums'>
-                        {counts?.[tone] ?? '—'}
-                      </span>
-                    </Badge>
-                  ))
-                ) : (
-                  <Badge variant='outline'>
-                    <HardDrive aria-hidden />
-                    本地
-                  </Badge>
-                )}
-              </div>
-            </div>
-          )}
-          {hasPendingTasks && (
-            <Button
-              onClick={() => setDerivedJobsOpen(true)}
-              variant='ghost'
-              size='sm'
-              className='w-auto [@media(max-height:500px)]:size-9 [@media(max-height:500px)]:p-0'
-              aria-label='岗位版本任务'
-            >
-              <GitBranch data-icon='inline-start' />
-              <span className='[@media(max-height:500px)]:sr-only'>
-                岗位版本任务
-              </span>
-            </Button>
-          )}
-          {hasOfflineResumesToSync && (
-            <Button
-              onClick={() => setShowSyncDialog(true)}
-              variant='outline'
-              size='sm'
-              className='w-auto [@media(max-height:500px)]:size-9 [@media(max-height:500px)]:p-0'
-              aria-label={`同步本地简历 (${offlineCount})`}
-              disabled={!hasOfflineResumesToSync}
-            >
-              <CloudUpload data-icon='inline-start' />
-              <span className='[@media(max-height:500px)]:sr-only'>
-                同步本地简历 ({offlineCount})
-              </span>
-            </Button>
-          )}
-        </div>
-      </PageHeader>
+            <GitBranch />
+            <span className='max-lg:sr-only'>岗位版本任务</span>
+          </Button>
+        )}
+        {offlineCount > 0 && (
+          <Button
+            variant='ghost'
+            className='text-muted-foreground max-lg:size-9 max-[360px]:size-8! sm:text-[13px]'
+            onClick={() => setShowSyncDialog(true)}
+            title={`同步本地简历 (${offlineCount})`}
+          >
+            <CloudUpload />
+            <span className='max-lg:sr-only'>
+              同步本地简历 ({offlineCount})
+            </span>
+          </Button>
+        )}
+        {showTemplates && (
+          <Button
+            asChild
+            variant='outline'
+            className='max-sm:size-9 max-[360px]:size-8! sm:px-3'
+          >
+            <Link to='/template' aria-label='浏览简历模板' title='浏览简历模板'>
+              <LayoutTemplate />
+              <span className='max-sm:sr-only'>浏览模板</span>
+            </Link>
+          </Button>
+        )}
+        {!emptyLibrary && (
+          <Button
+            disabled={authPending}
+            onClick={onCreate}
+            className='max-[360px]:px-1.5 sm:px-4'
+          >
+            <Plus />
+            创建简历
+          </Button>
+        )}
+      </header>
       <AnimatedContent animationKey={libraryCountsError ? 'error' : 'ready'}>
         {libraryCountsError && (
           <div
             role='alert'
             className='mt-2 flex items-center gap-2 text-xs text-muted-foreground'
           >
-            <span>简历数量读取失败，列表仍可继续加载。</span>
+            <span>简历数量读取失败，仍可浏览简历。</span>
             <Button
-              size='sm'
               variant='outline'
+              size='sm'
               disabled={libraryCountsLoading}
               onClick={() => loadLibraryCounts()}
             >
@@ -172,5 +109,3 @@ function HeadBars({
     </div>
   )
 }
-
-export default HeadBars

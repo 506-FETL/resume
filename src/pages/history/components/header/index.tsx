@@ -24,19 +24,19 @@ export default function HistoryHeader({
         duration: reduceMotion ? 0 : DURATION.base,
         ease: EASE.out,
       }}
-      className='grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 @min-[760px]/workspace:grid-cols-[auto_minmax(0,1fr)_auto] [@media(max-height:500px)]:gap-2'
+      className='history-heading'
     >
       <div className='min-w-0 self-start'>
         <HistoryHeaderSummary />
       </div>
       {activeResumeId && (
-        <div className='col-start-2 row-start-1 @min-[760px]/workspace:col-start-3'>
+        <div className='history-save'>
           <HistoryHeaderActions activeResumeId={activeResumeId} />
         </div>
       )}
 
       {(activeResumeId || hasOptions) && (
-        <div className='col-span-2 min-w-0 @min-[760px]/workspace:col-span-1 @min-[760px]/workspace:col-start-2 @min-[760px]/workspace:row-start-1 @min-[760px]/workspace:max-w-md'>
+        <div className='history-picker'>
           <HistoryResumeSelector value={activeResumeId} />
         </div>
       )}

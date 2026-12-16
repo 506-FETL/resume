@@ -1,8 +1,8 @@
 import type { ShareStatusFilter } from '@/features/share/utils'
-import { ChevronDown, FileUser, Search, X } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { ChevronDown, FileUser, ListFilter, Search, X } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,7 +12,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from '@/components/ui/select'
 import { DURATION, EASE } from '@/lib/motion'
 import {
   SHARE_SEARCH_INPUT_ID,
@@ -22,7 +27,7 @@ import { useShareFilterActions } from '../../hooks/use-share-filter-actions'
 import useShareStore from '@/store/share'
 import { useDebouncedValue } from '@/hooks/use-debounce'
 
-export default function Toolbar() {
+export default function Toolbar({ fullWidth }: { fullWidth: boolean }) {
   const statusCounts = useShareStore((state) => state.statusCounts)
   const statsError = useShareStore((state) => state.statsError)
   const statsLoading = useShareStore((state) => state.statsLoading)
@@ -42,7 +47,11 @@ export default function Toolbar() {
   const { resetFilters, clearSearch } = useShareFilterActions()
   const [resumeOpen, setResumeOpen] = useState(false)
   const reduceMotion = useReducedMotion()
-  const indicatorId = useId()
+
+  const filterLabel =
+    statusFilter === 'all'
+      ? '全部状态'
+      : SHARE_STATUS_FILTERS.find((item) => item.value === statusFilter)?.label
 
   const selectedLabel =
     resumeFilters.length === 0
@@ -59,11 +68,17 @@ export default function Toolbar() {
       setPageKeyword(settledKeyword)
   }, [composing, settledKeyword, searchKeyword, setPageKeyword])
 
-  const hasFilter =
-    Boolean(searchKeyword) || resumeFilters.length > 0 || statusFilter !== 'all'
+  const hasFilter = resumeFilters.length > 0 || statusFilter !== 'all'
 
   return (
-    <div className='min-w-0 space-y-4 [@media(max-height:500px)]:space-y-2'>
+    <div
+      className={
+        '@container/filters min-w-0 shrink-0 space-y-2' +
+        (fullWidth
+          ? ' @min-[860px]/workspace:w-[calc(54%-1.75rem)] @min-[1060px]/workspace:w-[calc(54%-3rem)]'
+          : '')
+      }
+    >
       {statsError && (
         <div
           role='alert'
@@ -80,46 +95,8 @@ export default function Toolbar() {
           </Button>
         </div>
       )}
-      <Tabs
-        value={statusFilter}
-        onValueChange={(value) => setStatusFilter(value as ShareStatusFilter)}
-      >
-        <div className='overflow-x-auto border-b'>
-          <TabsList
-            aria-label='按分享状态筛选'
-            variant='line'
-            className='h-10! min-w-full justify-between gap-1 p-0 sm:justify-start sm:gap-6'
-          >
-            {SHARE_STATUS_FILTERS.map(({ value, label }) => {
-              return (
-                <TabsTrigger
-                  key={value}
-                  value={value}
-                  className='relative h-10 flex-1 gap-1 rounded-none px-0 pb-3 pt-1 text-xs after:hidden sm:flex-none sm:gap-1.5 sm:text-sm'
-                >
-                  {label}
-                  <span className='rounded-sm px-0.5 text-xs leading-4 tabular-nums text-muted-foreground sm:bg-muted sm:px-1.5 sm:py-0.5'>
-                    {statusCounts?.[value] ?? '—'}
-                  </span>
-                  {statusFilter === value && (
-                    <motion.span
-                      layoutId={reduceMotion ? undefined : indicatorId}
-                      className='absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-foreground'
-                      transition={{
-                        duration: reduceMotion ? 0 : DURATION.base,
-                        ease: EASE.out,
-                      }}
-                    />
-                  )}
-                </TabsTrigger>
-              )
-            })}
-          </TabsList>
-        </div>
-      </Tabs>
-
-      <div className='flex flex-wrap items-center gap-2 sm:gap-3'>
-        <div className='relative min-w-0 flex-1 sm:max-w-85'>
+      <div className='flex flex-wrap items-center gap-2'>
+        <div className='relative min-w-0 basis-full @min-[440px]/filters:flex-1'>
           <Search className='pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground' />
           <Input
             id={SHARE_SEARCH_INPUT_ID}
@@ -128,8 +105,8 @@ export default function Toolbar() {
             onCompositionStart={() => setComposing(true)}
             onCompositionEnd={() => setComposing(false)}
             onChange={(event) => setSearchKeyword(event.target.value)}
-            placeholder='搜索分享名称…'
-            className='h-9 rounded-md pl-9 pr-8 shadow-none'
+            placeholder='搜索分享链接'
+            className='h-9 rounded-lg pl-9 pr-8 text-sm shadow-none'
           />
           <AnimatePresence initial={false}>
             {searchKeyword && (
@@ -138,7 +115,10 @@ export default function Toolbar() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: reduceMotion ? 0 : DURATION.fast }}
+                transition={{
+                  duration: reduceMotion ? 0 : DURATION.fast,
+                  ease: EASE.out,
+                }}
               >
                 <Button
                   variant='ghost'
@@ -152,21 +132,47 @@ export default function Toolbar() {
             )}
           </AnimatePresence>
         </div>
+        <Select
+          value={statusFilter}
+          onValueChange={(value) => setStatusFilter(value as ShareStatusFilter)}
+        >
+          <SelectTrigger
+            aria-label={'按分享状态筛选，' + filterLabel}
+            className='min-w-0 flex-1 gap-1 rounded-lg px-2 text-[13px] shadow-none @min-[440px]/filters:flex-none'
+          >
+            <ListFilter className='size-4 text-muted-foreground @max-[284px]/filters:hidden' />
+            <span className='flex-1 truncate text-left'>{filterLabel}</span>
+          </SelectTrigger>
+          <SelectContent position='popper' align='start' className='w-44'>
+            {SHARE_STATUS_FILTERS.map(({ value, label }) => (
+              <SelectItem
+                key={value}
+                value={value}
+                className='[&>span:last-child]:flex-1'
+              >
+                {value === 'all' ? '全部状态' : label}
+                <span className='ml-auto text-xs text-muted-foreground tabular-nums'>
+                  {statsError ? '—' : (statusCounts?.[value] ?? '—')}
+                </span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Popover open={resumeOpen} onOpenChange={setResumeOpen}>
           <PopoverTrigger asChild>
             <Button
               variant='outline'
               aria-label={`筛选简历：${selectedLabel}`}
-              className='h-9 w-28 justify-start gap-1.5 rounded-md px-2 text-xs shadow-none sm:w-40 sm:px-3 sm:text-sm'
+              className='h-9 min-w-0 flex-1 justify-start gap-1 rounded-lg px-2 text-[13px] font-normal shadow-none @min-[440px]/filters:w-28 @min-[440px]/filters:flex-none'
             >
-              <FileUser className='size-4 text-muted-foreground' />
+              <FileUser className='size-4 text-muted-foreground @max-[284px]/filters:hidden' />
               <span className='min-w-0 flex-1 truncate text-left'>
                 {selectedLabel}
               </span>
               <ChevronDown className='size-3.5 text-muted-foreground' />
             </Button>
           </PopoverTrigger>
-          <PopoverContent className='w-64 p-0' align='start'>
+          <PopoverContent className='w-64 p-0' align='end'>
             <ResumeCommand
               open={resumeOpen}
               selected={resumeFilters}
@@ -196,23 +202,24 @@ export default function Toolbar() {
         <AnimatePresence initial={false}>
           {hasFilter && (
             <PresenceDiv
-              className='basis-full sm:basis-auto [@media(max-height:500px)]:basis-auto'
+              className='shrink-0'
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: reduceMotion ? 0 : DURATION.fast }}
+              transition={{
+                duration: reduceMotion ? 0 : DURATION.fast,
+                ease: EASE.out,
+              }}
             >
               <Button
                 variant='ghost'
-                size='sm'
-                className='text-muted-foreground [@media(max-height:500px)]:size-9 [@media(max-height:500px)]:p-0'
+                size='icon'
+                title='重置筛选'
+                className='text-muted-foreground'
                 aria-label='重置筛选'
                 onClick={resetFilters}
               >
                 <X className='size-3.5' aria-hidden />
-                <span className='[@media(max-height:500px)]:sr-only'>
-                  重置筛选
-                </span>
               </Button>
             </PresenceDiv>
           )}

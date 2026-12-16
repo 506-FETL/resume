@@ -1,70 +1,49 @@
-import { History } from 'lucide-react'
 import { PageLayout, PageTitle } from '@/components/layout/page-layout'
 import { LoadingRegion, PaperSkeleton } from '@/components/loading-skeleton'
 import { Skeleton } from '@/components/ui/skeleton'
+import '@/features/history/layout.css'
 
-export function HistoryVersionRowsSkeleton({ count = 3 }: { count?: number }) {
+export function HistoryVersionRowsSkeleton() {
   return (
-    <div aria-hidden className='flex flex-col gap-1'>
-      {Array.from({ length: count }, (_, index) => (
-        <div key={index} className='flex flex-col gap-2 p-2.5'>
-          <Skeleton className='h-4 w-3/4' />
-          <Skeleton className='h-3 w-2/3' />
-          <Skeleton className='h-3 w-2/5' />
+    <LoadingRegion
+      label='正在加载版本记录'
+      className='flex min-w-0 flex-1 gap-8 overflow-hidden py-3'
+    >
+      {Array.from({ length: 6 }, (_, index) => (
+        <div key={index} className='min-w-24 flex-1 space-y-3'>
+          <Skeleton className='h-3 w-16' />
+          <Skeleton className='h-4 w-full' />
         </div>
       ))}
-    </div>
+    </LoadingRegion>
   )
 }
 
 export function HistoryTimelineSkeleton() {
   return (
-    <LoadingRegion
-      label='正在加载版本记录'
-      className='flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-border/70 @min-[900px]/workspace:border-r'
-    >
-      <div className='flex shrink-0 items-center justify-between gap-3 px-4 pt-3 pb-2'>
-        <h2 className='flex items-center gap-2 text-sm font-semibold'>
-          <History aria-hidden className='size-4 text-muted-foreground' />
-          版本记录
-        </h2>
-        <Skeleton className='h-3 w-14' />
-      </div>
-      <div className='shrink-0 px-2 pb-1'>
-        <HistoryVersionRowsSkeleton count={1} />
-      </div>
-      <div className='scrollbar-thin-subtle min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-3'>
-        <HistoryVersionRowsSkeleton />
-      </div>
-    </LoadingRegion>
+    <div className='history-timeline'>
+      <h2 className='flex h-9 items-center text-base font-semibold'>
+        版本记录
+      </h2>
+      <HistoryVersionRowsSkeleton />
+    </div>
   )
 }
 
 export function HistoryDetailSkeleton() {
   return (
-    <LoadingRegion
-      label='正在加载版本详情'
-      className='flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden'
-    >
-      <div className='shrink-0 space-y-3 px-3 pt-4 pb-3 sm:px-5 sm:pt-5 [@media(max-height:500px)]:py-0'>
-        <Skeleton className='h-7 w-60 max-w-full sm:h-8' />
-        <div className='flex flex-wrap items-center gap-3'>
-          <Skeleton className='h-5 w-10' />
-          <Skeleton className='h-3 w-12' />
-          <Skeleton className='h-3 w-28' />
-        </div>
-        <div className='flex gap-2'>
-          <Skeleton className='h-9 w-16' />
-          <Skeleton className='h-9 w-20' />
-          <Skeleton className='size-9' />
-          <Skeleton className='size-9' />
+    <LoadingRegion label='正在加载版本详情' className='history-stage'>
+      <div className='history-story'>
+        <div className='space-y-5'>
+          <Skeleton className='h-14 w-40 bg-foreground/10' />
+          <Skeleton className='h-4 w-2/3 bg-foreground/10' />
+          <Skeleton className='h-9 w-28 bg-foreground/10' />
         </div>
       </div>
-      <div className='mx-3 flex h-11 shrink-0 items-center border-t border-border/60 px-2 sm:mx-5 [@media(max-height:500px)]:h-9'>
-        <Skeleton className='h-3 w-20' />
-      </div>
-      <div className='min-h-0 flex-1 overflow-hidden bg-muted/35 p-2 sm:p-4'>
-        <PaperSkeleton className='mx-auto max-w-[794px] shadow-sm' />
+      <div className='history-folio'>
+        <div className='history-paper'>
+          <PaperSkeleton className='mx-auto max-w-[794px]' />
+        </div>
       </div>
     </LoadingRegion>
   )
@@ -72,26 +51,24 @@ export function HistoryDetailSkeleton() {
 
 export function HistoryWorkspaceSkeleton() {
   return (
-    <div className='grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] gap-3 @min-[900px]/workspace:grid-cols-[clamp(16rem,23%,20rem)_minmax(0,1fr)]'>
-      <HistoryTimelineSkeleton />
-      <div className='hidden min-h-0 min-w-0 flex-col @min-[900px]/workspace:flex'>
+    <div className='history-workspace'>
+      <div className='history-view'>
         <HistoryDetailSkeleton />
       </div>
+      <HistoryTimelineSkeleton />
     </div>
   )
 }
 
 export function HistoryHeaderSkeleton() {
   return (
-    <header className='grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 @min-[760px]/workspace:grid-cols-[auto_minmax(0,1fr)_auto] [@media(max-height:500px)]:gap-2'>
-      <div className='min-w-0 self-start'>
-        <PageTitle className='whitespace-nowrap'>历史版本</PageTitle>
-      </div>
-      <div className='col-start-2 row-start-1 @min-[760px]/workspace:col-start-3'>
+    <header className='history-heading'>
+      <PageTitle>历史版本</PageTitle>
+      <div className='history-save'>
         <Skeleton className='h-9 w-28' />
       </div>
-      <div className='col-span-2 min-w-0 @min-[760px]/workspace:col-span-1 @min-[760px]/workspace:col-start-2 @min-[760px]/workspace:row-start-1 @min-[760px]/workspace:max-w-md'>
-        <Skeleton className='h-9 w-full' />
+      <div className='history-picker'>
+        <Skeleton className='h-8 w-40 max-w-full' />
       </div>
     </header>
   )

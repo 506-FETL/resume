@@ -1,5 +1,5 @@
 import type { TrackerSortBy } from '@/features/tracker/types'
-import { ArrowDown, ArrowUp } from 'lucide-react'
+import { ArrowDown, ArrowUp, Clock3 } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
 import { cn } from '@/lib/utils'
@@ -62,12 +62,13 @@ export function SortableHead({
           type='button'
           onClick={() => onSort('days')}
           className={cn(
-            'mt-1 flex items-center gap-1 rounded-sm text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'ml-2 inline-flex items-center gap-1 rounded-sm align-middle text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             isDaysActive && 'text-foreground',
           )}
           aria-label='按未更新时间排序'
+          title='按未更新时间排序'
         >
-          未更新时间
+          <Clock3 className='size-3.5' />
           {isDaysActive &&
             (sortDir === 'asc' ? (
               <ArrowUp className='size-3' />

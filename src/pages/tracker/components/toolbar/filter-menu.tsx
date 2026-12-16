@@ -93,19 +93,19 @@ export default function FilterMenu({ mobile = false }: { mobile?: boolean }) {
           className={
             mobile
               ? 'size-11 shrink-0 rounded-xl text-muted-foreground'
-              : 'relative h-9 shrink-0 gap-1.5 rounded-lg px-2.5 shadow-none sm:px-3'
+              : 'relative h-9 shrink-0 gap-1.5 rounded-lg px-2.5 shadow-none sm:px-3 @max-[590px]/tracker:px-2.5'
           }
         >
           {mobile ? (
             <ArrowUpDown className='size-4' />
           ) : (
-            <ListFilter className='size-4' />
+            <ListFilter className='size-4 @max-[590px]/tracker:hidden' />
           )}
           {!mobile && <span>{activeLabel}</span>}
           {!mobile && filterStatus && (
             <Badge
               variant='secondary'
-              className='ml-0.5 hidden rounded-full px-1.5 sm:inline-flex'
+              className='ml-0.5 hidden rounded-full px-1.5 sm:inline-flex @max-[590px]/tracker:hidden'
             >
               {getCount(filterStatus)}
             </Badge>

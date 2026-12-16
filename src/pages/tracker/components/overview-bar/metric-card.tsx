@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react'
+import { motion } from 'motion/react'
 import type { TrackerMetricKey } from '@/features/tracker/types'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { memo } from 'react'
@@ -13,8 +13,7 @@ interface MetricCardProps {
   label: string
   description: string
   value: number
-  icon?: LucideIcon
-  iconClassName?: string
+  board: boolean
   active: boolean
   accent?: boolean
   loading: boolean
@@ -27,8 +26,7 @@ function MetricCardComponent({
   label,
   description,
   value,
-  icon: Icon,
-  iconClassName,
+  board,
   active,
   accent,
   loading,
@@ -38,8 +36,13 @@ function MetricCardComponent({
   const reduce = useReducedMotion()
   const display = useCountUp(value)
 
-  const actionLabel =
-    metricKey === null
+  const actionLabel = board
+    ? metricKey === null
+      ? '取消看板定位'
+      : metricKey === 'pending'
+        ? '定位待跟进职位'
+        : '定位到' + label + '列'
+    : metricKey === null
       ? '显示全部阶段'
       : active
         ? '再次点击取消筛选'
@@ -62,13 +65,18 @@ function MetricCardComponent({
         transitionTimingFunction: `cubic-bezier(${EASE.out.join(',')})`,
       }}
       className={cn(
-        'h-9 min-w-0 gap-2 rounded-lg px-3 text-muted-foreground',
-        active
-          ? 'border-border/70 bg-muted text-foreground'
-          : 'hover:bg-muted/60',
+        'relative h-9 min-w-0 gap-1.5 rounded-none border-0 px-0 text-[13px] text-muted-foreground hover:bg-transparent dark:hover:bg-transparent',
+        active && 'font-semibold text-foreground',
       )}
     >
-      {Icon && <Icon aria-hidden className={cn('size-3.5', iconClassName)} />}
+      {active && (
+        <motion.span
+          aria-hidden
+          layoutId={reduce ? undefined : 'tracker-filter-mark'}
+          className='absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-foreground'
+          transition={{ duration: reduce ? 0 : DURATION.base, ease: EASE.out }}
+        />
+      )}
       <span>{label}</span>
       {loading ? (
         <Skeleton

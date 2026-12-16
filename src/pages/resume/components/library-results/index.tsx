@@ -16,12 +16,10 @@ import useUserStore from '@/store/user'
 import { WorkspaceIntro } from '@/components/workspace-intro'
 import { Plus, Upload } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
-import { useCallback } from 'react'
+import { useCallback, type RefObject } from 'react'
 import ResumeCard from '../../components/resume-card'
 import type { ResumeItem } from '@/store/resume-library/item'
-
 import { useShallow } from 'zustand/react/shallow'
-import type { RefObject } from 'react'
 import type { useJobPreparation } from '../../hooks/use-job-preparation'
 
 export function LibraryResults({
@@ -88,11 +86,17 @@ export function LibraryResults({
       aria-label={emptyLibrary ? '创建第一份简历' : undefined}
       aria-labelledby={emptyLibrary ? undefined : `${id}-${filterMode}`}
       tabIndex={-1}
-      className='relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain outline-none [scrollbar-gutter:stable]'
+      className='resume-library-scroll relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain outline-none'
       aria-busy={loading}
     >
       <div
-        className={emptyLibrary ? 'flex min-h-full flex-col' : undefined}
+        className={
+          emptyLibrary
+            ? 'flex min-h-full flex-col'
+            : resumes.length
+              ? 'resume-gallery'
+              : undefined
+        }
         inert={(loading && !initialLoading) || undefined}
       >
         {initialLoading && <LibraryRowsSkeleton />}
@@ -103,9 +107,9 @@ export function LibraryResults({
             return (
               <PresenceDiv
                 key={resume.resume_id}
-                className='min-w-0 border-b border-border/60 last:border-b-0'
+                className='min-w-0'
                 layout={shouldReduceMotion ? false : 'position'}
-                initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 8 }}
+                initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 5 }}
                 animate={{
                   opacity: isSyncingThis ? 0.55 : 1,
                   y: 0,
@@ -114,7 +118,7 @@ export function LibraryResults({
                     ease: EASE.out,
                     delay: shouldReduceMotion
                       ? 0
-                      : staggerDelay(Math.min(index, 8)),
+                      : staggerDelay(Math.min(index, 5), 0.016),
                   },
                 }}
                 exit={{

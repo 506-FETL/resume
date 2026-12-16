@@ -2,7 +2,6 @@ import { Spinner } from '@/components/ui/spinner'
 import { useEffect } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import AnimatedContent from '@/components/motion/animated-content'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTemplateGalleryCatalog } from '@/store/resume-template/gallery-catalog'
 import {
@@ -101,11 +100,7 @@ export default function CatalogFooter() {
       <AnimatedContent animationKey={status}>
         {status === 'end' ? (
           <p role='status' className='text-xs text-muted-foreground'>
-            已展示全部
-            <Badge variant='outline' className='mx-1'>
-              {catalog.status === 'ready' ? catalog.data.length : '—'}
-            </Badge>
-            套模板
+            共 {catalog.status === 'ready' ? catalog.data.length : '—'} 套模板
           </p>
         ) : (
           <div className='flex flex-col items-center gap-2'>

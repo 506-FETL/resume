@@ -1,24 +1,24 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import type { RefObject } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { FileStack, Upload } from 'lucide-react'
-import { PageHeader } from '@/components/layout/page-layout'
+import { FileStack } from 'lucide-react'
+import { LibraryHeader } from '@/features/experience-sources/library-controls'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { ExperienceRowsSkeleton } from '@/components/page-skeletons/experience'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import {
   Empty,
   EmptyHeader,
   EmptyTitle,
-  EmptyDescription,
   EmptyContent,
   EmptyMedia,
 } from '@/components/ui/empty'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { CONTENT_SWITCH } from '@/lib/motion'
-import { cn } from '@/lib/utils'
-import { EXPERIENCE_GRID_CLASS } from '@/features/experience-sources/appearance'
+import {
+  EXPERIENCE_LIBRARY_CLASS,
+  EXPERIENCE_HEADER_CLASS,
+} from '@/features/experience-sources/appearance'
 import { useExperienceList } from '../../hooks/use-experience-list'
 import { DeferredExperienceUploadDialog } from '@/features/experience-sources/deferred-upload-dialog'
 import { useExperiencePageStore } from '../../store'
@@ -43,8 +43,8 @@ export default function ExperienceLibrary({
     (state) => !!state.selectedSources.length,
   )
 
-  const { setSelectionMode, setOffset, openUpload } =
-    useExperiencePageStore.getState()
+  const resultsId = useId()
+  const { setOffset, openUpload } = useExperiencePageStore.getState()
 
   const { page, error, loading, retry } = useExperienceList()
   const reduced = useReducedMotion()
@@ -121,74 +121,45 @@ export default function ExperienceLibrary({
     else setOffset(nextOffset)
   }
 
-  return (
-    <div className='flex min-h-0 min-w-0 flex-1 flex-col gap-5'>
-      <div className='flex shrink-0 flex-col gap-(--page-section-gap)'>
-        <PageHeader
-          title='职业档案'
-          actions={
-            <>
-              <Button
-                variant='outline'
-                disabled={deleting}
-                onPointerEnter={DeferredExperienceUploadDialog.preload}
-                onFocus={DeferredExperienceUploadDialog.preload}
-                onClick={() => openUpload('paste')}
-              >
-                粘贴文字
-              </Button>
-              <Button
-                data-experience-upload
-                disabled={deleting}
-                onPointerEnter={DeferredExperienceUploadDialog.preload}
-                onFocus={DeferredExperienceUploadDialog.preload}
-                onClick={() => openUpload('files')}
-              >
-                <Upload />
-                上传资料
-              </Button>
-            </>
-          }
-        />
-        {!firstUse && <LibraryToolbar />}
-      </div>
-      {!firstUse && (
-        <div className='shrink-0'>
-          <div className='flex min-h-8 items-center justify-between gap-3 text-xs text-muted-foreground'>
-            <div aria-live='polite'>
-              {error ? (
-                displayed ? (
-                  `上次读取到 ${displayed.page.total} 份资料`
-                ) : (
-                  '资料数量暂不可用'
-                )
-              ) : page ? (
-                `共 ${page.total} 份资料`
-              ) : displayed ? (
-                '正在更新资料'
-              ) : (
-                <Skeleton className='h-3 w-20' />
-              )}
-            </div>
-            <div className='flex items-center gap-3'>
-              <p className='hidden @min-[400px]/workspace:block'>最近更新</p>
-              <Button
-                variant='ghost'
-                size='sm'
-                data-experience-selection
-                aria-pressed={selectionMode}
-                disabled={
-                  deleting || (!selectionMode && (!items.length || unresolved))
-                }
-                onClick={() => setSelectionMode(!selectionMode)}
-              >
-                {selectionMode ? '退出选择' : '批量选择'}
-              </Button>
-            </div>
-          </div>
-          <LibrarySelection sources={items} disabled={unresolved || loading} />
-        </div>
+  const count = firstUse ? null : error ? (
+    <span className='sr-only'>
+      {displayed
+        ? `上次读取到 ${displayed.page.total} 份资料`
+        : '资料数量暂不可用'}
+    </span>
+  ) : page ? (
+    <span>
+      {filtered && (
+        <span className='@max-[345px]/workspace:sr-only'>找到 </span>
       )}
+      {page.total} 份<span className='sr-only'>资料</span>
+    </span>
+  ) : displayed ? (
+    <span className='sr-only'>正在更新资料</span>
+  ) : undefined
+
+  return (
+    <div className={EXPERIENCE_LIBRARY_CLASS}>
+      <div className={EXPERIENCE_HEADER_CLASS}>
+        <LibraryHeader
+          count={count}
+          disabled={deleting}
+          onPreload={DeferredExperienceUploadDialog.preload}
+          onUpload={openUpload}
+        />
+        {!firstUse && (
+          <div>
+            <LibraryToolbar
+              resultsId={resultsId}
+              canSelect={!!items.length && !unresolved}
+            />
+            <LibrarySelection
+              sources={items}
+              disabled={unresolved || loading}
+            />
+          </div>
+        )}
+      </div>
       {error && (
         <div
           role='alert'
@@ -205,11 +176,14 @@ export default function ExperienceLibrary({
       )}
       <div
         ref={scrollRef}
+        id={resultsId}
+        role={firstUse ? undefined : 'tabpanel'}
+        aria-labelledby={firstUse ? undefined : resultsId + '-' + filter}
         data-experience-library-scroll
         aria-busy={loading || deleting}
-        className='relative min-h-0 flex-1 overflow-y-auto px-0.5 py-0.5'
+        className='relative min-h-0 flex-1 scroll-pt-11 overflow-y-auto px-0.5 @min-[800px]/workspace:scroll-pt-0 [scrollbar-gutter:stable]'
       >
-        {!displayed && loading ? (
+        {!displayed && !error ? (
           <ExperienceRowsSkeleton view={view} />
         ) : (
           <AnimatePresence mode='wait' initial={false}>
@@ -238,11 +212,6 @@ export default function ExperienceLibrary({
                     <EmptyTitle>
                       {filtered ? '没有找到符合条件的资料' : '还没有职业档案'}
                     </EmptyTitle>
-                    <EmptyDescription>
-                      {filtered
-                        ? '换个名称搜索，或清除筛选查看全部资料。'
-                        : '把项目复盘或工作记录放在这里，写简历时可以引用。'}
-                    </EmptyDescription>
                   </EmptyHeader>
                   {filtered && (
                     <EmptyContent>
@@ -257,12 +226,7 @@ export default function ExperienceLibrary({
               <PresenceDiv
                 key={view}
                 data-experience-view={view}
-                className={cn(
-                  'relative',
-                  view === 'grid'
-                    ? EXPERIENCE_GRID_CLASS
-                    : 'flex flex-col gap-1',
-                )}
+                className='relative'
                 initial={{ opacity: 0, y: reduced ? 0 : 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{

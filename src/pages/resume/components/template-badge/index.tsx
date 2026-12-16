@@ -1,10 +1,10 @@
 import type { ResumeTemplateBinding } from '@/lib/schema'
-import { LayoutTemplate, RotateCw } from 'lucide-react'
+import { RotateCw } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useEffect, useRef } from 'react'
 import { inView, useIsPresent } from 'motion/react'
 import AnimatedContent from '@/components/motion/animated-content'
-import { Badge } from '@/components/ui/badge'
+import { Skeleton } from '@/components/ui/skeleton'
 import { DURATION } from '@/lib/motion'
 import useResumeListStore from '@/store/resume-library'
 
@@ -44,27 +44,25 @@ export default function TemplateBadge({
     : '简历尚未绑定有效模板'
 
   return (
-    <div ref={badgeRef} className='min-w-0 max-w-full'>
+    <div ref={badgeRef} className='min-w-0'>
       <AnimatedContent
-        animationKey={`${templateId}:${label}`}
+        animationKey={`${templateId}:${loading ? 'loading' : label}`}
         className='min-h-5 min-w-0'
       >
         <div
           className='flex min-w-0 items-center gap-1'
           data-resume-template-tag={templateId ?? ''}
         >
-          <Badge
-            asChild
-            variant='secondary'
-            aria-label={title}
-            aria-busy={loading}
-            className='max-w-full min-w-0 shrink transition-none'
-          >
-            <div>
-              <LayoutTemplate className='shrink-0' aria-hidden />
-              <span className='truncate'>{label}</span>
-            </div>
-          </Badge>
+          {loading ? (
+            <Skeleton
+              className='h-3.5 w-14 max-w-full'
+              aria-label='正在加载模板名称'
+            />
+          ) : (
+            <span className='truncate' title={title} aria-label={title}>
+              {label}
+            </span>
+          )}
           {templateId && resource?.status === 'error' && (
             <button
               type='button'

@@ -24,6 +24,7 @@ import { versionName, versionOptions } from './version-options'
 interface CompareDialogProps {
   open: boolean
   onOpenChange: (next: boolean) => void
+  withCurrent?: boolean
   selectedVersion: VersionOption
   returnFocusTo: HTMLElement | null
 }
@@ -32,6 +33,7 @@ export default function CompareDialog({
   open,
   onOpenChange,
   selectedVersion,
+  withCurrent = false,
   returnFocusTo,
 }: CompareDialogProps) {
   const dialogMotion = useHistoryDialogMotion()
@@ -39,8 +41,13 @@ export default function CompareDialog({
   const [chosenTarget, setChosenTarget] = useState<ComparisonChoice>()
   const resumeId = useHistoryStore((s) => s.resumeId)
   const versionTotal = useHistoryStore((s) => s.versionTotal)
-  const defaultBase = useDefaultBase(open && !chosenBase, selectedVersion)
-  const other = defaultBase.choice
+
+  const defaultBase = useDefaultBase(
+    !withCurrent && open && !chosenBase,
+    selectedVersion,
+  )
+
+  const other = withCurrent ? 'current' : defaultBase.choice
 
   // 优先比较相邻存档。第一版没有前一版，放在当前内容或更晚的存档之前。
   const selectedFirst =

@@ -1,60 +1,53 @@
-import { ChevronDown, FileUser, Plus, Search } from 'lucide-react'
-import { PageHeader, PageLayout } from '@/components/layout/page-layout'
+import { ChevronDown, FileUser, ListFilter, Plus, Search } from 'lucide-react'
+import { PageLayout, PageTitle } from '@/components/layout/page-layout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
-  SHARE_GRID_CLASS,
-  SHARE_GROUP_CLASS,
-  SHARE_GROUP_HEADER_CLASS,
-  SHARE_STATUS_FILTERS,
+  SHARE_DETAIL_CLASS,
+  SHARE_DIRECTORY_CLASS,
+  SHARE_RESULTS_CLASS,
+  SHARE_WORKSPACE_CLASS,
 } from '@/features/share/const'
+import { cn } from '@/lib/utils'
+
+export function ShareDetailSkeleton() {
+  return (
+    <Skeleton className='aspect-[210/297] w-full rounded-sm bg-background/90 shadow-sm' />
+  )
+}
 
 export function ShareContentSkeleton() {
   return (
     <div
       role='status'
       aria-label='正在加载分享链接'
-      className={SHARE_GRID_CLASS}
+      className='divide-y border-y'
     >
-      {[2, 1].map((linkCount) => (
-        <div key={linkCount} aria-hidden='true' className={SHARE_GROUP_CLASS}>
-          <div className={SHARE_GROUP_HEADER_CLASS}>
-            <Skeleton className='size-10 shrink-0 rounded-xl' />
-            <div className='min-w-0 flex-1'>
-              <Skeleton className='h-6 w-32 max-w-full sm:h-7.5' />
-              <Skeleton className='mt-1.5 h-4 w-20' />
+      {['first', 'second', 'third'].map((key) => (
+        <div key={key} className='space-y-5 py-5'>
+          <div className='flex items-center gap-3'>
+            <Skeleton className='size-10 rounded-lg' />
+            <div className='flex-1 space-y-2'>
+              <Skeleton className='h-5 w-1/3' />
+              <Skeleton className='h-4 w-3/5' />
             </div>
+            <Skeleton className='h-8 w-20' />
           </div>
-          <div className='@container/share-links min-w-0'>
-            {Array.from({ length: linkCount }, (_, linkIndex) => (
-              <div
-                key={linkIndex}
-                className='grid min-w-0 gap-4 border-b border-border/60 px-3 py-5 last:border-b-0 sm:px-4 @min-[600px]/share-links:grid-cols-[minmax(0,1fr)_auto] @min-[600px]/share-links:gap-6'
-              >
-                <div className='min-w-0'>
-                  <div className='flex min-h-5 items-center gap-2'>
-                    <Skeleton className='size-4 shrink-0 rounded-sm' />
-                    <Skeleton className='h-4 w-24' />
-                    <Skeleton className='ml-auto h-3 w-8' />
+          {key === 'first' && (
+            <>
+              <Skeleton className='h-11 w-full rounded-[10px]' />
+              <div className='grid grid-cols-2 gap-4'>
+                {[1, 2, 3, 4].map((item) => (
+                  <div key={item} className='space-y-2'>
+                    <Skeleton className='h-4 w-16' />
+                    <Skeleton className='h-5 w-2/3' />
                   </div>
-                  <div className='mt-3 flex flex-wrap gap-2'>
-                    <Skeleton className='h-4 w-28' />
-                    <Skeleton className='h-4 w-36' />
-                  </div>
-                </div>
-                <div className='flex min-w-0 flex-col justify-center gap-3 @min-[600px]/share-links:w-56'>
-                  <Skeleton className='h-4 w-40 @min-[600px]/share-links:self-end' />
-                  <div className='flex gap-1.5'>
-                    <Skeleton className='h-9 flex-1 rounded-md' />
-                    <Skeleton className='h-9 w-20 rounded-md' />
-                    <Skeleton className='size-9 rounded-md' />
-                  </div>
-                </div>
+                ))}
               </div>
-            ))}
-          </div>
+              <Skeleton className='h-5 w-36' />
+            </>
+          )}
         </div>
       ))}
     </div>
@@ -64,91 +57,67 @@ export function ShareContentSkeleton() {
 export function ShareOverviewSkeleton() {
   return (
     <div
+      role='status'
       aria-label='正在加载分享概览'
-      className='flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-xs text-muted-foreground sm:text-sm'
+      className='flex items-center gap-3 @max-[640px]/workspace:order-last @max-[640px]/workspace:w-full'
     >
-      {['个分享', '个有效', '次访问'].map((label, index) => (
-        <span key={label} className='flex items-center gap-1'>
-          {index > 0 && (
-            <span aria-hidden className='mr-1 text-border'>
-              ·
-            </span>
-          )}
-          {index === 2 && <span>累计</span>}
-          <Skeleton className='h-4 w-5' />
-          {label}
-        </span>
-      ))}
+      <Skeleton className='h-4 w-16' />
+      <Skeleton className='h-4 w-12' />
+      <Skeleton className='h-4 w-24' />
     </div>
   )
 }
 
 export function SharePageSkeleton() {
   return (
-    <PageLayout className='h-full min-h-0 overflow-hidden'>
-      <div className='shrink-0 space-y-2'>
-        <PageHeader
-          title='分享管理'
-          actions={
-            <Button disabled className='h-9 shrink-0 px-3 text-xs sm:text-sm'>
-              <Plus data-icon='inline-start' />
-              新建分享
-            </Button>
-          }
-        />
+    <PageLayout
+      workspace
+      className='gap-5 sm:gap-7 [@media(max-height:500px)]:gap-2'
+    >
+      <header className='flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2'>
+        <PageTitle>分享管理</PageTitle>
         <ShareOverviewSkeleton />
-      </div>
-      <section
-        aria-label='分享链接'
-        className='flex min-h-0 min-w-0 flex-1 flex-col gap-4 sm:gap-5 [@media(max-height:500px)]:gap-2'
-      >
-        <div className='shrink-0 space-y-4 [@media(max-height:500px)]:space-y-2'>
-          <Tabs value='all'>
-            <div className='overflow-x-auto border-b'>
-              <TabsList
-                variant='line'
-                aria-label='按分享状态筛选'
-                className='h-10! min-w-full justify-between gap-1 p-0 sm:justify-start sm:gap-6'
-              >
-                {SHARE_STATUS_FILTERS.map(({ value, label }) => (
-                  <TabsTrigger
-                    key={value}
-                    value={value}
-                    disabled
-                    className='relative h-10 flex-1 gap-1 rounded-none px-0 pt-1 pb-3 text-xs sm:flex-none sm:gap-1.5 sm:text-sm'
-                  >
-                    {label}
-                    <span className='rounded-sm px-0.5 text-xs leading-4 text-muted-foreground sm:bg-muted sm:px-1.5 sm:py-0.5'>
-                      —
-                    </span>
-                  </TabsTrigger>
-                ))}
-              </TabsList>
+        <Button disabled className='ml-auto px-3 sm:px-4'>
+          <Plus data-icon='inline-start' />
+          新建分享
+        </Button>
+      </header>
+      <section aria-label='分享链接' className={SHARE_WORKSPACE_CLASS}>
+        <div className={SHARE_DIRECTORY_CLASS}>
+          <div className='@container/filters'>
+            <div className='flex flex-wrap gap-2'>
+              <div className='relative min-w-0 basis-full @min-[440px]/filters:flex-1'>
+                <Search className='absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
+                <Input
+                  disabled
+                  aria-label='搜索分享链接'
+                  placeholder='搜索分享链接'
+                  className='h-9 rounded-lg pl-9 shadow-none'
+                />
+              </div>
+              {[
+                { Icon: ListFilter, label: '全部状态' },
+                { Icon: FileUser, label: '全部简历' },
+              ].map(({ Icon, label }) => (
+                <Button
+                  key={label}
+                  disabled
+                  variant='outline'
+                  className='h-9 min-w-0 flex-1 justify-start gap-1 rounded-lg px-2 text-[13px] shadow-none @min-[440px]/filters:flex-none'
+                >
+                  <Icon />
+                  {label}
+                  <ChevronDown className='ml-auto' />
+                </Button>
+              ))}
             </div>
-          </Tabs>
-          <div className='flex flex-wrap items-center gap-2 sm:gap-3'>
-            <div className='relative min-w-0 flex-1 sm:max-w-85'>
-              <Search className='absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
-              <Input
-                disabled
-                aria-label='搜索分享链接'
-                placeholder='搜索分享名称…'
-                className='h-9 rounded-md pr-8 pl-9 shadow-none'
-              />
-            </div>
-            <Button
-              disabled
-              variant='outline'
-              className='h-9 w-28 justify-start gap-1.5 rounded-md px-2 text-xs shadow-none sm:w-40 sm:px-3 sm:text-sm'
-            >
-              <FileUser />
-              <span className='min-w-0 flex-1 text-left'>全部简历</span>
-              <ChevronDown className='size-3.5' />
-            </Button>
+          </div>
+          <div className={SHARE_RESULTS_CLASS}>
+            <ShareContentSkeleton />
           </div>
         </div>
-        <div className='min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]'>
-          <ShareContentSkeleton />
+        <div className={cn(SHARE_DETAIL_CLASS, 'px-5 pt-14')}>
+          <ShareDetailSkeleton />
         </div>
       </section>
     </PageLayout>

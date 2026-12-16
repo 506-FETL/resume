@@ -1,6 +1,6 @@
 import { FocusButton } from '../focus-button'
 import type { JobApplication } from '@/features/tracker/types'
-import { Bell, Building2 } from 'lucide-react'
+import { Building2 } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { memo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
@@ -9,9 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
-import { NEXT_ACTION_TONE_CLASSES } from '../../const'
+import { JobFollowUp } from '../job-follow-up'
 import useTrackerStore from '../../store'
-import { getNextActionBadge } from '../../utils'
 import { CompanyLogo } from '../company-logo'
 
 interface ColumnCardProps {
@@ -32,8 +31,6 @@ export const ColumnCard = memo(({ job, previewing }: ColumnCardProps) => {
       })),
     )
 
-  const nextActionBadge = getNextActionBadge(job)
-
   const handleClick = () => {
     if (isSelectMode) toggleSelect(job.id)
     else openJobDrawer(job)
@@ -42,8 +39,8 @@ export const ColumnCard = memo(({ job, previewing }: ColumnCardProps) => {
   return (
     <Card
       className={cn(
-        'group gap-0 cursor-grab rounded-lg border border-border/70 bg-card p-0 shadow-none ring-0 transition-[background-color,border-color,box-shadow] select-none active:cursor-grabbing',
-        !previewing && 'hover:border-foreground/20 hover:bg-accent/20',
+        'group gap-0 cursor-grab rounded-[10px] border border-foreground/[0.075] bg-card p-3.5 shadow-[0_1px_2px_rgba(0,0,0,.04)] ring-0 transition-[background-color,border-color,box-shadow] select-none active:cursor-grabbing',
+        !previewing && 'hover:border-foreground/20 hover:shadow-sm',
         isSelected && 'border-primary bg-primary/5',
         job.archived && 'opacity-60',
       )}
@@ -53,81 +50,59 @@ export const ColumnCard = memo(({ job, previewing }: ColumnCardProps) => {
       }}
       onClick={handleClick}
     >
-      <div className='flex items-start gap-2 p-2.5'>
-        <div className='pointer-events-none mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground'>
+      <div className='flex min-w-0 items-center gap-2'>
+        <div className='pointer-events-none flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted'>
           <CompanyLogo
             logo={job.company_logo}
             company={job.company}
             icon={Building2}
           />
         </div>
-        <div className='min-w-0 flex-1'>
-          <Button
-            type='button'
-            variant='ghost'
-            onClick={(event) => {
-              event.stopPropagation()
-              handleClick()
-            }}
-            // 指针交给整张卡片开始拖动；按钮仍接收 Tab、Enter 和空格。
-            className='pointer-events-none block h-auto w-full rounded-sm border-0 p-0 text-left text-sm leading-5 font-semibold whitespace-normal text-foreground hover:bg-transparent'
-            aria-label={
-              isSelectMode
-                ? `选择 ${job.position}`
-                : `查看 ${job.company} ${job.position}`
-            }
-          >
-            <span className='line-clamp-2 break-words'>{job.position}</span>
-          </Button>
-          <div className='mt-1 flex min-w-0 items-center gap-1 text-xs leading-4 text-muted-foreground'>
-            <span className='min-w-12 flex-1 truncate'>{job.company}</span>
-            {job.location && (
-              <>
-                <span aria-hidden className='shrink-0'>
-                  ·
-                </span>
-                <span className='max-w-12 truncate'>{job.location}</span>
-              </>
-            )}
-            {job.salary && (
-              <>
-                <span aria-hidden className='shrink-0'>
-                  ·
-                </span>
-                <span className='max-w-16 truncate'>{job.salary}</span>
-              </>
-            )}
-          </div>
-        </div>
-        <FocusButton job={job} />
-        {isSelectMode && (
-          <Checkbox
-            checked={isSelected}
-            aria-label={`选择 ${job.company} ${job.position}`}
-            className='mt-0.5 size-4 shrink-0'
-            onClick={(e) => e.stopPropagation()}
-            onCheckedChange={() => toggleSelect(job.id)}
-          />
-        )}
-      </div>
-      {(job.next_action || nextActionBadge) && (
-        <div className='flex min-w-0 items-center gap-1.5 border-t border-border/50 px-2.5 py-1.5 text-xs text-muted-foreground'>
-          <Bell className='size-3 shrink-0' />
-          {job.next_action && (
-            <span className='min-w-0 flex-1 truncate'>{job.next_action}</span>
+        <span className='min-w-0 flex-1 truncate text-[13px] font-medium text-foreground/80'>
+          {job.company}
+        </span>
+        <div className='-my-1 -mr-1.5 flex shrink-0 items-center gap-1'>
+          <FocusButton job={job} />
+          {isSelectMode && (
+            <Checkbox
+              checked={isSelected}
+              aria-label={`选择 ${job.company} ${job.position}`}
+              className='mr-1.5 size-4 shrink-0'
+              onClick={(e) => e.stopPropagation()}
+              onCheckedChange={() => toggleSelect(job.id)}
+            />
           )}
-          {nextActionBadge && (
-            <span
-              className={cn(
-                'shrink-0 rounded px-1.5 py-0.5 text-[10px]',
-                NEXT_ACTION_TONE_CLASSES[nextActionBadge.tone],
-              )}
-            >
-              {nextActionBadge.label}
+        </div>
+      </div>
+      <Button
+        type='button'
+        variant='ghost'
+        onClick={(event) => {
+          event.stopPropagation()
+          handleClick()
+        }}
+        // 标题接受键盘，指针交给整卡拖动。
+        className='pointer-events-none mt-3 block h-auto w-full rounded-sm border-0 p-0 text-left text-[15px] leading-[1.4] font-semibold whitespace-normal text-foreground'
+        aria-label={
+          isSelectMode
+            ? `选择 ${job.position}`
+            : `查看 ${job.company} ${job.position}`
+        }
+      >
+        <span className='line-clamp-2 wrap-anywhere'>{job.position}</span>
+      </Button>
+      {(job.location || job.salary) && (
+        <div className='mt-1 flex min-w-0 items-center gap-2 text-xs leading-5 text-muted-foreground'>
+          {job.location && <span className='truncate'>{job.location}</span>}
+          {job.location && job.salary && <span aria-hidden>·</span>}
+          {job.salary && (
+            <span className='max-w-[65%] truncate tabular-nums'>
+              {job.salary}
             </span>
           )}
         </div>
       )}
+      <JobFollowUp job={job} board />
     </Card>
   )
 })

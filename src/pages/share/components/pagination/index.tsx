@@ -3,6 +3,7 @@ import { useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { SHARE_PAGE_SIZE } from '@/lib/supabase/resume/share/management'
 import useShareStore from '@/store/share'
+import { SHARE_LIST_ID } from '../../const'
 
 export default function SharePagination() {
   const page = useShareStore((state) => state.pageNumber)
@@ -21,7 +22,7 @@ export default function SharePagination() {
 
   const change = (number: number) => {
     statusRef.current?.focus({ preventScroll: true })
-    document.getElementById('share-management-results')?.scrollTo({ top: 0 })
+    document.getElementById(SHARE_LIST_ID)?.scrollTo({ top: 0 })
     setPageNumber(number)
   }
 
