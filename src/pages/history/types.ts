@@ -6,7 +6,7 @@ import type {
 
 export type { RestoreStrategy } from '@/lib/supabase/resume/history'
 
-export type HistorySelection = number | 'current' | null
+export type HistorySelection = number | 'current'
 
 export interface HistoryCurrentResume {
   resumeId: string
@@ -26,12 +26,6 @@ export interface VersionMetadataDraft {
   companyId: string | null
   submittedAt: string | null
 }
-
-export type PendingDiscardAction =
-  | { type: 'select'; target: HistorySelection }
-  | { type: 'close' }
-  | { type: 'back' }
-  | null
 
 export interface HistoryVersionGroup {
   label: string

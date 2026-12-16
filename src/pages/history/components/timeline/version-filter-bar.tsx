@@ -1,6 +1,6 @@
 import type { VersionFilterCriteria, VersionSortOrder } from '../../filter'
 import type { ResumeVersionSourceType } from '@/lib/supabase/resume/history'
-import { ListFilter, Search } from 'lucide-react'
+import { ListFilter, Search, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,6 +14,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { SOURCE_META } from '../../const'
 import { isFilterActive } from '../../filter'
@@ -28,6 +33,7 @@ const SOURCE_OPTIONS: Array<{
   { value: 'ai_optimize', label: SOURCE_META.ai_optimize.label },
   { value: 'autosave', label: SOURCE_META.autosave.label },
   { value: 'restore', label: SOURCE_META.restore.label },
+  { value: 'import', label: SOURCE_META.import.label },
 ]
 
 const SORT_OPTIONS: Array<{ value: VersionSortOrder; label: string }> = [
@@ -48,25 +54,49 @@ export default function VersionFilterBar({
   const { reduceMotion, enter, exit, surfaceProps } = useHistoryMotion()
 
   return (
-    <div className='flex items-center gap-2'>
-      <div className='relative flex-1'>
-        <Search className='pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground' />
-        <Input
-          value={criteria.keyword}
-          aria-label='搜索版本名、说明或标签'
-          placeholder='搜索版本名、说明或标签'
-          className='h-8 pl-8 text-xs'
-          onChange={(event) =>
-            onChange({ ...criteria, keyword: event.target.value })
-          }
-        />
-      </div>
-
+    <div className='flex items-center'>
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button
+            size='icon-sm'
+            variant='ghost'
+            aria-label='搜索版本'
+            className={cn('relative', criteria.keyword && 'bg-muted')}
+          >
+            <Search />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          align='end'
+          side='top'
+          {...surfaceProps}
+          className={`${surfaceProps.className} history-popup-motion flex w-72 flex-row items-center gap-2 p-3`}
+        >
+          <Input
+            value={criteria.keyword}
+            aria-label='搜索版本名、说明或标签'
+            placeholder='搜索版本名、说明或标签'
+            onChange={(event) =>
+              onChange({ ...criteria, keyword: event.target.value })
+            }
+          />
+          {criteria.keyword && (
+            <Button
+              variant='ghost'
+              size='icon-sm'
+              aria-label='清空搜索'
+              onClick={() => onChange({ ...criteria, keyword: '' })}
+            >
+              <X />
+            </Button>
+          )}
+        </PopoverContent>
+      </Popover>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
-            variant='outline'
-            size='sm'
+            variant='ghost'
+            size='icon-sm'
             className={cn(
               'relative h-8 shrink-0',
               active && 'border-primary/40 text-primary',
@@ -74,7 +104,6 @@ export default function VersionFilterBar({
             aria-label='筛选与排序'
           >
             <ListFilter className='size-3.5' />
-            筛选
             <AnimatePresence initial={false}>
               {active && (
                 <motion.span
@@ -83,7 +112,7 @@ export default function VersionFilterBar({
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, transition: exit }}
                   transition={enter}
-                  className='absolute -right-1 -top-1 size-2 rounded-full bg-primary'
+                  className='absolute right-1 top-1 size-1.5 rounded-full bg-primary'
                 />
               )}
             </AnimatePresence>

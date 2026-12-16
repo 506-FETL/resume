@@ -257,7 +257,7 @@ async function openComparison(page: Page, detailed = false) {
   await page.getByRole('menuitemradio', { name: /测试简历/ }).click()
   await page.getByRole('button', { name: /首份投递稿/ }).click()
 
-  const open = page.getByRole('button', { name: '对比', exact: true })
+  const open = page.getByRole('button', { name: '与当前稿对比', exact: true })
 
   await open.click()
 

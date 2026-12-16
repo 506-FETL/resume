@@ -3,7 +3,7 @@ import {
   APPLICATION_STATUS_CONFIG,
   APPLICATION_STATUS_ORDER,
 } from '@/features/tracker/status'
-import { formatDateTime } from '@/utils/date'
+import { formatDate, formatDateTime } from '@/utils/date'
 import { dashboardDayStarts, localDateKey } from '../../utils'
 import type { DashboardExtras, DashboardResources } from './types'
 
@@ -43,7 +43,7 @@ export function useDashboardExtras(
       scores.map((summary, index) => ({
         index,
         score: summary.overall_score,
-        label: toShortRelative(summary.created_at),
+        label: formatDate(summary.created_at, 'M/D'),
         fullLabel: formatDateTime(summary.created_at),
       })),
     [scores],
@@ -78,15 +78,4 @@ export function useDashboardExtras(
     activityLoading:
       (!jobsReady && jobsLoading) || (!editsReady && editsLoading),
   }
-}
-
-function toShortRelative(createdAt: string) {
-  const hours = Math.floor((Date.now() - Date.parse(createdAt)) / 3_600_000)
-  const days = Math.floor(hours / 24)
-
-  if (days < 1) return hours < 1 ? '刚刚' : `${hours}小时前`
-  if (days < 7) return `${days}天前`
-  if (days < 30) return `${Math.floor(days / 7)}周前`
-
-  return `${Math.floor(days / 30)}月前`
 }

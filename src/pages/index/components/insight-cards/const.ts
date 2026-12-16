@@ -1,5 +1,5 @@
 // 图表统一高度与内边距：left=0 避免 Y 轴刻度被推出容器左缘裁切
-export const CHART_HEIGHT = 'h-[140px]'
+export const CHART_HEIGHT = 'aspect-auto workspace-plot'
 
 export const CHART_MARGIN = { top: 4, right: 8, left: 0, bottom: 0 } as const
 

@@ -67,7 +67,14 @@ export default function SaveVersionDialog({
       <DialogContent
         className='max-h-[calc(100dvh-2rem)] overflow-y-auto'
         onCloseAutoFocus={(event) => {
-          restoreDialogFocus(event, returnFocusTo)
+          restoreDialogFocus(
+            event,
+            returnFocusTo?.isConnected
+              ? returnFocusTo
+              : document.querySelector<HTMLButtonElement>(
+                  '[data-history-entry="current"]',
+                ),
+          )
 
           if (!open) setDraft(EMPTY_DRAFT)
         }}
@@ -86,21 +93,20 @@ export default function SaveVersionDialog({
               <Input
                 id='version-name'
                 value={draft.versionName}
-                placeholder='例如：项目优化版、字节投递版'
+                placeholder='留空则使用版本号'
                 maxLength={60}
                 onChange={(event) =>
                   onChange({ versionName: event.target.value })
                 }
               />
-              <FieldDescription>留空时显示版本号。</FieldDescription>
             </Field>
 
             <Field>
-              <FieldLabel htmlFor='milestone-name'>重点标记（可选）</FieldLabel>
+              <FieldLabel htmlFor='milestone-name'>重点标记</FieldLabel>
               <Input
                 id='milestone-name'
                 value={draft.milestoneName}
-                placeholder='例如：终版、春招投递版'
+                placeholder='如春招终稿'
                 maxLength={40}
                 onChange={(event) =>
                   onChange({ milestoneName: event.target.value })
@@ -113,7 +119,7 @@ export default function SaveVersionDialog({
               <Textarea
                 id='version-description'
                 value={draft.description}
-                placeholder='记录本次保存的原因、用途或主要改动'
+                placeholder='记录这次改动'
                 rows={4}
                 maxLength={240}
                 onChange={(event) =>
@@ -127,7 +133,7 @@ export default function SaveVersionDialog({
             </Field>
 
             <Field>
-              <FieldLabel>标签</FieldLabel>
+              <FieldLabel htmlFor='version-tags'>标签</FieldLabel>
               <VersionTagInput
                 value={draft.tags}
                 onChange={(tags) => onChange({ tags })}

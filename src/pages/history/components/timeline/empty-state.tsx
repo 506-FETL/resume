@@ -1,33 +1,19 @@
-import type { HistoryCurrentResume } from '../../types'
-import { History } from 'lucide-react'
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty'
-
-interface TimelineEmptyStateProps {
-  currentResume: HistoryCurrentResume | null
-}
+import { Button } from '@/components/ui/button'
 
 export default function TimelineEmptyState({
-  currentResume,
-}: TimelineEmptyStateProps) {
+  onReset,
+}: {
+  onReset: () => void
+}) {
   return (
-    <Empty className='min-h-44 px-3 py-6'>
-      <EmptyHeader>
-        <EmptyMedia variant='icon'>
-          <History />
-        </EmptyMedia>
-        <EmptyTitle className='text-sm'>还没有保存版本</EmptyTitle>
-        <EmptyDescription>
-          {currentResume
-            ? '保存后，可以对比改动或恢复到这个版本。'
-            : '先选择一份云端简历，再保存版本。'}
-        </EmptyDescription>
-      </EmptyHeader>
-    </Empty>
+    <div
+      role='status'
+      className='history-no-match flex min-w-0 flex-1 flex-wrap items-center justify-center gap-x-1 self-center text-sm text-muted-foreground'
+    >
+      没有符合条件的版本
+      <Button variant='link' size='sm' onClick={onReset}>
+        清除筛选
+      </Button>
+    </div>
   )
 }

@@ -16,7 +16,7 @@ export function ChartEmpty({
 }: {
   icon: ReactNode
   title: string
-  description: string
+  description?: string
   children?: ReactNode
 }) {
   return (
@@ -26,7 +26,9 @@ export function ChartEmpty({
           {icon}
         </EmptyMedia>
         <EmptyTitle className='text-sm'>{title}</EmptyTitle>
-        <EmptyDescription className='text-xs'>{description}</EmptyDescription>
+        {description && (
+          <EmptyDescription className='text-xs'>{description}</EmptyDescription>
+        )}
       </EmptyHeader>
       {children && <EmptyContent>{children}</EmptyContent>}
     </Empty>

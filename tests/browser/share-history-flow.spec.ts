@@ -170,6 +170,39 @@ test('历史版本先选云端简历，保存首版后显示版本记录', async
   await page.goto('/history')
   await page.getByRole('button', { name: '选择简历' }).click()
   await page.getByRole('menuitemradio', { name: /测试简历/ }).click()
+
+  const preview = page.getByRole('region', { name: '简历预览' })
+  const timeline = page.getByRole('region', { name: '版本记录' })
+
+  await expect(preview).toContainText('原文')
+  await expect(timeline).toHaveCount(0)
+
+  const zoom = page.getByRole('button', { name: '放大预览' })
+
+  await expect(zoom).toBeEnabled()
+
+  for (let round = 0; round < 2; round++) {
+    await zoom.click()
+
+    const enlarged = page.getByRole('dialog', { name: /简历预览/ })
+
+    await expect(enlarged).toContainText('原文')
+
+    const sheet = enlarged.locator('[data-resume-page]').first()
+
+    const pageWidth = () =>
+      sheet.evaluate((el) => el.getBoundingClientRect().width)
+
+    await expect.poll(pageWidth).toBeLessThan(390)
+    await enlarged.getByRole('button', { name: '原尺寸' }).click()
+    await expect.poll(pageWidth).toBeGreaterThan(700)
+    await enlarged.getByRole('button', { name: '适应宽度' }).click()
+    await expect.poll(pageWidth).toBeLessThan(390)
+    await page.keyboard.press('Escape')
+    await expect(zoom).toBeFocused()
+  }
+
+  await page.setViewportSize({ width: 1280, height: 720 })
   await page.getByRole('button', { name: '保存首个版本' }).click()
   await page.getByLabel('版本名称').fill('首份投递稿')
   await page.getByRole('button', { name: '保存为新版本' }).click()
@@ -178,7 +211,39 @@ test('历史版本先选云端简历，保存首版后显示版本记录', async
     page.getByText('首份投递稿', { exact: true }).first(),
   ).toBeVisible()
 
-  await expect(page.getByRole('button', { name: '保存当前版本' })).toBeEnabled()
+  await expect(page.getByText('已保存至 V1')).toBeVisible()
+
+  await expect(page.getByRole('button', { name: '保存当前版本' })).toHaveCount(
+    0,
+  )
+
+  await expect(timeline).toBeVisible()
+
+  const first = timeline.locator('[data-history-entry="1"]')
+
+  await first.click()
+  await expect(first).toHaveAttribute('aria-pressed', 'true')
+  await expect(preview).toContainText('原文')
+  await expect(zoom).toBeEnabled()
+
+  const edit = page.getByRole('button', { name: '编辑信息' })
+
+  await edit.click()
+
+  const editing = page.getByRole('dialog', { name: /编辑版本信息/ })
+
+  await expect(editing.getByLabel('版本名称')).toHaveValue('首份投递稿')
+  await expect(editing.getByRole('button', { name: '保存修改' })).toBeDisabled()
+  await editing.getByRole('button', { name: '取消', exact: true }).click()
+  await expect(edit).toBeFocused()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(preview).toBeVisible()
+  await first.focus()
+  await first.press('ArrowLeft')
+
+  await expect(
+    timeline.locator('[data-history-entry="current"]'),
+  ).toHaveAttribute('aria-pressed', 'true')
 
   expect(writes).toEqual([
     expect.objectContaining({

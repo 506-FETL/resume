@@ -9,6 +9,7 @@ export function useHistoryMotion() {
   const layout = reduceMotion ? { duration: 0 } : SPRING.layout
 
   const style = {
+    '--history-slow': `${reduceMotion ? 0 : DURATION.slow}s`,
     '--history-fast': `${reduceMotion ? 0 : DURATION.fast}s`,
     '--history-base': `${reduceMotion ? 0 : DURATION.base}s`,
     '--history-ease': `cubic-bezier(${EASE.out.join(',')})`,

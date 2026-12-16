@@ -1,14 +1,7 @@
 import type { ValueType } from '../types'
 import { FIELD_LABEL_MAP, PREVIEW_RENDERER_MAP } from '../const'
 
-export function calculateRating(score: number) {
-  if (score >= 90) return 'text-green-600'
-  if (score >= 80) return 'text-emerald-600'
-  if (score >= 60) return 'text-yellow-600'
-  if (score >= 40) return 'text-orange-600'
-
-  return 'text-red-600'
-}
+export { calculateRating } from '@/lib/ats/rating'
 
 export function calculateReadabilityRating(score: number) {
   if (score >= 9) return 'text-green-600'

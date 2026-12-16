@@ -1,13 +1,9 @@
 import type { StoreApi } from 'zustand'
-import type { HistorySelection } from '../types'
 import type { HistoryStoreState } from './types'
 
 export interface HistoryUiSlice {
-  mobilePanel: 'timeline' | 'detail'
-  timelineFocusTarget: HistorySelection
-  showDetail: () => void
-  showTimeline: (target: HistorySelection) => void
-  clearTimelineFocus: () => void
+  saveDialogOpen: boolean
+  setSaveDialogOpen: (open: boolean) => void
   savingCurrent: boolean
   savingMetadata: boolean
   restoring: boolean
@@ -18,12 +14,8 @@ type Set = StoreApi<HistoryStoreState>['setState']
 
 export function createHistoryUiSlice(set: Set): HistoryUiSlice {
   return {
-    mobilePanel: 'timeline',
-    timelineFocusTarget: null,
-    showDetail: () => set({ mobilePanel: 'detail', timelineFocusTarget: null }),
-    showTimeline: (target) =>
-      set({ mobilePanel: 'timeline', timelineFocusTarget: target }),
-    clearTimelineFocus: () => set({ timelineFocusTarget: null }),
+    saveDialogOpen: false,
+    setSaveDialogOpen: (open) => set({ saveDialogOpen: open }),
     savingCurrent: false,
     savingMetadata: false,
     restoring: false,

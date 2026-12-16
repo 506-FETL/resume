@@ -1,22 +1,19 @@
-import type { MouseEventHandler } from 'react'
-import { PageHeader } from '@/components/layout/page-layout'
-import { Button } from '@/components/ui/button'
+import type { ReactNode, MouseEventHandler } from 'react'
+import { RecentHeading } from '@/features/dashboard/layout'
 
-interface HeaderProps {
+export default function Header({
+  onCreate,
+  total,
+  children,
+}: {
   onCreate: MouseEventHandler<HTMLButtonElement>
-}
-
-function Header({ onCreate }: HeaderProps) {
+  total?: number
+  children: ReactNode
+}) {
   return (
-    <PageHeader
-      title='最近简历'
-      actions={
-        <Button variant='outline' onClick={onCreate}>
-          创建简历
-        </Button>
-      }
-    />
+    <section aria-label='最近简历' className='flex min-w-0 flex-col gap-5'>
+      <RecentHeading onCreate={onCreate} total={total} />
+      {children}
+    </section>
   )
 }
-
-export default Header

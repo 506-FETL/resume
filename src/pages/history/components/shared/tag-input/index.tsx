@@ -43,78 +43,72 @@ export default function VersionTagInput({
       transition={{ layout: dialogMotion.layoutTransition }}
       className='flex flex-col gap-3'
     >
-      <div className='relative flex min-h-7 flex-wrap gap-2'>
+      <div className='relative flex flex-wrap gap-2 empty:hidden'>
         <AnimatePresence initial={false} mode='popLayout'>
-          {value.length > 0 ? (
-            value.map((tag) => (
-              <PresenceDiv
-                key={`tag:${tag}`}
-                layout={!dialogMotion.reduceMotion}
-                initial={{
-                  opacity: 0,
-                  scale: dialogMotion.reduceMotion ? 1 : 0.96,
-                  y: dialogMotion.reduceMotion ? 0 : 4,
-                }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{
-                  opacity: 0,
-                  scale: dialogMotion.reduceMotion ? 1 : 0.96,
-                  transition: dialogMotion.exitTransition,
-                }}
-                transition={{
-                  ...dialogMotion.enterTransition,
-                  layout: dialogMotion.layoutTransition,
-                }}
-              >
-                <Badge variant='secondary' className='gap-1.5 px-2 py-1'>
-                  {tag}
-                  <Button
-                    type='button'
-                    variant='ghost'
-                    size='icon-xs'
-                    className='-mr-1 size-4 rounded-full'
-                    aria-label={`移除标签 ${tag}`}
-                    onClick={() => {
-                      inputRef.current?.focus()
-                      onChange(value.filter((item) => item !== tag))
-                    }}
-                  >
-                    <X />
-                  </Button>
-                </Badge>
-              </PresenceDiv>
-            ))
-          ) : (
-            <motion.span
-              key='empty'
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0, transition: dialogMotion.exitTransition }}
-              transition={dialogMotion.enterTransition}
-              className='self-center text-sm text-muted-foreground'
+          {value.map((tag) => (
+            <PresenceDiv
+              key={`tag:${tag}`}
+              layout={!dialogMotion.reduceMotion}
+              initial={{
+                opacity: 0,
+                scale: dialogMotion.reduceMotion ? 1 : 0.96,
+                y: dialogMotion.reduceMotion ? 0 : 4,
+              }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{
+                opacity: 0,
+                scale: dialogMotion.reduceMotion ? 1 : 0.96,
+                transition: dialogMotion.exitTransition,
+              }}
+              transition={{
+                ...dialogMotion.enterTransition,
+                layout: dialogMotion.layoutTransition,
+              }}
             >
-              暂未添加标签
-            </motion.span>
-          )}
+              <Badge variant='secondary' className='gap-1.5 px-2 py-1'>
+                {tag}
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon-xs'
+                  className='-mr-1 size-4 rounded-full'
+                  aria-label={`移除标签 ${tag}`}
+                  onClick={() => {
+                    inputRef.current?.focus()
+                    onChange(value.filter((item) => item !== tag))
+                  }}
+                >
+                  <X />
+                </Button>
+              </Badge>
+            </PresenceDiv>
+          ))}
         </AnimatePresence>
       </div>
 
-      <div className='flex flex-col gap-2 sm:flex-row'>
+      <div className='flex items-center gap-2'>
         <Input
           ref={inputRef}
           value={inputValue}
-          placeholder='输入标签后按回车，例如：春招、投递版'
+          id='version-tags'
+          placeholder='输入后按回车添加'
           onChange={(event) => setInputValue(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
               event.preventDefault()
               appendTag()
             }
           }}
         />
-        <Button type='button' variant='outline' onClick={appendTag}>
+        <Button
+          type='button'
+          variant='outline'
+          onClick={appendTag}
+          disabled={!inputValue.trim()}
+          aria-label='添加标签'
+        >
           <Plus data-icon='inline-start' />
-          添加标签
+          <span className='hidden sm:inline'>添加标签</span>
         </Button>
       </div>
     </motion.div>

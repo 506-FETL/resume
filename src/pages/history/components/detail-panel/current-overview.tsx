@@ -1,20 +1,20 @@
+import { formatDateTime } from '@/utils/date'
 import useHistoryStore from '../../store'
+import { getResumeTypeLabel } from '../../utils'
 
 export default function CurrentOverview() {
-  const currentResume = useHistoryStore((state) => state.currentResume)
+  const current = useHistoryStore((s) => s.currentResume)
 
-  if (!currentResume) {
-    return null
-  }
+  if (!current) return null
 
   return (
-    <dl className='min-w-0'>
-      <dt className='text-xs text-muted-foreground'>简历说明</dt>
-      <dd className='mt-1.5 break-words text-sm leading-6'>
-        {currentResume.description || (
-          <span className='text-muted-foreground'>暂无说明</span>
-        )}
-      </dd>
-    </dl>
+    <div className='history-stamp mb-3'>
+      <span>{getResumeTypeLabel(current.type)}</span>
+      {current.updatedAt && (
+        <time dateTime={current.updatedAt}>
+          {formatDateTime(current.updatedAt)} 更新
+        </time>
+      )}
+    </div>
   )
 }

@@ -8,8 +8,6 @@ export { useDashboardExtras } from './extras'
 
 export type { DashboardFunnel } from './types'
 
-export type { DashboardActionTone } from './types'
-
 export type { DashboardAction } from './types'
 
 export type { DashboardInsights } from './types'
