@@ -52,7 +52,7 @@ const initial = {
   query: '',
   filter: 'all' as const,
   offset: 0,
-  view: 'grid' as const,
+  view: 'list' as const,
   sourceId: null,
   versionId: undefined,
   blockId: undefined,

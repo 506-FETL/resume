@@ -3,9 +3,7 @@ import { AnimatePresence } from 'motion/react'
 import { Trash2 } from 'lucide-react'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { Button } from '@/components/ui/button'
-import { Card, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Item, ItemContent, ItemTitle } from '@/components/ui/item'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { CONTENT_SWITCH } from '@/lib/motion'
 import type { ExperienceSource } from '@/lib/experience-sources/types'
@@ -14,7 +12,9 @@ import {
   STATUS_LABEL,
 } from '@/features/experience-sources/utils'
 import { cn } from '@/lib/utils'
-import { EXPERIENCE_SOURCE_APPEARANCE } from '@/features/experience-sources/appearance'
+import { fileMark } from './file-mark'
+import SourceIcon from './source-icon'
+import { ARCHIVE_FORMAT_NAMES } from '../../const'
 import { useExperiencePageStore } from '../../store'
 import type { ExperienceView } from '../../types'
 
@@ -29,8 +29,9 @@ export default function SourceItem({
   disabled: boolean
   scrollRef: RefObject<HTMLDivElement | null>
 }) {
-  const appearance = EXPERIENCE_SOURCE_APPEARANCE[source.kind]
-  const Icon = appearance.icon
+  const compact = view === 'list'
+  const { type, label: format, title, suffix } = fileMark(source)
+  const excerpt = source.previewText.trim().slice(0, 160)
   const status = source.status !== 'ready' ? STATUS_LABEL[source.status] : null
 
   const selectionMode = useExperiencePageStore((state) => state.selectionMode)
@@ -60,12 +61,7 @@ export default function SourceItem({
   }
 
   const action = (
-    <div
-      className={cn(
-        'absolute right-3 flex size-9 items-center justify-center',
-        view === 'grid' ? 'top-4' : 'top-1/2 -translate-y-1/2',
-      )}
-    >
+    <div className='mr-1.5 flex size-9 shrink-0 items-center justify-center'>
       <AnimatePresence mode='wait' initial={false}>
         <PresenceDiv
           key={selectionMode ? 'select' : 'delete'}
@@ -98,10 +94,10 @@ export default function SourceItem({
               size='icon'
               disabled={disabled}
               aria-label={`删除${source.name}`}
-              className='text-muted-foreground hover:text-destructive'
+              className='text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:ring-inset'
               onClick={() => requestDelete([source])}
             >
-              <Trash2 />
+              <Trash2 className='size-[15px]' />
             </Button>
           )}
         </PresenceDiv>
@@ -109,56 +105,12 @@ export default function SourceItem({
     </div>
   )
 
-  if (view === 'list')
-    return (
-      <Item
-        className={cn(
-          'relative min-w-0 gap-0 rounded-lg p-0 transition-colors duration-(--ui-motion-fast)',
-          selected && selectionMode && 'bg-muted',
-        )}
-      >
-        <Button
-          type='button'
-          variant='ghost'
-          disabled={disabled}
-          data-source-id={source.id}
-          aria-label={label}
-          aria-pressed={selectionMode ? selected : undefined}
-          onClick={activate}
-          className='h-auto min-w-0 w-full whitespace-normal flex-nowrap items-center justify-start gap-3 rounded-[inherit] px-3 py-3 pr-14 text-left font-normal'
-        >
-          <span
-            className={cn(
-              'flex size-9 shrink-0 items-center justify-center rounded-lg',
-              appearance.className,
-            )}
-          >
-            <Icon className='size-4' aria-hidden />
-          </span>
-          <ItemContent className='min-w-0'>
-            <ItemTitle className='w-full min-w-0 max-w-full text-base'>
-              <span className='line-clamp-2 w-full min-w-0 break-words'>
-                {source.name}
-              </span>
-            </ItemTitle>
-            <p className='line-clamp-1 break-words text-sm text-muted-foreground'>
-              {source.previewText.slice(0, 160)}
-            </p>
-            <p className='text-xs text-muted-foreground'>
-              {appearance.label} · {formatSourceDate(source.updatedAt)}
-              {status ? ` · ${status}` : ''}
-            </p>
-          </ItemContent>
-        </Button>
-        {action}
-      </Item>
-    )
-
   return (
-    <Card
+    <div
       className={cn(
-        'relative h-full min-w-0 gap-0 p-0 shadow-none ring-border/80 transition-[background-color,box-shadow] duration-(--ui-motion-fast)',
-        selected && selectionMode && 'bg-muted ring-primary/60',
+        'flex min-w-0 items-center rounded-lg transition-colors duration-(--ui-motion-fast) hover:bg-muted/55',
+        !compact && 'h-full rounded-xl border border-border/80',
+        selected && selectionMode && 'bg-muted hover:bg-muted',
       )}
     >
       <Button
@@ -166,55 +118,72 @@ export default function SourceItem({
         variant='ghost'
         disabled={disabled}
         data-source-id={source.id}
+        data-motion={!reduced}
         aria-label={label}
+        aria-description={status ?? undefined}
         aria-pressed={selectionMode ? selected : undefined}
+        title={source.name}
         onClick={activate}
-        className='h-full min-h-56 w-full flex-col items-stretch justify-start gap-3 rounded-[inherit] p-4 whitespace-normal text-left font-normal'
+        className={cn(
+          'h-auto min-w-0 flex-1 shrink justify-start gap-3 rounded-[inherit] border-0 px-2 text-left font-normal whitespace-normal hover:bg-transparent focus-visible:ring-inset dark:hover:bg-transparent',
+          compact
+            ? 'min-h-16 py-2.5 pl-0.5 @min-[600px]/workspace:gap-4 @min-[600px]/workspace:px-3'
+            : 'min-h-24 self-stretch py-3 pl-3.5',
+        )}
       >
-        <div className='flex items-center gap-2.5 pr-10'>
-          <span
-            className={cn(
-              'flex size-9 shrink-0 items-center justify-center rounded-lg',
-              appearance.className,
+        <SourceIcon type={type} label={format} />
+        <span
+          className={cn(
+            'flex min-w-0 flex-1 flex-col gap-0.5',
+            compact &&
+              '@min-[600px]/workspace:grid @min-[600px]/workspace:grid-cols-[minmax(0,1fr)_auto] @min-[600px]/workspace:items-center @min-[600px]/workspace:gap-6 @min-[800px]/workspace:grid-cols-[minmax(0,1fr)_6rem_9rem]',
+          )}
+        >
+          <span className='min-w-0'>
+            <span className='line-clamp-2 text-sm leading-5 font-medium wrap-anywhere @min-[600px]/workspace:text-[15px]'>
+              {title}
+              {compact && suffix && (
+                <span className='font-normal text-muted-foreground'>
+                  {suffix}
+                </span>
+              )}
+            </span>
+            {excerpt && (
+              <span className='mt-0.5 block truncate text-[13px] text-muted-foreground'>
+                {excerpt}
+              </span>
             )}
-          >
-            <Icon className='size-5' aria-hidden />
           </span>
-          <span className='text-xs font-medium text-muted-foreground'>
-            {appearance.label}
-          </span>
-        </div>
-        <CardTitle className='line-clamp-2 min-w-0 max-w-full break-words text-base leading-6 font-semibold'>
-          {source.name}
-        </CardTitle>
-        <p className='line-clamp-3 break-words text-sm leading-relaxed text-muted-foreground'>
-          {source.previewText.slice(0, 160) ||
-            (status
-              ? '资料尚未准备完成。'
-              : source.kind === 'image'
-                ? '打开查看图片原件，可放大或下载。'
-                : source.kind === 'file'
-                  ? '原件已保存，打开查看或下载。'
-                  : '打开查看保存的原文。')}
-        </p>
-        <div className='mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-1 text-xs leading-5 text-muted-foreground'>
-          <time dateTime={source.updatedAt}>
-            {formatSourceDate(source.updatedAt)}
-          </time>
-          {status && (
-            <span
-              className={
-                source.status.includes('failed')
-                  ? 'text-destructive'
-                  : undefined
-              }
-            >
-              {status}
+          {compact && (
+            <span className='hidden text-[13px] text-muted-foreground @min-[800px]/workspace:block'>
+              {ARCHIVE_FORMAT_NAMES[type]}
             </span>
           )}
-        </div>
+          <span
+            className={cn(
+              'flex flex-wrap items-center gap-x-2 text-xs leading-5 text-muted-foreground tabular-nums',
+              compact &&
+                '@min-[600px]/workspace:flex-col @min-[600px]/workspace:items-end @min-[600px]/workspace:text-[13px]',
+            )}
+          >
+            <time dateTime={source.updatedAt}>
+              {formatSourceDate(source.updatedAt)}
+            </time>
+            {status && (
+              <span
+                className={
+                  source.status.includes('failed')
+                    ? 'text-destructive'
+                    : undefined
+                }
+              >
+                {status}
+              </span>
+            )}
+          </span>
+        </span>
       </Button>
       {action}
-    </Card>
+    </div>
   )
 }
