@@ -15,6 +15,8 @@
 
 ## 发布与收录
 
+发布前先跑 `pnpm seo:check --local`。巡检会从首页的静态链接出发，检查两个工具能否直达、所有公开页能否在两次点击内到达。发布后用相同构建对照正式站。地图差异会列出缺少、重复和清单外的数量，只展示已知缺失路径的前 3 项。遇到版本差异，先核对部署和地图，不能把尚未发布的页面记为搜索引擎已排除。
+
 1. 确认正式站首页的 canonical 和实际使用的协议、域名一致。运行 `pnpm seo:report`。如果站点地图返回 HTML、多个网址返回相同首页，先核对发布版本和静态路由，确认未知网址返回 404。查看[自托管配置](self-hosting.md#搜索验证与监控)。
 2. 在 [Google Search Console](https://support.google.com/webmasters/answer/9008080?hl=zh-Hans) 验证域名资源或正式站 URL 前缀。验证通过且技术巡检通过后，由有权限的站点负责人提交 `https://www.506resume.cc/sitemap.xml`。自托管请替换域名。只提交包含公开规范网址的地图，不提交编辑器、分享页或带查询参数的地址。
 3. 核对地图处理时间和错误。用 URL 检查查看首页、模板、范例与工具的收录结论、最后抓取时间和 Google 选择的规范网址。API 展示 Google 已知版本，排查刚修好的页面时还需在平台执行实时测试。地图提交和请求抓取均不保证收录。参考 [Google 地图指南](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)、[请求重新抓取](https://developers.google.com/search/docs/crawling-indexing/ask-google-to-recrawl)、[URL 检查](https://developers.google.com/webmaster-tools/v1/urlInspection.index/inspect)。
@@ -37,13 +39,26 @@
 
 URL 前缀资源可以省略 GSC_PROPERTY，默认使用含结尾斜杠的站点根网址。域名资源必须覆盖正式主机。401 时更新临时令牌，403 时核对资源、API 开通和只读授权，429 时等配额恢复。单个页面检查失败会显示未知或失败，不会归为排除。
 
-采集按公开网址精确过滤，查询网页搜索，单独请求总数、网页和最多 1000 条查询。以太平洋时间首个未完成日期的前一天为截止日，缺少该日期时保守回退三天。只取 `final` 数据，比较连续两个 28 天周期。统计按网页聚合，可能与按资源聚合的控制台图表不同。参考 [Search Analytics 参数](https://developers.google.com/webmaster-tools/v1/searchanalytics/query)和[数据可用性](https://developers.google.com/webmaster-tools/v1/how-tos/all-your-data)。
+`--google` 先核对正式站地图。地图无法读取或网址集合与本地不一致时，只向 Google 查询地图处理记录，跳过效果和逐页检查。平台的网页提交数、上次下载时间和处理错误分别展示。不要把提交数当作已发现或已收录数。见 [Google 地图字段说明](https://developers.google.com/webmaster-tools/v1/sitemaps)。
+
+逐页检查按栏目汇总。只有平台明确表示网址未知且没有上次抓取时间时，才单列“尚未识别”。检查失败、缺失或不确定的记录归入“未确认”。报告目录中的 `observed-crawls.json` 只保存公开网址和本机历次采集到的最早抓取时间。平台提供的是[最近抓取时间](https://developers.google.com/webmaster-tools/v1/urlInspection.index/UrlInspectionResult)，无法据此还原首次访问。日期按 UTC 展示。CSV 和演示模式都不会写入这份记录。
+
+效果查询按公开网址精确过滤，分别请求网页搜索总数、网页、搜索词、网页与搜索词组合、设备和国家或地区。每期的搜索词和组合各取最多 1000 条。以太平洋时间首个未完成日期的前一天为截止日，缺少该日期时保守回退三天。只取 `final` 数据，比较连续两个 28 天周期。统计按网页聚合，可能与按资源聚合的控制台图表不同。参考 [Search Analytics 参数](https://developers.google.com/webmaster-tools/v1/searchanalytics/query)和[数据可用性](https://developers.google.com/webmaster-tools/v1/how-tos/all-your-data)。
 
 ## CSV 导入与复盘
 
 在 Google 搜索效果报告中选择网页搜索和每日粒度，打开点击、曝光、点击率和平均排名。选择已经完成的连续 28 天，导出 CSV 并解压。比较时用相同筛选条件另导出紧邻的前 28 天。每期使用单独目录，保留日期、网页和查询三张表，支持简体中文及英文列名。只有一期时省略 `--previous`，不推算环比。CSV 不提供收录结论。
 
+可选保留设备、国家或地区两张表。只有真实的联合明细才能把搜索词对应到落地页。若另有同一周期和筛选范围的联合表，放入该期目录，前两列为网页和查询，顺序可交换。同一网页和查询的组合只出现一次。以下数据仅为格式示例。
+
+```csv
+Page,Query,Clicks,Impressions,Position
+https://www.506resume.cc/resume-templates,简历模板怎么选,2,80,9.5
+```
+
 总览根据每日数据重新计算点击率与曝光加权排名。网页明细只列公开清单内的网址，搜索词和总览沿用导出范围。请先确认站点、日期和筛选条件。平台可能省略匿名词或长尾记录，导出的日排名可能已四舍五入，不能直接把搜索词表相加作为总数。详见 [Google 效果报告说明](https://support.google.com/webmasters/answer/7576553?hl=zh-Hans)。
+
+复盘时先看“搜索词与落地页”。报告按曝光量列出平均排名 4 至 20 的非品牌组合，只在两期都有同词同页记录时显示差值。这个范围用于挑选要复核的页面。其他组合可以展开查看。品牌词按 GResume 和 506resume 的常见大小写、空格和连字符写法识别。品牌占比只代表可见搜索词。设备和地区表为各自的整体分布，不能据此判断某个词在哪类设备上掉了排名。
 
 ## 巡检与复查节奏
 

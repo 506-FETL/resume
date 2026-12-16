@@ -8,6 +8,7 @@ import { readGoogle } from './search-monitor/google.ts'
 import { example } from './search-monitor/example.ts'
 import { readCsv } from './search-monitor/csv.ts'
 import { renderReport } from './search-monitor/report.ts'
+import { recordCrawls } from './search-monitor/crawls.ts'
 
 async function main() {
   const { values } = parseArgs({
@@ -40,16 +41,25 @@ async function main() {
 
   const urls = await publicUrls()
   let data = { inspections: [], errors: [] }
+  const token = process.env.GSC_ACCESS_TOKEN?.trim()
+
+  if (mode === 'api' && !token)
+    throw Error(
+      '未提供临时 GSC_ACCESS_TOKEN，请在本机配置只读授权，或改用 --csv。',
+    )
+
+  const audit =
+    mode === 'api' || mode === 'technical' ? await auditSite(urls) : undefined
+
+  const technical = audit?.issues
 
   if (mode === 'api') {
-    const token = process.env.GSC_ACCESS_TOKEN?.trim()
-
-    if (!token)
-      throw Error(
-        '未提供临时 GSC_ACCESS_TOKEN，请在本机配置只读授权，或改用 --csv。',
-      )
-
-    data = await readGoogle(site, urls, token, process.env.GSC_PROPERTY)
+    data = await readGoogle(
+      site,
+      audit.sitemapMatches ? urls : null,
+      token,
+      process.env.GSC_PROPERTY,
+    )
   } else if (mode === 'csv') {
     try {
       data = await readCsv(values.csv, urls, values.previous)
@@ -59,9 +69,6 @@ async function main() {
       throw error
     }
   } else if (mode === 'demo') data = example(urls)
-
-  const technical =
-    mode === 'api' || mode === 'technical' ? await auditSite(urls) : undefined
 
   const created = new Date().toISOString()
 
@@ -77,6 +84,16 @@ async function main() {
   const file = join(folder, mode + '-' + created.replaceAll(':', '-') + '.html')
 
   await mkdir(folder, { recursive: true, mode: 0o700 })
+
+  if (mode === 'api' && data.inspections.length) {
+    try {
+      data.inspections = await recordCrawls(folder, data.inspections)
+    } catch {
+      data.errors.push(
+        '未能读写本机抓取记录，请检查报告目录中的 observed-crawls.json。',
+      )
+    }
+  }
 
   await writeFile(
     file,

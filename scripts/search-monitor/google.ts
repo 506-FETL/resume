@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import escapeRegExp from 'lodash/escapeRegExp.js'
-import { shift, period, type SearchData } from './model.ts'
+import { shift, period, addPair, type SearchData } from './model.ts'
 
 const row = z.object({
   keys: z.array(z.string()).optional(),
@@ -34,14 +34,26 @@ const inspection = z.object({
 
 const count = z
   .union([z.number().int().nonnegative(), z.string().regex(/^\d+$/)])
-  .default(0)
+  .transform(Number)
 
 const sitemap = z.object({
   lastDownloaded: z.iso.datetime({ offset: true }).optional(),
   isPending: z.boolean().optional(),
-  warnings: count,
-  errors: count,
+  warnings: count.default(0),
+  errors: count.default(0),
+  contents: z
+    .array(z.object({ type: z.string(), submitted: count.optional() }))
+    .optional(),
 })
+
+const dimensions = [
+  ['total', '汇总', []],
+  ['pages', '网页', ['page']],
+  ['queries', '搜索词', ['query']],
+  ['pairs', '网页与搜索词', ['page', 'query']],
+  ['devices', '设备', ['device']],
+  ['countries', '国家或地区', ['country']],
+] as const
 
 export function propertyFor(site: URL, value = site.href) {
   if (value === site.href) return value
@@ -70,7 +82,7 @@ const failures: Record<number, string> = {
 
 export async function readGoogle(
   site: URL,
-  urls: string[],
+  urls: string[] | null,
   token: string,
   property = site.href,
   request = fetch,
@@ -141,14 +153,44 @@ export async function readGoogle(
   )
 
   if (map) {
+    const submitted = map.contents?.find(
+      (entry) => entry.type === 'web',
+    )?.submitted
+
     data.sitemap = [
-      map.isPending
-        ? '等待处理'
-        : '错误 ' + map.errors + ' 项，警告 ' + map.warnings + ' 项',
+      map.isPending ? '等待处理' : '',
+      '错误 ' + map.errors + ' 项，警告 ' + map.warnings + ' 项',
+      submitted === undefined
+        ? '未返回网页数'
+        : '提交网页 ' + submitted + ' 个',
       map.lastDownloaded
         ? '上次下载 ' + map.lastDownloaded.slice(0, 10)
         : '暂无下载时间',
-    ].join(' · ')
+    ]
+      .filter(Boolean)
+      .join(' · ')
+
+    if (map.errors > 0)
+      data.errors.push(
+        'Google 站点地图有错误，请查看平台详情，并用实际网址测试确认当前能否下载。',
+      )
+    else if (
+      urls &&
+      !map.isPending &&
+      submitted !== undefined &&
+      submitted !== urls.length
+    )
+      data.errors.push(
+        'Google 站点地图网页数与本地清单不同，请核对发布版本和上次下载日期。',
+      )
+  }
+
+  if (!urls) {
+    data.errors.push(
+      '正式站地图与本地构建清单未核对通过，已跳过逐页收录和效果查询。请核对部署版本与地图响应。',
+    )
+
+    return data
   }
 
   if (blocked) return data
@@ -159,7 +201,12 @@ export async function readGoogle(
         {
           dimension: 'page',
           operator: 'includingRegex',
-          expression: '^(' + urls.map(escapeRegExp).join('|') + ')$',
+          expression:
+            '^' +
+            escapeRegExp(site.origin) +
+            '(' +
+            urls.map((url) => escapeRegExp(new URL(url).pathname)).join('|') +
+            ')$',
         },
       ],
     },
@@ -186,29 +233,41 @@ export async function readGoogle(
 
   const end = cutoff && cutoff <= today ? shift(cutoff, -1) : shift(today, -3)
 
-  async function performance(endDate: string) {
+  async function performance(endDate: string, urls: string[]) {
     const result = period(endDate)
 
-    for (const dimension of ['total', 'page', 'query']) {
-      const response = await read(
-        endDate +
-          ' ' +
-          { total: '汇总', page: '网页', query: '搜索词' }[dimension],
-        endpoint,
-        analytics,
-        {
-          startDate: result.startDate,
-          endDate,
-          dimensions: dimension === 'total' ? [] : [dimension],
-          type: 'web',
-          dataState: 'final',
-          aggregationType: 'byPage',
-          dimensionFilterGroups: filters,
-          rowLimit: dimension === 'query' ? 1000 : Math.max(1, urls.length),
-        },
-      )
+    for (const [dimension, label, keys] of dimensions) {
+      const response = await read(endDate + ' ' + label, endpoint, analytics, {
+        startDate: result.startDate,
+        endDate,
+        dimensions: keys,
+        type: 'web',
+        dataState: 'final',
+        aggregationType: 'byPage',
+        dimensionFilterGroups: filters,
+        rowLimit:
+          dimension === 'total'
+            ? 1
+            : dimension === 'pages'
+              ? urls.length
+              : 1000,
+      })
 
       if (!response) continue
+
+      if (
+        response.rows.some(
+          (item) =>
+            keys.length &&
+            (item.keys?.length !== keys.length ||
+              item.keys.some((key) => !key.trim())),
+        )
+      ) {
+        data.errors.push(endDate + ' ' + label + ' · 返回维度不完整')
+        continue
+      }
+
+      if (dimension === 'pairs') result.pairs = new Map()
 
       for (const item of response.rows) {
         const metric = {
@@ -225,17 +284,20 @@ export async function readGoogle(
         const key = item.keys?.[0]
 
         if (!key) continue
-        if (dimension === 'page') {
+        if (dimension === 'pairs') {
+          if (urls.includes(key))
+            addPair(result.pairs!, key, item.keys![1], metric)
+        } else if (dimension === 'pages') {
           if (urls.includes(key)) result.pages.set(key, metric)
-        } else result.queries.set(key, metric)
+        } else result[dimension].set(key, metric)
       }
     }
 
     return result
   }
 
-  data.current = await performance(end)
-  data.previous = await performance(shift(end, -28))
+  data.current = await performance(end, urls)
+  data.previous = await performance(shift(end, -28), urls)
 
   for (const url of urls) {
     if (blocked) break

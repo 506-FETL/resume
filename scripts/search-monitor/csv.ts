@@ -2,10 +2,26 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parse } from 'csv-parse/sync'
 import { z } from 'zod'
-import { period, shift, type Metric, type SearchData } from './model.ts'
+import {
+  period,
+  shift,
+  addPair,
+  type Metric,
+  type SearchData,
+  type Period,
+} from './model.ts'
 
 const dimension = {
   day: ['date', '日期'],
+  devices: ['device', 'devices', '设备', '设备类型'],
+  countries: [
+    'country',
+    'countries',
+    '国家/地区',
+    '国家或地区',
+    '国家和地区',
+    '国家',
+  ],
   pages: [
     'top pages',
     'page',
@@ -58,6 +74,17 @@ export function parseTable(content: string) {
 
   if (!group) return
 
+  const pageColumn = header.findIndex((key) => dimension.pages.includes(key))
+  const queryColumn = header.findIndex((key) => dimension.queries.includes(key))
+
+  const pairs =
+    pageColumn >= 0 && queryColumn >= 0
+      ? new Map<string, Map<string, Metric>>()
+      : undefined
+
+  if (pairs && Math.max(pageColumn, queryColumn) !== 1)
+    throw Error('联合表前两列应为网页和查询')
+
   const clicks = header.findIndex((key) =>
     ['clicks', '点击次数', '点击量'].includes(key),
   )
@@ -78,26 +105,32 @@ export function parseTable(content: string) {
   for (const row of rows.slice(1)) {
     const key = row[0].trim()
 
-    if (!key || values.has(key)) throw Error('CSV 维度为空或重复')
+    if (!key || values.has(key) || (pairs && !row[1].trim()))
+      throw Error('CSV 维度为空或重复')
 
     const views = number(row[impressions], true)
     const rank = row[position].trim()
 
-    values.set(key, {
+    const metric = {
       clicks: number(row[clicks], true),
       impressions: views,
       position:
         views && rank && !['-', '—', '~'].includes(rank)
           ? number(rank, false) || null
           : null,
-    })
+    }
+
+    if (pairs)
+      addPair(pairs, row[pageColumn].trim(), row[queryColumn].trim(), metric)
+    else values.set(key, metric)
   }
 
-  return { group, values }
+  return { group, values, pairs }
 }
 
 export async function readFolder(folder: string, urls: string[]) {
   const tables: Partial<Record<Group, Map<string, Metric>>> = {}
+  let pairs: Period['pairs']
 
   for (const entry of await readdir(folder, { withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.csv')) continue
@@ -105,6 +138,16 @@ export async function readFolder(folder: string, urls: string[]) {
     const table = parseTable(await readFile(join(folder, entry.name), 'utf8'))
 
     if (!table) continue
+    if (table.pairs) {
+      if (pairs) throw Error('同一目录有重复的联合表')
+
+      pairs = new Map([...table.pairs].filter(([page]) => urls.includes(page)))
+
+      if (table.pairs.size && !pairs.size)
+        throw Error('联合表未匹配任何公开网址')
+
+      continue
+    }
     if (tables[table.group])
       throw Error('同一目录有重复的数据表，请每期单独解压')
 
@@ -153,6 +196,10 @@ export async function readFolder(folder: string, urls: string[]) {
     [...tables.pages].filter(([url]) => urls.includes(url)),
   )
   result.queries = tables.queries
+  result.pairs = pairs
+
+  if (tables.devices) result.devices = tables.devices
+  if (tables.countries) result.countries = tables.countries
 
   if (tables.pages.size && !result.pages.size)
     throw Error('网页表未匹配任何公开网址，请检查站点和导出筛选条件')

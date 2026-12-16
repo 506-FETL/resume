@@ -51,6 +51,12 @@ for (const width of [360, 1440]) {
 
       const img = page.locator('figure img')
 
+      await expect(page.locator('figcaption')).toHaveText('查看大图')
+
+      await expect(
+        page.locator('.pairings a').filter({ hasText: '简历范例' }),
+      ).toHaveCount(0)
+
       await expect(img).toHaveAttribute('alt', new RegExp(item.label))
       await expect(img).toHaveJSProperty('naturalWidth', 794)
       await expect(img).toHaveJSProperty('naturalHeight', 1123)

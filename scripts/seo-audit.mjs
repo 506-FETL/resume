@@ -3,6 +3,7 @@ import { JSDOM } from 'jsdom'
 import { featured } from '../src/guides/featured.ts'
 import { tools } from '../src/guides/navigation.ts'
 import { noindex, site, verification } from './seo-config.mjs'
+import { discoveryIssues, mapDifference } from './search-monitor/discovery.ts'
 
 function locations(xml) {
   const document = new JSDOM(xml, { contentType: 'application/xml' }).window
@@ -39,6 +40,7 @@ export async function publicUrls() {
 
 export async function auditSite(expected, origin = site.href, local = false) {
   const issues = []
+  let sitemapMatches = false
 
   function check(ok, path, message) {
     if (!ok) issues.push((path === '/' ? '首页' : path) + ' · ' + message)
@@ -117,18 +119,19 @@ export async function auditSite(expected, origin = site.href, local = false) {
         )
       }
 
-      check(
-        urls.length === expected.length &&
-          expected.every((url) => urls.includes(url)),
-        '/sitemap.xml',
-        '公开页面与本地构建清单不一致',
-      )
+      const difference = mapDifference(expected, urls)
+
+      sitemapMatches = sitemap.status === 200 && !difference
+
+      if (difference) issues.push('/sitemap.xml · ' + difference)
     }
 
     const titles = new Set()
     const fallback = []
     let homepage
     const toolScripts = new Set()
+    const links = new Map()
+    const paths = new Set(expected.map((url) => new URL(url).pathname))
 
     for (const url of expected) {
       const { pathname } = new URL(url)
@@ -142,6 +145,15 @@ export async function auditSite(expected, origin = site.href, local = false) {
       }
 
       const doc = new JSDOM(html).window.document
+
+      links.set(
+        pathname,
+        new Set(
+          [...doc.querySelectorAll('a[href]')]
+            .map((anchor) => anchor.getAttribute('href'))
+            .filter((path) => paths.has(path)),
+        ),
+      )
 
       const blocked = /\bnoindex\b|\bnone\b/i.test(
         [
@@ -242,6 +254,14 @@ export async function auditSite(expected, origin = site.href, local = false) {
       }
     }
 
+    issues.push(
+      ...discoveryIssues(
+        expected,
+        links,
+        tools.map((tool) => tool.path),
+      ),
+    )
+
     if (fallback.length)
       issues.push(
         fallback.length +
@@ -271,5 +291,5 @@ export async function auditSite(expected, origin = site.href, local = false) {
     issues.push(error.message)
   }
 
-  return issues
+  return { issues, sitemapMatches }
 }

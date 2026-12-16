@@ -52,12 +52,31 @@ test('自动提取时去重，取命中词的第一处原句', () => {
     total: 3,
     missing: ['自动化测试'],
     hits: [
-      { title: 'React', detail: '用 React 做组件库' },
-      { title: '组件库', detail: '用 React 做组件库' },
+      { title: 'React', detail: '用 React 做组件库', offset: 0, index: 2 },
+      { title: '组件库', detail: '用 React 做组件库', offset: 0, index: 9 },
     ],
   })
 
   expect(compareJob('简历', '负责，熟悉，优先', '').total).toBe(0)
+})
+
+test('定位时保留原始换行和空格，按完整关键词确定第一次命中的位置', () => {
+  const text = '  JavaScript。\n\t☕️ 还不会 JAVA 和 C++ ！\n使用 Java。'
+  const { hits } = compareJob(text, '', 'Java, C++')
+
+  expect(hits).toHaveLength(2)
+
+  for (const hit of hits) {
+    expect(hit.offset).toBe(text.indexOf('☕️'))
+
+    expect(text.slice(hit.offset, hit.offset + hit.detail.length)).toBe(
+      '☕️ 还不会 JAVA 和 C++',
+    )
+
+    expect(
+      hit.detail.slice(hit.index, hit.index + hit.title.length).toLowerCase(),
+    ).toBe(hit.title.toLowerCase())
+  }
 })
 
 test('指定关键词替代自动提取并按字面匹配，区分带符号的词', () => {

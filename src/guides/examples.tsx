@@ -1,75 +1,154 @@
+import {
+  ArrowRight,
+  ArrowUpRight,
+  BriefcaseBusiness,
+  CodeXml,
+  GraduationCap,
+  Headphones,
+  Lightbulb,
+  Search,
+  Palette,
+  X,
+} from 'lucide-react'
+import { CoverPaperclip } from '../home/components/cover-marks'
 import { samples, type Sample } from './samples'
+import { Archive, Scribble } from './stationery'
 
-export function ExampleList({ except }: { except?: Sample }) {
+const groups = [
+  { label: '技术研发', icon: CodeXml },
+  { label: '产品与设计', icon: Palette },
+  { label: '运营与增长', icon: Lightbulb },
+  { label: '销售与服务', icon: Headphones },
+  { label: '职能与管理', icon: BriefcaseBusiness },
+  { label: '校园与转行', icon: GraduationCap },
+]
+
+export function SampleLinks({
+  items,
+  directory = false,
+}: {
+  items: Sample[]
+  directory?: boolean
+}) {
   return (
-    <div className='examples'>
-      {samples
-        .filter((item) => item !== except)
-        .map((item) => (
-          <article key={item.path}>
-            <div>
-              <h2>
-                <a href={item.path}>
-                  {item.label} <span aria-hidden='true'>↗</span>
-                </a>
-              </h2>
-              <p>{item.question}</p>
-            </div>
-            <blockquote>{item.focus}</blockquote>
-          </article>
-        ))}
+    <ul className='jobs'>
+      {items.map((item) => (
+        <li
+          key={item.slug}
+          data-slug={directory ? item.slug : undefined}
+          data-terms={
+            directory
+              ? [
+                  item.group,
+                  item.role,
+                  item.label,
+                  item.skills,
+                  item.project,
+                ].join(' ')
+              : undefined
+          }
+        >
+          <a href={item.path} aria-label={item.label}>
+            <b>{item.shortLabel}</b>
+            <span>{item.project}</span>
+            <ArrowUpRight size={19} />
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function RoleSearch() {
+  return (
+    <div className='role-search'>
+      <a className='jump' href='#roles'>
+        按岗位查找 <ArrowRight />
+      </a>
+      <search hidden>
+        <Search size={21} />
+        <input
+          type='search'
+          aria-label='搜索岗位、技能或项目'
+          placeholder='搜索岗位、技能或项目'
+          autoComplete='off'
+          maxLength={80}
+        />
+        <button type='button' aria-label='清空搜索' hidden>
+          <X size={18} />
+        </button>
+      </search>
     </div>
   )
 }
 
-export function ResumeExample({ item }: { item: Sample }) {
+function Peek({ item }: { item: Sample }) {
+  return (
+    <article
+      data-peek={item.slug}
+      data-style={item.templateId}
+      hidden={item !== samples[0]}
+    >
+      <div className='snippet'>
+        <CoverPaperclip />
+        <h3>{item.name}</h3>
+        <span>{item.role}</span>
+        <h4>{item.project}</h4>
+        <p>{item.focus}</p>
+        <small>{item.skills}</small>
+      </div>
+      <a className='jump' href={item.path}>
+        查看简历 <ArrowRight />
+      </a>
+    </article>
+  )
+}
+
+export function ExampleList() {
   return (
     <>
-      <div className='reading'>
-        <article className='paper'>
-          <header>
-            <div>
-              <h2>{item.name}</h2>
-              <p>{item.role}</p>
-            </div>
-            <span>{item.email}</span>
-          </header>
-          <p>{item.intro}</p>
-          <h3>教育背景</h3>
-          <p>{item.education}</p>
-          <h3>{item.slug === 'new-graduate' ? '校园经历' : '工作经历'}</h3>
-          <div className='period'>
-            <strong>{item.experience}</strong>
-            <span>{item.period}</span>
-          </div>
-          <p>{item.duties}</p>
-          <h3>项目经历</h3>
-          <div className='period'>
-            <strong>{item.project}</strong>
-            <span>{item.projectDate}</span>
-          </div>
-          <p>{item.focus}</p>
-          <p>{item.evidence}</p>
-          <h3>相关技能</h3>
-          <p>{item.skills}</p>
-        </article>
-        <aside>
-          <h2>{item.note}</h2>
-          <h3>原来的写法</h3>
-          <blockquote>{item.before}</blockquote>
-          <h3>为什么这样改</h3>
-          <p>{item.reason}</p>
-          <h3>换成你的经历</h3>
-          <p>{item.check}</p>
-          <h3>面试前准备什么</h3>
-          <p>{item.proof}</p>
-          <a href='/resume'>写自己的简历 ↗</a>
+      <section className='cover collection'>
+        <div>
+          <h1>
+            简历<Scribble>范例</Scribble>
+          </h1>
+          <RoleSearch />
+        </div>
+        <Archive />
+      </section>
+      <div className='directory' id='roles'>
+        <nav className='job-index' aria-label='按领域查找'>
+          {groups.map(({ label, icon: Icon }) => (
+            <a key={label} href={'#' + label}>
+              <Icon size={18} />
+              {label}
+            </a>
+          ))}
+        </nav>
+        <div>
+          <p id='results' role='status' aria-live='polite' />
+          {groups.map(({ label }) => {
+            const entries = samples.filter((item) => item.group === label)
+
+            return (
+              <section className='job-group' key={label} id={label}>
+                <h2>
+                  {label}
+                  <span>{entries.length}</span>
+                </h2>
+                <SampleLinks items={entries} directory />
+              </section>
+            )
+          })}
+        </div>
+        <aside className='sample-preview' aria-label='项目摘录' hidden>
+          <template>
+            {samples.map((item) => (
+              <Peek item={item} key={item.slug} />
+            ))}
+          </template>
         </aside>
       </div>
-      <section className='related'>
-        <h2>其他简历范例</h2>
-        <ExampleList except={item} />
-      </section>
     </>
   )
 }

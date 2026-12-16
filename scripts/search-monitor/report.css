@@ -47,6 +47,19 @@ h1 {
 h2 {
   font-size: 23px;
 }
+h3 {
+  margin: 20px 0 0;
+  font-size: 17px;
+}
+summary {
+  color: #244dc1;
+  cursor: pointer;
+  padding: 8px 0;
+}
+th small {
+  color: #47566b;
+  font-weight: 400;
+}
 p,
 footer {
   color: #47566b;
@@ -59,6 +72,7 @@ footer {
 }
 section {
   margin: 34px 0;
+  scroll-margin-top: 18px;
 }
 .notice {
   background: #fff2bd;
@@ -103,7 +117,8 @@ thead {
   text-align: left;
 }
 #indexing td:nth-child(2),
-#indexing td:nth-child(3) {
+#indexing td:nth-child(3),
+#indexing td:nth-child(4) {
   white-space: nowrap;
 }
 #indexing td:last-child {
@@ -127,27 +142,6 @@ footer {
   border-top: 1px solid #d2d5cb;
   padding: 20px 0 48px;
 }
-@media (max-width: 760px) {
-  table {
-    font-size: 14px;
-    min-width: 530px;
-  }
-  th,
-  td {
-    padding: 10px;
-  }
-  th:first-child {
-    width: 9rem;
-  }
-  tbody th:first-child {
-    position: sticky;
-    left: 0;
-    background: white;
-  }
-  .notice {
-    padding: 14px;
-  }
-}
 nav {
   display: flex;
   gap: 6px 20px;
@@ -159,41 +153,53 @@ nav a {
   text-underline-offset: 4px;
   padding: 8px 0;
 }
-section {
-  scroll-margin-top: 18px;
-}
-@media (max-width: 640px) {
-  #overview table {
+@media (max-width: 800px) {
+  .notice {
+    padding: 14px;
+  }
+  table,
+  tbody {
+    display: block;
     min-width: 0;
   }
-  #overview thead {
+  thead {
     position: absolute;
     clip-path: inset(50%);
     height: 1px;
     width: 1px;
     overflow: hidden;
   }
-  #overview tr {
+  tbody tr {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  #overview th {
+  #indexing .scroll:first-of-type tbody tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  th,
+  td {
+    padding: 8px 10px;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  tbody th:first-child {
     grid-column: 1/-1;
-    position: static;
-    width: auto;
+    max-width: none;
     background: #e9edf7;
   }
-  #overview td {
-    text-align: left;
-    font-size: 17px;
+  #indexing tbody td {
+    white-space: normal;
+    max-width: none;
   }
-  #overview td::before {
+  td[data-label]::before {
     content: attr(data-label);
     display: block;
     color: #47566b;
     font-size: 14px;
   }
-  #overview td[colspan] {
+  td[colspan],
+  #indexing .scroll:last-of-type td:nth-child(2),
+  #indexing .scroll:last-of-type td:last-child {
     grid-column: 1/-1;
   }
 }

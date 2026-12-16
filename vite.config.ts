@@ -10,7 +10,8 @@ import { defineConfig, loadEnv } from 'vite'
 import type { Plugin, PreviewServer, ViteDevServer } from 'vite'
 import Pages from 'vite-plugin-pages'
 import wasm from 'vite-plugin-wasm'
-import { navigation, tools } from './src/guides/navigation'
+import { articles } from './src/guides/articles'
+import { navigation, tools, writing } from './src/guides/navigation'
 import { featured } from './src/guides/featured'
 import { samples } from './src/guides/samples'
 import { rewrites } from './vercel.json'
@@ -86,7 +87,9 @@ function experienceFileView(): Plugin {
 }
 
 const guidePaths = new Set(
-  [...navigation, ...samples, ...featured, ...tools].map((page) => page.path),
+  [...navigation, ...samples, writing, ...articles, ...featured, ...tools].map(
+    (page) => page.path,
+  ),
 )
 
 export default defineConfig({

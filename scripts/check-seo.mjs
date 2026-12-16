@@ -15,7 +15,7 @@ const origin = server?.resolvedUrls.local[0] ?? site.href
 
 try {
   const expected = await publicUrls()
-  const issues = await auditSite(expected, origin, local)
+  const { issues } = await auditSite(expected, origin, local)
 
   if (issues.length) {
     console.error(issues.join('\n'))

@@ -14,7 +14,7 @@
 
 以上许可文本来自对应的依赖包，字体和图标的上游地址见各包的 `package.json`。
 
-宣传页另有两份自托管的手写字体子集。英文字母和数字使用 Excalifont，中文等其余字形使用小赖 v3.126。修改宣传页文字后，用 Python、fonttools 4.58.2 和 brotli 1.0.9 运行以下命令。两个参数分别是 [README 图示字体说明](../../docs/assets/readme/fonts/README.md) 列出的原始文件。
+宣传页另有两份自托管的手写字体子集。英文字母和数字使用 Excalifont，中文等其余字形使用小赖 v3.126。修改首页、公开导航或指南手绘插图的文字后，用 Python、fonttools 4.58.2 和 brotli 1.0.9 运行以下命令。两个参数分别是 [README 图示字体说明](../../docs/assets/readme/fonts/README.md) 列出的原始文件。
 
 ```sh
 python scripts/subset-homepage-fonts.py /path/to/Excalifont-Regular.woff2 /path/to/Xiaolai-Regular.ttf

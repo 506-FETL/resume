@@ -73,10 +73,17 @@ test.beforeEach(async ({ page, baseURL }) => {
 })
 
 test('两份同名简历并排，空提醒一行可展开，图表和动态并列', async ({ page }) => {
-  const [first, second] = await page.evaluate(async () => [
-    await window.assistant.createLocal('第一份'),
-    await window.assistant.createLocal('第二份'),
-  ])
+  const { first, savedAt } = await page.evaluate(async () => ({
+    first: await window.assistant.createLocal('第一份'),
+    savedAt: Date.now(),
+  }))
+
+  // 同一毫秒内更新的卡片会按随机主键排序。
+  await page.waitForFunction((time) => Date.now() > time, savedAt)
+
+  const second = await page.evaluate(() =>
+    window.assistant.createLocal('第二份'),
+  )
 
   await page.goto('/workspace')
 

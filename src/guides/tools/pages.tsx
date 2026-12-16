@@ -1,4 +1,6 @@
+import { ArrowRight, ArrowUpRight, LockKeyhole } from 'lucide-react'
 import { checker, match, examples, optimization } from '../navigation'
+import { frontend, internship } from './examples'
 
 function Editor({ job }: { job: boolean }) {
   return (
@@ -32,7 +34,7 @@ function Editor({ job }: { job: boolean }) {
             spellCheck={false}
           />
           <label htmlFor='terms'>
-            指定关键词<span>（可选，用逗号分隔）</span>
+            指定关键词<span>（选填，用逗号分隔）</span>
           </label>
           <input
             id='terms'
@@ -41,13 +43,13 @@ function Editor({ job }: { job: boolean }) {
             spellCheck={false}
             aria-describedby='terms-help'
           />
-          <p id='terms-help'>指定后只查这些词，无需填写职位描述。</p>
+          <p id='terms-help'>填写后只查指定的词，可不填职位描述。</p>
         </>
       )}
       <p id='tool-error' role='alert' />
       <div className='tool-actions'>
         <button type='button' id='run'>
-          {job ? '对照关键词' : '检查简历'}
+          {job ? '查找关键词' : '检查简历'}
         </button>
         <button type='button' id='clear' disabled>
           清空
@@ -60,35 +62,41 @@ function Editor({ job }: { job: boolean }) {
 function CheckExample() {
   return (
     <>
-      <h2>投递前，先核对这段实习</h2>
+      <h2>这段实习经历有两处要改</h2>
       <blockquote>
-        2025.07 — 2025.03
+        {internship.period}
         <br />
-        某某公司 · 运营实习生
+        {internship.position}
         <br />
-        整理活动反馈，参与下次选题。
+        {internship.duty}
       </blockquote>
-      <h3>日期写反了</h3>
-      <p>开始月份晚于结束月份。翻看实习证明，核对年份和月份后再修改。</p>
-      <h3>公司名还是占位文字</h3>
+      <h3>对照实习证明改好后</h3>
+      <p className='rewrite'>{internship.verified}</p>
       <p>
-        如果这份简历用于正式投递，确认是否应当换成真实名称。公开展示时可以保留匿名写法。
+        是月份写反了，还是年份写错了？光看这段简历没法确定。翻出实习证明，核对起止年月，顺手把“某某公司”换成证明上的单位名称。
       </p>
     </>
   )
 }
 
 function MatchExample() {
+  const [before, after] = frontend.rewrite.split('自动化测试')
+
   return (
     <>
-      <h2>没写出关键词，怎么改？</h2>
+      <h2>为什么没匹配到“自动化测试”？</h2>
       <h3>岗位要求</h3>
-      <blockquote>熟悉 React，有组件库和自动化测试经验。</blockquote>
+      <blockquote>{frontend.job}</blockquote>
       <h3>简历原文</h3>
-      <blockquote>用 React 搭建内部组件库，为表单控件编写回归脚本。</blockquote>
-      <h3>“自动化测试”没出现</h3>
+      <blockquote>{frontend.project}</blockquote>
+      <h3>改写后</h3>
+      <p className='rewrite'>
+        {before}
+        <mark>自动化测试</mark>
+        {after}
+      </p>
       <p>
-        如果脚本会自动运行并校验结果，可以写“为表单控件编写自动化测试”，再补充实际的触发条件和测试场景。只做过手工回归时，写清自己测试了哪些操作。
+        这段脚本既提交了表单，又核对了报错信息，所以可以写“自动化测试”。如果你是自己点提交、逐条看提示，就写手工测试，注明测了哪些情况。
       </p>
     </>
   )
@@ -99,8 +107,17 @@ export function Tool({ job = false }: { job?: boolean }) {
 
   return (
     <>
+      <div className='tool-head'>
+        <div>
+          <h1>{job ? match.label : checker.label}</h1>
+        </div>
+        <span>
+          <LockKeyhole size={16} />
+          内容不上传，离开页面即清空
+        </span>
+      </div>
       <noscript>
-        <p>启用 JavaScript 后可以检查自己的文字，也可以直接阅读下方示例。</p>
+        <p>启用 JavaScript 后即可检查简历。</p>
       </noscript>
       <div className='reading tool'>
         <Editor job={job} />
@@ -115,8 +132,24 @@ export function Tool({ job = false }: { job?: boolean }) {
             aria-labelledby='report-title'
           >
             <h2 id='report-title' />
+            {job && (
+              <>
+                <p id='job-changes' />
+                <p>请读一遍原句。同义词可能漏掉，否定句里的词也会被算进去。</p>
+              </>
+            )}
             <dl />
-            <p id='summary' />
+            <div id='sample-revision' hidden>
+              <h3>
+                {job
+                  ? '脚本能自动核对报错，可以这样写'
+                  : '对照这份示例的实习证明'}
+              </h3>
+              <p>{job ? frontend.rewrite : internship.verified}</p>
+              <button type='button' id='revise'>
+                {job ? '用改写示例复查' : '用更正示例复查'}
+              </button>
+            </div>
             <button type='button' id='edit'>
               返回修改
             </button>
@@ -124,25 +157,38 @@ export function Tool({ job = false }: { job?: boolean }) {
         </aside>
       </div>
       <section className='next'>
-        <h2>{job ? '怎样理解关键词匹配结果？' : '简历检查覆盖哪些内容？'}</h2>
+        <h2>{job ? '匹配规则' : '检查范围'}</h2>
         {job ? (
           <p>
-            工具从职位描述中提取最多 24
-            个词，忽略英文大小写，列出每个词在简历中首次出现的原句。Java 和
-            JavaScript
-            分开匹配。同义表达可能没有命中，否定句也可能含有关键词。请结合上下文核对职责，词数不能预测录用机会。
+            最多查 24 个词，每个词只显示第一次出现的句子。英文不区分大小写，Java
+            和 JavaScript 分开查。同义表达可能漏掉，“不会 Java”也会匹配到 Java。
           </p>
         ) : (
           <p>
-            工具查找常见邮箱或电话、教育和经历标题、日期及疑似占位文字。每类列出首个需要核对的地方。非常规标题可能无法识别。粘贴的纯文本不包含原始排版，导出
-            PDF 后还要检查分页，并复制一段正文核对阅读顺序。
+            检查联系方式、教育和经历栏目标题、日期及未替换的占位文字，每类只报一处。分页和阅读顺序请在导出的
+            PDF 里查看。
           </p>
         )}
-        <a href={other.path}>{other.label} ↗</a>
-        <a href={job ? optimization.path : examples.path}>
-          {job ? '按岗位要求改写经历' : '查看完整简历范例'}
+        <a className='jump' href={other.path}>
+          {other.label}
+          <ArrowRight />
         </a>
-        <a href='/optimize'>打开工作台简历优化 ↗</a>
+        <a
+          className='jump'
+          href={
+            job ? '/resume-writing/project-experience' : '/resume-writing/pdf'
+          }
+        >
+          {job ? '项目经历怎么写' : '检查 PDF 的分页和复制顺序'}
+          <ArrowRight />
+        </a>
+        <a className='jump' href={job ? optimization.path : examples.path}>
+          {job ? '用 AI 修改项目经历' : examples.label}
+          <ArrowRight />
+        </a>
+        <a className='jump' href='/optimize'>
+          开始优化 <ArrowUpRight />
+        </a>
       </section>
     </>
   )

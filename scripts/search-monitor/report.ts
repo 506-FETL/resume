@@ -2,11 +2,11 @@ import { readFileSync } from 'node:fs'
 import {
   canonicalMismatch,
   inspectLabel,
-  rate,
   type Report,
-  type Metric,
   type Period,
 } from './model.ts'
+import { escape, table, columns, metrics } from './table.ts'
+import { breakdown, coverage } from './analysis.ts'
 
 const css = readFileSync(new URL('./report.css', import.meta.url), 'utf8')
 
@@ -16,92 +16,6 @@ const labels = {
   csv: 'Google Search Console · 本地 CSV',
   technical: '正式站技术巡检',
 }
-
-const number = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 })
-
-const display = (value: number | null | undefined) =>
-  value == null ? '—' : number.format(value)
-
-function escape(text: string) {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;')
-}
-
-function table(headers: string[], rows: string[]) {
-  return (
-    '<div class="scroll" tabindex="0"><table><thead><tr>' +
-    headers.map((label) => '<th scope="col">' + label + '</th>').join('') +
-    '</tr></thead><tbody>' +
-    rows.join('') +
-    '</tbody></table></div>'
-  )
-}
-
-function percent(metric: Metric) {
-  const ctr = rate(metric)
-
-  return ctr === null ? '—' : display(100 * ctr) + '%'
-}
-
-function change(
-  now: number | null,
-  prior?: number | null,
-  unit = '',
-  inverse = false,
-) {
-  if (now == null || prior == null) return ''
-
-  const delta = Number((now - prior).toFixed(2))
-
-  const tone =
-    delta === 0 ? 'flat' : (inverse ? delta < 0 : delta > 0) ? 'up' : 'down'
-
-  return (
-    '<small class="' +
-    tone +
-    '">' +
-    (delta > 0 ? '+' : '') +
-    display(delta) +
-    unit +
-    '</small>'
-  )
-}
-
-function point(metric?: Metric) {
-  const ctr = metric ? rate(metric) : null
-
-  return ctr === null ? null : 100 * ctr
-}
-
-function metrics(key: string, metric?: Metric, prior?: Metric) {
-  const label = '<th scope="row">' + escape(key) + '</th>'
-
-  if (!metric) return '<tr>' + label + '<td colspan="4">未返回数据</td></tr>'
-
-  const values = [
-    display(metric.clicks) + change(metric.clicks, prior?.clicks),
-    display(metric.impressions) +
-      change(metric.impressions, prior?.impressions),
-    percent(metric) + change(point(metric), point(prior), ' 个百分点'),
-    display(metric.position) +
-      change(metric.position, prior?.position, '', true),
-  ]
-
-  return (
-    '<tr>' +
-    label +
-    values
-      .map((v, i) => '<td data-label="' + columns[i] + '">' + v + '</td>')
-      .join('') +
-    '</tr>'
-  )
-}
-
-const columns = ['点击', '曝光', '点击率', '平均排名']
 
 function dates(period: Period) {
   return period.startDate + ' 至 ' + period.endDate
@@ -179,9 +93,6 @@ function performance(r: Report, dimension: 'pages' | 'queries') {
 function indexing(r: Report) {
   const { inspections } = r
 
-  const count = (value: string) =>
-    inspections.filter((row) => row.verdict === value).length
-
   const rows = inspections.map((row) => {
     const mismatch = canonicalMismatch(row)
 
@@ -197,11 +108,13 @@ function indexing(r: Report) {
     return (
       '<tr><th scope="row">' +
       escape(new URL(row.url).pathname) +
-      '</th><td>' +
+      '</th><td data-label="检查结论">' +
       inspectLabel(row) +
-      '</td><td>' +
+      '</td><td data-label="最早记录">' +
+      escape(row.firstSeenCrawl?.slice(0, 10) ?? '—') +
+      '</td><td data-label="最近抓取">' +
       escape(row.lastCrawlTime?.slice(0, 10) ?? '—') +
-      '</td><td>' +
+      '</td><td data-label="平台说明与规范网址差异">' +
       escape(row.coverageState ?? '—') +
       (mismatch
         ? '<small class="down">' + escape(canonical.join(' · ')) + '</small>'
@@ -211,18 +124,12 @@ function indexing(r: Report) {
   })
 
   const stats = rows.length
-    ? '<p>清单 ' +
-      r.urls.length +
-      ' 页，已收录 ' +
-      count('PASS') +
-      ' 页，排除 ' +
-      count('NEUTRAL') +
-      ' 页，异常 ' +
-      count('FAIL') +
-      ' 页，未知或未完成 ' +
-      (r.urls.length - count('PASS') - count('NEUTRAL') - count('FAIL')) +
-      ' 页。</p>' +
-      table(['页面', '检查结论', '抓取日期', '平台说明与规范网址差异'], rows)
+    ? coverage(r) +
+      '<h3>逐页检查</h3><p>最早记录取自本机保存的抓取日期，Google 可能更早访问过该页。</p>' +
+      table(
+        ['页面', '检查结论', '最早记录', '最近抓取', '平台说明与规范网址差异'],
+        rows,
+      )
     : '<p>暂无 URL 检查结果。HTTP 状态和搜索曝光都不能代替收录检查。</p>'
 
   return (
@@ -242,7 +149,13 @@ function priorities(r: Report) {
     items.push(
       '先确认正式部署包含最新构建产物，检查静态路由顺序，再运行 pnpm seo:check。巡检通过后再提交站点地图。',
     )
-  if (r.inspections.some((row) => ['FAIL', 'NEUTRAL'].includes(row.verdict)))
+  if (r.inspections.some((row) => inspectLabel(row) === '尚未识别'))
+    items.push('Google 尚未识别部分网址。请检查地图读取状态和公开页面的链接。')
+  if (
+    r.inspections.some((row) =>
+      ['收录异常', '已排除'].includes(inspectLabel(row)),
+    )
+  )
     items.push(
       '有页面被排除或收录异常。请先在 URL 检查中确认原因，再核对可抓取性和规范网址。',
     )
@@ -286,7 +199,7 @@ export function renderReport(r: Report) {
 <header><div><strong>GResume</strong><span>${labels[r.mode]}</span></div></header>
 <main><h1>搜索收录与效果</h1><p>${escape(r.site)} · 生成时间 ${r.created.slice(0, 16).replace('T', ' ')} UTC</p>
 <p class="status">${technical} · 本地构建清单 ${r.urls.length} 页</p>
-${r.current ? '<nav aria-label="报告目录"><a href="#overview">搜索表现</a><a href="#indexing">Google 收录</a><a href="#pages">网页</a><a href="#queries">搜索词</a></nav>' : ''}
-${priorities(r)}${overview(r)}${indexing(r)}${performance(r, 'pages')}${performance(r, 'queries')}
+${r.current ? '<nav aria-label="报告目录"><a href="#overview">搜索表现</a><a href="#landing">落地页</a><a href="#brand">品牌词</a><a href="#segments">设备与地区</a><a href="#indexing">Google 收录</a><a href="#pages">网页</a><a href="#queries">搜索词</a></nav>' : ''}
+${priorities(r)}${overview(r)}${breakdown(r)}${indexing(r)}${performance(r, 'pages')}${performance(r, 'queries')}
 <footer>本机报告 · 未返回的记录不计为零。${r.current ? '搜索统计按太平洋时间，抓取日期按 UTC 显示。' : '平台授权后可查收录，也可导入效果 CSV 查看流量。'}</footer></main></body></html>`
 }
