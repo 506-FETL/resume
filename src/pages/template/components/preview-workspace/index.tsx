@@ -152,9 +152,6 @@ export default function PreviewWorkspace({
               ) : (
                 <Skeleton className='h-20 w-full' />
               )}
-              <p className='mt-auto border-t pt-4 text-xs leading-6 text-muted-foreground'>
-                创建后会带入所选示例，你可以在编辑器中逐项替换内容、调整模块并导出简历。
-              </p>
             </aside>
           )}
         </motion.div>

@@ -173,7 +173,7 @@ export default function TemplatePreviewDialog() {
           <Description>
             {details
               ? '名称和描述都可以留空。'
-              : '预览完整排版，选择示例后开始填写。'}
+              : '新简历会包含所选示例的内容。'}
           </Description>
           {mobile && (
             <Button

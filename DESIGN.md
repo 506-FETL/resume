@@ -351,7 +351,7 @@ Card 是可复用基础组件：默认上下间距与内容左右内边距为 sp
 
 Input 与 SelectTrigger 采用细边框、md 圆角、标准 2.25rem 高度；深色输入背景来自 input 色的透明混合。Input 在 md 前保留 field-mobile 字号，md 起使用正文大小。错误通过 aria-invalid 的危险边框与焦点环表达，禁用状态保留光标与透明度反馈。
 
-Select 使用 Radix 的选择、方向键、Escape、滚动和焦点行为。浮层与触发器沿用现有组件，不能用原生下拉框或另写弹层替代。模板筛选在手机上每组一行标签与选值，长选项放在受可用高度约束的滚动浮层中；桌面保留侧栏按钮组。Input/SelectTrigger 现有色彩与阴影过渡仍继承 Tailwind 默认 150ms；这不等于仓库公共 DURATION.base，文档不把二者混写。
+Select 使用 Radix 的选择、方向键、Escape、滚动和焦点行为。浮层与触发器沿用现有组件，不能用原生下拉框或另写弹层替代。模板页的风格和布局筛选放在目录页头，选项多或名称较长时用限高的滚动浮层。桌面左侧选版，右侧常驻首页预览。窄屏点选模板直接看完整预览。Input/SelectTrigger 现有色彩与阴影过渡仍继承 Tailwind 默认 150ms；这不等于仓库公共 DURATION.base，文档不把二者混写。
 
 ### Navigation
 
