@@ -23,7 +23,7 @@ export default function GalleryLayout({
       <div className='template-split'>
         <div className='template-directory'>
           <header className='template-heading'>
-            <PageTitle>简历模板</PageTitle>
+            <PageTitle tabIndex={-1}>简历模板</PageTitle>
             {filters}
           </header>
           {feedback}

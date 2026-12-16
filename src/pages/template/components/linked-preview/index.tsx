@@ -46,17 +46,9 @@ export default function LinkedPreview() {
 
         if (!defaultPreview) throw Error('缺少默认预览')
 
-        const trigger = document.querySelector<HTMLButtonElement>(
-          '.template-directory header button',
-        )
-
         useTemplatePageStore
           .getState()
-          .showPreview(
-            { ...item, defaultPreview },
-            item.defaultExample,
-            trigger,
-          )
+          .showPreview({ ...item, defaultPreview }, item.defaultExample, null)
 
         clear()
       })
