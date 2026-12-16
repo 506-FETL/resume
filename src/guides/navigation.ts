@@ -15,4 +15,9 @@ export const writing = { path: '/resume-writing', label: '简历写作指南' }
 
 export const tools = [checker, match]
 
-export const navigation = [templates, examples, optimization]
+export const navigation = [
+  templates,
+  examples,
+  { ...writing, label: '写作指南' },
+  optimization,
+]

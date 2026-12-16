@@ -1,12 +1,6 @@
 import type { CSSProperties } from 'react'
 import { ArrowUp, ArrowUpRight } from 'lucide-react'
-import {
-  checker,
-  examples,
-  match,
-  navigation,
-  writing,
-} from '@/guides/navigation'
+import { checker, examples, navigation, tools } from '@/guides/navigation'
 import { Button } from '@/components/ui/button'
 import { DURATION, EASE } from '@/lib/motion'
 import { WORKSPACE_PATH } from '@/lib/workspace-path'
@@ -23,8 +17,7 @@ const coverTitle = '在线简历制作平台'
 const reading = [
   { path: examples.path + '/new-graduate', label: '应届生简历范例' },
   { path: examples.path + '/frontend-developer', label: '前端开发简历范例' },
-  writing,
-  match,
+  ...tools,
 ]
 
 const timing = {
@@ -144,7 +137,7 @@ export default function PublicHomepage() {
         <nav className='end-reading home-width' aria-label='写简历常用入口'>
           {reading.map(({ path, label }) => (
             <a href={path} key={path}>
-              {label} <span aria-hidden>↗</span>
+              {label} <ArrowUpRight aria-hidden size={18} />
             </a>
           ))}
         </nav>
@@ -160,7 +153,7 @@ export default function PublicHomepage() {
             ))}
           </nav>
           <a href='#top'>
-            回到封面 <ArrowUp size={15} aria-hidden />
+            回到封面 <ArrowUp size={18} aria-hidden />
           </a>
         </div>
       </footer>

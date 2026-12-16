@@ -8,6 +8,8 @@ const timing = `:root{--snap:${DURATION.fast}s;--turn:${DURATION.slow}s;--ease:c
 
 type Clients = Record<string, string>
 
+const icon = '<link rel="icon" type="image/svg+xml" href="/favicon.svg">'
+
 function guideHead(page: Guide, scripts: Clients) {
   const section = 'parent' in page ? page.parent.path : page.path
   let styles: string[]
@@ -16,18 +18,24 @@ function guideHead(page: Guide, scripts: Clients) {
   if ('tool' in page) {
     styles = ['tools']
     client = scripts['public-tools']
+  } else if (page.path === templates.path) {
+    styles = ['directory', 'catalog']
   } else if (section === templates.path) {
-    styles = ['templates', 'template-layout']
+    styles = ['templates', 'template-layout', 'viewer']
+    client = scripts['template-viewer']
   } else if ('slug' in page) {
     styles = ['samples']
   } else if (section === examples.path) {
-    styles = ['library']
+    styles = ['directory', 'library']
     client = scripts['sample-search']
+  } else if (page.path === writing.path) {
+    styles = ['directory', 'journal']
+    client = scripts['writing-preview']
+  } else if (page.path === optimization.path) {
+    styles = ['directory', 'optimization']
+    client = scripts['revision-demo']
   } else {
     styles = ['lesson', 'writing']
-
-    if (page.path === writing.path) styles.push('journal')
-    if (page.path === optimization.path) styles.push('optimization')
   }
 
   const links = ['layout', ...styles]
@@ -63,7 +71,7 @@ function renderGuide(
   }
 
   return {
-    head: fonts + guideHead(page, scripts),
+    head: icon + fonts + guideHead(page, scripts),
     path: page.path,
     image: 'image' in page ? page.image : undefined,
     use: 'use' in page ? page.use : undefined,
@@ -79,6 +87,9 @@ export function renderGuides(
   scripts: Clients = {
     'public-tools': '/src/guides/tools/client.ts',
     'sample-search': '/src/guides/search.ts',
+    'writing-preview': '/src/guides/writing-preview.ts',
+    'revision-demo': '/src/guides/revision-demo.ts',
+    'template-viewer': '/src/guides/template-viewer.ts',
   },
   manifest?: Record<string, { file: string }>,
 ) {

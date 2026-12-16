@@ -182,14 +182,18 @@ export function collectPageBoundaries(root: HTMLElement) {
   return {
     boundaries,
     contentHeight,
+    visibleContentBottom,
     atomicRanges,
     geometry: hash(geometry.join(';')),
   }
 }
 
 export function buildPageSegments(
-  boundaries: PageBoundary[],
-  contentHeight: number,
+  {
+    boundaries,
+    contentHeight,
+    visibleContentBottom,
+  }: ReturnType<typeof collectPageBoundaries>,
   viewportHeight: number,
 ) {
   if (contentHeight <= 0 || viewportHeight <= 0)
@@ -200,7 +204,8 @@ export function buildPageSegments(
   let startKey = 'start'
   let boundaryIndex = 0
 
-  while (contentHeight - start > viewportHeight + BOUNDARY_EPSILON) {
+  // 末行和不可拆元素都放得下时，超出纸张的尾部留白不单独成页。
+  while (visibleContentBottom - start > viewportHeight + BOUNDARY_EPSILON) {
     const limit = start + viewportHeight
     let endBoundary: PageBoundary | undefined
 
@@ -228,7 +233,7 @@ export function buildPageSegments(
 
   segments.push({
     start,
-    end: contentHeight,
+    end: Math.min(contentHeight, start + viewportHeight),
     startKey,
     endKey: 'end',
   })

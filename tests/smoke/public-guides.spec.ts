@@ -5,6 +5,13 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 844 })
     await page.goto('/resume-templates')
     await expect(page.locator('.papers img').first()).toBeInViewport()
+
+    await expect(
+      page.locator('.caption h3').nth(width === 390 ? 1 : 2),
+    ).toBeInViewport({ ratio: 1 })
+
+    await page.getByText('时间轴', { exact: true }).first().click()
+    await expect(page.locator('.papers a:visible')).toHaveCount(3)
     await page.getByText('双栏', { exact: true }).first().click()
     await expect(page.locator('.papers a:visible')).toHaveCount(2)
     await page.getByText('全部', { exact: true }).first().click()
@@ -21,6 +28,12 @@ test('按技能搜索范例、清除、用键盘预览、进入批注', async ({
   await page.goto('/resume-examples')
 
   const search = page.getByRole('searchbox')
+
+  await expect(page.locator('.archive, .directory-head > svg')).toHaveCount(0)
+
+  await expect(page.locator('.sample-preview del:visible')).toHaveText(
+    '负责盘点页面开发，优化弱网环境下的操作体验。',
+  )
 
   await search.fill('Room')
   await expect(page.locator('.job-group .jobs a:visible')).toHaveCount(1)
@@ -39,6 +52,10 @@ test('按技能搜索范例、清除、用键盘预览、进入批注', async ({
 
   await expect(page.locator('.sample-preview')).toContainText(
     '商户收款系统 · 支付回调',
+  )
+
+  await expect(page.locator('.sample-preview mark:visible')).toHaveText(
+    '为平台交易号加上唯一约束',
   )
 
   await page.keyboard.press('Enter')
@@ -77,7 +94,8 @@ test('模板、范例和指南首屏只留选择入口，手机目录可跳到�
     '/ai-resume-optimization',
   ]) {
     await page.goto(path)
-    await expect(page.locator('.cover > div:first-child > p')).toHaveCount(0)
+    await expect(page.locator('main h1')).toBeInViewport()
+    await expect(page.locator('main .cover')).toHaveCount(0)
   }
 
   await page.goto('/resume-writing/metrics')
@@ -103,7 +121,7 @@ test('批注能定位到简历里对应的原文，不重复展示整段', async
   await expect(page.locator('#evidence:target')).toBeInViewport()
 })
 
-for (const width of [320, 768, 1440]) {
+for (const width of [320, 390, 768, 1440]) {
   test(
     '写作指南可翻到各章，AI 优化有独立的改稿入口 ' + width,
     async ({ page }) => {
@@ -111,35 +129,89 @@ for (const width of [320, 768, 1440]) {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.goto('/resume-writing')
 
-      const chapters = page.getByRole('navigation', { name: '文章分类' })
+      const chapters = page.getByRole('navigation', { name: '写作指南目录' })
       const links = chapters.getByRole('link')
 
-      await expect(links).toHaveText(
-        await page.locator('.chapter h2').allTextContents(),
-      )
-
-      await expect(page.locator('.draft-note')).toHaveCount(0)
+      await expect(links).toHaveCount(10)
       await expect(chapters).toBeInViewport()
 
-      for (const link of await links.all()) {
-        await link.press('Enter')
+      await expect(page.locator('.chapter h2')).toHaveText([
+        '经历怎么选',
+        '项目与技能',
+        '投递前后',
+      ])
 
-        await expect(page.locator('.chapter:target h2')).toHaveText(
-          await link.innerText(),
+      const example = links.filter({ hasText: '客服月报' })
+
+      await example.focus()
+
+      if (width > 760) {
+        const preview = page.locator('.flyleaf')
+
+        await expect(preview).toContainText('36 张工单')
+
+        await expect(preview.getByRole('link')).toHaveAttribute(
+          'href',
+          '/resume-writing/metrics',
         )
 
-        await expect(page.locator('.chapter:target h2')).toBeInViewport()
+        await links.last().hover()
+
+        await expect(preview.getByRole('link')).toHaveAttribute(
+          'href',
+          '/resume-writing/applications',
+        )
       }
 
+      await example.press('Enter')
+      await expect(page).toHaveURL(/\/resume-writing\/metrics$/)
       await page.goto('/ai-resume-optimization')
 
-      const cover = page.locator('.optimize')
-
       await expect(
-        cover.getByRole('link', { name: '开始优化' }),
+        page.getByRole('link', { name: '开始优化' }),
       ).toHaveAttribute('href', '/optimize')
 
-      await expect(cover.locator('.draft-note strong')).toBeInViewport()
+      await expect(page.getByText('断网后呢？')).toBeInViewport()
+
+      const back = page.getByRole('button', { name: '上一步' })
+
+      const next = page.getByRole('button', { name: '再问一句' })
+
+      await expect(back).toBeDisabled()
+      await expect(next).toHaveText('')
+      await expect(next).toHaveCSS('width', '44px')
+      await expect(next).toHaveCSS('height', '44px')
+      await expect(next).toHaveCSS('border-radius', '50%')
+
+      if (width === 390) await expect(next).toBeInViewport({ ratio: 1 })
+
+      const sketches = await page
+        .locator('.turn h3 svg')
+        .evaluateAll((items) => items.map((item) => item.innerHTML))
+
+      expect(new Set(sketches).size).toBe(3)
+      await next.click()
+
+      await expect(
+        page.getByText('服务器确认收到', { exact: false }),
+      ).toBeVisible()
+
+      await page.getByRole('button', { name: '看改稿' }).press('Enter')
+
+      await expect(page.locator('.workpad mark')).toHaveText(
+        '将盘点记录暂存到 IndexedDB',
+      )
+
+      await expect(
+        page.getByRole('link', { name: '看完整简历' }),
+      ).toHaveAttribute('href', '/resume-examples/frontend-developer')
+
+      await back.click()
+      await expect(page.getByRole('button', { name: '看改稿' })).toBeVisible()
+      await page.getByRole('button', { name: '看改稿' }).click()
+      await page.getByRole('button', { name: '从头看' }).click()
+      await expect(back).toBeDisabled()
+      await expect(page.getByText('断网后呢？')).toBeVisible()
       await expect(page.locator('.tool-pair a')).toHaveCount(2)
       expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
     },
@@ -158,9 +230,10 @@ test('手绘插图的每个字都使用站内字体', async ({ page, browserName
   await session.send('CSS.enable')
 
   for (const [path, selector] of [
-    ['/resume-examples', '.archive text'],
+    ['/resume-templates', 'main h1, main .swash'],
+    ['/resume-examples', 'main h1, main .swash'],
     ['/resume-writing', '.journal h1, .journal .swash'],
-    ['/ai-resume-optimization', '.draft-note :is(b,del,strong)'],
+    ['/ai-resume-optimization', 'main h1, main .swash, .question'],
   ]) {
     await page.goto(path)
     await page.evaluate(() => document.fonts.ready)
@@ -219,4 +292,21 @@ test('手写标志加载前后，桌面导航保持原位', async ({ page }) => 
   } finally {
     release()
   }
+})
+
+test('增强脚本请求失败时仍能读完整问答和打开十篇指南', async ({ page }) => {
+  await page.route('**/*.js', (route) => route.abort())
+  await page.goto('/ai-resume-optimization')
+  await expect(page.getByText('仓库里没信号', { exact: false })).toBeVisible()
+  await expect(page.getByText('服务器确认收到', { exact: false })).toBeVisible()
+
+  await expect(
+    page.getByText('恢复联网后沿用原编号重试', { exact: false }),
+  ).toBeVisible()
+
+  await expect(page.locator('main button:visible')).toHaveCount(0)
+  await page.goto('/resume-writing')
+  await expect(page.locator('.chapter a:visible')).toHaveCount(10)
+  await page.locator('.chapter a').last().click()
+  await expect(page).toHaveURL(/\/resume-writing\/applications$/)
 })

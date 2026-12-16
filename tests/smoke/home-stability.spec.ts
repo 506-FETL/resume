@@ -10,7 +10,7 @@ for (const [width, reduced] of [
   [1440, false],
   [320, true],
 ] as const) {
-  test('首页慢脚本接管不移动封面 ' + width, async ({ page }) => {
+  test('首页慢脚本接管不移动封面 ' + width, async ({ page, browserName }) => {
     await page.setViewportSize({ width, height: 844 })
 
     await page.emulateMedia({
@@ -18,6 +18,9 @@ for (const [width, reduced] of [
     })
 
     await page.addInitScript(() => {
+      if (!PerformanceObserver.supportedEntryTypes.includes('layout-shift'))
+        return
+
       let start = 0
       let last = 0
       let score = 0
@@ -59,21 +62,42 @@ for (const [width, reduced] of [
     const drawing = page.locator('.story-drawing > svg')
     const links = page.locator('header nav a')
 
+    let initialNav: Awaited<ReturnType<typeof links.boundingBox>>
+
     try {
       await page.goto('/', { waitUntil: 'commit' })
       await expect(page.locator('h1')).toBeVisible()
 
       await page.evaluate(async () => {
-        await document.fonts.ready
+        // WebKit 等脚本执行完才会完成 fonts.ready。这里只等封面实际使用的字形。
+        await Promise.all([
+          document.fonts.load('16px "GResume Sketch CJK"', '简历'),
+          document.fonts.load('16px "GResume Sketch Latin"', 'AI'),
+        ])
 
         await new Promise<void>((resolve) =>
           requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
         )
       })
 
+      initialNav = await page.locator('header nav').boundingBox()
       await expect(still).toBeVisible()
       await expect(drawing).toBeHidden()
-      await expect(links).toHaveText(['简历模板', '简历范例', 'AI 简历优化'])
+
+      await expect(links).toHaveText([
+        '简历模板',
+        '简历范例',
+        '写作指南',
+        'AI 简历优化',
+      ])
+
+      await expect(links.nth(2)).toHaveAttribute('href', '/resume-writing')
+
+      const rows = await links.evaluateAll((items) =>
+        items.map((item) => item.getBoundingClientRect().top),
+      )
+
+      expect(new Set(rows).size).toBe(1)
 
       for (const link of await links.all())
         await expect(link).toBeInViewport({ ratio: 1 })
@@ -88,7 +112,31 @@ for (const [width, reduced] of [
     await page.waitForLoadState('networkidle')
     await expect(still).toBeHidden()
     await expect(drawing).toBeVisible()
-    await expect(page.locator('[data-cover-front]')).toBeInViewport()
+
+    const front = page.locator('[data-cover-front]')
+
+    if (browserName === 'webkit') {
+      // WebKit 对嵌套 SVG 的 g 返回 0 交叉比例，直接核对实际绘制区域。
+      await expect(front).toBeVisible()
+
+      await expect
+        .poll(() =>
+          front.evaluate((element) => {
+            const { left, top, right, bottom, width, height } =
+              element.getBoundingClientRect()
+
+            return (
+              width > 0 &&
+              height > 0 &&
+              left >= 0 &&
+              top >= 0 &&
+              right <= window.innerWidth &&
+              bottom <= window.innerHeight
+            )
+          }),
+        )
+        .toBe(true)
+    } else await expect(front).toBeInViewport()
 
     const cls = await page.evaluate(() =>
       PerformanceObserver.supportedEntryTypes.includes('layout-shift')
@@ -96,10 +144,12 @@ for (const [width, reduced] of [
         : null,
     )
 
-    expect(cls).toBeLessThanOrEqual(0.1)
+    if (cls !== null) expect(cls).toBeLessThanOrEqual(0.1)
+
+    expect(await page.locator('header nav').boundingBox()).toEqual(initialNav)
 
     await links.first().focus()
-    await page.keyboard.press('Tab')
+    await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
     await expect(links.nth(1)).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/resume-examples$/)

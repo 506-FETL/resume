@@ -11,7 +11,7 @@ const sections = [
 
 const excerpts = preview.querySelector('template')!
 
-preview.replaceChildren(excerpts.content)
+excerpts.replaceWith(excerpts.content)
 
 const snippets = [...preview.querySelectorAll<HTMLElement>('[data-peek]')]
 let current: HTMLElement | undefined

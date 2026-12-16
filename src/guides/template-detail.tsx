@@ -1,4 +1,12 @@
-import { ArrowRight, ArrowUpRight, Expand, MoveUpRight } from 'lucide-react'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Expand,
+  MoveUpRight,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react'
 import { featured, type Featured } from './featured'
 import { templates } from './navigation'
 import { observation } from './pdf-observations'
@@ -16,7 +24,8 @@ export function TemplateList({ items = featured }: { items?: Featured[] }) {
         <a
           href={item.path}
           key={item.id}
-          data-layout={item.layout.slice(0, 2)}
+          data-layout={item.column}
+          data-timeline={item.timeline}
           data-style={item.id}
         >
           <div className='mount'>
@@ -33,9 +42,11 @@ export function TemplateList({ items = featured }: { items?: Featured[] }) {
               src={item.image + '-small.webp'}
               alt={alt(item)}
             />
-            <span className='inspect'>
-              查看模板 <ArrowRight size={17} />
-            </span>
+            {items !== featured && (
+              <span className='inspect'>
+                查看模板 <ArrowRight size={17} />
+              </span>
+            )}
           </div>
           <div className='caption'>
             <div>
@@ -69,7 +80,13 @@ export function TemplateDetail({ item }: { item: Featured }) {
           </a>
         </div>
         <figure>
-          <a href={item.image + '.webp'} className='zoom'>
+          <button
+            type='button'
+            className='zoom'
+            popoverTarget='paper-viewer'
+            aria-haspopup='dialog'
+            aria-label={'放大' + item.label}
+          >
             <img
               style={{ viewTransitionName: 'paper-' + item.id }}
               width='794'
@@ -79,15 +96,68 @@ export function TemplateDetail({ item }: { item: Featured }) {
               fetchPriority='high'
             />
             <CoverPaperclip />
-          </a>
+          </button>
           <figcaption>
-            <a href={item.image + '.webp'}>
+            <button
+              type='button'
+              popoverTarget='paper-viewer'
+              aria-haspopup='dialog'
+            >
               <Expand size={16} />
               查看大图
-            </a>
+            </button>
           </figcaption>
         </figure>
       </section>
+      <dialog
+        id='paper-viewer'
+        className='paper-viewer'
+        popover='auto'
+        aria-labelledby='viewer-title'
+        aria-describedby='viewer-description'
+      >
+        <div className='viewer-bar'>
+          <h2 id='viewer-title'>
+            {item.label}
+            <span className='viewer-sr'>大图</span>
+          </h2>
+          <p id='viewer-description' className='viewer-sr'>
+            {item.feature}
+          </p>
+          <button
+            type='button'
+            className='viewer-scale'
+            aria-label='放大'
+            hidden
+          >
+            <ZoomIn size={21} />
+            <ZoomOut size={21} />
+          </button>
+          <button
+            type='button'
+            className='viewer-close'
+            aria-label='关闭大图'
+            popoverTarget='paper-viewer'
+            popoverTargetAction='hide'
+          >
+            <X size={23} />
+          </button>
+        </div>
+        <div
+          className='viewer-scroll'
+          tabIndex={0}
+          role='region'
+          aria-label='简历纸张'
+        >
+          <img
+            width='794'
+            height='1123'
+            alt={alt(item)}
+            src={item.image + '.webp'}
+            fetchPriority='high'
+          />
+        </div>
+      </dialog>
       <section className='print-note'>
         <h2>导出 PDF 后</h2>
         <p>

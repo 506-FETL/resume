@@ -7,9 +7,68 @@ export function isTemplateGallery(pathname: string) {
 let visit: object | undefined
 let leave: (() => void) | undefined
 
+let linked:
+  | { id: string; request: ReturnType<typeof fetchLinkedTemplate> }
+  | undefined
+
+let deferredCatalog: (() => void) | undefined
+
+async function fetchLinkedTemplate(id: string) {
+  import('@/lib/resume-template/source/resource-schema').catch(() => {})
+
+  const { resumeTemplateSource } = await import('@/lib/resume-template/source')
+
+  const entry = resumeTemplateSource.getTemplateCatalogEntry(id, {
+    force: true,
+  })
+
+  // 明确选用模板时，弹窗代码与上架检查并行。只有命中后才读取模板内容。
+  if (window.matchMedia('(max-width: 767px)').matches)
+    import('@/components/ui/drawer').catch(() => {})
+
+  import('@/pages/template/components/preview-dialog/content').catch(() => {})
+
+  return entry
+}
+
+export function readLinkedTemplate(id: string) {
+  if (linked?.id === id) return linked.request
+
+  const request = fetchLinkedTemplate(id)
+
+  linked = { id, request }
+
+  request
+    .then(async (entry) => {
+      if (
+        !entry?.listed ||
+        entry.item.templateId !== id ||
+        linked?.request !== request
+      )
+        return
+
+      const { prefetchTemplatePreview } =
+        await import('@/features/template-catalog/utils')
+
+      if (linked?.request === request)
+        await prefetchTemplatePreview(entry.item, entry.item.defaultExample)
+    })
+    .catch(() => {})
+
+  return request
+}
+
+export function releaseLinkedTemplate() {
+  linked = undefined
+  deferredCatalog?.()
+  deferredCatalog = undefined
+}
+
 export function selectTemplateGallery(selected: boolean) {
   if (!selected) {
     visit = undefined
+    linked = undefined
+    deferredCatalog = undefined
     leave?.()
     leave = undefined
 
@@ -20,6 +79,10 @@ export function selectTemplateGallery(selected: boolean) {
   const current = {}
 
   visit = current
+
+  const ids = new URLSearchParams(window.location.search).getAll('preview')
+
+  if (ids.length === 1 && ids[0]) readLinkedTemplate(ids[0])
 
   import('@/pages/template/index').catch(() => {})
 
@@ -32,10 +95,17 @@ export function selectTemplateGallery(selected: boolean) {
 
       const { loadCatalog, loadFacets } = useTemplateGalleryCatalog.getState()
 
-      const { styleFilter: style, layoutFilter: layout } =
-        useTemplatePageStore.getState()
+      function loadGrid() {
+        const { styleFilter: style, layoutFilter: layout } =
+          useTemplatePageStore.getState()
 
-      loadCatalog({ style, layout })
+        loadCatalog({ style, layout })
+      }
+
+      // 直达时保留筛选入口用于回焦，避免后台列表和缩略图抢占预览带宽。
+      if (linked) deferredCatalog = loadGrid
+      else loadGrid()
+
       loadFacets()
 
       const unsubscribe = useTemplatePageStore.subscribe((next, previous) => {
@@ -43,7 +113,7 @@ export function selectTemplateGallery(selected: boolean) {
           next.styleFilter !== previous.styleFilter ||
           next.layoutFilter !== previous.layoutFilter
         )
-          loadCatalog({ style: next.styleFilter, layout: next.layoutFilter })
+          loadGrid()
       })
 
       leave = () => {

@@ -3,7 +3,7 @@ import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { build } from 'vite'
 
-// 两个增强入口独立构建，无需下载工作台与 React。
+// 公开页的增强入口独立构建，无需下载工作台与 React。
 async function buildClients() {
   const { output } = await build({
     configFile: false,
@@ -14,6 +14,9 @@ async function buildClients() {
         input: {
           'public-tools': 'src/guides/tools/client.ts',
           'sample-search': 'src/guides/search.ts',
+          'writing-preview': 'src/guides/writing-preview.ts',
+          'revision-demo': 'src/guides/revision-demo.ts',
+          'template-viewer': 'src/guides/template-viewer.ts',
         },
       },
     },

@@ -110,7 +110,6 @@ function renderDocument({
     html = `<!doctype html><html lang="zh-CN"><head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/guides.css">
   ${guideHead}
   ${meta.join('\n  ')}

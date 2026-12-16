@@ -1,16 +1,7 @@
 import { ArrowUpRight, ArrowUp, ChevronRight } from 'lucide-react'
 import { PaperMark } from '../home/components/cover-marks'
 import type { Guide } from './content'
-import {
-  examples,
-  templates,
-  optimization,
-  type navigation,
-  tools,
-  writing,
-} from './navigation'
-
-const sections = [templates, examples, writing, optimization]
+import { navigation, tools } from './navigation'
 
 function Brand() {
   return (
@@ -39,7 +30,7 @@ export function GuideBody({
         <div className='wrap'>
           <Brand />
           <nav aria-label='简历指南'>
-            {sections.map((item) => (
+            {navigation.map((item) => (
               <a
                 href={item.path}
                 key={item.path}
@@ -51,7 +42,7 @@ export function GuideBody({
                       : undefined
                 }
               >
-                {item === writing ? '写作指南' : item.label}
+                {item.label}
               </a>
             ))}
           </nav>
@@ -85,7 +76,7 @@ export function GuideBody({
         <div className='wrap'>
           <Brand />
           <nav aria-label='相关指南'>
-            {[...sections, ...tools]
+            {[...navigation, ...tools]
               .filter((item) => item.path !== page.path)
               .map((item) => (
                 <a key={item.path} href={item.path}>

@@ -4,7 +4,7 @@ import { SampleLinks } from './examples'
 import { PdfStudy } from './pdf-study'
 import { studyHeading } from './pdf-observations'
 import { samples } from './samples'
-import { Binding, Pencil, Scribble } from './stationery'
+import { Binding, Scribble } from './stationery'
 import { Workshop } from './workshop'
 
 const chapters = [
@@ -22,41 +22,81 @@ const chapters = [
   },
 ]
 
-export function WritingDirectory() {
+function FountainPen() {
   return (
-    <>
-      <section className='cover journal'>
-        <div className='flyleaf'>
-          <h1>
-            简历<Scribble>写作指南</Scribble>
-          </h1>
-          <Pencil />
+    <svg
+      className='fountain-pen'
+      aria-hidden
+      viewBox='0 0 204 140'
+      stroke='var(--ink)'
+      strokeWidth='3'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+      fill='none'
+    >
+      <path
+        d='M6 134q60-10 41-13c-7-2-26 8-16 8l41-11'
+        stroke='#2454bf'
+        strokeWidth='2.5'
+      />
+      <g transform='rotate(-42 70 117)'>
+        <path d='M70 117 99 104 123 111v15l-24 6Z' fill='#ffd469' />
+        <path d='m71 117 28 1m-2-5a5 5 0 1 0 1 0Z' />
+        <path d='M113 105q16 4 30-2l2 30q-14-5-32-2Z' fill='#315395' />
+        <path d='M139 101q41-3 77 2c11 1 11 27-1 29l-76 2Z' fill='#3964c9' />
+        <path d='m138 101-8 1v31h9Zm69 1 8 1-1 29-8 1Z' fill='#ffd469' />
+        <path d='m146 107 50-1m-75 6h4' stroke='#fffef9' />
+        <path d='m204 122-40 2-8-4 8-3 40-1Z' fill='#ffdd75' />
+      </g>
+    </svg>
+  )
+}
+
+export function WritingDirectory() {
+  const first = articles.find((item) => item.topic === chapters[0].topics[0])!
+
+  return (
+    <div className='journal'>
+      <div className='flyleaf'>
+        <h1>
+          简历<Scribble>写作指南</Scribble>
+        </h1>
+        <div className='leaf'>
+          <h2>{first.heading?.join('\n') ?? first.label}</h2>
+          <p>{first.intro}</p>
+          <a className='jump' href={first.path}>
+            阅读全文 <ArrowRight />
+          </a>
         </div>
-        <Binding />
-        <nav className='chapter-links' aria-label='文章分类'>
-          {chapters.map(({ title }) => (
-            <a key={title} href={'#' + title}>
-              <Bookmark aria-hidden />
-              {title}
-              <span aria-hidden />
-              <ArrowDown aria-hidden />
-            </a>
-          ))}
-        </nav>
-      </section>
-      <div id='chapters'>
+        <FountainPen />
+      </div>
+      <Binding />
+      <nav className='toc' aria-label='写作指南目录'>
         {chapters.map((section) => (
-          <section className='chapter' id={section.title} key={section.title}>
-            <h2>{section.title}</h2>
+          <section className='chapter' key={section.title} id={section.title}>
+            <h2>
+              <Bookmark aria-hidden />
+              {section.title}
+            </h2>
             <ul>
               {section.topics.map((topic) => {
                 const item = articles.find((guide) => guide.topic === topic)!
 
                 return (
                   <li key={topic}>
-                    <a href={item.path}>
-                      <h3>{item.label}</h3>
-                      <ArrowUpRight />
+                    <a
+                      className='ink'
+                      href={item.path}
+                      data-intro={item.intro}
+                      data-heading={item.heading?.join('\n')}
+                      aria-current={item === first ? 'true' : undefined}
+                    >
+                      <span>
+                        {item.heading?.map((part) => (
+                          <span key={part}>{part}</span>
+                        )) ?? item.label}
+                      </span>
+                      <ArrowUpRight aria-hidden />
                     </a>
                   </li>
                 )
@@ -64,8 +104,8 @@ export function WritingDirectory() {
             </ul>
           </section>
         ))}
-      </div>
-    </>
+      </nav>
+    </div>
   )
 }
 

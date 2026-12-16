@@ -145,6 +145,18 @@ footer .wrap,
 .mast .wrap {
   min-height: 78px;
 }
+@media (min-width: 761px) {
+  .mast .wrap {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+  }
+  .mast .brand {
+    justify-self: start;
+  }
+  .mast .workspace {
+    justify-self: end;
+  }
+}
 .mast nav {
   gap: clamp(20px, 3vw, 46px);
 }
@@ -256,23 +268,6 @@ footer a,
   margin: 0 0 24px;
   flex-wrap: wrap;
   gap: 4px 18px;
-}
-.cover {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  align-items: center;
-  position: relative;
-  isolation: isolate;
-}
-.cover h1 {
-  font-size: clamp(44px, 5.2vw, 76px);
-  line-height: 1.17;
-}
-.cover p {
-  color: #3f4e63;
-  margin: 20px 0 14px;
-  font-size: clamp(16px, 1.35vw, 19px);
-  max-width: 30em;
 }
 .swash {
   position: relative;

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { guideLinks, guides } from './guide-links'
+import { checkGuideAssets, guideLinks, guides } from './guide-links'
 import { samples } from '../../src/guides/samples'
 import { featured } from '../../src/guides/featured'
 
@@ -247,7 +247,12 @@ test.describe('公开内容页', () => {
       .locator('footer nav[aria-label="简历指南"] a')
       .evaluateAll((links) => links.map((a) => a.getAttribute('href')))
 
-    expect(entry).toEqual(guides.slice(0, 3))
+    expect(entry).toEqual([
+      '/resume-templates',
+      '/resume-examples',
+      '/resume-writing',
+      '/ai-resume-optimization',
+    ])
 
     // 首页会预加载交互脚本，指南独立返回静态正文。
     page.on('request', (req) => {
@@ -270,16 +275,7 @@ test.describe('公开内容页', () => {
         origin + path,
       )
 
-      const client = page.locator('script[src]')
-
-      if (path === '/resume-examples') {
-        await expect(client).toHaveCount(1)
-
-        await expect(client).toHaveAttribute(
-          'src',
-          /^\/assets\/sample-search-[\w-]+\.js$/,
-        )
-      } else await expect(client).toHaveCount(0)
+      await checkGuideAssets(page, path)
 
       if (
         process.env.VERCEL_ENV !== 'preview' &&

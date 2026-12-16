@@ -30,19 +30,17 @@ export function measurePaginationSnapshot({
       regionSources,
     })
 
-  const { boundaries, contentHeight, atomicRanges, geometry } =
-    collectPageBoundaries(source)
-
+  const measured = collectPageBoundaries(source)
   const viewportHeight = viewport.getBoundingClientRect().height
 
   if (
-    atomicRanges.some(
+    measured.atomicRanges.some(
       (range) => range.bottom - range.top > viewportHeight + BOUNDARY_EPSILON,
     )
   )
     throw new Error('存在高于一页的不可拆分内容，请缩短该内容或调整字号与边距')
 
-  const segments = buildPageSegments(boundaries, contentHeight, viewportHeight)
+  const segments = buildPageSegments(measured, viewportHeight)
 
   return {
     segments,
@@ -51,7 +49,7 @@ export function measurePaginationSnapshot({
       page,
       source,
       viewport,
-      geometry,
+      geometry: measured.geometry,
       segments,
       fontFamily,
     }),
@@ -92,11 +90,10 @@ export function measureRegionSnapshot({
     if (rect.width <= 0 || rect.height <= 0)
       throw new Error('简历区域没有可用空间，请减小边距')
 
-    const { boundaries, contentHeight, atomicRanges, geometry } =
-      collectPageBoundaries(regionSource)
+    const layout = collectPageBoundaries(regionSource)
 
     if (
-      atomicRanges.some(
+      layout.atomicRanges.some(
         (range) => range.bottom - range.top > rect.height + BOUNDARY_EPSILON,
       )
     )
@@ -105,8 +102,8 @@ export function measureRegionSnapshot({
       )
 
     const segments =
-      contentHeight > BOUNDARY_EPSILON
-        ? buildPageSegments(boundaries, contentHeight, rect.height)
+      layout.contentHeight > BOUNDARY_EPSILON
+        ? buildPageSegments(layout, rect.height)
         : []
 
     return {
@@ -118,8 +115,8 @@ export function measureRegionSnapshot({
         top: roundMetric(rect.top - pageRect.top),
         width: roundMetric(rect.width),
         height: roundMetric(rect.height),
-        contentHeight: roundMetric(contentHeight),
-        geometry,
+        contentHeight: roundMetric(layout.contentHeight),
+        geometry: layout.geometry,
         fontFamily:
           regionSource.ownerDocument.defaultView?.getComputedStyle(regionSource)
             .fontFamily ?? fontFamily,

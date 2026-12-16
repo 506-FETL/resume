@@ -1,0 +1,5 @@
+model_reasoning_effort = "xhigh"
+plan_mode_reasoning_effort = "xhigh"
+
+[agents]
+default_subagent_reasoning_effort = "xhigh"

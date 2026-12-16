@@ -1,0 +1,157 @@
+main {
+  overflow-wrap: anywhere;
+}
+main svg {
+  flex-shrink: 0;
+}
+main h1 {
+  font: 700 clamp(40px, 4vw, 61px)/1.15 var(--hand);
+  letter-spacing: -0.04em;
+  rotate: -3deg;
+  width: fit-content;
+  white-space: nowrap;
+}
+main .swash svg {
+  bottom: -0.08em;
+}
+main h2 {
+  font-size: clamp(21px, 2.2vw, 30px);
+}
+.trail {
+  margin-bottom: 30px;
+}
+.directory-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 92px;
+  margin-bottom: 42px;
+}
+main a:not(.jump, .primary, .trail a) {
+  color: var(--ink);
+  text-decoration: none;
+}
+main a:not(.primary):is(:hover, :focus-visible) {
+  color: var(--blue);
+}
+main .primary {
+  background: var(--ink);
+  border-radius: 7px;
+}
+main .primary:hover {
+  background: var(--blue);
+}
+main button {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+main em {
+  font: 18px/1 var(--hand);
+  color: var(--muted);
+}
+mark {
+  color: inherit;
+  background: linear-gradient(
+      transparent 53%,
+      #ffe795 53%,
+      #ffe795 94%,
+      transparent 94%
+    )
+    no-repeat;
+}
+del {
+  color: #626c7b;
+  text-decoration: line-through 1.6px #bb4e35;
+}
+.ink {
+  position: relative;
+  isolation: isolate;
+}
+.ink:before,
+.directory .jobs a:before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 9% -5px;
+  background: #ffe389;
+  transform: scaleX(0);
+  transform-origin: left;
+  clip-path: polygon(
+    0% 6%,
+    75% 1%,
+    98% 3%,
+    98.5% 10%,
+    100% 11%,
+    99% 30%,
+    99.5% 85%,
+    99% 94%,
+    59% 93%,
+    22% 99%,
+    1% 98%,
+    1.5% 65%,
+    0 63%,
+    0.5% 22%
+  );
+}
+.ink[aria-current]:before,
+.directory [data-active] a:before {
+  transform: scaleX(1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes page-in {
+    from {
+      opacity: 0.7;
+      transform: translateY(6px);
+    }
+  }
+  @keyframes ink-in {
+    from {
+      background-size: 0 100%;
+    }
+    to {
+      background-size: 100% 100%;
+    }
+  }
+  mark {
+    animation: ink-in 0.35s var(--ease);
+  }
+  main a svg {
+    transition: transform var(--turn) var(--ease);
+  }
+  main a:is(:hover, :focus-visible) .lucide-arrow-up-right {
+    transform: translate(2px, -2px);
+  }
+  .ink:before,
+  .directory .jobs a:before {
+    transition: transform var(--snap) var(--ease);
+  }
+}
+@media (max-width: 760px) {
+  .trail {
+    margin-bottom: 18px;
+  }
+  main h1 {
+    font-size: clamp(32px, 8.6vw, 46px);
+  }
+  main a.primary {
+    padding: 10px 13px;
+    font-size: 14px;
+    min-height: 43px;
+    gap: 6px;
+  }
+  main a.primary svg {
+    width: 17px;
+  }
+  .directory-head {
+    min-height: auto;
+    gap: 10px;
+    margin-bottom: 22px;
+  }
+}
+@media (max-width: 370px) {
+  main a.primary {
+    padding-inline: 10px;
+  }
+}
