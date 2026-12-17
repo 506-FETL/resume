@@ -27,6 +27,7 @@ export function LibraryActions({
   const {
     showSyncDialog,
     libraryParents,
+    libraryOptions,
     derivePendingFor,
     openDeriveFor,
     derivedJobsOpen,
@@ -35,6 +36,7 @@ export function LibraryActions({
     useShallow((s) => ({
       showSyncDialog: s.showSyncDialog,
       libraryParents: s.libraryParents,
+      libraryOptions: s.libraryOptions,
       derivePendingFor: s.derivePendingFor,
       openDeriveFor: s.openDeriveFor,
       derivedJobsOpen: s.derivedJobsOpen,
@@ -59,9 +61,10 @@ export function LibraryActions({
       derivePendingFor
         ? (resumes.find((r) => r.resume_id === derivePendingFor) ??
           libraryParents[derivePendingFor] ??
+          libraryOptions.find((r) => r.resume_id === derivePendingFor) ??
           null)
         : null,
-    [derivePendingFor, resumes, libraryParents],
+    [derivePendingFor, resumes, libraryParents, libraryOptions],
   )
 
   const useJobJd = jobContext?.id === routeJobId
@@ -110,6 +113,7 @@ export function LibraryActions({
                 if (!o) openDeriveFor(null)
               }}
               parentResumeId={deriveDialogParentId}
+              sourceResume={pendingResume}
               recentJds={[]}
               initialJd={
                 jobContext?.id === routeJobId

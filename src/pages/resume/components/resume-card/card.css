@@ -83,3 +83,16 @@
 .resume-mat [data-resume-preview-state='error'] [role='status'] {
   bottom: 48%;
 }
+
+.resume-mat[data-selected='true'] {
+  --mat: color-mix(in srgb, #ffc64d 22%, var(--background));
+  outline: 2px solid var(--foreground);
+  outline-offset: -2px;
+}
+.resume-mat[data-selected='true']::after {
+  inset: 0;
+  height: auto;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px var(--foreground);
+  background: transparent;
+}

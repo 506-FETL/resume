@@ -1,3 +1,5 @@
+import { SelectionBar, DeleteSelectionDialog } from '../library-selection'
+import { useLibrarySelection } from '../../hooks/use-library-selection'
 import { JobContextBar } from '@/components/job-context'
 import { PageLayout } from '@/components/layout/page-layout'
 import { PresenceDiv } from '@/components/motion/presence-item'
@@ -39,6 +41,7 @@ export default function ResumePage() {
   const pageTriggerRef = useRef<HTMLButtonElement | null>(null)
   const pageStatusRef = useRef<HTMLSpanElement | null>(null)
   const resumeListRef = useRef<HTMLDivElement | null>(null)
+  const batch = useLibrarySelection(resumeListRef)
   const [showLoadingHint, setShowLoadingHint] = useState(false)
 
   const {
@@ -197,8 +200,14 @@ export default function ResumePage() {
           </div>
           {!showStart && (
             <div className='flex min-w-0 flex-col gap-3 sm:flex-row-reverse sm:items-center sm:justify-between [@media(max-height:500px)]:gap-1'>
-              <div className='min-w-0 sm:w-60 lg:w-68'>
-                <LibrarySearch disabled={!accountMatches} />
+              <div className='flex min-w-0 items-center gap-2 sm:gap-3 sm:justify-end sm:flex-1'>
+                <div
+                  hidden={!!batch.selection}
+                  className='min-w-0 flex-1 sm:max-w-60 lg:max-w-68'
+                >
+                  <LibrarySearch disabled={!accountMatches} />
+                </div>
+                <SelectionBar state={batch} items={resumes} loading={loading} />
               </div>
               <div className='flex min-w-0 items-center gap-2 sm:shrink-0'>
                 <LibraryFilters
@@ -239,6 +248,7 @@ export default function ResumePage() {
 
         <LibraryResults
           key={user?.id ?? 'guest'}
+          batch={batch}
           emptyLibrary={showStart}
           initialLoading={initialLoading}
           id={libraryResultsId}
@@ -258,6 +268,7 @@ export default function ResumePage() {
         />
       </PageLayout>
 
+      <DeleteSelectionDialog state={batch} />
       <CreateResumeCard
         online={isOnline}
         {...dialogProps}

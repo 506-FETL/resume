@@ -1,3 +1,4 @@
+import { Checkbox } from '@/components/ui/checkbox'
 import { jobContextUrl } from '@/lib/job-context-url'
 import { toast } from 'sonner'
 import type { ResumeItem } from '@/store/resume-library/item'
@@ -24,6 +25,10 @@ import './card.css'
 
 interface ResumeCardProps {
   resume: ResumeItem
+  selecting: boolean
+  selected?: boolean
+  selectionDisabled: boolean
+  onSelect: (items: ResumeItem[], checked: boolean) => void
   onDeletedClose?: () => void
   onPrepareForJob?: () => Promise<void>
   preparedForJob?: boolean
@@ -33,6 +38,10 @@ interface ResumeCardProps {
 
 function ResumeCard({
   resume,
+  selecting,
+  selected,
+  selectionDisabled,
+  onSelect,
   onDeletedClose,
   onPrepareForJob,
   preparedForJob = false,
@@ -174,128 +183,155 @@ function ResumeCard({
         data-resume-row={resume.resume_id}
         className='@container/card relative min-w-0'
       >
+        {selecting && (
+          <label className='absolute inset-0 z-10 cursor-pointer has-disabled:cursor-not-allowed'>
+            <Checkbox
+              checked={selected}
+              disabled={selectionDisabled}
+              aria-label={`选择${name}（${storage}）`}
+              onCheckedChange={(checked) =>
+                onSelect([resume], checked === true)
+              }
+              className='absolute top-2 left-2 size-5 cursor-pointer rounded-md border-foreground/30 bg-background shadow-sm ring-2 ring-background @xs/card:top-3 @xs/card:left-3 dark:bg-background'
+            />
+          </label>
+        )}
         <div
-          className='resume-cover resume-mat'
-          data-kind={
-            isVariant ? 'variant' : resume.isOffline ? 'local' : 'cloud'
-          }
-          data-motion={!shouldReduceMotion}
-          style={
-            {
-              '--lift-time': `${DURATION.slow}s`,
-              '--fade-time': `${DURATION.fast}s`,
-            } as CSSProperties
+          inert={selecting}
+          className={
+            selecting
+              ? '[&_.resume-zoom]:hidden [&_.resume-edit-label]:hidden'
+              : ''
           }
         >
-          <button
-            type='button'
-            aria-label={`编辑${name}`}
-            data-resume-edit-trigger={resume.resume_id}
-            className='resume-edit absolute inset-0 cursor-pointer rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
-            onClick={handleCardClick}
-          />
-          <div className='resume-paper pointer-events-none'>
-            <ResumeFocusPreview
-              key={`${accountId ?? 'offline'}:${resume.resume_id}:${updatedAt}`}
-              {...request}
+          <div
+            data-selected={selected}
+            className='resume-cover resume-mat'
+            data-kind={
+              isVariant ? 'variant' : resume.isOffline ? 'local' : 'cloud'
+            }
+            data-motion={!shouldReduceMotion}
+            style={
+              {
+                '--lift-time': `${DURATION.slow}s`,
+                '--fade-time': `${DURATION.fast}s`,
+              } as CSSProperties
+            }
+          >
+            <button
+              type='button'
+              aria-label={`编辑${name}`}
+              data-resume-edit-trigger={resume.resume_id}
+              className='resume-edit absolute inset-0 cursor-pointer rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+              onClick={handleCardClick}
             />
-          </div>
-          <span
-            className='resume-edit-label pointer-events-none absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-lg bg-neutral-900 px-3 py-2 text-xs font-medium whitespace-nowrap text-white shadow-md'
-            aria-hidden
-          >
-            <PencilLine className='size-3.5' />
-            继续编辑
-          </span>
-          <Button
-            variant='outline'
-            size='icon-sm'
-            title='放大预览'
-            aria-label={`放大预览${name}`}
-            onClick={(event) => {
-              event.currentTarget.focus({ preventScroll: true })
-              setPreviewOpen(true)
-            }}
-            className='resume-zoom absolute top-2 right-2 bg-background shadow-sm @xs/card:top-3 @xs/card:right-3 dark:bg-background'
-          >
-            <Maximize2 className='size-3.5' />
-          </Button>
-        </div>
-        <div className='mt-2 flex min-w-0 items-start gap-0.5 @xs/card:mt-3 @xs/card:gap-2'>
-          <div className='flex min-w-0 flex-1 items-start gap-1.5'>
-            <h2 className='min-w-0 text-sm leading-6 font-semibold tracking-tight @xs/card:text-base'>
-              <button
-                type='button'
-                title={name}
-                className='line-clamp-2 cursor-pointer text-left text-balance underline-offset-4 [overflow-wrap:anywhere] hover:underline'
-                onClick={handleCardClick}
-              >
-                {name}
-              </button>
-            </h2>
-            <span className='mt-1 hidden @min-[16rem]/card:inline'>
-              {storageMark}
+            <div className='resume-paper pointer-events-none'>
+              <ResumeFocusPreview
+                key={`${accountId ?? 'offline'}:${resume.resume_id}:${updatedAt}`}
+                {...request}
+              />
+            </div>
+            <span
+              className='resume-edit-label pointer-events-none absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-lg bg-neutral-900 px-3 py-2 text-xs font-medium whitespace-nowrap text-white shadow-md'
+              aria-hidden
+            >
+              <PencilLine className='size-3.5' />
+              继续编辑
             </span>
+            <Button
+              variant='outline'
+              size='icon-sm'
+              title='放大预览'
+              aria-label={`放大预览${name}`}
+              onClick={(event) => {
+                event.currentTarget.focus({ preventScroll: true })
+                setPreviewOpen(true)
+              }}
+              className='resume-zoom absolute top-2 right-2 bg-background shadow-sm @xs/card:top-3 @xs/card:right-3 dark:bg-background'
+            >
+              <Maximize2 className='size-3.5' />
+            </Button>
           </div>
-          <CardActions
-            local={!!resume.isOffline}
-            downloading={downloading}
-            generating={isGenerating}
-            onEdit={handleCardClick}
-            onPreview={() => setPreviewOpen(true)}
-            onDerive={handleDeriveClick}
-            onShare={resume.isOffline ? download : handleShareClick}
-            onInfo={() => setShowEditDialog(true)}
-            onDelete={() => setShowDeleteDialog(true)}
-          />
+          <div className='mt-2 flex min-w-0 items-start gap-0.5 @xs/card:mt-3 @xs/card:gap-2'>
+            <div className='flex min-w-0 flex-1 items-start gap-1.5'>
+              <h2 className='min-w-0 text-sm leading-6 font-semibold tracking-tight @xs/card:text-base'>
+                <button
+                  type='button'
+                  title={name}
+                  className='line-clamp-2 cursor-pointer text-left text-balance underline-offset-4 [overflow-wrap:anywhere] hover:underline'
+                  onClick={handleCardClick}
+                >
+                  {name}
+                </button>
+              </h2>
+              <span className='mt-1 hidden @min-[16rem]/card:inline'>
+                {storageMark}
+              </span>
+            </div>
+            {!selecting && (
+              <CardActions
+                local={!!resume.isOffline}
+                downloading={downloading}
+                generating={isGenerating}
+                onEdit={handleCardClick}
+                onPreview={() => setPreviewOpen(true)}
+                onDerive={handleDeriveClick}
+                onShare={resume.isOffline ? download : handleShareClick}
+                onInfo={() => setShowEditDialog(true)}
+                onDelete={() => setShowDeleteDialog(true)}
+              />
+            )}
+          </div>
+          <div className='mt-0.5 flex min-w-0 items-center gap-1 text-xs leading-5 text-muted-foreground @xs/card:mt-1 @xs/card:gap-2 @xs/card:text-[13px]'>
+            <span className='@min-[16rem]/card:hidden'>{storageMark}</span>
+            <TemplateBadge binding={resume.templateBinding} />
+            <span
+              aria-hidden
+              className='size-0.5 shrink-0 rounded-full bg-current opacity-70'
+            />
+            <time
+              className='shrink-0 tabular-nums'
+              dateTime={updatedAt}
+              title={date.toLocaleString('zh-CN')}
+            >
+              <span className='sr-only @xs/card:not-sr-only'>
+                {resume.updated_at ? '更新于' : '创建于'}{' '}
+              </span>
+              {updatedLabel}
+            </time>
+          </div>
+          {resume.description && (
+            <p className='mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere] @xs/card:text-[13px]'>
+              {resume.description}
+            </p>
+          )}
+          {(isVariant ||
+            isGenerating ||
+            resume.derived_status === 'failed') && (
+            <VariantDetails resume={resume} onEdit={handleCardClick} />
+          )}
+          {onPrepareForJob && (
+            <Button
+              size='sm'
+              variant={preparedForJob ? 'secondary' : 'outline'}
+              disabled={prepareDisabled || preparedForJob}
+              aria-busy={preparingForJob}
+              onClick={onPrepareForJob}
+              className='mt-3 h-9 max-w-full text-xs'
+            >
+              {preparingForJob ? (
+                <Spinner aria-label='正在设置' />
+              ) : preparedForJob ? (
+                <Check />
+              ) : null}
+              {preparingForJob
+                ? '正在设置…'
+                : preparedForJob
+                  ? '已用于此岗位'
+                  : '设为准备简历'}
+            </Button>
+          )}
         </div>
-        <div className='mt-0.5 flex min-w-0 items-center gap-1 text-xs leading-5 text-muted-foreground @xs/card:mt-1 @xs/card:gap-2 @xs/card:text-[13px]'>
-          <span className='@min-[16rem]/card:hidden'>{storageMark}</span>
-          <TemplateBadge binding={resume.templateBinding} />
-          <span
-            aria-hidden
-            className='size-0.5 shrink-0 rounded-full bg-current opacity-70'
-          />
-          <time
-            className='shrink-0 tabular-nums'
-            dateTime={updatedAt}
-            title={date.toLocaleString('zh-CN')}
-          >
-            <span className='sr-only @xs/card:not-sr-only'>
-              {resume.updated_at ? '更新于' : '创建于'}{' '}
-            </span>
-            {updatedLabel}
-          </time>
-        </div>
-        {resume.description && (
-          <p className='mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere] @xs/card:text-[13px]'>
-            {resume.description}
-          </p>
-        )}
-        {(isVariant || isGenerating || resume.derived_status === 'failed') && (
-          <VariantDetails resume={resume} onEdit={handleCardClick} />
-        )}
-        {onPrepareForJob && (
-          <Button
-            size='sm'
-            variant={preparedForJob ? 'secondary' : 'outline'}
-            disabled={prepareDisabled || preparedForJob}
-            aria-busy={preparingForJob}
-            onClick={onPrepareForJob}
-            className='mt-3 h-9 max-w-full text-xs'
-          >
-            {preparingForJob ? (
-              <Spinner aria-label='正在设置' />
-            ) : preparedForJob ? (
-              <Check />
-            ) : null}
-            {preparingForJob
-              ? '正在设置…'
-              : preparedForJob
-                ? '已用于此岗位'
-                : '设为准备简历'}
-          </Button>
-        )}
       </article>
       {previewOpen !== undefined && (
         <PreviewDialog
