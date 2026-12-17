@@ -17,8 +17,10 @@ import useResumeConfigStore from '@/store/resume/config'
 import useResumeStore from '@/store/resume/form'
 import useResumeExportStore from '@/store/resume/export'
 import CheckHighlight from '../check-highlight'
+import { PaperFocus } from './paper-focus'
 
 interface ResumePreviewProps {
+  paperFocus?: string
   checksVisible?: boolean
   resumeRef: RefObject<HTMLDivElement | null>
   sourceRef?: RefObject<HTMLDivElement | null>
@@ -30,6 +32,7 @@ interface ResumePreviewProps {
 }
 
 export default function ResumePreview({
+  paperFocus,
   checksVisible = false,
   resumeRef,
   sourceRef,
@@ -143,6 +146,9 @@ export default function ResumePreview({
         onDocumentStateChange={handleDocumentStateChange}
         projectionReferenceDate={projectionReferenceDate}
       />
+      {!snapshotOverride && paperFocus && (
+        <PaperFocus selector={paperFocus} scrollRef={scrollRef} />
+      )}
       {!snapshotOverride && (
         <CheckHighlight
           enabled={checksVisible}

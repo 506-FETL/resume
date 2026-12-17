@@ -35,9 +35,9 @@ test('本地核对、AI 比对与换工具后保留输入，纯文本可查找�
     })
   })
 
-  const launch = page.getByRole('button', { name: /职位描述比对/ })
+  const launch = page.getByRole('button', { name: /按岗位改写/ })
 
-  await expect(launch).toHaveText('职位描述比对', { useInnerText: true })
+  await expect(launch).toHaveText('按岗位改写', { useInnerText: true })
   await launch.click()
 
   const panel = page.getByRole('dialog')
@@ -48,7 +48,7 @@ test('本地核对、AI 比对与换工具后保留输入，纯文本可查找�
 
   const compare = panel.getByRole('button', { name: '开始 AI 比对' })
 
-  await expect(compare).toBeDisabled()
+  await expect(compare).toHaveCount(0)
   await expect(panel.getByText(/消耗额度/)).toHaveCount(0)
   await field.fill(description)
 
@@ -56,8 +56,10 @@ test('本地核对、AI 比对与换工具后保留输入，纯文本可查找�
     /职位描述.*简历正文.*消耗额度/,
   )
 
-  await panel.getByRole('button', { name: 'React', exact: true }).click()
-  await expect(panel.getByText('“React”的出处')).toBeVisible()
+  await expect(
+    panel.getByLabel('经历原文', { exact: true }).locator('mark').first(),
+  ).toHaveText('React')
+
   expect(ai).toBe(0)
   await compare.click()
 
@@ -71,8 +73,6 @@ test('本地核对、AI 比对与换工具后保留输入，纯文本可查找�
 
   expect(payload).toContain('用 React 实现商品检索')
   expect(payload).not.toContain('private-name-for-test')
-  await panel.getByRole('button', { name: '查看比对进度' }).click()
-  await expect(panel.getByText('核对并展示比对结果')).toBeVisible()
   await expect(panel.getByText(/extractedKeywords/)).toHaveCount(0)
   await panel.getByRole('tab', { name: 'ATS 预览' }).click()
 
@@ -107,19 +107,7 @@ test('本地核对、AI 比对与换工具后保留输入，纯文本可查找�
     await text.textContent(),
   )
 
-  await panel.getByRole('tab', { name: '岗位内容参考' }).click()
-
-  const draft = panel.getByLabel('我的草稿')
-
-  await expect(draft).toHaveAccessibleDescription('')
-  await panel.getByRole('button', { name: '引用原文' }).click()
-  await expect(draft).toHaveValue(/React/)
-  await expect(draft).toHaveAccessibleDescription('刷新后草稿会丢失')
-  await panel.getByLabel('目标岗位').click()
-  await page.getByRole('option', { name: '产品经理' }).click()
-  await panel.getByText('加入草稿').click()
-  await expect(draft).toHaveValue(/调研方法/)
-  await panel.getByRole('tab', { name: '职位描述比对' }).click()
+  await panel.getByRole('tab', { name: '按岗位改写' }).click()
   await expect(field).toHaveValue(description)
   await field.fill('新岗位')
 
@@ -127,8 +115,10 @@ test('本地核对、AI 比对与换工具后保留输入，纯文本可查找�
     panel.getByText('可补充组件的复用范围。', { exact: true }),
   ).toHaveCount(0)
 
-  await panel.getByRole('tab', { name: '岗位内容参考' }).click()
-  await expect(draft).toHaveValue(/React/)
+  await expect(panel.getByLabel('经历原文', { exact: true })).toContainText(
+    'React',
+  )
+
   expect(state.reads()).toBe(1)
   expect(ai).toBe(1)
   await page.keyboard.press('Escape')
@@ -144,30 +134,28 @@ test('批量修改只写勾选字段，取消不保存，报告失败后重试�
 }) => {
   const { cloud, report, failReport } = await openTools(page, baseURL)
 
-  await page.getByRole('button', { name: /批量应用建议/ }).click()
+  await page.getByRole('button', { name: /修改建议/ }).click()
 
   const panel = page.getByRole('dialog')
-  const review = panel.getByRole('button', { name: '核对修改' })
+  const review = panel.getByRole('button', { name: '应用所选修改' })
+  const multi = panel.getByRole('button', { name: '多选' })
 
+  await expect(panel.getByRole('checkbox')).toHaveCount(0)
+  await expect(panel).not.toContainText('待补充：')
+  await multi.click()
   await expect(review).toBeDisabled()
-  await panel.getByText('全选可用建议').click()
+  await panel.getByText('全选可用项').click()
 
   await expect(
     panel.getByRole('checkbox', { name: '选择核对意向城市' }),
   ).toBeDisabled()
 
-  await review.click()
-
-  const confirmation = page.getByRole('alertdialog')
-
-  await expect(confirmation).toContainText('前端开发工程师')
-  await expect(confirmation).not.toContainText('意向城市')
-  await page.keyboard.press('Escape')
-  await expect(review).toBeFocused()
+  await panel.getByRole('button', { name: '取消多选' }).click()
   expect(cloud.calls).toHaveLength(0)
   failReport(true)
+  await multi.click()
+  await panel.getByText('全选可用项').click()
   await review.click()
-  await confirmation.getByText('应用 1 条建议').click()
   await expect(panel.getByRole('alert')).toContainText('报告未同步')
   expect(cloud.config.job_intent.jobIntent).toBe('前端开发工程师')
   expect(report.findings.high[0].fix.suggestions[0].fixed).toBe(false)
@@ -175,8 +163,7 @@ test('批量修改只写勾选字段，取消不保存，报告失败后重试�
   const saves = cloud.calls.length
 
   failReport(false)
-  await review.click()
-  await confirmation.getByText('应用 1 条建议').click()
+  await panel.getByRole('button', { name: '同步报告' }).click()
 
   await expect
     .poll(() => report.findings.high[0].fix.suggestions[0].fixed)
@@ -188,22 +175,20 @@ test('批量修改只写勾选字段，取消不保存，报告失败后重试�
 
   expect(cloud.calls.length).toBe(saves)
   expect(cloud.config.job_intent.intentionalCity).toBe('')
-  await panel.getByRole('button', { name: /需核对/ }).click()
-  await panel.getByRole('button', { name: '调整' }).click()
+  await expect(multi).toHaveCount(0)
+  await panel.getByRole('textbox').fill('苏州')
   await panel.getByRole('textbox').clear()
   await expect(panel.getByRole('textbox')).toBeFocused()
+
+  const save = panel.getByRole('button', { name: '保存到简历' })
+
+  await expect(save).toBeDisabled()
   await panel.getByRole('textbox').fill('杭州')
-  await panel.getByRole('checkbox', { name: '选择核对意向城市' }).check()
-  await review.click()
-  await confirmation.getByText('应用 1 条建议').click()
-
-  await expect(
-    panel.getByText('已保存 1 个字段', { exact: true }),
-  ).toBeVisible()
-
+  await save.click()
+  await expect(panel.getByText('已保存到简历')).toBeVisible()
   expect(decode(cloud.calls.at(-1)!).job_intent.intentionalCity).toBe('杭州')
   await page.reload()
-  await page.getByRole('button', { name: /批量应用建议/ }).click()
+  await page.getByRole('button', { name: /修改建议/ }).click()
   await expect(panel.getByText('没有待处理的建议')).toBeVisible()
 })
 
@@ -240,7 +225,7 @@ test('手机抽屉和桌面弹窗可多次关闭和回焦，重开后支持键�
 
       await expect(panel.getByLabel('简历文本')).toBeVisible()
       await panel.getByRole('tab', { name: 'ATS 预览' }).press('ArrowRight')
-      await expect(panel.getByLabel('我的草稿')).toBeVisible()
+      await expect(panel.getByLabel('职位描述', { exact: true })).toBeVisible()
 
       expect(
         await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
@@ -291,10 +276,10 @@ test('读取简历失败仍可起草，重试和不完整的模型回复都不�
   const field = panel.getByLabel('职位描述', { exact: true })
   const start = panel.getByRole('button', { name: '开始 AI 比对' })
 
-  await page.getByRole('button', { name: /职位描述比对/ }).click()
+  await page.getByRole('button', { name: /按岗位改写/ }).click()
   await expect(panel.getByRole('alert')).toContainText('无法读取简历')
   await field.fill('有 React 项目经验')
-  await expect(start).toBeDisabled()
+  await expect(start).toHaveCount(0)
   fail = false
   await panel.getByRole('button', { name: '重试', exact: true }).click()
   await start.click()
@@ -306,14 +291,14 @@ test('读取简历失败仍可起草，重试和不完整的模型回复都不�
     panel.getByRole('button', { name: '重试 AI 比对' }),
   ).toBeEnabled()
 
-  await panel.getByRole('tab', { name: '岗位内容参考' }).click()
+  await panel.getByRole('button', { name: '编辑经历' }).click()
 
-  const draft = panel.getByLabel('我的草稿')
+  const draft = panel.locator('[contenteditable=true]').first()
 
   await draft.fill('整理组件的使用场景')
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: /岗位内容参考/ }).click()
-  await expect(draft).toHaveValue('整理组件的使用场景')
+  await page.getByRole('button', { name: /按岗位改写/ }).click()
+  await expect(draft).toHaveText('整理组件的使用场景')
   expect(cloud.calls).toHaveLength(0)
 })
 
@@ -323,7 +308,10 @@ test('本地简历可直接预览，没有报告时仅引导至开始检测', as
 }) => {
   await signIn(page)
   await openAssistant(page, baseURL)
-  await page.evaluate(() => window.assistant.createLocal('本地经历原文'))
+
+  await page.evaluate(() =>
+    window.assistant.createLocal('本地经历原文', '<p>开发检索工具</p>'),
+  )
 
   await page.route('https://p0.invalid/rest/v1/ats?*', (route) =>
     route.fulfill({ json: [] }),
@@ -342,13 +330,34 @@ test('本地简历可直接预览，没有报告时仅引导至开始检测', as
   await page.goto('/optimize')
   await page.getByRole('button', { name: '选择简历' }).click()
   await page.getByRole('button', { name: /本地测试/ }).click()
-  await page.getByRole('button', { name: /批量应用建议/ }).click()
+  await page.getByRole('button', { name: /修改建议/ }).click()
 
   const panel = page.getByRole('dialog')
 
   await panel.getByRole('button', { name: '前往检测' }).click()
   await expect(page.getByRole('button', { name: '开始检测' })).toBeFocused()
   await page.getByRole('button', { name: /ATS 预览/ }).click()
+  await expect(panel.getByLabel('简历文本')).toContainText('本地经历原文')
+  await panel.getByRole('tab', { name: /岗位改写/ }).click()
+  await panel.getByRole('button', { name: '编辑经历' }).click()
+  await panel.locator('[contenteditable=true]').first().fill('开发商品检索工具')
+  await panel.getByRole('button', { name: '保存到简历' }).click()
+
+  await expect(panel.getByLabel('经历原文', { exact: true })).toContainText(
+    '开发商品检索工具',
+  )
+
+  await panel
+    .getByLabel('职位描述', { exact: true })
+    .fill('负责商品检索与推荐系统的研发和日常维护，熟悉 React 与 TypeScript。')
+
+  await expect(
+    panel.getByRole('button', { name: '生成岗位版简历' }),
+  ).toBeEnabled()
+
+  await panel.getByRole('tab', { name: 'ATS 预览' }).click()
+  await panel.getByRole('button', { name: /刷新/ }).click()
+  await expect(panel.getByLabel('简历文本')).toContainText('开发商品检索工具')
   await expect(panel.getByLabel('简历文本')).toContainText('本地经历原文')
   expect(ai).toBe(0)
 })

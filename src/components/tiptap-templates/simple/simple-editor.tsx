@@ -122,7 +122,10 @@ const MainToolbarContent = React.memo(function MainToolbarContent({
       <ToolbarSeparator />
 
       <ToolbarGroup>
-        <ImageUploadButton text='插入图片' />
+        <ImageUploadButton
+          text='插入图片'
+          className='shrink-0 whitespace-nowrap'
+        />
       </ToolbarGroup>
 
       <Spacer />
@@ -322,7 +325,12 @@ export function SimpleEditor({
   return (
     <div className='simple-editor-wrapper'>
       <EditorContext value={editorContextValue}>
-        <Toolbar ref={toolbarRef}>
+        <Toolbar
+          ref={toolbarRef}
+          className={
+            mobileView === 'link' ? '[&>.tiptap-card]:shrink-0' : undefined
+          }
+        >
           {editor && fieldContext?.fieldLabel && (
             <>
               <ToolbarGroup>

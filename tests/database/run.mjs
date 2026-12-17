@@ -45,7 +45,7 @@ function connectionOptions() {
   }
 }
 
-test('PostgreSQL 简历保存事务', async (t) => {
+test('PostgreSQL 简历保存与分享事务', async (t) => {
   const options = connectionOptions()
   const admin = new Client(options)
 
@@ -123,6 +123,51 @@ test('PostgreSQL 简历保存事务', async (t) => {
 
     await admin.query('COMMIT')
     await checkSave(t, admin, options)
+
+    await t.test(
+      '审阅、展示和投递分享固定版本，换版与隐私规则生效',
+      async () => {
+        await admin.query('BEGIN')
+
+        try {
+          await admin.query(`
+          CREATE FUNCTION auth.role() RETURNS text STABLE LANGUAGE sql AS $$
+            SELECT current_user::text
+          $$
+        `)
+
+          for (const name of [
+            '20260810000001_add_version_job_link',
+            '20260813000002_add_resume_comments',
+            '20260813000003_add_resume_comment_api_transactions',
+            '20260814000001_add_version_centric_resume_comments',
+            '20260814000002_ensure_comment_collaboration_and_active_version',
+            '20260815000001_fix_resume_share_public_snapshot',
+            '20260815164604_grant_resume_share_allow_comments_insert',
+            '20261024024424_live_current_resume_shares',
+            '20261026112753_phase_three_share_purposes',
+            '20261026122646_phase_three_share_column_permissions',
+            '20261102065625_create_resume_share_release_transaction',
+            '20261217063123_allow_history_for_review_and_showcase',
+            '20261217110000_independent_share_comments',
+          ]) {
+            const file = new URL(
+              `../../supabase/migrations/${name}.sql`,
+              import.meta.url,
+            )
+
+            await admin.query(await readFile(file, 'utf8'))
+          }
+
+          const checks = new URL('./share-versions.sql', import.meta.url)
+
+          await admin.query(await readFile(checks, 'utf8'))
+        } finally {
+          // 保留原保存测试的基线，重跑时仍从相同的表结构应用分享迁移。
+          await admin.query('ROLLBACK')
+        }
+      },
+    )
   } finally {
     await admin.end()
   }

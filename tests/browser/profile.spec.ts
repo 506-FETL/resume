@@ -273,3 +273,81 @@ test('密码、额度弹窗和头像裁剪可以反复打开并回焦', async ({
     }
   }
 })
+
+test('无限额度的光带在资料页和菜单内向右流动，减少动效时保留静态刻度', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+
+  await page.route('**/rpc/get_ai_quota*', (r) =>
+    r.fulfill({ json: { ...quota, unlimited: true, plan: 'root' } }),
+  )
+
+  await page.goto('/profile')
+
+  const section = page.locator('section[aria-label="AI 每日额度"]')
+
+  await expect(section).toContainText('无限额度')
+  await page.getByRole('button', { name: /林知夏.*lin@example/ }).click()
+
+  const menu = page.getByRole('menu')
+
+  await expect(menu).toContainText('无限')
+
+  for (const surface of [section, menu]) {
+    const rail = surface.locator('[data-quota-unlimited]')
+
+    await expect(rail).toBeVisible()
+    await expect(rail.locator('svg')).toHaveCount(0)
+    await expect(rail).toHaveCSS('height', '16px')
+    await expect(rail).toHaveCSS('mask-image', /repeating-linear-gradient/)
+    await expect(surface.getByLabel(/无限额度动画/)).toHaveCount(0)
+    await expect(surface.getByRole('progressbar')).toHaveCount(0)
+
+    for (const layer of ['.quota-energy', '.quota-wave']) {
+      const wave = rail.locator(layer)
+
+      await expect(wave).toHaveCSS('animation-iteration-count', 'infinite')
+
+      const offsets = await wave.evaluate((el) => {
+        const [animation] = el.getAnimations()
+        const duration = Number(animation.effect?.getTiming().duration)
+        const track = el.parentElement!.getBoundingClientRect()
+
+        animation.pause()
+
+        return [0, 0.5, 0.999, 1.001].map((time) => {
+          animation.currentTime = time * duration
+
+          return (el.getBoundingClientRect().left - track.left) / track.width
+        })
+      })
+
+      expect(offsets[0]).toBeCloseTo(-1)
+      expect(offsets[1]).toBeCloseTo(-0.5)
+      expect(offsets[2]).toBeCloseTo(0)
+      expect(offsets[3]).toBeCloseTo(-1)
+    }
+  }
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+
+  for (const surface of [section, menu]) {
+    const rail = surface.locator('[data-quota-unlimited]')
+
+    await expect(rail).toBeVisible()
+    await expect(rail).toHaveCSS('height', '16px')
+    await expect(rail).toHaveCSS('mask-image', /repeating-linear-gradient/)
+    await expect(rail.locator('.quota-energy, .quota-wave')).toHaveCount(0)
+
+    expect(
+      await rail.evaluate((el) => el.getAnimations({ subtree: true }).length),
+    ).toBe(0)
+  }
+
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 320, height: 680 })
+  await expect(section).toContainText('无限额度')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect(section.locator('.quota-energy')).toBeVisible()
+})

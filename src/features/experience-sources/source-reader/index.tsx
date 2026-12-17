@@ -16,13 +16,16 @@ function ReaderContent({
   versionId,
   blockId,
   onLoaded,
+  continuous,
 }: {
   sourceId: string
   versionId?: string
+  continuous?: boolean
   blockId?: string
   onLoaded?: (result: ExperienceSourceReadResult) => void
 }) {
   const generation = useExperienceSourcesStore((state) => state.generation)
+  const moreRef = useRef<HTMLButtonElement>(null)
   const revision = useExperienceSourcesStore((state) => state.revision)
   const [result, setResult] = useState<ExperienceContentResult | null>(null)
   const [offset, setOffset] = useState(0)
@@ -90,6 +93,23 @@ function ReaderContent({
     }
   }, [sourceId, versionId, offset, generation, revision, attempt, onLoaded])
 
+  useEffect(() => {
+    const more = moreRef.current
+
+    if (!continuous || !more || loading || error || !result?.hasMore) return
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) setOffset(result.blocks.length)
+      },
+      { rootMargin: '200px 0px' },
+    )
+
+    observer.observe(more)
+
+    return () => observer.disconnect()
+  }, [continuous, result, loading, error])
+
   const citedVersionId = versionId ?? result?.version.id
 
   return (
@@ -136,6 +156,7 @@ function ReaderContent({
       {result?.hasMore && !error && (
         <Button
           variant='outline'
+          ref={moreRef}
           disabled={loading}
           onClick={() => setOffset(result.blocks.length)}
         >

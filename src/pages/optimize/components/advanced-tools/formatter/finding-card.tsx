@@ -1,62 +1,115 @@
 import type { ReviewItem } from './types'
 import type { AfterValue, Suggestion } from '@/pages/optimize/types'
-import { Pencil, RotateCcw } from 'lucide-react'
+import { PencilLine, Undo2 } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { cn } from '@/lib/utils'
-import { isSuggestionReadyToApply } from '@/lib/ats/result/suggestion-readiness'
-import { SuggestionValueRenderer } from '../../analysis/custom-editor/renderer'
-import { ValueEditor } from '../../analysis/custom-editor/deferred'
-import { severityConfig } from '@/pages/optimize/const'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible'
-
-export function ChangePreview({ item }: { item: ReviewItem }) {
-  const { before, after, valueType } = item.suggestion
-
-  return (
-    <div className='grid min-w-0 gap-2 text-sm leading-6 lg:grid-cols-2'>
-      <div className='min-w-0 space-y-1 rounded-lg bg-muted/60 p-3'>
-        <p className='text-xs text-muted-foreground'>检测时的原文</p>
-        <SuggestionValueRenderer value={before} valueType={valueType} />
-      </div>
-      <div className='min-w-0 space-y-1 rounded-lg bg-emerald-500/[0.07] p-3'>
-        <p className='text-xs text-emerald-800 dark:text-emerald-300'>修改后</p>
-        <SuggestionValueRenderer value={after} valueType={valueType} />
-      </div>
-    </div>
-  )
-}
+  isSuggestionReadyToApply,
+  suggestionNeedsUserInput,
+} from '@/lib/ats/result/suggestion-readiness'
+import { deepEqual } from '@/lib/ats/result/values'
+import { ValueEditor } from '../../analysis/custom-editor/deferred'
+import { editablePassages, passageFields } from './sentences'
+import { useMemo, useState } from 'react'
+import { Spinner } from '@/components/ui/spinner'
+import { PassageEditor } from './passage-editor'
+import { TextChanges } from './text-changes'
 
 interface Props {
-  editing: boolean
-  onToggle: () => void
   item: ReviewItem
+  multiple: boolean
+  source?: string
   checked: boolean
-  onCheck: (value: boolean) => void
+  saving: boolean
+  onApply: () => void
+  onCheck: (checked: boolean) => void
   onEdit: (value: Suggestion) => void
 }
 
 export default function FindingCard({
   item,
+  multiple,
+  source,
   checked,
+  saving,
   onCheck,
+  onApply,
   onEdit,
-  editing,
-  onToggle,
 }: Props) {
-  const { suggestion, original } = item
+  const { original, suggestion, ready, stale } = item
+  const synced = item.synced && ready
+  const [editing, setEditing] = useState(false)
+  const [revision, setRevision] = useState(0)
+  const needs = suggestionNeedsUserInput(original)
+  const edited = suggestion !== original
 
-  const reduced = useReducedMotion()
-  const severity = severityConfig[item.severity]
-  const editable = !item.stale && (editing || !item.synced || !item.ready)
+  const text =
+    suggestion.valueType === 'string' || suggestion.valueType === 'html_string'
+
+  const value =
+    needs && !edited && text ? String(original.before ?? '') : suggestion.after
+
+  const indices = useMemo(
+    () => (needs ? editablePassages(original) : []),
+    [original, needs],
+  )
+
+  const direct =
+    needs && (suggestion.valueType === 'string' || indices.length > 0)
+
+  const originals = useMemo(
+    () =>
+      indices.length
+        ? passageFields(String(original.before), indices).map(
+            (field) => field.text,
+          )
+        : [],
+    [indices, original.before],
+  )
+
+  const passages = indices.length ? passageFields(String(value), indices) : []
+  const changedCount = passages.filter((p, i) => p.text !== originals[i]).length
+  const results = needs && /量化|数据|指标|成果/.test(item.title)
+  const open = (editing || direct) && !stale && !synced
+  const editable = !stale && !synced
+  const location = suggestion.locate
+
+  const title =
+    needs && text && !original.before
+      ? '填写' + (location.fieldLabel || item.title)
+      : results
+        ? '补充实际成果'
+        : item.title
+
+  const subtitle =
+    source ??
+    [
+      location.sectionLabel,
+      location.itemLabel,
+      title.includes(location.fieldLabel) ? null : location.fieldLabel,
+    ]
+      .filter(Boolean)
+      .join(' · ')
 
   function onValueChange(after: AfterValue) {
+    const fields = indices.length ? passageFields(String(after), indices) : []
+
+    if (fields.length && fields.every((p, i) => p.text === originals[i])) {
+      onEdit(original)
+
+      return
+    }
+
+    if (
+      deepEqual(after, original.before) ||
+      fields.some((p) => !p.text.trim())
+    ) {
+      onEdit({ ...original, after, requiresUserInput: true })
+
+      return
+    }
+
     const candidate = { ...suggestion, after, requiresUserInput: false }
 
     onEdit({
@@ -65,96 +118,133 @@ export default function FindingCard({
     })
   }
 
-  const info = item.stale
-    ? '原文已变化，请重新检测。'
-    : !item.ready
-      ? '调整后可勾选。'
-      : item.synced
-        ? '内容相同，仅同步报告。'
-        : item.conflict
-          ? '同一字段只能选一种改法。'
-          : ''
+  function reset() {
+    onEdit(original)
+    setRevision((n) => n + 1)
+  }
 
   return (
-    <Collapsible open={editing} onOpenChange={onToggle} asChild>
-      <article className='min-w-0 space-y-3 border-b pb-5 last:border-none'>
-        <div className='flex items-start gap-3'>
-          <Checkbox
-            className='mt-1'
-            aria-label={'选择' + item.title}
-            disabled={!item.ready}
-            checked={checked}
-            onCheckedChange={(value) => onCheck(value === true)}
-          />
-          <div className='min-w-0 flex-1 space-y-1'>
-            <h4 className='text-[15px] leading-6 font-semibold'>
-              {item.title}
-            </h4>
-            <p className='text-xs leading-5 text-muted-foreground text-pretty'>
-              <span className={cn('max-[360px]:block', severity.badgeText)}>
-                {severity.label}
-              </span>
-              <span className='max-[360px]:hidden'> · </span>
-              {item.field}
-            </p>
+    <article className='flex min-w-0 items-start gap-3 py-5 wrap-anywhere md:py-6'>
+      {multiple && (
+        <Checkbox
+          className='mt-1'
+          aria-label={'选择' + item.title}
+          disabled={!ready}
+          checked={checked}
+          onCheckedChange={(v) => onCheck(v === true)}
+        />
+      )}
+      <div className='min-w-0 flex-1 space-y-3'>
+        <header className='flex flex-wrap items-start justify-between gap-x-4 gap-y-2'>
+          <div className='space-y-1'>
+            <h3 className='text-base font-semibold'>{title}</h3>
+            <p className='text-[13px] text-muted-foreground'>{subtitle}</p>
           </div>
-          {editable && (
-            <CollapsibleTrigger asChild>
-              <Button size='sm' variant='ghost'>
-                <Pencil />
-                {editing ? '收起' : '调整'}
+          {item.conflict && (
+            <span className='text-sm text-amber-800 dark:text-amber-300'>
+              同一处请选一种改法
+            </span>
+          )}
+        </header>
+        {stale ? (
+          <p className='text-sm text-muted-foreground'>
+            原文已修改，请重新检测。
+          </p>
+        ) : synced ? (
+          <p className='text-sm'>已写入简历，报告待同步。</p>
+        ) : open ? (
+          <div className='min-w-0 space-y-3'>
+            {passages.length ? (
+              <PassageEditor
+                passages={passages}
+                originals={originals}
+                onChange={onValueChange}
+              />
+            ) : suggestion.valueType === 'string' ? (
+              <Textarea
+                autoFocus={!direct}
+                aria-label={'修改' + item.field}
+                value={String(value ?? '')}
+                onChange={(e) => onValueChange(e.target.value)}
+                className='min-h-11 resize-none leading-6 shadow-none'
+                rows={1}
+              />
+            ) : (
+              <ValueEditor
+                key={revision}
+                valueType={suggestion.valueType}
+                value={value}
+                onChange={onValueChange}
+              />
+            )}
+          </div>
+        ) : (
+          <TextChanges suggestion={suggestion} />
+        )}
+        {!passages.length &&
+          edited &&
+          !ready &&
+          !stale &&
+          !deepEqual(value, original.before) && (
+            <p className='text-sm text-muted-foreground'>请填写完整内容。</p>
+          )}
+        {!stale && (!open || !passages.length || changedCount > 0) && (
+          <div className='flex flex-wrap items-center justify-end gap-2 empty:hidden'>
+            {open && changedCount > 0 && ready && (
+              <span
+                role='status'
+                className='mr-auto text-sm text-muted-foreground'
+              >
+                已改 {changedCount} 句
+                {multiple ? '，勾选后可一起保存' : '，其余原文保留'}
+              </span>
+            )}
+            {open && !passages.length && edited && (
+              <Button
+                size='sm'
+                variant='ghost'
+                onClick={reset}
+                aria-label='还原建议'
+                className='mr-auto'
+              >
+                <Undo2 />
+                还原
               </Button>
-            </CollapsibleTrigger>
-          )}
-        </div>
-        <div className='min-w-0 space-y-3 sm:pl-7'>
-          {item.reason && item.reason !== item.title && (
-            <p className='leading-6 text-muted-foreground'>{item.reason}</p>
-          )}
-          {info && (
-            <p
-              className={cn(
-                'text-xs leading-5',
-                item.synced
-                  ? 'text-muted-foreground'
-                  : 'text-amber-800 dark:text-amber-300',
-              )}
-            >
-              {info}
-            </p>
-          )}
-          <ChangePreview item={item} />
-          {editable && (
-            <CollapsibleContent
-              inert={!editing}
-              style={reduced ? { animationDuration: '0s' } : undefined}
-              className='overflow-hidden'
-            >
-              <div className='p-1'>
-                {suggestion.valueType === 'string' ? (
-                  <Textarea
-                    aria-label={'调整' + item.field}
-                    value={String(suggestion.after ?? '')}
-                    onChange={(event) => onValueChange(event.target.value)}
-                  />
-                ) : (
-                  <ValueEditor
-                    valueType={suggestion.valueType}
-                    value={suggestion.after}
-                    onChange={onValueChange}
-                  />
-                )}
-              </div>
-            </CollapsibleContent>
-          )}
-          {suggestion !== original && (
-            <Button variant='ghost' size='sm' onClick={() => onEdit(original)}>
-              <RotateCcw />
-              还原建议
-            </Button>
-          )}
-        </div>
-      </article>
-    </Collapsible>
+            )}
+            {editable && !direct && (
+              <Button
+                size='sm'
+                variant={ready || open ? 'ghost' : 'default'}
+                onClick={() => {
+                  if (open && !multiple) reset()
+
+                  setEditing(!open)
+                }}
+              >
+                {!open && <PencilLine />}
+                {open
+                  ? multiple
+                    ? '收起'
+                    : '取消'
+                  : needs && !ready
+                    ? '补充内容'
+                    : '编辑'}
+              </Button>
+            )}
+            {!multiple && (ready || open) && (
+              <Button
+                size='sm'
+                disabled={!ready || saving}
+                aria-busy={saving}
+                onClick={onApply}
+              >
+                {saving && <Spinner />}
+                {synced ? '同步报告' : open ? '保存到简历' : '应用修改'}
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    </article>
   )
 }

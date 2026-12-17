@@ -11,7 +11,6 @@ import type {
 import dayjs from 'dayjs'
 import { normalizeResumeType } from '@/lib/schema'
 import { createResumeSnapshotHash } from '@/lib/supabase/resume/history/snapshot'
-import { RESUME_TYPE_LABEL_MAP } from '../const'
 import { normalizeTags } from '@/lib/supabase/resume/history/build-snapshot'
 import { buildResumeSnapshot } from '@/lib/supabase/resume/history/build-snapshot'
 
@@ -122,8 +121,4 @@ export function getCurrentSyncState(
     latestVersionNo: latest?.version_no ?? null,
     synced,
   }
-}
-
-export function getResumeTypeLabel(type: string | null | undefined): string {
-  return RESUME_TYPE_LABEL_MAP[normalizeResumeType(type)]
 }

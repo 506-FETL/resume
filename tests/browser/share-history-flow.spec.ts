@@ -37,12 +37,22 @@ test('分享管理区分缺少简历和缺少链接，明确版本与隐私并�
 
   await page.route(rest + '/rpc/get_share_resume_options', (route) =>
     route.fulfill({
-      json: [{ resume_id: resumeId, display_name: '工作简历' }],
+      json: [
+        { resume_id: resumeId, display_name: '工作简历' },
+        {
+          resume_id: '00000000-0000-4000-8000-000000000003',
+          display_name: '其他简历',
+        },
+      ],
     }),
   )
 
-  await page.route(rest + '/rpc/get_share_version_options', (route) =>
-    route.fulfill({
+  const versionReads: string[] = []
+
+  await page.route(rest + '/rpc/get_share_version_options', (route) => {
+    versionReads.push(route.request().postDataJSON().p_resume_id)
+
+    return route.fulfill({
       json: [
         {
           id: 128,
@@ -51,8 +61,8 @@ test('分享管理区分缺少简历和缺少链接，明确版本与隐私并�
           created_at: '2026-12-14T00:00:00Z',
         },
       ],
-    }),
-  )
+    })
+  })
 
   await page.goto('/share')
   await expect(page.getByText('分享需要云端简历')).toBeVisible()
@@ -78,29 +88,41 @@ test('分享管理区分缺少简历和缺少链接，明确版本与隐私并�
 
   const drawer = page.getByRole('dialog')
 
-  await expect(drawer).toContainText('随编辑更新')
-  await expect(drawer).toContainText('不能编辑')
+  const version = drawer.getByRole('combobox', { name: /分享版本/ })
+  const resume = drawer.getByRole('combobox', { name: '选择简历', exact: true })
 
-  await expect(drawer.getByRole('combobox', { name: /分享版本/ })).toHaveCount(
-    0,
-  )
-
+  await expect(version).toBeDisabled()
+  await expect(drawer.getByRole('radio', { name: '请人审阅' })).toBeChecked()
   await drawer.getByRole('switch', { name: /手机号/ }).click()
   await expect(drawer.getByRole('switch', { name: /邮箱/ })).toBeChecked()
-  await expect(drawer.getByRole('switch', { name: /评论/ })).toBeDisabled()
-  await expect(drawer).toContainText('无法查看评论和附件')
-  await drawer.getByRole('combobox', { name: '选择简历' }).click()
+  await expect(drawer.getByRole('switch', { name: /评论/ })).toBeChecked()
+  await resume.click()
   await page.getByRole('option', { name: '工作简历' }).click()
-  await drawer.getByRole('combobox', { name: '分享用途' }).click()
-  await page.getByRole('option', { name: '正式投递' }).click()
-  await drawer.getByRole('combobox', { name: /分享版本/ }).click()
+  await expect(version).toContainText('随编辑更新')
+  expect(versionReads).toEqual([])
+  await version.press('Enter')
   await page.getByRole('option', { name: /研发版/ }).click()
-  await expect(drawer).toContainText('固定版本 · V3 · 研发版')
-  await expect(drawer).toContainText('单独记录投递')
+  expect(versionReads).toEqual([resumeId])
+
+  for (const name of ['正式投递', '公开展示', '请人审阅']) {
+    await drawer.getByText(name, { exact: true }).click()
+    await expect(drawer.getByRole('radio', { name })).toBeChecked()
+    await expect(version).toContainText('固定版本 · V3 · 研发版')
+  }
+
+  await resume.click()
+  await page.getByRole('option', { name: /工作简历/ }).click()
+  await expect(version).toContainText('固定版本 · V3 · 研发版')
+  await resume.click()
+  await page.getByRole('option', { name: '其他简历' }).click()
+  await expect(version).toHaveText('随编辑更新')
+  await drawer.getByText('正式投递', { exact: true }).click()
+  await expect(version).toHaveText('固定版本 · 最新云端内容')
   await page.keyboard.press('Escape')
   await expect(create).toBeFocused()
   await create.press('Enter')
-  await expect(drawer).toContainText('随编辑更新')
+  await expect(version).toBeDisabled()
+  await expect(drawer.getByRole('radio', { name: '请人审阅' })).toBeChecked()
   await page.keyboard.press('Escape')
   await expect(create).toBeFocused()
 })
@@ -168,7 +190,7 @@ test('历史版本先选云端简历，保存首版后显示版本记录', async
   })
 
   await page.goto('/history')
-  await page.getByRole('button', { name: '选择简历' }).click()
+  await page.getByRole('button', { name: '选择简历', exact: true }).click()
   await page.getByRole('menuitemradio', { name: /测试简历/ }).click()
 
   const preview = page.getByRole('region', { name: '简历预览' })

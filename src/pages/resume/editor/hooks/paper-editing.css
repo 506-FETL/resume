@@ -1,0 +1,68 @@
+@media screen {
+  :is([data-editor-controls], [data-resume-check-workspace])
+    button:enabled:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+
+  [data-edit-paper]
+    [data-resume-page]
+    :is([data-section], [data-comment-node-key], [data-template-entry]) {
+    cursor: pointer;
+  }
+
+  [data-edit-paper='active'] [data-resume-page] [data-comment-node-key] {
+    transition: background-color var(--ui-motion-fast)
+      var(--ui-motion-enter-ease);
+  }
+
+  [data-paper-focus] {
+    position: absolute;
+    pointer-events: none;
+    user-select: none;
+    border-radius: 9px;
+    border: 1px solid rgb(210 149 17 / 43%);
+    background-color: rgb(255 202 57 / 7.5%);
+  }
+
+  [data-paper-focus='field'] {
+    border-radius: 4px;
+    border-color: transparent;
+    background-color: rgb(255 197 68 / 24%);
+  }
+
+  [data-paper-focus] > span {
+    position: absolute;
+    top: clamp(0px, calc(50% - 13px), 5px);
+    display: grid;
+    place-items: center;
+    width: 27px;
+    height: 26px;
+    background: #ffce5d;
+    box-shadow: inset 0 0 0 1px rgb(181 116 0 / 16%);
+  }
+
+  [data-paper-focus='left'] > span {
+    right: 100%;
+    border-radius: 7px 0 0 7px;
+  }
+
+  [data-paper-focus='right'] > span {
+    left: 100%;
+    border-radius: 0 7px 7px 0;
+  }
+}
+
+@media screen and (hover: hover) {
+  [data-edit-paper]
+    [data-resume-page]
+    [data-comment-node-key]:hover:not(:has(a:hover)) {
+    background-color: rgb(255 200 77 / 11%);
+    border-radius: 3px;
+  }
+}
+
+@media print {
+  [data-paper-focus] {
+    display: none;
+  }
+}

@@ -88,7 +88,7 @@ function Drawer({
                 (node): node is Element =>
                   node instanceof Element &&
                   node.matches(
-                    '[data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="drawer-popup"]',
+                    '[data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="dropdown-menu-content"], [data-slot="drawer-popup"]',
                   ),
               )
 

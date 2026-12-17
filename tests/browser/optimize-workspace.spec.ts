@@ -13,7 +13,7 @@ test('原文和问题双向定位，编辑后更新正文，报告失败重试�
   const city = source.getByRole('button', { name: /意向城市/ })
   const progress = page.getByRole('progressbar', { name: '问题处理进度' })
 
-  await expect(job).toHaveAttribute('aria-pressed', 'true')
+  await expect(job).toHaveAttribute('aria-pressed', 'false')
   await expect(progress).toHaveAttribute('aria-valuenow', '0')
   await city.click()
 
@@ -252,6 +252,9 @@ test('重复经历按原下标定位，只修改命中证据的那一条富文�
   const hit = source.locator('mark')
   const paragraph = source.getByRole('button', { name: /工作描述/ })
 
+  await expect(paragraph).toBeVisible()
+  await expect(hit).toHaveCount(0)
+  await paragraph.click()
   await expect(hit).toHaveText('重构 React 组件库')
   await expect(source).not.toContainText('隐藏公司')
 

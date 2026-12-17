@@ -185,7 +185,7 @@ export default function IssueAnalysis() {
             {context ? (
               <SourceDocument
                 resume={context.resume}
-                active={active}
+                active={selected ? active : undefined}
                 issues={issues}
                 onSelect={select}
                 visible={sourceVisible || sourceOnly}

@@ -1,6 +1,5 @@
 import type { ComponentType, ComponentProps, ReactNode } from 'react'
 import { loadComponent } from '@/lib/load-component'
-import useResumeStore from '@/store/resume/form'
 import type { Item } from './types'
 import type { ORDERType } from '@/lib/schema'
 import {
@@ -46,7 +45,6 @@ function entryPlaceholder(
     createElement(EntryFormSkeleton, {
       section,
       label,
-      count: useResumeStore.getState()[section].items?.length ?? 1,
     })
 }
 

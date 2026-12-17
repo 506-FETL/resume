@@ -48,6 +48,12 @@ export function LibraryHeader({
   onPreload?: () => void
   onUpload?: (tab: 'files' | 'paste') => void
 }) {
+  // WebKit 点按按钮时不会自动移动焦点，弹窗需要记住实际入口。
+  function open(trigger: HTMLButtonElement, tab: 'paste' | 'files') {
+    trigger.focus({ preventScroll: true })
+    onUpload?.(tab)
+  }
+
   return (
     <header className='flex flex-wrap items-center gap-x-1.5 gap-y-2 sm:gap-x-2'>
       <PageTitle className='max-[360px]:text-[22px]'>职业档案</PageTitle>
@@ -64,7 +70,7 @@ export function LibraryHeader({
         title='粘贴文字'
         onPointerEnter={onPreload}
         onFocus={onPreload}
-        onClick={() => onUpload?.('paste')}
+        onClick={(event) => open(event.currentTarget, 'paste')}
       >
         <ClipboardPaste />
         <span className='@max-[440px]/workspace:sr-only'>粘贴文字</span>
@@ -75,7 +81,7 @@ export function LibraryHeader({
         className='max-[360px]:px-1.5 sm:px-4'
         onPointerEnter={onPreload}
         onFocus={onPreload}
-        onClick={() => onUpload?.('files')}
+        onClick={(event) => open(event.currentTarget, 'files')}
       >
         <Upload />
         上传资料

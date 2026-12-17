@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { openTools } from './optimize-fixture'
 
-test('长篇原文按经历选择，完整显示和引用全部内容，不逐段翻页', async ({
+test('长篇原文按经历选择，完整显示和编辑全部内容，不逐段翻页', async ({
   page,
   baseURL,
 }) => {
@@ -25,8 +25,11 @@ test('长篇原文按经历选择，完整显示和引用全部内容，不逐�
 
   for (const width of [1240, 320]) {
     await page.setViewportSize({ width, height: 820 })
-    await page.getByRole('button', { name: /岗位内容参考/ }).click()
-    await expect(panel.getByLabel('目标岗位')).toContainText('全栈开发')
+    await page.getByRole('button', { name: /按岗位改写/ }).click()
+    await expect(panel.getByRole('tab')).toHaveCount(3)
+
+    const trigger = await picker.boundingBox()
+
     await picker.click()
 
     const list = page.getByRole('listbox')
@@ -36,40 +39,28 @@ test('长篇原文按经历选择，完整显示和引用全部内容，不逐�
 
     const box = await list.boundingBox()
 
-    expect(box!.width).toBeLessThanOrEqual(
-      (await picker.boundingBox())!.width + 1,
-    )
+    expect(box!.width).toBeLessThanOrEqual(trigger!.width + 1)
 
     expect(box!.height).toBeLessThan(260)
     await list.getByRole('option', { name: /实习经历/ }).click()
     await expect(picker).toBeFocused()
 
-    const original = panel.locator('blockquote')
-    const fullText = lines.join('\n')
+    const original = panel.getByLabel('经历原文', { exact: true })
 
-    await expect(panel.getByLabel('下一段')).toHaveCount(0)
-    await expect(panel.getByLabel('在这段经历中查找')).toHaveCount(0)
-    await expect(original).toHaveText(fullText)
-    expect(await original.textContent()).toBe(fullText)
-    await expect(original).toHaveCSS('white-space', 'pre-wrap')
+    await expect(original.getByRole('listitem')).toHaveText(lines)
+    await panel.getByRole('button', { name: '编辑经历' }).click()
 
-    expect(
-      await original.evaluate((el) => el.scrollHeight - el.clientHeight),
-    ).toBeLessThanOrEqual(1)
+    const draft = panel.locator('[contenteditable=true]').first()
 
-    const draft = panel.getByLabel('我的草稿')
-
-    await draft.fill('已有草稿')
-    await panel.getByRole('button', { name: '引用原文' }).click()
-    await expect(draft).toHaveValue('已有草稿\n' + fullText)
-    await expect(draft).toBeFocused()
+    await expect(draft).toContainText(lines[19])
+    await draft.fill('新的实习草稿')
     await picker.click()
     await list.getByRole('option', { name: /工作经历/ }).click()
-
-    await expect(original).toHaveText(
-      '用 React 实现商品检索。\n重构 React 组件库。',
-    )
-
+    await expect(original).toContainText('用 React 实现商品检索')
+    await picker.click()
+    await list.getByRole('option', { name: /实习经历/ }).click()
+    await expect(draft).toHaveText('新的实习草稿')
+    await panel.getByRole('button', { name: '取消' }).click()
     await page.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
   }

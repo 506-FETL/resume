@@ -1,3 +1,4 @@
+import { readResumeListTemplateBinding } from '@/lib/resume-template/list-binding'
 import { createOptionWindow } from './option-window'
 import supabase from '@/lib/supabase/client'
 import { normalizeResumeType } from '@/lib/schema/resume/resume-type'
@@ -8,7 +9,7 @@ export const useResumeOptions = createOptionWindow(
   async (owner, offset, limit) => {
     const { data, error } = await supabase
       .from('resume_config')
-      .select('resume_id,display_name,type,updated_at')
+      .select('resume_id,display_name,type,updated_at,template_binding')
       .eq('user_id', owner)
       .order('updated_at', { ascending: false })
       .order('resume_id', { ascending: false })
@@ -20,6 +21,7 @@ export const useResumeOptions = createOptionWindow(
       resumeId: row.resume_id,
       displayName: row.display_name?.trim() || '未命名简历',
       type: normalizeResumeType(row.type),
+      templateBinding: readResumeListTemplateBinding(row.template_binding),
       updatedAt: row.updated_at,
     }))
   },

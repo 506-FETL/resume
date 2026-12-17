@@ -1,3 +1,4 @@
+import { usePaperEditing } from '../../hooks/use-paper-editing'
 import { useWorkspaceDocument } from './use-workspace-document'
 import type { ORDERType } from '@/lib/schema'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
@@ -23,7 +24,6 @@ export function useEditorWorkspace(loading: boolean) {
   const reduceMotion = useReducedMotion()
   const [open, setOpen] = useState(false)
   const [commentsOpen, setCommentsOpen] = useState(false)
-  const restoreEditPanelRef = useRef(false)
   const restoreEditFocusRef = useRef(false)
   const focusEditPanelRef = useRef(false)
   const editPanelElementRef = useRef<HTMLDivElement | null>(null)
@@ -81,8 +81,6 @@ export function useEditorWorkspace(loading: boolean) {
   const activeTabId = useResumeStore((state) => state.activeTabId)
   const order = useResumeStore((state) => state.order)
   const updateActiveTabId = useResumeStore((state) => state.updateActiveTabId)
-  const updateOrder = useResumeStore((state) => state.updateOrder)
-  const toggleVisibility = useResumeStore((state) => state.toggleVisibility)
   const visibilityState = useResumeStore((state) => state.visibility)
 
   // 桌面编辑面板开关 + 左导航自动让位（桌面恒为右侧常驻侧栏）
@@ -134,34 +132,11 @@ export function useEditorWorkspace(loading: boolean) {
     return () => setReviewActive(false)
   }, [commentReview.isWorking, setReviewActive])
 
-  const handleCommentsOpenChange = useCallback(
-    (nextOpen: boolean) => {
-      setCommentsOpen(nextOpen)
+  const handleMobileEditOpenChange = useCallback((nextOpen: boolean) => {
+    setOpen(nextOpen)
 
-      if (nextOpen) {
-        restoreEditPanelRef.current = panelOpen
-        setPanelOpen(false)
-
-        if (open) setOpen(false)
-
-        return
-      }
-      if (restoreEditPanelRef.current && !isMobile && commentReview.isWorking)
-        setPanelOpen(true)
-
-      restoreEditPanelRef.current = false
-    },
-    [commentReview.isWorking, isMobile, open, panelOpen, setPanelOpen],
-  )
-
-  const handleMobileEditOpenChange = useCallback(
-    (nextOpen: boolean) => {
-      setOpen(nextOpen)
-
-      if (nextOpen && commentsOpen) handleCommentsOpenChange(false)
-    },
-    [commentsOpen, handleCommentsOpenChange],
-  )
+    if (nextOpen) setCommentsOpen(false)
+  }, [])
 
   const scrollToSection = useScrollToSection(previewScrollRef)
   // 桌面：点 tab 既切换又滚动渲染区到对应章节；移动端走底部抽屉
@@ -186,8 +161,6 @@ export function useEditorWorkspace(loading: boolean) {
           panelOpen,
           scrollTop: previewScrollRef.current?.scrollTop ?? 0,
         }
-
-        restoreEditPanelRef.current = panelOpen
       }
 
       const changed = await commentReview.selectSource(key)
@@ -203,7 +176,7 @@ export function useEditorWorkspace(loading: boolean) {
         const saved = reviewUiRef.current
 
         updateActiveTabId(saved.activeTabId)
-        restoreEditPanelRef.current = saved.panelOpen
+        setPanelOpen(saved.panelOpen)
 
         requestAnimationFrame(() =>
           requestAnimationFrame(() => {
@@ -227,6 +200,18 @@ export function useEditorWorkspace(loading: boolean) {
   const editRequest = usePreparationUiStore((state) => state.editRequest)
   const checkRequest = useResumeCheckStore((state) => state.requestVersion)
   const checkTab = useResumeCheckStore((state) => state.tab)
+
+  const paperFocus = usePaperEditing(
+    previewScrollRef,
+    !loading && !commentsOpen && commentReview.isWorking,
+    !isMobile && panelOpen && checkTab === 'edit',
+  )
+
+  useEffect(
+    () => () => usePreparationUiStore.setState({ entries: {} }),
+    [currentResumeId],
+  )
+
   const handledCheckRequestRef = useRef('')
   const cancelFieldFocusRef = useRef<(() => void) | null>(null)
 
@@ -242,7 +227,7 @@ export function useEditorWorkspace(loading: boolean) {
 
     if (!commentReview.isWorking) return
 
-    handleCommentsOpenChange(false)
+    setCommentsOpen(false)
 
     if (isMobile) setOpen(true)
     else setPanelOpen(true)
@@ -251,7 +236,6 @@ export function useEditorWorkspace(loading: boolean) {
     currentResumeId,
     loading,
     commentReview.isWorking,
-    handleCommentsOpenChange,
     isMobile,
     setPanelOpen,
   ])
@@ -302,7 +286,13 @@ export function useEditorWorkspace(loading: boolean) {
     if (editRequest.resumeId !== currentResumeId || !commentReview.isWorking)
       return
 
-    handleCommentsOpenChange(false)
+    setCommentsOpen(false)
+
+    if (editRequest.target?.entryId)
+      usePreparationUiStore
+        .getState()
+        .selectEntry(editRequest.section, editRequest.target.entryId)
+
     updateActiveTabId(editRequest.section)
     useResumeStore.getState().setSectionOpen(editRequest.section, true)
     useResumeCheckStore.getState().setTab('edit')
@@ -310,7 +300,9 @@ export function useEditorWorkspace(loading: boolean) {
     if (isMobile) setOpen(true)
     else setPanelOpen(true)
 
-    scrollToSection(editRequest.section)
+    if (!editRequest.fromPaper && !isMobile)
+      scrollToSection(editRequest.section, editRequest.target?.entryId)
+
     cancelFieldFocusRef.current?.()
 
     if (editRequest.target) {
@@ -324,7 +316,6 @@ export function useEditorWorkspace(loading: boolean) {
     loading,
     currentResumeId,
     commentReview.isWorking,
-    handleCommentsOpenChange,
     updateActiveTabId,
     isMobile,
     setPanelOpen,
@@ -333,6 +324,7 @@ export function useEditorWorkspace(loading: boolean) {
   ])
 
   return {
+    paperFocus,
     reduceMotion,
     open,
     commentsOpen,
@@ -355,15 +347,12 @@ export function useEditorWorkspace(loading: boolean) {
     activeTabId,
     order,
     updateActiveTabId,
-    updateOrder,
-    toggleVisibility,
     visibilityState,
     panelOpen,
     setPanelOpen,
     closeEditPanel,
     prepareCommentWrite,
     commentReview,
-    handleCommentsOpenChange,
     handleMobileEditOpenChange,
     useSidebarMode,
     handleActivateWithScroll,

@@ -79,6 +79,8 @@ export default function OverviewSummaryCard() {
       className='@container min-w-0 rounded-xl border bg-card'
     >
       <section
+        id='optimize-report'
+        tabIndex={-1}
         aria-label='诊断概览'
         className='grid min-w-0 items-center gap-4 p-4 @min-[38rem]:grid-cols-[minmax(0,1fr)_11rem] @min-[38rem]:gap-6 @min-[38rem]:px-6 @min-[38rem]:py-5 @min-[52rem]:grid-cols-[minmax(0,1.5fr)_minmax(15rem,1fr)_11rem] @min-[64rem]:gap-9 @min-[64rem]:grid-cols-[minmax(0,1.45fr)_minmax(17rem,1fr)_13rem]'
       >
@@ -119,6 +121,7 @@ export default function OverviewSummaryCard() {
               {hasDetails && (
                 <CollapsibleTrigger asChild>
                   <Button
+                    id='optimize-score-details'
                     size='sm'
                     variant='link'
                     className='group h-6 gap-1 px-0 text-xs'

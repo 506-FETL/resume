@@ -227,7 +227,7 @@ export default function VersionDialog({
       >
         <DialogHeader className='shrink-0 pr-6'>
           <DialogTitle>更换分享版本</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className='sr-only'>
             发布后原链接保持不变，访问者刷新即可看到所选版本。
           </DialogDescription>
         </DialogHeader>
@@ -236,10 +236,6 @@ export default function VersionDialog({
           <VersionSelector
             value={selection}
             currentDisabled={renderedShare?.purpose === 'application'}
-            historyDisabled={
-              renderedShare?.purpose === 'review' ||
-              renderedShare?.purpose === 'showcase'
-            }
             key={renderedShare?.id}
             resumeId={resumeId ?? null}
             selectedVersion={picked}
@@ -273,16 +269,6 @@ export default function VersionDialog({
               原历史版本已删除，当前链接仍保留发布时的快照。请选择新的版本后再发布。
             </p>
           )}
-          {renderedShare?.purpose === 'application' && (
-            <p className='text-xs text-muted-foreground'>
-              正式投递只允许发布固定的历史版本。
-            </p>
-          )}
-          <p className='text-xs text-muted-foreground'>
-            {selection.kind === 'current'
-              ? '随编辑更新，访问者会看到你保存到云端的最新内容。'
-              : '固定版本，后续编辑不会改变此链接的内容。'}
-          </p>
         </div>
 
         <DialogFooter className='shrink-0'>

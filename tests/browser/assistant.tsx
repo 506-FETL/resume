@@ -8,6 +8,7 @@ import '@/lib/ai/tools/crud/create-resume'
 import {
   createOfflineResumeFromSnapshot,
   getOfflineResumeById,
+  getAllOfflineResumes,
 } from '@/lib/offline-resume-manager'
 import { loadPreparation } from '@/lib/resume-preparation/storage'
 import { getCurrentUser } from '@/lib/supabase/user/profile'
@@ -33,7 +34,16 @@ function snapshot(content: string) {
   })
 }
 
-async function createLocal(content: string) {
+async function createLocal(
+  content: string,
+  workInfo?: string,
+  intent?: string,
+) {
+  const data = snapshot(content)
+
+  if (workInfo) data.work_experience.items[0].workInfo = workInfo
+  if (intent) data.job_intent.jobIntent = intent
+
   const operationId = crypto.randomUUID()
 
   const row = await createOfflineResumeFromSnapshot({
@@ -43,7 +53,7 @@ async function createLocal(content: string) {
     mode: 'local',
     displayName: '本地测试',
     description: '',
-    snapshot: snapshot(content),
+    snapshot: data,
   })
 
   return row.resume_id
@@ -135,6 +145,7 @@ const fixture = {
   },
   editor,
   createLocal,
+  localRows: getAllOfflineResumes,
   abortNextWrite,
   propose,
   proposeCreate: () => {

@@ -1,26 +1,32 @@
-import type { ReactElement, ReactNode, RefObject } from 'react'
+import type { ReactElement } from 'react'
 import type { ORDERType, VisibilityItemsType } from '@/lib/schema'
-import { GripVertical } from 'lucide-react'
-import { Reorder, useDragControls } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { Plus } from 'lucide-react'
+import { motion } from 'motion/react'
 import { useRef, useState } from 'react'
-import { Switch } from '@/components/ui/switch'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
 import {
   Drawer,
   DrawerContent,
   DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
   DrawerTitle,
   DrawerTrigger,
 } from '@/components/ui/drawer'
-import {
-  autoScrollAtEdge,
-  MOTION_REORDER_TRANSITION,
-  useMotionReorder,
-} from '@/components/ui/motion-reorder'
+import { useMotionReorder } from '@/components/ui/motion-reorder'
+import { useIsMobile } from '@/hooks/use-mobile'
+import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { DURATION, EASE } from '@/lib/motion'
+import useResumeStore from '@/store/resume/form'
 import { ITEMS } from '../../const'
+import { SectionMark } from './section-mark'
+import { SectionOrderList, type SortableSection } from './section-order-list'
 
 interface MobileSortDrawerProps {
   trigger: ReactElement
@@ -28,83 +34,6 @@ interface MobileSortDrawerProps {
   order: ORDERType[]
   onToggleVisibility: (id: VisibilityItemsType) => void
   onConfirm: (order: ORDERType[]) => void
-}
-
-function MobileSortItem({
-  id,
-  label,
-  icon,
-  scrollRef,
-  visible,
-  onVisibleChange,
-  onDragStart,
-  onDragEnd,
-  onKeyboardMove,
-}: {
-  id: ORDERType
-  label: string
-  icon: ReactNode
-  visible: boolean
-  onVisibleChange: (next: boolean) => void
-  scrollRef: RefObject<HTMLUListElement | null>
-  onDragStart: () => void
-  onDragEnd: () => void
-  onKeyboardMove: (id: ORDERType, direction: -1 | 1) => void
-}) {
-  const dragControls = useDragControls()
-  const reduceMotion = useReducedMotion()
-
-  return (
-    <Reorder.Item
-      value={id}
-      dragListener={false}
-      dragControls={dragControls}
-      data-sort-id={id}
-      data-base-ui-swipe-ignore=''
-      layout='position'
-      onDragStart={onDragStart}
-      onDragEnd={onDragEnd}
-      whileDrag={
-        reduceMotion
-          ? { zIndex: 10 }
-          : {
-              scale: 1.015,
-              boxShadow: '0 12px 28px rgb(0 0 0 / 0.16)',
-              zIndex: 10,
-            }
-      }
-      transition={reduceMotion ? { duration: 0 } : MOTION_REORDER_TRANSITION}
-      onDrag={(_event, info) => {
-        autoScrollAtEdge(scrollRef.current, info.point, 'y')
-      }}
-      className='relative flex select-none items-center gap-2 rounded-md bg-background px-2 py-1.5'
-    >
-      <span
-        role='button'
-        tabIndex={0}
-        data-base-ui-swipe-ignore=''
-        className='touch-none flex size-8 shrink-0 cursor-grab items-center justify-center rounded text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing'
-        aria-label={`拖动 ${label}`}
-        aria-keyshortcuts='ArrowUp ArrowDown'
-        onPointerDown={(event) => dragControls.start(event)}
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-            event.preventDefault()
-            onKeyboardMove(id, event.key === 'ArrowUp' ? -1 : 1)
-          }
-        }}
-      >
-        <GripVertical className='size-4' />
-      </span>
-      <span className='text-muted-foreground [&_svg]:size-4'>{icon}</span>
-      <span className='min-w-0 flex-1 truncate text-sm'>{label}</span>
-      <Switch
-        checked={visible}
-        aria-label={`${label}栏目可见`}
-        onCheckedChange={onVisibleChange}
-      />
-    </Reorder.Item>
-  )
 }
 
 export function MobileSortDrawer({
@@ -115,18 +44,20 @@ export function MobileSortDrawer({
   onConfirm,
 }: MobileSortDrawerProps) {
   const initialDraft = order.filter((id) => id !== 'basics')
-  const listRef = useRef<HTMLUListElement | null>(null)
+  const mobile = useIsMobile()
+  const reduced = useReducedMotion()
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const scrollRef = useRef<HTMLDivElement | null>(null)
   const [open, setOpen] = useState(false)
   const [changed, setChanged] = useState<Record<string, boolean>>({})
 
-  const { draft, setDraft, startDragging, finishDragging, moveByKeyboard } =
-    useMotionReorder({
-      values: initialDraft,
-      axis: 'y',
-      onCommit: () => {},
-      commitOnKeyboard: false,
-      syncValuesWhileIdle: false,
-    })
+  const { draft, setDraft, startDragging, finishDragging } = useMotionReorder({
+    values: initialDraft,
+    axis: 'y',
+    onCommit: () => {},
+    commitOnKeyboard: false,
+    syncValuesWhileIdle: false,
+  })
 
   const onOpenChange = (next: boolean) => {
     if (next) {
@@ -135,6 +66,23 @@ export function MobileSortDrawer({
     }
 
     setOpen(next)
+  }
+
+  const shown = draft.filter((id) => !(changed[id] ?? visibilityState[id]))
+  const hidden = draft.filter((id) => changed[id] ?? visibilityState[id])
+
+  const toggle = (id: SortableSection) => {
+    setChanged((previous) => ({
+      ...previous,
+      [id]: !(previous[id] ?? visibilityState[id]),
+    }))
+  }
+
+  const reorder = (next: SortableSection[]) => {
+    let i = 0
+
+    // 隐藏栏目的原位保留，重新显示时恢复到原来的位置。
+    setDraft(draft.map((id) => (shown.includes(id) ? next[i++] : id)))
   }
 
   const handleConfirm = () => {
@@ -146,78 +94,159 @@ export function MobileSortDrawer({
         onToggleVisibility(id)
     }
 
+    const {
+      activeTabId: active,
+      currentResumeId,
+      updateActiveTabId,
+    } = useResumeStore.getState()
+
+    if (active !== 'basics' && changed[active]) {
+      const nearby = draft
+        .filter((id) => !(changed[id] ?? visibilityState[id]))
+        .sort(
+          (a, b) =>
+            Math.abs(draft.indexOf(a) - draft.indexOf(active)) -
+            Math.abs(draft.indexOf(b) - draft.indexOf(active)),
+        )
+
+      updateActiveTabId(nearby[0] ?? 'basics')
+
+      toast('已隐藏' + ITEMS.find((item) => item.id === active)?.label, {
+        position: 'bottom-center',
+        action: {
+          label: '撤销',
+          onClick: () => {
+            const state = useResumeStore.getState()
+
+            if (state.currentResumeId !== currentResumeId) return
+            if (state.visibility[active]) state.toggleVisibility(active)
+
+            state.updateActiveTabId(active)
+          },
+        },
+      })
+    }
+
     onOpenChange(false)
   }
 
-  return (
-    <Drawer
-      open={open}
-      onOpenChange={onOpenChange}
-      modal
-      swipeDirection='down'
-      showSwipeHandle
-    >
-      <DrawerTrigger render={trigger} />
-      <DrawerContent aria-label='管理栏目' className='z-[60]'>
-        <DrawerHeader className='px-6 pt-4 pb-4 text-left'>
-          <DrawerTitle className='text-lg font-semibold'>管理栏目</DrawerTitle>
-          <DrawerDescription className='text-xs'>
-            拖动调整顺序。隐藏栏目会保留已填写的内容。
-            <span className='sr-only'>也可选中手柄后用上下方向键排序。</span>
-          </DrawerDescription>
-        </DrawerHeader>
+  const Title = mobile ? DrawerTitle : DialogTitle
+  const Description = mobile ? DrawerDescription : DialogDescription
 
-        <Reorder.Group
-          ref={listRef}
-          axis='y'
-          values={draft}
-          onReorder={setDraft}
-          layoutScroll
-          data-base-ui-swipe-ignore=''
-          className='flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain px-4 pb-2'
+  const content = (
+    <>
+      <div className='flex shrink-0 items-center gap-3 px-5 py-4 sm:px-6 sm:pt-6'>
+        <SectionMark />
+        <Title className='text-lg font-semibold tracking-tight'>管理栏目</Title>
+        <Description className='sr-only'>
+          拖动或用上下方向键调整顺序。隐藏栏目会保留已填写的内容。
+        </Description>
+      </div>
+      <motion.div
+        layoutScroll
+        ref={scrollRef}
+        className='min-h-0 overflow-y-auto overscroll-contain px-5 pb-6 pt-1 sm:px-6'
+      >
+        <div className='mb-2.5 flex items-center gap-2 text-sm font-medium'>
+          已显示
+          <span className='text-xs tabular-nums text-muted-foreground'>
+            {shown.length}
+          </span>
+        </div>
+        {shown.length > 0 ? (
+          <SectionOrderList
+            shown={shown}
+            scrollRef={scrollRef}
+            onReorder={reorder}
+            onHide={toggle}
+            onDragStart={startDragging}
+            onDragEnd={finishDragging}
+          />
+        ) : (
+          <p className='rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground'>
+            仅显示基本信息
+          </p>
+        )}
+
+        {hidden.length > 0 && (
+          <>
+            <h3 className='mb-2.5 mt-6 flex items-center gap-2 text-sm font-medium'>
+              已隐藏
+              <span className='text-xs tabular-nums text-muted-foreground'>
+                {hidden.length}
+              </span>
+            </h3>
+            <div className='grid grid-cols-2 gap-2 sm:grid-cols-3'>
+              {hidden.map((id) => {
+                const { label } = ITEMS.find((item) => item.id === id)!
+
+                return (
+                  <motion.div
+                    key={id}
+                    layout={reduced ? false : 'position'}
+                    initial={false}
+                    transition={{
+                      duration: reduced ? 0 : DURATION.fast,
+                      ease: EASE.out,
+                    }}
+                  >
+                    <Button
+                      variant='ghost'
+                      role='switch'
+                      aria-label={label + '栏目可见'}
+                      aria-checked={false}
+                      title={'显示' + label}
+                      className='h-10 w-full justify-start gap-2 rounded-lg bg-muted/65 px-3 font-normal hover:bg-muted hover:ring-1 hover:ring-border'
+                      onClick={() => toggle(id)}
+                    >
+                      <Plus className='size-4 text-muted-foreground' />
+                      {label}
+                    </Button>
+                  </motion.div>
+                )
+              })}
+            </div>
+          </>
+        )}
+      </motion.div>
+      <div className='flex shrink-0 items-center justify-end gap-2 border-t px-5 pt-4 pb-[max(env(safe-area-inset-bottom),1rem)] sm:px-6 [&>button]:max-sm:flex-1 [&>button]:min-w-20'>
+        <Button variant='outline' onClick={() => onOpenChange(false)}>
+          取消
+        </Button>
+        <Button onClick={handleConfirm}>确认</Button>
+      </div>
+    </>
+  )
+
+  if (mobile)
+    return (
+      <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
+        <DrawerTrigger render={trigger} />
+        <DrawerContent
+          data-editor-controls
+          aria-label='管理栏目'
+          className='z-[60] data-[swipe-axis=y]:[--drawer-content-height:auto] data-[swipe-axis=y]:[--drawer-content-max-height:88dvh]'
         >
-          {draft.map((id) => {
-            const item = ITEMS.find((it) => it.id === id)
+          {content}
+        </DrawerContent>
+      </Drawer>
+    )
 
-            if (!item) return null
-
-            return (
-              <MobileSortItem
-                key={id}
-                id={id}
-                label={item.label}
-                icon={item.icon}
-                scrollRef={listRef}
-                visible={!(changed[id] ?? visibilityState[id])}
-                onVisibleChange={(visible) =>
-                  setChanged((previous) => ({ ...previous, [id]: !visible }))
-                }
-                onDragStart={startDragging}
-                onDragEnd={finishDragging}
-                onKeyboardMove={(itemId, direction) => {
-                  moveByKeyboard(
-                    itemId as Exclude<ORDERType, 'basics'>,
-                    direction,
-                  )
-                }}
-              />
-            )
-          })}
-        </Reorder.Group>
-
-        <DrawerFooter className='mt-0 flex-row gap-3 border-t px-6 pt-4 pb-[max(env(safe-area-inset-bottom),1.5rem)]'>
-          <Button
-            variant='outline'
-            className='flex-1'
-            onClick={() => onOpenChange(false)}
-          >
-            取消
-          </Button>
-          <Button className='flex-1' onClick={handleConfirm}>
-            确认
-          </Button>
-        </DrawerFooter>
-      </DrawerContent>
-    </Drawer>
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogTrigger ref={triggerRef} asChild>
+        {trigger}
+      </DialogTrigger>
+      <DialogContent
+        data-editor-controls
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          triggerRef.current?.focus({ preventScroll: true })
+        }}
+        className='flex max-h-[min(88dvh,760px)] flex-col gap-0 rounded-2xl p-0 sm:max-w-[496px] [&>[data-slot=dialog-close]]:top-7 [&>[data-slot=dialog-close]]:right-5'
+      >
+        {content}
+      </DialogContent>
+    </Dialog>
   )
 }

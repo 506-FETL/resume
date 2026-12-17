@@ -30,19 +30,23 @@ export function ExperienceReadingSkeleton({
       ? 'spreadsheet'
       : Number(params.get('page')) > 0
         ? 'pdf'
-        : 'text'
+        : 'file'
 
   return (
-    <PageLayout workspace aria-busy='true' aria-label='正在打开资料原文'>
-      <div className='shrink-0'>
-        <Button variant='ghost' size='sm' disabled>
+    <PageLayout
+      workspace
+      className='gap-3 sm:gap-4'
+      aria-busy='true'
+      aria-label='正在打开资料原文'
+    >
+      <div className='flex h-11 shrink-0 items-center gap-3'>
+        <Button variant='ghost' aria-label='返回资料库' size='icon' disabled>
           <ArrowLeft />
-          返回资料库
         </Button>
+        <Skeleton className='h-6 w-1/2' />
+        <Skeleton className='ml-auto h-9 w-24' />
       </div>
-      <div className='mx-auto w-full max-w-[65ch] space-y-4 px-1'>
-        <Skeleton className='h-8 w-1/2' />
-        <Skeleton className='h-4 w-1/3' />
+      <div className='min-h-0 flex-1 overflow-hidden'>
         <OriginalPreviewPlaceholder kind={kind} />
       </div>
     </PageLayout>

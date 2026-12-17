@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import type { TemplateDefinition } from '@/lib/resume-template/definition-schema'
 import type { TemplateCatalogItem } from '@/lib/resume-template/source/types'
 
-// 创建向导验证远端模板和缩略图的精确引用。测试只需要能展示姓名和自评的合成模板。
+// 创建向导验证远端模板和缩略图的精确引用。测试使用能展示姓名、经历和自评的合成模板。
 export const definition: TemplateDefinition = {
   schemaVersion: 3,
   templateId: 'default',
@@ -21,7 +21,18 @@ export const definition: TemplateDefinition = {
   ],
   section: [{ id: 'blocks', type: 'blocks' }],
   contentByKind: {
-    experience: [],
+    experience: [
+      {
+        id: 'entries',
+        type: 'repeat',
+        source: 'block.items',
+        layout: 'stack',
+        children: [
+          { id: 'title', type: 'field', binding: 'item.title' },
+          { id: 'detail', type: 'richText', binding: 'item.description' },
+        ],
+      },
+    ],
     skills: [],
     fieldList: [],
     tagList: [],

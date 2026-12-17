@@ -173,7 +173,7 @@ export default function TemplateSwitchPreview({
           </Button>
         </div>
       )}
-      <div className='relative min-h-64'>
+      <div className='relative'>
         {frames.map((candidate) => (
           <Frame
             key={`${candidate.contentKey}:${retryCount}`}

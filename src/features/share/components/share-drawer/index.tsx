@@ -92,7 +92,7 @@ export default function ShareDrawer({
           style={
             {
               '--drawer-content-height': '100%',
-              '--drawer-content-width': 'min(45rem, calc(100vw - 1rem))',
+              '--drawer-content-width': 'min(36rem, calc(100vw - 1rem))',
             } as CSSProperties
           }
         >
@@ -115,8 +115,8 @@ export default function ShareDrawer({
                 <X />
               </Button>
             </div>
-            <DrawerDescription className='text-xs leading-5'>
-              {description}
+            <DrawerDescription className='sr-only'>
+              {description ?? '选择简历、版本和访问权限。'}
             </DrawerDescription>
           </DrawerHeader>
           <div className='scrollbar-thin-subtle min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6'>

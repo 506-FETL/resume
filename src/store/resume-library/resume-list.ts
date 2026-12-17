@@ -2,11 +2,10 @@ import type { StoreApi } from 'zustand'
 import type { ResumeItem } from './item'
 import type { ResumeListState } from './types'
 import { toast } from 'sonner'
-import { isOfflineResumeId } from '@/lib/resume-id'
+import { deleteResumes } from './delete-resumes'
 import { getAllOfflineResumes } from '@/lib/offline-resume-manager/queries'
 import { readResumeListTemplateBinding } from '@/lib/resume-template/list-binding'
 import { getCurrentUser } from '@/lib/supabase/user'
-import useCurrentResumeStore from '@/store/resume/current'
 import { getErrorMessage } from '@/utils'
 
 export interface ResumeListSlice {
@@ -18,6 +17,7 @@ export interface ResumeListSlice {
   _localDeletingIds: Set<string>
   loadResumes: () => Promise<void>
   deleteResume: (id: string) => void
+  deleteResumes: (ids: string[]) => Promise<string[]>
   updateResume: (
     resumeId: string,
     updates: { display_name: string; description: string; updated_at?: string },
@@ -26,12 +26,6 @@ export interface ResumeListSlice {
 }
 
 type SetState = StoreApi<ResumeListState>['setState']
-
-function clearDeletedCurrentResume(resumeId: string) {
-  const currentResume = useCurrentResumeStore.getState()
-
-  if (currentResume.resumeId === resumeId) currentResume.clearCurrentResume()
-}
 
 export function createResumeListSlice(
   set: SetState,
@@ -126,92 +120,14 @@ export function createResumeListSlice(
       }
     },
 
-    deleteResume: (id: string) => {
-      const isOffline = isOfflineResumeId(id)
-      const generation = get().libraryGeneration
+    deleteResume: (id) => {
+      const notice = toast.loading('正在删除简历…')
 
-      if (!isOffline) {
-        set((state) => {
-          const newSet = new Set(state._localDeletingIds)
-
-          newSet.add(id)
-
-          return { _localDeletingIds: newSet }
-        })
-      }
-
-      const deletePromise = (async () => {
-        const offline = isOffline
-          ? await import('@/lib/offline-resume-manager/mutations')
-          : null
-
-        const online = !isOffline
-          ? await import('@/lib/supabase/resume/form')
-          : null
-
-        if (generation !== get().libraryGeneration)
-          throw new Error('登录状态已改变')
-
-        const removed = await offline?.deleteOfflineResume(id)
-
-        if (online) await online.deleteResume(id)
-
-        if (generation !== get().libraryGeneration) return
-
-        set((state) => ({
-          resumes: state.resumes.filter((r) => r.resume_id !== id),
-          offlineResumes: isOffline
-            ? state.offlineResumes.filter((r) => r.resume_id !== id)
-            : state.offlineResumes,
-        }))
-
-        clearDeletedCurrentResume(id)
-        await get().invalidateLibrary()
-
-        if (offline && removed && generation === get().libraryGeneration)
-          return async () => {
-            if (generation !== get().libraryGeneration)
-              throw new Error('登录状态已改变')
-
-            await offline.undoOfflineDeletion(removed)
-            await get().invalidateLibrary()
-          }
-      })()
-
-      toast.promise(deletePromise, {
-        loading: '正在删除简历...',
-        success: (undo) =>
-          undo
-            ? {
-                message: '本地简历已删除',
-                duration: 10000,
-                action: {
-                  label: '撤销删除',
-                  onClick: () => {
-                    toast.promise(undo(), {
-                      loading: '正在恢复',
-                      success: '已恢复本地简历',
-                      error: '恢复失败，请在原账户重试',
-                    })
-                  },
-                },
-              }
-            : { message: '简历已删除' },
-        error: () => {
-          if (!isOffline && generation === get().libraryGeneration) {
-            set((state) => {
-              const newSet = new Set(state._localDeletingIds)
-
-              newSet.delete(id)
-
-              return { _localDeletingIds: newSet }
-            })
-          }
-
-          return '删除失败，请重试'
-        },
-      })
+      get()
+        .deleteResumes([id])
+        .finally(() => toast.dismiss(notice))
     },
+    deleteResumes: (ids) => deleteResumes(set, get, ids),
 
     updateResume: (resumeId, updates) => {
       set((state) => ({

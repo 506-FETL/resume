@@ -63,10 +63,11 @@ export function useResumeFieldForm<
 
   function onAddItem() {
     if (defaultItem) {
-      append({
-        ...defaultItem,
-        entryId: createResumeEntryId(),
-      } as any)
+      const entryId = createResumeEntryId()
+
+      append({ ...defaultItem, entryId } as any, { shouldFocus: false })
+
+      return entryId
     }
   }
 

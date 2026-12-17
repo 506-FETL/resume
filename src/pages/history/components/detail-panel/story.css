@@ -23,6 +23,7 @@
   width: 14px;
   height: 14px;
 }
+.history-stamp > div:not(:last-child):after,
 .history-stamp span:not(:last-child):after {
   content: '·';
   margin-left: 8px;

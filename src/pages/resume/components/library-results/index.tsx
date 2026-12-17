@@ -1,3 +1,4 @@
+import type { LibrarySelection } from '../../hooks/use-library-selection'
 import type { OpenCreation } from '@/features/resume-creation/types'
 import { StorageNote } from '@/features/resume-creation/components/storage-note'
 import { LibraryRowsSkeleton } from '@/components/resume/library-skeleton'
@@ -24,6 +25,7 @@ import type { useJobPreparation } from '../../hooks/use-job-preparation'
 
 export function LibraryResults({
   id,
+  batch,
   emptyLibrary,
   resumes,
   initialLoading,
@@ -35,6 +37,7 @@ export function LibraryResults({
   jobPreparation,
 }: {
   id: string
+  batch: LibrarySelection
   emptyLibrary: boolean
   resumes: ResumeItem[]
   initialLoading: boolean
@@ -137,6 +140,10 @@ export function LibraryResults({
               >
                 <ResumeCard
                   resume={resume}
+                  selecting={!!batch.selection}
+                  selected={batch.selection?.has(resume.resume_id)}
+                  selectionDisabled={isSyncingThis || batch.busy}
+                  onSelect={batch.toggle}
                   onDeletedClose={focusResults}
                   preparedForJob={jobContext?.resumeId === resume.resume_id}
                   preparingForJob={

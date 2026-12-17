@@ -1,47 +1,91 @@
+import { useMemo } from 'react'
+import AnimatedContent from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
+import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { resumeHtmlToText } from '@/lib/resume-import/text'
 import { PROFILE_GUIDES } from '@/lib/resume-preparation/const'
+import { createProfileExample } from '@/lib/resume-preparation/profile-example'
 import type { ResumeProfile } from '@/lib/resume-preparation/types'
 import { cn } from '@/lib/utils'
 import { useCreationDraftStore } from '../../store'
 
 export function CreationProfile() {
-  const draft = useCreationDraftStore((state) => state.draft)
+  const { profile, creation } = useCreationDraftStore((state) => state.draft)
   const patch = useCreationDraftStore((state) => state.patch)
+  const reduced = useReducedMotion()
+  const example = useMemo(() => createProfileExample(profile), [profile])
+  const education = example.edu_background.items[0]
+  const work = example.work_experience.items[0]
+  const internship = example.internship_experience.items[0]
+  const project = example.project_experience.items[0]
 
   return (
-    <div className='space-y-3'>
-      {(
-        Object.entries(PROFILE_GUIDES) as [
-          ResumeProfile,
-          (typeof PROFILE_GUIDES)[ResumeProfile],
-        ][]
-      ).map(([key, guide]) => (
-        <Button
-          variant='outline'
-          type='button'
-          key={key}
-          disabled={Boolean(draft.creation)}
-          aria-pressed={draft.profile === key}
-          onClick={() => patch({ profile: key })}
-          className={cn(
-            'block h-auto w-full rounded-lg p-4 text-left whitespace-normal shadow-none transition-colors motion-reduce:transition-none',
-            draft.profile === key
-              ? 'border-primary bg-muted/50'
-              : 'hover:bg-muted/30',
-          )}
+    <div className='space-y-4'>
+      <div
+        role='group'
+        aria-label='求职阶段'
+        className='grid grid-cols-3 gap-1 rounded-lg bg-muted p-1'
+      >
+        {(Object.keys(PROFILE_GUIDES) as ResumeProfile[]).map((key) => (
+          <Button
+            key={key}
+            type='button'
+            variant='ghost'
+            disabled={Boolean(creation)}
+            aria-pressed={profile === key}
+            onClick={() => patch({ profile: key })}
+            className={cn(
+              'min-w-0 px-0 text-xs text-muted-foreground hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm sm:text-sm',
+              reduced && 'transition-none',
+            )}
+          >
+            {PROFILE_GUIDES[key].label}
+          </Button>
+        ))}
+      </div>
+      <AnimatedContent animationKey={profile}>
+        <article
+          aria-label='示例节选'
+          className='space-y-5 rounded-xl border bg-background p-4 text-sm shadow-xs sm:p-6'
         >
-          <span className='block text-sm font-medium'>{guide.label}</span>
-          <span className='mt-1 block text-xs leading-5 text-muted-foreground'>
+          <header className='border-b pb-4'>
+            <h3 className='text-lg font-semibold'>
+              {example.job_intent.jobIntent}
+            </h3>
+            <p className='mt-1 text-xs leading-5 text-muted-foreground sm:text-sm'>
+              {education.schoolName} · {education.professional} ·{' '}
+              {education.degree}
+            </p>
+          </header>
+          {[
             {
-              {
-                graduate: '前端开发工程师',
-                experienced: '客户运营专员',
-                'career-change': '用户运营转产品经理',
-              }[key]
-            }
-          </span>
-        </Button>
-      ))}
+              label: internship ? '实习经历' : '工作经历',
+              title: internship?.position ?? work?.position,
+              body: internship?.internshipInfo ?? work?.workInfo,
+            },
+            {
+              label: '项目经历',
+              title: project.projectName,
+              body: project.projectInfo,
+            },
+          ].map(({ label, title, body }) => (
+            <section
+              key={label}
+              className='grid items-baseline gap-1.5 sm:grid-cols-[5rem_minmax(0,1fr)]'
+            >
+              <h4 className='text-xs text-muted-foreground sm:text-sm'>
+                {label}
+              </h4>
+              <div className='space-y-1'>
+                <p className='font-medium'>{title}</p>
+                <p className='text-sm leading-6 text-foreground/75'>
+                  {resumeHtmlToText(body)}
+                </p>
+              </div>
+            </section>
+          ))}
+        </article>
+      </AnimatedContent>
     </div>
   )
 }

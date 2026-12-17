@@ -12,8 +12,8 @@ import {
   STATUS_LABEL,
 } from '@/features/experience-sources/utils'
 import { cn } from '@/lib/utils'
-import { fileMark } from './file-mark'
-import SourceIcon from './source-icon'
+import { fileMark } from '@/features/experience-sources/source-icon/file-mark'
+import SourceIcon from '@/features/experience-sources/source-icon'
 import { ARCHIVE_FORMAT_NAMES } from '../../const'
 import { useExperiencePageStore } from '../../store'
 import type { ExperienceView } from '../../types'

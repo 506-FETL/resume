@@ -46,6 +46,7 @@ export async function fetchSharedResume(
     allow_comments?: boolean
     projection_reference_date?: string
     comment_scope_id?: string
+    comment_privacy?: string
     comment_access_token?: string
     comment_access_expires_at?: string
   } | null
@@ -85,6 +86,7 @@ export async function fetchSharedResume(
     allowComments: body.allow_comments,
     projectionReferenceDate: body.projection_reference_date,
     commentScopeId: body.comment_scope_id,
+    commentPrivacy: body.comment_privacy,
     commentAccessToken: body.comment_access_token,
     commentAccessExpiresAt: body.comment_access_expires_at,
   }

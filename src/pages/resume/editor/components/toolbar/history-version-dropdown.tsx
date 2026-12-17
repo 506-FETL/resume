@@ -1,4 +1,4 @@
-import { History, Save } from 'lucide-react'
+import { GitBranch, History, Save } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -13,12 +13,10 @@ import { isOfflineResumeId } from '@/lib/offline-resume-manager'
 import { cn } from '@/lib/utils'
 import useCurrentResumeStore from '@/store/resume/current'
 import useResumeStore from '@/store/resume/form'
+import { Popover, PopoverAnchor } from '@/components/ui/popover'
+import { VariantLineagePopover } from './variant-lineage-button'
 import { QuickSaveVersionDialog } from './quick-save-version-dialog'
 
-/**
- * 编辑器工具栏的历史版本入口：只保留「打开历史版本」（跳转 /history）与「快速保存」两个动作，
- * 完整的列表/预览/对比/恢复统一在 /history 页完成，避免维护多套版本 UI。
- */
 export function ResumeHistoryVersionDropdown({
   reviewActive = false,
 }: {
@@ -28,6 +26,13 @@ export function ResumeHistoryVersionDropdown({
   const navigate = useNavigate()
   const resumeId = useCurrentResumeStore((state) => state.resumeId)
   const isInitialized = useResumeStore((state) => state.isInitialized)
+
+  const parentId = useResumeStore((state) =>
+    state.currentResumeId === resumeId ? state.documentParentResumeId : null,
+  )
+
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const [lineageOpen, setLineageOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
 
   const [quickSaveResumeId, setQuickSaveResumeId] = useState<string | null>(
@@ -63,6 +68,7 @@ export function ResumeHistoryVersionDropdown({
 
   useEffect(() => {
     pendingQuickSaveResumeIdRef.current = null
+    setLineageOpen(false)
     setQuickSaveResumeId(null)
   }, [resumeId, canUseHistory])
 
@@ -83,49 +89,73 @@ export function ResumeHistoryVersionDropdown({
 
   return (
     <>
-      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-        <DropdownMenuTrigger asChild>
-          <Button
-            aria-label='历史版本'
-            aria-description={disabledReason}
-            variant='outline'
-            size={isMobile ? 'icon' : 'sm'}
-            className={cn(isMobile && 'size-9')}
-            disabled={!canUseHistory}
+      <Popover open={lineageOpen} onOpenChange={setLineageOpen}>
+        <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+          <PopoverAnchor asChild>
+            <DropdownMenuTrigger asChild>
+              <Button
+                ref={triggerRef}
+                aria-label='历史版本'
+                aria-description={disabledReason}
+                variant='outline'
+                size={isMobile ? 'icon' : 'sm'}
+                className={cn(isMobile && 'size-9')}
+                disabled={!canUseHistory}
+              >
+                <History data-icon='inline-start' />
+                {!isMobile && <span>版本</span>}
+              </Button>
+            </DropdownMenuTrigger>
+          </PopoverAnchor>
+          <DropdownMenuContent
+            align='start'
+            side='bottom'
+            className='w-44'
+            onCloseAutoFocus={(event) => {
+              if (lineageOpen) {
+                event.preventDefault()
+
+                return
+              }
+
+              const pendingResumeId = pendingQuickSaveResumeIdRef.current
+
+              if (!pendingResumeId) return
+
+              event.preventDefault()
+              pendingQuickSaveResumeIdRef.current = null
+
+              if (
+                activeResumeIdRef.current === pendingResumeId &&
+                canUseHistoryRef.current
+              )
+                setQuickSaveResumeId(pendingResumeId)
+            }}
           >
-            <History data-icon='inline-start' />
-            {!isMobile && <span>历史版本</span>}
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align='start'
-          side='bottom'
-          className='w-44'
-          onCloseAutoFocus={(event) => {
-            const pendingResumeId = pendingQuickSaveResumeIdRef.current
-
-            if (!pendingResumeId) return
-
-            event.preventDefault()
-            pendingQuickSaveResumeIdRef.current = null
-
-            if (
-              activeResumeIdRef.current === pendingResumeId &&
-              canUseHistoryRef.current
-            )
-              setQuickSaveResumeId(pendingResumeId)
-          }}
-        >
-          <DropdownMenuItem onClick={openHistory}>
-            <History data-icon='inline-start' />
-            查看历史版本
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={openQuickSave}>
-            <Save data-icon='inline-start' />
-            快速保存
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+            <DropdownMenuItem onClick={openHistory}>
+              <History data-icon='inline-start' />
+              查看历史版本
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={openQuickSave}>
+              <Save data-icon='inline-start' />
+              快速保存
+            </DropdownMenuItem>
+            {parentId && (
+              <DropdownMenuItem onSelect={() => setLineageOpen(true)}>
+                <GitBranch data-icon='inline-start' />
+                查看派生关系
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {parentId && canUseHistory && (
+          <VariantLineagePopover
+            triggerRef={triggerRef}
+            popoverOpen={lineageOpen}
+            setPopoverOpen={setLineageOpen}
+          />
+        )}
+      </Popover>
       {quickSaveResumeId && (
         <QuickSaveVersionDialog
           key={quickSaveResumeId}

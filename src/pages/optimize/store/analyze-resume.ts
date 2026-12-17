@@ -1,4 +1,4 @@
-import type { AnalysisState, AtsLlmDraft } from '../types'
+import type { AnalysisStatus, AtsLlmDraft } from '../types'
 import {
   buildAtsAssessmentInput,
   normalizeAtsEvaluationResult,
@@ -18,10 +18,7 @@ interface AnalysisRequest {
   offline: boolean
   isCurrent: () => boolean
   selectUploaded: (label: AtsResumeLabel) => void
-  progress: (
-    partial: Partial<AnalysisState>,
-    logs?: Record<string, string>,
-  ) => void
+  progress: (status: AnalysisStatus) => void
 }
 
 export async function analyzeResume({
@@ -68,10 +65,7 @@ export async function analyzeResume({
       updated_at: cloud.updated_at,
     })
 
-    progress(
-      { status: 'fetching' },
-      { upload: '上传成功', fetch: '已取得云端保存的简历' },
-    )
+    progress('fetching')
   } else {
     resume = await fetchResumeDataForAnalysis(id, false)
   }
@@ -80,26 +74,18 @@ export async function analyzeResume({
 
   const assessment = buildAtsAssessmentInput(resume)
 
-  progress(
-    { status: 'sending' },
-    { fetch: '已读取简历内容', send: '正在提交检测…' },
-  )
+  progress('sending')
 
-  const { content } = await runAtsStructured(
-    assessment,
-    ({ content, reasoning }) => {
-      if (!isCurrent()) return
+  let stage: AnalysisStatus = 'sending'
 
-      progress(
-        {
-          status: content ? 'generating' : 'thinking',
-          content: content ?? '',
-          reasoning: reasoning ?? '',
-        },
-        { send: '已提交检测' },
-      )
-    },
-  )
+  const { content } = await runAtsStructured(assessment, ({ content }) => {
+    const next = content ? 'generating' : 'thinking'
+
+    if (!isCurrent() || next === stage) return
+
+    stage = next
+    progress(next)
+  })
 
   if (!isCurrent()) return
 
@@ -108,10 +94,7 @@ export async function analyzeResume({
     assessment,
   )
 
-  progress(
-    { status: 'saving' },
-    { result: '已收到结果', save: '正在保存分析报告…' },
-  )
+  progress('saving')
 
   return createAtsConfig(buildAtsCreatePayload(result, resumeId))
 }

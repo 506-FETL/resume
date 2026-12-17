@@ -50,19 +50,28 @@ export async function createOfflineResumeFromSnapshot(
  */
 export async function updateOfflineResume(
   resumeId: string,
-  data: Partial<PersistedResumeSnapshot>,
+  data:
+    | Partial<PersistedResumeSnapshot>
+    | ((
+        latest: Partial<PersistedResumeSnapshot>,
+      ) => Partial<PersistedResumeSnapshot>),
 ) {
   const db = await getDB()
-  const resume = await db.get('resumes', resumeId)
+  const tx = db.transaction('resumes', 'readwrite')
+  const resume = await tx.store.get(resumeId)
 
   if (!resume) {
     throw new Error('简历不存在')
   }
 
-  resume.data = { ...hydrateOfflineResumeData(resume.data), ...data }
+  const latest = hydrateOfflineResumeData(resume.data)
+  const changes = typeof data === 'function' ? data(latest) : data
+
+  resume.data = { ...latest, ...changes }
   resume.updated_at = dayjs().toISOString()
 
-  await db.put('resumes', resume)
+  await tx.store.put(resume)
+  await tx.done
   notifyResumeReadChanged(resume.resume_id)
 }
 

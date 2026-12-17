@@ -1,3 +1,5 @@
+import { cn } from '@/lib/utils'
+import LayoutPanel from '../layout-panel'
 import { OptionRowsSkeleton } from '@/components/loading-skeleton'
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
@@ -34,54 +36,42 @@ export default function CheckWorkspace({
   return (
     <Tabs
       value={tab}
-      onValueChange={(value) => setTab(value as 'edit' | 'checks')}
+      onValueChange={(value) => setTab(value as 'edit' | 'layout' | 'checks')}
       className='min-h-0 flex-1 gap-0'
       data-resume-check-workspace
     >
       {header}
-      <div className='relative min-h-0 flex-1 overflow-hidden'>
-        <TabsContent forceMount value='edit' asChild>
-          <motion.div
-            inert={tab !== 'edit'}
-            aria-hidden={tab !== 'edit'}
-            initial={false}
-            animate={{ opacity: tab === 'edit' ? 1 : 0 }}
-            transition={{
-              duration: reduced
-                ? 0
-                : tab === 'edit'
-                  ? DURATION.base
-                  : DURATION.fast,
-              delay: reduced || tab !== 'edit' ? 0 : DURATION.fast,
-              ease: tab === 'edit' ? EASE.out : EASE.in,
-            }}
-            className='absolute inset-0 m-0 flex min-h-0 flex-col overflow-hidden'
-            style={{ pointerEvents: tab === 'edit' ? 'auto' : 'none' }}
-          >
-            {children}
-          </motion.div>
-        </TabsContent>
-        <TabsContent forceMount value='checks' asChild>
-          <motion.div
-            inert={tab !== 'checks'}
-            aria-hidden={tab !== 'checks'}
-            initial={false}
-            animate={{ opacity: tab === 'checks' ? 1 : 0 }}
-            transition={{
-              duration: reduced
-                ? 0
-                : tab === 'checks'
-                  ? DURATION.base
-                  : DURATION.fast,
-              delay: reduced || tab !== 'checks' ? 0 : DURATION.fast,
-              ease: tab === 'checks' ? EASE.out : EASE.in,
-            }}
-            className='absolute inset-0 m-0 flex min-h-0 flex-col overflow-hidden'
-            style={{ pointerEvents: tab === 'checks' ? 'auto' : 'none' }}
-          >
-            {checksVisited || tab === 'checks' ? <CheckPanel /> : null}
-          </motion.div>
-        </TabsContent>
+      <div className='@container/panel relative min-h-0 flex-1 overflow-hidden'>
+        {(['edit', 'layout', 'checks'] as const).map((mode) => {
+          const active = tab === mode
+
+          return (
+            <TabsContent key={mode} forceMount value={mode} asChild>
+              <motion.div
+                inert={!active}
+                aria-hidden={!active}
+                initial={false}
+                animate={{ opacity: active ? 1 : 0 }}
+                transition={{
+                  duration: reduced || !active ? 0 : DURATION.fast,
+                  ease: EASE.out,
+                }}
+                className={cn(
+                  'absolute inset-0 min-h-0 data-[state=inactive]:invisible',
+                  mode === 'layout'
+                    ? 'overflow-y-auto overscroll-contain'
+                    : 'flex flex-col overflow-hidden',
+                )}
+              >
+                {mode === 'edit' && children}
+                {mode === 'layout' && active && <LayoutPanel />}
+                {mode === 'checks' && (checksVisited || active) && (
+                  <CheckPanel />
+                )}
+              </motion.div>
+            </TabsContent>
+          )
+        })}
       </div>
     </Tabs>
   )

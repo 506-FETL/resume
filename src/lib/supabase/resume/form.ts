@@ -271,3 +271,28 @@ export async function deleteResume(
 
 /** @deprecated 使用 deleteResume(id, 'id') 替代 */
 export const deleteResumeFromId = (id: string) => deleteResume(id, 'id')
+
+export async function deleteOwnedResumes(ownerId: string, ids: string[]) {
+  if (!ids.length || !ids.every(isCloudResumeId))
+    throw new ResumeNotFoundError()
+
+  const user = await getCurrentUser()
+
+  if (user?.id !== ownerId) throw new Error('登录状态已改变')
+
+  const { data, error } = await supabase
+    .from('resume_config')
+    .delete()
+    .eq('user_id', ownerId)
+    .in('resume_id', ids)
+    .select('resume_id')
+
+  if (error) throw error
+
+  // 权限或记录发生变化时，成功响应也可能没有删除全部目标。
+  return data.map(({ resume_id }) => {
+    notifyResumeReadChanged(resume_id)
+
+    return resume_id
+  })
+}

@@ -13,9 +13,9 @@ export function HtmlStringValue({
   return (
     <div
       className={cn(
-        'prose prose-sm max-w-none wrap-break-word text-xs dark:prose-invert',
+        'prose prose-sm max-w-none wrap-anywhere text-[13px] leading-6 dark:prose-invert',
         '[&_p]:my-1 [&_ul]:my-1 [&_li]:my-0.5',
-        variant === 'before' && 'opacity-60',
+        variant === 'before' && 'text-foreground/80',
       )}
     >
       {parseSanitizedHtml(value)}

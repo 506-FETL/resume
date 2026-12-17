@@ -30,6 +30,7 @@ import CheckWorkspace from '../../components/check-workspace'
 import { CheckModeToggle } from '../../components/check-workspace/mode-toggle'
 import CheckRuntime from '../../components/check-runtime'
 import ResumePreview from '../../components/preview'
+import { useTemplateSwitchStore } from '../../template-switch/store'
 import SidebarEditor from '../../components/sidebar'
 
 const CommentGuide = lazy(
@@ -40,6 +41,7 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
   const [previewId, setPreviewId] = useState<string | null>(null)
 
   const {
+    paperFocus,
     reduceMotion,
     open,
     commentsOpen,
@@ -62,15 +64,12 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
     activeTabId,
     order,
     updateActiveTabId,
-    updateOrder,
-    toggleVisibility,
     visibilityState,
     panelOpen,
     setPanelOpen,
     closeEditPanel,
     prepareCommentWrite,
     commentReview,
-    handleCommentsOpenChange,
     handleMobileEditOpenChange,
     useSidebarMode,
     handleActivateWithScroll,
@@ -120,6 +119,7 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
                 ) : null}
               </AnimatePresence>
               <ResumePreview
+                paperFocus={paperFocus}
                 checksVisible={panelOpen && commentReview.isWorking}
                 resumeRef={documentRef}
                 sourceRef={sourceRef}
@@ -131,13 +131,12 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
               />
             </div>
             <EditPanel
+              activeTabId={activeTabId}
               panelRef={editPanelElementRef}
               open={panelOpen && commentReview.isWorking}
               order={order}
               visibilityState={visibilityState}
               onActivate={handleActivateWithScroll}
-              onUpdateOrder={updateOrder}
-              onToggleVisibility={toggleVisibility}
               onClose={closeEditPanel}
             />
             <AnimatePresence>
@@ -186,6 +185,17 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
             <Drawer
               open={open}
               onOpenChange={(next, details) => {
+                // WebKit 打开模板筛选时，按下和松开分属两个浮层，click 会落到 body。
+                if (
+                  !next &&
+                  details.reason === 'outside-press' &&
+                  useTemplateSwitchStore.getState().open
+                ) {
+                  details.cancel()
+
+                  return
+                }
+
                 // Radix 的选项列表不属于 Base UI 抽屉树，Escape 只关闭当前层。
                 if (
                   !next &&
@@ -254,8 +264,6 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
                         order={order}
                         visibilityState={visibilityState}
                         onUpdateActiveTabId={updateActiveTabId}
-                        onUpdateOrder={updateOrder}
-                        onToggleVisibility={toggleVisibility}
                       />
                     </div>
                   </CheckWorkspace>
@@ -336,7 +344,7 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
             canModerateAll={!collaboratorMode}
             open={commentsOpen}
             bookmarkVisible={!panelOpen && !open}
-            onOpenChange={handleCommentsOpenChange}
+            onOpenChange={setCommentsOpen}
             layoutRevision={`${commentReview.selectedKey}:${JSON.stringify(documentState.signature)}`}
           />
         </ResumeCommentProvider>

@@ -15,6 +15,7 @@ export interface ResumeListState
 
   loadResumes: () => Promise<void>
   deleteResume: (id: string) => void
+  deleteResumes: (ids: string[]) => Promise<string[]>
   updateResume: (
     resumeId: string,
     updates: { display_name: string; description: string },

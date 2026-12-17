@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { createDeferredComponent } from '@/components/deferred-content'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { OriginalPreviewPlaceholder } from '@/features/experience-sources/original-preview/placeholder'
 import { prepareOriginalViewer } from '@/features/experience-sources/original-preview/prepare'
@@ -15,7 +16,14 @@ import { experiencePreviewKind } from '../../../../../supabase/functions/shared/
 const SourceDetailContent = createDeferredComponent(
   () => import('./content'),
   '资料详情',
-  ({ previewKind }) => <OriginalPreviewPlaceholder kind={previewKind} />,
+  ({ previewKind }) => (
+    <>
+      <div className='flex h-11 shrink-0 items-center pl-12'>
+        <Skeleton className='h-6 w-1/2' />
+      </div>
+      <OriginalPreviewPlaceholder kind={previewKind} />
+    </>
+  ),
 )
 
 export default function SourceDetail({
@@ -111,11 +119,11 @@ export default function SourceDetail({
 
   return (
     <>
-      <h1 className='mb-4 line-clamp-3 break-words text-xl leading-snug font-semibold sm:text-2xl'>
-        {source?.name ?? '资料原文'}
-      </h1>
       {readError ? (
-        <div role='alert' className='space-y-2 py-5 text-sm'>
+        <div role='alert' className='space-y-2 overflow-auto p-1 pl-12 text-sm'>
+          <h1 className='min-h-10 break-words text-lg font-semibold'>
+            {source?.name ?? '资料原文'}
+          </h1>
           <p className='text-destructive'>{readError}</p>
           <Button
             variant='outline'

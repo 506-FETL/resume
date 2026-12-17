@@ -92,25 +92,23 @@ export function ResumeItem({ resume, isSelected, onSelect }: ResumeItemProps) {
           </div>
           <div className='flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-xs text-muted-foreground mt-0.5'>
             <span>{dayjs(resume.created_at).fromNow()}</span>
-            {resume.isScored &&
-              resume.overall_score != null &&
-              resume.overall_score > 0 && (
-                <>
-                  <span>•</span>
-                  <span
-                    className={cn(
-                      'font-medium',
-                      resume.overall_score >= 80
-                        ? 'text-green-600'
-                        : resume.overall_score >= 60
-                          ? 'text-amber-600'
-                          : 'text-destructive',
-                    )}
-                  >
-                    {resume.overall_score} 分
-                  </span>
-                </>
-              )}
+            {resume.isScored && resume.overall_score != null && (
+              <>
+                <span>•</span>
+                <span
+                  className={cn(
+                    'font-medium',
+                    resume.overall_score >= 80
+                      ? 'text-green-600'
+                      : resume.overall_score >= 60
+                        ? 'text-amber-600'
+                        : 'text-destructive',
+                  )}
+                >
+                  {resume.overall_score} 分
+                </span>
+              </>
+            )}
           </div>
         </div>
       </div>

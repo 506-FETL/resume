@@ -226,6 +226,7 @@ export default function ResumeSharePage() {
         {state.commentAccess ? (
           <Suspense fallback={null}>
             <ResumeCommentProvider
+              key={state.commentAccess.privacyKey}
               access={state.commentAccess.context}
               refreshAccess={refreshCommentAccess}
               onAccessInvalidated={handleCommentAccessInvalidated}

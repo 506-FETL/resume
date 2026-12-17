@@ -242,7 +242,7 @@ async function openSignedInImport(page: Page) {
   const checkbox = dialog.getByRole('checkbox', { name: '使用在线辅助识别' })
 
   await expect(checkbox).not.toBeChecked()
-  await expect(dialog.getByText(/发送给在线模型/)).toBeVisible()
+  await expect(checkbox).toHaveAccessibleDescription('不占用 AI 额度')
   await dialog.getByRole('button', { name: '粘贴文字' }).click()
 
   return { dialog, checkbox }
@@ -270,6 +270,7 @@ test('登录后粘贴简历默认仅本机识别，开启辅助后仅发送文�
   expect(sent).toEqual([])
   await dialog.getByRole('button', { name: '返回' }).click()
   await checkbox.check()
+  await expect(dialog.getByText(/发送给在线模型/)).toBeVisible()
   await dialog.getByRole('button', { name: '导入', exact: true }).click()
   await expect(dialog.getByText(/已保留本机填充结果/)).toBeVisible()
   await expect(dialog.getByText('林晓云', { exact: true })).toBeVisible()
@@ -306,6 +307,7 @@ test('在线识别补出工作经历，预览中日期和职责分开显示', as
 
   await dialog.getByRole('textbox', { name: '简历内容' }).fill(text)
   await checkbox.check()
+  await expect(dialog.getByText(/发送给在线模型/)).toBeVisible()
   await dialog.getByRole('button', { name: '导入', exact: true }).click()
 
   const preview = dialog.getByRole('article', { name: '已填充的简历内容' })

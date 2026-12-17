@@ -22,9 +22,11 @@ import { DocumentManager } from './manager'
 
 export type ResumeDocumentSnapshot = PersistedResumeSnapshot
 
+type FieldChange = Suggestion & { expectedEntryId?: string }
+
 export async function syncAutomergeDocument(
   resumeId: string,
-  updates: Suggestion[],
+  updates: FieldChange[],
 ) {
   const suggestions = updates.filter(
     (suggestion) => suggestion.locate.path && !suggestion.fixed,
@@ -127,9 +129,18 @@ export async function syncAutomergeDocument(
   }
 }
 
-function pendingSuggestionChanges(source: object, suggestions: Suggestion[]) {
-  return suggestions.filter(({ locate, before, after }) => {
-    const current = get(source, toPath(locate.path)) ?? null
+function pendingSuggestionChanges(source: object, suggestions: FieldChange[]) {
+  return suggestions.filter(({ locate, before, after, expectedEntryId }) => {
+    const path = toPath(locate.path)
+
+    if (expectedEntryId) {
+      const entry = get(source, path.slice(0, -1))
+
+      if (entry?.entryId !== expectedEntryId || entry.hidden)
+        throw new Error('经历已变化，请刷新简历后再试')
+    }
+
+    const current = get(source, path) ?? null
 
     if (deepEqual(current, after)) return false
     if (!deepEqual(current, before))

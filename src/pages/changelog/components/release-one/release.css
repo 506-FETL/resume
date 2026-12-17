@@ -1,0 +1,140 @@
+.release-one {
+  container-type: inline-size;
+  color: var(--foreground);
+}
+
+.release-one-banner {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  align-items: center;
+  gap: 2%;
+  padding: 2.5cqi 2cqi 2.5cqi 5cqi;
+  background: #fff3d3;
+  color: #242522;
+  border-radius: 14px;
+}
+
+.dark .release-one-banner {
+  background: #f6e5bc;
+}
+
+.release-one-banner h3 {
+  font-size: clamp(30px, 5.8cqi, 60px);
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+}
+
+.release-one-banner em {
+  position: relative;
+  isolation: isolate;
+}
+
+.release-one-banner em::before {
+  content: '';
+  position: absolute;
+  inset: 66% -5% 6% 0;
+  z-index: -1;
+  background: #f8bd48;
+  transform: rotate(-4deg);
+}
+
+.release-one-banner p {
+  margin: 12px 0 20px;
+  font-size: clamp(14px, 1.85cqi, 18px);
+  line-height: 1.7;
+  text-wrap: balance;
+}
+
+.release-one-banner img {
+  width: 100%;
+}
+
+.release-one-chapters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding-block: 8px;
+}
+
+.release-one-chapters section {
+  display: flex;
+  flex-direction: column;
+  padding-block: 24px 16px;
+}
+
+.release-one-chapters section:nth-child(odd) {
+  padding-right: 3cqi;
+}
+
+.release-one-chapters section:nth-child(even) {
+  padding-left: 3cqi;
+}
+
+.release-one-chapters section:nth-child(n + 3) {
+  border-top: 1px solid var(--border);
+}
+
+.release-one-chapters h3 {
+  font-size: clamp(17px, 2.2cqi, 20px);
+  line-height: 1.5;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.release-one-chapters ul {
+  flex: 1;
+  margin-block: 10px 8px;
+  padding-inline-start: 1.625em;
+  list-style: disc;
+  color: var(--tw-prose-body);
+}
+
+.release-one-chapters li {
+  padding-inline-start: 0.375em;
+  text-wrap: balance;
+}
+
+.release-one-chapters li + li {
+  margin-top: 0.5em;
+}
+
+.release-one-chapters li::marker {
+  color: var(--tw-prose-bullets);
+}
+
+@container (width < 600px) {
+  .release-one-banner {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 16px 20px 24px;
+    text-align: center;
+  }
+
+  .release-one-banner img {
+    grid-row: 1;
+    width: min(78%, 230px);
+    margin: auto;
+  }
+
+  .release-one-banner h3 {
+    font-size: clamp(26px, 10cqi, 40px);
+  }
+
+  .release-one-banner p {
+    margin: 8px auto 16px;
+  }
+
+  .release-one-chapters {
+    grid-template-columns: 1fr;
+    padding-block: 0;
+  }
+
+  .release-one-chapters section:nth-child(n) {
+    padding: 20px 0 12px;
+  }
+
+  .release-one-chapters section + section {
+    border-top: 1px solid var(--border);
+  }
+}

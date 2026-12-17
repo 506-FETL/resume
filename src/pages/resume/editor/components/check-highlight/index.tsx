@@ -60,7 +60,7 @@ export default function CheckHighlight({
     const root = rootRef.current
     const scroller = scrollRef.current
 
-    if (!root || !scroller || !target || review) {
+    if (!root || !scroller || !target?.quote || review) {
       setMeasurement(null)
       scrolledRef.current = ''
 
@@ -90,13 +90,12 @@ export default function CheckHighlight({
         })
       }
 
-      useResumeCheckStore.setState({
-        locationMessage: next.rects.length
-          ? null
-          : target.quote
-            ? '预览中未找到这段原文，可前往填写栏查看。'
-            : '这处内容尚未填写，可直接前往补充。',
-      })
+      const locationMessage = next.rects.length
+        ? null
+        : '预览中未找到这段原文，可前往填写栏查看。'
+
+      if (useResumeCheckStore.getState().locationMessage !== locationMessage)
+        useResumeCheckStore.setState({ locationMessage })
     }
 
     const schedule = () => {

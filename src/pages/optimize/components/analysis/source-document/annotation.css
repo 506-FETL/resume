@@ -1,0 +1,48 @@
+.resume-annotation .annotation-ink {
+  color: inherit;
+  background-color: transparent;
+  border-radius: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  text-decoration: underline dashed var(--ink) 1.5px;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: none;
+}
+
+.resume-annotation:is([aria-pressed='true'], :focus-visible) .annotation-ink {
+  --wash: color-mix(in oklch, var(--ink) 22%, transparent);
+  background-image: linear-gradient(var(--wash), var(--wash));
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  text-decoration-thickness: 2px;
+}
+
+.resume-annotation .annotation-pen {
+  color: color-mix(in oklch, var(--ink) 78%, var(--foreground));
+}
+
+.resume-annotation[data-reduced-motion='false']:is(
+    [aria-pressed='true'],
+    :focus-visible
+  )
+  .annotation-ink {
+  animation: resume-marker var(--ui-motion-slow) var(--ui-motion-enter-ease)
+    both;
+}
+
+.resume-annotation[data-reduced-motion='false'] .annotation-pen {
+  animation: resume-pen var(--ui-motion-base) var(--ui-motion-enter-ease) both;
+}
+
+@keyframes resume-marker {
+  from {
+    background-size: 0% 100%;
+  }
+}
+
+@keyframes resume-pen {
+  from {
+    opacity: 0;
+    transform: translateX(-3px) rotate(-10deg);
+  }
+}

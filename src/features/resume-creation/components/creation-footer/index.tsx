@@ -24,14 +24,13 @@ export function CreationFooter({
   isOnline: boolean
 }) {
   const draft = useCreationDraftStore((state) => state.draft)
-  const saving = useCreationDraftStore((state) => state.saving)
   const busy = flow.creating || flow.reading
   const templateWorkspace = step === 'template' || step === 'details'
 
   const storageMode =
     draft.creation?.mode ?? draft.creationMode ?? (isOnline ? 'cloud' : 'local')
 
-  if (step === 'choose') return null
+  if (step === 'choose' || step === 'import' || step === 'job') return null
 
   return (
     <div className='flex shrink-0 items-center justify-between gap-2 border-t pt-3'>
@@ -119,11 +118,6 @@ export function CreationFooter({
                 ? '重试创建'
                 : '创建简历'}
           </Button>
-        )}
-        {step === 'import' && saving && (
-          <span role='status' className='text-xs text-muted-foreground'>
-            保存中…
-          </span>
         )}
       </div>
     </div>

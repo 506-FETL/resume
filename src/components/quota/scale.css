@@ -1,0 +1,70 @@
+.quota-loading::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 15%,
+    currentColor 50%,
+    transparent 85%
+  );
+  opacity: 0.18;
+  animation: quota-sweep calc(4 * var(--ui-motion-slow)) linear infinite;
+}
+
+@keyframes quota-sweep {
+  from {
+    transform: translateX(-85%);
+  }
+  to {
+    transform: translateX(85%);
+  }
+}
+
+.quota-fill > [data-slot='progress-indicator'] {
+  transition-duration: var(--ui-motion-slow);
+  transition-timing-function: var(--ui-motion-enter-ease);
+}
+
+@starting-style {
+  .quota-fill > [data-slot='progress-indicator'] {
+    transform: translateX(-100%) !important;
+  }
+}
+
+/* 两份相同的纹理首尾相接，每轮恰好向右移动一份。 */
+.quota-energy,
+.quota-wave {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 200%;
+  background-size: 50% 100%;
+  animation: quota-flow calc(10 * var(--ui-motion-slow)) linear infinite;
+}
+
+.quota-energy {
+  background-image: linear-gradient(
+    90deg,
+    #ffad1e,
+    #ff9610 22%,
+    #ffbb1d 43%,
+    #ffdd57 62%,
+    #ffe981 70%,
+    #ffca2e 80%,
+    #ffad1e
+  );
+}
+
+.quota-wave {
+  background-image: url('./wave.svg');
+  animation-duration: calc(20 * var(--ui-motion-slow));
+}
+
+@keyframes quota-flow {
+  from {
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}

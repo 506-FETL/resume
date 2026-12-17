@@ -1,0 +1,30 @@
+import { expect, type Page } from '@playwright/test'
+import { setupNetwork } from './page'
+
+export async function createExample(
+  page: Page,
+  baseURL?: string,
+  configure?: (page: Page) => Promise<void>,
+) {
+  await setupNetwork(page, baseURL)
+  await configure?.(page)
+  await page.goto('/resume')
+  await page.getByRole('button', { name: /创建简历/ }).click()
+
+  const dialog = page.getByRole('dialog', { name: '创建简历' })
+
+  await dialog.getByRole('button', { name: /从示例开始/ }).click()
+  await dialog.getByRole('button', { name: '选择模板' }).click()
+  await dialog.getByRole('button', { name: '选择验收模板' }).click()
+  await dialog.getByRole('button', { name: '下一步' }).click()
+  await dialog.getByRole('textbox', { name: '简历名称' }).fill('编辑器验收')
+  await dialog.getByRole('button', { name: '创建简历', exact: true }).click()
+
+  await expect(page).toHaveURL(/\/resume\/editor/)
+
+  const name = page.getByRole('textbox', { name: /姓名/ })
+
+  await expect(name).toHaveValue('示例用户', { timeout: 15000 })
+
+  return name
+}

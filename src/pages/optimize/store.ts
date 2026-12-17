@@ -2,7 +2,7 @@ import type {
   AdvancedToolKey,
   ResumeToolContext,
 } from '@/features/optimization-tools/types'
-import type { AnalysisState } from './types'
+import type { AtsProgress } from './types'
 import { toast } from 'sonner'
 import { create } from 'zustand'
 import useUserStore from '@/store/user'
@@ -10,7 +10,8 @@ import { subscribeResumeReadChanges } from '@/lib/resume-read-events'
 import { createAtsReports, type AtsReportsState } from './store/reports'
 import { createAtsResumeOptions } from './store/resume-options'
 import { getErrorMessage } from '@/utils/error'
-import { ANALYSIS_INITIAL_STATE } from './const'
+
+const INITIAL_PROGRESS: AtsProgress = { status: 'idle' }
 
 interface AtsStore
   extends
@@ -18,14 +19,17 @@ interface AtsStore
     ReturnType<typeof createAtsReports>,
     ReturnType<typeof createAtsResumeOptions> {
   // Analysis state
-  analysisState: AnalysisState
-  setAnalysisState: (state: Partial<AnalysisState>) => void
-  resetAnalysisState: () => void
+  analysisState: AtsProgress
+  analysisOpen: boolean
+  setAnalysisOpen: (open: boolean) => void
 
-  startAnalysis: (options?: { onComplete?: () => void }) => Promise<void>
+  startAnalysis: () => Promise<void>
 
-  writingDrafts: Record<string, string>
-  setWritingDraft: (key: string, text: string) => void
+  writingDrafts: Record<string, { before: string; after: string } | undefined>
+  setWritingDraft: (
+    key: string,
+    text?: { before: string; after: string },
+  ) => void
 
   advancedToolActiveTool: AdvancedToolKey | null
   advancedToolOpen: boolean
@@ -137,17 +141,13 @@ const useAtsStore = create<AtsStore>()((set, get) => {
     return request
   }
 
-  const setAnalysisState = (newState: Partial<AnalysisState>) => {
+  const setAnalysisState = (newState: Partial<AtsProgress>) => {
     set((state) => ({
       analysisState: { ...state.analysisState, ...newState },
     }))
   }
 
-  const resetAnalysisState = () => {
-    set({ analysisState: ANALYSIS_INITIAL_STATE, analysisError: null })
-  }
-
-  const startAnalysis = async (options?: { onComplete?: () => void }) => {
+  const startAnalysis = async () => {
     const { selectedResumeId, selectedResumeType, analysisState } = get()
 
     if (!selectedResumeId || !selectedResumeType) {
@@ -171,13 +171,12 @@ const useAtsStore = create<AtsStore>()((set, get) => {
 
     set({
       analysisError: null,
+      analysisOpen: true,
       analysisState: {
-        ...ANALYSIS_INITIAL_STATE,
+        ...INITIAL_PROGRESS,
         resumeId: selectedResumeId,
         status: offline ? 'uploading' : 'fetching',
-        logs: offline
-          ? { upload: '正在上传本地简历…' }
-          : { fetch: '正在读取简历…' },
+        offline,
       },
     })
 
@@ -197,49 +196,51 @@ const useAtsStore = create<AtsStore>()((set, get) => {
           if (get().selectedResumeId === selectedResumeId)
             reportActions.selectUploadedResume(label)
         },
-        progress: (partial, logs) => {
-          set((state) => ({
-            analysisState: {
-              ...state.analysisState,
-              ...partial,
-              ...(logs
-                ? { logs: { ...state.analysisState.logs, ...logs } }
-                : {}),
-            },
-          }))
-        },
+        progress: (status) => setAnalysisState({ status }),
       })
 
       if (!report || !isCurrent()) return
 
       reportActions.acceptReport(report)
 
-      setAnalysisState({
-        status: 'complete',
-        logs: {
-          ...get().analysisState.logs,
-          save: '报告已生成',
-          display: '已展示分析结果',
-        },
-      })
+      setAnalysisState({ status: 'complete', reportId: report.id })
 
-      if (get().selectedResumeId === report.resume_id) {
+      if (get().selectedResumeId !== report.resume_id) {
+        toast.success('另一份简历的检测报告已保存')
+      } else if (!get().analysisOpen) {
         toast.success('检测报告已保存')
-        options?.onComplete?.()
-      } else toast.success('另一份简历的检测报告已保存')
+      }
     } catch (error) {
       if (!isCurrent()) return
 
-      const message = getErrorMessage(error, '分析过程中发生错误')
+      const step = get().analysisState.status
+      const reason = getErrorMessage(error)
 
-      toast.error(message)
+      const message =
+        /额度|登录|超时|网络|权限/.test(reason) &&
+        reason.length < 80 &&
+        !/[{}]/.test(reason)
+          ? reason
+          : step === 'saving'
+            ? '报告未能保存，请稍后重试。'
+            : step === 'uploading'
+              ? '本地简历上传失败，请检查网络后重试。'
+              : step === 'fetching'
+                ? '无法读取简历，请检查简历是否还在。'
+                : '暂时无法生成完整报告，请稍后重新检测。'
+
+      if (!get().analysisOpen) toast.error(message)
 
       set({
         analysisError:
           get().selectedResumeId === get().analysisState.resumeId
             ? message
             : null,
-        analysisState: { ...get().analysisState, status: 'idle' },
+        analysisState: {
+          ...get().analysisState,
+          failedStep: step,
+          status: 'idle',
+        },
       })
     }
   }
@@ -252,9 +253,9 @@ const useAtsStore = create<AtsStore>()((set, get) => {
     selectedResumeId: null,
     selectedResumeType: null,
 
-    analysisState: ANALYSIS_INITIAL_STATE,
-    setAnalysisState,
-    resetAnalysisState,
+    analysisState: INITIAL_PROGRESS,
+    analysisOpen: false,
+    setAnalysisOpen: (analysisOpen) => set({ analysisOpen }),
 
     ...reportActions,
     ...createAtsResumeOptions(set, get),
@@ -300,7 +301,8 @@ useUserStore.subscribe((state, previous) => {
   useAtsStore.getState().resetToolContext()
 
   useAtsStore.setState({
-    analysisState: ANALYSIS_INITIAL_STATE,
+    analysisState: INITIAL_PROGRESS,
+    analysisOpen: false,
     writingDrafts: {},
     advancedToolActiveTool: null,
     advancedToolOpen: false,

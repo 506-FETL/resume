@@ -15,6 +15,6 @@
   vertical-align: top;
 }
 
-.experience-spreadsheet tr:first-child {
+.experience-spreadsheet > div:first-child tr:first-child {
   background: var(--muted);
 }

@@ -1,4 +1,9 @@
 import type { ResumeToolContext } from '@/features/optimization-tools/types'
+import get from 'lodash/get'
+import pick from 'lodash/pick'
+import toPath from 'lodash/toPath'
+import { normalizeResumeFormData } from '@/lib/schema'
+import { deepEqual } from '@/lib/ats/result/values'
 import type { AtsEvaluationResult } from '@/lib/schema/ats'
 import type { Edits, ReviewItem } from './types'
 import { updateAtsConfig } from '@/lib/supabase/resume/ats'
@@ -16,11 +21,15 @@ export async function saveChanges(
   onUpdated: (context: ResumeToolContext) => void,
 ) {
   const isCurrent = useAtsStore.getState().isReportAccountCurrent()
-  const changes = chosen.map((item) => item.suggestion)
+
+  const changes = chosen
+    .filter((item) => !item.synced)
+    .map((item) => item.suggestion)
+
   const findings = markAppliedSuggestionsAsFixed(report.findings, edits)
   let resume = context.resume
 
-  if (context.resumeType === 'online') {
+  if (changes.length && context.resumeType === 'online') {
     const { syncAutomergeDocument } =
       await import('@/lib/automerge/document/sync')
 
@@ -29,13 +38,31 @@ export async function saveChanges(
     const patch = await syncAutomergeDocument(context.resumeId, changes)
 
     resume = { ...resume, ...patch }
-  } else {
+  } else if (changes.length) {
     const { updateOfflineResume } = await import('@/lib/offline-resume-manager')
 
     if (!isCurrent()) return false
 
-    resume = applySuggestionsToResume(resume, changes)
-    await updateOfflineResume(context.resumeId, resume)
+    await updateOfflineResume(context.resumeId, (latest) => {
+      const current = normalizeResumeFormData(latest)
+
+      for (const { locate, before, after } of changes) {
+        const value = get(current, locate.path) ?? null
+
+        if (
+          !isCurrent() ||
+          (!deepEqual(value, before) && !deepEqual(value, after))
+        )
+          throw new Error('原文已变化，请重新检测')
+      }
+
+      resume = applySuggestionsToResume(current, changes)
+
+      return pick(
+        resume,
+        changes.map((c) => toPath(c.locate.path)[0]),
+      )
+    })
   }
 
   if (!isCurrent()) return false

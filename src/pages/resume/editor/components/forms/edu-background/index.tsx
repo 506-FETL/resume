@@ -1,9 +1,5 @@
 import type { Degree } from '@/lib/schema'
-import dayjs from 'dayjs'
-import { Baby, GraduationCap } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   FormControl,
   FormField,
@@ -11,13 +7,7 @@ import {
   FormLabel,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { MonthPicker } from '@/components/ui/month-picker'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
+import { ExperienceDates } from '../shared/experience-dates'
 import {
   Select,
   SelectContent,
@@ -54,12 +44,6 @@ function EduBackgroundForm({ className }: { className?: string }) {
 
   const jobIntentText = useResumeStore((state) => state.job_intent.jobIntent)
 
-  const [isUptoNow, setIsUptoNow] = useState(
-    () =>
-      eduBackground.items?.some((item) => item.duration?.[1] === '至今') ||
-      false,
-  )
-
   const storeFormData = useMemo(
     () => ({
       items: eduBackground.items || DEFAULT_EDU_BACKGROUND.items,
@@ -77,6 +61,8 @@ function EduBackgroundForm({ className }: { className?: string }) {
 
   return (
     <ResumeFieldFormSection
+      section='edu_background'
+      nameFields={['schoolName', 'professional', 'duration']}
       sync={sync}
       form={form}
       fields={fields}
@@ -89,7 +75,7 @@ function EduBackgroundForm({ className }: { className?: string }) {
       className={className}
       renderItem={(index) => (
         <>
-          <section className='flex flex-col gap-4'>
+          <section className='grid grid-cols-2 gap-x-3 gap-y-4 [&>*]:min-w-0'>
             <FormField
               name={`items.${index}.schoolName`}
               control={form.control}
@@ -119,91 +105,25 @@ function EduBackgroundForm({ className }: { className?: string }) {
             <FormField
               name={`items.${index}.duration`}
               control={form.control}
-              render={({ field }) => {
-                const start = dayjs(field.value?.[0]).isValid()
-                  ? dayjs(field.value?.[0])
-                  : dayjs('2018-01')
-
-                return (
-                  <FormItem>
-                    <FormLabel>就读时间</FormLabel>
-                    <div className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2'>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button
-                            variant='outline'
-                            className='w-full justify-start text-left font-normal @lg/panel:w-auto'
-                          >
-                            {field.value?.[0] || '入学年月'}
-                            <Baby className='ml-auto size-4 opacity-50' />
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent align='start' className='w-auto p-0'>
-                          <MonthPicker
-                            value={field.value?.[0]}
-                            disableFuture
-                            onChange={(next) => {
-                              field.onChange([next, field.value?.[1]])
-                            }}
-                          />
-                        </PopoverContent>
-                      </Popover>
-
-                      <span className='hidden text-muted-foreground @lg/panel:inline'>
-                        -
-                      </span>
-
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button
-                            disabled={isUptoNow}
-                            variant='outline'
-                            className='w-full justify-start text-left font-normal @lg/panel:w-auto'
-                          >
-                            {field.value?.[1] || '毕业年月'}
-                            <GraduationCap className='ml-auto size-4 opacity-50' />
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent align='start' className='w-auto p-0'>
-                          <MonthPicker
-                            value={field.value?.[1]}
-                            onChange={(next) => {
-                              field.onChange([field.value?.[0], next])
-                            }}
-                          />
-                        </PopoverContent>
-                      </Popover>
-                      <div className='flex min-h-9 shrink-0 items-center gap-2'>
-                        <Label htmlFor='up-to-now'>至今</Label>
-                        <Checkbox
-                          id='up-to-now'
-                          checked={isUptoNow}
-                          onCheckedChange={(checked) => {
-                            setIsUptoNow(!!checked)
-
-                            if (checked) {
-                              field.onChange([start.format('YYYY-MM'), '至今'])
-                            } else {
-                              field.onChange([start.format('YYYY-MM'), ''])
-                            }
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </FormItem>
-                )
-              }}
+              render={({ field }) => (
+                <ExperienceDates
+                  label='就读时间'
+                  value={field.value}
+                  onChange={field.onChange}
+                  allowFutureEnd={true}
+                />
+              )}
             />
 
             <FormField
               name={`items.${index}.degree`}
               control={form.control}
               render={({ field }) => (
-                <FormItem className='w-full'>
+                <FormItem className='col-span-full w-full'>
                   <FormLabel>学历</FormLabel>
                   <FormControl>
                     <Select onValueChange={field.onChange} value={field.value}>
-                      <SelectTrigger>
+                      <SelectTrigger className='w-full'>
                         <SelectValue placeholder='请选择学历' />
                       </SelectTrigger>
                       <SelectContent>

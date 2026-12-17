@@ -1,11 +1,7 @@
 import type { ResumeSchema } from '@/lib/schema'
 import type { AtsEvaluationResult } from '@/lib/schema/ats'
 
-export type AdvancedToolKey =
-  | 'job-description'
-  | 'formatter'
-  | 'ats-preview'
-  | 'benchmark'
+export type AdvancedToolKey = 'job-description' | 'formatter' | 'ats-preview'
 
 export interface ResumeToolContext {
   resumeId: string

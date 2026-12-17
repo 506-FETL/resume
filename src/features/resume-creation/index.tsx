@@ -20,12 +20,14 @@ import type { CreationEntry, OnResumeCreated } from './types'
 const CreationContent = createDeferredComponent(
   () => import('./components/creation-content'),
   '创建简历',
-  <div className='flex max-h-[90dvh] w-[min(600px,calc(100vw-2rem))] flex-col gap-4 overflow-y-auto p-5'>
-    <h2 className='pr-8 font-heading text-lg leading-none font-medium'>
-      创建简历
-    </h2>
-    <CreationChoicesSkeleton />
-  </div>,
+  ({ hasResumes }) => (
+    <div className='flex max-h-[90dvh] w-[min(600px,calc(100vw-2rem))] flex-col gap-4 overflow-y-auto p-5'>
+      <h2 className='pr-8 font-heading text-lg leading-none font-medium'>
+        创建简历
+      </h2>
+      <CreationChoicesSkeleton hasResumes={hasResumes} />
+    </div>
+  ),
   { wrapFallback: false },
 )
 

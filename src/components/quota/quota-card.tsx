@@ -1,18 +1,13 @@
+import { UnlimitedLabel } from './unlimited'
 import type { AiQuota } from '@/lib/supabase/quota'
-import { CircleHelp, Infinity as InfinityIcon } from 'lucide-react'
+import { CircleHelp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Progress } from '@/components/ui/progress'
 import { useAiQuota } from '@/hooks/use-ai-quota'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { QuotaScale } from './quota-scale'
 import { cn } from '@/lib/utils'
 import useUpgradeDialogStore from '@/store/upgrade-dialog'
 import { QuotaCardSkeleton } from './skeleton'
-import {
-  formatResetTime,
-  getPlanBadge,
-  getQuotaTone,
-  quotaScaleClass,
-} from './utils'
+import { formatResetTime, getPlanBadge, getQuotaTone } from './utils'
 
 export function QuotaCard() {
   const { quota, loading, error, refetch, refreshing } = useAiQuota()
@@ -65,24 +60,15 @@ export function QuotaCard() {
 }
 
 function QuotaBody({ quota }: { quota: AiQuota }) {
-  const reduced = useReducedMotion()
   const { plan, remaining, dailyLimit, usedToday, unlimited, resetAt } = quota
   const tone = getQuotaTone(remaining)
-
-  const percent =
-    dailyLimit > 0
-      ? Math.max(0, Math.min(100, (remaining / dailyLimit) * 100))
-      : 0
 
   return (
     <div className='text-[13px] text-muted-foreground tabular-nums'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <span>{getPlanBadge(plan).label}</span>
         {unlimited ? (
-          <span className='inline-flex items-center gap-1 text-sm font-medium text-foreground'>
-            <InfinityIcon className='size-4' />
-            无限额度
-          </span>
+          <UnlimitedLabel />
         ) : (
           <span className='inline-flex items-baseline gap-1.5'>
             剩余
@@ -99,23 +85,12 @@ function QuotaBody({ quota }: { quota: AiQuota }) {
           </span>
         )}
       </div>
+      <QuotaScale quota={quota} />
       {!unlimited && (
-        <>
-          <Progress
-            aria-label='今日剩余额度'
-            aria-valuetext={remaining + ' / ' + dailyLimit + ' 点'}
-            value={percent}
-            className={cn(
-              quotaScaleClass,
-              'bg-foreground/10',
-              reduced && '[&>div]:transition-none',
-            )}
-          />
-          <div className='flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs'>
-            <span>今日已用 {usedToday} 点</span>
-            <span>{formatResetTime(resetAt)}</span>
-          </div>
-        </>
+        <div className='flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs'>
+          <span>今日已用 {usedToday} 点</span>
+          <span>{formatResetTime(resetAt)}</span>
+        </div>
       )}
     </div>
   )

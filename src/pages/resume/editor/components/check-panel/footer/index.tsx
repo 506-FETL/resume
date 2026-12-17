@@ -1,4 +1,5 @@
 import type { RefObject } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { Spinner } from '@/components/ui/spinner'
 import { useShallow } from 'zustand/react/shallow'
 import { ChevronDown, Sparkles, Undo2 } from 'lucide-react'
@@ -8,6 +9,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+import { cn } from '@/lib/utils'
 import useUserStore from '@/store/user'
 import { useResumeReviewStore } from '../../../review-store'
 import { useResumeCheckStore } from '../../../store/checks'
@@ -18,87 +20,135 @@ import {
 } from '../../../utils/check-actions'
 
 export function CheckPanelFooter({
-  filterAllRef,
+  focusRef,
+  centered,
 }: {
-  filterAllRef: RefObject<HTMLButtonElement | null>
+  focusRef: RefObject<HTMLHeadingElement | null>
+  centered: boolean
 }) {
   const state = useResumeCheckStore(
-    useShallow((state) => ({
-      proofreadStatus: state.proofreadStatus,
-      proofreadError: state.proofreadError,
-      ruleStatus: state.ruleStatus,
-      aiCount: state.aiCount,
-      canUndo: state.canUndo,
+    useShallow((s) => ({
+      status: s.proofreadStatus,
+      error: s.proofreadError,
+      ready: s.ruleStatus === 'ready',
+      aiCount: s.aiCount,
+      canUndo: s.canUndo,
+      busy: s.busy,
     })),
   )
 
-  const review = useResumeReviewStore((value) => value.active)
-  const loggedIn = useUserStore((value) => !!value.currentUser)
+  const review = useResumeReviewStore((s) => s.active)
+  const loggedIn = useUserStore((s) => !!s.currentUser)
+  const { pathname, search, hash } = useLocation()
+  const running = state.status === 'running'
+  const disabled = review || state.busy || !state.ready
+
+  const statusText = {
+    running: '正在校对文字…',
+    ready: '文字校对已完成',
+    stale: '简历已修改，需重新校对',
+    idle: '',
+    error: '',
+  }[state.status]
 
   return (
-    <footer className='shrink-0 space-y-2.5 border-t px-4 py-3'>
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        <span className='text-xs text-muted-foreground'>
-          {state.proofreadStatus === 'running'
-            ? '正在校对文字…'
-            : state.proofreadStatus === 'ready'
-              ? '文字校对已完成'
-              : state.proofreadStatus === 'stale'
-                ? '内容已变化，需重新校对'
-                : state.proofreadStatus === 'error'
-                  ? '文字校对未完成'
-                  : '文字校对未运行'}
-        </span>
-        {state.proofreadStatus === 'running' ? (
+    <footer
+      className={cn(
+        'space-y-2.5 py-4',
+        centered
+          ? 'text-center'
+          : 'sticky bottom-0 z-10 bg-background max-md:bg-popover border-t [@container_editor-drawer_(max-height:480px)]:static',
+      )}
+    >
+      <div
+        className={cn(
+          'flex flex-wrap items-center gap-x-4 gap-y-2',
+          centered ? 'flex-col' : 'justify-between',
+        )}
+      >
+        <div
+          className={cn(
+            'empty:hidden text-xs leading-5 text-muted-foreground',
+            centered && 'order-last',
+          )}
+        >
+          {statusText && (
+            <p className='font-medium text-foreground' role='status'>
+              {statusText}
+            </p>
+          )}
+          {!running && loggedIn && (
+            <p>将简历文字发送给 AI，使用现有 AI 额度。</p>
+          )}
+        </div>
+        {running ? (
           <Button
-            size='xs'
-            variant='ghost'
+            size='sm'
+            variant='outline'
             onClick={() => cancelProofreading()}
           >
-            取消
+            <Spinner aria-hidden />
+            取消校对
+          </Button>
+        ) : !loggedIn && !disabled ? (
+          <Button
+            asChild
+            variant={centered ? 'default' : 'outline'}
+            className={cn(!centered && 'w-full')}
+          >
+            <Link
+              to={
+                '/login?redirect=' +
+                encodeURIComponent(pathname + search + hash)
+              }
+            >
+              <Sparkles />
+              登录后使用 AI 文字校对
+            </Link>
           </Button>
         ) : (
           <Button
-            size='xs'
-            variant='outline'
-            disabled={review || state.ruleStatus !== 'ready'}
+            variant={centered ? 'default' : 'outline'}
+            disabled={disabled}
             onClick={() => runProofreading()}
           >
             <Sparkles />
-            AI 文字校对
+            {state.status === 'error'
+              ? '重试 AI 文字校对'
+              : state.status === 'ready' || state.status === 'stale'
+                ? '重新校对'
+                : 'AI 文字校对'}
           </Button>
         )}
       </div>
-      <p className='text-xs text-muted-foreground'>
-        {loggedIn
-          ? '文字发送给 AI 校对，使用现有 AI 额度。'
-          : '登录后可校对错别字和专业名词。'}
-      </p>
-      {state.proofreadStatus === 'running' && (
-        <Spinner className='size-3.5 text-muted-foreground' aria-hidden />
-      )}
-      {state.proofreadError && (
-        <p role='alert' className='text-xs text-destructive'>
-          {state.proofreadError}
+      {state.error && (
+        <p role='alert' className='text-sm text-destructive wrap-anywhere'>
+          {state.error}
         </p>
       )}
       {state.aiCount > 0 && (
         <Collapsible>
-          <CollapsibleTrigger className='flex items-center gap-1 text-xs text-amber-700 dark:text-amber-300'>
+          <CollapsibleTrigger
+            className={cn(
+              'flex items-center gap-1 text-xs text-amber-700 dark:text-amber-300 data-[state=open]:[&>svg]:rotate-180',
+              centered && 'mx-auto',
+            )}
+          >
             <ChevronDown className='size-3.5' />
             {state.aiCount} 处内容使用过 AI 修改
           </CollapsibleTrigger>
-          <CollapsibleContent className='pt-2 text-xs leading-5 text-muted-foreground'>
+          <CollapsibleContent className='overflow-hidden pt-2 empty:hidden text-xs leading-5 text-muted-foreground'>
             核对公司、日期和成果是否准确。这项提醒不影响导出。
           </CollapsibleContent>
         </Collapsible>
       )}
       {state.canUndo && (
         <Button
-          size='xs'
+          size='sm'
           variant='ghost'
+          disabled={review || state.busy}
           onClick={() => {
-            filterAllRef.current?.focus({ preventScroll: true })
+            focusRef.current?.focus({ preventScroll: true })
             undoCheckSuggestion()
           }}
         >

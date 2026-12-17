@@ -272,19 +272,17 @@ function SuggestionEditCard({
             {/* 修改前 */}
             {!isEmptyValue(suggestion.before) && (
               <div className='space-y-1'>
-                <span className='text-[10px] uppercase tracking-wider text-muted-foreground font-medium'>
+                <span className='text-xs text-muted-foreground font-medium'>
                   修改前
                 </span>
-                <div className='text-sm text-muted-foreground/70 line-through bg-muted/30 rounded-md p-2 break-all whitespace-pre-wrap'>
+                <div className='text-sm text-foreground/80 bg-muted/50 rounded-md p-2 break-all whitespace-pre-wrap'>
                   {renderPreview(suggestion.before, suggestion.valueType)}
                 </div>
               </div>
             )}
             {/* 修改后 */}
             <div className='space-y-1'>
-              <span className='text-[10px] uppercase tracking-wider text-primary font-medium'>
-                修改后
-              </span>
+              <span className='text-xs text-primary font-medium'>修改后</span>
               <div
                 className={cn(
                   'text-sm rounded-md p-2 border break-all whitespace-pre-wrap',

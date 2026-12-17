@@ -13,11 +13,6 @@ export default function ToolMeta({
       <span className='truncate' title={name}>
         {name || (offline ? '本地简历' : '云端简历')}
       </span>
-      {name && (
-        <span className='hidden shrink-0 text-xs md:block'>
-          {offline ? '· 本地简历' : '· 云端简历'}
-        </span>
-      )}
     </div>
   )
 }

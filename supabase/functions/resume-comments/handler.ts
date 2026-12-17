@@ -4,11 +4,9 @@ import {
   CommentApiError,
   readCommentOp,
   isRecord,
-  readRequiredString,
 } from '../shared/resume-comment-schema.ts'
 import { createAdminClient } from './client.ts'
-import { verifyCommentToken } from '../shared/resume-comment-auth.ts'
-import { canReadShareComments } from '../shared/resume-share-privacy.ts'
+import { loadShareCommentView } from './share-privacy.ts'
 import {
   authenticateSupabaseUser,
   SupabaseAuthenticationError,
@@ -112,28 +110,6 @@ export async function handleCommentRequest(req: Request) {
 
     const body = value
 
-    if (body.accessKind === 'share') {
-      const shareToken = await verifyCommentToken(
-        readRequiredString(body, 'accessToken', 4_096),
-        'share',
-        tokenSecret,
-      )
-
-      const { data: privacy, error: privacyError } = await admin
-        .from('resume_shares')
-        .select('purpose,show_phone,show_email')
-        .eq('id', shareToken.shareId)
-        .maybeSingle()
-
-      if (privacyError) throw privacyError
-      if (!privacy || !canReadShareComments(privacy))
-        throw new CommentApiError(
-          'share_unavailable',
-          '此分享不公开评论和附件',
-          404,
-        )
-    }
-
     const authStartedAt = performance.now()
 
     const { userId, authMode } = await authenticateSupabaseUser({
@@ -214,6 +190,24 @@ export async function handleCommentRequest(req: Request) {
 
     const access = resolvedAccess.access
 
+    const view =
+      access.kind === 'share'
+        ? await loadShareCommentView(
+            admin,
+            {
+              shareId: access.share?.id ?? null,
+              releaseId: access.releaseId,
+              versionId: access.versionId,
+              scopeId: access.scope.id,
+            },
+            op,
+            body,
+          )
+        : null
+
+    const send = (data: unknown, eventSeq: number) =>
+      success(view ? view.project(data) : data, eventSeq)
+
     if (op === 'create_anonymous_identity') {
       return finalize(
         await createAnonymousCommentIdentity({
@@ -222,14 +216,14 @@ export async function handleCommentRequest(req: Request) {
           body,
           access,
           anonymousPepper,
-          success,
+          success: send,
         }),
       )
     }
 
     if (op === 'list_threads' || op === 'list_events') {
       return finalize(
-        await listCommentEvents({ admin, body, access, op, success }),
+        await listCommentEvents({ admin, body, access, op, success: send }),
       )
     }
 
@@ -267,7 +261,7 @@ export async function handleCommentRequest(req: Request) {
         op,
         anonymousPepper,
         realtimeSecret,
-        success,
+        success: send,
         timeOperation,
         recordTiming,
       }),

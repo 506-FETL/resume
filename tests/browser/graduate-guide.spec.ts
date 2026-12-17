@@ -104,21 +104,18 @@ for (const width of [375, 1366]) {
       await page.getByRole('button', { name: '编辑简历', exact: true }).click()
 
       const name = page.getByRole('textbox', { name: /姓名/ })
-      const mobile = width === 375
       const manage = page.getByRole('button', { name: '管理栏目' })
       const internship = page.getByRole('switch', { name: /实习经验/ })
 
       await expect(name).toHaveValue('示例用户', { timeout: 15000 })
 
-      if (mobile) await manage.click()
+      await manage.click()
 
       await expect(internship).toBeChecked()
       await internship.click()
 
-      if (mobile) {
-        await page.getByRole('button', { name: '确认', exact: true }).click()
-        await expect(manage).toBeFocused()
-      }
+      await page.getByRole('button', { name: '确认', exact: true }).click()
+      await expect(manage).toBeFocused()
 
       await name.fill('周禾')
       await expect(page.getByText('有未保存的更改')).toBeVisible()
@@ -135,7 +132,7 @@ for (const width of [375, 1366]) {
 
       await page.getByRole('button', { name: '编辑简历', exact: true }).click()
 
-      if (mobile) await manage.click()
+      await manage.click()
 
       await expect(internship).toBeVisible()
       await expect(internship).not.toBeChecked()

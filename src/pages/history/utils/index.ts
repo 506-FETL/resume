@@ -38,5 +38,3 @@ export {
 } from '@/lib/supabase/resume/history/snapshot'
 
 export { areSnapshotsEqual } from '@/lib/supabase/resume/history/build-snapshot'
-
-export { getResumeTypeLabel } from './versions'

@@ -1,11 +1,4 @@
-import type { ResumeType } from '@/lib/schema'
 import type { ResumeVersionSourceType } from '@/lib/supabase/resume/history'
-
-export const RESUME_TYPE_LABEL_MAP: Record<ResumeType, string> = {
-  default: '默认模板',
-  simple: '简洁模板',
-  modern: '现代模板',
-}
 
 export const SOURCE_META: Record<ResumeVersionSourceType, { label: string }> = {
   manual: { label: '手动保存' },

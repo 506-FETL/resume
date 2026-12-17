@@ -13,7 +13,7 @@ export interface CheckGeometry {
   text: { range: Range; color: string }[]
 }
 
-function fieldKey(target: CheckTarget) {
+export function fieldKey(target: CheckTarget) {
   const parts = target.path.split('/').filter(Boolean)
   const field = target.entryId ? parts[2] : parts[0]
 

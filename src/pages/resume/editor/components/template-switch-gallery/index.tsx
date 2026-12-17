@@ -1,10 +1,17 @@
 import { Spinner } from '@/components/ui/spinner'
 import { PaperSkeleton } from '@/components/loading-skeleton'
-import CatalogSkeleton from '@/features/template-catalog/components/catalog-skeleton'
+import { galleryGrid, TemplateGridSkeleton } from './skeleton'
 import { useDelayedBusy } from '@/hooks/use-delayed-busy'
 import type { TemplateCatalogItem } from '@/lib/resume-template/source/types'
 import type { ResumeTemplateBinding } from '@/lib/schema'
-import { Check, FileText, RefreshCw } from 'lucide-react'
+import {
+  Check,
+  LayoutGrid,
+  FileText,
+  RefreshCw,
+  Palette,
+  PanelsLeftRight,
+} from 'lucide-react'
 import { motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useEffect } from 'react'
@@ -23,15 +30,11 @@ import { templateKey } from '@/lib/resume-template/source/types'
 import { cn } from '@/lib/utils'
 import { useTemplateIntersection } from '@/features/template-catalog/hooks/use-template-intersection'
 import { useTemplatePreview } from '@/features/template-catalog/hooks/use-template-preview'
-import { useResumeTemplateStore } from '@/store/resume-template'
 import useResumeStore from '@/store/resume/form'
 import { useTemplateCatalogEntry } from '../../hooks/use-template-catalog-entry'
 import { useTemplateSwitchCatalog } from '../../template-switch/const'
 import { useTemplateSwitchStore } from '../../template-switch/store'
-import {
-  sameTemplateBinding,
-  templateHasPhoto,
-} from '../../template-switch/utils'
+import { sameTemplateBinding } from '../../template-switch/utils'
 
 function TemplateCard({
   binding,
@@ -46,13 +49,8 @@ function TemplateCard({
 }) {
   const reduceMotion = useReducedMotion()
   const currentBinding = useResumeStore((state) => state.templateBinding)
-  const photo = useResumeStore((state) => state.basics.photo)
   const selected = useTemplateSwitchStore((state) => state.selectedBinding)
   const select = useTemplateSwitchStore((state) => state.selectTemplate)
-
-  const definition = useResumeTemplateStore(
-    (state) => state.definitions[templateKey(binding)],
-  )
 
   const current = sameTemplateBinding(binding, currentBinding)
   const active = sameTemplateBinding(binding, selected)
@@ -68,11 +66,6 @@ function TemplateCard({
   const { url, status, retry } = useTemplatePreview(preview, inRange)
   const name = item?.name ?? '当前模板'
 
-  const noPhoto =
-    !!photo &&
-    definition?.status === 'ready' &&
-    !templateHasPhoto(definition.data)
-
   const newer =
     currentBinding?.templateId === binding.templateId &&
     binding.templateVersion > currentBinding.templateVersion
@@ -85,80 +78,81 @@ function TemplateCard({
       transition={{
         duration: reduceMotion ? 0 : DURATION.base,
         ease: EASE.out,
-        delay: reduceMotion ? 0 : staggerDelay(index % 12, 0.02),
+        delay: reduceMotion ? 0 : staggerDelay(Math.min(index, 4), 0.015),
       }}
-      className='min-w-0'
+      className='min-w-0 max-[560px]:w-[92px] max-[560px]:shrink-0'
     >
       <button
         type='button'
         aria-label={`预览${name}${newer ? '新版' : ''}`}
         aria-pressed={active}
         disabled={disabled}
-        onClick={() => select(binding)}
+        onClick={(event) => {
+          select(binding)
+
+          event.currentTarget.scrollIntoView({
+            block: 'nearest',
+            inline: 'nearest',
+            behavior: reduceMotion ? 'instant' : 'smooth',
+          })
+        }}
         className={cn(
-          'group relative w-full overflow-hidden rounded-lg border bg-background text-left outline-none transition-colors motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-wait',
+          'group relative block w-full scroll-m-3 cursor-pointer overflow-hidden rounded-xl border bg-background text-left outline-none motion-safe:transition-[border-color,box-shadow] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-default',
           active
-            ? 'border-foreground ring-1 ring-foreground'
-            : 'hover:border-foreground/40',
+            ? 'border-amber-400 ring-1 ring-amber-400'
+            : 'hover:border-foreground/30 hover:shadow-sm',
         )}
       >
-        <div className='relative aspect-[210/297] overflow-hidden bg-muted/30'>
-          {url ? (
-            <motion.img
-              initial={reduceMotion ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{
-                duration: reduceMotion ? 0 : DURATION.base,
-                ease: EASE.out,
-              }}
-              src={url}
-              alt={`${name}示例缩略图`}
-              width={preview?.asset.width}
-              height={preview?.asset.height}
-              className='h-full w-full object-cover object-top'
-            />
-          ) : status === 'loading' || status === 'idle' ? (
-            <PaperSkeleton label='正在加载模板缩略图' compact />
-          ) : (
-            <div className='flex h-full flex-col items-center justify-center gap-2 px-3 text-center text-xs text-muted-foreground'>
-              <FileText aria-hidden className='size-6' />
-              <span>查看真实内容预览</span>
-            </div>
+        <div
+          className={cn(
+            'relative overflow-hidden p-1 md:p-2.5',
+            active ? 'bg-amber-400/15' : 'bg-muted/65',
           )}
-          <div className='absolute left-2 right-2 top-2 flex flex-wrap gap-1 text-[10px] leading-5'>
-            {current && (
-              <span className='rounded bg-background/95 px-1.5 text-foreground shadow-sm'>
-                当前使用
-              </span>
-            )}
-            {newer && (
-              <span className='rounded bg-background/95 px-1.5 text-foreground shadow-sm'>
-                新版
-              </span>
-            )}
-            {active && (
-              <span className='ml-auto inline-flex items-center gap-0.5 rounded bg-foreground px-1.5 text-background'>
-                <Check className='size-3' />
-                预览中
-              </span>
+        >
+          <div className='max-[560px]:h-[72px] min-[560px]:aspect-[210/297] overflow-hidden rounded-sm bg-white text-neutral-600 shadow-sm ring-1 ring-black/5'>
+            {url ? (
+              <motion.img
+                initial={reduceMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{
+                  duration: reduceMotion ? 0 : DURATION.base,
+                  ease: EASE.out,
+                }}
+                src={url}
+                alt={`${name}示例缩略图`}
+                width={preview?.asset.width}
+                height={preview?.asset.height}
+                className='h-full w-full object-cover object-top'
+              />
+            ) : status === 'loading' || status === 'idle' ? (
+              <PaperSkeleton label='正在加载模板缩略图' compact />
+            ) : (
+              <div className='flex h-full flex-col items-center justify-center gap-2 px-3 text-center text-xs text-muted-foreground'>
+                <FileText aria-hidden className='size-6' />
+                <span className='max-[560px]:hidden'>查看真实内容预览</span>
+              </div>
             )}
           </div>
+          {active && (
+            <span
+              aria-hidden
+              className='absolute right-1.5 top-1.5 max-[560px]:size-4 grid size-5 place-items-center rounded-full bg-amber-300 text-neutral-950 shadow-sm ring-2 ring-background'
+            >
+              <Check className='size-3.5' strokeWidth={2.5} />
+            </span>
+          )}
         </div>
-        <div className='border-t px-2.5 py-2'>
-          <p className='truncate text-xs font-medium'>{name}</p>
-          <p className='mt-0.5 text-[10px] text-muted-foreground'>
-            {item
-              ? `${item.category.style} · ${item.category.layout}`
-              : '当前精确版本'}
+        <div className='px-1.5 py-1 max-[560px]:text-center md:px-2.5 md:py-2'>
+          <p className='truncate text-[11px] font-medium leading-5 md:text-[13px] md:font-semibold'>
+            {name}
+          </p>
+          <p className='mt-0.5 truncate max-[560px]:hidden text-[11px] leading-4 text-muted-foreground'>
+            {current ? '当前使用' : newer ? '新版' : item?.category.style}
+            {item && ` · ${item.category.layout}`}
             {current && item && item.currentVersion !== binding.templateVersion
               ? ` · v${binding.templateVersion}`
               : ''}
           </p>
-          {noPhoto && (
-            <p className='mt-1 text-[10px] leading-relaxed text-muted-foreground'>
-              此模板不展示照片，照片仍会保留
-            </p>
-          )}
         </div>
       </button>
       {status === 'error' && (
@@ -226,10 +220,14 @@ export default function TemplateSwitchGallery() {
 
   return (
     <div
-      className='flex min-h-0 flex-1 flex-col'
+      className='flex min-h-0 min-w-0 flex-col min-[560px]:flex-1'
       data-testid='template-switch-gallery'
     >
-      <div className='grid shrink-0 grid-cols-2 gap-2 border-b p-4'>
+      <div className='flex shrink-0 items-center gap-2 px-3 py-2 md:h-16 md:px-5 [@media(max-height:500px)]:h-12'>
+        <h3 className='mr-auto hidden items-center gap-2 text-sm font-semibold lg:flex'>
+          <LayoutGrid className='size-4 text-muted-foreground' aria-hidden />
+          模板库
+        </h3>
         <Select
           value={query.style || 'all'}
           onValueChange={(value) =>
@@ -239,10 +237,14 @@ export default function TemplateSwitchGallery() {
             })
           }
         >
-          <SelectTrigger className='w-full' aria-label='模板风格'>
+          <SelectTrigger
+            className='min-w-0 flex-1 cursor-pointer justify-start rounded-lg shadow-none max-md:text-xs max-md:px-2 lg:w-32 lg:flex-none [&>svg:last-child]:ml-auto'
+            aria-label='模板风格'
+          >
+            <Palette className='text-muted-foreground' aria-hidden />
             <SelectValue placeholder='全部风格' />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className='[&_[role=option]]:cursor-pointer'>
             <SelectItem value='all'>全部风格</SelectItem>
             {facets.styles.map((style) => (
               <SelectItem key={style} value={style}>
@@ -260,10 +262,14 @@ export default function TemplateSwitchGallery() {
             })
           }
         >
-          <SelectTrigger className='w-full' aria-label='模板排版'>
+          <SelectTrigger
+            className='min-w-0 flex-1 cursor-pointer justify-start rounded-lg shadow-none max-md:text-xs max-md:px-2 lg:w-32 lg:flex-none [&>svg:last-child]:ml-auto'
+            aria-label='模板排版'
+          >
+            <PanelsLeftRight className='text-muted-foreground' aria-hidden />
             <SelectValue placeholder='全部排版' />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className='[&_[role=option]]:cursor-pointer'>
             <SelectItem value='all'>全部排版</SelectItem>
             {facets.layouts.map((layout) => (
               <SelectItem key={layout} value={layout}>
@@ -274,27 +280,25 @@ export default function TemplateSwitchGallery() {
         </Select>
       </div>
       <div
-        className='min-h-0 flex-1 overflow-y-auto overscroll-contain p-4'
+        className='min-h-0 overflow-auto overscroll-contain px-3 pt-1 pb-3 max-[560px]:flex max-[560px]:items-center max-[560px]:gap-3 min-[560px]:flex-1 md:px-5 md:pb-5'
         data-testid='template-switch-list'
       >
-        <p className='mb-3 text-xs text-muted-foreground'>
-          缩略图为模板示例，大图预览使用你的真实内容。
-        </p>
         <div role='status' className='sr-only'>
           {state.refreshingCatalog ? '正在更新模板列表' : ''}
         </div>
         {showRefreshing && (
-          <p aria-hidden className='mb-3 text-xs text-muted-foreground'>
+          <p
+            aria-hidden
+            className='shrink-0 text-xs text-muted-foreground md:mb-3'
+          >
             正在更新模板列表…
           </p>
         )}
         {(state.catalog.status === 'idle' ||
-          state.catalog.status === 'loading') && (
-          <CatalogSkeleton className='grid-cols-2 gap-3' />
-        )}
+          state.catalog.status === 'loading') && <TemplateGridSkeleton />}
         {(state.catalog.status === 'error' || state.catalogRefreshError) && (
-          <div role='alert' className='mb-3 text-sm'>
-            <p>模板列表加载失败，可重试；当前简历不受影响。</p>
+          <div role='alert' className='shrink-0 text-sm md:mb-3'>
+            <p>模板列表加载失败，请重试。</p>
             <Button
               variant='outline'
               size='sm'
@@ -307,18 +311,21 @@ export default function TemplateSwitchGallery() {
           </div>
         )}
         <AnimatedContent
+          className='max-[560px]:shrink-0'
           animationKey={JSON.stringify([query.style, query.layout])}
         >
-          <div className='grid grid-cols-2 gap-3'>
-            {currentBinding && currentMatches && (
-              <TemplateCard
-                key={templateKey(currentBinding)}
-                binding={currentBinding}
-                item={current.item}
-                index={0}
-                disabled={false}
-              />
-            )}
+          <div className={galleryGrid}>
+            {state.catalog.status === 'ready' &&
+              currentBinding &&
+              currentMatches && (
+                <TemplateCard
+                  key={templateKey(currentBinding)}
+                  binding={currentBinding}
+                  item={current.item}
+                  index={0}
+                  disabled={false}
+                />
+              )}
             {entries.map(({ binding, item }, index) => (
               <TemplateCard
                 key={templateKey(binding)}
@@ -336,11 +343,11 @@ export default function TemplateSwitchGallery() {
           !currentMatches &&
           state.catalog.status === 'ready' &&
           !state.refreshingCatalog && (
-            <p className='py-10 text-center text-sm text-muted-foreground'>
+            <p className='w-full shrink-0 py-10 text-center text-sm text-muted-foreground'>
               没有符合条件的模板
             </p>
           )}
-        <div ref={ref} className='flex justify-center pt-4'>
+        <div ref={ref} className='flex shrink-0 justify-center md:pt-4'>
           {state.nextOffset !== null && (
             <Button
               variant='ghost'
@@ -354,13 +361,6 @@ export default function TemplateSwitchGallery() {
               {state.loadMoreError ? '加载失败，点击重试' : '加载更多模板'}
             </Button>
           )}
-          {state.nextOffset === null &&
-            !state.refreshingCatalog &&
-            state.catalog.status === 'ready' && (
-              <p className='text-xs text-muted-foreground'>
-                已展示全部匹配模板
-              </p>
-            )}
         </div>
       </div>
     </div>

@@ -39,12 +39,6 @@ export default function LinkSettings({
   const tokenStart = prefix.lastIndexOf('/') + 1
   const last = share.last_viewed_at
 
-  const comments =
-    share.allowComments &&
-    share.purpose !== 'showcase' &&
-    share.showPhone &&
-    share.showEmail
-
   return (
     <div className='space-y-5 pb-5'>
       <div className='flex items-center gap-1 rounded-[10px] bg-muted/80 p-1.5'>
@@ -58,7 +52,7 @@ export default function LinkSettings({
           onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
         >
           <Link2 className='size-4 @max-[305px]/links:hidden' />
-          <span className='flex min-w-0 font-mono text-xs font-normal text-foreground/85 group-hover/button:underline underline-offset-4 @min-[490px]/links:text-[13px]'>
+          <span className='flex min-w-0 border-b border-transparent font-mono text-xs font-normal text-foreground/85 group-hover/button:border-current group-focus-visible/button:border-current @min-[490px]/links:text-[13px]'>
             <span className='overflow-hidden'>
               <span className='@max-[455px]/links:hidden'>
                 {prefix.slice(0, tokenStart)}
@@ -100,7 +94,7 @@ export default function LinkSettings({
             <MessageSquareText />
             互动权限
           </dt>
-          <dd>{comments ? '允许评论' : '仅查看'}</dd>
+          <dd>{share.allowComments ? '允许评论' : '仅查看'}</dd>
         </div>
         <div>
           <dt>

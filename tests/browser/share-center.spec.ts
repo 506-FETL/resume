@@ -25,7 +25,14 @@ test('分享管理单条直达，复制和预览使用完整链接，设置与�
 
   await detail.getByRole('button', { name: '复制链接' }).click()
   await expect(detail.getByRole('button', { name: '链接已复制' })).toBeVisible()
-  await detail.getByRole('button', { name: /打开分享页/ }).click()
+
+  const open = detail.getByRole('button', { name: /打开分享页/ })
+  const address = open.locator(':scope > span')
+
+  await open.hover()
+  await expect(address).toHaveCSS('border-bottom-width', '1px')
+  await expect(address).not.toHaveCSS('border-bottom-color', 'rgba(0, 0, 0, 0)')
+  await open.click()
 
   expect(
     await page.evaluate(() => [
@@ -69,6 +76,7 @@ test('分享管理快速换选只使用当前记录，按状态和简历筛选',
     ...makeLink(2, '投递'),
     purpose: 'application',
     show_phone: false,
+    allow_comments: false,
     is_active: false,
   }
 

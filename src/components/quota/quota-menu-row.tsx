@@ -1,43 +1,40 @@
-import { Infinity as InfinityIcon } from 'lucide-react'
-import { Progress } from '@/components/ui/progress'
+import { UnlimitedLabel } from './unlimited'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { QuotaScale } from './quota-scale'
 import { QuotaMenuSkeleton } from '@/components/quota/skeleton'
 import { useAiQuota } from '@/hooks/use-ai-quota'
 import { cn } from '@/lib/utils'
-import { getPlanBadge, getQuotaTone, getUsedPercent } from './utils'
+import { getPlanBadge, getQuotaTone } from './utils'
 
-/**
- * 账户下拉菜单里的额度行：`今日 AI 额度` + `剩余 X/20` + 小进度条。
- * root 等无限额度账户展示「无限」并带角色标签。作为只读信息块渲染，非可点击菜单项。
- */
 export function QuotaMenuRow() {
-  const { quota, loading } = useAiQuota()
+  const { quota, loading, refetch, refreshing, error } = useAiQuota()
 
   if (loading) {
     return <QuotaMenuSkeleton />
   }
 
-  if (!quota) return null
+  const retry = (
+    <DropdownMenuItem
+      disabled={refreshing}
+      className='text-xs'
+      onSelect={(event) => {
+        event.preventDefault()
+        refetch()
+      }}
+    >
+      {quota ? '额度刷新失败，点击重试' : '额度加载失败，点击重试'}
+    </DropdownMenuItem>
+  )
 
-  const { remaining, dailyLimit, usedToday, plan, unlimited } = quota
+  if (!quota) return retry
+
+  const { remaining, dailyLimit, plan, unlimited } = quota
   const badge = getPlanBadge(plan)
   const tone = getQuotaTone(remaining)
-  const percent = getUsedPercent(usedToday, dailyLimit)
-
-  if (unlimited) {
-    return (
-      <div className='flex items-center justify-between gap-2 px-2 py-1.5 text-xs'>
-        <span className='text-muted-foreground'>今日 AI 额度</span>
-        <span className='inline-flex items-center gap-1 font-medium text-amber-600 dark:text-amber-400'>
-          <InfinityIcon className='size-3' />
-          无限
-        </span>
-      </div>
-    )
-  }
 
   return (
-    <div className='flex flex-col gap-1.5 px-2 py-1.5'>
-      <div className='flex items-center justify-between text-xs'>
+    <div className='flex flex-col gap-2 px-2 py-2'>
+      <div className='flex flex-wrap items-center justify-between gap-1 text-xs'>
         <span className='inline-flex items-center gap-1.5 text-muted-foreground'>
           今日 AI 额度
           <span
@@ -49,17 +46,22 @@ export function QuotaMenuRow() {
             {badge.label}
           </span>
         </span>
-        <span
-          className={cn(
-            'font-medium tabular-nums',
-            tone === 'low' && 'text-amber-600 dark:text-amber-500',
-            tone === 'empty' && 'text-destructive',
-          )}
-        >
-          剩余 {remaining}/{dailyLimit}
-        </span>
+        {unlimited ? (
+          <UnlimitedLabel menu />
+        ) : (
+          <span
+            className={cn(
+              'font-medium tabular-nums',
+              tone === 'low' && 'text-amber-600 dark:text-amber-500',
+              tone === 'empty' && 'text-destructive',
+            )}
+          >
+            剩余 {remaining}/{dailyLimit}
+          </span>
+        )}
       </div>
-      <Progress value={percent} className='h-1.5' />
+      <QuotaScale quota={quota} className='my-0' />
+      {error && retry}
     </div>
   )
 }

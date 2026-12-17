@@ -74,14 +74,6 @@ export function AccountMenu({
         sideOffset={6}
         collisionPadding={8}
       >
-        <DropdownMenuGroup>
-          <DropdownMenuItem asChild>
-            <Link to='/profile'>
-              <Settings />
-              账户设置
-            </Link>
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
         {user && (
           <>
             <QuotaMenuRow />
@@ -90,31 +82,32 @@ export function AccountMenu({
         )}
         <DropdownMenuGroup>
           <DropdownMenuItem asChild>
+            <Link to='/profile'>
+              <Settings />
+              账户设置
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
             <Link to='/changelog'>
               <ScrollText />
               更新日志
               <ChangelogIndicator className='ml-auto' />
             </Link>
           </DropdownMenuItem>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        {user ? (
-          <DropdownMenuGroup>
+          {user ? (
             <DropdownMenuItem onClick={handleSignOut}>
               <LogOut />
               登出
             </DropdownMenuItem>
-          </DropdownMenuGroup>
-        ) : (
-          <DropdownMenuGroup>
+          ) : (
             <DropdownMenuItem asChild>
               <Link to={`/login?redirect=${encodeURIComponent(returnTo)}`}>
                 <LogIn />
                 登录
               </Link>
             </DropdownMenuItem>
-          </DropdownMenuGroup>
-        )}
+          )}
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   )

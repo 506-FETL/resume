@@ -1,31 +1,45 @@
+import { createPortal } from 'react-dom'
+import { AddEntrySlotContext } from '../../sidebar/entry-slot'
 import type { ReactNode } from 'react'
 import type {
   FieldArrayWithId,
   FieldValues,
   UseFormReturn,
 } from 'react-hook-form'
-import { ArrowDown, ArrowUp, Eye, EyeOff, Plus, Trash2 } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import type { ORDERType } from '@/lib/schema'
+import { use, useEffect, useRef } from 'react'
+import { EntrySelection } from './entry-selection'
+import { EntryPicker } from './entry-picker'
+import { Eye, EyeOff, Plus, Trash2 } from 'lucide-react'
+import { motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { PresenceDiv } from '@/components/motion/presence-item'
 import { Button } from '@/components/ui/button'
 import { Form } from '@/components/ui/form'
-import { Separator } from '@/components/ui/separator'
-import { useIsMobile } from '@/hooks/use-mobile'
-import { DURATION, EASE, SPRING } from '@/lib/motion'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
+import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
-import { ResumeFieldExitSnapshot } from './resume-field-exit-snapshot'
-import { focusBeforeFieldRemoval } from './focus-before-field-removal'
+import { usePreparationUiStore } from '../../../preparation-store'
 
 interface ResumeFieldFormSectionProps<TFieldValues extends FieldValues> {
   sync: ReactNode
   form: UseFormReturn<TFieldValues>
-  fields: FieldArrayWithId<TFieldValues>[]
-  remove: (index: number) => void
-  onAddItem: () => void
-  /** 传入则渲染「上移/下移」按钮以调整多项顺序（复用 useFieldArray 的 move） */
-  move?: (from: number, to: number) => void
+  fields: (FieldArrayWithId<TFieldValues> & { entryId: string })[]
+  remove: (index: number | number[]) => void
+  onAddItem: () => string | undefined
+  move: (from: number, to: number) => void
   formId: string
+  section: ORDERType
+  nameFields: [string, string, string]
   title: string
   addLabel: string
   className?: string
@@ -35,7 +49,7 @@ interface ResumeFieldFormSectionProps<TFieldValues extends FieldValues> {
   ) => ReactNode
 }
 
-export function ResumeFieldFormSection<TFieldValues extends FieldValues>({
+export function ResumeFieldFormSection<T extends FieldValues>({
   sync,
   form,
   fields,
@@ -44,157 +58,191 @@ export function ResumeFieldFormSection<TFieldValues extends FieldValues>({
   move,
   formId,
   title,
+  section,
+  nameFields,
   addLabel,
   className,
   renderItem,
-}: ResumeFieldFormSectionProps<TFieldValues>) {
-  const isMobile = useIsMobile()
-  const reduceMotion = useReducedMotion()
+}: ResumeFieldFormSectionProps<T>) {
+  const slot = use(AddEntrySlotContext)
+  const reduced = useReducedMotion()
+  const selected = usePreparationUiStore((state) => state.entries[section])
+  const select = usePreparationUiStore((state) => state.selectEntry)
+  const ids = fields.map((item) => item.entryId)
+  const index = Math.max(0, ids.indexOf(selected ?? ''))
+  const id = ids[index]
   const multiple = fields.length > 1
+  const rowRef = useRef<HTMLDivElement>(null)
+  const focusNewRef = useRef<string | null>(null)
+  const hiddenPath = `items.${index}.hidden`
+  const hidden = form.watch(hiddenPath as any)
+
+  const choose = (entryId: string) => {
+    select(section, entryId)
+
+    rowRef.current
+      ?.closest('[data-section-scroll]')
+      ?.scrollTo({ top: 0, behavior: 'instant' })
+  }
+
+  useEffect(() => {
+    if (id && id !== selected) select(section, id)
+    if (!id || id !== focusNewRef.current) return
+
+    focusNewRef.current = null
+    rowRef.current?.querySelector('input')?.focus()
+  }, [id, select, selected, section])
+
+  const addRef = useRef<HTMLButtonElement>(null)
+
+  const add = (
+    <div className='flex items-center gap-1'>
+      <EntrySelection
+        ids={ids}
+        nameFields={nameFields}
+        title={title}
+        addRef={addRef}
+        onDelete={(selection) => {
+          const indices = ids.flatMap((item, i) =>
+            selection.has(item) ? [i] : [],
+          )
+
+          if (!indices.length) return
+
+          const next =
+            ids.slice(index).find((item) => !selection.has(item)) ??
+            ids
+              .slice(0, index)
+              .reverse()
+              .find((item) => !selection.has(item))
+
+          if (next) choose(next)
+
+          remove(indices)
+        }}
+      />
+      <Button
+        ref={addRef}
+        type='button'
+        variant='outline'
+        size='sm'
+        data-resume-field-add
+        aria-label={addLabel}
+        className='max-md:h-9 max-[350px]:px-2'
+        onClick={() => {
+          const added = onAddItem()
+
+          if (added) {
+            focusNewRef.current = added
+            choose(added)
+          }
+        }}
+      >
+        <Plus />
+        <span className='@max-[365px]/panel:hidden'>{addLabel}</span>
+        <span className='@min-[365px]/panel:hidden'>添加</span>
+      </Button>
+    </div>
+  )
 
   return (
     <Form {...form}>
       {sync}
-      <form id={formId} className={cn('flex flex-col gap-6', className)}>
-        <AnimatePresence initial={false} mode='popLayout'>
-          {fields.map((item, index) => {
-            const hidden = form.watch(`items.${index}.hidden` as any)
-
-            return (
-              <PresenceDiv
-                key={item.id}
-                data-resume-field-row
-                initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{
-                  opacity: 0,
-                  y: reduceMotion ? 0 : -4,
-                  transition: {
-                    duration: reduceMotion ? 0 : DURATION.fast,
-                    ease: EASE.in,
-                  },
-                }}
-                transition={{
-                  duration: reduceMotion ? 0 : DURATION.base,
-                  ease: EASE.out,
-                  layout: reduceMotion ? { duration: 0 } : SPRING.layout,
-                }}
-                layout={reduceMotion ? false : 'position'}
-              >
-                <ResumeFieldExitSnapshot>
-                  {index > 0 && <Separator className='my-6' />}
-
-                  <div className='flex flex-col gap-4'>
-                    <div className='flex items-center justify-between'>
-                      <h3
-                        className={cn(
-                          'text-sm font-medium text-muted-foreground',
-                          hidden && 'opacity-50',
-                        )}
-                      >
-                        {title}
-                        {multiple ? `#${index + 1}` : ''}
-                      </h3>
-                      <div className='flex items-center gap-0.5'>
-                        {multiple && move && (
-                          <>
-                            <Button
-                              type='button'
-                              variant='ghost'
-                              size='icon-sm'
-                              disabled={index === 0}
-                              onClick={() => move(index, index - 1)}
-                              aria-label={`上移${title}#${index + 1}`}
-                            >
-                              <ArrowUp className='size-4' />
-                            </Button>
-                            <Button
-                              type='button'
-                              variant='ghost'
-                              size='icon-sm'
-                              disabled={index === fields.length - 1}
-                              onClick={() => move(index, index + 1)}
-                              aria-label={`下移${title}#${index + 1}`}
-                            >
-                              <ArrowDown className='size-4' />
-                            </Button>
-                          </>
-                        )}
-                        <Button
-                          type='button'
-                          variant='ghost'
-                          size='icon-sm'
-                          onClick={() => {
-                            form.setValue(
-                              `items.${index}.hidden` as any,
-                              !hidden as any,
-                              { shouldDirty: true },
-                            )
-                          }}
-                          aria-label={`${hidden ? '显示' : '隐藏'}${title}${multiple ? `#${index + 1}` : ''}`}
-                        >
-                          {hidden ? (
-                            <EyeOff className='size-4' />
-                          ) : (
-                            <Eye className='size-4' />
-                          )}
-                        </Button>
-                        {multiple && (
-                          <Button
-                            type='button'
-                            variant='ghost'
-                            size='sm'
-                            data-resume-field-remove
-                            aria-label={`删除${title}${multiple ? `#${index + 1}` : ''}`}
-                            onClick={(event) => {
-                              focusBeforeFieldRemoval(event.currentTarget)
-                              remove(index)
-                            }}
-                            className='h-8 text-destructive hover:text-destructive'
-                          >
-                            <Trash2 className='size-4' />
-                            {!isMobile && <span className='ml-1'>删除</span>}
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-
-                    <div
-                      className={cn(
-                        'flex min-w-0 flex-col gap-4',
-                        hidden && 'opacity-50',
-                      )}
-                    >
-                      {renderItem(index, item)}
-                    </div>
-                  </div>
-                </ResumeFieldExitSnapshot>
-              </PresenceDiv>
-            )
-          })}
-        </AnimatePresence>
-
-        <motion.div
-          layout={reduceMotion ? false : 'position'}
-          layoutDependency={fields.length}
-          transition={{
-            layout: reduceMotion ? { duration: 0 } : SPRING.layout,
-          }}
-          className='flex flex-col'
-        >
-          <Button
-            type='button'
-            variant='outline'
-            size={isMobile ? 'sm' : 'default'}
-            onClick={onAddItem}
-            data-resume-field-add
-            aria-label={addLabel}
-            className='w-full @lg/panel:w-auto'
+      {slot ? createPortal(add, slot) : add}
+      {multiple && (
+        <div className='sticky top-0 z-10 flex min-w-0 border-b bg-background pb-2 mb-4 max-md:bg-popover'>
+          <EntryPicker
+            ids={ids}
+            nameFields={nameFields}
+            index={index}
+            move={move}
+            choose={choose}
+            title={title}
+          />
+        </div>
+      )}
+      <form
+        id={formId}
+        onSubmit={(event) => event.preventDefault()}
+        className={cn('flex min-w-0 flex-col gap-4', className)}
+      >
+        {!id && (
+          <span className='text-sm text-muted-foreground'>暂无{title}</span>
+        )}
+        {id && (
+          <motion.div
+            data-resume-field-row
+            ref={rowRef}
+            key={fields[index].id + ':' + index}
+            initial={reduced ? false : { opacity: 0, y: 3 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: reduced ? 0 : DURATION.fast,
+              ease: EASE.out,
+            }}
+            className='flex min-w-0 flex-col gap-4 [&_input:not(:focus)]:text-ellipsis'
           >
-            <Plus className='size-4' />
-            {!isMobile && <span className='ml-2'>{addLabel}</span>}
-          </Button>
-        </motion.div>
+            {renderItem(index, fields[index])}
+            <div className='flex items-center justify-between border-t pt-3 text-muted-foreground'>
+              <Button
+                type='button'
+                variant='ghost'
+                size='sm'
+                aria-label={(hidden ? '显示' : '隐藏') + title}
+                title={hidden ? '显示' : '隐藏'}
+                onClick={() =>
+                  form.setValue(hiddenPath as any, !hidden as any, {
+                    shouldDirty: true,
+                  })
+                }
+              >
+                {hidden ? <Eye /> : <EyeOff />}
+                {hidden ? '在简历中显示' : '从简历中隐藏'}
+              </Button>
+              {multiple && (
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      size='sm'
+                      data-resume-field-remove
+                      aria-label={'删除' + title + '#' + (index + 1)}
+                      title='删除'
+                      className='hover:text-destructive'
+                    >
+                      <Trash2 />
+                      删除此条
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>删除这条{title}？</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        删除后，这条记录的内容将从简历中移除。
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>取消</AlertDialogCancel>
+                      <AlertDialogAction
+                        variant='destructive'
+                        onClick={() => {
+                          const next = ids[index + 1] ?? ids[index - 1]
+
+                          focusNewRef.current = next
+                          choose(next)
+                          remove(index)
+                        }}
+                      >
+                        删除
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              )}
+            </div>
+          </motion.div>
+        )}
       </form>
     </Form>
   )

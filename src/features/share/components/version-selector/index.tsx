@@ -41,7 +41,7 @@ interface VersionSelectorProps {
   source?: ShareVersionSource
   freezeCurrent?: boolean
   currentDisabled?: boolean
-  historyDisabled?: boolean
+  id?: string
   disabled?: boolean
   onChange: (
     value: ShareVersionSelection,
@@ -82,7 +82,7 @@ export default function VersionSelector({
   disabled,
   currentDisabled,
   freezeCurrent,
-  historyDisabled,
+  id,
   onChange,
 }: VersionSelectorProps) {
   const reduceMotion = useReducedMotion()
@@ -90,7 +90,7 @@ export default function VersionSelector({
   const popoverOpen = open && !disabled
 
   const [picked, setPicked] = useState<ResumeHistoryShareOption>()
-  const readable = Boolean(resumeId && !historyDisabled)
+  const readable = Boolean(resumeId)
 
   const result = useOptionPage(
     versionOptionPages,
@@ -143,6 +143,7 @@ export default function VersionSelector({
         <Button
           type='button'
           variant='outline'
+          id={id}
           role='combobox'
           aria-expanded={popoverOpen}
           aria-label={`分享版本：${selectedLabel}`}
@@ -221,7 +222,7 @@ export default function VersionSelector({
             onCompositionEnd={() => result.setComposing(false)}
           />
           <CommandList className='max-h-[min(18rem,calc(var(--radix-popover-content-available-height)-5rem))] overscroll-contain'>
-            <CommandGroup heading='发布内容'>
+            <CommandGroup>
               {showCurrent && (
                 <CommandItem
                   value={`${currentLabel} current`}
@@ -232,14 +233,9 @@ export default function VersionSelector({
                   }}
                 >
                   <Clock3 className='size-4' />
-                  <div className='min-w-0 flex-1'>
-                    <p className='truncate'>{currentLabel}</p>
-                    <p className='truncate text-xs text-muted-foreground'>
-                      {freezeCurrent
-                        ? '生成链接时固定，后续保存不会改变'
-                        : '保存后自动同步到分享链接'}
-                    </p>
-                  </div>
+                  <span className='min-w-0 flex-1 truncate'>
+                    {currentLabel}
+                  </span>
                   <Check
                     className={cn(
                       'size-4',
@@ -279,7 +275,6 @@ export default function VersionSelector({
                   return (
                     <CommandItem
                       key={version.id}
-                      disabled={historyDisabled}
                       value={`V${version.version_no} ${label} ${version.version_name ?? ''} ${version.milestone_name ?? ''}`}
                       onSelect={() => {
                         setPicked(version)

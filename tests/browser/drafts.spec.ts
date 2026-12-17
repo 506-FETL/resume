@@ -90,7 +90,10 @@ test('下载的备份能恢复为另一份本地简历，错误文件不写库',
   await button('创建简历').click()
   await dialog.getByRole('button', { name: /导入旧简历/ }).click()
 
-  const input = dialog.locator('input[aria-label=选择本地备份]')
+  const input = dialog.locator('input[type=file]')
+
+  await expect(input).toHaveCount(1)
+  await expect(input).toHaveAttribute('accept', '.pdf,.docx,.json')
 
   await input.setInputFiles({
     name: 'bad.json',
@@ -100,8 +103,14 @@ test('下载的备份能恢复为另一份本地简历，错误文件不写库',
 
   await expect(dialog.getByText(/备份格式不正确/)).toBeVisible()
 
-  await input.setInputFiles({
-    name: 'resume.json',
+  const chooser = page.waitForEvent('filechooser')
+
+  await dialog.getByRole('button', { name: '选择文件' }).click()
+
+  await (
+    await chooser
+  ).setFiles({
+    name: 'resume.JSON',
     mimeType: 'application/json',
     buffer: bytes,
   })

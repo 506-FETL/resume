@@ -43,52 +43,46 @@ export default function ReadingView({
   }
 
   return (
-    <div className='flex min-h-0 min-w-0 flex-1 flex-col gap-4'>
-      <div className='shrink-0'>
-        <Button
-          ref={backRef}
-          variant='ghost'
-          size='sm'
-          onClick={returnToLibrary}
-        >
-          <ArrowLeft />
-          返回资料库
-        </Button>
-      </div>
-      <div
-        data-experience-reading-scroll
-        className='min-h-0 flex-1 overflow-y-auto px-1'
+    <article className='relative flex min-h-0 min-w-0 flex-1 flex-col'>
+      <Button
+        ref={backRef}
+        className='absolute left-0 top-1 z-10'
+        variant='ghost'
+        size='icon'
+        aria-label='返回资料库'
+        title='返回资料库'
+        onClick={returnToLibrary}
       >
-        <article className='mx-auto w-full max-w-[65ch] pb-6 has-[[data-file-page-preview]]:max-w-5xl'>
-          <AnimatePresence mode='wait' initial={false}>
-            {sourceId && (
-              <PresenceDiv
-                key={`${sourceId}:${blockId ?? ''}`}
-                initial={{ opacity: 0, y: reduced ? 0 : 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{
-                  opacity: 0,
-                  transition: {
-                    ...CONTENT_SWITCH.exit,
-                    duration: reduced ? 0 : CONTENT_SWITCH.exit.duration,
-                  },
-                }}
-                transition={{
-                  ...CONTENT_SWITCH.enter,
-                  duration: reduced ? 0 : CONTENT_SWITCH.enter.duration,
-                }}
-              >
-                <SourceDetail
-                  sourceId={sourceId}
-                  versionId={versionId}
-                  blockId={blockId}
-                  listSource={source}
-                />
-              </PresenceDiv>
-            )}
-          </AnimatePresence>
-        </article>
-      </div>
-    </div>
+        <ArrowLeft />
+      </Button>
+      <AnimatePresence mode='wait' initial={false}>
+        {sourceId && (
+          <PresenceDiv
+            className='flex min-h-0 flex-1 flex-col gap-3 sm:gap-4'
+            key={`${sourceId}:${blockId ?? ''}`}
+            initial={{ opacity: 0, y: reduced ? 0 : 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{
+              opacity: 0,
+              transition: {
+                ...CONTENT_SWITCH.exit,
+                duration: reduced ? 0 : CONTENT_SWITCH.exit.duration,
+              },
+            }}
+            transition={{
+              ...CONTENT_SWITCH.enter,
+              duration: reduced ? 0 : CONTENT_SWITCH.enter.duration,
+            }}
+          >
+            <SourceDetail
+              sourceId={sourceId}
+              versionId={versionId}
+              blockId={blockId}
+              listSource={source}
+            />
+          </PresenceDiv>
+        )}
+      </AnimatePresence>
+    </article>
   )
 }

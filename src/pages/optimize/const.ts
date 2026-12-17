@@ -1,24 +1,14 @@
 import type {
   AnalysisState,
-  AnalysisStatus,
   Severity,
   SeverityConfigVariant,
-  StepConfig,
   SuggestionKind,
 } from './types'
 import type { SkillItem } from '@/lib/schema'
-import {
-  AlertCircle,
-  AlertTriangle,
-  Brain,
-  Calendar,
-  CloudUpload,
-  Database,
-  FileText,
-  Info,
-  Sparkles,
-  Tag,
-} from 'lucide-react'
+import { AlertCircle, AlertTriangle, Info } from 'lucide-react'
+
+// 对应 llm-proxy/pricing.ts 中 ATS 评估的固定费用。
+export const ANALYSIS_COST = 3
 
 export const SCORE_LABELS = {
   job_match: '岗位定位与相关性',
@@ -196,17 +186,6 @@ export const PRESET_CERTIFICATES = [
   '教师资格证',
 ]
 
-// 渲染器
-export const KIND_LABEL_MAP: Record<
-  SuggestionKind,
-  { label: string; icon: typeof Tag }
-> = {
-  replace_text: { label: '文本替换', icon: Tag },
-  replace_value: { label: '值替换', icon: Tag },
-  fill_field: { label: '字段填充', icon: Tag },
-  normalize_date: { label: '日期格式化', icon: Calendar },
-}
-
 // 预览渲染器映射
 export const PREVIEW_RENDERER_MAP: Record<string, (value: any) => string> = {
   skill_list: (value: SkillItem[]) =>
@@ -231,66 +210,6 @@ export const PREVIEW_RENDERER_MAP: Record<string, (value: any) => string> = {
 
     return str.slice(0, 100) + (str.length > 100 ? '...' : '')
   },
-}
-
-// 步骤配置
-export const ANALYSIS_STEPS_CONFIG: StepConfig[] = [
-  {
-    id: 'upload',
-    icon: CloudUpload,
-    label: '同步简历',
-    activeStatus: 'uploading',
-    showCondition: (_, resumeType) => resumeType === 'offline',
-  },
-  {
-    id: 'fetch',
-    icon: Database,
-    label: '读取简历',
-    activeStatus: 'fetching',
-  },
-  {
-    id: 'send',
-    icon: CloudUpload,
-    label: '提交检测',
-    activeStatus: 'sending',
-  },
-  {
-    id: 'thinking',
-    icon: Brain,
-    label: '分析简历',
-    activeStatus: 'thinking',
-  },
-  {
-    id: 'result',
-    icon: FileText,
-    label: '生成报告',
-    activeStatus: ['generating', 'received'],
-  },
-  {
-    id: 'save',
-    icon: Database,
-    label: '保存报告',
-    activeStatus: 'saving',
-  },
-  {
-    id: 'display',
-    icon: Sparkles,
-    label: '查看结果',
-    activeStatus: 'complete',
-  },
-]
-
-// 状态顺序映射，用于判断步骤是否已完成
-export const ANALYSIS_STATUS_ORDER: Record<AnalysisStatus, number> = {
-  idle: 0,
-  uploading: 1,
-  fetching: 2,
-  sending: 3,
-  thinking: 4,
-  generating: 5,
-  received: 6,
-  saving: 7,
-  complete: 8,
 }
 
 // 初始状态

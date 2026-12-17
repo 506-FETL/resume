@@ -1,6 +1,6 @@
 import { GeneratorFooter } from './footer'
 import { bindJobResume, useJobContextStore } from '@/lib/job-context'
-import type { RecentJd } from '../steps/step-input'
+import type { RecentJd, StepInputProps } from '../steps/step-input'
 import { AlertCircle } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
@@ -31,6 +31,7 @@ export interface JdVariantDialogProps {
   open: boolean
   returnFocusTo?: HTMLElement | null
   onOpenChange: (next: boolean) => void
+  sourceResume?: StepInputProps['sourceResume']
   parentResumeId: string
   onOpenResume: (draftId: string) => void
   recentJds: RecentJd[]
@@ -47,6 +48,7 @@ export function JdVariantDialog({
   returnFocusTo,
   onOpenChange,
   parentResumeId,
+  sourceResume,
   onOpenResume,
   recentJds,
   jobId,
@@ -190,11 +192,13 @@ export function JdVariantDialog({
       returnFocusTo={returnFocusTo}
       open={open}
       onOpenChange={handleOpenChange}
-      contentClassName='h-[min(88dvh,48rem)] max-h-[calc(100dvh-2rem)] sm:max-w-[min(60rem,calc(100vw-3rem))] data-[swipe-axis=y]:[--drawer-content-height:90dvh] data-[swipe-axis=y]:[--drawer-content-max-height:90dvh]'
+      contentClassName='h-[min(86dvh,36rem)] max-h-[calc(100dvh-2rem)] sm:max-w-[min(42rem,calc(100vw-3rem))] data-[swipe-axis=y]:[--drawer-content-height:86dvh] data-[swipe-axis=y]:[--drawer-content-max-height:90dvh]'
     >
       <ResponsiveDialogContent className='min-h-0 overflow-hidden'>
-        <ResponsiveDialogHeader className='shrink-0 gap-4 border-b px-5 py-4 text-left sm:px-7 sm:py-5'>
-          <ResponsiveDialogTitle>岗位定制</ResponsiveDialogTitle>
+        <ResponsiveDialogHeader className='shrink-0 gap-4 border-b px-5 py-4 text-left sm:px-6 sm:py-5'>
+          <ResponsiveDialogTitle className='text-base font-semibold sm:text-lg'>
+            岗位定制
+          </ResponsiveDialogTitle>
           <ResponsiveDialogDescription className='sr-only'>
             根据职位描述调整简历表述，并另存一份岗位版本。
           </ResponsiveDialogDescription>
@@ -202,7 +206,7 @@ export function JdVariantDialog({
         </ResponsiveDialogHeader>
 
         <ScrollArea className='min-h-0 flex-1 overflow-hidden [&_[data-slot=scroll-area-viewport]]:overscroll-contain'>
-          <div className='px-5 py-5 sm:px-7 sm:py-6'>
+          <div className='px-5 py-5 sm:px-6 sm:py-5'>
             <AnimatePresence mode='wait' initial={false}>
               <motion.div
                 key={
@@ -258,6 +262,7 @@ export function JdVariantDialog({
                   !initialJdLoading &&
                   !initialJdError && (
                     <StepInput
+                      sourceResume={sourceResume}
                       value={jd}
                       onChange={setJd}
                       recentJds={recentJds}
@@ -310,14 +315,14 @@ export function JdVariantDialog({
 
         <ResponsiveDialogFooter
           aria-busy={discarding}
-          className='shrink-0 gap-3 border-t bg-background px-5 py-4 sm:px-7'
+          className='shrink-0 gap-3 border-t bg-background px-4 py-4 sm:px-6'
         >
-          <div className='flex w-full flex-wrap items-center justify-between gap-3'>
+          <div className='flex w-full flex-wrap items-center justify-between gap-2'>
             <p className='text-xs text-muted-foreground'>
               {discarding
                 ? '正在丢弃草稿，请稍候…'
                 : state.phase === 'idle'
-                  ? '生成后保留原简历'
+                  ? '另存为新简历，原稿不变'
                   : state.phase === 'parsing' || state.phase === 'rewriting'
                     ? '关闭此窗口后会继续生成'
                     : state.phase === 'success'

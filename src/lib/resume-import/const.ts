@@ -8,4 +8,4 @@ export const MAX_DOCX_XML_BYTES = 4 * 1024 * 1024
 
 export const MAX_DOCX_EXPANDED_BYTES = 40 * 1024 * 1024
 
-export const RESUME_FILE_ACCEPT = '.pdf,.docx'
+export const RESUME_FILE_ACCEPT = '.pdf,.docx,.json'

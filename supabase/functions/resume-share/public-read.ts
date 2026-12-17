@@ -327,7 +327,8 @@ export async function readPublicShare({
     documentRevision: version.document_revision,
   })
 
-  const privacyRevision = `${contentRevision}:${authorizedShare.purpose ?? 'legacy'}:${authorizedShare.show_phone}:${authorizedShare.show_email}`
+  const commentPrivacy = `${authorizedShare.show_phone}:${authorizedShare.show_email}`
+  const privacyRevision = `${contentRevision}:${authorizedShare.purpose ?? 'legacy'}:${commentPrivacy}:${authorizedShare.allow_comments}`
   const notModified = knownContentRevision === privacyRevision
   const issuedAt = Math.floor(Date.now() / 1_000)
   const expiresAtSeconds = issuedAt + 15 * 60
@@ -367,6 +368,7 @@ export async function readPublicShare({
     allow_comments: commentsVisible && authorizedShare.allow_comments,
     projection_reference_date: commentScope.projectionReferenceDate,
     comment_scope_id: commentScope.id,
+    comment_privacy: commentPrivacy,
     ...(commentsVisible ? { comment_access_token: commentAccessToken } : {}),
     comment_access_expires_at: new Date(expiresAtSeconds * 1_000).toISOString(),
   } satisfies GetResult)

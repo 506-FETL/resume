@@ -115,7 +115,7 @@ export async function openTools(
   })
 
   await page.goto('/optimize')
-  await expect(page.getByRole('button', { name: /批量应用建议/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /修改建议/ })).toBeVisible()
   await expect.poll(() => reads).toBe(1)
 
   return {

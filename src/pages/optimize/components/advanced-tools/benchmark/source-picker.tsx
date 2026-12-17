@@ -1,7 +1,4 @@
 import type { WritingSample } from '../shared/resume'
-import { ArrowDownToLine } from 'lucide-react'
-import { useState } from 'react'
-import { Button } from '@/components/ui/button'
 import {
   Select,
   SelectContent,
@@ -9,40 +6,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { keywordPattern } from '../shared/matches'
 
-interface SourcePickerProps {
+export function SourcePicker({
+  samples,
+  source,
+  onSelect,
+}: {
   samples: WritingSample[]
-  words: string[]
-  onQuote: (text: string) => void
-}
-
-export function SourcePicker({ samples, words, onQuote }: SourcePickerProps) {
-  const [key, setKey] = useState('')
-  const patterns = words.map(keywordPattern)
-
-  const source =
-    samples.find((item) => item.key === key) ??
-    samples.find((item) =>
-      patterns.some((pattern) => pattern.test(item.text)),
-    ) ??
-    samples[0]
-
-  if (!source) return null
-
+  source: WritingSample
+  onSelect: (key: string) => void
+}) {
   return (
-    <section className='min-w-0 space-y-3'>
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        <h4 className='font-medium'>简历原文</h4>
-        <Button size='sm' variant='ghost' onClick={() => onQuote(source.text)}>
-          <ArrowDownToLine />
-          引用原文
-        </Button>
-      </div>
+    <div className='min-w-0 flex-1'>
       {samples.length === 1 ? (
-        <p className='text-sm font-medium'>{source.label}</p>
+        <p className='text-base font-semibold wrap-anywhere'>{source.label}</p>
       ) : (
-        <Select value={source.key} onValueChange={setKey}>
+        <Select value={source.key} onValueChange={onSelect}>
           <SelectTrigger
             aria-label='选择经历原文'
             className='w-full min-w-0 text-left [&_[data-slot=select-value]]:min-w-0'
@@ -76,9 +55,6 @@ export function SourcePicker({ samples, words, onQuote }: SourcePickerProps) {
           </SelectContent>
         </Select>
       )}
-      <blockquote className='border-l-2 pl-3 leading-7 whitespace-pre-wrap wrap-anywhere text-foreground/85 select-text'>
-        {source.text}
-      </blockquote>
-    </section>
+    </div>
   )
 }

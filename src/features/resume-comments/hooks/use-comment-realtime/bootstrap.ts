@@ -57,7 +57,10 @@ export function createCommentBootstrap(
 
     const persistedReadEventSeq = cacheKey ? readCommentReadCursor(cacheKey) : 0
 
-    const cached = cacheKey ? await readCommentCache(cacheKey) : null
+    const cached =
+      cacheKey && access.kind !== 'share'
+        ? await readCommentCache(cacheKey)
+        : null
 
     if (isStopped()) return
 
@@ -158,7 +161,7 @@ export function createCommentBootstrap(
       detail: { threadCount: response.data.threads.length },
     })
 
-    if (cacheKey) {
+    if (cacheKey && access.kind !== 'share') {
       // eslint-disable-next-line no-void
       void writeCommentCache(
         cacheKey,
@@ -194,7 +197,8 @@ export function createCommentBootstrap(
   }
 
   const hydrateCache = async () => {
-    if (isStopped()) return
+    // 同一版本的不同分享可见范围不同，离线时无法确认最新权限。
+    if (isStopped() || client.getAccessContext().kind === 'share') return
 
     const cacheKey = deriveCommentCacheKey(
       client.getAccessContext(),

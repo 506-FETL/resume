@@ -1,8 +1,4 @@
-import type { SuggestionKind, ValueType } from '@/pages/optimize/types'
-import { ArrowRight, Check, X } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { cn } from '@/lib/utils'
-import { KIND_LABEL_MAP } from '@/pages/optimize/const'
+import type { Suggestion, ValueType } from '@/pages/optimize/types'
 import { detectValueType, isEmptyValue } from '@/pages/optimize/utils'
 import {
   EmptyValue,
@@ -33,98 +29,33 @@ export function SuggestionValueRenderer({
   return <Renderer value={value} variant={variant} />
 }
 
-interface SuggestionCompareCardProps {
-  before: unknown
-  after: unknown
-  valueType: ValueType
-  reason?: string
-  kind?: SuggestionKind
-  fixed?: boolean
-}
-
 export function SuggestionCompareCard({
   before,
   after,
   valueType,
-  reason,
-  kind,
-  fixed,
-}: SuggestionCompareCardProps) {
-  const kindConfig = kind ? KIND_LABEL_MAP[kind] : null
-
+}: Pick<Suggestion, 'before' | 'after' | 'valueType'>) {
   return (
-    <div className='min-w-0 max-w-full space-y-3 border-t border-border/60 pt-4 first:border-t-0 first:pt-0'>
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        {(kindConfig || reason) && (
-          <div className='flex flex-wrap items-center gap-1.5 text-xs'>
-            {kindConfig && (
-              <Badge
-                variant='secondary'
-                className='text-[10px] px-1.5 py-0.5 gap-1 bg-muted'
-              >
-                <kindConfig.icon className='size-2.5' />
-                {kindConfig.label}
-              </Badge>
-            )}
-            {reason && <span className='text-muted-foreground'>{reason}</span>}
-          </div>
-        )}
-
-        {fixed && (
-          <Badge
-            variant='outline'
-            className='bg-background text-primary border-primary/20 gap-1 text-[10px] px-2 h-5'
-          >
-            <Check className='size-2.5' />
-            已修复
-          </Badge>
-        )}
+    <div className='grid min-w-0 gap-2 text-sm leading-6 lg:grid-cols-2'>
+      <div className='min-w-0 space-y-1 rounded-lg bg-muted/60 px-3 py-2.5'>
+        <p className='text-xs font-medium text-muted-foreground'>
+          检测时的原文
+        </p>
+        <SuggestionValueRenderer
+          value={before}
+          valueType={valueType}
+          variant='before'
+        />
       </div>
-
-      <div className='grid min-w-0 gap-3 sm:grid-cols-1 lg:grid-cols-2'>
-        <div
-          className={cn('min-w-0 space-y-1.5', fixed && 'opacity-60 grayscale')}
-        >
-          <div className='text-xs font-medium text-destructive flex items-center gap-1.5'>
-            <span className='size-4 rounded bg-destructive/10 flex items-center justify-center'>
-              <X aria-hidden className='size-2.5' />
-            </span>
-            修改前
-          </div>
-          <div className='bg-destructive/5 border border-destructive/10 rounded-lg p-2.5 min-h-12'>
-            <SuggestionValueRenderer
-              value={before}
-              valueType={valueType}
-              variant='before'
-            />
-          </div>
-        </div>
-
-        <div className='min-w-0 space-y-1.5'>
-          <div className='text-xs font-medium text-green-700 dark:text-green-300 flex items-center gap-1.5'>
-            <span className='size-4 rounded bg-green-500/10 dark:bg-green-500/20 flex items-center justify-center'>
-              <ArrowRight className='size-2.5' />
-            </span>
-            修改后
-          </div>
-          <div
-            className={cn(
-              'rounded-lg p-2.5 min-h-12 transition-colors',
-              fixed
-                ? 'bg-primary/5 border border-primary/20'
-                : 'bg-green-500/5 dark:bg-green-950/20 border border-green-500/10 dark:border-green-500/20',
-            )}
-          >
-            <SuggestionValueRenderer
-              value={after}
-              valueType={valueType}
-              variant='after'
-            />
-          </div>
-        </div>
+      <div className='min-w-0 space-y-1 rounded-lg bg-emerald-500/[0.07] px-3 py-2.5'>
+        <p className='text-xs font-medium text-emerald-800 dark:text-emerald-300'>
+          修改后
+        </p>
+        <SuggestionValueRenderer
+          value={after}
+          valueType={valueType}
+          variant='after'
+        />
       </div>
     </div>
   )
 }
-
-export default SuggestionValueRenderer

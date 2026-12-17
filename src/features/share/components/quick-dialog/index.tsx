@@ -26,21 +26,15 @@ const QuickDialogContent = createDeferredComponent(
   () => import('./content'),
   '分享面板',
   <LoadingRegion label='正在加载分享面板' className='space-y-6'>
-    <div className='space-y-4'>
-      <h3 className='text-sm font-medium'>用途与隐私</h3>
-      <div className='grid grid-cols-2 gap-2'>
-        <Skeleton className='h-16' />
-        <Skeleton className='h-16' />
-      </div>
-      <Skeleton className='h-9 w-full' />
+    <Skeleton className='h-16 w-full' />
+    <Skeleton className='h-16 w-full' />
+    <div className='grid gap-4 sm:grid-cols-2'>
+      <Skeleton className='h-16' />
+      <Skeleton className='h-16' />
     </div>
-    <div className='space-y-4 border-t pt-5'>
-      <h3 className='text-sm font-medium'>链接设置</h3>
-      <div className='grid gap-4 sm:grid-cols-2'>
-        <Skeleton className='h-9' />
-        <Skeleton className='h-9' />
-      </div>
-      <Skeleton className='h-9 w-full' />
+    <div className='space-y-2'>
+      <h3 className='text-sm font-medium'>访问权限</h3>
+      <Skeleton className='h-48 w-full rounded-xl' />
     </div>
     <div className='space-y-3 border-t pt-5'>
       <h3 className='text-sm font-medium'>已有链接</h3>

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import DOMPurify from 'dompurify'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { motion } from 'motion/react'
 import { Button } from '@/components/ui/button'
 import {
@@ -32,12 +31,8 @@ export default function SpreadsheetPreview({
 
   const [sheets, setSheets] = useState<string[]>([])
   const [sheet, setSheet] = useState('')
-  const [page, setPage] = useState(0)
-  const [result, setResult] = useState<SpreadsheetPage | null>(null)
-  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
-  const reduced = useReducedMotion()
 
   useEffect(() => {
     const session = createSpreadsheetSession()
@@ -45,11 +40,8 @@ export default function SpreadsheetPreview({
 
     sessionRef.current = session
     setError(null)
-    setResult(null)
     setSheets([])
     setSheet('')
-    setPage(0)
-    setLoading(true)
 
     session
       .open(blob, name.split('.').pop()!.toLowerCase())
@@ -62,7 +54,6 @@ export default function SpreadsheetPreview({
       .catch((cause: unknown) => {
         if (active) {
           setError(cause instanceof Error ? cause.message : '表格无法读取。')
-          setLoading(false)
         }
       })
 
@@ -72,56 +63,20 @@ export default function SpreadsheetPreview({
     }
   }, [blob, name, attempt])
 
-  useEffect(() => {
-    const session = sessionRef.current
-
-    if (!sheet || !session) return
-
-    let active = true
-
-    setLoading(true)
-
-    session
-      .preview(sheet, page)
-      .then((next) => {
-        if (!active) return
-
-        setResult({
-          ...next,
-          html: DOMPurify.sanitize(next.html, {
-            ALLOWED_TAGS: ['table', 'thead', 'tbody', 'tr', 'td', 'th', 'br'],
-            ALLOWED_ATTR: ['rowspan', 'colspan'],
-          }),
-        })
-
-        setLoading(false)
-      })
-      .catch((cause: unknown) => {
-        if (active) {
-          setError(cause instanceof Error ? cause.message : '表格无法预览。')
-          setLoading(false)
-        }
-      })
-
-    return () => {
-      active = false
-    }
-  }, [sheet, page, attempt])
-
   if (error)
     return (
-      <PreviewError message={error} onRetry={() => setAttempt(attempt + 1)} />
+      <PreviewError
+        message={error}
+        onRetry={() => setAttempt((value) => value + 1)}
+      />
     )
 
   return (
-    <div className='min-w-0 space-y-3' aria-busy={loading}>
-      <div className='flex flex-wrap items-center justify-between gap-2'>
+    <div className='flex h-full min-h-0 flex-col bg-background'>
+      <div className='flex shrink-0 items-center justify-between gap-3 border-b px-3 py-2'>
         <Select
           value={sheet}
-          onValueChange={(value) => {
-            setSheet(value)
-            setPage(0)
-          }}
+          onValueChange={setSheet}
           disabled={!sheets.length}
         >
           <SelectTrigger className='w-52 max-w-full' aria-label='工作表'>
@@ -135,62 +90,128 @@ export default function SpreadsheetPreview({
             ))}
           </SelectContent>
         </Select>
-        {result && (
-          <div className='flex items-center gap-2 text-xs text-muted-foreground'>
-            {loading && <Spinner />}
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              aria-label='上一页表格'
-              disabled={loading || page === 0}
-              onClick={() => setPage(page - 1)}
-            >
-              <ChevronLeft />
-            </Button>
-            <span aria-live='polite'>
-              {result.page + 1} / {result.pages}
-            </span>
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              aria-label='下一页表格'
-              disabled={loading || page + 1 >= result.pages}
-              onClick={() => setPage(page + 1)}
-            >
-              <ChevronRight />
+        <span className='shrink-0 text-xs text-muted-foreground'>
+          公式不重算
+        </span>
+      </div>
+      {sheet && sessionRef.current ? (
+        <SheetRows key={sheet} session={sessionRef.current} sheet={sheet} />
+      ) : (
+        <Skeleton className='h-80 w-full' />
+      )}
+    </div>
+  )
+}
+
+function SheetRows({
+  session,
+  sheet,
+}: {
+  session: ReturnType<typeof createSpreadsheetSession>
+  sheet: string
+}) {
+  const [rows, setRows] = useState<SpreadsheetPage[]>([])
+  const [error, setError] = useState<string>()
+  const areaRef = useRef<HTMLDivElement>(null)
+  const nextRef = useRef<HTMLDivElement>(null)
+  const reduced = useReducedMotion()
+  const more = !rows.length || rows.length < rows[0].pages
+  const page = rows.length
+
+  useEffect(() => {
+    if (!more || error) return
+
+    let active = true
+
+    const load = () =>
+      session
+        .preview(sheet, page)
+        .then((next) => {
+          if (!active) return
+
+          const html = DOMPurify.sanitize(next.html, {
+            ALLOWED_TAGS: ['table', 'thead', 'tbody', 'tr', 'td', 'th', 'br'],
+            ALLOWED_ATTR: ['rowspan', 'colspan'],
+          })
+
+          setRows((previous) => [...previous, { ...next, html }])
+        })
+        .catch((cause) => {
+          if (active)
+            setError(cause instanceof Error ? cause.message : '表格无法预览。')
+        })
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting || !active) return
+
+        observer.disconnect()
+        load()
+      },
+      { root: areaRef.current, rootMargin: '0px 0px 300px' },
+    )
+
+    if (page) observer.observe(nextRef.current!)
+    else load()
+
+    return () => {
+      active = false
+      observer.disconnect()
+    }
+  }, [session, sheet, page, more, error])
+
+  return (
+    <div
+      ref={areaRef}
+      role='region'
+      aria-label={sheet + ' 单元格'}
+      tabIndex={0}
+      className='experience-spreadsheet min-h-0 flex-1 overflow-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+    >
+      {rows.map((row) =>
+        row.html ? (
+          <motion.div
+            key={row.page}
+            initial={{ opacity: reduced ? 1 : 0 }}
+            animate={{ opacity: 1 }}
+            transition={{
+              duration: reduced ? 0 : DURATION.fast,
+              ease: EASE.out,
+            }}
+            aria-label={row.range}
+            // 工作簿在 worker 中转成表格，仅保留白名单内的单元格和合并信息。
+            // eslint-disable-next-line @eslint-react/dom/no-dangerously-set-innerhtml
+            dangerouslySetInnerHTML={{ __html: row.html }}
+          />
+        ) : (
+          <p
+            key={row.page}
+            className='p-8 text-center text-sm text-muted-foreground'
+          >
+            这个工作表没有内容。
+          </p>
+        ),
+      )}
+      <div ref={nextRef} className='sticky left-0'>
+        {error ? (
+          <div
+            role='alert'
+            className='flex items-center justify-center gap-3 p-3 text-sm'
+          >
+            {error}
+            <Button variant='outline' onClick={() => setError(undefined)}>
+              重试
             </Button>
           </div>
+        ) : (
+          more &&
+          (!page ? (
+            <Skeleton className='h-80 w-full' />
+          ) : (
+            <Spinner className='mx-auto my-3' aria-label='正在读取更多行' />
+          ))
         )}
       </div>
-      {!result ? (
-        <Skeleton className='h-80 w-full' />
-      ) : (
-        <motion.div
-          key={`${sheet}:${result.page}`}
-          initial={{ opacity: reduced ? 1 : 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: reduced ? 0 : DURATION.fast, ease: EASE.out }}
-        >
-          {result.html ? (
-            <div
-              role='region'
-              aria-label={`${sheet} 单元格 ${result.range}`}
-              tabIndex={0}
-              className='experience-spreadsheet max-h-[65dvh] overflow-auto rounded-lg border'
-              // 只渲染本组件通过 DOMPurify 白名单过滤的工作表。
-              // eslint-disable-next-line @eslint-react/dom/no-dangerously-set-innerhtml
-              dangerouslySetInnerHTML={{ __html: result.html }}
-            />
-          ) : (
-            <p className='rounded-lg border p-8 text-center text-sm text-muted-foreground'>
-              这个工作表没有内容。
-            </p>
-          )}
-        </motion.div>
-      )}
-      <p className='text-xs text-muted-foreground'>
-        显示已保存的单元格值，公式不会重新计算。
-      </p>
     </div>
   )
 }
