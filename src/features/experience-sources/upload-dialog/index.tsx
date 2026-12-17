@@ -1,13 +1,8 @@
+import { PasteFields } from './paste-fields'
 import type { UploadTab, UploadJob, ExperienceUploadDialogProps } from './types'
 import { UploadJobList } from './upload-job-list'
 import { Button } from '@/components/ui/button'
-import {
-  FileUpload,
-  FileUploadDropzone,
-  FileUploadTrigger,
-} from '@/components/ui/file-upload'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { UploadPanel } from './upload-panel'
 import {
   ResponsiveDialog,
   ResponsiveDialogDescription,
@@ -17,16 +12,13 @@ import {
 } from '@/components/ui/responsive-dialog'
 import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Textarea } from '@/components/ui/textarea'
-import { EXPERIENCE_MAX_BYTES } from '@/lib/experience-sources/const'
-
 import type { ExperienceSourceReference } from '@/lib/experience-sources/types'
 import { ExperienceSourceError } from '@/lib/experience-sources/types'
 import { persistExperienceUpload } from '@/lib/experience-sources/upload'
 import { useExperienceSourcesStore } from '@/store/experience-sources'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { cn } from '@/lib/utils'
-import { Upload } from 'lucide-react'
+import { ClipboardPaste, Upload } from 'lucide-react'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { experienceError } from '../utils'
 
@@ -58,7 +50,7 @@ function UploadDialogContent({
   const [fileError, setFileError] = useState<string | null>(null)
 
   const panelClass = cn(
-    'col-start-1 row-start-1 min-w-0 data-[state=inactive]:invisible data-[state=inactive]:opacity-0',
+    'col-start-1 row-start-1 min-w-0 min-h-0 overflow-y-auto overscroll-contain px-5 py-5 md:px-6 data-[state=inactive]:invisible data-[state=inactive]:opacity-0',
     !reduced &&
       'transition-opacity duration-(--ui-motion-fast) ease-(--ui-motion-enter-ease)',
   )
@@ -70,7 +62,7 @@ function UploadDialogContent({
 
   const pendingPaste = jobs.find(
     (job) =>
-      !job.file &&
+      job.tab === 'paste' &&
       job.sourceId === sourceId &&
       job.name === (title.trim().slice(0, 160) || defaultTitle) &&
       job.text === text &&
@@ -78,7 +70,7 @@ function UploadDialogContent({
   )
 
   const unresolvedPaste = jobs.some(
-    (job) => !job.file && job.status === 'unknown',
+    (job) => job.tab === 'paste' && job.status === 'unknown',
   )
 
   const canSave =
@@ -101,7 +93,11 @@ function UploadDialogContent({
   )
 
   useLayoutEffect(() => {
-    if (open) setTab(initialTab)
+    if (!open) return
+
+    setTab(initialTab)
+    setFileError(null)
+    setJobs((previous) => previous.filter((job) => job.status !== 'ready'))
   }, [open, initialTab])
 
   async function run(job: UploadJob) {
@@ -197,6 +193,7 @@ function UploadDialogContent({
     const added = files.map(
       (file): UploadJob => ({
         operationId: crypto.randomUUID(),
+        tab: 'files',
         sourceId,
         name: file.name.slice(0, 160),
         archiveName: sourceName,
@@ -206,7 +203,6 @@ function UploadDialogContent({
       }),
     )
 
-    setFileError(null)
     setJobs((current) => [...current, ...added])
   }
 
@@ -218,6 +214,7 @@ function UploadDialogContent({
 
     if (tab === 'paste') {
       const job: UploadJob = pendingPaste ?? {
+        tab: 'paste',
         operationId: crypto.randomUUID(),
         sourceId,
         name: title.trim().slice(0, 160) || defaultTitle,
@@ -268,15 +265,17 @@ function UploadDialogContent({
     }
   }
 
+  const files = jobs.filter((job) => job.tab === 'files')
+
   return (
     <ResponsiveDialog
       returnFocusTo={returnFocusTo}
       open={open}
       onOpenChange={onOpenChange}
-      contentClassName='gap-0 max-h-[85dvh] sm:max-w-lg [--drawer-content-height:auto]! [--drawer-content-max-height:85dvh]!'
+      contentClassName='gap-0 max-h-[85dvh] sm:max-w-[35rem] [--drawer-content-height:auto]! [--drawer-content-max-height:85dvh]!'
     >
-      <ResponsiveDialogHeader className='shrink-0 px-5 pt-4 pb-3 md:pr-12 md:pt-5'>
-        <ResponsiveDialogTitle>
+      <ResponsiveDialogHeader className='shrink-0 px-5 pt-4 pb-2 md:px-6 md:pr-12 md:pt-5'>
+        <ResponsiveDialogTitle className='text-base font-semibold'>
           {sourceId ? '上传新版本' : '添加职业档案'}
         </ResponsiveDialogTitle>
         <ResponsiveDialogDescription className='sr-only'>
@@ -285,112 +284,104 @@ function UploadDialogContent({
       </ResponsiveDialogHeader>
       <div
         ref={open ? focusEntryTab : undefined}
-        className='min-h-0 overflow-y-auto overscroll-contain px-5 pb-4'
+        className='flex min-h-0 flex-col'
       >
         <Tabs
-          className='gap-3'
+          className='min-h-0 gap-0'
           value={tab}
           onValueChange={(value) => setTab(value as UploadTab)}
         >
-          <TabsList>
-            <TabsTrigger value='files' disabled={saving}>
+          <TabsList
+            variant='line'
+            className='w-full shrink-0 justify-start gap-5 border-b px-5 md:px-6 group-data-[orientation=horizontal]/tabs:h-11'
+          >
+            <TabsTrigger
+              className='flex-none px-1'
+              value='files'
+              disabled={saving}
+            >
+              <Upload />
               上传文件
             </TabsTrigger>
-            <TabsTrigger value='paste' disabled={saving}>
+            <TabsTrigger
+              className='flex-none px-1'
+              value='paste'
+              disabled={saving}
+            >
+              <ClipboardPaste />
               粘贴文字
             </TabsTrigger>
           </TabsList>
-          <div className='grid'>
+          <div className='grid min-h-0 h-[17.5rem] overflow-hidden'>
             <TabsContent
               value='files'
               forceMount
               inert={tab !== 'files'}
-              className={cn(panelClass, 'flex flex-col')}
+              className={panelClass}
             >
-              <FileUpload
-                className='flex-1'
-                disabled={saving}
-                value={jobs.flatMap((job) => (job.file ? [job.file] : []))}
-                label='选择职业档案文件'
-                maxSize={EXPERIENCE_MAX_BYTES}
-                multiple={!sourceId}
-                maxFiles={sourceId ? 1 : undefined}
-                onAccept={addFiles}
-                onFileReject={(file) =>
-                  setFileError(
-                    `${file.name}：${file.size > EXPERIENCE_MAX_BYTES ? '文件超过 10 MB。' : '更新版本时请一次选择一份文件。'}`,
-                  )
-                }
-              >
-                <FileUploadDropzone className='grid flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-3 rounded-lg border p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto]'>
-                  <Upload
-                    className='hidden size-5 text-muted-foreground sm:block'
-                    aria-hidden
-                  />
-                  <div className='min-w-0 space-y-1'>
-                    <p className='text-sm font-medium'>
-                      <span className='hidden md:inline'>将文件拖到这里</span>
-                      <span className='md:hidden'>从设备添加文件</span>
-                    </p>
-                    <p className='text-xs text-muted-foreground'>
-                      {sourceId
-                        ? '每次一份，最大 10 MB'
-                        : '可多选，每份限 10 MB'}
-                    </p>
-                  </div>
-                  <FileUploadTrigger asChild>
-                    <Button variant='outline'>选择文件</Button>
-                  </FileUploadTrigger>
-                </FileUploadDropzone>
-              </FileUpload>
               {fileError && (
-                <p role='alert' className='mt-2 text-sm text-destructive'>
+                <p
+                  role='alert'
+                  className='mb-2 wrap-anywhere text-sm text-destructive'
+                >
                   {fileError}
                 </p>
               )}
+              <UploadPanel
+                jobs={files}
+                single={!!sourceId}
+                saving={saving}
+                onAccept={addFiles}
+                onError={setFileError}
+              />
+              <UploadJobList jobs={files} saving={saving} setJobs={setJobs} />
             </TabsContent>
             <TabsContent
               value='paste'
               forceMount
               inert={tab !== 'paste'}
-              className={cn(panelClass, 'space-y-2.5')}
+              className={cn(panelClass, 'space-y-4')}
             >
-              <div className='space-y-2'>
-                <Label htmlFor='experience-title'>资料名称（选填）</Label>
-                <Input
-                  id='experience-title'
-                  disabled={saving || unresolvedPaste}
-                  value={title}
-                  maxLength={160}
-                  onChange={(event) => setTitle(event.target.value)}
-                  placeholder='例如：项目复盘'
-                />
-              </div>
-              <div className='space-y-2'>
-                <Label htmlFor='experience-text'>资料内容</Label>
-                <Textarea
-                  id='experience-text'
-                  className='h-20 min-h-20 resize-none field-sizing-fixed'
-                  disabled={saving || unresolvedPaste}
-                  value={text}
-                  maxLength={60000}
-                  onChange={(event) => setText(event.target.value)}
-                  placeholder='粘贴职业背景、工作经历、项目记录等内容'
-                />
-              </div>
+              <UploadJobList
+                jobs={jobs.filter((job) => job.tab === 'paste')}
+                saving={saving}
+                setJobs={setJobs}
+              />
+              <PasteFields
+                title={title}
+                text={text}
+                setTitle={setTitle}
+                setText={setText}
+                disabled={saving || unresolvedPaste}
+              />
             </TabsContent>
           </div>
         </Tabs>
-        <UploadJobList jobs={jobs} saving={saving} setJobs={setJobs} />
       </div>
-      <ResponsiveDialogFooter className='px-5 py-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))]'>
-        <Button disabled={saving || !canSave} onClick={save}>
+      <ResponsiveDialogFooter className='shrink-0 flex-row items-center justify-end gap-2 px-5 py-4 md:px-6 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))]'>
+        {tab === 'files' && files.length > 0 && (
+          <span className='mr-auto text-sm text-muted-foreground tabular-nums'>
+            共 {files.length} 份
+          </span>
+        )}
+        <Button
+          variant='outline'
+          disabled={saving}
+          onClick={() => onOpenChange(false)}
+        >
+          取消
+        </Button>
+        <Button
+          className='min-w-20'
+          disabled={saving || !canSave}
+          onClick={save}
+        >
           {saving && <Spinner />}
           {saving
             ? '正在保存'
-            : pendingPaste?.status === 'unknown' ||
+            : (tab === 'paste' && pendingPaste?.status === 'unknown') ||
                 (tab === 'files' &&
-                  jobs.some((job) => job.status === 'unknown'))
+                  files.some((job) => job.status === 'unknown'))
               ? '核对并重试保存'
               : '保存'}
         </Button>

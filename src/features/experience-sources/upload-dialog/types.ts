@@ -6,6 +6,7 @@ import type {
 export type UploadTab = 'files' | 'paste'
 
 export type UploadJob = {
+  tab: UploadTab
   operationId: string
   sourceId?: string
   name: string

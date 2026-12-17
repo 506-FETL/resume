@@ -1,13 +1,24 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { renderAsync } from 'docx-preview'
-import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { PreviewError } from './preview-error'
+import { ContinuousReader } from './continuous-reader'
 
-const FRAME_DOCUMENT = `<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; font-src data: blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><style>body{margin:0} .docx-wrapper{padding:16px!important;background:transparent!important;display:block!important} .docx-wrapper>section.docx{margin:0 auto!important;box-shadow:none!important} section.docx[hidden]{display:none!important}</style></head><body></body></html>`
+const FRAME_DOCUMENT = `<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; font-src data: blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<style>
+  html, body { margin:0; overflow:hidden }
+  .docx-wrapper { padding:1px!important; background:transparent!important; display:flex!important; flex-direction:column; align-items:center; gap:16px }
+  .docx-wrapper>section.docx { margin:0!important; flex:none; box-shadow:0 0 0 1px #0002,0 1px 3px #0001!important }
+</style></head><body></body></html>`
+
+interface DocumentLayout {
+  frame: HTMLIFrameElement
+  pages: HTMLElement[]
+  naturalWidth: number
+}
 
 export default function DocxPreview({
   blob,
@@ -17,29 +28,20 @@ export default function DocxPreview({
   name: string
 }) {
   const [frame, setFrame] = useState<HTMLIFrameElement | null>(null)
-  const [loaded, setLoaded] = useState(false)
-  const [pages, setPages] = useState<HTMLElement[]>([])
-  const [page, setPage] = useState(0)
-  const [zoom, setZoom] = useState<number | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [attempt, setAttempt] = useState(0)
-  const containerRef = useRef<HTMLDivElement>(null)
-  const reduced = useReducedMotion()
+  const [layout, setLayout] = useState<DocumentLayout>()
+  const [error, setError] = useState(false)
 
   useEffect(() => {
     const doc = frame?.contentDocument
 
-    if (!doc) return
+    if (!frame || !doc) return
 
     let active = true
     const content = doc.createElement('div')
     const styles = doc.createElement('div')
 
     doc.body.replaceChildren(styles, content)
-    setLoaded(false)
-    setError(null)
-    setPages([])
-    setPage(0)
+    setLayout(undefined)
 
     renderAsync(blob, content, styles, {
       useBase64URL: true,
@@ -49,151 +51,120 @@ export default function DocxPreview({
       .then(() => {
         if (!active) return
 
-        const next = Array.from(
+        const pages = Array.from(
           content.querySelectorAll<HTMLElement>('section.docx'),
         )
 
-        if (!next.length) throw new Error('DOCX 中没有可预览的页面。')
+        if (!pages.length) throw new Error()
 
-        // 文档链接保留文字，隔离预览中不导航到外部页面。
         content
           .querySelectorAll('a')
           .forEach((link) => link.removeAttribute('href'))
 
-        setPages(next)
-        setLoaded(true)
+        const naturalWidth = pages.reduce(
+          (width, item) => Math.max(width, item.getBoundingClientRect().width),
+          0,
+        )
+
+        setLayout({ frame, pages, naturalWidth: naturalWidth || 816 })
       })
       .catch(() => {
-        if (active) setError('DOCX 预览失败，请重试或下载原件查看。')
+        if (active) setError(true)
       })
 
     return () => {
       active = false
     }
-  }, [blob, frame, attempt])
+  }, [blob, frame])
 
-  useEffect(() => {
-    const container = containerRef.current
-    const current = pages[page]
+  if (error)
+    return (
+      <PreviewError
+        message='DOCX 预览失败，请重试或下载原件查看。'
+        onRetry={() => {
+          setFrame(null)
+          setError(false)
+        }}
+      />
+    )
 
-    if (!frame || !container || !current) return
+  return (
+    <ContinuousReader
+      count={layout?.pages.length ?? 0}
+      sections={layout?.pages}
+      naturalWidth={layout?.naturalWidth}
+    >
+      {(width) => (
+        <DocxStack
+          width={width}
+          layout={layout}
+          name={name}
+          onFrame={setFrame}
+        />
+      )}
+    </ContinuousReader>
+  )
+}
 
-    pages.forEach((item, index) => {
-      item.hidden = index !== page
-    })
+function DocxStack({
+  width,
+  layout,
+  name,
+  onFrame,
+}: {
+  width: number
+  layout?: DocumentLayout
+  name: string
+  onFrame: (frame: HTMLIFrameElement) => void
+}) {
+  const reduced = useReducedMotion()
+
+  useLayoutEffect(() => {
+    if (!layout || !width) return
+
+    const { frame, pages, naturalWidth } = layout
+    const body = frame.contentDocument?.body
+
+    if (!body) return
+
+    const zoom = String((width - 2) / naturalWidth)
+
+    for (const page of pages) page.style.zoom = zoom
 
     const resize = () => {
-      current.style.zoom = '1'
-
-      const width = current.getBoundingClientRect().width
-      const scale = zoom ?? Math.min(1, (container.clientWidth - 32) / width)
-
-      current.style.zoom = String(scale)
-      frame.style.height = `${Math.ceil(current.getBoundingClientRect().height + 32)}px`
+      frame.style.height = Math.ceil(body.getBoundingClientRect().height) + 'px'
     }
+
+    resize()
 
     const observer = new ResizeObserver(resize)
 
-    observer.observe(container)
-    observer.observe(current)
-    resize()
+    observer.observe(body)
 
     return () => observer.disconnect()
-  }, [frame, pages, page, zoom])
-
-  useEffect(() => {
-    const current = pages[page]
-
-    if (!current) return
-
-    const animation = current.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: reduced ? 0 : DURATION.fast * 1000,
-      easing: `cubic-bezier(${EASE.out.join(',')})`,
-    })
-
-    return () => animation.cancel()
-  }, [pages, page, reduced])
+  }, [layout, width])
 
   return (
-    <div ref={containerRef} className='min-w-0 space-y-3'>
-      <div className='flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground'>
-        <span>DOCX 原件预览</span>
-        {loaded && (
-          <div className='flex items-center gap-2'>
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              aria-label='上一页文档'
-              disabled={page === 0}
-              onClick={() => setPage(page - 1)}
-            >
-              <ChevronLeft />
-            </Button>
-            <span aria-live='polite'>
-              {page + 1} / {pages.length}
-            </span>
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              aria-label='下一页文档'
-              disabled={page === pages.length - 1}
-              onClick={() => setPage(page + 1)}
-            >
-              <ChevronRight />
-            </Button>
-          </div>
-        )}
-      </div>
-      {loaded && (
-        <div className='flex items-center gap-1'>
-          <Button
-            variant='ghost'
-            size='icon-sm'
-            aria-label='缩小文档'
-            disabled={zoom === null}
-            onClick={() => setZoom(zoom! <= 1 ? null : zoom! - 0.5)}
-          >
-            <ZoomOut />
-          </Button>
-          <Button variant='ghost' size='sm' onClick={() => setZoom(null)}>
-            {zoom === null ? '适应宽度' : `${zoom * 100}%`}
-          </Button>
-          <Button
-            variant='ghost'
-            size='icon-sm'
-            aria-label='放大文档'
-            disabled={zoom !== null && zoom >= 2}
-            onClick={() => setZoom(zoom === null ? 1 : zoom + 0.5)}
-          >
-            <ZoomIn />
-          </Button>
-        </div>
-      )}
-      {error && (
-        <PreviewError message={error} onRetry={() => setAttempt(attempt + 1)} />
-      )}
-      {!loaded && !error && (
+    <>
+      {!layout && (
         <Skeleton
           className='aspect-[210/297] w-full'
           aria-label='正在排版 DOCX'
         />
       )}
       <iframe
-        title={`${name} 原件预览`}
+        title={name + ' 原件预览'}
         sandbox='allow-same-origin'
         srcDoc={FRAME_DOCUMENT}
-        onLoad={(event) => setFrame(event.currentTarget)}
-        className='w-full rounded-lg border bg-white'
+        onLoad={(event) => onFrame(event.currentTarget)}
+        className='block h-0 w-full border-0'
         style={{
-          display: error ? 'none' : 'block',
-          height: loaded ? undefined : 0,
-          visibility: loaded ? 'visible' : 'hidden',
-          opacity: loaded ? 1 : 0,
+          opacity: layout ? 1 : 0,
           transition: reduced
             ? 'none'
             : `opacity ${DURATION.base}s cubic-bezier(${EASE.out.join(',')})`,
         }}
       />
-    </div>
+    </>
   )
 }

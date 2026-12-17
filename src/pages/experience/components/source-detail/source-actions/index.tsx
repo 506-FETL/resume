@@ -126,10 +126,12 @@ export function SourceActions({
 
   return (
     <>
-      <div className='flex flex-wrap items-center gap-2'>
+      <div className='flex shrink-0 items-center gap-0.5 @min-[620px]/workspace:gap-2'>
         {versionReady &&
           (detail.version.fileName || detail.version.blockCount > 0) && (
             <Button
+              title='用于 AI 助手'
+              className='@max-[620px]/workspace:size-9'
               disabled={source.status !== 'ready'}
               onClick={() => {
                 navigate('/assistant', {
@@ -138,17 +140,21 @@ export function SourceActions({
               }}
             >
               <Sparkles />
-              用于 AI 助手
+              <span className='@max-[620px]/workspace:sr-only'>
+                用于 AI 助手
+              </span>
             </Button>
           )}
         {versionReady && detail.version.fileName && (
           <Button
             variant='outline'
+            title='下载原件'
+            className='@max-[620px]/workspace:size-9 @max-[620px]/workspace:border-transparent @max-[620px]/workspace:shadow-none'
             disabled={busy}
             onClick={() => perform(download)}
           >
-            <Download />
-            下载原件
+            {busy && !renameOpen && !deleteOpen ? <Spinner /> : <Download />}
+            <span className='@max-[620px]/workspace:sr-only'>下载原件</span>
           </Button>
         )}
         {versionReady && !detail.version.fileName && (
@@ -228,10 +234,12 @@ export function SourceActions({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        {busy && !renameOpen && !deleteOpen && <Spinner className='size-4' />}
       </div>
       {error && !renameOpen && !deleteOpen && (
-        <p role='alert' className='text-sm text-destructive'>
+        <p
+          role='alert'
+          className='absolute top-full z-10 max-w-full rounded-md border bg-popover p-2 text-sm text-destructive'
+        >
           {error}
         </p>
       )}{' '}

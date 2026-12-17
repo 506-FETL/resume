@@ -104,6 +104,8 @@ function CopyButton({ sourceId, versionId }: CopySourceButtonProps) {
   return (
     <Button
       type='button'
+      title='复制全文'
+      className='@max-[620px]/workspace:size-9'
       variant='outline'
       disabled={busy || !present}
       aria-busy={busy}
@@ -121,7 +123,7 @@ function CopyButton({ sourceId, versionId }: CopySourceButtonProps) {
           {busy ? <Spinner /> : <Copy />}
         </motion.span>
       </AnimatePresence>
-      复制全文
+      <span className='@max-[620px]/workspace:sr-only'>复制全文</span>
     </Button>
   )
 }

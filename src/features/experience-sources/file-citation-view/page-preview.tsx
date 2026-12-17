@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
+import { useCallback, useEffect, useState } from 'react'
 import {
   isOfficeFileView,
   renderExperienceFileView,
   type RenderedFilePage,
 } from '@/lib/experience-sources/file-view'
 import { useExperienceSourcesStore } from '@/store/experience-sources'
+import { ContinuousReader } from '../original-preview/continuous-reader'
+import { Sheet } from '../original-preview/continuous-reader/sheet'
 import { ZoomableImage } from '../original-preview/image-preview'
 import { OriginalPreviewPlaceholder } from '../original-preview/placeholder'
 import { PreviewError } from '../original-preview/preview-error'
@@ -21,6 +21,40 @@ interface Props {
   sheet?: string
 }
 
+type LoadPage = (page: number, signal: AbortSignal) => Promise<RenderedFilePage>
+
+function usePage(load: LoadPage, number: number, initial?: RenderedFilePage) {
+  const [attempt, setAttempt] = useState(0)
+  const [view, setView] = useState(initial)
+  const [error, setError] = useState<string>()
+
+  useEffect(() => {
+    if (initial) return
+
+    const controller = new AbortController()
+    const { signal } = controller
+
+    load(number, signal)
+      .then((next) => {
+        if (!signal.aborted) setView(next)
+      })
+      .catch((cause) => {
+        if (!signal.aborted) setError(experienceError(cause))
+      })
+
+    return () => controller.abort()
+  }, [load, number, attempt, initial])
+
+  return {
+    view,
+    error,
+    retry: () => {
+      setError(undefined)
+      setAttempt((value) => value + 1)
+    },
+  }
+}
+
 export default function PagePreview({
   sourceId,
   versionId,
@@ -29,25 +63,8 @@ export default function PagePreview({
   initialPage,
   sheet,
 }: Props) {
-  const [request, setRequest] = useState({ page: initialPage })
-
-  const [view, setView] = useState<
-    RenderedFilePage & { request: typeof request }
-  >()
-
-  const [failure, setFailure] = useState<{
-    request: typeof request
-    message: string
-  }>()
-
-  const error = failure?.request === request ? failure.message : undefined
-  const loading = view?.request !== request && !error
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const signal = controller.signal
-
-    async function load() {
+  const load = useCallback<LoadPage>(
+    async (page, signal) => {
       const blob = isOfficeFileView(name, mime)
         ? undefined
         : await useExperienceSourcesStore
@@ -56,78 +73,114 @@ export default function PagePreview({
 
       signal.throwIfAborted()
 
-      const rendered = await renderExperienceFileView(
+      return renderExperienceFileView(
         blob,
         name,
-        { sourceId, versionId, page: request.page, sheet },
+        { sourceId, versionId, page, sheet },
         signal,
         mime,
       )
+    },
+    [sourceId, versionId, name, mime, sheet],
+  )
 
-      signal.throwIfAborted()
-      setView({ ...rendered, request })
+  const { view, error, retry } = usePage(load, initialPage)
+  const [aspect, setAspect] = useState<number>()
+
+  useEffect(() => {
+    if (!view || view.pageCount === 1 || sheet) return
+
+    const image = new Image()
+
+    image.onload = () => setAspect(image.naturalWidth / image.naturalHeight)
+    image.onerror = () => setAspect(210 / 297)
+    image.src = view.dataUrl
+
+    return () => {
+      image.onload = null
+      image.onerror = null
     }
+  }, [view, sheet])
 
-    load().catch((cause) => {
-      if (!signal.aborted)
-        setFailure({ request, message: experienceError(cause) })
-    })
+  if (error) return <PreviewError message={error} onRetry={retry} />
+  if (!view) return <OriginalPreviewPlaceholder kind='pdf' />
 
-    return () => controller.abort()
-  }, [sourceId, versionId, name, mime, sheet, request])
+  if (sheet || view.pageCount === 1)
+    return (
+      <figure data-file-page-preview className='space-y-2 p-3'>
+        <figcaption className='text-center text-sm text-muted-foreground'>
+          {view.label}
+        </figcaption>
+        <ZoomableImage url={view.dataUrl} name={name + ' · ' + view.label} />
+      </figure>
+    )
+
+  if (!aspect) return <OriginalPreviewPlaceholder kind='pdf' />
 
   return (
-    <div data-file-page-preview className='space-y-3 py-4'>
-      {view && (
-        <figure className='space-y-3'>
-          <figcaption className='flex items-center justify-between gap-2 text-sm text-muted-foreground'>
-            {view.pageCount > 1 && (
-              <Button
-                variant='outline'
-                size='sm'
-                disabled={loading || view.request.page === 1}
-                onClick={() => setRequest({ page: view.request.page - 1 })}
-              >
-                上一页
-              </Button>
+    <ContinuousReader
+      count={view.pageCount}
+      initialPage={initialPage}
+      naturalWidth={1040}
+    >
+      {() =>
+        Array.from({ length: view.pageCount }, (_, index) => (
+          <Sheet
+            key={index}
+            number={index + 1}
+            initialPage={initialPage}
+            aspect={aspect}
+          >
+            {(onAspect) => (
+              <PageImage
+                load={load}
+                number={index + 1}
+                initial={index + 1 === initialPage ? view : undefined}
+                onAspect={onAspect}
+              />
             )}
-            <span
-              className='flex min-w-0 items-center gap-2 text-center'
-              role='status'
-            >
-              {loading && (
-                <Spinner
-                  className='size-3 shrink-0'
-                  aria-label={`正在读取第 ${request.page} 页`}
-                />
-              )}
-              {view.label}
-            </span>
-            {view.pageCount > 1 && (
-              <Button
-                variant='outline'
-                size='sm'
-                disabled={loading || view.request.page === view.pageCount}
-                onClick={() => setRequest({ page: view.request.page + 1 })}
-              >
-                下一页
-              </Button>
-            )}
-          </figcaption>
-          <ZoomableImage
-            key={view.request.page}
-            url={view.dataUrl}
-            name={`${name} · ${view.label}`}
-          />
-        </figure>
-      )}
-      {error && (
-        <PreviewError
-          message={error}
-          onRetry={() => setRequest({ page: request.page })}
-        />
-      )}
-      {!view && !error && <OriginalPreviewPlaceholder kind='pdf' />}
-    </div>
+          </Sheet>
+        ))
+      }
+    </ContinuousReader>
+  )
+}
+
+function PageImage({
+  load,
+  number,
+  initial,
+  onAspect,
+}: {
+  load: LoadPage
+  number: number
+  initial?: RenderedFilePage
+  onAspect: (value: number) => void
+}) {
+  const { view, error, retry } = usePage(load, number, initial)
+
+  if (error)
+    return (
+      <div className='absolute inset-0 overflow-auto bg-background'>
+        <PreviewError message={error} onRetry={retry} />
+      </div>
+    )
+  if (!view)
+    return (
+      <div className='absolute inset-0 overflow-hidden'>
+        <OriginalPreviewPlaceholder kind='pdf' />
+      </div>
+    )
+
+  return (
+    <img
+      data-file-page-preview
+      className='absolute inset-0 size-full object-contain'
+      src={view.dataUrl}
+      alt={view.label}
+      onLoad={({ currentTarget: image }) =>
+        onAspect(image.naturalWidth / image.naturalHeight)
+      }
+    />
   )
 }

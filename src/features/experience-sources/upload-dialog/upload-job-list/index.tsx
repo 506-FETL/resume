@@ -1,11 +1,11 @@
 import { Button } from '@/components/ui/button'
-
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
-
 import { DURATION, EASE } from '@/lib/motion'
-import { Check, FileText, X } from 'lucide-react'
+import { formatBytes } from '@/components/ui/file-upload/utils'
+import SourceIcon from '../../source-icon'
+import { fileMark } from '../../source-icon/file-mark'
+import { Check, X } from 'lucide-react'
 import { motion } from 'motion/react'
-
 import type { Dispatch, SetStateAction } from 'react'
 import type { UploadJob } from '../types'
 
@@ -21,7 +21,10 @@ export function UploadJobList({
   const reduced = useReducedMotion()
 
   return (
-    <div className='space-y-2 not-empty:mt-3' aria-live='polite'>
+    <div
+      className='divide-y divide-border/60 not-empty:mt-1'
+      aria-live='polite'
+    >
       {jobs.map((job, index) => (
         <motion.div
           key={job.operationId}
@@ -32,17 +35,22 @@ export function UploadJobList({
             ease: EASE.out,
             delay: reduced ? 0 : Math.min(index, 5) * 0.03,
           }}
-          className='flex items-start gap-3 rounded-lg bg-muted/30 p-3'
+          className='flex items-center gap-2 py-2'
         >
-          <div className='pt-0.5'>
+          <div className='flex w-10 shrink-0 justify-center'>
             {job.status === 'ready' ? (
-              <Check className='size-4 text-primary' />
+              <Check className='size-5 text-emerald-600' />
             ) : (
-              <FileText className='size-4 text-muted-foreground' />
+              <SourceIcon
+                {...fileMark({
+                  kind: job.tab === 'paste' ? 'paste' : 'file',
+                  name: job.name,
+                })}
+              />
             )}
           </div>
           <div className='min-w-0 flex-1'>
-            <p className='wrap-break-word text-sm font-medium'>{job.name}</p>
+            <p className='wrap-anywhere text-sm font-medium'>{job.name}</p>
             <p
               className={
                 job.status === 'failed' || job.status === 'unknown'
@@ -52,7 +60,7 @@ export function UploadJobList({
             >
               {
                 {
-                  queued: '待保存',
+                  queued: job.file ? formatBytes(job.file.size) : '待保存',
                   reading: '正在准备资料',
                   saving: '正在保存资料',
                   ready: '已保存',

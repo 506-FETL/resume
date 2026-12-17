@@ -2,28 +2,12 @@ import type { ExperienceSourceKind } from '@/lib/experience-sources/types'
 import { needsPagePreview } from '@/features/experience-sources/original-preview/prepare'
 import FileCitationView from '@/features/experience-sources/file-citation-view'
 import { useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { FileText, FileType } from 'lucide-react'
+import { SourceHeading } from './source-heading'
 import { Button } from '@/components/ui/button'
-import { formatBytes } from '@/components/ui/file-upload/utils'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible'
 import { OriginalPreviewPlaceholder } from '@/features/experience-sources/original-preview/placeholder'
 import { ExperienceSourceReader } from '@/features/experience-sources/source-reader'
-import {
-  formatSourceDate,
-  KIND_LABEL,
-  STATUS_LABEL,
-} from '@/features/experience-sources/utils'
 import ExperienceOriginalPreview from '@/features/experience-sources/original-preview'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import type {
   ExperienceSource,
   ExperienceSourceReadResult,
@@ -53,43 +37,44 @@ export default function SourceDetailContent({
   preparedOriginal?: Promise<Blob>
   previewKind?: ExperienceSourceKind | null
 }) {
-  const [showExtracted, setShowExtracted] = useState(false)
-  const reduced = useReducedMotion()
+  const [alternateVersion, setAlternateVersion] = useState<string>()
+  const switched = !!detail && alternateVersion === detail.version.id
+  const showExtracted = blockId ? !switched : switched
+
+  const toggleLabel = showExtracted
+    ? '查看原件'
+    : blockId
+      ? '查看引用'
+      : '提取文字'
 
   const showFileView =
     !!detail?.version.fileName &&
-    !blockId &&
     (page ||
       sheet ||
       needsPagePreview(detail.version.fileName, detail.version.fileMime))
 
   return (
     <>
-      <div className='space-y-4 border-b border-border/60 pb-5'>
-        {source && (
-          <div className='flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground'>
-            <p>
-              {KIND_LABEL[source.kind]} · 更新于{' '}
-              {formatSourceDate(source.updatedAt)}
-            </p>
-            {source.name.length > 32 && (
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant='ghost'
-                    size='sm'
-                    className='h-auto px-1 py-0.5 text-xs text-muted-foreground'
-                  >
-                    完整名称
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className='max-w-[calc(100vw-2rem)] break-words text-sm'>
-                  {source.name}
-                </PopoverContent>
-              </Popover>
-            )}
-          </div>
-        )}
+      <header className='relative flex min-h-11 shrink-0 items-center gap-1 pl-10 sm:gap-3 sm:pl-12'>
+        <SourceHeading source={source} version={detail?.version} />
+        {detail?.version.fileName &&
+          (detail.version.blockCount > 0 || blockId) && (
+            <Button
+              title={toggleLabel}
+              className='@max-[720px]/workspace:size-9'
+              variant='outline'
+              size='sm'
+              aria-pressed={showExtracted}
+              onClick={() =>
+                setAlternateVersion(switched ? undefined : detail.version.id)
+              }
+            >
+              {showExtracted ? <FileType /> : <FileText />}
+              <span className='@max-[720px]/workspace:sr-only'>
+                {toggleLabel}
+              </span>
+            </Button>
+          )}
         {actionDetail && (
           <SourceActions
             sourceId={sourceId}
@@ -106,93 +91,41 @@ export default function SourceDetailContent({
             }
           />
         )}
-        {source && (
-          <Collapsible>
-            <CollapsibleTrigger asChild>
-              <Button
-                variant='ghost'
-                size='sm'
-                className='text-muted-foreground'
-              >
-                资料信息
-                <ChevronDown />
-              </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent
-              style={reduced ? { animationDuration: '0s' } : undefined}
-            >
-              <div className='space-y-1 pb-3 text-xs leading-5 text-muted-foreground'>
-                {detail && (
-                  <>
-                    <p>
-                      此版本保存于 {formatSourceDate(detail.version.createdAt)}{' '}
-                      ·{' '}
-                      {detail.version.fileName
-                        ? detail.version.fileSize !== null
-                          ? formatBytes(detail.version.fileSize)
-                          : '文件原件'
-                        : `${detail.version.textLength} 字符 · ${detail.version.blockCount} 段`}
-                    </p>
-                    <p>
-                      {detail.version.id === source.currentVersionId
-                        ? '当前版本'
-                        : '历史版本，引用继续保留此版本原文。'}
-                    </p>
-                  </>
-                )}
-                <p>{STATUS_LABEL[source.status]}</p>
-              </div>
-            </CollapsibleContent>
-          </Collapsible>
+      </header>
+      <div
+        key={detail?.version.id}
+        className='[&_[data-continuous-reader]]:h-full min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain rounded-xl border bg-muted/40'
+      >
+        {!detail && <OriginalPreviewPlaceholder kind={previewKind} />}
+        {detail && !showExtracted && showFileView && (
+          <FileCitationView
+            key={JSON.stringify([sourceId, detail.version.id, page, sheet])}
+            sourceId={sourceId}
+            versionId={detail.version.id}
+            page={page}
+            sheet={sheet}
+          />
+        )}
+        {detail?.version.fileName && !showExtracted && !showFileView && (
+          <ExperienceOriginalPreview
+            key={detail.version.id}
+            sourceId={sourceId}
+            version={detail.version}
+            preparedOriginal={preparedOriginal}
+          />
+        )}
+        {detail && (!detail.version.fileName || showExtracted) && (
+          <div className='mx-auto min-h-full max-w-3xl bg-background px-5 py-6 sm:px-12 sm:py-9'>
+            <ExperienceSourceReader
+              continuous
+              sourceId={sourceId}
+              versionId={detail.version.id}
+              blockId={blockId}
+              onLoaded={onLoaded}
+            />
+          </div>
         )}
       </div>
-      {!detail && <OriginalPreviewPlaceholder kind={previewKind} />}
-      {detail && showFileView && (
-        <FileCitationView
-          key={JSON.stringify([sourceId, detail.version.id, page, sheet])}
-          sourceId={sourceId}
-          versionId={detail.version.id}
-          page={page}
-          sheet={sheet}
-        />
-      )}
-      {detail?.version.fileName && !showFileView && (
-        <ExperienceOriginalPreview
-          key={detail.version.id}
-          sourceId={sourceId}
-          version={detail.version}
-          preparedOriginal={preparedOriginal}
-        />
-      )}
-      {detail?.version.fileName &&
-        detail.version.blockCount > 0 &&
-        !blockId && (
-          <Collapsible open={showExtracted} onOpenChange={setShowExtracted}>
-            <CollapsibleTrigger asChild>
-              <Button variant='outline'>
-                提取文字
-                <ChevronDown />
-              </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent
-              style={reduced ? { animationDuration: '0s' } : undefined}
-            >
-              <ExperienceSourceReader
-                sourceId={sourceId}
-                versionId={detail.version.id}
-                onLoaded={onLoaded}
-              />
-            </CollapsibleContent>
-          </Collapsible>
-        )}
-      {detail && (!detail.version.fileName || blockId) && (
-        <ExperienceSourceReader
-          sourceId={sourceId}
-          versionId={detail.version.id}
-          blockId={blockId}
-          onLoaded={onLoaded}
-        />
-      )}
     </>
   )
 }

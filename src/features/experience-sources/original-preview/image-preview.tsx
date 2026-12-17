@@ -33,14 +33,7 @@ export default function ImagePreview({
 
   if (!url) return null
 
-  return (
-    <div className='space-y-3'>
-      <ZoomableImage key={url} url={url} name={name} />
-      <p className='text-xs text-muted-foreground'>
-        图片原件已保存，暂不识别图中文字。
-      </p>
-    </div>
-  )
+  return <ZoomableImage key={url} url={url} name={name} />
 }
 
 export function ZoomableImage({ url, name }: { url: string; name: string }) {
