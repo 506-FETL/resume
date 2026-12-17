@@ -47,7 +47,7 @@ export function useCommentSelection({
   enabled,
   onInvalidSelection,
 }: UseCommentSelectionOptions) {
-  const { store } = useResumeCommentContext()
+  const { store, client } = useResumeCommentContext()
   const pointerSelectingRef = useRef(false)
   const keyboardSelectingRef = useRef(false)
   const completionArmedRef = useRef(false)
@@ -96,8 +96,13 @@ export function useCommentSelection({
 
     const resolved = resolveCommentSelection(range, { documentHash })
 
+    const canQuote =
+      resolved &&
+      (client.getAccessContext().kind !== 'share' ||
+        store.getState().scope?.nodeOrder.includes(resolved.anchor.nodeKey))
+
     const pending =
-      resolved && root.contains(resolved.nodeElement)
+      canQuote && root.contains(resolved.nodeElement)
         ? toPendingSelection(resolved)
         : null
 
@@ -110,6 +115,7 @@ export function useCommentSelection({
 
     store.getState().setSelection(pending)
   }, [
+    client,
     documentHash,
     enabled,
     hidePendingSelection,

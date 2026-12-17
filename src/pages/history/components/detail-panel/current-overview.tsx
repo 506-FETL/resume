@@ -1,6 +1,6 @@
 import { formatDateTime } from '@/utils/date'
 import useHistoryStore from '../../store'
-import { getResumeTypeLabel } from '../../utils'
+import TemplateLabel from '../shared/template-label'
 
 export default function CurrentOverview() {
   const current = useHistoryStore((s) => s.currentResume)
@@ -9,7 +9,7 @@ export default function CurrentOverview() {
 
   return (
     <div className='history-stamp mb-3'>
-      <span>{getResumeTypeLabel(current.type)}</span>
+      <TemplateLabel binding={current.snapshot.templateBinding} />
       {current.updatedAt && (
         <time dateTime={current.updatedAt}>
           {formatDateTime(current.updatedAt)} 更新

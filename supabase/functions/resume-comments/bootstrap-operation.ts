@@ -9,6 +9,7 @@ import {
   repairBootstrapScope,
 } from './bootstrap-rpc.ts'
 import { bootstrapProtocolError } from './bootstrap-errors.ts'
+import { loadShareCommentView } from './share-privacy.ts'
 import { issueTopics } from './events.ts'
 
 export async function handleBootstrapScope({
@@ -101,6 +102,18 @@ export async function handleBootstrapScope({
   if (result.status !== 'ok')
     return bootstrapProtocolError('scope_missing_after_repair')
 
+  const view =
+    result.access.kind === 'share'
+      ? await loadShareCommentView(
+          admin,
+          result.access,
+          'bootstrap_scope',
+          body,
+        )
+      : null
+
+  const payload = view ? view.project(result.bootstrap) : result.bootstrap
+
   const realtime = await timeOperation('realtime_token', () =>
     issueTopics({
       access: {
@@ -118,7 +131,7 @@ export async function handleBootstrapScope({
     ok: true,
     protocolVersion: 1,
     meta: { authMode, repair: repaired, coldStart },
-    data: { ...result.bootstrap, ...realtime },
+    data: { ...payload, ...realtime },
     eventSeq: result.eventSeq,
   })
 

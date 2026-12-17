@@ -6,7 +6,7 @@ import { AnimatePresence } from 'motion/react'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
 import { ContentSkeleton } from '@/components/loading-skeleton'
-import { CreateForm } from '../create-form'
+import { CreateForm } from '../../create-form'
 import { LinkRow } from '../link-row'
 
 interface QuickDialogContentProps {
@@ -102,9 +102,7 @@ export default function QuickDialogContent({
               </Button>
             </div>
           ) : display?.shares.length === 0 ? (
-            <p className='py-3 text-sm text-muted-foreground'>
-              还没有分享链接，生成后会显示在这里。
-            </p>
+            <p className='py-3 text-sm text-muted-foreground'>还没有分享链接</p>
           ) : null}
         </AnimatedContent>
         <div className='min-w-0 divide-y divide-border'>

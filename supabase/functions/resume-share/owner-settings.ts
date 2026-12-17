@@ -116,7 +116,11 @@ export async function updateShareSettings({
     return json({ error: 'unexpected' }, 500)
   }
   if (!savedShare) return json({ error: 'not_found' }, 404)
-  if (allowComments !== undefined) {
+  if (
+    allowComments !== undefined ||
+    settingsBody.showPhone !== undefined ||
+    settingsBody.showEmail !== undefined
+  ) {
     const realtimeSecret =
       Deno.env.get('RESUME_COMMENT_REALTIME_SECRET') ??
       Deno.env.get('RESUME_COMMENT_TOKEN_SECRET') ??

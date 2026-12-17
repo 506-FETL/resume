@@ -3,6 +3,7 @@ import type { ShareViewResult } from '@/lib/supabase/resume/share.types.ts'
 
 export interface ShareCommentAccess {
   context: Extract<CommentAccessContext, { kind: 'share' }>
+  privacyKey: string
   scopeId: string
   expiresAt: string
 }
@@ -30,6 +31,7 @@ export function readShareCommentAccess(
       versionId: result.versionId,
       commentsEnabled: result.allowComments === true,
     },
+    privacyKey: `${result.shareId}:${result.commentPrivacy ?? 'legacy'}`,
     scopeId: result.commentScopeId,
     expiresAt: result.commentAccessExpiresAt,
   }

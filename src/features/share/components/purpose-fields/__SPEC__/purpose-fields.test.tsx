@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
-import PurposeFields from '..'
+import PurposeFields, { PurposePicker } from '..'
 import { formatSharedContacts } from '../../../utils'
 
 it.each([
@@ -16,10 +16,10 @@ it.each([
 
     render(
       <PurposeFields
-        purpose='review'
         showPhone={showPhone}
         showEmail={showEmail}
-        onPurposeChange={vi.fn()}
+        allowComments
+        onAllowCommentsChange={vi.fn()}
         onShowPhoneChange={vi.fn()}
         onShowEmailChange={vi.fn()}
       />,
@@ -35,27 +35,24 @@ it.each([
       String(showEmail),
     )
 
-    expect(screen.getByText(/随编辑更新/)).toBeTruthy()
-    expect(screen.getByText(/不能编辑/)).toBeTruthy()
+    const comments = screen.getByRole('switch', { name: /允许评论/ })
 
-    expect(Boolean(screen.queryByText(/评论和附件/))).toBe(
-      !showPhone || !showEmail,
-    )
+    expect(comments).toBeChecked()
+    expect(comments).toBeEnabled()
+    expect(comments).not.toHaveAttribute('aria-describedby')
   },
 )
 
-it('正式投递保留固定版本及投递记录提示', () => {
+it('用途使用单选控件，正式投递不重复显示长说明', () => {
   render(
-    <PurposeFields
+    <PurposePicker
       purpose='application'
-      showPhone
-      showEmail
+      disabled={false}
       onPurposeChange={vi.fn()}
-      onShowPhoneChange={vi.fn()}
-      onShowEmailChange={vi.fn()}
     />,
   )
 
-  expect(screen.getByText(/固定版本.*单独记录投递/)).toBeTruthy()
-  expect(screen.queryByText(/随编辑更新/)).toBeNull()
+  expect(screen.getByRole('radio', { name: '正式投递' })).toBeChecked()
+  expect(screen.getAllByRole('radio')).toHaveLength(3)
+  expect(screen.queryByText(/单独记录投递/)).toBeNull()
 })

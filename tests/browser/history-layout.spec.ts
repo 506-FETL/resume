@@ -59,13 +59,37 @@ test('时间轴快速切换，错误可重试，比较和编辑对应所选存�
     r.fulfill({ json: null }),
   )
 
+  await page.route(rest + '/official_resume_template_catalog?*', (route) => {
+    const params = new URL(route.request().url()).searchParams
+
+    if (params.get('template_id') !== 'eq.ink') return route.fallback()
+
+    return route.fulfill({ json: [{ name: '水墨双栏' }] })
+  })
+
   await page.route(rest + '/resume_config?*', (route) => {
     const params = new URL(route.request().url()).searchParams
 
     if (params.has('resume_id')) return route.fallback()
 
+    const offset = Number(params.get('offset'))
+
     return route.fulfill({
-      json: params.get('offset') === '0' ? [cloud.summary] : [],
+      json: [
+        {
+          ...cloud.summary,
+          template_binding: cloud.config.template_binding,
+        },
+        {
+          ...cloud.summary,
+          resume_id: '00000000-0000-4000-8000-000000000003',
+          display_name: '第二份',
+          template_binding: {
+            ...cloud.config.template_binding,
+            templateId: 'ink',
+          },
+        },
+      ].slice(offset, offset + Number(params.get('limit'))),
     })
   })
 
@@ -187,6 +211,26 @@ test('时间轴快速切换，错误可重试，比较和编辑对应所选存�
 
   await page.goto('/history')
   await page.getByRole('button', { name: '选择简历' }).click()
+
+  await expect(
+    page.getByRole('menuitemradio', { name: /测试简历/ }),
+  ).toContainText('验收模板')
+
+  await expect(
+    page.getByRole('menuitemradio', { name: /第二份/ }),
+  ).toContainText('水墨双栏')
+
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.getByRole('button', { name: '选择简历' }).click()
+
+  await expect(
+    page.getByRole('menuitemradio', { name: /第二份/ }),
+  ).toContainText('水墨双栏')
+
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.getByRole('button', { name: '选择简历' }).click()
   await page.getByRole('menuitemradio', { name: /测试简历/ }).click()
 
   const timeline = page.getByRole('region', { name: '版本记录' })
@@ -195,6 +239,7 @@ test('时间轴快速切换，错误可重试，比较和编辑对应所选存�
   const stop = (n: number) =>
     timeline.locator('[data-history-entry="' + n + '"]')
 
+  await expect(page.locator('.history-stamp').first()).toContainText('验收模板')
   await expect(preview).toContainText('原文')
   await expect(stop(4)).toBeVisible()
   expect(reads).toEqual([])

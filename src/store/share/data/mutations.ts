@@ -151,12 +151,7 @@ export const createShareMutations: ShareSlice<
             settings.password === undefined
               ? share.has_password
               : Boolean(settings.password),
-          allowComments:
-            share.purpose === 'showcase' ||
-            settings.showPhone === false ||
-            settings.showEmail === false
-              ? false
-              : settings.allowComments,
+          allowComments: settings.allowComments,
           showPhone: settings.showPhone ?? share.showPhone,
           showEmail: settings.showEmail ?? share.showEmail,
         }))

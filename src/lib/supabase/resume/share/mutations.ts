@@ -80,11 +80,6 @@ export async function createResumeShareRelease(
   const token = generateToken()
   const hasPassword = Boolean(options.password)
 
-  const allowComments =
-    policy.purpose === 'showcase' || !policy.showPhone || !policy.showEmail
-      ? false
-      : policy.allowComments
-
   const controller = new AbortController()
   let timedOut = false
   let shareId: string
@@ -105,7 +100,7 @@ export async function createResumeShareRelease(
         p_purpose: policy.purpose,
         p_show_phone: policy.showPhone,
         p_show_email: policy.showEmail,
-        p_allow_comments: allowComments,
+        p_allow_comments: policy.allowComments,
         p_activate: !hasPassword,
       })
       .abortSignal(controller.signal)
@@ -125,7 +120,7 @@ export async function createResumeShareRelease(
         label: options.label ?? null,
         expiresAt: options.expiresAt ?? null,
         password: options.password!,
-        allowComments,
+        allowComments: policy.allowComments,
         activate: true,
       })
     }

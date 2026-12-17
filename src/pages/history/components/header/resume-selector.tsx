@@ -3,7 +3,7 @@ import { Badge } from '@/components/ui/badge'
 import { formatRelativeTime } from '@/utils/date'
 import useUserStore from '@/store/user'
 import useCurrentResumeStore from '@/store/resume/current'
-import { RESUME_TYPE_LABEL_MAP } from '../../const'
+import TemplateLabel from '../shared/template-label'
 import { useResumeOptions } from '../../store/options'
 import useHistoryStore from '../../store'
 import HistoryOptionPicker from '../shared/option-picker'
@@ -68,11 +68,17 @@ export default function HistoryResumeSelector({
           useCurrentResumeStore.getState().setCurrentResume(id, item.type)
       }}
       renderItem={(row) => (
-        <div className='min-w-0 space-y-1 py-1'>
+        <div className='w-full min-w-0 space-y-1 py-1'>
           <div className='flex min-w-0 items-center gap-2'>
             <span className='truncate font-medium'>{row.displayName}</span>
-            <Badge variant='outline' className='shrink-0 text-[10px]'>
-              {RESUME_TYPE_LABEL_MAP[row.type]}
+            <Badge
+              asChild
+              variant='outline'
+              className='max-w-[50%] shrink-0 text-[10px]'
+            >
+              <div>
+                <TemplateLabel binding={row.templateBinding} />
+              </div>
             </Badge>
           </div>
           <span className='text-xs text-muted-foreground'>
