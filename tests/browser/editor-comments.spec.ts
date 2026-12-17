@@ -177,7 +177,8 @@ test('查看纸面评论不收起编辑栏，独立打开评论也不展开已�
     item.scrollIntoView({ block: 'center', behavior: 'instant' }),
   )
 
-  await expect(note).toBeInViewport({ ratio: 1 })
+  // 缩放后的批注在 Chromium 上完全可见时，交叉比例也可能略小于 1。
+  await expect(note).toBeInViewport({ ratio: 0.999999 })
   await note.hover()
 
   const before = await paper.boundingBox()

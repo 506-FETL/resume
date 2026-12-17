@@ -224,11 +224,22 @@ test('文件入口支持键盘选择 PDF、左右对照及重复打开', async (
   await trigger!.evaluate((el) => (el as HTMLButtonElement).click())
   await expect(dialog).toHaveAttribute('data-state', 'open')
   await dialog.getByText('导入旧简历').click()
-  await button('选择文件').focus()
+
+  const upload = button('选择文件')
+
+  await expect(upload).toBeVisible()
+
+  await expect(dialog.locator('[data-creation-layout]')).toHaveCSS(
+    'opacity',
+    '1',
+  )
+
+  await button('粘贴文字').press('Tab')
+  await expect(upload).toBeFocused()
 
   const chooser = page.waitForEvent('filechooser')
 
-  await page.keyboard.press('Enter')
+  await upload.press('Enter')
 
   const doc = await PDFDocument.create()
   const firstPage = doc.addPage()
