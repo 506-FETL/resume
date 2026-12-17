@@ -32,37 +32,39 @@
   }
 }
 
-/* 光带前沿集中、尾部渐淡。刻度固定，循环复位时光带已完全透明。 */
-.quota-energy {
+/* 两份相同的纹理首尾相接，每轮恰好向右移动一份。 */
+.quota-energy,
+.quota-wave {
   position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 9% 70% at 82% 50%, #fffce2 4%, transparent 86%),
-    linear-gradient(
-      98deg,
-      transparent 8%,
-      #ffa91166 32%,
-      #ffad13 53%,
-      #f78808 68%,
-      #ffb516 77%,
-      #ffe667 82%,
-      #ffba1b 86%,
-      #ff920aaa 89%,
-      transparent 96%
-    );
-  animation: quota-flow calc(8 * var(--ui-motion-slow)) linear infinite;
+  inset: 0 auto 0 0;
+  width: 200%;
+  background-size: 50% 100%;
+  animation: quota-flow calc(10 * var(--ui-motion-slow)) linear infinite;
+}
+
+.quota-energy {
+  background-image: linear-gradient(
+    90deg,
+    #ffad1e,
+    #ff9610 22%,
+    #ffbb1d 43%,
+    #ffdd57 62%,
+    #ffe981 70%,
+    #ffca2e 80%,
+    #ffad1e
+  );
+}
+
+.quota-wave {
+  background-image: url('./wave.svg');
+  animation-duration: calc(20 * var(--ui-motion-slow));
 }
 
 @keyframes quota-flow {
   from {
-    transform: translateX(-98%);
-  }
-  82% {
-    transform: translateX(18%);
-    opacity: 1;
+    transform: translateX(-50%);
   }
   to {
-    transform: translateX(43%);
-    opacity: 0;
+    transform: translateX(0);
   }
 }

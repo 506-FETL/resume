@@ -40,7 +40,12 @@ export function UnlimitedScale({
         className,
       )}
     >
-      {!reduced && <span className='quota-energy' />}
+      {!reduced && (
+        <>
+          <span className='quota-energy' />
+          <span className='quota-wave' />
+        </>
+      )}
     </div>
   )
 }
