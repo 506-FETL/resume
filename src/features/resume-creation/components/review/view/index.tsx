@@ -1,11 +1,6 @@
 import { AnimatedContent } from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible'
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -29,6 +24,7 @@ import { blankRow } from '../rows'
 
 export function ImportReview() {
   const reduceMotion = useReducedMotion()
+  const reducedDuration = reduceMotion ? '0s' : undefined
   const sectionRef = useRef<HTMLFieldSetElement>(null)
   const draft = useCreationDraftStore((state) => state.draft)
   const patch = useCreationDraftStore((state) => state.patch)
@@ -95,6 +91,7 @@ export function ImportReview() {
     from.items.splice(index, 1)
     to.items.push(converted)
     patch({ content: next })
+    setActiveSection(targetSection)
   }
 
   function assignUnmatched() {
@@ -122,175 +119,164 @@ export function ImportReview() {
     } else target[field.key] = `${target[field.key] ?? ''}${html}`
 
     patch({ content: next, unassignedText: '' })
+    setActiveSection(destination)
   }
 
   return (
     <div className='flex min-h-0 flex-col gap-4'>
-      <div className='grid min-h-0 gap-4 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]'>
-        <Collapsible className='min-w-0 rounded-lg border p-3 md:sticky md:top-0 md:self-start'>
-          <CollapsibleTrigger className='cursor-pointer text-sm font-medium'>
-            原文 · {draft.sourceName}
-          </CollapsibleTrigger>
-          <CollapsibleContent
-            style={reduceMotion ? { animationDuration: '0s' } : undefined}
+      <div className='min-w-0 space-y-4'>
+        <Select
+          value={activeSection}
+          disabled={locked}
+          onValueChange={(value) => setActiveSection(value as ORDERType)}
+        >
+          <SelectTrigger
+            aria-label='编辑模块'
+            className='w-full'
+            style={{ transitionDuration: reducedDuration }}
           >
-            <pre className='mt-3 max-h-44 overflow-auto whitespace-pre-wrap break-words font-sans text-xs leading-6 text-muted-foreground md:max-h-96'>
-              {draft.sourceText}
-            </pre>
-          </CollapsibleContent>
-        </Collapsible>
-        <div className='min-w-0 space-y-4'>
-          <div className='flex flex-wrap gap-1.5' aria-label='编辑模块'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent
+            position='popper'
+            style={{ animationDuration: reducedDuration }}
+          >
             {REVIEW_MODULES.map(({ section: key }) => (
-              <Button
-                variant={activeSection === key ? 'default' : 'secondary'}
-                size='sm'
-                key={key}
-                type='button'
-                aria-pressed={activeSection === key}
-                onClick={(event) => {
-                  event.currentTarget.focus()
-                  setActiveSection(key)
-                }}
+              <SelectItem key={key} value={key}>
+                {SECTION_LABELS[key]}
+                {!populated.includes(key) && (
+                  <span className='ml-2 text-xs text-muted-foreground'>
+                    未填写
+                  </span>
+                )}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <AnimatedContent animationKey={activeSection}>
+          <fieldset
+            ref={sectionRef}
+            tabIndex={-1}
+            disabled={locked}
+            className='space-y-3 outline-none'
+          >
+            <legend className='sr-only'>{SECTION_LABELS[activeSection]}</legend>
+            {rows.map((row, index) => (
+              <div
+                key={String(row.entryId ?? activeSection)}
                 className={cn(
-                  'text-xs transition-colors motion-reduce:transition-none',
-                  activeSection === key
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-muted/50 hover:bg-muted',
+                  'space-y-3',
+                  active.arrayKey && 'rounded-lg border p-3',
                 )}
               >
-                {SECTION_LABELS[key]}
-                {populated.includes(key) ? ' ·' : ''}
-              </Button>
-            ))}
-          </div>
-          <AnimatedContent animationKey={activeSection}>
-            <fieldset
-              ref={sectionRef}
-              tabIndex={-1}
-              disabled={locked}
-              className='space-y-3 outline-none'
-            >
-              <legend className='mb-3 font-medium'>
-                {SECTION_LABELS[activeSection]}
-              </legend>
-              {rows.map((row, index) => (
-                <div
-                  key={String(row.entryId ?? activeSection)}
-                  className={cn(
-                    'space-y-3',
-                    active.arrayKey && 'rounded-lg border p-3',
-                  )}
-                >
-                  {active.arrayKey && (
-                    <div className='flex items-center justify-between gap-2'>
-                      <span className='text-xs text-muted-foreground'>
-                        第 {index + 1} 条
-                      </span>
-                      <div className='flex items-center gap-1'>
-                        {activeSection !== 'edu_background' && (
-                          <Select
-                            disabled={locked}
-                            value=''
-                            onValueChange={(value) =>
-                              moveRow(index, value as ORDERType)
-                            }
-                          >
-                            <SelectTrigger
-                              aria-label={`移动第${index + 1}条到其他模块`}
-                              size='sm'
-                              className='max-w-28 text-xs'
-                              style={{
-                                transitionDuration: `${reduceMotion ? 0 : DURATION.fast}s`,
-                              }}
-                            >
-                              <SelectValue placeholder='移动到…' />
-                            </SelectTrigger>
-                            <SelectContent
-                              position='popper'
-                              style={{
-                                animationDuration: `${reduceMotion ? 0 : DURATION.fast}s`,
-                              }}
-                              onCloseAutoFocus={(event) => {
-                                event.preventDefault()
-                                sectionRef.current?.focus()
-                              }}
-                            >
-                              {REVIEW_MODULES.filter(
-                                (module) =>
-                                  module.arrayKey &&
-                                  module.section !== activeSection &&
-                                  module.section !== 'edu_background',
-                              ).map((module) => (
-                                <SelectItem
-                                  key={module.section}
-                                  value={module.section}
-                                >
-                                  {SECTION_LABELS[module.section]}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        )}
-                        <Button
-                          variant='ghost'
-                          size='icon-sm'
-                          aria-label={`删除第${index + 1}条`}
-                          onClick={() => {
-                            const next = structuredClone(content)
-
-                            const target = next[activeSection] as unknown as {
-                              items: unknown[]
-                            }
-
-                            target.items.splice(index, 1)
-                            patch({ content: next })
-                          }}
+                {active.arrayKey && (
+                  <div className='flex items-center justify-between gap-2'>
+                    <span className='text-xs text-muted-foreground'>
+                      第 {index + 1} 条
+                    </span>
+                    <div className='flex items-center gap-1'>
+                      {activeSection !== 'edu_background' && (
+                        <Select
+                          disabled={locked}
+                          value=''
+                          onValueChange={(value) =>
+                            moveRow(index, value as ORDERType)
+                          }
                         >
-                          <Trash2 className='size-3.5' />
-                        </Button>
-                      </div>
+                          <SelectTrigger
+                            aria-label={`移动第${index + 1}条到其他模块`}
+                            size='sm'
+                            className='max-w-28 text-xs'
+                            style={{
+                              transitionDuration: `${reduceMotion ? 0 : DURATION.fast}s`,
+                            }}
+                          >
+                            <SelectValue placeholder='移动到…' />
+                          </SelectTrigger>
+                          <SelectContent
+                            position='popper'
+                            style={{
+                              animationDuration: `${reduceMotion ? 0 : DURATION.fast}s`,
+                            }}
+                            onCloseAutoFocus={(event) => {
+                              event.preventDefault()
+                              sectionRef.current?.focus()
+                            }}
+                          >
+                            {REVIEW_MODULES.filter(
+                              (module) =>
+                                module.arrayKey &&
+                                module.section !== activeSection &&
+                                module.section !== 'edu_background',
+                            ).map((module) => (
+                              <SelectItem
+                                key={module.section}
+                                value={module.section}
+                              >
+                                {SECTION_LABELS[module.section]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                      <Button
+                        variant='ghost'
+                        size='icon-sm'
+                        aria-label={`删除第${index + 1}条`}
+                        onClick={() => {
+                          const next = structuredClone(content)
+
+                          const target = next[activeSection] as unknown as {
+                            items: unknown[]
+                          }
+
+                          target.items.splice(index, 1)
+                          patch({ content: next })
+                        }}
+                      >
+                        <Trash2 className='size-3.5' />
+                      </Button>
                     </div>
-                  )}
-                  <div className='grid gap-3 sm:grid-cols-2'>
-                    {active.fields.map((field) => (
-                      <ReviewInput
-                        key={field.key}
-                        field={field}
-                        disabled={locked}
-                        value={row[field.key]}
-                        onChange={(value) => updateRow(index, field.key, value)}
-                      />
-                    ))}
                   </div>
+                )}
+                <div className='grid gap-3 sm:grid-cols-2'>
+                  {active.fields.map((field) => (
+                    <ReviewInput
+                      key={field.key}
+                      field={field}
+                      disabled={locked}
+                      value={row[field.key]}
+                      onChange={(value) => updateRow(index, field.key, value)}
+                    />
+                  ))}
                 </div>
-              ))}
-              {active.arrayKey && (
-                <Button
-                  variant='outline'
-                  size='sm'
-                  onClick={() => {
-                    const next = structuredClone(content)
+              </div>
+            ))}
+            {active.arrayKey && (
+              <Button
+                variant='outline'
+                size='sm'
+                onClick={() => {
+                  const next = structuredClone(content)
 
-                    const target = next[activeSection] as unknown as {
-                      items: unknown[]
-                    }
+                  const target = next[activeSection] as unknown as {
+                    items: unknown[]
+                  }
 
-                    target.items.push(blankRow(active))
-                    patch({ content: next })
-                  }}
-                >
-                  <Plus className='size-3.5' />
-                  添加一条
-                </Button>
-              )}
-            </fieldset>
-          </AnimatedContent>
-        </div>
+                  target.items.push(blankRow(active))
+                  patch({ content: next })
+                }}
+              >
+                <Plus className='size-3.5' />
+                添加一条
+              </Button>
+            )}
+          </fieldset>
+        </AnimatedContent>
       </div>
       {draft.unassignedText && (
         <fieldset disabled={locked} className='space-y-3 rounded-lg border p-3'>
-          <legend className='px-1 text-sm font-medium'>还没归类的内容</legend>
+          <legend className='px-1 text-sm font-medium'>未归类内容</legend>
           <Textarea
             aria-label='未归类内容'
             value={draft.unassignedText}
@@ -331,12 +317,9 @@ export function ImportReview() {
               </SelectContent>
             </Select>
             <Button variant='outline' size='sm' onClick={assignUnmatched}>
-              加入这个模块
+              移入所选模块
             </Button>
           </div>
-          <p className='text-xs text-muted-foreground'>
-            未加入的内容会继续保留在原文中。
-          </p>
         </fieldset>
       )}
     </div>

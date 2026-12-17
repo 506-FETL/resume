@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import useResumeListStore from '@/store/resume-library'
 import useUserStore from '@/store/user'
+import { ArrowLeft } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
@@ -143,7 +144,20 @@ export default function CreationContent({
             'h-[min(88dvh,48rem)] w-[min(960px,calc(100vw-2rem))]',
         )}
       >
-        <div className='flex shrink-0 flex-col gap-2 pr-8'>
+        <div className='flex shrink-0 items-center gap-2 pr-8'>
+          {draftReady && (step === 'import' || step === 'job') && (
+            <Button
+              type='button'
+              size='icon-sm'
+              variant='ghost'
+              className='-my-1 -ml-1.5'
+              aria-label='返回'
+              disabled={busy}
+              onClick={() => go('choose')}
+            >
+              <ArrowLeft aria-hidden />
+            </Button>
+          )}
           <h2
             ref={(node) => {
               headingRef.current = node
@@ -174,7 +188,7 @@ export default function CreationContent({
           </p>
         </div>
         {!draftReady ? (
-          <CreationChoicesSkeleton />
+          <CreationChoicesSkeleton hasResumes={hasResumes} />
         ) : (
           <>
             <div
@@ -183,7 +197,9 @@ export default function CreationContent({
                 'relative min-h-0 flex-1 overscroll-y-contain',
                 templateWorkspace
                   ? 'overflow-visible'
-                  : 'overflow-y-auto p-1 -m-1',
+                  : step === 'import'
+                    ? 'flex flex-col'
+                    : 'overflow-y-auto p-1 -m-1',
               )}
             >
               {step === 'choose' && (

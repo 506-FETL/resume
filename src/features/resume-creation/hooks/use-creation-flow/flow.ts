@@ -94,11 +94,7 @@ export function useCreationFlow({
     }
   }, [open, entry, scope, setCreating])
 
-  async function importSource(
-    allowOnline: boolean,
-    file?: File,
-    backup = false,
-  ) {
+  async function importSource(allowOnline: boolean, file?: File) {
     const state = useCreationDraftStore.getState()
 
     if (state.draft.creation || state.scope !== scope) return
@@ -123,7 +119,7 @@ export function useCreationFlow({
       useCreationDraftStore.getState().draft.sourceText === originalText
 
     try {
-      if (backup && file) {
+      if (file?.name.toLowerCase().endsWith('.json')) {
         const { restoreBackup } =
           await import('@/lib/offline-resume-manager/backup')
 
@@ -382,6 +378,7 @@ export function useCreationFlow({
     prepareProfile: prepareProfileDraft,
     clearError: () => setError(null),
     cancelRead: () => {
+      setError(null)
       abortRef.current?.abort()
       setImportStage(null)
     },

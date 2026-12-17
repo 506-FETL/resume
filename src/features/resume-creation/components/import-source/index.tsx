@@ -1,12 +1,8 @@
-import { ChevronDown, ClipboardPaste, Upload } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { ClipboardPaste, FileUp } from 'lucide-react'
+import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible'
+import { FileUpload, FileUploadDropzone } from '@/components/ui/file-upload'
 import { Label } from '@/components/ui/label'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
@@ -18,6 +14,7 @@ import {
 import type { ImportStage } from '@/lib/resume-import/organize'
 import { cn } from '@/lib/utils'
 import { useCreationDraftStore } from '../../store'
+import { ChoiceArt } from '../choose-step/artwork'
 
 const stageLabels = {
   reading: '正在读取文件…',
@@ -32,201 +29,165 @@ export default function ImportSource({
   stage,
 }: {
   online: boolean
-  onImport: (
-    allowOnline: boolean,
-    file?: File,
-    backup?: boolean,
-  ) => Promise<void>
+  onImport: (allowOnline: boolean, file?: File) => Promise<void>
   onCancel: () => void
   stage: ImportStage | null
 }) {
-  const reduceMotion = useReducedMotion()
-  const backupRef = useRef<HTMLInputElement>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
+  const reduced = useReducedMotion()
   const [allowOnline, setAllowOnline] = useState(false)
-  const [dragging, setDragging] = useState(false)
+  const [invalidFile, setInvalidFile] = useState(false)
   const consentId = useId()
   const draft = useCreationDraftStore((state) => state.draft)
   const patch = useCreationDraftStore((state) => state.patch)
+  const saving = useCreationDraftStore((state) => state.saving)
   const locked = Boolean(draft.creation)
+  const [paste, setPaste] = useState(Boolean(draft.sourceText))
 
   return (
-    <div className='space-y-4'>
-      {online && (
-        <div className='space-y-1.5'>
-          <Label htmlFor={consentId} className='w-fit cursor-pointer leading-5'>
-            <Checkbox
-              id={consentId}
-              checked={allowOnline}
-              disabled={locked || Boolean(stage)}
-              aria-describedby={`${consentId}-note`}
-              onCheckedChange={(checked) => setAllowOnline(checked === true)}
-              className={
-                reduceMotion
-                  ? 'transition-none [&_*]:transition-none'
-                  : undefined
-              }
-            />
-            使用在线辅助识别
-          </Label>
-          <p
-            id={`${consentId}-note`}
-            className='pl-6 text-xs leading-5 text-muted-foreground'
-          >
-            默认仅在本机识别。开启后，会把文件中提取的文字或粘贴的内容发送给在线模型，不上传原文件，也不扣
-            AI 额度。
-          </p>
-        </div>
-      )}
-      <div
-        className={cn(
-          'flex flex-col items-center gap-2 rounded-xl text-center transition-colors duration-(--ui-motion-fast) sm:border sm:border-dashed sm:px-5 sm:py-8',
-          reduceMotion && 'transition-none',
-          dragging ? 'border-primary bg-accent' : 'sm:bg-muted/20',
-        )}
-        onDragOver={(event) => {
-          event.preventDefault()
-
-          if (!locked) setDragging(true)
-        }}
-        onDragLeave={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node | null))
-            setDragging(false)
-        }}
-        onDrop={(event) => {
-          event.preventDefault()
-          setDragging(false)
-
-          const file = event.dataTransfer.files[0]
-
-          if (file && !locked) onImport(allowOnline, file)
-        }}
-      >
-        <Button
-          size='lg'
-          className='w-full sm:w-auto'
-          disabled={locked}
-          onClick={() => fileRef.current?.click()}
-        >
-          <Upload aria-hidden />
-          {stage ? '换一个文件' : '选择文件'}
-        </Button>
-        <p className='text-xs leading-5 text-muted-foreground'>
-          <span className='hidden sm:inline'>
-            {dragging ? '松开即可导入' : '也可拖入文件'} ·{' '}
-          </span>
-          PDF 或 DOCX，最大 10 MB
-        </p>
-        <input
-          ref={fileRef}
-          type='file'
-          accept={RESUME_FILE_ACCEPT}
-          hidden
-          disabled={locked}
-          aria-label='选择旧简历文件'
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-
-            event.target.value = ''
-
-            if (file) onImport(allowOnline, file)
-          }}
-        />
-      </div>
-      <Collapsible
-        defaultOpen={Boolean(draft.sourceText)}
-        onOpenChange={onCancel}
-      >
-        <CollapsibleTrigger asChild>
-          <Button
-            variant='outline'
-            size='lg'
-            className='group w-full shadow-none'
-            disabled={locked}
-          >
-            <ClipboardPaste aria-hidden />
-            粘贴文字
-            <ChevronDown
-              aria-hidden
+    <div className='flex min-h-0 flex-col gap-4'>
+      <div className='-m-1 min-h-0 space-y-4 overflow-y-auto overscroll-contain p-1 [@media(max-height:500px)]:space-y-2'>
+        <div role='group' aria-label='导入方式' className='flex gap-5 border-b'>
+          {[
+            { label: '上传文件', icon: FileUp, text: false },
+            { label: '粘贴文字', icon: ClipboardPaste, text: true },
+          ].map(({ label, icon: Icon, text }) => (
+            <Button
+              key={label}
+              type='button'
+              variant='ghost'
+              aria-pressed={paste === text}
               className={cn(
-                'group-data-[state=open]:rotate-180',
-                !reduceMotion &&
-                  'transition-transform duration-(--ui-motion-base) ease-(--ui-motion-enter-ease)',
+                '-mb-px h-10 rounded-none border-0 border-b-2 px-0 text-muted-foreground hover:bg-transparent aria-pressed:border-foreground aria-pressed:text-foreground dark:hover:bg-transparent',
+                reduced && 'transition-none',
               )}
-            />
-          </Button>
-        </CollapsibleTrigger>
-        <CollapsibleContent
-          style={reduceMotion ? { animationDuration: '0s' } : undefined}
-        >
-          <div className='space-y-3 px-1 pt-3'>
-            <Textarea
-              aria-label='简历内容'
-              rows={8}
-              maxLength={MAX_RESUME_TEXT_LENGTH}
               disabled={locked}
-              className='max-h-72 min-h-40 resize-y'
-              placeholder='在这里粘贴简历内容'
-              value={draft.sourceText}
-              onChange={(event) => {
+              onClick={() => {
+                if (paste === text) return
+
                 onCancel()
-
-                patch({
-                  ...(draft.contentSource !== 'import' && {
-                    displayName: '',
-                    description: '',
-                  }),
-                  sourceText: event.target.value,
-                  sourceName: '粘贴内容',
-                  contentSource: 'import',
-                  content: null,
-                  selectedTemplate: undefined,
-                })
+                setInvalidFile(false)
+                setPaste(text)
               }}
-            />
-            <div className='flex flex-wrap items-center justify-between gap-2'>
-              <span className='text-xs text-muted-foreground'>
-                {draft.sourceText.length.toLocaleString()} / 60,000 字符
-              </span>
-              <Button
-                disabled={Boolean(stage) || locked || !draft.sourceText.trim()}
-                onClick={() => onImport(allowOnline)}
-              >
-                导入
-              </Button>
-            </div>
-          </div>
-        </CollapsibleContent>
-      </Collapsible>
-      <div className='flex justify-center'>
-        <input
-          ref={backupRef}
-          type='file'
-          accept='.json'
-          aria-label='选择本地备份'
-          hidden
-          disabled={locked || Boolean(stage)}
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-
-            event.target.value = ''
-
-            if (file) onImport(false, file, true)
-          }}
-        />
-        <Button
-          variant='link'
-          size='sm'
-          disabled={locked || Boolean(stage)}
-          onClick={() => backupRef.current?.click()}
+            >
+              <Icon aria-hidden />
+              {label}
+            </Button>
+          ))}
+        </div>
+        <div
+          key={String(paste)}
+          className={cn(
+            !reduced && 'animate-in fade-in duration-(--ui-motion-base)',
+          )}
         >
-          从 JSON 备份另存为本地简历
-        </Button>
+          {paste ? (
+            <div className='relative'>
+              <Textarea
+                aria-label='简历内容'
+                rows={8}
+                maxLength={MAX_RESUME_TEXT_LENGTH}
+                disabled={locked}
+                className='h-[clamp(8rem,30dvh,15rem)] resize-none rounded-xl p-4 pb-10 leading-6 shadow-none'
+                placeholder='在这里粘贴简历内容'
+                value={draft.sourceText}
+                onChange={(event) => {
+                  onCancel()
+
+                  patch({
+                    ...(draft.contentSource !== 'import' && {
+                      displayName: '',
+                      description: '',
+                    }),
+                    sourceText: event.target.value,
+                    sourceName: '粘贴内容',
+                    contentSource: 'import',
+                    content: null,
+                    selectedTemplate: undefined,
+                  })
+                }}
+              />
+              <span className='pointer-events-none absolute right-3 bottom-2 rounded bg-background px-1 text-xs text-muted-foreground tabular-nums'>
+                {draft.sourceText.length.toLocaleString()} /{' '}
+                {MAX_RESUME_TEXT_LENGTH.toLocaleString()}
+              </span>
+            </div>
+          ) : (
+            <FileUpload
+              value={[]}
+              label='选择旧简历文件'
+              accept={RESUME_FILE_ACCEPT}
+              disabled={locked}
+              onFileReject={() => {
+                onCancel()
+                setInvalidFile(true)
+              }}
+              onAccept={([file]) => {
+                setInvalidFile(false)
+                onImport(allowOnline, file)
+              }}
+            >
+              <FileUploadDropzone
+                role='button'
+                aria-label={stage ? '换一个文件' : '选择文件'}
+                className={cn(
+                  'group/choice min-h-[clamp(8rem,30dvh,15rem)] cursor-pointer gap-2 rounded-xl border border-dashed px-2 py-4 border-foreground/20 bg-muted/20 text-center hover:border-foreground/45 hover:bg-muted/45 focus-visible:ring-2 focus-visible:ring-ring data-dragging:border-amber-500 data-dragging:bg-amber-400/10 [@media(max-height:500px)]:py-2',
+                  reduced && 'transition-none',
+                )}
+              >
+                <ChoiceArt
+                  type='import'
+                  className='h-20 w-24 sm:h-20 sm:w-24 [@media(max-height:500px)]:hidden'
+                />
+                <p className='text-base font-medium'>
+                  <span className='hidden sm:inline'>拖放文件到这里，或</span>
+                  <span className='underline decoration-foreground/40 underline-offset-4'>
+                    {stage ? '换一个文件' : '选择文件'}
+                  </span>
+                </p>
+                <p className='text-xs text-muted-foreground sm:text-sm'>
+                  PDF、DOCX、JSON 备份 · 最大 10 MB
+                </p>
+              </FileUploadDropzone>
+            </FileUpload>
+          )}
+        </div>
+        {invalidFile && (
+          <p role='alert' className='text-sm text-destructive'>
+            请选择 PDF、DOCX 文件或 GResume 的 JSON 备份。
+          </p>
+        )}
+        {online && (
+          <div className='space-y-1'>
+            <Label
+              htmlFor={consentId}
+              className='w-fit cursor-pointer leading-5'
+            >
+              <Checkbox
+                id={consentId}
+                checked={allowOnline}
+                disabled={locked || Boolean(stage)}
+                aria-describedby={consentId + '-note'}
+                onCheckedChange={(checked) => setAllowOnline(checked === true)}
+                className={
+                  reduced ? 'transition-none **:transition-none' : undefined
+                }
+              />
+              使用在线辅助识别
+            </Label>
+            <p
+              id={consentId + '-note'}
+              className='pl-6 text-xs leading-5 text-muted-foreground'
+            >
+              不占用 AI 额度
+              {allowOnline && '，仅将简历文字发送给在线模型'}
+            </p>
+          </div>
+        )}
       </div>
-      {stage && (
+      {stage ? (
         <div
           role='status'
-          className='flex items-center gap-2 rounded-lg bg-muted/50 p-3 text-sm'
+          className='flex shrink-0 items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm'
         >
           <Spinner className='size-4 shrink-0' />
           <span className='flex-1'>{stageLabels[stage]}</span>
@@ -234,6 +195,23 @@ export default function ImportSource({
             取消
           </Button>
         </div>
+      ) : (
+        paste && (
+          <div className='flex shrink-0 items-center justify-end gap-3'>
+            {saving && (
+              <span role='status' className='text-xs text-muted-foreground'>
+                保存中…
+              </span>
+            )}
+            <Button
+              className='min-w-22'
+              disabled={locked || !draft.sourceText.trim()}
+              onClick={() => onImport(allowOnline)}
+            >
+              导入
+            </Button>
+          </div>
+        )
       )}
     </div>
   )
