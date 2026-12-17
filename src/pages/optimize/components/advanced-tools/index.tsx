@@ -15,7 +15,6 @@ import { AdvancedToolsModal } from './shared/modal'
 import { useJobContextStore } from '@/lib/job-context-store'
 import {
   AtsPreviewTool,
-  BenchmarkTool,
   FormatterTool,
   JobDescriptionTool,
   ToolSkeleton,
@@ -24,7 +23,6 @@ import { ToolCard } from '@/features/optimization-tools/tool-card'
 
 const toolContents = {
   'ats-preview': AtsPreviewTool,
-  benchmark: BenchmarkTool,
   formatter: FormatterTool,
   'job-description': JobDescriptionTool,
 }
@@ -204,14 +202,14 @@ export default function AdvancedTools() {
       )
     if (key === 'ats-preview') return <AtsPreviewTool resumeContext={context} />
 
-    return <BenchmarkTool resumeContext={context} />
+    return null
   }
 
   return (
     <>
       <section className='min-w-0 @container' aria-label='简历工具'>
         <h2 className='sr-only'>简历工具</h2>
-        <div className='grid grid-cols-4 items-center gap-x-1 @[36rem]:flex @[36rem]:justify-end @[40rem]:gap-x-2'>
+        <div className='grid grid-cols-3 items-center gap-x-1 @[36rem]:flex @[36rem]:justify-end @[40rem]:gap-x-2'>
           {TOOL_DEFINITIONS.map((tool) => (
             <ToolCard
               key={tool.key}

@@ -16,14 +16,14 @@ export function Workspace({
   return (
     <div
       className={cn(
-        'min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain wrap-anywhere md:grid md:grid-cols-[minmax(16rem,34%)_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] md:overflow-hidden',
+        'min-h-0 min-w-0 flex-1 overflow-y-auto border-t overscroll-contain wrap-anywhere md:grid md:grid-cols-[minmax(16rem,43%)_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] md:overflow-hidden',
         className,
       )}
     >
-      <aside className='min-w-0 space-y-5 border-b bg-muted/35 p-4 md:overflow-y-auto md:border-r md:border-b-0 md:p-6'>
+      <aside className='min-w-0 space-y-5 border-b bg-muted/25 p-4 md:overflow-y-auto md:border-r md:border-b-0 md:p-6 lg:px-7'>
         {side}
       </aside>
-      <div className='min-w-0 space-y-6 p-4 pb-8 md:overflow-y-auto md:p-6 lg:px-8'>
+      <div className='min-w-0 space-y-6 p-4 pb-8 md:overflow-y-auto md:p-6 lg:px-7'>
         {children}
       </div>
     </div>

@@ -10,8 +10,7 @@ export function StringValue({ value, variant }: FieldRendererProps<string>) {
     <span
       className={cn(
         'wrap-break-word whitespace-pre-wrap text-sm',
-        variant === 'before' &&
-          'text-muted-foreground line-through decoration-destructive/50 dark:decoration-red-400/50',
+        variant === 'before' && 'text-foreground/80',
         variant === 'after' && 'text-foreground font-medium',
       )}
     >

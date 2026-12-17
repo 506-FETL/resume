@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import type { AdvancedToolDefinition, AdvancedToolKey } from './types'
-import { BookOpenText, ListChecks, ScanText, TextSearch } from 'lucide-react'
+import { ListChecks, ScanText, FilePenLine } from 'lucide-react'
 
 export interface ToolVisualDefinition extends AdvancedToolDefinition {
   icon: LucideIcon
@@ -10,31 +10,24 @@ export interface ToolVisualDefinition extends AdvancedToolDefinition {
 export const TOOL_DEFINITIONS: ToolVisualDefinition[] = [
   {
     key: 'job-description',
-    title: '职位描述比对',
-    shortTitle: '职位比对',
-    description: '按岗位要求查经历',
-    icon: TextSearch,
+    title: '按岗位改写',
+    shortTitle: '岗位改写',
+    description: '对照职位描述，修改自己的经历',
+    icon: FilePenLine,
   },
   {
     key: 'formatter',
-    title: '批量应用建议',
-    shortTitle: '批量修改',
-    description: '勾选并核对检测建议',
+    title: '修改建议',
+    shortTitle: '修改建议',
+    description: '核对本次检测的修改建议',
     icon: ListChecks,
   },
   {
     key: 'ats-preview',
     title: 'ATS 预览',
     shortTitle: 'ATS 预览',
-    description: '检查并导出纯文本',
+    description: '核对投递信息，导出纯文本',
     icon: ScanText,
-  },
-  {
-    key: 'benchmark',
-    title: '岗位内容参考',
-    shortTitle: '岗位参考',
-    description: '对照原文改写经历',
-    icon: BookOpenText,
   },
 ]
 

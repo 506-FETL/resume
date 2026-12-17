@@ -20,7 +20,7 @@ export default function ComparisonResultView({
   return (
     <section className='space-y-4 border-b pb-5'>
       <header className='flex flex-wrap items-center justify-between gap-2'>
-        <h3 className='text-lg font-semibold'>AI 比对建议</h3>
+        <h3 className='text-base font-semibold'>岗位分析</h3>
         <CopyText
           text={[result.summary, ...result.recommendations].join('\n')}
           label='复制建议'

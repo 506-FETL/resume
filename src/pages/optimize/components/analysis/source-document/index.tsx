@@ -1,11 +1,13 @@
 import type { Issue } from './utils'
 import type { ResumeSchema } from '@/lib/schema'
 import { useEffect, useMemo, useRef } from 'react'
-import { MessageSquareText } from 'lucide-react'
+import { Check, Highlighter } from 'lucide-react'
+import { severityConfig } from '../../../const'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { documentSections, targetsForPath, evidenceExcerpt } from './utils'
+import './annotation.css'
 
 interface Props {
   resume: ResumeSchema
@@ -16,15 +18,10 @@ interface Props {
 }
 
 const tones = {
-  high: 'bg-rose-500/10 decoration-rose-500/70 hover:bg-rose-500/20',
-  medium: 'bg-amber-500/15 decoration-amber-500 hover:bg-amber-500/25',
-  low: 'bg-sky-500/10 decoration-sky-500/70 hover:bg-sky-500/20',
-}
-
-const annotationTones = {
-  high: 'text-rose-600 dark:text-rose-400',
-  medium: 'text-amber-600 dark:text-amber-400',
-  low: 'text-sky-600 dark:text-sky-400',
+  high: '[--ink:var(--color-rose-500)]',
+  medium: '[--ink:var(--color-amber-500)]',
+  low: '[--ink:var(--color-sky-500)]',
+  done: '[--ink:var(--color-emerald-500)]',
 }
 
 function AnnotatedParagraph({
@@ -40,37 +37,25 @@ function AnnotatedParagraph({
 }) {
   const excerpt = evidenceExcerpt(issue, path, text) ?? text
   const start = text.indexOf(excerpt)
-  const Highlight = selected ? 'mark' : 'span'
+  const Icon = issue.done ? Check : Highlighter
 
   return (
     <>
       {text.slice(0, start)}
       {/* 保留静态纵向位置，让页边批注跟随证据所在行。 */}
-      <span
-        aria-hidden='true'
-        className={cn(
-          'absolute right-full inline-flex h-[1lh] w-5 items-center justify-center sm:w-7',
-          issue.done
-            ? 'text-emerald-600 dark:text-emerald-400'
-            : annotationTones[issue.severity],
-        )}
-      >
-        <MessageSquareText
-          className={cn('size-3.5', selected && 'fill-current/15')}
-        />
-      </span>
-      <Highlight
-        className={cn(
-          'text-inherit transition-colors duration-[inherit] ease-(--ui-motion-enter-ease)',
-          selected
-            ? issue.done
-              ? 'bg-emerald-500/15'
-              : tones[issue.severity]
-            : 'group-hover/button:bg-muted',
-        )}
-      >
-        {excerpt}
-      </Highlight>
+      {selected && (
+        <span
+          aria-hidden='true'
+          className='annotation-pen absolute right-full inline-flex h-[1lh] w-5 items-center justify-center sm:w-7'
+        >
+          <Icon className='size-4' strokeWidth={1.85} />
+        </span>
+      )}
+      {selected ? (
+        <mark className='annotation-ink'>{excerpt}</mark>
+      ) : (
+        <span className='annotation-ink'>{excerpt}</span>
+      )}
       {text.slice(start + excerpt.length)}
     </>
   )
@@ -222,34 +207,23 @@ export default function SourceDocument({
                               type='button'
                               variant='ghost'
                               aria-label={
-                                fieldLabel + '，' + issue.finding.title
+                                fieldLabel +
+                                '，' +
+                                issue.finding.title +
+                                '，' +
+                                (issue.done
+                                  ? '已处理'
+                                  : severityConfig[issue.severity].label)
                               }
                               aria-pressed={selected}
                               onClick={() => onSelect(issue.id)}
                               data-path={path}
-                              style={
-                                reduced
-                                  ? { transitionDuration: '0s' }
-                                  : undefined
-                              }
+                              data-reduced-motion={reduced}
                               className={cn(
-                                'inline h-auto max-w-full rounded-sm border-0 px-1 py-0 text-left align-baseline text-[length:inherit] leading-[inherit] font-[inherit] whitespace-pre-wrap decoration-1 underline-offset-4 select-text',
+                                'resume-annotation relative inline h-auto max-w-full rounded-sm border-0 px-0 py-0 text-left align-baseline text-[length:inherit] leading-[inherit] font-[inherit] whitespace-pre-wrap select-text text-inherit hover:bg-transparent hover:text-inherit dark:hover:bg-transparent',
+                                tones[issue.done ? 'done' : issue.severity],
                                 block &&
-                                  'relative block w-full rounded-none px-0 font-normal hover:bg-transparent hover:text-inherit dark:hover:bg-transparent',
-                                selected &&
-                                  !block &&
-                                  (issue.done
-                                    ? 'bg-emerald-500/15'
-                                    : tones[issue.severity]),
-                                !block && 'underline',
-                                !block && !selected && 'decoration-dotted',
-                                !block &&
-                                  !selected &&
-                                  (issue.severity === 'high'
-                                    ? 'decoration-rose-500'
-                                    : issue.severity === 'medium'
-                                      ? 'decoration-amber-600'
-                                      : 'decoration-sky-600'),
+                                  'block w-full rounded-none font-normal',
                               )}
                             >
                               {block ? (
@@ -260,7 +234,7 @@ export default function SourceDocument({
                                   selected={selected}
                                 />
                               ) : (
-                                value
+                                <span className='annotation-ink'>{value}</span>
                               )}
                             </Button>
                           ) : (

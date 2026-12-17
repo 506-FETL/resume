@@ -1,166 +1,230 @@
-import type { ResumeToolContext } from '@/features/optimization-tools/types'
-import { ArrowDownToLine, ChevronRight, Quote } from 'lucide-react'
-import useAtsStore from '../../../store'
-import { useMemo, useState, useRef } from 'react'
+import { useMemo, useState } from 'react'
+import { ArrowUpToLine, PencilLine, Undo2 } from 'lucide-react'
+import { toast } from 'sonner'
+import type { ResumeSchema } from '@/lib/schema'
 import { Button } from '@/components/ui/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { Textarea } from '@/components/ui/textarea'
-import { cn } from '@/lib/utils'
-import { CopyText, EditResume, Workspace } from '../shared/workspace'
+import { Spinner } from '@/components/ui/spinner'
+import { ValueEditor } from '../../analysis/custom-editor/deferred'
+import useAtsStore from '@/pages/optimize/store'
+import { formatToolError } from '@/features/optimization-tools/config'
+import { EditResume } from '../shared/workspace'
 import { SourcePicker } from './source-picker'
-import { guides } from './const'
-import { suggestGuide, writingSamples } from './utils'
+import { suggestGuide } from './utils'
+import {
+  experienceFields,
+  matchExperiences,
+  prioritizeLine,
+} from './experience'
+import { validDraft, saveExperience } from './save'
+import { HighlightedLine } from '../job-description/local-comparison'
 
-export default function BenchmarkTool({
-  resumeContext,
-}: {
-  resumeContext: ResumeToolContext
-}) {
-  const { resume, resumeId } = resumeContext
-  const suggested = useMemo(() => suggestGuide(resume), [resume])
-  const samples = useMemo(() => writingSamples(resume), [resume])
-  const [role, setRole] = useState('')
-  const [index, setIndex] = useState(0)
-  const draftKey = resumeContext.resumeType + ':' + resumeId
-  const draft = useAtsStore((state) => state.writingDrafts[draftKey] ?? '')
-  const setDraft = useAtsStore((state) => state.setWritingDraft)
-  const draftRef = useRef<HTMLTextAreaElement>(null)
-  const guide = guides.find((item) => item.key === role) ?? suggested
-  const topic = guide.topics[index]
+interface Props {
+  resume: ResumeSchema
+  id: string
+  sessionKey: string
+  description: string
+}
 
-  function append(text: string) {
-    const next = draft ? draft + '\n' + text : text
+export default function ExperienceEditor({
+  resume,
+  id,
+  sessionKey,
+  description,
+}: Props) {
+  const samples = useMemo(() => experienceFields(resume), [resume])
 
-    setDraft(draftKey, next)
+  const { ranked, hasTerms } = useMemo(
+    () => matchExperiences(samples, description),
+    [samples, description],
+  )
 
-    requestAnimationFrame(() => {
-      const field = draftRef.current
+  const [selected, setSelected] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [revision, setRevision] = useState(0)
+  const source = ranked.find((r) => r.sample.key === selected) ?? ranked[0]
+  const entry = source?.sample
+  const draftKey = sessionKey + ':' + entry?.key
+  const draft = useAtsStore((s) => s.writingDrafts[draftKey])
+  const setDraft = useAtsStore((s) => s.setWritingDraft)
 
-      if (!field) return
+  const topic = useMemo(() => {
+    if (!entry) return
 
-      field.focus({ preventScroll: true })
-      field.setSelectionRange(next.length, next.length)
-      field.scrollIntoView({ block: 'nearest' })
-    })
+    const topics = suggestGuide(resume).topics
+
+    return (
+      topics.find((t) => t.words.some((w) => description.includes(w))) ??
+      topics.find((t) => t.words.some((w) => entry.text.includes(w)))
+    )
+  }, [entry, resume, description])
+
+  if (!entry)
+    return (
+      <div className='space-y-4 py-6'>
+        <h3 className='text-base font-medium'>还没有可改写的经历</h3>
+        <EditResume id={id} />
+      </div>
+    )
+
+  const hits = source.hits.map((t) => t.term)
+  const stale = !!draft && draft.before !== entry.html
+  const changed = draft && draft.after !== draft.before
+  const promote = !draft && prioritizeLine(entry.html, hits)
+  const canSave = changed && !stale && validDraft(draft.after)
+
+  function start(after: string) {
+    setSelected(entry.key)
+    setDraft(draftKey, { before: entry.html, after })
+    setError('')
+  }
+
+  async function save() {
+    const context = useAtsStore.getState().advancedToolResumeContext
+
+    if (!context || context.resume !== resume || !draft || !canSave || saving)
+      return
+
+    setError('')
+    setSaving(true)
+
+    try {
+      if (await saveExperience(entry, draft.before, draft.after, context)) {
+        setDraft(draftKey)
+        toast.success('已保存到简历')
+      }
+    } catch (e) {
+      setError(formatToolError(e))
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
-    <Workspace
-      side={
-        <>
-          <div className='space-y-3'>
-            <h3 className='text-base font-semibold'>目标岗位</h3>
-            <Select
-              value={guide.key}
-              onValueChange={(value) => {
-                setRole(value)
-                setIndex(0)
+    <section className='min-w-0 space-y-5' aria-label='改写经历'>
+      <div className='flex items-center gap-2' inert={saving}>
+        <SourcePicker
+          samples={ranked.map((r) => r.sample)}
+          source={entry}
+          onSelect={(key) => {
+            setSelected(key)
+            setError('')
+          }}
+        />
+        {!draft && (
+          <Button size='sm' onClick={() => start(entry.html)}>
+            <PencilLine />
+            编辑经历
+          </Button>
+        )}
+      </div>
+      {entry.detail && (
+        <p className='-mt-3 text-sm text-muted-foreground'>{entry.detail}</p>
+      )}
+      {draft ? (
+        <div className='space-y-3'>
+          <div className='max-w-full wrap-anywhere' inert={saving}>
+            <ValueEditor
+              key={draftKey + revision}
+              valueType='html_string'
+              value={draft.after}
+              onChange={(value) => {
+                if (typeof value === 'string') {
+                  setDraft(draftKey, { ...draft, after: value })
+                  setError('')
+                }
               }}
-            >
-              <SelectTrigger
-                aria-label='目标岗位'
-                className='w-full bg-background'
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {guides.map((item) => (
-                  <SelectItem key={item.key} value={item.key}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            />
           </div>
-          <div className='space-y-2' role='group' aria-label='写作主题'>
-            {guide.topics.map((item, i) => (
+          {stale ? (
+            <p role='alert' className='text-sm text-destructive'>
+              原文已变化，不能覆盖。请复制草稿后取消编辑。
+            </p>
+          ) : error ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {error}
+            </p>
+          ) : changed && !canSave ? (
+            <p className='text-sm text-destructive'>
+              请填写经历并删掉待补充标记。
+            </p>
+          ) : null}
+          <div className='flex flex-wrap items-center justify-end gap-1'>
+            {changed && !stale && (
               <Button
-                key={item.title}
+                className='mr-auto'
+                size='sm'
                 variant='ghost'
-                aria-pressed={i === index}
-                onClick={() => setIndex(i)}
-                className={cn(
-                  'h-auto w-full justify-start gap-3 px-3 py-3 text-left whitespace-normal',
-                  i === index &&
-                    'bg-background font-semibold shadow-xs hover:bg-background',
-                )}
+                disabled={saving}
+                onClick={() => {
+                  start(entry.html)
+                  setRevision((v) => v + 1)
+                }}
               >
-                <span className='text-xs tabular-nums opacity-65'>
-                  0{i + 1}
-                </span>
-                <span className='min-w-0 flex-1'>{item.title}</span>
-                {i === index && <ChevronRight />}
+                <Undo2 />
+                还原
               </Button>
-            ))}
-          </div>
-        </>
-      }
-    >
-      <section className='space-y-4'>
-        <h3 className='text-lg leading-7 font-semibold tracking-tight'>
-          {topic.question}
-        </h3>
-        <div className='space-y-2 rounded-lg bg-muted/60 p-4'>
-          <div className='flex flex-wrap items-center justify-between gap-2'>
-            <h4 className='flex items-center gap-2 font-medium'>
-              <Quote className='size-4' />
-              参考句式
-            </h4>
+            )}
             <Button
               variant='ghost'
               size='sm'
-              onClick={() => append(topic.example)}
+              disabled={saving}
+              onClick={() => {
+                setDraft(draftKey)
+                setError('')
+              }}
             >
-              <ArrowDownToLine />
-              加入草稿
+              取消
+            </Button>
+            <Button
+              disabled={!canSave || saving}
+              aria-busy={saving}
+              onClick={save}
+            >
+              {saving && <Spinner />}保存到简历
             </Button>
           </div>
-          <p className='leading-7'>{topic.example}</p>
-        </div>
-      </section>
-      <SourcePicker
-        key={guide.key + index}
-        samples={samples}
-        words={topic.words}
-        onQuote={append}
-      />
-      <div className='space-y-3'>
-        <div className='flex items-center justify-between gap-2'>
-          <label htmlFor='role-draft' className='font-medium'>
-            我的草稿
-          </label>
-          {draft.trim() && (
-            <span
-              id='role-draft-note'
-              className='text-xs text-muted-foreground'
-            >
-              刷新后草稿会丢失
-            </span>
+          {topic && (
+            <details className='border-t pt-3 text-sm text-muted-foreground'>
+              <summary className='cursor-pointer'>这段怎么写？</summary>
+              <p className='mt-2 leading-6'>{topic.question}</p>
+            </details>
           )}
         </div>
-        <Textarea
-          ref={draftRef}
-          id='role-draft'
-          value={draft}
-          onChange={(event) => setDraft(draftKey, event.target.value)}
-          aria-describedby={draft.trim() ? 'role-draft-note' : undefined}
-          className='max-h-64 min-h-32 p-3 leading-6'
-        />
-        <div className='flex flex-wrap justify-end gap-2'>
-          <EditResume id={resumeId} />
-          <CopyText
-            label='复制草稿'
-            className='bg-primary text-primary-foreground hover:bg-primary/80 hover:text-primary-foreground'
-            text={draft}
-          />
-        </div>
-      </div>
-    </Workspace>
+      ) : (
+        <>
+          <ul
+            aria-label='经历原文'
+            className='list-disc space-y-3 pl-4 text-[15px] leading-7 wrap-anywhere marker:text-muted-foreground/60'
+          >
+            {Array.from(entry.text.matchAll(/[^\n]+/g)).map(
+              ({ 0: line, index }, position) => (
+                <li key={index} className='pl-1'>
+                  <HighlightedLine text={line} terms={hits} />
+                  {promote &&
+                    promote.line === position &&
+                    promote.text === line && (
+                      <Button
+                        className='mt-1 flex gap-1 px-2 text-sm'
+                        variant='outline'
+                        size='sm'
+                        onClick={() => start(promote.html)}
+                      >
+                        <ArrowUpToLine />
+                        提到首行
+                      </Button>
+                    )}
+                </li>
+              ),
+            )}
+          </ul>
+          {hasTerms && !ranked[0].hits.length && (
+            <p className='border-t pt-4 text-sm text-muted-foreground'>
+              没找到相同表述，可以直接编辑经历。
+            </p>
+          )}
+        </>
+      )}
+    </section>
   )
 }

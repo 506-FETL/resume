@@ -7,7 +7,9 @@ import type { ResumeToolContext } from '@/features/optimization-tools/types'
 import type { ComponentProps } from 'react'
 import { createDeferredComponent } from '@/components/deferred-content'
 import { ContentSkeleton } from '@/components/loading-skeleton'
-import { GitBranch, Sparkles } from 'lucide-react'
+import { Files } from 'lucide-react'
+import { MIN_JD_CHARS } from '@/components/jd-variant/const'
+import { cn } from '@/lib/utils'
 import {
   useCallback,
   useEffect,
@@ -21,14 +23,14 @@ import { useNavigate } from 'react-router-dom'
 import { analyzeDescription } from './analyze'
 import { deferDialog } from '@/components/deferred-dialog'
 import type { JdVariantDialogProps } from '@/components/jd-variant/components/generator-dialog'
-import { MIN_JD_CHARS } from '@/components/jd-variant/const'
-import { LocalComparison } from './local-comparison'
+import ExperienceEditor from '../benchmark'
 import { resumeStamp } from './keywords'
 import { Workspace } from '../shared/workspace'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import useUserStore from '@/store/user'
+import useAiQuotaStore from '@/store/ai-quota'
 import useCurrentResumeStore from '@/store/resume/current'
 import { getJobDescriptionSessionKey } from './const'
 import useJobDescriptionToolStore, {
@@ -65,6 +67,7 @@ function JobDescriptionTool({
   initialJobDescription,
   loadFailed,
 }: JobDescriptionToolProps) {
+  const unlimited = useAiQuotaStore((state) => state.quota?.unlimited)
   const owner = useUserStore((state) => state.currentUser?.id ?? 'guest')
 
   const jobContext = useJobContextStore((state) =>
@@ -185,8 +188,6 @@ function JobDescriptionTool({
   const analysisDone =
     current && analysisState.status === 'complete' && Boolean(result)
 
-  const canDerive = analysisDone && jobDescriptionLength >= MIN_JD_CHARS
-
   const [deriveOpen, setDeriveOpen] = useState(false)
   const navigate = useNavigate()
 
@@ -197,6 +198,7 @@ function JobDescriptionTool({
   const jobDescriptionId = useId()
   const noticeId = useId()
   const canCompare = Boolean(resume && jobDescriptionLength)
+  const canGenerate = jobDescriptionLength >= MIN_JD_CHARS
 
   const setAnalysisOpen = useCallback(
     (open: boolean) => update(sessionKey, { analysisOpen: open }),
@@ -205,16 +207,21 @@ function JobDescriptionTool({
 
   return (
     <Workspace
-      className='md:grid-cols-[38%_minmax(0,1fr)]'
+      className='md:grid-cols-[37%_minmax(0,1fr)]'
       side={
         <>
           <div className='space-y-3'>
-            <label
-              htmlFor={jobDescriptionId}
-              className='block text-base font-semibold'
-            >
-              职位描述
-            </label>
+            <div className='flex items-center justify-between gap-3'>
+              <label
+                htmlFor={jobDescriptionId}
+                className='text-base font-semibold'
+              >
+                职位描述
+              </label>
+              <span className='text-xs text-muted-foreground tabular-nums'>
+                {jobDescriptionLength ? jobDescriptionLength + ' 字' : ''}
+              </span>
+            </div>
             {jobContext && (
               <p className='text-xs text-muted-foreground'>
                 {jobContext.company} · {jobContext.position}
@@ -223,6 +230,7 @@ function JobDescriptionTool({
             <div className='relative'>
               <Textarea
                 id={jobDescriptionId}
+                aria-label='职位描述'
                 value={jobDescription}
                 aria-busy={fillingDescription}
                 readOnly={analyzing}
@@ -239,9 +247,12 @@ function JobDescriptionTool({
                   )
                 }}
                 placeholder={
-                  fillingDescription ? undefined : '粘贴岗位职责和任职要求'
+                  fillingDescription ? undefined : '粘贴招聘信息，找出相关经历'
                 }
-                className='peer max-h-96 min-h-36 resize-y bg-background p-3 leading-6 md:min-h-60'
+                className={cn(
+                  'peer h-24 min-h-20 max-h-80 resize-y bg-background p-3 leading-6 placeholder:text-muted-foreground',
+                  !analysisDone && 'md:h-[clamp(10rem,28dvh,16rem)]',
+                )}
               />
               {fillingDescription && (
                 <ContentSkeleton
@@ -264,53 +275,65 @@ function JobDescriptionTool({
               </div>
             )}
           </div>
-          <div className='space-y-2'>
-            {canCompare && (
+          {canCompare && (
+            <div className='space-y-2'>
+              <div className='flex flex-wrap gap-2'>
+                {canGenerate && (
+                  <Button
+                    variant='outline'
+                    className='grow'
+                    disabled={analyzing}
+                    aria-describedby={noticeId}
+                    onClick={(event) => {
+                      event.currentTarget.focus({ preventScroll: true })
+                      setDeriveOpen(true)
+                    }}
+                  >
+                    <Files />
+                    生成岗位版简历
+                  </Button>
+                )}
+                <Button
+                  aria-describedby={noticeId}
+                  variant='outline'
+                  className='grow'
+                  onClick={() =>
+                    resume &&
+                    stamp &&
+                    analyzeDescription(
+                      sessionKey,
+                      resume,
+                      jobDescription,
+                      stamp,
+                    )
+                  }
+                  disabled={analyzing}
+                  aria-busy={analyzing}
+                >
+                  {analyzing && <Spinner />}
+                  {analyzing
+                    ? '正在比对'
+                    : current && analysisError
+                      ? '重试 AI 比对'
+                      : analysisDone
+                        ? '重新比对'
+                        : '开始 AI 比对'}
+                </Button>
+              </div>
               <p
                 id={noticeId}
-                className='text-xs leading-5 text-balance text-muted-foreground'
+                className='text-xs leading-5 text-muted-foreground'
               >
-                发送职位描述和简历正文（不含基本信息栏），消耗额度。
+                AI 读取职位描述和已保存的简历正文。
+                {unlimited
+                  ? canGenerate && '岗位版另存为新简历。'
+                  : canGenerate
+                    ? '比对消耗额度 1 点，生成副本 2 点。'
+                    : '比对消耗额度 1 点。'}
               </p>
-            )}
-            <Button
-              aria-describedby={canCompare ? noticeId : undefined}
-              className='w-full'
-              onClick={() =>
-                resume &&
-                stamp &&
-                analyzeDescription(sessionKey, resume, jobDescription, stamp)
-              }
-              disabled={analyzing || !canCompare}
-              aria-busy={analyzing}
-            >
-              {analyzing ? <Spinner /> : <Sparkles />}
-              {analyzing
-                ? '正在比对'
-                : current && analysisError
-                  ? '重试 AI 比对'
-                  : analysisDone
-                    ? '重新比对'
-                    : '开始 AI 比对'}
-            </Button>
-            {analysisDone &&
-              (canDerive ? (
-                <Button
-                  variant='outline'
-                  className='w-full'
-                  onClick={() => setDeriveOpen(true)}
-                >
-                  <GitBranch />
-                  生成岗位版简历
-                </Button>
-              ) : (
-                <p className='text-xs leading-5 text-muted-foreground'>
-                  再补 {MIN_JD_CHARS - jobDescriptionLength}{' '}
-                  字可生成岗位版简历。
-                </p>
-              ))}
-          </div>
-          {result && stamp && !current && (
+            </div>
+          )}
+          {result && stamp && !current && jobDescriptionLength > 0 && (
             <p
               role='status'
               className='text-sm leading-6 text-muted-foreground'
@@ -318,7 +341,7 @@ function JobDescriptionTool({
               内容已变更，请重新比对。
             </p>
           )}
-          {(analyzing || current) && hasAnalysisFlow && (
+          {(analyzing || (current && analysisError)) && hasAnalysisFlow && (
             <AnalysisTrace
               analysisError={analysisError}
               analysisOpen={analysisOpen}
@@ -354,13 +377,12 @@ function JobDescriptionTool({
     >
       {analysisDone && result && <ComparisonResultView result={result} />}
       {resume ? (
-        <LocalComparison
+        <ExperienceEditor
+          key={sessionKey}
+          sessionKey={sessionKey}
           description={description}
           resume={resume}
           id={resumeId}
-          aiTerms={
-            analysisDone && result ? result.extractedKeywords : undefined
-          }
         />
       ) : loadFailed ? null : (
         <ContentSkeleton label='正在读取简历' rows={4} />

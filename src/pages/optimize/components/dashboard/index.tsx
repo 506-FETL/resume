@@ -10,7 +10,10 @@ export default function OptimizeDashboard() {
   if (reportId == null && !loading) return null
 
   return (
-    <AnimatedContent animationKey={reportId ?? 'loading'} className='min-w-0'>
+    <AnimatedContent
+      animationKey={reportId == null ? 'loading' : 'report'}
+      className='min-w-0'
+    >
       {reportId == null ? (
         <OptimizeSummarySkeleton />
       ) : (

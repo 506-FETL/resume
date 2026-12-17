@@ -1,5 +1,5 @@
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { WorkspaceIntro } from '@/components/workspace-intro'
 import { PageTitle } from '@/components/layout/page-layout'
 import { AnimatedContent } from '@/components/motion/animated-content'
@@ -20,17 +20,19 @@ function Header() {
   const loading = useAtsStore((s) => s.loading)
   const reduceMotion = useReducedMotion()
 
-  const [isOpen, setIsOpen] = useState(false)
+  const isOpen = useAtsStore((s) => s.analysisOpen)
+  const setIsOpen = useAtsStore((s) => s.setAnalysisOpen)
+
+  useEffect(() => () => setIsOpen(false), [setIsOpen])
+
+  const [opener, setOpener] = useState<HTMLElement | null>(null)
 
   const hasAnalysis = useAtsStore(
-    ({ analysisState, selectedResumeId }) =>
+    ({ analysisState, selectedResumeId, currentAtsConfig, analysisError }) =>
       analysisState.resumeId === selectedResumeId &&
-      analysisState.status !== 'idle' &&
-      Boolean(
-        analysisState.reasoning ||
-        analysisState.content ||
-        Object.keys(analysisState.logs).length,
-      ),
+      (analysisState.status === 'complete'
+        ? currentAtsConfig?.id === analysisState.reportId
+        : analysisState.status !== 'idle' || Boolean(analysisError)),
   )
 
   const isProcessing = status !== 'idle' && status !== 'complete'
@@ -47,20 +49,32 @@ function Header() {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload)
   }, [isProcessing])
 
-  const handleStartAnalysis = useCallback(() => {
-    setIsOpen(true)
+  function handleStartAnalysis() {
+    setOpener(document.getElementById('optimize-start-analysis'))
+    startAnalysis()
+  }
 
-    startAnalysis({
-      onComplete: () => {
-        if (!reduceMotion)
-          import('./utils').then(({ celebrate }) => celebrate()).catch(() => {})
-      },
-    })
-  }, [startAnalysis, reduceMotion])
-
-  const handleViewAnalysis = useCallback(() => {
+  function handleViewAnalysis() {
+    setOpener(document.getElementById('optimize-view-analysis'))
     setIsOpen(true)
-  }, [])
+  }
+
+  function closeAnalysis(viewReport = false) {
+    if (viewReport) {
+      const overview = document.getElementById('optimize-report')
+
+      setOpener(document.getElementById('optimize-score-details') ?? overview)
+
+      overview?.scrollIntoView({
+        block: 'nearest',
+        behavior: reduceMotion ? 'instant' : 'smooth',
+      })
+    } else if (isProcessing) {
+      setOpener(document.getElementById('optimize-view-analysis'))
+    }
+
+    setIsOpen(false)
+  }
 
   return (
     <div className='min-w-0'>
@@ -144,7 +158,12 @@ function Header() {
           </div>
         ) : null}
       </AnimatedContent>
-      <AnalysisDialog open={isOpen} onOpenChange={setIsOpen} />
+      <AnalysisDialog
+        open={isOpen && hasAnalysis}
+        onClose={closeAnalysis}
+        onRetry={handleStartAnalysis}
+        opener={opener}
+      />
     </div>
   )
 }

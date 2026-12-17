@@ -4,8 +4,7 @@ import useAiQuotaStore from '@/store/ai-quota'
 import { Button } from '@/components/ui/button'
 import useAtsStore from '../../../store'
 
-// 对应 llm-proxy/pricing.ts 中 ATS 评估的固定费用。
-const ANALYSIS_COST = 3
+import { ANALYSIS_COST } from '../../../const'
 
 interface AnalysisActionsProps {
   hasAnalysis: boolean
@@ -30,7 +29,12 @@ export function AnalysisActions({
   return (
     <>
       {hasAnalysis && (
-        <Button variant='secondary' size='sm' onClick={onViewAnalysis}>
+        <Button
+          id='optimize-view-analysis'
+          variant='secondary'
+          size='sm'
+          onClick={onViewAnalysis}
+        >
           <Search />
           查看分析
         </Button>

@@ -38,7 +38,7 @@ export default function IssueFix({
 }: Props) {
   const [changes, setChanges] = useState<Suggestion[]>()
   const [ready, setReady] = useState(false)
-  const suggestions = changes ?? finding.fix.suggestions
+  const suggestions = canApply && changes ? changes : finding.fix.suggestions
 
   const needsInput = hasUnresolvedSuggestionInput(
     suggestions.filter((item) => !item.fixed),
@@ -58,10 +58,10 @@ export default function IssueFix({
         if (!next) close()
       }}
       returnFocusTo={opener}
-      contentClassName='gap-0 md:h-[min(82dvh,40rem)] md:max-w-[min(49rem,calc(100vw-3rem))] data-[swipe-axis=y]:[--drawer-content-height:90dvh]'
+      contentClassName='gap-0 md:h-[min(82dvh,40rem)] md:max-w-[min(49rem,calc(100vw-3rem))] data-[swipe-axis=y]:[--drawer-content-height:92dvh] data-[swipe-axis=y]:[--drawer-content-max-height:92dvh]'
     >
-      <header className='shrink-0 border-b px-5 py-4 md:pr-14'>
-        <ResponsiveDialogTitle className='text-base font-semibold'>
+      <header className='min-w-0 shrink-0 border-b px-4 pt-2 pb-3 md:px-5 md:py-4 md:pr-14'>
+        <ResponsiveDialogTitle className='line-clamp-2 text-base font-semibold wrap-anywhere'>
           {finding.title}
         </ResponsiveDialogTitle>
         <ResponsiveDialogDescription className='sr-only'>
@@ -70,6 +70,7 @@ export default function IssueFix({
       </header>
       <Content
         finding={finding}
+        editable={canApply}
         suggestions={suggestions}
         onChange={setChanges}
         onReadyChange={setReady}
