@@ -10,10 +10,11 @@ export interface TemplateSwitchUndoRecord {
 export interface TemplateSwitchState {
   sessionKey: string | null
   open: boolean
+  origin: 'toolbar' | 'layout'
   selectedBinding: ResumeTemplateBinding | null
   conflictBinding: ResumeTemplateBinding | null
   undoRecord: TemplateSwitchUndoRecord | null
-  openDialog: () => boolean
+  openDialog: (origin?: TemplateSwitchState['origin']) => boolean
   closeDialog: () => void
   selectTemplate: (binding: ResumeTemplateBinding) => void
   applyTemplate: (input: {

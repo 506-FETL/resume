@@ -1,29 +1,6 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Page } from '@playwright/test'
-import { setupNetwork } from './page'
-
-async function createExample(page: Page, baseURL?: string) {
-  await setupNetwork(page, baseURL)
-  await page.goto('/resume')
-  await page.getByRole('button', { name: /创建简历/ }).click()
-
-  const dialog = page.getByRole('dialog', { name: '创建简历' })
-
-  await dialog.getByRole('button', { name: /从示例开始/ }).click()
-  await dialog.getByRole('button', { name: '选择模板' }).click()
-  await dialog.getByRole('button', { name: '选择验收模板' }).click()
-  await dialog.getByRole('button', { name: '下一步' }).click()
-  await dialog.getByRole('textbox', { name: '简历名称' }).fill('编辑器验收')
-  await dialog.getByRole('button', { name: '创建简历', exact: true }).click()
-
-  await expect(page).toHaveURL(/\/resume\/editor/)
-
-  const name = page.getByRole('textbox', { name: /姓名/ })
-
-  await expect(name).toHaveValue('示例用户', { timeout: 15000 })
-
-  return name
-}
+import { expect, test } from '@playwright/test'
+import { createExample } from './editor-example'
 
 test('从示例新建简历，姓名自动保存，刷新后读回表单、预览和 PDF 打印副本', async ({
   page,

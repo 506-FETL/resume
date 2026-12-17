@@ -27,7 +27,7 @@ interface ResumeCheckState {
   canUndo: boolean
   busy: boolean
   revision: number
-  tab: 'edit' | 'checks'
+  tab: 'edit' | 'layout' | 'checks'
   filter: CheckFilter
   selectedIssueId: string | null
   selectedTargetIndex: number
@@ -36,7 +36,7 @@ interface ResumeCheckState {
   requestVersion: number
   reset: (identity: string, resumeId: string, ownerId: string | null) => void
   requestChecks: (filter?: CheckFilter, issueId?: string) => void
-  setTab: (tab: 'edit' | 'checks') => void
+  setTab: (tab: 'edit' | 'layout' | 'checks') => void
   setFilter: (filter: CheckFilter) => void
   locate: (issueId: string, targetIndex?: number) => void
 }
@@ -71,7 +71,7 @@ const initial = {
   requestVersion: 0,
 }
 
-function focusTab(tab: 'edit' | 'checks') {
+function focusTab(tab: 'edit' | 'layout' | 'checks') {
   if (typeof document === 'undefined') return
 
   const trigger = Array.from(

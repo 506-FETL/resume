@@ -25,7 +25,6 @@ import { cn } from '@/lib/utils'
 import useResumeConfigStore from '@/store/resume/config'
 import useResumeStore from '@/store/resume/form'
 import { useTemplateCatalogEntry } from '../../../hooks/use-template-catalog-entry'
-import { useTemplateSwitchSession } from '../../../hooks/use-template-switch-session'
 import { useTemplateSwitchStore } from '../../../template-switch/store'
 import TemplateSwitchDialog from '../../template-switch-dialog'
 
@@ -44,8 +43,6 @@ export default function TemplateSettings({
   const undoRecord = useTemplateSwitchStore((state) => state.undoRecord)
   const [menuOpen, setMenuOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
-
-  useTemplateSwitchSession()
 
   return (
     <>
@@ -68,8 +65,9 @@ export default function TemplateSettings({
             'w-80 max-w-[calc(100vw-2rem)]',
             reducedMotion && 'animate-none! duration-0!',
           )}
-          side={isMobile ? 'bottom' : 'right'}
-          align={isMobile ? 'end' : 'start'}
+          side='bottom'
+          align='end'
+          collisionPadding={12}
           onCloseAutoFocus={(event) => {
             if (useTemplateSwitchStore.getState().open) event.preventDefault()
           }}

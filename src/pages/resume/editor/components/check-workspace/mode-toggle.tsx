@@ -1,9 +1,9 @@
-import { motion } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { useId } from 'react'
+import { MobileSortDrawer } from '../sidebar/mobile-sort-drawer'
+import { ListTree } from 'lucide-react'
+import { ModeIcon } from './mode-icon'
+import { Button } from '@/components/ui/button'
+import useResumeStore from '@/store/resume/form'
 import { TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useIsMobile } from '@/hooks/use-mobile'
-import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { useResumeCheckStore } from '../../store/checks'
 import {
@@ -12,70 +12,76 @@ import {
 } from '../../utils/check-presentation'
 
 export function CheckModeToggle() {
+  const order = useResumeStore((state) => state.order)
+  const visibilityState = useResumeStore((state) => state.visibility)
+  const onUpdateOrder = useResumeStore((state) => state.updateOrder)
+  const onToggleVisibility = useResumeStore((state) => state.toggleVisibility)
   const tab = useResumeCheckStore((state) => state.tab)
   const issues = useResumeCheckStore((state) => state.issues)
-  const reduced = useReducedMotion()
-  const isMobile = useIsMobile()
-  const id = useId()
   const count = issues.filter((issue) => !issue.resolved).length
   const severity = highestCheckSeverity(issues)
 
   return (
-    <TabsList
-      aria-label='编辑模式'
-      className={cn(
-        'shrink-0',
-        isMobile
-          ? 'group-data-[orientation=horizontal]/tabs:h-9'
-          : 'group-data-[orientation=horizontal]/tabs:h-8',
-      )}
-    >
-      {(['edit', 'checks'] as const).map((value) => {
-        const label =
-          value === 'edit' ? '编辑' : `检查${count ? ` ${count}` : ''}`
-
-        return (
-          <TabsTrigger
-            key={value}
-            value={value}
-            data-check-mode={value}
-            data-severity={value === 'checks' ? severity : undefined}
-            aria-label={label}
-            className={cn(
-              'relative isolate transition-colors data-[state=active]:bg-transparent data-[state=active]:shadow-none dark:data-[state=active]:bg-transparent',
-              'px-2.5',
-              value === 'checks' && severity && CHECK_LEVELS[severity].color,
-              value === 'checks' &&
-                severity === 'error' &&
-                'data-[state=active]:text-red-700 dark:data-[state=active]:text-red-300',
-              value === 'checks' &&
-                severity === 'warning' &&
-                'data-[state=active]:text-amber-700 dark:data-[state=active]:text-amber-300',
-              value === 'checks' &&
-                severity === 'suggestion' &&
-                'data-[state=active]:text-blue-700 dark:data-[state=active]:text-blue-300',
-            )}
-            style={{ transitionDuration: `${reduced ? 0 : DURATION.fast}s` }}
-          >
-            {tab === value && (
-              <motion.span
-                layoutId={`check-tab-${id}`}
+    <>
+      <TabsList
+        aria-label='编辑模式'
+        className='gap-0.5 rounded-xl bg-muted/90 p-1 group-data-[orientation=horizontal]/tabs:h-10 [&_button]:gap-1.5 [&_button]:rounded-lg [&_button]:px-2 @min-[442px]/modes:[&_button]:px-3 [&_svg]:hidden max-md:@min-[332px]/modes:[&_svg]:block md:@min-[364px]/modes:[&_svg]:block [&_button]:font-semibold [&_button]:cursor-pointer [&_button]:transition-none [&_[data-state=active]]:bg-background [&_[data-state=active]]:shadow-sm'
+      >
+        <TabsTrigger asChild value='edit' data-check-mode='edit'>
+          <button type='button'>
+            <ModeIcon name='edit' active={tab === 'edit'} /> 编辑
+          </button>
+        </TabsTrigger>
+        <TabsTrigger asChild value='layout' data-check-mode='layout'>
+          <button type='button'>
+            <ModeIcon name='layout' active={tab === 'layout'} /> 排版
+          </button>
+        </TabsTrigger>
+        <TabsTrigger
+          asChild
+          value='checks'
+          data-check-mode='checks'
+          data-severity={severity}
+          aria-label={'检查' + (count ? ' ' + count : '')}
+        >
+          <button type='button'>
+            <ModeIcon name='checks' active={tab === 'checks'} /> 检查
+            {count > 0 && (
+              <span
                 className={cn(
-                  'absolute inset-0 -z-10 rounded-md bg-background shadow-xs',
-                  value === 'checks' &&
-                    severity &&
-                    CHECK_LEVELS[severity].badge,
+                  'inline-flex min-w-4 h-4 items-center justify-center rounded-full bg-foreground/10 px-1 text-[11px] font-semibold tabular-nums',
+                  severity && CHECK_LEVELS[severity].badge,
                 )}
-                transition={{
-                  duration: reduced ? 0 : DURATION.base,
-                  ease: EASE.out,
-                }}
-              />
+              >
+                {count}
+              </span>
             )}
-            {label}
-          </TabsTrigger>
-        )
-      })}
-    </TabsList>
+          </button>
+        </TabsTrigger>
+      </TabsList>
+      {tab === 'edit' && (
+        <MobileSortDrawer
+          order={order}
+          visibilityState={visibilityState}
+          onConfirm={onUpdateOrder}
+          onToggleVisibility={onToggleVisibility}
+          trigger={
+            <Button
+              variant='ghost'
+              data-feature-guide-sort
+              aria-label='管理栏目'
+              title='管理栏目'
+              className='ml-auto shrink-0 gap-1.5 px-2 font-medium text-foreground/80 hover:text-foreground'
+            >
+              <ListTree />
+              <span className='hidden @min-[390px]/modes:inline'>管理栏目</span>
+              <span className='@min-[390px]/modes:hidden @max-[254px]/modes:hidden'>
+                栏目
+              </span>
+            </Button>
+          }
+        />
+      )}
+    </>
   )
 }

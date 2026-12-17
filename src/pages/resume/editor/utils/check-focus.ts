@@ -101,12 +101,21 @@ export function focusCheckField(target: CheckTarget, reduced: boolean) {
         inputs[datePart ? Number(datePart[1]) : 0] ??
         inputs[0]
 
-      if (!input) return
+      // 富文本分包挂载前，工具栏可能先于正文出现。
+      if (
+        !input ||
+        (field.querySelector('.simple-editor-wrapper') &&
+          !input.isContentEditable)
+      ) {
+        if (performance.now() < settleUntil) frame = requestAnimationFrame(seek)
+
+        return
+      }
 
       stop()
 
       field.scrollIntoView({
-        block: 'center',
+        block: 'nearest',
         behavior: reduced ? 'instant' : 'smooth',
       })
 

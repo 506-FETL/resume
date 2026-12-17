@@ -26,6 +26,7 @@ export const useTemplateSwitchStore = create<TemplateSwitchState>(
   (set, get) => ({
     sessionKey: null,
     open: false,
+    origin: 'toolbar',
     selectedBinding: null,
     conflictBinding: null,
     undoRecord: null,
@@ -62,7 +63,7 @@ export const useTemplateSwitchStore = create<TemplateSwitchState>(
         })
       }
     },
-    openDialog: () => {
+    openDialog: (origin = 'toolbar') => {
       get().synchronizeSession()
 
       const binding = useResumeStore.getState().templateBinding
@@ -71,6 +72,7 @@ export const useTemplateSwitchStore = create<TemplateSwitchState>(
 
       set({
         open: true,
+        origin,
         selectedBinding: { ...binding },
         conflictBinding: null,
       })

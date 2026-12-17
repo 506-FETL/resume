@@ -1,3 +1,4 @@
+import { useTemplateSwitchSession } from '../../hooks/use-template-switch-session'
 import { FileDown, ListChecks } from 'lucide-react'
 import {
   editorToolbarLayout,
@@ -24,13 +25,15 @@ import { FontSettings } from './font-settings'
 import { ResumeHistoryVersionDropdown } from './history-version-dropdown'
 import { SpacingSettings } from './spacing-settings'
 import TemplateSettings from './template-settings'
-import { VariantLineageButton } from './variant-lineage-button'
 
 export function ResumeConfigToolbar() {
+  useTemplateSwitchSession()
+
   const isMobile = useIsMobile()
   const reduced = useReducedMotion()
   const isToolbarLoading = useResumeStore((state) => !state.isInitialized)
   const panelOpen = usePreparationUiStore((state) => state.panelOpen)
+  const setSlot = usePreparationUiStore((state) => state.setToolbarSlot)
   const reviewActive = useResumeReviewStore((state) => state.active)
   const editingDisabled = isToolbarLoading || reviewActive
   const requestChecks = useResumeCheckStore((state) => state.requestChecks)
@@ -40,57 +43,79 @@ export function ResumeConfigToolbar() {
   const severity = highestCheckSeverity(issues)
 
   return (
-    <div
-      role='group'
-      aria-label='简历工具栏'
-      className={`${editorToolbarLayout} @min-[17rem]/editor-toolbar:@max-[46rem]/editor-toolbar:[&_button]:size-9 @max-[17rem]/editor-toolbar:[&_button]:size-8 @max-[46rem]/editor-toolbar:[&_button]:shrink-0 @max-[46rem]/editor-toolbar:[&_button]:p-0 @max-[46rem]/editor-toolbar:[&_button>span]:hidden`}
-    >
-      <div role='group' aria-label='排版设置' className={editorToolbarGroup}>
-        <SpacingSettings isMobile={isMobile} disabled={editingDisabled} />
-
-        {!isMobile && (
-          <FontSettings isMobile={false} disabled={editingDisabled} />
-        )}
-
-        <TemplateSettings isMobile={isMobile} disabled={editingDisabled} />
-      </div>
-      <Separator orientation='vertical' className={editorToolbarDivider} />
-      <div role='group' aria-label='版本管理' className={editorToolbarGroup}>
-        <ResumeHistoryVersionDropdown reviewActive={reviewActive} />
-
-        <VariantLineageButton reviewActive={reviewActive} />
-      </div>
-      <Preparation isMobile={isMobile} />
-      {(isMobile || !panelOpen) && (
-        <Button
-          variant='outline'
-          size={isMobile ? 'icon' : 'sm'}
-          disabled={editingDisabled}
-          data-severity={severity}
-          className={cn(
-            '@min-[46rem]/editor-toolbar:min-w-22',
-            severity && CHECK_LEVELS[severity].control,
-          )}
-          style={{ transitionDuration: `${reduced ? 0 : DURATION.fast}s` }}
-          aria-label={`检查简历${count ? `，${count}项待查看` : ''}${severity ? `，包含${CHECK_LEVELS[severity].label}` : ''}`}
-          onClick={() => requestChecks()}
-        >
-          <ListChecks data-icon='inline-start' />
-          {!isMobile && <span>检查{count ? ` ${count}` : ''}</span>}
-        </Button>
+    <>
+      {!isMobile && panelOpen && (
+        <div
+          data-editor-controls
+          className='flex min-w-0 flex-1 px-2'
+          ref={setSlot}
+        />
       )}
-      <ExportDialog
-        trigger={
+      <div
+        role='group'
+        data-editor-controls
+        aria-label='简历工具栏'
+        className={`${editorToolbarLayout} @min-[17rem]/editor-toolbar:@max-[46rem]/editor-toolbar:[&_button]:size-9 @max-[17rem]/editor-toolbar:[&_button]:size-8 @max-[46rem]/editor-toolbar:[&_button]:shrink-0 @max-[46rem]/editor-toolbar:[&_button]:p-0 @max-[46rem]/editor-toolbar:[&_button>span]:hidden`}
+      >
+        {(isMobile || !panelOpen) && (
+          <>
+            <div
+              role='group'
+              aria-label='排版设置'
+              className={editorToolbarGroup}
+            >
+              <SpacingSettings isMobile={isMobile} disabled={editingDisabled} />
+
+              {!isMobile && (
+                <FontSettings isMobile={false} disabled={editingDisabled} />
+              )}
+
+              <TemplateSettings
+                isMobile={isMobile}
+                disabled={editingDisabled}
+              />
+            </div>
+            <Separator
+              orientation='vertical'
+              className={editorToolbarDivider}
+            />
+          </>
+        )}
+        <div role='group' aria-label='版本管理' className={editorToolbarGroup}>
+          <ResumeHistoryVersionDropdown reviewActive={reviewActive} />
+        </div>
+        <Preparation isMobile={isMobile} />
+        {(isMobile || !panelOpen) && (
           <Button
-            aria-label='导出简历'
+            variant='outline'
             size={isMobile ? 'icon' : 'sm'}
-            disabled={isToolbarLoading || reviewActive}
+            disabled={editingDisabled}
+            data-severity={severity}
+            className={cn(
+              '@min-[46rem]/editor-toolbar:min-w-22',
+              severity && CHECK_LEVELS[severity].control,
+            )}
+            style={{ transitionDuration: `${reduced ? 0 : DURATION.fast}s` }}
+            aria-label={`检查简历${count ? `，${count}项待查看` : ''}${severity ? `，包含${CHECK_LEVELS[severity].label}` : ''}`}
+            onClick={() => requestChecks()}
           >
-            <FileDown data-icon='inline-start' />
-            {!isMobile && <span>导出</span>}
+            <ListChecks data-icon='inline-start' />
+            {!isMobile && <span>检查{count ? ` ${count}` : ''}</span>}
           </Button>
-        }
-      />
-    </div>
+        )}
+        <ExportDialog
+          trigger={
+            <Button
+              aria-label='导出简历'
+              size={isMobile ? 'icon' : 'sm'}
+              disabled={isToolbarLoading || reviewActive}
+            >
+              <FileDown data-icon='inline-start' />
+              {!isMobile && <span>导出</span>}
+            </Button>
+          }
+        />
+      </div>
+    </>
   )
 }

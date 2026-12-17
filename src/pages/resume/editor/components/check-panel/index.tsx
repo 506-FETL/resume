@@ -4,40 +4,29 @@ import { memo, useRef } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { useShallow } from 'zustand/react/shallow'
 import type { CheckSeverity } from '@/lib/resume-checks/types'
-import { Check, RotateCw } from 'lucide-react'
+import { CircleAlert, RotateCw } from 'lucide-react'
+import { EmptyResult } from './empty-result'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import { PresenceDiv } from '@/components/motion/presence-item'
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '@/components/ui/accordion'
+import { Accordion, AccordionItem } from '@/components/ui/accordion'
 import { Button } from '@/components/ui/button'
-import { DURATION, EASE, SPRING } from '@/lib/motion'
-import { SECTION_LABELS } from '@/lib/resume-preparation/const'
+import { DURATION, EASE } from '@/lib/motion'
+import { IssueHeading } from './issue-heading'
 import { cn } from '@/lib/utils'
 import { useResumeReviewStore } from '../../review-store'
 import { useResumeCheckStore } from '../../store/checks'
-import {
-  applyCheckSuggestion,
-  editCheckIssue,
-  keepCheckIssue,
-} from '../../utils/check-actions'
+import { IssueDetails } from './issue-details'
 import { CHECK_LEVELS } from '../../utils/check-presentation'
 
 function CheckPanel() {
   const state = useResumeCheckStore(
     useShallow((state) => ({
-      aiCount: state.aiCount,
       busy: state.busy,
-      canUndo: state.canUndo,
       filter: state.filter,
       issues: state.issues,
       locate: state.locate,
       locationMessage: state.locationMessage,
-      proofreadError: state.proofreadError,
       proofreadStatus: state.proofreadStatus,
       ruleError: state.ruleError,
       ruleStatus: state.ruleStatus,
@@ -50,7 +39,7 @@ function CheckPanel() {
 
   const review = useResumeReviewStore((value) => value.active)
   const reduced = useReducedMotion()
-  const filterAllRef = useRef<HTMLButtonElement>(null)
+  const focusRef = useRef<HTMLHeadingElement>(null)
   const active = state.issues.filter((issue) => !issue.resolved)
   const resolved = state.issues.filter((issue) => issue.resolved)
   const counts = { error: 0, warning: 0, suggestion: 0 }
@@ -68,118 +57,161 @@ function CheckPanel() {
 
   const disabled = review || state.busy || state.ruleStatus !== 'ready'
 
+  const ready = state.ruleStatus === 'ready'
+  const error = state.ruleStatus === 'error'
+  const empty = ready && !active.length && state.filter !== 'resolved'
+
+  const filters = [
+    { value: 'all' as const, label: '全部', count: active.length },
+    ...(Object.keys(CHECK_LEVELS) as CheckSeverity[]).map((value) => ({
+      value,
+      label: CHECK_LEVELS[value].label,
+      count: counts[value],
+    })),
+    { value: 'resolved' as const, label: '已处理', count: resolved.length },
+  ].filter(
+    ({ value, count }) => value === 'all' || count || value === state.filter,
+  )
+
+  const hasFilters =
+    !!state.issues.length &&
+    (filters.length > 2 || resolved.length > 0 || state.filter !== 'all')
+
+  const severity = (Object.keys(CHECK_LEVELS) as CheckSeverity[]).find(
+    (level) => counts[level] === active.length,
+  )
+
+  const counter = {
+    warning: ' 项待核对',
+    error: ' 项错误',
+    suggestion: ' 条建议',
+  }
+
+  const summary = error
+    ? '本地检查未完成'
+    : !ready
+      ? '正在检查…'
+      : active.length
+        ? active.length + (severity ? counter[severity] : ' 项待处理')
+        : state.filter === 'resolved'
+          ? '已处理的提醒'
+          : '简历检查'
+
   return (
-    <div className='flex h-full min-h-0 flex-col' data-resume-check-panel>
-      <div className='shrink-0 space-y-3 px-4 py-3'>
+    <div
+      className='h-full min-h-0 overflow-y-auto overscroll-contain px-4 @min-[420px]/panel:px-6 scroll-pb-24'
+      data-resume-check-panel
+    >
+      <div className='pt-4'>
         <div className='flex items-center justify-between gap-2'>
-          <p className='text-xs text-muted-foreground' role='status'>
-            {state.ruleStatus === 'ready'
-              ? '本地检查已完成'
-              : state.ruleStatus === 'error'
-                ? '检查未完成'
-                : '正在检查…'}
-          </p>
+          <h3
+            ref={focusRef}
+            tabIndex={-1}
+            className='text-base font-semibold tabular-nums outline-none'
+            role='status'
+          >
+            {summary}
+          </h3>
           <Button
-            size='icon-xs'
+            size='sm'
             variant='ghost'
-            aria-label='重新检查'
-            disabled={state.busy}
+            className='-mr-2 text-muted-foreground max-md:h-9'
+            disabled={state.busy || state.ruleStatus === 'checking'}
             onClick={() =>
               useResumeCheckStore.setState((value) => ({
                 revision: value.revision + 1,
               }))
             }
           >
-            <RotateCw />
+            <RotateCw className='size-3.5' />
+            重新检查
           </Button>
         </div>
-        <div className='flex flex-wrap gap-1.5' aria-label='按严重程度筛选'>
-          <Button
-            ref={filterAllRef}
-            variant='ghost'
-            size='xs'
-            aria-pressed={state.filter === 'all'}
-            className={cn(
-              'border border-transparent',
-              state.filter === 'all' && 'border-border bg-muted',
-            )}
-            onClick={() => state.setFilter('all')}
+        {hasFilters && (
+          <div
+            role='group'
+            className='mt-2 flex flex-wrap gap-x-3 @min-[420px]/panel:gap-x-5 border-b'
+            aria-label='按严重程度筛选'
           >
-            全部 {active.length}
-          </Button>
-          {(Object.keys(CHECK_LEVELS) as CheckSeverity[]).map((level) => (
-            <Button
-              key={level}
-              variant='ghost'
-              size='xs'
-              aria-pressed={state.filter === level}
-              className={cn(
-                'border border-transparent',
-                CHECK_LEVELS[level].badge,
-                state.filter === level && 'border-current',
-              )}
-              onClick={() => state.setFilter(level)}
-            >
-              {CHECK_LEVELS[level].label} {counts[level]}
-            </Button>
-          ))}
-          {resolved.length > 0 && (
-            <Button
-              size='xs'
-              variant='ghost'
-              aria-pressed={state.filter === 'resolved'}
-              onClick={() => state.setFilter('resolved')}
-            >
-              已处理 {resolved.length}
-            </Button>
-          )}
-        </div>
-        {state.ruleError && (
-          <p className='text-xs text-destructive' role='alert'>
-            {state.ruleError}
-          </p>
+            {filters.map(({ value, label, count }) => (
+              <Button
+                key={value}
+                variant='ghost'
+                size='sm'
+                aria-pressed={state.filter === value}
+                className={cn(
+                  'rounded-none px-0.5 h-10 -mb-px border-0 border-b-2 hover:bg-transparent',
+                  state.filter === value
+                    ? 'border-foreground font-semibold'
+                    : 'text-muted-foreground border-transparent',
+                )}
+                onClick={() => state.setFilter(value)}
+              >
+                {label} <span className='text-xs tabular-nums'>{count}</span>
+              </Button>
+            ))}
+          </div>
         )}
         {state.sourceError && (
           <p
-            className='text-xs text-amber-700 dark:text-amber-300'
+            className='mt-3 text-sm text-amber-700 dark:text-amber-300'
             role='alert'
           >
             来源记录未能读取，可重新检查。正文检查与导出仍可使用。
           </p>
         )}
       </div>
-
-      <div className='min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 [scrollbar-gutter:stable]'>
+      <div
+        className={cn(
+          empty &&
+            'pt-[min(9dvh,5rem)] [@container_editor-drawer_(max-height:500px)]:pt-0',
+        )}
+      >
         <AnimatedContent
           animationKey={
             visible.length
               ? 'issues'
-              : `empty-${state.filter}-${state.ruleStatus}`
+              : 'empty-' + state.filter + '-' + state.ruleStatus
           }
         >
-          {visible.length === 0 &&
-          state.ruleStatus !== 'ready' &&
-          state.ruleStatus !== 'error' ? (
+          {!visible.length && !ready && !error ? (
             <OptionRowsSkeleton label='正在准备检查结果' />
-          ) : visible.length === 0 ? (
-            <div className='flex items-start gap-2 py-8 text-sm text-muted-foreground'>
-              <Check className='mt-0.5 size-4 shrink-0' />
-              <div>
-                {state.ruleStatus === 'ready'
-                  ? state.filter === 'all'
-                    ? '本地规则未发现待处理问题'
-                    : '这一类没有待处理的问题'
-                  : '暂时无法完成本地检查，请重试'}
-                {state.filter === 'all' &&
-                  state.proofreadStatus !== 'ready' && (
-                    <p className='mt-1 text-xs'>
-                      文字校对尚未完成，可在下方继续检查。
-                    </p>
-                  )}
-              </div>
+          ) : error ? (
+            <div
+              className='my-4 flex gap-2 rounded-lg bg-destructive/5 p-4 text-sm text-destructive'
+              role='alert'
+            >
+              <CircleAlert className='size-5 shrink-0' />
+              {state.ruleError || '暂时无法完成本地检查，请重试'}
+            </div>
+          ) : empty ? (
+            <EmptyResult
+              message={
+                resolved.length
+                  ? '所有提醒已处理'
+                  : state.proofreadStatus === 'ready'
+                    ? '检查完成，未发现问题'
+                    : '本地检查未发现问题'
+              }
+            />
+          ) : !visible.length ? (
+            <div className='py-8 text-center space-y-3 text-sm text-muted-foreground'>
+              <p>
+                {state.filter === 'resolved'
+                  ? '还没有已处理的提醒'
+                  : '这一类没有待处理的问题'}
+              </p>
+              <Button
+                size='sm'
+                variant='outline'
+                onClick={() => state.setFilter('all')}
+              >
+                查看全部
+              </Button>
             </div>
           ) : (
             <Accordion
+              className='mt-2'
               type='single'
               collapsible
               value={state.selectedIssueId ?? ''}
@@ -191,9 +223,6 @@ function CheckPanel() {
             >
               <AnimatePresence initial={false} mode='popLayout'>
                 {visible.map((issue) => {
-                  const level = CHECK_LEVELS[issue.severity]
-                  const Icon = level.icon
-
                   // 其余字段只用于确认签名，不是额外缺失的标题。
                   const targetCount = issue.id.startsWith('missing:title:')
                     ? 1
@@ -207,12 +236,10 @@ function CheckPanel() {
                         )
                       : 0
 
-                  const target = issue.targets[targetIndex]
-
                   return (
                     <AccordionItem key={issue.id} value={issue.id} asChild>
                       <PresenceDiv
-                        layout={reduced ? false : 'position'}
+                        className='min-w-0 rounded-xl -mx-2 px-2 @min-[420px]/panel:-mx-3 @min-[420px]/panel:px-3 not-last:border-b-0 data-[state=open]:bg-muted/60 hover:bg-muted/50 motion-safe:transition-colors'
                         initial={reduced ? false : { opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{
@@ -225,153 +252,27 @@ function CheckPanel() {
                         transition={{
                           duration: reduced ? 0 : DURATION.base,
                           ease: EASE.out,
-                          layout: reduced ? { duration: 0 } : SPRING.layout,
                         }}
                       >
-                        <AccordionTrigger className='items-start gap-2 py-3.5 text-left hover:no-underline'>
-                          <Icon
-                            className={cn(
-                              'mt-0.5 size-4 shrink-0',
-                              level.color,
-                            )}
-                            aria-label={level.label}
-                          />
-                          <span className='min-w-0 flex-1'>
-                            <span className='block text-sm font-medium'>
-                              {issue.title}
-                            </span>
-                            <span className='mt-1 block text-xs font-normal text-muted-foreground'>
-                              {SECTION_LABELS[issue.section]}
-                              {targetCount > 1 ? ` · ${targetCount} 处` : ''}
-                              {issue.source === 'ai' ? ' · AI 待核对' : ''}
-                            </span>
-                          </span>
-                        </AccordionTrigger>
-                        <AccordionContent
-                          className='space-y-3 pl-6'
-                          style={{
-                            animationDuration: `${reduced ? 0 : DURATION.base}s`,
-                          }}
-                        >
-                          <p className='text-xs leading-5 text-muted-foreground'>
-                            {issue.detail}
-                          </p>
-                          {issue.id === state.selectedIssueId &&
-                            state.locationMessage && (
-                              <p
-                                className='text-xs text-muted-foreground'
-                                role='status'
-                              >
-                                {state.locationMessage}
-                              </p>
-                            )}
-                          {!!target?.quote && (
-                            <div className='max-h-36 overflow-auto break-words rounded-md bg-muted p-2.5 text-xs leading-5'>
-                              <span
-                                className={
-                                  issue.replacement
-                                    ? 'text-muted-foreground line-through'
-                                    : ''
-                                }
-                              >
-                                {target.quote}
-                              </span>
-                              {issue.replacement && (
-                                <span className='ml-2 font-medium'>
-                                  {issue.replacement}
-                                </span>
-                              )}
-                            </div>
-                          )}
-                          {targetCount > 1 && (
-                            <div className='flex items-center gap-2 text-xs text-muted-foreground'>
-                              <span>
-                                第 {targetIndex + 1} / {targetCount} 处
-                              </span>
-                              <Button
-                                size='xs'
-                                variant='ghost'
-                                onClick={() =>
-                                  state.locate(
-                                    issue.id,
-                                    (targetIndex + 1) % targetCount,
-                                  )
-                                }
-                              >
-                                下一处
-                              </Button>
-                            </div>
-                          )}
-                          <div className='flex flex-wrap gap-1.5'>
-                            {issue.resolved ? (
-                              <Button
-                                size='sm'
-                                variant='outline'
-                                disabled={disabled}
-                                onClick={() => {
-                                  filterAllRef.current?.focus({
-                                    preventScroll: true,
-                                  })
-
-                                  keepCheckIssue(issue, false)
-                                }}
-                              >
-                                恢复提醒
-                              </Button>
-                            ) : (
-                              <>
-                                {issue.replacement && (
-                                  <Button
-                                    size='sm'
-                                    variant='outline'
-                                    disabled={disabled}
-                                    onClick={() => {
-                                      filterAllRef.current?.focus({
-                                        preventScroll: true,
-                                      })
-
-                                      applyCheckSuggestion(issue)
-                                    }}
-                                  >
-                                    采用建议
-                                  </Button>
-                                )}
-                                {issue.source !== 'layout' && (
-                                  <Button
-                                    size='sm'
-                                    variant={
-                                      issue.replacement ? 'ghost' : 'outline'
-                                    }
-                                    disabled={disabled}
-                                    onClick={() =>
-                                      editCheckIssue(issue, targetIndex)
-                                    }
-                                  >
-                                    前往修改
-                                  </Button>
-                                )}
-                                <Button
-                                  size='sm'
-                                  variant='ghost'
-                                  disabled={disabled}
-                                  onClick={() => {
-                                    filterAllRef.current?.focus({
-                                      preventScroll: true,
-                                    })
-
-                                    keepCheckIssue(issue, true)
-                                  }}
-                                >
-                                  {issue.source === 'layout'
-                                    ? '暂不调整'
-                                    : issue.severity === 'warning'
-                                      ? '确认无误'
-                                      : '保留原文'}
-                                </Button>
-                              </>
-                            )}
-                          </div>
-                        </AccordionContent>
+                        <IssueHeading
+                          issue={issue}
+                          expanded={state.selectedIssueId === issue.id}
+                          targetCount={targetCount}
+                          targetIndex={targetIndex}
+                          disabled={disabled}
+                        />
+                        <IssueDetails
+                          issue={issue}
+                          targetCount={targetCount}
+                          targetIndex={targetIndex}
+                          disabled={disabled}
+                          focusRef={focusRef}
+                          message={
+                            issue.id === state.selectedIssueId
+                              ? state.locationMessage
+                              : null
+                          }
+                        />
                       </PresenceDiv>
                     </AccordionItem>
                   )
@@ -382,7 +283,9 @@ function CheckPanel() {
         </AnimatedContent>
       </div>
 
-      <CheckPanelFooter filterAllRef={filterAllRef} />
+      {(ready || state.proofreadStatus === 'running') && (
+        <CheckPanelFooter focusRef={focusRef} centered={empty} />
+      )}
     </div>
   )
 }

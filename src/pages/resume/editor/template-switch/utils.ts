@@ -1,4 +1,3 @@
-import type { TemplateDefinition } from '@/lib/resume-template/definition-schema'
 import type {
   PersistedResumeSnapshot,
   ResumeTemplateBinding,
@@ -32,32 +31,4 @@ export function createTemplateSwitchContentKey(
   const content = { ...snapshot, templateBinding: undefined }
 
   return JSON.stringify([templateBindingKey(binding), referenceDate, content])
-}
-
-/** 只检查实际渲染树，包括 region 的覆盖树，不从模板名称推断能力。 */
-export function templateHasPhoto(definition: TemplateDefinition): boolean {
-  function containsPhoto(value: unknown): boolean {
-    if (!value || typeof value !== 'object') return false
-    if (Array.isArray(value)) return value.some(containsPhoto)
-
-    const node = value as Record<string, unknown>
-
-    return node.type === 'photo' || Object.values(node).some(containsPhoto)
-  }
-
-  return definition.page.regions.some((region) =>
-    [
-      region.document ?? definition.document,
-      region.section ?? definition.section,
-      ...Object.keys(definition.contentByKind).map(
-        (kind) =>
-          region.contentByKind?.[
-            kind as keyof typeof definition.contentByKind
-          ] ??
-          definition.contentByKind[
-            kind as keyof typeof definition.contentByKind
-          ],
-      ),
-    ].some(containsPhoto),
-  )
 }

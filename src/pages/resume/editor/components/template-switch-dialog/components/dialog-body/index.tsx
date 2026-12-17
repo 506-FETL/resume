@@ -1,17 +1,9 @@
 import type { TemplateSwitchPreviewState } from '@/pages/resume/editor/components/template-switch-preview'
-import { ArrowRight, ImageOff, Undo2 } from 'lucide-react'
-import { motion } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { useState } from 'react'
+import { Check, FileText, Scan, ZoomIn } from 'lucide-react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import AnimatedContent from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useIsMobile } from '@/hooks/use-mobile'
-import { DURATION, EASE } from '@/lib/motion'
-import { templateKey } from '@/lib/resume-template/source/types'
 import { cn } from '@/lib/utils'
-import { useResumeTemplateStore } from '@/store/resume-template'
 import { useEditorSnapshot } from '../../../../hooks/use-editor-snapshot'
 import { useShallow } from 'zustand/react/shallow'
 import { useTemplateCatalogEntry } from '@/pages/resume/editor/hooks/use-template-catalog-entry'
@@ -19,7 +11,6 @@ import { useTemplateSwitchStore } from '@/pages/resume/editor/template-switch/st
 import {
   createTemplateSwitchContentKey,
   sameTemplateBinding,
-  templateHasPhoto,
   templateSwitchReferenceDate,
 } from '@/pages/resume/editor/template-switch/utils'
 import TemplateSwitchGallery from '@/pages/resume/editor/components/template-switch-gallery'
@@ -50,13 +41,12 @@ export default function TemplateSwitchDialogBody() {
   const current = useTemplateCatalogEntry(snapshot.templateBinding?.templateId)
   const selected = useTemplateCatalogEntry(binding?.templateId)
 
-  const definition = useResumeTemplateStore((store) =>
-    binding ? store.definitions[templateKey(binding)] : undefined,
-  )
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const [zoom, setZoom] = useState(false)
 
-  const reduceMotion = useReducedMotion()
-  const isMobile = useIsMobile()
-  const [mobileTab, setMobileTab] = useState<'list' | 'preview'>('list')
+  useLayoutEffect(() => {
+    viewportRef.current?.scrollTo(0, 0)
+  }, [binding?.templateId, binding?.templateVersion, zoom])
 
   const [prepared, setPrepared] = useState<TemplateSwitchPreviewState | null>(
     null,
@@ -83,11 +73,6 @@ export default function TemplateSwitchDialogBody() {
     : undefined
 
   const name = selected.item?.name ?? '所选模板'
-
-  const noPhoto =
-    !!snapshot.basics.photo &&
-    definition?.status === 'ready' &&
-    !templateHasPhoto(definition.data)
 
   const currentName = current.item?.name ?? '当前模板'
 
@@ -126,33 +111,6 @@ export default function TemplateSwitchDialogBody() {
 
   return (
     <>
-      <Tabs
-        value={mobileTab}
-        onValueChange={(value) => setMobileTab(value as 'list' | 'preview')}
-        className='shrink-0 md:hidden'
-      >
-        <TabsList
-          className='h-auto w-full rounded-none border-b bg-muted/30 p-2'
-          aria-label='模板选择视图'
-        >
-          <TabsTrigger
-            id='template-switch-list-tab'
-            aria-controls='template-switch-gallery-panel'
-            value='list'
-            className='flex-1'
-          >
-            选择模板
-          </TabsTrigger>
-          <TabsTrigger
-            id='template-switch-preview-tab'
-            aria-controls='template-switch-preview-panel'
-            value='preview'
-            className='flex-1'
-          >
-            简历预览{pageCount ? ` · ${pageCount} 页` : ''}
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
       {state.conflictBinding && (
         <p
           role='status'
@@ -163,115 +121,103 @@ export default function TemplateSwitchDialogBody() {
           ，已保留你的预览选择。
         </p>
       )}
-      <div className='relative flex min-h-0 flex-1'>
-        <motion.section
-          id='template-switch-preview-panel'
-          role={isMobile ? 'tabpanel' : undefined}
-          aria-labelledby={isMobile ? 'template-switch-preview-tab' : undefined}
-          aria-label='当前简历真实内容预览'
-          aria-hidden={isMobile && mobileTab !== 'preview'}
-          inert={isMobile && mobileTab !== 'preview'}
-          animate={{
-            opacity: isMobile && mobileTab !== 'preview' ? 0 : 1,
-            y: 0,
-          }}
-          transition={{
-            duration: reduceMotion ? 0 : DURATION.base,
-            ease: EASE.out,
-          }}
-          className={cn(
-            'absolute inset-0 flex min-h-0 min-w-0 flex-1 flex-col bg-muted/20 md:static',
-            isMobile && mobileTab !== 'preview' && 'pointer-events-none',
-          )}
-        >
-          <div className='flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs'>
-            <span className='min-w-0 flex-1 truncate font-medium'>
-              预览：
-              {name}
-            </span>
-            <span
-              role='status'
-              aria-live='polite'
-              className='flex h-5 min-w-20 shrink-0 items-center justify-end text-muted-foreground'
-            >
-              <AnimatedContent
-                animationKey={
-                  ready ? 'ready' : previewError ? 'error' : 'loading'
-                }
-                as='span'
-                className='inline-flex items-center gap-1.5 whitespace-nowrap'
-              >
-                {ready ? (
-                  `共 ${pageCount} 页`
-                ) : previewError ? (
-                  '预览暂不可用'
-                ) : (
-                  <>
-                    <span className='sr-only'>
-                      正在准备预览，完成后自动更新
-                    </span>
-                  </>
-                )}
-              </AnimatedContent>
-            </span>
-            {noPhoto && (
-              <p className='flex w-full items-center gap-1.5 text-muted-foreground'>
-                <ImageOff className='size-3.5 shrink-0' />
-                此模板不展示照片，照片仍会保留
-              </p>
-            )}
-          </div>
-          <div className='min-h-0 flex-1 overflow-auto overscroll-contain p-3 md:p-6'>
-            {binding && (
-              <TemplateSwitchPreview
-                snapshot={snapshot}
-                binding={binding}
-                contentKey={contentKey}
-                referenceDate={referenceDate}
-                onStateChange={setPrepared}
-              />
-            )}
-          </div>
-        </motion.section>
-        <motion.aside
+      <div className='grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto_auto] min-[560px]:grid-cols-[minmax(256px,46%)_minmax(0,1fr)] min-[560px]:grid-rows-[minmax(0,1fr)_auto]'>
+        <aside
           id='template-switch-gallery-panel'
-          role={isMobile ? 'tabpanel' : undefined}
-          aria-labelledby={isMobile ? 'template-switch-list-tab' : undefined}
           aria-label='可用简历模板'
-          aria-hidden={isMobile && mobileTab !== 'list'}
-          inert={isMobile && mobileTab !== 'list'}
-          animate={{ opacity: isMobile && mobileTab !== 'list' ? 0 : 1, y: 0 }}
-          transition={{
-            duration: reduceMotion ? 0 : DURATION.base,
-            ease: EASE.out,
-          }}
-          className={cn(
-            'absolute inset-0 flex min-h-0 min-w-0 flex-col bg-background md:static md:w-80 md:shrink-0 md:border-l lg:w-96',
-            isMobile && mobileTab !== 'list' && 'pointer-events-none',
-          )}
+          className='row-start-2 flex min-h-0 min-w-0 flex-col border-t min-[560px]:row-span-2 min-[560px]:row-start-1 min-[560px]:border-t-0 min-[560px]:border-r'
         >
           <TemplateSwitchGallery />
-        </motion.aside>
-      </div>
-      <footer className='flex shrink-0 items-center justify-between gap-3 border-t bg-background p-4 md:px-6'>
-        <p className='hidden items-center gap-1.5 text-xs text-muted-foreground md:flex'>
-          <Undo2 className='size-3.5' />
-          应用后可撤销，内容与外观设置保持不变
-        </p>
-        <div className='flex w-full justify-end gap-2 md:w-auto'>
-          <Button variant='outline' onClick={state.closeDialog}>
+        </aside>
+        <section
+          id='template-switch-preview-panel'
+          aria-label='当前简历真实内容预览'
+          className='row-start-1 flex min-h-0 min-w-0 flex-col bg-muted/70 min-[560px]:col-start-2'
+        >
+          <div className='flex h-11 shrink-0 items-center gap-2 px-3 text-sm md:h-16 md:px-5 [@media(max-height:500px)]:h-12'>
+            <FileText
+              aria-hidden
+              className='size-4 shrink-0 text-muted-foreground max-[370px]:hidden'
+            />
+            <span className='truncate font-medium'>{name}</span>
+            <span
+              role='status'
+              className='shrink-0 border-l border-foreground/15 pl-2 text-xs text-muted-foreground tabular-nums'
+            >
+              {ready
+                ? `共 ${pageCount} 页`
+                : previewError
+                  ? '预览暂不可用'
+                  : '正在排版…'}
+            </span>
+            <Button
+              type='button'
+              size='sm'
+              variant='ghost'
+              className='ml-auto shrink-0 gap-1 px-2 text-xs hover:bg-background'
+              disabled={!ready}
+              onClick={() => setZoom(!zoom)}
+            >
+              {zoom ? (
+                <>
+                  <Scan />
+                  适应整页
+                </>
+              ) : (
+                <>
+                  <ZoomIn />
+                  放大预览
+                </>
+              )}
+            </Button>
+          </div>
+          <div
+            ref={viewportRef}
+            data-testid='template-preview-viewport'
+            className='min-h-0 flex-1 overflow-auto overscroll-contain px-3 pt-1 pb-3 [container-type:size] md:px-5 md:pb-5'
+          >
+            <div
+              className={cn(
+                'mx-auto w-full',
+                zoom
+                  ? 'max-w-[794px] min-w-[620px]'
+                  : 'max-w-[calc(70.7cqh_-_2px)]',
+              )}
+            >
+              {binding && (
+                <TemplateSwitchPreview
+                  snapshot={snapshot}
+                  binding={binding}
+                  contentKey={contentKey}
+                  referenceDate={referenceDate}
+                  onStateChange={setPrepared}
+                />
+              )}
+            </div>
+          </div>
+        </section>
+        <footer className='flex items-center justify-end gap-2 border-t bg-background px-3 py-3 pb-[max(.75rem,env(safe-area-inset-bottom))] min-[560px]:col-start-2 md:px-5 md:py-4'>
+          <Button
+            className='h-10 px-6 max-[560px]:flex-1'
+            variant='outline'
+            onClick={state.closeDialog}
+          >
             取消
           </Button>
-          <Button disabled={!state.open || !ready || same} onClick={apply}>
+          <Button
+            className='h-10 min-w-32 max-[560px]:flex-[2]'
+            disabled={!state.open || !ready || same}
+            onClick={apply}
+          >
+            {!same && <Check className='size-4' />}
             {same
               ? '当前正在使用'
               : state.conflictBinding
                 ? '仍应用所选模板'
                 : '应用模板'}
-            {!same && <ArrowRight className='size-4' />}
           </Button>
-        </div>
-      </footer>
+        </footer>
+      </div>
     </>
   )
 }

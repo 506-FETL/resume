@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom'
+import { usePreparationUiStore } from '../../../preparation-store'
 import { Spinner } from '@/components/ui/spinner'
 import type { ReactNode } from 'react'
 import {
@@ -64,6 +66,7 @@ export function CollaborationControls({
       ? '同步到云端后即可分享'
       : undefined
 
+  const slot = usePreparationUiStore((state) => state.toolbarSlot)
   const HeaderTag = plain ? 'div' : DrawerHeader
   const TitleTag = plain ? 'h2' : DrawerTitle
 
@@ -84,7 +87,6 @@ export function CollaborationControls({
         isMobile && 'justify-between gap-1',
       )}
     >
-      {isMobile && actions}
       <div
         className={cn(
           'flex flex-wrap items-center gap-2',
@@ -92,20 +94,20 @@ export function CollaborationControls({
         )}
       >
         <Button
-          size={isMobile && !syncError ? 'icon' : 'sm'}
+          size={!syncError ? 'icon' : 'sm'}
           variant={syncError ? 'outline' : 'ghost'}
           onClick={onManualSync}
           disabled={isSyncing || !pendingChanges}
           aria-label={syncError ? '重试保存' : '手动保存'}
         >
           <Save className='size-4' />
-          {syncError ? '重试' : !isMobile && '手动保存'}
+          {syncError ? '重试' : null}
         </Button>
-        {(!isMobile || !isOffline) && (
+        {!isOffline && (
           <>
             <Button
               size={isMobile ? 'icon' : 'sm'}
-              variant={isSharing ? 'default' : 'outline'}
+              variant={isSharing ? 'default' : 'ghost'}
               onClick={openCollaborationDialog}
               disabled={Boolean(collabDisabledReason) || isCollabConnecting}
               aria-description={collabDisabledReason ?? undefined}
@@ -133,7 +135,7 @@ export function CollaborationControls({
             </Button>
             <Button
               size={isMobile ? 'icon' : 'sm'}
-              variant='outline'
+              variant='ghost'
               onClick={() => resumeId && openQuickDialog(resumeId, resumeName)}
               disabled={!canShare}
               aria-label='分享简历'
@@ -145,7 +147,7 @@ export function CollaborationControls({
           </>
         )}
       </div>
-      {!isMobile && actions}
+
       {isSharing && (
         <span className='text-xs font-medium text-emerald-600 dark:text-emerald-400'>
           协作人数
@@ -155,57 +157,67 @@ export function CollaborationControls({
     </div>
   )
 
+  const documentBar = (
+    <div className='flex min-w-0 flex-1 items-center gap-1'>
+      <div className='flex min-w-0 flex-1 flex-col'>
+        <TitleTag className='flex min-w-0 items-center gap-2 text-sm font-semibold'>
+          {isOffline ? (
+            <HardDrive
+              aria-hidden
+              className='size-4 shrink-0 text-muted-foreground'
+            />
+          ) : (
+            <Cloud
+              aria-hidden
+              className='size-4 shrink-0 text-muted-foreground'
+            />
+          )}
+          <span className='truncate'>{resumeName}</span>
+        </TitleTag>
+        <span role='status' aria-live='polite' className='shrink-0'>
+          <AnimatedContent
+            as='span'
+            animationKey={syncStatusKey}
+            className='block'
+          >
+            {renderSyncStatus({
+              isOffline,
+              isSyncing,
+              syncError,
+              pendingChanges,
+              lastSyncTime,
+            })}
+          </AnimatedContent>
+        </span>
+      </div>
+      {body}
+      {!plain && headingAction && (
+        <div className='ml-auto shrink-0'>{headingAction}</div>
+      )}
+    </div>
+  )
+
   return (
     <HeaderTag
       className={cn(
-        'relative gap-3',
+        'relative gap-1',
         plain
-          ? 'flex flex-col p-4'
-          : 'gap-2 pt-3 group-data-[swipe-axis=y]/drawer-popup:text-left',
+          ? 'flex flex-col px-4 @min-[420px]/editor-panel:px-6'
+          : 'gap-1 px-4 pt-2 pb-0 group-data-[swipe-axis=y]/drawer-popup:text-left',
       )}
     >
-      <div className='flex min-w-0 items-center gap-3'>
-        <div className='flex min-w-0 flex-1 flex-col gap-1'>
-          <TitleTag className='flex min-w-0 items-center gap-2 font-semibold'>
-            {isOffline ? (
-              <HardDrive
-                aria-hidden
-                className='size-4 shrink-0 text-muted-foreground'
-              />
-            ) : (
-              <Cloud
-                aria-hidden
-                className='size-4 shrink-0 text-muted-foreground'
-              />
-            )}
-            <span className='truncate'>{resumeName}</span>
-          </TitleTag>
-          <span role='status' aria-live='polite' className='shrink-0'>
-            <AnimatedContent
-              as='span'
-              animationKey={syncStatusKey}
-              className='block'
-            >
-              {renderSyncStatus({
-                isOffline,
-                isSyncing,
-                syncError,
-                pendingChanges,
-                lastSyncTime,
-              })}
-            </AnimatedContent>
-          </span>
-        </div>
-        {headingAction && (
-          <div className='ml-auto shrink-0'>{headingAction}</div>
-        )}
-      </div>
+      {plain && slot ? createPortal(documentBar, slot) : documentBar}
       {!plain && (
         <DrawerDescription className='sr-only'>
           切换栏目编辑简历，或逐项查看检查结果。
         </DrawerDescription>
       )}
-      {body}
+      <div className='@container/modes flex items-center gap-1 py-2 [@container_editor-drawer_(max-height:320px)]:py-0'>
+        {actions}
+        {plain && headingAction && (
+          <div className='[&:nth-child(2)]:ml-auto'>{headingAction}</div>
+        )}
+      </div>
     </HeaderTag>
   )
 }

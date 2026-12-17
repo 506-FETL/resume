@@ -62,9 +62,9 @@ function RichFieldSlot({ label }: { label: string }) {
       <span className='text-sm font-medium leading-none'>{label}</span>
       <div
         aria-hidden
-        className='relative mx-auto h-[300px] w-full max-w-[900px] overflow-hidden rounded-xl border p-3 max-[768px]:h-[260px] max-[480px]:h-[230px]'
+        className='relative mx-auto h-[calc(clamp(140px,21dvh,216px)+44px)] w-full overflow-hidden rounded-lg border p-3'
       >
-        <Skeleton className='h-7 w-full max-[480px]:absolute max-[480px]:inset-x-3 max-[480px]:bottom-2 max-[480px]:w-auto' />
+        <Skeleton className='h-7 w-full' />
         <Skeleton className='mt-6 h-3 w-2/3' />
       </div>
     </div>
@@ -82,43 +82,29 @@ const entryFields = {
 export function EntryFormSkeleton({
   section,
   label,
-  count,
 }: {
   section: keyof typeof entryFields
   label: string
-  count: number
 }) {
   const fields = entryFields[section]
 
   return (
-    <LoadingRegion label={`正在加载${label}`} className='space-y-6'>
-      {Array.from({ length: Math.min(count, 2) }, (_, index) => (
-        <div key={index} className='space-y-4'>
-          <div className='flex h-8 items-center justify-between'>
-            <span className='text-sm font-medium text-muted-foreground'>
-              {label}
-              {count > 1 && `#${index + 1}`}
-            </span>
-            <Skeleton className='size-8' />
-          </div>
-          {fields.slice(0, -1).map((name) =>
-            name.endsWith('时间') ? (
-              <div key={name} className='grid gap-2'>
-                <span className='text-sm font-medium leading-none'>{name}</span>
-                <div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
-                  <Skeleton className='h-9 w-full @lg/panel:w-28' />
-                  <Skeleton className='h-9 w-full @lg/panel:w-28' />
-                  <Skeleton className='my-2 h-5 w-12' />
-                </div>
-              </div>
-            ) : (
-              <FieldSlot key={name} label={name} compact={name === '学历'} />
-            ),
-          )}
-          <RichFieldSlot label={fields[fields.length - 1]} />
+    <LoadingRegion label={'正在加载' + label} className='space-y-4'>
+      <div className='grid grid-cols-2 gap-3'>
+        {fields.slice(0, 2).map((name) => (
+          <FieldSlot key={name} label={name} />
+        ))}
+      </div>
+      <div className='grid gap-2'>
+        <span className='text-sm font-medium'>{fields[2]}</span>
+        <div className='grid grid-cols-[1fr_1fr_auto] gap-3'>
+          <Skeleton className='h-9' />
+          <Skeleton className='h-9' />
+          <Skeleton className='h-9 w-12' />
         </div>
-      ))}
-      {count <= 2 && <Skeleton className='h-8 w-full md:h-9 @lg/panel:w-30' />}
+      </div>
+      {section === 'edu_background' && <FieldSlot label='学历' />}
+      <RichFieldSlot label={fields[fields.length - 1]} />
     </LoadingRegion>
   )
 }

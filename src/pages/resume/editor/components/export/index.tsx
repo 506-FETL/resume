@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dialog'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { loadComponent } from '@/lib/load-component'
+import { restoreDialogFocus } from '@/lib/dialog-focus'
 import { DURATION, EASE } from '@/lib/motion'
 import useResumeStore from '@/store/resume/form'
 import useUserStore from '@/store/user'
@@ -72,6 +73,7 @@ export default function ExportDialog({ trigger }: ExportDialogProps) {
   const resumeId = useResumeStore((state) => state.currentResumeId)
   const name = useResumeStore((state) => state.basics.name)
   const ownerId = useUserStore((state) => state.currentUser?.id ?? null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [format, setFormat] = useState<ExportFormat>('pdf')
   const [contentMounted, setContentMounted] = useState(false)
@@ -111,7 +113,9 @@ export default function ExportDialog({ trigger }: ExportDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogTrigger asChild ref={triggerRef}>
+        {trigger}
+      </DialogTrigger>
       <DialogContent
         onOpenAutoFocus={() => setContentMounted(true)}
         style={{
@@ -120,7 +124,7 @@ export default function ExportDialog({ trigger }: ExportDialogProps) {
         }}
         className='flex max-h-[calc(100dvh-2rem)] flex-col gap-4 p-4 sm:max-w-lg sm:p-6'
         overlayClassName='resume-export-overlay'
-        onCloseAutoFocus={() => {
+        onCloseAutoFocus={(event) => {
           // 保留退出中的正文，实际卸载后再处理检查跳转。
           setContentMounted(false)
 
@@ -128,24 +132,27 @@ export default function ExportDialog({ trigger }: ExportDialogProps) {
 
           pendingCheckRef.current = null
 
-          if (pendingCheck) {
-            requestAnimationFrame(() => {
-              const current = useResumeStore.getState()
+          if (!pendingCheck) {
+            restoreDialogFocus(event, triggerRef.current)
 
-              const currentOwner =
-                useUserStore.getState().currentUser?.id ?? null
-
-              if (
-                `${currentOwner ?? 'guest'}:${current.currentResumeId}` !==
-                identity
-              )
-                return
-
-              useResumeCheckStore
-                .getState()
-                .requestChecks(pendingCheck.filter, pendingCheck.issueId)
-            })
+            return
           }
+
+          requestAnimationFrame(() => {
+            const current = useResumeStore.getState()
+
+            const currentOwner = useUserStore.getState().currentUser?.id ?? null
+
+            if (
+              `${currentOwner ?? 'guest'}:${current.currentResumeId}` !==
+              identity
+            )
+              return
+
+            useResumeCheckStore
+              .getState()
+              .requestChecks(pendingCheck.filter, pendingCheck.issueId)
+          })
         }}
       >
         <style>{`.resume-export-overlay[data-state="open"]{animation-duration:${reducedMotion ? 0 : DURATION.base}s;animation-timing-function:cubic-bezier(${EASE.out.join(',')})}.resume-export-overlay[data-state="closed"]{animation-duration:${reducedMotion ? 0 : DURATION.fast}s;animation-timing-function:cubic-bezier(${EASE.in.join(',')})}`}</style>

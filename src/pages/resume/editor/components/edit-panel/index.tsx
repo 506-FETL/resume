@@ -1,5 +1,5 @@
 import type { PointerEvent as ReactPointerEvent, Ref } from 'react'
-import type { ORDERType, VisibilityItemsType } from '@/lib/schema'
+import type { ORDERType } from '@/lib/schema'
 import { ArrowRightToLine } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
@@ -9,18 +9,17 @@ import { PresenceDiv } from '@/components/motion/presence-item'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { CollaborationControls } from '../collaboration/collaboration-controls'
-import { AccordionEditor } from './accordion-editor'
+import SidebarEditor from '../sidebar'
 import CheckWorkspace from '../check-workspace'
 import { CheckModeToggle } from '../check-workspace/mode-toggle'
 
 interface EditPanelProps {
   panelRef?: Ref<HTMLDivElement>
   open: boolean
+  activeTabId: ORDERType
   order: ORDERType[]
   visibilityState: Record<string, boolean>
   onActivate: (id: ORDERType) => void
-  onUpdateOrder: (order: ORDERType[]) => void
-  onToggleVisibility: (id: VisibilityItemsType) => void
   onClose: () => void
 }
 
@@ -58,7 +57,7 @@ function ratioToWidth(ratio: number): number {
 /**
  * 桌面右侧常驻编辑侧栏：整体高度撑满、自身不滚动，仅表单区内部滚动；
  * 左边缘可拖拽调整宽度（占屏幕宽度比例，随屏幕自适应，localStorage 记忆比例）。
- * 内部编辑区为单开折叠列表（AccordionEditor）。与移动端底部抽屉互斥。
+ * 桌面与移动端抽屉使用同一套逐条编辑表单。
  *
  * 动效：进出动画作用于 width（0↔W）+ opacity，而非 transform——因为编辑栏与渲染区是 flex 兄弟、
  * 渲染区 flex-1，动 width 时渲染区靠 flex 自然平滑跟随移动。内层用固定宽度承载内容并由外层 overflow-hidden
@@ -67,11 +66,10 @@ function ratioToWidth(ratio: number): number {
 function EditPanel({
   panelRef,
   open,
+  activeTabId,
   order,
   visibilityState,
   onActivate,
-  onUpdateOrder,
-  onToggleVisibility,
   onClose,
 }: EditPanelProps) {
   const reduceMotion = useReducedMotion()
@@ -168,20 +166,43 @@ function EditPanel({
           <div
             data-editor-panel-content
             style={{ width }}
-            className='flex h-full min-h-0 flex-col'
+            className='@container/editor-panel flex h-full min-h-0 flex-col'
           >
             {/* 左边缘拖拽手柄：调整宽度比例 */}
             <div
               role='separator'
               aria-orientation='vertical'
               aria-label='拖拽调整编辑栏宽度'
+              tabIndex={0}
+              aria-valuenow={Math.round(ratio * 100)}
+              aria-valuemin={25}
+              aria-valuemax={60}
+              onKeyDown={(event) => {
+                if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')
+                  return
+
+                event.preventDefault()
+
+                const next = clampRatio(
+                  ratio + (event.key === 'ArrowLeft' ? 0.025 : -0.025),
+                )
+
+                setRatio(next)
+                setWidth(ratioToWidth(next))
+
+                try {
+                  localStorage.setItem(RATIO_KEY, String(next))
+                } catch {
+                  /* 浏览器可能禁用存储 */
+                }
+              }}
               onPointerDown={onHandlePointerDown}
               onPointerMove={onHandlePointerMove}
               onPointerUp={onHandlePointerUp}
               onLostPointerCapture={persistRatio}
               className={cn(
                 'absolute left-0 top-0 z-10 h-full w-1.5 -translate-x-1/2 cursor-col-resize',
-                'transition-colors hover:bg-primary/30 active:bg-primary/40',
+                'transition-colors focus-visible:bg-ring hover:bg-primary/30 active:bg-primary/40',
               )}
             />
 
@@ -205,13 +226,12 @@ function EditPanel({
                 </div>
               }
             >
-              <div className='@container/panel min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4'>
-                <AccordionEditor
+              <div className='@container/panel flex min-h-0 flex-1 flex-col overflow-hidden'>
+                <SidebarEditor
+                  activeTabId={activeTabId}
                   order={order}
                   visibilityState={visibilityState}
-                  onActivate={onActivate}
-                  onUpdateOrder={onUpdateOrder}
-                  onToggleVisibility={onToggleVisibility}
+                  onUpdateActiveTabId={onActivate}
                 />
               </div>
             </CheckWorkspace>
