@@ -1,0 +1,68 @@
+.quota-loading::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 15%,
+    currentColor 50%,
+    transparent 85%
+  );
+  opacity: 0.18;
+  animation: quota-sweep calc(4 * var(--ui-motion-slow)) linear infinite;
+}
+
+@keyframes quota-sweep {
+  from {
+    transform: translateX(-85%);
+  }
+  to {
+    transform: translateX(85%);
+  }
+}
+
+.quota-fill > [data-slot='progress-indicator'] {
+  transition-duration: var(--ui-motion-slow);
+  transition-timing-function: var(--ui-motion-enter-ease);
+}
+
+@starting-style {
+  .quota-fill > [data-slot='progress-indicator'] {
+    transform: translateX(-100%) !important;
+  }
+}
+
+/* 光带前沿集中、尾部渐淡。刻度固定，循环复位时光带已完全透明。 */
+.quota-energy {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 9% 70% at 82% 50%, #fffce2 4%, transparent 86%),
+    linear-gradient(
+      98deg,
+      transparent 8%,
+      #ffa91166 32%,
+      #ffad13 53%,
+      #f78808 68%,
+      #ffb516 77%,
+      #ffe667 82%,
+      #ffba1b 86%,
+      #ff920aaa 89%,
+      transparent 96%
+    );
+  animation: quota-flow calc(8 * var(--ui-motion-slow)) linear infinite;
+}
+
+@keyframes quota-flow {
+  from {
+    transform: translateX(-98%);
+  }
+  82% {
+    transform: translateX(18%);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(43%);
+    opacity: 0;
+  }
+}
