@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { createExample } from './editor-example'
+import { createExample, expectLocalSave } from './editor-example'
 
 async function projects(page: Page, baseURL?: string) {
   await createExample(page, baseURL)
@@ -54,7 +54,7 @@ test('拖动未选中的标签，键盘调整当前项，刷新后保留顺序',
   await expect(items).toHaveText(['看板', '设计系统', '平台'])
   await expect(items.first()).toBeFocused()
   await expect(page.locator('[data-resume-page]').first()).toContainText('看板')
-  await expect(page.getByText(/已保存到本地/)).toBeVisible({ timeout: 10000 })
+  await expectLocalSave(page)
   await page.reload()
   await page.getByRole('button', { name: '编辑简历', exact: true }).click()
   await page.getByRole('combobox', { name: '切换栏目' }).click()

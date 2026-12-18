@@ -171,6 +171,15 @@ test('可见纸页在排版脚本完成前准备所用字形', async ({ page }) 
     await route.continue()
   })
 
+  // WebKit 可能收到字体样式后仍在等待另一份样式表，模拟两者到达时间不同。
+  await page.route(
+    '**/assets/canonical-paged-document-*.css',
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 400))
+      await route.continue()
+    },
+  )
+
   const fonts: string[] = []
 
   page.on('request', (request) => {
@@ -196,10 +205,15 @@ test('可见纸页在排版脚本完成前准备所用字形', async ({ page }) 
   expect(new Set(fonts).size).toBe(fonts.length)
 })
 
+const nativeCompression = Boolean(process.env.VERCEL_ENV)
+
 for (const early of [false, true]) {
+  const fallback = early && !nativeCompression
+  const requestCount = fallback ? 2 : 1
+
   test(
     early
-      ? '预览还在生成时点开简历复用同一次排版，压缩包失败回退原件'
+      ? '预览还在生成时点开简历复用同一次排版，按托管环境加载内核并处理副本失败'
       : '编辑器内核慢到时保留只读首张纸，权限和文档确认后才允许编辑',
     async ({ page }) => {
       let release!: () => void
@@ -271,7 +285,7 @@ for (const early of [false, true]) {
 
         expect(binaries).toHaveLength(0)
         await page.locator('[data-resume-edit-trigger]').click()
-        await expect.poll(() => binaries.length).toBe(early ? 2 : 1)
+        await expect.poll(() => binaries.length).toBe(requestCount)
         releasePaper()
         await expect(preview).toContainText('示例用户')
         await expect(preview.locator('[inert]')).toBeVisible()
@@ -288,11 +302,14 @@ for (const early of [false, true]) {
       ).toBeVisible()
 
       await expect(preview).toHaveCount(0)
-      expect(binaries).toHaveLength(early ? 2 : 1)
+      expect(binaries).toHaveLength(requestCount)
 
-      if (early) expect(binaries[1]).toMatch(/\.wasm$/)
+      if (fallback) expect(binaries[1]).toMatch(/\.wasm$/)
 
-      expect(binaries[0]).toMatch(/\.wasm\.gz\.bin$/)
+      expect(binaries[0]).toMatch(
+        nativeCompression ? /\.wasm$/ : /\.wasm\.gz\.bin$/,
+      )
+
       await page.getByRole('button', { name: '编辑简历', exact: true }).click()
 
       const name = page.locator('input[autocomplete=name]')
