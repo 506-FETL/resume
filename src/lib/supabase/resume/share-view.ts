@@ -1,6 +1,5 @@
 import type { ShareViewResult } from './share.types'
 import type { PersistedResumeSnapshot } from '@/lib/schema'
-import { parseSharedTemplateDefinition } from '@/lib/resume-template/share'
 import { getDatabaseFunctionUrl } from '../edge-functions'
 
 /** 匿名读取分享内容（分享页调用；无需登录） */
@@ -12,6 +11,7 @@ export async function fetchSharedResume(
     knownContentRevision?: string
     accessToken?: string
     signal?: AbortSignal
+    prepareDocument?: () => void
   } = {},
 ): Promise<ShareViewResult> {
   const res = await fetch(getDatabaseFunctionUrl('resume-share'), {
@@ -54,6 +54,9 @@ export async function fetchSharedResume(
   if (!body) throw new Error('Invalid share response')
 
   if (body.needPassword) {
+    // 密码框不等阅读器，允许粘贴密码后立即提交。
+    options.prepareDocument?.()
+
     return {
       needPassword: true,
       wrongPassword: body.error === 'wrong_password',
@@ -69,14 +72,24 @@ export async function fetchSharedResume(
   if (!body.not_modified && (!body.snapshot || !body.template_manifest))
     throw new Error('Incomplete share response')
 
+  // 无需密码的链接并行准备阅读器和模板校验。
+  let templateDefinition: ShareViewResult['templateDefinition']
+
+  if (body.template_manifest) {
+    options.prepareDocument?.()
+
+    const { parseSharedTemplateDefinition } =
+      await import('@/lib/resume-template/share')
+
+    templateDefinition = parseSharedTemplateDefinition(body.template_manifest)
+  }
+
   return {
     sourceKind: body.source_kind,
     contentRevision: body.content_revision,
     notModified: body.not_modified === true,
     snapshot: body.snapshot,
-    templateDefinition: body.template_manifest
-      ? parseSharedTemplateDefinition(body.template_manifest)
-      : undefined,
+    templateDefinition,
     displayName: body.display_name ?? null,
     shareId: body.share_id,
     releaseId: body.release_id,

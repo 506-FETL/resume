@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import supabase from '@/lib/supabase/client'
 import { getCurrentUser } from '@/lib/supabase/user'
-import { getOfflineResumeSummaries } from '@/lib/offline-resume-manager/queries'
+import { getOfflineResumeOptions } from '@/lib/offline-resume-manager/queries'
 import { listAssistantJobOverviews } from '@/lib/supabase/resume/company/queries'
 import useUserStore from '@/store/user'
 import type { ComposerContextResult, ComposerReferenceState } from '../types'
@@ -25,7 +25,7 @@ async function loadResumes() {
 
   const local =
     cloud.length < limit
-      ? await getOfflineResumeSummaries(limit - cloud.length)
+      ? await getOfflineResumeOptions(limit - cloud.length)
       : []
 
   return [...cloud, ...local].map((resume) => ({

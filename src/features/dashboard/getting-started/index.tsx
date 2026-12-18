@@ -1,3 +1,4 @@
+import brandIcon from '/favicon.svg?inline'
 import {
   ChevronRight,
   FilePlus2,
@@ -28,7 +29,7 @@ export default function GettingStarted({
     <Empty className='gap-6 px-0 py-[clamp(0.5rem,8dvh,5rem)]'>
       <EmptyHeader className='gap-3'>
         <EmptyMedia>
-          <img src='/favicon.svg' alt='' className='size-16' />
+          <img src={brandIcon} alt='' className='size-16' />
         </EmptyMedia>
         <PageTitle>写第一份简历</PageTitle>
       </EmptyHeader>

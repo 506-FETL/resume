@@ -1,4 +1,5 @@
 import { getDB, type ResumeDB } from '@/lib/offline-resume-manager/database'
+import { readOfflineOption } from '@/lib/offline-resume-manager/queries'
 import { getOrderedOfflineResumeIds } from '@/lib/offline-resume-manager/library-index'
 import type { IDBPObjectStore } from 'idb'
 import { ResumeNotFoundError } from '@/lib/resume-id'
@@ -28,17 +29,7 @@ async function readLocalOption(
   store: ResumeStore,
   id: string,
 ): Promise<AtsResumeOption> {
-  const range = IDBKeyRange.bound([id], [id, []])
-  const cursor = await store.index('option_metadata').openKeyCursor(range)
-
-  if (cursor) {
-    const [resume_id, display_name, created_at, updated_at] = cursor.key
-
-    return { resume_id, display_name, created_at, updated_at, report: null }
-  }
-
-  // 缺少日期或名称的旧记录没有复合索引键，只回退当前选项。
-  const row = await store.get(id)
+  const row = await readOfflineOption(store, id)
 
   if (!row) throw new ResumeNotFoundError()
 

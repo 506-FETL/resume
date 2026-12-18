@@ -111,7 +111,7 @@ export function deferDialog<Props extends object, Key extends string>(
 
   return Object.assign(DeferredDialog, {
     preload: () => {
-      loadOnce().catch(() => {})
+      if (!loaded) loadOnce().catch(() => {})
     },
   })
 }

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import type { AccountPage } from '@/routes/account-pages'
 import stationery from './stationery.svg?url'
 
@@ -8,7 +8,7 @@ export function WorkspaceIntro({
   children,
 }: {
   title: ReactNode
-  illustration: AccountPage['illustration'] | 'resume'
+  illustration: AccountPage['illustration'] | ReactElement
   children: ReactNode
 }) {
   return (
@@ -28,7 +28,11 @@ export function WorkspaceIntro({
           strokeLinecap='round'
           className='w-44 shrink-0 text-foreground/75 @xl:w-52 [@media(max-height:660px)]:max-w-32 @max-xl:[@media(max-height:500px)]:hidden'
         >
-          <use href={`${stationery}#${illustration}`} />
+          {typeof illustration === 'string' ? (
+            <use href={`${stationery}#${illustration}`} />
+          ) : (
+            illustration
+          )}
         </svg>
       </section>
     </div>

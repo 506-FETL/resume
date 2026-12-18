@@ -4,6 +4,7 @@ import {
   loadDashboardInsights,
   disconnectDashboardInsights,
 } from './hooks/dashboard-insights/resources'
+import { isOfflineResumeStoreEmpty } from '@/lib/offline-resume-manager/database'
 import { getDashboardOfflineResumes } from '@/lib/offline-resume-manager/dashboard'
 import useUserStore from '@/store/user'
 import type { Resume } from './types'
@@ -48,9 +49,7 @@ const useIndexStore = create<IndexStore>()((set, get) => {
 
     if (existing) return existing
 
-    const { accountId } = get()
-
-    const task = readSource(source, accountId)
+    const task = readSource(source, get())
       .then((result) => {
         if (pending.get(source) === task)
           set({
@@ -110,9 +109,10 @@ function loadPageData() {
 
   if (!pageOpen || authStatus === 'unknown') return
 
-  const { retrySource } = useIndexStore.getState()
+  const { cloud, retrySource } = useIndexStore.getState()
 
-  retrySource('cloud')
+  if (currentUser || !cloud.hasLoaded) retrySource('cloud')
+
   retrySource('local')
   loadDashboardInsights(currentUser?.id ?? null)
 }
@@ -135,8 +135,21 @@ useUserStore.subscribe((state, previous) => {
   loadPageData()
 })
 
-async function readSource(source: ResumeSource, accountId: string | null) {
-  if (source === 'local') return getDashboardOfflineResumes()
+async function readSource(
+  source: ResumeSource,
+  { accountId, local }: IndexStore,
+) {
+  if (source === 'local') {
+    if (
+      local.hasLoaded &&
+      !local.error &&
+      local.total === 0 &&
+      (await isOfflineResumeStoreEmpty())
+    )
+      return { items: local.items, total: 0 }
+
+    return getDashboardOfflineResumes()
+  }
   if (!accountId) return { items: [], total: 0 }
 
   return getDashboardCloudResumes(accountId)

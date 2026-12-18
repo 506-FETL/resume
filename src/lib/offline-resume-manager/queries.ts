@@ -1,7 +1,13 @@
 import { ResumeNotFoundError } from '@/lib/resume-id'
 import { readResumeListTemplateBinding } from '@/lib/resume-template/list-binding'
 import type { ResumeListItem } from '@/lib/schema'
-import { getDB, type OfflineResumeRecord } from './database'
+import type { IDBPObjectStore } from 'idb'
+import {
+  getDB,
+  OPTION_KEY,
+  type OfflineResumeRecord,
+  type ResumeDB,
+} from './database'
 import { getOrderedOfflineResumeIds } from './library-index'
 
 export {
@@ -83,6 +89,42 @@ export async function getOfflineResumeSummaries(limit?: number) {
   }))
 }
 
+type ResumeStore = IDBPObjectStore<ResumeDB, ['resumes'], 'resumes', 'readonly'>
+
+export async function readOfflineOption(store: ResumeStore, id: string) {
+  const range = IDBKeyRange.bound([id], [id, []])
+  const cursor = await store.index('option_metadata').openKeyCursor(range)
+
+  if (cursor) {
+    const [resume_id, display_name, created_at, updated_at] = cursor.key
+
+    return { resume_id, display_name, created_at, updated_at }
+  }
+
+  // 旧简历可能缺少日期或名称，只有这一条需要回退到正文记录。
+  const row = await store.get(id)
+
+  if (!row) return null
+
+  const { resume_id, display_name, created_at, updated_at } = row
+
+  return { resume_id, display_name, created_at, updated_at }
+}
+
+export async function getOfflineResumeOptions(limit: number) {
+  const ids = await getOrderedOfflineResumeIds(limit)
+  const db = await getDB()
+  const tx = db.transaction('resumes')
+
+  const options = await Promise.all(
+    ids.map((id) => readOfflineOption(tx.store, id)),
+  )
+
+  await tx.done
+
+  return options.filter((row) => row !== null)
+}
+
 /**
  * 获取单个离线简历
  */
@@ -99,11 +141,33 @@ export async function getOfflineResumeProjection(
   keys: readonly string[],
 ): Promise<Record<string, unknown>> {
   const db = await getDB()
-  const record = await db.get('resumes', resumeId)
 
-  if (!record) throw new ResumeNotFoundError()
+  if (keys.length === 1 && keys[0] === 'resume_id') {
+    const id = await db.getKey('resumes', resumeId)
 
-  const source = { ...record.data, ...record } as Record<string, unknown>
+    if (id === undefined) throw new ResumeNotFoundError()
+
+    return { resume_id: id }
+  }
+
+  let source: Record<string, unknown>
+
+  if (keys.every((key) => OPTION_KEY.includes(key))) {
+    const option = await readOfflineOption(
+      db.transaction('resumes').store,
+      resumeId,
+    )
+
+    if (!option) throw new ResumeNotFoundError()
+
+    source = option
+  } else {
+    const record = await db.get('resumes', resumeId)
+
+    if (!record) throw new ResumeNotFoundError()
+
+    source = { ...record.data, ...record }
+  }
 
   return Object.fromEntries(keys.map((key) => [key, source[key]]))
 }

@@ -32,6 +32,41 @@ const fonts = ['cjk', 'latin'].map((name) => {
 })
 
 const app = await readFile('dist/index.html', 'utf8')
+
+// 应用的共用模块和样式可随 HTML 开始下载，样式仍由 Vite 按原顺序启用。
+const appEntry = manifest['src/workspace-app.tsx']
+
+const session = Object.values(manifest).find(({ file }) =>
+  file.startsWith('assets/workspace-session-'),
+)
+
+// 身份和页面同时准备，避免外壳抢占连接，导致重复渲染身份骨架。
+const sessionFiles = [
+  session.file,
+  ...session.imports
+    .filter((key) => !manifest[key].isEntry)
+    .map((key) => manifest[key].file),
+]
+
+// 小型共用依赖随 HTML 发现。让主脚本与认证优先下载，避免大包争抢首屏带宽。
+const uiFiles = appEntry.imports
+  .map((key) => manifest[key].file)
+  .filter((file) =>
+    /^assets\/(workspace-ui|workspace-icons|createLucideIcon|common-ui|tab-primitives)-/.test(
+      file,
+    ),
+  )
+
+const appHints = [
+  `<link rel="modulepreload" crossorigin href="/${appEntry.file}">`,
+  ...appEntry.css.map(
+    (file) => `<link rel="preload" as="style" crossorigin href="/${file}">`,
+  ),
+  ...[...sessionFiles, ...uiFiles].map(
+    (file) => `<link rel="modulepreload" crossorigin href="/${file}">`,
+  ),
+].join('\n    ')
+
 const { body, guides } = await renderPublicPages(site, manifest)
 
 const pages = [
@@ -207,7 +242,7 @@ for (const path of paths) {
 }
 
 await Promise.all([
-  writeFile('dist/app.html', app),
+  writeFile('dist/app.html', app.replace('</head>', appHints + '\n  </head>')),
   writeFile('dist/404.html', app),
   ...files.map(async ({ file, html }) => {
     await mkdir(dirname(file), { recursive: true })

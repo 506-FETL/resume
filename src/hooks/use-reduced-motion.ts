@@ -5,10 +5,22 @@ const mediaQuery =
     ? null
     : window.matchMedia('(prefers-reduced-motion: reduce)')
 
-function subscribe(onChange: () => void) {
-  mediaQuery?.addEventListener('change', onChange)
+const subscribers = new Set<() => void>()
 
-  return () => mediaQuery?.removeEventListener('change', onChange)
+function notify() {
+  subscribers.forEach((onChange) => onChange())
+}
+
+function subscribe(onChange: () => void) {
+  if (!subscribers.size) mediaQuery?.addEventListener('change', notify)
+
+  subscribers.add(onChange)
+
+  return () => {
+    subscribers.delete(onChange)
+
+    if (!subscribers.size) mediaQuery?.removeEventListener('change', notify)
+  }
 }
 
 function getSnapshot() {

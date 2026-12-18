@@ -61,11 +61,7 @@ function TemplateCard({
           <motion.span
             key={selectionGroup}
             aria-hidden
-            layoutId={
-              reduced || !selectionGroup
-                ? undefined
-                : 'template-selection-' + selectionGroup
-            }
+            layoutId={reduced ? undefined : selectionGroup}
             transition={SPRING.layout}
             className='pointer-events-none absolute inset-0 z-10 rounded-[inherit] ring-[1.5px] ring-foreground'
           >

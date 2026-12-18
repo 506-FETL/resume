@@ -2,7 +2,7 @@
 export function loadComponent<
   Key extends string,
   Module extends Record<Key, unknown>,
->(load: () => Promise<Module>, name: Key) {
+>(load: () => Promise<Module>, name: Key, chunk?: string) {
   let failedUrl: URL | undefined
   let attempt = 0
   let pending: Promise<{ default: Module[Key] }> | undefined
@@ -39,9 +39,14 @@ export function loadComponent<
       .catch((error: unknown) => {
         pending = undefined
 
+        // WebKit 的导入错误没有 URL，使用 Vite 已为此入口插入的预加载链接。
         const address =
-          error instanceof Error &&
-          error.message.match(/https?:\/\/[^\s'"<>]+/)?.[0]
+          (error instanceof Error &&
+            error.message.match(/https?:\/\/[^\s'"<>]+/)?.[0]) ||
+          (chunk &&
+            document.head.querySelector<HTMLLinkElement>(
+              `link[rel="modulepreload"][href^="/assets/${chunk}-"][href$=".js"]`,
+            )?.href)
 
         if (address) {
           const url = new URL(address)

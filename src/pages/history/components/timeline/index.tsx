@@ -1,7 +1,8 @@
+import { useSharedLayoutId } from '@/hooks/use-shared-layout-id'
 import type { HistorySelection } from '../../types'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { LayoutGroup } from 'motion/react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { HistoryTimelineSkeleton } from '@/components/page-skeletons/history'
 import { Button } from '@/components/ui/button'
 import {
@@ -42,7 +43,7 @@ export default function HistoryTimeline({
   const reloadVersions = useHistoryStore((s) => s.reloadVersions)
   const [filter, setFilter] = useState(versionFilter)
   const { reduceMotion } = useHistoryMotion()
-  const layoutId = useId()
+  const layoutId = useSharedLayoutId()
   const scrollRef = useRef<HTMLDivElement>(null)
 
   const keywordTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(

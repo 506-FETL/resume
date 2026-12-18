@@ -1,3 +1,4 @@
+import { useSharedLayoutId } from '@/hooks/use-shared-layout-id'
 import { DrawerEditForm, DrawerStageDetail } from './deferred-sections'
 import { useSearchParams } from 'react-router-dom'
 import type { ComponentProps } from 'react'
@@ -7,7 +8,6 @@ import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import {
   useEffect,
   useCallback,
-  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -51,7 +51,7 @@ export function useJobDrawer() {
 
   const isMobile = useIsMobile()
   const reduce = useReducedMotion()
-  const underlineId = useId()
+  const underlineId = useSharedLayoutId()
   const [routeParams] = useSearchParams()
   const routeTab = routeParams.get('tab')
   const routeJobId = routeParams.get('jobId')

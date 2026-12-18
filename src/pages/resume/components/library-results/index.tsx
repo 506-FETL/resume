@@ -22,6 +22,7 @@ import ResumeCard from '../../components/resume-card'
 import type { ResumeItem } from '@/store/resume-library/item'
 import { useShallow } from 'zustand/react/shallow'
 import type { useJobPreparation } from '../../hooks/use-job-preparation'
+import { resumeIllustration } from './illustration'
 
 export function LibraryResults({
   id,
@@ -100,7 +101,7 @@ export function LibraryResults({
               ? 'resume-gallery'
               : undefined
         }
-        inert={(loading && !initialLoading) || undefined}
+        inert={(loading && !initialLoading && !emptyLibrary) || undefined}
       >
         {initialLoading && <LibraryRowsSkeleton />}
         <AnimatePresence mode='popLayout' initial={false}>
@@ -167,7 +168,7 @@ export function LibraryResults({
 
           {resumes.length === 0 &&
             !loadError &&
-            !loading &&
+            (!loading || emptyLibrary) &&
             (emptyLibrary || libraryQuery || filtered) && (
               <PresenceDiv
                 key={
@@ -197,7 +198,7 @@ export function LibraryResults({
               >
                 {emptyLibrary ? (
                   <WorkspaceIntro
-                    illustration='resume'
+                    illustration={resumeIllustration}
                     title={
                       <h2 className='text-xl font-semibold tracking-tight sm:text-2xl'>
                         开始写第一份简历

@@ -3,7 +3,7 @@ import { RESUME_LIBRARY_PAGE_SIZE } from '@/lib/supabase/resume/library'
 import type { LibraryQueryCache } from '../library-cache'
 import { buildLibraryPage } from '../library-page'
 import type { ResumeFilterMode } from '../resume-ui'
-import { readLocalIndex } from './cache'
+import { getQueryCache, readLocalIndex, trimSearchCache } from './cache'
 import type { LibraryRuntime } from './types'
 
 export async function readQueryPage(
@@ -27,7 +27,9 @@ export async function readQueryPage(
 
   const localIds = limited
     ? getOrderedOfflineResumeIds(RESUME_LIBRARY_PAGE_SIZE)
-    : readLocalIndex(cache, query).then((local) => local[filter])
+    : readLocalIndex(cache, query, getQueryCache(runtime, '')).then(
+        (local) => local[filter],
+      )
 
   const cloud = cache.index?.cloud
 
@@ -49,5 +51,7 @@ export async function readQueryPage(
     return await request
   } finally {
     if (cache.requests.get(key) === request) cache.requests.delete(key)
+
+    trimSearchCache(runtime)
   }
 }

@@ -16,11 +16,18 @@ export function createDashboardResource<T>(
     },
   }))
 
+  // 同一访客返回时复用完整状态，避免为五项空统计重复通知订阅者。
+  const anonymous = {
+    ...useResource.getInitialState(),
+    loading: false,
+    hasLoaded: true,
+  }
+
   function load(accountId: string | null) {
     owner = accountId
 
     if (!owner) {
-      useResource.setState({ ...initial, loading: false, hasLoaded: true })
+      useResource.setState(anonymous, true)
 
       return
     }

@@ -1,10 +1,6 @@
-import { lazy, useState } from 'react'
 import { resumeLibraryPage } from '@/routes/library'
+import { createPageEntry } from '@/routes/page-entry'
 
-const DeferredPage = lazy(resumeLibraryPage.load)
+const ResumeLibraryEntry = createPageEntry(resumeLibraryPage)
 
-export default function ResumeLibraryEntry() {
-  const [Page] = useState(() => resumeLibraryPage.ready ?? DeferredPage)
-
-  return <Page />
-}
+export default ResumeLibraryEntry

@@ -89,8 +89,6 @@ export default function DashboardPage() {
     accountMatches &&
     cloudState.hasLoaded &&
     localState.hasLoaded &&
-    !cloudState.loading &&
-    !localState.loading &&
     !resumeError
 
   const mode = useDashboardMode({
@@ -98,10 +96,7 @@ export default function DashboardPage() {
     resumeCount,
     resumesConfirmedEmpty: resumesReady,
     jobsCount: resources.jobs.data.total,
-    jobsConfirmedEmpty:
-      resources.jobs.hasLoaded &&
-      !resources.jobs.loading &&
-      !resources.jobs.error,
+    jobsConfirmedEmpty: resources.jobs.hasLoaded && !resources.jobs.error,
   })
 
   const firstResume = resumesReady && resumeCount === 0

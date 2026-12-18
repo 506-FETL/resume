@@ -1,3 +1,4 @@
+import brandIcon from '/favicon.svg?inline'
 import { useLocation } from 'react-router-dom'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -39,7 +40,7 @@ export function DashboardOpening({
             sidebarOpen ? 'px-5' : 'justify-center',
           )}
         >
-          <img src='/favicon.svg' alt='' className='size-5 shrink-0' />
+          <img src={brandIcon} alt='' className='size-5 shrink-0' />
           {sidebarOpen && 'GResume'}
         </a>
       </div>

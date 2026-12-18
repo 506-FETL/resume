@@ -1,10 +1,6 @@
-import { lazy, useState } from 'react'
 import { experiencePage } from '@/routes/experience'
+import { createPageEntry } from '@/routes/page-entry'
 
-const DeferredPage = lazy(experiencePage.load)
+const ExperienceEntry = createPageEntry(experiencePage)
 
-export default function ExperienceEntry() {
-  const [Page] = useState(() => experiencePage.ready ?? DeferredPage)
-
-  return <Page />
-}
+export default ExperienceEntry

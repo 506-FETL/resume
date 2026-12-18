@@ -1,6 +1,5 @@
-import type { MouseEvent } from 'react'
+import { useCallback, useState, type MouseEvent } from 'react'
 import { ScanSearch } from 'lucide-react'
-import useMeasure from 'react-use-measure'
 import { useShallow } from 'zustand/react/shallow'
 import {
   TemplateGridSkeleton,
@@ -10,6 +9,7 @@ import TemplateResourceStatus from '@/components/resume/template-resource-status
 import { Button } from '@/components/ui/button'
 import GalleryLayout from '@/features/template-catalog/components/gallery-layout'
 import { useDelayedBusy } from '@/hooks/use-delayed-busy'
+import { useSharedLayoutId } from '@/hooks/use-shared-layout-id'
 import { catalogQueryKey } from '@/lib/resume-template/source/types'
 import { useTemplateGalleryCatalog } from '@/store/resume-template/gallery-catalog'
 import { useGalleryNavigation } from '../../hooks/use-gallery-navigation'
@@ -43,15 +43,32 @@ export default function Gallery() {
 
   const filtered = !!(styleFilter || layoutFilter)
 
-  const selectionGroup = useTemplateGalleryCatalog((state) =>
+  const selectionKey = useTemplateGalleryCatalog((state) =>
     state.refreshingCatalog ? undefined : catalogQueryKey(state.catalogQuery),
   )
+
+  const selectionGroup = useSharedLayoutId(selectionKey)
 
   const ready = catalog.status === 'ready'
   const items = ready ? catalog.data : []
   const showRefreshing = useDelayedBusy(ready && refreshingCatalog)
-  const [measure, { width }] = useMeasure()
-  const split = width > 0
+  const [split, setSplit] = useState(false)
+
+  // 分栏由容器样式决定。只在有模板时观察预览栏，避免监听已移除的骨架。
+  const measure = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return
+
+    const observer = new ResizeObserver(([entry]) => {
+      setSplit(entry.contentRect.width > 0)
+    })
+
+    observer.observe(node)
+
+    return () => {
+      observer.disconnect()
+      setSplit(false)
+    }
+  }, [])
 
   const { grid, active, select, direction, previous, next } =
     useGalleryNavigation(items, split)
@@ -109,7 +126,7 @@ export default function Gallery() {
     <GalleryLayout
       filters={<TemplateFilters onReset={clear} />}
       preview={preview}
-      previewRef={measure}
+      previewRef={active ? measure : undefined}
       feedback={
         <>
           <LinkedPreview />
@@ -130,7 +147,9 @@ export default function Gallery() {
                 index={index}
                 item={item}
                 current={item === active}
-                selectionGroup={item === active ? selectionGroup : undefined}
+                selectionGroup={
+                  item === active && selectionKey ? selectionGroup : undefined
+                }
                 split={split}
                 onSelect={select}
               />

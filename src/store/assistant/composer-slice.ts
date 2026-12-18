@@ -55,7 +55,7 @@ export interface ComposerSlice {
     page?: number
     sheet?: string
     open: boolean
-    returnFocus: HTMLElement | null
+    returnFocus: WeakRef<HTMLElement> | null
   } | null
   openSourceViewer: (
     source: {
@@ -93,18 +93,17 @@ export const createComposerSlice: StateCreator<ComposerSlice> = (set) => ({
   explicitPreviewResumeId: null,
   focusComposerOnCanvasClose: false,
   sourceViewer: null,
-  openSourceViewer: (source, returnFocus) =>
+  openSourceViewer: (source, returnFocus) => {
+    const opener = returnFocus ?? document.activeElement
+
     set({
       sourceViewer: {
         ...source,
         open: true,
-        returnFocus:
-          returnFocus ??
-          (document.activeElement instanceof HTMLElement
-            ? document.activeElement
-            : null),
+        returnFocus: opener instanceof HTMLElement ? new WeakRef(opener) : null,
       },
-    }),
+    })
+  },
   annotationTarget: null,
   setComposerDraft: (composerDraft) => set({ composerDraft }),
   setComposerReferences: (references) =>

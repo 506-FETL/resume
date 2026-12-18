@@ -10,17 +10,23 @@ export function isExperienceArchive(pathname: string) {
   return normalizePath(pathname) === paths.experience
 }
 
-let selected: string | undefined
-let leave: (() => void) | undefined
+let selected: { key: string; leave?: () => void } | undefined
 
 export function selectExperienceArchive(key?: string) {
-  if (selected === key) return
+  if (selected?.key === key) return
 
-  leave?.()
-  leave = undefined
-  selected = key
+  selected?.leave?.()
 
-  if (!key) return
+  if (!key) {
+    selected = undefined
+
+    return
+  }
+
+  // 后退会复用同一个历史记录的 key，已离开的访问不能再建立订阅。
+  const visit = { key }
+
+  selected = visit
 
   const target = getExperienceTarget(
     window.location.search,
@@ -29,10 +35,10 @@ export function selectExperienceArchive(key?: string) {
 
   import('@/pages/experience/startup')
     .then(({ beginExperienceVisit }) => {
-      if (selected === key && isExperienceArchive(window.location.pathname))
-        leave = beginExperienceVisit(target)
+      if (selected === visit && isExperienceArchive(window.location.pathname))
+        selected.leave = beginExperienceVisit(target)
     })
     .catch(() => {
-      if (selected === key) selected = undefined
+      if (selected === visit) selected = undefined
     })
 }

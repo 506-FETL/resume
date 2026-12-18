@@ -7,7 +7,19 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     page.on('pageerror', (error) => errors.push(error.message))
     await page.emulateMedia({ reducedMotion })
 
+    await page.route('**/rpc/get_app_github_stars*', (route) =>
+      route.fulfill({ json: null }),
+    )
+
     await page.route('**/official_resume_template_catalog?*', (route) =>
+      route.fulfill({ json: [] }),
+    )
+
+    await page.route('**/rpc/official_resume_template_facets*', (route) =>
+      route.fulfill({ json: { styles: [], layouts: [] } }),
+    )
+
+    await page.route('**/official_template_card_summaries?*', (route) =>
       route.fulfill({ json: [] }),
     )
 

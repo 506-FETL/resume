@@ -9,11 +9,21 @@ import { selectShareManagement } from './share'
 import { selectTemplateGallery } from './template'
 import { selectTrackerPage } from './tracker'
 
-export function preloadPage({ path }: WorkspaceRoute) {
+export function preloadPage({ path, isShareView }: WorkspaceRoute) {
   if (path === paths.home) {
     import('@/pages/index').catch(() => {})
   } else if (path === paths.library) {
     resumeLibraryPage.load().catch(() => {})
+  } else if (path === '/login') {
+    import('@/pages/login').catch(() => {})
+  } else if (path === '/sign-up') {
+    import('@/pages/sign-up').catch(() => {})
+  } else if (path === '/changelog') {
+    import('@/pages/changelog').catch(() => {})
+  } else if (path === paths.editor) {
+    import('@/pages/resume/editor').catch(() => {})
+  } else if (isShareView) {
+    import('@/pages/share/view/[token]').catch(() => {})
   }
 }
 

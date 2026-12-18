@@ -1,22 +1,62 @@
 import { getOfflineResumeSummariesByIds } from '@/lib/offline-resume-manager/queries'
-import { getResumeLibraryParents } from '@/lib/supabase/resume/library'
+import {
+  getResumeLibraryParents,
+  RESUME_LIBRARY_PAGE_SIZE,
+} from '@/lib/supabase/resume/library'
 import { getErrorMessage } from '@/utils'
 import type { ResumeItem } from '../item'
 import type { LibraryGet, LibraryRuntime, LibrarySet } from './types'
+
+// 搜索结果本身有上限，来源索引也只需保留最近两页及当前 UI 实际依赖的记录。
+const RECENT_SUMMARIES = 2 * RESUME_LIBRARY_PAGE_SIZE
+
+function staleSummaries(state: ReturnType<LibraryGet>, items: ResumeItem[]) {
+  if (state.derivedJobsOpen) return []
+
+  const keys = [
+    ...Object.keys(state.libraryParents),
+    ...Object.keys(state.libraryParentErrors),
+  ]
+
+  if (keys.length <= RECENT_SUMMARIES) return []
+
+  const keep = new Set<string>()
+
+  if (state.derivePendingFor) keep.add(state.derivePendingFor)
+
+  for (const rows of [state.libraryItems, state.libraryPendingItems, items]) {
+    for (const item of rows) {
+      keep.add(item.resume_id)
+
+      if (item.parent_resume_id) keep.add(item.parent_resume_id)
+    }
+  }
+
+  return keys.filter((id) => !keep.has(id)).slice(0, -RECENT_SUMMARIES)
+}
 
 export function rememberLibraryItems(
   set: LibrarySet,
   get: LibraryGet,
   items: ResumeItem[],
 ) {
-  const known = get().libraryParents
-  const updates = items.filter((item) => known[item.resume_id] !== item)
+  const state = get()
+  const stale = staleSummaries(state, items)
 
-  if (!updates.length) return
+  const updates = items.filter(
+    (item) => state.libraryParents[item.resume_id] !== item,
+  )
+
+  if (!updates.length && !stale.length) return
 
   set((state) => {
     const parents = { ...state.libraryParents }
     const errors = { ...state.libraryParentErrors }
+
+    for (const id of stale) {
+      delete parents[id]
+      delete errors[id]
+    }
 
     for (const item of updates) {
       parents[item.resume_id] = item

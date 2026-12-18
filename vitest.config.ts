@@ -4,7 +4,15 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [react()],
-  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  resolve: {
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+      // Vitest 会把公共资源的根路径当成本机绝对路径。
+      '/favicon.svg?inline':
+        fileURLToPath(new URL('./public/favicon.svg', import.meta.url)) +
+        '?inline',
+    },
+  },
   test: {
     env: {
       VITE_SUPABASE_URL: 'https://p0.invalid',

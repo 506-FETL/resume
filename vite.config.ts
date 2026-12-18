@@ -8,7 +8,7 @@ import remarkFrontmatter from 'remark-frontmatter'
 import remarkMdxFrontmatter from 'remark-mdx-frontmatter'
 import { defineConfig, loadEnv } from 'vite'
 import type { Plugin, PreviewServer, ViteDevServer } from 'vite'
-import Pages from 'vite-plugin-pages'
+import Pages, { reactResolver } from 'vite-plugin-pages'
 import wasm from 'vite-plugin-wasm'
 import { articles } from './src/guides/articles'
 import { navigation, tools, writing } from './src/guides/navigation'
@@ -16,46 +16,8 @@ import { featured } from './src/guides/featured'
 import { samples } from './src/guides/samples'
 import { rewrites } from './vercel.json'
 import { WORKSPACE_PATH } from './src/lib/workspace-path'
-
-// 仅合并各工作台入口实测共用的图标，首页和编辑器专用图标仍随各自入口加载。
-const workspaceIcons = new Set([
-  'arrow-right',
-  'file-user',
-  'share-2',
-  'pencil-ruler',
-  'layout-template',
-  'history',
-  'check',
-  'ellipsis-vertical',
-  'chevron-right',
-  'star',
-  'plus',
-  'file-text',
-  'search',
-  'users',
-  'flag',
-  'send',
-  'circle-check-big',
-  'trending-up',
-  'arrow-left',
-  'list',
-  'upload',
-  'save',
-  'chevron-down',
-  'refresh-ccw',
-  'settings-2',
-  'briefcase-business',
-  'archive',
-  'message-square-text',
-  'circle-x',
-  'palette',
-  'check-check',
-  'list-filter',
-  'list-checks',
-  'triangle-alert',
-  'info',
-  'messages-square',
-])
+import { workspaceChunk } from './scripts/workspace-chunks'
+import { classRulesId, compiledClassRules } from './scripts/compile-class-rules'
 
 function experienceFileView(): Plugin {
   let env: Record<string, string>
@@ -101,6 +63,7 @@ export default defineConfig({
     },
   },
   plugins: [
+    compiledClassRules(),
     experienceFileView(),
     {
       name: 'preview-public-routes',
@@ -215,6 +178,16 @@ export default defineConfig({
     }),
     tailwindcss(),
     Pages({
+      resolver: {
+        ...reactResolver(),
+        stringify: {
+          ...reactResolver().stringify,
+          dynamicImport: (file) =>
+            `createPageEntry(() => import(${JSON.stringify(file)}))`,
+        },
+      },
+      onClientGenerated: (code) =>
+        `import { createPageEntry } from '@/routes/page-entry'\n${code}`,
       exclude: [
         '**/__SPEC__/**',
         '**/components/**',
@@ -246,19 +219,25 @@ export default defineConfig({
   build: {
     cssCodeSplit: true,
     minify: 'terser',
+    modulePreload: {
+      // 入口脚本已由 HTML 启动。动态依赖反向引用它时，WebKit 会再次请求。
+      resolveDependencies: (_, dependencies) =>
+        dependencies.filter((file) => !file.startsWith('assets/site-entry-')),
+    },
     rollupOptions: {
       output: {
+        entryFileNames: 'assets/site-entry-[hash].js',
+        // 给 WebKit 的重试保留入口名，让 Rollup 继续合并只由阅读器使用的工具栏。
+        chunkFileNames: ({ facadeModuleId }) =>
+          facadeModuleId?.endsWith(
+            '/pages/share/view/components/reading-document/index.tsx',
+          )
+            ? 'assets/share-reader-[hash].js'
+            : 'assets/[name]-[hash].js',
         onlyExplicitManualChunks: true,
         // 详情与时间线共享预览上下文；重试工作区入口时，两者仍应引用同一份实例。
-        manualChunks(id) {
-          // 工作台路由骨架随外壳一起加载，合并共享小模块，保留编辑工具独立的重试入口。
-          if (/\/src\/components\/(page-skeletons|route-skeleton)\//.test(id))
-            return 'workspace-skeletons'
-          if (
-            id.includes('/lucide-react/dist/esm/icons/') &&
-            workspaceIcons.has(path.basename(id, '.js'))
-          )
-            return 'workspace-icons'
+        manualChunks(id, graph) {
+          if (id === classRulesId) return 'common-ui'
 
           if (id.endsWith('/pages/history/components/workspace/index.tsx'))
             return 'history-workspace'
@@ -266,6 +245,8 @@ export default defineConfig({
           // 导出和模板选项也使用部分工具栏依赖。重试工具栏后，它们不能再引用已失败的入口 URL。
           if (id.endsWith('/pages/resume/editor/components/toolbar/index.tsx'))
             return 'resume-editor-toolbar'
+
+          return workspaceChunk(id, graph)
         },
       },
     },

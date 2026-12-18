@@ -1,5 +1,6 @@
+import { useSharedLayoutId } from '@/hooks/use-shared-layout-id'
 import { Columns2, RotateCcw } from 'lucide-react'
-import { useId, type MouseEventHandler } from 'react'
+import { type MouseEventHandler } from 'react'
 import { motion } from 'motion/react'
 import { useShallow } from 'zustand/react/shallow'
 import { TemplateFilterSkeleton } from '@/components/page-skeletons/template'
@@ -84,7 +85,7 @@ export default function TemplateFilters({
   const { setStyleFilter, setLayoutFilter } = useTemplatePageStore.getState()
 
   const reduced = useReducedMotion()
-  const highlightId = useId()
+  const highlightId = useSharedLayoutId()
 
   if (facets.status === 'error')
     return (

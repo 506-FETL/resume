@@ -72,10 +72,13 @@ export default function SourceViewer() {
       sourceViewer: state.sourceViewer ? { ...state.sourceViewer, open } : null,
     }))
 
-  const returnFocus = () =>
-    source.returnFocus?.isConnected
-      ? source.returnFocus
+  const returnFocus = () => {
+    const opener = source.returnFocus?.deref()
+
+    return opener?.isConnected
+      ? opener
       : document.querySelector<HTMLTextAreaElement>('[data-composer] textarea')
+  }
 
   const version =
     detail?.source.id === source.sourceId &&

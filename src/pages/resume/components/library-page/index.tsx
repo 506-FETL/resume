@@ -268,7 +268,7 @@ export default function ResumePage() {
         />
       </PageLayout>
 
-      <DeleteSelectionDialog state={batch} />
+      {batch.rows.length > 0 && <DeleteSelectionDialog state={batch} />}
       <CreateResumeCard
         online={isOnline}
         {...dialogProps}

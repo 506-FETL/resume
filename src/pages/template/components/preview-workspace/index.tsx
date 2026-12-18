@@ -1,10 +1,11 @@
+import { useSharedLayoutId } from '@/hooks/use-shared-layout-id'
 import type { ReactNode } from 'react'
 import type {
   ExampleRef,
   TemplateCatalogItem,
   TemplateCardSummary,
 } from '@/lib/resume-template/source/types'
-import { useEffect, useId, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { LayoutGroup, motion, useAnimationControls } from 'motion/react'
 import AnimatedContent from '@/components/motion/animated-content'
 import { PaperSkeleton } from '@/components/loading-skeleton'
@@ -38,7 +39,7 @@ export default function PreviewWorkspace({
   disabled: boolean
   children: ReactNode
 }) {
-  const layoutId = useId()
+  const layoutId = useSharedLayoutId()
   const reduceMotion = useReducedMotion()
   const formControls = useAnimationControls()
   const detailsScrollRef = useRef<HTMLDivElement>(null)

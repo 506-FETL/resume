@@ -1,13 +1,20 @@
 import { expect, test } from '@playwright/test'
 
 const routes = [
-  ['/', '进入工作台', 15],
-  ['/resume', '导入旧简历', 140],
-  ['/assistant', '登录开始对话', 96],
-  ['/changelog', '更新日志', 100],
+  ['/', '进入工作台', 12, 490_000],
+  ['/workspace', '从示例开始', 46, 1_050_000],
+  ['/resume', '导入旧简历', 52, 1_120_000],
+  ['/assistant', '登录开始对话', 34, 940_000],
+  ['/experience', '登录整理档案', 38, 940_000],
+  ['/share', '登录管理链接', 34, 940_000],
+  ['/tracker', '登录查看进度', 34, 940_000],
+  ['/history', '登录查看版本', 38, 940_000],
+  ['/optimize', '登录检查简历', 34, 940_000],
+  ['/changelog', '更新日志', 50, 990_000],
+  ['/login', '邮箱', 36, 960_000],
 ] as const
 
-for (const [path, ready, budget] of routes) {
+for (const [path, ready, budget, maxBytes] of routes) {
   test('生产包首屏 ' + path, async ({ page, baseURL }, info) => {
     const errors: string[] = []
 
@@ -22,12 +29,13 @@ for (const [path, ready, budget] of routes) {
     const target =
       path === '/changelog'
         ? page.getByRole('heading', { name: ready, exact: true }).first()
-        : page.getByText(ready, { exact: true }).first()
+        : path === '/login'
+          ? page.getByLabel(ready, { exact: true })
+          : page.getByText(ready, { exact: true }).first()
 
     await expect(target).toBeVisible()
 
-    if (path === '/resume' || path === '/' || path === '/assistant')
-      await target.click({ trial: true })
+    if (path !== '/changelog') await target.click({ trial: true })
 
     const interactive = await page.evaluate(() => Math.round(performance.now()))
 
@@ -44,7 +52,13 @@ for (const [path, ready, budget] of routes) {
 
       return {
         js: scripts.length,
+        uniqueScripts: new Set(scripts.map((script) => script.name)).size,
         bytes: scripts.reduce((size, r) => size + r.decodedBodySize, 0),
+        transfer: scripts.reduce((size, r) => size + r.transferSize, 0),
+        appStyles: resources.filter((r) =>
+          /\/workspace-app-[^/]+\.css$/.test(r.name),
+        ).length,
+        workspace: scripts.some((r) => r.name.includes('/workspace-app-')),
         wasm: resources.some((r) => r.name.includes('.wasm')),
       }
     })
@@ -56,6 +70,23 @@ for (const [path, ready, budget] of routes) {
 
     expect(errors).toEqual([])
     expect(stats.wasm).toBe(false)
+    expect(stats.workspace).toBe(path !== '/')
+    expect(stats.appStyles).toBe(path === '/' ? 0 : 1)
+    expect(stats.js).toBe(stats.uniqueScripts)
+    expect(stats.bytes).toBeLessThanOrEqual(maxBytes)
     expect(stats.js).toBeLessThanOrEqual(budget)
   })
 }
+
+test('应用入口无需执行主脚本就能发现工作台公共资源，公开首页不预取', async ({
+  request,
+}) => {
+  const app = await (await request.get('/workspace')).text()
+  const home = await (await request.get('/')).text()
+
+  expect(app).toMatch(/rel="modulepreload"[^>]*workspace-app-[^"]+\.js/)
+  expect(app).toMatch(/rel="modulepreload"[^>]*workspace-session-[^"]+\.js/)
+  expect(app).toMatch(/rel="preload"[^>]*workspace-app-[^"]+\.css/)
+  expect(app).not.toMatch(/dashboard-shell-|editor-workspace-|\.wasm/)
+  expect(home).not.toMatch(/workspace-app-|workspace-session-|dashboard-shell-/)
+})

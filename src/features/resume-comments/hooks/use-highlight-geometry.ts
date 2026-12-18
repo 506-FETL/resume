@@ -23,23 +23,17 @@ export interface CommentThreadGeometry {
   rects: CommentPageRect[]
 }
 
-function findVisibleNodes(root: HTMLElement, nodeKey: string) {
-  return Array.from(
-    root.querySelectorAll<HTMLElement>('[data-comment-node-key]'),
-  ).filter(
-    (element) =>
-      element.dataset.commentNodeKey === nodeKey &&
-      !element.closest(COMMENT_MEASUREMENT_SOURCE_SELECTOR) &&
-      !element.closest(COMMENT_HIDDEN_PAGE_SELECTOR),
-  )
+function projectNode(node: HTMLElement) {
+  const projection = projectCommentDomNode(node)
+
+  return { ...projection, nodeTextHash: sha256Hex(projection.text) }
 }
 
 export function commentAnchorToRange(
   node: HTMLElement,
   originalAnchor: CommentAnchor,
+  projection = projectNode(node),
 ) {
-  const projection = projectCommentDomNode(node)
-
   const [sectionKey = '', entryId = '', fieldKey = ''] =
     originalAnchor.nodeKey.split('/')
 
@@ -51,7 +45,7 @@ export function commentAnchorToRange(
     fieldKey,
     text: projection.text,
     blocks: projection.blocks,
-    nodeTextHash: sha256Hex(projection.text),
+    nodeTextHash: projection.nodeTextHash,
   })
 
   if (relocated.status !== 'anchored') return null
@@ -129,18 +123,54 @@ export function useHighlightGeometry({
       return
     }
 
-    setGeometry(
-      threads.flatMap((thread) => {
-        if (
-          thread.localOnly ||
-          thread.resolvedAt ||
-          thread.anchorStatus === 'detached'
-        )
-          return []
+    const active = threads.filter(
+      (thread) =>
+        !thread.localOnly &&
+        !thread.resolvedAt &&
+        thread.anchorStatus !== 'detached',
+    )
 
-        const ranges = findVisibleNodes(root, thread.anchor.nodeKey).flatMap(
-          (node) => {
-            const resolved = commentAnchorToRange(node, thread.anchor)
+    if (!active.length) {
+      setGeometry([])
+
+      return
+    }
+
+    // 重排可能替换正文节点。仅在本轮按字段收集可见副本并复用投影。
+    const keys = new Set(active.map((thread) => thread.anchor.nodeKey))
+
+    const nodes = new Map<
+      string,
+      { node: HTMLElement; projection: ReturnType<typeof projectNode> }[]
+    >()
+
+    for (const node of root.querySelectorAll<HTMLElement>(
+      '[data-comment-node-key]',
+    )) {
+      const key = node.dataset.commentNodeKey!
+
+      if (
+        !keys.has(key) ||
+        node.closest(COMMENT_MEASUREMENT_SOURCE_SELECTOR) ||
+        node.closest(COMMENT_HIDDEN_PAGE_SELECTOR)
+      )
+        continue
+
+      const copies = nodes.get(key) ?? []
+
+      copies.push({ node, projection: projectNode(node) })
+      nodes.set(key, copies)
+    }
+
+    setGeometry(
+      active.flatMap((thread) => {
+        const ranges = (nodes.get(thread.anchor.nodeKey) ?? []).flatMap(
+          ({ node, projection }) => {
+            const resolved = commentAnchorToRange(
+              node,
+              thread.anchor,
+              projection,
+            )
 
             return resolved ? [resolved] : []
           },

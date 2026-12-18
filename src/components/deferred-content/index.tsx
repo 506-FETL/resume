@@ -6,6 +6,8 @@ import { ErrorBoundary } from 'react-error-boundary'
 import { ContentSkeleton } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { preloadComponent } from '@/lib/preload-component'
+import { usePreloadedComponent } from '@/hooks/use-preloaded-component'
 import { cn } from '@/lib/utils'
 import { fadeInUp } from '@/lib/motion'
 
@@ -17,33 +19,39 @@ export function createDeferredComponent<Props extends object>(
   loader: () => Promise<DeferredModule<Props>>,
   label: string,
   fallback?: ReactNode | ((props: Props) => ReactNode),
-  options?: { wrapFallback?: boolean; errorClassName?: string },
+  options?: {
+    wrapFallback?: boolean
+    errorClassName?: string
+    revealOnLoad?: boolean
+  },
 ): ComponentType<Props> & {
   preload: () => Promise<DeferredModule<Props>>
 } {
-  let modulePromise: Promise<DeferredModule<Props>> | undefined
-  let loadedContent: ComponentType<Props> | undefined
+  const source = preloadComponent(loader)
+  const { load } = source
 
-  const load = () => {
-    modulePromise ??= loader()
-      .then((module) => {
-        loadedContent = module.default
+  function placeholder(props: Props) {
+    return typeof fallback === 'function' ? (
+      fallback(props)
+    ) : fallback === undefined ? (
+      <ContentSkeleton label={`正在加载${label}`} className='px-0' rows={2} />
+    ) : options?.wrapFallback === false ? (
+      fallback
+    ) : (
+      <div className='py-3 text-center'>{fallback}</div>
+    )
+  }
 
-        return module
-      })
-      .catch((error: unknown) => {
-        modulePromise = undefined
+  function ReadyContent(props: Props) {
+    const Resolved = usePreloadedComponent(source)
 
-        throw error
-      })
-
-    return modulePromise
+    return Resolved ? <Resolved {...props} /> : placeholder(props)
   }
 
   let LazyContent = lazy(load)
 
   function DeferredComponent(props: Props) {
-    const [Content, setContent] = useState(() => loadedContent ?? LazyContent)
+    const [Content, setContent] = useState(() => source.ready ?? LazyContent)
     const reduced = useReducedMotion()
 
     const feedbackMotion = {
@@ -77,24 +85,12 @@ export function createDeferredComponent<Props extends object>(
           </motion.div>
         )}
       >
-        <Suspense
-          fallback={
-            typeof fallback === 'function' ? (
-              fallback(props)
-            ) : fallback === undefined ? (
-              <ContentSkeleton
-                label={`正在加载${label}`}
-                className='px-0'
-                rows={2}
-              />
-            ) : options?.wrapFallback === false ? (
-              fallback
-            ) : (
-              <div className='py-3 text-center'>{fallback}</div>
-            )
-          }
-        >
-          <Content {...props} />
+        <Suspense fallback={placeholder(props)}>
+          {options?.revealOnLoad ? (
+            <ReadyContent {...props} />
+          ) : (
+            <Content {...props} />
+          )}
         </Suspense>
       </ErrorBoundary>
     )

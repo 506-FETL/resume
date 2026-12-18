@@ -1,27 +1,14 @@
+import { loadComponent } from '@/lib/load-component'
 import { storeImportResult } from './import-result'
-import {
-  bindJobResume,
-  jobContextUrl,
-  useJobContextStore,
-} from '@/lib/job-context'
 import { extractResumeFile } from '@/lib/resume-import/extract'
 import {
   organizeResumeText,
   type ImportStage,
 } from '@/lib/resume-import/organize'
 import {
-  collectSectionEvidence,
-  recordPreparationEvidence,
-} from '@/lib/resume-preparation/evidence'
-import {
   preparationScope,
   updatePreparation,
 } from '@/lib/resume-preparation/storage'
-import { getDefaultTemplateSelection } from '@/lib/resume-template/runtime/default-selection'
-import { resumeTemplateSource } from '@/lib/resume-template/source'
-import { DEFAULT_ORDER } from '@/lib/schema'
-import useResumeListStore from '@/store/resume-library'
-import { useResumeCreationStore } from '@/store/resume-creation'
 import useCurrentResumeStore from '@/store/resume/current'
 import useUserStore from '@/store/user'
 import type { Dispatch, SetStateAction } from 'react'
@@ -31,6 +18,12 @@ import type { CreationEntry, OnResumeCreated } from '../../types'
 import { useCreationDraftStore } from '../../store'
 import { creationName, importedVisibility, importReady } from '../../utils'
 import { openCreationEntry, prepareProfileDraft } from './profile'
+
+const loadServices = loadComponent(
+  () => import('./creation-services'),
+  'creationServices',
+  'creation-services',
+)
 
 export function useCreationFlow({
   open,
@@ -78,6 +71,9 @@ export function useCreationFlow({
     setError(null)
 
     if (open) {
+      // 模板和写入逻辑可与草稿恢复并行，输入区不必等它们就绪。
+      loadServices().catch(() => {})
+
       const session = sessionRef.current
       const state = useCreationDraftStore.getState()
 
@@ -196,12 +192,29 @@ export function useCreationFlow({
     setCreating(true)
     setError(null)
 
+    const services = await loadServices().then(
+      (module) => module.default,
+      () => null,
+    )
+
+    if (!isCurrent()) return
+
+    if (!services) {
+      setError('创建简历所需的文件未加载，请重试')
+      setCreating(false)
+
+      return
+    }
+
     try {
       const selection =
         state.draft.creation?.selection ??
         state.draft.selectedTemplate ??
         (previouslySubmitted
-          ? { ...(await getDefaultTemplateSelection()), name: '默认模板' }
+          ? {
+              ...(await services.getDefaultTemplateSelection()),
+              name: '默认模板',
+            }
           : null)
 
       if (!selection) throw new Error('请选择一个模板')
@@ -212,7 +225,8 @@ export function useCreationFlow({
 
       const original =
         state.draft.contentSource === 'template' && !state.draft.creation
-          ? (await resumeTemplateSource.getExample(selection.example)).content
+          ? (await services.resumeTemplateSource.getExample(selection.example))
+              .content
           : state.draft.content
 
       if (!isCurrent()) return
@@ -279,7 +293,7 @@ export function useCreationFlow({
 
       submitted = true
 
-      const result = await useResumeCreationStore.getState().start({
+      const result = await services.useResumeCreationStore.getState().start({
         ...selection,
         ...creation,
         description: creation.description ?? '',
@@ -288,26 +302,12 @@ export function useCreationFlow({
 
       if (!isCurrent()) return
 
-      const prepared = useResumeCreationStore.getState().prepared
-
-      if (exampleSource && prepared?.resumeId === result.resumeId) {
-        await recordPreparationEvidence(
-          result.resumeId,
-          capturedOwner,
-          DEFAULT_ORDER.flatMap((section) =>
-            collectSectionEvidence(
-              section,
-              prepared.snapshot[section],
-              'example',
-            ),
-          ),
-          '简历已创建，示例检查记录保存失败，请在导出前重试',
-        )
-      }
+      if (exampleSource)
+        await services.recordExample(result.resumeId, capturedOwner)
 
       if (!isCurrent()) return
 
-      useResumeListStore.getState().addResume({
+      services.useResumeListStore.getState().addResume({
         resume_id: result.resumeId,
         display_name: result.displayName,
         description: result.description,
@@ -323,15 +323,18 @@ export function useCreationFlow({
         .setCurrentResume(result.resumeId, result.type)
 
       if (capturedJobId && result.mode !== 'local') {
-        const context = await bindJobResume(capturedJobId, result.resumeId)
+        const context = await services.bindJobResume(
+          capturedJobId,
+          result.resumeId,
+        )
 
         if (!isCurrent()) return
 
-        useJobContextStore.getState().setContext(context)
+        services.useJobContextStore.getState().setContext(context)
       }
 
       await useCreationDraftStore.getState().discard()
-      useResumeCreationStore.getState().reset()
+      services.useResumeCreationStore.getState().reset()
 
       if (!isCurrent()) return
 
@@ -344,14 +347,16 @@ export function useCreationFlow({
 
       navigate(
         capturedJobId
-          ? jobContextUrl('/resume/editor', capturedJobId, { prepare: '1' })
+          ? services.jobContextUrl('/resume/editor', capturedJobId, {
+              prepare: '1',
+            })
           : '/resume/editor?prepare=1',
       )
     } catch (reason) {
       if (!isCurrent()) return
 
       const latest = useCreationDraftStore.getState()
-      const prepared = useResumeCreationStore.getState().prepared
+      const prepared = services.useResumeCreationStore.getState().prepared
 
       if (
         !previouslySubmitted &&

@@ -16,8 +16,16 @@ export function textToResumeHtml(text: string): string {
     .join('')
 }
 
+function cleanText(text: string) {
+  return text.replace(/\n{3,}/g, '\n\n').trim()
+}
+
 export function resumeHtmlToText(html: string): string {
   if (!html) return ''
+
+  // HTML 解析器还会解码实体、归并回车并处理空字符。
+  if (typeof html === 'string' && !/[<&\r]/.test(html) && !html.includes('\0'))
+    return cleanText(html)
 
   const document = new DOMParser().parseFromString(html, 'text/html')
 
@@ -31,5 +39,5 @@ export function resumeHtmlToText(html: string): string {
     node.append('\n')
   })
 
-  return (document.body.textContent ?? '').replace(/\n{3,}/g, '\n\n').trim()
+  return cleanText(document.body.textContent ?? '')
 }

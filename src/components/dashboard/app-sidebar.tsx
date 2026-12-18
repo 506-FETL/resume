@@ -1,4 +1,9 @@
-import type React from 'react'
+import brandIcon from '/favicon.svg?inline'
+import { useEffect, type ComponentProps } from 'react'
+import { ErrorBoundary } from 'react-error-boundary'
+import { usePreloadedComponent } from '@/hooks/use-preloaded-component'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   Sidebar,
   SidebarContent,
@@ -12,13 +17,24 @@ import {
 import { AssistantEntry } from './assistant-entry'
 import { Data } from './const'
 import { NavOptions } from './nav-options'
-import { NavUser } from './nav-user'
+import { navUser, preloadNavUser } from './load-nav-user'
+
+function UserEntry() {
+  const NavUser = usePreloadedComponent(navUser)
+
+  return NavUser ? <NavUser /> : <Skeleton className='h-12 w-full' />
+}
 
 export function AppSidebar({
   onClick,
   ...props
-}: React.ComponentProps<typeof Sidebar>) {
-  const { isMobile, setOpenMobile } = useSidebar()
+}: ComponentProps<typeof Sidebar>) {
+  const { isMobile, openMobile, setOpenMobile } = useSidebar()
+
+  // 手机菜单和抽屉并行准备，不在关闭的侧栏中下载菜单依赖。
+  useEffect(() => {
+    if (isMobile && openMobile) preloadNavUser()
+  }, [isMobile, openMobile])
 
   return (
     <Sidebar
@@ -40,7 +56,7 @@ export function AppSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton asChild className='h-10 gap-2.5 px-2'>
               <a href='/' aria-label='GResume 展示首页'>
-                <img src='/favicon.svg' alt='' className='size-5 shrink-0' />
+                <img src={brandIcon} alt='' className='size-5 shrink-0' />
                 <span className='text-lg font-semibold tracking-tight'>
                   GResume
                 </span>
@@ -54,7 +70,15 @@ export function AppSidebar({
         <NavOptions options={Data.modules} />
       </SidebarContent>
       <SidebarFooter className='border-t border-sidebar-border/70 p-3 group-data-[collapsible=icon]:p-2'>
-        <NavUser />
+        <ErrorBoundary
+          fallbackRender={({ resetErrorBoundary }) => (
+            <Button variant='outline' onClick={resetErrorBoundary}>
+              重试加载账户菜单
+            </Button>
+          )}
+        >
+          <UserEntry />
+        </ErrorBoundary>
       </SidebarFooter>
     </Sidebar>
   )

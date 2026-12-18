@@ -1,74 +1,46 @@
 import type { ReadingZoom } from './components/reading-toolbar'
-import type { ResumeDocumentState } from '@/components/resume/pagination/types'
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { createDeferredComponent } from '@/components/deferred-content'
 import AnimatedContent from '@/components/motion/animated-content'
 import { RouteSkeleton } from '@/components/route-skeleton'
-import { A4_PAGE_WIDTH } from '@/components/resume/pagination/const'
-import { buildTemplateResumeData } from '@/components/resume/runtime/context/resume-data-context'
-import ScaledReadonlyPreview from '@/components/resume/scaled-readonly-preview'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { ResumeCommentProvider } from '@/features/resume-comments/context'
-import useCurrentUser from '@/hooks/use-current-user'
-import PdfExport from '../components/pdf-export'
+import { loadComponent } from '@/lib/load-component'
 import CenteredMessage from './components/centered-message'
-import { ReadingToolbar } from './components/reading-toolbar'
-import { INITIAL_DOCUMENT_STATE } from './const'
 import { useShareView } from './hooks/use-share-view'
 
-const ShareResumeComments = lazy(
-  () => import('./components/share-resume-comments'),
+const ReadingDocument = createDeferredComponent(
+  loadComponent(
+    () => import('./components/reading-document'),
+    'ReadingDocument',
+    'share-reader',
+  ),
+  '简历阅读区',
+  <RouteSkeleton pathname='/share/view/loading' />,
+  { wrapFallback: false },
 )
+
+function prepareDocument() {
+  ReadingDocument.preload().catch(() => {})
+}
 
 export default function ResumeSharePage() {
   const { token } = useParams<{ token: string }>()
-  const { state, load, refreshCommentAccess } = useShareView(token)
+
+  const { state, load, refreshCommentAccess } = useShareView(
+    token,
+    prepareDocument,
+  )
+
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [commentsOpen, setCommentsOpen] = useState(false)
   const [readingZoom, setReadingZoom] = useState<ReadingZoom>('fit')
-  const documentRef = useRef<HTMLDivElement>(null)
-  const currentUser = useCurrentUser()
-
-  const [documentState, setDocumentState] = useState<ResumeDocumentState>(
-    INITIAL_DOCUMENT_STATE,
-  )
-
-  const snapshot = state.phase === 'ready' ? state.snapshot : null
-  const definition = state.phase === 'ready' ? state.templateDefinition : null
-
-  const measuredContentRef = useRef<{
-    snapshot: typeof snapshot
-    definition: typeof definition
-  } | null>(null)
-
-  const handleDocumentStateChange = useCallback(
-    (next: ResumeDocumentState) => {
-      measuredContentRef.current = { snapshot, definition }
-      setDocumentState(next)
-    },
-    [snapshot, definition],
-  )
-
-  const exportDocumentState =
-    measuredContentRef.current?.snapshot === snapshot &&
-    measuredContentRef.current?.definition === definition
-      ? documentState
-      : INITIAL_DOCUMENT_STATE
 
   useEffect(() => {
     setPassword('')
     setCommentsOpen(false)
-    measuredContentRef.current = null
   }, [token])
 
   const handleCommentAccessInvalidated = useCallback(() => {
@@ -84,11 +56,6 @@ export default function ResumeSharePage() {
       setSubmitting(false)
     }
   }
-
-  const previewData = useMemo(
-    () => (snapshot ? buildTemplateResumeData(snapshot) : null),
-    [snapshot],
-  )
 
   const renderContent = () => {
     if (state.phase === 'loading') {
@@ -178,73 +145,15 @@ export default function ResumeSharePage() {
     }
 
     return (
-      <div className='min-h-dvh bg-muted/30'>
-        <header className='sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b bg-background/95 px-4 py-3 backdrop-blur print:hidden'>
-          <div className='min-w-0 flex-1'>
-            <h1 className='truncate text-base font-semibold'>
-              {state.displayName || '简历'}
-            </h1>
-            <p className='text-xs text-muted-foreground'>
-              {state.sourceKind === 'current' ? '随编辑更新' : '固定版本'}
-            </p>
-          </div>
-          <PdfExport
-            contentRef={documentRef}
-            documentState={exportDocumentState}
-            documentTitle={state.displayName || '简历'}
-          />
-          <div className='flex basis-full justify-center sm:order-none sm:basis-auto'>
-            <ReadingToolbar zoom={readingZoom} onZoomChange={setReadingZoom} />
-          </div>
-        </header>
-        <main
-          className='w-full overflow-x-auto px-2 py-4 [overflow-anchor:none] sm:px-6 sm:py-6'
-          aria-label='简历阅读区'
-          tabIndex={0}
-        >
-          <div
-            className='mx-auto max-w-none bg-background shadow-sm'
-            style={{
-              width:
-                readingZoom === 'fit'
-                  ? `min(100%, ${A4_PAGE_WIDTH})`
-                  : `calc(${A4_PAGE_WIDTH} * ${readingZoom / 100})`,
-            }}
-          >
-            {previewData && (
-              <ScaledReadonlyPreview
-                data={previewData}
-                appearance={state.snapshot}
-                definition={state.templateDefinition}
-                documentRef={documentRef}
-                onDocumentStateChange={handleDocumentStateChange}
-                projectionReferenceDate={state.projectionReferenceDate}
-              />
-            )}
-          </div>
-        </main>
-        {state.commentAccess ? (
-          <Suspense fallback={null}>
-            <ResumeCommentProvider
-              key={state.commentAccess.privacyKey}
-              access={state.commentAccess.context}
-              refreshAccess={refreshCommentAccess}
-              onAccessInvalidated={handleCommentAccessInvalidated}
-            >
-              <ShareResumeComments
-                rootRef={documentRef}
-                sourceLabel={`${state.displayName || '简历'}${state.sourceKind === 'current' ? ' · 随编辑更新' : state.releaseNo ? ` · 固定版本 · 第 ${state.releaseNo} 次发布` : ' · 固定版本'}`}
-                allowComments={state.allowComments}
-                currentUserId={currentUser?.id ?? null}
-                open={commentsOpen}
-                onOpenChange={setCommentsOpen}
-                layoutRevision={`${JSON.stringify(documentState.signature)}:${readingZoom}`}
-                documentRevision={state.documentRevision}
-              />
-            </ResumeCommentProvider>
-          </Suspense>
-        ) : null}
-      </div>
+      <ReadingDocument
+        state={state}
+        readingZoom={readingZoom}
+        setReadingZoom={setReadingZoom}
+        commentsOpen={commentsOpen}
+        setCommentsOpen={setCommentsOpen}
+        refreshCommentAccess={refreshCommentAccess}
+        onAccessInvalidated={handleCommentAccessInvalidated}
+      />
     )
   }
 

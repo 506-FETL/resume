@@ -2,6 +2,7 @@ import { startDiagnostics, record } from './lib/diagnostics'
 import { StrictMode } from 'react'
 import { preload } from 'react-dom'
 import { createRoot, hydrateRoot } from 'react-dom/client'
+import { authSession } from '@/components/auth-session/load'
 import { dashboardShell } from '@/components/layout/load-dashboard-shell'
 import { hasAuthCallback } from '@/lib/auth/recovery-callback'
 import { WORKSPACE_PATH } from '@/lib/workspace-path'
@@ -38,19 +39,20 @@ if (pathname === '/' && hasAuthCallback) {
   )
 }
 
-// 认证与界面并行加载；模块失败仍交给 App 的错误边界。
-const loadWorkspaceApp = () => import('./workspace-app')
-const earlyWorkspaceApp = route.earlyWorkspace ? loadWorkspaceApp() : undefined
+// 先发起认证，避免外壳先挂载后访客还要等待身份骨架退出。界面不等待认证结果。
+if (!isPublicHome) authSession.load().catch(() => {})
 
 if (route.startSession) {
   import('./components/auth-session/subscription')
     .then(({ startAuthSession }) => startAuthSession())
     .catch(() => {})
-
-  selectWorkspaceVisit(route, window.history.state?.key ?? 'default')
-} else if (!isPublicHome) {
-  import('./components/auth-session').catch(() => {})
 }
+
+const loadWorkspaceApp = () => import('./workspace-app')
+const earlyWorkspaceApp = route.earlyWorkspace ? loadWorkspaceApp() : undefined
+
+if (route.startSession)
+  selectWorkspaceVisit(route, window.history.state?.key ?? 'default')
 
 if (!isPublicHome && !route.isShareView) dashboardShell.load().catch(() => {})
 

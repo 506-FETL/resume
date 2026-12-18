@@ -1,3 +1,4 @@
+import { useSharedLayoutId } from '@/hooks/use-shared-layout-id'
 import * as React from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { motion } from 'motion/react'
@@ -120,7 +121,7 @@ function TabsList({
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.List> &
   VariantProps<typeof tabsListVariants>) {
-  const id = React.useId()
+  const id = useSharedLayoutId()
 
   return (
     <TabsIndicatorContext value={{ id, variant: variant ?? 'default' }}>
@@ -175,7 +176,7 @@ function TabsTrigger({
             <motion.span
               aria-hidden
               data-slot='tabs-indicator'
-              layoutId={`tabs-indicator-${id}`}
+              layoutId={id}
               initial={false}
               className={cn(
                 'pointer-events-none absolute -z-10',

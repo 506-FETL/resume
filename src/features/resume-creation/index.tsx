@@ -28,20 +28,10 @@ const CreationContent = createDeferredComponent(
       <CreationChoicesSkeleton hasResumes={hasResumes} />
     </div>
   ),
-  { wrapFallback: false },
+  { wrapFallback: false, revealOnLoad: true },
 )
 
-export default function CreateResumeCard({
-  trigger,
-  entry = 'choose',
-  hasResumes = false,
-  online,
-  onCreated,
-  open,
-  onOpenChange,
-  hideTrigger,
-  returnFocusRef,
-}: {
+interface CreationProps {
   trigger?: ReactNode
   entry?: CreationEntry
   hasResumes?: boolean
@@ -51,16 +41,10 @@ export default function CreateResumeCard({
   onOpenChange?: (open: boolean) => void
   hideTrigger?: boolean
   returnFocusRef?: RefObject<HTMLElement | null>
-}) {
-  const reduceMotion = useReducedMotion()
-  const [measureRef, bounds, refreshBounds] = useMeasure({ offsetSize: true })
-  const [localOpen, setLocalOpen] = useState(false)
-  const [creating, setCreating] = useState(false)
-  const isOpen = open ?? localOpen
-  const setIsOpen = onOpenChange ?? setLocalOpen
-  const triggerRef = useRef<HTMLButtonElement | null>(null)
-  const panelHostRef = useRef<HTMLDivElement | null>(null)
-  const cancelReadRef = useRef<(() => void) | null>(null)
+}
+
+export default function CreateResumeCard(props: CreationProps) {
+  const [mounted, setMounted] = useState(false)
 
   useEffect(() => {
     const beforeUnload = (event: BeforeUnloadEvent) => {
@@ -74,6 +58,38 @@ export default function CreateResumeCard({
 
     return () => window.removeEventListener('beforeunload', beforeUnload)
   }, [])
+
+  // 外部入口关闭时仍需等待 Radix 完成退出和回焦，随后连同测量节点一起释放。
+  if (props.hideTrigger && !props.open && !mounted) return null
+
+  return <CreationDialog {...props} onMountedChange={setMounted} />
+}
+
+function CreationDialog({
+  trigger,
+  entry = 'choose',
+  hasResumes = false,
+  online,
+  onCreated,
+  open,
+  onOpenChange,
+  hideTrigger,
+  returnFocusRef,
+  onMountedChange,
+}: CreationProps & { onMountedChange: (mounted: boolean) => void }) {
+  const reduceMotion = useReducedMotion()
+  const [measureRef, bounds, refreshBounds] = useMeasure({ offsetSize: true })
+  const [localOpen, setLocalOpen] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const isOpen = open ?? localOpen
+  const setIsOpen = onOpenChange ?? setLocalOpen
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const panelHostRef = useRef<HTMLDivElement | null>(null)
+  const cancelReadRef = useRef<(() => void) | null>(null)
+
+  useLayoutEffect(() => {
+    onMountedChange(true)
+  }, [onMountedChange])
 
   useLayoutEffect(() => {
     if (!reduceMotion) return
@@ -130,6 +146,8 @@ export default function CreateResumeCard({
           if (creating) event.preventDefault()
         }}
         onCloseAutoFocus={(event) => {
+          onMountedChange(false)
+
           const target = returnFocusRef?.current ?? triggerRef.current
 
           if (target?.isConnected) {

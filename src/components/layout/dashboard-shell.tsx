@@ -1,7 +1,7 @@
 import type React from 'react'
 import { AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { useState } from 'react'
+import { memo, useCallback, useState } from 'react'
 import { PresencePage } from '@/components/motion/presence-item'
 import { AppSidebar } from '@/components/dashboard/app-sidebar'
 import { Data } from '@/components/dashboard/const'
@@ -10,6 +10,9 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { DASHBOARD_SIDEBAR_WIDTH, readSidebarOpen } from './sidebar-preference'
+
+const Navigation = memo(AppSidebar)
+const Header = memo(SiteHeader)
 
 interface DashboardShellProps {
   children: React.ReactNode
@@ -42,6 +45,16 @@ export function DashboardShell({
 
   const [sidebarOpen, setSidebarOpen] = useState(readSidebarOpen)
 
+  const changeSidebar = useCallback((open: boolean) => {
+    setSidebarOpen(open)
+
+    try {
+      localStorage.setItem('sidebarOpen', String(open))
+    } catch {
+      // 禁用本地存储时仍保留当前窗口的选择。
+    }
+  }, [])
+
   return (
     <SidebarProvider
       className='h-full min-h-0 overflow-hidden'
@@ -50,17 +63,9 @@ export function DashboardShell({
       }
       defaultOpen={sidebarOpen}
       open={sidebarOpen}
-      onOpenChange={(open) => {
-        setSidebarOpen(open)
-
-        try {
-          localStorage.setItem('sidebarOpen', String(open))
-        } catch {
-          // Keep the in-memory preference when storage is unavailable.
-        }
-      }}
+      onOpenChange={changeSidebar}
     >
-      <AppSidebar variant='sidebar' />
+      <Navigation variant='sidebar' />
       <SidebarInset className='min-h-0 overflow-hidden'>
         {!fullBleed && (
           <header
@@ -72,7 +77,7 @@ export function DashboardShell({
                   : 'md:h-(--header-height)'),
             )}
           >
-            <SiteHeader />
+            <Header />
           </header>
         )}
         <div

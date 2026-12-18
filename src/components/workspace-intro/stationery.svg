@@ -114,17 +114,4 @@
     <use href="#rays" transform="translate(182 54) rotate(10)"/>
   </g>
 
-  <g id="resume">
-    <path fill="#cddcf2" d="M47 38l117 -16 21 139 -116 17Z"/>
-    <g transform="translate(76 17) rotate(6)">
-      <path fill="#fffdf6" d="M0 0h92l22 23v132H1Z"/>
-      <path fill="#fff4d7" d="M92 0l-1 24 23 -1Z"/>
-      <circle cx="30" cy="34" r="15" fill="#f8bd48"/>
-      <path d="M56 31h22m-22 9h14M18 68h74M18 80h54m-54 12h64M18 118h46m-46 13h37" stroke-width="2"/>
-      <path d="M16 57h25" stroke-width="5"/>
-      <path d="M66 134q6 -16 8 -5t7 1l4 2" stroke-width="2"/>
-    </g>
-    <use href="#pencil" transform="translate(212 66) rotate(43) scale(1.2)"/>
-    <use href="#rays" transform="translate(193 37)"/>
-  </g>
 </svg>

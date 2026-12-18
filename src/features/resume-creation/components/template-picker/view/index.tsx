@@ -1,3 +1,4 @@
+import { useSharedLayoutId } from '@/hooks/use-shared-layout-id'
 import { PaperSkeleton } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -10,7 +11,7 @@ import CatalogSkeleton from '@/features/template-catalog/components/catalog-skel
 import { FileText } from 'lucide-react'
 import { LayoutGroup, motion, useAnimationControls } from 'motion/react'
 import type { Ref } from 'react'
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useCreationDraftStore } from '../../../store'
 import { mergeTemplateOptions } from '../../../utils'
 import ResumeDetails from '../../resume-details'
@@ -27,7 +28,7 @@ export function TemplatePicker({
   busy: boolean
   onCreate: () => void
 }) {
-  const layoutId = useId()
+  const layoutId = useSharedLayoutId()
   const reduceMotion = useReducedMotion()
   const detailsControls = useAnimationControls()
   const galleryRef = useRef<HTMLDivElement>(null)

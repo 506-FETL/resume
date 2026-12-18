@@ -6,6 +6,8 @@ const empty = {
   libraryLoading: false,
   libraryError: null,
   libraryItems: [],
+  libraryCounts: null,
+  libraryCountsError: null,
   libraryTotal: 0,
   filterMode: 'all',
   libraryQuery: '',
@@ -15,6 +17,37 @@ const empty = {
 describe('空库的判定', () => {
   it('仅首次完整读取确认总数为零时收起筛选', () => {
     expect(isEmptyLibrary({ ...empty, libraryItems: [] })).toBe(true)
+  })
+
+  it('刷新保留已核实的空库，身份、条件、结果变动或计数失败仍显示筛选', () => {
+    const refreshing = {
+      ...empty,
+      libraryItems: [],
+      libraryLoading: true,
+      libraryTotal: null,
+      libraryCounts: {
+        all: 0,
+        cloud: 0,
+        local: 0,
+        variant: 0,
+        roots: 0,
+        readyVariants: 0,
+        offline: 0,
+        pending: 0,
+      },
+    }
+
+    expect(isEmptyLibrary(refreshing)).toBe(true)
+
+    for (const changes of [
+      { libraryHasLoaded: false },
+      { libraryTotal: 1 },
+      { libraryCounts: { ...refreshing.libraryCounts, all: 1 } },
+      { libraryCountsError: '统计失败' },
+      { librarySearchInput: '工作' },
+      { filterMode: 'variants' as const },
+    ])
+      expect(isEmptyLibrary({ ...refreshing, ...changes })).toBe(false)
   })
 
   it.each([

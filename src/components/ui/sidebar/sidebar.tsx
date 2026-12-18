@@ -98,14 +98,24 @@ export function Sidebar({
 export function SidebarTrigger({
   className,
   onClick,
+  onFocus,
+  onPointerEnter,
   ...props
 }: React.ComponentProps<typeof Button>) {
   const { toggleSidebar, mobileTriggerRef, isMobile } = useSidebar()
 
   return (
     <Button
-      onPointerEnter={isMobile ? preloadMobileNavigation : undefined}
-      onFocus={isMobile ? preloadMobileNavigation : undefined}
+      onPointerEnter={(event) => {
+        if (isMobile) preloadMobileNavigation()
+
+        onPointerEnter?.(event)
+      }}
+      onFocus={(event) => {
+        if (isMobile) preloadMobileNavigation()
+
+        onFocus?.(event)
+      }}
       data-sidebar='trigger'
       data-slot='sidebar-trigger'
       variant='ghost'

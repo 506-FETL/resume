@@ -236,6 +236,12 @@ test('密码、额度弹窗和头像裁剪可以反复打开并回焦', async ({
 
   const dialog = page.getByRole('dialog')
   const buttons = ['修改密码', '额度说明', '更换头像']
+
+  // 加载骨架与正式页面都有标题，使用正文就绪后的标题生成裁剪样本。
+  await expect(
+    page.getByRole('button', { name: '编辑用户名', exact: true }),
+  ).toBeVisible()
+
   const avatar = await page.locator('h1').screenshot()
 
   for (const name of buttons) {

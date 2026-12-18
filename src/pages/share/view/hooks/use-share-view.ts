@@ -1,12 +1,15 @@
 import type { ShareViewResult } from '@/lib/supabase/resume/share.types'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useStore } from 'zustand'
-import { ResumeCommentClientError } from '@/features/resume-comments/api/client'
+import { ResumeCommentClientError } from '@/features/resume-comments/api/client/error'
 import { fetchSharedResume } from '@/lib/supabase/resume/share-view'
 import { createShareViewStore } from '../store'
 import { applyShareResult, refreshDelay } from '../utils'
 
-export function useShareView(token: string | undefined) {
+export function useShareView(
+  token: string | undefined,
+  prepareDocument: () => void,
+) {
   const store = useMemo(createShareViewStore, [token])
   const state = useStore(store, (value) => value.state)
 
@@ -50,6 +53,7 @@ export function useShareView(token: string | undefined) {
             {
               refresh,
               signal: controller.signal,
+              prepareDocument,
               knownContentRevision:
                 previous.phase === 'ready'
                   ? previous.contentRevision
@@ -104,7 +108,7 @@ export function useShareView(token: string | undefined) {
 
       return session.pending
     },
-    [store, token],
+    [store, token, prepareDocument],
   )
 
   useEffect(() => {

@@ -1,8 +1,6 @@
 import type { PageBoundary, PageSegment } from '../types'
 import { BOUNDARY_EPSILON } from '../const'
-import { hash } from './metrics'
-import { isVisible } from './metrics'
-import { roundMetric } from './metrics'
+import { hash, hashPrefix, isVisible, roundMetric } from './metrics'
 
 export function collectPageBoundaries(root: HTMLElement) {
   const nodePaths = new WeakMap<Node, string>()
@@ -47,6 +45,7 @@ export function collectPageBoundaries(root: HTMLElement) {
 
     if (text.trim() && parent && isVisible(parent)) {
       const range = targetDocument.createRange()
+      const prefix = hashPrefix(`${nodePaths.get(current)}:${text}:`)
 
       range.selectNodeContents(current)
 
@@ -66,13 +65,13 @@ export function collectPageBoundaries(root: HTMLElement) {
           if (top > BOUNDARY_EPSILON) {
             candidates.push({
               offset: top,
-              key: hash(`${nodePaths.get(current!)}:${text}:${lineIndex}`),
+              key: hash(String(lineIndex), prefix),
             })
           }
 
           candidates.push({
             offset: bottom,
-            key: hash(`${nodePaths.get(current!)}:${text}:${lineIndex}:end`),
+            key: hash(`${lineIndex}:end`, prefix),
           })
         }
       })

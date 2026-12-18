@@ -22,37 +22,75 @@ export const EMPTY_CLOUD_COUNTS: ResumeLibraryCloudCounts = {
   pending: 0,
 }
 
+export function createLibraryRuntime(): LibraryRuntime {
+  return {
+    requestId: 0,
+    revision: 0,
+    queries: new Map(),
+    parentRequests: new Map(),
+    optionsLoaded: false,
+    pendingLoaded: false,
+    optionsRequest: 0,
+    pendingRequest: 0,
+    offlineLoaded: false,
+    offlineRequest: 0,
+    countsRequest: null,
+  }
+}
+
+// 基础列表跨搜索复用。其余仅保留最近三次搜索，在途请求结束前仍可复用。
+const SEARCH_CACHE_LIMIT = 3
+
+export function trimSearchCache({ queries }: LibraryRuntime) {
+  let excess = queries.size - SEARCH_CACHE_LIMIT - 1
+
+  if (excess <= 0) return
+
+  for (const [query, cache] of queries) {
+    if (!query) continue
+    if (!cache.indexRequest && !cache.requests.size) queries.delete(query)
+    if (--excess === 0) break
+  }
+}
+
 export function getQueryCache(runtime: LibraryRuntime, query: string) {
-  const existing = runtime.queries.get(query)
+  const { queries } = runtime
+  let base = queries.get('')
 
-  if (existing?.completeItems) return existing
-
-  const base = runtime.queries.get('')
-  const complete = query && base ? readCompleteLibraryItems(base) : undefined
-
-  if (complete) {
-    const derived = createCompleteLibraryCache(
-      complete.filter((item) => matchesResumeLibraryQuery(item, query)),
-    )
-
-    runtime.queries.set(query, derived)
-
-    return derived
+  if (!base) {
+    base = createLibraryQueryCache()
+    queries.set('', base)
   }
 
-  const cache = existing ?? createLibraryQueryCache()
+  if (!query) return base
 
-  runtime.queries.set(query, cache)
+  const existing = queries.get(query)
+  const complete = !existing?.completeItems && readCompleteLibraryItems(base)
+
+  const cache = complete
+    ? createCompleteLibraryCache(
+        complete.filter((item) => matchesResumeLibraryQuery(item, query)),
+      )
+    : (existing ?? createLibraryQueryCache())
+
+  if (existing) queries.delete(query)
+
+  queries.set(query, cache)
+  trimSearchCache(runtime)
 
   return cache
 }
 
-export function readLocalIndex(cache: LibraryQueryCache, query = '') {
+export function readLocalIndex(
+  cache: LibraryQueryCache,
+  query = '',
+  base = cache,
+) {
   if (cache.localRequest) return cache.localRequest
 
   const request = getOfflineResumeLibraryIndex(
     query,
-    getLocalGroups(cache),
+    getLocalGroups(base),
   ).catch((error) => {
     cache.localRequest = null
 
@@ -90,13 +128,15 @@ export async function readIndex(
 
   const request = Promise.all([
     query
-      ? readLocalIndex(cache, query).then((local) => ({
-          all: local.all.length,
-          roots: local.roots.length,
-          variants: local.variantCount,
-          readyVariants: local.variants.length,
-          pending: local.pending.length,
-        }))
+      ? readLocalIndex(cache, query, getQueryCache(runtime, '')).then(
+          (local) => ({
+            all: local.all.length,
+            roots: local.roots.length,
+            variants: local.variantCount,
+            readyVariants: local.variants.length,
+            pending: local.pending.length,
+          }),
+        )
       : getLocalGroups(cache).then((groups) => groups.counts),
     ownerId ? getResumeLibraryCounts(ownerId, query) : EMPTY_CLOUD_COUNTS,
   ]).then(([local, cloud]) => {
@@ -113,6 +153,8 @@ export async function readIndex(
     return await request
   } finally {
     if (cache.indexRequest === request) cache.indexRequest = null
+
+    trimSearchCache(runtime)
   }
 }
 

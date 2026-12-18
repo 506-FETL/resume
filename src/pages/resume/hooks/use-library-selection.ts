@@ -36,7 +36,7 @@ export function useLibrarySelection(results: RefObject<HTMLDivElement | null>) {
   const submittedRef = useRef(false)
 
   useLayoutEffect(() => {
-    setRows([])
+    setRows((previous) => (previous.length ? [] : previous))
     setSelection(null)
     setOpen(false)
     setBusy(false)
@@ -121,6 +121,7 @@ export function useLibrarySelection(results: RefObject<HTMLDivElement | null>) {
     restoreFocus: () => {
       const target = submittedRef.current ? results.current : deleteRef.current
 
+      setRows([])
       target?.focus({ preventScroll: true })
     },
   }

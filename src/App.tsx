@@ -1,8 +1,10 @@
 import { AnimatePresence } from 'motion/react'
+import { usePreloadedComponent } from '@/hooks/use-preloaded-component'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useLocation, useRoutes } from 'react-router-dom'
 import routes from '~react-pages'
+import { authSession } from '@/components/auth-session/load'
 import { AuthRequired } from '@/components/auth-required'
 import { PresencePage } from '@/components/motion/presence-item'
 import { MotionProvider } from '@/components/motion/motion-provider'
@@ -19,8 +21,6 @@ import { selectWorkspaceVisit } from '@/routes/visit'
 import useUpgradeDialogStore from '@/store/upgrade-dialog'
 import useUserStore from '@/store/user'
 
-const DeferredDashboardShell = lazy(dashboardShell.load)
-
 const JobContextGate = lazy(() =>
   import('@/components/job-context').then((module) => ({
     default: module.JobContextGate,
@@ -33,17 +33,11 @@ const UpgradeDialog = lazy(() =>
   })),
 )
 
-const loadAuthSession = () => import('@/components/auth-session')
-
 const loadRecoveryGate = () =>
   import('@/pages/reset-password/components/recovery-gate')
 
 function App() {
-  const [DashboardShell] = useState(
-    () => dashboardShell.ready ?? DeferredDashboardShell,
-  )
-
-  const [AuthSession] = useState(() => lazy(loadAuthSession))
+  const AuthSession = usePreloadedComponent(authSession)
   const [RecoveryGate] = useState(() => lazy(loadRecoveryGate))
 
   const element = useRoutes(routes)
@@ -73,6 +67,12 @@ function App() {
     assistantPage || route.path.startsWith(paths.assistant + '/')
 
   const isShareViewRoute = route.isShareView
+
+  const DashboardShell = usePreloadedComponent(
+    dashboardShell,
+    !isShareViewRoute,
+  )
+
   const accountPage = ACCOUNT_PAGES[route.path]
 
   const contextualElement = route.jobGate ? (
@@ -96,9 +96,7 @@ function App() {
   return (
     <ThemeProvider defaultTheme='system' storageKey='vite-ui-theme'>
       <MotionProvider>
-        <Suspense fallback={null}>
-          <AuthSession />
-        </Suspense>
+        {AuthSession && <AuthSession />}
         <div tabIndex={-1} className='h-dvh w-full outline-none'>
           <AnimatePresence mode='wait' initial={false}>
             <PresencePage
@@ -129,38 +127,34 @@ function App() {
                 >
                   {guardedPage}
                 </Suspense>
-              ) : (
-                <Suspense
-                  fallback={
-                    <DashboardOpening
-                      fullBleed={assistantPage && authStatus !== 'anonymous'}
-                    >
+              ) : DashboardShell ? (
+                <DashboardShell
+                  routeKey={location.pathname}
+                  fullBleed={isAssistantRoute && authStatus !== 'anonymous'}
+                >
+                  <Suspense
+                    fallback={
                       <RouteSkeleton
-                        shellPending
                         pathname={location.pathname}
                         location={location}
                         guest={authStatus === 'anonymous'}
                       />
-                    </DashboardOpening>
-                  }
-                >
-                  <DashboardShell
-                    routeKey={location.pathname}
-                    fullBleed={isAssistantRoute && authStatus !== 'anonymous'}
+                    }
                   >
-                    <Suspense
-                      fallback={
-                        <RouteSkeleton
-                          pathname={location.pathname}
-                          location={location}
-                          guest={authStatus === 'anonymous'}
-                        />
-                      }
-                    >
-                      {guardedPage}
-                    </Suspense>
-                  </DashboardShell>
-                </Suspense>
+                    {guardedPage}
+                  </Suspense>
+                </DashboardShell>
+              ) : (
+                <DashboardOpening
+                  fullBleed={assistantPage && authStatus !== 'anonymous'}
+                >
+                  <RouteSkeleton
+                    shellPending
+                    pathname={location.pathname}
+                    location={location}
+                    guest={authStatus === 'anonymous'}
+                  />
+                </DashboardOpening>
               )}
             </PresencePage>
           </AnimatePresence>

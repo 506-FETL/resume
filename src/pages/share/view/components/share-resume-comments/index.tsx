@@ -1,15 +1,40 @@
-import type { RefObject } from 'react'
+import type { ComponentProps, RefObject } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { useEffect, useRef } from 'react'
 import { CommentBookmark } from '@/features/resume-comments/components/comment-bookmark'
 import { CommentSurface } from '@/features/resume-comments/components/comment-surface'
-import { useResumeCommentStore } from '@/features/resume-comments/context'
+import useCurrentUser from '@/hooks/use-current-user'
+import {
+  useResumeCommentStore,
+  ResumeCommentProvider,
+} from '@/features/resume-comments/context'
+
+type CommentSession = Pick<
+  ComponentProps<typeof ResumeCommentProvider>,
+  'access' | 'refreshAccess' | 'onAccessInvalidated'
+>
 
 export default function ShareResumeComments({
+  access,
+  refreshAccess,
+  onAccessInvalidated,
+  ...props
+}: CommentSession & ComponentProps<typeof Comments>) {
+  return (
+    <ResumeCommentProvider
+      access={access}
+      refreshAccess={refreshAccess}
+      onAccessInvalidated={onAccessInvalidated}
+    >
+      <Comments {...props} />
+    </ResumeCommentProvider>
+  )
+}
+
+function Comments({
   rootRef,
   sourceLabel,
   allowComments,
-  currentUserId,
   open,
   onOpenChange,
   layoutRevision,
@@ -18,12 +43,13 @@ export default function ShareResumeComments({
   rootRef: RefObject<HTMLElement | null>
   sourceLabel: string
   allowComments: boolean
-  currentUserId: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
   layoutRevision: string
   documentRevision: number
 }) {
+  const currentUser = useCurrentUser()
+
   const hasUnread = useResumeCommentStore((state) =>
     Object.values(state.threadReadStateById).some(
       (thread) =>
@@ -71,7 +97,7 @@ export default function ShareResumeComments({
         permissions={{
           canCreate: allowComments,
           canModerateAll: false,
-          currentUserId,
+          currentUserId: currentUser?.id ?? null,
         }}
         layoutRevision={layoutRevision}
         open={open}

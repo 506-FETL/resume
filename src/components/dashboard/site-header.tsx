@@ -30,6 +30,7 @@ import {
   editorToolbarContainer,
 } from '@/components/page-skeletons/editor-toolbar'
 import { AnimatedThemeToggler } from '../ui/animated-theme-toggler'
+import { preloadNavUser } from './load-nav-user'
 
 export function SiteHeader() {
   const reduceMotion = useReducedMotion()
@@ -54,6 +55,9 @@ export function SiteHeader() {
       <SidebarTrigger
         className={cn('shrink-0', !isResumeEditor && '-ml-1')}
         aria-label='切换导航栏'
+        onPointerEnter={preloadNavUser}
+        onFocus={preloadNavUser}
+        onPointerDown={preloadNavUser}
       />
       {!isResumeEditor && (
         <Separator
@@ -62,7 +66,7 @@ export function SiteHeader() {
         />
       )}
       {!isResumeEditor && (
-        <Breadcrumb className='min-w-0'>
+        <Breadcrumb className='flex min-h-9 min-w-0 items-center'>
           <BreadcrumbList className='flex-nowrap'>
             {crumbs.map((crumb, idx) => (
               <Fragment key={crumb.href}>

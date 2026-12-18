@@ -1,6 +1,6 @@
 import {
   countCommentGraphemes,
-  graphemeOffsetToUtf16Offset,
+  commentGraphemeBoundaries,
   splitCommentGraphemes,
 } from './graphemes.ts'
 import { normalizeCommentRichTextBlock } from './projection.ts'
@@ -89,6 +89,10 @@ export function commentDomPointToGraphemeOffset(
     offset,
   )
 
+  return projectedOffset(before, after)
+}
+
+function projectedOffset(before: string, after: string) {
   const marker = COMMENT_POINT_MARKERS.find(
     (value) => !before.includes(value) && !after.includes(value),
   )
@@ -112,20 +116,22 @@ export function commentDomPointToGraphemeOffset(
   )
 }
 
-function collectCommentDomPointCandidates(block: HTMLElement) {
-  const points: CommentDomPoint[] = [{ container: block, offset: 0 }]
+interface Candidate extends CommentDomPoint {
+  position: number
+}
 
-  const visit = (node: Node) => {
+function collectCommentDomPointCandidates(block: HTMLElement) {
+  const points: Candidate[] = [{ container: block, offset: 0, position: 0 }]
+  let position = 0
+
+  const visit = (node: Node, childIndex: number) => {
     if (node.nodeType === node.TEXT_NODE) {
       const value = node.nodeValue ?? ''
-      const graphemeCount = countCommentGraphemes(value)
 
-      for (let index = 0; index <= graphemeCount; index += 1) {
-        points.push({
-          container: node,
-          offset: graphemeOffsetToUtf16Offset(value, index),
-        })
-      }
+      for (const offset of commentGraphemeBoundaries(value))
+        points.push({ container: node, offset, position: position + offset })
+
+      position += value.length
 
       return
     }
@@ -133,17 +139,11 @@ function collectCommentDomPointCandidates(block: HTMLElement) {
       node.nodeType === node.ELEMENT_NODE &&
       (node as Element).tagName === 'BR'
     ) {
-      const parent = node.parentNode
+      const parent = node.parentNode!
 
-      if (!parent) return
-
-      const childIndex = Array.prototype.indexOf.call(
-        parent.childNodes,
-        node,
-      ) as number
-
-      points.push({ container: parent, offset: childIndex })
-      points.push({ container: parent, offset: childIndex + 1 })
+      points.push({ container: parent, offset: childIndex, position })
+      position += 1
+      points.push({ container: parent, offset: childIndex + 1, position })
 
       return
     }
@@ -152,14 +152,9 @@ function collectCommentDomPointCandidates(block: HTMLElement) {
   }
 
   block.childNodes.forEach(visit)
-  points.push({ container: block, offset: block.childNodes.length })
+  points.push({ container: block, offset: block.childNodes.length, position })
 
-  return points.filter(
-    (point, index) =>
-      index === 0 ||
-      point.container !== points[index - 1]!.container ||
-      point.offset !== points[index - 1]!.offset,
-  )
+  return points
 }
 
 export function commentDomGraphemeOffsetToPoint(
@@ -167,29 +162,63 @@ export function commentDomGraphemeOffsetToPoint(
   targetOffset: number,
   affinity: 'start' | 'end',
 ): CommentDomPoint | null {
-  if (!Number.isInteger(targetOffset) || targetOffset < 0) {
+  if (!Number.isInteger(targetOffset) || targetOffset < 0) return null
+
+  const text = serializeCommentDom(block)
+
+  if (COMMENT_POINT_MARKERS.every((marker) => text.includes(marker)))
     return null
+
+  const normalized = normalizeCommentRichTextBlock(text)
+  const boundaries = commentGraphemeBoundaries(normalized)
+
+  if (targetOffset >= boundaries.length) return null
+
+  const only = block.firstChild
+
+  if (
+    text === normalized &&
+    only?.nodeType === block.TEXT_NODE &&
+    !only.nextSibling
+  ) {
+    if (affinity === 'end' && targetOffset === 0)
+      return { container: block, offset: 0 }
+    if (affinity === 'start' && targetOffset === boundaries.length - 1)
+      return { container: block, offset: 1 }
+
+    return { container: only, offset: boundaries[targetOffset] }
   }
 
+  const points = collectCommentDomPointCandidates(block)
+
+  // 字素可能被内联标签从中间截开。只有节点边界与整段分词一致才可直接比较 UTF-16 位置。
+  const positions = new Set(boundaries)
+
+  const direct =
+    text === normalized &&
+    points.every((point) => positions.has(point.position))
+
+  const target = direct ? boundaries[targetOffset] : targetOffset
+
+  // 多个 DOM 点可对应同一偏移。起点取最右端，终点取最左端。
+  let low = 0
+  let high = points.length
   let match: CommentDomPoint | null = null
 
-  for (const point of collectCommentDomPointCandidates(block)) {
-    const offset = commentDomPointToGraphemeOffset(
-      block,
-      point.container,
-      point.offset,
-    )
+  while (low < high) {
+    const mid = (low + high) >>> 1
+    const { container, offset, position } = points[mid]
 
-    if (offset === null) return null
-    if (offset === targetOffset) {
-      if (affinity === 'end') return point
+    const current = direct
+      ? position
+      : projectedOffset(text.slice(0, position), text.slice(position))
 
-      match = point
-      continue
-    }
-    if (offset > targetOffset) {
-      break
-    }
+    if (current === null) return null
+    if (current === target) match = { container, offset }
+
+    if (current < target || (current === target && affinity === 'start'))
+      low = mid + 1
+    else high = mid
   }
 
   return match

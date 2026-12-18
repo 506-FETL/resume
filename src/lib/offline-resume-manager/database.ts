@@ -41,7 +41,12 @@ export const DB_NAME = 'offline-resumes'
 
 export const DB_VERSION = 4
 
-const OPTION_KEY = ['resume_id', 'display_name', 'created_at', 'updated_at']
+export const OPTION_KEY = [
+  'resume_id',
+  'display_name',
+  'created_at',
+  'updated_at',
+]
 
 export let dbInstance: IDBPDatabase<ResumeDB> | null = null
 
@@ -59,6 +64,18 @@ export function getDB(): Promise<IDBPDatabase<ResumeDB>> {
   })
 
   return opening
+}
+
+// 回访时仍向 IndexedDB 核对，其他窗口可能已创建第一份简历。
+export async function isOfflineResumeStoreEmpty() {
+  try {
+    const db = await getDB()
+
+    return (await db.count('resumes')) === 0
+  } catch {
+    // 不能确认空库时仍走完整读取，由原有错误提示提供重试。
+    return false
+  }
 }
 
 async function openResumeDatabase(): Promise<IDBPDatabase<ResumeDB>> {

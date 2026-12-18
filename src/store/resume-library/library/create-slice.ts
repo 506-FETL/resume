@@ -1,3 +1,4 @@
+import { isOfflineResumeStoreEmpty } from '@/lib/offline-resume-manager/database'
 import { normalizeResumeLibraryQuery } from '@/lib/resume-library-search'
 import { getCurrentUser } from '@/lib/supabase/user'
 import useUserStore from '@/store/user'
@@ -5,15 +6,15 @@ import { getErrorMessage } from '@/utils'
 import { getFilterTotal, getLibraryPageNumber } from '../queries'
 import { readCachedLibraryItems } from '../library-cache'
 import { createAuxiliaryActions } from './auxiliary'
-import { clearCache, getQueryCache, readIndex } from './cache'
+import {
+  clearCache,
+  createLibraryRuntime,
+  getQueryCache,
+  readIndex,
+} from './cache'
 import { readQueryPage } from './read-page'
 import { loadLibraryParents, rememberLibraryItems } from './parents'
-import type {
-  LibraryGet,
-  LibraryRuntime,
-  LibrarySet,
-  ResumeLibrarySlice,
-} from './types'
+import type { LibraryGet, LibrarySet, ResumeLibrarySlice } from './types'
 
 export function createResumeLibrarySlice(
   set: LibrarySet,
@@ -21,19 +22,7 @@ export function createResumeLibrarySlice(
 ): ResumeLibrarySlice {
   const updateVersions = new Map<string, string>()
 
-  const runtime: LibraryRuntime = {
-    requestId: 0,
-    revision: 0,
-    queries: new Map(),
-    parentRequests: new Map(),
-    optionsLoaded: false,
-    pendingLoaded: false,
-    optionsRequest: 0,
-    pendingRequest: 0,
-    offlineLoaded: false,
-    offlineRequest: 0,
-    countsRequest: null,
-  }
+  const runtime = createLibraryRuntime()
 
   function prepareParents(items: ResumeLibrarySlice['libraryItems']) {
     rememberLibraryItems(set, get, items)
@@ -155,6 +144,33 @@ export function createResumeLibrarySlice(
           return get().loadLibraryPage(1)
         }
 
+        const state = get()
+
+        if (
+          !ownerId &&
+          !state.libraryActive &&
+          state.libraryHasLoaded &&
+          state.libraryCounts?.all === 0 &&
+          !state.libraryCountsError &&
+          !state.libraryError &&
+          !state.libraryItems.length &&
+          !state.librarySearchInput &&
+          !query &&
+          filter === 'all' &&
+          requestedPage === 1
+        ) {
+          set({ libraryActive: true, libraryLoading: true })
+
+          const empty = await isOfflineResumeStoreEmpty()
+
+          if (!current()) return
+          if (empty) {
+            set({ libraryTotal: 0, libraryCountsLoading: false })
+
+            return
+          }
+        }
+
         if (!get().libraryCountsError) get().loadLibraryCounts()
 
         if (query && !cache.index) {
@@ -255,6 +271,7 @@ export function createResumeLibrarySlice(
     cancelLibraryLoad: () => {
       updateVersions.clear()
       runtime.requestId += 1
+      runtime.queries.clear()
       set({ libraryActive: false, libraryLoading: false })
     },
     resetLibraryAccount: (accountId) => {

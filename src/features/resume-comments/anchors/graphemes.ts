@@ -19,6 +19,17 @@ const graphemeSegmenter = new Intl.Segmenter(undefined, {
   granularity: 'grapheme',
 })
 
+export function commentGraphemeBoundaries(value: string) {
+  const offsets = Array.from(
+    graphemeSegmenter.segment(value),
+    (part) => part.index,
+  )
+
+  offsets.push(value.length)
+
+  return offsets
+}
+
 function clampOffset(value: number, max: number): number {
   if (!Number.isFinite(value)) {
     return 0

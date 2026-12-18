@@ -1,4 +1,4 @@
-import type * as React from 'react'
+import * as React from 'react'
 import {
   Drawer,
   DrawerContent,
@@ -18,9 +18,18 @@ export default function MobileSidebar({
 }: MobileSidebarProps) {
   const { openMobile, setOpenMobile, mobileTriggerRef } = useSidebar()
 
+  const [mounted, setMounted] = React.useState(openMobile)
+
+  // 退出和回焦交给抽屉完成，随后释放根组件持有的上一次面板。
+  if (openMobile && !mounted) setMounted(true)
+  if (!openMobile && !mounted) return null
+
   return (
     <Drawer
       open={openMobile}
+      onOpenChangeComplete={(open) => {
+        if (!open) setMounted(false)
+      }}
       onOpenChange={setOpenMobile}
       swipeDirection={side}
     >

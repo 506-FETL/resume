@@ -1,12 +1,16 @@
-export function hash(value: string) {
-  let result = 2166136261
+export function hashPrefix(value: string, seed = 2166136261) {
+  let result = seed
 
   for (let index = 0; index < value.length; index += 1) {
     result ^= value.charCodeAt(index)
     result = Math.imul(result, 16777619)
   }
 
-  return (result >>> 0).toString(36)
+  return result >>> 0
+}
+
+export function hash(value: string, seed?: number) {
+  return hashPrefix(value, seed).toString(36)
 }
 
 export function isVisible(element: Element) {
