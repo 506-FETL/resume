@@ -4,7 +4,12 @@ import wasmUrl from '@automerge/automerge/automerge.wasm?url'
 export * from '@automerge/automerge/slim'
 
 async function binary() {
-  if (typeof DecompressionStream === 'undefined') return wasmUrl
+  // 线上直接请求 WASM 可协商 Brotli 压缩，也能让浏览器流式编译。
+  if (
+    import.meta.env.HOST_COMPRESSES_WASM ||
+    typeof DecompressionStream === 'undefined'
+  )
+    return wasmUrl
 
   try {
     const response = await fetch(wasmUrl + '.gz.bin')
