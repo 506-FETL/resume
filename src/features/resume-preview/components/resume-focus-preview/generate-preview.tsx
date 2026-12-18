@@ -1,42 +1,11 @@
-import type {
-  ResumePreviewRequest,
-  ResumePreviewPaper,
-  RenderResumePreview,
-} from '../../preview-types'
+import type { ResumePreviewPaper } from '../../preview-types'
 import type { PersistedResumeSnapshot } from '@/lib/schema/resume/persisted'
 import { createRoot } from 'react-dom/client'
 import { ErrorBoundary } from 'react-error-boundary'
-import { resolveTemplateReference } from '@/lib/resume-template/binding'
-import { templateKey } from '@/lib/resume-template/source/types'
-import { useResumeTemplateStore } from '@/store/resume-template'
-import { mapSourceToPersistedSnapshot } from '@/store/resume/helpers/transform'
 import { releasePreviewPaper } from '../../preview-types'
 import PreviewGenerator from './preview-generator'
 
-export async function prepareResumePreview(
-  source: Record<string, unknown>,
-  request: ResumePreviewRequest,
-  signal: AbortSignal,
-  retry: boolean,
-): Promise<RenderResumePreview> {
-  signal.throwIfAborted()
-
-  const snapshot = mapSourceToPersistedSnapshot(source)
-  const ref = resolveTemplateReference(snapshot.templateBinding)
-
-  await useResumeTemplateStore.getState().loadDefinition(ref)
-
-  signal.throwIfAborted()
-
-  const resource =
-    useResumeTemplateStore.getState().definitions[templateKey(ref)]
-
-  if (resource?.status === 'error') throw resource.error
-
-  return () => generateResumePreview(snapshot, request.resumeId, signal, retry)
-}
-
-async function generateResumePreview(
+export async function generateResumePreview(
   snapshot: PersistedResumeSnapshot,
   resumeId: string,
   signal: AbortSignal,

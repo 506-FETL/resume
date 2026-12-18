@@ -114,11 +114,26 @@ test('画廊按实际宽度排布，纸张预览可单独重试，放大复用�
 
   await expect(zoom).toBeFocused()
 
+  // 模拟视口通知延迟，放大框不能等下一次相交回调才显示已有纸页。
+  await page.evaluate(() => {
+    const observe = IntersectionObserver.prototype.observe
+
+    IntersectionObserver.prototype.observe = function (target) {
+      if (
+        target.closest('[role=dialog]') &&
+        target.hasAttribute('data-resume-preview-state')
+      )
+        return
+
+      observe.call(this, target)
+    }
+  })
+
   for (let i = 0; i < 2; i++) {
     await zoom.press('Enter')
 
     await expect(
-      dialog.locator('[data-resume-preview-state=ready]'),
+      dialog.locator('[data-resume-preview-state=ready] [inert]'),
     ).toBeVisible()
 
     await page.keyboard.press('Escape')

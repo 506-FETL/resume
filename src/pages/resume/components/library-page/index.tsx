@@ -1,3 +1,7 @@
+import {
+  LibraryBodySkeleton,
+  LibraryFiltersSkeleton,
+} from '@/components/resume/library-skeleton'
 import { SelectionBar, DeleteSelectionDialog } from '../library-selection'
 import { useLibrarySelection } from '../../hooks/use-library-selection'
 import { JobContextBar } from '@/components/job-context'
@@ -17,13 +21,14 @@ import { useShallow } from 'zustand/react/shallow'
 import { hasAuthCallback } from '@/lib/auth/recovery-callback'
 import { isResumeLibrary, selectResumeLibrary } from '@/routes/library'
 import { openLibraryVisit } from '../../store/visit'
-import CreateResumeCard from '@/features/resume-creation'
+import DeferredCreation from '@/features/resume-creation/components/deferred-creation'
 import { useCreationDialog } from '@/features/resume-creation/hooks/use-creation-dialog'
 import { isEmptyLibrary } from '../../utils'
 import HeadBars from '../head-bars'
 import { LibraryFilters } from '../library-filters'
 import { LibraryPagination } from '../library-pagination'
 import { LibraryResults } from '../library-results'
+import { libraryLayout } from '@/features/first-resume/library-layout'
 import LibrarySearch from '../library-search'
 import { LibraryActions } from '../library-dialogs/actions'
 import { useJobPreparation } from '../../hooks/use-job-preparation'
@@ -163,9 +168,9 @@ export default function ResumePage() {
 
   return (
     <>
-      <PageLayout className='h-full min-h-0 gap-0 overflow-hidden pb-3 sm:pb-4'>
+      <PageLayout className={libraryLayout.page}>
         <div className='shrink-0 space-y-4 sm:space-y-6 [@media(max-height:500px)]:space-y-1'>
-          <div className='space-y-4 sm:space-y-6 [@media(max-height:500px)]:max-h-[calc(100dvh-16rem)] [@media(max-height:500px)]:space-y-1 [@media(max-height:500px)]:overflow-y-auto [@media(max-height:500px)]:overscroll-contain'>
+          <div className={libraryLayout.header}>
             <div className='empty:hidden [@media(max-height:500px)]:[&>div]:flex-nowrap [@media(max-height:500px)]:[&_a]:h-9'>
               <JobContextBar />
             </div>
@@ -198,85 +203,101 @@ export default function ResumePage() {
               </div>
             )}
           </div>
-          {!showStart && (
-            <div className='flex min-w-0 flex-col gap-3 sm:flex-row-reverse sm:items-center sm:justify-between [@media(max-height:500px)]:gap-1'>
-              <div className='flex min-w-0 items-center gap-2 sm:gap-3 sm:justify-end sm:flex-1'>
-                <div
-                  hidden={!!batch.selection}
-                  className='min-w-0 flex-1 sm:max-w-60 lg:max-w-68'
-                >
-                  <LibrarySearch disabled={!accountMatches} />
+          {initialLoading ? (
+            <LibraryFiltersSkeleton />
+          ) : (
+            !showStart && (
+              <div className='flex min-w-0 flex-col gap-3 sm:flex-row-reverse sm:items-center sm:justify-between [@media(max-height:500px)]:gap-1'>
+                <div className='flex min-w-0 items-center gap-2 sm:gap-3 sm:justify-end sm:flex-1'>
+                  <div
+                    hidden={!!batch.selection}
+                    className='min-w-0 flex-1 sm:max-w-60 lg:max-w-68'
+                  >
+                    <LibrarySearch disabled={!accountMatches} />
+                  </div>
+                  <SelectionBar
+                    state={batch}
+                    items={resumes}
+                    loading={loading}
+                  />
                 </div>
-                <SelectionBar state={batch} items={resumes} loading={loading} />
-              </div>
-              <div className='flex min-w-0 items-center gap-2 sm:shrink-0'>
-                <LibraryFilters
-                  disabled={!accountMatches}
-                  resultsId={libraryResultsId}
-                  allTriggerRef={allFilterTriggerRef}
-                  counts={accountMatches ? libraryCounts : null}
-                />
-                <div className='flex h-4 w-4 shrink-0 items-center text-muted-foreground'>
-                  <AnimatePresence initial={false}>
-                    {loading && !initialLoading && showLoadingHint && (
-                      <PresenceDiv
-                        key='library-loading'
-                        className='flex'
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{
-                          opacity: 0,
-                          transition: {
-                            duration: shouldReduceMotion ? 0 : DURATION.fast,
+                <div className='flex min-w-0 items-center gap-2 sm:shrink-0'>
+                  <LibraryFilters
+                    disabled={!accountMatches}
+                    resultsId={libraryResultsId}
+                    allTriggerRef={allFilterTriggerRef}
+                    counts={accountMatches ? libraryCounts : null}
+                  />
+                  <div className='flex h-4 w-4 shrink-0 items-center text-muted-foreground'>
+                    <AnimatePresence initial={false}>
+                      {loading && showLoadingHint && (
+                        <PresenceDiv
+                          key='library-loading'
+                          className='flex'
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{
+                            opacity: 0,
+                            transition: {
+                              duration: shouldReduceMotion ? 0 : DURATION.fast,
+                              ease: EASE.out,
+                            },
+                          }}
+                          transition={{
+                            duration: shouldReduceMotion ? 0 : DURATION.base,
                             ease: EASE.out,
-                          },
-                        }}
-                        transition={{
-                          duration: shouldReduceMotion ? 0 : DURATION.base,
-                          ease: EASE.out,
-                        }}
-                      >
-                        <Spinner className='size-4' aria-label='正在加载简历' />
-                      </PresenceDiv>
-                    )}
-                  </AnimatePresence>
+                          }}
+                        >
+                          <Spinner
+                            className='size-4'
+                            aria-label='正在加载简历'
+                          />
+                        </PresenceDiv>
+                      )}
+                    </AnimatePresence>
+                  </div>
                 </div>
               </div>
-            </div>
+            )
           )}
         </div>
 
-        <LibraryResults
-          key={user?.id ?? 'guest'}
-          batch={batch}
-          emptyLibrary={showStart}
-          initialLoading={initialLoading}
-          id={libraryResultsId}
-          resumes={resumes}
-          loading={loading}
-          loadError={loadError}
-          resumeListRef={resumeListRef}
-          allFilterTriggerRef={allFilterTriggerRef}
-          openCreate={openCreate}
-          jobPreparation={jobPreparation}
-        />
-        <LibraryPagination
-          loading={loading}
-          pageCount={pageCount}
-          pageStatusRef={pageStatusRef}
-          changePage={changePage}
-        />
+        {initialLoading ? (
+          <LibraryBodySkeleton />
+        ) : (
+          <>
+            <LibraryResults
+              key={user?.id ?? 'guest'}
+              batch={batch}
+              emptyLibrary={showStart}
+              id={libraryResultsId}
+              resumes={resumes}
+              loading={loading}
+              loadError={loadError}
+              resumeListRef={resumeListRef}
+              allFilterTriggerRef={allFilterTriggerRef}
+              openCreate={openCreate}
+              jobPreparation={jobPreparation}
+            />
+            <LibraryPagination
+              loading={loading}
+              pageCount={pageCount}
+              pageStatusRef={pageStatusRef}
+              changePage={changePage}
+            />
+          </>
+        )}
       </PageLayout>
 
       {batch.rows.length > 0 && <DeleteSelectionDialog state={batch} />}
-      <CreateResumeCard
+      <DeferredCreation
         online={isOnline}
         {...dialogProps}
         hasResumes={hasResumes}
-        hideTrigger
       />
       <LibraryActions
         key={user?.id ?? 'guest'}
+        creationOpener={dialogProps.returnFocusRef.current}
         jobPreparation={jobPreparation}
         resumes={resumes}
       />

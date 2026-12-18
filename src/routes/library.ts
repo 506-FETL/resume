@@ -24,7 +24,19 @@ export function selectResumeLibrary(active: boolean) {
     return
   }
 
-  import('@/pages/resume/store/visit')
+  const visit = import('@/pages/resume/store/visit')
+
+  import('@/pages/resume/store/cards')
+    .then(({ prepareAccountCards }) => {
+      if (!selected || leave) return
+
+      const stop = prepareAccountCards()
+
+      return visit.finally(stop)
+    })
+    .catch(() => {})
+
+  visit
     .then(({ openLibraryVisit }) => {
       if (selected && !leave) leave = openLibraryVisit()
     })

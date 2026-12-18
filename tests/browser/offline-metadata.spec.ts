@@ -105,3 +105,123 @@ test('本地名称、版本与存在性走索引，仅缺少日期的旧记录�
   expect(result.missing).toBe('RESUME_NOT_FOUND')
   expect(result.reads).toEqual(['local-0', 'local-0'])
 })
+
+test('本地库同批搜索顺序扫描名称和描述各一次，写入失效后重新读取', async ({
+  page,
+  baseURL,
+}) => {
+  await setupNetwork(page, baseURL)
+  await page.goto('/tests/browser/options.html')
+
+  const result = await page.evaluate(async () => {
+    const src = '/src/'
+
+    const { getDB } = (await import(
+      src + 'lib/offline-resume-manager/database.ts'
+    )) as typeof import('@/lib/offline-resume-manager/database')
+
+    const { createLibraryRuntime, getQueryCache, readLocalIndex, clearCache } =
+      (await import(
+        src + 'store/resume-library/library/cache.ts'
+      )) as typeof import('@/store/resume-library/library/cache')
+
+    const db = await getDB()
+    const tx = db.transaction('resumes', 'readwrite')
+    const runtime = createLibraryRuntime()
+
+    const row = (index: number): OfflineResumeRecord => ({
+      resume_id: 'local-' + index,
+      display_name: '简历' + index,
+      description: index % 2 ? 'React' : undefined,
+      created_at: '2026-12-01',
+      updated_at: '2026-12-' + String(index + 1).padStart(2, '0'),
+      type: 'default',
+      data: {},
+    })
+
+    for (let i = 0; i < 24; i++) {
+      const item = row(i)
+
+      if (!i) Reflect.deleteProperty(item, 'updated_at')
+      if (i === 1) {
+        item.parent_resume_id = 'local-2'
+        item.derived_status = 'ready'
+      }
+
+      await tx.store.put(item)
+    }
+
+    await tx.done
+
+    let active = 0
+    let maxActive = 0
+    const scans: string[] = []
+    const open = IDBIndex.prototype.openKeyCursor
+
+    IDBIndex.prototype.openKeyCursor = function (...args) {
+      const request = open.apply(this, args)
+
+      scans.push(this.name)
+      active += 1
+      maxActive = Math.max(maxActive, active)
+
+      request.addEventListener('success', () => {
+        if (!request.result) active -= 1
+      })
+
+      return request
+    }
+
+    const find = (query: string) =>
+      readLocalIndex(
+        getQueryCache(runtime, query),
+        query,
+        getQueryCache(runtime, ''),
+      )
+
+    await find('')
+
+    const before = scans.length
+
+    const [text, name] = await Promise.all([find('react'), find('简历')])
+
+    for (let i = 0; i < 5; i++) await find(String(i))
+
+    const initialScans = scans.slice().sort()
+
+    await db.put('resumes', { ...row(1), description: 'Vue' })
+    clearCache(runtime)
+
+    const changed = await find('vue')
+
+    return {
+      before,
+      maxActive,
+      initialScans,
+      scans: scans.sort(),
+      text: text.all,
+      variants: text.variants,
+      last: name.all.at(-1),
+      changed: changed.all,
+    }
+  })
+
+  expect(result.before).toBe(0)
+  expect(result.maxActive).toBe(1)
+  expect(result.initialScans).toEqual(['description', 'display_name'])
+
+  expect(result.scans).toEqual([
+    'description',
+    'description',
+    'display_name',
+    'display_name',
+  ])
+
+  expect(result.text).toEqual(
+    Array.from({ length: 12 }, (_, i) => 'local-' + (23 - i * 2)),
+  )
+
+  expect(result.variants).toEqual(['local-1'])
+  expect(result.last).toBe('local-0')
+  expect(result.changed).toEqual(['local-1'])
+})

@@ -1,28 +1,33 @@
 import { selectAssistantPage } from './assistant'
+import { changelogPage } from './changelog'
 import { selectExperienceArchive } from './experience'
 import { selectHistoryPage } from './history'
-import { selectWorkspaceData } from './home'
+import { selectWorkspaceData, workspaceHomePage } from './home'
 import { resumeLibraryPage, selectResumeLibrary } from './library'
 import { selectOptimizePage } from './optimize'
 import { paths, type WorkspaceRoute } from './policy'
 import { selectShareManagement } from './share'
+import { prepareShareView } from './share-view'
 import { selectTemplateGallery } from './template'
 import { selectTrackerPage } from './tracker'
 
-export function preloadPage({ path, isShareView }: WorkspaceRoute) {
+export function preloadPage(route: WorkspaceRoute) {
+  const { path, isShareView } = route
+
   if (path === paths.home) {
-    import('@/pages/index').catch(() => {})
+    return workspaceHomePage.load().catch(() => {})
   } else if (path === paths.library) {
-    resumeLibraryPage.load().catch(() => {})
+    return resumeLibraryPage.load().catch(() => {})
   } else if (path === '/login') {
     import('@/pages/login').catch(() => {})
   } else if (path === '/sign-up') {
     import('@/pages/sign-up').catch(() => {})
   } else if (path === '/changelog') {
-    import('@/pages/changelog').catch(() => {})
+    changelogPage.load().catch(() => {})
   } else if (path === paths.editor) {
     import('@/pages/resume/editor').catch(() => {})
   } else if (isShareView) {
+    prepareShareView(route)
     import('@/pages/share/view/[token]').catch(() => {})
   }
 }

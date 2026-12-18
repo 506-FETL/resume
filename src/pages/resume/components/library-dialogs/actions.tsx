@@ -16,9 +16,11 @@ import {
 } from './dialogs'
 
 export function LibraryActions({
+  creationOpener,
   jobPreparation,
   resumes,
 }: {
+  creationOpener: HTMLElement | null
   jobPreparation: ReturnType<typeof useJobPreparation>
   resumes: ResumeItem[]
 }) {
@@ -107,7 +109,11 @@ export function LibraryActions({
         >
           {(JdVariantDialog, opener) => (
             <JdVariantDialog
-              returnFocusTo={opener}
+              returnFocusTo={
+                opener?.closest('[data-creation-job-source]')
+                  ? creationOpener
+                  : opener
+              }
               open={Boolean(derivePendingFor)}
               onOpenChange={(o) => {
                 if (!o) openDeriveFor(null)

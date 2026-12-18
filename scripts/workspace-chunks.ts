@@ -1,102 +1,32 @@
 import path from 'node:path'
 import type { Rollup } from 'vite'
-
-// 仅合并各工作台入口实测共用的图标，首页和编辑器专用图标仍随各自入口加载。
-const workspaceIcons = new Set([
-  'folder-kanban',
-  'notebook-pen',
-  'grid-2x2',
-  'laptop',
-  'circle-question-mark',
-  'arrow-up-down',
-  'kanban',
-  'ban',
-  'panel-left',
-  'panel-right',
-  'clipboard-paste',
-  'circle-check',
-  'files',
-  'x',
-  'arrow-right',
-  'file-user',
-  'share-2',
-  'pencil-ruler',
-  'layout-template',
-  'history',
-  'check',
-  'ellipsis-vertical',
-  'chevron-right',
-  'star',
-  'plus',
-  'file-text',
-  'search',
-  'users',
-  'flag',
-  'send',
-  'circle-check-big',
-  'trending-up',
-  'arrow-left',
-  'list',
-  'upload',
-  'save',
-  'chevron-down',
-  'refresh-ccw',
-  'settings-2',
-  'briefcase-business',
-  'archive',
-  'message-square-text',
-  'circle-x',
-  'palette',
-  'check-check',
-  'list-filter',
-  'list-checks',
-  'triangle-alert',
-  'info',
-  'messages-square',
-  'file-down',
-  'zoom-in',
-  'moon',
-  'sun',
-])
-
-const resumeIcons = new Set([
-  'bell',
-  'hard-drive',
-  'cloud',
-  'sparkles',
-  'pencil',
-  'minus',
-  'rotate-cw',
-  'trash-2',
-  'cloud-upload',
-  'git-branch',
-  'chevron-left',
-  'pencil-line',
-  'maximize-2',
-  'ellipsis',
-  'download',
-  'file-pen-line',
-])
-
-const authIcons = new Set(['lock-keyhole', 'eye', 'eye-off', 'mail'])
+import { workspaceIcons, resumeIcons, authIcons } from './workspace-icons'
 
 // 按生产包实测的共用范围分组。直达公开页也需要按钮，不能从这里引入工作台。
 const sources: Record<string, string[]> = {
-  'common-ui': [
-    'components/ui/button',
-    'lib/motion',
-    'lib/utils',
-    'lib/merge-classes',
-    'hooks/use-reduced-motion',
-  ],
+  // 首页和应用都需要的微型依赖，和按钮样式合并工具分开，避免首页拉入 tailwind-merge。
+  'ui-core': ['lib/motion', 'hooks/use-reduced-motion'],
+  'common-ui': ['components/ui/button', 'lib/utils', 'lib/merge-classes'],
   'user-state': ['store/user'],
+  'first-resume': [
+    'routes/first-resume',
+    'features/first-resume/handoff',
+    'store/resume-library/empty',
+  ],
   'workspace-session': [
     'components/auth-session',
     'components/auth-session/subscription',
     'lib/supabase/client',
     'lib/supabase/github-stars',
+    'lib/supabase/user/profile',
   ],
-  'workspace-skeletons': [
+  'workspace-ui': [
+    'components/ui/spinner.css',
+    'features/dashboard/layout/style.css',
+    'features/history/layout.css',
+    'components/quota/scale.css',
+    'components/resume/library-skeleton/gallery.css',
+    'features/template-catalog/components/gallery-layout/gallery.css',
     'components/quota/utils',
     'components/quota/skeleton',
     'components/route-skeleton',
@@ -114,8 +44,6 @@ const sources: Record<string, string[]> = {
     'features/experience-sources/appearance',
     'features/share/const',
     'features/tracker/status',
-  ],
-  'workspace-ui': [
     'components/motion/animated-content',
     'components/motion/presence-item',
     'components/layout/page-layout',
@@ -131,6 +59,7 @@ const sources: Record<string, string[]> = {
     'hooks/use-delayed-busy',
     'hooks/use-preloaded-component',
     'hooks/use-mobile',
+    'hooks/use-debounce',
     'hooks/use-breadcrumbs',
     'store/assistant/canvas-preferences',
     'store/assistant/preferences',
@@ -145,6 +74,17 @@ const sources: Record<string, string[]> = {
     'components/ui/badge',
     'components/ui/separator',
     'components/ui/animated-theme-toggler',
+  ],
+  'library-card': [
+    'pages/resume/components/resume-card',
+    'pages/resume/components/resume-card/card-actions',
+    'pages/resume/components/resume-card/variant-details',
+  ],
+  'library-dialogs': [
+    'pages/resume/components/resume-card/dialogs',
+    'pages/resume/components/resume-card/preview-dialog',
+    'pages/resume/components/delete-resume-dialog',
+    'pages/resume/components/edit-resume-dialog',
   ],
   'navigation-state': [
     'lib/ai/navigation',
@@ -253,11 +193,19 @@ const sourceChunks = new Map(
 )
 
 function dependencyChunk(id: string) {
+  if (
+    /\/lucide-react\/dist\/esm\/(Icon|createLucideIcon|defaultAttributes|shared\/src\/utils)\.js$/.test(
+      id,
+    )
+  )
+    return 'ui-core'
+
   if (id.includes('/lucide-react/dist/esm/icons/')) {
     const icon = path.basename(id, '.js')
 
+    if (icon === 'arrow-up' || icon === 'arrow-up-right') return 'ui-core'
     if (icon === 'user') return 'dropdown-menu'
-    if (workspaceIcons.has(icon)) return 'workspace-icons'
+    if (workspaceIcons.has(icon)) return 'workspace-ui'
     if (resumeIcons.has(icon)) return 'resume-icons'
     if (authIcons.has(icon)) return 'auth-icons'
 
@@ -292,6 +240,7 @@ function dependencyChunk(id: string) {
     return 'dialog'
   if (!id.includes('/@radix-ui/')) return
   if (/\/(number|react-use-previous)\//.test(id)) return 'tab-primitives'
+  if (id.includes('/react-use-size/')) return 'common-ui'
   if (/\/react-(dropdown-menu|menu|avatar|use-is-hydrated)\//.test(id))
     return 'dropdown-menu'
   if (
@@ -300,7 +249,7 @@ function dependencyChunk(id: string) {
     )
   )
     return 'dialog'
-  if (/\/react-(use-size|popper|arrow)\//.test(id)) return 'popper'
+  if (/\/react-(popper|arrow)\//.test(id)) return 'popper'
   if (id.includes('/react-separator/')) return 'workspace-ui'
   if (id.includes('/react-label/')) return 'form-fields'
   if (id.includes('/react-collapsible/')) return 'collapsible'
@@ -353,7 +302,7 @@ function navigationChunks(graph: ModuleGraph) {
 const navigation = new WeakMap<ModuleGraph, Map<string, string>>()
 
 export function workspaceChunk(id: string, graph: ModuleGraph) {
-  if (id === '/favicon.svg?inline') return 'workspace-icons'
+  if (id === '/favicon.svg?inline') return 'workspace-ui'
 
   if (/\/node_modules\/@(base-ui|floating-ui)\//.test(id)) {
     let groups = navigation.get(graph)
@@ -382,8 +331,7 @@ export function workspaceChunk(id: string, graph: ModuleGraph) {
     return 'template-definition'
   if (file.startsWith('lib/schema/resume/form/')) return 'resume-schema'
 
-  if (file.startsWith('components/page-skeletons/'))
-    return 'workspace-skeletons'
+  if (file.startsWith('components/page-skeletons/')) return 'workspace-ui'
   if (
     file.startsWith('components/ui/sidebar/') &&
     file !== 'components/ui/sidebar/mobile-sidebar'

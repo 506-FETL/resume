@@ -1,7 +1,7 @@
 import { Skeleton } from '@/components/ui/skeleton'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import type { ActivityDay, DashboardResources } from '../../../insights'
-import ActivityChart from '../activity-chart'
+import { ActivityChart } from '../deferred'
 
 export function ActivityCard({
   activity,

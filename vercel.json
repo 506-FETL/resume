@@ -3,7 +3,7 @@
   "buildCommand": "pnpm build",
   "rewrites": [
     {
-      "source": "/(workspace|resume|resume/editor|experience|assistant|share|share/view|share/view/[^/]+|template|history|optimize|tracker|profile|settings|changelog|login|sign-up|forgot-password|reset-password)",
+      "source": "/(resume/editor|experience|assistant|share|share/view|share/view/[^/]+|template|history|optimize|tracker|profile|settings|changelog|login|sign-up|forgot-password|reset-password)",
       "destination": "/app"
     }
   ],

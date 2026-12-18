@@ -12,7 +12,7 @@ const FunnelChart = createDeferredComponent(
   () => import('../funnel-chart'),
   '岗位分布',
   <DashboardChartSkeleton />,
-  { wrapFallback: false },
+  { wrapFallback: false, revealOnLoad: true },
 )
 
 export function FunnelCard({

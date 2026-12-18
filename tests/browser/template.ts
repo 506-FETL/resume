@@ -87,9 +87,9 @@ export const metadata: TemplateCatalogItem = {
   ],
 }
 
-export async function serveTemplate(page: Page) {
+export async function serveTemplate(page: Page, origin = 'https://p0.invalid') {
   await page.route(
-    'https://p0.invalid/rest/v1/official_resume_template_catalog?*',
+    `${origin}/rest/v1/official_resume_template_catalog?*`,
     (route) =>
       route.fulfill({
         json: [{ metadata, listed: true, name: metadata.name }],
@@ -97,12 +97,12 @@ export async function serveTemplate(page: Page) {
   )
 
   await page.route(
-    'https://p0.invalid/rest/v1/official_resume_template_versions?*',
+    `${origin}/rest/v1/official_resume_template_versions?*`,
     (route) => route.fulfill({ json: [{ content, content_hash }] }),
   )
 
   await page.route(
-    `https://p0.invalid/storage/v1/object/public/resume-template-previews/${hash}`,
+    `${origin}/storage/v1/object/public/resume-template-previews/${hash}`,
     (route) => route.fulfill({ contentType: 'image/png', body: preview }),
   )
 }

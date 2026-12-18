@@ -12,7 +12,7 @@ const AtsTrendChart = createDeferredComponent(
   () => import('../ats-trend-chart'),
   'ATS 分数趋势',
   <DashboardChartSkeleton />,
-  { wrapFallback: false },
+  { wrapFallback: false, revealOnLoad: true },
 )
 
 export function AtsTrendCard({

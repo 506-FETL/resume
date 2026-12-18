@@ -1,4 +1,5 @@
 import {
+  createOfflineResumeSearch,
   getOfflineResumeLibraryIndex,
   getOfflineResumeLibraryGroups,
 } from '@/lib/offline-resume-manager/library-index'
@@ -88,9 +89,13 @@ export function readLocalIndex(
 ) {
   if (cache.localRequest) return cache.localRequest
 
+  // 与基础列表共用生命周期，写入、切换账户和离页时一起释放。
+  base.localSearch ??= createOfflineResumeSearch()
+
   const request = getOfflineResumeLibraryIndex(
     query,
     getLocalGroups(base),
+    base.localSearch,
   ).catch((error) => {
     cache.localRequest = null
 

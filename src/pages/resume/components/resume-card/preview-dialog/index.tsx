@@ -41,7 +41,7 @@ export default function PreviewDialog({
           </Button>
         </div>
         <div className='min-h-0 overflow-y-auto overscroll-contain bg-muted p-3 sm:p-7'>
-          <ResumeFocusPreview {...request} />
+          <ResumeFocusPreview {...request} eager />
         </div>
       </DialogContent>
     </Dialog>

@@ -187,7 +187,8 @@ search button {
   padding-top: 14px;
 }
 
-@media (min-width: 871px) {
+/* 预览脚本加载中也要预留列宽。仅关闭脚本时改为双列岗位目录。 */
+@media (min-width: 871px) and (scripting: none) {
   .directory:has(.sample-preview[hidden]) {
     grid-template-columns: 164px minmax(0, 1fr);
   }
@@ -224,8 +225,10 @@ search button {
   .directory {
     grid-template-columns: minmax(0, 1fr) 50%;
   }
-  .directory:has(.sample-preview[hidden]) {
-    grid-template-columns: 1fr;
+  @media (scripting: none) {
+    .directory:has(.sample-preview[hidden]) {
+      grid-template-columns: 1fr;
+    }
   }
   .letterhead {
     gap: 8px;

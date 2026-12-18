@@ -310,3 +310,51 @@ test('增强脚本请求失败时仍能读完整问答和打开十篇指南', as
   await page.locator('.chapter a').last().click()
   await expect(page).toHaveURL(/\/resume-writing\/applications$/)
 })
+
+test('范例目录在脚本就绪前后保持同一列宽和分组位置', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+
+  let release!: () => void
+
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+
+  await page.route('**/*.js', async (route) => {
+    await gate
+    await route.continue()
+  })
+
+  const group = page.locator('.job-group').nth(1)
+
+  const position = () =>
+    group.evaluate((node) => {
+      const { width, y } = node.getBoundingClientRect()
+
+      return [width, y]
+    })
+
+  let before
+
+  try {
+    await page.goto('/resume-examples', { waitUntil: 'commit' })
+    await expect(page.locator('.sample-preview template')).toBeAttached()
+    await expect(page.locator('.directory')).toHaveCSS('display', 'grid')
+
+    // WebKit 的 fonts.ready 等待脚本执行完，拦住脚本时只等目录用到的字形。
+    await page.evaluate(async () => {
+      await Promise.all([
+        document.fonts.load('18px Guide-latin', '6'),
+        document.fonts.load('700 40px Guide-cjk', '简历范例'),
+      ])
+    })
+
+    before = await position()
+  } finally {
+    release()
+  }
+
+  await expect(page.getByRole('searchbox')).toBeVisible()
+  await expect(page.locator('.sample-preview article:visible')).toHaveCount(1)
+  expect(await position()).toEqual(before)
+})

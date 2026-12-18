@@ -187,3 +187,30 @@ test('等待额度时扫过刻度，读到数据后填到真实余量', async ({
     )
     .toBe(75)
 })
+
+test('更新日志首屏之后可读到最早一期，返回时恢复阅读位置', async ({
+  page,
+  baseURL,
+}) => {
+  await setupNetwork(page, baseURL)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/changelog')
+
+  const oldest = page.getByRole('heading', { name: '第一版简历编辑器上线' })
+
+  await oldest.scrollIntoViewIfNeeded()
+  await expect(oldest).toBeInViewport()
+
+  const viewport = page.locator('[data-route-viewport]').first()
+  const top = await viewport.evaluate((el) => el.scrollTop)
+
+  expect(top).toBeGreaterThan(1000)
+  await page.getByRole('link', { name: '工作台', exact: true }).first().click()
+  await expect(page).toHaveURL(/\/workspace$/)
+  await page.goBack()
+  await expect(oldest).toBeInViewport()
+
+  await expect
+    .poll(() => viewport.evaluate((el) => el.scrollTop))
+    .toBeCloseTo(top, 0)
+})

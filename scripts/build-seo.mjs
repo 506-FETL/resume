@@ -2,6 +2,7 @@ import { dirname } from 'node:path'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { JSDOM } from 'jsdom'
 import { site, noindex, verification } from './seo-config.mjs'
+import { buildFirstResumePages } from './build-first-resume.mjs'
 import { renderPublicPages } from './render-public-pages.mjs'
 
 const title = '在线简历平台，简历制作、AI 优化与投递跟进 | GResume'
@@ -31,6 +32,15 @@ const fonts = ['cjk', 'latin'].map((name) => {
   return `<link rel="preload" as="font" type="font/woff2" crossorigin href="/${file}">`
 })
 
+// 提前下载渲染器，让小入口可以同时启动路由和数据请求。
+const renderers = manifest['index.html'].dynamicImports
+  .map((key) => manifest[key])
+  .filter(({ name, isDynamicEntry }) => isDynamicEntry && name === 'client')
+
+if (renderers.length !== 1) throw new Error('无法识别 React DOM 渲染入口')
+
+const [renderer] = renderers
+
 const app = await readFile('dist/index.html', 'utf8')
 
 // 应用的共用模块和样式可随 HTML 开始下载，样式仍由 Vite 按原顺序启用。
@@ -52,20 +62,49 @@ const sessionFiles = [
 const uiFiles = appEntry.imports
   .map((key) => manifest[key].file)
   .filter((file) =>
-    /^assets\/(workspace-ui|workspace-icons|createLucideIcon|common-ui|tab-primitives)-/.test(
-      file,
-    ),
+    /^assets\/(workspace-ui|ui-core|common-ui|tab-primitives)-/.test(file),
   )
 
-const appHints = [
-  `<link rel="modulepreload" crossorigin href="/${appEntry.file}">`,
-  ...appEntry.css.map(
-    (file) => `<link rel="preload" as="style" crossorigin href="/${file}">`,
-  ),
-  ...[...sessionFiles, ...uiFiles].map(
+// 只让两个具有访客首屏的入口提前发现这段代码，避免排在整页交互组件之后。
+const starter = Object.values(manifest).find(
+  ({ name }) => name === 'first-resume',
+)
+
+if (!starter) throw new Error('未找到工作台和简历库的首屏模块')
+
+const starterHint = `<link rel="modulepreload" crossorigin href="/${starter.file}">`
+
+// 两个直达页都会挂载导航及路由过渡。入口在限速下晚发现这两个分包会拖后卡片和正文。
+const mobileShell = manifest[
+  'src/components/layout/dashboard-shell.tsx'
+].imports
+  .map((key) => manifest[key].file)
+  .filter((file) => /^assets\/workspace-(motion|runtime)-/.test(file))
+
+// 简历列表查询依赖共用字段和卡片控制器。卡片本身仍按身份和索引结果加载。
+const libraryHints = manifest['src/pages/resume/store/visit.ts'].imports
+  .map((key) => manifest[key].file)
+  .filter((file) => /^assets\/(resume-cards|cards)-/.test(file))
+  .map((file) => `<link rel="modulepreload" crossorigin href="/${file}">`)
+  .join('')
+
+const commonHints = [
+  `<link rel="modulepreload" crossorigin href="/${renderer.file}">`,
+  ...sessionFiles.map(
     (file) => `<link rel="modulepreload" crossorigin href="/${file}">`,
   ),
 ].join('\n    ')
+
+const appHints = (styles = appEntry.css) =>
+  [
+    `<link rel="modulepreload" crossorigin href="/${appEntry.file}">`,
+    ...styles.map(
+      (file) => `<link rel="preload" as="style" crossorigin href="/${file}">`,
+    ),
+    ...uiFiles.map(
+      (file) => `<link rel="modulepreload" crossorigin href="/${file}">`,
+    ),
+  ].join('\n    ')
 
 const { body, guides } = await renderPublicPages(site, manifest)
 
@@ -141,6 +180,7 @@ function renderDocument({
       [
         ...meta,
         ...fonts,
+        `<link rel="modulepreload" crossorigin href="/${renderer.file}">`,
         `<style>${styles}</style>`,
         `<link rel="modulepreload" crossorigin href="/${home.file}">`,
       ].join('\n    '),
@@ -242,7 +282,20 @@ for (const path of paths) {
 }
 
 await Promise.all([
-  writeFile('dist/app.html', app.replace('</head>', appHints + '\n  </head>')),
+  buildFirstResumePages(
+    app,
+    (path) =>
+      starterHint +
+      commonHints +
+      appHints(appEntry.css.slice(1)) +
+      (path === 'resume' ? libraryHints : ''),
+    appEntry.css[0],
+    mobileShell,
+  ),
+  writeFile(
+    'dist/app.html',
+    app.replace('</head>', commonHints + appHints() + '\n  </head>'),
+  ),
   writeFile('dist/404.html', app),
   ...files.map(async ({ file, html }) => {
     await mkdir(dirname(file), { recursive: true })

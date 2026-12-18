@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { loadComponent } from '@/lib/load-component'
+import { preloadComponent } from '@/lib/preload-component'
 import { getDashboardCloudResumes } from '@/lib/supabase/resume/dashboard-cards'
 import {
   loadDashboardInsights,
@@ -8,6 +10,21 @@ import { isOfflineResumeStoreEmpty } from '@/lib/offline-resume-manager/database
 import { getDashboardOfflineResumes } from '@/lib/offline-resume-manager/dashboard'
 import useUserStore from '@/store/user'
 import type { Resume } from './types'
+
+const panels = () => import('./components/insight-cards/job-panels')
+
+function panel<Key extends keyof Awaited<ReturnType<typeof panels>>>(
+  name: Key,
+) {
+  return preloadComponent(loadComponent(panels, name, 'job-panels'))
+}
+
+export const jobPanels = {
+  ActivityChart: panel('ActivityChart'),
+  JobPriorities: panel('JobPriorities'),
+  AtsTrendCard: panel('AtsTrendCard'),
+  FunnelCard: panel('FunnelCard'),
+}
 
 type ResumeSource = 'cloud' | 'local'
 
@@ -110,6 +127,10 @@ function loadPageData() {
   if (!pageOpen || authStatus === 'unknown') return
 
   const { cloud, retrySource } = useIndexStore.getState()
+
+  // 登录后与统计请求并行准备求职面板。分包失败由各卡片就地重试。
+  if (currentUser)
+    for (const source of Object.values(jobPanels)) source.load().catch(() => {})
 
   if (currentUser || !cloud.hasLoaded) retrySource('cloud')
 

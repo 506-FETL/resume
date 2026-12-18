@@ -3,10 +3,15 @@ import type { ReactNode } from 'react'
 import type { ChangelogEntry as ChangelogEntryType } from '@/features/changelog/types'
 import { motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { isValidElement } from 'react'
-import { CodeSnippet } from '@/components/ui/code-snippet'
+import { isValidElement, lazy, Suspense } from 'react'
 import { DURATION, EASE } from '@/lib/motion'
 import { formatDate } from '../../utils'
+
+const CodeSnippet = lazy(async () => {
+  const { CodeSnippet } = await import('@/components/ui/code-snippet')
+
+  return { default: CodeSnippet }
+})
 
 function MdxPre({ children }: { children?: ReactNode }) {
   if (!isValidElement<{ className?: string; children?: string }>(children)) {
@@ -21,7 +26,11 @@ function MdxPre({ children }: { children?: ReactNode }) {
       ? children.props.children.trim()
       : ''
 
-  return <CodeSnippet language={language}>{code}</CodeSnippet>
+  return (
+    <Suspense fallback={<pre>{children}</pre>}>
+      <CodeSnippet language={language}>{code}</CodeSnippet>
+    </Suspense>
+  )
 }
 
 const mdxComponents: MDXComponents = { pre: MdxPre }

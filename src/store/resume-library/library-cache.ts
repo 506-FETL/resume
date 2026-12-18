@@ -1,6 +1,7 @@
 import type { ResumeItem } from './item'
 import type { ResumeLibraryCloudCounts } from '@/lib/supabase/resume/library'
 import type {
+  createOfflineResumeSearch,
   OfflineResumeLibraryIndex,
   OfflineResumeLibraryGroups,
 } from '@/lib/offline-resume-manager/library-index'
@@ -46,6 +47,7 @@ export interface LibraryPageResult {
 
 export interface LibraryQueryCache {
   localGroups: Promise<OfflineResumeLibraryGroups> | null
+  localSearch?: ReturnType<typeof createOfflineResumeSearch>
   localRequest: Promise<OfflineResumeLibraryIndex> | null
   index: LibraryIndex | null
   indexRequest: Promise<LibraryIndex> | null

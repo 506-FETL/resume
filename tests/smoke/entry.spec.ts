@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 const routes = [
-  ['/', '进入工作台', 12, 490_000],
+  ['/', '进入工作台', 8, 455_000],
   ['/workspace', '从示例开始', 46, 1_050_000],
   ['/resume', '导入旧简历', 52, 1_120_000],
   ['/assistant', '登录开始对话', 34, 940_000],
@@ -10,7 +10,7 @@ const routes = [
   ['/tracker', '登录查看进度', 34, 940_000],
   ['/history', '登录查看版本', 38, 940_000],
   ['/optimize', '登录检查简历', 34, 940_000],
-  ['/changelog', '更新日志', 50, 990_000],
+  ['/changelog', '更新日志', 24, 980_000],
   ['/login', '邮箱', 36, 960_000],
 ] as const
 
@@ -58,6 +58,7 @@ for (const [path, ready, budget, maxBytes] of routes) {
         appStyles: resources.filter((r) =>
           /\/workspace-app-[^/]+\.css$/.test(r.name),
         ).length,
+        sharedButton: scripts.some((r) => r.name.includes('/common-ui-')),
         workspace: scripts.some((r) => r.name.includes('/workspace-app-')),
         wasm: resources.some((r) => r.name.includes('.wasm')),
       }
@@ -70,6 +71,9 @@ for (const [path, ready, budget, maxBytes] of routes) {
 
     expect(errors).toEqual([])
     expect(stats.wasm).toBe(false)
+
+    if (path === '/') expect(stats.sharedButton).toBe(false)
+
     expect(stats.workspace).toBe(path !== '/')
     expect(stats.appStyles).toBe(path === '/' ? 0 : 1)
     expect(stats.js).toBe(stats.uniqueScripts)
@@ -84,9 +88,26 @@ test('应用入口无需执行主脚本就能发现工作台公共资源，公�
   const app = await (await request.get('/workspace')).text()
   const home = await (await request.get('/')).text()
 
+  for (const shell of [app, home]) {
+    expect(shell).toMatch(/rel="modulepreload"[^>]*client-[^"]+\.js/)
+  }
+
   expect(app).toMatch(/rel="modulepreload"[^>]*workspace-app-[^"]+\.js/)
   expect(app).toMatch(/rel="modulepreload"[^>]*workspace-session-[^"]+\.js/)
-  expect(app).toMatch(/rel="preload"[^>]*workspace-app-[^"]+\.css/)
+
+  const library = await (await request.get('/resume')).text()
+  const changelog = await (await request.get('/changelog')).text()
+
+  for (const entry of [app, library]) {
+    expect(entry).toMatch(/rel="modulepreload"[^>]*first-resume-[^"]+\.js/)
+  }
+
+  for (const entry of [home, changelog]) {
+    expect(entry).not.toMatch(/rel="modulepreload"[^>]*first-resume-/)
+  }
+
+  expect(app).toContain("sheet.rel = 'stylesheet'")
+  expect(app).toMatch(/sheet.href = '\/assets\/workspace-app-[^']+\.css'/)
   expect(app).not.toMatch(/dashboard-shell-|editor-workspace-|\.wasm/)
   expect(home).not.toMatch(/workspace-app-|workspace-session-|dashboard-shell-/)
 })

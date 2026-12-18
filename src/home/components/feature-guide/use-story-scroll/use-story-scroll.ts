@@ -16,6 +16,9 @@ export function useStoryScroll(role: DemoRole) {
       const track = trackRef.current!
       const media = gsap.matchMedia(track)
 
+      // 在测量路径和构建时间轴前恢复图稿，不等待用户滚动。
+      track.dataset.storyReady = ''
+
       media.add(
         {
           all: 'all',

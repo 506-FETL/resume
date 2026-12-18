@@ -82,7 +82,7 @@ export function CreationJob({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className='space-y-2'>
+    <div data-creation-job-source className='space-y-2'>
       <div className='sticky top-0 z-10 bg-background py-1'>
         <InputGroup className='h-10 rounded-lg shadow-none'>
           <InputGroupInput

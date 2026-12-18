@@ -23,7 +23,7 @@ export default function GettingStarted({
   onCreate,
 }: {
   isAuthenticated: boolean
-  onCreate: OpenCreation
+  onCreate?: OpenCreation
 }) {
   return (
     <Empty className='gap-6 px-0 py-[clamp(0.5rem,8dvh,5rem)]'>
@@ -37,7 +37,8 @@ export default function GettingStarted({
         <Button
           size='lg'
           className='h-11 w-full'
-          onClick={(event) => onCreate(event, 'import')}
+          data-create-entry='import'
+          onClick={(event) => onCreate?.(event, 'import')}
         >
           <Upload aria-hidden /> 导入旧简历
         </Button>
@@ -53,7 +54,8 @@ export default function GettingStarted({
               key={entry}
               variant='ghost'
               className='h-12 w-full justify-start gap-3'
-              onClick={(event) => onCreate(event, entry)}
+              data-create-entry={entry}
+              onClick={(event) => onCreate?.(event, entry)}
             >
               <Icon aria-hidden className='text-muted-foreground' />
               {title}

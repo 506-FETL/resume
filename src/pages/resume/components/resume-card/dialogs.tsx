@@ -1,0 +1,63 @@
+import type { ResumePreviewRequest } from '@/features/resume-preview/preview-types'
+import type { ResumeItem } from '@/store/resume-library/item'
+import useResumeListStore from '@/store/resume-library'
+import DeleteResumeDialog from '../delete-resume-dialog'
+import EditResumeDialog from '../edit-resume-dialog'
+import PreviewDialog from './preview-dialog'
+
+export type CardAction = '放大预览' | '编辑信息' | '删除简历'
+
+export default function CardDialogs({
+  action,
+  resume,
+  request,
+  onEdit,
+  onDeletedClose,
+  open,
+  onOpenChange,
+}: {
+  action: CardAction
+  resume: ResumeItem
+  request: ResumePreviewRequest
+  onEdit: () => void
+  onDeletedClose?: () => void
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const name = resume.display_name || '未命名简历'
+  const control = { open, onOpenChange }
+
+  if (action === '放大预览')
+    return (
+      <PreviewDialog
+        {...control}
+        name={name}
+        request={request}
+        onEdit={onEdit}
+      />
+    )
+
+  if (action === '编辑信息')
+    return (
+      <EditResumeDialog
+        {...control}
+        resume={resume}
+        onSuccess={(updates) =>
+          useResumeListStore.getState().updateResume(resume.resume_id, updates)
+        }
+      />
+    )
+
+  return (
+    <DeleteResumeDialog
+      {...control}
+      local={!!resume.isOffline}
+      resumeName={name}
+      onConfirm={() => {
+        useResumeListStore.getState().deleteResume(resume.resume_id)
+        onOpenChange(false)
+      }}
+      onDeletedClose={onDeletedClose}
+    />
+  )
+}

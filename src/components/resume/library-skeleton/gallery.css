@@ -1,3 +1,13 @@
+/* 手机首份简历入口和列表沿用骨架的系统字体，避免点击导入时抢占带宽。纸张仍用模板字体。 */
+@media (width < 48rem) {
+  :is(html, [data-route-viewport]):has(
+    .resume-gallery,
+    [data-create-entry='import']
+  ) {
+    font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  }
+}
+
 /* 路由占位和真实结果按同一个可用宽度换列，包括侧栏展开和收起。 */
 .resume-library-scroll {
   container: resume-library / inline-size;

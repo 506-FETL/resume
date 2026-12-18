@@ -16,7 +16,9 @@ interface DeferredModule<Props> {
 }
 
 export function createDeferredComponent<Props extends object>(
-  loader: () => Promise<DeferredModule<Props>>,
+  loader:
+    | (() => Promise<DeferredModule<Props>>)
+    | ReturnType<typeof preloadComponent<ComponentType<Props>>>,
   label: string,
   fallback?: ReactNode | ((props: Props) => ReactNode),
   options?: {
@@ -27,7 +29,9 @@ export function createDeferredComponent<Props extends object>(
 ): ComponentType<Props> & {
   preload: () => Promise<DeferredModule<Props>>
 } {
-  const source = preloadComponent(loader)
+  const source =
+    typeof loader === 'function' ? preloadComponent(loader) : loader
+
   const { load } = source
 
   function placeholder(props: Props) {

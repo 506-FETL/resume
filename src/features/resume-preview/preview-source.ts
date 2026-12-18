@@ -6,6 +6,7 @@ import {
 } from '@/lib/resume-id'
 import { readResumeListTemplateBinding } from '@/lib/resume-template/list-binding'
 import { RESUME_RENDER_SELECTOR } from '@/lib/supabase/resume/persisted-fields'
+import { readOwnedResumeRow } from '@/lib/supabase/resume/read-owned-row'
 
 export async function readResumePreviewSource(
   { resumeId, accountId }: ResumePreviewRequest,
@@ -16,6 +17,8 @@ export async function readResumePreviewSource(
       import('@/lib/offline-resume-manager/database').then(
         async ({ getDB }) => {
           const db = await getDB()
+
+          signal.throwIfAborted()
 
           return db.get('resumes', resumeId)
         },
@@ -38,8 +41,7 @@ export async function readResumePreviewSource(
 
   if (!accountId || !isCloudResumeId(resumeId)) throw new ResumeNotFoundError()
 
-  const { readOwnedResumeRow } =
-    await import('@/lib/supabase/resume/read-owned-row')
+  signal.throwIfAborted()
 
   const row = await readOwnedResumeRow(
     resumeId,
@@ -47,6 +49,8 @@ export async function readResumePreviewSource(
     RESUME_RENDER_SELECTOR,
     signal,
   )
+
+  signal.throwIfAborted()
 
   return { ...row, templateBinding: await previewBinding(row.template_binding) }
 }

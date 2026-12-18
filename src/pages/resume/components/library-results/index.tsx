@@ -1,7 +1,7 @@
 import type { LibrarySelection } from '../../hooks/use-library-selection'
 import type { OpenCreation } from '@/features/resume-creation/types'
-import { StorageNote } from '@/features/resume-creation/components/storage-note'
-import { LibraryRowsSkeleton } from '@/components/resume/library-skeleton'
+import { LibraryStart } from '@/features/first-resume/library'
+import { libraryLayout } from '@/features/first-resume/library-layout'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,22 +14,41 @@ import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { DURATION, EASE, SPRING, staggerDelay } from '@/lib/motion'
 import useResumeListStore from '@/store/resume-library'
 import useUserStore from '@/store/user'
-import { WorkspaceIntro } from '@/components/workspace-intro'
-import { Plus, Upload } from 'lucide-react'
+import { ErrorBoundary } from 'react-error-boundary'
 import { AnimatePresence } from 'motion/react'
 import { useCallback, type RefObject } from 'react'
-import ResumeCard from '../../components/resume-card'
+import { libraryCard } from '../../store/cards'
+import { usePreloadedComponent } from '@/hooks/use-preloaded-component'
+import { LibraryRowsSkeleton } from '@/components/resume/library-skeleton'
 import type { ResumeItem } from '@/store/resume-library/item'
 import { useShallow } from 'zustand/react/shallow'
 import type { useJobPreparation } from '../../hooks/use-job-preparation'
-import { resumeIllustration } from './illustration'
 
-export function LibraryResults({
+export function LibraryResults(props: Parameters<typeof Results>[0]) {
+  return (
+    <ErrorBoundary
+      resetKeys={[props.resumes.length > 0]}
+      fallbackRender={({ resetErrorBoundary }) => (
+        <div className='flex flex-1 flex-col items-center justify-center gap-3'>
+          <p role='alert' className='text-sm text-muted-foreground'>
+            暂时无法加载简历列表
+          </p>
+          <Button variant='outline' size='sm' onClick={resetErrorBoundary}>
+            重试
+          </Button>
+        </div>
+      )}
+    >
+      <Results {...props} />
+    </ErrorBoundary>
+  )
+}
+
+function Results({
   id,
   batch,
   emptyLibrary,
   resumes,
-  initialLoading,
   loading,
   loadError,
   resumeListRef,
@@ -41,7 +60,6 @@ export function LibraryResults({
   batch: LibrarySelection
   emptyLibrary: boolean
   resumes: ResumeItem[]
-  initialLoading: boolean
   loading: boolean
   loadError: string | null
   resumeListRef: RefObject<HTMLDivElement | null>
@@ -67,6 +85,7 @@ export function LibraryResults({
     })),
   )
 
+  const ResumeCard = usePreloadedComponent(libraryCard, resumes.length > 0)
   const shouldReduceMotion = useReducedMotion()
   const user = useUserStore((state) => state.currentUser)
   const filtered = filterMode !== 'all'
@@ -90,22 +109,24 @@ export function LibraryResults({
       aria-label={emptyLibrary ? '创建第一份简历' : undefined}
       aria-labelledby={emptyLibrary ? undefined : `${id}-${filterMode}`}
       tabIndex={-1}
-      className='resume-library-scroll relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain outline-none'
-      aria-busy={loading}
+      className={libraryLayout.results}
+      aria-busy={loading || (!ResumeCard && resumes.length > 0)}
     >
+      {!ResumeCard && resumes.length > 0 && <LibraryRowsSkeleton />}
       <div
         className={
           emptyLibrary
-            ? 'flex min-h-full flex-col'
+            ? libraryLayout.empty
             : resumes.length
               ? 'resume-gallery'
               : undefined
         }
-        inert={(loading && !initialLoading && !emptyLibrary) || undefined}
+        inert={(loading && !emptyLibrary) || undefined}
       >
-        {initialLoading && <LibraryRowsSkeleton />}
         <AnimatePresence mode='popLayout' initial={false}>
           {resumes.map((resume, index) => {
+            if (!ResumeCard) return null
+
             const isSyncingThis = syncingIds.has(resume.resume_id)
 
             return (
@@ -190,41 +211,13 @@ export function LibraryResults({
                   ease: EASE.out,
                   layout: shouldReduceMotion ? { duration: 0 } : SPRING.layout,
                 }}
-                className={
-                  emptyLibrary
-                    ? 'my-auto py-4 pb-[clamp(1rem,14dvh,10rem)] [@media(max-height:500px)]:py-2'
-                    : undefined
-                }
+                className={emptyLibrary ? libraryLayout.intro : undefined}
               >
                 {emptyLibrary ? (
-                  <WorkspaceIntro
-                    illustration={resumeIllustration}
-                    title={
-                      <h2 className='text-xl font-semibold tracking-tight sm:text-2xl'>
-                        开始写第一份简历
-                      </h2>
-                    }
-                  >
-                    <div className='flex flex-wrap items-center justify-center gap-2 @xl:justify-start'>
-                      <Button size='lg' onClick={openCreate}>
-                        <Plus aria-hidden />
-                        创建简历
-                      </Button>
-                      <Button
-                        size='lg'
-                        variant='outline'
-                        onClick={(event) => openCreate(event, 'import')}
-                      >
-                        <Upload aria-hidden />
-                        导入旧简历
-                      </Button>
-                    </div>
-                    {!user && (
-                      <div className='mx-auto mt-2 w-fit @xl:mx-0'>
-                        <StorageNote online={false} />
-                      </div>
-                    )}
-                  </WorkspaceIntro>
+                  <LibraryStart
+                    isAuthenticated={Boolean(user)}
+                    onCreate={openCreate}
+                  />
                 ) : (
                   <Empty className='min-h-48 gap-4 px-0'>
                     <EmptyHeader>

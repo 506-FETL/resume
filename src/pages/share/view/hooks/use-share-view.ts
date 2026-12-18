@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useStore } from 'zustand'
 import { ResumeCommentClientError } from '@/features/resume-comments/api/client/error'
 import { fetchSharedResume } from '@/lib/supabase/resume/share-view'
+import { takeShareOpening } from '@/routes/share-view'
 import { createShareViewStore } from '../store'
 import { applyShareResult, refreshDelay } from '../utils'
 
@@ -36,11 +37,16 @@ export function useShareView(
       }
 
       const generation = session.generation
-      const controller = new AbortController()
+      const previous = store.getState().state
+
+      const opening =
+        previous.phase === 'loading' && !refresh && password === undefined
+          ? takeShareOpening(token)
+          : undefined
+
+      const controller = opening?.controller ?? new AbortController()
 
       session.controller = controller
-
-      const previous = store.getState().state
 
       if (previous.phase === 'error')
         store.getState().setState({ phase: 'loading' })
@@ -52,6 +58,7 @@ export function useShareView(
             password ?? session.password,
             {
               refresh,
+              opening: opening?.response,
               signal: controller.signal,
               prepareDocument,
               knownContentRevision:
@@ -118,7 +125,13 @@ export function useShareView(
     session.failures = 0
     session.password = undefined
     session.pending = null
-    load().catch(() => undefined)
+
+    // 跳过同一轮已卸载的挂载，避免开发模式重复计次。
+    const generation = session.generation
+
+    queueMicrotask(() => {
+      if (generation === session.generation) load().catch(() => undefined)
+    })
 
     return () => {
       session.generation += 1

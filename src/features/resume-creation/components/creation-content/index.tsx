@@ -135,6 +135,7 @@ export default function CreationContent({
               : step
             : 'loading'
         }
+        loading={!draftReady}
         measureRef={measureRef}
         refreshBounds={refreshBounds}
         className={cn(

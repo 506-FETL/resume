@@ -7,11 +7,13 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 export function CreationStepPanel({
   children,
   className,
+  loading,
   measureRef,
   refreshBounds,
 }: {
   children: ReactNode
   className: string
+  loading: boolean
   measureRef: (element: HTMLDivElement | null) => void
   refreshBounds: () => void
 }) {
@@ -44,7 +46,8 @@ export function CreationStepPanel({
       transform: 'translateY(0px)',
     }
 
-    if (reduceMotion) {
+    // 草稿读完即可替换占位，保留用户切换步骤时的进出动画。
+    if (reduceMotion || loading) {
       controls.set(target)
 
       if (!isPresent) safeToRemove?.()
@@ -65,7 +68,7 @@ export function CreationStepPanel({
       active = false
       controls.stop()
     }
-  }, [controls, isPresent, reduceMotion, safeToRemove])
+  }, [controls, isPresent, loading, reduceMotion, safeToRemove])
 
   return (
     <motion.div
@@ -76,8 +79,8 @@ export function CreationStepPanel({
       data-creation-layout
       className={className}
       initial={{
-        opacity: reduceMotion ? 1 : 0,
-        transform: `translateY(${reduceMotion ? 0 : 8}px)`,
+        opacity: reduceMotion || loading ? 1 : 0,
+        transform: `translateY(${reduceMotion || loading ? 0 : 8}px)`,
       }}
       animate={controls}
     >

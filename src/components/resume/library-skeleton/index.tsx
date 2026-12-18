@@ -17,14 +17,28 @@ export function ResumeLibrarySkeleton() {
             <Skeleton className='h-9 w-26' />
           </div>
         </header>
-        <div className='flex flex-col gap-3 sm:flex-row-reverse sm:items-center sm:justify-between [@media(max-height:500px)]:gap-1'>
-          <div className='min-w-0 sm:w-60 lg:w-68'>
-            <Skeleton className='h-9 w-full' />
-          </div>
-          <Skeleton className='h-9 w-60 max-w-full shrink-0 sm:w-68' />
-        </div>
+        <LibraryFiltersSkeleton />
       </div>
 
+      <LibraryBodySkeleton />
+    </PageLayout>
+  )
+}
+
+export function LibraryFiltersSkeleton() {
+  return (
+    <div className='flex flex-col gap-3 sm:flex-row-reverse sm:items-center sm:justify-between [@media(max-height:500px)]:gap-1'>
+      <div className='min-w-0 sm:w-60 lg:w-68'>
+        <Skeleton className='h-9 w-full' />
+      </div>
+      <Skeleton className='h-9 w-60 max-w-full shrink-0 sm:w-68' />
+    </div>
+  )
+}
+
+export function LibraryBodySkeleton() {
+  return (
+    <>
       <div className='resume-library-scroll min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain'>
         <LibraryRowsSkeleton />
       </div>
@@ -39,7 +53,7 @@ export function ResumeLibrarySkeleton() {
           <Skeleton className='size-8' />
         </div>
       </footer>
-    </PageLayout>
+    </>
   )
 }
 
