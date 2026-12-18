@@ -158,3 +158,148 @@ test('操作弹窗脚本失败时仍能使用列表，重试只打开选中的�
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
+
+test('可见纸页在排版脚本完成前准备所用字形', async ({ page }) => {
+  let release!: () => void
+
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+
+  await page.route('**/assets/canonical-paged-document-*.js', async (route) => {
+    await pending
+    await route.continue()
+  })
+
+  const fonts: string[] = []
+
+  page.on('request', (request) => {
+    if (
+      request.url().includes('noto-sans-sc-') &&
+      request.url().endsWith('.woff2')
+    )
+      fonts.push(request.url())
+  })
+
+  try {
+    await page.goto('/resume', { waitUntil: 'domcontentloaded' })
+    await expect(page.locator('[data-resume-edit-trigger]')).toBeEnabled()
+    await expect.poll(() => fonts.length).toBeGreaterThan(0)
+  } finally {
+    release()
+  }
+
+  await expect(page.locator('[data-resume-preview-state=ready]')).toContainText(
+    '示例用户',
+  )
+
+  expect(new Set(fonts).size).toBe(fonts.length)
+})
+
+for (const early of [false, true]) {
+  test(
+    early
+      ? '预览还在生成时点开简历复用同一次排版，压缩包失败回退原件'
+      : '编辑器内核慢到时保留只读首张纸，权限和文档确认后才允许编辑',
+    async ({ page }) => {
+      let release!: () => void
+
+      const pending = new Promise<void>((resolve) => {
+        release = resolve
+      })
+
+      const binaries: string[] = []
+      let releasePaper!: () => void
+
+      const paper = new Promise<void>((resolve) => {
+        releasePaper = resolve
+      })
+
+      let requests = 0
+
+      if (early) {
+        await page.route(
+          '**/assets/canonical-paged-document-*.js',
+          async (route) => {
+            requests++
+            await paper
+            await route.continue()
+          },
+        )
+      }
+
+      await page.route(/\.wasm(\.gz\.bin)?$/, async (route) => {
+        binaries.push(route.request().url())
+
+        if (early && route.request().url().endsWith('.gz.bin'))
+          return route.fulfill({ status: 503, body: '' })
+
+        await pending
+        await route.continue()
+      })
+
+      await page.route('**/rest/v1/rpc/get_automerge_snapshot?*', (r) =>
+        r.fulfill({ json: [] }),
+      )
+
+      await page.route('**/rest/v1/rpc/save_resume_document', (r) =>
+        r.fulfill({
+          json: {
+            resume_id: '00000000-0000-4000-8000-000000000010',
+            display_name: '列表验收',
+            description: null,
+            type: 'default',
+            updated_at: '2026-12-15T00:00:00Z',
+          },
+        }),
+      )
+
+      await page.route('**/functions/v1/resume-comments*', (r) =>
+        r.fulfill({ json: { threads: [] } }),
+      )
+
+      const preview = page.locator('[data-editor-opening]')
+
+      try {
+        await page.goto('/resume', { waitUntil: 'domcontentloaded' })
+
+        if (early) await expect.poll(() => requests).toBe(1)
+        else
+          await expect(
+            page.locator('[data-resume-preview-state=ready]'),
+          ).toContainText('示例用户')
+
+        expect(binaries).toHaveLength(0)
+        await page.locator('[data-resume-edit-trigger]').click()
+        await expect.poll(() => binaries.length).toBe(early ? 2 : 1)
+        releasePaper()
+        await expect(preview).toContainText('示例用户')
+        await expect(preview.locator('[inert]')).toBeVisible()
+        await expect(page.locator('input[autocomplete=name]')).toHaveCount(0)
+
+        if (early) expect(requests).toBe(1)
+      } finally {
+        releasePaper()
+        release()
+      }
+
+      await expect(
+        page.getByRole('button', { name: '编辑简历', exact: true }),
+      ).toBeVisible()
+
+      await expect(preview).toHaveCount(0)
+      expect(binaries).toHaveLength(early ? 2 : 1)
+
+      if (early) expect(binaries[1]).toMatch(/\.wasm$/)
+
+      expect(binaries[0]).toMatch(/\.wasm\.gz\.bin$/)
+      await page.getByRole('button', { name: '编辑简历', exact: true }).click()
+
+      const name = page.locator('input[autocomplete=name]')
+
+      await expect(name).toHaveValue('示例用户')
+      await name.fill('本地验收')
+      await expect(name).toHaveValue('本地验收')
+    },
+  )
+}

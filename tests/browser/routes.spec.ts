@@ -209,7 +209,7 @@ test('公开分享直达使用匿名密码验证，不加载私有编辑器', as
 
     if (
       pathname.startsWith('/src/pages/resume/editor/') ||
-      (pathname.includes('automerge') && pathname.endsWith('.wasm'))
+      (pathname.includes('automerge') && pathname.includes('.wasm'))
     )
       editor.push(pathname)
   })

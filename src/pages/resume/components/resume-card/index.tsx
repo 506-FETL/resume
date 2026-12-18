@@ -1,3 +1,4 @@
+import { prepareEditor } from '@/routes/editor'
 import { Checkbox } from '@/components/ui/checkbox'
 import { jobContextUrl } from '@/lib/job-context-url'
 import { toast } from 'sonner'
@@ -130,6 +131,8 @@ function ResumeCard({
       useCurrentResumeStore
         .getState()
         .setCurrentResume(resume.resume_id, resume.type)
+
+      prepareEditor(request)
 
       navigate(
         jobId ? jobContextUrl('/resume/editor', jobId) : '/resume/editor',

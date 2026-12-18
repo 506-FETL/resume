@@ -33,7 +33,7 @@ function deferForm(
     loadComponent(loader, 'default'),
     label,
     fallback,
-    { wrapFallback: false },
+    { wrapFallback: false, revealOnLoad: true },
   )
 }
 
@@ -57,7 +57,7 @@ const ApplicationInfoForm = deferForm(
   }),
 )
 
-const BasicResumeForm = deferForm(
+export const BasicResumeForm = deferForm(
   () => import('./components/forms/basic-resume'),
   '基本信息',
   createElement(GridFormSkeleton, { label: '基本信息', section: 'basics' }),
