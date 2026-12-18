@@ -6,7 +6,7 @@ const EditorWorkspace = createDeferredComponent(
   () => import('./components/editor-workspace'),
   '简历编辑页',
   <RouteSkeleton pathname='/resume/editor' />,
-  { wrapFallback: false },
+  { wrapFallback: false, revealOnLoad: true },
 )
 
 export default function Editor() {

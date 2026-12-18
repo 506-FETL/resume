@@ -8,7 +8,6 @@ import type {
   PersistedResumeSnapshot,
   ResumeAppearancePatch,
 } from '@/lib/schema'
-import get from 'lodash/get'
 import {
   DEFAULT_ORDER,
   DEFAULT_VISIBILITY,
@@ -74,19 +73,24 @@ export function mergeSnapshotAppearance(
 export function mapSourceToPersistedSnapshot(
   doc: Partial<AutomergeResumeDocument> | null | undefined,
 ): PersistedResumeSnapshot {
-  const source = doc as Record<string, any> | undefined
+  const source = doc as
+    | (Partial<AutomergeResumeDocument> & Record<string, unknown>)
+    | null
+    | undefined
+
   const formData = {} as FormDataMap
-  const type = normalizeResumeType(get(source, 'type', 'default'))
+  const type = normalizeResumeType(source?.type ?? 'default')
 
   const templateBinding = sanitizeDeep(
-    get(source, 'templateBinding', get(source, 'template_binding')),
+    source?.templateBinding === undefined
+      ? source?.template_binding
+      : source.templateBinding,
   )
 
   for (const key of FORM_DATA_KEYS) {
     const { legacyKey } = FORM_FIELD_DEFAULTS[key]
 
-    const value =
-      get(source, key) ?? (legacyKey ? get(source, legacyKey) : undefined)
+    const value = source?.[key] ?? (legacyKey ? source?.[legacyKey] : undefined)
 
     setFormDataField(
       formData,
@@ -97,9 +101,9 @@ export function mapSourceToPersistedSnapshot(
 
   return {
     ...formData,
-    order: migrateOrder(sanitizeDeep(get(source, 'order', DEFAULT_ORDER))),
+    order: migrateOrder(sanitizeDeep(source?.order ?? DEFAULT_ORDER)),
     visibility: migrateVisibility(
-      sanitizeDeep(get(source, 'visibility', DEFAULT_VISIBILITY)),
+      sanitizeDeep(source?.visibility ?? DEFAULT_VISIBILITY),
     ),
     type,
     templateBinding: resolveResumeTemplateBinding(templateBinding),

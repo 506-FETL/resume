@@ -1,8 +1,10 @@
+import { setEditorOpening } from '@/routes/editor-opening'
+import { BasicResumeForm } from '../../const'
 import type { EditorWorkspaceProps } from './types'
 import { useEditorWorkspace } from './use-editor-workspace'
 import { WorkingResumeComments } from './working-resume-comments'
 import { JobContextBar } from '@/components/job-context'
-import { lazy, Suspense, useState, type CSSProperties } from 'react'
+import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { Edit, Eye } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
@@ -75,6 +77,14 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
     handleActivateWithScroll,
     handleCommentSourceChange,
   } = useEditorWorkspace(loading)
+
+  useEffect(() => {
+    BasicResumeForm.preload().catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    if (!loading) setEditorOpening(null)
+  }, [loading])
 
   if (loading) {
     return <RouteSkeleton pathname='/resume/editor' />

@@ -3,11 +3,13 @@ import type { RefObject } from 'react'
 import type { CheckGeometry } from '../../utils/check-geometry'
 import { AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useResumeReviewStore } from '../../review-store'
 import { useResumeCheckStore } from '../../store/checks'
 import { locateCheckGeometry } from '../../utils/check-geometry'
-import CheckOutline from './outline'
+
+const loadOutline = () => import('./outline')
+const CheckOutline = lazy(loadOutline)
 
 export default function CheckHighlight({
   enabled,
@@ -128,17 +130,23 @@ export default function CheckHighlight({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetKey, locationKey, review, reduced, rootRef, scrollRef])
 
+  useEffect(() => {
+    if (enabled) loadOutline().catch(() => {})
+  }, [enabled])
+
   return (
-    <AnimatePresence mode='wait'>
-      {target && issue && measurement?.key === locationKey && (
-        <CheckOutline
-          key={locationKey}
-          geometry={measurement}
-          severity={issue.severity}
-          scrollRef={scrollRef}
-        />
-      )}
-    </AnimatePresence>
+    <Suspense fallback={null}>
+      <AnimatePresence mode='wait'>
+        {target && issue && measurement?.key === locationKey && (
+          <CheckOutline
+            key={locationKey}
+            geometry={measurement}
+            severity={issue.severity}
+            scrollRef={scrollRef}
+          />
+        )}
+      </AnimatePresence>
+    </Suspense>
   )
 }
 

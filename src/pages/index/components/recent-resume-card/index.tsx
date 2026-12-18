@@ -1,3 +1,4 @@
+import { prepareEditor } from '@/routes/editor'
 import { Cloud, FileCheck2, HardDrive, Pencil } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -22,6 +23,13 @@ export default function RecentResumeCard({ resume }: { resume: Resume }) {
     useCurrentResumeStore
       .getState()
       .setCurrentResume(resume.resume_id, resume.type)
+
+    prepareEditor({
+      accountId,
+      resumeId: resume.resume_id,
+      updatedAt,
+      templateBinding: resume.templateBinding,
+    })
 
     navigate(check ? '/resume/editor?check=1' : '/resume/editor')
   }

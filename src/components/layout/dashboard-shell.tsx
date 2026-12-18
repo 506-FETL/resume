@@ -94,7 +94,10 @@ export function DashboardShell({
               : undefined
           }
         >
-          <AnimatePresence mode={sidebarPage ? 'sync' : 'wait'} initial={false}>
+          <AnimatePresence
+            mode={sidebarPage || path === '/resume/editor' ? 'sync' : 'wait'}
+            initial={false}
+          >
             <PresencePage
               key={routeKey}
               data-route-viewport

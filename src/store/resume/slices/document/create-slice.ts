@@ -1,4 +1,5 @@
 import type { AutomergeResumeDocument, DocumentManager } from '@/lib/automerge'
+import { loadDocumentManager } from '@/lib/automerge/document/load-manager'
 import { readAutomergeSnapshot } from '@/lib/automerge/document/read-snapshot'
 import { CollaborationDocumentLoadError } from '@/lib/automerge/shared/types'
 import { isOfflineResumeId } from '@/lib/offline-resume-manager'
@@ -147,11 +148,10 @@ export function createDocumentSlice(
               )
             : null
 
-        const managerModuleRequest =
-          import('@/lib/automerge/document/manager').then(
-            (module) => ({ status: 'fulfilled' as const, module }),
-            (error: unknown) => ({ status: 'rejected' as const, error }),
-          )
+        const managerModuleRequest = loadDocumentManager().then(
+          (module) => ({ status: 'fulfilled' as const, module }),
+          (error: unknown) => ({ status: 'rejected' as const, error }),
+        )
 
         const initialCloudAppearanceResult =
           source.kind === 'owner'

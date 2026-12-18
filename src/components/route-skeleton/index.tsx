@@ -1,3 +1,4 @@
+import { getEditorOpening } from '@/routes/editor-opening'
 import { PageLoading } from '@/components/page-loading'
 import { AuthLayout } from '@/components/layout/auth-layout'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -90,9 +91,11 @@ export function RouteSkeleton({
     return (
       <LoadingRegion
         label='正在加载简历'
-        className='relative flex h-full min-h-0 min-w-0 flex-1 overflow-hidden p-3 md:p-8'
+        className='relative flex h-full min-h-0 min-w-0 flex-1 overflow-auto p-3 md:p-8'
       >
-        <PaperSkeleton className='mx-auto max-w-[794px] self-start shadow-sm' />
+        {getEditorOpening() ?? (
+          <PaperSkeleton className='mx-auto max-w-[794px] self-start shadow-sm' />
+        )}
       </LoadingRegion>
     )
   }

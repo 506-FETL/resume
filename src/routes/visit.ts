@@ -1,3 +1,4 @@
+import { setEditorOpening } from './editor-opening'
 import { selectAssistantPage } from './assistant'
 import { changelogPage } from './changelog'
 import { selectExperienceArchive } from './experience'
@@ -40,6 +41,7 @@ export function selectWorkspaceVisit(route: WorkspaceRoute, key: string) {
   const history = path === paths.history
   const optimize = path === paths.optimize
 
+  if (path !== paths.editor) setEditorOpening(null)
   if (!home || !authCallback) selectWorkspaceData(home)
 
   selectResumeLibrary(route.prepareLibrary)
