@@ -60,6 +60,7 @@ export function RecentHeading({
         <ChevronRight className='size-3.5' aria-hidden />
       </Button>
       <Button
+        data-create-entry='choose'
         disabled={!onCreate}
         onClick={onCreate}
         className='ml-auto gap-1 px-2 text-[13px] sm:px-3 sm:text-sm'

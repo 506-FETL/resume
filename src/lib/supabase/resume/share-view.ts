@@ -1,33 +1,18 @@
 import type { ShareViewResult } from './share.types'
 import type { PersistedResumeSnapshot } from '@/lib/schema'
-import { getDatabaseFunctionUrl } from '../edge-functions'
+import { requestSharedResume, type ShareRequestOptions } from './share-request'
 
 /** 匿名读取分享内容（分享页调用；无需登录） */
 export async function fetchSharedResume(
   token: string,
   password?: string,
-  options: {
-    refresh?: boolean
-    knownContentRevision?: string
-    accessToken?: string
-    signal?: AbortSignal
+  options: ShareRequestOptions & {
     prepareDocument?: () => void
+    opening?: Promise<Response>
   } = {},
 ): Promise<ShareViewResult> {
-  const res = await fetch(getDatabaseFunctionUrl('resume-share'), {
-    method: 'POST',
-    signal: options.signal,
-    cache: 'no-store',
-    // 匿名 JSON 正文用 CORS 简单请求发送，避免冷访问先等待 OPTIONS。
-    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-    body: JSON.stringify({
-      token,
-      knownContentRevision: options.knownContentRevision,
-      accessToken: options.accessToken,
-      ...(password ? { password } : {}),
-      ...(options.refresh ? { refresh: true } : {}),
-    }),
-  })
+  const res = await (options.opening ??
+    requestSharedResume(token, password, options))
 
   const body = (await res.json().catch(() => null)) as {
     source_kind?: 'current' | 'history'
@@ -50,6 +35,8 @@ export async function fetchSharedResume(
     comment_access_token?: string
     comment_access_expires_at?: string
   } | null
+
+  options.signal?.throwIfAborted()
 
   if (!body) throw new Error('Invalid share response')
 

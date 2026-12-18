@@ -108,8 +108,6 @@ export function connectStory(
     scheduleRender()
   }
 
-  measure()
-
   const scrub = gsap.to(playhead, {
     position: 1,
     paused: true,
@@ -124,6 +122,7 @@ export function connectStory(
     end: () => end,
     animation: scrub,
     scrub: reduced ? true : DURATION.slow,
+    // 创建时已触发首轮测量，后续刷新沿用同一入口。
     onRefreshInit: measure,
     onRefresh: (self) => {
       scrub.progress(self.progress)
@@ -132,9 +131,11 @@ export function connectStory(
     onUpdate: scheduleRender,
   })
 
-  document.fonts.ready.then(() => {
-    if (mounted) driver.refresh()
-  })
+  if (document.fonts.status === 'loading') {
+    document.fonts.ready.then(() => {
+      if (mounted) driver.refresh()
+    })
+  }
 
   window.addEventListener('resize', scheduleLayout)
 

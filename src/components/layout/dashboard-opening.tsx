@@ -10,8 +10,11 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useBreadcrumbs } from '@/hooks/use-breadcrumbs'
 import { cn } from '@/lib/utils'
-import { SIDEBAR_WIDTH_ICON } from '@/components/ui/sidebar/sidebar-context'
-import { DASHBOARD_SIDEBAR_WIDTH, readSidebarOpen } from './sidebar-preference'
+import {
+  DASHBOARD_SIDEBAR_WIDTH,
+  readSidebarOpen,
+  SIDEBAR_WIDTH_ICON,
+} from './sidebar-preference'
 
 export function DashboardOpening({
   children,
@@ -63,6 +66,7 @@ export function DashboardOpening({
             </div>
           ))}
         <div
+          data-opening-scroll
           className={
             fullBleed
               ? 'min-h-0 flex-1 overflow-hidden'

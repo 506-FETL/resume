@@ -85,6 +85,11 @@
   width: 100%;
   height: 100%;
 }
+/* 封面只引用文件夹前后两层。其余图稿和章节在脚本接管前不参与排版。 */
+.story-track:not([data-story-ready]) [data-camera='paper'],
+.story-track:not([data-story-ready]) .story-captions {
+  display: none;
+}
 .story-caption {
   position: absolute;
   inset: 0;

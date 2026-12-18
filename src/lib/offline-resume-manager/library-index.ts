@@ -89,25 +89,60 @@ async function readOrderedResumeIds(
   return ids
 }
 
-async function findMatchingResumeIds(store: ResumeStore, search: string) {
-  if (!search) return null
+async function readSearchField(
+  store: ResumeStore,
+  field: 'display_name' | 'description',
+) {
+  const values = new Map<string, string>()
+  let cursor = await store.index(field).openKeyCursor()
 
-  const matching = new Set<string>()
+  while (cursor) {
+    values.set(cursor.primaryKey, cursor.key.toLowerCase())
+    cursor = await cursor.continue()
+  }
 
-  await Promise.all(
-    (['display_name', 'description'] as const).map(async (field) => {
-      let cursor = await store.index(field).openKeyCursor()
+  return values
+}
 
-      while (cursor) {
-        if (cursor.key.toLowerCase().includes(search))
-          matching.add(cursor.primaryKey)
+async function readSearchFields(store: ResumeStore) {
+  // 两个游标交错推进会打断浏览器的连续预取。
+  const names = await readSearchField(store, 'display_name')
+  const descriptions = await readSearchField(store, 'description')
 
-        cursor = await cursor.continue()
-      }
-    }),
-  )
+  return { names, descriptions }
+}
 
-  return matching
+async function readSearchIndex() {
+  const db = await getDB()
+  const tx = db.transaction('resumes')
+
+  const [ids, fields] = await Promise.all([
+    readOrderedResumeIds(tx.store),
+    readSearchFields(tx.store),
+    tx.done,
+  ])
+
+  return { ids, ...fields }
+}
+
+export function createOfflineResumeSearch() {
+  let index: ReturnType<typeof readSearchIndex> | undefined
+
+  return async (query: string) => {
+    // 只在首次搜索时读索引键，避免批量读取包含简历正文的记录。
+    index ??= readSearchIndex().catch((error) => {
+      index = undefined
+
+      throw error
+    })
+
+    const { ids, names, descriptions } = await index
+
+    return ids.filter(
+      (id) =>
+        names.get(id)?.includes(query) || descriptions.get(id)?.includes(query),
+    )
+  }
 }
 
 export async function getOfflineResumeLibraryGroups() {
@@ -155,20 +190,14 @@ async function readGroups(store: ResumeStore) {
 
 export async function getOfflineResumeLibraryIndex(
   search = '',
-  groups?: Promise<OfflineResumeLibraryGroups>,
+  groups = getOfflineResumeLibraryGroups(),
+  find = createOfflineResumeSearch(),
 ): Promise<OfflineResumeLibraryIndex> {
-  const db = await getDB()
-  const tx = db.transaction('resumes')
-
-  const [all, matching, { parents, ready, pending }] = await Promise.all([
-    readOrderedResumeIds(tx.store),
-    findMatchingResumeIds(tx.store, search),
-    groups ?? readGroups(tx.store),
+  const [visible, { parents, ready, pending }] = await Promise.all([
+    search ? find(search) : getOrderedOfflineResumeIds(),
+    groups,
   ])
 
-  await tx.done
-
-  const visible = matching ? all.filter((id) => matching.has(id)) : all
   const roots = visible.filter((id) => !parents.has(id))
 
   return {

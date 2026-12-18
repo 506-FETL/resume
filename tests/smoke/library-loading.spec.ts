@@ -1,0 +1,160 @@
+import { expect, test } from '@playwright/test'
+import { setupNetwork, signIn } from '../browser/page'
+
+test.beforeEach(async ({ page, baseURL }) => {
+  await setupNetwork(page, baseURL)
+  await signIn(page)
+  await page.routeWebSocket('**/*', () => {})
+
+  const resume = {
+    resume_id: '00000000-0000-4000-8000-000000000010',
+    display_name: '列表验收',
+    type: 'default',
+    created_at: '2026-11-01T00:00:00Z',
+    updated_at: '2026-12-15T00:00:00Z',
+    template_binding: {
+      source: 'official',
+      templateId: 'default',
+      templateVersion: 3,
+    },
+  }
+
+  await page.route('**/rest/v1/rpc/get_resume_library_counts', (r) =>
+    r.fulfill({
+      json: {
+        all: 1,
+        roots: 1,
+        variants: 0,
+        readyVariants: 0,
+        pending: 0,
+      },
+    }),
+  )
+
+  await page.route('**/rest/v1/resume_config?*', (r) =>
+    r.fulfill({ json: [{ ...resume, basics: { name: '示例用户' } }] }),
+  )
+})
+
+test('菜单分包慢到时卡片仍可用，取消不抢焦点，再按一次能打开', async ({
+  page,
+}) => {
+  let release!: () => void
+
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+
+  await page.route('**/assets/card-menu-*.js', async (route) => {
+    await pending
+    await route.continue()
+  })
+
+  const trigger = page.getByRole('button', { name: '简历更多操作' })
+  const edit = page.locator('[data-resume-edit-trigger]')
+
+  try {
+    await page.goto('/resume', { waitUntil: 'domcontentloaded' })
+    await expect(edit).toBeEnabled()
+    await trigger.press('Enter')
+    await expect(trigger).toHaveAttribute('aria-busy', 'true')
+    await trigger.press('Escape')
+    await expect(trigger).toBeFocused()
+    await expect(trigger).toHaveAttribute('aria-busy', 'false')
+    await trigger.press('ArrowDown')
+    await expect(trigger).toHaveAttribute('aria-busy', 'true')
+  } finally {
+    release()
+  }
+
+  await expect(page.getByRole('menuitem', { name: '继续编辑' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+  await edit.click()
+  await expect(page).toHaveURL(/\/resume\/editor/)
+})
+
+test('卡片分包失败可在列表重试，排版代码慢时先取模板', async ({ page }) => {
+  let recovered = false
+  let release!: () => void
+
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+
+  await page.route('**/assets/library-card-*.js*', (route) =>
+    recovered ? route.continue() : route.fulfill({ status: 503, body: '' }),
+  )
+
+  let snapshotRecovered = false
+
+  await page.route('**/assets/prepare-snapshot-*.js*', (route) =>
+    snapshotRecovered
+      ? route.continue()
+      : route.fulfill({ status: 503, body: '' }),
+  )
+
+  let loading = false
+
+  await page.route('**/assets/canonical-paged-document-*.js', async (route) => {
+    loading = true
+    await pending
+    await route.continue()
+  })
+
+  let templates = 0
+
+  page.on('request', (request) => {
+    if (request.url().includes('/official_resume_template_versions?'))
+      templates++
+  })
+
+  try {
+    await page.goto('/resume', { waitUntil: 'domcontentloaded' })
+    await expect(page.getByText('暂时无法加载简历列表')).toBeVisible()
+    await expect(page.getByRole('button', { name: /创建简历/ })).toBeEnabled()
+
+    recovered = true
+    await page.getByRole('button', { name: '重试', exact: true }).click()
+    await expect(page.locator('[data-resume-row]')).toHaveCount(1)
+    await expect.poll(() => loading).toBe(true)
+    await expect(page.getByText('预览暂时不可用')).toBeVisible()
+
+    snapshotRecovered = true
+    await page.getByRole('button', { name: '重试', exact: true }).click()
+    await expect.poll(() => templates).toBe(1)
+  } finally {
+    release()
+  }
+
+  await expect(page.locator('[data-resume-preview-state=ready]')).toBeVisible()
+  expect(templates).toBe(1)
+})
+
+test('操作弹窗脚本失败时仍能使用列表，重试只打开选中的预览', async ({
+  page,
+}) => {
+  let blocked = true
+
+  await page.route('**/assets/library-dialogs-*.js*', (route) =>
+    blocked ? route.fulfill({ status: 503, body: '' }) : route.continue(),
+  )
+
+  await page.goto('/resume')
+  await expect(page.locator('[data-resume-edit-trigger]')).toBeEnabled()
+
+  const preview = page.getByRole('button', { name: '放大预览列表验收' })
+
+  await preview.press('Enter')
+
+  const failed = page
+    .getByRole('alert')
+    .filter({ hasText: '暂时无法打开「放大预览」' })
+
+  await expect(failed).toBeVisible()
+  blocked = false
+  await failed.getByRole('button', { name: '重试' }).click()
+  await expect(page.getByRole('dialog', { name: '列表验收' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})

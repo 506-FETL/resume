@@ -5,8 +5,8 @@ import { definition } from '../browser/template'
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
 const entries = [
-  ['/workspace', '从示例开始', 40, 1_015_000],
-  ['/resume', '导入旧简历', 50, 1_095_000],
+  ['/workspace', '从示例开始', 30, 960_000],
+  ['/resume', '导入旧简历', 36, 1_025_000],
   ['/login', '邮箱', 32, 880_000],
   ['/assistant', '登录开始对话', 26, 860_000],
 ] as const
@@ -43,6 +43,11 @@ for (const [path, label, budget, maxBytes] of entries) {
       return {
         count: scripts.length,
         bytes: scripts.reduce((sum, r) => sum + r.decodedBodySize, 0),
+        panels: scripts
+          .filter((r) =>
+            /\/(job-panels|library-card|dropdown-menu|popper)-/.test(r.name),
+          )
+          .map((r) => r.name),
         drawer: scripts.some((r) => r.name.includes('/drawer-')),
         wasm: resources.some((r) => r.name.includes('.wasm')),
       }
@@ -51,6 +56,9 @@ for (const [path, label, budget, maxBytes] of entries) {
     expect.soft(stats.count).toBeLessThanOrEqual(budget)
     expect.soft(stats.bytes).toBeLessThanOrEqual(maxBytes)
     expect(stats.wasm || stats.drawer).toBe(false)
+
+    if (path === '/workspace' || path === '/resume')
+      expect(stats.panels).toEqual([])
 
     const trigger = page.getByRole('button', { name: '切换导航栏' })
 
@@ -243,4 +251,66 @@ test('分享页先查访问状态，阅读器慢时密码框仍可用，密码�
       /dashboard-shell-|comment-provider-|editor-workspace-/.test(url),
     ),
   ).toEqual([])
+})
+
+test('直达分享时应用分包未到也能发出首次请求，加载失败后只按需重试', async ({
+  page,
+  baseURL,
+}) => {
+  let release!: () => void
+
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+
+  let appPending = false
+  const reads: unknown[] = []
+  const readers: string[] = []
+  const errors: string[] = []
+
+  page.on('pageerror', (error) => errors.push(error.name))
+
+  await page.route('**/*', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+
+    if (url.pathname === '/functions/v1/resume-share') {
+      reads.push(request.postDataJSON())
+
+      if (reads.length === 1)
+        return route.fulfill({
+          status: 503,
+          json: { error: 'temporarily_unavailable' },
+        })
+
+      return route.fulfill({ json: { needPassword: true } })
+    }
+
+    if (url.origin !== baseURL) return route.abort()
+    if (/\/workspace-app-.*\.js$/.test(url.pathname)) {
+      appPending = true
+      await gate
+    }
+    if (/\/(share-reader|canonical-paged-document)-/.test(url.pathname))
+      readers.push(url.pathname)
+
+    return route.continue()
+  })
+
+  await page.goto('/share/view/early-test', { waitUntil: 'commit' })
+
+  try {
+    await expect.poll(() => appPending).toBe(true)
+    await expect.poll(() => reads).toEqual([{ token: 'early-test' }])
+  } finally {
+    release()
+  }
+
+  await expect(page.getByText('暂时无法加载简历')).toBeVisible()
+  expect(reads).toHaveLength(1)
+  expect(readers).toEqual([])
+  await page.getByRole('button', { name: '重新加载' }).tap()
+  await expect(page.getByLabel('访问密码')).toBeEditable()
+  expect(reads).toEqual([{ token: 'early-test' }, { token: 'early-test' }])
+  expect(errors).toEqual([])
 })

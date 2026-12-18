@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import type { ResumeItem } from '@/store/resume-library/item'
 import { Check, Cloud, HardDrive, Maximize2, PencilLine } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { memo, useState, type CSSProperties } from 'react'
+import { memo, useEffect, useState, type CSSProperties } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Spinner } from '@/components/ui/spinner'
 import { Button } from '@/components/ui/button'
@@ -14,14 +14,19 @@ import useShareStore from '@/store/share'
 import useJdVariantStore from '@/store/jd-variant'
 import useCurrentResumeStore from '@/store/resume/current'
 import useUserStore from '@/store/user'
-import DeleteResumeDialog from '../delete-resume-dialog'
-import EditResumeDialog from '../edit-resume-dialog'
+import { deferDialog } from '@/components/deferred-dialog'
+import { loadComponent } from '@/lib/load-component'
+import type { CardAction } from './dialogs'
 import TemplateBadge from '../template-badge'
 import { VariantDetails } from './variant-details'
 import ResumeFocusPreview from '@/features/resume-preview/components/resume-focus-preview'
-import PreviewDialog from './preview-dialog'
 import CardActions from './card-actions'
 import './card.css'
+
+const CardDialog = deferDialog(
+  loadComponent(() => import('./dialogs'), 'default', 'library-dialogs'),
+  '简历操作',
+)
 
 interface ResumeCardProps {
   resume: ResumeItem
@@ -55,9 +60,16 @@ function ResumeCard({
 
   // 首次打开前不挂载；关闭后让 Radix 完成退出和回焦。
   const [downloading, setDownloading] = useState(false)
-  const [showEditDialog, setShowEditDialog] = useState<boolean>()
-  const [showDeleteDialog, setShowDeleteDialog] = useState<boolean>()
-  const [previewOpen, setPreviewOpen] = useState<boolean>()
+  const [action, setAction] = useState<CardAction>()
+  const [open, setOpen] = useState(false)
+
+  // 列表可操作后再准备弹窗。所有卡片共享同一个加载结果。
+  useEffect(() => CardDialog.preload(), [])
+
+  function show(next: CardAction) {
+    setAction(next)
+    setOpen(true)
+  }
 
   const shouldReduceMotion = useReducedMotion()
   const isVariant = Boolean(resume.parent_resume_id)
@@ -94,14 +106,6 @@ function ResumeCard({
 
   const isGenerating = resume.derived_status === 'generating'
 
-  const handleUpdateSuccess = (updates: {
-    display_name: string
-    description: string
-    updated_at?: string
-  }) => {
-    useResumeListStore.getState().updateResume(resume.resume_id, updates)
-  }
-
   const handleCardClick = async () => {
     const jobId = routeParams.get('jobId')
 
@@ -133,11 +137,6 @@ function ResumeCard({
     } catch (error) {
       toast.error(error instanceof Error ? error.message : '关联失败，请重试')
     }
-  }
-
-  const handleDeleteConfirm = () => {
-    useResumeListStore.getState().deleteResume(resume.resume_id)
-    setShowDeleteDialog(false)
   }
 
   const handleDeriveClick = () => {
@@ -245,7 +244,7 @@ function ResumeCard({
               aria-label={`放大预览${name}`}
               onClick={(event) => {
                 event.currentTarget.focus({ preventScroll: true })
-                setPreviewOpen(true)
+                show('放大预览')
               }}
               className='resume-zoom absolute top-2 right-2 bg-background shadow-sm @xs/card:top-3 @xs/card:right-3 dark:bg-background'
             >
@@ -274,11 +273,11 @@ function ResumeCard({
                 downloading={downloading}
                 generating={isGenerating}
                 onEdit={handleCardClick}
-                onPreview={() => setPreviewOpen(true)}
+                onPreview={() => show('放大预览')}
                 onDerive={handleDeriveClick}
                 onShare={resume.isOffline ? download : handleShareClick}
-                onInfo={() => setShowEditDialog(true)}
-                onDelete={() => setShowDeleteDialog(true)}
+                onInfo={() => show('编辑信息')}
+                onDelete={() => show('删除简历')}
               />
             )}
           </div>
@@ -333,33 +332,24 @@ function ResumeCard({
           )}
         </div>
       </article>
-      {previewOpen !== undefined && (
-        <PreviewDialog
-          name={name}
-          request={request}
-          open={previewOpen}
-          onOpenChange={setPreviewOpen}
-          onEdit={handleCardClick}
-        />
-      )}
-
-      {showEditDialog !== undefined && (
-        <EditResumeDialog
-          resume={resume}
-          open={showEditDialog}
-          onOpenChange={setShowEditDialog}
-          onSuccess={handleUpdateSuccess}
-        />
-      )}
-      {showDeleteDialog !== undefined && (
-        <DeleteResumeDialog
-          local={!!resume.isOffline}
-          resumeName={resume.display_name || '未命名简历'}
-          open={showDeleteDialog}
-          onOpenChange={setShowDeleteDialog}
-          onConfirm={handleDeleteConfirm}
-          onDeletedClose={onDeletedClose}
-        />
+      {action && (
+        <CardDialog
+          open={open}
+          loadingTitle={action}
+          onClose={() => setOpen(false)}
+        >
+          {(Content) => (
+            <Content
+              action={action}
+              resume={resume}
+              request={request}
+              open={open}
+              onOpenChange={setOpen}
+              onEdit={handleCardClick}
+              onDeletedClose={onDeletedClose}
+            />
+          )}
+        </CardDialog>
       )}
     </>
   )

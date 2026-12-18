@@ -10,11 +10,13 @@ import { releasePreviewPaper, resumePreviewKey } from './preview-types'
 const MAX_PREVIEWS = 40
 const MAX_PREVIEW_BYTES = 32 * 1024 * 1024
 const MAX_PENDING_PREVIEWS = 2
+const RELEASE_DELAY_MS = 50
 
 interface PreviewJob {
   key: string
   entry: ResumePreviewEntry
   controller: AbortController
+  releaseTimer?: ReturnType<typeof setTimeout>
   render?: RenderResumePreview
 }
 
@@ -81,6 +83,7 @@ export function createResumePreviewStore(
     function finish(job: PreviewJob) {
       if (jobs.get(job.key) !== job) return
 
+      clearTimeout(job.releaseTimer)
       jobs.delete(job.key)
 
       if (active === job) active = null
@@ -135,6 +138,17 @@ export function createResumePreviewStore(
         .finally(() => finish(job))
     }
 
+    function discardPreparation(job: PreviewJob) {
+      const entries = { ...get().entries }
+
+      // 已发出取消信号后再次进入视口，需要用原请求重新排队。
+      if (consumers.has(job.key)) entries[job.key] = job.entry
+      else remove(entries, job.key)
+
+      set({ entries })
+      finish(job)
+    }
+
     function prepareNext(key: string, entry: ResumePreviewEntry) {
       const job: PreviewJob = {
         key,
@@ -155,21 +169,20 @@ export function createResumePreviewStore(
         .then((render) => {
           if (jobs.get(key) !== job) return
 
-          if (!consumers.has(key)) {
-            const entries = { ...get().entries }
-
-            remove(entries, key)
-            set({ entries })
-            finish(job)
-
-            return
-          }
+          if (job.controller.signal.aborted) return discardPreparation(job)
 
           job.render = render
           pump()
         })
         .catch(() => {
           if (jobs.get(key) !== job) return
+
+          const discard = job.controller.signal.aborted || !consumers.has(key)
+
+          // 任一分支失败后，停止仍在等待正文的并行任务。
+          job.controller.abort()
+
+          if (discard) return discardPreparation(job)
 
           set((state) => ({
             entries: { ...state.entries, [key]: { ...entry, status: 'error' } },
@@ -199,6 +212,7 @@ export function createResumePreviewStore(
         const key = resumePreviewKey(request)
         const generation = accountGeneration
 
+        clearTimeout(jobs.get(key)?.releaseTimer)
         consumers.set(key, (consumers.get(key) ?? 0) + 1)
         recent.delete(key)
         recent.add(key)
@@ -226,15 +240,17 @@ export function createResumePreviewStore(
 
           const job = jobs.get(key)
 
-          if (
-            !remaining &&
-            (get().entries[key]?.status === 'queued' ||
-              (job?.render && active !== job))
-          ) {
+          if (!remaining && job && active !== job) {
+            // 卡片重挂后要等下一次可见性回调，短暂离开时仍可接续同一请求。
+            job.releaseTimer = setTimeout(() => {
+              if (job.render) return discardPreparation(job)
+
+              // 云端读取支持取消，IndexedDB 和共享模板需等准备真正结束再释放并发位。
+              job.controller.abort()
+            }, RELEASE_DELAY_MS)
+          } else if (!remaining && get().entries[key]?.status === 'queued') {
             const entries = { ...get().entries }
 
-            job?.controller.abort()
-            jobs.delete(key)
             remove(entries, key)
             set({ entries })
           }
@@ -261,7 +277,12 @@ export function createResumePreviewStore(
         if (nextAccountId === get().accountId) return
 
         accountGeneration += 1
-        jobs.forEach((job) => job.controller.abort())
+
+        jobs.forEach((job) => {
+          clearTimeout(job.releaseTimer)
+          job.controller.abort()
+        })
+
         jobs.clear()
         active = null
 

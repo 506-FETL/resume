@@ -2,6 +2,7 @@
 'use client'
 
 import * as React from 'react'
+import { SIDEBAR_WIDTH_ICON } from '@/components/layout/sidebar-preference'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
 
@@ -13,7 +14,7 @@ export const SIDEBAR_WIDTH = '16rem'
 
 export const SIDEBAR_WIDTH_MOBILE = '18rem'
 
-export const SIDEBAR_WIDTH_ICON = '3rem'
+export { SIDEBAR_WIDTH_ICON }
 
 interface SidebarContextProps {
   state: 'expanded' | 'collapsed'

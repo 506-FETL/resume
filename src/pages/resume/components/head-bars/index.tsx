@@ -1,7 +1,7 @@
 import type { MouseEventHandler } from 'react'
 import { Link } from 'react-router-dom'
 import { CloudUpload, GitBranch, LayoutTemplate, Plus } from 'lucide-react'
-import { PageTitle } from '@/components/layout/page-layout'
+import { LibraryHeading } from '@/features/first-resume/library'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
 import useResumeListStore from '@/store/resume-library'
@@ -36,10 +36,7 @@ export default function HeadBars({
 
   return (
     <div>
-      <header className='flex flex-wrap items-center gap-x-1.5 gap-y-2 max-[360px]:gap-x-0.5 sm:gap-x-2'>
-        <PageTitle className='mr-auto max-[360px]:text-[22px]'>
-          我的简历
-        </PageTitle>
+      <LibraryHeading>
         {!authPending && (pending > 0 || running) && (
           <Button
             variant='ghost'
@@ -79,6 +76,7 @@ export default function HeadBars({
         )}
         {!emptyLibrary && (
           <Button
+            data-create-entry='choose'
             disabled={authPending}
             onClick={onCreate}
             className='max-[360px]:px-1.5 sm:px-4'
@@ -87,7 +85,7 @@ export default function HeadBars({
             创建简历
           </Button>
         )}
-      </header>
+      </LibraryHeading>
       <AnimatedContent animationKey={libraryCountsError ? 'error' : 'ready'}>
         {libraryCountsError && (
           <div

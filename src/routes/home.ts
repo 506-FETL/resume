@@ -1,4 +1,9 @@
 import { normalizePath, paths } from './policy'
+import { preloadComponent } from '@/lib/preload-component'
+
+export const workspaceHomePage = preloadComponent(
+  () => import('@/pages/index/components/workspace-page'),
+)
 
 let selected = false
 let leave: (() => void) | undefined

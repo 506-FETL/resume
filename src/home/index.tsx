@@ -1,7 +1,6 @@
 import type { CSSProperties } from 'react'
 import { ArrowUp, ArrowUpRight } from 'lucide-react'
 import { checker, examples, navigation, tools } from '@/guides/navigation'
-import { Button } from '@/components/ui/button'
 import { DURATION, EASE } from '@/lib/motion'
 import { WORKSPACE_PATH } from '@/lib/workspace-path'
 import ClosingDesk from './components/closing-desk'
@@ -28,11 +27,12 @@ const timing = {
 
 function WorkspaceLink({ compact = false }: { compact?: boolean }) {
   return (
-    <Button asChild className={compact ? 'home-nav-entry' : 'home-entry'}>
-      <a href={WORKSPACE_PATH}>
-        进入工作台 <ArrowUpRight aria-hidden size={19} />
-      </a>
-    </Button>
+    <a
+      className={compact ? 'home-nav-entry' : 'home-entry'}
+      href={WORKSPACE_PATH}
+    >
+      进入工作台 <ArrowUpRight aria-hidden size={19} />
+    </a>
   )
 }
 

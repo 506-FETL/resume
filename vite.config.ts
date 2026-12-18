@@ -119,7 +119,12 @@ export default defineConfig({
           }
 
           if (route.test(pathname)) req.url = app.destination + '.html' + search
-          if (guidePaths.has(pathname)) req.url = pathname + '.html' + search
+          if (
+            pathname === WORKSPACE_PATH ||
+            pathname === '/resume' ||
+            guidePaths.has(pathname)
+          )
+            req.url = pathname + '.html' + search
 
           next()
         })
@@ -201,9 +206,11 @@ export default defineConfig({
         '**/*.ts',
         '**/content/**',
       ],
-      // 两个薄入口只决定是否复用已加载的页面，实际页面仍按路由下载。
+      // 薄入口复用已加载的页面，实际页面仍按路由下载。
       importMode: (file) =>
-        /\/src\/pages\/(resume|experience)\/index\.tsx$/.test(file)
+        /\/src\/pages\/(index|resume|experience|changelog)\/index\.tsx$/.test(
+          file,
+        )
           ? 'sync'
           : 'async',
       extendRoute(route, parent) {

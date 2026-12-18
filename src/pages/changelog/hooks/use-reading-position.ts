@@ -28,5 +28,5 @@ export function useReadingPosition() {
     return () => viewport.removeEventListener('scroll', remember)
   }, [])
 
-  return pageRef
+  return { pageRef, restoring: !!positions.get(key) }
 }

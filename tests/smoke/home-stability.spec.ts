@@ -60,6 +60,8 @@ for (const [width, reduced] of [
 
     const still = page.locator('.cover-origin use').first()
     const drawing = page.locator('.story-drawing > svg')
+    const paper = drawing.locator('[data-camera="paper"]')
+    const captions = page.locator('.story-captions')
     const links = page.locator('header nav a')
 
     let initialNav: Awaited<ReturnType<typeof links.boundingBox>>
@@ -67,6 +69,22 @@ for (const [width, reduced] of [
     try {
       await page.goto('/', { waitUntil: 'commit' })
       await expect(page.locator('h1')).toBeVisible()
+      await expect(paper).toHaveCSS('display', 'none')
+      await expect(captions).toHaveCSS('display', 'none')
+
+      const workspace = page.locator('.home-nav-entry')
+
+      await expect(workspace).toHaveAttribute('href', '/workspace')
+
+      expect(
+        await workspace.evaluate((link) => {
+          const { left, top, width, height } = link.getBoundingClientRect()
+
+          return link.contains(
+            document.elementFromPoint(left + width / 2, top + height / 2),
+          )
+        }),
+      ).toBe(true)
 
       await page.evaluate(async () => {
         // WebKit 等脚本执行完才会完成 fonts.ready。这里只等封面实际使用的字形。
@@ -112,6 +130,9 @@ for (const [width, reduced] of [
     await page.waitForLoadState('networkidle')
     await expect(still).toBeHidden()
     await expect(drawing).toBeVisible()
+    await expect(drawing).not.toHaveAttribute('viewBox', '0 0 640 450')
+    await expect(paper).not.toHaveCSS('display', 'none')
+    await expect(captions).not.toHaveCSS('display', 'none')
 
     const front = page.locator('[data-cover-front]')
 
@@ -155,6 +176,31 @@ for (const [width, reduced] of [
     await expect(page).toHaveURL(/\/resume-examples$/)
   })
 }
+
+test('切换岗位后滚到历史版本，返回首页保留章节与岗位', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/', { waitUntil: 'networkidle' })
+
+  const frontend = page.getByRole('tab', { name: '前端开发' })
+  const guide = page.locator('#guide')
+
+  await frontend.click()
+  await expect(frontend).toHaveAttribute('aria-selected', 'true')
+
+  await page.locator('#history').evaluate((anchor) => {
+    anchor.scrollIntoView({ behavior: 'instant' })
+  })
+
+  await expect(guide).toHaveAttribute('data-step', 'history')
+  await page.goto('/resume-examples')
+  await page.goBack()
+  await expect(guide).toHaveAttribute('data-step', 'history')
+
+  await expect(page.locator('#guide > ol')).toHaveAttribute(
+    'aria-label',
+    /前端开发版/,
+  )
+})
 
 test('窄屏中文字体晚到时，检查入口和工作台保持同行', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 })

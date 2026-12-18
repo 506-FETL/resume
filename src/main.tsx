@@ -1,7 +1,8 @@
 import { startDiagnostics, record } from './lib/diagnostics'
 import { StrictMode } from 'react'
+import { FinishOpening } from '@/features/first-resume/finish-opening'
 import { preload } from 'react-dom'
-import { createRoot, hydrateRoot } from 'react-dom/client'
+import type { prepareFirstResume } from '@/routes/first-resume'
 import { authSession } from '@/components/auth-session/load'
 import { dashboardShell } from '@/components/layout/load-dashboard-shell'
 import { hasAuthCallback } from '@/lib/auth/recovery-callback'
@@ -10,6 +11,9 @@ import { describeRoute } from '@/routes/policy'
 import { selectWorkspaceVisit, preloadPage } from '@/routes/visit'
 
 startDiagnostics()
+
+// 渲染器下载时即可启动身份、数据和路由加载，避免所有页面等待 React DOM 解析。
+const renderer = import('react-dom/client')
 
 const container = document.getElementById('root')!
 const { pathname, search, hash } = window.location
@@ -54,14 +58,22 @@ const earlyWorkspaceApp = route.earlyWorkspace ? loadWorkspaceApp() : undefined
 if (route.startSession)
   selectWorkspaceVisit(route, window.history.state?.key ?? 'default')
 
-if (!isPublicHome && !route.isShareView) dashboardShell.load().catch(() => {})
+let opening: ReturnType<typeof prepareFirstResume>
 
-preloadPage(route)
+const preparation =
+  route.startSession &&
+  !search &&
+  !hash &&
+  document.getElementById('first-resume')
+    ? import('@/routes/first-resume').catch(() => undefined)
+    : undefined
 
 async function loadPage() {
   if (isPublicHome) {
     // 预渲染首页已带完整样式和字体提示。开发服务器的空壳才需自行加载。
     if (!container.hasChildNodes()) {
+      await Promise.all([renderer, import('./home/homepage.css')])
+
       for (const font of [
         new URL('./home/assets/sketch-cjk.woff2', import.meta.url),
         new URL('./home/assets/sketch-latin.woff2', import.meta.url),
@@ -72,8 +84,6 @@ async function loadPage() {
           crossOrigin: 'anonymous',
         })
       }
-
-      await import('./home/homepage.css')
     }
 
     const { default: PublicHomepage } = await import('./home')
@@ -81,25 +91,76 @@ async function loadPage() {
     return <PublicHomepage />
   }
 
+  const shell = !route.isShareView
+    ? dashboardShell.load().catch(() => {})
+    : undefined
+
+  const page = preloadPage(route)
+
+  // Vite 会跳过已存在的样式链接。预先插入的样式也要等到可用或失败后再接管。
+  const style = document.querySelector<HTMLLinkElement>('#opening-style')
+
+  if (style && !style.sheet) {
+    await new Promise<void>((resolve) => {
+      const done = () => resolve()
+
+      style.addEventListener('load', done, { once: true })
+      style.addEventListener('error', done, { once: true })
+    })
+  }
+
+  // 如果渲染器先到，给本地读取一个短窗口，超时后按常规路径显示骨架。
+  if (preparation) {
+    const shellDeadline = renderer.then(
+      () =>
+        new Promise<undefined>((resolve) =>
+          window.setTimeout(() => resolve(undefined), 120),
+        ),
+    )
+
+    const starter = await Promise.race([preparation, shellDeadline])
+
+    if (style?.sheet)
+      opening = starter?.prepareFirstResume(container, route.path)
+
+    if (opening) await Promise.race([opening.ready, shellDeadline])
+  }
+
   const { default: WorkspaceApp } = await (earlyWorkspaceApp ??
     loadWorkspaceApp())
 
+  if (opening?.visible) {
+    const [layout, content] = await Promise.all([shell, page])
+
+    if (!layout || !content) throw new Error('首屏资源加载失败')
+  }
+
+  style?.removeAttribute('id')
   document.title = 'GResume'
 
   return <WorkspaceApp />
 }
 
-loadPage().then(
-  (page) => {
+Promise.all([renderer, loadPage()]).then(
+  ([{ createRoot, hydrateRoot }, page]) => {
     const app = <StrictMode>{page}</StrictMode>
 
     if (isPublicHome && container.hasChildNodes()) {
       hydrateRoot(container, app)
     } else {
-      createRoot(container).render(app)
+      const root = createRoot(container)
+      const resume = opening?.takeOver()
+
+      root.render(
+        <>
+          {app}
+          {resume && <FinishOpening resume={resume} />}
+        </>,
+      )
     }
   },
   () => {
+    opening?.takeOver()
     record('startup', 'failed')
 
     if (isPublicHome && container.hasChildNodes()) {
@@ -108,8 +169,10 @@ loadPage().then(
       return
     }
 
-    createRoot(container).render(
-      <p role='alert'>页面未能加载，请刷新后重试。</p>,
-    )
+    const alert = document.createElement('p')
+
+    alert.setAttribute('role', 'alert')
+    alert.textContent = '页面未能加载，请刷新后重试。'
+    container.replaceChildren(alert)
   },
 )

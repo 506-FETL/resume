@@ -16,7 +16,8 @@ export default function ResumeFocusPreview({
   resumeId,
   updatedAt,
   templateBinding,
-}: ResumePreviewRequest) {
+  eager = false,
+}: ResumePreviewRequest & { eager?: boolean }) {
   const previewRef = useRef<HTMLDivElement>(null)
   const [entered, setEntered] = useState(false)
   const present = useIsPresent()
@@ -34,6 +35,9 @@ export default function ResumeFocusPreview({
   useEffect(() => {
     if (!present || !previewRef.current) return
 
+    // 放大框打开时纸张已在视口内，可直接复用卡片的预览。
+    if (eager) return acquire(request)
+
     let release: (() => void) | undefined
 
     const stop = inView(previewRef.current, () => {
@@ -50,7 +54,7 @@ export default function ResumeFocusPreview({
       stop()
       release?.()
     }
-  }, [acquire, present, request, key])
+  }, [acquire, eager, present, request, key])
 
   return (
     <div
@@ -59,7 +63,7 @@ export default function ResumeFocusPreview({
       data-resume-preview-state={entry?.status ?? 'idle'}
     >
       <div className='relative aspect-[210/297] w-full overflow-hidden rounded-sm bg-white shadow-md'>
-        {entered ? (
+        {eager || entered ? (
           <PreviewContent key={key} entry={entry} onRetry={() => retry(key)} />
         ) : (
           <PaperSkeleton label='正在加载简历预览' compact className='h-full' />
