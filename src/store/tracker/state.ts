@@ -11,7 +11,7 @@ import { createTrackerPersistence } from './workflow-save'
 import { createTrackerView } from './view'
 import { createTrackerCompanies } from './companies'
 import { createTrackerSubmissions } from './submissions'
-import { filterJobs } from '@/features/tracker/filtering'
+import { createTrackerSelection } from './selection'
 import type { TrackerStore } from './types'
 
 let pendingDrawerOpenFrame: number | null = null
@@ -32,13 +32,13 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
     ...createTrackerSubmissions(get, set),
     correctJobStatus: (...args) => get().changeJobStatus(...args),
     reopenQueue: [],
-    requestReopen: (jobId, target = 'interview') =>
+    requestReopen: (jobId, target = 'interview', placement) =>
       new Promise<void>((resolve) => {
         const job = get().jobs.find((row) => row.id === jobId)
 
         if (
           !job ||
-          job.status !== 'rejected' ||
+          (get().boardMoves.get(jobId)?.status ?? job.status) !== 'rejected' ||
           get().reopenQueue.some((request) => request.jobId === jobId)
         )
           return resolve()
@@ -46,7 +46,7 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
         set((state) => ({
           reopenQueue: [
             ...state.reopenQueue,
-            { jobId, target, eventId: crypto.randomUUID(), resolve },
+            { jobId, target, placement, eventId: crypto.randomUUID(), resolve },
           ],
         }))
       }),
@@ -82,11 +82,14 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
 
       current?.resolve()
     },
-    changeJobStatus: (id, target, fields = {}) => {
+    changeJobStatus: (id, target, fields = {}, placement) => {
       const job = get().jobs.find((row) => row.id === id)
 
+      if (placement?.source === target)
+        return persistence.changeJobStatus(id, target, fields, placement)
+
       if (
-        job?.status === 'rejected' &&
+        (placement?.source ?? job?.status) === 'rejected' &&
         ['applied', 'assessment', 'screen', 'written', 'interview'].includes(
           target,
         )
@@ -96,7 +99,11 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
           target === 'applied'
             ? 'interview'
             : (target as ReopenProcessInput['target']),
+          target === 'applied' ? undefined : placement,
         )
+      if (placement)
+        return persistence.changeJobStatus(id, target, fields, placement)
+
       if (target === 'applied' && !job?.has_submission)
         return get().requestSubmission(id)
 
@@ -138,6 +145,7 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
     drawerOpen: false,
     addDrawerOpen: false,
     referralSourceId: null,
+    addInitialStatus: 'saved',
 
     // 共享状态操作
     ...createTrackerView(set),
@@ -176,66 +184,7 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
       ),
     toggleRejectedCollapsed: () =>
       set((state) => ({ rejectedCollapsed: !state.rejectedCollapsed })),
-    enterSelectMode: () => set({ isSelectMode: true, selectedIds: new Set() }),
-    exitSelectMode: () => set({ isSelectMode: false, selectedIds: new Set() }),
-    toggleSelect: (id) => {
-      set((state) => {
-        const nextSelectedIds = new Set(state.selectedIds)
-
-        if (nextSelectedIds.has(id)) {
-          nextSelectedIds.delete(id)
-        } else {
-          nextSelectedIds.add(id)
-        }
-
-        return { selectedIds: nextSelectedIds }
-      })
-    },
-    selectAll: async () => {
-      const before = get()
-
-      if (!before.scopeComplete) await before.ensureAllJobs()
-
-      const state = get()
-
-      if (
-        !state.isSelectMode ||
-        !state.scopeComplete ||
-        before.accountScope !== state.accountScope ||
-        before.showArchived !== state.showArchived ||
-        before.filterStatus !== state.filterStatus ||
-        before.metricFilter !== state.metricFilter ||
-        before.searchKeyword !== state.searchKeyword ||
-        before.filterCompanyId !== state.filterCompanyId ||
-        before.focusedOnly !== state.focusedOnly
-      )
-        return
-
-      set((state) => {
-        const inRange = state.jobs.filter((job) => state.viewJobIds.has(job.id))
-
-        const selectableJobs = filterJobs(
-          state.filterCompanyId
-            ? inRange.filter(
-                (job) => job.tracker_company_id === state.filterCompanyId,
-              )
-            : inRange,
-          state.filterStatus,
-          state.searchKeyword,
-          state.showArchived,
-          state.metricFilter,
-          state.focusedOnly,
-        )
-
-        return {
-          selectedIds: selectableJobs.every((job) =>
-            state.selectedIds.has(job.id),
-          )
-            ? new Set()
-            : new Set(selectableJobs.map((job) => job.id)),
-        }
-      })
-    },
+    ...createTrackerSelection(get, set),
     openJobDrawer: (job) => {
       const current = get().jobs.find(
         (row) =>
@@ -279,9 +228,18 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
 
       set({ drawerOpen: false })
     },
-    openAddDrawer: (sourceJob) =>
-      set({ addDrawerOpen: true, referralSourceId: sourceJob?.id ?? null }),
-    closeAddDrawer: () => set({ addDrawerOpen: false, referralSourceId: null }),
+    openAddDrawer: (sourceJob, addInitialStatus = 'saved') =>
+      set({
+        addDrawerOpen: true,
+        addInitialStatus,
+        referralSourceId: sourceJob?.id ?? null,
+      }),
+    closeAddDrawer: () =>
+      set({
+        addDrawerOpen: false,
+        addInitialStatus: 'saved',
+        referralSourceId: null,
+      }),
     removeJobs: (ids) => {
       const idsSet = ids instanceof Set ? ids : new Set(ids)
 
@@ -382,6 +340,7 @@ subscribeTrackerAccountScope(() => {
     focusedOnly: false,
     groupByCompany: false,
     referralSourceId: null,
+    addInitialStatus: 'saved',
   })
 })
 

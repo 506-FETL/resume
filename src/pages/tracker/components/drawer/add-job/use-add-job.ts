@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react'
 import type { AddJobFormData } from './types'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import type { Drawer } from '@/components/ui/drawer'
@@ -22,15 +22,21 @@ import { buildJobPayload, validateAddJobForm } from './utils'
 export function useAddJob(inline = false) {
   const scope = getTrackerAccountScope()
 
-  const { addDrawerOpen, closeAddDrawer, prependJob, referralSourceId } =
-    useTrackerStore(
-      useShallow((state) => ({
-        addDrawerOpen: state.addDrawerOpen,
-        closeAddDrawer: state.closeAddDrawer,
-        prependJob: state.prependJob,
-        referralSourceId: state.referralSourceId,
-      })),
-    )
+  const {
+    addDrawerOpen,
+    closeAddDrawer,
+    prependJob,
+    referralSourceId,
+    addInitialStatus,
+  } = useTrackerStore(
+    useShallow((state) => ({
+      addDrawerOpen: state.addDrawerOpen,
+      closeAddDrawer: state.closeAddDrawer,
+      prependJob: state.prependJob,
+      referralSourceId: state.referralSourceId,
+      addInitialStatus: state.addInitialStatus,
+    })),
+  )
 
   const isMobile = useIsMobile()
   const [formData, setFormData] = useState<AddJobFormData>(INITIAL_FORM_DATA)
@@ -44,22 +50,27 @@ export function useAddJob(inline = false) {
   const fieldVersionsRef = useRef<Record<string, number>>({})
   const createButtonRef = useRef<HTMLButtonElement>(null)
 
-  useEffect(() => {
-    if (!addDrawerOpen || !referralSourceId) return
+  // 延迟加载的表单会常驻，每次从列头进入都在首帧前重置，退出时保留原值。
+  useLayoutEffect(() => {
+    if (inline || !addDrawerOpen) return
 
-    const source = useTrackerStore
-      .getState()
-      .jobs.find((job) => job.id === referralSourceId)
+    const source =
+      referralSourceId &&
+      useTrackerStore.getState().jobs.find((job) => job.id === referralSourceId)
 
-    if (source)
-      setFormData({
-        ...INITIAL_FORM_DATA,
+    setExtractError(null)
+
+    setFormData({
+      ...INITIAL_FORM_DATA,
+      status: addInitialStatus,
+      ...(source && {
         company: source.company,
         companyConfirmed: true,
         tracker_company_id: source.tracker_company_id,
         referred_from_job_id: source.id,
-      })
-  }, [addDrawerOpen, referralSourceId])
+      }),
+    })
+  }, [inline, addDrawerOpen, referralSourceId, addInitialStatus])
 
   useEffect(() => {
     if (!inline && !addDrawerOpen) {
@@ -163,10 +174,6 @@ export function useAddJob(inline = false) {
     }))
   }
 
-  const resetForm = () => {
-    setFormData(INITIAL_FORM_DATA)
-  }
-
   const submitJob = async () => {
     setSubmitting(true)
 
@@ -184,7 +191,8 @@ export function useAddJob(inline = false) {
       prependJob(newJob, scope)
       closeAddDrawer()
       toast.success('已添加职位')
-      resetForm()
+
+      if (inline) setFormData(INITIAL_FORM_DATA)
 
       if (formData.status === 'applied') {
         useTrackerStore.getState().openJobDrawer(newJob)
@@ -255,11 +263,6 @@ export function useAddJob(inline = false) {
     await submitJob()
   }
 
-  const handleCancel = () => {
-    resetForm()
-    closeAddDrawer()
-  }
-
   const handleOpenChange = (
     open: boolean,
     details?: Parameters<
@@ -281,7 +284,7 @@ export function useAddJob(inline = false) {
 
       return
     }
-    if (!open) handleCancel()
+    if (!open) closeAddDrawer()
   }
 
   return {
@@ -303,7 +306,7 @@ export function useAddJob(inline = false) {
     handleCompanyChange,
     submitJob,
     handleSubmit,
-    handleCancel,
+    handleCancel: closeAddDrawer,
     handleOpenChange,
   }
 }

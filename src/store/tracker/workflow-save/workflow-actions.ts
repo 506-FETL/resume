@@ -1,6 +1,11 @@
+import type {
+  BoardPlacement,
+  PendingBoardMove,
+} from '@/features/tracker/board-order'
 import type { PersistenceRuntime } from './runtime'
 import type { WorkflowDrafts } from './workflow-drafts'
 import type { FieldWrites } from './field-writes'
+import type { RecordBoardSubmission } from './submission-actions'
 import type { JobFieldsPatch, JobPatchFactory } from './types'
 import type {
   ApplicationStatus,
@@ -18,6 +23,7 @@ export function createWorkflowActions(
   core: PersistenceRuntime,
   drafts: WorkflowDrafts,
   writes: FieldWrites,
+  recordBoardSubmission: RecordBoardSubmission,
 ) {
   const { find, runtimeFor, runtimes, isLive, merge, enqueue, requestFlush } =
     core
@@ -26,6 +32,7 @@ export function createWorkflowActions(
   const { writePatch } = writes
 
   return {
+    boardMoves: new Map<string, PendingBoardMove>(),
     saveJobFields: (id: string, patch: JobFieldsPatch | JobPatchFactory) =>
       enqueue(id, (runtime) => {
         const changes = typeof patch === 'function' ? patch(find(id)!) : patch
@@ -56,8 +63,11 @@ export function createWorkflowActions(
       id: string,
       target: ApplicationStatus,
       fields: JobFieldsPatch = {},
-    ) =>
-      enqueue(id, async (runtime) => {
+      placement?: BoardPlacement,
+    ) => {
+      const neighbors = placement && writes.pendingNeighbors(id, placement)
+
+      const task = enqueue(id, async (runtime) => {
         if (
           'status' in fields ||
           'stage_details' in fields ||
@@ -66,12 +76,33 @@ export function createWorkflowActions(
         )
           throw new Error('附加字段不能覆盖流程状态、内容或活动')
 
+        if (placement?.source === target) {
+          await writePatch(id, runtime, {}, placement, neighbors)
+
+          return
+        }
+
+        // 首次投递由投递事务推进并返回最新流程，无需预读整份流程。
+        const firstApplication =
+          placement?.source === 'saved' &&
+          target === 'applied' &&
+          !find(id)?.has_submission
+
+        if (placement && !firstApplication) await core.get().ensureJobLoaded(id)
+
         // 在同一串行任务内刷新，不能 enqueue 后再 await 自己后面的队列。
         requestFlush(runtime)
         await persistDirty(id, runtime)
         runtime.flushVersions = {}
 
         if (!isLive(id, runtime)) throw new Error('该职位已删除或不可用')
+
+        if (placement && target === 'applied' && !find(id)!.has_submission) {
+          await recordBoardSubmission(id, runtime, placement, neighbors ?? [])
+
+          // 后续阶段补记投递不会改变阶段，仍需按原落点回退。
+          if (placement.source === 'saved') return
+        }
 
         const job = find(id)!
 
@@ -81,15 +112,25 @@ export function createWorkflowActions(
           return
         }
 
-        const transitioned = transitionJobWorkflow(job, target)
+        const transitioned = transitionJobWorkflow(
+          job,
+          target,
+          target === 'applied' ? '' : undefined,
+        )
 
-        await writePatch(id, runtime, {
-          ...fields,
-          status: transitioned.status,
-          stage_details: transitioned.stage_details,
-          interview_sub_stages: transitioned.interview_sub_stages,
-          activities: appendStatusChangeActivity(job, target),
-        })
+        await writePatch(
+          id,
+          runtime,
+          {
+            ...fields,
+            status: transitioned.status,
+            stage_details: transitioned.stage_details,
+            interview_sub_stages: transitioned.interview_sub_stages,
+            activities: appendStatusChangeActivity(job, target),
+          },
+          placement,
+          neighbors,
+        )
 
         // 请求期间可能继续编辑内容；以成功状态规范化最新草稿。
         if (isLive(id, runtime)) {
@@ -102,7 +143,29 @@ export function createWorkflowActions(
 
           await persistDirty(id, runtime)
         }
-      }),
+      })
+
+      if (!placement) return task
+
+      core.set((state) => ({
+        boardMoves: new Map(state.boardMoves).set(id, {
+          status: target,
+          placement,
+          task,
+        }),
+      }))
+
+      return task.finally(() => {
+        const { boardMoves } = core.get()
+
+        if (boardMoves.get(id)?.task !== task) return
+
+        const next = new Map(boardMoves)
+
+        next.delete(id)
+        core.set({ boardMoves: next })
+      })
+    },
     editStageContent: (
       id: string,
       stage: ApplicationStatus,

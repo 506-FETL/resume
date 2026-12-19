@@ -31,6 +31,7 @@ export function useCrossListItem({
     (): CrossListDragItemProps => ({
       'data-motion-drag-item': id,
       'data-motion-drag-container-id': containerId,
+      'data-motion-drag-index': index,
       role: 'listitem',
       tabIndex: 0,
       'aria-roledescription': '可拖动项目',

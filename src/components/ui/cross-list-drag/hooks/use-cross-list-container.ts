@@ -1,7 +1,7 @@
 import type { DragAxis } from '@/lib/motion-drag'
 import type { RefObject, RefCallback } from 'react'
-import { useRef, useMemo, useCallback, useEffect } from 'react'
-import { useCrossListDragContext } from '../context'
+import { use, useRef, useMemo, useCallback, useEffect } from 'react'
+import { DropDestinationContext, useCrossListDragContext } from '../context'
 
 export function useCrossListContainer({
   id,
@@ -22,8 +22,8 @@ export function useCrossListContainer({
   activeSourceId: string | null
   activeSourceIndex: number | null
 } {
-  const context = useCrossListDragContext()
-  const { active, registerContainer, destination } = context
+  const { active, registerContainer } = useCrossListDragContext()
+  const destination = use(DropDestinationContext)
   const unregisterRef = useRef<(() => void) | null>(null)
   const elementRef = useRef<HTMLElement | null>(null)
   const itemIdsKey = itemIds.join('\u0000')

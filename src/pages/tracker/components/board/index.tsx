@@ -1,28 +1,46 @@
 import { useTrackerOverview } from '../../hooks/use-tracker-overview'
-import type { RefCallback } from 'react'
 import type {
   ApplicationStatus,
   JobApplication,
 } from '@/features/tracker/types'
-import type { CrossListDropResult } from '@/components/ui/cross-list-drag'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import {
+  compareBoardJobs,
+  projectBoardJob,
+} from '@/features/tracker/board-order'
+import { useBoardMoves } from './use-board-moves'
+import { ColumnHeader } from './column-header'
+import { ChevronRight } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { toast } from 'sonner'
+import { shallow } from 'zustand/shallow'
 import { useShallow } from 'zustand/react/shallow'
-import { StageMark } from '../stage-mark'
 import { Button } from '@/components/ui/button'
 import { CrossListDragProvider } from '@/components/ui/cross-list-drag'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { BOARD_COLUMNS } from '../../const'
-import { isTrackerAccountScopeError } from '@/features/tracker/account-scope'
-import useTrackerStore, { getTrackerConflictAction } from '../../store'
-import { getTrackerErrorMessage, resolveTrackerMetricStatus } from '../../utils'
+import useTrackerStore from '../../store'
+import { resolveTrackerMetricStatus } from '../../utils'
+import { BoardCardActions } from './card-actions'
 import { BoardColumnDropArea } from './column-drop-area'
 import { JobOverlay } from './job-overlay'
 import { MoveConfirmation } from './move-confirmation'
+
+const BoardLane = memo(
+  BoardColumnDropArea,
+  (prev, next) =>
+    prev.status === next.status &&
+    prev.reduceMotion === next.reduceMotion &&
+    prev.highlighted === next.highlighted &&
+    shallow(prev.jobs, next.jobs),
+)
+
+function renderOverlay(jobId: string, settling: boolean) {
+  const job = useTrackerStore.getState().jobs.find((item) => item.id === jobId)
+
+  return job ? <JobOverlay job={job} settling={settling} /> : null
+}
 
 function BoardView({
   jobs,
@@ -33,15 +51,21 @@ function BoardView({
 }) {
   const {
     filterStatus,
+    search,
+    company,
+    focused,
+    archived,
     boardTarget,
-    changeJobStatus,
     rejectedCollapsed,
     toggleRejectedCollapsed,
   } = useTrackerStore(
     useShallow((state) => ({
       filterStatus: state.filterStatus,
+      search: state.searchKeyword,
+      company: state.filterCompanyId,
+      focused: state.focusedOnly,
+      archived: state.showArchived,
       boardTarget: state.boardTarget,
-      changeJobStatus: state.changeJobStatus,
       rejectedCollapsed: state.rejectedCollapsed,
       toggleRejectedCollapsed: state.toggleRejectedCollapsed,
     })),
@@ -70,46 +94,62 @@ function BoardView({
     new Map(),
   )
 
-  const pendingMoveJobIdRef = useRef<string | null>(null)
-  const restoreColumnFocusRef = useRef(false)
+  const [folded, setFolded] = useState<Set<ApplicationStatus>>(() => new Set())
+  const focusAfterToggleRef = useRef<ApplicationStatus | null>(null)
 
-  const setColumnToggleRef = useCallback(
-    (element: HTMLButtonElement | null) => {
-      if (!element || !restoreColumnFocusRef.current) return
+  const setColumnToggleRef =
+    (status: ApplicationStatus) => (element: HTMLButtonElement | null) => {
+      if (!element || focusAfterToggleRef.current !== status) return
 
-      restoreColumnFocusRef.current = false
+      focusAfterToggleRef.current = null
       element.focus({ preventScroll: true })
-    },
-    [],
-  )
 
-  const handleToggleRejected = () => {
-    restoreColumnFocusRef.current = true
-    toggleRejectedCollapsed()
+      if (element.closest('[data-stage-column]')) {
+        requestAnimationFrame(() =>
+          scrollToColumn(status, status === 'rejected'),
+        )
+      } else
+        element.scrollIntoView({
+          block: 'nearest',
+          inline: 'nearest',
+          behavior: 'instant',
+        })
+    }
 
-    if (rejectedCollapsed)
-      requestAnimationFrame(() => scrollToColumn('rejected'))
+  function toggleColumn(status: ApplicationStatus) {
+    focusAfterToggleRef.current = status
+
+    if (status === 'rejected') toggleRejectedCollapsed()
+    else
+      setFolded((previous) => {
+        const next = new Set(previous)
+
+        if (next.has(status)) next.delete(status)
+        else next.add(status)
+
+        return next
+      })
   }
 
-  const focusCancel = useCallback<RefCallback<HTMLButtonElement>>((element) => {
-    // ref 在隐藏背景的副作用前挂载，确保焦点先进入确认框。
-    element?.focus({ preventScroll: true })
-  }, [])
-
-  const [pendingMove, setPendingMove] = useState<{
-    jobId: string
-    newStatus: ApplicationStatus
-  } | null>(null)
+  const boardMoves = useTrackerStore((state) => state.boardMoves)
 
   const groupedJobs = useMemo(() => {
     const groups = Object.fromEntries(
       BOARD_COLUMNS.map((column) => [column.status, [] as JobApplication[]]),
     ) as Record<ApplicationStatus, JobApplication[]>
 
-    for (const job of jobs) groups[job.status].push(job)
+    for (const row of jobs) {
+      const job = projectBoardJob(row, boardMoves)
+
+      groups[job.status].push(job)
+    }
+
+    for (const column of Object.values(groups)) column.sort(compareBoardJobs)
 
     return groups
-  }, [jobs])
+  }, [jobs, boardMoves])
+
+  const { move, handleDrop, confirmation } = useBoardMoves(groupedJobs)
 
   const metricStatus = useMemo(
     () =>
@@ -152,18 +192,39 @@ function BoardView({
     [reduceMotion],
   )
 
-  useEffect(() => {
-    if (target === 'rejected' && useTrackerStore.getState().rejectedCollapsed)
-      useTrackerStore.getState().toggleRejectedCollapsed()
-  }, [target])
+  // 保存会更新摘要和统计，不能把手动翻过的看板拉回上次快捷定位的位置。
+  const locationRequest = useMemo(
+    () => ({ filterStatus, search, company, focused, archived, boardTarget }),
+    [filterStatus, search, company, focused, archived, boardTarget],
+  )
+
+  const positionedRef = useRef<typeof locationRequest | null>(null)
 
   useEffect(() => {
-    if (!target) return
+    if (positionedRef.current === locationRequest) return
+    if (target === 'rejected' && useTrackerStore.getState().rejectedCollapsed)
+      useTrackerStore.getState().toggleRejectedCollapsed()
+    if (target && highlightedStatus)
+      setFolded((previous) => {
+        if (!previous.has(target)) return previous
+
+        const next = new Set(previous)
+
+        next.delete(target)
+
+        return next
+      })
+  }, [target, highlightedStatus, boardTarget, locationRequest])
+
+  useEffect(() => {
+    if (!target || positionedRef.current === locationRequest) return
 
     const frame = requestAnimationFrame(() => {
       const board = scrollContainerRef.current
 
       if (!board) return
+
+      positionedRef.current = locationRequest
 
       // 手动浏览时保留当前位置，筛选后整屏空列才定位到第一条结果。
       if (!highlightedStatus) {
@@ -182,54 +243,21 @@ function BoardView({
     })
 
     return () => cancelAnimationFrame(frame)
-  }, [target, highlightedStatus, boardTarget, groupedJobs, scrollToColumn])
-
-  const commitMove = (jobId: string, newStatus: ApplicationStatus) => {
-    const save = changeJobStatus(jobId, newStatus).catch((error) => {
-      if (!isTrackerAccountScopeError(error))
-        toast.error('更新状态失败', {
-          description: getTrackerErrorMessage(error),
-          action: getTrackerConflictAction(error),
-        })
-    })
-
-    const { submissionQueue, reopenQueue } = useTrackerStore.getState()
-
-    // 需要用户补充投递或恢复流程时，预览先回源，不停留在弹窗上方。
-    if (
-      submissionQueue.some((request) => request.jobId === jobId) ||
-      reopenQueue.some((request) => request.jobId === jobId)
-    )
-      return
-
-    return save
-  }
-
-  const handleDrop = ({ itemId, destinationId }: CrossListDropResult) => {
-    const newStatus = destinationId as ApplicationStatus
-
-    const currentJob = useTrackerStore
-      .getState()
-      .jobs.find((job) => job.id === itemId)
-
-    if (!currentJob || currentJob.status === newStatus) return
-
-    if (newStatus === 'offer' || newStatus === 'rejected') {
-      pendingMoveJobIdRef.current = itemId
-      setPendingMove({ jobId: itemId, newStatus })
-
-      return
-    }
-
-    return commitMove(itemId, newStatus)
-  }
+  }, [
+    target,
+    highlightedStatus,
+    boardTarget,
+    groupedJobs,
+    scrollToColumn,
+    locationRequest,
+  ])
 
   const scrollAreas = [
     {
       ref: scrollContainerRef,
       axis: 'x' as const,
-      threshold: 120,
-      maxStep: 24,
+      threshold: 48,
+      maxStep: 16,
     },
   ]
 
@@ -240,123 +268,119 @@ function BoardView({
         ? '—'
         : (visibleStageCounts[status] ?? 0)
 
-  const columns = rejectedCollapsed ? BOARD_COLUMNS.slice(0, -1) : BOARD_COLUMNS
+  const isFolded = (status: ApplicationStatus) =>
+    status === 'rejected' ? rejectedCollapsed : folded.has(status)
+
+  const columns = BOARD_COLUMNS.filter(({ status }) => !isFolded(status))
+  const collapsed = BOARD_COLUMNS.filter(({ status }) => isFolded(status))
 
   return (
     <>
-      <CrossListDragProvider
-        onDrop={handleDrop}
-        scrollAreas={scrollAreas}
-        renderOverlay={(jobId, settling) => {
-          const job = useTrackerStore
-            .getState()
-            .jobs.find((item) => item.id === jobId)
-
-          return job ? <JobOverlay job={job} settling={settling} /> : null
-        }}
-      >
-        <div className='flex min-h-0 min-w-0 flex-1 gap-3'>
-          <motion.div
-            layoutScroll
-            ref={setBoard}
-            role='region'
-            aria-label='职位看板'
-            tabIndex={0}
-            className='@container/board scrollbar-thin-subtle relative flex min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden overscroll-x-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
-          >
-            <div className='flex w-full min-w-0 flex-none items-stretch gap-3 pb-1'>
-              {columns.map(({ status, label }) => {
-                const highlighted = highlightedStatus === status
-
-                return (
-                  <motion.div
-                    key={status}
-                    data-stage-column={status}
-                    aria-current={highlighted || undefined}
-                    initial={
-                      status === 'rejected' && !reduceMotion
-                        ? { opacity: 0 }
-                        : false
-                    }
-                    animate={{ opacity: 1 }}
-                    transition={{
-                      duration: reduceMotion ? 0 : DURATION.fast,
-                      ease: EASE.out,
-                    }}
-                    ref={(element) => {
-                      if (element)
-                        columnElementsRef.current.set(status, element)
-                      else columnElementsRef.current.delete(status)
-                    }}
-                    className={cn(
-                      'flex min-h-0 w-full min-w-0 shrink-0 flex-col rounded-xl bg-muted/65 transition-colors @min-[436px]/board:w-[calc((100%-12px)/2)] @min-[792px]/board:w-[calc((100%-24px)/3)] @min-[1060px]/board:w-[calc((100%-36px)/4)]',
-                      highlighted &&
-                        'bg-muted ring-1 ring-inset ring-foreground/20',
-                    )}
-                    style={{
-                      transitionDuration: reduceMotion
-                        ? '0s'
-                        : DURATION.fast + 's',
-                    }}
-                  >
-                    <div className='flex h-12 shrink-0 items-center gap-2 px-4 text-sm'>
-                      <StageMark status={status} />
-                      <h3 className='font-semibold'>{label}</h3>
-                      <span className='text-[13px] text-muted-foreground tabular-nums'>
-                        {counts(status)}
-                      </span>
-                      {status === 'rejected' && (
-                        <Button
-                          ref={setColumnToggleRef}
-                          variant='ghost'
-                          size='icon-sm'
-                          aria-label='收起已结束'
-                          aria-expanded
-                          onClick={handleToggleRejected}
-                          className='ml-auto -mr-2'
-                        >
-                          <ChevronDown className='size-4' />
-                        </Button>
-                      )}
-                    </div>
-                    <BoardColumnDropArea
-                      status={status}
-                      jobs={groupedJobs[status]}
-                      highlighted={highlighted}
-                      reduceMotion={reduceMotion}
-                    />
-                  </motion.div>
-                )
-              })}
-            </div>
-          </motion.div>
-          {rejectedCollapsed && (
-            <Button
-              ref={setColumnToggleRef}
-              type='button'
-              variant='ghost'
-              aria-expanded={false}
-              aria-label={'展开已结束，' + counts('rejected') + ' 个职位'}
-              onClick={handleToggleRejected}
-              className='flex h-auto w-11 shrink-0 flex-col justify-start gap-3 rounded-xl bg-muted/65 px-0 py-4 text-muted-foreground hover:bg-muted'
+      <BoardCardActions columns={groupedJobs} onMove={move}>
+        <CrossListDragProvider
+          onDrop={handleDrop}
+          scrollAreas={scrollAreas}
+          renderOverlay={renderOverlay}
+        >
+          <div className='flex min-h-0 min-w-0 flex-1 gap-3'>
+            <motion.div
+              layoutScroll
+              ref={setBoard}
+              role='region'
+              aria-label='职位看板'
+              tabIndex={0}
+              className='@container/board scrollbar-thin-subtle relative flex min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden overscroll-x-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
             >
-              <ChevronRight className='size-4 rotate-180' />
-              <span className='[writing-mode:vertical-rl] text-sm font-medium tracking-wider'>
-                已结束
-              </span>
-              <span className='text-xs tabular-nums'>{counts('rejected')}</span>
-            </Button>
-          )}
-        </div>
-      </CrossListDragProvider>
+              <div className='flex w-full min-w-0 flex-none items-stretch gap-3 pb-1'>
+                {columns.map(({ status }) => {
+                  const highlighted = highlightedStatus === status
+
+                  return (
+                    <motion.div
+                      key={status}
+                      data-stage-column={status}
+                      aria-current={highlighted || undefined}
+                      initial={
+                        status === 'rejected' && !reduceMotion
+                          ? { opacity: 0 }
+                          : false
+                      }
+                      animate={{ opacity: 1 }}
+                      transition={{
+                        duration: reduceMotion ? 0 : DURATION.fast,
+                        ease: EASE.out,
+                      }}
+                      ref={(element) => {
+                        if (element)
+                          columnElementsRef.current.set(status, element)
+                        else columnElementsRef.current.delete(status)
+                      }}
+                      className={cn(
+                        'flex min-h-0 w-full min-w-0 shrink-0 flex-col rounded-xl bg-muted/65 transition-colors @min-[436px]/board:w-[calc((100%-12px)/2)] @min-[792px]/board:w-[calc((100%-24px)/3)] @min-[1060px]/board:w-[calc((100%-36px)/4)]',
+                        highlighted &&
+                          'bg-muted ring-1 ring-inset ring-foreground/20',
+                      )}
+                      style={{
+                        transitionDuration: reduceMotion
+                          ? '0s'
+                          : DURATION.fast + 's',
+                      }}
+                    >
+                      <ColumnHeader
+                        status={status}
+                        count={counts(status)}
+                        onCollapse={() => toggleColumn(status)}
+                        collapseRef={setColumnToggleRef(status)}
+                      />
+                      <BoardLane
+                        status={status}
+                        jobs={groupedJobs[status]}
+                        highlighted={highlighted}
+                        reduceMotion={reduceMotion}
+                      />
+                    </motion.div>
+                  )
+                })}
+              </div>
+            </motion.div>
+            {collapsed.length > 0 && (
+              <div
+                className={cn(
+                  'flex shrink-0 gap-3 overflow-x-auto [scrollbar-width:thin]',
+                  columns.length > 0 && 'max-w-[40%]',
+                )}
+              >
+                {collapsed.map(({ status, label }) => (
+                  <Button
+                    key={status}
+                    ref={setColumnToggleRef(status)}
+                    type='button'
+                    variant='ghost'
+                    aria-expanded={false}
+                    aria-label={
+                      '展开' + label + '，' + counts(status) + ' 个职位'
+                    }
+                    onClick={() => toggleColumn(status)}
+                    className='flex h-auto w-11 shrink-0 flex-col justify-start gap-3 rounded-xl bg-muted/65 px-0 py-4 text-muted-foreground hover:bg-muted'
+                  >
+                    <ChevronRight className='size-4 rotate-180' />
+                    <span className='[writing-mode:vertical-rl] text-sm font-medium tracking-wider'>
+                      {label}
+                    </span>
+                    <span className='text-xs tabular-nums'>
+                      {counts(status)}
+                    </span>
+                  </Button>
+                ))}
+              </div>
+            )}
+          </div>
+        </CrossListDragProvider>
+      </BoardCardActions>
 
       <MoveConfirmation
-        pendingMove={pendingMove}
-        setPendingMove={setPendingMove}
+        {...confirmation}
         scrollContainerRef={scrollContainerRef}
-        pendingMoveJobIdRef={pendingMoveJobIdRef}
-        focusCancel={focusCancel}
-        commitMove={commitMove}
       />
     </>
   )

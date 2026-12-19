@@ -1,14 +1,7 @@
 import type { RefObject, ReactNode } from 'react'
-import {
-  useRef,
-  useState,
-  useCallback,
-  useLayoutEffect,
-  useEffect,
-} from 'react'
+import { useRef, useState, useCallback, useLayoutEffect } from 'react'
 import type {
   ContainerRegistration,
-  DragSession,
   ActiveDrag,
   PreviewSettlement,
 } from '../types'
@@ -17,23 +10,21 @@ import { DURATION, EASE } from '@/lib/motion'
 
 export function useDragPreview({
   containersRef,
-  sessionRef,
   overlayX,
   overlayY,
   active,
   children,
   reduceMotion,
+  endProjection,
 }: {
   containersRef: RefObject<Map<string, ContainerRegistration>>
-  sessionRef: RefObject<DragSession | null>
   overlayX: MotionValue<number>
   overlayY: MotionValue<number>
   active: ActiveDrag | null
   children: ReactNode
   reduceMotion: boolean
+  endProjection: () => void
 }) {
-  const reduceMotionRef = useRef(reduceMotion)
-
   const previewElementRef = useRef<HTMLDivElement | null>(null)
 
   const previewAnimationRef = useRef<Animation | null>(null)
@@ -42,26 +33,20 @@ export function useDragPreview({
 
   const [preview, setPreview] = useState<ActiveDrag | null>(null)
 
-  // 偏好变化不重绑全局监听，避免清理监听时中断仍在跟手的拖拽。
-  reduceMotionRef.current = reduceMotion
-
   const clearPreview = useCallback(() => {
+    if (settlementRef.current?.pendingDrop) endProjection()
+
     settlementRef.current = null
     previewAnimationRef.current?.cancel()
     previewAnimationRef.current = null
     setPreview(null)
-  }, [])
+  }, [endProjection])
 
-  const settlePreview = useCallback(() => {
+  useLayoutEffect(() => {
     const settlement = settlementRef.current
     const element = previewElementRef.current
 
     if (!settlement) return
-    if (!element || reduceMotionRef.current) {
-      clearPreview()
-
-      return
-    }
 
     const { session } = settlement
 
@@ -73,12 +58,44 @@ export function useDragPreview({
       )
       .find((item) => item !== null)
 
-    // 保存队列尚未更新卡片时，保留松手位置，等真实布局就绪再落位。
-    if (
-      settlement.pendingDrop &&
-      target?.dataset.motionDragContainerId === session.sourceId
-    )
+    if (settlement.pendingDrop) {
+      // 同列重排时容器不会改变，需对比真实的位置。先撤掉占位，再测量终点。
+      if (
+        target?.dataset.motionDragContainerId === session.sourceId &&
+        Number(target.dataset.motionDragIndex) === session.sourceIndex
+      )
+        return
+
+      settlement.pendingDrop = false
+      endProjection()
+
       return
+    }
+
+    if (session.kind === 'keyboard') {
+      if (
+        document.activeElement === document.body ||
+        document.activeElement === session.itemElement
+      ) {
+        target?.focus({ preventScroll: true })
+
+        target?.scrollIntoView({
+          block: 'nearest',
+          inline: 'nearest',
+          behavior: 'instant',
+        })
+      }
+
+      clearPreview()
+
+      return
+    }
+
+    if (!element || reduceMotion) {
+      clearPreview()
+
+      return
+    }
 
     const targetRect = target?.getBoundingClientRect()
 
@@ -114,15 +131,16 @@ export function useDragPreview({
       element.style.opacity = targetRect ? '1' : '0'
       clearPreview()
     }
-  }, [clearPreview, overlayX, overlayY])
-
-  useLayoutEffect(() => {
-    settlePreview()
-  }, [active, children, preview, settlePreview])
-
-  useEffect(() => {
-    if (reduceMotion && !sessionRef.current?.active) clearPreview()
-  }, [clearPreview, reduceMotion])
+  }, [
+    active,
+    children,
+    preview,
+    clearPreview,
+    overlayX,
+    overlayY,
+    reduceMotion,
+    endProjection,
+  ])
 
   return {
     preview,
@@ -131,6 +149,5 @@ export function useDragPreview({
     previewAnimationRef,
     settlementRef,
     clearPreview,
-    settlePreview,
   }
 }

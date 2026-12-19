@@ -16,7 +16,7 @@ import { useDragPreview } from '../hooks/use-drag-preview'
 import { useDragStart } from '../hooks/use-drag-start'
 import { useKeyboardDrag } from '../hooks/use-keyboard-drag'
 import { useDragWindowEvents } from '../hooks/use-drag-window-events'
-import { CrossListDragContext } from '../context'
+import { CrossListDragContext, DropDestinationContext } from '../context'
 import { createPortal } from 'react-dom'
 
 export function CrossListDragProvider({
@@ -92,6 +92,11 @@ export function CrossListDragProvider({
     overlayY,
   })
 
+  const endProjection = useCallback(() => {
+    setActive(null)
+    setDestination(null)
+  }, [])
+
   const {
     preview,
     setPreview,
@@ -99,21 +104,21 @@ export function CrossListDragProvider({
     previewAnimationRef,
     settlementRef,
     clearPreview,
-    settlePreview,
   } = useDragPreview({
     containersRef,
-    sessionRef,
     overlayX,
     overlayY,
     active,
     children,
     reduceMotion,
+    endProjection,
   })
 
   const clearSession = useCallback(
     (updateState = true, pendingDrop?: void | Promise<void>) => {
       const session = sessionRef.current
 
+      if (updateState && !session) return
       if (session?.touchTimer != null) window.clearTimeout(session.touchTimer)
       if (
         session?.kind === 'pointer' &&
@@ -134,7 +139,7 @@ export function CrossListDragProvider({
       restoreBodyStyles()
 
       if (updateState) {
-        if (session?.active && session.kind !== 'keyboard') {
+        if (session?.active) {
           const settlement: PreviewSettlement = {
             session,
             pendingDrop: Boolean(pendingDrop),
@@ -145,25 +150,33 @@ export function CrossListDragProvider({
 
           if (pendingDrop) {
             const finishDrop = () => {
-              if (settlementRef.current !== settlement) return
+              if (
+                settlementRef.current !== settlement ||
+                !settlement.pendingDrop
+              )
+                return
 
               settlement.pendingDrop = false
-              settlePreview()
+              endProjection()
             }
 
             pendingDrop.then(finishDrop, finishDrop)
+
+            // 保存可能在等前一次写入；在乐观更新真正落入布局前保留让位。
+            setDestination(session.destination)
+
+            return
           }
         }
 
-        setActive(null)
-        setDestination(null)
+        endProjection()
       } else {
         settlementRef.current = null
         previewAnimationRef.current?.cancel()
         previewAnimationRef.current = null
       }
     },
-    [cancelFrame, restoreBodyStyles, settlePreview],
+    [cancelFrame, restoreBodyStyles, endProjection],
   )
 
   const activateSession = useCallback(() => {
@@ -203,6 +216,13 @@ export function CrossListDragProvider({
 
     setActive(nextActive)
     setPreview(nextActive)
+
+    session.destination = {
+      containerId: session.sourceId,
+      index: session.sourceIndex,
+    }
+
+    setDestination(session.destination)
     updateDrag(session.startPoint)
   }, [clearPreview, overlayX, overlayY, updateDrag])
 
@@ -289,7 +309,7 @@ export function CrossListDragProvider({
     () => ({
       active,
       preview,
-      destination,
+      renderOverlay,
       registerContainer,
       beginPointerDrag,
       beginTouchDrag,
@@ -301,41 +321,47 @@ export function CrossListDragProvider({
       preview,
       beginPointerDrag,
       beginTouchDrag,
-      destination,
       handleKeyboardDrag,
       registerContainer,
+      renderOverlay,
       suppressClick,
     ],
   )
 
   return (
     <CrossListDragContext value={context}>
-      {children}
-      <div aria-atomic='true' aria-live='polite' className='sr-only'>
-        {liveMessage}
-      </div>
-      {preview &&
-        typeof document !== 'undefined' &&
+      <DropDestinationContext value={destination}>
+        {children}
+      </DropDestinationContext>
+      {/* 保留通告节点，让拾取和落位不改变应用根节点的 :last-child，避免整页重算样式。 */}
+      {typeof document !== 'undefined' &&
         createPortal(
-          <motion.div
-            ref={previewElementRef}
-            aria-hidden='true'
-            data-motion-drag-preview=''
-            style={{
-              position: 'fixed',
-              left: preview.startRect.left,
-              top: preview.startRect.top,
-              width: preview.startRect.width,
-              minHeight: preview.startRect.height,
-              transform: overlayTransform,
-              transformOrigin: 'top left',
-              opacity: 1,
-              zIndex: 1000,
-              pointerEvents: 'none',
-            }}
-          >
-            {renderOverlay(preview.itemId, active === null)}
-          </motion.div>,
+          <>
+            <div aria-atomic='true' aria-live='polite' className='sr-only'>
+              {liveMessage}
+            </div>
+            {preview && (
+              <motion.div
+                ref={previewElementRef}
+                aria-hidden='true'
+                data-motion-drag-preview=''
+                style={{
+                  position: 'fixed',
+                  left: preview.startRect.left,
+                  top: preview.startRect.top,
+                  width: preview.startRect.width,
+                  minHeight: preview.startRect.height,
+                  transform: overlayTransform,
+                  transformOrigin: 'top left',
+                  opacity: 1,
+                  zIndex: 1000,
+                  pointerEvents: 'none',
+                }}
+              >
+                {renderOverlay(preview.itemId, active === null)}
+              </motion.div>
+            )}
+          </>,
           document.body,
         )}
     </CrossListDragContext>

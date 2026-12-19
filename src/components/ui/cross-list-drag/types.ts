@@ -8,6 +8,7 @@ import type {
   TouchEventHandler,
   KeyboardEventHandler,
   MouseEventHandler,
+  ReactNode,
 } from 'react'
 import type { DragAxis, DragPoint, DropDestination } from '@/lib/motion-drag'
 
@@ -66,7 +67,7 @@ export interface PreviewSettlement {
 export interface CrossListDragContextValue {
   active: ActiveDrag | null
   preview: ActiveDrag | null
-  destination: DropDestination | null
+  renderOverlay: (itemId: string, settling: boolean) => ReactNode
   registerContainer: (container: ContainerRegistration) => () => void
   beginPointerDrag: (
     event: ReactPointerEvent<HTMLElement>,
@@ -86,6 +87,7 @@ export interface CrossListDragContextValue {
 export interface CrossListDragItemProps {
   'data-motion-drag-item': string
   'data-motion-drag-container-id': string
+  'data-motion-drag-index': number
   role: 'listitem'
   tabIndex: number
   'aria-roledescription': string

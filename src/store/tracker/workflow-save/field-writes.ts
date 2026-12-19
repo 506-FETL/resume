@@ -1,3 +1,5 @@
+import type { BoardPlacement } from '@/features/tracker/board-order'
+import { moveTrackerJob } from '@/lib/supabase/resume/company/move-job'
 import { companyJobsChanged } from '@/features/tracker/company-reads'
 import type { PersistenceRuntime } from './runtime'
 import type { WorkflowDrafts } from './workflow-drafts'
@@ -18,10 +20,29 @@ export function createFieldWrites(
   const { find, isLive, merge, bump, requestFlush, enqueue } = core
   const { persistDirty } = drafts
 
+  // 入队时固定依赖，A、B、A 连拖时 B 只能等待第一次 A。
+  const pendingNeighbors = (
+    id: string,
+    { beforeId, afterId }: BoardPlacement,
+  ) => {
+    const tasks: Promise<void>[] = []
+
+    for (const [other, { placement, task }] of core.get().boardMoves) {
+      if (other === beforeId || other === afterId) tasks.push(task)
+      // 当前卡也可能是前一次移动的落点。等它用完位置，失败不影响本次移走。
+      else if (placement.beforeId === id || placement.afterId === id)
+        tasks.push(task.catch(() => {}))
+    }
+
+    return tasks
+  }
+
   const writePatch = async (
     id: string,
     runtime: Runtime,
     patch: JobFieldsPatch,
+    placement?: BoardPlacement,
+    neighbors: Promise<void>[] = [],
   ) => {
     if ('id' in patch || 'created_at' in patch || 'user_id' in patch)
       throw new Error('不能修改职位标识或归属信息')
@@ -29,10 +50,18 @@ export function createFieldWrites(
     const current = find(id)!
     const changesStatus = 'status' in patch
 
+    if (placement) {
+      if (placement.source !== current.status)
+        throw new Error('职位阶段已变化，请重新拖动。')
+
+      patch = { ...patch, board_rank: placement.rank }
+    }
+
     patch = Object.fromEntries(
       Object.entries(patch).filter(
         ([field, value]) =>
           // 流程 RPC 需要完整的阶段、轮次与活动快照，即使某个数组未变化。
+          (placement && field === 'board_rank') ||
           (changesStatus &&
             [
               'status',
@@ -56,12 +85,13 @@ export function createFieldWrites(
     fields.forEach((field) => runtime.inFlight.add(field))
 
     try {
-      const saved = await updateCompany(
-        id,
-        patch,
-        createTrackerAccountGuard(getTrackerAccountScope()),
-        current,
-      )
+      const guard = createTrackerAccountGuard(getTrackerAccountScope())
+
+      if (placement) await Promise.all(neighbors)
+
+      const saved = placement
+        ? await moveTrackerJob(current, placement, patch, guard)
+        : await updateCompany(id, patch, guard, current)
 
       if (!isLive(id, runtime)) throw new Error('该职位已删除或不可用')
 
@@ -82,6 +112,27 @@ export function createFieldWrites(
           jd_updated_at: saved.jd_updated_at,
           source: saved.source,
         }
+      }
+
+      if (
+        !placement &&
+        saved.board_rank !== undefined &&
+        (changesStatus || 'archived' in patch)
+      ) {
+        runtime.baseline.board_rank = saved.board_rank
+        accepted.board_rank = saved.board_rank
+      }
+
+      if (placement && !changesStatus) {
+        if (accepted.board_rank && accepted.board_rank !== find(id)?.board_rank)
+          merge(id, { board_rank: accepted.board_rank })
+
+        // 筛选结果中从旧游标之后移到前面的卡片，下一页将不再返回。
+        const moved = find(id)!
+
+        core.get().rememberJob(moved)
+
+        return moved
       }
 
       bump(runtime, 'updated_at')
@@ -202,6 +253,12 @@ export function createFieldWrites(
           }
         }
 
+        if (placement && !changesStatus) {
+          merge(id, rollback)
+
+          throw error
+        }
+
         const normalized = normalizeJobWorkflow({ ...current, ...rollback })
 
         merge(id, {
@@ -264,7 +321,7 @@ export function createFieldWrites(
       return find(id)!
     })
 
-  return { writePatch, applyTransaction }
+  return { writePatch, applyTransaction, pendingNeighbors }
 }
 
 export type FieldWrites = ReturnType<typeof createFieldWrites>

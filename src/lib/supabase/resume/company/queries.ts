@@ -46,7 +46,7 @@ export async function getCompanies(
     const query = supabase
       .from('company')
       .select(
-        'id,user_id,created_at,updated_at,company,company_logo,tracker_company_id,recruitment_batch,referred_from_job_id,position,location,salary,job_url,resume_id,status,stage_details,interview_sub_stages,archived,next_action,next_action_date,activities,focused_at,job_submissions(is_primary)',
+        'id,user_id,created_at,updated_at,board_rank,company,company_logo,tracker_company_id,recruitment_batch,referred_from_job_id,position,location,salary,job_url,resume_id,status,stage_details,interview_sub_stages,archived,next_action,next_action_date,activities,focused_at,job_submissions(is_primary)',
       )
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
@@ -217,6 +217,7 @@ export async function getCompanyById(
 
 export type JobApplicationProgress = Pick<
   JobApplication,
+  | 'board_rank'
   | 'status'
   | 'stage_details'
   | 'interview_sub_stages'
@@ -239,7 +240,7 @@ export async function getCompanyProgressById(
   const { data, error } = await supabase
     .from('company')
     .select(
-      'status,stage_details,interview_sub_stages,activities,updated_at,job_submissions(is_primary)',
+      'status,stage_details,interview_sub_stages,activities,updated_at,board_rank,job_submissions(is_primary)',
     )
     .eq('user_id', user.id)
     .eq('id', id)

@@ -1,3 +1,4 @@
+import type { placementPayload } from './board-order'
 import type { TemplateDefinition } from '@/lib/resume-template/definition-schema'
 import type { PersistedResumeSnapshot } from '@/lib/schema'
 
@@ -11,6 +12,7 @@ export interface SubmissionMaterialInput {
 }
 
 export interface SubmissionInput extends SubmissionMaterialInput {
+  boardPlacement?: ReturnType<typeof placementPayload>
   id: string
   jobId: string
   submittedOn: string | null

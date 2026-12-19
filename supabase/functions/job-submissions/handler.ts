@@ -8,6 +8,7 @@ import {
 import { UUID, BUCKET } from './constants.ts'
 import { readSubmissionMaterial } from './read.ts'
 import { validateSubmissionFile } from './files.ts'
+import { validBoardPlacement } from './board-placement.ts'
 
 export async function handleSubmissionRequest(request: Request) {
   if (request.method === 'OPTIONS')
@@ -195,6 +196,11 @@ export async function handleSubmissionRequest(request: Request) {
     }
 
     // Ownership before accepting/uploading bytes. The RPC checks again under lock.
+    const placement = action === 'record' ? input.boardPlacement : null
+
+    if (placement != null && !validBoardPlacement(placement, jobId))
+      return respond({ error: '目标位置无效，请取消并重新拖动。' }, 400)
+
     const { data: job, error: ownershipError } = await admin
       .from('company')
       .select('id')
@@ -257,24 +263,33 @@ export async function handleSubmissionRequest(request: Request) {
       }
     }
 
-    const { data, error } = await admin.rpc('save_job_submission_material', {
-      p_user_id: userId,
-      p_id: id,
-      p_job_id: jobId,
-      p_input:
-        action !== 'record'
-          ? {}
+    const { data, error } = await admin.rpc(
+      placement ? 'save_board_job_submission' : 'save_job_submission_material',
+      {
+        p_user_id: userId,
+        p_id: id,
+        p_job_id: jobId,
+        p_input:
+          action !== 'record'
+            ? {}
+            : {
+                submittedOn: input.submittedOn ?? null,
+                channel: input.channel ?? null,
+                note: input.note ?? null,
+              },
+        p_material: material,
+        ...(placement
+          ? { p_placement: placement }
           : {
-              submittedOn: input.submittedOn ?? null,
-              channel: input.channel ?? null,
-              note: input.note ?? null,
-            },
-      p_material: material,
-      p_supplement: action !== 'record',
-      p_replace: action === 'correct-material',
-      p_reason:
-        action === 'correct-material' ? String(input.reason).trim() : '',
-    })
+              p_supplement: action !== 'record',
+              p_replace: action === 'correct-material',
+              p_reason:
+                action === 'correct-material'
+                  ? String(input.reason).trim()
+                  : '',
+            }),
+      },
+    )
 
     if (error) throw error
 
@@ -323,6 +338,8 @@ export async function handleSubmissionRequest(request: Request) {
         : String((error as { message?: string })?.message ?? '')
 
     const known: Record<string, string> = {
+      tracker_board_conflict: '目标列已变化，请取消并重新拖动。',
+      invalid_board_placement: '目标位置无效，请取消并重新拖动。',
       active_process_conflict:
         '这家公司已有进行中的岗位，请先结束该流程，或修改公司的并行规则。',
       submission_already_recorded:

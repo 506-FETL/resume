@@ -62,6 +62,10 @@ export default function SubmissionList({
     choose,
   } = useSubmissionList(jobId, onViewDetails)
 
+  const isSaved = useTrackerStore(
+    (state) => state.selectedJob?.status === 'saved',
+  )
+
   const readonlyRecord = (row: JobSubmission) => (
     <article
       key={row.id}
@@ -110,7 +114,7 @@ export default function SubmissionList({
                 useTrackerStore.getState().requestSubmission(jobId)
               }
             >
-              记录投递
+              {isSaved ? '记录投递' : '补充投递信息'}
             </Button>
           ) : null}
         </div>
@@ -328,11 +332,7 @@ export default function SubmissionList({
             </p>
             {rows.map(readonlyRecord)}
           </div>
-        ) : (
-          <p className='text-sm text-muted-foreground'>
-            尚未记录投递，实际投递后可在这里记录日期和渠道。
-          </p>
-        )}
+        ) : null}
       </AnimatedContent>
       {error && (
         <Alert variant='destructive'>

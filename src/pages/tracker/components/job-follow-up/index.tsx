@@ -23,7 +23,7 @@ export function JobFollowUp({
         table
           ? 'flex-col-reverse'
           : board
-            ? 'mt-3 border-t border-border/65 pt-2.5'
+            ? 'col-span-2 flex-nowrap pl-[2.125rem]'
             : 'mt-2 ml-12 mr-1',
       )}
     >

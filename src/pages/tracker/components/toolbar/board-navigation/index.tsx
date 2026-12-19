@@ -13,42 +13,61 @@ export function BoardNavigation({ board }: { board: HTMLDivElement | null }) {
 
     let length = 0
     let maxScroll = 0
+    let hasLastStage = false
+    let width = 0
 
     const update = () => {
       setLeft(board.scrollLeft > 1)
       setRight(maxScroll - board.scrollLeft > 1)
     }
 
-    const observer = new ResizeObserver(() => {
+    const measure = () => {
       const columns = board.querySelectorAll<HTMLElement>('[data-stage-column]')
       const last = columns[columns.length - 1]
 
+      if (length === columns.length && width === board.clientWidth) return
+
+      width = board.clientWidth
+
       // 以末列边界为准，避免把动画期间的溢出算作可翻动距离。
       maxScroll = last
-        ? last.offsetLeft + last.offsetWidth - board.clientWidth
+        ? Math.max(0, last.offsetLeft + last.offsetWidth - width)
         : 0
 
-      if (columns.length < length) {
+      const rejected = last?.dataset.stageColumn === 'rejected'
+
+      if (hasLastStage && !rejected) {
         // 折叠栏占用宽度后可能少显示一列，始终对齐「已录用」右侧。
         board.scrollLeft = maxScroll
       } else if (
-        length === columns.length &&
+        length >= columns.length &&
+        columns.length > 1 &&
         length > 1 &&
         board.scrollLeft > 0
       ) {
         const index = Math.round(board.scrollLeft / columns[1].offsetLeft)
 
-        board.scrollLeft = columns[Math.min(index, length - 1)].offsetLeft
+        board.scrollLeft =
+          columns[Math.min(index, columns.length - 1)].offsetLeft
       }
 
       length = columns.length
+      hasLastStage = rejected
       update()
-    })
+    }
+
+    const observer = new ResizeObserver(measure)
+    const children = new MutationObserver(measure)
 
     observer.observe(board)
+
+    if (board.firstElementChild)
+      children.observe(board.firstElementChild, { childList: true })
+
     board.addEventListener('scroll', update)
 
     return () => {
+      children.disconnect()
       observer.disconnect()
       board.removeEventListener('scroll', update)
     }

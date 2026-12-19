@@ -1,3 +1,7 @@
+import {
+  placementPayload,
+  type BoardPlacement,
+} from '@/features/tracker/board-order'
 import { companyJobsChanged } from '@/features/tracker/company-reads'
 import type { PersistenceRuntime } from './runtime'
 import type { WorkflowDrafts } from './workflow-drafts'
@@ -12,6 +16,7 @@ import {
 } from '@/lib/supabase/resume/company'
 import type { SubmissionInput } from '@/features/tracker/submission-types'
 import {
+  listJobSubmissions,
   recordJobSubmission,
   SubmissionSaveError,
 } from '@/lib/supabase/resume/submissions'
@@ -29,7 +34,7 @@ export function createSubmissionActions(
 ) {
   const { find, isLive, merge, enqueue, requestFlush } = core
   const { persistDirty } = drafts
-  const { applyTransaction } = writes
+  const { applyTransaction, pendingNeighbors } = writes
 
   const refreshSubmissionJob = async (
     id: string,
@@ -57,6 +62,7 @@ export function createSubmissionActions(
       'updated_at',
       'has_submission',
       'unresolved_submissions',
+      'board_rank',
     ] as const) {
       runtime.baseline = { ...runtime.baseline, [field]: saved[field] }
 
@@ -77,9 +83,70 @@ export function createSubmissionActions(
     const latest = normalizeJobWorkflow(find(id)!)
 
     merge(id, {
+      workflowLoaded: true,
       stage_details: latest.stage_details,
       interview_sub_stages: latest.interview_sub_stages,
     })
+  }
+
+  const saveSubmission = async (
+    input: SubmissionInput,
+    runtime: Runtime,
+    placement?: BoardPlacement,
+  ) => {
+    const scope = getTrackerAccountScope()
+    const guard = createTrackerAccountGuard(scope)
+    const versions = { ...runtime.versions }
+    const job = find(input.jobId)
+
+    if (!job || (placement && placement.source !== job.status))
+      throw new SubmissionSaveError('职位阶段已变化，请重新操作', 'rejected')
+
+    const result = await recordJobSubmission(
+      {
+        ...input,
+        boardPlacement:
+          placement && job.status === 'saved'
+            ? placementPayload(job, placement)
+            : undefined,
+      },
+      guard,
+    ).catch(async (error) => {
+      if (
+        !placement ||
+        !(error instanceof SubmissionSaveError) ||
+        error.outcome !== 'unknown'
+      )
+        throw error
+
+      // 没有表单可供查询时，按本次编号核对丢失的回执，不重发投递。
+      assertTrackerAccountScope(scope)
+
+      const records = await listJobSubmissions(input.jobId, guard).catch(
+        () => [],
+      )
+
+      const found = records.find((row) => row.id === input.id)
+
+      if (!found) throw new Error('暂时无法确认投递结果，请刷新看板后查看。')
+
+      return found
+    })
+
+    assertTrackerAccountScope(scope)
+
+    if (placement && isLive(input.jobId, runtime))
+      core.get().notifySubmissionChanged(result)
+
+    try {
+      await refreshSubmissionJob(input.jobId, runtime, versions)
+    } catch (cause) {
+      assertTrackerAccountScope(scope)
+
+      throw new SubmissionRefreshError(result, cause)
+    }
+
+    return result
   }
 
   return {
@@ -97,6 +164,9 @@ export function createSubmissionActions(
     reopenProcess: (input: ReopenProcessInput) => {
       const guard = createTrackerAccountGuard(getTrackerAccountScope())
 
+      const neighbors =
+        input.placement && pendingNeighbors(input.jobId, input.placement)
+
       return applyTransaction(
         input.jobId,
         [
@@ -105,12 +175,50 @@ export function createSubmissionActions(
           'interview_sub_stages',
           'activities',
           'archived',
+          'board_rank',
           'updated_at',
         ],
-        () => reopenTrackerProcess(input, guard),
+        async () => {
+          if (neighbors) await Promise.all(neighbors)
+
+          return reopenTrackerProcess(input, guard, find(input.jobId))
+        },
       )
     },
-    recordSubmission: (input: SubmissionInput) =>
+    recordBoardSubmission: async (
+      jobId: string,
+      runtime: Runtime,
+      placement: BoardPlacement,
+      neighbors: Promise<void>[],
+    ) => {
+      const scope = getTrackerAccountScope()
+
+      await Promise.all(neighbors)
+      assertTrackerAccountScope(scope)
+
+      const job = find(jobId)
+
+      if (!job || !isLive(jobId, runtime))
+        throw new Error('该职位已删除或不可用')
+      if (job.unresolved_submissions)
+        throw new Error('请先在投递详情中选定一条历史投递记录。')
+
+      await saveSubmission(
+        {
+          jobId,
+          id: crypto.randomUUID(),
+          submittedOn:
+            job.stage_details.find((detail) => detail.stage === 'applied')
+              ?.start_date ?? null,
+          channel: null,
+          note: null,
+          materialKind: 'pending',
+        },
+        runtime,
+        placement,
+      )
+    },
+    recordSubmission: (input: Omit<SubmissionInput, 'boardPlacement'>) =>
       enqueue(input.jobId, async (runtime) => {
         const scope = getTrackerAccountScope()
 
@@ -127,22 +235,13 @@ export function createSubmissionActions(
           )
         }
 
-        const versions = { ...runtime.versions }
+        assertTrackerAccountScope(scope)
 
-        const result = await recordJobSubmission(
-          input,
-          createTrackerAccountGuard(scope),
-        )
-
-        try {
-          await refreshSubmissionJob(input.jobId, runtime, versions)
-        } catch (cause) {
-          assertTrackerAccountScope(scope)
-
-          throw new SubmissionRefreshError(result, cause)
-        }
-
-        return result
+        return saveSubmission(input, runtime)
       }),
   }
 }
+
+export type RecordBoardSubmission = ReturnType<
+  typeof createSubmissionActions
+>['recordBoardSubmission']

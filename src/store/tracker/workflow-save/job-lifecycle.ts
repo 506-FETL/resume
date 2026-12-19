@@ -41,6 +41,8 @@ export function createJobLifecycle(
       deleted.clear()
       generations.clear()
       details.clear()
+
+      if (get().boardMoves.size) set({ boardMoves: new Map() })
     },
     ensureJobLoaded: (id: string): Promise<void> => {
       const job = core.find(id)
@@ -124,6 +126,7 @@ export function createJobLifecycle(
           interview_sub_stages: full.interview_sub_stages,
           activities: full.activities,
           status: full.status,
+          board_rank: full.board_rank,
           updated_at: full.updated_at,
           has_submission: full.has_submission,
           unresolved_submissions: full.unresolved_submissions,

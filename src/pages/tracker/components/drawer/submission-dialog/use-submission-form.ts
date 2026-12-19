@@ -61,7 +61,14 @@ export function useSubmissionForm({
   )
 
   const [file, setFile] = useState<File>()
-  const [date, setDate] = useState(new Date().toLocaleDateString('sv-SE'))
+
+  const [date, setDate] = useState(() =>
+    job?.status === 'saved'
+      ? new Date().toLocaleDateString('sv-SE')
+      : (job?.stage_details.find((detail) => detail.stage === 'applied')
+          ?.start_date ?? ''),
+  )
+
   const [channel, setChannel] = useState('')
   const [note, setNote] = useState('')
   const [reason, setReason] = useState('')

@@ -22,7 +22,11 @@ import {
   isTrackerAccountScopeCurrent,
   isTrackerAccountScopeError,
 } from '@/features/tracker/account-scope'
-import useTrackerStore, { getTrackerConflictAction } from '../../store'
+import useTrackerStore from '../../store'
+import {
+  changeStatusInView,
+  showStatusChangeError,
+} from '../../store/status-change'
 import { selectTrackerDrawerJob } from '../../store/selectors'
 import { getTrackerErrorMessage } from '../../utils'
 
@@ -33,7 +37,6 @@ export function useJobDrawer() {
     selectedJob,
     drawerOpen,
     closeJobDrawer,
-    changeJobStatus,
     saveJobFields,
     deleteJob,
     flushWorkflow,
@@ -42,7 +45,6 @@ export function useJobDrawer() {
       selectedJob: selectTrackerDrawerJob(state),
       drawerOpen: state.drawerOpen,
       closeJobDrawer: state.closeJobDrawer,
-      changeJobStatus: state.changeJobStatus,
       saveJobFields: state.saveJobFields,
       deleteJob: state.deleteJob,
       flushWorkflow: state.flushWorkflow,
@@ -167,7 +169,7 @@ export function useJobDrawer() {
     const scope = getTrackerAccountScope()
     const { id, status } = selectedJob
 
-    changeJobStatus(id, newStatus)
+    changeStatusInView(id, newStatus, isMobile)
       .then(() => {
         const current = selectTrackerDrawerJob(useTrackerStore.getState())
 
@@ -178,13 +180,7 @@ export function useJobDrawer() {
         )
           setViewingStage(null)
       })
-      .catch((error) => {
-        if (!isTrackerAccountScopeError(error))
-          toast.error('更新失败', {
-            description: getTrackerErrorMessage(error),
-            action: getTrackerConflictAction(error),
-          })
-      })
+      .catch(showStatusChangeError)
   }
 
   const openConfirmation = (kind: ConfirmKind) => {

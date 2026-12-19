@@ -38,6 +38,7 @@ function ReopenForm({
 }: {
   opener?: HTMLElement | null
   request: {
+    placement?: ReopenProcessInput['placement']
     jobId: string
     eventId: string
     target: ReopenProcessInput['target']
@@ -70,9 +71,16 @@ function ReopenForm({
     setError(null)
 
     try {
-      await useTrackerStore
-        .getState()
-        .reopenProcess({ ...request, target, date, reason: reason.trim() })
+      await useTrackerStore.getState().reopenProcess({
+        ...request,
+        placement:
+          request.target === target && !archived
+            ? request.placement
+            : undefined,
+        target,
+        date,
+        reason: reason.trim(),
+      })
 
       if (isTrackerAccountScopeCurrent(scope)) setOpen(false)
     } catch (cause) {

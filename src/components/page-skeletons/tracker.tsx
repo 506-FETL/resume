@@ -136,18 +136,18 @@ export function TrackerContentSkeleton({
                 key={column.status}
                 className='w-full min-w-0 shrink-0 rounded-xl bg-muted/65 px-2.5 @min-[436px]/board:w-[calc((100%-12px)/2)] @min-[792px]/board:w-[calc((100%-24px)/3)] @min-[1060px]/board:w-[calc((100%-36px)/4)]'
               >
-                <div className='flex h-12 items-center gap-2 px-1.5'>
+                <div className='flex h-11 items-center gap-2 px-1.5'>
                   <Skeleton className='size-4' />
                   <span className='text-sm font-semibold'>{column.label}</span>
                   <Skeleton className='h-4 w-5' />
                 </div>
-                <div className='space-y-3 rounded-lg border border-border/70 bg-card p-3.5'>
+                <Skeleton className='mb-2.5 h-8 w-full rounded-lg' />
+                <div className='space-y-2 rounded-lg border border-border/70 bg-card p-3'>
                   <div className='flex items-center gap-2'>
                     <Skeleton className='size-7 rounded-lg' />
                     <Skeleton className='h-3.5 w-1/3' />
                   </div>
                   <Skeleton className='h-4 w-3/4' />
-                  <Skeleton className='h-3 w-1/2' />
                 </div>
               </div>
             ))}

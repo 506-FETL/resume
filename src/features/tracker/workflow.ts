@@ -12,7 +12,7 @@ export type JobWorkflow = Pick<
   JobApplication,
   'status' | 'stage_details' | 'interview_sub_stages'
 > &
-  Partial<Pick<JobApplication, 'activities'>>
+  Partial<Pick<JobApplication, 'activities' | 'has_submission'>>
 
 function stageIndex(status: ApplicationStatus): number {
   return ACTIVE_APPLICATION_STAGES.findIndex((stage) => stage === status)
@@ -121,21 +121,41 @@ export function getApplicationStageProgress(
 
   const currentIndex = stageIndex(job.status)
 
-  return ACTIVE_APPLICATION_STAGES.map((stage, index) => {
-    const detail = job.stage_details.find((entry) => entry.stage === stage)
+  const progress = ACTIVE_APPLICATION_STAGES.map<ApplicationStageProgress>(
+    (stage, index) => {
+      const detail = job.stage_details.find((entry) => entry.stage === stage)
 
-    if (stage === job.status) return 'active'
-    if (
-      detail?.status === '已完成' ||
-      stage === source ||
-      ((terminal || index < currentIndex) &&
-        hasRecordedStageHistory(job, stage))
-    )
-      return 'completed'
-    if (terminal || index < currentIndex) return 'skipped'
+      if (stage === job.status) return 'active'
+      if (
+        detail?.status === '已完成' ||
+        stage === source ||
+        ((terminal || index < currentIndex) &&
+          hasRecordedStageHistory(job, stage))
+      )
+        return 'completed'
+      if (terminal || index < currentIndex) return 'skipped'
 
-    return 'inactive'
-  })
+      return 'inactive'
+    },
+  )
+
+  // 后续流程能说明已投递，但不能据此补写投递日期或其他环节。
+  const applied = stageIndex('applied')
+
+  if (
+    progress[applied] === 'skipped' &&
+    (job.has_submission ||
+      job.status === 'offer' ||
+      job.stage_details.some(
+        (detail) => detail.stage === 'offer' && detail.start_date,
+      ) ||
+      progress
+        .slice(applied + 1)
+        .some((state) => state === 'active' || state === 'completed'))
+  )
+    progress[applied] = 'completed'
+
+  return progress
 }
 
 function hasRecordedStageHistory(

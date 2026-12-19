@@ -1,3 +1,5 @@
+import type { PendingBoardMove } from '@/features/tracker/board-order'
+import type { JobSubmission } from '@/features/tracker/submission-types'
 import type {
   TrackerCounts,
   TrackerHistoryCounts,
@@ -58,6 +60,9 @@ export interface PersistenceState {
   rememberJob: (job: JobApplication) => void
   refreshJobCounts: () => Promise<void>
   jobs: JobApplication[]
+  boardMoves: Map<string, PendingBoardMove>
+  ensureJobLoaded: (id: string) => Promise<void>
+  notifySubmissionChanged: (record: JobSubmission) => void
   selectedJob: JobApplication | null
   saveStates: Record<string, WorkflowSaveState>
   loading: boolean

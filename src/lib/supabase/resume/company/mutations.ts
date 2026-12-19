@@ -1,3 +1,4 @@
+import { placementPayload } from '@/features/tracker/board-order'
 import type {
   JobApplication,
   ReopenProcessInput,
@@ -56,6 +57,10 @@ export async function updateCompany(
     ? [
         ...new Set([
           ...Object.keys(updates),
+          ...(('status' in updates || 'archived' in updates) &&
+          current.board_rank !== undefined
+            ? ['board_rank']
+            : []),
           'updated_at',
           ...('jd_text' in updates ? ['jd_updated_at', 'source'] : []),
           ...('stage_details' in updates ? ['status', 'activities'] : []),
@@ -156,6 +161,7 @@ export async function reassignTrackerProcess(
 export async function reopenTrackerProcess(
   input: ReopenProcessInput,
   assertUser?: CompanyRequestGuard,
+  current?: JobApplication,
 ) {
   const user = await getCurrentUser()
 
@@ -163,8 +169,12 @@ export async function reopenTrackerProcess(
 
   if (!user) throw new Error('请先登录')
 
+  const placement =
+    input.placement && current && placementPayload(current, input.placement)
+
   const { data, error } = await supabase
-    .rpc('reopen_tracker_process', {
+    .rpc(placement ? 'reopen_tracker_job_at' : 'reopen_tracker_process', {
+      ...(placement ? { p_placement: placement } : {}),
       p_job_id: input.jobId,
       p_event_id: input.eventId,
       p_target: input.target,
@@ -172,7 +182,7 @@ export async function reopenTrackerProcess(
       p_reason: input.reason,
     })
     .select(
-      'status,stage_details,interview_sub_stages,activities,archived,updated_at',
+      'status,stage_details,interview_sub_stages,activities,archived,updated_at,board_rank',
     )
     .single<
       Pick<
@@ -182,6 +192,7 @@ export async function reopenTrackerProcess(
         | 'interview_sub_stages'
         | 'activities'
         | 'archived'
+        | 'board_rank'
         | 'updated_at'
       >
     >()

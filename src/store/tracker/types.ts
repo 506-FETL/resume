@@ -1,3 +1,4 @@
+import type { BoardPlacement } from '@/features/tracker/board-order'
 import type { TrackerAccountScope } from '@/features/tracker/account-scope'
 import type {
   ApplicationStatus,
@@ -20,15 +21,21 @@ export interface TrackerStore
   reopenQueue: {
     jobId: string
     eventId: string
+    placement?: BoardPlacement
     target: ReopenProcessInput['target']
     resolve: () => void
   }[]
   requestReopen: (
     jobId: string,
     target?: ReopenProcessInput['target'],
+    placement?: BoardPlacement,
   ) => Promise<void>
   finishReopen: () => void
-  submissionQueue: { id: string; jobId: string; resolve: () => void }[]
+  submissionQueue: {
+    id: string
+    jobId: string
+    resolve: () => void
+  }[]
   requestSubmission: (jobId: string) => Promise<void>
   finishSubmission: () => void
   correctJobStatus: ReturnType<
@@ -72,6 +79,7 @@ export interface TrackerStore
   drawerOpen: boolean
   addDrawerOpen: boolean
   referralSourceId: string | null
+  addInitialStatus: ApplicationStatus
 
   // 共享状态操作
   setViewMode: (mode: ViewMode) => void
@@ -87,10 +95,15 @@ export interface TrackerStore
   enterSelectMode: () => void
   exitSelectMode: () => void
   toggleSelect: (id: string) => void
+  selectBoardJobs: (ids: string[], selected: boolean) => void
+  selectColumn: (status: ApplicationStatus) => Promise<void>
   selectAll: () => Promise<void>
   openJobDrawer: (job: JobApplication) => void
   closeJobDrawer: () => void
-  openAddDrawer: (sourceJob?: JobApplication) => void
+  openAddDrawer: (
+    sourceJob?: JobApplication,
+    initialStatus?: ApplicationStatus,
+  ) => void
   closeAddDrawer: () => void
   removeJobs: (ids: Iterable<string>) => void
   prependJob: (job: JobApplication, scope: TrackerAccountScope) => void

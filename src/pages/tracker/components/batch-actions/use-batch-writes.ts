@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import type { ApplicationStatus } from '@/features/tracker/types'
+import { changeStatusInView } from '../../store/status-change'
+import { useIsMobile } from '@/hooks/use-mobile'
 import useTrackerStore from '../../store'
 import {
   assertTrackerAccountScope,
@@ -14,6 +16,7 @@ type Operation = ApplicationStatus | 'archive' | 'delete'
 
 export function useBatchWrites(exit: () => void) {
   const [busy, setBusy] = useState(false)
+  const isMobile = useIsMobile()
 
   async function apply(operation: Operation) {
     const scope = getTrackerAccountScope()
@@ -47,7 +50,7 @@ export function useBatchWrites(exit: () => void) {
         if (operation === 'delete') await state.deleteJob(id)
         else if (operation === 'archive')
           await state.saveJobFields(id, { archived: true })
-        else await state.changeJobStatus(id, operation)
+        else await changeStatusInView(id, operation, isMobile)
       } catch (error) {
         if (isTrackerAccountScopeError(error)) throw error
 

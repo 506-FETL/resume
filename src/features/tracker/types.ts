@@ -1,3 +1,5 @@
+import type { BoardPlacement } from './board-order'
+
 export type ApplicationStatus =
   | 'saved'
   | 'applied'
@@ -72,6 +74,7 @@ export interface TrackerContact {
 
 export interface JobApplication {
   workflowLoaded?: boolean
+  board_rank?: string
   focused_at: string | null
   id: string
   created_at: string
@@ -119,6 +122,7 @@ export interface TrackerCompany {
 }
 
 export interface ReopenProcessInput {
+  placement?: BoardPlacement
   jobId: string
   eventId: string
   target: 'assessment' | 'screen' | 'written' | 'interview'

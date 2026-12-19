@@ -25,7 +25,7 @@ export function JobOverlay({
         }}
         className='pointer-events-none absolute inset-0 rounded-lg shadow-xl ring-1 ring-primary/20'
       />
-      <ColumnCard job={job} />
+      <ColumnCard job={job} overlay />
     </div>
   )
 }

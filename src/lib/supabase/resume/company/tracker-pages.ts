@@ -40,6 +40,7 @@ export interface TrackerFilters {
 }
 
 export interface TrackerCursor {
+  rank?: string
   id: string
   time: string
   created: string
@@ -57,6 +58,7 @@ export async function getTrackerJobPage(
   const { data, error } = await supabase.rpc('get_tracker_job_page', {
     p_filters: {
       ...filters,
+      ...(board && cursor?.rank ? { cursorRank: cursor.rank } : {}),
       ...(cursor && filters.sortBy
         ? { cursorCreated: cursor.created, cursorStatus: cursor.status }
         : {}),
