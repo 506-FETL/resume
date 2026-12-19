@@ -320,3 +320,54 @@ for (const early of [false, true]) {
     },
   )
 }
+
+test('手机慢列表按卡片合并骨架动效，减少动效时完全静止', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+
+  let release!: () => void
+
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+
+  await page.route('**/rest/v1/resume_config?*', async (route) => {
+    await pending
+    await route.fallback()
+  })
+
+  try {
+    await page.goto('/resume', { waitUntil: 'domcontentloaded' })
+
+    const gallery = page.locator('[aria-label="正在加载简历列表"]').first()
+
+    await expect(gallery).toBeVisible()
+
+    const pulses = () =>
+      gallery.evaluate((node) => {
+        const active = node
+          .getAnimations({ subtree: true })
+          .filter(
+            (a) => a instanceof CSSAnimation && a.animationName === 'pulse',
+          )
+
+        return { animations: active.length, cards: node.childElementCount }
+      })
+
+    await expect
+      .poll(async () => {
+        const { animations, cards } = await pulses()
+
+        return cards > 0 && animations === cards
+      })
+      .toBe(true)
+
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect.poll(async () => (await pulses()).animations).toBe(0)
+  } finally {
+    release()
+  }
+
+  await expect(
+    page.getByRole('button', { name: '放大预览列表验收' }),
+  ).toBeVisible()
+})
