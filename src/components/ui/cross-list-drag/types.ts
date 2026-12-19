@@ -56,6 +56,7 @@ export interface ActiveDrag {
   sourceId: string
   sourceIndex: number
   startRect: DOMRect
+  grabOrigin?: string
 }
 
 export interface PreviewSettlement {

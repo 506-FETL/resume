@@ -206,12 +206,15 @@ export function CrossListDragProvider({
     document.body.style.cursor = 'grabbing'
     document.body.style.userSelect = 'none'
 
+    const { startPoint, startRect } = session
+
     const nextActive = {
       kind: session.kind,
       itemId: session.itemId,
       sourceId: session.sourceId,
       sourceIndex: session.sourceIndex,
-      startRect: session.startRect,
+      startRect,
+      grabOrigin: `${startPoint.x - startRect.left}px ${startPoint.y - startRect.top}px`,
     }
 
     setActive(nextActive)

@@ -116,17 +116,15 @@ export function BoardColumnDropArea({
   const { rows, ...page } = useJobWindow(jobs, status, incoming)
   const itemIds = useMemo(() => rows.map((job) => job.id), [rows])
 
-  const {
-    ref: registerContainerRef,
-    active,
-    destinationIndex,
-  } = useCrossListContainer({
-    id: status,
-    label: APPLICATION_STATUS_CONFIG[status].label,
-    itemIds,
-    axis: 'y',
-    scrollRef,
-  })
+  const { ref: registerContainerRef, destinationIndex } = useCrossListContainer(
+    {
+      id: status,
+      label: APPLICATION_STATUS_CONFIG[status].label,
+      itemIds,
+      axis: 'y',
+      scrollRef,
+    },
+  )
 
   const setContainerRef = useCallback<RefCallback<HTMLDivElement>>(
     (element) => {
@@ -179,16 +177,14 @@ export function BoardColumnDropArea({
         data-motion-drag-slot=''
         aria-hidden
         className={cn(
-          'pointer-events-none shrink-0 rounded-lg',
+          'pointer-events-none shrink-0 rounded-[10px]',
           keyboard
             ? 'ring-2 ring-ring ring-offset-2'
-            : 'grid place-items-center border border-dashed border-primary/35 bg-primary/5 text-sm text-muted-foreground',
+            : 'bg-foreground/[0.045] dark:bg-foreground/[0.07]',
         )}
         style={{ height: drag.startRect.height }}
       >
-        {keyboard
-          ? renderOverlay(drag.itemId, true)
-          : !rows.length && '移到' + APPLICATION_STATUS_CONFIG[status].label}
+        {keyboard && renderOverlay(drag.itemId, true)}
       </div>,
     )
   }
@@ -202,14 +198,10 @@ export function BoardColumnDropArea({
       data-motion-drop-container={status}
       data-motion-project-rows={drag ? '' : undefined}
       className={cn(
-        'relative flex min-h-0 flex-1 flex-col gap-2.5 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-b-xl px-2.5 pt-px pb-3 transition-[background-color,box-shadow] [overflow-anchor:none] [scrollbar-width:thin]',
-        active && 'bg-primary/5',
-        highlighted && !active && 'bg-foreground/[0.015]',
+        'relative flex min-h-0 flex-1 flex-col gap-2.5 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-b-xl px-2.5 pt-px pb-3 transition-[background-color] [overflow-anchor:none] [scrollbar-width:thin]',
+        highlighted && 'bg-foreground/[0.015]',
       )}
       style={{
-        boxShadow: active
-          ? 'inset 0 0 0 1px color-mix(in oklab, var(--primary) 30%, transparent)'
-          : 'inset 0 0 0 1px transparent',
         transitionDuration: `${reduceMotion ? 0 : DURATION.fast}s`,
         transitionTimingFunction: `cubic-bezier(${EASE.out.join(',')})`,
       }}
