@@ -132,6 +132,7 @@ function Results({
             return (
               <PresenceDiv
                 key={resume.resume_id}
+                layoutDependency={index}
                 className='min-w-0'
                 layout={shouldReduceMotion ? false : 'position'}
                 initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 5 }}

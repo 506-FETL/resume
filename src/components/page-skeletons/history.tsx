@@ -7,7 +7,7 @@ export function HistoryVersionRowsSkeleton() {
   return (
     <LoadingRegion
       label='正在加载版本记录'
-      className='flex min-w-0 flex-1 gap-8 overflow-hidden py-3'
+      className='skeleton-group flex min-w-0 flex-1 gap-8 overflow-hidden py-3'
     >
       {Array.from({ length: 6 }, (_, index) => (
         <div key={index} className='min-w-24 flex-1 space-y-3'>

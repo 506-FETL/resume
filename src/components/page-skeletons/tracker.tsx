@@ -50,7 +50,7 @@ export function TrackerContentSkeleton({
       className='flex min-h-0 min-w-0 flex-1 overflow-hidden'
     >
       {isMobile ? (
-        <div className='w-full divide-y divide-border/60'>
+        <div className='skeleton-group w-full divide-y divide-border/60'>
           {[0, 1, 2, 3].map((item) => (
             <div key={item} className='flex items-start gap-3 px-1 py-4'>
               <Skeleton className='size-10 shrink-0 rounded-xl' />

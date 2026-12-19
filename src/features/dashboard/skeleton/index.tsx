@@ -3,7 +3,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 export function TodoSkeleton() {
   return (
-    <LoadingRegion label='正在加载待办'>
+    <LoadingRegion label='正在加载待办' className='skeleton-group'>
       {[0, 1].map((key) => (
         <div key={key} className='flex h-14 items-center gap-3 border-b'>
           <Skeleton className='size-4' />
@@ -28,7 +28,7 @@ export function RecentResumesSkeleton() {
   return (
     <LoadingRegion label='正在加载最近简历' className='resume-spread'>
       {[0, 1].map((item) => (
-        <div key={item} className='flex min-w-0 flex-col gap-3'>
+        <div key={item} className='skeleton-group flex min-w-0 flex-col gap-3'>
           <div className='desk-mount'>
             <div className='desk-paper'>
               <PaperSkeleton compact />
@@ -50,7 +50,7 @@ export function RecentResumesSkeleton() {
 
 export function TimelineSkeleton() {
   return (
-    <LoadingRegion label='正在加载动态'>
+    <LoadingRegion label='正在加载动态' className='skeleton-group'>
       {[0, 1, 2].map((item) => (
         <div key={item} className='flex h-11 items-center gap-3'>
           <Skeleton className='size-4' />

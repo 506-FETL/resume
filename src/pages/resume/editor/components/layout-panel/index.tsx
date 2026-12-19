@@ -1,4 +1,3 @@
-import { motion } from 'motion/react'
 import {
   BetweenVerticalStart,
   MoveVertical,
@@ -17,8 +16,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { DURATION, EASE } from '@/lib/motion'
 import {
   fontFamilyEnum,
   fontFamilyOptions,
@@ -115,7 +112,6 @@ function Adjustment({
 }
 
 export default function LayoutPanel() {
-  const reduced = useReducedMotion()
   const disabled = useResumeReviewStore((s) => s.active)
   const font = useResumeConfigStore((s) => s.font)
   const updateFont = useResumeConfigStore((s) => s.updateFont)
@@ -123,12 +119,7 @@ export default function LayoutPanel() {
   const updateSpacing = useResumeConfigStore((s) => s.updateSpacing)
 
   return (
-    <motion.div
-      initial={reduced ? false : { opacity: 0, y: 4 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: reduced ? 0 : DURATION.base, ease: EASE.out }}
-      className='divide-y px-4 pt-4 pb-6 @min-[420px]/panel:px-6'
-    >
+    <div className='divide-y px-4 pt-4 pb-6 @min-[420px]/panel:px-6'>
       <TemplateRow disabled={disabled} />
       <section className='space-y-3 py-5'>
         <h3 className='font-semibold'>字体</h3>
@@ -192,6 +183,6 @@ export default function LayoutPanel() {
           />
         ))}
       </section>
-    </motion.div>
+    </div>
   )
 }

@@ -131,7 +131,7 @@ function CreationDialog({
         ))}
       <DialogContent
         showCloseButton={false}
-        className='block overflow-hidden p-0 transition-[width,height] sm:max-w-none'
+        className='block overflow-hidden p-0 transition-none md:transition-[width,height] sm:max-w-none'
         style={{
           width: bounds.width || 'min(600px, calc(100vw - 2rem))',
           height: bounds.height || undefined,
