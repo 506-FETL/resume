@@ -8,7 +8,10 @@ export function CreationChoicesSkeleton({
   hasResumes: boolean
 }) {
   return (
-    <LoadingRegion label='正在加载创建选项' className={choiceGrid(hasResumes)}>
+    <LoadingRegion
+      label='正在加载创建选项'
+      className={`skeleton-group py-1 ${choiceGrid(hasResumes)}`}
+    >
       {Array.from({ length: hasResumes ? 4 : 3 }, (_, i) => (
         <div
           key={i}

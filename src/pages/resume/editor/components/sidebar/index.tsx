@@ -92,8 +92,10 @@ export default function SidebarEditor({
         className='min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-pt-16'
       >
         <motion.div
-          initial={reduced ? false : { opacity: 0, y: 5 }}
-          animate={{ opacity: 1, y: 0 }}
+          initial={
+            reduced ? false : { opacity: 0, transform: 'translateY(5px)' }
+          }
+          animate={{ opacity: 1, transform: 'none' }}
           transition={{ duration: reduced ? 0 : DURATION.fast, ease: EASE.out }}
           className='px-4 pb-5 @min-[420px]/panel:px-6 pt-1'
         >

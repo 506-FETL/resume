@@ -250,6 +250,7 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
                   }
                 >
                   <CheckWorkspace
+                    deferBody
                     header={
                       <div className='shrink-0 [@container_editor-drawer_(max-height:320px)]:**:data-[slot=drawer-header]:gap-1 [@container_editor-drawer_(max-height:320px)]:**:data-[slot=drawer-header]:p-2'>
                         <CollaborationControls

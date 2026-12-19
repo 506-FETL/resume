@@ -1,7 +1,7 @@
 import type { ReactNode, Ref } from 'react'
 import { AnimatePresence, motion, useIsPresent } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { DURATION, EASE } from '@/lib/motion'
+import { CONTENT_SWITCH } from '@/lib/motion'
 
 interface AnimatedContentProps {
   animationKey: string | number
@@ -31,20 +31,22 @@ function Content({
       className={className}
       inert={!isPresent}
       aria-hidden={!isPresent || undefined}
-      initial={{ opacity: reduceMotion ? 1 : 0, y: reduceMotion ? 0 : 8 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={
+        reduceMotion ? false : { opacity: 0, transform: 'translateY(8px)' }
+      }
+      animate={{ opacity: 1, transform: 'none' }}
       exit={{
         opacity: reduceMotion ? 1 : 0,
-        y: 0,
+        transform: 'none',
         transition: {
-          duration: reduceMotion ? 0 : DURATION.fast,
-          ease: EASE.in,
+          duration: reduceMotion ? 0 : CONTENT_SWITCH.exit.duration,
+          ease: CONTENT_SWITCH.exit.ease,
           delay: 0,
         },
       }}
       transition={{
-        duration: reduceMotion ? 0 : DURATION.base,
-        ease: EASE.out,
+        duration: reduceMotion ? 0 : CONTENT_SWITCH.enter.duration,
+        ease: CONTENT_SWITCH.enter.ease,
         delay: reduceMotion ? 0 : enterDelay,
       }}
     >

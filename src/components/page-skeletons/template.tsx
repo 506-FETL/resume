@@ -18,7 +18,7 @@ export function TemplateGridSkeleton() {
   return (
     <LoadingRegion label='正在加载模板列表' className='template-grid'>
       {Array.from({ length: 12 }, (_, index) => (
-        <div key={index} aria-hidden>
+        <div key={index} className='skeleton-group' aria-hidden>
           <div className='template-frame'>
             <div className='template-sheet'>
               <PaperSkeleton compact />

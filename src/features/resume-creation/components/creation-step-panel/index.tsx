@@ -2,7 +2,7 @@ import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { CONTENT_SWITCH } from '@/lib/motion'
 import { motion, useAnimationControls, usePresence } from 'motion/react'
 import type { ReactNode } from 'react'
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 
 export function CreationStepPanel({
   children,
@@ -21,6 +21,14 @@ export function CreationStepPanel({
   const [isPresent, safeToRemove] = usePresence()
   const controls = useAnimationControls()
   const panelRef = useRef<HTMLDivElement | null>(null)
+
+  const attachPanel = useCallback(
+    (node: HTMLDivElement | null) => {
+      panelRef.current = node
+      measureRef(node)
+    },
+    [measureRef],
+  )
 
   useLayoutEffect(refreshBounds, [refreshBounds])
 
@@ -72,10 +80,7 @@ export function CreationStepPanel({
 
   return (
     <motion.div
-      ref={(node) => {
-        panelRef.current = node
-        measureRef(node)
-      }}
+      ref={attachPanel}
       data-creation-layout
       className={className}
       initial={{

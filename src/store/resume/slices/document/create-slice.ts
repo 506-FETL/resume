@@ -185,6 +185,8 @@ export function createDocumentSlice(
           { source },
         )
 
+        const start = performance.now()
+
         const handle = await manager.initialize(
           persistedSnapshotResult?.snapshot,
           (binding) => {
@@ -195,6 +197,13 @@ export function createDocumentSlice(
             ? createdInitialization?.snapshot
             : undefined,
         )
+
+        // 大快照的同步导入已占用一帧时，先让浏览器处理手势和绘制，再规范化旧文档。
+        if (
+          persistedSnapshotResult?.snapshot &&
+          performance.now() - start >= 16
+        )
+          await new Promise<void>((resolve) => setTimeout(resolve, 0))
 
         assertCurrentRequest()
 
