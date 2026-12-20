@@ -27,7 +27,7 @@ export function ResumeLibrarySkeleton() {
 
 export function LibraryFiltersSkeleton() {
   return (
-    <div className='flex flex-col gap-3 sm:flex-row-reverse sm:items-center sm:justify-between [@media(max-height:500px)]:gap-1'>
+    <div className='skeleton-group flex flex-col gap-3 sm:flex-row-reverse sm:items-center sm:justify-between [@media(max-height:500px)]:gap-1'>
       <div className='min-w-0 sm:w-60 lg:w-68'>
         <Skeleton className='h-9 w-full' />
       </div>
@@ -61,7 +61,7 @@ export function LibraryRowsSkeleton() {
   return (
     <div role='status' aria-label='正在加载简历列表' className='resume-gallery'>
       {Array.from({ length: 6 }, (_, index) => (
-        <div key={index}>
+        <div key={index} className='skeleton-group'>
           <div className='resume-cover bg-muted/80'>
             <Skeleton className='resume-paper aspect-[210/297] rounded-sm bg-white/80 shadow-sm dark:bg-neutral-600' />
           </div>

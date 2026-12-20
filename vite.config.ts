@@ -1,3 +1,5 @@
+import { resumeFonts } from './scripts/resume-fonts'
+import { compressAutomerge } from './scripts/compress-automerge'
 import path from 'node:path'
 import { readdir, readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -168,6 +170,8 @@ export default defineConfig({
         )
       },
     },
+    compressAutomerge(),
+    resumeFonts(),
     wasm(),
     // MDX 会去掉 query 再匹配；Skill 文档必须保留 ?raw 的原始文本。
     {

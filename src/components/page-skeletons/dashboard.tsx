@@ -19,7 +19,7 @@ export function DashboardPriorityContentSkeleton() {
   return (
     <LoadingRegion
       label='正在加载求职提醒'
-      className='-mt-3 flex h-10 items-center justify-between'
+      className='skeleton-group -mt-3 flex h-10 items-center justify-between'
     >
       <Skeleton className='h-4 w-20' />
       <Skeleton className='h-4 w-1/4' />

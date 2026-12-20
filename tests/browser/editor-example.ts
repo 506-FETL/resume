@@ -28,3 +28,13 @@ export async function createExample(
 
   return name
 }
+
+// 上一次的「已保存」在退场时仍可见，只有当前状态能作为刷新读回的依据。
+export async function expectLocalSave(page: Page) {
+  const saved = page
+    .getByRole('status')
+    .locator(':scope > :not([inert])')
+    .filter({ hasText: '已保存到本地' })
+
+  await expect(saved).toBeVisible({ timeout: 10000 })
+}

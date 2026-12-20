@@ -1,5 +1,5 @@
 import { expect, type Locator, test } from '@playwright/test'
-import { createExample } from './editor-example'
+import { createExample, expectLocalSave } from './editor-example'
 
 test('纸面定位与逐条编辑，至今只跟随选中的项目', async ({ page, baseURL }) => {
   await createExample(page, baseURL)
@@ -52,7 +52,7 @@ test('纸面定位与逐条编辑，至今只跟随选中的项目', async ({ pa
   await expect(end).toBeEnabled()
 
   await current.click()
-  await expect(page.getByText(/已保存到本地/)).toBeVisible({ timeout: 10000 })
+  await expectLocalSave(page)
   await page.reload()
 
   await paper.getByText('图书预约助手').first().click()
@@ -214,9 +214,7 @@ for (const touch of [false, true]) {
       await expect(rows.nth(3)).toHaveAttribute('data-sort-id', 'job_intent')
       await button('确认').click()
 
-      await expect(page.getByText(/已保存到本地/)).toBeVisible({
-        timeout: 10000,
-      })
+      await expectLocalSave(page)
 
       await page.reload()
       await button('编辑简历').click({ timeout: 15000 })
@@ -271,7 +269,7 @@ test('项目增到十条后切换到第五条，不改动第一条的值', async
   await picker.getByRole('button', { name: '项目5' }).click()
   await expect(name).toHaveValue('项目5')
   await name.fill('预约系统')
-  await expect(page.getByText(/已保存到本地/)).toBeVisible({ timeout: 10000 })
+  await expectLocalSave(page)
   await page.reload()
   await paper.getByText('预约系统', { exact: true }).first().click()
   await expect(name).toHaveValue('预约系统')

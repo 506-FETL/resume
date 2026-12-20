@@ -1,8 +1,5 @@
 import type { ReactNode } from 'react'
-import { motion } from 'motion/react'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
 interface LoadingRegionProps {
@@ -16,20 +13,11 @@ export function LoadingRegion({
   className,
   children,
 }: LoadingRegionProps) {
-  const reduced = useReducedMotion()
-
   return (
-    <motion.div
-      role='status'
-      aria-busy='true'
-      initial={false}
-      animate={{ opacity: 1 }}
-      transition={{ duration: reduced ? 0 : DURATION.fast, ease: EASE.out }}
-      className={className}
-    >
+    <div role='status' aria-busy='true' className={className}>
       <span className='sr-only'>{label}</span>
       {children}
-    </motion.div>
+    </div>
   )
 }
 
@@ -45,7 +33,10 @@ export function ContentSkeleton({
   rows = 3,
 }: ContentSkeletonProps) {
   return (
-    <LoadingRegion label={label} className={cn('space-y-4 p-4', className)}>
+    <LoadingRegion
+      label={label}
+      className={cn('skeleton-group space-y-4 p-4', className)}
+    >
       {Array.from({ length: rows }, (_, index) => (
         <div key={index} className='space-y-2'>
           <Skeleton className='h-4 w-2/5 max-w-48' />
@@ -78,15 +69,17 @@ export function PaperSkeleton({
       )}
     >
       {label && <span className='sr-only'>{label}</span>}
-      <Skeleton className='mb-[8%] h-[4%] min-h-1 w-2/5 rounded-sm' />
-      <Skeleton className='mb-[12%] h-[2%] min-h-0.5 w-3/5 rounded-sm' />
-      {Array.from({ length: compact ? 2 : 3 }, (_, index) => (
-        <div key={index} className='mb-[10%] space-y-[5%]'>
-          <Skeleton className='h-1.5 w-1/4 rounded-sm' />
-          <Skeleton className='h-1 w-full rounded-sm' />
-          <Skeleton className='h-1 w-4/5 rounded-sm' />
-        </div>
-      ))}
+      <div className='skeleton-group h-full'>
+        <Skeleton className='mb-[8%] h-[4%] min-h-1 w-2/5 rounded-sm' />
+        <Skeleton className='mb-[12%] h-[2%] min-h-0.5 w-3/5 rounded-sm' />
+        {Array.from({ length: compact ? 2 : 3 }, (_, index) => (
+          <div key={index} className='mb-[10%] space-y-[5%]'>
+            <Skeleton className='h-1.5 w-1/4 rounded-sm' />
+            <Skeleton className='h-1 w-full rounded-sm' />
+            <Skeleton className='h-1 w-4/5 rounded-sm' />
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -97,7 +90,10 @@ export function FormSkeleton({
   rows = 3,
 }: ContentSkeletonProps) {
   return (
-    <LoadingRegion label={label} className={cn('space-y-5 p-4', className)}>
+    <LoadingRegion
+      label={label}
+      className={cn('skeleton-group space-y-5 p-4', className)}
+    >
       {Array.from({ length: rows }, (_, index) => (
         <div key={index} className='space-y-2'>
           <Skeleton className='h-3 w-20' />
@@ -116,7 +112,7 @@ export function OptionRowsSkeleton({
   rows?: number
 }) {
   return (
-    <LoadingRegion label={label} className='px-2 py-1'>
+    <LoadingRegion label={label} className='skeleton-group px-2 py-1'>
       {Array.from({ length: rows }, (_, index) => (
         <div key={index} className='flex h-8 items-center gap-2'>
           <Skeleton className='size-4 shrink-0' />
@@ -129,7 +125,10 @@ export function OptionRowsSkeleton({
 
 export function CalendarSkeleton() {
   return (
-    <LoadingRegion label='正在加载日历' className='w-[15.5rem] p-3'>
+    <LoadingRegion
+      label='正在加载日历'
+      className='skeleton-group w-[15.5rem] p-3'
+    >
       <div className='flex h-8 items-center justify-between'>
         <Skeleton className='size-6' />
         <Skeleton className='h-4 w-20' />

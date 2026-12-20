@@ -78,7 +78,7 @@ export function PreviewContent({
   onRetry,
 }: {
   entry: ResumePreviewEntry | undefined
-  onRetry: () => void
+  onRetry?: () => void
 }) {
   const reduceMotion = useReducedMotion()
   const [cachedOnMount] = useState(entry?.status === 'ready')
@@ -92,6 +92,8 @@ export function PreviewContent({
 
     if (!element) return
 
+    if (cachedOnMount) setWidth(element.clientWidth)
+
     const observer = new ResizeObserver(([entry]) => {
       setWidth(entry.contentRect.width)
     })
@@ -99,7 +101,7 @@ export function PreviewContent({
     observer.observe(element)
 
     return () => observer.disconnect()
-  }, [])
+  }, [cachedOnMount])
 
   return (
     <div ref={paperRef} className='absolute inset-0'>

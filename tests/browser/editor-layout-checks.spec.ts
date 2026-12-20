@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { createExample } from './editor-example'
+import { createExample, expectLocalSave } from './editor-example'
 
 for (const width of [320, 1440]) {
   test(
@@ -71,9 +71,7 @@ for (const width of [320, 1440]) {
         await expect(button('更换模板')).toBeFocused()
       }
 
-      await expect(page.getByText(/已保存到本地/)).toBeVisible({
-        timeout: 10000,
-      })
+      await expectLocalSave(page)
 
       await page.reload()
       await button('编辑简历').click({ timeout: 12000 })

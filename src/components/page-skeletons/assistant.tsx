@@ -25,7 +25,7 @@ export function AssistantMessagesSkeleton() {
   return (
     <LoadingRegion
       label='正在加载消息'
-      className='mx-auto flex w-full max-w-4xl flex-col gap-6 px-3 py-6 sm:px-6 lg:px-8'
+      className='skeleton-group mx-auto flex w-full max-w-4xl flex-col gap-6 px-3 py-6 sm:px-6 lg:px-8'
     >
       {[0, 1, 2].map((item) => (
         <div
@@ -49,7 +49,7 @@ export function AssistantConversationListSkeleton() {
   return (
     <LoadingRegion
       label='正在加载对话列表'
-      className='flex h-full min-h-0 flex-col gap-1 overflow-hidden px-2 py-1'
+      className='skeleton-group flex h-full min-h-0 flex-col gap-1 overflow-hidden px-2 py-1'
     >
       {[0, 1, 2].map((item) => (
         <Skeleton key={item} className='h-9 w-full rounded-lg' />

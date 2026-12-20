@@ -102,11 +102,15 @@ export function SiteHeader() {
         {isResumeEditor && (
           <motion.div
             key='toolbar'
-            initial={{ opacity: 0, y: reduceMotion ? 0 : -8 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={
+              reduceMotion
+                ? false
+                : { opacity: 0, transform: 'translateY(-8px)' }
+            }
+            animate={{ opacity: 1, transform: 'none' }}
             exit={{
               opacity: 0,
-              y: reduceMotion ? 0 : -4,
+              transform: reduceMotion ? 'none' : 'translateY(-4px)',
               transition: {
                 duration: reduceMotion ? 0 : DURATION.fast,
                 ease: EASE.in,

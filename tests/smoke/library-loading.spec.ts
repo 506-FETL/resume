@@ -158,3 +158,216 @@ test('操作弹窗脚本失败时仍能使用列表，重试只打开选中的�
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
+
+test('可见纸页在排版脚本完成前准备所用字形', async ({ page }) => {
+  let release!: () => void
+
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+
+  await page.route('**/assets/canonical-paged-document-*.js', async (route) => {
+    await pending
+    await route.continue()
+  })
+
+  // WebKit 可能收到字体样式后仍在等待另一份样式表，模拟两者到达时间不同。
+  await page.route(
+    '**/assets/canonical-paged-document-*.css',
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 400))
+      await route.continue()
+    },
+  )
+
+  const fonts: string[] = []
+
+  page.on('request', (request) => {
+    if (
+      request.url().includes('noto-sans-sc-') &&
+      request.url().endsWith('.woff2')
+    )
+      fonts.push(request.url())
+  })
+
+  try {
+    await page.goto('/resume', { waitUntil: 'domcontentloaded' })
+    await expect(page.locator('[data-resume-edit-trigger]')).toBeEnabled()
+    await expect.poll(() => fonts.length).toBeGreaterThan(0)
+  } finally {
+    release()
+  }
+
+  await expect(page.locator('[data-resume-preview-state=ready]')).toContainText(
+    '示例用户',
+  )
+
+  expect(new Set(fonts).size).toBe(fonts.length)
+})
+
+const nativeCompression = Boolean(process.env.VERCEL_ENV)
+
+for (const early of [false, true]) {
+  const fallback = early && !nativeCompression
+  const requestCount = fallback ? 2 : 1
+
+  test(
+    early
+      ? '预览还在生成时点开简历复用同一次排版，按托管环境加载内核并处理副本失败'
+      : '编辑器内核慢到时保留只读首张纸，权限和文档确认后才允许编辑',
+    async ({ page }) => {
+      let release!: () => void
+
+      const pending = new Promise<void>((resolve) => {
+        release = resolve
+      })
+
+      const binaries: string[] = []
+      let releasePaper!: () => void
+
+      const paper = new Promise<void>((resolve) => {
+        releasePaper = resolve
+      })
+
+      let requests = 0
+
+      if (early) {
+        await page.route(
+          '**/assets/canonical-paged-document-*.js',
+          async (route) => {
+            requests++
+            await paper
+            await route.continue()
+          },
+        )
+      }
+
+      await page.route(/\.wasm(\.gz\.bin)?$/, async (route) => {
+        binaries.push(route.request().url())
+
+        if (early && route.request().url().endsWith('.gz.bin'))
+          return route.fulfill({ status: 503, body: '' })
+
+        await pending
+        await route.continue()
+      })
+
+      await page.route('**/rest/v1/rpc/get_automerge_snapshot?*', (r) =>
+        r.fulfill({ json: [] }),
+      )
+
+      await page.route('**/rest/v1/rpc/save_resume_document', (r) =>
+        r.fulfill({
+          json: {
+            resume_id: '00000000-0000-4000-8000-000000000010',
+            display_name: '列表验收',
+            description: null,
+            type: 'default',
+            updated_at: '2026-12-15T00:00:00Z',
+          },
+        }),
+      )
+
+      await page.route('**/functions/v1/resume-comments*', (r) =>
+        r.fulfill({ json: { threads: [] } }),
+      )
+
+      const preview = page.locator('[data-editor-opening]')
+
+      try {
+        await page.goto('/resume', { waitUntil: 'domcontentloaded' })
+
+        if (early) await expect.poll(() => requests).toBe(1)
+        else
+          await expect(
+            page.locator('[data-resume-preview-state=ready]'),
+          ).toContainText('示例用户')
+
+        expect(binaries).toHaveLength(0)
+        await page.locator('[data-resume-edit-trigger]').click()
+        await expect.poll(() => binaries.length).toBe(requestCount)
+        releasePaper()
+        await expect(preview).toContainText('示例用户')
+        await expect(preview.locator('[inert]')).toBeVisible()
+        await expect(page.locator('input[autocomplete=name]')).toHaveCount(0)
+
+        if (early) expect(requests).toBe(1)
+      } finally {
+        releasePaper()
+        release()
+      }
+
+      await expect(
+        page.getByRole('button', { name: '编辑简历', exact: true }),
+      ).toBeVisible()
+
+      await expect(preview).toHaveCount(0)
+      expect(binaries).toHaveLength(requestCount)
+
+      if (fallback) expect(binaries[1]).toMatch(/\.wasm$/)
+
+      expect(binaries[0]).toMatch(
+        nativeCompression ? /\.wasm$/ : /\.wasm\.gz\.bin$/,
+      )
+
+      await page.getByRole('button', { name: '编辑简历', exact: true }).click()
+
+      const name = page.locator('input[autocomplete=name]')
+
+      await expect(name).toHaveValue('示例用户')
+      await name.fill('本地验收')
+      await expect(name).toHaveValue('本地验收')
+    },
+  )
+}
+
+test('手机慢列表按卡片合并骨架动效，减少动效时完全静止', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+
+  let release!: () => void
+
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+
+  await page.route('**/rest/v1/resume_config?*', async (route) => {
+    await pending
+    await route.fallback()
+  })
+
+  try {
+    await page.goto('/resume', { waitUntil: 'domcontentloaded' })
+
+    const gallery = page.locator('[aria-label="正在加载简历列表"]').first()
+
+    await expect(gallery).toBeVisible()
+
+    const pulses = () =>
+      gallery.evaluate((node) => {
+        const active = node
+          .getAnimations({ subtree: true })
+          .filter(
+            (a) => a instanceof CSSAnimation && a.animationName === 'pulse',
+          )
+
+        return { animations: active.length, cards: node.childElementCount }
+      })
+
+    await expect
+      .poll(async () => {
+        const { animations, cards } = await pulses()
+
+        return cards > 0 && animations === cards
+      })
+      .toBe(true)
+
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect.poll(async () => (await pulses()).animations).toBe(0)
+  } finally {
+    release()
+  }
+
+  await expect(
+    page.getByRole('button', { name: '放大预览列表验收' }),
+  ).toBeVisible()
+})

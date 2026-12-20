@@ -68,8 +68,10 @@ export function ResponsiveDialogSection({
       {(isMobile || variant === 'sidebar') && title && (
         <div
           className={cn(
-            'px-6 py-3 bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80 z-10 border-b border-border/40 mb-4',
-            isMobile && 'sticky top-0',
+            'z-10 mb-4 border-b border-border/40 px-6 py-3',
+            isMobile
+              ? 'sticky top-0 bg-background'
+              : 'bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80',
           )}
         >
           <h3 className='text-sm font-semibold tracking-tight text-foreground/70 uppercase'>

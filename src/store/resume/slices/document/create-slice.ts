@@ -1,4 +1,5 @@
 import type { AutomergeResumeDocument, DocumentManager } from '@/lib/automerge'
+import { loadDocumentManager } from '@/lib/automerge/document/load-manager'
 import { readAutomergeSnapshot } from '@/lib/automerge/document/read-snapshot'
 import { CollaborationDocumentLoadError } from '@/lib/automerge/shared/types'
 import { isOfflineResumeId } from '@/lib/offline-resume-manager'
@@ -147,11 +148,10 @@ export function createDocumentSlice(
               )
             : null
 
-        const managerModuleRequest =
-          import('@/lib/automerge/document/manager').then(
-            (module) => ({ status: 'fulfilled' as const, module }),
-            (error: unknown) => ({ status: 'rejected' as const, error }),
-          )
+        const managerModuleRequest = loadDocumentManager().then(
+          (module) => ({ status: 'fulfilled' as const, module }),
+          (error: unknown) => ({ status: 'rejected' as const, error }),
+        )
 
         const initialCloudAppearanceResult =
           source.kind === 'owner'
@@ -185,6 +185,8 @@ export function createDocumentSlice(
           { source },
         )
 
+        const start = performance.now()
+
         const handle = await manager.initialize(
           persistedSnapshotResult?.snapshot,
           (binding) => {
@@ -195,6 +197,13 @@ export function createDocumentSlice(
             ? createdInitialization?.snapshot
             : undefined,
         )
+
+        // 大快照的同步导入已占用一帧时，先让浏览器处理手势和绘制，再规范化旧文档。
+        if (
+          persistedSnapshotResult?.snapshot &&
+          performance.now() - start >= 16
+        )
+          await new Promise<void>((resolve) => setTimeout(resolve, 0))
 
         assertCurrentRequest()
 

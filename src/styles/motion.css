@@ -109,3 +109,92 @@
 .ui-popper-custom-easing {
   animation-timing-function: var(--ui-popper-animation-easing);
 }
+
+/* Base UI 已隔离原始手势量。派生位移也只供本层使用，否则每次触摸都会更新整棵表单。 */
+@property --drawer-height {
+  syntax: '*';
+  inherits: false;
+}
+@property --drawer-frontmost-height {
+  syntax: '*';
+  inherits: false;
+}
+@property --nested-drawers {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --gr-translate-x {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 0;
+}
+@property --gr-translate-y {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 0;
+}
+@property --gr-stack-progress {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@property --gr-stack-scale-base {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+@property --gr-stack-scale {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+@property --gr-stack-shrink {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@property --gr-stack-peek-offset {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 0;
+}
+@property --gr-stack-height {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 0;
+}
+
+/* 只在纯占位区共用一次呼吸，不让标题和可操作的控件一起淡出。 */
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-group {
+    animation: var(--animate-pulse);
+  }
+
+  .skeleton-group :is(.skeleton-group, [data-slot='skeleton']) {
+    animation: none;
+  }
+
+  :is(.skeleton-group, [data-slot='skeleton']) {
+    animation-delay: var(--ui-motion-base);
+  }
+}
+
+@media (width < 48rem), (hover: none) and (pointer: coarse) {
+  :is(
+    [data-slot='drawer-overlay'],
+    [data-slot='dialog-overlay'],
+    [data-slot='alert-dialog-overlay']
+  ) {
+    backdrop-filter: none;
+  }
+
+  :is([data-slot='dialog-overlay'], [data-slot='alert-dialog-overlay']) {
+    background-color: rgb(0 0 0 / 24%);
+  }
+
+  [data-slot='drawer-popup'][data-nested-drawer-open] {
+    filter: none;
+  }
+}
