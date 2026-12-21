@@ -156,8 +156,7 @@ export function ReadingSkeleton() {
         <div className={readingLayout.tools}>
           <div className='skeleton-group flex items-center gap-1 p-1'>
             <Skeleton className='h-8 w-18' />
-            <Skeleton className='ml-1 size-3.5' />
-            <Skeleton className='h-8 w-20' />
+            <Skeleton className='h-8 w-26' />
           </div>
         </div>
       </header>
