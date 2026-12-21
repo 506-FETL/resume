@@ -2,7 +2,11 @@ import { expect, type Page } from '@playwright/test'
 import { ownerId, setupNetwork, signIn } from './page'
 import { api } from './tracker-workspace-data'
 
-export async function openBoard(page: Page, baseURL?: string) {
+export async function openBoard(
+  page: Page,
+  baseURL?: string,
+  customize?: (jobs: Array<Record<string, unknown>>) => void,
+) {
   await setupNetwork(page, baseURL)
   await signIn(page)
 
@@ -30,6 +34,8 @@ export async function openBoard(page: Page, baseURL?: string) {
     created_at: now,
     updated_at: now,
   }))
+
+  customize?.(jobs)
 
   await page.route(api + 'get_app_github_stars', (r) =>
     r.fulfill({ json: null }),

@@ -8,6 +8,7 @@ interface CompanyLogoProps {
   icon: LucideIcon
   imgClassName?: string
   iconClassName?: string
+  letterClassName?: string
 }
 
 const inks = [
@@ -24,6 +25,7 @@ export function CompanyLogo({
   icon: Icon,
   imgClassName,
   iconClassName,
+  letterClassName,
 }: CompanyLogoProps) {
   const [failed, setFailed] = useState(false)
 
@@ -48,6 +50,7 @@ export function CompanyLogo({
         className={cn(
           'grid size-full place-items-center rounded-[inherit] text-[15px] font-semibold dark:brightness-85',
           inks[hash % inks.length],
+          letterClassName,
         )}
       >
         {letter.toUpperCase()}

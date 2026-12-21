@@ -40,7 +40,7 @@ export const ColumnCard = memo(
     }
 
     const titleClass =
-      'min-w-0 flex-1 text-left text-[15px] leading-[1.4] font-semibold whitespace-normal text-foreground'
+      'block w-full text-left text-[15px] leading-[1.4] font-semibold whitespace-normal text-foreground'
 
     const title = (
       <span className='line-clamp-2 text-balance wrap-anywhere break-keep'>
@@ -50,10 +50,24 @@ export const ColumnCard = memo(
 
     const selectionLabel = '选择 ' + job.company + ' ' + job.position
 
+    const shiftClass = cn(
+      'transition-transform',
+      selecting
+        ? 'translate-x-6'
+        : !overlay &&
+            !previewing &&
+            'group-focus-within/job:translate-x-6 group-hover/job:translate-x-6 [@media(pointer:coarse)]:translate-x-6',
+    )
+
+    const motionStyle = {
+      transitionDuration: reduce ? '0s' : DURATION.base + 's',
+      transitionTimingFunction: 'cubic-bezier(' + EASE.out.join(',') + ')',
+    }
+
     return (
       <Card
         className={cn(
-          'group/job grid cursor-grab grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1.5 rounded-[10px] border border-foreground/[0.085] bg-card p-3 shadow-[0_1px_2px_rgba(0,0,0,.04)] ring-0 transition-[background-color,border-color,box-shadow] select-none active:cursor-grabbing',
+          'group/job flex cursor-grab flex-col gap-1.5 rounded-[10px] border border-foreground/[0.085] bg-card p-3 shadow-[0_1px_2px_rgba(0,0,0,.04)] ring-0 transition-[background-color,border-color,box-shadow] select-none active:cursor-grabbing',
           !overlay &&
             !previewing &&
             !selected &&
@@ -61,44 +75,84 @@ export const ColumnCard = memo(
           selected && 'border-primary bg-primary/5',
           job.archived && 'opacity-60',
         )}
-        style={{
-          transitionDuration: reduce ? '0s' : DURATION.base + 's',
-          transitionTimingFunction: 'cubic-bezier(' + EASE.out.join(',') + ')',
-        }}
+        style={motionStyle}
         onClick={overlay ? undefined : activate}
       >
-        <div className='pointer-events-none flex size-6 items-center justify-center self-start rounded-md bg-muted'>
-          <CompanyLogo
-            logo={job.company_logo}
-            company={job.company}
-            icon={Building2}
-          />
-        </div>
-        <div className='flex min-w-0 items-start gap-1'>
-          {overlay ? (
-            <span className={titleClass}>{title}</span>
-          ) : (
-            <Button
-              type='button'
-              variant='ghost'
-              onClick={(event) => {
-                event.stopPropagation()
-                activate(event)
-              }}
-              // 标题保留键盘入口，指针由整卡处理。
-              className={cn(
-                titleClass,
-                'pointer-events-none block h-auto rounded-sm border-0 p-0',
+        <div className='relative flex min-w-0 items-start gap-1'>
+          <div className='absolute top-0 left-0 flex h-[1.3125rem] w-4 items-center justify-center'>
+            {overlay ? (
+              selecting && (
+                <span
+                  className={cn(
+                    'grid size-4 place-items-center rounded border border-input',
+                    selected &&
+                      'border-primary bg-primary text-primary-foreground',
+                  )}
+                >
+                  {selected && <Check className='size-3.5' />}
+                </span>
+              )
+            ) : (
+              <Checkbox
+                checked={selected}
+                aria-label={selectionLabel}
+                className={cn(
+                  'z-10 cursor-pointer transition-[background-color,border-color,box-shadow,color,opacity,transform] after:-inset-x-2 after:-inset-y-1.5',
+                  !selecting &&
+                    'pointer-events-none opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100',
+                  !selecting &&
+                    !reduce &&
+                    '-translate-x-1 focus-visible:translate-x-0',
+                  !selecting &&
+                    !previewing &&
+                    'group-focus-within/job:pointer-events-auto group-focus-within/job:translate-x-0 group-focus-within/job:opacity-100 group-hover/job:pointer-events-auto group-hover/job:translate-x-0 group-hover/job:opacity-100 [@media(pointer:coarse)]:pointer-events-auto [@media(pointer:coarse)]:translate-x-0 [@media(pointer:coarse)]:opacity-100',
+                )}
+                style={{
+                  transitionDuration: reduce ? '0s' : DURATION.fast + 's',
+                  transitionTimingFunction:
+                    'cubic-bezier(' + EASE.out.join(',') + ')',
+                }}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  select(job, event.shiftKey)
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== ' ' || !event.shiftKey) return
+
+                  event.preventDefault()
+                  select(job, true)
+                }}
+              />
+            )}
+          </div>
+          <div className='min-w-0 flex-1 pr-6'>
+            <div className={cn('min-w-0', shiftClass)} style={motionStyle}>
+              {overlay ? (
+                <span className={titleClass}>{title}</span>
+              ) : (
+                <Button
+                  type='button'
+                  variant='ghost'
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    activate(event)
+                  }}
+                  // 标题保留键盘入口，指针由整卡处理。
+                  className={cn(
+                    titleClass,
+                    'pointer-events-none h-auto rounded-sm border-0 p-0',
+                  )}
+                  aria-label={
+                    selecting
+                      ? '选择 ' + job.position
+                      : '查看 ' + job.company + ' ' + job.position
+                  }
+                >
+                  {title}
+                </Button>
               )}
-              aria-label={
-                selecting
-                  ? '选择 ' + job.position
-                  : '查看 ' + job.company + ' ' + job.position
-              }
-            >
-              {title}
-            </Button>
-          )}
+            </div>
+          </div>
           <div className='-my-1 -mr-1.5 flex shrink-0 items-center text-muted-foreground'>
             {overlay ? (
               <span className='flex size-8 items-center justify-center [@media(pointer:coarse)]:size-11'>
@@ -122,59 +176,37 @@ export const ColumnCard = memo(
             )}
           </div>
         </div>
-        <div className='flex h-5 items-center justify-center'>
-          {overlay ? (
-            selecting && (
-              <span
-                className={cn(
-                  'grid size-4 place-items-center rounded border border-input',
-                  selected &&
-                    'border-primary bg-primary text-primary-foreground',
-                )}
-              >
-                {selected && <Check className='size-3.5' />}
-              </span>
-            )
-          ) : (
-            <Checkbox
-              checked={selected}
-              aria-label={selectionLabel}
-              className={cn(
-                'cursor-pointer after:-inset-x-2 after:-inset-y-1.5',
-                !selecting &&
-                  'pointer-events-none opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100',
-                !selecting &&
-                  !previewing &&
-                  'group-focus-within/job:pointer-events-auto group-focus-within/job:opacity-100 group-hover/job:pointer-events-auto group-hover/job:opacity-100 [@media(pointer:coarse)]:pointer-events-auto [@media(pointer:coarse)]:opacity-100',
-              )}
-              style={{
-                transitionDuration: reduce ? '0s' : DURATION.fast + 's',
-              }}
-              onClick={(event) => {
-                event.stopPropagation()
-                select(job, event.shiftKey)
-              }}
-              onKeyDown={(event) => {
-                if (event.key !== ' ' || !event.shiftKey) return
-
-                event.preventDefault()
-                select(job, true)
-              }}
-            />
-          )}
-        </div>
         <div className='flex min-w-0 items-center gap-1.5 text-xs leading-5 text-muted-foreground'>
-          <span className='truncate text-[13px] text-foreground/80'>
-            {job.company}
-          </span>
-          {job.location && (
-            <>
-              <span aria-hidden>·</span>
-              <span className='max-w-[38%] truncate'>{job.location}</span>
-            </>
-          )}
+          <div className='min-w-0 flex-1 pr-6'>
+            <div
+              className={cn('flex min-w-0 items-center gap-1.5', shiftClass)}
+              style={motionStyle}
+            >
+              <div className='pointer-events-none flex size-4.5 shrink-0 items-center justify-center overflow-hidden rounded-[5px] bg-muted'>
+                <CompanyLogo
+                  logo={job.company_logo}
+                  company={job.company}
+                  icon={Building2}
+                  imgClassName='size-3.5'
+                  iconClassName='size-3'
+                  letterClassName='text-[11px] leading-none'
+                />
+              </div>
+              <span className='truncate text-[13px] text-foreground/80'>
+                {job.company}
+              </span>
+              {job.location && (
+                <>
+                  <span aria-hidden className='shrink-0'>
+                    ·
+                  </span>
+                  <span className='max-w-[38%] truncate'>{job.location}</span>
+                </>
+              )}
+            </div>
+          </div>
           {job.salary && (
-            <span className='ml-auto max-w-[46%] truncate tabular-nums'>
+            <span className='max-w-[42%] shrink-0 truncate tabular-nums'>
               {job.salary}
             </span>
           )}

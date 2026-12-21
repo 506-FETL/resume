@@ -201,3 +201,53 @@ test('列头选择保留已勾选的其他列，菜单退出后才收起列', as
   await waitFor(() => expect(onCollapse).toHaveBeenCalledTimes(1))
   expect(screen.queryByRole('menu')).toBeNull()
 })
+
+test('卡片将公司图标置于公司名称前，跟进事项排在日期徽标前且靠右', () => {
+  const future = new Date()
+
+  future.setDate(future.getDate() + 3)
+
+  const yyyy = future.getFullYear()
+  const mm = String(future.getMonth() + 1).padStart(2, '0')
+  const dd = String(future.getDate()).padStart(2, '0')
+
+  const item = {
+    ...job('T'),
+    company: '腾讯',
+    position: '前端开发工程师',
+    next_action: '投递结果',
+    next_action_date: `${yyyy}-${mm}-${dd}`,
+  }
+
+  render(
+    <BoardCardActions
+      columns={{
+        saved: [item],
+        applied: [],
+        assessment: [],
+        screen: [],
+        written: [],
+        interview: [],
+        offer: [],
+        rejected: [],
+      }}
+      onMove={vi.fn()}
+    >
+      <ColumnCard job={item} />
+    </BoardCardActions>,
+  )
+
+  const company = screen.getByText('腾讯')
+  const companyRow = company.parentElement!
+
+  expect(companyRow.firstElementChild?.textContent).toBe('腾')
+  expect(companyRow.children[1]).toBe(company)
+
+  const action = screen.getByText('投递结果')
+  const schedule = screen.getByText('3 天后')
+  const followUpRow = action.parentElement!
+
+  expect(followUpRow.className).toContain('justify-end')
+  expect(followUpRow.children[0]).toBe(action)
+  expect(followUpRow.children[1]).toBe(schedule)
+})
