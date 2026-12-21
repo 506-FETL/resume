@@ -180,11 +180,16 @@ test('窄屏 JD 允许指定词，原文作为纯文字显示，离开返回后�
 })
 
 test('脚本失败时保留示例和重试入口，避免用户输入后丢失', async ({ page }) => {
-  await page.route('**/assets/public-tools-*.js', (r) => r.abort(), {
-    times: 1,
-  })
+  const toolScript = /\/assets\/public-tools-[^/]+\.js$/
 
-  await page.goto(checker)
+  await page.route(toolScript, (route) => route.abort(), { times: 1 })
+
+  // 静态表单本来就禁用。先确认脚本已失败，再检查重试入口。
+  await Promise.all([
+    page.waitForEvent('requestfailed', (req) => toolScript.test(req.url())),
+    page.goto(checker, { waitUntil: 'commit' }),
+  ])
+
   await expect(page.getByLabel('简历正文')).toBeDisabled()
   await expect(page.locator('#walkthrough')).toBeVisible()
   await page.getByRole('link', { name: '重新加载工具' }).click()
