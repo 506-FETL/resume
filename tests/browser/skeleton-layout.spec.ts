@@ -101,14 +101,28 @@ for (const [width, height] of [
     const heading = page.locator('header')
     const paper = page.locator('header + div > div').first()
 
-    await expect(paper).toBeVisible()
+    // 路由骨架交接时节点可能被隐藏。两处都可测量时在同一帧读取。
+    const visible = heading.or(paper).filter({ visible: true })
+    let loading: number[][] = []
 
-    const before = await bounds(heading)
-    const [sheet] = await bounds(paper)
+    await expect
+      .poll(async () => {
+        loading = await bounds(visible)
+
+        return (
+          loading.length === 2 && loading.every(([, , w, h]) => w > 0 && h > 0)
+        )
+      })
+      .toBe(true)
+
+    const [before, sheet] = loading
 
     release()
 
-    await expect(page.getByRole('group', { name: '阅读缩放' })).toBeVisible()
+    const zoom = page.getByRole('group', { name: '阅读缩放' })
+
+    await expect(zoom).toBeVisible()
+    await expect(zoom.locator('.lucide-zoom-in')).toHaveCount(1)
 
     const sheetRegion = page
       .getByRole('main', { name: '简历阅读区' })
@@ -117,7 +131,7 @@ for (const [width, height] of [
 
     await expect(sheetRegion).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
-    expect(await bounds(heading)).toEqual(before)
+    expect(await bounds(heading)).toEqual([before])
 
     const [after] = await bounds(sheetRegion)
 
