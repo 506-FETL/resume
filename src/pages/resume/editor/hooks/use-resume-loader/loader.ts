@@ -1,7 +1,7 @@
 import { useShallow } from 'zustand/react/shallow'
 import { createOwnerResumeLoader } from './owner'
 import type { LoadedDocumentIdentity } from './route'
-import { parseCollaborationRoute, getCollaborationLoadKey } from './route'
+import { useCollaborationRoute, getCollaborationLoadKey } from './route'
 import { hydrateLoadedAppearance, isOwnerMustHostError } from './appearance'
 import { useResumeLoaderCleanup, useResumeDeletion } from './lifecycle'
 import { canReuseLoadedDocument } from './reuse'
@@ -54,21 +54,19 @@ export function useResumeLoader() {
   const currentUser = useUserStore((state) => state.currentUser)
   const authStatus = useUserStore((state) => state.authStatus)
 
-  const collaborationRoute = parseCollaborationRoute(searchParams)
+  const route = useCollaborationRoute(searchParams)
   const queryResumeId = searchParams.get('resumeId')
 
   const routeResumeId =
-    collaborationRoute.kind === 'invite' ||
-    collaborationRoute.kind === 'host-recovery'
-      ? collaborationRoute.resumeId
+    route.kind === 'invite' || route.kind === 'host-recovery'
+      ? route.resumeId
       : undefined
 
   const activeResumeId = routeResumeId ?? queryResumeId ?? resumeId ?? undefined
-  const loadKey = getCollaborationLoadKey(collaborationRoute, activeResumeId)
+  const loadKey = getCollaborationLoadKey(route, activeResumeId)
 
   const collaborationAuthKey =
-    collaborationRoute.kind === 'invite' ||
-    collaborationRoute.kind === 'host-recovery'
+    route.kind === 'invite' || route.kind === 'host-recovery'
       ? `${authStatus}:${currentUser?.id ?? 'none'}`
       : 'owner'
 
@@ -98,7 +96,6 @@ export function useResumeLoader() {
       }
     }
 
-    const route = parseCollaborationRoute(new URLSearchParams(location.search))
     const authState = useUserStore.getState()
     const authenticatedUser = authState.currentUser
     const authenticatedUserId = authenticatedUser?.id ?? null
@@ -383,6 +380,7 @@ export function useResumeLoader() {
     location.pathname,
     location.search,
     navigate,
+    route,
   ])
 
   useResumeDeletion(activeResumeId, currentUser)

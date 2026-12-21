@@ -12,6 +12,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useMobileSidebarOpen,
   useSidebar,
 } from '@/components/ui/sidebar'
 import { AssistantEntry } from './assistant-entry'
@@ -29,7 +30,8 @@ export function AppSidebar({
   onClick,
   ...props
 }: ComponentProps<typeof Sidebar>) {
-  const { isMobile, openMobile, setOpenMobile } = useSidebar()
+  const openMobile = useMobileSidebarOpen()
+  const { isMobile, setOpenMobile } = useSidebar()
 
   // 手机菜单和抽屉并行准备，不在关闭的侧栏中下载菜单依赖。
   useEffect(() => {

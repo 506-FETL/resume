@@ -129,7 +129,10 @@ async function loadPage() {
   const { default: WorkspaceApp } = await (earlyWorkspaceApp ??
     loadWorkspaceApp())
 
-  if (opening?.visible) {
+  if (
+    opening?.visible ||
+    container.querySelector('#workspace-opening article button')
+  ) {
     const [layout, content] = await Promise.all([shell, page])
 
     if (!layout || !content) throw new Error('首屏资源加载失败')

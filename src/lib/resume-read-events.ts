@@ -1,3 +1,5 @@
+import { clearRecentCards } from './recent-resume-storage'
+
 interface ResumeReadReceipt {
   owner: string
   label: { resume_id: string; display_name: string; updated_at: string }
@@ -14,6 +16,8 @@ export function notifyResumeReadChanged(
   resumeId?: string,
   receipt?: ResumeReadReceipt,
 ): void {
+  if (!resumeId?.startsWith('local-')) clearRecentCards()
+
   listeners.forEach((listener) => listener(resumeId, receipt))
 }
 

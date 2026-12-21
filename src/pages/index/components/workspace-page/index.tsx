@@ -1,3 +1,4 @@
+import { latestResumes } from '../../opening-cards'
 import type { Resume } from '../../types'
 import { useEffect, useMemo } from 'react'
 import { DashboardLayout } from '@/features/dashboard/layout'
@@ -5,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import AnimatedContent from '@/components/motion/animated-content'
 import { PageLayout } from '@/components/layout/page-layout'
 import { Button } from '@/components/ui/button'
+import { useDelayedBusy } from '@/hooks/use-delayed-busy'
 import { RecentResumesSkeleton } from '@/features/dashboard/skeleton'
 import { DashboardPageSkeleton } from '@/components/page-skeletons/dashboard'
 import useUserStore from '@/store/user'
@@ -37,6 +39,35 @@ import { hasAuthCallback } from '@/lib/auth/recovery-callback'
 
 const EMPTY_RESUMES: Resume[] = []
 
+function LoginStatus() {
+  const visible = useDelayedBusy(true, 1500)
+  const retry = useDelayedBusy(true, 8000)
+
+  return (
+    <div className='absolute inset-x-0 top-28 flex justify-center'>
+      <div
+        role='status'
+        className={
+          visible
+            ? 'flex items-center gap-2 rounded-lg border bg-background px-3 py-2 text-sm shadow-sm'
+            : 'sr-only'
+        }
+      >
+        {retry ? '登录确认时间较长' : '正在确认登录状态…'}
+        {retry && (
+          <Button
+            size='sm'
+            variant='outline'
+            onClick={() => window.location.reload()}
+          >
+            刷新重试
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export default function DashboardPage() {
   const user = useUserStore((state) => state.currentUser)
   const authStatus = useUserStore((state) => state.authStatus)
@@ -53,13 +84,7 @@ export default function DashboardPage() {
   const recentResumes = useMemo(() => {
     if (!accountMatches) return EMPTY_RESUMES
 
-    return [...cloudState.items, ...localState.items]
-      .sort(
-        (a, b) =>
-          (Date.parse(b.updated_at || b.created_at) || 0) -
-          (Date.parse(a.updated_at || a.created_at) || 0),
-      )
-      .slice(0, 2)
+    return latestResumes(cloudState.items, localState.items)
   }, [accountMatches, cloudState.items, localState.items])
 
   const isOnline = Boolean(user)
@@ -144,7 +169,7 @@ export default function DashboardPage() {
         mode='popLayout'
       >
         {mode === 'pending' ? (
-          <DashboardPageSkeleton contentOnly />
+          <DashboardPageSkeleton contentOnly pendingStatus={<LoginStatus />} />
         ) : (
           <DashboardLayout
             recent={
@@ -174,16 +199,10 @@ export default function DashboardPage() {
                       }
                     >
                       {recentResumes.length ? (
-                        <div
-                          className={
-                            recentResumes.length === 1
-                              ? 'resume-spread resume-single'
-                              : 'resume-spread'
-                          }
-                        >
+                        <div className='recent-list'>
                           {recentResumes.map((resume) => (
                             <RecentResumeCard
-                              key={`${accountId ?? 'guest'}:${resume.isOffline ? 'local' : 'cloud'}:${resume.resume_id}:${resume.updated_at}`}
+                              key={`${accountId ?? 'guest'}:${resume.isOffline ? 'local' : 'cloud'}:${resume.resume_id}`}
                               resume={resume}
                             />
                           ))}
@@ -195,7 +214,9 @@ export default function DashboardPage() {
                     {accountMatches && cloudState.error && (
                       <ResourceError
                         label='云端简历'
-                        hasLoaded={cloudState.hasLoaded}
+                        hasLoaded={
+                          cloudState.hasLoaded || cloudState.items.length > 0
+                        }
                         retry={() => retrySource('cloud')}
                       />
                     )}

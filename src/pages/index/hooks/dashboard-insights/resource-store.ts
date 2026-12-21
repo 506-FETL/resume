@@ -23,7 +23,7 @@ export function createDashboardResource<T>(
     hasLoaded: true,
   }
 
-  function load(accountId: string | null) {
+  function load(accountId: string | null, read = fetcher) {
     owner = accountId
 
     if (!owner) {
@@ -34,7 +34,7 @@ export function createDashboardResource<T>(
 
     if (pending) return
 
-    const task = fetcher(owner)
+    const task = read(owner)
 
     pending = task
     useResource.setState({ loading: true, error: null })
@@ -46,11 +46,28 @@ export function createDashboardResource<T>(
         pending = undefined
         useResource.setState({ data, loading: false, hasLoaded: true })
       },
-      () => {
+      (error) => {
         if (pending !== task) return
 
         pending = undefined
-        useResource.setState({ loading: false, error: '加载失败' })
+
+        // 新函数未进入旧项目的 schema cache 时才回退，拒绝访问和超时不放大请求。
+        if (read !== fetcher && error?.code === 'PGRST202') {
+          load(accountId)
+
+          return
+        }
+
+        const revoked =
+          error?.code === '42501' ||
+          error?.status === 401 ||
+          error?.status === 403
+
+        useResource.setState({
+          ...(revoked ? initial : {}),
+          loading: false,
+          error: '加载失败',
+        })
       },
     )
   }

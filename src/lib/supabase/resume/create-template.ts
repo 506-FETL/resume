@@ -1,3 +1,4 @@
+import { notifyWorkspaceChanges } from '@/lib/workspace-changes'
 import type { PreparedResumeCreation } from '@/lib/resume-template/create/types'
 import type { PersistedResumeSnapshot } from '@/lib/schema'
 import { isCloudResumeId } from '@/lib/resume-id'
@@ -76,6 +77,7 @@ export async function createResumeFromSnapshot(
 
   if (error) throw error
 
+  notifyWorkspaceChanges(user.id, 'versions', 'weeklyEdits')
   notifyResumeReadChanged(prepared.resumeId)
   rememberInitialization(data, user.id, accountVersion)
 

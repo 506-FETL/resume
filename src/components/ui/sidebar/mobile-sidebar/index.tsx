@@ -7,7 +7,11 @@ import {
   DrawerTitle,
 } from '@/components/ui/drawer'
 import { cn } from '@/lib/utils'
-import { SIDEBAR_WIDTH_MOBILE, useSidebar } from '../sidebar-context'
+import {
+  SIDEBAR_WIDTH_MOBILE,
+  useMobileSidebarOpen,
+  useSidebar,
+} from '../sidebar-context'
 import type { MobileSidebarProps } from './types'
 
 export default function MobileSidebar({
@@ -16,7 +20,8 @@ export default function MobileSidebar({
   children,
   ...props
 }: MobileSidebarProps) {
-  const { openMobile, setOpenMobile, mobileTriggerRef } = useSidebar()
+  const openMobile = useMobileSidebarOpen()
+  const { setOpenMobile, mobileTriggerRef } = useSidebar()
 
   const [mounted, setMounted] = React.useState(openMobile)
 

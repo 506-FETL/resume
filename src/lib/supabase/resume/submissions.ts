@@ -1,3 +1,4 @@
+import { notifyWorkspaceChanges } from '@/lib/workspace-changes'
 import type {
   JobSubmission,
   JobSubmissionMaterial,
@@ -69,6 +70,13 @@ async function invokeSubmission(
       detail?.conflictJobId ?? null,
     )
   }
+
+  if (
+    input.action === 'record' ||
+    input.action === 'resolve' ||
+    input.action === 'update-details'
+  )
+    notifyWorkspaceChanges(user.id, 'jobs')
 
   return data
 }

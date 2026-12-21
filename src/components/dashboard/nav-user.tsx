@@ -8,6 +8,8 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import useCurrentUser from '@/hooks/use-current-user'
+import useUserStore from '@/store/user'
+import { Skeleton } from '@/components/ui/skeleton'
 import { CurrentUserAvatar } from '../current-user-avatar'
 import { AccountMenu } from './account-menu'
 import { ChangelogIndicator } from './changelog-indicator'
@@ -15,6 +17,9 @@ import { ChangelogIndicator } from './changelog-indicator'
 export function NavUser() {
   const user = useCurrentUser()
   const { isMobile } = useSidebar()
+  const unknown = useUserStore((state) => state.authStatus === 'unknown')
+
+  if (unknown) return <Skeleton className='h-12 w-full' />
 
   return (
     <SidebarMenu>

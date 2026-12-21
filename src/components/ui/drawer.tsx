@@ -175,9 +175,6 @@ function DrawerContent({
   const { hasSnapPoints, modal, showSwipeHandle, swipeDirection } = useDrawer()
   const { reduceMotion, ref: motionRef } = useDrawerMotion(forwardedRef)
 
-  const [contentElement, setContentElement] =
-    React.useState<HTMLDivElement | null>(null)
-
   const swipeAxis =
     swipeDirection === 'down' || swipeDirection === 'up' ? 'y' : 'x'
 
@@ -235,30 +232,40 @@ function DrawerContent({
           {...props}
         >
           {showSwipeHandle && <DrawerSwipeHandle />}
-          <DrawerPrimitive.Content
-            data-slot='drawer-content'
-            data-base-ui-swipe-ignore=''
-            onTouchStart={(event) => {
-              if (
-                event.target instanceof HTMLElement &&
-                event.target.isContentEditable
-              ) {
-                // 键盘适配的隐藏后聚焦会让 iOS 丢失富文本光标，保留原生点按聚焦。
-                event.stopPropagation()
-              }
-            }}
-            className={cn(
-              'flex min-h-0 flex-1 touch-auto flex-col overflow-hidden overscroll-contain rounded-[inherit] transition-opacity duration-(--ui-motion-base) ease-(--ui-motion-enter-ease) select-text group-data-nested-drawer-open/drawer-popup:opacity-0 group-data-nested-drawer-swiping/drawer-popup:opacity-100 group-data-swiping/drawer-popup:select-none',
-            )}
-            ref={setContentElement}
-          >
-            <PortalContainerProvider container={contentElement}>
-              {children}
-            </PortalContainerProvider>
-          </DrawerPrimitive.Content>
+          <DrawerBody>{children}</DrawerBody>
         </DrawerPrimitive.Popup>
       </DrawerPrimitive.Viewport>
     </DrawerPortal>
+  )
+}
+
+// Portal 容器挂载后只更新正文，避免重新计算遮罩与滑动面板。
+function DrawerBody({ children }: { children: React.ReactNode }) {
+  const [contentElement, setContentElement] =
+    React.useState<HTMLDivElement | null>(null)
+
+  return (
+    <DrawerPrimitive.Content
+      data-slot='drawer-content'
+      data-base-ui-swipe-ignore=''
+      onTouchStart={(event) => {
+        if (
+          event.target instanceof HTMLElement &&
+          event.target.isContentEditable
+        ) {
+          // 键盘适配的隐藏后聚焦会让 iOS 丢失富文本光标，保留原生点按聚焦。
+          event.stopPropagation()
+        }
+      }}
+      className={cn(
+        'flex min-h-0 flex-1 touch-auto flex-col overflow-hidden overscroll-contain rounded-[inherit] transition-opacity duration-(--ui-motion-base) ease-(--ui-motion-enter-ease) select-text group-data-nested-drawer-open/drawer-popup:opacity-0 group-data-nested-drawer-swiping/drawer-popup:opacity-100 group-data-swiping/drawer-popup:select-none',
+      )}
+      ref={setContentElement}
+    >
+      <PortalContainerProvider container={contentElement}>
+        {children}
+      </PortalContainerProvider>
+    </DrawerPrimitive.Content>
   )
 }
 

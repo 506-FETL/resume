@@ -1,3 +1,4 @@
+import { notifyWorkspaceChanges } from '@/lib/workspace-changes'
 import supabase from '../../../client'
 import { getCurrentUser } from '../../../user'
 import type {
@@ -27,6 +28,8 @@ export async function createNextResumeVersion(
 
   if (!Number.isSafeInteger(versionId) || versionId <= 0)
     throw new Error('新版本创建结果无效')
+
+  notifyWorkspaceChanges(user.id, 'versions', 'weeklyEdits')
 
   return versionId
 }
@@ -63,6 +66,8 @@ export async function createResumeHistoryVersion(
   if (error) {
     throw error
   }
+
+  notifyWorkspaceChanges(user.id, 'versions', 'weeklyEdits')
 
   return { ...data, snapshot: input.snapshot } as ResumeHistoryVersionRow
 }
@@ -116,6 +121,8 @@ export async function deleteResumeHistoryVersion(id: number) {
   if (error) {
     throw error
   }
+
+  notifyWorkspaceChanges(user.id, 'versions', 'weeklyEdits')
 
   if (typeof window !== 'undefined') {
     window.dispatchEvent(
