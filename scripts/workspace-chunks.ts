@@ -1,14 +1,28 @@
 import path from 'node:path'
 import type { Rollup } from 'vite'
-import { workspaceIcons, resumeIcons, authIcons } from './workspace-icons'
+import {
+  workspaceIcons,
+  resumeIcons,
+  authIcons,
+  editorIcons,
+} from './workspace-icons'
 
 // 按生产包实测的共用范围分组。直达公开页也需要按钮，不能从这里引入工作台。
 const sources: Record<string, string[]> = {
   // 首页和应用都需要的微型依赖，和按钮样式合并工具分开，避免首页拉入 tailwind-merge。
   'ui-core': ['lib/motion', 'hooks/use-reduced-motion'],
   'common-ui': ['components/ui/button', 'lib/utils', 'lib/merge-classes'],
-  'user-state': ['store/user'],
+  'user-state': [
+    'store/user',
+    'lib/workspace-changes',
+    'store/resume/current',
+    'lib/recent-resume-storage',
+    'lib/resume-read-events',
+  ],
+  // 认证不能等待统计和离线数据库。两个直达入口已提前发现这个轻量分包。
   'first-resume': [
+    'lib/supabase/workspace-start',
+    'lib/supabase/dashboard-query',
     'routes/first-resume',
     'features/first-resume/handoff',
     'store/resume-library/empty',
@@ -18,9 +32,11 @@ const sources: Record<string, string[]> = {
     'components/auth-session/subscription',
     'lib/supabase/client',
     'lib/supabase/github-stars',
+    'lib/supabase/resume/read-owned-row',
     'lib/supabase/user/profile',
   ],
   'workspace-ui': [
+    'components/ui/portal-container',
     'components/ui/spinner.css',
     'features/dashboard/layout/style.css',
     'features/history/layout.css',
@@ -107,13 +123,15 @@ const sources: Record<string, string[]> = {
     'components/ui/avatar',
     'components/current-user-avatar',
   ],
-  dialog: ['components/ui/dialog', 'components/ui/portal-container'],
+  dialog: ['components/ui/dialog'],
   popper: ['lib/popper-animation'],
   collapsible: ['components/ui/collapsible'],
   'dashboard-data': [
     'lib/supabase/resume/dashboard-cards',
     'lib/offline-resume-manager/dashboard',
     'pages/index/store',
+    'pages/index/opening-cards',
+    'pages/index/recent-cards',
     'pages/index/utils',
     'pages/index/hooks/dashboard-insights/resource-store',
     'pages/index/hooks/dashboard-insights/jobs',
@@ -121,16 +139,20 @@ const sources: Record<string, string[]> = {
     'pages/index/hooks/dashboard-insights/resources',
   ],
   'ats-summary': [
+    'features/tracker/follow-up',
     'lib/ats/constants',
     'lib/ats/result/values',
     'lib/ats/rating',
   ],
   'offline-resumes': [
+    'lib/schema/resume/resume-type',
     'lib/offline-resume-manager/database',
     'lib/resume-template/list-binding',
     'lib/schema/resume/template-binding',
   ],
   'resume-cards': [
+    'features/resume-creation/hooks/use-creation-dialog',
+    'lib/automerge/document/load-manager',
     'lib/supabase/resume/persisted-fields',
     'lib/resume-preparation/storage',
     'lib/job-context-url',
@@ -142,7 +164,6 @@ const sources: Record<string, string[]> = {
     'lib/supabase/resume/config',
     'lib/offline-resume-manager/queries',
     'lib/offline-resume-manager/library-index',
-    'lib/resume-read-events',
     'utils/error',
   ],
   'form-fields': [
@@ -216,6 +237,7 @@ function dependencyChunk(id: string) {
     if (workspaceIcons.has(icon)) return 'workspace-ui'
     if (resumeIcons.has(icon)) return 'resume-icons'
     if (authIcons.has(icon)) return 'auth-icons'
+    if (editorIcons.has(icon)) return 'editor-icons'
 
     return
   }
@@ -235,6 +257,7 @@ function dependencyChunk(id: string) {
   )
     return 'workspace-runtime'
   if (id.includes('/idb/')) return 'offline-resumes'
+  if (id.startsWith('/lodash/')) return 'document-utils'
   if (id.startsWith('/zod/')) return 'template-identity'
   if (/\/dayjs\/(dayjs\.min|plugin\/relativeTime|locale\/zh-cn)\.js/.test(id))
     return 'resume-cards'

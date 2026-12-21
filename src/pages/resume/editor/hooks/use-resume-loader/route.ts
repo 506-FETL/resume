@@ -1,5 +1,5 @@
 import type { AutomergeUrl } from '@automerge/automerge-repo'
-import { parseAutomergeUrl } from '@automerge/automerge-repo/slim'
+import { use, useMemo } from 'react'
 
 export type CollaborationRoute =
   | { kind: 'none' }
@@ -19,8 +19,29 @@ export interface LoadedDocumentIdentity {
   loadKey: string
 }
 
-export function parseCollaborationRoute(
+function loadUrlParser() {
+  return import('./document-url').then(
+    ({ parseAutomergeUrl }) => parseAutomergeUrl,
+  )
+}
+
+let parser: ReturnType<typeof loadUrlParser> | undefined
+
+export function useCollaborationRoute(params: URLSearchParams) {
+  // 只有协作邀请需要引擎校验地址。复用同一份模块请求，校验完成前不加载文档。
+  const parseUrl = params.has('docUrl')
+    ? use((parser ??= loadUrlParser()))
+    : null
+
+  return useMemo(
+    () => parseCollaborationRoute(params, parseUrl),
+    [params, parseUrl],
+  )
+}
+
+function parseCollaborationRoute(
   params: URLSearchParams,
+  parseAutomergeUrl: Awaited<ReturnType<typeof loadUrlParser>> | null,
 ): CollaborationRoute {
   const hasSessionId = params.has('collabSession')
   const hasDocumentUrl = params.has('docUrl')
@@ -31,7 +52,8 @@ export function parseCollaborationRoute(
   if (!hasSessionId && !hasDocumentUrl) return { kind: 'none' }
   if (resumeId && sessionId && hasSessionId && !hasDocumentUrl)
     return { kind: 'host-recovery', resumeId, sessionId }
-  if (!resumeId || !sessionId || !documentUrl) return { kind: 'invalid' }
+  if (!resumeId || !sessionId || !documentUrl || !parseAutomergeUrl)
+    return { kind: 'invalid' }
 
   try {
     const { documentId } = parseAutomergeUrl(documentUrl as AutomergeUrl)

@@ -1,4 +1,8 @@
-export { SidebarProvider, useSidebar } from './sidebar-context'
+export {
+  SidebarProvider,
+  useMobileSidebarOpen,
+  useSidebar,
+} from './sidebar-context'
 
 export {
   SidebarGroup,

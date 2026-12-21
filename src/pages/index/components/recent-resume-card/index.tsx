@@ -1,21 +1,16 @@
-import { prepareEditor } from '@/routes/editor'
+import { loadEditor } from '@/routes/load-editor'
 import { Cloud, FileCheck2, HardDrive, Pencil } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { formatRelativeTime } from '@/utils/date'
 import { Badge } from '@/components/ui/badge'
-import useUserStore from '@/store/user'
 import useCurrentResumeStore from '@/store/resume/current'
 import { RESUME_BADGE_COLORS } from '@/features/resume-preview/badge'
 import type { Resume } from '../../types'
-import ResumeThumbnail from './resume-thumbnail'
 
 export default function RecentResumeCard({ resume }: { resume: Resume }) {
   const navigate = useNavigate()
-  const reduced = useReducedMotion()
   const Storage = resume.isOffline ? HardDrive : Cloud
-  const accountId = useUserStore((state) => state.currentUser?.id ?? null)
 
   const updatedAt = resume.updated_at || resume.created_at
 
@@ -24,45 +19,21 @@ export default function RecentResumeCard({ resume }: { resume: Resume }) {
       .getState()
       .setCurrentResume(resume.resume_id, resume.type)
 
-    prepareEditor({
-      accountId,
-      resumeId: resume.resume_id,
-      updatedAt,
-      templateBinding: resume.templateBinding,
-    })
-
+    loadEditor(resume.resume_id)
     navigate(check ? '/resume/editor?check=1' : '/resume/editor')
   }
 
   const name = resume.display_name || '未命名简历'
 
   return (
-    <article
-      className='flex min-w-0 flex-col gap-3'
-      data-reduced={reduced || undefined}
-    >
-      <div className='desk-mount'>
-        <div className='desk-paper'>
-          <ResumeThumbnail
-            accountId={accountId}
-            resumeId={resume.resume_id}
-            updatedAt={updatedAt}
-            templateBinding={resume.templateBinding}
-          />
-          <Button
-            variant='ghost'
-            className='absolute inset-0 h-full w-full rounded-none hover:bg-transparent focus-visible:ring-inset dark:hover:bg-transparent'
-            aria-label={`编辑《${name}》`}
-            onClick={() => openResume()}
-          />
-        </div>
-      </div>
-      <div className='flex min-w-0 flex-1 flex-col gap-3'>
-        <div>
-          <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+    <article className='recent-row'>
+      <div className='relative flex min-w-0 flex-1 items-center gap-2.5 @md/recent:gap-4'>
+        <span aria-hidden className='recent-icon' />
+        <div className='min-w-0'>
+          <div className='flex flex-wrap items-center gap-x-1.5 gap-y-1'>
             <h2
               title={name}
-              className='line-clamp-2 min-w-0 text-base leading-6 font-semibold tracking-tight [overflow-wrap:anywhere] @md/spread:text-xl'
+              className='line-clamp-2 min-w-0 text-[15px] leading-6 font-semibold tracking-tight [overflow-wrap:anywhere] @md/recent:text-[17px]'
             >
               {name}
             </h2>
@@ -92,27 +63,33 @@ export default function RecentResumeCard({ resume }: { resume: Resume }) {
             )}
           </p>
         </div>
-        <div className='mt-auto flex flex-wrap items-center gap-1'>
-          <Button
-            className='desk-edit text-[13px]'
-            size='sm'
-            variant='outline'
-            onClick={() => openResume()}
-          >
-            <Pencil aria-hidden className='size-3.5' />
-            继续编辑
-          </Button>
-          <Button
-            size='sm'
-            title='检查并导出'
-            className='desk-export px-2 text-[13px] text-muted-foreground'
-            variant='ghost'
-            onClick={() => openResume(true)}
-          >
-            <FileCheck2 aria-hidden className='size-4' />
-            <span>检查并导出</span>
-          </Button>
-        </div>
+        <Button
+          variant='ghost'
+          className='absolute inset-0 h-full w-full hover:bg-transparent dark:hover:bg-transparent'
+          aria-label={`编辑《${name}》`}
+          onClick={() => openResume()}
+        />
+      </div>
+      <div className='flex shrink-0 items-center gap-0.5 @md/recent:gap-1'>
+        <Button
+          className='h-9 px-2 text-xs @md/recent:px-3 @md/recent:text-[13px]'
+          size='sm'
+          variant='outline'
+          onClick={() => openResume()}
+        >
+          <Pencil aria-hidden className='size-3.5' />
+          继续编辑
+        </Button>
+        <Button
+          size='sm'
+          title='检查并导出'
+          className='size-9 px-0 text-[13px] text-muted-foreground @md/recent:w-auto @md/recent:px-2'
+          variant='ghost'
+          onClick={() => openResume(true)}
+        >
+          <FileCheck2 aria-hidden className='size-4' />
+          <span className='sr-only @md/recent:not-sr-only'>检查并导出</span>
+        </Button>
       </div>
     </article>
   )

@@ -1,3 +1,4 @@
+import { notifyWorkspaceChanges } from '@/lib/workspace-changes'
 import { applyVariantChange } from '@/components/jd-variant/utils/apply-changes'
 import { notifyResumeReadChanged } from '@/lib/resume-read-events'
 import type {
@@ -118,6 +119,7 @@ export async function cloneResumeAsDraft(args: {
 
   const resumeId = (data as { resume_id: string }).resume_id
 
+  notifyWorkspaceChanges(user.id, 'versions', 'weeklyEdits')
   notifyResumeReadChanged(resumeId)
 
   return resumeId

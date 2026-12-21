@@ -1,6 +1,5 @@
 import { createElement } from 'react'
-import { loadDocumentManager } from '@/lib/automerge/document/load-manager'
-import { isCloudResumeId } from '@/lib/resume-id'
+import { loadEditor } from './load-editor'
 import { EditorOpening } from '@/features/resume-preview/components/editor-opening'
 import { useResumePreviewStore } from '@/features/resume-preview/preview-cache'
 import {
@@ -20,8 +19,5 @@ export function prepareEditor(request: ResumePreviewRequest) {
       : null,
   )
 
-  if (isCloudResumeId(request.resumeId)) loadDocumentManager().catch(() => {})
-
-  import('@/pages/resume/editor').catch(() => {})
-  import('@/pages/resume/editor/components/editor-workspace').catch(() => {})
+  loadEditor(request.resumeId)
 }

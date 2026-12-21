@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { PageLayout } from '@/components/layout/page-layout'
 import { LoadingRegion } from '@/components/loading-skeleton'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -39,7 +39,9 @@ export function DashboardChartSkeleton() {
 export function DashboardPageSkeleton({
   guest = false,
   contentOnly = false,
+  pendingStatus,
 }: {
+  pendingStatus?: ReactNode
   guest?: boolean
   contentOnly?: boolean
 }) {
@@ -49,9 +51,10 @@ export function DashboardPageSkeleton({
     <Wrapper>
       <DashboardLayout
         recent={
-          <section className='flex min-w-0 flex-col gap-5'>
+          <section className='relative flex min-w-0 flex-col gap-5'>
             <RecentHeading />
             <RecentResumesSkeleton />
+            {pendingStatus}
           </section>
         }
         agenda={

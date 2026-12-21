@@ -1,3 +1,4 @@
+import { notifyWorkspaceChanges } from '@/lib/workspace-changes'
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js'
 import { notifyResumeReadChanged } from '@/lib/resume-read-events'
 import { isCloudResumeId, ResumeNotFoundError } from '@/lib/resume-id'
@@ -19,6 +20,8 @@ export async function updateResumeLibraryMeta(
     .single()
 
   if (error) throw error
+
+  if ('display_name' in fields) notifyWorkspaceChanges(userId, 'versions')
 
   notifyResumeReadChanged(resumeId)
 

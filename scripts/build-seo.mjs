@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { JSDOM } from 'jsdom'
 import { site, noindex, verification } from './seo-config.mjs'
 import { buildFirstResumePages } from './build-first-resume.mjs'
+import { workspaceDataFiles, workspaceHints } from './workspace-opening.mjs'
 import { renderPublicPages } from './render-public-pages.mjs'
 
 const title = '在线简历平台，简历制作、AI 优化与投递跟进 | GResume'
@@ -74,7 +75,7 @@ if (!starter) throw new Error('未找到工作台和简历库的首屏模块')
 
 const starterHint = `<link rel="modulepreload" crossorigin href="/${starter.file}">`
 
-// 两个直达页都会挂载导航及路由过渡。入口在限速下晚发现这两个分包会拖后卡片和正文。
+// 简历库保留原有移动端预加载，工作台优先启动身份确认和摘要读取。
 const mobileShell = manifest[
   'src/components/layout/dashboard-shell.tsx'
 ].imports
@@ -88,12 +89,13 @@ const libraryHints = manifest['src/pages/resume/store/visit.ts'].imports
   .map((file) => `<link rel="modulepreload" crossorigin href="/${file}">`)
   .join('')
 
-const commonHints = [
-  `<link rel="modulepreload" crossorigin href="/${renderer.file}">`,
-  ...sessionFiles.map(
-    (file) => `<link rel="modulepreload" crossorigin href="/${file}">`,
-  ),
-].join('\n    ')
+function preloadModules(files) {
+  return files
+    .map((file) => `<link rel="modulepreload" crossorigin href="/${file}">`)
+    .join('\n    ')
+}
+
+const commonHints = preloadModules([renderer.file, ...sessionFiles])
 
 const appHints = (styles = appEntry.css) =>
   [
@@ -285,10 +287,17 @@ await Promise.all([
   buildFirstResumePages(
     app,
     (path) =>
-      starterHint +
-      commonHints +
-      appHints(appEntry.css.slice(1)) +
-      (path === 'resume' ? libraryHints : ''),
+      path === 'workspace'
+        ? workspaceHints() +
+          preloadModules([
+            ...sessionFiles,
+            ...workspaceDataFiles(manifest, sessionFiles),
+          ]) +
+          starterHint
+        : starterHint +
+          commonHints +
+          appHints(appEntry.css.slice(1)) +
+          libraryHints,
     appEntry.css[0],
     mobileShell,
   ),

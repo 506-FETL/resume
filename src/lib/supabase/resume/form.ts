@@ -1,3 +1,4 @@
+import { notifyWorkspaceChanges } from '@/lib/workspace-changes'
 import type { ResumeTemplateBinding, ResumeType } from '@/lib/schema'
 import type { AtsResumeLabel } from './ats'
 import { FORM_DATA_KEYS } from '@/store/resume/const'
@@ -183,6 +184,7 @@ export async function uploadOfflineResumeToCloud(
     throw error
   }
 
+  notifyWorkspaceChanges(user.id, 'versions', 'weeklyEdits')
   notifyResumeReadChanged(data.resume_id)
 
   return data
@@ -233,6 +235,7 @@ export async function createNewResume(
   if (!isCloudResumeId(data?.resume_id))
     throw new Error('未收到新简历的编号，请在简历库中核对')
 
+  notifyWorkspaceChanges(user.id, 'versions', 'weeklyEdits')
   notifyResumeReadChanged(data.resume_id)
 
   return { resume_id: data.resume_id }
@@ -264,6 +267,15 @@ export async function deleteResume(
     throw error
   }
 
+  notifyWorkspaceChanges(
+    user.id,
+    'jobs',
+    'ats',
+    'trend',
+    'versions',
+    'weeklyEdits',
+  )
+
   notifyResumeReadChanged(by === 'resume_id' ? id : undefined)
 
   return true
@@ -288,6 +300,16 @@ export async function deleteOwnedResumes(ownerId: string, ids: string[]) {
     .select('resume_id')
 
   if (error) throw error
+
+  if (data.length)
+    notifyWorkspaceChanges(
+      ownerId,
+      'jobs',
+      'ats',
+      'trend',
+      'versions',
+      'weeklyEdits',
+    )
 
   // 权限或记录发生变化时，成功响应也可能没有删除全部目标。
   return data.map(({ resume_id }) => {

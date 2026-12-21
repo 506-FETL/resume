@@ -20,11 +20,17 @@ interface SidebarContextProps {
   state: 'expanded' | 'collapsed'
   open: boolean
   setOpen: (open: boolean) => void
-  openMobile: boolean
   setOpenMobile: (open: boolean) => void
   isMobile: boolean
   toggleSidebar: () => void
   mobileTriggerRef: React.RefObject<HTMLButtonElement | null>
+}
+
+// 手机抽屉切换时，编辑器和桌面布局无需跟随菜单一起重渲染。
+const MobileOpenContext = React.createContext(false)
+
+export function useMobileSidebarOpen() {
+  return React.use(MobileOpenContext)
 }
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null)
@@ -88,33 +94,34 @@ export function SidebarProvider({
       open,
       setOpen,
       isMobile,
-      openMobile,
       setOpenMobile,
       toggleSidebar,
       mobileTriggerRef,
     }),
-    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar],
+    [state, open, setOpen, isMobile, setOpenMobile, toggleSidebar],
   )
 
   return (
     <SidebarContext value={contextValue}>
-      <div
-        data-slot='sidebar-wrapper'
-        style={
-          {
-            '--sidebar-width': SIDEBAR_WIDTH,
-            '--sidebar-width-icon': SIDEBAR_WIDTH_ICON,
-            ...style,
-          } as React.CSSProperties
-        }
-        className={cn(
-          'group/sidebar-wrapper flex min-h-svh w-full has-[>[data-variant=inset]]:bg-sidebar',
-          className,
-        )}
-        {...props}
-      >
-        {children}
-      </div>
+      <MobileOpenContext value={openMobile}>
+        <div
+          data-slot='sidebar-wrapper'
+          style={
+            {
+              '--sidebar-width': SIDEBAR_WIDTH,
+              '--sidebar-width-icon': SIDEBAR_WIDTH_ICON,
+              ...style,
+            } as React.CSSProperties
+          }
+          className={cn(
+            'group/sidebar-wrapper flex min-h-svh w-full has-[>[data-variant=inset]]:bg-sidebar',
+            className,
+          )}
+          {...props}
+        >
+          {children}
+        </div>
+      </MobileOpenContext>
     </SidebarContext>
   )
 }
