@@ -1,6 +1,7 @@
 import * as React from 'react'
 import * as SelectPrimitive from '@radix-ui/react-select'
 
+import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { cn } from '@/lib/utils'
 import { getPopperAnimationProps } from '@/lib/popper-animation'
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from 'lucide-react'
@@ -33,24 +34,46 @@ function SelectValue({
 function SelectTrigger({
   className,
   size = 'default',
+  leadingIcon,
   children,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Trigger> & {
   size?: 'sm' | 'default'
+  leadingIcon?: React.ReactNode
 }) {
+  const reduced = useReducedMotion()
+
   return (
     <SelectPrimitive.Trigger
       data-slot='select-trigger'
       data-size={size}
       className={cn(
-        "flex w-fit items-center justify-between gap-1.5 rounded-md border border-input bg-transparent py-2 pr-2 pl-2.5 text-sm whitespace-nowrap shadow-xs transition-[color,border-color,box-shadow] outline-none focus-visible:border-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "group/select min-w-0 flex w-fit items-center justify-between gap-1.5 rounded-md border border-input bg-transparent py-2 pr-2 pl-2.5 text-sm whitespace-nowrap shadow-xs transition-[color,border-color,box-shadow] outline-none focus-visible:border-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        leadingIcon &&
+          '*:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1',
         className,
       )}
       {...props}
     >
+      {leadingIcon && (
+        <span
+          aria-hidden
+          data-slot='select-leading-icon'
+          className='flex shrink-0 items-center text-muted-foreground'
+        >
+          {leadingIcon}
+        </span>
+      )}
       {children}
       <SelectPrimitive.Icon asChild>
-        <ChevronDownIcon className='pointer-events-none size-4 text-muted-foreground' />
+        <ChevronDownIcon
+          data-slot='select-chevron'
+          className={cn(
+            'pointer-events-none size-4 text-muted-foreground group-data-[state=open]/select:transform-[rotate(180deg)]',
+            !reduced &&
+              'transition-transform duration-(--ui-motion-base) ease-(--ui-motion-enter-ease)',
+          )}
+        />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   )

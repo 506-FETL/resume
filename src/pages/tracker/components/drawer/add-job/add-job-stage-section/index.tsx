@@ -1,3 +1,4 @@
+import { ListTree } from 'lucide-react'
 import ResourcePicker from '../../resource-picker'
 import type { AddJobFormData } from '../types'
 import { Field, FieldLabel } from '@/components/ui/field'
@@ -36,7 +37,11 @@ export function AddJobStageSection({
           value={formData.status}
           onValueChange={(v) => onChange('status', v)}
         >
-          <SelectTrigger className='w-full' id='status'>
+          <SelectTrigger
+            leadingIcon={<ListTree />}
+            className='w-full'
+            id='status'
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

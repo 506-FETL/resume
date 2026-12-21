@@ -1,6 +1,6 @@
 import type { UseFormReturn } from 'react-hook-form'
 import type { BasicFormInput } from '@/lib/schema'
-import { Cake } from 'lucide-react'
+import { Briefcase, UserRound, Cake } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -42,7 +42,7 @@ export function PersonalFields({ form }: PersonalFieldsProps) {
             <FormLabel>性别</FormLabel>
             <Select onValueChange={field.onChange} value={field.value}>
               <FormControl>
-                <SelectTrigger>
+                <SelectTrigger leadingIcon={<UserRound />}>
                   <SelectValue placeholder='请选择性别' />
                 </SelectTrigger>
               </FormControl>
@@ -101,7 +101,7 @@ export function PersonalFields({ form }: PersonalFieldsProps) {
             <FormLabel>工作年限</FormLabel>
             <Select onValueChange={field.onChange} value={field.value}>
               <FormControl>
-                <SelectTrigger>
+                <SelectTrigger leadingIcon={<Briefcase />}>
                   <SelectValue placeholder='不填' />
                 </SelectTrigger>
               </FormControl>

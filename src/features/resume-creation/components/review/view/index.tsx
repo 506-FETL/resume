@@ -14,7 +14,7 @@ import { textToResumeHtml } from '@/lib/resume-import/text'
 import { SECTION_LABELS } from '@/lib/resume-preparation/const'
 import type { ORDERType } from '@/lib/schema'
 import { cn } from '@/lib/utils'
-import { Plus, Trash2 } from 'lucide-react'
+import { ArrowRightLeft, ListTree, Plus, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { REVIEW_MODULES } from '../../../const'
 import { useCreationDraftStore } from '../../../store'
@@ -131,6 +131,7 @@ export function ImportReview() {
           onValueChange={(value) => setActiveSection(value as ORDERType)}
         >
           <SelectTrigger
+            leadingIcon={<ListTree />}
             aria-label='编辑模块'
             className='w-full'
             style={{ transitionDuration: reducedDuration }}
@@ -184,6 +185,7 @@ export function ImportReview() {
                           }
                         >
                           <SelectTrigger
+                            leadingIcon={<ArrowRightLeft />}
                             aria-label={`移动第${index + 1}条到其他模块`}
                             size='sm'
                             className='max-w-28 text-xs'
@@ -294,6 +296,7 @@ export function ImportReview() {
               onValueChange={(value) => setDestination(value as ORDERType)}
             >
               <SelectTrigger
+                leadingIcon={<ListTree />}
                 aria-label='未归类内容放入模块'
                 style={{
                   transitionDuration: `${reduceMotion ? 0 : DURATION.fast}s`,

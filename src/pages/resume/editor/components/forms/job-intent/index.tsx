@@ -1,3 +1,4 @@
+import { CalendarDays } from 'lucide-react'
 import { useState } from 'react'
 import type { DateEntry } from '@/lib/schema'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -123,7 +124,7 @@ function JobIntentForm({ className }: { className?: string }) {
                 <FormLabel>到岗时间</FormLabel>
                 <Select onValueChange={field.onChange} value={field.value}>
                   <FormControl>
-                    <SelectTrigger>
+                    <SelectTrigger leadingIcon={<CalendarDays />}>
                       <SelectValue placeholder='不填' />
                     </SelectTrigger>
                   </FormControl>

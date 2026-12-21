@@ -1,3 +1,4 @@
+import { GraduationCap } from 'lucide-react'
 import type { Degree } from '@/lib/schema'
 import { useMemo, useState } from 'react'
 import {
@@ -123,7 +124,10 @@ function EduBackgroundForm({ className }: { className?: string }) {
                   <FormLabel>学历</FormLabel>
                   <FormControl>
                     <Select onValueChange={field.onChange} value={field.value}>
-                      <SelectTrigger className='w-full'>
+                      <SelectTrigger
+                        leadingIcon={<GraduationCap />}
+                        className='w-full'
+                      >
                         <SelectValue placeholder='请选择学历' />
                       </SelectTrigger>
                       <SelectContent>

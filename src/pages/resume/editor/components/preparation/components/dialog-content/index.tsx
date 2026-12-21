@@ -1,3 +1,4 @@
+import { Briefcase } from 'lucide-react'
 import type { ResumeProfile } from '@/lib/resume-preparation/types'
 import type { ORDERType } from '@/lib/schema'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
@@ -191,6 +192,7 @@ export default function PreparationContent({
               onValueChange={(value) => setSelected(value as ResumeProfile)}
             >
               <SelectTrigger
+                leadingIcon={<Briefcase />}
                 id='preparation-profile'
                 className='w-40'
                 style={{

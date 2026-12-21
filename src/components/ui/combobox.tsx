@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { Combobox as ComboboxPrimitive } from '@base-ui/react'
 
+import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { cn } from '@/lib/utils'
 import { usePortalContainer } from '@/components/ui/portal-container'
 import { Button } from '@/components/ui/button'
@@ -25,14 +26,26 @@ function ComboboxTrigger({
   children,
   ...props
 }: ComboboxPrimitive.Trigger.Props) {
+  const reduced = useReducedMotion()
+
   return (
     <ComboboxPrimitive.Trigger
       data-slot='combobox-trigger'
-      className={cn("[&_svg:not([class*='size-'])]:size-4", className)}
+      className={cn(
+        "group/combobox-trigger [&_svg:not([class*='size-'])]:size-4",
+        className,
+      )}
       {...props}
     >
       {children}
-      <ChevronDownIcon className='pointer-events-none size-4 text-muted-foreground' />
+      <ChevronDownIcon
+        aria-hidden
+        className={cn(
+          'pointer-events-none size-4 text-muted-foreground group-data-popup-open/combobox-trigger:transform-[rotate(180deg)]',
+          !reduced &&
+            'transition-transform duration-(--ui-motion-base) ease-(--ui-motion-enter-ease)',
+        )}
+      />
     </ComboboxPrimitive.Trigger>
   )
 }

@@ -43,6 +43,7 @@ export function ReadingToolbar({
         }
       >
         <SelectTrigger
+          leadingIcon={<ZoomIn />}
           size='sm'
           aria-label='文档显示比例'
           className='min-w-20 border-transparent bg-transparent text-xs shadow-none'

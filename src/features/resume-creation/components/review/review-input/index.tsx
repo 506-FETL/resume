@@ -1,3 +1,4 @@
+import { ListFilter } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -90,6 +91,7 @@ export function ReviewInput({
           onValueChange={onChange}
         >
           <SelectTrigger
+            leadingIcon={<ListFilter />}
             aria-label={field.label}
             className='w-full'
             style={{

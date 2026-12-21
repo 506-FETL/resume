@@ -1,3 +1,4 @@
+import { Paperclip } from 'lucide-react'
 import type { SubmissionFormProps } from './types'
 import { useSubmissionForm } from './use-submission-form'
 import type { SubmissionMaterialKind } from '@/features/tracker/submission-types'
@@ -170,7 +171,11 @@ export function SubmissionForm({
                       setKind(value as SubmissionMaterialKind)
                     }
                   >
-                    <SelectTrigger id='submission-kind' className='w-full'>
+                    <SelectTrigger
+                      leadingIcon={<Paperclip />}
+                      id='submission-kind'
+                      className='w-full'
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent

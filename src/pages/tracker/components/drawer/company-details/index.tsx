@@ -154,7 +154,11 @@ export function CompanyDetails({ job }: { job: JobApplication }) {
                     changePolicy(value as CompanyProcessPolicy)
                   }
                 >
-                  <SelectTrigger id='company-policy' className='w-full'>
+                  <SelectTrigger
+                    leadingIcon={<Building2 />}
+                    id='company-policy'
+                    className='w-full'
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

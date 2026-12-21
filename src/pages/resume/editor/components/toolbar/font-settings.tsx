@@ -77,7 +77,11 @@ export function FontFields({ disabled }: { disabled: boolean }) {
             }
           }}
         >
-          <SelectTrigger aria-label='字体样式' className='h-10 w-full'>
+          <SelectTrigger
+            leadingIcon={<Type />}
+            aria-label='字体样式'
+            className='h-10 w-full'
+          >
             <SelectValue placeholder='选择字体' />
           </SelectTrigger>
           <SelectContent>
