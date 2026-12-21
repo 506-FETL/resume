@@ -29,7 +29,7 @@ vi.mock('@/pages/index/components/insight-cards/job-panels', () => ({
   FunnelCard: () => null,
 }))
 
-test('游客不预取求职图表，登录后首帧与未激活的标签复用已准备好的组件', async () => {
+test('游客和登录事件均不预取求职图表，激活后复用同一分包', async () => {
   const { openPage, leavePage } = useIndexStore.getState()
   const { setCurrentUser } = useUserStore.getState()
   const activity = vi.spyOn(jobPanels.ActivityChart, 'load')
@@ -49,11 +49,18 @@ test('游客不预取求职图表，登录后首帧与未激活的标签复用�
   })
 
   expect(loadDashboardInsights).toHaveBeenCalledWith('candidate')
-  expect(activity).toHaveBeenCalledTimes(1)
-  expect(funnel).toHaveBeenCalledTimes(1)
-  expect(FunnelCard.preload()).toBe(funnel.mock.results[0].value)
+  expect(activity).not.toHaveBeenCalled()
+  expect(funnel).not.toHaveBeenCalled()
 
-  await activity.mock.results[0].value
+  const loaded = await ActivityChart.preload()
+
+  expect(jobPanels.ActivityChart.ready).toBe(loaded.default)
+  expect(funnel).not.toHaveBeenCalled()
+
+  const first = FunnelCard.preload()
+
+  expect(FunnelCard.preload()).toBe(first)
+  await first
 
   expect(renderToStaticMarkup(<ActivityChart activity={[]} />)).toContain(
     '活跃度图表',
