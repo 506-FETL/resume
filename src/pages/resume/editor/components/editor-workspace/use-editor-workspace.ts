@@ -199,12 +199,15 @@ export function useEditorWorkspace(loading: boolean) {
 
   const editRequest = usePreparationUiStore((state) => state.editRequest)
   const checkRequest = useResumeCheckStore((state) => state.requestVersion)
-  const checkTab = useResumeCheckStore((state) => state.tab)
+
+  const paperEditing = useResumeCheckStore(
+    (state) => !isMobile && panelOpen && state.tab === 'edit',
+  )
 
   const paperFocus = usePaperEditing(
     previewScrollRef,
     !loading && !commentsOpen && commentReview.isWorking,
-    !isMobile && panelOpen && checkTab === 'edit',
+    paperEditing,
   )
 
   useEffect(
@@ -240,18 +243,24 @@ export function useEditorWorkspace(loading: boolean) {
     setPanelOpen,
   ])
 
-  useEffect(() => () => cancelFieldFocusRef.current?.(), [])
-
   useEffect(() => {
-    if (
-      !commentReview.isWorking ||
-      checkTab !== 'edit' ||
-      !(isMobile ? open : panelOpen)
-    ) {
+    function cancelFocus() {
       cancelFieldFocusRef.current?.()
       cancelFieldFocusRef.current = null
     }
-  }, [checkTab, commentReview.isWorking, isMobile, open, panelOpen])
+
+    // 切换手机页签只需取消待处理的字段定位，不让整张纸跟着重渲染。
+    if (!commentReview.isWorking || !(isMobile ? open : panelOpen))
+      cancelFocus()
+
+    const unsubscribe = useResumeCheckStore.subscribe((state, previous) => {
+      if (state.tab !== previous.tab && state.tab !== 'edit') cancelFocus()
+    })
+
+    return unsubscribe
+  }, [commentReview.isWorking, isMobile, open, panelOpen])
+
+  useEffect(() => () => cancelFieldFocusRef.current?.(), [])
 
   useEffect(() => {
     if (

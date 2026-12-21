@@ -1,6 +1,6 @@
 import type { RemoteFieldArrayAdapters } from '@/hooks/form-remote-sync'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, ContactRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Collapsible,
@@ -69,7 +69,10 @@ function BasicResumeForm({ className }: { className?: string }) {
               data-extra-personal-fields
               className='group w-full justify-between px-0 hover:bg-transparent'
             >
-              更多个人信息
+              <span className='flex items-center gap-2'>
+                <ContactRound aria-hidden className='text-muted-foreground' />
+                更多个人信息
+              </span>
               <ChevronDown
                 className='text-muted-foreground transition-transform ease-(--ui-motion-enter-ease) group-data-[state=open]:rotate-180'
                 style={{

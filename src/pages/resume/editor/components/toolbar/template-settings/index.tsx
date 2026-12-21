@@ -85,7 +85,7 @@ export default function TemplateSettings({
                 updateTheme({ theme: value as typeof theme.theme })
               }
             >
-              <SelectTrigger className='h-10'>
+              <SelectTrigger leadingIcon={<Palette />} className='h-10'>
                 <SelectValue placeholder='选择主题' />
               </SelectTrigger>
               <SelectContent>

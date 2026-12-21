@@ -3,7 +3,15 @@ import type {
   DisplayType,
   ProficiencyLevel,
 } from '@/lib/schema/resume/form/skillSpecialty'
-import { Eye, EyeOff, Plus, Trash2, X } from 'lucide-react'
+import {
+  ChartBar,
+  ChartNoAxesColumn,
+  Eye,
+  EyeOff,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { Button } from '@/components/ui/button'
@@ -275,7 +283,10 @@ function SkillSpecialtyForm({ className }: { className?: string }) {
                                         onValueChange={field.onChange}
                                         value={field.value}
                                       >
-                                        <SelectTrigger className='h-9 text-sm'>
+                                        <SelectTrigger
+                                          leadingIcon={<ChartNoAxesColumn />}
+                                          className='h-9 text-sm'
+                                        >
                                           <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -309,7 +320,10 @@ function SkillSpecialtyForm({ className }: { className?: string }) {
                                         onValueChange={field.onChange}
                                         value={field.value}
                                       >
-                                        <SelectTrigger className='h-9 text-sm'>
+                                        <SelectTrigger
+                                          leadingIcon={<ChartBar />}
+                                          className='h-9 text-sm'
+                                        >
                                           <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent>

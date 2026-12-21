@@ -1,3 +1,5 @@
+import { Briefcase, MapPin } from 'lucide-react'
+import { InputGroupAddon } from '@/components/ui/input-group'
 import {
   Combobox,
   ComboboxContent,
@@ -14,7 +16,7 @@ export function TrackerCombobox({
   placeholder,
   onChange,
 }: {
-  id: string
+  id: 'position' | 'location'
   value: string
   options: string[]
   placeholder: string
@@ -28,7 +30,11 @@ export function TrackerCombobox({
       onInputValueChange={onChange}
       onValueChange={(nextValue) => onChange(nextValue ?? '')}
     >
-      <ComboboxInput id={id} placeholder={placeholder} showClear />
+      <ComboboxInput id={id} placeholder={placeholder} showClear>
+        <InputGroupAddon align='inline-start' aria-hidden>
+          {id === 'position' ? <Briefcase /> : <MapPin />}
+        </InputGroupAddon>
+      </ComboboxInput>
       <ComboboxContent>
         <ComboboxEmpty>没有匹配项，可直接使用当前输入</ComboboxEmpty>
         <ComboboxList>

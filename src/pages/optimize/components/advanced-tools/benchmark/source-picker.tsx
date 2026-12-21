@@ -1,3 +1,4 @@
+import { FileText } from 'lucide-react'
 import type { WritingSample } from '../shared/resume'
 import {
   Select,
@@ -23,6 +24,7 @@ export function SourcePicker({
       ) : (
         <Select value={source.key} onValueChange={onSelect}>
           <SelectTrigger
+            leadingIcon={<FileText />}
             aria-label='选择经历原文'
             className='w-full min-w-0 text-left [&_[data-slot=select-value]]:min-w-0'
           >

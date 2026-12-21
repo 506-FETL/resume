@@ -25,38 +25,31 @@ export function CheckModeToggle() {
     <>
       <TabsList
         aria-label='编辑模式'
-        className='gap-0.5 rounded-xl bg-muted/90 p-1 group-data-[orientation=horizontal]/tabs:h-10 [&_button]:gap-1.5 [&_button]:rounded-lg [&_button]:px-2 @min-[442px]/modes:[&_button]:px-3 [&_svg]:hidden max-md:@min-[332px]/modes:[&_svg]:block md:@min-[364px]/modes:[&_svg]:block [&_button]:font-semibold [&_button]:cursor-pointer [&_button]:transition-none [&_[data-state=active]]:bg-background [&_[data-state=active]]:shadow-sm'
+        className='gap-0.5 rounded-xl bg-muted/90 p-1 group-data-[orientation=horizontal]/tabs:h-10 [&_button]:gap-1.5 [&_button]:rounded-lg [&_button]:px-2 @min-[442px]/modes:[&_button]:px-3 [&_svg]:hidden max-md:@min-[332px]/modes:[&_svg]:block md:@min-[364px]/modes:[&_svg]:block [&_button]:font-semibold [&_button]:cursor-pointer'
       >
-        <TabsTrigger asChild value='edit' data-check-mode='edit'>
-          <button type='button'>
-            <ModeIcon name='edit' active={tab === 'edit'} /> 编辑
-          </button>
+        <TabsTrigger value='edit' data-check-mode='edit'>
+          <ModeIcon name='edit' active={tab === 'edit'} /> 编辑
         </TabsTrigger>
-        <TabsTrigger asChild value='layout' data-check-mode='layout'>
-          <button type='button'>
-            <ModeIcon name='layout' active={tab === 'layout'} /> 排版
-          </button>
+        <TabsTrigger value='layout' data-check-mode='layout'>
+          <ModeIcon name='layout' active={tab === 'layout'} /> 排版
         </TabsTrigger>
         <TabsTrigger
-          asChild
           value='checks'
           data-check-mode='checks'
           data-severity={severity}
           aria-label={'检查' + (count ? ' ' + count : '')}
         >
-          <button type='button'>
-            <ModeIcon name='checks' active={tab === 'checks'} /> 检查
-            {count > 0 && (
-              <span
-                className={cn(
-                  'inline-flex min-w-4 h-4 items-center justify-center rounded-full bg-foreground/10 px-1 text-[11px] font-semibold tabular-nums',
-                  severity && CHECK_LEVELS[severity].badge,
-                )}
-              >
-                {count}
-              </span>
-            )}
-          </button>
+          <ModeIcon name='checks' active={tab === 'checks'} /> 检查
+          {count > 0 && (
+            <span
+              className={cn(
+                'inline-flex min-w-4 h-4 items-center justify-center rounded-full bg-foreground/10 px-1 text-[11px] font-semibold tabular-nums',
+                severity && CHECK_LEVELS[severity].badge,
+              )}
+            >
+              {count}
+            </span>
+          )}
         </TabsTrigger>
       </TabsList>
       {tab === 'edit' && (

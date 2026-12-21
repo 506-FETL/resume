@@ -1,3 +1,4 @@
+import { Flag, Heart } from 'lucide-react'
 import type { UseFormReturn } from 'react-hook-form'
 import type { BasicFormInput } from '@/lib/schema'
 import { REGEXP_ONLY_DIGITS } from 'input-otp'
@@ -38,7 +39,7 @@ export function DemographicFields({ form }: DemographicFieldsProps) {
             <FormLabel>婚姻状况</FormLabel>
             <Select onValueChange={field.onChange} value={field.value}>
               <FormControl>
-                <SelectTrigger>
+                <SelectTrigger leadingIcon={<Heart />}>
                   <SelectValue placeholder='不填' />
                 </SelectTrigger>
               </FormControl>
@@ -141,7 +142,7 @@ export function DemographicFields({ form }: DemographicFieldsProps) {
             <FormLabel>政治面貌</FormLabel>
             <Select onValueChange={field.onChange} value={field.value}>
               <FormControl>
-                <SelectTrigger>
+                <SelectTrigger leadingIcon={<Flag />}>
                   <SelectValue placeholder='共青团员' />
                 </SelectTrigger>
               </FormControl>

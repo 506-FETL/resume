@@ -3,7 +3,7 @@ import type { TrackerCompanyOption } from '@/lib/supabase/resume/tracker-compani
 import { useEffect, useMemo, useState } from 'react'
 import { Combobox as BaseCombobox } from '@base-ui/react/combobox'
 import { AnimatePresence } from 'motion/react'
-import { Plus, RotateCcw } from 'lucide-react'
+import { Building2, Plus, RotateCcw } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useShallow } from 'zustand/react/shallow'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -238,6 +238,9 @@ export function CompanyPicker({
             aria-invalid={inlineFeedback && Boolean(companiesError)}
             aria-describedby={`${id}-status`}
           >
+            <InputGroupAddon align='inline-start' aria-hidden>
+              <Building2 />
+            </InputGroupAddon>
             <InputGroupAddon
               align='inline-end'
               className='order-none w-6 shrink-0 justify-center p-0'

@@ -3,7 +3,7 @@ import type {
   TemplateCatalogItem,
   TemplateCardSummary,
 } from '@/lib/resume-template/source/types'
-import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { FileText, ArrowLeft, ArrowRight } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -88,7 +88,11 @@ export default function PreviewContent({
               }}
               disabled={creation.locked}
             >
-              <SelectTrigger aria-label='示例内容' className='w-44'>
+              <SelectTrigger
+                leadingIcon={<FileText />}
+                aria-label='示例内容'
+                className='w-44'
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
