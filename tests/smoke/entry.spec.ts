@@ -82,21 +82,28 @@ for (const [path, ready, budget, maxBytes] of routes) {
   })
 }
 
-test('应用入口无需执行主脚本就能发现工作台公共资源，公开首页不预取', async ({
+test('工作台先预加载认证与数据，其他入口保留原有渲染器提示', async ({
   request,
 }) => {
   const app = await (await request.get('/workspace')).text()
   const home = await (await request.get('/')).text()
 
-  for (const shell of [app, home]) {
-    expect(shell).toMatch(/rel="modulepreload"[^>]*client-[^"]+\.js/)
-  }
+  expect(home).toMatch(/rel="modulepreload"[^>]*client-[^"]+\.js/)
 
-  expect(app).toMatch(/rel="modulepreload"[^>]*workspace-app-[^"]+\.js/)
+  expect(app).not.toMatch(
+    /rel="modulepreload"[^>]*(client|workspace-app|workspace-ui|workspace-motion|workspace-runtime)-[^"]+\.js/,
+  )
+
+  expect(app).toMatch(/rel="modulepreload"[^>]*dashboard-data-[^"]+\.js/)
   expect(app).toMatch(/rel="modulepreload"[^>]*workspace-session-[^"]+\.js/)
 
   const library = await (await request.get('/resume')).text()
   const changelog = await (await request.get('/changelog')).text()
+
+  for (const entry of [library, changelog]) {
+    expect(entry).toMatch(/rel="modulepreload"[^>]*client-[^"]+\.js/)
+    expect(entry).toMatch(/rel="modulepreload"[^>]*workspace-app-[^"]+\.js/)
+  }
 
   for (const entry of [app, library]) {
     expect(entry).toMatch(/rel="modulepreload"[^>]*first-resume-[^"]+\.js/)
