@@ -1,3 +1,4 @@
+import { switchLayout } from '../template-switch-dialog/layout'
 import { Spinner } from '@/components/ui/spinner'
 import { PaperSkeleton } from '@/components/loading-skeleton'
 import { galleryGrid, TemplateGridSkeleton } from './skeleton'
@@ -223,7 +224,7 @@ export default function TemplateSwitchGallery() {
       className='flex min-h-0 min-w-0 flex-col min-[560px]:flex-1'
       data-testid='template-switch-gallery'
     >
-      <div className='flex shrink-0 items-center gap-2 px-3 py-2 md:h-16 md:px-5 [@media(max-height:500px)]:h-12'>
+      <div className={switchLayout.filters}>
         <h3 className='mr-auto hidden items-center gap-2 text-sm font-semibold lg:flex'>
           <LayoutGrid className='size-4 text-muted-foreground' aria-hidden />
           模板库
@@ -279,10 +280,7 @@ export default function TemplateSwitchGallery() {
           </SelectContent>
         </Select>
       </div>
-      <div
-        className='min-h-0 overflow-auto overscroll-contain px-3 pt-1 pb-3 max-[560px]:flex max-[560px]:items-center max-[560px]:gap-3 min-[560px]:flex-1 md:px-5 md:pb-5'
-        data-testid='template-switch-list'
-      >
+      <div className={switchLayout.items} data-testid='template-switch-list'>
         <div role='status' className='sr-only'>
           {state.refreshingCatalog ? '正在更新模板列表' : ''}
         </div>

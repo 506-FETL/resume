@@ -1,3 +1,4 @@
+import { optimizeLayout } from '@/features/optimize/layout'
 import type { Scores, ScoreKey } from '../../types'
 import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
@@ -76,13 +77,13 @@ export default function OverviewSummaryCard() {
     <Collapsible
       open={open}
       onOpenChange={setOpen}
-      className='@container min-w-0 rounded-xl border bg-card'
+      className={optimizeLayout.summary}
     >
       <section
         id='optimize-report'
         tabIndex={-1}
         aria-label='诊断概览'
-        className='grid min-w-0 items-center gap-4 p-4 @min-[38rem]:grid-cols-[minmax(0,1fr)_11rem] @min-[38rem]:gap-6 @min-[38rem]:px-6 @min-[38rem]:py-5 @min-[52rem]:grid-cols-[minmax(0,1.5fr)_minmax(15rem,1fr)_11rem] @min-[64rem]:gap-9 @min-[64rem]:grid-cols-[minmax(0,1.45fr)_minmax(17rem,1fr)_13rem]'
+        className={optimizeLayout.grid}
       >
         <div className='flex min-w-0 items-center gap-4 sm:gap-6'>
           <AtsScoreDial
@@ -145,7 +146,7 @@ export default function OverviewSummaryCard() {
         ) : (
           <div className='hidden @min-[52rem]:block' />
         )}
-        <div className='flex items-center justify-between gap-4 border-t pt-3 @min-[38rem]:flex-col @min-[38rem]:items-stretch @min-[38rem]:gap-4 @min-[38rem]:border-t-0 @min-[38rem]:border-l @min-[38rem]:pt-0 @min-[38rem]:pl-6 @min-[64rem]:pl-9'>
+        <div className={optimizeLayout.progress}>
           <div className='min-w-0 flex-1 space-y-2.5'>
             {all.length ? (
               <>

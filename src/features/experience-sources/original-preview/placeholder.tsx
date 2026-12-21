@@ -1,6 +1,30 @@
 import type { ExperienceSourceKind } from '@/lib/experience-sources/types'
 import { Skeleton } from '@/components/ui/skeleton'
-import { ContentSkeleton } from '@/components/loading-skeleton'
+import { ContentSkeleton, PaperSkeleton } from '@/components/loading-skeleton'
+
+export const sourceHeadingLayout =
+  'relative flex min-h-11 shrink-0 items-center gap-1 pl-10 sm:gap-3 sm:pl-12'
+
+export const sourcePreviewLayout =
+  '[&_[data-continuous-reader]]:h-full min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain rounded-xl border bg-muted/40'
+
+export function SourceDetailSkeleton({
+  kind,
+}: {
+  kind?: ExperienceSourceKind | null
+}) {
+  return (
+    <>
+      <div className={sourceHeadingLayout}>
+        <Skeleton className='h-6 w-1/2' />
+        <Skeleton className='ml-auto h-9 w-24 @max-[720px]/workspace:w-9' />
+      </div>
+      <div className={sourcePreviewLayout}>
+        <OriginalPreviewPlaceholder kind={kind} />
+      </div>
+    </>
+  )
+}
 
 export function OriginalPreviewPlaceholder({
   kind,
@@ -36,7 +60,7 @@ export function OriginalPreviewPlaceholder({
         <Skeleton className='h-6 w-36' />
       </div>
       <div className='p-[10px] sm:p-5'>
-        <Skeleton className='mx-auto aspect-[210/297] w-full max-w-[51rem] rounded-none bg-background' />
+        <PaperSkeleton className='mx-auto max-w-[51rem]' />
       </div>
     </div>
   )

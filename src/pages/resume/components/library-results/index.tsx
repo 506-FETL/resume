@@ -112,12 +112,14 @@ function Results({
       className={libraryLayout.results}
       aria-busy={loading || (!ResumeCard && resumes.length > 0)}
     >
-      {!ResumeCard && resumes.length > 0 && <LibraryRowsSkeleton />}
+      {!ResumeCard && resumes.length > 0 && (
+        <LibraryRowsSkeleton count={resumes.length} />
+      )}
       <div
         className={
           emptyLibrary
             ? libraryLayout.empty
-            : resumes.length
+            : resumes.length && ResumeCard
               ? 'resume-gallery'
               : undefined
         }

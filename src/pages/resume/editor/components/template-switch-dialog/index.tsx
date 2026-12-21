@@ -1,7 +1,7 @@
 import { PanelsTopLeft } from 'lucide-react'
 import type { RefObject } from 'react'
 import { createDeferredComponent } from '@/components/deferred-content'
-import { LoadingRegion, PaperSkeleton } from '@/components/loading-skeleton'
+import { TemplateSwitchSkeleton } from './skeleton'
 import {
   Dialog,
   DialogContent,
@@ -9,7 +9,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { TemplateGridSkeleton } from '../template-switch-gallery/skeleton'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import useResumeStore from '@/store/resume/form'
@@ -19,18 +18,8 @@ import { useTemplateSwitchStore } from '../../template-switch/store'
 const DialogBody = createDeferredComponent(
   () => import('./components/dialog-body'),
   '模板选择',
-  <LoadingRegion
-    label='正在加载模板选择'
-    className='flex min-h-0 flex-1 flex-col overflow-hidden min-[560px]:flex-row'
-  >
-    <div className='shrink-0 overflow-hidden p-3 pt-14 max-[560px]:order-2 min-[560px]:w-[max(256px,46%)] min-[560px]:p-5 min-[560px]:pt-16'>
-      <TemplateGridSkeleton />
-    </div>
-    <div className='min-h-0 min-w-0 flex-1 bg-muted/70 p-4 pt-12 [container-type:size] min-[560px]:pt-16 min-[560px]:pb-24'>
-      <PaperSkeleton className='mx-auto max-w-[70.7cqh] rounded-lg border' />
-    </div>
-    <div className='order-3 h-16 shrink-0 border-t min-[560px]:hidden' />
-  </LoadingRegion>,
+  <TemplateSwitchSkeleton />,
+  { wrapFallback: false },
 )
 
 export default function TemplateSwitchDialog({

@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { createDeferredComponent } from '@/components/deferred-content'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
-import { OriginalPreviewPlaceholder } from '@/features/experience-sources/original-preview/placeholder'
+import { SourceDetailSkeleton } from '@/features/experience-sources/original-preview/placeholder'
 import { prepareOriginalViewer } from '@/features/experience-sources/original-preview/prepare'
 import { experienceError } from '@/features/experience-sources/utils'
 import type {
@@ -16,14 +15,7 @@ import { experiencePreviewKind } from '../../../../../supabase/functions/shared/
 const SourceDetailContent = createDeferredComponent(
   () => import('./content'),
   '资料详情',
-  ({ previewKind }) => (
-    <>
-      <div className='flex h-11 shrink-0 items-center pl-12'>
-        <Skeleton className='h-6 w-1/2' />
-      </div>
-      <OriginalPreviewPlaceholder kind={previewKind} />
-    </>
-  ),
+  ({ previewKind }) => <SourceDetailSkeleton kind={previewKind} />,
 )
 
 export default function SourceDetail({

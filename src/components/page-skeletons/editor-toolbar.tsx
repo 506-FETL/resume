@@ -39,10 +39,9 @@ export function EditorToolbarSkeleton() {
       </div>
       <div aria-hidden className={`${editorToolbarDivider} w-px bg-border`} />
       <div className={editorToolbarGroup}>
-        <ToolSlot width='w-[5.875rem]' />
-        <ToolSlot width='w-[5.875rem]' />
+        <ToolSlot />
       </div>
-      <ToolSlot width='w-[6.125rem]' />
+      <ToolSlot width='w-[5.875rem]' />
       <ToolSlot width='w-22' />
       <ToolSlot />
     </LoadingRegion>

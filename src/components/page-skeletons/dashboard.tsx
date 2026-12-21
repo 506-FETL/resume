@@ -9,6 +9,7 @@ import {
   QuickLinks,
 } from '@/features/dashboard/layout'
 import {
+  ActivitySkeleton,
   RecentResumesSkeleton,
   StatSkeleton,
   TimelineSkeleton,
@@ -63,9 +64,12 @@ export function DashboardPageSkeleton({
                 </div>
               </div>
               <DashboardPriorityContentSkeleton />
-              <div className='mt-auto'>
-                <h2 className='mb-2 text-base font-semibold'>本周活跃度</h2>
-                <Skeleton className='h-24 w-full' />
+              <div className='mt-auto flex max-h-36 min-w-0 grow flex-col'>
+                <div className='mb-2 flex flex-wrap items-center justify-between gap-2'>
+                  <h2 className='text-base font-semibold'>本周活跃度</h2>
+                  <Skeleton className='h-4 w-36' />
+                </div>
+                <ActivitySkeleton />
               </div>
             </>
           )
@@ -73,15 +77,17 @@ export function DashboardPageSkeleton({
         overview={
           !guest && (
             <section className='border-y py-5'>
-              <h2 className='mb-4 flex h-8 items-center text-lg font-semibold'>
-                求职概况
-              </h2>
+              <div className='mb-4 flex h-8 items-center justify-between'>
+                <h2 className='text-lg font-semibold'>求职概况</h2>
+                <Skeleton className='h-4 w-20' />
+              </div>
               <div className='workspace-totals'>
-                <div className='workspace-average flex items-center gap-3'>
+                <div className='workspace-average flex min-w-0 items-center gap-3 sm:gap-4'>
                   <Skeleton className='size-14 shrink-0 rounded-full sm:size-20' />
-                  <span className='text-xs font-medium sm:text-[15px]'>
+                  <div className='text-xs font-medium sm:text-[15px]'>
                     平均 ATS 分
-                  </span>
+                    <Skeleton className='mt-1 h-4 w-14' />
+                  </div>
                 </div>
                 {['已投递', '面试中', '收到 Offer'].map((title) => (
                   <StatSkeleton key={title} title={title} />

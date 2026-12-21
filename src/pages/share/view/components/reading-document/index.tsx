@@ -1,3 +1,4 @@
+import { readingLayout } from '@/features/share/reading-layout'
 import type { ReadingZoom } from '../reading-toolbar'
 import type { ResumeDocumentState } from '@/components/resume/pagination/types'
 import type { ViewState } from '../../types'
@@ -71,7 +72,7 @@ export function ReadingDocument({
 
   return (
     <div className='min-h-dvh bg-muted/30'>
-      <header className='sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b bg-background/95 px-4 py-3 backdrop-blur print:hidden'>
+      <header className={readingLayout.heading}>
         <div className='min-w-0 flex-1'>
           <h1 className='truncate text-base font-semibold'>
             {state.displayName || '简历'}
@@ -85,15 +86,11 @@ export function ReadingDocument({
           documentState={exportDocumentState}
           documentTitle={state.displayName || '简历'}
         />
-        <div className='flex basis-full justify-center sm:order-none sm:basis-auto'>
+        <div className={readingLayout.tools}>
           <ReadingToolbar zoom={readingZoom} onZoomChange={setReadingZoom} />
         </div>
       </header>
-      <main
-        className='w-full overflow-x-auto px-2 py-4 [overflow-anchor:none] sm:px-6 sm:py-6'
-        aria-label='简历阅读区'
-        tabIndex={0}
-      >
+      <main className={readingLayout.body} aria-label='简历阅读区' tabIndex={0}>
         <div
           className='mx-auto max-w-none bg-background shadow-sm'
           style={{

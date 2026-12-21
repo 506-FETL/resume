@@ -8,8 +8,12 @@ export function TemplateFilterSkeleton() {
       label='正在加载筛选选项'
       className='flex h-9 w-71 max-w-full items-center justify-between gap-4'
     >
-      <Skeleton className='h-6 w-38' />
-      <Skeleton className='h-6 w-24' />
+      <div className='skeleton-group flex min-w-0 flex-1 gap-2'>
+        <Skeleton className='h-8 flex-1 rounded-full' />
+        <Skeleton className='h-8 flex-1 rounded-full' />
+        <Skeleton className='h-8 flex-1 rounded-full' />
+      </div>
+      <Skeleton className='h-9 w-24' />
     </LoadingRegion>
   )
 }

@@ -1,7 +1,10 @@
 import { FileUser, LockKeyhole, Link2Off } from 'lucide-react'
 import { lazy, Suspense } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
-import { ShareDetailSkeleton } from '@/components/page-skeletons/share'
+import {
+  ShareDetailSkeleton,
+  SharePreviewSkeleton,
+} from '@/components/page-skeletons/share'
 import { Button } from '@/components/ui/button'
 import { SHARE_DETAIL_CLASS, SHARE_STATUS_META } from '@/features/share/const'
 import { deriveShareStatus } from '@/features/share/utils'
@@ -36,9 +39,7 @@ export default function Detail({
       className={SHARE_DETAIL_CLASS}
     >
       {loading || !share ? (
-        <div className='px-5 pt-14'>
-          <ShareDetailSkeleton />
-        </div>
+        <SharePreviewSkeleton />
       ) : (
         <>
           <div className='flex min-w-0 shrink-0 items-center gap-2 px-5 py-4 text-[13px]'>

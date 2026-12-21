@@ -1,5 +1,6 @@
 // 仅合并各工作台入口实测共用的图标，首页和编辑器专用图标仍随各自入口加载。
 export const workspaceIcons = new Set([
+  'house',
   'folder-kanban',
   'notebook-pen',
   'grid-2x2',

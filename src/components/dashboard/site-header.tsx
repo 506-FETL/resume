@@ -1,28 +1,19 @@
-import { ArrowLeft, StarIcon } from 'lucide-react'
+import { StarIcon } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useEffect, useState } from 'react'
 import { ResumeConfigToolbar } from '@/routes/editor-toolbar'
-import { Link, useLocation } from 'react-router-dom'
-import { Fragment } from 'react/jsx-runtime'
+import { useLocation } from 'react-router-dom'
 import {
   GithubStars,
   GithubStarsIcon,
   GithubStarsNumber,
   useGithubStars,
 } from '@/components/animate-ui/primitives/animate/github-stars'
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb'
+import { HeaderCrumbs, headerRow } from './header-layout'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { SidebarTrigger } from '@/components/ui/sidebar'
-import { useBreadcrumbs } from '@/hooks/use-breadcrumbs'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import {
@@ -34,7 +25,6 @@ import { preloadNavUser } from './load-nav-user'
 
 export function SiteHeader() {
   const reduceMotion = useReducedMotion()
-  const crumbs = useBreadcrumbs()
   const location = useLocation()
   const isResumeEditor = location.pathname.startsWith('/resume/editor')
   const [hasShownStars, setHasShownStars] = useState(!isResumeEditor)
@@ -45,13 +35,7 @@ export function SiteHeader() {
   }, [isResumeEditor])
 
   return (
-    <div
-      className={
-        isResumeEditor
-          ? editorHeaderLayout
-          : 'relative flex w-full min-w-0 items-center gap-1 px-2 sm:px-4 lg:gap-2'
-      }
-    >
+    <div className={isResumeEditor ? editorHeaderLayout : headerRow}>
       <SidebarTrigger
         className={cn('shrink-0', !isResumeEditor && '-ml-1')}
         aria-label='切换导航栏'
@@ -65,38 +49,7 @@ export function SiteHeader() {
           className='mx-2 h-4 data-vertical:self-center'
         />
       )}
-      {!isResumeEditor && (
-        <Breadcrumb className='flex min-h-9 min-w-0 items-center'>
-          <BreadcrumbList className='flex-nowrap'>
-            {crumbs.map((crumb, idx) => (
-              <Fragment key={crumb.href}>
-                <BreadcrumbItem
-                  className={cn('min-w-0', idx > 0 && 'hidden md:block')}
-                >
-                  {idx === crumbs.length - 1 ? (
-                    <BreadcrumbPage className='truncate'>
-                      {crumb.label}
-                    </BreadcrumbPage>
-                  ) : (
-                    <BreadcrumbLink asChild>
-                      <Link
-                        to={crumb.href}
-                        className='flex min-h-9 items-center gap-1 whitespace-nowrap'
-                      >
-                        <ArrowLeft className='size-3.5 md:hidden' aria-hidden />
-                        {crumb.label}
-                      </Link>
-                    </BreadcrumbLink>
-                  )}
-                </BreadcrumbItem>
-                {idx < crumbs.length - 1 && (
-                  <BreadcrumbSeparator className='hidden md:block' />
-                )}
-              </Fragment>
-            ))}
-          </BreadcrumbList>
-        </Breadcrumb>
-      )}
+      {!isResumeEditor && <HeaderCrumbs />}
 
       <AnimatePresence mode='wait' initial={false}>
         {isResumeEditor && (

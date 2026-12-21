@@ -7,7 +7,9 @@ import { DURATION, EASE } from '@/lib/motion'
 import { resumeTemplateSource } from '@/lib/resume-template/source'
 import type { TemplateCatalogItem } from '@/lib/resume-template/source/types'
 import { cn } from '@/lib/utils'
-import CatalogSkeleton from '@/features/template-catalog/components/catalog-skeleton'
+import CatalogSkeleton, {
+  catalogGrid,
+} from '@/features/template-catalog/components/catalog-skeleton'
 import { FileText } from 'lucide-react'
 import { LayoutGroup, motion, useAnimationControls } from 'motion/react'
 import type { Ref } from 'react'
@@ -233,10 +235,8 @@ export function TemplatePicker({
           aria-hidden={details}
           className='absolute inset-0 space-y-4 overflow-y-auto overscroll-y-contain p-1'
         >
-          {loading && items.length === 0 && (
-            <CatalogSkeleton className='grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4' />
-          )}
-          <div className='grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4'>
+          {loading && items.length === 0 && <CatalogSkeleton />}
+          <div className={catalogGrid}>
             {items.map((item, index) => (
               <TemplateOption
                 key={item.templateId}

@@ -148,12 +148,16 @@ function App() {
                 <DashboardOpening
                   fullBleed={assistantPage && authStatus !== 'anonymous'}
                 >
-                  <RouteSkeleton
-                    shellPending
-                    pathname={location.pathname}
-                    location={location}
-                    guest={authStatus === 'anonymous'}
-                  />
+                  {accountPage && authStatus === 'anonymous' ? (
+                    guardedPage
+                  ) : (
+                    <RouteSkeleton
+                      shellPending
+                      pathname={location.pathname}
+                      location={location}
+                      guest={authStatus === 'anonymous'}
+                    />
+                  )}
                 </DashboardOpening>
               )}
             </PresencePage>

@@ -27,7 +27,7 @@ const ImportPreview = createDeferredComponent(
 const TemplatePicker = createDeferredComponent(
   () => import('../template-picker'),
   '模板列表',
-  <CatalogSkeleton className='grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4' />,
+  <CatalogSkeleton className='h-full content-start overflow-hidden p-1' />,
   { wrapFallback: false },
 )
 
