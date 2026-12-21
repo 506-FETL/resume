@@ -7,12 +7,12 @@ export function HistoryVersionRowsSkeleton() {
   return (
     <LoadingRegion
       label='正在加载版本记录'
-      className='skeleton-group flex min-w-0 flex-1 gap-8 overflow-hidden py-3'
+      className='history-rail skeleton-group overflow-hidden!'
     >
       {Array.from({ length: 6 }, (_, index) => (
-        <div key={index} className='min-w-24 flex-1 space-y-3'>
+        <div key={index} className='history-stop'>
           <Skeleton className='h-3 w-16' />
-          <Skeleton className='h-4 w-full' />
+          <Skeleton className='h-4 w-3/4' />
         </div>
       ))}
     </LoadingRegion>
@@ -22,9 +22,15 @@ export function HistoryVersionRowsSkeleton() {
 export function HistoryTimelineSkeleton() {
   return (
     <div className='history-timeline'>
-      <h2 className='flex h-9 items-center text-base font-semibold'>
-        版本记录
-      </h2>
+      <div className='flex min-h-9 items-center gap-2'>
+        <h2 className='text-base font-semibold'>版本记录</h2>
+        <Skeleton className='h-3 w-10' />
+        <div className='skeleton-group ml-auto flex items-center gap-2'>
+          <Skeleton className='h-7 w-16' />
+          <Skeleton className='size-7' />
+          <Skeleton className='size-7' />
+        </div>
+      </div>
       <HistoryVersionRowsSkeleton />
     </div>
   )

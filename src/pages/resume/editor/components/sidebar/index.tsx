@@ -1,17 +1,13 @@
 import type { ORDERType } from '@/lib/schema'
-import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ChevronDown } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { Button } from '@/components/ui/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Select } from '@base-ui/react/select'
+import { cn } from '@/lib/utils'
+import { usePortalContainer } from '@/components/ui/portal-container'
 import { ITEMS } from '../../const'
 import CheckFields from '../check-fields'
 import { AddEntrySlotContext } from './entry-slot'
@@ -30,6 +26,7 @@ export default function SidebarEditor({
   onUpdateActiveTabId,
 }: SidebarEditorProps) {
   const reduced = useReducedMotion()
+  const container = usePortalContainer()
   const [slot, setSlot] = useState<HTMLDivElement | null>(null)
   const selectorRef = useRef<HTMLButtonElement>(null)
 
@@ -51,39 +48,77 @@ export default function SidebarEditor({
   return (
     <>
       <div className='flex shrink-0 items-center gap-2 px-4 pt-3 pb-2 @min-[420px]/panel:px-6 [@container_editor-drawer_(max-height:320px)]:py-0'>
-        <Select
+        <Select.Root<ORDERType>
+          modal={false}
           value={active.id}
-          onValueChange={(id) => onUpdateActiveTabId(id as ORDERType)}
+          onValueChange={(id) => {
+            if (id) onUpdateActiveTabId(id)
+          }}
         >
-          <SelectTrigger
+          <Select.Trigger
             ref={selectorRef}
             aria-label='切换栏目'
-            className='min-w-0 w-auto border-transparent bg-transparent! shadow-none -ml-2 px-2 font-semibold text-base! hover:bg-muted!'
+            className='group/sections -ml-2 flex h-9 min-w-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-base font-semibold hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none data-popup-open:bg-muted'
           >
-            <SelectValue>
+            <span aria-hidden className='text-muted-foreground [&_svg]:size-4'>
+              {active.icon}
+            </span>
+            <span className='truncate'>
               {active.label}
               {visibilityState[active.id] && '（已隐藏）'}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent position='popper' align='start'>
-            {sections.map(({ id, label, icon }) => (
-              <SelectItem
-                key={id}
-                value={id}
-                className='min-h-10 cursor-pointer rounded-md px-3 pr-9'
+            </span>
+            <ChevronDown
+              aria-hidden
+              data-slot='select-chevron'
+              className={cn(
+                'size-4 shrink-0 text-muted-foreground group-data-popup-open/sections:transform-[rotate(180deg)]',
+                !reduced &&
+                  'transition-transform duration-(--ui-motion-base) ease-(--ui-motion-enter-ease)',
+              )}
+            />
+          </Select.Trigger>
+          <Select.Portal container={container ?? undefined}>
+            <Select.Positioner
+              alignItemWithTrigger={false}
+              sideOffset={4}
+              align='start'
+              className='pointer-events-auto z-50'
+            >
+              <Select.Popup
+                data-slot='select-content'
+                className={cn(
+                  'min-w-40 max-w-(--available-width) origin-(--transform-origin) overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none',
+                  !reduced &&
+                    'data-open:animate-in data-open:fade-in-0 data-open:zoom-in-[.97] data-ending-style:animate-out data-ending-style:fade-out-0 data-ending-style:zoom-out-[.97]',
+                )}
               >
-                <span
-                  aria-hidden
-                  className='text-muted-foreground [&_svg]:size-4'
-                >
-                  {icon}
-                </span>
-                {label}
-                {visibilityState[id] && '（已隐藏）'}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+                <Select.List className='max-h-(--available-height) overflow-y-auto overscroll-contain p-1'>
+                  {sections.map(({ id, label, icon }) => (
+                    <Select.Item
+                      key={id}
+                      value={id}
+                      className='flex min-h-10 cursor-pointer items-center gap-2 rounded-md px-3 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground'
+                    >
+                      <span
+                        aria-hidden
+                        className='text-muted-foreground [&_svg]:size-4'
+                      >
+                        {icon}
+                      </span>
+                      <Select.ItemText>
+                        {label}
+                        {visibilityState[id] && '（已隐藏）'}
+                      </Select.ItemText>
+                      <Select.ItemIndicator className='ml-auto'>
+                        <Check className='size-4' />
+                      </Select.ItemIndicator>
+                    </Select.Item>
+                  ))}
+                </Select.List>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
         <div className='ml-auto shrink-0' ref={setSlot} />
       </div>
       <div

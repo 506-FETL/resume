@@ -1,3 +1,4 @@
+import { Table2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import DOMPurify from 'dompurify'
 import { motion } from 'motion/react'
@@ -79,7 +80,11 @@ export default function SpreadsheetPreview({
           onValueChange={setSheet}
           disabled={!sheets.length}
         >
-          <SelectTrigger className='w-52 max-w-full' aria-label='工作表'>
+          <SelectTrigger
+            leadingIcon={<Table2 />}
+            className='w-52 max-w-full'
+            aria-label='工作表'
+          >
             <SelectValue placeholder='正在读取工作表' />
           </SelectTrigger>
           <SelectContent>

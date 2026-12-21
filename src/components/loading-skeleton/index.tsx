@@ -64,12 +64,12 @@ export function PaperSkeleton({
       role={label ? 'status' : undefined}
       aria-hidden={label ? undefined : true}
       className={cn(
-        'aspect-[210/297] w-full overflow-hidden bg-background p-[10%]',
+        'aspect-[210/297] w-full overflow-hidden bg-white [&_[data-slot=skeleton]]:bg-zinc-100',
         className,
       )}
     >
       {label && <span className='sr-only'>{label}</span>}
-      <div className='skeleton-group h-full'>
+      <div className='skeleton-group h-full p-[6%]'>
         <Skeleton className='mb-[8%] h-[4%] min-h-1 w-2/5 rounded-sm' />
         <Skeleton className='mb-[12%] h-[2%] min-h-0.5 w-3/5 rounded-sm' />
         {Array.from({ length: compact ? 2 : 3 }, (_, index) => (

@@ -1,3 +1,4 @@
+import { authLayout } from './layout'
 import type { ActiveField } from './focus'
 import { motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
@@ -64,7 +65,7 @@ export function FolderMascot({
       strokeWidth='3.2'
       strokeLinecap='round'
       strokeLinejoin='round'
-      className='mx-auto h-28 max-w-full overflow-visible text-foreground [@media(max-height:740px)]:h-20 [@media(max-height:580px)]:h-14'
+      className={authLayout.mascot}
     >
       <path
         d='M37 53l22 -2 7 -13 44 -3 9 12 50 -3 -3 72 -119 4Z'

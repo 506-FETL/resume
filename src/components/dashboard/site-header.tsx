@@ -1,28 +1,16 @@
-import { ArrowLeft, StarIcon } from 'lucide-react'
+import { isWorkspaceHome, afterWorkspaceList } from '@/routes/home'
+import { StarIcon } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { ResumeConfigToolbar } from '@/routes/editor-toolbar'
-import { Link, useLocation } from 'react-router-dom'
-import { Fragment } from 'react/jsx-runtime'
-import {
-  GithubStars,
-  GithubStarsIcon,
-  GithubStarsNumber,
-  useGithubStars,
-} from '@/components/animate-ui/primitives/animate/github-stars'
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb'
+import { useLocation } from 'react-router-dom'
+import { HeaderCrumbs, headerRow } from './header-layout'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
-import { SidebarTrigger } from '@/components/ui/sidebar'
-import { useBreadcrumbs } from '@/hooks/use-breadcrumbs'
+import useUserStore from '@/store/user'
+import { scheduleMobileNavigation } from '@/routes/mobile-navigation'
+import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import {
@@ -32,26 +20,43 @@ import {
 import { AnimatedThemeToggler } from '../ui/animated-theme-toggler'
 import { preloadNavUser } from './load-nav-user'
 
+function useIdleNavigation(path: string) {
+  const { isMobile } = useSidebar()
+  const signedIn = useUserStore((state) => Boolean(state.currentUser))
+
+  useEffect(() => {
+    // 工作台在摘要完成时就能预热，无需等到页头挂载。
+    if (!isMobile || !signedIn || isWorkspaceHome(path)) return
+
+    return scheduleMobileNavigation()
+  }, [isMobile, signedIn, path])
+}
+
 export function SiteHeader() {
   const reduceMotion = useReducedMotion()
-  const crumbs = useBreadcrumbs()
   const location = useLocation()
   const isResumeEditor = location.pathname.startsWith('/resume/editor')
-  const [hasShownStars, setHasShownStars] = useState(!isResumeEditor)
+
+  useIdleNavigation(location.pathname)
+
+  const [hasShownStars, setHasShownStars] = useState(
+    () => !isResumeEditor && !isWorkspaceHome(location.pathname),
+  )
 
   // 首次离开编辑页才读取星数，之后保留组件以复用结果和已完成的计数动效。
   useEffect(() => {
-    if (!isResumeEditor) setHasShownStars(true)
-  }, [isResumeEditor])
+    if (isResumeEditor || hasShownStars) return
+    if (!isWorkspaceHome(location.pathname)) {
+      setHasShownStars(true)
+
+      return
+    }
+
+    return afterWorkspaceList(() => setHasShownStars(true))
+  }, [location.pathname, isResumeEditor, hasShownStars])
 
   return (
-    <div
-      className={
-        isResumeEditor
-          ? editorHeaderLayout
-          : 'relative flex w-full min-w-0 items-center gap-1 px-2 sm:px-4 lg:gap-2'
-      }
-    >
+    <div className={isResumeEditor ? editorHeaderLayout : headerRow}>
       <SidebarTrigger
         className={cn('shrink-0', !isResumeEditor && '-ml-1')}
         aria-label='切换导航栏'
@@ -65,38 +70,7 @@ export function SiteHeader() {
           className='mx-2 h-4 data-vertical:self-center'
         />
       )}
-      {!isResumeEditor && (
-        <Breadcrumb className='flex min-h-9 min-w-0 items-center'>
-          <BreadcrumbList className='flex-nowrap'>
-            {crumbs.map((crumb, idx) => (
-              <Fragment key={crumb.href}>
-                <BreadcrumbItem
-                  className={cn('min-w-0', idx > 0 && 'hidden md:block')}
-                >
-                  {idx === crumbs.length - 1 ? (
-                    <BreadcrumbPage className='truncate'>
-                      {crumb.label}
-                    </BreadcrumbPage>
-                  ) : (
-                    <BreadcrumbLink asChild>
-                      <Link
-                        to={crumb.href}
-                        className='flex min-h-9 items-center gap-1 whitespace-nowrap'
-                      >
-                        <ArrowLeft className='size-3.5 md:hidden' aria-hidden />
-                        {crumb.label}
-                      </Link>
-                    </BreadcrumbLink>
-                  )}
-                </BreadcrumbItem>
-                {idx < crumbs.length - 1 && (
-                  <BreadcrumbSeparator className='hidden md:block' />
-                )}
-              </Fragment>
-            ))}
-          </BreadcrumbList>
-        </Breadcrumb>
-      )}
+      {!isResumeEditor && <HeaderCrumbs />}
 
       <AnimatePresence mode='wait' initial={false}>
         {isResumeEditor && (
@@ -135,9 +109,7 @@ export function SiteHeader() {
               isResumeEditor && 'hidden',
             )}
           >
-            <GithubStars>
-              <GithubRepositoryLink />
-            </GithubStars>
+            <GithubRepositoryLink />
           </div>
         )}
         <AnimatedThemeToggler />
@@ -146,8 +118,49 @@ export function SiteHeader() {
   )
 }
 
+// 未取到公开计数时无需加载滚动数字。动画分包失败也保留链接与真实计数。
+const StarCount = lazy(() =>
+  import('./star-count').catch(() => ({ default: PlainStarCount })),
+)
+
+function PlainStarCount({ stars }: { stars: number }) {
+  return (
+    <>
+      <StarIcon
+        aria-hidden
+        className='size-3.5 fill-amber-500 text-amber-500'
+      />
+      <span aria-hidden className='font-medium tabular-nums'>
+        {stars}
+      </span>
+    </>
+  )
+}
+
 function GithubRepositoryLink() {
-  const { stars } = useGithubStars()
+  const { isMobile } = useSidebar()
+  const reduced = useReducedMotion()
+  const [stars, setStars] = useState<number | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+
+    const timer = setTimeout(() => {
+      import('@/lib/supabase/github-stars')
+        .then(({ getGithubStars }) => getGithubStars())
+        .then((data) => {
+          if (!cancelled && data) setStars(data.stars)
+        })
+        .catch(() => {})
+    }, 0)
+
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [])
+
+  if (stars === null) return null
 
   return (
     <Button
@@ -162,14 +175,23 @@ function GithubRepositoryLink() {
         rel='noreferrer'
         aria-label={`在 GitHub 查看 GResume 仓库，${stars} 颗星`}
       >
-        <GithubStarsIcon
-          icon={StarIcon}
-          className='size-3.5'
-          color='var(--color-amber-500)'
-        />
-        <span aria-hidden>
-          <GithubStarsNumber className='font-medium tabular-nums' />
-        </span>
+        {isMobile ? (
+          <motion.span
+            className='flex items-center gap-1.5'
+            initial={reduced ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{
+              duration: reduced ? 0 : DURATION.fast,
+              ease: EASE.out,
+            }}
+          >
+            <PlainStarCount stars={stars} />
+          </motion.span>
+        ) : (
+          <Suspense fallback={null}>
+            <StarCount stars={stars} />
+          </Suspense>
+        )}
       </a>
     </Button>
   )

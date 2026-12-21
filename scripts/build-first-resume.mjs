@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { build } from 'vite'
+import { workspaceOpening } from './workspace-opening.mjs'
 
 const opening = 'src/features/first-resume/opening.tsx'
 
@@ -29,11 +30,10 @@ export async function buildFirstResumePages(app, hints, styles, mobileShell) {
       createElement(FirstResumeOpening, { library: path === 'resume' }),
     )
 
-    // 提前应用正式样式，不阻塞入口脚本发起身份和列表请求。
-    const head =
-      hints(path) +
-      `<script>
-      (() => {
+    // 工作台的界面模块在入口执行后并行获取，不占用首批数据预载。
+    const preloadLibrary =
+      path === 'resume'
+        ? `
         if (window.matchMedia('(max-width: 767px)').matches) {
           for (const file of ${JSON.stringify(mobileShell)}) {
             const link = document.createElement('link')
@@ -42,7 +42,14 @@ export async function buildFirstResumePages(app, hints, styles, mobileShell) {
             link.href = '/' + file
             document.head.append(link)
           }
-        }
+        }`
+        : ''
+
+    const head =
+      hints(path) +
+      `<script>
+      (() => {
+        ${preloadLibrary}
         const sheet = document.createElement('link')
         sheet.rel = 'stylesheet'
         sheet.id = 'opening-style'
@@ -58,6 +65,11 @@ export async function buildFirstResumePages(app, hints, styles, mobileShell) {
     await writeFile(
       `dist/${path}.html`,
       app
+        .replace('<div id="root"></div>', () =>
+          path === 'workspace'
+            ? `<div id="root">${workspaceOpening}</div>`
+            : '<div id="root"></div>',
+        )
         .replace('</head>', head + '</head>')
         .replace('</body>', () => body + '</body>'),
     )

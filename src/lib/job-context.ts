@@ -1,3 +1,4 @@
+import { notifyWorkspaceChanges } from '@/lib/workspace-changes'
 import type { ResumeType } from '@/lib/schema'
 import type { JobContext } from './job-context-store'
 import supabase from '@/lib/supabase/client'
@@ -91,6 +92,8 @@ export async function bindJobResume(jobId: string, resumeId: string) {
   if (updateError?.code === 'PGRST116' || (!updateError && !job))
     throw new Error('岗位不存在或你没有访问权限')
   if (updateError) throw trackerProcessError(updateError)
+
+  notifyWorkspaceChanges(user!.id, 'jobs')
 
   return toJobContext(job!)
 }

@@ -96,6 +96,8 @@ export function prepareFirstResume(container: HTMLElement, path: string) {
       )
         return
 
+      const hadOpening = !!container.querySelector('#workspace-opening')
+
       container.replaceChildren(template.content)
       handoff = bindOpening(container)
 
@@ -114,6 +116,7 @@ export function prepareFirstResume(container: HTMLElement, path: string) {
 
       return new Promise<void>((resolve) => {
         if (
+          hadOpening ||
           !window.PerformanceObserver?.supportedEntryTypes?.includes('paint')
         ) {
           requestAnimationFrame(() => requestAnimationFrame(() => resolve()))

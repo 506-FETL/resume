@@ -88,9 +88,8 @@ export function ModeIcon({
         active
           ? 'text-[#ffc64d] dark:text-amber-700'
           : 'text-muted-foreground/20 opacity-60',
-        active &&
-          !reduced &&
-          'transition-[rotate] duration-(--ui-motion-fast) ease-(--ui-motion-enter-ease)',
+        !reduced &&
+          'transition-[rotate,opacity,color] duration-(--ui-motion-fast) ease-(--ui-motion-enter-ease)',
         active && name === 'edit' && '-rotate-6',
       )}
     >

@@ -40,15 +40,7 @@ async function openBeforeRenderer(
   let blocked = false
 
   // 渲染器先到会启动骨架回退计时。这里固定测试首屏先到的路径。
-  const html = await (await page.request.get(path)).text()
-
-  const renderer = html.match(
-    /rel="modulepreload"[^>]*href="([^"]*\/client-[^"]+\.js)"/,
-  )?.[1]
-
-  if (!renderer) throw new Error('找不到预加载的 React DOM 渲染器')
-
-  await page.route(renderer, async (route) => {
+  await page.route('**/assets/client-*.js', async (route) => {
     blocked = true
     await waiting
     await route.continue()

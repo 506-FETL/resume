@@ -1,3 +1,4 @@
+import { FileText } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { LoadingRegion } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
@@ -131,6 +132,7 @@ export function ExperienceResumeRelations({
           disabled={!options.length || saving}
         >
           <SelectTrigger
+            leadingIcon={<FileText />}
             className='w-full'
             aria-label='选择关联简历'
             aria-busy={loading && !options.length}

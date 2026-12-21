@@ -1,5 +1,7 @@
+import { optimizeLayout } from '@/features/optimize/layout'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useEffect, useState } from 'react'
+import { OptimizeHeaderSkeleton } from '@/components/page-skeletons/optimize'
 import { WorkspaceIntro } from '@/components/workspace-intro'
 import { PageTitle } from '@/components/layout/page-layout'
 import { AnimatedContent } from '@/components/motion/animated-content'
@@ -76,13 +78,15 @@ function Header() {
     setIsOpen(false)
   }
 
+  if (!selected && loading) return <OptimizeHeaderSkeleton />
+
   return (
     <div className='min-w-0'>
-      <header className='flex flex-wrap items-center gap-x-4 gap-y-3'>
+      <header className={optimizeLayout.header}>
         <PageTitle>简历优化</PageTitle>
         {selected && (
           <>
-            <div className='order-3 w-full min-w-0 sm:order-none sm:w-fit sm:max-w-[45%] sm:border-l sm:pl-5'>
+            <div className={optimizeLayout.picker}>
               <ResumeManager />
             </div>
             <div className='ml-auto flex flex-wrap items-center justify-end gap-2'>

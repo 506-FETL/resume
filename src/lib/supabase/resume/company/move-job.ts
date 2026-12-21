@@ -1,4 +1,5 @@
 import type { JobApplication } from '@/features/tracker/types'
+import { notifyWorkspaceChanges } from '@/lib/workspace-changes'
 import {
   type BoardPlacement,
   placementPayload,
@@ -39,6 +40,8 @@ export async function moveTrackerJob(
   assertUser(user?.id ?? null)
 
   if (error) throw trackerProcessError(error)
+
+  if (user && changes.status) notifyWorkspaceChanges(user.id, 'jobs')
 
   return data
 }

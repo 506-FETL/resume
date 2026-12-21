@@ -1,9 +1,10 @@
+import type { DashboardResources } from '../../insights'
 import { createDeferredComponent } from '@/components/deferred-content'
 import {
   DashboardChartSkeleton,
   DashboardPriorityContentSkeleton,
 } from '@/components/page-skeletons/dashboard'
-import { Skeleton } from '@/components/ui/skeleton'
+import { ActivitySkeleton } from '@/features/dashboard/skeleton'
 import { jobPanels } from '../../store'
 
 const options = { wrapFallback: false, revealOnLoad: true }
@@ -17,18 +18,18 @@ const chartSkeleton = (
 export const ActivityChart = createDeferredComponent(
   jobPanels.ActivityChart,
   '本周活跃度',
-  <Skeleton className='h-24 w-full' />,
+  <ActivitySkeleton />,
   options,
 )
 
-export const JobPriorities = createDeferredComponent(
+const Priorities = createDeferredComponent(
   jobPanels.JobPriorities,
   '求职提醒',
   <DashboardPriorityContentSkeleton />,
   options,
 )
 
-export const AtsTrendCard = createDeferredComponent(
+const TrendCard = createDeferredComponent(
   jobPanels.AtsTrendCard,
   'ATS 分数趋势',
   chartSkeleton,
@@ -41,3 +42,18 @@ export const FunnelCard = createDeferredComponent(
   chartSkeleton,
   options,
 )
+
+export function JobPriorities({
+  resource,
+}: {
+  resource: DashboardResources['jobs']
+}) {
+  if (!resource.hasLoaded)
+    return resource.error ? null : <DashboardPriorityContentSkeleton />
+
+  return <Priorities resource={resource} />
+}
+
+export function AtsTrendCard(props: React.ComponentProps<typeof TrendCard>) {
+  return props.loading ? chartSkeleton : <TrendCard {...props} />
+}

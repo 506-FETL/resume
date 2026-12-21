@@ -50,40 +50,59 @@ export const EMPTY_DASHBOARD_JOBS: DashboardJobs = {
   weeklyApplies: {},
 }
 
-export async function loadDashboardJobs(owner: string): Promise<DashboardJobs> {
-  const { default: supabase } = await import('@/lib/supabase/client')
-  const now = new Date()
-  const days = dashboardDayStarts(now)
-
+export function jobParameters(owner: string, now: Date, monday: Date) {
   const staleBefore = new Date(
     now.getTime() - TRACKER_FOLLOW_UP_STALE_DAYS * 86400000,
   )
 
-  const { data, error } = await supabase.rpc('get_workspace_job_summary', {
+  return {
     p_owner_id: owner,
     p_today: localDateKey(now),
     p_stale_before: staleBefore.toISOString(),
-    p_week_start: localDateKey(days[0]),
-  })
+    p_week_start: localDateKey(monday),
+  }
+}
+
+export async function loadDashboardJobs(owner: string) {
+  const { default: supabase } = await import('@/lib/supabase/client')
+  const now = new Date()
+  const days = dashboardDayStarts(now)
+
+  const { data, error } = await supabase.rpc(
+    'get_workspace_job_summary',
+    jobParameters(owner, now, days[0]),
+  )
 
   if (error) throw error
 
-  const summary:
+  return readJobs(
+    data,
+    days.map((day) => day.toISOString()),
+  )
+}
+
+export function readJobs(data: unknown, starts: string[]): DashboardJobs {
+  const summary = data as
     | (Omit<DashboardJobs, 'weeklyApplies'> & { weeklyApplies: number[] })
-    | null = data
+    | null
 
   if (
     !Array.isArray(summary?.weeklyApplies) ||
-    summary.weeklyApplies.length !== 7
+    summary.weeklyApplies.length !== 7 ||
+    !summary.weeklyApplies.every((v) => Number.isSafeInteger(v) && v >= 0) ||
+    !Number.isSafeInteger(summary.total) ||
+    !Number.isSafeInteger(summary.applied) ||
+    !summary.stages ||
+    !Array.isArray(summary.recent) ||
+    !Array.isArray(summary.followUps) ||
+    !Array.isArray(summary.focused)
   )
     throw new Error('岗位汇总读取失败')
 
   return {
     ...summary,
     weeklyApplies: Object.fromEntries(
-      days
-        .slice(0, 7)
-        .map((day, index) => [day.toISOString(), summary.weeklyApplies[index]]),
+      summary.weeklyApplies.map((count, index) => [starts[index], count]),
     ),
   }
 }

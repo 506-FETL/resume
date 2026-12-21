@@ -1,11 +1,14 @@
-import { LoadingRegion, PaperSkeleton } from '@/components/loading-skeleton'
+import { LoadingRegion } from '@/components/loading-skeleton'
 import { Skeleton } from '@/components/ui/skeleton'
 
 export function TodoSkeleton() {
   return (
     <LoadingRegion label='正在加载待办' className='skeleton-group'>
       {[0, 1].map((key) => (
-        <div key={key} className='flex h-14 items-center gap-3 border-b'>
+        <div
+          key={key}
+          className='flex h-[57px] items-center gap-3 border-b px-1'
+        >
           <Skeleton className='size-4' />
           <Skeleton className='h-4 w-2/5' />
           <Skeleton className='ml-auto h-4 w-10' />
@@ -26,22 +29,35 @@ export function StatSkeleton({ title }: { title: string }) {
 
 export function RecentResumesSkeleton() {
   return (
-    <LoadingRegion label='正在加载最近简历' className='resume-spread'>
+    <LoadingRegion label='正在加载最近简历' className='recent-list'>
       {[0, 1].map((item) => (
-        <div key={item} className='skeleton-group flex min-w-0 flex-col gap-3'>
-          <div className='desk-mount'>
-            <div className='desk-paper'>
-              <PaperSkeleton compact />
-            </div>
+        <div key={item} className='recent-row skeleton-group'>
+          <Skeleton className='recent-icon' />
+          <div className='min-w-0 flex-1'>
+            <Skeleton className='h-5 w-3/5 max-w-40' />
+            <Skeleton className='mt-2 h-3 w-16' />
           </div>
-          <div>
-            <Skeleton className='h-6 w-2/3' />
-            <Skeleton className='mt-1 h-4 w-1/2' />
-          </div>
-          <div className='flex gap-2'>
-            <Skeleton className='h-8 w-2/5' />
-            <Skeleton className='h-8 w-1/3' />
-          </div>
+          <Skeleton className='h-9 w-20 @md/recent:w-24' />
+          <Skeleton className='size-9 @md/recent:w-24' />
+        </div>
+      ))}
+    </LoadingRegion>
+  )
+}
+
+export function ActivitySkeleton() {
+  return (
+    <LoadingRegion
+      label='正在加载本周活跃度'
+      className='skeleton-group flex min-h-24 grow justify-between'
+    >
+      {Array.from({ length: 7 }, (_, day) => (
+        <div
+          key={day}
+          className='flex w-[12%] max-w-12 flex-col items-center gap-2 py-2'
+        >
+          <Skeleton className='w-4/5 max-w-9 grow rounded-sm [mask-image:repeating-linear-gradient(to_bottom,black_0_calc(20%_-_3px),transparent_calc(20%_-_3px)_20%)]' />
+          <Skeleton className='my-0.5 size-3' />
         </div>
       ))}
     </LoadingRegion>

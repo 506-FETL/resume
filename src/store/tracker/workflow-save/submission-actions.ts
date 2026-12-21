@@ -3,6 +3,7 @@ import {
   type BoardPlacement,
 } from '@/features/tracker/board-order'
 import { companyJobsChanged } from '@/features/tracker/company-reads'
+import { notifyWorkspaceChanges } from '@/lib/workspace-changes'
 import type { PersistenceRuntime } from './runtime'
 import type { WorkflowDrafts } from './workflow-drafts'
 import type { FieldWrites } from './field-writes'
@@ -129,6 +130,10 @@ export function createSubmissionActions(
       const found = records.find((row) => row.id === input.id)
 
       if (!found) throw new Error('暂时无法确认投递结果，请刷新看板后查看。')
+
+      assertTrackerAccountScope(scope)
+
+      if (scope.userId) notifyWorkspaceChanges(scope.userId, 'jobs')
 
       return found
     })

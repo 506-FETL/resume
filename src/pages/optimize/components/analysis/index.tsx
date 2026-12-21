@@ -1,3 +1,4 @@
+import { optimizeLayout } from '@/features/optimize/layout'
 import { useMemo, useRef, useState } from 'react'
 import { BookOpenCheck, CheckCheck, FileText, ListChecks } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -144,10 +145,8 @@ export default function IssueAnalysis() {
       )}
       <div
         className={cn(
-          'min-w-0 lg:grid lg:grid-cols-[minmax(0,55fr)_minmax(0,45fr)]',
-          sourceOnly
-            ? 'lg:block'
-            : 'lg:h-[clamp(30rem,calc(100dvh-23.5rem),64rem)]',
+          optimizeLayout.analysis,
+          sourceOnly ? 'lg:block' : optimizeLayout.height,
         )}
       >
         <section

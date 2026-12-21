@@ -32,10 +32,6 @@ export function ReadingToolbar({
         <Maximize className='size-3.5' />
         适宽
       </Button>
-      <ZoomIn
-        className='ml-1 size-3.5 text-muted-foreground'
-        aria-hidden='true'
-      />
       <Select
         value={String(zoom)}
         onValueChange={(value) =>
@@ -43,9 +39,10 @@ export function ReadingToolbar({
         }
       >
         <SelectTrigger
+          leadingIcon={<ZoomIn />}
           size='sm'
           aria-label='文档显示比例'
-          className='min-w-20 border-transparent bg-transparent text-xs shadow-none'
+          className='w-26 border-transparent bg-transparent text-xs shadow-none'
         >
           <SelectValue />
         </SelectTrigger>

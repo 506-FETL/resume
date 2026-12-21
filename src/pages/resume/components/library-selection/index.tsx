@@ -1,3 +1,4 @@
+import { libraryLayout } from '@/features/first-resume/library-layout'
 import { ListChecks, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -61,7 +62,7 @@ export function SelectionBar({
         variant={selection ? 'ghost' : 'outline'}
         disabled={busy || (!selection && (loading || !available.length))}
         onClick={toggleMode}
-        className='shrink-0 cursor-pointer px-2.5 sm:px-3'
+        className={libraryLayout.select}
       >
         {selection ? (
           '取消'

@@ -5,11 +5,7 @@ import type { ResumeLibraryCounts } from '@/store/resume-library/library-cache'
 import { getFilterTotal } from '@/store/resume-library/queries'
 import type { ResumeFilterMode } from '@/store/resume-library/resume-ui'
 
-const filters = [
-  ['all', '全部'],
-  ['roots', '原始简历'],
-  ['variants', '岗位版本'],
-] as const
+import { libraryFilters } from '@/features/first-resume/library-layout'
 
 export function LibraryFilters({
   disabled,
@@ -32,7 +28,7 @@ export function LibraryFilters({
       className='min-w-0'
     >
       <TabsList className='max-w-full' aria-label='简历分类'>
-        {filters.map(([value, label]) => {
+        {libraryFilters.map(([value, label]) => {
           const total = counts ? getFilterTotal(counts, value) : '—'
 
           const detail =

@@ -1,4 +1,5 @@
 import { placementPayload } from '@/features/tracker/board-order'
+import { notifyWorkspaceChanges } from '@/lib/workspace-changes'
 import type {
   JobApplication,
   ReopenProcessInput,
@@ -36,6 +37,8 @@ export async function createCompany(
   if (error) {
     throw trackerProcessError(error)
   }
+
+  notifyWorkspaceChanges(user.id, 'jobs')
 
   return normalizeJobWorkflow(data)
 }
@@ -85,6 +88,8 @@ export async function updateCompany(
 
   if (error) throw trackerProcessError(error)
 
+  notifyWorkspaceChanges(user.id, 'jobs')
+
   return normalizeJobWorkflow({ ...current, ...data })
 }
 
@@ -125,6 +130,8 @@ export async function deleteCompany(
   if (error) {
     throw trackerProcessError(error)
   }
+
+  notifyWorkspaceChanges(user.id, 'jobs')
 }
 
 export async function reassignTrackerProcess(
@@ -154,6 +161,8 @@ export async function reassignTrackerProcess(
   assertUser?.(user.id)
 
   if (error) throw trackerProcessError(error)
+
+  notifyWorkspaceChanges(user.id, 'jobs')
 
   return data
 }
@@ -200,6 +209,8 @@ export async function reopenTrackerProcess(
   assertUser?.(user.id)
 
   if (error) throw trackerProcessError(error)
+
+  notifyWorkspaceChanges(user.id, 'jobs')
 
   return normalizeJobWorkflow(data)
 }

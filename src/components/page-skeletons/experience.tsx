@@ -7,7 +7,7 @@ import {
   LibraryHeader,
   LibraryTools,
 } from '@/features/experience-sources/library-controls'
-import { OriginalPreviewPlaceholder } from '@/features/experience-sources/original-preview/placeholder'
+import { SourceDetailSkeleton } from '@/features/experience-sources/original-preview/placeholder'
 import {
   EXPERIENCE_MONTH_CLASS,
   EXPERIENCE_GRID_CLASS,
@@ -39,15 +39,17 @@ export function ExperienceReadingSkeleton({
       aria-busy='true'
       aria-label='正在打开资料原文'
     >
-      <div className='flex h-11 shrink-0 items-center gap-3'>
-        <Button variant='ghost' aria-label='返回资料库' size='icon' disabled>
+      <div className='relative flex min-h-0 flex-1 flex-col gap-3 sm:gap-4'>
+        <Button
+          className='absolute top-1 left-0'
+          variant='ghost'
+          aria-label='返回资料库'
+          size='icon'
+          disabled
+        >
           <ArrowLeft />
         </Button>
-        <Skeleton className='h-6 w-1/2' />
-        <Skeleton className='ml-auto h-9 w-24' />
-      </div>
-      <div className='min-h-0 flex-1 overflow-hidden'>
-        <OriginalPreviewPlaceholder kind={kind} />
+        <SourceDetailSkeleton kind={kind} />
       </div>
     </PageLayout>
   )
@@ -59,7 +61,10 @@ export function ExperienceRowsSkeleton({
   view?: 'grid' | 'list'
 }) {
   return (
-    <div aria-label='正在读取资料' className={EXPERIENCE_MONTH_CLASS}>
+    <div
+      aria-label='正在读取资料'
+      className={'skeleton-group ' + EXPERIENCE_MONTH_CLASS}
+    >
       <div className='flex h-10 items-center gap-3 @min-[800px]/workspace:h-16'>
         <Skeleton className='size-6 rounded-md @min-[800px]/workspace:size-9' />
         <Skeleton className='h-4 w-20 @min-[800px]/workspace:w-12' />
@@ -75,8 +80,8 @@ export function ExperienceRowsSkeleton({
             aria-hidden
             className={
               view === 'grid'
-                ? 'flex h-24 items-center gap-3 rounded-xl border px-4'
-                : 'flex h-16 items-center gap-4 px-1 @min-[600px]/workspace:px-3'
+                ? 'flex min-h-[98px] items-center gap-3 rounded-xl border pl-3.5 pr-1.5'
+                : 'flex h-16 items-center gap-3 pl-0.5 pr-1.5 @min-[600px]/workspace:gap-4 @min-[600px]/workspace:pl-3'
             }
           >
             <Skeleton className='h-10 w-9 rounded-md' />
@@ -91,8 +96,16 @@ export function ExperienceRowsSkeleton({
               />
             </div>
             {view === 'list' && (
-              <Skeleton className='mr-12 hidden h-3 w-24 @min-[600px]/workspace:block' />
+              <div className='hidden w-24 @min-[800px]/workspace:block'>
+                <Skeleton className='h-3 w-12' />
+              </div>
             )}
+            {view === 'list' && (
+              <Skeleton className='hidden h-3 w-24 @min-[600px]/workspace:block' />
+            )}
+            <div className='grid size-9 shrink-0 place-items-center'>
+              <Skeleton className='size-4' />
+            </div>
           </div>
         ))}
       </div>

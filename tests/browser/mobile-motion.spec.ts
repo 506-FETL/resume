@@ -130,3 +130,103 @@ test('手机连续切换排版只留下当前面板，返回编辑保留输入',
     await expect(size).toHaveCount(0)
   }
 })
+
+test('编辑模式有选中指示和内容过渡，栏目图标跟随选择，减少动效不移动', async ({
+  page,
+  baseURL,
+}) => {
+  const name = await createExample(page, baseURL)
+
+  const workspace = page
+    .locator('[data-resume-check-workspace]:visible')
+    .first()
+
+  const indicator = workspace.locator(
+    '[data-slot=tabs-list][aria-label="编辑模式"] [data-slot=tabs-indicator]',
+  )
+
+  const sections = workspace.getByRole('combobox', { name: '切换栏目' })
+
+  const chevron = workspace.locator(
+    '[aria-label="切换栏目"] [data-slot=select-chevron]',
+  )
+
+  await expect(indicator).toHaveCount(1)
+  await expect(sections.locator('.lucide-user-round')).toHaveCount(1)
+  await sections.tap()
+  await expect(chevron).toHaveCSS('transform', /matrix/)
+  await expect(page.getByRole('listbox')).toBeVisible()
+
+  const menu = page.locator('[data-slot=select-content]:visible')
+
+  await expect(menu).toHaveCSS('animation-name', 'enter')
+  await page.keyboard.press('Escape')
+  await expect(sections).toBeFocused()
+  await expect(menu).toHaveCount(0)
+  await sections.press('Enter')
+  await page.getByRole('option', { name: '教育背景' }).tap()
+  await expect(sections).toContainText('教育背景')
+  await expect(sections.locator('.lucide-graduation-cap')).toHaveCount(1)
+  await expect(chevron).toHaveCSS('transform', 'none')
+  await sections.press('Enter')
+  await page.getByRole('option', { name: '基本信息' }).click()
+  await expect(name).toBeVisible()
+
+  const start = (await indicator.boundingBox())!.x
+
+  await workspace.getByRole('tab', { name: '排版' }).tap()
+  await expect(workspace.getByRole('slider', { name: '字号' })).toBeVisible()
+
+  await expect
+    .poll(async () => (await indicator.last().boundingBox())?.x)
+    .toBeGreaterThan(start + 10)
+
+  const selected = workspace.getByRole('tabpanel')
+
+  await expect(selected).toHaveCount(1)
+  await expect(selected).toHaveCSS('transition-property', /opacity/)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await workspace.getByRole('tab', { name: '编辑' }).tap()
+  await expect(name).toBeVisible()
+  await expect(selected).toHaveCSS('transition-duration', '0s')
+  await expect(chevron).toHaveCSS('transition-duration', '0s')
+})
+
+test('窄屏深色模式展开个人信息，字段下拉图标、退出和回焦正常', async ({
+  page,
+  baseURL,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.setViewportSize({ width: 320, height: 740 })
+  await createExample(page, baseURL)
+
+  const details = page.getByRole('button', { name: '更多个人信息' })
+
+  await expect(details.locator('.lucide-contact-round')).toHaveCount(1)
+  await details.tap()
+
+  const gender = page.getByRole('combobox', { name: /性别/ })
+
+  await expect(
+    gender.locator('[data-slot=select-leading-icon] svg'),
+  ).toHaveCount(1)
+
+  await gender.tap()
+  await expect(page.getByRole('listbox')).toBeVisible()
+
+  await expect(
+    page.locator('[role=combobox][data-state=open] [data-slot=select-chevron]'),
+  ).toHaveCSS('transform', /matrix/)
+
+  await page.keyboard.press('Escape')
+  await expect(gender).toBeFocused()
+
+  await expect(gender.locator('[data-slot=select-chevron]')).toHaveCSS(
+    'transform',
+    'none',
+  )
+
+  await expect(page.getByRole('textbox', { name: /姓名/ })).toHaveValue(
+    '示例用户',
+  )
+})

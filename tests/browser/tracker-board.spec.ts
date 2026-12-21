@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openBoard } from './tracker-board-data'
+import { openBoard, watchWorkspaceChanges } from './tracker-board-data'
 import { api } from './tracker-workspace-data'
 
 const item = '[data-motion-drag-item]'
@@ -52,6 +52,7 @@ test('键盘同列移动只提交一次，慢写不重读，重开后保留相�
   await page.emulateMedia({ reducedMotion: 'reduce' })
 
   const jobs = await openBoard(page, baseURL)
+  const updates = await watchWorkspaceChanges(page)
   const cards = page.locator('[data-stage-column=saved]').locator(item)
   const requests: string[] = []
 
@@ -114,6 +115,7 @@ test('键盘同列移动只提交一次，慢写不重读，重开后保留相�
   await expect(cards.nth(1)).toBeFocused()
   expect(requests).toEqual(['/rest/v1/rpc/move_tracker_job'])
   expect((await stop.evaluate((fn) => fn())).blank).toBe(0)
+  expect(await updates()).toEqual([])
 
   await page.reload()
   await expect(cards.nth(1)).toContainText('云杉')
@@ -124,6 +126,8 @@ test('鼠标跨列先让位，再按乐观结果交接，慢写回执不重播�
   baseURL,
 }) => {
   const jobs = await openBoard(page, baseURL)
+  const owner = jobs[0].user_id
+  const updates = await watchWorkspaceChanges(page)
   const first = page.locator(item).first()
   const target = page.locator('[data-motion-drop-container=assessment]')
   let reads = 0
@@ -216,6 +220,7 @@ test('鼠标跨列先让位，再按乐观结果交接，慢写回执不重播�
 
   expect(report.samples).toBeGreaterThan(3)
   expect(report.blank).toBe(0)
+  await expect.poll(updates).toEqual([{ owner, keys: ['jobs'] }])
 })
 
 test('保存失败只撤回这次换位，不刷新整板', async ({ page, baseURL }) => {

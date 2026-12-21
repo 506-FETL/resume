@@ -1,5 +1,6 @@
+import { mobileNavigation } from '@/routes/mobile-navigation'
 import { deferDialog } from '@/components/deferred-dialog'
-import { useSidebar } from '../sidebar-context'
+import { useMobileSidebarOpen, useSidebar } from '../sidebar-context'
 import type { MobileSidebarProps } from './types'
 
 // 与 Base UI DrawerPopup 保持一致。首次挂载后才注册会触发整页二次样式计算。
@@ -31,12 +32,13 @@ if (
   }
 }
 
-const Navigation = deferDialog(() => import('./index'), '主导航')
+const Navigation = deferDialog(mobileNavigation.load, '主导航')
 
 export const preloadMobileNavigation = Navigation.preload
 
 export function MobileSidebarDeferred(props: MobileSidebarProps) {
-  const { openMobile, setOpenMobile } = useSidebar()
+  const openMobile = useMobileSidebarOpen()
+  const { setOpenMobile } = useSidebar()
 
   return (
     <Navigation open={openMobile} onClose={() => setOpenMobile(false)}>

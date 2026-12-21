@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from 'react'
 import type { SkillItem } from '@/lib/schema/resume/form/skillSpecialty'
-import { Plus, Trash2, X } from 'lucide-react'
+import { ChartBar, ChartNoAxesColumn, Plus, Trash2, X } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useRef, useState } from 'react'
@@ -220,7 +220,10 @@ function SkillListEditor({
                               })
                             }
                           >
-                            <SelectTrigger className='h-8 text-xs'>
+                            <SelectTrigger
+                              leadingIcon={<ChartNoAxesColumn />}
+                              className='h-8 text-xs'
+                            >
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -250,7 +253,10 @@ function SkillListEditor({
                               })
                             }
                           >
-                            <SelectTrigger className='h-8 text-xs'>
+                            <SelectTrigger
+                              leadingIcon={<ChartBar />}
+                              className='h-8 text-xs'
+                            >
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>

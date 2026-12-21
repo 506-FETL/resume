@@ -15,15 +15,9 @@ interface RawGithubStars {
   stale: boolean
 }
 
-/**
- * 读取应用仓库的最后一次成功缓存。刷新由受保护的 Edge 定时任务负责；
- * 缓存缺失或结构异常时返回 null，避免把未知状态误报为 0。
- */
-export async function getGithubStars(): Promise<GithubStars | null> {
-  const { data, error } = await supabase.rpc('get_app_github_stars')
+const cacheKey = 'gresume:github-stars:v1'
 
-  if (error) throw error
-
+function parseStars(data: unknown): GithubStars | null {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null
 
   const raw = data as Partial<RawGithubStars>
@@ -44,4 +38,48 @@ export async function getGithubStars(): Promise<GithubStars | null> {
     fetchedAt: raw.fetched_at,
     stale: raw.stale,
   }
+}
+
+// 公开星标跨标签短期复用，避免每次直达都与工作台列表争用连接。
+export async function getGithubStars(): Promise<GithubStars | null> {
+  try {
+    const raw = localStorage.getItem(cacheKey)
+
+    if (raw) {
+      const { at, data } = JSON.parse(raw)
+      const age = Date.now() - at
+      const cached = parseStars(data)
+
+      if (cached && age >= 0 && age < 300000) return cached
+    }
+  } catch {
+    // 存储不可用时仍能正常读取。
+  }
+
+  const { data, error } = await supabase.rpc('get_app_github_stars')
+
+  if (error) throw error
+
+  const stars = parseStars(data)
+
+  if (stars) {
+    try {
+      localStorage.setItem(
+        cacheKey,
+        JSON.stringify({
+          at: Date.now(),
+          data: {
+            repo: stars.repo,
+            stars: stars.stars,
+            fetched_at: stars.fetchedAt,
+            stale: stars.stale,
+          },
+        }),
+      )
+    } catch {
+      // 缓存失败不影响已返回的数字。
+    }
+  }
+
+  return stars
 }

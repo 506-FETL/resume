@@ -2,6 +2,19 @@ import { expect, type Page } from '@playwright/test'
 import { ownerId, setupNetwork, signIn } from './page'
 import { api } from './tracker-workspace-data'
 
+export async function watchWorkspaceChanges(page: Page) {
+  const messages = await page.evaluateHandle(() => {
+    const channel = new BroadcastChannel('gresume:workspace:changed')
+    const updates: unknown[] = []
+
+    channel.onmessage = ({ data }) => updates.push(data)
+
+    return updates
+  })
+
+  return () => messages.jsonValue()
+}
+
 export async function openBoard(
   page: Page,
   baseURL?: string,

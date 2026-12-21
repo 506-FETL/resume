@@ -1,5 +1,6 @@
 // 仅合并各工作台入口实测共用的图标，首页和编辑器专用图标仍随各自入口加载。
 export const workspaceIcons = new Set([
+  'house',
   'folder-kanban',
   'notebook-pen',
   'grid-2x2',
@@ -76,3 +77,25 @@ export const resumeIcons = new Set([
 ])
 
 export const authIcons = new Set(['lock-keyhole', 'eye', 'eye-off', 'mail'])
+
+// 首次编辑的同一屏需要这些图标。避免窄带网络逐个排队。
+export const editorIcons = new Set([
+  'user-round',
+  'briefcase',
+  'building-2',
+  'lightbulb',
+  'message-square',
+  'text',
+  'circle-alert',
+  'link-2',
+  'message-square-plus',
+  'calendar',
+  'chevrons-up-down',
+  'clock-3',
+  'mouse-pointer-2',
+  'refresh-cw',
+  'undo-2',
+  'scan',
+  'list-tree',
+  'square-pen',
+])

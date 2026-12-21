@@ -1,3 +1,4 @@
+import { showOpeningCards } from './opening-cards'
 import { create } from 'zustand'
 import { loadComponent } from '@/lib/load-component'
 import { preloadComponent } from '@/lib/preload-component'
@@ -10,6 +11,9 @@ import { isOfflineResumeStoreEmpty } from '@/lib/offline-resume-manager/database
 import { getDashboardOfflineResumes } from '@/lib/offline-resume-manager/dashboard'
 import useUserStore from '@/store/user'
 import type { Resume } from './types'
+import { clearRecentCards } from '@/lib/recent-resume-storage'
+import { subscribeResumeReadChanges } from '@/lib/resume-read-events'
+import { readDashboardCards, rememberDashboardCards } from './recent-cards'
 
 const panels = () => import('./components/insight-cards/job-panels')
 
@@ -56,6 +60,7 @@ const initialResource: ResumeResource = {
 const pending = new Map<ResumeSource, Promise<void>>()
 
 let pageOpen = false
+let cloudChanged = false
 
 const useIndexStore = create<IndexStore>()((set, get) => {
   const loadSource = (source: ResumeSource) => {
@@ -66,28 +71,42 @@ const useIndexStore = create<IndexStore>()((set, get) => {
 
     if (existing) return existing
 
+    const { accountId, cloud } = get()
+    const owner = source === 'cloud' ? accountId : null
+
     const task = readSource(source, get())
       .then((result) => {
-        if (pending.get(source) === task)
-          set({
-            [source]: {
-              ...result,
-              loading: false,
-              error: null,
-              hasLoaded: true,
-            },
-          })
+        if (pending.get(source) !== task) return
+
+        if (owner) rememberDashboardCards(owner, result.items)
+
+        set({
+          [source]: {
+            ...result,
+            loading: false,
+            error: null,
+            hasLoaded: true,
+          },
+        })
       })
-      .catch(() => {
-        if (pending.get(source) === task)
-          set((state) => ({
-            [source]: {
-              ...state[source],
-              loading: false,
-              error:
-                source === 'cloud' ? '云端简历加载失败' : '本地简历加载失败',
-            },
-          }))
+      .catch((error) => {
+        if (pending.get(source) !== task) return
+
+        const revoked =
+          owner &&
+          (error?.code === '42501' ||
+            error?.status === 401 ||
+            error?.status === 403)
+
+        if (revoked) clearRecentCards()
+
+        set((state) => ({
+          [source]: {
+            ...(revoked ? initialResource : state[source]),
+            loading: false,
+            error: source === 'cloud' ? '云端简历加载失败' : '本地简历加载失败',
+          },
+        }))
       })
       .finally(() => {
         if (pending.get(source) === task) pending.delete(source)
@@ -95,8 +114,21 @@ const useIndexStore = create<IndexStore>()((set, get) => {
 
     pending.set(source, task)
 
+    // 摘要可用于编辑和可见卡片预览，只有真实列表能确认总数和空库。
+    const cached =
+      owner && !cloud.hasLoaded ? readDashboardCards(owner) : undefined
+
+    // 已有同账号卡片时，概览会展示本周活动。等统计返回才开始下载会与纸页争用带宽。
+    if (owner && (cached ?? cloud.items).length)
+      jobPanels.ActivityChart.load().catch(() => {})
+
     set((state) => ({
-      [source]: { ...state[source], loading: true, error: null },
+      [source]: {
+        ...state[source],
+        items: cached ?? state[source].items,
+        loading: true,
+        error: null,
+      },
     }))
 
     return task
@@ -110,6 +142,12 @@ const useIndexStore = create<IndexStore>()((set, get) => {
       if (pageOpen) return
 
       pageOpen = true
+
+      if (cloudChanged) {
+        set({ cloud: initialResource })
+        cloudChanged = false
+      }
+
       loadPageData()
     },
     leavePage() {
@@ -128,10 +166,6 @@ function loadPageData() {
 
   const { cloud, retrySource } = useIndexStore.getState()
 
-  // 登录后与统计请求并行准备求职面板。分包失败由各卡片就地重试。
-  if (currentUser)
-    for (const source of Object.values(jobPanels)) source.load().catch(() => {})
-
   if (currentUser || !cloud.hasLoaded) retrySource('cloud')
 
   retrySource('local')
@@ -145,6 +179,7 @@ useUserStore.subscribe((state, previous) => {
   if (!changedAccount && state.authStatus === previous.authStatus) return
 
   pending.clear()
+  cloudChanged = false
   disconnectDashboardInsights(true)
 
   useIndexStore.setState({
@@ -154,6 +189,44 @@ useUserStore.subscribe((state, previous) => {
   })
 
   loadPageData()
+})
+
+if (
+  typeof document !== 'undefined' &&
+  document.getElementById('workspace-opening')
+) {
+  const unsubscribe = useIndexStore.subscribe(
+    ({ accountId, cloud, local }, previous) => {
+      if (!document.getElementById('workspace-opening')) return unsubscribe()
+      if (
+        accountId !== previous.accountId ||
+        cloud.items !== previous.cloud.items ||
+        local.items !== previous.local.items
+      )
+        showOpeningCards(accountId, cloud.items, local.items)
+    },
+  )
+}
+
+subscribeResumeReadChanges((id, receipt) => {
+  if (id?.startsWith('local-')) return
+  if (receipt && receipt.owner !== useIndexStore.getState().accountId) return
+
+  pending.delete('cloud')
+
+  if (cloudChanged) return
+
+  cloudChanged = true
+
+  if (!pageOpen) return
+
+  // 切到编辑器的创建回执不重拉即将卸载的首页。已回页的迟到保存需要核对新版本。
+  setTimeout(() => {
+    if (!cloudChanged || !pageOpen) return
+
+    cloudChanged = false
+    useIndexStore.getState().retrySource('cloud')
+  }, 0)
 })
 
 async function readSource(

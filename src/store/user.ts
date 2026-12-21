@@ -1,5 +1,6 @@
 import type { getCurrentUser } from '@/lib/supabase/user'
 import { create } from 'zustand'
+import { clearRecentCards, readRecentCards } from '@/lib/recent-resume-storage'
 
 export type SupabaseUser = Awaited<ReturnType<typeof getCurrentUser>> | null
 
@@ -25,5 +26,18 @@ const useUserStore = create<UserStore>()((set) => ({
       authStatus: user ? 'authenticated' : 'anonymous',
     })),
 }))
+
+// 从其他页面退出或换账号时，工作台模块可能尚未加载。
+useUserStore.subscribe(({ currentUser, authStatus }, previous) => {
+  if (authStatus === 'unknown') return
+  if (
+    !currentUser ||
+    (previous.currentUser && previous.currentUser.id !== currentUser.id)
+  ) {
+    clearRecentCards()
+  } else if (previous.authStatus === 'unknown') {
+    readRecentCards(currentUser.id)
+  }
+})
 
 export default useUserStore

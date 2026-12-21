@@ -141,8 +141,8 @@ export function TrackerContentSkeleton({
                   <span className='text-sm font-semibold'>{column.label}</span>
                   <Skeleton className='h-4 w-5' />
                 </div>
-                <Skeleton className='mb-2.5 h-8 w-full rounded-lg' />
-                <div className='space-y-1.5 rounded-[10px] border border-border/70 bg-card p-3'>
+                <Skeleton className='mb-[calc(0.625rem+1px)] h-8 w-full rounded-lg [@media(pointer:coarse)]:h-11' />
+                <div className='skeleton-group space-y-1.5 rounded-[10px] border border-border/70 bg-card p-3'>
                   <Skeleton className='h-5 w-3/4' />
                   <div className='flex items-center gap-1.5'>
                     <Skeleton className='size-4.5 rounded-[5px]' />
@@ -169,8 +169,8 @@ export function TrackerPageSkeleton() {
       workspace
       className='gap-4 md:gap-6 [@media(max-height:500px)]:gap-2'
     >
-      <header className='flex shrink-0 items-start justify-between gap-2'>
-        <div className='flex min-w-0 flex-col gap-x-4 md:flex-row md:items-center'>
+      <header className='flex shrink-0 items-start justify-between gap-2 md:items-center'>
+        <div className='min-w-0 gap-x-4 gap-y-1 md:flex md:flex-wrap md:items-center'>
           <PageTitle>求职跟进</PageTitle>
           <div className='flex items-center gap-1 text-xs text-muted-foreground'>
             {isMobile && (
@@ -191,7 +191,7 @@ export function TrackerPageSkeleton() {
             </Button>
           </div>
         </div>
-        <div className='flex items-center gap-4'>
+        <div className='ml-auto flex items-center gap-2 @min-[640px]/workspace:gap-4'>
           {!isMobile && (
             <Tabs value='board'>
               <TabsList className='h-9 rounded-lg bg-muted/70 p-1'>
@@ -219,7 +219,7 @@ export function TrackerPageSkeleton() {
         aria-label='职位工作区'
         className='@container/tracker flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background'
       >
-        <div className='mb-3 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2'>
+        <div className='mb-3 flex shrink-0 [@media(max-height:570px)]:max-h-[calc(100%-6rem)] [@media(max-height:570px)]:overflow-hidden flex-wrap items-center gap-x-4 gap-y-2'>
           {!isMobile && (
             <div className='flex h-9 items-center gap-4 @min-[800px]/tracker:gap-6'>
               {['全部职位', '已投递', '面试中', '已录用', '待跟进'].map(
@@ -229,7 +229,7 @@ export function TrackerPageSkeleton() {
                     className='flex items-center gap-1.5 text-[13px] text-muted-foreground'
                   >
                     {label}
-                    <Skeleton className='h-4 w-3' />
+                    <Skeleton className='h-4 w-5' />
                   </div>
                 ),
               )}
@@ -247,12 +247,23 @@ export function TrackerPageSkeleton() {
                 />
               </div>
               {isMobile ? (
-                <Button disabled variant='ghost' size='icon' aria-label='排序'>
+                <Button
+                  disabled
+                  variant='ghost'
+                  size='icon'
+                  className='size-11 shrink-0 rounded-xl'
+                  aria-label='排序'
+                >
                   <ArrowUpDown />
                 </Button>
               ) : (
-                <Button disabled variant='outline' className='shadow-none'>
-                  <ListFilter />
+                <Button
+                  disabled
+                  variant='outline'
+                  size='sm'
+                  className='h-9 shrink-0 gap-1.5 rounded-lg px-2.5 shadow-none sm:px-3 @max-[590px]/tracker:px-2.5'
+                >
+                  <ListFilter className='size-4 @max-[590px]/tracker:hidden' />
                   全部阶段
                 </Button>
               )}
@@ -260,16 +271,28 @@ export function TrackerPageSkeleton() {
             {isMobile && (
               <div className='flex w-full items-center justify-between'>
                 <Tabs value='all'>
-                  <TabsList variant='line'>
-                    <TabsTrigger disabled value='all'>
+                  <TabsList variant='line' className='h-11 gap-3'>
+                    <TabsTrigger
+                      disabled
+                      className='h-11 flex-none gap-1.5 px-1'
+                      value='all'
+                    >
                       全部 —
                     </TabsTrigger>
-                    <TabsTrigger disabled value='pending'>
+                    <TabsTrigger
+                      disabled
+                      className='h-11 flex-none gap-1.5 px-1'
+                      value='pending'
+                    >
                       待跟进 —
                     </TabsTrigger>
                   </TabsList>
                 </Tabs>
-                <Button variant='ghost' disabled>
+                <Button
+                  variant='ghost'
+                  className='h-10 px-2 font-normal'
+                  disabled
+                >
                   全部阶段
                   <ChevronDown />
                 </Button>
@@ -326,6 +349,7 @@ function TrackerActionSkeleton() {
           disabled
           variant='ghost'
           size='icon'
+          className='size-9 rounded-lg md:@min-[620px]/tracker:[@media(pointer:coarse)]:size-11'
           aria-label={label}
         >
           <Icon />

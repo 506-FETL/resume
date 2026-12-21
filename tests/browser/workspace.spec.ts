@@ -25,6 +25,17 @@ const jobs = {
   weeklyApplies: [1, 0, 0, 0, 0, 0, 0],
 }
 
+const insights = {
+  jobs,
+  ats: { assessed_count: 2, scored_count: 2, score_sum: 168, pending_count: 7 },
+  trend: [
+    { created_at: '2026-06-01', overall_score: 77 },
+    { created_at: '2026-06-03', overall_score: 91 },
+  ],
+  versions: [],
+  weeklyEdits: [0, 0, 0, 0, 0, 0, 0],
+}
+
 test.beforeEach(async ({ page, baseURL }) => {
   await signIn(page)
   await openAssistant(page, baseURL)
@@ -39,40 +50,18 @@ test.beforeEach(async ({ page, baseURL }) => {
     }),
   )
 
-  await page.route(api + 'resume_config_versions?*', (route) =>
-    route.fulfill({ json: [] }),
-  )
-
-  await page.route(rpc + 'get_workspace_job_summary', (route) =>
-    route.fulfill({ json: jobs }),
+  await page.route(rpc + 'get_workspace_insights', (route) =>
+    route.fulfill({ json: insights }),
   )
 
   await page.route(rpc + 'get_dashboard_ats_summary', (route) =>
-    route.fulfill({
-      json: {
-        assessed_count: 2,
-        scored_count: 2,
-        score_sum: 168,
-        pending_count: 7,
-      },
-    }),
-  )
-
-  await page.route(rpc + 'get_dashboard_ats_trend', (route) =>
-    route.fulfill({
-      json: [
-        { created_at: '2026-06-01', overall_score: 77 },
-        { created_at: '2026-06-03', overall_score: 91 },
-      ],
-    }),
-  )
-
-  await page.route(rpc + 'get_dashboard_version_edits', (route) =>
-    route.fulfill({ json: [0, 0, 0, 0, 0, 0, 0] }),
+    route.fulfill({ json: insights.ats }),
   )
 })
 
-test('两份同名简历并排，空提醒一行可展开，图表和动态并列', async ({ page }) => {
+test('两份同名简历逐行显示，空提醒一行可展开，图表和动态并列', async ({
+  page,
+}) => {
   const { first, savedAt } = await page.evaluate(async () => ({
     first: await window.assistant.createLocal('第一份'),
     savedAt: Date.now(),
@@ -129,10 +118,7 @@ test('两份同名简历并排，空提醒一行可展开，图表和动态并�
   await expect(page.getByRole('tabpanel', { name: '岗位分布' })).toBeVisible()
   await expect(page.getByText('84', { exact: true })).toBeVisible()
 
-  await expect(page.locator('[data-resume-preview-state="ready"]')).toHaveCount(
-    2,
-    { timeout: 15000 },
-  )
+  await expect(cards.locator('[data-resume-preview-state]')).toHaveCount(0)
 
   for (const width of [1440, 1024, 733, 390, 320]) {
     await page.setViewportSize({ width, height: 844 })
@@ -141,8 +127,8 @@ test('两份同名简历并排，空提醒一行可展开，图表和动态并�
       nodes.map((node) => node.getBoundingClientRect().toJSON()),
     )
 
-    expect(rects[0].y).toBeCloseTo(rects[1].y, 0)
-    expect(rects[0].right).toBeLessThanOrEqual(rects[1].x)
+    expect(rects[0].bottom).toBeLessThanOrEqual(rects[1].y)
+    expect(rects[0].x).toBeCloseTo(rects[1].x, 0)
 
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -187,26 +173,34 @@ test('两份同名简历并排，空提醒一行可展开，图表和动态并�
 })
 
 test('仅有岗位时直接查看面试，ATS 失败不隐藏已到的数据', async ({ page }) => {
-  await page.route(rpc + 'get_workspace_job_summary', (route) =>
+  const reads: string[] = []
+
+  page.on('request', (req) => {
+    if (
+      req.url().startsWith(rpc) &&
+      !req.url().endsWith('get_app_github_stars')
+    )
+      reads.push(req.url().slice(rpc.length))
+  })
+
+  await page.route(rpc + 'get_workspace_insights', (route) =>
     route.fulfill({
       json: {
-        ...jobs,
-        nextInterview: {
-          job_id: 'a',
-          round_id: 'r',
-          company: '青山',
-          position: '前端开发',
-          label: '第二轮',
-          start_date: '2026-12-24',
+        ...insights,
+        ats: null,
+        jobs: {
+          ...jobs,
+          nextInterview: {
+            job_id: 'a',
+            round_id: 'r',
+            company: '青山',
+            position: '前端开发',
+            label: '第二轮',
+            start_date: '2026-12-24',
+          },
         },
       },
     }),
-  )
-
-  await page.route(
-    rpc + 'get_dashboard_ats_summary',
-    (route) => route.fulfill({ status: 503, json: { message: '暂不可用' } }),
-    { times: 1 },
   )
 
   await page.goto('/workspace')
@@ -228,6 +222,7 @@ test('仅有岗位时直接查看面试，ATS 失败不隐藏已到的数据', a
     .click()
 
   await expect(page.getByText('84', { exact: true })).toBeVisible()
+  expect(reads).toEqual(['get_workspace_insights', 'get_dashboard_ats_summary'])
 })
 
 test('单份简历和浅色周图，平均分仅首次可见时转动，减少动效直接到位', async ({
@@ -271,9 +266,7 @@ test('单份简历和浅色周图，平均分仅首次可见时转动，减少�
   await expect(page).toHaveURL(/\/resume\/editor$/)
 })
 
-test('长名称不挤出手机屏幕，预览可单独重试，五条动态与图表收齐', async ({
-  page,
-}) => {
+test('长名称不挤出手机屏幕，只读摘要，五条动态与图表收齐', async ({ page }) => {
   const id = '00000000-0000-4000-8000-000000000040'
   const now = new Date().toISOString()
 
@@ -301,24 +294,27 @@ test('长名称不挤出手机屏幕，预览可单独重试，五条动态与�
     }),
   )
 
-  await page.route(api + 'resume_config?*', (route) => {
-    requests++
-
-    return route.fulfill(
-      requests === 1
-        ? { status: 403, json: { message: '暂不可用' } }
-        : { json: [{ ...card, self_evaluation: { content: '界面设计' } }] },
+  page.on('request', (request) => {
+    if (
+      /\/(resume_config|official_resume_template_versions)\?/.test(
+        request.url(),
+      )
     )
+      requests++
   })
 
-  await page.route(api + 'resume_config_versions?*', (route) =>
+  await page.route(rpc + 'get_workspace_insights', (route) =>
     route.fulfill({
-      json: [1, 2, 3, 4].map((version_no) => ({
-        resume_id: id,
-        version_no,
-        created_at: now,
-        resume: { display_name: '前端工程师' },
-      })),
+      json: {
+        ...insights,
+        versions: [1, 2, 3, 4].map((version_no) => ({
+          resume_id: id,
+          version_no,
+          created_at: now,
+          source_type: 'manual',
+          resume: { display_name: '前端工程师' },
+        })),
+      },
     }),
   )
 
@@ -327,22 +323,22 @@ test('长名称不挤出手机屏幕，预览可单独重试，五条动态与�
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
   await page.goto('/workspace')
 
-  const retry = page.getByRole('article').getByRole('button', { name: '重试' })
+  await expect(
+    page.getByRole('heading', { name: card.display_name }),
+  ).toBeVisible()
 
-  await expect(retry).toBeInViewport({ ratio: 1 })
-  await retry.click()
+  await expect(page.locator('[data-resume-preview-state]')).toHaveCount(0)
 
-  await expect(page.locator('[data-resume-preview-state="ready"]')).toHaveCount(
-    2,
-    { timeout: 15000 },
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
   )
 
   const edits = page.getByRole('button', { name: '继续编辑' })
 
   await expect(edits).toHaveCount(2)
 
-  expect((await edits.first().boundingBox())!.y).toBeCloseTo(
-    (await edits.last().boundingBox())!.y,
+  expect((await edits.first().boundingBox())!.x).toBeCloseTo(
+    (await edits.last().boundingBox())!.x,
     0,
   )
 
@@ -384,5 +380,5 @@ test('长名称不挤出手机屏幕，预览可单独重试，五条动态与�
   await page.getByRole('button', { name: '切换导航栏' }).click()
   await expect(page.getByRole('article').first()).toBeInViewport()
   await expect(page.getByRole('article').last()).toBeInViewport()
-  expect(requests).toBe(2)
+  expect(requests).toBe(0)
 })

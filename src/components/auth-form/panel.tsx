@@ -1,3 +1,4 @@
+import { authLayout } from './layout'
 import { ArrowRight } from 'lucide-react'
 import { useRef, useState, useLayoutEffect, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -105,14 +106,11 @@ export function AuthPanel({
               await onSubmit()
             }}
           >
-            <header className='mb-6 text-center [@media(max-height:620px)]:mb-4'>
+            <header className={authLayout.heading}>
               <PageTitle>{action.title}</PageTitle>
             </header>
-            <FieldGroup className='gap-5 [@media(max-height:620px)]:gap-3'>
-              <fieldset
-                disabled={loading}
-                className='flex min-w-0 flex-col gap-5 [@media(max-height:620px)]:gap-3 [@media(max-height:620px)]:[&_[data-slot=field]]:gap-1.5'
-              >
+            <FieldGroup className={authLayout.actions}>
+              <fieldset disabled={loading} className={authLayout.fields}>
                 <AuthFocusContext value={setFocus}>
                   <EmailField
                     recovery={recovery}
@@ -142,9 +140,7 @@ export function AuthPanel({
                 )}
               </Button>
             </FieldGroup>
-            <div className='mt-5 text-center text-sm [@media(max-height:620px)]:mt-3 text-muted-foreground [&_a]:font-medium [&_a]:text-foreground [&_a]:underline-offset-4 [&_a:hover]:underline'>
-              {footer}
-            </div>
+            <div className={authLayout.footer}>{footer}</div>
           </form>
         )}
       </AnimatedContent>

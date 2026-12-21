@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { buildResumeSnapshot } from '@/lib/supabase/resume/history/build-snapshot'
+import { createExample } from '../browser/editor-example'
 import { definition } from '../browser/template'
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
@@ -313,4 +314,40 @@ test('直达分享时应用分包未到也能发出首次请求，加载失败�
   await expect(page.getByLabel('访问密码')).toBeEditable()
   expect(reads).toEqual([{ token: 'early-test' }, { token: 'early-test' }])
   expect(errors).toEqual([])
+})
+
+test('本地简历列表就绪后空闲准备导航，不预取排版与表单', async ({
+  page,
+  baseURL,
+}) => {
+  await createExample(page, baseURL)
+
+  const scripts: string[] = []
+
+  page.on('request', (r) => {
+    if (r.resourceType() === 'script') scripts.push(new URL(r.url()).pathname)
+  })
+
+  await page.goto('/workspace')
+
+  await expect(
+    page.getByRole('button', { name: '编辑《编辑器验收》' }),
+  ).toBeVisible()
+
+  await expect
+    .poll(() => scripts.filter((path) => path.includes('/drawer-')))
+    .toHaveLength(1)
+
+  await page.waitForLoadState('networkidle')
+
+  expect(
+    scripts.filter((path) =>
+      /\/(canonical-paged-document|template-definition|form|slim|nav-user)-/.test(
+        path,
+      ),
+    ),
+  ).toEqual([])
+
+  await page.getByRole('button', { name: '切换导航栏' }).tap()
+  await expect(page.getByRole('dialog', { name: '主导航' })).toBeVisible()
 })

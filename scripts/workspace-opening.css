@@ -1,0 +1,142 @@
+#workspace-opening {
+  position: fixed;
+  inset: 0;
+  font:
+    14px system-ui,
+    sans-serif;
+  background: #fff;
+  color: #171717;
+  --placeholder: #f5f5f5;
+  --edge: #e5e5e5;
+  overflow: hidden;
+}
+.dark #workspace-opening {
+  background: #0a0a0a;
+  color: #fafafa;
+  --placeholder: #262626;
+  --edge: #333;
+}
+#workspace-opening > div {
+  box-sizing: border-box;
+  height: 56px;
+  line-height: 56px;
+  padding-left: 64px;
+  border-bottom: 1px solid var(--edge);
+}
+#workspace-opening section {
+  box-sizing: border-box;
+  max-width: 80rem;
+  margin: auto;
+  padding: 24px 16px;
+  container-type: inline-size;
+}
+#workspace-opening h1 {
+  font:
+    600 22px/36px system-ui,
+    sans-serif;
+  letter-spacing: -0.025em;
+  margin: 0 0 20px;
+}
+#workspace-opening article {
+  --row: 76px;
+  box-sizing: border-box;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  overflow: hidden;
+}
+#workspace-opening article:empty::before,
+#workspace-opening article:empty::after {
+  content: '';
+  display: block;
+  height: var(--row);
+  background:
+    linear-gradient(var(--placeholder) 0 0) 12px center / 36px 44px no-repeat,
+    linear-gradient(var(--placeholder) 0 0) 58px 34% / 28% 16px no-repeat,
+    linear-gradient(var(--placeholder) 0 0) 58px 65% / 58px 10px no-repeat,
+    linear-gradient(var(--placeholder) 0 0) right 14px center / 22% 34px
+      no-repeat;
+}
+#workspace-opening article:empty::after,
+#workspace-opening article button + button {
+  border-top: 1px solid var(--edge);
+}
+@media (min-width: 640px) {
+  #workspace-opening section {
+    padding: 32px 24px;
+  }
+  #workspace-opening h1 {
+    font-size: 28px;
+  }
+}
+@media (min-width: 768px) {
+  #workspace-opening {
+    padding-left: var(--opening-sidebar, 14rem);
+  }
+  #workspace-opening::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--opening-sidebar, 14rem);
+    background: var(--placeholder);
+    border-right: 1px solid var(--edge);
+  }
+}
+@media (min-width: 1024px) {
+  #workspace-opening section {
+    padding-inline: 32px;
+  }
+}
+@media (max-height: 500px) {
+  #workspace-opening section {
+    padding-block: 8px;
+  }
+}
+@container (width >= 28rem) {
+  #workspace-opening article {
+    --row: 102px;
+  }
+}
+@container (width >= 48rem) {
+  #workspace-opening article {
+    width: calc((100% - clamp(2rem, 4.5cqw, 4rem)) * 0.608);
+  }
+}
+#workspace-opening article button {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--row);
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  padding: 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font:
+    600 15px/24px system-ui,
+    sans-serif;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+#workspace-opening article button::before {
+  content: '';
+  flex: none;
+  width: 36px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--placeholder);
+}
+#workspace-opening article button::after {
+  content: '继续编辑';
+  flex: none;
+  font-size: 12px;
+  padding: 5px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  margin-left: auto;
+}
+#workspace-opening article button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}

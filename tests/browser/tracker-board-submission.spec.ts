@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
-import { openBoard } from './tracker-board-data'
+import { openBoard, watchWorkspaceChanges } from './tracker-board-data'
 import { api } from './tracker-workspace-data'
 
 const submission = 'https://p0.invalid/functions/v1/job-submissions*'
@@ -133,6 +133,7 @@ test('拖到已投递即时落位，失败回原位，菜单重试时丢失回�
   baseURL,
 }) => {
   const [job] = await openBoard(page, baseURL)
+  const updates = await watchWorkspaceChanges(page)
   const card = page.locator('[data-motion-drag-item="' + job.id + '"]')
   const dialog = page.getByRole('dialog', { name: '记录投递' })
   const target = page.locator('[data-motion-drop-container=applied]')
@@ -198,9 +199,11 @@ test('拖到已投递即时落位，失败回原位，菜单重试时丢失回�
   await expect(page.getByText('职位已更新，请重试。')).toBeVisible()
   await expect(card).toHaveAttribute('data-motion-drag-container-id', 'saved')
   expect(reads).toEqual({ records: 0, detail: 0 })
+  expect(await updates()).toEqual([])
 
   await moveByMenu(page, '已投递')
   await expect.poll(() => reads).toEqual({ records: 1, detail: 1 })
+  await expect.poll(updates).toEqual([{ owner: job.user_id, keys: ['jobs'] }])
   await expect(dialog).toHaveCount(0)
   await card.click()
 

@@ -1,3 +1,4 @@
+import { ListTree } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { Button } from '@/components/ui/button'
@@ -133,7 +134,11 @@ function ReopenForm({
                   setTarget(value as ReopenProcessInput['target'])
                 }
               >
-                <SelectTrigger id='reopen-stage' className='w-full'>
+                <SelectTrigger
+                  leadingIcon={<ListTree />}
+                  id='reopen-stage'
+                  className='w-full'
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

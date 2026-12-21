@@ -1,4 +1,5 @@
 import { LoadingRegion } from '@/components/loading-skeleton'
+import { cn } from '@/lib/utils'
 import { Skeleton } from '@/components/ui/skeleton'
 
 const gridFields = {
@@ -62,10 +63,20 @@ function RichFieldSlot({ label }: { label: string }) {
       <span className='text-sm font-medium leading-none'>{label}</span>
       <div
         aria-hidden
-        className='relative mx-auto h-[calc(clamp(140px,21dvh,216px)+44px)] w-full overflow-hidden rounded-lg border p-3'
+        className='skeleton-group mx-auto flex h-[300px] w-full max-w-[900px] flex-col overflow-hidden rounded-xl border [@media(max-width:768px)]:h-[260px] [@media(max-width:768px)]:rounded-lg [@media(max-width:480px)]:h-[230px] [@media(max-width:480px)]:flex-col-reverse'
       >
-        <Skeleton className='h-7 w-full' />
-        <Skeleton className='mt-6 h-3 w-2/3' />
+        <div className='flex h-11 items-center gap-3 border-b bg-muted/40 px-3 [@media(max-width:480px)]:border-t [@media(max-width:480px)]:border-b-0'>
+          {Array.from({ length: 7 }, (_, index) => (
+            <Skeleton
+              key={index}
+              className='size-5 bg-muted-foreground/10 last:ml-auto'
+            />
+          ))}
+        </div>
+        <div className='flex-1 space-y-3 px-6 py-4 min-[481px]:px-8 min-[481px]:py-6 min-[769px]:px-10 min-[769px]:py-8'>
+          <Skeleton className='h-3 w-full' />
+          <Skeleton className='h-3 w-2/3' />
+        </div>
       </div>
     </div>
   )
@@ -90,17 +101,26 @@ export function EntryFormSkeleton({
 
   return (
     <LoadingRegion label={'正在加载' + label} className='space-y-4'>
-      <div className='grid grid-cols-2 gap-3'>
+      <div
+        className={cn(
+          'grid gap-3 [&>*]:min-w-0',
+          section === 'edu_background' ? 'grid-cols-2' : 'grid-cols-[3fr_2fr]',
+        )}
+      >
         {fields.slice(0, 2).map((name) => (
           <FieldSlot key={name} label={name} />
         ))}
       </div>
       <div className='grid gap-2'>
-        <span className='text-sm font-medium'>{fields[2]}</span>
-        <div className='grid grid-cols-[1fr_1fr_auto] gap-3'>
+        <span className='text-sm font-medium leading-none'>{fields[2]}</span>
+        <div className='grid grid-cols-[1fr_auto_1fr_auto] items-center gap-2'>
           <Skeleton className='h-9' />
+          <span className='text-xs text-muted-foreground'>至</span>
           <Skeleton className='h-9' />
-          <Skeleton className='h-9 w-12' />
+          <div className='flex items-center gap-1.5'>
+            <Skeleton className='size-4' />
+            <span className='text-sm font-medium'>至今</span>
+          </div>
         </div>
       </div>
       {section === 'edu_background' && <FieldSlot label='学历' />}

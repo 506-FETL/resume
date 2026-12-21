@@ -1,3 +1,4 @@
+import { notifyWorkspaceChanges } from '@/lib/workspace-changes'
 import type {
   AtsCreatePayload,
   AtsEvaluationResult,
@@ -216,6 +217,8 @@ export async function updateAtsConfig(
   if (error) {
     throw error
   }
+  if ('summary' in safePayload) notifyWorkspaceChanges(user.id, 'ats', 'trend')
+  else if ('findings' in safePayload) notifyWorkspaceChanges(user.id, 'ats')
 }
 
 export async function createAtsConfig(payload: AtsCreatePayload) {
@@ -244,6 +247,8 @@ export async function createAtsConfig(payload: AtsCreatePayload) {
   if (error) {
     throw error
   }
+
+  notifyWorkspaceChanges(user.id, 'ats', 'trend')
 
   return data as AtsEvaluationResult
 }

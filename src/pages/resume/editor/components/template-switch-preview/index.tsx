@@ -9,6 +9,7 @@ import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useCallback, useMemo, useState } from 'react'
 import { buildTemplateResumeData } from '@/components/resume/runtime/context/resume-data-context'
 import ScaledReadonlyPreview from '@/components/resume/scaled-readonly-preview'
+import { PaperSkeleton } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
 import { useResolvedResumeTemplate } from '@/hooks/use-resolved-resume-template'
 import { DURATION, EASE } from '@/lib/motion'
@@ -174,6 +175,9 @@ export default function TemplateSwitchPreview({
         </div>
       )}
       <div className='relative'>
+        {!ready && !previous && !error && (
+          <PaperSkeleton className='rounded-sm shadow-sm' />
+        )}
         {frames.map((candidate) => (
           <Frame
             key={`${candidate.contentKey}:${retryCount}`}
