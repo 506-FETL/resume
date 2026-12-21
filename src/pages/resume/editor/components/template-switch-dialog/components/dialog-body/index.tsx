@@ -1,3 +1,4 @@
+import { switchLayout } from '../../layout'
 import type { TemplateSwitchPreviewState } from '@/pages/resume/editor/components/template-switch-preview'
 import { Check, FileText, Scan, ZoomIn } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -121,20 +122,20 @@ export default function TemplateSwitchDialogBody() {
           ，已保留你的预览选择。
         </p>
       )}
-      <div className='grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto_auto] min-[560px]:grid-cols-[minmax(256px,46%)_minmax(0,1fr)] min-[560px]:grid-rows-[minmax(0,1fr)_auto]'>
+      <div className={switchLayout.body}>
         <aside
           id='template-switch-gallery-panel'
           aria-label='可用简历模板'
-          className='row-start-2 flex min-h-0 min-w-0 flex-col border-t min-[560px]:row-span-2 min-[560px]:row-start-1 min-[560px]:border-t-0 min-[560px]:border-r'
+          className={switchLayout.gallery}
         >
           <TemplateSwitchGallery />
         </aside>
         <section
           id='template-switch-preview-panel'
           aria-label='当前简历真实内容预览'
-          className='row-start-1 flex min-h-0 min-w-0 flex-col bg-muted/70 min-[560px]:col-start-2'
+          className={switchLayout.preview}
         >
-          <div className='flex h-11 shrink-0 items-center gap-2 px-3 text-sm md:h-16 md:px-5 [@media(max-height:500px)]:h-12'>
+          <div className={switchLayout.title}>
             <FileText
               aria-hidden
               className='size-4 shrink-0 text-muted-foreground max-[370px]:hidden'
@@ -174,14 +175,12 @@ export default function TemplateSwitchDialogBody() {
           <div
             ref={viewportRef}
             data-testid='template-preview-viewport'
-            className='min-h-0 flex-1 overflow-auto overscroll-contain px-3 pt-1 pb-3 [container-type:size] md:px-5 md:pb-5'
+            className={switchLayout.viewport}
           >
             <div
               className={cn(
                 'mx-auto w-full',
-                zoom
-                  ? 'max-w-[794px] min-w-[620px]'
-                  : 'max-w-[calc(70.7cqh_-_2px)]',
+                zoom ? 'max-w-[794px] min-w-[620px]' : switchLayout.fit,
               )}
             >
               {binding && (
@@ -196,7 +195,7 @@ export default function TemplateSwitchDialogBody() {
             </div>
           </div>
         </section>
-        <footer className='flex items-center justify-end gap-2 border-t bg-background px-3 py-3 pb-[max(.75rem,env(safe-area-inset-bottom))] min-[560px]:col-start-2 md:px-5 md:py-4'>
+        <footer className={switchLayout.footer}>
           <Button
             className='h-10 px-6 max-[560px]:flex-1'
             variant='outline'

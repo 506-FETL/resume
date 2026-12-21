@@ -1,4 +1,4 @@
-import { Skeleton } from '@/components/ui/skeleton'
+import { ActivitySkeleton } from '@/features/dashboard/skeleton'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import type { ActivityDay, DashboardResources } from '../../../insights'
 import { ActivityChart } from '../deferred'
@@ -63,7 +63,7 @@ export function ActivityCard({
         {loaded ? (
           <ActivityChart activity={activity} />
         ) : loading ? (
-          <Skeleton className='h-24 w-full' />
+          <ActivitySkeleton />
         ) : null}
       </AnimatedContent>
     </section>

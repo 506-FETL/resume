@@ -169,7 +169,7 @@ export default function ResumePage() {
   return (
     <>
       <PageLayout className={libraryLayout.page}>
-        <div className='shrink-0 space-y-4 sm:space-y-6 [@media(max-height:500px)]:space-y-1'>
+        <div className={libraryLayout.top}>
           <div className={libraryLayout.header}>
             <div className='empty:hidden [@media(max-height:500px)]:[&>div]:flex-nowrap [@media(max-height:500px)]:[&_a]:h-9'>
               <JobContextBar />
@@ -207,11 +207,11 @@ export default function ResumePage() {
             <LibraryFiltersSkeleton />
           ) : (
             !showStart && (
-              <div className='flex min-w-0 flex-col gap-3 sm:flex-row-reverse sm:items-center sm:justify-between [@media(max-height:500px)]:gap-1'>
-                <div className='flex min-w-0 items-center gap-2 sm:gap-3 sm:justify-end sm:flex-1'>
+              <div className={libraryLayout.filters}>
+                <div className={libraryLayout.tools}>
                   <div
                     hidden={!!batch.selection}
-                    className='min-w-0 flex-1 sm:max-w-60 lg:max-w-68'
+                    className={libraryLayout.search}
                   >
                     <LibrarySearch disabled={!accountMatches} />
                   </div>
@@ -263,7 +263,7 @@ export default function ResumePage() {
         </div>
 
         {initialLoading ? (
-          <LibraryBodySkeleton />
+          <LibraryBodySkeleton pageCount={pageCount} />
         ) : (
           <>
             <LibraryResults

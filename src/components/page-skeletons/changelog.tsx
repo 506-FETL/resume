@@ -8,7 +8,10 @@ export function ChangelogPageSkeleton() {
       <PageHeader title='更新日志' />
       <LoadingRegion label='正在加载更新日志'>
         {[0, 1].map((index) => (
-          <div key={index} className='flex flex-col gap-y-3 pb-10 md:flex-row'>
+          <div
+            key={index}
+            className='skeleton-group flex flex-col gap-y-3 pb-10 md:flex-row'
+          >
             <div className='flex items-center gap-3 md:block md:w-36 md:shrink-0'>
               <Skeleton className='h-5 w-28 md:mb-2' />
               <Skeleton className='h-4 w-8' />

@@ -3,7 +3,7 @@ import {
   DashboardChartSkeleton,
   DashboardPriorityContentSkeleton,
 } from '@/components/page-skeletons/dashboard'
-import { Skeleton } from '@/components/ui/skeleton'
+import { ActivitySkeleton } from '@/features/dashboard/skeleton'
 import { jobPanels } from '../../store'
 
 const options = { wrapFallback: false, revealOnLoad: true }
@@ -17,7 +17,7 @@ const chartSkeleton = (
 export const ActivityChart = createDeferredComponent(
   jobPanels.ActivityChart,
   '本周活跃度',
-  <Skeleton className='h-24 w-full' />,
+  <ActivitySkeleton />,
   options,
 )
 

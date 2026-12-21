@@ -5,7 +5,10 @@ export function TodoSkeleton() {
   return (
     <LoadingRegion label='正在加载待办' className='skeleton-group'>
       {[0, 1].map((key) => (
-        <div key={key} className='flex h-14 items-center gap-3 border-b'>
+        <div
+          key={key}
+          className='flex h-[57px] items-center gap-3 border-b px-1'
+        >
           <Skeleton className='size-4' />
           <Skeleton className='h-4 w-2/5' />
           <Skeleton className='ml-auto h-4 w-10' />
@@ -35,13 +38,35 @@ export function RecentResumesSkeleton() {
             </div>
           </div>
           <div>
-            <Skeleton className='h-6 w-2/3' />
+            <div className='flex h-6 items-center gap-2'>
+              <Skeleton className='h-5 w-2/5' />
+              <Skeleton className='h-4 w-10 rounded-full' />
+            </div>
             <Skeleton className='mt-1 h-4 w-1/2' />
           </div>
-          <div className='flex gap-2'>
-            <Skeleton className='h-8 w-2/5' />
-            <Skeleton className='h-8 w-1/3' />
+          <div className='mt-auto flex items-center gap-1'>
+            <Skeleton className='desk-edit h-8 w-24 max-w-[62%]' />
+            <Skeleton className='desk-export h-8 w-24' />
           </div>
+        </div>
+      ))}
+    </LoadingRegion>
+  )
+}
+
+export function ActivitySkeleton() {
+  return (
+    <LoadingRegion
+      label='正在加载本周活跃度'
+      className='skeleton-group flex min-h-24 grow justify-between'
+    >
+      {Array.from({ length: 7 }, (_, day) => (
+        <div
+          key={day}
+          className='flex w-[12%] max-w-12 flex-col items-center gap-2 py-2'
+        >
+          <Skeleton className='w-4/5 max-w-9 grow rounded-sm [mask-image:repeating-linear-gradient(to_bottom,black_0_calc(20%_-_3px),transparent_calc(20%_-_3px)_20%)]' />
+          <Skeleton className='my-0.5 size-3' />
         </div>
       ))}
     </LoadingRegion>

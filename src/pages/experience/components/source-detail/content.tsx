@@ -5,7 +5,11 @@ import { useState } from 'react'
 import { FileText, FileType } from 'lucide-react'
 import { SourceHeading } from './source-heading'
 import { Button } from '@/components/ui/button'
-import { OriginalPreviewPlaceholder } from '@/features/experience-sources/original-preview/placeholder'
+import {
+  OriginalPreviewPlaceholder,
+  sourceHeadingLayout,
+  sourcePreviewLayout,
+} from '@/features/experience-sources/original-preview/placeholder'
 import { ExperienceSourceReader } from '@/features/experience-sources/source-reader'
 import ExperienceOriginalPreview from '@/features/experience-sources/original-preview'
 import type {
@@ -55,7 +59,7 @@ export default function SourceDetailContent({
 
   return (
     <>
-      <header className='relative flex min-h-11 shrink-0 items-center gap-1 pl-10 sm:gap-3 sm:pl-12'>
+      <header className={sourceHeadingLayout}>
         <SourceHeading source={source} version={detail?.version} />
         {detail?.version.fileName &&
           (detail.version.blockCount > 0 || blockId) && (
@@ -92,10 +96,7 @@ export default function SourceDetailContent({
           />
         )}
       </header>
-      <div
-        key={detail?.version.id}
-        className='[&_[data-continuous-reader]]:h-full min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain rounded-xl border bg-muted/40'
-      >
+      <div key={detail?.version.id} className={sourcePreviewLayout}>
         {!detail && <OriginalPreviewPlaceholder kind={previewKind} />}
         {detail && !showExtracted && showFileView && (
           <FileCitationView

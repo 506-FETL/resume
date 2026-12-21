@@ -1,22 +1,11 @@
-import type { ReactNode } from 'react'
 import { Plus, Upload } from 'lucide-react'
-import { PageTitle } from '@/components/layout/page-layout'
 import { Button } from '@/components/ui/button'
 import { WorkspaceIntro } from '@/components/workspace-intro'
 import { StorageNote } from '@/features/resume-creation/components/storage-note'
 import type { OpenCreation } from '@/features/resume-creation/types'
 import { resumeIllustration } from './illustration'
 
-export function LibraryHeading({ children }: { children?: ReactNode }) {
-  return (
-    <header className='flex flex-wrap items-center gap-x-1.5 gap-y-2 max-[360px]:gap-x-0.5 sm:gap-x-2'>
-      <PageTitle className='mr-auto max-[360px]:text-[22px]'>
-        我的简历
-      </PageTitle>
-      {children}
-    </header>
-  )
-}
+export { LibraryHeading } from './library-heading'
 
 export function LibraryStart({
   isAuthenticated,
