@@ -28,6 +28,11 @@
     }
   ],
   "functions": {
+    "api/workspace-start.ts": {
+      "regions": ["iad1"],
+      "maxDuration": 12,
+      "supportsCancellation": true
+    },
     "api/experience-file-view.mjs": {
       "maxDuration": 300,
       "supportsCancellation": true,
