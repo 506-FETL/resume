@@ -21,6 +21,12 @@ const migrations = [
   '20261113123136_compact_automerge_snapshot',
 ]
 
+const authRole = `
+  CREATE FUNCTION auth.role() RETURNS text STABLE LANGUAGE sql AS $$
+    SELECT current_user::text
+  $$
+`
+
 function connectionOptions() {
   const url = URL.parse(process.env.P0_DATABASE_URL ?? '')
 
@@ -125,16 +131,60 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
     await checkSave(t, admin, options)
 
     await t.test(
+      '工作台合并统计按本人读取，保留排序、周边界和局部错误',
+      async () => {
+        await admin.query('BEGIN')
+
+        try {
+          await admin.query(authRole)
+
+          // 此库不安装投递材料的存储服务，只提供统计查询用到的列。
+          await admin.query(`
+          -- 20261013092216 的真实授权，隔离库未安装实时协作服务。
+          GRANT USAGE ON SCHEMA private TO authenticated;
+          ALTER TABLE public.company ADD COLUMN focused_at timestamptz;
+          CREATE TABLE public.job_submissions (
+            job_id uuid, user_id uuid, is_primary boolean, submitted_on date
+          );
+          GRANT SELECT ON public.job_submissions TO authenticated;
+        `)
+
+          for (const name of [
+            '20260728000001_add_company_archived',
+            '20260728000002_add_company_next_action',
+            '20260813000002_add_resume_comments',
+            '20261101103929_latest_ats_read_projection',
+            '20261125110254_scoped_performance_counts',
+            '20261125112323_dashboard_ats_pending_counts',
+            '20261125134024_workspace_ats_summary_and_trend',
+            '20261125134212_workspace_job_summary',
+            '20261221074000_workspace_insights',
+            '20261221082000_workspace_sections',
+          ]) {
+            const file = new URL(
+              `../../supabase/migrations/${name}.sql`,
+              import.meta.url,
+            )
+
+            await admin.query(await readFile(file, 'utf8'))
+          }
+
+          const checks = new URL('./workspace-insights.sql', import.meta.url)
+
+          await admin.query(await readFile(checks, 'utf8'))
+        } finally {
+          await admin.query('ROLLBACK')
+        }
+      },
+    )
+
+    await t.test(
       '审阅、展示和投递分享固定版本，换版与隐私规则生效',
       async () => {
         await admin.query('BEGIN')
 
         try {
-          await admin.query(`
-          CREATE FUNCTION auth.role() RETURNS text STABLE LANGUAGE sql AS $$
-            SELECT current_user::text
-          $$
-        `)
+          await admin.query(authRole)
 
           for (const name of [
             '20260810000001_add_version_job_link',
