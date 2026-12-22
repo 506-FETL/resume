@@ -76,27 +76,42 @@ test('悬停勾选后 Shift 连选同列，列头选择追加其他列，退出�
   page,
 }) => {
   const board = page.getByRole('region', { name: '职位看板' })
-  const boxes = board.getByRole('checkbox')
-  const selected = board.getByRole('checkbox', { checked: true })
-  const applied = page.getByRole('button', { name: '已投递列操作' })
+  const boxes = board.getByRole('checkbox', { name: /^选择 / })
+
+  const selected = board.getByRole('checkbox', {
+    name: /^选择 /,
+    checked: true,
+  })
+
+  const applied = page.getByRole('checkbox', { name: '全选已投递职位' })
 
   await expect(boxes).toHaveCount(5)
-  await expect(boxes.first()).toHaveCSS('opacity', '0')
+  await expect(boxes.first().locator('..')).toHaveCSS('opacity', '0')
   await board.getByText('云杉').hover()
-  await expect(boxes.first()).toHaveCSS('opacity', '1')
+  await expect(boxes.first().locator('..')).toHaveCSS('opacity', '1')
   await boxes.first().click()
   await boxes.nth(2).click({ modifiers: ['Shift'] })
   await expect(selected).toHaveCount(3)
+  await expect(board.locator('[data-motion-drag-item]')).toHaveCount(0)
+
+  await expect(
+    page.getByRole('checkbox', { name: '全选已保存职位' }),
+  ).toHaveAttribute('aria-checked', 'mixed')
+
   await expect(boxes.nth(1)).toBeChecked()
   await expect(boxes.nth(3)).not.toBeChecked()
   await applied.click()
-  await page.getByRole('menuitem', { name: '选择本列职位' }).click()
-  await expect(applied).toBeFocused()
+
+  await expect(
+    page.getByRole('checkbox', { name: '取消全选已投递职位' }),
+  ).toBeChecked()
+
   await expect(selected).toHaveCount(4)
   await expect(boxes.last()).toBeChecked()
   await expect(boxes.nth(3)).not.toBeChecked()
   await page.getByRole('button', { name: '退出批量管理' }).first().click()
   await expect(selected).toHaveCount(0)
+  await expect(board.locator('[data-motion-drag-item]')).toHaveCount(5)
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
@@ -121,4 +136,170 @@ test('减少动效下键盘收起和展开普通列，焦点始终回到可见�
   await expect(menu).toBeFocused()
   await expect(column).toBeInViewport({ ratio: 0.98 })
   await expect(column.getByRole('listitem')).toHaveCount(4)
+})
+
+test('筛选先预览数量，重开后重置阶段与地点，再按列排序', async ({ page }) => {
+  const board = page.getByRole('region', { name: '职位看板' })
+  const filter = page.getByRole('button', { name: /^筛选职位/ })
+  const panel = page.getByRole('dialog', { name: '筛选职位' })
+
+  await filter.click()
+  await panel.getByRole('checkbox', { name: '已保存' }).click()
+  await panel.getByRole('checkbox', { name: '测评中' }).click()
+  await panel.getByRole('combobox', { name: '地点' }).click()
+  await page.getByRole('option', { name: '杭州' }).click()
+  await expect(board.getByRole('listitem')).toHaveCount(5)
+  await panel.getByRole('button', { name: '查看 4 个职位' }).click()
+  await expect(filter).toBeFocused()
+  await expect(filter).toHaveAccessibleName('筛选职位，已应用 2 个条件')
+  await expect(board.getByRole('listitem')).toHaveCount(4)
+  await expect(page.getByRole('button', { name: /全部职位.*4/ })).toBeVisible()
+  await filter.click()
+  await panel.getByRole('button', { name: '重置' }).click()
+  await panel.getByRole('button', { name: '查看 5 个职位' }).click()
+  await expect(board.getByRole('listitem')).toHaveCount(5)
+
+  const sort = page.getByRole('button', { name: /^列内排序/ })
+  const firstCard = board.getByRole('listitem').first()
+
+  await sort.click()
+  await page.getByRole('menuitem', { name: '公司名称' }).click()
+  await expect(sort).toBeFocused()
+  await expect(firstCard).toContainText('红枫')
+  await sort.click()
+  await page.getByRole('menuitem', { name: '手动排序' }).click()
+  await expect(firstCard).toContainText('云杉')
+})
+
+test('批量入口与列头菜单切换到多选后，键盘仍能全选、取消与退出', async ({
+  page,
+}) => {
+  const toggle = page.getByRole('button', { name: '批量管理' })
+  const close = page.getByRole('button', { name: '退出批量管理' })
+  const all = page.getByRole('checkbox', { name: '全选所有页的职位' })
+  const checked = page.getByRole('checkbox', { name: /^选择 /, checked: true })
+
+  await toggle.press('Enter')
+  await expect(all).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(checked).toHaveCount(5)
+  await close.press('Enter')
+  await expect(toggle).toBeFocused()
+  await expect(checked).toHaveCount(0)
+  await page.getByRole('button', { name: '已投递列操作' }).press('Enter')
+  await page.getByRole('menuitem', { name: '选择本列职位' }).press('Enter')
+
+  await expect(
+    page.getByRole('checkbox', { name: '取消全选已投递职位' }),
+  ).toBeFocused()
+
+  await expect(checked).toHaveCount(1)
+  await page.keyboard.press('Space')
+  await expect(checked).toHaveCount(0)
+  await close.press('Enter')
+  await expect(toggle).toBeFocused()
+})
+
+test('列表快记不因搜索结果变空或恢复而丢失输入', async ({ page }) => {
+  await page.getByLabel('切换到列表视图').click()
+  await page.getByRole('button', { name: '快速新增职位' }).click()
+
+  const quick = page.getByRole('dialog', { name: '新增职位' })
+  const position = quick.getByRole('combobox', { name: /职位名称/ })
+  const search = page.getByRole('searchbox', { name: '搜索职位' })
+
+  await position.fill('开发测试')
+  await position.press('Tab')
+  await search.fill('没有这家企业')
+  await expect(page.getByText('没有找到匹配的职位')).toBeVisible()
+  await expect(position).toHaveValue('开发测试')
+  await page.getByRole('button', { name: '清空搜索' }).click()
+  await expect(page.getByRole('table', { name: '职位列表' })).toBeVisible()
+  await expect(position).toHaveValue('开发测试')
+  await quick.getByRole('button', { name: '取消' }).click()
+  await expect(quick).toHaveCount(0)
+})
+
+test('看板快记打开时，搜索无结果仍保留原列和输入', async ({ page }) => {
+  await page.getByRole('button', { name: '在已投递新增职位' }).click()
+
+  const column = page.locator('[data-stage-column=applied]')
+  const quick = column.getByRole('dialog', { name: '新增职位' })
+  const position = quick.getByRole('combobox', { name: /职位名称/ })
+  const search = page.getByRole('searchbox', { name: '搜索职位' })
+
+  await position.fill('产品经理')
+  await position.press('Tab')
+  await search.fill('不存在的公司')
+  await expect(column.getByRole('listitem')).toHaveCount(0)
+  await expect(position).toHaveValue('产品经理')
+  await page.getByRole('button', { name: '清空搜索' }).click()
+  await expect(column.getByRole('listitem')).toHaveCount(1)
+  await expect(position).toHaveValue('产品经理')
+  await quick.getByRole('button', { name: '取消' }).click()
+  await expect(quick).toHaveCount(0)
+})
+
+test('打开职位详情后看板工具同排，窄栏保留键盘可用的阶段导航', async ({
+  page,
+}) => {
+  const workspace = page.getByRole('main', { name: '职位工作区' })
+  const rail = (await workspace.boundingBox())!.x
+  const tools = workspace.locator('.tracker-board-tools')
+
+  const rows = () =>
+    tools.locator('button:visible,input:visible').evaluateAll(
+      (buttons) =>
+        new Set(
+          buttons.map((button) => {
+            const { y, height } = button.getBoundingClientRect()
+
+            return Math.round(y + height / 2)
+          }),
+        ).size,
+    )
+
+  await page.setViewportSize({ width: Math.round(rail) + 1270, height: 900 })
+  await page.getByRole('button', { name: /查看 云杉/ }).click()
+  await expect(page.getByRole('region', { name: '职位详情' })).toBeVisible()
+
+  await expect
+    .poll(async () => (await workspace.boundingBox())!.width)
+    .toBeLessThan(805)
+
+  await expect.poll(rows).toBe(1)
+
+  await expect(tools.getByRole('button', { name: '批量管理' })).toContainText(
+    '多选',
+  )
+
+  await expect(tools.getByRole('button', { name: /列内排序/ })).toContainText(
+    '排序',
+  )
+
+  for (const [stage, icon] of [
+    ['saved', 'bookmark'],
+    ['applied', 'send'],
+    ['assessment', 'clipboard-check'],
+    ['screen', 'scan-search'],
+    ['written', 'notebook-pen'],
+    ['interview', 'messages-square'],
+    ['offer', 'circle-check'],
+  ]) {
+    await expect(
+      workspace.locator(
+        `[data-stage-column=${stage}] > div:first-child > svg.lucide-${icon}`,
+      ),
+    ).toHaveCount(1)
+  }
+
+  await page.setViewportSize({ width: Math.round(rail) + 740, height: 900 })
+  await expect.poll(rows).toBe(2)
+
+  const stage = tools.getByRole('button', { name: '定位阶段' })
+
+  await stage.press('Enter')
+  await expect(page.getByRole('menuitem', { name: /^面试中/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(stage).toBeFocused()
 })

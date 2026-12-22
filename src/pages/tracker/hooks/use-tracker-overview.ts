@@ -6,7 +6,10 @@ import type {
   TrackerCounts,
   TrackerHistoryCounts,
 } from '@/lib/supabase/resume/company/tracker-pages'
+import { filterTrackerJobs } from '@/features/tracker/filtering'
+import { isJobPendingFollowUp } from '@/features/tracker/follow-up'
 import useTrackerStore from '../store'
+import { selectTrackerListJobs } from '../store/selectors'
 import type { TrackerStore } from '@/store/tracker/types'
 import { trackerBaseKey } from '@/store/tracker/workflow-save/job-query'
 
@@ -69,6 +72,39 @@ function overview(
   }
 }
 
+function filteredCounts(
+  state: TrackerStore,
+  jobs: TrackerStore['jobs'],
+): TrackerCounts {
+  const counts: TrackerCounts = {
+    active: {},
+    archived: {},
+    pendingByStage: {},
+    historicalApplied: 0,
+    responded: 0,
+    unresolvedSubmissions: 0,
+    archivedTotal: 0,
+    pending: 0,
+  }
+
+  const stages = state.showArchived ? counts.archived : counts.active
+
+  for (const job of filterTrackerJobs(jobs, { ...state, metricFilter: null })) {
+    stages[job.status] = (stages[job.status] ?? 0) + 1
+
+    if (isJobPendingFollowUp(job)) {
+      counts.pending++
+
+      counts.pendingByStage[job.status] =
+        (counts.pendingByStage[job.status] ?? 0) + 1
+    }
+  }
+
+  return counts
+}
+
+let previousRows: TrackerStore['jobs'] | null
+let previousFilters: string
 let previousCounts: TrackerCounts | null | undefined
 let previousHistory: TrackerHistoryCounts | null
 let previousError: string | null
@@ -78,11 +114,23 @@ let previousMetric: TrackerMetricKey | null
 let result: ReturnType<typeof overview>
 
 function selectOverview(state: TrackerStore) {
-  const sameQuery = state.countsKey === trackerBaseKey(state)
+  const key = trackerBaseKey(state)
+  const sameQuery = state.countsKey === key
+  const local = Boolean(state.filterStages.length || state.filterLocation)
+
+  const rows =
+    local && state.scopeComplete ? selectTrackerListJobs(state) : null
+
+  const filters = local
+    ? JSON.stringify([key, state.filterLocation, state.filterStages])
+    : ''
+
   const counts = sameQuery ? state.counts : null
   const error = sameQuery ? state.countsError : null
 
   if (
+    rows !== previousRows ||
+    previousFilters !== filters ||
     counts !== previousCounts ||
     previousHistory !== state.historyCounts ||
     error !== previousError ||
@@ -90,6 +138,8 @@ function selectOverview(state: TrackerStore) {
     previousStatus !== state.filterStatus ||
     previousMetric !== state.metricFilter
   ) {
+    previousRows = rows
+    previousFilters = filters
     previousHistory = state.historyCounts
     previousCounts = counts
     previousError = error
@@ -97,7 +147,7 @@ function selectOverview(state: TrackerStore) {
     previousStatus = state.filterStatus
     previousMetric = state.metricFilter
     result = overview(
-      counts,
+      local ? (rows ? filteredCounts(state, rows) : null) : counts,
       error,
       state.historyCounts,
       state.showArchived,

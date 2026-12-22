@@ -128,6 +128,9 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
 
     // 筛选
     filterStatus: null,
+    filterStages: [],
+    filterLocation: '',
+    boardSort: 'manual',
     metricFilter: null,
     searchKeyword: '',
     showArchived: false,
@@ -144,6 +147,8 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
     selectedJob: null,
     drawerOpen: false,
     addDrawerOpen: false,
+    quickAdd: false,
+    addDraft: null,
     referralSourceId: null,
     addInitialStatus: 'saved',
 
@@ -180,7 +185,11 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
       set((state) =>
         state.sortBy === sortBy
           ? { sortDir: state.sortDir === 'asc' ? 'desc' : 'asc' }
-          : { sortBy, sortDir: 'desc' },
+          : {
+              sortBy,
+              sortDir:
+                sortBy === 'followUp' || sortBy === 'company' ? 'asc' : 'desc',
+            },
       ),
     toggleRejectedCollapsed: () =>
       set((state) => ({ rejectedCollapsed: !state.rejectedCollapsed })),
@@ -205,7 +214,16 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
       const drawerWorkflowRead = get().ensureJobLoaded(job.id)
 
       drawerWorkflowRead.catch(() => {})
-      set({ selectedJob: current, drawerOpen: false, drawerWorkflowRead })
+
+      set({
+        selectedJob: current,
+        drawerWorkflowRead,
+        addDrawerOpen: false,
+        quickAdd: false,
+        referralSourceId: null,
+      })
+
+      if (get().drawerOpen) return
 
       // Base UI 需要先渲染一次关闭态的 Popup，下一帧切换 open 才能应用 starting-style。
       pendingDrawerOpenFrame = requestAnimationFrame(() => {
@@ -228,15 +246,28 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
 
       set({ drawerOpen: false })
     },
-    openAddDrawer: (sourceJob, addInitialStatus = 'saved') =>
-      set({
-        addDrawerOpen: true,
-        addInitialStatus,
-        referralSourceId: sourceJob?.id ?? null,
+    setAddDraft: (addDraft) => set({ addDraft }),
+    openQuickAdd: (status) => {
+      get().openAddDrawer(undefined, status)
+      set({ quickAdd: true })
+    },
+    openAddDrawer: (sourceJob, status) =>
+      set(({ addDraft }) => {
+        const draft = sourceJob ? null : addDraft
+
+        return {
+          addDrawerOpen: true,
+          quickAdd: false,
+          addInitialStatus: status ?? draft?.status ?? 'saved',
+          addDraft: draft && status ? { ...draft, status } : draft,
+          referralSourceId:
+            sourceJob?.id ?? draft?.referred_from_job_id ?? null,
+        }
       }),
     closeAddDrawer: () =>
       set({
         addDrawerOpen: false,
+        quickAdd: false,
         addInitialStatus: 'saved',
         referralSourceId: null,
       }),
@@ -327,12 +358,17 @@ subscribeTrackerAccountScope(() => {
     isSelectMode: false,
     drawerOpen: false,
     addDrawerOpen: false,
+    quickAdd: false,
+    addDraft: null,
     saveStates: {},
     loading: false,
     error: null,
     isInitialized: false,
     searchKeyword: '',
     filterStatus: null,
+    filterStages: [],
+    filterLocation: '',
+    boardSort: 'manual',
     metricFilter: null,
     boardTarget: null,
     showArchived: false,

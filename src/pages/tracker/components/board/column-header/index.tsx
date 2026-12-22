@@ -1,15 +1,20 @@
 import type { RefCallback } from 'react'
-import type { ApplicationStatus } from '@/features/tracker/types'
+import type {
+  ApplicationStatus,
+  JobApplication,
+} from '@/features/tracker/types'
 import {
   CheckSquare,
   ChevronDown,
   Ellipsis,
   PanelRightClose,
   Plus,
+  X,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,14 +26,16 @@ import { isTrackerAccountScopeError } from '@/features/tracker/account-scope'
 import { useDelayedBusy } from '@/hooks/use-delayed-busy'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
+import { cn } from '@/lib/utils'
 import { APPLICATION_STATUS_CONFIG } from '../../../const'
 import useTrackerStore from '../../../store'
 import { getTrackerErrorMessage } from '../../../utils'
-import { StageMark } from '../../stage-mark'
+import { STAGE_ICON } from '../../drawer/stage-menu/const'
 
 interface ColumnHeaderProps {
   status: ApplicationStatus
   count: number | string
+  jobs?: JobApplication[]
   onCollapse: () => void
   collapseRef?: RefCallback<HTMLButtonElement>
 }
@@ -36,118 +43,187 @@ interface ColumnHeaderProps {
 export function ColumnHeader({
   status,
   count,
+  jobs = [],
   onCollapse,
   collapseRef,
 }: ColumnHeaderProps) {
   const archived = useTrackerStore((state) => state.showArchived)
-  const [selecting, setSelecting] = useState(false)
-  const showBusy = useDelayedBusy(selecting)
+  const selecting = useTrackerStore((state) => state.isSelectMode)
+
+  const adding = useTrackerStore(
+    (state) => state.quickAdd && state.addInitialStatus === status,
+  )
+
+  const selectedCount = useTrackerStore((state) =>
+    state.isSelectMode
+      ? jobs.reduce((n, row) => n + Number(state.selectedIds.has(row.id)), 0)
+      : 0,
+  )
+
+  const all = selectedCount > 0 && selectedCount === count
+  const [busy, setBusy] = useState(false)
+  const showBusy = useDelayedBusy(busy)
   const collapseAfterCloseRef = useRef(false)
   const reduce = useReducedMotion()
   const label = APPLICATION_STATUS_CONFIG[status].label
+  const Icon = STAGE_ICON[status]
   const rejected = status === 'rejected'
   const duration = reduce ? '0s' : DURATION.fast + 's'
 
   async function selectColumn() {
-    setSelecting(true)
+    const store = useTrackerStore.getState()
+
+    if (all) {
+      store.selectBoardJobs(
+        jobs.map((job) => job.id),
+        false,
+      )
+
+      return
+    }
+
+    setBusy(true)
 
     try {
-      await useTrackerStore.getState().selectColumn(status)
+      await store.selectColumn(status)
+
+      if (!store.isSelectMode && useTrackerStore.getState().isSelectMode)
+        requestAnimationFrame(() =>
+          document
+            .getElementById('tracker-column-select-' + status)
+            ?.focus({ preventScroll: true }),
+        )
     } catch (error) {
       if (!isTrackerAccountScopeError(error))
         toast.error('选择职位失败', {
           description: getTrackerErrorMessage(error),
         })
     } finally {
-      setSelecting(false)
+      setBusy(false)
     }
   }
 
   return (
-    <>
-      <div className='flex h-11 shrink-0 items-center gap-2 pr-2.5 pl-3.5 text-sm'>
-        <StageMark status={status} />
-        <h3 className='font-semibold'>{label}</h3>
-        <span className='text-[13px] text-muted-foreground tabular-nums'>
-          {count}
-        </span>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              ref={rejected ? undefined : collapseRef}
-              data-board-column-menu
-              variant='ghost'
-              size='icon-sm'
-              aria-label={label + '列操作'}
-              aria-busy={selecting}
-              className='ml-auto text-muted-foreground hover:bg-background [@media(pointer:coarse)]:size-11'
-            >
-              {showBusy ? <Spinner /> : <Ellipsis />}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align='end'
-            className='w-40'
-            style={{
-              animationDuration: duration,
-              animationTimingFunction:
-                'cubic-bezier(' + EASE.out.join(',') + ')',
-            }}
-            onCloseAutoFocus={(event) => {
-              if (!collapseAfterCloseRef.current) return
+    <div className='flex h-14 shrink-0 items-center gap-2 pl-2 text-base'>
+      <Icon aria-hidden className='size-[18px] shrink-0' strokeWidth={1.8} />
+      <h3 className='shrink-0 font-semibold'>{label}</h3>
+      <span className='truncate text-sm text-muted-foreground tabular-nums'>
+        {count}
+      </span>
+      <div className='ml-auto flex shrink-0 items-center gap-0.5'>
+        {selecting && (
+          <label
+            className={cn(
+              'mr-2 flex h-10 cursor-pointer items-center gap-2 text-sm text-muted-foreground',
+              selectedCount > 0 && 'text-indigo-600 dark:text-indigo-300',
+            )}
+          >
+            {showBusy ? <Spinner /> : all ? '取消全选' : '全选'}
+            <Checkbox
+              id={'tracker-column-select-' + status}
+              ref={collapseRef}
+              aria-label={(all ? '取消全选' : '全选') + label + '职位'}
+              checked={all || (selectedCount ? 'indeterminate' : false)}
+              disabled={busy || count === 0}
+              aria-busy={busy}
+              onCheckedChange={selectColumn}
+              className='cursor-pointer border-slate-400 bg-card data-[state=checked]:border-indigo-600 data-[state=checked]:bg-indigo-600 data-[state=checked]:text-white data-[state=indeterminate]:border-indigo-600 data-[state=indeterminate]:bg-indigo-600 data-[state=indeterminate]:text-white'
+            />
+          </label>
+        )}
+        {!archived && !selecting && (
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            aria-label={
+              adding ? '收起' + label + '快记' : '在' + label + '新增职位'
+            }
+            aria-expanded={adding}
+            aria-controls={`tracker-quick-slot-${status}`}
+            className='rounded-lg text-muted-foreground hover:bg-background aria-expanded:bg-indigo-100 aria-expanded:text-indigo-600 [@media(pointer:coarse)]:size-11 dark:aria-expanded:bg-indigo-950 dark:aria-expanded:text-indigo-300'
+            style={{ transitionDuration: duration }}
+            onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true })
 
-              event.preventDefault()
-              collapseAfterCloseRef.current = false
-              onCollapse()
+              const store = useTrackerStore.getState()
+
+              if (adding) store.closeAddDrawer()
+              else store.openQuickAdd(status)
             }}
           >
-            <DropdownMenuItem
-              disabled={count === 0 || selecting}
-              onSelect={selectColumn}
-            >
-              <CheckSquare />
-              选择本列职位
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => {
-                collapseAfterCloseRef.current = true
+            {adding ? (
+              <X className='size-[18px]' />
+            ) : (
+              <Plus className='size-5' />
+            )}
+          </Button>
+        )}
+        {!selecting && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                ref={rejected ? undefined : collapseRef}
+                data-board-column-menu
+                variant='ghost'
+                size='icon-sm'
+                aria-label={label + '列操作'}
+                aria-busy={busy}
+                className='text-muted-foreground hover:bg-background [@media(pointer:coarse)]:size-11'
+              >
+                {showBusy ? <Spinner /> : <Ellipsis className='size-[18px]' />}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align='end'
+              className='w-40'
+              style={{
+                animationDuration: duration,
+                animationTimingFunction:
+                  'cubic-bezier(' + EASE.out.join(',') + ')',
+              }}
+              onCloseAutoFocus={(event) => {
+                if (!collapseAfterCloseRef.current) return
+
+                event.preventDefault()
+                collapseAfterCloseRef.current = false
+                onCollapse()
               }}
             >
-              <PanelRightClose />
-              收起此列
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        {rejected && (
+              <DropdownMenuItem
+                disabled={count === 0 || busy}
+                onSelect={selectColumn}
+              >
+                <CheckSquare />
+                选择本列职位
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={adding}
+                onSelect={() => {
+                  collapseAfterCloseRef.current = true
+                }}
+              >
+                <PanelRightClose />
+                收起此列
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        {rejected && !selecting && (
           <Button
             ref={collapseRef}
             variant='ghost'
             size='icon-sm'
             aria-label='收起已结束'
             aria-expanded
+            disabled={adding}
             onClick={onCollapse}
-            className='-ml-2 text-muted-foreground hover:bg-background [@media(pointer:coarse)]:size-11'
+            className='text-muted-foreground hover:bg-background [@media(pointer:coarse)]:size-11'
           >
             <ChevronDown />
           </Button>
         )}
       </div>
-      {!archived && (
-        <Button
-          type='button'
-          variant='outline'
-          size='sm'
-          aria-label={'在' + label + '新增职位'}
-          className='mx-2.5 mb-2.5 h-8 rounded-lg border-foreground/[0.09] bg-card/75 text-muted-foreground shadow-none hover:bg-card hover:text-foreground [@media(pointer:coarse)]:h-11'
-          style={{ transitionDuration: duration }}
-          onClick={(event) => {
-            event.currentTarget.focus({ preventScroll: true })
-            useTrackerStore.getState().openAddDrawer(undefined, status)
-          }}
-        >
-          <Plus aria-hidden />
-        </Button>
-      )}
-    </>
+    </div>
   )
 }

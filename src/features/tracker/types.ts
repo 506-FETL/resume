@@ -20,6 +20,15 @@ export type TrackerSortBy =
   | 'days'
   | 'company'
   | 'status'
+  | 'followUp'
+  | 'focused'
+
+export type TrackerBoardSort =
+  | 'manual'
+  | 'updated'
+  | 'company'
+  | 'followUp'
+  | 'focused'
 
 export type TrackerSortDir = 'asc' | 'desc'
 
@@ -128,4 +137,24 @@ export interface ReopenProcessInput {
   target: 'assessment' | 'screen' | 'written' | 'interview'
   date: string
   reason: string
+}
+
+export interface AddJobFormData {
+  position: string
+  company: string
+  companyConfirmed: boolean
+  tracker_company_id: string | null
+  recruitment_batch: string
+  referred_from_job_id: string | null
+  location: string
+  status: ApplicationStatus
+  job_url: string
+  company_logo: string
+  jd_text: string
+  source: string
+  salaryMin: string
+  salaryMax: string
+  salary?: string
+  resume_id: string | null
+  resumeLabel?: string
 }

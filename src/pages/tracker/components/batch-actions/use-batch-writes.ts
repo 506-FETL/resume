@@ -21,11 +21,14 @@ export function useBatchWrites(exit: () => void) {
   async function apply(operation: Operation) {
     const scope = getTrackerAccountScope()
     const state = useTrackerStore.getState()
+    const archive = !state.showArchived
 
     const targets = state.jobs.filter(
       (job) =>
         state.selectedIds.has(job.id) &&
-        (operation === 'archive' ? !job.archived : operation !== job.status),
+        (operation === 'archive'
+          ? job.archived !== archive
+          : operation !== job.status),
     )
 
     if (busy || !targets.length) return
@@ -49,7 +52,7 @@ export function useBatchWrites(exit: () => void) {
       try {
         if (operation === 'delete') await state.deleteJob(id)
         else if (operation === 'archive')
-          await state.saveJobFields(id, { archived: true })
+          await state.saveJobFields(id, { archived: archive })
         else await changeStatusInView(id, operation, isMobile)
       } catch (error) {
         if (isTrackerAccountScopeError(error)) throw error
@@ -88,7 +91,7 @@ export function useBatchWrites(exit: () => void) {
               (operation === 'delete'
                 ? true
                 : operation === 'archive'
-                  ? !row.archived
+                  ? row.archived !== archive
                   : row.status !== operation),
           )
           .map((row) => row.id),

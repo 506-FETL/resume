@@ -33,6 +33,7 @@ export default function ResourcePicker({
   label,
   disabled,
   emptyMessage,
+  triggerLabel,
 }: {
   id: string
   value: string
@@ -41,6 +42,7 @@ export default function ResourcePicker({
   label?: string
   disabled?: boolean
   emptyMessage?: ReactNode
+  triggerLabel?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const [picked, setPicked] = useState<TrackerOption | null>(null)
@@ -89,13 +91,20 @@ export default function ResourcePicker({
           id={id}
           type='button'
           role='combobox'
+          aria-label={
+            triggerLabel ? (value ? '更换' : '选择') + name : undefined
+          }
           aria-expanded={open}
           variant='outline'
           disabled={disabled || (versions && !resumeId)}
           className='w-full min-w-0 justify-between font-normal'
         >
-          <span className='truncate'>{selectedLabel}</span>
-          <ChevronsUpDown className='size-4 shrink-0 opacity-50' />
+          {triggerLabel ?? (
+            <>
+              <span className='truncate'>{selectedLabel}</span>
+              <ChevronsUpDown className='size-4 shrink-0 opacity-50' />
+            </>
+          )}
         </Button>
       </PopoverTrigger>
       <PopoverContent

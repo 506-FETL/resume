@@ -81,7 +81,7 @@ test('键盘跨列仍显示卡片与焦点环，取消时回焦', async ({ page,
   await expect(card).toBeFocused()
 })
 
-test('公司图标位于第二行公司前且悬停右移，跟进事项位于右下角日期前', async ({
+test('公司位于首行，标题与地点齐行，悬停及选中不改变文字位置，日期早于事项', async ({
   page,
   baseURL,
 }) => {
@@ -96,7 +96,7 @@ test('公司图标位于第二行公司前且悬停右移，跟进事项位于�
   ].join('-')
 
   const [job] = await openBoard(page, baseURL, (rows) => {
-    rows[0].company = '腾讯'
+    rows[0].company = '示例公司'
     rows[0].position = '前端开发工程师'
     rows[0].location = '深圳'
     rows[0].salary = '25-40K'
@@ -106,58 +106,122 @@ test('公司图标位于第二行公司前且悬停右移，跟进事项位于�
 
   const card = page.locator(`[data-motion-drag-item="${job.id}"]`)
   const title = card.getByText('前端开发工程师')
-  const icon = card.getByText('腾', { exact: true })
-  const company = card.getByText('腾讯', { exact: true })
-  const salary = card.getByText('25-40K')
-  const focus = card.getByRole('button', { name: '关注前端开发工程师' })
+  const icon = card.getByText('示', { exact: true })
+  const company = card.getByText('示例公司', { exact: true })
+  const location = card.getByText('深圳')
   const action = card.getByText('投递结果')
-  const schedule = card.getByText('3 天后')
-  const checkbox = card.getByRole('checkbox')
+  const schedule = card.locator('time')
+  const checkbox = card.getByRole('checkbox').locator('..')
 
   const cardBox = (await card.boundingBox())!
   const titleBefore = (await title.boundingBox())!
   const iconBefore = (await icon.boundingBox())!
   const companyBefore = (await company.boundingBox())!
-  const salaryBefore = (await salary.boundingBox())!
-  const focusBefore = (await focus.boundingBox())!
+  const locationBefore = (await location.boundingBox())!
   const actionBox = (await action.boundingBox())!
   const scheduleBox = (await schedule.boundingBox())!
 
-  // 第二行图标位于公司名称前、与标题左对齐，高度匹配第二行字体
   expect(Math.abs(iconBefore.x - titleBefore.x)).toBeLessThanOrEqual(1)
   expect(iconBefore.x + iconBefore.width).toBeLessThan(companyBefore.x)
-  expect(Math.abs(iconBefore.y - companyBefore.y)).toBeLessThanOrEqual(3)
-  expect(iconBefore.height).toBeCloseTo(18, 0)
+  expect(iconBefore.height).toBeCloseTo(34, 0)
+  expect(companyBefore.y + companyBefore.height).toBeLessThan(titleBefore.y)
+  expect(Math.abs(locationBefore.y - titleBefore.y)).toBeLessThanOrEqual(4)
+  expect(actionBox.y).toBeGreaterThan(titleBefore.y)
+  expect(scheduleBox.x + scheduleBox.width).toBeLessThan(actionBox.x)
+  await expect(schedule).toHaveAttribute('datetime', dateStr)
 
-  // 跟进安排在右下角，事项在时间表前面
-  expect(actionBox.y).toBeGreaterThan(companyBefore.y)
-  expect(actionBox.x + actionBox.width).toBeLessThan(scheduleBox.x)
-
-  expect(
-    cardBox.x + cardBox.width - (scheduleBox.x + scheduleBox.width),
-  ).toBeLessThanOrEqual(20)
-
-  expect(actionBox.x).toBeGreaterThan(cardBox.x + cardBox.width / 3)
-
-  // 悬停后复选框出现，标题与第二行公司同步右移，卡片高度不变且不遮挡右侧操作或薪资
   await expect(checkbox).toHaveCSS('opacity', '0')
   await card.hover()
   await expect(checkbox).toHaveCSS('opacity', '1')
+  expect((await title.boundingBox())!.x).toBeCloseTo(titleBefore.x, 0)
+  expect((await card.boundingBox())!.height).toBeCloseTo(cardBox.height, 0)
 
-  await expect
-    .poll(async () => Math.round((await icon.boundingBox())!.x - iconBefore.x))
-    .toBe(24)
+  await card.getByRole('button', { name: /查看 示例公司/ }).click()
+  await page.mouse.move(0, 0)
+  await expect(checkbox).toHaveCSS('opacity', '0')
 
-  const cardAfter = (await card.boundingBox())!
-  const titleAfter = (await title.boundingBox())!
-  const iconAfter = (await icon.boundingBox())!
-  const companyAfter = (await company.boundingBox())!
-  const checkboxBox = (await checkbox.boundingBox())!
+  await expect(
+    card.getByRole('button', { name: /查看 示例公司/ }),
+  ).toHaveAttribute('aria-current', 'true')
+})
 
-  expect(Math.round(titleAfter.x - titleBefore.x)).toBe(24)
-  expect(Math.abs(iconAfter.x - titleAfter.x)).toBeLessThanOrEqual(1)
-  expect(Math.abs(cardAfter.height - cardBox.height)).toBeLessThanOrEqual(0.5)
-  expect(checkboxBox.x + checkboxBox.width).toBeLessThan(titleAfter.x)
-  expect(titleAfter.x + titleAfter.width).toBeLessThanOrEqual(focusBefore.x)
-  expect(companyAfter.x + companyAfter.width).toBeLessThan(salaryBefore.x)
+test('从职位标题拖动可让位，取消后保留原卡片且不打开详情', async ({
+  page,
+  baseURL,
+}) => {
+  const [job] = await openBoard(page, baseURL)
+  const card = page.locator(`[data-motion-drag-item="${job.id}"]`)
+  const destination = page.locator('[data-motion-drop-container=assessment]')
+  const title = card.getByRole('button', { name: /查看 云杉/ })
+
+  await title.hover()
+  await page.mouse.down()
+  await destination.hover({ position: { x: 90, y: 90 } })
+  await expect(destination.locator(slot)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect(page.locator(slot)).toHaveCount(0)
+  await expect(card).toHaveAttribute('data-motion-drag-container-id', 'saved')
+  await expect(title).not.toHaveAttribute('aria-current', 'true')
+})
+
+test('看板详情下滑时操作栏覆盖整个可见宽度，关闭后回焦原卡', async ({
+  page,
+  baseURL,
+}) => {
+  const [job] = await openBoard(page, baseURL)
+
+  await page.route('https://p0.invalid/rest/v1/company?*', (route) =>
+    route.fulfill({
+      json: [
+        {
+          ...job,
+          stage_details: [],
+          activities: [],
+          interview_sub_stages: [],
+          job_submissions: [],
+        },
+      ],
+    }),
+  )
+
+  await page.setViewportSize({ width: 1260, height: 650 })
+
+  const opener = page.getByRole('button', { name: /查看 云杉/ })
+  const panel = page.getByRole('region', { name: '职位详情' })
+  const row = panel.getByRole('heading', { name: '职位详情' }).locator('..')
+  const content = panel.locator('[data-slot=detail-content]')
+
+  await opener.press('Enter')
+  await expect(panel.getByRole('button', { name: '放大编辑' })).toBeVisible()
+
+  await content.evaluate((el) => {
+    el.scrollTop = 42
+  })
+
+  await expect(content).toHaveJSProperty('scrollTop', 42)
+
+  const bounds = (await panel.boundingBox())!
+  const bar = (await row.boundingBox())!
+  const body = (await content.boundingBox())!
+
+  expect(bar.y).toBeCloseTo(bounds.y, 0)
+  expect(bar.x).toBeCloseTo(bounds.x, 0)
+  expect(bar.width).toBeCloseTo(bounds.width, 0)
+  expect(body.y).toBeCloseTo(bar.y + bar.height, 0)
+
+  await expect(row).toHaveCSS(
+    'background-color',
+    await panel.evaluate((el) => getComputedStyle(el).backgroundColor),
+  )
+
+  const menu = panel.getByRole('button', { name: '更多操作' })
+
+  await menu.click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeFocused()
+  await expect(content).toHaveJSProperty('scrollTop', 42)
+  await panel.getByRole('button', { name: '关闭详情' }).click()
+  await expect(opener).toBeFocused()
 })

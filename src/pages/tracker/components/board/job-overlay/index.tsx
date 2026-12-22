@@ -36,7 +36,7 @@ export function JobOverlay({
           duration: reduceMotion ? 0 : DURATION.base,
           ease: EASE.out,
         }}
-        className='pointer-events-none absolute inset-0 rounded-[10px] shadow-[0_12px_28px_-6px_rgb(0_0_0/0.16),0_3px_8px_-2px_rgb(0_0_0/0.08)] dark:shadow-black/35'
+        className='pointer-events-none absolute inset-0 rounded-[14px] shadow-[0_12px_28px_-6px_rgb(0_0_0/0.16),0_3px_8px_-2px_rgb(0_0_0/0.08)] dark:shadow-black/35'
       />
       <ColumnCard job={job} overlay />
     </motion.div>

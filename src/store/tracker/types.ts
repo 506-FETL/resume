@@ -2,8 +2,10 @@ import type { BoardPlacement } from '@/features/tracker/board-order'
 import type { TrackerAccountScope } from '@/features/tracker/account-scope'
 import type {
   ApplicationStatus,
+  AddJobFormData,
   JobApplication,
   TrackerMetricKey,
+  TrackerBoardSort,
   TrackerSortBy,
   TrackerSortDir,
   ViewMode,
@@ -51,7 +53,11 @@ export interface TrackerStore
 
   // 看板 UI
   rejectedCollapsed: boolean
-  boardTarget: { metric: TrackerMetricKey } | null
+  boardTarget: {
+    metric: TrackerMetricKey | null
+    status?: ApplicationStatus
+  } | null
+  locateStage: (status: ApplicationStatus) => void
   locateBoard: (key: TrackerMetricKey | null) => void
 
   // 选择模式
@@ -60,6 +66,8 @@ export interface TrackerStore
 
   // 筛选
   filterStatus: ApplicationStatus | null
+  filterStages: ApplicationStatus[]
+  filterLocation: string
   metricFilter: TrackerMetricKey | null
   searchKeyword: string
   showArchived: boolean
@@ -69,7 +77,8 @@ export interface TrackerStore
   setFocusedOnly: (value: boolean) => void
   groupByCompany: boolean
 
-  // 排序（仅列表视图消费）
+  // 看板与列表分别保留排序
+  boardSort: TrackerBoardSort
   sortBy: TrackerSortBy
   sortDir: TrackerSortDir
 
@@ -78,11 +87,20 @@ export interface TrackerStore
   selectedJob: JobApplication | null
   drawerOpen: boolean
   addDrawerOpen: boolean
+  quickAdd: boolean
+  openQuickAdd: (status?: ApplicationStatus) => void
+  addDraft: AddJobFormData | null
+  setAddDraft: (draft: AddJobFormData | null) => void
   referralSourceId: string | null
   addInitialStatus: ApplicationStatus
 
   // 共享状态操作
   setViewMode: (mode: ViewMode) => void
+  applyJobFilters: (
+    stages: ApplicationStatus[],
+    company: string | null,
+    location: string,
+  ) => void
   setFilterStatus: (status: ApplicationStatus | null) => void
   setMetricFilter: (key: TrackerMetricKey | null) => void
   clearFilters: () => void

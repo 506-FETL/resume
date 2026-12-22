@@ -1,5 +1,6 @@
 import { useSubmissionList } from './use-submission-list'
 import { RecordFacts } from './record-facts'
+import { CompactSubmission } from './compact'
 import { RecordJd } from './record-jd'
 import type { JobSubmission } from '@/features/tracker/submission-types'
 import { ChevronDown, Pencil } from 'lucide-react'
@@ -29,9 +30,11 @@ const Correction = deferDialog(
 export default function SubmissionList({
   jobId,
   onViewDetails,
+  showSnapshot,
 }: {
   jobId: string
   onViewDetails?: () => void
+  showSnapshot?: boolean
 }) {
   const {
     reduce,
@@ -157,21 +160,21 @@ export default function SubmissionList({
             rows={compact ? 1 : 2}
           />
         ) : compact ? (
-          <div className='space-y-2'>
-            {(primary ? [primary] : legacy)
-              .filter((row) => row.material_kind !== 'pending')
-              .map((row) => (
-                <SubmissionFileRow
-                  key={row.id}
-                  record={row}
-                  onPreview={() => setViewing({ record: row })}
-                />
-              ))}
-          </div>
+          <CompactSubmission
+            jobId={jobId}
+            primary={primary}
+            legacy={legacy}
+            onView={onViewDetails}
+            onPreview={(record) => setViewing({ record })}
+          />
         ) : primary ? (
           <div className='space-y-4'>
             <RecordFacts record={primary} />
-            {primary.material_kind !== 'pending' && (
+            {primary.material_kind === 'pending' ? (
+              <p className='text-sm text-muted-foreground'>
+                这次投递未留存原件
+              </p>
+            ) : (
               <SubmissionFileRow
                 record={primary}
                 onPreview={() => setViewing({ record: primary })}
@@ -182,6 +185,7 @@ export default function SubmissionList({
               <RecordJd
                 key={`${primary.id}-${resource?.revision ?? 0}`}
                 recordId={primary.id}
+                defaultOpen={showSnapshot}
               />
               <Collapsible
                 open={historyOpen}

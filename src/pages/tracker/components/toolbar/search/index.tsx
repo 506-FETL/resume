@@ -6,12 +6,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
-import { cn } from '@/lib/utils'
 import { TRACKER_SEARCH_INPUT_ID } from '../../../const'
 import { useTrackerFilterActions } from '../../../hooks/use-tracker-filter-actions'
 import useTrackerStore from '../../../store'
 
-export function TrackerSearch({ isMobile }: { isMobile: boolean }) {
+export function TrackerSearch() {
   const keyword = useTrackerStore((state) => state.searchKeyword)
   const local = useTrackerStore((state) => state.baseScopeComplete)
   const [draft, setDraft] = useState(keyword)
@@ -52,12 +51,7 @@ export function TrackerSearch({ isMobile }: { isMobile: boolean }) {
         aria-label='搜索职位'
         value={draft}
         placeholder='搜索职位或公司'
-        className={cn(
-          'pl-9 pr-9 placeholder-shown:pr-2 shadow-none [&::-webkit-search-cancel-button]:appearance-none',
-          isMobile
-            ? 'h-10 rounded-lg bg-muted/30 dark:bg-muted/50'
-            : 'rounded-lg',
-        )}
+        className='h-9 rounded-lg border-0 pl-9 pr-9 shadow-none placeholder-shown:pr-1 dark:bg-transparent [&::-webkit-search-cancel-button]:appearance-none'
         onChange={(event) => setDraft(event.target.value)}
         onCompositionStart={() => setComposing(true)}
         onCompositionEnd={() => setComposing(false)}
@@ -65,7 +59,7 @@ export function TrackerSearch({ isMobile }: { isMobile: boolean }) {
       <AnimatePresence initial={false}>
         {draft && (
           <PresenceDiv
-            className={cn('absolute right-1', isMobile ? 'top-1.5' : 'top-0.5')}
+            className='absolute right-1 top-0.5'
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

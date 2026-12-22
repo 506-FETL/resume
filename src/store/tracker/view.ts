@@ -4,6 +4,8 @@ import type { TrackerStore } from './types'
 type TrackerView = Pick<
   TrackerStore,
   | 'boardTarget'
+  | 'applyJobFilters'
+  | 'locateStage'
   | 'locateBoard'
   | 'setViewMode'
   | 'setFilterStatus'
@@ -22,10 +24,21 @@ export function createTrackerView(
         boardTarget: metric ? { metric } : null,
         metricFilter: null,
       }),
+    locateStage: (status) => set({ boardTarget: { metric: null, status } }),
+    applyJobFilters: (stages, company, location) =>
+      set({
+        filterStatus: stages.length === 1 ? stages[0] : null,
+        filterStages: stages.length > 1 ? stages : [],
+        filterCompanyId: company,
+        filterLocation: location.trim(),
+        boardTarget: null,
+        selectedIds: new Set(),
+      }),
     setViewMode: (viewMode) => set({ viewMode, boardTarget: null }),
     setFilterStatus: (status) =>
       set({
         filterStatus: status,
+        filterStages: [],
         metricFilter: null,
         boardTarget: null,
         selectedIds: new Set(),
@@ -34,15 +47,18 @@ export function createTrackerView(
       set((state) => ({
         metricFilter: state.metricFilter === key ? null : key,
         filterStatus: null,
+        filterStages: [],
         boardTarget: null,
         selectedIds: new Set(),
       })),
     clearFilters: () =>
       set({
         filterStatus: null,
+        filterStages: [],
         metricFilter: null,
         boardTarget: null,
         filterCompanyId: null,
+        filterLocation: '',
         focusedOnly: false,
         selectedIds: new Set(),
       }),

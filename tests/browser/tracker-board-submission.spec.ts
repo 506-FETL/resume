@@ -116,14 +116,17 @@ test('已保存直达测评，刷新后投递仍打勾，查看与补记均不�
   await expect(assessment).toHaveAttribute('aria-current', 'step')
   expect(writes).toEqual(['assessment'])
 
-  await page.getByRole('button', { name: '回到「已投递」' }).click()
+  const detail = page.getByRole('region', { name: '职位详情' })
+
+  await detail.getByRole('button', { name: '测评中', exact: true }).click()
+  await page.getByRole('menuitem', { name: /^已投递/ }).click()
 
   await expect(
     page.getByRole('button', { name: '已投递，当前阶段' }),
   ).toBeVisible()
 
   await expect(dialog).toHaveCount(0)
-  await expect(page.getByText('日期未知')).toBeVisible()
+  await expect(page.getByLabel('投递详情').getByText('日期未知')).toBeVisible()
   await expect(card).toHaveAttribute('data-motion-drag-container-id', 'applied')
   expect(writes).toEqual(['assessment', '投递', 'applied'])
 })
@@ -251,13 +254,14 @@ test('看板批量标记为已投递不逐卡弹窗，保留已有的卡片', as
   })
 
   await saved.getByText('云杉').hover()
-  await saved.getByRole('checkbox').first().click()
-  await saved.getByRole('checkbox').nth(1).click()
-  await page.getByRole('button', { name: '改状态' }).click()
+  await saved.getByRole('checkbox', { name: /选择 云杉/ }).click()
+  await saved.getByRole('checkbox', { name: /选择 木棉/ }).click()
+  await expect(page.getByText('已选 2 / 5')).toBeVisible()
+  await page.getByRole('button', { name: '改阶段' }).click()
   await page.getByRole('menuitem', { name: '标记为已投递' }).click()
   await expect(applied.getByRole('listitem')).toHaveCount(3)
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: '改状态' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '改阶段' })).toHaveCount(0)
   expect(writes.sort()).toEqual([jobs[0].id, jobs[1].id].sort())
 })
 
@@ -319,7 +323,7 @@ test('投递已保存而进度读取失败时只重读，返回已保存后再�
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await card.click()
   await page.getByRole('button', { name: '已投递，当前阶段' }).click()
-  await expect(page.getByText('日期未知')).toBeVisible()
+  await expect(page.getByLabel('投递详情').getByText('日期未知')).toBeVisible()
   expect({ recorded, reads }).toEqual({ recorded: 1, reads: 2 })
 })
 
@@ -373,17 +377,21 @@ test('卡片详情可主动带原件记录，直接标记时无需填写表单',
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   expect(recorded).toBe(0)
-  await page.getByRole('button', { name: '标记为已投递', exact: true }).click()
+
+  const detail = page.getByRole('region', { name: '职位详情' })
+
+  await detail.getByRole('button', { name: '已保存', exact: true }).click()
+  await page.getByRole('menuitem', { name: /^推进到已投递/ }).click()
 
   await expect(
     page.getByRole('button', { name: '已投递，当前阶段' }),
   ).toBeVisible()
 
   await expect(dialog).toHaveCount(0)
-  await expect(page.getByText('日期未知')).toBeVisible()
+  await expect(page.getByLabel('投递详情').getByText('日期未知')).toBeVisible()
 
   await expect(
-    page.getByRole('button', { name: '编辑', exact: true }),
+    detail.getByRole('button', { name: '编辑', exact: true }),
   ).toBeEnabled()
 
   expect(recorded).toBe(1)

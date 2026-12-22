@@ -58,6 +58,8 @@ export function useActivityTimeline(job: JobApplication) {
       }))
 
       toast.success(successText)
+
+      return true
     } catch (error) {
       if (isTrackerAccountScopeError(error)) return
 
@@ -79,8 +81,14 @@ export function useActivityTimeline(job: JobApplication) {
       at: new Date().toISOString(),
     }
 
-    await persist((current) => [...current, activity], '已添加记录')
-    setDraft('')
+    const saved = await persist(
+      (current) => [...current, activity],
+      '已添加记录',
+    )
+
+    if (saved) setDraft('')
+
+    return saved
   }
 
   const handleDelete = async () => {
@@ -132,8 +140,7 @@ export function useActivityTimeline(job: JobApplication) {
         activity.id === editingId ? { ...activity, label: text } : activity,
       )
 
-    await persist(update, '已更新记录')
-    cancelEdit()
+    if (await persist(update, '已更新记录')) cancelEdit()
   }
 
   const enterSelectMode = () => {
@@ -176,12 +183,12 @@ export function useActivityTimeline(job: JobApplication) {
 
     const removed = selectedIds.size
 
-    await persist(
+    const saved = await persist(
       (current) => current.filter((activity) => !selectedIds.has(activity.id)),
       `已删除 ${removed} 条记录`,
     )
 
-    exitSelectMode()
+    if (saved) exitSelectMode()
   }
 
   const restoreDeleteFocus = (event: Event) => {

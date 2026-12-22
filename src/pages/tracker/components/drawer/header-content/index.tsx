@@ -2,22 +2,24 @@ import type { ReactNode } from 'react'
 import type { JobApplication } from '@/features/tracker/types'
 import type { useJobDrawer } from '../use-job-drawer'
 import { FocusButton } from '../../focus-button'
-import { ArrowRight, BriefcaseBusiness, Pencil, X } from 'lucide-react'
+import { Pencil, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DrawerTitle } from '@/components/ui/drawer'
 import { cn } from '@/lib/utils'
 import { APPLICATION_STATUS_CONFIG } from '../../../const'
-import { getTrackerNextAction } from '../../../utils'
-import { CompanyLogo } from '../../company-logo'
+import { CompanyBrand } from '../../company-brand'
 import DrawerMetaBar from '../meta-bar'
 
-type Props = { selectedJob: JobApplication; actionMenu: ReactNode } & Pick<
+type Props = {
+  selectedJob: JobApplication
+  actionMenu: ReactNode
+  stageMenu: ReactNode
+} & Pick<
   ReturnType<typeof useJobDrawer>,
   | 'isMobile'
   | 'isEditing'
   | 'setIsEditing'
-  | 'handleStageJump'
   | 'setCloseButtonRef'
   | 'handleOpenChange'
 >
@@ -28,7 +30,7 @@ export function DrawerHeaderContent({
   isMobile,
   isEditing,
   setIsEditing,
-  handleStageJump,
+  stageMenu,
   setCloseButtonRef,
   handleOpenChange,
 }: Props) {
@@ -41,20 +43,10 @@ export function DrawerHeaderContent({
         isMobile ? 'gap-2.5' : 'gap-3',
       )}
     >
-      <div
-        className={cn(
-          'flex shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary',
-          isMobile ? 'size-10' : 'size-11',
-        )}
-      >
-        <CompanyLogo
-          logo={selectedJob.company_logo}
-          company={selectedJob.company}
-          icon={BriefcaseBusiness}
-          imgClassName={isMobile ? 'size-6' : 'size-7'}
-          iconClassName={isMobile ? 'size-4.5' : 'size-5'}
-        />
-      </div>
+      <CompanyBrand
+        job={selectedJob}
+        className={cn('shrink-0 rounded-xl', isMobile ? 'size-10' : 'size-11')}
+      />
       <div className='flex min-w-0 flex-1 flex-col gap-1'>
         <div className='flex items-center gap-2 text-xs'>
           <Badge
@@ -82,20 +74,9 @@ export function DrawerHeaderContent({
     </div>
   )
 
-  const nextAction = getTrackerNextAction(selectedJob)
-
   const desktopToolbar = !isEditing && (
     <div className='flex items-center gap-1'>
-      {nextAction.targetStatus && (
-        <Button
-          size='sm'
-          className='h-8 gap-1.5 text-xs'
-          onClick={() => handleStageJump(nextAction.targetStatus!)}
-        >
-          {nextAction.label}
-          <ArrowRight className='size-3.5' />
-        </Button>
-      )}
+      {stageMenu}
       <Button
         variant='ghost'
         size='sm'

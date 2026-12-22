@@ -167,6 +167,7 @@ function MobileToolbarContent({
 }
 
 interface SimpleEditorProps {
+  toolbar?: React.ReactNode
   content?: string
   onChange?: (editor: Editor) => void
   fieldContext?: RewriteFieldContext
@@ -174,6 +175,7 @@ interface SimpleEditorProps {
 }
 
 export function SimpleEditor({
+  toolbar,
   content = '',
   onChange = () => {},
   fieldContext,
@@ -342,18 +344,19 @@ export function SimpleEditor({
               <ToolbarSeparator />
             </>
           )}
-          {mobileView === 'main' ? (
-            <MainToolbarContent
-              onHighlighterClick={showHighlighter}
-              onLinkClick={showLink}
-              isMobile={isMobile}
-            />
-          ) : (
-            <MobileToolbarContent
-              type={mobileView === 'highlighter' ? 'highlighter' : 'link'}
-              onBack={() => setMobileView('main')}
-            />
-          )}
+          {toolbar ??
+            (mobileView === 'main' ? (
+              <MainToolbarContent
+                onHighlighterClick={showHighlighter}
+                onLinkClick={showLink}
+                isMobile={isMobile}
+              />
+            ) : (
+              <MobileToolbarContent
+                type={mobileView === 'highlighter' ? 'highlighter' : 'link'}
+                onBack={() => setMobileView('main')}
+              />
+            ))}
         </Toolbar>
 
         <EditorContent

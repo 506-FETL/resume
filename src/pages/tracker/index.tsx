@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom'
-import { memo, useState, useEffect, useMemo, useRef } from 'react'
+import { memo, useState, useEffect, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { PageLayout, PageTitle } from '@/components/layout/page-layout'
 import { AnimatedContent } from '@/components/motion/animated-content'
@@ -23,16 +23,18 @@ import {
   TrackerContentSkeleton,
 } from '@/components/page-skeletons/tracker'
 import { Agenda } from './components/agenda'
+import { DraftRow } from './components/list/draft-row'
 import TrackerToolbar from './components/toolbar'
 import ViewTransition from './components/view-transition'
 import { useTrackerJobs } from './hooks/use-tracker-jobs'
 import useTrackerStore, { showFocusedTrackerJobs } from './store'
-import { selectTrackerListJobs } from './store/selectors'
-import { filterJobs, getTrackerLoadErrorMeta } from './utils'
+import { Workspace } from './components/workspace'
+import { useVisibleJobs } from './hooks/use-visible-jobs'
+import { getTrackerLoadErrorMeta } from './utils'
 
 function TrackerContent() {
   const {
-    jobs,
+    extraFilters,
     viewMode: preferredViewMode,
     loading,
     error,
@@ -45,7 +47,7 @@ function TrackerContent() {
     focusedOnly,
   } = useTrackerStore(
     useShallow((state) => ({
-      jobs: selectTrackerListJobs(state),
+      extraFilters: Boolean(state.filterStages.length || state.filterLocation),
       viewMode: state.viewMode,
       loading: state.loading,
       error: state.error,
@@ -128,29 +130,7 @@ function TrackerContent() {
   const busy = !isInitialized && (loading || !error)
   const showRefreshing = useDelayedBusy(isInitialized && loading)
 
-  const visibleJobs = useMemo(
-    () =>
-      filterJobs(
-        filterCompanyId
-          ? jobs.filter((job) => job.tracker_company_id === filterCompanyId)
-          : jobs,
-        filterStatus,
-        searchKeyword,
-        showArchived,
-        metricFilter,
-        focusedOnly,
-      ),
-    [
-      jobs,
-      filterStatus,
-      metricFilter,
-      searchKeyword,
-      showArchived,
-      filterCompanyId,
-      focusedOnly,
-    ],
-  )
-
+  const visibleJobs = useVisibleJobs()
   const complete = useTrackerStore((state) => state.scopeComplete)
   const overview = useTrackerOverview()
 
@@ -163,7 +143,7 @@ function TrackerContent() {
     : overview.busy || overview.error
       ? null
       : filterStatus
-        ? (overview.stageCounts[filterStatus] ?? 0)
+        ? (overview.visibleStageCounts[filterStatus] ?? 0)
         : metricFilter
           ? overview.stats[metricFilter]
           : overview.stats.total
@@ -173,6 +153,7 @@ function TrackerContent() {
   )
 
   const filtering = Boolean(
+    extraFilters ||
     filterStatus ||
     metricFilter ||
     focusedOnly ||
@@ -197,6 +178,10 @@ function TrackerContent() {
 
   const selecting = useTrackerStore((state) => state.isSelectMode)
 
+  const quickBoard = useTrackerStore(
+    (state) => viewMode === 'board' && state.quickAdd,
+  )
+
   const [board, setBoard] = useState<HTMLDivElement | null>(null)
 
   const firstJob =
@@ -211,128 +196,177 @@ function TrackerContent() {
     overview.stats.total === 0
 
   const locating = useTrackerStore((state) => Boolean(state.boardTarget))
+  const desktopList = viewMode === 'list' && !isMobile && !firstJob
 
   // 指定阶段没有匹配职位时，仍保留空列及其高亮。
   const keepBoard = viewMode === 'board' && (filterStatus || locating)
 
-  const state = firstJob
-    ? 'first'
-    : busy
-      ? 'loading'
-      : error && !isInitialized
-        ? 'error'
-        : visibleJobs.length || more || keepBoard
-          ? viewMode
-          : filtering
-            ? 'filtered'
-            : showArchived
-              ? 'archived'
-              : 'empty'
+  const state = quickBoard
+    ? 'board'
+    : firstJob
+      ? 'first'
+      : busy
+        ? 'loading'
+        : error && !isInitialized
+          ? 'error'
+          : visibleJobs.length || more || keepBoard
+            ? viewMode
+            : filtering
+              ? 'filtered'
+              : showArchived
+                ? 'archived'
+                : 'empty'
+
+  const left = (
+    <main
+      aria-label='职位工作区'
+      className='@container/tracker flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background'
+    >
+      {!firstJob && (
+        <TrackerToolbar board={board} visibleCount={visibleCount} />
+      )}
+      {!firstJob && (error || showRefreshing || loading) && (
+        <div className='flex shrink-0 items-center text-xs text-muted-foreground'>
+          {(isInitialized || quickBoard) && (
+            <>
+              <span role='status' className='sr-only'>
+                {loading ? '正在刷新职位' : error ? `刷新失败：${error}` : ''}
+              </span>
+              <AnimatedContent
+                className='min-w-0'
+                animationKey={
+                  error ? 'error' : showRefreshing ? 'refreshing' : 'idle'
+                }
+              >
+                {error ? (
+                  <div className='flex min-w-0 flex-wrap items-center gap-2'>
+                    <span className='break-words'>
+                      刷新失败，仍显示上次结果：{error}
+                    </span>
+                    <Button
+                      variant='ghost'
+                      size='sm'
+                      className='h-7 px-2 text-xs'
+                      onClick={reload}
+                      disabled={loading}
+                    >
+                      重试
+                    </Button>
+                  </div>
+                ) : showRefreshing ? (
+                  <span
+                    className='inline-flex items-center gap-1.5'
+                    aria-hidden
+                  >
+                    <Spinner className='size-3' aria-hidden />
+                    正在刷新职位
+                  </span>
+                ) : null}
+              </AnimatedContent>
+            </>
+          )}
+        </div>
+      )}
+      {isMobile && busy && !selecting && !showArchived && (
+        <TrackerAgendaSkeleton />
+      )}
+      {isMobile &&
+        isInitialized &&
+        !selecting &&
+        !showArchived &&
+        (state === 'board' || state === 'list') && (
+          <Agenda
+            key={JSON.stringify([
+              filterStatus,
+              metricFilter,
+              focusedOnly,
+              filterCompanyId,
+              searchKeyword,
+            ])}
+            jobs={visibleJobs}
+          />
+        )}
+      <div
+        className={
+          desktopList
+            ? 'flex min-h-0 flex-1 flex-col overflow-y-auto'
+            : 'contents'
+        }
+      >
+        {desktopList && (
+          <div className='shrink-0 px-3'>
+            <DraftRow />
+            <div id='tracker-quick-slot-list' className='pt-3 empty:hidden' />
+          </div>
+        )}
+        <ViewTransition
+          id={
+            viewMode === 'list' && !firstJob
+              ? 'tracker-mobile-results'
+              : undefined
+          }
+          role={viewMode === 'list' && !firstJob ? 'tabpanel' : undefined}
+          aria-labelledby={
+            viewMode === 'list' && !firstJob
+              ? `tracker-filter-${showArchived ? 'archived' : focusedOnly ? 'focused' : metricFilter === 'pending' ? 'pending' : 'all'}`
+              : undefined
+          }
+          animationKey={state}
+          className='flex min-h-0 min-w-0 flex-1 flex-col'
+        >
+          {state === 'first' ? (
+            <FirstJob inline />
+          ) : state === 'loading' ? (
+            <TrackerContentSkeleton viewMode={viewMode} />
+          ) : state === 'board' ? (
+            <BoardView jobs={visibleJobs} onBoard={setBoard} />
+          ) : state === 'list' ? (
+            <div
+              className={
+                isMobile
+                  ? 'flex min-h-0 flex-1 flex-col overflow-y-auto'
+                  : 'contents'
+              }
+            >
+              <ListView jobs={visibleJobs} />
+            </div>
+          ) : (
+            <TrackerPageState mode={state} onRetry={reload} />
+          )}
+        </ViewTransition>
+      </div>
+    </main>
+  )
 
   return (
     <>
       <PageLayout
         workspace
-        className='gap-4 md:gap-6 [@media(max-height:500px)]:gap-2'
+        className={
+          isMobile
+            ? 'gap-4 [@media(max-height:500px)]:gap-2'
+            : 'max-w-none gap-0 p-0 sm:p-0 lg:px-0 [@media(max-height:500px)]:py-0'
+        }
       >
-        {firstJob ? <PageTitle>求职跟进</PageTitle> : <TrackerHeader />}
-        <main
-          aria-label='职位工作区'
-          className='@container/tracker flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background'
-        >
-          {!firstJob && (
-            <TrackerToolbar board={board} visibleCount={visibleCount} />
-          )}
-          {!firstJob && (error || showRefreshing || loading) && (
-            <div className='flex shrink-0 items-center text-xs text-muted-foreground'>
-              {isInitialized && (
-                <>
-                  <span role='status' className='sr-only'>
-                    {loading
-                      ? '正在刷新职位'
-                      : error
-                        ? `刷新失败：${error}`
-                        : ''}
-                  </span>
-                  <AnimatedContent
-                    className='min-w-0'
-                    animationKey={
-                      error ? 'error' : showRefreshing ? 'refreshing' : 'idle'
-                    }
-                  >
-                    {error ? (
-                      <div className='flex min-w-0 flex-wrap items-center gap-2'>
-                        <span className='break-words'>
-                          刷新失败，仍显示上次结果：{error}
-                        </span>
-                        <Button
-                          variant='ghost'
-                          size='sm'
-                          className='h-7 px-2 text-xs'
-                          onClick={reload}
-                          disabled={loading}
-                        >
-                          重试
-                        </Button>
-                      </div>
-                    ) : showRefreshing ? (
-                      <span
-                        className='inline-flex items-center gap-1.5'
-                        aria-hidden
-                      >
-                        <Spinner className='size-3' aria-hidden />
-                        正在刷新职位
-                      </span>
-                    ) : null}
-                  </AnimatedContent>
-                </>
-              )}
-            </div>
-          )}
-          {busy && !selecting && !showArchived && <TrackerAgendaSkeleton />}
-          {isInitialized &&
-            !selecting &&
-            !showArchived &&
-            (state === 'board' || state === 'list') && (
-              <Agenda
-                key={JSON.stringify([
-                  filterStatus,
-                  metricFilter,
-                  focusedOnly,
-                  filterCompanyId,
-                  searchKeyword,
-                ])}
-                jobs={visibleJobs}
-              />
-            )}
-          <ViewTransition
-            id={isMobile && !firstJob ? 'tracker-mobile-results' : undefined}
-            role={isMobile && !firstJob ? 'tabpanel' : undefined}
-            aria-labelledby={
-              isMobile && !firstJob
-                ? `tracker-filter-${filterStatus ?? metricFilter ?? 'all'}`
-                : undefined
-            }
-            animationKey={state}
-            className='flex min-h-0 min-w-0 flex-1 flex-col'
+        {firstJob && isMobile ? (
+          <PageTitle>求职跟进</PageTitle>
+        ) : (
+          <TrackerHeader jobs={visibleJobs} firstJob={firstJob} />
+        )}
+        {isMobile ? (
+          left
+        ) : (
+          <Workspace
+            view={viewMode}
+            jobs={visibleJobs}
+            routeJobId={routeJobId}
+            firstJob={firstJob}
           >
-            {state === 'first' ? (
-              <FirstJob inline />
-            ) : state === 'loading' ? (
-              <TrackerContentSkeleton viewMode={viewMode} />
-            ) : state === 'board' ? (
-              <BoardView jobs={visibleJobs} onBoard={setBoard} />
-            ) : state === 'list' ? (
-              <div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
-                <ListView jobs={visibleJobs} />
-              </div>
-            ) : (
-              <TrackerPageState mode={state} onRetry={reload} />
-            )}
-          </ViewTransition>
-        </main>
+            {left}
+          </Workspace>
+        )}
       </PageLayout>
-      <TrackerDialogs />
+      <TrackerDialogs mobile={isMobile} />
     </>
   )
 }

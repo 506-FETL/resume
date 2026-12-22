@@ -180,31 +180,39 @@ export function AddJobForm({
             </Field>
             <Field>
               <FieldLabel htmlFor='salary-min'>薪资范围</FieldLabel>
-              <div className='flex items-center gap-2'>
+              {formData.salary !== undefined ? (
                 <Input
                   id='salary-min'
-                  className='min-w-0'
-                  type='number'
-                  placeholder='最低'
-                  value={formData.salaryMin}
-                  onChange={(e) => onChange('salaryMin', e.target.value)}
+                  value={formData.salary}
+                  onChange={(event) => onChange('salary', event.target.value)}
                 />
-                <span className='shrink-0 text-sm text-muted-foreground'>
-                  K ~
-                </span>
-                <Input
-                  id='salary-max'
-                  aria-label='最高薪资'
-                  className='min-w-0'
-                  type='number'
-                  placeholder='最高'
-                  value={formData.salaryMax}
-                  onChange={(e) => onChange('salaryMax', e.target.value)}
-                />
-                <span className='shrink-0 text-sm text-muted-foreground'>
-                  K
-                </span>
-              </div>
+              ) : (
+                <div className='flex items-center gap-2'>
+                  <Input
+                    id='salary-min'
+                    className='min-w-0'
+                    type='number'
+                    placeholder='最低'
+                    value={formData.salaryMin}
+                    onChange={(e) => onChange('salaryMin', e.target.value)}
+                  />
+                  <span className='shrink-0 text-sm text-muted-foreground'>
+                    K ~
+                  </span>
+                  <Input
+                    id='salary-max'
+                    aria-label='最高薪资'
+                    className='min-w-0'
+                    type='number'
+                    placeholder='最高'
+                    value={formData.salaryMax}
+                    onChange={(e) => onChange('salaryMax', e.target.value)}
+                  />
+                  <span className='shrink-0 text-sm text-muted-foreground'>
+                    K
+                  </span>
+                </div>
+              )}
             </Field>
           </FieldGroup>
         </CollapsibleContent>

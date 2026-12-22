@@ -1,6 +1,6 @@
 import type { StoreApi } from 'zustand'
 import { projectBoardJob } from '@/features/tracker/board-order'
-import { filterJobs } from '@/features/tracker/filtering'
+import { filterTrackerJobs } from '@/features/tracker/filtering'
 import type { TrackerStore } from './types'
 
 type Selection = Pick<
@@ -38,9 +38,12 @@ export function createTrackerSelection(
 
       if (
         before.accountScope !== state.accountScope ||
+        (before.isSelectMode && !state.isSelectMode) ||
         state.viewMode !== 'board' ||
         before.showArchived !== state.showArchived ||
         before.filterStatus !== state.filterStatus ||
+        before.filterStages !== state.filterStages ||
+        before.filterLocation !== state.filterLocation ||
         before.searchKeyword !== state.searchKeyword ||
         before.filterCompanyId !== state.filterCompanyId ||
         before.focusedOnly !== state.focusedOnly ||
@@ -48,20 +51,11 @@ export function createTrackerSelection(
       )
         return
 
-      const rows = state.jobs.filter(
-        (job) =>
-          state.viewJobIds.has(job.id) &&
-          (!state.filterCompanyId ||
-            job.tracker_company_id === state.filterCompanyId),
-      )
+      const rows = state.jobs.filter((job) => state.viewJobIds.has(job.id))
 
-      const ids = filterJobs(
+      const ids = filterTrackerJobs(
         rows.map((job) => projectBoardJob(job, state.boardMoves)),
-        status,
-        state.searchKeyword,
-        state.showArchived,
-        null,
-        state.focusedOnly,
+        { ...state, filterStatus: status },
       ).map((job) => job.id)
 
       if (ids.length) state.selectBoardJobs(ids, true)
@@ -94,6 +88,8 @@ export function createTrackerSelection(
         before.accountScope !== state.accountScope ||
         before.showArchived !== state.showArchived ||
         before.filterStatus !== state.filterStatus ||
+        before.filterStages !== state.filterStages ||
+        before.filterLocation !== state.filterLocation ||
         before.metricFilter !== state.metricFilter ||
         before.searchKeyword !== state.searchKeyword ||
         before.filterCompanyId !== state.filterCompanyId ||
@@ -104,18 +100,7 @@ export function createTrackerSelection(
       set((state) => {
         const inRange = state.jobs.filter((job) => state.viewJobIds.has(job.id))
 
-        const selectableJobs = filterJobs(
-          state.filterCompanyId
-            ? inRange.filter(
-                (job) => job.tracker_company_id === state.filterCompanyId,
-              )
-            : inRange,
-          state.filterStatus,
-          state.searchKeyword,
-          state.showArchived,
-          state.metricFilter,
-          state.focusedOnly,
-        )
+        const selectableJobs = filterTrackerJobs(inRange, state)
 
         return {
           selectedIds: selectableJobs.every((job) =>

@@ -15,6 +15,7 @@ import {
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { APPLICATION_STATUS_CONFIG } from '../../../const'
+import useTrackerStore from '../../../store'
 import { ColumnCard } from '../column-card'
 
 const BoardJobItem = memo(function BoardJobItem({
@@ -36,6 +37,7 @@ const BoardJobItem = memo(function BoardJobItem({
     index,
   })
 
+  const selecting = useTrackerStore((state) => state.isSelectMode)
   const itemRef = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
@@ -63,7 +65,7 @@ const BoardJobItem = memo(function BoardJobItem({
   return useMemo(
     () => (
       <motion.div
-        {...getDragProps()}
+        {...(selecting ? { role: 'listitem' } : getDragProps())}
         ref={itemRef}
         layout={reduceMotion || dragging || previewing ? false : 'position'}
         layoutDependency={layoutItems}
@@ -75,10 +77,10 @@ const BoardJobItem = memo(function BoardJobItem({
           },
         }}
         className={cn(
-          'shrink-0 cursor-grab rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:cursor-grabbing',
+          'shrink-0 rounded-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+          !selecting && 'cursor-grab active:cursor-grabbing',
           // 保留真实节点的指针捕获和键盘焦点，流内只让占位参与布局。
-          dragging &&
-            'pointer-events-none absolute inset-x-2.5 top-0 opacity-0!',
+          dragging && 'pointer-events-none absolute inset-x-1 top-0 opacity-0!',
           settling && 'opacity-0!',
         )}
       >
@@ -87,6 +89,7 @@ const BoardJobItem = memo(function BoardJobItem({
     ),
     [
       dragging,
+      selecting,
       previewing,
       settling,
       job,
@@ -177,7 +180,7 @@ export function BoardColumnDropArea({
         data-motion-drag-slot=''
         aria-hidden
         className={cn(
-          'pointer-events-none shrink-0 rounded-[10px]',
+          'pointer-events-none shrink-0 rounded-[14px]',
           keyboard
             ? 'ring-2 ring-ring ring-offset-2'
             : 'bg-foreground/[0.045] dark:bg-foreground/[0.07]',
@@ -198,7 +201,7 @@ export function BoardColumnDropArea({
       data-motion-drop-container={status}
       data-motion-project-rows={drag ? '' : undefined}
       className={cn(
-        'relative flex min-h-0 flex-1 flex-col gap-2.5 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-b-xl px-2.5 pt-px pb-3 transition-[background-color] [overflow-anchor:none] [scrollbar-width:thin]',
+        'relative flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-b-xl px-1 pt-1 pb-5 transition-[background-color] [overflow-anchor:none] [scrollbar-width:thin]',
         highlighted && 'bg-foreground/[0.015]',
       )}
       style={{
@@ -206,6 +209,10 @@ export function BoardColumnDropArea({
         transitionTimingFunction: `cubic-bezier(${EASE.out.join(',')})`,
       }}
     >
+      <div
+        id={`tracker-quick-slot-${status}`}
+        className='shrink-0 empty:hidden'
+      />
       {cards}
       <MoreJobs {...page} paused={Boolean(moving)} />
     </motion.div>

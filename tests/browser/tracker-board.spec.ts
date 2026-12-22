@@ -344,7 +344,7 @@ test('键盘移动到已投递直接落位，取消拖动不写，保存后可�
 
   await moved.click()
   await page.getByRole('button', { name: '已投递，当前阶段' }).click()
-  await expect(page.getByText('日期未知')).toBeVisible()
+  await expect(page.getByLabel('投递详情').getByText('日期未知')).toBeVisible()
   await expect(page.getByText('投递渠道')).toBeVisible()
   await expect(dialog).toHaveCount(0)
 })

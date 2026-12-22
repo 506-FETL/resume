@@ -1,6 +1,6 @@
-import { contactEqual } from './utils'
+import { ContactRow } from './contact-row'
 import type { TrackerContact } from '@/features/tracker/types'
-import { Plus, Trash2, UserRound } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useEffect, useRef, useState } from 'react'
@@ -18,7 +18,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { DURATION, EASE, SPRING } from '@/lib/motion'
 import { isTrackerAccountScopeError } from '@/features/tracker/account-scope'
 import useTrackerStore from '../../../store'
@@ -119,6 +118,8 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
         })
 
         toast.success(options.successText)
+
+        return true
       }
     } catch (error) {
       if (isTrackerAccountScopeError(error)) return
@@ -163,7 +164,7 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
       ? base.map((c) => (c.id === id ? edited : c))
       : [...base, edited]
 
-    await persistRow(id, dbNext, { successText: '已保存联系人' })
+    return persistRow(id, dbNext, { successText: '已保存联系人' })
   }
 
   const handleDelete = async () => {
@@ -186,25 +187,25 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
     <section
       ref={sectionRef}
       tabIndex={-1}
-      className='flex flex-col gap-3 outline-none'
+      className='flex flex-col gap-3 border-t pt-6 outline-none'
     >
       <div className='flex items-center justify-between gap-2'>
         <div className='flex items-center gap-2'>
-          <UserRound className='size-4 text-muted-foreground' />
-          <h3 className='text-sm font-semibold'>联系人</h3>
+          <h3 className='text-[17px] font-semibold'>联系人</h3>
           <span className='text-xs text-muted-foreground'>
             {contacts.length}
           </span>
         </div>
         <Button
-          variant='outline'
+          variant='ghost'
           size='sm'
-          className='h-8'
+          className='h-8 text-indigo-600 dark:text-indigo-400'
+          aria-label='添加联系人'
           disabled={saving}
           onClick={handleAdd}
         >
           <Plus className='size-3.5' />
-          添加联系人
+          添加
         </Button>
       </div>
 
@@ -214,12 +215,10 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
         {contacts.length === 0 ? (
           <p className='text-sm text-muted-foreground'>暂无联系人</p>
         ) : (
-          <ul className='flex flex-col gap-3'>
+          <ul className='flex flex-col divide-y'>
             <AnimatePresence initial={false} mode='popLayout'>
               {contacts.map((contact) => {
                 const baselineRow = baseline.find((c) => c.id === contact.id)
-                const isPersisted = Boolean(baselineRow)
-                const rowDirty = !contactEqual(contact, baselineRow)
 
                 return (
                   <PresenceListItem
@@ -232,7 +231,7 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
                       opacity: 0,
                       transition: {
                         duration: reduceMotion ? 0 : DURATION.fast,
-                        ease: EASE.in,
+                        ease: EASE.out,
                       },
                     }}
                     transition={
@@ -244,107 +243,32 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
                             layout: SPRING.layout,
                           }
                     }
-                    className='flex flex-col gap-3 rounded-lg border bg-card p-3'
+                    className='min-w-0 py-4'
                   >
-                    <div className='grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2'>
-                      <label className='flex flex-col gap-1'>
-                        <span className='text-[11px] font-medium text-muted-foreground'>
-                          姓名
-                        </span>
-                        <Input
-                          value={contact.name}
-                          placeholder='如 示例联系人'
-                          className='h-8 font-medium'
-                          disabled={saving}
-                          onChange={(e) =>
-                            handleFieldChange(contact.id, {
-                              name: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                      <label className='flex flex-col gap-1'>
-                        <span className='text-[11px] font-medium text-muted-foreground'>
-                          角色
-                        </span>
-                        <Input
-                          value={contact.role}
-                          placeholder='HR / 面试官 / 内推人'
-                          className='h-8'
-                          disabled={saving}
-                          onChange={(e) =>
-                            handleFieldChange(contact.id, {
-                              role: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                      <label className='flex flex-col gap-1'>
-                        <span className='text-[11px] font-medium text-muted-foreground'>
-                          联系方式
-                        </span>
-                        <Input
-                          value={contact.channel}
-                          placeholder='微信 / 邮箱 / 电话'
-                          className='h-8'
-                          disabled={saving}
-                          onChange={(e) =>
-                            handleFieldChange(contact.id, {
-                              channel: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                      <label className='flex flex-col gap-1'>
-                        <span className='text-[11px] font-medium text-muted-foreground'>
-                          备注
-                        </span>
-                        <Input
-                          value={contact.note}
-                          placeholder='如账号、补充说明'
-                          className='h-8'
-                          disabled={saving}
-                          onChange={(e) =>
-                            handleFieldChange(contact.id, {
-                              note: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                    </div>
-                    <div className='flex shrink-0 items-center justify-end gap-1'>
-                      {rowDirty && (
-                        <Button
-                          variant='outline'
-                          size='sm'
-                          className='h-8'
-                          disabled={saving}
-                          onClick={() => handleSaveRow(contact.id)}
-                        >
-                          保存
-                        </Button>
-                      )}
-                      <Button
-                        variant='ghost'
-                        size='icon-sm'
-                        className='text-destructive hover:bg-destructive/10 hover:text-destructive'
-                        aria-label='删除联系人'
-                        disabled={saving}
-                        onClick={(event) => {
-                          if (isPersisted) {
-                            deleteTriggerRef.current = event.currentTarget
-                            deletingConfirmedRef.current = false
-                            setPendingDelete(contact)
-                            setDeleteOpen(true)
-                          } else
-                            setContacts((prev) =>
-                              prev.filter((c) => c.id !== contact.id),
-                            )
-                        }}
-                      >
-                        <Trash2 className='size-4' />
-                      </Button>
-                    </div>
+                    <ContactRow
+                      contact={contact}
+                      baseline={baselineRow}
+                      saving={saving}
+                      onChange={handleFieldChange}
+                      onSave={handleSaveRow}
+                      onCancel={() => {
+                        if (baselineRow)
+                          handleFieldChange(contact.id, baselineRow)
+                        else {
+                          sectionRef.current?.focus({ preventScroll: true })
+
+                          setContacts((prev) =>
+                            prev.filter((c) => c.id !== contact.id),
+                          )
+                        }
+                      }}
+                      onDelete={(trigger) => {
+                        deleteTriggerRef.current = trigger
+                        deletingConfirmedRef.current = false
+                        setPendingDelete(contact)
+                        setDeleteOpen(true)
+                      }}
+                    />
                   </PresenceListItem>
                 )
               })}

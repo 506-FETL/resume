@@ -28,6 +28,13 @@ export function validateAddJobForm(formData: AddJobFormData): boolean {
   return true
 }
 
+export function jobSalary({ salary, salaryMin, salaryMax }: AddJobFormData) {
+  if (salary !== undefined) return salary
+  if (!salaryMin) return ''
+
+  return salaryMax ? `${salaryMin}K-${salaryMax}K` : `${salaryMin}K`
+}
+
 export function buildJobPayload(
   formData: AddJobFormData,
 ): Omit<
@@ -41,20 +48,15 @@ export function buildJobPayload(
 > & { tracker_company_id: string | null } {
   return normalizeJobWorkflow({
     resume_id: formData.resume_id,
-    company: formData.company,
+    company: formData.company.trim(),
     tracker_company_id: formData.tracker_company_id,
     recruitment_batch: formData.recruitment_batch.trim() || null,
     referred_from_job_id: formData.referred_from_job_id,
     company_logo: formData.company_logo.trim() || null,
-    position: formData.position,
+    position: formData.position.trim(),
     location: formData.location,
-    salary:
-      formData.salaryMin && formData.salaryMax
-        ? `${formData.salaryMin}K-${formData.salaryMax}K`
-        : formData.salaryMin
-          ? `${formData.salaryMin}K`
-          : null,
-    job_url: formData.job_url || null,
+    salary: jobSalary(formData).trim() || null,
+    job_url: formData.job_url.trim() || null,
     jd_text: formData.jd_text.trim() || null,
     source: formData.source.trim() || null,
     status: formData.status,

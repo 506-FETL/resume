@@ -17,14 +17,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Checkbox } from '@/components/ui/checkbox'
 import { DURATION, EASE } from '@/lib/motion'
 import { APPLICATION_STATUS_CONFIG } from '../../../../const'
 import { isTrackerAccountScopeError } from '@/features/tracker/account-scope'
 import useTrackerStore, { getTrackerConflictAction } from '../../../../store'
 import { getTrackerErrorMessage } from '../../../../utils'
 import { CompanyGroupTitle } from '../company-group-title'
-import { SortableHead } from '../sortable-head'
 import { JobTableRow } from '../job-table-row'
 
 interface JobTableProps {
@@ -35,33 +33,15 @@ interface JobTableProps {
 export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
   const reduceMotion = useReducedMotion()
 
-  const {
-    isSelectMode,
-    selectedIds,
-    scopeComplete,
-    loading,
-    selectAll,
-    changeJobStatus,
-    saveJobFields,
-    deleteJob,
-    sortBy,
-    sortDir,
-    setSort,
-  } = useTrackerStore(
-    useShallow((state) => ({
-      isSelectMode: state.isSelectMode,
-      selectedIds: state.selectedIds,
-      scopeComplete: state.scopeComplete,
-      loading: state.loading,
-      selectAll: state.selectAll,
-      changeJobStatus: state.changeJobStatus,
-      saveJobFields: state.saveJobFields,
-      deleteJob: state.deleteJob,
-      sortBy: state.sortBy,
-      sortDir: state.sortDir,
-      setSort: state.setSort,
-    })),
-  )
+  const { isSelectMode, changeJobStatus, saveJobFields, deleteJob } =
+    useTrackerStore(
+      useShallow((state) => ({
+        isSelectMode: state.isSelectMode,
+        changeJobStatus: state.changeJobStatus,
+        saveJobFields: state.saveJobFields,
+        deleteJob: state.deleteJob,
+      })),
+    )
 
   const [pendingDeleteJob, setPendingDeleteJob] =
     useState<JobApplication | null>(null)
@@ -72,11 +52,6 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
   } | null>(null)
 
   const { rows, ...page } = useJobWindow(jobs)
-
-  const allSelected =
-    scopeComplete &&
-    jobs.length > 0 &&
-    jobs.every((job) => selectedIds.has(job.id))
 
   const layoutKey = useMemo(
     () => ({ jobs: rows, isSelectMode }),
@@ -141,114 +116,59 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
   )
 
   return (
-    <div className='@container/jobs flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'>
-      <div className='scrollbar-thin-subtle min-h-0 flex-1 overflow-auto'>
-        <table className='w-full min-w-[420px] table-fixed text-sm'>
-          <thead className='sticky top-0 z-10 bg-background text-xs text-muted-foreground [&_th]:bg-muted/65 [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg'>
-            <tr>
-              {isSelectMode && (
-                <th className='w-12 px-4 py-3.5 text-left'>
-                  <Checkbox
-                    checked={allSelected}
-                    aria-label='选择全部'
-                    disabled={loading}
-                    onCheckedChange={() =>
-                      selectAll().catch((error) => {
-                        if (!isTrackerAccountScopeError(error))
-                          toast.error(getTrackerErrorMessage(error))
-                      })
-                    }
-                  />
-                </th>
-              )}
-              <SortableHead
-                field='company'
-                label='职位与公司'
-                sortBy={sortBy}
-                sortDir={sortDir}
-                onSort={setSort}
-              />
-              <th className='hidden w-[14%] px-3 py-3 text-left font-medium @min-[880px]/jobs:table-cell'>
-                地点与薪资
-              </th>
-              <SortableHead
-                field='status'
-                label='当前阶段'
-                sortBy={sortBy}
-                sortDir={sortDir}
-                onSort={setSort}
-              />
-              <th className='hidden w-[24%] px-3 py-3 text-left font-medium @min-[680px]/jobs:table-cell @min-[880px]/jobs:w-[20%]'>
-                跟进安排
-              </th>
-              <SortableHead
-                field='updated'
-                label='最近更新'
-                sortBy={sortBy}
-                sortDir={sortDir}
-                onSort={setSort}
-              />
-              <th className='w-16 px-3 py-3 text-right font-medium @min-[745px]/jobs:w-44'>
-                操作
-              </th>
-            </tr>
-          </thead>
-          <tbody className='relative'>
-            <AnimatePresence initial={false} mode='popLayout'>
-              {rows.flatMap((job, index) => [
-                ...(groupByCompany &&
-                jobs[index - 1]?.tracker_company_id !== job.tracker_company_id
-                  ? [
-                      <PresenceTableRow
-                        key={`company-${job.tracker_company_id}`}
-                        layout={reduceMotion ? false : 'position'}
-                        layoutDependency={layoutKey}
-                        initial={reduceMotion ? false : { opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{
-                          opacity: 0,
-                          transition: {
-                            duration: reduceMotion ? 0 : DURATION.fast,
-                            ease: EASE.out,
-                          },
-                        }}
-                        transition={{
-                          duration: reduceMotion ? 0 : DURATION.base,
+    <div className='relative min-w-0 px-3 pt-3 pb-5'>
+      <table aria-label='职位列表' className='w-full table-fixed text-sm'>
+        <tbody className='relative'>
+          <AnimatePresence initial={false} mode='popLayout'>
+            {rows.flatMap((job, index) => [
+              ...(groupByCompany &&
+              jobs[index - 1]?.tracker_company_id !== job.tracker_company_id
+                ? [
+                    <PresenceTableRow
+                      key={`company-${job.tracker_company_id}`}
+                      layout={reduceMotion ? false : 'position'}
+                      layoutDependency={layoutKey}
+                      initial={reduceMotion ? false : { opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{
+                        opacity: 0,
+                        transition: {
+                          duration: reduceMotion ? 0 : DURATION.fast,
                           ease: EASE.out,
-                          layout: reduceMotion
-                            ? { duration: 0 }
-                            : {
-                                type: 'tween',
-                                duration: DURATION.base,
-                                ease: EASE.out,
-                              },
-                        }}
-                        className='border-t bg-muted/40'
-                      >
-                        <td
-                          colSpan={isSelectMode ? 7 : 6}
-                          className='px-4 py-3'
-                        >
-                          <CompanyGroupTitle job={job} />
-                        </td>
-                      </PresenceTableRow>,
-                    ]
-                  : []),
-                <JobTableRow
-                  key={job.id}
-                  job={job}
-                  index={index}
-                  layoutKey={layoutKey}
-                  onStatusChange={handleStatusChange}
-                  onArchive={handleArchive}
-                  onDelete={setPendingDeleteJob}
-                />,
-              ])}
-            </AnimatePresence>
-          </tbody>
-        </table>
-        <MoreJobs {...page} />
-      </div>
+                        },
+                      }}
+                      transition={{
+                        duration: reduceMotion ? 0 : DURATION.base,
+                        ease: EASE.out,
+                        layout: reduceMotion
+                          ? { duration: 0 }
+                          : {
+                              type: 'tween',
+                              duration: DURATION.base,
+                              ease: EASE.out,
+                            },
+                      }}
+                      className='bg-muted/40'
+                    >
+                      <td className='px-4 py-3'>
+                        <CompanyGroupTitle job={job} />
+                      </td>
+                    </PresenceTableRow>,
+                  ]
+                : []),
+              <JobTableRow
+                key={job.id}
+                job={job}
+                layoutKey={layoutKey}
+                onStatusChange={handleStatusChange}
+                onArchive={handleArchive}
+                onDelete={setPendingDeleteJob}
+              />,
+            ])}
+          </AnimatePresence>
+        </tbody>
+      </table>
+      <MoreJobs {...page} />
       <AlertDialog
         open={pendingStatus !== null}
         onOpenChange={(open) => !open && setPendingStatus(null)}

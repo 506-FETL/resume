@@ -19,7 +19,7 @@ import {
 interface AddJobStageSectionProps {
   formData: AddJobFormData
   onChange: (field: keyof AddJobFormData, value: string) => void
-  onResumeChange: (resumeId: string | null) => void
+  onResumeChange: (resumeId: string | null, label?: string) => void
 }
 
 export function AddJobStageSection({
@@ -63,7 +63,8 @@ export function AddJobStageSection({
         <ResourcePicker
           id='resume-id'
           value={formData.resume_id || ''}
-          onChange={(option) => onResumeChange(option.value)}
+          label={formData.resumeLabel}
+          onChange={(option) => onResumeChange(option.value, option.label)}
         />
       </Field>
     </div>

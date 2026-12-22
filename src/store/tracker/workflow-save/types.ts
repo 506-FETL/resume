@@ -10,6 +10,7 @@ import type {
   ViewMode,
   ApplicationStatus,
   TrackerMetricKey,
+  TrackerBoardSort,
   TrackerSortBy,
   TrackerSortDir,
 } from '@/features/tracker/types'
@@ -40,10 +41,13 @@ export interface PersistenceState {
   filterCompanyId: string | null
   focusedOnly: boolean
   filterStatus: ApplicationStatus | null
+  filterStages: ApplicationStatus[]
+  filterLocation: string
   metricFilter: TrackerMetricKey | null
   searchKeyword: string
   groupByCompany: boolean
   isSelectMode: boolean
+  boardSort: TrackerBoardSort
   sortBy: TrackerSortBy
   sortDir: TrackerSortDir
   viewJobIds: Set<string>

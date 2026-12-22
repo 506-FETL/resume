@@ -357,6 +357,15 @@ export function workspaceChunk(id: string, graph: ModuleGraph) {
 
   const file = id.slice(src + 5).replace(/(?:\/index)?\.tsx?$/, '')
 
+  // 保留独立、可重试的新增分包，加载器留在工作区。
+  const addJob = 'pages/tracker/components/drawer/add-job'
+
+  if (
+    (file === addJob || file.startsWith(addJob + '/')) &&
+    file !== addJob + '/load'
+  )
+    return 'tracker-add-job'
+
   if (file.startsWith('components/ui/file-upload/')) return 'file-upload'
   if (file.startsWith('lib/resume-template/declarative/'))
     return 'template-definition'

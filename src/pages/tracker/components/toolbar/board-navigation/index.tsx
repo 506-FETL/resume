@@ -1,10 +1,25 @@
-import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ChevronDown, Columns3 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { BOARD_COLUMNS, APPLICATION_STATUS_DOT_CLASSES } from '../../../const'
+import { useTrackerOverview } from '../../../hooks/use-tracker-overview'
+import useTrackerStore from '../../../store'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 
 export function BoardNavigation({ board }: { board: HTMLDivElement | null }) {
   const reduced = useReducedMotion()
+  const { visibleStageCounts, busy, error } = useTrackerOverview()
+
+  const selected = useTrackerStore((state) =>
+    state.drawerOpen ? state.selectedJob?.id : null,
+  )
+
   const [left, setLeft] = useState(false)
   const [right, setRight] = useState(false)
 
@@ -73,6 +88,24 @@ export function BoardNavigation({ board }: { board: HTMLDivElement | null }) {
     }
   }, [board])
 
+  useEffect(() => {
+    if (!board || !selected) return
+
+    const frame = requestAnimationFrame(() => {
+      const item = board.querySelector<HTMLElement>(
+        `[data-motion-drag-item="${CSS.escape(selected)}"]`,
+      )
+
+      item?.closest('[data-stage-column]')?.scrollIntoView({
+        behavior: 'instant',
+        inline: 'nearest',
+        block: 'nearest',
+      })
+    })
+
+    return () => cancelAnimationFrame(frame)
+  }, [board, selected])
+
   const move = (direction: number) => {
     if (!board) return
 
@@ -98,8 +131,44 @@ export function BoardNavigation({ board }: { board: HTMLDivElement | null }) {
     <div
       role='group'
       aria-label='浏览阶段'
-      className='flex shrink-0 items-center border-l pl-2'
+      className='flex shrink-0 items-center'
     >
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant='ghost'
+            aria-label='定位阶段'
+            className='gap-2 rounded-lg px-2'
+          >
+            <Columns3 />
+            <span className='hidden @min-[660px]/tracker:block'>
+              <span className='@max-[1020px]/tracker:hidden'>定位</span>阶段
+            </span>
+            <ChevronDown className='size-3.5 text-muted-foreground @max-[460px]/tracker:hidden' />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align='end' className='w-44 rounded-xl p-1.5'>
+          {BOARD_COLUMNS.map(({ status, label }) => (
+            <DropdownMenuItem
+              key={status}
+              className='h-9 rounded-lg'
+              onSelect={() => useTrackerStore.getState().locateStage(status)}
+            >
+              <span
+                aria-hidden
+                className={
+                  'size-2 rounded-full ' +
+                  APPLICATION_STATUS_DOT_CLASSES[status]
+                }
+              />
+              {label}
+              <span className='ml-auto text-muted-foreground tabular-nums'>
+                {busy || error ? '—' : (visibleStageCounts[status] ?? 0)}
+              </span>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
       <Button
         variant='ghost'
         size='icon-sm'
@@ -107,7 +176,7 @@ export function BoardNavigation({ board }: { board: HTMLDivElement | null }) {
         disabled={!board || !left}
         onClick={() => move(-1)}
       >
-        <ArrowLeft />
+        <ChevronLeft />
       </Button>
       <Button
         variant='ghost'
@@ -116,7 +185,7 @@ export function BoardNavigation({ board }: { board: HTMLDivElement | null }) {
         disabled={!board || !right}
         onClick={() => move(1)}
       >
-        <ArrowRight />
+        <ChevronRight />
       </Button>
     </div>
   )

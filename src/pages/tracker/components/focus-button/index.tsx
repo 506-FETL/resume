@@ -1,5 +1,5 @@
 import type { JobApplication } from '@/features/tracker/types'
-import { Flag } from 'lucide-react'
+import { Star } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -14,7 +14,9 @@ import { getTrackerErrorMessage } from '../../utils'
 
 export function FocusButton({
   job,
+  className,
 }: {
+  className?: string
   job: Pick<JobApplication, 'id' | 'position' | 'focused_at'>
 }) {
   const reduce = useReducedMotion()
@@ -28,8 +30,9 @@ export function FocusButton({
       className={cn(
         'shrink-0 cursor-pointer [@media(pointer:coarse)]:size-11',
         focused
-          ? 'text-red-600 hover:text-red-600 dark:text-red-400 dark:hover:text-red-400'
+          ? 'text-amber-500 hover:text-amber-600 dark:text-amber-400 dark:hover:text-amber-300'
           : 'text-muted-foreground',
+        className,
       )}
       aria-label={`${focused ? '取消关注' : '关注'}${job.position}`}
       aria-pressed={focused}
@@ -45,9 +48,10 @@ export function FocusButton({
         const state = useTrackerStore.getState()
 
         if (focused && state.focusedOnly && !state.drawerOpen)
-          document
-            .getElementById('tracker-focus-filter')
-            ?.focus({ preventScroll: true })
+          (
+            document.getElementById('tracker-focus-filter') ??
+            document.getElementById('tracker-filter-focused')
+          )?.focus({ preventScroll: true })
 
         useTrackerStore
           .getState()
@@ -60,10 +64,12 @@ export function FocusButton({
           })
       }}
     >
-      <Flag
+      <Star
         aria-hidden
-        className='size-4'
-        fill={focused ? 'currentColor' : 'none'}
+        className={cn(
+          'size-4',
+          focused && 'fill-amber-300 dark:fill-amber-400',
+        )}
       />
     </Button>
   )

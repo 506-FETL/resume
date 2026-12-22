@@ -185,15 +185,27 @@ test('列头选择保留已勾选的其他列，菜单退出后才收起列', as
     loadBoardColumn,
   })
 
-  render(<ColumnHeader status='saved' count={3} onCollapse={onCollapse} />)
+  render(
+    <ColumnHeader
+      status='saved'
+      count={3}
+      jobs={saved}
+      onCollapse={onCollapse}
+    />,
+  )
 
-  const menu = screen.getByRole('button', { name: '已保存列操作' })
+  const selectColumn = screen.getByRole('checkbox', { name: '全选已保存职位' })
 
-  await user.click(menu)
-  await user.click(screen.getByRole('menuitem', { name: '选择本列职位' }))
-  await waitFor(() => expect(menu).toHaveFocus())
+  await user.click(selectColumn)
+  await waitFor(() => expect(selectColumn).toBeChecked())
   expect(loadBoardColumn).toHaveBeenCalledExactlyOnceWith('saved')
   expect(store.getState().selectedIds).toEqual(new Set(['A', 'B', 'C', 'D']))
+
+  await user.click(selectColumn)
+  expect(store.getState().selectedIds).toEqual(new Set(['D']))
+  act(() => store.getState().exitSelectMode())
+
+  const menu = screen.getByRole('button', { name: '已保存列操作' })
 
   await user.click(menu)
   expect(onCollapse).not.toHaveBeenCalled()
@@ -202,7 +214,7 @@ test('列头选择保留已勾选的其他列，菜单退出后才收起列', as
   expect(screen.queryByRole('menu')).toBeNull()
 })
 
-test('卡片将公司图标置于公司名称前，跟进事项排在日期徽标前且靠右', () => {
+test('卡片首行显示公司图标与名称，跟进条从日期开始', () => {
   const future = new Date()
 
   future.setDate(future.getDate() + 3)
@@ -214,6 +226,7 @@ test('卡片将公司图标置于公司名称前，跟进事项排在日期徽�
   const item = {
     ...job('T'),
     company: '腾讯',
+    company_logo: '/company-test.svg',
     position: '前端开发工程师',
     next_action: '投递结果',
     next_action_date: `${yyyy}-${mm}-${dd}`,
@@ -240,14 +253,19 @@ test('卡片将公司图标置于公司名称前，跟进事项排在日期徽�
   const company = screen.getByText('腾讯')
   const companyRow = company.parentElement!
 
-  expect(companyRow.firstElementChild?.textContent).toBe('腾')
+  const logo = screen.getByAltText('')
+
+  expect(logo).toHaveAttribute('src', item.company_logo)
+  expect(companyRow.firstElementChild).toContainElement(logo)
   expect(companyRow.children[1]).toBe(company)
 
   const action = screen.getByText('投递结果')
-  const schedule = screen.getByText('3 天后')
-  const followUpRow = action.parentElement!
 
-  expect(followUpRow.className).toContain('justify-end')
-  expect(followUpRow.children[0]).toBe(action)
-  expect(followUpRow.children[1]).toBe(schedule)
+  const schedule = screen.getByText(
+    future.getMonth() + 1 + '/' + future.getDate(),
+  )
+
+  expect(action.parentElement?.firstElementChild).toContainElement(schedule)
+  expect(schedule).toHaveAttribute('datetime', item.next_action_date)
+  expect(action.parentElement?.children[1]).toBe(action)
 })

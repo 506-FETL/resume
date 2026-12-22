@@ -18,6 +18,8 @@ export const TRACKER_SEARCH_INPUT_ID = 'tracker-search'
 
 export const TRACKER_SORT_OPTIONS: { value: TrackerSortBy; label: string }[] = [
   { value: 'updated', label: '最近更新' },
+  { value: 'followUp', label: '跟进时间' },
+  { value: 'focused', label: '关注优先' },
   { value: 'created', label: '创建时间' },
   { value: 'days', label: '停留天数' },
   { value: 'company', label: '公司名称' },
@@ -246,7 +248,8 @@ export const COMMON_CITIES = [
 ]
 
 export const DRAWER_TABS: { value: DrawerTab; label: string }[] = [
-  { value: 'follow-up', label: '跟进' },
+  { value: 'follow-up', label: '跟进动态' },
+  { value: 'description', label: '职位描述' },
   { value: 'interview', label: '阶段详情' },
   { value: 'documents', label: '联系人与简历' },
 ]

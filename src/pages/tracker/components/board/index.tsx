@@ -3,10 +3,8 @@ import type {
   ApplicationStatus,
   JobApplication,
 } from '@/features/tracker/types'
-import {
-  compareBoardJobs,
-  projectBoardJob,
-} from '@/features/tracker/board-order'
+import { useQuickLocation } from './use-quick-location'
+import { useBoardColumns } from './use-board-columns'
 import { useBoardMoves } from './use-board-moves'
 import { ColumnHeader } from './column-header'
 import { ChevronRight } from 'lucide-react'
@@ -49,27 +47,21 @@ function BoardView({
   jobs: JobApplication[]
   onBoard: (node: HTMLDivElement | null) => void
 }) {
-  const {
-    filterStatus,
-    search,
-    company,
-    focused,
-    archived,
-    boardTarget,
-    rejectedCollapsed,
-    toggleRejectedCollapsed,
-  } = useTrackerStore(
+  const locationRequest = useTrackerStore(
     useShallow((state) => ({
       filterStatus: state.filterStatus,
+      filterStages: state.filterStages,
+      location: state.filterLocation,
       search: state.searchKeyword,
       company: state.filterCompanyId,
       focused: state.focusedOnly,
       archived: state.showArchived,
       boardTarget: state.boardTarget,
-      rejectedCollapsed: state.rejectedCollapsed,
-      toggleRejectedCollapsed: state.toggleRejectedCollapsed,
     })),
   )
+
+  const { filterStatus, boardTarget } = locationRequest
+  const rejectedCollapsed = useTrackerStore((state) => state.rejectedCollapsed)
 
   const {
     visibleStageCounts,
@@ -119,40 +111,29 @@ function BoardView({
   function toggleColumn(status: ApplicationStatus) {
     focusAfterToggleRef.current = status
 
-    if (status === 'rejected') toggleRejectedCollapsed()
-    else
-      setFolded((previous) => {
-        const next = new Set(previous)
+    if (status === 'rejected')
+      useTrackerStore.getState().toggleRejectedCollapsed()
 
-        if (next.has(status)) next.delete(status)
-        else next.add(status)
+    setFolded((previous) => {
+      const next = new Set(previous)
 
-        return next
-      })
+      if (status === 'rejected' ? rejectedCollapsed : next.has(status))
+        next.delete(status)
+      else next.add(status)
+
+      return next
+    })
   }
 
-  const boardMoves = useTrackerStore((state) => state.boardMoves)
+  useQuickLocation()
 
-  const groupedJobs = useMemo(() => {
-    const groups = Object.fromEntries(
-      BOARD_COLUMNS.map((column) => [column.status, [] as JobApplication[]]),
-    ) as Record<ApplicationStatus, JobApplication[]>
-
-    for (const row of jobs) {
-      const job = projectBoardJob(row, boardMoves)
-
-      groups[job.status].push(job)
-    }
-
-    for (const column of Object.values(groups)) column.sort(compareBoardJobs)
-
-    return groups
-  }, [jobs, boardMoves])
+  const groupedJobs = useBoardColumns(jobs)
 
   const { move, handleDrop, confirmation } = useBoardMoves(groupedJobs)
 
   const metricStatus = useMemo(
     () =>
+      boardTarget?.status ??
       resolveTrackerMetricStatus(
         jobs,
         boardTarget?.metric ?? null,
@@ -193,11 +174,6 @@ function BoardView({
   )
 
   // 保存会更新摘要和统计，不能把手动翻过的看板拉回上次快捷定位的位置。
-  const locationRequest = useMemo(
-    () => ({ filterStatus, search, company, focused, archived, boardTarget }),
-    [filterStatus, search, company, focused, archived, boardTarget],
-  )
-
   const positionedRef = useRef<typeof locationRequest | null>(null)
 
   useEffect(() => {
@@ -272,7 +248,14 @@ function BoardView({
     status === 'rejected' ? rejectedCollapsed : folded.has(status)
 
   const columns = BOARD_COLUMNS.filter(({ status }) => !isFolded(status))
-  const collapsed = BOARD_COLUMNS.filter(({ status }) => isFolded(status))
+
+  const collapsed = BOARD_COLUMNS.filter(
+    ({ status }) =>
+      isFolded(status) &&
+      (status !== 'rejected' ||
+        Number(counts(status)) > 0 ||
+        folded.has(status)),
+  )
 
   return (
     <>
@@ -282,7 +265,7 @@ function BoardView({
           scrollAreas={scrollAreas}
           renderOverlay={renderOverlay}
         >
-          <div className='flex min-h-0 min-w-0 flex-1 gap-3'>
+          <div className='flex min-h-0 min-w-0 flex-1 gap-3 bg-[#f7f7fb] px-3 pt-5 @min-[760px]/tracker:px-6 dark:bg-muted/35'>
             <motion.div
               layoutScroll
               ref={setBoard}
@@ -291,7 +274,7 @@ function BoardView({
               tabIndex={0}
               className='@container/board scrollbar-thin-subtle relative flex min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden overscroll-x-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
             >
-              <div className='flex w-full min-w-0 flex-none items-stretch gap-3 pb-1'>
+              <div className='flex w-full min-w-0 flex-none items-stretch gap-2.5 pb-1'>
                 {columns.map(({ status }) => {
                   const highlighted = highlightedStatus === status
 
@@ -316,9 +299,9 @@ function BoardView({
                         else columnElementsRef.current.delete(status)
                       }}
                       className={cn(
-                        'flex min-h-0 w-full min-w-0 shrink-0 flex-col rounded-xl bg-muted/65 transition-colors @min-[436px]/board:w-[calc((100%-12px)/2)] @min-[792px]/board:w-[calc((100%-24px)/3)] @min-[1060px]/board:w-[calc((100%-36px)/4)]',
+                        'flex min-h-0 w-full min-w-0 shrink-0 flex-col rounded-xl transition-colors @min-[460px]/board:w-[calc((100%-10px)/2)] @min-[770px]/board:w-[calc((100%-20px)/3)] @min-[1070px]/board:w-[calc((100%-30px)/4)]',
                         highlighted &&
-                          'bg-muted ring-1 ring-inset ring-foreground/20',
+                          'bg-indigo-500/[0.05] ring-1 ring-inset ring-indigo-500/20',
                       )}
                       style={{
                         transitionDuration: reduceMotion
@@ -329,6 +312,7 @@ function BoardView({
                       <ColumnHeader
                         status={status}
                         count={counts(status)}
+                        jobs={groupedJobs[status]}
                         onCollapse={() => toggleColumn(status)}
                         collapseRef={setColumnToggleRef(status)}
                       />

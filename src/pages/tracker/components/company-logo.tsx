@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { companyImage } from '@/features/tracker/company-brand'
 import { cn } from '@/lib/utils'
 
 interface CompanyLogoProps {
@@ -27,45 +28,50 @@ export function CompanyLogo({
   iconClassName,
   letterClassName,
 }: CompanyLogoProps) {
-  const [failed, setFailed] = useState(false)
+  const src = companyImage(company, logo)
+  const [loaded, setLoaded] = useState<string | null>(null)
 
-  // 切换到新的 logo 地址时重置失败态
-  useEffect(() => {
-    setFailed(false)
-  }, [logo])
+  const [letter] = Array.from(company.trim())
 
-  if (!logo || failed) {
-    const [letter] = company.trim()
+  const hash = Array.from(company).reduce(
+    (sum, char) => sum + char.charCodeAt(0),
+    0,
+  )
 
-    if (!letter) return <Icon className={cn('size-4', iconClassName)} />
-
-    const hash = Array.from(company).reduce(
-      (sum, char) => sum + char.charCodeAt(0),
-      0,
-    )
-
-    return (
-      <span
-        aria-hidden
-        className={cn(
-          'grid size-full place-items-center rounded-[inherit] text-[15px] font-semibold dark:brightness-85',
-          inks[hash % inks.length],
-          letterClassName,
-        )}
-      >
-        {letter.toUpperCase()}
-      </span>
-    )
-  }
+  if (!letter && !src) return <Icon className={cn('size-4', iconClassName)} />
 
   return (
-    <img
-      src={logo}
-      loading='lazy'
-      decoding='async'
-      alt={company}
-      className={cn('size-5 object-contain', imgClassName)}
-      onError={() => setFailed(true)}
-    />
+    <span className='relative grid size-full place-items-center rounded-[inherit]'>
+      {(!src || loaded !== src) && (
+        <span
+          aria-hidden
+          className={cn(
+            'grid size-full place-items-center rounded-[inherit] text-[15px] font-semibold dark:brightness-85',
+            inks[hash % inks.length],
+            letterClassName,
+          )}
+        >
+          {letter?.toUpperCase()}
+        </span>
+      )}
+      {src && (
+        <img
+          key={src}
+          src={src}
+          referrerPolicy='origin'
+          loading='lazy'
+          decoding='async'
+          draggable={false}
+          alt=''
+          className={cn(
+            'absolute size-full rounded-[inherit] object-contain',
+            imgClassName,
+            loaded !== src && 'opacity-0',
+          )}
+          onLoad={() => setLoaded(src)}
+          onError={() => setLoaded(null)}
+        />
+      )}
+    </span>
   )
 }

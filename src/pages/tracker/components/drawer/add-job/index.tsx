@@ -1,3 +1,5 @@
+import type { ViewMode } from '@/features/tracker/types'
+import { DesktopForm } from './desktop-form'
 import { FirstEntry } from '../../first-entry'
 import { restoreDialogFocus } from '@/lib/dialog-focus'
 import { useAddJob } from './use-add-job'
@@ -39,10 +41,16 @@ import { AddJobStageSection } from './add-job-stage-section'
 export default function AddJobDrawer({
   opener,
   inline = false,
+  embedded,
+  quick,
 }: {
   opener?: HTMLElement | null
   inline?: boolean
+  embedded?: ViewMode
+  quick?: ViewMode
 }) {
+  const model = useAddJob(inline, Boolean(embedded))
+
   const {
     addDrawerOpen,
     closeAddDrawer,
@@ -64,7 +72,7 @@ export default function AddJobDrawer({
     handleSubmit,
     handleCancel,
     handleOpenChange,
-  } = useAddJob(inline)
+  } = model
 
   const fields = (
     <AddJobForm
@@ -128,7 +136,9 @@ export default function AddJobDrawer({
 
   return (
     <>
-      {inline ? (
+      {embedded && !isMobile ? (
+        <DesktopForm model={model} view={embedded} quick={quick} />
+      ) : inline ? (
         <FirstEntry>
           {fields}
           {actions}
@@ -153,7 +163,7 @@ export default function AddJobDrawer({
                 填写职位和公司信息。
               </DrawerDescription>
             </DrawerHeader>
-            <div className='min-h-0 flex-1 overflow-y-auto px-4 py-5'>
+            <div className='min-h-0 flex-1 scroll-py-4 overflow-y-auto px-4 py-5'>
               {fields}
             </div>
             <DrawerFooter className='grid grid-cols-2 gap-3 border-t bg-background pt-3 pb-[max(env(safe-area-inset-bottom),1rem)]'>
@@ -192,11 +202,13 @@ export default function AddJobDrawer({
           }}
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>确认新增终态职位？</AlertDialogTitle>
+            <AlertDialogTitle>确认添加职位？</AlertDialogTitle>
             <AlertDialogDescription>
-              将以「
-              {APPLICATION_STATUS_CONFIG[formData.status].label}
-              」创建该职位。
+              「{formData.company} · {formData.position}」会进入
+              <span className='whitespace-nowrap'>
+                「{APPLICATION_STATUS_CONFIG[formData.status].label}
+                」阶段。
+              </span>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -207,7 +219,7 @@ export default function AddJobDrawer({
                 submitJob()
               }}
             >
-              确认
+              确认添加
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -220,9 +232,9 @@ export default function AddJobDrawer({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>已有同名岗位</AlertDialogTitle>
+            <AlertDialogTitle>这个职位已有记录</AlertDialogTitle>
             <AlertDialogDescription>
-              同一公司和职位已存在。可以继续跟进已有岗位，或明确创建新的招聘批次。
+              公司、职位和招聘批次都相同。继续添加会保留两条记录。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -238,7 +250,7 @@ export default function AddJobDrawer({
                 if (id) openTrackerTarget(id)
               }}
             >
-              打开已有岗位
+              查看已有职位
             </Button>
             <AlertDialogAction
               onClick={() => {
@@ -252,7 +264,7 @@ export default function AddJobDrawer({
                 else submitJob()
               }}
             >
-              继续新建批次
+              仍要添加
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

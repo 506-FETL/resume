@@ -1,7 +1,7 @@
 import type { Editor } from '@tiptap/react'
 import type { ApplicationStatus } from '@/features/tracker/types'
 import { memo, useCallback } from 'react'
-import { SimpleEditor } from '@/components/tiptap-templates/simple/simple-editor'
+import { NotesEditor } from './notes-editor'
 import useTrackerStore from '../../../store'
 
 type WorkflowNotesEditorProps = { jobId: string } & (
@@ -44,7 +44,8 @@ function WorkflowNotesEditor({
 
   // 编辑身份变化时重建实例，避免不同职位、阶段或轮次共享撤销历史。
   return (
-    <SimpleEditor
+    <NotesEditor
+      label={kind === 'stage' ? '阶段备注' : '面试笔记'}
       key={`${jobId}-${kind}-${targetId}`}
       content={notes}
       onChange={handleChange}

@@ -1,7 +1,7 @@
 import { Spinner } from '@/components/ui/spinner'
 import type { JobApplication } from '@/features/tracker/types'
 import dayjs from 'dayjs'
-import { Bell, CalendarIcon, Check, ChevronDown, X } from 'lucide-react'
+import { CalendarIcon, Check, Pencil, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useId, useRef, useState } from 'react'
@@ -16,7 +16,6 @@ import {
 } from '@/components/ui/popover'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
-import { NEXT_ACTION_TONE_CLASSES } from '../../../const'
 import { isTrackerAccountScopeError } from '@/features/tracker/account-scope'
 import useTrackerStore from '../../../store'
 import { getNextActionBadge, getTrackerErrorMessage } from '../../../utils'
@@ -54,6 +53,7 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
   const badge = getNextActionBadge(job)
   const selectedDate = date ? dayjs(date).toDate() : undefined
   const hasSavedAction = Boolean(job.next_action || job.next_action_date)
+  const savedDate = job.next_action_date ? dayjs(job.next_action_date) : null
   const badgeLabel = saving ? '保存中' : isDirty ? '未保存' : badge?.label
 
   const handleOpenChange = (value: boolean) => {
@@ -129,24 +129,35 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
   }
 
   return (
-    <div className='min-w-0 shrink-0'>
+    <div className='min-w-0 space-y-4'>
+      <h3 className='text-[17px] font-semibold'>下次跟进</h3>
       <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>
           <Button
             ref={triggerRef}
-            variant='outline'
-            size='sm'
+            variant='ghost'
             aria-label='编辑跟进安排'
-            className='h-8 max-w-full min-w-0 gap-1.5 rounded-lg px-2.5 text-xs shadow-none'
+            className='h-auto min-h-20 w-full min-w-0 justify-start gap-4 rounded-[14px] bg-indigo-500/[0.08] p-4 text-left hover:bg-indigo-500/[0.12] aria-expanded:bg-indigo-500/[0.12]'
             style={{ transitionDuration: `${reduce ? 0 : DURATION.base}s` }}
           >
-            <Bell className='size-3.5' />
-            <span className='shrink-0'>跟进安排</span>
-            {job.next_action && (
-              <span className='min-w-0 truncate font-normal text-muted-foreground'>
-                {job.next_action}
+            {savedDate ? (
+              <span className='flex h-16 w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-[10px] border border-indigo-500/20 bg-background'>
+                <span className='text-xs font-medium text-indigo-600 dark:text-indigo-400'>
+                  {savedDate.format('M 月')}
+                </span>
+                <span className='text-2xl leading-7 font-semibold tabular-nums'>
+                  {savedDate.date()}
+                </span>
               </span>
+            ) : (
+              <CalendarIcon
+                aria-hidden
+                className='size-5 shrink-0 text-indigo-600 dark:text-indigo-400'
+              />
             )}
+            <span className='min-w-0 flex-1 whitespace-normal wrap-anywhere'>
+              {job.next_action || (savedDate ? '补充跟进事项' : '安排跟进')}
+            </span>
             <AnimatePresence initial={false} mode='popLayout'>
               {badgeLabel && (
                 <motion.span
@@ -156,17 +167,24 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
                   exit={{ opacity: 0 }}
                   transition={{ duration: reduce ? 0 : DURATION.fast }}
                   className={cn(
-                    'shrink-0 rounded px-1.5 py-0.5 text-[10px]',
-                    saving || isDirty
-                      ? 'bg-muted text-muted-foreground'
-                      : badge && NEXT_ACTION_TONE_CLASSES[badge.tone],
+                    'shrink-0 text-sm font-semibold text-indigo-600 dark:text-indigo-400',
+                    badge?.tone === 'today' &&
+                      'text-amber-700 dark:text-amber-400',
+                    badge?.tone === 'overdue' &&
+                      'text-red-700 dark:text-red-400',
+                    (saving || isDirty) && 'text-muted-foreground',
                   )}
                 >
                   {badgeLabel}
                 </motion.span>
               )}
             </AnimatePresence>
-            <ChevronDown className='size-3 text-muted-foreground' />
+            {!badgeLabel && (
+              <Pencil
+                aria-hidden
+                className='size-4 shrink-0 text-muted-foreground'
+              />
+            )}
           </Button>
         </PopoverTrigger>
         <PopoverContent

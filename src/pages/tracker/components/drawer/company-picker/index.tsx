@@ -1,9 +1,11 @@
+import { useDuplicates } from './use-duplicates'
 import { OptionRowsSkeleton } from '@/components/loading-skeleton'
-import type { TrackerCompanyOption } from '@/lib/supabase/resume/tracker-companies'
+import { CompanyLabel } from './brand-options'
+import { type CompanyChoice, useBrandOptions } from './use-brand-options'
 import { useEffect, useMemo, useState } from 'react'
 import { Combobox as BaseCombobox } from '@base-ui/react/combobox'
 import { AnimatePresence } from 'motion/react'
-import { Building2, Plus, RotateCcw } from 'lucide-react'
+import { Building2, RotateCcw } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useShallow } from 'zustand/react/shallow'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -32,6 +34,7 @@ export function CompanyPicker({
   onChange,
   allowCreate = false,
   confirmed = false,
+  compact = false,
   allLabel,
   disabled = false,
   inputClassName,
@@ -40,7 +43,13 @@ export function CompanyPicker({
   id: string
   value: string | null
   name?: string
-  onChange: (id: string | null, name: string, confirmed: boolean) => void
+  onChange: (
+    id: string | null,
+    name: string,
+    confirmed: boolean,
+    logo?: string | null,
+  ) => void
+  compact?: boolean
   confirmed?: boolean
   allowCreate?: boolean
   allLabel?: string
@@ -99,9 +108,11 @@ export function CompanyPicker({
     [allowCreate, query],
   )
 
-  const options = useMemo(
-    () => (createOption ? [...shown, createOption] : shown),
-    [createOption, shown],
+  const brands = useBrandOptions(query, open && allowCreate)
+
+  const options = useMemo<CompanyChoice[]>(
+    () => (createOption ? [...shown, ...brands.options, createOption] : shown),
+    [createOption, shown, brands.options],
   )
 
   const sameName = matches.some((company) => company.name === query)
@@ -122,33 +133,7 @@ export function CompanyPicker({
     )
   }, [value, companies, name, boundName, confirmed, createOption])
 
-  const duplicates = useMemo(() => {
-    const names = new Set<string>()
-    const repeated = new Set<string>()
-
-    for (const company of companies) {
-      if (names.has(company.name)) repeated.add(company.name)
-
-      names.add(company.name)
-    }
-
-    if (nextName && names.has(nextName)) repeated.add(nextName)
-
-    return repeated
-  }, [companies, nextName])
-
-  const sameNames = useMemo(
-    () =>
-      shown
-        .filter((company) => duplicates.has(company.name))
-        .map((company) => company.id),
-    [shown, duplicates],
-  )
-
-  useEffect(() => {
-    if (open) loadHints(sameNames)
-  }, [open, sameNames, loadHints])
-
+  const duplicates = useDuplicates(companies, shown, nextName, open, loadHints)
   const inlineFeedback = feedbackPlacement === 'inline'
   const showLoading = useDelayedBusy(companiesLoading)
 
@@ -206,15 +191,24 @@ export function CompanyPicker({
           if (details.index === shown.length - 1) nextPage()
         }}
         value={selected}
-        itemToStringLabel={(company: TrackerCompanyOption) => company.name}
-        itemToStringValue={(company: TrackerCompanyOption) => company.id}
-        isItemEqualToValue={(
-          left: TrackerCompanyOption,
-          right: TrackerCompanyOption,
-        ) => left.id === right.id}
+        itemToStringLabel={(company: CompanyChoice) => company.name}
+        itemToStringValue={(company: CompanyChoice) => company.id}
+        isItemEqualToValue={(left: CompanyChoice, right: CompanyChoice) =>
+          left.id === right.id
+        }
         onValueChange={(company) => {
-          if (company) onChange(company.id || null, company.name, true)
-          else if (!allowCreate) onChange(null, '', false)
+          if (!company) {
+            if (!allowCreate) onChange(null, '', false)
+
+            return
+          }
+
+          onChange(
+            company.domain ? null : company.id || null,
+            company.name,
+            true,
+            company.logo,
+          )
         }}
         disabled={disabled}
       >
@@ -227,10 +221,12 @@ export function CompanyPicker({
                 ? '公司加载失败'
                 : (allLabel ??
                   (allowCreate
-                    ? '输入公司名称，选择或新建'
+                    ? compact
+                      ? '公司名称'
+                      : '输入公司名称，选择或新建'
                     : '搜索并选择已有公司'))
             }
-            showClear={Boolean(allLabel) || allowCreate}
+            showClear={Boolean(allLabel) || (allowCreate && !compact)}
             disabled={disabled}
             aria-busy={
               open && (companiesLoading || (!initialized && !companiesError))
@@ -238,40 +234,44 @@ export function CompanyPicker({
             aria-invalid={inlineFeedback && Boolean(companiesError)}
             aria-describedby={`${id}-status`}
           >
-            <InputGroupAddon align='inline-start' aria-hidden>
-              <Building2 />
-            </InputGroupAddon>
-            <InputGroupAddon
-              align='inline-end'
-              className='order-none w-6 shrink-0 justify-center p-0'
-            >
-              <AnimatedContent
-                animationKey={feedbackState}
-                className='flex size-6 items-center justify-center'
+            {!compact && (
+              <InputGroupAddon align='inline-start' aria-hidden>
+                <Building2 />
+              </InputGroupAddon>
+            )}
+            {(!compact || showLoading || companiesError) && (
+              <InputGroupAddon
+                align='inline-end'
+                className='order-none w-6 shrink-0 justify-center p-0'
               >
-                {showLoading ? (
-                  <Spinner aria-hidden className='size-3.5' />
-                ) : companiesError && inlineFeedback ? (
-                  <InputGroupButton
-                    size='icon-xs'
-                    aria-label='重新加载公司'
-                    className='text-destructive hover:text-destructive'
-                    disabled={disabled}
-                    onClick={() => {
-                      document.getElementById(id)?.focus()
-                      loadCompanies()
-                    }}
-                  >
-                    <RotateCcw className='size-3.5' aria-hidden />
-                  </InputGroupButton>
-                ) : null}
-              </AnimatedContent>
-            </InputGroupAddon>
+                <AnimatedContent
+                  animationKey={feedbackState}
+                  className='flex size-6 items-center justify-center'
+                >
+                  {showLoading ? (
+                    <Spinner aria-hidden className='size-3.5' />
+                  ) : companiesError && inlineFeedback ? (
+                    <InputGroupButton
+                      size='icon-xs'
+                      aria-label='重新加载公司'
+                      className='text-destructive hover:text-destructive'
+                      disabled={disabled}
+                      onClick={() => {
+                        document.getElementById(id)?.focus()
+                        loadCompanies()
+                      }}
+                    >
+                      <RotateCcw className='size-3.5' aria-hidden />
+                    </InputGroupButton>
+                  ) : null}
+                </AnimatedContent>
+              </InputGroupAddon>
+            )}
           </ComboboxInput>
         </div>
         <ComboboxContent
           anchor={anchor}
-          className='min-w-(--anchor-width)'
+          className='data-[chips=true]:min-w-[min(var(--available-width),max(280px,var(--anchor-width)))]'
           style={{
             animationDuration: `${reduce ? 0 : DURATION.base}s`,
             animationTimingFunction: `cubic-bezier(${EASE.out.join(',')})`,
@@ -300,43 +300,27 @@ export function CompanyPicker({
                 nextPage()
             }}
           >
-            {(company: TrackerCompanyOption) => (
+            {(company: CompanyChoice) => (
               <ComboboxItem key={company.id} value={company}>
-                {company.id ? (
-                  <span className='flex min-w-0 flex-col gap-0.5'>
-                    <span className='truncate'>{company.name}</span>
-                    {duplicates.has(company.name) && (
-                      <span className='flex gap-1 text-xs text-muted-foreground'>
-                        <span className='truncate'>
-                          {hints[company.id] ??
-                            (hints[company.id] === null
-                              ? '暂无职位'
-                              : '公司编号')}
-                        </span>
-                        <span className='shrink-0'>
-                          · {company.id.slice(0, 6)}
-                        </span>
-                      </span>
-                    )}
-                  </span>
-                ) : (
-                  <>
-                    <Plus aria-hidden className='shrink-0' />
-                    <span className='min-w-0 wrap-anywhere'>
-                      {sameName ? '新建同名公司' : '新建公司'}“{company.name}”
-                    </span>
-                  </>
-                )}
+                <CompanyLabel
+                  company={company}
+                  sameName={sameName}
+                  hints={hints}
+                  duplicates={duplicates}
+                />
               </ComboboxItem>
             )}
           </ComboboxList>
+          {brands.search}
         </ComboboxContent>
       </Combobox>
       <span
         id={`${id}-status`}
         role='status'
         className={
-          allowCreate ? 'text-xs text-muted-foreground empty:hidden' : 'sr-only'
+          allowCreate && !compact
+            ? 'text-xs text-muted-foreground empty:hidden'
+            : 'sr-only'
         }
       >
         {companiesLoading

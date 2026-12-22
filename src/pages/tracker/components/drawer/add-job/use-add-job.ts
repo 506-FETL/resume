@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react'
 import type { AddJobFormData } from './types'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import type { Drawer } from '@/components/ui/drawer'
@@ -16,66 +16,44 @@ import {
 import useTrackerStore, { getTrackerConflictAction } from '../../../store'
 import { getTrackerErrorMessage } from '../../../utils'
 import { readCompanyMembers } from '@/features/tracker/company-reads'
-import { INITIAL_FORM_DATA } from './types'
+import { useAddDraft } from './use-add-draft'
+import { fillJobProfile, salaryParts } from './job-profile'
 import { buildJobPayload, validateAddJobForm } from './utils'
 
-export function useAddJob(inline = false) {
+export function useAddJob(inline = false, embedded = false) {
   const scope = getTrackerAccountScope()
 
-  const {
-    addDrawerOpen,
-    closeAddDrawer,
-    prependJob,
-    referralSourceId,
-    addInitialStatus,
-  } = useTrackerStore(
-    useShallow((state) => ({
-      addDrawerOpen: state.addDrawerOpen,
-      closeAddDrawer: state.closeAddDrawer,
-      prependJob: state.prependJob,
-      referralSourceId: state.referralSourceId,
-      addInitialStatus: state.addInitialStatus,
-    })),
-  )
+  const { addDrawerOpen, closeAddDrawer, prependJob, quickAdd } =
+    useTrackerStore(
+      useShallow((state) => ({
+        addDrawerOpen: state.addDrawerOpen,
+        closeAddDrawer: state.closeAddDrawer,
+        prependJob: state.prependJob,
+        quickAdd: state.quickAdd,
+      })),
+    )
 
   const isMobile = useIsMobile()
-  const [formData, setFormData] = useState<AddJobFormData>(INITIAL_FORM_DATA)
+
+  const { formData, setFormData, addInitialStatus, clearDraft } =
+    useAddDraft(inline)
 
   const [submitting, setSubmitting] = useState(false)
   const [pendingTerminal, setPendingTerminal] = useState(false)
   const [duplicateId, setDuplicateId] = useState<string | null>(null)
   const [extracting, setExtracting] = useState(false)
+  const [extracted, setExtracted] = useState(false)
   const [extractError, setExtractError] = useState<string | null>(null)
   const extractRef = useRef<AbortController | null>(null)
   const fieldVersionsRef = useRef<Record<string, number>>({})
   const createButtonRef = useRef<HTMLButtonElement>(null)
 
-  // 延迟加载的表单会常驻，每次从列头进入都在首帧前重置，退出时保留原值。
-  useLayoutEffect(() => {
-    if (inline || !addDrawerOpen) return
-
-    const source =
-      referralSourceId &&
-      useTrackerStore.getState().jobs.find((job) => job.id === referralSourceId)
-
-    setExtractError(null)
-
-    setFormData({
-      ...INITIAL_FORM_DATA,
-      status: addInitialStatus,
-      ...(source && {
-        company: source.company,
-        companyConfirmed: true,
-        tracker_company_id: source.tracker_company_id,
-        referred_from_job_id: source.id,
-      }),
-    })
-  }, [inline, addDrawerOpen, referralSourceId, addInitialStatus])
-
   useEffect(() => {
     if (!inline && !addDrawerOpen) {
       extractRef.current?.abort()
       setExtracting(false)
+      setExtractError(null)
+      setExtracted(false)
     }
 
     return () => extractRef.current?.abort()
@@ -87,9 +65,18 @@ export function useAddJob(inline = false) {
     if (field === 'jd_text') {
       extractRef.current?.abort()
       setExtracting(false)
+      setExtractError(null)
+      setExtracted(false)
     }
 
-    setFormData((prev) => ({ ...prev, [field]: value }))
+    setFormData((prev) => ({
+      ...prev,
+      [field]: value,
+      ...(field === 'salary' && salaryParts(value)),
+      ...((field === 'salaryMin' || field === 'salaryMax') && {
+        salary: undefined,
+      }),
+    }))
   }
 
   const extract = async () => {
@@ -100,6 +87,7 @@ export function useAddJob(inline = false) {
 
     extractRef.current = controller
     setExtracting(true)
+    setExtracted(false)
     setExtractError(null)
 
     try {
@@ -111,37 +99,15 @@ export function useAddJob(inline = false) {
       if (controller.signal.aborted || !isTrackerAccountScopeCurrent(scope))
         return
 
-      setFormData((current) => {
-        const next = { ...current }
+      setFormData((current) =>
+        fillJobProfile(
+          current,
+          profile,
+          (key) => fieldVersionsRef.current[key] !== versions[key],
+        ),
+      )
 
-        for (const field of [
-          'company',
-          'position',
-          'location',
-          'source',
-        ] as const) {
-          if (
-            profile[field] &&
-            (field !== 'company' || !current.companyConfirmed) &&
-            fieldVersionsRef.current[field] === versions[field]
-          )
-            next[field] = profile[field]
-        }
-
-        const salary = profile.salary?.match(
-          /^(\d+(?:\.\d+)?)\s*[kK](?:\s*[-~～至]\s*(\d+(?:\.\d+)?)\s*[kK])?/,
-        )
-
-        if (salary && fieldVersionsRef.current.salaryMin === versions.salaryMin)
-          next.salaryMin = salary[1]
-        if (
-          salary?.[2] &&
-          fieldVersionsRef.current.salaryMax === versions.salaryMax
-        )
-          next.salaryMax = salary[2]
-
-        return next
-      })
+      setExtracted(true)
     } catch (error) {
       if (!controller.signal.aborted && isTrackerAccountScopeCurrent(scope))
         setExtractError(getTrackerErrorMessage(error))
@@ -154,14 +120,19 @@ export function useAddJob(inline = false) {
     }
   }
 
-  const handleResumeChange = (resumeId: string | null) => {
-    setFormData((prev) => ({ ...prev, resume_id: resumeId }))
+  const handleResumeChange = (resumeId: string | null, label?: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      resume_id: resumeId,
+      resumeLabel: label,
+    }))
   }
 
   const handleCompanyChange = (
     id: string | null,
     name: string,
     confirmed: boolean,
+    logo?: string | null,
   ) => {
     fieldVersionsRef.current.company =
       (fieldVersionsRef.current.company ?? 0) + 1
@@ -171,6 +142,11 @@ export function useAddJob(inline = false) {
       tracker_company_id: id,
       company: name,
       companyConfirmed: confirmed,
+      company_logo:
+        logo ??
+        (current.company === name && current.tracker_company_id === id
+          ? current.company_logo
+          : ''),
     }))
   }
 
@@ -189,15 +165,24 @@ export function useAddJob(inline = false) {
       )
 
       prependJob(newJob, scope)
-      closeAddDrawer()
-      toast.success('已添加职位')
+      clearDraft()
 
-      if (inline) setFormData(INITIAL_FORM_DATA)
+      const applied = formData.status === 'applied'
 
-      if (formData.status === 'applied') {
-        useTrackerStore.getState().openJobDrawer(newJob)
-        useTrackerStore.getState().requestSubmission(newJob.id)
+      const openJob = () => {
+        if (isTrackerAccountScopeCurrent(scope))
+          useTrackerStore.getState().openJobDrawer(newJob)
       }
+
+      if (applied || (embedded && !quickAdd)) openJob()
+      if (applied) useTrackerStore.getState().requestSubmission(newJob.id)
+
+      toast.success('已添加职位', {
+        action:
+          embedded && quickAdd && !applied
+            ? { label: '查看职位', onClick: openJob }
+            : undefined,
+      })
     } catch (error) {
       if (!isTrackerAccountScopeCurrent(scope)) return
 
@@ -213,10 +198,12 @@ export function useAddJob(inline = false) {
   }
 
   const handleSubmit = async () => {
+    if (submitting || extracting) return
+
     if (!validateAddJobForm(formData)) {
       const field = formData.position.trim() ? 'company' : 'position'
 
-      document.getElementById(field)?.focus()
+      document.getElementById(embedded ? `add-${field}` : field)?.focus()
 
       return
     }
@@ -272,7 +259,8 @@ export function useAddJob(inline = false) {
     // 手机端 Base UI 抽屉不在 Radix 确认框的浮层树里；取消确认不能关闭表单。
     if (
       !open &&
-      (pendingTerminal ||
+      (submitting ||
+        pendingTerminal ||
         duplicateId !== null ||
         (details?.reason === 'escape-key' &&
           details.event.target instanceof Element &&
@@ -290,6 +278,7 @@ export function useAddJob(inline = false) {
   return {
     addDrawerOpen,
     closeAddDrawer,
+    addInitialStatus,
     isMobile,
     formData,
     submitting,
@@ -298,6 +287,7 @@ export function useAddJob(inline = false) {
     duplicateId,
     setDuplicateId,
     extracting,
+    extracted,
     extractError,
     createButtonRef,
     handleChange,
@@ -306,7 +296,7 @@ export function useAddJob(inline = false) {
     handleCompanyChange,
     submitJob,
     handleSubmit,
-    handleCancel: closeAddDrawer,
+    handleCancel: clearDraft,
     handleOpenChange,
   }
 }

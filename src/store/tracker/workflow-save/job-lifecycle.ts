@@ -2,6 +2,7 @@ import type { PersistenceRuntime } from './runtime'
 import type { WorkflowDrafts } from './workflow-drafts'
 import type { JobFieldsPatch, WorkflowField, WorkflowSaveState } from './types'
 import type { JobApplication } from '@/features/tracker/types'
+import { updateCompanyLogo } from '@/lib/supabase/resume/tracker-companies'
 import { deleteCompany } from '@/lib/supabase/resume/company/mutations'
 import {
   getCompanies,
@@ -154,6 +155,34 @@ export function createJobLifecycle(
       details.set(id, task)
 
       return task
+    },
+    saveCompanyLogo: async (companyId: string, logo: string) => {
+      const scope = getTrackerAccountScope()
+
+      assertTrackerAccountScope(scope)
+
+      const saved = await updateCompanyLogo(companyId, logo)
+
+      assertTrackerAccountScope(scope)
+
+      for (const job of get().jobs) {
+        if (job.tracker_company_id !== companyId) continue
+
+        const at = saved.changes[job.id]
+
+        const patch = {
+          company_logo: saved.logo,
+          ...(at && { updated_at: at }),
+        }
+
+        const runtime = runtimes.get(job.id)
+
+        if (runtime) runtime.baseline = { ...runtime.baseline, ...patch }
+
+        core.merge(job.id, patch)
+      }
+
+      get().resetCompanyOptions()
     },
     deleteJob: (id: string) => {
       const runtime = runtimeFor(id)

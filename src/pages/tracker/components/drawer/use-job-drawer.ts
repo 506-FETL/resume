@@ -22,6 +22,7 @@ import {
   isTrackerAccountScopeCurrent,
   isTrackerAccountScopeError,
 } from '@/features/tracker/account-scope'
+import { getTrackerConflictAction } from '../../store/conflict'
 import useTrackerStore from '../../store'
 import {
   changeStatusInView,
@@ -32,7 +33,7 @@ import { getTrackerErrorMessage } from '../../utils'
 
 type ConfirmKind = 'reject' | 'delete' | 'jump-offer'
 
-export function useJobDrawer() {
+export function useJobDrawer(embedded?: 'board' | 'list') {
   const {
     selectedJob,
     drawerOpen,
@@ -57,7 +58,8 @@ export function useJobDrawer() {
   const [routeParams] = useSearchParams()
   const routeTab = routeParams.get('tab')
   const routeJobId = routeParams.get('jobId')
-  const [activeTab, setActiveTab] = useState<DrawerTab>('follow-up')
+  const defaultTab = embedded === 'board' ? 'interview' : 'follow-up'
+  const [activeTab, setActiveTab] = useState<DrawerTab>(defaultTab)
   const [isEditing, setIsEditing] = useState(false)
 
   const [viewingStage, setViewingStage] = useState<ApplicationStatus | null>(
@@ -97,15 +99,23 @@ export function useJobDrawer() {
 
     setActiveTab(
       selectedJob?.id === routeJobId &&
-        (routeTab === 'documents' || routeTab === 'interview')
+        (routeTab === 'documents' ||
+          routeTab === 'interview' ||
+          routeTab === 'description' ||
+          routeTab === 'follow-up')
         ? routeTab
-        : 'follow-up',
+        : defaultTab,
     )
 
     setIsEditing(false)
     setViewingStage(null)
     setConfirmOpen(false)
-  }, [selectedJob?.id, drawerOpen, routeJobId, routeTab])
+  }, [selectedJob?.id, drawerOpen, routeJobId, routeTab, defaultTab])
+
+  // 看板拖动和详情菜单都能更改阶段，按实际读回的状态结束历史查看。
+  useLayoutEffect(() => {
+    setViewingStage(null)
+  }, [selectedJob?.status])
 
   useEffect(() => {
     if (!drawerOpen) return
@@ -166,21 +176,9 @@ export function useJobDrawer() {
   const handleProgressChange = (newStatus: ApplicationStatus) => {
     if (!selectedJob) return
 
-    const scope = getTrackerAccountScope()
-    const { id, status } = selectedJob
-
-    changeStatusInView(id, newStatus, isMobile)
-      .then(() => {
-        const current = selectTrackerDrawerJob(useTrackerStore.getState())
-
-        if (
-          isTrackerAccountScopeCurrent(scope) &&
-          current?.id === id &&
-          current.status !== status
-        )
-          setViewingStage(null)
-      })
-      .catch(showStatusChangeError)
+    changeStatusInView(selectedJob.id, newStatus, isMobile).catch(
+      showStatusChangeError,
+    )
   }
 
   const openConfirmation = (kind: ConfirmKind) => {
@@ -239,14 +237,35 @@ export function useJobDrawer() {
     if (!selectedJob) return
 
     const next = !selectedJob.archived
+    const scope = getTrackerAccountScope()
 
-    try {
-      await saveJobFields(selectedJob.id, { archived: next })
-    } catch (error) {
-      if (isTrackerAccountScopeError(error)) return
+    const save = async (archived: boolean) => {
+      if (!isTrackerAccountScopeCurrent(scope)) return false
 
-      toast.error('操作失败', { description: getTrackerErrorMessage(error) })
+      try {
+        await saveJobFields(selectedJob.id, { archived })
+
+        return isTrackerAccountScopeCurrent(scope)
+      } catch (error) {
+        if (isTrackerAccountScopeCurrent(scope))
+          toast.error(archived ? '归档失败' : '取消归档失败', {
+            description: getTrackerErrorMessage(error),
+            action: getTrackerConflictAction(error),
+          })
+
+        return false
+      }
     }
+
+    if (await save(next))
+      toast.success(next ? '已归档职位' : '已取消归档', {
+        action: {
+          label: '撤销',
+          onClick: () => {
+            save(!next)
+          },
+        },
+      })
   }
 
   return {

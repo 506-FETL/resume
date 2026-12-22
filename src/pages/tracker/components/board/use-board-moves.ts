@@ -7,9 +7,11 @@ import type {
 import type { CrossListDropResult } from '@/components/ui/cross-list-drag'
 import {
   boardPlacement,
+  compareBoardJobs,
   projectBoardJob,
   type BoardPlacement,
 } from '@/features/tracker/board-order'
+import { toast } from 'sonner'
 import useTrackerStore from '../../store'
 import { showStatusChangeError } from '../../store/status-change'
 
@@ -59,7 +61,18 @@ export function useBoardMoves(
 
     const job = projectBoardJob(original, boardMoves)
 
-    const placement = boardPlacement(job, columns[newStatus], index)
+    const manual = useTrackerStore.getState().boardSort === 'manual'
+
+    if (!manual && job.status === newStatus) {
+      toast.info('切换到手动排序后，可以拖动调整列内顺序。')
+
+      return
+    }
+
+    // 自动排序仅控制展示，写入时仍使用真实看板顺序的相邻卡片。
+    const placement = manual
+      ? boardPlacement(job, columns[newStatus], index)
+      : boardPlacement(job, [...columns[newStatus]].sort(compareBoardJobs), 0)
 
     if (
       job.status !== newStatus &&

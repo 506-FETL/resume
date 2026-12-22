@@ -44,6 +44,7 @@ export function trackerProcessError(error: {
 export interface TrackerCompanyOption {
   id: string
   name: string
+  logo?: string | null
 }
 
 export async function listTrackerCompanies(
@@ -53,7 +54,7 @@ export async function listTrackerCompanies(
 ): Promise<TrackerCompanyOption[]> {
   const { data, error } = await supabase
     .from('tracker_companies')
-    .select('id,name')
+    .select('id,name,logo')
     .eq('user_id', owner)
     .order('name')
     .order('id')
@@ -96,4 +97,23 @@ export async function updateTrackerCompanyPolicy(
   if (error) throw trackerProcessError(error)
 
   return data
+}
+
+export async function updateCompanyLogo(id: string, logo: string) {
+  const { data, error } = await supabase.rpc('update_tracker_company_logo', {
+    p_company_id: id,
+    p_logo: logo,
+  })
+
+  if (error) throw trackerProcessError(error)
+
+  if (
+    data?.logo !== logo ||
+    !data.changes ||
+    typeof data.changes !== 'object'
+  ) {
+    throw new Error('未能确认公司标志，请刷新后重试')
+  }
+
+  return data as { logo: string; changes: Record<string, string> }
 }

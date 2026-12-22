@@ -360,7 +360,8 @@ test('已结束尚未读完就移到面试中，仍需确认恢复，取消不�
       reopens.push(request.url())
   })
 
-  await page.getByRole('button', { name: /展开已结束/ }).click()
+  await page.getByRole('button', { name: '定位阶段' }).click()
+  await page.getByRole('menuitem', { name: /^已结束/ }).click()
 
   await expect(page.locator('[data-stage-column=rejected]')).toBeInViewport({
     ratio: 0.98,

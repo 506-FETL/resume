@@ -2,7 +2,7 @@ import type {
   CompanyProcessPolicy,
   JobApplication,
 } from '@/features/tracker/types'
-import { Building2 } from 'lucide-react'
+import { ArrowUpRight, Building2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
@@ -43,7 +43,13 @@ import {
 import { openTrackerTarget } from '../../../store/open-target'
 import { COMPANY_POLICY_LABELS } from '@/store/tracker/companies'
 
-export function CompanyDetails({ job }: { job: JobApplication }) {
+export function CompanyDetails({
+  job,
+  asName,
+}: {
+  job: JobApplication
+  asName?: boolean
+}) {
   const [open, setOpen] = useState(false)
   const id = job.tracker_company_id
   const memberResult = useCompanyMembers(id, open)
@@ -84,10 +90,22 @@ export function CompanyDetails({ job }: { job: JobApplication }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant='ghost' size='sm' className='h-6 px-1 text-xs'>
-          <Building2 className='size-3.5' />
-          公司与关联岗位
-        </Button>
+        {asName ? (
+          <Button
+            variant='link'
+            size='sm'
+            className='h-7 max-w-full gap-1.5 px-0 text-[15px] font-semibold text-foreground'
+            aria-label={`查看${job.company}与关联岗位`}
+          >
+            <span className='truncate'>{job.company}</span>
+            <ArrowUpRight className='size-3.5 text-muted-foreground' />
+          </Button>
+        ) : (
+          <Button variant='ghost' size='sm' className='h-6 px-1 text-xs'>
+            <Building2 className='size-3.5' />
+            公司与关联岗位
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent
         className='flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-lg'
