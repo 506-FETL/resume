@@ -1,9 +1,9 @@
-import { isOfflineResumeStoreEmpty } from '@/lib/offline-resume-manager/database'
-import { normalizeResumeLibraryQuery } from '@/lib/resume-library-search'
-import { getCurrentUser } from '@/lib/supabase/user'
+import { isOfflineResumeStoreEmpty } from '@/modules/resume/adapters/indexeddb/storage/database'
+import { normalizeResumeLibraryQuery } from '@/modules/library/domain/search'
+import { getCurrentUser } from '@/modules/identity/adapters/supabase'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils'
-import { getFilterTotal, getLibraryPageNumber } from '../queries'
+import { getFilterTotal, getLibraryPageNumber } from '../listing/queries'
 import { readCachedLibraryItems } from './cache-model'
 import { createAuxiliaryActions } from './auxiliary'
 import {

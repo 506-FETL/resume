@@ -35,11 +35,11 @@ vi.mock('@/store/resume/form', () => ({
   ),
 }))
 
-vi.mock('@/lib/supabase/resume/history/queries', () => ({
+vi.mock('@/modules/resume/adapters/history/queries', () => ({
   createNextResumeVersion: io.create,
 }))
 
-vi.mock('@/lib/offline-resume-manager', () => ({
+vi.mock('@/modules/resume/adapters/indexeddb', () => ({
   isOfflineResumeId: (id: string) => id.startsWith('local-'),
 }))
 
@@ -52,7 +52,7 @@ vi.mock('@/store/resume-library', () => ({
   },
 }))
 
-vi.mock('@/components/jd-variant/hooks/use-lineage', () => ({
+vi.mock('@/flows/optimization/components/jd-variant/hooks/use-lineage', () => ({
   useVariantLineage: () => ({
     loading: false,
     error: null,
@@ -61,20 +61,28 @@ vi.mock('@/components/jd-variant/hooks/use-lineage', () => ({
   }),
 }))
 
-vi.mock('@/components/jd-variant/components/lineage-tree', () => ({
-  VariantLineagePath: () => <div>父版本</div>,
-}))
+vi.mock(
+  '@/flows/optimization/components/jd-variant/components/lineage-tree',
+  () => ({
+    VariantLineagePath: () => <div>父版本</div>,
+  }),
+)
 
-vi.mock('@/components/jd-variant/components/lineage-dialog', () => ({
-  VariantLineageTreeDialog: ({
-    open,
-    onOpen,
-  }: {
-    open: boolean
-    onOpen: (id: string) => void
-  }) =>
-    open ? <button onClick={() => onOpen('parent')}>打开源简历</button> : null,
-}))
+vi.mock(
+  '@/flows/optimization/components/jd-variant/components/lineage-dialog',
+  () => ({
+    VariantLineageTreeDialog: ({
+      open,
+      onOpen,
+    }: {
+      open: boolean
+      onOpen: (id: string) => void
+    }) =>
+      open ? (
+        <button onClick={() => onOpen('parent')}>打开源简历</button>
+      ) : null,
+  }),
+)
 
 const { form, current } = io
 const close = vi.fn()

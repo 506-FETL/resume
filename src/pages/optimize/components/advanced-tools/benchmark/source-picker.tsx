@@ -1,5 +1,5 @@
 import { FileText } from 'lucide-react'
-import type { WritingSample } from '../shared/resume'
+import type { WritingSample } from '../analysis-rules/resume'
 import {
   Select,
   SelectContent,

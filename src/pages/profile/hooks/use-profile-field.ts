@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { updateProfile } from '@/lib/supabase/user'
+import { updateProfile } from '@/modules/identity/adapters/supabase'
 import type { ProfileField } from '../types'
 
 export function useProfileField(field: ProfileField, value: string) {

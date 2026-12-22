@@ -1,276 +1,293 @@
-import type { ResumeShareRecord } from '@/lib/supabase/resume/share.types'
+import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
 import type { ShareDataSlice, ShareSlice } from '../types'
+import { addPending, mapShareLists, removePending } from './lists'
+import type { ShareRequests } from './requests'
+import { SHARE_PAGE_SIZE } from '@/modules/share/contracts/management'
+import type { SharePorts } from '../ports'
 import {
-  addPending,
-  mapShareLists,
+  deriveShareStatus,
+  findShareById,
   matchesManagementPage,
-  removePending,
-} from './lists'
-import { shareReadGeneration } from './requests'
-import { SHARE_PAGE_SIZE } from '@/lib/supabase/resume/share/management'
-import { invalidateVersionPages } from '@/features/resume-options/pages'
-import { deriveShareStatus, findShareById } from '@/features/share/utils'
+} from '@/modules/share/domain/status'
 
-function assertShareGeneration(generation: number) {
-  if (generation !== shareReadGeneration)
+function assertShareGeneration(requests: ShareRequests, generation: number) {
+  if (generation !== requests.generation)
     throw new Error('登录状态已变更，请重新加载')
 }
 
-export const createShareMutations: ShareSlice<
-  Pick<
-    ShareDataSlice,
-    | 'createRelease'
-    | 'setActive'
-    | 'updateSettings'
-    | 'publishRelease'
-    | 'archive'
-    | 'remove'
-  >
-> = (set, get) => {
-  function applyShareUpdate(
-    shareId: string,
-    update: (share: ResumeShareRecord) => ResumeShareRecord,
-  ) {
-    const state = get()
-    const previous = findShareById(state.pageShares, state.shares, shareId)
+export const createShareMutations =
+  (
+    {
+      invalidateVersionPages,
+      loadCreation,
+      loadOwnerActions,
+      loadPublication,
+    }: SharePorts,
+    requests: ShareRequests,
+  ): ShareSlice<
+    Pick<
+      ShareDataSlice,
+      | 'createRelease'
+      | 'setActive'
+      | 'updateSettings'
+      | 'publishRelease'
+      | 'archive'
+      | 'remove'
+    >
+  > =>
+  (set, get) => {
+    function applyShareUpdate(
+      shareId: string,
+      update: (share: ResumeShareRecord) => ResumeShareRecord,
+    ) {
+      const state = get()
+      const previous = findShareById(state.pageShares, state.shares, shareId)
 
-    if (!previous) {
-      state.invalidateManagement()
+      if (!previous) {
+        state.invalidateManagement()
 
-      return
+        return
+      }
+
+      const record = update(previous)
+      const now = Date.now()
+
+      set(
+        mapShareLists(state, now, (share) =>
+          share.id === shareId ? update(share) : share,
+        ),
+      )
+
+      const cards =
+        matchesManagementPage(state, previous, now) !==
+        matchesManagementPage(state, record, now)
+
+      const stats =
+        cards ||
+        matchesManagementPage(state, previous, now, 'all') !==
+          matchesManagementPage(state, record, now, 'all') ||
+        deriveShareStatus(previous, now) !== deriveShareStatus(record, now) ||
+        previous.expires_at !== record.expires_at ||
+        previous.view_count !== record.view_count
+
+      get().invalidateManagement({ cards, stats })
     }
 
-    const record = update(previous)
+    return {
+      createRelease: async (resumeId, release, options) => {
+        const generation = requests.generation
 
-    set(
-      mapShareLists(state, (share) =>
-        share.id === shareId ? update(share) : share,
-      ),
-    )
+        const { createResumeShareRelease } = await loadCreation()
 
-    const cards =
-      matchesManagementPage(state, previous) !==
-      matchesManagementPage(state, record)
+        assertShareGeneration(requests, generation)
 
-    const stats =
-      cards ||
-      matchesManagementPage(state, previous, 'all') !==
-        matchesManagementPage(state, record, 'all') ||
-      deriveShareStatus(previous) !== deriveShareStatus(record) ||
-      previous.expires_at !== record.expires_at ||
-      previous.view_count !== record.view_count
+        const record = await createResumeShareRelease(
+          resumeId,
+          release,
+          options,
+        )
 
-    get().invalidateManagement({ cards, stats })
-  }
+        assertShareGeneration(requests, generation)
 
-  return {
-    createRelease: async (resumeId, release, options) => {
-      const generation = shareReadGeneration
+        if (
+          options?.purpose === 'application' &&
+          (release === 'saved-current' || release.source.kind === 'current')
+        )
+          invalidateVersionPages(resumeId)
 
-      const { createResumeShareRelease } =
-        await import('@/lib/supabase/resume/share/mutations')
-
-      assertShareGeneration(generation)
-
-      const record = await createResumeShareRelease(resumeId, release, options)
-
-      assertShareGeneration(generation)
-
-      if (
-        options?.purpose === 'application' &&
-        (release === 'saved-current' || release.source.kind === 'current')
-      )
-        invalidateVersionPages(resumeId)
-
-      set((state) => ({
-        shares:
-          state.openForResumeId === resumeId
-            ? [record, ...state.shares]
-            : state.shares,
-        pageShares:
-          state.managementOpen &&
-          state.pageNumber === 1 &&
-          matchesManagementPage(state, record)
-            ? [record, ...state.pageShares].slice(0, SHARE_PAGE_SIZE)
-            : state.pageShares,
-      }))
-
-      get().invalidateManagement()
-    },
-    setActive: async (shareId, isActive) => {
-      if (get().pendingShareIds.includes(shareId))
-        throw new Error('操作正在进行中')
-
-      const generation = shareReadGeneration
-
-      set((state) => ({
-        pendingShareIds: addPending(state.pendingShareIds, shareId),
-      }))
-
-      try {
-        const { setResumeShareActive } =
-          await import('@/lib/supabase/resume/share/owner-actions')
-
-        assertShareGeneration(generation)
-
-        const saved = await setResumeShareActive(shareId, isActive)
-
-        assertShareGeneration(generation)
-        applyShareUpdate(shareId, (share) => ({ ...share, ...saved }))
-      } finally {
-        if (shareReadGeneration === generation)
-          set((state) => ({
-            pendingShareIds: removePending(state.pendingShareIds, shareId),
-          }))
-      }
-    },
-    updateSettings: async (shareId, settings) => {
-      if (get().pendingShareIds.includes(shareId))
-        throw new Error('操作正在进行中')
-
-      const generation = shareReadGeneration
-
-      set((state) => ({
-        pendingShareIds: addPending(state.pendingShareIds, shareId),
-      }))
-
-      try {
-        const { updateResumeShareSettings } =
-          await import('@/lib/supabase/resume/share/owner-actions')
-
-        assertShareGeneration(generation)
-        await updateResumeShareSettings(shareId, settings)
-
-        assertShareGeneration(generation)
-
-        applyShareUpdate(shareId, (share) => ({
-          ...share,
-          label: settings.label,
-          expires_at: settings.expiresAt,
-          has_password:
-            settings.password === undefined
-              ? share.has_password
-              : Boolean(settings.password),
-          allowComments: settings.allowComments,
-          showPhone: settings.showPhone ?? share.showPhone,
-          showEmail: settings.showEmail ?? share.showEmail,
+        set((state) => ({
+          shares:
+            state.openForResumeId === resumeId
+              ? [record, ...state.shares]
+              : state.shares,
+          pageShares:
+            state.managementOpen &&
+            state.pageNumber === 1 &&
+            matchesManagementPage(state, record, Date.now())
+              ? [record, ...state.pageShares].slice(0, SHARE_PAGE_SIZE)
+              : state.pageShares,
         }))
-      } finally {
-        if (shareReadGeneration === generation) {
-          set((state) => ({
-            pendingShareIds: removePending(state.pendingShareIds, shareId),
-          }))
+
+        get().invalidateManagement()
+      },
+      setActive: async (shareId, isActive) => {
+        if (get().pendingShareIds.includes(shareId))
+          throw new Error('操作正在进行中')
+
+        const generation = requests.generation
+
+        set((state) => ({
+          pendingShareIds: addPending(state.pendingShareIds, shareId),
+        }))
+
+        try {
+          const { setResumeShareActive } = await loadOwnerActions()
+
+          assertShareGeneration(requests, generation)
+
+          const saved = await setResumeShareActive(shareId, isActive)
+
+          assertShareGeneration(requests, generation)
+          applyShareUpdate(shareId, (share) => ({ ...share, ...saved }))
+        } finally {
+          if (requests.generation === generation)
+            set((state) => ({
+              pendingShareIds: removePending(state.pendingShareIds, shareId),
+            }))
         }
-      }
-    },
-    publishRelease: async (shareId, release) => {
-      if (get().pendingShareIds.includes(shareId))
-        throw new Error('操作正在进行中')
+      },
+      updateSettings: async (shareId, settings) => {
+        if (get().pendingShareIds.includes(shareId))
+          throw new Error('操作正在进行中')
 
-      const generation = shareReadGeneration
-
-      set((state) => ({
-        pendingShareIds: addPending(state.pendingShareIds, shareId),
-      }))
-
-      try {
-        const { publishResumeShareRelease } =
-          await import('@/lib/supabase/resume/share/release-publication')
-
-        assertShareGeneration(generation)
-
-        const record = await publishResumeShareRelease(shareId, release)
-
-        assertShareGeneration(generation)
-
-        applyShareUpdate(shareId, () => record)
-      } finally {
-        if (shareReadGeneration === generation)
-          set((state) => ({
-            pendingShareIds: removePending(state.pendingShareIds, shareId),
-          }))
-      }
-    },
-    archive: async (shareId) => {
-      if (get().pendingShareIds.includes(shareId))
-        throw new Error('操作正在进行中')
-
-      const generation = shareReadGeneration
-
-      set((state) => ({
-        pendingShareIds: addPending(state.pendingShareIds, shareId),
-      }))
-
-      try {
-        const { archiveResumeShare } =
-          await import('@/lib/supabase/resume/share/owner-actions')
-
-        assertShareGeneration(generation)
-        await archiveResumeShare(shareId)
-
-        const archivedAt = new Date().toISOString()
-
-        assertShareGeneration(generation)
+        const generation = requests.generation
 
         set((state) => ({
-          ...mapShareLists(state, (share) =>
-            share.id === shareId
-              ? { ...share, archivedAt, is_active: false }
-              : share,
-          ),
-          archiveDialogOpen:
-            state.archiveShareId === shareId ? false : state.archiveDialogOpen,
+          pendingShareIds: addPending(state.pendingShareIds, shareId),
         }))
 
-        get().invalidateManagement()
-      } finally {
-        if (shareReadGeneration === generation)
-          set((state) => ({
-            pendingShareIds: removePending(state.pendingShareIds, shareId),
+        try {
+          const { updateResumeShareSettings } = await loadOwnerActions()
+
+          assertShareGeneration(requests, generation)
+          await updateResumeShareSettings(shareId, settings)
+
+          assertShareGeneration(requests, generation)
+
+          applyShareUpdate(shareId, (share) => ({
+            ...share,
+            label: settings.label,
+            expires_at: settings.expiresAt,
+            has_password:
+              settings.password === undefined
+                ? share.has_password
+                : Boolean(settings.password),
+            allowComments: settings.allowComments,
+            showPhone: settings.showPhone ?? share.showPhone,
+            showEmail: settings.showEmail ?? share.showEmail,
           }))
-      }
-    },
-    remove: async (shareId) => {
-      if (get().pendingShareIds.includes(shareId))
-        throw new Error('操作正在进行中')
+        } finally {
+          if (requests.generation === generation) {
+            set((state) => ({
+              pendingShareIds: removePending(state.pendingShareIds, shareId),
+            }))
+          }
+        }
+      },
+      publishRelease: async (shareId, release) => {
+        if (get().pendingShareIds.includes(shareId))
+          throw new Error('操作正在进行中')
 
-      const generation = shareReadGeneration
-
-      set((state) => ({
-        pendingShareIds: addPending(state.pendingShareIds, shareId),
-      }))
-
-      try {
-        const { deleteResumeShare } =
-          await import('@/lib/supabase/resume/share/owner-actions')
-
-        assertShareGeneration(generation)
-        await deleteResumeShare(shareId)
-
-        assertShareGeneration(generation)
+        const generation = requests.generation
 
         set((state) => ({
-          shares: state.shares.filter((share) => share.id !== shareId),
-          pageShares: state.pageShares.filter((share) => share.id !== shareId),
-          settingsDialogOpen:
-            state.settingsShareId === shareId
-              ? false
-              : state.settingsDialogOpen,
-          archiveDialogOpen:
-            state.archiveShareId === shareId ? false : state.archiveDialogOpen,
-          deleteDialogOpen:
-            state.deleteShareId === shareId ? false : state.deleteDialogOpen,
-          versionDialogOpen:
-            state.versionShareId === shareId ? false : state.versionDialogOpen,
+          pendingShareIds: addPending(state.pendingShareIds, shareId),
         }))
 
-        get().invalidateManagement()
-      } finally {
-        if (shareReadGeneration === generation)
+        try {
+          const { publishResumeShareRelease } = await loadPublication()
+
+          assertShareGeneration(requests, generation)
+
+          const record = await publishResumeShareRelease(shareId, release)
+
+          assertShareGeneration(requests, generation)
+
+          applyShareUpdate(shareId, () => record)
+        } finally {
+          if (requests.generation === generation)
+            set((state) => ({
+              pendingShareIds: removePending(state.pendingShareIds, shareId),
+            }))
+        }
+      },
+      archive: async (shareId) => {
+        if (get().pendingShareIds.includes(shareId))
+          throw new Error('操作正在进行中')
+
+        const generation = requests.generation
+
+        set((state) => ({
+          pendingShareIds: addPending(state.pendingShareIds, shareId),
+        }))
+
+        try {
+          const { archiveResumeShare } = await loadOwnerActions()
+
+          assertShareGeneration(requests, generation)
+          await archiveResumeShare(shareId)
+
+          const now = Date.now()
+          const archivedAt = new Date(now).toISOString()
+
+          assertShareGeneration(requests, generation)
+
           set((state) => ({
-            pendingShareIds: removePending(state.pendingShareIds, shareId),
+            ...mapShareLists(state, now, (share) =>
+              share.id === shareId
+                ? { ...share, archivedAt, is_active: false }
+                : share,
+            ),
+            archiveDialogOpen:
+              state.archiveShareId === shareId
+                ? false
+                : state.archiveDialogOpen,
           }))
-      }
-    },
+
+          get().invalidateManagement()
+        } finally {
+          if (requests.generation === generation)
+            set((state) => ({
+              pendingShareIds: removePending(state.pendingShareIds, shareId),
+            }))
+        }
+      },
+      remove: async (shareId) => {
+        if (get().pendingShareIds.includes(shareId))
+          throw new Error('操作正在进行中')
+
+        const generation = requests.generation
+
+        set((state) => ({
+          pendingShareIds: addPending(state.pendingShareIds, shareId),
+        }))
+
+        try {
+          const { deleteResumeShare } = await loadOwnerActions()
+
+          assertShareGeneration(requests, generation)
+          await deleteResumeShare(shareId)
+
+          assertShareGeneration(requests, generation)
+
+          set((state) => ({
+            shares: state.shares.filter((share) => share.id !== shareId),
+            pageShares: state.pageShares.filter(
+              (share) => share.id !== shareId,
+            ),
+            settingsDialogOpen:
+              state.settingsShareId === shareId
+                ? false
+                : state.settingsDialogOpen,
+            archiveDialogOpen:
+              state.archiveShareId === shareId
+                ? false
+                : state.archiveDialogOpen,
+            deleteDialogOpen:
+              state.deleteShareId === shareId ? false : state.deleteDialogOpen,
+            versionDialogOpen:
+              state.versionShareId === shareId
+                ? false
+                : state.versionDialogOpen,
+          }))
+
+          get().invalidateManagement()
+        } finally {
+          if (requests.generation === generation)
+            set((state) => ({
+              pendingShareIds: removePending(state.pendingShareIds, shareId),
+            }))
+        }
+      },
+    }
   }
-}

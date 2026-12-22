@@ -9,15 +9,15 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
-import { ShareContentSkeleton } from '@/components/page-skeletons/share'
+import { ShareContentSkeleton } from '@/app/page-skeletons/share'
 import useMeasure from 'react-use-measure'
 import {
   SHARE_DIRECTORY_CLASS,
   SHARE_RESULTS_CLASS,
   SHARE_WORKSPACE_CLASS,
   SHARE_SPLIT_WIDTH,
-} from '@/features/share/const'
-import useShareStore from '@/store/share'
+} from '@/flows/share/const'
+import useShareStore from '@/flows/share/store'
 import { SHARE_LIST_ID } from '../../const'
 import { useLinkSelection } from '../../store'
 import SharePagination from '../pagination'

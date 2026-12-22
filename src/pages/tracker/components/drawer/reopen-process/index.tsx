@@ -1,6 +1,6 @@
 import { ListTree } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -21,10 +21,10 @@ import {
 } from '@/components/ui/select'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { DURATION } from '@/lib/motion'
-import { TrackerProcessError } from '@/lib/supabase/resume/tracker-companies'
+import { TrackerProcessError } from '@/modules/tracker/adapters/tracker-companies'
 import useTrackerStore from '../../../store'
 import { APPLICATION_STATUS_CONFIG } from '../../../const'
-import type { ReopenProcessInput } from '@/lib/tracker/types'
+import type { ReopenProcessInput } from '@/modules/tracker/contracts/jobs'
 import { getTrackerErrorMessage } from '../../../utils'
 import {
   getTrackerAccountScope,

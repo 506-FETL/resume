@@ -42,25 +42,27 @@ vi.mock('../../../hooks/templates/use-template-catalog-entry', () => ({
   useTemplateCatalogEntry: () => ({ item: data.item }),
 }))
 
-vi.mock('@/features/template-catalog/hooks/use-template-intersection', () => ({
+vi.mock('@/flows/template/catalog/hooks/use-template-intersection', () => ({
   useTemplateIntersection: () => ({ inRange: false }),
 }))
 
-vi.mock('@/features/template-catalog/hooks/use-template-preview', () => ({
+vi.mock('@/flows/template/catalog/hooks/use-template-preview', () => ({
   useTemplatePreview: () => ({ status: 'error', retry: data.retry }),
 }))
 
-vi.mock('@/features/resume-preview/use-resolved-resume-template', () => ({
+vi.mock('@/flows/template/preview/use-resolved-resume-template', () => ({
   useResolvedResumeTemplate: () => ({ retry: data.retry }),
 }))
 
-vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => true }))
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
+  useReducedMotion: () => true,
+}))
 
 vi.mock('sonner', () => ({
   toast: { success: data.success, error: data.error, info: data.info },
 }))
 
-vi.mock('@/components/resume/scaled-readonly-preview', () => ({
+vi.mock('@/flows/template/components/resume/scaled-readonly-preview', () => ({
   default: ({
     onDocumentStateChange: emit,
   }: {

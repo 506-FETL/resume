@@ -1,7 +1,7 @@
-import type { TemplateCardSummary } from '@/lib/resume-template/source/types'
+import type { TemplateCardSummary } from '@/modules/template/adapters/source/types'
 import type { CatalogState } from './catalog'
 import { create } from 'zustand'
-import { galleryCatalogSource } from '@/lib/resume-template/source/gallery'
+import { galleryCatalogSource } from '@/modules/template/adapters/source/catalog/gallery'
 import { createCatalogActions } from './catalog'
 
 export const useTemplateGalleryCatalog = create<

@@ -10,7 +10,7 @@ import type { CanvasTabKey } from '../../types'
 import { useShallow } from 'zustand/react/shallow'
 import { X } from 'lucide-react'
 import { motion } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {

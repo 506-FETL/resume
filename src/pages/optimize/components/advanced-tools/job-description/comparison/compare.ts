@@ -1,5 +1,8 @@
-import type { ResumeSchema } from '@/lib/schema'
-import { runJobDescriptionStructured, parseLlmJsonObject } from '@/lib/llm'
+import type { ResumeSchema } from '@/modules/resume/contracts/snapshot'
+import {
+  runJobDescriptionStructured,
+  parseLlmJsonObject,
+} from '@/flows/model/structured'
 import useJobDescriptionToolStore from '../store'
 import { normalizeJobDescriptionComparisonResult } from '../utils'
 import { comparisonSections } from './keywords'

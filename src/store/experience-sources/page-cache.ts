@@ -1,5 +1,5 @@
 import type { ExperienceStore, SourcePage } from './types'
-import type { ExperienceSource } from '@/lib/experience-sources/types'
+import type { ExperienceSource } from '@/modules/experience/contracts/types'
 
 export function renameSourcePages(
   state: ExperienceStore,

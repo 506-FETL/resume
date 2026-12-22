@@ -4,15 +4,18 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import { ProfileAvatar } from '..'
 import { MAX_AVATAR_SIZE } from '../../../const'
-import { changeAvatar } from '@/lib/supabase/user'
-import { createCroppedImageFile } from '@/lib/crop-image'
+import { changeAvatar } from '@/modules/identity/adapters/supabase'
+import { createCroppedImageFile } from '@/lib/media/crop-image'
 
-vi.mock('@/components/current-user-avatar', () => ({
+vi.mock('@/flows/identity/components/current-user-avatar', () => ({
   CurrentUserAvatar: () => null,
 }))
 
-vi.mock('@/lib/supabase/user', () => ({ changeAvatar: vi.fn() }))
-vi.mock('@/lib/crop-image', () => ({ createCroppedImageFile: vi.fn() }))
+vi.mock('@/modules/identity/adapters/supabase', () => ({
+  changeAvatar: vi.fn(),
+}))
+
+vi.mock('@/lib/media/crop-image', () => ({ createCroppedImageFile: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 const image = new File(['img'], 'portrait.png', { type: 'image/png' })

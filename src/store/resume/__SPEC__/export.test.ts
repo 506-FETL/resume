@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
-import { LEGACY_RESUME_CONFIG_STORAGE_KEY } from '../const'
+import { LEGACY_RESUME_CONFIG_STORAGE_KEY } from '@/store/resume/persistence-settings'
 import useResumeConfigStore, {
   registerResumeConfigPersistence,
 } from '../config'

@@ -4,8 +4,8 @@ import { useState } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { issue, report, resume } from '@/pages/optimize/__SPEC__/fixture'
-import { normalizeResumeFormData } from '@/lib/schema'
-import type { ResumeToolContext } from '@/features/optimization-tools/types'
+import { normalizeResumeFormData } from '@/modules/resume/contracts/snapshot'
+import type { ResumeToolContext } from '@/modules/optimization/ui/tools/types'
 import useAtsStore from '@/pages/optimize/store'
 import FormatterTool from '..'
 import { TextChanges } from '../text-changes'
@@ -24,15 +24,17 @@ vi.mock('@/store/user', async () => ({
   })),
 }))
 
-vi.mock('@/lib/offline-resume-manager', () => ({
+vi.mock('@/modules/resume/adapters/indexeddb', () => ({
   updateOfflineResume: api.offline,
 }))
 
-vi.mock('@/lib/automerge/document/sync', () => ({
+vi.mock('@/modules/resume/adapters/automerge/document/sync', () => ({
   syncAutomergeDocument: api.sync,
 }))
 
-vi.mock('@/lib/supabase/resume/ats', () => ({ updateAtsConfig: api.update }))
+vi.mock('@/modules/optimization/adapters/ats', () => ({
+  updateAtsConfig: api.update,
+}))
 
 const button = (name: string) => screen.getByRole('button', { name })
 const state = useAtsStore.getState

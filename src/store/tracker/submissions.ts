@@ -3,7 +3,7 @@ import {
   getJobSubmissionMaterial,
   getJobSubmissionState,
   listJobSubmissionRevisions,
-} from '@/lib/supabase/resume/submissions'
+} from '@/modules/tracker/adapters/submissions'
 import {
   createTrackerAccountGuard,
   getTrackerAccountScope,
@@ -14,8 +14,8 @@ import type {
   JobSubmissionMaterial,
   JobSubmissionState,
   SubmissionRevision,
-} from '@/lib/tracker/submission-types'
-import { getTrackerErrorMessage } from '@/lib/tracker/errors'
+} from '@/modules/tracker/contracts/submissions'
+import { getTrackerErrorMessage } from '@/modules/tracker/domain/process/errors'
 
 export interface SubmissionResource<T = JobSubmissionState> {
   data: T | null

@@ -1,15 +1,15 @@
 import type { StoreApi } from 'zustand'
 import type { AtsEvaluationResult } from '../types'
-import type { AtsResumeLabel } from '@/lib/supabase/resume/ats'
+import type { AtsResumeLabel } from '@/modules/optimization/adapters/ats'
 import type { AtsResumeOption, ResumeSource } from './picker-queries'
 import type { createAtsResumeOptions } from './resume-options'
 import { toast } from 'sonner'
-import { ensureAtsFindingsHaveSuggestions } from '@/lib/ats/result/persisted-findings'
+import { ensureAtsFindingsHaveSuggestions } from '@/modules/optimization/domain/ats/result/persisted-findings'
 import {
   getAtsReport,
   readLatestAtsSelection,
   updateFixChecklist,
-} from '@/lib/supabase/resume/ats'
+} from '@/modules/optimization/adapters/ats'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils/error'
 

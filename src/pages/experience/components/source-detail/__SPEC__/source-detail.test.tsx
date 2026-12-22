@@ -9,7 +9,7 @@ import {
 } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useExperienceSourcesStore as sources } from '@/store/experience-sources'
+import { useExperienceSourcesStore as sources } from '@/flows/experience/sources'
 import { useExperiencePageStore as page } from '../../../store'
 import SourceDetail from '..'
 import { CopySourceButton } from '../copy-source-button'
@@ -26,7 +26,7 @@ const api = vi.hoisted(() => ({
 
 vi.mock('sonner', () => ({ toast: api.toast }))
 
-vi.mock('@/store/experience-sources', async () => {
+vi.mock('@/flows/experience/sources', async () => {
   const { create } = await import('zustand')
 
   return {
@@ -34,22 +34,22 @@ vi.mock('@/store/experience-sources', async () => {
   }
 })
 
-vi.mock('@/lib/experience-sources/api', () => ({
+vi.mock('@/modules/experience/adapters/remote/api', () => ({
   readExperienceSourceText: api.text,
 }))
 
-vi.mock('@/features/experience-sources/original-preview/prepare', () => ({
+vi.mock('@/flows/experience/original-preview/prepare', () => ({
   prepareOriginalViewer: api.prepare,
   needsPagePreview: () => false,
 }))
 
-vi.mock('@/features/experience-sources/original-preview', () => ({
+vi.mock('@/flows/experience/original-preview', () => ({
   default: ({ version }: { version: { id: string } }) => (
     <div>原件{version.id}</div>
   ),
 }))
 
-vi.mock('@/features/experience-sources/source-reader', () => ({
+vi.mock('@/flows/experience/library/source-reader', () => ({
   ExperienceSourceReader: ({
     blockId,
     versionId,
@@ -64,13 +64,13 @@ vi.mock('@/features/experience-sources/source-reader', () => ({
   ),
 }))
 
-vi.mock('@/features/experience-sources/file-citation-view', () => ({
+vi.mock('@/flows/experience/library/file-citation-view', () => ({
   default: ({ page, sheet }: { page?: number; sheet?: string }) => (
     <div>引用{page ?? sheet}</div>
   ),
 }))
 
-vi.mock('@/features/experience-sources/deferred-upload-dialog', () => ({
+vi.mock('@/flows/experience/upload/deferred-dialog', () => ({
   DeferredExperienceUploadDialog: Object.assign(
     ({
       open,

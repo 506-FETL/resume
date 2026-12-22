@@ -1,6 +1,6 @@
 import type { RefObject } from 'react'
-import type { CollaborationIdentity, UIAction } from '@/lib/collaboration'
-import type { ORDERType } from '@/lib/schema'
+import type { CollaborationIdentity, UIAction } from '@/flows/collaboration'
+import type { ORDERType } from '@/modules/resume/contracts/snapshot'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useConfigBroadcast } from '@/pages/resume/editor/hooks/collaboration/use-config-broadcast'

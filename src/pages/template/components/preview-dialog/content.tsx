@@ -2,10 +2,10 @@ import type { RefObject, ComponentType, ComponentProps } from 'react'
 import type {
   TemplateCatalogItem,
   TemplateCardSummary,
-} from '@/lib/resume-template/source/types'
+} from '@/modules/template/adapters/source/types'
 import { FileText, ArrowLeft, ArrowRight } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -17,7 +17,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { DURATION } from '@/lib/motion'
-import { exampleKey } from '@/lib/resume-template/source/types'
+import { exampleKey } from '@/modules/template/adapters/source/types'
 import { useTemplateCreation } from '../../hooks/use-template-creation'
 import { useTemplatePageStore } from '../../store'
 import TemplateCreationForm from '../creation-form'

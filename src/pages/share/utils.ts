@@ -1,4 +1,4 @@
-import { SHARE_PURPOSE_LABELS } from '@/lib/share-purpose'
+import { SHARE_PURPOSE_LABELS } from '@/modules/share/domain/purpose'
 import type { Share } from './types'
 
 export function linkName(share: Share) {

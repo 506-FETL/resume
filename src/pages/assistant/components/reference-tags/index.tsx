@@ -1,4 +1,4 @@
-import type { AiUserReference } from '@/lib/ai/types'
+import type { AiUserReference } from '@/modules/assistant/contracts/types'
 import {
   Archive,
   BookOpen,
@@ -25,12 +25,18 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { ASSISTANT_COMMANDS, COMMAND_COLORS } from '@/lib/ai/commands'
-import { referenceKey, referenceLabel } from '@/lib/ai/references'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import {
+  ASSISTANT_COMMANDS,
+  COMMAND_COLORS,
+} from '@/modules/assistant/application/commands'
+import {
+  referenceKey,
+  referenceLabel,
+} from '@/modules/assistant/application/references'
 import { DURATION, EASE } from '@/lib/motion'
-import { useSourceMetadata } from '@/features/experience-sources/use-source-metadata'
-import { useExperienceSourcesStore } from '@/store/experience-sources'
+import { useSourceMetadata } from '@/flows/experience/library/use-source-metadata'
+import { useExperienceSourcesStore } from '@/flows/experience/sources'
 import { cn } from '@/lib/utils'
 import useAssistantStore from '../../store'
 

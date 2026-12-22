@@ -1,5 +1,5 @@
 import type { ResumePreviewData } from '../components/drawer/types'
-import type { TemplateResumeDataInput } from '@/components/resume/runtime/context/resume-data-context'
+import type { TemplateResumeDataInput } from '@/modules/template/ui/runtime/context/resume-data-context'
 import {
   DEFAULT_APPLICATION_INFO,
   DEFAULT_BASICS,
@@ -19,7 +19,7 @@ import {
   migrateVisibility,
   normalizeResumeType,
   resolveResumeTemplateBinding,
-} from '@/lib/schema'
+} from '@/modules/resume/contracts/snapshot'
 
 // 将 Supabase snake_case 字段转换为 camelCase
 export function mapSnakeToCamel(data: any): any {

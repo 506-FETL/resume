@@ -2,7 +2,7 @@
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { expect, vi, it } from 'vitest'
-import { normalizeResumeFormData } from '@/lib/schema'
+import { normalizeResumeFormData } from '@/modules/resume/contracts/snapshot'
 import AtsPreviewTool from '..'
 
 it('特殊符号按原文检索，回车和上一个按钮循环定位，输入法确认不会跳到下一项', () => {

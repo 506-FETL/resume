@@ -1,10 +1,10 @@
-import { getOfflineResumeSummariesByIds } from '@/lib/offline-resume-manager/queries'
+import { getOfflineResumeSummariesByIds } from '@/modules/resume/adapters/indexeddb/queries'
 import {
   getResumeLibraryParents,
   RESUME_LIBRARY_PAGE_SIZE,
-} from '@/lib/supabase/resume/list/library'
+} from '@/modules/library/adapters/supabase/library'
 import { getErrorMessage } from '@/utils'
-import type { ResumeItem } from '../item'
+import type { ResumeItem } from '../items/item'
 import type { LibraryGet, LibraryRuntime, LibrarySet } from './types'
 
 // 搜索结果本身有上限，来源索引也只需保留最近两页及当前 UI 实际依赖的记录。

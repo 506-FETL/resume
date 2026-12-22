@@ -4,19 +4,19 @@ import type {
   CatalogFacets,
   ResourceOptions,
   TemplateCatalogItem,
-} from '@/lib/resume-template/source/types'
+} from '@/modules/template/adapters/source/types'
 import type { ResourceState } from './index'
 import { cachedResourceBytes } from './resource-bytes'
-import { asTemplateError } from '@/lib/resume-template/errors'
+import { asTemplateError } from '@/modules/template/domain/errors'
 import {
   MAX_CACHE_BYTES,
   resourceBytes,
-} from '@/lib/resume-template/source/cache'
+} from '@/modules/template/adapters/source/resources/cache'
 import {
   CATALOG_PAGE_SIZE,
   CATALOG_TTL_MS,
   catalogQueryKey,
-} from '@/lib/resume-template/source/types'
+} from '@/modules/template/adapters/source/types'
 
 type CatalogIdentity = Pick<TemplateCatalogItem, 'templateId' | 'category'>
 

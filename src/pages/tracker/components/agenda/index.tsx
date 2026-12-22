@@ -1,15 +1,15 @@
-import type { JobApplication } from '@/lib/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import useMeasure from 'react-use-measure'
 import { Button } from '@/components/ui/button'
 import { AnimatedContent } from '@/components/motion/animated-content'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import {
   getDaysInStage,
   getDaysUntil,
   isJobPendingFollowUp,
-} from '@/lib/tracker/follow-up'
+} from '../../utils/current'
 import { cn } from '@/lib/utils'
 import { formatDate } from '@/utils/date'
 import useTrackerStore from '../../store'

@@ -2,9 +2,9 @@ import { expect, test } from 'vitest'
 import {
   canReadShareComments,
   redactShareContacts,
-} from '../../../supabase/functions/shared/resume-share-privacy'
+} from '../../../supabase/functions/shared/privacy/resume-share-privacy'
 import { buildCommentAnchorDocument } from '../../../supabase/functions/shared/resume-comment-core'
-import { createPrivateCommentView } from '../../../supabase/functions/resume-comments/private-view'
+import { createPrivateCommentView } from '../../../supabase/functions/resume-comments/access/private-view'
 
 const basics = {
   name: '林晓',

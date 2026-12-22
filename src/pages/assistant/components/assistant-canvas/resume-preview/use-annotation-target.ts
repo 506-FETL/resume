@@ -1,15 +1,15 @@
 import type { RefObject } from 'react'
-import type { CommentAnchorDocumentResult } from '@/features/resume-comments/anchors/types'
-import type { ResumeDocumentState } from '@/components/resume/pagination/types'
+import type { CommentAnchorDocumentResult } from '@/modules/review/contracts/anchors'
+import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { commentAnchorToRange } from '@/features/resume-comments/hooks/use-highlight-geometry'
-import { rangeToVisiblePageRects } from '@/features/resume-comments/anchors/geometry'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import { commentAnchorToRange } from '@/flows/review/threads/hooks/use-highlight-geometry'
+import { rangeToVisiblePageRects } from '@/modules/review/ui/anchors/geometry'
 import {
   COMMENT_MEASUREMENT_SOURCE_SELECTOR,
   COMMENT_HIDDEN_PAGE_SELECTOR,
-} from '@/features/resume-comments/const'
+} from '@/modules/review/ui/anchors/const'
 import { DURATION, EASE } from '@/lib/motion'
 import useAssistantStore from '../../../store'
 

@@ -1,5 +1,5 @@
-import type { UIAction } from '@/lib/collaboration'
-import type { ORDERType } from '@/lib/schema'
+import type { UIAction } from '@/flows/collaboration'
+import type { ORDERType } from '@/modules/resume/contracts/snapshot'
 import { useEffect, useRef } from 'react'
 import useResumeStore from '@/store/resume/form'
 

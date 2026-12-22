@@ -1,6 +1,6 @@
 import { expect, test } from '../../../support/playwright/test'
 import { next as Automerge } from '@automerge/automerge'
-import { createLegacyResumeEntryId } from '../../../../supabase/functions/shared/resume-comment-core/identity.ts'
+import { createLegacyResumeEntryId } from '../../../../supabase/functions/shared/resume-comment-core/anchors/identity.ts'
 import { decode, resumeId, serveCloudResume } from '../../fixtures/cloud'
 import {
   confirmChange,

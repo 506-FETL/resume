@@ -1,8 +1,8 @@
-import type { AtsRecordId } from '@/lib/schema/ats'
+import type { AtsRecordId } from '@/modules/optimization/contracts/ats'
 import type { LucideIcon } from 'lucide-react'
 import type { ElementType } from 'react'
 
-export * from '@/lib/schema/ats'
+export * from '@/modules/optimization/contracts/ats'
 
 export interface ResumeItem {
   id: string

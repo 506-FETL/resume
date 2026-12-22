@@ -1,4 +1,4 @@
-import type { ResumeCheckIssue } from '@/lib/resume-checks/types'
+import type { ResumeCheckIssue } from '@/modules/optimization/domain/checks/types'
 
 export const CHECK_KIND_LABELS: Record<ResumeCheckIssue['kind'], string> = {
   missing: '信息缺失',

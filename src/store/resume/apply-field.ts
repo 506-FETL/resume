@@ -1,4 +1,4 @@
-import type { FormDataMap } from './const'
+import type { FormDataMap } from '../../modules/resume/contracts/fields'
 import isEqual from 'lodash/isEqual'
 import useUserStore from '@/store/user'
 import useResumeStore from './form'

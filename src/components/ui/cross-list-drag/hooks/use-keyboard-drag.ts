@@ -6,7 +6,7 @@ import type {
 } from 'react'
 import { useCallback, useEffect } from 'react'
 import type { ContainerRegistration, DragSession, ActiveDrag } from '../types'
-import type { DropDestination } from '@/lib/motion-drag'
+import type { DropDestination } from '@/lib/motion-behaviors/motion-drag'
 import { isInteractiveTarget } from '../geometry'
 
 export function useKeyboardDrag({

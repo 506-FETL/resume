@@ -8,7 +8,7 @@ import {
 } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { cn } from '@/lib/utils'
 import { useProfileField } from '../../hooks/use-profile-field'
 import type { ProfileField } from '../../types'

@@ -35,14 +35,14 @@ async function inspect(filePath: string, source: string) {
 
 test('阻止共享层和其他页面直接引用页面私有模块，入口只能按需加载', async () => {
   const invalid = [
-    ['src/routes/editor/entry.ts', "import '@/pages/resume/editor'"],
+    ['src/routes/resume/editor/entry.ts', "import '@/pages/resume/editor'"],
     ['src/main.tsx', "export * from './pages/index'"],
     [
       'src/App.tsx',
       "const pages = import.meta.glob('/src/pages/**/*.tsx', { eager: true })",
     ],
     ['src/lib/example.ts', "import type { Job } from '@/pages/tracker/types'"],
-    ['src/features/resume/index.ts', "export * from '../../pages/share/store'"],
+    ['src/flows/resume/index.ts', "export * from '../../pages/share/store'"],
     ['src/store/demo.ts', "export { state } from '@/pages/index/store'"],
     [
       'src/components/demo/index.tsx',
@@ -77,10 +77,16 @@ test('同页内部、共享模块、路由装配和普通路径均可正常使�
       'src/pages/changelog/utils.ts',
       "const files = import.meta.glob('./content/*.mdx')",
     ],
-    ['src/lib/example.ts', "import type { Job } from '@/lib/tracker/types'"],
-    ['src/features/share/index.ts', "export * from '@/store/share'"],
-    ['src/components/example.ts', "import '@/components/page-skeletons/share'"],
-    ['src/routes/share.ts', "const load = () => import('@/pages/share')"],
+    [
+      'src/lib/example.ts',
+      "import type { Job } from '@/modules/tracker/contracts/jobs'",
+    ],
+    ['src/flows/share/index.ts', "export * from '@/store/share'"],
+    ['src/components/example.ts', "import '@/components/ui/button'"],
+    [
+      'src/routes/share/manage.ts',
+      "const load = () => import('@/pages/share')",
+    ],
     [
       'src/routes/updates.ts',
       "const files = import.meta.glob('/src/pages/changelog/content/*.mdx')",
@@ -134,7 +140,7 @@ test('公开首页和指南静态渲染不能引入应用状态或编辑器', ()
     assert.ok(files.has(entry))
 
     const leaks = [...reachable(graph, entry)].filter((name) =>
-      /^src\/(pages|store|routes|features|components|lib\/(?:automerge|ai|supabase))\//.test(
+      /^src\/(pages|store|routes|features|flows|app|modules|components|lib\/transport)\//.test(
         name,
       ),
     )
@@ -162,7 +168,10 @@ test('公开页与原有站点地图逐项匹配，增强入口可独立加载',
     assert.ok(!reachable(graph, 'src/guides/render.tsx').has(file), file)
 
     for (const dep of reachable(graph, file))
-      assert.match(dep, /^src\/(guides|lib\/resume-checks)\//)
+      assert.match(
+        dep,
+        /^src\/(guides|modules\/optimization\/domain\/checks)\//,
+      )
   }
 })
 
@@ -179,8 +188,8 @@ test('浏览器和服务端只有明确的跨运行环境入口', () => {
   )
 
   const node = new Set([
-    'src/lib/experience-sources/file-view/office-format.mjs',
-    'src/lib/supabase/dashboard-query.ts',
+    'src/modules/experience/contracts/office-format.mjs',
+    'src/modules/workspace/contracts/dashboard-query.ts',
   ])
 
   const privateImports: string[] = []
@@ -200,8 +209,8 @@ test('浏览器和服务端只有明确的跨运行环境入口', () => {
 
   assert.deepEqual(privateImports, [])
 
-  const validator = 'supabase/functions/shared/submission-file.ts'
-  const experience = 'supabase/functions/experience-sources/files.ts'
+  const validator = 'supabase/functions/shared/submission/submission-file.ts'
+  const experience = 'supabase/functions/experience-sources/storage/files.ts'
 
   assert.ok(
     edges.some(
@@ -220,28 +229,30 @@ test('浏览器和服务端只有明确的跨运行环境入口', () => {
 })
 
 test('岗位版规则供两端直接使用，解析响应不启动模型、编辑器或状态', () => {
-  const rule = 'src/lib/jd-variant/apply-changes.ts'
+  const rule = 'src/modules/optimization/domain/variant/apply-changes.ts'
 
   for (const from of [
-    'src/lib/supabase/resume/variant/mutations.ts',
-    'src/lib/offline-resume-manager/variants.ts',
+    'src/modules/optimization/adapters/variant/mutations.ts',
+    'src/modules/optimization/adapters/indexeddb/variants.ts',
   ])
     assert.ok(graph.get(from)?.has(rule), from)
 
   for (const source of files) {
-    if (!source.startsWith('src/lib/jd-variant/')) continue
+    if (!source.startsWith('src/modules/optimization/domain/variant/')) continue
 
     for (const file of reachable(graph, source))
       assert.doesNotMatch(
         file,
-        /^src\/(components|hooks|store|features|pages|lib\/(supabase|llm\/(call|structured)\.ts))\b/,
+        /^src\/(components|hooks|store|flows|pages|app|lib\/transport|modules\/(?:model\/(?!contracts\/(?:parse-json|partial-json)\.ts$)|[^/]+\/adapters))\b/,
       )
   }
 
   const bad = edges.filter(
     ({ from, to }) =>
       /^src\/(lib|store)\//.test(from) &&
-      /^src\/components\/(jd-variant|ai-rewrite)\//.test(to),
+      /^src\/flows\/optimization\/components\/(jd-variant|ai-rewrite)\//.test(
+        to,
+      ),
   )
 
   assert.deepEqual(bad, [])
@@ -249,25 +260,25 @@ test('岗位版规则供两端直接使用，解析响应不启动模型、编�
 
 test('跟进规则、文档写入和评论锚点独立于页面、React 与状态管理', () => {
   const pure = [...files].filter((file) =>
-    /^src\/lib\/(?:tracker\/|automerge\/document\/operations\/|resume-comments\/document\.ts|collaboration\/richtext\/extensions\/)/.test(
+    /^src\/modules\/(?:tracker\/domain\/|resume\/adapters\/automerge\/document\/operations\/|review\/domain\/anchors\/document\.ts|collaboration\/adapters\/richtext\/extensions\/)/.test(
       file,
     ),
   )
 
   for (const name of [
-    'tracker/workflow',
-    'automerge/document/operations/write-plan',
-    'resume-comments/document',
-    'collaboration/richtext/extensions/image-upload',
+    'tracker/domain/process/workflow',
+    'resume/adapters/automerge/document/operations/write-plan',
+    'review/domain/anchors/document',
+    'collaboration/adapters/richtext/extensions/image-upload',
   ])
-    assert.ok(pure.includes('src/lib/' + name + '.ts'), name)
+    assert.ok(pure.includes('src/modules/' + name + '.ts'), name)
 
   const modules = new Set(pure.flatMap((entry) => [...reachable(graph, entry)]))
 
   for (const file of modules)
     assert.doesNotMatch(
       file,
-      /^src\/(?:components|hooks|features|pages|routes|store)\//,
+      /^src\/(?:components|hooks|features|app|flows|pages|routes|store)\//,
     )
 
   assert.deepEqual(
@@ -284,12 +295,12 @@ test('跟进规则、文档写入和评论锚点独立于页面、React 与状�
     edges.filter(
       ({ from, to }) =>
         (from.startsWith('src/store/tracker/') &&
-          to.startsWith('src/features/tracker/')) ||
+          to.startsWith('src/flows/tracker/')) ||
         (from.startsWith('src/components/ui/sidebar/') &&
           to.startsWith('src/routes/')) ||
-        (from.startsWith('src/lib/experience-sources/') &&
-          to.startsWith('src/features/experience-sources/')) ||
-        (from.startsWith('src/lib/collaboration/richtext/') &&
+        (from.startsWith('src/modules/experience/adapters/') &&
+          to.startsWith('src/flows/experience/library')) ||
+        (from.startsWith('src/modules/collaboration/adapters/richtext') &&
           to.startsWith('src/components/tiptap-')),
     ),
     [],
@@ -319,16 +330,22 @@ test('工作台分包映射中的源文件都存在，每个文件只有一个�
 test('会话与工具模块不会隐式加载助手的注册入口', () => {
   for (const file of files) {
     if (
-      !file.startsWith('src/lib/ai/agent/') ||
-      file === 'src/lib/ai/agent/index.ts'
+      !file.startsWith('src/modules/assistant/application/agent/') &&
+      !file.startsWith('src/store/assistant/')
     )
       continue
 
-    assert.ok(!reachable(graph, file).has('src/lib/ai/tools/index.ts'), file)
+    for (const registration of [
+      'src/flows/assistant/tools/register.ts',
+      'src/flows/assistant/tools/commands/index.ts',
+    ])
+      assert.ok(!reachable(graph, file).has(registration), file)
   }
 
   assert.ok(
-    graph.get('src/lib/ai/agent/index.ts')?.has('src/lib/ai/tools/index.ts'),
+    graph
+      .get('src/flows/assistant/tools/register.ts')
+      ?.has('src/flows/assistant/tools/commands/index.ts'),
   )
 })
 

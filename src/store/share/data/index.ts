@@ -1,3 +1,5 @@
 export { createShareDataSlice } from './create-slice'
 
-export { clearShareReadRequests } from './requests'
+export { createShareRequests } from './requests'
+
+export { createShareManagement } from './management'

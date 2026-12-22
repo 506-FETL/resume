@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import type { Page } from '@playwright/test'
 import { next as Automerge } from '@automerge/automerge'
-import type { AutomergeResumeDocument } from '@/lib/automerge/document/schema'
+import type { AutomergeResumeDocument } from '@/modules/resume/adapters/automerge/document/schema'
 import { ownerId } from '../../support/playwright/auth'
 
 export const resumeId = '00000000-0000-4000-8000-000000000002'

@@ -1,5 +1,5 @@
 import type { User } from '@supabase/supabase-js'
-import { ProfileFolder } from '@/features/profile/profile-layout'
+import { ProfileFolder } from '@/modules/identity/ui/profile/profile-layout'
 import { ReadonlyField } from '../readonly-field'
 import { NameRow } from './name-row'
 

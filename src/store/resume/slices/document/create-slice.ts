@@ -1,16 +1,19 @@
-import type { AutomergeResumeDocument, DocumentManager } from '@/lib/automerge'
-import { loadDocumentManager } from '@/lib/automerge/document/load-manager'
-import { readAutomergeSnapshot } from '@/lib/automerge/document/read-snapshot'
-import { CollaborationDocumentLoadError } from '@/lib/automerge/shared/types'
-import { isOfflineResumeId } from '@/lib/offline-resume-manager'
-import { ResumeNotFoundError } from '@/lib/resume-id'
-import { takeCreatedResumeInitialization } from '@/lib/resume-template/create/initialization-handoff'
+import type {
+  AutomergeResumeDocument,
+  DocumentManager,
+} from '@/modules/resume/adapters/automerge'
+import { loadDocumentManager } from '@/modules/resume/adapters/automerge/document/load-manager'
+import { readAutomergeSnapshot } from '@/modules/resume/adapters/automerge/document/read-snapshot'
+import { CollaborationDocumentLoadError } from '@/modules/resume/adapters/automerge/shared/types'
+import { isOfflineResumeId } from '@/modules/resume/adapters/indexeddb'
+import { ResumeNotFoundError } from '@/modules/resume/domain/identity'
+import { takeCreatedResumeInitialization } from '@/modules/creation/application/initialization-handoff'
 import {
   applyResumeEntryIdPatches,
   collectMissingResumeEntryIdPatches,
   hasCompleteResumeEntryIds,
-} from '@/lib/schema/resume/entry-id'
-import { getCurrentUser } from '@/lib/supabase/user'
+} from '@/modules/resume/contracts/schema/entry-id'
+import { getCurrentUser } from '@/modules/identity/adapters/supabase'
 import useUserStore from '@/store/user'
 import { toast } from 'sonner'
 import type { StoreApi } from 'zustand'
@@ -21,7 +24,7 @@ import {
   mapSnapshotToState,
   mapSourceToPersistedSnapshot,
   mergeSnapshotAppearance,
-} from '../../helpers'
+} from '@/modules/resume/domain/snapshot'
 import {
   getCloudAppearanceSource,
   scheduleOnlinePersist,

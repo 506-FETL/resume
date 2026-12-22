@@ -11,21 +11,23 @@ const api = vi.hoisted(() => ({
   sync: vi.fn(),
 }))
 
-vi.mock('@/lib/supabase/resume/config', () => ({
+vi.mock('@/modules/resume/adapters/supabase/config', () => ({
   subscribeToResumeConfigUpdates: api.subscribe,
 }))
 
-vi.mock('@/lib/supabase/user', () => ({ getCurrentUser: api.user }))
+vi.mock('@/modules/identity/adapters/supabase', () => ({
+  getCurrentUser: api.user,
+}))
 
-vi.mock('@/lib/supabase/resume/form', () => ({
+vi.mock('@/modules/resume/adapters/supabase/form', () => ({
   getAllResumesFromUser: api.cloud,
 }))
 
-vi.mock('@/lib/offline-resume-manager/queries', () => ({
+vi.mock('@/modules/resume/adapters/indexeddb/queries', () => ({
   getAllOfflineResumes: api.local,
 }))
 
-vi.mock('@/lib/resume-sync-service', () => ({
+vi.mock('@/modules/resume/adapters/offline-transfer', () => ({
   syncOfflineResumesToCloud: api.sync,
 }))
 

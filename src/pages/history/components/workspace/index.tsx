@@ -19,7 +19,7 @@ import {
 import {
   HistoryDetailSkeleton,
   HistoryWorkspaceSkeleton,
-} from '@/components/page-skeletons/history'
+} from '@/app/page-skeletons/history'
 import useHistoryStore from '../../store'
 import { useHistoryDetailPanelState } from '../detail-panel/use-detail-panel-state'
 import HistoryTimeline from '../timeline'

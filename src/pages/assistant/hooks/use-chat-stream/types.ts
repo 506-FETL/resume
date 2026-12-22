@@ -1,5 +1,9 @@
-import type { AiMessage, AiMessagePart, AiUserReference } from '@/lib/ai/types'
-import type { ExperienceSourceRelation } from '@/lib/experience-sources/types'
+import type {
+  AiMessage,
+  AiMessagePart,
+  AiUserReference,
+} from '@/modules/assistant/contracts/types'
+import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
 
 export interface AssistantSendTurn {
   trimmed: string

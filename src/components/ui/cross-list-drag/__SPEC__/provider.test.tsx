@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import {
   CrossListDragProvider,
   useCrossListContainer,
@@ -9,7 +9,7 @@ import {
 } from '..'
 import type { CrossListDropResult } from '..'
 
-vi.mock('@/hooks/use-reduced-motion', () => ({
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: vi.fn(() => true),
 }))
 

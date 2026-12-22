@@ -1,22 +1,26 @@
 import { makeLocalMessage } from '../response/messages'
 import { prepareSendHistory } from '../prepare/prepare-history'
 import { streamAssistantResponse } from '../response/stream-response'
-import type { AiMessage, AiMessagePart, AiUserReference } from '@/lib/ai/types'
+import type {
+  AiMessage,
+  AiMessagePart,
+  AiUserReference,
+} from '@/modules/assistant/contracts/types'
 import { toast } from 'sonner'
-import { createUserParts } from '@/lib/ai/references'
-import type { AssistantSubmission } from '@/store/assistant/composer-slice'
+import { createUserParts } from '@/modules/assistant/application/references'
+import type { AssistantSubmission } from '@/store/assistant/slices/composer-slice'
 import { freezeSourceScope } from '../../../store/source-scope'
-import { type AssistantRun } from '@/store/assistant/assistant-run'
+import { type AssistantRun } from '@/flows/assistant/tools/assistant-run'
 import {
   getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
   updateConversationDraft,
-} from '@/store/assistant/composer-sessions'
+} from '@/flows/assistant/sessions'
 import {
   createConversation,
   deleteConversation,
   insertMessage,
-} from '@/lib/supabase/ai'
+} from '@/modules/assistant/adapters/supabase'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils'
 import { DEFAULT_CONVERSATION_TITLE } from '../../../const'
@@ -67,7 +71,7 @@ export async function executeSend(
 
   // 正文分包与会话准备并行，失败仍由回复区的重试入口处理。
   TextPart.preload().catch(() => undefined)
-  import('@/lib/ai/agent').catch(() => undefined)
+  import('@/flows/assistant/tools/register').catch(() => undefined)
 
   // 1. 同步占用运行锁；重跑保留原消息，普通发送立即上屏。
   let frozenSources = freezeSourceScope(submission?.sources ?? [], references)

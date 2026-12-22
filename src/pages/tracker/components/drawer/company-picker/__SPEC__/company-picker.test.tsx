@@ -24,7 +24,7 @@ vi.mock('../../../../store', () => ({
   default: (read: (value: typeof fixtures) => unknown) => read(fixtures),
 }))
 
-vi.mock('@/hooks/use-reduced-motion', () => ({
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => true,
 }))
 

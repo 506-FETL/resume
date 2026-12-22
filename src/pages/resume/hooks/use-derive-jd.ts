@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import {
   getOfflineResumeProjection,
   isOfflineResumeId,
-} from '@/lib/offline-resume-manager/queries'
+} from '@/modules/resume/adapters/indexeddb/queries'
 import {
   getTrackerAccountScope,
   subscribeTrackerAccountScope,
@@ -46,11 +46,12 @@ export function useDeriveJd(resumeId: string | null) {
                 : null,
           }),
         )
-      : import('@/lib/supabase/resume/get-by-id').then(({ getResumeById }) =>
-          getResumeById<{ linked_jd_text: string | null }>(
-            resumeId,
-            'linked_jd_text',
-          ),
+      : import('@/modules/resume/adapters/supabase/get-by-id').then(
+          ({ getResumeById }) =>
+            getResumeById<{ linked_jd_text: string | null }>(
+              resumeId,
+              'linked_jd_text',
+            ),
         )
 
     request

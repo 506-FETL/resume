@@ -1,5 +1,5 @@
 import { Monitor, Smartphone } from 'lucide-react'
-import { LoginRow } from '@/features/profile/profile-layout'
+import { LoginRow } from '@/modules/identity/ui/profile/profile-layout'
 import { formatRelativeTime } from '@/utils/date'
 import { getDeviceInfo } from '../../utils'
 

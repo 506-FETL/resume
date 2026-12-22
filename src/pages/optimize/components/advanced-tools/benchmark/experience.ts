@@ -1,10 +1,13 @@
-import type { ResumeSchema } from '@/lib/schema'
-import type { WritingSample } from '../shared/resume'
-import { VARIANT_FIELD_MAPPINGS } from '@/lib/schema'
-import { resumeHtmlToText } from '@/lib/resume-import/text'
-import { jobTerms, keywordPattern } from '@/lib/resume-checks/job-terms'
+import type { ResumeSchema } from '@/modules/resume/contracts/snapshot'
+import type { WritingSample } from '../analysis-rules/resume'
+import { VARIANT_FIELD_MAPPINGS } from '@/modules/resume/contracts/snapshot'
+import { resumeHtmlToText } from '@/modules/import/adapters/text'
+import {
+  jobTerms,
+  keywordPattern,
+} from '@/modules/optimization/domain/checks/job-terms'
 import get from 'lodash/get'
-import { normalizeMultilineText } from '../shared/text'
+import { normalizeMultilineText } from '../analysis-rules/text'
 import { writingSamples } from './utils'
 
 export function experienceFields(resume: ResumeSchema) {

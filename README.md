@@ -23,7 +23,7 @@
 
 ## 简历模板：选好排版，再写自己的经历
 
-在模板库里按风格和布局挑一套排版，再打开完整示例，看看一段经历放在纸上是什么样子。同一套模板可以分别预览应届生和前端开发的示例。选好后，进入编辑器，把示例文字换成自己的经历。加写第二段工作经历时，标题、日期和间距会沿用模板的排法。
+在模板库里按风格和布局挑一套排版，再打开完整示例，看看一段经历放在简历上是什么样子。同一套模板可以分别预览应届生和前端开发的示例。选好后，进入编辑器，把示例文字换成自己的经历。加写第二段工作经历时，标题、日期和间距会沿用模板的排法。
 
 想知道双栏简历复制到纯文本后，先读到联系方式还是教育经历？[十套模板的 PDF 实测](./docs/resume-pdf-comparison.md)用同一份中文简历比较了两种读取方式，也记录了长邮箱和空白尾页的情况。
 
@@ -72,7 +72,7 @@
 
 已发布的定义、示例和素材都有固定版本。改设计时要发布新版本，最后更新目录里的推荐版本。已有简历继续使用创建时绑定的版本，模板下架后也会保留它引用的资源。目前还没有手动升级模板的入口。
 
-模板相关代码分为[模板协议](./src/lib/resume-template/declarative/)、[内容映射](./src/lib/resume-template/content/)、[通用解释器](./src/components/resume/runtime/declarative-renderer.tsx)和[远端数据源](./src/lib/resume-template/source/)。如何维护版本、做发布前校验，以及验收协作、评论、分享和导出，见[模板维护手册](./docs/resume-template-maintenance.md)。
+模板相关代码分为[模板协议](./src/modules/template/domain/declarative/)、[内容映射](./src/modules/template/application/content/)、[通用解释器](./src/modules/template/ui/runtime/declarative-renderer/index.tsx)和[远端数据源](./src/modules/template/adapters/source/)。如何维护版本、做发布前校验，以及验收协作、评论、分享和导出，见[模板维护手册](./docs/resume-template-maintenance.md)。
 
 ## 岗位定制与历史版本
 

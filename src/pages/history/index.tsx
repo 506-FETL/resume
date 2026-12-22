@@ -1,7 +1,7 @@
-import { JobContextBar } from '@/components/job-context/bar'
+import { JobContextBar } from '@/flows/tracker/components/job-context/bar'
 import { History as HistoryIcon, RefreshCcw } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { Link } from 'react-router-dom'
 import { useEffect } from 'react'
 import { PageLayout } from '@/components/layout/page-layout'
@@ -18,7 +18,7 @@ import {
 import {
   HistoryHeaderSkeleton,
   HistoryWorkspaceSkeleton,
-} from '@/components/page-skeletons/history'
+} from '@/app/page-skeletons/history'
 import { DURATION, EASE } from '@/lib/motion'
 import HistoryHeader from './components/header'
 import { createDeferredComponent } from '@/components/deferred-content'

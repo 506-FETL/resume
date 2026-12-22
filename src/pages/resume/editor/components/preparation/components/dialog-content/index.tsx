@@ -1,7 +1,7 @@
 import { Briefcase } from 'lucide-react'
-import type { ResumeProfile } from '@/lib/resume-preparation/types'
-import type { ORDERType } from '@/lib/schema'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import type { ResumeProfile } from '@/modules/optimization/domain/preparation/types'
+import type { ORDERType } from '@/modules/resume/contracts/snapshot'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { toast } from 'sonner'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import {
@@ -28,11 +28,14 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { DURATION } from '@/lib/motion'
-import { PROFILE_GUIDES, SECTION_LABELS } from '@/lib/resume-preparation/const'
-import { collectSectionEvidence } from '@/lib/resume-preparation/evidence'
-import { usePreparationRecord } from '@/lib/resume-preparation/hooks'
-import { updatePreparation } from '@/lib/resume-preparation/storage'
-import { textToResumeHtml } from '@/lib/resume-import/text'
+import {
+  PROFILE_GUIDES,
+  SECTION_LABELS,
+} from '@/modules/optimization/domain/preparation/const'
+import { collectSectionEvidence } from '@/modules/optimization/adapters/preparation/evidence'
+import { usePreparationRecord } from '@/flows/optimization/preparation/hooks'
+import { updatePreparation } from '@/modules/optimization/adapters/preparation/storage'
+import { textToResumeHtml } from '@/modules/import/adapters/text'
 import useResumeStore from '@/store/resume/form'
 import useUserStore from '@/store/user'
 import { useResumeReviewStore } from '@/pages/resume/editor/review-store'

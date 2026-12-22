@@ -1,3 +1,3 @@
-export { default, cancelActiveAssistantRun } from '@/store/assistant'
+export { default, cancelActiveAssistantRun } from '@/flows/assistant/sessions'
 
-export type { AssistantStore, TokenUsage } from '@/store/assistant'
+export type { AssistantStore, TokenUsage } from '@/flows/assistant/sessions'

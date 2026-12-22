@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, test } from 'vitest'
-import { buildResumeSnapshot } from '@/lib/supabase/resume/history/build-snapshot'
+import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 import { diffSnapshots, totalChangedFields } from '../compare'
 import { compareWords } from '../components/compare-dialog/compare-words'
 

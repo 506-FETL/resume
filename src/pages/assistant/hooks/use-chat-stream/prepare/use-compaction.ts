@@ -2,19 +2,19 @@ import type { useQueueDrain } from '../queue/use-queue-drain'
 import { loadRunSources } from './load-run-sources'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
-import { recordAssistantRunCompaction } from '@/store/assistant/assistant-run'
-import { resolveActiveResumeId } from '@/lib/ai/active-resume'
+import { recordAssistantRunCompaction } from '@/flows/assistant/tools/assistant-run'
+import { resolveActiveResumeId } from '@/flows/assistant/active-resume'
 import { resolveSubmissionScope } from '../../../store/source-scope'
 import {
   assistantRunner as runner,
   executeAssistantRun,
-} from '@/store/assistant/assistant-run'
+} from '@/flows/assistant/tools/assistant-run'
 import {
   getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
-} from '@/store/assistant/composer-sessions'
-import { prepareConversationContext } from '@/lib/ai/agent/context/conversation-context'
-import { QuotaExceededError } from '@/lib/llm/call'
+} from '@/flows/assistant/sessions'
+import { prepareConversationContext } from '@/flows/assistant/conversation'
+import { QuotaExceededError } from '@/modules/model/adapters/call'
 import { refetchAiQuota } from '@/store/ai-quota'
 import { openUpgradeDialog } from '@/store/upgrade-dialog'
 import useUserStore from '@/store/user'

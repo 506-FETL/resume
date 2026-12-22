@@ -5,7 +5,7 @@ import { dashboardDayStarts, localDateKey } from '@/pages/index/utils'
 
 const rpc = vi.hoisted(() => vi.fn())
 
-vi.mock('@/lib/supabase/client', () => ({ default: { rpc } }))
+vi.mock('@/lib/transport/supabase/client', () => ({ default: { rpc } }))
 
 afterEach(() => {
   rpc.mockReset()
@@ -176,7 +176,8 @@ test('迟到写回仅更新同账号的变动项，合并同轮事件，离页�
   const { loadDashboardInsights, disconnectDashboardInsights } =
     await import('../resources')
 
-  const { notifyWorkspaceChanges } = await import('@/lib/workspace-changes')
+  const { notifyWorkspaceChanges } =
+    await import('@/modules/workspace/adapters/changes')
 
   rpc.mockResolvedValue({ data: { trend: [], versions: [] } })
   loadDashboardInsights('A')

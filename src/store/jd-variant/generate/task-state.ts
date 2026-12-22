@@ -1,4 +1,7 @@
-import type { PersistedResumeSnapshot, VariantMetadata } from '@/lib/schema'
+import type {
+  PersistedResumeSnapshot,
+  VariantMetadata,
+} from '@/modules/resume/contracts/snapshot'
 import type { StoreApi } from 'zustand'
 import type { JdVariantStore, VariantTask } from '../types'
 import { makeIdleTask } from '../types'

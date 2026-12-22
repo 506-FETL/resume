@@ -1,34 +1,34 @@
 import { AnimatePresence } from 'motion/react'
-import { usePreloadedComponent } from '@/hooks/use-preloaded-component'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { usePreloadedComponent } from '@/hooks/loading/use-preloaded-component'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useLocation, useRoutes } from 'react-router-dom'
 import routes from '~react-pages'
-import { authSession } from '@/components/auth-session/load'
-import { AuthRequired } from '@/components/auth-required'
+import { authSession } from '@/flows/identity/components/auth-session/load'
+import { AuthRequired } from '@/flows/identity/components/auth-required'
 import { PresencePage } from '@/components/motion/presence-item'
 import { MotionProvider } from '@/components/motion/motion-provider'
-import { dashboardShell } from '@/components/layout/workspace/load-dashboard-shell'
-import { DashboardOpening } from '@/components/layout/workspace/dashboard-opening'
-import { RouteSkeleton } from '@/components/route-skeleton'
+import { dashboardShell } from '@/app/layout/workspace/load-dashboard-shell'
+import { DashboardOpening } from '@/app/layout/workspace/dashboard-opening'
+import { RouteSkeleton } from '@/app/route-skeleton'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
 import { DURATION, EASE } from '@/lib/motion'
-import { hasAuthCallback } from '@/lib/auth/recovery-callback'
-import { ACCOUNT_PAGES } from '@/routes/account-pages'
+import { hasAuthCallback } from '@/modules/identity/adapters/opening-callback'
+import { ACCOUNT_PAGES } from '@/routes/account/pages'
 import { describeRoute, paths } from '@/routes/policy'
 import { selectWorkspaceVisit } from '@/routes/visit'
 import useUpgradeDialogStore from '@/store/upgrade-dialog'
 import useUserStore from '@/store/user'
 
 const JobContextGate = lazy(() =>
-  import('@/components/job-context').then((module) => ({
+  import('@/flows/tracker/components/job-context').then((module) => ({
     default: module.JobContextGate,
   })),
 )
 
 const UpgradeDialog = lazy(() =>
-  import('@/components/quota/upgrade-dialog').then((module) => ({
+  import('@/flows/model/components/quota/upgrade-dialog').then((module) => ({
     default: module.UpgradeDialog,
   })),
 )

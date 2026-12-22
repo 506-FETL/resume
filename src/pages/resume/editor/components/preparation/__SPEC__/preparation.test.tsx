@@ -25,11 +25,11 @@ const model = vi.hoisted(() => ({
   updateForm: vi.fn(),
 }))
 
-vi.mock('@/lib/resume-preparation/hooks', () => ({
+vi.mock('@/flows/optimization/preparation/hooks', () => ({
   usePreparationRecord: () => model,
 }))
 
-vi.mock('@/lib/resume-preparation/storage', () => ({
+vi.mock('@/modules/optimization/adapters/preparation/storage', () => ({
   updatePreparation: model.save,
 }))
 
@@ -42,7 +42,10 @@ vi.mock('@/store/resume/form', () => ({
 
 vi.mock('@/store/user', () => ({ default: { getState: () => model } }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
-vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => true }))
+
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
+  useReducedMotion: () => true,
+}))
 
 beforeEach(() => {
   vi.resetAllMocks()

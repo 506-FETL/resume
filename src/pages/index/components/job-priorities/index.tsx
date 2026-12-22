@@ -14,9 +14,9 @@ import {
   CollapsibleTrigger,
   CollapsibleContent,
 } from '@/components/ui/collapsible'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { DashboardPriorityContentSkeleton } from '@/components/page-skeletons/dashboard'
-import { jobContextUrl } from '@/lib/job-context-url'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import { DashboardPriorityContentSkeleton } from '@/app/page-skeletons/dashboard'
+import { jobContextUrl } from '@/routes/tracker/job-context-url'
 import { buildJobPriorities } from '../../job-priorities'
 
 export default function JobPriorities({

@@ -2,7 +2,7 @@ import type {
   AutomergeResumeDocument,
   DocumentInitializationSource,
   DocumentManager,
-} from '@/lib/automerge'
+} from '@/modules/resume/adapters/automerge'
 import type { DocHandle } from '@automerge/automerge-repo'
 import type { EditorMode, ResumeLoadResult } from '../../helpers/sync-service'
 

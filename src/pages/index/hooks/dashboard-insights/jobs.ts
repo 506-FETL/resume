@@ -1,5 +1,6 @@
-import type { ApplicationStatus } from '@/lib/tracker/types'
-import { TRACKER_FOLLOW_UP_STALE_DAYS } from '@/lib/tracker/follow-up'
+import { workspaceJobs } from '@/modules/workspace/adapters/insights'
+import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
+import { TRACKER_FOLLOW_UP_STALE_DAYS } from '@/modules/tracker/domain/process/follow-up'
 import { dashboardDayStarts, localDateKey } from '../../utils'
 
 interface PriorityJob {
@@ -64,12 +65,10 @@ export function jobParameters(owner: string, now: Date, monday: Date) {
 }
 
 export async function loadDashboardJobs(owner: string) {
-  const { default: supabase } = await import('@/lib/supabase/client')
   const now = new Date()
   const days = dashboardDayStarts(now)
 
-  const { data, error } = await supabase.rpc(
-    'get_workspace_job_summary',
+  const { data, error } = await workspaceJobs(
     jobParameters(owner, now, days[0]),
   )
 

@@ -19,7 +19,7 @@ vi.mock('../../../store', () => ({
   default: (read: (s: typeof state) => unknown) => read(state),
 }))
 
-vi.mock('@/hooks/use-reduced-motion', () => ({
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => true,
 }))
 

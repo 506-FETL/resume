@@ -1,0 +1,45 @@
+﻿到期批次,引用类型,来源,依赖,来源责任,目标责任,消除旧依赖的方式,验收组
+B1,static,src/lib/job-context.ts,src/store/tracker/account-scope.ts,tracker,tracker,注入账户代次守卫，异步前后复核,T
+B1,type,src/lib/ai/tools/tracker.ts,src/store/tracker/workflow-save/index.ts,assistant,tracker,JobFieldsPatch 归跟进命令契约,T+A
+B2,static,src/lib/automerge/document/sync.ts,src/store/resume/const.ts,resume,resume,改用简历字段契约，常量与默认值只定义一次,D
+B2,static,src/lib/supabase/resume/form.ts,src/store/resume/const.ts,resume,resume,改用简历字段契约，常量与默认值只定义一次,D
+B2,static,src/lib/supabase/resume/share/mutations.ts,src/store/resume/helpers/index.ts,share,resume,使用纯快照转换，移除对状态聚合入口的依赖,D+S
+B2,static,src/lib/supabase/resume/share/release-source.ts,src/store/resume/helpers/index.ts,share,resume,使用纯快照转换，移除对状态聚合入口的依赖,D+S
+B2,static,src/lib/supabase/resume/submissions.ts,src/store/resume/helpers/index.ts,tracker,resume,使用纯快照转换，移除对状态聚合入口的依赖,D+S
+B2,type,src/lib/collaboration/richtext/rich-fields.ts,src/store/resume/const.ts,collaboration,resume,改用简历字段契约，常量与默认值只定义一次,D
+B2,type,src/lib/resume-access.ts,src/store/resume/index.ts,library,resume,引用字段键类型，移除 typeof import(store),D
+B3,static,src/lib/supabase/resume/share/release-source.ts,src/features/resume-comments/api/client.ts,share,review,跨域发布流程注入工作文档同步与冲突结果，评论客户端留在审阅适配器,S+R
+B3,static,src/store/share/data/lists.ts,src/features/share/utils.ts,share,share,状态与筛选移入分享域，日期文案与 URL 留在界面,S
+B3,static,src/store/share/data/management.ts,src/features/resume-options/pages.ts,share,library,改用库选项清理能力，账户订阅只装配一次,S+L
+B3,static,src/store/share/data/mutations.ts,src/features/resume-options/pages.ts,share,library,改用库选项清理能力，账户订阅只装配一次,S+L
+B3,static,src/store/share/data/mutations.ts,src/features/share/utils.ts,share,share,状态与筛选移入分享域，日期文案与 URL 留在界面,S
+B3,static,src/store/share/ui.ts,src/features/resume-options/pages.ts,share,library,改用库选项清理能力，账户订阅只装配一次,S+L
+B3,type,src/lib/ai/types.ts,src/features/resume-comments/anchors/types.ts,assistant,review,抽出不含 DOM 的锚点字段协议，分别映射模板与助手模型,R
+B3,type,src/lib/resume-template/content/types.ts,src/features/resume-comments/anchors/types.ts,template,review,抽出不含 DOM 的锚点字段协议，分别映射模板与助手模型,R
+B3,type,src/store/share/types.ts,src/features/share/utils.ts,share,share,状态与筛选移入分享域，日期文案与 URL 留在界面,S
+B4,static,src/lib/supabase/workspace-start.ts,src/store/user.ts,workspace,identity,装配首开传输时传入会话身份与失效函数,W+I
+B5,static,src/lib/collaboration/richtext/store.ts,src/store/resume/form.ts,collaboration,resume,注入当前文档会话的读写、刷新及释放能力，禁止持有跨文档旧实例,C+D
+B5,static,src/lib/collaboration/session/store/guest-actions.ts,src/store/resume/form.ts,collaboration,resume,注入当前文档会话的读写、刷新及释放能力，禁止持有跨文档旧实例,C+D
+B5,static,src/lib/collaboration/session/store/host-connection.ts,src/store/resume/form.ts,collaboration,resume,注入当前文档会话的读写、刷新及释放能力，禁止持有跨文档旧实例,C+D
+B5,static,src/lib/collaboration/session/store/lifecycle.ts,src/store/resume/form.ts,collaboration,resume,注入当前文档会话的读写、刷新及释放能力，禁止持有跨文档旧实例,C+D
+B5,static,src/lib/collaboration/session/store/stop-action.ts,src/store/resume/form.ts,collaboration,resume,注入当前文档会话的读写、刷新及释放能力，禁止持有跨文档旧实例,C+D
+B5,static,src/lib/resume-template/create/initialization-handoff.ts,src/store/user.ts,creation,identity,创建用例显式传代次，账户变更由宿主清空交接缓存,P+I
+B6,static,src/lib/ai/active-resume.ts,src/store/assistant/state.ts,assistant,assistant,按会话 ID 注入目标读取和绑定，禁止回退到其他会话,A
+B6,static,src/lib/ai/agent/evidence/evidence-tools.ts,src/store/user.ts,assistant,identity,工具运行上下文传入已验证账户及代次，写入前复核,A+I
+B6,static,src/lib/ai/agent/reading/experience-file-input.ts,src/store/experience-sources/index.ts,assistant,experience,注入材料版本读取与代次订阅，取消及结束时释放,E+A
+B6,static,src/lib/ai/tools/crud/create-resume.ts,src/store/resume/index.ts,assistant,resume,注入会话所指简历的查询或确认后写入能力,A+D
+B6,static,src/lib/ai/tools/crud/create-resume.ts,src/store/user.ts,assistant,identity,工具运行上下文传入已验证账户及代次，写入前复核,A+I
+B6,static,src/lib/ai/tools/crud/job-actions.ts,src/store/tracker/account-scope.ts,assistant,tracker,注入账户代次守卫，异步前后复核,T+A
+B6,static,src/lib/ai/tools/crud/job-actions.ts,src/store/tracker/index.ts,assistant,tracker,调用跟进查询或已确认的写命令，不读取整个看板,T+A
+B6,static,src/lib/ai/tools/crud/resume-actions.ts,src/store/resume/index.ts,assistant,resume,注入会话所指简历的查询或确认后写入能力,A+D
+B6,static,src/lib/ai/tools/crud/resume-actions.ts,src/store/user.ts,assistant,identity,工具运行上下文传入已验证账户及代次，写入前复核,A+I
+B6,static,src/lib/ai/tools/crud/resume-context.ts,src/store/resume/index.ts,assistant,resume,注入会话所指简历的查询或确认后写入能力,A+D
+B6,static,src/lib/ai/tools/crud/resume-context.ts,src/store/user.ts,assistant,identity,工具运行上下文传入已验证账户及代次，写入前复核,A+I
+B6,static,src/lib/ai/tools/resume.ts,src/store/resume/index.ts,assistant,resume,注入会话所指简历的查询或确认后写入能力,A+D
+B6,static,src/lib/ai/tools/resume.ts,src/store/user.ts,assistant,identity,工具运行上下文传入已验证账户及代次，写入前复核,A+I
+B6,static,src/lib/ai/tools/tracker.ts,src/store/tracker/account-scope.ts,assistant,tracker,注入账户代次守卫，异步前后复核,T+A
+B6,static,src/lib/ai/tools/tracker.ts,src/store/tracker/index.ts,assistant,tracker,调用跟进查询或已确认的写命令，不读取整个看板,T+A
+B6,static,src/lib/experience-sources/read-content.ts,src/store/experience-sources/index.ts,experience,experience,注入材料版本读取与代次订阅，取消及结束时释放,E+A
+B6,static,src/lib/experience-sources/upload.ts,src/store/experience-sources/index.ts,experience,experience,注入材料版本读取与代次订阅，取消及结束时释放,E+A
+B6,static,src/lib/llm/call.ts,src/store/ai-quota.ts,model,model,调用前捕获身份，回执交配额接收器，流结束后核账,Q
+B6,static,src/lib/resume-preparation/hooks.ts,src/store/user.ts,optimization,identity,准备度钩子在流程层绑定账户，规则只收输入值,O+I

@@ -9,7 +9,7 @@ import type {
 } from '../types'
 import type { ReactNode } from 'react'
 import { useRef, useState, useEffect, useCallback, useMemo } from 'react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useMotionValue, useMotionTemplate, motion } from 'motion/react'
 import { useDragDestination } from '../hooks/use-drag-destination'
 import { useDragPreview } from '../hooks/use-drag-preview'

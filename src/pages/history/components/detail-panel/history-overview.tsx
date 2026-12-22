@@ -1,4 +1,4 @@
-import type { ResumeHistoryVersionListItem } from '@/lib/supabase/resume/history'
+import type { ResumeHistoryVersionListItem } from '@/modules/resume/adapters/history'
 import { Briefcase, Send, Bookmark } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'

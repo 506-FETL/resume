@@ -1,5 +1,5 @@
 import { FocusButton } from '../../../focus-button'
-import type { JobApplication } from '@/lib/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import {
   Archive,
   ArrowRight,
@@ -9,7 +9,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useIsPresent } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { memo, type Ref } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { PresenceTableRow } from '@/components/motion/presence-item'

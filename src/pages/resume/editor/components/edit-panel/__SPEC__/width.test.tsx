@@ -14,7 +14,9 @@ vi.mock('../../check-workspace/mode-toggle', () => ({
   CheckModeToggle: () => null,
 }))
 
-vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => true }))
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
+  useReducedMotion: () => true,
+}))
 
 const key = 'gresume:editor:edit-panel-ratio'
 

@@ -1,5 +1,4 @@
-import type { AutomergeResumeDocument } from '@/lib/automerge'
-import { getOfflineResumeById } from '@/lib/offline-resume-manager'
+import { getOfflineResumeById } from '@/modules/resume/adapters/indexeddb'
 import dayjs from 'dayjs'
 import type { StoreApi } from 'zustand'
 import type { ResumeState } from '../../form'
@@ -7,7 +6,7 @@ import {
   hasPersistedAppearance,
   mapSnapshotToState,
   mapSourceToPersistedSnapshot,
-} from '../../helpers'
+} from '@/modules/resume/domain/snapshot'
 import type { ResumeLoadResult } from '../../helpers/sync-service'
 import { preloadTemplate } from './template'
 
@@ -26,9 +25,7 @@ export async function loadOfflineDocument(
 
   const data = offlineResume.data || {}
 
-  const snapshot = mapSourceToPersistedSnapshot(
-    data as Partial<AutomergeResumeDocument>,
-  )
+  const snapshot = mapSourceToPersistedSnapshot(data)
 
   preloadTemplate(snapshot.templateBinding)
 

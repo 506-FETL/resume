@@ -1,8 +1,8 @@
-import type { ResumeHistoryVersionListItem } from '@/lib/supabase/resume/history/types'
+import type { ResumeHistoryVersionListItem } from '@/modules/resume/contracts/history'
 import {
   HISTORY_PAGE_SIZE,
   listHistoryVersionPage,
-} from '@/lib/supabase/resume/history/queries/timeline'
+} from '@/modules/resume/adapters/history/queries/timeline'
 import {
   DEFAULT_VERSION_FILTER,
   type VersionFilterCriteria,

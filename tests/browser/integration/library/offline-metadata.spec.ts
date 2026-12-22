@@ -1,5 +1,5 @@
 import { expect, test } from '../../../support/playwright/test'
-import type { OfflineResumeRecord } from '@/lib/offline-resume-manager/database'
+import type { OfflineResumeRecord } from '@/modules/resume/adapters/indexeddb/storage/database'
 import { setupNetwork } from '../../../support/playwright/network'
 
 test('本地名称、版本与存在性走索引，仅缺少日期的旧记录读正文', async ({
@@ -10,15 +10,15 @@ test('本地名称、版本与存在性走索引，仅缺少日期的旧记录�
   await page.goto('/tests/browser/fixtures/options/options.html')
 
   const result = await page.evaluate(async () => {
-    const dir = '/src/lib/offline-resume-manager/'
+    const dir = '/src/modules/resume/adapters/indexeddb'
 
     const { getDB } = (await import(
-      dir + 'database.ts'
-    )) as typeof import('@/lib/offline-resume-manager/database')
+      dir + '/storage/database.ts'
+    )) as typeof import('@/modules/resume/adapters/indexeddb/storage/database')
 
     const queries = (await import(
-      dir + 'queries.ts'
-    )) as typeof import('@/lib/offline-resume-manager/queries')
+      dir + '/queries.ts'
+    )) as typeof import('@/modules/resume/adapters/indexeddb/queries')
 
     const db = await getDB()
     const tx = db.transaction('resumes', 'readwrite')
@@ -117,8 +117,8 @@ test('本地库同批搜索顺序扫描名称和描述各一次，写入失效�
     const src = '/src/'
 
     const { getDB } = (await import(
-      src + 'lib/offline-resume-manager/database.ts'
-    )) as typeof import('@/lib/offline-resume-manager/database')
+      src + 'modules/resume/adapters/indexeddb/storage/database.ts'
+    )) as typeof import('@/modules/resume/adapters/indexeddb/storage/database')
 
     const { createLibraryRuntime, getQueryCache, readLocalIndex, clearCache } =
       (await import(

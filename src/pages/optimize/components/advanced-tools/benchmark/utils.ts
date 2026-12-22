@@ -1,6 +1,6 @@
-import type { ResumeSchema } from '@/lib/schema'
-import { getResumeSections } from '../shared/resume'
-import { keywordPattern } from '../shared/matches'
+import type { ResumeSchema } from '@/modules/resume/contracts/snapshot'
+import { getResumeSections } from '../analysis-rules/resume'
+import { keywordPattern } from '../analysis-rules/matches'
 import { guides } from './const'
 
 export function suggestGuide(resume: ResumeSchema) {

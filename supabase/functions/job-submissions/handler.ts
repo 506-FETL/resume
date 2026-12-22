@@ -1,13 +1,13 @@
-import { corsPreflightResponse, isOriginAllowed } from '../shared/cors.ts'
-import { createRequestContext } from '../shared/request-context.ts'
+import { corsPreflightResponse, isOriginAllowed } from '../shared/http/cors.ts'
+import { createRequestContext } from '../shared/http/request-context.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 import {
   authenticateSupabaseUser,
   SupabaseAuthenticationError,
-} from '../shared/supabase-auth.ts'
+} from '../shared/auth/supabase-auth.ts'
 import { UUID, BUCKET } from './constants.ts'
 import { readSubmissionMaterial } from './read.ts'
-import { validateSubmissionFile } from '../shared/submission-file.ts'
+import { validateSubmissionFile } from '../shared/submission/submission-file.ts'
 
 export async function handleSubmissionRequest(request: Request) {
   if (request.method === 'OPTIONS')

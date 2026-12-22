@@ -1,4 +1,4 @@
-import { keywordPattern } from '../../shared/matches'
+import { keywordPattern } from '../../analysis-rules/matches'
 
 export function HighlightedLine({
   text,

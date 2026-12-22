@@ -1,5 +1,5 @@
 import type { TemplatePageState } from './types'
-import { publishedPreview } from '@/features/template-catalog/utils'
+import { publishedPreview } from '@/flows/template/catalog/utils'
 import { create } from 'zustand'
 
 export const useTemplatePageStore = create<TemplatePageState>((set) => ({

@@ -8,8 +8,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { useIsMobile } from '@/hooks/use-mobile'
-import { isOfflineResumeId } from '@/lib/offline-resume-manager'
+import { useIsMobile } from '@/hooks/viewport/use-mobile'
+import { isOfflineResumeId } from '@/modules/resume/adapters/indexeddb'
 import { cn } from '@/lib/utils'
 import useCurrentResumeStore from '@/store/resume/current'
 import useResumeStore from '@/store/resume/form'

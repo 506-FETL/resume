@@ -45,7 +45,7 @@ vi.mock('@/store/resume/form', () => ({
   ),
 }))
 
-vi.mock('@/lib/collaboration', () => ({
+vi.mock('@/flows/collaboration', () => ({
   useCollaborationStore: Object.assign(
     (select: (s: typeof ui) => unknown) => select(ui),
     { getState: () => ui },
@@ -61,11 +61,11 @@ vi.mock('@/store/resume/export', () => ({
     select({ ...ui, setHandlePrint: ui.setPrint }),
 }))
 
-vi.mock('@/components/resume/pagination/use-resume-print', () => ({
+vi.mock('@/modules/template/ui/pagination/use-resume-print', () => ({
   useResumePrint: () => ui.print,
 }))
 
-vi.mock('@/lib/supabase/resume/share', () => ({
+vi.mock('@/flows/share/publication/source', () => ({
   buildResumeShareSnapshotSource: (body: object, name: string) => ({
     body,
     name,
@@ -76,8 +76,11 @@ vi.mock('@/components/ui/sidebar', () => ({
   useSidebar: () => ({ open: true, setOpen: ui.nav }),
 }))
 
-vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => ui.mobile }))
-vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => true }))
+vi.mock('@/hooks/viewport/use-mobile', () => ({ useIsMobile: () => ui.mobile }))
+
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
+  useReducedMotion: () => true,
+}))
 
 vi.mock('../../../hooks/document/use-resume-display-name', () => ({
   useResumeDisplayName: () => '展示名',

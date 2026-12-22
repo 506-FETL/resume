@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ContentSkeleton } from '@/components/loading-skeleton'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
-import type { JobDetailField } from '@/lib/supabase/resume/company/queries'
+import type { JobDetailField } from '@/modules/tracker/contracts/reads'
 import useTrackerStore from '../../../store'
-import type { JobApplication } from '@/lib/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { getTrackerErrorMessage } from '../../../utils'
 
 export default function JobDetailContent<K extends JobDetailField>({

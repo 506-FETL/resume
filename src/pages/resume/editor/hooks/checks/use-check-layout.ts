@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
-import type { ResumeDocumentState } from '@/components/resume/pagination/types'
+import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
 import { useEffect } from 'react'
-import { checkResumeLayout } from '@/lib/resume-checks/layout'
+import { checkResumeLayout } from '@/modules/optimization/adapters/checks/layout'
 import useResumeStore from '@/store/resume/form'
 import { useResumeCheckStore } from '../../store/checks'
 

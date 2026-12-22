@@ -1,1 +1,1 @@
-export { loadComponent as historyComponent } from '@/lib/load-component'
+export { loadComponent as historyComponent } from '@/lib/loading/load-component'

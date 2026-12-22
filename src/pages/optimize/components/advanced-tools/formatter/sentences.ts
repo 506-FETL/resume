@@ -1,6 +1,6 @@
 import { diffArrays } from 'diff'
 import type { Suggestion } from '@/pages/optimize/types'
-import { resumeHtmlToText } from '@/lib/resume-import/text'
+import { resumeHtmlToText } from '@/modules/import/adapters/text'
 
 function sentences(value: unknown, html: boolean) {
   const text = String(value ?? '')

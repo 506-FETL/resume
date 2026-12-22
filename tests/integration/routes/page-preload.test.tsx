@@ -7,7 +7,7 @@ import WorkspacePageEntry from '@/pages/index'
 import { describeRoute } from '@/routes/policy'
 import { preloadPage } from '@/routes/visit'
 
-vi.mock('@/components/route-skeleton', () => ({
+vi.mock('@/app/route-skeleton', () => ({
   RouteSkeleton: () => '加载中',
 }))
 

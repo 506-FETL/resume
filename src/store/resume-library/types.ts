@@ -1,6 +1,6 @@
-import type { ResumeItem } from './item'
-import type { ResumeFilterMode } from './resume-ui'
-import type { TemplateNamesSlice } from './template-names'
+import type { ResumeItem } from './items/item'
+import type { ResumeFilterMode } from './selection/resume-ui'
+import type { TemplateNamesSlice } from './items/template-names'
 import type { ResumeLibrarySlice } from './library'
 
 export interface ResumeListState

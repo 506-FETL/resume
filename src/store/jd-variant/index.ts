@@ -1,4 +1,4 @@
-import type { JdVariantStore } from './types'
+import type { JdVariantStore, VariantPorts } from './types'
 import { create } from 'zustand'
 import {
   createAbortTask,
@@ -7,15 +7,14 @@ import {
   createStartGenerate,
 } from './generate'
 
-const useJdVariantStore = create<JdVariantStore>()((set, get) => ({
-  tasks: {},
-  startGenerate: createStartGenerate(set, get),
-  abortTask: createAbortTask(set, get),
-  discardTask: createDiscardTask(set, get),
-  clearTask: createClearTask(set, get),
-}))
-
-export default useJdVariantStore
+export const createVariantStore = (ports: VariantPorts) =>
+  create<JdVariantStore>()((set, get) => ({
+    tasks: {},
+    startGenerate: createStartGenerate(set, get, ports),
+    abortTask: createAbortTask(set, get),
+    discardTask: createDiscardTask(set, get),
+    clearTask: createClearTask(set, get),
+  }))
 
 export type { JdVariantStore, VariantTask } from './types'
 

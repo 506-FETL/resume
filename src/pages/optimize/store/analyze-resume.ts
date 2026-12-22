@@ -2,11 +2,11 @@ import type { AnalysisStatus, AtsLlmDraft } from '../types'
 import {
   buildAtsAssessmentInput,
   normalizeAtsEvaluationResult,
-} from '@/lib/ats'
-import { parseLlmJsonObject, runAtsStructured } from '@/lib/llm'
-import { createAtsConfig } from '@/lib/supabase/resume/ats'
-import { buildAtsCreatePayload } from '@/lib/supabase/resume/utils'
-import type { AtsResumeLabel } from '@/lib/supabase/resume/ats'
+} from '@/modules/optimization/domain/ats'
+import { parseLlmJsonObject, runAtsStructured } from '@/flows/model/structured'
+import { createAtsConfig } from '@/modules/optimization/adapters/ats'
+import { buildAtsCreatePayload } from '@/modules/optimization/adapters/ats-payload'
+import type { AtsResumeLabel } from '@/modules/optimization/adapters/ats'
 import {
   fetchResumeDataForAnalysis,
   mapDocToResumeSchema,
@@ -35,8 +35,8 @@ export async function analyzeResume({
   if (offline) {
     const [{ getOfflineResumeById }, { uploadOfflineResumeToCloud }] =
       await Promise.all([
-        import('@/lib/offline-resume-manager'),
-        import('@/lib/supabase/resume/form'),
+        import('@/modules/resume/adapters/indexeddb'),
+        import('@/modules/resume/adapters/supabase/form'),
       ])
 
     const local = await getOfflineResumeById(id)
@@ -92,6 +92,7 @@ export async function analyzeResume({
   const result = normalizeAtsEvaluationResult(
     parseLlmJsonObject<AtsLlmDraft>(content),
     assessment,
+    new Date().toISOString(),
   )
 
   progress('saving')

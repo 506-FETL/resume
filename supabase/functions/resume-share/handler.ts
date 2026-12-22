@@ -1,15 +1,15 @@
-import { createRequestContext } from '../shared/request-context.ts'
-import { corsPreflightResponse } from '../shared/cors.ts'
-import { createAdminClient } from './client.ts'
+import { createRequestContext } from '../shared/http/request-context.ts'
+import { corsPreflightResponse } from '../shared/http/cors.ts'
+import { createAdminClient } from './transport/client.ts'
 import {
   scheduleBackground,
   recordOperationMetric,
-} from '../shared/operation-metrics.ts'
-import { readShareRequest } from './input.ts'
-import { setSharePassword } from './owner-password.ts'
-import { updateShareSettings } from './owner-settings.ts'
-import { readPublicShare } from './public-read.ts'
-import { SupabaseAuthenticationError } from '../shared/supabase-auth.ts'
+} from '../shared/monitor/operation-metrics.ts'
+import { readShareRequest } from './transport/input.ts'
+import { setSharePassword } from './owner/owner-password.ts'
+import { updateShareSettings } from './owner/owner-settings.ts'
+import { readPublicShare } from './reader/public-read.ts'
+import { SupabaseAuthenticationError } from '../shared/auth/supabase-auth.ts'
 
 export async function handleShareRequest(req: Request) {
   const context = createRequestContext(req, 'resume-share', 'public')

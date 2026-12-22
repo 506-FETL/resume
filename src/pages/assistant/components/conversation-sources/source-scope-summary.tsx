@@ -1,4 +1,4 @@
-import type { ExperienceSourceRelation } from '@/lib/experience-sources/types'
+import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
 import { ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -6,7 +6,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import ReferenceTags from '../reference-tags'
 
 export function SourceScopeSummary({

@@ -1,7 +1,7 @@
 import { FileText } from 'lucide-react'
 import { createDeferredComponent } from '@/components/deferred-content'
 import AnimatedContent from '@/components/motion/animated-content'
-import { AssistantCanvasPreviewSkeleton } from '@/components/page-skeletons/assistant'
+import { AssistantCanvasPreviewSkeleton } from '@/app/page-skeletons/assistant'
 import { Button } from '@/components/ui/button'
 import {
   Empty,

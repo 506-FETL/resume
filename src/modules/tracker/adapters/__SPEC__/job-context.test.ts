@@ -1,0 +1,87 @@
+import { it, expect, vi } from 'vitest'
+import {
+  db,
+  notify,
+  result,
+  reject,
+  resolveRequest,
+} from '@/lib/transport/supabase/__SPEC__/query-client'
+import {
+  bindJobResume,
+  readJobContext,
+  readJobContextDescription,
+} from '@/flows/tracker/job-context'
+
+const { subscribe } = vi.hoisted(() => ({ subscribe: vi.fn() }))
+
+vi.mock('@/store/user', () => ({
+  default: { getState: () => ({ currentUser: { id: 'owner' } }), subscribe },
+}))
+
+const id = crypto.randomUUID()
+const item = { resume_id: id, display_name: '原始', type: 'default' }
+
+const job = {
+  id,
+  user_id: 'owner',
+  company: '单位',
+  position: '开发',
+  resume_id: id,
+  resume: item,
+}
+
+it('岗位上下文区分无权限、准备简历不可用、尚未绑定和已知空描述', async () => {
+  await expect(readJobContext('x')).rejects.toThrow('地址无效')
+  result(null)
+  await expect(readJobContext(id)).rejects.toThrow('访问权限')
+  result({ ...job, resume: null })
+  await expect(readJobContext(id)).rejects.toThrow('简历不可用')
+  result({ ...job, resume: null, resume_id: null })
+
+  await expect(
+    readJobContextDescription(await readJobContext(id)),
+  ).rejects.toThrow('还没有准备')
+
+  result({ ...job, jd_text: null })
+  expect(await readJobContextDescription(await readJobContext(id))).toBe('')
+})
+
+it('描述延后读取，失败后重试共用同一请求，必须核对绑定简历', async () => {
+  result(job)
+
+  const context = await readJobContext(id, new AbortController().signal, false)
+
+  expect(db.select.mock.calls[0][0]).not.toContain('jd_text')
+  reject('offline')
+  await expect(readJobContextDescription(context)).rejects.toThrow('重试')
+  result({ jd_text: '原文' })
+
+  expect(
+    await Promise.all([
+      readJobContextDescription(context),
+      readJobContextDescription(context),
+    ]),
+  ).toEqual(['原文', '原文'])
+
+  expect(resolveRequest).toHaveBeenCalledTimes(3)
+  expect(db.eq).toHaveBeenLastCalledWith('resume_id', id)
+})
+
+it('关联先校验云端归属，缺行不通知，成功直接读回岗位及简历名称', async () => {
+  result(null)
+  await expect(bindJobResume(id, id)).rejects.toThrow('自己的云端简历')
+  expect(db.update).not.toHaveBeenCalled()
+  result(item)
+  reject('missing', { code: 'PGRST116' })
+  await expect(bindJobResume(id, id)).rejects.toThrow('权限')
+  expect(notify).not.toHaveBeenCalled()
+  result(item)
+  result(job)
+
+  expect(await bindJobResume(id, id)).toMatchObject({
+    resumeId: id,
+    resumeName: '原始',
+  })
+
+  expect(notify).toHaveBeenCalledWith('owner', 'jobs')
+})

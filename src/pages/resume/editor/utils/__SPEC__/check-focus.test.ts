@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { CheckTarget } from '@/lib/resume-checks/types'
+import type { CheckTarget } from '@/modules/optimization/domain/checks/types'
 import { checkFormPath, focusCheckField } from '../check-focus'
 
 const state = vi.hoisted(() => ({

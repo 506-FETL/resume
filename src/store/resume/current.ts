@@ -1,4 +1,4 @@
-import type { ResumeType } from '@/lib/schema'
+import type { ResumeType } from '@/modules/resume/contracts/snapshot'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 

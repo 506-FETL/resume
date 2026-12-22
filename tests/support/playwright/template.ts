@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { Page } from '@playwright/test'
-import type { TemplateDefinition } from '@/lib/resume-template/definition-schema'
-import type { TemplateCatalogItem } from '@/lib/resume-template/source/types'
+import type { TemplateDefinition } from '@/modules/template/domain/definition-schema'
+import type { TemplateCatalogItem } from '@/modules/template/adapters/source/types'
 
 // 创建向导验证远端模板和缩略图的精确引用。测试使用能展示姓名、经历和自评的合成模板。
 export const definition: TemplateDefinition = {

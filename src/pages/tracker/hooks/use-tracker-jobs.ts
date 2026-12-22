@@ -1,7 +1,7 @@
 import { preloadTrackerView } from '../lib/preload-view'
 import { useCallback, useEffect } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import type { ViewMode } from '@/lib/tracker/types'
+import type { ViewMode } from '@/modules/tracker/contracts/jobs'
 import { toast } from 'sonner'
 import {
   getTrackerAccountScope,

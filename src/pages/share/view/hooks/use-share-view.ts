@@ -1,9 +1,9 @@
-import type { ShareViewResult } from '@/lib/supabase/resume/share.types'
+import type { ShareViewResult } from '@/modules/share/contracts/share.types'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useStore } from 'zustand'
-import { ResumeCommentClientError } from '@/features/resume-comments/api/client/error'
-import { fetchSharedResume } from '@/lib/supabase/resume/share-view'
-import { takeShareOpening } from '@/routes/share-view'
+import { ResumeCommentClientError } from '@/modules/review/adapters/api/client/transport/error'
+import { fetchSharedResume } from '@/modules/share/adapters/share-view'
+import { takeShareOpening } from '@/routes/share/view'
 import { createShareViewStore } from '../store'
 import { applyShareResult, refreshDelay } from '../utils'
 

@@ -19,22 +19,22 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { DeferredExperienceUploadDialog as ExperienceUploadDialog } from '@/features/experience-sources/deferred-upload-dialog'
+import { DeferredExperienceUploadDialog as ExperienceUploadDialog } from '@/flows/experience/upload/deferred-dialog'
 import { deferDialog } from '@/components/deferred-dialog'
-import { experienceError } from '@/features/experience-sources/utils'
+import { experienceError } from '@/flows/experience/library/utils'
 import type {
   ExperienceSourceReadResult,
   ExperienceSourceReference,
   ExperienceSource,
-} from '@/lib/experience-sources/types'
-import { useExperienceSourcesStore } from '@/store/experience-sources'
+} from '@/modules/experience/contracts/types'
+import { useExperienceSourcesStore } from '@/flows/experience/sources'
 import { useExperiencePageStore } from '../../../store'
 import { RenameSourceDialog } from '../rename-dialog'
 import { DeleteSourceDialog } from '../delete-dialog'
 import { CopySourceButton } from '../copy-source-button'
 
 const RelationsDialog = deferDialog(
-  () => import('@/features/experience-sources/resume-relations'),
+  () => import('@/flows/experience/relations'),
   '关联到简历',
   'ExperienceResumeRelations',
 )

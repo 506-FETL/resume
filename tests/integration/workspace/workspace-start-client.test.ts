@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createClient } from '@supabase/supabase-js'
-import { dashboardFields, dashboardOrder } from '@/lib/supabase/dashboard-query'
-import { createWorkspaceFetch } from '@/lib/supabase/workspace-start'
+import {
+  dashboardFields,
+  dashboardOrder,
+} from '@/modules/workspace/contracts/dashboard-query'
+import { createWorkspaceFetch } from '@/flows/workspace/start/browser'
 import useUserStore from '@/store/user'
-import { notifyResumeReadChanged } from '@/lib/resume-read-events'
+import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 
 const origin = 'https://p0.invalid'
 const owner = '00000000-0000-4000-8000-000000000001'

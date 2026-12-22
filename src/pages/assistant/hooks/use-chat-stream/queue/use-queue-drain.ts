@@ -2,12 +2,15 @@ import type { useRunSend } from '../send/use-run-send'
 import { interruption } from '../response/interruption'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
-import { assistantRunner as runner } from '@/store/assistant/assistant-run'
+import { assistantRunner as runner } from '@/flows/assistant/tools/assistant-run'
 import {
   getDraftRecoveryEpoch,
   updateConversationDraft,
-} from '@/store/assistant/composer-sessions'
-import { insertMessage, updateMessage } from '@/lib/supabase/ai'
+} from '@/flows/assistant/sessions'
+import {
+  insertMessage,
+  updateMessage,
+} from '@/modules/assistant/adapters/supabase'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils'
 import useAssistantStore from '../../../store'

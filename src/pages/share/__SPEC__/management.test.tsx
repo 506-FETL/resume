@@ -10,9 +10,8 @@ import {
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { share, version } from '@/features/share/__SPEC__/fixtures'
-import useShareStore from '@/store/share'
-import { clearManagementCache } from '@/store/share/data/management'
+import { share, version } from '@/flows/share/__SPEC__/fixtures'
+import useShareStore, { clearManagementCache } from '@/flows/share/store'
 import Management from '../index'
 
 const {
@@ -52,44 +51,55 @@ vi.mock('@/store/user', () => {
   }
 })
 
-vi.mock('@/lib/supabase/resume/share/management', () => ({
-  SHARE_PAGE_SIZE: 2,
+vi.mock('@/modules/share/contracts/management', () => ({ SHARE_PAGE_SIZE: 2 }))
+
+vi.mock('@/modules/share/adapters/supabase/management', () => ({
   readShareManagementCounts: counts,
   readShareManagementPage: page,
 }))
 
-vi.mock('@/lib/supabase/resume/share/option-pages', () => ({
+vi.mock('@/modules/library/contracts/options', () => ({
   SHARE_OPTION_PAGE_SIZE: 2,
+}))
+
+vi.mock('@/modules/library/adapters/options/share', () => ({
   listShareResumeOptions: options,
   getShareVersionOption: async () => version,
   listShareVersionOptions: async () => [version],
 }))
 
-vi.mock('@/lib/supabase/resume/share-view', () => ({ fetchSharedResume: view }))
+vi.mock('@/modules/share/adapters/share-view', () => ({
+  fetchSharedResume: view,
+}))
 
-vi.mock('@/lib/supabase/resume/share/release-source', () => ({
+vi.mock('@/flows/share/publication/source', () => ({
   getResumeSnapshotById: vi.fn(),
   resolveResumeShareRelease: resolve,
 }))
 
-vi.mock('@/lib/supabase/resume/share/mutations', () => ({
+vi.mock('@/flows/share/publication/create', () => ({
   createResumeShareRelease: create,
 }))
 
-vi.mock('@/lib/supabase/resume/share/owner-actions', () => ({
+vi.mock('@/modules/share/adapters/supabase/owner-actions', () => ({
   setResumeShareActive: toggle,
   deleteResumeShare: remove,
   archiveResumeShare: archive,
 }))
 
 vi.mock('sonner', () => ({ toast }))
-vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => true }))
+
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
+  useReducedMotion: () => true,
+}))
 
 vi.mock('react-use-measure', () => ({
   default: () => [null, { width: width.value }, () => {}],
 }))
 
-vi.mock('@/lib/job-context-store', () => ({ useJobContextStore: () => null }))
+vi.mock('@/store/tracker/job-context', () => ({
+  useJobContextStore: () => null,
+}))
 
 const row = {
   ...share,

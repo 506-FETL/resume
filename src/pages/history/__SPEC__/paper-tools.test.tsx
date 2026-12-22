@@ -22,13 +22,13 @@ const { error, print, prepare, motion } = vi.hoisted(() => ({
   motion: { reduce: true },
 }))
 
-vi.mock('@/hooks/use-reduced-motion', () => ({
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => motion.reduce,
 }))
 
 vi.mock('sonner', () => ({ toast: { error } }))
 
-vi.mock('@/components/resume/pagination/use-resume-print', () => ({
+vi.mock('@/modules/template/ui/pagination/use-resume-print', () => ({
   useResumePrint: (opts: object) => {
     prepare(opts)
 

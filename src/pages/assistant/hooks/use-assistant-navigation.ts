@@ -6,9 +6,12 @@ import { useSidebar } from '@/components/ui/sidebar'
 import {
   forgetAssistantReturnPath,
   resolveAssistantReturnPath,
-} from '@/lib/ai/navigation'
-import { deleteConversation } from '@/lib/supabase/ai/conversations'
-import { getHistoricalMessage, listMessages } from '@/lib/supabase/ai/messages'
+} from '@/routes/assistant/navigation'
+import { deleteConversation } from '@/modules/assistant/adapters/supabase/conversations'
+import {
+  getHistoricalMessage,
+  listMessages,
+} from '@/modules/assistant/adapters/supabase/messages'
 import { CONVERSATION_BOTTOM_TARGET } from '../const'
 import {
   loadAssistantMessages,
@@ -16,12 +19,12 @@ import {
   useConversationReadScope,
 } from './conversation/conversation-reads'
 import { getErrorMessage } from '@/utils'
-import { useExperienceSourcesStore } from '@/store/experience-sources'
+import { useExperienceSourcesStore } from '@/flows/experience/sources'
 import useAssistantStore, { cancelActiveAssistantRun } from '../store'
 import {
   clearLastConversationId,
   writeLastConversationId,
-} from '@/store/assistant/storage'
+} from '@/flows/assistant/sessions'
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false

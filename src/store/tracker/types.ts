@@ -1,4 +1,4 @@
-import type { TrackerAccountScope } from '@/store/tracker/account-scope'
+import type { TrackerAccountScope } from '@/modules/tracker/contracts/account'
 import type {
   ApplicationStatus,
   JobApplication,
@@ -7,14 +7,14 @@ import type {
   TrackerSortDir,
   ViewMode,
   ReopenProcessInput,
-} from '@/lib/tracker/types'
-import type { createTrackerPersistence } from './workflow-save'
+} from '@/modules/tracker/contracts/jobs'
+import type { TrackerPersistence } from './workflow-save/types'
 import type { createTrackerCompanies } from './companies'
 import type { createTrackerSubmissions } from './submissions'
 
 export interface TrackerStore
   extends
-    ReturnType<typeof createTrackerPersistence>,
+    TrackerPersistence,
     ReturnType<typeof createTrackerCompanies>,
     ReturnType<typeof createTrackerSubmissions> {
   reopenQueue: {
@@ -31,9 +31,7 @@ export interface TrackerStore
   submissionQueue: { id: string; jobId: string; resolve: () => void }[]
   requestSubmission: (jobId: string) => Promise<void>
   finishSubmission: () => void
-  correctJobStatus: ReturnType<
-    typeof createTrackerPersistence
-  >['changeJobStatus']
+  correctJobStatus: TrackerPersistence['changeJobStatus']
   // 数据
   jobs: JobApplication[]
   accountScope: TrackerAccountScope

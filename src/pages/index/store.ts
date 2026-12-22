@@ -1,18 +1,18 @@
 import { showOpeningCards } from './opening-cards'
 import { create } from 'zustand'
-import { loadComponent } from '@/lib/load-component'
-import { preloadComponent } from '@/lib/preload-component'
-import { getDashboardCloudResumes } from '@/lib/supabase/resume/list/dashboard-cards'
+import { loadComponent } from '@/lib/loading/load-component'
+import { preloadComponent } from '@/lib/loading/preload-component'
+import { getDashboardCloudResumes } from '@/modules/workspace/adapters/dashboard-cards'
 import {
   loadDashboardInsights,
   disconnectDashboardInsights,
 } from './hooks/dashboard-insights/resources'
-import { isOfflineResumeStoreEmpty } from '@/lib/offline-resume-manager/database'
-import { getDashboardOfflineResumes } from '@/lib/offline-resume-manager/dashboard'
+import { isOfflineResumeStoreEmpty } from '@/modules/resume/adapters/indexeddb/storage/database'
+import { getDashboardOfflineResumes } from '@/modules/library/adapters/indexeddb/dashboard'
 import useUserStore from '@/store/user'
 import type { Resume } from './types'
-import { clearRecentCards } from '@/lib/recent-resume-storage'
-import { subscribeResumeReadChanges } from '@/lib/resume-read-events'
+import { clearRecentCards } from '@/modules/library/adapters/recent'
+import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
 import { readDashboardCards, rememberDashboardCards } from './recent-cards'
 
 const panels = () => import('./components/insight-cards/job-panels')

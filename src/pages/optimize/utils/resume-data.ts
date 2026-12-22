@@ -1,5 +1,8 @@
-import type { ResumeSchema } from '@/lib/schema'
-import { isCloudResumeId, ResumeNotFoundError } from '@/lib/resume-id'
+import type { ResumeSchema } from '@/modules/resume/contracts/snapshot'
+import {
+  isCloudResumeId,
+  ResumeNotFoundError,
+} from '@/modules/resume/domain/identity'
 import {
   DEFAULT_APPLICATION_INFO,
   DEFAULT_BASICS,
@@ -14,10 +17,10 @@ import {
   DEFAULT_SKILL_SPECIALTY,
   DEFAULT_WORK_EXPERIENCE,
   normalizeResumeFormData,
-} from '@/lib/schema'
-import { FORM_DATA_KEYS } from '@/store/resume/const'
-import { readOwnedResumeRow } from '@/lib/supabase/resume/read-owned-row'
-import { getCurrentUser } from '@/lib/supabase/user/profile'
+} from '@/modules/resume/contracts/snapshot'
+import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
+import { readOwnedResumeRow } from '@/modules/resume/adapters/supabase/read-owned-row'
+import { getCurrentUser } from '@/modules/identity/adapters/supabase/profile'
 
 export function sanitizeDeep<T>(value: T): T {
   if (Array.isArray(value)) {
@@ -109,7 +112,9 @@ export async function fetchResumeDataForAnalysis(
   isOffline: boolean,
 ): Promise<ResumeSchema> {
   if (isOffline) {
-    const { getDB } = await import('@/lib/offline-resume-manager/database')
+    const { getDB } =
+      await import('@/modules/resume/adapters/indexeddb/storage/database')
+
     const db = await getDB()
     const offlineResume = await db.get('resumes', id)
 

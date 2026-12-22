@@ -1,18 +1,21 @@
 import type {
   ExampleRef,
   TemplateCatalogItem,
-} from '@/lib/resume-template/source/types'
+} from '@/modules/template/adapters/source/types'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { isOfflineResumeId } from '@/lib/resume-id'
-import { preparationScope } from '@/lib/resume-preparation/storage'
-import { exampleKey, templateKey } from '@/lib/resume-template/source/types'
+import { isOfflineResumeId } from '@/modules/resume/domain/identity'
+import { preparationScope } from '@/modules/optimization/adapters/preparation/storage'
+import {
+  exampleKey,
+  templateKey,
+} from '@/modules/template/adapters/source/types'
 import { useResumeTemplateStore } from '@/store/resume-template'
 import useCurrentResumeStore from '@/store/resume/current'
 import useUserStore from '@/store/user'
 import { useTemplatePageStore } from '../store'
 import { useTemplateCreationDraftStore } from '../store/creation'
-import { catalogTemplateRef } from '@/features/template-catalog/utils'
+import { catalogTemplateRef } from '@/flows/template/catalog/utils'
 
 export function useTemplateCreation(
   item: Pick<

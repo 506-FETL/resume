@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type {
   JobSubmission,
   SubmissionInput,
-} from '@/lib/tracker/submission-types'
+} from '@/modules/tracker/contracts/submissions'
 import user, { type SupabaseUser } from '@/store/user'
 import store from '../state'
 import { job, date } from './jobs'
@@ -27,13 +27,13 @@ const api = vi.hoisted(() => ({
   getTrackerJobCounts: vi.fn(),
 }))
 
-vi.mock('@/lib/supabase/resume/company', () => api)
-vi.mock('@/lib/supabase/resume/company/queries', () => api)
-vi.mock('@/lib/supabase/resume/company/mutations', () => api)
-vi.mock('@/lib/supabase/resume/company/tracker-pages', () => api)
-vi.mock('@/lib/supabase/resume/tracker-companies', () => api)
+vi.mock('@/modules/tracker/adapters/company', () => api)
+vi.mock('@/modules/tracker/adapters/company/queries', () => api)
+vi.mock('@/modules/tracker/adapters/company/mutations', () => api)
+vi.mock('@/modules/tracker/adapters/company/tracker-pages', () => api)
+vi.mock('@/modules/tracker/adapters/tracker-companies', () => api)
 
-vi.mock('@/lib/supabase/resume/submissions', () => ({
+vi.mock('@/modules/tracker/adapters/submissions', () => ({
   ...api,
   SubmissionSaveError: class extends Error {},
 }))

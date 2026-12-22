@@ -1,4 +1,7 @@
-import type { AiMessage, AiMessagePart } from '@/lib/ai/types'
+import type {
+  AiMessage,
+  AiMessagePart,
+} from '@/modules/assistant/contracts/types'
 
 // 构造一条本地临时消息（乐观上屏，稍后用服务端返回替换）
 export function makeLocalMessage(

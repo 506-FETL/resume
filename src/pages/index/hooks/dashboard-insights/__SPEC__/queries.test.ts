@@ -18,7 +18,7 @@ const versions = vi.hoisted(() => ({
   overrideTypes: vi.fn(),
 }))
 
-vi.mock('@/lib/supabase/client', () => ({
+vi.mock('@/lib/transport/supabase/client', () => ({
   default: { rpc, from: () => versions },
 }))
 

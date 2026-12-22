@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { share, fixed } from '@/features/share/__SPEC__/fixtures'
-import type { ResolvedResumeShareRelease } from '@/lib/supabase/resume/share.types'
+import { share, fixed } from '@/flows/share/__SPEC__/fixtures'
+import type { ResolvedResumeShareRelease } from '@/modules/share/contracts/share.types'
 import user, { type SupabaseUser } from '@/store/user'
-import store from '../state'
+import store from '@/flows/share/store'
 
 const api = vi.hoisted(() => ({
   listResumeShares: vi.fn(),
@@ -14,13 +14,14 @@ const api = vi.hoisted(() => ({
   createResumeShareRelease: vi.fn(),
   publishResumeShareRelease: vi.fn(),
   invalidateVersionPages: vi.fn(),
+  clearOptionPages: vi.fn(),
 }))
 
-vi.mock('@/lib/supabase/resume/share/records', () => api)
-vi.mock('@/lib/supabase/resume/share/owner-actions', () => api)
-vi.mock('@/lib/supabase/resume/share/mutations', () => api)
-vi.mock('@/lib/supabase/resume/share/release-publication', () => api)
-vi.mock('@/features/resume-options/pages', () => api)
+vi.mock('@/modules/share/adapters/supabase/records', () => api)
+vi.mock('@/modules/share/adapters/supabase/owner-actions', () => api)
+vi.mock('@/flows/share/publication/create', () => api)
+vi.mock('@/modules/share/adapters/supabase/release-publication', () => api)
+vi.mock('@/flows/resume/options/pages', () => api)
 
 const { id, resume_id: resumeId } = share
 

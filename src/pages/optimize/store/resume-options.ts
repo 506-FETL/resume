@@ -1,5 +1,5 @@
 import type { StoreApi } from 'zustand'
-import type { AtsResumeLabel } from '@/lib/supabase/resume/ats'
+import type { AtsResumeLabel } from '@/modules/optimization/adapters/ats'
 import { getErrorMessage } from '@/utils/error'
 import {
   readAtsResumePage,

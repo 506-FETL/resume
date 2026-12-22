@@ -1,5 +1,5 @@
 import type { FieldRendererProps } from './types'
-import type { SkillItem } from '@/lib/schema/resume/form/skillSpecialty'
+import type { SkillItem } from '@/modules/resume/contracts/schema/form/qualifications/skillSpecialty'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { cn } from '@/lib/utils'

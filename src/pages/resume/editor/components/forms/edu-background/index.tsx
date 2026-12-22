@@ -1,5 +1,5 @@
 import { GraduationCap } from 'lucide-react'
-import type { Degree } from '@/lib/schema'
+import type { Degree } from '@/modules/resume/contracts/snapshot'
 import { useMemo, useState } from 'react'
 import {
   FormControl,
@@ -17,7 +17,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { DEFAULT_EDU_BACKGROUND, eduBackgroundFormSchema } from '@/lib/schema'
+import {
+  DEFAULT_EDU_BACKGROUND,
+  eduBackgroundFormSchema,
+} from '@/modules/resume/contracts/snapshot'
 import { RichTextFieldEditor } from '@/pages/resume/editor/components/forms/shared/rich-text-field-editor'
 import useResumeStore from '@/store/resume/form'
 import { useResumeFieldForm } from '../hooks/use-resume-field-form'

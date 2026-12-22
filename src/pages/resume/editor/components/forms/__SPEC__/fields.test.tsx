@@ -2,8 +2,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import { beforeEach, expect, test, vi } from 'vitest'
-import { PRESET_CERTIFICATES, PRESET_HOBBIES } from '@/lib/schema'
-import { PRESET_SKILLS } from '@/lib/schema/resume/form/skillSpecialty'
+import {
+  PRESET_CERTIFICATES,
+  PRESET_HOBBIES,
+} from '@/modules/resume/contracts/snapshot'
+import { PRESET_SKILLS } from '@/modules/resume/contracts/schema/form/qualifications/skillSpecialty'
 import Skills from '../skill-specialty'
 import Hobbies from '../hobbies'
 import Certificates from '../honors-certificates'
@@ -23,11 +26,13 @@ vi.mock('../shared/rich-text-field-editor', () => ({
   RichTextFieldEditor: () => null,
 }))
 
-vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => true }))
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
+  useReducedMotion: () => true,
+}))
 
 vi.mock('@/store/resume/form', async () => {
   const { DEFAULT_BASICS, DEFAULT_JOB_INTENT, DEFAULT_APPLICATION_INFO } =
-    await import('@/lib/schema')
+    await import('@/modules/resume/contracts/snapshot')
 
   const data = {
     basics: DEFAULT_BASICS,

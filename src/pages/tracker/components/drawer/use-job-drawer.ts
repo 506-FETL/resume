@@ -1,10 +1,10 @@
-import { useSharedLayoutId } from '@/hooks/use-shared-layout-id'
+import { useSharedLayoutId } from '@/hooks/rendering/use-shared-layout-id'
 import { DrawerEditForm, DrawerStageDetail } from './deferred-sections'
 import { useSearchParams } from 'react-router-dom'
 import type { ComponentProps } from 'react'
-import type { ApplicationStatus } from '@/lib/tracker/types'
+import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
 import type { DrawerTab } from '../../types'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import {
   useEffect,
   useCallback,
@@ -15,7 +15,7 @@ import {
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import type { Drawer } from '@/components/ui/drawer'
-import { useIsMobile } from '@/hooks/use-mobile'
+import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import { APPLICATION_STATUS_ORDER } from '../../const'
 import {
   getTrackerAccountScope,

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { selectTemplateGallery } from '@/routes/template'
+import { selectTemplateGallery } from '@/routes/resume/template'
 import Gallery from './components/gallery'
 import PreviewDialog from './components/preview-dialog'
 

@@ -1,30 +1,30 @@
 import { deferDialog } from '@/components/deferred-dialog'
-import useShareStore from '@/store/share'
+import useShareStore from '@/flows/share/store'
 import { CreateShareDialog } from '../create-dialog/deferred'
 
 const Settings = deferDialog(
-  () => import('@/features/share/components/settings-dialog'),
+  () => import('@/flows/share/components/settings-dialog'),
   '分享设置',
 )
 
 const Version = deferDialog(
-  () => import('@/features/share/components/version-dialog'),
+  () => import('@/flows/share/components/version-dialog'),
   '更换分享版本',
 )
 
 const Archive = deferDialog(
-  () => import('@/features/share/components/archive-dialog'),
+  () => import('@/flows/share/components/archive-dialog'),
   '归档分享链接',
 )
 
 const Delete = deferDialog(
-  () => import('@/features/share/components/delete-dialog'),
+  () => import('@/flows/share/components/delete-dialog'),
   '删除分享链接',
 )
 
 async function getCurrentSnapshot(resumeId: string) {
   const { getResumeSnapshotById } =
-    await import('@/lib/supabase/resume/share/release-source')
+    await import('@/flows/share/publication/source')
 
   return getResumeSnapshotById(resumeId)
 }

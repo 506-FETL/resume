@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
 import { toast } from 'sonner'
-import type { ResumeCheckIssue } from '@/lib/resume-checks/types'
+import type { ResumeCheckIssue } from '@/modules/optimization/domain/checks/types'
 import { usePreparationUiStore } from '../../preparation-store'
 import { useResumeCheckStore as checks } from '../../store/checks'
 import { useResumeReviewStore } from '../../review-store'
@@ -22,15 +22,15 @@ const api = vi.hoisted(() => ({
   signature: vi.fn(),
 }))
 
-vi.mock('@/lib/resume-checks/proofread', () => ({
+vi.mock('@/flows/optimization/proofread', () => ({
   proofreadResume: api.proofread,
 }))
 
-vi.mock('@/lib/resume-preparation/storage', () => ({
+vi.mock('@/modules/optimization/adapters/preparation/storage', () => ({
   updatePreparation: api.persist,
 }))
 
-vi.mock('@/lib/resume-checks/targets', () => ({
+vi.mock('@/modules/optimization/adapters/checks/targets', () => ({
   checkIssueSignature: api.signature,
   createCheckPatch: api.patch,
 }))

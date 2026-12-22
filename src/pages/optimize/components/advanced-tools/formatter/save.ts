@@ -1,12 +1,12 @@
-import type { ResumeToolContext } from '@/features/optimization-tools/types'
+import type { ResumeToolContext } from '@/modules/optimization/ui/tools/types'
 import get from 'lodash/get'
 import pick from 'lodash/pick'
 import toPath from 'lodash/toPath'
-import { normalizeResumeFormData } from '@/lib/schema'
-import { deepEqual } from '@/lib/ats/result/values'
-import type { AtsEvaluationResult } from '@/lib/schema/ats'
+import { normalizeResumeFormData } from '@/modules/resume/contracts/snapshot'
+import { deepEqual } from '@/modules/optimization/domain/ats/result/values'
+import type { AtsEvaluationResult } from '@/modules/optimization/contracts/ats'
 import type { Edits, ReviewItem } from './types'
-import { updateAtsConfig } from '@/lib/supabase/resume/ats'
+import { updateAtsConfig } from '@/modules/optimization/adapters/ats'
 import useAtsStore from '@/pages/optimize/store'
 import {
   applySuggestionsToResume,
@@ -31,7 +31,7 @@ export async function saveChanges(
 
   if (changes.length && context.resumeType === 'online') {
     const { syncAutomergeDocument } =
-      await import('@/lib/automerge/document/sync')
+      await import('@/modules/resume/adapters/automerge/document/sync')
 
     if (!isCurrent()) return false
 
@@ -39,7 +39,8 @@ export async function saveChanges(
 
     resume = { ...resume, ...patch }
   } else if (changes.length) {
-    const { updateOfflineResume } = await import('@/lib/offline-resume-manager')
+    const { updateOfflineResume } =
+      await import('@/modules/resume/adapters/indexeddb')
 
     if (!isCurrent()) return false
 

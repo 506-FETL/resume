@@ -3,13 +3,12 @@ import { beforeEach, afterEach, expect, test, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { INVALID_RECOVERY_MESSAGE } from '../const'
 import {
-  validateRecoveryPassword,
-  verifyRecoveryIdentity,
   updateRecoveryPassword,
-  isSameRecovery,
-} from '../utils'
+  verifyRecoveryIdentity,
+} from '@/modules/identity/adapters/recovery'
+import { INVALID_RECOVERY_MESSAGE } from '../const'
+import { validateRecoveryPassword, isSameRecovery } from '../utils'
 import { deferred } from '../../../../tests/support/vitest/deferred'
 
 const api = vi.hoisted(() => ({
@@ -27,7 +26,7 @@ const privateClient = vi.hoisted(() => ({
   stopAutoRefresh: vi.fn(),
 }))
 
-vi.mock('@/lib/supabase/client', () => ({ default: { auth: api } }))
+vi.mock('@/lib/transport/supabase/client', () => ({ default: { auth: api } }))
 vi.mock('@supabase/supabase-js', () => ({ createClient: privateClient.create }))
 
 const session = {

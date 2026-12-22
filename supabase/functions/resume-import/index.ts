@@ -6,8 +6,8 @@ import { IMPORT_MAPPING_VERSION } from '../shared/resume-import-contract.ts'
 import {
   authenticateSupabaseUser,
   SupabaseAuthenticationError,
-} from '../shared/supabase-auth.ts'
-import { ImportError } from '../shared/bounded-json.ts'
+} from '../shared/auth/supabase-auth.ts'
+import { ImportError } from '../shared/http/bounded-json.ts'
 import { readDailyLimit } from './core.ts'
 import { handleImportRequest } from './handler.ts'
 

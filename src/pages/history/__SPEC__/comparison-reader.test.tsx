@@ -31,7 +31,9 @@ import { versionOptions } from '../components/compare-dialog/version-options'
 import { useJobSummaries } from '../hooks/use-job-summaries'
 import TagInput from '../components/shared/tag-input'
 
-vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => true }))
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
+  useReducedMotion: () => true,
+}))
 
 const state = useHistoryStore.getState
 

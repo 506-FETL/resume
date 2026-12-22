@@ -2,19 +2,21 @@ import { lazy, Suspense } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import ManagementDialogs from './components/management-dialogs'
 import { motion } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { PageLayout } from '@/components/layout/page-layout'
 import Content from './components/content'
 import Header from './components/header'
-import { SHARE_MOTION } from '@/features/share/const'
-import useShareStore from '@/store/share'
+import { SHARE_MOTION } from '@/flows/share/const'
+import useShareStore from '@/flows/share/store'
 import { getShareStart } from './start'
 import { useSharePageBootstrap } from './hooks/use-share-page-bootstrap'
 
 const JobContextBar = lazy(() =>
-  import('@/components/job-context').then(({ JobContextBar }) => ({
-    default: JobContextBar,
-  })),
+  import('@/flows/tracker/components/job-context').then(
+    ({ JobContextBar }) => ({
+      default: JobContextBar,
+    }),
+  ),
 )
 
 export default function Management() {

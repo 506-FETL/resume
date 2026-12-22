@@ -1,4 +1,4 @@
-import { LibraryTools } from '@/features/experience-sources/library-controls'
+import { LibraryTools } from '@/flows/experience/library/library-controls'
 import { useExperiencePageStore } from '../../store'
 
 export default function LibraryToolbar({

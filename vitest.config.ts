@@ -39,11 +39,17 @@ export default defineConfig({
       thresholds: {
         'src/lib/data/read-cache.ts': { lines: 100, branches: 100 },
         'src/routes/policy.ts': { lines: 100, branches: 100 },
-        'src/lib/supabase/ai/history-cache.ts': { lines: 100, branches: 100 },
-        'src/lib/resume-import/organize.ts': { lines: 80, branches: 60 },
+        'src/modules/assistant/adapters/supabase/history-cache.ts': {
+          lines: 100,
+          branches: 100,
+        },
+        'src/modules/import/application/organize.ts': {
+          lines: 80,
+          branches: 60,
+        },
         'src/lib/data/option-pages.ts': { lines: 90, branches: 65 },
         'src/lib/diagnostics.ts': { lines: 80, branches: 65 },
-        'src/features/resume-creation/hooks/use-creation-flow/profile.ts': {
+        'src/flows/resume/creation/hooks/use-creation-flow/profile.ts': {
           lines: 90,
           branches: 75,
         },

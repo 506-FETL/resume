@@ -1,17 +1,17 @@
-import type { ResumeDocumentState } from '@/components/resume/pagination/types'
+import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
 import type {
   PersistedResumeSnapshot,
   ResumeTemplateBinding,
-} from '@/lib/schema'
+} from '@/modules/resume/contracts/snapshot'
 import { RefreshCw } from 'lucide-react'
 import { motion } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useCallback, useMemo, useState } from 'react'
-import { buildTemplateResumeData } from '@/components/resume/runtime/context/resume-data-context'
-import ScaledReadonlyPreview from '@/components/resume/scaled-readonly-preview'
+import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
+import ScaledReadonlyPreview from '@/flows/template/components/resume/scaled-readonly-preview'
 import { PaperSkeleton } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
-import { useResolvedResumeTemplate } from '@/features/resume-preview/use-resolved-resume-template'
+import { useResolvedResumeTemplate } from '@/flows/template/preview/use-resolved-resume-template'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 

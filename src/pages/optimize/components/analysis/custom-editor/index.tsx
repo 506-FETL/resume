@@ -1,7 +1,7 @@
 import type { Suggestion } from '@/pages/optimize/types'
 import { RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { deepEqual } from '@/lib/ats/result/values'
+import { deepEqual } from '@/modules/optimization/domain/ats/result/values'
 import SuggestionEditCard from './card'
 
 interface SuggestionEditorProps {

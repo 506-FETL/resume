@@ -1,9 +1,9 @@
 import type { RefObject } from 'react'
-import type { ResumeCheckIssue } from '@/lib/resume-checks/types'
+import type { ResumeCheckIssue } from '@/modules/optimization/domain/checks/types'
 import { ArrowRight, ChevronRight } from 'lucide-react'
 import { AccordionContent } from '@/components/ui/accordion'
 import { Button } from '@/components/ui/button'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
 import { useResumeCheckStore } from '../../store/checks'
 import {

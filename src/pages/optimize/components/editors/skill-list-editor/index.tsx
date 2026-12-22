@@ -1,8 +1,8 @@
 import type { KeyboardEvent } from 'react'
-import type { SkillItem } from '@/lib/schema/resume/form/skillSpecialty'
+import type { SkillItem } from '@/modules/resume/contracts/schema/form/qualifications/skillSpecialty'
 import { ChartBar, ChartNoAxesColumn, Plus, Trash2, X } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useRef, useState } from 'react'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { Button } from '@/components/ui/button'
@@ -18,8 +18,8 @@ import {
 } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { DURATION, EASE, SPRING } from '@/lib/motion'
-import { createResumeEntryId } from '@/lib/schema/resume/entry-id'
-import { PROFICIENCY_PERCENTAGE_MAP } from '@/lib/schema/resume/form/skillSpecialty'
+import { createResumeEntryId } from '@/modules/resume/adapters/entry-id'
+import { PROFICIENCY_PERCENTAGE_MAP } from '@/modules/resume/contracts/schema/form/qualifications/skillSpecialty'
 import {
   DISPLAY_TYPES,
   PRESET_SKILLS,

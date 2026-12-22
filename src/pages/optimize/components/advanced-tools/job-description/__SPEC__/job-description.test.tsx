@@ -9,7 +9,7 @@ import {
 } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { MemoryRouter, useLocation } from 'react-router-dom'
-import { normalizeResumeFormData } from '@/lib/schema'
+import { normalizeResumeFormData } from '@/modules/resume/contracts/snapshot'
 import useAtsStore from '@/pages/optimize/store'
 import JobDescriptionTool from '..'
 import useUserStore from '@/store/user'
@@ -42,7 +42,7 @@ vi.mock('@/store/resume/current', () => ({
     select({ setCurrentResume: api.open }),
 }))
 
-vi.mock('@/lib/job-context', async () => ({
+vi.mock('@/store/tracker/job-context', async () => ({
   useJobContextStore: (await import('zustand')).create(() => ({
     context: {
       userId: 'reader',
@@ -52,13 +52,15 @@ vi.mock('@/lib/job-context', async () => ({
       position: '研发',
     },
   })),
-  jobContextUrl: (path: string, id: string) => path + '?jobId=' + id,
+}))
+
+vi.mock('@/flows/tracker/job-context', () => ({
   readJobContextDescription: api.read,
 }))
 
 vi.mock('../analysis/analyze', () => ({ analyzeDescription: api.analyze }))
 
-vi.mock('@/lib/automerge/document/sync', () => ({
+vi.mock('@/modules/resume/adapters/automerge/document/sync', () => ({
   syncAutomergeDocument: api.sync,
 }))
 

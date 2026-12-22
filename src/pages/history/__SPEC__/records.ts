@@ -26,32 +26,34 @@ vi.mock('@/store/user', () => ({
   }),
 }))
 
-vi.mock('@/lib/supabase/client', () => ({ default: { from: db.from } }))
+vi.mock('@/lib/transport/supabase/client', () => ({
+  default: { from: db.from },
+}))
 
-vi.mock('@/lib/supabase/resume/history/queries/resumes', () => ({
+vi.mock('@/modules/resume/adapters/history/queries/resume', () => ({
   getResumeHistoryResume: db.resume,
 }))
 
-vi.mock('@/lib/supabase/resume/history/queries/timeline', () => ({
+vi.mock('@/modules/resume/adapters/history/queries/timeline', () => ({
   HISTORY_PAGE_SIZE: 2,
   listHistoryVersionPage: db.timeline,
 }))
 
-vi.mock('@/lib/supabase/resume/history/queries/versions', () => ({
+vi.mock('@/modules/resume/adapters/history/queries/versions', () => ({
   getResumeHistoryVersionSnapshot: db.snapshot,
 }))
 
-vi.mock('@/lib/supabase/resume/history/queries', () => ({
+vi.mock('@/modules/resume/adapters/history/queries', () => ({
   createResumeHistoryVersion: db.create,
   updateResumeHistoryVersion: db.update,
   deleteResumeHistoryVersion: db.remove,
 }))
 
-vi.mock('@/lib/supabase/resume/history/restore', () => ({
+vi.mock('@/modules/resume/adapters/history/restore', () => ({
   restoreResumeHistoryVersion: db.restore,
 }))
 
-vi.mock('@/lib/supabase/resume/company/queries', () => ({
+vi.mock('@/modules/tracker/adapters/company/queries', () => ({
   listJobOptions: db.jobs,
 }))
 

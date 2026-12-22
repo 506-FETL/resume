@@ -1,4 +1,7 @@
-import type { CheckTarget, ResumeCheckIssue } from '@/lib/resume-checks/types'
+import type {
+  CheckTarget,
+  ResumeCheckIssue,
+} from '@/modules/optimization/domain/checks/types'
 import type { CheckFilter, ProofreadStatus } from '../../../../store/checks'
 import { ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -7,9 +10,9 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
-import { SECTION_LABELS } from '@/lib/resume-preparation/const'
+import { SECTION_LABELS } from '@/modules/optimization/domain/preparation/const'
 import { CHECK_LEVELS } from '../../../../utils/check-presentation'
 import { getCheckCategories } from '../../utils'
 

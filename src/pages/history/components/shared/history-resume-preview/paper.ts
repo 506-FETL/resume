@@ -1,5 +1,5 @@
-import type { ResumeDocumentState } from '@/components/resume/pagination/types'
-import type { ResumeSnapshot } from '@/lib/supabase/resume/history'
+import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
+import type { ResumeSnapshot } from '@/modules/resume/adapters/history'
 import { createContext, useLayoutEffect, useMemo } from 'react'
 
 export interface HistoryPaper {

@@ -16,7 +16,8 @@ const typescriptFiles = ['**/*.{ts,mts,cts,tsx}']
 const generatedComponentFiles = [
   'src/components/ui/**/*.{js,jsx,ts,tsx}',
   'src/components/animate-ui/**/*.{js,jsx,ts,tsx}',
-  '**/tiptap-*/**/*.{js,jsx,ts,tsx}',
+  'src/components/rich-text/{ui,ui-primitive}/**/*.{js,jsx,ts,tsx}',
+  'src/app/integrations/github-stars-button.tsx',
 ]
 
 const sourceLineCounts = new Map()

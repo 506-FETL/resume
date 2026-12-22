@@ -1,6 +1,6 @@
 import { next as Automerge } from '@automerge/automerge'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { ResumeNotFoundError } from '@/lib/resume-id'
+import { ResumeNotFoundError } from '@/modules/resume/domain/identity'
 import useResumeConfigStore from '../config'
 import useResumeStore from '../form'
 import { applyResumeFieldToDocument } from '../apply-field'
@@ -24,19 +24,24 @@ const io = vi.hoisted(() => ({
   toast: vi.fn(),
 }))
 
-vi.mock('@/lib/automerge/document/load-manager', () => ({
+vi.mock('@/modules/resume/adapters/automerge/document/load-manager', () => ({
   loadDocumentManager: io.load,
 }))
 
-vi.mock('@/lib/automerge/document/read-snapshot', () => ({
+vi.mock('@/modules/resume/adapters/automerge/document/read-snapshot', () => ({
   readAutomergeSnapshot: io.snapshot,
 }))
 
-vi.mock('@/lib/supabase/resume/form', () => ({ getResumeById: io.cloud }))
-vi.mock('@/lib/supabase/user', () => ({ getCurrentUser: io.user }))
+vi.mock('@/modules/resume/adapters/supabase/get-by-id', () => ({
+  getResumeById: io.cloud,
+}))
 
-vi.mock('@/lib/offline-resume-manager', async () => ({
-  ...(await import('@/lib/resume-id')),
+vi.mock('@/modules/identity/adapters/supabase', () => ({
+  getCurrentUser: io.user,
+}))
+
+vi.mock('@/modules/resume/adapters/indexeddb', async () => ({
+  ...(await import('@/modules/resume/domain/identity')),
   updateOfflineResume: io.saveLocal,
   getOfflineResumeById: io.readLocal,
 }))
@@ -52,7 +57,7 @@ vi.mock('@/store/resume-template', () => ({
   useResumeTemplateStore: { getState: () => ({ loadDefinition: io.preload }) },
 }))
 
-vi.mock('@/store/resume/working-document-sync.ts', () => ({
+vi.mock('@/modules/resume/application/working-document-sync', () => ({
   notifyWorkingDocumentPersisted: io.notify,
 }))
 

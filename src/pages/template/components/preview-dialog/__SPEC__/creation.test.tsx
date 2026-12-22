@@ -20,7 +20,7 @@ const api = vi.hoisted(() => ({
   beforeWrite: vi.fn(),
 }))
 
-vi.mock('@/lib/resume-template/source', () => ({
+vi.mock('@/modules/template/adapters/source', () => ({
   resumeTemplateSource: { getTemplateCatalogEntry: api.read },
 }))
 
@@ -30,8 +30,13 @@ vi.mock('@/store/resume-template/gallery-catalog', () => ({
   },
 }))
 
-vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => api.mobile }))
-vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => true }))
+vi.mock('@/hooks/viewport/use-mobile', () => ({
+  useIsMobile: () => api.mobile,
+}))
+
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
+  useReducedMotion: () => true,
+}))
 
 vi.mock('../../../hooks/use-preview-drawer', () => ({
   usePreviewDrawer: () => ({
@@ -41,7 +46,7 @@ vi.mock('../../../hooks/use-preview-drawer', () => ({
   }),
 }))
 
-vi.mock('@/lib/resume-preparation/storage', () => ({
+vi.mock('@/modules/optimization/adapters/preparation/storage', () => ({
   preparationScope: (owner: string) => owner,
   loadTemplateCreationDraft: api.load,
   saveTemplateCreationDraft: api.store,
@@ -56,7 +61,7 @@ vi.mock('../../../store/submit-creation', () => ({
 
 vi.mock('../../example-preview', () => ({ default: () => null }))
 
-vi.mock('@/features/template-catalog/hooks/use-template-preview', () => ({
+vi.mock('@/flows/template/catalog/hooks/use-template-preview', () => ({
   useTemplatePreview: () => ({ url: null }),
 }))
 

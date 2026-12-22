@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import type { ResumeDocumentState } from '@/components/resume/pagination/types'
+import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
 import { memo } from 'react'
 import { useCheckLayout } from '../../hooks/checks/use-check-layout'
 import { useResumeChecks } from '../../hooks/checks/use-resume-checks'

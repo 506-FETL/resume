@@ -5,7 +5,7 @@ import type {
   ResumeTemplateBinding,
   ResumeType,
   VisibilityFormType,
-} from '@/lib/schema'
+} from '@/modules/resume/contracts/snapshot'
 
 export type ResumePreviewData = Partial<ResumeSchema> &
   Pick<Partial<PersistedResumeSnapshot>, 'spacing' | 'font' | 'theme'> & {

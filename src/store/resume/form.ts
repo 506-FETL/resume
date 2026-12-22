@@ -1,7 +1,7 @@
-import type { FormDataMap } from './const'
+import type { FormDataMap } from '@/modules/resume/contracts/fields'
 import type { DocumentSlice } from './slices/document'
 import type { SyncSlice } from './slices/sync'
-import type { WriteOp } from '@/lib/automerge/document/operations/write-plan'
+import type { WriteOp } from '@/modules/resume/adapters/automerge/document/operations/write-plan'
 import type {
   ORDERType,
   PersistedResumeSnapshot,
@@ -9,28 +9,18 @@ import type {
   ResumeTemplateBinding,
   ResumeType,
   VisibilityItemsType,
-} from '@/lib/schema'
-import type { ResumeSnapshot } from '@/lib/supabase/resume/history'
+} from '@/modules/resume/contracts/snapshot'
+import type { ResumeSnapshot } from '@/modules/resume/contracts/history'
 import { create } from 'zustand'
 import {
-  DEFAULT_APPLICATION_INFO,
-  DEFAULT_BASICS,
-  DEFAULT_CAMPUS_EXPERIENCE,
-  DEFAULT_EDU_BACKGROUND,
-  DEFAULT_HOBBIES,
-  DEFAULT_HONORS_CERTIFICATES,
-  DEFAULT_INTERNSHIP_EXPERIENCE,
-  DEFAULT_JOB_INTENT,
   DEFAULT_ORDER,
-  DEFAULT_PROJECT_EXPERIENCE,
-  DEFAULT_SELF_EVALUATION,
-  DEFAULT_SKILL_SPECIALTY,
   DEFAULT_VISIBILITY,
-  DEFAULT_WORK_EXPERIENCE,
-} from '@/lib/schema'
+  RESUME_FORM_DEFAULTS,
+} from '@/modules/resume/contracts/snapshot'
 import useResumeConfigStore, { registerResumeConfigPersistence } from './config'
-import { FORM_DATA_KEYS, FORM_FIELD_DEFAULTS } from './const'
-import { applyPatch, sanitizeDeep } from './helpers'
+import { readFormData } from '@/modules/resume/domain/fields'
+import { applyPatch } from './helpers'
+import { sanitizeDeep } from '@/modules/resume/domain/sanitize'
 import {
   applyResumeChange,
   ensureSection,
@@ -78,21 +68,10 @@ export interface ResumeState extends FormSlice, SyncSlice, DocumentSlice {}
 
 const useResumeStore = create<ResumeState>()((set, get) => ({
   // --- Form state defaults ---
-  basics: DEFAULT_BASICS,
-  job_intent: DEFAULT_JOB_INTENT,
+  ...RESUME_FORM_DEFAULTS,
   order: DEFAULT_ORDER,
   activeTabId: 'basics',
   openSections: ['basics'],
-  application_info: DEFAULT_APPLICATION_INFO,
-  edu_background: DEFAULT_EDU_BACKGROUND,
-  work_experience: DEFAULT_WORK_EXPERIENCE,
-  internship_experience: DEFAULT_INTERNSHIP_EXPERIENCE,
-  campus_experience: DEFAULT_CAMPUS_EXPERIENCE,
-  project_experience: DEFAULT_PROJECT_EXPERIENCE,
-  skill_specialty: DEFAULT_SKILL_SPECIALTY,
-  honors_certificates: DEFAULT_HONORS_CERTIFICATES,
-  self_evaluation: DEFAULT_SELF_EVALUATION,
-  hobbies: DEFAULT_HOBBIES,
   visibility: DEFAULT_VISIBILITY,
   type: 'default',
   templateBinding: undefined,
@@ -104,15 +83,7 @@ const useResumeStore = create<ResumeState>()((set, get) => ({
   ...createDocumentSlice(set, get),
 
   // --- Form actions ---
-  getResumeFormData: () => {
-    const state = get()
-
-    return FORM_DATA_KEYS.reduce((acc, key) => {
-      ;(acc[key] as any) = state[key]
-
-      return acc
-    }, {} as FormDataMap)
-  },
+  getResumeFormData: () => readFormData(get()),
 
   getPersistedSnapshot: () => getPersistedSnapshot(get()),
 
@@ -251,9 +222,7 @@ const useResumeStore = create<ResumeState>()((set, get) => ({
     useResumeConfigStore.getState().resetConfig()
 
     const defaultState = {
-      ...Object.fromEntries(
-        FORM_DATA_KEYS.map((key) => [key, FORM_FIELD_DEFAULTS[key].default]),
-      ),
+      ...RESUME_FORM_DEFAULTS,
       order: DEFAULT_ORDER,
       visibility: DEFAULT_VISIBILITY,
     }

@@ -5,13 +5,13 @@ import {
   CollapsibleTrigger,
   CollapsibleContent,
 } from '@/components/ui/collapsible'
-import { SHARE_STATUS_META } from '@/features/share/const'
-import { deriveShareStatus } from '@/features/share/utils'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { SHARE_PURPOSE_LABELS } from '@/lib/share-purpose'
+import { SHARE_STATUS_META } from '@/flows/share/const'
+import { deriveShareStatus } from '@/modules/share/domain/status'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import { SHARE_PURPOSE_LABELS } from '@/modules/share/domain/purpose'
 import { cn } from '@/lib/utils'
 import { formatRelativeTime, formatDateTime } from '@/utils/date'
-import useShareStore from '@/store/share'
+import useShareStore from '@/flows/share/store'
 import { linkName } from '../../utils'
 import type { Share } from '../../types'
 import CardActions from '../card-actions'
@@ -39,7 +39,7 @@ export default function LinkCard({
     state.pendingShareIds.includes(share.id),
   )
 
-  const status = SHARE_STATUS_META[deriveShareStatus(share)]
+  const status = SHARE_STATUS_META[deriveShareStatus(share, Date.now())]
   const title = share.display_name || '未命名简历'
   const name = linkName(share)
   const purpose = share.purpose && SHARE_PURPOSE_LABELS[share.purpose]

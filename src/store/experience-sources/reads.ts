@@ -1,6 +1,6 @@
-import * as api from '@/lib/experience-sources/api'
-import { listArchivePage } from '@/lib/experience-sources/list-page'
-import type { ExperienceSourceReadResult } from '@/lib/experience-sources/types'
+import * as api from '@/modules/experience/adapters/remote/api'
+import { listArchivePage } from '@/modules/experience/adapters/remote/list-page'
+import type { ExperienceSourceReadResult } from '@/modules/experience/contracts/types'
 
 import type { ExperienceSlice, SourcePage } from './types'
 import { pending, sourceReadKey, sourceRequestKey } from './runtime'

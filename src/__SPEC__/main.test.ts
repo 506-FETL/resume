@@ -21,18 +21,19 @@ vi.mock('react-dom/client', () => ({
 
 vi.mock('@/lib/diagnostics', () => ({
   startDiagnostics: vi.fn(),
+  measureRequest: vi.fn(),
   record: app.record,
 }))
 
-vi.mock('@/components/auth-session/load', () => ({
+vi.mock('@/flows/identity/components/auth-session/load', () => ({
   authSession: { load: app.auth },
 }))
 
-vi.mock('@/components/auth-session/subscription', () => ({
+vi.mock('@/flows/identity/components/auth-session/subscription', () => ({
   startAuthSession: app.start,
 }))
 
-vi.mock('@/components/layout/workspace/load-dashboard-shell', () => ({
+vi.mock('@/app/layout/workspace/load-dashboard-shell', () => ({
   dashboardShell: { load: app.shell },
 }))
 
@@ -41,13 +42,15 @@ vi.mock('@/routes/visit', () => ({
   preloadPage: app.page,
 }))
 
-vi.mock('@/routes/first-resume', () => ({ prepareFirstResume: app.prepare }))
+vi.mock('@/routes/workspace/first-resume', () => ({
+  prepareFirstResume: app.prepare,
+}))
 
-vi.mock('@/features/first-resume/finish-opening', () => ({
+vi.mock('@/flows/resume/first-open/finish-opening', () => ({
   FinishOpening: () => null,
 }))
 
-vi.mock('@/lib/auth/recovery-callback', () => ({
+vi.mock('@/modules/identity/adapters/opening-callback', () => ({
   get hasAuthCallback() {
     return app.callback
   },

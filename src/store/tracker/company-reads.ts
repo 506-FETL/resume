@@ -1,6 +1,13 @@
 import { createStore } from 'zustand/vanilla'
-import supabase from '@/lib/supabase/client'
-import { collectPages } from '@/lib/supabase/pagination'
+import {
+  readCompanyFacts,
+  listCompanyMembers,
+} from '@/modules/tracker/adapters/company/process-reads'
+import { ACTIVE_COMPANY_STATUSES } from '@/modules/tracker/domain/process/status'
+import type {
+  CompanyMember,
+  CompanyFacts,
+} from '@/modules/tracker/contracts/reads'
 import {
   getTrackerAccountScope,
   onTrackerVisitEnd,
@@ -9,32 +16,18 @@ import {
 import type {
   ApplicationStatus,
   CompanyProcessPolicy,
-  JobApplication,
-} from '@/lib/tracker/types'
-import { getTrackerErrorMessage } from '@/lib/tracker/errors'
-
-type Member = Pick<
-  JobApplication,
-  'id' | 'position' | 'recruitment_batch' | 'status' | 'archived'
->
-
-const activeStatuses: ApplicationStatus[] = [
-  'applied',
-  'assessment',
-  'screen',
-  'written',
-  'interview',
-]
-
-type Facts = { process_policy: CompanyProcessPolicy; active: number }
+} from '@/modules/tracker/contracts/jobs'
+import { getTrackerErrorMessage } from '@/modules/tracker/domain/process/errors'
 
 type Result<T> = { data?: T; error?: string }
 
-export const facts = createStore(() => new Map<string, Result<Facts>>())
+export const facts = createStore(() => new Map<string, Result<CompanyFacts>>())
 
-export const members = createStore(() => new Map<string, Result<Member[]>>())
+export const members = createStore(
+  () => new Map<string, Result<CompanyMember[]>>(),
+)
 
-const queue = new Map<string, Result<Facts>>()
+const queue = new Map<string, Result<CompanyFacts>>()
 
 async function loadFacts() {
   const pending = new Map(queue)
@@ -47,31 +40,14 @@ async function loadFacts() {
   for (let start = 0; start < ids.length; start += 60) {
     const group = ids.slice(start, start + 60)
 
-    const { data, error } = await supabase
-      .from('tracker_companies')
-      .select('id,process_policy,company(count)')
-      .eq('user_id', owner!)
-      .in('id', group)
-      .in('company.status', activeStatuses)
+    const groupFacts = await readCompanyFacts(owner!, group)
 
     const results = new Map(facts.getState())
 
     for (const id of group) {
       if (results.get(id) !== pending.get(id)) continue
 
-      const row = data?.find((row) => row.id === id)
-
-      results.set(
-        id,
-        row
-          ? {
-              data: {
-                process_policy: row.process_policy as CompanyProcessPolicy,
-                active: row.company[0]?.count ?? 0,
-              },
-            }
-          : { error: error?.message || '未找到公司档案' },
-      )
+      results.set(id, groupFacts.get(id)!)
     }
 
     facts.setState(results, true)
@@ -81,7 +57,7 @@ async function loadFacts() {
 export function requestFacts(id: string) {
   if (facts.getState().has(id)) return
 
-  const pending: Result<Facts> = {}
+  const pending: Result<CompanyFacts> = {}
   const scheduled = queue.size > 0
 
   facts.setState(new Map(facts.getState()).set(id, pending), true)
@@ -93,32 +69,19 @@ export function requestFacts(id: string) {
 export async function readCompanyMembers(id: string) {
   const scope = getTrackerAccountScope()
 
-  return collectPages<Member>(async (from, to) => {
+  return listCompanyMembers(scope.userId!, id, () => {
     if (scope !== getTrackerAccountScope()) throw new Error('登录状态已变更')
-
-    const { data, error } = await supabase
-      .from('company')
-      .select('id,position,recruitment_batch,status,archived')
-      .eq('user_id', scope.userId!)
-      .eq('tracker_company_id', id)
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-      .range(from, to)
-
-    if (error) throw error
-
-    return data as Member[]
-  }, 200)
+  })
 }
 
 export async function requestMembers(id: string) {
   if (members.getState().has(id)) return
 
-  const pending: Result<Member[]> = {}
+  const pending: Result<CompanyMember[]> = {}
 
   members.setState(new Map(members.getState()).set(id, pending), true)
 
-  let result: Result<Member[]>
+  let result: Result<CompanyMember[]>
 
   try {
     result = { data: await readCompanyMembers(id) }
@@ -150,8 +113,8 @@ export function companyJobsChanged(
   invalidateCompany(id, 'members')
 
   if (
-    Boolean(before && activeStatuses.includes(before)) !==
-    Boolean(after && activeStatuses.includes(after))
+    Boolean(before && ACTIVE_COMPANY_STATUSES.includes(before)) !==
+    Boolean(after && ACTIVE_COMPANY_STATUSES.includes(after))
   )
     invalidateCompany(id, 'facts')
 }

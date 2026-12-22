@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { getUserDisplayName } from '@/hooks/use-current-user'
+import { getUserDisplayName } from '@/flows/identity/hooks/use-current-user'
 import useCurrentResumeStore from '@/store/resume/current'
 import useUserStore from '@/store/user'
 import { useCollaborationPanelValue } from '../../hooks/collaboration/use-collaboration-panel-value'

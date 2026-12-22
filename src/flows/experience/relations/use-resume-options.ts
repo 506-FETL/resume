@@ -1,0 +1,61 @@
+import { useEffect, useRef, useState } from 'react'
+import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
+import { listRelationOptions } from '@/modules/library/adapters/options/relations'
+
+type ResumeOption = { resume_id: string; display_name: string | null }
+
+export function useResumeOptions(open: boolean, ownerId: string | null) {
+  const [request, setRequest] = useState({ offset: 0 })
+  const loadedRequestRef = useRef<typeof request | null>(null)
+  const [options, setOptions] = useState<ResumeOption[]>([])
+  const [hasMore, setHasMore] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(
+    () =>
+      subscribeResumeReadChanges(() => {
+        setRequest({ offset: 0 })
+      }),
+    [],
+  )
+
+  useEffect(() => {
+    if (!open || !ownerId || loadedRequestRef.current === request) return
+
+    const controller = new AbortController()
+    const { offset } = request
+
+    setError(null)
+
+    listRelationOptions(ownerId, offset, controller.signal).then(
+      ({ data, count, error: cause }) => {
+        if (controller.signal.aborted) return
+        if (offset > 0 && cause?.code === 'PGRST103') {
+          setRequest({ offset: 0 })
+
+          return
+        }
+        if (cause || count === null) {
+          setError('简历列表读取失败。')
+
+          return
+        }
+
+        loadedRequestRef.current = request
+        setOptions((previous) => (offset ? previous.concat(data) : data))
+        setHasMore(offset + data.length < count)
+      },
+    )
+
+    return () => controller.abort()
+  }, [open, ownerId, request])
+
+  return {
+    options,
+    hasMore,
+    error,
+    loading: open && loadedRequestRef.current !== request && !error,
+    loadMore: () => setRequest({ offset: options.length }),
+    retry: () => setRequest({ ...request }),
+  }
+}

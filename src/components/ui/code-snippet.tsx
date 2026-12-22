@@ -9,7 +9,7 @@ import {
   CodeBlockLine,
   CodeBlockTitle,
 } from '@/components/ui/code-block'
-import { useHighlightedCode } from '@/hooks/use-highlighted-code'
+import { useHighlightedCode } from '@/hooks/rendering/use-highlighted-code'
 import { cn } from '@/lib/utils'
 
 export function CodeSnippet({

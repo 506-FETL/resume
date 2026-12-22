@@ -1,12 +1,12 @@
-import type { ResumeToolContext } from '@/features/optimization-tools/types'
+import type { ResumeToolContext } from '@/modules/optimization/ui/tools/types'
 import { ArrowDown, ArrowUp, Download, Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import escapeRegExp from 'lodash/escapeRegExp'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { bracketText } from '../shared/bracket-text'
+import { bracketText } from '../presentation/bracket-text'
 import { Checks } from './checks'
-import { CopyText } from '../shared/workspace'
+import { CopyText } from '../presentation/workspace'
 import { buildAtsPreview } from './utils'
 
 export default function AtsPreviewTool({

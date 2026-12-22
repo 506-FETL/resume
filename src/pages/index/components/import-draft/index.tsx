@@ -1,8 +1,8 @@
 import type { MouseEventHandler } from 'react'
-import type { ImportDraft } from '@/lib/resume-preparation/types'
+import type { ImportDraft } from '@/modules/optimization/domain/preparation/types'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { Button } from '@/components/ui/button'
 import { DURATION, EASE } from '@/lib/motion'
@@ -11,7 +11,7 @@ import {
   loadImportDraft,
   preparationScope,
   subscribePreparation,
-} from '@/lib/resume-preparation/storage'
+} from '@/modules/optimization/adapters/preparation/storage'
 import useUserStore from '@/store/user'
 
 export default function ImportDraftNotice({

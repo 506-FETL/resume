@@ -3,12 +3,12 @@ import {
   ImportError,
   readBoundedJson,
   type ImportErrorCode,
-} from '../shared/bounded-json.ts'
+} from '../shared/http/bounded-json.ts'
 import {
   buildCorsHeaders,
   corsPreflightResponse,
   isOriginAllowed,
-} from '../shared/cors.ts'
+} from '../shared/http/cors.ts'
 import {
   IMPORT_MAPPING_VERSION,
   MAX_IMPORT_AI_CHARACTERS,

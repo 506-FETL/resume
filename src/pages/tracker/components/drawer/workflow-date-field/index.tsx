@@ -1,6 +1,6 @@
 import dayjs from 'dayjs'
 import { CalendarIcon, X } from 'lucide-react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { TrackerCalendar } from '../deferred-sections'

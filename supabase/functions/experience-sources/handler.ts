@@ -1,13 +1,16 @@
-import { corsPreflightResponse, isOriginAllowed } from '../shared/cors.ts'
-import { createRequestContext } from '../shared/request-context.ts'
+import { corsPreflightResponse, isOriginAllowed } from '../shared/http/cors.ts'
+import { createRequestContext } from '../shared/http/request-context.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 import {
   authenticateSupabaseUser,
   SupabaseAuthenticationError,
-} from '../shared/supabase-auth.ts'
-import { boundedForm } from './form.ts'
-import { parseExperienceInput, ExperienceRequestError } from './input.ts'
-import { handleExperienceInput } from './operations.ts'
+} from '../shared/auth/supabase-auth.ts'
+import { boundedForm } from './protocol/form.ts'
+import {
+  parseExperienceInput,
+  ExperienceRequestError,
+} from './protocol/input.ts'
+import { handleExperienceInput } from './application/operations.ts'
 
 export async function handleExperienceRequest(request: Request) {
   if (request.method === 'OPTIONS')

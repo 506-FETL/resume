@@ -1,13 +1,13 @@
-import type { PreparationRecord } from '@/lib/resume-preparation/types'
-import type { ResumeCheckResult } from '@/lib/resume-checks/types'
+import type { PreparationRecord } from '@/modules/optimization/domain/preparation/types'
+import type { ResumeCheckResult } from '@/modules/optimization/domain/checks/types'
 import { useEffect, useRef } from 'react'
-import { useDebouncedValue } from '@/hooks/use-debounce'
-import { checkResume } from '@/lib/resume-checks/rules'
-import { derivedEvidence } from '@/lib/resume-preparation/evidence'
+import { useDebouncedValue } from '@/hooks/timing/use-debounce'
+import { checkResume } from '@/modules/optimization/adapters/checks/rules'
+import { derivedEvidence } from '@/modules/optimization/adapters/preparation/evidence'
 import {
   useDerivedMetadata,
   usePreparationRecord,
-} from '@/lib/resume-preparation/hooks'
+} from '@/flows/optimization/preparation/hooks'
 import { useEditorSnapshot } from '../document/use-editor-snapshot'
 import useResumeStore from '@/store/resume/form'
 import useUserStore from '@/store/user'

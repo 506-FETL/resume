@@ -1,4 +1,4 @@
-import type { TemplateCardSummary } from '@/lib/resume-template/source/types'
+import type { TemplateCardSummary } from '@/modules/template/adapters/source/types'
 import type { MouseEvent, ReactNode } from 'react'
 import {
   ArrowUpRight,
@@ -9,11 +9,11 @@ import {
 import { AnimatePresence, motion, useIsPresent } from 'motion/react'
 import { PaperSkeleton } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
-import { useTemplatePreview } from '@/features/template-catalog/hooks/use-template-preview'
-import { useDebouncedValue } from '@/hooks/use-debounce'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useTemplatePreview } from '@/flows/template/catalog/hooks/use-template-preview'
+import { useDebouncedValue } from '@/hooks/timing/use-debounce'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
-import { exampleKey } from '@/lib/resume-template/source/types'
+import { exampleKey } from '@/modules/template/adapters/source/types'
 import { usePaper } from '../../hooks/use-paper'
 import { useTemplatePrefetch } from '../../hooks/use-template-prefetch'
 import { useTemplatePageStore } from '../../store'

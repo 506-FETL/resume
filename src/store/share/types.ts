@@ -1,16 +1,16 @@
 import type {
   ShareManagementCounts,
   ShareGroup,
-} from '@/lib/supabase/resume/share/management'
+  ShareManagementStatus as ShareStatusFilter,
+} from '@/modules/share/contracts/management'
 import type { StateCreator } from 'zustand'
-import type { ShareStatusFilter } from '@/features/share/utils'
-import type { ShareResumeOption } from '@/lib/supabase/resume/share/option-pages'
+import type { ShareResumeOption } from '@/modules/library/contracts/options'
 import type {
   CreateShareOptions,
   CreateShareReleaseSource,
   ResolvedResumeShareRelease,
   ResumeShareRecord,
-} from '@/lib/supabase/resume/share.types'
+} from '@/modules/share/contracts/share.types'
 
 export interface SettingsPayload {
   showPhone?: boolean

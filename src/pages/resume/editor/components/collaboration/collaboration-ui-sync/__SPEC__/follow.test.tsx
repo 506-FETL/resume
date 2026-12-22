@@ -1,21 +1,23 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { createChannel } from '@/lib/collaboration/__SPEC__/realtime-channel'
+import { createChannel } from '@/modules/collaboration/adapters/__SPEC__/realtime-channel'
 import {
   COLLAB_UI_STATE_EVENT,
   COLLAB_UI_ACTION_EVENT,
   createUIStatePayload,
   createUIActionPayload,
-} from '@/lib/collaboration/ui'
+} from '@/modules/collaboration/adapters/ui-channel'
 import { CollaborationUISync } from '..'
 
 const connect = vi.hoisted(() => vi.fn())
 
-vi.mock('@/lib/supabase/client', () => ({ default: { channel: connect } }))
+vi.mock('@/lib/transport/supabase/client', () => ({
+  default: { channel: connect },
+}))
 
-vi.mock('@/lib/collaboration', async () => ({
-  ...(await import('@/lib/collaboration/ui')),
+vi.mock('@/flows/collaboration', async () => ({
+  ...(await import('@/modules/collaboration/adapters/ui-channel')),
   createRealtimeUserId: () => 1,
 }))
 

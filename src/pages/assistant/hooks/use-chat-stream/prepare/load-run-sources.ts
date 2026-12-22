@@ -1,5 +1,5 @@
-import type { ExperienceSourceRelation } from '@/lib/experience-sources/types'
-import { readExperienceSourceMetadata } from '@/lib/experience-sources/read-metadata'
+import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
+import { readExperienceSourceMetadata } from '@/modules/experience/adapters/remote/read-metadata'
 
 // 压缩与发送共用资料版本和更新时间，避免下一次请求把刚保存的摘要判为过期。
 export async function loadRunSources(

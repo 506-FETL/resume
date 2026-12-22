@@ -2,7 +2,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { toast } from 'sonner'
-import { useJobContextStore as jobs } from '@/lib/job-context-store'
+import { useJobContextStore as jobs } from '@/store/tracker/job-context'
 import user, { type SupabaseUser } from '@/store/user'
 import { useJobPreparation } from '../use-job-preparation'
 import { useDeriveJd } from '../use-derive-jd'
@@ -24,21 +24,22 @@ vi.mock('sonner', () => ({
 
 vi.mock('@/store/resume-library', () => ({ default: () => api.derive }))
 
-vi.mock('@/store/share', () => ({
+vi.mock('@/flows/share/store', () => ({
   default: { getState: () => ({ openDialog: api.share }) },
 }))
 
-vi.mock('@/lib/job-context', async () => ({
-  ...(await import('@/lib/job-context-store')),
+vi.mock('@/flows/tracker/job-context', () => ({
   bindJobResume: api.bind,
 }))
 
-vi.mock('@/lib/offline-resume-manager/queries', () => ({
+vi.mock('@/modules/resume/adapters/indexeddb/queries', () => ({
   getOfflineResumeProjection: api.local,
   isOfflineResumeId: (id: string) => id.startsWith('local-'),
 }))
 
-vi.mock('@/lib/supabase/resume/get-by-id', () => ({ getResumeById: api.cloud }))
+vi.mock('@/modules/resume/adapters/supabase/get-by-id', () => ({
+  getResumeById: api.cloud,
+}))
 
 const context = {
   id: 'job',

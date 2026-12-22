@@ -4,7 +4,7 @@ import * as React from 'react'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 
 import { cn } from '@/lib/utils'
-import { getPopperAnimationProps } from '@/lib/popper-animation'
+import { getPopperAnimationProps } from '@/lib/motion-behaviors/popper-animation'
 
 function Popover({
   ...props

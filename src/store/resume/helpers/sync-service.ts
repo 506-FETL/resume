@@ -1,22 +1,25 @@
 import type { StoreApi } from 'zustand'
-import type { PersistableResumeState } from '../const'
+import type { PersistableResumeState } from '@/modules/resume/contracts/fields'
 import type { ResumeState } from '../form'
-import type { AutomergeResumeDocument } from '@/lib/automerge'
+import type { AutomergeResumeDocument } from '@/modules/resume/adapters/automerge'
 import type {
   PersistedResumeSnapshot,
   ResumeAppearancePatch,
-} from '@/lib/schema'
-import { isOfflineResumeId } from '@/lib/offline-resume-manager'
-import { isResumeNotFoundError } from '@/lib/resume-id'
-import { getResumeById } from '@/lib/supabase/resume/form'
+} from '@/modules/resume/contracts/snapshot'
+import { isOfflineResumeId } from '@/modules/resume/adapters/indexeddb'
+import { isResumeNotFoundError } from '@/modules/resume/domain/identity'
+import { getResumeById } from '@/modules/resume/adapters/supabase/get-by-id'
 import {
   getFormPayload,
   hasPersistedAppearance,
   mapSourceToPersistedSnapshot,
   mergeSnapshotAppearance,
-} from '.'
+} from '@/modules/resume/domain/snapshot'
 import useResumeConfigStore from '../config'
-import { ONLINE_SYNC_DELAY, SYNC_DELAY } from '../const'
+import {
+  ONLINE_SYNC_DELAY,
+  SYNC_DELAY,
+} from '@/store/resume/persistence-settings'
 import useCurrentResumeStore from '../current'
 
 export type EditorMode = 'online' | 'offline' | null

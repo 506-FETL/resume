@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { test, expect, vi, afterEach } from 'vitest'
 import { fieldKey, locateCheckGeometry } from '../check-geometry'
-import type { CheckTarget } from '@/lib/resume-checks/types'
-import { checkResumeLayout } from '@/lib/resume-checks/layout'
-import { buildResumeSnapshot } from '@/lib/supabase/resume/history/build-snapshot'
+import type { CheckTarget } from '@/modules/optimization/domain/checks/types'
+import { checkResumeLayout } from '@/modules/optimization/adapters/checks/layout'
+import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 
 const target: CheckTarget = {
   section: 'work_experience',

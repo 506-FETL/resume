@@ -6,9 +6,9 @@ import {
   CollapsibleTrigger,
   CollapsibleContent,
 } from '@/components/ui/collapsible'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { cn } from '@/lib/utils'
-import { ToolPanelCard } from '../../shared/primitives'
+import { ToolPanelCard } from '../../presentation/primitives'
 import { JOB_DESCRIPTION_ANALYSIS_STEPS } from '../const'
 
 interface Props {

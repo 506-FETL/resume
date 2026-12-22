@@ -1,4 +1,4 @@
-import { ImportError, readBoundedJson } from '../shared/bounded-json.ts'
+import { ImportError, readBoundedJson } from '../shared/http/bounded-json.ts'
 import type {
   ImportMapping,
   SourceSpan,

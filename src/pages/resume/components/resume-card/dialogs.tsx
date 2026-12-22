@@ -1,5 +1,5 @@
-import type { ResumePreviewRequest } from '@/features/resume-preview/preview-types'
-import type { ResumeItem } from '@/store/resume-library/item'
+import type { ResumePreviewRequest } from '@/flows/template/preview/preview-types'
+import type { ResumeItem } from '@/store/resume-library/items/item'
 import useResumeListStore from '@/store/resume-library'
 import DeleteResumeDialog from '../delete-resume-dialog'
 import EditResumeDialog from '../edit-resume-dialog'

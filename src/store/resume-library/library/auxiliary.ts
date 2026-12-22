@@ -1,14 +1,14 @@
-import { getOfflineResumeSummariesByIds } from '@/lib/offline-resume-manager/queries'
+import { getOfflineResumeSummariesByIds } from '@/modules/resume/adapters/indexeddb/queries'
 import {
   getResumeLibraryOptionsPage,
   getResumeLibraryPage,
   RESUME_LIBRARY_PAGE_SIZE,
-} from '@/lib/supabase/resume/list/library'
-import { getCurrentUser } from '@/lib/supabase/user'
+} from '@/modules/library/adapters/supabase/library'
+import { getCurrentUser } from '@/modules/identity/adapters/supabase'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils'
-import type { ResumeItem } from '../item'
-import { compareResumes } from '../queries'
+import type { ResumeItem } from '../items/item'
+import { compareResumes } from '../listing/queries'
 import { readCompleteLibraryItems, type LibraryQueryCache } from './cache-model'
 import { getQueryCache, readLocalIndex } from './load-cache'
 import { rememberLibraryItems } from './parents'

@@ -1,7 +1,7 @@
 import { getDefaultConfig, twMerge } from 'tailwind-merge'
 import { expect, test } from 'vitest'
-import { compileClassRules } from '../../../scripts/compile-class-rules'
-import { createClassMerger } from '@/lib/merge-classes'
+import { compileClassRules } from '../../../scripts/vite/compile-class-rules'
+import { createClassMerger } from '@/lib/styles/merge-classes'
 
 test('生产环境的样式合并与默认规则一致，包括静态类、动态值、负数和变体', () => {
   const rules = compileClassRules()

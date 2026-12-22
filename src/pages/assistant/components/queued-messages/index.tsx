@@ -1,4 +1,4 @@
-import type { AssistantSubmission } from '@/store/assistant/composer-slice'
+import type { AssistantSubmission } from '@/store/assistant/slices/composer-slice'
 import { ChevronDown, Pencil, Play, Send, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
@@ -9,7 +9,7 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
 import { Textarea } from '@/components/ui/textarea'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { useChatStream } from '../../hooks/use-chat-stream'
 import useAssistantStore from '../../store'

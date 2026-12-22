@@ -1,4 +1,4 @@
-import { experiencePage } from '@/routes/experience'
+import { experiencePage } from '@/routes/experience/prepare'
 import { createPageEntry } from '@/routes/page-entry'
 
 const ExperienceEntry = createPageEntry(experiencePage)

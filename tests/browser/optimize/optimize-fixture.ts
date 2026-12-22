@@ -1,4 +1,7 @@
-import type { Finding, FixChecklistItem } from '@/lib/schema/ats'
+import type {
+  Finding,
+  FixChecklistItem,
+} from '@/modules/optimization/contracts/ats'
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 import { resumeId, serveCloudResume } from '../fixtures/cloud'

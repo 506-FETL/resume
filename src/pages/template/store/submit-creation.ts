@@ -1,16 +1,19 @@
 import type {
   CreatedTemplateResume,
   CreateTemplateResumeInput,
-} from '@/lib/resume-template/create/types'
+} from '@/flows/resume/creation/template/types'
 import {
   collectSectionEvidence,
   recordPreparationEvidence,
-} from '@/lib/resume-preparation/evidence'
-import { CreationLookupFailedError } from '@/lib/resume-template/create/types'
-import { exampleKey, templateKey } from '@/lib/resume-template/source/types'
-import { DEFAULT_ORDER } from '@/lib/schema/resume/form'
+} from '@/modules/optimization/adapters/preparation/evidence'
+import { CreationLookupFailedError } from '@/flows/resume/creation/template/types'
+import {
+  exampleKey,
+  templateKey,
+} from '@/modules/template/adapters/source/types'
+import { DEFAULT_ORDER } from '@/modules/resume/contracts/schema/form'
 import useResumeListStore from '@/store/resume-library'
-import { useResumeCreationStore } from '@/store/resume-creation'
+import { useResumeCreationStore } from '@/flows/resume/creation/creation-store'
 import { useResumeTemplateStore } from '@/store/resume-template'
 import useCurrentResumeStore from '@/store/resume/current'
 

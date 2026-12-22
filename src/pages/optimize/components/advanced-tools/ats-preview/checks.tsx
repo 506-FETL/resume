@@ -7,9 +7,9 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
-import { useIsMobile } from '@/hooks/use-mobile'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { EditResume } from '../shared/workspace'
+import { useIsMobile } from '@/hooks/viewport/use-mobile'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import { EditResume } from '../presentation/workspace'
 
 export function Checks({ checks, id }: { checks: TextCheck[]; id: string }) {
   const mobile = useIsMobile()

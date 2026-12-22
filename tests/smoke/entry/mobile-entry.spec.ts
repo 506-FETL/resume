@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { buildResumeSnapshot } from '@/lib/supabase/resume/history/build-snapshot'
+import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 import { createExample } from '../../support/playwright/editor-example'
 import { definition } from '../../support/playwright/template'
 

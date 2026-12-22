@@ -1,9 +1,7 @@
 import useUserStore from '@/store/user'
+import type { TrackerAccountScope } from '@/modules/tracker/contracts/account'
 
-export interface TrackerAccountScope {
-  userId: string | null
-  generation: number
-}
+export type { TrackerAccountScope } from '@/modules/tracker/contracts/account'
 
 let scope: TrackerAccountScope = {
   userId: useUserStore.getState().currentUser?.id ?? null,

@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from 'react'
 import { Plus, X } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useRef, useState } from 'react'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { Badge } from '@/components/ui/badge'

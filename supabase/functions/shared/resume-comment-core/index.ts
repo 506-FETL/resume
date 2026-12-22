@@ -9,21 +9,24 @@ export type {
   CommentProjectedBlock,
 } from './types.ts'
 
-export { stableStringify, createLegacyResumeEntryId } from './identity.ts'
+export {
+  stableStringify,
+  createLegacyResumeEntryId,
+} from './anchors/identity.ts'
 
-export { sha256Hex } from './hash.ts'
+export { sha256Hex } from './anchors/hash.ts'
 
 export {
   normalizeCommentText,
   splitCommentGraphemes,
   countCommentGraphemes,
-} from './text.ts'
+} from './projection/text.ts'
 
 export {
   normalizeCommentRichTextBlock,
   projectCommentRichTextBlocks,
-} from './rich-text.ts'
+} from './projection/rich-text.ts'
 
-export { buildCommentAnchorDocument } from './document.ts'
+export { buildCommentAnchorDocument } from './projection/document.ts'
 
-export { relocateResumeCommentAnchor } from './relocation.ts'
+export { relocateResumeCommentAnchor } from './anchors/relocation.ts'

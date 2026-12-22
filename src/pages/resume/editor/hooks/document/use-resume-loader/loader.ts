@@ -5,7 +5,7 @@ import { useCollaborationRoute, getCollaborationLoadKey } from './route'
 import { hydrateLoadedAppearance, isOwnerMustHostError } from './appearance'
 import { useResumeLoaderCleanup, useResumeDeletion } from './lifecycle'
 import { canReuseLoadedDocument } from './reuse'
-import type { PreparedGuestSession } from '@/lib/collaboration'
+import type { PreparedGuestSession } from '@/flows/collaboration'
 import { useEffect, useRef, useState } from 'react'
 import {
   matchPath,
@@ -14,14 +14,14 @@ import {
   useSearchParams,
 } from 'react-router-dom'
 import { toast } from 'sonner'
-import { getUserDisplayName } from '@/hooks/use-current-user'
-import { sanitizeAppRedirect } from '@/lib/auth/redirect'
+import { getUserDisplayName } from '@/flows/identity/hooks/use-current-user'
+import { sanitizeAppRedirect } from '@/modules/identity/application/auth/redirect'
 import {
   CollaborationOperationError,
   getStoredSessionRole,
   useCollaborationStore,
-} from '@/lib/collaboration'
-import { isResumeNotFoundError } from '@/lib/resume-id'
+} from '@/flows/collaboration'
+import { isResumeNotFoundError } from '@/modules/resume/domain/identity'
 import useResumeConfigStore from '@/store/resume/config'
 import useCurrentResumeStore from '@/store/resume/current'
 import useResumeStore from '@/store/resume/form'

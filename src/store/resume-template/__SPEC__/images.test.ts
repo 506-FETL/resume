@@ -3,9 +3,11 @@ import { createTemplateImageStore } from '../images'
 import type {
   TemplateSource,
   TemplateAssetRef,
-} from '@/lib/resume-template/source/types'
+} from '@/modules/template/adapters/source/types'
 
-vi.mock('@/lib/resume-template/source', () => ({ resumeTemplateSource: {} }))
+vi.mock('@/modules/template/adapters/source', () => ({
+  resumeTemplateSource: {},
+}))
 
 const image: TemplateAssetRef = {
   hash: 'a',

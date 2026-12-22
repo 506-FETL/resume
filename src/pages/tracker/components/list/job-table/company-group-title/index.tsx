@@ -1,5 +1,5 @@
-import { useCompanyFacts } from '@/features/tracker/use-company-reads'
-import type { JobApplication } from '@/lib/tracker/types'
+import { useCompanyFacts } from '@/flows/tracker/use-company-reads'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { Skeleton } from '@/components/ui/skeleton'
 import { invalidateCompany } from '@/store/tracker/company-reads'
 import { Button } from '@/components/ui/button'

@@ -38,7 +38,7 @@ const load = vi.hoisted(() =>
   })),
 )
 
-vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: mobile }))
+vi.mock('@/hooks/viewport/use-mobile', () => ({ useIsMobile: mobile }))
 
 vi.mock('@/components/ui/sidebar/mobile-sidebar/load', () => ({
   mobileNavigation: { load },

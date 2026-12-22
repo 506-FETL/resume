@@ -2,12 +2,12 @@ import type {
   ApplicationStatus,
   JobApplication,
   StageDetail,
-} from '@/lib/tracker/types'
+} from '@/modules/tracker/contracts/jobs'
 import { APPLICATION_STATUS_CONFIG, TRACKER_NEXT_ACTION_LABELS } from '../const'
 import {
   getEndedApplicationStage,
   transitionJobWorkflow,
-} from '@/lib/tracker/workflow'
+} from '@/modules/tracker/domain/process/workflow'
 
 export interface TrackerNextAction {
   label: string
@@ -35,7 +35,8 @@ export function autoCompleteStages(
       interview_sub_stages: [],
     },
     newStatus,
-    autoSetCurrentDate ? undefined : '',
+    autoSetCurrentDate ? new Date().toISOString().slice(0, 10) : '',
+    () => crypto.randomUUID(),
   ).stage_details
 }
 

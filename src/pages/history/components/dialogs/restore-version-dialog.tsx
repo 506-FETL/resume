@@ -1,9 +1,9 @@
-import { restoreDialogFocus } from '@/lib/dialog-focus'
+import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { Spinner } from '@/components/ui/spinner'
 import type {
   RestoreStrategy,
   ResumeHistoryVersionListItem,
-} from '@/lib/supabase/resume/history'
+} from '@/modules/resume/adapters/history'
 import { AlertTriangle, RotateCcw } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'

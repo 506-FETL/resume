@@ -1,11 +1,12 @@
+import { prepareWorkspaceTransport } from './app/runtime/supabase'
 import { startDiagnostics, record } from './lib/diagnostics'
 import { StrictMode } from 'react'
-import { FinishOpening } from '@/features/first-resume/finish-opening'
+import { FinishOpening } from '@/flows/resume/first-open/finish-opening'
 import { preload } from 'react-dom'
-import type { prepareFirstResume } from '@/routes/first-resume'
-import { authSession } from '@/components/auth-session/load'
-import { dashboardShell } from '@/components/layout/workspace/load-dashboard-shell'
-import { hasAuthCallback } from '@/lib/auth/recovery-callback'
+import type { prepareFirstResume } from '@/routes/workspace/first-resume'
+import { authSession } from '@/flows/identity/components/auth-session/load'
+import { dashboardShell } from '@/app/layout/workspace/load-dashboard-shell'
+import { hasAuthCallback } from '@/modules/identity/adapters/opening-callback'
 import { WORKSPACE_PATH } from '@/lib/workspace-path'
 import { describeRoute } from '@/routes/policy'
 import { selectWorkspaceVisit, preloadPage } from '@/routes/visit'
@@ -44,10 +45,11 @@ if (pathname === '/' && hasAuthCallback) {
 }
 
 // 先发起认证，避免外壳先挂载后访客还要等待身份骨架退出。界面不等待认证结果。
+if (!isPublicHome && !hasAuthCallback) prepareWorkspaceTransport()
 if (!isPublicHome) authSession.load().catch(() => {})
 
 if (route.startSession) {
-  import('./components/auth-session/subscription')
+  import('./flows/identity/components/auth-session/subscription')
     .then(({ startAuthSession }) => startAuthSession())
     .catch(() => {})
 }
@@ -65,7 +67,7 @@ const preparation =
   !search &&
   !hash &&
   document.getElementById('first-resume')
-    ? import('@/routes/first-resume').catch(() => undefined)
+    ? import('@/routes/workspace/first-resume').catch(() => undefined)
     : undefined
 
 async function loadPage() {

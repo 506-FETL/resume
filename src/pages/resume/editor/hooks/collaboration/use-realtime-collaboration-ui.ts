@@ -3,13 +3,12 @@ import type {
   RemoteUserUIState,
   UIAction,
   UIActionBroadcastPayload,
-} from '@/lib/collaboration'
-import type { ORDERType } from '@/lib/schema'
+} from '@/flows/collaboration'
+import type { ORDERType } from '@/modules/resume/contracts/snapshot'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
-import { useThrottledCallback } from '@/hooks/use-throttled-callback'
+import { useThrottledCallback } from '@/hooks/timing/use-throttled-callback'
 import {
   bindCollaborationUIChannel,
-  buildCollaborationUIChannelName,
   COLLAB_UI_ACTION_EVENT,
   COLLAB_UI_STATE_EVENT,
   createRealtimeUserId,
@@ -19,8 +18,8 @@ import {
   mergeRemoteUIState,
   removeRemoteUIUser,
   trackCollaborationUIChannelPresence,
-} from '@/lib/collaboration'
-import supabase from '@/lib/supabase/client'
+} from '@/flows/collaboration'
+import { openCollaborationChannel } from '@/modules/collaboration/adapters/realtime-channel'
 
 interface UseRealtimeCollaborationUIOptions {
   roomName: string
@@ -106,7 +105,7 @@ export function useRealtimeCollaborationUI({
 
   useEffect(() => {
     const channel = bindCollaborationUIChannel({
-      channel: supabase.channel(buildCollaborationUIChannelName(roomName)),
+      channel: openCollaborationChannel(roomName),
       selfUserId: connectionId,
       onRemoteUserJoin: broadcastState,
       onRemoteUserLeave: (userId) => {

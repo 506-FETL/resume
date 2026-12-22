@@ -8,7 +8,7 @@ import {
   InputGroupInput,
 } from '@/components/ui/input-group'
 import { PresenceDiv } from '@/components/motion/presence-item'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { useLibrarySearch } from '../../hooks/use-library-search'
 

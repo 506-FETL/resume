@@ -1,4 +1,4 @@
-import { restoreDialogFocus } from '@/lib/dialog-focus'
+import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { Spinner } from '@/components/ui/spinner'
 import type { RestoreStrategy } from '../../types'
 import { Trash2 } from 'lucide-react'

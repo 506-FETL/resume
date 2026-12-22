@@ -1,11 +1,9 @@
+import { notifyWorkingDocumentPersisted } from '@/modules/resume/application/working-document-sync'
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
-import type { PersistedResumeSnapshot } from '@/lib/schema'
-import {
-  notifyWorkingDocumentPersisted,
-  assertWorkingDocumentCommentsReady,
-} from '@/store/resume/working-document-sync'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/snapshot'
+import { assertWorkingDocumentCommentsReady } from '@/flows/review/sync/subscriptions'
 import { useCommentReviewMode } from '../review-mode'
 import { useWorkingDocumentCommentSync } from '../document-sync'
 
@@ -26,20 +24,20 @@ const api = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('@/lib/supabase/resume/history/queries', () => ({
+vi.mock('@/modules/resume/adapters/history/queries', () => ({
   listResumeVersions: api.list,
   getResumeVersionForShare: api.get,
 }))
 
-vi.mock('@/store/resume/helpers', () => ({
+vi.mock('@/modules/resume/domain/snapshot', () => ({
   mapSourceToPersistedSnapshot: (s: unknown) => s,
 }))
 
-vi.mock('@/features/resume-comments/api/client.ts', () => ({
+vi.mock('@/modules/review/adapters/api/client.ts', () => ({
   isResumeCommentClientError: (e: { code?: string }) => !!e.code,
 }))
 
-vi.mock('@/lib/resume-comments/document.ts', () => ({
+vi.mock('@/modules/review/domain/anchors/document.ts', () => ({
   buildCommentAnchorDocument: () => ({
     document: { body: '新内容' },
     documentHash: 'new',
@@ -50,7 +48,7 @@ vi.mock('../prepare-write', () => ({
   usePrepareWorkingCommentWrite: () => api.prepare,
 }))
 
-vi.mock('@/features/resume-comments/context', () => ({
+vi.mock('@/flows/review/threads/context', () => ({
   useResumeCommentStore: () => api.state.scope.id,
   useResumeCommentContext: () => ({
     client: api.client,

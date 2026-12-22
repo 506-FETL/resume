@@ -2,14 +2,17 @@ import type {
   ApplicationStatus,
   JobApplication,
   TrackerMetricKey,
-} from '@/lib/tracker/types'
+} from '@/modules/tracker/contracts/jobs'
 import { APPLICATION_STATUS_CONFIG, APPLICATION_STATUS_ORDER } from '../const'
-import { getEndedApplicationStage } from '@/lib/tracker/workflow'
-import { filterJobs, matchesMetric } from '@/lib/tracker/filtering'
+import { getEndedApplicationStage } from '@/modules/tracker/domain/process/workflow'
+import {
+  filterJobs,
+  matchesMetric,
+} from '@/modules/tracker/domain/process/filtering'
 import {
   isJobPendingFollowUp,
   comparePendingFollowUpUrgency,
-} from '@/lib/tracker/follow-up'
+} from '@/modules/tracker/domain/process/follow-up'
 
 export interface TrackerOverviewStats {
   total: number
@@ -39,11 +42,12 @@ export function resolveTrackerMetricStatus(
 }
 
 export function getPendingJob(jobs: JobApplication[]) {
+  const now = Date.now()
   let pendingJob: JobApplication | undefined
 
   for (const job of jobs) {
     if (
-      isJobPendingFollowUp(job) &&
+      isJobPendingFollowUp(now, job) &&
       (!pendingJob || comparePendingFollowUpUrgency(job, pendingJob) < 0)
     )
       pendingJob = job
@@ -99,7 +103,10 @@ export function getTrackerOverviewStats(
   companyId: string | null = null,
   focusedOnly = false,
 ): TrackerOverviewStats {
+  const now = Date.now()
+
   const scopedJobs = filterJobs(
+    now,
     companyId
       ? jobs.filter((job) => job.tracker_company_id === companyId)
       : jobs,
@@ -119,7 +126,7 @@ export function getTrackerOverviewStats(
   ).length
 
   const countMetric = (key: TrackerMetricKey) =>
-    scopedJobs.filter((job) => matchesMetric(job, key)).length
+    scopedJobs.filter((job) => matchesMetric(now, job, key)).length
 
   const responseRate =
     appliedPlus === 0 ? 0 : Math.round((responsePlus / appliedPlus) * 100)

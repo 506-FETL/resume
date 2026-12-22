@@ -1,5 +1,5 @@
 import { motion, useIsPresent } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { memo, type ComponentProps, type Ref } from 'react'
 import { MessageScrollerItem } from '@/components/ui/message-scroller'
 import { DURATION, EASE } from '@/lib/motion'

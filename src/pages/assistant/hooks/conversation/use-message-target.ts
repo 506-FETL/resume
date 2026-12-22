@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import { useEffect, useState } from 'react'
 import { useMessageScroller } from '@/components/ui/message-scroller'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import {
   CONVERSATION_BOTTOM_TARGET,
   MESSAGE_HIGHLIGHT_DURATION_MS,

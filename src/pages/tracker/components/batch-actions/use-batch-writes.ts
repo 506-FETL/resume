@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { ApplicationStatus } from '@/lib/tracker/types'
+import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
 import useTrackerStore from '../../store'
 import {
   assertTrackerAccountScope,
@@ -7,7 +7,7 @@ import {
   isTrackerAccountScopeCurrent,
   isTrackerAccountScopeError,
 } from '@/store/tracker/account-scope'
-import { getTrackerErrorMessage } from '@/lib/tracker/errors'
+import { getTrackerErrorMessage } from '@/modules/tracker/domain/process/errors'
 import { toast } from 'sonner'
 
 type Operation = ApplicationStatus | 'archive' | 'delete'

@@ -1,5 +1,5 @@
-import type { GenerateVariantArgs } from '@/lib/jd-variant/types'
-import useUserStore from '@/store/user'
+import type { GenerateVariantArgs } from '@/modules/optimization/domain/variant/types'
+import type { VariantPorts } from '../types'
 import { makeIdleTask } from '../types'
 import { markDraftFailed } from './task-actions'
 import {
@@ -9,7 +9,11 @@ import {
   type SetState,
 } from './task-state'
 
-export function createStartGenerate(set: SetState, get: GetState) {
+export function createStartGenerate(
+  set: SetState,
+  get: GetState,
+  ports: VariantPorts,
+) {
   const patch = makePatch(set)
 
   return async (args: GenerateVariantArgs) => {
@@ -18,18 +22,15 @@ export function createStartGenerate(set: SetState, get: GetState) {
     controllers.get(parentResumeId)?.abort()
 
     const ctrl = new AbortController()
-    const ownerId = useUserStore.getState().currentUser?.id ?? null
+    const ownerId = ports.owner()
 
     const assertOwner = () => {
-      if (
-        ctrl.signal.aborted ||
-        (useUserStore.getState().currentUser?.id ?? null) !== ownerId
-      )
+      if (ctrl.signal.aborted || ports.owner() !== ownerId)
         throw new Error('登录状态已改变，请重新发起岗位定制')
     }
 
-    const unsubscribe = useUserStore.subscribe((state) => {
-      if ((state.currentUser?.id ?? null) !== ownerId) {
+    const unsubscribe = ports.subscribeOwner((id) => {
+      if (id !== ownerId) {
         ctrl.abort()
 
         patch(parentResumeId, {
@@ -43,10 +44,13 @@ export function createStartGenerate(set: SetState, get: GetState) {
     patch(parentResumeId, { ...makeIdleTask(parentResumeId), phase: 'parsing' })
 
     try {
-      const { runGeneration } = await import('./run-generation')
+      const [{ runGeneration }, model] = await Promise.all([
+        import('./run-generation'),
+        ports.loadModel(),
+      ])
 
       assertOwner()
-      await runGeneration(args, get, patch, ctrl, ownerId, assertOwner)
+      await runGeneration(args, get, patch, ctrl, ownerId, assertOwner, model)
     } catch (err) {
       if (ctrl.signal.aborted) {
         return

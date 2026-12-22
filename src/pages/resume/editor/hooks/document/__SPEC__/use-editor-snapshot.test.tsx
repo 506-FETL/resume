@@ -9,7 +9,7 @@ vi.mock('@/store/resume/form', async () => {
   const { create } = await import('zustand')
 
   const { mapSourceToPersistedSnapshot } =
-    await import('@/store/resume/helpers/transform')
+    await import('@/modules/resume/domain/snapshot')
 
   return {
     default: create(() =>

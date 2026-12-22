@@ -1,6 +1,6 @@
 import type { RefObject } from 'react'
-import type { ORDERType } from '@/lib/schema'
-import { useCollaborationStore } from '@/lib/collaboration'
+import type { ORDERType } from '@/modules/resume/contracts/snapshot'
+import { useCollaborationStore } from '@/flows/collaboration'
 import { CollaborationUISync } from '../collaboration-ui-sync'
 import { RealtimeCursors } from '../realtime-cursors'
 

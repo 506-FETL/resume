@@ -10,12 +10,9 @@ import {
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
 import { definition } from '../../../../../tests/support/playwright/template'
-import { buildResumeSnapshot } from '@/lib/supabase/resume/history/build-snapshot'
-import type { useCommentRealtime } from '@/features/resume-comments/hooks/use-comment-realtime'
-import {
-  bootstrap,
-  selection,
-} from '@/features/resume-comments/__SPEC__/fixtures'
+import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
+import type { useCommentRealtime } from '@/flows/review/threads/hooks/use-comment-realtime'
+import { bootstrap, selection } from '@/flows/review/threads/__SPEC__/fixtures'
 import ResumeSharePage from '../index'
 
 const { fetchShare, realtime, print, measured } = vi.hoisted(() => ({
@@ -25,29 +22,34 @@ const { fetchShare, realtime, print, measured } = vi.hoisted(() => ({
   measured: vi.fn(),
 }))
 
-vi.mock('@/lib/supabase/resume/share-view', () => ({
+vi.mock('@/modules/share/adapters/share-view', () => ({
   fetchSharedResume: fetchShare,
 }))
 
-vi.mock('@/routes/share-view', () => ({ takeShareOpening: vi.fn() }))
+vi.mock('@/routes/share/view', () => ({ takeShareOpening: vi.fn() }))
 
-vi.mock('@/features/resume-comments/hooks/use-comment-realtime', () => ({
+vi.mock('@/flows/review/threads/hooks/use-comment-realtime', () => ({
   useCommentRealtime: realtime,
 }))
 
-vi.mock('@/features/resume-comments/api/client/auth-token', () => ({
+vi.mock('@/modules/review/adapters/api/client/transport/auth-token', () => ({
   getCommentAuthToken: async () => null,
   cachedAuthUserId: null,
 }))
 
-vi.mock('@/hooks/use-current-user', () => ({ default: () => null }))
-vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => true }))
+vi.mock('@/flows/identity/hooks/use-current-user', () => ({
+  default: () => null,
+}))
 
-vi.mock('@/components/resume/pagination/use-resume-print', () => ({
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
+  useReducedMotion: () => true,
+}))
+
+vi.mock('@/modules/template/ui/pagination/use-resume-print', () => ({
   useResumePrint: () => print,
 }))
 
-vi.mock('@/components/resume/scaled-readonly-preview', () => ({
+vi.mock('@/flows/template/components/resume/scaled-readonly-preview', () => ({
   default: (props: {
     appearance: { basics: { name: string } }
     onDocumentStateChange: () => void

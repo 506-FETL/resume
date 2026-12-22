@@ -6,16 +6,16 @@ import {
 } from '@/components/ui/popover'
 import { formatBytes } from '@/components/ui/file-upload/utils'
 import { Skeleton } from '@/components/ui/skeleton'
-import SourceIcon from '@/features/experience-sources/source-icon'
-import { fileMark } from '@/features/experience-sources/source-icon/file-mark'
+import SourceIcon from '@/modules/experience/ui/source-icon'
+import { fileMark } from '@/modules/experience/ui/source-icon/file-mark'
 import {
   formatSourceDate,
   STATUS_LABEL,
-} from '@/features/experience-sources/utils'
+} from '@/flows/experience/library/utils'
 import type {
   ExperienceSource,
   ExperienceSourceVersion,
-} from '@/lib/experience-sources/types'
+} from '@/modules/experience/contracts/types'
 
 export function SourceHeading({
   source,

@@ -1,10 +1,13 @@
 import { useTrackerOverview } from '../../hooks/use-tracker-overview'
 import type { RefCallback } from 'react'
-import type { ApplicationStatus, JobApplication } from '@/lib/tracker/types'
+import type {
+  ApplicationStatus,
+  JobApplication,
+} from '@/modules/tracker/contracts/jobs'
 import type { CrossListDropResult } from '@/components/ui/cross-list-drag'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { motion } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'

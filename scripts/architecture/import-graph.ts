@@ -46,6 +46,7 @@ export function imports(
   code: string,
   files: Set<string>,
   packages?: Dependency[],
+  unresolved?: Dependency[],
 ) {
   const source = ts.createSourceFile(from, code, ts.ScriptTarget.Latest)
   const result: Dependency[] = []
@@ -58,6 +59,7 @@ export function imports(
     if (to) result.push({ from, to, kind })
     else if (!/^(?:[./]|@[/])/.test(name.text))
       packages?.push({ from, to: name.text, kind })
+    else unresolved?.push({ from, to: name.text, kind })
   }
 
   function visit(node: ts.Node) {
@@ -115,12 +117,13 @@ export function readGraph() {
   )
 
   const packages: Dependency[] = []
+  const unresolved: Dependency[] = []
 
   const edges = [...files].flatMap((file) =>
-    imports(file, readFileSync(file, 'utf8'), files, packages),
+    imports(file, readFileSync(file, 'utf8'), files, packages, unresolved),
   )
 
-  return { files, edges, packages }
+  return { files, edges, packages, unresolved }
 }
 
 export function staticImports(edges: Dependency[]) {

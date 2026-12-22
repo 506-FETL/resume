@@ -32,11 +32,11 @@ vi.mock('@/store/resume-library', () => ({
   ),
 }))
 
-vi.mock('@/lib/offline-resume-manager/mutations', () => ({
+vi.mock('@/modules/resume/adapters/indexeddb/mutations', () => ({
   updateOfflineResumeMeta: actions.local,
 }))
 
-vi.mock('@/lib/supabase/resume/config', () => ({
+vi.mock('@/modules/resume/adapters/supabase/config', () => ({
   updateResumeLibraryMeta: actions.cloud,
 }))
 

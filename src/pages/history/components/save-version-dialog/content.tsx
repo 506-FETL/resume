@@ -1,6 +1,6 @@
 import type { FormEvent } from 'react'
 import type { VersionMetadataDraft } from '../../types'
-import { restoreDialogFocus } from '@/lib/dialog-focus'
+import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { Save } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'

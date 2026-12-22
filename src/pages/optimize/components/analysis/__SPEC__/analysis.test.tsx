@@ -17,7 +17,7 @@ import { useIssueSave } from '../../../hooks/use-issue-save'
 import { reviewIssues } from '../source-document/utils'
 import IssueAnalysis from '..'
 import SourceDocument from '../source-document'
-import { normalizeResumeFormData } from '@/lib/schema'
+import { normalizeResumeFormData } from '@/modules/resume/contracts/snapshot'
 
 const api = vi.hoisted(() => ({
   fetch: vi.fn(),
@@ -33,18 +33,23 @@ vi.mock('@/store/user', async () => ({
   })),
 }))
 
-vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: api.mobile }))
-vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => true }))
+vi.mock('@/hooks/viewport/use-mobile', () => ({ useIsMobile: api.mobile }))
+
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
+  useReducedMotion: () => true,
+}))
 
 vi.mock('../../../utils/resume-data', () => ({
   fetchResumeDataForAnalysis: api.fetch,
 }))
 
-vi.mock('@/lib/automerge/document/sync', () => ({
+vi.mock('@/modules/resume/adapters/automerge/document/sync', () => ({
   syncAutomergeDocument: api.sync,
 }))
 
-vi.mock('@/lib/supabase/resume/ats', () => ({ updateAtsConfig: api.update }))
+vi.mock('@/modules/optimization/adapters/ats', () => ({
+  updateAtsConfig: api.update,
+}))
 
 const descriptor = Object.getOwnPropertyDescriptor(
   HTMLElement.prototype,

@@ -6,7 +6,7 @@ import {
   useMessageScrollerVisibility,
 } from '@shadcn/react/message-scroller'
 import { cn } from '@/lib/utils'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 
 import { Button } from '@/components/ui/button'
 import { ArrowDownIcon } from 'lucide-react'

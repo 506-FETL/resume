@@ -245,11 +245,11 @@ test.describe('手机浏览', () => {
     await page.evaluate(async () => {
       await window.assistant.createLocal('前端工程师')
 
-      const path = '/src/lib/offline-resume-manager/database.ts'
+      const path = '/src/modules/resume/adapters/indexeddb/storage/database.ts'
 
       const { getDB } = (await import(
         path
-      )) as typeof import('@/lib/offline-resume-manager/database')
+      )) as typeof import('@/modules/resume/adapters/indexeddb/storage/database')
 
       const db = await getDB()
       const [original] = await db.getAll('resumes')

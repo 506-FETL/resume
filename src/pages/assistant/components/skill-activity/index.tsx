@@ -1,8 +1,8 @@
-import type { AiSkillActivity } from '@/lib/ai/types'
+import type { AiSkillActivity } from '@/modules/assistant/contracts/types'
 import { ArrowUpRight, BookOpen, CircleAlert } from 'lucide-react'
 import { motion } from 'motion/react'
 import { memo } from 'react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import AnimatedContent from '@/components/motion/animated-content'
 import {
   Trace,
@@ -14,7 +14,7 @@ import {
   TraceLine,
   TraceTitle,
 } from '@/components/ui/trace'
-import { getSkillDefinition } from '@/lib/ai/skills/catalog'
+import { getSkillDefinition } from '@/modules/assistant/skills/catalog'
 import { DURATION, EASE } from '@/lib/motion'
 
 const SkillActivity = memo(function SkillActivity({

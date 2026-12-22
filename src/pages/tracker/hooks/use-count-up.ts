@@ -1,4 +1,4 @@
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useEffect, useRef, useState } from 'react'
 import { DURATION } from '@/lib/motion'
 

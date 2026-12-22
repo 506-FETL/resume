@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import type { Drawer } from '@/components/ui/drawer'
-import { useIsMobile } from '@/hooks/use-mobile'
-import { createCompany } from '@/lib/supabase/resume/company/mutations'
-import { extractJobProfile } from '@/lib/supabase/resume/job-profile'
+import { useIsMobile } from '@/hooks/viewport/use-mobile'
+import { createCompany } from '@/modules/tracker/adapters/company/mutations'
+import { extractJobProfile } from '@/modules/tracker/adapters/job-profile'
 import {
   assertTrackerAccountScope,
   createTrackerAccountGuard,

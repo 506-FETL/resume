@@ -10,11 +10,11 @@ test('分页只略过超出末页的留白，保留真实末行和不可拆分�
   await page.goto('/tests/browser/fixtures/options/options.html')
 
   const results = await page.evaluate(async () => {
-    const path = '/src/components/resume/pagination/utils/measurement.ts'
+    const path = '/src/modules/template/ui/pagination/utils/measurement.ts'
 
     const { measurePaginationSnapshot } = (await import(
       path
-    )) as typeof import('@/components/resume/pagination/utils/measurement')
+    )) as typeof import('@/modules/template/ui/pagination/utils/measurement')
 
     const viewport = document.createElement('div')
     const source = document.createElement('div')
@@ -67,7 +67,7 @@ test('未声明分页规则的栏目标题随第一行换页，后面的正文�
   await page.goto('/tests/browser/fixtures/options/options.html')
 
   const positions = await page.evaluate(async (template) => {
-    const root = '/src/components/resume/'
+    const root = '/src/modules/template/ui/'
     const fixture = '/tests/browser/fixtures/editor/pagination-heading.tsx'
 
     const { mountHeading } = (await import(
@@ -76,7 +76,7 @@ test('未声明分页规则的栏目标题随第一行换页，后面的正文�
 
     const { measurePaginationSnapshot } = (await import(
       root + 'pagination/utils/measurement.ts'
-    )) as typeof import('@/components/resume/pagination/utils/measurement')
+    )) as typeof import('@/modules/template/ui/pagination/utils/measurement')
 
     const viewport = document.createElement('div')
     const source = document.createElement('div')

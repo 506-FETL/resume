@@ -1,12 +1,12 @@
 import type {
   AdvancedToolKey,
   ResumeToolContext,
-} from '@/features/optimization-tools/types'
+} from '@/modules/optimization/ui/tools/types'
 import type { AtsProgress } from './types'
 import { toast } from 'sonner'
 import { create } from 'zustand'
 import useUserStore from '@/store/user'
-import { subscribeResumeReadChanges } from '@/lib/resume-read-events'
+import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
 import { createAtsReports, type AtsReportsState } from './store/reports'
 import { createAtsResumeOptions } from './store/resume-options'
 import { getErrorMessage } from '@/utils/error'

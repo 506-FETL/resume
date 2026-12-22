@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePreviewDrawer } from '../../hooks/use-preview-drawer'
 import { X } from 'lucide-react'
-import { useIsMobile } from '@/hooks/use-mobile'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useIsMobile } from '@/hooks/viewport/use-mobile'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import AnimatedContent from '@/components/motion/animated-content'
 import PreviewPlaceholder from '../preview-placeholder'
 import { clearPreviewPaper } from '../../store/preview-paper'
@@ -22,9 +22,9 @@ import { cn } from '@/lib/utils'
 import type {
   TemplateCardSummary,
   TemplateCatalogItem,
-} from '@/lib/resume-template/source/types'
+} from '@/modules/template/adapters/source/types'
 import { useTemplatePageStore } from '../../store'
-import { prefetchTemplatePreview } from '@/features/template-catalog/utils'
+import { prefetchTemplatePreview } from '@/flows/template/catalog/utils'
 
 const previewSkeleton = <PreviewPlaceholder />
 
@@ -109,7 +109,7 @@ export default function TemplatePreviewDialog() {
 
     prefetchTemplatePreview(target, example).catch(() => {})
 
-    import('@/lib/resume-template/source')
+    import('@/modules/template/adapters/source')
       .then(({ resumeTemplateSource }) =>
         resumeTemplateSource.getTemplateCatalogEntry(target.templateId, {
           force,

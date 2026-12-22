@@ -22,7 +22,7 @@ const runtime = vi.hoisted(() => ({
   loadName: vi.fn(),
 }))
 
-vi.mock('@/routes/history', () => ({
+vi.mock('@/routes/resume/history', () => ({
   prepareHistoryTarget: (
     _owner: string,
     _job: string | null,
@@ -46,11 +46,13 @@ vi.mock('@/store/resume/current', async () => {
   }
 })
 
-vi.mock('@/hooks/use-reduced-motion', () => ({
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => runtime.reduce,
 }))
 
-vi.mock('@/components/job-context/bar', () => ({ JobContextBar: () => null }))
+vi.mock('@/flows/tracker/components/job-context/bar', () => ({
+  JobContextBar: () => null,
+}))
 
 vi.mock('@/store/resume/slices/document/template', () => ({
   preloadTemplate: runtime.preload,
@@ -64,7 +66,7 @@ vi.mock('@/store/resume-library', () => ({
     }),
 }))
 
-vi.mock('@/components/resume/scaled-readonly-preview', () => ({
+vi.mock('@/flows/template/components/resume/scaled-readonly-preview', () => ({
   default: ({ appearance }: { appearance: { basics: { name: string } } }) => (
     <p>{appearance.basics.name}</p>
   ),

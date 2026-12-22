@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import supabase from '@/lib/supabase/client'
-import { getCurrentUser } from '@/lib/supabase/user'
-import { getOfflineResumeOptions } from '@/lib/offline-resume-manager/queries'
-import { listAssistantJobOverviews } from '@/lib/supabase/resume/company/queries'
+import { listRecentResumeOptions } from '@/modules/resume/adapters/supabase/preview-options'
+import { getCurrentUser } from '@/modules/identity/adapters/supabase'
+import { getOfflineResumeOptions } from '@/modules/resume/adapters/indexeddb/queries'
+import { listAssistantJobOverviews } from '@/modules/tracker/adapters/company/queries'
 import useUserStore from '@/store/user'
 import type { ComposerContextResult, ComposerReferenceState } from '../../types'
 import { useCanvasResources } from '../canvas/canvas-resources'
@@ -11,17 +11,7 @@ async function loadResumes() {
   const owner = await getCurrentUser()
   const limit = 20
 
-  const { data: cloud, error } = owner
-    ? await supabase
-        .from('resume_config')
-        .select('resume_id,display_name')
-        .eq('user_id', owner.id)
-        .order('created_at', { ascending: false })
-        .order('id', { ascending: false })
-        .limit(limit)
-    : { data: [], error: null }
-
-  if (error) throw error
+  const cloud = owner ? await listRecentResumeOptions(owner.id, limit) : []
 
   const local =
     cloud.length < limit

@@ -1,7 +1,7 @@
 import type {
   PersistedResumeSnapshot,
   ResumeTemplateBinding,
-} from '@/lib/schema'
+} from '@/modules/resume/contracts/snapshot'
 
 export function templateBindingKey(
   binding: ResumeTemplateBinding | null | undefined,

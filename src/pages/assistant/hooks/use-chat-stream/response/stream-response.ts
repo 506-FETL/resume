@@ -4,25 +4,28 @@ import type {
   SendLifecycle,
 } from '../types'
 import { prepareRunSources } from '../prepare/prepare-sources'
-import type { AiMessage, AiMessagePart } from '@/lib/ai/types'
+import type {
+  AiMessage,
+  AiMessagePart,
+} from '@/modules/assistant/contracts/types'
 import { toast } from 'sonner'
-import { buildUserContext } from '@/lib/ai/agent/context/build-context'
-import { referenceLabel } from '@/lib/ai/references'
-import type { ContextCompactionEvent } from '@/lib/ai/agent/context/context-events'
+import { buildUserContext } from '@/flows/assistant/user-context'
+import { referenceLabel } from '@/modules/assistant/application/references'
+import type { ContextCompactionEvent } from '@/modules/assistant/application/agent/context/context-events'
 import {
   recordAssistantRunCompaction,
   recordAssistantRunToolResult,
-} from '@/store/assistant/assistant-run'
-import { type AssistantRun } from '@/store/assistant/assistant-run'
-import { updateConversationDraft } from '@/store/assistant/composer-sessions'
-import { prepareConversationContext } from '@/lib/ai/agent/context/conversation-context'
-import { createCitationEvidenceRetainer } from '@/lib/ai/agent/evidence/retain-citation-evidence'
-import { QuotaExceededError } from '@/lib/llm/call'
+} from '@/flows/assistant/tools/assistant-run'
+import { type AssistantRun } from '@/flows/assistant/tools/assistant-run'
+import { updateConversationDraft } from '@/flows/assistant/sessions'
+import { prepareConversationContext } from '@/flows/assistant/conversation'
+import { createCitationEvidenceRetainer } from '@/modules/assistant/application/agent/evidence/retain-citation-evidence'
+import { QuotaExceededError } from '@/modules/model/adapters/call'
 import {
   insertMessage,
   touchConversation,
   updateConversation,
-} from '@/lib/supabase/ai'
+} from '@/modules/assistant/adapters/supabase'
 import { refetchAiQuota } from '@/store/ai-quota'
 import { openUpgradeDialog } from '@/store/upgrade-dialog'
 import { getErrorMessage } from '@/utils'
@@ -87,7 +90,7 @@ export async function streamAssistantResponse(
 
   try {
     const [{ runAgent }, context, prepared] = await Promise.all([
-      import('@/lib/ai/agent'),
+      import('@/flows/assistant/tools/register'),
       buildUserContext(execution.targetResumeId),
       prepareRunSources(
         frozenSources,

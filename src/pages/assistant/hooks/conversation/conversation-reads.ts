@@ -4,21 +4,21 @@ import {
   listConversations,
   type ConversationCursor,
   type ConversationPage,
-} from '@/lib/supabase/ai/conversations'
+} from '@/modules/assistant/adapters/supabase/conversations'
 import {
   getConversationWithMessages,
   listMessages,
-} from '@/lib/supabase/ai/messages'
+} from '@/modules/assistant/adapters/supabase/messages'
 import {
   conversationDetailReads,
   conversationMessageReads,
   conversationPageReads,
   resetConversationReads,
-} from '@/lib/supabase/ai/history-cache'
+} from '@/modules/assistant/adapters/supabase/history-cache'
 import useUserStore from '@/store/user'
 import useAssistantStore, { cancelActiveAssistantRun } from '../../store'
-import { mergeConversations } from '@/store/assistant/history-slice'
-import { readLastConversationId } from '@/store/assistant/storage'
+import { mergeConversations } from '@/store/assistant/slices/history-slice'
+import { readLastConversationId } from '@/flows/assistant/sessions'
 
 export const useConversationReadScope = create(() => ({
   owner: useUserStore.getState().currentUser?.id ?? null,

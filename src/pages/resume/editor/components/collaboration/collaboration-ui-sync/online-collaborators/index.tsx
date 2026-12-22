@@ -1,4 +1,4 @@
-import type { RemoteUserUIState } from '@/lib/collaboration'
+import type { RemoteUserUIState } from '@/flows/collaboration'
 import { Users } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 

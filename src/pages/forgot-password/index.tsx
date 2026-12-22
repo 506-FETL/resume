@@ -1,4 +1,4 @@
-import { AuthLayout } from '@/components/layout/auth-layout'
+import { AuthLayout } from '@/app/layout/auth-layout'
 import { ForgotPasswordForm } from './components/forgot-password-form'
 
 function ForgotPassword() {

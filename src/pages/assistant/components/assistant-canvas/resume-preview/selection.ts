@@ -1,13 +1,13 @@
 import type {
   CommentAnchor,
   CommentAnchorDocumentResult,
-} from '@/features/resume-comments/anchors/types'
-import { resolveCommentSelection } from '@/features/resume-comments/anchors/selection'
-import { graphemeSlice } from '@/features/resume-comments/anchors/graphemes'
+} from '@/modules/review/contracts/anchors'
+import { resolveCommentSelection } from '@/modules/review/ui/anchors/selection'
+import { graphemeSlice } from '@/modules/review/domain/anchors/graphemes'
 import {
   COMMENT_HIDDEN_PAGE_SELECTOR,
   COMMENT_MEASUREMENT_SOURCE_SELECTOR,
-} from '@/features/resume-comments/const'
+} from '@/modules/review/ui/anchors/const'
 
 function visibleCanvasViewport(element: HTMLElement): DOMRect | null {
   const page = element.closest('[data-resume-page-index]')

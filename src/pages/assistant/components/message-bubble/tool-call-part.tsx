@@ -1,4 +1,4 @@
-import type { AiMessagePart } from '@/lib/ai/types'
+import type { AiMessagePart } from '@/modules/assistant/contracts/types'
 import {
   CircleAlert,
   CircleMinus,
@@ -8,7 +8,7 @@ import {
 } from 'lucide-react'
 import { motion } from 'motion/react'
 import { memo, useState } from 'react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { Button } from '@/components/ui/button'
 import { CodeBlock, CodeBlockContent } from '@/components/ui/code-block'
 import AnimatedContent from '@/components/motion/animated-content'
@@ -22,10 +22,10 @@ import {
   TraceLine,
   TraceTitle,
 } from '@/components/ui/trace'
-import { getSkillToolLabel } from '@/lib/ai/skills/presentation'
-import { isSkillTool } from '@/lib/ai/skills/runtime'
+import { getSkillToolLabel } from '@/modules/assistant/ui/skills/presentation'
+import { isSkillTool } from '@/modules/assistant/application/skills/runtime'
 import { DURATION, EASE } from '@/lib/motion'
-import { getToolCategoryIcon } from '@/components/ai/tool-icons'
+import { getToolCategoryIcon } from '@/flows/assistant/components/ai/tool-icons'
 import useAssistantStore from '../../store'
 import { retryToolCall } from '../../tool-retry'
 import { TOOL_CANVAS_META } from '../../utils'

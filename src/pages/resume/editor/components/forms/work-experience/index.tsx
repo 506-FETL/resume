@@ -7,7 +7,10 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { ExperienceDates } from '../shared/experience-dates'
-import { DEFAULT_WORK_EXPERIENCE, workExperienceFormSchema } from '@/lib/schema'
+import {
+  DEFAULT_WORK_EXPERIENCE,
+  workExperienceFormSchema,
+} from '@/modules/resume/contracts/snapshot'
 import { RichTextFieldEditor } from '@/pages/resume/editor/components/forms/shared/rich-text-field-editor'
 import useResumeStore from '@/store/resume/form'
 import { useResumeFieldForm } from '../hooks/use-resume-field-form'

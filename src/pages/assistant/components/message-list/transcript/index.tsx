@@ -1,4 +1,4 @@
-import type { AiMessage } from '@/lib/ai/types'
+import type { AiMessage } from '@/modules/assistant/contracts/types'
 import { AnimatePresence, useIsPresent } from 'motion/react'
 import { useEffect, useRef } from 'react'
 import {

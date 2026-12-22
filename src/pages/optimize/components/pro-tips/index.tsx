@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ChevronDown, Lightbulb } from 'lucide-react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import {
   Collapsible,
   CollapsibleContent,

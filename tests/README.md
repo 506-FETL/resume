@@ -4,19 +4,22 @@
 
 先找决定结果的模块。只涉及这个模块时，测试跟着实现放，使用同名的 `__SPEC__/<文件名>.test.ts(x)`。几个实现共同完成一个行为时，放在最近的业务目录。页面只在自己的目录里引用私有实现，遵守现有页面边界。
 
-| 验证对象                       | 位置与示例                                                                                                                      | 执行入口                                          |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| 前端函数、状态、Hook 和组件    | [简历预览缓存](../src/features/resume-preview/__SPEC__/preview-cache-state.test.ts)                                             | `pnpm test src/features/resume-preview`           |
-| 服务端处理器                   | [工作台启动](../server/__SPEC__/workspace-start.test.ts)                                                                        | `pnpm test server/__SPEC__`                       |
-| 跨模块协作                     | [导入时的会话、取消和回退](integration/resume-import/organize.test.ts)                                                          | `pnpm test tests/integration`                     |
-| 前后端字段、工程和部署约定     | [导入字段](contracts/edge/resume-import.test.ts)、[架构契约](contracts/engineering/architecture.test.ts)                        | `pnpm test tests/contracts`                       |
-| 正式页面的用户操作             | [我的简历](browser/library/library-gallery.spec.ts)                                                                             | `pnpm test:e2e tests/browser/library/`            |
-| 依赖浏览器的独立页面或接口协作 | [恢复与备份](browser/integration/history/restore.spec.ts)、[离线报告](browser/integration/search-monitor/search-report.spec.ts) | `pnpm test:e2e tests/browser/integration/`        |
-| 构建后的入口、资源和 SEO       | [缩略图与放大预览加载](smoke/library/library-loading.spec.ts)                                                                   | 构建后运行 `pnpm test:smoke tests/smoke/library/` |
-| 事务、权限、并发与回滚         | [数据库入口](database/run.mjs)                                                                                                  | 专用空库下运行 `pnpm test:db`                     |
+| 验证对象                       | 位置与示例                                                                                                                                                   | 执行入口                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| 领域规则与用例                 | [分享发布与版本校准](../src/modules/share/application/__SPEC__/release.test.ts)、[岗位关联](../src/modules/tracker/application/__SPEC__/job-context.test.ts) | `pnpm test src/modules/share/application src/modules/tracker/application` |
+| 前端函数、状态、Hook 和组件    | [简历预览缓存](../src/flows/template/preview/__SPEC__/preview-cache-state.test.ts)                                                                           | `pnpm test src/flows/template/preview`                                    |
+| 服务端处理器                   | [工作台启动](../server/workspace-start/__SPEC__/handler.test.ts)                                                                                             | `pnpm test server/workspace-start`                                        |
+| 跨模块协作                     | [导入时的会话、取消和回退](integration/resume-import/organize.test.ts)                                                                                       | `pnpm test tests/integration`                                             |
+| 前后端字段、工程和部署约定     | [导入字段](contracts/edge/resume-import.test.ts)、[架构契约](contracts/engineering/architecture.test.ts)                                                     | `pnpm test tests/contracts`                                               |
+| 正式页面的用户操作             | [我的简历](browser/library/library-gallery.spec.ts)                                                                                                          | `pnpm test:e2e tests/browser/library/`                                    |
+| 依赖浏览器的独立页面或接口协作 | [恢复与备份](browser/integration/history/restore.spec.ts)、[离线报告](browser/integration/search-monitor/search-report.spec.ts)                              | `pnpm test:e2e tests/browser/integration/`                                |
+| 构建后的入口、资源和 SEO       | [缩略图与放大预览加载](smoke/library/library-loading.spec.ts)                                                                                                | 构建后运行 `pnpm test:smoke tests/smoke/library/`                         |
+| 事务、权限、并发与回滚         | [数据库入口](database/run.mjs)                                                                                                                               | 专用空库下运行 `pnpm test:db`                                             |
 
 ### 写法与复用
 
+- 按[模块职责](../docs/architecture.md)选测试边界。`domain` 使用明确输入和固定时间。`application` 传入内存实现，覆盖成功、失败、重试上限与部分成功。`adapters` 在协议边界模拟网络、存储或 SDK，检查字段、错误映射和事务。用例测试不需要引入应用启动入口。
+- `store` 单独验证请求代次、失效和迟到回执。`flows` 验证跨域绑定、订阅和清理。比如分享创建失败时，先在用例层验证保留已建历史版本，再在状态层核对切换账户后不会写回旧结果。
 - 标题描述触发条件与可观察的结果。同一规则的多组输入用参数化，独立的失败原因分开写。组件优先按角色、名称和标签操作。用可控的响应或状态断言等待加载，结束后恢复时钟、全局替身和订阅。
 - Vitest 默认使用 Node。需要 DOM 的文件首行写 `// @vitest-environment jsdom`。模块测试保留在对应 `__SPEC__`，跨模块测试放在 `integration/<业务>`，契约放在 `contracts/<领域>`。测试和辅助文件不计入业务覆盖率。
 - 单个规格的准备代码留在本文件。同一业务复用的放在对应目录。多个浏览器业务共用的页面与数据放在 [browser/fixtures](browser/fixtures/)。开发和生产包都需要的[网络拦截](support/playwright/network.ts)、[登录](support/playwright/auth.ts)、[模板响应](support/playwright/template.ts)和[示例简历](support/playwright/editor-example.ts)放在共享目录。按需登录，生产包测试不引用开发套件。
@@ -42,14 +45,14 @@
 | 回溯源码位置与执行次数         | `coverage/frontend/coverage-final.json`   |
 | 单独的 Vitest 报告             | `coverage/index.html`                     |
 
-- 统计 `src` 下的 TS、TSX 和 MJS 可执行代码，包括一次都没有导入的文件。排除类型声明、`__SPEC__` 和暂缓的 `src/pages/assistant`、`src/pages/tracker` 两个页面目录。助手与跟进的状态、工具和共享逻辑仍计入。原有浏览器回归继续运行。
+- 统计 `src` 下的 TS、TSX 和 MJS 可执行代码，包括一次都没有导入的文件。排除类型声明、`__SPEC__` 和暂缓的 `src/pages/assistant`、`src/pages/tracker` 两个页面目录。助手和跟进在 `src/modules/`、`src/flows/` 与 `src/store/` 的业务代码仍计入，移动路径时同步核对覆盖率配置和报告分母。原有浏览器回归继续运行。
 - [浏览器夹具](support/playwright/test.ts)只在汇总命令中开启 Chromium 的 CDP 采集。记录默认测试页，独立弹窗和手动新建的页面不额外采集。WebKit、生产包冒烟和数据库回归单独验收。
 - [汇总脚本](frontend-coverage/report.mjs)核对浏览器源码映射中的内容，按原文件和唯一源码位置对齐。相同代码只算一次，无法唯一匹配的浏览器命中不会提高覆盖率。达标按实际覆盖行数计算，分支、函数和语句另行报告。
 - 每次汇总使用独立临时目录。下次运行覆盖率命令会重建 `coverage/`，需保留报告时先另存。跑浏览器测试时保持 4176 端口空闲。
 
 ## 运行方式
 
-- Edge 文件校验使用 Deno 和函数自身的依赖，独立于 Vitest。执行 `deno test --no-config --no-lock --node-modules-dir=none supabase/functions/shared/__SPEC__/submission-file.test.ts`，用合成 PDF 和 DOCX 验证文件扩展名、内容与类型。
+- Edge 文件校验使用 Deno 和函数自身的依赖，独立于 Vitest。执行 `deno test --no-config --no-lock --node-modules-dir=none supabase/functions/shared/submission/__SPEC__/submission-file.test.ts`，用合成 PDF 和 DOCX 验证文件扩展名、内容与类型。
 
 - Node.js 24、仓库指定的 pnpm 和 `pnpm install --frozen-lockfile`。`pnpm test` 与兼容入口 `pnpm test:unit` 都跑全量 Vitest，`pnpm test:architecture` 检查页面边界、静态循环、跨端引用、公开入口和分包映射。`pnpm test:coverage` 使用 V8，HTML 报告在 coverage 目录。`pnpm check` 还包含格式、类型和生产构建。
 - `pnpm exec playwright install chromium` 后运行 `pnpm test:e2e`，由 Playwright 在 4176 启动专用服务。浏览器只访问本地测试站点。编辑器使用真实 IndexedDB，云端访问使用隔离数据和可控的延迟、错误及回执。运行 `pnpm build && pnpm test:smoke` 检查 4177 的生产包。CI 每次推送和合并请求执行，夜间及手动执行另跑 WebKit 核心流程。本机安装 WebKit 后可用 `pnpm test:e2e --browser=webkit tests/browser/journeys/journeys.spec.ts tests/browser/library/drafts.spec.ts` 复现。

@@ -1,5 +1,5 @@
 import { CircleCheck } from 'lucide-react'
-import { LoginRow } from '@/features/profile/profile-layout'
+import { LoginRow } from '@/modules/identity/ui/profile/profile-layout'
 import { EditableField } from '../../editable-field'
 
 export function EmailRow({

@@ -1,4 +1,4 @@
-import { PX_TO_MM } from '../const'
+const PX_TO_MM = 25.4 / 96
 
 export interface DocHtmlOptions {
   fontFamily: string

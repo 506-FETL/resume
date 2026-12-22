@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import useShareStore from '@/store/share'
+import useShareStore from '@/flows/share/store'
 
 // 只保留本次查询的选择。访问统计或设置刷新后，详情直接读取最新记录。
 export function useLinkSelection() {

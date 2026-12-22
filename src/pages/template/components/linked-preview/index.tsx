@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { publishedPreview } from '@/features/template-catalog/utils'
-import { templateIdSchema } from '@/lib/resume-template/identity'
-import { readLinkedTemplate, releaseLinkedTemplate } from '@/routes/template'
+import { publishedPreview } from '@/flows/template/catalog/utils'
+import { templateIdSchema } from '@/modules/template/domain/identity'
+import {
+  readLinkedTemplate,
+  releaseLinkedTemplate,
+} from '@/routes/resume/template'
 import { useTemplatePageStore } from '../../store'
 
 export default function LinkedPreview() {

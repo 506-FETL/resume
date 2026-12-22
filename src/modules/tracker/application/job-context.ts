@@ -1,0 +1,138 @@
+import type { AccountGuard, TrackerAccountScope } from '../contracts/account'
+import type { JobContext } from '../contracts/job-reference'
+
+export interface JobContextRepository {
+  read(
+    owner: string,
+    jobId: string,
+    includeDescription: boolean,
+    signal?: AbortSignal,
+  ): Promise<JobContext | null>
+  ownsResume(owner: string, resumeId: string): Promise<boolean>
+  bind(
+    owner: string,
+    jobId: string,
+    resumeId: string,
+  ): Promise<JobContext | null>
+  description(
+    owner: string,
+    jobId: string,
+    resumeId: string,
+  ): Promise<string | null>
+}
+
+interface JobContextPorts {
+  account: AccountGuard
+  currentUser(): Promise<{ id: string } | null>
+  jobs: JobContextRepository
+  jobsChanged(owner: string): void
+}
+
+function assertJobId(jobId: string) {
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      jobId,
+    )
+  )
+    throw new Error('岗位地址无效')
+}
+
+function requireJob(job: JobContext | null) {
+  if (!job) throw new Error('岗位不存在或你没有访问权限')
+
+  return job
+}
+
+export function createJobContext({
+  account,
+  currentUser,
+  jobs,
+  jobsChanged,
+}: JobContextPorts) {
+  const descriptions = new WeakMap<
+    JobContext,
+    { scope: TrackerAccountScope; request: Promise<string> }
+  >()
+
+  async function readJobContext(
+    jobId: string,
+    signal?: AbortSignal,
+    includeDescription = true,
+  ) {
+    assertJobId(jobId)
+
+    const scope = account.getTrackerAccountScope()
+    const user = await currentUser()
+
+    account.createTrackerAccountGuard(scope)(user?.id ?? null)
+
+    const job = await jobs.read(user!.id, jobId, includeDescription, signal)
+
+    account.assertTrackerAccountScope(scope)
+
+    return requireJob(job)
+  }
+
+  async function bindJobResume(jobId: string, resumeId: string) {
+    assertJobId(jobId)
+
+    const scope = account.getTrackerAccountScope()
+    const user = await currentUser()
+
+    account.createTrackerAccountGuard(scope)(user?.id ?? null)
+
+    const owns = await jobs.ownsResume(user!.id, resumeId)
+
+    account.assertTrackerAccountScope(scope)
+
+    if (!owns) throw new Error('只能关联自己的云端简历')
+
+    const result = await jobs.bind(user!.id, jobId, resumeId)
+
+    account.assertTrackerAccountScope(scope)
+
+    const job = requireJob(result)
+
+    jobsChanged(user!.id)
+
+    return job
+  }
+
+  async function readJobContextDescription(
+    context: JobContext,
+  ): Promise<string> {
+    const scope = account.getTrackerAccountScope()
+
+    account.createTrackerAccountGuard(scope)(context.userId)
+
+    if (context.jdText !== undefined) return context.jdText
+
+    if (!context.resumeId) throw new Error('还没有准备中的简历')
+
+    const cached = descriptions.get(context)
+
+    if (cached?.scope === scope) return cached.request
+
+    const request: Promise<string> = jobs
+      .description(context.userId, context.id, context.resumeId)
+      .then((text) => {
+        account.assertTrackerAccountScope(scope)
+
+        if (text === null) throw new Error('岗位描述读取失败，请重试。')
+
+        return text
+      })
+      .catch((error: unknown) => {
+        if (descriptions.get(context)?.request === request)
+          descriptions.delete(context)
+
+        throw error
+      })
+
+    descriptions.set(context, { scope, request })
+
+    return request
+  }
+
+  return { readJobContext, bindJobResume, readJobContextDescription }
+}

@@ -2,11 +2,11 @@
 import { createRef } from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, it, expect, vi } from 'vitest'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { AutoScrollContainer } from '../auto-scroll-container'
 import type { AutoScrollContainerHandle } from '../auto-scroll-container'
 
-vi.mock('@/hooks/use-reduced-motion', () => ({
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: vi.fn(() => false),
 }))
 

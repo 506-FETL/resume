@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { useDelayedBusy } from '@/hooks/use-delayed-busy'
+import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
 import { cn } from '@/lib/utils'
 
 export function OpeningFeedback({

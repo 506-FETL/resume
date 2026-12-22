@@ -1,7 +1,7 @@
-import type { JobSubmission } from '@/lib/tracker/submission-types'
+import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
 import { useEffect, useRef, useState } from 'react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { resolveJobSubmission } from '@/lib/supabase/resume/submissions'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import { resolveJobSubmission } from '@/modules/tracker/adapters/submissions'
 import {
   createTrackerAccountGuard,
   getTrackerAccountScope,

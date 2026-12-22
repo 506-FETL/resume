@@ -1,9 +1,9 @@
-import { useSharedLayoutId } from '@/hooks/use-shared-layout-id'
+import { useSharedLayoutId } from '@/hooks/rendering/use-shared-layout-id'
 import type { HistorySelection } from '../../types'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { LayoutGroup } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { HistoryTimelineSkeleton } from '@/components/page-skeletons/history'
+import { HistoryTimelineSkeleton } from '@/app/page-skeletons/history'
 import { Button } from '@/components/ui/button'
 import {
   DEFAULT_VERSION_FILTER,

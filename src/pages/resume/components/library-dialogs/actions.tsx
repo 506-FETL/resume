@@ -1,13 +1,13 @@
 import { useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
-import { jobContextUrl } from '@/lib/job-context'
+import { jobContextUrl } from '@/routes/tracker/job-context-url'
 import useResumeListStore from '@/store/resume-library'
-import useShareStore from '@/store/share'
+import useShareStore from '@/flows/share/store'
 import useCurrentResumeStore from '@/store/resume/current'
 import { useDeriveJd } from '../../hooks/use-derive-jd'
 import type { useJobPreparation } from '../../hooks/use-job-preparation'
-import type { ResumeItem } from '@/store/resume-library/item'
+import type { ResumeItem } from '@/store/resume-library/items/item'
 import {
   LibraryShareDialog,
   LibrarySyncDialog,
@@ -93,7 +93,7 @@ export function LibraryActions({
               if (!shareOpenForResumeId) throw new Error('未选择简历')
 
               const { getResumeSnapshotById } =
-                await import('@/lib/supabase/resume/share/release-source')
+                await import('@/flows/share/publication/source')
 
               return getResumeSnapshotById(shareOpenForResumeId)
             }}

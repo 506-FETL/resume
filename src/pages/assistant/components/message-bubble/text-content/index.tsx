@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { createContext, isValidElement, memo, use } from 'react'
 import { Streamdown, defaultRehypePlugins } from 'streamdown'
 import { Button } from '@/components/ui/button'
@@ -21,8 +21,8 @@ import {
   citationLabel,
   resolveCitationEvidence,
   type CitationEvidence,
-} from '@/lib/ai/agent/evidence/citation-evidence'
-import { useSourceMetadata } from '@/features/experience-sources/use-source-metadata'
+} from '@/modules/assistant/application/agent/evidence/citation-evidence'
+import { useSourceMetadata } from '@/flows/experience/library/use-source-metadata'
 import useAssistantStore from '../../../store'
 import type { TextPartProps } from './types'
 

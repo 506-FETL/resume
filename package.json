@@ -6,18 +6,18 @@
   "packageManager": "pnpm@10.33.3",
   "scripts": {
     "dev": "vite",
-    "build": "vite build --manifest && node scripts/build-seo.mjs",
-    "vercel-build": "node scripts/build-file-view-config.mjs",
-    "build:email-templates": "node scripts/build-email-templates.mjs",
+    "build": "vite build --manifest && node scripts/seo/build-seo.mjs",
+    "vercel-build": "node scripts/deployment/build-file-view-config.mjs",
+    "build:email-templates": "node scripts/email/build-email-templates.mjs",
     "preview": "vite preview",
-    "seo:check": "node scripts/check-seo.mjs",
-    "seo:report": "node scripts/search-report.mjs",
+    "seo:check": "node scripts/seo/check-seo.mjs",
+    "seo:report": "node scripts/search-monitor/search-report.mjs",
     "test": "vitest run",
     "test:unit": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:coverage:frontend": "node tests/frontend-coverage/run.mjs",
-    "test:architecture": "vitest run tests/contracts/engineering/architecture.test.ts",
+    "test:architecture": "vitest run tests/contracts/engineering/architecture.test.ts tests/contracts/engineering/domain-boundaries.test.ts",
     "test:e2e": "playwright test --config tests/playwright.config.ts",
     "test:smoke": "playwright test --config tests/smoke.config.ts",
     "test:db": "node tests/database/run.mjs",
@@ -27,7 +27,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier . --write && eslint . --fix --fix-type layout",
     "format:check": "eslint . --max-warnings 0 && prettier . --check",
-    "seo:images": "node scripts/template-images.mjs"
+    "seo:images": "node scripts/templates/template-images.mjs"
   },
   "dependencies": {
     "@ai-sdk/deepseek": "^2.0.81",

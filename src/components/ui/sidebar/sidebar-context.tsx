@@ -2,8 +2,8 @@
 'use client'
 
 import * as React from 'react'
-import { SIDEBAR_WIDTH_ICON } from '@/components/layout/sidebar-preference'
-import { useIsMobile } from '@/hooks/use-mobile'
+import { SIDEBAR_WIDTH_ICON } from './dimensions'
+import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import { cn } from '@/lib/utils'
 
 export const SIDEBAR_COOKIE_NAME = 'sidebar_state'

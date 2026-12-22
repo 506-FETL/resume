@@ -1,8 +1,8 @@
-import { getResumeSections } from '../../shared/resume'
-import { stableSerialize } from '@/lib/supabase/resume/history/snapshot'
-import type { ResumeSchema } from '@/lib/schema'
+import { getResumeSections } from '../../analysis-rules/resume'
+import { stableSerialize } from '@/modules/resume/domain/history/snapshot'
+import type { ResumeSchema } from '@/modules/resume/contracts/snapshot'
 
-export { jobTerms } from '@/lib/resume-checks/job-terms'
+export { jobTerms } from '@/modules/optimization/domain/checks/job-terms'
 
 export function comparisonSections(resume: ResumeSchema) {
   return Object.fromEntries(

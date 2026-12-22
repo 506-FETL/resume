@@ -8,8 +8,8 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { share } from '@/features/share/__SPEC__/fixtures'
-import useShareStore from '@/store/share'
+import { share } from '@/flows/share/__SPEC__/fixtures'
+import useShareStore from '@/flows/share/store'
 import MobileList from '../components/mobile-list'
 
 const { toast, toggle } = vi.hoisted(() => ({
@@ -28,12 +28,15 @@ vi.mock('@/store/user', () => {
   }
 })
 
-vi.mock('@/lib/supabase/resume/share/owner-actions', () => ({
+vi.mock('@/modules/share/adapters/supabase/owner-actions', () => ({
   setResumeShareActive: toggle,
 }))
 
 vi.mock('sonner', () => ({ toast }))
-vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => true }))
+
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
+  useReducedMotion: () => true,
+}))
 
 const state = useShareStore.getState
 const writeText = vi.fn()

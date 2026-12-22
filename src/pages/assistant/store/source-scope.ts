@@ -1,10 +1,10 @@
-import type { ExperienceSourceRelation } from '@/lib/experience-sources/types'
-import type { AiUserReference } from '@/lib/ai/types'
-import supabase from '@/lib/supabase/client'
-import { useExperienceSourcesStore } from '@/store/experience-sources'
+import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
+import type { AiUserReference } from '@/modules/assistant/contracts/types'
+import { readSourceCatalogPage } from '@/modules/experience/adapters/remote/source-catalog'
+import { useExperienceSourcesStore } from '@/flows/experience/sources'
 import useUserStore from '@/store/user'
 import { restoreFileVersions } from './follow-up-sources'
-import type { AiMessage } from '@/lib/ai/types'
+import type { AiMessage } from '@/modules/assistant/contracts/types'
 
 type SourceScopeTarget = {
   ownerId: string
@@ -130,43 +130,19 @@ function loadSourceCatalog(
     let after: string | undefined
 
     while (true) {
-      let query = supabase
-        .from('experience_sources')
-        .select('id,name,current_version_id,updated_at')
-        .eq('owner_id', ownerId)
-        .eq('status', 'ready')
-        .order('id')
-        .limit(200)
+      const page = await readSourceCatalogPage(ownerId, conversationId, after)
 
-      query = conversationId
-        ? query.eq('conversation_id', conversationId)
-        : query.is('conversation_id', null)
-
-      if (after) query = query.gt('id', after)
-
-      const { data, error } = await query
-
-      if (error) throw error
       if (
         useUserStore.getState().currentUser?.id !== ownerId ||
         `catalog:${sourceScopeKey(target)}` !== key
       )
         throw new Error('资料已变化，请重新读取。')
 
-      for (const source of data) {
-        if (source.current_version_id)
-          sources.push({
-            sourceId: source.id,
-            name: source.name,
-            versionId: source.current_version_id,
-            currentVersionId: source.current_version_id,
-            updatedAt: source.updated_at,
-          })
-      }
+      sources.push(...page.sources)
 
-      if (data.length < 200) break
+      if (page.next === undefined) break
 
-      after = data[data.length - 1].id
+      after = page.next
     }
 
     scopes.set(key, sources)

@@ -1,12 +1,12 @@
 /* global Deno */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
-import { ImportError, readBoundedJson } from '../shared/bounded-json.ts'
-import { corsPreflightResponse, isOriginAllowed } from '../shared/cors.ts'
+import { ImportError, readBoundedJson } from '../shared/http/bounded-json.ts'
+import { corsPreflightResponse, isOriginAllowed } from '../shared/http/cors.ts'
 import {
   authenticateSupabaseUser,
   SupabaseAuthenticationError,
-} from '../shared/supabase-auth.ts'
-import { createRequestContext } from '../shared/request-context.ts'
+} from '../shared/auth/supabase-auth.ts'
+import { createRequestContext } from '../shared/http/request-context.ts'
 import { validateJobProfile } from './core.ts'
 
 Deno.serve(async (request: Request) => {

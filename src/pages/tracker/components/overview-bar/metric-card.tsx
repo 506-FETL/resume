@@ -1,6 +1,6 @@
 import { motion } from 'motion/react'
-import type { TrackerMetricKey } from '@/lib/tracker/types'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import type { TrackerMetricKey } from '@/modules/tracker/contracts/jobs'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { memo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'

@@ -1,6 +1,6 @@
-import * as api from '@/lib/experience-sources/api'
+import * as api from '@/modules/experience/adapters/remote/api'
 
-import { ExperienceSourceError } from '@/lib/experience-sources/types'
+import { ExperienceSourceError } from '@/modules/experience/contracts/types'
 
 import type { ExperienceSlice } from './types'
 import { unknownDeletions, sourceReadKey } from './runtime'

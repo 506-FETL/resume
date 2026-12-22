@@ -1,7 +1,7 @@
 import type { ResumePreviewData } from '../../types'
 import { useMemo } from 'react'
-import { buildTemplateResumeData } from '@/components/resume/runtime/context/resume-data-context'
-import ScaledReadonlyPreview from '@/components/resume/scaled-readonly-preview'
+import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
+import ScaledReadonlyPreview from '@/flows/template/components/resume/scaled-readonly-preview'
 import { normalizeResumePreviewData } from '../../../../utils'
 
 export default function SharedResumePreview({

@@ -1,12 +1,12 @@
 import type {
   CreateTemplateResumeInput,
   TemplateCreationDraft,
-} from '@/lib/resume-template/create/types'
+} from '@/flows/resume/creation/template/types'
 import { create } from 'zustand'
 import {
   loadTemplateCreationDraft,
   saveTemplateCreationDraft,
-} from '@/lib/resume-preparation/storage'
+} from '@/modules/optimization/adapters/preparation/storage'
 
 interface TemplateCreationState {
   key: string | null

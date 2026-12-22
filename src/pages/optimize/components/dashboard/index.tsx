@@ -1,5 +1,5 @@
 import AnimatedContent from '@/components/motion/animated-content'
-import { OptimizeSummarySkeleton } from '@/components/page-skeletons/optimize'
+import { OptimizeSummarySkeleton } from '@/app/page-skeletons/optimize'
 import useAtsStore from '../../store'
 import OverviewSummaryCard from './overview-summary-card'
 

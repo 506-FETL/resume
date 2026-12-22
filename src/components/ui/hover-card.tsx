@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { getPopperAnimationProps } from '@/lib/popper-animation'
+import { getPopperAnimationProps } from '@/lib/motion-behaviors/popper-animation'
 import { cn } from '@/lib/utils'
 import { HoverCard as HoverCardPrimitive } from 'radix-ui'
 

@@ -1,8 +1,8 @@
 import { invalidateCanvasResumes } from './canvas-resume'
 import { create } from 'zustand'
 import { ReadCache } from '@/lib/data/read-cache'
-import { subscribeResumeReadChanges } from '@/lib/resume-read-events'
-import { listAssistantJobOverviews } from '@/lib/supabase/resume/company'
+import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
+import { listAssistantJobOverviews } from '@/modules/tracker/adapters/company'
 import useTrackerStore from '@/store/tracker'
 import useUserStore from '@/store/user'
 

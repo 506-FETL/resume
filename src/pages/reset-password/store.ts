@@ -1,14 +1,20 @@
 import type { RecoveryIdentity, RecoveryStatus } from './types'
 import { create } from 'zustand'
-import { hasAuthCallback, recoveryCallback } from '@/lib/auth/recovery-callback'
-import supabase from '@/lib/supabase/client'
-import { INVALID_RECOVERY_MESSAGE } from './const'
 import {
-  isSameRecovery,
+  hasAuthCallback,
+  recoveryCallback,
+} from '@/modules/identity/adapters/opening-callback'
+import {
+  initializeRecovery,
+  verifyRecoveryToken,
+  watchRecoverySession,
+} from '@/modules/identity/adapters/recovery'
+import {
   updateRecoveryPassword,
-  validateRecoveryPassword,
   verifyRecoveryIdentity,
-} from './utils'
+} from '@/modules/identity/adapters/recovery'
+import { INVALID_RECOVERY_MESSAGE } from './const'
+import { isSameRecovery, validateRecoveryPassword } from './utils'
 
 interface RecoveryStore {
   status: RecoveryStatus
@@ -38,7 +44,7 @@ export const useRecoveryStore = create<RecoveryStore>((set, get) => ({
     initialization ??= (async () => {
       if (!hasAuthCallback) return
 
-      const { error } = await supabase.auth.initialize()
+      const { error } = await initializeRecovery()
 
       if (
         recoveryCallback.hasError ||
@@ -58,10 +64,9 @@ export const useRecoveryStore = create<RecoveryStore>((set, get) => ({
         return
       }
       if (recoveryCallback.tokenHash) {
-        const { data, error: verifyError } = await supabase.auth.verifyOtp({
-          token_hash: recoveryCallback.tokenHash,
-          type: 'recovery',
-        })
+        const { data, error: verifyError } = await verifyRecoveryToken(
+          recoveryCallback.tokenHash,
+        )
 
         if (verifyError || !data.session)
           throw new Error(INVALID_RECOVERY_MESSAGE)
@@ -165,7 +170,7 @@ async function checkRecovery(required: boolean, verifiedToken?: string) {
   }
 }
 
-supabase.auth.onAuthStateChange((event, session) => {
+watchRecoverySession((event, session) => {
   const state = useRecoveryStore.getState()
 
   if (

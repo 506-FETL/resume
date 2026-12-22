@@ -1,10 +1,10 @@
 import { useShallow } from 'zustand/react/shallow'
-import type { AiConversation } from '@/lib/ai/types'
+import type { AiConversation } from '@/modules/assistant/contracts/types'
 import dayjs from 'dayjs'
 import { useMemo } from 'react'
 import { toast } from 'sonner'
-import { AssistantConversationListSkeleton } from '@/components/page-skeletons/assistant'
-import { updateConversation } from '@/lib/supabase/ai/conversations'
+import { AssistantConversationListSkeleton } from '@/app/page-skeletons/assistant'
+import { updateConversation } from '@/modules/assistant/adapters/supabase/conversations'
 import { Button } from '@/components/ui/button'
 import {
   loadMoreConversations,

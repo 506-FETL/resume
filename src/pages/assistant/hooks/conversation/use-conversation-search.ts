@@ -1,10 +1,10 @@
 import type { ConversationSearchStatus } from '../../types'
-import type { AiConversationSearchResult } from '@/lib/ai/types'
+import type { AiConversationSearchResult } from '@/modules/assistant/contracts/types'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   isConversationSearchUnavailable,
   searchConversations,
-} from '@/lib/supabase/ai/conversations'
+} from '@/modules/assistant/adapters/supabase/conversations'
 import {
   CONVERSATION_SEARCH_DEBOUNCE_MS,
   CONVERSATION_SEARCH_MIN_LENGTH,

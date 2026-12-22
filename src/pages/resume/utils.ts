@@ -1,1 +1,1 @@
-export { isEmptyLibrary } from '@/store/resume-library/empty'
+export { isEmptyLibrary } from '@/store/resume-library/selection/empty'

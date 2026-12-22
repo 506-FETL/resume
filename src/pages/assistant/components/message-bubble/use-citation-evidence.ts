@@ -1,10 +1,10 @@
 import { useMemo } from 'react'
-import type { AiMessage } from '@/lib/ai/types'
+import type { AiMessage } from '@/modules/assistant/contracts/types'
 import {
   collectCitationEvidence,
   collectPreviousCitationEvidence,
   type CitationEvidence,
-} from '@/lib/ai/agent/evidence/citation-evidence'
+} from '@/modules/assistant/application/agent/evidence/citation-evidence'
 import useUserStore from '@/store/user'
 import useAssistantStore from '../../store'
 

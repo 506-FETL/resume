@@ -1,13 +1,13 @@
-import type { CommentAccessContext } from '@/features/resume-comments/api/client.ts'
-import type { CommentSourceOption } from '@/features/resume-comments/components/composer/comment-source-selector.tsx'
-import type { TemplateDefinition } from '@/lib/resume-template/definition-schema'
-import type { PersistedResumeSnapshot } from '@/lib/schema'
+import type { CommentAccessContext } from '@/modules/review/adapters/api/client.ts'
+import type { CommentSourceOption } from '@/flows/review/threads/components/composer/comment-source-selector.tsx'
+import type { TemplateDefinition } from '@/modules/template/domain/definition-schema'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/snapshot'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   getResumeVersionForShare,
   listResumeVersions,
-} from '@/lib/supabase/resume/history/queries'
-import { mapSourceToPersistedSnapshot } from '@/store/resume/helpers'
+} from '@/modules/resume/adapters/history/queries'
+import { mapSourceToPersistedSnapshot } from '@/modules/resume/domain/snapshot'
 
 export interface CommentReviewMode {
   sources: CommentSourceOption[]

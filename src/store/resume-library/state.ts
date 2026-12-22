@@ -1,9 +1,9 @@
 import type { ResumeListState } from './types'
 import { create } from 'zustand'
-import { createResumeListSlice } from './resume-list'
-import { createResumeSyncSlice } from './resume-sync'
-import { createResumeUiSlice } from './resume-ui'
-import { createTemplateNamesSlice } from './template-names'
+import { createResumeListSlice } from './listing/resume-list'
+import { createResumeSyncSlice } from './actions/resume-sync'
+import { createResumeUiSlice } from './selection/resume-ui'
+import { createTemplateNamesSlice } from './items/template-names'
 import { createResumeLibrarySlice } from './library'
 import useUserStore from '@/store/user'
 

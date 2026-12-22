@@ -1,7 +1,7 @@
-import type { ResumeDocumentState } from '@/components/resume/pagination/types'
+import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
 import type { VersionPrintProps } from './index'
 import { useEffect, useRef } from 'react'
-import { useResumePrint } from '@/components/resume/pagination/use-resume-print'
+import { useResumePrint } from '@/modules/template/ui/pagination/use-resume-print'
 
 export default function PrintTask({
   documentRef,

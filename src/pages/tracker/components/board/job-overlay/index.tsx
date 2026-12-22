@@ -1,6 +1,6 @@
-import type { JobApplication } from '@/lib/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { motion } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { ColumnCard } from '../column-card'
 

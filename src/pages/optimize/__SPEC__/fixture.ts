@@ -1,7 +1,10 @@
-import type { AtsEvaluationResult, Finding } from '@/lib/schema/ats'
-import { normalizeResumeFormData } from '@/lib/schema'
-import { buildAtsAssessmentInput } from '@/lib/ats/assessment-input'
-import { normalizeAtsEvaluationResult } from '@/lib/ats/result'
+import type {
+  AtsEvaluationResult,
+  Finding,
+} from '@/modules/optimization/contracts/ats'
+import { normalizeResumeFormData } from '@/modules/resume/contracts/snapshot'
+import { buildAtsAssessmentInput } from '@/modules/optimization/domain/ats/assessment-input'
+import { normalizeAtsEvaluationResult } from '@/modules/optimization/domain/ats/result'
 
 export const resume = normalizeResumeFormData({
   basics: { name: '林', email: 'old@example.test' },
@@ -57,6 +60,7 @@ export function report(id = 1, resumeId = 'resume'): AtsEvaluationResult {
         },
       },
       buildAtsAssessmentInput(resume),
+      '2026-01-01T00:00:00Z',
     ),
     id,
     resume_id: resumeId,

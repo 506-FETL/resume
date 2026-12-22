@@ -1,8 +1,8 @@
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
-import type { TemplateDefinition } from '@/lib/resume-template/declarative/types'
-import { createTemplateRenderer } from '@/components/resume/runtime/declarative-renderer/renderer'
-import { createTemplateStyleEnvironment } from '@/lib/resume-template/declarative/styles'
+import type { TemplateDefinition } from '@/modules/template/domain/declarative/types'
+import { createTemplateRenderer } from '@/modules/template/ui/runtime/declarative-renderer/renderer'
+import { createTemplateStyleEnvironment } from '@/modules/template/domain/declarative/styles/styles'
 
 export function mountHeading(
   target: HTMLElement,

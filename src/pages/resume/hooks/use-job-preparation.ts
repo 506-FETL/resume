@@ -1,6 +1,7 @@
-import { bindJobResume, useJobContextStore } from '@/lib/job-context'
+import { bindJobResume } from '@/flows/tracker/job-context'
+import { useJobContextStore } from '@/store/tracker/job-context'
 import useResumeListStore from '@/store/resume-library'
-import useShareStore from '@/store/share'
+import useShareStore from '@/flows/share/store'
 import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,

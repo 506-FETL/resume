@@ -3,8 +3,8 @@ import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { AtsScoreDial } from '@/components/resume/ats-score-dial'
-import { StatSkeleton } from '@/features/dashboard/skeleton'
+import { AtsScoreDial } from '@/modules/optimization/ui/ats-score-dial'
+import { StatSkeleton } from '@/flows/workspace/dashboard/skeleton'
 
 export default function StatisticalCard({
   insights,

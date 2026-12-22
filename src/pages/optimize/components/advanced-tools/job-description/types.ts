@@ -1,4 +1,4 @@
-import type { ResumeSchema } from '@/lib/schema'
+import type { ResumeSchema } from '@/modules/resume/contracts/snapshot'
 
 export interface JobSectionMatch {
   sectionKey: keyof ResumeSchema

@@ -1,12 +1,19 @@
-import { createHistorySlice, type HistorySlice } from './history-slice'
-import type { AssistantLayoutMode, CanvasTabKey } from './preferences'
+import { createHistorySlice, type HistorySlice } from './slices/history-slice'
+import type {
+  AssistantLayoutMode,
+  CanvasTabKey,
+} from './preferences/preferences'
 import type {
   ConfirmDecision,
   ConfirmPreview,
-} from '@/lib/ai/agent/confirm-bridge'
-import type { ComposerSlice } from './composer-slice'
-import type { AiConversation, AiMessage, AiMessagePart } from '@/lib/ai/types'
-import type { MessageCursor } from '@/lib/supabase/ai'
+} from '@/modules/assistant/application/confirm-bridge'
+import type { ComposerSlice } from './slices/composer-slice'
+import type {
+  AiConversation,
+  AiMessage,
+  AiMessagePart,
+} from '@/modules/assistant/contracts/types'
+import type { MessageCursor } from '@/modules/assistant/adapters/supabase'
 import { create } from 'zustand'
 import {
   ASSISTANT_CANVAS_STORAGE_KEY,
@@ -17,12 +24,11 @@ import {
   CANVAS_MAX_WIDTH,
   CANVAS_MIN_WIDTH,
   CANVAS_TABS,
-} from './preferences'
-import { readStoredBoolean, writeStoredBoolean } from './storage'
-import { readAssistantCanvasPreferences } from './canvas-preferences'
-import { createComposerSlice } from './composer-slice'
-import { recordAssistantRunPhase } from './assistant-run'
-import { installComposerSessions } from './composer-sessions'
+} from './preferences/preferences'
+import { readStoredBoolean, writeStoredBoolean } from './sessions/storage'
+import { readAssistantCanvasPreferences } from './preferences/canvas-preferences'
+import { createComposerSlice } from './slices/composer-slice'
+import { recordAssistantRunPhase } from '@/modules/assistant/application/run/history'
 
 const initialCanvasPreferences = readAssistantCanvasPreferences()
 
@@ -372,7 +378,5 @@ useAssistantStore.subscribe((state, previous) => {
   if (state.runPhase !== previous.runPhase)
     recordAssistantRunPhase(state.runPhase)
 })
-
-installComposerSessions(useAssistantStore)
 
 export default useAssistantStore

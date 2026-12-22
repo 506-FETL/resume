@@ -1,1 +1,1 @@
-export { TodayHeading as TodoHeader } from '@/features/dashboard/layout'
+export { TodayHeading as TodoHeader } from '@/flows/workspace/dashboard/layout'

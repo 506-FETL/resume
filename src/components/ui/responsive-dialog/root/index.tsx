@@ -1,10 +1,10 @@
 import type { ResponsiveDialogProps } from '../types'
-import { useIsMobile } from '@/hooks/use-mobile'
+import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import * as React from 'react'
 import { ResponsiveDialogContext } from '../context'
 import { Drawer, DrawerTrigger, DrawerContent } from '@/components/ui/drawer'
 import { Dialog, DialogTrigger, DialogContent } from '@/components/ui/dialog'
-import { restoreDialogFocus } from '@/lib/dialog-focus'
+import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { cn } from '@/lib/utils'
 
 export function ResponsiveDialog({

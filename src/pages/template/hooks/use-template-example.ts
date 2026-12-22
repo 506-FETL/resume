@@ -1,6 +1,6 @@
-import type { ExampleRef } from '@/lib/resume-template/source/types'
+import type { ExampleRef } from '@/modules/template/adapters/source/types'
 import { useEffect } from 'react'
-import { exampleKey } from '@/lib/resume-template/source/types'
+import { exampleKey } from '@/modules/template/adapters/source/types'
 import { useResumeTemplateStore } from '@/store/resume-template'
 
 export function useTemplateExample(ref: ExampleRef) {

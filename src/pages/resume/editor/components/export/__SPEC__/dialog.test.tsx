@@ -44,9 +44,15 @@ vi.mock('../../../hooks/document/use-editor-snapshot', () => ({
   useEditorSnapshot: () => ({ name: '原稿' }),
 }))
 
-vi.mock('@/lib/resume-checks/rules', () => ({ checkResume: api.check }))
+vi.mock('@/modules/optimization/adapters/checks/rules', () => ({
+  checkResume: api.check,
+}))
+
 vi.mock('sonner', () => ({ toast: { warning: vi.fn() } }))
-vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => true }))
+
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
+  useReducedMotion: () => true,
+}))
 
 function Location() {
   return <output data-testid='query'>{useLocation().search}</output>

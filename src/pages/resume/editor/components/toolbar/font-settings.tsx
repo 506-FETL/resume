@@ -16,7 +16,10 @@ import {
 } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Slider } from '@/components/ui/slider'
-import { fontFamilyEnum, fontFamilyOptions } from '@/lib/schema'
+import {
+  fontFamilyEnum,
+  fontFamilyOptions,
+} from '@/modules/resume/contracts/snapshot'
 import { cn } from '@/lib/utils'
 import useResumeConfigStore from '@/store/resume/config'
 

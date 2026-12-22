@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
-import type { ResumeDocumentStateChange } from '@/components/resume/pagination/types'
-import type { TemplateDefinition } from '@/lib/resume-template/definition-schema'
-import type { PersistedResumeSnapshot } from '@/lib/schema'
+import type { ResumeDocumentStateChange } from '@/modules/template/ui/pagination/types'
+import type { TemplateDefinition } from '@/modules/template/domain/definition-schema'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/snapshot'
 import {
   useCallback,
   useDeferredValue,
@@ -10,9 +10,9 @@ import {
   useRef,
 } from 'react'
 import { useEditorContent } from '../../hooks/document/use-editor-snapshot'
-import { useDebouncedValue } from '@/hooks/use-debounce'
-import { buildTemplateResumeData } from '@/components/resume/runtime/context/resume-data-context'
-import ScaledReadonlyPreview from '@/components/resume/scaled-readonly-preview'
+import { useDebouncedValue } from '@/hooks/timing/use-debounce'
+import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
+import ScaledReadonlyPreview from '@/flows/template/components/resume/scaled-readonly-preview'
 import useResumeConfigStore from '@/store/resume/config'
 import useResumeStore from '@/store/resume/form'
 import useResumeExportStore from '@/store/resume/export'

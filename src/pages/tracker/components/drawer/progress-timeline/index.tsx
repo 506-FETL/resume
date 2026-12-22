@@ -1,9 +1,9 @@
 import type { CSSProperties } from 'react'
-import type { ApplicationStatus } from '@/lib/tracker/types'
+import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
 import { linkHorizontal } from 'd3-shape'
 import { Check, CircleCheck, CircleMinus, Minus } from 'lucide-react'
 import { motion } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useEffect, useRef } from 'react'
 import useMeasure from 'react-use-measure'
 import { DURATION, EASE } from '@/lib/motion'
@@ -17,7 +17,7 @@ import { selectTrackerDrawerJob } from '../../../store/selectors'
 import {
   getApplicationStageProgress,
   getEndedApplicationStage,
-} from '@/lib/tracker/workflow'
+} from '@/modules/tracker/domain/process/workflow'
 import {
   Stepper,
   StepperIndicator,

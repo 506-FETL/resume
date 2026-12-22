@@ -2,10 +2,10 @@
 import { StrictMode } from 'react'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { prepareShareView } from '@/routes/share-view'
+import { prepareShareView } from '@/routes/share/view'
 import { describeRoute } from '@/routes/policy'
 import { useShareView } from '@/pages/share/view/hooks/use-share-view'
-import { fetchSharedResume } from '@/lib/supabase/resume/share-view'
+import { fetchSharedResume } from '@/modules/share/adapters/share-view'
 
 function open(path = '/share/view/public-test', callback = false) {
   prepareShareView(describeRoute(path, '', callback))

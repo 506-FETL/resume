@@ -10,7 +10,7 @@ import { ExperienceDates } from '../shared/experience-dates'
 import {
   DEFAULT_PROJECT_EXPERIENCE,
   projectExperienceFormSchema,
-} from '@/lib/schema'
+} from '@/modules/resume/contracts/snapshot'
 import { RichTextFieldEditor } from '@/pages/resume/editor/components/forms/shared/rich-text-field-editor'
 import useResumeStore from '@/store/resume/form'
 import { useResumeFieldForm } from '../hooks/use-resume-field-form'

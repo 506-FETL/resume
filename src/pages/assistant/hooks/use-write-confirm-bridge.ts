@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
-import { setConfirmHandler } from '@/lib/ai/agent/confirm-bridge'
-import type { ConfirmDecision } from '@/lib/ai/agent/confirm-bridge'
+import { setConfirmHandler } from '@/modules/assistant/application/confirm-bridge'
+import type { ConfirmDecision } from '@/modules/assistant/application/confirm-bridge'
 import useAssistantStore from '../store'
 
 export function useWriteConfirmBridge() {

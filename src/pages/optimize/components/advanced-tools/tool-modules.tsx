@@ -1,10 +1,10 @@
 import type { ComponentProps } from 'react'
-import type { AdvancedToolKey } from '@/features/optimization-tools/types'
+import type { AdvancedToolKey } from '@/modules/optimization/ui/tools/types'
 import { LoadingRegion } from '@/components/loading-skeleton'
 import { Skeleton } from '@/components/ui/skeleton'
 import { createDeferredComponent } from '@/components/deferred-content'
-import { getToolDefinition } from '@/features/optimization-tools/config'
-import { Workspace } from './shared/workspace'
+import { getToolDefinition } from '@/modules/optimization/ui/tools/config'
+import { Workspace } from './presentation/workspace'
 
 export function ToolSkeleton({ tool }: { tool: AdvancedToolKey }) {
   return (

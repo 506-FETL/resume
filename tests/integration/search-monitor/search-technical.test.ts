@@ -3,8 +3,8 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { readGoogle } from '../../../scripts/search-monitor/google'
 
 const require = createRequire(import.meta.url)
-const { auditSite } = require('../../../scripts/seo-audit.mjs')
-const { site } = require('../../../scripts/seo-config.mjs')
+const { auditSite } = require('../../../scripts/seo/seo-audit.mjs')
+const { site } = require('../../../scripts/seo/seo-config.mjs')
 const map = 'http://www.sitemaps.org/schemas/sitemap/0.9'
 const home = site.href
 

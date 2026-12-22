@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
 import { Button } from '@/components/ui/button'
 import {

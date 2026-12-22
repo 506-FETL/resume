@@ -1,5 +1,5 @@
 import type { useActivityTimeline } from '../use-activity-timeline'
-import type { TrackerActivityType } from '@/lib/tracker/types'
+import type { TrackerActivityType } from '@/modules/tracker/contracts/jobs'
 import dayjs from 'dayjs'
 import {
   Check,
@@ -17,7 +17,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { DURATION, EASE, SPRING } from '@/lib/motion'
 import { cn } from '@/lib/utils'
-import { resumeHtmlToText } from '@/lib/resume-import/text'
+import { resumeHtmlToText } from '@/modules/import/adapters/text'
 import { APPLICATION_STATUS_CONFIG } from '@/pages/tracker/const'
 
 const TYPE_ICON: Record<TrackerActivityType, typeof CircleDot> = {

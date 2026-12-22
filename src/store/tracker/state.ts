@@ -1,17 +1,17 @@
 import { companyJobsChanged } from '@/store/tracker/company-reads'
-import type { ReopenProcessInput } from '@/lib/tracker/types'
+import type { ReopenProcessInput } from '@/modules/tracker/contracts/jobs'
 import { create } from 'zustand'
 import {
   assertTrackerAccountScope,
   getTrackerAccountScope,
   subscribeTrackerAccountScope,
 } from '@/store/tracker/account-scope'
-import { emptyTrackerPages } from './workflow-save/queries/job-pages'
+import { emptyTrackerPages } from '../../modules/tracker/application/queries/job-pages'
 import { createTrackerPersistence } from './workflow-save'
 import { createTrackerView } from './view'
 import { createTrackerCompanies } from './companies'
 import { createTrackerSubmissions } from './submissions'
-import { filterJobs } from '@/lib/tracker/filtering'
+import { filterJobs } from '@/modules/tracker/domain/process/filtering'
 import type { TrackerStore } from './types'
 
 let pendingDrawerOpenFrame: number | null = null
@@ -215,6 +215,7 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
         const inRange = state.jobs.filter((job) => state.viewJobIds.has(job.id))
 
         const selectableJobs = filterJobs(
+          Date.now(),
           state.filterCompanyId
             ? inRange.filter(
                 (job) => job.tracker_company_id === state.filterCompanyId,

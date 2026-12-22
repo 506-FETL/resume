@@ -1,7 +1,7 @@
 import {
   subscribeWorkspaceChanges,
   type WorkspaceSection,
-} from '@/lib/workspace-changes'
+} from '@/flows/workspace/changes'
 import { createDashboardResource } from './resource-store'
 import { EMPTY_DASHBOARD_JOBS, loadDashboardJobs } from './jobs'
 import {

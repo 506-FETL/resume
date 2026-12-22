@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react'
-import { SimpleEditor } from '@/components/tiptap-templates/simple/simple-editor'
-import { useRichTextCollab } from '@/lib/collaboration/richtext/use-rich-text-collab'
+import { SimpleEditor } from '@/flows/editor/rich-text/simple/simple-editor'
+import { useCollaborationStore } from '@/flows/collaboration/session'
+import { useRichTextCollab } from '@/modules/collaboration/adapters/richtext/binding/use-rich-text-collab'
 
 interface RichTextFieldEditorProps {
   /** store section key，如 `self_evaluation` / `work_experience` */
@@ -29,7 +30,8 @@ export function RichTextFieldEditor({
   onChange,
   fieldContext,
 }: RichTextFieldEditorProps) {
-  const collab = useRichTextCollab(sectionKey, relativePath)
+  const self = useCollaborationStore((state) => state.self)
+  const collab = useRichTextCollab(sectionKey, relativePath, self)
 
   return (
     <SimpleEditor

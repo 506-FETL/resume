@@ -1,13 +1,13 @@
 import { usePrepareWorkingCommentWrite } from './prepare-write'
-import type { PersistedResumeSnapshot } from '@/lib/schema'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/snapshot'
 import { useCallback, useEffect } from 'react'
-import { buildCommentAnchorDocument } from '@/lib/resume-comments/document.ts'
-import { isResumeCommentClientError } from '@/features/resume-comments/api/client.ts'
-import { registerWorkingDocumentSync } from '@/store/resume/working-document-sync.ts'
+import { buildCommentAnchorDocument } from '@/modules/review/domain/anchors/document.ts'
+import { isResumeCommentClientError } from '@/modules/review/adapters/api/client.ts'
+import { registerWorkingDocumentSync } from '@/flows/review/sync/subscriptions.ts'
 import {
   useResumeCommentContext,
   useResumeCommentStore,
-} from '@/features/resume-comments/context'
+} from '@/flows/review/threads/context'
 
 export function useWorkingDocumentCommentSync(
   resumeId: string,

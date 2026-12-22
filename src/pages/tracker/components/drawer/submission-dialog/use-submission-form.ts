@@ -2,15 +2,15 @@ import type { SubmissionFormProps } from './types'
 import type {
   JobSubmission,
   SubmissionMaterialKind,
-} from '@/lib/tracker/submission-types'
+} from '@/modules/tracker/contracts/submissions'
 import { useEffect, useRef, useState } from 'react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
 import {
   listJobSubmissions,
   correctJobSubmissionMaterial,
   SubmissionSaveError,
-} from '@/lib/supabase/resume/submissions'
+} from '@/modules/tracker/adapters/submissions'
 import {
   createTrackerAccountGuard,
   getTrackerAccountScope,

@@ -32,7 +32,7 @@ vi.mock('sonner', () => ({
   toast: { info: vi.fn(), error: vi.fn(), success: vi.fn() },
 }))
 
-vi.mock('@/lib/collaboration', () => ({
+vi.mock('@/flows/collaboration', () => ({
   getParticipantCount: () => 1,
   useCollaborationStore: Object.assign(
     (select: (s: typeof io.session) => unknown) => select(io.session),

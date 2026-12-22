@@ -1,5 +1,5 @@
 import type { CollaborationRoute, LoadedDocumentIdentity } from './route'
-import { useCollaborationStore } from '@/lib/collaboration'
+import { useCollaborationStore } from '@/flows/collaboration'
 import useResumeStore from '@/store/resume/form'
 import type useUserStore from '@/store/user'
 

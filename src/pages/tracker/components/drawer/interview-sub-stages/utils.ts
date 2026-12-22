@@ -1,4 +1,4 @@
-import type { InterviewSubStage } from '@/lib/tracker/types'
+import type { InterviewSubStage } from '@/modules/tracker/contracts/jobs'
 
 export function roundStatusLabel(round: InterviewSubStage) {
   if (round.is_history)

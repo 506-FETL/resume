@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useRef } from 'react'
 import { Button } from '@/components/ui/button'
-import { HISTORY_PAGE_SIZE } from '@/lib/supabase/resume/history/queries/timeline'
+import { HISTORY_PAGE_SIZE } from '@/modules/resume/adapters/history/queries/timeline'
 import useHistoryStore from '../../store'
 
 export default function TimelinePagination({

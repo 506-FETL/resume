@@ -5,13 +5,11 @@ import type {
   PreparedResumeCreation,
   PreviewedCreationResources,
   ResumeCreationPersistence,
-} from '@/lib/resume-template/create/types'
-import type { TemplateSource } from '@/lib/resume-template/source/types'
+} from '@/modules/creation/contracts/creation'
+import type { TemplateSource } from '@/modules/template/adapters/source/types'
 import { create } from 'zustand'
 import isEqual from 'lodash/isEqual'
-import { persistPreparedResume } from '@/lib/resume-template/create/persist'
-import { prepareTemplateResume } from '@/lib/resume-template/create/prepare'
-import { CreationOutcomeUnknownError } from '@/lib/resume-template/create/types'
+import { CreationOutcomeUnknownError } from '@/modules/creation/contracts/creation'
 
 interface CreationState {
   status: 'idle' | 'preparing' | 'saving' | 'error' | 'uncertain' | 'success'
@@ -27,6 +25,16 @@ interface CreationState {
 }
 
 export function createResumeCreationStore(dependencies: {
+  prepareTemplateResume: (
+    input: CreateTemplateResumeInput,
+    source: TemplateSource,
+    identity: CreationIdentity,
+    preview?: PreviewedCreationResources,
+  ) => Promise<PreparedResumeCreation>
+  persistPreparedResume: (
+    prepared: PreparedResumeCreation,
+    persistence: ResumeCreationPersistence,
+  ) => Promise<CreatedTemplateResume>
   source: TemplateSource
   persistence: ResumeCreationPersistence
   getOwnerId: () => string | null
@@ -59,7 +67,7 @@ export function createResumeCreationStore(dependencies: {
 
           const prepared =
             get().prepared ??
-            (await prepareTemplateResume(
+            (await dependencies.prepareTemplateResume(
               operation.input,
               dependencies.source,
               operation.identity,
@@ -68,7 +76,7 @@ export function createResumeCreationStore(dependencies: {
 
           set({ prepared, status: 'saving' })
 
-          const result = await persistPreparedResume(
+          const result = await dependencies.persistPreparedResume(
             prepared,
             dependencies.persistence,
           )

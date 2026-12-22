@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import user, { type SupabaseUser } from '@/store/user'
-import { ExperienceSourceError } from '@/lib/experience-sources/types'
-import { getCachedSourcePage, useExperienceSourcesStore as store } from '..'
+import { ExperienceSourceError } from '@/modules/experience/contracts/types'
+import {
+  getCachedSourcePage,
+  useExperienceSourcesStore as store,
+} from '@/flows/experience/sources'
 
 const api = vi.hoisted(() => ({
   listExperienceSources: vi.fn(),
@@ -14,9 +17,9 @@ const api = vi.hoisted(() => ({
   readExperienceSourceMetadata: vi.fn(),
 }))
 
-vi.mock('@/lib/experience-sources/api', () => api)
-vi.mock('@/lib/experience-sources/list-page', () => api)
-vi.mock('@/lib/experience-sources/read-metadata', () => api)
+vi.mock('@/modules/experience/adapters/remote/api', () => api)
+vi.mock('@/modules/experience/adapters/remote/list-page', () => api)
+vi.mock('@/modules/experience/adapters/remote/read-metadata', () => api)
 
 const login = (id: string) =>
   user.getState().setCurrentUser({ id } as SupabaseUser)

@@ -1,4 +1,4 @@
-import type { CheckTarget } from '@/lib/resume-checks/types'
+import type { CheckTarget } from '@/modules/optimization/domain/checks/types'
 
 export interface CheckRect {
   id: string

@@ -1,7 +1,7 @@
 'use client'
 
 import type { SlidingNumberProps } from '../types'
-import { useIsInView } from '@/hooks/use-is-in-view'
+import { useIsInView } from '@/hooks/viewport/use-is-in-view'
 import * as React from 'react'
 import { useMotionValue, useSpring, motion } from 'motion/react'
 import { SlidingNumberRoller } from '../roller'

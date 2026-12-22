@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-import useUserStore from '@/store/user'
 import type { ExperienceStore } from './types'
 import {
   pending,
@@ -19,76 +18,83 @@ export { clearExperiencePreload } from './preload'
 
 export type { SourceMetadataState } from './types'
 
-export const useExperienceSourcesStore = create<ExperienceStore>((...args) => ({
-  ownerId: useUserStore.getState().currentUser?.id ?? null,
-  generation: 0,
-  revision: 0,
-  pages: {},
-  originals: {},
-  reads: {},
-  stalePages: {},
-  staleReads: {},
-  metadata: {},
-  ...createMetadataSlice(...args),
-  ...createReadsSlice(...args),
-  ...createMutationsSlice(...args),
-}))
-
-export function preloadExperienceList(
-  query = '',
-  offset = 0,
-  kind?: 'files' | 'paste',
-) {
-  const state = useExperienceSourcesStore.getState()
-
-  const key = sourceRequestKey(
-    state,
-    'list',
-    JSON.stringify([query, offset, kind]),
-  )
-
-  return prepareExperienceRequest(key, () =>
-    state.load(query, offset, false, kind),
-  )
-}
-
-export function preloadExperienceRead(
-  sourceId: string,
-  versionId?: string,
-  offset = 0,
-) {
-  const state = useExperienceSourcesStore.getState()
-
-  const key = sourceRequestKey(
-    state,
-    'read',
-    sourceReadKey(sourceId, versionId, offset),
-  )
-
-  return prepareExperienceRequest(key, () =>
-    state.read(sourceId, versionId, offset),
-  )
-}
-
-useUserStore.subscribe((state) => {
-  const ownerId = state.currentUser?.id ?? null
-
-  if (ownerId === useExperienceSourcesStore.getState().ownerId) return
-
-  pending.clear()
-  clearExperiencePreload()
-  metadataQueue.clear()
-  unknownDeletions.clear()
-
-  useExperienceSourcesStore.setState((current) => ({
+export function createSourcesStore(ownerId: string | null) {
+  const useExperienceSourcesStore = create<ExperienceStore>((...args) => ({
     ownerId,
-    generation: current.generation + 1,
-    revision: current.revision + 1,
+    generation: 0,
+    revision: 0,
     pages: {},
     originals: {},
     reads: {},
     stalePages: {},
     staleReads: {},
     metadata: {},
+    ...createMetadataSlice(...args),
+    ...createReadsSlice(...args),
+    ...createMutationsSlice(...args),
   }))
-})
+
+  function preloadExperienceList(
+    query = '',
+    offset = 0,
+    kind?: 'files' | 'paste',
+  ) {
+    const state = useExperienceSourcesStore.getState()
+
+    const key = sourceRequestKey(
+      state,
+      'list',
+      JSON.stringify([query, offset, kind]),
+    )
+
+    return prepareExperienceRequest(key, () =>
+      state.load(query, offset, false, kind),
+    )
+  }
+
+  function preloadExperienceRead(
+    sourceId: string,
+    versionId?: string,
+    offset = 0,
+  ) {
+    const state = useExperienceSourcesStore.getState()
+
+    const key = sourceRequestKey(
+      state,
+      'read',
+      sourceReadKey(sourceId, versionId, offset),
+    )
+
+    return prepareExperienceRequest(key, () =>
+      state.read(sourceId, versionId, offset),
+    )
+  }
+
+  function changeOwner(ownerId: string | null) {
+    if (ownerId === useExperienceSourcesStore.getState().ownerId) return
+
+    pending.clear()
+    clearExperiencePreload()
+    metadataQueue.clear()
+    unknownDeletions.clear()
+
+    useExperienceSourcesStore.setState((current) => ({
+      ownerId,
+      generation: current.generation + 1,
+      revision: current.revision + 1,
+      pages: {},
+      originals: {},
+      reads: {},
+      stalePages: {},
+      staleReads: {},
+      metadata: {},
+    }))
+  }
+
+  return {
+    useExperienceSourcesStore,
+    preloadExperienceList,
+    preloadExperienceRead,
+    changeOwner,
+  }
+}

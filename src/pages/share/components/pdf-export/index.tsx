@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
-import type { ResumeDocumentState } from '@/components/resume/pagination/types'
+import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
 import { FileDown } from 'lucide-react'
-import { useResumePrint } from '@/components/resume/pagination/use-resume-print'
+import { useResumePrint } from '@/modules/template/ui/pagination/use-resume-print'
 import { Button } from '@/components/ui/button'
 
 interface PdfExportProps {

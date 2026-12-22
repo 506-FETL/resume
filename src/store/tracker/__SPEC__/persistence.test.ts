@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
-import type { JobApplication } from '@/lib/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import {
   getTrackerAccountScope,
   createTrackerAccountGuard,
@@ -9,22 +9,22 @@ import useUserStore, { type SupabaseUser } from '@/store/user'
 import {
   getTrackerJobCounts,
   getTrackerJobPage,
-} from '@/lib/supabase/resume/company/tracker-pages'
+} from '@/modules/tracker/adapters/company/tracker-pages'
 import {
   updateCompany,
   deleteCompany,
-} from '@/lib/supabase/resume/company/mutations'
+} from '@/modules/tracker/adapters/company/mutations'
 import { job, date } from './jobs'
 import store from '../state'
 import { showFocusedTrackerJobs } from '../focus-route'
 import { WORKFLOW_SAVE_DELAY } from '../workflow-save/values'
 
-vi.mock('@/lib/supabase/resume/company/tracker-pages', () => ({
+vi.mock('@/modules/tracker/adapters/company/tracker-pages', () => ({
   getTrackerJobPage: vi.fn(),
   getTrackerJobCounts: vi.fn(),
 }))
 
-vi.mock('@/lib/supabase/resume/company/mutations', () => ({
+vi.mock('@/modules/tracker/adapters/company/mutations', () => ({
   updateCompany: vi.fn(),
   deleteCompany: vi.fn(),
 }))

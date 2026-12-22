@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { AiMessage } from '@/lib/ai/types'
+import type { AiMessage } from '@/modules/assistant/contracts/types'
 
 export function useMessageRowKeys(messages: AiMessage[]) {
   const [identity, setIdentity] = useState(() => ({

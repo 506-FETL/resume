@@ -2,7 +2,7 @@ import { useComposer } from './use-composer'
 import { SourceScopeFeedback } from '../source-scope-feedback'
 import { UploadTasks } from './upload-tasks'
 import { ArrowUp, Brain, Square, WandSparkles } from 'lucide-react'
-import { QuotaMeter } from '@/components/quota/quota-meter'
+import { QuotaMeter } from '@/flows/model/components/quota/quota-meter'
 import {
   InputGroup,
   InputGroupAddon,
@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/input-group'
 import { Popover, PopoverAnchor, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
-import { referenceKey } from '@/lib/ai/references'
+import { referenceKey } from '@/modules/assistant/application/references'
 import AnimatedContent from '@/components/motion/animated-content'
 import ContextUsage from '../context-usage'
 import ReferenceTags from '../reference-tags'

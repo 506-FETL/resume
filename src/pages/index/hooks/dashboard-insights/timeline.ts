@@ -1,4 +1,4 @@
-import { jobContextUrl } from '@/lib/job-context-url'
+import { jobContextUrl } from '@/routes/tracker/job-context-url'
 import { useMemo } from 'react'
 import { formatRelativeTime } from '@/utils/date'
 import type { DashboardResources } from './types'

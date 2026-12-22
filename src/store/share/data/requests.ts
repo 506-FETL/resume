@@ -1,13 +1,19 @@
 import type { ShareStoreState } from '../types'
 
-export let shareReadGeneration = 0
+export function createShareRequests() {
+  const dialogs = new Map<string, Promise<ShareStoreState['shares']>>()
+  let generation = 0
 
-export function clearShareReadRequests() {
-  shareReadGeneration += 1
-  dialogShareRequests.clear()
+  return {
+    dialogs,
+    get generation() {
+      return generation
+    },
+    clear() {
+      generation += 1
+      dialogs.clear()
+    },
+  }
 }
 
-export const dialogShareRequests = new Map<
-  string,
-  Promise<ShareStoreState['shares']>
->()
+export type ShareRequests = ReturnType<typeof createShareRequests>

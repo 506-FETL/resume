@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest'
 import { definition } from '../../../../../tests/support/playwright/template'
-import { buildResumeSnapshot } from '@/lib/supabase/resume/history/build-snapshot'
+import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 import { applyShareResult, refreshDelay } from '../utils'
 
 const initial = { phase: 'loading' } as const

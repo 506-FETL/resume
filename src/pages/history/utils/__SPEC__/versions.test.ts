@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import type { ResumeHistoryVersionListRow } from '@/lib/supabase/resume/history/types'
+import type { ResumeHistoryVersionListRow } from '@/modules/resume/contracts/history'
 import {
   buildCurrentResume,
   getCurrentSyncState,

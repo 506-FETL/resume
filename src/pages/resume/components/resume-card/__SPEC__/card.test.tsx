@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
-import type { ResumeItem } from '@/store/resume-library/item'
+import type { ResumeItem } from '@/store/resume-library/items/item'
 import ResumeCard from '..'
 
 const api = vi.hoisted(() => ({
@@ -36,22 +36,28 @@ vi.mock('@/store/user', () => ({
 }))
 
 vi.mock('@/store/resume/current', () => ({ default: { getState: () => api } }))
-vi.mock('@/store/share', () => ({ default: { getState: () => api } }))
-vi.mock('@/store/jd-variant', () => ({ default: { getState: () => api } }))
+vi.mock('@/flows/share/store', () => ({ default: { getState: () => api } }))
 
-vi.mock('@/lib/offline-resume-manager/backup', () => ({
+vi.mock('@/flows/optimization/variants', () => ({
+  default: { getState: () => api },
+}))
+
+vi.mock('@/modules/resume/adapters/indexeddb/storage/backup', () => ({
   downloadBackup: api.download,
 }))
 
-vi.mock('@/lib/job-context', () => ({
+vi.mock('@/flows/tracker/job-context', () => ({
   bindJobResume: api.bind,
+}))
+
+vi.mock('@/store/tracker/job-context', () => ({
   useJobContextStore: { getState: () => api },
 }))
 
-vi.mock('@/routes/editor/entry', () => ({ prepareEditor: api.prepare }))
+vi.mock('@/routes/resume/editor/entry', () => ({ prepareEditor: api.prepare }))
 vi.mock('../../../store/cards', () => ({ libraryMenu: { load: api.menu } }))
 
-vi.mock('@/features/resume-preview/components/resume-focus-preview', () => ({
+vi.mock('@/flows/template/preview/components/resume-focus-preview', () => ({
   default: () => null,
 }))
 

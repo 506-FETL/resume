@@ -1,13 +1,17 @@
-import { normalizeResumeFormData } from '@/lib/schema'
+import { normalizeResumeFormData } from '@/modules/resume/contracts/snapshot'
 import { describe, test, expect } from 'vitest'
-import type { Finding, FindingsGroup, Suggestion } from '@/lib/schema/ats'
+import type {
+  Finding,
+  FindingsGroup,
+  Suggestion,
+} from '@/modules/optimization/contracts/ats'
 import {
   buildBatchOptimizationResult,
   markAppliedSuggestionsAsFixed,
   reviewItems,
   toggleReview,
 } from '../utils'
-import { isSuggestionReadyToApply } from '@/lib/ats/result/suggestion-readiness'
+import { isSuggestionReadyToApply } from '@/modules/optimization/domain/ats/result/suggestion-readiness'
 
 const locate = {
   path: 'basics.name',

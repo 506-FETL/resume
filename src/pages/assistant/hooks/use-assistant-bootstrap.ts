@@ -1,12 +1,12 @@
 import { useEffect } from 'react'
-import type { AiConversation } from '@/lib/ai/types'
-import type { ListMessagesResult } from '@/lib/supabase/ai/messages'
+import type { AiConversation } from '@/modules/assistant/contracts/types'
+import type { ListMessagesResult } from '@/modules/assistant/adapters/supabase/messages'
 import { getErrorMessage } from '@/utils'
 import useAssistantStore, { cancelActiveAssistantRun } from '../store'
 import {
   readLastConversationId,
   writeLastConversationId,
-} from '@/store/assistant/storage'
+} from '@/flows/assistant/sessions'
 import {
   applyAssistantConversationPage,
   consumeAssistantPreload,

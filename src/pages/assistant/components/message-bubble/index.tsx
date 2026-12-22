@@ -1,5 +1,9 @@
 import type { ReactNode } from 'react'
-import type { AiMessage, AiMessagePart, AiUserReference } from '@/lib/ai/types'
+import type {
+  AiMessage,
+  AiMessagePart,
+  AiUserReference,
+} from '@/modules/assistant/contracts/types'
 import { Brain, Sparkles } from 'lucide-react'
 import { memo, useRef, useState } from 'react'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
@@ -13,14 +17,17 @@ import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
-import { getUserReferences, referenceKey } from '@/lib/ai/references'
+import {
+  getUserReferences,
+  referenceKey,
+} from '@/modules/assistant/application/references'
 import ReferenceTags from '../reference-tags'
 import { useSubmissionSources } from '../../hooks/composer/use-source-scope'
 import { SourceScopeFeedback } from '../source-scope-feedback'
 import SkillActivity from '../skill-activity'
 import { MessageActions } from './message-actions'
 import { ReasoningPart } from './reasoning-part'
-import type { CitationEvidence } from '@/lib/ai/agent/evidence/citation-evidence'
+import type { CitationEvidence } from '@/modules/assistant/application/agent/evidence/citation-evidence'
 import { useCitationEvidence } from './use-citation-evidence'
 import { TextPart } from './text-part'
 import { ToolCallPartGroup } from './tool-call-part'

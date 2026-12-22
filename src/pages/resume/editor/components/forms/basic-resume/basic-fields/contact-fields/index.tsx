@@ -1,5 +1,5 @@
 import type { UseFormReturn } from 'react-hook-form'
-import type { BasicFormInput } from '@/lib/schema'
+import type { BasicFormInput } from '@/modules/resume/contracts/snapshot'
 import {
   FormControl,
   FormField,

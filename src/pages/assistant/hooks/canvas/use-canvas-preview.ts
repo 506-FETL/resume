@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { isResumeNotFoundError } from '@/lib/resume-id'
+import { isResumeNotFoundError } from '@/modules/resume/domain/identity'
 import useCurrentResumeStore from '@/store/resume/current'
 import useUserStore from '@/store/user'
 import useAssistantStore from '../../store'

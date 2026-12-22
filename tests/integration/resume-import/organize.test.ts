@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest'
-import { organizeResumeText } from '@/lib/resume-import/organize'
-import { mappingSource } from '@/lib/resume-import/__SPEC__/mapping-source'
+import { organizeResumeText } from '@/flows/experience/organize'
+import { mappingSource } from '@/modules/import/domain/__SPEC__/mapping-source'
 
 const { getSession } = vi.hoisted(() => ({
   getSession: vi.fn(async () => ({
@@ -9,7 +9,7 @@ const { getSession } = vi.hoisted(() => ({
   })),
 }))
 
-vi.mock('@/lib/supabase/client', () => ({
+vi.mock('@/lib/transport/supabase/client', () => ({
   default: { auth: { getSession } },
 }))
 

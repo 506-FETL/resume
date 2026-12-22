@@ -1,11 +1,17 @@
 import type { AssistantSendTurn, SendLifecycle } from '../types'
 import { messageText } from '../response/messages'
-import type { AiMessage } from '@/lib/ai/types'
+import type { AiMessage } from '@/modules/assistant/contracts/types'
 import { toast } from 'sonner'
-import { createUserParts, getUserReferences } from '@/lib/ai/references'
+import {
+  createUserParts,
+  getUserReferences,
+} from '@/modules/assistant/application/references'
 import { freezeSourceScope } from '../../../store/source-scope'
-import { type AssistantRun } from '@/store/assistant/assistant-run'
-import { listMessages, truncateMessages } from '@/lib/supabase/ai'
+import { type AssistantRun } from '@/flows/assistant/tools/assistant-run'
+import {
+  listMessages,
+  truncateMessages,
+} from '@/modules/assistant/adapters/supabase'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils'
 import useAssistantStore, { cancelActiveAssistantRun } from '../../../store'

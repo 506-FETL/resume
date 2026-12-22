@@ -8,7 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { beforeEach, afterEach, expect, vi, it } from 'vitest'
-import { useJobContextStore } from '@/lib/job-context-store'
+import { useJobContextStore } from '@/store/tracker/job-context'
 import store from '../../../store'
 import { report, resume } from '../../../__SPEC__/fixture'
 import AdvancedTools from '..'
@@ -27,13 +27,20 @@ vi.mock('@/store/user', async () => ({
   })),
 }))
 
-vi.mock('@/lib/supabase/resume/ats', () => ({
+vi.mock('@/modules/optimization/adapters/ats', () => ({
   readLatestAtsSelection: api.latest,
 }))
 
-vi.mock('@/lib/job-context', () => ({ readJobContextDescription: api.read }))
-vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }))
-vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => true }))
+vi.mock('@/flows/tracker/job-context', () => ({
+  readJobContextDescription: api.read,
+}))
+
+vi.mock('@/hooks/viewport/use-mobile', () => ({ useIsMobile: () => false }))
+
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
+  useReducedMotion: () => true,
+}))
+
 vi.mock('sonner', () => ({ toast: { success: api.success } }))
 
 vi.mock('../../../utils/resume-data', () => ({

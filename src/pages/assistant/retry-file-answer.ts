@@ -1,7 +1,10 @@
-import type { AiMessage, AiMessagePart } from '@/lib/ai/types'
-import type { ExperienceSourceRelation } from '@/lib/experience-sources/types'
-import type { ExperienceFileTurn } from '@/lib/ai/agent/reading/experience-file-input'
-import { prepareConversationContext } from '@/lib/ai/agent/context/conversation-context'
+import type {
+  AiMessage,
+  AiMessagePart,
+} from '@/modules/assistant/contracts/types'
+import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
+import type { ExperienceFileTurn } from '@/modules/assistant/application/agent/reading/experience-file-input'
+import { prepareConversationContext } from '@/flows/assistant/conversation'
 
 export async function retryFileAnswer(
   files: ExperienceFileTurn,
@@ -11,7 +14,7 @@ export async function retryFileAnswer(
   resumeId: string | null,
   signal: AbortSignal,
 ) {
-  const { runAgent } = await import('@/lib/ai/agent')
+  const { runAgent } = await import('@/flows/assistant/tools/register')
 
   const { messages, summary } = await prepareConversationContext(
     user.conversationId,

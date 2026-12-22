@@ -22,7 +22,7 @@ const { state, user } = vi.hoisted(() => ({
   user: { currentUser: { id: 'user' } as { id: string } | null },
 }))
 
-vi.mock('@/store/share', () => ({
+vi.mock('@/flows/share/store', () => ({
   default: Object.assign((read: (s: object) => unknown) => read(state), {
     getState: () => state,
   }),
@@ -32,7 +32,9 @@ vi.mock('@/store/user', () => ({
   default: (read: (s: object) => unknown) => read(user),
 }))
 
-vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => true }))
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
+  useReducedMotion: () => true,
+}))
 
 beforeEach(() => {
   vi.clearAllMocks()

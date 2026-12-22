@@ -3,8 +3,11 @@ import { useRef } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { themeOptions, themeColorMap } from '@/lib/schema'
-import { templateKey } from '@/lib/resume-template/source/types'
+import {
+  themeOptions,
+  themeColorMap,
+} from '@/modules/resume/contracts/snapshot'
+import { templateKey } from '@/modules/template/adapters/source/types'
 import { cn } from '@/lib/utils'
 import useResumeConfigStore from '@/store/resume/config'
 import useResumeStore from '@/store/resume/form'

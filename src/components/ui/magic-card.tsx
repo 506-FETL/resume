@@ -5,7 +5,7 @@ import {
   useMotionValue,
   useSpring,
 } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useCallback, useEffect } from 'react'
 import { useTheme } from '@/components/theme-provider'
 import { SPRING } from '@/lib/motion'

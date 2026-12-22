@@ -14,24 +14,24 @@
 
 ## 2. 代码边界
 
-| 职责                 | 位置                                                            | 维护原则                                    |
-| -------------------- | --------------------------------------------------------------- | ------------------------------------------- |
-| 协议公开入口         | `src/lib/resume-template/definition-schema.ts`                  | 严格解析并输出统一错误                      |
-| 节点、样式与语义校验 | `src/lib/resume-template/declarative/`                          | 白名单、绑定作用域、结构预算、样式解析      |
-| 模板定义             | Supabase `official_resume_template_versions`                    | 按精确版本读取，不在前端保存定义副本        |
-| 目录元数据           | Supabase `official_resume_template_catalog`                     | schema、契约、分类、示例与静态预览精确引用  |
-| 示例内容             | Supabase `official_resume_example_versions`                     | 版本独立，使用现有正文 schema 与虚构信息    |
-| 图片资源             | Supabase `official_resume_assets`                               | 内容哈希、真实类型、尺寸和体积必须一致      |
-| 数据源与缓存         | `src/lib/resume-template/source/`                               | 官方精确版本读取、完整性校验和有界缓存      |
-| 内容映射             | `src/lib/resume-template/content/`                              | 业务模块转为内容类型，保留字段身份          |
-| 通用解释器           | `src/components/resume/runtime/`                                | 只按节点类型分派，不按模板身份分派          |
-| 公共字段             | `src/components/resume/fields/`                                 | 复用评论投影、富文本净化与安全链接          |
-| 测量与打印           | `src/components/resume/pagination/`                             | 四边页边距、统一布局签名与资源门禁          |
-| 加载状态             | `src/store/resume-template/`                                    | 目录、定义和示例独立加载，活动资源保留      |
-| 绑定与分享           | `src/lib/resume-template/binding.ts`、`share.ts`                | 精确引用校验；冻结新定义与精确素材清单      |
-| 创建操作             | `src/lib/resume-template/create/`、`src/store/resume-creation/` | 一次准备、完整插入、同一操作重试            |
-| 模板页面             | `src/pages/template/`                                           | 页面 store 保存预览目标、筛选和示例选择     |
-| 发布与验证           | 受控云端维护通道及真实应用入口                                  | 临时生成目录已清理；新增验证仍放在 tests 下 |
+| 职责                 | 位置                                                                | 维护原则                                    |
+| -------------------- | ------------------------------------------------------------------- | ------------------------------------------- |
+| 协议公开入口         | `src/modules/template/domain/definition-schema.ts`                  | 严格解析并输出统一错误                      |
+| 节点、样式与语义校验 | `src/modules/template/domain/declarative/`                          | 白名单、绑定作用域、结构预算、样式解析      |
+| 模板定义             | Supabase `official_resume_template_versions`                        | 按精确版本读取，不在前端保存定义副本        |
+| 目录元数据           | Supabase `official_resume_template_catalog`                         | schema、契约、分类、示例与静态预览精确引用  |
+| 示例内容             | Supabase `official_resume_example_versions`                         | 版本独立，使用现有正文 schema 与虚构信息    |
+| 图片资源             | Supabase `official_resume_assets`                                   | 内容哈希、真实类型、尺寸和体积必须一致      |
+| 数据源与缓存         | `src/modules/template/adapters/source/`                             | 官方精确版本读取、完整性校验和有界缓存      |
+| 内容映射             | `src/modules/template/application/content/`                         | 业务模块转为内容类型，保留字段身份          |
+| 通用解释器           | `src/modules/template/ui/runtime/`                                  | 只按节点类型分派，不按模板身份分派          |
+| 公共字段             | `src/modules/template/ui/fields/`                                   | 复用评论投影、富文本净化与安全链接          |
+| 测量与打印           | `src/modules/template/ui/pagination/`                               | 四边页边距、统一布局签名与资源门禁          |
+| 加载状态             | `src/store/resume-template/`                                        | 目录、定义和示例独立加载，活动资源保留      |
+| 绑定与分享           | `src/modules/template/domain/binding.ts`、`share.ts`                | 精确引用校验；冻结新定义与精确素材清单      |
+| 创建操作             | `src/flows/resume/creation/template/`、`src/store/resume-creation/` | 一次准备、完整插入、同一操作重试            |
+| 模板页面             | `src/pages/template/`                                               | 页面 store 保存预览目标、筛选和示例选择     |
+| 发布与验证           | 受控云端维护通道及真实应用入口                                      | 临时生成目录已清理；新增验证仍放在 tests 下 |
 
 模板定义、用户正文、目录和示例各自独立。教育、工作、实习等业务模块共用 `experience` 内容类型；解释器使用模板中的该类配方，不重复实现领域映射。增加经历只增加业务数据，不生成另一份设计。
 
@@ -160,8 +160,8 @@
 模板版本及其原始 CDN 预览发布完成后，在已链接项目的维护工作区运行：
 
 ```sh
-node --env-file=.env scripts/sync-template-card-previews.mjs
-node --env-file=.env scripts/sync-template-card-previews.mjs --publish
+node --env-file=.env scripts/templates/sync-template-card-previews.mjs
+node --env-file=.env scripts/templates/sync-template-card-previews.mjs --publish
 ```
 
 第一条命令只读，核对已生成的小图并计算缺少的小图。第二条命令核对已发布原图的 SHA-256、MIME、字节数和解码尺寸，等比例缩放至最多 512 像素宽，使用 WebP 质量 85 编码。工具使用现有 PDF 依赖携带的原生 Canvas，不进入前端构建。写入凭据由 Supabase CLI 从当前链接项目取得，仅在维护进程内使用。
@@ -185,6 +185,8 @@ Source 合并相同 key 的在途请求，网络并发最多 4，单请求超时
 “我的简历”卡片标签从每份简历的实际绑定取模板 ID，在线列表读取 `template_binding`，离线列表读取快照内 `templateBinding`。名称通过 Source 的轻量投影查询读取，共用名称缓存与页面 store，不读取全部目录、定义或素材；名称加载不阻塞简历列表。查询失败显示 ID 并支持重试，目录下架后也保留 ID，不错误显示默认模板。
 
 ### 8.3 发布与迁移操作
+
+> 本节保留原有发布流程供核对。当前仓库没有下文的 `publish-template-release.mjs` 和 `sync-template-previews.mjs`。现存的 [卡片小图脚本](../scripts/templates/sync-template-card-previews.mjs) 只处理卡片预览，不能用于发布模板。
 
 历史本地模板资源副本、`build-qm-templates.ts`、`build-template-seed.ts`、`build-template-release.ts` 和一次性验收工具已按用户要求清理。当前没有模板发布后台。2026-11-12 新增受控维护工具 `scripts/publish-template-release.mjs`；它接收临时发布清单，不在前端保存模板库，也不恢复上述旧命令。
 
@@ -222,7 +224,7 @@ node scripts/publish-template-release.mjs tests/<本期任务>/release.json --pu
 
 ```sh
 pnpm typecheck
-pnpm test src/components/resume/pagination
+pnpm test src/modules/template/ui/pagination
 pnpm test:e2e tests/browser/template/ tests/browser/library/library-gallery.spec.ts
 pnpm build
 pnpm test:smoke tests/smoke/template/
@@ -243,7 +245,7 @@ git diff --check
 
 当时的复现样本中，内容高度约为 1097.55px，测量视口高度约为 1098.52px，副本视口高度约为 1096.52px；移除副本边框后，布局签名完全一致。虽然打印 CSS 已移除边框，但布局校验在调用浏览器打印之前执行，不能依靠 `@media print` 修正这个阶段的尺寸。
 
-**修复位置：** `src/components/resume/pagination/canonical-paged-document.tsx`。将纸张的装饰边框改为不占布局空间的内描边，保持测量页、展示页及打印副本的正文尺寸相同；保留原有严格签名校验。
+**修复位置：** `src/modules/template/ui/pagination/canonical-paged-document.tsx`。将纸张的装饰边框改为不占布局空间的内描边，保持测量页、展示页及打印副本的正文尺寸相同；保留原有严格签名校验。
 
 **后续约束：**
 
@@ -255,7 +257,7 @@ git diff --check
 
 **现象与根因：** 页面上的蓝金色块、白色章节标题、图标底色及技能条，在 Chrome 打印预览中消失或变浅。打印样式没有声明精确保色，浏览器采用默认的 `economy` 调整；用户未勾选“背景图形”时，背景和依赖背景的文字配色发生变化。之前仅用 `printBackground: true` 生成 PDF，遗漏了这个常见设置，导致检查通过但用户仍遇到问题。
 
-**修复位置：** `src/components/resume/pagination/const.ts`。在公共打印文档根节点上声明 `print-color-adjust: exact` 和 `-webkit-print-color-adjust: exact`，让模板色彩规则随文档继承，不要求用户手工打开背景打印。
+**修复位置：** `src/modules/template/ui/pagination/const.ts`。在公共打印文档根节点上声明 `print-color-adjust: exact` 和 `-webkit-print-color-adjust: exact`，让模板色彩规则随文档继承，不要求用户手工打开背景打印。
 
 **后续约束：**
 

@@ -1,5 +1,5 @@
 import type { HistorySelection } from '../../types'
-import type { ResumeHistoryVersionListItem } from '@/lib/supabase/resume/history'
+import type { ResumeHistoryVersionListItem } from '@/modules/resume/adapters/history'
 import { Bookmark } from 'lucide-react'
 import { formatDate } from '@/utils/date'
 import { SOURCE_META } from '../../const'

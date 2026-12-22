@@ -1,7 +1,7 @@
 import { Check, MessageSquarePlus, ShieldQuestion, X } from 'lucide-react'
 import { AnimatePresence, motion, useIsPresent } from 'motion/react'
 import { useRef, useState } from 'react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Spinner } from '@/components/ui/spinner'
 import { Button } from '@/components/ui/button'

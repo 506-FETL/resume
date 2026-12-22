@@ -5,7 +5,7 @@ import {
   useState,
   type RefObject,
 } from 'react'
-import type { ResumeItem } from '@/store/resume-library/item'
+import type { ResumeItem } from '@/store/resume-library/items/item'
 import useResumeListStore from '@/store/resume-library'
 import { toast } from 'sonner'
 

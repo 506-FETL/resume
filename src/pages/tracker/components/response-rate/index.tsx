@@ -1,5 +1,5 @@
 import { CircleHelp } from 'lucide-react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { memo } from 'react'
 import { Button } from '@/components/ui/button'
 import {

@@ -1,4 +1,4 @@
-import type { RemoteFieldArrayAdapters } from '@/lib/automerge/document/operations/form-remote-sync'
+import type { RemoteFieldArrayAdapters } from '@/modules/resume/adapters/automerge/document/operations/form-remote-sync'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ChevronDown, ContactRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -7,14 +7,14 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useMemo, useState } from 'react'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { Form } from '@/components/ui/form'
 import { Separator } from '@/components/ui/separator'
 import { ResumeFormSync } from '../shared/resume-form-sync'
 import { DURATION } from '@/lib/motion'
-import { resumeSchema } from '@/lib/schema'
+import { resumeSchema } from '@/modules/resume/contracts/snapshot'
 import { cn } from '@/lib/utils'
 import useResumeStore from '@/store/resume/form'
 import { ContactFields } from './basic-fields/contact-fields'

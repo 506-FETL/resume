@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest'
 import {
   ImportError,
   readBoundedJson,
-} from '../../../supabase/functions/shared/bounded-json'
+} from '../../../supabase/functions/shared/http/bounded-json'
 
 const json = new TextEncoder().encode('{"name":"简历"}')
 

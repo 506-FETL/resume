@@ -1,7 +1,17 @@
-import type { AiQuota } from '@/lib/supabase/quota'
+import type {
+  AiQuotaReservation,
+  AiQuotaRequestIdentity,
+} from '@/modules/model/contracts/quota'
+
+export type {
+  AiQuotaReservation,
+  AiQuotaRequestIdentity,
+} from '@/modules/model/contracts/quota'
+
+import type { AiQuota } from '@/modules/model/adapters/quota'
 import { create } from 'zustand'
-import supabase from '@/lib/supabase/client'
-import { getAiQuota } from '@/lib/supabase/quota'
+import { watchQuotaOwner } from '@/modules/model/adapters/quota-owner'
+import { getAiQuota } from '@/modules/model/adapters/quota'
 import { getErrorMessage } from '@/utils'
 
 interface AiQuotaStore {
@@ -19,18 +29,6 @@ interface AiQuotaStore {
     reservation: AiQuotaReservation,
     identity: AiQuotaRequestIdentity,
   ) => void
-}
-
-export interface AiQuotaReservation {
-  remaining: number
-  dailyLimit: number
-  resetAt: string
-  unlimited: boolean
-}
-
-export interface AiQuotaRequestIdentity {
-  userId: string
-  generation: number
 }
 
 // 模块级 in-flight，保证并发调用共享同一次请求
@@ -127,8 +125,7 @@ export function applyAiQuotaReservation(
 }
 
 // 身份切换立即失效旧请求；额度由当前可见的展示位按需读取。
-supabase.auth.onAuthStateChange((_event, session) => {
-  const uid = session?.user?.id ?? null
+watchQuotaOwner((uid) => {
   const state = useAiQuotaStore.getState()
 
   // 身份未变化：忽略（TOKEN_REFRESHED 等事件不需要重拉）

@@ -1,7 +1,7 @@
 import type React from 'react'
 import { MousePointer2 } from 'lucide-react'
 import { memo, useCallback, useLayoutEffect, useRef } from 'react'
-import { usePerfectCursor } from '@/hooks/use-perfect-cursor'
+import { usePerfectCursor } from '@/hooks/rendering/use-perfect-cursor'
 import { cn } from '@/lib/utils'
 
 export const Cursor = memo(

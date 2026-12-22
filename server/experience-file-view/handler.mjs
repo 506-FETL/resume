@@ -1,4 +1,4 @@
-import { officeExtension } from '../../src/lib/experience-sources/file-view/office-format.mjs'
+import { officeExtension } from '../../src/modules/experience/contracts/office-format.mjs'
 import { FileViewError } from './errors.mjs'
 import { renderOfficeView } from './render.mjs'
 

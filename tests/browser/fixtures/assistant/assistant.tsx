@@ -2,23 +2,23 @@ import { createRoot } from 'react-dom/client'
 import { useEffect } from 'react'
 import { Toaster } from 'sonner'
 import { MotionProvider } from '@/components/motion/motion-provider'
-import { getTool } from '@/lib/ai/agent/tool-registry'
-import '@/lib/ai/tools/resume'
-import '@/lib/ai/tools/crud/create-resume'
+import { getTool } from '@/modules/assistant/application/agent/tool-registry'
+import '@/flows/assistant/tools/commands/resume'
+import '@/flows/assistant/tools/commands/crud/create-resume'
 import {
   createOfflineResumeFromSnapshot,
   getOfflineResumeById,
   getAllOfflineResumes,
-} from '@/lib/offline-resume-manager'
-import { loadPreparation } from '@/lib/resume-preparation/storage'
-import { getCurrentUser } from '@/lib/supabase/user/profile'
+} from '@/modules/resume/adapters/indexeddb'
+import { loadPreparation } from '@/modules/optimization/adapters/preparation/storage'
+import { getCurrentUser } from '@/modules/identity/adapters/supabase/profile'
 import ChangeLog from '@/pages/assistant/components/assistant-canvas/change-log'
 import { useCanvasModel } from '@/pages/assistant/hooks/canvas/use-canvas-model'
 import ConfirmCard from '@/pages/assistant/components/confirm-card'
 import { useWriteConfirmBridge } from '@/pages/assistant/hooks/use-write-confirm-bridge'
 import useAssistantStore from '@/pages/assistant/store'
 import { applyResumeFieldToDocument, useResumeStore } from '@/store/resume'
-import { mapSourceToPersistedSnapshot } from '@/store/resume/helpers'
+import { mapSourceToPersistedSnapshot } from '@/modules/resume/domain/snapshot'
 import useUserStore from '@/store/user'
 
 const editor = useResumeStore.getState
@@ -127,10 +127,10 @@ async function showChangeLog() {
 
 const fixture = {
   snapshot,
-  sync: () => import('@/lib/automerge/document/sync'),
-  history: () => import('@/lib/supabase/resume/history/restore'),
-  readHistory: () => import('@/lib/supabase/resume/history/queries/resumes'),
-  comments: () => import('@/store/resume/working-document-sync'),
+  sync: () => import('@/modules/resume/adapters/automerge/document/sync'),
+  history: () => import('@/modules/resume/adapters/history/restore'),
+  readHistory: () => import('@/modules/resume/adapters/history/queries/resume'),
+  comments: () => import('@/flows/review/sync/subscriptions'),
   apply: applyResumeFieldToDocument,
   showChangeLog,
   signOut: () => useUserStore.getState().setCurrentUser(null),

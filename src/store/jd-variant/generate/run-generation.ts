@@ -2,45 +2,45 @@ import {
   MAX_KEYWORDS,
   MAX_VARIANT_DEPTH,
   MIN_KEYWORDS,
-} from '@/lib/jd-variant/limits'
-import type { GenerateVariantArgs } from '@/lib/jd-variant/types'
+} from '@/modules/optimization/domain/variant/limits'
+import type { GenerateVariantArgs } from '@/modules/optimization/domain/variant/types'
 import {
   buildEditableView,
   computeMatchRate,
-} from '@/lib/jd-variant/editable-view'
-import { parseVariantResponse } from '@/lib/jd-variant/parse-response'
-import {
-  parseLlmJsonObject,
-  runJdVariantParse,
-  runJdVariantRewrite,
-} from '@/lib/llm'
+} from '@/modules/optimization/domain/variant/editable-view'
+import { parseVariantResponse } from '@/modules/optimization/domain/variant/parse-response'
 import {
   applyOfflineVariantChanges,
   cloneOfflineResumeAsDraft,
-  fetchOfflineVariantTree,
+  markOfflineVariantReady,
+} from '@/modules/optimization/adapters/indexeddb/variants'
+import { fetchOfflineVariantTree } from '@/modules/optimization/adapters/indexeddb/lineage'
+import {
   getOfflineResumeById,
   isOfflineResumeId,
-  markOfflineVariantReady,
-} from '@/lib/offline-resume-manager'
+} from '@/modules/resume/adapters/indexeddb'
 import {
   derivedEvidence,
   flushPendingEvidence,
-} from '@/lib/resume-preparation/evidence'
+} from '@/modules/optimization/adapters/preparation/evidence'
 import {
   completeDerivedPreparation,
   loadPreparation,
   reserveDerivedPreparationId,
   updatePreparation,
-} from '@/lib/resume-preparation/storage'
-import type { PersistedResumeSnapshot, VariantMetadata } from '@/lib/schema'
+} from '@/modules/optimization/adapters/preparation/storage'
+import type {
+  PersistedResumeSnapshot,
+  VariantMetadata,
+} from '@/modules/resume/contracts/snapshot'
 import {
   applyVariantChanges,
   cloneResumeAsDraft,
   fetchVariantTree,
-  getResumeById,
   markVariantReady,
-} from '@/lib/supabase/resume'
-import type { VariantTask } from '../types'
+} from '@/modules/optimization/adapters/variant'
+import { getResumeById } from '@/modules/resume/adapters/supabase/get-by-id'
+import type { VariantTask, VariantModel } from '../types'
 import { makeIdleTask } from '../types'
 import type {
   CloudResumeRecord,
@@ -57,7 +57,9 @@ export async function runGeneration(
   ctrl: AbortController,
   ownerId: string | null,
   assertOwner: () => void,
+  model: VariantModel,
 ) {
+  const { parseLlmJsonObject, runJdVariantParse, runJdVariantRewrite } = model
   const { parentResumeId } = args
 
   // E4: 深度检查

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import type { AiUserReference } from '@/lib/ai/types'
-import { resolveActiveResumeId } from '@/lib/ai/active-resume'
-import { useExperienceSourcesStore } from '@/store/experience-sources'
+import type { AiUserReference } from '@/modules/assistant/contracts/types'
+import { resolveActiveResumeId } from '@/flows/assistant/active-resume'
+import { useExperienceSourcesStore } from '@/flows/experience/sources'
 import useUserStore from '@/store/user'
 import useAssistantStore from '../../store'
 import {
@@ -10,7 +10,7 @@ import {
   peekSourceScopeDetails,
   sourceScopeKey,
 } from '../../store/source-scope'
-import type { ExperienceSourceRelation } from '@/lib/experience-sources/types'
+import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
 
 export function useSubmissionSources(
   references: AiUserReference[],

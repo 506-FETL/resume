@@ -1,4 +1,4 @@
-import type { ResumeVersionSourceType } from '@/lib/supabase/resume/history'
+import type { ResumeVersionSourceType } from '@/modules/resume/adapters/history'
 
 export const SOURCE_META: Record<ResumeVersionSourceType, { label: string }> = {
   manual: { label: '手动保存' },

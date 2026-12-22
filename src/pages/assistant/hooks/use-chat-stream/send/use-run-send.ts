@@ -1,13 +1,16 @@
 import { executeSend } from './execute-send'
-import type { AiMessage, AiUserReference } from '@/lib/ai/types'
+import type {
+  AiMessage,
+  AiUserReference,
+} from '@/modules/assistant/contracts/types'
 import { useCallback } from 'react'
-import type { AssistantSubmission } from '@/store/assistant/composer-slice'
-import { resolveActiveResumeId } from '@/lib/ai/active-resume'
-import { executeAssistantRun } from '@/store/assistant/assistant-run'
+import type { AssistantSubmission } from '@/store/assistant/slices/composer-slice'
+import { resolveActiveResumeId } from '@/flows/assistant/active-resume'
+import { executeAssistantRun } from '@/flows/assistant/tools/assistant-run'
 import {
   getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
-} from '@/store/assistant/composer-sessions'
+} from '@/flows/assistant/sessions'
 import useUserStore from '@/store/user'
 import useAssistantStore from '../../../store'
 

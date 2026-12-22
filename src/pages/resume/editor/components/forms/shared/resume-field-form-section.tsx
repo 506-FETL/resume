@@ -6,13 +6,13 @@ import type {
   FieldValues,
   UseFormReturn,
 } from 'react-hook-form'
-import type { ORDERType } from '@/lib/schema'
+import type { ORDERType } from '@/modules/resume/contracts/snapshot'
 import { use, useEffect, useRef } from 'react'
 import { EntrySelection } from './entry-selection'
 import { EntryPicker } from './entry-picker'
 import { Eye, EyeOff, Plus, Trash2 } from 'lucide-react'
 import { motion } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { Button } from '@/components/ui/button'
 import { Form } from '@/components/ui/form'
 import {

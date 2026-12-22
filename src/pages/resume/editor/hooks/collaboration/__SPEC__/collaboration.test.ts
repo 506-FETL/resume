@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
-import { DEFAULT_RESUME_APPEARANCE, type ORDERType } from '@/lib/schema'
-import { createChannel } from '@/lib/collaboration/__SPEC__/realtime-channel'
+import {
+  DEFAULT_RESUME_APPEARANCE,
+  type ORDERType,
+} from '@/modules/resume/contracts/snapshot'
+import { createChannel } from '@/modules/collaboration/adapters/__SPEC__/realtime-channel'
 import {
   COLLAB_UI_STATE_EVENT,
   COLLAB_UI_ACTION_EVENT,
   createUIActionPayload,
   createUIStatePayload,
-} from '@/lib/collaboration/ui'
+} from '@/modules/collaboration/adapters/ui-channel'
 import { useConfigBroadcast } from '../use-config-broadcast'
 import { useSectionToggleBroadcast } from '../use-section-toggle-broadcast'
 import { useTabDrawerBroadcast } from '../use-tab-drawer-broadcast'
@@ -24,14 +27,16 @@ const refs = vi.hoisted(() => ({
   channel: vi.fn(),
 }))
 
-vi.mock('@/lib/supabase/client', () => ({ default: { channel: refs.channel } }))
+vi.mock('@/lib/transport/supabase/client', () => ({
+  default: { channel: refs.channel },
+}))
 
-vi.mock('@/lib/collaboration', async () => ({
-  ...(await import('@/lib/collaboration/ui')),
+vi.mock('@/flows/collaboration', async () => ({
+  ...(await import('@/modules/collaboration/adapters/ui-channel')),
   createRealtimeUserId: () => 1,
 }))
 
-vi.mock('@/hooks/use-reduced-motion', () => ({
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => refs.reduced,
 }))
 

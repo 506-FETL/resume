@@ -1,4 +1,4 @@
-import type { JobApplication } from '@/lib/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { CalendarDays } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { getNextActionBadge } from '../../utils'

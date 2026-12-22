@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, test } from 'vitest'
 import { createStore } from 'zustand'
-import { createComposerSlice } from '../composer-slice'
+import { createComposerSlice } from '../slices/composer-slice'
 
 test('助手保留回焦能力，状态不强引用已经移除的来源按钮', () => {
   const store = createStore(createComposerSlice)

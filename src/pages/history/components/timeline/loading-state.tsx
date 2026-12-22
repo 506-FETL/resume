@@ -1,1 +1,1 @@
-export { HistoryVersionRowsSkeleton as default } from '@/components/page-skeletons/history'
+export { HistoryVersionRowsSkeleton as default } from '@/app/page-skeletons/history'

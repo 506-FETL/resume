@@ -1,8 +1,8 @@
 import type { ResumePreviewData } from '../components/drawer/types'
 import type { TrackerAccountScope as ResumeScope } from '@/store/tracker/account-scope'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import { readOwnedResumeRow } from '@/lib/supabase/resume/read-owned-row'
-import { subscribeResumeReadChanges } from '@/lib/resume-read-events'
+import { readOwnedResumeRow } from '@/modules/resume/adapters/supabase/read-owned-row'
+import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
 import { getTrackerErrorMessage } from '../utils'
 import {
   getTrackerAccountScope,
@@ -117,8 +117,8 @@ export function loadTrackerResumePreview(
 ) {
   return readResource(previewCache, resumeId, requestScope, async () => {
     const [{ getResumeById }, { FORM_DATA_KEYS }] = await Promise.all([
-      import('@/lib/supabase/resume/get-by-id'),
-      import('@/store/resume/const'),
+      import('@/modules/resume/adapters/supabase/get-by-id'),
+      import('@/modules/resume/contracts/fields'),
     ])
 
     const data = await getResumeById<ResumePreviewData>(

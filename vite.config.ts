@@ -1,5 +1,5 @@
-import { resumeFonts } from './scripts/resume-fonts'
-import { compressAutomerge } from './scripts/compress-automerge'
+import { resumeFonts } from './scripts/vite/resume-fonts'
+import { compressAutomerge } from './scripts/vite/compress-automerge'
 import path from 'node:path'
 import { readdir, readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -19,7 +19,10 @@ import { samples } from './src/guides/catalog/samples/catalog'
 import { rewrites } from './vercel.json'
 import { WORKSPACE_PATH } from './src/lib/workspace-path'
 import { workspaceChunk } from './scripts/workspace/chunks'
-import { classRulesId, compiledClassRules } from './scripts/compile-class-rules'
+import {
+  classRulesId,
+  compiledClassRules,
+} from './scripts/vite/compile-class-rules'
 
 function experienceFileView(): Plugin {
   let env: Record<string, string>
@@ -177,13 +180,16 @@ export default defineConfig({
     {
       enforce: 'pre',
       ...mdx({
-        exclude: '**/src/lib/ai/skills/**/*.md',
+        exclude: '**/src/modules/assistant/skills/**/*.md',
         remarkPlugins: [remarkFrontmatter, remarkMdxFrontmatter],
       }),
     },
     react({
       include: /\.(jsx|js|mdx|md|tsx|ts)$/,
-      exclude: [/node_modules/, /src\/lib\/ai\/skills\/.*\.md(?:\?|$)/],
+      exclude: [
+        /node_modules/,
+        /src\/modules\/assistant\/skills\/.*\.md(?:\?|$)/,
+      ],
     }),
     tailwindcss(),
     Pages({

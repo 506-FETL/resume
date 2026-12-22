@@ -23,7 +23,7 @@ vi.mock('@/store/user', async () => ({
   })),
 }))
 
-vi.mock('@/lib/supabase/resume/ats', () => ({
+vi.mock('@/modules/optimization/adapters/ats', () => ({
   readLatestAtsSelection: api.latest,
   getAtsReport: api.get,
   updateFixChecklist: api.check,

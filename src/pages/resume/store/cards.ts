@@ -1,6 +1,6 @@
-import { loadComponent } from '@/lib/load-component'
+import { loadComponent } from '@/lib/loading/load-component'
 import useUserStore from '@/store/user'
-import { preloadComponent } from '@/lib/preload-component'
+import { preloadComponent } from '@/lib/loading/preload-component'
 
 export const libraryCard = preloadComponent(
   loadComponent(

@@ -2,9 +2,9 @@ import { switchLayout } from '../template-switch-dialog/layout'
 import { Spinner } from '@/components/ui/spinner'
 import { PaperSkeleton } from '@/components/loading-skeleton'
 import { galleryGrid, TemplateGridSkeleton } from './skeleton'
-import { useDelayedBusy } from '@/hooks/use-delayed-busy'
-import type { TemplateCatalogItem } from '@/lib/resume-template/source/types'
-import type { ResumeTemplateBinding } from '@/lib/schema'
+import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
+import type { TemplateCatalogItem } from '@/modules/template/adapters/source/types'
+import type { ResumeTemplateBinding } from '@/modules/resume/contracts/snapshot'
 import {
   Check,
   LayoutGrid,
@@ -14,7 +14,7 @@ import {
   PanelsLeftRight,
 } from 'lucide-react'
 import { motion } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useEffect } from 'react'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
@@ -26,11 +26,11 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { DURATION, EASE, staggerDelay } from '@/lib/motion'
-import { toTemplateBinding } from '@/lib/resume-template/binding'
-import { templateKey } from '@/lib/resume-template/source/types'
+import { toTemplateBinding } from '@/modules/template/domain/binding'
+import { templateKey } from '@/modules/template/adapters/source/types'
 import { cn } from '@/lib/utils'
-import { useTemplateIntersection } from '@/features/template-catalog/hooks/use-template-intersection'
-import { useTemplatePreview } from '@/features/template-catalog/hooks/use-template-preview'
+import { useTemplateIntersection } from '@/flows/template/catalog/hooks/use-template-intersection'
+import { useTemplatePreview } from '@/flows/template/catalog/hooks/use-template-preview'
 import useResumeStore from '@/store/resume/form'
 import { useTemplateCatalogEntry } from '../../hooks/templates/use-template-catalog-entry'
 import { useTemplateSwitchCatalog } from '../../template-switch/const'

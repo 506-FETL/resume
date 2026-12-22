@@ -1,5 +1,5 @@
-import type { ORDERType } from '@/lib/schema'
-import type { CheckTarget } from '@/lib/resume-checks/types'
+import type { ORDERType } from '@/modules/resume/contracts/snapshot'
+import type { CheckTarget } from '@/modules/optimization/domain/checks/types'
 import { create } from 'zustand'
 
 interface PreparationUiState {

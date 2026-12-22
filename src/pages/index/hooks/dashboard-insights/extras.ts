@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
-import { APPLICATION_STATUS_CONFIG } from '@/features/tracker/status'
-import { APPLICATION_STATUS_ORDER } from '@/lib/tracker/status'
+import { APPLICATION_STATUS_CONFIG } from '@/modules/tracker/ui/status'
+import { APPLICATION_STATUS_ORDER } from '@/modules/tracker/domain/process/status'
 import { formatDate, formatDateTime } from '@/utils/date'
 import { dashboardDayStarts, localDateKey } from '../../utils'
 import type { DashboardExtras, DashboardResources } from './types'

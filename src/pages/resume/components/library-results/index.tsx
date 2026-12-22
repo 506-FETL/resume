@@ -1,7 +1,7 @@
 import type { LibrarySelection } from '../../hooks/use-library-selection'
-import type { OpenCreation } from '@/features/resume-creation/types'
-import { LibraryStart } from '@/features/first-resume/library'
-import { libraryLayout } from '@/features/first-resume/library-layout'
+import type { OpenCreation } from '@/flows/resume/creation/types'
+import { LibraryStart } from '@/flows/resume/first-open/library'
+import { libraryLayout } from '@/flows/resume/first-open/library-layout'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { Button } from '@/components/ui/button'
 import {
@@ -10,7 +10,7 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@/components/ui/empty'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE, SPRING, staggerDelay } from '@/lib/motion'
 import useResumeListStore from '@/store/resume-library'
 import useUserStore from '@/store/user'
@@ -18,9 +18,9 @@ import { ErrorBoundary } from 'react-error-boundary'
 import { AnimatePresence } from 'motion/react'
 import { useCallback, type RefObject } from 'react'
 import { libraryCard } from '../../store/cards'
-import { usePreloadedComponent } from '@/hooks/use-preloaded-component'
-import { LibraryRowsSkeleton } from '@/components/resume/library-skeleton'
-import type { ResumeItem } from '@/store/resume-library/item'
+import { usePreloadedComponent } from '@/hooks/loading/use-preloaded-component'
+import { LibraryRowsSkeleton } from '@/flows/resume/first-open/library-skeleton'
+import type { ResumeItem } from '@/store/resume-library/items/item'
 import { useShallow } from 'zustand/react/shallow'
 import type { useJobPreparation } from '../../hooks/use-job-preparation'
 

@@ -1,6 +1,6 @@
 import { useActivityTimeline } from './use-activity-timeline'
 import { TimelineEntries } from './timeline-entries'
-import type { JobApplication } from '@/lib/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { ListChecks, Plus, Trash2 } from 'lucide-react'
 import AnimatedContent from '@/components/motion/animated-content'
 import {

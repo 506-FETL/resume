@@ -1,4 +1,4 @@
-import { TrackerProcessError } from '@/lib/supabase/resume/tracker-companies'
+import { TrackerProcessError } from '@/modules/tracker/adapters/tracker-companies'
 import { openTrackerTarget } from './open-target'
 
 export function getTrackerConflictAction(

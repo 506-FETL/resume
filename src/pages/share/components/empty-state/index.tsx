@@ -10,7 +10,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { useShareFilterActions } from '../../hooks/use-share-filter-actions'
-import useShareStore from '@/store/share'
+import useShareStore from '@/flows/share/store'
 import { CreateShareDialog } from '../create-dialog/deferred'
 
 interface EmptyStateProps {

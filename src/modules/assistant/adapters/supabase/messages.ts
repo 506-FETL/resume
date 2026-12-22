@@ -1,0 +1,224 @@
+import type {
+  AiConversation,
+  AiMessage,
+  AiMessagePart,
+  AiMessageRole,
+} from '@/modules/assistant/contracts/types'
+import { normalizeUserParts } from '@/modules/assistant/application/references'
+import { mapConversation, SUMMARY_FIELDS } from './conversation-row'
+import { conversationMessageReads } from './history-cache'
+import supabase from '@/lib/transport/supabase/client'
+import { getCurrentUser } from '@/modules/identity/adapters/supabase'
+
+function mapMessage(row: any): AiMessage {
+  return {
+    id: row.id,
+    conversationId: row.conversation_id,
+    userId: row.user_id,
+    role: row.role,
+    parts:
+      row.role === 'user'
+        ? normalizeUserParts(row.parts || [])
+        : row.parts || [],
+    createdAt: row.created_at,
+  }
+}
+
+const MESSAGE_FIELDS = 'id,conversation_id,user_id,role,parts,created_at'
+
+export async function getConversationWithMessages(
+  ownerId: string,
+  id: string,
+): Promise<ListMessagesResult> {
+  const { data, error } = await supabase
+    .from('ai_conversations')
+    .select(`${SUMMARY_FIELDS},ai_messages(${MESSAGE_FIELDS})`)
+    .eq('user_id', ownerId)
+    .eq('id', id)
+    .order('created_at', { ascending: false, referencedTable: 'ai_messages' })
+    .order('id', { ascending: false, referencedTable: 'ai_messages' })
+    .limit(31, { referencedTable: 'ai_messages' })
+    .maybeSingle()
+
+  if (error) throw error
+  if (!data) return { conversation: null, messages: [], hasMore: false }
+
+  return {
+    ...mapMessagePage(data.ai_messages, 30),
+    conversation: mapConversation(data),
+  }
+}
+
+export async function getHistoricalMessage(
+  ownerId: string,
+  conversationId: string,
+  id: string,
+) {
+  const { data, error } = await supabase
+    .from('ai_messages')
+    .select(MESSAGE_FIELDS)
+    .eq('user_id', ownerId)
+    .eq('conversation_id', conversationId)
+    .eq('id', id)
+    .maybeSingle()
+
+  if (error) throw error
+
+  return data ? mapMessage(data) : null
+}
+
+export interface ListMessagesResult {
+  messages: AiMessage[]
+  hasMore: boolean
+  conversation?: AiConversation | null
+}
+
+export type MessageCursor = Pick<AiMessage, 'createdAt' | 'id'>
+
+// 默认取最新 limit 条（按 created_at 倒序取后在内存 reverse 为升序）；
+// before 同时携带时间与 ID，避免同一时间的消息跨页时被跳过。
+export async function listMessages(
+  conversationId: string,
+  options: {
+    limit?: number
+    before?: MessageCursor
+    after?: MessageCursor
+    signal?: AbortSignal
+  } = {},
+): Promise<ListMessagesResult> {
+  const user = await getCurrentUser()
+
+  if (!user) throw new Error('用户未登录')
+
+  const limit = options.limit ?? 30
+
+  let query = supabase
+    .from('ai_messages')
+    .select(MESSAGE_FIELDS)
+    .eq('conversation_id', conversationId)
+    .eq('user_id', user.id)
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false }) // 同一 created_at 时以 id 做二级排序保证稳定性
+    .limit(limit + 1) // 多取一条判断是否还有更早的
+
+  if (options.before) {
+    const { createdAt, id } = options.before
+
+    query = query.or(
+      `created_at.lt.${createdAt},and(created_at.eq.${createdAt},id.lt.${id})`,
+    )
+  }
+
+  if (options.after) {
+    const { createdAt, id } = options.after
+
+    query = query.or(
+      `created_at.gt.${createdAt},and(created_at.eq.${createdAt},id.gt.${id})`,
+    )
+  }
+  if (options.signal) query = query.abortSignal(options.signal)
+
+  const { data, error } = await query
+
+  if (error) throw error
+
+  return mapMessagePage(data, limit)
+}
+
+function mapMessagePage(
+  rows: Parameters<typeof mapMessage>[0][],
+  limit: number,
+) {
+  const hasMore = rows.length > limit
+  const page = hasMore ? rows.slice(0, limit) : rows
+  // 倒序取回后 reverse 成升序（旧 → 新）
+  const messages = page.map(mapMessage).reverse()
+
+  return { messages, hasMore }
+}
+
+// 删除指定用户消息及其后的整个分支，边界由数据库解析，不受已加载页数影响。
+export async function truncateMessages(
+  conversationId: string,
+  messageId: string,
+  expectedUserId: string,
+): Promise<void> {
+  const { error } = await supabase.rpc('truncate_ai_messages', {
+    p_conversation_id: conversationId,
+    p_message_id: messageId,
+    p_user_id: expectedUserId,
+  })
+
+  if (error) throw error
+
+  conversationMessageReads.invalidate(conversationId)
+}
+
+export async function insertMessage(
+  conversationId: string,
+  msg: { id?: string; role: AiMessageRole; parts: AiMessagePart[] },
+): Promise<AiMessage> {
+  const user = await getCurrentUser()
+
+  if (!user) throw new Error('用户未登录')
+
+  const { data, error } = await supabase
+    .from('ai_messages')
+    .insert({
+      ...(msg.id ? { id: msg.id } : {}),
+      conversation_id: conversationId,
+      user_id: user.id,
+      role: msg.role,
+      parts: msg.parts,
+    })
+    .select()
+    .single()
+
+  if (error) {
+    if (msg.id) {
+      const { data: existing, error: lookupError } = await supabase
+        .from('ai_messages')
+        .select('*')
+        .eq('id', msg.id)
+        .eq('conversation_id', conversationId)
+        .eq('user_id', user.id)
+        .maybeSingle()
+
+      if (!lookupError && existing && existing.role === msg.role) {
+        conversationMessageReads.invalidate(conversationId)
+
+        return mapMessage(existing)
+      }
+    }
+
+    throw error
+  }
+
+  conversationMessageReads.invalidate(data.conversation_id)
+
+  return mapMessage(data)
+}
+
+// 就地更新一条消息的 parts（用于工具重试后回写状态/结果、diff 撤销标记等持久化）
+export async function updateMessage(
+  messageId: string,
+  patch: { parts: AiMessagePart[] },
+): Promise<AiMessage> {
+  const user = await getCurrentUser()
+
+  if (!user) throw new Error('用户未登录')
+
+  const { data, error } = await supabase
+    .from('ai_messages')
+    .update({ parts: patch.parts })
+    .eq('id', messageId)
+    .eq('user_id', user.id)
+    .select()
+    .single()
+
+  if (error) throw error
+
+  conversationMessageReads.invalidate(data.conversation_id)
+
+  return mapMessage(data)
+}

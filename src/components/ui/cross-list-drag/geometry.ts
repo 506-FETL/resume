@@ -1,5 +1,5 @@
 import { INTERACTIVE_SELECTOR } from './constants'
-import type { DragPoint } from '@/lib/motion-drag'
+import type { DragPoint } from '@/lib/motion-behaviors/motion-drag'
 
 export function rectToDragRect(id: string, rect: DOMRect) {
   return {

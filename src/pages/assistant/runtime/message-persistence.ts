@@ -1,12 +1,12 @@
-import type { AiMessage } from '@/lib/ai/types'
+import type { AiMessage } from '@/modules/assistant/contracts/types'
 import { toast } from 'sonner'
-import { updateMessage } from '@/lib/supabase/ai'
+import { updateMessage } from '@/modules/assistant/adapters/supabase'
 import useUserStore from '@/store/user'
 import useAssistantStore from '../store'
 import {
   getDraftRecoveryEpoch,
   updateConversationDraft,
-} from '@/store/assistant/composer-sessions'
+} from '@/flows/assistant/sessions'
 
 export async function persistAssistantMessageUpdate(
   message: AiMessage,

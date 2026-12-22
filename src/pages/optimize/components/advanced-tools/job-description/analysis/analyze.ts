@@ -1,4 +1,4 @@
-import type { ResumeSchema } from '@/lib/schema'
+import type { ResumeSchema } from '@/modules/resume/contracts/snapshot'
 import { toast } from 'sonner'
 import useAtsStore from '@/pages/optimize/store'
 import useJobDescriptionToolStore, { initialSession } from '../store'

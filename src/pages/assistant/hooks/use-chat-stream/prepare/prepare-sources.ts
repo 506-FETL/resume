@@ -1,11 +1,11 @@
 import type { SendLifecycle } from '../types'
 import { loadRunSources } from './load-run-sources'
-import type { AiUserReference } from '@/lib/ai/types'
-import type { ExperienceSourceRelation } from '@/lib/experience-sources/types'
+import type { AiUserReference } from '@/modules/assistant/contracts/types'
+import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
 import {
   getExperienceRelations,
   setExperienceRelations,
-} from '@/lib/experience-sources/api'
+} from '@/modules/experience/adapters/remote/api'
 import useAssistantStore from '../../../store'
 
 export async function prepareRunSources(

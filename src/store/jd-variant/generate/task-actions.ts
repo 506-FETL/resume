@@ -1,16 +1,17 @@
-import { isOfflineResumeId } from '@/lib/resume-id'
+import { isOfflineResumeId } from '@/modules/resume/domain/identity'
 import type { GetState, SetState } from './task-state'
 import { controllers, makePatch } from './task-state'
 
 export async function markDraftFailed(resumeId: string, message: string) {
   if (isOfflineResumeId(resumeId)) {
     const { markOfflineVariantFailed } =
-      await import('@/lib/offline-resume-manager/variants')
+      await import('@/modules/optimization/adapters/indexeddb/variants')
 
     return markOfflineVariantFailed(resumeId, message)
   }
 
-  const { markVariantFailed } = await import('@/lib/supabase/resume/variant')
+  const { markVariantFailed } =
+    await import('@/modules/optimization/adapters/variant')
 
   return markVariantFailed(resumeId, message)
 }
@@ -41,12 +42,12 @@ export function createDiscardTask(set: SetState, get: GetState) {
     if (draftResumeId) {
       if (isOfflineResumeId(draftResumeId)) {
         const { deleteOfflineDraftVariant } =
-          await import('@/lib/offline-resume-manager/variants')
+          await import('@/modules/optimization/adapters/indexeddb/variants')
 
         await deleteOfflineDraftVariant(draftResumeId)
       } else {
         const { deleteDraftVariant } =
-          await import('@/lib/supabase/resume/variant')
+          await import('@/modules/optimization/adapters/variant')
 
         await deleteDraftVariant(draftResumeId)
       }

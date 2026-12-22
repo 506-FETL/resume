@@ -1,6 +1,6 @@
-import type { ResumeHistoryVersionListItem } from '@/lib/supabase/resume/history'
+import type { ResumeHistoryVersionListItem } from '@/modules/resume/adapters/history'
 import { useRef, useState } from 'react'
-import { restoreDialogFocus } from '@/lib/dialog-focus'
+import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { PencilLine } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {

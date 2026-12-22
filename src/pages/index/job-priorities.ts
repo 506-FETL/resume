@@ -1,5 +1,5 @@
-import { jobContextUrl } from '@/lib/job-context-url'
-import { APPLICATION_STATUS_CONFIG } from '@/features/tracker/status'
+import { jobContextUrl } from '@/routes/tracker/job-context-url'
+import { APPLICATION_STATUS_CONFIG } from '@/modules/tracker/ui/status'
 import type { DashboardJobs } from './hooks/dashboard-insights/jobs'
 
 export interface JobPriorityItem {

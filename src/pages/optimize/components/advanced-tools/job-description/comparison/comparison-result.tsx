@@ -5,7 +5,7 @@ import {
   AccordionTrigger,
   AccordionContent,
 } from '@/components/ui/accordion'
-import { CopyText } from '../../shared/workspace'
+import { CopyText } from '../../presentation/workspace'
 
 export default function ComparisonResultView({
   result,

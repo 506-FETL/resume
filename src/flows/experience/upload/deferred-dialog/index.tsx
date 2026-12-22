@@ -1,0 +1,24 @@
+import { deferDialog } from '@/components/deferred-dialog'
+import type { ExperienceUploadDialogProps } from '../dialog/types'
+
+const UploadDialog = deferDialog(
+  () => import('../dialog'),
+  '添加职业档案',
+  'ExperienceUploadDialog',
+)
+
+export function DeferredExperienceUploadDialog(
+  props: ExperienceUploadDialogProps,
+) {
+  return (
+    <UploadDialog
+      open={props.open}
+      onClose={() => props.onOpenChange(false)}
+      loadingTitle={props.sourceId ? '上传新版本' : '添加职业档案'}
+    >
+      {(Content, trigger) => <Content {...props} returnFocusTo={trigger} />}
+    </UploadDialog>
+  )
+}
+
+DeferredExperienceUploadDialog.preload = UploadDialog.preload

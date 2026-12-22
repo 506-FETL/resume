@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { getFormPayload } from '@/store/resume/helpers/transform'
+import { getFormPayload } from '@/modules/resume/domain/snapshot'
 import useResumeStore from '@/store/resume/form'
 import useResumeConfigStore from '@/store/resume/config'
 

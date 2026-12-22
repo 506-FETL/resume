@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 
 function Skeleton({ className, ...props }: React.ComponentProps<'div'>) {
   const reduced = useReducedMotion()

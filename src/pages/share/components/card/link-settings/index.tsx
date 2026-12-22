@@ -13,8 +13,8 @@ import {
   formatSharedContacts,
   formatShareVersionSource,
   formatShareUrlForDisplay,
-} from '@/features/share/utils'
-import useShareStore from '@/store/share'
+} from '@/flows/share/presentation'
+import useShareStore from '@/flows/share/store'
 import { formatDate, formatDateTime } from '@/utils/date'
 import { linkName } from '../../../utils'
 import type { Share } from '../../../types'

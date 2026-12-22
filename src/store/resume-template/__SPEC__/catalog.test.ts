@@ -1,6 +1,9 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import type { TemplateSource } from '@/lib/resume-template/source/types'
-import { exampleKey, templateKey } from '@/lib/resume-template/source/types'
+import type { TemplateSource } from '@/modules/template/adapters/source/types'
+import {
+  exampleKey,
+  templateKey,
+} from '@/modules/template/adapters/source/types'
 import { createTemplateResourceStore } from '..'
 import { useTemplateGalleryCatalog } from '../gallery-catalog'
 
@@ -12,11 +15,11 @@ const source = vi.hoisted(() => ({
   retainResource: vi.fn(),
 }))
 
-vi.mock('@/lib/resume-template/source', () => ({
+vi.mock('@/modules/template/adapters/source', () => ({
   resumeTemplateSource: source,
 }))
 
-vi.mock('@/lib/resume-template/source/gallery', () => ({
+vi.mock('@/modules/template/adapters/source/catalog/gallery', () => ({
   galleryCatalogSource: source,
 }))
 

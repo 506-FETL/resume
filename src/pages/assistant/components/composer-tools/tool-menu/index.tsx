@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from 'react'
 import { useCommandState } from 'cmdk'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import {
   Command,
   CommandEmpty,

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { ResumeCheckIssue } from '@/lib/resume-checks/types'
+import type { ResumeCheckIssue } from '@/modules/optimization/domain/checks/types'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'

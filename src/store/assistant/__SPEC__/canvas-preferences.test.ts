@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it } from 'vitest'
-import { readAssistantCanvasPreferences } from '../canvas-preferences'
+import { readAssistantCanvasPreferences } from '../preferences/canvas-preferences'
 import {
   ASSISTANT_CANVAS_STORAGE_KEY,
   ASSISTANT_CANVAS_WIDTH_STORAGE_KEY,
   CANVAS_MAX_WIDTH,
-} from '../preferences'
+} from '../preferences/preferences'
 
 beforeEach(() => localStorage.clear())
 

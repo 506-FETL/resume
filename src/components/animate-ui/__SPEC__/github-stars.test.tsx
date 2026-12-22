@@ -2,22 +2,22 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { createRef } from 'react'
 import { afterEach, it, expect, vi } from 'vitest'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import {
   GithubStars,
   GithubStarsIcon,
   GithubStarsLogo,
   GithubStarsNumber,
   GithubStarsParticles,
-} from '../primitives/animate/github-stars'
+} from '../../../app/integrations/github-stars-button'
 import { Slot } from '../primitives/animate/slot'
 import { SlidingNumber } from '../primitives/texts/sliding-number'
 
 const read = vi.hoisted(() => vi.fn())
 
-vi.mock('@/lib/supabase/github-stars', () => ({ getGithubStars: read }))
+vi.mock('@/app/integrations/github-stars', () => ({ getGithubStars: read }))
 
-vi.mock('@/hooks/use-reduced-motion', () => ({
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: vi.fn(() => true),
 }))
 

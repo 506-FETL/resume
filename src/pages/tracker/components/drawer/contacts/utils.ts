@@ -1,4 +1,4 @@
-import type { TrackerContact } from '@/lib/tracker/types'
+import type { TrackerContact } from '@/modules/tracker/contracts/jobs'
 
 // 单行相等判断：用于逐行 dirty 计算，与全局保存解耦。
 export function contactEqual(

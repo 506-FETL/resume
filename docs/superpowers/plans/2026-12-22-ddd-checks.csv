@@ -1,0 +1,984 @@
+﻿原表行,分类,批次,原引用类型,当前来源,原目标主落点,实际类型,实际引用符号,处理方式,复核依据
+2,01,B1,static,src/modules/tracker/application/job-context.ts,src/store/tracker/account-scope.ts,,,优先项 1,createJobContext 绑定查询、通知及账户守卫，写入前后核对代次
+3,01,B1,type,src/flows/assistant/tools/commands/tracker.ts,src/store/tracker/workflow-save/index.ts,,,优先项 2,JobFieldsPatch 与具体工作流状态解耦
+4,01,B2,static,src/modules/resume/adapters/automerge/document/sync.ts,src/modules/resume/domain/fields.ts,,,优先项 3,字段键与 FormDataMap 由契约拥有，类型查询不触发 store
+5,01,B2,static,src/modules/resume/adapters/supabase/form.ts,src/modules/resume/domain/fields.ts,,,优先项 4,字段键与 FormDataMap 由契约拥有，类型查询不触发 store
+6,01,B2,static,src/flows/share/publication/create.ts,src/store/resume/helpers/index.ts,,,优先项 5,bindReleaseCreation 使用发布来源及版本读写端口
+7,01,B2,static,src/flows/share/publication/source.ts,src/store/resume/helpers/index.ts,,,优先项 6,mapSourceToPersistedSnapshot 使用已保存的来源，不读编辑器内存
+8,01,B2,static,src/modules/tracker/adapters/submissions.ts,src/store/resume/helpers/index.ts,,,优先项 7,mapSourceToPersistedSnapshot 使用已保存的来源，不读编辑器内存
+9,01,B2,type,src/modules/collaboration/adapters/richtext/document/rich-fields.ts,src/modules/resume/domain/fields.ts,,,优先项 8,字段键与 FormDataMap 由契约拥有，类型查询不触发 store
+10,01,B2,type,src/modules/library/application/access.ts,src/store/resume/index.ts,,,优先项 9,字段键与 FormDataMap 由契约拥有，类型查询不触发 store
+11,01,B3,static,src/flows/share/publication/source.ts,src/modules/review/adapters/api/client.ts,,,优先项 10,bindCurrentRelease 接收 sync，评论客户端仅由审阅 working-document 构造
+12,01,B3,static,src/store/share/data/lists.ts,src/modules/share/domain/status.ts,static,matchesManagementPage,优先项 11,状态、筛选和分页命中使用纯规则，日期与 URL 文案已分离
+13,01,B3,static,src/store/share/data/management.ts,src/modules/library/application/option-pages.ts,,,优先项 12,createShareStore 注入 clearOptionPages 和 invalidateVersionPages，订阅由候选流程持有
+14,01,B3,static,src/store/share/data/mutations.ts,src/modules/library/application/option-pages.ts,,,优先项 13,createShareStore 注入 clearOptionPages 和 invalidateVersionPages，订阅由候选流程持有
+15,01,B3,static,src/store/share/data/mutations.ts,src/modules/share/domain/status.ts,static,deriveShareStatus、findShareById、matchesManagementPage,优先项 14,状态、筛选和分页命中使用纯规则，日期与 URL 文案已分离
+16,01,B3,static,src/store/share/ui.ts,src/modules/library/application/option-pages.ts,,,优先项 15,createShareStore 注入 clearOptionPages 和 invalidateVersionPages，订阅由候选流程持有
+17,01,B3,type,src/modules/assistant/contracts/types.ts,src/modules/review/contracts/anchors.ts,type,CommentAnchor,优先项 16,CommentAnchor 仅为数据，协议不加载 DOM 或评论 UI
+18,01,B3,type,src/modules/template/contracts/content.ts,src/modules/review/contracts/anchors.ts,type,CommentAnchorDocumentNode,优先项 17,CommentAnchorDocumentNode 仅为数据，协议不加载 DOM 或评论 UI
+19,01,B3,type,src/store/share/types.ts,src/modules/share/domain/status.ts,,,优先项 18,ShareManagementStatus 来自管理协议
+20,01,B4,static,src/flows/workspace/start/browser.ts,src/store/user.ts,static,useUserStore,优先项 19,browser 仅做装配，createOpeningTransport 接收 readAccount 与失效订阅
+21,01,B5,static,src/modules/collaboration/adapters/richtext/binding/store.ts,src/store/resume/form.ts,,,优先项 20,富文本绑定接收 readSeed，读取前核对简历目标
+22,01,B5,static,src/store/collaboration/session/guest/guest-actions.ts,src/store/resume/form.ts,,,优先项 21,createCollaborationStore 注入 readDocument，每次操作获取当前会话，不缓存旧表单
+23,01,B5,static,src/store/collaboration/session/host/host-connection.ts,src/store/resume/form.ts,,,优先项 22,createCollaborationStore 注入 readDocument，每次操作获取当前会话，不缓存旧表单
+24,01,B5,static,src/store/collaboration/session/lifecycle/lifecycle.ts,src/store/resume/form.ts,,,优先项 23,createCollaborationStore 注入 readDocument，每次操作获取当前会话，不缓存旧表单
+25,01,B5,static,src/store/collaboration/session/lifecycle/stop-action.ts,src/store/resume/form.ts,,,优先项 24,createCollaborationStore 注入 readDocument，每次操作获取当前会话，不缓存旧表单
+26,01,B5,static,src/modules/creation/application/initialization-handoff.ts,src/store/user.ts,,,优先项 25,账户变化时 changeCreationAccount 清交接结果，创建时捕获代次
+27,01,B6,static,src/modules/assistant/application/active-resume.ts,src/store/assistant/state.ts,,,优先项 26,createActiveResume 按发起会话查找与持久化绑定
+28,01,B6,static,src/modules/assistant/application/agent/evidence/evidence-tools.ts,src/store/user.ts,,,优先项 27,EvidenceQueries.captureAccount 提供 ownerId 与 current
+29,01,B6,static,src/modules/assistant/application/agent/reading/experience-file-input.ts,src/store/experience-sources/index.ts,,,优先项 28,createFileTurn 装配文件版本守卫及会话范围
+30,01,B6,static,src/flows/assistant/tools/commands/crud/create-resume.ts,src/store/resume/index.ts,,,优先项 29,captureResumeAccount 捕获代次，工具通过文档命令读取、打开、关闭或经确认写入
+31,01,B6,static,src/flows/assistant/tools/commands/crud/create-resume.ts,src/store/user.ts,,,优先项 30,captureResumeAccount 捕获代次，工具通过文档命令读取、打开、关闭或经确认写入
+32,01,B6,static,src/flows/assistant/tools/commands/crud/job-actions.ts,src/store/tracker/account-scope.ts,,,优先项 31,captureJobActions 限定查询、写命令与 assertCurrent，不向工具暴露整个看板
+33,01,B6,static,src/flows/assistant/tools/commands/crud/job-actions.ts,src/store/tracker/index.ts,,,优先项 32,captureJobActions 限定查询、写命令与 assertCurrent，不向工具暴露整个看板
+34,01,B6,static,src/flows/assistant/tools/commands/crud/resume-actions.ts,src/store/resume/index.ts,,,优先项 33,captureResumeAccount 捕获代次，工具通过文档命令读取、打开、关闭或经确认写入
+35,01,B6,static,src/flows/assistant/tools/commands/crud/resume-actions.ts,src/store/user.ts,,,优先项 34,captureResumeAccount 捕获代次，工具通过文档命令读取、打开、关闭或经确认写入
+36,01,B6,static,src/flows/assistant/tools/commands/crud/resume-context.ts,src/store/resume/index.ts,,,优先项 35,captureResumeAccount 捕获代次，工具通过文档命令读取、打开、关闭或经确认写入
+37,01,B6,static,src/flows/assistant/tools/commands/crud/resume-context.ts,src/store/user.ts,,,优先项 36,captureResumeAccount 捕获代次，工具通过文档命令读取、打开、关闭或经确认写入
+38,01,B6,static,src/flows/assistant/tools/commands/resume.ts,src/store/resume/index.ts,,,优先项 37,captureResumeAccount 捕获代次，工具通过文档命令读取、打开、关闭或经确认写入
+39,01,B6,static,src/flows/assistant/tools/commands/resume.ts,src/store/user.ts,,,优先项 38,captureResumeAccount 捕获代次，工具通过文档命令读取、打开、关闭或经确认写入
+40,01,B6,static,src/flows/assistant/tools/commands/tracker.ts,src/store/tracker/account-scope.ts,,,优先项 39,captureJobActions 限定查询、写命令与 assertCurrent，不向工具暴露整个看板
+41,01,B6,static,src/flows/assistant/tools/commands/tracker.ts,src/store/tracker/index.ts,,,优先项 40,captureJobActions 限定查询、写命令与 assertCurrent，不向工具暴露整个看板
+42,01,B6,static,src/modules/experience/application/read-content.ts,src/store/experience-sources/index.ts,,,优先项 41,createContentReader 注入文件访问与版本检查
+43,01,B6,static,src/modules/experience/application/upload.ts,src/store/experience-sources/index.ts,,,优先项 42,createExperienceUpload 绑定上传写入与失效通知
+44,01,B6,static,src/modules/model/adapters/call.ts,src/store/ai-quota.ts,,,优先项 43,createModelClient 捕获请求身份，以回执更新同一身份的配额
+45,01,B6,static,src/flows/optimization/preparation/hooks.ts,src/store/user.ts,static,useUserStore,优先项 44,仅在流程钩子选择 ownerId 和 authStatus，准备度规则不订阅账户
+46,02,B2,static,src/modules/resume/contracts/schema/entry-id.ts,supabase/functions/shared/resume-comment-core.ts,static,createLegacyResumeEntryId,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+47,02,B3,static,src/modules/review/domain/anchors/graphemes.ts,supabase/functions/shared/resume-comment-core.ts,static,countCommentGraphemes、normalizeCommentText、splitCommentGraphemes,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+48,02,B3,static,src/modules/review/domain/anchors/projection.ts,supabase/functions/shared/resume-comment-core.ts,static type,normalizeCommentRichTextBlock、normalizeCommentText、projectCommentRichTextBlocks、CommentProjectedBlock,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+49,02,B3,static,src/modules/review/domain/anchors/relocate.ts,supabase/functions/shared/resume-comment-core.ts,static,relocateResumeCommentAnchor,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+50,02,B3,static,src/modules/review/domain/anchors/document.ts,supabase/functions/shared/resume-comment-core.ts,static type,buildCommentAnchorDocument、sha256Hex、stableStringify、CommentAnchorDocument,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+51,02,B3,static,src/flows/share/publication/source.ts,supabase/functions/shared/resume-share-redaction.ts,static,redactHiddenResumeSections,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+52,02,B3,type,src/modules/review/domain/anchors/projection.ts,supabase/functions/shared/resume-comment-core.ts,static type,normalizeCommentRichTextBlock、normalizeCommentText、projectCommentRichTextBlocks、CommentProjectedBlock,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+53,02,B3,type,src/modules/review/contracts/anchors.ts,supabase/functions/shared/resume-comment-core.ts,type,CommentAnchorDocument、CommentAnchorDocumentBlock、CommentAnchorDocumentNode、CommentAnchorDocumentResult,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+54,02,B3,type,src/modules/review/domain/anchors/document.ts,supabase/functions/shared/resume-comment-core.ts,static type,buildCommentAnchorDocument、sha256Hex、stableStringify、CommentAnchorDocument,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+55,02,B4,static,api/workspace-start.ts,server/workspace-start/handler.ts,static,workspaceStart,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+56,02,B4,static,server/workspace-start/handler.ts,src/modules/workspace/contracts/dashboard-query.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+57,02,B6,static,api/experience-file-view.mjs,server/experience-file-view/handler.mjs,static,handleExperienceFileView,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+58,02,B6,static,server/experience-file-view/handler.mjs,src/modules/experience/contracts/office-format.mjs,static,officeExtension,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+59,02,B6,static,src/flows/experience/original-preview/index.tsx,supabase/functions/shared/experience-file-formats.ts,static,experiencePreviewKind,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+60,02,B6,static,src/flows/experience/original-preview/prepare.ts,supabase/functions/shared/experience-file-formats.ts,static,experiencePreviewKind,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+61,02,B6,static,src/modules/experience/ui/source-icon/file-mark.ts,supabase/functions/shared/experience-file-formats.ts,static,experiencePreviewKind,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+62,02,B6,static,src/modules/experience/adapters/remote/api.ts,supabase/functions/shared/experience-source-contract.ts,static,hashExperienceBytes、hashExperienceRequest,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+63,02,B6,static,src/modules/experience/contracts/limits.ts,supabase/functions/shared/experience-source-contract.ts,static,EXPERIENCE_EXTRACTOR_VERSION、EXPERIENCE_MAX_BYTES、EXPERIENCE_MAX_TEXT、EXPERIENCE_MAX_BLOCK_TEXT,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+64,02,B6,static,src/modules/import/domain/mapping/merge-mapping.ts,supabase/functions/shared/resume-import-contract.ts,static,normalizeImportLines、ImportMapping、SourceSpan,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+65,02,B6,static,src/modules/import/application/organize.ts,supabase/functions/shared/resume-import-contract.ts,static type,normalizeImportLines、validateImportMapping、MAX_IMPORT_AI_CHARACTERS、MAX_IMPORT_AI_LINES、ImportMapping,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+66,02,B6,static,src/pages/experience/components/source-detail/index.tsx,supabase/functions/shared/experience-file-formats.ts,static,experiencePreviewKind,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+67,02,B6,static,src/store/jd-variant/generate/model-timeout.ts,supabase/functions/shared/model-timeout.ts,static,UPSTREAM_TIMEOUT_MS,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+68,02,B6,type,src/modules/experience/contracts/types.ts,supabase/functions/shared/experience-source-contract.ts,type,ExperienceSourceRelation、ExperienceSourceKind、ExperienceSourceMetadata、ExperienceSourceStatus、ExperienceSourceBlock、ExperienceSourceReference、ExperienceSource、ExtractedExperienceFile、ExperienceSourceVersion、ExperienceSaveResult、ExperienceSourceReadResult、ExperienceSearchMatch、ExperienceOperation,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+69,02,B6,type,src/modules/experience/contracts/types.ts,supabase/functions/shared/experience-source-contract.ts,type,ExperienceSourceRelation、ExperienceSourceKind、ExperienceSourceMetadata、ExperienceSourceStatus、ExperienceSourceBlock、ExperienceSourceReference、ExperienceSource、ExtractedExperienceFile、ExperienceSourceVersion、ExperienceSaveResult、ExperienceSourceReadResult、ExperienceSearchMatch、ExperienceOperation,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+70,02,B6,type,src/modules/import/domain/mapping/source-fields.ts,supabase/functions/shared/resume-import-contract.ts,type,EntrySection,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+71,02,B6,type,src/modules/import/domain/parse/experience.ts,supabase/functions/shared/resume-import-contract.ts,type,EntrySection,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+72,02,B6,type,src/modules/import/domain/types.ts,supabase/functions/shared/resume-import-contract.ts,type,EntrySection,跨端协议,精确登记跨端路径，浏览器与服务端仅复用纯逻辑
+73,03,B2,type,src/modules/resume/domain/snapshot.ts,src/modules/resume/adapters/automerge/index.ts,,,原直接依赖已移除,规则不再读取环境或适配器
+74,03,B3,type,src/modules/share/domain/status.ts,src/flows/share/types.ts,,,原直接依赖已移除,规则不再读取环境或适配器
+75,03,B3,type,src/modules/share/domain/status.ts,src/modules/share/adapters/supabase/management.ts,,,原直接依赖已移除,规则不再读取环境或适配器
+76,03,B3,type,src/modules/share/domain/status.ts,src/modules/share/adapters/supabase/management.ts,,,原直接依赖已移除,规则不再读取环境或适配器
+77,03,B6,static,src/modules/optimization/domain/checks/proofread/response.ts,src/modules/optimization/adapters/checks/targets.ts,,,原直接依赖已移除,规则不再读取环境或适配器
+78,03,B6,static,src/modules/optimization/domain/checks/rules/check-resume.ts,src/modules/optimization/adapters/checks/targets.ts,,,原直接依赖已移除,规则不再读取环境或适配器
+79,03,B6,static,src/modules/optimization/domain/checks/rules/contact.ts,src/modules/import/adapters/text.ts,,,原直接依赖已移除,规则不再读取环境或适配器
+80,03,B6,static,src/modules/optimization/domain/checks/rules/experience-dates.ts,src/modules/optimization/adapters/checks/targets.ts,,,原直接依赖已移除,规则不再读取环境或适配器
+81,03,B6,static,src/modules/optimization/domain/checks/rules/experience-dates.ts,src/modules/import/adapters/text.ts,,,原直接依赖已移除,规则不再读取环境或适配器
+82,03,B6,static,src/modules/optimization/domain/checks/rules/source-evidence.ts,src/modules/optimization/adapters/checks/targets.ts,,,原直接依赖已移除,规则不再读取环境或适配器
+83,03,B6,static,src/modules/optimization/domain/checks/rules/source-evidence.ts,src/modules/import/adapters/text.ts,,,原直接依赖已移除,规则不再读取环境或适配器
+84,03,B6,static,src/modules/optimization/domain/checks/rules/terminology.ts,src/modules/optimization/adapters/checks/targets.ts,,,原直接依赖已移除,规则不再读取环境或适配器
+85,03,B6,static,src/modules/import/domain/mapping/merge-mapping.ts,src/modules/import/adapters/text.ts,,,原直接依赖已移除,规则不再读取环境或适配器
+86,03,B6,static,src/modules/import/domain/mapping/source-fields.ts,src/modules/import/adapters/text.ts,,,原直接依赖已移除,规则不再读取环境或适配器
+87,03,B6,static,src/modules/import/domain/parse/experience.ts,src/modules/import/adapters/text.ts,,,原直接依赖已移除,规则不再读取环境或适配器
+88,03,B6,static,src/modules/import/domain/parse/parse-text.ts,src/modules/import/adapters/text.ts,,,原直接依赖已移除,规则不再读取环境或适配器
+89,03,B6,type,src/modules/assistant/contracts/types.ts,src/modules/assistant/application/agent/reading/experience-file-input.ts,,,原直接依赖已移除,规则不再读取环境或适配器
+90,03,B6,type,src/modules/optimization/domain/preparation/types.ts,src/modules/template/adapters/source/types.ts,,,原直接依赖已移除,规则不再读取环境或适配器
+91,04,B3,type,src/modules/share/contracts/share.types.ts,src/modules/review/domain/anchors/document.ts,,,原直接依赖已移除,协议仅选取纯数据
+92,04,B3,type,src/modules/share/contracts/share.types.ts,src/modules/template/domain/definition-schema.ts,,,原直接依赖已移除,协议仅选取纯数据
+93,04,B3,type,src/modules/share/contracts/share.types.ts,src/modules/template/domain/share.ts,,,原直接依赖已移除,协议仅选取纯数据
+94,05,B1,static,src/modules/tracker/application/job-context.ts,src/store/tracker/job-context.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+95,05,B1,static,src/modules/tracker/application/job-context.ts,src/routes/tracker/job-context-url.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+96,05,B1,static,src/modules/tracker/application/job-context.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+97,05,B1,static,src/modules/tracker/application/job-context.ts,src/modules/tracker/adapters/tracker-companies.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+98,05,B1,static,src/modules/tracker/application/job-context.ts,src/modules/identity/adapters/supabase/index.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+99,05,B1,static,src/modules/tracker/application/job-context.ts,src/flows/workspace/changes.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+100,05,B1,static,src/modules/tracker/application/commands/field-writes.ts,src/modules/tracker/adapters/company/mutations.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+101,05,B1,static,src/modules/tracker/application/commands/field-writes.ts,src/store/tracker/account-scope.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+102,05,B1,static,src/modules/tracker/application/commands/field-writes.ts,src/store/tracker/company-reads.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+103,05,B1,static,src/modules/tracker/application/commands/field-writes.ts,src/store/tracker/workflow-save/values.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+104,05,B1,static,src/modules/tracker/application/commands/job-lifecycle.ts,src/modules/tracker/adapters/company/mutations.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+105,05,B1,static,src/modules/tracker/application/commands/job-lifecycle.ts,src/modules/tracker/adapters/company/queries.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+106,05,B1,static,src/modules/tracker/application/commands/job-lifecycle.ts,src/store/tracker/account-scope.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+107,05,B1,static,src/modules/tracker/application/commands/submission-actions.ts,src/modules/tracker/adapters/company/index.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+108,05,B1,static,src/modules/tracker/application/commands/submission-actions.ts,src/modules/tracker/adapters/submissions.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+109,05,B1,static,src/modules/tracker/application/commands/submission-actions.ts,src/store/tracker/account-scope.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+110,05,B1,static,src/modules/tracker/application/commands/submission-actions.ts,src/store/tracker/company-reads.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+111,05,B1,static,src/modules/tracker/application/commands/submission-actions.ts,src/store/tracker/workflow-save/errors.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+112,05,B1,static,src/modules/tracker/application/commands/workflow-drafts.ts,src/modules/tracker/adapters/company/mutations.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+113,05,B1,static,src/modules/tracker/application/commands/workflow-drafts.ts,src/store/tracker/account-scope.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+114,05,B1,static,src/modules/tracker/application/commands/workflow-drafts.ts,src/store/tracker/workflow-save/values.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+115,05,B1,static,src/modules/tracker/application/queries/job-counts.ts,src/modules/tracker/adapters/company/tracker-pages.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+116,05,B1,static,src/modules/tracker/application/queries/job-counts.ts,src/store/tracker/account-scope.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+117,05,B1,static,src/modules/tracker/application/queries/job-details.ts,src/modules/tracker/adapters/company/queries.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+118,05,B1,static,src/modules/tracker/application/queries/job-details.ts,src/store/tracker/account-scope.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+119,05,B1,static,src/modules/tracker/application/queries/job-pages.ts,src/modules/tracker/adapters/company/tracker-pages.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+120,05,B1,static,src/modules/tracker/application/queries/job-pages.ts,src/store/tracker/account-scope.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+121,05,B1,type,src/modules/tracker/application/job-context.ts,src/store/tracker/job-context.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+122,05,B1,type,src/modules/tracker/application/commands/field-writes.ts,src/store/tracker/workflow-save/runtime.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+123,05,B1,type,src/modules/tracker/application/commands/field-writes.ts,src/store/tracker/workflow-save/types.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+124,05,B1,type,src/modules/tracker/application/commands/job-lifecycle.ts,src/store/tracker/workflow-save/runtime.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+125,05,B1,type,src/modules/tracker/application/commands/job-lifecycle.ts,src/store/tracker/workflow-save/types.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+126,05,B1,type,src/modules/tracker/application/commands/submission-actions.ts,src/store/tracker/workflow-save/runtime.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+127,05,B1,type,src/modules/tracker/application/commands/submission-actions.ts,src/store/tracker/workflow-save/types.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+128,05,B1,type,src/modules/tracker/application/commands/workflow-actions.ts,src/store/tracker/workflow-save/runtime.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+129,05,B1,type,src/modules/tracker/application/commands/workflow-actions.ts,src/store/tracker/workflow-save/types.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+130,05,B1,type,src/modules/tracker/application/commands/workflow-drafts.ts,src/store/tracker/workflow-save/runtime.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+131,05,B1,type,src/modules/tracker/application/commands/workflow-drafts.ts,src/store/tracker/workflow-save/types.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+132,05,B1,type,src/modules/tracker/application/queries/job-counts.ts,src/store/tracker/workflow-save/runtime.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+133,05,B1,type,src/modules/tracker/application/queries/job-details.ts,src/store/tracker/workflow-save/runtime.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+134,05,B1,type,src/modules/tracker/application/queries/job-details.ts,src/store/tracker/workflow-save/types.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+135,05,B1,type,src/modules/tracker/application/queries/job-page-merge.ts,src/store/tracker/workflow-save/runtime.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+136,05,B1,type,src/modules/tracker/application/queries/job-page-merge.ts,src/store/tracker/workflow-save/types.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+137,05,B1,type,src/modules/tracker/application/queries/job-pages.ts,src/store/tracker/workflow-save/runtime.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+138,05,B1,type,src/modules/tracker/application/queries/job-pages.ts,src/store/tracker/workflow-save/types.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+139,05,B1,type,src/modules/tracker/application/queries/job-query.ts,src/modules/tracker/adapters/company/tracker-pages.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+140,05,B1,type,src/modules/tracker/application/queries/job-query.ts,src/store/tracker/workflow-save/types.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+141,05,B2,static,src/modules/resume/application/read-events.ts,src/modules/library/adapters/recent.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+142,05,B3,static,src/modules/library/application/option-pages.ts,src/store/user.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+143,05,B3,type,src/modules/review/application/cache/bootstrap.ts,src/modules/review/adapters/api/client.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+144,05,B3,type,src/modules/review/application/cache/keys.ts,src/modules/review/adapters/api/client.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+145,05,B3,type,src/modules/review/application/cache/read-state.ts,src/flows/review/threads/types.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+146,05,B3,type,src/modules/review/application/cache/types.ts,src/modules/review/adapters/api/client.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+147,05,B3,type,src/modules/library/application/option-pages.ts,src/modules/library/adapters/options/history.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+148,05,B3,type,src/modules/library/application/option-pages.ts,src/modules/library/adapters/options/share.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+149,05,B4,dynamic,src/modules/library/application/access.ts,src/modules/resume/adapters/indexeddb/mutations.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+150,05,B4,dynamic,src/modules/library/application/access.ts,src/modules/resume/adapters/indexeddb/mutations.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+151,05,B4,dynamic,src/modules/library/application/access.ts,src/modules/resume/adapters/supabase/config.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+152,05,B4,dynamic,src/modules/library/application/access.ts,src/modules/resume/adapters/supabase/form.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+153,05,B4,static,src/modules/library/application/access.ts,src/modules/resume/adapters/indexeddb/queries.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+154,05,B4,static,src/modules/library/application/access.ts,src/modules/resume/adapters/supabase/get-by-id.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+155,05,B4,static,src/modules/library/application/access.ts,src/modules/library/adapters/supabase/summaries.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+156,05,B4,static,src/modules/library/application/access.ts,src/modules/identity/adapters/supabase/index.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+157,05,B5,static,src/modules/template/application/runtime/default-selection.ts,src/modules/template/adapters/source/index.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+158,05,B5,type,src/modules/template/application/content/adapt-profile.ts,src/modules/template/ui/runtime/context/resume-data-context.tsx,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+159,05,B5,type,src/modules/template/application/content/adapt-resume.ts,src/modules/template/ui/runtime/context/resume-data-context.tsx,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+160,05,B5,type,src/modules/template/application/content/adapt-sections.ts,src/modules/template/ui/runtime/context/resume-data-context.tsx,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+161,05,B5,type,src/modules/template/application/runtime/default-selection.ts,src/modules/template/adapters/source/types.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+162,05,B5,type,src/modules/template/application/runtime/resolve-template.ts,src/modules/template/adapters/source/types.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+163,05,B6,dynamic,src/modules/assistant/application/agent/agent-loop/run-agent.ts,src/modules/model/adapters/call.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+164,05,B6,dynamic,src/modules/assistant/application/agent/reading/experience-file-input.ts,src/modules/experience/adapters/file-view/index.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+165,05,B6,dynamic,src/modules/experience/application/read-content.ts,src/modules/experience/adapters/read-file/index.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+166,05,B6,dynamic,src/modules/experience/application/upload.ts,src/modules/experience/adapters/files/extract.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+167,05,B6,dynamic,src/modules/optimization/application/proofread/request.ts,src/modules/model/adapters/call.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+168,05,B6,static,src/modules/assistant/application/agent/context/build-context.ts,src/modules/identity/adapters/supabase/index.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+169,05,B6,static,src/modules/assistant/application/agent/context/compact-context.ts,src/modules/model/adapters/call.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+170,05,B6,static,src/modules/assistant/application/agent/context/conversation-context.ts,src/modules/experience/adapters/remote/api.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+171,05,B6,static,src/modules/assistant/application/agent/context/conversation-context.ts,src/modules/resume/adapters/indexeddb/index.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+172,05,B6,static,src/modules/assistant/application/agent/context/conversation-context.ts,src/modules/assistant/adapters/supabase/context.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+173,05,B6,static,src/modules/assistant/application/agent/context/conversation-context.ts,src/modules/assistant/adapters/supabase/messages.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+174,05,B6,static,src/modules/assistant/application/agent/evidence/evidence-tools.ts,src/modules/experience/adapters/remote/api.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+175,05,B6,static,src/modules/assistant/application/agent/evidence/evidence-tools.ts,src/modules/optimization/adapters/preparation/storage.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+176,05,B6,static,src/modules/assistant/application/agent/reading/account-overview.ts,src/modules/resume/adapters/indexeddb/storage/database.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+177,05,B6,static,src/modules/assistant/application/agent/reading/account-overview.ts,src/modules/resume/adapters/indexeddb/queries.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+178,05,B6,static,src/modules/assistant/application/agent/reading/account-overview.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+179,05,B6,static,src/modules/assistant/application/skills/runtime.ts,src/modules/assistant/adapters/skills/loader.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+180,05,B6,static,src/modules/experience/application/upload.ts,src/modules/experience/adapters/remote/api.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+181,05,B6,static,src/modules/experience/application/upload.ts,src/modules/experience/adapters/files/file.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+182,05,B6,static,src/modules/model/application/structured.ts,src/modules/model/adapters/call.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+183,05,B6,static,src/modules/optimization/application/proofread/request.ts,src/modules/optimization/adapters/checks/targets.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+184,05,B6,static,src/modules/import/application/organize.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+185,05,B6,static,src/modules/optimization/application/evidence.ts,src/modules/import/adapters/text.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+186,05,B6,static,src/modules/optimization/application/evidence.ts,src/modules/optimization/adapters/preparation/storage.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+187,05,B6,type,src/modules/experience/application/read-content.ts,src/modules/experience/adapters/read-file/index.ts,,,原直接依赖已移除,用例改用调用方提供的能力或同域协议
+188,06,B5,static,src/components/rich-text/behaviors/index.ts,src/flows/editor/rich-text/image-upload.ts,,,原直接依赖已移除,通用层去除业务装配
+189,06,B7,static,src/components/ui/sidebar/sidebar-context.tsx,src/app/layout/sidebar-preference.ts,,,原直接依赖已移除,通用层去除业务装配
+190,07,B1,static,src/modules/tracker/adapters/company/mutations.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,身份查询,共享登录态读取和账户验证，不反向读取全局状态
+191,07,B1,static,src/modules/tracker/adapters/company/queries.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,身份查询,共享登录态读取和账户验证，不反向读取全局状态
+192,07,B1,static,src/modules/tracker/adapters/job-profile.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,身份查询,共享登录态读取和账户验证，不反向读取全局状态
+193,07,B1,type,src/modules/tracker/contracts/submissions.ts,src/modules/template/domain/definition-schema.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+194,07,B2,static,src/modules/resume/adapters/automerge/document/manager.ts,src/modules/collaboration/adapters/automerge/session-manager.ts,static,CollaborationSessionManager,文档适配,复用文档操作与会话接口，不持有页面实例
+195,07,B2,static,src/modules/resume/adapters/automerge/document/manager.ts,src/modules/template/domain/binding.ts,static,readResumeListTemplateBinding,模板读取,依绑定或版本解析资源，保留默认选择语义
+196,07,B2,static,src/modules/resume/adapters/automerge/document/persistence.ts,src/modules/template/adapters/supabase/template-binding.ts,static,ensureCloudResumeTemplateBinding,模板读取,依绑定或版本解析资源，保留默认选择语义
+197,07,B2,static,src/modules/resume/adapters/automerge/document/sync.ts,src/modules/optimization/domain/ats/result/values.ts,static,deepEqual,跨模块能力,显式调用列出的命名接口，按实际符号及运行环境复核
+198,07,B2,static,src/modules/resume/adapters/automerge/document/sync.ts,src/modules/template/domain/list-binding.ts,static,readResumeListTemplateBinding,模板读取,依绑定或版本解析资源，保留默认选择语义
+199,07,B2,static,src/modules/resume/adapters/automerge/document/sync.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,身份查询,共享登录态读取和账户验证，不反向读取全局状态
+200,07,B2,static,src/modules/resume/adapters/automerge/index.ts,src/modules/collaboration/adapters/automerge/index.ts,static,转导出,文档适配,复用文档操作与会话接口，不持有页面实例
+201,07,B2,static,src/modules/resume/adapters/indexeddb/storage/hydrate.ts,src/modules/template/domain/binding.ts,static,readResumeListTemplateBinding,模板读取,依绑定或版本解析资源，保留默认选择语义
+202,07,B2,static,src/modules/resume/adapters/indexeddb/storage/hydrate.ts,src/modules/template/application/runtime/default-selection.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+203,07,B2,static,src/modules/resume/adapters/indexeddb/index.ts,src/modules/optimization/adapters/indexeddb/lineage.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+204,07,B2,static,src/modules/resume/adapters/indexeddb/index.ts,src/modules/optimization/adapters/indexeddb/variants.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+205,07,B2,static,src/modules/resume/adapters/indexeddb/queries.ts,src/modules/library/adapters/indexeddb/library-index.ts,static,getOrderedOfflineResumeIds,本地持久化,同一 IndexedDB 的事务、索引或行投影
+206,07,B2,static,src/modules/resume/adapters/indexeddb/queries.ts,src/modules/library/adapters/indexeddb/library-index.ts,static,getOrderedOfflineResumeIds,本地持久化,同一 IndexedDB 的事务、索引或行投影
+207,07,B2,static,src/modules/resume/adapters/indexeddb/queries.ts,src/modules/template/domain/list-binding.ts,static,readResumeListTemplateBinding,模板读取,依绑定或版本解析资源，保留默认选择语义
+208,07,B2,static,src/modules/resume/adapters/indexeddb/storage/transfer.ts,src/modules/optimization/application/evidence.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+209,07,B2,static,src/modules/resume/adapters/indexeddb/storage/transfer.ts,src/modules/optimization/adapters/preparation/storage.ts,static,prepareOfflineTransfer、updatePreparation,跨模块能力,显式调用列出的命名接口，按实际符号及运行环境复核
+210,07,B2,static,src/modules/resume/adapters/indexeddb/storage/transfer.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,身份查询,共享登录态读取和账户验证，不反向读取全局状态
+211,07,B2,static,src/modules/resume/adapters/supabase/config.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,身份查询,共享登录态读取和账户验证，不反向读取全局状态
+212,07,B2,static,src/modules/resume/adapters/supabase/form.ts,src/modules/template/domain/binding.ts,static,toTemplateBinding,模板读取,依绑定或版本解析资源，保留默认选择语义
+213,07,B2,static,src/modules/resume/adapters/supabase/form.ts,src/modules/template/application/runtime/default-selection.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+214,07,B2,static,src/modules/resume/adapters/supabase/form.ts,src/modules/template/application/runtime/resolve-template.ts,static,resolveTemplate,模板读取,依绑定或版本解析资源，保留默认选择语义
+215,07,B2,static,src/modules/resume/adapters/supabase/form.ts,src/modules/template/adapters/source/index.ts,static,resumeTemplateSource,模板读取,依绑定或版本解析资源，保留默认选择语义
+216,07,B2,static,src/modules/resume/adapters/supabase/form.ts,src/modules/library/adapters/supabase/summaries.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+217,07,B2,static,src/modules/resume/adapters/supabase/form.ts,src/modules/template/adapters/supabase/create-template.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+218,07,B2,static,src/modules/resume/adapters/supabase/form.ts,src/modules/template/adapters/supabase/template-binding.ts,static,ensureCloudResumeTemplateBinding,模板读取,依绑定或版本解析资源，保留默认选择语义
+219,07,B2,static,src/modules/resume/adapters/supabase/form.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,身份查询,共享登录态读取和账户验证，不反向读取全局状态
+220,07,B2,static,src/modules/resume/adapters/supabase/get-by-id.ts,src/modules/template/domain/list-binding.ts,static,readResumeListTemplateBinding,模板读取,依绑定或版本解析资源，保留默认选择语义
+221,07,B2,static,src/modules/resume/adapters/supabase/get-by-id.ts,src/modules/template/adapters/supabase/template-binding.ts,static,ensureCloudResumeTemplateBinding,模板读取,依绑定或版本解析资源，保留默认选择语义
+222,07,B2,static,src/modules/resume/adapters/supabase/get-by-id.ts,src/modules/identity/adapters/supabase/profile.ts,static,getCurrentUser,身份查询,共享登录态读取和账户验证，不反向读取全局状态
+223,07,B2,static,src/modules/resume/adapters/history/queries/index.ts,src/modules/library/adapters/options/history.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+224,07,B2,static,src/modules/resume/adapters/history/queries/mutations.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,身份查询,共享登录态读取和账户验证，不反向读取全局状态
+225,07,B2,static,src/modules/resume/adapters/history/queries/versions.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,身份查询,共享登录态读取和账户验证，不反向读取全局状态
+226,07,B2,static,src/modules/resume/adapters/supabase/index.ts,src/modules/optimization/adapters/ats.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+227,07,B2,static,src/modules/resume/adapters/supabase/index.ts,src/modules/tracker/adapters/company/index.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+228,07,B2,static,src/modules/resume/adapters/supabase/index.ts,src/modules/optimization/adapters/variant/index.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+229,07,B2,static,src/modules/tracker/adapters/submissions.ts,src/modules/template/domain/share.ts,static,parseSharedTemplateDefinition,模板读取,依绑定或版本解析资源，保留默认选择语义
+230,07,B2,static,src/modules/tracker/adapters/submissions.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,身份查询,共享登录态读取和账户验证，不反向读取全局状态
+231,07,B2,type,src/modules/resume/adapters/supabase/form.ts,src/modules/optimization/adapters/ats.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+232,07,B2,type,src/modules/resume/adapters/history/queries/index.ts,src/modules/library/adapters/options/history.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+233,07,B3,dynamic,src/modules/share/adapters/share-view.ts,src/modules/template/domain/share.ts,dynamic,import(),模板读取,依绑定或版本解析资源，保留默认选择语义
+234,07,B3,dynamic,src/modules/share/adapters/supabase/records.ts,src/modules/template/domain/share.ts,dynamic,import(),模板读取,依绑定或版本解析资源，保留默认选择语义
+235,07,B3,static,src/modules/library/application/option-pages.ts,src/modules/resume/application/read-events.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+236,07,B3,static,src/modules/library/adapters/options/history.ts,src/modules/resume/adapters/supabase/get-by-id.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+237,07,B3,static,src/modules/library/adapters/options/history.ts,src/modules/resume/adapters/history/queries/selectors.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+238,07,B3,static,src/modules/library/adapters/options/history.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,身份查询,共享登录态读取和账户验证，不反向读取全局状态
+239,07,B3,static,src/modules/share/adapters/supabase/records.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,身份查询,共享登录态读取和账户验证，不反向读取全局状态
+240,07,B4,static,src/modules/library/adapters/indexeddb/dashboard.ts,src/modules/resume/adapters/indexeddb/storage/database.ts,static,getDB、ResumeDB,本地持久化,同一 IndexedDB 的事务、索引或行投影
+241,07,B4,static,src/modules/library/adapters/indexeddb/dashboard.ts,src/modules/template/domain/list-binding.ts,static,readResumeListTemplateBinding,模板读取,依绑定或版本解析资源，保留默认选择语义
+242,07,B4,static,src/modules/library/adapters/indexeddb/library-index.ts,src/modules/resume/adapters/indexeddb/storage/database.ts,static,getDB、ResumeDB,本地持久化,同一 IndexedDB 的事务、索引或行投影
+243,07,B4,static,src/modules/library/application/access.ts,src/modules/resume/domain/identity.ts,static,ResumeNotFoundError,跨模块能力,显式调用列出的命名接口，按实际符号及运行环境复核
+244,07,B4,static,src/modules/workspace/adapters/dashboard-cards.ts,src/modules/template/domain/list-binding.ts,static,readResumeListTemplateBinding,模板读取,依绑定或版本解析资源，保留默认选择语义
+245,07,B4,static,src/modules/library/adapters/supabase/library.ts,src/modules/template/domain/list-binding.ts,static,readResumeListTemplateBinding,模板读取,依绑定或版本解析资源，保留默认选择语义
+246,07,B4,static,src/modules/library/adapters/supabase/summaries.ts,src/modules/template/domain/list-binding.ts,static,readResumeListTemplateBinding,模板读取,依绑定或版本解析资源，保留默认选择语义
+247,07,B4,static,src/modules/library/adapters/supabase/summaries.ts,src/modules/workspace/adapters/dashboard-cards.ts,static,getDashboardCloudResumes,跨模块能力,显式调用列出的命名接口，按实际符号及运行环境复核
+248,07,B4,static,src/modules/library/adapters/supabase/summaries.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,身份查询,共享登录态读取和账户验证，不反向读取全局状态
+249,07,B5,static,src/modules/collaboration/adapters/automerge/supabase-network-adapter/pending-messages.ts,src/modules/resume/adapters/automerge/shared/index.ts,static,PENDING_MESSAGE_FLUSH_LIMIT、PENDING_MESSAGE_LIMIT、PENDING_MESSAGE_TTL_MS,文档适配,复用文档操作与会话接口，不持有页面实例
+250,07,B5,static,src/modules/collaboration/adapters/automerge/supabase-network-adapter/transport-helpers.ts,src/modules/resume/adapters/automerge/shared/index.ts,static,decodeBase64ToBytes、encodeBytesToBase64,文档适配,复用文档操作与会话接口，不持有页面实例
+251,07,B5,static,src/modules/collaboration/adapters/richtext/transport/supabase-yjs-provider.ts,src/modules/resume/adapters/automerge/shared/index.ts,static,decodeBase64ToBytes、encodeBytesToBase64,文档适配,复用文档操作与会话接口，不持有页面实例
+252,07,B5,static,src/modules/template/adapters/supabase/create-template.ts,src/modules/resume/domain/identity.ts,static,isCloudResumeId,跨模块能力,显式调用列出的命名接口，按实际符号及运行环境复核
+253,07,B5,static,src/modules/template/adapters/supabase/create-template.ts,src/modules/resume/application/read-events.ts,static,notifyResumeReadChanged,跨模块能力,显式调用列出的命名接口，按实际符号及运行环境复核
+254,07,B5,static,src/modules/template/adapters/supabase/create-template.ts,src/modules/creation/application/initialization-handoff.ts,static,getCreationAccountVersion、rememberCreatedResumeInitialization,跨模块能力,显式调用列出的命名接口，按实际符号及运行环境复核
+255,07,B5,static,src/modules/template/adapters/supabase/create-template.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,身份查询,共享登录态读取和账户验证，不反向读取全局状态
+256,07,B5,static,src/modules/template/adapters/supabase/template-binding.ts,src/modules/resume/domain/identity.ts,static,ResumeNotFoundError,跨模块能力,显式调用列出的命名接口，按实际符号及运行环境复核
+257,07,B5,type,src/modules/collaboration/adapters/automerge/session-manager.ts,src/modules/resume/adapters/automerge/document/schema.ts,type,AutomergeResumeDocument,类型,仅类型引用，编译后无运行时导入
+258,07,B5,type,src/modules/collaboration/adapters/automerge/session-manager.ts,src/modules/resume/adapters/automerge/shared/index.ts,type,CollaborationCallbacks,类型,仅类型引用，编译后无运行时导入
+259,07,B5,type,src/modules/collaboration/adapters/automerge/supabase-network-adapter/adapter.ts,src/modules/resume/adapters/automerge/shared/index.ts,type,CollaborationCallbacks、CollaborationPeer,类型,仅类型引用，编译后无运行时导入
+260,07,B5,type,src/modules/collaboration/adapters/session/callbacks.ts,src/modules/resume/adapters/automerge/index.ts,type,CollaborationCallbacks,类型,仅类型引用，编译后无运行时导入
+261,07,B5,type,src/modules/collaboration/adapters/session/service.ts,src/modules/resume/adapters/automerge/index.ts,type,DocumentManager,类型,仅类型引用，编译后无运行时导入
+262,07,B5,type,src/modules/collaboration/adapters/session/types.ts,src/modules/resume/adapters/automerge/index.ts,type,CollaborationCallbacks、CollaborationPeer,类型,仅类型引用，编译后无运行时导入
+263,07,B6,dynamic,src/modules/assistant/adapters/supabase/conversations.ts,src/modules/experience/adapters/remote/api.ts,dynamic,import(),跨模块能力,显式调用列出的命名接口，按实际符号及运行环境复核
+264,07,B6,static,src/modules/assistant/application/agent/evidence/evidence-tools.ts,src/modules/library/application/access.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+265,07,B6,static,src/modules/assistant/application/agent/reading/experience-read-tool.ts,src/modules/experience/application/read-content.ts,type,ReadExperienceContent,跨模块能力,显式调用列出的命名接口，按实际符号及运行环境复核
+266,07,B6,static,src/modules/experience/adapters/files/extract.ts,src/modules/import/domain/types.ts,static,ResumeImportError,格式解析,文档与材料共用文件格式转换，调用方向限于适配器
+267,07,B6,static,src/modules/experience/adapters/read-file/docx.ts,src/modules/import/adapters/extract/docx-xml.ts,static,docxXmlToText,格式解析,文档与材料共用文件格式转换，调用方向限于适配器
+268,07,B6,static,src/modules/experience/adapters/read-file/pdf.ts,src/modules/import/adapters/pdf-text.ts,static,createPdfTextAssembler,格式解析,文档与材料共用文件格式转换，调用方向限于适配器
+269,07,B6,static,src/modules/experience/adapters/remote/read-metadata.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,身份查询,共享登录态读取和账户验证，不反向读取全局状态
+270,07,B6,static,src/modules/model/application/structured.ts,src/modules/model/contracts/serialize-tool-value.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+271,07,B6,static,src/modules/model/application/structured.ts,src/modules/optimization/application/prompts/jd-variant.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+272,07,B6,static,src/modules/model/application/structured.ts,src/modules/optimization/application/prompts/job-description.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+273,07,B6,static,src/modules/model/application/structured.ts,src/modules/optimization/application/prompts/optimize.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+274,07,B6,static,src/modules/model/application/structured.ts,src/modules/optimization/application/prompts/rewrite.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+275,07,B6,static,src/modules/optimization/adapters/indexeddb/lineage.ts,src/modules/resume/adapters/indexeddb/storage/database.ts,static type,OfflineResumeRecord、getDB,本地持久化,同一 IndexedDB 的事务、索引或行投影
+276,07,B6,static,src/modules/optimization/adapters/indexeddb/variants.ts,src/modules/resume/adapters/indexeddb/storage/database.ts,static,getDB,本地持久化,同一 IndexedDB 的事务、索引或行投影
+277,07,B6,static,src/modules/optimization/adapters/indexeddb/variants.ts,src/modules/resume/adapters/indexeddb/storage/hydrate.ts,static,hydrateOfflineResumeData,本地持久化,同一 IndexedDB 的事务、索引或行投影
+278,07,B6,static,src/modules/optimization/adapters/indexeddb/variants.ts,src/modules/resume/adapters/indexeddb/mutations.ts,static,generateResumeId,本地持久化,同一 IndexedDB 的事务、索引或行投影
+279,07,B6,static,src/modules/optimization/adapters/indexeddb/variants.ts,src/modules/resume/application/read-events.ts,static,notifyResumeReadChanged,跨模块能力,显式调用列出的命名接口，按实际符号及运行环境复核
+280,07,B6,static,src/modules/optimization/adapters/checks/targets.ts,src/modules/import/adapters/text.ts,static,resumeHtmlToText,格式解析,文档与材料共用文件格式转换，调用方向限于适配器
+281,07,B6,static,src/modules/import/adapters/extract/docx.ts,src/modules/experience/adapters/files/extract.ts,static,createExperienceBlocks,格式解析,文档与材料共用文件格式转换，调用方向限于适配器
+282,07,B6,static,src/modules/import/adapters/extract/pdf.ts,src/modules/experience/adapters/files/extract.ts,static,createExperienceBlocks,格式解析,文档与材料共用文件格式转换，调用方向限于适配器
+283,07,B6,static,src/modules/assistant/adapters/supabase/context.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,身份查询,共享登录态读取和账户验证，不反向读取全局状态
+284,07,B6,static,src/modules/assistant/adapters/supabase/conversations.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,身份查询,共享登录态读取和账户验证，不反向读取全局状态
+285,07,B6,static,src/modules/assistant/adapters/supabase/messages.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,身份查询,共享登录态读取和账户验证，不反向读取全局状态
+286,07,B6,static,src/modules/optimization/adapters/ats.ts,src/modules/identity/adapters/supabase/profile.ts,static,getCurrentUser,身份查询,共享登录态读取和账户验证，不反向读取全局状态
+287,07,B6,static,src/modules/optimization/adapters/variant/lineage.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,身份查询,共享登录态读取和账户验证，不反向读取全局状态
+288,07,B6,static,src/modules/optimization/adapters/variant/mutations.ts,src/modules/resume/application/read-events.ts,static,notifyResumeReadChanged,跨模块能力,显式调用列出的命名接口，按实际符号及运行环境复核
+289,07,B6,static,src/modules/optimization/adapters/variant/mutations.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,身份查询,共享登录态读取和账户验证，不反向读取全局状态
+290,07,B6,type,src/modules/optimization/application/prompts/rewrite.ts,src/modules/model/application/rewrite-request.ts,type,RewriteAction、RewriteFieldContext,类型,仅类型引用，编译后无运行时导入
+291,07,B6,type,src/modules/model/application/structured.ts,src/modules/optimization/domain/ats/types.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+292,07,B6,type,src/modules/model/application/structured.ts,src/modules/optimization/domain/variant/types.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+293,07,B6,type,src/modules/optimization/adapters/indexeddb/lineage.ts,src/modules/resume/adapters/indexeddb/storage/database.ts,static type,OfflineResumeRecord、getDB,类型,仅类型引用，编译后无运行时导入
+294,07,B6,type,src/modules/optimization/domain/preparation/types.ts,src/modules/template/domain/definition-schema.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+295,08,B1,static,src/modules/tracker/adapters/company/mutations.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+296,08,B1,static,src/modules/tracker/adapters/company/mutations.ts,src/flows/workspace/changes.ts,,,原直接依赖已移除,装配与状态生命周期分离
+297,08,B1,static,src/modules/tracker/adapters/company/queries.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+298,08,B1,static,src/modules/tracker/adapters/company/tracker-pages.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+299,08,B1,static,src/modules/tracker/adapters/job-profile.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+300,08,B1,static,src/modules/tracker/adapters/tracker-companies.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+301,08,B1,static,src/store/tracker/account-scope.ts,src/store/user.ts,static,useUserStore,账户绑定,读取同一宿主会话和代次，不新增鉴权客户端
+302,08,B1,static,src/store/tracker/company-reads.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+303,08,B2,static,src/modules/resume/adapters/automerge/document/persistence.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+304,08,B2,static,src/modules/resume/adapters/automerge/document/read-snapshot.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+305,08,B2,static,src/modules/resume/adapters/supabase/config.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+306,08,B2,static,src/modules/resume/adapters/supabase/config.ts,src/flows/workspace/changes.ts,,,原直接依赖已移除,装配与状态生命周期分离
+307,08,B2,static,src/modules/resume/adapters/supabase/document.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+308,08,B2,static,src/modules/resume/adapters/supabase/form.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+309,08,B2,static,src/modules/resume/adapters/supabase/form.ts,src/flows/workspace/changes.ts,,,原直接依赖已移除,装配与状态生命周期分离
+310,08,B2,static,src/modules/resume/adapters/history/queries/mutations.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+311,08,B2,static,src/modules/resume/adapters/history/queries/mutations.ts,src/flows/workspace/changes.ts,,,原直接依赖已移除,装配与状态生命周期分离
+312,08,B2,static,src/modules/resume/adapters/history/queries/timeline.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+313,08,B2,static,src/modules/resume/adapters/history/queries/versions.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+314,08,B2,static,src/modules/resume/adapters/supabase/read-owned-row.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+315,08,B2,static,src/modules/tracker/adapters/submissions.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+316,08,B2,static,src/modules/tracker/adapters/submissions.ts,src/flows/workspace/changes.ts,,,原直接依赖已移除,装配与状态生命周期分离
+317,08,B2,static,src/store/resume/apply-field.ts,src/store/user.ts,static,useUserStore,账户绑定,读取同一宿主会话和代次，不新增鉴权客户端
+318,08,B2,static,src/store/resume/slices/document/create-slice.ts,src/store/user.ts,static,useUserStore,账户绑定,读取同一宿主会话和代次，不新增鉴权客户端
+319,08,B2,static,src/store/resume/slices/document/template.ts,src/store/resume-template/index.ts,static,useResumeTemplateStore,预热,按已确认的模板绑定预热，不修改模板定义
+320,08,B2,static,src/store/resume/slices/sync.ts,src/flows/review/sync/subscriptions.ts,,,原直接依赖已移除,装配与状态生命周期分离
+321,08,B2,type,src/modules/resume/adapters/indexeddb/mutations.ts,src/flows/resume/creation/template/types.ts,,,原直接依赖已移除,装配与状态生命周期分离
+322,08,B3,dynamic,src/store/share/data/mutations.ts,src/flows/share/publication/create.ts,,,原直接依赖已移除,装配与状态生命周期分离
+323,08,B3,static,src/modules/review/adapters/api/client/transport/auth-token.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+324,08,B3,static,src/modules/review/adapters/api/realtime.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+325,08,B3,static,src/modules/library/adapters/options/history.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+326,08,B3,static,src/modules/share/adapters/supabase/index.ts,src/flows/share/publication/create.ts,,,原直接依赖已移除,装配与状态生命周期分离
+327,08,B3,static,src/modules/share/adapters/supabase/index.ts,src/flows/share/publication/source.ts,,,原直接依赖已移除,装配与状态生命周期分离
+328,08,B3,static,src/modules/share/adapters/supabase/management.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+329,08,B3,static,src/modules/library/adapters/options/share.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+330,08,B3,static,src/modules/share/adapters/supabase/owner-actions.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+331,08,B3,static,src/modules/share/adapters/supabase/records.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+332,08,B3,static,src/modules/share/adapters/supabase/release-publication.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+333,08,B3,static,src/store/share/data/management.ts,src/store/user.ts,,,原直接依赖已移除,装配与状态生命周期分离
+334,08,B3,static,src/store/share/state.ts,src/store/user.ts,,,原直接依赖已移除,装配与状态生命周期分离
+335,08,B3,type,src/modules/review/adapters/api/client/client.ts,src/flows/review/threads/types.ts,,,原直接依赖已移除,装配与状态生命周期分离
+336,08,B3,type,src/modules/review/adapters/api/client/transport/error.ts,src/flows/review/threads/types.ts,,,原直接依赖已移除,装配与状态生命周期分离
+337,08,B3,type,src/modules/review/adapters/api/client/protocol/normalize-responses.ts,src/flows/review/threads/types.ts,,,原直接依赖已移除,装配与状态生命周期分离
+338,08,B3,type,src/modules/review/adapters/api/client/protocol/normalize-scopes.ts,src/flows/review/threads/types.ts,,,原直接依赖已移除,装配与状态生命周期分离
+339,08,B3,type,src/modules/review/adapters/api/client/protocol/normalize-threads.ts,src/flows/review/threads/types.ts,,,原直接依赖已移除,装配与状态生命周期分离
+340,08,B3,type,src/modules/review/adapters/api/client/transport/transport.ts,src/flows/review/threads/types.ts,,,原直接依赖已移除,装配与状态生命周期分离
+341,08,B3,type,src/modules/review/adapters/api/client/types.ts,src/flows/review/threads/types.ts,,,原直接依赖已移除,装配与状态生命周期分离
+342,08,B3,type,src/modules/review/ui/store/create-store/order-threads.ts,src/flows/review/threads/types.ts,,,原直接依赖已移除,装配与状态生命周期分离
+343,08,B3,type,src/modules/review/ui/store/pending-creations.ts,src/flows/review/threads/types.ts,,,原直接依赖已移除,装配与状态生命周期分离
+344,08,B3,type,src/modules/review/ui/store/read-state.ts,src/flows/review/threads/types.ts,,,原直接依赖已移除,装配与状态生命周期分离
+345,08,B3,type,src/modules/review/ui/store/types.ts,src/flows/review/threads/types.ts,,,原直接依赖已移除,装配与状态生命周期分离
+346,08,B4,dynamic,src/modules/workspace/adapters/dashboard-cards.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+347,08,B4,dynamic,src/store/resume-library/actions/resume-sync.ts,src/flows/resume/offline-transfer/sync.ts,,,原直接依赖已移除,装配与状态生命周期分离
+348,08,B4,static,src/modules/library/adapters/supabase/library.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+349,08,B4,static,src/modules/library/adapters/supabase/summaries.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+350,08,B4,static,src/store/resume-library/actions/delete-resumes.ts,src/store/resume/current.ts,static,useCurrentResumeStore,当前目标清理,删除确认后，仅在被删除的目标是当前简历时清空
+351,08,B4,static,src/store/resume-library/library/auxiliary.ts,src/store/user.ts,static,useUserStore,账户绑定,读取同一宿主会话和代次，不新增鉴权客户端
+352,08,B4,static,src/store/resume-library/library/create-slice.ts,src/store/user.ts,static,useUserStore,账户绑定,读取同一宿主会话和代次，不新增鉴权客户端
+353,08,B4,static,src/store/resume-library/state.ts,src/store/user.ts,static,useUserStore,账户绑定,读取同一宿主会话和代次，不新增鉴权客户端
+354,08,B5,static,src/modules/template/ui/pagination/canonical-paged-document.tsx,src/flows/editor/hooks/use-resume-styles.ts,,,原直接依赖已移除,装配与状态生命周期分离
+355,08,B5,static,src/modules/template/ui/runtime/ResumeTemplateRuntime.tsx,src/modules/template/ui/template-resource-status/index.tsx,static,TemplateResourceStatus,视图,基础布局或同一渲染上下文内组合
+356,08,B5,static,src/modules/template/ui/runtime/declarative-renderer/text.tsx,src/modules/template/ui/fields/commentable-rich-text/index.tsx,static,CommentableRichText,视图,基础布局或同一渲染上下文内组合
+357,08,B5,static,src/modules/template/ui/runtime/declarative-renderer/text.tsx,src/modules/template/ui/fields/commentable-text/index.tsx,static,CommentableText,视图,基础布局或同一渲染上下文内组合
+358,08,B5,static,src/modules/template/ui/runtime/use-template-assets.ts,src/store/resume-template/images.ts,,,原直接依赖已移除,装配与状态生命周期分离
+359,08,B5,static,src/modules/collaboration/adapters/automerge/supabase-network-adapter/adapter.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+360,08,B5,static,src/modules/collaboration/adapters/automerge/supabase-network-adapter/send-queue.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+361,08,B5,static,src/modules/collaboration/adapters/automerge/supabase-network-adapter/transport-helpers.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+362,08,B5,static,src/modules/collaboration/adapters/cursor/hook.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+363,08,B5,static,src/modules/collaboration/adapters/richtext/binding/collab-extensions.ts,src/flows/editor/rich-text/image-upload.ts,,,原直接依赖已移除,装配与状态生命周期分离
+364,08,B5,static,src/modules/collaboration/adapters/richtext/transport/supabase-yjs-provider.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+365,08,B5,static,src/modules/collaboration/adapters/richtext/binding/use-rich-text-collab.ts,src/store/collaboration/session/index.ts,,,原直接依赖已移除,装配与状态生命周期分离
+366,08,B5,static,src/modules/collaboration/adapters/session/index.ts,src/store/collaboration/session/index.ts,,,原直接依赖已移除,装配与状态生命周期分离
+367,08,B5,static,src/modules/collaboration/adapters/session/service.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+368,08,B5,static,src/modules/template/adapters/supabase/create-template.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+369,08,B5,static,src/modules/template/adapters/supabase/create-template.ts,src/flows/workspace/changes.ts,,,原直接依赖已移除,装配与状态生命周期分离
+370,08,B5,static,src/modules/template/adapters/supabase/template-binding.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+371,08,B5,static,src/store/resume-creation/create-store.ts,src/flows/resume/creation/template/persist.ts,,,原直接依赖已移除,装配与状态生命周期分离
+372,08,B5,static,src/store/resume-creation/create-store.ts,src/flows/resume/creation/template/prepare.ts,,,原直接依赖已移除,装配与状态生命周期分离
+373,08,B5,static,src/store/resume-creation/create-store.ts,src/flows/resume/creation/template/types.ts,,,原直接依赖已移除,装配与状态生命周期分离
+374,08,B5,static,src/store/resume-creation/index.ts,src/flows/resume/creation/template/browser-persistence.ts,,,原直接依赖已移除,装配与状态生命周期分离
+375,08,B5,static,src/store/resume-creation/index.ts,src/store/user.ts,,,原直接依赖已移除,装配与状态生命周期分离
+376,08,B5,type,src/modules/template/adapters/supabase/create-template.ts,src/flows/resume/creation/template/types.ts,,,原直接依赖已移除,装配与状态生命周期分离
+377,08,B5,type,src/store/resume-creation/create-store.ts,src/flows/resume/creation/template/types.ts,,,原直接依赖已移除,装配与状态生命周期分离
+378,08,B6,static,src/modules/experience/ui/source-icon/file-mark.ts,src/flows/experience/library/utils.ts,,,原直接依赖已移除,装配与状态生命周期分离
+379,08,B6,static,src/modules/experience/adapters/remote/api.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+380,08,B6,static,src/modules/experience/adapters/file-view/office.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+381,08,B6,static,src/modules/experience/adapters/remote/list-page.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+382,08,B6,static,src/modules/experience/adapters/remote/read-metadata.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+383,08,B6,static,src/modules/model/adapters/call.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+384,08,B6,static,src/modules/assistant/adapters/supabase/context.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+385,08,B6,static,src/modules/assistant/adapters/supabase/conversations.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+386,08,B6,static,src/modules/assistant/adapters/supabase/messages.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+387,08,B6,static,src/modules/model/adapters/quota.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+388,08,B6,static,src/modules/optimization/adapters/ats.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+389,08,B6,static,src/modules/optimization/adapters/ats.ts,src/flows/workspace/changes.ts,,,原直接依赖已移除,装配与状态生命周期分离
+390,08,B6,static,src/modules/optimization/adapters/variant/lineage.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+391,08,B6,static,src/modules/optimization/adapters/variant/mutations.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+392,08,B6,static,src/modules/optimization/adapters/variant/mutations.ts,src/flows/workspace/changes.ts,,,原直接依赖已移除,装配与状态生命周期分离
+393,08,B6,static,src/store/ai-quota.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+394,08,B6,static,src/store/assistant/sessions/composer-sessions.ts,src/store/user.ts,,,原直接依赖已移除,装配与状态生命周期分离
+395,08,B6,static,src/store/assistant/state.ts,src/flows/assistant/tools/assistant-run.ts,,,原直接依赖已移除,装配与状态生命周期分离
+396,08,B6,static,src/store/assistant/sessions/storage.ts,src/store/user.ts,,,原直接依赖已移除,装配与状态生命周期分离
+397,08,B6,static,src/store/experience-sources/index.ts,src/store/user.ts,,,原直接依赖已移除,装配与状态生命周期分离
+398,08,B6,static,src/store/jd-variant/generate/start-generation.ts,src/store/user.ts,,,原直接依赖已移除,装配与状态生命周期分离
+399,08,B6,type,src/modules/optimization/adapters/preparation/storage.ts,src/flows/resume/creation/template/types.ts,,,原直接依赖已移除,装配与状态生命周期分离
+400,08,B7,static,src/modules/identity/ui/profile/profile-layout/index.tsx,src/components/layout/page-layout.tsx,static,PageHeader、PageLayout,视图,基础布局或同一渲染上下文内组合
+401,08,B7,static,src/modules/identity/adapters/supabase/auth.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+402,08,B7,static,src/modules/identity/adapters/supabase/profile.ts,src/app/runtime/supabase.ts,,,原直接依赖已移除,装配与状态生命周期分离
+403,09,B1,dynamic,src/pages/tracker/lib/resume-resources.ts,src/modules/resume/adapters/supabase/get-by-id.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+404,09,B1,static,src/pages/tracker/components/drawer/activity-timeline/timeline-entries/index.tsx,src/modules/import/adapters/text.ts,static,resumeHtmlToText,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+405,09,B1,static,src/pages/tracker/components/drawer/add-job/use-add-job.ts,src/modules/tracker/adapters/company/mutations.ts,static,createCompany,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+406,09,B1,static,src/pages/tracker/components/drawer/add-job/use-add-job.ts,src/modules/tracker/adapters/job-profile.ts,static,extractJobProfile,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+407,09,B1,static,src/pages/tracker/components/drawer/company-details/index.tsx,src/modules/tracker/adapters/tracker-companies.ts,static,TrackerProcessError,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+408,09,B1,static,src/pages/tracker/components/drawer/reopen-process/index.tsx,src/modules/tracker/adapters/tracker-companies.ts,static,TrackerProcessError,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+409,09,B1,static,src/pages/tracker/components/drawer/submission-details/index.tsx,src/modules/tracker/adapters/submissions.ts,static,updateJobSubmissionDetails,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+410,09,B1,static,src/pages/tracker/components/drawer/submission-dialog/use-submission-form.ts,src/modules/tracker/adapters/submissions.ts,static,listJobSubmissions、correctJobSubmissionMaterial、SubmissionSaveError,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+411,09,B1,static,src/pages/tracker/components/drawer/submission-list/use-submission-list.ts,src/modules/tracker/adapters/submissions.ts,static,resolveJobSubmission,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+412,09,B1,static,src/pages/tracker/lib/option-pages.ts,src/modules/library/adapters/options/share.ts,static,listShareResumeOptions、listShareVersionOptions、listRecentResumeOptions,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+413,09,B1,static,src/pages/tracker/lib/resume-resources.ts,src/modules/resume/adapters/supabase/read-owned-row.ts,static,readOwnedResumeRow,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+414,09,B1,static,src/pages/tracker/store/conflict.ts,src/modules/tracker/adapters/tracker-companies.ts,static,TrackerProcessError,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+415,09,B1,static,src/store/tracker/companies.ts,src/modules/tracker/adapters/tracker-companies.ts,static,listTrackerCompanies、readCompanyPositionHints、TrackerCompanyOption、updateTrackerCompanyPolicy,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+416,09,B1,static,src/store/tracker/submissions.ts,src/modules/tracker/adapters/submissions.ts,static,getJobSubmissionJd、getJobSubmissionMaterial、getJobSubmissionState、listJobSubmissionRevisions,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+417,09,B1,type,src/pages/tracker/components/drawer/company-picker/index.tsx,src/modules/tracker/adapters/tracker-companies.ts,type,TrackerCompanyOption,类型,仅类型引用，编译后无运行时导入
+418,09,B1,type,src/pages/tracker/components/drawer/job-detail-content/index.tsx,src/modules/tracker/adapters/company/queries.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+419,09,B1,type,src/pages/tracker/hooks/use-tracker-overview.ts,src/modules/tracker/adapters/company/tracker-pages.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+420,09,B1,type,src/store/tracker/workflow-save/types.ts,src/modules/tracker/adapters/company/tracker-pages.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+421,09,B2,dynamic,src/pages/history/store/job-options.ts,src/modules/tracker/adapters/company/queries.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+422,09,B2,static,src/flows/resume/offline-transfer/sync.ts,src/modules/resume/adapters/indexeddb/storage/database.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+423,09,B2,static,src/flows/resume/offline-transfer/sync.ts,src/modules/resume/adapters/indexeddb/storage/transfer.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+424,09,B2,static,src/flows/resume/offline-transfer/sync.ts,src/modules/resume/adapters/supabase/form.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+425,09,B2,static,src/flows/resume/offline-transfer/sync.ts,src/modules/identity/adapters/supabase/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+426,09,B2,static,src/pages/history/compare.ts,src/modules/import/adapters/text.ts,static,resumeHtmlToText,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+427,09,B2,static,src/pages/history/components/shared/history-resume-preview/index.tsx,src/modules/template/adapters/source/types.ts,static,templateKey,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+428,09,B2,static,src/pages/history/components/timeline/pagination.tsx,src/modules/resume/adapters/history/queries/timeline.ts,static,HISTORY_PAGE_SIZE,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+429,09,B2,static,src/pages/history/store/history-data/create-slice.ts,src/modules/resume/adapters/history/queries/versions.ts,static,getResumeHistoryVersionSnapshot,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+430,09,B2,static,src/pages/history/store/history-data/readers.ts,src/modules/library/adapters/options/history.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+431,09,B2,static,src/pages/history/store/history-data/timeline-changes.ts,src/modules/resume/adapters/history/queries/timeline.ts,static,HISTORY_PAGE_SIZE,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+432,09,B2,static,src/pages/history/store/history-data/timeline.ts,src/modules/resume/adapters/history/queries/timeline.ts,static,HISTORY_PAGE_SIZE、listHistoryVersionPage,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+433,09,B2,static,src/pages/history/store/history-data/version-actions.ts,src/modules/resume/adapters/history/queries/index.ts,static,createResumeHistoryVersion、deleteResumeHistoryVersion、updateResumeHistoryVersion,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+434,09,B2,static,src/pages/history/store/history-data/version-actions.ts,src/modules/resume/adapters/history/restore.ts,static,restoreResumeHistoryVersion,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+435,09,B2,static,src/store/resume/helpers/sync-service.ts,src/modules/resume/adapters/indexeddb/index.ts,static,isOfflineResumeId,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+436,09,B2,static,src/store/resume/helpers/sync-service.ts,src/modules/resume/adapters/supabase/form.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+437,09,B2,static,src/store/resume/slices/document/create-slice.ts,src/modules/resume/adapters/automerge/document/load-manager.ts,static,loadDocumentManager,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+438,09,B2,static,src/store/resume/slices/document/create-slice.ts,src/modules/resume/adapters/automerge/document/read-snapshot.ts,static,readAutomergeSnapshot,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+439,09,B2,static,src/store/resume/slices/document/create-slice.ts,src/modules/resume/adapters/automerge/shared/types.ts,static,CollaborationDocumentLoadError,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+440,09,B2,static,src/store/resume/slices/document/create-slice.ts,src/modules/resume/adapters/indexeddb/index.ts,static,isOfflineResumeId,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+441,09,B2,static,src/store/resume/slices/document/create-slice.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+442,09,B2,static,src/store/resume/slices/document/offline.ts,src/modules/resume/adapters/indexeddb/index.ts,static,getOfflineResumeById,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+443,09,B2,static,src/store/resume/slices/sync.ts,src/modules/resume/adapters/indexeddb/index.ts,static,isOfflineResumeId、updateOfflineResume,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+444,09,B2,type,src/pages/history/compare.ts,src/modules/resume/adapters/history/index.ts,type,ResumeSnapshot,类型,仅类型引用，编译后无运行时导入
+445,09,B2,type,src/pages/history/components/compare-dialog/use-comparison.ts,src/modules/resume/adapters/history/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+446,09,B2,type,src/pages/history/components/detail-panel/edit-version/index.tsx,src/modules/resume/adapters/history/index.ts,type,ResumeHistoryVersionListItem,类型,仅类型引用，编译后无运行时导入
+447,09,B2,type,src/pages/history/components/detail-panel/history-overview.tsx,src/modules/resume/adapters/history/index.ts,type,ResumeHistoryVersionListItem,类型,仅类型引用，编译后无运行时导入
+448,09,B2,type,src/pages/history/components/dialogs/restore-version-dialog.tsx,src/modules/resume/adapters/history/index.ts,type,RestoreStrategy、ResumeHistoryVersionListItem,类型,仅类型引用，编译后无运行时导入
+449,09,B2,type,src/pages/history/components/shared/history-resume-preview/index.tsx,src/modules/resume/adapters/history/index.ts,type,ResumeSnapshot,类型,仅类型引用，编译后无运行时导入
+450,09,B2,type,src/pages/history/components/shared/history-resume-preview/paper.ts,src/modules/resume/adapters/history/index.ts,type,ResumeSnapshot,类型,仅类型引用，编译后无运行时导入
+451,09,B2,type,src/pages/history/components/timeline/version-card.tsx,src/modules/resume/adapters/history/index.ts,type,ResumeHistoryVersionListItem,类型,仅类型引用，编译后无运行时导入
+452,09,B2,type,src/pages/history/components/timeline/version-filter-bar.tsx,src/modules/resume/adapters/history/index.ts,type,ResumeVersionSourceType,类型,仅类型引用，编译后无运行时导入
+453,09,B2,type,src/pages/history/const.ts,src/modules/resume/adapters/history/index.ts,type,ResumeVersionSourceType,类型,仅类型引用，编译后无运行时导入
+454,09,B2,type,src/pages/history/filter.ts,src/modules/resume/adapters/history/index.ts,type,ResumeHistoryVersionListItem,类型,仅类型引用，编译后无运行时导入
+455,09,B2,type,src/pages/history/filter.ts,src/modules/resume/adapters/history/queries/timeline.ts,type,HistoryTimelineFilter,类型,仅类型引用，编译后无运行时导入
+456,09,B2,type,src/pages/history/filter.ts,src/modules/resume/adapters/history/queries/timeline.ts,type,HistoryTimelineFilter,类型,仅类型引用，编译后无运行时导入
+457,09,B2,type,src/pages/history/store/history-data/types.ts,src/modules/resume/adapters/history/index.ts,type,LatestHistoryVersion、ResumeHistoryVersionListItem、ResumeHistoryVersionRecord、ResumeSnapshot,类型,仅类型引用，编译后无运行时导入
+458,09,B2,type,src/pages/history/store/job-options.ts,src/modules/tracker/adapters/company/index.ts,type,JobOptionSummary,类型,仅类型引用，编译后无运行时导入
+459,09,B2,type,src/pages/history/types.ts,src/modules/resume/adapters/history/index.ts,type,ResumeHistoryVersionListItem、ResumeSnapshot、RestoreStrategy,类型,仅类型引用，编译后无运行时导入
+460,09,B2,type,src/pages/history/types.ts,src/modules/resume/adapters/history/index.ts,type,ResumeHistoryVersionListItem、ResumeSnapshot、RestoreStrategy,类型,仅类型引用，编译后无运行时导入
+461,09,B2,type,src/pages/history/utils/metadata.ts,src/modules/resume/adapters/history/index.ts,type,ResumeHistoryVersionListItem,类型,仅类型引用，编译后无运行时导入
+462,09,B2,type,src/pages/history/utils/versions.ts,src/modules/resume/adapters/history/index.ts,type,ResumeHistoryOptionRecord、LatestHistoryVersion、ResumeHistoryResumeRecord、ResumeHistoryVersionListItem、ResumeHistoryVersionListRow、ResumeHistoryVersionRecord、ResumeHistoryVersionRow,类型,仅类型引用，编译后无运行时导入
+463,09,B2,type,src/store/resume/form.ts,src/modules/resume/adapters/automerge/document/operations/write-plan.ts,type,WriteOp,类型,仅类型引用，编译后无运行时导入
+464,09,B2,type,src/store/resume/form.ts,src/modules/resume/adapters/history/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+465,09,B2,type,src/store/resume/helpers/sync-service.ts,src/modules/resume/adapters/automerge/index.ts,type,AutomergeResumeDocument,类型,仅类型引用，编译后无运行时导入
+466,09,B2,type,src/store/resume/slices/document/create-slice.ts,src/modules/resume/adapters/automerge/index.ts,type,AutomergeResumeDocument、DocumentManager,类型,仅类型引用，编译后无运行时导入
+467,09,B2,type,src/store/resume/slices/document/offline.ts,src/modules/resume/adapters/automerge/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+468,09,B2,type,src/store/resume/slices/document/types.ts,src/modules/resume/adapters/automerge/index.ts,type,AutomergeResumeDocument、DocumentInitializationSource、DocumentManager,类型,仅类型引用，编译后无运行时导入
+469,09,B3,dynamic,src/store/share/data/mutations.ts,src/modules/share/adapters/supabase/owner-actions.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+470,09,B3,dynamic,src/store/share/data/mutations.ts,src/modules/share/adapters/supabase/owner-actions.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+471,09,B3,dynamic,src/store/share/data/mutations.ts,src/modules/share/adapters/supabase/owner-actions.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+472,09,B3,dynamic,src/store/share/data/mutations.ts,src/modules/share/adapters/supabase/owner-actions.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+473,09,B3,dynamic,src/store/share/data/mutations.ts,src/modules/share/adapters/supabase/release-publication.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+474,09,B3,static,src/flows/review/threads/comment-provider.tsx,src/modules/review/adapters/api/anonymous-identity.ts,static,attachStoredAnonymousCommentIdentity,流程绑定,在任务入口组合模块能力，不反向导入流程
+475,09,B3,static,src/flows/review/threads/comment-provider.tsx,src/modules/review/adapters/api/client.ts,static type,CommentAccessContext、ResumeCommentClient,流程绑定,在任务入口组合模块能力，不反向导入流程
+476,09,B3,static,src/flows/review/threads/hooks/use-comment-actions/use-comment-access.ts,src/modules/review/adapters/api/anonymous-identity.ts,static,ensureAnonymousCommentIdentity,流程绑定,在任务入口组合模块能力，不反向导入流程
+477,09,B3,static,src/flows/review/threads/hooks/use-comment-actions/use-comment-access.ts,src/modules/review/adapters/api/cache.ts,static,deriveCommentCacheKey,流程绑定,在任务入口组合模块能力，不反向导入流程
+478,09,B3,static,src/flows/review/threads/hooks/use-comment-actions/use-comment-access.ts,src/modules/review/adapters/api/client.ts,static,ResumeCommentClientError,流程绑定,在任务入口组合模块能力，不反向导入流程
+479,09,B3,static,src/flows/review/threads/hooks/use-comment-actions/use-comment-actions.ts,src/modules/review/adapters/api/cache.ts,static,deleteCommentCache,流程绑定,在任务入口组合模块能力，不反向导入流程
+480,09,B3,static,src/flows/review/threads/hooks/use-comment-actions/use-comment-creation.ts,src/modules/review/adapters/api/client.ts,static,ResumeCommentClientError,流程绑定,在任务入口组合模块能力，不反向导入流程
+481,09,B3,static,src/flows/review/threads/hooks/use-comment-actions/use-comment-creation.ts,src/modules/review/adapters/api/performance.ts,static,beginCommentPerformance,流程绑定,在任务入口组合模块能力，不反向导入流程
+482,09,B3,static,src/flows/review/threads/hooks/use-comment-actions/use-comment-mutation.ts,src/modules/review/adapters/api/client.ts,static type,CommentMutationResult、CommentResponseTelemetry、ResumeCommentClientError,流程绑定,在任务入口组合模块能力，不反向导入流程
+483,09,B3,static,src/flows/review/threads/hooks/use-comment-actions/use-comment-mutation.ts,src/modules/review/adapters/api/performance.ts,static,beginCommentPerformance,流程绑定,在任务入口组合模块能力，不反向导入流程
+484,09,B3,static,src/flows/review/threads/hooks/use-comment-actions/use-comment-read-actions.ts,src/modules/review/adapters/api/cache.ts,static,updateCommentCacheReadCursor、updateCommentCacheThreadReadCursor,流程绑定,在任务入口组合模块能力，不反向导入流程
+485,09,B3,static,src/flows/review/threads/hooks/use-comment-realtime/bootstrap.ts,src/modules/review/adapters/api/cache.ts,static,captureCommentCacheWriteFence、deriveCommentCacheKey、mergeCachedThreadReadStates、pruneCommentThreadReadCursors、readCommentCache、readCommentReadCursor、readCommentThreadReadCursors、rememberCommentVersionHint、writeCommentCache,流程绑定,在任务入口组合模块能力，不反向导入流程
+486,09,B3,static,src/flows/review/threads/hooks/use-comment-realtime/bootstrap.ts,src/modules/review/adapters/api/performance.ts,static,beginCommentPerformance,流程绑定,在任务入口组合模块能力，不反向导入流程
+487,09,B3,static,src/flows/review/threads/hooks/use-comment-realtime/use-comment-realtime.ts,src/modules/review/adapters/api/cache.ts,static,deleteCommentCache、deriveCommentCacheKey,流程绑定,在任务入口组合模块能力，不反向导入流程
+488,09,B3,static,src/flows/review/threads/hooks/use-comment-realtime/use-comment-realtime.ts,src/modules/review/adapters/api/client.ts,static,isResumeCommentClientError,流程绑定,在任务入口组合模块能力，不反向导入流程
+489,09,B3,static,src/flows/review/threads/hooks/use-comment-realtime/use-comment-realtime.ts,src/modules/review/adapters/api/performance.ts,static,beginCommentPerformance,流程绑定,在任务入口组合模块能力，不反向导入流程
+490,09,B3,static,src/flows/review/threads/hooks/use-comment-realtime/use-comment-realtime.ts,src/modules/review/adapters/api/realtime-recovery.ts,static,decideCommentRealtimeRecovery,流程绑定,在任务入口组合模块能力，不反向导入流程
+491,09,B3,static,src/flows/review/threads/hooks/use-comment-realtime/use-comment-realtime.ts,src/modules/review/adapters/api/realtime.ts,static,ResumeCommentRealtimeSubscription,流程绑定,在任务入口组合模块能力，不反向导入流程
+492,09,B3,static,src/flows/share/components/version-dialog/index.tsx,src/modules/library/adapters/options/share.ts,static,getShareVersionOption,流程绑定,在任务入口组合模块能力，不反向导入流程
+493,09,B3,static,src/flows/share/components/version-dialog/source-option.ts,src/modules/library/adapters/options/share.ts,static,getShareVersionOption,流程绑定,在任务入口组合模块能力，不反向导入流程
+494,09,B3,static,src/flows/share/components/version-selector/index.tsx,src/modules/library/adapters/options/share.ts,static,listShareVersionOptions,流程绑定,在任务入口组合模块能力，不反向导入流程
+495,09,B3,static,src/flows/share/publication/create.ts,src/modules/resume/adapters/supabase/form.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+496,09,B3,static,src/flows/share/publication/create.ts,src/modules/resume/adapters/history/queries/index.ts,static,createResumeHistoryVersion,流程绑定,在任务入口组合模块能力，不反向导入流程
+497,09,B3,static,src/flows/share/publication/create.ts,src/modules/share/adapters/supabase/owner-actions.ts,static,deleteResumeShare、updateResumeShareSettings,流程绑定,在任务入口组合模块能力，不反向导入流程
+498,09,B3,static,src/flows/share/publication/create.ts,src/modules/share/adapters/supabase/records.ts,static,getResumeShareRecord,流程绑定,在任务入口组合模块能力，不反向导入流程
+499,09,B3,static,src/flows/share/publication/create.ts,src/modules/share/adapters/supabase/release-publication.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+500,09,B3,static,src/flows/share/publication/create.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,流程绑定,在任务入口组合模块能力，不反向导入流程
+501,09,B3,static,src/flows/share/publication/source.ts,src/modules/template/adapters/source/index.ts,static,resumeTemplateSource,流程绑定,在任务入口组合模块能力，不反向导入流程
+502,09,B3,static,src/flows/share/publication/source.ts,src/modules/resume/adapters/supabase/form.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+503,09,B3,static,src/flows/share/publication/source.ts,src/modules/resume/adapters/history/queries/index.ts,static,getCurrentResumeVersion、getResumeVersionForShare,流程绑定,在任务入口组合模块能力，不反向导入流程
+504,09,B3,static,src/pages/share/components/detail/preview/index.tsx,src/modules/share/adapters/share-view.ts,static,fetchSharedResume,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+505,09,B3,static,src/pages/share/components/pagination/index.tsx,src/modules/share/adapters/supabase/management.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+506,09,B3,static,src/pages/share/components/resume-option-command/index.tsx,src/modules/library/adapters/options/share.ts,static,listShareResumeOptions,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+507,09,B3,static,src/pages/share/view/hooks/use-share-view.ts,src/modules/review/adapters/api/client/transport/error.ts,static,ResumeCommentClientError,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+508,09,B3,static,src/pages/share/view/hooks/use-share-view.ts,src/modules/share/adapters/share-view.ts,static,fetchSharedResume,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+509,09,B3,static,src/store/share/data/management.ts,src/modules/share/adapters/supabase/management.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+510,09,B3,static,src/store/share/data/mutations.ts,src/modules/share/adapters/supabase/management.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+511,09,B3,static,src/store/share/data/readers.ts,src/modules/share/adapters/supabase/records.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+512,09,B3,type,src/flows/review/threads/comment-context.ts,src/modules/review/adapters/api/client.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+513,09,B3,type,src/flows/review/threads/comment-provider.tsx,src/modules/review/adapters/api/client.ts,static type,CommentAccessContext、ResumeCommentClient,类型,仅类型引用，编译后无运行时导入
+514,09,B3,type,src/flows/review/threads/hooks/use-comment-actions/use-comment-mutation.ts,src/modules/review/adapters/api/client.ts,static type,CommentMutationResult、CommentResponseTelemetry、ResumeCommentClientError,类型,仅类型引用，编译后无运行时导入
+515,09,B3,type,src/flows/review/threads/hooks/use-comment-realtime/access.ts,src/modules/review/adapters/api/client.ts,type,CommentAccessContext、ResumeCommentClient,类型,仅类型引用，编译后无运行时导入
+516,09,B3,type,src/flows/review/threads/hooks/use-comment-realtime/bootstrap.ts,src/modules/review/adapters/api/client.ts,type,ResumeCommentClient,类型,仅类型引用，编译后无运行时导入
+517,09,B3,type,src/flows/review/threads/hooks/use-comment-realtime/bootstrap.ts,src/modules/review/adapters/api/realtime.ts,type,ResumeCommentRealtimeSubscription,类型,仅类型引用，编译后无运行时导入
+518,09,B3,type,src/flows/share/components/version-dialog/index.tsx,src/modules/resume/adapters/history/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+519,09,B3,type,src/flows/share/components/version-dialog/source-option.ts,src/modules/library/adapters/options/history.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+520,09,B3,type,src/flows/share/components/version-selector/index.tsx,src/modules/resume/adapters/history/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+521,09,B3,type,src/pages/share/components/create-dialog/index.tsx,src/modules/library/adapters/options/share.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+522,09,B3,type,src/pages/share/view/hooks/use-share-comment-access.ts,src/modules/review/adapters/api/client.ts,type,CommentAccessContext,类型,仅类型引用，编译后无运行时导入
+523,09,B3,type,src/store/share/types.ts,src/modules/share/adapters/supabase/management.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+524,09,B3,type,src/store/share/types.ts,src/modules/library/adapters/options/share.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+525,09,B4,dynamic,src/pages/resume/components/edit-resume-dialog/index.tsx,src/modules/resume/adapters/indexeddb/mutations.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+526,09,B4,dynamic,src/pages/resume/components/edit-resume-dialog/index.tsx,src/modules/resume/adapters/supabase/config.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+527,09,B4,dynamic,src/pages/resume/components/resume-card/index.tsx,src/modules/resume/adapters/indexeddb/storage/backup.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+528,09,B4,dynamic,src/pages/resume/hooks/use-derive-jd.ts,src/modules/resume/adapters/supabase/get-by-id.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+529,09,B4,dynamic,src/store/resume-library/actions/delete-resumes.ts,src/modules/resume/adapters/indexeddb/mutations.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+530,09,B4,dynamic,src/store/resume-library/actions/delete-resumes.ts,src/modules/resume/adapters/indexeddb/mutations.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+531,09,B4,dynamic,src/store/resume-library/actions/delete-resumes.ts,src/modules/resume/adapters/supabase/form.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+532,09,B4,dynamic,src/store/resume-library/listing/resume-list.ts,src/modules/resume/adapters/supabase/form.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+533,09,B4,dynamic,src/store/resume-library/actions/resume-sync.ts,src/modules/resume/adapters/supabase/form.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+534,09,B4,dynamic,src/store/resume-library/actions/resume-sync.ts,src/modules/resume/adapters/supabase/form.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+535,09,B4,dynamic,src/store/resume-library/items/template-names.ts,src/modules/template/adapters/source/index.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+536,09,B4,static,src/flows/resume/options/use-option-page.ts,src/modules/library/adapters/options/share.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+537,09,B4,static,src/flows/workspace/start/browser.ts,src/modules/library/adapters/recent.ts,static,readRecentCards,流程绑定,在任务入口组合模块能力，不反向导入流程
+538,09,B4,static,src/pages/index/components/import-draft/index.tsx,src/modules/optimization/adapters/preparation/storage.ts,static,getPreparationRevision、loadImportDraft、preparationScope、subscribePreparation,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+539,09,B4,static,src/pages/index/recent-cards.ts,src/modules/library/adapters/recent.ts,static,clearRecentCards、readRecentCards、writeRecentCards,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+540,09,B4,static,src/pages/index/store.ts,src/modules/library/adapters/indexeddb/dashboard.ts,static,getDashboardOfflineResumes,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+541,09,B4,static,src/pages/index/store.ts,src/modules/resume/adapters/indexeddb/storage/database.ts,static,isOfflineResumeStoreEmpty,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+542,09,B4,static,src/pages/index/store.ts,src/modules/library/adapters/recent.ts,static,clearRecentCards,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+543,09,B4,static,src/pages/index/store.ts,src/modules/workspace/adapters/dashboard-cards.ts,static,getDashboardCloudResumes,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+544,09,B4,static,src/pages/resume/components/library-page/index.tsx,src/modules/library/adapters/supabase/library.ts,static,RESUME_LIBRARY_PAGE_SIZE,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+545,09,B4,static,src/pages/resume/components/library-pagination/index.tsx,src/modules/library/adapters/supabase/library.ts,static,RESUME_LIBRARY_PAGE_SIZE,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+546,09,B4,static,src/pages/resume/hooks/use-derive-jd.ts,src/modules/resume/adapters/indexeddb/queries.ts,static,getOfflineResumeProjection、isOfflineResumeId,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+547,09,B4,static,src/store/resume-library/actions/delete-resumes.ts,src/modules/library/adapters/supabase/library.ts,static,RESUME_LIBRARY_PAGE_SIZE,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+548,09,B4,static,src/store/resume-library/listing/library-page.ts,src/modules/resume/adapters/indexeddb/queries.ts,static,getOfflineResumeSummariesByIds,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+549,09,B4,static,src/store/resume-library/listing/library-page.ts,src/modules/library/adapters/supabase/library.ts,static,getResumeLibraryPage、RESUME_LIBRARY_PAGE_SIZE,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+550,09,B4,static,src/store/resume-library/library/auxiliary.ts,src/modules/resume/adapters/indexeddb/queries.ts,static,getOfflineResumeSummariesByIds,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+551,09,B4,static,src/store/resume-library/library/auxiliary.ts,src/modules/library/adapters/supabase/library.ts,static,getResumeLibraryOptionsPage、getResumeLibraryPage、RESUME_LIBRARY_PAGE_SIZE,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+552,09,B4,static,src/store/resume-library/library/auxiliary.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+553,09,B4,static,src/store/resume-library/library/cache-model.ts,src/modules/library/adapters/supabase/library.ts,static type,ResumeLibraryCloudCounts、RESUME_LIBRARY_PAGE_SIZE,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+554,09,B4,static,src/store/resume-library/library/create-slice.ts,src/modules/resume/adapters/indexeddb/storage/database.ts,static,isOfflineResumeStoreEmpty,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+555,09,B4,static,src/store/resume-library/library/create-slice.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+556,09,B4,static,src/store/resume-library/library/load-cache.ts,src/modules/library/adapters/indexeddb/library-index.ts,static,createOfflineResumeSearch、getOfflineResumeLibraryIndex、getOfflineResumeLibraryGroups,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+557,09,B4,static,src/store/resume-library/library/load-cache.ts,src/modules/library/adapters/supabase/library.ts,static type,ResumeLibraryCloudCounts、getResumeLibraryCounts,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+558,09,B4,static,src/store/resume-library/library/parents.ts,src/modules/resume/adapters/indexeddb/queries.ts,static,getOfflineResumeSummariesByIds,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+559,09,B4,static,src/store/resume-library/library/parents.ts,src/modules/library/adapters/supabase/library.ts,static,getResumeLibraryParents、RESUME_LIBRARY_PAGE_SIZE,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+560,09,B4,static,src/store/resume-library/library/read-page.ts,src/modules/library/adapters/indexeddb/library-index.ts,static,getOrderedOfflineResumeIds,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+561,09,B4,static,src/store/resume-library/library/read-page.ts,src/modules/library/adapters/supabase/library.ts,static,RESUME_LIBRARY_PAGE_SIZE,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+562,09,B4,static,src/store/resume-library/listing/queries.ts,src/modules/library/adapters/supabase/library.ts,static,RESUME_LIBRARY_PAGE_SIZE,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+563,09,B4,static,src/store/resume-library/listing/resume-list.ts,src/modules/resume/adapters/indexeddb/queries.ts,static,getAllOfflineResumes,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+564,09,B4,static,src/store/resume-library/listing/resume-list.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+565,09,B4,static,src/store/resume-library/actions/resume-sync.ts,src/modules/resume/adapters/supabase/config.ts,static,subscribeToResumeConfigUpdates,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+566,09,B4,type,src/store/resume-library/actions/delete-resumes.ts,src/modules/resume/adapters/indexeddb/storage/database.ts,type,OfflineResumeRecord,类型,仅类型引用，编译后无运行时导入
+567,09,B4,type,src/store/resume-library/library/cache-model.ts,src/modules/library/adapters/indexeddb/library-index.ts,type,createOfflineResumeSearch、OfflineResumeLibraryIndex、OfflineResumeLibraryGroups,类型,仅类型引用，编译后无运行时导入
+568,09,B4,type,src/store/resume-library/library/cache-model.ts,src/modules/library/adapters/supabase/library.ts,static type,ResumeLibraryCloudCounts、RESUME_LIBRARY_PAGE_SIZE,类型,仅类型引用，编译后无运行时导入
+569,09,B4,type,src/store/resume-library/library/load-cache.ts,src/modules/library/adapters/supabase/library.ts,static type,ResumeLibraryCloudCounts、getResumeLibraryCounts,类型,仅类型引用，编译后无运行时导入
+570,09,B5,dynamic,src/flows/resume/creation/hooks/use-creation-flow/flow.ts,src/modules/resume/adapters/indexeddb/storage/backup.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+571,09,B5,dynamic,src/flows/template/preview/preview-source.ts,src/modules/resume/adapters/indexeddb/appearance.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+572,09,B5,dynamic,src/flows/template/preview/preview-source.ts,src/modules/resume/adapters/indexeddb/storage/database.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+573,09,B5,dynamic,src/store/collaboration/session/rich-text.ts,src/modules/collaboration/adapters/richtext/binding/store.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+574,09,B5,dynamic,src/pages/template/components/preview-dialog/index.tsx,src/modules/template/adapters/source/index.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+575,09,B5,static,src/flows/editor/rich-text/image-upload-node-extension.ts,src/modules/collaboration/adapters/richtext/extensions/image-upload.ts,static type,ImageUploadSchema、ImageUploadNodeOptions、UploadFunction,流程绑定,在任务入口组合模块能力，不反向导入流程
+576,09,B5,static,src/flows/editor/rich-text/simple/simple-editor.tsx,src/modules/collaboration/adapters/richtext/binding/collab-extensions.ts,static type,CollabExtensionConfig、buildEditorExtensions,流程绑定,在任务入口组合模块能力，不反向导入流程
+577,09,B5,static,src/flows/editor/rich-text/simple/simple-editor.tsx,src/modules/collaboration/adapters/richtext/document/mirror-debounce.ts,static type,DebouncedMirror、createDebouncedMirror,流程绑定,在任务入口组合模块能力，不反向导入流程
+578,09,B5,static,src/flows/resume/creation/components/import-preview/result.tsx,src/modules/import/adapters/text.ts,static,resumeHtmlToText,流程绑定,在任务入口组合模块能力，不反向导入流程
+579,09,B5,static,src/flows/resume/creation/components/profile-step/index.tsx,src/modules/import/adapters/text.ts,static,resumeHtmlToText,流程绑定,在任务入口组合模块能力，不反向导入流程
+580,09,B5,static,src/flows/resume/creation/components/review/review-input/index.tsx,src/modules/import/adapters/text.ts,static,resumeHtmlToText、textToResumeHtml,流程绑定,在任务入口组合模块能力，不反向导入流程
+581,09,B5,static,src/flows/resume/creation/components/review/view/index.tsx,src/modules/import/adapters/text.ts,static,textToResumeHtml,流程绑定,在任务入口组合模块能力，不反向导入流程
+582,09,B5,static,src/flows/resume/creation/components/template-picker/view/index.tsx,src/modules/template/adapters/source/index.ts,static,resumeTemplateSource,流程绑定,在任务入口组合模块能力，不反向导入流程
+583,09,B5,static,src/flows/resume/creation/hooks/use-creation-flow/creation-services.ts,src/modules/template/adapters/source/index.ts,static,resumeTemplateSource,流程绑定,在任务入口组合模块能力，不反向导入流程
+584,09,B5,static,src/flows/resume/creation/hooks/use-creation-flow/flow.ts,src/modules/import/adapters/extract/index.ts,static,extractResumeFile,流程绑定,在任务入口组合模块能力，不反向导入流程
+585,09,B5,static,src/flows/resume/creation/hooks/use-creation-flow/flow.ts,src/modules/optimization/adapters/preparation/storage.ts,static,preparationScope、updatePreparation,流程绑定,在任务入口组合模块能力，不反向导入流程
+586,09,B5,static,src/flows/resume/creation/store.ts,src/modules/optimization/adapters/preparation/storage.ts,static,loadImportDraft、saveImportDraft,流程绑定,在任务入口组合模块能力，不反向导入流程
+587,09,B5,static,src/flows/resume/creation/utils.ts,src/modules/import/adapters/text.ts,static,resumeHtmlToText,流程绑定,在任务入口组合模块能力，不反向导入流程
+588,09,B5,static,src/flows/template/preview/prepare-snapshot.ts,src/modules/template/adapters/source/types.ts,static,templateKey,流程绑定,在任务入口组合模块能力，不反向导入流程
+589,09,B5,static,src/flows/template/preview/preview-source.ts,src/modules/resume/adapters/supabase/read-owned-row.ts,static,readOwnedResumeRow,流程绑定,在任务入口组合模块能力，不反向导入流程
+590,09,B5,static,src/flows/template/preview/use-resolved-resume-template.ts,src/modules/template/adapters/source/types.ts,static,templateKey,流程绑定,在任务入口组合模块能力，不反向导入流程
+591,09,B5,static,src/flows/template/catalog/hooks/use-template-preview.ts,src/modules/template/adapters/source/catalog/preview-url.ts,static,getTemplatePreviewUrl,流程绑定,在任务入口组合模块能力，不反向导入流程
+592,09,B5,static,src/flows/template/catalog/utils.ts,src/modules/template/adapters/source/types.ts,static type,exampleKey、ExampleRef、TemplateCatalogItem、TemplateCardSummary,流程绑定,在任务入口组合模块能力，不反向导入流程
+593,09,B5,static,src/flows/collaboration/hooks/collab/use-resume-form-sync.ts,src/modules/resume/adapters/automerge/document/operations/classify-leaf.ts,static,classifyLeaf,流程绑定,在任务入口组合模块能力，不反向导入流程
+594,09,B5,static,src/flows/collaboration/hooks/collab/use-resume-form-sync.ts,src/modules/resume/adapters/automerge/document/operations/form-remote-sync.ts,static type,RemoteFieldArrayAdapters、planRemoteFormSync,流程绑定,在任务入口组合模块能力，不反向导入流程
+595,09,B5,static,src/flows/collaboration/hooks/collab/use-resume-form-sync.ts,src/modules/resume/adapters/automerge/document/operations/write-plan.ts,static,buildWriteOps,流程绑定,在任务入口组合模块能力，不反向导入流程
+596,09,B5,static,src/flows/collaboration/hooks/use-form-remote-sync.ts,src/modules/resume/adapters/automerge/document/operations/form-remote-sync.ts,static type,RemoteFieldArrayAdapters、applyRemoteFormSyncPlan、planRemoteFormSync,流程绑定,在任务入口组合模块能力，不反向导入流程
+597,09,B5,static,src/store/collaboration/session/lifecycle/guards.ts,src/modules/collaboration/adapters/session/service.ts,static,CollaborationOperationError,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+598,09,B5,static,src/store/collaboration/session/guest/guest-actions.ts,src/modules/collaboration/adapters/session/callbacks.ts,static,createSessionCallbacks,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+599,09,B5,static,src/store/collaboration/session/guest/guest-actions.ts,src/modules/collaboration/adapters/session/service.ts,static,CollaborationOperationError、connectDocumentSession、joinCollaborationCommentSession、renewCollaborationCommentSession,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+600,09,B5,static,src/store/collaboration/session/guest/guest-actions.ts,src/modules/collaboration/adapters/session/state.ts,static,createConnectedSessionState,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+601,09,B5,static,src/store/collaboration/session/guest/guest-actions.ts,src/modules/collaboration/adapters/session/storage.ts,static,rememberSessionRole,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+602,09,B5,static,src/store/collaboration/session/guest/guest-lease.ts,src/modules/collaboration/adapters/session/lease.ts,static,startCollaborationLeaseMonitor,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+603,09,B5,static,src/store/collaboration/session/guest/guest-lease.ts,src/modules/collaboration/adapters/session/service.ts,static,renewCollaborationCommentSession,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+604,09,B5,static,src/store/collaboration/session/host/host-actions.ts,src/modules/collaboration/adapters/shared/index.ts,static,createCollaborationSessionId,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+605,09,B5,static,src/store/collaboration/session/host/host-connection.ts,src/modules/collaboration/adapters/session/callbacks.ts,static,createSessionCallbacks,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+606,09,B5,static,src/store/collaboration/session/host/host-connection.ts,src/modules/collaboration/adapters/session/service.ts,static,CollaborationOperationError、connectDocumentSession、leaveCollaborationCommentSession、registerCollaborationCommentSession,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+607,09,B5,static,src/store/collaboration/session/host/host-connection.ts,src/modules/collaboration/adapters/session/state.ts,static,createConnectedSessionState,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+608,09,B5,static,src/store/collaboration/session/host/host-connection.ts,src/modules/collaboration/adapters/session/storage.ts,static,rememberSessionRole,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+609,09,B5,static,src/store/collaboration/session/lifecycle/lifecycle.ts,src/modules/collaboration/adapters/session/state.ts,static,createCollaborationPhaseState、createStoppedSessionState,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+610,09,B5,static,src/store/collaboration/session/lifecycle/lifecycle.ts,src/modules/collaboration/adapters/session/storage.ts,static,clearStoredSession,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+611,09,B5,static,src/store/collaboration/session/lifecycle/membership.ts,src/modules/collaboration/adapters/session/service.ts,static,leaveCollaborationCommentSession,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+612,09,B5,static,src/store/collaboration/session/lifecycle/stop-action.ts,src/modules/resume/adapters/automerge/shared/constants.ts,static,COLLABORATION_CONTROL_ACK_TIMEOUT_MS,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+613,09,B5,static,src/store/collaboration/session/lifecycle/stop-action.ts,src/modules/collaboration/adapters/session/service.ts,static,leaveCollaborationCommentSession,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+614,09,B5,static,src/store/collaboration/session/lifecycle/stop-action.ts,src/modules/collaboration/adapters/session/state.ts,static,createStoppedSessionState,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+615,09,B5,static,src/store/collaboration/session/store.ts,src/modules/collaboration/adapters/session/state.ts,static,createInitialCollaborationSessionState,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+616,09,B5,static,src/flows/resume/creation/profile-example.ts,src/modules/import/adapters/text.ts,static,textToResumeHtml,流程绑定,在任务入口组合模块能力，不反向导入流程
+617,09,B5,static,src/flows/resume/creation/template/browser-persistence.ts,src/modules/resume/adapters/indexeddb/storage/database.ts,static,getDB,流程绑定,在任务入口组合模块能力，不反向导入流程
+618,09,B5,static,src/flows/resume/creation/template/browser-persistence.ts,src/modules/resume/adapters/indexeddb/mutations.ts,static,createOfflineResumeFromSnapshot,流程绑定,在任务入口组合模块能力，不反向导入流程
+619,09,B5,static,src/flows/resume/creation/template/browser-persistence.ts,src/modules/template/adapters/supabase/create-template.ts,static,createResumeFromSnapshot、findPreparedCloudResume,流程绑定,在任务入口组合模块能力，不反向导入流程
+620,09,B5,static,src/flows/editor/rich-text/image-upload.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,流程绑定,在任务入口组合模块能力，不反向导入流程
+621,09,B5,static,src/pages/resume/editor/components/collaboration/collaboration-controls/index.tsx,src/modules/resume/adapters/indexeddb/index.ts,static,isOfflineResumeId,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+622,09,B5,static,src/pages/resume/editor/components/collaboration/collaboration-runtime/index.tsx,src/modules/collaboration/adapters/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+623,09,B5,static,src/pages/resume/editor/components/collaboration/realtime-cursors/index.tsx,src/modules/collaboration/adapters/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+624,09,B5,static,src/pages/resume/editor/components/editor-workspace/use-editor-workspace.ts,src/modules/collaboration/adapters/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+625,09,B5,static,src/pages/resume/editor/components/editor-workspace/use-workspace-document.ts,src/modules/share/adapters/supabase/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+626,09,B5,static,src/pages/resume/editor/components/forms/shared/rich-text-field-editor.tsx,src/modules/collaboration/adapters/richtext/binding/use-rich-text-collab.ts,static,useRichTextCollab,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+627,09,B5,static,src/pages/resume/editor/components/layout-panel/template-row.tsx,src/modules/template/adapters/source/types.ts,static,templateKey,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+628,09,B5,static,src/pages/resume/editor/components/preparation/components/dialog-content/index.tsx,src/modules/import/adapters/text.ts,static,textToResumeHtml,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+629,09,B5,static,src/pages/resume/editor/components/preparation/components/dialog-content/index.tsx,src/modules/optimization/adapters/preparation/storage.ts,static,updatePreparation,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+630,09,B5,static,src/pages/resume/editor/components/template-switch-gallery/index.tsx,src/modules/template/adapters/source/types.ts,static type,TemplateCatalogItem、templateKey,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+631,09,B5,static,src/pages/resume/editor/components/toolbar/history-version-dropdown.tsx,src/modules/resume/adapters/indexeddb/index.ts,static,isOfflineResumeId,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+632,09,B5,static,src/pages/resume/editor/components/toolbar/quick-save-version-dialog.tsx,src/modules/resume/adapters/history/queries/index.ts,static,createNextResumeVersion,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+633,09,B5,static,src/pages/resume/editor/hooks/checks/use-check-layout.ts,src/modules/optimization/adapters/checks/layout.ts,static,checkResumeLayout,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+634,09,B5,static,src/pages/resume/editor/hooks/collaboration/use-collaboration-panel-value.ts,src/modules/collaboration/adapters/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+635,09,B5,static,src/pages/resume/editor/hooks/collaboration/use-realtime-collaboration-ui.ts,src/modules/collaboration/adapters/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+636,09,B5,static,src/pages/resume/editor/hooks/document/use-resume-loader/appearance.ts,src/modules/collaboration/adapters/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+637,09,B5,static,src/pages/resume/editor/hooks/document/use-resume-loader/lifecycle.ts,src/modules/collaboration/adapters/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+638,09,B5,static,src/pages/resume/editor/hooks/document/use-resume-loader/lifecycle.ts,src/modules/resume/adapters/indexeddb/index.ts,static,isOfflineResumeId,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+639,09,B5,static,src/pages/resume/editor/hooks/document/use-resume-loader/lifecycle.ts,src/modules/resume/adapters/supabase/config.ts,static,subscribeToResumeConfigUpdates,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+640,09,B5,static,src/pages/resume/editor/hooks/document/use-resume-loader/loader.ts,src/modules/collaboration/adapters/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+641,09,B5,static,src/pages/resume/editor/hooks/document/use-resume-loader/reuse.ts,src/modules/collaboration/adapters/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+642,09,B5,static,src/pages/resume/editor/hooks/paper/use-paper-editing.ts,src/modules/optimization/adapters/checks/targets.ts,static,collectCheckFields,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+643,09,B5,static,src/pages/resume/editor/hooks/use-comment-review-mode/document-sync.ts,src/modules/review/adapters/api/client.ts,static,isResumeCommentClientError,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+644,09,B5,static,src/pages/resume/editor/hooks/use-comment-review-mode/review-mode.ts,src/modules/resume/adapters/history/queries/index.ts,static,getResumeVersionForShare、listResumeVersions,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+645,09,B5,static,src/pages/resume/editor/template-switch/const.ts,src/modules/template/adapters/source/index.ts,static,resumeTemplateSource,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+646,09,B5,static,src/pages/resume/editor/template-switch/const.ts,src/modules/template/adapters/source/transport/remote.ts,static,CATALOG_TTL_MS,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+647,09,B5,static,src/pages/resume/editor/utils/check-actions.ts,src/modules/optimization/adapters/checks/targets.ts,static,checkIssueSignature、createCheckPatch,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+648,09,B5,static,src/pages/resume/editor/utils/check-actions.ts,src/modules/optimization/adapters/preparation/storage.ts,static,updatePreparation,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+649,09,B5,static,src/pages/template/components/card-preview/index.tsx,src/modules/template/adapters/source/types.ts,static type,ExampleRef、TemplateCardSummary、exampleKey,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+650,09,B5,static,src/pages/template/components/example-picker/index.tsx,src/modules/template/adapters/source/types.ts,static type,ExampleOption、ExampleRef、TemplateCatalogItem、exampleKey,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+651,09,B5,static,src/pages/template/components/gallery/index.tsx,src/modules/template/adapters/source/types.ts,static,catalogQueryKey,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+652,09,B5,static,src/pages/template/components/paper-preview/index.tsx,src/modules/template/adapters/source/types.ts,static type,TemplateCardSummary、exampleKey,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+653,09,B5,static,src/pages/template/components/preview-dialog/content.tsx,src/modules/template/adapters/source/types.ts,static type,TemplateCatalogItem、TemplateCardSummary、exampleKey,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+654,09,B5,static,src/pages/template/components/preview-workspace/index.tsx,src/modules/template/adapters/source/types.ts,static type,ExampleRef、TemplateCatalogItem、TemplateCardSummary、exampleKey,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+655,09,B5,static,src/pages/template/hooks/use-paper.ts,src/modules/template/adapters/source/types.ts,static type,TemplateCardSummary、exampleKey,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+656,09,B5,static,src/pages/template/hooks/use-template-creation.ts,src/modules/optimization/adapters/preparation/storage.ts,static,preparationScope,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+657,09,B5,static,src/pages/template/hooks/use-template-creation.ts,src/modules/template/adapters/source/types.ts,static type,ExampleRef、TemplateCatalogItem、exampleKey、templateKey,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+658,09,B5,static,src/pages/template/hooks/use-template-example.ts,src/modules/template/adapters/source/types.ts,static type,ExampleRef、exampleKey,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+659,09,B5,static,src/pages/template/store/creation.ts,src/modules/optimization/adapters/preparation/storage.ts,static,loadTemplateCreationDraft、saveTemplateCreationDraft,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+660,09,B5,static,src/pages/template/store/submit-creation.ts,src/modules/template/adapters/source/types.ts,static,exampleKey、templateKey,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+661,09,B5,static,src/store/resume-creation/index.ts,src/modules/template/adapters/source/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+662,09,B5,static,src/store/resume-template/catalog.ts,src/modules/template/adapters/source/resources/cache.ts,static,MAX_CACHE_BYTES、resourceBytes,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+663,09,B5,static,src/store/resume-template/catalog.ts,src/modules/template/adapters/source/types.ts,static type,CatalogPage、CatalogQuery、CatalogFacets、ResourceOptions、TemplateCatalogItem、CATALOG_PAGE_SIZE、CATALOG_TTL_MS、catalogQueryKey,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+664,09,B5,static,src/store/resume-template/gallery-catalog.ts,src/modules/template/adapters/source/catalog/gallery.ts,static,galleryCatalogSource,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+665,09,B5,static,src/store/resume-template/images.ts,src/modules/template/adapters/source/index.ts,static,resumeTemplateSource,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+666,09,B5,static,src/store/resume-template/index.ts,src/modules/template/adapters/source/resources/cache.ts,static,MAX_CACHE_BYTES、resourceBytes,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+667,09,B5,static,src/store/resume-template/index.ts,src/modules/template/adapters/source/index.ts,static,resumeTemplateSource,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+668,09,B5,static,src/store/resume-template/index.ts,src/modules/template/adapters/source/types.ts,static type,ExampleRef、ResumeExample、TemplateCatalogItem、TemplateSource、exampleKey、templateKey,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+669,09,B5,static,src/store/resume-template/resource-bytes.ts,src/modules/template/adapters/source/resources/cache.ts,static,resourceBytes,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+670,09,B5,type,src/flows/editor/rich-text/image-upload-node-extension.ts,src/modules/collaboration/adapters/richtext/extensions/image-upload.ts,static type,ImageUploadSchema、ImageUploadNodeOptions、UploadFunction,类型,仅类型引用，编译后无运行时导入
+671,09,B5,type,src/flows/editor/rich-text/simple/simple-editor.tsx,src/modules/collaboration/adapters/richtext/binding/collab-extensions.ts,static type,CollabExtensionConfig、buildEditorExtensions,类型,仅类型引用，编译后无运行时导入
+672,09,B5,type,src/flows/editor/rich-text/simple/simple-editor.tsx,src/modules/collaboration/adapters/richtext/document/mirror-debounce.ts,static type,DebouncedMirror、createDebouncedMirror,类型,仅类型引用，编译后无运行时导入
+673,09,B5,type,src/flows/resume/creation/components/template-picker/template-option/index.tsx,src/modules/template/adapters/source/types.ts,type,ExampleRef、TemplateCatalogItem,类型,仅类型引用，编译后无运行时导入
+674,09,B5,type,src/flows/resume/creation/components/template-picker/view/index.tsx,src/modules/template/adapters/source/types.ts,type,TemplateCatalogItem,类型,仅类型引用，编译后无运行时导入
+675,09,B5,type,src/flows/resume/creation/utils.ts,src/modules/template/adapters/source/types.ts,type,TemplateCatalogItem,类型,仅类型引用，编译后无运行时导入
+676,09,B5,type,src/flows/template/catalog/hooks/use-template-preview.ts,src/modules/template/adapters/source/types.ts,type,TemplatePreview,类型,仅类型引用，编译后无运行时导入
+677,09,B5,type,src/flows/template/catalog/utils.ts,src/modules/template/adapters/source/types.ts,static type,exampleKey、ExampleRef、TemplateCatalogItem、TemplateCardSummary,类型,仅类型引用，编译后无运行时导入
+678,09,B5,type,src/flows/collaboration/hooks/collab/use-resume-form-sync.ts,src/modules/resume/adapters/automerge/document/operations/form-remote-sync.ts,static type,RemoteFieldArrayAdapters、planRemoteFormSync,类型,仅类型引用，编译后无运行时导入
+679,09,B5,type,src/flows/collaboration/hooks/use-form-remote-sync.ts,src/modules/resume/adapters/automerge/document/operations/classify-leaf.ts,type,LeafClass,类型,仅类型引用，编译后无运行时导入
+680,09,B5,type,src/flows/collaboration/hooks/use-form-remote-sync.ts,src/modules/resume/adapters/automerge/document/operations/form-remote-sync.ts,static type,RemoteFieldArrayAdapters、applyRemoteFormSyncPlan、planRemoteFormSync,类型,仅类型引用，编译后无运行时导入
+681,09,B5,type,src/store/collaboration/session/lifecycle/guards.ts,src/modules/collaboration/adapters/session/types.ts,type,CollaborationSessionStore、PreparedGuestSession,类型,仅类型引用，编译后无运行时导入
+682,09,B5,type,src/store/collaboration/session/guest/guest-actions.ts,src/modules/collaboration/adapters/session/types.ts,type,CollaborationSessionSetState、CollaborationSessionStore、PreparedGuestSession,类型,仅类型引用，编译后无运行时导入
+683,09,B5,type,src/store/collaboration/session/guest/guest-lease.ts,src/modules/collaboration/adapters/session/types.ts,type,CollaborationSessionSetState、CollaborationSessionStore、PreparedGuestSession,类型,仅类型引用，编译后无运行时导入
+684,09,B5,type,src/store/collaboration/session/host/host-actions.ts,src/modules/collaboration/adapters/session/types.ts,type,CollaborationSessionSetState、CollaborationSessionStore、StartShareParams,类型,仅类型引用，编译后无运行时导入
+685,09,B5,type,src/store/collaboration/session/host/host-connection.ts,src/modules/collaboration/adapters/session/types.ts,type,CollaborationProtocolVersion、CollaborationSessionSetState、CollaborationSessionStore、JoinShareParams,类型,仅类型引用，编译后无运行时导入
+686,09,B5,type,src/store/collaboration/session/lifecycle/lifecycle.ts,src/modules/collaboration/adapters/session/types.ts,type,CollaborationSessionSetState、CollaborationSessionStore,类型,仅类型引用，编译后无运行时导入
+687,09,B5,type,src/store/collaboration/session/lifecycle/membership.ts,src/modules/collaboration/adapters/session/types.ts,type,CollaborationSessionStore,类型,仅类型引用，编译后无运行时导入
+688,09,B5,type,src/store/collaboration/session/rich-text.ts,src/modules/collaboration/adapters/session/service.ts,type,connectDocumentSession,类型,仅类型引用，编译后无运行时导入
+689,09,B5,type,src/store/collaboration/session/lifecycle/stop-action.ts,src/modules/resume/adapters/automerge/index.ts,type,DocumentManager,类型,仅类型引用，编译后无运行时导入
+690,09,B5,type,src/store/collaboration/session/lifecycle/stop-action.ts,src/modules/collaboration/adapters/session/types.ts,type,CollaborationSessionSetState、CollaborationSessionStore,类型,仅类型引用，编译后无运行时导入
+691,09,B5,type,src/store/collaboration/session/store.ts,src/modules/collaboration/adapters/session/types.ts,type,CollaborationSessionStore,类型,仅类型引用，编译后无运行时导入
+692,09,B5,type,src/store/collaboration/session/types.ts,src/modules/collaboration/adapters/richtext/binding/store.ts,type,useRichTextCollabStore,类型,仅类型引用，编译后无运行时导入
+693,09,B5,type,src/store/collaboration/session/types.ts,src/modules/collaboration/adapters/session/types.ts,type,CollaborationProtocolVersion,类型,仅类型引用，编译后无运行时导入
+694,09,B5,type,src/flows/resume/creation/template/prepare.ts,src/modules/template/adapters/source/types.ts,type,TemplateSource,类型,仅类型引用，编译后无运行时导入
+695,09,B5,type,src/flows/resume/creation/template/types.ts,src/modules/template/adapters/source/types.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+696,09,B5,type,src/pages/resume/editor/components/collaboration/collaboration-ui-sync/index.tsx,src/modules/collaboration/adapters/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+697,09,B5,type,src/pages/resume/editor/components/collaboration/collaboration-ui-sync/online-collaborators/index.tsx,src/modules/collaboration/adapters/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+698,09,B5,type,src/pages/resume/editor/components/collaboration/realtime-cursors/index.tsx,src/modules/collaboration/adapters/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+699,09,B5,type,src/pages/resume/editor/components/forms/basic-resume/index.tsx,src/modules/resume/adapters/automerge/document/operations/form-remote-sync.ts,type,RemoteFieldArrayAdapters,类型,仅类型引用，编译后无运行时导入
+700,09,B5,type,src/pages/resume/editor/components/forms/hooks/use-resume-field-form.ts,src/modules/resume/adapters/automerge/document/operations/form-remote-sync.ts,type,RemoteFieldArrayAdapters,类型,仅类型引用，编译后无运行时导入
+701,09,B5,type,src/pages/resume/editor/components/forms/shared/resume-form-sync/index.tsx,src/modules/resume/adapters/automerge/document/operations/form-remote-sync.ts,type,RemoteFieldArrayAdapters,类型,仅类型引用，编译后无运行时导入
+702,09,B5,type,src/pages/resume/editor/components/template-switch-gallery/index.tsx,src/modules/template/adapters/source/types.ts,static type,TemplateCatalogItem、templateKey,类型,仅类型引用，编译后无运行时导入
+703,09,B5,type,src/pages/resume/editor/hooks/collaboration/use-collaboration-panel-value.ts,src/modules/collaboration/adapters/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+704,09,B5,type,src/pages/resume/editor/hooks/collaboration/use-config-broadcast.ts,src/modules/collaboration/adapters/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+705,09,B5,type,src/pages/resume/editor/hooks/collaboration/use-realtime-collaboration-ui.ts,src/modules/collaboration/adapters/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+706,09,B5,type,src/pages/resume/editor/hooks/collaboration/use-remote-collaboration-action.ts,src/modules/collaboration/adapters/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+707,09,B5,type,src/pages/resume/editor/hooks/collaboration/use-scroll-sync.ts,src/modules/collaboration/adapters/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+708,09,B5,type,src/pages/resume/editor/hooks/collaboration/use-section-toggle-broadcast.ts,src/modules/collaboration/adapters/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+709,09,B5,type,src/pages/resume/editor/hooks/collaboration/use-tab-drawer-broadcast.ts,src/modules/collaboration/adapters/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+710,09,B5,type,src/pages/resume/editor/hooks/document/use-resume-loader/loader.ts,src/modules/collaboration/adapters/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+711,09,B5,type,src/pages/resume/editor/hooks/use-comment-review-mode/review-mode.ts,src/modules/review/adapters/api/client.ts,type,CommentAccessContext,类型,仅类型引用，编译后无运行时导入
+712,09,B5,type,src/pages/resume/editor/template-switch/const.ts,src/modules/template/adapters/source/types.ts,type,TemplateCatalogItem,类型,仅类型引用，编译后无运行时导入
+713,09,B5,type,src/pages/resume/editor/types.ts,src/modules/collaboration/adapters/session/types.ts,type,CollaborationPhase,类型,仅类型引用，编译后无运行时导入
+714,09,B5,type,src/pages/resume/editor/types.ts,src/modules/identity/adapters/supabase/index.ts,type,getCurrentUser,类型,仅类型引用，编译后无运行时导入
+715,09,B5,type,src/pages/template/components/card-preview/index.tsx,src/modules/template/adapters/source/types.ts,static type,ExampleRef、TemplateCardSummary、exampleKey,类型,仅类型引用，编译后无运行时导入
+716,09,B5,type,src/pages/template/components/example-picker/index.tsx,src/modules/template/adapters/source/types.ts,static type,ExampleOption、ExampleRef、TemplateCatalogItem、exampleKey,类型,仅类型引用，编译后无运行时导入
+717,09,B5,type,src/pages/template/components/example-preview/index.tsx,src/modules/template/adapters/source/types.ts,type,ExampleRef、TemplateCardSummary,类型,仅类型引用，编译后无运行时导入
+718,09,B5,type,src/pages/template/components/paper-preview/index.tsx,src/modules/template/adapters/source/types.ts,static type,TemplateCardSummary、exampleKey,类型,仅类型引用，编译后无运行时导入
+719,09,B5,type,src/pages/template/components/preview-dialog/content.tsx,src/modules/template/adapters/source/types.ts,static type,TemplateCatalogItem、TemplateCardSummary、exampleKey,类型,仅类型引用，编译后无运行时导入
+720,09,B5,type,src/pages/template/components/preview-dialog/index.tsx,src/modules/template/adapters/source/types.ts,type,TemplateCardSummary、TemplateCatalogItem,类型,仅类型引用，编译后无运行时导入
+721,09,B5,type,src/pages/template/components/preview-workspace/index.tsx,src/modules/template/adapters/source/types.ts,static type,ExampleRef、TemplateCatalogItem、TemplateCardSummary、exampleKey,类型,仅类型引用，编译后无运行时导入
+722,09,B5,type,src/pages/template/components/template-card/index.tsx,src/modules/template/adapters/source/types.ts,type,TemplateCardSummary,类型,仅类型引用，编译后无运行时导入
+723,09,B5,type,src/pages/template/hooks/use-gallery-navigation.ts,src/modules/template/adapters/source/types.ts,type,TemplateCardSummary,类型,仅类型引用，编译后无运行时导入
+724,09,B5,type,src/pages/template/hooks/use-paper.ts,src/modules/template/adapters/source/types.ts,static type,TemplateCardSummary、exampleKey,类型,仅类型引用，编译后无运行时导入
+725,09,B5,type,src/pages/template/hooks/use-template-creation.ts,src/modules/template/adapters/source/types.ts,static type,ExampleRef、TemplateCatalogItem、exampleKey、templateKey,类型,仅类型引用，编译后无运行时导入
+726,09,B5,type,src/pages/template/hooks/use-template-example.ts,src/modules/template/adapters/source/types.ts,static type,ExampleRef、exampleKey,类型,仅类型引用，编译后无运行时导入
+727,09,B5,type,src/pages/template/hooks/use-template-prefetch.ts,src/modules/template/adapters/source/types.ts,type,ExampleRef、TemplateCatalogItem,类型,仅类型引用，编译后无运行时导入
+728,09,B5,type,src/pages/template/types.ts,src/modules/template/adapters/source/types.ts,type,ExampleRef、TemplateCardSummary、TemplateCatalogItem,类型,仅类型引用，编译后无运行时导入
+729,09,B5,type,src/store/resume-creation/create-store.ts,src/modules/template/adapters/source/types.ts,type,TemplateSource,类型,仅类型引用，编译后无运行时导入
+730,09,B5,type,src/store/resume-template/catalog.ts,src/modules/template/adapters/source/types.ts,static type,CatalogPage、CatalogQuery、CatalogFacets、ResourceOptions、TemplateCatalogItem、CATALOG_PAGE_SIZE、CATALOG_TTL_MS、catalogQueryKey,类型,仅类型引用，编译后无运行时导入
+731,09,B5,type,src/store/resume-template/gallery-catalog.ts,src/modules/template/adapters/source/types.ts,type,TemplateCardSummary,类型,仅类型引用，编译后无运行时导入
+732,09,B5,type,src/store/resume-template/images.ts,src/modules/template/adapters/source/types.ts,type,TemplateSource,类型,仅类型引用，编译后无运行时导入
+733,09,B5,type,src/store/resume-template/index.ts,src/modules/template/adapters/source/types.ts,static type,ExampleRef、ResumeExample、TemplateCatalogItem、TemplateSource、exampleKey、templateKey,类型,仅类型引用，编译后无运行时导入
+734,09,B6,dynamic,src/pages/optimize/components/advanced-tools/benchmark/save.ts,src/modules/resume/adapters/automerge/document/sync.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+735,09,B6,dynamic,src/pages/optimize/components/advanced-tools/benchmark/save.ts,src/modules/resume/adapters/indexeddb/index.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+736,09,B6,dynamic,src/pages/optimize/components/advanced-tools/formatter/save.ts,src/modules/resume/adapters/automerge/document/sync.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+737,09,B6,dynamic,src/pages/optimize/components/advanced-tools/formatter/save.ts,src/modules/resume/adapters/indexeddb/index.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+738,09,B6,dynamic,src/pages/optimize/store/analyze-resume.ts,src/modules/resume/adapters/indexeddb/index.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+739,09,B6,dynamic,src/pages/optimize/store/analyze-resume.ts,src/modules/resume/adapters/supabase/form.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+740,09,B6,dynamic,src/pages/optimize/utils/resume-data.ts,src/modules/resume/adapters/indexeddb/storage/database.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+741,09,B6,dynamic,src/store/jd-variant/generate/task-actions.ts,src/modules/optimization/adapters/indexeddb/variants.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+742,09,B6,dynamic,src/store/jd-variant/generate/task-actions.ts,src/modules/optimization/adapters/indexeddb/variants.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+743,09,B6,dynamic,src/store/jd-variant/generate/task-actions.ts,src/modules/optimization/adapters/variant/index.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+744,09,B6,dynamic,src/store/jd-variant/generate/task-actions.ts,src/modules/optimization/adapters/variant/index.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+745,09,B6,static,src/flows/optimization/components/jd-variant/components/tasks-dialog/use-derived-tasks.ts,src/modules/resume/adapters/indexeddb/index.ts,static,isOfflineResumeId,流程绑定,在任务入口组合模块能力，不反向导入流程
+746,09,B6,static,src/flows/optimization/components/jd-variant/components/tasks-dialog/use-derived-tasks.ts,src/modules/optimization/adapters/variant/index.ts,static,deleteDraftVariant,流程绑定,在任务入口组合模块能力，不反向导入流程
+747,09,B6,static,src/flows/optimization/components/jd-variant/hooks/use-lineage.ts,src/modules/resume/adapters/indexeddb/index.ts,static,isOfflineResumeId,流程绑定,在任务入口组合模块能力，不反向导入流程
+748,09,B6,static,src/flows/optimization/components/jd-variant/hooks/use-lineage.ts,src/modules/optimization/adapters/variant/index.ts,static type,VariantLineage、fetchVariantTree,流程绑定,在任务入口组合模块能力，不反向导入流程
+749,09,B6,static,src/flows/experience/library/file-citation-view/page-preview.tsx,src/modules/experience/adapters/file-view/index.ts,static,isOfficeFileView、renderExperienceFileView、RenderedFilePage,流程绑定,在任务入口组合模块能力，不反向导入流程
+750,09,B6,static,src/flows/experience/original-preview/pdf/use-pdf-preview.ts,src/modules/experience/adapters/file-view/pdf-engine.ts,static,loadPdfEngine,流程绑定,在任务入口组合模块能力，不反向导入流程
+751,09,B6,static,src/flows/experience/original-preview/spreadsheet/spreadsheet-preview.tsx,src/modules/experience/adapters/files/spreadsheet-session.ts,static,createSpreadsheetSession,流程绑定,在任务入口组合模块能力，不反向导入流程
+752,09,B6,static,src/flows/experience/original-preview/viewers.tsx,src/modules/experience/adapters/file-view/pdf-engine.ts,static,loadPdfEngine,流程绑定,在任务入口组合模块能力，不反向导入流程
+753,09,B6,static,src/flows/experience/relations/index.tsx,src/modules/experience/adapters/remote/api.ts,static,getExperienceRelations、setExperienceRelations,流程绑定,在任务入口组合模块能力，不反向导入流程
+754,09,B6,static,src/flows/experience/relations/use-resume-options.ts,src/modules/library/adapters/supabase/library.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+755,09,B6,static,src/flows/assistant/tools/commands/crud/create-resume.ts,src/modules/resume/adapters/supabase/index.ts,static,createNewResume,流程绑定,在任务入口组合模块能力，不反向导入流程
+756,09,B6,static,src/flows/assistant/tools/commands/crud/job-actions.ts,src/modules/resume/adapters/supabase/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+757,09,B6,static,src/flows/assistant/tools/commands/crud/resume-context.ts,src/modules/assistant/adapters/supabase/index.ts,static,updateConversationResumeBinding,流程绑定,在任务入口组合模块能力，不反向导入流程
+758,09,B6,static,src/flows/assistant/tools/commands/crud/version-actions.ts,src/modules/resume/adapters/indexeddb/index.ts,static,isOfflineResumeId,流程绑定,在任务入口组合模块能力，不反向导入流程
+759,09,B6,static,src/flows/assistant/tools/commands/crud/version-actions.ts,src/modules/resume/adapters/supabase/get-by-id.ts,static,getResumeById,流程绑定,在任务入口组合模块能力，不反向导入流程
+760,09,B6,static,src/flows/assistant/tools/commands/crud/version-actions.ts,src/modules/resume/adapters/supabase/index.ts,static,createResumeHistoryVersion、createResumeSnapshotHash、deleteResumeHistoryVersion、getResumeHistoryResume、getResumeHistoryVersionSnapshot、getFrozenVersionForRestore、restoreResumeHistoryVersion,流程绑定,在任务入口组合模块能力，不反向导入流程
+761,09,B6,static,src/flows/assistant/tools/commands/misc.ts,src/modules/resume/adapters/indexeddb/index.ts,static,isOfflineResumeId,流程绑定,在任务入口组合模块能力，不反向导入流程
+762,09,B6,static,src/flows/assistant/tools/commands/misc.ts,src/modules/template/adapters/source/index.ts,static,resumeTemplateSource,流程绑定,在任务入口组合模块能力，不反向导入流程
+763,09,B6,static,src/flows/assistant/tools/commands/misc.ts,src/modules/resume/adapters/supabase/index.ts,static,listResumeHistoryVersionSummaries,流程绑定,在任务入口组合模块能力，不反向导入流程
+764,09,B6,static,src/flows/assistant/tools/commands/misc.ts,src/modules/identity/adapters/supabase/index.ts,static,getUserProfile,流程绑定,在任务入口组合模块能力，不反向导入流程
+765,09,B6,static,src/flows/assistant/tools/commands/tracker.ts,src/modules/resume/adapters/supabase/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+766,09,B6,static,src/flows/optimization/preparation/hooks.ts,src/modules/optimization/adapters/preparation/storage.ts,static,getPreparationRevision、loadPreparation、subscribePreparation,流程绑定,在任务入口组合模块能力，不反向导入流程
+767,09,B6,static,src/pages/assistant/components/assistant-canvas/version-timeline/index.tsx,src/modules/resume/adapters/supabase/get-by-id.ts,static,getResumeById,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+768,09,B6,static,src/pages/assistant/components/conversation-list/index.tsx,src/modules/assistant/adapters/supabase/conversations.ts,static,updateConversation,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+769,09,B6,static,src/pages/assistant/components/conversation-sources/index.tsx,src/modules/experience/adapters/remote/api.ts,static,setExperienceRelations,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+770,09,B6,static,src/pages/assistant/hooks/canvas/canvas-resources.ts,src/modules/tracker/adapters/company/index.ts,static,listAssistantJobOverviews,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+771,09,B6,static,src/pages/assistant/hooks/canvas/canvas-resume.ts,src/modules/library/adapters/indexeddb/library-index.ts,static,getOrderedOfflineResumeIds,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+772,09,B6,static,src/pages/assistant/hooks/canvas/canvas-resume.ts,src/modules/resume/adapters/indexeddb/queries.ts,static,getOfflineResumeById、getOfflineResumeProjection,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+773,09,B6,static,src/pages/assistant/hooks/canvas/canvas-resume.ts,src/modules/resume/adapters/supabase/read-owned-row.ts,static,readOwnedResumeRow,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+774,09,B6,static,src/pages/assistant/hooks/canvas/canvas-resume.ts,src/modules/template/adapters/supabase/template-binding.ts,static,ensureCloudResumeTemplateBinding,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+775,09,B6,static,src/pages/assistant/hooks/composer/use-composer-context.ts,src/modules/resume/adapters/indexeddb/queries.ts,static,getOfflineResumeOptions,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+776,09,B6,static,src/pages/assistant/hooks/composer/use-composer-context.ts,src/modules/tracker/adapters/company/queries.ts,static,listAssistantJobOverviews,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+777,09,B6,static,src/pages/assistant/hooks/composer/use-composer-context.ts,src/modules/identity/adapters/supabase/index.ts,static,getCurrentUser,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+778,09,B6,static,src/pages/assistant/hooks/composer/use-composer-uploads.ts,src/modules/assistant/adapters/supabase/index.ts,static,createConversation,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+779,09,B6,static,src/pages/assistant/hooks/conversation/conversation-reads.ts,src/modules/assistant/adapters/supabase/conversations.ts,static,getConversation、listConversations、ConversationCursor、ConversationPage,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+780,09,B6,static,src/pages/assistant/hooks/conversation/conversation-reads.ts,src/modules/assistant/adapters/supabase/history-cache.ts,static,conversationDetailReads、conversationMessageReads、conversationPageReads、resetConversationReads,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+781,09,B6,static,src/pages/assistant/hooks/conversation/conversation-reads.ts,src/modules/assistant/adapters/supabase/messages.ts,static,getConversationWithMessages、listMessages,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+782,09,B6,static,src/pages/assistant/hooks/conversation/use-conversation-search.ts,src/modules/assistant/adapters/supabase/conversations.ts,static,isConversationSearchUnavailable、searchConversations,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+783,09,B6,static,src/pages/assistant/hooks/use-assistant-navigation.ts,src/modules/assistant/adapters/supabase/conversations.ts,static,deleteConversation,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+784,09,B6,static,src/pages/assistant/hooks/use-assistant-navigation.ts,src/modules/assistant/adapters/supabase/messages.ts,static,getHistoricalMessage、listMessages,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+785,09,B6,static,src/pages/assistant/hooks/use-chat-stream/prepare/load-run-sources.ts,src/modules/experience/adapters/remote/read-metadata.ts,static,readExperienceSourceMetadata,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+786,09,B6,static,src/pages/assistant/hooks/use-chat-stream/prepare/prepare-history.ts,src/modules/assistant/adapters/supabase/index.ts,static,listMessages、truncateMessages,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+787,09,B6,static,src/pages/assistant/hooks/use-chat-stream/prepare/prepare-sources.ts,src/modules/experience/adapters/remote/api.ts,static,getExperienceRelations、setExperienceRelations,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+788,09,B6,static,src/pages/assistant/hooks/use-chat-stream/prepare/use-compaction.ts,src/modules/model/adapters/call.ts,static,QuotaExceededError,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+789,09,B6,static,src/pages/assistant/hooks/use-chat-stream/queue/use-queue-drain.ts,src/modules/assistant/adapters/supabase/index.ts,static,insertMessage、updateMessage,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+790,09,B6,static,src/pages/assistant/hooks/use-chat-stream/response/stream-response.ts,src/modules/model/adapters/call.ts,static,QuotaExceededError,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+791,09,B6,static,src/pages/assistant/hooks/use-chat-stream/response/stream-response.ts,src/modules/assistant/adapters/supabase/index.ts,static,insertMessage、touchConversation、updateConversation,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+792,09,B6,static,src/pages/assistant/hooks/use-chat-stream/send/execute-send.ts,src/modules/assistant/adapters/supabase/index.ts,static,createConversation、deleteConversation、insertMessage,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+793,09,B6,static,src/pages/assistant/runtime/message-persistence.ts,src/modules/assistant/adapters/supabase/index.ts,static,updateMessage,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+794,09,B6,static,src/pages/assistant/tool-retry.ts,src/modules/experience/adapters/remote/read-metadata.ts,static,readExperienceSourceMetadata,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+795,09,B6,static,src/pages/assistant/tool-retry.ts,src/modules/assistant/adapters/supabase/messages.ts,static,listMessages,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+796,09,B6,static,src/pages/experience/components/source-detail/copy-source-button/index.tsx,src/modules/experience/adapters/remote/api.ts,static,readExperienceSourceText,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+797,09,B6,static,src/pages/optimize/components/advanced-tools/benchmark/experience.ts,src/modules/import/adapters/text.ts,static,resumeHtmlToText,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+798,09,B6,static,src/pages/optimize/components/advanced-tools/benchmark/save.ts,src/modules/resume/adapters/automerge/document/set-leaf.ts,static,setLeaf,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+799,09,B6,static,src/pages/optimize/components/advanced-tools/benchmark/save.ts,src/modules/import/adapters/text.ts,static,resumeHtmlToText,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+800,09,B6,static,src/pages/optimize/components/advanced-tools/formatter/save.ts,src/modules/optimization/adapters/ats.ts,static,updateAtsConfig,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+801,09,B6,static,src/pages/optimize/components/advanced-tools/formatter/sentences.ts,src/modules/import/adapters/text.ts,static,resumeHtmlToText,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+802,09,B6,static,src/pages/optimize/components/advanced-tools/formatter/utils.ts,src/modules/resume/adapters/automerge/document/set-leaf.ts,static,setLeaf,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+803,09,B6,static,src/pages/optimize/components/advanced-tools/analysis-rules/resume.ts,src/modules/import/adapters/text.ts,static,resumeHtmlToText,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+804,09,B6,static,src/pages/optimize/components/analysis/source-document/utils.ts,src/modules/import/adapters/text.ts,static,resumeHtmlToText,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+805,09,B6,static,src/pages/optimize/store/analyze-resume.ts,src/modules/optimization/adapters/ats.ts,static type,createAtsConfig、AtsResumeLabel,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+806,09,B6,static,src/pages/optimize/store/analyze-resume.ts,src/modules/optimization/adapters/ats-payload.ts,static,buildAtsCreatePayload,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+807,09,B6,static,src/pages/optimize/store/picker-queries.ts,src/modules/resume/adapters/indexeddb/storage/database.ts,static,getDB、ResumeDB,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+808,09,B6,static,src/pages/optimize/store/picker-queries.ts,src/modules/library/adapters/indexeddb/library-index.ts,static,getOrderedOfflineResumeIds,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+809,09,B6,static,src/pages/optimize/store/picker-queries.ts,src/modules/resume/adapters/indexeddb/queries.ts,static,readOfflineOption,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+810,09,B6,static,src/pages/optimize/store/picker-queries.ts,src/modules/resume/adapters/supabase/read-owned-row.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+811,09,B6,static,src/pages/optimize/store/reports.ts,src/modules/optimization/adapters/ats.ts,static type,AtsResumeLabel、getAtsReport、readLatestAtsSelection、updateFixChecklist,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+812,09,B6,static,src/pages/optimize/utils/resume-data.ts,src/modules/resume/adapters/supabase/read-owned-row.ts,static,readOwnedResumeRow,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+813,09,B6,static,src/pages/optimize/utils/resume-data.ts,src/modules/identity/adapters/supabase/profile.ts,static,getCurrentUser,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+814,09,B6,static,src/store/ai-quota.ts,src/modules/model/adapters/quota.ts,static type,AiQuota、getAiQuota,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+815,09,B6,static,src/store/experience-sources/metadata.ts,src/modules/experience/adapters/remote/read-metadata.ts,static,readExperienceSourceMetadata,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+816,09,B6,static,src/store/experience-sources/mutations.ts,src/modules/experience/adapters/remote/api.ts,static,api,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+817,09,B6,static,src/store/experience-sources/reads.ts,src/modules/experience/adapters/remote/api.ts,static,api,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+818,09,B6,static,src/store/experience-sources/reads.ts,src/modules/experience/adapters/remote/list-page.ts,static,listArchivePage,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+819,09,B6,static,src/store/jd-variant/generate/run-generation.ts,src/modules/resume/adapters/indexeddb/index.ts,static,getOfflineResumeById、isOfflineResumeId,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+820,09,B6,static,src/store/jd-variant/generate/run-generation.ts,src/modules/optimization/adapters/preparation/storage.ts,static,completeDerivedPreparation、loadPreparation、reserveDerivedPreparationId、updatePreparation,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+821,09,B6,static,src/store/jd-variant/generate/run-generation.ts,src/modules/resume/adapters/supabase/index.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+822,09,B6,type,src/flows/optimization/components/jd-variant/components/lineage-tree.tsx,src/modules/optimization/adapters/variant/index.ts,type,VariantTreeNode,类型,仅类型引用，编译后无运行时导入
+823,09,B6,type,src/flows/optimization/components/jd-variant/hooks/use-lineage.ts,src/modules/optimization/adapters/variant/index.ts,static type,VariantLineage、fetchVariantTree,类型,仅类型引用，编译后无运行时导入
+824,09,B6,type,src/flows/optimization/components/jd-variant/types.ts,src/modules/optimization/adapters/variant/index.ts,type,VariantLineage、VariantTreeNode,类型,仅类型引用，编译后无运行时导入
+825,09,B6,type,src/flows/model/components/quota/quota-card.tsx,src/modules/model/adapters/quota.ts,type,AiQuota,类型,仅类型引用，编译后无运行时导入
+826,09,B6,type,src/flows/model/components/quota/quota-scale.tsx,src/modules/model/adapters/quota.ts,type,AiQuota,类型,仅类型引用，编译后无运行时导入
+827,09,B6,type,src/flows/experience/original-preview/spreadsheet/spreadsheet-preview.tsx,src/modules/experience/adapters/files/spreadsheet-types.ts,type,SpreadsheetPage,类型,仅类型引用，编译后无运行时导入
+828,09,B6,type,src/pages/assistant/hooks/use-assistant-bootstrap.ts,src/modules/assistant/adapters/supabase/messages.ts,type,ListMessagesResult,类型,仅类型引用，编译后无运行时导入
+829,09,B6,type,src/pages/optimize/store/analyze-resume.ts,src/modules/optimization/adapters/ats.ts,static type,createAtsConfig、AtsResumeLabel,类型,仅类型引用，编译后无运行时导入
+830,09,B6,type,src/pages/optimize/store/picker-queries.ts,src/modules/optimization/adapters/ats.ts,,,原直接依赖已移除,查询或类型已改由独立入口承担
+831,09,B6,type,src/pages/optimize/store/reports.ts,src/modules/optimization/adapters/ats.ts,static type,AtsResumeLabel、getAtsReport、readLatestAtsSelection、updateFixChecklist,类型,仅类型引用，编译后无运行时导入
+832,09,B6,type,src/pages/optimize/store/resume-options.ts,src/modules/optimization/adapters/ats.ts,type,AtsResumeLabel,类型,仅类型引用，编译后无运行时导入
+833,09,B6,type,src/store/ai-quota.ts,src/modules/model/adapters/quota.ts,static type,AiQuota、getAiQuota,类型,仅类型引用，编译后无运行时导入
+834,09,B6,type,src/store/assistant/slices/history-slice.ts,src/modules/assistant/adapters/supabase/conversations.ts,type,ConversationCursor,类型,仅类型引用，编译后无运行时导入
+835,09,B6,type,src/store/assistant/state.ts,src/modules/assistant/adapters/supabase/index.ts,type,MessageCursor,类型,仅类型引用，编译后无运行时导入
+836,09,B6,type,src/store/experience-sources/types.ts,src/modules/experience/adapters/remote/api.ts,type,api,类型,仅类型引用，编译后无运行时导入
+837,09,B7,dynamic,src/app/layout/workspace/account/account-menu.tsx,src/modules/identity/adapters/supabase/auth.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+838,09,B7,dynamic,src/routes/resume/template.ts,src/modules/template/adapters/source/index.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+839,09,B7,dynamic,src/routes/resume/template.ts,src/modules/template/adapters/source/resources/resource-schema.ts,dynamic,import(),延迟绑定,需要时加载，入口不提前执行
+840,09,B7,static,src/pages/login/components/login-form/index.tsx,src/modules/identity/adapters/supabase/index.ts,static,SignInWithEmailAndPassword,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+841,09,B7,static,src/pages/profile/components/profile-avatar/index.tsx,src/modules/identity/adapters/supabase/index.ts,static,changeAvatar,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+842,09,B7,static,src/pages/profile/hooks/use-profile-field.ts,src/modules/identity/adapters/supabase/index.ts,static,updateProfile,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+843,09,B7,static,src/pages/sign-up/components/sign-up-form/index.tsx,src/modules/identity/adapters/supabase/index.ts,static,SignUpWithEmail,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+844,09,B7,static,src/routes/resume/editor/load.ts,src/modules/resume/adapters/automerge/document/load-manager.ts,static,loadDocumentManager,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+845,09,B7,static,src/routes/share/view.ts,src/modules/share/adapters/share-request.ts,static,requestSharedResume,界面装配,由页面绑定命名操作或资源，禁止直接导入 Supabase 客户端
+846,09,B7,static,src/store/user.ts,src/modules/library/adapters/recent.ts,static,clearRecentCards、readRecentCards,状态动作,状态通过命名操作调用，不直接访问表或 RPC
+847,09,B7,type,src/store/user.ts,src/modules/identity/adapters/supabase/index.ts,type,getCurrentUser,类型,仅类型引用，编译后无运行时导入
+848,10,B1,dynamic,src/pages/tracker/lib/resume-resources.ts,src/modules/resume/domain/fields.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+849,10,B2,static,src/pages/history/components/shared/history-resume-preview/index.tsx,src/modules/template/domain/binding.ts,static,resolveTemplateReference,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+850,10,B2,static,src/pages/history/store/options.ts,src/modules/template/domain/list-binding.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+851,10,B3,static,src/flows/share/publication/source.ts,src/modules/review/domain/anchors/document.ts,static,buildCommentAnchorDocument,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+852,10,B3,static,src/flows/share/publication/source.ts,src/modules/template/domain/share.ts,static,serializeTemplateForShare,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+853,10,B3,type,src/modules/template/ui/fields/commentable-rich-text/index.tsx,src/modules/template/domain/declarative/types.ts,type,RichTextStyleElement,类型,仅类型引用，编译后无运行时导入
+854,10,B3,type,src/pages/share/view/types.ts,src/modules/template/domain/definition-schema.ts,type,TemplateDefinition,类型,仅类型引用，编译后无运行时导入
+855,10,B4,static,src/pages/index/hooks/dashboard-insights/extras.ts,src/modules/tracker/domain/process/status.ts,static,APPLICATION_STATUS_ORDER,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+856,10,B4,static,src/pages/index/hooks/dashboard-insights/jobs.ts,src/modules/tracker/domain/process/follow-up.ts,static,TRACKER_FOLLOW_UP_STALE_DAYS,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+857,10,B4,static,src/pages/index/hooks/dashboard-insights/queries.ts,src/modules/optimization/domain/ats/result/values.ts,static,PERSISTED_VALUE_TYPES、SUGGESTION_KINDS,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+858,10,B4,static,src/pages/index/recent-cards.ts,src/modules/resume/domain/identity.ts,static,isCloudResumeId,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+859,10,B4,static,src/pages/resume/components/edit-resume-dialog/index.tsx,src/modules/resume/domain/identity.ts,static,isOfflineResumeId,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+860,10,B4,static,src/store/resume-library/actions/delete-resumes.ts,src/modules/resume/domain/identity.ts,static,isOfflineResumeId,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+861,10,B4,static,src/store/resume-library/listing/resume-list.ts,src/modules/template/domain/list-binding.ts,static,readResumeListTemplateBinding,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+862,10,B4,static,src/store/resume-library/actions/resume-sync.ts,src/modules/template/domain/list-binding.ts,static,readResumeListTemplateBinding,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+863,10,B4,type,src/pages/index/components/import-draft/index.tsx,src/modules/optimization/domain/preparation/types.ts,type,ImportDraft,类型,仅类型引用，编译后无运行时导入
+864,10,B4,type,src/pages/index/hooks/dashboard-insights/jobs.ts,src/modules/tracker/contracts/jobs.ts,type,ApplicationStatus,类型,仅类型引用，编译后无运行时导入
+865,10,B4,type,src/pages/index/hooks/dashboard-insights/types.ts,src/modules/tracker/contracts/jobs.ts,type,ApplicationStatus,类型,仅类型引用，编译后无运行时导入
+866,10,B5,static,src/modules/template/ui/runtime/template-projection.ts,src/modules/review/domain/anchors/document.ts,static,buildCommentAnchorDocument,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+867,10,B5,static,src/flows/resume/creation/components/import-preview/index.tsx,src/modules/import/domain/mapping/index.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+868,10,B5,static,src/flows/resume/creation/components/import-preview/result.tsx,src/modules/optimization/domain/preparation/const.ts,static,SECTION_LABELS,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+869,10,B5,static,src/flows/resume/creation/components/import-source/index.tsx,src/modules/import/domain/const.ts,static,MAX_RESUME_TEXT_LENGTH、RESUME_FILE_ACCEPT,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+870,10,B5,static,src/flows/resume/creation/components/profile-step/index.tsx,src/modules/optimization/domain/preparation/const.ts,static,PROFILE_GUIDES,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+871,10,B5,static,src/flows/resume/creation/components/review/view/index.tsx,src/modules/optimization/domain/preparation/const.ts,static,SECTION_LABELS,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+872,10,B5,static,src/flows/resume/creation/hooks/use-creation-flow/profile.ts,src/modules/import/domain/parse/index.ts,static,createBlankResume,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+873,10,B5,static,src/flows/resume/creation/utils.ts,src/modules/import/domain/mapping/index.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+874,10,B5,static,src/flows/template/preview/prepare-snapshot.ts,src/modules/resume/domain/snapshot.ts,static,mapSourceToPersistedSnapshot,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+875,10,B5,static,src/flows/template/preview/preview-source.ts,src/modules/resume/domain/identity.ts,static,isCloudResumeId、isOfflineResumeId、ResumeNotFoundError,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+876,10,B5,static,src/flows/resume/creation/profile-example.ts,src/modules/import/domain/parse/index.ts,static,createBlankResume,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+877,10,B5,static,src/flows/resume/creation/profile-example.ts,src/modules/optimization/domain/preparation/const.ts,static,PROFILE_GUIDES,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+878,10,B5,static,src/flows/resume/creation/template/prepare.ts,src/modules/resume/domain/identity.ts,static,isCloudResumeId,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+879,10,B5,static,src/flows/resume/creation/template/prepare.ts,src/modules/template/domain/binding.ts,static,toTemplateBinding,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+880,10,B5,static,src/flows/resume/creation/template/prepare.ts,src/modules/template/domain/definition-schema.ts,static,TemplateResolutionError,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+881,10,B5,static,src/pages/resume/editor/components/check-panel/issue-heading.tsx,src/modules/optimization/domain/preparation/const.ts,static,SECTION_LABELS,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+882,10,B5,static,src/pages/resume/editor/components/export/components/dialog-content/index.tsx,src/modules/optimization/domain/checks/rules/index.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+883,10,B5,static,src/pages/resume/editor/components/export/components/dialog-content/summary.tsx,src/modules/optimization/domain/preparation/const.ts,static,SECTION_LABELS,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+884,10,B5,static,src/pages/resume/editor/components/preparation/components/dialog-content/index.tsx,src/modules/optimization/domain/preparation/const.ts,static,PROFILE_GUIDES、SECTION_LABELS,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+885,10,B5,static,src/pages/resume/editor/components/template-switch-gallery/index.tsx,src/modules/template/domain/binding.ts,static,toTemplateBinding,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+886,10,B5,static,src/pages/resume/editor/hooks/checks/use-resume-checks.ts,src/modules/optimization/domain/checks/rules/index.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+887,10,B5,static,src/pages/resume/editor/hooks/document/use-editor-snapshot.ts,src/modules/resume/domain/snapshot.ts,static,getFormPayload,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+888,10,B5,static,src/pages/resume/editor/hooks/document/use-resume-loader/loader.ts,src/modules/resume/domain/identity.ts,static,isResumeNotFoundError,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+889,10,B5,static,src/pages/resume/editor/hooks/paper/use-paper-editing.ts,src/modules/resume/domain/snapshot.ts,static,getFormPayload,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+890,10,B5,static,src/pages/resume/editor/hooks/use-comment-review-mode/document-sync.ts,src/modules/review/domain/anchors/document.ts,static,buildCommentAnchorDocument,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+891,10,B5,static,src/pages/template/hooks/use-template-creation.ts,src/modules/resume/domain/identity.ts,static,isOfflineResumeId,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+892,10,B5,type,src/flows/resume/creation/components/profile-step/index.tsx,src/modules/optimization/domain/preparation/types.ts,type,ResumeProfile,类型,仅类型引用，编译后无运行时导入
+893,10,B5,type,src/flows/resume/creation/store.ts,src/modules/optimization/domain/preparation/types.ts,type,ImportDraft,类型,仅类型引用，编译后无运行时导入
+894,10,B5,type,src/flows/resume/creation/utils.ts,src/modules/optimization/domain/preparation/types.ts,type,CreationTemplateSelection、ImportDraft,类型,仅类型引用，编译后无运行时导入
+895,10,B5,type,src/flows/collaboration/hooks/collab/use-resume-form-sync.ts,src/modules/resume/domain/fields.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+896,10,B5,type,src/flows/resume/creation/profile-example.ts,src/modules/optimization/domain/preparation/types.ts,type,ResumeProfile,类型,仅类型引用，编译后无运行时导入
+897,10,B5,type,src/flows/resume/creation/template/types.ts,src/modules/template/domain/definition-schema.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+898,10,B5,type,src/pages/resume/editor/components/check-highlight/outline/index.tsx,src/modules/optimization/domain/checks/types.ts,type,CheckSeverity,类型,仅类型引用，编译后无运行时导入
+899,10,B5,type,src/pages/resume/editor/components/check-panel/index.tsx,src/modules/optimization/domain/checks/types.ts,type,CheckSeverity,类型,仅类型引用，编译后无运行时导入
+900,10,B5,type,src/pages/resume/editor/components/check-panel/issue-details.tsx,src/modules/optimization/domain/checks/types.ts,type,ResumeCheckIssue,类型,仅类型引用，编译后无运行时导入
+901,10,B5,type,src/pages/resume/editor/components/check-panel/issue-heading.tsx,src/modules/optimization/domain/checks/types.ts,type,ResumeCheckIssue,类型,仅类型引用，编译后无运行时导入
+902,10,B5,type,src/pages/resume/editor/components/export/components/dialog-content/index.tsx,src/modules/optimization/domain/preparation/types.ts,type,PreparationRecord,类型,仅类型引用，编译后无运行时导入
+903,10,B5,type,src/pages/resume/editor/components/export/components/dialog-content/summary.tsx,src/modules/optimization/domain/checks/types.ts,type,CheckTarget、ResumeCheckIssue,类型,仅类型引用，编译后无运行时导入
+904,10,B5,type,src/pages/resume/editor/components/export/utils.ts,src/modules/optimization/domain/checks/types.ts,type,ResumeCheckIssue,类型,仅类型引用，编译后无运行时导入
+905,10,B5,type,src/pages/resume/editor/components/forms/hooks/use-resume-field-form.ts,src/modules/resume/domain/fields.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+906,10,B5,type,src/pages/resume/editor/components/forms/shared/resume-form-sync/index.tsx,src/modules/resume/domain/fields.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+907,10,B5,type,src/pages/resume/editor/components/preparation/components/dialog-content/index.tsx,src/modules/optimization/domain/preparation/types.ts,type,ResumeProfile,类型,仅类型引用，编译后无运行时导入
+908,10,B5,type,src/pages/resume/editor/components/preparation/index.tsx,src/modules/optimization/domain/preparation/types.ts,type,ResumeProfile,类型,仅类型引用，编译后无运行时导入
+909,10,B5,type,src/pages/resume/editor/components/preview/index.tsx,src/modules/template/domain/definition-schema.ts,type,TemplateDefinition,类型,仅类型引用，编译后无运行时导入
+910,10,B5,type,src/pages/resume/editor/hooks/checks/use-resume-checks.ts,src/modules/optimization/domain/checks/types.ts,type,ResumeCheckResult,类型,仅类型引用，编译后无运行时导入
+911,10,B5,type,src/pages/resume/editor/hooks/checks/use-resume-checks.ts,src/modules/optimization/domain/preparation/types.ts,type,PreparationRecord,类型,仅类型引用，编译后无运行时导入
+912,10,B5,type,src/pages/resume/editor/hooks/use-comment-review-mode/review-mode.ts,src/modules/template/domain/definition-schema.ts,type,TemplateDefinition,类型,仅类型引用，编译后无运行时导入
+913,10,B5,type,src/pages/resume/editor/preparation-store.ts,src/modules/optimization/domain/checks/types.ts,type,CheckTarget,类型,仅类型引用，编译后无运行时导入
+914,10,B5,type,src/pages/resume/editor/store/checks.ts,src/modules/optimization/domain/checks/types.ts,type,CheckSeverity、ResumeCheckIssue,类型,仅类型引用，编译后无运行时导入
+915,10,B5,type,src/pages/resume/editor/store/checks.ts,src/modules/optimization/domain/preparation/types.ts,type,PreparationRecord,类型,仅类型引用，编译后无运行时导入
+916,10,B5,type,src/pages/resume/editor/utils/check-actions.ts,src/modules/optimization/domain/checks/types.ts,type,CheckPatch、ResumeCheckIssue,类型,仅类型引用，编译后无运行时导入
+917,10,B5,type,src/pages/resume/editor/utils/check-focus.ts,src/modules/optimization/domain/checks/types.ts,type,CheckTarget,类型,仅类型引用，编译后无运行时导入
+918,10,B5,type,src/pages/resume/editor/utils/check-geometry.ts,src/modules/optimization/domain/checks/types.ts,type,CheckTarget,类型,仅类型引用，编译后无运行时导入
+919,10,B5,type,src/pages/resume/editor/utils/check-presentation.ts,src/modules/optimization/domain/checks/types.ts,type,ResumeCheckIssue,类型,仅类型引用，编译后无运行时导入
+920,10,B6,static,src/flows/assistant/tools/commands/crud/version-actions.ts,src/modules/resume/domain/history/build-snapshot.ts,static,buildResumeSnapshot、normalizeTags,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+921,10,B6,static,src/flows/assistant/tools/commands/tracker.ts,src/modules/tracker/domain/process/status.ts,static,STATUS_LABELS,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+922,10,B6,static,src/pages/assistant/components/assistant-canvas/resume-preview/annotation-controls/fields.ts,src/modules/optimization/domain/ats/constants.ts,static,ATS_FIELD_LABELS、ATS_SECTION_LABELS,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+923,10,B6,static,src/pages/assistant/components/assistant-canvas/resume-preview/loaded-preview.tsx,src/modules/review/domain/anchors/document.ts,static,buildCommentAnchorDocument,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+924,10,B6,static,src/pages/assistant/components/assistant-canvas/resume-preview/selection.ts,src/modules/review/domain/anchors/graphemes.ts,static,graphemeSlice,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+925,10,B6,static,src/pages/assistant/components/assistant-canvas/version-timeline/index.tsx,src/modules/resume/domain/identity.ts,static,isOfflineResumeId,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+926,10,B6,static,src/pages/assistant/hooks/canvas/canvas-resume.ts,src/modules/resume/domain/identity.ts,static,isCloudResumeId、isOfflineResumeId、ResumeNotFoundError,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+927,10,B6,static,src/pages/assistant/hooks/canvas/canvas-resume.ts,src/modules/resume/domain/history/build-snapshot.ts,static,buildResumeSnapshot,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+928,10,B6,static,src/pages/assistant/hooks/canvas/use-canvas-preview.ts,src/modules/resume/domain/identity.ts,static,isResumeNotFoundError,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+929,10,B6,static,src/pages/optimize/components/advanced-tools/job-description/comparison/keywords.ts,src/modules/resume/domain/history/snapshot.ts,static,stableSerialize,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+930,10,B6,static,src/pages/optimize/store/picker-queries.ts,src/modules/resume/domain/identity.ts,static,ResumeNotFoundError,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+931,10,B6,static,src/pages/optimize/utils/resume-data.ts,src/modules/resume/domain/identity.ts,static,isCloudResumeId、ResumeNotFoundError,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+932,10,B6,static,src/pages/optimize/utils/resume-data.ts,src/modules/resume/domain/fields.ts,,,原直接依赖已移除,以当前导入图与拆分清单核对
+933,10,B6,static,src/store/jd-variant/generate/task-actions.ts,src/modules/resume/domain/identity.ts,static,isOfflineResumeId,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+934,10,B6,type,src/flows/assistant/tools/commands/tracker.ts,src/modules/tracker/contracts/jobs.ts,type,ApplicationStatus,类型,仅类型引用，编译后无运行时导入
+935,10,B7,static,src/routes/resume/editor/load.ts,src/modules/resume/domain/identity.ts,static,isCloudResumeId,纯入口,仅调用命名规则或投影，传递依赖受内核门禁限制
+936,11,B7,dynamic,src/routes/assistant/prepare.ts,src/pages/assistant/hooks/conversation/conversation-reads.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+937,11,B7,dynamic,src/routes/assistant/prepare.ts,src/pages/assistant/index.tsx,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+938,11,B7,dynamic,src/routes/assistant/prepare.ts,src/store/user.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+939,11,B7,dynamic,src/routes/updates/changelog.ts,src/pages/changelog/components/changelog-page/index.tsx,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+940,11,B7,dynamic,src/routes/resume/editor/load.ts,src/pages/resume/editor/components/editor-workspace/index.tsx,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+941,11,B7,dynamic,src/routes/resume/editor/load.ts,src/pages/resume/editor/index.tsx,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+942,11,B7,dynamic,src/routes/resume/editor/toolbar.tsx,src/pages/resume/editor/components/toolbar/index.tsx,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+943,11,B7,dynamic,src/routes/experience/prepare.ts,src/pages/experience/components/archive-page/index.tsx,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+944,11,B7,dynamic,src/routes/experience/prepare.ts,src/pages/experience/startup.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+945,11,B7,dynamic,src/routes/workspace/first-resume.ts,src/pages/index/store.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+946,11,B7,dynamic,src/routes/workspace/first-resume.ts,src/store/resume-library/state.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+947,11,B7,dynamic,src/routes/workspace/first-resume.ts,src/store/user.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+948,11,B7,dynamic,src/routes/resume/history.ts,src/pages/history/components/workspace/index.tsx,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+949,11,B7,dynamic,src/routes/resume/history.ts,src/pages/history/index.tsx,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+950,11,B7,dynamic,src/routes/resume/history.ts,src/pages/history/store/index.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+951,11,B7,dynamic,src/routes/resume/history.ts,src/pages/history/store/options.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+952,11,B7,dynamic,src/routes/resume/history.ts,src/store/resume/current.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+953,11,B7,dynamic,src/routes/resume/history.ts,src/store/user.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+954,11,B7,dynamic,src/routes/resume/history.ts,src/store/user.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+955,11,B7,dynamic,src/routes/resume/history.ts,src/store/user.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+956,11,B7,dynamic,src/routes/workspace/home.ts,src/pages/index/components/workspace-page/index.tsx,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+957,11,B7,dynamic,src/routes/workspace/home.ts,src/pages/index/store.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+958,11,B7,dynamic,src/routes/workspace/home.ts,src/pages/index/store.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+959,11,B7,dynamic,src/routes/resume/library.ts,src/pages/resume/components/library-page/index.tsx,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+960,11,B7,dynamic,src/routes/resume/library.ts,src/pages/resume/store/cards.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+961,11,B7,dynamic,src/routes/resume/library.ts,src/pages/resume/store/visit.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+962,11,B7,dynamic,src/routes/optimization/prepare.ts,src/pages/optimize/index.tsx,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+963,11,B7,dynamic,src/routes/optimization/prepare.ts,src/pages/optimize/store.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+964,11,B7,dynamic,src/routes/optimization/prepare.ts,src/store/user.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+965,11,B7,dynamic,src/routes/optimization/prepare.ts,src/store/user.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+966,11,B7,dynamic,src/routes/share/manage.ts,src/pages/share/index.tsx,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+967,11,B7,dynamic,src/routes/share/manage.ts,src/pages/share/store/management-visit.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+968,11,B7,dynamic,src/routes/share/manage.ts,src/store/user.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+969,11,B7,dynamic,src/routes/resume/template.ts,src/components/ui/drawer.tsx,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+970,11,B7,dynamic,src/routes/resume/template.ts,src/flows/template/catalog/utils.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+971,11,B7,dynamic,src/routes/resume/template.ts,src/pages/template/components/preview-dialog/content.tsx,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+972,11,B7,dynamic,src/routes/resume/template.ts,src/pages/template/index.tsx,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+973,11,B7,dynamic,src/routes/resume/template.ts,src/pages/template/store.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+974,11,B7,dynamic,src/routes/resume/template.ts,src/store/resume-template/gallery-catalog.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+975,11,B7,dynamic,src/routes/tracker/prepare.ts,src/pages/tracker/index.tsx,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+976,11,B7,dynamic,src/routes/tracker/prepare.ts,src/pages/tracker/lib/preload-view.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+977,11,B7,dynamic,src/routes/tracker/prepare.ts,src/store/tracker/index.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+978,11,B7,dynamic,src/routes/tracker/prepare.ts,src/store/user.ts,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+979,11,B7,dynamic,src/routes/visit.ts,src/pages/login/index.tsx,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+980,11,B7,dynamic,src/routes/visit.ts,src/pages/resume/editor/index.tsx,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+981,11,B7,dynamic,src/routes/visit.ts,src/pages/share/view/[token].tsx,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+982,11,B7,dynamic,src/routes/visit.ts,src/pages/sign-up/index.tsx,dynamic,import(),动态入口,保留 import()，不在路由顶层同步执行
+983,13,B3,type,src/modules/review/adapters/api/client/protocol/normalize-scopes.ts,src/modules/review/ui/store/types.ts,,,原直接依赖已移除,客户端与状态协议分离
+984,13,B3,type,src/modules/review/adapters/api/client/types.ts,src/modules/review/ui/store/types.ts,,,原直接依赖已移除,客户端与状态协议分离

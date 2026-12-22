@@ -1,5 +1,5 @@
 import type { ViewState } from './types'
-import type { ShareViewResult } from '@/lib/supabase/resume/share.types'
+import type { ShareViewResult } from '@/modules/share/contracts/share.types'
 import { CURRENT_REFRESH_MS, HISTORY_REFRESH_MS, MAX_RETRY_MS } from './const'
 import { readShareCommentAccess } from './hooks/use-share-comment-access'
 

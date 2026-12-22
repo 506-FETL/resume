@@ -4,7 +4,7 @@ import {
   type Locator,
   type Page,
 } from '../../support/playwright/test'
-import { buildResumeSnapshot } from '@/lib/supabase/resume/history/build-snapshot'
+import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 import { definition } from '../../support/playwright/template'
 import { setupNetwork } from '../../support/playwright/network'
 import { signIn } from '../../support/playwright/auth'
@@ -27,7 +27,7 @@ async function hold(page: Page, pattern: string) {
 async function openShell(page: Page, path: string) {
   const release = await hold(
     page,
-    '**/src/components/layout/workspace/dashboard-shell.tsx*',
+    '**/src/app/layout/workspace/dashboard-shell.tsx*',
   )
 
   await page.goto(path, { waitUntil: 'commit' })

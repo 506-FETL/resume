@@ -1,14 +1,15 @@
 import type { StoreApi } from 'zustand'
 import type { ResumeState } from '../form'
 import cloneDeep from 'lodash/cloneDeep'
-import { notifyWorkingDocumentPersisted } from '@/store/resume/working-document-sync.ts'
+import { notifyWorkingDocumentPersisted } from '@/modules/resume/application/working-document-sync'
+import { createResumeSaveQueue } from '@/modules/resume/application/save-queue'
 import {
   isOfflineResumeId,
   updateOfflineResume,
-} from '@/lib/offline-resume-manager'
-import { hasCompleteResumeEntryIds } from '@/lib/schema/resume/entry-id'
+} from '@/modules/resume/adapters/indexeddb'
+import { hasCompleteResumeEntryIds } from '@/modules/resume/contracts/schema/entry-id'
 import { getTimestamp } from '@/utils/date'
-import { mapSourceToPersistedSnapshot } from '../helpers'
+import { mapSourceToPersistedSnapshot } from '@/modules/resume/domain/snapshot'
 import {
   buildResumeConfigPayload,
   clearSyncTimers,
@@ -42,9 +43,7 @@ export function createSyncSlice(
   set: StoreApi<ResumeState>['setState'],
   get: StoreApi<ResumeState>['getState'],
 ): SyncSlice {
-  // 同一简历的旧、新快照串行落盘；不同简历不互相阻塞。
-  const operations = new Map<string, Promise<void>>()
-  const failedRequests = new Map<string, () => Promise<void>>()
+  const queue = createResumeSaveQueue()
 
   const capturePersistRequest = (): (() => Promise<void>) | null => {
     const state = get()
@@ -77,89 +76,54 @@ export function createSyncSlice(
       current.currentResumeId === resumeId &&
       current.documentSessionId === session
 
-    let operation: Promise<void> | null = null
+    return queue.capture(resumeId, async () => {
+      set((current) => (isCurrent(current) ? { isSyncing: true } : {}))
 
-    const persist = () => {
-      if (operation) return operation
+      try {
+        if (offline) {
+          await updateOfflineResume(resumeId, snapshot!)
+        } else {
+          await manager!.saveToSupabase(handle!, { config: payload! }, doc)
 
-      const previous = operations.get(resumeId) ?? Promise.resolve()
+          await notifyWorkingDocumentPersisted(
+            resumeId,
+            mapSourceToPersistedSnapshot(payload!),
+          )
+        }
 
-      operation = previous
-        .catch(() => undefined)
-        .then(async () => {
-          set((current) => (isCurrent(current) ? { isSyncing: true } : {}))
+        set((current) => {
+          if (!isCurrent(current)) return {}
 
-          try {
-            if (offline) {
-              await updateOfflineResume(resumeId, snapshot!)
-            } else {
-              await manager!.saveToSupabase(handle!, { config: payload! }, doc)
+          const stable = current.documentChangeRevision === revision
 
-              await notifyWorkingDocumentPersisted(
-                resumeId,
-                mapSourceToPersistedSnapshot(payload!),
-              )
-            }
-
-            set((current) => {
-              if (!isCurrent(current)) return {}
-
-              const stable = current.documentChangeRevision === revision
-
-              return {
-                isSyncing: false,
-                pendingChanges: !stable,
-                syncError: null,
-                lastSyncTime: getTimestamp(),
-                ...(stable
-                  ? {
-                      appearanceDirty: false,
-                      entryIdMigrationReady:
-                        !offline && hasCompleteResumeEntryIds(doc!),
-                    }
-                  : {}),
-              }
-            })
-          } catch (error) {
-            set((current) =>
-              isCurrent(current)
-                ? {
-                    isSyncing: false,
-                    pendingChanges: true,
-                    syncError:
-                      error instanceof Error ? error.message : '同步失败',
-                  }
-                : {},
-            )
-
-            throw error
+          return {
+            isSyncing: false,
+            pendingChanges: !stable,
+            syncError: null,
+            lastSyncTime: getTimestamp(),
+            ...(stable
+              ? {
+                  appearanceDirty: false,
+                  entryIdMigrationReady:
+                    !offline && hasCompleteResumeEntryIds(doc!),
+                }
+              : {}),
           }
         })
+      } catch (error) {
+        set((current) =>
+          isCurrent(current)
+            ? {
+                isSyncing: false,
+                pendingChanges: true,
+                syncError: error instanceof Error ? error.message : '同步失败',
+              }
+            : {},
+        )
 
-      operations.set(resumeId, operation)
-
-      const request = operation
-
-      request.then(
-        () => {
-          if (operations.get(resumeId) === request) {
-            operations.delete(resumeId)
-            failedRequests.delete(resumeId)
-          }
-        },
-        () => {
-          // 仅保留当前会话中最后失败的捕获快照，重开简历时先重试。
-          operation = null
-
-          if (operations.get(resumeId) === request)
-            failedRequests.set(resumeId, persist)
-        },
-      )
-
-      return operation
-    }
-
-    return persist
+        throw error
+      }
+    })
   }
 
   return {
@@ -173,7 +137,7 @@ export function createSyncSlice(
       const persist = state.pendingChanges ? capturePersistRequest() : null
 
       await (persist?.() ??
-        (state.currentResumeId ? operations.get(state.currentResumeId) : null))
+        (state.currentResumeId ? queue.current(state.currentResumeId) : null))
 
       // 切换等待期间仍可能输入；卸载已改变 session 时只保存捕获的旧快照。
       if (
@@ -184,17 +148,7 @@ export function createSyncSlice(
         await get().flushPendingChanges()
     },
 
-    waitForResumePersist: async (resumeId) => {
-      try {
-        await operations.get(resumeId)
-      } catch (error) {
-        const retry = failedRequests.get(resumeId)
-
-        if (!retry) throw error
-
-        await retry()
-      }
-    },
+    waitForResumePersist: queue.waitForResumePersist,
 
     syncToSupabase: async () => {
       const session = get().documentSessionId

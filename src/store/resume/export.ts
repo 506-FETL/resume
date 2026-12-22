@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import type { ResumeDocumentState } from '@/components/resume/pagination/types'
+import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
 import { saveAs } from 'file-saver'
 import { toast } from 'sonner'
 import { create } from 'zustand'
@@ -7,7 +7,7 @@ import {
   DEFAULT_RESUME_FONT_FAMILY_NAME,
   getFontFamilyCSS,
   themeColorMap,
-} from '@/lib/schema'
+} from '@/modules/resume/contracts/snapshot'
 import useResumeConfigStore from './config'
 import useResumeStore from './form'
 import { createResumeDocHtml } from './helpers'

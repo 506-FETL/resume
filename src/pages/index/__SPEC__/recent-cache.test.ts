@@ -1,19 +1,19 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { notifyResumeReadChanged } from '@/lib/resume-read-events'
-import { getDashboardCloudResumes } from '@/lib/supabase/resume/list/dashboard-cards'
+import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
+import { getDashboardCloudResumes } from '@/modules/workspace/adapters/dashboard-cards'
 import useIndexStore, { jobPanels } from '../store'
 import useUserStore from '@/store/user'
 
-vi.mock('@/lib/supabase/resume/list/dashboard-cards', () => ({
+vi.mock('@/modules/workspace/adapters/dashboard-cards', () => ({
   getDashboardCloudResumes: vi.fn(),
 }))
 
-vi.mock('@/lib/offline-resume-manager/dashboard', () => ({
+vi.mock('@/modules/library/adapters/indexeddb/dashboard', () => ({
   getDashboardOfflineResumes: async () => ({ items: [], total: 0 }),
 }))
 
-vi.mock('@/lib/offline-resume-manager/database', () => ({
+vi.mock('@/modules/resume/adapters/indexeddb/storage/database', () => ({
   isOfflineResumeStoreEmpty: async () => true,
 }))
 

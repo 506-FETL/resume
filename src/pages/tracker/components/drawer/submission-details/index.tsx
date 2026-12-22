@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -13,9 +13,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { updateJobSubmissionDetails } from '@/lib/supabase/resume/submissions'
+import { updateJobSubmissionDetails } from '@/modules/tracker/adapters/submissions'
 import { DURATION } from '@/lib/motion'
-import type { JobSubmission } from '@/lib/tracker/submission-types'
+import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
 import {
   createTrackerAccountGuard,
   getTrackerAccountScope,

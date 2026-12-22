@@ -1,6 +1,6 @@
 import type { RefObject } from 'react'
-import type { ORDERType } from '@/lib/schema'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import type { ORDERType } from '@/modules/resume/contracts/snapshot'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useCallback } from 'react'
 
 /**

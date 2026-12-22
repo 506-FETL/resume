@@ -1,14 +1,12 @@
-import {
-  jobContextUrl,
-  readJobContextDescription,
-  useJobContextStore,
-} from '@/lib/job-context'
-import type { ResumeToolContext } from '@/features/optimization-tools/types'
+import { jobContextUrl } from '@/routes/tracker/job-context-url'
+import { readJobContextDescription } from '@/flows/tracker/job-context'
+import { useJobContextStore } from '@/store/tracker/job-context'
+import type { ResumeToolContext } from '@/modules/optimization/ui/tools/types'
 import type { ComponentProps } from 'react'
 import { createDeferredComponent } from '@/components/deferred-content'
 import { ContentSkeleton } from '@/components/loading-skeleton'
 import { Files } from 'lucide-react'
-import { MIN_JD_CHARS } from '@/lib/jd-variant/limits'
+import { MIN_JD_CHARS } from '@/modules/optimization/domain/variant/limits'
 import { cn } from '@/lib/utils'
 import {
   useCallback,
@@ -22,10 +20,10 @@ import {
 import { useNavigate } from 'react-router-dom'
 import { analyzeDescription } from './analysis/analyze'
 import { deferDialog } from '@/components/deferred-dialog'
-import type { JdVariantDialogProps } from '@/components/jd-variant/components/generator-dialog'
+import type { JdVariantDialogProps } from '@/flows/optimization/components/jd-variant/components/generator-dialog'
 import ExperienceEditor from '../benchmark'
 import { resumeStamp } from './comparison/keywords'
-import { Workspace } from '../shared/workspace'
+import { Workspace } from '../presentation/workspace'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'

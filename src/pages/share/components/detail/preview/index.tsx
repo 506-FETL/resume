@@ -1,15 +1,15 @@
-import type { ShareViewResult } from '@/lib/supabase/resume/share.types'
-import type { ResumeDocumentState } from '@/components/resume/pagination/types'
+import type { ShareViewResult } from '@/modules/share/contracts/share.types'
+import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react'
 import { motion } from 'motion/react'
 import { useErrorBoundary } from 'react-error-boundary'
-import { ShareDetailSkeleton } from '@/components/page-skeletons/share'
-import { buildTemplateResumeData } from '@/components/resume/runtime/context/resume-data-context'
-import ScaledReadonlyPreview from '@/components/resume/scaled-readonly-preview'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { ShareDetailSkeleton } from '@/app/page-skeletons/share'
+import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
+import ScaledReadonlyPreview from '@/flows/template/components/resume/scaled-readonly-preview'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { CONTENT_SWITCH } from '@/lib/motion'
 import Zoom from '../zoom'
-import { fetchSharedResume } from '@/lib/supabase/resume/share-view'
+import { fetchSharedResume } from '@/modules/share/adapters/share-view'
 
 export default function Preview({
   token,

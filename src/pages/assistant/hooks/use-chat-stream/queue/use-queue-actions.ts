@@ -1,7 +1,7 @@
 import type { useQueueDrain } from './use-queue-drain'
 import { interruption } from '../response/interruption'
 import { useCallback } from 'react'
-import { assistantRunner as runner } from '@/store/assistant/assistant-run'
+import { assistantRunner as runner } from '@/flows/assistant/tools/assistant-run'
 import useAssistantStore from '../../../store'
 
 export function useQueueActions(drainQueue: ReturnType<typeof useQueueDrain>) {

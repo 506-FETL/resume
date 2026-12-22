@@ -2,7 +2,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { toast } from 'sonner'
-import { ResumeNotFoundError } from '@/lib/resume-id'
+import { ResumeNotFoundError } from '@/modules/resume/domain/identity'
 import { useResumeLoader } from '../loader'
 import type { CollaborationRoute } from '../route'
 
@@ -66,11 +66,11 @@ vi.mock('react-router-dom', async (importOriginal) => ({
 
 vi.mock('sonner', () => ({ toast: { info: vi.fn(), error: vi.fn() } }))
 
-vi.mock('@/hooks/use-current-user', () => ({
+vi.mock('@/flows/identity/hooks/use-current-user', () => ({
   getUserDisplayName: () => '作者',
 }))
 
-vi.mock('@/lib/collaboration', () => ({
+vi.mock('@/flows/collaboration', () => ({
   getStoredSessionRole: io.role,
   useCollaborationStore: { getState: () => io.session },
   CollaborationOperationError: class extends Error {
@@ -198,7 +198,7 @@ test.each(['stored', 'server'])(
     if (via === 'stored') io.role.mockReturnValue('host')
     else {
       const { CollaborationOperationError } =
-        await import('@/lib/collaboration')
+        await import('@/flows/collaboration')
 
       io.session.prepareGuestSession.mockRejectedValue(
         new CollaborationOperationError('本人简历', {

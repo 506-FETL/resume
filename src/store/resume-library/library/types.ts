@@ -1,7 +1,7 @@
 import type { StoreApi } from 'zustand'
-import type { ResumeItem } from '../item'
+import type { ResumeItem } from '../items/item'
 import type { LibraryQueryCache, ResumeLibraryCounts } from './cache-model'
-import type { ResumeFilterMode } from '../resume-ui'
+import type { ResumeFilterMode } from '../selection/resume-ui'
 import type { ResumeListState } from '../types'
 
 export interface ResumeLibrarySlice {

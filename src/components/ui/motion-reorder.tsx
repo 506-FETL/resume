@@ -1,7 +1,10 @@
 import type { Dispatch, SetStateAction } from 'react'
-import type { DragAxis, DragPoint } from '@/lib/motion-drag'
+import type { DragAxis, DragPoint } from '@/lib/motion-behaviors/motion-drag'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getEdgeScrollDelta, moveArrayItem } from '@/lib/motion-drag'
+import {
+  getEdgeScrollDelta,
+  moveArrayItem,
+} from '@/lib/motion-behaviors/motion-drag'
 
 export const MOTION_REORDER_TRANSITION = {
   type: 'spring' as const,

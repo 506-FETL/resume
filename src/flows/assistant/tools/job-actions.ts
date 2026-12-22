@@ -1,0 +1,57 @@
+import {
+  createCompany,
+  getCompanyById,
+  getCompanySummaryById,
+  listAssistantJobs,
+} from '@/modules/tracker/adapters/company'
+import {
+  assertTrackerAccountScope,
+  createTrackerAccountGuard,
+  getTrackerAccountScope,
+} from '@/store/tracker/account-scope'
+import useTrackerStore from '@/store/tracker'
+import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
+import type { JobFieldsPatch } from '@/modules/tracker/contracts/commands'
+
+// 每次工具调用捕获当时的账户代次，确认卡返回后仍用同一个守卫。
+export function captureJobActions() {
+  const scope = getTrackerAccountScope()
+  const guard = createTrackerAccountGuard(scope)
+  const assertCurrent = () => assertTrackerAccountScope(scope)
+
+  async function prepare(id: string) {
+    assertCurrent()
+    await useTrackerStore.getState().ensureJobLoaded(id)
+    assertCurrent()
+  }
+
+  return {
+    assertCurrent,
+    list: () => listAssistantJobs(guard),
+    read: (id: string) => getCompanyById(id, guard),
+    summary: (id: string) => getCompanySummaryById(id, guard),
+    async create(input: Parameters<typeof createCompany>[0]) {
+      const result = await createCompany(input, guard)
+
+      useTrackerStore.getState().prependJob(result, scope)
+
+      return result
+    },
+    async update(
+      id: string,
+      status: ApplicationStatus | undefined,
+      fields: JobFieldsPatch,
+    ) {
+      await prepare(id)
+
+      if (status !== undefined)
+        await useTrackerStore.getState().changeJobStatus(id, status, fields)
+      else if (Object.keys(fields).length)
+        await useTrackerStore.getState().saveJobFields(id, fields)
+    },
+    async remove(id: string) {
+      await prepare(id)
+      await useTrackerStore.getState().deleteJob(id)
+    },
+  }
+}

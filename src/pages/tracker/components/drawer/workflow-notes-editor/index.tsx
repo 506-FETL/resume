@@ -1,7 +1,7 @@
 import type { Editor } from '@tiptap/react'
-import type { ApplicationStatus } from '@/lib/tracker/types'
+import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
 import { memo, useCallback } from 'react'
-import { SimpleEditor } from '@/components/tiptap-templates/simple/simple-editor'
+import { SimpleEditor } from '@/flows/editor/rich-text/simple/simple-editor'
 import useTrackerStore from '../../../store'
 
 type WorkflowNotesEditorProps = { jobId: string } & (

@@ -1,4 +1,4 @@
-import { resourceBytes } from '@/lib/resume-template/source/cache'
+import { resourceBytes } from '@/modules/template/adapters/source/resources/cache'
 
 const sizes = new WeakMap<object, number>()
 

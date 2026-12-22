@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import useJdVariantStore from '..'
+import useJdVariantStore from '@/flows/optimization/variants'
 import { controllers } from '../generate/task-state'
 import { readVariantModel } from '../generate/model-timeout'
 
@@ -33,40 +33,44 @@ vi.mock('@/store/user', () => ({
   },
 }))
 
-vi.mock('@/lib/llm', () => ({
+vi.mock('@/flows/model/structured', () => ({
   parseLlmJsonObject: JSON.parse,
   runJdVariantParse: io.parse,
   runJdVariantRewrite: io.rewrite,
 }))
 
-vi.mock('@/lib/offline-resume-manager', async () => ({
-  ...(await import('@/lib/resume-id')),
+vi.mock('@/modules/optimization/adapters/indexeddb/lineage', () => ({
   fetchOfflineVariantTree: io.tree,
+}))
+
+vi.mock('@/modules/resume/adapters/indexeddb', async () => ({
+  ...(await import('@/modules/resume/domain/identity')),
+
   getOfflineResumeById: io.localParent,
+}))
+
+vi.mock('@/modules/resume/adapters/supabase/get-by-id', () => ({
+  getResumeById: io.cloudParent,
+}))
+
+vi.mock('@/modules/optimization/adapters/indexeddb/variants', () => ({
   cloneOfflineResumeAsDraft: io.localClone,
   applyOfflineVariantChanges: io.localApply,
   markOfflineVariantReady: io.localReady,
-}))
-
-vi.mock('@/lib/supabase/resume', () => ({
-  fetchVariantTree: io.tree,
-  getResumeById: io.cloudParent,
-  cloneResumeAsDraft: io.cloudClone,
-  applyVariantChanges: io.cloudApply,
-  markVariantReady: io.cloudReady,
-}))
-
-vi.mock('@/lib/offline-resume-manager/variants', () => ({
   markOfflineVariantFailed: io.localFail,
   deleteOfflineDraftVariant: io.localDelete,
 }))
 
-vi.mock('@/lib/supabase/resume/variant', () => ({
+vi.mock('@/modules/optimization/adapters/variant', () => ({
+  fetchVariantTree: io.tree,
+  cloneResumeAsDraft: io.cloudClone,
+  applyVariantChanges: io.cloudApply,
+  markVariantReady: io.cloudReady,
   markVariantFailed: io.cloudFail,
   deleteDraftVariant: io.cloudDelete,
 }))
 
-vi.mock('@/lib/resume-preparation/storage', () => ({
+vi.mock('@/modules/optimization/adapters/preparation/storage', () => ({
   reserveDerivedPreparationId: io.reserve,
   completeDerivedPreparation: io.complete,
   updatePreparation: io.update,

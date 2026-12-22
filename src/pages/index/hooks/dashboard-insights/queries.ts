@@ -1,25 +1,21 @@
 import {
   PERSISTED_VALUE_TYPES,
   SUGGESTION_KINDS,
-} from '@/lib/ats/result/values'
-import type { WorkspaceSection } from '@/lib/workspace-changes'
-import type { ResumeHistoryVersionSummaryRecord } from '@/lib/supabase/resume/history/types'
+} from '@/modules/optimization/domain/ats/result/values'
+import type { WorkspaceSection } from '@/flows/workspace/changes'
+import {
+  workspaceInsights,
+  readAtsSummary,
+  readAtsTrend,
+  readLatestVersions,
+  readWeeklyEdits,
+  type ActivityVersion,
+  type AtsSummaryRow,
+} from '@/modules/workspace/adapters/insights'
 import { dashboardDayStarts } from '../../utils'
 import { jobParameters, readJobs } from './jobs'
 
-type AtsSummaryRow = {
-  assessed_count: number
-  scored_count: number
-  score_sum: number | null
-  pending_count: number
-}
-
 type TrendScore = { created_at: string; overall_score: number }
-
-type ActivityVersion = Pick<
-  ResumeHistoryVersionSummaryRecord,
-  'resume_id' | 'version_no' | 'created_at' | 'source_type'
-> & { resume: { display_name: string | null } }
 
 function atsParameters() {
   return {
@@ -29,14 +25,7 @@ function atsParameters() {
 }
 
 export async function getDashboardAtsSummary(owner: string) {
-  const { default: supabase } = await import('@/lib/supabase/client')
-
-  const { data, error } = await supabase
-    .rpc('get_dashboard_ats_summary', {
-      p_owner_id: owner,
-      ...atsParameters(),
-    })
-    .single<AtsSummaryRow>()
+  const { data, error } = await readAtsSummary(owner, atsParameters())
 
   if (error) throw error
 
@@ -70,11 +59,7 @@ function readAts(value: unknown) {
 }
 
 export async function listDashboardTrend(owner: string) {
-  const { default: supabase } = await import('@/lib/supabase/client')
-
-  const { data, error } = await supabase.rpc('get_dashboard_ats_trend', {
-    p_owner_id: owner,
-  })
+  const { data, error } = await readAtsTrend(owner)
 
   if (error) throw error
 
@@ -96,19 +81,7 @@ function readTrend(data: unknown) {
 }
 
 export async function listDashboardVersions(owner: string) {
-  const { default: supabase } = await import('@/lib/supabase/client')
-
-  const { data, error } = await supabase
-    .from('resume_config_versions')
-    .select(
-      'resume_id,version_no,created_at,source_type,resume:resume_config!resume_config_versions_resume_id_fkey!inner(display_name)',
-    )
-    .eq('user_id', owner)
-    .eq('resume.user_id', owner)
-    .order('created_at', { ascending: false })
-    .order('id', { ascending: false })
-    .limit(5)
-    .overrideTypes<ActivityVersion[], { merge: false }>()
+  const { data, error } = await readLatestVersions(owner)
 
   if (error) throw error
 
@@ -134,14 +107,9 @@ function readVersions(data: unknown) {
 }
 
 export async function loadDashboardWeeklyEdits(owner: string) {
-  const { default: supabase } = await import('@/lib/supabase/client')
-
   const starts = dashboardDayStarts().map((date) => date.toISOString())
 
-  const { data, error } = await supabase.rpc('get_dashboard_version_edits', {
-    p_owner_id: owner,
-    p_day_starts: starts,
-  })
+  const { data, error } = await readWeeklyEdits(owner, starts)
 
   if (error) throw error
 
@@ -168,17 +136,12 @@ export function workspaceQueries(owner: string) {
   const starts = days.map((day) => day.toISOString())
 
   async function request(sections: WorkspaceSection[]) {
-    const { default: supabase } = await import('@/lib/supabase/client')
-
-    const { data, error, status } = await supabase.rpc(
-      'get_workspace_insights',
-      {
-        p_sections: sections,
-        ...jobParameters(owner, now, days[0]),
-        ...atsParameters(),
-        p_day_starts: starts,
-      },
-    )
+    const { data, error, status } = await workspaceInsights({
+      p_sections: sections,
+      ...jobParameters(owner, now, days[0]),
+      ...atsParameters(),
+      p_day_starts: starts,
+    })
 
     if (error) throw Object.assign(error, { status })
 

@@ -1,18 +1,20 @@
 import {
   getOfflineResumeById,
   getOfflineResumeProjection,
-} from '@/lib/offline-resume-manager/queries'
-import { getOrderedOfflineResumeIds } from '@/lib/offline-resume-manager/library-index'
+} from '@/modules/resume/adapters/indexeddb/queries'
+import { getOrderedOfflineResumeIds } from '@/modules/library/adapters/indexeddb/library-index'
 import {
   isCloudResumeId,
   isOfflineResumeId,
   ResumeNotFoundError,
-} from '@/lib/resume-id'
-import supabase from '@/lib/supabase/client'
-import { RESUME_RENDER_SELECTOR } from '@/lib/supabase/resume/persisted-fields'
-import { readOwnedResumeRow } from '@/lib/supabase/resume/read-owned-row'
-import { ensureCloudResumeTemplateBinding } from '@/lib/supabase/resume/templates/template-binding'
-import { buildResumeSnapshot } from '@/lib/supabase/resume/history/build-snapshot'
+} from '@/modules/resume/domain/identity'
+import {
+  readLatestResumePreview,
+  readResumePreview,
+} from '@/modules/resume/adapters/supabase/preview-options'
+import { readOwnedResumeRow } from '@/modules/resume/adapters/supabase/read-owned-row'
+import { ensureCloudResumeTemplateBinding } from '@/modules/template/adapters/supabase/template-binding'
+import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 
 export interface CanvasResume {
   id: string
@@ -21,7 +23,6 @@ export interface CanvasResume {
   snapshot: ReturnType<typeof buildResumeSnapshot>
 }
 
-const fields = `resume_id,display_name,updated_at,${RESUME_RENDER_SELECTOR}`
 const snapshots = new Map<string, CanvasResume>()
 const pending = new Map<string | null, Promise<CanvasResume | null>>()
 
@@ -66,17 +67,8 @@ async function readResume(
   id: string | null,
 ): Promise<CanvasResume | null> {
   if (!id) {
-    const { data, error } = await supabase
-      .from('resume_config')
-      .select(fields)
-      .eq('user_id', owner)
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-      .overrideTypes<Record<string, unknown>, { merge: false }>()
+    const data = await readLatestResumePreview(owner)
 
-    if (error) throw error
     if (data) return cloudPreview(owner, data)
 
     const [localId] = await getOrderedOfflineResumeIds(1)
@@ -99,7 +91,7 @@ async function readResume(
 
   return isOfflineResumeId(id)
     ? localPreview(id)
-    : cloudPreview(owner, await readOwnedResumeRow(id, owner, fields))
+    : cloudPreview(owner, await readResumePreview(id, owner))
 }
 
 async function cloudPreview(owner: string, record: Record<string, unknown>) {

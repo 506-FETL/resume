@@ -1,4 +1,4 @@
-import type { JobApplication } from '@/lib/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 
 export const date = '2026-11-10T02:00:00.000Z'
 

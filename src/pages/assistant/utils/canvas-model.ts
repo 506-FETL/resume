@@ -1,7 +1,7 @@
 import type { ToolCanvasMeta } from './tool-canvas-meta'
 import type { CanvasChange, CanvasModel } from '../types'
-import type { AiMessagePart } from '@/lib/ai/types'
-import { getSkillToolLabel } from '@/lib/ai/skills/presentation'
+import type { AiMessagePart } from '@/modules/assistant/contracts/types'
+import { getSkillToolLabel } from '@/modules/assistant/ui/skills/presentation'
 import { fieldDiffStat } from '../components/diff/compute-field-diff'
 import { TOOL_CANVAS_META } from './tool-canvas-meta'
 

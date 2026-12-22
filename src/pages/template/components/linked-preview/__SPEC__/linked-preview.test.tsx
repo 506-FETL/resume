@@ -11,12 +11,12 @@ const { read, release } = vi.hoisted(() => ({
   release: vi.fn(),
 }))
 
-vi.mock('@/routes/template', () => ({
+vi.mock('@/routes/resume/template', () => ({
   readLinkedTemplate: read,
   releaseLinkedTemplate: release,
 }))
 
-vi.mock('@/features/template-catalog/utils', () => ({
+vi.mock('@/flows/template/catalog/utils', () => ({
   publishedPreview: () => ({}),
 }))
 

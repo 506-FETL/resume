@@ -1,6 +1,10 @@
-import type { CanvasTabKey } from '@/store/assistant/preferences'
-import type { AiUserReference } from '@/lib/ai/types'
-import type { AiConversation, AiMessage, AiToolCallState } from '@/lib/ai/types'
+import type { CanvasTabKey } from '@/store/assistant/preferences/preferences'
+import type { AiUserReference } from '@/modules/assistant/contracts/types'
+import type {
+  AiConversation,
+  AiMessage,
+  AiToolCallState,
+} from '@/modules/assistant/contracts/types'
 import type { KeyboardEvent, ReactNode, RefObject } from 'react'
 
 export type { AiConversation, AiMessage }
@@ -101,7 +105,7 @@ export type ConversationSearchStatus =
 export type {
   CanvasTabKey,
   AssistantLayoutMode,
-} from '@/store/assistant/preferences'
+} from '@/store/assistant/preferences/preferences'
 
 export type CanvasChangeCategory = 'resume' | 'board' | 'version' | 'read'
 

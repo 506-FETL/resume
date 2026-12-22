@@ -1,6 +1,6 @@
 import { Card, CardContent } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
-import { NEXT_ACTION_TONE_CLASSES } from '@/features/tracker/status'
+import { NEXT_ACTION_TONE_CLASSES } from '@/modules/tracker/ui/status'
 import { ArrowRight, BellRing } from 'lucide-react'
 import { useIsPresent } from 'motion/react'
 import { useNavigate } from 'react-router-dom'

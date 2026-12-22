@@ -1,7 +1,7 @@
 import type { Ref } from 'react'
-import type { ResumeShareRecord } from '@/lib/supabase/resume/share.types'
+import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
 import { Copy, MessageSquareText } from 'lucide-react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { toast } from 'sonner'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { Button } from '@/components/ui/button'
@@ -13,14 +13,14 @@ import {
   SHARE_ICON_STYLES,
   SHARE_MOTION,
   SHARE_STATUS_META,
-} from '@/features/share/const'
+} from '@/flows/share/const'
 import {
   buildShareUrl,
-  deriveShareStatus,
   formatShareUrlForDisplay,
   formatSharedContacts,
-} from '@/features/share/utils'
-import VersionBadge from '@/features/share/components/version-badge'
+} from '@/flows/share/presentation'
+import { deriveShareStatus } from '@/modules/share/domain/status'
+import VersionBadge from '@/flows/share/components/version-badge'
 
 interface MobileItemProps {
   ref?: Ref<HTMLDivElement>
@@ -36,7 +36,7 @@ export default function MobileItem({
   onOpen,
 }: MobileItemProps) {
   const reduceMotion = useReducedMotion()
-  const status = deriveShareStatus(share)
+  const status = deriveShareStatus(share, Date.now())
   const statusMeta = SHARE_STATUS_META[status]
   const Icon = SHARE_CARD_ICONS[index % SHARE_CARD_ICONS.length]
   const url = buildShareUrl(share.token)

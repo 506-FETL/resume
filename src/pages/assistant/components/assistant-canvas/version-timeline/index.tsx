@@ -1,5 +1,5 @@
 import { Spinner } from '@/components/ui/spinner'
-import type { ResumeType } from '@/lib/schema'
+import type { ResumeType } from '@/modules/resume/contracts/snapshot'
 import { History } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -12,8 +12,8 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@/components/ui/empty'
-import { isOfflineResumeId } from '@/lib/resume-id'
-import { getResumeById } from '@/lib/supabase/resume/get-by-id'
+import { isOfflineResumeId } from '@/modules/resume/domain/identity'
+import { getResumeById } from '@/modules/resume/adapters/supabase/get-by-id'
 import useCurrentResumeStore from '@/store/resume/current'
 import useAssistantStore from '../../../store'
 

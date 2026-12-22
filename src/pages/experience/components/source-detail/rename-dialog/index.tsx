@@ -14,8 +14,8 @@ import {
   ResponsiveDialogFooter,
 } from '@/components/ui/responsive-dialog'
 
-import type { ExperienceSource } from '@/lib/experience-sources/types'
-import { useExperienceSourcesStore } from '@/store/experience-sources'
+import type { ExperienceSource } from '@/modules/experience/contracts/types'
+import { useExperienceSourcesStore } from '@/flows/experience/sources'
 
 export function RenameSourceDialog({
   sourceId,

@@ -2,15 +2,21 @@ import type { useQueueDrain } from './queue/use-queue-drain'
 import type { useRunSend } from './send/use-run-send'
 import { interruption } from './response/interruption'
 import { messageText } from './response/messages'
-import type { AiMessage, AiUserReference } from '@/lib/ai/types'
+import type {
+  AiMessage,
+  AiUserReference,
+} from '@/modules/assistant/contracts/types'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
-import { createSkillReferences } from '@/lib/ai/skills/references'
-import { getUserReferences, uniqueReferences } from '@/lib/ai/references'
-import type { AssistantSubmission } from '@/store/assistant/composer-slice'
-import { resolveActiveResumeId } from '@/lib/ai/active-resume'
+import { createSkillReferences } from '@/modules/assistant/skills/references'
+import {
+  getUserReferences,
+  uniqueReferences,
+} from '@/modules/assistant/application/references'
+import type { AssistantSubmission } from '@/store/assistant/slices/composer-slice'
+import { resolveActiveResumeId } from '@/flows/assistant/active-resume'
 import { freezeSourceScope, peekSourceScope } from '../../store/source-scope'
-import { assistantRunner as runner } from '@/store/assistant/assistant-run'
+import { assistantRunner as runner } from '@/flows/assistant/tools/assistant-run'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils'
 import useAssistantStore from '../../store'

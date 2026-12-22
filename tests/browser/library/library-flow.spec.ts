@@ -162,11 +162,11 @@ test('导入 DOCX 后真实创建，用十份较新的本地稿验证页外搜�
   ).toBeVisible({ timeout: 15000 })
 
   await page.evaluate(async () => {
-    const path = '/src/lib/offline-resume-manager/database.ts'
+    const path = '/src/modules/resume/adapters/indexeddb/storage/database.ts'
 
     const { getDB } = (await import(
       path
-    )) as typeof import('@/lib/offline-resume-manager/database')
+    )) as typeof import('@/modules/resume/adapters/indexeddb/storage/database')
 
     const db = await getDB()
     const [original] = await db.getAll('resumes')

@@ -3,24 +3,27 @@ import type {
   TemplateDefinition,
   TemplateRef,
   TemplateResolutionError,
-} from '@/lib/resume-template/definition-schema'
+} from '@/modules/template/domain/definition-schema'
 import type {
   ExampleRef,
   ResumeExample,
   TemplateCatalogItem,
   TemplateSource,
-} from '@/lib/resume-template/source/types'
+} from '@/modules/template/adapters/source/types'
 import { create } from 'zustand'
 import {
   asTemplateError,
   TemplateResolutionError as ResourceError,
-} from '@/lib/resume-template/errors'
-import { resumeTemplateSource } from '@/lib/resume-template/source'
+} from '@/modules/template/domain/errors'
+import { resumeTemplateSource } from '@/modules/template/adapters/source'
 import {
   MAX_CACHE_BYTES,
   resourceBytes,
-} from '@/lib/resume-template/source/cache'
-import { exampleKey, templateKey } from '@/lib/resume-template/source/types'
+} from '@/modules/template/adapters/source/resources/cache'
+import {
+  exampleKey,
+  templateKey,
+} from '@/modules/template/adapters/source/types'
 import { createCatalogActions } from './catalog'
 import { cachedResourceBytes } from './resource-bytes'
 

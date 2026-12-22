@@ -2,13 +2,13 @@ import {
   clearOptionPages,
   resumeOptionPages,
   versionOptionPages,
-} from '@/features/resume-options/pages'
-import { useOptionPage } from '@/features/resume-options/use-option-page'
+} from '@/flows/resume/options/pages'
+import { useOptionPage } from '@/flows/resume/options/use-option-page'
 import {
   listShareResumeOptions,
   listShareVersionOptions,
   listRecentResumeOptions,
-} from '@/lib/supabase/resume/share/option-pages'
+} from '@/modules/library/adapters/options/share'
 import {
   getTrackerAccountScope,
   onTrackerVisitEnd,

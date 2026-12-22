@@ -1,7 +1,7 @@
-import type { JobApplication } from '@/lib/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import type { AddJobFormData } from './types'
 import { toast } from 'sonner'
-import { normalizeJobWorkflow } from '@/lib/tracker/workflow'
+import { normalizeJobWorkflow } from '@/modules/tracker/domain/process/workflow'
 
 /**
  * Validate the required fields. Shows a toast for the first missing field.

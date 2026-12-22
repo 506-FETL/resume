@@ -1,8 +1,8 @@
 import type { ComponentType, ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
-import { loadComponent } from '@/lib/load-component'
-import { useDialogOpener } from '@/hooks/use-dialog-opener'
+import { loadComponent } from '@/lib/loading/load-component'
+import { useDialogOpener } from '@/hooks/a11y/use-dialog-opener'
 import { OpeningFeedback } from './opening-feedback'
 
 interface DeferredDialogProps<Props> {

@@ -4,7 +4,7 @@ import type {
   ResumeHistoryVersionListItem,
   ResumeHistoryVersionRecord,
   ResumeSnapshot,
-} from '@/lib/supabase/resume/history'
+} from '@/modules/resume/adapters/history'
 import type { StoreApi } from 'zustand'
 import type {
   HistoryCurrentResume,

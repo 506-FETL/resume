@@ -2,9 +2,9 @@ import {
   createResumeHistoryVersion,
   deleteResumeHistoryVersion,
   updateResumeHistoryVersion,
-} from '@/lib/supabase/resume/history/queries'
-import { restoreResumeHistoryVersion } from '@/lib/supabase/resume/history/restore'
-import type { ResumeHistoryVersionRecord } from '@/lib/supabase/resume/history/types'
+} from '@/modules/resume/adapters/history/queries'
+import { restoreResumeHistoryVersion } from '@/modules/resume/adapters/history/restore'
+import type { ResumeHistoryVersionRecord } from '@/modules/resume/contracts/history'
 import { toast } from 'sonner'
 import {
   normalizeHistoryVersion,

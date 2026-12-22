@@ -1,6 +1,6 @@
 import { createDeferredComponent } from '@/components/deferred-content'
 import PreparationActions from './preparation-actions'
-import { jobContextUrl } from '@/lib/job-context'
+import { jobContextUrl } from '@/routes/tracker/job-context-url'
 import type { ResumePreviewData } from '../types'
 import { FileText } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'

@@ -1,4 +1,4 @@
-import type { ResumeShareRecord } from '@/lib/supabase/resume/share.types'
+import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
 
 export type Share = ResumeShareRecord
 

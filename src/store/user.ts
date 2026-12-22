@@ -1,6 +1,11 @@
-import type { getCurrentUser } from '@/lib/supabase/user'
+import type { getCurrentUser } from '@/modules/identity/adapters/supabase'
+import { changeCreationAccount } from '@/modules/creation/application/initialization-handoff'
+import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
 import { create } from 'zustand'
-import { clearRecentCards, readRecentCards } from '@/lib/recent-resume-storage'
+import {
+  clearRecentCards,
+  readRecentCards,
+} from '@/modules/library/adapters/recent'
 
 export type SupabaseUser = Awaited<ReturnType<typeof getCurrentUser>> | null
 
@@ -27,8 +32,14 @@ const useUserStore = create<UserStore>()((set) => ({
     })),
 }))
 
+subscribeResumeReadChanges((id) => {
+  if (!id?.startsWith('local-')) clearRecentCards()
+})
+
 // 从其他页面退出或换账号时，工作台模块可能尚未加载。
 useUserStore.subscribe(({ currentUser, authStatus }, previous) => {
+  changeCreationAccount(currentUser?.id)
+
   if (authStatus === 'unknown') return
   if (
     !currentUser ||

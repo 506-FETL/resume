@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
-import { useChangelogStatus } from '@/features/changelog/use-changelog-status'
-import { LATEST_CHANGELOG_ENTRY } from '@/routes/changelog-release'
+import { useChangelogStatus } from '@/app/updates/use-changelog-status'
+import { LATEST_CHANGELOG_ENTRY } from '@/routes/updates/changelog-release'
 import { useChangelogStore } from '@/store/changelog'
 
 export function useReadChangelog() {

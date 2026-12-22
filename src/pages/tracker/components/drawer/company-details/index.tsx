@@ -1,12 +1,15 @@
 import {
   useCompanyFacts,
   useCompanyMembers,
-} from '@/features/tracker/use-company-reads'
-import type { CompanyProcessPolicy, JobApplication } from '@/lib/tracker/types'
+} from '@/flows/tracker/use-company-reads'
+import type {
+  CompanyProcessPolicy,
+  JobApplication,
+} from '@/modules/tracker/contracts/jobs'
 import { Building2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { toast } from 'sonner'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { AnimatedContent } from '@/components/motion/animated-content'
@@ -31,7 +34,7 @@ import {
 } from '@/components/ui/select'
 import { ContentSkeleton } from '@/components/loading-skeleton'
 import { DURATION, EASE } from '@/lib/motion'
-import { TrackerProcessError } from '@/lib/supabase/resume/tracker-companies'
+import { TrackerProcessError } from '@/modules/tracker/adapters/tracker-companies'
 import { APPLICATION_STATUS_CONFIG } from '../../../const'
 import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
 import useTrackerStore from '../../../store'

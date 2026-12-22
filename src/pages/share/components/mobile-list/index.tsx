@@ -1,4 +1,4 @@
-import type { ResumeShareRecord } from '@/lib/supabase/resume/share.types'
+import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
 import { AnimatePresence } from 'motion/react'
 import { useEffect, useState } from 'react'
 import ActionDrawer from './action-drawer'

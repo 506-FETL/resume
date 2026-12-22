@@ -1,8 +1,13 @@
+import type { createStructuredRequests } from '@/modules/optimization/application/structured'
+import type { parseLlmJsonObject } from '@/modules/model/contracts/parse-json'
 import type {
   GenerateVariantArgs,
   GeneratorPhase,
-} from '@/lib/jd-variant/types'
-import type { ResumeSchema, VariantChange } from '@/lib/schema'
+} from '@/modules/optimization/domain/variant/types'
+import type {
+  ResumeSchema,
+  VariantChange,
+} from '@/modules/resume/contracts/snapshot'
 
 export interface VariantTask {
   parentResumeId: string
@@ -40,4 +45,15 @@ export function makeIdleTask(parentResumeId: string): VariantTask {
     rewriteReasoning: '',
     rewriteContent: '',
   }
+}
+
+export type VariantModel = Pick<
+  ReturnType<typeof createStructuredRequests>,
+  'runJdVariantParse' | 'runJdVariantRewrite'
+> & { parseLlmJsonObject: typeof parseLlmJsonObject }
+
+export interface VariantPorts {
+  owner(): string | null
+  subscribeOwner(listener: (id: string | null) => void): () => void
+  loadModel(): Promise<VariantModel>
 }

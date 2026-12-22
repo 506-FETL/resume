@@ -1,9 +1,9 @@
 import { useLayoutEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { PageLayout } from '@/components/layout/page-layout'
-import { DeferredExperienceUploadDialog } from '@/features/experience-sources/deferred-upload-dialog'
-import { getExperienceTarget } from '@/routes/experience-target'
-import { useExperienceSourcesStore } from '@/store/experience-sources'
+import { DeferredExperienceUploadDialog } from '@/flows/experience/upload/deferred-dialog'
+import { getExperienceTarget } from '@/routes/experience/target'
+import { useExperienceSourcesStore } from '@/flows/experience/sources'
 import { useExperiencePageStore } from '../../store'
 import ExperienceWorkspace from '../workspace'
 

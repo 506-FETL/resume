@@ -1,32 +1,35 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { AiConversation, AiMessage } from '@/lib/ai/types'
+import type {
+  AiConversation,
+  AiMessage,
+} from '@/modules/assistant/contracts/types'
 import user, { type SupabaseUser } from '@/store/user'
-import store, { cancelActiveAssistantRun } from '../state'
+import store, { cancelActiveAssistantRun } from '@/flows/assistant/sessions'
 import {
   clearLastConversationId,
   readLastConversationId,
   writeLastConversationId,
   readStoredBoolean,
   writeStoredBoolean,
-} from '../storage'
+} from '@/flows/assistant/sessions'
 import {
   ASSISTANT_LAST_CONVERSATION_STORAGE_KEY,
   CANVAS_MAX_WIDTH,
   CANVAS_MIN_WIDTH,
-} from '../preferences'
-import { createSequentialRunner } from '../sequential-runner'
+} from '../preferences/preferences'
+import { createSequentialRunner } from '../../../modules/assistant/application/run/sequential-runner'
 import {
   executeAssistantRun,
   getAssistantRun,
   getAssistantRunEvents,
   recordAssistantRunCompaction,
   recordAssistantRunToolResult,
-} from '../assistant-run'
+} from '../../../flows/assistant/tools/assistant-run'
 import {
   getDraftRecoveryEpoch,
   updateConversationDraft,
-} from '../composer-sessions'
+} from '@/flows/assistant/sessions'
 
 const state = store.getState
 const ownerId = crypto.randomUUID()

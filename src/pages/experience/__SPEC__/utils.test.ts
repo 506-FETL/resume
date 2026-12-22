@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest'
 import { getExperienceListSource, groupArchiveMonths } from '../utils'
-import type { ExperienceSource } from '@/lib/experience-sources/types'
+import type { ExperienceSource } from '@/modules/experience/contracts/types'
 
 const source: ExperienceSource = {
   id: 'a',

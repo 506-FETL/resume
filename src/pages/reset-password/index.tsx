@@ -1,4 +1,4 @@
-import { AuthLayout } from '@/components/layout/auth-layout'
+import { AuthLayout } from '@/app/layout/auth-layout'
 import { ResetPasswordForm } from './components/reset-password-form'
 
 export default function ResetPassword() {

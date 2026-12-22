@@ -19,12 +19,12 @@ const auth = vi.hoisted(() => ({
   authStatus: 'anonymous',
 }))
 
-vi.mock('@/lib/supabase/user', () => ({
+vi.mock('@/modules/identity/adapters/supabase', () => ({
   SignInWithEmailAndPassword: auth.signIn,
   SignUpWithEmail: auth.signUp,
 }))
 
-vi.mock('@/lib/supabase/client', () => ({
+vi.mock('@/lib/transport/supabase/client', () => ({
   default: { auth: { resetPasswordForEmail: auth.reset } },
 }))
 

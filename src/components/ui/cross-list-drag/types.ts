@@ -9,7 +9,11 @@ import type {
   KeyboardEventHandler,
   MouseEventHandler,
 } from 'react'
-import type { DragAxis, DragPoint, DropDestination } from '@/lib/motion-drag'
+import type {
+  DragAxis,
+  DragPoint,
+  DropDestination,
+} from '@/lib/motion-behaviors/motion-drag'
 
 export interface CrossListDropResult {
   itemId: string

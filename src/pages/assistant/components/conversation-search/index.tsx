@@ -1,7 +1,7 @@
 import { useShallow } from 'zustand/react/shallow'
 import { MessageSquare, Search } from 'lucide-react'
 import { useEffect } from 'react'
-import { AssistantConversationListSkeleton } from '@/components/page-skeletons/assistant'
+import { AssistantConversationListSkeleton } from '@/app/page-skeletons/assistant'
 import {
   CommandDialog,
   CommandGroup,

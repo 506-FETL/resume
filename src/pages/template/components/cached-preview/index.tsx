@@ -1,4 +1,4 @@
-import StaticResumePaper from '@/components/resume/static-resume-paper'
+import StaticResumePaper from '@/flows/template/components/resume/static-resume-paper'
 import { PaperSkeleton } from '@/components/loading-skeleton'
 import { useMatchingPreviewPaper } from '../../store/preview-paper'
 

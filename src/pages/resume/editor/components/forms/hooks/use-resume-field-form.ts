@@ -1,12 +1,12 @@
 import type { FieldArrayPath, FieldValues } from 'react-hook-form'
 import type { ZodType } from 'zod'
-import type { RemoteFieldArrayAdapters } from '@/lib/automerge/document/operations/form-remote-sync'
-import type { FormDataMap } from '@/store/resume/const'
+import type { RemoteFieldArrayAdapters } from '@/modules/resume/adapters/automerge/document/operations/form-remote-sync'
+import type { FormDataMap } from '@/modules/resume/contracts/fields'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { createElement, useMemo } from 'react'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { ResumeFormSync } from '../shared/resume-form-sync'
-import { createResumeEntryId } from '@/lib/schema/resume/entry-id'
+import { createResumeEntryId } from '@/modules/resume/adapters/entry-id'
 
 interface UseResumeFieldFormOptions<
   TFieldValues extends FieldValues,

@@ -1,8 +1,8 @@
 import type { InterviewSubStagesProps } from './types'
-import type { InterviewSubStage } from '@/lib/tracker/types'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import type { InterviewSubStage } from '@/modules/tracker/contracts/jobs'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useIsMobile } from '@/hooks/use-mobile'
+import { useIsMobile } from '@/hooks/viewport/use-mobile'
 
 export function useInterviewRounds({
   subStages,

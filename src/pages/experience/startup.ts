@@ -1,7 +1,7 @@
 import useUserStore from '@/store/user'
 import { getExperienceListSource } from './utils'
-import { experiencePage } from '@/routes/experience'
-import type { getExperienceTarget } from '@/routes/experience-target'
+import { experiencePage } from '@/routes/experience/prepare'
+import type { getExperienceTarget } from '@/routes/experience/target'
 
 export function beginExperienceVisit(
   target: ReturnType<typeof getExperienceTarget>,
@@ -16,7 +16,7 @@ export function beginExperienceVisit(
 
     experiencePage.load().catch(() => {})
 
-    Promise.all([import('@/store/experience-sources'), import('./store')])
+    Promise.all([import('@/flows/experience/sources'), import('./store')])
       .then(([sources, { useExperiencePageStore }]) => {
         const data = sources.useExperienceSourcesStore.getState()
 

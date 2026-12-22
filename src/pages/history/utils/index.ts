@@ -1,8 +1,8 @@
-export { sanitizeDeep } from '@/lib/supabase/resume/history/build-snapshot'
+export { sanitizeDeep } from '@/modules/resume/domain/history/build-snapshot'
 
-export { normalizeTags } from '@/lib/supabase/resume/history/build-snapshot'
+export { normalizeTags } from '@/modules/resume/domain/history/build-snapshot'
 
-export { buildResumeSnapshot } from '@/lib/supabase/resume/history/build-snapshot'
+export { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 
 export { normalizeHistoryVersionListItem } from './versions'
 
@@ -30,11 +30,11 @@ export { getDateGroupLabel } from './versions'
 
 export { getCurrentSyncState } from './versions'
 
-export { getOrderedSections } from '@/lib/supabase/resume/history/build-snapshot'
+export { getOrderedSections } from '@/modules/resume/domain/history/build-snapshot'
 
 export {
   sortObjectKeys,
   stableSerialize,
-} from '@/lib/supabase/resume/history/snapshot'
+} from '@/modules/resume/domain/history/snapshot'
 
-export { areSnapshotsEqual } from '@/lib/supabase/resume/history/build-snapshot'
+export { areSnapshotsEqual } from '@/modules/resume/domain/history/build-snapshot'

@@ -6,9 +6,11 @@ import CustomEditor from '..'
 import SuggestionEditCard, { ValueEditor } from '../card'
 import { SuggestionCompareCard, SuggestionValueRenderer } from '../renderer'
 
-vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => true }))
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
+  useReducedMotion: () => true,
+}))
 
-vi.mock('@/components/tiptap-templates/simple/simple-editor', () => ({
+vi.mock('@/flows/editor/rich-text/simple/simple-editor', () => ({
   SimpleEditor: ({
     content,
     onChange,

@@ -1,5 +1,5 @@
 import { FirstEntry } from '../../first-entry'
-import { restoreDialogFocus } from '@/lib/dialog-focus'
+import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { useAddJob } from './use-add-job'
 import {
   AlertDialog,

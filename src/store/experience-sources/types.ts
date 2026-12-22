@@ -1,10 +1,10 @@
 import type { StateCreator } from 'zustand'
-import type * as api from '@/lib/experience-sources/api'
+import type * as api from '@/modules/experience/adapters/remote/api'
 import type {
   ExperienceSource,
   ExperienceSourceReadResult,
   ExperienceSourceMetadata,
-} from '@/lib/experience-sources/types'
+} from '@/modules/experience/contracts/types'
 
 export type SourcePage = Awaited<ReturnType<typeof api.listExperienceSources>>
 

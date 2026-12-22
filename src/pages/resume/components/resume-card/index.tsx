@@ -1,26 +1,26 @@
-import { prepareEditor } from '@/routes/editor/entry'
+import { prepareEditor } from '@/routes/resume/editor/entry'
 import { Checkbox } from '@/components/ui/checkbox'
-import { jobContextUrl } from '@/lib/job-context-url'
+import { jobContextUrl } from '@/routes/tracker/job-context-url'
 import { toast } from 'sonner'
-import type { ResumeItem } from '@/store/resume-library/item'
+import type { ResumeItem } from '@/store/resume-library/items/item'
 import { Check, Cloud, HardDrive, Maximize2, PencilLine } from 'lucide-react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { memo, useEffect, useState, type CSSProperties } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Spinner } from '@/components/ui/spinner'
 import { Button } from '@/components/ui/button'
 import { DURATION } from '@/lib/motion'
 import useResumeListStore from '@/store/resume-library'
-import useShareStore from '@/store/share'
-import useJdVariantStore from '@/store/jd-variant'
+import useShareStore from '@/flows/share/store'
+import useJdVariantStore from '@/flows/optimization/variants'
 import useCurrentResumeStore from '@/store/resume/current'
 import useUserStore from '@/store/user'
 import { deferDialog } from '@/components/deferred-dialog'
-import { loadComponent } from '@/lib/load-component'
+import { loadComponent } from '@/lib/loading/load-component'
 import type { CardAction } from './dialogs'
 import TemplateBadge from '../template-badge'
 import { VariantDetails } from './variant-details'
-import ResumeFocusPreview from '@/features/resume-preview/components/resume-focus-preview'
+import ResumeFocusPreview from '@/flows/template/preview/components/resume-focus-preview'
 import CardActions from './card-actions'
 import './card.css'
 
@@ -118,8 +118,10 @@ function ResumeCard({
           return
         }
 
-        const { bindJobResume, useJobContextStore } =
-          await import('@/lib/job-context')
+        const [{ bindJobResume }, { useJobContextStore }] = await Promise.all([
+          import('@/flows/tracker/job-context'),
+          import('@/store/tracker/job-context'),
+        ])
 
         const context = await bindJobResume(jobId, resume.resume_id)
 
@@ -161,7 +163,7 @@ function ResumeCard({
 
     try {
       const { downloadBackup } =
-        await import('@/lib/offline-resume-manager/backup')
+        await import('@/modules/resume/adapters/indexeddb/storage/backup')
 
       await downloadBackup(resume.resume_id)
     } catch {

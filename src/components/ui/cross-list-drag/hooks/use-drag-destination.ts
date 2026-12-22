@@ -6,12 +6,16 @@ import type {
   CrossListScrollArea,
 } from '../types'
 import type { MotionValue } from 'motion/react'
-import type { DragPoint, DropDestination, DragAxis } from '@/lib/motion-drag'
+import type {
+  DragPoint,
+  DropDestination,
+  DragAxis,
+} from '@/lib/motion-behaviors/motion-drag'
 import {
   findDropContainer,
   findDropIndex,
   getEdgeScrollDelta,
-} from '@/lib/motion-drag'
+} from '@/lib/motion-behaviors/motion-drag'
 import { rectToDragRect } from '../geometry'
 
 export function useDragDestination({

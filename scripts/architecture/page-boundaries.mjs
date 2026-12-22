@@ -20,7 +20,7 @@ export const pageBoundaries = {
     messages: {
       eagerPage: '入口应按需加载页面 {{target}}，请使用动态导入。',
       privatePage:
-        '不能从这里引用 {{target}}。把共享业务移到 features、store 或 lib，把页面加载放到 routes。',
+        '不能从这里引用 {{target}}。把共享业务移到 modules 或 flows，把页面加载放到 routes。',
     },
   },
   create(context) {

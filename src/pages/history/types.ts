@@ -1,10 +1,10 @@
-import type { ResumeType } from '@/lib/schema'
+import type { ResumeType } from '@/modules/resume/contracts/snapshot'
 import type {
   ResumeHistoryVersionListItem,
   ResumeSnapshot,
-} from '@/lib/supabase/resume/history'
+} from '@/modules/resume/adapters/history'
 
-export type { RestoreStrategy } from '@/lib/supabase/resume/history'
+export type { RestoreStrategy } from '@/modules/resume/adapters/history'
 
 export type HistorySelection = number | 'current'
 

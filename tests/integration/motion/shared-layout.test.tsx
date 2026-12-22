@@ -3,7 +3,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react'
 import { LayoutGroup, motion, rootProjectionNode } from 'motion/react'
 import { expect, test } from 'vitest'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useSharedLayoutId } from '@/hooks/use-shared-layout-id'
+import { useSharedLayoutId } from '@/hooks/rendering/use-shared-layout-id'
 
 function Filters({ name }: { name: string }) {
   return (

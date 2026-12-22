@@ -1,1 +1,1 @@
-export { HistoryDetailSkeleton as default } from '@/components/page-skeletons/history'
+export { HistoryDetailSkeleton as default } from '@/app/page-skeletons/history'

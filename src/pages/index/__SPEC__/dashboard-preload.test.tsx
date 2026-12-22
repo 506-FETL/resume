@@ -6,11 +6,11 @@ import useUserStore from '@/store/user'
 import { ActivityChart, FunnelCard } from '../components/insight-cards/deferred'
 import { loadDashboardInsights } from '../hooks/dashboard-insights/resources'
 
-vi.mock('@/lib/offline-resume-manager/dashboard', () => ({
+vi.mock('@/modules/library/adapters/indexeddb/dashboard', () => ({
   getDashboardOfflineResumes: async () => ({ items: [], total: 0 }),
 }))
 
-vi.mock('@/lib/supabase/resume/list/dashboard-cards', () => ({
+vi.mock('@/modules/workspace/adapters/dashboard-cards', () => ({
   getDashboardCloudResumes: async () => ({ items: [], total: 0 }),
 }))
 

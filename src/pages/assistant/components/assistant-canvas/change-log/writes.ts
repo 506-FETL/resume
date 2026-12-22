@@ -1,16 +1,16 @@
-import type { AiMessage } from '@/lib/ai/types'
+import type { AiMessage } from '@/modules/assistant/contracts/types'
 import {
   getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
-} from '@/store/assistant/composer-sessions'
+} from '@/flows/assistant/sessions'
 import useUserStore from '@/store/user'
-import { resolveActiveResumeId } from '@/lib/ai/active-resume'
+import { resolveActiveResumeId } from '@/flows/assistant/active-resume'
 import { persistAssistantMessageUpdate } from '../../../runtime/message-persistence'
 import {
   assistantRunner,
   executeAssistantRun,
   getAssistantRun,
-} from '@/store/assistant/assistant-run'
+} from '@/flows/assistant/tools/assistant-run'
 import useAssistantStore from '../../../store'
 
 export async function markChangeState(
