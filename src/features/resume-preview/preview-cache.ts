@@ -18,12 +18,9 @@ const loadRenderer = loadComponent(
 )
 
 export const useResumePreviewStore = createResumePreviewStore(
-  async (request, signal, retry) => {
-    const sourceReady = readResumePreviewSource(request, signal)
-
-    Promise.all([sourceReady, import('./preview-font')])
-      .then(([row, { warmPreviewFont }]) => warmPreviewFont(row, signal))
-      .catch(() => {})
+  (request, signal) => {
+    let sourceReady = readResumePreviewSource(request, signal)
+    let bytes = 0
 
     // 模板以简历正文中的版本为准，读取定义时不必等待排版引擎下载。
     const snapshotReady = Promise.all([sourceReady, loadSnapshot()]).then(
@@ -31,15 +28,36 @@ export const useResumePreviewStore = createResumePreviewStore(
         prepareSnapshot(source, signal),
     )
 
-    const [snapshot, { default: generateResumePreview }] = await Promise.all([
-      snapshotReady,
-      loadRenderer(),
-    ])
+    return {
+      get bytes() {
+        return bytes
+      },
+      warmFont(fontSignal) {
+        Promise.all([sourceReady, import('./preview-font')])
+          .then(([row, { warmPreviewFont }]) =>
+            warmPreviewFont(row, fontSignal),
+          )
+          .catch(() => {})
+      },
+      ready: Promise.all([snapshotReady, loadRenderer()]).then(
+        ([snapshot, { default: generateResumePreview }]) => {
+          signal.throwIfAborted()
 
-    signal.throwIfAborted()
+          // 只保留规范化后的快照，放大时无需再读一遍原始记录。
+          sourceReady = Promise.resolve({ ...snapshot })
+          bytes = JSON.stringify(snapshot).length * 2
 
-    return () =>
-      generateResumePreview(snapshot, request.resumeId, signal, retry)
+          return (thumbnail, renderSignal, retry) =>
+            generateResumePreview(
+              snapshot,
+              request.resumeId,
+              renderSignal,
+              retry,
+              thumbnail,
+            )
+        },
+      ),
+    }
   },
   useUserStore.getState().currentUser?.id ?? null,
 )

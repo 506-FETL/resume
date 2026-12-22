@@ -1,4 +1,5 @@
 import type { IDBPIndex, IDBPObjectStore } from 'idb'
+import { readResumeListTemplateBinding } from '@/lib/resume-template/list-binding'
 import { normalizeResumeType } from '@/lib/schema/resume/resume-type'
 import { getDB, type ResumeDB } from './database'
 
@@ -34,6 +35,9 @@ export async function getDashboardOfflineResumes() {
         type: normalizeResumeType(record.type),
         display_name: record.display_name,
         parent_resume_id: record.parent_resume_id,
+        templateBinding: readResumeListTemplateBinding(
+          record.data?.templateBinding,
+        ),
         isOffline: true,
       }
     }),

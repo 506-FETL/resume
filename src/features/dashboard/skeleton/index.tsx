@@ -1,4 +1,5 @@
-import { LoadingRegion } from '@/components/loading-skeleton'
+import { useIsMobile } from '@/hooks/use-mobile'
+import { LoadingRegion, PaperSkeleton } from '@/components/loading-skeleton'
 import { Skeleton } from '@/components/ui/skeleton'
 
 export function TodoSkeleton() {
@@ -27,7 +28,38 @@ export function StatSkeleton({ title }: { title: string }) {
   )
 }
 
+function DesktopResumesSkeleton() {
+  return (
+    <LoadingRegion label='正在加载最近简历' className='resume-spread'>
+      {[0, 1].map((item) => (
+        <div key={item} className='skeleton-group flex min-w-0 flex-col gap-3'>
+          <div className='desk-mount'>
+            <div className='desk-paper'>
+              <PaperSkeleton compact />
+            </div>
+          </div>
+          <div>
+            <div className='flex h-6 items-center gap-2'>
+              <Skeleton className='h-5 w-2/5' />
+              <Skeleton className='h-4 w-10 rounded-full' />
+            </div>
+            <Skeleton className='mt-1 h-4 w-1/2' />
+          </div>
+          <div className='mt-auto flex items-center gap-1'>
+            <Skeleton className='desk-edit h-8 w-24 max-w-[62%]' />
+            <Skeleton className='desk-export h-8 w-24' />
+          </div>
+        </div>
+      ))}
+    </LoadingRegion>
+  )
+}
+
 export function RecentResumesSkeleton() {
+  const mobile = useIsMobile()
+
+  if (!mobile) return <DesktopResumesSkeleton />
+
   return (
     <LoadingRegion label='正在加载最近简历' className='recent-list'>
       {[0, 1].map((item) => (

@@ -2,7 +2,11 @@ import { WORKSPACE_PATH } from '@/lib/workspace-path'
 import { readRecentCards } from '@/lib/recent-resume-storage'
 import { subscribeResumeReadChanges } from '@/lib/resume-read-events'
 import useUserStore from '@/store/user'
-import { dashboardFields, dashboardOrder } from './dashboard-query'
+import {
+  dashboardFields,
+  dashboardPreviewFields,
+  dashboardOrder,
+} from './dashboard-query'
 
 const endpoint = '/api/workspace-start'
 
@@ -90,6 +94,9 @@ export function createWorkspaceFetch(
       headers: {
         'content-type': 'application/json',
         'x-workspace-start': '1',
+        ...(window.matchMedia('(min-width: 768px)').matches && {
+          'x-workspace-preview': '1',
+        }),
         ...(authorization ? { authorization } : {}),
       },
       body,
@@ -181,7 +188,8 @@ export function createWorkspaceFetch(
       state.accountRevision !== 1 ||
       query.get('user_id') !== 'eq.' + owner ||
       query.size !== 4 ||
-      query.get('select') !== dashboardFields ||
+      (query.get('select') !== dashboardFields &&
+        query.get('select') !== dashboardPreviewFields) ||
       query.get('order') !== dashboardOrder ||
       query.get('limit') !== '2' ||
       !authorization

@@ -62,7 +62,8 @@ export function usePaginationPlan({
         }
 
         await Promise.all([
-          waitForResumeFont(source.ownerDocument, familyName, weights),
+          familyName !== 'system-ui' &&
+            waitForResumeFont(source.ownerDocument, familyName, weights),
           waitForResumeImages(source),
         ])
 

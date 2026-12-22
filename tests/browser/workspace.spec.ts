@@ -1,3 +1,4 @@
+import { checkWorkspaceLayout } from './workspace-layout'
 import { test, expect } from '@playwright/test'
 import { openAssistant, signIn } from './page'
 
@@ -59,7 +60,7 @@ test.beforeEach(async ({ page, baseURL }) => {
   )
 })
 
-test('两份同名简历逐行显示，空提醒一行可展开，图表和动态并列', async ({
+test('同名简历在桌面并排预览、手机逐行显示，编辑与检查各自对应原稿', async ({
   page,
 }) => {
   const { first, savedAt } = await page.evaluate(async () => ({
@@ -118,32 +119,7 @@ test('两份同名简历逐行显示，空提醒一行可展开，图表和动�
   await expect(page.getByRole('tabpanel', { name: '岗位分布' })).toBeVisible()
   await expect(page.getByText('84', { exact: true })).toBeVisible()
 
-  await expect(cards.locator('[data-resume-preview-state]')).toHaveCount(0)
-
-  for (const width of [1440, 1024, 733, 390, 320]) {
-    await page.setViewportSize({ width, height: 844 })
-
-    const rects = await cards.evaluateAll((nodes) =>
-      nodes.map((node) => node.getBoundingClientRect().toJSON()),
-    )
-
-    expect(rects[0].bottom).toBeLessThanOrEqual(rects[1].y)
-    expect(rects[0].x).toBeCloseTo(rects[1].x, 0)
-
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(width)
-
-    if (width >= 1280) {
-      const history = await page
-        .getByRole('heading', { name: '最近动态' })
-        .boundingBox()
-
-      expect(
-        Math.abs(history!.y - (await trend.boundingBox())!.y),
-      ).toBeLessThan(20)
-    }
-  }
+  await checkWorkspaceLayout(page, cards, trend)
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
 
@@ -266,7 +242,9 @@ test('单份简历和浅色周图，平均分仅首次可见时转动，减少�
   await expect(page).toHaveURL(/\/resume\/editor$/)
 })
 
-test('长名称不挤出手机屏幕，只读摘要，五条动态与图表收齐', async ({ page }) => {
+test('手机长名称只读摘要，切到桌面可重试失败的预览，图表与动态收齐', async ({
+  page,
+}) => {
   const id = '00000000-0000-4000-8000-000000000040'
   const now = new Date().toISOString()
 
@@ -294,14 +272,13 @@ test('长名称不挤出手机屏幕，只读摘要，五条动态与图表收�
     }),
   )
 
-  page.on('request', (request) => {
-    if (
-      /\/(resume_config|official_resume_template_versions)\?/.test(
-        request.url(),
-      )
-    )
-      requests++
-  })
+  await page.route(api + 'resume_config?*', (route) =>
+    route.fulfill(
+      ++requests === 1
+        ? { status: 403, json: { message: '暂不可用' } }
+        : { json: [{ ...card, self_evaluation: { content: '界面设计' } }] },
+    ),
+  )
 
   await page.route(rpc + 'get_workspace_insights', (route) =>
     route.fulfill({
@@ -362,6 +339,7 @@ test('长名称不挤出手机屏幕，只读摘要，五条动态与图表收�
     page.getByRole('region', { name: '最近动态' }).getByRole('link'),
   ).toHaveCount(5)
 
+  expect(requests).toBe(0)
   await page.setViewportSize({ width: 1360, height: 1100 })
 
   const plot = page.getByRole('tabpanel').locator('[data-slot=chart]')
@@ -377,8 +355,16 @@ test('长名称不挤出手机屏幕，只读摘要，五条动态与图表收�
     })
     .toBeLessThan(8)
 
+  const retry = page.getByRole('article').getByRole('button', { name: '重试' })
+
+  await retry.scrollIntoViewIfNeeded()
+  await expect(retry).toBeInViewport({ ratio: 1 })
+  await retry.click()
+
+  const ready = page.locator('[data-resume-preview-state=ready]')
+
+  await expect(ready).toHaveCount(2, { timeout: 15000 })
   await page.getByRole('button', { name: '切换导航栏' }).click()
-  await expect(page.getByRole('article').first()).toBeInViewport()
-  await expect(page.getByRole('article').last()).toBeInViewport()
-  expect(requests).toBe(0)
+  await expect(ready).toHaveCount(2)
+  expect(requests).toBe(2)
 })

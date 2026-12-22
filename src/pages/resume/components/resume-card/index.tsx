@@ -229,6 +229,7 @@ function ResumeCard({
             />
             <div className='resume-paper pointer-events-none'>
               <ResumeFocusPreview
+                thumbnail
                 key={`${accountId ?? 'offline'}:${resume.resume_id}:${updatedAt}`}
                 {...request}
               />

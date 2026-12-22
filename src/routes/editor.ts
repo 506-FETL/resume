@@ -11,7 +11,11 @@ import { setEditorOpening } from './editor-opening'
 // 仅在确认导航后启动。文档和权限仍由编辑页读取，列表不预取其他简历。
 export function prepareEditor(request: ResumePreviewRequest) {
   const previewKey = resumePreviewKey(request)
-  const entry = useResumePreviewStore.getState().entries[previewKey]
+  const { entries } = useResumePreviewStore.getState()
+
+  const entry =
+    entries[previewKey] ??
+    entries[resumePreviewKey({ ...request, thumbnail: true })]
 
   setEditorOpening(
     entry && entry.status !== 'error'

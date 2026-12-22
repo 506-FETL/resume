@@ -96,11 +96,6 @@
     --row: 102px;
   }
 }
-@container (width >= 48rem) {
-  #workspace-opening article {
-    width: calc((100% - clamp(2rem, 4.5cqw, 4rem)) * 0.608);
-  }
-}
 #workspace-opening article button {
   box-sizing: border-box;
   width: 100%;
@@ -139,4 +134,68 @@
 #workspace-opening article button:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: 2px;
+}
+
+/* 主样式到达前也按桌面预览留位，不读取简历正文。 */
+@media (min-width: 768px) {
+  #workspace-opening h1 {
+    line-height: 42px;
+  }
+  #workspace-opening article {
+    --spread: 100cqw;
+    --sheet: clamp(9rem, 48cqw, 14rem);
+    --paper-top: clamp(1.25rem, var(--spread) * 0.05, 2rem);
+    width: var(--spread);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(0.75rem, 2cqw, 1.5rem);
+    border: none;
+    background: linear-gradient(var(--placeholder) 0 0) top / 100% var(--sheet)
+      no-repeat;
+  }
+  @container (width >= 48rem) {
+    #workspace-opening article {
+      --spread: calc((100cqw - clamp(2rem, 4.5cqw, 4rem)) * 1.55 / 2.55);
+      --sheet: clamp(12rem, var(--spread) * 0.36, 16rem);
+    }
+  }
+  #workspace-opening article:empty::before,
+  #workspace-opening article:empty::after,
+  #workspace-opening article button::before {
+    width: min(77%, calc(var(--sheet) * 1.01));
+    height: calc(var(--sheet) - var(--paper-top));
+    margin: var(--paper-top) auto 0;
+    background: white;
+    border-radius: 3px 3px 0 0;
+    border: none;
+  }
+  #workspace-opening article button,
+  #workspace-opening article button + button {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 0;
+    border: none;
+    font-size: 20px;
+  }
+  #workspace-opening article button::after {
+    margin: 0;
+  }
+  #workspace-opening article:has(button:only-child) {
+    grid-template-columns: 1fr;
+    background-size: 42% var(--sheet);
+    background-position: top left;
+  }
+  #workspace-opening article button:only-child {
+    display: grid;
+    grid-template-columns: 42% 1fr;
+    gap: 0.75rem clamp(0.75rem, var(--spread) * 0.04, 2rem);
+    align-items: end;
+  }
+  #workspace-opening article button:only-child::before {
+    grid-row: span 2;
+  }
+  #workspace-opening article button:only-child::after {
+    align-self: start;
+    justify-self: start;
+  }
 }

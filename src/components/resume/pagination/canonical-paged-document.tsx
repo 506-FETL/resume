@@ -2,9 +2,10 @@ import type { PropsWithChildren, Ref } from 'react'
 import type { ResumeDocumentStateChange } from './types'
 import type { TemplateDefinition } from '@/lib/resume-template/definition-schema'
 import type { ResumeAppearanceConfig } from '@/lib/schema'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, use, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { TemplatePageBackground } from '@/components/resume/runtime/template-page-background'
+import { ResumeThumbnailContext } from '@/components/resume/runtime/thumbnail-context'
 import { TemplateRegionContext } from '@/components/resume/runtime/template-region-context'
 import { useResumeStyles } from '@/hooks/use-resume-styles'
 import { resolveTemplatePage } from '@/lib/resume-template/declarative/page'
@@ -42,6 +43,9 @@ export default function CanonicalPagedDocument({
 }: PropsWithChildren<CanonicalPagedDocumentProps>) {
   const { appearance: resolvedAppearance, font } = useResumeStyles(appearance)
 
+  const thumbnail = use(ResumeThumbnailContext)
+  const familyName = thumbnail ? 'system-ui' : font.familyName
+
   const plan = useMemo(
     () => resolveTemplatePage(definition, resolvedAppearance),
     [definition, resolvedAppearance],
@@ -64,7 +68,7 @@ export default function CanonicalPagedDocument({
     viewport,
     source,
     contentVersion,
-    familyName: font.familyName,
+    familyName,
     weights: fontWeights,
   })
 
@@ -85,13 +89,13 @@ export default function CanonicalPagedDocument({
     onStateChange?.({
       status,
       signature: snapshot?.signature ?? null,
-      fontFamily: font.familyName,
+      fontFamily: familyName,
       fontWeights,
       error,
     })
   }, [
     error,
-    font.familyName,
+    familyName,
     fontWeights,
     onStateChange,
     snapshot?.signature,
@@ -99,7 +103,7 @@ export default function CanonicalPagedDocument({
   ])
 
   const fontStyle = {
-    fontFamily: font.fontFamily,
+    fontFamily: thumbnail ? familyName : font.fontFamily,
     fontSynthesis: 'none' as const,
   }
 

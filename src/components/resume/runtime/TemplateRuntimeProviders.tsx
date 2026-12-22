@@ -2,7 +2,8 @@ import type { PropsWithChildren } from 'react'
 import type { TemplateResumeData } from '@/components/resume/runtime/context/resume-data-context'
 import type { TemplateDefinition } from '@/lib/resume-template/definition-schema'
 import type { ResumeAppearanceConfig } from '@/lib/schema'
-import { useMemo } from 'react'
+import { use, useMemo } from 'react'
+import { ResumeThumbnailContext } from './thumbnail-context'
 import { ResumeContext } from '@/components/resume/runtime/context/resume-context'
 import { TemplateResumeDataProvider } from '@/components/resume/runtime/context/resume-data-context'
 import { getTemplateProjection } from './template-projection'
@@ -21,6 +22,8 @@ export function TemplateRuntimeProviders({
   projectionReferenceDate: string
   tokens?: TemplateDefinition['tokens']
 }>) {
+  const thumbnail = use(ResumeThumbnailContext)
+
   const { font, spacing, theme } = useMemo(() => {
     const normalized = normalizeResumeAppearance(appearance)
     const styles = resolveResumeAppearanceStyles(normalized)
@@ -66,7 +69,7 @@ export function TemplateRuntimeProviders({
           data-resume-runtime-root
           data-resume-runtime-ready='true'
           style={{
-            fontFamily: font.fontFamily,
+            fontFamily: thumbnail ? 'system-ui' : font.fontFamily,
             fontSynthesis: 'none',
             fontSize: font.contentSize,
             fontWeight: font.normalWeight,
