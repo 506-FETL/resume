@@ -56,7 +56,7 @@ test('续期后优先返回 SDK 会话，列表滞后时仍只读当前账号的
     .mockResolvedValueOnce(Response.json(auth))
     .mockReturnValueOnce(pending)
 
-  const result = await call(send)
+  const result = await call(send, token, { 'x-workspace-preview': '1' })
 
   expect(result.headers.get('cache-control')).toContain('no-store')
   expect(result.headers.has('access-control-allow-origin')).toBe(false)
@@ -95,7 +95,7 @@ test('续期后优先返回 SDK 会话，列表滞后时仍只读当前账号的
   )
 
   expect(url.searchParams.get('select')).toBe(
-    'resume_id,created_at,updated_at,type,display_name,parent_resume_id',
+    'resume_id,created_at,updated_at,type,display_name,parent_resume_id,template_binding',
   )
 
   const headers = new Headers(query[1]?.headers)
@@ -117,6 +117,11 @@ test('已有登录只读一次列表，服务端不代为刷新，空列表保�
   const r = await call(send, { owner }, { authorization: 'Bearer current' })
 
   expect(await r.json()).toEqual({ data: [], count: 0 })
+
+  expect(
+    new URL(String(send.mock.calls[0][0])).searchParams.get('select'),
+  ).toBe('resume_id,created_at,updated_at,type,display_name,parent_resume_id')
+
   expect(send).toHaveBeenCalledOnce()
 
   expect(new Headers(send.mock.calls[0][1]?.headers).get('authorization')).toBe(

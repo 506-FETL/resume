@@ -18,7 +18,7 @@ export function EditorOpening({
 
   const acquire = useResumePreviewStore((state) => state.acquire)
 
-  // 首次点击可能早于模板返回，沿用卡片正在准备的这一份。
+  // 首次点击可能早于模板返回，复用卡片的正文，按简历原字体出图。
   useLayoutEffect(() => {
     if (id === request.resumeId) return acquire(request)
   }, [acquire, id, request])

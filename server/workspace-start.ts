@@ -1,5 +1,6 @@
 import {
   dashboardFields,
+  dashboardPreviewFields,
   dashboardOrder,
 } from '../src/lib/supabase/dashboard-query.js'
 
@@ -25,12 +26,13 @@ async function lookup(
   key: string,
   owner: string,
   authorization: string,
+  preview: boolean,
   signal: AbortSignal,
 ) {
   const url = new URL('/rest/v1/dashboard_resume_cards', base)
 
   url.search = new URLSearchParams({
-    select: dashboardFields,
+    select: preview ? dashboardPreviewFields : dashboardFields,
     user_id: 'eq.' + owner,
     order: dashboardOrder,
     limit: '2',
@@ -70,6 +72,7 @@ export async function workspaceStart(
   send: typeof fetch = fetch,
 ) {
   const headers = request.headers
+  const preview = headers.get('x-workspace-preview') === '1'
   const site = headers.get('sec-fetch-site')
 
   if (request.method !== 'POST') return fail(405)
@@ -118,6 +121,7 @@ export async function workspaceStart(
       key,
       body.owner,
       bearer,
+      preview,
       request.signal,
     )
 
@@ -195,6 +199,7 @@ export async function workspaceStart(
           key,
           owner,
           'Bearer ' + session.access_token,
+          preview,
           request.signal,
         )
 

@@ -90,6 +90,7 @@ for (const scenario of [
       const req = route.request()
 
       expect(req.method()).toBe('POST')
+      expect(req.headers()['x-workspace-preview']).toBe('1')
 
       expect(req.postDataJSON()).toEqual(
         valid ? { owner: ownerId } : { refresh_token: 'old' },
@@ -149,9 +150,11 @@ for (const scenario of [
     await expect(edit).toBeVisible()
 
     await expect(page.getByText('全部 1 份')).toBeVisible()
-    await expect(page.locator('[data-resume-preview-state]')).toHaveCount(0)
-
     await edit.click({ trial: true, timeout: 5000 })
+
+    await expect(
+      page.locator('[data-resume-preview-state=ready]'),
+    ).toContainText('示例')
 
     const actual = await page.evaluate(() =>
       localStorage.getItem('sb-p0-auth-token'),

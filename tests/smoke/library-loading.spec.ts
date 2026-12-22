@@ -159,7 +159,9 @@ test('操作弹窗脚本失败时仍能使用列表，重试只打开选中的�
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
-test('可见纸页在排版脚本完成前准备所用字形', async ({ page }) => {
+test('缩略图不加载简历字体，放大后在排版脚本完成前准备字形', async ({
+  page,
+}) => {
   let release!: () => void
 
   const pending = new Promise<void>((resolve) => {
@@ -193,14 +195,28 @@ test('可见纸页在排版脚本完成前准备所用字形', async ({ page }) 
   try {
     await page.goto('/resume', { waitUntil: 'domcontentloaded' })
     await expect(page.locator('[data-resume-edit-trigger]')).toBeEnabled()
+
+    await expect(
+      page.locator('[data-resume-preview-state=preparing]'),
+    ).toBeVisible()
+
+    expect(fonts).toEqual([])
+    await page.getByRole('button', { name: '放大预览列表验收' }).press('Enter')
     await expect.poll(() => fonts.length).toBeGreaterThan(0)
   } finally {
     release()
   }
 
-  await expect(page.locator('[data-resume-preview-state=ready]')).toContainText(
-    '示例用户',
+  const root = '[data-resume-preview-state=ready] [data-resume-runtime-root]'
+
+  await expect(page.getByRole('dialog').locator(root).first()).toHaveCSS(
+    'font-family',
+    /Noto Sans SC/,
   )
+
+  await expect(
+    page.locator('[data-resume-row]').locator(root).first(),
+  ).toHaveCSS('font-family', /system-ui/)
 
   expect(new Set(fonts).size).toBe(fonts.length)
 })
@@ -213,7 +229,7 @@ for (const early of [false, true]) {
 
   test(
     early
-      ? '预览还在生成时点开简历复用同一次排版，按托管环境加载内核并处理副本失败'
+      ? '缩略图生成中点开简历复用排版脚本，按托管环境加载内核并处理副本失败'
       : '编辑器内核慢到时保留只读首张纸，权限和文档确认后才允许编辑',
     async ({ page }) => {
       let release!: () => void
@@ -289,6 +305,11 @@ for (const early of [false, true]) {
         releasePaper()
         await expect(preview).toContainText('示例用户')
         await expect(preview.locator('[inert]')).toBeVisible()
+
+        await expect(
+          preview.locator('[data-resume-runtime-root]').first(),
+        ).toHaveCSS('font-family', /Noto Sans SC/)
+
         await expect(page.locator('input[autocomplete=name]')).toHaveCount(0)
 
         if (early) expect(requests).toBe(1)

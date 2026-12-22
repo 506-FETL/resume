@@ -271,7 +271,12 @@ for (const width of [390, 1440]) {
       await page.goto('/workspace')
       await expect(page.getByText('全部 6 份')).toBeVisible()
 
-      await expect(page.locator('[data-resume-preview-state]')).toHaveCount(0)
+      if (width >= 768)
+        await expect(
+          page.locator('[data-resume-preview-state=ready]'),
+        ).toContainText('未持久化的正文', { timeout: 15000 })
+      else
+        await expect(page.locator('[data-resume-preview-state]')).toHaveCount(0)
 
       const edit = page.getByRole('button', { name: '编辑《前端开发》' })
 
@@ -285,10 +290,11 @@ for (const width of [390, 1440]) {
   })
 }
 
-test('摘要换版后更新名称与来源，无需读取正文、字体和模板', async ({
+test('手机摘要换版后更新名称与来源，无需读取正文、字体和模板', async ({
   page,
   baseURL,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
   await prepare(page, baseURL)
 
   const details: string[] = []
@@ -352,4 +358,43 @@ test('摘要换版后更新名称与来源，无需读取正文、字体和模�
   await expect(page.getByText('岗位版本')).toBeVisible()
   await expect(page.getByText('前端开发')).toHaveCount(0)
   expect(details).toEqual([])
+})
+
+test('桌面往返工作台和我的简历，放大同一版本只读一次正文', async ({
+  page,
+  baseURL,
+}) => {
+  await prepare(page, baseURL)
+
+  let details = 0
+
+  await page.route(endpoint + 'rpc/get_resume_library_counts', (route) =>
+    route.fulfill({
+      json: { all: 1, roots: 1, variants: 0, readyVariants: 0, pending: 0 },
+    }),
+  )
+
+  await page.route(endpoint + 'resume_config?*', (route) => {
+    const query = new URL(route.request().url()).searchParams
+
+    if (!query.has('resume_id')) return route.fulfill({ json: [row] })
+
+    details++
+
+    return route.fallback()
+  })
+
+  const ready = '[data-resume-preview-state=ready]'
+  const body = '未持久化的正文'
+
+  await page.goto('/workspace')
+  await expect(page.locator('article ' + ready)).toContainText(body)
+  await page.getByRole('button', { name: '查看全部简历' }).click()
+  await expect(page.locator('[data-resume-row] ' + ready)).toContainText(body)
+  await page.getByRole('button', { name: '放大预览前端开发' }).press('Enter')
+  await expect(page.getByRole('dialog').locator(ready)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByLabel('工作台', { exact: true }).click()
+  await expect(page.locator('article ' + ready)).toContainText(body)
+  expect(details).toBe(1)
 })

@@ -59,7 +59,11 @@ async function openGallery(page: Page, baseURL?: string) {
     )
       return route.fulfill({ status: 403, json: { message: '预览暂不可用' } })
 
-    return route.fulfill({ json: [{ ...fields, ...row }] })
+    return route.fulfill({
+      json: [
+        { ...fields, ...row, font: { fontFamily: 'tinos', fontSize: 14 } },
+      ],
+    })
   })
 
   await page.goto('/resume')
@@ -71,12 +75,22 @@ async function openGallery(page: Page, baseURL?: string) {
   return { cards, detailReads, listReads: () => listReads }
 }
 
-test('画廊按实际宽度排布，纸张预览可单独重试，放大复用首页并回焦', async ({
+test('画廊按实际宽度排布，纸张预览可单独重试，放大复用正文并回焦', async ({
   page,
   baseURL,
   browserName,
 }) => {
   await page.setViewportSize({ width: 1640, height: 995 })
+
+  const fonts: string[] = []
+
+  page.on('request', (request) => {
+    if (
+      request.resourceType() === 'font' &&
+      /noto-sans-sc|tinos/.test(request.url())
+    )
+      fonts.push(request.url())
+  })
 
   const { cards, detailReads, listReads } = await openGallery(page, baseURL)
   const first = cards.first()
@@ -97,6 +111,11 @@ test('画廊按实际宽度排布，纸张预览可单独重试，放大复用�
   await expect(cards.last()).toBeInViewport({ ratio: 1 })
   expect(detailReads.length).toBe(6)
 
+  const thumbnail = first.locator('[data-resume-runtime-root]').first()
+
+  await expect(thumbnail).toHaveCSS('font-family', /system-ui/)
+  expect(fonts).toEqual([])
+
   const initialReads = listReads()
 
   const zoom = first.getByRole('button', { name: '放大预览全栈开发' })
@@ -114,7 +133,7 @@ test('画廊按实际宽度排布，纸张预览可单独重试，放大复用�
 
   await expect(zoom).toBeFocused()
 
-  // 模拟视口通知延迟，放大框不能等下一次相交回调才显示已有纸页。
+  // 模拟视口通知延迟，打开弹窗就应开始正式排版。
   await page.evaluate(() => {
     const observe = IntersectionObserver.prototype.observe
 
@@ -136,8 +155,14 @@ test('画廊按实际宽度排布，纸张预览可单独重试，放大复用�
       dialog.locator('[data-resume-preview-state=ready] [inert]'),
     ).toBeVisible()
 
+    await expect(
+      dialog.locator('[data-resume-runtime-root]').first(),
+    ).toHaveCSS('font-family', /Tinos/)
+
+    expect(fonts.some((url) => url.includes('tinos'))).toBe(true)
     await page.keyboard.press('Escape')
     await expect(zoom).toBeFocused()
+    await expect(thumbnail).toHaveCSS('font-family', /system-ui/)
   }
 
   await zoom.click()

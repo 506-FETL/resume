@@ -1,5 +1,6 @@
 import type { ResumePreviewPaper } from '../../preview-types'
 import type { PersistedResumeSnapshot } from '@/lib/schema/resume/persisted'
+import { ResumeThumbnailContext } from '@/components/resume/runtime/thumbnail-context'
 import { createRoot } from 'react-dom/client'
 import { ErrorBoundary } from 'react-error-boundary'
 import { releasePreviewPaper } from '../../preview-types'
@@ -10,6 +11,7 @@ export async function generateResumePreview(
   resumeId: string,
   signal: AbortSignal,
   retry: boolean,
+  thumbnail: boolean,
 ) {
   signal.throwIfAborted()
 
@@ -33,16 +35,18 @@ export async function generateResumePreview(
 
       root.render(
         <ErrorBoundary fallback={null} onError={reject}>
-          <PreviewGenerator
-            snapshot={snapshot}
-            signal={signal}
-            retry={retry}
-            onReady={(paper) => {
-              if (signal.aborted) releasePreviewPaper(paper)
-              else resolve(paper)
-            }}
-            onError={reject}
-          />
+          <ResumeThumbnailContext value={thumbnail}>
+            <PreviewGenerator
+              snapshot={snapshot}
+              signal={signal}
+              retry={retry}
+              onReady={(paper) => {
+                if (signal.aborted) releasePreviewPaper(paper)
+                else resolve(paper)
+              }}
+              onError={reject}
+            />
+          </ResumeThumbnailContext>
         </ErrorBoundary>,
       )
     })

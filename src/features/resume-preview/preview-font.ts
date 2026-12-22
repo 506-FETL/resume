@@ -1,3 +1,4 @@
+import type { ORDERType } from '@/lib/schema'
 import type { PersistedResumeSnapshot } from '@/lib/schema/resume/persisted'
 import '@fontsource-variable/noto-sans-sc/wght.css'
 
@@ -30,17 +31,24 @@ export async function warmPreviewFont(
 
   if (family && family !== 'noto-sans-sc') return
 
+  // 从简历移除栏目后，快照仍会保留原文，不能用它预加载字形。
+  function visible(key: ORDERType) {
+    if (data.order && !data.order.includes(key)) return false
+
+    return key === 'basics' || !data.visibility?.[key]
+  }
+
   const text = [
-    data.basics?.name,
-    !data.visibility?.job_intent && data.job_intent?.jobIntent,
-    !data.visibility?.edu_background &&
+    visible('basics') && data.basics?.name,
+    visible('job_intent') && data.job_intent?.jobIntent,
+    visible('edu_background') &&
       data.edu_background?.items?.[0]?.hidden === false &&
       data.edu_background.items[0].schoolName,
-    !data.visibility?.self_evaluation && data.self_evaluation?.content,
+    visible('self_evaluation') && data.self_evaluation?.content,
   ]
     .filter((part): part is string => typeof part === 'string')
     .map((part) => part.slice(0, 160).replace(/<[^>]*>/g, ''))
-    .join(' ')
+    .join('')
 
   if (!text.trim()) return
 

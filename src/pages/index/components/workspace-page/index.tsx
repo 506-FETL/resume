@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import AnimatedContent from '@/components/motion/animated-content'
 import { PageLayout } from '@/components/layout/page-layout'
 import { Button } from '@/components/ui/button'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { useDelayedBusy } from '@/hooks/use-delayed-busy'
 import { RecentResumesSkeleton } from '@/features/dashboard/skeleton'
 import { DashboardPageSkeleton } from '@/components/page-skeletons/dashboard'
@@ -69,6 +70,7 @@ function LoginStatus() {
 }
 
 export default function DashboardPage() {
+  const mobile = useIsMobile()
   const user = useUserStore((state) => state.currentUser)
   const authStatus = useUserStore((state) => state.authStatus)
   const { openCreate, dialogProps } = useCreationDialog()
@@ -199,11 +201,26 @@ export default function DashboardPage() {
                       }
                     >
                       {recentResumes.length ? (
-                        <div className='recent-list'>
+                        <div
+                          className={
+                            mobile
+                              ? 'recent-list'
+                              : recentResumes.length === 1
+                                ? 'resume-spread resume-single'
+                                : 'resume-spread'
+                          }
+                        >
                           {recentResumes.map((resume) => (
                             <RecentResumeCard
                               key={`${accountId ?? 'guest'}:${resume.isOffline ? 'local' : 'cloud'}:${resume.resume_id}`}
                               resume={resume}
+                              accountId={accountId}
+                              mobile={mobile}
+                              pending={
+                                !resume.isOffline &&
+                                !cloudHasLoaded &&
+                                cloudState.loading
+                              }
                             />
                           ))}
                         </div>

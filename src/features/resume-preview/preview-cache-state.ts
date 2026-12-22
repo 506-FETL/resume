@@ -1,16 +1,26 @@
 import type {
   PrepareResumePreview,
+  PreviewPreparation,
   RenderResumePreview,
   ResumePreviewEntry,
   ResumePreviewRequest,
 } from './preview-types'
 import { create } from 'zustand'
-import { releasePreviewPaper, resumePreviewKey } from './preview-types'
+import {
+  releasePreviewPaper,
+  resumePreviewKey,
+  resumePreviewVersion,
+} from './preview-types'
 
 const MAX_PREVIEWS = 40
 const MAX_PREVIEW_BYTES = 32 * 1024 * 1024
 const MAX_PENDING_PREVIEWS = 2
 const RELEASE_DELAY_MS = 50
+
+interface SharedPreparation {
+  source: PreviewPreparation
+  controller: AbortController
+}
 
 interface PreviewJob {
   key: string
@@ -36,6 +46,7 @@ export function createResumePreviewStore(
   const recent = new Set<string>()
   const latest = new Map<string, string>()
   const jobs = new Map<string, PreviewJob>()
+  const preparations = new Map<string, SharedPreparation>()
   let active: PreviewJob | null = null
   let accountGeneration = 0
 
@@ -48,8 +59,17 @@ export function createResumePreviewStore(
       delete entries[key]
       recent.delete(key)
 
-      if (entry && latest.get(entry.request.resumeId) === key)
+      if (Object.values(entries).some((item) => item.version === entry.version))
+        return 0
+
+      const bytes = preparations.get(entry.version)?.source.bytes ?? 0
+
+      preparations.delete(entry.version)
+
+      if (latest.get(entry.request.resumeId) === entry.version)
         latest.delete(entry.request.resumeId)
+
+      return bytes
     }
 
     function prune() {
@@ -62,19 +82,22 @@ export function createResumePreviewStore(
         0,
       )
 
+      // 同一版本的正文只占一份缓存预算，两种纸页分别计入。
+      for (const { source } of preparations.values()) bytes += source.bytes
+
       for (const key of recent) {
         const entry = entries[key]
 
         if (consumers.has(key) || jobs.has(key)) continue
 
-        const superseded = latest.get(entry.request.resumeId) !== key
+        const superseded = latest.get(entry.request.resumeId) !== entry.version
 
         if (!superseded && count <= MAX_PREVIEWS && bytes <= MAX_PREVIEW_BYTES)
           continue
 
         bytes -= entry.status === 'ready' ? entry.paper.bytes : 0
+        bytes -= remove(entries, key)
         count -= 1
-        remove(entries, key)
       }
 
       set({ entries })
@@ -95,9 +118,12 @@ export function createResumePreviewStore(
     function renderNext() {
       if (active) return
 
-      const job = [...jobs.values()].find(
+      const ready = [...jobs.values()].filter(
         (candidate) => candidate.render && consumers.has(candidate.key),
       )
+
+      const job =
+        ready.find((item) => !item.entry.request.thumbnail) ?? ready[0]
 
       if (!job?.render) return
 
@@ -113,7 +139,11 @@ export function createResumePreviewStore(
       }))
 
       job
-        .render()
+        .render(
+          !!entry.request.thumbnail,
+          job.controller.signal,
+          entry.attempt > 0,
+        )
         .then((paper) => {
           if (active !== job || job.controller.signal.aborted) {
             releasePreviewPaper(paper)
@@ -165,7 +195,25 @@ export function createResumePreviewStore(
         },
       }))
 
-      prepare(entry.request, job.controller.signal, entry.attempt > 0)
+      // 同版共用正文、模板和排版模块。两种纸页独立生成和重试。
+      const { version } = entry
+      let preparation = preparations.get(version)
+
+      if (!preparation) {
+        const controller = new AbortController()
+
+        preparation = {
+          controller,
+          source: prepare(entry.request, controller.signal),
+        }
+
+        preparations.set(version, preparation)
+      }
+
+      if (!entry.request.thumbnail)
+        preparation.source.warmFont(job.controller.signal)
+
+      preparation.source.ready
         .then((render) => {
           if (jobs.get(key) !== job) return
 
@@ -180,6 +228,11 @@ export function createResumePreviewStore(
           const discard = job.controller.signal.aborted || !consumers.has(key)
 
           // 任一分支失败后，停止仍在等待正文的并行任务。
+          if (preparations.get(version) === preparation) {
+            preparations.delete(version)
+            preparation.controller.abort()
+          }
+
           job.controller.abort()
 
           if (discard) return discardPreparation(job)
@@ -195,9 +248,22 @@ export function createResumePreviewStore(
     function pump() {
       renderNext()
 
-      for (const [key, entry] of Object.entries(get().entries)) {
-        if (jobs.size >= MAX_PENDING_PREVIEWS) break
-        if (entry.status !== 'queued' || !consumers.has(key)) continue
+      const queued = Object.entries(get().entries)
+        .filter(
+          ([key, entry]) => entry.status === 'queued' && consumers.has(key),
+        )
+        .sort(
+          ([, a], [, b]) =>
+            Number(!!a.request.thumbnail) - Number(!!b.request.thumbnail),
+        )
+
+      for (const [key, entry] of queued) {
+        // 放大已有缩略图不新增正文读取，无需等待其他卡片的慢请求。
+        if (
+          jobs.size >= MAX_PENDING_PREVIEWS &&
+          !preparations.has(entry.version)
+        )
+          continue
 
         prepareNext(key, entry)
       }
@@ -209,20 +275,21 @@ export function createResumePreviewStore(
       acquire(request) {
         if (request.accountId !== get().accountId) return () => undefined
 
-        const key = resumePreviewKey(request)
+        const version = resumePreviewVersion(request)
+        const key = resumePreviewKey(request, version)
         const generation = accountGeneration
 
         clearTimeout(jobs.get(key)?.releaseTimer)
         consumers.set(key, (consumers.get(key) ?? 0) + 1)
         recent.delete(key)
         recent.add(key)
-        latest.set(request.resumeId, key)
+        latest.set(request.resumeId, version)
 
         if (!get().entries[key]) {
           set((state) => ({
             entries: {
               ...state.entries,
-              [key]: { request, attempt: 0, status: 'queued' },
+              [key]: { request, version, attempt: 0, status: 'queued' },
             },
           }))
         }
@@ -247,6 +314,15 @@ export function createResumePreviewStore(
 
               // 云端读取支持取消，IndexedDB 和共享模板需等准备真正结束再释放并发位。
               job.controller.abort()
+
+              const stillNeeded = [...consumers.keys()].some(
+                (other) => get().entries[other]?.version === version,
+              )
+
+              if (!stillNeeded) {
+                preparations.get(version)?.controller.abort()
+                preparations.delete(version)
+              }
             }, RELEASE_DELAY_MS)
           } else if (!remaining && get().entries[key]?.status === 'queued') {
             const entries = { ...get().entries }
@@ -284,6 +360,8 @@ export function createResumePreviewStore(
         })
 
         jobs.clear()
+        preparations.forEach(({ controller }) => controller.abort())
+        preparations.clear()
         active = null
 
         Object.values(get().entries).forEach((entry) => {
