@@ -3,7 +3,7 @@ import {
   EXPERIENCE_IMAGE_MIMES,
   EXPERIENCE_SPREADSHEET_MIMES,
 } from '../shared/experience-file-formats.ts'
-import { BUCKET } from '../experience-sources/constants.ts'
+import { BUCKET } from '../shared/experience-source-bucket.ts'
 import { FileInputError } from './file-request.ts'
 import type { OriginalFile } from './file-scope.ts'
 import { isRecord } from './values.ts'

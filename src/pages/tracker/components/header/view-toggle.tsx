@@ -1,4 +1,4 @@
-import type { ViewMode } from '@/features/tracker/types'
+import type { ViewMode } from '@/lib/tracker/types'
 import { Kanban, List } from 'lucide-react'
 import { useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'

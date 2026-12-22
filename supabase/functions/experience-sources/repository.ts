@@ -2,7 +2,7 @@ import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.103.
 import type { SourceRow } from './records.ts'
 import { SOURCE_FIELDS } from './records.ts'
 import { fail } from './errors.ts'
-import { BUCKET } from './constants.ts'
+import { BUCKET } from '../shared/experience-source-bucket.ts'
 
 export async function ownedSource(
   admin: SupabaseClient,

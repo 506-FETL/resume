@@ -1,4 +1,4 @@
-import { prepareEditor } from '@/routes/editor'
+import { prepareEditor } from '@/routes/editor/entry'
 import { Checkbox } from '@/components/ui/checkbox'
 import { jobContextUrl } from '@/lib/job-context-url'
 import { toast } from 'sonner'

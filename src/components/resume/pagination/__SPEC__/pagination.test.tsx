@@ -1,0 +1,204 @@
+// @vitest-environment jsdom
+import { act, renderHook } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+import { usePaginationPlan } from '../use-pagination-plan'
+import {
+  measurePaginationSnapshot,
+  waitForResumeFont,
+  waitForResumeImages,
+} from '../utils'
+import { useResumePrint } from '../use-resume-print'
+import type { ResumeDocumentState } from '../types'
+
+const { toast, print, options } = vi.hoisted(() => ({
+  toast: { info: vi.fn(), error: vi.fn() },
+  print: vi.fn(),
+  options: vi.fn(),
+}))
+
+vi.mock('sonner', () => ({ toast }))
+
+vi.mock('react-to-print', () => ({
+  useReactToPrint: (value: unknown) => {
+    options(value)
+
+    return print
+  },
+}))
+
+function layout() {
+  const page = document.createElement('div')
+  const viewport = document.createElement('div')
+  const source = document.createElement('div')
+
+  page.append(viewport)
+  viewport.append(source)
+  page.getBoundingClientRect = () => new DOMRect(0, 0, 210, 297)
+  viewport.getBoundingClientRect = () => new DOMRect(10, 10, 190, 277)
+  source.getBoundingClientRect = () => new DOMRect(10, 10, 190, 120)
+
+  return {
+    page,
+    viewport,
+    source,
+    familyName: 'system-ui',
+    weights: [400],
+    fontFamily: 'system-ui',
+  }
+}
+
+afterEach(() => {
+  vi.clearAllMocks()
+  vi.useRealTimers()
+})
+
+it('连续两帧稳定后发布签名，换版保留上一版预览，模板失败可在资源恢复后再次测量', async () => {
+  vi.useFakeTimers()
+
+  const elements = layout()
+
+  const { result, rerender } = renderHook(
+    (contentVersion: string) =>
+      usePaginationPlan({ ...elements, contentVersion }),
+    { initialProps: '1' },
+  )
+
+  const advance = async () =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(80)
+    })
+
+  await advance()
+  expect(result.current.status).toBe('ready')
+
+  const snapshot = result.current.snapshot
+
+  expect(snapshot?.segments).toEqual([
+    { start: 0, end: 120, startKey: 'start', endKey: 'end' },
+  ])
+
+  const gate = document.createElement('div')
+
+  gate.dataset.resumeRuntimeReady = 'false'
+  gate.dataset.resumeRuntimeError = '素材失效'
+  elements.source.append(gate)
+  rerender('2')
+  expect(result.current.snapshot).toBeNull()
+  expect(result.current.displaySnapshot).toBe(snapshot)
+  await advance()
+  expect(result.current.error).toBe('素材失效')
+
+  await act(async () => {
+    gate.remove()
+  })
+
+  await advance()
+  expect(result.current.status).toBe('ready')
+  expect(result.current.error).toBeNull()
+})
+
+it('几何持续改变时超出稳定帧预算，破损区域不能生成分页计划', async () => {
+  vi.useFakeTimers()
+
+  const elements = layout()
+  let height = 120
+
+  elements.source.getBoundingClientRect = () => new DOMRect(0, 0, 180, height++)
+
+  const { result, unmount } = renderHook(() =>
+    usePaginationPlan({ ...elements, contentVersion: 'v' }),
+  )
+
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(220)
+  })
+
+  expect(result.current.error).toContain('未稳定')
+  unmount()
+
+  const source = document.createElement('div')
+
+  source.dataset.resumeRegionSource = 'main'
+  elements.source.append(source)
+  expect(() => measurePaginationSnapshot(elements)).toThrow(/缺少测量视口/)
+  elements.source.dataset.resumeRegionViewport = 'main'
+  elements.source.getBoundingClientRect = () => new DOMRect()
+  expect(() => measurePaginationSnapshot(elements)).toThrow(/没有可用空间/)
+})
+
+it('字重缺失、解码失败、解码超时都会阻止发布，定时器随请求结束释放', async () => {
+  const doc = document.implementation.createHTMLDocument()
+  const load = vi.fn().mockResolvedValue([])
+
+  Object.assign(doc, {
+    fonts: { load, ready: Promise.resolve(), check: () => false },
+  })
+
+  await expect(waitForResumeFont(doc, '示例', [400])).rejects.toThrow(/未注册/)
+  load.mockResolvedValue([{}])
+
+  await expect(waitForResumeFont(doc, '示例', [400])).rejects.toThrow(
+    /加载失败/,
+  )
+
+  vi.useFakeTimers()
+
+  const image = document.createElement('img')
+
+  doc.body.append(image)
+  image.decode = vi.fn().mockResolvedValue(undefined)
+  await expect(waitForResumeImages(doc)).rejects.toThrow(/加载失败/)
+  image.decode = () => new Promise(() => {})
+
+  const rejected = expect(waitForResumeImages(doc)).rejects.toThrow(/加载超时/)
+
+  await vi.advanceTimersByTimeAsync(10000)
+  await rejected
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+it('未就绪和分页错误均不调用打印，异常副本立即释放并透出原因', async () => {
+  const state: ResumeDocumentState = {
+    status: 'measuring',
+    fontFamily: '测试',
+    fontWeights: [400],
+    error: null,
+    signature: null,
+  }
+
+  const { result, rerender } = renderHook(
+    (documentState: ResumeDocumentState) =>
+      useResumePrint({
+        documentState,
+        contentRef: { current: null },
+        documentTitle: '测试',
+      }),
+    { initialProps: state },
+  )
+
+  expect(await result.current()).toBe(false)
+  expect(toast.info).toHaveBeenCalledWith('简历分页准备中')
+  rerender({ ...state, status: 'error', error: '页面无效' })
+  expect(await result.current()).toBe(false)
+  expect(toast.error).toHaveBeenCalledWith('页面无效')
+  expect(print).not.toHaveBeenCalled()
+
+  rerender({
+    ...state,
+    status: 'ready',
+    signature: measurePaginationSnapshot(layout()).signature,
+  })
+
+  expect(await result.current()).toBe(true)
+
+  const iframe = document.createElement('iframe')
+
+  document.body.append(iframe)
+
+  const config = options.mock.lastCall![0]
+
+  await expect(config.print(iframe)).rejects.toThrow(/不支持字体状态检测/)
+  expect(iframe).not.toBeInTheDocument()
+  config.onPrintError('print', new Error('缺字重'))
+  expect(toast.error).toHaveBeenLastCalledWith('缺字重')
+})

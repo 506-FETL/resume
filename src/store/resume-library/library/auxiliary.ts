@@ -3,17 +3,14 @@ import {
   getResumeLibraryOptionsPage,
   getResumeLibraryPage,
   RESUME_LIBRARY_PAGE_SIZE,
-} from '@/lib/supabase/resume/library'
+} from '@/lib/supabase/resume/list/library'
 import { getCurrentUser } from '@/lib/supabase/user'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils'
 import type { ResumeItem } from '../item'
 import { compareResumes } from '../queries'
-import {
-  readCompleteLibraryItems,
-  type LibraryQueryCache,
-} from '../library-cache'
-import { getQueryCache, readLocalIndex } from './cache'
+import { readCompleteLibraryItems, type LibraryQueryCache } from './cache-model'
+import { getQueryCache, readLocalIndex } from './load-cache'
 import { rememberLibraryItems } from './parents'
 import type {
   LibraryGet,

@@ -1,0 +1,306 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { PeerId } from '@automerge/automerge-repo'
+import { SupabaseNetworkAdapter } from '../adapter'
+import { PendingMessageBuffer } from '../pending-messages'
+import { deferred } from '../../../../../../tests/support/vitest/deferred'
+
+const rpc = vi.hoisted(() => vi.fn())
+const channel = vi.hoisted(() => vi.fn())
+
+vi.mock('@/lib/supabase/client', () => ({ default: { rpc, channel } }))
+
+const local = 'local' as PeerId
+const other = 'peer' as PeerId
+const opened = { data: { inboxId: 'box', topic: 'automerge:inbox:box' } }
+const remote = { peerId: other, metadata: { userId: 'visitor' } }
+
+const incoming = {
+  senderId: other,
+  sessionId: 's',
+  userId: 'visitor',
+  messageType: 'sync',
+  message: 'AQID',
+}
+
+const message = {
+  type: 'sync',
+  senderId: local,
+  targetId: other,
+  data: new Uint8Array([1, 2, 3]),
+}
+
+function transport() {
+  const listeners = new Map<string, (value: { payload: unknown }) => void>()
+  const status = vi.fn<(value: string) => void>()
+  let subscribe = status
+
+  return {
+    on(
+      _: string,
+      { event }: { event: string },
+      listener: (value: { payload: unknown }) => void,
+    ) {
+      listeners.set(event, listener)
+    },
+    subscribe(cb: typeof status) {
+      subscribe = cb
+    },
+    emit(event: string, payload: unknown) {
+      listeners.get('automerge-' + event)!({ payload })
+    },
+    state(value: string) {
+      subscribe(value)
+    },
+    unsubscribe: vi.fn().mockResolvedValue('ok'),
+  }
+}
+
+function create() {
+  const stream = transport()
+
+  channel.mockReturnValue(stream)
+
+  const callbacks = {
+    authorization: { protocolVersion: 2 as const, leaseId: 'lease' },
+    presenceMetadata: { label: 'author' },
+    onChannelReady: vi.fn(),
+    onDisconnect: vi.fn(),
+    onPeerJoin: vi.fn(),
+    onPeerLeave: vi.fn(),
+    onControlMessage: vi.fn(),
+  }
+
+  const adapter = new SupabaseNetworkAdapter('resume', 's', callbacks)
+  const received = vi.fn()
+
+  adapter.on('message', received)
+
+  return { stream, adapter, received, callbacks }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+
+  rpc.mockImplementation(async (name: string) => {
+    if (name === 'open_automerge_peer') return opened
+    if (name === 'refresh_automerge_peer') return { data: [remote] }
+
+    return { error: null }
+  })
+})
+
+afterEach(() => {
+  vi.clearAllTimers()
+  vi.useRealTimers()
+  vi.resetAllMocks()
+})
+
+async function connect() {
+  const state = create()
+  const { adapter, stream } = state
+  const ready = adapter.whenReady()
+
+  adapter.connect(local)
+  await vi.advanceTimersByTimeAsync(0)
+  stream.state('SUBSCRIBED')
+  await ready
+
+  return state
+}
+
+test('订阅后核对成员，心跳能移除离开的协作者，关闭只通知一次', async () => {
+  const { adapter, stream, callbacks } = await connect()
+
+  expect(adapter.getChannelName()).toBe(opened.data.topic)
+  expect(adapter.isReady()).toBe(true)
+  expect(callbacks.onChannelReady).toHaveBeenCalledWith(opened.data.topic)
+  expect(callbacks.onPeerJoin).toHaveBeenCalledWith(remote)
+  expect(adapter.getPeers()).toEqual([remote])
+  adapter.getPeers()[0].metadata!.userId = 'modified'
+  expect(adapter.getPeers()[0].metadata!.userId).toBe('visitor')
+  rpc.mockResolvedValueOnce({ data: [] })
+  await vi.advanceTimersByTimeAsync(10000)
+  expect(callbacks.onPeerLeave).toHaveBeenCalledWith({ peerId: other })
+
+  const close = vi.fn()
+
+  adapter.on('close', close)
+  adapter.disconnect()
+  adapter.disconnect()
+  expect(close).toHaveBeenCalledOnce()
+  expect(stream.unsubscribe).toHaveBeenCalledOnce()
+
+  expect(rpc).toHaveBeenCalledWith('close_automerge_peer', {
+    p_inbox_id: 'box',
+  })
+
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+test('只接收同一会话中发给本端的正文，文档加载后按本机标识交付', async () => {
+  const { adapter, received, callbacks, stream } = await connect()
+
+  for (const diff of [
+    { sessionId: 'other' },
+    { senderId: local },
+    { userId: null },
+    { message: null },
+    { targetId: 'elsewhere' },
+  ]) {
+    stream.emit('sync', { ...incoming, ...diff })
+  }
+
+  stream.emit('sync', { ...incoming, documentId: 'remote-id' })
+  expect(received).not.toHaveBeenCalled()
+  adapter.setLocalDocumentId('local-copy')
+
+  expect(received).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      ...message,
+      senderId: other,
+      targetId: local,
+      documentId: 'local-copy',
+      channelId: 'local-copy',
+    }),
+  )
+
+  stream.emit('sync', { ...incoming, message: '!!' })
+  stream.emit('sync', incoming)
+  expect(received).toHaveBeenCalledTimes(2)
+  expect(callbacks.onPeerJoin).toHaveBeenCalledOnce()
+  stream.emit('control', { type: 'refresh', sessionId: 'different' })
+
+  stream.emit('control', {
+    type: 'refresh',
+    sessionId: 's',
+    data: { revision: 4 },
+  })
+
+  expect(callbacks.onControlMessage).toHaveBeenCalledExactlyOnceWith({
+    type: 'refresh',
+    data: { revision: 4 },
+  })
+
+  adapter.disconnect()
+  stream.emit('sync', incoming)
+  stream.emit('control', { type: 'refresh', sessionId: 's' })
+  expect(received).toHaveBeenCalledTimes(2)
+  expect(callbacks.onControlMessage).toHaveBeenCalledOnce()
+})
+
+test('同一轮正文按 32 条分批，控制消息把前后两批隔开', async () => {
+  const { adapter } = await connect()
+
+  adapter.setLocalDocumentId('doc')
+  rpc.mockClear()
+
+  for (let i = 0; i < 33; i++) adapter.send(message)
+
+  const ack = adapter.broadcastControlMessage('commit', { revision: 1 })
+
+  adapter.send(message)
+  await ack
+  await adapter.broadcastControlMessage('end')
+
+  expect(
+    rpc.mock.calls.map(([name, args]) => [
+      name,
+      args.p_event ?? args.p_payloads.length,
+    ]),
+  ).toEqual([
+    ['send_automerge_sync_batch', 32],
+    ['send_automerge_message', 'automerge-sync'],
+    ['send_automerge_message', 'automerge-control'],
+    ['send_automerge_message', 'automerge-sync'],
+    ['send_automerge_message', 'automerge-control'],
+  ])
+
+  expect(rpc.mock.calls[0][1].p_payloads[0]).toMatchObject({
+    documentId: 'doc',
+    message: 'AQID',
+    targetId: other,
+  })
+})
+
+test('断开后的迟到授权只能释放旧邮箱，不能覆盖新连接', async () => {
+  const delayed = deferred<typeof opened>()
+
+  rpc.mockReturnValueOnce(delayed.promise)
+
+  const { adapter, stream, callbacks } = create()
+
+  adapter.connect(local)
+  adapter.connect(local)
+
+  delayed.resolve({
+    data: { inboxId: 'stale', topic: 'automerge:inbox:stale' },
+  })
+
+  await vi.advanceTimersByTimeAsync(0)
+  expect(channel).toHaveBeenCalledOnce()
+
+  expect(rpc).toHaveBeenCalledWith('close_automerge_peer', {
+    p_inbox_id: 'stale',
+  })
+
+  stream.state('CHANNEL_ERROR')
+  expect(adapter.isReady()).toBe(false)
+  expect(callbacks.onDisconnect).toHaveBeenCalledOnce()
+  stream.state('SUBSCRIBED')
+  expect(adapter.isReady()).toBe(false)
+  await adapter.whenReady()
+})
+
+test.each([
+  { data: null },
+  { data: { inboxId: 'box', topic: 'wrong' } },
+  { error: new Error('offline') },
+])('未获有效授权时禁止收发并解除等待 %#', async (response) => {
+  const { adapter, callbacks } = create()
+
+  rpc.mockResolvedValueOnce(response)
+
+  const ready = adapter.whenReady()
+
+  adapter.connect(local)
+  await ready
+  adapter.send(message)
+
+  await expect(adapter.broadcastControlMessage('refresh')).rejects.toThrow(
+    '尚未就绪',
+  )
+
+  expect(channel).not.toHaveBeenCalled()
+  expect(callbacks.onDisconnect).toHaveBeenCalledOnce()
+})
+
+test('成员信息异常或发送失败时中断当前连接', async () => {
+  const { adapter, callbacks } = await connect()
+
+  rpc.mockResolvedValueOnce({ data: [{ peerId: 'lost', metadata: {} }] })
+  await vi.advanceTimersByTimeAsync(10000)
+  expect(callbacks.onDisconnect).toHaveBeenCalledOnce()
+  expect(adapter.getPeers()).toEqual([])
+
+  const next = await connect()
+
+  rpc.mockResolvedValueOnce({ error: new Error('offline') })
+
+  await expect(next.adapter.broadcastControlMessage('refresh')).rejects.toThrow(
+    'offline',
+  )
+
+  expect(next.adapter.isReady()).toBe(false)
+})
+
+test('积压队列拒收超出上限的消息，分批读取，过期后只保留新消息', () => {
+  const buffer = new PendingMessageBuffer()
+
+  for (let i = 0; i < 1001; i++)
+    buffer.enqueue({ ...incoming, message: String(i) })
+  expect(buffer.drain()).toHaveLength(200)
+  expect(buffer.drain()[0].message).toBe('200')
+  vi.advanceTimersByTime(30000)
+  buffer.enqueue(incoming)
+  expect(buffer.drain().map((m) => m.message)).toEqual(['AQID'])
+})

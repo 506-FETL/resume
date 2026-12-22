@@ -1,7 +1,7 @@
 import { Paperclip } from 'lucide-react'
 import type { SubmissionFormProps } from './types'
 import { useSubmissionForm } from './use-submission-form'
-import type { SubmissionMaterialKind } from '@/features/tracker/submission-types'
+import type { SubmissionMaterialKind } from '@/lib/tracker/submission-types'
 import { DURATION } from '@/lib/motion'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'

@@ -4,7 +4,7 @@ import AnimatedContent from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
 import type { JobDetailField } from '@/lib/supabase/resume/company/queries'
 import useTrackerStore from '../../../store'
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/lib/tracker/types'
 import { getTrackerErrorMessage } from '../../../utils'
 
 export default function JobDetailContent<K extends JobDetailField>({

@@ -13,7 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { useAiQuota } from '@/hooks/use-ai-quota'
+import { useAiQuota } from '@/components/quota/use-ai-quota'
 import useUpgradeDialogStore from '@/store/upgrade-dialog'
 import { formatResetTime } from './utils'
 

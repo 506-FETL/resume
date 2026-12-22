@@ -3,7 +3,7 @@ import {
   assertTrackerAccountScope,
   createTrackerAccountGuard,
   getTrackerAccountScope,
-} from '@/features/tracker/account-scope'
+} from '@/store/tracker/account-scope'
 import useTrackerStore from '@/store/tracker'
 import { requestConfirm } from '../../agent/confirm-bridge'
 import { registerTool } from '../../agent/tool-registry'

@@ -1,4 +1,4 @@
-import { setEditorOpening } from './editor-opening'
+import { setEditorOpening } from './editor/opening'
 import { selectAssistantPage } from './assistant'
 import { changelogPage } from './changelog'
 import { selectExperienceArchive } from './experience'

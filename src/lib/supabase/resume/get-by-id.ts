@@ -2,7 +2,7 @@ import { isCloudResumeId, ResumeNotFoundError } from '@/lib/resume-id'
 import { readResumeListTemplateBinding } from '@/lib/resume-template/list-binding'
 import { readOwnedResumeRow } from './read-owned-row'
 import { getCurrentUser } from '../user/profile'
-import { ensureCloudResumeTemplateBinding } from './template-binding'
+import { ensureCloudResumeTemplateBinding } from './templates/template-binding'
 
 export async function getResumeById<T = Record<string, unknown>>(
   id: string,

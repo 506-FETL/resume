@@ -1,9 +1,4 @@
-import { preloadComponent } from '@/lib/preload-component'
-
-// 预热和首次触摸共用分包。此处不能静态引用抽屉、菜单或渲染器。
-export const mobileNavigation = preloadComponent(
-  () => import('@/components/ui/sidebar/mobile-sidebar'),
-)
+import { mobileNavigation } from '@/components/ui/sidebar/mobile-sidebar/load'
 
 export function scheduleMobileNavigation() {
   const connection = (

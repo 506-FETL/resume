@@ -1,4 +1,4 @@
-import type { CitationEvidence } from '@/lib/ai/agent/citation-evidence'
+import type { CitationEvidence } from '@/lib/ai/agent/evidence/citation-evidence'
 
 export interface TextPartProps {
   text: string

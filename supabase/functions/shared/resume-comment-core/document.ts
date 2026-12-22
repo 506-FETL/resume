@@ -4,13 +4,16 @@ import type {
   CommentAnchorDocumentResult,
   CommentAnchorDocument,
 } from './types.ts'
-import { normalizeCommentText, countCommentGraphemes } from './text.ts'
+import {
+  normalizeCommentText,
+  countCommentGraphemes,
+  readString,
+} from './text.ts'
 import { sha256Hex } from './hash.ts'
 import {
   readRecord,
   normalizeProjectionReferenceDate,
   readArray,
-  readString,
 } from './projection-values.ts'
 import { projectSingletonSections } from './singleton-sections.ts'
 import { projectCollectionSections } from './collection-sections.ts'

@@ -1,4 +1,4 @@
-import { mobileNavigation } from '@/routes/mobile-navigation'
+import { mobileNavigation } from './load'
 import { deferDialog } from '@/components/deferred-dialog'
 import { useMobileSidebarOpen, useSidebar } from '../sidebar-context'
 import type { MobileSidebarProps } from './types'

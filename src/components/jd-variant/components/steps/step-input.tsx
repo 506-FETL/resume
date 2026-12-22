@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/input-group'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { cn } from '@/lib/utils'
-import { MIN_JD_CHARS } from '../../const'
+import { MIN_JD_CHARS } from '@/lib/jd-variant/limits'
 
 export interface RecentJd {
   snippet: string

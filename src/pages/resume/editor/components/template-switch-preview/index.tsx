@@ -11,7 +11,7 @@ import { buildTemplateResumeData } from '@/components/resume/runtime/context/res
 import ScaledReadonlyPreview from '@/components/resume/scaled-readonly-preview'
 import { PaperSkeleton } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
-import { useResolvedResumeTemplate } from '@/hooks/use-resolved-resume-template'
+import { useResolvedResumeTemplate } from '@/features/resume-preview/use-resolved-resume-template'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 

@@ -1,0 +1,395 @@
+import { next as Automerge } from '@automerge/automerge'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { ResumeNotFoundError } from '@/lib/resume-id'
+import useResumeConfigStore from '../config'
+import useResumeStore from '../form'
+import { applyResumeFieldToDocument } from '../apply-field'
+import {
+  applyResumeChange,
+  buildResumeConfigPayload,
+  clearSyncTimers,
+  getCloudAppearanceSource,
+} from '../helpers/sync-service'
+
+const io = vi.hoisted(() => ({
+  load: vi.fn(),
+  snapshot: vi.fn(),
+  cloud: vi.fn(),
+  user: vi.fn(),
+  subscribe: vi.fn(),
+  preload: vi.fn(),
+  notify: vi.fn(),
+  saveLocal: vi.fn(),
+  readLocal: vi.fn(),
+  toast: vi.fn(),
+}))
+
+vi.mock('@/lib/automerge/document/load-manager', () => ({
+  loadDocumentManager: io.load,
+}))
+
+vi.mock('@/lib/automerge/document/read-snapshot', () => ({
+  readAutomergeSnapshot: io.snapshot,
+}))
+
+vi.mock('@/lib/supabase/resume/form', () => ({ getResumeById: io.cloud }))
+vi.mock('@/lib/supabase/user', () => ({ getCurrentUser: io.user }))
+
+vi.mock('@/lib/offline-resume-manager', async () => ({
+  ...(await import('@/lib/resume-id')),
+  updateOfflineResume: io.saveLocal,
+  getOfflineResumeById: io.readLocal,
+}))
+
+vi.mock('@/store/user', () => ({
+  default: {
+    getState: () => ({ currentUser: { id: 'owner' }, accountRevision: 1 }),
+    subscribe: io.subscribe,
+  },
+}))
+
+vi.mock('@/store/resume-template', () => ({
+  useResumeTemplateStore: { getState: () => ({ loadDefinition: io.preload }) },
+}))
+
+vi.mock('@/store/resume/working-document-sync.ts', () => ({
+  notifyWorkingDocumentPersisted: io.notify,
+}))
+
+vi.mock('sonner', () => ({ toast: { error: io.toast } }))
+
+const state = useResumeStore.getState
+const config = useResumeConfigStore.getState
+
+const templateBinding = {
+  source: 'official',
+  templateId: 'classic',
+  templateVersion: 1,
+} as const
+
+const collaboration = {
+  source: {
+    kind: 'collaboration' as const,
+    documentUrl: 'url',
+    sessionId: 'session',
+    documentData: 'doc',
+  },
+}
+
+let doc: Record<string, unknown>
+const handle = { doc: () => doc, on: vi.fn(), off: vi.fn() }
+
+const manager = {
+  change: vi.fn((fn: (target: typeof doc) => void) => fn(doc)),
+  applyWriteOps: vi.fn(),
+  destroy: vi.fn(),
+  saveToSupabase: vi.fn(),
+  canPersist: vi.fn(() => true),
+  cloneDocument: vi.fn((d: typeof doc) => structuredClone(d)),
+  initialize: vi.fn(async (_snapshot, preload) => {
+    preload(templateBinding)
+
+    return handle
+  }),
+}
+
+class DocumentManager {
+  constructor() {
+    return manager
+  }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  doc = { templateBinding, _metadata: { updatedAt: '2026-01-15' } }
+  io.load.mockResolvedValue({ DocumentManager })
+  io.snapshot.mockResolvedValue(null)
+  io.user.mockResolvedValue({ id: 'owner' })
+  io.subscribe.mockReturnValue(vi.fn())
+  io.cloud.mockResolvedValue({ display_name: '工程师', font: { fontSize: 15 } })
+
+  io.readLocal.mockResolvedValue({
+    data: { templateBinding },
+    display_name: '离线版',
+    updated_at: '2026-01-01',
+  })
+})
+
+afterEach(() => {
+  clearSyncTimers()
+  useResumeStore.setState(useResumeStore.getInitialState(), true)
+  config().resetConfig()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+it('合并表单、显隐和外观到文档，保存时使用更新后的绑定和字段', async () => {
+  await state().loadResumeData('cloud')
+  manager.saveToSupabase.mockClear()
+  io.notify.mockClear()
+  state().updateForm('basics', { name: '小林', phone: undefined })
+  expect(doc.basics).toEqual({ name: '小林' })
+  expect(state().getResumeFormData().basics.name).toBe('小林')
+  state().toggleVisibility('job_intent')
+  expect(state().getVisibility('job_intent')).toBe(false)
+  state().setVisibility('job_intent', false)
+  expect(state().getVisibility('job_intent')).toBe(true)
+  state().updateOrder(['job_intent', 'work_experience'])
+  state().changeType('modern')
+
+  const binding = { ...templateBinding, templateVersion: 2 }
+
+  state().setTemplateBinding(binding)
+  config().updateFont({ fontSize: 16 })
+  config().updateTheme({ theme: 'green' })
+  config().updateSpacing({ sectionSpacing: 22 })
+
+  const changed = state().documentChangeRevision
+
+  state().updateAppearanceConfig({})
+  expect(state().documentChangeRevision).toBe(changed)
+
+  expect(doc).toMatchObject({
+    templateBinding: binding,
+    type: 'modern',
+    order: ['job_intent', 'work_experience'],
+    visibility: { job_intent: false },
+    font: { fontSize: 16 },
+    theme: { theme: 'green' },
+    spacing: { sectionSpacing: 22 },
+  })
+
+  expect(state().getHistoryRestoreSource()).toMatchObject({
+    updatedAt: '2026-01-15',
+    snapshot: state().getPersistedSnapshot(),
+  })
+
+  const ops = [
+    { kind: 'updateText' as const, path: ['basics', 'name'], value: '小杨' },
+  ]
+
+  state().updateFormFields('basics', { ...state().basics, name: '小杨' }, ops)
+  expect(manager.applyWriteOps).toHaveBeenCalledWith(doc, ops)
+  expect(state().basics.name).toBe('小杨')
+  await state().manualSync()
+  expect(manager.saveToSupabase).toHaveBeenCalledOnce()
+
+  expect(io.notify).toHaveBeenCalledWith(
+    'cloud',
+    expect.objectContaining({ templateBinding: binding }),
+  )
+
+  expect(state().pendingChanges).toBe(false)
+})
+
+it.each(['local-3', 'cloud'])(
+  '重置 %s 时保留当前模板与类型，保存的正文和外观与表单一致',
+  async (id) => {
+    await state().loadResumeData(id)
+
+    const binding = { ...templateBinding, templateVersion: 3 }
+
+    state().setTemplateBinding(binding)
+    state().changeType('modern')
+    state().updateForm('basics', { name: '旧姓名' })
+    state().updateOrder(['hobbies'])
+    config().updateFont({ fontSize: 21 })
+
+    if (id === 'cloud') {
+      manager.change.mockImplementationOnce((change) => {
+        const changed = Automerge.change(Automerge.from(doc), change)
+
+        doc = Automerge.toJS(Automerge.load(Automerge.save(changed)))
+      })
+    }
+
+    state().resetToDefaults()
+    expect(state().syncError).toBeNull()
+
+    const snapshot = state().getPersistedSnapshot()
+
+    expect(snapshot).toMatchObject({
+      templateBinding: binding,
+      type: 'modern',
+      basics: useResumeStore.getInitialState().basics,
+      order: useResumeStore.getInitialState().order,
+      font: useResumeConfigStore.getInitialState().font,
+    })
+
+    await state().manualSync()
+    expect(state().pendingChanges).toBe(false)
+
+    if (id === 'cloud') {
+      expect(doc).toMatchObject(snapshot)
+      expect(io.notify).toHaveBeenLastCalledWith(id, snapshot)
+    } else expect(io.saveLocal).toHaveBeenLastCalledWith(id, snapshot)
+  },
+)
+
+it('文档提交异常时回滚模板并保留同步失败提示', async () => {
+  await state().loadResumeData('cloud')
+
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+  manager.change.mockImplementationOnce(() => {
+    throw new Error('只读')
+  })
+
+  expect(() =>
+    state().setTemplateBinding({ ...templateBinding, templateVersion: 3 }),
+  ).toThrow('只读')
+
+  expect(state().templateBinding).toEqual(templateBinding)
+  expect(state().syncError).toContain('文档同步失败')
+
+  applyResumeChange(useResumeStore.setState, state, () => {
+    throw new Error('格式有误')
+  })
+
+  expect(state().syncError).toBe('状态更新失败')
+  expect(log).toHaveBeenCalledTimes(2)
+})
+
+it('协作读者不查询所有者数据，切回离线后忽略旧句柄的变更', async () => {
+  manager.canPersist.mockReturnValue(false)
+
+  try {
+    await state().loadResumeData('cloud', collaboration)
+    expect(io.cloud).not.toHaveBeenCalled()
+    expect(io.snapshot).not.toHaveBeenCalled()
+
+    const change = handle.on.mock.calls[0][1]
+
+    change({ doc: { ...doc, basics: { name: '来自协作' } } })
+    expect(state().basics.name).toBe('来自协作')
+    expect(state().pendingChanges).toBe(false)
+    expect(buildResumeConfigPayload(state())).not.toHaveProperty('font')
+
+    await expect(
+      applyResumeFieldToDocument('cloud', 'basics', { name: '新名字' }),
+    ).rejects.toThrow('尚未就绪')
+
+    await state().loadResumeData('local-next')
+    expect(handle.off).toHaveBeenCalledWith('change', change)
+    expect(manager.destroy).toHaveBeenCalledOnce()
+    change({ doc: { ...doc, basics: { name: '失效事件' } } })
+    expect(state().basics.name).not.toBe('失效事件')
+    expect(state().documentDisplayName).toBe('离线版')
+    state().cleanup()
+    state().resetToDefaults()
+    expect(state().templateBinding).toBeUndefined()
+  } finally {
+    manager.canPersist.mockReturnValue(true)
+  }
+})
+
+it('旧经历补齐条目身份后先保存，再允许按条目标注', async () => {
+  doc.work_experience = { items: [{ workInfo: '开发维护后台' }] }
+  await state().loadResumeData('cloud')
+  expect(manager.saveToSupabase).toHaveBeenCalledOnce()
+
+  expect(doc.work_experience).toMatchObject({
+    items: [{ entryId: expect.any(String) }],
+  })
+
+  expect(state().entryIdMigrationReady).toBe(true)
+})
+
+it('账号在初始化中途发生变化时销毁未绑定的文档管理器', async () => {
+  manager.initialize.mockImplementationOnce(async () => {
+    io.subscribe.mock.calls[0][0](
+      { currentUser: null },
+      { currentUser: { id: 'owner' } },
+    )
+
+    return handle
+  })
+
+  await expect(state().loadResumeData('cloud')).rejects.toThrow(
+    '已被新的请求替代',
+  )
+
+  expect(manager.destroy).toHaveBeenCalledOnce()
+  expect(state().docHandle).toBeNull()
+})
+
+it('未登录、离线协作和云端资源失效均中断加载', async () => {
+  await expect(
+    state().loadResumeData('local-x', collaboration),
+  ).rejects.toThrow('离线简历不支持实时协作')
+
+  io.user.mockResolvedValueOnce(null)
+  await expect(state().loadResumeData('cloud')).rejects.toThrow('用户未登录')
+  io.cloud.mockRejectedValueOnce(new ResumeNotFoundError())
+  await expect(state().loadResumeData('cloud')).rejects.toThrow('简历不存在')
+  io.snapshot.mockRejectedValueOnce(new Error('快照不可用'))
+  await expect(state().loadResumeData('cloud')).rejects.toThrow('快照不可用')
+  io.load.mockRejectedValueOnce(new Error('chunk'))
+
+  await expect(state().loadResumeData('cloud')).rejects.toThrow(
+    '简历编辑组件加载失败',
+  )
+
+  expect(state().syncError).toContain('简历编辑组件加载失败')
+  expect(manager.initialize).not.toHaveBeenCalled()
+})
+
+it('云端请求暂时失败时区分未知归属，后台保存失败时保留待同步内容', async () => {
+  vi.useFakeTimers()
+
+  const log = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+  io.cloud.mockRejectedValueOnce(new Error('暂时离线'))
+
+  expect(await getCloudAppearanceSource('cloud')).toMatchObject({
+    status: 'error',
+    resumeExists: null,
+  })
+
+  await state().loadResumeData('cloud')
+  manager.saveToSupabase.mockRejectedValueOnce(new Error('写入失败'))
+  state().updateForm('basics', { name: '新简历' })
+  await vi.runAllTimersAsync()
+  expect(state()).toMatchObject({ pendingChanges: true, syncError: '写入失败' })
+  expect(log).toHaveBeenCalledTimes(2)
+})
+
+it('捕获失败的离线快照后，等待切换时自动重试原来的保存', async () => {
+  await state().loadResumeData('local-1')
+  io.saveLocal.mockRejectedValueOnce(new Error('繁忙'))
+  state().updateForm('basics', { name: '甲' })
+
+  const request = state().capturePersistRequest()!
+  const write = request()
+  const waiting = state().waitForResumePersist('local-1')
+
+  await expect(write).rejects.toThrow('繁忙')
+  await waiting
+  expect(io.saveLocal).toHaveBeenCalledTimes(2)
+  expect(io.saveLocal.mock.calls[0]).toEqual(io.saveLocal.mock.calls[1])
+  expect(state().pendingChanges).toBe(false)
+})
+
+it('保存期间继续输入时等待新一轮落盘，离开前最后的失败会提示', async () => {
+  await state().loadResumeData('local-2')
+
+  io.saveLocal.mockImplementationOnce(async () => {
+    state().updateForm('basics', { name: '第二稿' })
+  })
+
+  state().updateForm('basics', { name: '初稿' })
+  await state().flushPendingChanges()
+
+  expect(io.saveLocal.mock.calls.map(([, data]) => data.basics.name)).toEqual([
+    '初稿',
+    '第二稿',
+  ])
+
+  io.saveLocal.mockRejectedValueOnce(new Error('磁盘已满'))
+  state().updateForm('basics', { name: '第三稿' })
+  state().cleanup()
+
+  await vi.waitFor(() =>
+    expect(io.toast).toHaveBeenCalledWith('离开前保存失败：磁盘已满'),
+  )
+})

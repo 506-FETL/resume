@@ -1,4 +1,4 @@
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/lib/tracker/types'
 
 const displayFields = [
   'id',

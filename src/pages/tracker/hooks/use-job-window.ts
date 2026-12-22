@@ -1,10 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import useTrackerStore from '../store'
-import type {
-  ApplicationStatus,
-  JobApplication,
-} from '@/features/tracker/types'
+import type { ApplicationStatus, JobApplication } from '@/lib/tracker/types'
 
 export function useJobWindow(
   jobs: JobApplication[],

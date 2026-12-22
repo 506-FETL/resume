@@ -3,8 +3,8 @@ import useTrackerStore from '@/store/tracker/state'
 import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/features/tracker/account-scope'
-import { getTrackerErrorMessage } from '@/features/tracker/errors'
+} from '@/store/tracker/account-scope'
+import { getTrackerErrorMessage } from '@/lib/tracker/errors'
 
 export async function openTrackerTarget(id: string) {
   const scope = getTrackerAccountScope()

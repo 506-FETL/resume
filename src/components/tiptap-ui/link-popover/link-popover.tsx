@@ -5,7 +5,7 @@ import type { Editor } from '@tiptap/react'
 import type { ButtonProps } from '@/components/tiptap-ui-primitive/button'
 
 // --- Tiptap UI ---
-import type { UseLinkPopoverConfig } from '@/components/tiptap-ui/link-popover'
+import type { UseLinkPopoverConfig } from './use-link-popover'
 import * as React from 'react'
 
 // --- Icons ---
@@ -26,7 +26,7 @@ import {
   PopoverTrigger,
 } from '@/components/tiptap-ui-primitive/popover'
 import { Separator } from '@/components/tiptap-ui-primitive/separator'
-import { useLinkPopover } from '@/components/tiptap-ui/link-popover'
+import { useLinkPopover } from './use-link-popover'
 // --- Hooks ---
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useTiptapEditor } from '@/hooks/use-tiptap-editor'
@@ -162,7 +162,7 @@ const LinkMain: React.FC<LinkMainProps> = ({
           <ButtonGroup orientation='horizontal'>
             <Button
               type='button'
-              onClick={openLink}
+              onClick={() => openLink()}
               aria-label='打开链接'
               disabled={!url && !isActive}
               data-style='ghost'

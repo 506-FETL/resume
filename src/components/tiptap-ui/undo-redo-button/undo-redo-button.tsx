@@ -4,17 +4,11 @@
 import type { ButtonProps } from '@/components/tiptap-ui-primitive/button'
 
 // --- Tiptap UI ---
-import type {
-  UndoRedoAction,
-  UseUndoRedoConfig,
-} from '@/components/tiptap-ui/undo-redo-button'
+import type { UndoRedoAction, UseUndoRedoConfig } from './use-undo-redo'
 import * as React from 'react'
 import { Badge } from '@/components/tiptap-ui-primitive/badge'
 import { Button } from '@/components/tiptap-ui-primitive/button'
-import {
-  UNDO_REDO_SHORTCUT_KEYS,
-  useUndoRedo,
-} from '@/components/tiptap-ui/undo-redo-button'
+import { UNDO_REDO_SHORTCUT_KEYS, useUndoRedo } from './use-undo-redo'
 // --- Hooks ---
 import { useTiptapEditor } from '@/hooks/use-tiptap-editor'
 // --- Lib ---

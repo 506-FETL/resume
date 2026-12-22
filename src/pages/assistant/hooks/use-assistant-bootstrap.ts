@@ -14,7 +14,7 @@ import {
   loadAssistantMessages,
   loadConversationSummary,
   useConversationReadScope,
-} from './conversation-reads'
+} from './conversation/conversation-reads'
 
 export function useAssistantBootstrap() {
   const scope = useConversationReadScope()

@@ -1,6 +1,6 @@
 /* global Deno */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
-import { ImportError, readBoundedJson } from '../resume-import/core.ts'
+import { ImportError, readBoundedJson } from '../shared/bounded-json.ts'
 import { corsPreflightResponse, isOriginAllowed } from '../shared/cors.ts'
 import {
   authenticateSupabaseUser,

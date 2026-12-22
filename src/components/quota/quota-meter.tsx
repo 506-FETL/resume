@@ -1,7 +1,7 @@
 import { Infinity as InfinityIcon } from 'lucide-react'
 import { Progress } from '@/components/ui/progress'
 import { QuotaMeterSkeleton } from '@/components/quota/skeleton'
-import { useAiQuota } from '@/hooks/use-ai-quota'
+import { useAiQuota } from '@/components/quota/use-ai-quota'
 import { cn } from '@/lib/utils'
 import { getQuotaTone, getUsedPercent } from './utils'
 

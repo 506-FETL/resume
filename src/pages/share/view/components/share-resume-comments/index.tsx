@@ -1,8 +1,8 @@
 import type { ComponentProps, RefObject } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { useEffect, useRef } from 'react'
-import { CommentBookmark } from '@/features/resume-comments/components/comment-bookmark'
-import { CommentSurface } from '@/features/resume-comments/components/comment-surface'
+import { CommentBookmark } from '@/features/resume-comments/components/threads/comment-bookmark'
+import { CommentSurface } from '@/features/resume-comments/components/panel/comment-surface'
 import useCurrentUser from '@/hooks/use-current-user'
 import {
   useResumeCommentStore,

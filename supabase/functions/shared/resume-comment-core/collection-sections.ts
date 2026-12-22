@@ -1,8 +1,8 @@
+import { readString } from './text.ts'
 import type { ProjectedNodeInput } from './types.ts'
 import { projectExperienceCollection } from './experience-sections.ts'
 import {
   readRecord,
-  readString,
   pushRichTextNode,
   readArray,
   buildEntryId,

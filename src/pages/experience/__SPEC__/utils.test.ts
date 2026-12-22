@@ -1,0 +1,67 @@
+import { test, expect } from 'vitest'
+import { getExperienceListSource, groupArchiveMonths } from '../utils'
+import type { ExperienceSource } from '@/lib/experience-sources/types'
+
+const source: ExperienceSource = {
+  id: 'a',
+  name: '面试记录',
+  kind: 'paste',
+  status: 'ready',
+  createdAt: '2026-01-01T10:00:00',
+  updatedAt: '2026-11-01T10:00:00',
+  currentVersionId: 'one',
+  previewText: '第一版',
+}
+
+const query = { query: '面试', offset: 0, filter: 'all' as const }
+const key = JSON.stringify(['面试', 0, null])
+const pages = { [key]: { items: [source], total: 1, hasMore: false } }
+
+test('列表未过期时只使用当前查询中的目标，支持按资料类别取子集', () => {
+  const state = { pages, stalePages: {}, metadata: {} }
+
+  expect(getExperienceListSource(state, query, null)).toBeUndefined()
+  expect(getExperienceListSource(state, query, 'unknown')).toBeUndefined()
+  expect(getExperienceListSource(state, query, 'a')).toBe(source)
+
+  expect(
+    getExperienceListSource(state, { ...query, filter: 'paste' }, 'a'),
+  ).toBe(source)
+
+  expect(
+    getExperienceListSource(state, { ...query, filter: 'files' }, 'a'),
+  ).toBeUndefined()
+})
+
+test('搜索缓存过期只允许使用版本号和时间仍一致的资料', () => {
+  const stale = { pages, stalePages: { [key]: true as const }, metadata: {} }
+
+  expect(getExperienceListSource(stale, query, 'a')).toBeUndefined()
+
+  function lookup(next: ExperienceSource) {
+    return getExperienceListSource(
+      { ...stale, metadata: { a: { status: 'ready', source: next } } },
+      query,
+      'a',
+    )
+  }
+
+  expect(lookup({ ...source })).toBe(source)
+  expect(lookup({ ...source, currentVersionId: 'new' })).toBeUndefined()
+
+  expect(
+    lookup({ ...source, updatedAt: '2026-11-02T09:00:00' }),
+  ).toBeUndefined()
+})
+
+test('月份标题区分不同年份，同月按服务端顺序展示', () => {
+  const second = { ...source, id: 'b' }
+  const older = { ...source, id: 'c', updatedAt: '2025-11-30T21:00:00' }
+
+  expect(groupArchiveMonths([])).toEqual([])
+
+  expect(groupArchiveMonths([source, second, older])).toEqual([
+    { year: 2026, month: 11, sources: [source, second] },
+    { year: 2025, month: 11, sources: [older] },
+  ])
+})

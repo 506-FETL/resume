@@ -7,7 +7,8 @@ import {
   authenticateSupabaseUser,
   SupabaseAuthenticationError,
 } from '../shared/supabase-auth.ts'
-import { ImportError, readDailyLimit } from './core.ts'
+import { ImportError } from '../shared/bounded-json.ts'
+import { readDailyLimit } from './core.ts'
 import { handleImportRequest } from './handler.ts'
 
 Deno.serve(async (request: Request) => {

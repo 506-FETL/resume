@@ -1,9 +1,9 @@
-import type { ExperienceFileTurn } from '../experience-file-input'
+import type { ExperienceFileTurn } from '../reading/experience-file-input'
 import type { ExperienceSourceReference } from '@/lib/experience-sources/types'
 import type { createSkillRuntime } from '../../skills/runtime'
 import type { AiContextUsage, AiMessage, AiMessagePart } from '../../types'
-import type { UserContext } from '../build-context'
-import type { ContextCompactionEvent } from '../context-events'
+import type { UserContext } from '../context/build-context'
+import type { ContextCompactionEvent } from '../context/context-events'
 import type { AgentTool, AgentToolContext } from '../tool-registry'
 
 export interface AgentUsage {

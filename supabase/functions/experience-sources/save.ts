@@ -5,7 +5,7 @@ import {
   hashExperienceRequest,
 } from '../shared/experience-source-contract.ts'
 import { sourceResult } from './records.ts'
-import { BUCKET } from './constants.ts'
+import { BUCKET } from '../shared/experience-source-bucket.ts'
 
 export async function saveExperienceSource(
   admin: SupabaseClient,

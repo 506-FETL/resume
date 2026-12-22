@@ -4,7 +4,7 @@ import type {
   TrackerMetricKey,
   TrackerSortBy,
   TrackerSortDir,
-} from '@/features/tracker/types'
+} from '@/lib/tracker/types'
 import supabase from '../../client'
 import { trackerProcessError } from '../tracker-companies'
 

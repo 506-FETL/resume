@@ -2,14 +2,14 @@ import type {
   ApplicationStatus,
   JobApplication,
   TrackerMetricKey,
-} from '@/features/tracker/types'
+} from '@/lib/tracker/types'
 import { APPLICATION_STATUS_CONFIG, APPLICATION_STATUS_ORDER } from '../const'
-import { getEndedApplicationStage } from '@/features/tracker/workflow'
-import { filterJobs, matchesMetric } from '@/features/tracker/filtering'
+import { getEndedApplicationStage } from '@/lib/tracker/workflow'
+import { filterJobs, matchesMetric } from '@/lib/tracker/filtering'
 import {
   isJobPendingFollowUp,
   comparePendingFollowUpUrgency,
-} from '@/features/tracker/follow-up'
+} from '@/lib/tracker/follow-up'
 
 export interface TrackerOverviewStats {
   total: number

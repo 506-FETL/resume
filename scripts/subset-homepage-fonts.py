@@ -29,7 +29,7 @@ def main():
     for path in [
         *PAGE.rglob('*'),
         guides / 'navigation.ts',
-        guides / 'stationery.tsx',
+        guides / 'layout' / 'stationery.tsx',
     ]:
         if path.suffix in {'.ts', '.tsx', '.css', '.svg'}:
             source = unescape(path.read_text(encoding='utf-8'))

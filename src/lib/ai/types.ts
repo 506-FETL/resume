@@ -3,8 +3,8 @@ import type {
   ExperienceSourceReference,
   ExperienceSourceRelation,
 } from '@/lib/experience-sources/types'
-import type { FileEvidence } from './agent/experience-file-input'
-import type { CommentAnchor } from '../../features/resume-comments/anchors/types.ts'
+import type { FileEvidence } from './agent/reading/experience-file-input'
+import type { CommentAnchor } from '@/features/resume-comments/anchors/types.ts'
 
 // AI 助手核心数据类型。parts 是「前端 <-> DB」存储契约，
 // 与 DeepSeek 线上 messages 格式解耦（发给模型时由 S3 agent 层转换）。

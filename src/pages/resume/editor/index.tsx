@@ -1,6 +1,6 @@
 import { createDeferredComponent } from '@/components/deferred-content'
 import { RouteSkeleton } from '@/components/route-skeleton'
-import { useResumeLoader } from './hooks/use-resume-loader'
+import { useResumeLoader } from './hooks/document/use-resume-loader'
 
 const EditorWorkspace = createDeferredComponent(
   () => import('./components/editor-workspace'),

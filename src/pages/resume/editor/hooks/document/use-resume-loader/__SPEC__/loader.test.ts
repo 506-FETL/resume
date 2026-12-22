@@ -1,0 +1,297 @@
+// @vitest-environment jsdom
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { toast } from 'sonner'
+import { ResumeNotFoundError } from '@/lib/resume-id'
+import { useResumeLoader } from '../loader'
+import type { CollaborationRoute } from '../route'
+
+const io = vi.hoisted(() => ({
+  route: { kind: 'none' } as CollaborationRoute,
+  params: new URLSearchParams(),
+  navigate: vi.fn(),
+  role: vi.fn(),
+  auth: {
+    authStatus: 'authenticated',
+    currentUser: { id: 'owner' } as { id: string } | null,
+  },
+  config: {
+    discardSpacingPreview: vi.fn(),
+    hydrateFromSnapshot: vi.fn(),
+    readLegacyLocalConfig: vi.fn(),
+    replaceConfig: vi.fn(),
+  },
+  session: {
+    prepareGuestSession: vi.fn(),
+    abortPreparedGuestSession: vi.fn(),
+    markGuestSessionHydrating: vi.fn(),
+    connectPreparedGuestSession: vi.fn(),
+    resumeHosting: vi.fn(),
+    markInviteAuthenticating: vi.fn(),
+  },
+  current: {
+    resumeId: 'r' as string | null,
+    setCurrentResume: vi.fn(),
+    clearCurrentResume: vi.fn(),
+  },
+  form: {
+    currentResumeId: 'r',
+    isInitialized: true,
+    docManager: { canPersist: () => true },
+    loadResumeData: vi.fn(),
+    updateAppearanceConfig: vi.fn(),
+  },
+}))
+
+vi.mock('../route', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../route')>()),
+  useCollaborationRoute: () => io.route,
+}))
+
+vi.mock('../lifecycle', () => ({
+  useResumeLoaderCleanup: () => {},
+  useResumeDeletion: () => {},
+}))
+
+vi.mock('react-router-dom', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router-dom')>()),
+  useLocation: () => ({
+    pathname: '/resume/editor',
+    search: '?' + io.params,
+    hash: '#section',
+  }),
+  useNavigate: () => io.navigate,
+  useSearchParams: () => [io.params],
+}))
+
+vi.mock('sonner', () => ({ toast: { info: vi.fn(), error: vi.fn() } }))
+
+vi.mock('@/hooks/use-current-user', () => ({
+  getUserDisplayName: () => '作者',
+}))
+
+vi.mock('@/lib/collaboration', () => ({
+  getStoredSessionRole: io.role,
+  useCollaborationStore: { getState: () => io.session },
+  CollaborationOperationError: class extends Error {
+    code: string
+    constructor(message: string, { code }: { code: string }) {
+      super(message)
+      this.code = code
+    }
+  },
+}))
+
+vi.mock('@/store/resume/config', () => ({
+  default: { getState: () => io.config },
+}))
+
+vi.mock('@/store/resume/current', () => ({
+  default: Object.assign(
+    (select: (s: typeof io.current) => unknown) => select(io.current),
+    { getState: () => io.current },
+  ),
+}))
+
+vi.mock('@/store/resume/form', () => ({
+  default: Object.assign(
+    (select: (s: typeof io.form) => unknown) => select(io.form),
+    { getState: () => io.form },
+  ),
+}))
+
+vi.mock('@/store/user', () => ({
+  default: Object.assign(
+    (select: (s: typeof io.auth) => unknown) => select(io.auth),
+    { getState: () => io.auth },
+  ),
+}))
+
+const invite = {
+  kind: 'invite' as const,
+  resumeId: 'r',
+  sessionId: 'collab',
+  documentUrl: 'doc',
+  documentId: 'id',
+}
+
+const prepared = { authorization: { bootstrap: { documentData: 'seed' } } }
+
+const ready = async () => {
+  const hook = renderHook(() => useResumeLoader())
+
+  await waitFor(() => expect(hook.result.current.loading).toBe(false))
+
+  return hook
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  io.route = { kind: 'none' }
+  io.current.resumeId = 'r'
+  io.auth.authStatus = 'authenticated'
+  io.auth.currentUser = { id: 'owner' }
+  io.params = new URLSearchParams('resumeId=r')
+
+  io.form.loadResumeData.mockResolvedValue({
+    mode: 'online',
+    snapshot: { content: 'snapshot' },
+  })
+
+  io.session.prepareGuestSession.mockResolvedValue(prepared)
+})
+
+test('本人文档缺失云端样式时恢复旧配置，更新 URL 参数不重复读同一份文档', async () => {
+  const legacy = { font: { fontSize: 16 } }
+
+  io.config.readLegacyLocalConfig.mockReturnValue(legacy)
+
+  const { rerender } = await ready()
+
+  expect(io.form.loadResumeData).toHaveBeenCalledWith('r', {
+    source: { kind: 'owner' },
+  })
+
+  expect(io.config.replaceConfig).toHaveBeenCalledWith(legacy)
+  expect(io.form.updateAppearanceConfig).toHaveBeenCalledWith(legacy)
+  io.params.set('tab', 'layout')
+  rerender()
+  expect(io.form.loadResumeData).toHaveBeenCalledOnce()
+})
+
+test('访客用授权返回的正文恢复样式，准备完成后再连接，忽略个人配置', async () => {
+  io.route = invite
+  await ready()
+
+  expect(io.session.prepareGuestSession).toHaveBeenCalledWith({
+    sessionId: 'collab',
+    resumeId: 'r',
+    userId: 'owner',
+    userName: '作者',
+  })
+
+  expect(io.session.markGuestSessionHydrating).toHaveBeenCalledWith(prepared)
+
+  expect(io.form.loadResumeData).toHaveBeenCalledWith('r', {
+    source: {
+      kind: 'collaboration',
+      documentData: 'seed',
+      documentUrl: 'doc',
+      sessionId: 'collab',
+    },
+  })
+
+  expect(io.config.hydrateFromSnapshot).toHaveBeenCalledWith({
+    content: 'snapshot',
+  })
+
+  expect(io.config.readLegacyLocalConfig).not.toHaveBeenCalled()
+  expect(io.session.connectPreparedGuestSession).toHaveBeenCalledWith(prepared)
+  expect(toast.info).toHaveBeenCalledOnce()
+})
+
+test.each(['stored', 'server'])(
+  '发起者按 %s 角色恢复主持，先读取本人文档',
+  async (via) => {
+    io.route = invite
+
+    if (via === 'stored') io.role.mockReturnValue('host')
+    else {
+      const { CollaborationOperationError } =
+        await import('@/lib/collaboration')
+
+      io.session.prepareGuestSession.mockRejectedValue(
+        new CollaborationOperationError('本人简历', {
+          code: 'owner_must_host',
+        }),
+      )
+    }
+
+    await ready()
+
+    expect(io.form.loadResumeData).toHaveBeenCalledWith('r', {
+      source: { kind: 'owner' },
+    })
+
+    expect(io.session.resumeHosting).toHaveBeenCalledOnce()
+    expect(io.session.connectPreparedGuestSession).not.toHaveBeenCalled()
+  },
+)
+
+test('访客缺少共享文档信息时释放准备会话，避免打开本人简历', async () => {
+  io.route = { kind: 'host-recovery', sessionId: 's', resumeId: 'r' }
+  await ready()
+  expect(io.session.abortPreparedGuestSession).toHaveBeenCalledWith(prepared)
+  expect(io.form.loadResumeData).not.toHaveBeenCalled()
+  expect(io.navigate).toHaveBeenCalledWith('/resume', { replace: true })
+})
+
+test('访客数据加载失败释放授权，只有目标已不存在时才清空当前简历', async () => {
+  io.route = invite
+  io.form.loadResumeData.mockRejectedValue(new ResumeNotFoundError())
+  await ready()
+  expect(io.current.clearCurrentResume).toHaveBeenCalledOnce()
+  expect(io.session.abortPreparedGuestSession).toHaveBeenCalledWith(prepared)
+  expect(toast.error).toHaveBeenCalledOnce()
+  expect(io.navigate).toHaveBeenCalledOnce()
+})
+
+test('授权响应晚于卸载时只清理连接，不再读正文', async () => {
+  io.route = invite
+
+  let finish!: () => void
+
+  io.session.prepareGuestSession.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = () => resolve(prepared)
+      }),
+  )
+
+  const { unmount } = renderHook(() => useResumeLoader())
+
+  await waitFor(() =>
+    expect(io.session.prepareGuestSession).toHaveBeenCalledOnce(),
+  )
+
+  unmount()
+
+  await act(async () => {
+    finish()
+  })
+
+  expect(io.session.abortPreparedGuestSession).toHaveBeenCalledWith(prepared)
+  expect(io.form.loadResumeData).not.toHaveBeenCalled()
+  expect(io.navigate).not.toHaveBeenCalled()
+})
+
+test('登录状态未知时等待，确认匿名后保留完整返回路径', () => {
+  io.route = invite
+  io.auth.currentUser = null
+  io.auth.authStatus = 'unknown'
+
+  const { rerender } = renderHook(() => useResumeLoader())
+
+  expect(io.session.markInviteAuthenticating).toHaveBeenCalledOnce()
+  expect(io.navigate).not.toHaveBeenCalled()
+  io.auth.authStatus = 'anonymous'
+  rerender()
+
+  expect(decodeURIComponent(io.navigate.mock.calls[0][0])).toContain(
+    '/login?redirect=/resume/editor?resumeId=r#section',
+  )
+})
+
+test('无效链接回到列表，空目标不发请求', async () => {
+  io.route = { kind: 'invalid' }
+
+  const { unmount } = await ready()
+
+  expect(toast.error).toHaveBeenCalledWith('协作链接无效')
+  unmount()
+  io.route = { kind: 'none' }
+  io.current.resumeId = null
+  io.params = new URLSearchParams()
+  await ready()
+  expect(io.form.loadResumeData).not.toHaveBeenCalled()
+})

@@ -1,6 +1,6 @@
 // --- UI Primitives ---
 import type { ButtonProps } from '@/components/tiptap-ui-primitive/button'
-import type { UseHeadingDropdownMenuConfig } from '@/components/tiptap-ui/heading-dropdown-menu'
+import type { UseHeadingDropdownMenuConfig } from './use-heading-dropdown-menu'
 import * as React from 'react'
 
 // --- Icons ---
@@ -16,7 +16,7 @@ import {
 } from '@/components/tiptap-ui-primitive/dropdown-menu'
 // --- Tiptap UI ---
 import { HeadingButton } from '@/components/tiptap-ui/heading-button'
-import { useHeadingDropdownMenu } from '@/components/tiptap-ui/heading-dropdown-menu'
+import { useHeadingDropdownMenu } from './use-heading-dropdown-menu'
 // --- Hooks ---
 import { useTiptapEditor } from '@/hooks/use-tiptap-editor'
 

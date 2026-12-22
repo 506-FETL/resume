@@ -2,7 +2,7 @@ import { FirstEntry } from '../first-entry'
 import { createDeferredComponent } from '@/components/deferred-content'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TrackerContentSkeleton } from '@/components/page-skeletons/tracker'
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/lib/tracker/types'
 
 type ViewProps = { jobs: JobApplication[] }
 

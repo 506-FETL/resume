@@ -1,17 +1,17 @@
-import { companyJobsChanged } from '@/features/tracker/company-reads'
-import type { ReopenProcessInput } from '@/features/tracker/types'
+import { companyJobsChanged } from '@/store/tracker/company-reads'
+import type { ReopenProcessInput } from '@/lib/tracker/types'
 import { create } from 'zustand'
 import {
   assertTrackerAccountScope,
   getTrackerAccountScope,
   subscribeTrackerAccountScope,
-} from '@/features/tracker/account-scope'
-import { emptyTrackerPages } from './workflow-save/job-pages'
+} from '@/store/tracker/account-scope'
+import { emptyTrackerPages } from './workflow-save/queries/job-pages'
 import { createTrackerPersistence } from './workflow-save'
 import { createTrackerView } from './view'
 import { createTrackerCompanies } from './companies'
 import { createTrackerSubmissions } from './submissions'
-import { filterJobs } from '@/features/tracker/filtering'
+import { filterJobs } from '@/lib/tracker/filtering'
 import type { TrackerStore } from './types'
 
 let pendingDrawerOpenFrame: number | null = null

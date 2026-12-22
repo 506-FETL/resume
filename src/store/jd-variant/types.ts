@@ -1,9 +1,8 @@
 import type {
   GenerateVariantArgs,
   GeneratorPhase,
-  VariantChange,
-} from '@/components/jd-variant/types'
-import type { ResumeSchema } from '@/lib/schema'
+} from '@/lib/jd-variant/types'
+import type { ResumeSchema, VariantChange } from '@/lib/schema'
 
 export interface VariantTask {
   parentResumeId: string

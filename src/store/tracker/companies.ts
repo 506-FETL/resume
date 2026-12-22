@@ -1,4 +1,4 @@
-import type { CompanyProcessPolicy } from '@/features/tracker/types'
+import type { CompanyProcessPolicy } from '@/lib/tracker/types'
 import {
   listTrackerCompanies,
   readCompanyPositionHints,
@@ -9,9 +9,9 @@ import {
   assertTrackerAccountScope,
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/features/tracker/account-scope'
-import { acceptCompanyPolicy } from '@/features/tracker/company-reads'
-import { getTrackerErrorMessage } from '@/features/tracker/errors'
+} from '@/store/tracker/account-scope'
+import { acceptCompanyPolicy } from '@/store/tracker/company-reads'
+import { getTrackerErrorMessage } from '@/lib/tracker/errors'
 
 export const COMPANY_POLICY_LABELS: Record<CompanyProcessPolicy, string> = {
   unknown: '规则未确认',

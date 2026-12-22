@@ -16,3 +16,7 @@ export function splitCommentGraphemes(value: string): string[] {
 export function countCommentGraphemes(value: string): number {
   return splitCommentGraphemes(value).length
 }
+
+export function readString(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}

@@ -1,4 +1,4 @@
-import { useTemplateSwitchSession } from '../../hooks/use-template-switch-session'
+import { useTemplateSwitchSession } from '../../hooks/templates/use-template-switch-session'
 import { FileDown, ListChecks } from 'lucide-react'
 import {
   editorToolbarLayout,

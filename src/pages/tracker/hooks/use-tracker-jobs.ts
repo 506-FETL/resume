@@ -1,13 +1,13 @@
 import { preloadTrackerView } from '../lib/preload-view'
 import { useCallback, useEffect } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import type { ViewMode } from '@/features/tracker/types'
+import type { ViewMode } from '@/lib/tracker/types'
 import { toast } from 'sonner'
 import {
   getTrackerAccountScope,
   finishTrackerVisit,
   isTrackerAccountScopeCurrent,
-} from '@/features/tracker/account-scope'
+} from '@/store/tracker/account-scope'
 import useTrackerStore from '../store'
 import { getTrackerLoadErrorMeta } from '../utils'
 

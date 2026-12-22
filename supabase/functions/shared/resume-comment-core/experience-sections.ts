@@ -1,9 +1,9 @@
+import { readString } from './text.ts'
 import type { ProjectedNodeInput } from './types.ts'
 import {
   readArray,
   readRecord,
   buildEntryId,
-  readString,
   formatCommentDuration,
   pushTextNode,
   pushRichTextNode,

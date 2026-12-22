@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { chromium } from '@playwright/test'
 import { loadEnv } from 'vite'
-import { featured } from '../src/guides/featured.ts'
+import { featured } from '../src/guides/catalog/featured.ts'
 
 const env = loadEnv('production', process.cwd())
 

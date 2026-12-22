@@ -9,7 +9,7 @@ import {
   blockResult,
 } from './records.ts'
 import { fail } from './errors.ts'
-import { BUCKET } from './constants.ts'
+import { BUCKET } from '../shared/experience-source-bucket.ts'
 
 export async function readExperienceSource(
   admin: SupabaseClient,

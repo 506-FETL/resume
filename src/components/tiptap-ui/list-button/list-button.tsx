@@ -2,14 +2,11 @@
 import type { ButtonProps } from '@/components/tiptap-ui-primitive/button'
 
 // --- Tiptap UI ---
-import type {
-  ListType,
-  UseListConfig,
-} from '@/components/tiptap-ui/list-button'
+import type { ListType, UseListConfig } from './use-list'
 import * as React from 'react'
 import { Badge } from '@/components/tiptap-ui-primitive/badge'
 import { Button } from '@/components/tiptap-ui-primitive/button'
-import { LIST_SHORTCUT_KEYS, useList } from '@/components/tiptap-ui/list-button'
+import { LIST_SHORTCUT_KEYS, useList } from './use-list'
 
 // --- Hooks ---
 import { useTiptapEditor } from '@/hooks/use-tiptap-editor'

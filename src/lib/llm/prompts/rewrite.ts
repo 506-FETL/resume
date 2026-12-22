@@ -1,7 +1,6 @@
-import type {
-  RewriteAction,
-  RewriteFieldContext,
-} from '@/components/ai-rewrite/types'
+import type { RewriteAction, RewriteFieldContext } from '../rewrite-request'
+
+export const REWRITE_TEMPERATURE = 0.6
 
 const ACTION_INSTRUCTIONS: Record<RewriteAction, string> = {
   star_rewrite: `请将原文按 STAR 法则重写：

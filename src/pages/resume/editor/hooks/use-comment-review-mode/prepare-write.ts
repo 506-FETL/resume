@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import {
   assertWorkingDocumentCommentsReady,
   notifyWorkingDocumentPersisted,
-} from '@/features/resume-comments/api/working-document-sync.ts'
+} from '@/store/resume/working-document-sync.ts'
 import useResumeStore from '@/store/resume/form'
 import { mapSourceToPersistedSnapshot } from '@/store/resume/helpers'
 

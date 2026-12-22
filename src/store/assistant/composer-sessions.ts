@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { citationEvidencePartSchema } from '@/lib/ai/agent/citation-evidence'
+import { citationEvidencePartSchema } from '@/lib/ai/agent/evidence/citation-evidence'
 import { userReferenceSchema } from '@/lib/ai/references'
 import type { StoreApi } from 'zustand'
 import type { AssistantStore } from './state'

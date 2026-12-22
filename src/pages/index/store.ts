@@ -2,7 +2,7 @@ import { showOpeningCards } from './opening-cards'
 import { create } from 'zustand'
 import { loadComponent } from '@/lib/load-component'
 import { preloadComponent } from '@/lib/preload-component'
-import { getDashboardCloudResumes } from '@/lib/supabase/resume/dashboard-cards'
+import { getDashboardCloudResumes } from '@/lib/supabase/resume/list/dashboard-cards'
 import {
   loadDashboardInsights,
   disconnectDashboardInsights,

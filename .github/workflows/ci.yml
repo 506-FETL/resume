@@ -42,16 +42,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm typecheck
-      - run: pnpm test:coverage
       - run: pnpm build
       - run: pnpm seo:check --local
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:e2e
+      - run: pnpm test:coverage:frontend
       - run: pnpm test:smoke
       - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
           pnpm exec playwright install --with-deps webkit
-          pnpm test:e2e --browser=webkit tests/browser/journeys.spec.ts tests/browser/drafts.spec.ts
+          pnpm test:e2e --browser=webkit tests/browser/journeys/journeys.spec.ts tests/browser/library/drafts.spec.ts
       - run: pnpm test:db
         env:
           P0_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/resume_p0

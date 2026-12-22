@@ -175,7 +175,7 @@ select private.invoke_backend_edge_job_v1('github-stars-refresh');
 
 ## 开发验证
 
-Node.js 24 下执行 `pnpm check` 校验格式、类型、Vitest 和生产构建。开发时用 `pnpm test:watch`，覆盖率用 `pnpm test:coverage`。安装 Chromium 后执行 `pnpm test:e2e`。隔离服务、浏览器和 PostgreSQL 测试步骤见[测试说明](../tests/README.md)。
+Node.js 24 下执行 `pnpm check` 校验格式、类型、Vitest 和生产构建。开发时用 `pnpm test:watch`，单独检查 Vitest 覆盖率用 `pnpm test:coverage`。安装 Chromium 后执行 `pnpm test:coverage:frontend` 验证前端全量行覆盖率，单跑浏览器回归用 `pnpm test:e2e`。隔离服务、浏览器和 PostgreSQL 测试步骤见[测试说明](../tests/README.md)。
 
 数据库合约位于 [`supabase/tests/database`](../supabase/tests/database/)。在已安装 Supabase CLI 和容器运行环境的本机执行：
 

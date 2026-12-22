@@ -1,4 +1,4 @@
-import type { CommentAnchorDocument } from '@/features/resume-comments/anchors/document.ts'
+import type { CommentAnchorDocument } from '@/lib/resume-comments/document.ts'
 import type { TemplateDefinition } from '@/lib/resume-template/definition-schema'
 import type { PublishedTemplateManifest } from '@/lib/resume-template/share'
 import type { PersistedResumeSnapshot } from '@/lib/schema'

@@ -1,8 +1,8 @@
 import type { AiMessage, AiMessagePart } from '@/lib/ai/types'
 import { toast } from 'sonner'
-import { ExperienceFileTurn } from '@/lib/ai/agent/experience-file-input'
+import { ExperienceFileTurn } from '@/lib/ai/agent/reading/experience-file-input'
 import { appendFileAnswer, retryFileAnswer } from './retry-file-answer'
-import { createEvidenceTools } from '@/lib/ai/agent/evidence-tools'
+import { createEvidenceTools } from '@/lib/ai/agent/evidence/evidence-tools'
 import { getUserReferences } from '@/lib/ai/references'
 import { readExperienceSourceMetadata } from '@/lib/experience-sources/read-metadata'
 import { listMessages } from '@/lib/supabase/ai/messages'
@@ -127,7 +127,7 @@ export async function retryToolCall(toolCallId: string): Promise<boolean> {
         try {
           const [{ getTool }, { getToolResultState }] = await Promise.all([
             import('@/lib/ai/agent'),
-            import('@/lib/ai/agent/to-message-parts'),
+            import('@/lib/ai/agent/messages/to-message-parts'),
           ])
 
           controller.signal.throwIfAborted()

@@ -15,8 +15,8 @@ import {
   CONVERSATION_SEARCH_MIN_LENGTH,
 } from '../../const'
 import { useAssistantNavigation } from '../../hooks/use-assistant-navigation'
-import { useConversationReadScope } from '../../hooks/conversation-reads'
-import { useConversationSearch } from '../../hooks/use-conversation-search'
+import { useConversationReadScope } from '../../hooks/conversation/conversation-reads'
+import { useConversationSearch } from '../../hooks/conversation/use-conversation-search'
 import useAssistantStore from '../../store'
 import SearchEmpty from './search-empty'
 import ConversationSearchResult from './search-result'

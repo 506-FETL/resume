@@ -10,7 +10,10 @@
     "./smoke/**/*",
     "./browser/**/*",
     "./database/**/*",
-    "./unit/**/*",
+    "../server/**/__SPEC__/**/*",
+    "./integration/**/*",
+    "./contracts/**/*",
+    "./support/**/*",
     "./setup.ts",
     "../src/*.d.ts"
   ]

@@ -24,12 +24,12 @@ import { DURATION } from '@/lib/motion'
 import { TrackerProcessError } from '@/lib/supabase/resume/tracker-companies'
 import useTrackerStore from '../../../store'
 import { APPLICATION_STATUS_CONFIG } from '../../../const'
-import type { ReopenProcessInput } from '@/features/tracker/types'
+import type { ReopenProcessInput } from '@/lib/tracker/types'
 import { getTrackerErrorMessage } from '../../../utils'
 import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/features/tracker/account-scope'
+} from '@/store/tracker/account-scope'
 import { openTrackerTarget } from '../../../store/open-target'
 import WorkflowDateField from '../workflow-date-field'
 

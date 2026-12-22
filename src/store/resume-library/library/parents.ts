@@ -2,7 +2,7 @@ import { getOfflineResumeSummariesByIds } from '@/lib/offline-resume-manager/que
 import {
   getResumeLibraryParents,
   RESUME_LIBRARY_PAGE_SIZE,
-} from '@/lib/supabase/resume/library'
+} from '@/lib/supabase/resume/list/library'
 import { getErrorMessage } from '@/utils'
 import type { ResumeItem } from '../item'
 import type { LibraryGet, LibraryRuntime, LibrarySet } from './types'

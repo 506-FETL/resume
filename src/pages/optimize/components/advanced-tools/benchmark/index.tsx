@@ -16,7 +16,7 @@ import {
   prioritizeLine,
 } from './experience'
 import { validDraft, saveExperience } from './save'
-import { HighlightedLine } from '../job-description/local-comparison'
+import { HighlightedLine } from '../job-description/comparison/local-comparison'
 
 interface Props {
   resume: ResumeSchema

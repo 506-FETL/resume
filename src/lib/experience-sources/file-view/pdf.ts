@@ -1,5 +1,5 @@
 import { openPdfDocument } from '@/lib/pdf-document'
-import { loadPdfEngine } from '@/features/experience-sources/original-preview/pdf-engine'
+import { loadPdfEngine } from '@/lib/experience-sources/file-view/pdf-engine'
 
 export async function readPdfPage(
   blob: Blob,

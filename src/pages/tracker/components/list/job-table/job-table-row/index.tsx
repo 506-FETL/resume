@@ -1,5 +1,5 @@
 import { FocusButton } from '../../../focus-button'
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/lib/tracker/types'
 import {
   Archive,
   ArrowRight,
@@ -28,13 +28,13 @@ import { cn } from '@/lib/utils'
 import {
   APPLICATION_STATUS_CONFIG,
   APPLICATION_STATUS_ORDER,
-} from '../../../../const'
-import useTrackerStore from '../../../../store'
+} from '@/pages/tracker/const'
+import useTrackerStore from '@/pages/tracker/store'
 import {
   getDaysInStage,
   getNextActionBadge,
   getTrackerNextAction,
-} from '../../../../utils'
+} from '@/pages/tracker/utils'
 import { JobFollowUp } from '../../../job-follow-up'
 import { StageMark } from '../../../stage-mark'
 import { CompanyLogo } from '../../../company-logo'

@@ -1,0 +1,201 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { requestLLM } from '../call'
+import {
+  parseLlmJsonObject,
+  runAtsStructured,
+  runBulletRewrite,
+  runJdVariantParse,
+  runJdVariantRewrite,
+  runJobDescriptionStructured,
+} from '..'
+
+const { quota, getSession } = vi.hoisted(() => ({
+  quota: vi.fn(),
+  getSession: vi.fn(),
+}))
+
+vi.mock('@/lib/supabase/client', () => ({ default: { auth: { getSession } } }))
+
+vi.mock('@/store/ai-quota', () => ({
+  captureAiQuotaIdentity: (id: string) => id,
+  applyAiQuotaReservation: quota,
+}))
+
+const request = vi.fn()
+
+function stream(reason: string | null = 'stop', content = '{}') {
+  const chunks = [
+    { choices: [{ delta: { reasoning_content: '分析' } }] },
+    { choices: [{ delta: { content: content.slice(0, 1) } }] },
+    { choices: [{ delta: { content: content.slice(1) } }] },
+    { choices: [{ delta: {}, finish_reason: reason }] },
+  ]
+
+  const body =
+    chunks.map((value) => 'data: ' + JSON.stringify(value) + '\n\n').join('') +
+    'data: [DONE]\n\n'
+
+  request.mockResolvedValueOnce(
+    new Response(body, { headers: { 'Content-Type': 'text/event-stream' } }),
+  )
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.stubGlobal('fetch', request)
+
+  getSession.mockResolvedValue({
+    data: { session: { user: { id: 'owner' }, access_token: 'mock' } },
+  })
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+it('真实 SSE 解析分别积累推理和内容，结尾立即刷新最后一次通知', async () => {
+  stream()
+
+  const update = vi.fn()
+
+  const result = await runAtsStructured(
+    {
+      rubricVersion: '2.0',
+      sections: [],
+      scope: {
+        evaluatedSections: [],
+        ignoredEmptySections: [],
+        hasCandidateName: false,
+        hasContactMethod: false,
+      },
+    },
+    update,
+    { throttleMs: 10000 },
+  )
+
+  expect(result).toEqual({
+    content: '{}',
+    reasoning: '分析',
+    finishReason: 'stop',
+  })
+
+  expect(update).toHaveBeenLastCalledWith({ content: '{}', reasoning: '分析' })
+
+  expect(JSON.parse(request.mock.calls[0][1].body)).toMatchObject({
+    action: 'ats',
+    stream: true,
+    response_format: { type: 'json_object' },
+  })
+})
+
+it.each([
+  ['length', '长度限制'],
+  ['content_filter', '内容过滤'],
+  [null, '中断'],
+  ['stop', '有效结果'],
+] as const)('岗位分析拒绝不完整流 %s', async (reason, message) => {
+  stream(reason, ' ')
+  await expect(runJobDescriptionStructured({}, 'JD')).rejects.toThrow(message)
+})
+
+it('简历段落改写只在匹配岗位时附加 JD，派生和解析均可读回完整输出', async () => {
+  const args = {
+    selectionText: '原文',
+    selectionHtml: '<p>原文</p>',
+    fieldContext: {
+      sectionKey: 'self_evaluation' as const,
+      fieldLabel: '自评',
+      jobIntent: '前端',
+    },
+    jdDraft: '目标岗位文本',
+  }
+
+  for (const action of ['polish', 'align_jd'] as const) {
+    stream()
+    await runBulletRewrite({ ...args, action })
+
+    const prompt = JSON.parse(request.mock.calls.at(-1)![1].body).messages[1]
+      .content
+
+    expect(prompt).toContain('<p>原文</p>')
+    expect(prompt.includes(args.jdDraft)).toBe(action === 'align_jd')
+  }
+
+  stream()
+  expect((await runJdVariantParse('开发')).content).toBe('{}')
+  stream()
+
+  expect(
+    (
+      await runJdVariantRewrite({
+        resumeJson: {},
+        jdText: '开发',
+        keywords: ['前端'],
+      })
+    ).content,
+  ).toBe('{}')
+})
+
+it('保留请求编号和配额身份，正确区分未登录、额度、附件和上游超时', async () => {
+  getSession.mockResolvedValueOnce({ data: { session: null } })
+  await expect(requestLLM({})).rejects.toThrow('未登录')
+  expect(request).not.toHaveBeenCalled()
+
+  request.mockResolvedValueOnce(
+    Response.json(
+      { error: 'quota_exceeded', remaining: 0, daily_limit: 10 },
+      {
+        status: 403,
+        headers: {
+          'x-ai-quota-remaining': '0',
+          'x-ai-quota-daily-limit': '10',
+          'x-ai-quota-reset-at': 'time',
+        },
+      },
+    ),
+  )
+
+  await expect(requestLLM({ requestId: 'stable' })).rejects.toMatchObject({
+    remaining: 0,
+    dailyLimit: 10,
+    code: 'quota_exceeded',
+  })
+
+  expect(request.mock.calls[0][1].headers['X-Request-Id']).toBe('stable')
+
+  expect(quota).toHaveBeenCalledWith(
+    expect.objectContaining({ remaining: 0, dailyLimit: 10 }),
+    'owner',
+  )
+
+  request.mockResolvedValueOnce(
+    Response.json({ message: '文件版本无效' }, { status: 400 }),
+  )
+
+  await expect(requestLLM({ experienceFiles: [] })).rejects.toThrow(
+    '文件版本无效',
+  )
+
+  request.mockResolvedValueOnce(
+    Response.json({ error: 'upstream_timeout' }, { status: 504 }),
+  )
+
+  await expect(requestLLM({})).rejects.toThrow('处理超时')
+  request.mockResolvedValueOnce(new Response('bad gateway', { status: 502 }))
+  await expect(requestLLM({})).rejects.toThrow('502')
+})
+
+it('修复非严格 JSON 中的换行、内嵌引号与末尾逗号，仍拒绝无法组成对象的结果', () => {
+  const raw =
+    '说明 \u200b{"text":"段落\n\r\t"示例"完成\u0001","tags":["A", ], "quote":"a\\"b",} 结束'
+
+  expect(parseLlmJsonObject(raw)).toEqual({
+    text: '段落\n\r\t"示例"完成',
+    tags: ['A'],
+    quote: 'a"b',
+  })
+
+  expect(() => parseLlmJsonObject('[]')).toThrow('有效的 JSON')
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  expect(() => parseLlmJsonObject('{"bad": nope}')).toThrow()
+})

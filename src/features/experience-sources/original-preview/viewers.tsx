@@ -1,11 +1,11 @@
 import { createDeferredComponent } from '@/components/deferred-content'
 import { OriginalPreviewPlaceholder } from './placeholder'
-import { loadPdfEngine } from './pdf-engine'
+import { loadPdfEngine } from '@/lib/experience-sources/file-view/pdf-engine'
 
 export const PdfPreview = createDeferredComponent(
   async () => {
     const [viewer] = await Promise.all([
-      import('./pdf-preview'),
+      import('./pdf/pdf-preview'),
       loadPdfEngine(),
     ])
 
@@ -24,7 +24,7 @@ export const DocxPreview = createDeferredComponent(
 )
 
 export const SpreadsheetPreview = createDeferredComponent(
-  () => import('./spreadsheet-preview'),
+  () => import('./spreadsheet/spreadsheet-preview'),
   '表格预览',
   <OriginalPreviewPlaceholder kind='spreadsheet' />,
   { wrapFallback: false },

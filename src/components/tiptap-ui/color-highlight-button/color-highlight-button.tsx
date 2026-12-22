@@ -2,14 +2,14 @@
 import type { ButtonProps } from '@/components/tiptap-ui-primitive/button'
 
 // --- Tiptap UI ---
-import type { UseColorHighlightConfig } from '@/components/tiptap-ui/color-highlight-button'
+import type { UseColorHighlightConfig } from './use-color-highlight'
 import * as React from 'react'
 import { Badge } from '@/components/tiptap-ui-primitive/badge'
 import { Button } from '@/components/tiptap-ui-primitive/button'
 import {
   COLOR_HIGHLIGHT_SHORTCUT_KEY,
   useColorHighlight,
-} from '@/components/tiptap-ui/color-highlight-button'
+} from './use-color-highlight'
 // --- Hooks ---
 import { useTiptapEditor } from '@/hooks/use-tiptap-editor'
 // --- Lib ---

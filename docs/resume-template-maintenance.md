@@ -216,26 +216,16 @@ node scripts/publish-template-release.mjs tests/<本期任务>/release.json --pu
 
 ## 9. 发布前验证
 
-模板复刻阶段的一次性验收脚本、参考图、截图和 PDF 产物已经清理。历史验证结果保留在实施验收文档中，不代表这些脚本仍可运行。后续新增测试、验证脚本与测试数据仍统一放在 `tests/`，`scripts/` 只放构建、迁移和维护工具。
+模板复刻阶段的一次性验收脚本、参考图、截图和 PDF 产物已经清理。历史验证结果保留在实施验收文档中，不代表这些脚本仍可运行。分页等模块的单测放在源码旁的 `__SPEC__`，页面操作和构建产物回归按[测试说明](../tests/README.md)归档。临时验收材料放在 `tests/.cache/`，`scripts/` 只放构建、迁移和维护工具。
 
-列表渐进加载保留两个小型验证脚本，不下载本地模板资源副本、不生成截图/PDF 目录：
-
-```sh
-node tests/template-gallery/catalog.mjs
-# Playwright 不在项目解析路径时，设置 PLAYWRIGHT_NODE_MODULES；需运行本地开发服务。
-node tests/template-gallery/browser.mjs
-# 同样需要 Playwright 和本地开发服务；使用隔离浏览器数据，不写用户云端简历。
-node tests/resume-card/template-tag.mjs
-```
-
-目录脚本覆盖请求去重、156 条保留、筛选竞态和失败重试；浏览器脚本读取公开资源，在内存中扩展受控目录，覆盖真实图片生命周期、35 条分页、移动端及减少动效。
-
-当前代码基础检查：
+模板目录覆盖键盘跨页、筛选竞态、失败重试、减少动效与窄屏预览。生产包另查模板大图在增强脚本不可用时的降级行为。先按测试说明安装 Chromium，再运行以下检查。
 
 ```sh
-pnpm exec tsc -p tsconfig.app.json --noEmit
-pnpm exec tsc -p tsconfig.node.json --noEmit
+pnpm typecheck
+pnpm test src/components/resume/pagination
+pnpm test:e2e tests/browser/template/ tests/browser/library/library-gallery.spec.ts
 pnpm build
+pnpm test:smoke tests/smoke/template/
 git diff --check
 ```
 

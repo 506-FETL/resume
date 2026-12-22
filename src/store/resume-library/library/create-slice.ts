@@ -4,14 +4,14 @@ import { getCurrentUser } from '@/lib/supabase/user'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils'
 import { getFilterTotal, getLibraryPageNumber } from '../queries'
-import { readCachedLibraryItems } from '../library-cache'
+import { readCachedLibraryItems } from './cache-model'
 import { createAuxiliaryActions } from './auxiliary'
 import {
   clearCache,
   createLibraryRuntime,
   getQueryCache,
   readIndex,
-} from './cache'
+} from './load-cache'
 import { readQueryPage } from './read-page'
 import { loadLibraryParents, rememberLibraryItems } from './parents'
 import type { LibraryGet, LibrarySet, ResumeLibrarySlice } from './types'

@@ -1,5 +1,5 @@
 import type { RewriteAction, RewriteCandidate } from '../types'
-import { parseLlmJsonObject } from '@/lib/llm'
+import { parseLlmJsonObject } from '@/lib/llm/parse-json'
 import { REWRITE_ACTION_META } from '../const'
 
 interface RawCandidate {

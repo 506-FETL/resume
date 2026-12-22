@@ -78,14 +78,20 @@ export function createPendingThread(
 export function appendPendingReply(
   thread: ResumeCommentThread,
   pending: PendingReplyCreation,
+  previous?: ResumeCommentThread,
 ): ResumeCommentThread {
   if (thread.comments.some((comment) => comment.id === pending.commentId))
     return thread
 
+  // 同版本刷新只更新服务端内容，失败回复要等用户重试后才重新进入发送中。
+  const reply = previous?.comments.find(
+    (comment) => comment.id === pending.commentId,
+  )
+
   return {
     ...thread,
     lastActivityAt: pending.createdAt,
-    comments: [...thread.comments, createPendingComment(pending)],
+    comments: [...thread.comments, reply ?? createPendingComment(pending)],
   }
 }
 
@@ -165,6 +171,7 @@ export function mergePendingCreationsIntoThreads(
       threadsById[pending.threadId] = appendPendingReply(
         incomingThread,
         pending,
+        currentThread,
       )
   }
 

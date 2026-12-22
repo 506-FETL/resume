@@ -1,11 +1,15 @@
 import type { ResumeItem } from './item'
 import type { ResumeFilterMode } from './resume-ui'
-import type { CachedPage, LibraryQueryCache, PageCursor } from './library-cache'
+import type {
+  CachedPage,
+  LibraryQueryCache,
+  PageCursor,
+} from './library/cache-model'
 import { getOfflineResumeSummariesByIds } from '@/lib/offline-resume-manager/queries'
 import {
   getResumeLibraryPage,
   RESUME_LIBRARY_PAGE_SIZE,
-} from '@/lib/supabase/resume/library'
+} from '@/lib/supabase/resume/list/library'
 import { compareResumes } from './queries'
 
 export async function buildLibraryPage({

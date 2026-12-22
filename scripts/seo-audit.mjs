@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { JSDOM } from 'jsdom'
-import { featured } from '../src/guides/featured.ts'
+import { featured } from '../src/guides/catalog/featured.ts'
 import { tools } from '../src/guides/navigation.ts'
 import { noindex, site, verification } from './seo-config.mjs'
 import { discoveryIssues, mapDifference } from './search-monitor/discovery.ts'

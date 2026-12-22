@@ -2,14 +2,11 @@
 import type { ButtonProps } from '@/components/tiptap-ui-primitive/button'
 
 // --- Tiptap UI ---
-import type { UseImageUploadConfig } from '@/components/tiptap-ui/image-upload-button'
+import type { UseImageUploadConfig } from './use-image-upload'
 import * as React from 'react'
 import { Badge } from '@/components/tiptap-ui-primitive/badge'
 import { Button } from '@/components/tiptap-ui-primitive/button'
-import {
-  IMAGE_UPLOAD_SHORTCUT_KEY,
-  useImageUpload,
-} from '@/components/tiptap-ui/image-upload-button'
+import { IMAGE_UPLOAD_SHORTCUT_KEY, useImageUpload } from './use-image-upload'
 // --- Hooks ---
 import { useTiptapEditor } from '@/hooks/use-tiptap-editor'
 // --- Lib ---

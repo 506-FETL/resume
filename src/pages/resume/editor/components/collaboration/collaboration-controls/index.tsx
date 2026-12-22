@@ -24,7 +24,7 @@ import useShareStore from '@/store/share'
 import { useCurrentResumeStore } from '@/store/resume'
 import useResumeStore from '@/store/resume/form'
 import { formatTime } from '@/utils/date'
-import { useResumeDisplayName } from '../../../hooks/use-resume-display-name'
+import { useResumeDisplayName } from '../../../hooks/document/use-resume-display-name'
 import { useCollaborationPanel } from '../context'
 
 interface CollaborationControlsProps {

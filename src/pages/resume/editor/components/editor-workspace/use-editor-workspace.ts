@@ -1,4 +1,4 @@
-import { usePaperEditing } from '../../hooks/use-paper-editing'
+import { usePaperEditing } from '../../hooks/paper/use-paper-editing'
 import { useWorkspaceDocument } from './use-workspace-document'
 import type { ORDERType } from '@/lib/schema'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
@@ -14,7 +14,7 @@ import {
   usePrepareWorkingCommentWrite,
 } from '../../hooks/use-comment-review-mode'
 import { useEditPanel } from '../../hooks/use-edit-panel'
-import { useScrollToSection } from '../../hooks/use-scroll-to-section'
+import { useScrollToSection } from '../../hooks/paper/use-scroll-to-section'
 import { useResumeReviewStore } from '../../review-store'
 import { usePreparationUiStore } from '../../preparation-store'
 

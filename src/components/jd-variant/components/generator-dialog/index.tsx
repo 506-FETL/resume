@@ -19,7 +19,7 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { ContentSkeleton } from '@/components/loading-skeleton'
 import { DURATION, EASE } from '@/lib/motion'
-import { MIN_JD_CHARS } from '../../const'
+import { MIN_JD_CHARS } from '@/lib/jd-variant/limits'
 import { useJdVariantGenerator } from '../../hooks/use-generator'
 import { GeneratorStepIndicator } from '../generator-step-indicator'
 import { StepInput } from '../steps/step-input'

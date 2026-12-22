@@ -2,7 +2,7 @@ import { UnlimitedLabel } from './unlimited'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { QuotaScale } from './quota-scale'
 import { QuotaMenuSkeleton } from '@/components/quota/skeleton'
-import { useAiQuota } from '@/hooks/use-ai-quota'
+import { useAiQuota } from '@/components/quota/use-ai-quota'
 import { cn } from '@/lib/utils'
 import { getPlanBadge, getQuotaTone } from './utils'
 

@@ -6,7 +6,7 @@ import { buildResumeShareSnapshotSource } from '@/lib/supabase/resume/share'
 import useCurrentResumeStore from '@/store/resume/current'
 import useResumeExportStore from '@/store/resume/export'
 import useResumeStore from '@/store/resume/form'
-import { useResumeDisplayName } from '../../hooks/use-resume-display-name'
+import { useResumeDisplayName } from '../../hooks/document/use-resume-display-name'
 
 export function useWorkspaceDocument() {
   const documentRef = useRef<HTMLDivElement | null>(null)

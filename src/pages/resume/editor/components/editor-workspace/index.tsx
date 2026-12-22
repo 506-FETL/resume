@@ -1,4 +1,4 @@
-import { setEditorOpening } from '@/routes/editor-opening'
+import { setEditorOpening } from '@/routes/editor/opening'
 import { BasicResumeForm } from '../../const'
 import type { EditorWorkspaceProps } from './types'
 import { useEditorWorkspace } from './use-editor-workspace'
@@ -18,7 +18,7 @@ import {
   DrawerTrigger,
   DrawerVirtualKeyboardProvider,
 } from '@/components/ui/drawer'
-import { CommentSourceSelector } from '@/features/resume-comments/components/comment-source-selector.tsx'
+import { CommentSourceSelector } from '@/features/resume-comments/components/composer/comment-source-selector.tsx'
 import { ResumeCommentProvider } from '@/features/resume-comments/context'
 import { DURATION, EASE } from '@/lib/motion'
 import QuickDialog from '@/features/share/components/quick-dialog'

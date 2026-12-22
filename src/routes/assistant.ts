@@ -28,7 +28,7 @@ export function selectAssistantPage(active: boolean) {
 
         import('@/pages/assistant').catch(() => {})
 
-        import('@/pages/assistant/hooks/conversation-reads')
+        import('@/pages/assistant/hooks/conversation/conversation-reads')
           .then(({ preloadAssistantHistory }) => {
             if (
               selected &&

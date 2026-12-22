@@ -1,5 +1,5 @@
 import type { FieldValues, UseFormReturn } from 'react-hook-form'
-import type { RemoteFieldArrayAdapters } from '@/hooks/form-remote-sync'
+import type { RemoteFieldArrayAdapters } from '@/lib/automerge/document/operations/form-remote-sync'
 import type { FormDataMap } from '@/store/resume/const'
 import { useResumeFormSync } from '@/hooks/collab/use-resume-form-sync'
 import useResumeStore from '@/store/resume/form'

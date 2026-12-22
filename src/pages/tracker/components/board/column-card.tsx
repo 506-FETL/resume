@@ -1,5 +1,5 @@
 import { FocusButton } from '../focus-button'
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/lib/tracker/types'
 import { Building2 } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { memo } from 'react'

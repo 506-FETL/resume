@@ -1,0 +1,212 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen, cleanup } from '@testing-library/react'
+import { useState } from 'react'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, afterEach, expect, it, vi } from 'vitest'
+import { issue, report, resume } from '@/pages/optimize/__SPEC__/fixture'
+import { normalizeResumeFormData } from '@/lib/schema'
+import type { ResumeToolContext } from '@/features/optimization-tools/types'
+import useAtsStore from '@/pages/optimize/store'
+import FormatterTool from '..'
+import { TextChanges } from '../text-changes'
+import { experienceFields } from '../../benchmark/experience'
+import { saveExperience } from '../../benchmark/save'
+
+const api = vi.hoisted(() => ({
+  offline: vi.fn(),
+  sync: vi.fn(),
+  update: vi.fn(),
+}))
+
+vi.mock('@/store/user', async () => ({
+  default: (await import('zustand')).create(() => ({
+    currentUser: { id: 'owner' },
+  })),
+}))
+
+vi.mock('@/lib/offline-resume-manager', () => ({
+  updateOfflineResume: api.offline,
+}))
+
+vi.mock('@/lib/automerge/document/sync', () => ({
+  syncAutomergeDocument: api.sync,
+}))
+
+vi.mock('@/lib/supabase/resume/ats', () => ({ updateAtsConfig: api.update }))
+
+const button = (name: string) => screen.getByRole('button', { name })
+const state = useAtsStore.getState
+
+function show(resumeType: 'online' | 'offline', multiple = false) {
+  const data = report()
+
+  if (multiple)
+    data.findings.medium.push(
+      issue('email', '邮箱', 'old@example.test', 'new@example.test'),
+    )
+
+  useAtsStore.setState({ currentAtsConfig: data })
+
+  function Editor() {
+    const [context, setContext] = useState<ResumeToolContext>({
+      resumeId: data.resume_id,
+      resumeType,
+      resume,
+      atsConfig: data,
+    })
+
+    return (
+      <FormatterTool resumeContext={context} onResumeUpdated={setContext} />
+    )
+  }
+
+  return render(
+    <MemoryRouter>
+      <Editor />
+    </MemoryRouter>,
+  )
+}
+
+beforeEach(() => {
+  api.update.mockResolvedValue(undefined)
+})
+
+afterEach(() => {
+  cleanup()
+  useAtsStore.setState(useAtsStore.getInitialState())
+  vi.resetAllMocks()
+})
+
+it('手动修改后若简历已写而报告失败，重试只同步报告，保留实际写入内容', async () => {
+  api.sync.mockResolvedValueOnce({ basics: { ...resume.basics, name: '林澄' } })
+  api.update.mockRejectedValueOnce(new Error('断网'))
+  show('online')
+  fireEvent.click(button('编辑'))
+
+  const input = screen.getByRole('textbox')
+
+  fireEvent.change(input, { target: { value: '林' } })
+  expect(button('保存到简历')).toBeDisabled()
+  fireEvent.change(input, { target: { value: '林澄' } })
+  fireEvent.click(button('保存到简历'))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    '简历已保存，报告未同步',
+  )
+
+  expect(api.sync).toHaveBeenCalledWith('resume', [
+    expect.objectContaining({ after: '林澄' }),
+  ])
+
+  const read = () =>
+    state().currentAtsConfig?.findings.high[0].fix.suggestions[0]
+
+  expect(read()).toMatchObject({ after: '林澄', fixed: false })
+  fireEvent.click(button('同步报告'))
+  expect(await screen.findByText('已保存到简历')).toBeInTheDocument()
+  expect(api.update).toHaveBeenCalledTimes(2)
+  expect(api.sync).toHaveBeenCalledOnce()
+  expect(read()).toMatchObject({ after: '林澄', fixed: true })
+})
+
+it('批量编辑允许全选及取消，离线保存基于最新数据，仅返回变动的栏目', async () => {
+  let patch: Partial<typeof resume> | undefined
+
+  api.offline.mockImplementationOnce(async (_, write) => {
+    patch = write({
+      ...resume,
+      basics: { ...resume.basics, phone: '保留最新联系方式' },
+    })
+  })
+
+  show('offline', true)
+  fireEvent.click(button('多选'))
+  expect(button('应用所选修改')).toBeDisabled()
+  fireEvent.click(button('全选可用项'))
+  expect(screen.getByText('已选 2 处')).toBeInTheDocument()
+  fireEvent.click(button('取消全选'))
+  fireEvent.click(screen.getByRole('checkbox', { name: '选择核对姓名' }))
+  expect(screen.getByText('已选 1 处')).toBeInTheDocument()
+  fireEvent.click(button('全选可用项'))
+  fireEvent.click(button('应用所选修改'))
+  expect(await screen.findByText('已保存到简历')).toBeInTheDocument()
+  expect(Object.keys(patch!)).toEqual(['basics'])
+
+  expect(patch?.basics).toMatchObject({
+    name: '林云',
+    email: 'new@example.test',
+    phone: '保留最新联系方式',
+  })
+
+  expect(api.sync).not.toHaveBeenCalled()
+})
+
+it('离线实际内容已变则中止，不更新报告', async () => {
+  api.offline.mockImplementationOnce(async (_, write) =>
+    write({ ...resume, basics: { ...resume.basics, name: '已更新' } }),
+  )
+
+  show('offline')
+  fireEvent.click(button('应用修改'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('原文已变化')
+  expect(api.update).not.toHaveBeenCalled()
+
+  expect(
+    state().currentAtsConfig?.findings.high[0].fix.suggestions[0].fixed,
+  ).toBe(false)
+})
+
+it('大段修改对照标记整段增删，内容相同时展示完整原文和结果', () => {
+  const original = issue('name', '姓名', '甲'.repeat(150), '乙'.repeat(150)).fix
+    .suggestions[0]
+
+  const { container, rerender } = render(<TextChanges suggestion={original} />)
+
+  expect(container.querySelector('del')).toHaveTextContent('甲'.repeat(150))
+  expect(container.querySelector('ins')).toHaveTextContent('乙'.repeat(150))
+  rerender(<TextChanges suggestion={{ ...original, after: original.before }} />)
+  expect(screen.getByText('检测时的原文')).toBeInTheDocument()
+  expect(screen.getByText('修改后')).toBeInTheDocument()
+})
+
+it('离线经历写回校验条目标识和原文，写入期间切换简历不覆盖当前上下文', async () => {
+  const local = normalizeResumeFormData({
+    work_experience: { items: [{ companyName: '甲', workInfo: '原文' }] },
+  })
+
+  const context = {
+    resumeId: 'local',
+    resumeType: 'offline',
+    resume: local,
+    atsConfig: null,
+  } as const
+
+  const [entry] = experienceFields(local)
+  const save = () => saveExperience(entry, entry.html, '新内容', context)
+  const active = { ...context, resumeId: 'second' }
+
+  state().setAdvancedToolResumeContext(context)
+
+  api.offline.mockImplementationOnce(async (_, write) =>
+    write({
+      ...local,
+      work_experience: {
+        items: [{ companyName: '乙', workInfo: entry.html, entryId: 'other' }],
+      },
+    }),
+  )
+
+  await expect(save()).rejects.toThrow('经历已变化')
+
+  api.offline.mockImplementationOnce(async (_, write) => {
+    expect(write(local).work_experience.items[0]).toMatchObject({
+      entryId: entry.entryId,
+      workInfo: '新内容',
+    })
+
+    state().setAdvancedToolResumeContext(active)
+  })
+
+  expect(await save()).toBe(false)
+  expect(state().advancedToolResumeContext).toBe(active)
+})

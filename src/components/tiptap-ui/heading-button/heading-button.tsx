@@ -2,17 +2,11 @@
 import type { ButtonProps } from '@/components/tiptap-ui-primitive/button'
 
 // --- Tiptap UI ---
-import type {
-  Level,
-  UseHeadingConfig,
-} from '@/components/tiptap-ui/heading-button'
+import type { Level, UseHeadingConfig } from './use-heading'
 import * as React from 'react'
 import { Badge } from '@/components/tiptap-ui-primitive/badge'
 import { Button } from '@/components/tiptap-ui-primitive/button'
-import {
-  HEADING_SHORTCUT_KEYS,
-  useHeading,
-} from '@/components/tiptap-ui/heading-button'
+import { HEADING_SHORTCUT_KEYS, useHeading } from './use-heading'
 import { useTiptapEditor } from '@/hooks/use-tiptap-editor'
 // --- Lib ---
 import { parseShortcutKeys } from '@/lib/tiptap-utils'

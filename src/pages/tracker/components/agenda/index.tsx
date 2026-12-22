@@ -1,4 +1,4 @@
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/lib/tracker/types'
 import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import useMeasure from 'react-use-measure'
@@ -9,7 +9,7 @@ import {
   getDaysInStage,
   getDaysUntil,
   isJobPendingFollowUp,
-} from '@/features/tracker/follow-up'
+} from '@/lib/tracker/follow-up'
 import { cn } from '@/lib/utils'
 import { formatDate } from '@/utils/date'
 import useTrackerStore from '../../store'

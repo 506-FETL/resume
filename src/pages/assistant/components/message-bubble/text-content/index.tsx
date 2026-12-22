@@ -21,7 +21,7 @@ import {
   citationLabel,
   resolveCitationEvidence,
   type CitationEvidence,
-} from '@/lib/ai/agent/citation-evidence'
+} from '@/lib/ai/agent/evidence/citation-evidence'
 import { useSourceMetadata } from '@/features/experience-sources/use-source-metadata'
 import useAssistantStore from '../../../store'
 import type { TextPartProps } from './types'

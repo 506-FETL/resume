@@ -2,13 +2,13 @@ import {
   MAX_KEYWORDS,
   MAX_VARIANT_DEPTH,
   MIN_KEYWORDS,
-} from '@/components/jd-variant/const'
-import type { GenerateVariantArgs } from '@/components/jd-variant/types'
+} from '@/lib/jd-variant/limits'
+import type { GenerateVariantArgs } from '@/lib/jd-variant/types'
 import {
   buildEditableView,
   computeMatchRate,
-} from '@/components/jd-variant/utils/editable-view'
-import { parseVariantResponse } from '@/components/jd-variant/utils/parse-response'
+} from '@/lib/jd-variant/editable-view'
+import { parseVariantResponse } from '@/lib/jd-variant/parse-response'
 import {
   parseLlmJsonObject,
   runJdVariantParse,

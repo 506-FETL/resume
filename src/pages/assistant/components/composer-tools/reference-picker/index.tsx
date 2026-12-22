@@ -5,7 +5,7 @@ import { Archive, Briefcase, FileText, Plus, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ExperienceSourcePicker } from '@/features/experience-sources/source-picker'
-import { useComposerContext } from '../../../hooks/use-composer-context'
+import { useComposerContext } from '../../../hooks/composer/use-composer-context'
 import type { ExperienceSourceReference } from '@/lib/experience-sources/types'
 import {
   Command,

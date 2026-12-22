@@ -1,9 +1,6 @@
 import { useTrackerOverview } from '../../hooks/use-tracker-overview'
 import type { RefCallback } from 'react'
-import type {
-  ApplicationStatus,
-  JobApplication,
-} from '@/features/tracker/types'
+import type { ApplicationStatus, JobApplication } from '@/lib/tracker/types'
 import type { CrossListDropResult } from '@/components/ui/cross-list-drag'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -17,7 +14,7 @@ import { CrossListDragProvider } from '@/components/ui/cross-list-drag'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { BOARD_COLUMNS } from '../../const'
-import { isTrackerAccountScopeError } from '@/features/tracker/account-scope'
+import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
 import useTrackerStore, { getTrackerConflictAction } from '../../store'
 import { getTrackerErrorMessage, resolveTrackerMetricStatus } from '../../utils'
 import { BoardColumnDropArea } from './column-drop-area'

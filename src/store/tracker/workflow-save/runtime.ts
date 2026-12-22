@@ -5,12 +5,12 @@ import type {
   JobFieldsPatch,
   WorkflowSaveStatus,
 } from './types'
-import { isJobPendingFollowUp } from '@/features/tracker/follow-up'
-import type { JobApplication } from '@/features/tracker/types'
+import { isJobPendingFollowUp } from '@/lib/tracker/follow-up'
+import type { JobApplication } from '@/lib/tracker/types'
 import {
   assertTrackerAccountScope,
   getTrackerAccountScope,
-} from '@/features/tracker/account-scope'
+} from '@/store/tracker/account-scope'
 
 export function createPersistenceRuntime(
   get: PersistenceGet,

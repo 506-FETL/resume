@@ -1,5 +1,5 @@
 import type { InterviewSubStagesProps } from './types'
-import type { InterviewSubStage } from '@/features/tracker/types'
+import type { InterviewSubStage } from '@/lib/tracker/types'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useIsMobile } from '@/hooks/use-mobile'

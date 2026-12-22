@@ -1,7 +1,7 @@
 import type { FormDataMap } from './const'
 import type { DocumentSlice } from './slices/document'
 import type { SyncSlice } from './slices/sync'
-import type { WriteOp } from '@/hooks/collab/write-plan'
+import type { WriteOp } from '@/lib/automerge/document/operations/write-plan'
 import type {
   ORDERType,
   PersistedResumeSnapshot,
@@ -30,11 +30,7 @@ import {
 } from '@/lib/schema'
 import useResumeConfigStore, { registerResumeConfigPersistence } from './config'
 import { FORM_DATA_KEYS, FORM_FIELD_DEFAULTS } from './const'
-import {
-  applyPatch,
-  mapSourceToPersistedSnapshot,
-  sanitizeDeep,
-} from './helpers'
+import { applyPatch, sanitizeDeep } from './helpers'
 import {
   applyResumeChange,
   ensureSection,
@@ -260,11 +256,17 @@ const useResumeStore = create<ResumeState>()((set, get) => ({
       ),
       order: DEFAULT_ORDER,
       visibility: DEFAULT_VISIBILITY,
-      templateBinding: undefined,
     }
 
+    if (!get().isInitialized) {
+      set({ ...defaultState, templateBinding: undefined })
+
+      return
+    }
+
+    // 已打开的简历沿用当前模板与类型，云端文档和离线保存使用同一份重置结果。
     applyResumeChange(set, get, defaultState, (doc) => {
-      Object.assign(doc, mapSourceToPersistedSnapshot(null))
+      Object.assign(doc, getPersistedSnapshot(get()))
     })
   },
 }))

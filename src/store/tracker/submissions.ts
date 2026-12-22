@@ -8,14 +8,14 @@ import {
   createTrackerAccountGuard,
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/features/tracker/account-scope'
+} from '@/store/tracker/account-scope'
 import type {
   JobSubmission,
   JobSubmissionMaterial,
   JobSubmissionState,
   SubmissionRevision,
-} from '@/features/tracker/submission-types'
-import { getTrackerErrorMessage } from '@/features/tracker/errors'
+} from '@/lib/tracker/submission-types'
+import { getTrackerErrorMessage } from '@/lib/tracker/errors'
 
 export interface SubmissionResource<T = JobSubmissionState> {
   data: T | null

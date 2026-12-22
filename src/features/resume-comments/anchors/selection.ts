@@ -8,7 +8,7 @@ import {
   COMMENT_HIDDEN_PAGE_SELECTOR,
   COMMENT_MEASUREMENT_SOURCE_SELECTOR,
 } from '../const.ts'
-import { sha256Hex } from './document.ts'
+import { sha256Hex } from '@/lib/resume-comments/document.ts'
 import {
   commentDomPointToGraphemeOffset,
   findCommentDomBlockByOrdinal,

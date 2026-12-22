@@ -1,4 +1,4 @@
-import type { TrackerAccountScope } from '@/features/tracker/account-scope'
+import type { TrackerAccountScope } from '@/store/tracker/account-scope'
 import type {
   ApplicationStatus,
   JobApplication,
@@ -7,7 +7,7 @@ import type {
   TrackerSortDir,
   ViewMode,
   ReopenProcessInput,
-} from '@/features/tracker/types'
+} from '@/lib/tracker/types'
 import type { createTrackerPersistence } from './workflow-save'
 import type { createTrackerCompanies } from './companies'
 import type { createTrackerSubmissions } from './submissions'

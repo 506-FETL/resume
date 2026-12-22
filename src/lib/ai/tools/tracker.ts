@@ -1,16 +1,16 @@
 import type { JobFieldsPatch } from '@/store/tracker/workflow-save'
-import type { ApplicationStatus } from '@/features/tracker/types'
+import type { ApplicationStatus } from '@/lib/tracker/types'
 import {
   createCompany,
   getCompanyById,
   listAssistantJobs,
 } from '@/lib/supabase/resume'
-import { APPLICATION_STATUS_CONFIG } from '@/features/tracker/status'
+import { STATUS_LABELS as labels } from '@/lib/tracker/status'
 import {
   assertTrackerAccountScope,
   createTrackerAccountGuard,
   getTrackerAccountScope,
-} from '@/features/tracker/account-scope'
+} from '@/store/tracker/account-scope'
 import useTrackerStore from '@/store/tracker'
 import { requestConfirm } from '../agent/confirm-bridge'
 import { registerTool } from '../agent/tool-registry'
@@ -79,12 +79,7 @@ registerTool({
   },
 })
 
-const STATUS_LABELS: Record<string, string> = Object.fromEntries(
-  Object.entries(APPLICATION_STATUS_CONFIG).map(([status, config]) => [
-    status,
-    config.label,
-  ]),
-)
+const STATUS_LABELS: Record<string, string> = labels
 
 // 看板职位字段 → 中文标签（用于变更记录里生成统一的红绿 diff）
 const JOB_FIELD_LABELS: Record<string, string> = {
@@ -168,8 +163,7 @@ registerTool({
             )
           if (
             status !== undefined &&
-            (typeof status !== 'string' ||
-              !Object.hasOwn(APPLICATION_STATUS_CONFIG, status))
+            (typeof status !== 'string' || !Object.hasOwn(labels, status))
           )
             throw new Error('无效的职位状态')
 
@@ -248,10 +242,7 @@ registerTool({
 
           const status = data.status ?? 'saved'
 
-          if (
-            typeof status !== 'string' ||
-            !Object.hasOwn(APPLICATION_STATUS_CONFIG, status)
-          )
+          if (typeof status !== 'string' || !Object.hasOwn(labels, status))
             throw new Error('无效的职位状态')
           if ('stage_details' in data || 'interview_sub_stages' in data)
             throw new Error('新增职位时不能手动指定阶段和轮次状态')

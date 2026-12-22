@@ -1,4 +1,4 @@
-import { reportedUsage } from './reported-usage'
+import { reportedUsage, sourceFingerprint } from './reported-usage'
 import { createDeepSeek } from '@ai-sdk/deepseek'
 import type { ModelMessage } from 'ai'
 import {
@@ -20,15 +20,18 @@ import {
   createContextTokenCounter,
   estimateContextTokens,
   MODEL_CONTEXT_LIMITS,
-} from '../context-budget'
-import { ExperienceFileTurn } from '../experience-file-input'
-import { createEvidenceTools } from '../evidence-tools'
-import { serializeAiToolValue } from '../serialize-tool-value'
-import { createToolReadBudgetTracker } from '../tool-read-budget'
-import { createStepContextCompactor } from '../step-context'
-import type { AgentUIMessage } from '../to-message-parts'
-import { getToolResultState, toMessageParts } from '../to-message-parts'
-import { toModelMessages } from '../to-model-messages'
+} from '../context/context-budget'
+import { ExperienceFileTurn } from '../reading/experience-file-input'
+import { createEvidenceTools } from '../evidence/evidence-tools'
+import { serializeAiToolValue } from '../messages/serialize-tool-value'
+import { createToolReadBudgetTracker } from '../reading/tool-read-budget'
+import { createStepContextCompactor } from '../context/step-context'
+import type { AgentUIMessage } from '../messages/to-message-parts'
+import {
+  getToolResultState,
+  toMessageParts,
+} from '../messages/to-message-parts'
+import { toModelMessages } from '../messages/to-model-messages'
 import { getTools } from '../tool-registry'
 import type { AgentDependencies, AgentRunOptions, AgentUsage } from './types'
 
@@ -77,11 +80,7 @@ export async function runAgent(
       reasoningTokens,
       estimated,
       model: fileTurn.model ?? ASSISTANT_MODEL,
-      sourceFingerprint: JSON.stringify(
-        (options.sources ?? [])
-          .map((source) => [source.sourceId, source.versionId])
-          .sort(),
-      ),
+      sourceFingerprint: sourceFingerprint(options.sources),
     }
 
     callbacks.onContextUsage?.(contextUsage)

@@ -7,7 +7,7 @@ import {
 } from '../shared/supabase-auth.ts'
 import { UUID, BUCKET } from './constants.ts'
 import { readSubmissionMaterial } from './read.ts'
-import { validateSubmissionFile } from './files.ts'
+import { validateSubmissionFile } from '../shared/submission-file.ts'
 
 export async function handleSubmissionRequest(request: Request) {
   if (request.method === 'OPTIONS')

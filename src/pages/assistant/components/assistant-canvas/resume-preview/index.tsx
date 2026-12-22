@@ -10,7 +10,7 @@ import {
   EmptyTitle,
   EmptyDescription,
 } from '@/components/ui/empty'
-import { useCanvasPreview } from '../../../hooks/use-canvas-preview'
+import { useCanvasPreview } from '../../../hooks/canvas/use-canvas-preview'
 import useAssistantStore from '../../../store'
 import { PreviewHeader } from './preview-header'
 

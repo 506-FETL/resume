@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { subscribeResumeReadChanges } from '@/lib/resume-read-events'
 import supabase from '@/lib/supabase/client'
-import { RESUME_LIBRARY_PAGE_SIZE } from '@/lib/supabase/resume/library'
+import { RESUME_LIBRARY_PAGE_SIZE } from '@/lib/supabase/resume/list/library'
 
 type ResumeOption = { resume_id: string; display_name: string | null }
 

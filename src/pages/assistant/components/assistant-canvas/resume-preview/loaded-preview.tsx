@@ -1,11 +1,11 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { ResumeDocumentState } from '@/components/resume/pagination/types'
-import { buildCommentAnchorDocument } from '@/features/resume-comments/anchors/document'
+import { buildCommentAnchorDocument } from '@/lib/resume-comments/document'
 import AnnotationControls from './annotation-controls'
 import { useAnnotationTarget } from './use-annotation-target'
 import { buildTemplateResumeData } from '@/components/resume/runtime/context/resume-data-context'
 import ScaledReadonlyPreview from '@/components/resume/scaled-readonly-preview'
-import type { CanvasResume } from '../../../hooks/canvas-resume'
+import type { CanvasResume } from '../../../hooks/canvas/canvas-resume'
 import { PreviewHeader } from './preview-header'
 
 export default function LoadedPreview({

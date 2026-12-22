@@ -1,4 +1,4 @@
-import type { GenerateVariantArgs } from '@/components/jd-variant/types'
+import type { GenerateVariantArgs } from '@/lib/jd-variant/types'
 import useUserStore from '@/store/user'
 import { makeIdleTask } from '../types'
 import { markDraftFailed } from './task-actions'

@@ -1,4 +1,4 @@
-export type { ResumeLibraryCounts } from '../library-cache'
+export type { ResumeLibraryCounts } from './cache-model'
 
 export { createResumeLibrarySlice } from './create-slice'
 

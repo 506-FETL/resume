@@ -1,7 +1,7 @@
 import { motion } from 'motion/react'
 import { DURATION, EASE } from '@/lib/motion'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { useExperienceHandoff } from './hooks/use-experience-handoff'
+import { useExperienceHandoff } from './hooks/composer/use-experience-handoff'
 import AssistantCanvas from './components/assistant-canvas'
 import ChatHeader from './components/chat-header'
 import Composer from './components/composer'

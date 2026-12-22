@@ -1,6 +1,6 @@
 import type { FieldArrayPath, FieldValues } from 'react-hook-form'
 import type { ZodType } from 'zod'
-import type { RemoteFieldArrayAdapters } from '@/hooks/form-remote-sync'
+import type { RemoteFieldArrayAdapters } from '@/lib/automerge/document/operations/form-remote-sync'
 import type { FormDataMap } from '@/store/resume/const'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { createElement, useMemo } from 'react'

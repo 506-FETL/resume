@@ -1,6 +1,5 @@
-import { normalizeCommentText } from './text.ts'
+import { normalizeCommentText, readString } from './text.ts'
 import type { CommentProjectedBlock } from './types.ts'
-import { readString } from './projection-values.ts'
 
 const HTML_BLOCK_TAGS = new Set([
   'p',

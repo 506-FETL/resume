@@ -8,7 +8,7 @@ import {
   Send,
   Archive,
 } from 'lucide-react'
-import type { ApplicationStatus } from '@/features/tracker/types'
+import type { ApplicationStatus } from '@/lib/tracker/types'
 
 const marks = {
   saved: Bookmark,

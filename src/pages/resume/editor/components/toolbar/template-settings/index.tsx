@@ -24,7 +24,7 @@ import { themeOptions } from '@/lib/schema'
 import { cn } from '@/lib/utils'
 import useResumeConfigStore from '@/store/resume/config'
 import useResumeStore from '@/store/resume/form'
-import { useTemplateCatalogEntry } from '../../../hooks/use-template-catalog-entry'
+import { useTemplateCatalogEntry } from '../../../hooks/templates/use-template-catalog-entry'
 import { useTemplateSwitchStore } from '../../../template-switch/store'
 import TemplateSwitchDialog from '../../template-switch-dialog'
 

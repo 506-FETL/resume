@@ -1,9 +1,7 @@
-import type { JobApplication } from '@/features/tracker/types'
+import { useCompanyFacts } from '@/features/tracker/use-company-reads'
+import type { JobApplication } from '@/lib/tracker/types'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  useCompanyFacts,
-  invalidateCompany,
-} from '@/features/tracker/company-reads'
+import { invalidateCompany } from '@/store/tracker/company-reads'
 import { Button } from '@/components/ui/button'
 import { COMPANY_POLICY_LABELS } from '@/store/tracker/companies'
 

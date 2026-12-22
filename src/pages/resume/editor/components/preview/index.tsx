@@ -9,7 +9,7 @@ import {
   useMemo,
   useRef,
 } from 'react'
-import { useEditorContent } from '../../hooks/use-editor-snapshot'
+import { useEditorContent } from '../../hooks/document/use-editor-snapshot'
 import { useDebouncedValue } from '@/hooks/use-debounce'
 import { buildTemplateResumeData } from '@/components/resume/runtime/context/resume-data-context'
 import ScaledReadonlyPreview from '@/components/resume/scaled-readonly-preview'

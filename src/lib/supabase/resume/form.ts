@@ -12,16 +12,16 @@ import { DEFAULT_RESUME_APPEARANCE } from '@/lib/schema'
 import supabase from '../client'
 import { getCurrentUser } from '../user'
 import { RESUME_PERSISTED_FIELDS } from './persisted-fields'
-import { ensureCloudResumeTemplateBinding } from './template-binding'
+import { ensureCloudResumeTemplateBinding } from './templates/template-binding'
 
 export {
   createResumeFromSnapshot,
   findPreparedCloudResume,
-} from './create-template'
+} from './templates/create-template'
 
 export { RESUME_PERSISTED_SELECTOR } from './persisted-fields'
 
-export { getResumeOptions, getResumeSummaries } from './summaries'
+export { getResumeOptions, getResumeSummaries } from './list/summaries'
 
 export async function getAllResumesFromUser() {
   const user = await getCurrentUser()

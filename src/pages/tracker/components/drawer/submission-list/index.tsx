@@ -1,7 +1,7 @@
 import { useSubmissionList } from './use-submission-list'
 import { RecordFacts } from './record-facts'
 import { RecordJd } from './record-jd'
-import type { JobSubmission } from '@/features/tracker/submission-types'
+import type { JobSubmission } from '@/lib/tracker/submission-types'
 import { ChevronDown, Pencil } from 'lucide-react'
 import { DURATION } from '@/lib/motion'
 import AnimatedContent from '@/components/motion/animated-content'

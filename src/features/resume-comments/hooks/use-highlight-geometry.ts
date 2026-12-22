@@ -3,7 +3,7 @@ import type { CommentPageRect } from '../anchors/geometry.ts'
 import type { CommentAnchor } from '../anchors/types.ts'
 import type { ResumeCommentThread } from '../types.ts'
 import { useCallback, useEffect, useState } from 'react'
-import { sha256Hex } from '../anchors/document.ts'
+import { sha256Hex } from '@/lib/resume-comments/document.ts'
 import {
   commentDomGraphemeOffsetToPoint,
   findCommentDomBlockAtOffset,

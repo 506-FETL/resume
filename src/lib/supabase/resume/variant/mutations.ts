@@ -1,5 +1,5 @@
 import { notifyWorkspaceChanges } from '@/lib/workspace-changes'
-import { applyVariantChange } from '@/components/jd-variant/utils/apply-changes'
+import { applyVariantChange } from '@/lib/jd-variant/apply-changes'
 import { notifyResumeReadChanged } from '@/lib/resume-read-events'
 import type {
   PersistedResumeSnapshot,

@@ -11,7 +11,7 @@ import {
   isOfflineResumeId,
 } from '@/lib/offline-resume-manager/queries'
 import { ResumeNotFoundError } from '@/lib/resume-id'
-import { getResumeSummaries } from '@/lib/supabase/resume/summaries'
+import { getResumeSummaries } from '@/lib/supabase/resume/list/summaries'
 import { getResumeById } from '@/lib/supabase/resume/get-by-id'
 import { getCurrentUser } from '@/lib/supabase/user'
 

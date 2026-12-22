@@ -2,12 +2,12 @@ import type {
   ApplicationStatus,
   JobApplication,
   StageDetail,
-} from '@/features/tracker/types'
+} from '@/lib/tracker/types'
 import { APPLICATION_STATUS_CONFIG, TRACKER_NEXT_ACTION_LABELS } from '../const'
 import {
   getEndedApplicationStage,
   transitionJobWorkflow,
-} from '@/features/tracker/workflow'
+} from '@/lib/tracker/workflow'
 
 export interface TrackerNextAction {
   label: string

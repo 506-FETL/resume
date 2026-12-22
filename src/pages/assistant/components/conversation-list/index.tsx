@@ -10,7 +10,7 @@ import {
   loadMoreConversations,
   retryAssistantConversationList,
   useConversationReadScope,
-} from '../../hooks/conversation-reads'
+} from '../../hooks/conversation/conversation-reads'
 import { getErrorMessage } from '@/utils'
 import { useAssistantNavigation } from '../../hooks/use-assistant-navigation'
 import useAssistantStore from '../../store'

@@ -1,4 +1,4 @@
-import type { EditableResumeView } from '@/components/jd-variant/types'
+import type { EditableResumeView } from '@/lib/jd-variant/types'
 import { VARIANT_FIELD_MAPPINGS } from '@/lib/schema'
 
 export interface JdPromptPair {

@@ -72,7 +72,7 @@ export async function validateExperienceFile(
   try {
     if (extracted.kind === 'pdf' || extracted.kind === 'docx') {
       const { validateSubmissionFile } =
-        await import('../job-submissions/files.ts')
+        await import('../shared/submission-file.ts')
 
       await validateSubmissionFile(new File([file], file.name, { type: mime }))
 

@@ -1,9 +1,9 @@
 import { getOrderedOfflineResumeIds } from '@/lib/offline-resume-manager/library-index'
-import { RESUME_LIBRARY_PAGE_SIZE } from '@/lib/supabase/resume/library'
-import type { LibraryQueryCache } from '../library-cache'
+import { RESUME_LIBRARY_PAGE_SIZE } from '@/lib/supabase/resume/list/library'
+import type { LibraryQueryCache } from './cache-model'
 import { buildLibraryPage } from '../library-page'
 import type { ResumeFilterMode } from '../resume-ui'
-import { getQueryCache, readLocalIndex, trimSearchCache } from './cache'
+import { getQueryCache, readLocalIndex, trimSearchCache } from './load-cache'
 import type { LibraryRuntime } from './types'
 
 export async function readQueryPage(

@@ -1,5 +1,5 @@
 import type { RefCallback } from 'react'
-import type { ApplicationStatus } from '@/features/tracker/types'
+import type { ApplicationStatus } from '@/lib/tracker/types'
 import {
   AlertDialog,
   AlertDialogAction,

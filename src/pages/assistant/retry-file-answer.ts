@@ -1,7 +1,7 @@
 import type { AiMessage, AiMessagePart } from '@/lib/ai/types'
 import type { ExperienceSourceRelation } from '@/lib/experience-sources/types'
-import type { ExperienceFileTurn } from '@/lib/ai/agent/experience-file-input'
-import { prepareConversationContext } from '@/lib/ai/agent/conversation-context'
+import type { ExperienceFileTurn } from '@/lib/ai/agent/reading/experience-file-input'
+import { prepareConversationContext } from '@/lib/ai/agent/context/conversation-context'
 
 export async function retryFileAnswer(
   files: ExperienceFileTurn,

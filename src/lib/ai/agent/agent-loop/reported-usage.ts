@@ -1,3 +1,4 @@
+import type { AgentRunOptions } from './types'
 import type { LanguageModelUsage } from 'ai'
 
 export function reportedUsage(stepUsage: LanguageModelUsage) {
@@ -23,4 +24,12 @@ export function reportedUsage(stepUsage: LanguageModelUsage) {
       : undefined
 
   return { inputTokens, outputTokens, reasoningTokens }
+}
+
+export function sourceFingerprint(sources: AgentRunOptions['sources']) {
+  return JSON.stringify(
+    (sources ?? [])
+      .map(({ sourceId, versionId }) => [sourceId, versionId])
+      .sort(),
+  )
 }

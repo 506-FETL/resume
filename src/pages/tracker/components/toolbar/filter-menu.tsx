@@ -1,4 +1,4 @@
-import type { ApplicationStatus } from '@/features/tracker/types'
+import type { ApplicationStatus } from '@/lib/tracker/types'
 import { ArrowDown, ArrowUp, ArrowUpDown, ListFilter } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { Badge } from '@/components/ui/badge'

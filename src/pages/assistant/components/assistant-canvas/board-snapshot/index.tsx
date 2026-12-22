@@ -16,7 +16,7 @@ import {
 import {
   loadCanvasBoard,
   useCanvasResources,
-} from '../../../hooks/canvas-resources'
+} from '../../../hooks/canvas/canvas-resources'
 import useAssistantStore from '../../../store'
 
 const STATUS_LABELS: Record<string, string> = {

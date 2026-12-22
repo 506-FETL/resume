@@ -2,14 +2,11 @@
 import type { ButtonProps } from '@/components/tiptap-ui-primitive/button'
 
 // --- Tiptap UI ---
-import type { UseCodeBlockConfig } from '@/components/tiptap-ui/code-block-button'
+import type { UseCodeBlockConfig } from './use-code-block'
 import * as React from 'react'
 import { Badge } from '@/components/tiptap-ui-primitive/badge'
 import { Button } from '@/components/tiptap-ui-primitive/button'
-import {
-  CODE_BLOCK_SHORTCUT_KEY,
-  useCodeBlock,
-} from '@/components/tiptap-ui/code-block-button'
+import { CODE_BLOCK_SHORTCUT_KEY, useCodeBlock } from './use-code-block'
 // --- Hooks ---
 import { useTiptapEditor } from '@/hooks/use-tiptap-editor'
 // --- Lib ---

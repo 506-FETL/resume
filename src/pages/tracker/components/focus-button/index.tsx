@@ -1,4 +1,4 @@
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/lib/tracker/types'
 import { Flag } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { toast } from 'sonner'
@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/features/tracker/account-scope'
+} from '@/store/tracker/account-scope'
 import useTrackerStore from '../../store'
 import { getTrackerErrorMessage } from '../../utils'
 

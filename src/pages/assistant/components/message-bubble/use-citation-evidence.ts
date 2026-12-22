@@ -4,7 +4,7 @@ import {
   collectCitationEvidence,
   collectPreviousCitationEvidence,
   type CitationEvidence,
-} from '@/lib/ai/agent/citation-evidence'
+} from '@/lib/ai/agent/evidence/citation-evidence'
 import useUserStore from '@/store/user'
 import useAssistantStore from '../../store'
 

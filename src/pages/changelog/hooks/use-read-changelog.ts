@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useChangelogStatus } from '@/hooks/use-changelog-status'
+import { useChangelogStatus } from '@/features/changelog/use-changelog-status'
 import { LATEST_CHANGELOG_ENTRY } from '@/routes/changelog-release'
 import { useChangelogStore } from '@/store/changelog'
 

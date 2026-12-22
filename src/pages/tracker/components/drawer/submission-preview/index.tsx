@@ -1,4 +1,4 @@
-import type { JobSubmission } from '@/features/tracker/submission-types'
+import type { JobSubmission } from '@/lib/tracker/submission-types'
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { DURATION } from '@/lib/motion'

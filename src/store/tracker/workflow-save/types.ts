@@ -10,7 +10,7 @@ import type {
   TrackerMetricKey,
   TrackerSortBy,
   TrackerSortDir,
-} from '@/features/tracker/types'
+} from '@/lib/tracker/types'
 
 export type WorkflowSaveStatus =
   | 'idle'

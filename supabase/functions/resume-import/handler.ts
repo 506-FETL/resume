@@ -1,5 +1,9 @@
 import type { ImportMapping } from '../shared/resume-import-contract.ts'
-import type { ImportErrorCode } from './core.ts'
+import {
+  ImportError,
+  readBoundedJson,
+  type ImportErrorCode,
+} from '../shared/bounded-json.ts'
 import {
   buildCorsHeaders,
   corsPreflightResponse,
@@ -14,9 +18,7 @@ import {
 } from '../shared/resume-import-contract.ts'
 import {
   hashImportLines,
-  ImportError,
   IMPORT_REQUEST_TIMEOUT_MS,
-  readBoundedJson,
   requestImportMapping,
 } from './core.ts'
 

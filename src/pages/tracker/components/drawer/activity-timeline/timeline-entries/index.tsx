@@ -1,5 +1,5 @@
 import type { useActivityTimeline } from '../use-activity-timeline'
-import type { TrackerActivityType } from '@/features/tracker/types'
+import type { TrackerActivityType } from '@/lib/tracker/types'
 import dayjs from 'dayjs'
 import {
   Check,
@@ -18,7 +18,7 @@ import { Input } from '@/components/ui/input'
 import { DURATION, EASE, SPRING } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { resumeHtmlToText } from '@/lib/resume-import/text'
-import { APPLICATION_STATUS_CONFIG } from '../../../../const'
+import { APPLICATION_STATUS_CONFIG } from '@/pages/tracker/const'
 
 const TYPE_ICON: Record<TrackerActivityType, typeof CircleDot> = {
   status_change: GitCommitHorizontal,

@@ -1,14 +1,11 @@
-import type {
-  ApplicationStatus,
-  TrackerMetricKey,
-} from '@/features/tracker/types'
+import type { ApplicationStatus, TrackerMetricKey } from '@/lib/tracker/types'
 import type {
   TrackerCounts,
   TrackerHistoryCounts,
 } from '@/lib/supabase/resume/company/tracker-pages'
 import useTrackerStore from '../store'
 import type { TrackerStore } from '@/store/tracker/types'
-import { trackerBaseKey } from '@/store/tracker/workflow-save/job-query'
+import { trackerBaseKey } from '@/store/tracker/workflow-save/queries/job-query'
 
 function overview(
   counts: TrackerCounts | null,

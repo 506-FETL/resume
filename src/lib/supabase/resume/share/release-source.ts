@@ -1,4 +1,4 @@
-import { buildCommentAnchorDocument } from '@/features/resume-comments/anchors/document.ts'
+import { buildCommentAnchorDocument } from '@/lib/resume-comments/document.ts'
 import {
   isResumeCommentClientError,
   ResumeCommentClient,

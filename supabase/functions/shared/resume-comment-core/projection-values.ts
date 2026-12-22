@@ -1,6 +1,6 @@
 import { createLegacyResumeEntryId } from './identity.ts'
 import type { ProjectedNodeInput } from './types.ts'
-import { normalizeCommentText } from './text.ts'
+import { normalizeCommentText, readString } from './text.ts'
 import { projectCommentRichTextBlocks } from './rich-text.ts'
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -9,10 +9,6 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 
 export function readRecord(value: unknown): Record<string, unknown> {
   return isPlainRecord(value) ? value : {}
-}
-
-export function readString(value: unknown): string {
-  return typeof value === 'string' ? value : ''
 }
 
 export function readNumber(value: unknown): number {

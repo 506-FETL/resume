@@ -1,6 +1,6 @@
 import { isOfflineResumeId } from '@/lib/resume-id'
 import type { OfflineResumeRecord } from '@/lib/offline-resume-manager/database'
-import { RESUME_LIBRARY_PAGE_SIZE } from '@/lib/supabase/resume/library'
+import { RESUME_LIBRARY_PAGE_SIZE } from '@/lib/supabase/resume/list/library'
 import useCurrentResumeStore from '@/store/resume/current'
 import type { LibraryGet, LibrarySet } from './library/types'
 import { toast } from 'sonner'

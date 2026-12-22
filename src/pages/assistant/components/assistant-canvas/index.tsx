@@ -24,7 +24,7 @@ import {
 import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { CONTENT_SWITCH, DURATION, EASE } from '@/lib/motion'
 import { CANVAS_MAX_WIDTH, CANVAS_MIN_WIDTH, CHAT_MIN_WIDTH } from '../../const'
-import { useCanvasModel } from '../../hooks/use-canvas-model'
+import { useCanvasModel } from '../../hooks/canvas/use-canvas-model'
 import useAssistantStore from '../../store'
 import { useFeatureGuidesStore } from '@/store/feature-guides'
 import { createDeferredComponent } from '@/components/deferred-content'

@@ -42,6 +42,7 @@ import { UndoRedoButton } from '@/components/tiptap-ui/undo-redo-button'
 // --- Hooks ---
 import { useIsMobile } from '@/hooks/use-mobile'
 // --- Collab rich-text ---
+import { ImageUploadNode } from '@/components/tiptap-node/image-upload-node/image-upload-node-extension'
 import { buildEditorExtensions } from '@/lib/collaboration/richtext/collab-extensions'
 import { createDebouncedMirror } from '@/lib/collaboration/richtext/mirror-debounce'
 // --- Lib ---
@@ -209,6 +210,7 @@ export function SimpleEditor({
         },
       },
       extensions: buildEditorExtensions({
+        imageUploadNode: ImageUploadNode,
         collab,
         onImageError: (message) => toast.error(message),
       }),

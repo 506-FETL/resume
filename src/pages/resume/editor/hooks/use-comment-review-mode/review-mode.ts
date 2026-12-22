@@ -1,5 +1,5 @@
 import type { CommentAccessContext } from '@/features/resume-comments/api/client.ts'
-import type { CommentSourceOption } from '@/features/resume-comments/components/comment-source-selector.tsx'
+import type { CommentSourceOption } from '@/features/resume-comments/components/composer/comment-source-selector.tsx'
 import type { TemplateDefinition } from '@/lib/resume-template/definition-schema'
 import type { PersistedResumeSnapshot } from '@/lib/schema'
 import { useCallback, useEffect, useMemo, useState } from 'react'

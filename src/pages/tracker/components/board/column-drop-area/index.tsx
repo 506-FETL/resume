@@ -1,10 +1,7 @@
 import { MoreJobs } from '../../more-jobs'
 import { useJobWindow } from '../../../hooks/use-job-window'
 import type { RefCallback } from 'react'
-import type {
-  ApplicationStatus,
-  JobApplication,
-} from '@/features/tracker/types'
+import type { ApplicationStatus, JobApplication } from '@/lib/tracker/types'
 import { motion } from 'motion/react'
 import { useCallback, useMemo, useRef } from 'react'
 import {

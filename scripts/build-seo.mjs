@@ -2,9 +2,9 @@ import { dirname } from 'node:path'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { JSDOM } from 'jsdom'
 import { site, noindex, verification } from './seo-config.mjs'
-import { buildFirstResumePages } from './build-first-resume.mjs'
-import { workspaceDataFiles, workspaceHints } from './workspace-opening.mjs'
-import { renderPublicPages } from './render-public-pages.mjs'
+import { buildFirstResumePages } from './public-pages/first-resume.mjs'
+import { workspaceDataFiles, workspaceHints } from './workspace/opening.mjs'
+import { renderPublicPages } from './public-pages/render.mjs'
 
 const title = '在线简历平台，简历制作、AI 优化与投递跟进 | GResume'
 
@@ -77,7 +77,7 @@ const starterHint = `<link rel="modulepreload" crossorigin href="/${starter.file
 
 // 简历库保留原有移动端预加载，工作台优先启动身份确认和摘要读取。
 const mobileShell = manifest[
-  'src/components/layout/dashboard-shell.tsx'
+  'src/components/layout/workspace/dashboard-shell.tsx'
 ].imports
   .map((key) => manifest[key].file)
   .filter((file) => /^assets\/workspace-(motion|runtime)-/.test(file))

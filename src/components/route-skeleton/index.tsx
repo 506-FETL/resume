@@ -1,4 +1,4 @@
-import { getEditorOpening } from '@/routes/editor-opening'
+import { getEditorOpening } from '@/routes/editor/opening'
 import { PageLoading } from '@/components/page-loading'
 import { AuthPageSkeleton } from '@/components/page-skeletons/auth'
 import { LoadingRegion, PaperSkeleton } from '@/components/loading-skeleton'

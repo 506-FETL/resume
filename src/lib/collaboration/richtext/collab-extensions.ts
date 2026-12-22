@@ -14,9 +14,12 @@ import { Typography } from '@tiptap/extension-typography'
 import { Selection } from '@tiptap/extensions'
 import { StarterKit } from '@tiptap/starter-kit'
 import { yCursorPlugin } from '@tiptap/y-tiptap'
-import { HorizontalRule } from '@/components/tiptap-node/horizontal-rule-node/horizontal-rule-node-extension'
-import { ImageUploadNode } from '@/components/tiptap-node/image-upload-node/image-upload-node-extension'
-import { handleImageUpload, MAX_FILE_SIZE } from '@/lib/tiptap-utils'
+import { HorizontalRule } from './extensions/horizontal-rule'
+import { ImageUploadSchema } from './extensions/image-upload'
+import {
+  handleImageUpload,
+  MAX_FILE_SIZE,
+} from '@/lib/tiptap-utils/image-upload'
 import { createDedupeAwarenessFilter } from './caret-dedupe'
 import { createCollaborationCaret } from './caret-dom'
 
@@ -32,6 +35,7 @@ export interface CollabExtensionConfig {
 }
 
 interface BuildExtensionsOptions {
+  imageUploadNode?: typeof ImageUploadSchema
   onImageError?: (message: string) => void
   collab?: CollabExtensionConfig
 }
@@ -102,6 +106,7 @@ const DedupeCollaborationCaret = CollaborationCaret.extend({
  * 以及 `link` 配置。
  */
 export function buildEditorExtensions({
+  imageUploadNode = ImageUploadSchema,
   onImageError,
   collab,
 }: BuildExtensionsOptions = {}) {
@@ -127,7 +132,7 @@ export function buildEditorExtensions({
     Superscript,
     Subscript,
     Selection,
-    ImageUploadNode.configure({
+    imageUploadNode.configure({
       accept: 'image/*',
       maxSize: MAX_FILE_SIZE,
       limit: 2,

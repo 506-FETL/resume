@@ -1,5 +1,5 @@
 import type { TemplateResumeData } from './context/resume-data-context'
-import { buildCommentAnchorDocument } from '@/features/resume-comments/anchors/document'
+import { buildCommentAnchorDocument } from '@/lib/resume-comments/document'
 import { adaptResumeContent } from '@/lib/resume-template/content/adapt-resume'
 
 function buildProjection(data: TemplateResumeData, referenceDate: string) {

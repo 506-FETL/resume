@@ -1,4 +1,4 @@
-import type { ApplicationStatus } from '@/features/tracker/types'
+import type { ApplicationStatus } from '@/lib/tracker/types'
 import type {
   getDashboardAtsSummary,
   listDashboardTrend,

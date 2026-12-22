@@ -1,4 +1,4 @@
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/lib/tracker/types'
 import type { useJobDrawer } from '../use-job-drawer'
 import {
   Archive,

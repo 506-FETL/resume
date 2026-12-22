@@ -12,7 +12,7 @@ import {
 import {
   getTrackerAccountScope,
   onTrackerVisitEnd,
-} from '@/features/tracker/account-scope'
+} from '@/store/tracker/account-scope'
 
 export interface TrackerOption {
   value: string

@@ -9,12 +9,12 @@ import { RESUME_BADGE_COLORS } from '@/features/resume-preview/badge'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { loadComponent } from '@/lib/load-component'
 import { preloadComponent } from '@/lib/preload-component'
-import { loadEditor } from '@/routes/load-editor'
+import { loadEditor } from '@/routes/editor/load'
 import useCurrentResumeStore from '@/store/resume/current'
 import { formatRelativeTime } from '@/utils/date'
 
 const editor = preloadComponent(
-  loadComponent(() => import('@/routes/editor'), 'prepareEditor'),
+  loadComponent(() => import('@/routes/editor/entry'), 'prepareEditor'),
 )
 
 const loadPreview = loadComponent(

@@ -2,17 +2,20 @@ import type {
   ApplicationStatus,
   StageStatus,
   TrackerSortBy,
-} from '@/features/tracker/types'
+} from '@/lib/tracker/types'
 import type { DrawerTab } from './types'
 
 export {
   NEXT_ACTION_TONE_CLASSES,
   BOARD_COLUMNS,
   APPLICATION_STATUS_CONFIG,
+} from '@/features/tracker/status'
+
+export {
   ACTIVE_APPLICATION_STAGES,
   TERMINAL_APPLICATION_STATUSES,
   APPLICATION_STATUS_ORDER,
-} from '@/features/tracker/status'
+} from '@/lib/tracker/status'
 
 export const TRACKER_SEARCH_INPUT_ID = 'tracker-search'
 

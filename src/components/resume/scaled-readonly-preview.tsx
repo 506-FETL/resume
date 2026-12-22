@@ -5,7 +5,7 @@ import type { TemplateDefinition } from '@/lib/resume-template/definition-schema
 import type { ResumeAppearanceConfig } from '@/lib/schema'
 import { memo, useLayoutEffect, useMemo } from 'react'
 import { ResumeTemplateRuntime } from '@/components/resume/runtime/ResumeTemplateRuntime'
-import { useResolvedResumeTemplate } from '@/hooks/use-resolved-resume-template'
+import { useResolvedResumeTemplate } from '@/features/resume-preview/use-resolved-resume-template'
 import {
   DEFAULT_RESUME_FONT_FAMILY_NAME,
   normalizeResumeAppearance,

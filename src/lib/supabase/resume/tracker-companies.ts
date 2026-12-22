@@ -1,7 +1,4 @@
-import type {
-  CompanyProcessPolicy,
-  TrackerCompany,
-} from '@/features/tracker/types'
+import type { CompanyProcessPolicy, TrackerCompany } from '@/lib/tracker/types'
 import supabase from '../client'
 
 export class TrackerProcessError extends Error {

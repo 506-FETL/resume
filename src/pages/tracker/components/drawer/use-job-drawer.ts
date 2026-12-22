@@ -2,7 +2,7 @@ import { useSharedLayoutId } from '@/hooks/use-shared-layout-id'
 import { DrawerEditForm, DrawerStageDetail } from './deferred-sections'
 import { useSearchParams } from 'react-router-dom'
 import type { ComponentProps } from 'react'
-import type { ApplicationStatus } from '@/features/tracker/types'
+import type { ApplicationStatus } from '@/lib/tracker/types'
 import type { DrawerTab } from '../../types'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import {
@@ -21,7 +21,7 @@ import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
   isTrackerAccountScopeError,
-} from '@/features/tracker/account-scope'
+} from '@/store/tracker/account-scope'
 import useTrackerStore, { getTrackerConflictAction } from '../../store'
 import { selectTrackerDrawerJob } from '../../store/selectors'
 import { getTrackerErrorMessage } from '../../utils'

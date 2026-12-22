@@ -10,7 +10,7 @@ import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
 import AnimatedContent from '@/components/motion/animated-content'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { MODEL_CONTEXT_LIMITS } from '@/lib/ai/agent/context-budget'
+import { MODEL_CONTEXT_LIMITS } from '@/lib/ai/agent/context/context-budget'
 import useAssistantStore from '../../store'
 
 const tokenFormat = new Intl.NumberFormat('en-US', {

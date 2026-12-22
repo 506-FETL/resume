@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { CommentBookmark } from '@/features/resume-comments/components/comment-bookmark.tsx'
-import { CommentSurface } from '@/features/resume-comments/components/comment-surface.tsx'
+import { CommentBookmark } from '@/features/resume-comments/components/threads/comment-bookmark.tsx'
+import { CommentSurface } from '@/features/resume-comments/components/panel/comment-surface.tsx'
 import { useResumeCommentStore } from '@/features/resume-comments/context'
 import { useWorkingDocumentCommentSync } from '../../../hooks/use-comment-review-mode'
 

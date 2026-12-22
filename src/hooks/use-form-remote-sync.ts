@@ -4,12 +4,15 @@ import type {
   FieldValues,
   UseFormReturn,
 } from 'react-hook-form'
-import type { LeafClass } from './collab/classify-leaf'
+import type { LeafClass } from '@/lib/automerge/document/operations/classify-leaf'
 import type { ActiveTextField } from './collab/focus-registry'
-import type { RemoteFieldArrayAdapters } from './form-remote-sync'
+import type { RemoteFieldArrayAdapters } from '@/lib/automerge/document/operations/form-remote-sync'
 import { useEffect, useRef } from 'react'
 import { mapCaretByDiff } from './collab/text-caret-diff'
-import { applyRemoteFormSyncPlan, planRemoteFormSync } from './form-remote-sync'
+import {
+  applyRemoteFormSyncPlan,
+  planRemoteFormSync,
+} from '@/lib/automerge/document/operations/form-remote-sync'
 
 /**
  * 同步远程（Automerge）store 变更到 react-hook-form 实例。

@@ -1,4 +1,4 @@
-import { UPSTREAM_TIMEOUT_MS } from '../../../../supabase/functions/llm-proxy/constants'
+import { UPSTREAM_TIMEOUT_MS } from '../../../../supabase/functions/shared/model-timeout'
 
 export async function readVariantModel<T>(
   task: AbortSignal,

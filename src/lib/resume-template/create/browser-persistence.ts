@@ -4,7 +4,7 @@ import { createOfflineResumeFromSnapshot } from '@/lib/offline-resume-manager/mu
 import {
   createResumeFromSnapshot,
   findPreparedCloudResume,
-} from '@/lib/supabase/resume/create-template'
+} from '@/lib/supabase/resume/templates/create-template'
 import { createdResumeResult } from './prepare'
 
 export const browserResumePersistence: ResumeCreationPersistence = {

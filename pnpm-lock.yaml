@@ -371,6 +371,9 @@ importers:
         specifier: ^5.0.8
         version: 5.0.12(@types/react@19.2.14)(immer@11.1.16)(react@19.2.5)(use-sync-external-store@1.6.0(react@19.2.5))
     devDependencies:
+      '@bcoe/v8-coverage':
+        specifier: 1.0.2
+        version: 1.0.2
       '@eslint-react/eslint-plugin':
         specifier: ^2.3.1
         version: 2.13.0(eslint@9.39.4(jiti@2.6.1))(typescript@5.9.3)
@@ -431,6 +434,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^4.1.12
         version: 4.1.12(vitest@4.1.12)
+      ast-v8-to-istanbul:
+        specifier: 1.1.1
+        version: 1.1.1
       baseline-browser-mapping:
         specifier: ^2.9.19
         version: 2.10.18
@@ -455,6 +461,15 @@ importers:
       globals:
         specifier: ^16.5.0
         version: 16.5.0
+      istanbul-lib-coverage:
+        specifier: 3.2.2
+        version: 3.2.2
+      istanbul-lib-report:
+        specifier: 3.0.1
+        version: 3.0.1
+      istanbul-reports:
+        specifier: 3.2.0
+        version: 3.2.0
       jsdom:
         specifier: ^31.3.0
         version: 31.3.0(@napi-rs/canvas@1.0.13)(@noble/hashes@1.8.0)

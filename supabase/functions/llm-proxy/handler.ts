@@ -1,3 +1,4 @@
+import { UPSTREAM_TIMEOUT_MS } from '../shared/model-timeout.ts'
 import { FileInputError, MAX_IMAGE_DATA_BYTES } from './file-request.ts'
 import { prepareFileMessages } from './file-input.ts'
 import { createRequestContext } from '../shared/request-context.ts'
@@ -5,7 +6,6 @@ import {
   FUNCTION_NAME,
   OPERATION,
   MAX_BODY_BYTES,
-  UPSTREAM_TIMEOUT_MS,
   DEEPSEEK_URL,
 } from './constants.ts'
 import { corsPreflightResponse, isOriginAllowed } from '../shared/cors.ts'

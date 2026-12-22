@@ -1,4 +1,4 @@
-import type { RemoteFieldArrayAdapters } from '@/hooks/form-remote-sync'
+import type { RemoteFieldArrayAdapters } from '@/lib/automerge/document/operations/form-remote-sync'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ChevronDown, ContactRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'

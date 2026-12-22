@@ -1,12 +1,12 @@
 import type { PersistenceGet, PersistenceSet } from './types'
 import { createPersistenceRuntime } from './runtime'
-import { createWorkflowDrafts } from './workflow-drafts'
-import { createFieldWrites } from './field-writes'
-import { createSubmissionActions } from './submission-actions'
-import { createWorkflowActions } from './workflow-actions'
-import { createJobDetails } from './job-details'
-import { createJobPages } from './job-pages'
-import { createJobLifecycle } from './job-lifecycle'
+import { createWorkflowDrafts } from './commands/workflow-drafts'
+import { createFieldWrites } from './commands/field-writes'
+import { createSubmissionActions } from './commands/submission-actions'
+import { createWorkflowActions } from './commands/workflow-actions'
+import { createJobDetails } from './queries/job-details'
+import { createJobPages } from './queries/job-pages'
+import { createJobLifecycle } from './commands/job-lifecycle'
 
 export type {
   WorkflowSaveStatus,

@@ -1,3 +1,4 @@
+import { readString } from './text.ts'
 import type { ProjectedNodeInput } from './types.ts'
 import { COMMENT_SECTION_ORDER } from './sections.ts'
 import {
@@ -6,7 +7,6 @@ import {
   calculateAge,
   readNumber,
   readArray,
-  readString,
   pushRichTextNode,
 } from './projection-values.ts'
 

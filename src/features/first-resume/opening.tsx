@@ -1,5 +1,5 @@
 import { MemoryRouter } from 'react-router-dom'
-import { DashboardOpening } from '@/components/layout/dashboard-opening'
+import { DashboardOpening } from '@/components/layout/workspace/dashboard-opening'
 import { PageLayout } from '@/components/layout/page-layout'
 import GettingStarted from '@/features/dashboard/getting-started'
 import { DashboardLayout } from '@/features/dashboard/layout'

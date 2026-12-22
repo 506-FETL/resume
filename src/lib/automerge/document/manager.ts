@@ -7,13 +7,13 @@ import type {
 import type { AutomergeResumeDocument, ChangeFn } from './schema'
 import type { AutomergeSnapshotRow } from './persistence'
 import type { ResumeDocumentWrite } from '@/lib/supabase/resume/document'
-import type { WriteOp } from '@/hooks/collab/write-plan'
+import type { WriteOp } from '@/lib/automerge/document/operations/write-plan'
 import type {
   PersistedResumeSnapshot,
   ResumeTemplateBinding,
 } from '@/lib/schema'
 import { next as Automerge } from '@automerge/automerge'
-import { applyWriteOpsDefault } from '@/hooks/collab/apply-write-ops'
+import { applyWriteOpsDefault } from '@/lib/automerge/document/operations/apply-write-ops'
 import { readResumeListTemplateBinding } from '@/lib/resume-template/binding'
 import { CollaborationSessionManager } from '../collaboration/session-manager'
 import { getAutomergeRepo } from '../repo'

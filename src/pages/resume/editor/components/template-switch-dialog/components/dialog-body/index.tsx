@@ -5,9 +5,9 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { useEditorSnapshot } from '../../../../hooks/use-editor-snapshot'
+import { useEditorSnapshot } from '@/pages/resume/editor/hooks/document/use-editor-snapshot'
 import { useShallow } from 'zustand/react/shallow'
-import { useTemplateCatalogEntry } from '@/pages/resume/editor/hooks/use-template-catalog-entry'
+import { useTemplateCatalogEntry } from '@/pages/resume/editor/hooks/templates/use-template-catalog-entry'
 import { useTemplateSwitchStore } from '@/pages/resume/editor/template-switch/store'
 import {
   createTemplateSwitchContentKey,

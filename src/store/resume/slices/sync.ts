@@ -1,7 +1,7 @@
 import type { StoreApi } from 'zustand'
 import type { ResumeState } from '../form'
 import cloneDeep from 'lodash/cloneDeep'
-import { notifyWorkingDocumentPersisted } from '@/features/resume-comments/api/working-document-sync.ts'
+import { notifyWorkingDocumentPersisted } from '@/store/resume/working-document-sync.ts'
 import {
   isOfflineResumeId,
   updateOfflineResume,

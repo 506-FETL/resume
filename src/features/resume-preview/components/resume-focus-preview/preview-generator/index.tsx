@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 import CanonicalPagedDocument from '@/components/resume/pagination/canonical-paged-document'
 import { ResumeTemplateRuntime } from '@/components/resume/runtime/ResumeTemplateRuntime'
 import { buildTemplateResumeData } from '@/components/resume/runtime/context/resume-data-context'
-import { useResolvedResumeTemplate } from '@/hooks/use-resolved-resume-template'
+import { useResolvedResumeTemplate } from '@/features/resume-preview/use-resolved-resume-template'
 import { normalizeResumeAppearance } from '@/lib/schema/resume/persisted'
 
 export default function PreviewGenerator({

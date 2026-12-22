@@ -1,9 +1,9 @@
 import { usePrepareWorkingCommentWrite } from './prepare-write'
 import type { PersistedResumeSnapshot } from '@/lib/schema'
 import { useCallback, useEffect } from 'react'
-import { buildCommentAnchorDocument } from '@/features/resume-comments/anchors/document.ts'
+import { buildCommentAnchorDocument } from '@/lib/resume-comments/document.ts'
 import { isResumeCommentClientError } from '@/features/resume-comments/api/client.ts'
-import { registerWorkingDocumentSync } from '@/features/resume-comments/api/working-document-sync.ts'
+import { registerWorkingDocumentSync } from '@/store/resume/working-document-sync.ts'
 import {
   useResumeCommentContext,
   useResumeCommentStore,

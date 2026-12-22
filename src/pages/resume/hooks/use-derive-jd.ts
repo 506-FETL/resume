@@ -6,7 +6,7 @@ import {
 import {
   getTrackerAccountScope,
   subscribeTrackerAccountScope,
-} from '@/features/tracker/account-scope'
+} from '@/store/tracker/account-scope'
 
 type JdState = {
   key: string

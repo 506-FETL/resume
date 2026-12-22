@@ -2,14 +2,11 @@
 import type { ButtonProps } from '@/components/tiptap-ui-primitive/button'
 
 // --- Tiptap UI ---
-import type { UseBlockquoteConfig } from '@/components/tiptap-ui/blockquote-button'
+import type { UseBlockquoteConfig } from './use-blockquote'
 import * as React from 'react'
 import { Badge } from '@/components/tiptap-ui-primitive/badge'
 import { Button } from '@/components/tiptap-ui-primitive/button'
-import {
-  BLOCKQUOTE_SHORTCUT_KEY,
-  useBlockquote,
-} from '@/components/tiptap-ui/blockquote-button'
+import { BLOCKQUOTE_SHORTCUT_KEY, useBlockquote } from './use-blockquote'
 // --- Hooks ---
 import { useTiptapEditor } from '@/hooks/use-tiptap-editor'
 // --- Lib ---

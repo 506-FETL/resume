@@ -21,7 +21,7 @@ import { setExperienceRelations } from '@/lib/experience-sources/api'
 import { resolveActiveResumeId } from '@/lib/ai/active-resume'
 import { getErrorMessage } from '@/utils'
 import useUserStore from '@/store/user'
-import { useSourceScope } from '../../hooks/use-source-scope'
+import { useSourceScope } from '../../hooks/composer/use-source-scope'
 import { loadLibraryScope } from '../../store/source-scope'
 import useAssistantStore from '../../store'
 

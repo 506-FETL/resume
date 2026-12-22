@@ -1,4 +1,4 @@
-import type { ContextCompactionEvent } from '@/lib/ai/agent/context-events'
+import type { ContextCompactionEvent } from '@/lib/ai/agent/context/context-events'
 import type { AssistantRunPhase } from './composer-slice'
 import { createSequentialRunner } from './sequential-runner'
 
