@@ -1,0 +1,74 @@
+name: GResume 正式发布
+on:
+  workflow_call:
+    inputs:
+      operation:
+        required: true
+        type: string
+      deployment:
+        required: true
+        type: string
+      result:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  production:
+    if: >-
+      github.repository == '506-FETL/resume' &&
+      github.ref == 'refs/heads/main' &&
+      inputs.result == 'success' &&
+      ((github.event_name == 'push' && inputs.operation == 'release') ||
+      (github.event_name == 'workflow_dispatch' &&
+      (inputs.operation == 'resume' || inputs.operation == 'rollback')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    environment: Production
+    concurrency:
+      group: gresume-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - name: 准备固定版本的发布工具
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+          npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund supabase@3.4.0 vercel@69.8.0
+          echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: 审核生产基线、更新后端、验收并切换同一产物
+        run: node scripts/deployment/release.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_RESULT: ${{ inputs.result }}
+          RELEASE_MODE: ${{ inputs.operation }}
+          CONFIRM_DEPLOYMENT: ${{ inputs.deployment }}
+          RELEASE_BASE_SHA: ${{ vars.RELEASE_BASE_SHA }}
+          RELEASE_BASE_DEPLOYMENT: ${{ vars.RELEASE_BASE_DEPLOYMENT }}
+          RELEASE_BASE_BACKEND: ${{ vars.RELEASE_BASE_BACKEND }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          SUPABASE_AUTO_DEPLOY_DISABLED: ${{ vars.SUPABASE_AUTO_DEPLOY_DISABLED }}
+          BACKEND_APPROVED_SHA: ${{ vars.BACKEND_APPROVED_SHA }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always() && hashFiles('release-manifest.json') != ''
+        with:
+          name: production-${{ github.run_id }}-${{ github.run_attempt }}
+          path: release-manifest.json
+          retention-days: 90

@@ -70,3 +70,7 @@ docker stop gresume-test-db
 ## 本地耗时与异常
 
 需要排查时，在当前站点控制台运行 `sessionStorage.setItem('gresume:diagnostics', '1')` 后刷新。复现后用 `window.gresumeDiagnostics()` 读取本页最新 100 条样本。`request` 是 Supabase 返回响应头的耗时，`save` 是云端简历事务到校验回执的耗时，`lcp` 是浏览器报告的候选值。渲染、脚本、入口和未处理的 Promise 异常仅记类型。无 URL、文本、身份或错误栈，不发送到外部。运行 `sessionStorage.removeItem('gresume:diagnostics')` 后刷新关闭。刷新也会清空样本。
+
+## 生产发布门禁
+
+执行 `node --test tests/deployment/*.test.mjs`，使用模拟的 GitHub、Vercel 和 Supabase 响应检查发布顺序、故障拦截和恢复。完整迁移重放只在隔离 runner 执行。生产配置、检查点和受控恢复见[生产发布与恢复](../docs/production-deployment.md)。

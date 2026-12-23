@@ -1,0 +1,233 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { parseEnv } from 'node:util'
+import { setTimeout as wait } from 'node:timers/promises'
+import {
+  checkCandidate,
+  domains,
+  requireState,
+  validateProject,
+} from './gates.mjs'
+import { command } from './supabase.mjs'
+import { request } from './verify.mjs'
+
+export function github(env) {
+  const call = async (path, data) => {
+    const headers = {
+      authorization: 'Bearer ' + env.GH_TOKEN,
+      accept: 'application/vnd.github+json',
+      'content-type': 'application/json',
+    }
+
+    const res = await request(
+      'https://api.github.com/repos/506-FETL/resume/' + path,
+      { headers, method: data ? 'POST' : 'GET', body: JSON.stringify(data) },
+      data ? [201] : [200],
+    )
+
+    return res.json()
+  }
+
+  // 单独的 task 避免把 Vercel 或 Environment 自动产生的部署当成验收记录。
+  const task = 'gresume-release'
+  const environment = 'gresume-ledger'
+
+  return {
+    head: async () => (await call('branches/main')).commit.sha,
+    async latest() {
+      const records = await call(
+        'deployments?task=' +
+          task +
+          '&environment=' +
+          environment +
+          '&per_page=1',
+      )
+
+      requireState(Array.isArray(records), '无法读取上次发布')
+
+      if (!records.length) return null
+
+      const record = records[0]
+      const data = record.payload
+
+      requireState(
+        record.creator?.login === 'github-actions[bot]' &&
+          record.sha === data?.sha &&
+          data?.format === 1 &&
+          data.project === env.VERCEL_PROJECT_ID,
+        '上次发布记录来源异常',
+      )
+
+      return data
+    },
+    async record(data) {
+      const record = await call('deployments', {
+        ref: env.GITHUB_SHA,
+        auto_merge: false,
+        required_contexts: [],
+        task,
+        environment,
+        production_environment: false,
+        payload: {
+          ...data,
+          format: 1,
+          project: env.VERCEL_PROJECT_ID,
+          sha: env.GITHUB_SHA,
+          run: env.GITHUB_RUN_ID,
+        },
+      })
+
+      requireState(
+        record.sha === env.GITHUB_SHA && record.id,
+        '发布记录写入失败',
+      )
+
+      await call('deployments/' + record.id + '/statuses', {
+        state: data.phase === 'complete' ? 'success' : 'in_progress',
+        description: data.phase,
+        auto_inactive: false,
+      })
+    },
+  }
+}
+
+export function vercel(env) {
+  const { VERCEL_ORG_ID: org, VERCEL_PROJECT_ID: id, VERCEL_TOKEN: token } = env
+
+  const get = async (path) => {
+    const response = await request(
+      'https://api.vercel.com/' + path + '?teamId=' + encodeURIComponent(org),
+      { headers: { authorization: 'Bearer ' + token } },
+    )
+
+    return response.json()
+  }
+
+  const cli = (args) =>
+    command('vercel', args, {
+      VERCEL_ORG_ID: org,
+      VERCEL_PROJECT_ID: id,
+      VERCEL_TOKEN: token,
+    })
+
+  async function deployment(key) {
+    const item = await get('v13/deployments/' + encodeURIComponent(key))
+
+    requireState(
+      item.projectId === id &&
+        item.target === 'production' &&
+        item.readyState === 'READY',
+      '部署未就绪或项目不符',
+    )
+
+    return item
+  }
+
+  return {
+    async project() {
+      validateProject(
+        await get('v9/projects/' + encodeURIComponent(id)),
+        org,
+        id,
+      )
+    },
+    aliases: () =>
+      Promise.all(domains.map(async (name) => (await deployment(name)).id)),
+    async prepare(marker) {
+      cli(['pull', '--yes', '--environment=production'])
+
+      const config = parseEnv(
+        readFileSync('.vercel/.env.production.local', 'utf8'),
+      )
+
+      const defaults = parseEnv(readFileSync('.env', 'utf8'))
+      const url = 'https://' + env.SUPABASE_PROJECT_REF + '.supabase.co'
+
+      requireState(
+        (config.VITE_SUPABASE_URL ?? defaults.VITE_SUPABASE_URL) === url &&
+          (config.VITE_SUPABASE_PUBLISHABLE_KEY ??
+            defaults.VITE_SUPABASE_PUBLISHABLE_KEY) ===
+            env.SUPABASE_PUBLISHABLE_KEY,
+        '运行时 Supabase 目标不符',
+      )
+
+      cli(['build', '--prod', '--yes'])
+
+      const built = JSON.parse(
+        readFileSync('build/experience-file-view-config.json', 'utf8'),
+      )
+
+      const output = '.vercel/output/'
+
+      requireState(
+        built.VITE_SUPABASE_URL === url &&
+          built.VITE_SUPABASE_PUBLISHABLE_KEY ===
+            env.SUPABASE_PUBLISHABLE_KEY &&
+          [
+            'static/app.html',
+            'static/index.html',
+            'functions/api/workspace-start.func',
+            'functions/api/experience-file-view.func',
+          ].every((p) => existsSync(output + p)),
+        '构建目标或两条 API 产物不符',
+      )
+
+      writeFileSync(
+        output + 'static/gresume-release.json',
+        JSON.stringify(marker),
+      )
+
+      const raw = cli([
+        'deploy',
+        '--prebuilt',
+        '--prod',
+        '--skip-domain',
+        '--yes',
+        '--meta',
+        'releaseSha=' + marker.sha,
+      ])
+
+      const urlResult = new URL(raw)
+
+      requireState(
+        urlResult.protocol === 'https:' &&
+          urlResult.hostname.endsWith('.vercel.app'),
+        '候选地址无效',
+      )
+
+      const item = await deployment(urlResult.hostname)
+
+      checkCandidate(item, id, marker.sha)
+
+      return { id: item.id, sha: marker.sha, marker }
+    },
+    async candidate(target) {
+      requireState(/^dpl_[a-zA-Z0-9]+$/.test(target.id), '部署 ID 不合法')
+
+      const item = await deployment(target.id)
+
+      requireState(item.id === target.id, '候选版本已被替换')
+
+      if (target.marker) checkCandidate(item, id, target.sha)
+      else
+        requireState(
+          item.id === env.RELEASE_BASE_DEPLOYMENT &&
+            item.meta?.githubCommitSha === env.RELEASE_BASE_SHA,
+          '无法核实初始正式版本',
+        )
+
+      return 'https://' + item.url
+    },
+    async promote(target) {
+      cli(['promote', target.id, '--yes'])
+    },
+    async waitForAliases(target) {
+      for (let i = 0; i < 12; i++) {
+        if ((await this.aliases()).every((value) => value === target.id)) return
+
+        await wait(5000)
+      }
+
+      throw new Error('域名尚未全部切换，请核对回执')
+    },
+  }
+}
