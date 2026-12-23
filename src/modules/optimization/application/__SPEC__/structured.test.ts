@@ -54,4 +54,5 @@ it('改写请求由优化域构造提示词，保留选区与岗位输入', asyn
 
   expect(prompt).toContain('<p>开发搜索</p>')
   expect(prompt).toContain('负责检索服务')
+  expect(stream.mock.calls[0][2]).toMatchObject({ requireComplete: true })
 })

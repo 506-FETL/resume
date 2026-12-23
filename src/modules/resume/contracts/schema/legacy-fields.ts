@@ -15,6 +15,19 @@ export const LEGACY_KEY_MAP: Record<string, string> = {
   selfEvaluation: 'self_evaluation',
 }
 
+const legacyNames = new Map(
+  Object.entries(LEGACY_KEY_MAP).map(([legacy, key]) => [key, legacy] as const),
+)
+
+export function readSectionValue(
+  source: Record<string, unknown> | undefined,
+  key: string,
+) {
+  const legacy = legacyNames.get(key)
+
+  return source?.[key] ?? (legacy ? source?.[legacy] : undefined)
+}
+
 /** 将 order 数组中的旧 camelCase 值迁移为 snake_case */
 export function migrateOrder(order: string[]): ORDERType[] {
   return order.map((key) => (LEGACY_KEY_MAP[key] ?? key) as ORDERType)

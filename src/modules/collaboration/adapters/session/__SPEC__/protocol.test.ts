@@ -84,8 +84,26 @@ it('拒绝无快照的邀请、错误协议和其他成员的租约', async () =
   await expect(join(params)).rejects.toThrow('租约不匹配')
   reply(stale)
   await expect(renew(params)).rejects.toThrow('租约不匹配')
-  reply({ protocolVersion: 1 })
+  reply({ sessionId: 's', protocolVersion: 1 })
   await expect(leave(params)).rejects.toThrow('协议版本')
+  reply({ ...params, sessionId: 'other', revoked: true })
+  await expect(leave(params)).rejects.toThrow('未能确认当前协作会话')
+})
+
+it('新建会话采用 v2，仍可按原协议退出存量会话', async () => {
+  reply({ sessionId: 's', protocolVersion: 2, hostLeaseId: 'h' })
+  await register({ sessionId: 's', resumeId: 'r' })
+  expect(invoke.mock.calls.at(-1)?.[1].body.protocolVersion).toBe(2)
+  reply({ sessionId: 's', protocolVersion: 1, revoked: true })
+
+  await expect(
+    leave({
+      sessionId: 's',
+      resumeId: 'r',
+      protocolVersion: 1,
+      hostLeaseId: 'h',
+    }),
+  ).resolves.toMatchObject({ revoked: true })
 })
 
 it('旧协议不沿用客户端或响应中的成员令牌', async () => {

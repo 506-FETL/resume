@@ -18,7 +18,6 @@ export type ViewState =
       releaseNo: number | null
       versionId: number
       documentRevision: number
-      allowComments: boolean
       projectionReferenceDate: string | undefined
       commentAccess: ShareCommentAccess | null
     }

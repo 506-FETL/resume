@@ -22,6 +22,7 @@ export function makeLink(
     token: 'sample00-preview-link-' + id.slice(-7),
     label,
     is_active: true,
+    settings_revision: 1,
     archived_at: null as string | null,
     expires_at: null as string | null,
     has_password: false,
@@ -114,6 +115,14 @@ export async function serveLinks(
     )
 
   await page.route(rest + '/**', (route) => route.fulfill({ json: [] }))
+
+  await page.route(rest + '/rpc/inspect_share_creation', (route) =>
+    route.fulfill({ json: { phase: 'none' } }),
+  )
+
+  await page.route(rest + '/rpc/acknowledge_share_creation', (route) =>
+    route.fulfill({ status: 204 }),
+  )
 
   await page.route(rest + '/rpc/get_app_github_stars', (route) =>
     route.fulfill({ json: null }),

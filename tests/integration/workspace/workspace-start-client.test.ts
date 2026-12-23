@@ -48,8 +48,7 @@ const get = {
 const cards = { data: [{ resume_id: owner, display_name: '标题' }], count: 1 }
 const setUser = useUserStore.getState().setCurrentUser
 
-const forWorkspace = (proxyValidSession = true) =>
-  createWorkspaceFetch(send, origin, proxyValidSession)
+const forWorkspace = () => createWorkspaceFetch(send, origin)
 
 const send = vi.fn<typeof fetch>()
 
@@ -126,17 +125,17 @@ test('真实 SDK 只轮换一次，不把卡片写入会话或广播', async () 
   }
 })
 
-test('有效登录无摘要只走一次同域查询，后续刷新直连', async () => {
-  send.mockResolvedValueOnce(Response.json(cards))
-
+test('有效登录首屏与后续列表均由 SDK 直接读取', async () => {
   const request = forWorkspace()
 
   setUser(user)
-  expect(await (await request(query, get)).json()).toEqual(cards.data)
-  expect(send.mock.calls[0][0]).toBe('/api/workspace-start')
-  expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toEqual({ owner })
   await request(query, get)
-  expect(send.mock.calls[1][0]).toBe(query)
+  await request(query, get)
+
+  expect(send.mock.calls).toEqual([
+    [query, get],
+    [query, get],
+  ])
 })
 
 test.each(['退出再登录', '换账号', '云端写入', '离开工作台', '列表失败'])(
@@ -201,7 +200,7 @@ test('后续自动续期、其他 RPC 和登录请求直接走 SDK', async () =>
 
   for (const url of [
     refresh,
-    origin + '/rest/v1/rpc/get_workspace_job_summary',
+    origin + '/rest/v1/rpc/get_workspace_insights',
     origin + '/auth/v1/token?grant_type=password',
   ]) {
     await request(url, post)
@@ -209,29 +208,24 @@ test('后续自动续期、其他 RPC 和登录请求直接走 SDK', async () =>
   }
 })
 
-test('同账号五分钟内有卡片时继续后台直连，不让函数冷启动影响回访', async () => {
+test('不同筛选条件丢弃续期附带的摘要，后续也不复用', async () => {
+  send.mockResolvedValueOnce(stream())
+
   const request = forWorkspace()
 
-  setUser(user)
-
-  localStorage.setItem(
-    'gresume:recent-cards:v1',
-    JSON.stringify({ owner, at: Date.now(), items: cards.data }),
-  )
-
-  await request(query, get)
-  expect(send.mock.calls[0][0]).toBe(query)
-})
-
-test('任何不同筛选条件都不能误用默认首屏查询', async () => {
-  const request = forWorkspace()
-
+  await request(refresh, post)
   setUser(user)
 
   const filtered = query + '&type=eq.simple'
 
   await request(filtered, get)
-  expect(send.mock.calls[0][0]).toBe(filtered)
+  await request(query, get)
+
+  expect(send.mock.calls.map(([url]) => url)).toEqual([
+    '/api/workspace-start',
+    filtered,
+    query,
+  ])
 })
 
 test('续期首行分块到达，列表断流只回退一次列表', async () => {
@@ -272,30 +266,35 @@ test('续期首行分块到达，列表断流只回退一次列表', async () =>
 })
 
 test('列表在途切换账号，拒绝旧数据且不重发原账号请求', async () => {
-  const request = forWorkspace()
+  const encoder = new TextEncoder()
+  let finish!: () => void
 
-  setUser(user)
+  const source = new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode(JSON.stringify(session) + '\n'))
 
-  let done!: (r: Response) => void
+      finish = () => {
+        controller.enqueue(encoder.encode(JSON.stringify(cards) + '\n'))
+        controller.close()
+      }
+    },
+  })
 
-  send.mockReturnValueOnce(
-    new Promise((resolve) => {
-      done = resolve
+  send.mockResolvedValueOnce(
+    new Response(source, {
+      headers: { 'content-type': 'application/x-ndjson' },
     }),
   )
+
+  const request = forWorkspace()
+
+  await request(refresh, post)
+  setUser(user)
 
   const result = request(query, get)
 
   setUser({ ...user, id: 'another' })
-  done(Response.json(cards))
+  finish()
   await expect(result).rejects.toMatchObject({ name: 'AbortError' })
   expect(send).toHaveBeenCalledOnce()
-})
-
-test('仅续期模式不代理已有有效会话的列表', async () => {
-  const request = forWorkspace(false)
-
-  setUser(user)
-  await request(query, get)
-  expect(send.mock.calls[0][0]).toBe(query)
 })

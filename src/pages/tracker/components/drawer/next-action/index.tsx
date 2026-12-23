@@ -7,7 +7,7 @@ import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { TrackerCalendar } from '../deferred-sections'
+import { TrackerCalendar } from '../deferred-calendar'
 import { Input } from '@/components/ui/input'
 import {
   Popover,

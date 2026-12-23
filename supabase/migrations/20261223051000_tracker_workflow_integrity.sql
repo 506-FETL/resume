@@ -225,7 +225,8 @@ declare
 begin
   if jsonb_typeof(p_patch) is distinct from 'object' or p_patch = '{}'
      or p_patch - array['status','stage_details','interview_sub_stages','activities',
-                        'next_action','next_action_date'] <> '{}'
+                        'next_action','next_action_date','boardPlacement'] <> '{}'
+     or (p_patch ? 'boardPlacement' and not (p_patch ? 'status'))
      or (p_patch ? 'stage_details' and jsonb_typeof(p_patch -> 'stage_details') <> 'array')
      or (p_patch ? 'interview_sub_stages' and jsonb_typeof(p_patch -> 'interview_sub_stages') <> 'array')
      or (events is not null and jsonb_typeof(events) <> 'array') then
@@ -321,6 +322,69 @@ revoke all on function public.write_tracker_workflow(uuid,bigint,jsonb),
 grant execute on function public.write_tracker_workflow(uuid,bigint,jsonb),
   public.reopen_tracker_process(uuid,uuid,text,date,text,bigint,boolean) to authenticated;
 
+-- 既有看板的跨列移动和恢复也须经修订校验，缺少原修订时拒绝新写入。
+create or replace function public.move_tracker_job(
+  p_job_id uuid, p_target text, p_placement jsonb, p_patch jsonb default null
+) returns public.company language plpgsql security definer set search_path = '' as $$
+declare
+  v_row public.company%rowtype;
+  v_rank text;
+begin
+  if p_target is distinct from p_placement->>'source' then
+    if p_patch->>'status' is distinct from p_target or p_target is null then
+      raise exception 'invalid_board_placement' using errcode = '22023';
+    end if;
+    return public.write_tracker_workflow(p_job_id, (p_placement->>'expectedWorkflowRevision')::bigint,
+      p_patch || jsonb_build_object('boardPlacement', p_placement));
+  end if;
+
+  if p_patch is not null then
+    raise exception 'invalid_board_placement' using errcode = '22023';
+  end if;
+  select * into v_row from public.company where id=p_job_id and user_id=auth.uid() for update;
+  if not found then raise exception 'job_not_found' using errcode='42501'; end if;
+  v_rank := private.tracker_board_rank(v_row, p_target, p_placement);
+  if v_row.board_rank <> v_rank then
+    update public.company set board_rank=v_rank where id=p_job_id returning * into v_row;
+  end if;
+  return v_row;
+end;
+$$;
+
+create or replace function public.reopen_tracker_job_at(
+  p_job_id uuid, p_event_id uuid, p_target text, p_date date, p_reason text, p_placement jsonb
+) returns public.company language plpgsql security definer set search_path = '' as $$
+declare
+  original public.company%rowtype;
+  saved public.company%rowtype;
+  next_rank text;
+begin
+  perform 1 from public.tracker_companies where id = (
+    select tracker_company_id from public.company where id = p_job_id and user_id = auth.uid()
+  ) for update;
+  select * into original from public.company
+    where id = p_job_id and user_id = auth.uid() for update;
+  if not found then raise exception 'job_not_found' using errcode = '42501'; end if;
+
+  saved := public.reopen_tracker_process(
+    p_job_id, p_event_id, p_target, p_date, p_reason,
+    (p_placement->>'expectedWorkflowRevision')::bigint,
+    (p_placement->>'expectedArchived')::boolean
+  );
+  if exists (select 1 from jsonb_array_elements(original.activities) a
+    where a->>'id' = p_event_id::text and a->>'type' = 'workflow_resume') then
+    return saved;
+  end if;
+
+  original.archived := saved.archived;
+  next_rank := private.tracker_board_rank(original, p_target, p_placement);
+  if saved.board_rank is distinct from next_rank then
+    update public.company set board_rank = next_rank where id = p_job_id returning * into saved;
+  end if;
+  return saved;
+end;
+$$;
+
 -- 拖动卡片取的是当时所见的修订。加载详情时两者不符就必须重新选择。
 create or replace view public.tracker_job_cards with (security_invoker = true) as
 select j.id, j.user_id, j.created_at, j.updated_at, j.company, j.company_logo,
@@ -328,7 +392,7 @@ select j.id, j.user_id, j.created_at, j.updated_at, j.company, j.company_logo,
   j.location, j.salary, j.job_url, j.resume_id, j.status, coalesce(j.archived, false) as archived,
   j.next_action, j.next_action_date, j.focused_at,
   facts.has_primary as has_submission, facts.unresolved as unresolved_submissions,
-  j.workflow_revision
+  j.board_rank, j.workflow_revision
 from public.company j
 cross join lateral (
   select coalesce(bool_or(s.is_primary), false) as has_primary,

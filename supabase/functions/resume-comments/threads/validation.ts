@@ -11,7 +11,7 @@ export const COLLABORATION_SESSION_PATTERN = /^[\w-]{16,64}$/u
 export function readCollaborationSessionId(body: Record<string, unknown>) {
   const sessionId = readRequiredString(body, 'sessionId', 64)
 
-  if (!/^[\w-]{16,64}$/u.test(sessionId)) {
+  if (!COLLABORATION_SESSION_PATTERN.test(sessionId)) {
     throw new CommentApiError('not_found', '协作会话标识无效', 400)
   }
 

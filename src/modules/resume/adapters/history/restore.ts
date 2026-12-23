@@ -6,29 +6,17 @@ import { notifyResumeReadChanged } from '../../application/read-events'
 import { confirmResumeSave } from '../../application/save-receipt'
 import type { ResumeSnapshot } from '../../contracts/history'
 import type {
+  RestoreIntent,
   RestoreCommit,
   RestoreReceipt,
 } from '../../application/restore-version'
+import { frozenVersion } from './frozen-version'
 
-const version = z.object({
-  id: z.number().int().positive(),
+const version = frozenVersion.extend({
   user_id: z.uuid(),
   resume_id: z.uuid(),
-  version_no: z.number().int().positive(),
-  version_name: z.string().nullable(),
-  milestone_name: z.string().nullable(),
-  description: z.string().nullable(),
   source_type: z.enum(['restore', 'autosave']),
-  status: z.literal('frozen'),
-  tags: z.array(z.string()).nullable(),
-  created_at: z.string(),
-  updated_at: z.string(),
   content_hash: z.string(),
-  base_updated_at: z.string().nullable(),
-  company_id: z.string().nullable(),
-  submitted_at: z.string().nullable(),
-  document_revision: z.number().int(),
-  projection_reference_date: z.string(),
 })
 
 const pending = z.array(
@@ -44,6 +32,56 @@ const pending = z.array(
 async function assertOwner(ownerId: string) {
   if ((await readSessionOwner())?.id !== ownerId)
     throw new Error('账号已切换，请回到原账号核对恢复记录')
+}
+
+export async function inspectResumeRestore(input: RestoreIntent) {
+  const {
+    ownerId,
+    operationId,
+    resumeId,
+    targetVersion,
+    currentUpdatedAt,
+    strategy,
+  } = input
+
+  await assertOwner(ownerId)
+
+  const { data, error } = await supabase.rpc('inspect_resume_restore', {
+    p_owner: ownerId,
+    p_operation: operationId,
+    p_resume_id: resumeId,
+    p_target_id: targetVersion.id,
+    p_target_no: targetVersion.version_no,
+    p_target_revision: targetVersion.updated_at,
+    p_expected_revision: currentUpdatedAt,
+    p_with_backup: strategy === 'with_backup',
+  })
+
+  await assertOwner(ownerId)
+
+  if (error?.code === 'PS409')
+    return {
+      status: 'rejected',
+      reason: 'conflict',
+      message: '恢复请求已变化，请重新核对',
+    } as const
+  if (error?.code === '42501')
+    return {
+      status: 'rejected',
+      reason: 'denied',
+      message: '当前账号无法恢复这份简历',
+    } as const
+  if (error || typeof data !== 'boolean')
+    return {
+      status: 'unconfirmed',
+      error: new Error('未能核实恢复记录，请重试', { cause: error }),
+    } as const
+  if (!data) return null
+
+  notifyResumeReadChanged(resumeId)
+  resumeChanges.publish(ownerId, 'version')
+
+  return { status: 'replayed' } as const
 }
 
 export async function readFrozenVersion(

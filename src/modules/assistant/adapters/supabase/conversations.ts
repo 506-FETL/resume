@@ -233,12 +233,3 @@ export async function searchConversations({
 
   return (data || []).map(mapConversationSearchResult)
 }
-
-export function isConversationSearchUnavailable(error: unknown): boolean {
-  const candidate = error as { code?: string; message?: string }
-
-  return (
-    candidate.code === 'PGRST202' ||
-    candidate.message?.includes('search_ai_conversations') === true
-  )
-}

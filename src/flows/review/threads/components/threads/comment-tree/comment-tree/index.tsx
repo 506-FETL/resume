@@ -7,10 +7,10 @@ import { COMMENT_MOTION } from '@/modules/review/ui/anchors/const.ts'
 import { useResumeCommentStore } from '@/flows/review/threads/context'
 import { useCommentActions } from '@/flows/review/threads/hooks/use-comment-actions.ts'
 import type {
+  CommentPermissions,
   ResumeComment,
   ResumeCommentThread,
 } from '@/modules/review/contracts/threads.ts'
-import type { CommentUiPermissions } from '@/flows/review/threads/components/types.ts'
 import { CommentNode } from '../comment-node'
 import type { CommentReplyTarget } from '../tree-model'
 import { buildCommentTree } from '../tree-model'
@@ -23,7 +23,7 @@ export function CommentTree({
 }: {
   comments: ResumeComment[]
   thread: ResumeCommentThread
-  permissions: CommentUiPermissions
+  permissions: CommentPermissions
   onReply: (target: CommentReplyTarget) => void
 }) {
   const actions = useCommentActions()

@@ -4,12 +4,6 @@ import { getDB, OPTION_KEY, type OfflineResumeRecord } from './storage/database'
 import { readOfflineOption } from './options'
 import { checkedResumeSection, type ResumeSection } from '../../domain/section'
 
-export async function hasOfflineResumes() {
-  const db = await getDB()
-
-  return (await db.count('resumes')) > 0
-}
-
 /**
  * 获取所有离线简历
  */

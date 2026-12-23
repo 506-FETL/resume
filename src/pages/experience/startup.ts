@@ -1,6 +1,6 @@
 import useUserStore from '@/store/user'
 import { getExperienceListSource } from './utils'
-import { experiencePage } from '@/routes/experience/prepare'
+import { experiencePage } from '@/routes/page-loaders'
 import type { getExperienceTarget } from '@/routes/experience/target'
 
 export function beginExperienceVisit(

@@ -53,7 +53,6 @@ export function applyShareResult(
     releaseNo: result.releaseNo ?? null,
     versionId: result.versionId ?? 0,
     documentRevision: result.documentRevision ?? 0,
-    allowComments: result.allowComments === true,
     projectionReferenceDate: result.projectionReferenceDate,
     commentAccess: readShareCommentAccess(result),
   }

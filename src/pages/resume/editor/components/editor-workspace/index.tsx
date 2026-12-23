@@ -57,7 +57,6 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
     currentResumeId,
     getShareSnapshot,
     editorMode,
-    collaborationCommentAccess,
     collaboratorMode,
     collaboratorCommentContext,
     refreshCollaboratorCommentAccess,
@@ -347,10 +346,6 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
             rootRef={documentRef}
             sourceLabel={commentReview.sourceLabel}
             currentUserId={currentUser?.id ?? null}
-            canCreate={
-              !collaboratorMode || collaborationCommentAccess?.role === 'editor'
-            }
-            canModerateAll={!collaboratorMode}
             open={commentsOpen}
             bookmarkVisible={!panelOpen && !open}
             onOpenChange={setCommentsOpen}

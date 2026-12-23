@@ -1,4 +1,4 @@
-import { workspaceHomePage } from '@/routes/workspace/home'
+import { workspaceHomePage } from '@/routes/page-loaders'
 import { createPageEntry } from '@/routes/page-entry'
 
 const WorkspaceEntry = createPageEntry(workspaceHomePage)

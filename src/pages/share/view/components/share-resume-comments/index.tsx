@@ -34,7 +34,6 @@ export default function ShareResumeComments({
 function Comments({
   rootRef,
   sourceLabel,
-  allowComments,
   open,
   onOpenChange,
   layoutRevision,
@@ -42,7 +41,6 @@ function Comments({
 }: {
   rootRef: RefObject<HTMLElement | null>
   sourceLabel: string
-  allowComments: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
   layoutRevision: string
@@ -94,11 +92,7 @@ function Comments({
       <CommentSurface
         rootRef={rootRef}
         sourceLabel={sourceLabel}
-        permissions={{
-          canCreate: allowComments,
-          canModerateAll: false,
-          currentUserId: currentUser?.id ?? null,
-        }}
+        currentUserId={currentUser?.id ?? null}
         layoutRevision={layoutRevision}
         open={open}
         onOpenChange={onOpenChange}

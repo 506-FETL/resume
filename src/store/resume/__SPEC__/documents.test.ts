@@ -273,7 +273,10 @@ it('协作读者不查询所有者数据，切回离线后忽略旧句柄的变�
     expect(buildResumeConfigPayload(state())).not.toHaveProperty('font')
 
     await expect(
-      applyResumeFieldToDocument('cloud', 'basics', { name: '新名字' }),
+      applyResumeFieldToDocument('cloud', 'basics', {
+        expected: { name: '来自协作' },
+        next: { name: '新名字' },
+      }),
     ).rejects.toThrow('尚未就绪')
 
     await state().loadResumeData('local-next')

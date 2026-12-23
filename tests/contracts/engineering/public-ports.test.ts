@@ -437,3 +437,41 @@ test('复审同时列出宿主转导、无图内消费者的构建入口和多�
     describeEntry(foreignPort, 'export const score = 1', access).hostFeatures,
   ).toEqual(['src/pages/resume', 'src/store/resume'])
 })
+
+test('同一页面的纯契约可按导出名复用，其他页面、写入、混合导入和动态依赖仍独立授权', () => {
+  const read: Access = {
+    from: page,
+    to: 'src/modules/resume/contracts/identity.ts',
+    kind: 'static',
+    symbols: ['isOfflineResumeId'],
+    line: 1,
+  }
+
+  const moved = { ...read, from: 'src/pages/resume/components/card.tsx' }
+  const allowed = [accessKey(read)]
+
+  expect(compareAccess(allowed, [moved])).toEqual({ added: [], unused: [] })
+  expect(compareAccess(allowed, [])).toEqual({ added: [], unused: allowed })
+
+  for (const item of [
+    { ...moved, from: store },
+    { ...moved, from: 'src/pages/home/index.tsx' },
+    { ...moved, symbols: ['isCloudResumeId'] },
+  ]) {
+    expect(compareAccess(allowed, [item]).added).toHaveLength(1)
+  }
+
+  for (const patch of [
+    { kind: 'dynamic' as const },
+    { to: port },
+    { to: adapter },
+    { symbols: ['save'] },
+    { symbols: ['isOfflineResumeId', 'type Resume'] },
+    { symbols: ['export isOfflineResumeId'] },
+    { symbols: ['*'] },
+  ]) {
+    expect(accessKey({ ...read, ...patch })).not.toBe(
+      accessKey({ ...moved, ...patch }),
+    )
+  }
+})

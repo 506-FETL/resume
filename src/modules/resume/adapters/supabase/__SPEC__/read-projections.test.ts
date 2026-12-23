@@ -7,7 +7,7 @@ import {
 } from '@/lib/transport/supabase/__SPEC__/query-client'
 import {
   checkCloudResume,
-  readCloudResume,
+  bindResumeContentReader,
   readCloudResumeAppearance,
   readCloudResumeJobDescription,
   readCloudResumeMetadata,
@@ -23,7 +23,12 @@ import {
 } from '../owned-metadata'
 import { readOwnedRenderSource, readOwnedResumeForm } from '../owned-content'
 import { readCloudVariantParent } from '../variant-parent'
-import { readSavedResumePreview, readSavedResumeSource } from '../saved-content'
+import {
+  readCloudResume,
+  readSavedResumePreview,
+  readSavedResumeSource,
+} from '@/composition/library/cloud-documents'
+import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
 import { FORM_DATA_KEYS } from '../../../contracts/fields'
 import {
   RESUME_PERSISTED_SELECTOR,
@@ -150,7 +155,10 @@ it('派生只向调用方交付正文、模板、标题和派生元数据，隔�
     user_id: 'owner',
   })
 
-  const parent = await readCloudVariantParent(id)
+  const parent = await readCloudVariantParent(
+    bindResumeContentReader(resolveTemplateBinding),
+    id,
+  )
 
   expect(db.select).toHaveBeenCalledExactlyOnceWith(
     `${RESUME_RENDER_SELECTOR},display_name,derived_metadata,updated_at`,
@@ -172,7 +180,9 @@ it('派生只向调用方交付正文、模板、标题和派生元数据，隔�
     expect(parent.snapshot).not.toHaveProperty(key)
   result(null)
 
-  await expect(readCloudVariantParent(id)).rejects.toMatchObject({
+  await expect(
+    readCloudVariantParent(bindResumeContentReader(resolveTemplateBinding), id),
+  ).rejects.toMatchObject({
     code: 'RESUME_NOT_FOUND',
   })
 })
@@ -193,7 +203,10 @@ it('重试历史派生任务时保留父稿的缺省字段，避免补默认值�
     work_experience: null,
   })
 
-  const { snapshot } = await readCloudVariantParent(id)
+  const { snapshot } = await readCloudVariantParent(
+    bindResumeContentReader(resolveTemplateBinding),
+    id,
+  )
 
   expect(snapshot.basics).toEqual(basics)
   expect(snapshot.work_experience).toBeNull()

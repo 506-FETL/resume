@@ -20,14 +20,36 @@ interface ResumeTarget {
   resume: ResumeSchema
 }
 
+export type ProgressReport = Pick<
+  AtsEvaluationResult,
+  'id' | 'user_id' | 'resume_id'
+>
+
+interface FieldReceipt {
+  resume: ResumeSchema
+  progress?:
+    | { status: 'saved'; findings: Record<string, unknown> }
+    | { status: 'pending' }
+}
+
 interface AdoptionPorts {
+  readPendingProgress(
+    report: ProgressReport,
+  ): Promise<Array<{ ticket: string; title: string; available: boolean }>>
+  recoverProgress(
+    report: ProgressReport,
+    tickets: string[],
+  ): Promise<Record<string, unknown>>
+
   saveFields(
     target: ResumeTarget,
     changes: Suggestion[],
     current: () => boolean,
-  ): Promise<ResumeSchema | undefined>
+    report: ProgressReport,
+    progress: ReturnType<typeof suggestionChanges>,
+  ): Promise<FieldReceipt | undefined>
   saveFindings(
-    report: Pick<AtsEvaluationResult, 'id' | 'user_id' | 'resume_id'>,
+    report: ProgressReport,
     changes: ReturnType<typeof suggestionChanges>,
   ): Promise<Record<string, unknown> | null>
 }
@@ -43,7 +65,7 @@ type AdoptionOutcome =
   | { status: 'saved'; resume: ResumeSchema }
   | { status: 'account-changed' }
   | { status: 'report-conflict' }
-  | { status: 'report-pending'; cause: unknown }
+  | { status: 'report-pending'; cause?: unknown }
 
 export function createSuggestionAdoption(
   session: ReportSession,
@@ -82,46 +104,92 @@ export function createSuggestionAdoption(
     if (!current() || session.visible()?.findings !== report.findings)
       throw new Error('报告已切换，请重新读取。')
 
-    const resume = fields.length
-      ? await ports.saveFields(target, fields, current)
-      : target.resume
+    const receipt: FieldReceipt | undefined = fields.length
+      ? await ports.saveFields(target, fields, current, report, changes)
+      : { resume: target.resume }
 
-    if (!resume || !current()) return { status: 'account-changed' }
+    if (!receipt || !current()) return { status: 'account-changed' }
+
+    const { resume, progress } = receipt
+
     if (session.visible()?.id === report.id) onResumeSaved(resume)
     if (!current()) return { status: 'account-changed' }
 
-    // 从这里起正文已确认。补记报告失败时，重试只提交仍未完成的步骤。
     const pending = { ...appliedDrafts.get(report.findings), ...edits }
 
-    appliedDrafts.set(report.findings, pending)
+    // 没有联合回执时，正文已在本地保存或由其他窗口同步，只需单独核实报告。
+    if (progress?.status !== 'saved')
+      appliedDrafts.set(report.findings, pending)
+    if (progress?.status === 'pending') return { status: 'report-pending' }
+
+    let saved: Record<string, unknown> | null
 
     try {
-      const saved = await ports.saveFindings(report, changes)
-
-      if (!current()) return { status: 'account-changed' }
-
-      const latest = session.cachedFindings(report.id)
-
-      if (saved === null || (latest && latest !== report.findings))
-        return { status: 'report-conflict' }
-
-      const normalized = ensureAtsFindingsHaveSuggestions(saved, origins)
-
-      for (const id of Object.keys(edits)) delete pending[id]
-
-      if (Object.keys(pending).length) appliedDrafts.set(normalized, pending)
-
-      session.confirm(report.id, normalized)
-
-      return { status: 'saved', resume }
+      saved = progress
+        ? progress.findings
+        : await ports.saveFindings(report, changes)
     } catch (cause) {
       if (!current()) return { status: 'account-changed' }
 
       return { status: 'report-pending', cause }
     }
+
+    if (!current()) return { status: 'account-changed' }
+
+    const latest = session.cachedFindings(report.id)
+
+    if (saved === null || (latest && latest !== report.findings))
+      return { status: 'report-conflict' }
+
+    const normalized = ensureAtsFindingsHaveSuggestions(saved, origins)
+
+    for (const id of Object.keys(edits)) delete pending[id]
+
+    if (Object.keys(pending).length) appliedDrafts.set(normalized, pending)
+
+    session.confirm(report.id, normalized)
+
+    return { status: 'saved', resume }
+  }
+
+  async function inspectProgress(report: AtsEvaluationResult) {
+    const current = session.guard(report.user_id)
+
+    const visible = () =>
+      current() &&
+      session.visible()?.id === report.id &&
+      session.visible()?.findings === report.findings
+
+    if (!visible()) return null
+
+    const pending = await ports.readPendingProgress(report)
+
+    if (!pending.length || !visible()) return null
+
+    const ready = pending.filter((task) => task.available)
+    const tickets = ready.map((task) => task.ticket)
+
+    return {
+      titles: ready.map((task) => task.title),
+      changed: ready.length !== pending.length,
+      async confirm() {
+        if (!tickets.length || !visible())
+          throw new Error('报告已变化，请重新核实。')
+
+        // 只补记用户刚核对的回执。服务端再次比较原报告、条目及现有正文。
+        const saved = await ports.recoverProgress(report, tickets)
+
+        if (visible())
+          session.confirm(
+            report.id,
+            ensureAtsFindingsHaveSuggestions(saved, origins),
+          )
+      },
+    }
   }
 
   return {
+    inspectProgress,
     normalizeReport,
     adoptSuggestions,
     appliedSuggestionDrafts: (report: AtsEvaluationResult | null) =>

@@ -15,7 +15,6 @@ import {
   resetCommentPerformanceSamples,
 } from '../performance/samples'
 import { calculateCommentTransportOverhead } from '../performance/server-timing'
-import { resolveCommentPermissions } from '@/modules/review/domain/permissions'
 import {
   id,
   thread,
@@ -39,6 +38,7 @@ vi.mock('@/lib/transport/supabase/client', () => ({
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
   localStorage.clear()
   resetCommentPerformanceSamples()
 })
@@ -177,7 +177,7 @@ test('分页期间切换账户和版本不会拼接新旧评论，删除的线�
   expect(data.events[0]).toMatchObject({ commentId: id, clientRequestId: id })
 })
 
-test('旧版列表只推进到收到的最后一个事件，拒绝停滞或超界游标', async () => {
+test('评论分页缺少扫描依据、游标停滞或超界时均拒绝推进', async () => {
   const { fetch } = network()
   const client = new ResumeCommentClient(owner)
 
@@ -188,7 +188,7 @@ test('旧版列表只推进到收到的最后一个事件，拒绝停滞或超�
     .mockResolvedValueOnce(response({ hasMore: true, throughEventSeq: 4 }, 3))
     .mockResolvedValueOnce(response({ hasMore: false, throughEventSeq: 4 }, 5))
 
-  expect((await client.listEvents(2)).eventSeq).toBe(3)
+  await expect(client.listEvents(2)).rejects.toThrow('游标无效')
   await expect(client.listEvents(3)).rejects.toThrow('游标未推进')
   await expect(client.listEvents(3)).rejects.toThrow('游标无效')
 })
@@ -261,41 +261,6 @@ test('匿名身份按版本复用，凭据轮换保留同链接身份，损坏�
   })
 })
 
-test('各身份只能执行相应的评论操作', () => {
-  const member = {
-    kind: 'collaborator',
-    userId: 'me',
-    sessionId: 'session',
-  } as const
-
-  const visitor = {
-    kind: 'share_visitor',
-    shareId: 'link',
-    releaseId: 'r',
-    actor: { kind: 'user', userId: 'me' },
-  } as const
-
-  expect(
-    resolveCommentPermissions({ kind: 'owner', ownerUserId: 'me' }),
-  ).toMatchObject({ canManageSettings: true })
-
-  expect(
-    resolveCommentPermissions({ ...member, role: 'editor' }),
-  ).toMatchObject({ canModerateOwnThreads: true })
-
-  expect(
-    resolveCommentPermissions({ ...member, role: 'viewer' }),
-  ).toMatchObject({ canCreate: false })
-
-  expect(
-    resolveCommentPermissions({ ...visitor, commentsEnabled: true }),
-  ).toMatchObject({ canManageOwnContent: true })
-
-  expect(
-    resolveCommentPermissions({ ...visitor, commentsEnabled: false }),
-  ).toMatchObject({ canCreate: false })
-})
-
 test('性能样本过滤异常值、未知字段和重复服务端计时，每个维度独立只留最近 50 次', () => {
   const timer = beginCommentPerformance('bootstrap')
 
@@ -336,4 +301,26 @@ test('性能样本过滤异常值、未知字段和重复服务端计时，每�
   )
 
   expect(stats.find((s) => s.stage === 'normalize')).toBeUndefined()
+})
+
+test('生产环境校验响应协议并提交数据，跳过字节重编码与性能采样', async () => {
+  vi.stubEnv('DEV', false)
+
+  const { fetch } = network()
+  const client = new ResumeCommentClient(owner)
+  const marker = beginCommentPerformance('bootstrap')
+
+  fetch.mockResolvedValueOnce(response(raw))
+
+  fetch.mockResolvedValueOnce(
+    Response.json({ ok: true, data: raw, eventSeq: 1 }),
+  )
+
+  const { data, telemetry } = await client.bootstrapScope()
+
+  expect(telemetry).toMatchObject({ responseBytes: null, clientDurations: {} })
+  expect(marker.measureSync('store_commit', () => data.scope.id)).toBe('scope')
+  expect(marker.end({ telemetry })).toBeNull()
+  expect(getCommentPerformanceSnapshot()).toEqual([])
+  await expect(client.bootstrapScope()).rejects.toThrow('评论服务协议不兼容')
 })

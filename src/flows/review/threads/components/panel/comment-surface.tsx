@@ -1,6 +1,6 @@
 import type { RefObject } from 'react'
 import type { PendingCommentCreationSnapshot } from '@/modules/review/ui/store/types.ts'
-import type { CommentUiPermissions } from '../types.ts'
+import { resolveCommentPermissions } from '@/modules/review/domain/permissions'
 import { AnimatePresence } from 'motion/react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
@@ -23,7 +23,7 @@ export function CommentSurface({
   rootRef,
   enabled = true,
   sourceLabel = '当前简历',
-  permissions,
+  currentUserId = null,
   layoutRevision,
   open: controlledOpen,
   onOpenChange,
@@ -31,7 +31,7 @@ export function CommentSurface({
   rootRef: RefObject<HTMLElement | null>
   enabled?: boolean
   sourceLabel?: string
-  permissions?: CommentUiPermissions
+  currentUserId?: string | null
   layoutRevision?: string | number
   open?: boolean
   onOpenChange?: (open: boolean) => void
@@ -85,13 +85,11 @@ export function CommentSurface({
   const access = client.getAccessContext()
   const actions = useCommentActions()
 
-  const resolvedPermissions = permissions ?? {
-    canCreate:
-      access.kind === 'owner' ||
-      (access.kind === 'share' && access.commentsEnabled),
-    canModerateAll: access.kind === 'owner',
-    currentAnonymousId: access.kind === 'share' ? access.anonymous?.id : null,
-  }
+  const resolvedPermissions = resolveCommentPermissions(
+    access,
+    currentUserId,
+    accessState === 'active',
+  )
 
   const { clearSelection } = useCommentSelection({
     rootRef,
@@ -322,9 +320,7 @@ export function CommentSurface({
         {selection && !open && !picker ? (
           <SelectionAction
             selection={selection}
-            disabled={
-              !resolvedPermissions.canCreate || accessState !== 'active'
-            }
+            disabled={!resolvedPermissions.canCreate}
             mode={relinkThreadId ? 'relink' : 'comment'}
             pending={relinking}
             onComment={() => handleSelectionComment().catch(() => undefined)}

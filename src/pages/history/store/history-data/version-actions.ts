@@ -72,18 +72,35 @@ export function createVersionActions(
           return null
         }
 
-        const created = normalizeHistoryVersion(
-          await createResumeHistoryVersion({
+        const { replayed, ...saved } = await createResumeHistoryVersion(
+          {
             resume_id: resumeId,
             ...toVersionMutationPayload(draft),
             source_type: 'manual',
             snapshot: currentResume.snapshot,
             content_hash: nextHash,
             base_updated_at: currentResume.updatedAt,
-          }),
+          },
+          (owner) => {
+            if (
+              owner !== runtime.accountId ||
+              !isCurrent(runtime, get, generation, resumeId)
+            )
+              throw new Error('账号或简历已切换，请回到原账号核对版本')
+          },
         )
 
         if (!isCurrent(runtime, get, generation, resumeId)) return null
+
+        const created = normalizeHistoryVersion(saved)
+
+        if (replayed) {
+          toast.info('此前已保存该版本，正在刷新历史记录')
+          set({ saveDialogOpen: false })
+          await get().reload()
+
+          return null
+        }
 
         addCreatedVersion(created)
 
@@ -158,45 +175,46 @@ export function createVersionActions(
         runtime.accountId === ownerId &&
         isCurrent(runtime, get, generation, selection.resumeId)
 
-      if (
-        !ownerId ||
-        !resumeId ||
-        !currentResume ||
-        !targetVersion ||
-        !current() ||
-        currentResume.updatedAt !== revision ||
-        targetVersion.updated_at !== selection.targetRevision ||
-        get().currentResumeLoading ||
-        get().currentResumeError
-      ) {
-        toast.error('当前简历或版本已变化，请关闭弹窗后重新核对')
+      if (!ownerId || !resumeId || !current()) return null
 
-        return null
+      const intent = {
+        ownerId,
+        operationId,
+        resumeId,
+        currentUpdatedAt: revision,
+        targetVersion: {
+          id: versionId,
+          version_no: selection.targetNo,
+          updated_at: selection.targetRevision,
+        },
       }
 
       set({ restoring: true })
 
       try {
-        const receipt = await restoreResumeHistoryVersion(
-          {
-            ownerId,
-            operationId,
-            resumeId,
-            targetVersion,
-            currentUpdatedAt: revision,
-            ...(strategy === 'with_backup'
+        // 旧弹窗仍能核实原操作，但不能凭新的简历或新修订再次发起恢复。
+        const request =
+          !currentResume ||
+          !targetVersion ||
+          currentResume.updatedAt !== revision ||
+          targetVersion.updated_at !== selection.targetRevision ||
+          targetVersion.version_no !== selection.targetNo ||
+          get().currentResumeLoading ||
+          get().currentResumeError
+            ? { ...intent, strategy, verificationOnly: true as const }
+            : strategy === 'with_backup'
               ? {
+                  ...intent,
                   strategy,
                   currentSnapshot: currentResume.snapshot,
                   currentContentHash: currentResume.contentHash,
                 }
-              : { strategy }),
-          },
-          () => {
-            if (!current())
-              throw new Error('账号或简历已切换，请重新核对恢复记录')
-          },
-        )
+              : { ...intent, strategy }
+
+        const receipt = await restoreResumeHistoryVersion(request, () => {
+          if (!current())
+            throw new Error('账号或简历已切换，请重新核对恢复记录')
+        })
 
         if (!current()) return null
 

@@ -1,12 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
-import {
-  existsSync,
-  readdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-} from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { posix } from 'node:path'
 import { expect, test } from 'vitest'
 import {
@@ -27,6 +21,7 @@ import {
   resumeRelations,
   unapprovedExports,
   compareAccess,
+  readCapabilities,
   controlled,
   exposesStorageDetails,
 } from '../../../scripts/architecture/public-access'
@@ -247,34 +242,7 @@ test('规则和数据契约的时钟、标识与宿主环境由外部提供，�
 })
 
 test('跨域和宿主使用的公开能力按导出名、来源、执行环境与加载方式复核', () => {
-  const directory = 'scripts/architecture/capabilities/'
-
-  const allowed = readdirSync(directory, { recursive: true, encoding: 'utf8' })
-    .filter((name) => name.endsWith('.tsv'))
-    .flatMap((name) => {
-      const entries = readFileSync(directory + name, 'utf8')
-        .trim()
-        .split('\n')
-        .slice(1)
-
-      for (const line of entries) {
-        const [provider] = line.split('\t')
-        const [, area, owner, layer] = provider.split('/')
-
-        const kind =
-          area === 'composition'
-            ? 'consumers/'
-            : layer === 'adapters'
-              ? 'bindings/'
-              : ''
-
-        expect(name).toBe(kind + owner + '.tsv')
-      }
-
-      return entries
-    })
-
-  expect(allowed.length).toBe(new Set(allowed).size)
+  const allowed = readCapabilities().keys()
 
   expect(
     access

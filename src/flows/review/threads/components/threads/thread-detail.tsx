@@ -1,16 +1,18 @@
 import { Spinner } from '@/components/ui/spinner'
 import type { ReactNode } from 'react'
-import type { ResumeCommentThread } from '@/modules/review/contracts/threads'
-import type { CommentUiPermissions } from '../types.ts'
+import type {
+  CommentPermissions,
+  ResumeCommentThread,
+} from '@/modules/review/contracts/threads'
 import { ArrowLeft, Link2, RotateCcw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { useResumeCommentClient, useResumeCommentStore } from '../../context'
+import { useResumeCommentStore } from '../../context'
 import { useCommentActions } from '../../hooks/use-comment-actions.ts'
 import { CommentComposer } from '../composer/comment-composer.tsx'
 import { CommentTree } from './comment-tree'
-import { isCurrentCommentAuthor } from '../types.ts'
+import { canResolveThread } from '@/modules/review/domain/permissions'
 
 const COMMENT_SECTION_LABELS: Record<string, string> = {
   basics: '基本信息',
@@ -76,7 +78,7 @@ export function ThreadDetail({
   footer,
 }: {
   thread: ResumeCommentThread
-  permissions: CommentUiPermissions
+  permissions: CommentPermissions
   onBack: () => void
   onBeginRelink: (threadId: string) => void
   keyboardAwareReply?: boolean
@@ -93,11 +95,9 @@ export function ThreadDetail({
     displayName: string
   } | null>(null)
 
-  const client = useResumeCommentClient()
   const relinkThreadId = useResumeCommentStore((state) => state.relinkThreadId)
   const relinkError = useResumeCommentStore((state) => state.relinkError)
   const cancelRelink = useResumeCommentStore((state) => state.cancelRelink)
-  const accessState = useResumeCommentStore((state) => state.accessState)
   const deleteKey = `thread:${thread.id}:delete`
 
   const deleting = useResumeCommentStore(
@@ -114,22 +114,7 @@ export function ThreadDetail({
     ),
   )
 
-  const root = thread.comments.find((comment) => comment.parentId === null)
-  const access = client.getAccessContext()
-
-  const effectivePermissions = {
-    ...permissions,
-    currentAnonymousId:
-      permissions.currentAnonymousId ??
-      (access.kind === 'share' ? access.anonymous?.id : null),
-  }
-
-  const canResolve =
-    !thread.localOnly &&
-    (permissions.canModerateAll ||
-      Boolean(
-        root && isCurrentCommentAuthor(root.author, effectivePermissions),
-      ))
+  const canResolve = canResolveThread(thread, permissions)
 
   const resolving = actions.pendingAction === `thread:${thread.id}:resolve`
   const reopening = actions.pendingAction === `thread:${thread.id}:reopen`
@@ -252,7 +237,7 @@ export function ThreadDetail({
         <CommentTree
           comments={thread.comments}
           thread={thread}
-          permissions={effectivePermissions}
+          permissions={permissions}
           onReply={setReplyTarget}
         />
       </div>
@@ -261,10 +246,7 @@ export function ThreadDetail({
           {actions.errorMessage ?? deleteError}
         </p>
       ) : null}
-      {permissions.canCreate &&
-      accessState === 'active' &&
-      !thread.resolvedAt &&
-      !thread.localOnly ? (
+      {permissions.canCreate && !thread.resolvedAt && !thread.localOnly ? (
         <div
           className={cn(
             'shrink-0 border-t bg-popover p-3',

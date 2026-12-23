@@ -5,50 +5,13 @@ import {
   resolveRequest,
   result,
 } from '@/lib/transport/supabase/__SPEC__/query-client'
-import { readLatestVersions } from '@/composition/resume/catalog/activity'
 import { listRelationOptions } from '../relations'
 import { listHistoryResumeOptions } from '../history'
-import { getShareVersionOption, listRecentResumeOptions } from '../share'
-import { listResumeHistoryShareOptions } from '../versions'
-
-it('工作台版本动态一次联表，同时核对两侧的归属，按时间和编号只取最近五项', async () => {
-  const row = {
-    resume_id: 'a',
-    version_no: 1,
-    resume: { display_name: '名称' },
-  }
-
-  result([row])
-
-  expect(await readLatestVersions('me')).toEqual({ data: [row], error: null })
-  expect(db.from).toHaveBeenCalledExactlyOnceWith('resume_config_versions')
-
-  expect(db.select).toHaveBeenCalledExactlyOnceWith(
-    'resume_id,version_no,created_at,source_type,resume:resume_config!resume_config_versions_resume_id_fkey!inner(display_name)',
-  )
-
-  expect(db.eq.mock.calls).toEqual([
-    ['user_id', 'me'],
-    ['resume.user_id', 'me'],
-  ])
-
-  expect(db.order.mock.calls).toEqual([
-    ['created_at', { ascending: false }],
-    ['id', { ascending: false }],
-  ])
-
-  expect(db.limit).toHaveBeenCalledExactlyOnceWith(5)
-  expect(db.auth.getSession).not.toHaveBeenCalled()
-
-  reject('无权访问')
-
-  expect(await readLatestVersions('other')).toMatchObject({
-    data: null,
-    error: { message: '无权访问' },
-  })
-
-  expect(db.eq).toHaveBeenLastCalledWith('resume.user_id', 'other')
-})
+import {
+  getShareVersionOption,
+  listRecentResumeOptions,
+  listShareVersionOptions,
+} from '../share'
 
 it('档案关联候选只取名称和精确计数，可取消，越界时保留重置页码的错误码', async () => {
   const data = [{ resume_id: 'a', display_name: '名称' }]
@@ -143,7 +106,13 @@ it('最近候选保留多取一条判断下页的约定，版本候选按用户�
   result(null)
   expect(await getShareVersionOption('me', 'r', 2)).toBeNull()
   result([{ id: 2 }])
-  expect(await listResumeHistoryShareOptions('r')).toEqual([{ id: 2 }])
+  expect(await listShareVersionOptions('r', '研发', 20)).toEqual([{ id: 2 }])
+
+  expect(db.rpc).toHaveBeenCalledWith('get_share_version_options', {
+    p_resume_id: 'r',
+    p_keyword: '研发',
+    p_offset: 20,
+  })
 
   expect(db.eq.mock.calls).toEqual([
     ['user_id', 'me'],
@@ -151,16 +120,10 @@ it('最近候选保留多取一条判断下页的约定，版本候选按用户�
     ['resume_id', 'r'],
     ['id', 2],
     ['status', 'frozen'],
-    ['resume_id', 'r'],
-    ['user_id', 'owner'],
-    ['status', 'frozen'],
   ])
 
   expect(db.select.mock.calls).toEqual([
     ['resume_id,display_name'],
     ['id,version_no,version_name,milestone_name,created_at'],
-    ['id,version_no,version_name,milestone_name,created_at'],
   ])
-
-  expect(db.auth.getSession).toHaveBeenCalledTimes(1)
 })

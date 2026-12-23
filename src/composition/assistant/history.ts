@@ -25,7 +25,4 @@ export { listMessages }
 
 export { getHistoricalMessage } from '@/modules/assistant/adapters/supabase/messages'
 
-export {
-  isConversationSearchUnavailable,
-  searchConversations,
-} from '@/modules/assistant/adapters/supabase/conversations'
+export { searchConversations } from '@/modules/assistant/adapters/supabase/conversations'

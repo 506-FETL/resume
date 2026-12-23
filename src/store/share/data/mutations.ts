@@ -1,5 +1,6 @@
 import {
   IncompleteShareCreation,
+  SharePasswordRequired,
   ShareChangeUnconfirmed,
   ShareSettingsConflict,
 } from '@/modules/share/contracts/publication'
@@ -138,7 +139,9 @@ export const createShareMutations =
 
         if (
           error instanceof ShareChangeUnconfirmed ||
-          error instanceof ShareSettingsConflict
+          error instanceof ShareSettingsConflict ||
+          (command.kind === 'set-active' &&
+            error instanceof SharePasswordRequired)
         ) {
           get().invalidateManagement()
 

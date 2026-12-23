@@ -5,7 +5,7 @@ src/modules/assistant/adapters/skills/loader.ts	static	browser	src/composition/a
 src/modules/assistant/adapters/supabase/context.ts	static	browser	src/composition/assistant/conversations.ts	export readContextCheckpoint,export saveContextCheckpoint
 src/modules/assistant/adapters/supabase/conversations.ts	static	browser	src/composition/assistant/conversations.ts	export createConversation,export updateConversation
 src/modules/assistant/adapters/supabase/conversations.ts	static	browser	src/composition/assistant/delete-conversation.ts	inspectRemoval
-src/modules/assistant/adapters/supabase/conversations.ts	static	browser	src/composition/assistant/history.ts	export isConversationSearchUnavailable,export searchConversations
+src/modules/assistant/adapters/supabase/conversations.ts	static	browser	src/composition/assistant/history.ts	export searchConversations
 src/modules/assistant/adapters/supabase/conversations.ts	static	browser	src/composition/assistant/history.ts	getConversation,listConversations
 src/modules/assistant/adapters/supabase/messages.ts	static	browser	src/composition/assistant/conversations.ts	export insertMessage,export updateMessage
 src/modules/assistant/adapters/supabase/messages.ts	static	browser	src/composition/assistant/history.ts	export getHistoricalMessage

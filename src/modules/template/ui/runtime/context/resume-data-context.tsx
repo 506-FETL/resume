@@ -21,7 +21,9 @@ export function buildTemplateResumeData(
   const formData = normalizeResumeFormData(snapshot)
 
   return {
-    ...snapshot,
+    type: snapshot.type,
+    order: snapshot.order,
+    visibility: snapshot.visibility,
     ...formData,
     templateBinding: snapshot.templateBinding,
     // visibility 存的是“是否隐藏”，runtime 读取时需要转换成“是否显示”

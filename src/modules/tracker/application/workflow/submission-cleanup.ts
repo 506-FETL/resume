@@ -33,25 +33,27 @@ export function createSubmissionCleanup(ports: CleanupPorts) {
 
     const drain = async (): Promise<SubmissionCleanupOutcome> => {
       try {
-        let outcome: SubmissionCleanupOutcome
+        if (!current()) return 'unknown'
 
-        // 仅新登记的删除可触发下一批。剩余任务和未知结果等下次进入核实。
-        do {
-          if (!current()) return 'unknown'
+        const guard = ports.createTrackerAccountGuard(scope)
+        const cleanup = () => ports.cleanupDeletedSubmissionFiles(owner, guard)
 
-          run.newDeletion = false
+        // 同一轮在途请求只为后来提交的删除补查一次。续批由 Edge 决定。
+        run.newDeletion = false
 
-          try {
-            outcome = await ports.cleanupDeletedSubmissionFiles(
-              owner,
-              ports.createTrackerAccountGuard(scope),
-            )
-          } catch {
-            outcome = 'unknown'
-          }
-        } while (run.newDeletion)
+        let outcome = await cleanup()
 
-        return current() ? outcome : 'unknown'
+        if (!current()) return 'unknown'
+        if (outcome !== 'cleared' || !run.newDeletion) return outcome
+
+        run.newDeletion = false
+        outcome = await cleanup()
+
+        if (!current()) return 'unknown'
+
+        return outcome === 'cleared' && run.newDeletion ? 'pending' : outcome
+      } catch {
+        return 'unknown'
       } finally {
         running.delete(scope)
       }
@@ -70,12 +72,16 @@ export function createSubmissionCleanup(ports: CleanupPorts) {
   return {
     afterDeletion: (scope: TrackerAccountScope) => request(scope, 'deletion'),
     onVisit(scope: TrackerAccountScope, pending: boolean | undefined) {
-      if (checkedVisit === scope || !ports.isTrackerAccountScopeCurrent(scope))
+      if (
+        pending !== true ||
+        checkedVisit === scope ||
+        !ports.isTrackerAccountScopeCurrent(scope)
+      )
         return
 
       checkedVisit = scope
 
-      if (pending === true) return request(scope, 'visit')
+      return request(scope, 'visit')
     },
     endVisit() {
       // 退出页面不取消已登记的清理，同代次再次进入仍可合并在途请求。

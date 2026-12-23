@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
-import { libraryMenu } from '../../../store/cards'
+import { libraryMenu } from './menu'
 import type CardMenu from './card-menu'
 
 type Actions = Omit<ComponentProps<typeof CardMenu>, 'defaultOpen'>

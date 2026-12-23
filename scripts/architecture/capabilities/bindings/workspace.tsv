@@ -1,4 +1,4 @@
 provider	loading	runtime	consumer	symbols
 src/modules/workspace/adapters/changes.ts	static	browser	src/composition/workspace/changes.ts	export notifyWorkspaceChanges,export sections,export subscribeWorkspaceChanges
 src/modules/workspace/adapters/dashboard-cards.ts	static	browser	src/composition/workspace/recent.ts	getDashboardCloudResumes
-src/modules/workspace/adapters/insights.ts	static	browser	src/composition/workspace/insights.ts	readAtsSummary,readAtsTrend,readVersionActivity,readWeeklyEdits,workspaceInsights,workspaceJobs
+src/modules/workspace/adapters/insights.ts	static	browser	src/composition/workspace/insights.ts	workspaceInsights

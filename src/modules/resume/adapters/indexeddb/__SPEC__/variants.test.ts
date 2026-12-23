@@ -8,7 +8,7 @@ import {
   deleteOfflineDraftVariant,
   markOfflineVariantFailed,
 } from '../variants'
-import { getOfflineResumeById } from '../queries'
+import { getOfflineResumeById } from '@/composition/library/local-documents'
 import { updateOfflineResume } from '../mutations'
 import {
   reserveDerivedPreparationId,
@@ -178,9 +178,9 @@ it.each(['failed', 'ready'] as const)(
         ? (await applyOfflineVariantChanges(draft, plan, vi.fn())).revision
         : await markOfflineVariantFailed(draft, '已取消')
 
-    await updateOfflineResume(draftId, {
+    await updateOfflineResume(draftId, () => ({
       self_evaluation: { content: '手工改写' },
-    })
+    }))
 
     await expect(
       deleteOfflineDraftVariant({ ...draft, revision, status }),

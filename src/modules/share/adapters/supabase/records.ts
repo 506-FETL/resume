@@ -1,5 +1,4 @@
-import { confirmActivation } from './pending-activation'
-import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
+import { clearLegacyPasswordIntent } from './pending-activation'
 import supabase from '@/lib/transport/supabase/client'
 import { publishedVersionReference } from '@/lib/transport/supabase/resume-relations'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
@@ -7,9 +6,6 @@ import { readShareVersionSource } from '../../domain/version-source'
 import type {
   ResumeShareRecord,
   ResumeShareReleaseSummary,
-  ReadPublishedTemplate,
-  ResumeShareReviewPayload,
-  ResumeShareReviewRelease,
 } from '../../contracts/share.types'
 
 export const SHARE_SELECT = `
@@ -142,7 +138,8 @@ export async function getResumeShareRecord(
 
   const record = toRecord(data)
 
-  if (record.id === shareId && record.has_password) confirmActivation(shareId)
+  if (record.id === shareId && record.has_password)
+    clearLegacyPasswordIntent(shareId)
 
   return record
 }
@@ -166,73 +163,4 @@ export async function listResumeShares(
   if (error) throw error
 
   return (data ?? []).map(toRecord)
-}
-
-export async function listResumeShareReviewReleases(
-  resumeId: string,
-): Promise<ResumeShareReviewRelease[]> {
-  const user = await readSessionOwner()
-
-  if (!user) throw new Error('用户未登录')
-
-  const { data, error } = await supabase
-    .from('resume_share_releases')
-    .select(
-      `
-      id,
-      share_id,
-      release_no,
-      display_name,
-      created_at,
-      share:resume_shares!inner(
-        id,
-        resume_id,
-        user_id,
-        label,
-        archived_at,
-        current_release_id
-      )
-    `,
-    )
-    .eq('share.resume_id', resumeId)
-    .eq('share.user_id', user.id)
-    .order('created_at', { ascending: false })
-
-  if (error) throw error
-
-  return (data ?? []).map((row: Record<string, any>) => {
-    const share = (
-      Array.isArray(row.share) ? row.share[0] : row.share
-    ) as Record<string, any>
-
-    return {
-      id: row.id,
-      shareId: row.share_id,
-      releaseNo: row.release_no,
-      shareLabel: share?.label ?? null,
-      displayName: row.display_name ?? null,
-      archivedAt: share?.archived_at ?? null,
-      isCurrent: share?.current_release_id === row.id,
-      createdAt: row.created_at,
-    }
-  })
-}
-
-export async function getResumeShareReleaseForReview(
-  releaseId: string,
-  readTemplate: ReadPublishedTemplate,
-): Promise<ResumeShareReviewPayload> {
-  const { data, error } = await supabase
-    .from('resume_share_releases')
-    .select('snapshot,template_manifest,display_name')
-    .eq('id', releaseId)
-    .single()
-
-  if (error) throw error
-
-  return {
-    snapshot: data.snapshot as PersistedResumeSnapshot,
-    templateDefinition: await readTemplate(data.template_manifest),
-    displayName: data.display_name ?? null,
-  }
 }

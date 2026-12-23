@@ -11,11 +11,13 @@ import { COMMENT_MOTION } from '@/modules/review/ui/anchors/const.ts'
 import { commentEditConflict } from '@/modules/review/domain/comment-edit'
 import { useResumeCommentStore } from '@/flows/review/threads/context'
 import type { useCommentActions } from '@/flows/review/threads/hooks/use-comment-actions.ts'
-import type { ResumeCommentThread } from '@/modules/review/contracts/threads.ts'
+import type {
+  CommentPermissions,
+  ResumeCommentThread,
+} from '@/modules/review/contracts/threads.ts'
 import { CommentBody } from '../../comment-body.tsx'
 import { CommentComposer } from '@/flows/review/threads/components/composer/comment-composer.tsx'
-import type { CommentUiPermissions } from '@/flows/review/threads/components/types.ts'
-import { isCurrentCommentAuthor } from '@/flows/review/threads/components/types.ts'
+import { canManageComment } from '@/modules/review/domain/permissions'
 import type { CommentReplyTarget, CommentTreeNode } from '../tree-model'
 import { countDescendants, formatTime } from '../tree-model'
 
@@ -32,7 +34,7 @@ export function CommentNode({
   node: CommentTreeNode
   depth: number
   thread: ResumeCommentThread
-  permissions: CommentUiPermissions
+  permissions: CommentPermissions
   actions: ReturnType<typeof useCommentActions>
   onReply: (target: CommentReplyTarget) => void
   onOpenReplies: (commentId: string) => void
@@ -59,7 +61,6 @@ export function CommentNode({
 
   const beginEdit = useResumeCommentStore((state) => state.beginCommentEdit)
   const clearDraft = useResumeCommentStore((state) => state.clearDraft)
-  const accessState = useResumeCommentStore((state) => state.accessState)
 
   const editing =
     target?.threadId === thread.id && target.scopeId === thread.scopeId
@@ -71,10 +72,9 @@ export function CommentNode({
   )
 
   const canManage =
-    accessState === 'active' &&
     !delivery &&
     !comment.deletedAt &&
-    isCurrentCommentAuthor(comment.author, permissions)
+    canManageComment(comment.author, permissions)
 
   const editKey = `comment:${comment.id}:edit`
   const deleteKey = `comment:${comment.id}:delete`
@@ -263,6 +263,7 @@ export function CommentNode({
                           size='xs'
                           variant='ghost'
                           className='text-destructive hover:text-destructive'
+                          disabled={!permissions.canCreate}
                           onClick={() => {
                             feedbackRef.current?.focus({ preventScroll: true })
                             actions.retryPendingCreation(delivery.requestId)
@@ -286,20 +287,22 @@ export function CommentNode({
                   </div>
                 ) : (
                   <div className='flex min-h-7 items-center gap-1 opacity-100 transition-opacity motion-reduce:transition-none md:opacity-0 md:group-hover/comment:opacity-100 md:group-focus-within/comment:opacity-100'>
-                    <Button
-                      size='xs'
-                      variant='ghost'
-                      aria-label={`回复 ${comment.author.displayName}`}
-                      onClick={() =>
-                        onReply({
-                          commentId: comment.id,
-                          displayName: comment.author.displayName,
-                        })
-                      }
-                    >
-                      <MessageCircle />
-                      回复
-                    </Button>
+                    {permissions.canCreate && !thread.resolvedAt ? (
+                      <Button
+                        size='xs'
+                        variant='ghost'
+                        aria-label={`回复 ${comment.author.displayName}`}
+                        onClick={() =>
+                          onReply({
+                            commentId: comment.id,
+                            displayName: comment.author.displayName,
+                          })
+                        }
+                      >
+                        <MessageCircle />
+                        回复
+                      </Button>
+                    ) : null}
                     {canManage && !confirmingDelete ? (
                       <>
                         <Button

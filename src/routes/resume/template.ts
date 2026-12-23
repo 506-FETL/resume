@@ -66,7 +66,10 @@ export function releaseLinkedTemplate() {
   deferredCatalog = undefined
 }
 
-export function selectTemplateGallery(selected: boolean) {
+export function selectTemplateGallery(
+  selected: boolean,
+  preload?: () => Promise<unknown>,
+) {
   if (!selected) {
     visit = undefined
     linked = undefined
@@ -86,7 +89,7 @@ export function selectTemplateGallery(selected: boolean) {
 
   if (ids.length === 1 && ids[0]) readLinkedTemplate(ids[0])
 
-  import('@/pages/template/index').catch(() => {})
+  preload?.().catch(() => {})
 
   Promise.all([
     import('@/store/resume-template/gallery-catalog'),

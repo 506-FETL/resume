@@ -27,6 +27,7 @@ test('关闭后重开同一档案保留待确认操作，切换目标不沿用�
       initialTab='paste'
       onOpenChange={change}
       sourceId={sourceId}
+      sourceRevision='初始修订'
     />
   )
 
@@ -58,7 +59,9 @@ test('关闭后重开同一档案保留待确认操作，切换目标不沿用�
   expect(persist.mock.calls[1][0]).toMatchObject({
     sourceId: 'archive',
     operationId: persist.mock.calls[0][0].operationId,
-    firstAttempt: false,
+    mode: 'verify',
+    target: 'replace',
+    expectedRevision: '初始修订',
   })
 
   rerender(dialog(true, 'other'))

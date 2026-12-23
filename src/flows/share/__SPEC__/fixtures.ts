@@ -20,6 +20,7 @@ export const version = {
 
 export const share: ResumeShareRecord = {
   id: 'link',
+  settings_revision: 1,
   resume_id: 'resume',
   user_id: 'owner',
   display_name: '开发简历',

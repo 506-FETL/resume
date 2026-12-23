@@ -95,6 +95,14 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 
+export async function connectGuest() {
+  const prepared = await get().prepareGuestSession(invite)
+
+  get().markGuestSessionHydrating(prepared)
+  doc.canPersist.mockReturnValue(false)
+  await get().connectPreparedGuestSession(prepared)
+}
+
 export {
   invoke,
   form,

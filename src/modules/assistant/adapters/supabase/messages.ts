@@ -134,6 +134,12 @@ function mapMessagePage(
   return { messages, hasMore }
 }
 
+class UnavailableRewriteSource extends Error {
+  constructor() {
+    super('原提问引用的资料版本已不可用，请重新选择。原对话已保留。')
+  }
+}
+
 type NewMessage = {
   id: string
   parts: AiMessagePart[]
@@ -168,6 +174,7 @@ export async function insertMessage(
       })
       .single()
 
+    if (error?.code === 'PS422') throw new UnavailableRewriteSource()
     if (error?.code === 'PS409') throw new MessageBranchConflict()
     if (error) throw error
 
@@ -193,6 +200,7 @@ export async function insertMessage(
     if (
       checkOnly ||
       error instanceof MessageBranchConflict ||
+      error instanceof UnavailableRewriteSource ||
       !acceptsOwner(user.id)
     )
       throw error

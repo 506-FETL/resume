@@ -18,7 +18,7 @@ import { RESUME_FORM_DEFAULTS } from '@/modules/resume/contracts/schema/normaliz
 import useResumeConfigStore, { registerResumeConfigPersistence } from './config'
 import { readFormData } from '@/modules/resume/domain/fields'
 import { applyPatch } from './helpers'
-import { sanitizeDeep } from '@/modules/resume/domain/sanitize'
+import { sanitizeDeep } from '@/modules/resume/contracts/schema/normalize'
 import {
   applyResumeChange,
   ensureSection,

@@ -4,26 +4,16 @@ import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
 import { captureResumeAccount, openDocument } from '../../document-actions'
 import { requestConfirm } from '@/flows/assistant/confirmation'
 import { registerTool } from '@/modules/assistant/application/agent/tool-registry'
-import {
-  RESUME_TYPES,
-  captureResumeBinding,
-  normalizeResumeType,
-  pickSectionColumns,
-} from './resume-context'
+import { captureResumeBinding, pickSectionColumns } from './resume-context'
 
 registerTool({
   name: 'create_resume',
-  description: `新建一份完整简历。display_name 必填（简历名称）；type 可选（default/modern/simple）；sections 可选，为各模块初始内容对象，键可含：${FORM_DATA_KEYS.join(', ')}。留空则创建空白简历。创建后会自动在编辑器打开。此操作需用户确认。`,
+  description: `新建一份完整简历。display_name 必填（简历名称），采用默认模板。sections 可选，为各模块初始内容对象，键可含：${FORM_DATA_KEYS.join(', ')}。留空则创建空白简历。创建后会自动在编辑器打开。此操作需用户确认。`,
   parameters: {
     type: 'object',
     properties: {
       display_name: { type: 'string', description: '简历名称' },
       description: { type: 'string', description: '简历描述（可选）' },
-      type: {
-        type: 'string',
-        enum: RESUME_TYPES,
-        description: '兼容类型值（可选，默认 default；均使用默认模板呈现）',
-      },
       sections: {
         type: 'object',
         description: `各模块初始内容（可选）。键可含：${FORM_DATA_KEYS.join(', ')}`,
@@ -43,13 +33,13 @@ registerTool({
     if (!displayName) return { error: '新建简历需要 display_name（简历名称）' }
     if (!ownerId) return { error: '请先登录后创建简历。' }
 
-    const type = normalizeResumeType(args.type)
+    const type = 'default'
     const sectionColumns = pickSectionColumns(args.sections)
     const filledKeys = Object.keys(sectionColumns)
 
     const summary = filledKeys.length
-      ? `「${displayName}」（${type}），预填模块：${filledKeys.join('、')}`
-      : `「${displayName}」（${type}），空白简历`
+      ? `「${displayName}」，预填模块：${filledKeys.join('、')}`
+      : `「${displayName}」，空白简历`
 
     return requestConfirm(
       {

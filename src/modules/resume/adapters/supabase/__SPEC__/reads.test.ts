@@ -5,7 +5,7 @@ import {
   result,
   reject,
 } from '../../../../../lib/transport/supabase/__SPEC__/query-client'
-import { getResumeOptions, getResumeSummaries } from '../catalog/summaries'
+import { getResumeSummaries } from '../catalog/summaries'
 import * as library from '../catalog/library'
 import { readLatestAtsSelection } from '@/composition/optimization/reports'
 import * as ats from '../../../../optimization/adapters/ats'
@@ -14,17 +14,10 @@ import { collectPages } from '../../../../../lib/transport/supabase/pagination'
 const id = crypto.randomUUID()
 const item = { resume_id: id, display_name: '原始', type: 'default' }
 
-it('简历选项按页取最少字段，摘要限制数量且不做模板修复', async () => {
-  result(Array(500).fill(item))
+it('摘要按页读取，指定数量时限制结果且不改写模板', async () => {
+  result(Array(200).fill(item))
   result([item])
-  expect(await getResumeOptions()).toHaveLength(501)
-
-  expect(db.range.mock.calls).toEqual([
-    [0, 499],
-    [500, 999],
-  ])
-
-  expect(db.select).toHaveBeenCalledWith('id,resume_id,display_name,type')
+  expect(await getResumeSummaries()).toHaveLength(201)
   result([{ ...item, template_binding: { bad: true } }])
   expect(await getResumeSummaries(3)).toMatchObject([{ templateBinding: null }])
   expect(db.range).toHaveBeenLastCalledWith(0, 2)
@@ -106,18 +99,14 @@ it('已知简历按目标取报告，最近一份报告与简历可分别缺失'
   expect(await ats.getAtsReport(2)).toEqual({ id: 2 })
 })
 
-it('评分摘要和最新问题按报告编号合并，零分不误作缺失', async () => {
-  result([
-    { id: 2, overall_score: 0 },
-    { id: 1, overall_score: null },
-  ])
+it('零分和空报告得分不混淆', async () => {
+  for (const overall_score of [0, null]) {
+    result({ id: 2, summary: { overall_score } })
 
-  result([{ id: 2, findings: { reading: [] } }])
-
-  expect(await ats.listAtsSummaries()).toEqual([
-    { id: 2, summary: { overall_score: 0 }, findings: { reading: [] } },
-    { id: 1, summary: null, findings: null },
-  ])
+    expect((await ats.getAtsReport(2)).summary?.overall_score).toBe(
+      overall_score,
+    )
+  }
 })
 
 it('评估结果丢弃非可写字段，只有写成功后刷新统计', async () => {
@@ -141,9 +130,26 @@ it('评估结果丢弃非可写字段，只有写成功后刷新统计', async (
     todo_items: [],
   })
 
-  result({ id: 2 })
-  await ats.updateAtsConfig(2, { todo_items: ['检查'] })
+  const report = { id: 2, user_id: 'owner', resume_id: id }
+
+  result({ id: 'name', isDone: true })
+
+  await expect(
+    ats.setChecklistProgress(report, 'name', true),
+  ).resolves.toMatchObject({ id: 'name', isDone: true })
+
+  expect(db.rpc).toHaveBeenLastCalledWith('set_ats_checklist_progress', {
+    p_report: 2,
+    p_resume: id,
+    p_item: 'name',
+    p_done: true,
+  })
+
   result(null)
-  await ats.updateFixChecklist([], 2)
+
+  await expect(ats.setChecklistProgress(report, 'name', false)).rejects.toThrow(
+    '未确认',
+  )
+
   expect(notify.mock.calls).toEqual([['owner', 'ats', 'trend']])
 })

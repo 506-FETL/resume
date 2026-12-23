@@ -1,6 +1,7 @@
 import { FORM_DATA_KEYS } from '../fields'
 import type { ResumeSchema } from './form'
-import { ensureResumeEntryIds, ensureResumeSectionEntryIds } from './entry-id'
+import { ensureResumeSectionEntryIds } from './entry-id'
+import { readSectionValue } from './legacy-fields'
 import { DEFAULT_APPLICATION_INFO } from './form/identity/applicationInfo'
 import { DEFAULT_BASICS } from './form/identity/basic'
 import { DEFAULT_CAMPUS_EXPERIENCE } from './form/experience/campusExperience'
@@ -33,15 +34,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function cloneValue(value: unknown): unknown {
+export function sanitizeDeep<T>(value: T): T {
   if (Array.isArray(value)) {
-    return value.map((item) => cloneValue(item))
+    return value.map((item) => sanitizeDeep(item)) as T
   }
 
-  if (isRecord(value)) {
+  if (value && typeof value === 'object') {
     return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, cloneValue(item)]),
-    )
+      Object.entries(value as Record<string, unknown>)
+        .filter(([, item]) => item !== undefined)
+        .map(([key, item]) => [key, sanitizeDeep(item)]),
+    ) as T
   }
 
   return value
@@ -49,14 +52,20 @@ function cloneValue(value: unknown): unknown {
 
 function mergeWithDefaults(value: unknown, defaultValue: unknown): unknown {
   if (Array.isArray(defaultValue)) {
-    return Array.isArray(value)
-      ? value.map((item) => cloneValue(item))
-      : defaultValue.map((item) => cloneValue(item))
+    return sanitizeDeep(Array.isArray(value) ? value : defaultValue)
   }
 
   if (isRecord(defaultValue)) {
     const source = isRecord(value) ? value : {}
-    const result = cloneValue(source) as Record<string, unknown>
+
+    const result = Object.fromEntries(
+      Object.entries(source)
+        .filter(
+          ([key, item]) =>
+            item !== undefined && !Object.hasOwn(defaultValue, key),
+        )
+        .map(([key, item]) => [key, sanitizeDeep(item)]),
+    )
 
     for (const [key, itemDefault] of Object.entries(defaultValue)) {
       result[key] = mergeWithDefaults(source[key], itemDefault)
@@ -65,7 +74,7 @@ function mergeWithDefaults(value: unknown, defaultValue: unknown): unknown {
     return result
   }
 
-  return value == null ? defaultValue : value
+  return sanitizeDeep(value ?? defaultValue)
 }
 
 export function normalizeResumeSection<K extends keyof ResumeSchema>(
@@ -83,12 +92,10 @@ export function normalizeResumeSection<K extends keyof ResumeSchema>(
 export function normalizeResumeFormData(value: unknown): ResumeSchema {
   const source = isRecord(value) ? value : {}
 
-  const normalized = Object.fromEntries(
+  return Object.fromEntries(
     FORM_DATA_KEYS.map((key) => [
       key,
-      normalizeResumeSection(key, source[key]),
+      normalizeResumeSection(key, readSectionValue(source, key)),
     ]),
   ) as ResumeSchema
-
-  return ensureResumeEntryIds(normalized)
 }

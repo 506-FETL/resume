@@ -7,9 +7,8 @@ src/modules/share/application/manage-link.ts	static	browser	src/store/share/data
 src/modules/share/application/manage-link.ts	type	browser	src/store/share/ports.ts	type OwnerActions
 src/modules/share/contracts/management.ts	static	browser	src/flows/share/components/link-fields/index.tsx	SHARE_LABEL_LIMIT
 src/modules/share/contracts/management.ts	static	browser	src/flows/share/components/password-field/index.tsx	SHARE_PASSWORD_LIMIT
-src/modules/share/contracts/management.ts	static	browser	src/pages/share/components/pagination/index.tsx	SHARE_PAGE_SIZE
-src/modules/share/contracts/management.ts	static	browser	src/store/share/data/management.ts	SHARE_PAGE_SIZE
-src/modules/share/contracts/management.ts	static	browser	src/store/share/data/mutations.ts	SHARE_PAGE_SIZE
+src/modules/share/contracts/management.ts	static	browser	src/pages/share/	SHARE_PAGE_SIZE
+src/modules/share/contracts/management.ts	static	browser	src/store/share/	SHARE_PAGE_SIZE
 src/modules/share/contracts/management.ts	type	browser	src/flows/share/	type ShareManagementStatus
 src/modules/share/contracts/management.ts	type	browser	src/pages/share/	type ShareManagementStatus
 src/modules/share/contracts/management.ts	type	browser	src/store/share/	type SettingsPayload,type ShareGroup,type ShareManagementCounts,type ShareManagementStatus
@@ -26,7 +25,7 @@ src/modules/share/contracts/publication.ts	static	browser	src/flows/share/public
 src/modules/share/contracts/publication.ts	static	browser	src/pages/share/components/card-actions/index.tsx	toggleError
 src/modules/share/contracts/publication.ts	static	browser	src/pages/share/components/create-dialog/index.tsx	IncompleteShareCreation
 src/modules/share/contracts/publication.ts	static	browser	src/pages/share/components/mobile-list/action-drawer.tsx	toggleError
-src/modules/share/contracts/publication.ts	static	browser	src/store/share/data/mutations.ts	IncompleteShareCreation,ShareChangeUnconfirmed,ShareSettingsConflict
+src/modules/share/contracts/publication.ts	static	browser	src/store/share/data/mutations.ts	IncompleteShareCreation,ShareChangeUnconfirmed,SharePasswordRequired,ShareSettingsConflict
 src/modules/share/contracts/publication.ts	type	browser	src/flows/share/	type LinkCheckpoint
 src/modules/share/contracts/publication.ts	type	browser	src/store/share/	type PublicationScope
 src/modules/share/contracts/share.types.ts	type	browser	src/composition/share/view.ts	type ReadPublishedTemplate

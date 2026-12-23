@@ -308,7 +308,14 @@ it('编辑经历时阻止空白保存，恢复原文后可重新修改，写入�
   await waitFor(() => expect(button('编辑经历')).toBeEnabled())
   expect(api.sync).toHaveBeenCalledTimes(2)
 
-  expect(api.sync).toHaveBeenCalledWith('resume', [
+  expect(api.sync).toHaveBeenLastCalledWith(
+    expect.any(Function),
+    'resume',
+    expect.objectContaining({ keys: ['work_experience'] }),
+    undefined,
+  )
+
+  expect(api.sync.mock.calls[1][2].pending(resume)).toEqual([
     expect.objectContaining({
       before: '<p>负责前端研发</p>',
       after,

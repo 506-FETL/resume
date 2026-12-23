@@ -14,6 +14,7 @@ import { EditResume } from '../advanced-tools/presentation/workspace'
 import { reviewItems } from '../advanced-tools/formatter/utils'
 import { reviewIssues } from './source-document/utils'
 import SourceDocument from './source-document'
+import { PendingProgress } from './pending-progress'
 import FindingItem from './finding-item'
 
 export default function IssueAnalysis() {
@@ -115,6 +116,7 @@ export default function IssueAnalysis() {
 
   return (
     <div className='min-w-0 overflow-hidden rounded-xl border bg-card'>
+      {report && <PendingProgress report={report} />}
       {compact && !sourceOnly && (
         <Tabs
           value={pane === 'source' ? 'source' : showDone ? 'done' : 'pending'}

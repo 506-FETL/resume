@@ -97,6 +97,8 @@ test('首次订阅补齐缺口、忽略重复通知，协议变化重新初始�
 
   fetch.mockResolvedValueOnce(
     response({
+      hasMore: false,
+      throughEventSeq: 9,
       events: [{ type: 'thread_deleted', event_seq: 9, thread_id: 'thread' }],
     }),
   )
@@ -113,7 +115,9 @@ test('首次订阅补齐缺口、忽略重复通知，协议变化重新初始�
 
   fetch
     .mockResolvedValueOnce(response(raw, 10))
-    .mockResolvedValueOnce(response({ events: [] }, 10))
+    .mockResolvedValueOnce(
+      response({ events: [], hasMore: false, throughEventSeq: 10 }, 10),
+    )
 
   live.broadcast(10, 'comment_replied', 2)
   await flush()
@@ -136,11 +140,16 @@ test('补齐断线事件失败后延时重试，进入离线状态时取消等�
   const { fetch, state } = await start()
   const live = channel()
 
-  fetch
-    .mockResolvedValueOnce(failure('unexpected'))
-    .mockResolvedValueOnce(
-      response({ events: [{ event_seq: 11, type: 'document_synced' }] }, 11),
-    )
+  fetch.mockResolvedValueOnce(failure('unexpected')).mockResolvedValueOnce(
+    response(
+      {
+        hasMore: false,
+        throughEventSeq: 11,
+        events: [{ event_seq: 11, type: 'document_synced' }],
+      },
+      11,
+    ),
+  )
 
   live.status('SUBSCRIBED')
   await flush(999)
@@ -188,7 +197,11 @@ test.each(['comments_disabled', 'share_unavailable'])(
 
     if (code === 'comments_disabled') {
       expect(state().accessState).toBe('read_only')
-      fetch.mockResolvedValueOnce(response({ events: [] }))
+
+      fetch.mockResolvedValueOnce(
+        response({ events: [], hasMore: false, throughEventSeq: 9 }, 9),
+      )
+
       await flush(55000)
       expect(state().accessState).toBe('active')
       expect(fetch).toHaveBeenCalledTimes(3)
@@ -204,7 +217,9 @@ test('未授权后仅在用户令牌刷新时恢复，卸载后释放订阅', as
 
   fetch
     .mockResolvedValueOnce(failure('unauthorized'))
-    .mockResolvedValueOnce(response({ events: [] }))
+    .mockResolvedValueOnce(
+      response({ events: [], hasMore: false, throughEventSeq: 9 }, 9),
+    )
 
   channel().status('SUBSCRIBED')
   await flush(3000)
@@ -346,7 +361,10 @@ test('离线首次进入分享不读取缓存，恢复联网后同一轮连续�
   online.mockReturnValue(true)
   window.dispatchEvent(new Event('online'))
   await flush()
-  fetch.mockResolvedValueOnce(response({ events: [] }, 8))
+
+  fetch.mockResolvedValueOnce(
+    response({ events: [], hasMore: false, throughEventSeq: 8 }, 8),
+  )
 
   const live = channel()
 

@@ -71,7 +71,10 @@ export function createStructuredRequests(
       temperature: REWRITE_TEMPERATURE,
     }
 
-    return await streamStructuredJson(req, onUpdate, options)
+    return await streamStructuredJson(req, onUpdate, {
+      ...options,
+      requireComplete: true,
+    })
   }
 
   async function runJobDescriptionStructured(

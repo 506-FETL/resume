@@ -7,7 +7,7 @@ type Lease = Extract<ExitPlan, { mode: 'confirmed' }>['target']['lease']
 type StopOutcome =
   | { status: 'detached' }
   | { status: 'revoked' }
-  | { status: 'unconfirmed'; phase: 'connected'; error: unknown }
+  | { status: 'unconfirmed'; phase: 'connected' | 'error'; error: unknown }
 
 interface StopPorts {
   current(): boolean
@@ -44,14 +44,22 @@ export async function stopSession(input: SessionExit, ports: StopPorts) {
 
     const result = await ports.revoke(plan.target.lease)
 
-    if (plan.target.kind === 'pending-guest') ports.clearPending()
     if (!ports.current()) return
     if (result?.revoked !== true)
       throw new Error('服务端未确认关闭协作，请重试')
+    if (plan.target.kind === 'pending-guest') ports.clearPending()
   } catch (error) {
     if (!ports.current()) return
 
-    ports.finish({ status: 'unconfirmed', phase: 'connected', error })
+    // 待授权成员尚未接入文档，不能在撤销失败后显示为已连接。
+    const pending =
+      plan.mode === 'confirmed' && plan.target.kind === 'pending-guest'
+
+    ports.finish({
+      status: 'unconfirmed',
+      phase: pending ? 'error' : 'connected',
+      error,
+    })
 
     throw error
   }

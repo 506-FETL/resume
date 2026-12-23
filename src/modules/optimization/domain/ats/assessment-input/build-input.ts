@@ -77,6 +77,13 @@ export function flattenAssessmentFields(
   input: AtsAssessmentInput,
 ): AtsAssessmentField[] {
   return input.sections.flatMap((section) =>
-    section.items.flatMap((item) => item.fields),
+    section.items.flatMap(({ fields, entryId }) =>
+      entryId
+        ? fields.map((field) => ({
+            ...field,
+            locate: { ...field.locate, entryId },
+          }))
+        : fields,
+    ),
   )
 }

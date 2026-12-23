@@ -271,6 +271,7 @@ export default function DetailHeader({ state }: DetailHeaderProps) {
             setRestoreTarget({
               resumeId: currentResume.resumeId,
               versionId: selectedVersion.id,
+              targetNo: selectedVersion.version_no,
               targetRevision: selectedVersion.updated_at,
               revision: currentResume.updatedAt,
               operationId: crypto.randomUUID(),

@@ -55,7 +55,7 @@ vi.mock('@/store/tracker/job-context', () => ({
 }))
 
 vi.mock('@/routes/resume/editor/entry', () => ({ prepareEditor: api.prepare }))
-vi.mock('../../../store/cards', () => ({ libraryMenu: { load: api.menu } }))
+vi.mock('../card-actions/menu', () => ({ libraryMenu: { load: api.menu } }))
 
 vi.mock('@/flows/template/preview/components/resume-focus-preview', () => ({
   default: () => null,

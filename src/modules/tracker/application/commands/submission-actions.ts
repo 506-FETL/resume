@@ -59,7 +59,17 @@ export function createSubmissionActions(
       throw new WorkflowRevisionConflict()
 
     const accepted: JobFieldsPatch = normalizeJobWorkflow({
-      ...saved,
+      status: saved.status,
+      activities: saved.activities,
+      stage_details: saved.stage_details,
+      interview_sub_stages: saved.interview_sub_stages,
+      next_action: saved.next_action,
+      next_action_date: saved.next_action_date,
+      has_submission: saved.has_submission,
+      unresolved_submissions: saved.unresolved_submissions,
+      primary_submission_id: saved.primary_submission_id,
+      material_updated_at: saved.material_updated_at,
+      updated_at: saved.updated_at,
       workflow_revision: revision,
       workflowLoaded: true,
     })

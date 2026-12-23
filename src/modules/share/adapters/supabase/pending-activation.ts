@@ -1,7 +1,7 @@
 // 只读取旧客户端留下的待设密标记。新链接由数据库保护，移除密码后其他设备不应继续拦截。
 const key = (id: string) => 'resume-share:password-required:' + id
 
-export function needsPassword(id: string) {
+export function hasLegacyPasswordIntent(id: string) {
   try {
     return globalThis.localStorage?.getItem(key(id)) === '1'
   } catch {
@@ -9,7 +9,7 @@ export function needsPassword(id: string) {
   }
 }
 
-export function confirmActivation(id: string) {
+export function clearLegacyPasswordIntent(id: string) {
   try {
     globalThis.localStorage?.removeItem(key(id))
   } catch {

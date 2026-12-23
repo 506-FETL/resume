@@ -2,7 +2,10 @@ import {
   isOfflineResumeId,
   offlineResumeId,
 } from '@/modules/resume/contracts/identity'
-import type { PreparationRecord } from '../../domain/preparation/types'
+import type {
+  ContentEvidence,
+  PreparationRecord,
+} from '../../domain/preparation/types'
 import {
   preparationDatabase as database,
   preparationScope,
@@ -70,65 +73,88 @@ export async function updatePreparation(
   notify()
 }
 
-/** 显式同步只读取当前账户及游客，映射和记录在同一事务内先于上传落盘。 */
+interface TransferReservation {
+  targetId: string
+  copied?: boolean
+}
+
+/** 上传前只固定目标。云端内容一致后，才把游客和当前账号的检查记录交给该目标。 */
 export async function prepareOfflineTransfer(
   resumeId: string,
   ownerId: string,
 ) {
   const db = await database()
-  const tx = db.transaction(['drafts', 'records'], 'readwrite')
-  const mappingKey = `migration:${preparationScope(ownerId)}:${resumeId}`
+  const tx = db.transaction('drafts', 'readwrite')
+  const key = `migration:${preparationScope(ownerId)}:${resumeId}`
 
-  const stored: string | { targetId: string } | undefined = await tx
-    .objectStore('drafts')
-    .get(mappingKey)
+  const stored: string | TransferReservation | undefined =
+    await tx.store.get(key)
 
   const previous = typeof stored === 'string' ? { targetId: stored } : stored
-
-  // 映射只固定目标身份；内容冲突由上传时的云端副本校验判断。
   const targetId = previous?.targetId ?? crypto.randomUUID()
 
-  const records = tx.objectStore('records')
-
-  const guest: PreparationRecord | undefined = await records.get(
-    recordKey(resumeId, null),
-  )
-
-  const owned: PreparationRecord | undefined = await records.get(
-    recordKey(resumeId, ownerId),
-  )
-
-  const existing: PreparationRecord | undefined = await records.get(
-    recordKey(targetId, ownerId),
-  )
-
-  const sources = [existing, guest, owned].filter(
-    (record): record is PreparationRecord => !!record,
-  )
-
-  const merged: PreparationRecord = {
-    ...Object.assign({}, ...sources),
-    evidence: [
-      ...new Map(
-        sources
-          .flatMap((record) => record.evidence)
-          .map((item) => [item.id, item]),
-      ).values(),
-    ],
-    resolutions: Object.assign(
-      {},
-      ...sources.map((record) => record.resolutions),
-    ),
-  }
-
-  await records.put(merged, recordKey(targetId, ownerId))
-
-  await tx.objectStore('drafts').put({ targetId }, mappingKey)
+  if (!previous || typeof stored === 'string')
+    await tx.store.put({ targetId }, key)
 
   await tx.done
-  notify()
 
-  return targetId
+  return {
+    targetId,
+    async copyPreparation(inherited: ContentEvidence[]) {
+      const copy = db.transaction(['drafts', 'records'], 'readwrite')
+      const mappings = copy.objectStore('drafts')
+      const mapping: TransferReservation | undefined = await mappings.get(key)
+
+      if (mapping?.targetId !== targetId)
+        throw new Error('同步目标已变化，请重新核对')
+      if (mapping.copied) {
+        await copy.done
+
+        return
+      }
+
+      const records = copy.objectStore('records')
+      const targetKey = recordKey(targetId, ownerId)
+
+      const guest: PreparationRecord | undefined = await records.get(
+        recordKey(resumeId, null),
+      )
+
+      const owned: PreparationRecord | undefined = await records.get(
+        recordKey(resumeId, ownerId),
+      )
+
+      const existing: PreparationRecord | undefined =
+        await records.get(targetKey)
+
+      const merged: PreparationRecord = {
+        ...guest,
+        ...owned,
+        ...existing,
+        evidence: [
+          ...new Map(
+            [
+              ...(guest?.evidence ?? []),
+              ...inherited,
+              ...(owned?.evidence ?? []),
+              ...(existing?.evidence ?? []),
+            ].map((item) => [item.id, item]),
+          ).values(),
+        ],
+        resolutions: {
+          ...guest?.resolutions,
+          ...owned?.resolutions,
+          ...existing?.resolutions,
+        },
+      }
+
+      // 记录和完成标记同事务提交。若只剩本地清理，重试不能复活用户已撤销的确认。
+      await records.put(merged, targetKey)
+      await mappings.put({ targetId, copied: true }, key)
+      await copy.done
+      notify()
+    },
+  }
 }
 
 /** 未完成的派生使用可恢复的目标身份，刷新或网络结果未知时也不会再克隆。 */

@@ -12,13 +12,12 @@ import {
   readCollaborationProtocolVersion,
   readSupportedCollaborationProtocolVersions,
   negotiateCollaborationProtocolVersion,
-  allowNewLegacyCollaborationSession,
   throwCollaborationRpcError,
   readClaimedMember,
 } from './collaboration-protocol.ts'
 import {
   resolveCurrentVersionId,
-  ensureVersionScopeForOwner,
+  ensureVersionScopeIdForOwner,
 } from '../transport/scope-repository.ts'
 import {
   getCollaborationSession,
@@ -57,7 +56,7 @@ export async function handleCollaborationSessionOperation({
 
   if (op === 'register_collaboration_session') {
     const versionId = await resolveCurrentVersionId(admin, userId, resumeId)
-    const scope = await ensureVersionScopeForOwner(admin, userId, versionId)
+    const scopeId = await ensureVersionScopeIdForOwner(admin, userId, versionId)
 
     const existingSession = await getCollaborationSession(
       admin,
@@ -73,9 +72,7 @@ export async function handleCollaborationSessionOperation({
         )
       : requestedProtocolVersion
 
-    const allowNewLegacySession =
-      supportedProtocolVersions.size > 0 || allowNewLegacyCollaborationSession()
-
+    // 仅允许已存在的 v1 会话恢复，是否为新会话由数据库加锁后判断。
     const requestedExpiresAt = new Date(
       Date.now() + 8 * 60 * 60 * 1_000,
     ).toISOString()
@@ -85,12 +82,11 @@ export async function handleCollaborationSessionOperation({
       {
         p_session_id: sessionId,
         p_resume_id: resumeId,
-        p_scope_id: scope.id,
+        p_scope_id: scopeId,
         p_owner_user_id: userId,
         p_default_role: 'editor',
         p_expires_at: requestedExpiresAt,
         p_protocol_version: protocolVersion,
-        p_allow_new_legacy_session: allowNewLegacySession,
       },
     )
 

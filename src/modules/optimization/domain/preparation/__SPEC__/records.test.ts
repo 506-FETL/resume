@@ -9,11 +9,15 @@ import { sectionFields } from '@/composition/optimization/evidence'
 import {
   findPreparation,
   loadPreparation,
-  saveImportDraft,
+  updatePreparation,
 } from '../../../adapters/preparation/storage'
 
 const io = vi.hoisted(() => ({
   open: vi.fn(),
+  transaction: () => ({
+    store: { get: vi.fn(), put: vi.fn() },
+    done: Promise.resolve(),
+  }),
   get: vi.fn(),
   delete: vi.fn(),
   derived: vi.fn(),
@@ -83,7 +87,7 @@ it('身份未确认前暂停读取，首次失败可重试，后台刷新失败�
   io.get.mockRejectedValueOnce('断开')
 
   await act(async () => {
-    await saveImportDraft('other', null)
+    await updatePreparation('other', 'owner', (record) => record)
   })
 
   await waitFor(() => expect(result.current.error).toBe('读取检查记录失败'))

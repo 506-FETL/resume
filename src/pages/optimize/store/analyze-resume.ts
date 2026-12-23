@@ -1,3 +1,4 @@
+import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
 import type { AnalysisStatus, AtsLlmDraft } from '../types'
 import {
   buildAtsAssessmentInput,
@@ -7,10 +8,7 @@ import { parseLlmJsonObject, runAtsStructured } from '@/flows/model/structured'
 import { createAtsConfig } from '@/composition/optimization/reports'
 import { buildAtsCreatePayload } from '@/composition/optimization/reports'
 import type { ResumeReportLabel as AtsResumeLabel } from '@/modules/resume/contracts/report-projections'
-import {
-  fetchResumeDataForAnalysis,
-  mapDocToResumeSchema,
-} from '../utils/resume-data'
+import { fetchResumeDataForAnalysis } from '../utils/resume-data'
 
 interface AnalysisRequest {
   id: string
@@ -57,7 +55,7 @@ export async function analyzeResume({
     if (!isCurrent()) return
 
     resumeId = cloud.resume_id
-    resume = mapDocToResumeSchema(cloud)
+    resume = normalizeResumeFormData(cloud)
 
     selectUploaded({
       resume_id: cloud.resume_id,

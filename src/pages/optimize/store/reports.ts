@@ -58,13 +58,17 @@ export function createAtsReports(
       owner === useUserStore.getState().currentUser?.id
   }
 
-  const { normalizeReport, adoptSuggestions, appliedSuggestionDrafts } =
-    bindSuggestionAdoption({
-      guard: guardAccount,
-      visible: () => get().currentAtsConfig,
-      cachedFindings: (id) => reports.get(id)?.findings,
-      confirm: (id, findings) => confirmProgress('findings', findings, id),
-    })
+  const {
+    normalizeReport,
+    adoptSuggestions,
+    appliedSuggestionDrafts,
+    inspectProgress,
+  } = bindSuggestionAdoption({
+    guard: guardAccount,
+    visible: () => get().currentAtsConfig,
+    cachedFindings: (id) => reports.get(id)?.findings,
+    confirm: (id, findings) => confirmProgress('findings', findings, id),
+  })
 
   const select = (
     id: string | null,
@@ -272,6 +276,7 @@ export function createAtsReports(
     },
     acceptReport,
     appliedSuggestionDrafts,
+    inspectProgress,
     adoptSuggestions,
     setChecklistItem: async (id: string, done: boolean) => {
       const scope = generation

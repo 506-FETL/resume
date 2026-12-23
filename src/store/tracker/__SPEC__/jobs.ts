@@ -9,6 +9,7 @@ export function job(
   return {
     id,
     user_id: 'account',
+    workflow_revision: 1,
     company: 'Example',
     tracker_company_id: 'company',
     company_logo: null,

@@ -99,7 +99,7 @@ export function readBootstrapTelemetry({
 }: {
   result: Record<string, unknown>
   edgeRegion: string | null
-  responseBytes: number
+  responseBytes: number | null
   clientDurations: Partial<Record<CommentBootstrapClientStage, number>>
   requestId: string
 }): CommentResponseTelemetry {

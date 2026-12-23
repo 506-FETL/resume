@@ -8,8 +8,9 @@ export async function renewSession(
   preview: boolean,
   signal: AbortSignal,
   send: typeof fetch,
-  timing: (phase: string) => string,
 ) {
+  const start = performance.now()
+
   try {
     const auth = await send(
       new URL('/auth/v1/token?grant_type=refresh_token', base),
@@ -69,7 +70,7 @@ export async function renewSession(
       key,
       preview,
       signal,
-      timing('auth'),
+      'auth;dur=' + Math.round(performance.now() - start),
     )
   } catch {
     return fail(503)

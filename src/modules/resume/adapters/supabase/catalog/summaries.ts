@@ -3,26 +3,6 @@ import supabase from '@/lib/transport/supabase/client'
 import { collectPages } from '@/lib/transport/supabase/pagination'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
 
-export async function getResumeOptions() {
-  const user = await readSessionOwner()
-
-  if (!user) throw new Error('用户未登陆')
-
-  return collectPages(async (from, to) => {
-    const { data, error } = await supabase
-      .from('resume_config')
-      .select('id,resume_id,display_name,type')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-      .range(from, to)
-
-    if (error) throw error
-
-    return data
-  }, 500)
-}
-
 export async function getResumeSummaries(limit?: number) {
   const user = await readSessionOwner()
 

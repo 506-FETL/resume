@@ -6,7 +6,7 @@ import type { VisibilityFormType } from '@/modules/resume/contracts/schema/visib
 
 type VisibleSection = Exclude<ORDERType, 'basics'>
 
-export interface TemplateResumeDataInput extends ResumeSchema {
+export interface TemplateResumeDataInput extends Partial<ResumeSchema> {
   order: ORDERType[]
   type: ResumeType
   visibility: VisibilityFormType

@@ -84,6 +84,7 @@ function version(
     source_type: 'manual',
     tags: null,
     created_at,
+    updated_at: created_at,
     company_id: null,
     submitted_at: null,
     projection_reference_date: created_at.slice(0, 10),

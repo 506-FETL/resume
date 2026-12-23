@@ -21,7 +21,6 @@ const api = vi.hoisted(() => ({
         current: (owner: string) => boolean,
       ) => Promise<AiMessage>
     >(),
-  touchConversation: vi.fn(),
   updateConversation: vi.fn(),
 }))
 
@@ -34,18 +33,18 @@ vi.mock('@/flows/assistant/user-context', () => ({
 
 vi.mock('@/flows/assistant/conversation', () => ({
   prepareConversationContext: async () => ({
-    messages: [],
+    messages: [{ id: 'question', role: 'user', parts: [] }],
     sources: [],
     compactionFailed: false,
   }),
 }))
 
-vi.mock('@/modules/experience/adapters/remote/api', () => ({
+vi.mock('@/composition/experience/relations', () => ({
   getExperienceRelations: vi.fn(),
   setExperienceRelations: vi.fn(),
 }))
 
-vi.mock('@/modules/experience/adapters/remote/read-metadata', () => ({
+vi.mock('@/composition/experience/sources', () => ({
   readExperienceSourceMetadata: vi.fn(),
 }))
 
@@ -54,6 +53,7 @@ const message: AiMessage = {
   role: 'assistant',
   conversationId: 'thread',
   id: 'answer',
+  replyTo: 'question',
   createdAt: '2026-12-22T12:00:00Z',
   parts: [{ type: 'text', text: '已处理' }],
 }
@@ -71,6 +71,7 @@ function start() {
     {
       ownerId: 'owner',
       messageId: 'answer',
+      replyTo: 'question',
       conversationId: 'thread',
       targetResumeId: 'resume',
       thinking: false,
@@ -125,7 +126,14 @@ it('将本轮目标与上下文反馈交给生成器，用返回的最终消息�
   const [thread, row, accepts] = api.insertMessage.mock.calls[0]
 
   expect(thread).toBe('thread')
-  expect(row).toEqual({ role: 'assistant', id: 'answer', parts: message.parts })
+
+  expect(row).toEqual({
+    role: 'assistant',
+    id: 'answer',
+    replyTo: 'question',
+    parts: message.parts,
+  })
+
   expect(accepts('other')).toBe(false)
   expect(accepts('owner')).toBe(true)
   events.currentOwner.mockReturnValue(false)
@@ -134,14 +142,21 @@ it('将本轮目标与上下文反馈交给生成器，用返回的最终消息�
 
 it('恢复时核对原消息，刷新会话标题和排序均不重新生成', async () => {
   expect(await recoverAssistantReply(message, () => true)).toEqual(message)
-  await refreshConversation('thread', '新标题')
-  await refreshConversation('thread')
+  await refreshConversation('thread', 'answer', '新标题')
+  await refreshConversation('thread', 'answer')
 
   expect(api.updateConversation).toHaveBeenCalledWith('thread', {
     title: '新标题',
+    kind: 'finish',
+    replyId: 'answer',
   })
 
-  expect(api.touchConversation).toHaveBeenCalledWith('thread')
+  expect(api.updateConversation).toHaveBeenLastCalledWith('thread', {
+    kind: 'finish',
+    replyId: 'answer',
+    title: undefined,
+  })
+
   expect(api.runAgent).not.toHaveBeenCalled()
   expect(api.insertMessage).toHaveBeenCalledOnce()
 })

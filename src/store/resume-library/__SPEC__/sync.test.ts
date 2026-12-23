@@ -15,7 +15,7 @@ vi.mock('@/modules/resume/adapters/supabase/config', () => ({
   subscribeToResumeConfigUpdates: api.subscribe,
 }))
 
-vi.mock('@/modules/identity/adapters/supabase/profile', () => ({
+vi.mock('@/composition/identity/session', () => ({
   getCurrentUser: api.user,
 }))
 
@@ -23,8 +23,9 @@ vi.mock('@/modules/resume/adapters/supabase/catalog/sync', () => ({
   getAllResumesFromUser: api.cloud,
 }))
 
-vi.mock('@/modules/resume/adapters/indexeddb/queries', () => ({
+vi.mock('@/composition/library/local-documents', () => ({
   getAllOfflineResumes: api.local,
+  getOfflineResumeById: vi.fn(),
 }))
 
 vi.mock('@/modules/resume/adapters/offline-transfer', () => ({
@@ -35,6 +36,7 @@ vi.mock('sonner', () => ({
   toast: {
     promise: (work: () => Promise<void>) => work(),
     success: vi.fn(),
+    warning: vi.fn(),
     error: vi.fn(),
   },
 }))
@@ -161,6 +163,57 @@ test('同步失败保留原件，重试成功只刷新活跃的分页视图', as
   expect(state().offlineResumes).toEqual([])
   expect(refresh).toHaveBeenCalledOnce()
   expect(api.cloud).toHaveBeenCalledOnce()
+})
+
+test('仅确认上传但本地清理未完成时刷新云端，保留原件与同步入口', async () => {
+  await state().loadResumes()
+  store.setState({ showSyncDialog: true, libraryActive: true })
+
+  api.sync.mockResolvedValueOnce({
+    success: 0,
+    successIds: [],
+    failed: 0,
+    cleanupPending: 1,
+    unconfirmed: 0,
+    conflicts: 0,
+  })
+
+  await state().syncResumes(['local-a'])
+  expect(state().offlineResumes).toHaveLength(1)
+  expect(state().showSyncDialog).toBe(true)
+  expect(refresh).toHaveBeenCalledOnce()
+
+  expect(toast.warning).toHaveBeenCalledWith(
+    expect.stringContaining('已上传，本地副本未清理'),
+  )
+
+  expect(toast.success).not.toHaveBeenCalled()
+})
+
+test('派生稿仍在生成时保留同步入口，告知用户生成完成后再试', async () => {
+  await state().loadResumes()
+  store.setState({ showSyncDialog: true, libraryActive: true })
+
+  api.sync.mockResolvedValueOnce({
+    success: 0,
+    successIds: [],
+    deferred: 1,
+    failed: 0,
+    cleanupPending: 0,
+    unconfirmed: 0,
+    conflicts: 0,
+  })
+
+  await state().syncResumes(['local-a'])
+  expect(state().offlineResumes).toHaveLength(1)
+  expect(state().showSyncDialog).toBe(true)
+
+  expect(toast.warning).toHaveBeenCalledWith(
+    expect.stringContaining('仍在生成'),
+  )
+
+  expect(toast.success).not.toHaveBeenCalled()
+  expect(refresh).not.toHaveBeenCalled()
 })
 
 test('同步期间切号，迟到的完成通知不能刷新新账号', async () => {

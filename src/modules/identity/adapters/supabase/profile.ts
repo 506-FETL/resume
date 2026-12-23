@@ -27,7 +27,6 @@ export async function readProfileSession(): Promise<ProfileSession | null> {
 
   return {
     owner: session.user.id,
-    avatarUrl: session.user.user_metadata?.avatar_url,
     // 只在本次已核对的会话上更换邮箱，凭证留在适配器内。
     async requestEmail(next, accepts) {
       const bound = isolatedAuth('email')
@@ -54,56 +53,33 @@ export async function readProfileSession(): Promise<ProfileSession | null> {
   }
 }
 
-export async function prepareAvatar(owner: string, currentUrl: unknown) {
-  // 两处引用可能已不一致，先记录各自旧文件；读失败时不启动替换。
-  const { data: oldProfile, error: readErr } = await supabase
-    .from('profiles')
-    .select('avatar_url')
-    .eq('id', owner)
-    .maybeSingle()
+function ownedAvatarPath(owner: string, value: unknown, base: URL) {
+  if (typeof value !== 'string') return
 
-  if (readErr) throw readErr
+  try {
+    const url = new URL(value)
 
-  const storage = supabase.storage.from('avatar')
-  const baseUrl = new URL(storage.getPublicUrl('').data.publicUrl)
-  const oldPaths = new Set<string>()
+    if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname))
+      return
 
-  for (const oldAvatarUrl of [currentUrl, oldProfile?.avatar_url]) {
-    if (typeof oldAvatarUrl !== 'string') continue
+    const path = decodeURIComponent(url.pathname.slice(base.pathname.length))
 
-    try {
-      const url = new URL(oldAvatarUrl)
+    if (!path.startsWith(owner + '/') || path.includes('\\')) return
+    if (path.split('/').some((part) => !part || part === '.' || part === '..'))
+      return
 
-      if (
-        url.origin !== baseUrl.origin ||
-        !url.pathname.startsWith(baseUrl.pathname)
-      )
-        continue
-
-      const oldPath = decodeURIComponent(
-        url.pathname.slice(baseUrl.pathname.length),
-      )
-
-      if (!oldPath.startsWith(`${owner}/`) || oldPath.includes('\\')) continue
-      if (
-        oldPath
-          .split('/')
-          .some((part) => !part || part === '.' || part === '..')
-      )
-        continue
-
-      oldPaths.add(oldPath)
-    } catch {
-      // 外部、无效或无法安全解析的 URL 不属于可清理对象。
-    }
+    return path
+  } catch {
+    // 外部或失效 URL 不属于本账号可清理的对象。
+    return
   }
+}
 
-  // 每次上传使用独立路径，禁止覆盖仍被任一引用使用的旧对象。
-  let path: string
-
-  do {
-    path = `${owner}/${crypto.randomUUID()}`
-  } while (oldPaths.has(path))
+export function prepareAvatar(owner: string, currentUrl: unknown) {
+  const storage = supabase.storage.from('avatar')
+  const base = new URL(storage.getPublicUrl('').data.publicUrl)
+  const previous = ownedAvatarPath(owner, currentUrl, base)
+  const path = owner + '/' + crypto.randomUUID()
 
   return {
     async upload(file: File) {
@@ -113,11 +89,12 @@ export async function prepareAvatar(owner: string, currentUrl: unknown) {
 
       return storage.getPublicUrl(path).data.publicUrl
     },
-    removePrevious: oldPaths.size
-      ? async () => {
-          await storage.remove([...oldPaths])
-        }
-      : undefined,
+    removePrevious:
+      previous && previous !== path
+        ? async () => {
+            await storage.remove([previous])
+          }
+        : undefined,
   }
 }
 
@@ -134,17 +111,4 @@ export async function updateMetadata(edit: MetadataEdit, value: string) {
   return data.user
     ? { owner: data.user.id, value: data.user.user_metadata?.[edit.field] }
     : null
-}
-
-export async function readProfileValue(
-  owner: string,
-  field: MetadataEdit['field'],
-) {
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('full_name,avatar_url')
-    .eq('id', owner)
-    .single()
-
-  return error ? undefined : data?.[field]
 }

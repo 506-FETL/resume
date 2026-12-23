@@ -1,5 +1,5 @@
 import type { PendingCommentCreationSnapshot } from '@/modules/review/ui/store/types.ts'
-import type { CommentUiPermissions } from '../types.ts'
+import type { CommentPermissions } from '@/modules/review/contracts/threads'
 import { createDeferredComponent } from '@/components/deferred-content'
 import {
   Drawer,
@@ -28,7 +28,7 @@ export function CommentsPanel({
   open: boolean
   onOpenChange: (open: boolean) => void
   sourceLabel: string
-  permissions: CommentUiPermissions
+  permissions: CommentPermissions
   creationSnapshot: PendingCommentCreationSnapshot | null
   onCancelCreating: () => void
   onFinishCreating: () => void

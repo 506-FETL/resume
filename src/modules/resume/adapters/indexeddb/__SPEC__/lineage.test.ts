@@ -37,27 +37,36 @@ it('从中间节点查找根简历，沿索引读取派生树并限制岗位摘�
   })
 })
 
-it('异常父级环路不得重复返回节点，缺失父级时提示无法定位', async () => {
+it('异常父级环路拒绝展示，父稿已删除时把现存副本当作根稿', async () => {
   seed('local-a', { parent_resume_id: 'local-b' })
   seed('local-b', { parent_resume_id: 'local-a' })
 
-  const { root } = await fetchOfflineVariantTree('local-a')
-
-  expect(root.children).toMatchObject([{ resumeId: 'local-a', children: [] }])
+  await expect(fetchOfflineVariantTree('local-a')).rejects.toThrow('循环')
   await database.delete('resumes', 'local-b')
 
-  await expect(fetchOfflineVariantTree('local-a')).rejects.toThrow(
-    '简历节点不存在',
+  expect((await fetchOfflineVariantTree('local-a')).root).toMatchObject({
+    resumeId: 'local-a',
+    children: [],
+  })
+
+  await expect(fetchOfflineVariantTree('local-b')).rejects.toThrow(
+    '源简历不存在',
   )
 })
 
 it('原件或草稿被删后，修改和标记操作都不能重建空白记录', async () => {
   const id = 'local-missing'
 
-  await expect(updateOfflineResume(id, {})).rejects.toThrow('简历不存在')
+  await expect(updateOfflineResume(id, () => ({}))).rejects.toThrow(
+    '简历不存在',
+  )
 
   await expect(
-    updateOfflineResumeMeta(id, { display_name: '改名' }),
+    updateOfflineResumeMeta(
+      id,
+      { display_name: '改名' },
+      { display_name: '原名' },
+    ),
   ).rejects.toThrow('简历不存在')
 
   await expect(

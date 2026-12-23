@@ -2,16 +2,7 @@ import {
   readWorkspaceRound,
   workspacePeriod,
 } from '@/modules/workspace/application/insights'
-import {
-  readAtsSummary,
-  readAtsTrend,
-  readVersionActivity,
-  readWeeklyEdits,
-  workspaceInsights,
-  workspaceJobs,
-} from '@/modules/workspace/adapters/insights'
-
-import { readLatestVersions } from '@/composition/resume/catalog/activity'
+import { workspaceInsights } from '@/modules/workspace/adapters/insights'
 import { followUpPeriod } from '@/modules/tracker/contracts/follow-up'
 import {
   PERSISTED_VALUE_TYPES,
@@ -24,27 +15,11 @@ const atsRules = {
 }
 
 export function workspaceQueries(owner: string) {
-  return readWorkspaceRound(currentPeriod, (period, sections) =>
+  // 创建读取周期时固定本地日期。重试单项时与其余卡片仍采用同一个统计周期。
+  const now = new Date()
+  const period = workspacePeriod(now, followUpPeriod(now))
+
+  return readWorkspaceRound((sections) =>
     workspaceInsights(owner, period, atsRules, sections),
   )
 }
-
-function currentPeriod() {
-  const now = new Date()
-
-  return workspacePeriod(now, followUpPeriod(now))
-}
-
-export const loadDashboardJobs = (owner: string) =>
-  workspaceJobs(owner, currentPeriod())
-
-export const getDashboardAtsSummary = (owner: string) =>
-  readAtsSummary(owner, atsRules)
-
-export const listDashboardTrend = readAtsTrend
-
-export const listDashboardVersions = (owner: string) =>
-  readVersionActivity(owner, readLatestVersions)
-
-export const loadDashboardWeeklyEdits = (owner: string) =>
-  readWeeklyEdits(owner, currentPeriod())

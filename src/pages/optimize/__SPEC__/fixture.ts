@@ -1,3 +1,5 @@
+import { expect } from 'vitest'
+import type { suggestionChanges } from '@/modules/optimization/domain/ats/result/persisted-findings'
 import type {
   AtsEvaluationResult,
   Finding,
@@ -75,4 +77,25 @@ export function report(id = 1, resumeId = 'resume'): AtsEvaluationResult {
       { title: '核对姓名', id: 'name', option: 'required', isDone: false },
     ],
   }
+}
+
+// 模拟报告事务按原始定位返回持久化后的完整 findings，保留未选中项。
+export async function appliedFindings(
+  report: AtsEvaluationResult,
+  changes: ReturnType<typeof suggestionChanges>,
+) {
+  const next = structuredClone(report.findings)
+
+  for (const { severity, finding, index, id, after, expected } of changes) {
+    const row = next[severity][finding]
+
+    if (index === null || row?.id !== id) throw Error('报告位置不一致')
+
+    const before = row.fix.suggestions[index]
+
+    expect(before).toEqual(expected)
+    row.fix.suggestions[index] = { ...before, fixed: true, after }
+  }
+
+  return next
 }

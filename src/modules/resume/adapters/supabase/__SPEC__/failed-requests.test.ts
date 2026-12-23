@@ -16,12 +16,15 @@ import * as variants from '../variants'
 import { fetchVariantTree } from '@/composition/optimization/lineage'
 import { buildResumeSnapshot } from '../../../domain/history/build-snapshot'
 import * as forms from '../form'
+import { deleteOwnedResumes } from '../deletion'
+import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
+import { DEFAULT_RESUME_APPEARANCE } from '../../../contracts/schema/config/appearance'
+import { deletionTarget, versionRow } from '../../history/__SPEC__/fixtures'
 import { getShareVersionOption } from '../catalog/share'
 import { readShareManagementPage } from '../../../../share/adapters/supabase/management'
 import { toReleaseSummary } from '../../../../share/adapters/supabase/records'
 import { saveResumeDocument } from '../document'
 import { subscribeToResumeConfigUpdates } from '../config'
-import { listJobApplicationSummaries } from '../../../../tracker/adapters/company/application-summaries'
 import {
   createCompany,
   deleteCompany,
@@ -80,6 +83,10 @@ const plan = {
   matchRate: () => 0,
 }
 
+const report = { user_id: 'owner', id: 1, resume_id: id }
+const deletion = deletionTarget(id)
+const original = versionRow(id)
+
 const version = { resume_id: id, snapshot: { text: '快照' } }
 
 afterEach(() => {
@@ -88,18 +95,32 @@ afterEach(() => {
 
 it.each([
   ['加载报告', () => ats.getAtsFromUserId(id)],
-  ['修改报告', () => ats.updateAtsConfig(1, { todo_items: [] })],
+  [
+    '修改报告',
+    () => ats.applyAtsSuggestions(report, []),
+    '账号已切换，请重新读取报告',
+  ],
   ['创建报告', () => ats.createAtsConfig({ resume_id: id })],
-  ['修改清单', () => ats.updateFixChecklist([], 1)],
+  [
+    '修改清单',
+    () => ats.setChecklistProgress(report, 'step', true),
+    '账号已切换，请重新读取报告',
+  ],
   ['创建历史', () => mutations.createResumeHistoryVersion(version)],
   [
     '更新历史',
-    () => mutations.updateResumeHistoryVersion(1, { version_name: '新标签' }),
+    () =>
+      mutations.updateResumeHistoryVersion(id, original, {
+        version_name: '新标签',
+      }),
   ],
-  ['删除历史', () => mutations.deleteResumeHistoryVersion(1)],
-  ['读取快照', () => versions.getResumeHistoryVersionSnapshot(1, id)],
+  [
+    '删除历史',
+    () => mutations.deleteResumeHistoryVersion(deletion),
+    '账号已切换，请重新核对待删除的版本',
+  ],
+  ['读取快照', () => versions.readVersionSnapshot(1, id)],
   ['版本摘要', () => versions.listResumeHistoryVersionSummaries(id)],
-  ['岗位摘要', () => listJobApplicationSummaries()],
   ['读取谱系', () => fetchVariantTree(id)],
   ['复制草稿', () => variants.cloneResumeAsDraft(clone)],
   ['更改草稿', () => variants.applyVariantChanges(draft, plan, vi.fn())],
@@ -108,13 +129,16 @@ it.each([
     '丢弃草稿',
     () => variants.deleteDraftVariant({ ...draft, status: 'generating' }),
   ],
-] as const)('会话失效时在数据库访问前拒绝%s', async (_, request) => {
-  db.auth.getSession.mockResolvedValueOnce({ data: { session: null } })
-  await expect(request()).rejects.toThrow(/用户未登[录陆]/)
-  expect(db.from).not.toHaveBeenCalled()
-  expect(db.rpc).not.toHaveBeenCalled()
-  expect(notify).not.toHaveBeenCalled()
-})
+] as const)(
+  '会话失效时在数据库访问前拒绝%s',
+  async (_, request, expected?: string) => {
+    db.auth.getSession.mockResolvedValueOnce({ data: { session: null } })
+    await expect(request()).rejects.toThrow(expected ?? /用户未登[录陆]/)
+    expect(db.from).not.toHaveBeenCalled()
+    expect(db.rpc).not.toHaveBeenCalled()
+    expect(notify).not.toHaveBeenCalled()
+  },
+)
 
 it('不同账号不能完成上一账号的离线同步或改动草稿状态', async () => {
   const expectedOwner = 'previous'
@@ -181,24 +205,38 @@ it('读谱系及写入草稿失败要传回原错误，不发送记为成功的�
 it('简历列表与增删失败时保留原错误，拒绝无效云端编号', async () => {
   reject('读取失败')
 
-  await expect(getAllResumesFromUser()).rejects.toMatchObject({
+  await expect(
+    getAllResumesFromUser(resolveTemplateBinding),
+  ).rejects.toMatchObject({
     message: '读取失败',
   })
 
   reject('新建失败')
 
   await expect(
-    forms.createNewResume({}, 'default', { templateBinding }),
+    forms.createNewResume(
+      async () => ({
+        binding: templateBinding,
+        appearance: DEFAULT_RESUME_APPEARANCE,
+      }),
+      {},
+      'default',
+      { templateBinding },
+    ),
   ).rejects.toMatchObject({ message: '新建失败' })
 
-  await expect(forms.deleteResume('local-x')).rejects.toMatchObject({
+  await expect(
+    deleteOwnedResumes('owner', [{ id: 'local-x', revision: 'r' }]),
+  ).rejects.toMatchObject({
     code: 'RESUME_NOT_FOUND',
   })
 
   expect(db.delete).not.toHaveBeenCalled()
   reject('删除失败')
 
-  await expect(forms.deleteResume(id)).rejects.toMatchObject({
+  await expect(
+    deleteOwnedResumes('owner', [{ id, revision: 'r' }]),
+  ).rejects.toMatchObject({
     message: '删除失败',
   })
 
@@ -236,18 +274,22 @@ it('删除历史版本确实成功后才向当前窗口广播', async () => {
   reject('更新失败')
 
   await expect(
-    mutations.updateResumeHistoryVersion(7, { version_name: '修改' }),
+    mutations.updateResumeHistoryVersion(id, original, {
+      version_name: '修改',
+    }),
   ).rejects.toMatchObject({ message: '更新失败' })
 
   reject('删除失败')
 
-  await expect(mutations.deleteResumeHistoryVersion(7)).rejects.toMatchObject({
-    message: '删除失败',
+  await expect(
+    mutations.deleteResumeHistoryVersion(deletion),
+  ).rejects.toMatchObject({
+    message: '未能确认版本已删除，请刷新后核对',
   })
 
   expect(dispatchEvent).not.toHaveBeenCalled()
-  result(null)
-  await mutations.deleteResumeHistoryVersion(7)
+  result(7)
+  await mutations.deleteResumeHistoryVersion(deletion)
 
   expect(dispatchEvent.mock.calls[0][0]).toMatchObject({
     type: 'resume-history-version-deleted',
@@ -318,9 +360,25 @@ it('岗位记录创建与删除失败不标记工作台刷新', async () => {
 
   reject('删除失败')
 
-  await expect(deleteCompany(id)).rejects.toMatchObject({
+  await expect(
+    deleteCompany(
+      {
+        ...job,
+        id,
+        user_id: 'owner',
+        created_at: '2026-12-11',
+        updated_at: '2026-12-11',
+        workflow_revision: 0,
+        focused_at: null,
+        primary_submission_id: null,
+        material_updated_at: null,
+        scope: { userId: 'owner', generation: 1 },
+      },
+      vi.fn(),
+    ),
+  ).rejects.toMatchObject({
     name: 'TrackerProcessError',
-    message: '删除失败',
+    message: '无法确认删除结果，请刷新后核对。',
   })
 
   expect(notify).not.toHaveBeenCalled()

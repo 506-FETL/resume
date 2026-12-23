@@ -1,5 +1,7 @@
-import type { ResumeCommentThread } from '@/modules/review/contracts/threads'
-import type { CommentUiPermissions } from '../types.ts'
+import type {
+  CommentPermissions,
+  ResumeCommentThread,
+} from '@/modules/review/contracts/threads'
 import { MessageSquareText } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
@@ -10,7 +12,7 @@ import { COMMENT_MOTION } from '@/modules/review/ui/anchors/const.ts'
 import { useResumeCommentStore } from '../../context'
 import { useCommentActions } from '../../hooks/use-comment-actions.ts'
 import { CommentStatusBar } from '../composer/comment-status-bar.tsx'
-import { isCurrentCommentAuthor } from '../types.ts'
+import { canResolveThread } from '@/modules/review/domain/permissions'
 
 /* eslint-disable react-refresh/only-export-components */
 
@@ -79,7 +81,7 @@ export function ThreadList({
   threads: ResumeCommentThread[]
   filter: CommentThreadFilter
   onSelect: (threadId: string) => void
-  permissions: CommentUiPermissions
+  permissions: CommentPermissions
   unreadThreadIds: string[]
 }) {
   const actions = useCommentActions()
@@ -129,10 +131,7 @@ export function ThreadList({
           const unread = unreadThreadIds.includes(thread.id)
 
           const canResolve =
-            !thread.localOnly &&
-            !thread.resolvedAt &&
-            (permissions.canModerateAll ||
-              Boolean(root && isCurrentCommentAuthor(root.author, permissions)))
+            !thread.resolvedAt && canResolveThread(thread, permissions)
 
           return (
             <motion.div

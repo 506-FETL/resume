@@ -8,6 +8,8 @@ const db = vi.hoisted(() => ({
   update: vi.fn(),
   remove: vi.fn(),
   restore: vi.fn(),
+  pending: vi.fn(),
+  acknowledge: vi.fn(),
   jobs: vi.fn(),
   from: vi.fn(),
   toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() },
@@ -38,7 +40,8 @@ vi.mock('@/composition/resume/history/timeline', () => ({
   listHistoryVersionPage: db.timeline,
 }))
 
-vi.mock('@/composition/resume/history/versions', () => ({
+vi.mock('@/composition/template/resume-history', () => ({
+  restoreResumeHistoryVersion: db.restore,
   getResumeHistoryResume: db.resume,
   getResumeHistoryVersionSnapshot: db.snapshot,
 }))
@@ -47,7 +50,8 @@ vi.mock('@/composition/resume/history/commands', () => ({
   createResumeHistoryVersion: db.create,
   updateResumeHistoryVersion: db.update,
   deleteResumeHistoryVersion: db.remove,
-  restoreResumeHistoryVersion: db.restore,
+  pendingResumeRestores: db.pending,
+  acknowledgeResumeRestores: db.acknowledge,
 }))
 
 vi.mock('@/composition/tracker/job-options', async (importOriginal) => ({
@@ -89,6 +93,7 @@ export function version(no: number) {
     description: null,
     milestone_name: null,
     created_at: date,
+    updated_at: date,
     tags: [],
     company_id: null,
     source_type: 'manual' as const,
@@ -111,6 +116,8 @@ export const oldSnapshot = { templateBinding, basics: { name: '历史姓名' } }
 export function setupDB() {
   vi.clearAllMocks()
   db.resume.mockResolvedValue(record)
+  db.pending.mockResolvedValue([])
+  db.acknowledge.mockResolvedValue(undefined)
 
   db.timeline.mockImplementation(async (_id, _filter, page) =>
     page === 1 ? last : first,
@@ -124,12 +131,12 @@ export function setupDB() {
 
   db.create.mockImplementation(async (body) => ({ ...version(4), ...body }))
 
-  db.update.mockImplementation(async (id, body) => ({
-    ...version(id),
+  db.update.mockImplementation(async (_id, original, body) => ({
+    ...original,
     ...body,
   }))
 
-  db.restore.mockResolvedValue({ ...version(4), snapshot: oldSnapshot })
+  db.restore.mockResolvedValue({ status: 'replayed' })
   db.remove.mockResolvedValue(true)
   db.from.mockReturnValue(query)
   range.mockResolvedValue({ data: [], error: null })

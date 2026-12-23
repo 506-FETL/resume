@@ -3,8 +3,9 @@ import { selectAssistantPage } from './assistant/prepare'
 import { changelogPage } from './updates/changelog'
 import { selectExperienceArchive } from './experience/prepare'
 import { selectHistoryPage } from './resume/history'
-import { selectWorkspaceData, workspaceHomePage } from './workspace/home'
-import { resumeLibraryPage, selectResumeLibrary } from './resume/library'
+import { workspaceHomePage, resumeLibraryPage } from './page-loaders'
+import { selectWorkspaceData } from './workspace/home'
+import { selectResumeLibrary } from './resume/library'
 import { selectOptimizePage } from './optimization/prepare'
 import { paths, type WorkspaceRoute } from './policy'
 import { selectShareManagement } from './share/manage'
@@ -50,11 +51,20 @@ export function selectWorkspaceVisit(route: WorkspaceRoute, key: string) {
     path === paths.experience && !authCallback ? key : undefined,
   )
 
-  if (!template || !authCallback) selectTemplateGallery(template)
+  if (!template || !authCallback)
+    selectTemplateGallery(template, () => import('@/pages/template/index'))
   if (!history || !authCallback)
-    selectHistoryPage(history, history ? jobId : null)
+    selectHistoryPage(
+      history,
+      history ? jobId : null,
+      () => import('@/pages/history/index'),
+    )
   if (!optimize || !authCallback)
-    selectOptimizePage(optimize, optimize ? jobId : null)
+    selectOptimizePage(
+      optimize,
+      optimize ? jobId : null,
+      () => import('@/pages/optimize/index'),
+    )
 
   selectTrackerPage(path === paths.tracker)
   selectShareManagement(route.prepareShare)

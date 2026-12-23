@@ -173,7 +173,11 @@ it.each([
 
           await store.useShareStore
             .getState()
-            .createRelease(resumeId, 'saved-current', options)
+            .createRelease(
+              resumeId,
+              { selection, displayName: source.displayName },
+              options,
+            )
 
           return true
         }}

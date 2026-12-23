@@ -1,16 +1,5 @@
-import { normalizePath, paths } from '../policy'
-import { preloadComponent } from '@/lib/loading/preload-component'
-
-export const resumeLibraryPage = preloadComponent(
-  () => import('@/pages/resume/components/library-page'),
-)
-
 let selected = false
 let leave: (() => void) | undefined
-
-export function isResumeLibrary(pathname: string) {
-  return normalizePath(pathname) === paths.library
-}
 
 export function selectResumeLibrary(active: boolean) {
   if (selected === active) return

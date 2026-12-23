@@ -1,6 +1,6 @@
 import type { PendingCommentCreationSnapshot } from '@/modules/review/ui/store/types.ts'
 import type { CommentThreadFilter } from '../threads/thread-list.tsx'
-import type { CommentUiPermissions } from '../types.ts'
+import type { CommentPermissions } from '@/modules/review/contracts/threads'
 import { Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
@@ -66,7 +66,7 @@ export default function CommentsPanelContent({
   keyboardAwareReply,
 }: {
   sourceLabel: string
-  permissions: CommentUiPermissions
+  permissions: CommentPermissions
   creationSnapshot: PendingCommentCreationSnapshot | null
   onCancelCreating: () => void
   onFinishCreating: () => void
@@ -196,7 +196,7 @@ export default function CommentsPanelContent({
             draftKey='new-thread'
             placeholder='写下你的评论…'
             autoFocus
-            disabled={!permissions.canCreate || accessState !== 'active'}
+            disabled={!permissions.canCreate}
             submitDisabled={actions.pendingAction !== null}
             onCancel={onCancelCreating}
             onSubmit={async (value) => {

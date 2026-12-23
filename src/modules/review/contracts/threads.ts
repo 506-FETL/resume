@@ -2,10 +2,6 @@ import type { CommentAnchor } from '@/modules/review/contracts/anchors.ts'
 
 export type CommentScopeKind = 'version'
 
-export type CommentActor =
-  | { kind: 'user'; userId: string }
-  | { kind: 'anonymous'; anonymousId: string; secret: string }
-
 export type CommentAuthor =
   | {
       kind: 'user'
@@ -21,52 +17,12 @@ export type CommentAuthor =
     }
   | { kind: 'deleted'; displayName: '已删除用户' }
 
-export type CommentAccess =
-  | { kind: 'owner'; ownerUserId: string }
-  | {
-      kind: 'collaborator'
-      userId: string
-      sessionId: string
-      role: 'editor' | 'viewer'
-    }
-  | {
-      kind: 'share_visitor'
-      actor: CommentActor
-      shareId: string
-      releaseId: string
-      commentsEnabled: boolean
-    }
-
-export type CommentPermissions =
-  | {
-      kind: 'owner'
-      canRead: true
-      canCreate: true
-      canModerate: true
-      canManageSettings: true
-    }
-  | {
-      kind: 'collaborator_editor'
-      canRead: true
-      canCreate: true
-      canModerateOwnThreads: true
-    }
-  | {
-      kind: 'collaborator_viewer'
-      canRead: true
-      canCreate: false
-    }
-  | {
-      kind: 'share_writer'
-      canRead: true
-      canCreate: true
-      canManageOwnContent: true
-    }
-  | {
-      kind: 'share_reader'
-      canRead: true
-      canCreate: false
-    }
+export interface CommentPermissions {
+  canCreate: boolean
+  canModerateAll: boolean
+  currentUserId: string | null
+  currentAnonymousId: string | null
+}
 
 export interface CommentScopeReference {
   id: string

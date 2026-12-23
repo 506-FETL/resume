@@ -11,15 +11,12 @@ export function workspaceHints() {
 
   const origin = VITE_SUPABASE_URL && new URL(VITE_SUPABASE_URL).origin
 
-  // 热连接下，单独代理列表的收益可能被函数冷启动抵消。
   const mode =
     process.env.WORKSPACE_START ??
     (process.env.VERCEL === '1' ? 'refresh' : '0')
 
   return [
-    mode === 'refresh' || mode === '1'
-      ? `<meta name="workspace-start" content="${mode}">`
-      : '',
+    mode === 'refresh' ? `<meta name="workspace-start" content="refresh">` : '',
     origin ? `<link rel="preconnect" crossorigin href="${origin}">` : '',
     `<script>
       try {

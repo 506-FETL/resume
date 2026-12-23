@@ -7,7 +7,7 @@ select j.id, j.user_id, j.created_at, j.updated_at, j.company, j.company_logo,
   j.location, j.salary, j.job_url, j.resume_id, j.status, coalesce(j.archived, false) as archived,
   j.next_action, j.next_action_date, j.focused_at,
   facts.has_primary as has_submission, facts.unresolved as unresolved_submissions,
-  j.workflow_revision, facts.primary_submission_id, facts.material_updated_at
+  j.board_rank, j.workflow_revision, facts.primary_submission_id, facts.material_updated_at
 from public.company j
 cross join lateral (
   select coalesce(bool_or(s.is_primary), false) as has_primary,

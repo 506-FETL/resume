@@ -3,7 +3,12 @@ import { fireEvent, render, screen, cleanup } from '@testing-library/react'
 import { useState } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-import { issue, report, resume } from '@/pages/optimize/__SPEC__/fixture'
+import {
+  appliedFindings,
+  issue,
+  report,
+  resume,
+} from '@/pages/optimize/__SPEC__/fixture'
 import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
 import type { ResumeToolContext } from '@/modules/optimization/ui/tools/types'
 import useAtsStore from '@/pages/optimize/store'
@@ -15,12 +20,13 @@ import { saveExperience } from '../../benchmark/save'
 const api = vi.hoisted(() => ({
   offline: vi.fn(),
   sync: vi.fn(),
+  combined: vi.fn(),
   update: vi.fn(),
 }))
 
 vi.mock('@/store/user', async () => ({
   default: (await import('zustand')).create(() => ({
-    currentUser: { id: 'owner' },
+    currentUser: { id: 'reader' },
   })),
 }))
 
@@ -32,8 +38,18 @@ vi.mock('@/modules/resume/adapters/automerge/document/sync', () => ({
   syncAutomergeDocument: api.sync,
 }))
 
-vi.mock('@/composition/optimization/reports', () => ({
-  updateAtsConfig: api.update,
+vi.mock('@/modules/optimization/adapters/ats', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@/modules/optimization/adapters/ats')
+  >()),
+  applyAtsSuggestions: api.update,
+}))
+
+vi.mock('@/modules/optimization/adapters/progress', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@/modules/optimization/adapters/progress')
+  >()),
+  saveWithProgress: api.combined,
 }))
 
 const button = (name: string) => screen.getByRole('button', { name })
@@ -47,15 +63,20 @@ function show(resumeType: 'online' | 'offline', multiple = false) {
       issue('email', '邮箱', 'old@example.test', 'new@example.test'),
     )
 
-  useAtsStore.setState({ currentAtsConfig: data })
+  useAtsStore.setState({
+    selectedResumeId: data.resume_id,
+    selectedResumeType: resumeType,
+  })
+
+  state().acceptReport(data)
 
   function Editor() {
-    const [context, setContext] = useState<ResumeToolContext>({
+    const [context, setContext] = useState<ResumeToolContext>(() => ({
       resumeId: data.resume_id,
       resumeType,
       resume,
-      atsConfig: data,
-    })
+      atsConfig: state().currentAtsConfig,
+    }))
 
     return (
       <FormatterTool resumeContext={context} onResumeUpdated={setContext} />
@@ -70,18 +91,30 @@ function show(resumeType: 'online' | 'offline', multiple = false) {
 }
 
 beforeEach(() => {
-  api.update.mockResolvedValue(undefined)
+  api.update.mockImplementation(appliedFindings)
 })
 
 afterEach(() => {
   cleanup()
+  state().resetReports()
+  state().resetToolContext()
   useAtsStore.setState(useAtsStore.getInitialState())
   vi.resetAllMocks()
 })
 
 it('手动修改后若简历已写而报告失败，重试只同步报告，保留实际写入内容', async () => {
-  api.sync.mockResolvedValueOnce({ basics: { ...resume.basics, name: '林澄' } })
-  api.update.mockRejectedValueOnce(new Error('断网'))
+  api.combined.mockResolvedValueOnce({
+    data: {},
+    error: null,
+    progress: { status: 'pending' },
+  })
+
+  api.sync.mockImplementationOnce(async (_resolve, _id, _plan, commit) => {
+    await commit({ p_user_id: 'reader', p_resume_id: 'resume' })
+
+    return { basics: { ...resume.basics, name: '林澄' } }
+  })
+
   show('online')
   fireEvent.click(button('编辑'))
 
@@ -96,17 +129,48 @@ it('手动修改后若简历已写而报告失败，重试只同步报告，保�
     '简历已保存，报告未同步',
   )
 
-  expect(api.sync).toHaveBeenCalledWith('resume', [
-    expect.objectContaining({ after: '林澄' }),
+  expect(api.sync).toHaveBeenCalledWith(
+    expect.any(Function),
+    'resume',
+    expect.objectContaining({ keys: ['basics'] }),
+    expect.any(Function),
+  )
+
+  expect(api.sync.mock.calls[0][2].pending(resume)).toEqual([
+    expect.objectContaining({
+      path: ['basics', 'name'],
+      before: '林',
+      after: '林澄',
+    }),
   ])
 
   const read = () =>
     state().currentAtsConfig?.findings.high[0].fix.suggestions[0]
 
-  expect(read()).toMatchObject({ after: '林澄', fixed: false })
+  expect(read()).toMatchObject({ after: '林云', fixed: false })
+
+  expect(
+    state().appliedSuggestionDrafts(state().currentAtsConfig)?.['name:0'],
+  ).toMatchObject({ after: '林澄', fixed: false })
+
+  expect(api.combined).toHaveBeenCalledOnce()
+  expect(api.update).not.toHaveBeenCalled()
   fireEvent.click(button('同步报告'))
   expect(await screen.findByText('已保存到简历')).toBeInTheDocument()
-  expect(api.update).toHaveBeenCalledTimes(2)
+  expect(api.update).toHaveBeenCalledOnce()
+
+  expect(api.update.mock.calls[0]).toEqual(
+    api.combined.mock.calls[0].slice(1, 3),
+  )
+
+  expect(api.update.mock.calls[0][1]).toEqual([
+    expect.objectContaining({
+      id: 'name',
+      after: '林澄',
+      expected: expect.objectContaining({ after: '林云' }),
+    }),
+  ])
+
   expect(api.sync).toHaveBeenCalledOnce()
   expect(read()).toMatchObject({ after: '林澄', fixed: true })
 })
@@ -150,7 +214,11 @@ it('离线实际内容已变则中止，不更新报告', async () => {
 
   show('offline')
   fireEvent.click(button('应用修改'))
-  expect(await screen.findByRole('alert')).toHaveTextContent('原文已变化')
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    '要修改的字段已发生变化',
+  )
+
   expect(api.update).not.toHaveBeenCalled()
 
   expect(

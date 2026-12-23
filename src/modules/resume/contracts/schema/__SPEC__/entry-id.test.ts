@@ -7,10 +7,10 @@ import {
   applyResumeEntryIdPatches,
   cloneResumeWithFreshEntryIds,
   collectMissingResumeEntryIdPatches,
-  ensureResumeEntryIds,
   ensureResumeSectionEntryIds,
   hasCompleteResumeEntryIds,
 } from '../entry-id'
+import { normalizeResumeFormData } from '../normalize'
 
 function legacyResume() {
   const resume = createBlankResume()
@@ -27,7 +27,7 @@ function legacyResume() {
 
 test('旧条目的重复、空白或超长身份可稳定修复，重读不再产生补丁', () => {
   const source = legacyResume()
-  const normalized = ensureResumeEntryIds(structuredClone(source))
+  const normalized = normalizeResumeFormData(source)
 
   expect(hasCompleteResumeEntryIds(source)).toBe(false)
   expect(hasCompleteResumeEntryIds(normalized)).toBe(true)
@@ -50,7 +50,7 @@ test('补写旧身份仅触及仍存在的条目，不覆盖期间修改的正�
 
   const patches = collectMissingResumeEntryIdPatches(
     source,
-    ensureResumeEntryIds(structuredClone(source)),
+    normalizeResumeFormData(source),
   )
 
   const target = {
@@ -81,11 +81,11 @@ test('已有身份与待生成的旧身份相同，保留先出现的身份并�
   const source = legacyResume()
 
   const reserved =
-    ensureResumeEntryIds(legacyResume()).hobbies.hobbies[2].entryId
+    normalizeResumeFormData(legacyResume()).hobbies.hobbies[2].entryId
 
   source.hobbies.hobbies[0].entryId = reserved
 
-  const result = ensureResumeEntryIds(source)
+  const result = normalizeResumeFormData(source)
 
   expect(result.hobbies.hobbies[0].entryId).toBe(reserved)
   expect(result.hobbies.hobbies[2].entryId).not.toBe(reserved)

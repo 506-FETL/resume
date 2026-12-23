@@ -6,7 +6,7 @@ import type {
 } from '../shared/types'
 import type { AutomergeResumeDocument, ChangeFn } from './schema'
 import type { AutomergeSnapshotRow } from './persistence'
-import type { ResumeDocumentWrite } from '../../../contracts/save'
+import type { CloudDocumentWrite } from '../../supabase/document'
 import type { WriteOp } from '@/modules/resume/application/document/write-plan'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import {
@@ -165,7 +165,7 @@ export class DocumentManager {
 
   async saveToSupabase(
     handle: DocHandle<AutomergeResumeDocument>,
-    write: ResumeDocumentWrite,
+    write: CloudDocumentWrite,
     snapshot?: AutomergeResumeDocument,
   ) {
     this.notifySaveStart()

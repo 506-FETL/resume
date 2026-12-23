@@ -40,27 +40,16 @@ export async function readStartRequest(request: Request, config: Config) {
     return fail(400)
   }
 
-  if (!body || Object.keys(body).length !== 1) return fail(400)
-
-  const bearer = headers.get('authorization')
-
-  if (typeof body.owner === 'string' && uuid.test(body.owner)) {
-    if (!bearer || !/^Bearer [^\s,]+$/.test(bearer)) return fail(401)
-
-    return {
-      kind: 'cards',
-      owner: body.owner as string,
-      bearer,
-      base,
-      key,
-      preview,
-    } as const
-  }
-  if (bearer || typeof body.refresh_token !== 'string' || !body.refresh_token)
+  if (
+    !body ||
+    Object.keys(body).length !== 1 ||
+    headers.has('authorization') ||
+    typeof body.refresh_token !== 'string' ||
+    !body.refresh_token
+  )
     return fail(400)
 
   return {
-    kind: 'renew',
     refreshToken: body.refresh_token as string,
     base,
     key,

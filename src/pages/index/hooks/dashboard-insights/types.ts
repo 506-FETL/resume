@@ -57,19 +57,6 @@ export interface DashboardTimeline {
   loading: boolean
 }
 
-// ==================== 首页扩展模块（待跟进 / 漏斗 / ATS 趋势 / 本周活跃度） ====================
-
-// 待跟进岗位（首页 Top3 数据源）
-export interface FollowUpJob {
-  id: string
-  company: string
-  position: string
-  status: ApplicationStatus
-  statusLabel: string
-  // 距下一步天数：负=逾期，0=今天，正=未来，null=按陈旧度判定（无 next_action_date）
-  daysUntil: number | null
-}
-
 // 求职漏斗单阶段（按当前状态分布，非历史漏斗口径）
 export interface FunnelStage {
   status: ApplicationStatus

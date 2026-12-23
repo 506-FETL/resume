@@ -1,6 +1,7 @@
 import get from 'lodash/get'
 import isEqual from 'lodash/isEqual'
 import toPath from 'lodash/toPath'
+import { matchesEntryTarget } from '../contracts/schema/entry-id'
 import { FORM_DATA_KEYS } from '../contracts/fields'
 
 export interface ResumeFieldEdit {
@@ -8,6 +9,7 @@ export interface ResumeFieldEdit {
   before: unknown
   after: unknown
   expectedEntryId?: string
+  expectedFieldLabel?: string
 }
 
 export function planFieldEdits(edits: ResumeFieldEdit[]) {
@@ -25,22 +27,22 @@ export function planFieldEdits(edits: ResumeFieldEdit[]) {
 
   // 正文、协作文档及离线记录需要分别比对当前值。整批核实后才能开始写入。
   function pending(source: object) {
-    return fields.filter(({ path, before, after, expectedEntryId }) => {
-      if (expectedEntryId !== undefined) {
-        const entry = get(source, path.slice(0, -1))
-
-        if (entry?.entryId !== expectedEntryId || entry.hidden)
+    return fields.filter(
+      ({ path, before, after, expectedEntryId, expectedFieldLabel }) => {
+        if (
+          !matchesEntryTarget(source, path, expectedEntryId, expectedFieldLabel)
+        )
           throw new Error('经历已变化，请刷新简历后再试')
-      }
 
-      const current = get(source, path) ?? null
+        const current = get(source, path) ?? null
 
-      if (isEqual(current, after)) return false
-      if (!isEqual(current, before))
-        throw new Error('要修改的字段已发生变化，请重新检测后再应用')
+        if (isEqual(current, after)) return false
+        if (!isEqual(current, before))
+          throw new Error('要修改的字段已发生变化，请重新检测后再应用')
 
-      return true
-    })
+        return true
+      },
+    )
   }
 
   return { keys, pending }

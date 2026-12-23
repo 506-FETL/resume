@@ -2,6 +2,7 @@ import { resumeChanges } from '@/modules/resume/application/changes'
 import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
 import type { ResumeLabel } from '../../contracts/label'
+import { TransferConflict } from '../../domain/transfer'
 import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 import { isCloudResumeId } from '@/modules/resume/contracts/identity'
@@ -108,9 +109,7 @@ export async function uploadOfflineResumeToCloud(
           canonical((payload as Record<string, unknown>)[key]),
       )
     )
-      throw new Error(
-        '本地与已同步的云端内容不同，已保留本地简历。请核对两份内容后再处理。',
-      )
+      throw new TransferConflict()
 
     return { resume_id: existing.resume_id }
   }

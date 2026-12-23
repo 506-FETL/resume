@@ -68,7 +68,6 @@ export async function buildBootstrapInput({
 
     return {
       shareTokenSecret: null,
-      collaboratorLease: null,
       rpcInput: {
         p_protocol_version: 1,
         p_access_kind: 'owner',
@@ -81,6 +80,8 @@ export async function buildBootstrapInput({
         p_password_generation: null,
         p_session_id: null,
         p_collaborator_role: null,
+        p_collaboration_protocol_version: null,
+        p_member_lease_id: null,
         p_anonymous_id: null,
         p_anonymous_secret_hash: null,
       },
@@ -100,13 +101,6 @@ export async function buildBootstrapInput({
 
     return {
       shareTokenSecret: null,
-      collaboratorLease: {
-        protocolVersion: token.protocolVersion,
-        sessionId: token.sessionId,
-        resumeId: token.resumeId,
-        userId: token.userId,
-        memberLeaseId: token.memberLeaseId,
-      },
       rpcInput: {
         p_protocol_version: 1,
         p_access_kind: 'collaborator',
@@ -119,6 +113,8 @@ export async function buildBootstrapInput({
         p_password_generation: null,
         p_session_id: token.sessionId,
         p_collaborator_role: token.role,
+        p_collaboration_protocol_version: token.protocolVersion,
+        p_member_lease_id: token.memberLeaseId,
         p_anonymous_id: null,
         p_anonymous_secret_hash: null,
       },
@@ -158,7 +154,6 @@ export async function buildBootstrapInput({
 
   return {
     shareTokenSecret: tokenSecret,
-    collaboratorLease: null,
     rpcInput: {
       p_protocol_version: 1,
       p_access_kind: 'share',
@@ -171,6 +166,8 @@ export async function buildBootstrapInput({
       p_password_generation: token.passwordGeneration,
       p_session_id: null,
       p_collaborator_role: null,
+      p_collaboration_protocol_version: null,
+      p_member_lease_id: null,
       p_anonymous_id: anonymousId,
       p_anonymous_secret_hash: anonymousSecretHash,
     },

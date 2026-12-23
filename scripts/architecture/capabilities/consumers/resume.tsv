@@ -1,5 +1,4 @@
 provider	loading	runtime	consumer	symbols
-src/composition/resume/catalog/activity.ts	static	browser	src/composition/workspace/insights.ts	readLatestVersions
 src/composition/resume/catalog/ats-projections.ts	static	browser	src/composition/optimization/reports.ts	readResumeReportSelection
 src/composition/resume/catalog/ats-projections.ts	static	browser	src/pages/optimize/store/picker-queries.ts	readResumeReportOptions
 src/composition/resume/catalog/history.ts	static	browser	src/pages/history/store/options.ts	listHistoryResumeOptions
@@ -122,8 +121,6 @@ src/composition/resume/offline/local-documents.ts	static	browser	src/composition
 src/composition/resume/offline/local-documents.ts	static	browser	src/composition/optimization/generate-variant.ts	getOfflineResumeById
 src/composition/resume/offline/local-documents.ts	static	browser	src/composition/resume/document/open.ts	getOfflineResumeById
 src/composition/resume/offline/local-documents.ts	static	browser	src/flows/resume/access.ts	checkOfflineResume,readOfflineResumeMetadata,readOfflineResumeSection,readOfflineVariantMetadata
-src/composition/resume/offline/local-documents.ts	static	browser	src/flows/resume/offline-transfer/sync.ts	hasOfflineResumes
 src/composition/resume/offline/local-documents.ts	static	browser	src/pages/assistant/hooks/canvas/canvas-resume.ts	readOfflineResumeRevision
 src/composition/resume/offline/local-documents.ts	static	browser	src/pages/resume/hooks/use-derive-jd.ts	readOfflineResumeJobDescription
 src/composition/resume/offline/migration.ts	dynamic	browser	src/store/resume-library/actions/resume-sync.ts	syncOfflineResumesToCloud
-src/composition/resume/offline/migration.ts	static	browser	src/flows/resume/offline-transfer/sync.ts	syncOfflineResumesToCloud

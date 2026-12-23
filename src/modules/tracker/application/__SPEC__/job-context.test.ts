@@ -27,7 +27,7 @@ function setup() {
   const jobs = {
     read: vi.fn(async () => job),
     ownsResume: vi.fn(async () => true),
-    bind: vi.fn(async () => job),
+    bind: vi.fn(async (): Promise<JobContext | null> => job),
     description: vi.fn(async () => '文本'),
   }
 
@@ -65,14 +65,14 @@ it('A 切换到 B 再返回 A，旧的归属确认不能触发绑定', async () 
     return true
   })
 
-  await expect(context.bindJobResume(job.id, 'resume')).rejects.toThrow(
-    '账号已切换',
-  )
+  await expect(
+    context.bindJobResume(job.id, 'resume', () => true, null),
+  ).rejects.toThrow('账号已切换')
 
   expect(jobs.bind).not.toHaveBeenCalled()
   expect(jobsChanged).not.toHaveBeenCalled()
-  await context.bindJobResume(job.id, 'resume')
-  expect(jobs.bind).toHaveBeenCalledWith('owner', job.id, 'resume')
+  await context.bindJobResume(job.id, 'resume', () => true, null)
+  expect(jobs.bind).toHaveBeenCalledWith('owner', job.id, 'resume', null)
   expect(jobsChanged).toHaveBeenCalledTimes(1)
 })
 
@@ -89,9 +89,9 @@ it('未登录不发起岗位请求，绑定后账号变化不向新账号发布�
     return job
   })
 
-  await expect(context.bindJobResume(job.id, 'resume')).rejects.toThrow(
-    '账号已切换',
-  )
+  await expect(
+    context.bindJobResume(job.id, 'resume', () => true, null),
+  ).rejects.toThrow('账号已切换')
 
   expect(jobsChanged).not.toHaveBeenCalled()
 })
@@ -108,4 +108,24 @@ it('延后读取的描述以当前岗位和账号代次复用，不能返回先�
   jobs.description.mockResolvedValueOnce('新文本')
   await expect(read()).resolves.toBe('新文本')
   expect(jobs.description).toHaveBeenCalledTimes(2)
+})
+
+it('绑定条件不匹配时核实同一条结果，拒绝覆盖后来换上的简历', async () => {
+  const { context, jobs, jobsChanged } = setup()
+
+  jobs.bind.mockResolvedValueOnce(null).mockResolvedValueOnce(null)
+
+  await expect(
+    context.bindJobResume(job.id, 'resume', () => true, 'old'),
+  ).resolves.toEqual(job)
+
+  expect(jobs.bind).toHaveBeenCalledWith('owner', job.id, 'resume', 'old')
+
+  jobs.read.mockResolvedValueOnce({ ...job, resumeId: 'other' })
+
+  await expect(
+    context.bindJobResume(job.id, 'resume', () => true, 'old'),
+  ).rejects.toThrow('已更换')
+
+  expect(jobsChanged).toHaveBeenCalledTimes(1)
 })

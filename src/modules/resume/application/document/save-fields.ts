@@ -5,7 +5,7 @@ import {
 } from '../../domain/field-edits'
 import type { ResumeSchema } from '../../contracts/schema/form'
 import { normalizeResumeFormData } from '../../contracts/schema/normalize'
-import { ensureResumeEntryIds } from '../../contracts/schema/entry-id'
+import { ensureResumeSectionEntryIds } from '../../contracts/schema/entry-id'
 import { setLeaf } from './set-leaf'
 
 interface FieldWritePorts {
@@ -59,10 +59,13 @@ export function createResumeFieldWriter(ports: FieldWritePorts) {
         setLeaf(resume, path, after)
       }
 
-      saved = ensureResumeEntryIds(resume)
+      saved = resume
 
+      // 字段替换可能包含全新的条目，只给实际修改的栏目补标识。
       return Object.fromEntries(
-        Object.entries(saved).filter(([key]) => sections.has(key)),
+        plan.keys
+          .filter((key) => sections.has(key))
+          .map((key) => [key, ensureResumeSectionEntryIds(key, resume[key])]),
       )
     })
 

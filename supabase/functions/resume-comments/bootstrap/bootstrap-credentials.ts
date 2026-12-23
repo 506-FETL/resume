@@ -6,14 +6,7 @@ import {
   isUuidValue,
   COLLABORATION_SESSION_PATTERN,
   isPositiveSafeInteger,
-  isFutureTimestamp,
 } from '../threads/validation.ts'
-import type {
-  AdminClient,
-  CollaborationSessionRow,
-  CollaborationMemberRow,
-} from '../types.ts'
-import type { BootstrapInputContext } from './bootstrap-types.ts'
 
 export function invalidBootstrapCredential(
   message = '评论访问凭证无效',
@@ -89,65 +82,5 @@ export function validateShareTokenClaims(value: unknown) {
     scopeId: value.scopeId,
     versionId: value.versionId,
     passwordGeneration: value.passwordGeneration,
-  }
-}
-
-export async function assertCollaboratorBootstrapLease(
-  admin: AdminClient,
-  lease: BootstrapInputContext['collaboratorLease'],
-) {
-  if (!lease) return
-
-  const [sessionResult, memberResult] = await Promise.all([
-    admin
-      .from('resume_comment_collaboration_sessions')
-      .select('session_id,resume_id,protocol_version,expires_at,revoked_at')
-      .eq('session_id', lease.sessionId)
-      .eq('resume_id', lease.resumeId)
-      .eq('protocol_version', lease.protocolVersion)
-      .maybeSingle(),
-    admin
-      .from('resume_comment_collaboration_members')
-      .select(
-        'session_id,user_id,member_lease_id,protocol_version,expires_at,revoked_at',
-      )
-      .eq('session_id', lease.sessionId)
-      .eq('user_id', lease.userId)
-      .eq('protocol_version', lease.protocolVersion)
-      .maybeSingle(),
-  ])
-
-  const session = sessionResult.data as Pick<
-    CollaborationSessionRow,
-    | 'session_id'
-    | 'resume_id'
-    | 'protocol_version'
-    | 'expires_at'
-    | 'revoked_at'
-  > | null
-
-  const member = memberResult.data as Pick<
-    CollaborationMemberRow,
-    | 'session_id'
-    | 'user_id'
-    | 'member_lease_id'
-    | 'protocol_version'
-    | 'expires_at'
-    | 'revoked_at'
-  > | null
-
-  if (
-    sessionResult.error ||
-    memberResult.error ||
-    !session ||
-    !member ||
-    session.revoked_at ||
-    member.revoked_at ||
-    !isFutureTimestamp(session.expires_at) ||
-    !isFutureTimestamp(member.expires_at) ||
-    (lease.protocolVersion === 2 &&
-      member.member_lease_id !== lease.memberLeaseId)
-  ) {
-    throw new CommentApiError('unauthorized', '协作评论凭证已失效', 401)
   }
 }

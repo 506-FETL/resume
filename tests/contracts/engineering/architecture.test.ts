@@ -131,6 +131,20 @@ test('仅实际运行的静态依赖形成同步加载环，能识别别名和�
   )
 })
 
+test('路由预加载与异步组件不能循环加载自身的入口', () => {
+  const runtime = staticImports(
+    edges
+      .filter(({ kind }) => kind !== 'type')
+      .map((edge) => ({ ...edge, kind: 'static' as const })),
+  )
+
+  const groups = cycles(runtime).filter((group) =>
+    group.some((file) => /^src\/(routes|pages)\//.test(file)),
+  )
+
+  assert.deepEqual(groups, [])
+})
+
 test('检查仓库的静态引用环', () => {
   assert.deepEqual(cycles(graph), [])
 })

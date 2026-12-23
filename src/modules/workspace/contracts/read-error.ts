@@ -1,4 +1,4 @@
-type Failure = 'denied' | 'batch-unavailable' | 'failed'
+type Failure = 'denied' | 'failed'
 
 export class WorkspaceReadError extends Error {
   readonly reason: Failure

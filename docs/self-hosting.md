@@ -6,16 +6,15 @@
 
 使用 Node.js 24、pnpm 10.33.3，在项目根目录的 `.env.local` 中配置：
 
-| 变量                                     | 说明                                                                  |
-| ---------------------------------------- | --------------------------------------------------------------------- |
-| `VITE_SUPABASE_URL`                      | 必需，Supabase 项目 URL                                               |
-| `VITE_SUPABASE_PUBLISHABLE_KEY`          | 必需，可公开的 publishable / anon key                                 |
-| `VITE_BASE_URL`                          | 站点基地址，用于认证回调和分享链接                                    |
-| `VITE_SUPABASE_FUNCTION_REGION`          | 可选，数据库密集函数的统一区域；默认 `us-east-1`，`auto` 使用自动选择 |
-| `VITE_RESUME_COMMENTS_FUNCTION_REGION`   | 可选，覆盖评论及实时协作函数区域                                      |
-| `VITE_JOB_SUBMISSIONS_FUNCTION_REGION`   | 可选，覆盖投递记录及原件函数区域                                      |
-| `VITE_RESUME_SHARE_FUNCTION_REGION`      | 可选，覆盖分享读取与管理写入函数区域                                  |
-| `VITE_COLLABORATION_PROTOCOL_V2_ENABLED` | 可选，协作协议 v2 开关；当前默认关闭                                  |
+| 变量                                   | 说明                                                                  |
+| -------------------------------------- | --------------------------------------------------------------------- |
+| `VITE_SUPABASE_URL`                    | 必需，Supabase 项目 URL                                               |
+| `VITE_SUPABASE_PUBLISHABLE_KEY`        | 必需，可公开的 publishable / anon key                                 |
+| `VITE_BASE_URL`                        | 站点基地址，用于认证回调和分享链接                                    |
+| `VITE_SUPABASE_FUNCTION_REGION`        | 可选，数据库密集函数的统一区域；默认 `us-east-1`，`auto` 使用自动选择 |
+| `VITE_RESUME_COMMENTS_FUNCTION_REGION` | 可选，覆盖评论及实时协作函数区域                                      |
+| `VITE_JOB_SUBMISSIONS_FUNCTION_REGION` | 可选，覆盖投递记录及原件函数区域                                      |
+| `VITE_RESUME_SHARE_FUNCTION_REGION`    | 可选，覆盖分享读取与管理写入函数区域                                  |
 
 `VITE_` 变量会写入浏览器构建产物，只能放公开配置。模型密钥、service role key 和评论签名密钥放在服务端。
 
@@ -68,6 +67,8 @@ pnpm preview
 
 准备 Supabase CLI 和目标项目。仓库已包含 [`supabase/config.toml`](../supabase/config.toml) 与[迁移](../supabase/migrations/)，无需重新初始化。CLI 用法参见官方[环境管理](https://supabase.com/docs/guides/deployment/managing-environments)和[函数部署](https://supabase.com/docs/guides/functions/deploy)文档。
 
+工作台在 Vercel 构建时默认只合并过期会话的续期和首次读取。其他环境部署了工作台服务端入口后，可显式配置 `WORKSPACE_START=refresh`。原来的 `WORKSPACE_START=1` 已退出，有效会话直接读取数据。
+
 ### 1. 链接项目并应用迁移
 
 ```bash
@@ -78,7 +79,11 @@ supabase db push
 supabase migration list
 ```
 
-先确认项目和 dry-run 列表，再执行正式迁移；已有数据库还需核对远端迁移记录。
+先确认项目和 dry-run 列表，再执行正式迁移。已有数据库还需核对远端迁移记录。
+
+升级已有实例时，先应用数据库迁移并核对账本，再部署本次改动涉及的 Edge 函数，最后发布前端。资料同步触发器随数据库迁移安装，客户端改名或上传头像时无需额外查询部署状态。涉及上传预约和投递来源时，数据库与函数应在同一发布窗口切换，等待旧请求结束再恢复相关写入。若版本未对齐，先完成升级，不要让客户端自动改用旧写入方式。
+
+本轮[精简迁移](superpowers/plans/2026-12-23-simplification.md)还会收回未带回执的历史写入权限，移除工作台七参数统计和评论旧签名。已有站点先确认旧调用方退出，或在维护窗口停止相关流量并等待已发出的请求结束。先备好新配置和发布包，再按顺序更新数据库、函数和前端，核对后恢复流量。新协作会话只用 v2，存量会话保留原期限。不要根据停用状态猜测旧分享是否要设密。
 
 ### 2. 设置服务端密钥
 
@@ -112,7 +117,7 @@ supabase functions deploy job-submissions
 supabase functions deploy experience-sources
 ```
 
-用 `supabase functions list` 核对七个业务函数。简历导入和职位描述解析使用 DeepSeek，可单独设置 `DEEPSEEK_API_KEY`，未设置时兼容上面的密钥。线上导入日限额可用 `RESUME_IMPORT_USER_DAILY_LIMIT`、`RESUME_IMPORT_GLOBAL_DAILY_LIMIT` 调整。本机读取不依赖在线识别。
+用 `supabase functions list` 核对七个业务函数。模型代理、简历导入和职位描述解析统一读取 `OPENAI_API_KEY`。沿用生产实例已有的变量名，值为 DeepSeek 密钥。发布前核对配置。线上导入日限额可用 `RESUME_IMPORT_USER_DAILY_LIMIT`、`RESUME_IMPORT_GLOBAL_DAILY_LIMIT` 调整。本机读取不依赖在线识别。
 
 ### 4. 配置认证回调并验收
 
@@ -135,12 +140,11 @@ supabase functions deploy github-stars-refresh
 supabase functions deploy backend-ops-monitor
 ```
 
-| Secret                                    | 用途                         |
-| ----------------------------------------- | ---------------------------- |
-| `BACKEND_MAINTENANCE_TOKEN`               | 后端维护调用鉴权，至少 32 位 |
-| `GITHUB_TOKEN`                            | GitHub stars 缓存刷新        |
-| `OPS_ALERT_WEBHOOK_URL`                   | 后端运维告警                 |
-| `COLLABORATION_LEGACY_REGISTER_CUTOFF_AT` | 可选，旧协作注册流程截止时间 |
+| Secret                      | 用途                         |
+| --------------------------- | ---------------------------- |
+| `BACKEND_MAINTENANCE_TOKEN` | 后端维护调用鉴权，至少 32 位 |
+| `GITHUB_TOKEN`              | GitHub stars 缓存刷新        |
+| `OPS_ALERT_WEBHOOK_URL`     | 后端运维告警                 |
 
 部署函数不会自动启用定时调用。开启前，将同一个维护令牌配置为 Edge secret 和 Vault secret，再设置项目 URL 与开关：
 

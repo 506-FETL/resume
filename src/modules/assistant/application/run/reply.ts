@@ -67,6 +67,7 @@ export async function persistAssistantReply(
     saved.id !== message.id ||
     saved.conversationId !== message.conversationId ||
     saved.userId !== message.userId ||
+    saved.replyTo !== message.replyTo ||
     saved.role !== 'assistant'
   )
     throw new Error('回复保存回执与本次对话不匹配')

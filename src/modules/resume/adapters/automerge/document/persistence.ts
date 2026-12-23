@@ -1,5 +1,5 @@
 import type { ResolveTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
-import type { ResumeDocumentWrite } from '../../../contracts/save'
+import type { CloudDocumentWrite } from '../../supabase/document'
 import type { AutomergeUrl, DocHandle, Repo } from '@automerge/automerge-repo'
 import type { DocumentInitializationSource } from '../shared/types'
 import { saveResumeDocument } from '@/modules/resume/adapters/supabase/document'
@@ -121,7 +121,7 @@ export class AutomergeDocumentPersistence {
 
   private seedRevision?: string
 
-  initialWrite(): ResumeDocumentWrite {
+  initialWrite(): CloudDocumentWrite {
     return { config: {}, expectedUpdatedAt: this.seedRevision }
   }
 
@@ -172,7 +172,7 @@ export class AutomergeDocumentPersistence {
 
   async saveHandle(
     handle: DocHandle<AutomergeResumeDocument>,
-    write: ResumeDocumentWrite,
+    write: CloudDocumentWrite,
     snapshot?: AutomergeResumeDocument,
   ) {
     const doc = snapshot ?? handle.doc()

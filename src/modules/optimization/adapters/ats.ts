@@ -7,24 +7,15 @@ import type {
   AtsCreatePayload,
   AtsEvaluationResult,
   AtsRecordId,
-  FindingsGroup,
   FixChecklistItem,
-  Summary,
 } from '@/modules/optimization/contracts/ats'
+import type { ProgressReport } from '../application/adopt-suggestions'
 import type { suggestionChanges } from '../domain/ats/result/persisted-findings'
 import { deepEqual, isRecord } from '../domain/ats/result/values'
 import { atsReportFields } from '@/lib/transport/supabase/ats-reports'
 import supabase from '@/lib/transport/supabase/client'
 import { collectPages } from '@/lib/transport/supabase/pagination'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
-
-export interface AtsSummaryRecord {
-  id: AtsRecordId
-  resume_id: string
-  created_at: string
-  findings: FindingsGroup | null
-  summary: Pick<Summary, 'overall_score'> | null
-}
 
 export async function getAtsFromUserId(resumeId?: string) {
   const user = await readSessionOwner()
@@ -50,38 +41,6 @@ export async function getAtsFromUserId(resumeId?: string) {
 
     return data as AtsEvaluationResult[]
   })
-}
-
-export interface AtsReportSummary {
-  id: AtsRecordId
-  resume_id: string
-  created_at: string
-  overall_score: number | null
-}
-
-async function readAtsReportSummaries(
-  userId: string,
-): Promise<AtsReportSummary[]> {
-  const rows: AtsReportSummary[] = []
-  const pageSize = 500
-
-  for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await supabase
-      .from('ats')
-      .select('id,resume_id,created_at,overall_score:summary->overall_score')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-      .range(offset, offset + pageSize - 1)
-
-    if (error) throw error
-
-    rows.push(...(data as AtsReportSummary[]))
-
-    if (data.length < pageSize) break
-  }
-
-  return rows
 }
 
 export function bindLatestAtsSelection(read: ReadResumeReportSelection) {
@@ -128,51 +87,7 @@ export async function getAtsReport(
   return data as AtsEvaluationResult
 }
 
-export async function listAtsSummaries(): Promise<AtsSummaryRecord[]> {
-  const user = await readSessionOwner()
-
-  if (!user) throw new Error('用户未登录')
-
-  const [summaries, latestFindings] = await Promise.all([
-    readAtsReportSummaries(user.id),
-    readLatestAtsFindings(user.id),
-  ])
-
-  const findings = new Map(latestFindings.map((row) => [row.id, row.findings]))
-
-  return summaries.map(({ overall_score, ...row }) => ({
-    ...row,
-    summary: overall_score === null ? null : { overall_score },
-    findings: findings.get(row.id) ?? null,
-  }))
-}
-
-async function readLatestAtsFindings(userId: string) {
-  const rows: { id: AtsRecordId; findings: FindingsGroup | null }[] = []
-  const pageSize = 500
-
-  for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await supabase
-      .from('latest_ats_reports')
-      .select('id,findings')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-      .range(offset, offset + pageSize - 1)
-
-    if (error) throw error
-
-    rows.push(...data)
-
-    if (data.length < pageSize) break
-  }
-
-  return rows
-}
-
-type ProgressReport = Pick<AtsEvaluationResult, 'id' | 'resume_id' | 'user_id'>
-
-async function progressTarget(report: ProgressReport) {
+export async function progressTarget(report: ProgressReport) {
   const user = await readSessionOwner()
 
   if (!user || user.id !== report.user_id)
@@ -192,6 +107,15 @@ export async function applyAtsSuggestions(
 
   if (error?.code === 'PS409') return null
   if (error) throw error
+
+  return confirmAppliedFindings(report, changes, data)
+}
+
+export function confirmAppliedFindings(
+  report: ProgressReport,
+  changes: ReturnType<typeof suggestionChanges>,
+  data: unknown,
+) {
   if (
     !isRecord(data) ||
     !changes.every((change) => {

@@ -190,19 +190,37 @@ it('保留请求编号和配额身份，正确区分未登录、额度、附件�
   await expect(requestLLM({})).rejects.toThrow('502')
 })
 
-it('修复非严格 JSON 中的换行、内嵌引号与末尾逗号，仍拒绝无法组成对象的结果', () => {
-  const raw =
-    '说明 \u200b{"text":"段落\n\r\t"示例"完成\u0001","tags":["A", ], "quote":"a\\"b",} 结束'
+it('严格解析完整对象和完整代码块，保留已转义的引号和换行', () => {
+  const input = { text: '他说"内容"\n第二行', tags: ['A'] }
+  const raw = JSON.stringify(input)
 
-  expect(parseLlmJsonObject(raw)).toEqual({
-    text: '段落\n\r\t"示例"完成',
-    tags: ['A'],
-    quote: 'a"b',
-  })
+  expect(parseLlmJsonObject(raw)).toEqual(input)
+  expect(parseLlmJsonObject('\ufeff```json\n' + raw + '\n```')).toEqual(input)
+})
 
-  expect(() => parseLlmJsonObject('[]')).toThrow('有效的 JSON')
-  vi.spyOn(console, 'error').mockImplementation(() => {})
-  expect(() => parseLlmJsonObject('{"bad": nope}')).toThrow()
+it.each([
+  '[]',
+  'null',
+  '[{}]',
+  '说明 {}',
+  '```json\n{}',
+  '{} {}',
+  '{"text":"未结束',
+  '{"text":"a"b"}',
+  '{"text":"a\nb"}',
+  '{"text":"简历原文",}',
+])('拒绝不完整或歧义输出，不记录原文 %#', (raw) => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+  try {
+    expect(() => parseLlmJsonObject(raw)).toThrow(
+      /^LLM 未返回有效的 JSON 对象，请重试$/,
+    )
+
+    expect(log).not.toHaveBeenCalled()
+  } finally {
+    log.mockRestore()
+  }
 })
 
 it('缺少余额头的响应不会生成虚假的零余额回执', async () => {

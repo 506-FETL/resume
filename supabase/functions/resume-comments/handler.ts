@@ -173,11 +173,7 @@ export async function handleCommentRequest(req: Request) {
     )
 
     const resolvedAccess = await timeOperation('access_rpc', () =>
-      resolveCommentAccessRpc(
-        admin,
-        accessInput.rpcInput,
-        accessInput.collaboratorLease,
-      ),
+      resolveCommentAccessRpc(admin, accessInput.rpcInput),
     )
 
     await timeOperation('access_token', () =>

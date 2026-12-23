@@ -9,7 +9,7 @@ import { uploadOfflineResumeToCloud } from './supabase/form'
 export async function syncOfflineResumesToCloud(
   read: ReadOfflineResume,
   prepareTarget: PrepareTarget,
-  selectedIds?: string[],
+  selectedIds: string[],
 ) {
   const user = await readSessionOwner()
 

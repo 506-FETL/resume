@@ -60,26 +60,9 @@ export interface ResumeShareReleaseSummary {
   createdAt: string
 }
 
-export interface ResumeShareReviewRelease {
-  id: string
-  shareId: string
-  releaseNo: number
-  shareLabel: string | null
-  displayName: string | null
-  archivedAt: string | null
-  isCurrent: boolean
-  createdAt: string
-}
-
 export type ReadPublishedTemplate = (
   manifest: unknown,
 ) => Promise<TemplateDefinition>
-
-export interface ResumeShareReviewPayload {
-  snapshot: PersistedResumeSnapshot
-  templateDefinition: TemplateDefinition
-  displayName: string | null
-}
 
 export type CurrentResumeShareSnapshotProvider = (
   resumeId: string,

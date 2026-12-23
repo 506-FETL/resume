@@ -107,35 +107,39 @@ test('续期后优先返回 SDK 会话，列表滞后时仍只读当前账号的
   expect(query[1]?.redirect).toBe('error')
 })
 
-test('已有登录只读一次列表，服务端不代为刷新，空列表保留真实零计数', async () => {
+test('续期附带的移动端摘要不含模板，保留真实零计数', async () => {
   const send = vi
     .fn<typeof fetch>()
-    .mockResolvedValue(
+    .mockResolvedValueOnce(Response.json(auth))
+    .mockResolvedValueOnce(
       Response.json([], { headers: { 'content-range': '*/0' } }),
     )
 
-  const r = await call(send, { owner }, { authorization: 'Bearer current' })
+  const r = await call(send)
 
-  expect(await r.json()).toEqual({ data: [], count: 0 })
+  const lines = (await r.text())
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+
+  expect(lines).toEqual([auth, { data: [], count: 0 }])
 
   expect(
-    new URL(String(send.mock.calls[0][0])).searchParams.get('select'),
+    new URL(String(send.mock.calls[1][0])).searchParams.get('select'),
   ).toBe('resume_id,created_at,updated_at,type,display_name,parent_resume_id')
 
-  expect(send).toHaveBeenCalledOnce()
-
-  expect(new Headers(send.mock.calls[0][1]?.headers).get('authorization')).toBe(
-    'Bearer current',
-  )
+  expect(send).toHaveBeenCalledTimes(2)
 })
 
-test('禁止跨站、任意目标以及未带身份的查询', async () => {
+test('只接受同域续期，拒绝单独代理列表、跨站请求与任意目标', async () => {
   const send = vi.fn<typeof fetch>()
 
   for (const r of [
     await call(send, token, { 'sec-fetch-site': 'cross-site' }),
     await call(send, token, { 'x-workspace-start': '' }),
     await call(send, { owner }),
+    await call(send, { owner }, { authorization: 'Bearer current' }),
+    await call(send, token, { authorization: 'Bearer current' }),
     await call(send, { ...token, owner }),
     await call(send, { ...token, url: 'https://other.invalid' }),
     await call(send, { owner: 'other' }, { authorization: 'Bearer current' }),

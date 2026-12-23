@@ -5,6 +5,7 @@ import {
   form,
   get,
   invite,
+  connectGuest,
   invoke,
   leave,
   ok,
@@ -193,8 +194,7 @@ it('待连接时远端结束，释放暂存身份并且忽略清理异常', asyn
 })
 
 it('访客离开网络失败时仍停止富文本并释放本地状态', async () => {
-  doc.canPersist.mockReturnValue(false)
-  await get().joinSession(invite)
+  await connectGuest()
 
   const access = get().commentAccess
 
@@ -214,8 +214,7 @@ it('访客离开网络失败时仍停止富文本并释放本地状态', async (
 it.each(['success', 'error'])(
   '离开请求返回 %s 前远端已结束，回执不覆盖结束提示',
   async (outcome) => {
-    doc.canPersist.mockReturnValue(false)
-    await get().joinSession(invite)
+    await connectGuest()
 
     const request = deferred<unknown>()
 
@@ -226,7 +225,9 @@ it.each(['success', 'error'])(
     get().handleRemoteShareEnd()
 
     if (outcome === 'success')
-      request.resolve(ok({ protocolVersion: 2, revoked: true }))
+      request.resolve(
+        ok({ sessionId: invite.sessionId, protocolVersion: 2, revoked: true }),
+      )
     else request.reject(new Error('迟到失败'))
 
     await stop

@@ -3,7 +3,11 @@ import type { ResumeSnapshot } from '../../contracts/history'
 import { stableSerialize } from '../../domain/history/snapshot'
 
 export async function createResumeSnapshotHash(snapshot: ResumeSnapshot) {
-  const content = stableSerialize(snapshot)
+  return historyDigest(snapshot)
+}
+
+export async function historyDigest(value: unknown) {
+  const content = stableSerialize(value)
 
   // 摘要字段不能回退成完整正文（可能包含照片）。
   if (!globalThis.crypto?.subtle) return sha256Hex(content)

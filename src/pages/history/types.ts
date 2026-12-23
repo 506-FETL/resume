@@ -9,6 +9,7 @@ export type { RestoreStrategy } from '@/modules/resume/contracts/history'
 export interface RestoreSelection {
   resumeId: string
   versionId: number
+  targetNo: number
   targetRevision: string
   revision: string | null
   operationId: string

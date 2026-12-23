@@ -146,7 +146,6 @@ export const workspaceSources: Record<string, string[]> = {
     'modules/workspace/contracts/read-error',
     'modules/workspace/adapters/dashboard-cards',
     'modules/workspace/adapters/insights',
-    'modules/resume/adapters/supabase/catalog/activity',
     'modules/resume/adapters/indexeddb/dashboard',
     'pages/index/store',
     'pages/index/opening-cards',

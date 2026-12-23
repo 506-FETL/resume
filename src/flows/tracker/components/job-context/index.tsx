@@ -15,7 +15,7 @@ import { jobContextUrl } from '@/routes/tracker/job-context-url'
 import { readJobContext } from '@/flows/tracker/job-context'
 import { useJobContextStore } from '@/store/tracker/job-context'
 import { isHistoryPage, prepareHistoryTarget } from '@/routes/resume/history'
-import { isResumeLibrary } from '@/routes/resume/library'
+import { isResumeLibrary } from '@/routes/policy'
 import {
   isOptimizePage,
   prepareOptimizeReport,

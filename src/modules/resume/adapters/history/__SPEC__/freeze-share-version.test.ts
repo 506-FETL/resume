@@ -35,7 +35,11 @@ it('冻结回执只用真实版本正文，通知前再次核对账号', async (
   const current = vi.fn()
 
   result(row)
-  expect(await freezeShareVersion(command, current)).toEqual(row)
+
+  expect(
+    await freezeShareVersion(command, current, { displayName: null }),
+  ).toEqual(row)
+
   expect(current.mock.calls).toEqual([['owner'], ['owner']])
   expect(notify).toHaveBeenCalledOnce()
 
@@ -65,7 +69,11 @@ it.each([
   { snapshot: null },
 ])('冻结回执异常 %j 时不能确认或回退到普通新增', async (changes) => {
   result({ ...row, ...changes })
-  await expect(freezeShareVersion(command, vi.fn())).rejects.toThrow('回执')
+
+  await expect(
+    freezeShareVersion(command, vi.fn(), { displayName: null }),
+  ).rejects.toThrow('回执')
+
   expect(db.insert).not.toHaveBeenCalled()
   expect(notify).not.toHaveBeenCalled()
 })
@@ -87,7 +95,9 @@ it.each([
 ])('冻结按 %s 区分明确拒绝原因 %s', async (code, reason) => {
   reject('任意错误消息', { code })
 
-  await expect(freezeShareVersion(command, vi.fn())).rejects.toMatchObject({
+  await expect(
+    freezeShareVersion(command, vi.fn(), { displayName: null }),
+  ).rejects.toMatchObject({
     reason,
   })
 
@@ -97,7 +107,11 @@ it.each([
 
 it('数据库中断保持未确认，读回时账号代次已变化则停止通知', async () => {
   reject('连接失败', { code: '08006' })
-  await expect(freezeShareVersion(command, vi.fn())).rejects.toThrow('尚未确认')
+
+  await expect(
+    freezeShareVersion(command, vi.fn(), { displayName: null }),
+  ).rejects.toThrow('尚未确认')
+
   result(row)
 
   const guard = vi
@@ -107,7 +121,10 @@ it('数据库中断保持未确认，读回时账号代次已变化则停止通�
       throw Error('切换账号')
     })
 
-  await expect(freezeShareVersion(command, guard)).rejects.toThrow('切换账号')
+  await expect(
+    freezeShareVersion(command, guard, { displayName: null }),
+  ).rejects.toThrow('切换账号')
+
   expect(notify).not.toHaveBeenCalled()
 })
 
@@ -116,9 +133,9 @@ it.each(['08006', '08007', '08003', '40003', 'PGRST000', '', undefined])(
   async (code) => {
     reject('gateway timeout', { code })
 
-    await expect(freezeShareVersion(command, vi.fn())).rejects.toThrow(
-      '尚未确认',
-    )
+    await expect(
+      freezeShareVersion(command, vi.fn(), { displayName: null }),
+    ).rejects.toThrow('尚未确认')
 
     expect(notify).not.toHaveBeenCalled()
   },
@@ -126,6 +143,10 @@ it.each(['08006', '08007', '08003', '40003', 'PGRST000', '', undefined])(
 
 it.each([408, 504])('HTTP %i 网关超时不能推断事务回滚', async (status) => {
   resolveRequest.mockReturnValueOnce({ status, error: { code: '57014' } })
-  await expect(freezeShareVersion(command, vi.fn())).rejects.toThrow('尚未确认')
+
+  await expect(
+    freezeShareVersion(command, vi.fn(), { displayName: null }),
+  ).rejects.toThrow('尚未确认')
+
   expect(notify).not.toHaveBeenCalled()
 })

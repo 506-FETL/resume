@@ -2,18 +2,15 @@ import { WorkspaceReadError } from '@/modules/workspace/contracts/read-error'
 import { create } from 'zustand'
 import type { DashboardResource } from './types'
 
-export function createDashboardResource<T>(
-  empty: T,
-  fetcher: (owner: string) => Promise<T>,
-) {
+export function createDashboardResource<T>(empty: T) {
   const initial = { data: empty, loading: true, error: null, hasLoaded: false }
-  let owner: string | null = null
+  let retryRead: (() => Promise<T>) | undefined
   let pending: Promise<T> | undefined
 
   const useResource = create<DashboardResource<T>>(() => ({
     ...initial,
     retry() {
-      if (owner) load(owner)
+      if (retryRead) load(retryRead)
     },
   }))
 
@@ -24,10 +21,10 @@ export function createDashboardResource<T>(
     hasLoaded: true,
   }
 
-  function load(accountId: string | null, read = fetcher) {
-    owner = accountId
-
-    if (!owner) {
+  function load(read?: () => Promise<T>) {
+    if (!read) {
+      retryRead = undefined
+      pending = undefined
       useResource.setState(anonymous, true)
 
       return
@@ -35,8 +32,9 @@ export function createDashboardResource<T>(
 
     if (pending) return
 
-    const task = read(owner)
+    const task = read()
 
+    retryRead = read
     pending = task
     useResource.setState({ loading: true, error: null })
 
@@ -52,17 +50,11 @@ export function createDashboardResource<T>(
 
         pending = undefined
 
-        const reason = error instanceof WorkspaceReadError ? error.reason : null
-
-        // 合并读取不可用时才查单项。权限拒绝、超时或迟到响应均不触发补发。
-        if (read !== fetcher && reason === 'batch-unavailable') {
-          load(accountId)
-
-          return
-        }
+        const denied =
+          error instanceof WorkspaceReadError && error.reason === 'denied'
 
         useResource.setState({
-          ...(reason === 'denied' ? initial : {}),
+          ...(denied ? initial : {}),
           loading: false,
           error: '加载失败',
         })
@@ -72,7 +64,7 @@ export function createDashboardResource<T>(
 
   function disconnect(clearData: boolean) {
     pending = undefined
-    owner = null
+    retryRead = undefined
 
     if (clearData) useResource.setState(initial)
   }

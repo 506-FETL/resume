@@ -1,42 +1,47 @@
-import type { CommentAccess, CommentPermissions } from '../contracts/threads'
+import type { CommentAccessContext } from '../contracts/protocol'
+import type {
+  CommentAuthor,
+  CommentPermissions,
+  ResumeCommentThread,
+} from '../contracts/threads'
+import { isReadOnlyAccess } from './access'
 
 export function resolveCommentPermissions(
-  access: CommentAccess,
+  access: CommentAccessContext,
+  currentUserId: string | null,
+  active: boolean,
 ): CommentPermissions {
-  if (access.kind === 'owner') {
-    return {
-      kind: 'owner',
-      canRead: true,
-      canCreate: true,
-      canModerate: true,
-      canManageSettings: true,
-    }
+  return {
+    canCreate: active && !isReadOnlyAccess(access),
+    canModerateAll: active && access.kind === 'owner',
+    currentUserId:
+      access.kind === 'collaborator' ? access.userId : currentUserId,
+    currentAnonymousId:
+      access.kind === 'share' ? (access.anonymous?.id ?? null) : null,
   }
-  if (access.kind === 'collaborator') {
-    return access.role === 'editor'
-      ? {
-          kind: 'collaborator_editor',
-          canRead: true,
-          canCreate: true,
-          canModerateOwnThreads: true,
-        }
-      : {
-          kind: 'collaborator_viewer',
-          canRead: true,
-          canCreate: false,
-        }
-  }
+}
 
-  return access.commentsEnabled
-    ? {
-        kind: 'share_writer',
-        canRead: true,
-        canCreate: true,
-        canManageOwnContent: true,
-      }
-    : {
-        kind: 'share_reader',
-        canRead: true,
-        canCreate: false,
-      }
+export function canManageComment(
+  author: CommentAuthor | undefined,
+  permissions: CommentPermissions,
+) {
+  return (
+    permissions.canCreate &&
+    (permissions.canModerateAll ||
+      (author?.kind === 'user' &&
+        author.userId === permissions.currentUserId) ||
+      (author?.kind === 'anonymous' &&
+        author.anonymousId === permissions.currentAnonymousId))
+  )
+}
+
+export function canResolveThread(
+  thread: ResumeCommentThread,
+  permissions: CommentPermissions,
+) {
+  if (thread.localOnly) return false
+
+  const root = thread.comments.find((comment) => comment.parentId === null)
+
+  return canManageComment(root?.author, permissions)
 }

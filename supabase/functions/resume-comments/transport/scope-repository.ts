@@ -1,36 +1,15 @@
-import type { AdminClient, ScopeRow } from '../types.ts'
+import type { AdminClient } from '../types.ts'
 import { CommentApiError } from '../../shared/review/resume-comment-schema.ts'
 import { buildCommentAnchorDocument } from '../../shared/resume-comment-core.ts'
 
-export async function getScope(
-  admin: AdminClient,
-  scopeId: string,
-): Promise<ScopeRow> {
-  const { data, error } = await admin
-    .from('resume_comment_scopes')
-    .select(
-      'id,kind,owner_user_id,resume_id,version_id,history_version_id,share_release_id,anchor_document,document_hash,document_revision,projection_reference_date,next_event_seq,archived_at',
-    )
-    .eq('id', scopeId)
-    .maybeSingle()
-
-  if (error || !data) {
-    throw new CommentApiError('not_found', '评论空间不存在', 404)
-  }
-
-  return data as ScopeRow
-}
-
-export async function ensureVersionScopeForOwner(
+export async function ensureVersionScopeIdForOwner(
   admin: AdminClient,
   ownerUserId: string,
   versionId: number,
 ) {
   const { data: existing, error: existingError } = await admin
     .from('resume_comment_scopes')
-    .select(
-      'id,kind,owner_user_id,resume_id,version_id,history_version_id,share_release_id,anchor_document,document_hash,document_revision,projection_reference_date,next_event_seq,archived_at',
-    )
+    .select('id')
     .eq('kind', 'version')
     .eq('version_id', versionId)
     .eq('owner_user_id', ownerUserId)
@@ -38,7 +17,7 @@ export async function ensureVersionScopeForOwner(
     .maybeSingle()
 
   if (existingError) throw existingError
-  if (existing?.id) return existing as ScopeRow
+  if (existing?.id) return existing.id as string
 
   const { data: version, error } = await admin
     .from('resume_config_versions')
@@ -75,7 +54,7 @@ export async function ensureVersionScopeForOwner(
   if (ensureError || typeof data !== 'string')
     throw ensureError ?? new Error('Unable to ensure version comment scope')
 
-  return getScope(admin, data)
+  return data
 }
 
 export async function resolveCurrentVersionId(
@@ -106,7 +85,7 @@ export async function loadPersistedResumeSnapshot(
   const { data, error } = await admin
     .from('resume_config')
     .select(
-      'type,basics,job_intent,application_info,edu_background,work_experience,internship_experience,campus_experience,project_experience,skill_specialty,honors_certificates,self_evaluation,hobbies,order,visibility,spacing,font,theme,template_binding',
+      'updated_at,type,basics,job_intent,application_info,edu_background,work_experience,internship_experience,campus_experience,project_experience,skill_specialty,honors_certificates,self_evaluation,hobbies,order,visibility,spacing,font,theme,template_binding',
     )
     .eq('resume_id', resumeId)
     .eq('user_id', ownerUserId)

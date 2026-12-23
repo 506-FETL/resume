@@ -15,8 +15,7 @@ Deno.serve(async (request: Request) => {
   const url = Deno.env.get('SUPABASE_URL') ?? ''
   const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 
-  const apiKey =
-    Deno.env.get('DEEPSEEK_API_KEY') ?? Deno.env.get('OPENAI_API_KEY') ?? ''
+  const apiKey = Deno.env.get('OPENAI_API_KEY') ?? ''
 
   // A request-scoped signal also bounds Auth and PostgREST network operations.
   let requestSignal: AbortSignal | undefined

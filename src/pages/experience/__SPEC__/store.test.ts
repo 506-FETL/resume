@@ -18,9 +18,9 @@ vi.mock('@/flows/experience/sources', async () => {
 import { useExperienceSourcesStore as sources } from '@/flows/experience/sources'
 
 const read = page.getState
-const a = { id: 'a', name: '笔记' }
-const b = { id: 'b', name: '报告' }
-const c = { id: 'c', name: '作品' }
+const a = { id: 'a', updatedAt: '2026-12-20T00:00:00Z', name: '笔记' }
+const b = { id: 'b', updatedAt: '2026-12-21T00:00:00Z', name: '报告' }
+const c = { id: 'c', updatedAt: '2026-12-22T00:00:00Z', name: '作品' }
 const uploaded = { sourceId: 'd', versionId: 'new', name: '附件' }
 
 afterEach(() => {
@@ -75,7 +75,12 @@ test('删除成功项立即移出选择，失败项可单独重试，等待期�
   expect(read().deleteError).toContain('已删除 1 份资料')
   expect(success).not.toHaveBeenCalled()
   await read().deleteSources()
-  expect(remove).toHaveBeenLastCalledWith('b', expect.any(AbortSignal))
+
+  expect(remove).toHaveBeenLastCalledWith(
+    'b',
+    b.updatedAt,
+    expect.any(AbortSignal),
+  )
 
   expect(read()).toMatchObject({
     selectionMode: false,
@@ -97,7 +102,7 @@ test('切换账号取消删除队列，迟到的失败不带回原账户选择',
 
   expect(remove).toHaveBeenCalledTimes(2)
   sources.setState({ generation: sources.getState().generation + 1 })
-  expect(remove.mock.calls[0][1].aborted).toBe(true)
+  expect(remove.mock.calls[0][2].aborted).toBe(true)
   pending.reject(new Error('旧账号'))
   await operation
   expect(remove).toHaveBeenCalledTimes(2)

@@ -3,7 +3,10 @@ import type { ReactNode } from 'react'
 import type { CommentAccessContext } from '@/modules/review/contracts/protocol'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createCommentSession } from '@/composition/review/comments'
-import { getAccessIdentityKey } from '@/modules/review/domain/access'
+import {
+  getAccessIdentityKey,
+  isReadOnlyAccess,
+} from '@/modules/review/domain/access'
 import { useCommentRealtime } from './hooks/use-comment-realtime.ts'
 import { createResumeCommentStore } from '@/modules/review/ui/store/create-store.ts'
 
@@ -41,8 +44,20 @@ export function ResumeCommentProvider({
       previousAccessIdentityKeyRef.current = accessIdentityKey
     }
 
+    const previous = client.getAccessContext()
+
     updateAccess(access)
-  }, [access, accessIdentityKey, updateAccess, store])
+
+    // 权限变化不切换版本，保留草稿并立即同步可写状态。
+    if (
+      isReadOnlyAccess(previous) !== isReadOnlyAccess(access) &&
+      store.getState().accessState !== 'unavailable'
+    ) {
+      store
+        .getState()
+        .setAccessState(isReadOnlyAccess(access) ? 'read_only' : 'active')
+    }
+  }, [access, accessIdentityKey, client, updateAccess, store])
 
   const handleAccessInvalidated = useCallback(
     (reason: 'stale_release' | 'share_unavailable') => {

@@ -26,7 +26,7 @@ vi.mock('@/store/user', async () => ({
 vi.mock('@/composition/optimization/reports', () => ({
   readLatestAtsSelection: api.latest,
   getAtsReport: api.get,
-  updateFixChecklist: api.check,
+  setChecklistProgress: api.check,
 }))
 
 vi.mock('../store/picker-queries', () => ({
@@ -172,7 +172,11 @@ it('选择离线简历先读名称，在线候选提供更新的报告时按报�
   expect(api.get).toHaveBeenCalledWith(3)
   await state().loadSelectedResumeOption('resume', 'online', 'reader')
   expect(api.label).toHaveBeenCalledOnce()
-  state().update('summary', { ...report().summary, overall_score: 86 })
+
+  state().acceptReport({
+    ...report(3),
+    summary: { ...report().summary, overall_score: 86 },
+  })
 
   expect(
     state().findResumeOption('resume', 'online')?.report?.overall_score,
@@ -250,7 +254,7 @@ it('切换简历后原检测完成不会覆盖当前报告', async () => {
   expect(api.success).toHaveBeenCalledWith('另一份简历的检测报告已保存')
 })
 
-it('报告写入失败不暴露底层异常，清单提交失败回滚乐观更新', async () => {
+it('报告写入失败不暴露底层异常，清单提交失败保留原值并解除忙碌', async () => {
   select()
 
   api.analyze.mockImplementationOnce(async ({ progress }) => {
@@ -270,10 +274,46 @@ it('报告写入失败不暴露底层异常，清单提交失败回滚乐观更�
   state().acceptReport(report())
   api.check.mockRejectedValueOnce(new Error('离线'))
 
-  const pending = state().revertFixChecklist('name')
+  const pending = state().setChecklistItem('name', true)
 
-  expect(state().currentAtsConfig?.fixChecklist[0].isDone).toBe(true)
+  expect(state().currentAtsConfig?.fixChecklist[0].isDone).toBe(false)
+  expect(state().pendingChecklist.size).toBe(1)
   await pending
+  expect(state().pendingChecklist.size).toBe(0)
   expect(state().currentAtsConfig?.fixChecklist[0].isDone).toBe(false)
   expect(api.error).toHaveBeenCalledWith('离线')
+})
+
+it('清单重复点击只发一次，原报告的迟到回执不覆盖新报告', async () => {
+  select()
+  state().acceptReport(report(1))
+
+  let complete!: (row: unknown) => void
+
+  api.check.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        complete = resolve
+      }),
+  )
+
+  const pending = state().setChecklistItem('name', true)
+
+  await state().setChecklistItem('name', true)
+
+  expect(api.check).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ id: 1, user_id: 'reader', resume_id: 'resume' }),
+    'name',
+    true,
+  )
+
+  state().acceptReport(report(2))
+  complete({ ...report().fixChecklist[0], isDone: true })
+  await pending
+  expect(state().currentAtsConfig?.id).toBe(2)
+  expect(state().currentAtsConfig?.fixChecklist[0].isDone).toBe(false)
+  expect(state().pendingChecklist.size).toBe(0)
+  api.check.mockResolvedValueOnce({ ...report().fixChecklist[0], isDone: true })
+  await state().setChecklistItem('name', true)
+  expect(state().currentAtsConfig?.fixChecklist[0].isDone).toBe(true)
 })

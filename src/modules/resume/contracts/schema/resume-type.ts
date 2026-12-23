@@ -7,9 +7,5 @@ export function normalizeResumeType(value: unknown): ResumeType {
     return value
   }
 
-  if (value === 'basic') {
-    return 'default'
-  }
-
   return 'default'
 }

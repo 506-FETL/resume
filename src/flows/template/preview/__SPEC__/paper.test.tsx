@@ -86,6 +86,7 @@ const request = { resumeId: 'r', accountId: 'me', updatedAt: 'now' }
 const key = resumePreviewKey(request)
 
 const props = () => ({
+  projectionReferenceDate: '2026-12-23',
   snapshot: {} as PersistedResumeSnapshot,
   signal: new AbortController().signal,
   retry: true,

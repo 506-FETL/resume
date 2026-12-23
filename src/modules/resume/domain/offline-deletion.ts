@@ -17,6 +17,7 @@ interface Candidate {
 export function planOfflineDeletion(
   candidates: Candidate[],
   children: OfflineResumeRecord[],
+  source: 'library' | 'transfer',
 ) {
   const receipts = new Map<string, ResumeDeletionReceipt>()
   const parents = new Map<string, Set<string>>()
@@ -34,6 +35,17 @@ export function planOfflineDeletion(
 
     if (!row || !revision || !available) {
       receipts.set(id, { id, status: 'unavailable' })
+    } else if (
+      source === 'transfer' &&
+      (row.derived_status === 'generating' ||
+        children.some(
+          (child) =>
+            child.parent_resume_id === id &&
+            child.derived_status === 'generating',
+        ))
+    ) {
+      // 上传后的本地清理不代表用户确认了中断派生。父稿和生成中的副本都要保留。
+      receipts.set(id, { id, status: 'busy' })
     } else if (
       snapshotChanged ||
       resumeDeletionTarget(row).revision !== revision

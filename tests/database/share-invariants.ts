@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { Client } from 'pg'
+import { checkAssistantSources } from './assistant-sources.ts'
 import { other, owner, waitForLock } from './fixture.ts'
 
 async function migrate(admin: Client, files: string[]) {
@@ -180,6 +181,10 @@ export async function checkPublication(
 
     await t.test('分享冻结已锁定简历，普通历史等到冻结提交才取号', () =>
       checkVersionOrder(connections, 'freeze'),
+    )
+
+    await t.test('助手重新生成核对原消息和上传预留', () =>
+      checkAssistantSources(admin, { ...options, database }),
     )
   } finally {
     await Promise.allSettled([first.end(), second.end(), admin.end()])

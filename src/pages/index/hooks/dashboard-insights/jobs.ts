@@ -5,7 +5,6 @@ export const EMPTY_DASHBOARD_JOBS: DashboardJobs = {
   applied: 0,
   stages: {},
   pending: 0,
-  firstPendingId: null,
   focusedCount: 0,
   followUps: [],
   focused: [],

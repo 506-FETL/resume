@@ -39,6 +39,9 @@ export function ensureAtsFindingsHaveSuggestions(
 
     return {
       path: value.path.trim(),
+      ...(typeof value.entryId === 'string' && value.entryId.trim()
+        ? { entryId: value.entryId }
+        : {}),
       sectionLabel:
         typeof value.sectionLabel === 'string' ? value.sectionLabel : '',
       fieldLabel: typeof value.fieldLabel === 'string' ? value.fieldLabel : '',
@@ -230,6 +233,7 @@ export function suggestionChanges(
           seen.has(key) ||
           suggestion.fixed ||
           suggestion.locate.path !== edit.locate.path ||
+          suggestion.locate.entryId !== edit.locate.entryId ||
           !deepEqual(suggestion.before, edit.before) ||
           edit.after === undefined
         )

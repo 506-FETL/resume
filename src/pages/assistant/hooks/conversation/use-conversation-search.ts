@@ -1,10 +1,7 @@
 import type { ConversationSearchStatus } from '../../types'
 import type { AiConversationSearchResult } from '@/modules/assistant/contracts/types'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  isConversationSearchUnavailable,
-  searchConversations,
-} from '@/composition/assistant/history'
+import { searchConversations } from '@/composition/assistant/history'
 import {
   CONVERSATION_SEARCH_DEBOUNCE_MS,
   CONVERSATION_SEARCH_MIN_LENGTH,
@@ -80,13 +77,11 @@ export function useConversationSearch(open: boolean) {
         setResults((current) => (append ? mergeResults(current, page) : page))
         setHasMore(next.length > page.length)
         setStatus(next.length === 0 && !append ? 'empty' : 'ready')
-      } catch (error) {
+      } catch {
         if (controller.signal.aborted || requestIdRef.current !== requestId)
           return
 
-        setStatus(
-          isConversationSearchUnavailable(error) ? 'unavailable' : 'error',
-        )
+        setStatus('error')
 
         if (!append) setResults([])
 

@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { subscribeResumeReadChanges } from '../../application/read-events'
 import { saveResumeDocument } from '../supabase/document'
+import { versionRow } from '../history/__SPEC__/fixtures'
 import { createResumeHistoryVersion } from '../history/mutations'
 import { projectWorkspaceChanges } from '@/flows/workspace/project-changes'
 import { listenLocally } from '@/modules/workspace/adapters/changes'
@@ -64,9 +65,22 @@ it('保存回执不受首个订阅者抛错或异步拒绝影响', async () => {
 })
 
 it('冻结后工作台监听失败不会吞掉版本号、跳过后续刷新或再次插入', async () => {
-  insert.mockReturnValue({
-    select: () => ({ single: async () => ({ data: { id: 7 }, error: null }) }),
-  })
+  rpc.mockClear()
+
+  rpc.mockImplementationOnce(async (_, params) => ({
+    data: {
+      operation_id: params.p_operation,
+      resume_id: 'r',
+      kind: 'manual',
+      active_id: null,
+      replayed: false,
+      version: {
+        ...versionRow('r'),
+        user_id: 'a',
+        projection_reference_date: params.p_command.projection_reference_date,
+      },
+    },
+  }))
 
   const next = vi.fn()
 
@@ -85,7 +99,8 @@ it('冻结后工作台监听失败不会吞掉版本号、跳过后续刷新或�
     })
 
     expect(saved.id).toBe(7)
-    expect(insert).toHaveBeenCalledOnce()
+    expect(rpc).toHaveBeenCalledOnce()
+    expect(insert).not.toHaveBeenCalled()
     expect(next).toHaveBeenCalledWith('a', ['versions', 'weeklyEdits'])
   } finally {
     stop.forEach((off) => off())

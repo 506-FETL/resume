@@ -3,54 +3,24 @@ import {
   type FormDataMap,
   DEFAULT_ORDER,
 } from '../../contracts/fields'
-import { FORM_FIELD_DEFAULTS, setFormDataField } from '../fields'
+import { setFormDataField } from '../fields'
 import { stableSerialize } from './snapshot'
 import type { ResumeSnapshot } from '../../contracts/history'
 import { DEFAULT_VISIBILITY } from '@/modules/resume/contracts/schema/visibility'
 import {
+  readSectionValue,
   migrateOrder,
   migrateVisibility,
 } from '@/modules/resume/contracts/schema/legacy-fields'
 import { normalizeResumeAppearance } from '@/modules/resume/contracts/schema/config/appearance'
+import {
+  RESUME_FORM_DEFAULTS,
+  sanitizeDeep,
+} from '../../contracts/schema/normalize'
 import { normalizeResumeType } from '@/modules/resume/contracts/schema/resume-type'
 import { resolveResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 
-export interface SnapshotFieldConfig {
-  default: unknown
-  legacyKey?: string
-}
-
-export type SnapshotSectionKey = Exclude<
-  keyof ResumeSnapshot,
-  | 'order'
-  | 'visibility'
-  | 'type'
-  | 'spacing'
-  | 'font'
-  | 'theme'
-  | 'templateBinding'
->
-
-export const SNAPSHOT_FIELD_DEFAULTS: Record<
-  SnapshotSectionKey,
-  SnapshotFieldConfig
-> = FORM_FIELD_DEFAULTS
-
-export function sanitizeDeep<T>(value: T): T {
-  if (Array.isArray(value)) {
-    return value.map((item) => sanitizeDeep(item)) as T
-  }
-
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>)
-        .filter(([, item]) => item !== undefined)
-        .map(([key, item]) => [key, sanitizeDeep(item)]),
-    ) as T
-  }
-
-  return value
-}
+export type SnapshotSectionKey = keyof FormDataMap
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -72,14 +42,10 @@ export function getSnapshotSectionValue<K extends SnapshotSectionKey>(
   key: K,
   sourceRecord?: Record<string, unknown>,
 ): ResumeSnapshot[K] {
-  const { default: defaultValue, legacyKey } = SNAPSHOT_FIELD_DEFAULTS[key]
-
-  const nextValue =
-    sourceRecord?.[key] ??
-    (legacyKey ? sourceRecord?.[legacyKey] : undefined) ??
-    defaultValue
-
-  return sanitizeDeep(nextValue) as ResumeSnapshot[K]
+  // 快照保留历史栏目的实际内容，进入编辑器时再补齐栏目内部字段。
+  return sanitizeDeep(
+    readSectionValue(sourceRecord, key) ?? RESUME_FORM_DEFAULTS[key],
+  ) as ResumeSnapshot[K]
 }
 
 export function buildResumeSnapshot(source: unknown): ResumeSnapshot {

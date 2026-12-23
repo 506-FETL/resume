@@ -1,10 +1,5 @@
 import { normalizePath, paths } from '../policy'
-import { preloadComponent } from '@/lib/loading/preload-component'
 import { getExperienceTarget } from './target'
-
-export const experiencePage = preloadComponent(
-  () => import('@/pages/experience/components/archive-page'),
-)
 
 export function isExperienceArchive(pathname: string) {
   return normalizePath(pathname) === paths.experience

@@ -11,7 +11,6 @@ interface ProfileEdit {
 
 export interface ProfileSession {
   owner: string
-  avatarUrl: unknown
   requestEmail(
     next: string,
     accepts: (owner: string, email: string | null) => boolean,
@@ -35,15 +34,14 @@ interface ProfilePorts {
   prepareAvatar(
     owner: string,
     currentUrl: unknown,
-  ): Promise<{
+  ): {
     upload(file: File): Promise<string>
     removePrevious?: () => Promise<void>
-  }>
+  }
   updateMetadata(
     edit: MetadataEdit,
     value: string,
   ): Promise<{ owner: string; value: unknown } | null>
-  readProfileValue(owner: string, field: ProfileAttribute): Promise<unknown>
 }
 
 export function createProfileEditor(ports: ProfilePorts) {
@@ -100,9 +98,6 @@ export function createProfileEditor(ports: ProfilePorts) {
       saved.value !== value
     )
       throw new Error('未能确认账号资料已更新，请刷新后核对')
-
-    if ((await ports.readProfileValue(owner, field)) !== value)
-      throw new Error('未能确认账号资料已同步，请刷新后核对')
   }
 
   async function changeAvatar(file: File, edit: ProfileEdit) {
@@ -110,13 +105,11 @@ export function createProfileEditor(ports: ProfilePorts) {
       throw new Error('头像选择已失效，请重新选择')
 
     const session = await requireSession(edit)
-    const avatar = await ports.prepareAvatar(session.owner, session.avatarUrl)
-
-    await requireSession(edit)
+    const avatar = ports.prepareAvatar(session.owner, edit.expected)
 
     const avatarUrl = await avatar.upload(file)
 
-    // 账号与资料投影都确认后才能清理。写入结果未知时保留新旧文件。
+    // 只有原账号确认替换成功后才能清理旧对象。
     await changeMetadata(edit, avatarUrl)
 
     if (avatar.removePrevious && isCurrentProfileEdit(edit)) {

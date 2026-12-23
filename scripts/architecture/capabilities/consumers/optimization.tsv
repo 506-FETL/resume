@@ -29,6 +29,5 @@ src/composition/optimization/reports.ts	static	browser	src/pages/optimize/store/
 src/composition/optimization/reports.ts	static	browser	src/pages/optimize/store/reports.ts	getAtsReport,readLatestAtsSelection,setChecklistProgress
 src/composition/optimization/suggestions.ts	static	browser	src/pages/optimize/store/reports.ts	bindSuggestionAdoption
 src/composition/optimization/transfer.ts	dynamic	browser	src/store/resume-library/actions/resume-sync.ts	prepareTransferTarget
-src/composition/optimization/transfer.ts	static	browser	src/flows/resume/offline-transfer/sync.ts	prepareTransferTarget
 src/composition/optimization/variant-actions.ts	static	browser	src/flows/optimization/variants.ts	discardDraft,markDraftFailed
 src/composition/optimization/variant-timeout.ts	static	browser	src/composition/optimization/generate-variant.ts	readVariantModel

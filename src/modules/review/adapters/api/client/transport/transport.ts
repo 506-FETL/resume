@@ -61,10 +61,11 @@ export async function requestComment<T>(
   const clientDurations: Partial<Record<CommentBootstrapClientStage, number>> =
     {}
 
-  const authStartedAt = performance.now()
+  const authStartedAt = import.meta.env.DEV ? performance.now() : 0
   const authToken = await getCommentAuthToken()
 
-  clientDurations.auth_token = performance.now() - authStartedAt
+  if (import.meta.env.DEV)
+    clientDurations.auth_token = performance.now() - authStartedAt
 
   const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 
@@ -91,7 +92,7 @@ export async function requestComment<T>(
     ...input,
   })
 
-  const fetchStartedAt = performance.now()
+  const fetchStartedAt = import.meta.env.DEV ? performance.now() : 0
 
   const response = await fetch(url, {
     method: 'POST',
@@ -106,7 +107,8 @@ export async function requestComment<T>(
     )
   })
 
-  clientDurations.fetch_headers = performance.now() - fetchStartedAt
+  if (import.meta.env.DEV)
+    clientDurations.fetch_headers = performance.now() - fetchStartedAt
 
   const responseRequestIdHeader = response.headers.get('x-request-id')
 
@@ -114,7 +116,7 @@ export async function requestComment<T>(
     ? responseRequestIdHeader
     : requestId
 
-  const responseBodyStartedAt = performance.now()
+  const responseBodyStartedAt = import.meta.env.DEV ? performance.now() : 0
   let responseText = ''
   let payload: unknown = null
 
@@ -125,7 +127,8 @@ export async function requestComment<T>(
     payload = null
   }
 
-  clientDurations.response_body = performance.now() - responseBodyStartedAt
+  if (import.meta.env.DEV)
+    clientDurations.response_body = performance.now() - responseBodyStartedAt
 
   const result = asRecord(payload)
 
@@ -153,7 +156,9 @@ export async function requestComment<T>(
       ? readBootstrapTelemetry({
           result,
           edgeRegion: response.headers.get('x-sb-edge-region')?.trim() || null,
-          responseBytes: new TextEncoder().encode(responseText).byteLength,
+          responseBytes: import.meta.env.DEV
+            ? new TextEncoder().encode(responseText).byteLength
+            : null,
           clientDurations,
           requestId: responseRequestId,
         })

@@ -17,6 +17,7 @@ import {
 } from '@/modules/resume/contracts/schema/entry-id'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
 import { setLeaf } from '@/modules/resume/application/document/set-leaf'
+import type { CommitDocument } from '../../supabase/document'
 import { DocumentManager } from './manager'
 import { next as Automerge } from '@automerge/automerge'
 import { readAutomergeSnapshot } from './read-snapshot'
@@ -29,6 +30,7 @@ export async function syncAutomergeDocument(
   resolveBinding: ResolveTemplateBinding,
   resumeId: string,
   { keys, pending }: FieldEditPlan,
+  commit?: CommitDocument,
 ) {
   const user = await readSessionOwner()
 
@@ -103,6 +105,7 @@ export async function syncAutomergeDocument(
 
       await manager.saveToSupabase(handle, {
         config: patch,
+        ...(commit && { commit }),
         expectedUpdatedAt: row.updated_at,
       })
     }

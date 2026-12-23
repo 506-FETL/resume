@@ -13,6 +13,5 @@ export type {
   DashboardInsights,
   DashboardResources,
   DashboardTimeline,
-  FollowUpJob,
   FunnelStage,
 } from './hooks/dashboard-insights/types'

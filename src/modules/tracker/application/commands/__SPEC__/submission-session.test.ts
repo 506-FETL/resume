@@ -41,6 +41,9 @@ type Ports = Parameters<typeof createSubmissionSession>[1]
 function setup(correctingRecord?: JobSubmission) {
   const ports = {
     owner: 'owner',
+    readResumeRevision: vi
+      .fn<Ports['readResumeRevision']>()
+      .mockResolvedValue(record.created_at),
     current: vi.fn<Ports['current']>().mockReturnValue(true),
     record: vi.fn<Ports['record']>().mockResolvedValue(record),
     correct: vi.fn<Ports['correct']>().mockResolvedValue(record),
@@ -52,7 +55,12 @@ function setup(correctingRecord?: JobSubmission) {
   return {
     ...ports,
     refreshList: ports.refresh,
-    ...createSubmissionSession({ ...target, correctingRecord }, ports),
+    ...createSubmissionSession(
+      correctingRecord
+        ? { ...target, requestId: 'correction', correctingRecord }
+        : { ...target, expectedWorkflowRevision: 7 },
+      ports,
+    ),
   }
 }
 
@@ -70,6 +78,7 @@ it('首次保存冻结岗位、编号、版本与投递日期，明确拒绝后�
   expect(session.record).toHaveBeenCalledWith({
     id: 'request',
     jobId: 'job',
+    expectedWorkflowRevision: 7,
     materialKind: 'platform',
     resumeId: 'r',
     versionId: 3,
@@ -85,6 +94,7 @@ it('首次保存冻结岗位、编号、版本与投递日期，明确拒绝后�
   expect(session.record).toHaveBeenLastCalledWith({
     id: 'request',
     jobId: 'job',
+    expectedWorkflowRevision: 7,
     materialKind: 'pending',
     submittedOn: null,
     channel: 'referral',
@@ -92,6 +102,83 @@ it('首次保存冻结岗位、编号、版本与投递日期，明确拒绝后�
   })
 
   expect(session.accept).toHaveBeenCalledOnce()
+  expect(session.readResumeRevision).not.toHaveBeenCalled()
+})
+
+it('当前稿只在首次提交时读取保存时间，未知结果沿用原编号和微秒修订', async () => {
+  const session = setup()
+  const original = '2026-12-22T10:10:10.123456+00:00'
+
+  session.readResumeRevision.mockResolvedValueOnce(original)
+  session.record.mockRejectedValueOnce(Error('断网'))
+
+  expect(await session.save({ ...fields, versionId: '' })).toMatchObject({
+    kind: 'uncertain',
+  })
+
+  expect(
+    await session.save({ ...fields, resumeId: 'new', versionId: '' }),
+  ).toEqual({ kind: 'saved', record })
+
+  expect(session.readResumeRevision.mock.calls).toEqual([['r', 'owner']])
+  expect(session.record.mock.calls[0]).toEqual(session.record.mock.calls[1])
+
+  expect(session.record).toHaveBeenCalledWith(
+    expect.objectContaining({
+      id: 'request',
+      resumeId: 'r',
+      sourceUpdatedAt: original,
+      expectedWorkflowRevision: 7,
+    }),
+  )
+
+  expect(session.record.mock.calls[0][0]).not.toHaveProperty('versionId')
+})
+
+it('当前稿读取失败、版本未知或切换账号时不发送投递', async () => {
+  const session = setup()
+  const current = { ...fields, versionId: '' }
+
+  session.readResumeRevision
+    .mockRejectedValueOnce(Error('离线'))
+    .mockResolvedValueOnce(null)
+
+  expect(await session.save(current)).toMatchObject({ kind: 'rejected' })
+  expect(await session.save(current)).toMatchObject({ kind: 'rejected' })
+
+  const reading = deferred<string>()
+
+  session.readResumeRevision.mockReturnValueOnce(reading.promise)
+
+  const saving = session.save(current)
+
+  session.current.mockReturnValue(false)
+  reading.resolve(record.created_at)
+  expect(await saving).toEqual({ kind: 'stale' })
+  expect(session.record).not.toHaveBeenCalled()
+})
+
+it('更正到当前稿沿用同一来源，与冻结版本分开处理', async () => {
+  const session = setup(record)
+
+  session.correct.mockRejectedValueOnce(Error('断网'))
+
+  expect(await session.save({ ...fields, versionId: '' })).toMatchObject({
+    kind: 'uncertain',
+  })
+
+  expect(await session.save(fields)).toEqual({ kind: 'saved', record })
+  expect(session.readResumeRevision).toHaveBeenCalledOnce()
+  expect(session.correct.mock.calls[0]).toEqual(session.correct.mock.calls[1])
+
+  expect(session.correct).toHaveBeenCalledWith(
+    'request',
+    expect.objectContaining({
+      operationId: 'correction',
+      sourceUpdatedAt: record.created_at,
+      expectedSupplementedAt: null,
+    }),
+  )
 })
 
 it('未知结果只认该账户、编号和岗位，查到后只重读流程', async () => {
@@ -148,6 +235,8 @@ it('更正超时后不能用原记录冒充更正成功，重试发送同一原�
     versionId: 3,
     jobId: 'job',
     reason: '版本更正',
+    operationId: 'correction',
+    expectedSupplementedAt: null,
   })
 
   expect(session.record).not.toHaveBeenCalled()
@@ -211,5 +300,7 @@ it('更正前校验原因与原件，文件类型不携带简历引用', async (
     file,
     jobId: 'job',
     reason: '版本更正',
+    operationId: 'correction',
+    expectedSupplementedAt: null,
   })
 })

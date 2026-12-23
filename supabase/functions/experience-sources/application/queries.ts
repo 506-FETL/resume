@@ -81,7 +81,9 @@ export async function readExperienceOperation(
 ): Promise<unknown | Response> {
   const { data, error } = await admin
     .from('experience_source_operations')
-    .select('operation_id,source_id,version_id,status,reused,request_hash')
+    .select(
+      'operation_id,source_id,version_id,status,reused,request_hash,updated_at',
+    )
     .eq('owner_id', owner)
     .eq('operation_id', input.operationId)
     .maybeSingle()
@@ -91,17 +93,26 @@ export async function readExperienceOperation(
 
   const source = await ownedSource(admin, owner, data.source_id, false)
 
+  // 同一预约可能已由另一操作提交。读取已保存的版本不释放上传者的删除保护。
+  const shared =
+    data.status === 'pending' && source.current_version_id === data.version_id
+
+  const ready = source.status === 'ready' && (data.status === 'ready' || shared)
+
   return {
     operationId: data.operation_id,
     requestHash: data.request_hash,
-    status: data.status,
-    result:
-      data.status === 'ready' && source.status === 'ready'
-        ? {
-            source: sourceResult(source),
-            versionId: data.version_id,
-            reused: data.reused,
-          }
-        : null,
+    status: ready ? 'ready' : data.status,
+    // 仅用于避免浏览器重复发相同文件。是否能重领仍由数据库在账号锁内判定。
+    inFlight:
+      data.status === 'pending' &&
+      Date.parse(data.updated_at) > Date.now() - 5 * 60_000,
+    result: ready
+      ? {
+          source: sourceResult(source),
+          versionId: data.version_id,
+          reused: data.reused || shared,
+        }
+      : null,
   }
 }

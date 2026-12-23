@@ -2,25 +2,25 @@ import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/
 import type { VariantMetadata } from '@/modules/resume/contracts/schema/variant/types'
 
 import type { createEvidenceRecorder } from './evidence'
-import type { PreparationRecord } from '../domain/preparation/types'
+import type { ContentEvidence } from '../domain/preparation/types'
 
 interface TransferPorts extends Pick<
   ReturnType<typeof createEvidenceRecorder>,
   'derivedEvidence' | 'flushPendingEvidence'
 > {
-  updatePreparation(
+  prepareOfflineTransfer(
     id: string,
     owner: string,
-    change: (record: PreparationRecord) => PreparationRecord,
-  ): Promise<void>
-  prepareOfflineTransfer(id: string, owner: string): Promise<string>
+  ): Promise<{
+    targetId: string
+    copyPreparation(inherited: ContentEvidence[]): Promise<void>
+  }>
 }
 
 export async function prepareTransferTarget(
   {
     derivedEvidence,
     flushPendingEvidence,
-    updatePreparation,
     prepareOfflineTransfer,
   }: TransferPorts,
   resume: {
@@ -30,20 +30,17 @@ export async function prepareTransferTarget(
   },
   ownerId: string,
 ) {
-  await flushPendingEvidence(resume.resume_id, ownerId)
-  await flushPendingEvidence(resume.resume_id, null)
+  const reservation = await prepareOfflineTransfer(resume.resume_id, ownerId)
 
-  const inheritedAi = derivedEvidence(resume.derived_metadata, resume.data)
+  return {
+    targetId: reservation.targetId,
+    async copyPreparation() {
+      await flushPendingEvidence(resume.resume_id, ownerId)
+      await flushPendingEvidence(resume.resume_id, null)
 
-  if (inheritedAi.length)
-    await updatePreparation(resume.resume_id, ownerId, (record) => ({
-      ...record,
-      evidence: [
-        ...new Map(
-          [...record.evidence, ...inheritedAi].map((item) => [item.id, item]),
-        ).values(),
-      ],
-    }))
-
-  return prepareOfflineTransfer(resume.resume_id, ownerId)
+      await reservation.copyPreparation(
+        derivedEvidence(resume.derived_metadata, resume.data),
+      )
+    },
+  }
 }

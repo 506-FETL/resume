@@ -1,15 +1,22 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { deferred } from '../../../../tests/support/vitest/deferred'
-import { share, fixed } from '@/flows/share/__SPEC__/fixtures'
+import { share } from '@/flows/share/__SPEC__/fixtures'
 import type { CreationContext } from '@/modules/share/application/create-release'
-import { frozen } from '@/modules/share/application/__SPEC__/fixtures'
-import type { ResolvedResumeShareRelease } from '@/modules/share/contracts/share.types'
+import {
+  frozen,
+  currentInput,
+  historyInput,
+} from '@/modules/share/application/__SPEC__/fixtures'
+import { ShareChangeUnconfirmed } from '@/modules/share/contracts/publication'
 import user, { type SupabaseUser } from '@/store/user'
 import store from '@/flows/share/store'
 
 const api = vi.hoisted(() => ({
   listResumeShares: vi.fn(),
+  getResumeShareRecord: vi.fn(),
+  readShareManagementPage: vi.fn(),
+  readShareManagementCounts: vi.fn(),
   archiveResumeShare: vi.fn(),
   deleteResumeShare: vi.fn(),
   setResumeShareActive: vi.fn(),
@@ -20,10 +27,10 @@ const api = vi.hoisted(() => ({
   clearOptionPages: vi.fn(),
 }))
 
-vi.mock('@/modules/share/adapters/supabase/records', () => api)
-vi.mock('@/modules/share/adapters/supabase/owner-actions', () => api)
+vi.mock('@/composition/share/management', () => api)
+vi.mock('@/composition/share/owner-actions', () => api)
 vi.mock('@/flows/share/publication/create', () => api)
-vi.mock('@/modules/share/adapters/supabase/release-publication', () => api)
+vi.mock('@/composition/share/publication', () => api)
 vi.mock('@/flows/resume/options/pages', () => api)
 
 const { id, resume_id: resumeId } = share
@@ -90,14 +97,25 @@ test('弹窗复用同一简历的读取，关闭后忽略响应，重试成功�
 test('同一分享一次只允许一个写操作，服务端状态同步到列表和弹窗', async () => {
   api.setResumeShareActive.mockResolvedValue({
     is_active: false,
+    settings_revision: 2,
     updated_at: 'next',
   })
 
-  const save = state().setActive(id, false)
+  const save = state().setActive(share, false)
 
   expect(state().pendingShareIds).toEqual([id])
-  await expect(state().updateSettings(id, settings)).rejects.toThrow(/进行中/)
+
+  await expect(state().updateSettings(share, settings)).rejects.toThrow(
+    /进行中/,
+  )
+
   await save
+
+  expect(api.setResumeShareActive).toHaveBeenCalledExactlyOnceWith(
+    id,
+    false,
+    share.settings_revision,
+  )
 
   for (const rows of [state().pageShares, state().shares])
     expect(rows[0]).toMatchObject({ is_active: false, updated_at: 'next' })
@@ -106,10 +124,42 @@ test('同一分享一次只允许一个写操作，服务端状态同步到列�
 
 test('密码未变沿用旧状态，显式清空时撤销密码，设置失败后可以重试', async () => {
   api.updateResumeShareSettings.mockRejectedValueOnce(Error('保存失败'))
-  await expect(state().updateSettings(id, settings)).rejects.toThrow('保存失败')
+
+  await expect(state().updateSettings(share, settings)).rejects.toThrow(
+    '保存失败',
+  )
+
   expect(state().shares[0]).toEqual(share)
-  await state().updateSettings(id, { ...settings, password: 'example' })
-  await state().updateSettings(id, settings)
+
+  const secured = {
+    ...share,
+    settings_revision: 2,
+    has_password: true,
+    allowComments: false,
+    showEmail: false,
+    label: settings.label,
+  }
+
+  api.updateResumeShareSettings.mockResolvedValueOnce(2)
+  api.getResumeShareRecord.mockResolvedValueOnce(secured)
+  await state().updateSettings(share, { ...settings, password: 'example' })
+
+  expect(api.updateResumeShareSettings).toHaveBeenLastCalledWith(
+    id,
+    {
+      expectedRevision: 1,
+      changes: {
+        label: settings.label,
+        allowComments: false,
+        showEmail: false,
+        password: 'example',
+      },
+    },
+    expect.any(Function),
+  )
+
+  await state().updateSettings(state().shares[0], settings)
+  expect(api.updateResumeShareSettings).toHaveBeenCalledTimes(2)
 
   expect(state().shares[0]).toMatchObject({
     has_password: true,
@@ -118,7 +168,25 @@ test('密码未变沿用旧状态，显式清空时撤销密码，设置失败�
     label: '候选',
   })
 
-  await state().updateSettings(id, { ...settings, password: null })
+  api.updateResumeShareSettings.mockResolvedValueOnce(3)
+
+  api.getResumeShareRecord.mockResolvedValueOnce({
+    ...secured,
+    settings_revision: 3,
+    has_password: false,
+  })
+
+  await state().updateSettings(state().shares[0], {
+    ...settings,
+    password: null,
+  })
+
+  expect(api.updateResumeShareSettings).toHaveBeenLastCalledWith(
+    id,
+    { expectedRevision: 2, changes: { password: null } },
+    expect.any(Function),
+  )
+
   expect(state().pageShares[0].has_password).toBe(false)
 })
 
@@ -131,7 +199,7 @@ test('投递新版本使历史缓存失效，后续发布采用实际返回记�
     },
   )
 
-  await state().createRelease(resumeId, 'saved-current', {
+  await state().createRelease(resumeId, currentInput, {
     purpose: 'application',
   })
 
@@ -143,17 +211,35 @@ test('投递新版本使历史缓存失效，后续发布采用实际返回记�
     currentReleaseId: 'replacement',
   })
 
-  await state().publishRelease(id, {
-    source: fixed,
-  } as ResolvedResumeShareRelease)
+  await state().publishRelease(share, frozen)
+
+  expect(api.publishResumeShareRelease).toHaveBeenCalledExactlyOnceWith(
+    share,
+    frozen,
+    expect.objectContaining({ ownerId: 'owner' }),
+  )
 
   expect(state().shares[1].currentReleaseId).toBe('replacement')
   expect(state().pageShares[1]).toEqual(state().shares[1])
 })
 
 test('归档停用链接，删除同步移除并关闭关联弹窗', async () => {
+  const archived = {
+    ...share,
+    settings_revision: 2,
+    is_active: false,
+    archivedAt: '2026-10-02T00:00:00Z',
+  }
+
+  api.getResumeShareRecord.mockResolvedValueOnce(archived)
   state().openArchiveDialog(id)
-  await state().archive(id)
+  await state().archive(share)
+
+  expect(api.archiveResumeShare).toHaveBeenCalledExactlyOnceWith(
+    id,
+    share.settings_revision,
+  )
+
   expect(state().archiveDialogOpen).toBe(false)
 
   expect(state().shares[0]).toMatchObject({
@@ -164,7 +250,12 @@ test('归档停用链接，删除同步移除并关闭关联弹窗', async () =>
   state().openSettingsDialog(id)
   state().openDeleteDialog(id)
   state().openVersionDialog(id)
-  await state().remove(id)
+  await state().remove(state().shares[0])
+
+  expect(api.deleteResumeShare).toHaveBeenCalledExactlyOnceWith(
+    id,
+    archived.settings_revision,
+  )
 
   expect(state()).toMatchObject({
     pageShares: [],
@@ -205,7 +296,7 @@ test('筛选与重置回第一页，切换账号终止旧写入并清掉弹窗',
     return { is_active: false }
   })
 
-  await expect(state().setActive(id, false)).rejects.toThrow(/登录状态/)
+  await expect(state().setActive(share, false)).rejects.toThrow(/登录状态/)
 
   expect(state()).toMatchObject({
     settingsDialogOpen: false,
@@ -224,7 +315,7 @@ test('先创建后读回旧空列表，新链接保留，令牌刷新不影响�
   state().openDialog(resumeId, '开发简历')
 
   const pending = state().loadDialogShares(resumeId)
-  const submit = state().createRelease(resumeId, frozen)
+  const submit = state().createRelease(resumeId, historyInput)
 
   login('owner')
   await submit
@@ -247,9 +338,19 @@ test('较早查询保留其他链接，修改不回退，删除不复活，创�
 
   const pending = state().loadDialogShares(resumeId)
 
-  await state().createRelease(resumeId, frozen)
-  await state().updateSettings(next.id, settings)
-  await state().remove(share.id)
+  await state().createRelease(resumeId, historyInput)
+  api.updateResumeShareSettings.mockResolvedValueOnce(2)
+
+  api.getResumeShareRecord.mockResolvedValueOnce({
+    ...next,
+    settings_revision: 2,
+    label: settings.label,
+    allowComments: false,
+    showEmail: false,
+  })
+
+  await state().updateSettings(next, settings)
+  await state().remove(share)
 
   list.resolve([next, old, share])
   await pending
@@ -270,9 +371,26 @@ test('旧列表失败时保留新链接与重试提示', async () => {
 
   const pending = state().loadDialogShares(resumeId)
 
-  await state().createRelease(resumeId, frozen)
+  await state().createRelease(resumeId, historyInput)
   list.reject(Error('暂时无法读取'))
   await pending
   expect(state().shares).toEqual([next])
   expect(state().dialogError).toBe('暂时无法读取')
+})
+
+test('设置成功后回读到另一修订，不能用本次请求覆盖，必须重新读取服务端设置', async () => {
+  const newer = { ...share, settings_revision: 3, label: '另一个窗口' }
+
+  api.updateResumeShareSettings.mockResolvedValueOnce(2)
+  api.getResumeShareRecord.mockResolvedValueOnce(newer)
+  api.listResumeShares.mockResolvedValueOnce([newer])
+
+  await expect(state().updateSettings(share, settings)).rejects.toBeInstanceOf(
+    ShareChangeUnconfirmed,
+  )
+
+  await vi.waitFor(() => expect(state().shares).toEqual([newer]))
+  expect(state().pageShares).toEqual([share])
+  expect(invalidate).toHaveBeenCalledOnce()
+  expect(state().pendingShareIds).toEqual([])
 })

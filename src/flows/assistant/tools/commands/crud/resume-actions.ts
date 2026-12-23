@@ -6,11 +6,8 @@ import {
 import { captureResumeAccount, openDocument } from '../../document-actions'
 import { requestConfirm } from '@/flows/assistant/confirmation'
 import { registerTool } from '@/modules/assistant/application/agent/tool-registry'
-import {
-  RESUME_TYPES,
-  captureResumeBinding,
-  normalizeResumeType,
-} from './resume-context'
+import { captureResumeBinding } from './resume-context'
+import { normalizeResumeType } from '@/modules/resume/contracts/schema/resume-type'
 
 registerTool({
   name: 'update_resume_meta',
@@ -213,11 +210,6 @@ registerTool({
     type: 'object',
     properties: {
       resumeId: { type: 'string', description: '简历 resume_id' },
-      type: {
-        type: 'string',
-        enum: RESUME_TYPES,
-        description: '简历类型（可选）',
-      },
     },
     required: ['resumeId'],
     additionalProperties: false,
@@ -233,7 +225,7 @@ registerTool({
 
     try {
       const resume = await getAccessibleResumeMetadata(resumeId)
-      const type = normalizeResumeType(resume.type ?? args.type)
+      const type = normalizeResumeType(resume.type)
 
       context?.signal?.throwIfAborted()
 

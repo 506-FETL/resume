@@ -1,6 +1,6 @@
 import { resumeReferenceDate } from '@/modules/resume/contracts/history'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
-import { isCommentError } from '../contracts/errors'
+import { CommentError, isCommentError } from '../contracts/errors'
 import {
   commentScopeSnapshot,
   type CommentDocumentSyncResult,
@@ -100,23 +100,22 @@ export function bindEditorDocumentSync(ports: EditorSyncPorts) {
     }
 
     try {
-      let response = await syncAtRevision(client, input)
+      const response = await syncAtRevision(client, input)
 
       if (!current()) return
 
       if (!response) {
         const latest = await refreshScope()
 
-        if (!latest || !current() || latest.documentHash === documentHash)
-          return
+        if (!latest || !current()) return
 
-        // 同一保存结果只切换一次修订。再次冲突交给调用方，不能无限覆盖较新的文档。
-        response = await client.syncWorkingDocument({
-          ...input,
-          expectedDocumentRevision: latest.documentRevision,
-        })
+        // 重读只核实同一份投影。不能借用他人刚写入的修订提交旧锚点。
+        if (latest.documentHash === documentHash) return
 
-        if (!current()) return
+        throw new CommentError(
+          'stale_document',
+          '简历内容已变化，请刷新后再同步评论。',
+        )
       }
 
       ports.applyDocumentSync({ ...response.data, eventSeq: response.eventSeq })

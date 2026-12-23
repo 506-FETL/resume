@@ -112,6 +112,7 @@ export async function handleExperienceRequest(request: Request) {
     const code = (error as { message?: string })?.message
 
     const known: Record<string, [number, string]> = {
+      operation_pending: [409, '资料仍在保存，请稍后核对。'],
       operation_missing: [
         409,
         '未找到上次的保存记录，资料可能已删除。确认后可重新新增。',

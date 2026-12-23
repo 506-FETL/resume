@@ -59,6 +59,18 @@ export async function saveExperienceSource(
       reused: reserved.reused,
     }
 
+  // 同号在途请求没有领取上传权，也无权在异常分支登记失败。
+  if (reserved.inFlight) throw new Error('operation_pending')
+
+  const reservedAt = reserved.reservedAt
+
+  if (
+    typeof reservedAt !== 'string' ||
+    !reservedAt ||
+    (file && !reserved.objectKey)
+  )
+    throw new Error('invalid_upload_reservation')
+
   try {
     if (file && reserved.objectKey) {
       const { error } = await admin.storage
@@ -92,6 +104,7 @@ export async function saveExperienceSource(
       p_owner: owner,
       p_operation: input.operationId,
       p_input: {
+        reservedAt,
         requestHash,
         kind: extracted.kind,
         sourceName: extracted.sourceName,
@@ -119,33 +132,13 @@ export async function saveExperienceSource(
       reused: data.reused,
     }
   } catch (error) {
-    // 先核对事务结果；响应丢失不能把已经完成的入库改成失败。
-    const { data: operation, error: checkError } = await admin
-      .from('experience_source_operations')
-      .select('status')
-      .eq('owner_id', owner)
-      .eq('operation_id', input.operationId)
-      .maybeSingle()
-
-    if (!checkError && operation?.status !== 'ready') {
-      await admin
-        .from('experience_source_operations')
-        .update({ status: 'failed', updated_at: new Date().toISOString() })
-        .eq('owner_id', owner)
-        .eq('operation_id', input.operationId)
-        .eq('status', 'pending')
-
-      await admin
-        .from('experience_sources')
-        .update({
-          status: 'upload-failed',
-          updated_at: new Date().toISOString(),
-        })
-        .eq('owner_id', owner)
-        .eq('id', reserved.source.id)
-        .is('current_version_id', null)
-        .eq('status', 'uploading')
-    }
+    // 回执和资料状态必须一起判断。并发上传仍在进行或已完成时不能把共享资料标成失败。
+    await admin.rpc('fail_experience_source_upload', {
+      p_owner: owner,
+      p_operation: input.operationId,
+      p_request_hash: requestHash,
+      p_reserved_at: reservedAt,
+    })
 
     throw error
   }

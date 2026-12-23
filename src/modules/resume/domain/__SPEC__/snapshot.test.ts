@@ -5,7 +5,8 @@ import {
   RESUME_PERSISTED_FIELDS,
 } from '../../contracts/persisted-fields'
 import { resumeSchema } from '../../contracts/schema/form'
-import { FORM_FIELD_DEFAULTS } from '../fields'
+import { RESUME_FORM_DEFAULTS } from '../../contracts/schema/normalize'
+import { buildResumeSnapshot } from '../history/build-snapshot'
 import {
   getFormPayload,
   mapSnapshotToState,
@@ -14,7 +15,7 @@ import {
 
 it('表单、默认值、渲染与持久化使用相同的栏目契约', () => {
   expect(FORM_DATA_KEYS).toEqual(Object.keys(resumeSchema.shape))
-  expect(Object.keys(FORM_FIELD_DEFAULTS)).toEqual(FORM_DATA_KEYS)
+  expect(Object.keys(RESUME_FORM_DEFAULTS)).toEqual(FORM_DATA_KEYS)
   expect(DEFAULT_ORDER).toEqual(FORM_DATA_KEYS)
 
   expect(
@@ -34,7 +35,7 @@ it('旧字段和模板引用能还原到表单，文档元数据和外观不进�
   }
 
   const jobIntent = {
-    ...FORM_FIELD_DEFAULTS.job_intent.default,
+    ...RESUME_FORM_DEFAULTS.job_intent,
     jobIntent: '前端开发',
   }
 
@@ -55,4 +56,29 @@ it('旧字段和模板引用能还原到表单，文档元数据和外观不进�
   expect(payload).not.toHaveProperty('_metadata')
   expect(payload).not.toHaveProperty('jobIntent')
   expect(mapSourceToPersistedSnapshot(payload)).toEqual(snapshot)
+})
+
+it('历史和编辑共用新旧字段优先级，历史不补写栏目内部默认值', () => {
+  const source = {
+    type: 'default' as const,
+    jobIntent: { jobIntent: '旧值' },
+    job_intent: {
+      ...RESUME_FORM_DEFAULTS.job_intent,
+      jobIntent: '新值',
+      extra: [{ keep: 1, omit: undefined }],
+    },
+  }
+
+  const snapshot = buildResumeSnapshot(source)
+  const edit = mapSourceToPersistedSnapshot(source)
+
+  for (const section of [snapshot.job_intent, edit.job_intent]) {
+    expect(section).toMatchObject({ jobIntent: '新值', extra: [{ keep: 1 }] })
+    expect(section).not.toHaveProperty('extra.0.omit')
+    expect(section).not.toBe(source.job_intent)
+  }
+
+  expect(
+    buildResumeSnapshot({ jobIntent: source.jobIntent }).job_intent,
+  ).toStrictEqual(source.jobIntent)
 })

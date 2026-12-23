@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs'
 import ts from 'typescript'
 import type { Dependency } from './import-graph'
 
@@ -146,15 +147,49 @@ export function controlled({ from, to }: Dependency) {
   )
 }
 
-// 只复用编译后被擦除的公开类型。层、宿主功能和契约文件均参与授权。
-export function typeConsumerScope({ from, to, kind, symbols }: Access) {
-  if (
-    kind !== 'type' ||
-    !/^src\/modules\/[^/]+\/contracts\//.test(to) ||
-    !symbols.length ||
-    !symbols.every((name) => /^type [\w$]+$/.test(name))
-  )
-    return
+// 仅同一功能内的已审读纯契约可以换文件。混合导入和未列出的符号仍精确授权。
+const pureContracts = new Map([
+  [
+    'src/modules/resume/contracts/identity.ts',
+    ['isCloudResumeId', 'isOfflineResumeId', 'isResumeNotFoundError'],
+  ],
+  ['src/modules/resume/contracts/catalog.ts', ['RESUME_LIBRARY_PAGE_SIZE']],
+  [
+    'src/modules/resume/contracts/fields.ts',
+    ['DEFAULT_ORDER', 'FORM_DATA_KEYS'],
+  ],
+  ['src/modules/resume/contracts/history-list.ts', ['HISTORY_PAGE_SIZE']],
+  [
+    'src/modules/resume/contracts/schema/visibility/index.ts',
+    ['DEFAULT_VISIBILITY'],
+  ],
+  [
+    'src/modules/resume/contracts/schema/resume-type.ts',
+    ['normalizeResumeType', 'RESUME_TYPES'],
+  ],
+  [
+    'src/modules/template/contracts/catalog-keys.ts',
+    ['exampleKey', 'templateKey', 'catalogQueryKey'],
+  ],
+  ['src/modules/tracker/contracts/errors.ts', ['getTrackerErrorMessage']],
+  ['src/modules/share/contracts/management.ts', ['SHARE_PAGE_SIZE']],
+])
+
+function contractScope({ from, to, kind, symbols }: Access) {
+  if (!symbols.length || !/^src\/modules\/[^/]+\/contracts\//.test(to)) return
+
+  if (kind === 'type') {
+    if (!symbols.every((name) => /^type [\w$]+$/.test(name))) return
+  } else {
+    const approved = pureContracts.get(to)
+
+    if (
+      kind !== 'static' ||
+      !approved ||
+      !symbols.every((name) => approved.includes(name))
+    )
+      return
+  }
 
   return /^src\/(?:(?:pages|store|flows)\/[^/]+|modules\/[^/]+\/(?:contracts|application|domain|ui))\//.exec(
     from,
@@ -174,7 +209,7 @@ export function accessKey(item: Access) {
     to,
     kind,
     runtime,
-    typeConsumerScope(item) ?? from,
+    contractScope(item) ?? from,
     symbols.join(','),
   ].join('\t')
 }
@@ -263,4 +298,45 @@ export function relationConsumers(access: Access[]) {
     .filter(({ to }) => to === relations || to === reports)
     .map(({ from, to, symbols }) => [from, to, symbols.join(',')])
     .sort(([a], [b]) => a.localeCompare(b))
+}
+
+export const registryRoot = 'scripts/architecture/capabilities/'
+
+export function capabilityFile(row: string) {
+  const [, area, owner, layer] = row.split('\t')[0].split('/')
+
+  const directory =
+    area === 'composition'
+      ? 'consumers/'
+      : layer === 'adapters'
+        ? 'bindings/'
+        : ''
+
+  return directory + owner + '.tsv'
+}
+
+export function readCapabilities() {
+  const rows = new Map<string, string>()
+
+  for (const name of readdirSync(registryRoot, {
+    recursive: true,
+    encoding: 'utf8',
+  }).sort()) {
+    if (!name.endsWith('.tsv')) continue
+
+    const entries = readFileSync(registryRoot + name, 'utf8')
+      .trimEnd()
+      .split(/\r?\n/)
+      .slice(1)
+
+    for (const row of entries) {
+      if (name !== capabilityFile(row))
+        throw new Error('授权归属错误 ' + name + ' ' + row)
+      if (rows.has(row)) throw new Error('重复授权 ' + name + ' ' + row)
+
+      rows.set(row, name)
+    }
+  }
+
+  return rows
 }

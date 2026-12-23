@@ -1,6 +1,7 @@
 import { restoreVersion } from '@/modules/resume/application/restore-version'
 import {
   prepareRestore,
+  inspectResumeRestore,
   readFrozenVersion,
 } from '@/modules/resume/adapters/history/restore'
 import { createResumeHistoryVersion } from '@/modules/resume/adapters/history/mutations'
@@ -28,6 +29,7 @@ export function bindResumeHistoryRestore(
 ) {
   return restoreVersion.bind(null, {
     createResumeSnapshotHash,
+    inspectResumeRestore,
     readFrozenVersion,
     resolveBinding,
     prepareRestore,

@@ -49,6 +49,8 @@ function setup(target: { sourceId?: string; sourceName?: string } = {}) {
     persist,
   })
 
+  if (target.sourceId) queue.reopen(target.sourceName, '初始修订')
+
   return { queue, state: queue.store.getState, persist, invalidate, generation }
 }
 
@@ -103,7 +105,8 @@ test('同一批最多两份并发，不重复提交，返回选择顺序，重�
 
   expect(persist.mock.calls[3][0]).toMatchObject({
     operationId: originalId,
-    firstAttempt: false,
+    mode: 'submit',
+    target: 'create',
   })
 
   expect(state().jobs[0].file).toBeUndefined()
@@ -150,12 +153,15 @@ test('粘贴结果未知时保留名称、正文、操作与提取结果，核�
     name: '项目',
     sourceId: 'archive',
     operationId,
-    firstAttempt: false,
+    mode: 'verify',
+    target: 'replace-and-rename',
+    expectedRevision: '初始修订',
+    expectedName: '原名',
     extracted,
   })
 
   expect(state()).toMatchObject({
-    title: '原名',
+    title: '项目',
     text: '',
     jobs: [{ status: 'ready', extracted: undefined, text: undefined }],
   })
@@ -279,7 +285,9 @@ test('切换账户后丢弃迟到的读写回执，剩余文件不会在新账�
   expect(reading).toMatchObject({
     sourceId: 'source',
     name: '职业档案',
-    firstAttempt: true,
+    mode: 'submit',
+    target: 'replace',
+    expectedRevision: '初始修订',
   })
 
   generation.mockReturnValue(2)
@@ -292,4 +300,88 @@ test('切换账户后丢弃迟到的读写回执，剩余文件不会在新账�
   expect(invalidate).not.toHaveBeenCalled()
   expect(persist).toHaveBeenCalledTimes(2)
   await expect(queue.save('files')).resolves.toBeUndefined()
+})
+
+test('核对时操作已不存在，必须用户明确确认后才允许以新编号新增', async () => {
+  const { queue, persist } = setup()
+
+  queue.addFiles(files('作品集'))
+
+  persist
+    .mockRejectedValueOnce(
+      new ExperienceSourceError('等待回执', 'unknown', 'unknown'),
+    )
+    .mockRejectedValueOnce(
+      new ExperienceSourceError('回执已清除', 'operation_missing'),
+    )
+    .mockResolvedValueOnce(saved('作品集'))
+
+  await queue.save('files')
+  await queue.save('files')
+
+  const original = persist.mock.calls[0][0].operationId
+
+  expect(persist.mock.calls[1][0]).toMatchObject({
+    operationId: original,
+    mode: 'verify',
+  })
+
+  await expect(queue.save('files')).resolves.toBeUndefined()
+  expect(persist).toHaveBeenCalledTimes(2)
+
+  const intent = queue.confirmation('files')
+
+  expect(intent.kind).toBe('new')
+  await queue.save('files', intent)
+
+  expect(persist.mock.calls[2][0]).toMatchObject({
+    target: 'create',
+    mode: 'submit',
+  })
+
+  expect(persist.mock.calls[2][0].operationId).not.toBe(original)
+})
+
+test('换版遇到修订冲突后保留文件与原修订，读取并确认新版后才允许新操作', async () => {
+  const { queue, persist, invalidate } = setup({
+    sourceId: 'archive',
+    sourceName: '作品集',
+  })
+
+  queue.addFiles(files('项目'))
+
+  persist
+    .mockRejectedValueOnce(
+      new ExperienceSourceError('已修改', 'source_version_conflict'),
+    )
+    .mockResolvedValueOnce(saved('作品集'))
+
+  await queue.save('files')
+  expect(invalidate).toHaveBeenCalledWith('archive')
+
+  expect(queue.confirmation('files', '初始修订')).toEqual({
+    kind: 'wait-for-revision',
+  })
+
+  await expect(queue.save('files')).resolves.toBeUndefined()
+
+  const intent = queue.confirmation('files', '新版修订')
+
+  expect(intent.kind).toBe('revision')
+  await queue.save('files', intent)
+  expect(persist).toHaveBeenCalledTimes(2)
+
+  const original = persist.mock.calls[0][0]
+
+  expect(original.expectedRevision).toBe('初始修订')
+
+  expect(persist.mock.calls[1][0]).toMatchObject({
+    target: 'replace',
+    sourceId: 'archive',
+    expectedRevision: '新版修订',
+    mode: 'submit',
+    file: original.file,
+  })
+
+  expect(persist.mock.calls[1][0].operationId).not.toBe(original.operationId)
 })

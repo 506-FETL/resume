@@ -1,7 +1,15 @@
 import { expect, it, vi } from 'vitest'
 import { bindReleaseCreation } from '../create-release'
 import { bindCurrentRelease } from '../current-release'
-import { source, frozen, creationPorts, context } from './fixtures'
+import { ShareActivationRejected } from '../../contracts/publication'
+import {
+  currentInput,
+  historyInput,
+  source,
+  frozen,
+  creationPorts,
+  context,
+} from './fixtures'
 
 it('岗位关联已变更时，固化历史版本和创建分享都不执行', async () => {
   const ports = creationPorts()
@@ -10,7 +18,7 @@ it('岗位关联已变更时，固化历史版本和创建分享都不执行', a
   await expect(
     create(
       'other',
-      'saved-current',
+      currentInput,
       { purpose: 'application', jobId: 'job' },
       context(),
     ),
@@ -30,7 +38,7 @@ it('投递版本已固化但创建分享结果未知时，不自动重试或执�
   await expect(
     create(
       'resume',
-      'saved-current',
+      currentInput,
       { purpose: 'application', jobId: 'job' },
       context(),
     ),
@@ -62,21 +70,21 @@ it('投递版本已固化但创建分享结果未知时，不自动重试或执�
     }),
   )
 
-  expect(ports.remove).not.toHaveBeenCalled()
+  expect(ports.cancelPending).not.toHaveBeenCalled()
 })
 
 it('密码激活失败时，仅清理已创建的链接，清理错误不覆盖原错误', async () => {
   const ports = creationPorts()
   const create = bindReleaseCreation(ports)
-  const failure = new Error('密码设置失败')
+  const failure = new ShareActivationRejected('密码设置失败')
 
   ports.activate.mockRejectedValueOnce(failure)
-  ports.remove.mockRejectedValueOnce(new Error('清理失败'))
+  ports.cancelPending.mockRejectedValueOnce(new Error('清理失败'))
 
   await expect(
     create(
       'resume',
-      frozen,
+      historyInput,
       {
         password: 'secret',
         purpose: 'showcase',
@@ -99,12 +107,19 @@ it('密码激活失败时，仅清理已创建的链接，清理错误不覆盖�
 
   expect(ports.activate).toHaveBeenCalledWith(
     'share',
-    expect.objectContaining({ activate: true, password: 'secret' }),
+    expect.objectContaining({
+      activationOperationId: expect.any(String),
+      password: 'secret',
+    }),
     expect.any(Function),
   )
 
   expect(ports.read).not.toHaveBeenCalled()
-  expect(ports.remove).toHaveBeenCalledExactlyOnceWith('share')
+
+  expect(ports.cancelPending).toHaveBeenCalledExactlyOnceWith(
+    'share',
+    ports.insert.mock.calls[0][2].operationId,
+  )
 })
 
 function workingVersions(matchOnRead: number) {

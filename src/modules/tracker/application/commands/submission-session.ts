@@ -4,6 +4,7 @@ import type {
   SubmissionInput,
   SubmissionTarget,
   SubmissionMaterialKind,
+  SubmissionMaterialInput,
 } from '../../contracts/submissions'
 import {
   getTrackerErrorMessage,
@@ -119,10 +120,52 @@ export function createSubmissionSession(
   ): Promise<
     SubmissionCommand | typeof stale | { kind: 'rejected'; message: string }
   > {
-    const material = materialOf(draft)
+    const selected = materialOf(draft)
 
-    if (typeof material === 'string')
-      return { kind: 'rejected', message: material }
+    if (typeof selected === 'string')
+      return { kind: 'rejected', message: selected }
+
+    const reason = draft.reason.trim()
+
+    if (correctingRecord && !reason)
+      return { kind: 'rejected', message: '请填写更正原因' }
+
+    // 首次提交就冻结“当前简历”的来源。回执未知时沿用原命令和数据库的时间精度。
+    let material: SubmissionMaterialInput
+
+    if (selected.materialKind !== 'platform' || 'versionId' in selected) {
+      material = selected
+    } else {
+      if (!ports.owner) return stale
+
+      let revision: unknown
+
+      try {
+        revision = await ports.readResumeRevision(
+          selected.resumeId,
+          ports.owner,
+        )
+      } catch {
+        return ports.current()
+          ? {
+              kind: 'rejected',
+              message: '读取云端简历失败，尚未提交，请重试。',
+            }
+          : stale
+      }
+
+      if (!ports.current()) return stale
+      if (
+        typeof revision !== 'string' ||
+        !Number.isFinite(Date.parse(revision))
+      )
+        return {
+          kind: 'rejected',
+          message: '无法确认云端简历版本，尚未提交，请重新选择。',
+        }
+
+      material = { ...selected, sourceUpdatedAt: revision }
+    }
 
     if (!correctingRecord)
       return {
@@ -141,50 +184,15 @@ export function createSubmissionSession(
     if (material.materialKind === 'pending')
       return { kind: 'rejected', message: '请选择更正后的原件' }
 
-    const reason = draft.reason.trim()
-
-    if (!reason) return { kind: 'rejected', message: '请填写更正原因' }
-
-    const fields = {
-      jobId,
-      reason,
-      operationId: requestId,
-      expectedSupplementedAt,
-    }
-
-    if (material.materialKind === 'file' || 'versionId' in material)
-      return { kind: 'correct', fields: { ...fields, ...material } }
-
-    // “当前内容”会继续变化。首次发送前只读云端修订时间，重试不得改选新正文。
-    if (!ports.owner) return stale
-
-    try {
-      const revision = await ports.readResumeRevision(
-        material.resumeId,
-        ports.owner,
-      )
-
-      if (!ports.current()) return stale
-      if (
-        typeof revision !== 'string' ||
-        !Number.isFinite(Date.parse(revision))
-      )
-        return {
-          kind: 'rejected',
-          message: '无法确认云端简历版本，尚未提交更正。请重新选择。',
-        }
-
-      return {
-        kind: 'correct',
-        fields: { ...fields, ...material, sourceUpdatedAt: revision },
-      }
-    } catch {
-      return ports.current()
-        ? {
-            kind: 'rejected',
-            message: '读取云端简历失败，尚未提交更正。请重试。',
-          }
-        : stale
+    return {
+      kind: 'correct',
+      fields: {
+        ...material,
+        jobId,
+        reason,
+        operationId: requestId,
+        expectedSupplementedAt,
+      },
     }
   }
 

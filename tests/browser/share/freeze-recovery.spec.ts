@@ -36,14 +36,17 @@ for (const width of [390, 1366]) {
         })
       })
 
-      await page.route(rest + '/rpc/freeze_share_version*', (route) => {
-        requests.push(route.request().postDataJSON())
+      await page.route(
+        rest + '/rpc/freeze_share_version_tracked?*',
+        (route) => {
+          requests.push(route.request().postDataJSON())
 
-        return route.fulfill({
-          status: 504,
-          json: { message: 'gateway timeout' },
-        })
-      })
+          return route.fulfill({
+            status: 504,
+            json: { message: 'gateway timeout' },
+          })
+        },
+      )
 
       await page.goto('/share')
 

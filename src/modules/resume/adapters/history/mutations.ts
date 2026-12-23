@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { versionEdits } from '../../domain/metadata'
-import { resumeReferenceDate } from '@/modules/resume/contracts/history'
+import { saveHistoryVersion } from './save-version'
 import { resumeChanges } from '@/modules/resume/application/changes'
 import supabase from '@/lib/transport/supabase/client'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
@@ -9,75 +9,45 @@ import type {
   HistoryVersionDeletion,
   ResumeHistoryVersionListItem,
   ResumeHistoryVersionListRow,
-  ResumeHistoryVersionRow,
   UpdateResumeHistoryVersionInput,
 } from '@/modules/resume/contracts/history'
-import { VERSION_LIST_SELECTOR, VERSION_SELECTOR } from './queries/selectors'
+import { VERSION_LIST_SELECTOR } from './queries/selectors'
 
 export async function createNextResumeVersion(
   resumeId: string,
   versionName: string | null,
 ) {
-  const user = await readSessionOwner()
-
-  if (!user) throw new Error('用户未登陆')
-
-  const { data, error } = await supabase.rpc('create_next_resume_version', {
-    p_resume_id: resumeId,
-    p_version_name: versionName?.trim() || null,
+  const result = await saveHistoryVersion(resumeId, 'quick', {
+    version_name: versionName?.trim() || null,
   })
 
-  if (error) throw error
-
-  const versionId = Number(data)
-
-  if (!Number.isSafeInteger(versionId) || versionId <= 0)
-    throw new Error('新版本创建结果无效')
-
-  resumeChanges.publish(user.id, 'version')
-
-  return versionId
+  return { versionId: result.activeId, replayed: result.replayed }
 }
 
 export async function createResumeHistoryVersion(
   input: CreateResumeHistoryVersionInput,
   assertCurrent?: (ownerId: string) => void,
 ) {
-  const user = await readSessionOwner()
+  const { resume_id, source_type = 'manual' } = input
 
-  if (!user) {
-    throw new Error('用户未登陆')
-  }
-
-  assertCurrent?.(user.id)
-
-  const { data, error } = await supabase
-    .from('resume_config_versions')
-    .insert({
-      resume_id: input.resume_id,
+  const { version, replayed } = await saveHistoryVersion(
+    resume_id,
+    source_type,
+    {
       version_name: input.version_name ?? null,
       description: input.description ?? null,
       milestone_name: input.milestone_name ?? null,
-      source_type: input.source_type ?? 'manual',
       tags: input.tags ?? [],
       snapshot: input.snapshot,
       content_hash: input.content_hash ?? null,
       base_updated_at: input.base_updated_at ?? null,
       company_id: input.company_id ?? null,
       submitted_at: input.submitted_at ?? null,
-      status: 'frozen',
-      projection_reference_date: resumeReferenceDate(new Date()),
-    })
-    .select(VERSION_SELECTOR)
-    .single()
+    },
+    assertCurrent,
+  )
 
-  if (error) {
-    throw error
-  }
-
-  resumeChanges.publish(user.id, 'version')
-
-  return { ...data, snapshot: input.snapshot } as ResumeHistoryVersionRow
+  return { ...version, snapshot: input.snapshot, replayed }
 }
 
 export async function updateResumeHistoryVersion(

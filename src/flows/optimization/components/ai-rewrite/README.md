@@ -293,7 +293,7 @@ src/components/ai-rewrite/
 
 **实现思路：**
 
-1. 用 `parseLlmJsonObject()` 从字符串里提取 JSON 对象。
+1. 用 `parseLlmJsonObject()` 解析完整的 JSON 对象，允许外层有一对代码围栏。结构错误时提示重试，不拼接、猜补或记录原文。
 2. 读取 `candidates` 数组。
 3. 过滤没有有效 `html` 的候选。
 4. 处理 title：缺失时生成默认标题，重复时追加序号，最长 10 字。

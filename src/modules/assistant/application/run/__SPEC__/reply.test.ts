@@ -8,7 +8,7 @@ const generated: AiMessagePart[] = [
   { type: 'text', text: '已保存' },
 ]
 
-const final = message('reply', generated)
+const final = { ...message('reply', generated), replyTo: 'question' }
 
 function setup() {
   const controller = new AbortController()
@@ -16,6 +16,7 @@ function setup() {
   const target = {
     ownerId: 'owner',
     messageId: 'reply',
+    replyTo: 'question',
     conversationId: 'thread',
     signal: controller.signal,
   }
@@ -150,6 +151,7 @@ it.each([
   { id: 'other' },
   { conversationId: 'other' },
   { userId: 'other' },
+  { replyTo: 'different-question' },
   { role: 'user' as const },
 ])('不接收目标不匹配的回执 %j', async (patch) => {
   const session = setup()

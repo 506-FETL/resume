@@ -55,6 +55,12 @@ async function confirmedSave(
 
   if (operation.status === 'ready' && operation.result)
     return verifySavedSource(options, operation.result)
+  if (operation.inFlight)
+    throw new ExperienceSourceError(
+      '资料仍在保存，请稍后核对。',
+      'operation_pending',
+      'unknown',
+    )
 }
 
 export async function saveExperienceSource(
@@ -79,7 +85,6 @@ export async function saveExperienceSource(
   }
 
   try {
-    // 旧版服务会把每次换版的标题当成改名，不能向它发送新版换版意图。
     const action = target === 'create' ? 'save-archive' : 'replace-archive'
 
     const result = await request<ExperienceSaveResult>(
@@ -101,7 +106,8 @@ export async function saveExperienceSource(
   } catch (error) {
     if (
       !(error instanceof ExperienceSourceError) ||
-      error.outcome !== 'unknown'
+      error.outcome !== 'unknown' ||
+      error.code === 'operation_pending'
     )
       throw error
 

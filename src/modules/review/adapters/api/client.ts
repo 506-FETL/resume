@@ -31,7 +31,7 @@ import type {
   CommentResponseTelemetry,
   CommentThreadListResult,
 } from '../../contracts/protocol'
-import { asArray, asNumber, asRecord } from './client/protocol/values'
+import { asArray, asNumber } from './client/protocol/values'
 
 export class ResumeCommentClient implements CommentClient {
   private access: CommentAccessContext
@@ -95,24 +95,16 @@ export class ResumeCommentClient implements CommentClient {
       )
     }
 
-    const normalizeStartedAt = performance.now()
+    const normalizeStartedAt = import.meta.env.DEV ? performance.now() : 0
     const data = normalizeBootstrap(response.data)
 
     if (this.access.kind === 'owner') this.resolvedOwnerScopeId = data.scope.id
 
-    const normalizeDuration = performance.now() - normalizeStartedAt
+    if (import.meta.env.DEV)
+      response.telemetry.clientDurations.normalize =
+        performance.now() - normalizeStartedAt
 
-    return {
-      ...response,
-      data,
-      telemetry: {
-        ...response.telemetry,
-        clientDurations: {
-          ...response.telemetry.clientDurations,
-          normalize: normalizeDuration,
-        },
-      },
-    }
+    return { ...response, data, telemetry: response.telemetry }
   }
 
   async listThreads(
@@ -149,38 +141,24 @@ export class ResumeCommentClient implements CommentClient {
       })
 
       const rawEvents = asArray(response.data.events)
-      const paginated = typeof response.data.hasMore === 'boolean'
+      const { hasMore, throughEventSeq: upperBound } = response.data
+      const nextCursor = response.eventSeq
 
-      // 兼容旧服务时，只信实际交付事件，不信其可能越过未读事件的顶层序号。
-      const nextCursor = paginated
-        ? response.eventSeq
-        : Math.max(
-            cursor,
-            ...rawEvents.map((event) => asNumber(asRecord(event).event_seq)),
-          )
-
-      const upperBound = paginated
-        ? response.data.throughEventSeq
-        : response.eventSeq
-
+      // 游标是服务端实际扫描的位置，访问权限过滤后的事件数不能推导下一页。
       if (
+        typeof hasMore !== 'boolean' ||
         !Number.isSafeInteger(nextCursor) ||
         nextCursor < cursor ||
         typeof upperBound !== 'number' ||
         !Number.isSafeInteger(upperBound) ||
         upperBound < 0 ||
-        (paginated &&
-          (nextCursor > Math.max(cursor, upperBound) ||
-            (throughEventSeq !== undefined && upperBound !== throughEventSeq)))
+        nextCursor > Math.max(cursor, upperBound) ||
+        (throughEventSeq !== undefined && upperBound !== throughEventSeq)
       ) {
         throw new CommentError('unexpected', '评论分页游标无效')
       }
 
       throughEventSeq ??= upperBound
-
-      const hasMore = paginated
-        ? response.data.hasMore === true
-        : rawEvents.length >= 500 && nextCursor < throughEventSeq
 
       if (hasMore && nextCursor <= cursor)
         throw new CommentError('unexpected', '评论分页游标未推进')

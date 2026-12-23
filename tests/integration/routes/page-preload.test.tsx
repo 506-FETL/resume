@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { expect, test, vi } from 'vitest'
 import ChangelogPageEntry from '@/pages/changelog'
+import ResumeLibraryEntry from '@/pages/resume'
 import WorkspacePageEntry from '@/pages/index'
 import { describeRoute } from '@/routes/policy'
 import { preloadPage } from '@/routes/visit'
@@ -21,7 +22,12 @@ vi.mock('@/pages/index/components/workspace-page', () => ({
   default: () => '工作台正文',
 }))
 
+vi.mock('@/pages/resume/components/library-page', () => ({
+  default: () => '简历列表',
+}))
+
 test.each([
+  { path: '/resume', Entry: ResumeLibraryEntry, content: '简历列表' },
   { path: '/changelog', Entry: ChangelogPageEntry, content: '更新日志正文' },
   { path: '/workspace', Entry: WorkspacePageEntry, content: '工作台正文' },
 ])(

@@ -32,15 +32,13 @@ const summary = {
 
 for (const scenario of [
   '有效会话',
-  '仅续期有效会话',
-  '仅续期过期会话',
   '过期会话',
   '同域入口缺失',
   '续期后列表失败',
   '静态托管',
 ]) {
   test('工作台生产入口 ' + scenario, async ({ page, baseURL }) => {
-    const valid = scenario.endsWith('有效会话')
+    const valid = scenario === '有效会话'
     const enabled = scenario !== '静态托管'
     let starts = 0
     let refreshes = 0
@@ -77,9 +75,7 @@ for (const scenario of [
         body: enabled
           ? html.replace(
               '</head>',
-              '<meta name="workspace-start" content="' +
-                (scenario.startsWith('仅续期') ? 'refresh' : '1') +
-                '"></head>',
+              '<meta name="workspace-start" content="refresh"></head>',
             )
           : html,
       })
@@ -93,21 +89,14 @@ for (const scenario of [
       expect(req.method()).toBe('POST')
       expect(req.headers()['x-workspace-preview']).toBe('1')
 
-      expect(req.postDataJSON()).toEqual(
-        valid ? { owner: ownerId } : { refresh_token: 'old' },
-      )
-
-      expect(req.headers()['authorization']).toBe(
-        valid ? 'Bearer p0.access.token' : undefined,
-      )
+      expect(req.postDataJSON()).toEqual({ refresh_token: 'old' })
+      expect(req.headers()['authorization']).toBeUndefined()
 
       if (scenario === '同域入口缺失')
         return route.fulfill({ status: 404, body: '<html></html>' })
 
       const list =
         scenario === '续期后列表失败' ? null : { data: [summary], count: 1 }
-
-      if (valid) return route.fulfill({ json: list })
 
       return route.fulfill({
         contentType: 'application/x-ndjson',
@@ -163,12 +152,10 @@ for (const scenario of [
 
     expect(actual).not.toContain(summary.display_name)
     expect(JSON.parse(actual!).refresh_token).toBe(valid ? 'old' : 'renewed')
-    expect(starts).toBe(enabled && scenario !== '仅续期有效会话' ? 1 : 0)
+    expect(starts).toBe(enabled && !valid ? 1 : 0)
     expect(refreshes).toBe(!enabled || scenario === '同域入口缺失' ? 1 : 0)
 
-    expect(lists).toBe(
-      ['有效会话', '过期会话', '仅续期过期会话'].includes(scenario) ? 0 : 1,
-    )
+    expect(lists).toBe(scenario === '过期会话' ? 0 : 1)
   })
 }
 

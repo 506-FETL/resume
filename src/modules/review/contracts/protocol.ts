@@ -123,8 +123,8 @@ export interface CommentResponseTelemetry {
   repair: boolean
   coldStart: boolean
   edgeRegion: string | null
-  /** 解码响应文本重新编码后的 UTF-8 字节数。 */
-  responseBytes: number
+  /** 仅开发环境采集解码后的 UTF-8 字节数。 */
+  responseBytes: number | null
   clientDurations: Partial<Record<CommentBootstrapClientStage, number>>
 }
 

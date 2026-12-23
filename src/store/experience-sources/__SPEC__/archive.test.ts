@@ -92,7 +92,7 @@ test('改名后刷新元数据和精确版本缓存，无筛选首屏置顶，�
   const changed = { ...source, name: '新版', updatedAt: '2026-12-01' }
 
   api.renameExperienceSource.mockResolvedValue(changed)
-  await state().rename('file', '新版')
+  await state().rename('file', '新版', source.name)
   expect(state().metadata.file).toEqual({ status: 'ready', source: changed })
   expect((await state().load()).items[0]).toEqual(changed)
   expect(getCachedSourcePage(state(), '资料', 0)).toBeUndefined()
@@ -134,9 +134,12 @@ test('删除回执不明时先复查，重试发现已不存在不再次删除',
     .mockResolvedValueOnce({ items: [source], missingIds: [] })
     .mockResolvedValueOnce({ items: [], missingIds: ['file'] })
 
-  await expect(state().remove('file')).rejects.toThrow('网络断开')
+  await expect(state().remove('file', source.updatedAt)).rejects.toThrow(
+    '网络断开',
+  )
+
   expect(state().metadata.file.status).toBe('ready')
-  await state().remove('file')
+  await state().remove('file', source.updatedAt)
   expect(api.deleteExperienceSource).toHaveBeenCalledOnce()
   expect(state().metadata.file.status).toBe('missing')
   expect(Object.values(state().pages)[0].items).toEqual([paste])
@@ -153,7 +156,10 @@ test('明确拒绝删除时保留缓存，未知结果经复查确认删除时�
       new ExperienceSourceError('超时', 'timeout', 'unknown'),
     )
 
-  await expect(state().remove('file')).rejects.toThrow('无权限')
+  await expect(state().remove('file', source.updatedAt)).rejects.toThrow(
+    '无权限',
+  )
+
   expect(getCachedSourcePage(state(), '', 0)).toEqual(page)
   expect(api.getExperienceSourceMetadata).not.toHaveBeenCalled()
 
@@ -162,7 +168,7 @@ test('明确拒绝删除时保留缓存，未知结果经复查确认删除时�
     missingIds: ['file'],
   })
 
-  await state().remove('file')
+  await state().remove('file', source.updatedAt)
   expect(state().metadata.file.status).toBe('missing')
 })
 

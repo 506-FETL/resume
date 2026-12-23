@@ -100,7 +100,6 @@ export type ConversationSearchStatus =
   | 'ready'
   | 'empty'
   | 'error'
-  | 'unavailable'
 
 export type {
   CanvasTabKey,

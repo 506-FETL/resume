@@ -15,7 +15,9 @@ import {
   createResumeFromSnapshot,
   findPreparedCloudResume,
 } from '@/modules/resume/adapters/supabase/create-snapshot'
-import { ensureCloudResumeTemplateBinding } from '../template-binding'
+import { ensureCloudResumeTemplateBinding } from '@/composition/library/cloud-documents'
+import { deleteOwnedResumes } from '../deletion'
+import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
 import { browserResumePersistence } from '@/flows/resume/creation/template/browser-persistence'
 import { fetchVariantTree } from '@/composition/optimization/lineage'
 import {
@@ -56,6 +58,14 @@ const templateBinding = {
   templateId: 'classic',
   templateVersion: 2,
 }
+
+const loadDefaults = async () => ({
+  binding: templateBinding,
+  appearance: {
+    ...DEFAULT_RESUME_APPEARANCE,
+    font: { ...DEFAULT_RESUME_APPEARANCE.font, size: 16 },
+  },
+})
 
 const snapshot = {
   type: 'default',
@@ -193,60 +203,76 @@ it('缺失模板仅按当前旧值补写，并发修改以再次读取为准', a
 
   result([{ resume_id: id, template_binding: templateBinding }])
 
-  expect(await getAllResumesFromUser()).toMatchObject([{ templateBinding }])
+  expect(await getAllResumesFromUser(resolveTemplateBinding)).toMatchObject([
+    { templateBinding },
+  ])
 })
 
 it('新简历使用模板外观，返回非法 ID 不能宣告成功，批量删除仅报告实际删除项', async () => {
   await expect(
-    form.createNewResume({}, 'default', { expectedOwner: 'other' }),
+    form.createNewResume(loadDefaults, {}, 'default', {
+      expectedOwner: 'other',
+    }),
   ).rejects.toThrow('账号已改变')
 
   result({ resume_id: 'bad' })
-  await expect(form.createNewResume()).rejects.toThrow('编号')
+  await expect(form.createNewResume(loadDefaults)).rejects.toThrow('编号')
   expect(changed).not.toHaveBeenCalled()
   result({ resume_id: id })
-  expect(await form.createNewResume()).toEqual({ resume_id: id })
+  expect(await form.createNewResume(loadDefaults)).toEqual({ resume_id: id })
 
   expect(db.insert).toHaveBeenCalledWith(
-    expect.objectContaining({ font: { size: 16 }, user_id: owner }),
+    expect.objectContaining({
+      font: expect.objectContaining({ size: 16 }),
+      user_id: owner,
+    }),
   )
 
   changed.mockClear()
 
+  const target = {
+    id,
+    revision: 'r',
+    impact: {
+      revision: 'r',
+      versions: 0,
+      jobs: 0,
+      comments: 0,
+      shares: 0,
+      dependent: false,
+    },
+  }
+
+  const other = { ...target, id: crypto.randomUUID() }
+
   await expect(
-    form.deleteOwnedResumes(owner, [id, 'bad']),
+    deleteOwnedResumes(owner, [target, { ...other, id: 'bad' }]),
   ).rejects.toMatchObject({ code: 'RESUME_NOT_FOUND' })
 
-  result([{ resume_id: id }])
+  const receipts = [
+    { id, status: 'removed' },
+    { id: other.id, status: 'changed' },
+  ]
 
-  expect(
-    await form.deleteOwnedResumes(owner, [id, crypto.randomUUID()]),
-  ).toEqual([id])
-
+  result(receipts)
+  expect(await deleteOwnedResumes(owner, [target, other])).toEqual(receipts)
   expect(changed.mock.calls).toEqual([[id]])
   result(null)
+  await expect(deleteOwnedResumes(owner, [target])).rejects.toThrow('无法确认')
+  result([receipts[1]])
+  await expect(deleteOwnedResumes(owner, [target])).rejects.toThrow('不一致')
+  result([receipts[0]])
 
-  await expect(form.deleteResume(id)).rejects.toMatchObject({
-    code: 'RESUME_NOT_FOUND',
-  })
-
-  expect(changed).toHaveBeenCalledOnce()
-  result({ resume_id: crypto.randomUUID() })
-
-  await expect(form.deleteResume(id)).rejects.toMatchObject({
-    code: 'RESUME_NOT_FOUND',
-  })
+  await expect(deleteOwnedResumes(owner, [target, other])).rejects.toThrow(
+    '不完整',
+  )
 
   expect(changed).toHaveBeenCalledOnce()
-  result({ resume_id: id })
-  await form.deleteResume(id)
 
-  expect(db.eq.mock.calls.slice(-2)).toEqual([
-    ['resume_id', id],
-    ['user_id', owner],
-  ])
-
-  expect(db.eq).toHaveBeenLastCalledWith('user_id', owner)
+  expect(db.rpc).toHaveBeenLastCalledWith('delete_confirmed_resumes', {
+    p_owner: owner,
+    p_targets: [target, other],
+  })
 })
 
 const copy = { resume_id: 'copy', parent_resume_id: id }

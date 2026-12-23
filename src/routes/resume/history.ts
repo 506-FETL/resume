@@ -16,7 +16,11 @@ interface HistoryVisit {
 
 let visit: HistoryVisit | undefined
 
-export function selectHistoryPage(active: boolean, jobId: string | null) {
+export function selectHistoryPage(
+  active: boolean,
+  jobId: string | null,
+  preload?: () => Promise<unknown>,
+) {
   if (active && visit?.jobId === jobId) return
 
   visit?.unsubscribe?.()
@@ -43,7 +47,7 @@ export function selectHistoryPage(active: boolean, jobId: string | null) {
           return
         }
 
-        import('@/pages/history/index').catch(() => {})
+        preload?.().catch(() => {})
 
         if (!jobId && !hasAuthCallback)
           prepareHistoryTarget(owner, null, resumes.getState().resumeId)

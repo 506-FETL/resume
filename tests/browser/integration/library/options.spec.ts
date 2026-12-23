@@ -30,24 +30,23 @@ test('默认顺序各自读取，搜索和翻页共享请求，保存后重新�
     display_name: '开发岗位' + (index + 1),
   }))
 
+  await page.route(rest + '/rpc/edit_resume_library_metadata', (route) => {
+    const body = route.request().postDataJSON()
+
+    writes.push(body)
+    rows[0].display_name = body.p_changes.display_name
+
+    return route.fulfill({
+      json: {
+        ...body.p_changes,
+        description: null,
+        updated_at: '2026-12-14T00:00:00Z',
+      },
+    })
+  })
+
   await page.route(rest + '/resume_config?*', (route) => {
-    const request = route.request()
-    const params = new URL(request.url()).searchParams
-
-    if (request.method() === 'PATCH') {
-      const body = request.postDataJSON()
-
-      writes.push({ id: params.get('resume_id'), body })
-      rows[0].display_name = body.display_name
-
-      return route.fulfill({
-        json: {
-          ...body,
-          description: null,
-          updated_at: '2026-12-14T00:00:00Z',
-        },
-      })
-    }
+    const params = new URL(route.request().url()).searchParams
 
     recent.push(params)
 
@@ -114,9 +113,13 @@ test('默认顺序各自读取，搜索和翻页共享请求，保存后重新�
 
   await page.evaluate(
     (id) =>
-      window.optionCheck.updateResumeLibraryMeta(id, {
-        display_name: '开发岗位修订稿',
-      }),
+      window.optionCheck.updateResumeLibraryMeta(
+        id,
+        {
+          display_name: '开发岗位修订稿',
+        },
+        { display_name: '开发岗位1' },
+      ),
     firstId,
   )
 
@@ -124,7 +127,11 @@ test('默认顺序各自读取，搜索和翻页共享请求，保存后重新�
   await expect(items.first()).toHaveText('开发岗位修订稿')
 
   expect(writes).toEqual([
-    { id: 'eq.' + firstId, body: { display_name: '开发岗位修订稿' } },
+    {
+      p_resume_id: firstId,
+      p_original: { display_name: '开发岗位1' },
+      p_changes: { display_name: '开发岗位修订稿' },
+    },
   ])
 
   expect(recent).toHaveLength(1)

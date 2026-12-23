@@ -289,3 +289,24 @@ test('正文重复且无法消歧、引文删除或条目被替换时不把评�
     })
   }
 })
+
+test('同步用已保存正文重建锚点，拒绝客户端旧正文和跨日投影', async () => {
+  const { confirmedWorkingProjection } =
+    await import('../../../supabase/functions/resume-comments/collaboration/working-projection')
+
+  const saved = { basics: { name: '当前内容' } }
+  const { document, documentHash } = buildCommentAnchorDocument(saved, date)
+  const old = buildCommentAnchorDocument({ basics: { name: '旧内容' } }, date)
+
+  expect(confirmedWorkingProjection(saved, date, date, documentHash)).toEqual(
+    document,
+  )
+
+  expect(() =>
+    confirmedWorkingProjection(saved, date, date, old.documentHash),
+  ).toThrow('简历内容已变化')
+
+  expect(() =>
+    confirmedWorkingProjection(saved, date, '2026-03-02', documentHash),
+  ).toThrow('简历内容已变化')
+})

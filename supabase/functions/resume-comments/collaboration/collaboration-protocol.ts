@@ -33,22 +33,6 @@ export function readSupportedCollaborationProtocolVersions(
   return new Set(body.supportedProtocolVersions as Array<1 | 2>)
 }
 
-export function allowNewLegacyCollaborationSession() {
-  const rawCutoff = Deno.env
-    .get('COLLABORATION_LEGACY_REGISTER_CUTOFF_AT')
-    ?.trim()
-
-  if (!rawCutoff) return true
-
-  const cutoffAt = Date.parse(rawCutoff)
-
-  if (!Number.isFinite(cutoffAt)) {
-    throw new CommentApiError('unexpected', '协作兼容截止时间配置无效', 500)
-  }
-
-  return Date.now() < cutoffAt
-}
-
 export function negotiateCollaborationProtocolVersion(
   requested: 1 | 2,
   supported: ReadonlySet<1 | 2>,

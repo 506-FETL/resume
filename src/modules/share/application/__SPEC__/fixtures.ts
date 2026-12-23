@@ -34,6 +34,16 @@ export const frozen: ResolvedResumeShareRelease = {
   commentDocumentHash: '正文',
 }
 
+export const currentInput = {
+  selection: { kind: 'current' },
+  displayName: source.displayName,
+} as const
+
+export const historyInput = {
+  selection: { kind: 'history', versionId: frozen.versionId },
+  displayName: frozen.displayName,
+} as const
+
 export const created: ResumeShareRecord = {
   ...share,
   id: 'share',
@@ -56,6 +66,8 @@ export function context(): CreationContext {
     invalidateVersions: vi.fn(),
   }
 }
+
+type Ports = Parameters<typeof bindReleaseCreation>[0]
 
 export function creationPorts() {
   return {
@@ -86,14 +98,16 @@ export function creationPorts() {
       Parameters<typeof bindReleaseCreation>[0]['freezeSaved']
     >(async () => frozen),
     issueToken: vi.fn(() => 'fixture'),
-    findByToken: vi.fn<
-      Parameters<typeof bindReleaseCreation>[0]['findByToken']
-    >(async () => undefined),
+    issueOperationId: vi.fn(() => crypto.randomUUID()),
+    inspect: vi.fn<Ports['inspect']>(async () => null),
+    acknowledge: vi.fn<Ports['acknowledge']>(async () => {}),
+    recoverFrozen: vi.fn<Ports['recoverFrozen']>(async () => frozen),
+    resolveSource: vi.fn<Ports['resolveSource']>(async () => frozen),
     insert: vi.fn<Parameters<typeof bindReleaseCreation>[0]['insert']>(
       async () => 'share',
     ),
-    activate: vi.fn(async () => {}),
+    activate: vi.fn<Ports['activate']>(async () => created.settings_revision),
     read: vi.fn(async (): Promise<ResumeShareRecord> => created),
-    remove: vi.fn(async () => {}),
+    cancelPending: vi.fn<Ports['cancelPending']>(async () => {}),
   } satisfies Parameters<typeof bindReleaseCreation>[0]
 }

@@ -1,10 +1,7 @@
 import { it, expect, vi } from 'vitest'
-import type {
-  CreateResumeHistoryVersionInput,
-  ResumeHistoryVersionRow,
-} from '../../contracts/history'
+import type { ResumeHistoryVersionRow } from '../../contracts/history'
 import { buildResumeSnapshot } from '../../domain/history/build-snapshot'
-import { restoreVersion } from '../restore-version'
+import { restoreVersion, type RestoreReceipt } from '../restore-version'
 
 const templateBinding = {
   source: 'official',
@@ -22,8 +19,11 @@ const input = {
   resumeId: 'r',
   currentUpdatedAt: now,
   currentSnapshot: original,
-  targetSnapshot: target,
+  operationId: crypto.randomUUID(),
+  ownerId: 'owner',
   targetVersion: {
+    id: 2,
+    updated_at: now,
     version_no: 2,
     version_name: '初版',
     milestone_name: ' 投递 ',
@@ -62,96 +62,197 @@ function setup() {
     snapshot: original,
   }
 
+  const commit = vi.fn<() => Promise<RestoreReceipt>>().mockResolvedValue({
+    status: 'committed',
+    current: record,
+    backup: row,
+    restored: { ...row, id: 4, version_no: 4, source_type: 'restore' },
+  })
+
   const ports = {
-    createResumeHistoryVersion: vi.fn(
-      async (version: CreateResumeHistoryVersionInput) => ({
-        ...row,
-        snapshot: version.snapshot,
-      }),
-    ),
+    resolveBinding: vi.fn(),
+    inspectResumeRestore: vi
+      .fn<Parameters<typeof restoreVersion>[0]['inspectResumeRestore']>()
+      .mockResolvedValue(null),
+    readFrozenVersion: vi
+      .fn<Parameters<typeof restoreVersion>[0]['readFrozenVersion']>()
+      .mockResolvedValue({ ...input.targetVersion, snapshot: target }),
     createResumeSnapshotHash: vi.fn(
       async (snapshot: typeof saved) => snapshot.type,
     ),
-    replaceSnapshot: vi.fn(async () => ({ snapshot: saved, record })),
+    prepareRestore: vi.fn(async () => ({ snapshot: saved, commit })),
   }
 
-  const progress = { backupSaved: vi.fn(), currentSaved: vi.fn() }
-
-  return { ports, progress, record }
+  return { ports, commit, record }
 }
 
-it('先创建当前稿备份，恢复记录和回调使用实际保存的快照', async () => {
-  const { ports, progress, record } = setup()
-  const version = await restoreVersion(ports, input, progress)
+it('备份和恢复只提交一次，采用实际准备的协作文档和数据库回执', async () => {
+  const { ports, commit, record } = setup()
+  const result = await restoreVersion(ports, input, vi.fn())
 
-  expect(ports.createResumeHistoryVersion).toHaveBeenNthCalledWith(
-    1,
-    expect.objectContaining({
-      source_type: 'autosave',
-      snapshot: original,
-      content_hash: original.type,
-    }),
+  expect(ports.inspectResumeRestore).toHaveBeenCalledBefore(
+    ports.readFrozenVersion,
   )
 
-  expect(progress.backupSaved).toHaveBeenCalledBefore(ports.replaceSnapshot)
-  expect(ports.replaceSnapshot).toHaveBeenCalledWith('r', target, now)
-  expect(progress.currentSaved).toHaveBeenCalledWith(record, saved, saved.type)
+  expect(ports.readFrozenVersion).toHaveBeenCalledWith('owner', 'r', 2)
+  expect(ports.prepareRestore).toHaveBeenCalledWith('r', 'owner', target)
 
-  expect(ports.createResumeHistoryVersion).toHaveBeenNthCalledWith(
-    2,
-    expect.objectContaining({
-      source_type: 'restore',
-      snapshot: saved,
-      content_hash: saved.type,
-      milestone_name: '投递',
-    }),
+  expect(commit).toHaveBeenCalledExactlyOnceWith({
+    operationId: input.operationId,
+    target: { id: 2, version_no: 2, updated_at: now },
+    currentUpdatedAt: now,
+    contentHash: saved.type,
+    backupHash: original.type,
+  })
+
+  expect(result).toMatchObject({
+    status: 'committed',
+    current: record,
+    restored: { snapshot: saved },
+    backup: { snapshot: original },
+  })
+})
+
+it('已提交后目标被删除、改名或继续编辑，原回执优先且不重复提交', async () => {
+  const { ports, commit } = setup()
+
+  ports.readFrozenVersion.mockResolvedValue(null)
+  ports.inspectResumeRestore.mockResolvedValueOnce({ status: 'replayed' })
+
+  expect(await restoreVersion(ports, input, vi.fn())).toEqual({
+    status: 'replayed',
+  })
+
+  expect(ports.inspectResumeRestore).toHaveBeenCalledWith(input)
+  expect(ports.readFrozenVersion).not.toHaveBeenCalled()
+  expect(ports.prepareRestore).not.toHaveBeenCalled()
+  expect(commit).not.toHaveBeenCalled()
+})
+
+it('无法确认原操作或账号变化时停止，不获取目标正文', async () => {
+  const { ports } = setup()
+
+  ports.inspectResumeRestore.mockResolvedValueOnce({
+    status: 'unconfirmed',
+    error: Error('断网'),
+  })
+
+  expect(await restoreVersion(ports, input, vi.fn())).toMatchObject({
+    status: 'unconfirmed',
+  })
+
+  const guard = vi
+    .fn()
+    .mockImplementationOnce(() => {})
+    .mockImplementationOnce(() => {
+      throw Error('切换')
+    })
+
+  await expect(restoreVersion(ports, input, guard)).rejects.toThrow('切换')
+  expect(ports.readFrozenVersion).not.toHaveBeenCalled()
+})
+
+it.each([
+  null,
+  { ...input.targetVersion, updated_at: 'changed', snapshot: target },
+])('未提交且目标不存在或修订过期，不能覆盖当前简历', async (row) => {
+  const { ports, commit } = setup()
+
+  ports.readFrozenVersion.mockResolvedValueOnce(row)
+
+  expect(await restoreVersion(ports, input, vi.fn())).toMatchObject({
+    status: 'rejected',
+    reason: 'conflict',
+  })
+
+  expect(commit).not.toHaveBeenCalled()
+})
+
+it('事务冲突不宣称已备份，不备份不计算当前摘要，未确认时不认定已提交', async () => {
+  const { ports, commit } = setup()
+
+  const conflict = {
+    status: 'rejected',
+    reason: 'conflict',
+    message: '版本变化',
+  } as const
+
+  commit.mockResolvedValueOnce(conflict)
+
+  expect(
+    await restoreVersion(
+      ports,
+      { ...input, currentContentHash: '已有' },
+      vi.fn(),
+    ),
+  ).toEqual(conflict)
+
+  expect(ports.createResumeSnapshotHash).toHaveBeenCalledOnce()
+
+  expect(commit).toHaveBeenCalledWith(
+    expect.objectContaining({ backupHash: '已有' }),
   )
 
-  expect(version.snapshot).toBe(saved)
-})
+  commit.mockResolvedValueOnce({ status: 'unconfirmed', error: Error('断网') })
 
-it('恢复冲突时保留已落库的备份，未备份直接向上返回冲突', async () => {
-  const { ports, progress } = setup()
-  const conflict = new Error('版本冲突')
+  const { ownerId, resumeId, targetVersion, currentUpdatedAt } = input
 
-  ports.replaceSnapshot.mockRejectedValue(conflict)
-
-  await expect(
-    restoreVersion(ports, { ...input, currentContentHash: '已有' }, progress),
-  ).rejects.toThrow('恢复前备份已保留。版本冲突')
-
-  expect(ports.createResumeSnapshotHash).not.toHaveBeenCalled()
-  expect(progress.backupSaved).toHaveBeenCalledOnce()
-  expect(progress.currentSaved).not.toHaveBeenCalled()
-
-  await expect(
-    restoreVersion(ports, { ...input, strategy: 'without_backup' }),
-  ).rejects.toBe(conflict)
-
-  expect(ports.createResumeHistoryVersion).toHaveBeenCalledOnce()
-})
-
-it('正文恢复后记录写入失败，仍确认正文已更新', async () => {
-  const { ports, progress } = setup()
-
-  ports.createResumeHistoryVersion.mockRejectedValueOnce(new Error('写入失败'))
-
-  await expect(
-    restoreVersion(
+  expect(
+    await restoreVersion(
       ports,
       {
-        ...input,
+        ownerId,
+        resumeId,
+        targetVersion,
+        currentUpdatedAt,
+        operationId: crypto.randomUUID(),
         strategy: 'without_backup',
-        targetVersion: {
-          ...input.targetVersion,
-          version_name: null,
-          tags: null,
-        },
       },
-      progress,
+      vi.fn(),
     ),
-  ).rejects.toThrow('正文已恢复')
+  ).toMatchObject({ status: 'unconfirmed' })
 
-  expect(progress.currentSaved).toHaveBeenCalledOnce()
-  expect(progress.backupSaved).not.toHaveBeenCalled()
+  expect(commit).toHaveBeenLastCalledWith(
+    expect.objectContaining({ backupHash: null }),
+  )
+
+  expect(ports.createResumeSnapshotHash).toHaveBeenCalledTimes(2)
+})
+
+it('过期确认页只查询回执，尚未提交时不能准备正文或启动恢复事务', async () => {
+  const { ports, commit } = setup()
+
+  const {
+    ownerId,
+    resumeId,
+    operationId,
+    currentUpdatedAt,
+    targetVersion,
+    strategy,
+  } = input
+
+  const stale = {
+    ownerId,
+    resumeId,
+    operationId,
+    currentUpdatedAt,
+    targetVersion,
+    strategy,
+    verificationOnly: true as const,
+  }
+
+  expect(await restoreVersion(ports, stale, vi.fn())).toMatchObject({
+    status: 'rejected',
+    reason: 'conflict',
+  })
+
+  ports.inspectResumeRestore.mockResolvedValueOnce({ status: 'replayed' })
+
+  expect(await restoreVersion(ports, stale, vi.fn())).toEqual({
+    status: 'replayed',
+  })
+
+  expect(ports.readFrozenVersion).not.toHaveBeenCalled()
+  expect(ports.prepareRestore).not.toHaveBeenCalled()
+  expect(commit).not.toHaveBeenCalled()
 })

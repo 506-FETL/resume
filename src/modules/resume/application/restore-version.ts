@@ -10,6 +10,20 @@ import type {
   ResumeSnapshot,
 } from '../contracts/history'
 
+export type RestoreIntent = Pick<
+  RestoreResumeHistoryVersionInput,
+  | 'ownerId'
+  | 'resumeId'
+  | 'operationId'
+  | 'currentUpdatedAt'
+  | 'targetVersion'
+  | 'strategy'
+>
+
+type RestoreRequest =
+  | RestoreResumeHistoryVersionInput
+  | (RestoreIntent & { verificationOnly: true })
+
 type RestoreTarget = RestoreResumeHistoryVersionInput['targetVersion']
 
 export interface RestoreCommit {
@@ -37,6 +51,9 @@ export type RestoreReceipt =
 
 interface RestorePorts {
   resolveBinding: ResolveTemplateBinding
+  inspectResumeRestore(
+    input: RestoreIntent,
+  ): Promise<Exclude<RestoreReceipt, { status: 'committed' }> | null>
   readFrozenVersion(
     ownerId: string,
     resumeId: string,
@@ -70,13 +87,27 @@ export async function resolveVersionSnapshot(
 
 export async function restoreVersion(
   ports: RestorePorts,
-  input: RestoreResumeHistoryVersionInput,
+  input: RestoreRequest,
   assertCurrent: () => void,
 ) {
   const { ownerId, operationId, resumeId, targetVersion, currentUpdatedAt } =
     input
 
   assertCurrent()
+
+  // 已提交的恢复可能在回执丢失后被编辑或删除目标版本，先按原意图核实。
+  const previous = await ports.inspectResumeRestore(input)
+
+  assertCurrent()
+
+  if (previous) return previous
+
+  if ('verificationOnly' in input)
+    return {
+      status: 'rejected',
+      reason: 'conflict',
+      message: '当前简历或版本已变化，请关闭弹窗后重新核对',
+    } as const
 
   const target = await ports.readFrozenVersion(
     ownerId,

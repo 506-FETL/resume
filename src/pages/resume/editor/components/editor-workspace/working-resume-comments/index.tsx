@@ -11,8 +11,6 @@ export function WorkingResumeComments({
   rootRef,
   sourceLabel,
   currentUserId,
-  canCreate,
-  canModerateAll,
   open,
   bookmarkVisible,
   onOpenChange,
@@ -23,8 +21,6 @@ export function WorkingResumeComments({
   rootRef: RefObject<HTMLElement | null>
   sourceLabel: string
   currentUserId: string | null
-  canCreate: boolean
-  canModerateAll: boolean
   open: boolean
   bookmarkVisible: boolean
   onOpenChange: (open: boolean) => void
@@ -53,11 +49,7 @@ export function WorkingResumeComments({
       <CommentSurface
         rootRef={rootRef}
         sourceLabel={sourceLabel}
-        permissions={{
-          canCreate,
-          canModerateAll,
-          currentUserId,
-        }}
+        currentUserId={currentUserId}
         layoutRevision={layoutRevision}
         open={open}
         onOpenChange={onOpenChange}

@@ -87,7 +87,6 @@ test('重复版本复用正文，权限与发布信息每次独立更新', () =>
   expect(applyShareResult(next, { notModified: true })).toMatchObject({
     phase: 'ready',
     commentAccess: null,
-    allowComments: false,
   })
 })
 

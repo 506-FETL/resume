@@ -16,6 +16,7 @@ function setup() {
         milestone_name: null,
         source_type: 'manual',
         created_at: '2026-12-11T00:00:00Z',
+        updated_at: '2026-12-11T00:00:00Z',
         projection_reference_date: '2026-12-11',
         description: null,
         tags: null,

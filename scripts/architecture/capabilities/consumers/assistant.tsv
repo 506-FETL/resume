@@ -14,7 +14,7 @@ src/composition/assistant/delete-conversation.ts	static	browser	src/pages/assist
 src/composition/assistant/delete-conversation.ts	static	browser	src/pages/assistant/hooks/use-chat-stream/send/execute-send.ts	discardEmptyConversation
 src/composition/assistant/history.ts	static	browser	src/flows/assistant/conversation.ts	listMessages
 src/composition/assistant/history.ts	static	browser	src/pages/assistant/hooks/conversation/conversation-reads.ts	loadAssistantConversations,readLatestMessages,resetConversationReads
-src/composition/assistant/history.ts	static	browser	src/pages/assistant/hooks/conversation/use-conversation-search.ts	isConversationSearchUnavailable,searchConversations
+src/composition/assistant/history.ts	static	browser	src/pages/assistant/hooks/conversation/use-conversation-search.ts	searchConversations
 src/composition/assistant/history.ts	static	browser	src/pages/assistant/hooks/use-assistant-bootstrap.ts	loadAssistantConversations,loadConversationSummary
 src/composition/assistant/history.ts	static	browser	src/pages/assistant/hooks/use-assistant-navigation.ts	getHistoricalMessage,listMessages,loadConversationSummary
 src/composition/assistant/history.ts	static	browser	src/pages/assistant/hooks/use-chat-stream/prepare/prepare-history.ts	listMessages

@@ -1,71 +1,11 @@
 import type { AdminClient, ResolvedAccess } from '../types.ts'
 import {
-  isRecord,
   CommentApiError,
-  readUuid,
   readRequiredString,
   readRequestId,
 } from '../../shared/review/resume-comment-schema.ts'
-import {
-  hashAnonymousSecret,
-  timingSafeStringEqual,
-} from '../../shared/review/resume-comment-auth.ts'
+import { hashAnonymousSecret } from '../../shared/review/resume-comment-auth.ts'
 import { readReplay, enforceRateLimit } from './write-access.ts'
-
-export async function resolveAnonymousIdentity({
-  admin,
-  body,
-  versionId,
-  pepper,
-  required,
-}: {
-  admin: AdminClient
-  body: Record<string, unknown>
-  versionId: number
-  pepper: string
-  required: boolean
-}): Promise<string | null> {
-  const anonymous = body.anonymous
-
-  if (!isRecord(anonymous)) {
-    if (required) {
-      throw new CommentApiError('unauthorized', '请先创建匿名评论身份', 401)
-    }
-
-    return null
-  }
-
-  const anonymousId = readUuid(anonymous, 'id')
-  const secret = readRequiredString(anonymous, 'secret', 128)
-  const expectedHash = await hashAnonymousSecret(secret, pepper)
-
-  const { data, error } = await admin
-    .from('resume_comment_anonymous_identities')
-    .select('id,version_id,secret_hash,revoked_at')
-    .eq('id', anonymousId)
-    .maybeSingle()
-
-  if (
-    error ||
-    !data ||
-    Number(data.version_id) !== versionId ||
-    data.revoked_at ||
-    !timingSafeStringEqual(expectedHash, data.secret_hash)
-  ) {
-    if (required) {
-      throw new CommentApiError('unauthorized', '匿名评论凭证无效', 401)
-    }
-
-    return null
-  }
-
-  await admin
-    .from('resume_comment_anonymous_identities')
-    .update({ last_seen_at: new Date().toISOString() })
-    .eq('id', anonymousId)
-
-  return anonymousId
-}
 
 export async function createAnonymousCommentIdentity({
   req,

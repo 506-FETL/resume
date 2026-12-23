@@ -1,4 +1,3 @@
-import { toast } from 'sonner'
 import { CollaborationOperationError } from '@/modules/collaboration/contracts/errors'
 import {
   connectDocumentSession,
@@ -10,7 +9,6 @@ import { rememberSessionRole } from '@/composition/collaboration/membership'
 import type {
   CollaborationSessionSetState,
   CollaborationSessionStore,
-  PreparedGuestSession,
 } from '@/modules/collaboration/contracts/session'
 import { assertPreparedSession, getErrorMessage } from '../lifecycle/guards'
 import { startGuestLease } from './guest-lease'
@@ -33,7 +31,6 @@ export function createGuestActions(
   | 'markGuestSessionHydrating'
   | 'connectPreparedGuestSession'
   | 'abortPreparedGuestSession'
-  | 'joinSession'
   | 'refreshCommentAccess'
 > {
   return {
@@ -51,8 +48,6 @@ export function createGuestActions(
         resumeId: params.resumeId,
         memberLeaseId,
       }
-
-      let joinAttempted = false
 
       runtime.stopLeaseMonitor?.()
       runtime.stopLeaseMonitor = null
@@ -72,8 +67,6 @@ export function createGuestActions(
       })
 
       try {
-        joinAttempted = true
-
         const authorization = await joinCollaborationCommentSession({
           sessionId: params.sessionId,
           resumeId: params.resumeId,
@@ -92,15 +85,13 @@ export function createGuestActions(
           error instanceof CollaborationOperationError &&
           error.code === 'owner_must_host'
 
-        try {
-          if (joinAttempted && !ownerMustHost) {
-            // stop/unmount 可能已经用同 token 写入 tombstone；迟到 join
-            // 再次 release 是幂等的，确保 claim 永远不会复活。
-            await releaseGuestMembership(membership, { bestEffort: true })
-          }
-        } finally {
-          clearPendingGuestMembership(runtime, membership)
-        }
+        // 加入超时并不表示服务端没有签发租约。撤销失败时保留原身份供退出重试。
+        const released =
+          ownerMustHost ||
+          (await releaseGuestMembership(membership, { bestEffort: true }))
+            ?.revoked === true
+
+        if (released) clearPendingGuestMembership(runtime, membership)
 
         if (generation === runtime.generation) {
           setPhase(set, 'error', {
@@ -216,24 +207,6 @@ export function createGuestActions(
         },
         { bestEffort: true },
       )
-    },
-    // 邀请加载器迁移前保留的兼容入口。它仍严格要求当前 DocumentManager 已是
-    // collaboration source，因此不会把 owner 文档误当作 guest 文档连接。
-    joinSession: async (params) => {
-      let prepared: PreparedGuestSession | null = null
-
-      try {
-        prepared = await get().prepareGuestSession(params)
-        get().markGuestSessionHydrating(prepared)
-        await get().connectPreparedGuestSession(prepared)
-        toast.info('已加入实时协作', { description: '正在与发起者同步内容' })
-      } catch (error) {
-        if (prepared) {
-          await get().abortPreparedGuestSession(prepared)
-        }
-
-        throw error
-      }
     },
     refreshCommentAccess: async () => {
       const state = get()

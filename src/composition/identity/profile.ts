@@ -3,7 +3,6 @@ import { readProfileAccount } from '@/modules/identity/adapters/account'
 import {
   prepareAvatar,
   readProfileSession,
-  readProfileValue,
   updateMetadata,
 } from '@/modules/identity/adapters/supabase/profile'
 
@@ -19,5 +18,4 @@ export const {
   readProfileSession,
   prepareAvatar,
   updateMetadata,
-  readProfileValue,
 })

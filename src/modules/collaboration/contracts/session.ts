@@ -102,8 +102,6 @@ export interface CollaborationSessionState {
 
 export interface CollaborationSessionActions {
   startSharing: (params: StartShareParams) => Promise<void>
-  /** @deprecated 邀请加载器迁移期间的兼容入口；新流程应分阶段调用 prepare/hydrate/connect。 */
-  joinSession: (params: JoinShareParams) => Promise<void>
   markInviteAuthenticating: () => void
   prepareGuestSession: (
     params: JoinShareParams,

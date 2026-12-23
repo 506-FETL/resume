@@ -40,6 +40,8 @@ const conversation: AiConversation = {
   id,
   userId: ownerId,
   title: '历史',
+  metadataRevision: 0,
+  cloudResumeId: null,
   resumeId: null,
   createdAt,
   updatedAt: createdAt,

@@ -6,7 +6,6 @@ import type {
 } from '../types.ts'
 import type {
   BootstrapRpcInput,
-  BootstrapInputContext,
   BootstrapRpcResult,
   BootstrapRepairEnvelope,
 } from './bootstrap-types.ts'
@@ -37,16 +36,10 @@ import { buildCommentAnchorDocument } from '../../shared/resume-comment-core.ts'
 export async function bootstrapResumeComments(
   admin: AdminClient,
   input: BootstrapRpcInput,
-  collaboratorLease: BootstrapInputContext['collaboratorLease'],
 ): Promise<BootstrapRpcResult> {
   const { data, error } = await admin.rpc(
     'bootstrap_resume_comments_with_collaboration_lease_v2',
-    {
-      ...input,
-      p_collaboration_protocol_version:
-        collaboratorLease?.protocolVersion ?? null,
-      p_member_lease_id: collaboratorLease?.memberLeaseId ?? null,
-    },
+    { ...input },
   )
 
   if (error) throw mapBootstrapRpcError(error)
@@ -84,16 +77,12 @@ export async function assertCurrentSharePasswordGeneration({
 export async function resolveCommentAccessRpc(
   admin: AdminClient,
   input: BootstrapRpcInput,
-  collaboratorLease: BootstrapInputContext['collaboratorLease'],
 ): Promise<{
   access: ResolvedAccess
   sharePasswordHash: string | null
 }> {
   const { data, error } = await admin.rpc('resolve_resume_comment_access_v2', {
     ...input,
-    p_collaboration_protocol_version:
-      collaboratorLease?.protocolVersion ?? null,
-    p_member_lease_id: collaboratorLease?.memberLeaseId ?? null,
   })
 
   if (error) throw mapBootstrapRpcError(error)

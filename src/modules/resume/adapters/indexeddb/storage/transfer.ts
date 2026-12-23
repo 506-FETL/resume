@@ -2,9 +2,10 @@ import { resumeDeletionTarget } from '../../../contracts/deletion'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
-import { getDB, type OfflineResumeRecord } from './database'
+import type { OfflineResumeRecord } from './database'
 import { deleteOfflineResumes } from '../mutations'
 import type { ReadOfflineResume } from '../queries'
+import { TransferConflict } from '../../../domain/transfer'
 
 /**
  * 将本地简历迁移到云端
@@ -13,7 +14,19 @@ import type { ReadOfflineResume } from '../queries'
 export type PrepareTarget = (
   resume: OfflineResumeRecord,
   ownerId: string,
-) => Promise<string>
+) => Promise<{ targetId: string; copyPreparation(): Promise<void> }>
+
+type TransferResult =
+  | { id: string; status: 'missing' }
+  | { id: string; status: 'deferred' }
+  | { id: string; status: 'failed'; message: string }
+  | { id: string; status: 'synced'; targetId: string }
+  | {
+      id: string
+      status: 'unconfirmed' | 'cleanup-pending' | 'conflict'
+      targetId: string
+      message: string
+    }
 
 export async function migrateOfflineResumesToCloud(
   read: ReadOfflineResume,
@@ -28,53 +41,45 @@ export async function migrateOfflineResumesToCloud(
     ownerId: string,
   ) => Promise<string>,
   prepareTarget: PrepareTarget,
-  selectedIds?: string[],
+  selectedIds: string[],
   expectedOwner?: string,
-): Promise<{
-  success: number
-  failed: number
-  errors: string[]
-  successIds: string[]
-}> {
+) {
   const ownerId = expectedOwner ?? (await readSessionOwner())?.id
 
+  if (!ownerId) throw new Error('用户未登录，无法同步简历')
+
   const assertOwner = async () => {
-    if (!ownerId || (await readSessionOwner())?.id !== ownerId)
+    if ((await readSessionOwner())?.id !== ownerId)
       throw new Error('登录状态已改变，请使用发起同步时的账号重试')
   }
 
   await assertOwner()
 
-  const ids =
-    selectedIds ??
-    (await getDB().then(async (db) => {
-      const keys = await db.getAllKeysFromIndex('resumes', 'created_at')
+  const items: TransferResult[] = []
 
-      return keys.reverse()
-    }))
-
-  let success = 0
-  let failed = 0
-  const errors: string[] = []
-  const successIds: string[] = []
-
-  for (const id of new Set(ids)) {
-    let displayName = '本地简历'
+  for (const id of new Set(selectedIds)) {
+    let targetId: string | undefined
+    let confirmed = false
 
     try {
       await assertOwner()
 
       const resume = await read(id)
 
-      if (!resume) continue
-
-      displayName = resume.display_name
+      if (!resume) {
+        items.push({ id, status: 'missing' })
+        continue
+      }
+      if (resume.derived_status === 'generating') {
+        items.push({ id, status: 'deferred' })
+        continue
+      }
 
       const snapshotSignature = JSON.stringify(resume)
-
-      const targetId = await prepareTarget(resume, ownerId!)
+      const target = await prepareTarget(resume, ownerId)
 
       await assertOwner()
+      targetId = target.targetId
 
       const uploadedId = await uploadFn(
         {
@@ -84,14 +89,15 @@ export async function migrateOfflineResumesToCloud(
           data: resume.data,
         },
         targetId,
-        ownerId!,
+        ownerId,
       )
 
       if (uploadedId !== targetId) throw new Error('同步目标不一致，请重试')
 
+      confirmed = true
       await assertOwner()
+      await target.copyPreparation()
 
-      // 上传成功后删除本地简历
       const [removal] = await deleteOfflineResumes({
         source: 'transfer',
         target: resumeDeletionTarget(resume),
@@ -99,22 +105,45 @@ export async function migrateOfflineResumesToCloud(
         snapshot: snapshotSignature,
       })
 
+      if (removal.status === 'busy')
+        throw new Error('仍在生成简历副本，已保留本地简历，请稍后重试')
       if (removal.status !== 'removed')
-        throw new Error(
-          '同步期间本地简历已变化或不可用，请核对云端副本后再处理。',
-        )
+        throw new Error('本地简历有新修改或不可用，请先核对云端副本')
 
-      success++
-      successIds.push(resume.resume_id)
+      items.push({ id, status: 'synced', targetId })
     } catch (error) {
-      failed++
+      const message = error instanceof Error ? error.message : '同步失败'
 
-      const errorMsg = error instanceof Error ? error.message : '未知错误'
-
-      errors.push(`${displayName}: ${errorMsg}`)
-      console.error(`迁移简历失败: ${displayName}`, error)
+      if (!targetId) items.push({ id, status: 'failed', message })
+      else
+        items.push({
+          id,
+          targetId,
+          message,
+          status: confirmed
+            ? 'cleanup-pending'
+            : error instanceof TransferConflict
+              ? 'conflict'
+              : 'unconfirmed',
+        })
     }
   }
 
-  return { success, failed, errors, successIds }
+  const successIds = items
+    .filter((item) => item.status === 'synced')
+    .map((item) => item.id)
+
+  const count = (status: TransferResult['status']) =>
+    items.filter((item) => item.status === status).length
+
+  return {
+    items,
+    successIds,
+    success: successIds.length,
+    failed: count('failed'),
+    deferred: count('deferred'),
+    unconfirmed: count('unconfirmed'),
+    cleanupPending: count('cleanup-pending'),
+    conflicts: count('conflict'),
+  }
 }

@@ -1,27 +1,13 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import { createDashboardResource } from '../resource-store'
 import { EMPTY_DASHBOARD_JOBS } from '../jobs'
-import {
-  loadDashboardJobs,
-  getDashboardAtsSummary,
-  listDashboardTrend,
-  listDashboardVersions,
-  loadDashboardWeeklyEdits,
-  workspaceQueries,
-} from '@/composition/workspace/insights'
+import { workspaceQueries } from '@/composition/workspace/insights'
+import type { WorkspaceInsights } from '@/modules/workspace/contracts/insights'
 
 const rpc = vi.hoisted(() => vi.fn())
 
-const versions = vi.hoisted(() => ({
-  select: vi.fn().mockReturnThis(),
-  eq: vi.fn().mockReturnThis(),
-  order: vi.fn().mockReturnThis(),
-  limit: vi.fn().mockReturnThis(),
-  overrideTypes: vi.fn(),
-}))
-
 vi.mock('@/lib/transport/supabase/client', () => ({
-  default: { rpc, from: () => versions },
+  default: { rpc },
 }))
 
 const ats = {
@@ -109,85 +95,93 @@ test('单项数据不合法时其余订阅仍可读取，撤权映射保留原�
   })
 })
 
-test('独立加载保留未评分，版本限制为本人的最近五条', async () => {
+test('单项请求只提交该项，保留未评分和原始业务周期', async () => {
   rpc
-    .mockReturnValueOnce({
-      single: async () => ({
-        data: { ...ats, scored_count: 0, score_sum: null },
-      }),
+    .mockResolvedValueOnce({
+      data: { ats: { ...ats, scored_count: 0, score_sum: null } },
     })
-    .mockResolvedValueOnce({ data: trend })
-    .mockResolvedValueOnce({ data: weeklyEdits })
-    .mockResolvedValueOnce({ data: jobs })
+    .mockResolvedValueOnce({ data: { trend } })
+    .mockResolvedValueOnce({ data: { weeklyEdits } })
+    .mockResolvedValueOnce({ data: { jobs } })
+    .mockResolvedValueOnce({ data: { versions: [version] } })
 
-  versions.overrideTypes.mockResolvedValue({ data: [version] })
+  const view = workspaceQueries('u')
 
-  await expect(getDashboardAtsSummary('u')).resolves.toMatchObject({
-    avgAtsScore: null,
-  })
+  await expect(view.ats()).resolves.toMatchObject({ avgAtsScore: null })
+  expect(await view.trend()).toEqual(trend)
+  expect(Object.values(await view.weeklyEdits())).toEqual(weeklyEdits)
+  expect(Object.values((await view.jobs()).weeklyApplies)).toEqual(weeklyEdits)
+  expect(await view.versions()).toEqual([version])
 
-  expect(await listDashboardTrend('u')).toEqual(trend)
-
-  expect(Object.values(await loadDashboardWeeklyEdits('u'))).toEqual(
-    weeklyEdits,
+  expect(rpc.mock.calls).toEqual(
+    ['ats', 'trend', 'weeklyEdits', 'jobs', 'versions'].map((section) => [
+      'get_workspace_insights',
+      { ...rpc.mock.calls[0][1], p_owner_id: 'u', p_sections: [section] },
+    ]),
   )
-
-  expect(Object.values((await loadDashboardJobs('u')).weeklyApplies)).toEqual(
-    weeklyEdits,
-  )
-
-  expect(await listDashboardVersions('u')).toEqual([version])
-
-  expect(versions.eq.mock.calls).toEqual([
-    ['user_id', 'u'],
-    ['resume.user_id', 'u'],
-  ])
-
-  expect(versions.limit).toHaveBeenCalledWith(5)
 })
 
 test('拒绝无效分值、跨周计数和缺少简历的版本行', async () => {
-  rpc
-    .mockResolvedValueOnce({ data: [{ ...trend[0], overall_score: NaN }] })
-    .mockResolvedValueOnce({ data: [1, 2] })
-    .mockResolvedValueOnce({
-      data: { ...jobs, weeklyApplies: [...weeklyEdits.slice(1), -1] },
-    })
-
-  versions.overrideTypes.mockResolvedValue({
-    data: [{ ...version, resume: null }],
+  rpc.mockResolvedValueOnce({
+    data: {
+      trend: [{ ...trend[0], overall_score: NaN }],
+      weeklyEdits: [1, 2],
+      jobs: { ...jobs, weeklyApplies: [...weeklyEdits.slice(1), -1] },
+      versions: [{ ...version, resume: null }],
+    },
   })
 
-  await expect(listDashboardTrend('u')).rejects.toThrow('评分趋势')
-  await expect(loadDashboardWeeklyEdits('u')).rejects.toThrow('本周编辑')
-  await expect(loadDashboardJobs('u')).rejects.toThrow('岗位汇总')
-  await expect(listDashboardVersions('u')).rejects.toThrow('版本动态')
+  const view = workspaceQueries('u')
+
+  await Promise.all([
+    expect(view.trend()).rejects.toThrow('评分趋势'),
+    expect(view.weeklyEdits()).rejects.toThrow('本周编辑'),
+    expect(view.jobs()).rejects.toThrow('岗位汇总'),
+    expect(view.versions()).rejects.toThrow('版本动态'),
+  ])
+
+  expect(rpc).toHaveBeenCalledOnce()
 })
 
-test('单项拒绝访问不重发，缺少合并函数以外的故障不降级', async () => {
+test('保留拒绝访问、超时和批量接口不可用的原始错误，不自动重发', async () => {
   rpc
     .mockResolvedValueOnce({ error: { message: '拒绝访问' }, status: 403 })
     .mockResolvedValueOnce({ error: { message: '超时' }, status: 503 })
+    .mockResolvedValueOnce({ error: { code: 'PGRST202' }, status: 404 })
 
-  await expect(listDashboardTrend('u')).rejects.toMatchObject({
+  await expect(workspaceQueries('u').trend()).rejects.toMatchObject({
     reason: 'denied',
+    cause: { status: 403, error: { message: '拒绝访问' } },
   })
 
   await expect(workspaceQueries('u').jobs()).rejects.toMatchObject({
     reason: 'failed',
+    cause: { status: 503, error: { message: '超时' } },
   })
 
-  expect(rpc).toHaveBeenCalledTimes(2)
+  await expect(workspaceQueries('u').jobs()).rejects.toMatchObject({
+    reason: 'failed',
+    cause: { status: 404, error: { code: 'PGRST202' } },
+  })
+
+  expect(rpc).toHaveBeenCalledTimes(3)
 })
 
 test.each([401, 403])(
   '版本动态单独重试收到 %i 时清除旧结果，临时故障仍可保留',
   async (status) => {
-    const versionsResource = createDashboardResource([], listDashboardVersions)
+    const versionsResource = createDashboardResource<
+      WorkspaceInsights['versions']
+    >([])
+
     const state = versionsResource.useResource.getState
 
-    versions.overrideTypes
-      .mockResolvedValueOnce({ data: [version], error: null, status: 200 })
+    rpc
+      .mockResolvedValueOnce({
+        data: { versions: [version] },
+        error: null,
+        status: 200,
+      })
       .mockResolvedValueOnce({
         data: null,
         error: { message: '暂时不可用' },
@@ -199,7 +193,7 @@ test.each([401, 403])(
         status,
       })
 
-    versionsResource.load('u')
+    versionsResource.load(workspaceQueries('u').versions)
     await vi.waitFor(() => expect(state().data).toEqual([version]))
     state().retry()
     await vi.waitFor(() => expect(state().error).toBeTruthy())
@@ -209,7 +203,11 @@ test.each([401, 403])(
     await vi.waitFor(() => expect(state().loading).toBe(false))
     expect(state().error).toBeTruthy()
     expect(state().data).toEqual([])
-    expect(versions.overrideTypes).toHaveBeenCalledTimes(3)
-    expect(rpc).not.toHaveBeenCalled()
+    expect(rpc).toHaveBeenCalledTimes(3)
+
+    for (const [name, args] of rpc.mock.calls) {
+      expect(name).toBe('get_workspace_insights')
+      expect(args.p_sections).toEqual(['versions'])
+    }
   },
 )

@@ -4,6 +4,7 @@ import type {
   Severity,
   Suggestion,
 } from '../../../contracts/ats'
+import { matchesEntryTarget } from '@/modules/resume/contracts/schema/entry-id'
 import get from 'lodash/get'
 import toPath from 'lodash/toPath'
 import { isSuggestionReadyToApply } from './suggestion-readiness'
@@ -56,9 +57,23 @@ function assessSuggestions(
 
         const suggestion = edits[id] ?? original
         const { locate, before, after } = suggestion
-        const current = get(resume, toPath(locate.path)) ?? null
-        const synced = deepEqual(current, after)
-        const stale = !synced && !deepEqual(current, before)
+        // 历史报告若只保留下标，就无法证明当前条目仍是评估时的对象。
+        const path = toPath(locate.path)
+
+        const wrongEntry =
+          original.locate.entryId !== locate.entryId ||
+          original.locate.path !== locate.path ||
+          original.locate.fieldLabel !== locate.fieldLabel ||
+          !matchesEntryTarget(
+            resume,
+            path,
+            original.locate.entryId,
+            original.locate.fieldLabel,
+          )
+
+        const current = get(resume, path) ?? null
+        const synced = !wrongEntry && deepEqual(current, after)
+        const stale = wrongEntry || (!synced && !deepEqual(current, before))
         const ready = !stale && isSuggestionReadyToApply(suggestion)
 
         items.push({
@@ -149,7 +164,11 @@ export function planSuggestionEdits(
 ) {
   const items = assessSuggestions(findings, resume, edits, true)
 
-  if (!items.length || items.some((item) => item.stale))
+  if (
+    !items.length ||
+    items.length !== Object.keys(edits).length ||
+    items.some((item) => item.stale)
+  )
     throw new Error('原文已变化，请重新检测。')
   if (items.some((item) => !item.ready))
     throw new Error('请先补全需要核对的字段。')

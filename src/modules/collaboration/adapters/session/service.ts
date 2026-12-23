@@ -10,12 +10,8 @@ import { getDatabaseFunctionRegion } from '@/lib/supabase/edge-functions'
 
 export const COLLABORATION_EDGE_OPERATION_TIMEOUT_MS = 12_000
 
-export const COLLABORATION_PROTOCOL_VERSION = 2 as const
-
-export const COLLABORATION_SUPPORTED_PROTOCOL_VERSIONS = [1, 2] as const
-
-export const COLLABORATION_NEW_SESSION_PROTOCOL_VERSION: CollaborationProtocolVersion =
-  import.meta.env.VITE_COLLABORATION_PROTOCOL_V2_ENABLED === 'true' ? 2 : 1
+// 旧会话只能按已有协议恢复或结束，发起新会话固定使用成员租约。
+const COLLABORATION_SUPPORTED_PROTOCOL_VERSIONS = [1, 2] as const
 
 type CollaborationCommentOperation =
   | 'register_collaboration_session'
@@ -76,8 +72,7 @@ async function callCollaborationCommentOperation<T>(
     body: {
       op,
       ...input,
-      protocolVersion:
-        input.protocolVersion ?? COLLABORATION_NEW_SESSION_PROTOCOL_VERSION,
+      protocolVersion: input.protocolVersion ?? 2,
       supportedProtocolVersions: COLLABORATION_SUPPORTED_PROTOCOL_VERSIONS,
     },
     timeout: COLLABORATION_EDGE_OPERATION_TIMEOUT_MS,
@@ -101,7 +96,6 @@ async function callCollaborationCommentOperation<T>(
 export async function registerCollaborationCommentSession(input: {
   sessionId: string
   resumeId: string
-  protocolVersion?: CollaborationProtocolVersion
 }) {
   const registration = await callCollaborationCommentOperation<{
     sessionId: string
@@ -210,6 +204,14 @@ export async function leaveCollaborationCommentSession(input: {
     revoked: boolean
     protocolVersion: CollaborationProtocolVersion
   }>('leave_collaboration_session', input)
+
+  if (result?.sessionId !== input.sessionId)
+    throw new CollaborationOperationError(
+      '未能确认当前协作会话已关闭，请重试',
+      {
+        code: 'session_changed',
+      },
+    )
 
   if (
     input.protocolVersion !== undefined &&

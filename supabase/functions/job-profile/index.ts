@@ -86,8 +86,7 @@ Deno.serve(async (request: Request) => {
 
     const text = body.text
 
-    const apiKey =
-      Deno.env.get('DEEPSEEK_API_KEY') ?? Deno.env.get('OPENAI_API_KEY') ?? ''
+    const apiKey = Deno.env.get('OPENAI_API_KEY') ?? ''
 
     if (!apiKey) throw new Error('模型服务未配置')
 

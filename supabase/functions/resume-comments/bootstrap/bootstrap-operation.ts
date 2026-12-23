@@ -2,7 +2,6 @@ import type { AdminClient } from '../types.ts'
 import type { CommentTimeOperation } from './bootstrap-types.ts'
 import type { SupabaseAuthMode } from '../../shared/auth/supabase-auth.ts'
 import { buildBootstrapInput } from './bootstrap-input.ts'
-import { assertCollaboratorBootstrapLease } from './bootstrap-credentials.ts'
 import {
   bootstrapResumeComments,
   assertCurrentSharePasswordGeneration,
@@ -47,15 +46,12 @@ export async function handleBootstrapScope({
     }),
   )
 
-  await timeOperation('access_token', () =>
-    assertCollaboratorBootstrapLease(admin, bootstrapInput.collaboratorLease),
-  )
-
+  // 数据库在同一事务内锁定并检查会话、角色和成员租约。
   let rpcInput = bootstrapInput.rpcInput
   let repaired = false
 
   let result = await timeOperation('rpc', () =>
-    bootstrapResumeComments(admin, rpcInput, bootstrapInput.collaboratorLease),
+    bootstrapResumeComments(admin, rpcInput),
   )
 
   await timeOperation('access_token', () =>
@@ -68,7 +64,6 @@ export async function handleBootstrapScope({
 
   if (
     result.status === 'scope_missing' &&
-    !repaired &&
     (rpcInput.p_access_kind === 'owner' || rpcInput.p_access_kind === 'share')
   ) {
     const repairEnvelope = result.repair
@@ -84,11 +79,7 @@ export async function handleBootstrapScope({
     }
 
     result = await timeOperation('rpc', () =>
-      bootstrapResumeComments(
-        admin,
-        rpcInput,
-        bootstrapInput.collaboratorLease,
-      ),
+      bootstrapResumeComments(admin, rpcInput),
     )
 
     await timeOperation('access_token', () =>

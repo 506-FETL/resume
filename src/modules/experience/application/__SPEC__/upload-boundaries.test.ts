@@ -32,7 +32,7 @@ vi.mock('@/lib/transport/supabase/client', () => ({ default: io.query }))
 
 vi.mock('@/flows/experience/sources', () => ({
   useExperienceSourcesStore: {
-    getState: () => ({ generation: 1 }),
+    getState: () => ({ generation: 1, ownerId: 'owner' }),
     subscribe: io.subscribe,
   },
 }))
@@ -73,16 +73,17 @@ it('末页被删空后只补读总数，补读失败时不伪造空档案', asyn
 })
 
 const upload = () => ({
+  target: 'create' as const,
+  mode: 'submit' as const,
   operationId: 'op',
   name: '经历',
-  text: '参与开发',
   controller: new AbortController(),
   onExtracted: vi.fn(),
   onSaving: vi.fn(),
 })
 
 it('粘贴文本先提取再保存，账号变化中断在途解析并解除订阅', async () => {
-  const original = upload()
+  const original = { ...upload(), text: '参与开发' }
 
   io.save.mockResolvedValueOnce({ id: 'source' })
 
@@ -96,7 +97,7 @@ it('粘贴文本先提取再保存，账号变化中断在途解析并解除订�
 
   expect(original.onExtracted).toHaveBeenCalledBefore(original.onSaving)
 
-  const next = upload()
+  const next = { ...upload(), text: '参与开发' }
   const pending = persistExperienceUpload(next)
 
   io.subscribe.mock.calls[1][0]({ generation: 2 })

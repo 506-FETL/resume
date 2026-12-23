@@ -1,5 +1,8 @@
 import supabase from '@/lib/transport/supabase/client'
-import { needsPassword, confirmActivation } from './pending-activation'
+import {
+  hasLegacyPasswordIntent,
+  clearLegacyPasswordIntent,
+} from './pending-activation'
 import {
   UnknownActivationResult,
   ShareActivationRejected,
@@ -21,7 +24,7 @@ async function changeState(
     p_expected_revision: expectedRevision,
     p_action: action,
     p_operation_id: operationId ?? null,
-    p_require_password: action === 'enable' && needsPassword(id),
+    p_require_password: action === 'enable' && hasLegacyPasswordIntent(id),
   })
 
   if (error?.code === 'PS401') throw new SharePasswordRequired()
@@ -40,12 +43,27 @@ export async function setResumeShareActive(
 ) {
   const saved = await changeState(id, revision, active ? 'enable' : 'disable')
 
+  // 旧客户端只有本机标记。服务端接管后保持停用，用户仍需主动设密。
+  if (active && saved?.password_pending === true) {
+    if (
+      saved.id !== id ||
+      saved.is_active !== false ||
+      !Number.isSafeInteger(saved.settings_revision) ||
+      saved.settings_revision < revision
+    )
+      throw new ShareChangeUnconfirmed()
+
+    clearLegacyPasswordIntent(id)
+
+    throw new SharePasswordRequired()
+  }
+
   if (
     saved?.is_active !== active ||
     !Number.isSafeInteger(saved.settings_revision)
   )
     throw new ShareChangeUnconfirmed()
-  if (saved.has_password) confirmActivation(id)
+  if (saved.has_password) clearLegacyPasswordIntent(id)
 
   return saved
 }
@@ -140,7 +158,7 @@ export async function updateResumeShareSettings(
   if (!result?.ok || !Number.isSafeInteger(result.settingsRevision))
     throw new ShareChangeUnconfirmed()
   if (!activating && command.changes.password === null)
-    confirmActivation(shareId)
+    clearLegacyPasswordIntent(shareId)
 
   return result.settingsRevision as number
 }
@@ -160,7 +178,7 @@ export async function deleteResumeShare(
 
   if (saved?.id !== id) throw new ShareChangeUnconfirmed()
 
-  confirmActivation(id)
+  clearLegacyPasswordIntent(id)
 }
 
 export async function cancelPendingShare(

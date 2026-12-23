@@ -10,17 +10,15 @@ interface OpeningPorts {
     accountRevision: number
   }
   subscribeResumeReadChanges: (listener: (id?: string) => void) => () => void
-  readRecentCards: (owner: string) => unknown
 }
 
 const endpoint = '/api/workspace-start'
 
 // 仅接管直达工作台的第一组请求。让 SDK 继续独占续期、持久化、重试与跨标签通知。
 export function createOpeningTransport(
-  { readAccount, subscribeResumeReadChanges, readRecentCards }: OpeningPorts,
+  { readAccount, subscribeResumeReadChanges }: OpeningPorts,
   direct: typeof fetch,
   base: string,
-  proxyValidSession: boolean,
 ): typeof fetch {
   const origin = new URL(base).origin
   const refresh = origin + '/auth/v1/token?grant_type=refresh_token'
@@ -41,7 +39,7 @@ export function createOpeningTransport(
     if (!isOfflineResumeId(id)) close()
   })
 
-  function start(body: string, authorization?: string) {
+  function start(body: string) {
     return direct(endpoint, {
       method: 'POST',
       mode: 'same-origin',
@@ -55,7 +53,6 @@ export function createOpeningTransport(
         ...(window.matchMedia('(min-width: 768px)').matches && {
           'x-workspace-preview': '1',
         }),
-        ...(authorization ? { authorization } : {}),
       },
       body,
       signal: AbortSignal.timeout(8500),
@@ -134,34 +131,22 @@ export function createOpeningTransport(
     if (init?.method !== 'GET' || !url.startsWith(list))
       return direct(input, init)
 
-    const query = new URL(url).searchParams
-    const owner = state.currentUser?.id
-    const authorization = new Headers(init.headers).get('authorization')
     const queued = pending
+    const owner = state.currentUser?.id
 
     close()
 
     if (
+      !queued ||
       !owner ||
+      queued.owner !== owner ||
       state.accountRevision !== 1 ||
-      !matchesCards(query, owner) ||
-      !authorization
+      !matchesCards(new URL(url).searchParams, owner) ||
+      !new Headers(init.headers).get('authorization')
     )
       return direct(input, init)
 
-    let result
-
-    try {
-      if (queued) {
-        if (queued.owner === owner) result = await queued.cards
-      } else if (proxyValidSession && !readRecentCards(owner)) {
-        const response = await start(JSON.stringify({ owner }), authorization)
-
-        if (response.ok) result = asList(await response.json())
-      }
-    } catch {
-      // 同域列表不可用时沿用原 SDK 的权限、计数和错误处理。
-    }
+    const result = await queued.cards
 
     if (readAccount().accountRevision !== state.accountRevision)
       throw new DOMException('账号已切换', 'AbortError')

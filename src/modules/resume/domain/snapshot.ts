@@ -1,8 +1,4 @@
-import {
-  type FormDataMap,
-  DEFAULT_ORDER,
-  FORM_DATA_KEYS,
-} from '../contracts/fields'
+import { DEFAULT_ORDER } from '../contracts/fields'
 import type {
   PersistableResumeState,
   ResumeFormPayload,
@@ -17,11 +13,13 @@ import {
   migrateOrder,
   migrateVisibility,
 } from '@/modules/resume/contracts/schema/legacy-fields'
-import { normalizeResumeSection } from '@/modules/resume/contracts/schema/normalize'
+import {
+  normalizeResumeFormData,
+  sanitizeDeep,
+} from '@/modules/resume/contracts/schema/normalize'
 import { normalizeResumeType } from '@/modules/resume/contracts/schema/resume-type'
 import { resolveResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
-import { FORM_FIELD_DEFAULTS, readFormData, setFormDataField } from './fields'
-import { sanitizeDeep } from './sanitize'
+import { readFormData } from './fields'
 
 export function mapSnapshotToState(
   snapshot: PersistedResumeSnapshot,
@@ -66,7 +64,6 @@ export function mapSourceToPersistedSnapshot(
     | null
     | undefined
 
-  const formData = {} as FormDataMap
   const type = normalizeResumeType(source?.type ?? 'default')
 
   const templateBinding = sanitizeDeep(
@@ -75,20 +72,8 @@ export function mapSourceToPersistedSnapshot(
       : source.templateBinding,
   )
 
-  for (const key of FORM_DATA_KEYS) {
-    const { legacyKey } = FORM_FIELD_DEFAULTS[key]
-
-    const value = source?.[key] ?? (legacyKey ? source?.[legacyKey] : undefined)
-
-    setFormDataField(
-      formData,
-      key,
-      normalizeResumeSection(key, sanitizeDeep(value)),
-    )
-  }
-
   return {
-    ...formData,
+    ...normalizeResumeFormData(source),
     order: migrateOrder(sanitizeDeep(source?.order ?? DEFAULT_ORDER)),
     visibility: migrateVisibility(
       sanitizeDeep(source?.visibility ?? DEFAULT_VISIBILITY),

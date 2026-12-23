@@ -11,7 +11,6 @@ const jobs = {
   applied: 3,
   stages: { offer: 1 },
   pending: 0,
-  firstPendingId: null,
   focusedCount: 0,
   focused: [],
   followUps: [],
@@ -52,13 +51,15 @@ test.beforeEach(async ({ page, baseURL }) => {
     }),
   )
 
-  await page.route(rpc + 'get_workspace_insights', (route) =>
-    route.fulfill({ json: insights }),
-  )
+  await page.route(rpc + 'get_workspace_insights', (route) => {
+    const selected: (keyof typeof insights)[] = route
+      .request()
+      .postDataJSON().p_sections
 
-  await page.route(rpc + 'get_dashboard_ats_summary', (route) =>
-    route.fulfill({ json: insights.ats }),
-  )
+    return route.fulfill({
+      json: Object.fromEntries(selected.map((key) => [key, insights[key]])),
+    })
+  })
 })
 
 test('同名简历在桌面并排预览、手机逐行显示，编辑与检查各自对应原稿', async ({
@@ -149,6 +150,67 @@ test('同名简历在桌面并排预览、手机逐行显示，编辑与检查�
   }
 })
 
+test('批量统计接口不可用时，五项分别报错，只重试选中的统计', async ({
+  page,
+}) => {
+  const reads: string[] = []
+
+  page.on('request', (request) => {
+    const url = request.url()
+
+    if (!url.startsWith(api)) return
+
+    const name = new URL(url).pathname.split('/').at(-1)!
+
+    if (
+      name.startsWith('get_dashboard_') ||
+      name.startsWith('get_workspace_') ||
+      name === 'resume_config_versions'
+    )
+      reads.push(name)
+  })
+
+  await page.route(
+    rpc + 'get_workspace_insights',
+    (route) => route.fulfill({ status: 404, json: { code: 'PGRST202' } }),
+    { times: 1 },
+  )
+
+  await page.goto('/workspace')
+
+  const failures = page.getByRole('status').filter({ hasText: '加载失败' })
+
+  for (const label of [
+    '岗位',
+    'ATS 检测',
+    'ATS 分数趋势',
+    '版本动态',
+    '本周编辑次数',
+  ])
+    await expect(failures.filter({ hasText: label })).toBeVisible()
+
+  expect(reads).toEqual(['get_workspace_insights'])
+
+  const retry = page.waitForRequest(
+    (request) =>
+      request.method() === 'POST' &&
+      request.url() === rpc + 'get_workspace_insights',
+  )
+
+  await failures
+    .filter({ hasText: 'ATS 检测' })
+    .getByRole('button', { name: '重试' })
+    .click()
+
+  await expect(
+    page.getByRole('meter', { name: '平均 ATS 分' }),
+  ).toHaveAttribute('aria-valuenow', '84')
+
+  expect((await retry).postDataJSON().p_sections).toEqual(['ats'])
+  await expect(failures).toHaveCount(4)
+  expect(reads).toEqual(['get_workspace_insights', 'get_workspace_insights'])
+})
+
 test('仅有岗位时直接查看面试，ATS 失败不隐藏已到的数据', async ({ page }) => {
   const reads: string[] = []
 
@@ -160,24 +222,27 @@ test('仅有岗位时直接查看面试，ATS 失败不隐藏已到的数据', a
       reads.push(req.url().slice(rpc.length))
   })
 
-  await page.route(rpc + 'get_workspace_insights', (route) =>
-    route.fulfill({
-      json: {
-        ...insights,
-        ats: null,
-        jobs: {
-          ...jobs,
-          nextInterview: {
-            job_id: 'a',
-            round_id: 'r',
-            company: '青山',
-            position: '前端开发',
-            label: '第二轮',
-            start_date: '2026-12-24',
+  await page.route(
+    rpc + 'get_workspace_insights',
+    (route) =>
+      route.fulfill({
+        json: {
+          ...insights,
+          ats: null,
+          jobs: {
+            ...jobs,
+            nextInterview: {
+              job_id: 'a',
+              round_id: 'r',
+              company: '青山',
+              position: '前端开发',
+              label: '第二轮',
+              start_date: '2026-12-24',
+            },
           },
         },
-      },
-    }),
+      }),
+    { times: 1 },
   )
 
   await page.goto('/workspace')
@@ -199,7 +264,7 @@ test('仅有岗位时直接查看面试，ATS 失败不隐藏已到的数据', a
     .click()
 
   await expect(page.getByText('84', { exact: true })).toBeVisible()
-  expect(reads).toEqual(['get_workspace_insights', 'get_dashboard_ats_summary'])
+  expect(reads).toEqual(['get_workspace_insights', 'get_workspace_insights'])
 })
 
 test('单份简历和浅色周图，平均分仅首次可见时转动，减少动效直接到位', async ({

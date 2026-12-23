@@ -90,7 +90,20 @@ export function getCommentPerformanceSnapshot(): CommentPerformanceSnapshotEntry
   )
 }
 
+const unmeasured = {
+  countRequest: () => undefined,
+  mergeClientDurations: () => undefined,
+  measureSync<T>(_name: CommentBootstrapClientStage, operation: () => T): T {
+    return operation()
+  },
+  end() {
+    return null
+  },
+}
+
 export function beginCommentPerformance(stage: CommentPerformanceStage) {
+  if (!import.meta.env.DEV) return unmeasured
+
   const startedAt = performance.now()
   let requestCount = 0
 
@@ -172,13 +185,11 @@ export function beginCommentPerformance(stage: CommentPerformanceStage) {
         detail: options.detail,
       }
 
-      if (import.meta.env.DEV) {
-        performance.measure(`resume-comments:${stage}`, {
-          start: startedAt,
-          end: endedAt,
-          detail: sample,
-        })
-      }
+      performance.measure(`resume-comments:${stage}`, {
+        start: startedAt,
+        end: endedAt,
+        detail: sample,
+      })
 
       return sample
     },

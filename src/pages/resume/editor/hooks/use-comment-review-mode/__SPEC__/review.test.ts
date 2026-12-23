@@ -157,7 +157,7 @@ test('失败保留工作版，重试后可以手动切回，协作者不请求�
   expect(api.list).toHaveBeenCalledOnce()
 })
 
-test('正文版本冲突只重试一次，使用最新版本号并按返回事件序号更新评论', async () => {
+test('冲突后重读到不同投影时停止，不能借用较新修订提交旧正文', async () => {
   client.syncWorkingDocument.mockRejectedValueOnce(
     new CommentError('stale_document', '修订冲突'),
   )
@@ -165,28 +165,52 @@ test('正文版本冲突只重试一次，使用最新版本号并按返回事�
   const { unmount } = renderHook(() => useWorkingDocumentCommentSync('r'))
 
   await notifyWorkingDocumentPersisted('r', snapshot)
-  await assertWorkingDocumentCommentsReady('r')
 
-  expect(
-    client.syncWorkingDocument.mock.calls.map(
-      ([item]) => item.expectedDocumentRevision,
-    ),
-  ).toEqual([1, 4])
+  await expect(assertWorkingDocumentCommentsReady('r')).rejects.toMatchObject({
+    code: 'stale_document',
+  })
 
-  expect(state.replaceScope).toHaveBeenCalledWith(
-    expect.objectContaining({ eventSeq: 7 }),
+  expect(client.syncWorkingDocument).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ expectedDocumentRevision: 1 }),
   )
 
-  expect(state.applyDocumentSync).toHaveBeenCalledWith({
-    updated: true,
-    eventSeq: 8,
-  })
+  expect(state.replaceScope).toHaveBeenCalledWith(
+    expect.objectContaining({
+      eventSeq: 7,
+      scope: expect.objectContaining({ documentHash: 'other' }),
+    }),
+  )
+
+  expect(state.applyDocumentSync).not.toHaveBeenCalled()
 
   unmount()
 
   await expect(assertWorkingDocumentCommentsReady('r')).rejects.toThrow(
     /初始化/,
   )
+})
+
+test('冲突后已是目标投影时使用最新事件，不再重复提交', async () => {
+  client.syncWorkingDocument.mockRejectedValueOnce(
+    new CommentError('stale_document', '修订冲突'),
+  )
+
+  client.bootstrapScope.mockResolvedValueOnce({
+    data: { scope: { documentHash: 'new', documentRevision: 4 }, threads: [] },
+    eventSeq: 9,
+  })
+
+  renderHook(() => useWorkingDocumentCommentSync('r'))
+  await notifyWorkingDocumentPersisted('r', snapshot)
+  await assertWorkingDocumentCommentsReady('r')
+
+  expect(client.syncWorkingDocument).toHaveBeenCalledOnce()
+
+  expect(state.replaceScope).toHaveBeenCalledWith(
+    expect.objectContaining({ eventSeq: 9 }),
+  )
+
+  expect(state.applyDocumentSync).not.toHaveBeenCalled()
 })
 
 test('评论同步失败独立记录，不反向标记简历保存失败，恢复后不重复报错', async () => {
@@ -200,6 +224,11 @@ test('评论同步失败独立记录，不反向标记简历保存失败，恢�
 
   await notifyWorkingDocumentPersisted('r', snapshot)
   await expect(assertWorkingDocumentCommentsReady('r')).resolves.toBeUndefined()
+
+  expect(state.applyDocumentSync).toHaveBeenCalledWith({
+    updated: true,
+    eventSeq: 8,
+  })
 })
 
 test('切换到其他文档后丢弃迟到结果，准备失败单独提示', async () => {

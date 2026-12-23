@@ -1,7 +1,14 @@
 import { log, table } from 'node:console'
 import { relative } from 'node:path'
-import { readFileSync, readdirSync } from 'node:fs'
-import { accessKey, compareAccess, controlled } from './public-access.ts'
+import { readFileSync } from 'node:fs'
+import {
+  accessKey,
+  compareAccess,
+  controlled,
+  readCapabilities,
+  registryRoot,
+  capabilityFile,
+} from './public-access.ts'
 import { describeBoundaries, describeHosts } from './cohesion.ts'
 import { readGraph } from './import-graph.ts'
 
@@ -9,22 +16,7 @@ const { files, access } = readGraph()
 
 // 提供逐项复核的资料，不自动接受新依赖或重写授权。
 function reportChanges() {
-  const base = 'scripts/architecture/capabilities/'
-  const existing = new Map<string, string>()
-
-  for (const name of readdirSync(base, {
-    recursive: true,
-    encoding: 'utf8',
-  }).sort()) {
-    if (!name.endsWith('.tsv')) continue
-
-    for (const row of readFileSync(base + name, 'utf8')
-      .trimEnd()
-      .split(/\r?\n/)
-      .slice(1))
-      existing.set(row, name)
-  }
-
+  const existing = readCapabilities()
   const { added, unused } = compareAccess(existing.keys(), access)
 
   if (!added.length && !unused.length) {
@@ -49,20 +41,12 @@ function reportChanges() {
 
   log('请核对调用目的和职责归属。下列内容只展示差异，不修改授权。')
 
-  for (const row of unused.sort()) log(base + existing.get(row), '\n-' + row)
+  for (const row of unused.sort())
+    log(registryRoot + existing.get(row), '\n-' + row)
 
   for (const row of added.sort()) {
-    const [, area, owner, layer] = row.split('\t')[0].split('/')
-
-    const dir =
-      area === 'composition'
-        ? 'consumers/'
-        : layer === 'adapters'
-          ? 'bindings/'
-          : ''
-
     log(
-      base + dir + owner + '.tsv',
+      registryRoot + capabilityFile(row),
       locations.get(row)?.join(', '),
       '\n+' + row,
     )

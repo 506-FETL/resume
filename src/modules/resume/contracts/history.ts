@@ -175,7 +175,7 @@ export interface CreateResumeHistoryVersionInput {
   version_name?: string | null
   description?: string | null
   milestone_name?: string | null
-  source_type?: ResumeVersionSourceType
+  source_type?: 'manual' | 'ai_optimize'
   tags?: string[]
   snapshot: ResumeSnapshot | Record<string, unknown>
   content_hash?: string | null

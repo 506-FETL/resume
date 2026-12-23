@@ -4,7 +4,7 @@ import {
   getTool,
   getTools,
 } from '../../../../../modules/assistant/application/agent/tool-registry'
-import { setConfirmHandler } from '../../confirmation'
+import { setConfirmHandler } from '../../../confirmation'
 import '../tracker'
 import '../crud/job-actions'
 
@@ -29,6 +29,7 @@ vi.mock('@/store/tracker', () => ({ default: { getState: () => store } }))
 
 const job = {
   id: 'a',
+  user_id: 'owner',
   company: '示例',
   position: '前端',
   location: '上海',
@@ -48,8 +49,8 @@ const notify = vi.fn()
 beforeEach(() => {
   vi.resetAllMocks()
   login('owner')
-  api.getCompanyById.mockResolvedValue(job)
-  api.getCompanySummaryById.mockResolvedValue(job)
+  api.getCompanyById.mockResolvedValue({ ...job, workflow_revision: 7 })
+  api.getCompanySummaryById.mockResolvedValue({ ...job, workflow_revision: 7 })
   api.createCompany.mockResolvedValue(job)
   api.listAssistantJobs.mockResolvedValue([job])
   setConfirmHandler(async () => ({ kind: 'accept' }), notify)
@@ -65,7 +66,12 @@ test('摘要仅含列表字段，单项读取可返回正文，错误不冒充�
 
   expect(list).toMatchObject({ count: 1, jobs: [{ nextAction: '联系' }] })
   expect(JSON.stringify(list)).not.toContain('私人联系信息')
-  expect(await run('get_job', { jobId: 'a' })).toEqual(job)
+
+  expect(await run('get_job', { jobId: 'a' })).toEqual({
+    ...job,
+    workflow_revision: 7,
+  })
+
   api.listAssistantJobs.mockRejectedValue(Error('读取失败'))
   expect(await run('list_jobs')).toEqual({ error: '读取失败' })
 
@@ -100,28 +106,57 @@ test('确认后创建职位，终态不臆测来源，删除返回删除前字�
     before: expect.stringContaining('上海'),
   })
 
-  expect(store.deleteJob).toHaveBeenCalledWith('a')
+  expect(store.deleteJob).toHaveBeenCalledWith(
+    expect.objectContaining({
+      id: 'a',
+      scope: expect.objectContaining({ userId: 'owner' }),
+      user_id: 'owner',
+      workflow_revision: 7,
+    }),
+  )
 })
 
 test('状态变化与普通字段写入分别走流程和保存队列', async () => {
+  expect(
+    await run('update_job', {
+      jobId: 'a',
+      patch: { status: 'interview', location: '杭州' },
+    }),
+  ).toMatchObject({ error: expect.stringContaining('分开修改') })
+
+  expect(store.changeJobStatus).not.toHaveBeenCalled()
+
   const result = await run('update_job', {
     jobId: 'a',
-    patch: { status: 'interview', next_action: '预约', location: '杭州' },
+    patch: { status: 'interview', next_action: '预约' },
   })
 
-  expect(store.changeJobStatus).toHaveBeenCalledWith('a', 'interview', {
-    next_action: '预约',
-    location: '杭州',
-  })
+  expect(store.changeJobStatus).toHaveBeenCalledWith(
+    'a',
+    'interview',
+    {
+      next_action: '预约',
+    },
+    7,
+  )
 
   expect(result).toMatchObject({
+    ok: true,
+    after: expect.stringContaining('预约'),
+  })
+
+  const fields = { salary: null, location: '杭州' }
+
+  expect(await run('update_job', { jobId: 'a', patch: fields })).toMatchObject({
     ok: true,
     before: expect.stringContaining('上海'),
     after: expect.stringContaining('杭州'),
   })
 
-  await run('update_job', { jobId: 'a', patch: { salary: null } })
-  expect(store.saveJobFields).toHaveBeenCalledWith('a', { salary: null })
+  expect(store.saveJobFields).toHaveBeenCalledWith('a', fields, {
+    ...job,
+    workflow_revision: 7,
+  })
 
   expect(notify.mock.calls.map(([, s]) => s)).toEqual([
     'applying',
@@ -142,9 +177,11 @@ test('缺字段、非法状态和手写流程数据均不能落库', async () =>
   ]) {
     await expect(
       run('create_job', { data: { ...job, ...patch } }),
-    ).rejects.toThrow()
+    ).resolves.toHaveProperty('error')
 
-    await expect(run('update_job', { jobId: 'a', patch })).rejects.toThrow()
+    await expect(
+      run('update_job', { jobId: 'a', patch }),
+    ).resolves.toHaveProperty('error')
   }
 
   expect(store.changeJobStatus).not.toHaveBeenCalled()

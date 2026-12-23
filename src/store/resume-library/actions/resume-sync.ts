@@ -75,9 +75,25 @@ export function createResumeSyncSlice(
           toast.success(`已同步 ${result.success} 个简历到云端`)
         }
 
-        if (result.failed > 0) toast.error(`${result.failed} 个简历同步失败`)
+        if (result.deferred > 0)
+          toast.warning(`${result.deferred} 份简历仍在生成，请完成后再同步`)
+        if (result.cleanupPending > 0)
+          toast.warning(
+            `${result.cleanupPending} 份已上传，本地副本未清理，请核对后重试`,
+          )
+        if (result.conflicts > 0)
+          toast.warning(
+            `${result.conflicts} 份本地与云端内容不同，请核对两份简历`,
+          )
+        if (result.unconfirmed > 0)
+          toast.warning(`${result.unconfirmed} 份上传结果待核实，请重试同步`)
+        if (result.failed > 0) toast.error(`${result.failed} 份简历未能上传`)
 
-        if (result.success > 0) {
+        if (
+          result.success > 0 ||
+          result.cleanupPending > 0 ||
+          result.conflicts > 0
+        ) {
           try {
             if (get().libraryActive) {
               await get().refreshLibrary()
@@ -106,7 +122,8 @@ export function createResumeSyncSlice(
               ],
             }))
           } catch {
-            toast.error('云端列表刷新失败，请刷新页面查看已同步简历')
+            if (generation === get().libraryGeneration)
+              toast.error('云端列表刷新失败，请刷新页面查看已同步简历')
           }
         }
       } catch {

@@ -28,11 +28,7 @@ export type WorkspaceBatch = {
 }
 
 export function readWorkspaceRound(
-  currentPeriod: () => WorkspacePeriod,
-  request: (
-    period: WorkspacePeriod,
-    sections: WorkspaceSection[],
-  ) => Promise<WorkspaceBatch>,
+  request: (sections: WorkspaceSection[]) => Promise<WorkspaceBatch>,
 ) {
   const sections = new Set<WorkspaceSection>()
   let pending: Promise<WorkspaceBatch> | undefined
@@ -47,7 +43,7 @@ export function readWorkspaceRound(
       sections.clear()
       pending = undefined
 
-      return request(currentPeriod(), selected)
+      return request(selected)
     })
 
     return pending

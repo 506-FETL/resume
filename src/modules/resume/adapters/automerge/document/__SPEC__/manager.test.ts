@@ -37,6 +37,8 @@ const binding = {
   templateVersion: 2,
 }
 
+const resolveBinding = async () => binding
+
 const record = {
   resume_id: 'cv',
   updated_at: '2026-01-01T00:00:00Z',
@@ -51,7 +53,7 @@ let manager: DocumentManager
 beforeEach(() => {
   repository = new Repo({ network: [] })
   repo.mockReturnValue(repository)
-  manager = new DocumentManager('cv', 'owner')
+  manager = new DocumentManager('cv', 'owner', { resolveBinding })
 })
 
 afterEach(async () => {
@@ -152,7 +154,7 @@ it('已保存文档缺少模板时只查模板引用并持久化，绑定在下�
   expect(handle.doc().templateBinding).toEqual(binding)
   expect(ready).toHaveBeenCalledWith(binding)
 
-  const second = new DocumentManager('cv', 'owner')
+  const second = new DocumentManager('cv', 'owner', { resolveBinding })
 
   await second.initialize({ document_data: Automerge.save(handle.doc()) })
   expect(db.rpc).toHaveBeenCalledOnce()
@@ -173,7 +175,7 @@ it('访客通过授权快照加载同一文档，拒绝保存、错误身份及�
     sessionId: 's',
   }
 
-  const guest = new DocumentManager('cv', 'guest', { source })
+  const guest = new DocumentManager('cv', 'guest', { source, resolveBinding })
   const ready = vi.fn()
   const handle = await guest.initialize(undefined, ready)
 
@@ -191,6 +193,7 @@ it('访客通过授权快照加载同一文档，拒绝保存、错误身份及�
     ['cv', ''],
   ]) {
     const wrong = new DocumentManager(id, 'guest', {
+      resolveBinding,
       source: { ...source, documentData: data },
     })
 
@@ -259,9 +262,14 @@ it('同会话重新激活后旧连接的清理不能断开新连接，销毁后�
 })
 
 it('无记录、出错、空字节和损坏文档分别处理，不覆盖已有内容', async () => {
-  const persistence = new AutomergeDocumentPersistence('cv', 'owner', {
-    kind: 'owner',
-  })
+  const persistence = new AutomergeDocumentPersistence(
+    'cv',
+    'owner',
+    {
+      kind: 'owner',
+    },
+    resolveBinding,
+  )
 
   result(undefined)
   await expect(manager.readPersistedSnapshot()).rejects.toThrow('明确结果')

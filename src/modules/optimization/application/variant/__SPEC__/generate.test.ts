@@ -8,7 +8,12 @@ import type { GenerationScope } from '../../../contracts/variant'
 import type { VariantGenerationPorts } from '../ports'
 import { generateVariant } from '../generate'
 
-const args = { parentResumeId: 'source', jdText: '前端开发' }
+const args = {
+  parentResumeId: 'source',
+  jdText:
+    '负责前端组件、业务表单和页面样式的开发维护，与产品设计共同推进高质量交付。',
+}
+
 const keywords = ['组件', '表单', '样式']
 
 const changes: VariantChange[] = keywords.map((key, index) => ({
@@ -64,9 +69,7 @@ function fixture() {
       rewrite: async () => JSON.stringify({ changes }),
     },
     drafts: {
-      lineage: async () => ({
-        root: { resumeId: args.parentResumeId, children: [] },
-      }),
+      assertCanDerive: async () => {},
       readParent: async () => ({ mode: 'offline', snapshot }),
       clone,
       apply,
@@ -166,3 +169,36 @@ it('旧版离线稿缺少改写记录所指栏目时保留原稿，只收集仍�
   expect(derivedEvidence(metadata, {})).toEqual([])
   expect(derivedEvidence(metadata, snapshot)).toHaveLength(3)
 })
+
+it('短岗位描述在调用模型和登记副本前停止', async () => {
+  const { ports, scope, reserve } = fixture()
+  const parse = vi.spyOn(ports.model, 'parse')
+
+  await expect(
+    generateVariant({ ...args, jdText: '  职位  ' }, scope, ports),
+  ).rejects.toThrow('至少')
+
+  expect(parse).not.toHaveBeenCalled()
+  expect(reserve).not.toHaveBeenCalled()
+})
+
+it.each([true, false])(
+  '复用和新解析的关键词都在去重后核对下限，复用=%s',
+  async (reuse) => {
+    const { ports, scope, reserve, clone } = fixture()
+    const words = [' 编程', '编程', ' ', '前端']
+
+    ports.model.parse = async () => JSON.stringify({ keywords: words })
+
+    await expect(
+      generateVariant(
+        { ...args, reuseKeywords: reuse ? words : undefined },
+        scope,
+        ports,
+      ),
+    ).rejects.toThrow('关键词太少')
+
+    expect(reserve).not.toHaveBeenCalled()
+    expect(clone).not.toHaveBeenCalled()
+  },
+)

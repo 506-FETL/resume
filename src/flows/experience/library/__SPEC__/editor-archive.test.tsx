@@ -195,7 +195,8 @@ test('粘贴资料保存结果不明时只能核对原操作，成功后清空�
 
   expect(save.mock.calls[1][0]).toMatchObject({
     operationId: save.mock.calls[0][0].operationId,
-    firstAttempt: false,
+    mode: 'verify',
+    target: 'create',
     text: '资料内容一',
   })
 
@@ -222,10 +223,10 @@ test('多文件只重试失败项，按原选择顺序回传已成功的引用',
     target: { files },
   })
 
-  save.mockImplementation(async ({ file, firstAttempt, onExtracted }) => {
+  save.mockImplementation(async ({ file, extracted, onExtracted }) => {
     onExtracted({ name: file.name })
 
-    if (file.name === '乙.txt' && firstAttempt) throw new Error('无法读取')
+    if (file.name === '乙.txt' && !extracted) throw new Error('无法读取')
 
     return { source: { id: file.name, name: file.name }, versionId: 'v1' }
   })
@@ -244,7 +245,8 @@ test('多文件只重试失败项，按原选择顺序回传已成功的引用',
 
   expect(save.mock.calls[3][0]).toMatchObject({
     name: '乙.txt',
-    firstAttempt: false,
+    mode: 'submit',
+    target: 'create',
     extracted: { name: '乙.txt' },
   })
 })

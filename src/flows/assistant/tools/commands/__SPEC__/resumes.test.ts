@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { DEFAULT_BASICS } from '@/modules/resume/contracts/schema/form/identity/basic'
 import { getTool } from '../../../../../modules/assistant/application/agent/tool-registry'
-import { setConfirmHandler } from '../../confirmation'
+import { setConfirmHandler } from '../../../confirmation'
 import { resolveActiveResumeId } from '@/flows/assistant/active-resume'
 import '../queries'
 import '../resume'
@@ -14,7 +14,8 @@ const db = vi.hoisted(() => ({
   createResumeSnapshotHash: vi.fn(),
   deleteResumeHistoryVersion: vi.fn(),
   getResumeHistoryResume: vi.fn(),
-  getResumeHistoryVersionSnapshot: vi.fn(),
+  acknowledgeResumeRestores: vi.fn(),
+  prepareHistoryVersionDeletion: vi.fn(),
   getFrozenVersionForRestore: vi.fn(),
   restoreResumeHistoryVersion: vi.fn(),
   fetchVariantTree: vi.fn(),
@@ -28,7 +29,8 @@ const access = vi.hoisted(() => ({
   getAccessibleResumeById: vi.fn(),
   listAccessibleResumes: vi.fn(),
   getAccessibleResumeMetadata: vi.fn(),
-  deleteAccessibleResume: vi.fn(),
+  readResumeDeletionImpact: vi.fn(),
+  deleteResumes: vi.fn(),
   updateAccessibleResumeMeta: vi.fn(),
 }))
 
@@ -47,6 +49,28 @@ const app = vi.hoisted(() => ({
 
 vi.mock('@/composition/resume/content/create', () => db)
 vi.mock('@/composition/resume/history/commands', () => db)
+vi.mock('@/composition/template/resume-history', () => db)
+vi.mock('@/composition/resume/content/cloud-changes', () => access)
+
+vi.mock('@/store/resume-library', () => ({
+  default: {
+    getState: () => ({
+      libraryGeneration: 1,
+      libraryAccountId: 'owner',
+      deleteResumes: access.deleteResumes,
+    }),
+  },
+}))
+
+vi.mock('@/store/resume/current', () => ({
+  default: {
+    getState: () => ({
+      resumeId: 'r',
+      clearCurrentResume: app.clearCurrentResume,
+    }),
+  },
+}))
+
 vi.mock('@/composition/resume/history/versions', () => db)
 vi.mock('@/composition/resume/history/snapshot-hash', () => db)
 vi.mock('@/composition/optimization/lineage', () => db)
@@ -58,14 +82,16 @@ vi.mock('@/composition/optimization/evidence', () => ({
 }))
 
 vi.mock('@/composition/assistant/conversations', () => ({
-  updateConversationResumeBinding: app.bind,
+  updateConversation: app.bind,
 }))
 
 vi.mock('@/flows/assistant/sessions', () => ({
   default: {
     getState: () => ({
       activeConversationId: 'c',
-      conversations: [{ id: 'c', resumeId: 'r' }],
+      conversations: [
+        { id: 'c', resumeId: 'r', cloudResumeId: 'r', metadataRevision: 1 },
+      ],
       upsertConversation: app.upsertConversation,
     }),
   },
@@ -112,6 +138,7 @@ const resume = {
   display_name: '当前',
   type: 'default',
   storage: 'cloud',
+  updated_at: 't1',
 }
 
 const target = { ownerId: 'owner', conversationId: 'c', resumeId: 'r' }
@@ -119,7 +146,15 @@ const target = { ownerId: 'owner', conversationId: 'c', resumeId: 'r' }
 beforeEach(() => {
   vi.resetAllMocks()
   app.revision = 1
-  app.bind.mockResolvedValue(undefined)
+
+  app.bind.mockImplementation(async (id, { resumeId }) => ({
+    id,
+    resumeId,
+    cloudResumeId: resumeId,
+    metadataRevision: 2,
+  }))
+
+  app.write.mockResolvedValue({ written: true })
   access.getAccessibleResumeMetadata.mockResolvedValue(resume)
 
   access.getAccessibleResumeSection.mockResolvedValue({
@@ -167,18 +202,48 @@ test('打开简历绑定指定会话，删除当前简历后清理编辑目标',
 
   expect(context.target.resumeId).toBe('other')
 
-  expect(app.upsertConversation).toHaveBeenCalledWith({
-    id: 'c',
+  expect(app.upsertConversation).toHaveBeenCalledWith(
+    {
+      id: 'c',
+      resumeId: 'other',
+      cloudResumeId: 'other',
+      metadataRevision: 2,
+    },
+    'binding',
+  )
+
+  expect(app.bind).toHaveBeenCalledWith('c', {
+    kind: 'bind',
+    expected: 'r',
     resumeId: 'other',
   })
 
-  expect(app.bind).toHaveBeenCalledWith('c', 'other')
+  const impact = {
+    revision: 'i1',
+    versions: 1,
+    shares: 0,
+    comments: 1,
+    jobs: 0,
+    dependent: false,
+  }
+
+  access.readResumeDeletionImpact.mockResolvedValue(new Map([['r', impact]]))
+
+  access.deleteResumes.mockResolvedValue({
+    removed: ['r'],
+    busy: [],
+    unavailable: [],
+    changed: [],
+  })
 
   expect(await run('delete_resume', { resumeId: 'r' })).toMatchObject({
     ok: true,
   })
 
-  expect(access.deleteAccessibleResume).toHaveBeenCalledWith('r')
+  expect(access.deleteResumes).toHaveBeenCalledWith([
+    { id: 'r', revision: 't1', impact },
+  ])
+
   expect(app.clearCurrentResume).toHaveBeenCalledOnce()
 })
 
@@ -192,6 +257,14 @@ test('创建时仅接受已知非空模块，按原账号写入，未知模板�
     sections: { basics: DEFAULT_BASICS, skills: null, owner: 'x' },
   }
 
+  expect(getTool('create_resume')!.parameters.properties).not.toHaveProperty(
+    'type',
+  )
+
+  expect(getTool('open_resume')!.parameters.properties).not.toHaveProperty(
+    'type',
+  )
+
   expect(await run('create_resume', args)).toMatchObject({
     ok: true,
     resumeId: 'new',
@@ -200,6 +273,7 @@ test('创建时仅接受已知非空模块，按原账号写入，未知模板�
   })
 
   expect(db.createNewResume).toHaveBeenCalledWith(
+    expect.any(Function),
     { display_name: '新简历', description: '说明' },
     'default',
     { expectedOwner: 'owner', sections: { basics: DEFAULT_BASICS } },
@@ -239,10 +313,14 @@ test('修改元数据在确认后重新读取，冲突时拒绝覆盖', async ()
     after: expect.stringContaining('新名称'),
   })
 
-  expect(access.updateAccessibleResumeMeta).toHaveBeenCalledWith('r', {
-    display_name: '新名称',
-    description: '摘要',
-  })
+  expect(access.updateAccessibleResumeMeta).toHaveBeenCalledWith(
+    'r',
+    {
+      display_name: '新名称',
+      description: '摘要',
+    },
+    resume,
+  )
 })
 
 test('按目标简历最新正文合并字段，拒绝照片、无效模块与并发修改', async () => {
@@ -266,11 +344,10 @@ test('按目标简历最新正文合并字段，拒绝照片、无效模块与�
     sectionKey: 'basics',
   })
 
-  expect(app.write).toHaveBeenCalledWith(
-    'r',
-    'basics',
-    expect.objectContaining({ name: '新名称' }),
-  )
+  expect(app.write).toHaveBeenCalledWith('r', 'basics', {
+    expected: DEFAULT_BASICS,
+    next: expect.objectContaining({ name: '新名称' }),
+  })
 
   expect(app.record).toHaveBeenCalledOnce()
 })
@@ -294,10 +371,14 @@ test('历史版本保存记录基线和摘要，恢复可选择是否自动备�
       content_hash: 'hash',
       version_name: '投递版',
     }),
+    expect.any(Function),
   )
 
-  db.getFrozenVersionForRestore.mockResolvedValue({ version_no: 2 })
-  db.getResumeHistoryVersionSnapshot.mockResolvedValue({ saved: true })
+  const frozen = { version_no: 2, id: 2, updated_at: 'version-t2' }
+
+  db.getFrozenVersionForRestore.mockResolvedValue(frozen)
+  db.restoreResumeHistoryVersion.mockResolvedValue({ status: 'replayed' })
+  db.acknowledgeResumeRestores.mockResolvedValue(undefined)
   app.readCloudResumeRevision.mockResolvedValue({ updated_at: 't2' })
 
   for (const backup of [true, false]) {
@@ -309,17 +390,83 @@ test('历史版本保存记录基线和摘要，恢复可选择是否自动备�
       expect.objectContaining({
         currentUpdatedAt: backup ? 't1' : 't2',
         strategy: backup ? 'with_backup' : 'without_backup',
-        targetSnapshot: { saved: true },
+        ownerId: 'owner',
+        operationId: expect.any(String),
+        targetVersion: frozen,
       }),
+      expect.any(Function),
+    )
+
+    const operationId =
+      db.restoreResumeHistoryVersion.mock.lastCall![0].operationId
+
+    expect(db.acknowledgeResumeRestores).toHaveBeenLastCalledWith(
+      'owner',
+      'r',
+      [operationId],
     )
   }
+
+  const deletion = {
+    name: '投递版',
+    resumeName: '当前',
+    revision: 'version-t2',
+    events: [],
+    ownerId: 'owner',
+    resumeId: 'r',
+    versionNo: 2,
+    versionId: 2,
+  }
+
+  db.prepareHistoryVersionDeletion.mockResolvedValue(deletion)
 
   expect(await run('delete_resume_version', { versionId: '2' })).toMatchObject({
     ok: true,
     versionId: 2,
   })
 
-  expect(db.deleteResumeHistoryVersion).toHaveBeenCalledWith(2)
+  expect(db.prepareHistoryVersionDeletion).toHaveBeenCalledWith(2)
+  expect(db.deleteResumeHistoryVersion).toHaveBeenCalledWith(deletion)
+})
+
+test('保存历史等待确认期间账号已切换，禁止读写其他账号的历史', async () => {
+  setConfirmHandler(async () => {
+    app.revision++
+
+    return { kind: 'accept' }
+  })
+
+  await expect(run('save_current_resume_version')).rejects.toThrow('账号已切换')
+  expect(db.getResumeHistoryResume).not.toHaveBeenCalled()
+  expect(db.createResumeHistoryVersion).not.toHaveBeenCalled()
+})
+
+test('恢复尚未确认时保留操作号，不向服务端确认已处理', async () => {
+  db.getFrozenVersionForRestore.mockResolvedValue({
+    id: 2,
+    version_no: 2,
+    updated_at: 'version-t2',
+  })
+
+  app.readCloudResumeRevision.mockResolvedValue({ updated_at: 't2' })
+
+  db.restoreResumeHistoryVersion.mockResolvedValue({
+    status: 'unconfirmed',
+    error: Error('恢复待核实'),
+  })
+
+  await expect(
+    run('restore_current_resume_version', { versionId: 2, backup: false }),
+  ).rejects.toThrow('恢复待核实')
+
+  expect(db.restoreResumeHistoryVersion.mock.calls[0][0]).toMatchObject({
+    ownerId: 'owner',
+    operationId: expect.any(String),
+    resumeId: 'r',
+    currentUpdatedAt: 't2',
+  })
+
+  expect(db.acknowledgeResumeRestores).not.toHaveBeenCalled()
 })
 
 test.each([

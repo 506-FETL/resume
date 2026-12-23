@@ -78,19 +78,24 @@ it('关联先校验云端归属，缺行不通知，成功直接读回岗位及�
   const deniedId = crypto.randomUUID()
 
   owns.mockResolvedValueOnce(false)
-  await expect(bindJobResume(id, deniedId)).rejects.toThrow('自己的云端简历')
+
+  await expect(bindJobResume(id, deniedId, () => true, null)).rejects.toThrow(
+    '自己的云端简历',
+  )
+
   expect(owns).toHaveBeenCalledWith('owner', deniedId)
   expect(db.from).not.toHaveBeenCalled()
   expect(db.update).not.toHaveBeenCalled()
   expect(notify).not.toHaveBeenCalled()
   owns.mockResolvedValueOnce(true)
   reject('missing', { code: 'PGRST116' })
-  await expect(bindJobResume(id, id)).rejects.toThrow('权限')
+  result(null)
+  await expect(bindJobResume(id, id, () => true, null)).rejects.toThrow('权限')
   expect(notify).not.toHaveBeenCalled()
   owns.mockResolvedValueOnce(true)
   result(job)
 
-  expect(await bindJobResume(id, id)).toMatchObject({
+  expect(await bindJobResume(id, id, () => true, null)).toMatchObject({
     resumeId: id,
     resumeName: '原始',
   })
@@ -109,7 +114,9 @@ it('岗位关联的权限状态优先于不稳定的响应消息', async () => {
     error: { message: 'network gateway' },
   })
 
-  await expect(bindJobResume(id, resumeId)).rejects.toMatchObject({
+  await expect(
+    bindJobResume(id, resumeId, () => true, null),
+  ).rejects.toMatchObject({
     reason: 'forbidden',
   })
 

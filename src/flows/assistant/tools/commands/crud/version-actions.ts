@@ -45,6 +45,21 @@ registerTool({
     if (isOfflineResumeId(resumeId))
       return { error: '本地简历暂不支持历史版本，请先同步到云端。' }
 
+    const account = captureResumeAccount()
+
+    if (
+      !account.ownerId ||
+      (context?.target && context.target.ownerId !== account.ownerId)
+    )
+      return { error: '账号已切换，请重新选择简历。' }
+
+    const assertCurrent = (ownerId = account.ownerId) => {
+      context?.signal?.throwIfAborted()
+
+      if (ownerId !== account.ownerId || !account.current())
+        throw new Error('账号已切换，请回到原账号核对历史版本')
+    }
+
     return requestConfirm(
       {
         id: crypto.randomUUID(),
@@ -57,18 +72,26 @@ registerTool({
             : '保存当前简历为一个新的历史版本',
         },
         apply: async () => {
+          assertCurrent()
+
           const record = await getResumeHistoryResume(resumeId)
+
+          assertCurrent()
+
           const snapshot = buildResumeSnapshot(record)
 
-          const created = await createResumeHistoryVersion({
-            resume_id: resumeId,
-            version_name: args.versionName ? String(args.versionName) : null,
-            description: args.description ? String(args.description) : null,
-            source_type: 'ai_optimize',
-            snapshot,
-            content_hash: await createResumeSnapshotHash(snapshot),
-            base_updated_at: record.updated_at,
-          })
+          const created = await createResumeHistoryVersion(
+            {
+              resume_id: resumeId,
+              version_name: args.versionName ? String(args.versionName) : null,
+              description: args.description ? String(args.description) : null,
+              source_type: 'ai_optimize',
+              snapshot,
+              content_hash: await createResumeSnapshotHash(snapshot),
+              base_updated_at: record.updated_at,
+            },
+            assertCurrent,
+          )
 
           return { ok: true, resumeId, versionNo: created.version_no }
         },

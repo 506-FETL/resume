@@ -47,7 +47,8 @@ function objectStore(store: string) {
     getAllKeys: async () => keys(store),
     openKeyCursor: () => cursor(entries('resume_id').reverse()),
     index: (name: string) => ({
-      count: () => entries(name).length,
+      count: (id?: string) =>
+        entries(name).filter((item) => !id || item.key === id).length,
       getAll: async (key: string) =>
         entries(name)
           .filter((entry) => entry.key === key)
@@ -77,7 +78,12 @@ const database = {
   get: async (store: string, key: string) => objectStore(store).get(key),
   getKey: async (store: string, key: string) =>
     table(store).has(key) ? key : undefined,
-  add: put,
+  add: async (store: string, value: OfflineResumeRecord, key?: string) => {
+    if (table(store).has(key ?? value.resume_id))
+      throw new DOMException('已存在', 'ConstraintError')
+
+    return put(store, value, key)
+  },
   put,
   delete: async (store: string, key: string) => objectStore(store).delete(key),
   clear: async (store: string) => table(store).clear(),
@@ -93,9 +99,13 @@ const { session, upload, cloud, toast } = vi.hoisted(() => ({
     getResumeSummaries: vi.fn(),
     getResumeById: vi.fn(),
     updateResumeLibraryMeta: vi.fn(),
-    deleteResume: vi.fn(),
   },
-  toast: { promise: vi.fn(), error: vi.fn() },
+  toast: {
+    loading: vi.fn(() => 'sync'),
+    success: vi.fn(),
+    warning: vi.fn(),
+    error: vi.fn(),
+  },
 }))
 
 vi.mock('sonner', () => ({ toast }))
@@ -113,7 +123,6 @@ vi.mock('@/lib/transport/supabase/session', () => ({
 
 vi.mock('@/modules/resume/adapters/supabase/form', () => ({
   uploadOfflineResumeToCloud: upload,
-  deleteResume: cloud.deleteResume,
 }))
 
 vi.mock('@/composition/resume/catalog/summaries', () => ({
@@ -121,18 +130,18 @@ vi.mock('@/composition/resume/catalog/summaries', () => ({
 }))
 
 vi.mock('@/modules/resume/adapters/supabase/get-by-id', () => ({
-  readCloudResume: cloud.getResumeById,
+  bindResumeContentReader: () => cloud.getResumeById,
   readCloudResumeMetadata: cloud.getResumeById,
   readCloudVariantMetadata: cloud.getResumeById,
   readCloudResumeSection: cloud.getResumeById,
   checkCloudResume: cloud.getResumeById,
 }))
 
-vi.mock('@/modules/resume/adapters/supabase/config', () => ({
+vi.mock('@/composition/resume/catalog/library-events', () => ({
   updateResumeLibraryMeta: cloud.updateResumeLibraryMeta,
 }))
 
-vi.mock('@/modules/template/adapters/source/default-selection', () => ({
+vi.mock('@/composition/template/default-selection', () => ({
   resolveDefaultTemplateBinding: async () => binding,
 }))
 

@@ -1,10 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import type { Suggestion } from '@/modules/optimization/contracts/ats'
-import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
-import {
-  replaceAutomergeDocumentSnapshot,
-  syncAutomergeDocument,
-} from '../sync'
+import { planFieldEdits } from '@/modules/resume/domain/field-edits'
+import { syncAutomergeDocument } from '../sync'
 import { setLeaf } from '@/modules/resume/application/document/set-leaf'
 
 const io = vi.hoisted(() => ({
@@ -34,26 +30,19 @@ vi.mock('../manager', () => ({
 }))
 
 const templateBinding = {
-  source: 'official',
+  source: 'official' as const,
   templateId: 'minimal',
   templateVersion: 1,
 }
 
-const change: Suggestion & { expectedEntryId: string } = {
-  kind: 'replace_value',
-  valueType: 'string',
-  locate: {
+const plan = planFieldEdits([
+  {
     path: 'work_experience.items.0.position',
-    sectionLabel: '工作经历',
-    fieldLabel: '职位',
-    itemLabel: null,
+    before: '开发',
+    after: '前端开发',
+    expectedEntryId: 'a',
   },
-  before: '开发',
-  after: '前端开发',
-  reason: '明确职责',
-  fixed: false,
-  expectedEntryId: 'a',
-}
+])
 
 const work = (position = '开发', entryId = 'a', hidden = false) => ({
   items: [{ position, entryId, hidden }],
@@ -65,7 +54,7 @@ const row = {
   work_experience: work(),
 }
 
-const sync = () => syncAutomergeDocument('r', [change])
+const sync = () => syncAutomergeDocument(async () => templateBinding, 'r', plan)
 let document = { work_experience: work() }
 
 beforeEach(() => {
@@ -128,16 +117,49 @@ it('时间戳、条目身份、显隐和原文有变均阻断写入，所有失�
   expect(io.destroy).toHaveBeenCalledTimes(4)
 })
 
-it('未登录时拒绝恢复整份简历', async () => {
+it('未登录时拒绝写入建议，不能创建编辑会话', async () => {
   io.user.mockResolvedValueOnce(null)
 
-  await expect(
-    replaceAutomergeDocumentSnapshot(
-      'r',
-      buildResumeSnapshot({ templateBinding }),
-      null,
-    ),
-  ).rejects.toThrow('用户未登录')
+  await expect(sync()).rejects.toThrow('用户未登录')
 
   expect(io.initialize).not.toHaveBeenCalled()
+})
+
+it('自定义信息只匹配原位置的唯一标签，等值换序或重名时不修改', () => {
+  const { pending } = planFieldEdits([
+    {
+      path: 'basics.customFields[0].value',
+      expectedFieldLabel: '主页',
+      before: '地址',
+      after: '新地址',
+    },
+  ])
+
+  const check = (labels: string[]) =>
+    pending({
+      basics: {
+        customFields: labels.map((label) => ({ label, value: '地址' })),
+      },
+    })
+
+  expect(check(['主页', '作品'])).toHaveLength(1)
+  expect(() => check(['作品', '主页'])).toThrow('已变化')
+  expect(() => check(['主页', '主页'])).toThrow('已变化')
+})
+
+it('报告待办和正文沿用同一个保存步骤，失败不得再走普通保存', async () => {
+  const commit = vi.fn()
+
+  io.save.mockRejectedValueOnce(Error('登记失败'))
+
+  await expect(
+    syncAutomergeDocument(async () => templateBinding, 'r', plan, commit),
+  ).rejects.toThrow('登记失败')
+
+  expect(io.save).toHaveBeenCalledExactlyOnceWith(
+    expect.anything(),
+    expect.objectContaining({ commit, expectedUpdatedAt: 'time' }),
+  )
+
+  expect(io.destroy).toHaveBeenCalledOnce()
 })

@@ -7,15 +7,13 @@ import {
   readNonNegativeInteger,
   isRecord,
 } from '../../shared/review/resume-comment-schema.ts'
-import type {
-  CommentAnchorDocumentNode,
-  ResumeCommentAnchor,
-} from '../../shared/resume-comment-core.ts'
+import type { ResumeCommentAnchor } from '../../shared/resume-comment-core.ts'
 import {
   sha256Hex,
   stableStringify,
   relocateResumeCommentAnchor,
 } from '../../shared/resume-comment-core.ts'
+import { confirmedWorkingProjection } from './working-projection.ts'
 import { readReplay, enforceRateLimit } from '../access/write-access.ts'
 import { loadThreads, loadThreadCounts } from '../threads/queries.ts'
 import { loadPersistedResumeSnapshot } from '../transport/scope-repository.ts'
@@ -118,7 +116,7 @@ export async function syncCommentDocument({
     pepper: anonymousPepper,
   })
 
-  const [{ data: threadRows, error: threadError }, snapshot] =
+  const [{ data: threadRows, error: threadError }, persisted] =
     await Promise.all([
       admin
         .from('resume_comment_threads')
@@ -132,14 +130,16 @@ export async function syncCommentDocument({
 
   if (threadError) throw threadError
 
-  const nodeMap = new Map<string, CommentAnchorDocumentNode>(
-    (Array.isArray(anchorDocument.nodes) ? anchorDocument.nodes : [])
-      .filter(isRecord)
-      .map((node) => [
-        String(node.nodeKey),
-        node as unknown as CommentAnchorDocumentNode,
-      ]),
+  const { updated_at: updatedAt, ...snapshot } = persisted
+
+  const projected = confirmedWorkingProjection(
+    snapshot,
+    access.scope.projection_reference_date,
+    projectionReferenceDate,
+    documentHash,
   )
+
+  const nodeMap = new Map(projected.nodes.map((node) => [node.nodeKey, node]))
 
   const relocations: SyncRelocation[] = []
 
@@ -163,22 +163,21 @@ export async function syncCommentDocument({
     relocations.push({ threadId: thread.id, ...result })
   }
 
-  const { data, error } = await admin.rpc(
-    'sync_resume_version_comment_document_v3',
-    {
-      p_scope_id: access.scope.id,
-      p_version_id: access.versionId,
-      p_owner_user_id: access.userId,
-      p_snapshot: snapshot,
-      p_anchor_document: anchorDocument,
-      p_document_hash: documentHash,
-      p_expected_document_revision: expectedDocumentRevision,
-      p_projection_reference_date: projectionReferenceDate,
-      p_relocations: relocations,
-      p_actor_key: access.actorKey,
-      p_request_id: requestId,
-    },
-  )
+  const { data, error } = await admin.rpc('sync_live_resume_share_document', {
+    p_resume_id: access.scope.resume_id,
+    p_config_updated_at: updatedAt,
+    p_scope_id: access.scope.id,
+    p_version_id: access.versionId,
+    p_owner_user_id: access.userId,
+    p_snapshot: snapshot,
+    p_anchor_document: projected,
+    p_document_hash: documentHash,
+    p_expected_document_revision: expectedDocumentRevision,
+    p_projection_reference_date: projectionReferenceDate,
+    p_relocations: relocations,
+    p_actor_key: access.actorKey,
+    p_request_id: requestId,
+  })
 
   if (error) throw error
 

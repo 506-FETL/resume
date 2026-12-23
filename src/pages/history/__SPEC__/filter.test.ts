@@ -21,6 +21,7 @@ const version = normalizeHistoryVersionListItem({
   source_type: 'manual',
   tags: ['作品集', 'UI'],
   created_at: '2026-03-01T11:00:00',
+  updated_at: '2026-03-01T11:00:00',
   company_id: null,
   submitted_at: null,
   projection_reference_date: '2026-03-01',

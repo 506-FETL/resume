@@ -3,14 +3,30 @@ import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/
 
 export type SubmissionMaterialKind = 'pending' | 'platform' | 'file'
 
-export interface SubmissionMaterialInput {
-  materialKind: SubmissionMaterialKind
-  resumeId?: string
-  versionId?: number
-  file?: File
-}
+type SavedMaterial =
+  | {
+      materialKind: 'file'
+      file: File
+      resumeId?: never
+      versionId?: never
+      sourceUpdatedAt?: never
+    }
+  | ({ materialKind: 'platform'; resumeId: string; file?: never } & (
+      | { versionId: number; sourceUpdatedAt?: never }
+      | { versionId?: never; sourceUpdatedAt: string }
+    ))
 
-export interface SubmissionInput extends SubmissionMaterialInput {
+export type SubmissionMaterialInput =
+  | SavedMaterial
+  | {
+      materialKind: 'pending'
+      file?: never
+      resumeId?: never
+      versionId?: never
+      sourceUpdatedAt?: never
+    }
+
+export type SubmissionInput = SubmissionMaterialInput & {
   expectedWorkflowRevision: number
   id: string
   jobId: string
@@ -32,13 +48,7 @@ export type SubmissionCorrection = {
   reason: string
   operationId: string
   expectedSupplementedAt: string | null
-} & (
-  | { materialKind: 'file'; file: File }
-  | ({ materialKind: 'platform'; resumeId: string; file?: never } & (
-      | { versionId: number; sourceUpdatedAt?: never }
-      | { versionId?: never; sourceUpdatedAt: string }
-    ))
-)
+} & SavedMaterial
 
 export interface JobSubmission {
   id: string

@@ -56,6 +56,7 @@ export type AfterValue =
   | Array<Record<string, unknown>>
 
 export interface Locate {
+  entryId?: string
   path: string
   sectionLabel: string
   fieldLabel: string

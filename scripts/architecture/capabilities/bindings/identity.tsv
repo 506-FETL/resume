@@ -10,4 +10,4 @@ src/modules/identity/adapters/supabase/auth.ts	static	browser	src/composition/id
 src/modules/identity/adapters/supabase/change-password.ts	static	browser	src/composition/identity/password.ts	changePassword
 src/modules/identity/adapters/supabase/events.ts	static	browser	src/composition/identity/events.ts	export watchAccessRecovery,export watchSessionUser
 src/modules/identity/adapters/supabase/profile.ts	static	browser	src/composition/identity/profile.ts	export getUserProfile
-src/modules/identity/adapters/supabase/profile.ts	static	browser	src/composition/identity/profile.ts	prepareAvatar,readProfileSession,readProfileValue,updateMetadata
+src/modules/identity/adapters/supabase/profile.ts	static	browser	src/composition/identity/profile.ts	prepareAvatar,readProfileSession,updateMetadata

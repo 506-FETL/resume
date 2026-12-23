@@ -11,7 +11,7 @@ import {
   createBlankResume,
   parseResumeText,
 } from '@/modules/import/domain/parse'
-import type { ImportDraft } from '@/modules/optimization/domain/preparation/types'
+import type { ImportDraft } from '@/modules/creation/contracts/drafts'
 import type { TemplateCatalogItem } from '@/modules/template/adapters/source/types'
 
 const empty: ImportDraft = {

@@ -13,7 +13,6 @@ import { migrateVisibility } from '../legacy-fields'
 import { DEFAULT_VISIBILITY } from '../visibility'
 import {
   applyResumeEntryIdPatches,
-  ensureResumeEntryIds,
   hasCompleteResumeEntryIds,
 } from '../entry-id'
 import { normalizeResumeFormData } from '../normalize'
@@ -60,10 +59,10 @@ it('兼容缺少显隐数据的旧简历，拒绝未支持的改写板块和失�
 })
 
 it('旧条目中存在损坏值时不误报已补齐，合法条目仍可获得身份', () => {
-  const data = normalizeResumeFormData({})
+  const data = normalizeResumeFormData({
+    workExperience: { items: [null, { position: '工程师' }] },
+  })
 
-  Reflect.set(data.work_experience, 'items', [null, { position: '工程师' }])
-  ensureResumeEntryIds(data)
   expect(hasCompleteResumeEntryIds(data)).toBe(false)
   expect(data.work_experience.items[1].entryId).toBeTruthy()
   expect(hasCompleteResumeEntryIds(undefined)).toBe(true)

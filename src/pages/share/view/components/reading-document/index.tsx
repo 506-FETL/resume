@@ -119,7 +119,6 @@ export function ReadingDocument({
             onAccessInvalidated={onAccessInvalidated}
             rootRef={documentRef}
             sourceLabel={`${state.displayName || '简历'}${state.sourceKind === 'current' ? ' · 随编辑更新' : state.releaseNo ? ` · 固定版本 · 第 ${state.releaseNo} 次发布` : ' · 固定版本'}`}
-            allowComments={state.allowComments}
             open={commentsOpen}
             onOpenChange={setCommentsOpen}
             layoutRevision={`${JSON.stringify(documentState.signature)}:${readingZoom}`}

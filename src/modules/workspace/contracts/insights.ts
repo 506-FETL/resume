@@ -13,7 +13,6 @@ export interface DashboardJobs {
   applied: number
   stages: Partial<Record<ApplicationStatus, number>>
   pending: number
-  firstPendingId: string | null
   focusedCount: number
   followUps: PriorityJob[]
   focused: (PriorityJob & { status: ApplicationStatus })[]

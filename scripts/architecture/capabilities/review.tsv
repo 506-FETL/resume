@@ -30,12 +30,13 @@ src/modules/review/contracts/session.ts	type	browser	src/flows/review/	type Comm
 src/modules/review/contracts/session.ts	type	browser	src/flows/review/	type CommentClient,type CommentUpdates
 src/modules/review/contracts/session.ts	type	browser	src/flows/review/	type CommentMutationReceipt
 src/modules/review/contracts/threads.ts	type	browser	src/flows/review/	type AccessibleCommentScopeSummary
-src/modules/review/contracts/threads.ts	type	browser	src/flows/review/	type CommentAuthor
 src/modules/review/contracts/threads.ts	type	browser	src/flows/review/	type CommentAuthor,type CommentThreadCounts,type ResumeCommentThread
+src/modules/review/contracts/threads.ts	type	browser	src/flows/review/	type CommentPermissions
+src/modules/review/contracts/threads.ts	type	browser	src/flows/review/	type CommentPermissions,type ResumeComment,type ResumeCommentThread
+src/modules/review/contracts/threads.ts	type	browser	src/flows/review/	type CommentPermissions,type ResumeCommentThread
 src/modules/review/contracts/threads.ts	type	browser	src/flows/review/	type ResumeComment
-src/modules/review/contracts/threads.ts	type	browser	src/flows/review/	type ResumeComment,type ResumeCommentThread
 src/modules/review/contracts/threads.ts	type	browser	src/flows/review/	type ResumeCommentThread
-src/modules/review/domain/access.ts	static	browser	src/flows/review/threads/comment-provider.tsx	getAccessIdentityKey
+src/modules/review/domain/access.ts	static	browser	src/flows/review/threads/comment-provider.tsx	getAccessIdentityKey,isReadOnlyAccess
 src/modules/review/domain/access.ts	static	browser	src/flows/review/threads/hooks/use-comment-actions/use-comment-access.ts	hasServerReadPrincipal
 src/modules/review/domain/access.ts	static	browser	src/flows/review/threads/hooks/use-comment-realtime/bootstrap.ts	isReadOnlyAccess
 src/modules/review/domain/access.ts	static	browser	src/flows/review/threads/hooks/use-comment-realtime/use-comment-realtime.ts	accessChangedVersion,isReadOnlyAccess
@@ -49,6 +50,10 @@ src/modules/review/domain/anchors/relocate.ts	static	browser	src/flows/review/th
 src/modules/review/domain/comment-edit.ts	static	browser	src/flows/review/threads/components/threads/comment-tree/comment-node/index.tsx	commentEditConflict
 src/modules/review/domain/comment-edit.ts	static	browser	src/flows/review/threads/hooks/use-comment-actions/use-comment-actions.ts	commentEditConflict
 src/modules/review/domain/limits.ts	static	browser	src/flows/review/threads/components/composer/comment-composer.tsx	COMMENT_BODY_MAX_GRAPHEMES
+src/modules/review/domain/permissions.ts	static	browser	src/flows/review/threads/components/panel/comment-surface.tsx	resolveCommentPermissions
+src/modules/review/domain/permissions.ts	static	browser	src/flows/review/threads/components/threads/comment-tree/comment-node/index.tsx	canManageComment
+src/modules/review/domain/permissions.ts	static	browser	src/flows/review/threads/components/threads/thread-detail.tsx	canResolveThread
+src/modules/review/domain/permissions.ts	static	browser	src/flows/review/threads/components/threads/thread-list.tsx	canResolveThread
 src/modules/review/domain/realtime-recovery.ts	static	browser	src/flows/review/threads/hooks/use-comment-realtime/use-comment-realtime.ts	decideCommentRealtimeRecovery
 src/modules/review/ui/anchors/const.ts	static	browser	src/flows/review/threads/components/selection/relink-status-alert.tsx	COMMENT_MOTION
 src/modules/review/ui/anchors/const.ts	static	browser	src/flows/review/threads/components/selection/selection-action.tsx	COMMENT_MOTION

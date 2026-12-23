@@ -2,7 +2,6 @@ export {
   checkOfflineResume,
   getAllOfflineResumes,
   getOfflineResumeById,
-  hasOfflineResumes,
   readOfflineResumeJobDescription,
   readOfflineResumeMetadata,
   readOfflineResumeRevision,

@@ -9,6 +9,7 @@ import {
   SupabaseAuthenticationError,
 } from '../shared/auth/supabase-auth.ts'
 import { UUID, BUCKET } from './constants.ts'
+import { cleanupDeletedSubmissionFiles } from './cleanup.ts'
 import { readSubmissionMaterial } from './read.ts'
 import { validateSubmissionFile } from '../shared/submission/submission-file.ts'
 
@@ -158,8 +159,9 @@ export async function handleSubmissionRequest(request: Request) {
       if (input.ownerId !== userId || form.has('file'))
         return respond({ error: '请核对当前账号。' }, 403)
 
-      try {
-        const pending = async () => {
+      const result = await cleanupDeletedSubmissionFiles(
+        userId,
+        async () => {
           const { data, error } = await admin.rpc(
             'pending_deleted_submission_files',
             {
@@ -167,32 +169,14 @@ export async function handleSubmissionRequest(request: Request) {
             },
           )
 
-          if (
-            error ||
-            !Array.isArray(data) ||
-            !data.every(
-              (path) =>
-                typeof path === 'string' && path.startsWith(userId + '/'),
-            )
-          )
-            throw new Error('未能确认待清理文件')
+          if (error) throw error
 
-          return data as string[]
-        }
+          return data
+        },
+        (paths) => admin.storage.from(BUCKET).remove(paths),
+      )
 
-        const paths = await pending()
-
-        if (!paths.length) return respond({ pending: false })
-
-        const { error } = await admin.storage.from(BUCKET).remove(paths)
-
-        return respond({
-          pending: Boolean(error) || (await pending()).length > 0,
-        })
-      } catch {
-        // 删除岗位已提交。清理失败保留队列，不把业务结果改成删除失败。
-        return respond({ pending: true })
-      }
+      return respond(result)
     }
 
     if (!UUID.test(id)) return respond({ error: '记录编号无效' }, 400)
@@ -280,6 +264,15 @@ export async function handleSubmissionRequest(request: Request) {
       return respond({ error: '简历版本无效' }, 400)
 
     const currentResume = kind === 'platform' && input.versionId == null
+
+    // 旧客户端的同号重放应先由数据库核实。未提供修订的新请求会被写入约束拒绝。
+    if (
+      action === 'record' &&
+      currentResume &&
+      input.sourceUpdatedAt !== undefined &&
+      !isRevisionTime(input.sourceUpdatedAt)
+    )
+      return respond({ error: '简历版本无效，请重新选择。' }, 400)
 
     if (
       action === 'correct-material' &&
@@ -411,6 +404,9 @@ export async function handleSubmissionRequest(request: Request) {
               sourceUpdatedAt: currentResume ? input.sourceUpdatedAt : null,
             }
           : {
+              ...(currentResume && input.sourceUpdatedAt !== undefined
+                ? { sourceUpdatedAt: input.sourceUpdatedAt }
+                : {}),
               expectedWorkflowRevision: input.expected_workflow_revision,
               submittedOn: input.submittedOn ?? null,
               channel: input.channel ?? null,

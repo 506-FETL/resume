@@ -13,7 +13,7 @@ import {
   buildEditableView,
   computeMatchRate,
 } from '../../domain/variant/editable-view'
-import { MAX_KEYWORDS, MIN_KEYWORDS } from '../../domain/variant/limits'
+import { normalizedKeywords, MIN_JD_CHARS } from '../../domain/variant/limits'
 import { parseVariantResponse } from '../../domain/variant/parse-response'
 import type {
   SourceResume,
@@ -26,7 +26,8 @@ async function extractKeywords(
   { report, assertCurrent }: GenerationScope,
   model: VariantGenerationPorts['model'],
 ) {
-  if (args.reuseKeywords?.length) return { keywords: args.reuseKeywords }
+  if (args.reuseKeywords?.length)
+    return { keywords: normalizedKeywords(args.reuseKeywords) }
 
   const raw = await model.parse(args.jdText, (update) =>
     report({ stage: 'parse', ...update }),
@@ -38,15 +39,8 @@ async function extractKeywords(
     raw,
   )
 
-  const keywords = Array.isArray(parsed.keywords)
-    ? parsed.keywords.filter((item): item is string => typeof item === 'string')
-    : []
-
-  if (keywords.length < MIN_KEYWORDS)
-    throw new Error('JD 关键词太少，请粘贴更完整的 JD')
-
   return {
-    keywords: Array.from(new Set(keywords)).slice(0, MAX_KEYWORDS),
+    keywords: normalizedKeywords(parsed.keywords),
     summary: typeof parsed.summary === 'string' ? parsed.summary : undefined,
   }
 }
@@ -108,6 +102,9 @@ export async function generateVariant(
   const { assertCurrent, report, ownerId } = scope
 
   assertCurrent()
+
+  if (jdText.trim().length < MIN_JD_CHARS)
+    throw new Error(`岗位描述至少需要 ${MIN_JD_CHARS} 字`)
 
   // 只查真实父链，展示用的截断树和无权限时的占位节点都不能证明可派生。
   await drafts.assertCanDerive(parentResumeId)

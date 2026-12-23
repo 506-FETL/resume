@@ -25,10 +25,9 @@ export function useIssueSave(issue: Issue, onSaved: () => void) {
     const current = state.isReportAccountCurrent()
 
     const edits = Object.fromEntries(
-      suggestions.map((suggestion, i) => [
-        issue.finding.id + ':' + i,
-        suggestion,
-      ]),
+      suggestions.flatMap((suggestion, i) =>
+        suggestion.fixed ? [] : [[issue.finding.id + ':' + i, suggestion]],
+      ),
     )
 
     setSaving(true)
@@ -44,7 +43,18 @@ export function useIssueSave(issue: Issue, onSaved: () => void) {
 
       if (saved) onSaved()
     } catch (e) {
-      if (current()) setError(getErrorMessage(e, '保存失败，请重试'))
+      if (!current()) return
+
+      setError(getErrorMessage(e, '保存失败，请重试'))
+
+      const latest = useAtsStore.getState()
+
+      // 自定义文字已写入后，原建议不再匹配正文。重新读取会显示待补记项或已提交的结果。
+      if (
+        latest.currentAtsConfig?.findings === report.findings &&
+        latest.appliedSuggestionDrafts(report)
+      )
+        await latest.reloadCurrentReport()
     } finally {
       setSaving(false)
     }

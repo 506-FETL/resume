@@ -14,7 +14,11 @@ type Visit = {
 
 let visit: Visit | undefined
 
-export function selectOptimizePage(active: boolean, jobId: string | null) {
+export function selectOptimizePage(
+  active: boolean,
+  jobId: string | null,
+  preload?: () => Promise<unknown>,
+) {
   if (active && visit?.jobId === jobId) return
 
   visit?.unsubscribe?.()
@@ -39,7 +43,7 @@ export function selectOptimizePage(active: boolean, jobId: string | null) {
           return
         }
 
-        import('@/pages/optimize/index').catch(() => {})
+        preload?.().catch(() => {})
 
         if (jobId === null && !hasAuthCallback)
           prepareOptimizeReport(owner, null)

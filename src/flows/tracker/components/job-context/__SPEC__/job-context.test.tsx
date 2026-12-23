@@ -36,10 +36,6 @@ vi.mock('@/routes/optimization/prepare', () => ({
   prepareOptimizeReport: api.optimize,
 }))
 
-vi.mock('@/routes/resume/library', () => ({
-  isResumeLibrary: (path: string) => path === '/resume',
-}))
-
 vi.mock('@/app/route-skeleton', () => ({
   RouteSkeleton: ({ label }: { label: string }) => <span>{label}</span>,
 }))

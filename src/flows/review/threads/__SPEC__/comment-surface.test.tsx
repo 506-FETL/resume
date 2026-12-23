@@ -383,3 +383,24 @@ test('划词同时命中两条线程时可关闭浮层，Esc 逐层清除选区�
   escape()
   expect(onOpenChange).toHaveBeenLastCalledWith(false)
 })
+
+test('评论权限降为只读，列表和详情同步收回写入口', async () => {
+  const { state } = setup(true)
+
+  await screen.findByRole('button', { name: '解决评论' })
+  act(() => state().setAccessState('read_only'))
+  expect(screen.queryByRole('button', { name: '解决评论' })).toBeNull()
+
+  act(() => state().setActiveThread('thread'))
+  await screen.findByRole('button', { name: '返回评论列表' })
+
+  for (const name of [
+    '解决',
+    '编辑',
+    '删除评论',
+    '删除评论线程',
+    '回复 测试用户',
+  ]) {
+    expect(screen.queryByRole('button', { name })).toBeNull()
+  }
+})

@@ -1,5 +1,5 @@
 import type { ConversationSearchStatus } from '../../types'
-import { DatabaseZap, SearchX } from 'lucide-react'
+import { SearchX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 
@@ -26,27 +26,14 @@ export default function ConversationSearchEmpty({
     )
   }
 
-  const unavailable = status === 'unavailable'
-
   return (
     <div className='flex flex-col items-center gap-3 px-6 py-10 text-center text-sm'>
       <div className='flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground'>
-        {unavailable ? <DatabaseZap /> : <SearchX />}
+        <SearchX />
       </div>
-      <div className='text-center'>
-        <p className='text-sm font-medium'>
-          {status === 'empty'
-            ? '没有匹配的历史记录'
-            : unavailable
-              ? '历史搜索尚未启用'
-              : '搜索历史失败'}
-        </p>
-        {unavailable && (
-          <p className='mt-1 text-xs leading-relaxed text-muted-foreground'>
-            仍可从最近对话中继续聊天。
-          </p>
-        )}
-      </div>
+      <p className='text-sm font-medium'>
+        {status === 'empty' ? '没有匹配的历史记录' : '搜索历史失败'}
+      </p>
       {status === 'error' && (
         <Button size='sm' variant='outline' onClick={onRetry}>
           重新搜索

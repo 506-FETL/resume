@@ -110,6 +110,7 @@ export interface ExperienceSearchMatch extends ExperienceSourceReference {
 export interface ExperienceOperation {
   operationId: string
   requestHash: string
+  inFlight: boolean
   status: 'pending' | 'ready' | 'failed'
   result: ExperienceSaveResult | null
 }

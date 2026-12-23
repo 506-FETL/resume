@@ -84,6 +84,8 @@ export function createRepeatedSection(
 
   const items = section.items.flatMap<AtsAssessmentItem>(
     (item, sourceIndex) => {
+      if (item.hidden) return []
+
       const active = config.fields.some((field) =>
         isMeaningfulAtsValue(item[field.key]),
       )
@@ -144,7 +146,7 @@ export function createSkillSection(
   }
 
   resume.skill_specialty.skills.forEach((skill, sourceIndex) => {
-    if (!isMeaningfulAtsValue(skill.label)) return
+    if (skill.hidden || !isMeaningfulAtsValue(skill.label)) return
 
     const itemLabel = `技能 ${sourceIndex + 1}`
 
@@ -182,7 +184,7 @@ export function createSkillSection(
 }
 
 export function createNamedListSection(config: {
-  collection: Array<{ entryId: string; name: string }>
+  collection: Array<{ entryId: string; name: string; hidden?: boolean }>
   collectionKey: 'certificates' | 'hobbies'
   description: string
   itemPrefix: string
@@ -208,7 +210,7 @@ export function createNamedListSection(config: {
   }
 
   config.collection.forEach((item, sourceIndex) => {
-    if (!isMeaningfulAtsValue(item.name)) return
+    if (item.hidden || !isMeaningfulAtsValue(item.name)) return
 
     const itemLabel = `${config.itemPrefix} ${sourceIndex + 1}`
 

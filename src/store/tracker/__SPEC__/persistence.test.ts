@@ -260,7 +260,7 @@ test('字段写入失败回滚，之后可以继续写，同值不会重复提�
 })
 
 test('仅接纳提交字段及服务端生成的职位描述版本，取消重点后同步选择', async () => {
-  add(job('a'))
+  add(job('a', { jd_text: null }))
 
   update.mockResolvedValueOnce(
     job('a', {
@@ -280,11 +280,11 @@ test('仅接纳提交字段及服务端生成的职位描述版本，取消重�
     source: 'import',
   })
 
-  await state().toggleJobFocus('a', true)
+  await state().toggleJobFocus('a', true, null)
   expect(state().jobs[0].focused_at).toBeTruthy()
   state().setFocusedOnly(true)
   state().toggleSelect('a')
-  await state().toggleJobFocus('a', false)
+  await state().toggleJobFocus('a', false, state().jobs[0].focused_at)
   expect(state().selectedIds.size).toBe(0)
   expect(state().jobs[0].focused_at).toBeNull()
 })
@@ -347,6 +347,9 @@ test('状态切换时提交完整流程，编辑和移除轮次后统一写回',
 
 test('删除失败保留数据，成功后清除对应选择和保存状态', async () => {
   add(job('a'))
+
+  const target = { ...state().jobs[0], scope: getTrackerAccountScope() }
+
   state().enterSelectMode()
   state().toggleSelect('a')
 
@@ -354,9 +357,14 @@ test('删除失败保留数据，成功后清除对应选择和保存状态', as
     Error('offline'),
   )
 
-  await expect(state().deleteJob('a')).rejects.toThrow('offline')
+  await expect(state().deleteJob(target)).rejects.toThrow('offline')
   expect(state().jobs).toHaveLength(1)
-  await state().deleteJob('a')
+
+  vi.mocked(workflowCommands.deleteCompany).mockResolvedValueOnce({
+    cleanupPending: false,
+  })
+
+  await state().deleteJob(target)
   expect(state().jobs).toEqual([])
   expect(state().selectedIds.size).toBe(0)
   expect(state().saveStates.a).toBeUndefined()

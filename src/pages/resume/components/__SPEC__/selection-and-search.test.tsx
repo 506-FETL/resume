@@ -42,7 +42,13 @@ vi.mock('@/store/resume-library', () => ({
   },
 }))
 
+vi.mock('@/store/resume/current', () => ({
+  default: { getState: () => ({ resumeId: null }) },
+}))
+
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
+
+const targets = ['a', 'b'].map((id) => ({ id, revision: '2026-12-01' }))
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -80,9 +86,9 @@ test('跨页删除只保留未成功的条目，确认后焦点回到结果列�
   const { result, results } = selected()
 
   expect(result.current.rows.map((row) => row.resume_id)).toEqual(['a', 'b'])
-  remove.mockResolvedValueOnce({ removed: ['a'], failed: ['b'] })
-  await act(() => result.current.confirm())
-  expect(remove).toHaveBeenCalledWith(['a', 'b'])
+  remove.mockResolvedValueOnce({ removed: ['a'], unknown: ['b'], busy: [] })
+  await act(() => result.current.confirm(targets))
+  expect(remove).toHaveBeenCalledWith(targets)
   expect(Array.from(result.current.selection!.keys())).toEqual(['b'])
   act(() => result.current.restoreFocus())
   expect(results).toHaveFocus()
@@ -95,7 +101,7 @@ test('删除结果未知时保留选择与确认框，切换账户后清理', as
   const { result } = selected()
 
   remove.mockRejectedValueOnce(Error('offline'))
-  await act(() => result.current.confirm())
+  await act(() => result.current.confirm(targets))
   expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('无法确认'))
   expect(result.current.selection?.size).toBe(2)
   expect(result.current.open).toBe(true)

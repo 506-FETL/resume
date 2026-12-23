@@ -7,6 +7,7 @@ import {
   adapter,
   params,
   invite,
+  connectGuest,
   doc,
   get,
   callbacks,
@@ -108,7 +109,10 @@ it('恢复主持时不覆盖远端内容，未确认撤销时允许重试，广�
     expect.objectContaining({ seed: false }),
   )
 
-  invoke.mockResolvedValueOnce(ok({ protocolVersion: 2, revoked: false }))
+  invoke.mockResolvedValueOnce(
+    ok({ sessionId: invite.sessionId, protocolVersion: 2, revoked: false }),
+  )
+
   await expect(get().stopSharing()).rejects.toThrow('未确认')
   expect(get().phase).toBe('connected')
   expect(doc.broadcastCollaborationEvent).not.toHaveBeenCalled()
@@ -126,9 +130,17 @@ it('阻止访客文档恢复为主持，也阻止本人的持久化文档用作�
   doc.canPersist.mockReturnValueOnce(false)
   await expect(get().resumeHosting(invite)).rejects.toThrow('不能恢复')
 
-  await expect(get().joinSession(invite)).rejects.toMatchObject({
+  const prepared = await get().prepareGuestSession(invite)
+
+  get().markGuestSessionHydrating(prepared)
+
+  await expect(
+    get().connectPreparedGuestSession(prepared),
+  ).rejects.toMatchObject({
     code: 'collaboration_document_not_hydrated',
   })
+
+  await get().abortPreparedGuestSession(prepared)
 
   expect(doc.enableCollaboration).not.toHaveBeenCalled()
 
@@ -163,8 +175,7 @@ it('鉴权前取消邀请不会锁住下次开启', async () => {
 })
 
 it('续期使用同一个成员租约，短暂离线保留连接，撤权后停止轮询', async () => {
-  doc.canPersist.mockReturnValue(false)
-  await get().joinSession(invite)
+  await connectGuest()
 
   const { memberLeaseId } = get().commentAccess!
 
@@ -206,8 +217,7 @@ it('续期使用同一个成员租约，短暂离线保留连接，撤权后停�
 it.each(['disconnect', 'control'])(
   '访客通过 %s 接收远端结束，迟到续期不能恢复权限',
   async (kind) => {
-    doc.canPersist.mockReturnValue(false)
-    await get().joinSession(invite)
+    await connectGuest()
 
     const renewal = get().refreshCommentAccess()
 
@@ -257,6 +267,46 @@ it.each([false, true])(
   },
 )
 
+it('待连接的原租约在撤销未确认后仍可重试，不显示为已连接', async () => {
+  const pending = await get().prepareGuestSession(invite)
+
+  invoke.mockResolvedValueOnce(
+    ok({ sessionId: invite.sessionId, protocolVersion: 2, revoked: false }),
+  )
+
+  await expect(get().stopSharing()).rejects.toThrow('未确认')
+
+  expect(get()).toMatchObject({
+    phase: 'error',
+    isSharing: false,
+    sessionId: invite.sessionId,
+  })
+
+  await get().stopSharing()
+
+  expect(leave().map((x) => x.memberLeaseId)).toEqual([
+    pending.memberLeaseId,
+    pending.memberLeaseId,
+  ])
+
+  expect(get().phase).toBe('idle')
+})
+
+it('加入和释放先后断网，退出时仍使用最初的成员租约', async () => {
+  invoke
+    .mockRejectedValueOnce(Error('加入断网'))
+    .mockRejectedValueOnce(Error('释放断网'))
+
+  await expect(get().prepareGuestSession(invite)).rejects.toThrow('加入断网')
+  expect(get().phase).toBe('error')
+  await get().stopSharing()
+
+  const membership = invoke.mock.calls[0][1].body.memberLeaseId
+
+  expect(leave().map((x) => x.memberLeaseId)).toEqual([membership, membership])
+  expect(get().phase).toBe('idle')
+})
+
 it('重新打开同一邀请时释放旧身份，过期快照不能接管新会话', async () => {
   const first = await get().prepareGuestSession(invite)
   const next = await get().prepareGuestSession(invite)
@@ -278,7 +328,7 @@ it('重新打开同一邀请时释放旧身份，过期快照不能接管新会�
 it('所有者误开邀请时不释放主持会话', async () => {
   invoke.mockResolvedValueOnce({ data: { error: { code: 'owner_must_host' } } })
 
-  await expect(get().joinSession(invite)).rejects.toMatchObject({
+  await expect(get().prepareGuestSession(invite)).rejects.toMatchObject({
     code: 'owner_must_host',
   })
 

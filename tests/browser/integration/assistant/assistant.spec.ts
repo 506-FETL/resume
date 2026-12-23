@@ -76,7 +76,10 @@ test('初始化曾经失败的同一目标不能静默接受字段修改', async
   await expect(
     page.evaluate(
       (id) =>
-        window.assistant.apply(id, 'self_evaluation', { content: '无目标' }),
+        window.assistant.apply(id, 'self_evaluation', {
+          expected: { content: '' },
+          next: { content: '无目标' },
+        }),
       missing,
     ),
   ).rejects.toThrow('简历尚未就绪')
@@ -158,7 +161,10 @@ test('保存中离开编辑器，旧会话不返回成功，也不会改写另�
 
     await editor().loadResumeData(a)
 
-    const saving = apply(a, 'self_evaluation', { content: 'A1' }).then(
+    const saving = apply(a, 'self_evaluation', {
+      expected: { ...editor().self_evaluation },
+      next: { ...editor().self_evaluation, content: 'A1' },
+    }).then(
       () => 'ok',
       () => 'error',
     )

@@ -17,7 +17,7 @@ const api = vi.hoisted(() => ({
   readJobWorkflow: vi.fn(),
   getCompanyDetailField: vi.fn(),
   getCompanyProgressById: vi.fn(),
-  reassignTrackerProcess: vi.fn(),
+
   reopenTrackerProcess: vi.fn(),
   listTrackerCompanies: vi.fn(),
   readCompanyPositionHints: vi.fn(),
@@ -64,6 +64,7 @@ const input: SubmissionInput = {
   channel: null,
   note: null,
   materialKind: 'pending',
+  expectedWorkflowRevision: 1,
 }
 
 beforeEach(() => {
@@ -190,7 +191,7 @@ test('岗位说明失败可重试，命中后复用', async () => {
 })
 
 test('重新分配公司和恢复流程分别接纳事务内的字段', async () => {
-  api.reassignTrackerProcess.mockResolvedValue(
+  api.updateCompany.mockResolvedValue(
     job('a', {
       tracker_company_id: 'new',
       company: '新公司',
@@ -198,7 +199,18 @@ test('重新分配公司和恢复流程分别接纳事务内的字段', async ()
     }),
   )
 
-  await state().reassignCompany('a', 'new')
+  await state().saveJobFields(
+    'a',
+    { tracker_company_id: 'new' },
+    { tracker_company_id: 'company' },
+  )
+
+  expect(api.updateCompany).toHaveBeenCalledWith(
+    'a',
+    { tracker_company_id: 'new' },
+    expect.any(Function),
+    expect.objectContaining({ tracker_company_id: 'company' }),
+  )
 
   expect(state().jobs[0]).toMatchObject({
     company: '新公司',
@@ -211,6 +223,8 @@ test('重新分配公司和恢复流程分别接纳事务内的字段', async ()
   await state().reopenProcess({
     jobId: 'a',
     eventId: 'event',
+    expectedRevision: 1,
+    expectedArchived: false,
     target: 'screen',
     date: '2026-10-02',
     reason: '沟通恢复',

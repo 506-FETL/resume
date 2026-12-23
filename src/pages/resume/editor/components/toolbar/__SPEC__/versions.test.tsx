@@ -92,8 +92,10 @@ const trigger = () => screen.getByRole('button', { name: '历史版本' })
 beforeEach(() => {
   vi.resetAllMocks()
   current.resumeId = 'r'
+  io.create.mockResolvedValue({ versionId: 4, replayed: false })
 
   Object.assign(form, {
+    currentResumeId: 'r',
     documentParentResumeId: null,
     isInitialized: true,
     pendingChanges: false,
@@ -212,4 +214,15 @@ test('派生简历可以从完整关系中切换到原简历并沿用模板类�
   await user.click(await screen.findByText('打开源简历'))
   expect(current.setCurrentResume).toHaveBeenCalledWith('parent', 'modern')
   expect(io.navigate).toHaveBeenCalledWith('/resume/editor')
+})
+
+test('快捷保存重试确认旧操作时提示已保存，不宣称已创建新版本', async () => {
+  io.create.mockResolvedValueOnce({ versionId: 4, replayed: true })
+  open()
+  fireEvent.click(save())
+  await waitFor(() => expect(close).toHaveBeenCalledWith(false))
+
+  expect(toast.success).toHaveBeenCalledExactlyOnceWith(
+    '此前已保存该版本，请核对历史记录',
+  )
 })

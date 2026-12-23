@@ -1,4 +1,4 @@
-import type { AdminClient, ResolvedAccess } from '../types.ts'
+import type { AdminClient } from '../types.ts'
 
 export async function loadThreads(
   admin: AdminClient,
@@ -80,33 +80,6 @@ export async function loadThreads(
   return { threads, profiles: profiles.data ?? [] }
 }
 
-// 旧 bootstrap/recovery 快速回滚仍需保留此读取器。
-// eslint-disable-next-line unused-imports/no-unused-vars
-async function loadReadState(admin: AdminClient, access: ResolvedAccess) {
-  if (!access.actorKind || !access.actorId) {
-    return 0
-  }
-
-  let query = admin
-    .from('resume_comment_read_states')
-    .select('last_read_event_seq')
-    .eq('scope_id', access.scope.id)
-    .eq('principal_kind', access.actorKind)
-
-  query =
-    access.actorKind === 'user'
-      ? query.eq('principal_user_id', access.actorId)
-      : query.eq('principal_anonymous_id', access.actorId)
-
-  const { data, error } = await query.maybeSingle()
-
-  if (error) {
-    throw error
-  }
-
-  return Number(data?.last_read_event_seq ?? 0)
-}
-
 export async function loadThreadCounts(admin: AdminClient, scopeId: string) {
   const { data, error } = await admin.rpc('get_resume_comment_thread_counts', {
     p_scope_id: scopeId,
@@ -115,31 +88,4 @@ export async function loadThreadCounts(admin: AdminClient, scopeId: string) {
   if (error) throw error
 
   return data as { unresolved: number; resolved: number; detached: number }
-}
-
-// 旧 bootstrap/recovery 快速回滚仍需保留此读取器。
-// eslint-disable-next-line unused-imports/no-unused-vars
-async function loadVersionReference(admin: AdminClient, versionId: number) {
-  const [versionResult, shareCountResult] = await Promise.all([
-    admin
-      .from('resume_config_versions')
-      .select(
-        'id,version_no,version_name,milestone_name,status,content_hash,document_revision,projection_reference_date',
-      )
-      .eq('id', versionId)
-      .single(),
-    admin
-      .from('resume_shares')
-      .select('id', { count: 'exact', head: true })
-      .eq('version_id', versionId)
-      .is('archived_at', null),
-  ])
-
-  if (versionResult.error) throw versionResult.error
-  if (shareCountResult.error) throw shareCountResult.error
-
-  return {
-    ...versionResult.data,
-    shared_link_count: shareCountResult.count ?? 0,
-  }
 }

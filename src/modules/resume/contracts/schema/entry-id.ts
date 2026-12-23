@@ -31,6 +31,51 @@ export function isEntryCollection(section: string, key: string) {
   )
 }
 
+// 仅条目内部的字段需要绑定身份。整组替换仍按完整原值比较。
+export function matchesEntryTarget(
+  source: object,
+  path: readonly string[],
+  expected: string | undefined,
+  fieldLabel?: string,
+) {
+  const [section, collection, index] = path
+
+  // 自定义信息没有条目 ID，只允许按原位置和唯一标签共同核实。
+  if (
+    section === 'basics' &&
+    collection === 'customFields' &&
+    index !== undefined
+  ) {
+    if (!fieldLabel?.trim() || !/^\d+$/.test(index) || !isRecord(source))
+      return false
+
+    const fields = isRecord(source.basics)
+      ? source.basics.customFields
+      : undefined
+
+    if (!Array.isArray(fields)) return false
+
+    const matches = (value: unknown) =>
+      isRecord(value) && value.label === fieldLabel
+
+    return (
+      expected === undefined &&
+      matches(fields[Number(index)]) &&
+      fields.filter(matches).length === 1
+    )
+  }
+
+  if (index === undefined || !isEntryCollection(section, collection))
+    return expected === undefined
+  if (!expected || !/^\d+$/.test(index) || !isRecord(source)) return false
+
+  const group = source[section]
+  const items = isRecord(group) ? group[collection] : undefined
+  const entry = Array.isArray(items) ? items[Number(index)] : undefined
+
+  return isRecord(entry) && entry.entryId === expected && !entry.hidden
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -155,14 +200,6 @@ export function ensureResumeSectionEntryIds<K extends keyof ResumeSchema>(
   }
 
   return value
-}
-
-export function ensureResumeEntryIds(resume: ResumeSchema): ResumeSchema {
-  for (const collection of RESUME_ENTRY_COLLECTIONS) {
-    ensureCollectionEntryIds(resume, collection)
-  }
-
-  return resume
 }
 
 export function hasCompleteResumeEntryIds(value: unknown): boolean {

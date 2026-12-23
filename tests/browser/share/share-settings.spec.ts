@@ -66,20 +66,23 @@ test('新建审阅分享只在提交时读取所选历史版本，重试保留�
     })
   })
 
-  await page.route(rest + '/rpc/create_resume_share_release', (route) => {
-    writes.push(route.request().postDataJSON())
+  await page.route(
+    rest + '/rpc/create_resume_share_release_tracked',
+    (route) => {
+      writes.push(route.request().postDataJSON())
 
-    if (writes.length === 1)
-      return route.fulfill({
-        status: 400,
-        json: { message: '创建失败，请重试' },
-      })
+      if (writes.length === 1)
+        return route.fulfill({
+          status: 400,
+          json: { message: '创建失败，请重试' },
+        })
 
-    created.token = route.request().postDataJSON().p_token
-    links.unshift(created)
+      created.token = route.request().postDataJSON().p_token
+      links.unshift(created)
 
-    return route.fulfill({ json: created.id })
-  })
+      return route.fulfill({ json: created.id })
+    },
+  )
 
   await page.route(rest + '/resume_shares?*', (route) =>
     route.fulfill({ json: created }),
@@ -109,6 +112,9 @@ test('新建审阅分享只在提交时读取所选历史版本，重试保留�
 
   expect(writes[0]).toMatchObject({
     p_resume_id: link.resume_id,
+    p_owner_id: link.user_id,
+    p_operation_id: expect.any(String),
+    p_from_freeze: false,
     p_source_kind: 'history',
     p_source_version_id: history.id,
     p_version_id: history.id,
@@ -149,10 +155,25 @@ test('编辑分享在小屏保留用途、版本、原密码和精确到期时�
   await page.route('https://p0.invalid/functions/v1/resume-share*', (route) => {
     const body = route.request().postDataJSON()
 
-    if (body.op === 'update_settings') updates.push(body)
+    if (body.op !== 'update_settings') return route.fallback()
 
-    return route.fulfill({ json: {} })
+    expect(body.expectedRevision).toBe(link.settings_revision)
+    updates.push(body)
+    link.settings_revision++
+
+    if ('showPhone' in body) link.show_phone = body.showPhone
+    if ('showEmail' in body) link.show_email = body.showEmail
+    if ('allowComments' in body) link.allow_comments = body.allowComments
+    if ('password' in body) link.has_password = body.password !== null
+
+    return route.fulfill({
+      json: { ok: true, settingsRevision: link.settings_revision },
+    })
   })
+
+  await page.route(rest + '/resume_shares?*', (route) =>
+    route.fulfill({ json: link }),
+  )
 
   await page.goto('/share')
 
@@ -177,12 +198,12 @@ test('编辑分享在小屏保留用途、版本、原密码和精确到期时�
   await save.click()
   await expect(edit).toBeFocused()
 
-  expect(updates[0]).toMatchObject({
+  expect(updates[0]).toEqual({
+    op: 'update_settings',
     shareId: link.id,
+    expectedRevision: 1,
     showPhone: false,
     showEmail: false,
-    allowComments: true,
-    expiresAt: link.expires_at,
   })
 
   expect(updates[0]).not.toHaveProperty('password')
@@ -203,11 +224,11 @@ test('编辑分享在小屏保留用途、版本、原密码和精确到期时�
   await save.click()
   await expect(edit).toBeFocused()
 
-  expect(updates[1]).toMatchObject({
+  expect(updates[1]).toEqual({
+    op: 'update_settings',
     shareId: link.id,
+    expectedRevision: 2,
     password: null,
-    showPhone: false,
-    showEmail: false,
     allowComments: false,
   })
 })

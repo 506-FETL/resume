@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import type { WorkspaceInsights } from '@/modules/workspace/contracts/insights'
 import { WorkspaceReadError } from '@/modules/workspace/contracts/read-error'
 import { workspaceQueries } from '@/composition/workspace/insights'
 import { createDashboardResource } from '../resource-store'
@@ -79,37 +80,38 @@ test('五项共用一次 RPC 和同一周的本地午夜，局部失败不伪造
   ])
 })
 
-test('仅函数缺失时回退，权限拒绝不能触发重发，手动重试只读当前项', async () => {
+test('权限拒绝后显示错误，手动重试只读当前项', async () => {
   const trend = [{ created_at: 'today', overall_score: 7 }]
-  const read = vi.fn(async () => trend)
-  const r = createDashboardResource([], read)
+  const r = createDashboardResource<WorkspaceInsights['trend']>([])
   const state = r.useResource.getState
 
-  rpc.mockResolvedValueOnce({ error: { code: '42501' } })
-  r.load('A', workspaceQueries('A').trend)
-  await vi.waitFor(() => expect(state().error).toBeTruthy())
-  expect(read).not.toHaveBeenCalled()
+  rpc
+    .mockResolvedValueOnce({ error: { code: '42501' } })
+    .mockResolvedValueOnce({ data: { trend } })
+
+  r.load(workspaceQueries('A').trend)
+  await vi.waitFor(() => expect(state().error).toBe('加载失败'))
+  expect(rpc).toHaveBeenCalledOnce()
+  state().retry()
   state().retry()
   await vi.waitFor(() => expect(state().data).toEqual(trend))
-  expect(read).toHaveBeenCalledTimes(1)
+  expect(rpc).toHaveBeenCalledTimes(2)
+  expect(rpc.mock.calls[1]).toEqual(rpc.mock.calls[0])
 
-  r.disconnect(true)
-  rpc.mockResolvedValueOnce({ error: { code: 'PGRST202' } })
-  r.load('A', workspaceQueries('A').trend)
-  await vi.waitFor(() => expect(state().data).toEqual(trend))
-  expect(read).toHaveBeenCalledTimes(2)
+  expect(rpc.mock.calls[1][1]).toMatchObject({
+    p_owner_id: 'A',
+    p_sections: ['trend'],
+  })
+
+  expect(state().error).toBeNull()
 })
 
 test('离页和 A → B → A 后的旧响应不能覆盖、补发或清除新请求', async () => {
-  const read = vi.fn(async () => 0)
-  const r = createDashboardResource(0, read)
+  const r = createDashboardResource<number>(0)
   let done!: (n: number) => void
   let fail!: (error: Error) => void
 
-  r.load(null)
-
   r.load(
-    'A',
     () =>
       new Promise((resolve) => {
         done = resolve
@@ -119,7 +121,6 @@ test('离页和 A → B → A 后的旧响应不能覆盖、补发或清除新�
   r.disconnect(true)
 
   r.load(
-    'B',
     () =>
       new Promise((_resolve, reject) => {
         fail = reject
@@ -127,12 +128,15 @@ test('离页和 A → B → A 后的旧响应不能覆盖、补发或清除新�
   )
 
   r.disconnect(true)
-  r.load('A', async () => 10)
+
+  const read = vi.fn(async () => 10)
+
+  r.load(read)
   done(8)
-  fail(new WorkspaceReadError('batch-unavailable', null))
+  fail(new WorkspaceReadError('denied', null))
   await Promise.resolve()
 
-  expect(read).not.toHaveBeenCalled()
+  expect(read).toHaveBeenCalledOnce()
 
   expect(r.useResource.getState()).toMatchObject({
     data: 10,
@@ -166,16 +170,16 @@ test('同轮只读取实际消费的统计项，下一轮独立选择', async ()
 })
 
 test('统计撤权时立即撤下历史数据，断网则保留', async () => {
-  const resource = createDashboardResource(0, async () => 7)
+  const resource = createDashboardResource<number>(0)
   const state = resource.useResource.getState
 
-  resource.load('A')
+  resource.load(async () => 7)
   await vi.waitFor(() => expect(state().data).toBe(7))
-  resource.load('A', async () => Promise.reject({ status: 503 }))
+  resource.load(async () => Promise.reject({ status: 503 }))
   await vi.waitFor(() => expect(state().error).toBeTruthy())
   expect(state().data).toBe(7)
 
-  resource.load('A', async () => {
+  resource.load(async () => {
     throw new WorkspaceReadError('denied', null)
   })
 

@@ -349,7 +349,6 @@ export function useEditorWorkspace(loading: boolean) {
     currentResumeId,
     getShareSnapshot,
     editorMode,
-    collaborationCommentAccess,
     collaboratorMode,
     collaboratorCommentContext,
     refreshCollaboratorCommentAccess,

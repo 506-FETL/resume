@@ -193,6 +193,7 @@ export async function deleteOfflineResumes(removal: OfflineRemoval) {
         JSON.stringify(row) !== removal.snapshot,
     })),
     rows.flatMap(({ related }) => related),
+    removal.source,
   )
 
   const deleted = receipts.filter((item) => item.status === 'removed')
