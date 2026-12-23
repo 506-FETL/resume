@@ -1,6 +1,6 @@
 /* global window, parent, document */
 import assert from 'node:assert/strict'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { chromium, expect } from '@playwright/test'
 import { loadEnv, preview } from 'vite'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
@@ -117,6 +117,33 @@ try {
     await button('编辑简历').click()
     await expect(input).toHaveValue(marker)
     await button('导出简历').click()
+    await page.getByRole('tab', { name: 'Word' }).click()
+
+    const download = page.waitForEvent('download')
+
+    await button('导出 Word').click()
+
+    const word = await download
+
+    assert.equal(word.suggestedFilename(), marker + '-简历.doc')
+    mkdirSync('tests/.cache/self-host', { recursive: true })
+
+    const file = 'tests/.cache/self-host/' + definition.templateId + '.doc'
+
+    await word.saveAs(file)
+
+    const html = readFileSync(file, 'utf8')
+
+    const body = await page.evaluate(
+      (source) =>
+        new window.DOMParser().parseFromString(source, 'text/html').body
+          .textContent,
+      html,
+    )
+
+    assert.ok(body.includes(marker), 'Word 缺少重开后的姓名')
+
+    await button('导出简历').click()
     await button('导出 PDF').click()
     await page.waitForFunction(() => Boolean(window.printSource))
 
@@ -162,7 +189,6 @@ try {
 
       assert.ok(text.includes(marker), 'PDF 缺少重开后的姓名')
       await task.destroy()
-      mkdirSync('tests/.cache/self-host', { recursive: true })
 
       writeFileSync(
         'tests/.cache/self-host/' +
@@ -177,7 +203,7 @@ try {
     await context.close()
 
     process.stdout.write(
-      metadata.name + ' 已通过创建、保存、刷新、导出及 PDF 正文核对。\n',
+      metadata.name + ' 已通过创建、保存、刷新、Word 与 PDF 导出及正文核对。\n',
     )
   }
 
