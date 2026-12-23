@@ -5,16 +5,21 @@ import {
   createClearTask,
   createDiscardTask,
   createStartGenerate,
+  createTaskState,
 } from './generate'
 
 export const createVariantStore = (ports: VariantPorts) =>
-  create<JdVariantStore>()((set, get) => ({
-    tasks: {},
-    startGenerate: createStartGenerate(set, get, ports),
-    abortTask: createAbortTask(set, get),
-    discardTask: createDiscardTask(set, get),
-    clearTask: createClearTask(set, get),
-  }))
+  create<JdVariantStore>()((set, get) => {
+    const state = createTaskState(set, get, ports)
+
+    return {
+      tasks: {},
+      startGenerate: createStartGenerate(state),
+      abortTask: createAbortTask(state),
+      discardTask: createDiscardTask(state),
+      clearTask: createClearTask(state),
+    }
+  })
 
 export type { JdVariantStore, VariantTask } from './types'
 

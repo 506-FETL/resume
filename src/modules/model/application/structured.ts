@@ -1,22 +1,14 @@
-import type { ChatCompletionCreateParamsBase } from 'openai/resources/chat/completions'
 import throttle from 'lodash/throttle'
-import type { CallModel } from '../contracts/stream'
+import type {
+  CallModel,
+  StreamUpdate,
+  StreamStructuredJson,
+} from '../contracts/stream'
 
-export interface StreamUpdate {
-  content?: string
-  reasoning?: string
-}
-
-export function createStructuredStream(callLLM: CallModel) {
-  return async function streamStructuredJson(
-    req: ChatCompletionCreateParamsBase,
-    onUpdate?: (data: StreamUpdate) => void,
-    options?: {
-      throttleMs?: number
-      abortController?: AbortController
-      requireComplete?: boolean
-    },
-  ) {
+export function createStructuredStream(
+  callLLM: CallModel,
+): StreamStructuredJson {
+  return async function streamStructuredJson(req, onUpdate, options) {
     const {
       throttleMs = 100,
       abortController,
@@ -37,26 +29,9 @@ export function createStructuredStream(callLLM: CallModel) {
 
     try {
       for await (const chunk of stream) {
-        const choice = chunk.choices[0]
+        const { content, reasoning } = chunk
 
-        const delta = choice?.delta as
-          | { content?: string; reasoning_content?: string }
-          | undefined
-
-        // finish_reason 权威区分：'length'=被截断（超出 token 预算）、'stop'=正常结束、null=流被中断
-        const chunkFinish = (
-          choice as { finish_reason?: string | null } | undefined
-        )?.finish_reason
-
-        if (chunkFinish) finishReason = chunkFinish
-
-        const content = typeof delta?.content === 'string' ? delta.content : ''
-
-        const reasoning =
-          typeof delta?.reasoning_content === 'string'
-            ? delta.reasoning_content
-            : ''
-
+        if (chunk.finishReason) finishReason = chunk.finishReason
         if (!content && !reasoning) {
           continue
         }

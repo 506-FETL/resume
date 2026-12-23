@@ -4,14 +4,14 @@ import type {
   ExampleRef,
   TemplateCatalogItem,
   TemplateCardSummary,
-} from '@/modules/template/adapters/source/types'
+} from '@/modules/template/contracts/source'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { LayoutGroup, motion, useAnimationControls } from 'motion/react'
 import AnimatedContent from '@/components/motion/animated-content'
 import { PaperSkeleton } from '@/components/loading-skeleton'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
-import { exampleKey } from '@/modules/template/adapters/source/types'
+import { exampleKey } from '@/modules/template/contracts/catalog-keys'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   publishedPreview,

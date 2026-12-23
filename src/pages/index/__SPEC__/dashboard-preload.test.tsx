@@ -6,7 +6,7 @@ import useUserStore from '@/store/user'
 import { ActivityChart, FunnelCard } from '../components/insight-cards/deferred'
 import { loadDashboardInsights } from '../hooks/dashboard-insights/resources'
 
-vi.mock('@/modules/library/adapters/indexeddb/dashboard', () => ({
+vi.mock('@/modules/resume/adapters/indexeddb/dashboard', () => ({
   getDashboardOfflineResumes: async () => ({ items: [], total: 0 }),
 }))
 

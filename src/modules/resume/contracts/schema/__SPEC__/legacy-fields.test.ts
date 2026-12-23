@@ -9,7 +9,7 @@ import {
 import { getVariantFieldMapping } from '../variant/fields'
 import { inspectResumePhoto } from '../form/identity/photo'
 import { normalizeResumeType } from '../resume-type'
-import { migrateVisibility } from '../form'
+import { migrateVisibility } from '../legacy-fields'
 import { DEFAULT_VISIBILITY } from '../visibility'
 import {
   applyResumeEntryIdPatches,

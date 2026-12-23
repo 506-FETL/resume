@@ -3,25 +3,10 @@ import type {
   CollaborationDocumentBootstrap,
   CollaborationGuestAuthorization,
   CollaborationProtocolVersion,
-  CreateSessionCallbacks,
-  SessionActivationOptions,
-} from './types'
-import type { DocumentManager } from '@/modules/resume/adapters/automerge'
+} from '../../contracts/session'
+import { CollaborationOperationError } from '../../contracts/errors'
 import supabase from '@/lib/transport/supabase/client'
 import { getDatabaseFunctionRegion } from '@/lib/supabase/edge-functions'
-import {
-  buildCollaborationRoomName,
-  buildCollaborationShareUrl,
-  getParticipantColor,
-} from '../shared'
-
-interface EnableSessionOptions extends SessionActivationOptions {
-  createCallbacks: CreateSessionCallbacks
-  getDocumentManager: () => DocumentManager | null
-  isCurrentSession: () => boolean
-}
-
-export const COLLABORATION_CONNECTION_TIMEOUT_MS = 12_000
 
 export const COLLABORATION_EDGE_OPERATION_TIMEOUT_MS = 12_000
 
@@ -32,136 +17,11 @@ export const COLLABORATION_SUPPORTED_PROTOCOL_VERSIONS = [1, 2] as const
 export const COLLABORATION_NEW_SESSION_PROTOCOL_VERSION: CollaborationProtocolVersion =
   import.meta.env.VITE_COLLABORATION_PROTOCOL_V2_ENABLED === 'true' ? 2 : 1
 
-export async function connectDocumentSession(options: EnableSessionOptions) {
-  const {
-    sessionId,
-    resumeId,
-    userId,
-    userName,
-    role,
-    getState,
-    setState,
-    createCallbacks,
-    getDocumentManager,
-    isCurrentSession,
-  } = options
-
-  const docManager = getDocumentManager()
-
-  if (!docManager) {
-    throw new Error('文档尚未初始化，无法开启协作')
-  }
-
-  const color = getParticipantColor(userId)
-  const identity = { userId, userName, color }
-
-  const adapterPeerIdRef = { current: null as string | null }
-
-  const callbacks = createCallbacks({
-    role,
-    identity,
-    getState,
-    setState,
-    adapterPeerIdRef,
-    isCurrentSession,
-  })
-
-  const state = getState()
-
-  const protocolVersion =
-    role === 'host'
-      ? state.commentProtocolVersion
-      : state.commentAccess?.protocolVersion
-
-  if (!protocolVersion) {
-    throw new Error('协作租约尚未就绪')
-  }
-
-  callbacks.authorization = {
-    protocolVersion,
-    leaseId:
-      role === 'host'
-        ? state.commentHostLeaseId
-        : (state.commentAccess?.memberLeaseId ?? null),
-  }
-
-  const { adapter, activationId } = await docManager.enableCollaboration(
-    sessionId,
-    callbacks,
-  )
-
-  adapterPeerIdRef.current = adapter.peerId || null
-
-  let timeout: ReturnType<typeof setTimeout> | null = null
-
-  try {
-    await Promise.race([
-      adapter.whenReady(),
-      new Promise<never>((_, reject) => {
-        timeout = setTimeout(
-          () => reject(new Error('协作实时频道连接超时')),
-          COLLABORATION_CONNECTION_TIMEOUT_MS,
-        )
-      }),
-    ])
-
-    if (!adapter.isReady()) {
-      throw new Error('协作实时频道在就绪前已断开')
-    }
-
-    adapterPeerIdRef.current = adapter.peerId || null
-
-    return {
-      activationId,
-      sessionId,
-      resumeId,
-      role,
-      self: {
-        peerId: adapterPeerIdRef.current,
-        ...identity,
-      },
-      peers: adapter.getPeers(),
-      shareUrl: buildCollaborationShareUrl(
-        resumeId,
-        sessionId,
-        docManager.getDocumentUrl() || undefined,
-      ),
-      roomName: buildCollaborationRoomName(resumeId, sessionId),
-    }
-  } catch (error) {
-    docManager.disableCollaboration(activationId)
-
-    throw error
-  } finally {
-    if (timeout) {
-      clearTimeout(timeout)
-    }
-  }
-}
-
 type CollaborationCommentOperation =
   | 'register_collaboration_session'
   | 'join_collaboration_session'
   | 'renew_collaboration_session'
   | 'leave_collaboration_session'
-
-// 携带后端业务错误码的协作操作错误。supabase.functions.invoke 在非 2xx 时
-// 返回的 FunctionsHttpError.message 恒为英文 "Edge Function returned a non-2xx status code"，
-// 需从响应体解析出 { code, message } 才能让上层按 code 分支处理并展示中文文案。
-export class CollaborationOperationError extends Error {
-  code?: string
-  status?: number
-
-  constructor(
-    message: string,
-    options: { code?: string; status?: number } = {},
-  ) {
-    super(message)
-    this.name = 'CollaborationOperationError'
-    this.code = options.code
-    this.status = options.status
-  }
-}
 
 // 尝试从 FunctionsHttpError 的响应体读取后端返回的 { ok, error: { code, message } }
 async function extractOperationError(

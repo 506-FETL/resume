@@ -1,12 +1,15 @@
-import type { CSSProperties } from 'react'
+import type { Properties } from 'csstype'
 import type { TemplateStyleEnvironment } from './style-values'
-import type { TemplateDefinition, TemplateStyle } from '../types'
-import type { ResumeAppearanceConfig } from '@/modules/resume/contracts/snapshot'
+import type {
+  TemplateDefinition,
+  TemplateStyle,
+} from '@/modules/template/contracts/definition'
+import type { ResumeAppearanceConfig } from '@/modules/resume/contracts/schema/config/appearance'
 import {
   getFontFamilyCSS,
   getResumeFontWeights,
-  themeColorMap,
-} from '@/modules/resume/contracts/snapshot'
+} from '@/modules/resume/contracts/schema/config/font'
+import { themeColorMap } from '@/modules/resume/contracts/schema/config/theme'
 import { resolveStyleProperty } from './style-properties'
 
 export type { TemplateStyleEnvironment } from './style-values'
@@ -55,8 +58,8 @@ export function createTemplateStyleEnvironment(
 export function resolveTemplateStyle(
   style: TemplateStyle | undefined,
   environment: TemplateStyleEnvironment,
-): CSSProperties {
-  const resolved: CSSProperties = {}
+): Properties<string | number> {
+  const resolved: Properties<string | number> = {}
 
   for (const property of Object.keys(style ?? {}) as (keyof TemplateStyle)[]) {
     const value = style![property]
@@ -80,7 +83,7 @@ export function resolveTemplateStyle(
 
 export function resolveLayoutStyle(
   layout: 'stack' | 'row' | 'wrap' | 'grid',
-): CSSProperties {
+): Properties<string | number> {
   return layout === 'grid'
     ? { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' }
     : {

@@ -1,8 +1,6 @@
 import type { CommentAnchorDocumentNode } from '@/modules/review/contracts/anchors'
-import type {
-  ResumeSchema,
-  SkillItem,
-} from '@/modules/resume/contracts/snapshot'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
+import type { SkillItem } from '@/modules/resume/contracts/schema/form/qualifications/skillSpecialty'
 import type { ResumePhoto } from '@/modules/resume/contracts/schema/form/identity/photo'
 
 export type CommentNodes = ReadonlyMap<string, CommentAnchorDocumentNode>

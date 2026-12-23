@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, test, vi } from 'vitest'
-import * as offline from '@/modules/library/adapters/indexeddb/library-index'
+import * as offline from '@/modules/resume/adapters/indexeddb/library-index'
 import {
   clearCache,
   createLibraryRuntime,

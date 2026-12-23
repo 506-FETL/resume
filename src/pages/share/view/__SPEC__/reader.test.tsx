@@ -22,7 +22,7 @@ const { fetchShare, realtime, print, measured } = vi.hoisted(() => ({
   measured: vi.fn(),
 }))
 
-vi.mock('@/modules/share/adapters/share-view', () => ({
+vi.mock('@/composition/share/view', () => ({
   fetchSharedResume: fetchShare,
 }))
 
@@ -32,9 +32,13 @@ vi.mock('@/flows/review/threads/hooks/use-comment-realtime', () => ({
   useCommentRealtime: realtime,
 }))
 
-vi.mock('@/modules/review/adapters/api/client/transport/auth-token', () => ({
-  getCommentAuthToken: async () => null,
-  cachedAuthUserId: null,
+vi.mock('@/lib/transport/supabase/client', () => ({
+  default: {
+    auth: {
+      onAuthStateChange: vi.fn(),
+      getSession: async () => ({ data: { session: null } }),
+    },
+  },
 }))
 
 vi.mock('@/flows/identity/hooks/use-current-user', () => ({

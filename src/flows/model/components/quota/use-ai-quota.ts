@@ -1,5 +1,20 @@
 import { useEffect } from 'react'
-import useAiQuotaStore from '@/store/ai-quota'
+import useAiQuotaStore, { setQuotaOwner } from '@/store/ai-quota'
+import { watchQuotaOwner } from '@/composition/model/quota'
+
+let observing = false
+
+// 只在第一次展示时订阅，组件卸载后仍需使其他入口读取的缓存随账户切换失效。
+function observeOwner() {
+  if (observing) return
+
+  const {
+    data: { subscription },
+  } = watchQuotaOwner(setQuotaOwner)
+
+  observing = true
+  import.meta.hot?.dispose(() => subscription.unsubscribe())
+}
 
 /**
  * 读取当前用户的 AI 每日额度。
@@ -18,6 +33,8 @@ export function useAiQuota() {
   const hasFetched = useAiQuotaStore((s) => s.hasFetched)
   const currentUserId = useAiQuotaStore((s) => s.currentUserId)
   const fetchQuota = useAiQuotaStore((s) => s.fetchQuota)
+
+  useEffect(observeOwner, [])
 
   useEffect(() => {
     if (currentUserId && !hasFetched) fetchQuota()

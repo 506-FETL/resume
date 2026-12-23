@@ -1,9 +1,9 @@
 import {
   createResumeHistoryVersion,
   deleteResumeHistoryVersion,
+  restoreResumeHistoryVersion,
   updateResumeHistoryVersion,
-} from '@/modules/resume/adapters/history/queries'
-import { restoreResumeHistoryVersion } from '@/modules/resume/adapters/history/restore'
+} from '@/composition/resume/history/commands'
 import type { ResumeHistoryVersionRecord } from '@/modules/resume/contracts/history'
 import { toast } from 'sonner'
 import {

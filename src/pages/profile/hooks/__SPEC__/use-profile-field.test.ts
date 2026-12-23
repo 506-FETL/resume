@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
-import { updateProfile } from '@/modules/identity/adapters/supabase'
+import { updateProfile } from '@/modules/identity/adapters/supabase/profile'
 import { toast } from 'sonner'
 import { useProfileField } from '../use-profile-field'
 
-vi.mock('@/modules/identity/adapters/supabase', () => ({
+vi.mock('@/modules/identity/adapters/supabase/profile', () => ({
   updateProfile: vi.fn(),
 }))
 

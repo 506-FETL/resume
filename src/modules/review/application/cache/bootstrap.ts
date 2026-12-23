@@ -15,7 +15,7 @@ import type {
 } from './types'
 
 export function createBootstrapCache(
-  open: CachePorts['open'],
+  { open, now }: Pick<CachePorts, 'open' | 'now'>,
   operations: ReturnType<typeof createCacheOperations>,
   cursors: ReturnType<typeof createLocalCursors>,
 ) {
@@ -115,7 +115,7 @@ export function createBootstrapCache(
           key: serializedKey,
           versionId: key.versionId,
           principalKey: key.principalKey,
-          cachedAt: Date.now(),
+          cachedAt: now(),
           value: nextValue,
         }
       })

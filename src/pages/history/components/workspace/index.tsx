@@ -63,7 +63,7 @@ export default function HistoryWorkspace({
 
     let active = true
 
-    import('@/store/resume/slices/document/template')
+    import('@/flows/resume/preload-template')
       .then(({ preloadTemplate }) => {
         if (active && binding) preloadTemplate(binding)
       })

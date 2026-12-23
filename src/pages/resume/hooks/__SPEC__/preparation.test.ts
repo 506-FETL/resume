@@ -33,12 +33,11 @@ vi.mock('@/flows/tracker/job-context', () => ({
 }))
 
 vi.mock('@/modules/resume/adapters/indexeddb/queries', () => ({
-  getOfflineResumeProjection: api.local,
-  isOfflineResumeId: (id: string) => id.startsWith('local-'),
+  readOfflineResumeJobDescription: api.local,
 }))
 
 vi.mock('@/modules/resume/adapters/supabase/get-by-id', () => ({
-  getResumeById: api.cloud,
+  readCloudResumeJobDescription: api.cloud,
 }))
 
 const context = {
@@ -117,13 +116,13 @@ test('本地只读岗位描述，切换云端时不带出旧正文，失败可�
   )
 
   await waitFor(() => expect(result.current.text).toBe('本地描述'))
-  expect(api.local).toHaveBeenCalledWith('local-a', ['linked_jd_text'])
+  expect(api.local).toHaveBeenCalledWith('local-a')
   rerender('r')
   expect(result.current.text).toBe('')
   await waitFor(() => expect(result.current.error).toContain('未找到'))
   act(() => result.current.retry())
   await waitFor(() => expect(result.current.text).toBe('云端描述'))
-  expect(api.cloud).toHaveBeenCalledWith('r', 'linked_jd_text')
+  expect(api.cloud).toHaveBeenCalledWith('r')
   rerender(null)
 
   expect(result.current).toMatchObject({

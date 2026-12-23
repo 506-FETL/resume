@@ -11,7 +11,8 @@
 | 一个领域内的查询或命令                             | `modules/<领域>/application/`             | 在使用处声明需要的函数接口。依赖规则和契约，不直接创建数据库连接、订阅 React 或读取全局 store                                              |
 | HTTP、Supabase、IndexedDB、Automerge 或文件读写    | `modules/<领域>/adapters/`                | 处理协议转换、外部结果校验和错误映射。不能引用页面、流程、全局 store 或其他领域的私有实现                                                  |
 | 同一领域复用的展示                                 | `modules/<领域>/ui/`                      | 接受数据与动作。禁止从组件直接写表或读取另一个领域的 store                                                                                 |
-| 一项用户任务要协调多个领域、绑定当前账户或安装监听 | `flows/<领域>/<任务>/`                    | 在这里传入具体依赖、转换跨域输入、安排加载和清理。禁止反向由业务模块或 store 引用流程                                                      |
+| 将业务用例与读写实现绑定                           | `composition/<领域>/<能力>`               | 只在所属域绑定适配器，通过具名入口组合其他领域的能力。业务模块不能引用装配层。                                                             |
+| 一项用户任务要协调多个领域、绑定当前账户或安装监听 | `flows/<领域>/<任务>/`                    | 在这里调用装配好的操作、转换跨域输入、安排加载和清理。禁止反向由业务模块或 store 引用流程                                                  |
 | 跨页面的状态、选择器和请求代次                     | `store/<业务>/`                           | 由 Zustand 管理状态和切片。通过注入的用例处理读写。不要跨域直接读取另一个 store 的私有切片                                                 |
 | 路由准备、访问策略、应用外壳                       | `routes/`、`app/`                         | 路由按需加载页面、准备数据和取消过期访问。外壳、骨架、运行时绑定属于应用。业务规则留在模块里                                               |
 | 一个页面内的交互                                   | `pages/<页面>/`                           | 按 [history 页面结构](../src/pages/history/)组织。页面共享状态放页面 store，子树状态用 Context，临时输入留在组件。其他页面不能导入私有实现 |
@@ -23,16 +24,16 @@
 
 ## 按业务定位
 
-| 要修改的行为         | 规则和数据                                                                                                                                                   | 流程与入口                                                                                                                                                                                     |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 工作台首开与简历库   | `modules/workspace/contracts/dashboard-query.ts` 约定字段和排序。`modules/library/` 管分页、搜索、离线索引和候选缓存                                         | `app/runtime/supabase.ts` 按需接入 `flows/workspace/start/`。`store/resume-library/` 按列表、条目、选择和操作组织。`pages/index/`、`pages/resume/` 各自展示                                    |
-| 创建、导入和离线迁移 | `modules/creation/` 负责创建输入和用例。`modules/import/` 分离提取、解析和映射。`modules/resume/adapters/indexeddb/` 处理本地记录                            | `flows/resume/creation/`、`flows/resume/first-open/`、`flows/resume/offline-transfer/` 分别组织向导、首次打开和迁移                                                                            |
-| 简历编辑、保存与协作 | `modules/resume/` 维护字段、快照、保存队列、回执与历史。Automerge 操作在 `adapters/automerge/document/operations/`。`modules/collaboration/` 负责协作接入    | `routes/resume/editor/` 准备编辑器，`store/resume/` 持有当前文档，`flows/editor/` 与 `flows/collaboration/` 连接编辑和协作                                                                     |
-| 模板、预览和打印     | `modules/template/` 维护模板绑定、定义、正文投影、分页和渲染。`store/resume-template/` 管目录与资源                                                          | `flows/template/preview/` 管缓存和预览准备。工作台与简历库的缩略图用系统字体，放大、编辑和打印按需准备正式字体，缓存分开                                                                       |
-| 求职跟进与岗位定制   | `modules/tracker/domain/process/` 管阶段转换。`modules/tracker/application/` 管岗位查询、绑定和跟进读写。`modules/optimization/domain/` 管检查与副本变更规则 | `routes/tracker/` 解析链接，`flows/tracker/job-context.ts` 装配岗位用例，`store/tracker/` 管账户范围和选择。`flows/optimization/` 组织生成与准备                                               |
-| 分享与审阅           | `modules/share/` 管用途、来源、状态、发布与回读。`modules/review/contracts/` 维护锚点和线程协议，`ui/anchors/` 处理 DOM，`application/cache/` 维护游标与失效 | `flows/share/publication/` 装配保存快照、模板、脱敏和评论校准。`flows/review/sync/` 订阅工作稿，`flows/review/threads/` 管线程交互。管理页和匿名阅读分别走 `routes/share/manage.ts`、`view.ts` |
-| 材料、助手与模型     | `modules/experience/` 管材料与原件，`modules/assistant/application/agent/` 管运行循环和工具协议，`modules/model/` 管模型请求能力                             | `flows/experience/` 组织上传和预览，`flows/model/` 绑定调用，`flows/assistant/tools/register.ts` 在启动助手时注册工具，普通读取不经过注册入口                                                  |
-| 登录与账户           | `modules/identity/` 管账户能力，`store/user.ts` 保存身份与账户代次                                                                                           | `routes/account/` 维护登录入口对应的页面信息，`flows/identity/` 和 `app/layout/workspace/account/` 分别维护认证交互和工作台账户入口                                                            |
+| 要修改的行为         | 规则和数据                                                                                                                                                      | 流程与入口                                                                                                                                                                                     |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 工作台首开与简历库   | `modules/workspace/contracts/dashboard-query.ts` 约定字段和排序。`modules/library/` 管列表用例和缓存。分页、搜索与离线索引由 `composition/resume/catalog/` 提供 | `app/runtime/supabase.ts` 按需接入 `flows/workspace/start/`。`store/resume-library/` 按列表、条目、选择和操作组织。`pages/index/`、`pages/resume/` 各自展示                                    |
+| 创建、导入和离线迁移 | `modules/creation/` 负责创建输入和用例。`modules/import/` 分离提取、解析和映射。`modules/resume/adapters/indexeddb/` 处理本地记录                               | `flows/resume/creation/`、`flows/resume/first-open/`、`flows/resume/offline-transfer/` 分别组织向导、首次打开和迁移                                                                            |
+| 简历编辑、保存与协作 | `modules/resume/` 维护字段、快照、保存队列、回执与历史。Automerge 操作在 `adapters/automerge/document/operations/`。`modules/collaboration/` 负责协作接入       | `routes/resume/editor/` 准备编辑器，`store/resume/` 持有当前文档，`flows/editor/` 与 `flows/collaboration/` 连接编辑和协作                                                                     |
+| 模板、预览和打印     | `modules/template/` 维护模板绑定、定义、正文投影、分页和渲染。`store/resume-template/` 管目录与资源                                                             | `flows/template/preview/` 管缓存和预览准备。工作台与简历库的缩略图用系统字体，放大、编辑和打印按需准备正式字体，缓存分开                                                                       |
+| 求职跟进与岗位定制   | `modules/tracker/domain/process/` 管阶段转换。`modules/tracker/application/` 管岗位查询、绑定和跟进读写。`modules/optimization/domain/` 管检查与副本变更规则    | `routes/tracker/` 解析链接，`flows/tracker/job-context.ts` 装配岗位用例，`store/tracker/` 管账户范围和选择。`flows/optimization/` 组织生成与准备                                               |
+| 分享与审阅           | `modules/share/` 管用途、来源、状态、发布与回读。`modules/review/contracts/` 维护锚点和线程协议，`ui/anchors/` 处理 DOM，`application/cache/` 维护游标与失效    | `flows/share/publication/` 装配保存快照、模板、脱敏和评论校准。`flows/review/sync/` 订阅工作稿，`flows/review/threads/` 管线程交互。管理页和匿名阅读分别走 `routes/share/manage.ts`、`view.ts` |
+| 材料、助手与模型     | `modules/experience/` 管材料与原件，`modules/assistant/application/agent/` 管运行循环和工具协议，`modules/model/` 管模型请求能力                                | `flows/experience/` 组织上传和预览，`flows/model/` 绑定调用，`flows/assistant/tools/register.ts` 在启动助手时注册工具，普通读取不经过注册入口                                                  |
+| 登录与账户           | `modules/identity/` 管账户能力，`store/user.ts` 保存身份与账户代次                                                                                              | `routes/account/` 维护登录入口对应的页面信息，`flows/identity/` 和 `app/layout/workspace/account/` 分别维护认证交互和工作台账户入口                                                            |
 
 读写分开维护。写入采用实际回执，只让受影响的记录、列表和统计失效。缓存按资源区分账户代次、目标、条件、来源和实际版本。分享与跟进的候选页由 `flows/resume/options/pages.ts` 统一安装订阅。切换账户后，迟到响应不得恢复上一个账户的记录。跟进的账户范围和用户的 `accountRevision` 保留各自的变化条件。
 
@@ -52,9 +53,30 @@
 | 检查                                     | 命令和观察点                                                                                                                  |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | 模块和页面边界、静态循环、运行环境和分包 | `pnpm test:architecture`。新增规则应有能触发违规的反例                                                                        |
-| 类型、格式和单文件行数                   | `pnpm typecheck`、`pnpm format:check`                                                                                         |
+| 类型、格式和代码规范                     | `pnpm typecheck`、`pnpm format:check`                                                                                         |
 | 全量前端覆盖率                           | `pnpm test:coverage:frontend` 合并 Vitest 与 Chromium。行覆盖率至少 95%，同时报告语句、分支和函数                             |
 | 构建、公开内容和实际加载                 | `pnpm build`、`pnpm seo:check --local`、`pnpm test:smoke`。核对桌面工作台两份最近简历、手机现有列表、缩略图及放大后的字体请求 |
 | 浏览器兼容性、Edge 与事务                | 按[测试说明](../tests/README.md)执行 WebKit、Deno 校验和隔离数据库回归。真实邮件、双端协作和线上权限需单独验收                |
 
 单一领域或场景的测试放在实现附近的 `__SPEC__/`。跨边界、浏览器、生产包与数据库的验收放在 `tests/`。全量口径及两页交互暂缓范围见[覆盖率说明](../tests/README.md#前端覆盖率)。
+
+## 变更一个跨域能力
+
+1. 先确认写入方。工作稿、派生副本和历史版本由简历域写入。优化域提交改写计划，模板域提供定义。协作域创建连接并控制重连和释放，简历文档通过连接接口使用它。分享域负责发布与激活。查询侧不能凭预期值推算写入成功。
+2. 消费方仅声明所需的参数、返回值与失败语义。另一个业务模块只能使用对方的 `contracts`。执行操作时由 [装配层](../src/composition) 传入具体函数，例如 [生成岗位副本](../src/composition/optimization/generate-variant.ts) 和 [简历打开](../src/composition/resume/document/open.ts)。同域可以直接复用实现。页面和 store 使用公开入口，不能直接导入适配器。
+3. 先从[简历目录](../src/composition/resume/catalog/)选择分页、摘要等最小读取，避免透传 SQL 字段、游标和事务。岗位与分享保留[两种外键投影](../src/lib/transport/supabase/resume-relations.ts)。界面使用[账户状态](../src/composition/identity/account.ts)，读写时仍通过会话客户端核验归属。工作台通过[领域变更投影](../src/flows/workspace/project-changes.ts)决定刷新范围。
+4. 查看[能力表](../scripts/architecture/capabilities)。根目录按提供方登记契约、纯规则、用例和界面符号，`bindings/` 登记所属装配对适配器的引用，`consumers/` 登记装配入口的消费者。每行固定文件、加载方式、执行环境、消费者和导出名。类型、转导出和延迟导入分别审查。变更时只更新必要的行，删除调用也撤销旧授权。CI 不自动重建表，不使用通配符。
+5. 执行 `pnpm test:architecture`。规则优先于登记表。检查跨域私有实现的直接及间接依赖、装配与领域合并后的环、契约反向引用、私有表访问和未登记导入。生产分包重试仅允许既有同源地址入口，协议权限与实际下载仍需数据库和浏览器回归。
+
+[本轮复审](superpowers/specs/2026-12-23-ddd-cohesion-review.md)说明当前边界与验证范围。原有的[逐项授权审查表](superpowers/specs/2026-12-22-ddd-public-ports.csv)、[公开能力复审](superpowers/specs/2026-12-22-ddd-public-ports-review.md)和[上轮记录](superpowers/specs/2026-12-22-ddd-remediation-review.md)保留当时路径。
+
+## 如何审查契约与装配
+
+执行 `pnpm review:architecture` 查看外部领域、消费文件、通过该入口实际使用的符号、运行依赖和加载方式。用 `pnpm --silent review:architecture --json` 导出各入口明细。排序只决定复审先后，不决定拆分。外部领域只统计 `modules` 和 `composition` 路径的其他领域，消费文件数还包含宿主和同域文件。
+
+- 先写出调用方要完成的动作和维护者。表单结构、字段顺序、外观、快照分别使用简历对应契约。只有读取类型时使用 `import type`。引入一个校验器时，核对首屏的运行依赖。
+- 把业务决定放进领域规则或应用用例，存储字段、协议翻译和请求失败语义留在适配器。装配负责选择具体实现，建立会话、订阅、缓存和延迟加载的边界。调用方直接消费已有契约。避免给其他装配再起一个转导出名字。
+- 允许具名入口隔离私有适配器。检查移除后谁会碰到存储实现，合并会把哪些加载推到首屏，分离会不会产生重复缓存。只有通过这三项检查才决定去留。
+- 修改时检查是否同时牵动多套独立规则、数据源和界面，是否遗漏取消、失败、重试和释放。共同维护一个事务、一组不变量或同一状态机的代码可以放在一起。短文件也可能泄漏实现，评审没有行数门槛。
+
+[本轮逐项复审表](superpowers/specs/2026-12-23-ddd-entrypoints.csv)记录旧入口、消费关系、当前去向和保留理由。它是迁移记录。当前访问权以真实源码和能力表的双向核对为准。

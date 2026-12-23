@@ -1,23 +1,25 @@
-import type {
-  FormDataMap,
-  PersistableResumeState,
-  ResumeFormPayload,
+import {
+  type FormDataMap,
+  DEFAULT_ORDER,
+  FORM_DATA_KEYS,
 } from '../contracts/fields'
 import type {
+  PersistableResumeState,
+  ResumeFormPayload,
   PersistedResumeSnapshot,
-  ResumeAppearancePatch,
-} from '@/modules/resume/contracts/snapshot'
+} from '../contracts/schema/persisted'
 import {
-  DEFAULT_ORDER,
-  DEFAULT_VISIBILITY,
+  type ResumeAppearancePatch,
+  normalizeResumeAppearance,
+} from '@/modules/resume/contracts/schema/config/appearance'
+import { DEFAULT_VISIBILITY } from '@/modules/resume/contracts/schema/visibility'
+import {
   migrateOrder,
   migrateVisibility,
-  normalizeResumeAppearance,
-  normalizeResumeSection,
-  normalizeResumeType,
-  resolveResumeTemplateBinding,
-} from '@/modules/resume/contracts/snapshot'
-import { FORM_DATA_KEYS } from '../contracts/fields'
+} from '@/modules/resume/contracts/schema/legacy-fields'
+import { normalizeResumeSection } from '@/modules/resume/contracts/schema/normalize'
+import { normalizeResumeType } from '@/modules/resume/contracts/schema/resume-type'
+import { resolveResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import { FORM_FIELD_DEFAULTS, readFormData, setFormDataField } from './fields'
 import { sanitizeDeep } from './sanitize'
 

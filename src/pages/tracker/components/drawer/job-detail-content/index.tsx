@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import type { JobDetailField } from '@/modules/tracker/contracts/reads'
 import useTrackerStore from '../../../store'
 import type { JobApplication } from '@/modules/tracker/contracts/jobs'
-import { getTrackerErrorMessage } from '../../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 export default function JobDetailContent<K extends JobDetailField>({
   field,

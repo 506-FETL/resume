@@ -1,13 +1,15 @@
 import type { PropsWithChildren, Ref } from 'react'
 import type { ResumeDocumentStateChange } from './types'
 import type { TemplateDefinition } from '@/modules/template/domain/definition-schema'
-import type { ResumeAppearanceConfig } from '@/modules/resume/contracts/snapshot'
+import {
+  type ResumeAppearanceConfig,
+  normalizeResumeAppearance,
+} from '@/modules/resume/contracts/schema/config/appearance'
 import { useCallback, use, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { TemplatePageBackground } from '@/modules/template/ui/runtime/template-page-background'
 import { ResumeThumbnailContext } from '@/modules/template/ui/runtime/thumbnail-context'
 import { TemplateRegionContext } from '@/modules/template/ui/runtime/template-region-context'
-import { normalizeResumeAppearance } from '@/modules/resume/contracts/snapshot'
 import { resolveResumeAppearanceStyles } from '../../application/runtime/resolve-appearance'
 import { resolveTemplatePage } from '@/modules/template/domain/declarative/page'
 import { A4_PAGE_HEIGHT, A4_PAGE_WIDTH } from './const'

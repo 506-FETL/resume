@@ -1,13 +1,14 @@
 import type { ExperienceSourceReadResult } from '../contracts/types'
 import type {
   ExperienceFileContent,
+  ExperienceContentResult,
+  ReadExperienceContent,
+  ReadExperienceOptions,
   MaterialReader,
   MaterialVersion,
 } from '../contracts/content'
 
-export type ExperienceContentResult = ExperienceSourceReadResult & {
-  warning?: string
-}
+export type { ExperienceContentResult } from '../contracts/content'
 
 interface ContentPorts {
   snapshot: () => MaterialReader
@@ -23,20 +24,12 @@ export function createContentReader({
   snapshot,
   subscribe,
   parse,
-}: ContentPorts) {
+}: ContentPorts): ReadExperienceContent {
   const contents = new WeakMap<Blob, Promise<ExperienceFileContent>>()
 
-  async function readExperienceContent(options: {
-    sourceId: string
-    versionId?: string
-    offset?: number
-    limit?: number
-    all?: boolean
-    blockIds?: string[]
-    signal?: AbortSignal
-    refresh?: boolean
-    onMetadata?: (result: ExperienceSourceReadResult) => void
-  }): Promise<ExperienceContentResult> {
+  async function readExperienceContent(
+    options: ReadExperienceOptions,
+  ): Promise<ExperienceContentResult> {
     const { sourceId, versionId, offset = 0, limit = 20, blockIds } = options
     const state = snapshot()
     const controller = new AbortController()
@@ -214,5 +207,3 @@ export function createContentReader({
 
   return readExperienceContent
 }
-
-export type ReadExperienceContent = ReturnType<typeof createContentReader>

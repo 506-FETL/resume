@@ -5,9 +5,11 @@ import { createChannel } from '@/modules/collaboration/adapters/__SPEC__/realtim
 import {
   COLLAB_UI_STATE_EVENT,
   COLLAB_UI_ACTION_EVENT,
-  createUIStatePayload,
+} from '@/modules/collaboration/adapters/ui-channel/constants'
+import {
   createUIActionPayload,
-} from '@/modules/collaboration/adapters/ui-channel'
+  createUIStatePayload,
+} from '@/modules/collaboration/adapters/ui-channel/channel'
 import { CollaborationUISync } from '..'
 
 const connect = vi.hoisted(() => vi.fn())
@@ -16,8 +18,8 @@ vi.mock('@/lib/transport/supabase/client', () => ({
   default: { channel: connect },
 }))
 
-vi.mock('@/flows/collaboration', async () => ({
-  ...(await import('@/modules/collaboration/adapters/ui-channel')),
+vi.mock(import('@/composition/collaboration/channel'), async (original) => ({
+  ...(await original()),
   createRealtimeUserId: () => 1,
 }))
 

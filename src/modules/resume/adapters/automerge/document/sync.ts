@@ -1,28 +1,35 @@
 import type { AutomergeResumeDocument } from './schema'
-import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/snapshot'
-import type { Suggestion } from '@/modules/optimization/contracts/ats'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import get from 'lodash/get'
 import toPath from 'lodash/toPath'
-import { deepEqual } from '@/modules/optimization/domain/ats/result/values'
-import { readResumeListTemplateBinding } from '@/modules/template/domain/list-binding'
+import isEqual from 'lodash/isEqual'
+import {
+  readResumeListTemplateBinding,
+  resolveResumeTemplateBinding,
+} from '@/modules/resume/contracts/schema/template-binding'
 import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
 import { readOwnedResumeRow } from '@/modules/resume/adapters/supabase/read-owned-row'
 import {
   normalizeResumeFormData,
   normalizeResumeSection,
-  resolveResumeTemplateBinding,
-} from '@/modules/resume/contracts/snapshot'
+} from '@/modules/resume/contracts/schema/normalize'
 import {
   applyResumeEntryIdPatches,
   collectMissingResumeEntryIdPatches,
 } from '@/modules/resume/contracts/schema/entry-id'
-import { getCurrentUser } from '@/modules/identity/adapters/supabase'
-import { setLeaf } from '@/modules/resume/adapters/automerge/document/set-leaf'
+import { readSessionOwner } from '@/lib/transport/supabase/session'
+import { setLeaf } from '@/modules/resume/application/document/set-leaf'
 import { DocumentManager } from './manager'
 
 export type ResumeDocumentSnapshot = PersistedResumeSnapshot
 
-type FieldChange = Suggestion & { expectedEntryId?: string }
+interface FieldChange {
+  locate: { path: string }
+  before: unknown
+  after: unknown
+  fixed: boolean
+  expectedEntryId?: string
+}
 
 export async function syncAutomergeDocument(
   resumeId: string,
@@ -42,7 +49,7 @@ export async function syncAutomergeDocument(
 
   if (keys.length !== sections.length) throw new Error('建议指向的简历栏目无效')
 
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) throw new Error('用户未登录')
 
@@ -142,8 +149,8 @@ function pendingSuggestionChanges(source: object, suggestions: FieldChange[]) {
 
     const current = get(source, path) ?? null
 
-    if (deepEqual(current, after)) return false
-    if (!deepEqual(current, before))
+    if (isEqual(current, after)) return false
+    if (!isEqual(current, before))
       throw new Error('要修改的字段已发生变化，请重新检测后再应用')
 
     return true
@@ -155,7 +162,7 @@ export async function replaceAutomergeDocumentSnapshot(
   snapshot: ResumeDocumentSnapshot,
   expectedUpdatedAt: string | null,
 ) {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) {
     throw new Error('用户未登录')

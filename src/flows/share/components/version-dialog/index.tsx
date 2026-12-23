@@ -1,12 +1,12 @@
 import type { VersionDialogSelection } from '../../types'
-import type { ResumeHistoryShareOption } from '@/modules/library/contracts/options'
+import type { ResumeHistoryShareOption } from '@/modules/resume/contracts/catalog-options'
 import type {
   CurrentResumeShareSnapshotProvider,
   ResumeShareRecord,
 } from '@/modules/share/contracts/share.types'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import useUserStore from '@/store/user'
-import { getShareVersionOption } from '@/modules/library/adapters/options/share'
+import { getShareVersionOption } from '@/composition/resume/catalog/share'
 import { invalidateVersionPages } from '@/flows/resume/options/pages'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -26,6 +26,7 @@ import {
   isPublishableVersionSelection,
   toVersionDialogSelection,
 } from '@/flows/share/presentation'
+import { captureSubmission } from '../../publication/guard'
 import VersionSelector from '../version-selector'
 import { getDeletedSelection, checkShareVersionOption } from './source-option'
 
@@ -161,7 +162,7 @@ export default function VersionDialog({
     }
 
     const submittedSelection = selection
-    const generation = readShareGeneration()
+    const { generation, assertCurrent } = captureSubmission()
 
     setSubmitting(true)
 
@@ -169,17 +170,23 @@ export default function VersionDialog({
       const { resolveResumeShareRelease } =
         await import('@/flows/share/publication/source')
 
+      assertCurrent()
+
       const release = await resolveResumeShareRelease({
         resumeId: renderedShare.resume_id,
         displayName: renderedShare.display_name,
         selection: submittedSelection,
+        assertCurrent,
         getCurrentSource: getCurrentSnapshot,
       })
 
+      assertCurrent()
       await publishRelease(renderedShare.id, release)
+      assertCurrent()
       toast.success('已发布所选版本')
       closeVersionDialog()
     } catch (error) {
+      if (generation !== readShareGeneration()) return
       if (
         submittedSelection.kind === 'history' &&
         ownerId &&

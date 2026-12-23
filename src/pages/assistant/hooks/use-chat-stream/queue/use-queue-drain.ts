@@ -5,12 +5,11 @@ import { toast } from 'sonner'
 import { assistantRunner as runner } from '@/flows/assistant/tools/assistant-run'
 import {
   getDraftRecoveryEpoch,
+  getAssistantAccountGeneration,
   updateConversationDraft,
 } from '@/flows/assistant/sessions'
-import {
-  insertMessage,
-  updateMessage,
-} from '@/modules/assistant/adapters/supabase'
+import { updateMessage } from '@/composition/assistant/conversations'
+import { recoverAssistantReply } from '@/flows/assistant/reply'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils'
 import useAssistantStore from '../../../store'
@@ -83,16 +82,19 @@ export function useQueueDrain(runSend: ReturnType<typeof useRunSend>) {
 
               useAssistantStore.setState({ runPhase: 'saving' })
 
+              const generation = getAssistantAccountGeneration()
+
+              const currentOwner = () =>
+                useUserStore.getState().currentUser?.id === ownerId &&
+                getAssistantAccountGeneration() === generation &&
+                getDraftRecoveryEpoch(ownerId) === recoveryEpoch
+
               try {
-                const saved = await insertMessage(pending.conversationId, {
-                  id: pending.id,
-                  role: 'assistant',
-                  parts: pending.parts,
-                })
+                const saved = await recoverAssistantReply(pending, currentOwner)
 
                 const current = useAssistantStore.getState()
 
-                if (useUserStore.getState().currentUser?.id !== ownerId) break
+                if (!currentOwner()) break
                 if (current.activeConversationId !== pending.conversationId) {
                   updateConversationDraft(
                     useAssistantStore,
@@ -120,6 +122,8 @@ export function useQueueDrain(runSend: ReturnType<typeof useRunSend>) {
                   () => ({ pendingAssistantWrite: pending }),
                   recoveryEpoch,
                 )
+
+                if (!currentOwner()) break
 
                 toast.error('回复仍未保存，稍后可继续核对', {
                   description: getErrorMessage(error),

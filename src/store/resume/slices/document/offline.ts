@@ -1,21 +1,18 @@
-import { getOfflineResumeById } from '@/modules/resume/adapters/indexeddb'
+import { readOfflineDocument } from '@/composition/resume/document/open'
 import dayjs from 'dayjs'
 import type { StoreApi } from 'zustand'
 import type { ResumeState } from '../../form'
-import {
-  hasPersistedAppearance,
-  mapSnapshotToState,
-  mapSourceToPersistedSnapshot,
-} from '@/modules/resume/domain/snapshot'
+import { mapSnapshotToState } from '@/modules/resume/domain/snapshot'
 import type { ResumeLoadResult } from '../../helpers/sync-service'
-import { preloadTemplate } from './template'
+import type { ResumeLoadOptions } from './types'
 
 export async function loadOfflineDocument(
   set: StoreApi<ResumeState>['setState'],
   resumeId: string,
   assertCurrentRequest: () => void,
+  preloadTemplate?: ResumeLoadOptions['preloadTemplate'],
 ): Promise<ResumeLoadResult> {
-  const offlineResume = await getOfflineResumeById(resumeId)
+  const offlineResume = await readOfflineDocument(resumeId)
 
   assertCurrentRequest()
 
@@ -23,11 +20,15 @@ export async function loadOfflineDocument(
     throw new Error('离线简历不存在')
   }
 
-  const data = offlineResume.data || {}
+  const {
+    snapshot,
+    displayName,
+    parentResumeId,
+    updatedAt,
+    hasPersistedAppearance,
+  } = offlineResume
 
-  const snapshot = mapSourceToPersistedSnapshot(data)
-
-  preloadTemplate(snapshot.templateBinding)
+  if (snapshot.templateBinding) preloadTemplate?.(snapshot.templateBinding)
 
   set({
     ...mapSnapshotToState(snapshot),
@@ -35,14 +36,12 @@ export async function loadOfflineDocument(
     pendingChanges: false,
     syncError: null,
     mode: 'offline',
-    documentDisplayName: offlineResume.display_name,
-    documentParentResumeId: offlineResume.parent_resume_id ?? null,
+    documentDisplayName: displayName,
+    documentParentResumeId: parentResumeId,
     isInitialized: true,
-    lastSyncTime: offlineResume.updated_at
-      ? dayjs(offlineResume.updated_at).valueOf()
-      : null,
+    lastSyncTime: updatedAt ? dayjs(updatedAt).valueOf() : null,
     cloudAppearanceStatus: 'not_applicable',
-    docHasPersistedAppearance: hasPersistedAppearance(data),
+    docHasPersistedAppearance: hasPersistedAppearance,
     appearanceDirty: false,
     entryIdMigrationReady: false,
     documentChangeRevision: 0,
@@ -50,7 +49,7 @@ export async function loadOfflineDocument(
 
   return {
     snapshot,
-    hasPersistedAppearance: hasPersistedAppearance(data),
+    hasPersistedAppearance,
     cloudAppearanceStatus: 'not_applicable',
     mode: 'offline',
   }

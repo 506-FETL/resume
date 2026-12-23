@@ -7,7 +7,6 @@ export type ExperienceSourceRelation = SourceRelation & {
 export type {
   ExperienceSourceKind,
   ExperienceSourceMetadata,
-  ExperienceSourceStatus,
   ExperienceSourceBlock,
   ExperienceSourceReference,
   ExperienceSource,

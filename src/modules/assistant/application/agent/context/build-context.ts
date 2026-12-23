@@ -6,6 +6,7 @@ export interface UserContext {
 }
 
 interface UserContextPorts {
+  today(): string
   resolveActiveResumeId: () => string | null
   getCurrentUser: () => Promise<
     { id: string; user_metadata?: Record<string, unknown> } | null | undefined
@@ -15,6 +16,7 @@ interface UserContextPorts {
 }
 
 export function createUserContextReader({
+  today,
   resolveActiveResumeId,
   getCurrentUser,
   readResumeOverview,
@@ -44,7 +46,7 @@ export function createUserContextReader({
         getResumeSchemaDoc(),
       ].join('\n\n'),
       data: {
-        date: new Date().toLocaleDateString('zh-CN'),
+        date: today(),
         name:
           profile.status === 'fulfilled'
             ? (profile.value?.user_metadata?.full_name ?? null)

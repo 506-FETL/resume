@@ -1,4 +1,4 @@
-import { requestSharedResume } from '@/modules/share/adapters/share-request'
+import { requestSharedResume } from '@/composition/share/request'
 import type { WorkspaceRoute } from '../policy'
 
 let opening:

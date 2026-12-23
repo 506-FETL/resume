@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { test, expect } from 'vitest'
 import type { Suggestion } from '@/pages/optimize/types'
-import { normalizeResumeFormData } from '@/modules/resume/contracts/snapshot'
+import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
 import {
   experienceFields,
   matchExperiences,

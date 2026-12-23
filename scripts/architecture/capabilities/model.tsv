@@ -1,0 +1,19 @@
+provider	loading	runtime	consumer	symbols
+src/modules/model/application/structured.ts	static	browser	src/flows/model/structured.ts	createStructuredStream
+src/modules/model/contracts/parse-json.ts	static	browser	src/flows/model/structured.ts	export parseLlmJsonObject
+src/modules/model/contracts/parse-json.ts	static	browser	src/flows/optimization/components/ai-rewrite/utils/parse-rewrite-response.ts	parseLlmJsonObject
+src/modules/model/contracts/parse-json.ts	static	browser	src/modules/optimization/application/variant/generate.ts	parseLlmJsonObject
+src/modules/model/contracts/parse-json.ts	static	browser	src/modules/optimization/domain/variant/parse-response.ts	parseLlmJsonObject
+src/modules/model/contracts/partial-json.ts	static	browser	src/modules/optimization/domain/variant/parse-response.ts	parseCompletedJsonArrayItems
+src/modules/model/contracts/quota.ts	static	browser	src/pages/assistant/hooks/use-chat-stream/prepare/use-compaction.ts	QuotaExceededError
+src/modules/model/contracts/quota.ts	static	browser	src/pages/assistant/hooks/use-chat-stream/response/stream-response.ts	QuotaExceededError
+src/modules/model/contracts/quota.ts	type	browser	src/flows/model/components/quota/quota-card.tsx	type AiQuota
+src/modules/model/contracts/quota.ts	type	browser	src/flows/model/components/quota/quota-scale.tsx	type AiQuota
+src/modules/model/contracts/quota.ts	type	browser	src/store/ai-quota.ts	export type AiQuotaRequestIdentity,export type AiQuotaReservation
+src/modules/model/contracts/quota.ts	type	browser	src/store/ai-quota.ts	type AiQuota,type AiQuotaRequestIdentity,type AiQuotaReservation
+src/modules/model/contracts/serialize-tool-value.ts	static	browser	src/modules/assistant/adapters/agent-transport.ts	serializeAiToolValue
+src/modules/model/contracts/serialize-tool-value.ts	static	browser	src/modules/assistant/application/agent/messages/to-model-messages.ts	serializeAiToolValue
+src/modules/model/contracts/serialize-tool-value.ts	static	browser	src/modules/assistant/application/agent/reading/tool-read-budget.ts	serializeAiToolValue
+src/modules/model/contracts/serialize-tool-value.ts	static	browser	src/modules/optimization/application/structured.ts	serializeAiToolValue
+src/modules/model/contracts/stream.ts	type	browser	src/modules/optimization/application/proofread/request.ts	type CallModel
+src/modules/model/contracts/stream.ts	type	browser	src/modules/optimization/application/structured.ts	type StreamStructuredJson,type StreamUpdate,type StructuredModelRequest

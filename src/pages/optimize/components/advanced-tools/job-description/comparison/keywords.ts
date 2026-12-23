@@ -1,6 +1,6 @@
 import { getResumeSections } from '../../analysis-rules/resume'
 import { stableSerialize } from '@/modules/resume/domain/history/snapshot'
-import type { ResumeSchema } from '@/modules/resume/contracts/snapshot'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 
 export { jobTerms } from '@/modules/optimization/domain/checks/job-terms'
 

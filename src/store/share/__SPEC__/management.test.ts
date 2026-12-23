@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { deferred } from '../../../../tests/support/vitest/deferred'
 import { share, fixed } from '@/flows/share/__SPEC__/fixtures'
+import type { CreationContext } from '@/modules/share/application/create-release'
+import { frozen } from '@/modules/share/application/__SPEC__/fixtures'
 import type { ResolvedResumeShareRelease } from '@/modules/share/contracts/share.types'
 import user, { type SupabaseUser } from '@/store/user'
 import store from '@/flows/share/store'
@@ -120,7 +123,13 @@ test('密码未变沿用旧状态，显式清空时撤销密码，设置失败�
 })
 
 test('投递新版本使历史缓存失效，后续发布采用实际返回记录', async () => {
-  api.createResumeShareRelease.mockResolvedValue({ ...share, id: 'new' })
+  api.createResumeShareRelease.mockImplementationOnce(
+    async (_id, _release, _options, context: CreationContext) => {
+      context.invalidateVersions()
+
+      return { ...share, id: 'new' }
+    },
+  )
 
   await state().createRelease(resumeId, 'saved-current', {
     purpose: 'application',
@@ -204,4 +213,66 @@ test('筛选与重置回第一页，切换账号终止旧写入并清掉弹窗',
     pageShares: [],
     pendingShareIds: [],
   })
+})
+
+test('先创建后读回旧空列表，新链接保留，令牌刷新不影响同一账户请求', async () => {
+  const list = deferred<(typeof share)[]>()
+  const next = { ...share, id: 'new' }
+
+  api.listResumeShares.mockReturnValueOnce(list.promise)
+  api.createResumeShareRelease.mockResolvedValueOnce(next)
+  state().openDialog(resumeId, '开发简历')
+
+  const pending = state().loadDialogShares(resumeId)
+  const submit = state().createRelease(resumeId, frozen)
+
+  login('owner')
+  await submit
+  expect(state().shares).toEqual([next])
+
+  list.resolve([])
+  await pending
+  expect(state().shares).toEqual([next])
+  expect(state().dialogLoading).toBe(false)
+})
+
+test('较早查询保留其他链接，修改不回退，删除不复活，创建不重复', async () => {
+  const list = deferred<(typeof share)[]>()
+  const old = { ...share, id: 'existing' }
+  const next = { ...share, id: 'new' }
+
+  api.listResumeShares.mockReturnValueOnce(list.promise)
+  api.createResumeShareRelease.mockResolvedValueOnce(next)
+  state().openDialog(resumeId, '开发简历')
+
+  const pending = state().loadDialogShares(resumeId)
+
+  await state().createRelease(resumeId, frozen)
+  await state().updateSettings(next.id, settings)
+  await state().remove(share.id)
+
+  list.resolve([next, old, share])
+  await pending
+
+  expect(state().shares).toEqual([
+    expect.objectContaining({ id: next.id, label: settings.label }),
+    old,
+  ])
+})
+
+test('旧列表失败时保留新链接与重试提示', async () => {
+  const list = deferred<(typeof share)[]>()
+  const next = { ...share, id: 'new' }
+
+  api.listResumeShares.mockReturnValueOnce(list.promise)
+  api.createResumeShareRelease.mockResolvedValueOnce(next)
+  state().openDialog(resumeId, '开发简历')
+
+  const pending = state().loadDialogShares(resumeId)
+
+  await state().createRelease(resumeId, frozen)
+  list.reject(Error('暂时无法读取'))
+  await pending
+  expect(state().shares).toEqual([next])
+  expect(state().dialogError).toBe('暂时无法读取')
 })

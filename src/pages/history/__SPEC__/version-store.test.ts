@@ -15,7 +15,7 @@ import {
 import useHistoryStore from '../store'
 import { DEFAULT_VERSION_FILTER as all } from '../filter'
 import { createMetadataDraft } from '../utils/metadata'
-import { ResumeNotFoundError } from '@/modules/resume/domain/identity'
+import { ResumeNotFoundError } from '@/modules/resume/contracts/identity'
 import {
   useJobOptions,
   useResumeOptions,

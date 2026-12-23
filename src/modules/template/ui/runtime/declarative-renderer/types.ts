@@ -2,7 +2,7 @@ import type {
   TemplateDefinition,
   TemplateNode,
   RenderScope,
-} from '@/modules/template/domain/declarative/types'
+} from '@/modules/template/contracts/definition'
 import type { AdaptedResumeContent } from '@/modules/template/contracts/content'
 import type { TemplateStyleEnvironment } from '@/modules/template/domain/declarative/styles/styles'
 import type { completeProfileFields } from '@/modules/template/domain/declarative/binding/complete-profile-fields'

@@ -1,6 +1,6 @@
 import type { CachedResource, TemplateResourceCache } from './cache'
 import { TemplateResolutionError } from '@/modules/template/domain/errors'
-import { MAX_CACHE_BYTES, resourceBytes } from './cache'
+import { MAX_CACHE_BYTES, resourceBytes } from '../../../domain/resource-budget'
 
 const OFFLINE_CATALOG_MAX_AGE = 24 * 60 * 60 * 1000
 const MEMORY_LIMIT = 128

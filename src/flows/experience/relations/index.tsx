@@ -21,7 +21,7 @@ import {
 import {
   getExperienceRelations,
   setExperienceRelations,
-} from '@/modules/experience/adapters/remote/api'
+} from '@/composition/experience/relations'
 import type { ExperienceSourceReference } from '@/modules/experience/contracts/types'
 import { useResumeOptions } from './use-resume-options'
 import { useExperienceSourcesStore } from '@/flows/experience/sources'

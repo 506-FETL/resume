@@ -1,4 +1,4 @@
-import type { ORDERType } from '@/modules/resume/contracts/snapshot'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { ArrowLeft, ArrowRight, Check, ChevronDown } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { motion } from 'motion/react'

@@ -35,11 +35,11 @@ export const useResumePreviewStore = createResumePreviewStore(
       warmFont(fontSignal) {
         Promise.all([
           sourceReady,
-          import('@/modules/template/ui/preview/preview-font'),
+          import('@/modules/template/ui/preview/preview-font').then(
+            ({ warmPreviewFont }) => warmPreviewFont,
+          ),
         ])
-          .then(([row, { warmPreviewFont }]) =>
-            warmPreviewFont(row, fontSignal),
-          )
+          .then(([row, warmPreviewFont]) => warmPreviewFont(row, fontSignal))
           .catch(() => {})
       },
       ready: Promise.all([snapshotReady, loadRenderer()]).then(

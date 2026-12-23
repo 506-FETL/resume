@@ -3,10 +3,8 @@ import type { ResumeState } from '../form'
 import cloneDeep from 'lodash/cloneDeep'
 import { notifyWorkingDocumentPersisted } from '@/modules/resume/application/working-document-sync'
 import { createResumeSaveQueue } from '@/modules/resume/application/save-queue'
-import {
-  isOfflineResumeId,
-  updateOfflineResume,
-} from '@/modules/resume/adapters/indexeddb'
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
+import { updateOfflineResume } from '@/composition/resume/offline/local-changes'
 import { hasCompleteResumeEntryIds } from '@/modules/resume/contracts/schema/entry-id'
 import { getTimestamp } from '@/utils/date'
 import { mapSourceToPersistedSnapshot } from '@/modules/resume/domain/snapshot'

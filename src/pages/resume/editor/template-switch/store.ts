@@ -1,6 +1,6 @@
 import type { TemplateSwitchState } from './types'
 import { create } from 'zustand'
-import { resolveResumeTemplateBinding } from '@/modules/resume/contracts/snapshot'
+import { resolveResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import useResumeStore from '@/store/resume/form'
 import { useResumeReviewStore } from '../review-store'
 import {

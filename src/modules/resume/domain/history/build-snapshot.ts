@@ -1,16 +1,19 @@
-import { FORM_DATA_KEYS, type FormDataMap } from '../../contracts/fields'
+import {
+  FORM_DATA_KEYS,
+  type FormDataMap,
+  DEFAULT_ORDER,
+} from '../../contracts/fields'
 import { FORM_FIELD_DEFAULTS, setFormDataField } from '../fields'
 import { stableSerialize } from './snapshot'
 import type { ResumeSnapshot } from '../../contracts/history'
+import { DEFAULT_VISIBILITY } from '@/modules/resume/contracts/schema/visibility'
 import {
-  DEFAULT_ORDER,
-  DEFAULT_VISIBILITY,
   migrateOrder,
   migrateVisibility,
-  normalizeResumeAppearance,
-  normalizeResumeType,
-  resolveResumeTemplateBinding,
-} from '@/modules/resume/contracts/snapshot'
+} from '@/modules/resume/contracts/schema/legacy-fields'
+import { normalizeResumeAppearance } from '@/modules/resume/contracts/schema/config/appearance'
+import { normalizeResumeType } from '@/modules/resume/contracts/schema/resume-type'
+import { resolveResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 
 export interface SnapshotFieldConfig {
   default: unknown

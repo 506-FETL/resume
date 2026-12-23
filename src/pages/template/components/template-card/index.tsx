@@ -1,4 +1,4 @@
-import type { TemplateCardSummary } from '@/modules/template/adapters/source/types'
+import type { TemplateCardSummary } from '@/modules/template/contracts/source'
 import { Check } from 'lucide-react'
 import { motion } from 'motion/react'
 import { memo } from 'react'

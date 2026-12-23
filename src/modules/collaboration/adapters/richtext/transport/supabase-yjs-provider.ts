@@ -7,10 +7,7 @@ import {
   removeAwarenessStates,
 } from 'y-protocols/awareness'
 import { applyUpdate, encodeStateAsUpdate } from 'yjs'
-import {
-  decodeBase64ToBytes,
-  encodeBytesToBase64,
-} from '@/modules/resume/adapters/automerge/shared'
+import { decodeBase64ToBytes, encodeBytesToBase64 } from '@/lib/data/base64'
 import supabase from '@/lib/transport/supabase/client'
 
 interface YjsUpdateBroadcast {

@@ -1,6 +1,8 @@
 import { beforeEach, expect, test, vi } from 'vitest'
-import { EMPTY_DASHBOARD_JOBS, loadDashboardJobs } from '../jobs'
+import { createDashboardResource } from '../resource-store'
+import { EMPTY_DASHBOARD_JOBS } from '../jobs'
 import {
+  loadDashboardJobs,
   getDashboardAtsSummary,
   listDashboardTrend,
   listDashboardVersions,
@@ -87,7 +89,7 @@ test('同轮订阅只请求一次，编辑和投递共用七天起点，下一�
   expect(rpc.mock.calls[1][1].p_sections).toEqual(['jobs'])
 })
 
-test('单项数据不合法时其余订阅仍可读取，接口错误保留状态码', async () => {
+test('单项数据不合法时其余订阅仍可读取，撤权映射保留原始错误', async () => {
   rpc
     .mockResolvedValueOnce({
       data: { ats: { ...ats, scored_count: 5 }, trend },
@@ -101,7 +103,10 @@ test('单项数据不合法时其余订阅仍可读取，接口错误保留状�
     expect(view.trend()).resolves.toEqual(trend),
   ])
 
-  await expect(view.jobs()).rejects.toMatchObject({ status: 401 })
+  await expect(view.jobs()).rejects.toMatchObject({
+    reason: 'denied',
+    cause: { status: 401, error: { message: '未登录' } },
+  })
 })
 
 test('独立加载保留未评分，版本限制为本人的最近五条', async () => {
@@ -158,3 +163,53 @@ test('拒绝无效分值、跨周计数和缺少简历的版本行', async () =>
   await expect(loadDashboardJobs('u')).rejects.toThrow('岗位汇总')
   await expect(listDashboardVersions('u')).rejects.toThrow('版本动态')
 })
+
+test('单项拒绝访问不重发，缺少合并函数以外的故障不降级', async () => {
+  rpc
+    .mockResolvedValueOnce({ error: { message: '拒绝访问' }, status: 403 })
+    .mockResolvedValueOnce({ error: { message: '超时' }, status: 503 })
+
+  await expect(listDashboardTrend('u')).rejects.toMatchObject({
+    reason: 'denied',
+  })
+
+  await expect(workspaceQueries('u').jobs()).rejects.toMatchObject({
+    reason: 'failed',
+  })
+
+  expect(rpc).toHaveBeenCalledTimes(2)
+})
+
+test.each([401, 403])(
+  '版本动态单独重试收到 %i 时清除旧结果，临时故障仍可保留',
+  async (status) => {
+    const versionsResource = createDashboardResource([], listDashboardVersions)
+    const state = versionsResource.useResource.getState
+
+    versions.overrideTypes
+      .mockResolvedValueOnce({ data: [version], error: null, status: 200 })
+      .mockResolvedValueOnce({
+        data: null,
+        error: { message: '暂时不可用' },
+        status: 503,
+      })
+      .mockResolvedValueOnce({
+        data: null,
+        error: { message: '无权访问' },
+        status,
+      })
+
+    versionsResource.load('u')
+    await vi.waitFor(() => expect(state().data).toEqual([version]))
+    state().retry()
+    await vi.waitFor(() => expect(state().error).toBeTruthy())
+    expect(state().data).toEqual([version])
+
+    state().retry()
+    await vi.waitFor(() => expect(state().loading).toBe(false))
+    expect(state().error).toBeTruthy()
+    expect(state().data).toEqual([])
+    expect(versions.overrideTypes).toHaveBeenCalledTimes(3)
+    expect(rpc).not.toHaveBeenCalled()
+  },
+)

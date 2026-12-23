@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 import { next as Automerge } from '@automerge/automerge'
-import { planRemoteFormSync } from '../form-remote-sync'
-import { classifyLeaf } from '../classify-leaf'
-import { buildWriteOps } from '../write-plan'
+import { planRemoteFormSync } from '@/modules/resume/application/document/form-remote-sync'
+import { classifyLeaf } from '@/modules/resume/application/document/classify-leaf'
+import { buildWriteOps } from '@/modules/resume/application/document/write-plan'
 import { applyWriteOpsDefault } from '../apply-write-ops'
 import { mapCaretByDiff } from '@/flows/collaboration/hooks/collab/text-caret-diff'
 

@@ -62,7 +62,7 @@ for(const path of ['/a','../x','b\\a','https://example.invalid','other.md'])awai
 
 test('显式激活上报状态，同轮读取去重，恢复历史不重复携带正文',async()=>{
 const onActivity=vi.fn()
-const runtime=createSkillRuntime({loaders:{loadSkill,readSkillResource}, signal:new AbortController().signal,onActivity})
+const runtime=createSkillRuntime({createId: () => 'activity', loaders:{loadSkill,readSkillResource}, signal:new AbortController().signal,onActivity})
 const [activate,read]=runtime.tools
 const {resources}=await loadSkill(skillId)
 const args={skillId,version,path:resources[0].path}
@@ -89,7 +89,7 @@ await expect(read.execute({...args,version:'old'})).rejects.toThrow(/版本/)
 test('加载错误与中止都不会激活技能',async()=>{
 const onActivity=vi.fn()
 const controller=new AbortController()
-const runtime=createSkillRuntime({loaders:{loadSkill,readSkillResource}, signal:controller.signal,onActivity})
+const runtime=createSkillRuntime({createId: () => 'activity', loaders:{loadSkill,readSkillResource}, signal:controller.signal,onActivity})
 
 await expect(runtime.loadExplicit([{...reference,version:'old'}])).rejects.toThrow(/版本/)
 expect(onActivity).toHaveBeenLastCalledWith(expect.objectContaining({state:'error'}))

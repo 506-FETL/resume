@@ -19,7 +19,7 @@ const auth = vi.hoisted(() => ({
   authStatus: 'anonymous',
 }))
 
-vi.mock('@/modules/identity/adapters/supabase', () => ({
+vi.mock('@/composition/identity/session', () => ({
   SignInWithEmailAndPassword: auth.signIn,
   SignUpWithEmail: auth.signUp,
 }))

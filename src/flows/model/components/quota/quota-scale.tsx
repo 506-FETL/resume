@@ -1,5 +1,5 @@
 import { UnlimitedScale } from './unlimited'
-import type { AiQuota } from '@/modules/model/adapters/quota'
+import type { AiQuota } from '@/modules/model/contracts/quota'
 import { Progress } from '@/components/ui/progress'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { cn } from '@/lib/utils'

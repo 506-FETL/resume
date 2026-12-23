@@ -31,16 +31,12 @@ const actions = vi.hoisted(() => ({
 
 vi.mock('sonner', () => ({ toast: actions.toast }))
 
-vi.mock('@/modules/optimization/adapters/variant', () => ({
+vi.mock('@/composition/resume/drafts/cloud-drafts', () => ({
   deleteDraftVariant: actions.deleteCloud,
 }))
 
-vi.mock('@/modules/optimization/adapters/indexeddb/variants', () => ({
+vi.mock('@/composition/resume/drafts/local-drafts', () => ({
   deleteOfflineDraftVariant: actions.deleteLocal,
-}))
-
-vi.mock('@/modules/resume/adapters/indexeddb', () => ({
-  isOfflineResumeId: (id: string) => id.startsWith('local:'),
 }))
 
 vi.mock('@/flows/tracker/job-context', () => ({
@@ -77,6 +73,7 @@ const row = (
   parent_resume_id,
   derived_status,
   display_name: '草稿' + resume_id,
+  updated_at: 'r1',
 })
 
 const library = {
@@ -89,7 +86,7 @@ const library = {
     row('d2', 'missing'),
     row('d3', 'missing'),
     row('d4', 'unknown'),
-    row('local:failed', 'parent', 'failed'),
+    row('local-failed', 'parent', 'failed'),
   ],
   libraryParents: {
     parent: { resume_id: 'parent', display_name: '原简历' },
@@ -118,7 +115,7 @@ it('按来源合并本地和云端生成任务，区分来源已删除与读取�
   expect(close).toHaveBeenCalledWith(false)
 })
 
-it('按任务来源丢弃正确草稿，失败保留操作入口，成功刷新后才重试', async () => {
+it('按任务来源丢弃正确草稿，失败保留操作入口，重试不删除已有副本', async () => {
   const { result, rerender } = renderHook(
     (open: boolean) => useDerivedTasks(open, close),
     { initialProps: false },
@@ -133,16 +130,31 @@ it('按任务来源丢弃正确草稿，失败保留操作入口，成功刷新�
   expect(actions.discardTask).toHaveBeenCalledWith('parent')
   actions.deleteCloud.mockRejectedValueOnce(new Error('草稿正在使用'))
   await act(() => result.current.discardRunning(db))
-  expect(actions.deleteCloud).toHaveBeenCalledWith('d2')
+
+  expect(actions.deleteCloud).toHaveBeenCalledWith({
+    draftId: 'd2',
+    revision: 'r1',
+    status: 'generating',
+    parentResumeId: 'missing',
+  })
+
   expect(actions.toast.error).toHaveBeenCalledWith('草稿正在使用')
   expect(result.current.pendingId).toBeNull()
   expect(actions.refreshLibrary).toHaveBeenCalledOnce()
   actions.deleteLocal.mockRejectedValueOnce(new Error('写入失败'))
-  await act(() => result.current.handleFailedTask('local:failed', 'parent'))
+  await act(() => result.current.handleFailedTask('local-failed'))
   expect(close).not.toHaveBeenCalled()
-  await act(() => result.current.handleFailedTask('local:failed', 'parent'))
-  expect(actions.deleteLocal).toHaveBeenCalledWith('local:failed')
-  expect(actions.refreshLibrary).toHaveBeenCalledTimes(2)
+  await act(() => result.current.handleFailedTask('local-failed', 'parent'))
+
+  expect(actions.deleteLocal).toHaveBeenCalledWith({
+    draftId: 'local-failed',
+    revision: 'r1',
+    status: 'failed',
+    parentResumeId: 'parent',
+  })
+
+  expect(actions.deleteLocal).toHaveBeenCalledOnce()
+  expect(actions.refreshLibrary).toHaveBeenCalledOnce()
   expect(actions.openDeriveFor).toHaveBeenCalledWith('parent')
   expect(close).toHaveBeenCalledWith(false)
 })
@@ -153,13 +165,19 @@ it('失败任务重试使用原简历，丢弃只清理该草稿', async () => {
 
   const panel = within(await screen.findByRole('tabpanel'))
 
-  expect(panel.getByText('草稿local:failed')).toBeInTheDocument()
+  expect(panel.getByText('草稿local-failed')).toBeInTheDocument()
 
   await act(async () => {
     fireEvent.click(panel.getByRole('button', { name: '丢弃' }))
   })
 
-  expect(actions.deleteLocal).toHaveBeenCalledWith('local:failed')
+  expect(actions.deleteLocal).toHaveBeenCalledWith({
+    draftId: 'local-failed',
+    revision: 'r1',
+    status: 'failed',
+    parentResumeId: 'parent',
+  })
+
   expect(close).not.toHaveBeenCalled()
 
   await act(async () => {
@@ -167,6 +185,7 @@ it('失败任务重试使用原简历，丢弃只清理该草稿', async () => {
   })
 
   expect(actions.openDeriveFor).toHaveBeenCalledWith('parent')
+  expect(actions.deleteLocal).toHaveBeenCalledOnce()
 })
 
 const jd =
@@ -265,4 +284,24 @@ it('关联失败允许重试，成功后仅打开派生简历并清除任务', a
 
   expect(props.onOpenResume).toHaveBeenCalledExactlyOnceWith('new')
   expect(actions.clearTask).toHaveBeenCalledWith('parent')
+})
+
+it('成功后仍可点击丢弃，删除失败时弹窗保留', async () => {
+  tasks.parent = { ...tasks.parent, phase: 'success', draftResumeId: 'draft' }
+  render(<JdVariantDialog {...props} />)
+  actions.discardTask.mockRejectedValueOnce(new Error('岗位副本已更改'))
+
+  await act(async () => {
+    click('丢弃')
+  })
+
+  expect(actions.discardTask).toHaveBeenCalledWith('parent')
+  expect(actions.toast.error).toHaveBeenCalledWith('岗位副本已更改')
+  expect(close).not.toHaveBeenCalled()
+
+  await act(async () => {
+    click('丢弃')
+  })
+
+  expect(close).toHaveBeenCalledWith(false)
 })

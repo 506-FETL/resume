@@ -9,7 +9,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
-import { hasResumeContent } from '@/modules/import/adapters/mapping'
+import { hasResumeContent } from '@/composition/import/mapping'
 import { cn } from '@/lib/utils'
 import { useCreationDraftStore } from '../../store'
 import ImportReview from '../review'

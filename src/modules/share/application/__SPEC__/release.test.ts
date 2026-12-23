@@ -1,60 +1,19 @@
 import { expect, it, vi } from 'vitest'
-import type {
-  ResolvedResumeShareRelease,
-  ResumeShareRecord,
-  ResumeShareSnapshotSource,
-} from '../../contracts/share.types'
 import { bindReleaseCreation } from '../create-release'
 import { bindCurrentRelease } from '../current-release'
-
-const source: ResumeShareSnapshotSource = {
-  snapshot: {} as ResumeShareSnapshotSource['snapshot'],
-  templateManifest: {} as ResumeShareSnapshotSource['templateManifest'],
-  displayName: '已保存',
-}
-
-const frozen: ResolvedResumeShareRelease = {
-  ...source,
-  source: {
-    kind: 'history',
-    versionId: 8,
-    versionNo: 2,
-    versionCreatedAt: '2026-05-01',
-    versionLabel: '投递',
-  },
-  versionId: 8,
-  documentRevision: 1,
-  projectionReferenceDate: '2026-05-01',
-  commentAnchorDocument: {
-    version: 1,
-    projectionReferenceDate: '2026-05-01',
-    nodes: [],
-  },
-  commentDocumentHash: '正文',
-}
-
-function creationPorts() {
-  return {
-    currentUser: vi.fn(async () => ({ id: 'owner' })),
-    readJob: vi.fn(async () => ({
-      id: 'job',
-      company: '公司',
-      resumeId: 'resume',
-    })),
-    freezeSaved: vi.fn(async () => frozen),
-    insert: vi.fn(async () => 'share'),
-    activate: vi.fn(async () => {}),
-    read: vi.fn(async () => ({ id: 'share' }) as ResumeShareRecord),
-    remove: vi.fn(async () => {}),
-  } satisfies Parameters<typeof bindReleaseCreation>[0]
-}
+import { source, frozen, creationPorts, context } from './fixtures'
 
 it('岗位关联已变更时，固化历史版本和创建分享都不执行', async () => {
   const ports = creationPorts()
   const create = bindReleaseCreation(ports)
 
   await expect(
-    create('other', 'saved-current', { purpose: 'application', jobId: 'job' }),
+    create(
+      'other',
+      'saved-current',
+      { purpose: 'application', jobId: 'job' },
+      context(),
+    ),
   ).rejects.toThrow('简历已更换')
 
   expect(ports.freezeSaved).not.toHaveBeenCalled()
@@ -69,13 +28,19 @@ it('投递版本已固化但创建分享结果未知时，不自动重试或执�
   ports.insert.mockRejectedValueOnce(timeout)
 
   await expect(
-    create('resume', 'saved-current', { purpose: 'application', jobId: 'job' }),
-  ).rejects.toBe(timeout)
+    create(
+      'resume',
+      'saved-current',
+      { purpose: 'application', jobId: 'job' },
+      context(),
+    ),
+  ).rejects.toMatchObject({ phase: 'insert-unknown', cause: timeout })
 
   expect(ports.freezeSaved).toHaveBeenCalledWith(
     'resume',
     '用于投递公司的版本',
     'job',
+    expect.objectContaining({ onFrozen: expect.any(Function) }),
   )
 
   expect(ports.insert).toHaveBeenCalledExactlyOnceWith(
@@ -100,12 +65,17 @@ it('密码激活失败时，仅清理已创建的链接，清理错误不覆盖�
   ports.remove.mockRejectedValueOnce(new Error('清理失败'))
 
   await expect(
-    create('resume', frozen, {
-      password: 'secret',
-      purpose: 'showcase',
-      showEmail: true,
-    }),
-  ).rejects.toBe(failure)
+    create(
+      'resume',
+      frozen,
+      {
+        password: 'secret',
+        purpose: 'showcase',
+        showEmail: true,
+      },
+      context(),
+    ),
+  ).rejects.toMatchObject({ phase: 'cleanup-unknown', cause: failure })
 
   expect(ports.insert).toHaveBeenCalledWith(
     'resume',
@@ -121,6 +91,7 @@ it('密码激活失败时，仅清理已创建的链接，清理错误不覆盖�
   expect(ports.activate).toHaveBeenCalledWith(
     'share',
     expect.objectContaining({ activate: true, password: 'secret' }),
+    expect.any(Function),
   )
 
   expect(ports.read).not.toHaveBeenCalled()

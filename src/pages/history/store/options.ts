@@ -1,5 +1,5 @@
-import { listHistoryResumeOptions } from '@/modules/library/adapters/options/history-resumes'
-import { listJobOptionPage } from '@/modules/tracker/adapters/company/job-options'
+import { listHistoryResumeOptions } from '@/composition/resume/catalog/history'
+import { listJobOptionPage } from '@/composition/tracker/job-options'
 import { createOptionWindow } from './option-window'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
 import useUserStore from '@/store/user'

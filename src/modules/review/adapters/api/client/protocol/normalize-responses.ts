@@ -2,7 +2,7 @@ import type {
   ResumeCommentEvent,
   ResumeCommentEventType,
 } from '@/modules/review/contracts/threads.ts'
-import { ResumeCommentClientError } from '../transport/error'
+import { CommentError } from '../../../../contracts/errors'
 import {
   normalizeAccessibleScope,
   normalizeCounts,
@@ -17,7 +17,7 @@ import type {
   CommentBootstrapResult,
   CommentMutationResult,
   CommentResponseTelemetry,
-} from '../types'
+} from '../../../../contracts/protocol'
 import {
   asArray,
   asNullableString,
@@ -111,7 +111,7 @@ export function readBootstrapTelemetry({
     typeof meta.repair !== 'boolean' ||
     typeof meta.coldStart !== 'boolean'
   ) {
-    throw new ResumeCommentClientError(
+    throw new CommentError(
       'unexpected',
       '评论服务协议不兼容',
       undefined,

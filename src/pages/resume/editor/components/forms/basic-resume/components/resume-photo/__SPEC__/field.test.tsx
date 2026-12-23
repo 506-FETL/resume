@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useForm } from 'react-hook-form'
-import type { BasicFormInput } from '@/modules/resume/contracts/snapshot'
+import type { BasicFormInput } from '@/modules/resume/contracts/schema/form/identity/basic'
 import { ResumePhotoField } from '..'
 import { cropResumePhoto, readPhotoFile } from '../utils'
 

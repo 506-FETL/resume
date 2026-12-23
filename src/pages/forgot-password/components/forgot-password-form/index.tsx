@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AuthPanel } from '@/flows/identity/components/auth-form/panel'
 import { sanitizeAppRedirect } from '@/modules/identity/application/auth/redirect'
-import { authErrorMessage } from '@/modules/identity/adapters/auth-error'
-import { sendRecoveryEmail } from '@/modules/identity/adapters/recovery-email'
+import { authErrorMessage } from '@/composition/identity/errors'
+import { sendRecoveryEmail } from '@/composition/identity/password'
 
 export function ForgotPasswordForm() {
   const [params] = useSearchParams()

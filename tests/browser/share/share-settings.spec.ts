@@ -75,6 +75,7 @@ test('新建审阅分享只在提交时读取所选历史版本，重试保留�
         json: { message: '创建失败，请重试' },
       })
 
+    created.token = route.request().postDataJSON().p_token
     links.unshift(created)
 
     return route.fulfill({ json: created.id })

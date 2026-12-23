@@ -1,5 +1,5 @@
 import type { EditableResumeView } from '@/modules/optimization/domain/variant/types'
-import { VARIANT_FIELD_MAPPINGS } from '@/modules/resume/contracts/snapshot'
+import { VARIANT_FIELD_MAPPINGS } from '@/modules/resume/contracts/schema/variant/fields'
 
 export interface JdPromptPair {
   system: string

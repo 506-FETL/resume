@@ -24,7 +24,7 @@ import {
 } from '@/store/tracker/account-scope'
 import useTrackerStore, { getTrackerConflictAction } from '../../store'
 import { selectTrackerDrawerJob } from '../../store/selectors'
-import { getTrackerErrorMessage } from '../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 type ConfirmKind = 'reject' | 'delete' | 'jump-offer'
 

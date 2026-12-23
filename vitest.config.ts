@@ -39,7 +39,7 @@ export default defineConfig({
       thresholds: {
         'src/lib/data/read-cache.ts': { lines: 100, branches: 100 },
         'src/routes/policy.ts': { lines: 100, branches: 100 },
-        'src/modules/assistant/adapters/supabase/history-cache.ts': {
+        'src/modules/assistant/application/conversation-history.ts': {
           lines: 100,
           branches: 100,
         },

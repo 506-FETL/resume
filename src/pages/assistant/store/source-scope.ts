@@ -1,6 +1,6 @@
 import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
 import type { AiUserReference } from '@/modules/assistant/contracts/types'
-import { readSourceCatalogPage } from '@/modules/experience/adapters/remote/source-catalog'
+import { readSourceCatalogPage } from '@/composition/experience/catalog'
 import { useExperienceSourcesStore } from '@/flows/experience/sources'
 import useUserStore from '@/store/user'
 import { restoreFileVersions } from './follow-up-sources'

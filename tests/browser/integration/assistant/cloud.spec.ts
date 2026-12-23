@@ -138,7 +138,7 @@ test('ATS 修复旧经历只提交目标栏目，保留修改前的条目身份�
   await page.evaluate(async (id) => {
     const { syncAutomergeDocument } = await window.assistant.sync()
 
-    await syncAutomergeDocument(id, [
+    const suggestions = [
       {
         kind: 'replace_text',
         valueType: 'string',
@@ -153,7 +153,9 @@ test('ATS 修复旧经历只提交目标栏目，保留修改前的条目身份�
         reason: '测试',
         fixed: false,
       },
-    ])
+    ]
+
+    await syncAutomergeDocument(id, suggestions)
   }, resumeId)
 
   expect(cloud.calls).toHaveLength(2)

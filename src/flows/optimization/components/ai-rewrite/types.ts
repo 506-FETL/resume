@@ -1,11 +1,11 @@
-import type { RewriteAction } from '@/modules/model/application/rewrite-request'
+import type { RewriteAction } from '@/modules/optimization/contracts/rewrite-request'
 
 export type {
   RewriteAction,
   RewriteSectionKey,
   RewriteFieldContext,
   RewriteRequestArgs,
-} from '@/modules/model/application/rewrite-request'
+} from '@/modules/optimization/contracts/rewrite-request'
 
 export interface RewriteCandidate {
   id: string

@@ -1,4 +1,4 @@
-import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/persisted'
+import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 
 export interface ResumePreviewRequest {
   accountId: string | null

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
-import { listRelationOptions } from '@/modules/library/adapters/options/relations'
+import { listRelationOptions } from '@/composition/resume/catalog/relations'
 
 type ResumeOption = { resume_id: string; display_name: string | null }
 

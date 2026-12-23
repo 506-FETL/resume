@@ -1,5 +1,5 @@
 import type { TrackerCounts, TrackerHistoryCounts } from '../../contracts/reads'
-import { getTrackerErrorMessage } from '@/modules/tracker/domain/process/errors'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import type { PersistenceRuntime } from '../workflow/runtime'
 import { filterJobs } from '@/modules/tracker/domain/process/filtering'
 import { isJobPendingFollowUp } from '@/modules/tracker/domain/process/follow-up'

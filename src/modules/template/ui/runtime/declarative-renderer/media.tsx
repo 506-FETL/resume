@@ -1,7 +1,7 @@
 import type {
   TemplateNode,
   RenderScope,
-} from '@/modules/template/domain/declarative/types'
+} from '@/modules/template/contracts/definition'
 import type { TemplateRenderContext, NodePresentation } from './types'
 import type { ReactNode } from 'react'
 import { resolveBinding } from '@/modules/template/domain/declarative/binding/bindings'

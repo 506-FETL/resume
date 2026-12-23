@@ -1,5 +1,5 @@
-import type { ResumeType } from '@/modules/resume/contracts/snapshot'
-import { updateConversationResumeBinding } from '@/modules/assistant/adapters/supabase'
+import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
+import { updateConversationResumeBinding } from '@/composition/assistant/conversations'
 import {
   activeConversationId,
   setConversationResume,

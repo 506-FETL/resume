@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { expect, test } from 'vitest'
+import { createCitationLinks } from '@/modules/assistant/contracts/citation'
 import {
   collectCitationEvidence,
   collectPreviousCitationEvidence,
@@ -9,7 +10,8 @@ import {
 import { createCitationEvidenceRetainer } from '../../evidence/retain-citation-evidence'
 import { toModelMessages } from '../to-model-messages'
 import { getToolName, isToolUIPart } from 'ai'
-import { getToolResultState, toMessageParts } from '../to-message-parts'
+import { getToolResultState } from '../to-message-parts'
+import { toMessageParts } from '@/modules/assistant/adapters/message-parts'
 import { block, call, message, relation, source } from '../../__SPEC__/messages'
 
 const ref = { ...source, blockId: block.id }
@@ -100,6 +102,7 @@ test('保留当前回复中实际引用的同源历史证据并去重', () => {
   const retain = createCitationEvidenceRetainer(
     [message('1', [read])],
     [source],
+    createCitationLinks(location.href).parse,
   )
 
   const text = { type: 'text' as const, text: '[来源](' + url + ') ' + url }

@@ -1,6 +1,6 @@
 import { next as Automerge } from '@automerge/automerge'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { ResumeNotFoundError } from '@/modules/resume/domain/identity'
+import { ResumeNotFoundError } from '@/modules/resume/contracts/identity'
 import useResumeConfigStore from '../config'
 import useResumeStore from '../form'
 import { applyResumeFieldToDocument } from '../apply-field'
@@ -32,23 +32,25 @@ vi.mock('@/modules/resume/adapters/automerge/document/read-snapshot', () => ({
   readAutomergeSnapshot: io.snapshot,
 }))
 
-vi.mock('@/modules/resume/adapters/supabase/get-by-id', () => ({
-  getResumeById: io.cloud,
+vi.mock('@/composition/resume/content/cloud-reads', () => ({
+  readCloudResumeAppearance: io.cloud,
 }))
 
-vi.mock('@/modules/identity/adapters/supabase', () => ({
+vi.mock('@/composition/identity/session', () => ({
   getCurrentUser: io.user,
 }))
 
-vi.mock('@/modules/resume/adapters/indexeddb', async () => ({
-  ...(await import('@/modules/resume/domain/identity')),
+vi.mock('@/composition/resume/offline/local-changes', () => ({
   updateOfflineResume: io.saveLocal,
+}))
+
+vi.mock('@/modules/resume/adapters/indexeddb/queries', () => ({
   getOfflineResumeById: io.readLocal,
 }))
 
-vi.mock('@/store/user', () => ({
-  default: {
-    getState: () => ({ currentUser: { id: 'owner' }, accountRevision: 1 }),
+vi.mock('@/composition/identity/account', () => ({
+  accountIdentity: {
+    getState: () => ({ userId: 'owner', accountRevision: 1 }),
     subscribe: io.subscribe,
   },
 }))
@@ -302,10 +304,7 @@ it('旧经历补齐条目身份后先保存，再允许按条目标注', async (
 
 it('账号在初始化中途发生变化时销毁未绑定的文档管理器', async () => {
   manager.initialize.mockImplementationOnce(async () => {
-    io.subscribe.mock.calls[0][0](
-      { currentUser: null },
-      { currentUser: { id: 'owner' } },
-    )
+    io.subscribe.mock.calls[0][0]({ userId: null }, { userId: 'owner' })
 
     return handle
   })

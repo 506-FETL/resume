@@ -1,10 +1,11 @@
+import { trackerBusinessDate } from '@/modules/tracker/domain/process/business-date'
 import { ALL_APPLICATION_STATUSES } from '@/modules/tracker/domain/process/status'
 import type {
   ApplicationStatus,
   JobApplication,
   ViewMode,
 } from '@/modules/tracker/contracts/jobs'
-import { getTrackerErrorMessage } from '@/modules/tracker/domain/process/errors'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import type {
   TrackerFilters,
   TrackerCounts,
@@ -23,17 +24,13 @@ const LIST_SIZE = 32
 const COLUMN_SIZE = 12
 
 function createRange(archived: boolean, filters: TrackerFilters, now: Date) {
-  const date = new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
-    .toISOString()
-    .slice(0, 10)
-
   return {
     archived,
     filters: {
       ...filters,
       ...(filters.metric === 'pending'
         ? {
-            today: date,
+            today: trackerBusinessDate(now),
             staleBefore: new Date(now.getTime() - 7 * 86400000).toISOString(),
           }
         : {}),

@@ -1,4 +1,6 @@
 import supabase from '@/lib/transport/supabase/client'
+import type { PublicationScope } from '../../contracts/publication'
+import { confirmsVersion } from '../../domain/receipt'
 import { toShareVersionSourcePatch } from '../../domain/version-source'
 import type {
   ResolvedResumeShareRelease,
@@ -8,9 +10,9 @@ import { getResumeShareRecord } from './records'
 
 export const SHARE_PUBLISH_TIMEOUT_MS = 15_000
 
-export const sharePublishRequests = new Map<
+const sharePublishRequests = new Map<
   string,
-  Promise<ResumeShareRecord>
+  { intent: string; request: Promise<ResumeShareRecord> }
 >()
 
 export function toPublishError(error: unknown, timedOut: boolean): Error {
@@ -48,9 +50,10 @@ export function toShareReleaseRpcParameters(
   }
 }
 
-export async function performResumeShareReleasePublish(
+async function performResumeShareReleasePublish(
   shareId: string,
   release: ResolvedResumeShareRelease,
+  scope: PublicationScope,
 ): Promise<ResumeShareRecord> {
   const controller = new AbortController()
   let timedOut = false
@@ -61,7 +64,9 @@ export async function performResumeShareReleasePublish(
   }, SHARE_PUBLISH_TIMEOUT_MS)
 
   try {
-    const { error } = await supabase
+    scope.assertCurrent()
+
+    const { data, error } = await supabase
       .rpc('publish_resume_share_release', {
         ...toShareReleaseRpcParameters(release),
         p_share_id: shareId,
@@ -70,7 +75,28 @@ export async function performResumeShareReleasePublish(
 
     if (error) throw error
 
-    return await getResumeShareRecord(shareId, controller.signal)
+    scope.assertCurrent()
+
+    const receipt =
+      Array.isArray(data) && data.length === 1 ? data[0] : undefined
+
+    if (!receipt?.release_id || !Number.isSafeInteger(receipt.release_no))
+      throw new Error('未收到有效的分享发布回执，请刷新核实')
+
+    const record = await getResumeShareRecord(shareId, controller.signal)
+
+    scope.assertCurrent(record.user_id)
+
+    if (
+      record.id !== shareId ||
+      record.user_id !== scope.ownerId ||
+      record.currentReleaseId !== receipt.release_id ||
+      record.currentRelease.releaseNo !== receipt.release_no ||
+      !confirmsVersion(record, release)
+    )
+      throw new Error('分享当前版本与发布回执不一致，请刷新核实')
+
+    return record
   } catch (error) {
     throw toPublishError(error, timedOut)
   } finally {
@@ -82,19 +108,29 @@ export async function performResumeShareReleasePublish(
 export function publishResumeShareRelease(
   shareId: string,
   release: ResolvedResumeShareRelease,
+  scope: PublicationScope,
 ): Promise<ResumeShareRecord> {
+  const intent = JSON.stringify([
+    scope.ownerId,
+    scope.generation,
+    toShareReleaseRpcParameters(release),
+  ])
+
   const pending = sharePublishRequests.get(shareId)
 
-  if (pending) return pending
+  if (pending) {
+    if (pending.intent === intent) return pending.request
 
-  const request = performResumeShareReleasePublish(shareId, release).finally(
-    () => {
-      if (sharePublishRequests.get(shareId) === request)
-        sharePublishRequests.delete(shareId)
-    },
-  )
+    return Promise.reject(new Error('该链接有其他发布正在进行，请稍后重试'))
+  }
 
-  sharePublishRequests.set(shareId, request)
+  const request = performResumeShareReleasePublish(
+    shareId,
+    release,
+    scope,
+  ).finally(() => sharePublishRequests.delete(shareId))
+
+  sharePublishRequests.set(shareId, { intent, request })
 
   return request
 }

@@ -1,3 +1,4 @@
+import { preloadTemplate } from '@/flows/resume/preload-template'
 import type { RefObject } from 'react'
 import type { LoadedDocumentIdentity } from './route'
 import { hydrateLoadedAppearance } from './appearance'
@@ -23,6 +24,7 @@ export function createOwnerResumeLoader(
     }
 
     const result = await loadResumeData(targetResumeId, {
+      preloadTemplate,
       source: { kind: 'owner' },
     })
 

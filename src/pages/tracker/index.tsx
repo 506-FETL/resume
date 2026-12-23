@@ -28,7 +28,8 @@ import ViewTransition from './components/view-transition'
 import { useTrackerJobs } from './hooks/use-tracker-jobs'
 import useTrackerStore, { showFocusedTrackerJobs } from './store'
 import { selectTrackerListJobs } from './store/selectors'
-import { filterJobs, getTrackerLoadErrorMeta } from './utils'
+import { filterJobs } from './utils'
+import { getTrackerLoadErrorMeta } from '@/modules/tracker/ui/load-error'
 
 function TrackerContent() {
   const {

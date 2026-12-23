@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { expect, test } from 'vitest'
-import { mergeImportMapping } from '../../adapters/mapping'
+import { mergeImportMapping } from '@/composition/import/mapping'
 import { parseResumeText } from '../parse'
-import { resumeHtmlToText } from '../../adapters/text'
+import { resumeHtmlToText } from '@/lib/html/resume-text'
 import { validateImportMapping } from '../../../../../supabase/functions/shared/resume-import-contract'
 import { mappingSource } from './mapping-source'
 

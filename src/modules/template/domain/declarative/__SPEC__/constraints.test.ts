@@ -1,8 +1,11 @@
 import { it, expect } from 'vitest'
-import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/snapshot'
+import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/schema/config/appearance'
 import { validateTemplateDefinition as validate } from '../constraints/validate'
 import { isSafeTemplatePath } from '../constraints/svg-path'
-import type { TemplateNode, TemplateDefinition } from '../types'
+import type {
+  TemplateNode,
+  TemplateDefinition,
+} from '@/modules/template/contracts/definition'
 import {
   createTemplateStyleEnvironment,
   resolveLayoutStyle,

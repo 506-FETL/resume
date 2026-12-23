@@ -3,8 +3,8 @@ import { Spinner } from '@/components/ui/spinner'
 import { PaperSkeleton } from '@/components/loading-skeleton'
 import { galleryGrid, TemplateGridSkeleton } from './skeleton'
 import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
-import type { TemplateCatalogItem } from '@/modules/template/adapters/source/types'
-import type { ResumeTemplateBinding } from '@/modules/resume/contracts/snapshot'
+import type { TemplateCatalogItem } from '@/modules/template/contracts/source'
+import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import {
   Check,
   LayoutGrid,
@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/select'
 import { DURATION, EASE, staggerDelay } from '@/lib/motion'
 import { toTemplateBinding } from '@/modules/template/domain/binding'
-import { templateKey } from '@/modules/template/adapters/source/types'
+import { templateKey } from '@/modules/template/contracts/catalog-keys'
 import { cn } from '@/lib/utils'
 import { useTemplateIntersection } from '@/flows/template/catalog/hooks/use-template-intersection'
 import { useTemplatePreview } from '@/flows/template/catalog/hooks/use-template-preview'

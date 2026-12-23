@@ -26,7 +26,7 @@ vi.mock('@/lib/transport/supabase/client', () => ({
   default: { from: () => query },
 }))
 
-vi.mock('@/modules/library/adapters/supabase/library', () => ({
+vi.mock('@/modules/resume/contracts/catalog', () => ({
   RESUME_LIBRARY_PAGE_SIZE: 2,
 }))
 

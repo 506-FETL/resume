@@ -9,7 +9,7 @@ import ScaledReadonlyPreview from '@/flows/template/components/resume/scaled-rea
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { CONTENT_SWITCH } from '@/lib/motion'
 import Zoom from '../zoom'
-import { fetchSharedResume } from '@/modules/share/adapters/share-view'
+import { fetchSharedResume } from '@/composition/share/view'
 
 export default function Preview({
   token,

@@ -1,7 +1,7 @@
 import type { PropsWithChildren, Ref } from 'react'
 import type { ResumeDocumentStateChange } from './types'
 import type { TemplateDefinition } from '@/modules/template/domain/definition-schema'
-import type { ResumeAppearanceConfig } from '@/modules/resume/contracts/snapshot'
+import type { ResumeAppearanceConfig } from '@/modules/resume/contracts/schema/config/appearance'
 import { useLayoutEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
 import CanonicalPagedDocument from './canonical-paged-document'

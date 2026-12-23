@@ -1,6 +1,6 @@
 import type { ResumeLoadResult } from '@/store/resume/helpers/sync-service'
-import { CollaborationOperationError } from '@/flows/collaboration'
-import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/snapshot'
+import { CollaborationOperationError } from '@/modules/collaboration/contracts/errors'
+import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/schema/config/appearance'
 import useResumeConfigStore from '@/store/resume/config'
 import useResumeStore from '@/store/resume/form'
 

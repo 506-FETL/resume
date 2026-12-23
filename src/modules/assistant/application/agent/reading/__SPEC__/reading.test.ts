@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, test, vi } from 'vitest'
-import { fileCitationUrl } from '../experience-file-input'
 import { createFileTurn } from '@/flows/assistant/file-turn'
 import { FILE_MODEL } from '../../context/context-budget'
 import { createExperienceReadTool } from '../experience-read-tool'
@@ -28,7 +27,7 @@ vi.mock('@/flows/experience/sources', () => ({
   useExperienceSourcesStore: { getState: () => ({ read, original }) },
 }))
 
-vi.mock('@/modules/experience/adapters/file-view', () => ({
+vi.mock('@/modules/experience/adapters/file-view/render', () => ({
   isOfficeFileView: () => false,
   renderExperienceFileView: view,
 }))
@@ -261,7 +260,7 @@ test('仅将原件和指定页面附到最后一条问题，确认投递后才�
     { sources: [{ file: true }, { page: 2 }] },
   ])
 
-  expect(fileCitationUrl(source, { sheet: '一 & 二' })).toContain('sheet=')
+  expect(files().citationUrl(source, { sheet: '一 & 二' })).toContain('sheet=')
   expect(() => turn.withFiles({ messages: [] })).toThrow(/用户问题/)
 })
 
@@ -283,6 +282,6 @@ test('取消、附件移除、超出文件上限时终止读取', async () => {
   expect(await execute()(input)).toMatchObject({
     mode: 'file',
     file: true,
-    citationUrl: fileCitationUrl(source),
+    citationUrl: files().citationUrl(source),
   })
 })

@@ -1,9 +1,9 @@
 import { useCallback, useState } from 'react'
-import { deleteCommentCache } from '@/modules/review/adapters/api/cache.ts'
+import { deleteCommentCache } from '@/composition/review/comment-cache'
 import { useResumeCommentContext } from '../../context'
 import type { ResumeCommentThread } from '@/modules/review/contracts/threads'
 import { countsAfterThreadRemoval } from './helpers'
-import { useCommentActor, useCommentReadContext } from './use-comment-access'
+import { useCommentReadContext } from './use-comment-access'
 import { useCommentCreation } from './use-comment-creation'
 import { useCommentMutation } from './use-comment-mutation'
 import { useCommentReadActions } from './use-comment-read-actions'
@@ -16,7 +16,6 @@ export function useCommentActions() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const resolveReadContext = useCommentReadContext()
-  const prepareActor = useCommentActor()
 
   const { markThreadRead, markAllRead } = useCommentReadActions(
     setPendingAction,
@@ -24,16 +23,10 @@ export function useCommentActions() {
     resolveReadContext,
   )
 
-  const { execute } = useCommentMutation(
-    setPendingAction,
-    setErrorMessage,
-    prepareActor,
-  )
+  const { execute } = useCommentMutation(setPendingAction, setErrorMessage)
 
-  const { sendPendingCreation, createThread, createReply } = useCommentCreation(
-    setErrorMessage,
-    prepareActor,
-  )
+  const { sendPendingCreation, createThread, createReply } =
+    useCommentCreation(setErrorMessage)
 
   const refreshThreads = useCallback(
     async (eventSeq?: number) => {

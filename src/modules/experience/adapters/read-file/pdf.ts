@@ -1,5 +1,5 @@
 import { openPdfDocument } from '@/lib/media/pdf-document'
-import { createPdfTextAssembler } from '@/modules/import/adapters/pdf-text'
+import { createPdfTextAssembler } from '@/lib/media/text/pdf-text'
 import { checkAbort, createFileContent } from './shared'
 
 export async function readPdf(data: ArrayBuffer, signal?: AbortSignal) {

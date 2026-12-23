@@ -1,6 +1,6 @@
 import { createDeferredComponent } from '@/components/deferred-content'
 import { OriginalPreviewPlaceholder } from './placeholder'
-import { loadPdfEngine } from '@/modules/experience/adapters/file-view/pdf-engine'
+import { loadPdfEngine } from '@/composition/experience/pdf'
 
 export const PdfPreview = createDeferredComponent(
   async () => {

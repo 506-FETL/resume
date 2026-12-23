@@ -30,30 +30,30 @@ vi.mock('@/lib/transport/supabase/client', () => ({
   default: { from: db.from },
 }))
 
-vi.mock('@/modules/resume/adapters/history/queries/resume', () => ({
-  getResumeHistoryResume: db.resume,
+vi.mock('@/modules/resume/contracts/history-list', () => ({
+  HISTORY_PAGE_SIZE: 2,
 }))
 
-vi.mock('@/modules/resume/adapters/history/queries/timeline', () => ({
-  HISTORY_PAGE_SIZE: 2,
+vi.mock('@/composition/resume/history/timeline', () => ({
   listHistoryVersionPage: db.timeline,
 }))
 
-vi.mock('@/modules/resume/adapters/history/queries/versions', () => ({
+vi.mock('@/composition/resume/history/versions', () => ({
+  getResumeHistoryResume: db.resume,
   getResumeHistoryVersionSnapshot: db.snapshot,
 }))
 
-vi.mock('@/modules/resume/adapters/history/queries', () => ({
+vi.mock('@/composition/resume/history/commands', () => ({
   createResumeHistoryVersion: db.create,
   updateResumeHistoryVersion: db.update,
   deleteResumeHistoryVersion: db.remove,
-}))
-
-vi.mock('@/modules/resume/adapters/history/restore', () => ({
   restoreResumeHistoryVersion: db.restore,
 }))
 
-vi.mock('@/modules/tracker/adapters/company/queries', () => ({
+vi.mock('@/composition/tracker/job-options', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@/composition/tracker/job-options')
+  >()),
   listJobOptions: db.jobs,
 }))
 

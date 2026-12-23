@@ -1,7 +1,7 @@
-import type { ResumeSchema } from '@/modules/resume/contracts/snapshot'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import type { WritingSample } from '../analysis-rules/resume'
-import { VARIANT_FIELD_MAPPINGS } from '@/modules/resume/contracts/snapshot'
-import { resumeHtmlToText } from '@/modules/import/adapters/text'
+import { VARIANT_FIELD_MAPPINGS } from '@/modules/resume/contracts/schema/variant/fields'
+import { resumeHtmlToText } from '@/lib/html/resume-text'
 import {
   jobTerms,
   keywordPattern,

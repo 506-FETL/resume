@@ -14,8 +14,9 @@ export interface ResumeListState
   _localDeletingIds: Set<string>
 
   loadResumes: () => Promise<void>
-  deleteResume: (id: string) => void
-  deleteResumes: (ids: string[]) => Promise<string[]>
+  deleteResumes: (
+    ids: string[],
+  ) => Promise<{ removed: string[]; failed: string[] }>
   updateResume: (
     resumeId: string,
     updates: { display_name: string; description: string },

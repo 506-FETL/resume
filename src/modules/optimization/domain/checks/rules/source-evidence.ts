@@ -1,6 +1,6 @@
 import type { ReadText } from '../targets'
 import type { PreparationRecord } from '@/modules/optimization/domain/preparation/types'
-import type { ORDERType } from '@/modules/resume/contracts/snapshot'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { isCheckSectionVisible } from '../targets'
 import type { CheckSnapshot, CheckTarget } from '../types'
 import type { NewIssue } from './issue-types'

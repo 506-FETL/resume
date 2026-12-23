@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react'
-import type { ORDERType } from '@/modules/resume/contracts/snapshot'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
 
 export type CreationEntry = 'choose' | 'import' | 'profile' | 'blank' | 'resume'
 

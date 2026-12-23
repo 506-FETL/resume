@@ -1,4 +1,4 @@
-import type { TemplateCardSummary } from '@/modules/template/adapters/source/types'
+import type { TemplateCardSummary } from '@/modules/template/contracts/source'
 import {
   useCallback,
   useEffect,

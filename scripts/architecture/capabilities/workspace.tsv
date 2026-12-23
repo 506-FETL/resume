@@ -1,0 +1,12 @@
+provider	loading	runtime	consumer	symbols
+src/modules/workspace/application/insights.ts	static	browser	src/composition/workspace/insights.ts	readWorkspaceRound,workspacePeriod
+src/modules/workspace/contracts/dashboard-query.ts	static	browser	src/flows/workspace/start/query.ts	dashboardFields,dashboardOrder,dashboardPreviewFields
+src/modules/workspace/contracts/dashboard-query.ts	static	node	server/workspace-start/cards.ts	dashboardFields,dashboardOrder,dashboardPreviewFields
+src/modules/workspace/contracts/insights.ts	type	browser	src/pages/index/hooks/dashboard-insights/jobs.ts	type DashboardJobs
+src/modules/workspace/contracts/insights.ts	type	browser	src/pages/index/hooks/dashboard-insights/resources.ts	type WorkspaceSection
+src/modules/workspace/contracts/insights.ts	type	browser	src/pages/index/hooks/dashboard-insights/types.ts	type WorkspaceInsights
+src/modules/workspace/contracts/insights.ts	type	browser	src/pages/index/job-priorities.ts	type DashboardJobs
+src/modules/workspace/contracts/read-error.ts	static	browser	src/pages/index/hooks/dashboard-insights/resource-store.ts	WorkspaceReadError
+src/modules/workspace/contracts/read-error.ts	static	browser	src/pages/index/store.ts	WorkspaceReadError
+src/modules/workspace/domain/week.ts	static	browser	src/pages/index/components/insight-cards/activity-chart/index.tsx	localDateKey
+src/modules/workspace/domain/week.ts	static	browser	src/pages/index/hooks/dashboard-insights/extras.ts	dashboardDayStarts,localDateKey

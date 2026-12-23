@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/snapshot'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { EditorOpening } from '../components/editor-opening'
@@ -48,7 +48,7 @@ vi.mock('@/modules/template/ui/runtime/context/resume-data-context', () => ({
   buildTemplateResumeData: () => ({}),
 }))
 
-vi.mock('@/modules/resume/contracts/schema/persisted', () => ({
+vi.mock('@/modules/resume/contracts/schema/config/appearance', () => ({
   normalizeResumeAppearance: () => ({}),
 }))
 

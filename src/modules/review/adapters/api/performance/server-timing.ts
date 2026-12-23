@@ -1,4 +1,4 @@
-import type { CommentBootstrapClientStage } from '../client.ts'
+import type { CommentBootstrapClientStage } from '../../../contracts/protocol'
 import type { CommentServerDurations, CommentServerTimingName } from './types'
 
 export const COMMENT_SERVER_TIMING_NAMES = new Set<CommentServerTimingName>([

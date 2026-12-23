@@ -1,8 +1,8 @@
-import type { TemplateDefinition } from '../domain/declarative/types'
+import type { TemplateDefinition } from '@/modules/template/contracts/definition'
 
 export type { TemplateDefinition }
 
-export type { TemplateRef } from '../domain/definition-schema'
+export type { TemplateRef } from './identity'
 
 export interface PublishedTemplateManifest {
   schemaVersion: 3

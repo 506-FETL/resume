@@ -2,7 +2,7 @@ import type { PointerEvent } from 'react'
 import type {
   ExampleRef,
   TemplateCatalogItem,
-} from '@/modules/template/adapters/source/types'
+} from '@/modules/template/contracts/source'
 import { useCallback, useEffect, useRef } from 'react'
 import { TEMPLATE_PREFETCH_DELAY_MS } from '../const'
 import { prefetchTemplatePreview } from '@/flows/template/catalog/utils'

@@ -19,8 +19,8 @@ import { DURATION, EASE, SPRING } from '@/lib/motion'
 import {
   honorsCertificatesFormSchema,
   PRESET_CERTIFICATES,
-} from '@/modules/resume/contracts/snapshot'
-import { createResumeEntryId } from '@/modules/resume/adapters/entry-id'
+} from '@/modules/resume/contracts/schema/form/qualifications/honorsCertificates'
+import { createResumeEntryId } from '@/composition/resume/document/entry-id'
 import { cn } from '@/lib/utils'
 import { RichTextFieldEditor } from '@/pages/resume/editor/components/forms/shared/rich-text-field-editor'
 import useResumeStore from '@/store/resume/form'

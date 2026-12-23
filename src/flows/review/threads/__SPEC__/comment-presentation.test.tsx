@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { CommentBody } from '../components/threads/comment-body'
 import { CommentSourceSelector } from '../components/composer/comment-source-selector'
 import { ResumeCommentContext } from '../comment-context'
-import { ResumeCommentClient } from '../../../../modules/review/adapters/api/client'
+import { createCommentSession } from '@/composition/review/comments'
 import { createResumeCommentStore } from '../../../../modules/review/ui/store/create-store'
 import { bootstrap, date, owner } from './fixtures'
 
@@ -14,13 +14,16 @@ vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => media.reduced,
 }))
 
-vi.mock(
-  '../../../../modules/review/adapters/api/client/transport/auth-token',
-  () => ({
-    getCommentAuthToken: async () => null,
-    cachedAuthUserId: 'me',
-  }),
-)
+vi.mock('@/lib/transport/supabase/client', () => ({
+  default: {
+    auth: {
+      onAuthStateChange: vi.fn(),
+      getSession: async () => ({
+        data: { session: { user: { id: 'me' }, access_token: null } },
+      }),
+    },
+  },
+}))
 
 const finish = vi.fn()
 
@@ -81,7 +84,7 @@ test('历史版本未读提示按版本隔离，切换后重新加载期间禁�
 
   store.getState().replaceScope(bootstrap())
 
-  const client = new ResumeCommentClient(owner)
+  const { client, prepareActor } = createCommentSession(owner)
   const onChange = vi.fn()
 
   const props = {
@@ -105,7 +108,7 @@ test('历史版本未读提示按版本隔离，切换后重新加载期间禁�
 
   function selector(loading: boolean) {
     return (
-      <ResumeCommentContext value={{ client, store }}>
+      <ResumeCommentContext value={{ client, prepareActor, store }}>
         <CommentSourceSelector
           {...props}
           options={[...props.options]}

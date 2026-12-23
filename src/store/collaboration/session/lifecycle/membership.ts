@@ -1,5 +1,5 @@
-import { leaveCollaborationCommentSession } from '@/modules/collaboration/adapters/session/service'
-import type { CollaborationSessionStore } from '@/modules/collaboration/adapters/session/types'
+import { leaveCollaborationCommentSession } from '@/composition/collaboration/connections'
+import type { CollaborationSessionStore } from '@/modules/collaboration/contracts/session'
 import { isSamePendingGuestMembership } from './guards'
 import type {
   GuestMembershipIdentity,

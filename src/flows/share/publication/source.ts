@@ -1,18 +1,17 @@
 import { buildCommentAnchorDocument } from '@/modules/review/domain/anchors/document.ts'
-import { syncOwnerWorkingDocument } from '@/modules/review/adapters/api/working-document'
+import { syncOwnerWorkingDocument } from '@/composition/review/working-document'
 import { bindCurrentRelease } from '@/modules/share/application/current-release'
 import { resolveTemplate } from '@/modules/template/application/runtime/resolve-template'
 import { serializeTemplateForShare } from '@/modules/template/domain/share'
-import { resumeTemplateSource } from '@/modules/template/adapters/source'
-import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/snapshot'
+import { resumeTemplateSource } from '@/composition/template/catalog'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import { mapSourceToPersistedSnapshot } from '@/modules/resume/domain/snapshot'
 import { redactHiddenResumeSections } from '../../../../supabase/functions/shared/resume-share-redaction.ts'
-import { getResumeById } from '@/modules/resume/adapters/supabase/get-by-id'
-import { RESUME_PERSISTED_SELECTOR } from '@/modules/resume/contracts/persisted-fields'
+import { readSavedResumeSource } from '@/composition/resume/content/cloud-reads'
 import {
   getCurrentResumeVersion,
   getResumeVersionForShare,
-} from '@/modules/resume/adapters/history/queries'
+} from '@/composition/resume/history/versions'
 import type { ResumeHistoryShareReleaseRow } from '@/modules/resume/contracts/history'
 import type {
   CurrentResumeShareSnapshotProvider,
@@ -41,10 +40,7 @@ export async function buildResumeShareSnapshotSource(
 }
 
 export async function readSavedSnapshot(resumeId: string) {
-  const source = await getResumeById<Record<string, unknown>>(
-    resumeId,
-    `${RESUME_PERSISTED_SELECTOR},display_name`,
-  )
+  const source = await readSavedResumeSource(resumeId)
 
   const snapshot = mapSourceToPersistedSnapshot(source ?? {})
 
@@ -82,20 +78,43 @@ export async function resolveResumeShareRelease(input: {
   displayName: string | null
   selection: ShareVersionSelection
   getCurrentSource: CurrentResumeShareSnapshotProvider
+  assertCurrent?: () => void
 }): Promise<ResolvedResumeShareRelease> {
   if (input.selection.kind === 'current')
-    return resolveCurrentRelease(input.resumeId, input.getCurrentSource)
+    return resolveCurrentRelease(
+      input.resumeId,
+      input.getCurrentSource,
+      input.assertCurrent,
+    )
 
   const version = await getResumeVersionForShare(
     input.resumeId,
     input.selection.versionId,
   )
 
+  input.assertCurrent?.()
+
   return resolveHistoryResumeShareRelease(
     input.selection.versionId,
     version,
     input.displayName,
   )
+}
+
+export function historySource(
+  versionId: number,
+  version: ResumeHistoryShareReleaseRow,
+) {
+  return {
+    kind: 'history' as const,
+    versionId,
+    versionNo: version.version_no,
+    versionLabel:
+      version.version_name?.trim() ||
+      version.milestone_name?.trim() ||
+      '未命名版本',
+    versionCreatedAt: version.created_at,
+  }
 }
 
 export async function resolveHistoryResumeShareRelease(
@@ -114,16 +133,7 @@ export async function resolveHistoryResumeShareRelease(
 
   return {
     ...source,
-    source: {
-      kind: 'history',
-      versionId,
-      versionNo: version.version_no,
-      versionLabel:
-        version.version_name?.trim() ||
-        version.milestone_name?.trim() ||
-        '未命名版本',
-      versionCreatedAt: version.created_at,
-    },
+    source: historySource(versionId, version),
     versionId,
     documentRevision: version.document_revision,
     projectionReferenceDate: version.projection_reference_date,

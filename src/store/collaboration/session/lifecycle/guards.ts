@@ -1,8 +1,8 @@
-import { CollaborationOperationError } from '@/modules/collaboration/adapters/session/service'
+import { CollaborationOperationError } from '@/modules/collaboration/contracts/errors'
 import type {
   CollaborationSessionStore,
   PreparedGuestSession,
-} from '@/modules/collaboration/adapters/session/types'
+} from '@/modules/collaboration/contracts/session'
 import type {
   PendingGuestMembership,
   PendingHostAttempt,

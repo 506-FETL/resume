@@ -1,8 +1,6 @@
 import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
-import type {
-  PersistedResumeSnapshot,
-  ResumeTemplateBinding,
-} from '@/modules/resume/contracts/snapshot'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
+import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import { RefreshCw } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'

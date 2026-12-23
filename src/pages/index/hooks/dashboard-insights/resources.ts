@@ -1,10 +1,9 @@
-import {
-  subscribeWorkspaceChanges,
-  type WorkspaceSection,
-} from '@/flows/workspace/changes'
+import type { WorkspaceSection } from '@/modules/workspace/contracts/insights'
+import { subscribeWorkspaceChanges } from '@/composition/workspace/changes'
 import { createDashboardResource } from './resource-store'
-import { EMPTY_DASHBOARD_JOBS, loadDashboardJobs } from './jobs'
+import { EMPTY_DASHBOARD_JOBS } from './jobs'
 import {
+  loadDashboardJobs,
   getDashboardAtsSummary,
   listDashboardTrend,
   listDashboardVersions,

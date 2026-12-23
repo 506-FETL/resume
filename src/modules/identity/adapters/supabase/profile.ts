@@ -1,5 +1,6 @@
 import type { UserAttributes } from '@supabase/supabase-js'
 import supabase from '@/lib/transport/supabase/client'
+import { readSessionUser as getCurrentUser } from '@/lib/transport/supabase/session'
 
 export async function getUserProfile() {
   const user = await getCurrentUser()
@@ -17,13 +18,7 @@ export async function getUserProfile() {
   return data
 }
 
-export async function getCurrentUser() {
-  const { data, error } = await supabase.auth.getSession()
-
-  if (error) return null
-
-  return data.session?.user ?? null
-}
+export { getCurrentUser }
 
 export async function changeAvatar(file: File) {
   const user = await getCurrentUser()

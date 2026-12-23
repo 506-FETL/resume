@@ -187,10 +187,15 @@ export async function reserveDerivedPreparationId(
   return targetId
 }
 
-export async function completeDerivedPreparation(key: string) {
+export async function completeDerivedPreparation(key: string, draftId: string) {
   const db = await database()
+  const tx = db.transaction('drafts', 'readwrite')
+  const storageKey = `derived:${key}`
 
-  await db.delete('drafts', `derived:${key}`)
+  if ((await tx.store.get(storageKey)) === draftId)
+    await tx.store.delete(storageKey)
+
+  await tx.done
 }
 
 export async function loadTemplateCreationDraft(

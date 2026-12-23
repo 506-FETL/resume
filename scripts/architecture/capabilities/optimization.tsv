@@ -1,0 +1,119 @@
+provider	loading	runtime	consumer	symbols
+src/modules/optimization/application/changes.ts	static	browser	src/flows/workspace/project-changes.ts	analysisChanges
+src/modules/optimization/application/evidence.ts	static	browser	src/composition/optimization/evidence.ts	createEvidenceRecorder
+src/modules/optimization/application/proofread/request.ts	static	browser	src/flows/optimization/proofread.ts	createProofreader
+src/modules/optimization/application/structured.ts	static	browser	src/flows/model/structured.ts	createStructuredRequests
+src/modules/optimization/application/structured.ts	type	browser	src/composition/optimization/generate-variant.ts	type createStructuredRequests
+src/modules/optimization/application/transfer.ts	static	browser	src/composition/optimization/transfer.ts	prepareTransferTarget
+src/modules/optimization/application/variant/generate.ts	static	browser	src/composition/optimization/generate-variant.ts	generateVariant
+src/modules/optimization/application/variant/lineage.ts	static	browser	src/composition/optimization/lineage.ts	bindVariantTree
+src/modules/optimization/application/variant/lineage.ts	static	browser	src/composition/optimization/offline-lineage.ts	bindVariantTree
+src/modules/optimization/application/variant/ports.ts	type	browser	src/composition/optimization/generate-variant.ts	type DraftPort
+src/modules/optimization/contracts/ats.ts	type	browser	src/pages/optimize/components/advanced-tools/analysis-rules/suggestions.ts	type FindingsGroup,type Locate
+src/modules/optimization/contracts/ats.ts	type	browser	src/pages/optimize/components/advanced-tools/formatter/save.ts	type AtsEvaluationResult
+src/modules/optimization/contracts/ats.ts	type	browser	src/pages/optimize/types.ts	export type Action,export type AfterValue,export type AtsAssessmentMeta,export type AtsCreatePayload,export type AtsEvaluationResult,export type AtsLlmDraft,export type AtsPersistPatch,export type AtsRecordId,export type AtsWritableFieldKey,export type AtsWritableFields,export type ChecklistOption,export type Evidence,export type Finding,export type FindingsGroup,export type FixBlock,export type FixChecklistItem,export type Locate,export type Meta,export type Mode,export type Priority,export type RawValue,export type ReadabilityIndex,export type ScoreItem,export type ScoreKey,export type Scores,export type Severity,export type Suggestion,export type SuggestionKind,export type Summary,export type ValueType,export type WhyBlock
+src/modules/optimization/contracts/ats.ts	type	browser	src/pages/optimize/types.ts	type AtsRecordId
+src/modules/optimization/contracts/rewrite-request.ts	type	browser	src/flows/optimization/components/ai-rewrite/types.ts	export type RewriteAction,export type RewriteFieldContext,export type RewriteRequestArgs,export type RewriteSectionKey
+src/modules/optimization/contracts/rewrite-request.ts	type	browser	src/flows/optimization/components/ai-rewrite/types.ts	type RewriteAction
+src/modules/optimization/contracts/variant-lineage.ts	type	browser	src/flows/optimization/components/jd-variant/components/lineage-tree.tsx	type VariantTreeNode
+src/modules/optimization/contracts/variant-lineage.ts	type	browser	src/flows/optimization/components/jd-variant/hooks/use-lineage.ts	type VariantLineage
+src/modules/optimization/contracts/variant-lineage.ts	type	browser	src/flows/optimization/components/jd-variant/types.ts	type VariantLineage,type VariantTreeNode
+src/modules/optimization/contracts/variant.ts	type	browser	src/composition/optimization/generate-variant.ts	type GenerateVariantArgs,type GenerationScope
+src/modules/optimization/contracts/variant.ts	type	browser	src/flows/optimization/components/jd-variant/types.ts	export type GenerateVariantArgs,export type GeneratorPhase
+src/modules/optimization/contracts/variant.ts	type	browser	src/flows/optimization/components/jd-variant/types.ts	type GeneratorPhase
+src/modules/optimization/contracts/variant.ts	type	browser	src/store/jd-variant/generate/start-generation.ts	type GenerateVariantArgs,type GenerationProgress
+src/modules/optimization/contracts/variant.ts	type	browser	src/store/jd-variant/types.ts	type GenerateVariantArgs,type GeneratedVariant,type GenerationScope,type GeneratorPhase
+src/modules/optimization/domain/ats/assessment-input.ts	static	browser	src/pages/optimize/components/analysis/source-document/utils.ts	buildAtsAssessmentInput,isMeaningfulAtsValue
+src/modules/optimization/domain/ats/assessment-input/fields.ts	static	browser	src/pages/optimize/components/advanced-tools/analysis-rules/resume.ts	isMeaningfulAtsValue
+src/modules/optimization/domain/ats/constants.ts	static	browser	src/pages/assistant/components/assistant-canvas/resume-preview/annotation-controls/fields.ts	ATS_FIELD_LABELS,ATS_SECTION_LABELS
+src/modules/optimization/domain/ats/index.ts	static	browser	src/pages/optimize/components/analysis/custom-editor/card.tsx	isSuggestionReadyToApply
+src/modules/optimization/domain/ats/index.ts	static	browser	src/pages/optimize/store/analyze-resume.ts	buildAtsAssessmentInput,normalizeAtsEvaluationResult
+src/modules/optimization/domain/ats/rating.ts	static	browser	src/pages/optimize/utils/values.ts	export calculateRating
+src/modules/optimization/domain/ats/result/persisted-findings.ts	static	browser	src/pages/optimize/store/reports.ts	ensureAtsFindingsHaveSuggestions
+src/modules/optimization/domain/ats/result/suggestion-readiness.ts	static	browser	src/pages/optimize/components/advanced-tools/benchmark/save.ts	isNonEmptyPlainText,valueContainsUserInputPlaceholder
+src/modules/optimization/domain/ats/result/suggestion-readiness.ts	static	browser	src/pages/optimize/components/advanced-tools/formatter/finding-card.tsx	isSuggestionReadyToApply,suggestionNeedsUserInput
+src/modules/optimization/domain/ats/result/suggestion-readiness.ts	static	browser	src/pages/optimize/components/advanced-tools/formatter/passage-editor.tsx	valueContainsUserInputPlaceholder
+src/modules/optimization/domain/ats/result/suggestion-readiness.ts	static	browser	src/pages/optimize/components/advanced-tools/formatter/text-changes.tsx	suggestionNeedsUserInput
+src/modules/optimization/domain/ats/result/suggestion-readiness.ts	static	browser	src/pages/optimize/components/advanced-tools/formatter/utils.ts	isSuggestionReadyToApply
+src/modules/optimization/domain/ats/result/suggestion-readiness.ts	static	browser	src/pages/optimize/components/analysis/Issue-fix/content.tsx	hasUnresolvedSuggestionInput
+src/modules/optimization/domain/ats/result/suggestion-readiness.ts	static	browser	src/pages/optimize/components/analysis/Issue-fix/index.tsx	hasUnresolvedSuggestionInput
+src/modules/optimization/domain/ats/result/suggestion-readiness.ts	static	browser	src/pages/optimize/components/analysis/finding-item.tsx	isSuggestionReadyToApply
+src/modules/optimization/domain/ats/result/values.ts	static	browser	src/pages/index/hooks/dashboard-insights/queries.ts	PERSISTED_VALUE_TYPES,SUGGESTION_KINDS
+src/modules/optimization/domain/ats/result/values.ts	static	browser	src/pages/optimize/components/advanced-tools/formatter/finding-card.tsx	deepEqual
+src/modules/optimization/domain/ats/result/values.ts	static	browser	src/pages/optimize/components/advanced-tools/formatter/save.ts	deepEqual
+src/modules/optimization/domain/ats/result/values.ts	static	browser	src/pages/optimize/components/advanced-tools/formatter/utils.ts	deepEqual
+src/modules/optimization/domain/ats/result/values.ts	static	browser	src/pages/optimize/components/analysis/custom-editor/index.tsx	deepEqual
+src/modules/optimization/domain/ats/status.ts	static	browser	src/pages/optimize/components/analysis/source-document/utils.ts	isAtsFindingPending
+src/modules/optimization/domain/ats/status.ts	static	browser	src/pages/optimize/components/dashboard/overview-summary-card.tsx	isAtsFindingPending
+src/modules/optimization/domain/ats/status.ts	static	browser	src/pages/optimize/components/header/analysis-dialog/progress.tsx	isAtsFindingPending
+src/modules/optimization/domain/checks/dates.ts	static	browser	src/guides/tools/analyze.ts	parseCheckDate
+src/modules/optimization/domain/checks/job-terms.ts	static	browser	src/guides/tools/analyze.ts	jobTerms,keywordPattern,uniqueTerms
+src/modules/optimization/domain/checks/job-terms.ts	static	browser	src/pages/optimize/components/advanced-tools/analysis-rules/matches.ts	export keywordPattern,export uniqueTerms
+src/modules/optimization/domain/checks/job-terms.ts	static	browser	src/pages/optimize/components/advanced-tools/analysis-rules/matches.ts	keywordPattern
+src/modules/optimization/domain/checks/job-terms.ts	static	browser	src/pages/optimize/components/advanced-tools/benchmark/experience.ts	jobTerms,keywordPattern
+src/modules/optimization/domain/checks/job-terms.ts	static	browser	src/pages/optimize/components/advanced-tools/job-description/comparison/keywords.ts	export jobTerms
+src/modules/optimization/domain/checks/rules/check-resume.ts	static	browser	src/composition/optimization/content-check.ts	checkResume
+src/modules/optimization/domain/checks/types.ts	type	browser	src/composition/optimization/content-check.ts	type CheckSnapshot
+src/modules/optimization/domain/checks/types.ts	type	browser	src/pages/resume/editor/components/check-highlight/outline/index.tsx	type CheckSeverity
+src/modules/optimization/domain/checks/types.ts	type	browser	src/pages/resume/editor/components/check-panel/index.tsx	type CheckSeverity
+src/modules/optimization/domain/checks/types.ts	type	browser	src/pages/resume/editor/components/check-panel/issue-details.tsx	type ResumeCheckIssue
+src/modules/optimization/domain/checks/types.ts	type	browser	src/pages/resume/editor/components/check-panel/issue-heading.tsx	type ResumeCheckIssue
+src/modules/optimization/domain/checks/types.ts	type	browser	src/pages/resume/editor/components/export/components/dialog-content/summary.tsx	type CheckTarget,type ResumeCheckIssue
+src/modules/optimization/domain/checks/types.ts	type	browser	src/pages/resume/editor/components/export/utils.ts	type ResumeCheckIssue
+src/modules/optimization/domain/checks/types.ts	type	browser	src/pages/resume/editor/hooks/checks/use-resume-checks.ts	type ResumeCheckResult
+src/modules/optimization/domain/checks/types.ts	type	browser	src/pages/resume/editor/preparation-store.ts	type CheckTarget
+src/modules/optimization/domain/checks/types.ts	type	browser	src/pages/resume/editor/store/checks.ts	type CheckSeverity,type ResumeCheckIssue
+src/modules/optimization/domain/checks/types.ts	type	browser	src/pages/resume/editor/utils/check-actions.ts	type CheckPatch,type ResumeCheckIssue
+src/modules/optimization/domain/checks/types.ts	type	browser	src/pages/resume/editor/utils/check-focus.ts	type CheckTarget
+src/modules/optimization/domain/checks/types.ts	type	browser	src/pages/resume/editor/utils/check-geometry.ts	type CheckTarget
+src/modules/optimization/domain/checks/types.ts	type	browser	src/pages/resume/editor/utils/check-presentation.ts	type ResumeCheckIssue
+src/modules/optimization/domain/preparation/const.ts	static	browser	src/flows/resume/creation/components/import-preview/result.tsx	SECTION_LABELS
+src/modules/optimization/domain/preparation/const.ts	static	browser	src/flows/resume/creation/components/profile-step/index.tsx	PROFILE_GUIDES
+src/modules/optimization/domain/preparation/const.ts	static	browser	src/flows/resume/creation/components/review/view/index.tsx	SECTION_LABELS
+src/modules/optimization/domain/preparation/const.ts	static	browser	src/flows/resume/creation/profile-example.ts	PROFILE_GUIDES
+src/modules/optimization/domain/preparation/const.ts	static	browser	src/pages/resume/editor/components/check-panel/issue-heading.tsx	SECTION_LABELS
+src/modules/optimization/domain/preparation/const.ts	static	browser	src/pages/resume/editor/components/export/components/dialog-content/summary.tsx	SECTION_LABELS
+src/modules/optimization/domain/preparation/const.ts	static	browser	src/pages/resume/editor/components/preparation/components/dialog-content/index.tsx	PROFILE_GUIDES,SECTION_LABELS
+src/modules/optimization/domain/preparation/types.ts	type	browser	src/composition/optimization/content-check.ts	type PreparationRecord
+src/modules/optimization/domain/preparation/types.ts	type	browser	src/flows/optimization/preparation/hooks.ts	type PreparationRecord
+src/modules/optimization/domain/preparation/types.ts	type	browser	src/flows/resume/creation/components/profile-step/index.tsx	type ResumeProfile
+src/modules/optimization/domain/preparation/types.ts	type	browser	src/flows/resume/creation/profile-example.ts	type ResumeProfile
+src/modules/optimization/domain/preparation/types.ts	type	browser	src/flows/resume/creation/store.ts	type ImportDraft
+src/modules/optimization/domain/preparation/types.ts	type	browser	src/flows/resume/creation/utils.ts	type CreationTemplateSelection,type ImportDraft
+src/modules/optimization/domain/preparation/types.ts	type	browser	src/pages/index/components/import-draft/index.tsx	type ImportDraft
+src/modules/optimization/domain/preparation/types.ts	type	browser	src/pages/resume/editor/components/export/components/dialog-content/index.tsx	type PreparationRecord
+src/modules/optimization/domain/preparation/types.ts	type	browser	src/pages/resume/editor/components/preparation/components/dialog-content/index.tsx	type ResumeProfile
+src/modules/optimization/domain/preparation/types.ts	type	browser	src/pages/resume/editor/components/preparation/index.tsx	type ResumeProfile
+src/modules/optimization/domain/preparation/types.ts	type	browser	src/pages/resume/editor/hooks/checks/use-resume-checks.ts	type PreparationRecord
+src/modules/optimization/domain/preparation/types.ts	type	browser	src/pages/resume/editor/store/checks.ts	type PreparationRecord
+src/modules/optimization/domain/variant/limits.ts	static	browser	src/flows/optimization/components/jd-variant/components/generator-dialog/index.tsx	MIN_JD_CHARS
+src/modules/optimization/domain/variant/limits.ts	static	browser	src/flows/optimization/components/jd-variant/components/steps/step-input.tsx	MIN_JD_CHARS
+src/modules/optimization/domain/variant/limits.ts	static	browser	src/flows/optimization/components/jd-variant/const.ts	MIN_JD_CHARS
+src/modules/optimization/domain/variant/limits.ts	static	browser	src/pages/optimize/components/advanced-tools/job-description/index.tsx	MIN_JD_CHARS
+src/modules/optimization/ui/ats-score-dial.tsx	static	browser	src/pages/index/components/statistical-card/index.tsx	AtsScoreDial
+src/modules/optimization/ui/ats-score-dial.tsx	static	browser	src/pages/optimize/components/dashboard/overview-summary-card.tsx	AtsScoreDial
+src/modules/optimization/ui/ats-score-dial.tsx	static	browser	src/pages/optimize/components/header/analysis-dialog/progress.tsx	AtsScoreDial
+src/modules/optimization/ui/tools/config.ts	static	browser	src/pages/optimize/components/advanced-tools/benchmark/index.tsx	formatToolError
+src/modules/optimization/ui/tools/config.ts	static	browser	src/pages/optimize/components/advanced-tools/formatter/index.tsx	formatToolError
+src/modules/optimization/ui/tools/config.ts	static	browser	src/pages/optimize/components/advanced-tools/index.tsx	TOOL_DEFINITIONS,formatToolError
+src/modules/optimization/ui/tools/config.ts	static	browser	src/pages/optimize/components/advanced-tools/presentation/modal.tsx	TOOL_DEFINITIONS,getToolDefinition
+src/modules/optimization/ui/tools/config.ts	static	browser	src/pages/optimize/components/advanced-tools/tool-modules.tsx	getToolDefinition
+src/modules/optimization/ui/tools/tool-card.tsx	static	browser	src/pages/optimize/components/advanced-tools/index.tsx	ToolCard
+src/modules/optimization/ui/tools/types.ts	type	browser	src/pages/optimize/components/advanced-tools/analysis-rules/const.ts	type ToolTone
+src/modules/optimization/ui/tools/types.ts	type	browser	src/pages/optimize/components/advanced-tools/ats-preview/index.tsx	type ResumeToolContext
+src/modules/optimization/ui/tools/types.ts	type	browser	src/pages/optimize/components/advanced-tools/benchmark/save.ts	type ResumeToolContext
+src/modules/optimization/ui/tools/types.ts	type	browser	src/pages/optimize/components/advanced-tools/formatter/index.tsx	type ResumeToolContext
+src/modules/optimization/ui/tools/types.ts	type	browser	src/pages/optimize/components/advanced-tools/formatter/save.ts	type ResumeToolContext
+src/modules/optimization/ui/tools/types.ts	type	browser	src/pages/optimize/components/advanced-tools/index.tsx	type AdvancedToolKey
+src/modules/optimization/ui/tools/types.ts	type	browser	src/pages/optimize/components/advanced-tools/job-description/const.ts	type ResumeToolContext
+src/modules/optimization/ui/tools/types.ts	type	browser	src/pages/optimize/components/advanced-tools/job-description/index.tsx	type ResumeToolContext
+src/modules/optimization/ui/tools/types.ts	type	browser	src/pages/optimize/components/advanced-tools/presentation/modal.tsx	type AdvancedToolKey
+src/modules/optimization/ui/tools/types.ts	type	browser	src/pages/optimize/components/advanced-tools/presentation/primitives.tsx	export type ToolTone
+src/modules/optimization/ui/tools/types.ts	type	browser	src/pages/optimize/components/advanced-tools/presentation/primitives.tsx	type ToolTone
+src/modules/optimization/ui/tools/types.ts	type	browser	src/pages/optimize/components/advanced-tools/presentation/tool-glyph.tsx	type AdvancedToolKey
+src/modules/optimization/ui/tools/types.ts	type	browser	src/pages/optimize/components/advanced-tools/tool-modules.tsx	type AdvancedToolKey
+src/modules/optimization/ui/tools/types.ts	type	browser	src/pages/optimize/store.ts	type AdvancedToolKey,type ResumeToolContext
+src/modules/optimization/ui/workspace/layout.ts	static	browser	src/app/page-skeletons/optimize.tsx	optimizeLayout
+src/modules/optimization/ui/workspace/layout.ts	static	browser	src/pages/optimize/components/analysis/index.tsx	optimizeLayout
+src/modules/optimization/ui/workspace/layout.ts	static	browser	src/pages/optimize/components/dashboard/overview-summary-card.tsx	optimizeLayout
+src/modules/optimization/ui/workspace/layout.ts	static	browser	src/pages/optimize/components/header/index.tsx	optimizeLayout

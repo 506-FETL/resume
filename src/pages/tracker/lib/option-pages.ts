@@ -8,7 +8,7 @@ import {
   listShareResumeOptions,
   listShareVersionOptions,
   listRecentResumeOptions,
-} from '@/modules/library/adapters/options/share'
+} from '@/composition/resume/catalog/share'
 import {
   getTrackerAccountScope,
   onTrackerVisitEnd,

@@ -1,4 +1,9 @@
-import type { LanguageModelUsage, ModelMessage } from 'ai'
+import type {
+  ContextMessage,
+  PromptMessage,
+  StepUsage,
+  SummaryMessage,
+} from '@/modules/assistant/contracts/model-messages'
 import type {
   AiSkillActivity,
   AiMessagePart,
@@ -11,7 +16,7 @@ interface StreamEvents {
 }
 
 interface PreparedTurn {
-  messages: ModelMessage[]
+  messages: PromptMessage[]
   tools: AgentTool[]
   execute(
     tool: AgentTool,
@@ -22,10 +27,10 @@ interface PreparedTurn {
     payload: Record<string, unknown> & { messages: unknown[] },
     signal: AbortSignal,
   ): Promise<Response>
-  prepareStep(input: {
-    messages: ModelMessage[]
-  }): Promise<{ messages: ModelMessage[] }>
-  onUsage(usage: LanguageModelUsage): void
+  prepareStep<Message extends ContextMessage>(input: {
+    messages: Message[]
+  }): Promise<{ messages: (Message | SummaryMessage)[] }>
+  onUsage(usage: StepUsage): void
   onFinish(steps: number, reason: string): void
 }
 

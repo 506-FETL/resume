@@ -6,7 +6,7 @@ import { create } from 'zustand'
 import {
   loadTemplateCreationDraft,
   saveTemplateCreationDraft,
-} from '@/modules/optimization/adapters/preparation/storage'
+} from '@/composition/optimization/preparation'
 
 interface TemplateCreationState {
   key: string | null

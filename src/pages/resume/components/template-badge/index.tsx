@@ -1,4 +1,4 @@
-import type { ResumeTemplateBinding } from '@/modules/resume/contracts/snapshot'
+import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import { RotateCw } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useEffect, useRef } from 'react'

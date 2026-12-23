@@ -1,3 +1,4 @@
+import { deleteLibraryResumes } from '@/flows/resume/delete-library-resumes'
 import type { ResumePreviewRequest } from '@/flows/template/preview/preview-types'
 import type { ResumeItem } from '@/store/resume-library/items/item'
 import useResumeListStore from '@/store/resume-library'
@@ -54,7 +55,7 @@ export default function CardDialogs({
       local={!!resume.isOffline}
       resumeName={name}
       onConfirm={() => {
-        useResumeListStore.getState().deleteResume(resume.resume_id)
+        deleteLibraryResumes([resume.resume_id], true)
         onOpenChange(false)
       }}
       onDeletedClose={onDeletedClose}

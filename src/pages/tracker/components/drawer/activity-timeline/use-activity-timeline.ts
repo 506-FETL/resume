@@ -7,7 +7,7 @@ import { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
 import useTrackerStore from '../../../store'
-import { getTrackerErrorMessage } from '../../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 export function useActivityTimeline(job: JobApplication) {
   const saveJobFields = useTrackerStore((state) => state.saveJobFields)

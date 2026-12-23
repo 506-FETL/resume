@@ -37,7 +37,7 @@ vi.mock('@/flows/experience/sources', () => ({
   },
 }))
 
-vi.mock('../../adapters/remote/api', () => ({ saveExperienceSource: io.save }))
+vi.mock('../../adapters/remote/save', () => ({ saveExperienceSource: io.save }))
 
 beforeEach(() => {
   vi.clearAllMocks()

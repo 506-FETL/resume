@@ -20,7 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { themeOptions } from '@/modules/resume/contracts/snapshot'
+import { themeOptions } from '@/modules/resume/contracts/schema/config/theme'
 import { cn } from '@/lib/utils'
 import useResumeConfigStore from '@/store/resume/config'
 import useResumeStore from '@/store/resume/form'

@@ -1,19 +1,23 @@
-import supabase from '@/lib/transport/supabase/client'
+import { watchAccessRecovery } from '@/composition/identity/events'
 import { useEffect } from 'react'
 import {
   deleteCommentCache,
   deriveCommentCacheKey,
-} from '@/modules/review/adapters/api/cache.ts'
-import { isResumeCommentClientError } from '@/modules/review/adapters/api/client.ts'
-import { beginCommentPerformance } from '@/modules/review/adapters/api/performance.ts'
-import { decideCommentRealtimeRecovery } from '@/modules/review/adapters/api/realtime-recovery.ts'
-import { ResumeCommentRealtimeSubscription } from '@/modules/review/adapters/api/realtime.ts'
+} from '@/composition/review/comment-cache'
+import { isCommentError } from '@/modules/review/contracts/errors'
+import { beginCommentPerformance } from '@/composition/review/performance'
+import { decideCommentRealtimeRecovery } from '@/modules/review/domain/realtime-recovery'
+import type { CommentRealtimeAccess } from '@/modules/review/contracts/protocol'
 import type { UseCommentRealtimeOptions } from './access'
-import { accessChangedVersion, isReadOnlyAccess } from './access'
+import {
+  accessChangedVersion,
+  isReadOnlyAccess,
+} from '@/modules/review/domain/access'
 import { createCommentBootstrap } from './bootstrap'
 
 export function useCommentRealtime({
   client,
+  createUpdates,
   store,
   enabled,
   refreshAccess,
@@ -27,7 +31,7 @@ export function useCommentRealtime({
     let queue = Promise.resolve()
     let bootstrap: () => Promise<void>
     let requestLiveRecovery: () => void
-    const realtime = new ResumeCommentRealtimeSubscription(client)
+    const realtime = createUpdates()
     let realtimeLive = false
 
     let recoveryStopReason:
@@ -61,7 +65,7 @@ export function useCommentRealtime({
 
     const handleError = (error: unknown) => {
       if (cancelled) return
-      if (isResumeCommentClientError(error)) {
+      if (isCommentError(error)) {
         if (
           error.code === 'stale_release' ||
           error.code === 'share_unavailable'
@@ -216,9 +220,7 @@ export function useCommentRealtime({
       })
     }
 
-    const connectRealtime = (
-      scopeRealtime: Parameters<typeof realtime.connect>[0],
-    ) => {
+    const connectRealtime = (scopeRealtime: CommentRealtimeAccess) => {
       if (cancelled || isRecoveryTerminal()) return
 
       realtime.connect(scopeRealtime, {
@@ -309,13 +311,7 @@ export function useCommentRealtime({
     // Owner 使用 SDK 会话，不经过分享/协作者的 refreshAccess。
     const authSubscription =
       client.getAccessContext().kind === 'owner'
-        ? supabase.auth.onAuthStateChange((event, session) => {
-            if (
-              !session?.access_token ||
-              (event !== 'TOKEN_REFRESHED' && event !== 'SIGNED_IN')
-            )
-              return
-
+        ? watchAccessRecovery(() => {
             // 只入队，避免在 Auth 回调内调用 SDK；也覆盖旧请求在凭据刷新后才拒绝。
             enqueue(async () => {
               if (cancelled || recoveryStopReason !== 'unauthorized') return
@@ -325,7 +321,7 @@ export function useCommentRealtime({
               store.getState().setAccessState('active')
               requestLiveRecovery()
             })
-          }).data.subscription
+          })
         : null
 
     return () => {
@@ -341,6 +337,7 @@ export function useCommentRealtime({
   }, [
     accessIdentityKey,
     client,
+    createUpdates,
     enabled,
     onAccessInvalidated,
     refreshAccess,

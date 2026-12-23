@@ -1,5 +1,5 @@
 import type { PointerEvent as ReactPointerEvent, Ref } from 'react'
-import type { ORDERType } from '@/modules/resume/contracts/snapshot'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { ArrowRightToLine } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'

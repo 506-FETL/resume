@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { isSafeTemplatePath } from '../constraints/svg-path'
-import type { TemplateNode } from '../types'
-import { RICH_TEXT_STYLE_ELEMENTS } from '../types'
+import type { TemplateNode } from '@/modules/template/contracts/definition'
+import { RICH_TEXT_STYLE_ELEMENTS } from '@/modules/template/contracts/definition'
 import { colorSchema, identifier } from './style.ts'
 
 export const coordinate = z.number().finite().min(-4096).max(4096)

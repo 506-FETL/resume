@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { posix } from 'node:path'
 import ts from 'typescript'
+import { accessSymbols, type Access } from './public-access.ts'
 
 export type Dependency = {
   from: string
@@ -47,17 +48,35 @@ export function imports(
   files: Set<string>,
   packages?: Dependency[],
   unresolved?: Dependency[],
+  access?: Access[],
 ) {
-  const source = ts.createSourceFile(from, code, ts.ScriptTarget.Latest)
+  const source = ts.createSourceFile(from, code, ts.ScriptTarget.Latest, true)
   const result: Dependency[] = []
 
   function add(name: ts.Node | undefined, kind: Dependency['kind']) {
-    if (!name || !ts.isStringLiteralLike(name)) return
+    if (!name || !ts.isStringLiteralLike(name)) {
+      unresolved?.push({
+        from,
+        kind,
+        to: '<computed>:' + (name?.getText(source) ?? ''),
+      })
+
+      return
+    }
 
     const to = resolve(from, name.text, files)
 
-    if (to) result.push({ from, to, kind })
-    else if (!/^(?:[./]|@[/])/.test(name.text))
+    if (to) {
+      result.push({ from, to, kind })
+
+      access?.push({
+        from,
+        to,
+        kind,
+        symbols: accessSymbols(name, kind),
+        line: source.getLineAndCharacterOfPosition(name.getStart()).line + 1,
+      })
+    } else if (!/^(?:[./]|@[/])/.test(name.text))
       packages?.push({ from, to: name.text, kind })
     else unresolved?.push({ from, to: name.text, kind })
   }
@@ -76,7 +95,7 @@ export function imports(
           named.elements.every((item) => item.isTypeOnly))
 
       add(node.moduleSpecifier, typeOnly ? 'type' : 'static')
-    } else if (ts.isExportDeclaration(node)) {
+    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier) {
       const names = node.exportClause
 
       const typeOnly =
@@ -116,14 +135,22 @@ export function readGraph() {
     ['src', 'server', 'api', 'supabase/functions'].flatMap(sources),
   )
 
+  const access: Access[] = []
   const packages: Dependency[] = []
   const unresolved: Dependency[] = []
 
   const edges = [...files].flatMap((file) =>
-    imports(file, readFileSync(file, 'utf8'), files, packages, unresolved),
+    imports(
+      file,
+      readFileSync(file, 'utf8'),
+      files,
+      packages,
+      unresolved,
+      access,
+    ),
   )
 
-  return { files, edges, packages, unresolved }
+  return { files, edges, packages, unresolved, access }
 }
 
 export function staticImports(edges: Dependency[]) {

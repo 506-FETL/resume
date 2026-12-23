@@ -1,26 +1,14 @@
-import type { ResumeSchema } from '@/modules/resume/contracts/snapshot'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import {
   isCloudResumeId,
   ResumeNotFoundError,
-} from '@/modules/resume/domain/identity'
+} from '@/modules/resume/contracts/identity'
 import {
-  DEFAULT_APPLICATION_INFO,
-  DEFAULT_BASICS,
-  DEFAULT_CAMPUS_EXPERIENCE,
-  DEFAULT_EDU_BACKGROUND,
-  DEFAULT_HOBBIES,
-  DEFAULT_HONORS_CERTIFICATES,
-  DEFAULT_INTERNSHIP_EXPERIENCE,
-  DEFAULT_JOB_INTENT,
-  DEFAULT_PROJECT_EXPERIENCE,
-  DEFAULT_SELF_EVALUATION,
-  DEFAULT_SKILL_SPECIALTY,
-  DEFAULT_WORK_EXPERIENCE,
+  RESUME_FORM_DEFAULTS,
   normalizeResumeFormData,
-} from '@/modules/resume/contracts/snapshot'
-import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
-import { readOwnedResumeRow } from '@/modules/resume/adapters/supabase/read-owned-row'
-import { getCurrentUser } from '@/modules/identity/adapters/supabase/profile'
+} from '@/modules/resume/contracts/schema/normalize'
+import { readOwnedResumeForm } from '@/composition/resume/content/owned-content'
+import { getCurrentUser } from '@/composition/identity/session'
 
 export function sanitizeDeep<T>(value: T): T {
   if (Array.isArray(value)) {
@@ -56,54 +44,58 @@ export function mapDocToResumeSchema(
   }
 
   return normalizeResumeFormData({
-    basics: getVal('basics', DEFAULT_BASICS),
-    job_intent: getVal('job_intent', DEFAULT_JOB_INTENT, 'jobIntent'),
+    basics: getVal('basics', RESUME_FORM_DEFAULTS.basics),
+    job_intent: getVal(
+      'job_intent',
+      RESUME_FORM_DEFAULTS.job_intent,
+      'jobIntent',
+    ),
     application_info: getVal(
       'application_info',
-      DEFAULT_APPLICATION_INFO,
+      RESUME_FORM_DEFAULTS.application_info,
       'applicationInfo',
     ),
     edu_background: getVal(
       'edu_background',
-      DEFAULT_EDU_BACKGROUND,
+      RESUME_FORM_DEFAULTS.edu_background,
       'eduBackground',
     ),
     work_experience: getVal(
       'work_experience',
-      DEFAULT_WORK_EXPERIENCE,
+      RESUME_FORM_DEFAULTS.work_experience,
       'workExperience',
     ),
     internship_experience: getVal(
       'internship_experience',
-      DEFAULT_INTERNSHIP_EXPERIENCE,
+      RESUME_FORM_DEFAULTS.internship_experience,
       'internshipExperience',
     ),
     campus_experience: getVal(
       'campus_experience',
-      DEFAULT_CAMPUS_EXPERIENCE,
+      RESUME_FORM_DEFAULTS.campus_experience,
       'campusExperience',
     ),
     project_experience: getVal(
       'project_experience',
-      DEFAULT_PROJECT_EXPERIENCE,
+      RESUME_FORM_DEFAULTS.project_experience,
       'projectExperience',
     ),
     skill_specialty: getVal(
       'skill_specialty',
-      DEFAULT_SKILL_SPECIALTY,
+      RESUME_FORM_DEFAULTS.skill_specialty,
       'skillSpecialty',
     ),
     honors_certificates: getVal(
       'honors_certificates',
-      DEFAULT_HONORS_CERTIFICATES,
+      RESUME_FORM_DEFAULTS.honors_certificates,
       'honorsCertificates',
     ),
     self_evaluation: getVal(
       'self_evaluation',
-      DEFAULT_SELF_EVALUATION,
+      RESUME_FORM_DEFAULTS.self_evaluation,
       'selfEvaluation',
     ),
-    hobbies: getVal('hobbies', DEFAULT_HOBBIES),
+    hobbies: getVal('hobbies', RESUME_FORM_DEFAULTS.hobbies),
   })
 }
 
@@ -112,11 +104,10 @@ export async function fetchResumeDataForAnalysis(
   isOffline: boolean,
 ): Promise<ResumeSchema> {
   if (isOffline) {
-    const { getDB } =
-      await import('@/modules/resume/adapters/indexeddb/storage/database')
+    const { readStoredResume } =
+      await import('@/composition/resume/offline/local-availability')
 
-    const db = await getDB()
-    const offlineResume = await db.get('resumes', id)
+    const offlineResume = await readStoredResume(id)
 
     if (!offlineResume) {
       throw new Error('离线简历不存在')
@@ -131,11 +122,7 @@ export async function fetchResumeDataForAnalysis(
 
   if (!user) throw new Error('用户未登录')
 
-  const onlineResume = await readOwnedResumeRow(
-    id,
-    user.id,
-    FORM_DATA_KEYS.join(','),
-  )
+  const onlineResume = await readOwnedResumeForm(id, user.id)
 
   return mapDocToResumeSchema(onlineResume)
 }

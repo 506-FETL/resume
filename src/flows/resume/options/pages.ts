@@ -5,7 +5,7 @@ import { createOptionPages } from '@/lib/data/option-pages'
 import type {
   ResumeHistoryShareOption,
   ShareResumeOption,
-} from '@/modules/library/contracts/options'
+} from '@/modules/resume/contracts/catalog-options'
 
 export const resumeOptionPages = createOptionPages<ShareResumeOption>()
 

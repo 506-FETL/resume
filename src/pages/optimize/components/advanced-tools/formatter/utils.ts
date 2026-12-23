@@ -1,5 +1,5 @@
 import type { Edits, ReviewItem } from './types'
-import type { ResumeSchema } from '@/modules/resume/contracts/snapshot'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import type { FindingsGroup, Suggestion } from '@/pages/optimize/types'
 import { fieldName } from '../analysis-rules/suggestions'
 import get from 'lodash/get'
@@ -7,7 +7,7 @@ import toPath from 'lodash/toPath'
 import { isSuggestionReadyToApply } from '@/modules/optimization/domain/ats/result/suggestion-readiness'
 import { deepEqual } from '@/modules/optimization/domain/ats/result/values'
 import { ensureResumeEntryIds } from '@/modules/resume/contracts/schema/entry-id'
-import { setLeaf } from '@/modules/resume/adapters/automerge/document/set-leaf'
+import { setLeaf } from '@/modules/resume/application/document/set-leaf'
 import { SEVERITY_ORDER } from './const'
 
 function sameChange(a: Suggestion, b: Suggestion) {

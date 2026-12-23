@@ -9,7 +9,7 @@ import {
   isTrackerAccountScopeCurrent,
 } from '@/store/tracker/account-scope'
 import useTrackerStore from '../store'
-import { getTrackerLoadErrorMeta } from '../utils'
+import { getTrackerLoadErrorMeta } from '@/modules/tracker/ui/load-error'
 
 export function useTrackerJobs(mode: ViewMode) {
   const scope = useTrackerStore((state) => state.accountScope)

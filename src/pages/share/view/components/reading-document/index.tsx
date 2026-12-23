@@ -7,7 +7,7 @@ import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react'
 import { A4_PAGE_WIDTH } from '@/modules/template/ui/pagination/const'
 import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
 import ScaledReadonlyPreview from '@/flows/template/components/resume/scaled-readonly-preview'
-import { DEFAULT_RESUME_FONT_FAMILY_NAME } from '@/modules/resume/contracts/snapshot'
+import { DEFAULT_RESUME_FONT_FAMILY_NAME } from '@/modules/resume/contracts/schema/config/font'
 import PdfExport from '../../../components/pdf-export'
 import { ReadingToolbar } from '../reading-toolbar'
 

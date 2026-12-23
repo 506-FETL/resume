@@ -3,7 +3,6 @@ import {
   appendStatusChangeActivity,
   buildStatusChangeActivity,
 } from '../activities'
-import { getTrackerLoadErrorMeta, getTrackerErrorMessage } from '../errors'
 import { filterJobs, matchesMetric, sortJobs } from '../filtering'
 import {
   comparePendingFollowUpUrgency,
@@ -185,16 +184,4 @@ test('状态记录保留进入终态前的阶段，不改写历史', () => {
   expect(buildStatusChangeActivity('rejected', 'screen', activity).label).toBe(
     '回退到「筛选中」',
   )
-})
-
-test.each([
-  ['not authenticated', '请先登录'],
-  ['fetch failed', '网络连接失败'],
-  ['policy denied', '权限不足'],
-  ['missing relation', '数据库错误'],
-  ['other', '加载失败'],
-])('读取失败时区分 %s 的原因', (detail, label) => {
-  expect(getTrackerLoadErrorMeta(new Error(detail)).message).toBe(label)
-  expect(getTrackerErrorMessage(new Error(detail))).toBe(detail)
-  expect(getTrackerErrorMessage(null, '重试')).toBe('重试')
 })

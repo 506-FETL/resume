@@ -24,13 +24,14 @@ export function buildSkillCatalogContext(): string {
 }
 
 interface SkillRuntimeOptions {
+  createId(): string
   signal: AbortSignal
   onActivity?: (activity: AiSkillActivity) => void
   // 用相同文件的文件系统加载器验证运行边界；生产使用 Vite 延迟加载器。
   loaders: {loadSkill(id:string,version?:string):Promise<LoadedSkill>; readSkillResource(id:string,path:string,version?:string):Promise<LoadedSkillResource>}
 }
 
-export function createSkillRuntime({ signal, onActivity, loaders }: SkillRuntimeOptions) {
+export function createSkillRuntime({ createId, signal, onActivity, loaders }: SkillRuntimeOptions) {
   const activated = new Map<string, LoadedSkill>()
   const resources = new Set<string>()
 
@@ -155,7 +156,7 @@ export function createSkillRuntime({ signal, onActivity, loaders }: SkillRuntime
 
       const activity: AiSkillActivity = {
         type: 'skill-activity',
-        id: crypto.randomUUID(),
+        id: createId(),
         skillId: reference.skillId,
         version: reference.version,
         displayName: getSkillDefinition(reference.skillId)?.displayName ?? reference.displayName,

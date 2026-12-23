@@ -1,0 +1,42 @@
+provider	loading	runtime	consumer	symbols
+src/modules/collaboration/contracts/document.ts	type	browser	src/composition/collaboration/document.ts	type SessionDocumentPort
+src/modules/collaboration/contracts/document.ts	type	browser	src/store/collaboration/session/lifecycle/stop-action.ts	type SessionDocumentPort
+src/modules/collaboration/contracts/document.ts	type	browser	src/store/collaboration/session/types.ts	type SessionDocumentPort
+src/modules/collaboration/contracts/errors.ts	static	browser	src/pages/resume/editor/hooks/document/use-resume-loader/appearance.ts	CollaborationOperationError
+src/modules/collaboration/contracts/errors.ts	static	browser	src/pages/resume/editor/hooks/document/use-resume-loader/loader.ts	CollaborationOperationError
+src/modules/collaboration/contracts/errors.ts	static	browser	src/store/collaboration/session/guest/guest-actions.ts	CollaborationOperationError
+src/modules/collaboration/contracts/errors.ts	static	browser	src/store/collaboration/session/host/host-connection.ts	CollaborationOperationError
+src/modules/collaboration/contracts/errors.ts	static	browser	src/store/collaboration/session/lifecycle/guards.ts	CollaborationOperationError
+src/modules/collaboration/contracts/rich-text.ts	type	browser	src/store/collaboration/session/types.ts	type RichTextSessionStore
+src/modules/collaboration/contracts/session.ts	type	browser	src/pages/resume/editor/components/collaboration/collaboration-ui-sync/index.tsx	type CollaborationIdentity
+src/modules/collaboration/contracts/session.ts	type	browser	src/pages/resume/editor/components/collaboration/realtime-cursors/index.tsx	type CollaborationIdentity
+src/modules/collaboration/contracts/session.ts	type	browser	src/pages/resume/editor/hooks/collaboration/use-collaboration-panel-value.ts	type CollaborationPhase
+src/modules/collaboration/contracts/session.ts	type	browser	src/pages/resume/editor/hooks/document/use-resume-loader/loader.ts	type PreparedGuestSession
+src/modules/collaboration/contracts/session.ts	type	browser	src/pages/resume/editor/types.ts	type CollaborationPhase
+src/modules/collaboration/contracts/session.ts	type	browser	src/store/collaboration/session/guest/guest-actions.ts	type CollaborationSessionSetState,type CollaborationSessionStore,type PreparedGuestSession
+src/modules/collaboration/contracts/session.ts	type	browser	src/store/collaboration/session/guest/guest-lease.ts	type CollaborationSessionSetState,type CollaborationSessionStore,type PreparedGuestSession
+src/modules/collaboration/contracts/session.ts	type	browser	src/store/collaboration/session/host/host-actions.ts	type CollaborationSessionSetState,type CollaborationSessionStore,type StartShareParams
+src/modules/collaboration/contracts/session.ts	type	browser	src/store/collaboration/session/host/host-connection.ts	type CollaborationProtocolVersion,type CollaborationSessionSetState,type CollaborationSessionStore,type JoinShareParams
+src/modules/collaboration/contracts/session.ts	type	browser	src/store/collaboration/session/lifecycle/guards.ts	type CollaborationSessionStore,type PreparedGuestSession
+src/modules/collaboration/contracts/session.ts	type	browser	src/store/collaboration/session/lifecycle/lifecycle.ts	type CollaborationSessionSetState,type CollaborationSessionStore
+src/modules/collaboration/contracts/session.ts	type	browser	src/store/collaboration/session/lifecycle/membership.ts	type CollaborationSessionStore
+src/modules/collaboration/contracts/session.ts	type	browser	src/store/collaboration/session/lifecycle/stop-action.ts	type CollaborationSessionSetState,type CollaborationSessionStore
+src/modules/collaboration/contracts/session.ts	type	browser	src/store/collaboration/session/rich-text.ts	type CollaborationActivationResult
+src/modules/collaboration/contracts/session.ts	type	browser	src/store/collaboration/session/store.ts	type CollaborationSessionStore
+src/modules/collaboration/contracts/session.ts	type	browser	src/store/collaboration/session/types.ts	type CollaborationProtocolVersion
+src/modules/collaboration/contracts/ui.ts	type	browser	src/pages/resume/editor/components/collaboration/collaboration-ui-sync/index.tsx	type UIAction
+src/modules/collaboration/contracts/ui.ts	type	browser	src/pages/resume/editor/components/collaboration/collaboration-ui-sync/online-collaborators/index.tsx	type RemoteUserUIState
+src/modules/collaboration/contracts/ui.ts	type	browser	src/pages/resume/editor/hooks/collaboration/use-config-broadcast.ts	type UIAction
+src/modules/collaboration/contracts/ui.ts	type	browser	src/pages/resume/editor/hooks/collaboration/use-realtime-collaboration-ui.ts	type CollaborationUIChannel,type RemoteUserUIState,type UIAction,type UIActionBroadcastPayload
+src/modules/collaboration/contracts/ui.ts	type	browser	src/pages/resume/editor/hooks/collaboration/use-remote-collaboration-action.ts	type UIActionBroadcastPayload
+src/modules/collaboration/contracts/ui.ts	type	browser	src/pages/resume/editor/hooks/collaboration/use-scroll-sync.ts	type UIAction
+src/modules/collaboration/contracts/ui.ts	type	browser	src/pages/resume/editor/hooks/collaboration/use-section-toggle-broadcast.ts	type UIAction
+src/modules/collaboration/contracts/ui.ts	type	browser	src/pages/resume/editor/hooks/collaboration/use-tab-drawer-broadcast.ts	type UIAction
+src/modules/collaboration/domain/limits.ts	static	browser	src/store/collaboration/session/lifecycle/stop-action.ts	COLLABORATION_CONTROL_ACK_TIMEOUT_MS
+src/modules/collaboration/domain/session.ts	static	browser	src/pages/resume/editor/hooks/collaboration/use-collaboration-panel-value.ts	getParticipantCount
+src/modules/collaboration/domain/session.ts	static	browser	src/store/collaboration/session/guest/guest-actions.ts	createConnectedSessionState
+src/modules/collaboration/domain/session.ts	static	browser	src/store/collaboration/session/host/host-connection.ts	createConnectedSessionState
+src/modules/collaboration/domain/session.ts	static	browser	src/store/collaboration/session/lifecycle/lifecycle.ts	createCollaborationPhaseState,createStoppedSessionState
+src/modules/collaboration/domain/session.ts	static	browser	src/store/collaboration/session/lifecycle/stop-action.ts	createStoppedSessionState
+src/modules/collaboration/domain/session.ts	static	browser	src/store/collaboration/session/store.ts	createInitialCollaborationSessionState
+src/modules/collaboration/domain/ui-state.ts	static	browser	src/pages/resume/editor/hooks/collaboration/use-realtime-collaboration-ui.ts	mergeRemoteUIState,removeRemoteUIUser

@@ -1,6 +1,6 @@
-import type { ResumeSchema } from '@/modules/resume/contracts/snapshot'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import { isMeaningfulAtsValue } from '@/modules/optimization/domain/ats/assessment-input/fields'
-import { resumeHtmlToText } from '@/modules/import/adapters/text'
+import { resumeHtmlToText } from '@/lib/html/resume-text'
 import { SECTION_LABEL_MAP } from './const'
 import {
   isStructurallyEmpty,

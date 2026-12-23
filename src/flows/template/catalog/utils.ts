@@ -1,10 +1,10 @@
 import { useResumeTemplateStore } from '@/store/resume-template'
-import { exampleKey } from '@/modules/template/adapters/source/types'
+import { exampleKey } from '@/modules/template/contracts/catalog-keys'
 import type {
   ExampleRef,
   TemplateCatalogItem,
   TemplateCardSummary,
-} from '@/modules/template/adapters/source/types'
+} from '@/modules/template/contracts/source'
 
 export function catalogTemplateRef(
   item: Pick<TemplateCatalogItem, 'templateId' | 'currentVersion'>,

@@ -7,22 +7,21 @@ import {
   reject,
   user,
 } from '../../../../../lib/transport/supabase/__SPEC__/query-client'
-import {
-  DEFAULT_RESUME_APPEARANCE,
-  type PersistedResumeSnapshot,
-} from '@/modules/resume/contracts/snapshot'
+import { getAllResumesFromUser } from '../catalog/sync'
+import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/schema/config/appearance'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import * as form from '../form'
 import {
   createResumeFromSnapshot,
   findPreparedCloudResume,
-} from '@/modules/template/adapters/supabase/create-template'
-import { ensureCloudResumeTemplateBinding } from '../../../../template/adapters/supabase/template-binding'
-import * as variants from '../../../../optimization/adapters/variant/mutations'
-import { fetchVariantTree } from '../../../../optimization/adapters/variant/lineage'
+} from '@/modules/resume/adapters/supabase/create-snapshot'
+import { ensureCloudResumeTemplateBinding } from '../template-binding'
+import { browserResumePersistence } from '@/flows/resume/creation/template/browser-persistence'
+import { fetchVariantTree } from '@/composition/optimization/lineage'
 import {
   changeCreationAccount,
   takeCreatedResumeInitialization,
-} from '@/modules/creation/application/initialization-handoff'
+} from '@/composition/resume/document/initialization'
 
 vi.mock('@/store/user', () => ({
   default: {
@@ -162,7 +161,7 @@ it('创建和首次加载使用服务端返回的快照，严格限定发起账�
     self_evaluation: { content: '云端' },
   })
 
-  await createResumeFromSnapshot(prepared)
+  await browserResumePersistence.insert(prepared)
 
   expect(takeCreatedResumeInitialization(id, owner)?.snapshot).toMatchObject({
     templateBinding,
@@ -194,9 +193,7 @@ it('缺失模板仅按当前旧值补写，并发修改以再次读取为准', a
 
   result([{ resume_id: id, template_binding: templateBinding }])
 
-  expect(await form.getAllResumesFromUser()).toMatchObject([
-    { templateBinding },
-  ])
+  expect(await getAllResumesFromUser()).toMatchObject([{ templateBinding }])
 })
 
 it('新简历使用模板外观，返回非法 ID 不能宣告成功，批量删除仅报告实际删除项', async () => {
@@ -228,136 +225,33 @@ it('新简历使用模板外观，返回非法 ID 不能宣告成功，批量删
 
   expect(changed.mock.calls).toEqual([[id]])
   result(null)
+
+  await expect(form.deleteResume(id)).rejects.toMatchObject({
+    code: 'RESUME_NOT_FOUND',
+  })
+
+  expect(changed).toHaveBeenCalledOnce()
+  result({ resume_id: crypto.randomUUID() })
+
+  await expect(form.deleteResume(id)).rejects.toMatchObject({
+    code: 'RESUME_NOT_FOUND',
+  })
+
+  expect(changed).toHaveBeenCalledOnce()
+  result({ resume_id: id })
   await form.deleteResume(id)
+
+  expect(db.eq.mock.calls.slice(-2)).toEqual([
+    ['resume_id', id],
+    ['user_id', owner],
+  ])
+
   expect(db.eq).toHaveBeenLastCalledWith('user_id', owner)
 })
 
-const draft = {
-  parent: { ...snapshot, resume_id: id, display_name: '主简历' },
-  draftId: 'copy',
-  keywords: ['前端'],
-  jdText: '开发',
-  expectedOwner: owner,
-}
-
 const copy = { resume_id: 'copy', parent_resume_id: id }
 
-const metadata = {
-  keywords: ['前端'],
-  changes: [],
-  generatedAt: '2026-05-01',
-  matchRate: 80,
-}
-
-it('派生重试不能覆盖不同父简历；同源草稿重新置为生成中，插入结果未知时按原 ID 确认', async () => {
-  result({ ...copy, parent_resume_id: 'other' })
-
-  await expect(variants.cloneResumeAsDraft(draft)).rejects.toThrow(
-    '派生目标不一致',
-  )
-
-  result(copy)
-  result(copy)
-  expect(await variants.cloneResumeAsDraft(draft)).toBe('copy')
-
-  expect(db.update).toHaveBeenCalledWith(
-    expect.objectContaining({
-      display_name: '主简历 - 前端',
-      template_binding: templateBinding,
-      derived_status: 'generating',
-      parent_resume_id: id,
-    }),
-  )
-
-  result(null)
-  reject('timeout')
-  result(copy)
-  expect(await variants.cloneResumeAsDraft(draft)).toBe('copy')
-  expect(db.insert).toHaveBeenCalledOnce()
-})
-
-it('只写回改动板块，校验目标账户和原文，完成状态必须得到成功响应', async () => {
-  const change = {
-    section: 'self_evaluation' as const,
-    itemId: 'whole',
-    fieldPath: 'content',
-    before: '原文',
-    after: '新内容',
-    matchedKeywords: [],
-    reason: '简化',
-  }
-
-  await expect(
-    variants.applyVariantChanges('copy', snapshot, [change], 'other'),
-  ).rejects.toThrow('登录状态已改变')
-
-  await expect(
-    variants.applyVariantChanges('copy', snapshot, [
-      { ...change, before: '旧草稿' },
-    ]),
-  ).rejects.toThrow('原文不匹配')
-
-  expect(await variants.applyVariantChanges('copy', snapshot, [])).toBe(
-    snapshot,
-  )
-
-  expect(db.update).not.toHaveBeenCalled()
-  result(null)
-
-  const next = await variants.applyVariantChanges(
-    'copy',
-    snapshot,
-    [change],
-    owner,
-  )
-
-  expect(next.self_evaluation?.content).toBe('新内容')
-  expect(snapshot.self_evaluation?.content).toBe('原文')
-
-  expect(db.update).toHaveBeenCalledWith({
-    self_evaluation: { content: '新内容' },
-  })
-
-  result(copy)
-  await variants.markVariantReady('copy', metadata)
-
-  expect(db.update).toHaveBeenLastCalledWith({
-    derived_status: 'ready',
-    derived_metadata: metadata,
-  })
-
-  result(null)
-  await variants.markVariantFailed('copy', 'x'.repeat(220))
-
-  expect(db.update).toHaveBeenLastCalledWith({
-    derived_status: 'failed',
-    description: '派生失败：' + 'x'.repeat(200),
-  })
-
-  result(null)
-  await variants.deleteDraftVariant('copy')
-  expect(changed.mock.calls).toEqual(Array(4).fill(['copy']))
-})
-
-it('账户变更和写入失败不发变更事件，看不到根简历时仅返回当前节点', async () => {
-  db.auth.getSession
-    .mockResolvedValueOnce(user())
-    .mockResolvedValueOnce(user('other'))
-
-  await expect(variants.markVariantReady('copy', metadata)).rejects.toThrow(
-    '登录状态已改变',
-  )
-
-  for (const run of [
-    () => variants.markVariantReady('copy', metadata),
-    () => variants.markVariantFailed('copy', '失败'),
-    () => variants.deleteDraftVariant('copy'),
-  ]) {
-    reject('失败')
-    await expect(run()).rejects.toMatchObject({ message: '失败' })
-  }
-
-  expect(changed).not.toHaveBeenCalled()
+it('看不到根简历时仅返回当前节点', async () => {
   result(null)
 
   expect(await fetchVariantTree('copy')).toMatchObject({

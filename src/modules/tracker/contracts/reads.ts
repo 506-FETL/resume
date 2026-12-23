@@ -2,6 +2,7 @@ import type {
   ApplicationStatus,
   CompanyProcessPolicy,
   JobApplication,
+  TrackerCompany,
   TrackerMetricKey,
   TrackerSortBy,
   TrackerSortDir,
@@ -71,4 +72,36 @@ export type CompanyMember = Pick<
 export interface CompanyFacts {
   process_policy: CompanyProcessPolicy
   active: number
+}
+
+export type TrackerCompanyOption = Pick<TrackerCompany, 'id' | 'name'>
+
+export type JobOptionSummary = Pick<
+  JobApplication,
+  'id' | 'company' | 'position'
+>
+
+export type AssistantJobSummary = Pick<
+  JobApplication,
+  | 'id'
+  | 'company'
+  | 'position'
+  | 'status'
+  | 'location'
+  | 'salary'
+  | 'next_action'
+  | 'archived'
+>
+
+export type AssistantJobOverview = Pick<
+  AssistantJobSummary,
+  'id' | 'company' | 'position' | 'status'
+>
+
+export interface ExtractedJobProfile {
+  company: string | null
+  position: string | null
+  location: string | null
+  salary: string | null
+  source: string | null
 }

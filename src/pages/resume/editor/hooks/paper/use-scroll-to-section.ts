@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import type { ORDERType } from '@/modules/resume/contracts/snapshot'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useCallback } from 'react'
 

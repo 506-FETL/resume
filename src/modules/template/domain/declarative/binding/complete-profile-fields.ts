@@ -2,7 +2,11 @@ import type {
   AdaptedResumeContent,
   ContentField,
 } from '@/modules/template/contracts/content'
-import type { RenderScope, TemplateDefinition, TemplateNode } from '../types'
+import type {
+  RenderScope,
+  TemplateDefinition,
+  TemplateNode,
+} from '@/modules/template/contracts/definition'
 import { conditionMatches, resolveField, resolveList } from './bindings'
 import { routeTemplateSections } from '../page'
 

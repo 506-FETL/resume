@@ -1,7 +1,7 @@
 import type {
   TemplateNode,
   RenderScope,
-} from '@/modules/template/domain/declarative/types'
+} from '@/modules/template/contracts/definition'
 import {
   conditionMatches,
   resolveText,

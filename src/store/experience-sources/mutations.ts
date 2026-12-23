@@ -1,4 +1,8 @@
-import * as api from '@/modules/experience/adapters/remote/api'
+import {
+  deleteExperienceSource,
+  renameExperienceSource,
+} from '@/composition/experience/changes'
+import { getExperienceSourceMetadata } from '@/composition/experience/sources'
 
 import { ExperienceSourceError } from '@/modules/experience/contracts/types'
 
@@ -33,7 +37,7 @@ export const createMutationsSlice: ExperienceSlice<
   },
   async rename(sourceId, name) {
     const generation = get().generation
-    const source = await api.renameExperienceSource(sourceId, name)
+    const source = await renameExperienceSource(sourceId, name)
 
     if (get().generation === generation) {
       set((state) => {
@@ -87,11 +91,11 @@ export const createMutationsSlice: ExperienceSlice<
 
     try {
       const prior = unknownDeletions.has(deletionKey)
-        ? await api.getExperienceSourceMetadata([sourceId], signal)
+        ? await getExperienceSourceMetadata([sourceId], signal)
         : null
 
       if (!prior?.missingIds.includes(sourceId))
-        await api.deleteExperienceSource(sourceId, signal)
+        await deleteExperienceSource(sourceId, signal)
     } catch (error) {
       if (
         !(error instanceof ExperienceSourceError) ||
@@ -101,9 +105,10 @@ export const createMutationsSlice: ExperienceSlice<
 
       unknownDeletions.add(deletionKey)
 
-      const status = await api
-        .getExperienceSourceMetadata([sourceId], signal)
-        .catch(() => null)
+      const status = await getExperienceSourceMetadata(
+        [sourceId],
+        signal,
+      ).catch(() => null)
 
       if (get().generation !== generation) throw error
       if (!status?.missingIds.includes(sourceId)) {

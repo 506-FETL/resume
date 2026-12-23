@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { WorkspaceReadError } from '@/modules/workspace/contracts/read-error'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 import { getDashboardCloudResumes } from '@/modules/workspace/adapters/dashboard-cards'
 import useIndexStore, { jobPanels } from '../store'
@@ -9,11 +10,11 @@ vi.mock('@/modules/workspace/adapters/dashboard-cards', () => ({
   getDashboardCloudResumes: vi.fn(),
 }))
 
-vi.mock('@/modules/library/adapters/indexeddb/dashboard', () => ({
+vi.mock('@/modules/resume/adapters/indexeddb/dashboard', () => ({
   getDashboardOfflineResumes: async () => ({ items: [], total: 0 }),
 }))
 
-vi.mock('@/modules/resume/adapters/indexeddb/storage/database', () => ({
+vi.mock('@/modules/resume/adapters/indexeddb/read-model', () => ({
   isOfflineResumeStoreEmpty: async () => true,
 }))
 
@@ -191,7 +192,7 @@ test.each(['过期', '未来', '异常', '离线ID', '外部账号', '缓存损�
 
 test('无权限时撤下摘要，单独重试云端可恢复', async () => {
   seed()
-  api.mockRejectedValueOnce({ code: '42501' })
+  api.mockRejectedValueOnce(new WorkspaceReadError('denied', null))
   setUser(user())
   home().openPage()
   expect(home().cloud.items).toHaveLength(1)

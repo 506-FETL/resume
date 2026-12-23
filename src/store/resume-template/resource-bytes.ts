@@ -1,4 +1,4 @@
-import { resourceBytes } from '@/modules/template/adapters/source/resources/cache'
+import { resourceBytes } from '@/modules/template/domain/resource-budget'
 
 const sizes = new WeakMap<object, number>()
 

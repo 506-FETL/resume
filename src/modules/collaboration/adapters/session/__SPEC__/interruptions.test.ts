@@ -12,9 +12,7 @@ import {
   rich,
 } from './session-fixture'
 import { useCollaborationStore as useStore } from '@/flows/collaboration/session'
-import type { DocumentManager } from '@/modules/resume/adapters/automerge'
-import { connectDocumentSession } from '../service'
-import { createSessionCallbacks } from '../callbacks'
+import { connectDocumentSession } from '@/composition/collaboration/connections'
 import { cleanupSession } from '../../../../../store/collaboration/session/lifecycle/lifecycle'
 import { createHostConnector } from '../../../../../store/collaboration/session/host/host-connection'
 import type { SessionRuntime } from '../../../../../store/collaboration/session/types'
@@ -39,7 +37,6 @@ it('文档未初始化或缺少租约时不连接实时通道', async () => {
     role: 'host' as const,
     getState: get,
     setState: useStore.setState,
-    createCallbacks: createSessionCallbacks,
     isCurrentSession: () => true,
   }
 
@@ -50,7 +47,7 @@ it('文档未初始化或缺少租约时不连接实时通道', async () => {
   await expect(
     connectDocumentSession({
       ...options,
-      getDocumentManager: () => doc as unknown as DocumentManager,
+      getDocumentManager: () => doc,
     }),
   ).rejects.toThrow('协作租约尚未就绪')
 
@@ -260,4 +257,70 @@ it('丢失必要协议数据时提示重新打开邀请，禁止向服务端发�
   await expect(get().refreshCommentAccess()).rejects.toThrow('成员租约缺失')
   await expect(get().stopSharing()).rejects.toThrow('成员租约缺失')
   expect(invoke).not.toHaveBeenCalled()
+})
+
+it('协作只通过会话端口激活，连接失败仅释放刚建立的租约', async () => {
+  const disableCollaboration = vi.fn()
+
+  const whenReady = vi.fn(async () => {
+    throw Error('连接中断')
+  })
+
+  const connection = connectDocumentSession({
+    ...invite,
+    role: 'host',
+    getState: () => ({
+      ...get(),
+      commentProtocolVersion: 2,
+      commentHostLeaseId: 'lease',
+    }),
+    setState: useStore.setState,
+    isCurrentSession: () => true,
+    getDocumentManager: () => ({
+      enableCollaboration: async (sessionId, callbacks) => {
+        expect(sessionId).toBe(invite.sessionId)
+
+        expect(callbacks.authorization).toEqual({
+          protocolVersion: 2,
+          leaseId: 'lease',
+        })
+
+        return {
+          activationId: 42,
+          adapter: { whenReady, isReady: () => false, getPeers: () => [] },
+        }
+      },
+      disableCollaboration,
+      getDocumentUrl: () => null,
+    }),
+  })
+
+  await expect(connection).rejects.toThrow('连接中断')
+  expect(whenReady).toHaveBeenCalledOnce()
+  expect(disableCollaboration).toHaveBeenCalledExactlyOnceWith(42)
+})
+
+it('共享前同步时同编号文档实例被替换，不能用旧会话继续注册', async () => {
+  const replacement = { ...doc }
+
+  form.syncToSupabase.mockImplementationOnce(async () => {
+    form.docManager = replacement
+  })
+
+  try {
+    await expect(get().startSharing(params)).rejects.toMatchObject({
+      code: 'session_changed',
+    })
+
+    expect(doc.enableCollaboration).not.toHaveBeenCalled()
+
+    expect(invoke).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        body: expect.objectContaining({ op: 'register_collaboration_session' }),
+      }),
+    )
+  } finally {
+    form.docManager = doc
+  }
 })

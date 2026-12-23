@@ -1,3 +1,8 @@
+import type {
+  ContextCheckpoint,
+  ListMessagesResult,
+  MessagePageOptions,
+} from '@/modules/assistant/contracts/history'
 import type { AiMessage } from '@/modules/assistant/contracts/types'
 import type { ContextOptions } from './context-events'
 import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
@@ -14,9 +19,8 @@ import {
 } from './compact-context'
 import { toModelMessages } from '../messages/to-model-messages'
 
-type Cursor = Pick<AiMessage, 'createdAt' | 'id'>
-
 interface ContextReader {
+  now(): number
   resolveActiveResumeId: () => string | null
   isOfflineResumeId: (id: string) => boolean
   getExperienceRelations: (options: {
@@ -26,22 +30,12 @@ interface ContextReader {
   }) => Promise<ExperienceSourceRelation[]>
   listMessages: (
     id: string,
-    options: {
-      limit: number
-      before?: Cursor
-      after?: Cursor
-      signal: AbortSignal
-    },
-  ) => Promise<{ messages: AiMessage[]; hasMore: boolean }>
+    options: MessagePageOptions & { limit: number; signal: AbortSignal },
+  ) => Promise<ListMessagesResult>
   readContextCheckpoint: (
     id: string,
     signal: AbortSignal,
-  ) => Promise<{
-    source_fingerprint: string
-    boundary_message_id: string
-    boundary_created_at: string
-    summary: string
-  } | null>
+  ) => Promise<ContextCheckpoint | null>
   saveContextCheckpoint: (
     id: string,
     boundary: AiMessage,
@@ -54,6 +48,7 @@ interface ContextReader {
 }
 
 export function createConversationReader({
+  now,
   resolveActiveResumeId,
   isOfflineResumeId,
   getExperienceRelations,
@@ -247,7 +242,7 @@ export function createConversationReader({
         )
 
       const boundary = earlier[earlier.length - 1]
-      const started = performance.now()
+      const started = now()
 
       const detail = {
         scope: 'history' as const,
@@ -277,7 +272,7 @@ export function createConversationReader({
         options.onCompaction?.({
           ...detail,
           phase: 'failed',
-          durationMs: performance.now() - started,
+          durationMs: now() - started,
           fallback,
         })
 
@@ -305,7 +300,7 @@ export function createConversationReader({
       options.onCompaction?.({
         ...detail,
         phase: 'complete',
-        durationMs: performance.now() - started,
+        durationMs: now() - started,
       })
     }
 

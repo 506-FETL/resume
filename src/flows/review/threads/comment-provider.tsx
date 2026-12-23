@@ -1,9 +1,9 @@
 import { ResumeCommentContext } from './comment-context'
 import type { ReactNode } from 'react'
-import type { CommentAccessContext } from '@/modules/review/adapters/api/client.ts'
+import type { CommentAccessContext } from '@/modules/review/contracts/protocol'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { attachStoredAnonymousCommentIdentity } from '@/modules/review/adapters/api/anonymous-identity.ts'
-import { ResumeCommentClient } from '@/modules/review/adapters/api/client.ts'
+import { createCommentSession } from '@/composition/review/comments'
+import { getAccessIdentityKey } from '@/modules/review/domain/access'
 import { useCommentRealtime } from './hooks/use-comment-realtime.ts'
 import { createResumeCommentStore } from '@/modules/review/ui/store/create-store.ts'
 
@@ -17,32 +17,6 @@ export interface ResumeCommentProviderProps {
   panelHeaderContent?: ReactNode
 }
 
-function attachVersionAnonymousCredential(
-  client: ResumeCommentClient,
-  access: CommentAccessContext,
-) {
-  if (access.kind === 'share')
-    attachStoredAnonymousCommentIdentity(client, access.versionId)
-}
-
-function getAccessIdentityKey(access: CommentAccessContext) {
-  if (access.kind === 'owner') {
-    return `owner:${
-      'scopeId' in access
-        ? `scope:${access.scopeId}`
-        : 'versionId' in access
-          ? `version:${access.versionId}`
-          : `resume:${access.resumeId}`
-    }`
-  }
-  if (access.kind === 'collaborator')
-    return `collaborator:${access.sessionId}:${access.resumeId}:${access.userId}`
-
-  // 15 分钟访问令牌只是同一发布批次的凭据轮换，不能被当成 scope 切换，
-  // 否则每次心跳刷新都会清空本地草稿和当前线程。
-  return `share-version:${access.versionId}`
-}
-
 export function ResumeCommentProvider({
   access,
   children,
@@ -54,13 +28,9 @@ export function ResumeCommentProvider({
 }: ResumeCommentProviderProps) {
   const [store] = useState(createResumeCommentStore)
 
-  const [client] = useState(() => {
-    const value = new ResumeCommentClient(access)
-
-    attachVersionAnonymousCredential(value, access)
-
-    return value
-  })
+  const [{ client, updateAccess, prepareActor, createUpdates }] = useState(() =>
+    createCommentSession(access),
+  )
 
   const accessIdentityKey = getAccessIdentityKey(access)
   const previousAccessIdentityKeyRef = useRef(accessIdentityKey)
@@ -71,9 +41,8 @@ export function ResumeCommentProvider({
       previousAccessIdentityKeyRef.current = accessIdentityKey
     }
 
-    client.setAccessContext(access)
-    attachVersionAnonymousCredential(client, access)
-  }, [access, accessIdentityKey, client, store])
+    updateAccess(access)
+  }, [access, accessIdentityKey, updateAccess, store])
 
   const handleAccessInvalidated = useCallback(
     (reason: 'stale_release' | 'share_unavailable') => {
@@ -90,6 +59,7 @@ export function ResumeCommentProvider({
   useCommentRealtime({
     accessIdentityKey,
     client,
+    createUpdates,
     store,
     enabled,
     refreshAccess,
@@ -100,11 +70,19 @@ export function ResumeCommentProvider({
     () => ({
       beforeWrite,
       client,
+      prepareActor,
       invalidateAccess: handleAccessInvalidated,
       panelHeaderContent,
       store,
     }),
-    [beforeWrite, client, handleAccessInvalidated, panelHeaderContent, store],
+    [
+      beforeWrite,
+      client,
+      prepareActor,
+      handleAccessInvalidated,
+      panelHeaderContent,
+      store,
+    ],
   )
 
   return <ResumeCommentContext value={value}>{children}</ResumeCommentContext>

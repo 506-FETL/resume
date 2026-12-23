@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import {
-  ResumeCommentClient,
-  type CommentAccessContext,
-} from '../../../../modules/review/adapters/api/client'
+import { createCommentSession } from '@/composition/review/comments'
+import type { CommentAccessContext } from '@/modules/review/contracts/protocol'
 import { ResumeCommentContext } from '../comment-context'
 import { useCommentActions } from '../hooks/use-comment-actions'
 import { createResumeCommentStore } from '../../../../modules/review/ui/store/create-store'
@@ -26,13 +24,14 @@ import {
   failure,
 } from './fixtures'
 
-vi.mock(
-  '../../../../modules/review/adapters/api/client/transport/auth-token',
-  () => ({
-    getCommentAuthToken: async () => null,
-    cachedAuthUserId: null,
-  }),
-)
+vi.mock('@/lib/transport/supabase/client', () => ({
+  default: {
+    auth: {
+      onAuthStateChange: vi.fn(),
+      getSession: async () => ({ data: { session: null } }),
+    },
+  },
+}))
 
 vi.mock('@/store/user', () => ({
   default: {
@@ -56,10 +55,10 @@ function setup(access: CommentAccessContext = owner) {
 
   state().replaceScope(bootstrap())
 
-  const client = new ResumeCommentClient(access)
+  const { client, prepareActor } = createCommentSession(access)
   const invalidateAccess = vi.fn()
   const beforeWrite = vi.fn(async () => {})
-  const context = { store, client, invalidateAccess, beforeWrite }
+  const context = { store, client, prepareActor, invalidateAccess, beforeWrite }
 
   const { result } = renderHook(useCommentActions, {
     wrapper: ({ children }) => (

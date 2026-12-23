@@ -5,11 +5,9 @@ import type {
   LibraryQueryCache,
   PageCursor,
 } from '../library/cache-model'
-import { getOfflineResumeSummariesByIds } from '@/modules/resume/adapters/indexeddb/queries'
-import {
-  getResumeLibraryPage,
-  RESUME_LIBRARY_PAGE_SIZE,
-} from '@/modules/library/adapters/supabase/library'
+import { getOfflineResumeSummariesByIds } from '@/composition/resume/catalog/local-library'
+import { getResumeLibraryPage } from '@/composition/resume/catalog/library'
+import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/resume/contracts/catalog'
 import { compareResumes } from './queries'
 
 export async function buildLibraryPage({

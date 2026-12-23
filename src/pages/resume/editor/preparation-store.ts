@@ -1,4 +1,4 @@
-import type { ORDERType } from '@/modules/resume/contracts/snapshot'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
 import type { CheckTarget } from '@/modules/optimization/domain/checks/types'
 import { create } from 'zustand'
 

@@ -2,8 +2,8 @@
 
 import type { Editor } from '@tiptap/react'
 import type { RewriteFieldContext } from '@/flows/optimization/components/ai-rewrite'
-import type { CollabExtensionConfig } from '@/modules/collaboration/adapters/richtext/binding/collab-extensions'
-import type { DebouncedMirror } from '@/modules/collaboration/adapters/richtext/document/mirror-debounce'
+import type { CollabExtensionConfig } from '@/composition/collaboration/editor'
+import type { DebouncedMirror } from './mirror-debounce'
 import { EditorContent, EditorContext, useEditor } from '@tiptap/react'
 import * as React from 'react'
 import { EditorArchive } from '@/flows/experience/library/editor-archive'
@@ -44,8 +44,8 @@ import { useIsMobile } from '@/hooks/viewport/use-mobile'
 // --- Collab rich-text ---
 import { MAX_FILE_SIZE, handleImageUpload } from '../image-upload'
 import { ImageUploadNode } from '@/flows/editor/rich-text/image-upload-node-extension'
-import { buildEditorExtensions } from '@/modules/collaboration/adapters/richtext/binding/collab-extensions'
-import { createDebouncedMirror } from '@/modules/collaboration/adapters/richtext/document/mirror-debounce'
+import { buildEditorExtensions } from '@/composition/collaboration/editor'
+import { createDebouncedMirror } from './mirror-debounce'
 // --- Lib ---
 import '@/components/rich-text/node/blockquote-node/blockquote-node.scss'
 import '@/components/rich-text/node/code-block-node/code-block-node.scss'

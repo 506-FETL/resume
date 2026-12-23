@@ -1,0 +1,134 @@
+provider	loading	runtime	consumer	symbols
+src/modules/template/application/runtime/resolve-appearance.ts	static	browser	src/flows/editor/hooks/use-resume-styles.ts	resolveResumeAppearanceStyles
+src/modules/template/application/runtime/resolve-template.ts	dynamic	browser	src/flows/resume/template-defaults.ts	resolveTemplate
+src/modules/template/application/runtime/resolve-template.ts	static	browser	src/flows/resume/creation/template/prepare.ts	resolveTemplate
+src/modules/template/application/runtime/resolve-template.ts	static	browser	src/flows/share/publication/source.ts	resolveTemplate
+src/modules/template/contracts/catalog-keys.ts	static	browser	src/flows/template/catalog/utils.ts	exampleKey
+src/modules/template/contracts/catalog-keys.ts	static	browser	src/flows/template/preview/prepare-snapshot.ts	templateKey
+src/modules/template/contracts/catalog-keys.ts	static	browser	src/flows/template/preview/use-resolved-resume-template.ts	templateKey
+src/modules/template/contracts/catalog-keys.ts	static	browser	src/pages/history/components/shared/history-resume-preview/index.tsx	templateKey
+src/modules/template/contracts/catalog-keys.ts	static	browser	src/pages/resume/editor/components/layout-panel/template-row.tsx	templateKey
+src/modules/template/contracts/catalog-keys.ts	static	browser	src/pages/resume/editor/components/template-switch-gallery/index.tsx	templateKey
+src/modules/template/contracts/catalog-keys.ts	static	browser	src/pages/resume/editor/template-switch/const.ts	CATALOG_TTL_MS
+src/modules/template/contracts/catalog-keys.ts	static	browser	src/pages/template/components/card-preview/index.tsx	exampleKey
+src/modules/template/contracts/catalog-keys.ts	static	browser	src/pages/template/components/example-picker/index.tsx	exampleKey
+src/modules/template/contracts/catalog-keys.ts	static	browser	src/pages/template/components/gallery/index.tsx	catalogQueryKey
+src/modules/template/contracts/catalog-keys.ts	static	browser	src/pages/template/components/paper-preview/index.tsx	exampleKey
+src/modules/template/contracts/catalog-keys.ts	static	browser	src/pages/template/components/preview-dialog/content.tsx	exampleKey
+src/modules/template/contracts/catalog-keys.ts	static	browser	src/pages/template/components/preview-workspace/index.tsx	exampleKey
+src/modules/template/contracts/catalog-keys.ts	static	browser	src/pages/template/hooks/use-paper.ts	exampleKey
+src/modules/template/contracts/catalog-keys.ts	static	browser	src/pages/template/hooks/use-template-creation.ts	exampleKey,templateKey
+src/modules/template/contracts/catalog-keys.ts	static	browser	src/pages/template/hooks/use-template-example.ts	exampleKey
+src/modules/template/contracts/catalog-keys.ts	static	browser	src/pages/template/store/submit-creation.ts	exampleKey,templateKey
+src/modules/template/contracts/catalog-keys.ts	static	browser	src/store/resume-template/catalog.ts	CATALOG_PAGE_SIZE,CATALOG_TTL_MS,catalogQueryKey
+src/modules/template/contracts/catalog-keys.ts	static	browser	src/store/resume-template/store.ts	exampleKey,templateKey
+src/modules/template/contracts/errors.ts	type	browser	src/store/resume-template/types.ts	type TemplateResolutionError
+src/modules/template/contracts/identity.ts	static	browser	src/pages/template/components/linked-preview/index.tsx	templateIdSchema
+src/modules/template/contracts/image-resources.ts	type	browser	src/store/resume-template/images.ts	type ImageResources,type TemplateImage
+src/modules/template/contracts/manifest.ts	type	browser	src/modules/creation/contracts/creation.ts	type TemplateDefinition,type TemplateRef
+src/modules/template/contracts/manifest.ts	type	browser	src/modules/share/contracts/share.types.ts	type PublishedTemplateManifest,type TemplateDefinition
+src/modules/template/contracts/manifest.ts	type	browser	src/modules/tracker/contracts/submissions.ts	type TemplateDefinition
+src/modules/template/contracts/manifest.ts	type	browser	src/store/resume-template/types.ts	type TemplateDefinition,type TemplateRef
+src/modules/template/contracts/source.ts	type	browser	src/flows/resume/creation/components/template-picker/template-option/index.tsx	type ExampleRef,type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/flows/resume/creation/components/template-picker/view/index.tsx	type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/flows/resume/creation/template/prepare.ts	type TemplateSource
+src/modules/template/contracts/source.ts	type	browser	src/flows/resume/creation/utils.ts	type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/flows/template/catalog/hooks/use-template-preview.ts	type TemplatePreview
+src/modules/template/contracts/source.ts	type	browser	src/flows/template/catalog/utils.ts	type ExampleRef,type TemplateCardSummary,type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/modules/creation/contracts/creation.ts	type ExampleRef,type ResumeExample
+src/modules/template/contracts/source.ts	type	browser	src/pages/resume/editor/components/template-switch-gallery/index.tsx	type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/pages/resume/editor/template-switch/const.ts	type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/pages/template/components/card-preview/index.tsx	type ExampleRef,type TemplateCardSummary
+src/modules/template/contracts/source.ts	type	browser	src/pages/template/components/example-picker/index.tsx	type ExampleOption,type ExampleRef,type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/pages/template/components/example-preview/index.tsx	type ExampleRef,type TemplateCardSummary
+src/modules/template/contracts/source.ts	type	browser	src/pages/template/components/paper-preview/index.tsx	type TemplateCardSummary
+src/modules/template/contracts/source.ts	type	browser	src/pages/template/components/preview-dialog/content.tsx	type TemplateCardSummary,type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/pages/template/components/preview-dialog/index.tsx	type TemplateCardSummary,type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/pages/template/components/preview-workspace/index.tsx	type ExampleRef,type TemplateCardSummary,type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/pages/template/components/template-card/index.tsx	type TemplateCardSummary
+src/modules/template/contracts/source.ts	type	browser	src/pages/template/hooks/use-gallery-navigation.ts	type TemplateCardSummary
+src/modules/template/contracts/source.ts	type	browser	src/pages/template/hooks/use-paper.ts	type TemplateCardSummary
+src/modules/template/contracts/source.ts	type	browser	src/pages/template/hooks/use-template-creation.ts	type ExampleRef,type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/pages/template/hooks/use-template-example.ts	type ExampleRef
+src/modules/template/contracts/source.ts	type	browser	src/pages/template/hooks/use-template-prefetch.ts	type ExampleRef,type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/pages/template/types.ts	type ExampleRef,type TemplateCardSummary,type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/store/resume-creation/create-store.ts	type TemplateSource
+src/modules/template/contracts/source.ts	type	browser	src/store/resume-template/catalog.ts	type CatalogFacets,type CatalogPage,type CatalogQuery,type ResourceOptions,type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/store/resume-template/gallery-catalog.ts	type TemplateCardSummary
+src/modules/template/contracts/source.ts	type	browser	src/store/resume-template/images.ts	type TemplateSource
+src/modules/template/contracts/source.ts	type	browser	src/store/resume-template/leases.ts	type TemplateSource
+src/modules/template/contracts/source.ts	type	browser	src/store/resume-template/store.ts	type TemplateSource
+src/modules/template/contracts/source.ts	type	browser	src/store/resume-template/types.ts	type ExampleRef,type ResumeExample,type TemplateCatalogItem
+src/modules/template/domain/binding.ts	dynamic	browser	src/flows/resume/template-defaults.ts	toTemplateBinding
+src/modules/template/domain/binding.ts	static	browser	src/flows/resume/creation/template/prepare.ts	toTemplateBinding
+src/modules/template/domain/binding.ts	static	browser	src/flows/template/preview/prepare-snapshot.ts	resolveTemplateReference
+src/modules/template/domain/binding.ts	static	browser	src/flows/template/preview/use-resolved-resume-template.ts	resolveTemplateReference
+src/modules/template/domain/binding.ts	static	browser	src/pages/history/components/shared/history-resume-preview/index.tsx	resolveTemplateReference
+src/modules/template/domain/binding.ts	static	browser	src/pages/resume/editor/components/template-switch-gallery/index.tsx	toTemplateBinding
+src/modules/template/domain/binding.ts	static	browser	src/pages/template/components/example-preview/index.tsx	toTemplateBinding
+src/modules/template/domain/definition-schema.ts	static	browser	src/flows/resume/creation/template/prepare.ts	TemplateResolutionError
+src/modules/template/domain/definition-schema.ts	static	browser	src/flows/template/preview/use-resolved-resume-template.ts	asTemplateError,parseTemplateDefinition
+src/modules/template/domain/definition-schema.ts	static	browser	src/store/resume-template/images.ts	TemplateResolutionError,asTemplateError
+src/modules/template/domain/definition-schema.ts	type	browser	src/flows/template/components/resume/scaled-readonly-preview.tsx	type TemplateDefinition
+src/modules/template/domain/definition-schema.ts	type	browser	src/flows/template/preview/use-resolved-resume-template.ts	type TemplateDefinition,type TemplateRef
+src/modules/template/domain/definition-schema.ts	type	browser	src/pages/resume/editor/components/preview/index.tsx	type TemplateDefinition
+src/modules/template/domain/definition-schema.ts	type	browser	src/pages/resume/editor/hooks/use-comment-review-mode/review-mode.ts	type TemplateDefinition
+src/modules/template/domain/definition-schema.ts	type	browser	src/pages/share/view/types.ts	type TemplateDefinition
+src/modules/template/domain/errors.ts	static	browser	src/store/resume-template/catalog.ts	asTemplateError
+src/modules/template/domain/errors.ts	static	browser	src/store/resume-template/leases.ts	TemplateResolutionError
+src/modules/template/domain/errors.ts	static	browser	src/store/resume-template/requests.ts	asTemplateError
+src/modules/template/domain/list-binding.ts	static	browser	src/flows/template/preview/preview-source.ts	readResumeListTemplateBinding
+src/modules/template/domain/list-binding.ts	static	browser	src/store/resume-library/actions/resume-sync.ts	readResumeListTemplateBinding
+src/modules/template/domain/list-binding.ts	static	browser	src/store/resume-library/listing/resume-list.ts	readResumeListTemplateBinding
+src/modules/template/domain/resource-budget.ts	static	browser	src/store/resume-template/cache.ts	MAX_CACHE_BYTES,resourceBytes
+src/modules/template/domain/resource-budget.ts	static	browser	src/store/resume-template/catalog.ts	MAX_CACHE_BYTES,resourceBytes
+src/modules/template/domain/resource-budget.ts	static	browser	src/store/resume-template/resource-bytes.ts	resourceBytes
+src/modules/template/domain/share.ts	static	browser	src/composition/template/published.ts	export parseSharedTemplateDefinition
+src/modules/template/domain/share.ts	static	browser	src/flows/share/publication/source.ts	serializeTemplateForShare
+src/modules/template/ui/pagination/canonical-paged-document.tsx	static	browser	src/flows/template/preview/components/resume-focus-preview/preview-generator/index.tsx	default
+src/modules/template/ui/pagination/const.ts	static	browser	src/pages/share/view/components/reading-document/index.tsx	A4_PAGE_WIDTH
+src/modules/template/ui/pagination/scaled-resume-document.tsx	static	browser	src/flows/template/components/resume/scaled-readonly-preview.tsx	default
+src/modules/template/ui/pagination/types.ts	type	browser	src/flows/template/components/resume/scaled-readonly-preview.tsx	type ResumeDocumentStateChange
+src/modules/template/ui/pagination/types.ts	type	browser	src/flows/template/preview/components/resume-focus-preview/preview-generator/index.tsx	type ResumeDocumentState
+src/modules/template/ui/pagination/types.ts	type	browser	src/pages/assistant/components/assistant-canvas/resume-preview/loaded-preview.tsx	type ResumeDocumentState
+src/modules/template/ui/pagination/types.ts	type	browser	src/pages/assistant/components/assistant-canvas/resume-preview/use-annotation-target.ts	type ResumeDocumentState
+src/modules/template/ui/pagination/types.ts	type	browser	src/pages/history/components/detail-panel/detail-content.tsx	type ResumeDocumentState
+src/modules/template/ui/pagination/types.ts	type	browser	src/pages/history/components/shared/history-resume-preview/index.tsx	type ResumeDocumentState,type ResumeDocumentStateChange
+src/modules/template/ui/pagination/types.ts	type	browser	src/pages/history/components/shared/history-resume-preview/paper.ts	type ResumeDocumentState
+src/modules/template/ui/pagination/types.ts	type	browser	src/pages/history/components/version-pdf-export/index.tsx	type ResumeDocumentState
+src/modules/template/ui/pagination/types.ts	type	browser	src/pages/history/components/version-pdf-export/print-task.tsx	type ResumeDocumentState
+src/modules/template/ui/pagination/types.ts	type	browser	src/pages/resume/editor/components/check-runtime/index.tsx	type ResumeDocumentState
+src/modules/template/ui/pagination/types.ts	type	browser	src/pages/resume/editor/components/editor-workspace/use-workspace-document.ts	type ResumeDocumentState
+src/modules/template/ui/pagination/types.ts	type	browser	src/pages/resume/editor/components/preview/index.tsx	type ResumeDocumentStateChange
+src/modules/template/ui/pagination/types.ts	type	browser	src/pages/resume/editor/components/template-switch-preview/index.tsx	type ResumeDocumentState
+src/modules/template/ui/pagination/types.ts	type	browser	src/pages/resume/editor/hooks/checks/use-check-layout.ts	type ResumeDocumentState
+src/modules/template/ui/pagination/types.ts	type	browser	src/pages/share/components/detail/preview/index.tsx	type ResumeDocumentState
+src/modules/template/ui/pagination/types.ts	type	browser	src/pages/share/components/pdf-export/index.tsx	type ResumeDocumentState
+src/modules/template/ui/pagination/types.ts	type	browser	src/pages/share/view/components/reading-document/index.tsx	type ResumeDocumentState
+src/modules/template/ui/pagination/types.ts	type	browser	src/pages/template/components/example-preview/index.tsx	type ResumeDocumentStateChange
+src/modules/template/ui/pagination/types.ts	type	browser	src/store/resume/export.ts	type ResumeDocumentState
+src/modules/template/ui/pagination/use-resume-print.ts	static	browser	src/pages/history/components/version-pdf-export/print-task.tsx	useResumePrint
+src/modules/template/ui/pagination/use-resume-print.ts	static	browser	src/pages/resume/editor/components/editor-workspace/use-workspace-document.ts	useResumePrint
+src/modules/template/ui/pagination/use-resume-print.ts	static	browser	src/pages/share/components/pdf-export/index.tsx	useResumePrint
+src/modules/template/ui/preview/preview-font.ts	dynamic	browser	src/flows/template/preview/preview-cache.ts	warmPreviewFont
+src/modules/template/ui/runtime/ResumeTemplateRuntime.tsx	static	browser	src/flows/template/components/resume/scaled-readonly-preview.tsx	ResumeTemplateRuntime
+src/modules/template/ui/runtime/ResumeTemplateRuntime.tsx	static	browser	src/flows/template/preview/components/resume-focus-preview/preview-generator/index.tsx	ResumeTemplateRuntime
+src/modules/template/ui/runtime/context/resume-data-context.tsx	static	browser	src/flows/template/preview/components/resume-focus-preview/preview-generator/index.tsx	buildTemplateResumeData
+src/modules/template/ui/runtime/context/resume-data-context.tsx	static	browser	src/pages/assistant/components/assistant-canvas/resume-preview/loaded-preview.tsx	buildTemplateResumeData
+src/modules/template/ui/runtime/context/resume-data-context.tsx	static	browser	src/pages/history/components/shared/history-resume-preview/index.tsx	buildTemplateResumeData
+src/modules/template/ui/runtime/context/resume-data-context.tsx	static	browser	src/pages/resume/editor/components/preview/index.tsx	buildTemplateResumeData
+src/modules/template/ui/runtime/context/resume-data-context.tsx	static	browser	src/pages/resume/editor/components/template-switch-preview/index.tsx	buildTemplateResumeData
+src/modules/template/ui/runtime/context/resume-data-context.tsx	static	browser	src/pages/share/components/detail/preview/index.tsx	buildTemplateResumeData
+src/modules/template/ui/runtime/context/resume-data-context.tsx	static	browser	src/pages/share/view/components/reading-document/index.tsx	buildTemplateResumeData
+src/modules/template/ui/runtime/context/resume-data-context.tsx	static	browser	src/pages/template/components/example-preview/index.tsx	buildTemplateResumeData
+src/modules/template/ui/runtime/context/resume-data-context.tsx	static	browser	src/pages/tracker/components/drawer/document/bound-preview/index.tsx	buildTemplateResumeData
+src/modules/template/ui/runtime/context/resume-data-context.tsx	static	browser	src/pages/tracker/components/drawer/submission-preview/platform/index.tsx	buildTemplateResumeData
+src/modules/template/ui/runtime/context/resume-data-context.tsx	type	browser	src/flows/template/components/resume/scaled-readonly-preview.tsx	type TemplateResumeData
+src/modules/template/ui/runtime/context/resume-data-context.tsx	type	browser	src/pages/assistant/components/assistant-canvas/resume-preview/annotation-controls/fields.ts	type TemplateResumeData
+src/modules/template/ui/runtime/context/resume-data-context.tsx	type	browser	src/pages/assistant/components/assistant-canvas/resume-preview/annotation-controls/types.ts	type TemplateResumeData
+src/modules/template/ui/runtime/context/resume-data-context.tsx	type	browser	src/pages/tracker/utils/resume-preview.ts	type TemplateResumeDataInput
+src/modules/template/ui/runtime/thumbnail-context.ts	static	browser	src/flows/template/preview/components/resume-focus-preview/generate-preview.tsx	ResumeThumbnailContext
+src/modules/template/ui/runtime/use-template-assets.ts	static	browser	src/flows/template/preview/use-resolved-resume-template.ts	useTemplateAssets
+src/modules/template/ui/template-resource-status/index.tsx	static	browser	src/flows/template/components/resume/scaled-readonly-preview.tsx	default
+src/modules/template/ui/template-resource-status/index.tsx	static	browser	src/pages/template/components/example-preview/index.tsx	default
+src/modules/template/ui/template-resource-status/index.tsx	static	browser	src/pages/template/components/gallery/index.tsx	default

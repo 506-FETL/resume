@@ -30,6 +30,9 @@ vi.mock('@/store/user', () => {
 
 vi.mock('@/modules/share/adapters/supabase/owner-actions', () => ({
   setResumeShareActive: toggle,
+  updateResumeShareSettings: vi.fn(),
+  deleteResumeShare: vi.fn(),
+  archiveResumeShare: vi.fn(),
 }))
 
 vi.mock('sonner', () => ({ toast }))

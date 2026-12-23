@@ -1,3 +1,4 @@
+import { trackerBusinessDate } from '@/modules/tracker/domain/process/business-date'
 import type {
   ApplicationStatus,
   JobApplication,
@@ -35,7 +36,7 @@ export function autoCompleteStages(
       interview_sub_stages: [],
     },
     newStatus,
-    autoSetCurrentDate ? new Date().toISOString().slice(0, 10) : '',
+    autoSetCurrentDate ? trackerBusinessDate(new Date()) : '',
     () => crypto.randomUUID(),
   ).stage_details
 }

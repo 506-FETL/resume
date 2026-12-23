@@ -1,12 +1,13 @@
-import type { SessionCallbacksOptions } from './types'
-import type { CollaborationCallbacks } from '@/modules/resume/adapters/automerge'
+import type { SessionCallbacksOptions } from '../../contracts/session'
+import type { CollaborationCallbacks } from '@/modules/resume/contracts/collaboration'
 import { toast } from 'sonner'
 import {
   addParticipant,
+  createCollaborationPhaseState,
   createParticipant,
   hasParticipantUser,
   removeParticipant,
-} from './state'
+} from '../../domain/session'
 
 export function createSessionCallbacks(
   options: SessionCallbacksOptions,
@@ -27,12 +28,11 @@ export function createSessionCallbacks(
         if (role === 'guest') {
           getState().handleRemoteShareEnd()
         } else {
-          setState({
-            isSharing: false,
-            isConnecting: false,
-            phase: 'error',
-            error: '协作连接已断开，请重新开启协作',
-          })
+          setState(
+            createCollaborationPhaseState('error', {
+              error: '协作连接已断开，请重新开启协作',
+            }),
+          )
         }
       }
     },

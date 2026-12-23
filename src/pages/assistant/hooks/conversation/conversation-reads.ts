@@ -1,20 +1,13 @@
 import { create } from 'zustand'
+import type {
+  ConversationCursor,
+  ConversationPage,
+} from '@/modules/assistant/contracts/history'
 import {
-  getConversation,
-  listConversations,
-  type ConversationCursor,
-  type ConversationPage,
-} from '@/modules/assistant/adapters/supabase/conversations'
-import {
-  getConversationWithMessages,
-  listMessages,
-} from '@/modules/assistant/adapters/supabase/messages'
-import {
-  conversationDetailReads,
-  conversationMessageReads,
-  conversationPageReads,
+  loadAssistantConversations,
+  readLatestMessages,
   resetConversationReads,
-} from '@/modules/assistant/adapters/supabase/history-cache'
+} from '@/composition/assistant/history'
 import useUserStore from '@/store/user'
 import useAssistantStore, { cancelActiveAssistantRun } from '../../store'
 import { mergeConversations } from '@/store/assistant/slices/history-slice'
@@ -30,9 +23,9 @@ let appliedPage: ConversationPage | undefined
 let preload:
   | {
       expires: number
-      list: ReturnType<typeof listConversations>
+      list: ReturnType<typeof loadAssistantConversations>
       target: string | null
-      messages?: ReturnType<typeof listMessages>
+      messages?: ReturnType<typeof readLatestMessages>
     }
   | undefined
 
@@ -63,36 +56,14 @@ useUserStore.subscribe((state) => {
   }))
 })
 
-export function loadAssistantConversations(owner: string) {
-  return conversationPageReads.read(owner, () => listConversations(owner))
+function preloadAssistantText() {
+  import('../../components/message-bubble/text-part')
+    .then(({ TextPart }) => TextPart.preload())
+    .catch(() => undefined)
 }
 
 export function loadAssistantMessages(id: string, restoreOwner?: string) {
-  return conversationMessageReads.read(id, async () => {
-    const page = restoreOwner
-      ? await getConversationWithMessages(restoreOwner, id)
-      : await listMessages(id, { limit: 30 })
-
-    if (
-      page.messages.some(
-        (message) =>
-          message.role === 'assistant' &&
-          message.parts.some(
-            (part) => part.type === 'text' && part.text.trim(),
-          ),
-      )
-    ) {
-      import('../../components/message-bubble/text-part')
-        .then(({ TextPart }) => TextPart.preload())
-        .catch(() => undefined)
-    }
-
-    return page
-  })
-}
-
-export function loadConversationSummary(owner: string, id: string) {
-  return conversationDetailReads.read(id, () => getConversation(owner, id))
+  return readLatestMessages(id, restoreOwner, preloadAssistantText)
 }
 
 export function preloadAssistantHistory() {
@@ -132,7 +103,7 @@ export async function loadMoreConversations(cursor: ConversationCursor) {
   useAssistantStore.setState({ loadingMoreConversations: true })
 
   try {
-    const page = await listConversations(scope.owner, cursor)
+    const page = await loadAssistantConversations(scope.owner, cursor)
 
     if (scope !== useConversationReadScope.getState()) return
 

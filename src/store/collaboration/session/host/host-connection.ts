@@ -1,18 +1,17 @@
-import { createSessionCallbacks } from '@/modules/collaboration/adapters/session/callbacks'
+import { CollaborationOperationError } from '@/modules/collaboration/contracts/errors'
 import {
-  CollaborationOperationError,
   connectDocumentSession,
   leaveCollaborationCommentSession,
   registerCollaborationCommentSession,
-} from '@/modules/collaboration/adapters/session/service'
-import { createConnectedSessionState } from '@/modules/collaboration/adapters/session/state'
-import { rememberSessionRole } from '@/modules/collaboration/adapters/session/storage'
+} from '@/composition/collaboration/connections'
+import { createConnectedSessionState } from '@/modules/collaboration/domain/session'
+import { rememberSessionRole } from '@/composition/collaboration/membership'
 import type {
   CollaborationProtocolVersion,
   CollaborationSessionSetState,
   CollaborationSessionStore,
   JoinShareParams,
-} from '@/modules/collaboration/adapters/session/types'
+} from '@/modules/collaboration/contracts/session'
 import { getErrorMessage, isSamePendingHostAttempt } from '../lifecycle/guards'
 import { cleanupSession, setPhase } from '../lifecycle/lifecycle'
 import { retirePendingGuestMembership } from '../lifecycle/membership'
@@ -80,7 +79,7 @@ export function createHostConnector(
     })
 
     try {
-      if (!docManager?.getHandle()) {
+      if (!docManager?.isInitialized()) {
         throw new Error('文档尚未初始化，无法开启协作')
       }
       if (!docManager.canPersist()) {
@@ -147,7 +146,6 @@ export function createHostConnector(
         role: 'host',
         getState: get,
         setState: set as CollaborationSessionSetState,
-        createCallbacks: createSessionCallbacks,
         getDocumentManager: () => runtime.readDocument().docManager,
         isCurrentSession: () => {
           const state = get()

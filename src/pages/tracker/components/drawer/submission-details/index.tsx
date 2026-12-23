@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { updateJobSubmissionDetails } from '@/modules/tracker/adapters/submissions'
+import { updateJobSubmissionDetails } from '@/composition/tracker/submission-commands'
 import { DURATION } from '@/lib/motion'
 import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
 import {
@@ -22,7 +22,7 @@ import {
   isTrackerAccountScopeCurrent,
 } from '@/store/tracker/account-scope'
 import useTrackerStore from '../../../store'
-import { getTrackerErrorMessage } from '../../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import WorkflowDateField from '../workflow-date-field'
 
 export default function SubmissionDetails({

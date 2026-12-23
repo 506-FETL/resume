@@ -10,7 +10,7 @@ import {
   isTrackerAccountScopeCurrent,
 } from '@/store/tracker/account-scope'
 import useTrackerStore from '../../store'
-import { getTrackerErrorMessage } from '../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 export function FocusButton({
   job,

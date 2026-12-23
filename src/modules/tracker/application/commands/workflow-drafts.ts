@@ -5,7 +5,7 @@ import type {
   InterviewSubStage,
   StageDetail,
 } from '@/modules/tracker/contracts/jobs'
-import { getTrackerErrorMessage } from '@/modules/tracker/domain/process/errors'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 export function createWorkflowDrafts(core: PersistenceRuntime) {
   const { updateCompany, createTrackerAccountGuard, getTrackerAccountScope } =
@@ -131,7 +131,7 @@ export function createWorkflowDrafts(core: PersistenceRuntime) {
   function armTimer(id: string, runtime: Runtime) {
     clearTimer(runtime)
 
-    runtime.timer = setTimeout(
+    runtime.timer = core.ports.schedule(
       () => {
         runtime.timer = null
         queueWorkflowSave(id, false).catch(() => {})

@@ -2,8 +2,8 @@ import type { PreparationRecord } from '@/modules/optimization/domain/preparatio
 import type { ResumeCheckResult } from '@/modules/optimization/domain/checks/types'
 import { useEffect, useRef } from 'react'
 import { useDebouncedValue } from '@/hooks/timing/use-debounce'
-import { checkResume } from '@/modules/optimization/adapters/checks/rules'
-import { derivedEvidence } from '@/modules/optimization/adapters/preparation/evidence'
+import { checkResume } from '@/composition/optimization/content-check'
+import { derivedEvidence } from '@/composition/optimization/evidence'
 import {
   useDerivedMetadata,
   usePreparationRecord,

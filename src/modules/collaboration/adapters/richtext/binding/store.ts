@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { FormDataMap } from '@/modules/resume/contracts/fields'
+import type { StartRichTextSession } from '../../../contracts/rich-text'
 import { buildEditorExtensions } from './collab-extensions'
 import { buildFragmentKey } from '../document/fragment-key'
 import { RICH_FIELDS } from '../document/rich-fields'
@@ -7,24 +7,11 @@ import { seedFragmentFromHtml } from '../document/seed'
 import { SupabaseYjsProvider } from '../transport/supabase-yjs-provider'
 import { RichTextCollabSession } from '../document/yjs-doc'
 
-interface StartParams {
-  resumeId: string
-  sessionId: string
-  role: 'host' | 'guest'
-  userName: string
-  color: string
-  /** 稳定的人类身份（登录 userId）。写入 awareness，供远端按“人”去重光标。 */
-  userId?: string
-  /** 仅全新 host 分享为 true；加入/重连为 false，避免重复种子化 */
-  readSeed: () => FormDataMap | undefined
-  seed: boolean
-}
-
 interface RichTextCollabStore {
   session: RichTextCollabSession | null
   provider: SupabaseYjsProvider | null
   ready: boolean
-  start: (params: StartParams) => void
+  start: (params: StartRichTextSession) => void
   stop: () => void
 }
 

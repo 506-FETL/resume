@@ -58,7 +58,11 @@ test('本地名称、版本与存在性走索引，仅缺少日期的旧记录�
       (e) => e.code,
     )
 
-    const first = await queries.getOfflineResumeOptions(20)
+    const { getOfflineResumeOptions } = (await import(
+      dir + '/options.ts'
+    )) as typeof import('@/modules/resume/adapters/indexeddb/options')
+
+    const first = await getOfflineResumeOptions(20)
     const ids = first.map((r) => r.resume_id)
 
     const updated = {

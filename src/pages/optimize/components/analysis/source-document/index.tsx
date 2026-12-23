@@ -1,5 +1,5 @@
 import type { Issue } from './utils'
-import type { ResumeSchema } from '@/modules/resume/contracts/snapshot'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import { useEffect, useMemo, useRef } from 'react'
 import { Check, Highlighter } from 'lucide-react'
 import { severityConfig } from '../../../const'

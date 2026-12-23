@@ -1,5 +1,14 @@
-import * as filtering from '@/modules/tracker/domain/process/filtering'
-import * as followUp from '@/modules/tracker/domain/process/follow-up'
+import {
+  filterJobs as filterJobsAt,
+  matchesMetric as matchesMetricAt,
+  sortJobs as sortJobsAt,
+} from '@/modules/tracker/domain/process/filtering'
+import {
+  getDaysInStage as getDaysInStageAt,
+  getDaysUntil as getDaysUntilAt,
+  getNextActionBadge as getNextActionBadgeAt,
+  isJobPendingFollowUp as isJobPendingFollowUpAt,
+} from '@/modules/tracker/domain/process/follow-up'
 
 function withCurrentTime<Args extends unknown[], Result>(
   rule: (now: number, ...args: Args) => Result,
@@ -7,18 +16,16 @@ function withCurrentTime<Args extends unknown[], Result>(
   return (...args: Args) => rule(Date.now(), ...args)
 }
 
-export const filterJobs = withCurrentTime(filtering.filterJobs)
+export const filterJobs = withCurrentTime(filterJobsAt)
 
-export const sortJobs = withCurrentTime(filtering.sortJobs)
+export const sortJobs = withCurrentTime(sortJobsAt)
 
-export const matchesMetric = withCurrentTime(filtering.matchesMetric)
+export const matchesMetric = withCurrentTime(matchesMetricAt)
 
-export const getDaysInStage = withCurrentTime(followUp.getDaysInStage)
+export const getDaysInStage = withCurrentTime(getDaysInStageAt)
 
-export const getDaysUntil = withCurrentTime(followUp.getDaysUntil)
+export const getDaysUntil = withCurrentTime(getDaysUntilAt)
 
-export const isJobPendingFollowUp = withCurrentTime(
-  followUp.isJobPendingFollowUp,
-)
+export const isJobPendingFollowUp = withCurrentTime(isJobPendingFollowUpAt)
 
-export const getNextActionBadge = withCurrentTime(followUp.getNextActionBadge)
+export const getNextActionBadge = withCurrentTime(getNextActionBadgeAt)

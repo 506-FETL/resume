@@ -3,7 +3,7 @@ import type {
   ResumeDocumentState,
   ResumeDocumentStateChange,
 } from '@/modules/template/ui/pagination/types'
-import type { ResumeSnapshot } from '@/modules/resume/adapters/history'
+import type { ResumeSnapshot } from '@/modules/resume/contracts/history'
 import {
   memo,
   useCallback,
@@ -18,7 +18,7 @@ import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/r
 import ScaledReadonlyPreview from '@/flows/template/components/resume/scaled-readonly-preview'
 import StaticResumePaper from '@/flows/template/components/resume/static-resume-paper'
 import { resolveTemplateReference } from '@/modules/template/domain/binding'
-import { templateKey } from '@/modules/template/adapters/source/types'
+import { templateKey } from '@/modules/template/contracts/catalog-keys'
 import { useResumeTemplateStore } from '@/store/resume-template'
 import { useTemplateImageStore } from '@/store/resume-template/images'
 import { HistoryPaperContext, paperViewport } from './paper'

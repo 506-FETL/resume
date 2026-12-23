@@ -19,7 +19,8 @@ import { cn } from '@/lib/utils'
 import { NEXT_ACTION_TONE_CLASSES } from '../../../const'
 import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
 import useTrackerStore from '../../../store'
-import { getNextActionBadge, getTrackerErrorMessage } from '../../../utils'
+import { getNextActionBadge } from '../../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 interface NextActionSectionProps {
   job: JobApplication

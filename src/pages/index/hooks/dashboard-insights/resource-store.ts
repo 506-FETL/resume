@@ -1,3 +1,4 @@
+import { WorkspaceReadError } from '@/modules/workspace/contracts/read-error'
 import { create } from 'zustand'
 import type { DashboardResource } from './types'
 
@@ -51,20 +52,17 @@ export function createDashboardResource<T>(
 
         pending = undefined
 
-        // 新函数未进入旧项目的 schema cache 时才回退，拒绝访问和超时不放大请求。
-        if (read !== fetcher && error?.code === 'PGRST202') {
+        const reason = error instanceof WorkspaceReadError ? error.reason : null
+
+        // 合并读取不可用时才查单项。权限拒绝、超时或迟到响应均不触发补发。
+        if (read !== fetcher && reason === 'batch-unavailable') {
           load(accountId)
 
           return
         }
 
-        const revoked =
-          error?.code === '42501' ||
-          error?.status === 401 ||
-          error?.status === 403
-
         useResource.setState({
-          ...(revoked ? initial : {}),
+          ...(reason === 'denied' ? initial : {}),
           loading: false,
           error: '加载失败',
         })

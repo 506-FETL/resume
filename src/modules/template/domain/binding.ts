@@ -1,6 +1,8 @@
 import type { TemplateRef } from './definition-schema'
-import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/persisted'
-import { resolveResumeTemplateBinding } from '@/modules/resume/contracts/schema/persisted'
+import {
+  type ResumeTemplateBinding,
+  resolveResumeTemplateBinding,
+} from '@/modules/resume/contracts/schema/template-binding'
 import { templateRefSchema, TemplateResolutionError } from './definition-schema'
 
 export { readResumeListTemplateBinding } from './list-binding'

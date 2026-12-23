@@ -1,5 +1,5 @@
 import { UnlimitedLabel } from './unlimited'
-import type { AiQuota } from '@/modules/model/adapters/quota'
+import type { AiQuota } from '@/modules/model/contracts/quota'
 import { CircleHelp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAiQuota } from '@/flows/model/components/quota/use-ai-quota'

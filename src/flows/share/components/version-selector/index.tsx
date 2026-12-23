@@ -1,5 +1,5 @@
 import type { VersionDialogSelection } from '../../types'
-import type { ResumeHistoryShareOption } from '@/modules/library/contracts/options'
+import type { ResumeHistoryShareOption } from '@/modules/resume/contracts/catalog-options'
 import type {
   ShareVersionSelection,
   ShareVersionSource,
@@ -10,7 +10,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { listShareVersionOptions } from '@/modules/library/adapters/options/share'
+import { listShareVersionOptions } from '@/composition/resume/catalog/share'
 import { useOptionPage } from '@/flows/resume/options/use-option-page'
 import { versionOptionPages } from '@/flows/resume/options/pages'
 import {

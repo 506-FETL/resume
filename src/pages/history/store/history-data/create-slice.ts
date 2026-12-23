@@ -1,5 +1,5 @@
-import { isOfflineResumeId } from '@/modules/resume/domain/identity'
-import { getResumeHistoryVersionSnapshot } from '@/modules/resume/adapters/history/queries/versions'
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
+import { getResumeHistoryVersionSnapshot } from '@/composition/resume/history/versions'
 import useUserStore from '@/store/user'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 import { isCurrent, readCurrentResume } from './readers'

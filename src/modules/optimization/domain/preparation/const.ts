@@ -1,4 +1,4 @@
-import type { ORDERType } from '@/modules/resume/contracts/snapshot'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
 import type { ResumeProfile } from './types'
 
 export const SECTION_LABELS: Record<ORDERType, string> = {

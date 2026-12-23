@@ -100,6 +100,12 @@ test('工作台先预加载认证与数据，其他入口保留原有渲染器�
   const library = await (await request.get('/resume')).text()
   const changelog = await (await request.get('/changelog')).text()
 
+  for (const entry of [home, app, library, changelog]) {
+    expect(entry).not.toMatch(
+      /rel="modulepreload"[^>]*assets\/(template-source|template-definition|resume-schema)-/,
+    )
+  }
+
   for (const entry of [library, changelog]) {
     expect(entry).toMatch(/rel="modulepreload"[^>]*client-[^"]+\.js/)
     expect(entry).toMatch(/rel="modulepreload"[^>]*workspace-app-[^"]+\.js/)

@@ -1,11 +1,11 @@
-import type { ResumeSchema } from '@/modules/resume/contracts/snapshot'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import type { Finding, FindingsGroup, Severity } from '../../../types'
 import {
   buildAtsAssessmentInput,
   isMeaningfulAtsValue,
 } from '@/modules/optimization/domain/ats/assessment-input'
 import { isAtsFindingPending } from '@/modules/optimization/domain/ats/status'
-import { resumeHtmlToText } from '@/modules/import/adapters/text'
+import { resumeHtmlToText } from '@/lib/html/resume-text'
 import get from 'lodash/get'
 import toPath from 'lodash/toPath'
 import {

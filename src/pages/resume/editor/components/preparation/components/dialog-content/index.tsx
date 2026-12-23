@@ -1,6 +1,6 @@
 import { Briefcase } from 'lucide-react'
 import type { ResumeProfile } from '@/modules/optimization/domain/preparation/types'
-import type { ORDERType } from '@/modules/resume/contracts/snapshot'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { toast } from 'sonner'
 import { AnimatedContent } from '@/components/motion/animated-content'
@@ -32,10 +32,10 @@ import {
   PROFILE_GUIDES,
   SECTION_LABELS,
 } from '@/modules/optimization/domain/preparation/const'
-import { collectSectionEvidence } from '@/modules/optimization/adapters/preparation/evidence'
+import { collectSectionEvidence } from '@/composition/optimization/evidence'
 import { usePreparationRecord } from '@/flows/optimization/preparation/hooks'
-import { updatePreparation } from '@/modules/optimization/adapters/preparation/storage'
-import { textToResumeHtml } from '@/modules/import/adapters/text'
+import { updatePreparation } from '@/composition/optimization/preparation'
+import { textToResumeHtml } from '@/modules/import/domain/text'
 import useResumeStore from '@/store/resume/form'
 import useUserStore from '@/store/user'
 import { useResumeReviewStore } from '@/pages/resume/editor/review-store'

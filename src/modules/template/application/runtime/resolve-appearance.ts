@@ -1,10 +1,10 @@
-import type { ResumeAppearanceConfig } from '@/modules/resume/contracts/snapshot'
+import type { ResumeAppearanceConfig } from '@/modules/resume/contracts/schema/config/appearance'
 import {
   getFontFamilyCSS,
   getFontFamilyName,
   getResumeFontWeights,
-  themeColorMap,
-} from '@/modules/resume/contracts/snapshot'
+} from '@/modules/resume/contracts/schema/config/font'
+import { themeColorMap } from '@/modules/resume/contracts/schema/config/theme'
 
 export function resolveResumeAppearanceStyles(
   appearance: ResumeAppearanceConfig,

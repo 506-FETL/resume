@@ -44,6 +44,7 @@ export interface CursorStorage {
 }
 
 export interface CachePorts {
+  now(): number
   open(): Promise<CommentCacheStorage> | null
   local(): CursorStorage | undefined
 }

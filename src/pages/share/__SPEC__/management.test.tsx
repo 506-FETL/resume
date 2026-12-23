@@ -58,17 +58,17 @@ vi.mock('@/modules/share/adapters/supabase/management', () => ({
   readShareManagementPage: page,
 }))
 
-vi.mock('@/modules/library/contracts/options', () => ({
+vi.mock('@/modules/resume/contracts/catalog-options', () => ({
   SHARE_OPTION_PAGE_SIZE: 2,
 }))
 
-vi.mock('@/modules/library/adapters/options/share', () => ({
+vi.mock('@/composition/resume/catalog/share', () => ({
   listShareResumeOptions: options,
   getShareVersionOption: async () => version,
   listShareVersionOptions: async () => [version],
 }))
 
-vi.mock('@/modules/share/adapters/share-view', () => ({
+vi.mock('@/composition/share/view', () => ({
   fetchSharedResume: view,
 }))
 
@@ -83,6 +83,7 @@ vi.mock('@/flows/share/publication/create', () => ({
 
 vi.mock('@/modules/share/adapters/supabase/owner-actions', () => ({
   setResumeShareActive: toggle,
+  updateResumeShareSettings: vi.fn(),
   deleteResumeShare: remove,
   archiveResumeShare: archive,
 }))
@@ -292,6 +293,11 @@ test('创建分享先选云端简历，创建失败保留输入，重试成功�
     'resume',
     'saved-current',
     expect.objectContaining({ label: '校招', purpose: 'review' }),
+    expect.objectContaining({
+      ownerId: 'owner',
+      assertCurrent: expect.any(Function),
+      invalidateVersions: expect.any(Function),
+    }),
   )
 
   expect(state().createDialogOpen).toBe(false)

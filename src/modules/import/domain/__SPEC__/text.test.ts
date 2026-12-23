@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, test, vi } from 'vitest'
-import { resumeHtmlToText } from '../../adapters/text'
+import { resumeHtmlToText } from '@/lib/html/resume-text'
 
 test('普通字段直接提取文字，HTML、实体和换行仍按浏览器语义处理', () => {
   const parse = vi.spyOn(DOMParser.prototype, 'parseFromString')

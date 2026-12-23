@@ -1,10 +1,5 @@
 import supabase from '@/lib/transport/supabase/client'
-import type { ResumeHistoryVersionListItem } from '../../../contracts/history'
-
-export type ComparisonVersion = Pick<
-  ResumeHistoryVersionListItem,
-  'id' | 'version_no' | 'created_at'
->
+import type { ComparisonVersion } from '../../../contracts/history-list'
 
 function comparisonVersions(owner: string, resumeId: string) {
   return supabase

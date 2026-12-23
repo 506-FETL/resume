@@ -1,14 +1,12 @@
 import type { CollaborationPanelContextValue, SupabaseUser } from '../../types'
-import type { CollaborationPhase } from '@/flows/collaboration'
+import type { CollaborationPhase } from '@/modules/collaboration/contracts/session'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { useIsMobile } from '@/hooks/viewport/use-mobile'
-import {
-  getParticipantCount,
-  useCollaborationStore,
-} from '@/flows/collaboration'
+import { getParticipantCount } from '@/modules/collaboration/domain/session'
+import { useCollaborationStore } from '@/flows/collaboration/session'
 import useResumeStore from '@/store/resume/form'
 import { getErrorMessage } from '@/utils'
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { hasResumeContent } from '@/modules/import/adapters/mapping'
+import { hasResumeContent } from '@/composition/import/mapping'
 import { useCreationDraftStore } from '../store'
 import {
   openCreationEntry,

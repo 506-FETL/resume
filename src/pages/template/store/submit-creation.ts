@@ -5,13 +5,13 @@ import type {
 import {
   collectSectionEvidence,
   recordPreparationEvidence,
-} from '@/modules/optimization/adapters/preparation/evidence'
+} from '@/composition/optimization/evidence'
 import { CreationLookupFailedError } from '@/flows/resume/creation/template/types'
 import {
   exampleKey,
   templateKey,
-} from '@/modules/template/adapters/source/types'
-import { DEFAULT_ORDER } from '@/modules/resume/contracts/schema/form'
+} from '@/modules/template/contracts/catalog-keys'
+import { DEFAULT_ORDER } from '@/modules/resume/contracts/fields'
 import useResumeListStore from '@/store/resume-library'
 import { useResumeCreationStore } from '@/flows/resume/creation/creation-store'
 import { useResumeTemplateStore } from '@/store/resume-template'

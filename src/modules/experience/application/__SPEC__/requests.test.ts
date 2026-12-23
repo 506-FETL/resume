@@ -1,3 +1,4 @@
+import { saveExperienceSource } from '../../adapters/remote/save'
 import { afterEach, beforeEach, it, expect, vi } from 'vitest'
 import {
   hashExperienceRequest,
@@ -5,7 +6,7 @@ import {
 } from '../../../../../supabase/functions/shared/experience-source-contract'
 import * as api from '../../adapters/remote/api'
 import { readExperienceSourceMetadata } from '../../adapters/remote/read-metadata'
-import { extractExperienceText } from '../../adapters/files/extract'
+import { extractExperienceText } from '../../domain/extract-text'
 
 const { query, getSession, getCurrentUser } = vi.hoisted(() => {
   const query = {
@@ -32,7 +33,9 @@ vi.mock('@/lib/transport/supabase/client', () => ({
   default: { auth: { getSession }, from: () => query },
 }))
 
-vi.mock('@/modules/identity/adapters/supabase', () => ({ getCurrentUser }))
+vi.mock('@/lib/transport/supabase/session', () => ({
+  readSessionOwner: getCurrentUser,
+}))
 
 const request = vi.fn()
 const input = (i = 0) => JSON.parse(request.mock.calls[i][1].body.get('input'))
@@ -141,7 +144,7 @@ it.each([true, false])(
     )
 
     expect(
-      await api.saveExperienceSource({ ...options, firstAttempt, file }),
+      await saveExperienceSource({ ...options, firstAttempt, file }),
     ).toEqual(result)
 
     expect(request).toHaveBeenCalledTimes(firstAttempt ? 2 : 1)
@@ -159,7 +162,7 @@ it.each([true, false])(
 it('操作内容不一致或保存结果仍未知时保留错误分类', async () => {
   request.mockResolvedValueOnce(Response.json({ requestHash: 'old' }))
 
-  await expect(api.saveExperienceSource(options)).rejects.toMatchObject({
+  await expect(saveExperienceSource(options)).rejects.toMatchObject({
     code: 'operation_conflict',
   })
 
@@ -168,7 +171,7 @@ it('操作内容不一致或保存结果仍未知时保留错误分类', async (
     .mockResolvedValueOnce(new Response('oops', { status: 500 }))
     .mockResolvedValueOnce(Response.json(null))
 
-  await expect(api.saveExperienceSource(options)).rejects.toMatchObject({
+  await expect(saveExperienceSource(options)).rejects.toMatchObject({
     code: 'save_unknown',
     outcome: 'unknown',
   })
@@ -178,7 +181,7 @@ it('操作内容不一致或保存结果仍未知时保留错误分类', async (
   )
 
   await expect(
-    api.saveExperienceSource({ ...options, firstAttempt: true }),
+    saveExperienceSource({ ...options, firstAttempt: true }),
   ).rejects.toMatchObject({ code: 'forbidden', outcome: 'rejected' })
 
   expect(request).toHaveBeenCalledTimes(5)
@@ -255,7 +258,7 @@ it('响应体读取时中断会直接上报取消，上传和回查同时失败�
     .mockRejectedValueOnce(new Error('仍未恢复'))
 
   await expect(
-    api.saveExperienceSource({ ...options, firstAttempt: true }),
+    saveExperienceSource({ ...options, firstAttempt: true }),
   ).rejects.toMatchObject({ outcome: 'unknown' })
 
   expect(request).toHaveBeenCalledTimes(3)

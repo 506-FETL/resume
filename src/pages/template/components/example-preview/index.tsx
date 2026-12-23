@@ -9,7 +9,7 @@ import type { ResumeDocumentStateChange } from '@/modules/template/ui/pagination
 import type {
   ExampleRef,
   TemplateCardSummary,
-} from '@/modules/template/adapters/source/types'
+} from '@/modules/template/contracts/source'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
 import ScaledReadonlyPreview from '@/flows/template/components/resume/scaled-readonly-preview'

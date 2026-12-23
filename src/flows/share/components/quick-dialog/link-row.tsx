@@ -1,3 +1,4 @@
+import { toggleError } from '@/modules/share/contracts/publication'
 import type { Ref } from 'react'
 import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
 import {
@@ -73,8 +74,8 @@ export function LinkRow({ ref, share, busy }: LinkRowProps) {
     try {
       await setActive(share.id, isActive)
       toast.success(isActive ? '链接已启用' : '链接已关闭')
-    } catch {
-      toast.error('操作失败')
+    } catch (error) {
+      toast.error(toggleError(error))
     }
   }
 

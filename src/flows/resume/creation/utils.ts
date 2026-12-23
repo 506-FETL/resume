@@ -1,18 +1,16 @@
-import type {
-  ORDERType,
-  ResumeSchema,
-} from '@/modules/resume/contracts/snapshot'
 import {
+  type ORDERType,
   DEFAULT_ORDER,
-  DEFAULT_VISIBILITY,
-} from '@/modules/resume/contracts/snapshot'
+} from '@/modules/resume/contracts/fields'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
+import { DEFAULT_VISIBILITY } from '@/modules/resume/contracts/schema/visibility'
 import type {
   CreationTemplateSelection,
   ImportDraft,
 } from '@/modules/optimization/domain/preparation/types'
-import type { TemplateCatalogItem } from '@/modules/template/adapters/source/types'
-import { resumeHtmlToText } from '@/modules/import/adapters/text'
-import { hasResumeContent } from '@/modules/import/adapters/mapping'
+import type { TemplateCatalogItem } from '@/modules/template/contracts/source'
+import { resumeHtmlToText } from '@/lib/html/resume-text'
+import { hasResumeContent } from '@/composition/import/mapping'
 import type { CreationStep } from './types'
 import { REVIEW_MODULES } from './const'
 

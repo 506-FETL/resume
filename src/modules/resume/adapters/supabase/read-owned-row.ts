@@ -1,4 +1,4 @@
-import { ResumeNotFoundError } from '@/modules/resume/domain/identity'
+import { ResumeNotFoundError } from '@/modules/resume/contracts/identity'
 import supabase from '@/lib/transport/supabase/client'
 
 export async function readOwnedResumeRow(

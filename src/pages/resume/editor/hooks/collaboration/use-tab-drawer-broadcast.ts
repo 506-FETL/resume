@@ -1,6 +1,6 @@
 import type { RefObject } from 'react'
-import type { UIAction } from '@/flows/collaboration'
-import type { ORDERType } from '@/modules/resume/contracts/snapshot'
+import type { UIAction } from '@/modules/collaboration/contracts/ui'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { useEffect, useRef } from 'react'
 
 interface UseTabDrawerBroadcastOptions {

@@ -1,14 +1,16 @@
 import type { PropsWithChildren } from 'react'
 import type { TemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
 import type { TemplateDefinition } from '@/modules/template/domain/definition-schema'
-import type { ResumeAppearanceConfig } from '@/modules/resume/contracts/snapshot'
+import {
+  type ResumeAppearanceConfig,
+  normalizeResumeAppearance,
+} from '@/modules/resume/contracts/schema/config/appearance'
 import { use, useMemo } from 'react'
 import { ResumeThumbnailContext } from './thumbnail-context'
 import { ResumeContext } from '@/modules/template/ui/runtime/context/resume-context'
 import { TemplateResumeDataProvider } from '@/modules/template/ui/runtime/context/resume-data-context'
 import { getTemplateProjection } from './template-projection'
 import { resolveResumeAppearanceStyles } from '@/modules/template/application/runtime/resolve-appearance'
-import { normalizeResumeAppearance } from '@/modules/resume/contracts/snapshot'
 
 export function TemplateRuntimeProviders({
   children,

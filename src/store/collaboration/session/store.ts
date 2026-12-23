@@ -1,6 +1,6 @@
 import { create } from 'zustand'
-import { createInitialCollaborationSessionState } from '@/modules/collaboration/adapters/session/state'
-import type { CollaborationSessionStore } from '@/modules/collaboration/adapters/session/types'
+import { createInitialCollaborationSessionState } from '@/modules/collaboration/domain/session'
+import type { CollaborationSessionStore } from '@/modules/collaboration/contracts/session'
 import { createGuestActions } from './guest/guest-actions'
 import { createHostActions } from './host/host-actions'
 import { cleanupSession, setPhase } from './lifecycle/lifecycle'

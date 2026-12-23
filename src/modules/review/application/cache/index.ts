@@ -5,7 +5,8 @@ import { createLocalCursors } from './local-cursors'
 import type { CachePorts } from './types'
 import { createCursorUpdates } from './update-cursors'
 
-export function createCommentCache({ open, local }: CachePorts) {
+export function createCommentCache(ports: CachePorts) {
+  const { local } = ports
   const operations = createCacheOperations()
   const cursors = createLocalCursors(local)
 
@@ -20,8 +21,8 @@ export function createCommentCache({ open, local }: CachePorts) {
 
   return {
     ...createCacheKeys(local),
-    ...createBootstrapCache(open, operations, cursors),
-    ...createCursorUpdates(open, operations, cursors),
+    ...createBootstrapCache(ports, operations, cursors),
+    ...createCursorUpdates(ports, operations, cursors),
     captureCommentCacheWriteFence,
     isCommentCacheWriteFenceCurrent,
     pruneCommentThreadReadCursors,

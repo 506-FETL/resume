@@ -1,3 +1,4 @@
+import { projectWorkspaceChanges } from '@/flows/workspace/project-changes'
 import { beforeEach, vi } from 'vitest'
 
 const { db, bucket, notify, changed, resolveRequest } = vi.hoisted(() => {
@@ -55,12 +56,16 @@ vi.mock('@/lib/transport/supabase/client', () => ({ default: db }))
 
 vi.mock('@/modules/workspace/adapters/changes', () => ({
   notifyWorkspaceChanges: notify,
+  sections: ['jobs', 'ats', 'trend', 'versions', 'weeklyEdits'],
 }))
 
 vi.mock('@/modules/resume/application/read-events', () => ({
   subscribeResumeReadChanges: vi.fn(() => () => {}),
   notifyResumeReadChanged: changed,
+  onResumeReadFailure: vi.fn(() => () => {}),
 }))
+
+projectWorkspaceChanges()
 
 export { db, bucket, notify, changed, resolveRequest }
 

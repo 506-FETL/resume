@@ -18,7 +18,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from '@/components/ui/drawer'
-import { isOfflineResumeId } from '@/modules/resume/adapters/indexeddb'
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { cn } from '@/lib/utils'
 import useShareStore from '@/flows/share/store'
 import { useCurrentResumeStore } from '@/store/resume'

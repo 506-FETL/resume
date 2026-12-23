@@ -7,19 +7,21 @@ import {
   changed,
   user,
 } from '../../../../../lib/transport/supabase/__SPEC__/query-client'
+import { getAllResumesFromUser } from '../catalog/sync'
 import { SignOut } from '../../../../identity/adapters/supabase/auth'
 import * as ats from '../../../../optimization/adapters/ats'
-import * as history from '../../history/queries'
-import * as variants from '../../../../optimization/adapters/variant/mutations'
-import { fetchVariantTree } from '../../../../optimization/adapters/variant/lineage'
+import * as mutations from '../../history/mutations'
+import * as versions from '../../history/queries/versions'
+import * as variants from '../variants'
+import { fetchVariantTree } from '@/composition/optimization/lineage'
 import { buildResumeSnapshot } from '../../../domain/history/build-snapshot'
 import * as forms from '../form'
-import { getShareVersionOption } from '../../../../library/adapters/options/share'
+import { getShareVersionOption } from '../catalog/share'
 import { readShareManagementPage } from '../../../../share/adapters/supabase/management'
 import { toReleaseSummary } from '../../../../share/adapters/supabase/records'
 import { saveResumeDocument } from '../document'
 import { subscribeToResumeConfigUpdates } from '../config'
-import { listJobApplicationSummaries } from '../../../../tracker/adapters/company/queries'
+import { listJobApplicationSummaries } from '../../../../tracker/adapters/company/application-summaries'
 import {
   createCompany,
   deleteCompany,
@@ -54,16 +56,28 @@ const snapshot = buildResumeSnapshot({
 })
 
 const clone = {
+  assertCurrent: () => {},
+  draftId: 'draft',
+  expectedOwner: 'owner',
   parent: { ...snapshot, resume_id: id },
   jdText: '岗位',
   keywords: ['开发'],
 }
 
-const ready = {
-  matchRate: 1,
-  generatedAt: '2026-01-01',
+const draft = {
+  draftId: 'draft',
+  ownerId: 'owner',
+  revision: 'r1',
+  parentResumeId: id,
+  jdText: clone.jdText,
+  snapshot,
+}
+
+const plan = {
+  keywords: clone.keywords,
   changes: [],
-  keywords: ['开发'],
+  generatedAt: 'now',
+  matchRate: () => 0,
 }
 
 const version = { resume_id: id, snapshot: { text: '快照' } }
@@ -77,21 +91,23 @@ it.each([
   ['修改报告', () => ats.updateAtsConfig(1, { todo_items: [] })],
   ['创建报告', () => ats.createAtsConfig({ resume_id: id })],
   ['修改清单', () => ats.updateFixChecklist([], 1)],
-  ['创建历史', () => history.createResumeHistoryVersion(version)],
+  ['创建历史', () => mutations.createResumeHistoryVersion(version)],
   [
     '更新历史',
-    () => history.updateResumeHistoryVersion(1, { version_name: '新标签' }),
+    () => mutations.updateResumeHistoryVersion(1, { version_name: '新标签' }),
   ],
-  ['删除历史', () => history.deleteResumeHistoryVersion(1)],
-  ['读取快照', () => history.getResumeHistoryVersionSnapshot(1, id)],
-  ['版本摘要', () => history.listResumeHistoryVersionSummaries(id)],
+  ['删除历史', () => mutations.deleteResumeHistoryVersion(1)],
+  ['读取快照', () => versions.getResumeHistoryVersionSnapshot(1, id)],
+  ['版本摘要', () => versions.listResumeHistoryVersionSummaries(id)],
   ['岗位摘要', () => listJobApplicationSummaries()],
   ['读取谱系', () => fetchVariantTree(id)],
   ['复制草稿', () => variants.cloneResumeAsDraft(clone)],
-  ['更改草稿', () => variants.applyVariantChanges(id, snapshot, [])],
-  ['草稿完成', () => variants.markVariantReady(id, ready)],
-  ['草稿失败', () => variants.markVariantFailed(id, '失败')],
-  ['丢弃草稿', () => variants.deleteDraftVariant(id)],
+  ['更改草稿', () => variants.applyVariantChanges(draft, plan, vi.fn())],
+  ['草稿失败', () => variants.markVariantFailed(draft, '失败')],
+  [
+    '丢弃草稿',
+    () => variants.deleteDraftVariant({ ...draft, status: 'generating' }),
+  ],
 ] as const)('会话失效时在数据库访问前拒绝%s', async (_, request) => {
   db.auth.getSession.mockResolvedValueOnce({ data: { session: null } })
   await expect(request()).rejects.toThrow(/用户未登[录陆]/)
@@ -100,7 +116,7 @@ it.each([
   expect(notify).not.toHaveBeenCalled()
 })
 
-it('不同账号不能完成上一账号的离线同步或标记草稿就绪', async () => {
+it('不同账号不能完成上一账号的离线同步或改动草稿状态', async () => {
   const expectedOwner = 'previous'
 
   await expect(
@@ -115,7 +131,7 @@ it('不同账号不能完成上一账号的离线同步或标记草稿就绪', a
   ).rejects.toThrow('登录状态已改变')
 
   await expect(
-    variants.markVariantReady(id, { ...ready, expectedOwner }),
+    variants.markVariantFailed({ ...draft, ownerId: expectedOwner }, '失败'),
   ).rejects.toThrow('登录状态已改变')
 
   db.auth.getSession
@@ -155,17 +171,7 @@ it('读谱系及写入草稿失败要传回原错误，不发送记为成功的�
   reject('改写失败')
 
   await expect(
-    variants.applyVariantChanges(id, snapshot, [
-      {
-        section: 'self_evaluation',
-        fieldPath: 'content',
-        itemId: 'whole',
-        before: '旧内容',
-        after: '新内容',
-        matchedKeywords: ['前端'],
-        reason: '突出职责',
-      },
-    ]),
+    variants.applyVariantChanges(draft, plan, vi.fn()),
   ).rejects.toMatchObject({ message: '改写失败' })
 
   expect(changed).not.toHaveBeenCalled()
@@ -175,7 +181,7 @@ it('读谱系及写入草稿失败要传回原错误，不发送记为成功的�
 it('简历列表与增删失败时保留原错误，拒绝无效云端编号', async () => {
   reject('读取失败')
 
-  await expect(forms.getAllResumesFromUser()).rejects.toMatchObject({
+  await expect(getAllResumesFromUser()).rejects.toMatchObject({
     message: '读取失败',
   })
 
@@ -230,18 +236,18 @@ it('删除历史版本确实成功后才向当前窗口广播', async () => {
   reject('更新失败')
 
   await expect(
-    history.updateResumeHistoryVersion(7, { version_name: '修改' }),
+    mutations.updateResumeHistoryVersion(7, { version_name: '修改' }),
   ).rejects.toMatchObject({ message: '更新失败' })
 
   reject('删除失败')
 
-  await expect(history.deleteResumeHistoryVersion(7)).rejects.toMatchObject({
+  await expect(mutations.deleteResumeHistoryVersion(7)).rejects.toMatchObject({
     message: '删除失败',
   })
 
   expect(dispatchEvent).not.toHaveBeenCalled()
   result(null)
-  await history.deleteResumeHistoryVersion(7)
+  await mutations.deleteResumeHistoryVersion(7)
 
   expect(dispatchEvent.mock.calls[0][0]).toMatchObject({
     type: 'resume-history-version-deleted',

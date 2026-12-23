@@ -11,7 +11,7 @@ export type {
 } from '../../../contracts/resume-data'
 
 import { createContext, use } from 'react'
-import { normalizeResumeFormData } from '@/modules/resume/contracts/snapshot'
+import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
 
 const TemplateResumeDataContext = createContext<TemplateResumeData | null>(null)
 

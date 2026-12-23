@@ -9,8 +9,8 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command'
-import { listShareResumeOptions } from '@/modules/library/adapters/options/share'
-import type { ShareResumeOption } from '@/modules/library/contracts/options'
+import { listShareResumeOptions } from '@/composition/resume/catalog/share'
+import type { ShareResumeOption } from '@/modules/resume/contracts/catalog-options'
 import { useOptionPage } from '@/flows/resume/options/use-option-page'
 import { resumeOptionPages } from '@/flows/resume/options/pages'
 import {

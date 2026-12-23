@@ -1,5 +1,5 @@
 import { normalizePath, paths } from '../policy'
-import { hasAuthCallback } from '@/modules/identity/adapters/opening-callback'
+import { hasAuthCallback } from '@/composition/identity/callback'
 
 export function isShareManagement(pathname: string) {
   return normalizePath(pathname) === paths.share

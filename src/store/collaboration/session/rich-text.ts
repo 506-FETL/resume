@@ -1,11 +1,9 @@
-import type { connectDocumentSession } from '@/modules/collaboration/adapters/session/service'
+import type { CollaborationActivationResult } from '@/modules/collaboration/contracts/session'
 import type { SessionRuntime } from './types'
 
 export async function loadRichTextCollabStore() {
   try {
-    return (
-      await import('@/modules/collaboration/adapters/richtext/binding/store')
-    ).default
+    return (await import('@/composition/collaboration/editor-session')).default
   } catch (error) {
     throw new Error('协作编辑组件加载失败，请重试', { cause: error })
   }
@@ -13,7 +11,7 @@ export async function loadRichTextCollabStore() {
 
 export const startRichTextSession = (
   runtime: SessionRuntime,
-  result: Awaited<ReturnType<typeof connectDocumentSession>>,
+  result: CollaborationActivationResult,
   seed: boolean,
 ) => {
   runtime.richTextStore!.getState().start({

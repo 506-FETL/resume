@@ -37,7 +37,7 @@ vi.mock('@/modules/resume/adapters/indexeddb/mutations', () => ({
   createOfflineResumeFromSnapshot: storage.local,
 }))
 
-vi.mock('@/modules/template/adapters/supabase/create-template', () => ({
+vi.mock('@/composition/resume/content/create', () => ({
   findPreparedCloudResume: storage.find,
   createResumeFromSnapshot: storage.cloud,
 }))

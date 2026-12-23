@@ -1,4 +1,4 @@
-import type { ResumeListItem } from '@/modules/resume/contracts/snapshot'
+import type { ResumeListItem } from '@/modules/resume/contracts/catalog'
 
 export function normalizeResumeLibraryQuery(value: string) {
   return value.trim().toLowerCase()

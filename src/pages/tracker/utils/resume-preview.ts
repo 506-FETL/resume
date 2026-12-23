@@ -1,25 +1,14 @@
 import type { ResumePreviewData } from '../components/drawer/types'
 import type { TemplateResumeDataInput } from '@/modules/template/ui/runtime/context/resume-data-context'
+import { RESUME_FORM_DEFAULTS } from '@/modules/resume/contracts/schema/normalize'
+import { DEFAULT_ORDER } from '@/modules/resume/contracts/fields'
+import { DEFAULT_VISIBILITY } from '@/modules/resume/contracts/schema/visibility'
 import {
-  DEFAULT_APPLICATION_INFO,
-  DEFAULT_BASICS,
-  DEFAULT_CAMPUS_EXPERIENCE,
-  DEFAULT_EDU_BACKGROUND,
-  DEFAULT_HOBBIES,
-  DEFAULT_HONORS_CERTIFICATES,
-  DEFAULT_INTERNSHIP_EXPERIENCE,
-  DEFAULT_JOB_INTENT,
-  DEFAULT_ORDER,
-  DEFAULT_PROJECT_EXPERIENCE,
-  DEFAULT_SELF_EVALUATION,
-  DEFAULT_SKILL_SPECIALTY,
-  DEFAULT_VISIBILITY,
-  DEFAULT_WORK_EXPERIENCE,
   migrateOrder,
   migrateVisibility,
-  normalizeResumeType,
-  resolveResumeTemplateBinding,
-} from '@/modules/resume/contracts/snapshot'
+} from '@/modules/resume/contracts/schema/legacy-fields'
+import { normalizeResumeType } from '@/modules/resume/contracts/schema/resume-type'
+import { resolveResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 
 // 将 Supabase snake_case 字段转换为 camelCase
 export function mapSnakeToCamel(data: any): any {
@@ -52,20 +41,26 @@ export function normalizeResumePreviewData(
   const type = normalizeResumeType(data.type)
 
   return {
-    basics: data.basics ?? DEFAULT_BASICS,
-    job_intent: data.job_intent ?? DEFAULT_JOB_INTENT,
-    application_info: data.application_info ?? DEFAULT_APPLICATION_INFO,
-    edu_background: data.edu_background ?? DEFAULT_EDU_BACKGROUND,
-    work_experience: data.work_experience ?? DEFAULT_WORK_EXPERIENCE,
+    basics: data.basics ?? RESUME_FORM_DEFAULTS.basics,
+    job_intent: data.job_intent ?? RESUME_FORM_DEFAULTS.job_intent,
+    application_info:
+      data.application_info ?? RESUME_FORM_DEFAULTS.application_info,
+    edu_background: data.edu_background ?? RESUME_FORM_DEFAULTS.edu_background,
+    work_experience:
+      data.work_experience ?? RESUME_FORM_DEFAULTS.work_experience,
     internship_experience:
-      data.internship_experience ?? DEFAULT_INTERNSHIP_EXPERIENCE,
-    campus_experience: data.campus_experience ?? DEFAULT_CAMPUS_EXPERIENCE,
-    project_experience: data.project_experience ?? DEFAULT_PROJECT_EXPERIENCE,
-    skill_specialty: data.skill_specialty ?? DEFAULT_SKILL_SPECIALTY,
+      data.internship_experience ?? RESUME_FORM_DEFAULTS.internship_experience,
+    campus_experience:
+      data.campus_experience ?? RESUME_FORM_DEFAULTS.campus_experience,
+    project_experience:
+      data.project_experience ?? RESUME_FORM_DEFAULTS.project_experience,
+    skill_specialty:
+      data.skill_specialty ?? RESUME_FORM_DEFAULTS.skill_specialty,
     honors_certificates:
-      data.honors_certificates ?? DEFAULT_HONORS_CERTIFICATES,
-    self_evaluation: data.self_evaluation ?? DEFAULT_SELF_EVALUATION,
-    hobbies: data.hobbies ?? DEFAULT_HOBBIES,
+      data.honors_certificates ?? RESUME_FORM_DEFAULTS.honors_certificates,
+    self_evaluation:
+      data.self_evaluation ?? RESUME_FORM_DEFAULTS.self_evaluation,
+    hobbies: data.hobbies ?? RESUME_FORM_DEFAULTS.hobbies,
     order: migrateOrder(data.order ?? DEFAULT_ORDER),
     visibility: migrateVisibility(data.visibility ?? DEFAULT_VISIBILITY),
     type,

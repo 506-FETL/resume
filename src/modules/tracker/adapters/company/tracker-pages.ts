@@ -1,3 +1,4 @@
+import { trackerBusinessDate } from '@/modules/tracker/domain/process/business-date'
 import type { ApplicationStatus, JobApplication } from '../../contracts/jobs'
 import type {
   TrackerCounts,
@@ -5,7 +6,7 @@ import type {
   TrackerFilters,
 } from '../../contracts/reads'
 import supabase from '@/lib/transport/supabase/client'
-import { trackerProcessError } from '../tracker-companies'
+import { trackerProcessError } from '../process-error'
 
 export async function getTrackerJobPage(
   archived: boolean,
@@ -46,12 +47,11 @@ export async function getTrackerJobCounts(
   includeHistory = true,
 ): Promise<TrackerCounts> {
   const now = new Date()
-  const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
   const staleBefore = new Date(now.getTime() - 7 * 86_400_000)
 
   const { data, error } = await supabase.rpc('get_tracker_job_counts', {
     p_filters: { ...filters, includeHistory },
-    p_today: localDate.toISOString().slice(0, 10),
+    p_today: trackerBusinessDate(now),
     p_stale_before: staleBefore.toISOString(),
   })
 

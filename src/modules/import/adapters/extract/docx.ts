@@ -1,11 +1,27 @@
-import { createExperienceBlocks } from '@/modules/experience/adapters/files/extract'
+import { splitSourceText } from '@/lib/media/text/blocks'
+import { EXPERIENCE_MAX_BLOCK_TEXT } from '@/modules/experience/contracts/limits'
 import { MAX_DOCX_EXPANDED_BYTES, MAX_DOCX_XML_BYTES } from '../../domain/const'
 import type { ExtractedResumeFile } from '../../domain/types'
 import { ResumeImportError } from '../../domain/types'
 import { checkAbort, validateText } from './file-input'
-import { docxXmlToText } from './docx-xml'
+import {
+  docxXmlToText as readDocxText,
+  DocxXmlError,
+} from '@/lib/media/text/docx-xml'
 
-export { docxXmlToText } from './docx-xml'
+function docxXmlToText(chunks: Uint8Array[]) {
+  try {
+    return readDocxText(chunks)
+  } catch (error) {
+    if (error instanceof DocxXmlError)
+      throw new ResumeImportError(
+        'corrupt',
+        error.message + '，请重新保存后再导入。',
+      )
+
+    throw error
+  }
+}
 
 /** 先检查 ZIP 目录，不解压图片；正文再以 1 KB 输入分块解压并检查真实输出。 */
 export async function extractDocx(
@@ -192,5 +208,8 @@ export async function extractDocx(
     return range
   })
 
-  return { text, blocks: createExperienceBlocks(text, ranges) }
+  return {
+    text,
+    blocks: splitSourceText(text, EXPERIENCE_MAX_BLOCK_TEXT, ranges),
+  }
 }

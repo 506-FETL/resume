@@ -106,8 +106,9 @@ vi.mock('../storage/database', () => ({
   OPTION_KEY: ['resume_id', 'display_name', 'created_at', 'updated_at'],
 }))
 
-vi.mock('@/modules/identity/adapters/supabase', () => ({
-  getCurrentUser: session,
+vi.mock('@/lib/transport/supabase/session', () => ({
+  readSessionOwner: session,
+  readSessionUser: session,
 }))
 
 vi.mock('@/modules/resume/adapters/supabase/form', () => ({
@@ -115,12 +116,16 @@ vi.mock('@/modules/resume/adapters/supabase/form', () => ({
   deleteResume: cloud.deleteResume,
 }))
 
-vi.mock('@/modules/library/adapters/supabase/summaries', () => ({
+vi.mock('@/composition/resume/catalog/summaries', () => ({
   getResumeSummaries: cloud.getResumeSummaries,
 }))
 
 vi.mock('@/modules/resume/adapters/supabase/get-by-id', () => ({
-  getResumeById: cloud.getResumeById,
+  readCloudResume: cloud.getResumeById,
+  readCloudResumeMetadata: cloud.getResumeById,
+  readCloudVariantMetadata: cloud.getResumeById,
+  readCloudResumeSection: cloud.getResumeById,
+  checkCloudResume: cloud.getResumeById,
 }))
 
 vi.mock('@/modules/resume/adapters/supabase/config', () => ({

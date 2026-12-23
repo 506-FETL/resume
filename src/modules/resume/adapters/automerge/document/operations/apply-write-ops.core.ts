@@ -1,4 +1,4 @@
-import type { WriteOp } from './write-plan'
+import type { WriteOp } from '@/modules/resume/application/document/write-plan'
 
 /**
  * 写操作执行器的可注入依赖。

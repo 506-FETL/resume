@@ -3,8 +3,16 @@ import {
   startRun,
   finishRun,
   recordAssistantRunPhase,
-  type AssistantRun,
-  type AssistantRunIdentity,
+} from '@/store/assistant/run-history'
+import type {
+  AssistantRun,
+  AssistantRunIdentity,
+} from '@/modules/assistant/application/run/history'
+
+export type {
+  AssistantRun,
+  AssistantRunIdentity,
+  AssistantRunEvent,
 } from '@/modules/assistant/application/run/history'
 
 export {
@@ -13,10 +21,7 @@ export {
   recordAssistantRunCompaction,
   recordAssistantRunToolResult,
   recordAssistantRunPhase,
-  type AssistantRun,
-  type AssistantRunIdentity,
-  type AssistantRunEvent,
-} from '@/modules/assistant/application/run/history'
+} from '@/store/assistant/run-history'
 
 export const assistantRunner = createSequentialRunner()
 

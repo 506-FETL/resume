@@ -1,6 +1,6 @@
 import type { CatalogQuery, ResourceOptions } from '../types'
 import { z } from 'zod'
-import { templateIdSchema } from '@/modules/template/domain/identity'
+import { templateIdSchema } from '@/modules/template/contracts/identity'
 import {
   assetRefSchema,
   catalogFacetsSchema,

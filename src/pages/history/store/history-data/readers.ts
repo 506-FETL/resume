@@ -1,5 +1,5 @@
-import { isResumeNotFoundError } from '@/modules/resume/domain/identity'
-import { getResumeHistoryResume } from '@/modules/resume/adapters/history/queries/resume'
+import { isResumeNotFoundError } from '@/modules/resume/contracts/identity'
+import { getResumeHistoryResume } from '@/composition/resume/history/versions'
 import { buildCurrentResume } from '../../utils/versions'
 import type { Get, HistoryRuntime, Set } from './types'
 

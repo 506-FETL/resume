@@ -1,4 +1,4 @@
-import type { ResumeHistoryVersionListItem } from '@/modules/resume/adapters/history'
+import type { ResumeHistoryVersionListItem } from '@/modules/resume/contracts/history'
 import { useRef, useState } from 'react'
 import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { PencilLine } from 'lucide-react'

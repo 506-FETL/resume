@@ -74,11 +74,11 @@ vi.mock('@/flows/share/store', () => ({
   ),
 }))
 
-vi.mock('@/modules/library/contracts/options', () => ({
+vi.mock('@/modules/resume/contracts/catalog-options', () => ({
   SHARE_OPTION_PAGE_SIZE: 2,
 }))
 
-vi.mock('@/modules/library/adapters/options/share', () => ({
+vi.mock('@/composition/resume/catalog/share', () => ({
   getShareVersionOption: check,
   listShareVersionOptions: list,
 }))

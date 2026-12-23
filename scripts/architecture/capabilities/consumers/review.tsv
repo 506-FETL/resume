@@ -1,0 +1,12 @@
+provider	loading	runtime	consumer	symbols
+src/composition/review/comment-cache.ts	static	browser	src/flows/review/threads/hooks/use-comment-actions/use-comment-access.ts	deriveCommentCacheKey
+src/composition/review/comment-cache.ts	static	browser	src/flows/review/threads/hooks/use-comment-actions/use-comment-actions.ts	deleteCommentCache
+src/composition/review/comment-cache.ts	static	browser	src/flows/review/threads/hooks/use-comment-actions/use-comment-read-actions.ts	updateCommentCacheReadCursor,updateCommentCacheThreadReadCursor
+src/composition/review/comment-cache.ts	static	browser	src/flows/review/threads/hooks/use-comment-realtime/bootstrap.ts	beginCommentRefresh,captureCommentCacheWriteFence,deriveCommentCacheKey,readCommentCache
+src/composition/review/comment-cache.ts	static	browser	src/flows/review/threads/hooks/use-comment-realtime/use-comment-realtime.ts	deleteCommentCache,deriveCommentCacheKey
+src/composition/review/comments.ts	static	browser	src/flows/review/threads/comment-provider.tsx	createCommentSession
+src/composition/review/performance.ts	static	browser	src/flows/review/threads/hooks/use-comment-actions/use-comment-creation.ts	beginCommentPerformance
+src/composition/review/performance.ts	static	browser	src/flows/review/threads/hooks/use-comment-actions/use-comment-mutation.ts	beginCommentPerformance
+src/composition/review/performance.ts	static	browser	src/flows/review/threads/hooks/use-comment-realtime/bootstrap.ts	beginCommentPerformance
+src/composition/review/performance.ts	static	browser	src/flows/review/threads/hooks/use-comment-realtime/use-comment-realtime.ts	beginCommentPerformance
+src/composition/review/working-document.ts	static	browser	src/flows/share/publication/source.ts	syncOwnerWorkingDocument

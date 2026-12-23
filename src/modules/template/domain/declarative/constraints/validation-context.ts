@@ -1,5 +1,5 @@
 import type { BindingScope } from '../binding/binding-registry'
-import type { TemplateDefinition } from '../types'
+import type { TemplateDefinition } from '@/modules/template/contracts/definition'
 
 export const TEMPLATE_LIMITS = {
   definitionBytes: 256 * 1024,

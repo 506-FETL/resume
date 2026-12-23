@@ -1,9 +1,7 @@
 import type { ContentEvidence } from '../domain/preparation/types'
-import type {
-  ORDERType,
-  ResumeSchema,
-  VariantMetadata,
-} from '@/modules/resume/contracts/snapshot'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
+import type { VariantMetadata } from '@/modules/resume/contracts/schema/variant/types'
 import type { PreparationRecord } from '../domain/preparation/types'
 import { getVariantFieldMapping } from '@/modules/resume/contracts/schema/variant/fields'
 
@@ -116,7 +114,7 @@ export function createEvidenceRecorder({
 
   function derivedEvidence(
     metadata: VariantMetadata | null | undefined,
-    content: ResumeSchema,
+    content: Partial<ResumeSchema>,
   ): ContentEvidence[] {
     if (!metadata?.changes) return []
 

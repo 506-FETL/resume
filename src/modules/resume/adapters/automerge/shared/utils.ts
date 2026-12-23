@@ -1,29 +1,8 @@
-import { BASE64_CHUNK_SIZE } from './constants'
+import { BASE64_CHUNK_SIZE, decodeBase64ToBytes } from '@/lib/data/base64'
+
+export { decodeBase64ToBytes, encodeBytesToBase64 } from '@/lib/data/base64'
 
 const AUTOMERGE_MAGIC_BYTES = [0x85, 0x6f, 0x4a, 0x83] as const
-
-export function encodeBytesToBase64(bytes: Uint8Array): string {
-  let binary = ''
-
-  for (let i = 0; i < bytes.length; i += BASE64_CHUNK_SIZE) {
-    const chunk = bytes.subarray(i, i + BASE64_CHUNK_SIZE)
-
-    binary += String.fromCharCode.apply(null, chunk as unknown as number[])
-  }
-
-  return btoa(binary)
-}
-
-export function decodeBase64ToBytes(base64: string): Uint8Array {
-  const binaryString = atob(base64)
-  const bytes = new Uint8Array(binaryString.length)
-
-  for (let i = 0; i < binaryString.length; i++) {
-    bytes[i] = binaryString.charCodeAt(i)
-  }
-
-  return bytes
-}
 
 function hasAutomergeMagic(bytes: Uint8Array): boolean {
   return AUTOMERGE_MAGIC_BYTES.every((byte, index) => bytes[index] === byte)

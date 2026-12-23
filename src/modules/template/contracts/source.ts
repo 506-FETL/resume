@@ -1,11 +1,6 @@
-import type {
-  TemplateDefinition,
-  TemplateRef,
-} from '../domain/definition-schema'
-import type {
-  PersistedResumeSnapshot,
-  ResumeSchema,
-} from '@/modules/resume/contracts/snapshot'
+import type { TemplateDefinition, TemplateRef } from './manifest'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 
 export interface ExampleRef {
   exampleId: string

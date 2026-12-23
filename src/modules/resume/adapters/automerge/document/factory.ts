@@ -1,11 +1,9 @@
 import type { DocHandle, Repo } from '@automerge/automerge-repo'
 import type { AutomergeResumeDocument } from './schema'
-import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/snapshot'
-import {
-  DEFAULT_ORDER,
-  DEFAULT_VISIBILITY,
-  normalizeResumeAppearance,
-} from '@/modules/resume/contracts/snapshot'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
+import { DEFAULT_ORDER } from '@/modules/resume/contracts/fields'
+import { DEFAULT_VISIBILITY } from '@/modules/resume/contracts/schema/visibility'
+import { normalizeResumeAppearance } from '@/modules/resume/contracts/schema/config/appearance'
 
 interface DocumentIdentity {
   resumeId: string

@@ -1,15 +1,17 @@
-import { getResumeById } from '@/modules/resume/adapters/supabase/get-by-id'
+import { createResumeSnapshotHash } from '@/composition/resume/history/snapshot-hash'
+import { readCloudResumeRevision } from '@/composition/resume/content/cloud-reads'
 import { resolveActiveResumeId } from '@/flows/assistant/active-resume'
-import { isOfflineResumeId } from '@/modules/resume/adapters/indexeddb'
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import {
   createResumeHistoryVersion,
-  createResumeSnapshotHash,
   deleteResumeHistoryVersion,
+  restoreResumeHistoryVersion,
+} from '@/composition/resume/history/commands'
+import {
   getResumeHistoryResume,
   getResumeHistoryVersionSnapshot,
   getFrozenVersionForRestore,
-  restoreResumeHistoryVersion,
-} from '@/modules/resume/adapters/supabase'
+} from '@/composition/resume/history/versions'
 import {
   buildResumeSnapshot,
   normalizeTags,
@@ -199,10 +201,7 @@ async function readRestoreBaseline(
   strategy: 'with_backup' | 'without_backup',
 ) {
   if (strategy === 'without_backup') {
-    const current = await getResumeById<{ updated_at: string | null }>(
-      resumeId,
-      'updated_at',
-    )
+    const current = await readCloudResumeRevision(resumeId)
 
     return { strategy, currentUpdatedAt: current.updated_at }
   }

@@ -35,12 +35,8 @@ vi.mock('@/store/resume/form', () => ({
   ),
 }))
 
-vi.mock('@/modules/resume/adapters/history/queries', () => ({
+vi.mock('@/composition/resume/history/commands', () => ({
   createNextResumeVersion: io.create,
-}))
-
-vi.mock('@/modules/resume/adapters/indexeddb', () => ({
-  isOfflineResumeId: (id: string) => id.startsWith('local-'),
 }))
 
 vi.mock('@/store/resume-library', () => ({

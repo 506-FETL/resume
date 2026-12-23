@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { resumeEntryIdSchema } from '../entry-id'
+
+export const resumeEntryIdSchema = z.string().trim().min(1).max(128)
 
 export const durationField = z.array(z.string().trim()).length(2)
 

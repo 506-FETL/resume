@@ -1,6 +1,9 @@
 import { CalendarDays } from 'lucide-react'
 import { useState } from 'react'
-import type { DateEntry } from '@/modules/resume/contracts/snapshot'
+import {
+  type DateEntry,
+  jobIntentFormSchema,
+} from '@/modules/resume/contracts/schema/form/identity/jobIntent'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { REGEXP_ONLY_DIGITS } from 'input-otp'
 import { motion } from 'motion/react'
@@ -25,7 +28,6 @@ import {
 } from '@/components/ui/select'
 import { ResumeFormSync } from '../shared/resume-form-sync'
 import { SPRING } from '@/lib/motion'
-import { jobIntentFormSchema } from '@/modules/resume/contracts/snapshot'
 import { cn } from '@/lib/utils'
 import useResumeStore from '@/store/resume/form'
 

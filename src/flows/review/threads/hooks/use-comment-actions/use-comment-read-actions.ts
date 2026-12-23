@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import {
   updateCommentCacheReadCursor,
   updateCommentCacheThreadReadCursor,
-} from '@/modules/review/adapters/api/cache.ts'
+} from '@/composition/review/comment-cache'
 import { useResumeCommentContext } from '../../context'
 import { CommentScopeChangedError } from './helpers'
 import type { useCommentReadContext } from './use-comment-access'

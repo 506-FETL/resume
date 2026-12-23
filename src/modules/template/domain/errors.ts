@@ -1,20 +1,8 @@
-export type TemplateErrorCode =
-  | 'INVALID_BINDING'
-  | 'INVALID_DEFINITION'
-  | 'VERSION_NOT_FOUND'
-  | 'UNSUPPORTED_CAPABILITY'
-  | 'REFERENCE_MISMATCH'
-  | 'LOAD_FAILED'
-  | 'RESOURCE_LIMIT'
+import { TemplateResolutionError } from '../contracts/errors'
 
-export class TemplateResolutionError extends Error {
-  readonly code: TemplateErrorCode
-  constructor(code: TemplateErrorCode, message: string) {
-    super(message)
-    this.name = 'TemplateResolutionError'
-    this.code = code
-  }
-}
+export { TemplateResolutionError }
+
+export type { TemplateErrorCode } from '../contracts/errors'
 
 export function asTemplateError(error: unknown): TemplateResolutionError {
   return error instanceof TemplateResolutionError

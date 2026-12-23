@@ -1,109 +1,7 @@
+import { io, args, local, changes, keywords, snapshot } from './fixture'
+import { DraftConflict } from '@/modules/resume/contracts/variant-draft'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import useJdVariantStore from '@/flows/optimization/variants'
-import { controllers } from '../generate/task-state'
-import { readVariantModel } from '../generate/model-timeout'
-
-const io = vi.hoisted(() => ({
-  subscribe: vi.fn(),
-  unsubscribe: vi.fn(),
-  parse: vi.fn(),
-  rewrite: vi.fn(),
-  tree: vi.fn(),
-  localParent: vi.fn(),
-  cloudParent: vi.fn(),
-  cloudClone: vi.fn(),
-  localClone: vi.fn(),
-  cloudApply: vi.fn(),
-  localApply: vi.fn(),
-  cloudReady: vi.fn(),
-  localReady: vi.fn(),
-  cloudFail: vi.fn(),
-  localFail: vi.fn(),
-  cloudDelete: vi.fn(),
-  localDelete: vi.fn(),
-  reserve: vi.fn(),
-  complete: vi.fn(),
-  update: vi.fn(),
-}))
-
-vi.mock('@/store/user', () => ({
-  default: {
-    getState: () => ({ currentUser: { id: 'owner' } }),
-    subscribe: io.subscribe,
-  },
-}))
-
-vi.mock('@/flows/model/structured', () => ({
-  parseLlmJsonObject: JSON.parse,
-  runJdVariantParse: io.parse,
-  runJdVariantRewrite: io.rewrite,
-}))
-
-vi.mock('@/modules/optimization/adapters/indexeddb/lineage', () => ({
-  fetchOfflineVariantTree: io.tree,
-}))
-
-vi.mock('@/modules/resume/adapters/indexeddb', async () => ({
-  ...(await import('@/modules/resume/domain/identity')),
-
-  getOfflineResumeById: io.localParent,
-}))
-
-vi.mock('@/modules/resume/adapters/supabase/get-by-id', () => ({
-  getResumeById: io.cloudParent,
-}))
-
-vi.mock('@/modules/optimization/adapters/indexeddb/variants', () => ({
-  cloneOfflineResumeAsDraft: io.localClone,
-  applyOfflineVariantChanges: io.localApply,
-  markOfflineVariantReady: io.localReady,
-  markOfflineVariantFailed: io.localFail,
-  deleteOfflineDraftVariant: io.localDelete,
-}))
-
-vi.mock('@/modules/optimization/adapters/variant', () => ({
-  fetchVariantTree: io.tree,
-  cloneResumeAsDraft: io.cloudClone,
-  applyVariantChanges: io.cloudApply,
-  markVariantReady: io.cloudReady,
-  markVariantFailed: io.cloudFail,
-  deleteDraftVariant: io.cloudDelete,
-}))
-
-vi.mock('@/modules/optimization/adapters/preparation/storage', () => ({
-  reserveDerivedPreparationId: io.reserve,
-  completeDerivedPreparation: io.complete,
-  updatePreparation: io.update,
-  loadPreparation: async () => ({
-    evidence: [{ id: 'source' }],
-    resolutions: {},
-  }),
-}))
-
-const keywords = ['前端', '交互', '性能']
-const args = { parentResumeId: 'parent', jdText: '前端交互与性能优化' }
-
-const local = {
-  ...args,
-  parentResumeId: 'local-parent',
-  reuseKeywords: keywords,
-}
-
-const changes = keywords.map((keyword, index) => ({
-  section: 'work_experience',
-  itemId: 'job-' + index,
-  fieldPath: 'description',
-  before: '负责开发项目' + index,
-  after: '负责' + keyword + '开发' + index,
-  matchedKeywords: [keyword],
-  reason: '突出职责',
-}))
-
-const snapshot = (field: 'before' | 'after') => ({
-  work_experience: {
-    items: changes.map((c) => ({ entryId: c.itemId, workInfo: c[field] })),
-  },
-})
 
 const state = useJdVariantStore.getState
 
@@ -114,9 +12,15 @@ beforeEach(() => {
   io.localParent.mockResolvedValue({ data: snapshot('before') })
 
   io.cloudParent.mockResolvedValue({
-    ...snapshot('before'),
-    display_name: '通用版',
-    template_binding: { source: 'official' },
+    snapshot: {
+      ...snapshot('before'),
+      templateBinding: {
+        source: 'official',
+        templateId: 'classic',
+        templateVersion: 1,
+      },
+    },
+    displayName: '通用版',
   })
 
   io.parse.mockImplementation(async (_, emit) => {
@@ -144,16 +48,34 @@ beforeEach(() => {
   )
 
   io.complete.mockResolvedValue(undefined)
-  io.update.mockImplementation(async (_, __, updater) => updater())
-  io.cloudApply.mockResolvedValue(snapshot('after'))
-  io.localApply.mockResolvedValue(snapshot('after'))
+
+  io.update.mockImplementation(async (_, __, updater) =>
+    updater({ evidence: [], resolutions: {} }),
+  )
+
+  const draft = { revision: 'r1', snapshot: snapshot('before') }
+
+  const receipt = {
+    metadata: { changes, keywords, matchRate: 1 },
+    revision: 'r2',
+  }
+
+  io.cloudFail.mockResolvedValue('failed')
+  io.localFail.mockResolvedValue('failed')
+
+  io.cloudClone.mockResolvedValue({
+    ...draft,
+    draftId: 'draft',
+    ownerId: 'owner',
+  })
+
+  io.localClone.mockResolvedValue({ ...draft, draftId: 'local-draft' })
+  io.cloudApply.mockResolvedValue(receipt)
+  io.localApply.mockResolvedValue(receipt)
 })
 
 afterEach(() => {
-  vi.useRealTimers()
-
-  for (const ctrl of controllers.values()) ctrl.abort()
-  controllers.clear()
+  for (const id of Object.keys(state().tasks)) state().clearTask(id)
   useJdVariantStore.setState({ tasks: {} })
 })
 
@@ -190,27 +112,38 @@ it('云端按账号和来源保留草稿身份，完整校验改写并从落库�
       parent: expect.objectContaining({
         resume_id: 'parent',
         display_name: '通用版',
-        templateBinding: { source: 'official' },
+        templateBinding: {
+          source: 'official',
+          templateId: 'classic',
+          templateVersion: 1,
+        },
       }),
     }),
   )
 
   expect(io.cloudApply).toHaveBeenCalledWith(
-    'draft',
-    expect.objectContaining(snapshot('before')),
-    changes,
-    'owner',
+    expect.objectContaining({
+      draftId: 'draft',
+      revision: 'r1',
+      ownerId: 'owner',
+      snapshot: snapshot('before'),
+    }),
+    expect.objectContaining({
+      changes,
+      keywords,
+      matchRate: expect.any(Function),
+    }),
+    expect.any(Function),
   )
 
-  expect(io.cloudReady).toHaveBeenCalledWith(
-    'draft',
-    expect.objectContaining({ matchRate: 1, changes, expectedOwner: 'owner' }),
-  )
-
-  expect(io.complete).toHaveBeenCalledWith(key)
+  expect(io.complete).toHaveBeenCalledWith(key, 'draft')
   expect(io.unsubscribe).toHaveBeenCalledOnce()
-  expect(controllers.size).toBe(0)
+
+  const abort = vi.spyOn(AbortController.prototype, 'abort')
+
   state().clearTask('parent')
+  expect(abort).not.toHaveBeenCalled()
+  abort.mockRestore()
   expect(state().tasks).toEqual({})
   expect(io.cloudDelete).not.toHaveBeenCalled()
 })
@@ -230,14 +163,26 @@ it('离线重试复用关键词，谱系暂时不可读时仍可生成', async (
     expect.objectContaining({ draftId: 'local-draft', keywords }),
   )
 
-  expect(io.localApply).toHaveBeenCalledWith('local-draft', changes)
-
-  expect(io.localReady).toHaveBeenCalledWith(
-    'local-draft',
-    expect.objectContaining({ changes, keywords, matchRate: 1 }),
+  expect(io.localApply).toHaveBeenCalledWith(
+    expect.objectContaining({ draftId: 'local-draft', revision: 'r1' }),
+    expect.objectContaining({
+      changes,
+      keywords,
+      matchRate: expect.any(Function),
+    }),
+    expect.any(Function),
   )
 
   expect(io.cloudClone).not.toHaveBeenCalled()
+  await state().discardTask(local.parentResumeId)
+
+  expect(io.localDelete).toHaveBeenCalledWith(
+    expect.objectContaining({
+      draftId: 'local-draft',
+      revision: 'r2',
+      status: 'ready',
+    }),
+  )
 })
 
 it('谱系达到上限和关键词不足都应在复制简历前拦截', async () => {
@@ -287,19 +232,36 @@ it('改写不完整时标记离线草稿失败，丢弃后才删除草稿', asyn
 
   await vi.waitFor(() =>
     expect(io.localFail).toHaveBeenCalledWith(
-      'local-draft',
+      expect.objectContaining({ draftId: 'local-draft', revision: 'r1' }),
       'AI 改写无效，请重试',
     ),
   )
 
   expect(io.localApply).not.toHaveBeenCalled()
   await state().discardTask(local.parentResumeId)
-  expect(io.localDelete).toHaveBeenCalledWith('local-draft')
+
+  expect(io.localDelete).toHaveBeenCalledWith(
+    expect.objectContaining({
+      draftId: 'local-draft',
+      revision: 'failed',
+      status: 'failed',
+    }),
+  )
+
   expect(state().tasks).toEqual({})
 })
 
 it('取消正在改写的云端任务会中断请求，同时保留可丢弃的草稿', async () => {
   io.rewrite.mockImplementation(() => new Promise(() => {}))
+
+  let release!: (revision: string) => void
+
+  io.cloudFail.mockImplementationOnce(
+    () =>
+      new Promise<string>((resolve) => {
+        release = resolve
+      }),
+  )
 
   const task = state().startGenerate(args)
 
@@ -310,11 +272,30 @@ it('取消正在改写的云端任务会中断请求，同时保留可丢弃的�
   expect(state().tasks.parent.phase).toBe('aborted')
 
   await vi.waitFor(() =>
-    expect(io.cloudFail).toHaveBeenCalledWith('draft', '已取消'),
+    expect(io.cloudFail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        draftId: 'draft',
+        revision: 'r1',
+        ownerId: 'owner',
+      }),
+      '已取消',
+    ),
   )
 
-  await state().discardTask('parent')
-  expect(io.cloudDelete).toHaveBeenCalledWith('draft')
+  const discard = state().discardTask('parent')
+
+  expect(io.cloudDelete).not.toHaveBeenCalled()
+  release('failed')
+  await discard
+
+  expect(io.cloudDelete).toHaveBeenCalledWith(
+    expect.objectContaining({
+      draftId: 'draft',
+      revision: 'failed',
+      status: 'failed',
+    }),
+  )
+
   expect(state().tasks).toEqual({})
 })
 
@@ -336,15 +317,80 @@ it('切换账号中断解析，旧任务不能在新账号下创建草稿', asyn
   expect(io.unsubscribe).toHaveBeenCalledOnce()
 })
 
-it('超时时主动中断模型并清理定时器', async () => {
-  vi.useFakeTimers()
+it('提交时副本已修改，释放目标映射且不标记失败、不丢弃用户的修改', async () => {
+  io.cloudApply.mockRejectedValueOnce(new DraftConflict())
+  await state().startGenerate(args)
 
-  const read = vi.fn((_ctrl: AbortController) => new Promise(() => {}))
-  const task = readVariantModel(new AbortController().signal, read)
-  const failure = expect(task).rejects.toThrow('岗位定制超时')
+  expect(state().tasks.parent).toMatchObject({
+    phase: 'error',
+    draftResumeId: null,
+    errorMessage: expect.stringContaining('副本已更改'),
+  })
 
-  await vi.runAllTimersAsync()
-  await failure
-  expect(read.mock.calls[0][0].signal.aborted).toBe(true)
-  expect(vi.getTimerCount()).toBe(0)
+  expect(io.complete).toHaveBeenCalledWith(expect.any(String), 'draft')
+  await state().discardTask(args.parentResumeId)
+  expect(io.cloudFail).not.toHaveBeenCalled()
+  expect(io.cloudDelete).not.toHaveBeenCalled()
+})
+
+it('收到已经完成的副本回执，不二次改写或重新计算匹配率', async () => {
+  io.cloudClone.mockResolvedValueOnce({
+    draftId: 'draft',
+    ownerId: 'owner',
+    revision: 'ready-retry',
+    completed: { changes, keywords, matchRate: 0.7 },
+  })
+
+  await state().startGenerate(args)
+
+  expect(state().tasks.parent).toMatchObject({
+    phase: 'success',
+    matchRate: 0.7,
+    changes,
+    keywords,
+  })
+
+  expect(io.rewrite).not.toHaveBeenCalled()
+  expect(io.cloudApply).not.toHaveBeenCalled()
+  await state().discardTask('parent')
+
+  expect(io.cloudDelete).toHaveBeenCalledWith({
+    draftId: 'draft',
+    ownerId: 'owner',
+    revision: 'ready-retry',
+    status: 'ready',
+    parentResumeId: 'parent',
+  })
+})
+
+it('查询草稿期间账户切走又返回，旧任务的写前校验仍会失败', async () => {
+  let release!: () => void
+
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+
+  const insert = vi.fn()
+
+  io.cloudClone.mockImplementationOnce(
+    async ({ assertCurrent }: { assertCurrent: () => void }) => {
+      await pending
+      assertCurrent()
+      insert()
+    },
+  )
+
+  const task = state().startGenerate(args)
+
+  await vi.waitFor(() => expect(io.cloudClone).toHaveBeenCalledOnce())
+
+  const onChange = io.subscribe.mock.calls[0][0]
+
+  onChange({ currentUser: { id: 'other' } })
+  onChange({ currentUser: { id: 'owner' } })
+  release()
+  await task
+  expect(state().tasks.parent.phase).toBe('aborted')
+  expect(insert).not.toHaveBeenCalled()
+  expect(io.rewrite).not.toHaveBeenCalled()
 })

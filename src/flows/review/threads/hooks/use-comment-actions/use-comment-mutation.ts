@@ -1,32 +1,22 @@
 import { useCallback } from 'react'
-import type {
-  CommentMutationResult,
-  CommentResponseTelemetry,
-} from '@/modules/review/adapters/api/client.ts'
-import { ResumeCommentClientError } from '@/modules/review/adapters/api/client.ts'
-import { beginCommentPerformance } from '@/modules/review/adapters/api/performance.ts'
+import type { CommentMutationReceipt } from '@/modules/review/contracts/session'
+import { isCommentError } from '@/modules/review/contracts/errors'
+import { beginCommentPerformance } from '@/composition/review/performance'
 import { useResumeCommentContext } from '../../context'
 import type { ResumeCommentThread } from '@/modules/review/contracts/threads'
 import { CommentScopeChangedError } from './helpers'
-import type { useCommentActor } from './use-comment-access'
 
 export function useCommentMutation(
   setPendingAction: (value: string | null) => void,
   setErrorMessage: (value: string | null) => void,
-  prepareActor: ReturnType<typeof useCommentActor>,
 ) {
-  const { beforeWrite, invalidateAccess, store } = useResumeCommentContext()
+  const { beforeWrite, invalidateAccess, prepareActor, store } =
+    useResumeCommentContext()
 
   const execute = useCallback(
     async (
       entityKey: string,
-      operation: () => Promise<{
-        data: CommentMutationResult
-        eventSeq: number
-        requestId: string | null
-        serverTiming: string | null
-        telemetry?: CommentResponseTelemetry | null
-      }>,
+      operation: () => Promise<CommentMutationReceipt>,
       requiresDocumentSync = false,
       optimistic?: {
         thread?: ResumeCommentThread | null
@@ -105,7 +95,7 @@ export function useCommentMutation(
         return response
       } catch (error) {
         if (
-          error instanceof ResumeCommentClientError &&
+          isCommentError(error) &&
           error.code === 'not_found' &&
           onIdempotentNotFound &&
           isMutationScopeCurrent()
@@ -118,7 +108,7 @@ export function useCommentMutation(
           return null
         }
         if (
-          error instanceof ResumeCommentClientError &&
+          isCommentError(error) &&
           (error.code === 'stale_release' || error.code === 'share_unavailable')
         ) {
           invalidateAccess?.(error.code)

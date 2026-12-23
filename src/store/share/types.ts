@@ -4,7 +4,7 @@ import type {
   ShareManagementStatus as ShareStatusFilter,
 } from '@/modules/share/contracts/management'
 import type { StateCreator } from 'zustand'
-import type { ShareResumeOption } from '@/modules/library/contracts/options'
+import type { ShareResumeOption } from '@/modules/resume/contracts/catalog-options'
 import type {
   CreateShareOptions,
   CreateShareReleaseSource,

@@ -1,6 +1,6 @@
 import supabase from '@/lib/transport/supabase/client'
 import { collectPages } from '@/lib/transport/supabase/pagination'
-import { getCurrentUser } from '@/modules/identity/adapters/supabase'
+import { readSessionOwner } from '@/lib/transport/supabase/session'
 import type {
   ResumeHistoryShareReleaseRow,
   ResumeHistoryVersionRow,
@@ -17,7 +17,7 @@ export async function getFrozenVersionForRestore(
   resumeId: string,
   versionId: number,
 ) {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) throw new Error('用户未登录')
 
@@ -38,7 +38,7 @@ export async function getFrozenVersionForRestore(
 export async function listResumeVersions(
   resumeId: string,
 ): Promise<ResumeVersionListItem[]> {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) throw new Error('用户未登陆')
 
@@ -61,7 +61,7 @@ export async function listResumeVersions(
 }
 
 export async function getCurrentResumeVersion(resumeId: string) {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) throw new Error('用户未登陆')
 
@@ -81,11 +81,11 @@ export async function getCurrentResumeVersion(resumeId: string) {
   >
 }
 
-export async function getResumeHistoryVersionForShare(
+export async function getResumeVersionForShare(
   resumeId: string,
   versionId: number,
 ) {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) throw new Error('用户未登陆')
 
@@ -102,18 +102,11 @@ export async function getResumeHistoryVersionForShare(
   return data as ResumeHistoryShareReleaseRow
 }
 
-export async function getResumeVersionForShare(
-  resumeId: string,
-  versionId: number,
-) {
-  return getResumeHistoryVersionForShare(resumeId, versionId)
-}
-
 export async function getResumeHistoryVersionSnapshot(
   id: number,
   resumeId?: string,
 ) {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) {
     throw new Error('用户未登陆')
@@ -138,7 +131,7 @@ export async function getResumeHistoryVersionSnapshot(
 }
 
 export async function listResumeHistoryVersionSummaries(resumeId?: string) {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) {
     throw new Error('用户未登陆')

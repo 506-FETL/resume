@@ -1,11 +1,11 @@
-import { getOfflineResumeSummariesByIds } from '@/modules/resume/adapters/indexeddb/queries'
+import { getOfflineResumeSummariesByIds } from '@/composition/resume/catalog/local-library'
 import {
   getResumeLibraryOptionsPage,
   getResumeLibraryPage,
-  RESUME_LIBRARY_PAGE_SIZE,
-} from '@/modules/library/adapters/supabase/library'
-import { getCurrentUser } from '@/modules/identity/adapters/supabase'
-import useUserStore from '@/store/user'
+} from '@/composition/resume/catalog/library'
+import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/resume/contracts/catalog'
+import { getCurrentUser } from '@/composition/identity/session'
+import { accountIdentity } from '@/composition/identity/account'
 import { getErrorMessage } from '@/utils'
 import type { ResumeItem } from '../items/item'
 import { compareResumes } from '../listing/queries'
@@ -48,12 +48,12 @@ async function loadAuxiliary(
   )
 
   try {
-    const identity = useUserStore.getState()
+    const identity = accountIdentity.getState()
 
     const ownerId =
       identity.authStatus === 'unknown'
         ? ((await getCurrentUser())?.id ?? null)
-        : (identity.currentUser?.id ?? null)
+        : identity.userId
 
     if (!current()) return
 

@@ -1,5 +1,9 @@
 import type { JobFieldsPatch } from '../../contracts/commands'
-import type { AccountGuard, TrackerAccountScope } from '../../contracts/account'
+import type {
+  AccountGuard,
+  TrackerAccountScope,
+  TrackerRequestGuard,
+} from '../../contracts/account'
 import type {
   JobApplication,
   ApplicationStatus,
@@ -18,9 +22,8 @@ import type {
   JobDetails,
 } from '../../contracts/reads'
 
-type Guard = (userId: string | null) => void
-
-export interface WorkflowPorts extends AccountGuard {
+export interface WorkflowPorts
+  extends AccountGuard, WorkflowReads, WorkflowCommands {
   isTrackerAccountScopeCurrent(scope: TrackerAccountScope): boolean
   companyJobsChanged(
     id: string,
@@ -28,17 +31,25 @@ export interface WorkflowPorts extends AccountGuard {
     after?: ApplicationStatus,
   ): void
   now(): number
+  schedule(task: () => void, delay: number): () => void
   createId(): string
   saveDelay: number
-  getCompanies(guard: Guard, jobId: string): Promise<JobApplication[]>
+  rejectedSubmission(message: string): Error
+}
+
+export interface WorkflowReads {
+  readJobWorkflow(
+    id: string,
+    guard: TrackerRequestGuard,
+  ): Promise<JobApplication | null>
   getCompanyProgressById(
     id: string,
-    guard: Guard,
+    guard: TrackerRequestGuard,
   ): Promise<JobApplicationProgress | null>
   getCompanyDetailField(
     id: string,
     field: JobDetailField,
-    guard: Guard,
+    guard: TrackerRequestGuard,
   ): Promise<JobDetails>
   getTrackerJobCounts(
     filters: TrackerFilters,
@@ -52,17 +63,20 @@ export interface WorkflowPorts extends AccountGuard {
     cursor?: TrackerCursor,
     filters?: TrackerFilters,
   ): Promise<JobApplication[]>
+}
+
+export interface WorkflowCommands {
   updateCompany(
     id: string,
     patch: JobFieldsPatch,
-    guard: Guard,
+    guard: TrackerRequestGuard,
     current: JobApplication,
   ): Promise<JobApplication>
-  deleteCompany(id: string, guard: Guard): Promise<void>
+  deleteCompany(id: string, guard: TrackerRequestGuard): Promise<void>
   reassignTrackerProcess(
     id: string,
     companyId: string,
-    guard: Guard,
+    guard: TrackerRequestGuard,
   ): Promise<
     Pick<
       JobApplication,
@@ -71,7 +85,7 @@ export interface WorkflowPorts extends AccountGuard {
   >
   reopenTrackerProcess(
     input: ReopenProcessInput,
-    guard: Guard,
+    guard: TrackerRequestGuard,
   ): Promise<
     Pick<
       JobApplication,
@@ -85,7 +99,6 @@ export interface WorkflowPorts extends AccountGuard {
   >
   recordJobSubmission(
     input: SubmissionInput,
-    guard: Guard,
+    guard: TrackerRequestGuard,
   ): Promise<JobSubmission>
-  rejectedSubmission(message: string): Error
 }

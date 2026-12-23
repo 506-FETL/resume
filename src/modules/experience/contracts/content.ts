@@ -22,3 +22,23 @@ export interface MaterialReader extends MaterialVersion {
   ): Promise<ExperienceSourceReadResult>
   original(sourceId: string, versionId: string): Promise<Blob>
 }
+
+export type ExperienceContentResult = ExperienceSourceReadResult & {
+  warning?: string
+}
+
+export interface ReadExperienceOptions {
+  sourceId: string
+  versionId?: string
+  offset?: number
+  limit?: number
+  all?: boolean
+  blockIds?: string[]
+  signal?: AbortSignal
+  refresh?: boolean
+  onMetadata?: (result: ExperienceSourceReadResult) => void
+}
+
+export type ReadExperienceContent = (
+  options: ReadExperienceOptions,
+) => Promise<ExperienceContentResult>

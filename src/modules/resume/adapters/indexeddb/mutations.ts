@@ -1,10 +1,16 @@
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
-import type { PreparedResumeCreation } from '@/modules/creation/contracts/prepared'
-import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/snapshot'
+import type { PreparedResumeCreation } from '@/modules/resume/contracts/prepared-creation'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import dayjs from 'dayjs'
 import type { OfflineResumeRecord } from './storage/database'
 import { getDB } from './storage/database'
 import { hydrateOfflineResumeData } from './storage/hydrate'
+
+export function nextRevision(previous: string) {
+  return new Date(
+    Math.max(Date.now(), (Date.parse(previous) || 0) + 1),
+  ).toISOString()
+}
 
 /**
  * 生成唯一的简历 ID
@@ -68,7 +74,7 @@ export async function updateOfflineResume(
   const changes = typeof data === 'function' ? data(latest) : data
 
   resume.data = { ...latest, ...changes }
-  resume.updated_at = dayjs().toISOString()
+  resume.updated_at = nextRevision(resume.updated_at)
 
   await tx.store.put(resume)
   await tx.done
@@ -83,7 +89,8 @@ export async function updateOfflineResumeMeta(
   meta: { display_name?: string; description?: string },
 ) {
   const db = await getDB()
-  const resume = await db.get('resumes', resumeId)
+  const tx = db.transaction('resumes', 'readwrite')
+  const resume = await tx.store.get(resumeId)
 
   if (!resume) {
     throw new Error('简历不存在')
@@ -92,9 +99,10 @@ export async function updateOfflineResumeMeta(
   if (meta.display_name !== undefined) resume.display_name = meta.display_name
   if (meta.description !== undefined) resume.description = meta.description
 
-  resume.updated_at = dayjs().toISOString()
+  resume.updated_at = nextRevision(resume.updated_at)
 
-  await db.put('resumes', resume)
+  await tx.store.put(resume)
+  await tx.done
   notifyResumeReadChanged(resume.resume_id)
 }
 

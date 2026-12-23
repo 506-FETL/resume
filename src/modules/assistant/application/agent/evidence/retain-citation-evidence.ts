@@ -1,3 +1,4 @@
+import type { CitationLinks } from '@/modules/assistant/contracts/citation'
 import type {
   AiMessage,
   AiMessagePart,
@@ -19,6 +20,7 @@ function evidenceKey(source: CitationEvidence) {
 export function createCitationEvidenceRetainer(
   history: AiMessage[],
   sources: ExperienceSourceReference[],
+  parse: CitationLinks['parse'],
 ) {
   const allowed = new Set(
     sources.map((source) => `${source.sourceId}:${source.versionId}`),
@@ -53,27 +55,17 @@ export function createCitationEvidenceRetainer(
       if (part.type !== 'text') continue
 
       for (const match of part.text.matchAll(/https?:\/\/[^\s<>)]+/g)) {
-        let url: URL
+        const target = parse(match[0])
 
-        try {
-          url = new URL(match[0])
-        } catch {
-          continue
-        }
+        if (!target) continue
 
-        if (
-          url.origin !== window.location.origin ||
-          url.pathname !== '/experience'
-        )
-          continue
-
-        const key = JSON.stringify(
-          ['sourceId', 'versionId', 'blockId', 'page', 'sheet'].map((name) => {
-            const value = url.searchParams.get(name)
-
-            return name === 'page' && value ? Number(value) : value
-          }),
-        )
+        const key = JSON.stringify([
+          target.sourceId,
+          target.versionId,
+          target.blockId,
+          target.page,
+          target.sheet,
+        ])
 
         const source = known.get(key)
 

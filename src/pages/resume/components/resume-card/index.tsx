@@ -108,6 +108,12 @@ function ResumeCard({
   const isGenerating = resume.derived_status === 'generating'
 
   const handleCardClick = async () => {
+    if (isGenerating && !resume.isOffline) {
+      toast.info('岗位副本正在生成，请完成后再打开')
+
+      return
+    }
+
     const jobId = routeParams.get('jobId')
 
     try {
@@ -163,7 +169,7 @@ function ResumeCard({
 
     try {
       const { downloadBackup } =
-        await import('@/modules/resume/adapters/indexeddb/storage/backup')
+        await import('@/composition/resume/offline/backup')
 
       await downloadBackup(resume.resume_id)
     } catch {

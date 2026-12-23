@@ -5,11 +5,11 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { readReferralPosition } from '@/modules/tracker/adapters/company/job-options'
+import { readReferralPosition } from '@/composition/tracker/job-options'
 import { COMMON_CITIES, COMMON_POSITIONS } from '../../const'
 import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
 import useTrackerStore, { getTrackerConflictAction } from '../../store'
-import { getTrackerErrorMessage } from '../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { TrackerCombobox } from './tracker-combobox'
 import { CompanyPicker } from './company-picker'
 
@@ -55,8 +55,8 @@ export default function DrawerEditForm({
 
     let active = true
 
-    readReferralPosition(owner, referralId).then(({ data }) => {
-      if (active && data) setRemotePosition(data.position)
+    readReferralPosition(owner, referralId).then((position) => {
+      if (active && position) setRemotePosition(position)
     })
 
     return () => {

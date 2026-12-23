@@ -1,4 +1,4 @@
-import { createNewResume } from '@/modules/resume/adapters/supabase'
+import { createNewResume } from '@/composition/resume/content/create'
 import { activeConversationId } from '@/flows/assistant/active-resume'
 import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
 import { captureResumeAccount, openDocument } from '../../document-actions'

@@ -9,7 +9,7 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { ResumeCommentClient } from '../../../../modules/review/adapters/api/client'
+import { createCommentSession } from '@/composition/review/comments'
 import { ResumeCommentContext } from '../comment-context'
 import { CommentSurface } from '../components/panel/comment-surface'
 import { createResumeCommentStore } from '../../../../modules/review/ui/store/create-store'
@@ -27,13 +27,16 @@ import {
   failure,
 } from './fixtures'
 
-vi.mock(
-  '../../../../modules/review/adapters/api/client/transport/auth-token',
-  () => ({
-    getCommentAuthToken: async () => null,
-    cachedAuthUserId: 'me',
-  }),
-)
+vi.mock('@/lib/transport/supabase/client', () => ({
+  default: {
+    auth: {
+      onAuthStateChange: vi.fn(),
+      getSession: async () => ({
+        data: { session: { user: { id: 'me' }, access_token: null } },
+      }),
+    },
+  },
+}))
 
 vi.mock('@/store/user', () => ({
   default: { getState: () => ({ currentUser: null }) },
@@ -83,7 +86,7 @@ function setup(
   prepare?: (data: ReturnType<typeof bootstrap>) => void,
 ) {
   const store = createResumeCommentStore()
-  const client = new ResumeCommentClient(owner)
+  const { client, prepareActor } = createCommentSession(owner)
   const state = store.getState
   const initial = bootstrap()
 
@@ -93,7 +96,7 @@ function setup(
   const onOpenChange = vi.fn()
 
   render(
-    <ResumeCommentContext value={{ client, store }}>
+    <ResumeCommentContext value={{ client, prepareActor, store }}>
       <CommentSurface
         rootRef={{ current: root }}
         open={open}

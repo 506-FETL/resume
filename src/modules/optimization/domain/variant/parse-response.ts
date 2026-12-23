@@ -1,12 +1,10 @@
-import type {
-  PersistedResumeSnapshot,
-  VariantChange,
-} from '@/modules/resume/contracts/snapshot'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
+import type { VariantChange } from '@/modules/resume/contracts/schema/variant/types'
 import { parseLlmJsonObject } from '@/modules/model/contracts/parse-json'
 import { parseCompletedJsonArrayItems } from '@/modules/model/contracts/partial-json'
-import { variantChangeSchema } from '@/modules/resume/contracts/snapshot'
+import { variantChangeSchema } from '@/modules/resume/contracts/schema/variant'
 import { MAX_CHANGES, MIN_CHANGES, REWRITE_AFTER_LENGTH_RATIO } from './limits'
-import { applyVariantChange } from './apply-changes'
+import { assertVariantTarget } from '@/modules/resume/contracts/variant-target'
 
 interface RawShape {
   changes?: unknown
@@ -18,7 +16,7 @@ export interface ParseVariantResult {
 
 export function parseVariantResponse(
   raw: string,
-  options: { strict: boolean; snapshot?: PersistedResumeSnapshot },
+  options: { strict: boolean; snapshot?: Partial<PersistedResumeSnapshot> },
 ): ParseVariantResult {
   const changes = options.strict
     ? parseLlmJsonObject<RawShape>(raw).changes
@@ -44,7 +42,7 @@ export function parseVariantResponse(
 
     if (options.strict && options.snapshot) {
       // 过滤无变化/长度超限之前验证目标和原文，避免把失配输出当作成功过滤掉。
-      applyVariantChange(options.snapshot, { ...c, after: c.before })
+      assertVariantTarget(options.snapshot, c)
     }
     if (c.before === c.after) {
       continue

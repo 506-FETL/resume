@@ -2,11 +2,11 @@ import type { ResumeToolContext } from '@/modules/optimization/ui/tools/types'
 import get from 'lodash/get'
 import pick from 'lodash/pick'
 import toPath from 'lodash/toPath'
-import { normalizeResumeFormData } from '@/modules/resume/contracts/snapshot'
+import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
 import { deepEqual } from '@/modules/optimization/domain/ats/result/values'
 import type { AtsEvaluationResult } from '@/modules/optimization/contracts/ats'
 import type { Edits, ReviewItem } from './types'
-import { updateAtsConfig } from '@/modules/optimization/adapters/ats'
+import { updateAtsConfig } from '@/composition/optimization/reports'
 import useAtsStore from '@/pages/optimize/store'
 import {
   applySuggestionsToResume,
@@ -31,7 +31,7 @@ export async function saveChanges(
 
   if (changes.length && context.resumeType === 'online') {
     const { syncAutomergeDocument } =
-      await import('@/modules/resume/adapters/automerge/document/sync')
+      await import('@/composition/resume/document/sync-changes')
 
     if (!isCurrent()) return false
 
@@ -40,7 +40,7 @@ export async function saveChanges(
     resume = { ...resume, ...patch }
   } else if (changes.length) {
     const { updateOfflineResume } =
-      await import('@/modules/resume/adapters/indexeddb')
+      await import('@/composition/resume/offline/local-changes')
 
     if (!isCurrent()) return false
 

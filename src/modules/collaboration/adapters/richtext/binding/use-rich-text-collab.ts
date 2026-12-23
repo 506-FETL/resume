@@ -1,10 +1,8 @@
-import type { CollabExtensionConfig } from '@/modules/collaboration/adapters/richtext'
+import type { CollabExtensionConfig } from './collab-extensions'
 import { useMemo } from 'react'
-import {
-  buildFragmentKey,
-  useRichTextCollabStore,
-} from '@/modules/collaboration/adapters/richtext'
-import type { CollaborationSelf } from '../../session/types'
+import { buildFragmentKey } from '../document/fragment-key'
+import useRichTextCollabStore from './store'
+import type { CollaborationSelf } from '../../../contracts/session'
 
 /**
  * 为某个富文本字段生成协作配置（fragment + provider + user），未协作时返回 undefined。

@@ -1,5 +1,5 @@
 import { createProofreader } from '@/modules/optimization/application/proofread/request'
-import { collectCheckFields } from '@/modules/optimization/adapters/checks/targets'
+import { collectCheckFields } from '@/composition/optimization/content-check'
 
 export const { proofreadResume, buildProofreadFields } = createProofreader(
   collectCheckFields,

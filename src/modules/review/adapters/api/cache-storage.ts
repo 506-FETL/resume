@@ -69,6 +69,7 @@ function open() {
 }
 
 export const cacheStorage: CachePorts = {
+  now: () => Date.now(),
   open,
   local: () => (typeof localStorage === 'undefined' ? undefined : localStorage),
 }

@@ -1,16 +1,20 @@
-import { readResumeListTemplateBinding } from '@/modules/template/domain/list-binding'
+import { workspaceReadError } from './read-error'
+import { readResumeListTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import { normalizeResumeType } from '@/modules/resume/contracts/schema/resume-type'
 import {
   dashboardFields,
   dashboardPreviewFields,
 } from '../contracts/dashboard-query'
 
-export async function getDashboardCloudResumes(ownerId: string) {
+export async function getDashboardCloudResumes(
+  ownerId: string,
+  includePreview: boolean,
+) {
   const { default: supabase } = await import('@/lib/transport/supabase/client')
 
   const view = supabase.from('dashboard_resume_cards')
 
-  const query = window.matchMedia('(min-width: 768px)').matches
+  const query = includePreview
     ? view.select(dashboardPreviewFields, { count: 'exact' })
     : view.select(dashboardFields, { count: 'exact' })
 
@@ -21,7 +25,7 @@ export async function getDashboardCloudResumes(ownerId: string) {
     .order('id', { ascending: false })
     .limit(2)
 
-  if (error) throw Object.assign(error, { status })
+  if (error) throw workspaceReadError(error, status)
   if (count === null) throw new Error('未能读取云端简历数量')
 
   const items = data.map((row) => {

@@ -22,7 +22,7 @@ import { Input } from '@/components/ui/input'
 import { DURATION, EASE, SPRING } from '@/lib/motion'
 import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
 import useTrackerStore from '../../../store'
-import { getTrackerErrorMessage } from '../../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 interface ContactsProps {
   jobId: string

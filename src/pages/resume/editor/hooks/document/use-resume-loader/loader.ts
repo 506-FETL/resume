@@ -1,3 +1,4 @@
+import { preloadTemplate } from '@/flows/resume/preload-template'
 import { useShallow } from 'zustand/react/shallow'
 import { createOwnerResumeLoader } from './owner'
 import type { LoadedDocumentIdentity } from './route'
@@ -5,7 +6,7 @@ import { useCollaborationRoute, getCollaborationLoadKey } from './route'
 import { hydrateLoadedAppearance, isOwnerMustHostError } from './appearance'
 import { useResumeLoaderCleanup, useResumeDeletion } from './lifecycle'
 import { canReuseLoadedDocument } from './reuse'
-import type { PreparedGuestSession } from '@/flows/collaboration'
+import type { PreparedGuestSession } from '@/modules/collaboration/contracts/session'
 import { useEffect, useRef, useState } from 'react'
 import {
   matchPath,
@@ -16,12 +17,10 @@ import {
 import { toast } from 'sonner'
 import { getUserDisplayName } from '@/flows/identity/hooks/use-current-user'
 import { sanitizeAppRedirect } from '@/modules/identity/application/auth/redirect'
-import {
-  CollaborationOperationError,
-  getStoredSessionRole,
-  useCollaborationStore,
-} from '@/flows/collaboration'
-import { isResumeNotFoundError } from '@/modules/resume/domain/identity'
+import { CollaborationOperationError } from '@/modules/collaboration/contracts/errors'
+import { getStoredSessionRole } from '@/composition/collaboration/membership'
+import { useCollaborationStore } from '@/flows/collaboration/session'
+import { isResumeNotFoundError } from '@/modules/resume/contracts/identity'
 import useResumeConfigStore from '@/store/resume/config'
 import useCurrentResumeStore from '@/store/resume/current'
 import useResumeStore from '@/store/resume/form'
@@ -306,6 +305,7 @@ export function useResumeLoader() {
           .markGuestSessionHydrating(preparedGuest)
 
         const result = await loadResumeData(route.resumeId, {
+          preloadTemplate,
           source: {
             kind: 'collaboration',
             documentUrl: route.documentUrl,

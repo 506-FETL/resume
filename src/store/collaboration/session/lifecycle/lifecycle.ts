@@ -2,12 +2,12 @@ import { toast } from 'sonner'
 import {
   createCollaborationPhaseState,
   createStoppedSessionState,
-} from '@/modules/collaboration/adapters/session/state'
-import { clearStoredSession } from '@/modules/collaboration/adapters/session/storage'
+} from '@/modules/collaboration/domain/session'
+import { clearStoredSession } from '@/composition/collaboration/membership'
 import type {
   CollaborationSessionSetState,
   CollaborationSessionStore,
-} from '@/modules/collaboration/adapters/session/types'
+} from '@/modules/collaboration/contracts/session'
 import {
   getCurrentPendingGuestMembership,
   retirePendingGuestMembership,

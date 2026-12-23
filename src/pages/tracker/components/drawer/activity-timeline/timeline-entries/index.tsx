@@ -17,7 +17,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { DURATION, EASE, SPRING } from '@/lib/motion'
 import { cn } from '@/lib/utils'
-import { resumeHtmlToText } from '@/modules/import/adapters/text'
+import { resumeHtmlToText } from '@/lib/html/resume-text'
 import { APPLICATION_STATUS_CONFIG } from '@/pages/tracker/const'
 
 const TYPE_ICON: Record<TrackerActivityType, typeof CircleDot> = {

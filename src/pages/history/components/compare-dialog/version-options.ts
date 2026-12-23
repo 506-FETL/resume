@@ -1,5 +1,5 @@
 import type { ComparisonChoice, VersionOption } from './use-comparison'
-import { listComparisonVersions } from '@/modules/resume/adapters/history/queries/comparison'
+import { listComparisonVersions } from '@/composition/resume/history/comparison'
 import { createOptionWindow } from '../../store/option-window'
 import useHistoryStore from '../../store'
 

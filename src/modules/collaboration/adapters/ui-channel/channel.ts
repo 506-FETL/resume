@@ -4,9 +4,9 @@ import type {
   UIAction,
   UIActionBroadcastPayload,
   UIStateBroadcastPayload,
-} from './types'
+} from '../../contracts/ui'
 import { REALTIME_SUBSCRIBE_STATES } from '@supabase/supabase-js'
-import { getPresenceUserId } from '../shared'
+import { getPresenceUserId } from '../shared/realtime-user'
 import {
   COLLAB_UI_ACTION_EVENT,
   COLLAB_UI_CHANNEL_SUFFIX,

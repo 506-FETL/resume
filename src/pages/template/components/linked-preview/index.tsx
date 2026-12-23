@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { publishedPreview } from '@/flows/template/catalog/utils'
-import { templateIdSchema } from '@/modules/template/domain/identity'
+import { templateIdSchema } from '@/modules/template/contracts/identity'
 import {
   readLinkedTemplate,
   releaseLinkedTemplate,

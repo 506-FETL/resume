@@ -1,0 +1,443 @@
+provider	loading	runtime	consumer	symbols
+src/modules/resume/application/changes.ts	static	browser	src/flows/workspace/project-changes.ts	resumeChanges
+src/modules/resume/application/document/classify-leaf.ts	static	browser	src/flows/collaboration/hooks/collab/use-resume-form-sync.ts	classifyLeaf
+src/modules/resume/application/document/classify-leaf.ts	type	browser	src/flows/collaboration/hooks/use-form-remote-sync.ts	type LeafClass
+src/modules/resume/application/document/form-remote-sync.ts	static	browser	src/flows/collaboration/hooks/collab/use-resume-form-sync.ts	planRemoteFormSync
+src/modules/resume/application/document/form-remote-sync.ts	static	browser	src/flows/collaboration/hooks/use-form-remote-sync.ts	applyRemoteFormSyncPlan,planRemoteFormSync
+src/modules/resume/application/document/form-remote-sync.ts	type	browser	src/flows/collaboration/hooks/collab/use-resume-form-sync.ts	type RemoteFieldArrayAdapters
+src/modules/resume/application/document/form-remote-sync.ts	type	browser	src/flows/collaboration/hooks/use-form-remote-sync.ts	type RemoteFieldArrayAdapters
+src/modules/resume/application/document/form-remote-sync.ts	type	browser	src/pages/resume/editor/components/forms/basic-resume/index.tsx	type RemoteFieldArrayAdapters
+src/modules/resume/application/document/form-remote-sync.ts	type	browser	src/pages/resume/editor/components/forms/hooks/use-resume-field-form.ts	type RemoteFieldArrayAdapters
+src/modules/resume/application/document/form-remote-sync.ts	type	browser	src/pages/resume/editor/components/forms/shared/resume-form-sync/index.tsx	type RemoteFieldArrayAdapters
+src/modules/resume/application/document/set-leaf.ts	static	browser	src/pages/optimize/components/advanced-tools/benchmark/save.ts	setLeaf
+src/modules/resume/application/document/set-leaf.ts	static	browser	src/pages/optimize/components/advanced-tools/formatter/utils.ts	setLeaf
+src/modules/resume/application/document/write-plan.ts	static	browser	src/flows/collaboration/hooks/collab/use-resume-form-sync.ts	buildWriteOps
+src/modules/resume/application/document/write-plan.ts	type	browser	src/store/resume/form.ts	type WriteOp
+src/modules/resume/application/initialization-handoff.ts	static	browser	src/composition/resume/document/initialization.ts	createInitializationHandoff
+src/modules/resume/application/open-document.ts	static	browser	src/composition/resume/document/open.ts	prepareCloudDocument,projectOpenedDocument,type CloudAppearance
+src/modules/resume/application/read-events.ts	static	browser	src/flows/experience/relations/use-resume-options.ts	subscribeResumeReadChanges
+src/modules/resume/application/read-events.ts	static	browser	src/flows/optimization/components/jd-variant/hooks/use-lineage.ts	subscribeResumeReadChanges
+src/modules/resume/application/read-events.ts	static	browser	src/flows/resume/options/pages.ts	subscribeResumeReadChanges
+src/modules/resume/application/read-events.ts	static	browser	src/flows/workspace/project-changes.ts	onResumeReadFailure
+src/modules/resume/application/read-events.ts	static	browser	src/flows/workspace/start/browser.ts	subscribeResumeReadChanges
+src/modules/resume/application/read-events.ts	static	browser	src/pages/assistant/hooks/canvas/canvas-resources.ts	subscribeResumeReadChanges
+src/modules/resume/application/read-events.ts	static	browser	src/pages/history/store/options.ts	subscribeResumeReadChanges
+src/modules/resume/application/read-events.ts	static	browser	src/pages/index/store.ts	subscribeResumeReadChanges
+src/modules/resume/application/read-events.ts	static	browser	src/pages/optimize/store.ts	subscribeResumeReadChanges
+src/modules/resume/application/read-events.ts	static	browser	src/pages/tracker/lib/resume-resources.ts	subscribeResumeReadChanges
+src/modules/resume/application/read-events.ts	static	browser	src/store/user.ts	subscribeResumeReadChanges
+src/modules/resume/application/restore-version.ts	static	browser	src/composition/resume/history/commands.ts	restoreVersion,type RestoreProgress
+src/modules/resume/application/save-queue.ts	static	browser	src/store/resume/slices/sync.ts	createResumeSaveQueue
+src/modules/resume/application/template-defaults.ts	static	browser	src/flows/resume/template-defaults.ts	configureTemplateDefaults
+src/modules/resume/application/working-document-sync.ts	static	browser	src/flows/review/sync/subscriptions.ts	subscribeToWorkingDocument,type WorkingDocumentSyncListener,waitForWorkingDocumentSync
+src/modules/resume/application/working-document-sync.ts	static	browser	src/pages/resume/editor/hooks/use-comment-review-mode/prepare-write.ts	notifyWorkingDocumentPersisted
+src/modules/resume/application/working-document-sync.ts	static	browser	src/store/resume/slices/sync.ts	notifyWorkingDocumentPersisted
+src/modules/resume/contracts/catalog-options.ts	static	browser	src/flows/resume/options/use-option-page.ts	SHARE_OPTION_PAGE_SIZE
+src/modules/resume/contracts/catalog-options.ts	type	browser	src/flows/resume/options/pages.ts	type ResumeHistoryShareOption,type ShareResumeOption
+src/modules/resume/contracts/catalog-options.ts	type	browser	src/flows/share/components/version-dialog/index.tsx	type ResumeHistoryShareOption
+src/modules/resume/contracts/catalog-options.ts	type	browser	src/flows/share/components/version-dialog/source-option.ts	type ResumeHistoryShareOption
+src/modules/resume/contracts/catalog-options.ts	type	browser	src/flows/share/components/version-selector/index.tsx	type ResumeHistoryShareOption
+src/modules/resume/contracts/catalog-options.ts	type	browser	src/pages/share/components/create-dialog/index.tsx	type ShareResumeOption
+src/modules/resume/contracts/catalog-options.ts	type	browser	src/pages/share/components/resume-option-command/index.tsx	type ShareResumeOption
+src/modules/resume/contracts/catalog-options.ts	type	browser	src/store/share/types.ts	type ShareResumeOption
+src/modules/resume/contracts/catalog.ts	static	browser	src/pages/resume/components/library-page/index.tsx	RESUME_LIBRARY_PAGE_SIZE
+src/modules/resume/contracts/catalog.ts	static	browser	src/pages/resume/components/library-pagination/index.tsx	RESUME_LIBRARY_PAGE_SIZE
+src/modules/resume/contracts/catalog.ts	static	browser	src/store/resume-library/actions/delete-resumes.ts	RESUME_LIBRARY_PAGE_SIZE
+src/modules/resume/contracts/catalog.ts	static	browser	src/store/resume-library/library/auxiliary.ts	RESUME_LIBRARY_PAGE_SIZE
+src/modules/resume/contracts/catalog.ts	static	browser	src/store/resume-library/library/cache-model.ts	RESUME_LIBRARY_PAGE_SIZE,type ResumeLibraryCloudCounts
+src/modules/resume/contracts/catalog.ts	static	browser	src/store/resume-library/library/parents.ts	RESUME_LIBRARY_PAGE_SIZE
+src/modules/resume/contracts/catalog.ts	static	browser	src/store/resume-library/library/read-page.ts	RESUME_LIBRARY_PAGE_SIZE
+src/modules/resume/contracts/catalog.ts	static	browser	src/store/resume-library/listing/library-page.ts	RESUME_LIBRARY_PAGE_SIZE
+src/modules/resume/contracts/catalog.ts	static	browser	src/store/resume-library/listing/queries.ts	RESUME_LIBRARY_PAGE_SIZE
+src/modules/resume/contracts/catalog.ts	type	browser	src/modules/library/application/access.ts	type ResumeListItem
+src/modules/resume/contracts/catalog.ts	type	browser	src/modules/library/domain/search.ts	type ResumeListItem
+src/modules/resume/contracts/catalog.ts	type	browser	src/pages/index/types.ts	type ResumeListItem
+src/modules/resume/contracts/catalog.ts	type	browser	src/pages/resume/components/edit-resume-dialog/index.tsx	type ResumeListItem
+src/modules/resume/contracts/catalog.ts	type	browser	src/store/resume-library/items/item.ts	export type ResumeListItem
+src/modules/resume/contracts/catalog.ts	type	browser	src/store/resume-library/library/load-cache.ts	type ResumeLibraryCloudCounts
+src/modules/resume/contracts/collaboration.ts	type	browser	src/composition/collaboration/document.ts	type CollaborationCallbacks
+src/modules/resume/contracts/collaboration.ts	type	browser	src/modules/collaboration/adapters/automerge/session-manager.ts	type CollaborationCallbacks
+src/modules/resume/contracts/collaboration.ts	type	browser	src/modules/collaboration/adapters/automerge/supabase-network-adapter/adapter.ts	type CollaborationCallbacks,type CollaborationPeer
+src/modules/resume/contracts/collaboration.ts	type	browser	src/modules/collaboration/adapters/session/callbacks.ts	type CollaborationCallbacks
+src/modules/resume/contracts/collaboration.ts	type	browser	src/modules/collaboration/contracts/document.ts	type CollaborationCallbacks,type CollaborationPeer
+src/modules/resume/contracts/collaboration.ts	type	browser	src/modules/collaboration/contracts/session.ts	type CollaborationCallbacks,type CollaborationPeer
+src/modules/resume/contracts/fields.ts	static	browser	src/flows/assistant/tools/commands/crud/create-resume.ts	FORM_DATA_KEYS
+src/modules/resume/contracts/fields.ts	static	browser	src/flows/assistant/tools/commands/crud/resume-context.ts	FORM_DATA_KEYS
+src/modules/resume/contracts/fields.ts	static	browser	src/flows/assistant/tools/commands/resume.ts	FORM_DATA_KEYS
+src/modules/resume/contracts/fields.ts	static	browser	src/flows/resume/creation/hooks/use-creation-flow/creation-services.ts	DEFAULT_ORDER
+src/modules/resume/contracts/fields.ts	static	browser	src/flows/resume/creation/hooks/use-creation-flow/import-result.ts	DEFAULT_ORDER
+src/modules/resume/contracts/fields.ts	static	browser	src/flows/resume/creation/hooks/use-creation-flow/profile.ts	DEFAULT_ORDER
+src/modules/resume/contracts/fields.ts	static	browser	src/flows/resume/creation/profile-example.ts	DEFAULT_ORDER,type ORDERType
+src/modules/resume/contracts/fields.ts	static	browser	src/flows/resume/creation/template/prepare.ts	DEFAULT_ORDER
+src/modules/resume/contracts/fields.ts	static	browser	src/flows/resume/creation/utils.ts	DEFAULT_ORDER,type ORDERType
+src/modules/resume/contracts/fields.ts	static	browser	src/modules/template/domain/declarative/constraints/validate.ts	DEFAULT_ORDER
+src/modules/resume/contracts/fields.ts	static	browser	src/pages/template/store/submit-creation.ts	DEFAULT_ORDER
+src/modules/resume/contracts/fields.ts	static	browser	src/pages/tracker/utils/resume-preview.ts	DEFAULT_ORDER
+src/modules/resume/contracts/fields.ts	static	browser	src/store/resume/form.ts	DEFAULT_ORDER,type FormDataMap,type ORDERType,type VisibilityItemsType
+src/modules/resume/contracts/fields.ts	type	browser	src/flows/assistant/tools/document-actions.ts	type FORM_DATA_KEYS
+src/modules/resume/contracts/fields.ts	type	browser	src/flows/collaboration/hooks/collab/use-resume-form-sync.ts	type FormDataMap
+src/modules/resume/contracts/fields.ts	type	browser	src/flows/resume/creation/components/review/view/index.tsx	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/flows/resume/creation/types.ts	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/modules/collaboration/adapters/richtext/document/rich-fields.ts	type FormDataMap
+src/modules/resume/contracts/fields.ts	type	browser	src/modules/collaboration/contracts/rich-text.ts	type FormDataMap
+src/modules/resume/contracts/fields.ts	type	browser	src/modules/collaboration/contracts/ui.ts	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/modules/creation/contracts/creation.ts	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/modules/library/application/access.ts	type FORM_DATA_KEYS
+src/modules/resume/contracts/fields.ts	type	browser	src/modules/optimization/adapters/checks/targets.ts	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/modules/optimization/application/evidence.ts	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/modules/optimization/domain/checks/rules/source-evidence.ts	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/modules/optimization/domain/checks/targets.ts	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/modules/optimization/domain/checks/types.ts	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/modules/optimization/domain/preparation/const.ts	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/modules/optimization/domain/preparation/types.ts	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/modules/template/contracts/resume-data.ts	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/modules/template/ui/preview/preview-font.ts	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/pages/assistant/components/assistant-canvas/change-log/use-change-actions.ts	type FormDataMap
+src/modules/resume/contracts/fields.ts	type	browser	src/pages/resume/editor/components/check-fields/index.tsx	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/pages/resume/editor/components/collaboration/collaboration-runtime/index.tsx	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/pages/resume/editor/components/collaboration/collaboration-ui-sync/index.tsx	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/pages/resume/editor/components/edit-panel/index.tsx	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/pages/resume/editor/components/editor-workspace/use-editor-workspace.ts	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/pages/resume/editor/components/forms/hooks/use-resume-field-form.ts	type FormDataMap
+src/modules/resume/contracts/fields.ts	type	browser	src/pages/resume/editor/components/forms/shared/resume-field-form-section.tsx	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/pages/resume/editor/components/forms/shared/resume-form-sync/index.tsx	type FormDataMap
+src/modules/resume/contracts/fields.ts	type	browser	src/pages/resume/editor/components/preparation/components/dialog-content/index.tsx	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/pages/resume/editor/components/preparation/index.tsx	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/pages/resume/editor/components/sidebar/index.tsx	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/pages/resume/editor/components/sidebar/mobile-sort-drawer.tsx	type ORDERType,type VisibilityItemsType
+src/modules/resume/contracts/fields.ts	type	browser	src/pages/resume/editor/components/sidebar/section-order-list.tsx	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/pages/resume/editor/const.ts	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/pages/resume/editor/hooks/collaboration/use-realtime-collaboration-ui.ts	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/pages/resume/editor/hooks/collaboration/use-remote-collaboration-action.ts	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/pages/resume/editor/hooks/collaboration/use-section-toggle-broadcast.ts	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/pages/resume/editor/hooks/collaboration/use-tab-drawer-broadcast.ts	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/pages/resume/editor/hooks/paper/use-scroll-to-section.ts	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/pages/resume/editor/preparation-store.ts	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/pages/tracker/components/drawer/types.ts	type ORDERType
+src/modules/resume/contracts/fields.ts	type	browser	src/store/collaboration/session/types.ts	type FormDataMap
+src/modules/resume/contracts/fields.ts	type	browser	src/store/resume/apply-field.ts	type FormDataMap
+src/modules/resume/contracts/history-list.ts	static	browser	src/pages/history/components/timeline/pagination.tsx	HISTORY_PAGE_SIZE
+src/modules/resume/contracts/history-list.ts	static	browser	src/pages/history/store/history-data/timeline-changes.ts	HISTORY_PAGE_SIZE
+src/modules/resume/contracts/history-list.ts	static	browser	src/pages/history/store/history-data/timeline.ts	HISTORY_PAGE_SIZE
+src/modules/resume/contracts/history-list.ts	type	browser	src/pages/history/components/compare-dialog/use-comparison.ts	type ComparisonVersion
+src/modules/resume/contracts/history-list.ts	type	browser	src/pages/history/filter.ts	type HistoryTimelineFilter
+src/modules/resume/contracts/history.ts	type	browser	src/composition/resume/history/commands.ts	type RestoreResumeHistoryVersionInput
+src/modules/resume/contracts/history.ts	type	browser	src/flows/share/publication/source.ts	type ResumeHistoryShareReleaseRow
+src/modules/resume/contracts/history.ts	type	browser	src/pages/history/compare.ts	type ResumeSnapshot
+src/modules/resume/contracts/history.ts	type	browser	src/pages/history/components/detail-panel/edit-version/index.tsx	type ResumeHistoryVersionListItem
+src/modules/resume/contracts/history.ts	type	browser	src/pages/history/components/detail-panel/history-overview.tsx	type ResumeHistoryVersionListItem
+src/modules/resume/contracts/history.ts	type	browser	src/pages/history/components/dialogs/restore-version-dialog.tsx	type RestoreStrategy,type ResumeHistoryVersionListItem
+src/modules/resume/contracts/history.ts	type	browser	src/pages/history/components/shared/history-resume-preview/index.tsx	type ResumeSnapshot
+src/modules/resume/contracts/history.ts	type	browser	src/pages/history/components/shared/history-resume-preview/paper.ts	type ResumeSnapshot
+src/modules/resume/contracts/history.ts	type	browser	src/pages/history/components/timeline/version-card.tsx	type ResumeHistoryVersionListItem
+src/modules/resume/contracts/history.ts	type	browser	src/pages/history/components/timeline/version-filter-bar.tsx	type ResumeVersionSourceType
+src/modules/resume/contracts/history.ts	type	browser	src/pages/history/const.ts	type ResumeVersionSourceType
+src/modules/resume/contracts/history.ts	type	browser	src/pages/history/filter.ts	type ResumeHistoryVersionListItem
+src/modules/resume/contracts/history.ts	type	browser	src/pages/history/store/history-data/timeline-changes.ts	type LatestHistoryVersion,type ResumeHistoryVersionListItem
+src/modules/resume/contracts/history.ts	type	browser	src/pages/history/store/history-data/timeline.ts	type ResumeHistoryVersionListItem
+src/modules/resume/contracts/history.ts	type	browser	src/pages/history/store/history-data/types.ts	type LatestHistoryVersion,type ResumeHistoryVersionListItem,type ResumeHistoryVersionRecord,type ResumeSnapshot
+src/modules/resume/contracts/history.ts	type	browser	src/pages/history/store/history-data/version-actions.ts	type ResumeHistoryVersionRecord
+src/modules/resume/contracts/history.ts	type	browser	src/pages/history/types.ts	export type RestoreStrategy
+src/modules/resume/contracts/history.ts	type	browser	src/pages/history/types.ts	type ResumeHistoryVersionListItem,type ResumeSnapshot
+src/modules/resume/contracts/history.ts	type	browser	src/pages/history/utils/metadata.ts	type ResumeHistoryVersionListItem
+src/modules/resume/contracts/history.ts	type	browser	src/pages/history/utils/versions.ts	type LatestHistoryVersion,type ResumeHistoryOptionRecord,type ResumeHistoryResumeRecord,type ResumeHistoryVersionListItem,type ResumeHistoryVersionListRow,type ResumeHistoryVersionRecord,type ResumeHistoryVersionRow
+src/modules/resume/contracts/history.ts	type	browser	src/store/resume/form.ts	type ResumeSnapshot
+src/modules/resume/contracts/identity.ts	static	browser	src/composition/optimization/generate-variant.ts	isOfflineResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/composition/optimization/variant-actions.ts	isOfflineResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/composition/resume/document/open.ts	isOfflineResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/flows/assistant/conversation.ts	isOfflineResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/flows/assistant/tools/commands/crud/version-actions.ts	isOfflineResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/flows/assistant/tools/commands/queries/cloud-resume.ts	isOfflineResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/flows/optimization/components/jd-variant/components/tasks-dialog/use-derived-tasks.ts	isOfflineResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/flows/optimization/components/jd-variant/hooks/use-lineage.ts	isOfflineResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/flows/resume/access.ts	isOfflineResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/flows/resume/creation/template/prepare.ts	isCloudResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/flows/template/preview/preview-source.ts	ResumeNotFoundError,isCloudResumeId,isOfflineResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/modules/library/application/access.ts	ResumeNotFoundError
+src/modules/resume/contracts/identity.ts	static	browser	src/pages/assistant/components/assistant-canvas/version-timeline/index.tsx	isOfflineResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/pages/assistant/hooks/canvas/canvas-resume.ts	ResumeNotFoundError,isCloudResumeId,isOfflineResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/pages/assistant/hooks/canvas/use-canvas-preview.ts	isResumeNotFoundError
+src/modules/resume/contracts/identity.ts	static	browser	src/pages/history/hooks/use-active-resume-id.ts	isCloudResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/pages/history/store/history-data/create-slice.ts	isOfflineResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/pages/history/store/history-data/readers.ts	isResumeNotFoundError
+src/modules/resume/contracts/identity.ts	static	browser	src/pages/index/recent-cards.ts	isCloudResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/pages/optimize/utils/resume-data.ts	ResumeNotFoundError,isCloudResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/pages/resume/components/edit-resume-dialog/index.tsx	isOfflineResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/pages/resume/editor/components/collaboration/collaboration-controls/index.tsx	isOfflineResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/pages/resume/editor/components/toolbar/history-version-dropdown.tsx	isOfflineResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/pages/resume/editor/hooks/document/use-resume-loader/lifecycle.ts	isOfflineResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/pages/resume/editor/hooks/document/use-resume-loader/loader.ts	isResumeNotFoundError
+src/modules/resume/contracts/identity.ts	static	browser	src/pages/resume/hooks/use-derive-jd.ts	isOfflineResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/pages/template/hooks/use-template-creation.ts	isOfflineResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/routes/resume/editor/load.ts	isCloudResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/routes/resume/history.ts	isCloudResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/store/resume-library/actions/delete-resumes.ts	isOfflineResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/store/resume/helpers/sync-service.ts	isOfflineResumeId,isResumeNotFoundError
+src/modules/resume/contracts/identity.ts	static	browser	src/store/resume/slices/document/create-slice.ts	isOfflineResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/store/resume/slices/sync.ts	isOfflineResumeId
+src/modules/resume/contracts/lineage.ts	type	browser	src/modules/optimization/application/variant/lineage.ts	type ReadResumeTree
+src/modules/resume/contracts/offline-record.ts	type	browser	src/store/resume-library/actions/delete-resumes.ts	type OfflineResumeRecord
+src/modules/resume/contracts/prepared-creation.ts	type	browser	src/modules/creation/contracts/creation.ts	type CreationIdentity,type PreparedResumeCreation
+src/modules/resume/contracts/report-projections.ts	type	browser	src/modules/optimization/adapters/ats-picker.ts	type ResumeReportScore
+src/modules/resume/contracts/report-projections.ts	type	browser	src/modules/optimization/adapters/ats.ts	type ReadResumeReportSelection,type ResumeReportLabel
+src/modules/resume/contracts/report-projections.ts	type	browser	src/pages/optimize/store/analyze-resume.ts	type ResumeReportLabel
+src/modules/resume/contracts/report-projections.ts	type	browser	src/pages/optimize/store/picker-queries.ts	export type ResumeReportOption,export type ResumeReportScore
+src/modules/resume/contracts/report-projections.ts	type	browser	src/pages/optimize/store/reports.ts	type ResumeReportLabel
+src/modules/resume/contracts/report-projections.ts	type	browser	src/pages/optimize/store/resume-options.ts	type ResumeReportLabel
+src/modules/resume/contracts/schema/config/appearance.ts	static	browser	src/flows/editor/hooks/use-resume-styles.ts	normalizeResumeAppearance,type ResumeAppearanceConfig
+src/modules/resume/contracts/schema/config/appearance.ts	static	browser	src/flows/template/preview/components/resume-focus-preview/preview-generator/index.tsx	normalizeResumeAppearance
+src/modules/resume/contracts/schema/config/appearance.ts	static	browser	src/modules/template/ui/pagination/canonical-paged-document.tsx	normalizeResumeAppearance,type ResumeAppearanceConfig
+src/modules/resume/contracts/schema/config/appearance.ts	static	browser	src/modules/template/ui/runtime/ResumeTemplateRuntime.tsx	normalizeResumeAppearance,type ResumeAppearanceConfig
+src/modules/resume/contracts/schema/config/appearance.ts	static	browser	src/modules/template/ui/runtime/TemplateRuntimeProviders.tsx	normalizeResumeAppearance,type ResumeAppearanceConfig
+src/modules/resume/contracts/schema/config/appearance.ts	static	browser	src/pages/resume/editor/hooks/document/use-resume-loader/appearance.ts	DEFAULT_RESUME_APPEARANCE
+src/modules/resume/contracts/schema/config/appearance.ts	static	browser	src/store/resume/config.ts	DEFAULT_RESUME_APPEARANCE,mergeResumeAppearance,normalizeResumeAppearance,type ResumeAppearanceConfig,type ResumeAppearancePatch
+src/modules/resume/contracts/schema/config/appearance.ts	type	browser	src/flows/template/components/resume/scaled-readonly-preview.tsx	type ResumeAppearanceConfig
+src/modules/resume/contracts/schema/config/appearance.ts	type	browser	src/modules/template/application/runtime/resolve-appearance.ts	type ResumeAppearanceConfig
+src/modules/resume/contracts/schema/config/appearance.ts	type	browser	src/modules/template/contracts/definition.ts	type ResumeAppearanceConfig
+src/modules/resume/contracts/schema/config/appearance.ts	type	browser	src/modules/template/domain/declarative/page.ts	type ResumeAppearanceConfig
+src/modules/resume/contracts/schema/config/appearance.ts	type	browser	src/modules/template/domain/declarative/styles/styles.ts	type ResumeAppearanceConfig
+src/modules/resume/contracts/schema/config/appearance.ts	type	browser	src/modules/template/ui/pagination/scaled-resume-document.tsx	type ResumeAppearanceConfig
+src/modules/resume/contracts/schema/config/appearance.ts	type	browser	src/modules/template/ui/runtime/template-page-background.tsx	type ResumeAppearanceConfig
+src/modules/resume/contracts/schema/config/appearance.ts	type	browser	src/pages/resume/editor/components/toolbar/spacing-settings/fields.ts	type ResumeAppearanceConfig
+src/modules/resume/contracts/schema/config/appearance.ts	type	browser	src/pages/resume/editor/hooks/collaboration/use-config-broadcast.ts	type ResumeAppearanceConfig
+src/modules/resume/contracts/schema/config/appearance.ts	type	browser	src/store/resume/form.ts	type ResumeAppearancePatch
+src/modules/resume/contracts/schema/config/appearance.ts	type	browser	src/store/resume/helpers/sync-service.ts	type ResumeAppearancePatch
+src/modules/resume/contracts/schema/config/font.ts	static	browser	src/flows/template/components/resume/scaled-readonly-preview.tsx	DEFAULT_RESUME_FONT_FAMILY_NAME
+src/modules/resume/contracts/schema/config/font.ts	static	browser	src/modules/template/adapters/source/resources/resource-schema.ts	fontConfigSchema
+src/modules/resume/contracts/schema/config/font.ts	static	browser	src/modules/template/application/runtime/resolve-appearance.ts	getFontFamilyCSS,getFontFamilyName,getResumeFontWeights
+src/modules/resume/contracts/schema/config/font.ts	static	browser	src/modules/template/domain/declarative/schema/definition.ts	fontConfigSchema
+src/modules/resume/contracts/schema/config/font.ts	static	browser	src/modules/template/domain/declarative/styles/styles.ts	getFontFamilyCSS,getResumeFontWeights
+src/modules/resume/contracts/schema/config/font.ts	static	browser	src/pages/resume/editor/components/editor-workspace/use-workspace-document.ts	DEFAULT_RESUME_FONT_FAMILY_NAME
+src/modules/resume/contracts/schema/config/font.ts	static	browser	src/pages/resume/editor/components/layout-panel/index.tsx	fontFamilyEnum,fontFamilyOptions,getFontFamilyCSS
+src/modules/resume/contracts/schema/config/font.ts	static	browser	src/pages/resume/editor/components/toolbar/font-settings.tsx	fontFamilyEnum,fontFamilyOptions
+src/modules/resume/contracts/schema/config/font.ts	static	browser	src/pages/share/view/components/reading-document/index.tsx	DEFAULT_RESUME_FONT_FAMILY_NAME
+src/modules/resume/contracts/schema/config/font.ts	static	browser	src/store/resume/export.ts	DEFAULT_RESUME_FONT_FAMILY_NAME,getFontFamilyCSS
+src/modules/resume/contracts/schema/config/font.ts	type	browser	src/modules/collaboration/contracts/ui.ts	type FontConfigType
+src/modules/resume/contracts/schema/config/spacing.ts	static	browser	src/modules/template/adapters/source/resources/resource-schema.ts	spacingConfigSchema
+src/modules/resume/contracts/schema/config/spacing.ts	static	browser	src/modules/template/domain/declarative/schema/definition.ts	spacingConfigSchema
+src/modules/resume/contracts/schema/config/spacing.ts	type	browser	src/modules/collaboration/contracts/ui.ts	type SpacingConfigType
+src/modules/resume/contracts/schema/config/theme.ts	static	browser	src/modules/template/adapters/source/resources/resource-schema.ts	themeConfigSchema
+src/modules/resume/contracts/schema/config/theme.ts	static	browser	src/modules/template/application/runtime/resolve-appearance.ts	themeColorMap
+src/modules/resume/contracts/schema/config/theme.ts	static	browser	src/modules/template/domain/declarative/schema/definition.ts	themeConfigSchema
+src/modules/resume/contracts/schema/config/theme.ts	static	browser	src/modules/template/domain/declarative/styles/styles.ts	themeColorMap
+src/modules/resume/contracts/schema/config/theme.ts	static	browser	src/pages/resume/editor/components/layout-panel/template-row.tsx	themeColorMap,themeOptions
+src/modules/resume/contracts/schema/config/theme.ts	static	browser	src/pages/resume/editor/components/toolbar/template-settings/index.tsx	themeOptions
+src/modules/resume/contracts/schema/config/theme.ts	static	browser	src/store/resume/export.ts	themeColorMap
+src/modules/resume/contracts/schema/config/theme.ts	type	browser	src/modules/collaboration/contracts/ui.ts	type ThemeConfigType
+src/modules/resume/contracts/schema/entry-id.ts	static	browser	src/composition/resume/document/open.ts	applyResumeEntryIdPatches
+src/modules/resume/contracts/schema/entry-id.ts	static	browser	src/flows/resume/creation/template/prepare.ts	cloneResumeWithFreshEntryIds
+src/modules/resume/contracts/schema/entry-id.ts	static	browser	src/pages/optimize/components/advanced-tools/formatter/utils.ts	ensureResumeEntryIds
+src/modules/resume/contracts/schema/entry-id.ts	static	browser	src/store/resume/slices/document/create-slice.ts	hasCompleteResumeEntryIds
+src/modules/resume/contracts/schema/entry-id.ts	static	browser	src/store/resume/slices/sync.ts	hasCompleteResumeEntryIds
+src/modules/resume/contracts/schema/form/experience/campusExperience.ts	static	browser	src/pages/resume/editor/components/forms/campus-experience/index.tsx	DEFAULT_CAMPUS_EXPERIENCE,campusExperienceFormSchema
+src/modules/resume/contracts/schema/form/experience/eduBackground.ts	static	browser	src/pages/resume/editor/components/forms/edu-background/index.tsx	DEFAULT_EDU_BACKGROUND,eduBackgroundFormSchema,type Degree
+src/modules/resume/contracts/schema/form/experience/internshipExperience.ts	static	browser	src/pages/resume/editor/components/forms/internship-experience/index.tsx	DEFAULT_INTERNSHIP_EXPERIENCE,internshipExperienceFormSchema
+src/modules/resume/contracts/schema/form/experience/projectExperience.ts	static	browser	src/pages/resume/editor/components/forms/project-experience/index.tsx	DEFAULT_PROJECT_EXPERIENCE,projectExperienceFormSchema
+src/modules/resume/contracts/schema/form/experience/workExperience.ts	static	browser	src/pages/resume/editor/components/forms/work-experience/index.tsx	DEFAULT_WORK_EXPERIENCE,workExperienceFormSchema
+src/modules/resume/contracts/schema/form/identity/basic.ts	static	browser	src/modules/import/domain/parse/parse-text.ts	DEFAULT_BASICS
+src/modules/resume/contracts/schema/form/identity/basic.ts	type	browser	src/pages/resume/editor/components/forms/basic-resume/basic-fields/contact-fields/index.tsx	type BasicFormInput
+src/modules/resume/contracts/schema/form/identity/basic.ts	type	browser	src/pages/resume/editor/components/forms/basic-resume/basic-fields/custom-fields/index.tsx	type BasicFormInput
+src/modules/resume/contracts/schema/form/identity/basic.ts	type	browser	src/pages/resume/editor/components/forms/basic-resume/basic-fields/demographic-fields/index.tsx	type BasicFormInput
+src/modules/resume/contracts/schema/form/identity/basic.ts	type	browser	src/pages/resume/editor/components/forms/basic-resume/basic-fields/personal-fields/index.tsx	type BasicFormInput
+src/modules/resume/contracts/schema/form/identity/basic.ts	type	browser	src/pages/resume/editor/components/forms/basic-resume/components/resume-photo/index.tsx	type BasicFormInput
+src/modules/resume/contracts/schema/form/identity/basic.ts	type	browser	src/pages/resume/editor/components/forms/basic-resume/const.ts	type Gender,type MaritalStatus,type PoliticalStatus,type WorkYears
+src/modules/resume/contracts/schema/form/identity/jobIntent.ts	static	browser	src/modules/import/domain/parse/parse-text.ts	DEFAULT_JOB_INTENT
+src/modules/resume/contracts/schema/form/identity/jobIntent.ts	static	browser	src/pages/resume/editor/components/forms/job-intent/index.tsx	jobIntentFormSchema,type DateEntry
+src/modules/resume/contracts/schema/form/identity/photo.ts	static	browser	src/modules/template/application/content/adapt-profile.ts	resumePhotoSchema
+src/modules/resume/contracts/schema/form/identity/photo.ts	static	browser	src/pages/resume/editor/components/forms/basic-resume/components/resume-photo/utils.ts	RESUME_PHOTO_MAX_BYTES,RESUME_PHOTO_MAX_EDGE,resumePhotoSchema
+src/modules/resume/contracts/schema/form/identity/photo.ts	type	browser	src/modules/template/contracts/content.ts	type ResumePhoto
+src/modules/resume/contracts/schema/form/identity/photo.ts	type	browser	src/pages/resume/editor/components/forms/basic-resume/components/resume-photo/utils.ts	type ResumePhoto
+src/modules/resume/contracts/schema/form/index.ts	static	browser	src/flows/assistant/tools/commands/resume.ts	resumeSchema
+src/modules/resume/contracts/schema/form/index.ts	static	browser	src/flows/resume/creation/template/prepare.ts	resumeSchema
+src/modules/resume/contracts/schema/form/index.ts	static	browser	src/modules/assistant/application/schema-doc/build-schema-doc.ts	resumeSchema
+src/modules/resume/contracts/schema/form/index.ts	static	browser	src/modules/template/adapters/source/resources/resource-schema.ts	resumeSchema
+src/modules/resume/contracts/schema/form/index.ts	static	browser	src/pages/resume/editor/components/forms/application-info/index.tsx	resumeSchema
+src/modules/resume/contracts/schema/form/index.ts	static	browser	src/pages/resume/editor/components/forms/basic-resume/index.tsx	resumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/flows/optimization/components/jd-variant/const.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/flows/optimization/components/jd-variant/types.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/flows/resume/creation/components/import-preview/result.tsx	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/flows/resume/creation/profile-example.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/flows/resume/creation/utils.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/modules/creation/contracts/creation.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/modules/import/domain/mapping/source-fields.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/modules/import/domain/parse/experience.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/modules/import/domain/parse/parse-text.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/modules/import/domain/sections.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/modules/import/domain/types.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/modules/optimization/application/evidence.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/modules/optimization/application/structured.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/modules/optimization/domain/ats/assessment-input/build-input.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/modules/optimization/domain/ats/assessment-input/collection-sections.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/modules/optimization/domain/ats/assessment-input/personal-sections.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/modules/optimization/domain/ats/evidence.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/modules/optimization/domain/preparation/types.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/modules/optimization/domain/variant/limits.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/modules/optimization/ui/tools/types.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/modules/template/application/content/adapt-sections.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/modules/template/contracts/content.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/modules/template/contracts/resume-data.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/modules/template/contracts/source.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/pages/optimize/components/advanced-tools/analysis-rules/const.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/pages/optimize/components/advanced-tools/analysis-rules/resume.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/pages/optimize/components/advanced-tools/ats-preview/utils.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/pages/optimize/components/advanced-tools/benchmark/experience.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/pages/optimize/components/advanced-tools/benchmark/index.tsx	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/pages/optimize/components/advanced-tools/benchmark/utils.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/pages/optimize/components/advanced-tools/formatter/utils.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/pages/optimize/components/advanced-tools/job-description/analysis/analyze.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/pages/optimize/components/advanced-tools/job-description/comparison/compare.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/pages/optimize/components/advanced-tools/job-description/comparison/keywords.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/pages/optimize/components/advanced-tools/job-description/types.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/pages/optimize/components/advanced-tools/job-description/utils.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/pages/optimize/components/analysis/source-document/index.tsx	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/pages/optimize/components/analysis/source-document/utils.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/pages/optimize/utils/resume-data.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/pages/tracker/components/drawer/types.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/index.ts	type	browser	src/store/jd-variant/types.ts	type ResumeSchema
+src/modules/resume/contracts/schema/form/qualifications/hobbies.ts	static	browser	src/pages/resume/editor/components/forms/hobbies/index.tsx	PRESET_HOBBIES,hobbiesFormSchema
+src/modules/resume/contracts/schema/form/qualifications/honorsCertificates.ts	static	browser	src/pages/resume/editor/components/forms/honors-certificates/index.tsx	PRESET_CERTIFICATES,honorsCertificatesFormSchema
+src/modules/resume/contracts/schema/form/qualifications/honorsCertificates.ts	type	browser	src/pages/optimize/components/analysis/custom-editor/card.tsx	type CertificateItem
+src/modules/resume/contracts/schema/form/qualifications/honorsCertificates.ts	type	browser	src/pages/optimize/components/editors/certificate-list-editor/index.tsx	type CertificateItem
+src/modules/resume/contracts/schema/form/qualifications/selfEvaluation.ts	static	browser	src/pages/resume/editor/components/forms/self-evaluation/index.tsx	selfEvaluationFormSchema
+src/modules/resume/contracts/schema/form/qualifications/skillSpecialty.ts	static	browser	src/modules/template/domain/declarative/binding/binding-registry.ts	PROFICIENCY_PERCENTAGE_MAP
+src/modules/resume/contracts/schema/form/qualifications/skillSpecialty.ts	static	browser	src/pages/optimize/components/editors/skill-list-editor/index.tsx	PROFICIENCY_PERCENTAGE_MAP
+src/modules/resume/contracts/schema/form/qualifications/skillSpecialty.ts	static	browser	src/pages/resume/editor/components/forms/skill-specialty/index.tsx	PRESET_SKILLS,PROFICIENCY_PERCENTAGE_MAP
+src/modules/resume/contracts/schema/form/qualifications/skillSpecialty.ts	static	browser	src/pages/resume/editor/components/forms/skill-specialty/use-skill-specialty.ts	skillSpecialtyFormSchema
+src/modules/resume/contracts/schema/form/qualifications/skillSpecialty.ts	type	browser	src/modules/template/contracts/content.ts	type SkillItem
+src/modules/resume/contracts/schema/form/qualifications/skillSpecialty.ts	type	browser	src/pages/optimize/components/analysis/custom-editor/card.tsx	type SkillItem
+src/modules/resume/contracts/schema/form/qualifications/skillSpecialty.ts	type	browser	src/pages/optimize/components/analysis/custom-editor/field-renderers/skill-item-value.tsx	type SkillItem
+src/modules/resume/contracts/schema/form/qualifications/skillSpecialty.ts	type	browser	src/pages/optimize/components/analysis/custom-editor/field-renderers/skill-list-value.tsx	type SkillItem
+src/modules/resume/contracts/schema/form/qualifications/skillSpecialty.ts	type	browser	src/pages/optimize/components/editors/skill-list-editor/index.tsx	type SkillItem
+src/modules/resume/contracts/schema/form/qualifications/skillSpecialty.ts	type	browser	src/pages/optimize/const.ts	type SkillItem
+src/modules/resume/contracts/schema/form/qualifications/skillSpecialty.ts	type	browser	src/pages/resume/editor/components/forms/skill-specialty/index.tsx	type DisplayType,type ProficiencyLevel
+src/modules/resume/contracts/schema/legacy-fields.ts	static	browser	src/pages/tracker/utils/resume-preview.ts	migrateOrder,migrateVisibility
+src/modules/resume/contracts/schema/normalize.ts	static	browser	src/flows/assistant/tools/commands/resume.ts	normalizeResumeSection
+src/modules/resume/contracts/schema/normalize.ts	static	browser	src/modules/template/ui/runtime/context/resume-data-context.tsx	normalizeResumeFormData
+src/modules/resume/contracts/schema/normalize.ts	static	browser	src/pages/assistant/components/assistant-canvas/change-log/use-change-actions.ts	normalizeResumeSection
+src/modules/resume/contracts/schema/normalize.ts	static	browser	src/pages/optimize/components/advanced-tools/benchmark/save.ts	normalizeResumeFormData
+src/modules/resume/contracts/schema/normalize.ts	static	browser	src/pages/optimize/components/advanced-tools/formatter/save.ts	normalizeResumeFormData
+src/modules/resume/contracts/schema/normalize.ts	static	browser	src/pages/optimize/utils/resume-data.ts	RESUME_FORM_DEFAULTS,normalizeResumeFormData
+src/modules/resume/contracts/schema/normalize.ts	static	browser	src/pages/tracker/utils/resume-preview.ts	RESUME_FORM_DEFAULTS
+src/modules/resume/contracts/schema/normalize.ts	static	browser	src/store/resume/form.ts	RESUME_FORM_DEFAULTS
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/flows/optimization/components/jd-variant/types.ts	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/flows/share/publication/source.ts	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/flows/template/preview/components/resume-focus-preview/generate-preview.tsx	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/flows/template/preview/components/resume-focus-preview/preview-generator/index.tsx	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/flows/template/preview/prepare-snapshot.ts	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/modules/library/application/access.ts	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/modules/optimization/application/transfer.ts	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/modules/optimization/domain/checks/types.ts	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/modules/optimization/domain/variant/editable-view.ts	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/modules/optimization/domain/variant/parse-response.ts	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/modules/share/adapters/share-view.ts	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/modules/share/adapters/supabase/records.ts	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/modules/share/contracts/share.types.ts	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/modules/template/contracts/source.ts	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/modules/template/ui/preview/preview-font.ts	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/modules/tracker/contracts/submissions.ts	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/pages/resume/editor/components/preview/index.tsx	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/pages/resume/editor/components/template-switch-preview/index.tsx	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/pages/resume/editor/hooks/use-comment-review-mode/document-sync.ts	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/pages/resume/editor/hooks/use-comment-review-mode/review-mode.ts	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/pages/resume/editor/template-switch/utils.ts	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/pages/share/view/types.ts	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/pages/tracker/components/drawer/types.ts	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/store/resume/config.ts	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/store/resume/form.ts	type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/persisted.ts	type	browser	src/store/resume/helpers/sync-service.ts	type PersistableResumeState,type PersistedResumeSnapshot
+src/modules/resume/contracts/schema/resume-type.ts	static	browser	src/modules/workspace/adapters/dashboard-cards.ts	normalizeResumeType
+src/modules/resume/contracts/schema/resume-type.ts	static	browser	src/pages/history/utils/versions.ts	normalizeResumeType
+src/modules/resume/contracts/schema/resume-type.ts	static	browser	src/pages/index/recent-cards.ts	RESUME_TYPES
+src/modules/resume/contracts/schema/resume-type.ts	static	browser	src/pages/tracker/utils/resume-preview.ts	normalizeResumeType
+src/modules/resume/contracts/schema/resume-type.ts	type	browser	src/flows/assistant/tools/commands/crud/resume-context.ts	type ResumeType
+src/modules/resume/contracts/schema/resume-type.ts	type	browser	src/flows/assistant/tools/document-actions.ts	type ResumeType
+src/modules/resume/contracts/schema/resume-type.ts	type	browser	src/modules/library/application/access.ts	type ResumeType
+src/modules/resume/contracts/schema/resume-type.ts	type	browser	src/modules/template/contracts/resume-data.ts	type ResumeType
+src/modules/resume/contracts/schema/resume-type.ts	type	browser	src/modules/tracker/adapters/job-context.ts	type ResumeType
+src/modules/resume/contracts/schema/resume-type.ts	type	browser	src/modules/tracker/contracts/job-reference.ts	type ResumeType
+src/modules/resume/contracts/schema/resume-type.ts	type	browser	src/pages/history/types.ts	type ResumeType
+src/modules/resume/contracts/schema/resume-type.ts	type	browser	src/pages/tracker/components/drawer/types.ts	type ResumeType
+src/modules/resume/contracts/schema/resume-type.ts	type	browser	src/store/resume/current.ts	type ResumeType
+src/modules/resume/contracts/schema/resume-type.ts	type	browser	src/store/resume/form.ts	type ResumeType
+src/modules/resume/contracts/schema/template-binding.ts	static	browser	src/modules/template/domain/binding.ts	resolveResumeTemplateBinding,type ResumeTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	static	browser	src/modules/template/domain/list-binding.ts	export readResumeListTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	static	browser	src/modules/workspace/adapters/dashboard-cards.ts	readResumeListTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	static	browser	src/pages/resume/editor/template-switch/store.ts	resolveResumeTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	static	browser	src/pages/tracker/utils/resume-preview.ts	resolveResumeTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/composition/resume/document/open.ts	type ResumeTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/flows/resume/preload-template.ts	type ResumeTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/flows/template/preview/preview-types.ts	type ResumeTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/modules/creation/contracts/creation.ts	type ResumeTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/modules/template/contracts/resume-data.ts	type ResumeTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/pages/history/components/shared/template-label/index.tsx	type ResumeTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/pages/resume/components/template-badge/index.tsx	type ResumeTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/pages/resume/editor/components/template-switch-gallery/index.tsx	type ResumeTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/pages/resume/editor/components/template-switch-preview/index.tsx	type ResumeTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/pages/resume/editor/template-switch/types.ts	type ResumeTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/pages/resume/editor/template-switch/utils.ts	type ResumeTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/pages/tracker/components/drawer/types.ts	type ResumeTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/store/resume/form.ts	type ResumeTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/store/resume/slices/document/types.ts	type ResumeTemplateBinding
+src/modules/resume/contracts/schema/variant/fields.ts	static	browser	src/modules/optimization/application/evidence.ts	getVariantFieldMapping
+src/modules/resume/contracts/schema/variant/fields.ts	static	browser	src/modules/optimization/application/prompts/jd-variant.ts	VARIANT_FIELD_MAPPINGS
+src/modules/resume/contracts/schema/variant/fields.ts	static	browser	src/modules/optimization/domain/variant/editable-view.ts	VARIANT_FIELD_MAPPINGS
+src/modules/resume/contracts/schema/variant/fields.ts	static	browser	src/modules/optimization/domain/variant/limits.ts	VARIANT_FIELD_MAPPINGS
+src/modules/resume/contracts/schema/variant/fields.ts	static	browser	src/pages/optimize/components/advanced-tools/benchmark/experience.ts	VARIANT_FIELD_MAPPINGS
+src/modules/resume/contracts/schema/variant/index.ts	static	browser	src/modules/optimization/domain/variant/parse-response.ts	variantChangeSchema
+src/modules/resume/contracts/schema/variant/types.ts	type	browser	src/flows/optimization/components/jd-variant/types.ts	type DerivedStatus,type VariantChange,type VariantMetadata
+src/modules/resume/contracts/schema/variant/types.ts	type	browser	src/flows/optimization/preparation/hooks.ts	type VariantMetadata
+src/modules/resume/contracts/schema/variant/types.ts	type	browser	src/modules/library/application/access.ts	type VariantMetadata
+src/modules/resume/contracts/schema/variant/types.ts	type	browser	src/modules/optimization/application/evidence.ts	type VariantMetadata
+src/modules/resume/contracts/schema/variant/types.ts	type	browser	src/modules/optimization/application/transfer.ts	type VariantMetadata
+src/modules/resume/contracts/schema/variant/types.ts	type	browser	src/modules/optimization/application/variant/generate.ts	type VariantChange
+src/modules/resume/contracts/schema/variant/types.ts	type	browser	src/modules/optimization/application/variant/ports.ts	type VariantChange,type VariantMetadata
+src/modules/resume/contracts/schema/variant/types.ts	type	browser	src/modules/optimization/contracts/variant-lineage.ts	type DerivedStatus
+src/modules/resume/contracts/schema/variant/types.ts	type	browser	src/modules/optimization/contracts/variant.ts	type VariantChange,type VariantMetadata
+src/modules/resume/contracts/schema/variant/types.ts	type	browser	src/modules/optimization/domain/variant/parse-response.ts	type VariantChange
+src/modules/resume/contracts/schema/variant/types.ts	type	browser	src/store/jd-variant/types.ts	type VariantChange
+src/modules/resume/contracts/schema/visibility/index.ts	static	browser	src/flows/resume/creation/hooks/use-creation-flow/profile.ts	DEFAULT_VISIBILITY
+src/modules/resume/contracts/schema/visibility/index.ts	static	browser	src/flows/resume/creation/template/prepare.ts	DEFAULT_VISIBILITY
+src/modules/resume/contracts/schema/visibility/index.ts	static	browser	src/flows/resume/creation/utils.ts	DEFAULT_VISIBILITY
+src/modules/resume/contracts/schema/visibility/index.ts	static	browser	src/modules/template/adapters/source/resources/resource-schema.ts	visibilityFormsSchema
+src/modules/resume/contracts/schema/visibility/index.ts	static	browser	src/pages/tracker/utils/resume-preview.ts	DEFAULT_VISIBILITY
+src/modules/resume/contracts/schema/visibility/index.ts	static	browser	src/store/resume/form.ts	DEFAULT_VISIBILITY
+src/modules/resume/contracts/schema/visibility/index.ts	type	browser	src/flows/resume/creation/profile-example.ts	type VisibilityFormType
+src/modules/resume/contracts/schema/visibility/index.ts	type	browser	src/modules/creation/contracts/creation.ts	type VisibilityFormType
+src/modules/resume/contracts/schema/visibility/index.ts	type	browser	src/modules/optimization/domain/preparation/types.ts	type VisibilityFormType
+src/modules/resume/contracts/schema/visibility/index.ts	type	browser	src/modules/template/contracts/resume-data.ts	type VisibilityFormType
+src/modules/resume/contracts/schema/visibility/index.ts	type	browser	src/pages/tracker/components/drawer/types.ts	type VisibilityFormType
+src/modules/resume/contracts/variant-draft.ts	static	browser	src/modules/optimization/application/variant/generate.ts	DraftConflict,type DraftRemoval
+src/modules/resume/contracts/variant-draft.ts	static	browser	src/store/jd-variant/generate/task-actions.ts	DraftConflict,type DraftRemoval
+src/modules/resume/contracts/variant-draft.ts	type	browser	src/composition/optimization/variant-actions.ts	type DraftRemoval,type DraftRevision
+src/modules/resume/contracts/variant-draft.ts	type	browser	src/modules/optimization/application/variant/ports.ts	type CloudDraftBody,type DraftBody,type VariantDraft
+src/modules/resume/contracts/variant-draft.ts	type	browser	src/modules/optimization/contracts/variant.ts	type DraftRemoval
+src/modules/resume/contracts/variant-draft.ts	type	browser	src/store/jd-variant/generate/task-state.ts	type DraftRemoval
+src/modules/resume/contracts/variant-draft.ts	type	browser	src/store/jd-variant/types.ts	type DraftRemoval,type DraftRevision
+src/modules/resume/contracts/variant-target.ts	static	browser	src/modules/optimization/domain/variant/parse-response.ts	assertVariantTarget
+src/modules/resume/domain/fields.ts	static	browser	src/store/resume/form.ts	readFormData
+src/modules/resume/domain/history/build-snapshot.ts	static	browser	src/flows/assistant/tools/commands/crud/version-actions.ts	buildResumeSnapshot,normalizeTags
+src/modules/resume/domain/history/build-snapshot.ts	static	browser	src/pages/assistant/hooks/canvas/canvas-resume.ts	buildResumeSnapshot
+src/modules/resume/domain/history/build-snapshot.ts	static	browser	src/pages/history/store/history-data/create-slice.ts	buildResumeSnapshot
+src/modules/resume/domain/history/build-snapshot.ts	static	browser	src/pages/history/utils/index.ts	export areSnapshotsEqual
+src/modules/resume/domain/history/build-snapshot.ts	static	browser	src/pages/history/utils/index.ts	export buildResumeSnapshot
+src/modules/resume/domain/history/build-snapshot.ts	static	browser	src/pages/history/utils/index.ts	export getOrderedSections
+src/modules/resume/domain/history/build-snapshot.ts	static	browser	src/pages/history/utils/index.ts	export normalizeTags
+src/modules/resume/domain/history/build-snapshot.ts	static	browser	src/pages/history/utils/index.ts	export sanitizeDeep
+src/modules/resume/domain/history/build-snapshot.ts	static	browser	src/pages/history/utils/metadata.ts	normalizeTags
+src/modules/resume/domain/history/build-snapshot.ts	static	browser	src/pages/history/utils/versions.ts	buildResumeSnapshot
+src/modules/resume/domain/history/build-snapshot.ts	static	browser	src/pages/history/utils/versions.ts	normalizeTags
+src/modules/resume/domain/history/snapshot.ts	static	browser	src/pages/history/utils/index.ts	export sortObjectKeys,export stableSerialize
+src/modules/resume/domain/history/snapshot.ts	static	browser	src/pages/optimize/components/advanced-tools/job-description/comparison/keywords.ts	stableSerialize
+src/modules/resume/domain/sanitize.ts	static	browser	src/store/resume/form.ts	sanitizeDeep
+src/modules/resume/domain/snapshot.ts	static	browser	src/composition/resume/content/snapshot.ts	export mapSourceToPersistedSnapshot
+src/modules/resume/domain/snapshot.ts	static	browser	src/composition/resume/document/open.ts	hasPersistedAppearance,mapSourceToPersistedSnapshot
+src/modules/resume/domain/snapshot.ts	static	browser	src/flows/share/publication/source.ts	mapSourceToPersistedSnapshot
+src/modules/resume/domain/snapshot.ts	static	browser	src/flows/template/preview/prepare-snapshot.ts	mapSourceToPersistedSnapshot
+src/modules/resume/domain/snapshot.ts	static	browser	src/pages/resume/editor/hooks/document/use-editor-snapshot.ts	getFormPayload
+src/modules/resume/domain/snapshot.ts	static	browser	src/pages/resume/editor/hooks/paper/use-paper-editing.ts	getFormPayload
+src/modules/resume/domain/snapshot.ts	static	browser	src/pages/resume/editor/hooks/use-comment-review-mode/prepare-write.ts	mapSourceToPersistedSnapshot
+src/modules/resume/domain/snapshot.ts	static	browser	src/pages/resume/editor/hooks/use-comment-review-mode/review-mode.ts	mapSourceToPersistedSnapshot
+src/modules/resume/domain/snapshot.ts	static	browser	src/store/resume/helpers/sync-service.ts	getFormPayload,hasPersistedAppearance,mapSourceToPersistedSnapshot,mergeSnapshotAppearance
+src/modules/resume/domain/snapshot.ts	static	browser	src/store/resume/slices/document/create-slice.ts	mapSnapshotToState,mapSourceToPersistedSnapshot
+src/modules/resume/domain/snapshot.ts	static	browser	src/store/resume/slices/document/offline.ts	mapSnapshotToState
+src/modules/resume/domain/snapshot.ts	static	browser	src/store/resume/slices/sync.ts	mapSourceToPersistedSnapshot

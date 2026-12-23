@@ -1,27 +1,27 @@
 import {
+  beginCommentRefresh,
   captureCommentCacheWriteFence,
   deriveCommentCacheKey,
-  mergeCachedThreadReadStates,
-  pruneCommentThreadReadCursors,
   readCommentCache,
-  readCommentReadCursor,
-  readCommentThreadReadCursors,
-  rememberCommentVersionHint,
-  writeCommentCache,
-} from '@/modules/review/adapters/api/cache.ts'
-import type { ResumeCommentClient } from '@/modules/review/adapters/api/client.ts'
-import { beginCommentPerformance } from '@/modules/review/adapters/api/performance.ts'
-import type { ResumeCommentRealtimeSubscription } from '@/modules/review/adapters/api/realtime.ts'
+} from '@/composition/review/comment-cache'
+import type { CommentClient } from '@/modules/review/contracts/session'
+import { beginCommentPerformance } from '@/composition/review/performance'
+import type { CommentRealtimeAccess } from '@/modules/review/contracts/protocol'
 import type { ResumeCommentStore } from '@/modules/review/ui/store/types.ts'
-import { hasServerReadPrincipal, isReadOnlyAccess } from './access'
+import { isReadOnlyAccess } from '@/modules/review/domain/access'
 
 export function createCommentBootstrap(
-  client: ResumeCommentClient,
+  client: Pick<
+    CommentClient,
+    | 'bootstrapScope'
+    | 'getAuthenticatedUserId'
+    | 'getAccessContext'
+    | 'markRead'
+    | 'markThreadRead'
+  >,
   store: ResumeCommentStore,
   isStopped: () => boolean,
-  connectRealtime: (
-    scope: Parameters<ResumeCommentRealtimeSubscription['connect']>[0],
-  ) => void,
+  connectRealtime: (scope: CommentRealtimeAccess) => void,
 ) {
   const bootstrap = async () => {
     if (isStopped()) return
@@ -47,58 +47,15 @@ export function createCommentBootstrap(
 
     const access = client.getAccessContext()
 
-    rememberCommentVersionHint(access, response.data.version.versionId)
-
-    const cacheKey = deriveCommentCacheKey(
+    const refresh = beginCommentRefresh(
       access,
-      response.data.version.versionId,
       authenticatedUserId,
+      response.data,
     )
 
-    const persistedReadEventSeq = cacheKey ? readCommentReadCursor(cacheKey) : 0
-
-    const cached =
-      cacheKey && access.kind !== 'share'
-        ? await readCommentCache(cacheKey)
-        : null
+    const cached = refresh.cached ? await refresh.cached : null
 
     if (isStopped()) return
-
-    const liveThreadIds = new Set(
-      response.data.threads.map((thread) => thread.id),
-    )
-
-    const cachedThreadReadStates = cacheKey
-      ? mergeCachedThreadReadStates(
-          cached?.value.threadReadStates ?? [],
-          readCommentThreadReadCursors(cacheKey),
-          liveThreadIds,
-        )
-      : []
-
-    const serverThreadReadStateById = new Map(
-      response.data.threadReadStates.map((state) => [state.threadId, state]),
-    )
-
-    const mergedThreadReadStates = response.data.threadReadStates.map(
-      (state) => {
-        const cachedState = cachedThreadReadStates.find(
-          (item) => item.threadId === state.threadId,
-        )
-
-        return {
-          ...state,
-          latestCommentEventSeq: Math.max(
-            state.latestCommentEventSeq,
-            cachedState?.latestCommentEventSeq ?? 0,
-          ),
-          lastReadEventSeq: Math.max(
-            state.lastReadEventSeq,
-            cachedState?.lastReadEventSeq ?? 0,
-          ),
-        }
-      },
-    )
 
     const currentState = store.getState()
     const sameScope = currentState.scope?.id === response.data.scope.id
@@ -128,7 +85,8 @@ export function createCommentBootstrap(
 
       return
     }
-    if (cacheKey) pruneCommentThreadReadCursors(cacheKey, liveThreadIds)
+
+    const readState = refresh.accept(cached)
 
     marker.measureSync('store_commit', () => {
       store.getState().replaceScope({
@@ -138,11 +96,8 @@ export function createCommentBootstrap(
         accessibleScopes: response.data.accessibleScopes,
         threads: response.data.threads,
         eventSeq: response.eventSeq,
-        lastReadEventSeq: Math.max(
-          response.data.lastReadEventSeq,
-          persistedReadEventSeq,
-        ),
-        threadReadStates: mergedThreadReadStates,
+        lastReadEventSeq: readState.lastReadEventSeq,
+        threadReadStates: readState.threadReadStates,
       })
 
       store
@@ -161,39 +116,7 @@ export function createCommentBootstrap(
       detail: { threadCount: response.data.threads.length },
     })
 
-    if (cacheKey && access.kind !== 'share') {
-      // eslint-disable-next-line no-void
-      void writeCommentCache(
-        cacheKey,
-        {
-          ...response.data,
-          threadReadStates: mergedThreadReadStates,
-        },
-        cacheWriteFence,
-      ).catch(() => undefined)
-    }
-    if (
-      persistedReadEventSeq > response.data.lastReadEventSeq &&
-      hasServerReadPrincipal(access, authenticatedUserId)
-    ) {
-      // 本机已读游标领先时补偿同步到服务端，覆盖上一次网络中断的回执失败。
-      // eslint-disable-next-line no-void
-      void client.markRead(persistedReadEventSeq).catch(() => undefined)
-    }
-    if (hasServerReadPrincipal(access, authenticatedUserId)) {
-      for (const cachedState of cachedThreadReadStates) {
-        const serverState = serverThreadReadStateById.get(cachedState.threadId)
-
-        if (!serverState) continue
-        if (
-          cachedState.lastReadEventSeq > (serverState?.lastReadEventSeq ?? 0)
-        ) {
-          client
-            .markThreadRead(cachedState.threadId, cachedState.lastReadEventSeq)
-            .catch(() => undefined)
-        }
-      }
-    }
+    readState.persist(client, cacheWriteFence)
   }
 
   const hydrateCache = async () => {

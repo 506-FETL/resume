@@ -1,3 +1,4 @@
+import { deleteLibraryResumes } from '@/flows/resume/delete-library-resumes'
 import {
   useCallback,
   useLayoutEffect,
@@ -81,7 +82,7 @@ export function useLibrarySelection(results: RefObject<HTMLDivElement | null>) {
     setBusy(true)
 
     try {
-      const failed = await store.deleteResumes([...selection.keys()])
+      const failed = await deleteLibraryResumes([...selection.keys()])
 
       if (generation !== useResumeListStore.getState().libraryGeneration) return
 

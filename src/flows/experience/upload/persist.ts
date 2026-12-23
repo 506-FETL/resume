@@ -1,6 +1,6 @@
 import { useExperienceSourcesStore } from '@/flows/experience/sources'
-import { saveExperienceSource } from '@/modules/experience/adapters/remote/api'
-import { prepareExperienceFile } from '@/modules/experience/adapters/files/file'
+import { saveExperienceSource } from '@/composition/experience/changes'
+import { prepareExperienceFile } from '@/modules/experience/domain/attachment'
 import { createExperienceUpload } from '@/modules/experience/application/upload'
 
 export const persistExperienceUpload = createExperienceUpload({
@@ -10,7 +10,7 @@ export const persistExperienceUpload = createExperienceUpload({
   prepareFile: prepareExperienceFile,
   async loadTextExtractor() {
     const { extractExperienceText } =
-      await import('@/modules/experience/adapters/files/extract')
+      await import('@/modules/experience/domain/extract-text')
 
     return extractExperienceText
   },

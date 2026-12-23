@@ -1,14 +1,14 @@
 import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { resolveJobSubmission } from '@/modules/tracker/adapters/submissions'
+import { resolveJobSubmission } from '@/composition/tracker/submission-commands'
 import {
   createTrackerAccountGuard,
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
 } from '@/store/tracker/account-scope'
 import useTrackerStore from '../../../store'
-import { getTrackerErrorMessage } from '../../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 export function useSubmissionList(jobId: string, onViewDetails?: () => void) {
   const reduce = useReducedMotion()

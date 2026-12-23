@@ -2,10 +2,10 @@ import {
   createOfflineResumeSearch,
   getOfflineResumeLibraryIndex,
   getOfflineResumeLibraryGroups,
-} from '@/modules/library/adapters/indexeddb/library-index'
+} from '@/composition/resume/catalog/local-library'
 import { matchesResumeLibraryQuery } from '@/modules/library/domain/search'
-import type { ResumeLibraryCloudCounts } from '@/modules/library/adapters/supabase/library'
-import { getResumeLibraryCounts } from '@/modules/library/adapters/supabase/library'
+import type { ResumeLibraryCloudCounts } from '@/modules/resume/contracts/catalog'
+import { getResumeLibraryCounts } from '@/composition/resume/catalog/library'
 import {
   type LibraryQueryCache,
   createCompleteLibraryCache,

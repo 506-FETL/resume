@@ -1,4 +1,4 @@
-import type { ORDERType } from '@/modules/resume/contracts/snapshot'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import '@fontsource-variable/noto-sans-sc/wght.css'
 

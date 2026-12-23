@@ -1,10 +1,10 @@
 import { toast } from 'sonner'
-import { createCollaborationSessionId } from '@/modules/collaboration/adapters/shared'
+import { createCollaborationSessionId } from '@/composition/collaboration/membership'
 import type {
   CollaborationSessionSetState,
   CollaborationSessionStore,
   StartShareParams,
-} from '@/modules/collaboration/adapters/session/types'
+} from '@/modules/collaboration/contracts/session'
 import { getErrorMessage } from '../lifecycle/guards'
 import { createHostConnector } from './host-connection'
 import type {

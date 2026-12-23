@@ -9,7 +9,7 @@ import {
 import type { CommentCacheKey, CachePorts } from './types'
 
 export function createCursorUpdates(
-  open: CachePorts['open'],
+  { open, now }: Pick<CachePorts, 'open' | 'now'>,
   operations: ReturnType<typeof createCacheOperations>,
   cursors: ReturnType<typeof createLocalCursors>,
 ) {
@@ -37,7 +37,7 @@ export function createCursorUpdates(
 
         return {
           ...current,
-          cachedAt: Date.now(),
+          cachedAt: now(),
           value: advanceCommentReadCursor(current.value, eventSeq),
         }
       })
@@ -87,7 +87,7 @@ export function createCursorUpdates(
 
         return {
           ...current,
-          cachedAt: Date.now(),
+          cachedAt: now(),
           value:
             scopeLastReadEventSeq === undefined
               ? value

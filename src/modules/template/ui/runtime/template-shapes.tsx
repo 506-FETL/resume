@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { TemplateStyleEnvironment } from '@/modules/template/domain/declarative/styles/styles'
-import type { TemplateShape } from '@/modules/template/domain/declarative/types'
+import type { TemplateShape } from '@/modules/template/contracts/definition'
 import { resolveColor } from '@/modules/template/domain/declarative/styles/styles'
 
 export function ShapeView({

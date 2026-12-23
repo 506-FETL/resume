@@ -1,0 +1,15 @@
+provider	loading	runtime	consumer	symbols
+src/modules/tracker/adapters/company/assistant-reads.ts	static	browser	src/composition/tracker/assistant-jobs.ts	export getCompanyById,export getCompanySummaryById,export listAssistantJobOverviews,export listAssistantJobs
+src/modules/tracker/adapters/company/job-options.ts	static	browser	src/composition/tracker/job-options.ts	export listJobOptionPage,export listJobOptions,export readReferralPosition
+src/modules/tracker/adapters/company/mutations.ts	static	browser	src/composition/tracker/creation.ts	export createCompany
+src/modules/tracker/adapters/company/mutations.ts	static	browser	src/composition/tracker/jobs.ts	deleteCompany,reassignTrackerProcess,reopenTrackerProcess,updateCompany
+src/modules/tracker/adapters/company/process-reads.ts	static	browser	src/composition/tracker/companies.ts	export listCompanyMembers,export readCompanyFacts
+src/modules/tracker/adapters/company/queries.ts	static	browser	src/composition/tracker/jobs.ts	getCompanyDetailField,getCompanyProgressById,readJobWorkflow
+src/modules/tracker/adapters/company/tracker-pages.ts	static	browser	src/composition/tracker/jobs.ts	getTrackerJobCounts,getTrackerJobPage
+src/modules/tracker/adapters/job-context.ts	static	browser	src/composition/tracker/context.ts	jobContextQueries
+src/modules/tracker/adapters/job-profile.ts	static	browser	src/composition/tracker/creation.ts	export extractJobProfile
+src/modules/tracker/adapters/submissions/commands.ts	static	browser	src/composition/tracker/jobs.ts	recordJobSubmission
+src/modules/tracker/adapters/submissions/commands.ts	static	browser	src/composition/tracker/submission-commands.ts	export correctJobSubmissionMaterial,export resolveJobSubmission,export updateJobSubmissionDetails
+src/modules/tracker/adapters/submissions/material.ts	static	browser	src/composition/tracker/material.ts	createSubmissionMaterialReader
+src/modules/tracker/adapters/submissions/queries.ts	static	browser	src/composition/tracker/submissions.ts	export getJobSubmissionJd,export getJobSubmissionState,export listJobSubmissionRevisions,export listJobSubmissions
+src/modules/tracker/adapters/tracker-companies.ts	static	browser	src/composition/tracker/companies.ts	export listTrackerCompanies,export readCompanyPositionHints,export updateTrackerCompanyPolicy

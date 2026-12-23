@@ -9,7 +9,13 @@ export function createResumeSaveQueue() {
     let operation: Promise<void> | null = null
 
     function persist(): Promise<void> {
-      if (operation) return operation
+      if (operation) {
+        // 上一次失败后只有仍占据队尾的原快照允许重试。
+        if (failedRequests.get(resumeId) !== persist) return operation
+        if (operations.get(resumeId) !== operation) return operation
+      }
+
+      failedRequests.delete(resumeId)
 
       const previous = operations.get(resumeId) ?? Promise.resolve()
       const request = previous.catch(() => undefined).then(save)
@@ -26,7 +32,6 @@ export function createResumeSaveQueue() {
         },
         () => {
           // 只重试最新一次失败的请求，旧快照不能覆盖新内容。
-          operation = null
 
           if (operations.get(resumeId) === request)
             failedRequests.set(resumeId, persist)
@@ -40,9 +45,15 @@ export function createResumeSaveQueue() {
   }
 
   async function waitForResumePersist(resumeId: string) {
+    const request = operations.get(resumeId)
+
     try {
-      await operations.get(resumeId)
+      await request
     } catch (error) {
+      const latest = operations.get(resumeId)
+
+      if (latest !== request) return latest
+
       const retry = failedRequests.get(resumeId)
 
       if (!retry) throw error

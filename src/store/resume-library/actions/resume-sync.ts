@@ -3,7 +3,7 @@ import type { ResumeItem } from '../items/item'
 import type { ResumeListState } from '../types'
 import { toast } from 'sonner'
 import { readResumeListTemplateBinding } from '@/modules/template/domain/list-binding'
-import { subscribeToResumeConfigUpdates } from '@/modules/resume/adapters/supabase/config'
+import { subscribeToResumeConfigUpdates } from '@/composition/resume/catalog/library-events'
 
 export interface ResumeSyncSlice {
   isOnline: boolean
@@ -36,12 +36,18 @@ export function createResumeSyncSlice(
       set({ isSyncing: true, syncingIds: new Set(selectedIds) })
 
       try {
-        const { syncOfflineResumesToCloud } =
-          await import('@/modules/resume/adapters/offline-transfer')
+        const [{ syncOfflineResumesToCloud }, { prepareTransferTarget }] =
+          await Promise.all([
+            import('@/composition/resume/offline/migration'),
+            import('@/composition/optimization/transfer'),
+          ])
 
         if (generation !== get().libraryGeneration) return
 
-        const result = await syncOfflineResumesToCloud(selectedIds)
+        const result = await syncOfflineResumesToCloud(
+          prepareTransferTarget,
+          selectedIds,
+        )
 
         if (generation !== get().libraryGeneration) return
 
@@ -77,7 +83,7 @@ export function createResumeSyncSlice(
             }
 
             const { getAllResumesFromUser } =
-              await import('@/modules/resume/adapters/supabase/form')
+              await import('@/composition/resume/catalog/sync')
 
             const onlineResumes = await getAllResumesFromUser()
 
@@ -208,7 +214,7 @@ export function createResumeSyncSlice(
 
             const syncPromise = async () => {
               const { getAllResumesFromUser } =
-                await import('@/modules/resume/adapters/supabase/form')
+                await import('@/composition/resume/catalog/sync')
 
               const onlineResumes = await getAllResumesFromUser()
 

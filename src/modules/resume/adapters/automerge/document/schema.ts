@@ -1,4 +1,4 @@
-import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/snapshot'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 
 /**
  * Automerge 文档结构

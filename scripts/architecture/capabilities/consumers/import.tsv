@@ -1,0 +1,6 @@
+provider	loading	runtime	consumer	symbols
+src/composition/import/classification.ts	static	browser	src/flows/experience/organize.ts	classifyResumeText
+src/composition/import/extract.ts	static	browser	src/flows/resume/creation/hooks/use-creation-flow/flow.ts	extractResumeFile
+src/composition/import/mapping.ts	static	browser	src/flows/experience/organize.ts	hasResumeContent,mergeImportMapping
+src/composition/import/mapping.ts	static	browser	src/flows/resume/creation/components/import-preview/index.tsx	hasResumeContent
+src/composition/import/mapping.ts	static	browser	src/flows/resume/creation/utils.ts	hasResumeContent

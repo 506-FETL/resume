@@ -1,6 +1,10 @@
 import type { BindingScope } from '../binding/binding-registry'
-import type { ContentKind, TemplateDefinition, TemplateNode } from '../types'
-import { DEFAULT_ORDER } from '@/modules/resume/contracts/snapshot'
+import type {
+  ContentKind,
+  TemplateDefinition,
+  TemplateNode,
+} from '@/modules/template/contracts/definition'
+import { DEFAULT_ORDER } from '@/modules/resume/contracts/fields'
 import { validateCommonNode, validateSpecificNode } from './node-validation'
 import {
   fail,

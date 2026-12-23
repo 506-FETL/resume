@@ -36,7 +36,7 @@ import {
 } from '../../insights'
 import useIndexStore from '../../store'
 import { selectWorkspaceData, isWorkspaceHome } from '@/routes/workspace/home'
-import { hasAuthCallback } from '@/modules/identity/adapters/opening-callback'
+import { hasAuthCallback } from '@/composition/identity/callback'
 
 const EMPTY_RESUMES: Resume[] = []
 

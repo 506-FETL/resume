@@ -1,4 +1,4 @@
-import type { ModelMessage } from 'ai'
+import type { ContextMessage } from '@/modules/assistant/contracts/model-messages'
 
 import {
   MODEL_CONTEXT_LIMITS,
@@ -16,7 +16,7 @@ export type RequestSummary = (
 
 export async function summarizeContext(
   requestLLM: RequestSummary,
-  messages: ModelMessage[],
+  messages: ContextMessage[],
   previous: string | undefined,
   signal: AbortSignal,
 ): Promise<string> {
@@ -54,16 +54,16 @@ export async function summarizeContext(
 }
 
 export function summaryFitsRequest(
-  messages: ModelMessage[],
+  messages: ContextMessage[],
   previous?: string,
 ) {
   return contextFitsRequest(summaryMessages(messages, previous))
 }
 
 function summaryMessages(
-  messages: ModelMessage[],
+  messages: ContextMessage[],
   previous?: string,
-): ModelMessage[] {
+): ContextMessage[] {
   return [
     { role: 'system', content: SUMMARY_INSTRUCTIONS },
     {

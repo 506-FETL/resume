@@ -15,7 +15,7 @@ import {
 } from './session-fixture'
 import { toast } from 'sonner'
 import { getStoredSessionRole } from '../storage'
-import { getParticipantCount } from '../state'
+import { getParticipantCount } from '../../../domain/session'
 
 it('合并重复开启，保留首次发现的成员，多页只提示一次加入和最后一次离开', async () => {
   const start = get().startSharing(params)

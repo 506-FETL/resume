@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { issue, report, resume } from '@/pages/optimize/__SPEC__/fixture'
-import { normalizeResumeFormData } from '@/modules/resume/contracts/snapshot'
+import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
 import type { ResumeToolContext } from '@/modules/optimization/ui/tools/types'
 import useAtsStore from '@/pages/optimize/store'
 import FormatterTool from '..'
@@ -24,7 +24,7 @@ vi.mock('@/store/user', async () => ({
   })),
 }))
 
-vi.mock('@/modules/resume/adapters/indexeddb', () => ({
+vi.mock('@/composition/resume/offline/local-changes', () => ({
   updateOfflineResume: api.offline,
 }))
 
@@ -32,7 +32,7 @@ vi.mock('@/modules/resume/adapters/automerge/document/sync', () => ({
   syncAutomergeDocument: api.sync,
 }))
 
-vi.mock('@/modules/optimization/adapters/ats', () => ({
+vi.mock('@/composition/optimization/reports', () => ({
   updateAtsConfig: api.update,
 }))
 

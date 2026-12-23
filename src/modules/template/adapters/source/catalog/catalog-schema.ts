@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { templateIdSchema } from '@/modules/template/domain/identity'
+import { templateIdSchema } from '@/modules/template/contracts/identity'
 
 export const exampleRefSchema = z
   .object({ exampleId: templateIdSchema, version: z.number().int().positive() })

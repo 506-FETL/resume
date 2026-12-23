@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest'
 import { createBlankResume, parseResumeText } from '../../parse/parse-text'
-import { mergeImportMapping, hasResumeContent } from '../../../adapters/mapping'
-import { resumeHtmlToText } from '../../../adapters/text'
+import {
+  mergeImportMapping,
+  hasResumeContent,
+} from '@/composition/import/mapping'
+import { resumeHtmlToText } from '@/lib/html/resume-text'
 
 it('旧记录没有行号时按学校和日期归并，不支持的学历名称保留在说明中', () => {
   const text = '示例大学 结业班 2020-2023'

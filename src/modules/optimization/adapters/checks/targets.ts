@@ -1,11 +1,11 @@
-import type { ORDERType } from '@/modules/resume/contracts/snapshot'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
 import type {
   CheckPatch,
   CheckSnapshot,
   CheckTarget,
   ResumeCheckIssue,
 } from '../../domain/checks/types'
-import { resumeHtmlToText } from '@/modules/import/adapters/text'
+import { resumeHtmlToText } from '@/lib/html/resume-text'
 import { isCheckTermStyleChange } from '../../domain/checks/terms'
 
 import {

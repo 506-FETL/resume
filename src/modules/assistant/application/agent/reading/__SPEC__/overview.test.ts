@@ -3,10 +3,10 @@ import { buildUserContext } from '@/flows/assistant/user-context'
 import {
   readResumeOverview,
   readJobOverview,
-} from '@/modules/assistant/adapters/account-overview'
+} from '@/composition/assistant/account-overview'
 
 const api = vi.hoisted(() => ({
-  limit: vi.fn(),
+  cloud: vi.fn(),
   rpc: vi.fn(),
   getUser: vi.fn(),
   offline: vi.fn(),
@@ -14,25 +14,22 @@ const api = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/transport/supabase/client', () => ({
-  default: {
-    from: vi.fn().mockReturnThis(),
-    select: vi.fn().mockReturnThis(),
-    eq: vi.fn().mockReturnThis(),
-    order: vi.fn().mockReturnThis(),
-    limit: api.limit,
-    rpc: api.rpc,
-  },
+  default: { rpc: api.rpc },
 }))
 
-vi.mock('@/modules/identity/adapters/supabase', () => ({
+vi.mock('@/composition/resume/content/scope-reads', () => ({
+  readCloudResumeOverview: api.cloud,
+}))
+
+vi.mock('@/composition/identity/session', () => ({
   getCurrentUser: api.getUser,
 }))
 
-vi.mock('@/modules/resume/adapters/indexeddb/storage/database', () => ({
-  getDB: async () => ({ count: api.count }),
+vi.mock('@/composition/resume/offline/local-availability', () => ({
+  countOfflineResumes: api.count,
 }))
 
-vi.mock('@/modules/resume/adapters/indexeddb/queries', () => ({
+vi.mock('@/composition/resume/catalog/local-library', () => ({
   getOfflineResumeSummaries: api.offline,
 }))
 
@@ -51,7 +48,7 @@ beforeEach(() => {
   })
 
   api.count.mockResolvedValue(3)
-  api.limit.mockResolvedValue({ data: [record], count: 4 })
+  api.cloud.mockResolvedValue({ data: [record], count: 4 })
   api.offline.mockResolvedValue([{ ...record, resume_id: 'local' }])
   api.rpc.mockResolvedValue({ data: { total: 5, statuses: { offer: 1 } } })
 })
@@ -72,13 +69,29 @@ test('上下文按总数报告，只读取剩余名额的本地摘要，姓名�
     },
   })
 
-  expect(api.limit).toHaveBeenCalledWith(10)
+  expect(api.cloud).toHaveBeenCalledWith('owner', 10)
   expect(api.offline).toHaveBeenCalledWith(9)
   expect(result.instructions).toContain('简历')
 
   expect(api.rpc).toHaveBeenCalledWith('get_assistant_job_counts', {
     p_owner_id: 'owner',
   })
+})
+
+test('云端摘要填满时只统计本地数量，不读取本地正文或摘要', async () => {
+  const data = Array.from({ length: 10 }, (_, id) => ({
+    ...record,
+    resume_id: String(id),
+  }))
+
+  api.cloud.mockResolvedValue({ data, count: 17, error: null })
+
+  const overview = await readResumeOverview('owner')
+
+  expect(overview.total).toBe(20)
+  expect(overview.items).toHaveLength(10)
+  expect(api.cloud).toHaveBeenCalledTimes(1)
+  expect(api.offline).not.toHaveBeenCalled()
 })
 
 test('单项读取失败不伪造空结果，不影响其他区域', async () => {
@@ -89,9 +102,9 @@ test('单项读取失败不伪造空结果，不影响其他区域', async () =>
     resumes: { total: 7 },
   })
 
-  api.limit.mockResolvedValue({ count: null })
+  api.cloud.mockResolvedValue({ count: null })
   await expect(readResumeOverview('owner')).rejects.toThrow(/数量/)
-  api.limit.mockResolvedValue({ error: Error('offline') })
+  api.cloud.mockResolvedValue({ error: Error('offline') })
   await expect(readResumeOverview('owner')).rejects.toThrow('offline')
 })
 
@@ -99,5 +112,5 @@ test('未登录只统计本地简历', async () => {
   expect(await readResumeOverview(null)).toMatchObject({ total: 3 })
   await expect(readJobOverview(null)).rejects.toThrow(/登录/)
   expect(api.rpc).not.toHaveBeenCalled()
-  expect(api.limit).not.toHaveBeenCalled()
+  expect(api.cloud).not.toHaveBeenCalled()
 })

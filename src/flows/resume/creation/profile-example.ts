@@ -1,13 +1,13 @@
-import type {
-  ORDERType,
-  ResumeSchema,
-  VisibilityFormType,
-} from '@/modules/resume/contracts/snapshot'
+import {
+  type ORDERType,
+  DEFAULT_ORDER,
+} from '@/modules/resume/contracts/fields'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
+import type { VisibilityFormType } from '@/modules/resume/contracts/schema/visibility'
 import type { ResumeProfile } from '@/modules/optimization/domain/preparation/types'
 import { createBlankResume } from '@/modules/import/domain/parse'
-import { textToResumeHtml } from '@/modules/import/adapters/text'
-import { DEFAULT_ORDER } from '@/modules/resume/contracts/snapshot'
-import { createResumeEntryId } from '@/modules/resume/adapters/entry-id'
+import { textToResumeHtml } from '@/modules/import/domain/text'
+import { createResumeEntryId } from '@/composition/resume/document/entry-id'
 import { PROFILE_GUIDES } from '@/modules/optimization/domain/preparation/const'
 
 export function createProfileExample(

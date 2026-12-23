@@ -1,6 +1,6 @@
 import type { EditableResumeView } from './types'
-import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/snapshot'
-import { VARIANT_FIELD_MAPPINGS } from '@/modules/resume/contracts/snapshot'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
+import { VARIANT_FIELD_MAPPINGS } from '@/modules/resume/contracts/schema/variant/fields'
 
 interface SnapshotLike {
   basics?: { name?: unknown }
@@ -30,7 +30,7 @@ function getItems<T>(value: unknown): T[] {
 }
 
 export function buildEditableView(
-  snapshot: PersistedResumeSnapshot,
+  snapshot: Partial<PersistedResumeSnapshot>,
 ): EditableResumeView {
   const view: Record<string, unknown> = {}
 
@@ -78,7 +78,9 @@ export function buildEditableView(
   return view
 }
 
-function flattenSnapshotText(snapshot: PersistedResumeSnapshot): string {
+function flattenSnapshotText(
+  snapshot: Partial<PersistedResumeSnapshot>,
+): string {
   const s = snapshot as unknown as SnapshotLike
   const parts: string[] = []
 
@@ -109,7 +111,7 @@ function flattenSnapshotText(snapshot: PersistedResumeSnapshot): string {
 
 export function computeMatchRate(
   keywords: string[],
-  snapshot: PersistedResumeSnapshot,
+  snapshot: Partial<PersistedResumeSnapshot>,
 ): number {
   if (!Array.isArray(keywords) || keywords.length === 0) {
     return 0

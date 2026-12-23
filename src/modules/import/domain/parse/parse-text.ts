@@ -1,8 +1,6 @@
-import type { ResumeSchema } from '@/modules/resume/contracts/schema'
-import {
-  DEFAULT_BASICS,
-  DEFAULT_JOB_INTENT,
-} from '@/modules/resume/contracts/schema/form'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
+import { DEFAULT_BASICS } from '@/modules/resume/contracts/schema/form/identity/basic'
+import { DEFAULT_JOB_INTENT } from '@/modules/resume/contracts/schema/form/identity/jobIntent'
 import { MAX_RESUME_TEXT_LENGTH } from '../const'
 import { readSectionHeading, type Section } from '../sections'
 import { textToResumeHtml } from '../text'

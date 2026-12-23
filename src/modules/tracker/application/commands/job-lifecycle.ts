@@ -14,7 +14,7 @@ export function createJobLifecycle(
 ) {
   const {
     deleteCompany,
-    getCompanies,
+    readJobWorkflow,
     getCompanyProgressById,
     assertTrackerAccountScope,
     createTrackerAccountGuard,
@@ -60,7 +60,7 @@ export function createJobLifecycle(
 
       const read = async (): Promise<void> => {
         if (!core.find(id)) {
-          const [full] = await getCompanies(guard, id)
+          const full = await readJobWorkflow(id, guard)
 
           assertTrackerAccountScope(scope)
 

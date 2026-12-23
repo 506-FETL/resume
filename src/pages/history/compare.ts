@@ -1,5 +1,5 @@
-import type { ResumeSnapshot } from '@/modules/resume/adapters/history'
-import { resumeHtmlToText } from '@/modules/import/adapters/text'
+import type { ResumeSnapshot } from '@/modules/resume/contracts/history'
+import { resumeHtmlToText } from '@/lib/html/resume-text'
 import { FIELD_LABEL_MAP, SECTION_LABEL_MAP } from './const'
 import { getOrderedSections } from './utils'
 

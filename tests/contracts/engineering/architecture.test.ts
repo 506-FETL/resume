@@ -229,11 +229,11 @@ test('浏览器和服务端只有明确的跨运行环境入口', () => {
 })
 
 test('岗位版规则供两端直接使用，解析响应不启动模型、编辑器或状态', () => {
-  const rule = 'src/modules/optimization/domain/variant/apply-changes.ts'
+  const rule = 'src/modules/resume/domain/variant/apply-changes.ts'
 
   for (const from of [
-    'src/modules/optimization/adapters/variant/mutations.ts',
-    'src/modules/optimization/adapters/indexeddb/variants.ts',
+    'src/modules/resume/adapters/supabase/variants.ts',
+    'src/modules/resume/adapters/indexeddb/variants.ts',
   ])
     assert.ok(graph.get(from)?.has(rule), from)
 
@@ -260,14 +260,14 @@ test('岗位版规则供两端直接使用，解析响应不启动模型、编�
 
 test('跟进规则、文档写入和评论锚点独立于页面、React 与状态管理', () => {
   const pure = [...files].filter((file) =>
-    /^src\/modules\/(?:tracker\/domain\/|resume\/adapters\/automerge\/document\/operations\/|review\/domain\/anchors\/document\.ts|collaboration\/adapters\/richtext\/extensions\/)/.test(
+    /^src\/modules\/(?:tracker\/domain\/|resume\/(?:application\/document|adapters\/automerge\/document\/operations)\/|review\/domain\/anchors\/document\.ts|collaboration\/adapters\/richtext\/extensions\/)/.test(
       file,
     ),
   )
 
   for (const name of [
     'tracker/domain/process/workflow',
-    'resume/adapters/automerge/document/operations/write-plan',
+    'resume/application/document/write-plan',
     'review/domain/anchors/document',
     'collaboration/adapters/richtext/extensions/image-upload',
   ])

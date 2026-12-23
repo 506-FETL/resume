@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { normalizeResumeFormData } from '@/modules/resume/contracts/snapshot'
+import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
 import type { Suggestion } from '@/modules/optimization/contracts/ats'
 import { createBasicsSection } from '../../assessment-input/personal-sections'
 import {

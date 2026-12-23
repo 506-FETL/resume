@@ -2,7 +2,8 @@ import { invalidateCanvasResumes } from './canvas-resume'
 import { create } from 'zustand'
 import { ReadCache } from '@/lib/data/read-cache'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
-import { listAssistantJobOverviews } from '@/modules/tracker/adapters/company'
+import type { AssistantJobOverview } from '@/modules/tracker/contracts/reads'
+import { listAssistantJobOverviews } from '@/composition/tracker/assistant-jobs'
 import useTrackerStore from '@/store/tracker'
 import useUserStore from '@/store/user'
 
@@ -17,7 +18,7 @@ let owner = useUserStore.getState().currentUser?.id ?? null
 const BOARD_PAGE_SIZE = 20
 
 type BoardPage = {
-  rows: Awaited<ReturnType<typeof listAssistantJobOverviews>>
+  rows: AssistantJobOverview[]
   hasMore: boolean
 }
 

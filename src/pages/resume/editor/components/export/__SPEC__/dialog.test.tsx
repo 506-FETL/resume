@@ -44,7 +44,7 @@ vi.mock('../../../hooks/document/use-editor-snapshot', () => ({
   useEditorSnapshot: () => ({ name: '原稿' }),
 }))
 
-vi.mock('@/modules/optimization/adapters/checks/rules', () => ({
+vi.mock('@/composition/optimization/content-check', () => ({
   checkResume: api.check,
 }))
 

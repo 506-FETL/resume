@@ -1,14 +1,16 @@
 import type { StoreApi } from 'zustand'
-import type { PersistableResumeState } from '@/modules/resume/contracts/fields'
-import type { ResumeState } from '../form'
-import type { AutomergeResumeDocument } from '@/modules/resume/adapters/automerge'
 import type {
+  PersistableResumeState,
   PersistedResumeSnapshot,
-  ResumeAppearancePatch,
-} from '@/modules/resume/contracts/snapshot'
-import { isOfflineResumeId } from '@/modules/resume/adapters/indexeddb'
-import { isResumeNotFoundError } from '@/modules/resume/domain/identity'
-import { getResumeById } from '@/modules/resume/adapters/supabase/get-by-id'
+} from '@/modules/resume/contracts/schema/persisted'
+import type { ResumeState } from '../form'
+import type { WorkingDocument as AutomergeResumeDocument } from '@/composition/resume/document/open'
+import type { ResumeAppearancePatch } from '@/modules/resume/contracts/schema/config/appearance'
+import {
+  isOfflineResumeId,
+  isResumeNotFoundError,
+} from '@/modules/resume/contracts/identity'
+import { readCloudResumeAppearance } from '@/composition/resume/content/cloud-reads'
 import {
   getFormPayload,
   hasPersistedAppearance,
@@ -158,13 +160,7 @@ export async function getCloudAppearanceSource(resumeId: string): Promise<{
 }> {
   try {
     const { display_name, updated_at, parent_resume_id, ...appearance } =
-      await getResumeById<
-        ResumeAppearancePatch & {
-          parent_resume_id: string | null
-          display_name: string | null
-          updated_at: string | null
-        }
-      >(resumeId, 'spacing,font,theme,display_name,updated_at,parent_resume_id')
+      await readCloudResumeAppearance(resumeId)
 
     return {
       status: hasPersistedAppearance(appearance) ? 'present' : 'missing',

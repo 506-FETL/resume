@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import supabase from '@/lib/transport/supabase/client'
-import { getCurrentUser } from '@/modules/identity/adapters/supabase'
+import { readSessionOwner } from '@/lib/transport/supabase/session'
 import {
   ExperienceSourceError,
   type ExperienceSourceMetadata,
@@ -14,7 +14,7 @@ export async function readExperienceSourceMetadata(
 ): Promise<{ items: ExperienceSourceMetadata[]; missingIds: string[] }> {
   if (!sourceIds.length) return { items: [], missingIds: [] }
 
-  const owner = await getCurrentUser()
+  const owner = await readSessionOwner()
 
   signal?.throwIfAborted()
 

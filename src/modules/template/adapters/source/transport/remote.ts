@@ -5,7 +5,7 @@ import { z } from 'zod'
 import {
   templateIdSchema,
   templateRefSchema,
-} from '@/modules/template/domain/identity'
+} from '@/modules/template/contracts/identity'
 import { TemplateResolutionError } from '@/modules/template/domain/errors'
 import {
   resourceEnvelopeSchema,

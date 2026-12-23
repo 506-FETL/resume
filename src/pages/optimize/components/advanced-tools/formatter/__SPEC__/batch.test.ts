@@ -1,4 +1,4 @@
-import { normalizeResumeFormData } from '@/modules/resume/contracts/snapshot'
+import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
 import { describe, test, expect } from 'vitest'
 import type {
   Finding,

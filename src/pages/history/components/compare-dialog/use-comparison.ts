@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import {
-  readComparisonNeighbor,
-  type ComparisonVersion,
-} from '@/modules/resume/adapters/history/queries/comparison'
+import type { ComparisonVersion } from '@/modules/resume/contracts/history-list'
+import { readComparisonNeighbor } from '@/composition/resume/history/comparison'
 import useUserStore from '@/store/user'
 import { diffSnapshots, totalChangedFields } from '../../compare'
 import useHistoryStore from '../../store'

@@ -34,11 +34,13 @@ import {
 } from '@/components/ui/select'
 import { ContentSkeleton } from '@/components/loading-skeleton'
 import { DURATION, EASE } from '@/lib/motion'
-import { TrackerProcessError } from '@/modules/tracker/adapters/tracker-companies'
+import {
+  TrackerProcessError,
+  getTrackerErrorMessage,
+} from '@/modules/tracker/contracts/errors'
 import { APPLICATION_STATUS_CONFIG } from '../../../const'
 import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
 import useTrackerStore from '../../../store'
-import { getTrackerErrorMessage } from '../../../utils'
 import { invalidateCompany } from '@/store/tracker/company-reads'
 import { openTrackerTarget } from '../../../store/open-target'
 import { COMPANY_POLICY_LABELS } from '@/store/tracker/companies'

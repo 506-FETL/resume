@@ -1,5 +1,5 @@
 import type { TemplateAssetRef } from '@/modules/template/contracts/source'
-import type { TemplateResolutionError } from '../domain/errors'
+import type { TemplateResolutionError } from './errors'
 
 export type TemplateImage =
   | { status: 'idle' | 'loading' }

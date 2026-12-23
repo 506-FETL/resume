@@ -1,18 +1,8 @@
 import supabase from '@/lib/transport/supabase/client'
 import type {
-  LatestHistoryVersion,
-  ResumeHistoryVersionListRow,
-  ResumeVersionSourceType,
-} from '@/modules/resume/contracts/history'
-
-export const HISTORY_PAGE_SIZE = 10
-
-export interface HistoryTimelineFilter {
-  keyword: string
-  source: ResumeVersionSourceType | 'all'
-  milestoneOnly: boolean
-  sort: 'newest' | 'oldest'
-}
+  HistoryTimelineFilter,
+  HistoryVersionPage,
+} from '../../../contracts/history-list'
 
 export async function listHistoryVersionPage(
   resumeId: string,
@@ -30,9 +20,5 @@ export async function listHistoryVersionPage(
 
   if (error) throw error
 
-  return data as {
-    total: number
-    latest: LatestHistoryVersion | null
-    items: ResumeHistoryVersionListRow[]
-  }
+  return data as HistoryVersionPage
 }

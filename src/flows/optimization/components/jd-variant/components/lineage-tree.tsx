@@ -1,4 +1,4 @@
-import type { VariantTreeNode } from '@/modules/optimization/adapters/variant'
+import type { VariantTreeNode } from '@/modules/optimization/contracts/variant-lineage'
 import { ArrowRight } from 'lucide-react'
 import { useMemo } from 'react'
 import { Badge } from '@/components/ui/badge'

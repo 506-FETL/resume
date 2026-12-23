@@ -3,7 +3,7 @@ import { utils, write } from 'xlsx'
 import { readExperienceFile } from '../../adapters/read-file'
 import { readSpreadsheet } from '../../adapters/read-file/spreadsheet'
 import { createSpreadsheetSession } from '../../adapters/files/spreadsheet-session'
-import { extractExperienceText } from '../../adapters/files/extract'
+import { extractExperienceText } from '../../domain/extract-text'
 
 afterEach(() => {
   vi.unstubAllGlobals()

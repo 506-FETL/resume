@@ -1,4 +1,4 @@
-import type { ORDERType } from '@/modules/resume/contracts/snapshot'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
 import type { CheckTarget, CheckSnapshot } from './types'
 
 export type ReadText = (html: string) => string

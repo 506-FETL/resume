@@ -2,10 +2,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import { beforeEach, expect, test, vi } from 'vitest'
-import {
-  PRESET_CERTIFICATES,
-  PRESET_HOBBIES,
-} from '@/modules/resume/contracts/snapshot'
+import { PRESET_CERTIFICATES } from '@/modules/resume/contracts/schema/form/qualifications/honorsCertificates'
+import { PRESET_HOBBIES } from '@/modules/resume/contracts/schema/form/qualifications/hobbies'
 import { PRESET_SKILLS } from '@/modules/resume/contracts/schema/form/qualifications/skillSpecialty'
 import Skills from '../skill-specialty'
 import Hobbies from '../hobbies'
@@ -31,8 +29,15 @@ vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
 }))
 
 vi.mock('@/store/resume/form', async () => {
-  const { DEFAULT_BASICS, DEFAULT_JOB_INTENT, DEFAULT_APPLICATION_INFO } =
-    await import('@/modules/resume/contracts/snapshot')
+  const [
+    { DEFAULT_BASICS },
+    { DEFAULT_JOB_INTENT },
+    { DEFAULT_APPLICATION_INFO },
+  ] = await Promise.all([
+    import('@/modules/resume/contracts/schema/form/identity/basic'),
+    import('@/modules/resume/contracts/schema/form/identity/jobIntent'),
+    import('@/modules/resume/contracts/schema/form/identity/applicationInfo'),
+  ])
 
   const data = {
     basics: DEFAULT_BASICS,

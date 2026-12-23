@@ -1,10 +1,10 @@
 import { it, expect } from 'vitest'
-import { FORM_DATA_KEYS } from '../../contracts/fields'
+import { FORM_DATA_KEYS, DEFAULT_ORDER } from '../../contracts/fields'
 import {
   RESUME_RENDER_SELECTOR,
   RESUME_PERSISTED_FIELDS,
 } from '../../contracts/persisted-fields'
-import { DEFAULT_ORDER, resumeSchema } from '../../contracts/schema/form'
+import { resumeSchema } from '../../contracts/schema/form'
 import { FORM_FIELD_DEFAULTS } from '../fields'
 import {
   getFormPayload,

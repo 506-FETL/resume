@@ -5,8 +5,8 @@ import type {
   CommentThreadReadState,
   CommentVersionReference,
 } from '@/modules/review/contracts/threads.ts'
-import { ResumeCommentClientError } from '../transport/error'
-import type { CommentRealtimeAccess } from '../types'
+import { CommentError } from '../../../../contracts/errors'
+import type { CommentRealtimeAccess } from '../../../../contracts/protocol'
 import { asArray, asNullableString, asNumber, asRecord } from './values'
 
 export function normalizeScope(value: unknown): CommentScopeSummary {
@@ -105,7 +105,7 @@ export function normalizeThreadReadStates(
       latestCommentEventSeq < 0 ||
       lastReadEventSeq < 0
     ) {
-      throw new ResumeCommentClientError('unexpected', '评论已读状态协议不兼容')
+      throw new CommentError('unexpected', '评论已读状态协议不兼容')
     }
 
     threadIds.add(threadId)

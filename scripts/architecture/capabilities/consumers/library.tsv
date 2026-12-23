@@ -1,0 +1,5 @@
+provider	loading	runtime	consumer	symbols
+src/composition/library/recent-cards.ts	static	browser	src/flows/workspace/start/browser.ts	readRecentCards
+src/composition/library/recent-cards.ts	static	browser	src/pages/index/recent-cards.ts	clearRecentCards,readRecentCards,writeRecentCards
+src/composition/library/recent-cards.ts	static	browser	src/pages/index/store.ts	clearRecentCards
+src/composition/library/recent-cards.ts	static	browser	src/store/user.ts	clearRecentCards,readRecentCards

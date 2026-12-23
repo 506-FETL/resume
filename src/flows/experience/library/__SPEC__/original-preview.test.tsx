@@ -21,7 +21,7 @@ vi.mock('@/flows/experience/sources', () => ({
   useExperienceSourcesStore: { getState: () => ({ original }) },
 }))
 
-vi.mock('@/modules/experience/adapters/file-view', () => ({
+vi.mock('@/modules/experience/adapters/file-view/render', () => ({
   isOfficeFileView: (name: string) => name.endsWith('.xlsx'),
   renderExperienceFileView: renderPage,
 }))

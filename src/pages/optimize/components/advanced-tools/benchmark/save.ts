@@ -1,14 +1,14 @@
 import type { Suggestion } from '@/pages/optimize/types'
 import type { ResumeToolContext } from '@/modules/optimization/ui/tools/types'
 import type { Experience } from './experience'
-import { normalizeResumeFormData } from '@/modules/resume/contracts/snapshot'
+import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
 import get from 'lodash/get'
-import { setLeaf } from '@/modules/resume/adapters/automerge/document/set-leaf'
+import { setLeaf } from '@/modules/resume/application/document/set-leaf'
 import {
   isNonEmptyPlainText,
   valueContainsUserInputPlaceholder,
 } from '@/modules/optimization/domain/ats/result/suggestion-readiness'
-import { resumeHtmlToText } from '@/modules/import/adapters/text'
+import { resumeHtmlToText } from '@/lib/html/resume-text'
 import useAtsStore from '@/pages/optimize/store'
 
 export function validDraft(html: string) {
@@ -49,7 +49,7 @@ export async function saveExperience(
 
   if (resumeType === 'online') {
     const { syncAutomergeDocument } =
-      await import('@/modules/resume/adapters/automerge/document/sync')
+      await import('@/composition/resume/document/sync-changes')
 
     if (!isCurrent()) return false
 
@@ -58,7 +58,7 @@ export async function saveExperience(
     resume = { ...resume, ...patch }
   } else {
     const { updateOfflineResume } =
-      await import('@/modules/resume/adapters/indexeddb')
+      await import('@/composition/resume/offline/local-changes')
 
     if (!isCurrent()) return false
 

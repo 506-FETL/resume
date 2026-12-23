@@ -1,9 +1,7 @@
 import type {
-  AutomergeResumeDocument,
-  DocumentInitializationSource,
-  DocumentManager,
-} from '@/modules/resume/adapters/automerge'
-import type { DocHandle } from '@automerge/automerge-repo'
+  OpenedDocument,
+  DocumentSource,
+} from '@/composition/resume/document/open'
 import type { EditorMode, ResumeLoadResult } from '../../helpers/sync-service'
 
 export interface DocumentSlice {
@@ -11,8 +9,8 @@ export interface DocumentSlice {
   currentResumeId: string | null
   documentDisplayName: string | null
   documentParentResumeId: string | null
-  docManager: DocumentManager | null
-  docHandle: DocHandle<AutomergeResumeDocument> | null
+  docManager: OpenedDocument['manager'] | null
+  docHandle: OpenedDocument['handle'] | null
   cleanupFns: Array<() => void>
   isInitialized: boolean
   cloudAppearanceStatus: ResumeLoadResult['cloudAppearanceStatus']
@@ -30,5 +28,8 @@ export interface DocumentSlice {
 }
 
 export interface ResumeLoadOptions {
-  source?: DocumentInitializationSource
+  preloadTemplate?: (
+    binding: import('@/modules/resume/contracts/schema/template-binding').ResumeTemplateBinding,
+  ) => void
+  source?: DocumentSource
 }

@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
-import {
-  DEFAULT_RESUME_APPEARANCE,
-  type ORDERType,
-} from '@/modules/resume/contracts/snapshot'
+import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/schema/config/appearance'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { createChannel } from '@/modules/collaboration/adapters/__SPEC__/realtime-channel'
 import {
   COLLAB_UI_STATE_EVENT,
   COLLAB_UI_ACTION_EVENT,
+} from '@/modules/collaboration/adapters/ui-channel/constants'
+import {
   createUIActionPayload,
   createUIStatePayload,
-} from '@/modules/collaboration/adapters/ui-channel'
+} from '@/modules/collaboration/adapters/ui-channel/channel'
 import { useConfigBroadcast } from '../use-config-broadcast'
 import { useSectionToggleBroadcast } from '../use-section-toggle-broadcast'
 import { useTabDrawerBroadcast } from '../use-tab-drawer-broadcast'
@@ -31,8 +31,8 @@ vi.mock('@/lib/transport/supabase/client', () => ({
   default: { channel: refs.channel },
 }))
 
-vi.mock('@/flows/collaboration', async () => ({
-  ...(await import('@/modules/collaboration/adapters/ui-channel')),
+vi.mock(import('@/composition/collaboration/channel'), async (original) => ({
+  ...(await original()),
   createRealtimeUserId: () => 1,
 }))
 

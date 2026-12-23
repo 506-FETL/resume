@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
 import { useDebouncedValue } from '@/hooks/timing/use-debounce'
 import useUserStore from '@/store/user'
-import { SHARE_OPTION_PAGE_SIZE } from '@/modules/library/contracts/options'
+import { SHARE_OPTION_PAGE_SIZE } from '@/modules/resume/contracts/catalog-options'
 import { type createOptionPages, optionPageKey } from '@/lib/data/option-pages'
 
 export function useOptionPage<T>(

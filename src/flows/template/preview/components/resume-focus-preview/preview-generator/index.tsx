@@ -1,4 +1,4 @@
-import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/snapshot'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
 import type { ResumePreviewPaper } from '@/flows/template/preview/preview-types'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
@@ -6,7 +6,7 @@ import CanonicalPagedDocument from '@/modules/template/ui/pagination/canonical-p
 import { ResumeTemplateRuntime } from '@/modules/template/ui/runtime/ResumeTemplateRuntime'
 import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
 import { useResolvedResumeTemplate } from '@/flows/template/preview/use-resolved-resume-template'
-import { normalizeResumeAppearance } from '@/modules/resume/contracts/schema/persisted'
+import { normalizeResumeAppearance } from '@/modules/resume/contracts/schema/config/appearance'
 
 export default function PreviewGenerator({
   snapshot,

@@ -1,4 +1,4 @@
-import type { RecoveryIdentity } from '@/modules/identity/adapters/recovery'
+import type { RecoveryIdentity } from '@/composition/identity/recovery'
 
 export function validateRecoveryPassword(
   password: string,

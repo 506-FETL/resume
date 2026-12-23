@@ -1,4 +1,4 @@
-import type { CommentBootstrapClientStage } from '../client.ts'
+import type { CommentBootstrapClientStage } from '../../../contracts/protocol'
 import {
   bucketKey,
   COMMENT_BOOTSTRAP_CLIENT_STAGES,

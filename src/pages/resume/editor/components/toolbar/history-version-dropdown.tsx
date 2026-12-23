@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useIsMobile } from '@/hooks/viewport/use-mobile'
-import { isOfflineResumeId } from '@/modules/resume/adapters/indexeddb'
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { cn } from '@/lib/utils'
 import useCurrentResumeStore from '@/store/resume/current'
 import useResumeStore from '@/store/resume/form'

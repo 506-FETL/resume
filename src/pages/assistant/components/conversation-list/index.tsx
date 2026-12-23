@@ -4,7 +4,7 @@ import dayjs from 'dayjs'
 import { useMemo } from 'react'
 import { toast } from 'sonner'
 import { AssistantConversationListSkeleton } from '@/app/page-skeletons/assistant'
-import { updateConversation } from '@/modules/assistant/adapters/supabase/conversations'
+import { updateConversation } from '@/composition/assistant/conversations'
 import { Button } from '@/components/ui/button'
 import {
   loadMoreConversations,

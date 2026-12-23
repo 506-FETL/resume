@@ -8,7 +8,7 @@ import {
   readKnowledge,
 } from '@/modules/assistant/knowledge/catalog'
 
-import type { ReadExperienceContent } from '@/modules/experience/application/read-content'
+import type { ReadExperienceContent } from '@/modules/experience/contracts/content'
 import type { ExperienceSearchMatch } from '@/modules/experience/contracts/types'
 
 export interface EvidenceQueries {
@@ -220,22 +220,15 @@ export function createEvidenceTools(
             '引用事实时原样使用工具返回的完整 citationUrl，不修改域名、路径或参数，不拼造出处。',
           matches: matches.map((match) => ({
             ...match,
-            citationUrl: citationUrl(
-              match.sourceId,
-              match.versionId,
-              match.block.id,
-            ),
+            citationUrl: files.citationUrl({
+              sourceId: match.sourceId,
+              versionId: match.versionId,
+              blockId: match.block.id,
+            }),
           })),
         }
       },
     },
     createExperienceReadTool(sources, files, queries.readContent),
   ]
-}
-
-function citationUrl(sourceId: string, versionId: string, blockId: string) {
-  return new URL(
-    `/experience?${new URLSearchParams({ sourceId, versionId, blockId })}`,
-    window.location.origin,
-  ).href
 }

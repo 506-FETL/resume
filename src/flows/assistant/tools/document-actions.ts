@@ -3,7 +3,7 @@ import {
   useResumeStore,
   applyResumeFieldToDocument,
 } from '@/store/resume'
-import type { ResumeType } from '@/modules/resume/contracts/snapshot'
+import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
 import type { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
 import useUserStore from '@/store/user'
 

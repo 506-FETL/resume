@@ -1,8 +1,6 @@
-import type {
-  ORDERType,
-  ResumeSchema,
-  VisibilityFormType,
-} from '@/modules/resume/contracts/snapshot'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
+import type { VisibilityFormType } from '@/modules/resume/contracts/schema/visibility'
 import type { CreateTemplateResumeInput } from '@/modules/creation/contracts/creation'
 
 export type ResumeProfile = 'graduate' | 'experienced' | 'career-change'

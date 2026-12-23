@@ -1,5 +1,5 @@
 import type { useQueueDrain } from '../queue/use-queue-drain'
-import { loadRunSources } from './load-run-sources'
+import { loadRunSources } from '@/flows/assistant/run-sources'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
 import { recordAssistantRunCompaction } from '@/flows/assistant/tools/assistant-run'
@@ -14,7 +14,7 @@ import {
   getAssistantAccountGeneration,
 } from '@/flows/assistant/sessions'
 import { prepareConversationContext } from '@/flows/assistant/conversation'
-import { QuotaExceededError } from '@/modules/model/adapters/call'
+import { QuotaExceededError } from '@/modules/model/contracts/quota'
 import { refetchAiQuota } from '@/store/ai-quota'
 import { openUpgradeDialog } from '@/store/upgrade-dialog'
 import useUserStore from '@/store/user'

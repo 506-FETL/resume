@@ -6,7 +6,7 @@ import type {
   FieldValues,
   UseFormReturn,
 } from 'react-hook-form'
-import type { ORDERType } from '@/modules/resume/contracts/snapshot'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { use, useEffect, useRef } from 'react'
 import { EntrySelection } from './entry-selection'
 import { EntryPicker } from './entry-picker'

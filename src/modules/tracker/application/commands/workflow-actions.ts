@@ -1,3 +1,4 @@
+import { trackerBusinessDate } from '@/modules/tracker/domain/process/business-date'
 import type { PersistenceRuntime } from '../workflow/runtime'
 import type { WorkflowDrafts } from './workflow-drafts'
 import type { FieldWrites } from './field-writes'
@@ -81,12 +82,12 @@ export function createWorkflowActions(
           return
         }
 
-        const at = new Date(core.ports.now()).toISOString()
+        const at = new Date(core.ports.now())
 
         const transitioned = transitionJobWorkflow(
           job,
           target,
-          at.slice(0, 10),
+          trackerBusinessDate(at),
           core.ports.createId,
         )
 
@@ -97,7 +98,7 @@ export function createWorkflowActions(
           interview_sub_stages: transitioned.interview_sub_stages,
           activities: appendStatusChangeActivity(job, target, {
             id: core.ports.createId(),
-            at,
+            at: at.toISOString(),
           }),
         })
 

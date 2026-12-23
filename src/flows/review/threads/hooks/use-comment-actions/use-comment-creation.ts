@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
-import { ResumeCommentClientError } from '@/modules/review/adapters/api/client.ts'
-import { beginCommentPerformance } from '@/modules/review/adapters/api/performance.ts'
+import { isCommentError } from '@/modules/review/contracts/errors'
+import { beginCommentPerformance } from '@/composition/review/performance'
 import { useResumeCommentContext } from '../../context'
 import type {
   PendingCommentCreation,
@@ -8,13 +8,11 @@ import type {
 } from '@/modules/review/ui/store/types.ts'
 import type { ResumeCommentThread } from '@/modules/review/contracts/threads'
 import { getPendingCommentAuthor } from './helpers'
-import type { useCommentActor } from './use-comment-access'
 
 export function useCommentCreation(
   setErrorMessage: (value: string | null) => void,
-  prepareActor: ReturnType<typeof useCommentActor>,
 ) {
-  const { beforeWrite, client, invalidateAccess, store } =
+  const { beforeWrite, client, invalidateAccess, prepareActor, store } =
     useResumeCommentContext()
 
   const sendPendingCreation = useCallback(
@@ -100,7 +98,7 @@ export function useCommentCreation(
         })
       } catch (error) {
         if (
-          error instanceof ResumeCommentClientError &&
+          isCommentError(error) &&
           (error.code === 'stale_release' || error.code === 'share_unavailable')
         ) {
           invalidateAccess?.(error.code)

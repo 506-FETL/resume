@@ -5,7 +5,7 @@ import { createResumeSyncSlice } from './actions/resume-sync'
 import { createResumeUiSlice } from './selection/resume-ui'
 import { createTemplateNamesSlice } from './items/template-names'
 import { createResumeLibrarySlice } from './library'
-import useUserStore from '@/store/user'
+import { accountIdentity } from '@/composition/identity/account'
 
 const useResumeListStore = create<ResumeListState>()((set, get) => ({
   ...createResumeListSlice(set, get),
@@ -13,13 +13,13 @@ const useResumeListStore = create<ResumeListState>()((set, get) => ({
   ...createResumeUiSlice(set),
   ...createTemplateNamesSlice(set, get),
   ...createResumeLibrarySlice(set, get),
-  libraryAccountId: useUserStore.getState().currentUser?.id ?? null,
+  libraryAccountId: accountIdentity.getState().userId,
 }))
 
-useUserStore.subscribe((state, previous) => {
-  const accountId = state.currentUser?.id ?? null
+accountIdentity.subscribe((state, previous) => {
+  const accountId = state.userId
 
-  if (accountId === (previous.currentUser?.id ?? null)) return
+  if (accountId === previous.userId) return
 
   const store = useResumeListStore.getState()
 

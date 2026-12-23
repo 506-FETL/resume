@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest'
-import { normalizeResumeFormData } from '@/modules/resume/contracts/snapshot'
+import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
 import { getResumeSections } from '../analysis-rules/resume'
 
 it('归并基本信息、经历和列表时保留字段含义，排除隐藏项并规范日期', () => {

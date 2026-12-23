@@ -2,7 +2,7 @@ import type { RefObject, ComponentType, ComponentProps } from 'react'
 import type {
   TemplateCatalogItem,
   TemplateCardSummary,
-} from '@/modules/template/adapters/source/types'
+} from '@/modules/template/contracts/source'
 import { FileText, ArrowLeft, ArrowRight } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
@@ -17,7 +17,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { DURATION } from '@/lib/motion'
-import { exampleKey } from '@/modules/template/adapters/source/types'
+import { exampleKey } from '@/modules/template/contracts/catalog-keys'
 import { useTemplateCreation } from '../../hooks/use-template-creation'
 import { useTemplatePageStore } from '../../store'
 import TemplateCreationForm from '../creation-form'

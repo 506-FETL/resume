@@ -1,5 +1,5 @@
-import { loadDocumentManager } from '@/modules/resume/adapters/automerge/document/load-manager'
-import { isCloudResumeId } from '@/modules/resume/domain/identity'
+import { loadDocumentManager } from '@/composition/resume/document/loader'
+import { isCloudResumeId } from '@/modules/resume/contracts/identity'
 
 // 确认导航后再准备编辑器。简历库另有可接续的预览。
 export function loadEditor(resumeId: string) {

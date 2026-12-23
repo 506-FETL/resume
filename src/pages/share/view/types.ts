@@ -1,6 +1,6 @@
 import type { ShareCommentAccess } from './hooks/use-share-comment-access'
 import type { TemplateDefinition } from '@/modules/template/domain/definition-schema'
-import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/snapshot'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 
 export type ViewState =
   | { phase: 'loading' }

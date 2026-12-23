@@ -1,20 +1,18 @@
 import { FORM_DATA_KEYS } from '../fields'
 import type { ResumeSchema } from './form'
 import { ensureResumeEntryIds, ensureResumeSectionEntryIds } from './entry-id'
-import {
-  DEFAULT_APPLICATION_INFO,
-  DEFAULT_BASICS,
-  DEFAULT_CAMPUS_EXPERIENCE,
-  DEFAULT_EDU_BACKGROUND,
-  DEFAULT_HOBBIES,
-  DEFAULT_HONORS_CERTIFICATES,
-  DEFAULT_INTERNSHIP_EXPERIENCE,
-  DEFAULT_JOB_INTENT,
-  DEFAULT_PROJECT_EXPERIENCE,
-  DEFAULT_SELF_EVALUATION,
-  DEFAULT_SKILL_SPECIALTY,
-  DEFAULT_WORK_EXPERIENCE,
-} from './form'
+import { DEFAULT_APPLICATION_INFO } from './form/identity/applicationInfo'
+import { DEFAULT_BASICS } from './form/identity/basic'
+import { DEFAULT_CAMPUS_EXPERIENCE } from './form/experience/campusExperience'
+import { DEFAULT_EDU_BACKGROUND } from './form/experience/eduBackground'
+import { DEFAULT_HOBBIES } from './form/qualifications/hobbies'
+import { DEFAULT_HONORS_CERTIFICATES } from './form/qualifications/honorsCertificates'
+import { DEFAULT_INTERNSHIP_EXPERIENCE } from './form/experience/internshipExperience'
+import { DEFAULT_JOB_INTENT } from './form/identity/jobIntent'
+import { DEFAULT_PROJECT_EXPERIENCE } from './form/experience/projectExperience'
+import { DEFAULT_SELF_EVALUATION } from './form/qualifications/selfEvaluation'
+import { DEFAULT_SKILL_SPECIALTY } from './form/qualifications/skillSpecialty'
+import { DEFAULT_WORK_EXPERIENCE } from './form/experience/workExperience'
 
 export const RESUME_FORM_DEFAULTS: ResumeSchema = {
   basics: DEFAULT_BASICS,

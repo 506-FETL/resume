@@ -35,13 +35,20 @@ export function bindCurrentRelease(ports: CurrentReleasePorts) {
   return async (
     resumeId: string,
     getCurrentSource: CurrentResumeShareSnapshotProvider,
+    assertCurrent?: () => void,
   ): Promise<ResolvedResumeShareRelease> => {
     // 当前外观来自保存后的快照。评论正文哈希不包含模板、配色或字体。
+    assertCurrent?.()
+
     const source = await getCurrentSource(resumeId)
 
     for (let attempt = 0; attempt < 3; attempt++) {
+      assertCurrent?.()
+
       const { versionId, documentRevision, projectionReferenceDate, snapshot } =
         await ports.readVersion(resumeId)
+
+      assertCurrent?.()
 
       const anchor = ports.project(source.snapshot, projectionReferenceDate)
       const version = ports.project(snapshot, projectionReferenceDate)

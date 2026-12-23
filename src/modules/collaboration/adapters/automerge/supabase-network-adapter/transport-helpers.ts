@@ -1,10 +1,7 @@
 import supabase from '@/lib/transport/supabase/client'
 import type { Message, PeerId } from '@automerge/automerge-repo'
 import type { RealtimeChannel } from '@supabase/supabase-js'
-import {
-  decodeBase64ToBytes,
-  encodeBytesToBase64,
-} from '@/modules/resume/adapters/automerge/shared'
+import { decodeBase64ToBytes, encodeBytesToBase64 } from '@/lib/data/base64'
 import type { PendingMessageBuffer } from './pending-messages'
 
 export function closeInbox(inboxId: string) {

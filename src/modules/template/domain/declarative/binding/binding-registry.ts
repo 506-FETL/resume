@@ -6,7 +6,7 @@ import type {
   ListBinding,
   RenderScope,
   RichTextBinding,
-} from '../types'
+} from '@/modules/template/contracts/definition'
 import { PROFICIENCY_PERCENTAGE_MAP } from '@/modules/resume/contracts/schema/form/qualifications/skillSpecialty'
 
 export type BindingScope =

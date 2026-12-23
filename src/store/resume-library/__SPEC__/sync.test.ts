@@ -15,11 +15,11 @@ vi.mock('@/modules/resume/adapters/supabase/config', () => ({
   subscribeToResumeConfigUpdates: api.subscribe,
 }))
 
-vi.mock('@/modules/identity/adapters/supabase', () => ({
+vi.mock('@/modules/identity/adapters/supabase/profile', () => ({
   getCurrentUser: api.user,
 }))
 
-vi.mock('@/modules/resume/adapters/supabase/form', () => ({
+vi.mock('@/modules/resume/adapters/supabase/catalog/sync', () => ({
   getAllResumesFromUser: api.cloud,
 }))
 

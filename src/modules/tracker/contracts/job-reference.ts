@@ -1,4 +1,4 @@
-import type { ResumeType } from '@/modules/resume/contracts/snapshot'
+import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
 
 export interface JobContext {
   id: string

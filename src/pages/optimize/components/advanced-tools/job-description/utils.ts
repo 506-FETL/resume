@@ -1,5 +1,5 @@
 import type { JobDescriptionComparisonResult, JobSectionMatch } from './types'
-import type { ResumeSchema } from '@/modules/resume/contracts/snapshot'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import type { AnalysisState } from '@/pages/optimize/types'
 import { SECTION_LABEL_MAP } from '../analysis-rules/const'
 import { uniqueTerms } from '../analysis-rules/matches'

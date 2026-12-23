@@ -1,10 +1,12 @@
-import { startCollaborationLeaseMonitor } from '@/modules/collaboration/adapters/session/lease'
-import { renewCollaborationCommentSession } from '@/modules/collaboration/adapters/session/service'
+import {
+  startCollaborationLeaseMonitor,
+  renewCollaborationCommentSession,
+} from '@/composition/collaboration/connections'
 import type {
   CollaborationSessionSetState,
   CollaborationSessionStore,
   PreparedGuestSession,
-} from '@/modules/collaboration/adapters/session/types'
+} from '@/modules/collaboration/contracts/session'
 import { cleanupSession } from '../lifecycle/lifecycle'
 import type { SessionRuntime } from '../types'
 

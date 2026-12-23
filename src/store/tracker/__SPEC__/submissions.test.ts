@@ -14,7 +14,7 @@ const api = vi.hoisted(() => ({
   getJobSubmissionState: vi.fn(),
   listJobSubmissionRevisions: vi.fn(),
   recordJobSubmission: vi.fn(),
-  getCompanies: vi.fn(),
+  readJobWorkflow: vi.fn(),
   getCompanyDetailField: vi.fn(),
   getCompanyProgressById: vi.fn(),
   reassignTrackerProcess: vi.fn(),
@@ -27,16 +27,14 @@ const api = vi.hoisted(() => ({
   getTrackerJobCounts: vi.fn(),
 }))
 
-vi.mock('@/modules/tracker/adapters/company', () => api)
-vi.mock('@/modules/tracker/adapters/company/queries', () => api)
-vi.mock('@/modules/tracker/adapters/company/mutations', () => api)
-vi.mock('@/modules/tracker/adapters/company/tracker-pages', () => api)
-vi.mock('@/modules/tracker/adapters/tracker-companies', () => api)
-
-vi.mock('@/modules/tracker/adapters/submissions', () => ({
-  ...api,
-  SubmissionSaveError: class extends Error {},
+vi.mock('@/composition/tracker/jobs', () => ({
+  workflowReads: api,
+  workflowCommands: api,
 }))
+
+vi.mock('@/composition/tracker/companies', () => api)
+vi.mock('@/composition/tracker/material', () => api)
+vi.mock('@/composition/tracker/submissions', () => api)
 
 const state = store.getState
 
@@ -251,8 +249,22 @@ test('摘要按需补齐流程与独立字段，版本变化时丢弃旧字段�
 })
 
 test('按 ID 加载页外职位，删除后不接受迟到结果', async () => {
-  api.getCompanies.mockResolvedValueOnce([job('b')]).mockResolvedValueOnce([])
+  api.readJobWorkflow
+    .mockResolvedValueOnce(job('b'))
+    .mockResolvedValueOnce(null)
+
+  const pending = state().ensureJobLoaded('b')
+
+  expect(state().ensureJobLoaded('b')).toBe(pending)
+  await pending
+
+  expect(api.readJobWorkflow).toHaveBeenCalledExactlyOnceWith(
+    'b',
+    expect.any(Function),
+  )
+
   await state().ensureJobLoaded('b')
+  expect(api.readJobWorkflow).toHaveBeenCalledOnce()
   expect(state().jobs.map((j) => j.id)).toEqual(['b', 'a'])
   await expect(state().ensureJobLoaded('missing')).rejects.toThrow(/不可用/)
   api.getCompanyDetailField.mockResolvedValue({ contacts: [] })

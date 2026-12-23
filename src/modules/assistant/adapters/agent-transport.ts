@@ -10,10 +10,8 @@ import {
 import { getToolName, isToolUIPart } from 'ai'
 import type { AgentTransport } from '../application/agent/agent-loop/transport'
 import { serializeAiToolValue } from '@/modules/model/contracts/serialize-tool-value'
-import {
-  toMessageParts,
-  type AgentUIMessage,
-} from '../application/agent/messages/to-message-parts'
+import { toMessageParts, type AgentUIMessage } from './message-parts'
+import { reportedUsage } from './reported-usage'
 
 export const streamAgent: AgentTransport = async function* ({
   model,
@@ -78,12 +76,18 @@ export const streamAgent: AgentTransport = async function* ({
         stopWhen: stepCountIs(maxSteps),
         maxRetries: 0,
         maxOutputTokens,
-        prepareStep: turn.prepareStep,
+        prepareStep: ({ messages }) => turn.prepareStep({ messages }),
         ...(!thinking ? { temperature: 0 } : {}),
         providerOptions: {
           deepseek: { thinking: { type: thinking ? 'enabled' : 'disabled' } },
         },
-        onStepFinish: ({ usage }) => turn.onUsage(usage),
+        onStepFinish: ({ usage }) =>
+          turn.onUsage({
+            inputTokens: usage.inputTokens,
+            outputTokens: usage.outputTokens,
+            totalTokens: usage.totalTokens,
+            reported: reportedUsage(usage),
+          }),
         onFinish: ({ steps, finishReason }) =>
           turn.onFinish(steps.length, finishReason),
       })

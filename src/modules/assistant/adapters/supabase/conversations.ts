@@ -1,11 +1,15 @@
 import type {
+  ConversationCursor,
+  ConversationPage,
+} from '../../contracts/history'
+import type {
   AiConversation,
   AiConversationSearchResult,
 } from '@/modules/assistant/contracts/types'
-import { invalidateConversationSummary } from './history-cache'
+import { invalidateConversationSummary } from '../../application/conversation-history'
 import { mapConversation, SUMMARY_FIELDS } from './conversation-row'
 import supabase from '@/lib/transport/supabase/client'
-import { getCurrentUser } from '@/modules/identity/adapters/supabase'
+import { readSessionOwner } from '@/lib/transport/supabase/session'
 
 function mapConversationSearchResult(row: any): AiConversationSearchResult {
   if (row.role !== null && row.role !== 'user' && row.role !== 'assistant')
@@ -31,13 +35,6 @@ interface SearchConversationOptions {
   limit?: number
   offset?: number
   signal?: AbortSignal
-}
-
-export type ConversationCursor = Pick<AiConversation, 'updatedAt' | 'id'>
-
-export interface ConversationPage {
-  conversations: AiConversation[]
-  next: ConversationCursor | null
 }
 
 export async function listConversations(
@@ -87,7 +84,7 @@ export async function createConversation(
   title = '新对话',
   options: { id?: string; ownerId?: string; signal?: AbortSignal } = {},
 ): Promise<AiConversation> {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   options.signal?.throwIfAborted()
 
@@ -139,7 +136,7 @@ export async function updateConversation(
   id: string,
   patch: { title?: string },
 ): Promise<AiConversation> {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) throw new Error('用户未登录')
 
@@ -160,7 +157,7 @@ export async function updateConversation(
 
 // 触碰 updated_at，使该会话在列表回到顶部（写完消息后调用）
 export async function touchConversation(id: string): Promise<AiConversation> {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) throw new Error('用户未登录')
 
@@ -184,7 +181,7 @@ export async function updateConversationResumeBinding(
   id: string,
   resumeId: string | null,
 ): Promise<void> {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) throw new Error('用户未登录')
 
@@ -196,18 +193,6 @@ export async function updateConversationResumeBinding(
 
   if (error) throw error
 
-  invalidateConversationSummary(user.id, id)
-}
-
-export async function deleteConversation(id: string): Promise<void> {
-  const user = await getCurrentUser()
-
-  if (!user) throw new Error('用户未登录')
-
-  const { deleteConversationExperienceSources } =
-    await import('@/modules/experience/adapters/remote/api')
-
-  await deleteConversationExperienceSources(id)
   invalidateConversationSummary(user.id, id)
 }
 

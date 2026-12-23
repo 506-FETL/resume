@@ -13,7 +13,7 @@ import type {
   AiMessage,
   AiMessagePart,
 } from '@/modules/assistant/contracts/types'
-import type { MessageCursor } from '@/modules/assistant/adapters/supabase'
+import type { MessageCursor } from '@/modules/assistant/contracts/history'
 import { create } from 'zustand'
 import {
   ASSISTANT_CANVAS_STORAGE_KEY,
@@ -28,7 +28,7 @@ import {
 import { readStoredBoolean, writeStoredBoolean } from './sessions/storage'
 import { readAssistantCanvasPreferences } from './preferences/canvas-preferences'
 import { createComposerSlice } from './slices/composer-slice'
-import { recordAssistantRunPhase } from '@/modules/assistant/application/run/history'
+import { recordAssistantRunPhase } from './run-history'
 
 const initialCanvasPreferences = readAssistantCanvasPreferences()
 

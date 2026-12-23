@@ -1,18 +1,18 @@
-import useUserStore from '@/store/user'
+import { accountIdentity } from '@/composition/identity/account'
 import type { TrackerAccountScope } from '@/modules/tracker/contracts/account'
 
 export type { TrackerAccountScope } from '@/modules/tracker/contracts/account'
 
 let scope: TrackerAccountScope = {
-  userId: useUserStore.getState().currentUser?.id ?? null,
+  userId: accountIdentity.getState().userId,
   generation: 0,
 }
 
 const listeners = new Set<() => void>()
 
 // 使用代次覆盖 A → B → A；同账号刷新令牌不会打断输入或清空缓存。
-useUserStore.subscribe((state) => {
-  const userId = state.currentUser?.id ?? null
+accountIdentity.subscribe((state) => {
+  const userId = state.userId
 
   if (userId === scope.userId) return
 

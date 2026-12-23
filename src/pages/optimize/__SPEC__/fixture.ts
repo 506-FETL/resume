@@ -2,7 +2,7 @@ import type {
   AtsEvaluationResult,
   Finding,
 } from '@/modules/optimization/contracts/ats'
-import { normalizeResumeFormData } from '@/modules/resume/contracts/snapshot'
+import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
 import { buildAtsAssessmentInput } from '@/modules/optimization/domain/ats/assessment-input'
 import { normalizeAtsEvaluationResult } from '@/modules/optimization/domain/ats/result'
 

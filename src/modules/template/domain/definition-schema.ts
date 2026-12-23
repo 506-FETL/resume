@@ -1,6 +1,4 @@
-import type { z } from 'zod'
-import type { templateRefSchema } from './declarative/schema'
-import type { TemplateDefinition } from './declarative/types'
+import type { TemplateDefinition } from '@/modules/template/contracts/definition'
 import { templateDefinitionSchema } from './declarative/schema'
 import { TemplateResolutionError } from './errors'
 import {
@@ -19,9 +17,9 @@ export { asTemplateError, TemplateResolutionError } from './errors'
 
 export type { TemplateErrorCode } from './errors'
 
-export type * from './declarative/types'
+export type * from '@/modules/template/contracts/definition'
 
-export type TemplateRef = z.infer<typeof templateRefSchema>
+export type { TemplateRef } from '../contracts/identity'
 
 export function parseTemplateDefinition(input: unknown): TemplateDefinition {
   try {

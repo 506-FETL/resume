@@ -1,10 +1,10 @@
-import type { TemplateSource } from '@/modules/template/adapters/source/types'
+import type { TemplateSource } from '@/modules/template/contracts/source'
 import { create } from 'zustand'
 import {
   asTemplateError,
   TemplateResolutionError,
 } from '@/modules/template/domain/definition-schema'
-import { resumeTemplateSource } from '@/modules/template/adapters/source'
+import { resumeTemplateSource } from '@/composition/template/catalog'
 
 import type {
   ImageResources,

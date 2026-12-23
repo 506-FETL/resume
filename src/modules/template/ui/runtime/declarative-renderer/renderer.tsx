@@ -5,7 +5,7 @@ import { completeProfileFields } from '@/modules/template/domain/declarative/bin
 import type {
   TemplateNode,
   RenderScope,
-} from '@/modules/template/domain/declarative/types'
+} from '@/modules/template/contracts/definition'
 import type { ReactNode } from 'react'
 import { resolveTemplateStyle } from '@/modules/template/domain/declarative/styles/styles'
 import { conditionMatches } from '@/modules/template/domain/declarative/binding/bindings'

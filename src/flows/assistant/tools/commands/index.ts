@@ -1,4 +1,4 @@
-import './misc'
+import './queries'
 import './resume'
 import './tracker'
 import './crud'

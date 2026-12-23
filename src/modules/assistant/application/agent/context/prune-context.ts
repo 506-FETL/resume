@@ -1,4 +1,4 @@
-import type { ModelMessage } from 'ai'
+import type { ContextMessage } from '@/modules/assistant/contracts/model-messages'
 
 const REREADABLE_TOOLS = new Set([
   'get_resume_detail',
@@ -9,15 +9,15 @@ const REREADABLE_TOOLS = new Set([
   'read_resume_preparation',
 ])
 
-export function pruneRepeatedReadResults(
-  messages: ModelMessage[],
-): ModelMessage[] {
+export function pruneRepeatedReadResults<Message extends ContextMessage>(
+  messages: Message[],
+): Message[] {
   const latest = new Map<string, string>()
 
   return messages
     .slice()
     .reverse()
-    .map((message): ModelMessage => {
+    .map((message): Message => {
       if (message.role !== 'tool') return message
 
       return {

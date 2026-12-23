@@ -1,6 +1,9 @@
 import type { ContentSection } from '../../contracts/content'
-import type { TemplateDefinition, TemplateRegion } from './types'
-import type { ResumeAppearanceConfig } from '@/modules/resume/contracts/snapshot'
+import type {
+  TemplateDefinition,
+  TemplateRegion,
+} from '@/modules/template/contracts/definition'
+import type { ResumeAppearanceConfig } from '@/modules/resume/contracts/schema/config/appearance'
 import { TemplateResolutionError } from '../definition-schema'
 import {
   createTemplateStyleEnvironment,

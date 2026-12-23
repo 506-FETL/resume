@@ -6,11 +6,8 @@ import type {
 } from './types'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import supabase from '@/lib/transport/supabase/client'
-import {
-  createRealtimeUserId,
-  getViewportSize,
-  projectPointToViewport,
-} from '../shared'
+import { createRealtimeUserId } from '../shared/realtime-user'
+import { getViewportSize, projectPointToViewport } from '../shared/viewport'
 import {
   bindCursorChannel,
   broadcastCursorPayload,

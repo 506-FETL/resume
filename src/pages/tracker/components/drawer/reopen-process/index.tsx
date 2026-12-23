@@ -21,11 +21,13 @@ import {
 } from '@/components/ui/select'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { DURATION } from '@/lib/motion'
-import { TrackerProcessError } from '@/modules/tracker/adapters/tracker-companies'
+import {
+  TrackerProcessError,
+  getTrackerErrorMessage,
+} from '@/modules/tracker/contracts/errors'
 import useTrackerStore from '../../../store'
 import { APPLICATION_STATUS_CONFIG } from '../../../const'
 import type { ReopenProcessInput } from '@/modules/tracker/contracts/jobs'
-import { getTrackerErrorMessage } from '../../../utils'
 import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,

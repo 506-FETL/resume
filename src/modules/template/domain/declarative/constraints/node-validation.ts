@@ -1,5 +1,9 @@
 import type { BindingScope } from '../binding/binding-registry'
-import type { Binding, ListBinding, TemplateNode } from '../types'
+import type {
+  Binding,
+  ListBinding,
+  TemplateNode,
+} from '@/modules/template/contracts/definition'
 import type { NodeValidationContext } from './validation-context'
 import { isBindingAllowed } from '../binding/binding-registry'
 import { fail } from './validation-context'

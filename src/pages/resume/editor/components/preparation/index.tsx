@@ -1,6 +1,6 @@
 import { ContentSkeleton } from '@/components/loading-skeleton'
 import type { ResumeProfile } from '@/modules/optimization/domain/preparation/types'
-import type { ORDERType } from '@/modules/resume/contracts/snapshot'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { Lightbulb } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { createDeferredComponent } from '@/components/deferred-content'

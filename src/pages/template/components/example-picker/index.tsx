@@ -2,12 +2,12 @@ import type {
   ExampleOption,
   ExampleRef,
   TemplateCatalogItem,
-} from '@/modules/template/adapters/source/types'
+} from '@/modules/template/contracts/source'
 import { Check } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useId } from 'react'
 import { DURATION } from '@/lib/motion'
-import { exampleKey } from '@/modules/template/adapters/source/types'
+import { exampleKey } from '@/modules/template/contracts/catalog-keys'
 import { cn } from '@/lib/utils'
 import { useTemplatePrefetch } from '../../hooks/use-template-prefetch'
 import { useTemplatePageStore } from '../../store.ts'

@@ -1,3 +1,4 @@
+import { toggleError } from '@/modules/share/contracts/publication'
 import type { ComponentProps } from 'react'
 import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
 import { Archive, Eye, History, Power, Settings2, Trash2 } from 'lucide-react'
@@ -100,8 +101,8 @@ export default function ActionDrawer({
       await setActive(share.id, !share.is_active)
       toast.success(share.is_active ? '链接已关闭' : '链接已启用')
       onOpenChange(false)
-    } catch {
-      toast.error('操作失败')
+    } catch (error) {
+      toast.error(toggleError(error))
     }
   }
 

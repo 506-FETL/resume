@@ -2,7 +2,7 @@ import type {
   LatestHistoryVersion,
   ResumeHistoryVersionListItem as Version,
 } from '@/modules/resume/contracts/history'
-import { HISTORY_PAGE_SIZE } from '@/modules/resume/adapters/history/queries/timeline'
+import { HISTORY_PAGE_SIZE } from '@/modules/resume/contracts/history-list'
 import { matchesVersionFilter } from '../../filter'
 import type { Get, HistoryRuntime, Set, TimelinePage } from './types'
 import { mergeVersions, pageKey, visiblePage } from './timeline'

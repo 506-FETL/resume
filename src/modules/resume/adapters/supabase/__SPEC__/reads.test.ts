@@ -5,11 +5,9 @@ import {
   result,
   reject,
 } from '../../../../../lib/transport/supabase/__SPEC__/query-client'
-import {
-  getResumeOptions,
-  getResumeSummaries,
-} from '../../../../library/adapters/supabase/summaries'
-import * as library from '../../../../library/adapters/supabase/library'
+import { getResumeOptions, getResumeSummaries } from '../catalog/summaries'
+import * as library from '../catalog/library'
+import { readLatestAtsSelection } from '@/composition/optimization/reports'
 import * as ats from '../../../../optimization/adapters/ats'
 import { collectPages } from '../../../../../lib/transport/supabase/pagination'
 
@@ -82,7 +80,7 @@ it('列表各筛选条件独立，搜索传正文，父简历分批取名称', a
 it('已知简历按目标取报告，最近一份报告与简历可分别缺失', async () => {
   result({ ...item, reports: [] })
 
-  expect(await ats.readLatestAtsSelection(id)).toEqual({
+  expect(await readLatestAtsSelection(id)).toEqual({
     resume: item,
     report: null,
   })
@@ -90,14 +88,14 @@ it('已知简历按目标取报告，最近一份报告与简历可分别缺失'
   expect(db.eq).toHaveBeenCalledWith('reports.user_id', 'owner')
   result({ id: 1, resume: null })
 
-  expect(await ats.readLatestAtsSelection(null)).toEqual({
+  expect(await readLatestAtsSelection(null)).toEqual({
     resume: null,
     report: { id: 1 },
   })
 
   result(null)
 
-  expect(await ats.readLatestAtsSelection(id)).toEqual({
+  expect(await readLatestAtsSelection(id)).toEqual({
     resume: null,
     report: null,
   })

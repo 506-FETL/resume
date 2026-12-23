@@ -147,7 +147,7 @@ export function createWorkflowRuntime(
   }
 
   const clearTimer = (runtime: Runtime) => {
-    if (runtime.timer !== null) clearTimeout(runtime.timer)
+    runtime.timer?.()
 
     runtime.timer = null
   }

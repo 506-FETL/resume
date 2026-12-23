@@ -3,7 +3,7 @@ import type {
   AiConversation,
   AiMessage,
 } from '@/modules/assistant/contracts/types'
-import type { ConversationCursor } from '@/modules/assistant/adapters/supabase/conversations'
+import type { ConversationCursor } from '@/modules/assistant/contracts/history'
 import type { AssistantStore } from '../state'
 
 export interface HistorySlice {

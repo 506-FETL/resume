@@ -1,3 +1,4 @@
+import { citationPath } from '@/modules/assistant/contracts/citation'
 import { OriginalPreviewPlaceholder } from '@/flows/experience/original-preview/placeholder'
 import { useCallback, useState } from 'react'
 import type { ExperienceSourceReadResult } from '@/modules/experience/contracts/types'
@@ -156,9 +157,7 @@ export default function SourceViewer() {
             onClick={() => {
               setOpen(false)
 
-              navigate(
-                `/experience?${new URLSearchParams({ sourceId: source.sourceId, versionId: source.versionId, ...(source.blockId ? { blockId: source.blockId } : {}), ...(source.page ? { page: String(source.page) } : {}), ...(source.sheet ? { sheet: source.sheet } : {}) })}`,
-              )
+              navigate(citationPath(source))
             }}
           >
             在职业档案中管理

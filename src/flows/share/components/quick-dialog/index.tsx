@@ -15,7 +15,9 @@ import { toast } from 'sonner'
 import { createDeferredComponent } from '@/components/deferred-content'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import useShareStore from '@/flows/share/store'
+import useShareStore, { readShareGeneration } from '@/flows/share/store'
+import { captureSubmission } from '@/flows/share/publication/guard'
+import { IncompleteShareCreation } from '@/modules/share/contracts/publication'
 import ArchiveDialog from '../archive-dialog'
 import DeleteDialog from '../delete-dialog'
 import SettingsDialog from '../settings-dialog'
@@ -120,28 +122,39 @@ function QuickDialog({ getSnapshot, returnFocusTo }: QuickDialogProps) {
   ) => {
     if (!openForResumeId) return false
 
+    const { generation, assertCurrent } = captureSubmission()
+
+    const job = useJobContextStore.getState().context
+
     try {
       const { resolveResumeShareRelease } =
         await import('@/flows/share/publication/source')
+
+      assertCurrent()
 
       const release = await resolveResumeShareRelease({
         resumeId: openForResumeId,
         displayName: openForResumeName,
         selection,
+        assertCurrent,
         getCurrentSource: async () => getSnapshot(),
       })
 
-      const job = useJobContextStore.getState().context
+      assertCurrent()
 
       await createRelease(openForResumeId, release, {
         ...options,
         jobId: job?.resumeId === openForResumeId ? job.id : undefined,
       })
 
+      assertCurrent()
       toast.success('分享链接已生成')
 
       return true
     } catch (error) {
+      if (generation !== readShareGeneration()) return false
+      if (error instanceof IncompleteShareCreation) throw error
+
       toast.error(error instanceof Error ? error.message : '生成失败，请重试')
 
       return false

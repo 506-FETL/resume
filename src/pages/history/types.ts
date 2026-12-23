@@ -1,10 +1,10 @@
-import type { ResumeType } from '@/modules/resume/contracts/snapshot'
+import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
 import type {
   ResumeHistoryVersionListItem,
   ResumeSnapshot,
-} from '@/modules/resume/adapters/history'
+} from '@/modules/resume/contracts/history'
 
-export type { RestoreStrategy } from '@/modules/resume/adapters/history'
+export type { RestoreStrategy } from '@/modules/resume/contracts/history'
 
 export type HistorySelection = number | 'current'
 

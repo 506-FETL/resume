@@ -1,0 +1,10 @@
+provider	loading	runtime	consumer	symbols
+src/composition/share/creation.ts	static	browser	src/flows/share/publication/create.ts	generateToken,insertShareRelease
+src/composition/share/management.ts	static	browser	src/flows/share/publication/create.ts	getResumeShareRecord,listResumeShares
+src/composition/share/management.ts	static	browser	src/flows/share/store.ts	listResumeShares,readShareManagementCounts,readShareManagementPage
+src/composition/share/owner-actions.ts	dynamic	browser	src/flows/share/store.ts	archiveResumeShare,deleteResumeShare,setResumeShareActive,updateResumeShareSettings
+src/composition/share/owner-actions.ts	static	browser	src/flows/share/publication/create.ts	deleteResumeShare,updateResumeShareSettings
+src/composition/share/publication.ts	dynamic	browser	src/flows/share/store.ts	publishResumeShareRelease
+src/composition/share/request.ts	static	browser	src/routes/share/view.ts	requestSharedResume
+src/composition/share/view.ts	static	browser	src/pages/share/components/detail/preview/index.tsx	fetchSharedResume
+src/composition/share/view.ts	static	browser	src/pages/share/view/hooks/use-share-view.ts	fetchSharedResume

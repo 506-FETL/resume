@@ -29,69 +29,81 @@ export interface AssistantRunEvent {
   toolState?: string
 }
 
-let currentRun: AssistantRun | null = null
-const events: AssistantRunEvent[] = []
+export function createRunHistory(now: () => number) {
+  let currentRun: AssistantRun | null = null
+  const events: AssistantRunEvent[] = []
 
-export const getAssistantRun = () => currentRun
+  const getAssistantRun = () => currentRun
 
-export const getAssistantRunEvents = () => [...events]
+  const getAssistantRunEvents = () => [...events]
 
-export function recordAssistantRunPhase(phase: AssistantRunEvent['phase']) {
-  if (!currentRun) return
+  function recordAssistantRunPhase(phase: AssistantRunEvent['phase']) {
+    if (!currentRun) return
 
-  events.push({
-    runId: currentRun.runId,
-    phase,
-    elapsedMs: Math.round(performance.now() - currentRun.startedAt),
-    ...(currentRun.toolName ? { toolName: currentRun.toolName } : {}),
-  })
+    events.push({
+      runId: currentRun.runId,
+      phase,
+      elapsedMs: Math.round(now() - currentRun.startedAt),
+      ...(currentRun.toolName ? { toolName: currentRun.toolName } : {}),
+    })
 
-  if (events.length > 200) events.splice(0, events.length - 200)
-}
+    if (events.length > 200) events.splice(0, events.length - 200)
+  }
 
-export function recordAssistantRunCompaction(event: ContextCompactionEvent) {
-  if (!currentRun) return
+  function recordAssistantRunCompaction(event: ContextCompactionEvent) {
+    if (!currentRun) return
 
-  events.push({
-    runId: currentRun.runId,
-    phase: 'compacting',
-    elapsedMs: Math.round(performance.now() - currentRun.startedAt),
-    compaction: event,
-  })
+    events.push({
+      runId: currentRun.runId,
+      phase: 'compacting',
+      elapsedMs: Math.round(now() - currentRun.startedAt),
+      compaction: event,
+    })
 
-  if (events.length > 200) events.splice(0, events.length - 200)
-}
+    if (events.length > 200) events.splice(0, events.length - 200)
+  }
 
-export function recordAssistantRunToolResult(event: {
-  toolName: string
-  state: string
-  toolCallId: string
-}) {
-  if (!currentRun) return
+  function recordAssistantRunToolResult(event: {
+    toolName: string
+    state: string
+    toolCallId: string
+  }) {
+    if (!currentRun) return
 
-  events.push({
-    runId: currentRun.runId,
-    phase: 'generating',
-    elapsedMs: Math.round(performance.now() - currentRun.startedAt),
-    toolName: event.toolName,
-    toolCallId: event.toolCallId,
-    toolState: event.state,
-  })
+    events.push({
+      runId: currentRun.runId,
+      phase: 'generating',
+      elapsedMs: Math.round(now() - currentRun.startedAt),
+      toolName: event.toolName,
+      toolCallId: event.toolCallId,
+      toolState: event.state,
+    })
 
-  if (events.length > 200) events.splice(0, events.length - 200)
-}
+    if (events.length > 200) events.splice(0, events.length - 200)
+  }
 
-export function startRun(run: AssistantRun, identity: AssistantRunIdentity) {
-  currentRun = run
+  function startRun(run: AssistantRun, identity: AssistantRunIdentity) {
+    currentRun = run
 
-  events.push({
-    runId: run.runId,
-    phase: 'preparing',
-    elapsedMs: 0,
-    identity: { ...identity },
-  })
-}
+    events.push({
+      runId: run.runId,
+      phase: 'preparing',
+      elapsedMs: 0,
+      identity: { ...identity },
+    })
+  }
 
-export function finishRun(run: AssistantRun) {
-  if (currentRun === run) currentRun = null
+  function finishRun(run: AssistantRun) {
+    if (currentRun === run) currentRun = null
+  }
+
+  return {
+    getAssistantRun,
+    getAssistantRunEvents,
+    recordAssistantRunCompaction,
+    recordAssistantRunPhase,
+    recordAssistantRunToolResult,
+    startRun,
+    finishRun,
+  }
 }

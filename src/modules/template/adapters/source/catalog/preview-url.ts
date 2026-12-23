@@ -13,6 +13,3 @@ export function templatePreviewUrl(
     projectUrl,
   ).href
 }
-
-export const getTemplatePreviewUrl = (asset: TemplateAssetRef) =>
-  templatePreviewUrl(import.meta.env.VITE_SUPABASE_URL, asset)

@@ -1,6 +1,6 @@
 import { loadComponent } from '@/lib/loading/load-component'
 import { storeImportResult } from './import-result'
-import { extractResumeFile } from '@/modules/import/adapters/extract'
+import { extractResumeFile } from '@/composition/import/extract'
 import {
   organizeResumeText,
   type ImportStage,
@@ -8,7 +8,7 @@ import {
 import {
   preparationScope,
   updatePreparation,
-} from '@/modules/optimization/adapters/preparation/storage'
+} from '@/composition/optimization/preparation'
 import useCurrentResumeStore from '@/store/resume/current'
 import useUserStore from '@/store/user'
 import type { Dispatch, SetStateAction } from 'react'
@@ -117,7 +117,7 @@ export function useCreationFlow({
     try {
       if (file?.name.toLowerCase().endsWith('.json')) {
         const { restoreBackup } =
-          await import('@/modules/resume/adapters/indexeddb/storage/backup')
+          await import('@/composition/resume/offline/backup')
 
         if (!isCurrent()) return
 

@@ -1,3 +1,4 @@
+import { CollaborationSessionManager } from '@/modules/collaboration/adapters/automerge/session-manager'
 import { next as Automerge } from '@automerge/automerge'
 import { Repo } from '@automerge/automerge-repo'
 import { it, expect, vi, afterEach, beforeEach } from 'vitest'
@@ -9,12 +10,12 @@ import {
 import { DocumentManager } from '../manager'
 import { loadDocumentManager } from '../load-manager'
 import { AutomergeDocumentPersistence } from '../persistence'
-import { decodeDocumentData, encodeBytesToBase64 } from '../../shared'
-import { setLeaf } from '../set-leaf'
+import { decodeDocumentData, encodeBytesToBase64 } from '../../shared/utils'
+import { setLeaf } from '@/modules/resume/application/document/set-leaf'
 
 const { repo } = vi.hoisted(() => ({ repo: vi.fn() }))
 
-vi.mock('../../repo', () => ({ getAutomergeRepo: repo }))
+vi.mock('../../repo/repo-instance', () => ({ getAutomergeRepo: repo }))
 
 vi.mock(
   '../../../../../collaboration/adapters/automerge/supabase-network-adapter',
@@ -212,7 +213,9 @@ it('同会话重新激活后旧连接的清理不能断开新连接，销毁后�
     .spyOn(repository.networkSubsystem, 'removeNetworkAdapter')
     .mockImplementation(() => {})
 
-  await expect(manager.enableCollaboration('s')).rejects.toThrow('未初始化')
+  await expect(
+    manager.enableCollaboration('s', {}, CollaborationSessionManager),
+  ).rejects.toThrow('未初始化')
 
   await expect(manager.broadcastCollaborationEvent('ping')).rejects.toThrow(
     '尚未建立',
@@ -225,8 +228,17 @@ it('同会话重新激活后旧连接的清理不能断开新连接，销毁后�
     '尚未建立',
   )
 
-  const old = await manager.enableCollaboration('s')
-  const active = await manager.enableCollaboration('s')
+  const old = await manager.enableCollaboration(
+    's',
+    {},
+    CollaborationSessionManager,
+  )
+
+  const active = await manager.enableCollaboration(
+    's',
+    {},
+    CollaborationSessionManager,
+  )
 
   expect(add).toHaveBeenCalledOnce()
   expect(active.adapter).toBe(old.adapter)
@@ -306,4 +318,35 @@ it('同时加载共享同一模块，按真实文档标记区分旧版字节、�
 
   setLeaf(target, ['entries', '0', 'name'], '文段')
   expect(target).toEqual({ entries: [{ name: '文段' }] })
+})
+
+it('生成中不落盘空白编辑文档，完成后以最新正文和真实修订建档', async () => {
+  const row = {
+    template_binding: binding,
+    derived_status: 'generating',
+    updated_at: 'r1',
+    self_evaluation: { content: '旧' },
+  }
+
+  result(row)
+  await expect(manager.initialize(null)).rejects.toThrow('正在生成')
+  expect(db.rpc).not.toHaveBeenCalled()
+
+  result({
+    ...row,
+    derived_status: 'ready',
+    updated_at: 'r2',
+    self_evaluation: { content: '新' },
+  })
+
+  result(record)
+
+  const handle = await manager.initialize(null)
+
+  expect(handle.doc()?.self_evaluation?.content).toBe('新')
+
+  expect(db.rpc).toHaveBeenCalledWith(
+    'save_resume_document',
+    expect.objectContaining({ p_expected_updated_at: 'r2' }),
+  )
 })

@@ -1,54 +1,18 @@
-import { notifyWorkspaceChanges } from '@/modules/workspace/adapters/changes'
-import type {
-  ResumeTemplateBinding,
-  ResumeType,
-} from '@/modules/resume/contracts/snapshot'
+import { resumeChanges } from '@/modules/resume/application/changes'
+import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
+import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
 import type { ResumeLabel } from '../../contracts/label'
 import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 import {
   isCloudResumeId,
   ResumeNotFoundError,
-} from '@/modules/resume/domain/identity'
-import { toTemplateBinding } from '@/modules/template/domain/binding'
-import { getDefaultTemplateSelection } from '@/modules/template/adapters/source/default-selection'
-import { resolveTemplate } from '@/modules/template/application/runtime/resolve-template'
-import { resumeTemplateSource } from '@/modules/template/adapters/source'
-import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/snapshot'
+} from '@/modules/resume/contracts/identity'
+import { templateDefaults } from '@/modules/resume/application/template-defaults'
+import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/schema/config/appearance'
 import supabase from '@/lib/transport/supabase/client'
-import { getCurrentUser } from '@/modules/identity/adapters/supabase'
+import { readSessionOwner } from '@/lib/transport/supabase/session'
 import { RESUME_PERSISTED_FIELDS } from '../../contracts/persisted-fields'
-import { ensureCloudResumeTemplateBinding } from '@/modules/template/adapters/supabase/template-binding'
-
-export async function getAllResumesFromUser() {
-  const user = await getCurrentUser()
-
-  if (!user) throw new Error('用户未登陆')
-
-  const { data, error } = await supabase
-    .from('resume_config')
-    .select(
-      'id,resume_id,created_at,updated_at,type,display_name,description,parent_resume_id,linked_jd_text,derived_metadata,derived_status,template_binding',
-    )
-    .eq('user_id', user.id)
-    .order('created_at', { ascending: false })
-
-  if (error) {
-    throw error
-  }
-
-  return Promise.all(
-    data.map(async (resume) => {
-      const templateBinding = await ensureCloudResumeTemplateBinding(
-        resume.resume_id,
-        user.id,
-        resume.template_binding,
-      )
-
-      return { ...resume, template_binding: templateBinding, templateBinding }
-    }),
-  )
-}
 
 type OfflineUploadInfo = { display_name: string; description?: string }
 
@@ -83,7 +47,7 @@ export async function uploadOfflineResumeToCloud(
       ? ['resume_id', 'display_name', 'updated_at', ...FORM_DATA_KEYS].join(',')
       : 'resume_id'
 
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) throw new Error('用户未登陆')
   if (options && user.id !== options.expectedOwner)
@@ -158,7 +122,7 @@ export async function uploadOfflineResumeToCloud(
     const existing = await findExisting()
 
     if (existing) return verifyExisting(existing)
-    if ((await getCurrentUser())?.id !== user.id)
+    if ((await readSessionOwner())?.id !== user.id)
       throw new Error('登录状态已改变')
   }
 
@@ -179,7 +143,7 @@ export async function uploadOfflineResumeToCloud(
     throw error
   }
 
-  notifyWorkspaceChanges(user.id, 'versions', 'weeklyEdits')
+  resumeChanges.publish(user.id, 'created')
   notifyResumeReadChanged(data.resume_id)
 
   return data
@@ -197,18 +161,19 @@ export async function createNewResume(
     sections?: Partial<Record<(typeof FORM_DATA_KEYS)[number], unknown>>
   },
 ) {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) throw new Error('用户未登陆')
 
   if (options?.expectedOwner && user.id !== options.expectedOwner)
     throw new Error('登录账号已改变，请重新确认创建简历')
 
-  const binding =
-    options?.templateBinding ??
-    toTemplateBinding((await getDefaultTemplateSelection()).template)
+  const { binding, appearance } = await templateDefaults().creationDefaults(
+    options?.templateBinding,
+  )
 
-  const definition = await resolveTemplate(resumeTemplateSource, binding)
+  if ((await readSessionOwner())?.id !== user.id)
+    throw new Error('登录账号已改变，请重新确认创建简历')
 
   const { data, error } = await supabase
     .from('resume_config')
@@ -217,7 +182,7 @@ export async function createNewResume(
       user_id: user.id,
       type,
       template_binding: binding,
-      ...definition.appearanceDefaults,
+      ...appearance,
       ...info,
     })
     .select('resume_id')
@@ -230,60 +195,44 @@ export async function createNewResume(
   if (!isCloudResumeId(data?.resume_id))
     throw new Error('未收到新简历的编号，请在简历库中核对')
 
-  notifyWorkspaceChanges(user.id, 'versions', 'weeklyEdits')
+  resumeChanges.publish(user.id, 'created')
   notifyResumeReadChanged(data.resume_id)
 
   return { resume_id: data.resume_id }
 }
 
-/**
- * 删除简历
- * @param id 标识值
- * @param by 按哪个列删除，默认 'resume_id'
- */
-export async function deleteResume(
-  id: string,
-  by: 'resume_id' | 'id' = 'resume_id',
-) {
-  if (by === 'resume_id' && !isCloudResumeId(id))
-    throw new ResumeNotFoundError()
+export async function deleteResume(id: string) {
+  if (!isCloudResumeId(id)) throw new ResumeNotFoundError()
 
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) throw new Error('用户未登陆')
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('resume_config')
     .delete()
-    .eq(by, id)
+    .eq('resume_id', id)
     .eq('user_id', user.id)
+    .select('resume_id')
+    .maybeSingle()
 
   if (error) {
     throw error
   }
 
-  notifyWorkspaceChanges(
-    user.id,
-    'jobs',
-    'ats',
-    'trend',
-    'versions',
-    'weeklyEdits',
-  )
+  if (data?.resume_id !== id) throw new ResumeNotFoundError()
 
-  notifyResumeReadChanged(by === 'resume_id' ? id : undefined)
+  resumeChanges.publish(user.id, 'deleted')
+  notifyResumeReadChanged(data.resume_id)
 
   return true
 }
-
-/** @deprecated 使用 deleteResume(id, 'id') 替代 */
-export const deleteResumeFromId = (id: string) => deleteResume(id, 'id')
 
 export async function deleteOwnedResumes(ownerId: string, ids: string[]) {
   if (!ids.length || !ids.every(isCloudResumeId))
     throw new ResumeNotFoundError()
 
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (user?.id !== ownerId) throw new Error('登录状态已改变')
 
@@ -296,15 +245,7 @@ export async function deleteOwnedResumes(ownerId: string, ids: string[]) {
 
   if (error) throw error
 
-  if (data.length)
-    notifyWorkspaceChanges(
-      ownerId,
-      'jobs',
-      'ats',
-      'trend',
-      'versions',
-      'weeklyEdits',
-    )
+  if (data.length) resumeChanges.publish(ownerId, 'deleted')
 
   // 权限或记录发生变化时，成功响应也可能没有删除全部目标。
   return data.map(({ resume_id }) => {

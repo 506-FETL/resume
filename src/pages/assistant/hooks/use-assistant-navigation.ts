@@ -7,15 +7,15 @@ import {
   forgetAssistantReturnPath,
   resolveAssistantReturnPath,
 } from '@/routes/assistant/navigation'
-import { deleteConversation } from '@/modules/assistant/adapters/supabase/conversations'
+import { deleteConversation } from '@/composition/assistant/delete-conversation'
 import {
   getHistoricalMessage,
   listMessages,
-} from '@/modules/assistant/adapters/supabase/messages'
+  loadConversationSummary,
+} from '@/composition/assistant/history'
 import { CONVERSATION_BOTTOM_TARGET } from '../const'
 import {
   loadAssistantMessages,
-  loadConversationSummary,
   useConversationReadScope,
 } from './conversation/conversation-reads'
 import { getErrorMessage } from '@/utils'

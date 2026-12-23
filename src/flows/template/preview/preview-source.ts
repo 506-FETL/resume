@@ -3,10 +3,9 @@ import {
   isCloudResumeId,
   isOfflineResumeId,
   ResumeNotFoundError,
-} from '@/modules/resume/domain/identity'
+} from '@/modules/resume/contracts/identity'
 import { readResumeListTemplateBinding } from '@/modules/template/domain/list-binding'
-import { RESUME_RENDER_SELECTOR } from '@/modules/resume/contracts/persisted-fields'
-import { readOwnedResumeRow } from '@/modules/resume/adapters/supabase/read-owned-row'
+import { readOwnedRenderSource } from '@/composition/resume/content/owned-content'
 
 export async function readResumePreviewSource(
   { resumeId, accountId }: ResumePreviewRequest,
@@ -14,16 +13,10 @@ export async function readResumePreviewSource(
 ): Promise<Record<string, unknown>> {
   if (isOfflineResumeId(resumeId)) {
     const [record, { hydrateOfflineResumeData }] = await Promise.all([
-      import('@/modules/resume/adapters/indexeddb/storage/database').then(
-        async ({ getDB }) => {
-          const db = await getDB()
-
-          signal.throwIfAborted()
-
-          return db.get('resumes', resumeId)
-        },
+      import('@/composition/resume/offline/local-availability').then(
+        ({ readStoredResume }) => readStoredResume(resumeId, signal),
       ),
-      import('@/modules/resume/adapters/indexeddb/appearance'),
+      import('@/composition/resume/offline/local-appearance'),
     ])
 
     signal.throwIfAborted()
@@ -43,12 +36,7 @@ export async function readResumePreviewSource(
 
   signal.throwIfAborted()
 
-  const row = await readOwnedResumeRow(
-    resumeId,
-    accountId,
-    RESUME_RENDER_SELECTOR,
-    signal,
-  )
+  const row = await readOwnedRenderSource(resumeId, accountId, signal)
 
   signal.throwIfAborted()
 
@@ -62,7 +50,7 @@ async function previewBinding(value: unknown) {
 
   // 旧简历按已发布的默认版本显示，预览不改写正文或其更新时间。
   const { resolveDefaultTemplateBinding } =
-    await import('@/modules/template/adapters/source/default-selection')
+    await import('@/composition/template/default-selection')
 
   return resolveDefaultTemplateBinding(value)
 }

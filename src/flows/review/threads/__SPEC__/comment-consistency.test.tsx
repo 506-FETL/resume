@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { ResumeCommentClient } from '../../../../modules/review/adapters/api/client'
+import { createCommentSession } from '@/composition/review/comments'
 import { ResumeCommentContext } from '../comment-context'
 import { createResumeCommentStore } from '../../../../modules/review/ui/store/create-store'
 import { useCommentActions } from '../hooks/use-comment-actions'
@@ -18,13 +18,16 @@ import {
   failure,
 } from './fixtures'
 
-vi.mock(
-  '../../../../modules/review/adapters/api/client/transport/auth-token',
-  () => ({
-    cachedAuthUserId: 'reader',
-    getCommentAuthToken: async () => 'session',
-  }),
-)
+vi.mock('@/lib/transport/supabase/client', () => ({
+  default: {
+    auth: {
+      onAuthStateChange: vi.fn(),
+      getSession: async () => ({
+        data: { session: { user: { id: 'reader' }, access_token: 'session' } },
+      }),
+    },
+  },
+}))
 
 vi.mock('@/store/user', () => ({
   default: { getState: () => ({ currentUser: null }) },
@@ -41,14 +44,21 @@ function setup() {
 
   state().replaceScope(bootstrap())
 
-  const client = new ResumeCommentClient(share)
+  const session = createCommentSession(share)
+  const prepareActor = vi.fn(session.prepareActor)
   const invalidateAccess = vi.fn()
   const beforeWrite = vi.fn(async () => {})
 
   const { result } = renderHook(useCommentActions, {
     wrapper: ({ children }) => (
       <ResumeCommentContext
-        value={{ store, client, invalidateAccess, beforeWrite }}
+        value={{
+          store,
+          client: session.client,
+          prepareActor,
+          invalidateAccess,
+          beforeWrite,
+        }}
       >
         {children}
       </ResumeCommentContext>
@@ -67,7 +77,7 @@ function setup() {
 
   return {
     ...network(),
-    client,
+    prepareActor,
     state,
     invalidateAccess,
     beforeWrite,
@@ -79,7 +89,7 @@ function setup() {
 test.each(['beforeWrite', 'identity', 'acknowledgement'])(
   '切换评论来源时丢弃旧操作，等待阶段为 %s',
   async (phase) => {
-    const { state, client, fetch, switchVersion, actions, beforeWrite } =
+    const { state, prepareActor, fetch, switchVersion, actions, beforeWrite } =
       setup()
 
     let release!: () => void
@@ -88,15 +98,8 @@ test.each(['beforeWrite', 'identity', 'acknowledgement'])(
       release = done
     })
 
-    const identity = vi.spyOn(client, 'hasAuthenticatedSession')
-
     if (phase === 'beforeWrite') beforeWrite.mockReturnValueOnce(waiting)
-    if (phase === 'identity')
-      identity.mockImplementationOnce(async () => {
-        await waiting
-
-        return true
-      })
+    if (phase === 'identity') prepareActor.mockReturnValueOnce(waiting)
 
     fetch.mockImplementationOnce(async () => {
       await waiting
@@ -122,7 +125,7 @@ test.each(['beforeWrite', 'identity', 'acknowledgement'])(
         phase === 'beforeWrite'
           ? beforeWrite
           : phase === 'identity'
-            ? identity
+            ? prepareActor
             : fetch,
       ).toHaveBeenCalledOnce(),
     )

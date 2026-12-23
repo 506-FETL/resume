@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
-import type { ResumeCommentClient } from '@/modules/review/adapters/api/client.ts'
+import type { CommentClient } from '@/modules/review/contracts/session'
 import type { createResumeCommentStore } from '@/modules/review/ui/store/create-store.ts'
 
 export interface ResumeCommentContextValue {
-  client: ResumeCommentClient
+  client: CommentClient
+  prepareActor: () => Promise<void>
   store: ReturnType<typeof createResumeCommentStore>
   beforeWrite?: () => Promise<void>
   invalidateAccess?: (reason: 'stale_release' | 'share_unavailable') => void

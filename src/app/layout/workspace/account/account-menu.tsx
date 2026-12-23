@@ -54,8 +54,7 @@ export function AccountMenu({
 
   const handleSignOut = async () => {
     try {
-      const { SignOut } =
-        await import('@/modules/identity/adapters/supabase/auth')
+      const { SignOut } = await import('@/composition/identity/session')
 
       await SignOut()
       setOpenMobile(false)

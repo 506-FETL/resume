@@ -1,0 +1,25 @@
+provider	loading	runtime	consumer	symbols
+src/composition/experience/catalog.ts	static	browser	src/pages/assistant/store/source-scope.ts	readSourceCatalogPage
+src/composition/experience/catalog.ts	static	browser	src/store/experience-sources/reads.ts	listArchivePage
+src/composition/experience/changes.ts	dynamic	browser	src/composition/assistant/delete-conversation.ts	deleteConversationExperienceSources
+src/composition/experience/changes.ts	static	browser	src/flows/experience/upload/persist.ts	saveExperienceSource
+src/composition/experience/changes.ts	static	browser	src/store/experience-sources/mutations.ts	deleteExperienceSource,renameExperienceSource
+src/composition/experience/file-view.ts	dynamic	browser	src/flows/assistant/file-turn.ts	isOfficeFileView,renderExperienceFileView
+src/composition/experience/file-view.ts	static	browser	src/flows/experience/library/file-citation-view/page-preview.tsx	isOfficeFileView,renderExperienceFileView,type RenderedFilePage
+src/composition/experience/pdf.ts	static	browser	src/flows/experience/original-preview/pdf/use-pdf-preview.ts	loadPdfEngine
+src/composition/experience/pdf.ts	static	browser	src/flows/experience/original-preview/viewers.tsx	loadPdfEngine
+src/composition/experience/read-file.ts	dynamic	browser	src/flows/experience/read-content.ts	readExperienceFile
+src/composition/experience/relations.ts	static	browser	src/flows/assistant/conversation.ts	getExperienceRelations
+src/composition/experience/relations.ts	static	browser	src/flows/assistant/run-sources.ts	getExperienceRelations,setExperienceRelations
+src/composition/experience/relations.ts	static	browser	src/flows/experience/relations/index.tsx	getExperienceRelations,setExperienceRelations
+src/composition/experience/relations.ts	static	browser	src/pages/assistant/components/conversation-sources/index.tsx	setExperienceRelations
+src/composition/experience/sources.ts	static	browser	src/flows/assistant/evidence.ts	searchExperienceSources
+src/composition/experience/sources.ts	static	browser	src/flows/assistant/run-sources.ts	readExperienceSourceMetadata
+src/composition/experience/sources.ts	static	browser	src/pages/assistant/tool-retry.ts	readExperienceSourceMetadata
+src/composition/experience/sources.ts	static	browser	src/pages/experience/components/source-detail/copy-source-button/index.tsx	readExperienceSourceText
+src/composition/experience/sources.ts	static	browser	src/store/experience-sources/metadata.ts	readExperienceSourceMetadata
+src/composition/experience/sources.ts	static	browser	src/store/experience-sources/mutations.ts	getExperienceSourceMetadata
+src/composition/experience/sources.ts	static	browser	src/store/experience-sources/reads.ts	downloadExperienceSource,listExperienceSources,readExperienceSource
+src/composition/experience/sources.ts	type	browser	src/store/experience-sources/types.ts	type listExperienceSources
+src/composition/experience/spreadsheet.ts	static	browser	src/flows/experience/original-preview/spreadsheet/spreadsheet-preview.tsx	createSpreadsheetSession
+src/composition/experience/spreadsheet.ts	type	browser	src/flows/experience/original-preview/spreadsheet/spreadsheet-preview.tsx	type SpreadsheetPage

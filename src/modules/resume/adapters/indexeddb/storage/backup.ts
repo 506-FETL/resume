@@ -1,14 +1,12 @@
 import { z } from 'zod'
-import {
-  DEFAULT_ORDER,
-  resumeSchema,
-  resumeTypeEnum,
-  visibilityFormsSchema,
-  normalizeThemeConfig,
-  normalizeFontConfig,
-  normalizeSpacingConfig,
-  resolveResumeTemplateBinding,
-} from '@/modules/resume/contracts/snapshot'
+import { DEFAULT_ORDER } from '@/modules/resume/contracts/fields'
+import { resumeSchema } from '@/modules/resume/contracts/schema/form'
+import { resumeTypeEnum } from '@/modules/resume/contracts/schema/persisted'
+import { visibilityFormsSchema } from '@/modules/resume/contracts/schema/visibility'
+import { normalizeThemeConfig } from '@/modules/resume/contracts/schema/config/theme'
+import { normalizeFontConfig } from '@/modules/resume/contracts/schema/config/font'
+import { normalizeSpacingConfig } from '@/modules/resume/contracts/schema/config/spacing'
+import { resolveResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 import { getDB } from './database'
 import { generateResumeId } from '../mutations'

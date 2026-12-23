@@ -12,10 +12,17 @@ import {
   readJobContextDescription,
 } from '@/flows/tracker/job-context'
 
-const { subscribe } = vi.hoisted(() => ({ subscribe: vi.fn() }))
+const { subscribe, owns } = vi.hoisted(() => ({
+  subscribe: vi.fn(),
+  owns: vi.fn(),
+}))
 
-vi.mock('@/store/user', () => ({
-  default: { getState: () => ({ currentUser: { id: 'owner' } }), subscribe },
+vi.mock('@/composition/resume/content/scope-reads', () => ({
+  ownsCloudResume: owns,
+}))
+
+vi.mock('@/composition/identity/account', () => ({
+  accountIdentity: { getState: () => ({ userId: 'owner' }), subscribe },
 }))
 
 const id = crypto.randomUUID()
@@ -68,14 +75,19 @@ it('描述延后读取，失败后重试共用同一请求，必须核对绑定�
 })
 
 it('关联先校验云端归属，缺行不通知，成功直接读回岗位及简历名称', async () => {
-  result(null)
-  await expect(bindJobResume(id, id)).rejects.toThrow('自己的云端简历')
+  const deniedId = crypto.randomUUID()
+
+  owns.mockResolvedValueOnce(false)
+  await expect(bindJobResume(id, deniedId)).rejects.toThrow('自己的云端简历')
+  expect(owns).toHaveBeenCalledWith('owner', deniedId)
+  expect(db.from).not.toHaveBeenCalled()
   expect(db.update).not.toHaveBeenCalled()
-  result(item)
+  expect(notify).not.toHaveBeenCalled()
+  owns.mockResolvedValueOnce(true)
   reject('missing', { code: 'PGRST116' })
   await expect(bindJobResume(id, id)).rejects.toThrow('权限')
   expect(notify).not.toHaveBeenCalled()
-  result(item)
+  owns.mockResolvedValueOnce(true)
   result(job)
 
   expect(await bindJobResume(id, id)).toMatchObject({
@@ -83,5 +95,6 @@ it('关联先校验云端归属，缺行不通知，成功直接读回岗位及�
     resumeName: '原始',
   })
 
+  expect(db.eq).toHaveBeenCalledWith('resume.user_id', 'owner')
   expect(notify).toHaveBeenCalledWith('owner', 'jobs')
 })

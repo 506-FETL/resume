@@ -5,7 +5,7 @@ import useResumeListStore, {
   type ResumeListState,
 } from '@/store/resume-library'
 import { rememberLibraryItems } from '../parents'
-import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/library/adapters/supabase/library'
+import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/resume/contracts/catalog'
 
 const row = (resume_id: string, parent_resume_id?: string) => ({
   resume_id,

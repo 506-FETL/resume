@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ArrowUpToLine, PencilLine, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
-import type { ResumeSchema } from '@/modules/resume/contracts/snapshot'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { ValueEditor } from '../../analysis/custom-editor/deferred'

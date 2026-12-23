@@ -34,7 +34,7 @@ export function createTemplateNamesSlice(
 
       try {
         const { resumeTemplateSource } =
-          await import('@/modules/template/adapters/source')
+          await import('@/composition/template/catalog')
 
         const name = await resumeTemplateSource.getTemplateName(templateId, {
           force,

@@ -1,18 +1,12 @@
 import type { RealtimeChannel } from '@supabase/supabase-js'
-import type { CommentRealtimeAccess, ResumeCommentClient } from './client.ts'
+import type { CommentRealtimeAccess } from '../../contracts/protocol'
+import type {
+  CommentRealtimeCallbacks,
+  CommentRealtimeInvalidation,
+  CommentUpdates,
+} from '../../contracts/session'
+import type { ResumeCommentClient } from './client'
 import supabase from '@/lib/transport/supabase/client'
-
-export interface CommentRealtimeInvalidation {
-  schemaVersion: 1
-  eventSeq: number
-  type: string
-}
-
-export interface CommentRealtimeCallbacks {
-  onInvalidation: (event: CommentRealtimeInvalidation) => void
-  onProtocolMismatch: () => void
-  onStatusChange: (status: 'connecting' | 'live' | 'offline') => void
-}
 
 function readInvalidation(value: unknown): CommentRealtimeInvalidation | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
@@ -34,8 +28,8 @@ function readInvalidation(value: unknown): CommentRealtimeInvalidation | null {
   return { schemaVersion: 1, eventSeq, type: payload.type }
 }
 
-export class ResumeCommentRealtimeSubscription {
-  private readonly client: ResumeCommentClient
+export class ResumeCommentRealtimeSubscription implements CommentUpdates {
+  private readonly client: Pick<ResumeCommentClient, 'issueRealtimeToken'>
   private readonly accessKind: 'owner' | 'scope'
   private channel: RealtimeChannel | null = null
   private topic: string | null = null
@@ -46,7 +40,7 @@ export class ResumeCommentRealtimeSubscription {
   private generation = 0
 
   constructor(
-    client: ResumeCommentClient,
+    client: Pick<ResumeCommentClient, 'issueRealtimeToken'>,
     accessKind: 'owner' | 'scope' = 'scope',
   ) {
     this.client = client

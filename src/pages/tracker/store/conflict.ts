@@ -1,4 +1,4 @@
-import { TrackerProcessError } from '@/modules/tracker/adapters/tracker-companies'
+import { TrackerProcessError } from '@/modules/tracker/contracts/errors'
 import { openTrackerTarget } from './open-target'
 
 export function getTrackerConflictAction(

@@ -1,14 +1,17 @@
 import type {
-  AiConversation,
+  ListMessagesResult,
+  MessagePageOptions,
+} from '../../contracts/history'
+import type {
   AiMessage,
   AiMessagePart,
   AiMessageRole,
 } from '@/modules/assistant/contracts/types'
 import { normalizeUserParts } from '@/modules/assistant/application/references'
 import { mapConversation, SUMMARY_FIELDS } from './conversation-row'
-import { conversationMessageReads } from './history-cache'
+import { invalidateConversationMessages } from '../../application/conversation-history'
 import supabase from '@/lib/transport/supabase/client'
-import { getCurrentUser } from '@/modules/identity/adapters/supabase'
+import { readSessionOwner } from '@/lib/transport/supabase/session'
 
 function mapMessage(row: any): AiMessage {
   return {
@@ -24,6 +27,8 @@ function mapMessage(row: any): AiMessage {
   }
 }
 
+const LATEST_MESSAGE_LIMIT = 30
+
 const MESSAGE_FIELDS = 'id,conversation_id,user_id,role,parts,created_at'
 
 export async function getConversationWithMessages(
@@ -37,14 +42,14 @@ export async function getConversationWithMessages(
     .eq('id', id)
     .order('created_at', { ascending: false, referencedTable: 'ai_messages' })
     .order('id', { ascending: false, referencedTable: 'ai_messages' })
-    .limit(31, { referencedTable: 'ai_messages' })
+    .limit(LATEST_MESSAGE_LIMIT + 1, { referencedTable: 'ai_messages' })
     .maybeSingle()
 
   if (error) throw error
   if (!data) return { conversation: null, messages: [], hasMore: false }
 
   return {
-    ...mapMessagePage(data.ai_messages, 30),
+    ...mapMessagePage(data.ai_messages, LATEST_MESSAGE_LIMIT),
     conversation: mapConversation(data),
   }
 }
@@ -67,30 +72,17 @@ export async function getHistoricalMessage(
   return data ? mapMessage(data) : null
 }
 
-export interface ListMessagesResult {
-  messages: AiMessage[]
-  hasMore: boolean
-  conversation?: AiConversation | null
-}
-
-export type MessageCursor = Pick<AiMessage, 'createdAt' | 'id'>
-
 // 默认取最新 limit 条（按 created_at 倒序取后在内存 reverse 为升序）；
 // before 同时携带时间与 ID，避免同一时间的消息跨页时被跳过。
 export async function listMessages(
   conversationId: string,
-  options: {
-    limit?: number
-    before?: MessageCursor
-    after?: MessageCursor
-    signal?: AbortSignal
-  } = {},
+  options: MessagePageOptions = {},
 ): Promise<ListMessagesResult> {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) throw new Error('用户未登录')
 
-  const limit = options.limit ?? 30
+  const limit = options.limit ?? LATEST_MESSAGE_LIMIT
 
   let query = supabase
     .from('ai_messages')
@@ -151,16 +143,20 @@ export async function truncateMessages(
 
   if (error) throw error
 
-  conversationMessageReads.invalidate(conversationId)
+  invalidateConversationMessages(conversationId)
 }
 
 export async function insertMessage(
   conversationId: string,
   msg: { id?: string; role: AiMessageRole; parts: AiMessagePart[] },
+  acceptsOwner?: (owner: string) => boolean,
 ): Promise<AiMessage> {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) throw new Error('用户未登录')
+
+  if (acceptsOwner && !acceptsOwner(user.id))
+    throw new Error('登录状态已变更，请重新操作')
 
   const { data, error } = await supabase
     .from('ai_messages')
@@ -185,7 +181,7 @@ export async function insertMessage(
         .maybeSingle()
 
       if (!lookupError && existing && existing.role === msg.role) {
-        conversationMessageReads.invalidate(conversationId)
+        invalidateConversationMessages(conversationId)
 
         return mapMessage(existing)
       }
@@ -194,7 +190,7 @@ export async function insertMessage(
     throw error
   }
 
-  conversationMessageReads.invalidate(data.conversation_id)
+  invalidateConversationMessages(data.conversation_id)
 
   return mapMessage(data)
 }
@@ -204,7 +200,7 @@ export async function updateMessage(
   messageId: string,
   patch: { parts: AiMessagePart[] },
 ): Promise<AiMessage> {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) throw new Error('用户未登录')
 
@@ -218,7 +214,7 @@ export async function updateMessage(
 
   if (error) throw error
 
-  conversationMessageReads.invalidate(data.conversation_id)
+  invalidateConversationMessages(data.conversation_id)
 
   return mapMessage(data)
 }

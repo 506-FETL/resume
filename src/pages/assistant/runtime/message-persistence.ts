@@ -1,6 +1,6 @@
 import type { AiMessage } from '@/modules/assistant/contracts/types'
 import { toast } from 'sonner'
-import { updateMessage } from '@/modules/assistant/adapters/supabase'
+import { updateMessage } from '@/composition/assistant/conversations'
 import useUserStore from '@/store/user'
 import useAssistantStore from '../store'
 import {

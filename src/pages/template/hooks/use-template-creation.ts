@@ -1,15 +1,15 @@
 import type {
   ExampleRef,
   TemplateCatalogItem,
-} from '@/modules/template/adapters/source/types'
+} from '@/modules/template/contracts/source'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { isOfflineResumeId } from '@/modules/resume/domain/identity'
-import { preparationScope } from '@/modules/optimization/adapters/preparation/storage'
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
+import { preparationScope } from '@/composition/optimization/preparation'
 import {
   exampleKey,
   templateKey,
-} from '@/modules/template/adapters/source/types'
+} from '@/modules/template/contracts/catalog-keys'
 import { useResumeTemplateStore } from '@/store/resume-template'
 import useCurrentResumeStore from '@/store/resume/current'
 import useUserStore from '@/store/user'

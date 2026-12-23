@@ -1,12 +1,12 @@
 import type { CSSProperties } from 'react'
-import type { RichTextStyleElement } from '@/modules/template/domain/declarative/types'
+import type { RichTextStyleElement } from '@/modules/template/contracts/definition'
 import { Element } from 'html-react-parser'
 import { cloneElement, isValidElement, useMemo } from 'react'
 import { useResumeContext } from '@/modules/template/ui/runtime/context/resume-context'
 import {
   normalizeCommentRichTextBlock,
   projectCommentRichTextBlocks,
-} from '@/modules/review/domain/anchors/projection'
+} from '@/modules/review/contracts/projection'
 import { parseSanitizedHtml } from '@/lib/html/safe-html'
 import { useCommentProjectionNode } from '../projection'
 

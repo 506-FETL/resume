@@ -1,45 +1,20 @@
 import {
-  getDB,
-  type ResumeDB,
-} from '@/modules/resume/adapters/indexeddb/storage/database'
-import { readOfflineOption } from '@/modules/resume/adapters/indexeddb/queries'
-import { getOrderedOfflineResumeIds } from '@/modules/library/adapters/indexeddb/library-index'
-import type { IDBPObjectStore } from 'idb'
-import { ResumeNotFoundError } from '@/modules/resume/domain/identity'
-import {
-  type AtsResumeOption,
-  readAtsResumeLabel,
-  readCloudAtsResumePage,
-} from '@/modules/optimization/adapters/ats-picker'
+  readOfflineResumeOption,
+  readOfflineResumeOptionPage,
+} from '@/composition/resume/catalog/local-options'
+import { readOwnedResumeLabel } from '@/composition/resume/content/owned-content'
+import { readResumeReportOptions as readCloudAtsResumePage } from '@/composition/resume/catalog/ats-projections'
 
-export {
-  readMissingOptionScores,
-  type OptionScore,
-  type AtsResumeOption,
-} from '@/modules/optimization/adapters/ats-picker'
+export { readMissingOptionScores } from '@/composition/optimization/report-options'
+
+export type {
+  ResumeReportOption as AtsResumeOption,
+  ResumeReportScore as OptionScore,
+} from '@/modules/resume/contracts/report-projections'
 
 export type ResumeSource = 'online' | 'offline'
 
-type ResumeStore = IDBPObjectStore<ResumeDB, ['resumes'], 'resumes', 'readonly'>
-
 const PAGE_SIZE = 10
-
-async function readLocalOption(
-  store: ResumeStore,
-  id: string,
-): Promise<AtsResumeOption> {
-  const row = await readOfflineOption(store, id)
-
-  if (!row) throw new ResumeNotFoundError()
-
-  return {
-    resume_id: id,
-    display_name: row.display_name ?? '',
-    created_at: row.created_at ?? '',
-    updated_at: row.updated_at ?? '',
-    report: null,
-  }
-}
 
 export async function readSelectedResumeOption(
   id: string,
@@ -47,26 +22,21 @@ export async function readSelectedResumeOption(
   owner: string | null,
 ) {
   if (source === 'offline') {
-    const db = await getDB()
-
-    return readLocalOption(db.transaction('resumes').store, id)
+    return { ...(await readOfflineResumeOption(id)), report: null }
   }
 
   if (!owner) throw new Error('用户未登录')
 
-  return readAtsResumeLabel(id, owner)
+  return readOwnedResumeLabel(id, owner)
 }
 
 async function readLocalPage(offset: number) {
-  const ids = await getOrderedOfflineResumeIds(PAGE_SIZE + 1, offset)
-  const db = await getDB()
-  const tx = db.transaction('resumes')
-
-  const items = await Promise.all(
-    ids.slice(0, PAGE_SIZE).map((id) => readLocalOption(tx.store, id)),
+  const { items, hasMore } = await readOfflineResumeOptionPage(
+    offset,
+    PAGE_SIZE,
   )
 
-  return { items, hasMore: ids.length > PAGE_SIZE }
+  return { items: items.map((item) => ({ ...item, report: null })), hasMore }
 }
 
 export async function readAtsResumePage(

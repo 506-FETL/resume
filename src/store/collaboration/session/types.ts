@@ -1,5 +1,6 @@
-import type useRichTextCollabStore from '@/modules/collaboration/adapters/richtext/binding/store'
-import type { CollaborationProtocolVersion } from '@/modules/collaboration/adapters/session/types'
+import type { SessionDocumentPort } from '@/modules/collaboration/contracts/document'
+import type { RichTextSessionStore } from '@/modules/collaboration/contracts/rich-text'
+import type { CollaborationProtocolVersion } from '@/modules/collaboration/contracts/session'
 
 export interface CleanupSessionOptions {
   generation: number
@@ -45,9 +46,7 @@ export type PendingHostAttemptIdentity = Omit<
 >
 
 export interface SessionDocument {
-  docManager:
-    | import('@/modules/resume/adapters/automerge').DocumentManager
-    | null
+  docManager: SessionDocumentPort | null
   currentResumeId: string | null
   syncToSupabase: () => Promise<void>
   syncError: string | null
@@ -57,7 +56,7 @@ export interface SessionDocument {
 export interface SessionRuntime {
   readDocument: () => SessionDocument
   generation: number
-  richTextStore: typeof useRichTextCollabStore | null
+  richTextStore: RichTextSessionStore | null
   stopLeaseMonitor: (() => void) | null
   pendingGuestMembership: PendingGuestMembership | null
 }

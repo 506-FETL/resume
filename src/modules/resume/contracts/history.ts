@@ -1,9 +1,7 @@
-import type {
-  ORDERType,
-  PersistedResumeSnapshot,
-  ResumeType,
-  VisibilityFormType,
-} from '@/modules/resume/contracts/snapshot'
+import type { ORDERType } from './fields'
+import type { PersistedResumeSnapshot } from './schema/persisted'
+import type { ResumeType } from './schema/resume-type'
+import type { VisibilityFormType } from './schema/visibility'
 
 export type ResumeVersionSourceType =
   | 'manual'

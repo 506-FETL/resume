@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { DEFAULT_BASICS } from '@/modules/resume/contracts/snapshot'
+import { DEFAULT_BASICS } from '@/modules/resume/contracts/schema/form/identity/basic'
 import { getTool } from '../../../../../modules/assistant/application/agent/tool-registry'
 import { setConfirmHandler } from '../../../../../modules/assistant/application/confirm-bridge'
 import { resolveActiveResumeId } from '@/flows/assistant/active-resume'
-import '../misc'
+import '../queries'
 import '../resume'
 import '../crud/resume-actions'
 import '../crud/create-resume'
@@ -35,7 +35,7 @@ const access = vi.hoisted(() => ({
 const app = vi.hoisted(() => ({
   bind: vi.fn(),
   upsertConversation: vi.fn(),
-  getResumeById: vi.fn(),
+  readCloudResumeRevision: vi.fn(),
   profile: vi.fn(),
   setCurrentResume: vi.fn(),
   clearCurrentResume: vi.fn(),
@@ -45,16 +45,19 @@ const app = vi.hoisted(() => ({
   revision: 1,
 }))
 
-vi.mock('@/modules/resume/adapters/supabase', () => db)
-vi.mock('@/modules/optimization/adapters/variant', () => db)
-vi.mock('@/modules/optimization/adapters/ats', () => db)
+vi.mock('@/composition/resume/content/create', () => db)
+vi.mock('@/composition/resume/history/commands', () => db)
+vi.mock('@/composition/resume/history/versions', () => db)
+vi.mock('@/composition/resume/history/snapshot-hash', () => db)
+vi.mock('@/composition/optimization/lineage', () => db)
+vi.mock('@/composition/optimization/reports', () => db)
 vi.mock('@/flows/resume/access', () => access)
 
-vi.mock('@/modules/optimization/adapters/preparation/evidence', () => ({
+vi.mock('@/composition/optimization/evidence', () => ({
   recordAppliedAiEvidence: app.record,
 }))
 
-vi.mock('@/modules/assistant/adapters/supabase', () => ({
+vi.mock('@/composition/assistant/conversations', () => ({
   updateConversationResumeBinding: app.bind,
 }))
 
@@ -84,8 +87,8 @@ vi.mock('@/store/user', () => ({
   },
 }))
 
-vi.mock('@/modules/resume/adapters/supabase/get-by-id', () => ({
-  getResumeById: app.getResumeById,
+vi.mock('@/composition/resume/content/cloud-reads', () => ({
+  readCloudResumeRevision: app.readCloudResumeRevision,
 }))
 
 vi.mock('@/modules/resume/domain/history/build-snapshot', () => ({
@@ -93,15 +96,11 @@ vi.mock('@/modules/resume/domain/history/build-snapshot', () => ({
   normalizeTags: () => [],
 }))
 
-vi.mock('@/modules/resume/adapters/indexeddb', () => ({
-  isOfflineResumeId: (id: string) => id === 'local',
-}))
-
-vi.mock('@/modules/template/adapters/source', () => ({
+vi.mock('@/composition/template/catalog', () => ({
   resumeTemplateSource: { listTemplatePage: app.listTemplatePage },
 }))
 
-vi.mock('@/modules/identity/adapters/supabase', () => ({
+vi.mock('@/composition/identity/profile', () => ({
   getUserProfile: app.profile,
 }))
 
@@ -299,7 +298,7 @@ test('历史版本保存记录基线和摘要，恢复可选择是否自动备�
 
   db.getFrozenVersionForRestore.mockResolvedValue({ version_no: 2 })
   db.getResumeHistoryVersionSnapshot.mockResolvedValue({ saved: true })
-  app.getResumeById.mockResolvedValue({ updated_at: 't2' })
+  app.readCloudResumeRevision.mockResolvedValue({ updated_at: 't2' })
 
   for (const backup of [true, false]) {
     expect(
@@ -332,8 +331,8 @@ test.each([
 ])('%s 拦截本地简历的云端操作', async (name) => {
   expect(
     await getTool(name)!.execute(
-      { resumeId: 'local' },
-      { target: { ...target, resumeId: 'local' } },
+      { resumeId: 'local-example' },
+      { target: { ...target, resumeId: 'local-example' } },
     ),
   ).toMatchObject({ error: expect.stringContaining('本地') })
 })

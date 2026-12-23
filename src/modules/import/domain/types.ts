@@ -1,5 +1,5 @@
 import type { ExperienceSourceBlock } from '../../experience/contracts/types'
-import type { ResumeSchema } from '../../resume/contracts/schema'
+import type { ResumeSchema } from '../../resume/contracts/schema/form'
 import type { EntrySection } from '../../../../supabase/functions/shared/resume-import-contract'
 
 export interface ImportEntrySource {

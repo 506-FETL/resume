@@ -5,7 +5,7 @@ import { DURATION, EASE } from '@/lib/motion'
 import type {
   ExampleRef,
   TemplateCatalogItem,
-} from '@/modules/template/adapters/source/types'
+} from '@/modules/template/contracts/source'
 import { cn } from '@/lib/utils'
 import { useTemplateIntersection } from '@/flows/template/catalog/hooks/use-template-intersection'
 import { useTemplatePreview } from '@/flows/template/catalog/hooks/use-template-preview'

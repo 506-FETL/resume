@@ -14,6 +14,7 @@ import {
   autoSyncOnLogin,
   hasOfflineResumesToSync,
 } from '@/flows/resume/offline-transfer/sync'
+import { prepareTransferTarget } from '@/composition/optimization/transfer'
 import { syncOfflineResumesToCloud } from '@/modules/resume/adapters/offline-transfer'
 import * as access from '@/flows/resume/access'
 import * as storage from '@/modules/optimization/adapters/preparation/storage'
@@ -23,17 +24,17 @@ import {
   getEvidenceRevision,
   recordAppliedAiEvidence,
   subscribeEvidence,
-} from '@/modules/optimization/adapters/preparation/evidence'
+} from '@/composition/optimization/evidence'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 import { migrateOfflineResumesToCloud } from '../storage/transfer'
 import { getOfflineResumeById } from '../queries'
 import * as edits from '../mutations'
-import * as variants from '../../../../optimization/adapters/indexeddb/variants'
-import { getDashboardOfflineResumes } from '../../../../library/adapters/indexeddb/dashboard'
+import * as variants from '../variants'
+import { getDashboardOfflineResumes } from '../dashboard'
 import {
   createOfflineResumeSearch,
   getOrderedOfflineResumeIds,
-} from '../../../../library/adapters/indexeddb/library-index'
+} from '../library-index'
 import { LEGACY_STORAGE_KEY, readLegacyLocalAppearance } from '../appearance'
 
 const id = 'local-test'
@@ -71,7 +72,7 @@ it('失败后继续编辑再同步只固定目标 ID，成功后才移除本地�
 
   upload.mockRejectedValueOnce(new Error('暂时离线'))
 
-  const first = await syncOfflineResumesToCloud([id, id])
+  const first = await syncOfflineResumesToCloud(prepareTransferTarget, [id, id])
 
   expect(first.failed).toBe(1)
   expect(first.errors[0]).toContain('暂时离线')
@@ -83,7 +84,10 @@ it('失败后继续编辑再同步只固定目标 ID，成功后才移除本地�
     self_evaluation: { ...latest.self_evaluation!, content: '新内容' },
   }))
 
-  const second = await syncOfflineResumesToCloud([id, 'missing'])
+  const second = await syncOfflineResumesToCloud(prepareTransferTarget, [
+    id,
+    'missing',
+  ])
 
   expect(second).toEqual({
     success: 1,
@@ -110,7 +114,7 @@ it('上传中改动、账户变化或返回错误目标时保留本地副本', a
   seed(id)
 
   const run = (fn: Parameters<typeof migrateOfflineResumesToCloud>[0]) =>
-    migrateOfflineResumesToCloud(fn, [id])
+    migrateOfflineResumesToCloud(fn, prepareTransferTarget, [id])
 
   const changed = await run(async (_, target) => {
     await edits.updateOfflineResumeMeta(id, { display_name: '新名称' })
@@ -232,7 +236,7 @@ it('本地和云端读写分流，游客列表跳过云端，按字段读取不�
   })
 
   await access.deleteAccessibleResume('cloud')
-  expect(cloud.deleteResume).toHaveBeenCalledWith('cloud', 'resume_id')
+  expect(cloud.deleteResume).toHaveBeenCalledWith('cloud')
 })
 
 it('派生草稿重试校验父简历，应用改写不改原简历，同步时保留改写字段证据', async () => {
@@ -254,24 +258,40 @@ it('派生草稿重试校验父简历，应用改写不改原简历，同步时�
   ).rejects.toThrow('操作无效')
 
   const parent = await edits.createOfflineResumeFromSnapshot(prepared)
-  const draft = { parentResumeId: id, jdText: '岗位', keywords: ['前端'] }
-  const copy = await variants.cloneOfflineResumeAsDraft(draft)
+
+  const draft = {
+    assertCurrent: () => {},
+    parentResumeId: id,
+    parentSnapshot: snapshot,
+    jdText: '岗位',
+    keywords: ['前端'],
+  }
+
+  const receipt = await variants.cloneOfflineResumeAsDraft(draft)
+  const copy = receipt.draftId
 
   await expect(
     variants.cloneOfflineResumeAsDraft({ ...draft, draftId: id }),
   ).rejects.toThrow('派生目标不一致')
 
-  await variants.markOfflineVariantFailed(copy, '失败')
+  await variants.markOfflineVariantFailed(receipt, '失败')
   expect((await getOfflineResumeById(copy))?.derived_status).toBe('failed')
-  await variants.cloneOfflineResumeAsDraft({ ...draft, draftId: copy })
-  await variants.applyOfflineVariantChanges(copy, [])
-  await variants.applyOfflineVariantChanges(copy, [change])
 
-  await variants.markOfflineVariantReady(copy, {
-    matchRate: 80,
-    generatedAt: 'now',
-    changes: [change],
+  const resumed = await variants.cloneOfflineResumeAsDraft({
+    ...draft,
+    draftId: copy,
   })
+
+  await variants.applyOfflineVariantChanges(
+    resumed,
+    {
+      keywords: draft.keywords,
+      matchRate: () => 1,
+      generatedAt: 'now',
+      changes: [change],
+    },
+    () => {},
+  )
 
   expect(
     (await getOfflineResumeById(copy))?.derived_metadata?.keywords,
@@ -281,7 +301,7 @@ it('派生草稿重试校验父简历，应用改写不改原简历，同步时�
     '原文',
   )
 
-  await syncOfflineResumesToCloud([copy])
+  await syncOfflineResumesToCloud(prepareTransferTarget, [copy])
 
   const target = upload.mock.calls[0][3].resumeId
 
@@ -291,9 +311,17 @@ it('派生草稿重试校验父简历，应用改写不改原简历，同步时�
 
   await edits.deleteOfflineResume(id)
   await edits.undoOfflineDeletion(parent)
-  await variants.setVariantFieldsOffline(id, { derived_status: 'failed' })
-  await variants.deleteOfflineDraftVariant(id)
-  expect(await getOfflineResumeById(id)).toBeUndefined()
+
+  await expect(
+    variants.deleteOfflineDraftVariant({
+      draftId: id,
+      parentResumeId: null,
+      status: 'generating',
+      revision: parent.updated_at,
+    }),
+  ).rejects.toThrow('副本已更改')
+
+  expect(await getOfflineResumeById(id)).toEqual(parent)
 })
 
 it('来源写失败可重试，按条目而非顺序匹配，清理过期确认', async () => {

@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import supabase from '@/lib/transport/supabase/client'
+import { changePassword } from '@/composition/identity/password'
 import { Spinner } from '@/components/ui/spinner'
 
 export function UpdatePasswordDialog() {
@@ -63,37 +63,18 @@ export function UpdatePasswordDialog() {
     setLoading(true)
 
     try {
-      // 先验证旧密码
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
+      const result = await changePassword(oldPassword, newPassword)
 
-      if (!user?.email) {
+      if (result === 'missing-user') {
         toast.error('无法获取用户信息')
-        setLoading(false)
 
         return
       }
-
-      // 尝试使用旧密码登录来验证
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: user.email,
-        password: oldPassword,
-      })
-
-      if (signInError) {
+      if (result === 'incorrect-password') {
         toast.error('旧密码错误')
-        setLoading(false)
 
         return
       }
-
-      // 更新密码
-      const { error: updateError } = await supabase.auth.updateUser({
-        password: newPassword,
-      })
-
-      if (updateError) throw updateError
 
       toast.success('密码修改成功')
       setOpen(false)

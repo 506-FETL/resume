@@ -1,16 +1,5 @@
+import type { AiQuota } from '../contracts/quota'
 import supabase from '@/lib/transport/supabase/client'
-
-// AI 每日额度（加权积分制）。字段与 get_ai_quota() 返回一致，转成前端 camelCase。
-export interface AiQuota {
-  plan: string
-  dailyLimit: number
-  usedToday: number
-  remaining: number
-  lastResetDate: string
-  quotaDate: string
-  resetAt: string
-  unlimited: boolean
-}
 
 interface RawAiQuota {
   plan: string

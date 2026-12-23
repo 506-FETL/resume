@@ -19,8 +19,8 @@ import { DURATION, EASE, SPRING } from '@/lib/motion'
 import {
   hobbiesFormSchema,
   PRESET_HOBBIES,
-} from '@/modules/resume/contracts/snapshot'
-import { createResumeEntryId } from '@/modules/resume/adapters/entry-id'
+} from '@/modules/resume/contracts/schema/form/qualifications/hobbies'
+import { createResumeEntryId } from '@/composition/resume/document/entry-id'
 import { cn } from '@/lib/utils'
 import useResumeStore from '@/store/resume/form'
 import { useResumeFieldForm } from '../hooks/use-resume-field-form'

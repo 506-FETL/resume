@@ -1,5 +1,5 @@
 import type { VariantStepConfig } from './types'
-import type { ResumeSchema } from '@/modules/resume/contracts/snapshot'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import {
   Brain,
   CheckCircle2,

@@ -11,7 +11,7 @@ import {
   asTemplateError,
   parseTemplateDefinition,
 } from '@/modules/template/domain/definition-schema'
-import { templateKey } from '@/modules/template/adapters/source/types'
+import { templateKey } from '@/modules/template/contracts/catalog-keys'
 import { IDLE_RESOURCE, useResumeTemplateStore } from '@/store/resume-template'
 
 export function useResolvedResumeTemplate({

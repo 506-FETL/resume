@@ -1,6 +1,6 @@
 import type { RefObject } from 'react'
-import type { UIAction } from '@/flows/collaboration'
-import type { ResumeAppearanceConfig } from '@/modules/resume/contracts/snapshot'
+import type { UIAction } from '@/modules/collaboration/contracts/ui'
+import type { ResumeAppearanceConfig } from '@/modules/resume/contracts/schema/config/appearance'
 import { useEffect, useRef } from 'react'
 
 interface UseConfigBroadcastOptions {

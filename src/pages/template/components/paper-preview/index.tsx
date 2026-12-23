@@ -1,4 +1,4 @@
-import type { TemplateCardSummary } from '@/modules/template/adapters/source/types'
+import type { TemplateCardSummary } from '@/modules/template/contracts/source'
 import type { MouseEvent, ReactNode } from 'react'
 import {
   ArrowUpRight,
@@ -13,7 +13,7 @@ import { useTemplatePreview } from '@/flows/template/catalog/hooks/use-template-
 import { useDebouncedValue } from '@/hooks/timing/use-debounce'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
-import { exampleKey } from '@/modules/template/adapters/source/types'
+import { exampleKey } from '@/modules/template/contracts/catalog-keys'
 import { usePaper } from '../../hooks/use-paper'
 import { useTemplatePrefetch } from '../../hooks/use-template-prefetch'
 import { useTemplatePageStore } from '../../store'

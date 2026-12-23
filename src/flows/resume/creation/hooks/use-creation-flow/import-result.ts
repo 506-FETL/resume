@@ -1,5 +1,5 @@
 import type { organizeResumeText } from '@/flows/experience/organize'
-import { DEFAULT_ORDER } from '@/modules/resume/contracts/snapshot'
+import { DEFAULT_ORDER } from '@/modules/resume/contracts/fields'
 import { useCreationDraftStore } from '../../store'
 import { importedVisibility } from '../../utils'
 

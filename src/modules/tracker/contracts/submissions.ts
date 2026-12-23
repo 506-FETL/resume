@@ -1,5 +1,5 @@
 import type { TemplateDefinition } from '@/modules/template/contracts/manifest'
-import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/snapshot'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 
 export type SubmissionMaterialKind = 'pending' | 'platform' | 'file'
 

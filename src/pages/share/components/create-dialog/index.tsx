@@ -10,7 +10,7 @@ import { useId, useLayoutEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import ResumeCommand from '../resume-option-command'
-import type { ShareResumeOption } from '@/modules/library/contracts/options'
+import type { ShareResumeOption } from '@/modules/resume/contracts/catalog-options'
 import { Field, FieldLabel } from '@/components/ui/field'
 import {
   Popover,
@@ -19,7 +19,9 @@ import {
 } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/spinner'
 import { DURATION, EASE } from '@/lib/motion'
-import useShareStore from '@/flows/share/store'
+import useShareStore, { readShareGeneration } from '@/flows/share/store'
+import { captureSubmission } from '@/flows/share/publication/guard'
+import { IncompleteShareCreation } from '@/modules/share/contracts/publication'
 import ShareDrawer from '@/flows/share/components/share-drawer'
 
 interface CreateDialogProps {
@@ -64,9 +66,13 @@ export default function CreateDialog({
   ) => {
     if (!resumeId) return false
 
+    const { generation, assertCurrent } = captureSubmission()
+
     try {
       const { getResumeSnapshotById, resolveResumeShareRelease } =
         await import('@/flows/share/publication/source')
+
+      assertCurrent()
 
       const release =
         options.purpose === 'application' && selection.kind === 'current'
@@ -75,19 +81,26 @@ export default function CreateDialog({
               resumeId,
               displayName: resume?.display_name ?? null,
               selection,
+              assertCurrent,
               getCurrentSource: getResumeSnapshotById,
             })
+
+      assertCurrent()
 
       await createRelease(resumeId, release, {
         ...options,
         jobId: jobContext?.resumeId === resumeId ? jobContext.id : undefined,
       })
 
+      assertCurrent()
       toast.success('分享链接已生成')
       onOpenChange(false)
 
       return true
     } catch (error) {
+      if (generation !== readShareGeneration()) return false
+      if (error instanceof IncompleteShareCreation) throw error
+
       toast.error(error instanceof Error ? error.message : '创建失败，请重试')
 
       return false

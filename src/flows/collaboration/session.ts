@@ -1,3 +1,4 @@
+import { documentPort } from '@/composition/collaboration/document'
 import { createCollaborationStore } from '@/store/collaboration/session'
 import useResumeStore from '@/store/resume/form'
 
@@ -12,7 +13,7 @@ export const useCollaborationStore = createCollaborationStore(() => {
 
   return {
     currentResumeId,
-    docManager,
+    docManager: docManager ? documentPort(docManager) : null,
     syncToSupabase,
     syncError,
     getResumeFormData,

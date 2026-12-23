@@ -1,4 +1,4 @@
-import { CollaborationOperationError } from './service'
+import { CollaborationOperationError } from '../../contracts/errors'
 
 export const COLLABORATION_LEASE_INTERVAL_MS = 30_000
 

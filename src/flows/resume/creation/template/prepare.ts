@@ -1,4 +1,4 @@
-import type { TemplateSource } from '@/modules/template/adapters/source/types'
+import type { TemplateSource } from '@/modules/template/contracts/source'
 import type {
   CreatedTemplateResume,
   CreateTemplateResumeInput,
@@ -6,12 +6,10 @@ import type {
   PreparedResumeCreation,
   PreviewedCreationResources,
 } from './types'
-import { isCloudResumeId } from '@/modules/resume/domain/identity'
-import {
-  DEFAULT_ORDER,
-  DEFAULT_VISIBILITY,
-  resumeSchema,
-} from '@/modules/resume/contracts/snapshot'
+import { isCloudResumeId } from '@/modules/resume/contracts/identity'
+import { DEFAULT_ORDER } from '@/modules/resume/contracts/fields'
+import { DEFAULT_VISIBILITY } from '@/modules/resume/contracts/schema/visibility'
+import { resumeSchema } from '@/modules/resume/contracts/schema/form'
 import { cloneResumeWithFreshEntryIds } from '@/modules/resume/contracts/schema/entry-id'
 import { toTemplateBinding } from '@/modules/template/domain/binding'
 import { TemplateResolutionError } from '@/modules/template/domain/definition-schema'

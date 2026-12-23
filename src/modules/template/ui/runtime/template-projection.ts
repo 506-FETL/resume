@@ -1,10 +1,9 @@
 import type { TemplateResumeData } from './context/resume-data-context'
-import { buildCommentAnchorDocument } from '@/modules/review/domain/anchors/document'
+import { projectCommentNodes } from '@/modules/review/contracts/projection'
 import { adaptResumeContent } from '@/modules/template/application/content/adapt-resume'
 
 function buildProjection(data: TemplateResumeData, referenceDate: string) {
-  const { document } = buildCommentAnchorDocument(data, referenceDate)
-  const nodes = new Map(document.nodes.map((node) => [node.nodeKey, node]))
+  const nodes = projectCommentNodes(data, referenceDate)
 
   return { nodes, content: adaptResumeContent(data, nodes) }
 }

@@ -1,5 +1,5 @@
 import { expect, test, vi, beforeEach } from 'vitest'
-import type { ModelMessage } from 'ai'
+import type { ContextMessage } from '@/modules/assistant/contracts/model-messages'
 import { createConversationReader } from '../conversation-context'
 import { createStepContextCompactor } from '../step-context'
 import {
@@ -23,6 +23,7 @@ const io = vi.hoisted(() => ({
 
 const { readConversationSources, prepareConversationContext } =
   createConversationReader({
+    now: () => 1,
     resolveActiveResumeId: () => 'default',
     isOfflineResumeId: (id) => id === 'offline',
     getExperienceRelations: io.sources,
@@ -43,7 +44,7 @@ const history = (turns: number) =>
     ),
   )
 
-const models = (count: number): ModelMessage[] => [
+const models = (count: number): ContextMessage[] => [
   { role: 'system', content: 'system' },
   ...Array.from({ length: count }, (_, i) => ({
     role: 'assistant' as const,
@@ -201,7 +202,7 @@ test('过长的单轮和已取消请求不进入模型', async () => {
 })
 
 test('同一轮的后续工具复用历史摘要，保留系统指令及本轮尾部', async () => {
-  const compact = createStepContextCompactor(io.request, signal)
+  const compact = createStepContextCompactor(io.request, signal, () => 1)
   const messages = models(80)
   const first = await compact({ messages })
 
@@ -211,7 +212,7 @@ test('同一轮的后续工具复用历史摘要，保留系统指令及本轮�
     messages.at(-1),
   ])
 
-  const more: ModelMessage = { role: 'assistant', content: '新答复' }
+  const more: ContextMessage = { role: 'assistant', content: '新答复' }
 
   expect((await compact({ messages: [...messages, more] })).messages).toEqual([
     ...first.messages,
@@ -228,7 +229,7 @@ test('截断的摘要不可用，同一轮停止重复整理，超出硬限制�
     }),
   )
 
-  const compact = createStepContextCompactor(io.request, signal)
+  const compact = createStepContextCompactor(io.request, signal, () => 1)
   const messages = models(80)
 
   expect(await compact({ messages })).toEqual({ messages })

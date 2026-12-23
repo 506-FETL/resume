@@ -3,7 +3,7 @@ import {
   PENDING_MESSAGE_FLUSH_LIMIT,
   PENDING_MESSAGE_LIMIT,
   PENDING_MESSAGE_TTL_MS,
-} from '@/modules/resume/adapters/automerge/shared'
+} from '@/modules/collaboration/domain/limits'
 
 interface SyncMessagePayload {
   targetId: Message['targetId']

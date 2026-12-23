@@ -10,10 +10,8 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
-import {
-  resumeHtmlToText,
-  textToResumeHtml,
-} from '@/modules/import/adapters/text'
+import { resumeHtmlToText } from '@/lib/html/resume-text'
+import { textToResumeHtml } from '@/modules/import/domain/text'
 import { cn } from '@/lib/utils'
 import { useEffect, useRef, useState } from 'react'
 import type { ReviewField } from '@/flows/resume/creation/types'

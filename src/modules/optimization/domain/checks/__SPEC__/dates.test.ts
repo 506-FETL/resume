@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { expect, test } from 'vitest'
-import { DEFAULT_BASICS } from '@/modules/resume/contracts/snapshot'
+import { DEFAULT_BASICS } from '@/modules/resume/contracts/schema/form/identity/basic'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 import { parseCheckDate } from '../dates'
 import { plausiblePhone } from '../rules/contact'
-import { checkResume } from '../../../adapters/checks/rules'
+import { checkResume } from '@/composition/optimization/content-check'
 
 test.each([
   ['2024 年', 'year', '2024-01-01', '2024-12-31'],

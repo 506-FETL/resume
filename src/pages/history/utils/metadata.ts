@@ -1,5 +1,5 @@
 import type { VersionMetadataDraft } from '../types'
-import type { ResumeHistoryVersionListItem } from '@/modules/resume/adapters/history'
+import type { ResumeHistoryVersionListItem } from '@/modules/resume/contracts/history'
 import { normalizeTags } from '@/modules/resume/domain/history/build-snapshot'
 
 export function createMetadataDraft(

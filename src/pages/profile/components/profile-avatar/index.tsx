@@ -7,7 +7,7 @@ import { CurrentUserAvatar } from '@/flows/identity/components/current-user-avat
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { createCroppedImageFile } from '@/lib/media/crop-image'
-import { changeAvatar } from '@/modules/identity/adapters/supabase'
+import { changeAvatar } from '@/composition/identity/profile'
 import { MAX_AVATAR_SIZE } from '../../const'
 import { AvatarCropDialog } from '../avatar-crop-dialog'
 

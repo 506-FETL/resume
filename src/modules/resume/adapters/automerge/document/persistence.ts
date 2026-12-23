@@ -1,20 +1,17 @@
 import type { ResumeDocumentWrite } from '../../../contracts/save'
 import type { AutomergeUrl, DocHandle, Repo } from '@automerge/automerge-repo'
-import type { DocumentInitializationSource } from '../shared'
+import type { DocumentInitializationSource } from '../shared/types'
 import { saveResumeDocument } from '@/modules/resume/adapters/supabase/document'
 import type { AutomergeResumeDocument } from './schema'
 import type { AutomergeSnapshotRow } from './read-snapshot'
-import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/snapshot'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import { next as Automerge } from '@automerge/automerge'
 import { parseAutomergeUrl } from '@automerge/automerge-repo'
 import supabase from '@/lib/transport/supabase/client'
 import { RESUME_PERSISTED_SELECTOR } from '@/modules/resume/contracts/persisted-fields'
-import { ensureCloudResumeTemplateBinding } from '@/modules/template/adapters/supabase/template-binding'
-import {
-  CollaborationDocumentLoadError,
-  decodeDocumentData,
-  encodeBytesToBase64,
-} from '../shared'
+import { ensureCloudResumeTemplateBinding } from '@/modules/resume/adapters/supabase/template-binding'
+import { CollaborationDocumentLoadError } from '../shared/types'
+import { decodeDocumentData, encodeBytesToBase64 } from '../shared/utils'
 import { readAutomergeSnapshot } from './read-snapshot'
 
 export type { AutomergeSnapshotRow } from './read-snapshot'
@@ -118,13 +115,21 @@ export class AutomergeDocumentPersistence {
     }
   }
 
+  private seedRevision?: string
+
+  initialWrite(): ResumeDocumentWrite {
+    return { config: {}, expectedUpdatedAt: this.seedRevision }
+  }
+
   async loadResumeConfig(options?: {
     templateOnly: boolean
   }): Promise<Partial<PersistedResumeSnapshot>> {
     const { data, error } = await supabase
       .from('resume_config')
       .select(
-        options?.templateOnly ? 'template_binding' : RESUME_PERSISTED_SELECTOR,
+        options?.templateOnly
+          ? 'template_binding'
+          : 'updated_at,' + RESUME_PERSISTED_SELECTOR,
       )
       .eq('resume_id', this.resumeId)
       .eq('user_id', this.userId)
@@ -138,10 +143,18 @@ export class AutomergeDocumentPersistence {
       throw new Error('所有者简历配置不存在，无法初始化文档')
     }
 
-    const { template_binding, ...snapshot } = data as unknown as Record<
-      string,
-      unknown
-    >
+    const { template_binding, updated_at, ...snapshot } =
+      data as unknown as Record<string, unknown>
+
+    // 空配置的首次写入不会更新表单修订。生成中不可用旧正文创建另一份持久文档。
+    if (snapshot.derived_status === 'generating')
+      throw new Error('岗位副本正在生成，请完成后再打开')
+    if (snapshot.derived_status) {
+      if (typeof updated_at !== 'string')
+        throw new Error('未取得岗位副本的修订，请重新打开')
+
+      this.seedRevision = updated_at
+    }
 
     const templateBinding = await ensureCloudResumeTemplateBinding(
       this.resumeId,

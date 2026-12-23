@@ -1,28 +1,7 @@
-import type {
-  ChatCompletionChunk,
-  ChatCompletionCreateParams,
-} from 'openai/resources/chat/completions'
+import type { ChatCompletionChunk } from 'openai/resources/chat/completions'
+import type { ModelDelta, StructuredModelRequest } from '../contracts/stream'
 import { Stream } from 'openai/streaming'
-import type { AiQuotaReservation } from '../contracts/quota'
-
-// 额度超限错误：供上层（P3 UI）识别并展示「明日 0 点恢复」等提示。
-// 通过 code 字段稳定识别，避免依赖易变的 message 文案。
-export class QuotaExceededError extends Error {
-  readonly code = 'quota_exceeded' as const
-  readonly remaining?: number
-  readonly dailyLimit?: number
-  readonly resetAt?: string
-
-  constructor(
-    info: { remaining?: number; dailyLimit?: number; resetAt?: string } = {},
-  ) {
-    super('AI 每日额度已用尽，明日 0 点恢复')
-    this.name = 'QuotaExceededError'
-    this.remaining = info.remaining
-    this.dailyLimit = info.dailyLimit
-    this.resetAt = info.resetAt
-  }
-}
+import { QuotaExceededError, type AiQuotaReservation } from '../contracts/quota'
 
 // callLLM 的额度相关扩展参数：action（本次调用用途标记）。
 // 仅作无害透传，服务端不据此扣费（cost 完全由服务端根据 payload 权威判定）。
@@ -38,13 +17,28 @@ interface ModelPorts {
 
 export function createModelClient(ports: ModelPorts) {
   async function callLLM(
-    req: ChatCompletionCreateParams & CallLLMExtras,
+    req: StructuredModelRequest,
     abortController?: AbortController,
   ) {
     const controller = abortController ?? new AbortController()
-    const response = await requestLLM({ ...req }, controller.signal)
+    const { maxTokens, reasoning, ...parameters } = req
 
-    return Stream.fromSSEResponse<ChatCompletionChunk>(response, controller)
+    const response = await requestLLM(
+      {
+        ...parameters,
+        response_format: { type: 'json_object' },
+        max_tokens: maxTokens,
+        ...(reasoning && {
+          thinking: { type: 'enabled' },
+          reasoning_effort: reasoning,
+        }),
+      },
+      controller.signal,
+    )
+
+    return readDeltas(
+      Stream.fromSSEResponse<ChatCompletionChunk>(response, controller),
+    )
   }
 
   async function requestLLM(
@@ -93,10 +87,12 @@ export function createModelClient(ports: ModelPorts) {
       },
     )
 
-    const quotaRemaining = Number(response.headers.get('x-ai-quota-remaining'))
+    const quotaRemaining = Number(
+      response.headers.get('x-ai-quota-remaining') ?? Number.NaN,
+    )
 
     const quotaDailyLimit = Number(
-      response.headers.get('x-ai-quota-daily-limit'),
+      response.headers.get('x-ai-quota-daily-limit') ?? Number.NaN,
     )
 
     const quotaResetAt = response.headers.get('x-ai-quota-reset-at')
@@ -160,4 +156,27 @@ export function createModelClient(ports: ModelPorts) {
   }
 
   return { callLLM, requestLLM }
+}
+
+async function* readDeltas(
+  stream: AsyncIterable<ChatCompletionChunk>,
+): AsyncIterable<ModelDelta> {
+  for await (const chunk of stream) {
+    const choice = chunk.choices[0]
+
+    if (!choice) continue
+
+    const { delta, finish_reason } = choice
+
+    yield {
+      content: typeof delta?.content === 'string' ? delta.content : undefined,
+      reasoning:
+        delta &&
+        'reasoning_content' in delta &&
+        typeof delta.reasoning_content === 'string'
+          ? delta.reasoning_content
+          : undefined,
+      finishReason: finish_reason ?? undefined,
+    }
+  }
 }

@@ -80,7 +80,7 @@ test('跨页删除只保留未成功的条目，确认后焦点回到结果列�
   const { result, results } = selected()
 
   expect(result.current.rows.map((row) => row.resume_id)).toEqual(['a', 'b'])
-  remove.mockResolvedValueOnce(['b'])
+  remove.mockResolvedValueOnce({ removed: ['a'], failed: ['b'] })
   await act(() => result.current.confirm())
   expect(remove).toHaveBeenCalledWith(['a', 'b'])
   expect(Array.from(result.current.selection!.keys())).toEqual(['b'])

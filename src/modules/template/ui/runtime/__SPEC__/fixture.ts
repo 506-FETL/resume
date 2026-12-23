@@ -1,14 +1,12 @@
 import { createBlankResume } from '@/modules/import/domain/parse'
-import {
-  DEFAULT_ORDER,
-  DEFAULT_RESUME_APPEARANCE,
-  DEFAULT_VISIBILITY,
-} from '@/modules/resume/contracts/snapshot'
+import { DEFAULT_ORDER } from '@/modules/resume/contracts/fields'
+import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/schema/config/appearance'
+import { DEFAULT_VISIBILITY } from '@/modules/resume/contracts/schema/visibility'
 import type {
   TemplateDefinition,
   TemplateNode,
   TemplateAsset,
-} from '@/modules/template/domain/declarative/types'
+} from '@/modules/template/contracts/definition'
 import { buildTemplateResumeData } from '../context/resume-data-context'
 
 export const referenceDate = '2026-01-01'

@@ -1,4 +1,8 @@
-import { notifyWorkspaceChanges } from '@/modules/workspace/adapters/changes'
+import type {
+  ReadResumeReportSelection,
+  ResumeReportLabel,
+} from '@/modules/resume/contracts/report-projections'
+import { analysisChanges } from '@/modules/optimization/application/changes'
 import type {
   AtsCreatePayload,
   AtsEvaluationResult,
@@ -8,9 +12,10 @@ import type {
   FixChecklistItem,
   Summary,
 } from '@/modules/optimization/contracts/ats'
+import { atsReportFields } from '@/lib/transport/supabase/ats-reports'
 import supabase from '@/lib/transport/supabase/client'
 import { collectPages } from '@/lib/transport/supabase/pagination'
-import { getCurrentUser } from '../../identity/adapters/supabase/profile'
+import { readSessionOwner } from '@/lib/transport/supabase/session'
 
 export interface AtsSummaryRecord {
   id: AtsRecordId
@@ -21,7 +26,7 @@ export interface AtsSummaryRecord {
 }
 
 export async function getAtsFromUserId(resumeId?: string) {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) {
     throw new Error('用户未登录')
@@ -30,7 +35,7 @@ export async function getAtsFromUserId(resumeId?: string) {
   return collectPages(async (from, to) => {
     let query = supabase
       .from('ats')
-      .select('*')
+      .select(atsReportFields)
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
@@ -78,70 +83,41 @@ async function readAtsReportSummaries(
   return rows
 }
 
-export interface AtsResumeLabel {
-  resume_id: string
-  display_name: string
-  updated_at: string
-}
+export function bindLatestAtsSelection(read: ReadResumeReportSelection) {
+  return async function readLatestAtsSelection(
+    resumeId: string | null,
+  ): Promise<{
+    resume: ResumeReportLabel | null
+    report: AtsEvaluationResult | null
+  }> {
+    const user = await readSessionOwner()
 
-const LABEL_FIELDS = 'resume_id,display_name,updated_at'
+    if (!user) throw new Error('用户未登录')
 
-export async function readLatestAtsSelection(resumeId: string | null): Promise<{
-  report: AtsEvaluationResult | null
-  resume: AtsResumeLabel | null
-}> {
-  const user = await getCurrentUser()
+    const { resume, report } = await read(user.id, resumeId)
 
-  if (!user) throw new Error('用户未登录')
+    if (report === null) return { resume, report }
+    if (
+      typeof report !== 'object' ||
+      !('id' in report) ||
+      !Number.isInteger(report.id)
+    )
+      throw new Error('检测报告缺少有效编号')
 
-  if (resumeId) {
-    const { data, error } = await supabase
-      .from('resume_config')
-      .select(`${LABEL_FIELDS},reports:ats!ats_resume_id_fkey(*)`)
-      .eq('user_id', user.id)
-      .eq('resume_id', resumeId)
-      .eq('reports.user_id', user.id)
-      .order('created_at', { ascending: false, referencedTable: 'reports' })
-      .order('id', { ascending: false, referencedTable: 'reports' })
-      .limit(1, { referencedTable: 'reports' })
-      .maybeSingle<AtsResumeLabel & { reports: AtsEvaluationResult[] }>()
-
-    if (error) throw error
-    if (!data) return { report: null, resume: null }
-
-    const { reports, ...resume } = data
-
-    return { report: reports[0] ?? null, resume }
+    return { resume, report: report as AtsEvaluationResult }
   }
-
-  const { data, error } = await supabase
-    .from('ats')
-    .select(`*,resume:resume_config!ats_resume_id_fkey(${LABEL_FIELDS})`)
-    .eq('user_id', user.id)
-    .eq('resume.user_id', user.id)
-    .order('created_at', { ascending: false })
-    .order('id', { ascending: false })
-    .limit(1)
-    .maybeSingle<AtsEvaluationResult & { resume: AtsResumeLabel | null }>()
-
-  if (error) throw error
-  if (!data) return { report: null, resume: null }
-
-  const { resume, ...report } = data
-
-  return { report, resume }
 }
 
 export async function getAtsReport(
   id: AtsRecordId,
 ): Promise<AtsEvaluationResult> {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) throw new Error('用户未登录')
 
   const { data, error } = await supabase
     .from('ats')
-    .select('*')
+    .select(atsReportFields)
     .eq('id', id)
     .eq('user_id', user.id)
     .single()
@@ -152,7 +128,7 @@ export async function getAtsReport(
 }
 
 export async function listAtsSummaries(): Promise<AtsSummaryRecord[]> {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) throw new Error('用户未登录')
 
@@ -197,7 +173,7 @@ export async function updateAtsConfig(
   id: AtsRecordId,
   payload: AtsPersistPatch,
 ) {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) {
     throw new Error('用户未登录')
@@ -217,12 +193,13 @@ export async function updateAtsConfig(
   if (error) {
     throw error
   }
-  if ('summary' in safePayload) notifyWorkspaceChanges(user.id, 'ats', 'trend')
-  else if ('findings' in safePayload) notifyWorkspaceChanges(user.id, 'ats')
+  if ('summary' in safePayload) analysisChanges.publish(user.id, 'summary')
+  else if ('findings' in safePayload)
+    analysisChanges.publish(user.id, 'findings')
 }
 
 export async function createAtsConfig(payload: AtsCreatePayload) {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) {
     throw new Error('用户未登录')
@@ -241,14 +218,14 @@ export async function createAtsConfig(payload: AtsCreatePayload) {
       ...safePayload,
       user_id: user.id,
     })
-    .select()
+    .select(atsReportFields)
     .single()
 
   if (error) {
     throw error
   }
 
-  notifyWorkspaceChanges(user.id, 'ats', 'trend')
+  analysisChanges.publish(user.id, 'summary')
 
   return data as AtsEvaluationResult
 }
@@ -257,7 +234,7 @@ export async function updateFixChecklist(
   fixChecklist: FixChecklistItem[],
   id: AtsRecordId,
 ) {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) {
     throw new Error('用户未登录')

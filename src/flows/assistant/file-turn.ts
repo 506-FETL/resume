@@ -1,8 +1,10 @@
+import { assistantCitations } from './citations'
 import { ExperienceFileTurn } from '@/modules/assistant/application/agent/reading/experience-file-input'
 import { useExperienceSourcesStore } from '@/flows/experience/sources'
 
 export function createFileTurn(conversationId: string, userMessageId: string) {
   return new ExperienceFileTurn(conversationId, userMessageId, {
+    citationUrl: assistantCitations().href,
     async readVersion({ sourceId, versionId }) {
       const { version } = await useExperienceSourcesStore
         .getState()
@@ -12,7 +14,7 @@ export function createFileTurn(conversationId: string, userMessageId: string) {
     },
     async render({ sourceId, versionId }, target, name, mime, signal) {
       const { isOfficeFileView, renderExperienceFileView } =
-        await import('@/modules/experience/adapters/file-view')
+        await import('@/composition/experience/file-view')
 
       signal?.throwIfAborted()
 

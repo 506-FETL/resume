@@ -1,8 +1,8 @@
 import {
   uploadWithProgress,
   imageUrl,
-} from '@/modules/resume/adapters/supabase/rich-text-image'
-import { getCurrentUser } from '@/modules/identity/adapters/supabase'
+} from '@/composition/resume/document/images'
+import { getCurrentUser } from '@/composition/identity/session'
 
 export const MAX_FILE_SIZE = 2 * 1024 * 1024
 

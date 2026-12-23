@@ -1,4 +1,9 @@
-import type { ColorToken, ColorValue, NumericToken, StyleValue } from '../types'
+import type {
+  ColorToken,
+  ColorValue,
+  NumericToken,
+  StyleValue,
+} from '@/modules/template/contracts/definition'
 
 export interface TemplateStyleEnvironment {
   numbers: Record<NumericToken, number>

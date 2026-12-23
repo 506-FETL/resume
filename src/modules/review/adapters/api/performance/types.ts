@@ -2,7 +2,7 @@ import type {
   CommentAuthMode,
   CommentBootstrapClientStage,
   CommentResponseTelemetry,
-} from '../client.ts'
+} from '../../../contracts/protocol'
 
 export type CommentPerformanceStage =
   | 'cache'

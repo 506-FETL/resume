@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import type { UIAction } from '@/flows/collaboration'
+import type { UIAction } from '@/modules/collaboration/contracts/ui'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useCallback, useEffect, useRef } from 'react'
 import { useThrottledCallback } from '@/hooks/timing/use-throttled-callback'

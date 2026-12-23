@@ -19,3 +19,9 @@ export const DEFAULT_SPACING_CONFIG: SpacingConfigType = {
   lineHeight: 1.6,
   pageMargin: 16,
 }
+
+export function normalizeSpacingConfig(value: unknown): SpacingConfigType {
+  const parsed = spacingConfigSchema.safeParse(value)
+
+  return parsed.success ? parsed.data : DEFAULT_SPACING_CONFIG
+}

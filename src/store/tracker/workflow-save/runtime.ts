@@ -3,22 +3,7 @@ import type {
   PersistenceGet,
   PersistenceSet,
 } from '@/modules/tracker/application/workflow/types'
-import {
-  getTrackerJobCounts,
-  getTrackerJobPage,
-} from '@/modules/tracker/adapters/company/tracker-pages'
-import {
-  getCompanies,
-  getCompanyProgressById,
-  getCompanyDetailField,
-} from '@/modules/tracker/adapters/company/queries'
-import {
-  updateCompany,
-  deleteCompany,
-  reassignTrackerProcess,
-  reopenTrackerProcess,
-} from '@/modules/tracker/adapters/company/mutations'
-import { recordJobSubmission } from '@/modules/tracker/adapters/submissions'
+import { workflowReads, workflowCommands } from '@/composition/tracker/jobs'
 import {
   getTrackerAccountScope,
   assertTrackerAccountScope,
@@ -35,6 +20,11 @@ export function createPersistenceRuntime(
 ) {
   return createWorkflowRuntime(get, set, {
     now: () => Date.now(),
+    schedule(task, delay) {
+      const timer = setTimeout(task, delay)
+
+      return () => clearTimeout(timer)
+    },
     createId: () => crypto.randomUUID(),
     saveDelay: WORKFLOW_SAVE_DELAY,
     getTrackerAccountScope,
@@ -43,15 +33,7 @@ export function createPersistenceRuntime(
     createTrackerAccountGuard,
     companyJobsChanged,
     rejectedSubmission,
-    getCompanies: (...args) => getCompanies(...args),
-    getCompanyProgressById: (...args) => getCompanyProgressById(...args),
-    getCompanyDetailField: (...args) => getCompanyDetailField(...args),
-    getTrackerJobCounts: (...args) => getTrackerJobCounts(...args),
-    getTrackerJobPage: (...args) => getTrackerJobPage(...args),
-    updateCompany: (...args) => updateCompany(...args),
-    deleteCompany: (...args) => deleteCompany(...args),
-    reassignTrackerProcess: (...args) => reassignTrackerProcess(...args),
-    reopenTrackerProcess: (...args) => reopenTrackerProcess(...args),
-    recordJobSubmission: (...args) => recordJobSubmission(...args),
+    ...workflowReads,
+    ...workflowCommands,
   })
 }

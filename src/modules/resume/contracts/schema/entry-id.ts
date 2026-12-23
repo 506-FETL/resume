@@ -1,10 +1,8 @@
 import type { ResumeSchema } from './form'
-import { z } from 'zod'
+import { resumeEntryIdSchema } from './form/shared'
 import { createLegacyResumeEntryId } from '../../../../../supabase/functions/shared/resume-comment-core.ts'
 
 export { createLegacyResumeEntryId }
-
-export const resumeEntryIdSchema = z.string().trim().min(1).max(128)
 
 export interface ResumeEntryIdPatch {
   sectionKey: ResumeEntryCollection['sectionKey']

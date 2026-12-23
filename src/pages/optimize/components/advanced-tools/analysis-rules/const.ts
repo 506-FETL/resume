@@ -1,5 +1,5 @@
 import type { ToolTone } from '@/modules/optimization/ui/tools/types'
-import type { ResumeSchema } from '@/modules/resume/contracts/snapshot'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 
 export const NORMALIZED_PRESENT_TOKENS = new Set([
   '至今',

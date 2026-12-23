@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import type { ResumeDocumentStateChange } from '@/modules/template/ui/pagination/types'
 import type { TemplateDefinition } from '@/modules/template/domain/definition-schema'
-import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/snapshot'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import {
   useCallback,
   useDeferredValue,

@@ -1,11 +1,5 @@
-import type { SaveOptions } from '../../contracts/upload'
-import {
-  hashExperienceBytes,
-  hashExperienceRequest,
-} from '../../../../../supabase/functions/shared/experience-source-contract'
+import { request } from './request'
 import type {
-  ExperienceOperation,
-  ExperienceSaveResult,
   ExperienceSearchMatch,
   ExperienceSource,
   ExperienceSourceMetadata,
@@ -13,9 +7,6 @@ import type {
   ExperienceSourceReference,
   ExperienceSourceRelation,
 } from '../../contracts/types'
-import { ExperienceSourceError } from '../../contracts/types'
-import supabase from '@/lib/transport/supabase/client'
-import { getDatabaseFunctionUrl } from '@/lib/supabase/edge-functions'
 
 type ReadOptions = {
   sourceId: string
@@ -27,71 +18,6 @@ type RelationTarget = {
   target: 'conversation' | 'resume'
   targetId: string
   signal?: AbortSignal
-}
-
-async function request<T>(
-  input: Record<string, unknown>,
-  options: { file?: File; signal?: AbortSignal; download?: boolean } = {},
-): Promise<T> {
-  const { data, error } = await supabase.auth.getSession()
-  const session = data.session
-
-  options.signal?.throwIfAborted()
-
-  if (error || !session)
-    throw new ExperienceSourceError('请先登录后使用职业档案。', 'unauthorized')
-
-  const form = new FormData()
-
-  form.set('input', JSON.stringify(input))
-
-  if (options.file) form.set('file', options.file)
-
-  let response: Response
-
-  try {
-    response = await fetch(getDatabaseFunctionUrl('experience-sources'), {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${session.access_token}`,
-        apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-      },
-      body: form,
-      signal: options.signal,
-    })
-  } catch (cause) {
-    if (cause instanceof DOMException && cause.name === 'AbortError')
-      throw cause
-
-    throw new ExperienceSourceError(
-      '请求结果暂未确认，请重试。',
-      'network',
-      'unknown',
-    )
-  }
-
-  if (!response.ok) {
-    const detail = await response.json().catch(() => null)
-
-    throw new ExperienceSourceError(
-      detail?.error ?? '职业档案暂时无法读取，请稍后重试。',
-      detail?.code ?? 'unavailable',
-      response.status >= 500 ? 'unknown' : 'rejected',
-    )
-  }
-
-  try {
-    return (await (options.download ? response.blob() : response.json())) as T
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError')
-      throw error
-
-    throw new ExperienceSourceError(
-      '请求结果暂未确认，请重试。',
-      'network',
-      'unknown',
-    )
-  }
 }
 
 export function listExperienceSources(
@@ -106,73 +32,6 @@ export function listExperienceSources(
   const { signal, ...input } = options
 
   return request({ action: 'list', ...input }, { signal })
-}
-
-export function getExperienceOperation(
-  operationId: string,
-  signal?: AbortSignal,
-): Promise<ExperienceOperation | null> {
-  return request({ action: 'operation', operationId }, { signal })
-}
-
-async function confirmedSave(
-  options: SaveOptions,
-  operation: ExperienceOperation | null,
-) {
-  if (!operation) return
-
-  const bytes = options.file
-    ? await options.file.arrayBuffer()
-    : new TextEncoder().encode(options.extracted.text).buffer
-
-  const contentHash = await hashExperienceBytes(bytes)
-  const requestHash = await hashExperienceRequest({ ...options, contentHash })
-
-  if (requestHash !== operation.requestHash)
-    throw new ExperienceSourceError(
-      '本次操作内容已改变，请重新发起保存。',
-      'operation_conflict',
-    )
-
-  if (operation.status === 'ready' && operation.result) return operation.result
-}
-
-export async function saveExperienceSource(
-  options: SaveOptions,
-): Promise<ExperienceSaveResult> {
-  const { file, signal, firstAttempt, ...input } = options
-
-  if (!firstAttempt) {
-    const previous = await getExperienceOperation(input.operationId, signal)
-    const saved = await confirmedSave(options, previous)
-
-    if (saved) return saved
-  }
-
-  try {
-    return await request({ action: 'save', ...input }, { file, signal })
-  } catch (error) {
-    if (
-      !(error instanceof ExperienceSourceError) ||
-      error.outcome !== 'unknown'
-    )
-      throw error
-
-    const operation = await getExperienceOperation(
-      input.operationId,
-      signal,
-    ).catch(() => null)
-
-    const saved = await confirmedSave(options, operation)
-
-    if (saved) return saved
-
-    throw new ExperienceSourceError(
-      '保存结果暂未确认，请保留本次资料并重试。',
-      'save_unknown',
-      'unknown',
-    )
-  }
 }
 
 export function readExperienceSource(

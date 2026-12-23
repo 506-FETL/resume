@@ -1,28 +1,11 @@
-import type {
-  DerivedStatus,
-  PersistedResumeSnapshot,
-  ResumeType,
-  VariantMetadata,
-} from '@/modules/resume/contracts/snapshot'
+import type { OfflineResumeRecord } from '@/modules/resume/contracts/offline-record'
 import type { DBSchema, IDBPDatabase } from 'idb'
 import { openDB } from 'idb'
 
 export interface ResumeDB extends DBSchema {
   resumes: {
     key: string // resume_id
-    value: {
-      resume_id: string
-      display_name: string
-      description?: string
-      type: ResumeType
-      created_at: string
-      updated_at: string
-      data: Partial<PersistedResumeSnapshot>
-      parent_resume_id?: string | null
-      linked_jd_text?: string | null
-      derived_metadata?: VariantMetadata | null
-      derived_status?: DerivedStatus | null
-    }
+    value: OfflineResumeRecord
     indexes: {
       created_at: string
       updated_at: string
@@ -35,7 +18,7 @@ export interface ResumeDB extends DBSchema {
   }
 }
 
-export type OfflineResumeRecord = ResumeDB['resumes']['value']
+export type { OfflineResumeRecord }
 
 export const DB_NAME = 'offline-resumes'
 
@@ -64,18 +47,6 @@ export function getDB(): Promise<IDBPDatabase<ResumeDB>> {
   })
 
   return opening
-}
-
-// 回访时仍向 IndexedDB 核对，其他窗口可能已创建第一份简历。
-export async function isOfflineResumeStoreEmpty() {
-  try {
-    const db = await getDB()
-
-    return (await db.count('resumes')) === 0
-  } catch {
-    // 不能确认空库时仍走完整读取，由原有错误提示提供重试。
-    return false
-  }
 }
 
 async function openResumeDatabase(): Promise<IDBPDatabase<ResumeDB>> {

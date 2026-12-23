@@ -1,17 +1,7 @@
-import {
-  derivedEvidence,
-  flushPendingEvidence,
-} from '@/modules/optimization/adapters/preparation/evidence'
-import {
-  prepareOfflineTransfer,
-  updatePreparation,
-} from '@/modules/optimization/adapters/preparation/storage'
-import type {
-  PersistedResumeSnapshot,
-  ResumeType,
-} from '@/modules/resume/contracts/snapshot'
-import { getCurrentUser } from '@/modules/identity/adapters/supabase'
-import { getDB } from './database'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
+import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
+import { readSessionOwner } from '@/lib/transport/supabase/session'
+import { getDB, type OfflineResumeRecord } from './database'
 import { deleteOfflineResume } from '../mutations'
 import { getOfflineResumeById } from '../queries'
 
@@ -19,6 +9,11 @@ import { getOfflineResumeById } from '../queries'
  * 将本地简历迁移到云端
  * 用于登录后同步本地数据
  */
+export type PrepareTarget = (
+  resume: OfflineResumeRecord,
+  ownerId: string,
+) => Promise<string>
+
 export async function migrateOfflineResumesToCloud(
   uploadFn: (
     resume: {
@@ -30,6 +25,7 @@ export async function migrateOfflineResumesToCloud(
     targetId: string,
     ownerId: string,
   ) => Promise<string>,
+  prepareTarget: PrepareTarget,
   selectedIds?: string[],
   expectedOwner?: string,
 ): Promise<{
@@ -38,10 +34,10 @@ export async function migrateOfflineResumesToCloud(
   errors: string[]
   successIds: string[]
 }> {
-  const ownerId = expectedOwner ?? (await getCurrentUser())?.id
+  const ownerId = expectedOwner ?? (await readSessionOwner())?.id
 
   const assertOwner = async () => {
-    if (!ownerId || (await getCurrentUser())?.id !== ownerId)
+    if (!ownerId || (await readSessionOwner())?.id !== ownerId)
       throw new Error('登录状态已改变，请使用发起同步时的账号重试')
   }
 
@@ -74,28 +70,7 @@ export async function migrateOfflineResumesToCloud(
 
       const snapshotSignature = JSON.stringify(resume)
 
-      await flushPendingEvidence(resume.resume_id, ownerId!)
-      await flushPendingEvidence(resume.resume_id, null)
-
-      const inheritedAi = derivedEvidence(
-        resume.derived_metadata,
-        resume.data as PersistedResumeSnapshot,
-      )
-
-      if (inheritedAi.length)
-        await updatePreparation(resume.resume_id, ownerId!, (record) => ({
-          ...record,
-          evidence: [
-            ...new Map(
-              [...record.evidence, ...inheritedAi].map((item) => [
-                item.id,
-                item,
-              ]),
-            ).values(),
-          ],
-        }))
-
-      const targetId = await prepareOfflineTransfer(resume.resume_id, ownerId!)
+      const targetId = await prepareTarget(resume, ownerId!)
 
       await assertOwner()
 
@@ -135,5 +110,3 @@ export async function migrateOfflineResumesToCloud(
 
   return { success, failed, errors, successIds }
 }
-
-export { exportOfflineResume, importOfflineResume } from './backup'

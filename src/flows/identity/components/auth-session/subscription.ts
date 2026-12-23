@@ -1,4 +1,4 @@
-import supabase from '@/lib/transport/supabase/client'
+import { watchSessionUser } from '@/composition/identity/events'
 import useUserStore from '@/store/user'
 
 let subscription: { unsubscribe: () => void } | undefined
@@ -6,11 +6,9 @@ let subscription: { unsubscribe: () => void } | undefined
 export function startAuthSession() {
   if (subscription) return
 
-  const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-    useUserStore.getState().setCurrentUser(session?.user ?? null)
+  subscription = watchSessionUser((user) => {
+    useUserStore.getState().setCurrentUser(user)
   })
-
-  subscription = data.subscription
 }
 
 export function stopAuthSession() {

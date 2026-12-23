@@ -1,8 +1,8 @@
 import { usePrepareWorkingCommentWrite } from './prepare-write'
-import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/snapshot'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import { useCallback, useEffect } from 'react'
 import { buildCommentAnchorDocument } from '@/modules/review/domain/anchors/document.ts'
-import { isResumeCommentClientError } from '@/modules/review/adapters/api/client.ts'
+import { isCommentError } from '@/modules/review/contracts/errors'
 import { registerWorkingDocumentSync } from '@/flows/review/sync/subscriptions.ts'
 import {
   useResumeCommentContext,
@@ -51,10 +51,7 @@ export function useWorkingDocumentCommentSync(
         })
       } catch (error) {
         if (!isCurrent()) return
-        if (
-          !isResumeCommentClientError(error) ||
-          error.code !== 'stale_document'
-        )
+        if (!isCommentError(error) || error.code !== 'stale_document')
           throw error
 
         const latest = await client.bootstrapScope()

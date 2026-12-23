@@ -35,6 +35,12 @@ export const DEFAULT_THEME_CONFIG: ThemeConfigType = {
   theme: 'default',
 }
 
+export function normalizeThemeConfig(value: unknown): ThemeConfigType {
+  const parsed = themeConfigSchema.safeParse(value)
+
+  return parsed.success ? parsed.data : DEFAULT_THEME_CONFIG
+}
+
 /**
  * 主题颜色映射
  */

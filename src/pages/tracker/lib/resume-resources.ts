@@ -1,9 +1,9 @@
 import type { ResumePreviewData } from '../components/drawer/types'
 import type { TrackerAccountScope as ResumeScope } from '@/store/tracker/account-scope'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import { readOwnedResumeRow } from '@/modules/resume/adapters/supabase/read-owned-row'
+import { readOwnedResumeName } from '@/composition/resume/content/owned-content'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
-import { getTrackerErrorMessage } from '../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import {
   getTrackerAccountScope,
   subscribeTrackerAccountScope,
@@ -100,15 +100,9 @@ subscribeResumeReadChanges((id) => {
 })
 
 function loadTrackerResumeName(scope: ResumeScope, resumeId: string) {
-  return readResource(nameCache, resumeId, scope, async () => {
-    const row = await readOwnedResumeRow(
-      resumeId,
-      scope.userId!,
-      'display_name',
-    )
-
-    return String(row.display_name || '未命名简历')
-  })
+  return readResource(nameCache, resumeId, scope, () =>
+    readOwnedResumeName(resumeId, scope.userId!),
+  )
 }
 
 export function loadTrackerResumePreview(
@@ -116,15 +110,10 @@ export function loadTrackerResumePreview(
   resumeId: string,
 ) {
   return readResource(previewCache, resumeId, requestScope, async () => {
-    const [{ getResumeById }, { FORM_DATA_KEYS }] = await Promise.all([
-      import('@/modules/resume/adapters/supabase/get-by-id'),
-      import('@/modules/resume/contracts/fields'),
-    ])
+    const { readSavedResumePreview } =
+      await import('@/composition/resume/content/cloud-reads')
 
-    const data = await getResumeById<ResumePreviewData>(
-      resumeId,
-      `${FORM_DATA_KEYS.join(',')},order,visibility,type,template_binding,spacing,font,theme,display_name`,
-    )
+    const data = await readSavedResumePreview(resumeId)
 
     if (!data) throw new Error('这份简历暂时无法查看')
 

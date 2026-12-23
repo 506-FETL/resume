@@ -1,5 +1,8 @@
 import { it, expect } from 'vitest'
-import type { RenderScope, TemplateDefinition } from '../types'
+import type {
+  RenderScope,
+  TemplateDefinition,
+} from '@/modules/template/contracts/definition'
 import {
   resolveBinding as read,
   resolveField,

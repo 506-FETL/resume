@@ -1,17 +1,15 @@
 // @vitest-environment jsdom
 import { expect, test, vi } from 'vitest'
-import { streamAgent } from '../../../adapters/agent-transport'
-import * as skillLoaders from '../../../adapters/skills/loader'
-import { runAgent as run } from '../agent-loop/run-agent'
+import { createCitationLinks } from '@/modules/assistant/contracts/citation'
+import { bindAssistantAgent } from '@/composition/assistant/agent'
 import { ExperienceFileTurn } from '../reading/experience-file-input'
 import type { AgentTool } from '../tool-registry'
 import { message } from './messages'
 
-const runAgent = run.bind(null, {
-  transport: streamAgent,
-  skillLoaders,
+const runAgent = bindAssistantAgent({
   fileTurn: (conversationId: string, userMessageId: string) =>
     new ExperienceFileTurn(conversationId, userMessageId, {
+      citationUrl: createCitationLinks(location.href).href,
       readVersion: vi.fn(),
       render: vi.fn(),
     }),

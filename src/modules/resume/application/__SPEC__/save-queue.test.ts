@@ -65,3 +65,24 @@ it('重开时重试最后失败的快照，旧快照失败不覆盖随后成功�
   await queue.waitForResumePersist('a')
   expect(old).toHaveBeenCalledTimes(1)
 })
+
+it('等待失败快照时同轮提交的新内容优先，持有旧句柄也不能覆盖它', async () => {
+  const queue = createResumeSaveQueue()
+  const writes: string[] = []
+
+  const first = queue.capture('r', async () => {
+    writes.push('A')
+
+    throw new Error('offline')
+  })
+
+  const second = queue.capture('r', async () => {
+    writes.push('B')
+  })
+
+  await expect(first()).rejects.toThrow('offline')
+  await Promise.all([queue.waitForResumePersist('r'), second()])
+  await expect(first()).rejects.toThrow('offline')
+  expect(writes).toEqual(['A', 'B'])
+  expect(queue.current('r')).toBeUndefined()
+})

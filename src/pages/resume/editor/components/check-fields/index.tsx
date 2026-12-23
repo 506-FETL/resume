@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { FormFeedback } from '@/components/ui/form'
-import type { ORDERType } from '@/modules/resume/contracts/snapshot'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'

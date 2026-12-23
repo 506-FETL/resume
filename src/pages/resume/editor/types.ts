@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import type { CollaborationPhase } from '@/modules/collaboration/adapters/session/types'
-import type { getCurrentUser } from '@/modules/identity/adapters/supabase'
+import type { CollaborationPhase } from '@/modules/collaboration/contracts/session'
+import type { getCurrentUser } from '@/composition/identity/session'
 
 export type SupabaseUser = Awaited<ReturnType<typeof getCurrentUser>> | null
 

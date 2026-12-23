@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { isCloudResumeId } from '@/modules/resume/domain/identity'
+import { isCloudResumeId } from '@/modules/resume/contracts/identity'
 import { prepareHistoryTarget } from '@/routes/resume/history'
 import useCurrentResumeStore from '@/store/resume/current'
 import useUserStore from '@/store/user'

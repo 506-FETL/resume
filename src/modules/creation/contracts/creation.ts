@@ -1,4 +1,8 @@
 import type {
+  PreparedResumeCreation,
+  CreationIdentity,
+} from '@/modules/resume/contracts/prepared-creation'
+import type {
   TemplateDefinition,
   TemplateRef,
 } from '@/modules/template/contracts/manifest'
@@ -6,12 +10,10 @@ import type {
   ExampleRef,
   ResumeExample,
 } from '@/modules/template/contracts/source'
-import type {
-  ResumeTemplateBinding,
-  ResumeSchema,
-  ORDERType,
-  VisibilityFormType,
-} from '@/modules/resume/contracts/snapshot'
+import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
+import type { VisibilityFormType } from '@/modules/resume/contracts/schema/visibility'
 
 export interface CreateTemplateResumeInput {
   template: TemplateRef
@@ -38,11 +40,6 @@ export interface TemplateCreationDraft {
   description: string
   operation?: CreateTemplateResumeInput
 }
-
-import type {
-  PreparedResumeCreation,
-  CreationIdentity,
-} from '@/modules/creation/contracts/prepared'
 
 export type { PreparedResumeCreation, CreationIdentity }
 

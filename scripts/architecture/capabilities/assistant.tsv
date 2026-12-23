@@ -1,0 +1,123 @@
+provider	loading	runtime	consumer	symbols
+src/modules/assistant/application/active-resume.ts	static	browser	src/flows/assistant/active-resume.ts	createActiveResume
+src/modules/assistant/application/agent/agent-loop/run-agent.ts	static	browser	src/composition/assistant/agent.ts	runAgent
+src/modules/assistant/application/agent/agent-loop/types.ts	type	browser	src/composition/assistant/agent.ts	type AgentPorts
+src/modules/assistant/application/agent/agent-loop/types.ts	type	browser	src/flows/assistant/reply.ts	type AgentRunOptions
+src/modules/assistant/application/agent/context/build-context.ts	static	browser	src/flows/assistant/user-context.ts	createUserContextReader
+src/modules/assistant/application/agent/context/build-context.ts	type	browser	src/flows/assistant/user-context.ts	export type UserContext
+src/modules/assistant/application/agent/context/context-budget.ts	static	browser	src/pages/assistant/components/context-usage/index.tsx	MODEL_CONTEXT_LIMITS
+src/modules/assistant/application/agent/context/conversation-context.ts	static	browser	src/flows/assistant/conversation.ts	createConversationReader
+src/modules/assistant/application/agent/evidence/citation-evidence.ts	static	browser	src/pages/assistant/components/message-bubble/text-content/index.tsx	citationLabel,resolveCitationEvidence,type CitationEvidence
+src/modules/assistant/application/agent/evidence/citation-evidence.ts	static	browser	src/pages/assistant/components/message-bubble/use-citation-evidence.ts	collectCitationEvidence,collectPreviousCitationEvidence,type CitationEvidence
+src/modules/assistant/application/agent/evidence/citation-evidence.ts	static	browser	src/store/assistant/sessions/composer-sessions.ts	citationEvidencePartSchema
+src/modules/assistant/application/agent/evidence/citation-evidence.ts	type	browser	src/pages/assistant/components/message-bubble/index.tsx	type CitationEvidence
+src/modules/assistant/application/agent/evidence/citation-evidence.ts	type	browser	src/pages/assistant/components/message-bubble/text-content/types.ts	type CitationEvidence
+src/modules/assistant/application/agent/evidence/evidence-tools.ts	static	browser	src/flows/assistant/evidence.ts	createEvidenceTools,type EvidenceQueries
+src/modules/assistant/application/agent/evidence/retain-citation-evidence.ts	static	browser	src/flows/assistant/reply.ts	createCitationEvidenceRetainer
+src/modules/assistant/application/agent/messages/to-message-parts.ts	dynamic	browser	src/pages/assistant/tool-retry.ts	getToolResultState
+src/modules/assistant/application/agent/reading/experience-file-input.ts	static	browser	src/flows/assistant/file-turn.ts	ExperienceFileTurn
+src/modules/assistant/application/agent/reading/experience-file-input.ts	type	browser	src/flows/assistant/evidence.ts	type ExperienceFileTurn
+src/modules/assistant/application/agent/reading/experience-file-input.ts	type	browser	src/pages/assistant/retry-file-answer.ts	type ExperienceFileTurn
+src/modules/assistant/application/agent/tool-registry.ts	static	browser	src/flows/assistant/tools/commands/crud/create-resume.ts	registerTool
+src/modules/assistant/application/agent/tool-registry.ts	static	browser	src/flows/assistant/tools/commands/crud/job-actions.ts	registerTool
+src/modules/assistant/application/agent/tool-registry.ts	static	browser	src/flows/assistant/tools/commands/crud/resume-actions.ts	registerTool
+src/modules/assistant/application/agent/tool-registry.ts	static	browser	src/flows/assistant/tools/commands/crud/version-actions.ts	registerTool
+src/modules/assistant/application/agent/tool-registry.ts	static	browser	src/flows/assistant/tools/commands/queries/index.ts	registerTool
+src/modules/assistant/application/agent/tool-registry.ts	static	browser	src/flows/assistant/tools/commands/resume.ts	registerTool
+src/modules/assistant/application/agent/tool-registry.ts	static	browser	src/flows/assistant/tools/commands/tracker.ts	registerTool
+src/modules/assistant/application/agent/tool-registry.ts	static	browser	src/flows/assistant/tools/register.ts	export getTool
+src/modules/assistant/application/agent/tool-registry.ts	type	browser	src/flows/assistant/tools/commands/crud/resume-context.ts	type AgentToolContext
+src/modules/assistant/application/agent/tool-registry.ts	type	browser	src/flows/assistant/tools/commands/queries/cloud-resume.ts	type AgentTool
+src/modules/assistant/application/agent/tool-registry.ts	type	browser	src/flows/assistant/tools/commands/queries/session.ts	type AgentTool
+src/modules/assistant/application/agent/tool-registry.ts	type	browser	src/flows/assistant/tools/commands/queries/templates.ts	type AgentTool
+src/modules/assistant/application/commands.ts	static	browser	src/pages/assistant/components/composer-tools/index.tsx	COMMAND_COLORS
+src/modules/assistant/application/commands.ts	static	browser	src/pages/assistant/components/composer-tools/index.tsx	export TEMPLATE_PROMPTS
+src/modules/assistant/application/commands.ts	static	browser	src/pages/assistant/components/composer/use-composer.ts	ASSISTANT_COMMANDS
+src/modules/assistant/application/commands.ts	static	browser	src/pages/assistant/components/reference-tags/index.tsx	ASSISTANT_COMMANDS,COMMAND_COLORS
+src/modules/assistant/application/confirm-bridge.ts	static	browser	src/flows/assistant/tools/commands/crud/create-resume.ts	requestConfirm
+src/modules/assistant/application/confirm-bridge.ts	static	browser	src/flows/assistant/tools/commands/crud/job-actions.ts	requestConfirm
+src/modules/assistant/application/confirm-bridge.ts	static	browser	src/flows/assistant/tools/commands/crud/resume-actions.ts	requestConfirm
+src/modules/assistant/application/confirm-bridge.ts	static	browser	src/flows/assistant/tools/commands/crud/version-actions.ts	requestConfirm
+src/modules/assistant/application/confirm-bridge.ts	static	browser	src/flows/assistant/tools/commands/resume.ts	requestConfirm
+src/modules/assistant/application/confirm-bridge.ts	static	browser	src/flows/assistant/tools/commands/tracker.ts	requestConfirm
+src/modules/assistant/application/confirm-bridge.ts	static	browser	src/pages/assistant/hooks/use-write-confirm-bridge.ts	setConfirmHandler
+src/modules/assistant/application/confirm-bridge.ts	type	browser	src/pages/assistant/hooks/use-write-confirm-bridge.ts	type ConfirmDecision
+src/modules/assistant/application/confirm-bridge.ts	type	browser	src/store/assistant/state.ts	type ConfirmDecision,type ConfirmPreview
+src/modules/assistant/application/conversation-history.ts	static	browser	src/composition/assistant/delete-conversation.ts	invalidateConversationSummary
+src/modules/assistant/application/conversation-history.ts	static	browser	src/composition/assistant/history.ts	bindConversationHistory
+src/modules/assistant/application/conversation-history.ts	static	browser	src/composition/assistant/history.ts	export resetConversationReads
+src/modules/assistant/application/delete-conversation.ts	static	browser	src/composition/assistant/delete-conversation.ts	bindConversationRemoval
+src/modules/assistant/application/references.ts	static	browser	src/pages/assistant/components/composer/index.tsx	referenceKey
+src/modules/assistant/application/references.ts	static	browser	src/pages/assistant/components/message-bubble/index.tsx	getUserReferences,referenceKey
+src/modules/assistant/application/references.ts	static	browser	src/pages/assistant/components/message-bubble/message-actions.tsx	visibleMessageText
+src/modules/assistant/application/references.ts	static	browser	src/pages/assistant/components/reference-tags/index.tsx	referenceKey,referenceLabel
+src/modules/assistant/application/references.ts	static	browser	src/pages/assistant/hooks/composer/use-composer-uploads.ts	uniqueReferences
+src/modules/assistant/application/references.ts	static	browser	src/pages/assistant/hooks/use-chat-stream/prepare/prepare-history.ts	createUserParts,getUserReferences
+src/modules/assistant/application/references.ts	static	browser	src/pages/assistant/hooks/use-chat-stream/response/stream-response.ts	referenceLabel
+src/modules/assistant/application/references.ts	static	browser	src/pages/assistant/hooks/use-chat-stream/send/execute-send.ts	createUserParts
+src/modules/assistant/application/references.ts	static	browser	src/pages/assistant/hooks/use-chat-stream/send/use-send-actions.ts	uniqueReferences
+src/modules/assistant/application/references.ts	static	browser	src/pages/assistant/hooks/use-chat-stream/use-history-actions.ts	getUserReferences,uniqueReferences
+src/modules/assistant/application/references.ts	static	browser	src/pages/assistant/tool-retry.ts	getUserReferences
+src/modules/assistant/application/references.ts	static	browser	src/store/assistant/sessions/composer-sessions.ts	userReferenceSchema
+src/modules/assistant/application/references.ts	static	browser	src/store/assistant/slices/composer-slice.ts	uniqueReferences
+src/modules/assistant/application/run/history.ts	static	browser	src/store/assistant/run-history.ts	createRunHistory
+src/modules/assistant/application/run/history.ts	type	browser	src/flows/assistant/tools/assistant-run.ts	export type AssistantRun,export type AssistantRunEvent,export type AssistantRunIdentity
+src/modules/assistant/application/run/history.ts	type	browser	src/flows/assistant/tools/assistant-run.ts	type AssistantRun,type AssistantRunIdentity
+src/modules/assistant/application/run/reply.ts	static	browser	src/flows/assistant/reply.ts	completeAssistantReply,persistAssistantReply
+src/modules/assistant/application/run/sequential-runner.ts	static	browser	src/flows/assistant/tools/assistant-run.ts	createSequentialRunner
+src/modules/assistant/application/run/sources.ts	static	browser	src/flows/assistant/run-sources.ts	createRunSources
+src/modules/assistant/application/skills/runtime.ts	static	browser	src/pages/assistant/components/message-bubble/tool-call-part.tsx	isSkillTool
+src/modules/assistant/contracts/citation.ts	static	browser	src/flows/assistant/citations.ts	createCitationLinks
+src/modules/assistant/contracts/citation.ts	static	browser	src/pages/assistant/components/source-viewer/index.tsx	citationPath
+src/modules/assistant/contracts/citation.ts	type	browser	src/pages/assistant/components/message-bubble/text-content/index.tsx	type CitationTarget
+src/modules/assistant/contracts/history.ts	type	browser	src/pages/assistant/hooks/conversation/conversation-reads.ts	type ConversationCursor,type ConversationPage
+src/modules/assistant/contracts/history.ts	type	browser	src/pages/assistant/hooks/use-assistant-bootstrap.ts	type ListMessagesResult
+src/modules/assistant/contracts/history.ts	type	browser	src/store/assistant/slices/history-slice.ts	type ConversationCursor
+src/modules/assistant/contracts/history.ts	type	browser	src/store/assistant/state.ts	type MessageCursor
+src/modules/assistant/contracts/run.ts	type	browser	src/store/assistant/slices/composer-slice.ts	export type AssistantRunPhase
+src/modules/assistant/contracts/run.ts	type	browser	src/store/assistant/slices/composer-slice.ts	type AssistantRunPhase
+src/modules/assistant/contracts/types.ts	type	browser	src/flows/assistant/reply.ts	type AiMessage,type AiMessagePart,type AiUserReference
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/assistant-canvas/change-log/writes.ts	type AiMessage
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/composer-tools/reference-picker/index.tsx	type AiUserReference
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/composer/use-composer.ts	type AiUserReference
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/conversation-list/conversation-item.tsx	type AiConversation
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/conversation-list/index.tsx	type AiConversation
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/conversation-search/search-result.tsx	type AiConversationSearchResult
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/message-bubble/index.tsx	type AiMessage,type AiMessagePart,type AiUserReference
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/message-bubble/message-actions.tsx	type AiMessage
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/message-bubble/tool-call-part.tsx	type AiMessagePart
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/message-bubble/use-citation-evidence.ts	type AiMessage
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/message-list/transcript/index.tsx	type AiMessage
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/reference-tags/index.tsx	type AiUserReference
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/skill-activity/index.tsx	type AiSkillActivity
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/composer/use-source-scope.ts	type AiUserReference
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/conversation/use-conversation-search.ts	type AiConversationSearchResult
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/conversation/use-message-row-keys.ts	type AiMessage
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/use-assistant-bootstrap.ts	type AiConversation
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/use-chat-stream/prepare/prepare-history.ts	type AiMessage
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/use-chat-stream/response/messages.ts	type AiMessage,type AiMessagePart
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/use-chat-stream/response/stream-response.ts	type AiMessagePart
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/use-chat-stream/send/execute-send.ts	type AiMessage,type AiMessagePart,type AiUserReference
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/use-chat-stream/send/use-run-send.ts	type AiMessage,type AiUserReference
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/use-chat-stream/send/use-send-actions.ts	type AiUserReference
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/use-chat-stream/types.ts	type AiMessage,type AiMessagePart,type AiUserReference
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/use-chat-stream/use-history-actions.ts	type AiMessage,type AiUserReference
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/retry-file-answer.ts	type AiMessage,type AiMessagePart
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/runtime/message-persistence.ts	type AiMessage
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/store/follow-up-sources.ts	type AiMessage
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/store/source-scope.ts	type AiMessage
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/store/source-scope.ts	type AiUserReference
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/tool-retry.ts	type AiMessage,type AiMessagePart
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/types.ts	type AiConversation,type AiMessage,type AiToolCallState
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/types.ts	type AiUserReference
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/utils/canvas-model.ts	type AiMessagePart
+src/modules/assistant/contracts/types.ts	type	browser	src/store/assistant/slices/composer-slice.ts	type AiMessage,type AiReferencePart,type AiUserReference
+src/modules/assistant/contracts/types.ts	type	browser	src/store/assistant/slices/history-slice.ts	type AiConversation,type AiMessage
+src/modules/assistant/contracts/types.ts	type	browser	src/store/assistant/state.ts	type AiConversation,type AiMessage,type AiMessagePart
+src/modules/assistant/skills/catalog.ts	static	browser	src/pages/assistant/components/composer-tools/index.tsx	BUILTIN_SKILLS
+src/modules/assistant/skills/catalog.ts	static	browser	src/pages/assistant/components/skill-activity/index.tsx	getSkillDefinition
+src/modules/assistant/skills/references.ts	static	browser	src/pages/assistant/components/composer/use-composer.ts	createSkillReferences
+src/modules/assistant/skills/references.ts	static	browser	src/pages/assistant/hooks/use-chat-stream/send/use-send-actions.ts	createSkillReferences
+src/modules/assistant/skills/references.ts	static	browser	src/pages/assistant/hooks/use-chat-stream/use-history-actions.ts	createSkillReferences
+src/modules/assistant/ui/skills/presentation.ts	static	browser	src/pages/assistant/components/message-bubble/tool-call-part.tsx	getSkillToolLabel
+src/modules/assistant/ui/skills/presentation.ts	static	browser	src/pages/assistant/utils/canvas-model.ts	getSkillToolLabel

@@ -1,5 +1,5 @@
-import type { TemplateCardSummary } from '@/modules/template/adapters/source/types'
-import { exampleKey } from '@/modules/template/adapters/source/types'
+import type { TemplateCardSummary } from '@/modules/template/contracts/source'
+import { exampleKey } from '@/modules/template/contracts/catalog-keys'
 import { useTemplatePageStore } from '../store'
 
 /** 仅默认示例有目录小图。更换示例后，左右两处都必须跟随同一版本的发布图。 */

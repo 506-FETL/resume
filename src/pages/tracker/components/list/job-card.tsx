@@ -34,7 +34,7 @@ import {
 } from '../../const'
 import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
 import useTrackerStore, { getTrackerConflictAction } from '../../store'
-import { getTrackerErrorMessage } from '../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { CompanyLogo } from '../company-logo'
 import { StageMark } from '../stage-mark'
 import { JobFollowUp } from '../job-follow-up'

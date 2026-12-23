@@ -1,5 +1,9 @@
 import { expect, test } from 'vitest'
-import { dashboardDayStarts, getDashboardMode, localDateKey } from '../utils'
+import { getDashboardMode } from '../utils'
+import {
+  dashboardDayStarts,
+  localDateKey,
+} from '@/modules/workspace/domain/week'
 
 const empty = {
   authStatus: 'authenticated' as const,

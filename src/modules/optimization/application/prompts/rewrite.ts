@@ -1,7 +1,7 @@
 import type {
   RewriteAction,
-  RewriteFieldContext,
-} from '@/modules/model/application/rewrite-request'
+  RewriteRequestArgs,
+} from '@/modules/optimization/contracts/rewrite-request'
 
 export const REWRITE_TEMPERATURE = 0.6
 
@@ -30,15 +30,7 @@ const ACTION_INSTRUCTIONS: Record<RewriteAction, string> = {
 - 不得编造原文不存在的项目经历或数字`,
 }
 
-interface BuildArgs {
-  action: RewriteAction
-  selectionText: string
-  selectionHtml: string
-  fieldContext: RewriteFieldContext
-  jdDraft?: string
-}
-
-export function buildRewritePrompt(args: BuildArgs): string {
+export function buildRewritePrompt(args: RewriteRequestArgs): string {
   const { action, selectionText, selectionHtml, fieldContext, jdDraft } = args
   const sections: string[] = []
 

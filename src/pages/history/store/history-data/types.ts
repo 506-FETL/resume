@@ -4,7 +4,7 @@ import type {
   ResumeHistoryVersionListItem,
   ResumeHistoryVersionRecord,
   ResumeSnapshot,
-} from '@/modules/resume/adapters/history'
+} from '@/modules/resume/contracts/history'
 import type { StoreApi } from 'zustand'
 import type {
   HistoryCurrentResume,

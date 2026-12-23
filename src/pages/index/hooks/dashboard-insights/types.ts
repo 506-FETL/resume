@@ -1,10 +1,5 @@
 import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
-import type {
-  getDashboardAtsSummary,
-  listDashboardTrend,
-  listDashboardVersions,
-} from './queries'
-import type { DashboardJobs } from './jobs'
+import type { WorkspaceInsights } from '@/modules/workspace/contracts/insights'
 
 // 求职漏斗核心指标（首页统计卡数据源）
 export interface DashboardFunnel {
@@ -33,12 +28,6 @@ export interface DashboardInsights {
   atsLoading: boolean
 }
 
-export type AtsSummary = Awaited<ReturnType<typeof getDashboardAtsSummary>>
-
-export type TrendScores = Awaited<ReturnType<typeof listDashboardTrend>>
-
-export type VersionSummaries = Awaited<ReturnType<typeof listDashboardVersions>>
-
 export interface DashboardResource<T> {
   data: T
   loading: boolean
@@ -47,12 +36,8 @@ export interface DashboardResource<T> {
   retry: () => void
 }
 
-export interface DashboardResources {
-  jobs: DashboardResource<DashboardJobs>
-  ats: DashboardResource<AtsSummary>
-  trend: DashboardResource<TrendScores>
-  versions: DashboardResource<VersionSummaries>
-  weeklyEdits: DashboardResource<Record<string, number>>
+export type DashboardResources = {
+  [K in keyof WorkspaceInsights]: DashboardResource<WorkspaceInsights[K]>
 }
 
 // 首页「最近动态」时间线事件类型

@@ -1,5 +1,5 @@
 import type { EntrySection } from '../../../../../supabase/functions/shared/resume-import-contract'
-import type { ResumeSchema } from '@/modules/resume/contracts/schema'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import { type Section } from '../sections'
 import { textToResumeHtml } from '../text'
 import type { ResumeParseResult } from '../types'

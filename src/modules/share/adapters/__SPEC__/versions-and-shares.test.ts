@@ -5,6 +5,7 @@ import {
   reject,
   resolveRequest,
 } from '../../../../lib/transport/supabase/__SPEC__/query-client'
+import { readPublishedTemplate } from '@/composition/share/view'
 import * as records from '../supabase/records'
 import * as owner from '../supabase/owner-actions'
 import { createResumeShareRelease } from '../../../../flows/share/publication/create'
@@ -16,6 +17,7 @@ import {
   getResumeSnapshotById,
   resolveResumeShareRelease,
 } from '../../../../flows/share/publication/source'
+import { context } from '../../application/__SPEC__/fixtures'
 import { readJobContext } from '@/flows/tracker/job-context'
 
 const { sync } = vi.hoisted(() => ({ sync: vi.fn() }))
@@ -46,11 +48,8 @@ vi.mock('@/modules/review/domain/anchors/document.ts', () => ({
   }),
 }))
 
-vi.mock('@/modules/review/adapters/api/client.ts', () => ({
-  ResumeCommentClient: class {
-    syncWorkingDocument = sync
-  },
-  isResumeCommentClientError: (e: { code?: string }) => Boolean(e.code),
+vi.mock('@/composition/review/working-document', () => ({
+  syncOwnerWorkingDocument: sync,
 }))
 
 vi.mock('../../../resume/adapters/supabase/get-by-id', () => ({
@@ -62,6 +61,7 @@ vi.mock('../../../resume/adapters/supabase/get-by-id', () => ({
 }))
 
 const id = crypto.randomUUID()
+const scope = context()
 
 const version = {
   id: 7,
@@ -83,6 +83,10 @@ const release = {
 
 const share = {
   id: 's',
+  user_id: 'owner',
+  resume_id: id,
+  is_active: true,
+  has_password: false,
   version_id: 7,
   version: [version],
   current_release_id: 'r',
@@ -103,14 +107,15 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('当前版本评论正文不一致先补齐，再用已保存的模板发布；过期版本允许重读', async () => {
+it('当前版本评论正文不一致先补齐，重新读取版本后用已保存的模板发布', async () => {
   result({ ...version, snapshot: { text: '旧' } })
   result(version)
-  sync.mockRejectedValueOnce({ code: 'stale_document' })
+  sync.mockResolvedValueOnce(undefined)
 
   const current = await resolveResumeShareRelease(input)
 
   expect(sync).toHaveBeenCalledWith(
+    id,
     expect.objectContaining({
       expectedDocumentRevision: 2,
       documentHash: '已保存',
@@ -123,12 +128,12 @@ it('当前版本评论正文不一致先补齐，再用已保存的模板发布�
     versionId: 7,
   })
 
-  result(null)
+  result([{ release_id: 'r', release_no: 3 }])
   result(share)
 
-  const pending = publishResumeShareRelease('s', current)
+  const pending = publishResumeShareRelease('s', current, scope)
 
-  expect(publishResumeShareRelease('s', current)).toBe(pending)
+  expect(publishResumeShareRelease('s', current, scope)).toBe(pending)
 
   expect(await pending).toMatchObject({
     allowComments: true,
@@ -148,7 +153,7 @@ it('当前版本评论正文不一致先补齐，再用已保存的模板发布�
 
   reject('locked', { code: '55P03' })
 
-  await expect(publishResumeShareRelease('s', current)).rejects.toThrow(
+  await expect(publishResumeShareRelease('s', current, scope)).rejects.toThrow(
     '正在发布',
   )
 })
@@ -187,12 +192,12 @@ it('历史版本不读当前正文，历史标签回退里程碑，设置密码�
 
   const fetch = vi
     .fn()
-    .mockResolvedValue(new Response('不可用', { status: 503 }))
+    .mockResolvedValue(new Response('密码不可用', { status: 400 }))
 
   vi.stubGlobal('fetch', fetch)
 
   await expect(
-    createResumeShareRelease(id, frozen, { password: 'sample' }),
+    createResumeShareRelease(id, frozen, { password: 'sample' }, context()),
   ).rejects.toThrow('更新分享设置失败')
 
   expect(db.rpc.mock.calls[0][1]).toMatchObject({
@@ -211,9 +216,9 @@ it('历史版本不读当前正文，历史标签回退里程碑，设置密码�
 })
 
 it('投递分享验证岗位，再冻结已保存正文，其他用途不能请求直接冻结', async () => {
-  await expect(createResumeShareRelease(id, 'saved-current')).rejects.toThrow(
-    '只有正式投递',
-  )
+  await expect(
+    createResumeShareRelease(id, 'saved-current', {}, context()),
+  ).rejects.toThrow('只有正式投递')
 
   const job = {
     id: 'job',
@@ -230,15 +235,43 @@ it('投递分享验证岗位，再冻结已保存正文，其他用途不能请�
     .mockResolvedValueOnce({ ...job, resumeId: id })
 
   const create = () =>
-    createResumeShareRelease(id, 'saved-current', {
-      purpose: 'application',
-      jobId: 'job',
-    })
+    createResumeShareRelease(
+      id,
+      'saved-current',
+      {
+        purpose: 'application',
+        jobId: 'job',
+      },
+      context(),
+    )
 
   await expect(create()).rejects.toThrow('简历已更换')
   result(version)
   result('s')
-  result(share)
+
+  resolveRequest.mockImplementationOnce(() => ({
+    data: {
+      ...share,
+      label: null,
+      purpose: 'application',
+      show_phone: true,
+      show_email: true,
+      allow_comments: false,
+      expires_at: null,
+      token: db.rpc.mock.calls[0][1].p_token,
+      current_release: [
+        {
+          ...release,
+          source_kind: 'history',
+          source_version_no: 3,
+          source_version_id: 7,
+          source_version_label: '归档',
+          source_version_created_at: version.created_at,
+        },
+      ],
+    },
+  }))
+
   expect((await create()).id).toBe('s')
 
   expect(db.insert).toHaveBeenCalledWith(
@@ -271,7 +304,7 @@ it('发布超时取消请求，解除同链接的在途锁', async () => {
   )
 
   const pending = expect(
-    publishResumeShareRelease('s', current),
+    publishResumeShareRelease('s', current, scope),
   ).rejects.toThrow('发布超时')
 
   await vi.advanceTimersByTimeAsync(15000)
@@ -305,7 +338,9 @@ it('批次、版本和记录一致，归档和停用独立执行，编辑未设�
 
   result({ snapshot: version.snapshot, template_manifest: { id: '历史' } })
 
-  expect(await records.getResumeShareReleaseForReview('r')).toMatchObject({
+  expect(
+    await records.getResumeShareReleaseForReview('r', readPublishedTemplate),
+  ).toMatchObject({
     templateDefinition: { id: '历史' },
   })
 
@@ -352,9 +387,9 @@ it('分享发布超时会中断底层请求，不继续查询尚未确认的分�
       }),
   )
 
-  const failed = expect(createResumeShareRelease(id, frozen)).rejects.toThrow(
-    '发布超时',
-  )
+  const failed = expect(
+    createResumeShareRelease(id, frozen, {}, context()),
+  ).rejects.toThrow('发布超时')
 
   await vi.runAllTimersAsync()
   await failed

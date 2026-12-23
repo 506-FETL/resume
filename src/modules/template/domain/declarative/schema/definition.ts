@@ -2,7 +2,7 @@ import { fontConfigSchema } from '@/modules/resume/contracts/schema/config/font'
 import { spacingConfigSchema } from '@/modules/resume/contracts/schema/config/spacing'
 import { themeConfigSchema } from '@/modules/resume/contracts/schema/config/theme'
 import { z } from 'zod'
-import type { TemplateDefinition } from '../types'
+import type { TemplateDefinition } from '@/modules/template/contracts/definition'
 import { shape, templateNodeSchema } from './node.ts'
 import {
   colorSchema,

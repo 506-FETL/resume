@@ -6,8 +6,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import {
   themeOptions,
   themeColorMap,
-} from '@/modules/resume/contracts/snapshot'
-import { templateKey } from '@/modules/template/adapters/source/types'
+} from '@/modules/resume/contracts/schema/config/theme'
+import { templateKey } from '@/modules/template/contracts/catalog-keys'
 import { cn } from '@/lib/utils'
 import useResumeConfigStore from '@/store/resume/config'
 import useResumeStore from '@/store/resume/form'

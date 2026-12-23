@@ -59,8 +59,8 @@ it('只发送可见字段，完整接收流后去重，跳过标识符中的命�
   const json = JSON.stringify({ issues: [issue, issue] })
 
   callLLM.mockResolvedValueOnce([
-    { choices: [{ delta: { content: json.slice(0, 9) } }] },
-    { choices: [{ delta: { content: json.slice(9) }, finish_reason: 'stop' }] },
+    { content: json.slice(0, 9) },
+    { content: json.slice(9), finishReason: 'stop' },
   ])
 
   const result = await proofreadResume(snapshot(), new AbortController())
@@ -165,9 +165,7 @@ it.each([
   ['', '{}', '中断'],
   ['stop', 'x'.repeat(32001), '过长'],
 ])('流结束状态 %s', async (finish_reason, content, reason) => {
-  callLLM.mockResolvedValueOnce([
-    { choices: [{ delta: { content }, finish_reason }] },
-  ])
+  callLLM.mockResolvedValueOnce([{ content, finishReason: finish_reason }])
 
   await expect(
     proofreadResume(snapshot(), new AbortController()),

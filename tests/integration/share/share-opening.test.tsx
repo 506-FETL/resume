@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { prepareShareView } from '@/routes/share/view'
 import { describeRoute } from '@/routes/policy'
 import { useShareView } from '@/pages/share/view/hooks/use-share-view'
-import { fetchSharedResume } from '@/modules/share/adapters/share-view'
+import { fetchSharedResume } from '@/composition/share/view'
 
 function open(path = '/share/view/public-test', callback = false) {
   prepareShareView(describeRoute(path, '', callback))

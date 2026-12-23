@@ -1,5 +1,5 @@
-import type { ResumeSchema } from '@/modules/resume/contracts/snapshot'
-import { resumeHtmlToText } from '@/modules/import/adapters/text'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
+import { resumeHtmlToText } from '@/lib/html/resume-text'
 import { SECTION_LABELS } from '@/modules/optimization/domain/preparation/const'
 import { cn } from '@/lib/utils'
 import { populatedSections } from '../../utils'

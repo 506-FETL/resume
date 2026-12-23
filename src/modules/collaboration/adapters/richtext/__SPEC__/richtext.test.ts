@@ -10,7 +10,6 @@ import {
   type AwarenessLikeState,
 } from '../caret/caret-dedupe'
 import { buildEditorExtensions } from '../binding/collab-extensions'
-import { createDebouncedMirror } from '../document/mirror-debounce'
 import { seedFragmentFromHtml } from '../document/seed'
 import useRichText from '../binding/store'
 import { SupabaseYjsProvider } from '../transport/supabase-yjs-provider'
@@ -185,24 +184,6 @@ it('同用户优先保留有光标的连接，再按最近活动和连接编号�
   states.set(2, { user, cursor: {} })
   expect(visible()).toEqual([2, 4, 5, 6])
   expect(filter(2, 2, states.get(2)!)).toBe(false)
-})
-
-it('合并连续编辑，退出时只补写最后一次，取消不落盘', () => {
-  vi.useFakeTimers()
-
-  const write = vi.fn()
-  const mirror = createDebouncedMirror(write, 50)
-
-  mirror.run('甲')
-  mirror.run('乙')
-  vi.advanceTimersByTime(50)
-  mirror.run('丙')
-  mirror.flush()
-  mirror.flush()
-  mirror.run('丁')
-  mirror.cancel()
-  vi.advanceTimersByTime(50)
-  expect(write.mock.calls).toEqual([['乙'], ['丙']])
 })
 
 it('未连接时不绑定协作编辑器，连接后为字段选择独立片段和稳定的用户身份', () => {

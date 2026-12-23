@@ -440,6 +440,9 @@ importers:
       baseline-browser-mapping:
         specifier: ^2.9.19
         version: 2.10.18
+      csstype:
+        specifier: 3.2.3
+        version: 3.2.3
       csv-parse:
         specifier: ^6.2.1
         version: 6.2.1

@@ -1,9 +1,9 @@
 'use client'
 
-import type { CollaborationIdentity } from '@/flows/collaboration'
+import type { CollaborationIdentity } from '@/modules/collaboration/contracts/session'
 import { memo } from 'react'
 import { Cursor } from '@/components/cursor'
-import { useRealtimeCursors } from '@/flows/collaboration'
+import { useRealtimeCursors } from '@/composition/collaboration/channel'
 
 const THROTTLE_MS = 12
 

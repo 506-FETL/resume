@@ -3,7 +3,7 @@ import { Spinner } from '@/components/ui/spinner'
 import type {
   RestoreStrategy,
   ResumeHistoryVersionListItem,
-} from '@/modules/resume/adapters/history'
+} from '@/modules/resume/contracts/history'
 import { AlertTriangle, RotateCcw } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'

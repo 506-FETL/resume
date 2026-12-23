@@ -1,6 +1,6 @@
 import type { StoreApi } from 'zustand'
 import type { AtsEvaluationResult } from '../types'
-import type { AtsResumeLabel } from '@/modules/optimization/adapters/ats'
+import type { ResumeReportLabel as AtsResumeLabel } from '@/modules/resume/contracts/report-projections'
 import type { AtsResumeOption, ResumeSource } from './picker-queries'
 import type { createAtsResumeOptions } from './resume-options'
 import { toast } from 'sonner'
@@ -9,7 +9,7 @@ import {
   getAtsReport,
   readLatestAtsSelection,
   updateFixChecklist,
-} from '@/modules/optimization/adapters/ats'
+} from '@/composition/optimization/reports'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils/error'
 

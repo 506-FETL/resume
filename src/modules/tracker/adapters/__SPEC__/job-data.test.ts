@@ -5,8 +5,20 @@ import {
   result,
   reject,
 } from '../../../../lib/transport/supabase/__SPEC__/query-client'
-import * as jobs from '../company'
-import { getCompanyDetailField } from '../company/queries'
+import * as mutations from '../company/mutations'
+import {
+  getCompanyDetailField,
+  getCompanyProgressById,
+  readJobWorkflow,
+} from '../company/queries'
+import {
+  getCompanyById,
+  getCompanySummaryById,
+  listAssistantJobs,
+  listAssistantJobOverviews,
+} from '@/composition/tracker/assistant-jobs'
+import { listJobOptions } from '@/composition/tracker/job-options'
+import { listJobApplicationSummaries } from '../company/application-summaries'
 import {
   getTrackerJobCounts,
   getTrackerJobPage,
@@ -16,7 +28,9 @@ import {
   readCompanyPositionHints,
   updateTrackerCompanyPolicy,
 } from '../tracker-companies'
-import * as records from '../submissions'
+import { getJobSubmissionMaterial } from '@/composition/tracker/material'
+import * as records from '../submissions/queries'
+import * as commands from '../submissions/commands'
 import { extractJobProfile } from '../job-profile'
 
 vi.mock('@/modules/template/domain/share', () => ({
@@ -48,27 +62,36 @@ it('列表与单条详情明确区分主投递和未解决的旧记录，详情�
 
   result([job])
 
-  expect(await jobs.getCompanies(guard, 'job')).toMatchObject([
-    { has_submission: false, unresolved_submissions: true },
+  expect(await readJobWorkflow('job', guard)).toMatchObject({
+    has_submission: false,
+    unresolved_submissions: true,
+  })
+
+  expect(db.eq.mock.calls).toEqual([
+    ['user_id', 'owner'],
+    ['id', 'job'],
   ])
+
+  expect(guard.mock.calls).toEqual([['owner'], ['owner']])
+  expect(db.select.mock.calls[0][0]).not.toMatch(/jd_text|contacts/)
 
   expect(db.limit).toHaveBeenCalledWith(1)
   result({ ...job, job_submissions: [{ is_primary: true }] })
 
-  expect(await jobs.getCompanyById('job')).toMatchObject({
+  expect(await getCompanyById('job')).toMatchObject({
     has_submission: true,
     unresolved_submissions: false,
   })
 
   result(job)
 
-  expect(await jobs.getCompanyProgressById('job', guard)).toMatchObject({
+  expect(await getCompanyProgressById('job', guard)).toMatchObject({
     has_submission: false,
     unresolved_submissions: true,
   })
 
   result(null)
-  expect(await jobs.getCompanySummaryById('job')).toBeNull()
+  expect(await getCompanySummaryById('job')).toBeNull()
   result({ jd_text: '原文' })
 
   expect(await getCompanyDetailField('job', 'jd_text', guard)).toEqual({
@@ -81,16 +104,16 @@ it('列表与单条详情明确区分主投递和未解决的旧记录，详情�
 
 it('选项和摘要不拉取 JD 正文，列表根据排序游标多取一行', async () => {
   result([job])
-  await jobs.listJobOptions('job')
+  await listJobOptions('job')
   expect(db.range).toHaveBeenCalledWith(0, 0)
   result([job])
-  await jobs.listAssistantJobs()
+  await listAssistantJobs()
   result([job])
-  await jobs.listAssistantJobOverviews(5, 10)
+  await listAssistantJobOverviews(5, 10)
   expect(db.range).toHaveBeenCalledWith(10, 14)
   result([job])
 
-  expect(await jobs.listJobApplicationSummaries()).toMatchObject([
+  expect(await listJobApplicationSummaries()).toMatchObject([
     { archived: false, next_action: null, next_action_date: null },
   ])
 
@@ -143,7 +166,7 @@ it('选项和摘要不拉取 JD 正文，列表根据排序游标多取一行', 
 it('新增岗位后，普通字段更新只回读相关列，状态转换保留完整流程参数', async () => {
   result(job)
 
-  const created = await jobs.createCompany({
+  const created = await mutations.createCompany({
     ...job,
     tracker_company_id: null,
     company_logo: null,
@@ -168,7 +191,12 @@ it('新增岗位后，普通字段更新只回读相关列，状态转换保留�
   result({ jd_text: '已保存', source: 'manual' })
 
   expect(
-    await jobs.updateCompany('job', { jd_text: '原始' }, undefined, created),
+    await mutations.updateCompany(
+      'job',
+      { jd_text: '原始' },
+      undefined,
+      created,
+    ),
   ).toMatchObject({ jd_text: '已保存', company: '公司' })
 
   expect(db.select).toHaveBeenCalledWith(
@@ -183,7 +211,7 @@ it('新增岗位后，普通字段更新只回读相关列，状态转换保留�
   }
 
   result({ ...job, ...patch })
-  await jobs.updateCompany('job', patch, undefined, created)
+  await mutations.updateCompany('job', patch, undefined, created)
 
   expect(db.rpc).toHaveBeenLastCalledWith('transition_tracker_process', {
     p_job_id: 'job',
@@ -191,7 +219,7 @@ it('新增岗位后，普通字段更新只回读相关列，状态转换保留�
   })
 
   result(job)
-  await jobs.archiveCompany('job', true)
+  await mutations.archiveCompany('job', true)
   expect(db.update).toHaveBeenLastCalledWith({ archived: true })
 
   const activity = {
@@ -202,10 +230,10 @@ it('新增岗位后，普通字段更新只回读相关列，状态转换保留�
   }
 
   result(job)
-  await jobs.addActivity('job', [], activity)
+  await mutations.addActivity('job', [], activity)
   expect(db.update).toHaveBeenLastCalledWith({ activities: [activity] })
   result(null)
-  await jobs.deleteCompany('job')
+  await mutations.deleteCompany('job')
   expect(db.eq).toHaveBeenLastCalledWith('user_id', 'owner')
   expect(notify).toHaveBeenCalledTimes(6)
 })
@@ -213,16 +241,18 @@ it('新增岗位后，普通字段更新只回读相关列，状态转换保留�
 it('并行限制冲突保留岗位编号，恢复时提交原事件和阶段', async () => {
   reject('active_process_conflict', { details: 'other' })
 
-  await expect(jobs.reassignTrackerProcess('job', 'c')).rejects.toMatchObject({
+  await expect(
+    mutations.reassignTrackerProcess('job', 'c'),
+  ).rejects.toMatchObject({
     conflictJobId: 'other',
   })
 
   expect(notify).not.toHaveBeenCalled()
   result({ tracker_company_id: 'c' })
-  await jobs.reassignTrackerProcess('job', 'c')
+  await mutations.reassignTrackerProcess('job', 'c')
   result(job)
 
-  await jobs.reopenTrackerProcess({
+  await mutations.reopenTrackerProcess({
     jobId: 'job',
     target: 'screen',
     reason: '恢复',
@@ -308,7 +338,7 @@ it.each([
     },
   })
 
-  await expect(records.resolveJobSubmission('j', 's')).rejects.toMatchObject({
+  await expect(commands.resolveJobSubmission('j', 's')).rejects.toMatchObject({
     outcome,
     conflictJobId: 'other',
   })
@@ -322,14 +352,14 @@ it('保存与更正使用不同动作，文件独立上传，下载保留历史�
   const fields = { submittedOn: null, channel: null, note: null }
 
   edge.mockResolvedValue({ data: { id: 's' } })
-  await records.recordJobSubmission({ ...material, ...fields, id: 's' })
+  await commands.recordJobSubmission({ ...material, ...fields, id: 's' })
 
-  await records.updateJobSubmissionDetails('s', {
+  await commands.updateJobSubmissionDetails('s', {
     ...fields,
     reason: '日期错误',
   })
 
-  await records.correctJobSubmissionMaterial('s', {
+  await commands.correctJobSubmissionMaterial('s', {
     ...material,
     reason: '更正',
   })
@@ -349,11 +379,7 @@ it('保存与更正使用不同动作，文件独立上传，下载保留历史�
     })
     .mockResolvedValueOnce({ data: file })
 
-  const data = await records.getJobSubmissionMaterial(
-    's',
-    undefined,
-    'revision',
-  )
+  const data = await getJobSubmissionMaterial('s', undefined, 'revision')
 
   expect(data.kind).toBe('file')
 
@@ -373,13 +399,13 @@ it('保存与更正使用不同动作，文件独立上传，下载保留历史�
     },
   })
 
-  expect(await records.getJobSubmissionMaterial('s')).toMatchObject({
+  expect(await getJobSubmissionMaterial('s')).toMatchObject({
     kind: 'platform',
     definition: { id: 'template' },
     snapshot: { name: '历史' },
   })
 
-  expect(await records.getJobSubmissionMaterial('s')).toMatchObject({
+  expect(await getJobSubmissionMaterial('s')).toMatchObject({
     kind: 'pending',
   })
 })

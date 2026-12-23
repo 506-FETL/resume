@@ -1,7 +1,7 @@
 import type { ResumeItem } from '../items/item'
 import type { ResumeFilterMode } from '../selection/resume-ui'
 import type { ResumeLibraryCounts } from '../library/cache-model'
-import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/library/adapters/supabase/library'
+import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/resume/contracts/catalog'
 
 export function getFilterTotal(
   counts: ResumeLibraryCounts,

@@ -1,10 +1,7 @@
 import { z } from 'zod'
-import {
-  fileCitationUrl,
-  type ExperienceFileTurn,
-} from './experience-file-input'
+import type { ExperienceFileTurn } from './experience-file-input'
 import type { ExperienceSourceReference } from '@/modules/experience/contracts/types'
-import type { ReadExperienceContent } from '@/modules/experience/application/read-content'
+import type { ReadExperienceContent } from '@/modules/experience/contracts/content'
 import type { AgentTool } from '../tool-registry'
 import { DEFAULT_TOOL_READ_BUDGET } from './tool-read-budget'
 import {
@@ -83,7 +80,7 @@ export function createExperienceReadTool(
           ...selected,
           file: true,
           ...target,
-          citationUrl: fileCitationUrl(selected, target),
+          citationUrl: files.citationUrl(selected, target),
           message:
             '原件已选入下一次模型请求。请根据随附文件和已提供的页面图像作答。',
         }
@@ -115,10 +112,11 @@ export function createExperienceReadTool(
 
       const blocks = result.blocks.map((block) => ({
         ...block,
-        citationUrl: new URL(
-          `/experience?${new URLSearchParams({ sourceId, versionId: result.version.id, blockId: block.id })}`,
-          window.location.origin,
-        ).href,
+        citationUrl: files.citationUrl({
+          sourceId,
+          versionId: result.version.id,
+          blockId: block.id,
+        }),
       }))
 
       if (!blocks.length && result.version.blockCount === 0)

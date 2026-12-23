@@ -1,7 +1,11 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import { WorkspaceReadError } from '@/modules/workspace/contracts/read-error'
 import { workspaceQueries } from '../queries'
 import { createDashboardResource } from '../resource-store'
-import { dashboardDayStarts, localDateKey } from '@/pages/index/utils'
+import {
+  dashboardDayStarts,
+  localDateKey,
+} from '@/modules/workspace/domain/week'
 
 const rpc = vi.hoisted(() => vi.fn())
 
@@ -76,20 +80,23 @@ test('五项共用一次 RPC 和同一周的本地午夜，局部失败不伪造
 })
 
 test('仅函数缺失时回退，权限拒绝不能触发重发，手动重试只读当前项', async () => {
-  const read = vi.fn(async () => 7)
-  const r = createDashboardResource(0, read)
+  const trend = [{ created_at: 'today', overall_score: 7 }]
+  const read = vi.fn(async () => trend)
+  const r = createDashboardResource([], read)
   const state = r.useResource.getState
 
-  r.load('A', async () => Promise.reject({ code: '42501' }))
+  rpc.mockResolvedValueOnce({ error: { code: '42501' } })
+  r.load('A', workspaceQueries('A').trend)
   await vi.waitFor(() => expect(state().error).toBeTruthy())
   expect(read).not.toHaveBeenCalled()
   state().retry()
-  await vi.waitFor(() => expect(state().data).toBe(7))
+  await vi.waitFor(() => expect(state().data).toEqual(trend))
   expect(read).toHaveBeenCalledTimes(1)
 
   r.disconnect(true)
-  r.load('A', async () => Promise.reject({ code: 'PGRST202' }))
-  await vi.waitFor(() => expect(state().data).toBe(7))
+  rpc.mockResolvedValueOnce({ error: { code: 'PGRST202' } })
+  r.load('A', workspaceQueries('A').trend)
+  await vi.waitFor(() => expect(state().data).toEqual(trend))
   expect(read).toHaveBeenCalledTimes(2)
 })
 
@@ -122,7 +129,7 @@ test('离页和 A → B → A 后的旧响应不能覆盖、补发或清除新�
   r.disconnect(true)
   r.load('A', async () => 10)
   done(8)
-  fail(Object.assign(new Error(), { code: 'PGRST202' }))
+  fail(new WorkspaceReadError('batch-unavailable', null))
   await Promise.resolve()
 
   expect(read).not.toHaveBeenCalled()
@@ -167,7 +174,11 @@ test('统计撤权时立即撤下历史数据，断网则保留', async () => {
   resource.load('A', async () => Promise.reject({ status: 503 }))
   await vi.waitFor(() => expect(state().error).toBeTruthy())
   expect(state().data).toBe(7)
-  resource.load('A', async () => Promise.reject({ code: '42501' }))
+
+  resource.load('A', async () => {
+    throw new WorkspaceReadError('denied', null)
+  })
+
   await vi.waitFor(() => expect(state().error).toBeTruthy())
   expect(state()).toMatchObject({ data: 0, hasLoaded: false })
 })

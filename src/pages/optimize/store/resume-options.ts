@@ -1,5 +1,5 @@
 import type { StoreApi } from 'zustand'
-import type { AtsResumeLabel } from '@/modules/optimization/adapters/ats'
+import type { ResumeReportLabel as AtsResumeLabel } from '@/modules/resume/contracts/report-projections'
 import { getErrorMessage } from '@/utils/error'
 import {
   readAtsResumePage,

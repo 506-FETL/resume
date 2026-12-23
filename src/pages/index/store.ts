@@ -1,17 +1,18 @@
+import { WorkspaceReadError } from '@/modules/workspace/contracts/read-error'
 import { showOpeningCards } from './opening-cards'
 import { create } from 'zustand'
 import { loadComponent } from '@/lib/loading/load-component'
 import { preloadComponent } from '@/lib/loading/preload-component'
-import { getDashboardCloudResumes } from '@/modules/workspace/adapters/dashboard-cards'
+import { getDashboardCloudResumes } from '@/composition/workspace/recent'
 import {
   loadDashboardInsights,
   disconnectDashboardInsights,
 } from './hooks/dashboard-insights/resources'
-import { isOfflineResumeStoreEmpty } from '@/modules/resume/adapters/indexeddb/storage/database'
-import { getDashboardOfflineResumes } from '@/modules/library/adapters/indexeddb/dashboard'
+import { isOfflineResumeStoreEmpty } from '@/composition/resume/offline/local-availability'
+import { getDashboardOfflineResumes } from '@/composition/resume/catalog/local-recent'
 import useUserStore from '@/store/user'
 import type { Resume } from './types'
-import { clearRecentCards } from '@/modules/library/adapters/recent'
+import { clearRecentCards } from '@/composition/library/recent-cards'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
 import { readDashboardCards, rememberDashboardCards } from './recent-cards'
 
@@ -94,9 +95,8 @@ const useIndexStore = create<IndexStore>()((set, get) => {
 
         const revoked =
           owner &&
-          (error?.code === '42501' ||
-            error?.status === 401 ||
-            error?.status === 403)
+          error instanceof WorkspaceReadError &&
+          error.reason === 'denied'
 
         if (revoked) clearRecentCards()
 

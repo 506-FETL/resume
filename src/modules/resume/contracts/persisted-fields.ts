@@ -1,6 +1,6 @@
 import { FORM_DATA_KEYS } from './fields'
 
-const RENDER_FIELDS = [
+export const RENDER_FIELDS = [
   ...FORM_DATA_KEYS,
   'order',
   'visibility',

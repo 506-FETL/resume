@@ -5,4 +5,4 @@ export type RecoveryStatus =
   | 'invalid'
   | 'success'
 
-export type { RecoveryIdentity } from '@/modules/identity/adapters/recovery'
+export type { RecoveryIdentity } from '@/composition/identity/recovery'

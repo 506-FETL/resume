@@ -1,5 +1,5 @@
-import type { TemplateDefinition } from '@/modules/template/domain/declarative/types'
-import type { ResumeAppearanceConfig } from '@/modules/resume/contracts/snapshot'
+import type { TemplateDefinition } from '@/modules/template/contracts/definition'
+import type { ResumeAppearanceConfig } from '@/modules/resume/contracts/schema/config/appearance'
 import { useId } from 'react'
 import {
   resolveTemplatePage,

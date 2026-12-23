@@ -1,17 +1,21 @@
-import type { CSSProperties } from 'react'
+import type { Properties } from 'csstype'
 import type { TemplateStyleEnvironment } from './style-values'
-import type { ColorValue, StyleValue, TemplateStyle } from '../types'
+import type {
+  ColorValue,
+  StyleValue,
+  TemplateStyle,
+} from '@/modules/template/contracts/definition'
 import { resolveColor, resolveNumeric } from './style-values'
 
 function numeric(
-  property: keyof CSSProperties,
+  property: keyof Properties<string | number>,
   unit: 'px' | 'number' = 'px',
   minimum = 0,
 ) {
   return (
     value: StyleValue,
     environment: TemplateStyleEnvironment,
-  ): CSSProperties => {
+  ): Properties<string | number> => {
     const bounded = Math.max(
       minimum,
       Math.min(resolveNumeric(value, environment), 4096),
@@ -21,15 +25,17 @@ function numeric(
   }
 }
 
-function color(property: keyof CSSProperties) {
+function color(property: keyof Properties<string | number>) {
   return (
     value: ColorValue,
     environment: TemplateStyleEnvironment,
-  ): CSSProperties => ({ [property]: resolveColor(value, environment) })
+  ): Properties<string | number> => ({
+    [property]: resolveColor(value, environment),
+  })
 }
 
-function literal(property: keyof CSSProperties) {
-  return (value: string): CSSProperties => ({ [property]: value })
+function literal(property: keyof Properties<string | number>) {
+  return (value: string): Properties<string | number> => ({ [property]: value })
 }
 
 type StyleValues = {
@@ -40,7 +46,7 @@ type StyleResolvers = {
   [Property in keyof StyleValues]: (
     value: StyleValues[Property],
     environment: TemplateStyleEnvironment,
-  ) => CSSProperties
+  ) => Properties<string | number>
 }
 
 /** 新增协议属性时必须明确其单位、边界与编码方式，不能落入隐式的数字分支。 */
@@ -107,6 +113,6 @@ export function resolveStyleProperty<Property extends keyof TemplateStyle>(
   property: Property,
   value: StyleValues[Property],
   environment: TemplateStyleEnvironment,
-): CSSProperties {
+): Properties<string | number> {
   return styleProperties[property](value, environment)
 }

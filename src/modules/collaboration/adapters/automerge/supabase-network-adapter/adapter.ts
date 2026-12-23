@@ -5,7 +5,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import type {
   CollaborationCallbacks,
   CollaborationPeer,
-} from '@/modules/resume/adapters/automerge/shared'
+} from '@/modules/resume/contracts/collaboration'
 import { PendingMessageBuffer } from './pending-messages'
 import { CollaborationSendQueue } from './send-queue'
 import {

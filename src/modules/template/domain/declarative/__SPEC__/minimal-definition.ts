@@ -1,5 +1,5 @@
-import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/snapshot'
-import type { TemplateDefinition } from '../types'
+import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/schema/config/appearance'
+import type { TemplateDefinition } from '@/modules/template/contracts/definition'
 
 export function template(): TemplateDefinition {
   return {

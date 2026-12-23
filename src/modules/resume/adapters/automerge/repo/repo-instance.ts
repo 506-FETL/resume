@@ -1,7 +1,7 @@
 import type { RepoConfig } from '@automerge/automerge-repo'
 import { Repo } from '@automerge/automerge-repo'
 import { IndexedDBStorageAdapter } from '@automerge/automerge-repo-storage-indexeddb'
-import { AUTOMERGE_STORAGE_KEY } from '../shared'
+import { AUTOMERGE_STORAGE_KEY } from '../shared/constants'
 
 let repoInstance: Repo | null = null
 let activeResumeId: string | null = null

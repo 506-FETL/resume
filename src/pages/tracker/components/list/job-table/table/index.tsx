@@ -24,7 +24,7 @@ import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
 import useTrackerStore, {
   getTrackerConflictAction,
 } from '@/pages/tracker/store'
-import { getTrackerErrorMessage } from '@/pages/tracker/utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { CompanyGroupTitle } from '../company-group-title'
 import { SortableHead } from '../sortable-head'
 import { JobTableRow } from '../job-table-row'

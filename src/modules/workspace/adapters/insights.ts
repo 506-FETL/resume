@@ -1,86 +1,123 @@
-import type { ResumeHistoryVersionSummaryRecord } from '@/modules/resume/contracts/history'
-import type { WorkspaceSection } from './changes'
+import type { WorkspaceBatch, WorkspacePeriod } from '../application/insights'
+import type { WorkspaceSection } from '../contracts/insights'
+import {
+  readAts,
+  readEdits,
+  readJobs,
+  readTrend,
+  readVersions,
+} from './insight-rows'
+import { workspaceReadError } from './read-error'
 
-export type AtsSummaryRow = {
-  assessed_count: number
-  scored_count: number
-  score_sum: number | null
-  pending_count: number
+export interface AtsRules {
+  suggestionKinds: ReadonlySet<string>
+  valueTypes: ReadonlySet<string>
 }
 
-export type ActivityVersion = Pick<
-  ResumeHistoryVersionSummaryRecord,
-  'resume_id' | 'version_no' | 'created_at' | 'source_type'
-> & { resume: { display_name: string | null } }
-
-interface JobsQuery {
-  p_owner_id: string
-  p_today: string
-  p_week_start: string
-  p_stale_before: string
+interface QueryResult {
+  data: unknown
+  error: unknown
+  status?: number
 }
 
-interface AtsQuery {
-  p_suggestion_kinds: string[]
-  p_value_types: string[]
+export type ReadActivity = (owner: string) => Promise<QueryResult>
+
+function dataFrom({ data, error, status }: QueryResult, batch = false) {
+  if (error) throw workspaceReadError(error, status, batch)
+
+  return data
 }
 
-type WeekQuery = { p_day_starts: string[] }
+function jobParameters(owner: string, period: WorkspacePeriod) {
+  return {
+    p_owner_id: owner,
+    p_today: period.today,
+    p_week_start: period.weekStart,
+    p_stale_before: period.staleBefore,
+  }
+}
 
-export async function workspaceJobs(query: JobsQuery) {
-  const { default: supabase } = await import('@/lib/transport/supabase/client')
-
-  return supabase.rpc('get_workspace_job_summary', query)
+function atsParameters(rules: AtsRules) {
+  return {
+    p_suggestion_kinds: [...rules.suggestionKinds],
+    p_value_types: [...rules.valueTypes],
+  }
 }
 
 export async function workspaceInsights(
-  query: JobsQuery & AtsQuery & WeekQuery & { p_sections: WorkspaceSection[] },
-) {
+  owner: string,
+  period: WorkspacePeriod,
+  rules: AtsRules,
+  sections: WorkspaceSection[],
+): Promise<WorkspaceBatch> {
   const { default: supabase } = await import('@/lib/transport/supabase/client')
 
-  return supabase.rpc('get_workspace_insights', query)
+  const response = await supabase.rpc('get_workspace_insights', {
+    ...jobParameters(owner, period),
+    ...atsParameters(rules),
+    p_day_starts: period.dayStarts,
+    p_sections: sections,
+  })
+
+  // 每个订阅只校验自己的响应，单项缺失或损坏不影响其他统计。
+  const data = dataFrom(response, true) as Partial<
+    Record<WorkspaceSection, unknown>
+  > | null
+
+  return {
+    jobs: () => readJobs(data?.jobs, period.dayStarts),
+    ats: () => readAts(data?.ats),
+    trend: () => readTrend(data?.trend),
+    versions: () => readVersions(data?.versions),
+    weeklyEdits: () => readEdits(data?.weeklyEdits, period.dayStarts),
+  }
 }
 
-export async function readAtsSummary(owner: string, parameters: AtsQuery) {
+export async function workspaceJobs(owner: string, period: WorkspacePeriod) {
   const { default: supabase } = await import('@/lib/transport/supabase/client')
 
-  return supabase
+  const response = await supabase.rpc(
+    'get_workspace_job_summary',
+    jobParameters(owner, period),
+  )
+
+  return readJobs(dataFrom(response), period.dayStarts)
+}
+
+export async function readAtsSummary(owner: string, rules: AtsRules) {
+  const { default: supabase } = await import('@/lib/transport/supabase/client')
+
+  const response = await supabase
     .rpc('get_dashboard_ats_summary', {
       p_owner_id: owner,
-      ...parameters,
+      ...atsParameters(rules),
     })
-    .single<AtsSummaryRow>()
+    .single()
+
+  return readAts(dataFrom(response))
 }
 
 export async function readAtsTrend(owner: string) {
   const { default: supabase } = await import('@/lib/transport/supabase/client')
 
-  return supabase.rpc('get_dashboard_ats_trend', {
+  const response = await supabase.rpc('get_dashboard_ats_trend', {
     p_owner_id: owner,
   })
+
+  return readTrend(dataFrom(response))
 }
 
-export async function readLatestVersions(owner: string) {
+export async function readWeeklyEdits(owner: string, period: WorkspacePeriod) {
   const { default: supabase } = await import('@/lib/transport/supabase/client')
 
-  return supabase
-    .from('resume_config_versions')
-    .select(
-      'resume_id,version_no,created_at,source_type,resume:resume_config!resume_config_versions_resume_id_fkey!inner(display_name)',
-    )
-    .eq('user_id', owner)
-    .eq('resume.user_id', owner)
-    .order('created_at', { ascending: false })
-    .order('id', { ascending: false })
-    .limit(5)
-    .overrideTypes<ActivityVersion[], { merge: false }>()
-}
-
-export async function readWeeklyEdits(owner: string, starts: string[]) {
-  const { default: supabase } = await import('@/lib/transport/supabase/client')
-
-  return supabase.rpc('get_dashboard_version_edits', {
+  const response = await supabase.rpc('get_dashboard_version_edits', {
     p_owner_id: owner,
-    p_day_starts: starts,
+    p_day_starts: period.dayStarts,
   })
+
+  return readEdits(dataFrom(response), period.dayStarts)
+}
+
+export async function readVersionActivity(owner: string, read: ReadActivity) {
+  return readVersions(dataFrom(await read(owner)))
 }

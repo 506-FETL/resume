@@ -10,7 +10,7 @@ const io = vi.hoisted(() => ({
   params: vi.fn(),
   form: { mode: 'online', isInitialized: true, manualSync: vi.fn() },
   session: {
-    participants: [],
+    participants: { self: { metadata: { userId: 'owner' } } },
     isConnecting: false,
     sessionId: 's',
     phase: 'idle',
@@ -32,8 +32,7 @@ vi.mock('sonner', () => ({
   toast: { info: vi.fn(), error: vi.fn(), success: vi.fn() },
 }))
 
-vi.mock('@/flows/collaboration', () => ({
-  getParticipantCount: () => 1,
+vi.mock('@/flows/collaboration/session', () => ({
   useCollaborationStore: Object.assign(
     (select: (s: typeof io.session) => unknown) => select(io.session),
     { getState: () => io.session },

@@ -1,4 +1,4 @@
-import type { ResumeSchema } from '../../resume/contracts/schema'
+import type { ResumeSchema } from '../../resume/contracts/schema/form'
 
 export type Section = Exclude<keyof ResumeSchema, 'application_info'>
 

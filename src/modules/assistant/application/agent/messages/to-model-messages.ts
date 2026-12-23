@@ -1,4 +1,7 @@
-import type { AssistantModelMessage, ModelMessage } from 'ai'
+import type {
+  AssistantPromptPart,
+  PromptMessage,
+} from '@/modules/assistant/contracts/model-messages'
 import type {
   AiMessage,
   AiMessagePart,
@@ -19,8 +22,8 @@ export function toModelMessages(
   summary?: string,
   sources?: ExperienceSourceReference[],
   targetResumeId?: string | null,
-): ModelMessage[] {
-  const out: ModelMessage[] = [
+): PromptMessage[] {
+  const out: PromptMessage[] = [
     {
       role: 'system',
       content: context
@@ -74,15 +77,14 @@ export function toModelMessages(
       sources,
     )
 
-    let content: Exclude<AssistantModelMessage['content'], string> =
-      unavailableEvidence
-        ? [
-            {
-              type: 'text',
-              text: '这条历史回复引用了本轮未选用的职业档案，正文和思考暂不作为本轮依据。原对话仍保留；如需沿用这些材料，请用户将相应档案加入本轮。',
-            },
-          ]
-        : []
+    let content: AssistantPromptPart[] = unavailableEvidence
+      ? [
+          {
+            type: 'text',
+            text: '这条历史回复引用了本轮未选用的职业档案，正文和思考暂不作为本轮依据。原对话仍保留；如需沿用这些材料，请用户将相应档案加入本轮。',
+          },
+        ]
+      : []
 
     let calls: Extract<AiMessagePart, { type: 'tool-call' }>[] = []
 

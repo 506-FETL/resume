@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, it, expect, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, it, expect, vi } from 'vitest'
 import { UpdatePasswordDialog } from '../update-password-dialog'
 
 const { auth, toast } = vi.hoisted(() => ({
@@ -10,6 +10,12 @@ const { auth, toast } = vi.hoisted(() => ({
 
 vi.mock('@/lib/transport/supabase/client', () => ({ default: { auth } }))
 vi.mock('sonner', () => ({ toast }))
+
+// Radix 卸载时延后恢复焦点，等它在当前文档完成再释放 jsdom。
+afterEach(async () => {
+  cleanup()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+})
 
 const open = () =>
   fireEvent.click(screen.getByRole('button', { name: '修改密码' }))

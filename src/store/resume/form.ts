@@ -1,22 +1,20 @@
-import type { FormDataMap } from '@/modules/resume/contracts/fields'
+import {
+  type FormDataMap,
+  type ORDERType,
+  type VisibilityItemsType,
+  DEFAULT_ORDER,
+} from '@/modules/resume/contracts/fields'
 import type { DocumentSlice } from './slices/document'
 import type { SyncSlice } from './slices/sync'
-import type { WriteOp } from '@/modules/resume/adapters/automerge/document/operations/write-plan'
-import type {
-  ORDERType,
-  PersistedResumeSnapshot,
-  ResumeAppearancePatch,
-  ResumeTemplateBinding,
-  ResumeType,
-  VisibilityItemsType,
-} from '@/modules/resume/contracts/snapshot'
+import type { WriteOp } from '@/modules/resume/application/document/write-plan'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
+import type { ResumeAppearancePatch } from '@/modules/resume/contracts/schema/config/appearance'
+import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
+import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
 import type { ResumeSnapshot } from '@/modules/resume/contracts/history'
 import { create } from 'zustand'
-import {
-  DEFAULT_ORDER,
-  DEFAULT_VISIBILITY,
-  RESUME_FORM_DEFAULTS,
-} from '@/modules/resume/contracts/snapshot'
+import { DEFAULT_VISIBILITY } from '@/modules/resume/contracts/schema/visibility'
+import { RESUME_FORM_DEFAULTS } from '@/modules/resume/contracts/schema/normalize'
 import useResumeConfigStore, { registerResumeConfigPersistence } from './config'
 import { readFormData } from '@/modules/resume/domain/fields'
 import { applyPatch } from './helpers'

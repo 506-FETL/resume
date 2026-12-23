@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, test } from 'vitest'
-import { DEFAULT_BASICS } from '@/modules/resume/contracts/snapshot'
+import { DEFAULT_BASICS } from '@/modules/resume/contracts/schema/form/identity/basic'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 import {
   collectCheckFields,
@@ -10,7 +10,7 @@ import {
 } from '../../../adapters/checks/targets'
 import type { CheckTarget, ResumeCheckIssue } from '../types'
 import { findCheckTerms } from '../terms'
-import { checkResume } from '../../../adapters/checks/rules'
+import { checkResume } from '@/composition/optimization/content-check'
 
 const first = { entryId: 'a', companyName: '甲', workInfo: '开发 Javscript' }
 

@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import type {
   ORDERType,
   VisibilityItemsType,
-} from '@/modules/resume/contracts/snapshot'
+} from '@/modules/resume/contracts/fields'
 import { Plus } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useRef, useState } from 'react'

@@ -6,32 +6,20 @@ import {
   createTrackerAccountGuard,
 } from '@/store/tracker/account-scope'
 import useUserStore, { type SupabaseUser } from '@/store/user'
-import {
-  getTrackerJobCounts,
-  getTrackerJobPage,
-} from '@/modules/tracker/adapters/company/tracker-pages'
-import {
-  updateCompany,
-  deleteCompany,
-} from '@/modules/tracker/adapters/company/mutations'
+import { workflowReads, workflowCommands } from '@/composition/tracker/jobs'
 import { job, date } from './jobs'
 import store from '../state'
 import { showFocusedTrackerJobs } from '../focus-route'
 import { WORKFLOW_SAVE_DELAY } from '../workflow-save/values'
 
-vi.mock('@/modules/tracker/adapters/company/tracker-pages', () => ({
-  getTrackerJobPage: vi.fn(),
-  getTrackerJobCounts: vi.fn(),
-}))
-
-vi.mock('@/modules/tracker/adapters/company/mutations', () => ({
-  updateCompany: vi.fn(),
-  deleteCompany: vi.fn(),
+vi.mock('@/composition/tracker/jobs', () => ({
+  workflowReads: { getTrackerJobPage: vi.fn(), getTrackerJobCounts: vi.fn() },
+  workflowCommands: { updateCompany: vi.fn(), deleteCompany: vi.fn() },
 }))
 
 const state = store.getState
-const page = vi.mocked(getTrackerJobPage)
-const update = vi.mocked(updateCompany)
+const page = vi.mocked(workflowReads.getTrackerJobPage)
+const update = vi.mocked(workflowCommands.updateCompany)
 
 const login = (id: string) =>
   useUserStore.getState().setCurrentUser({ id } as SupabaseUser)
@@ -48,7 +36,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   login('account')
 
-  vi.mocked(getTrackerJobCounts).mockResolvedValue({
+  vi.mocked(workflowReads.getTrackerJobCounts).mockResolvedValue({
     active: { saved: 2 },
     archived: {},
     pendingByStage: {},
@@ -361,7 +349,11 @@ test('删除失败保留数据，成功后清除对应选择和保存状态', as
   add(job('a'))
   state().enterSelectMode()
   state().toggleSelect('a')
-  vi.mocked(deleteCompany).mockRejectedValueOnce(Error('offline'))
+
+  vi.mocked(workflowCommands.deleteCompany).mockRejectedValueOnce(
+    Error('offline'),
+  )
+
   await expect(state().deleteJob('a')).rejects.toThrow('offline')
   expect(state().jobs).toHaveLength(1)
   await state().deleteJob('a')

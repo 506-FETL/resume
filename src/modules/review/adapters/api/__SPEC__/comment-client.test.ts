@@ -6,14 +6,15 @@ import {
   ensureAnonymousCommentIdentity,
   loadAnonymousCommentIdentity,
 } from '../anonymous-identity'
-import { ResumeCommentClient, isResumeCommentClientError } from '../client'
+import { ResumeCommentClient } from '../client'
+import { isCommentError } from '../../../contracts/errors'
 import {
   beginCommentPerformance,
   recordCommentPerformanceSample,
   getCommentPerformanceSnapshot,
   resetCommentPerformanceSamples,
-  calculateCommentTransportOverhead,
-} from '../performance'
+} from '../performance/samples'
+import { calculateCommentTransportOverhead } from '../performance/server-timing'
 import { resolveCommentPermissions } from '@/modules/review/domain/permissions'
 import {
   id,
@@ -219,7 +220,7 @@ test('区分响应协议、重复已读记录、限流、无效正文和网络�
 
   const error = await client.bootstrapScope().catch((e) => e)
 
-  expect(isResumeCommentClientError(error)).toBe(true)
+  expect(isCommentError(error)).toBe(true)
   expect(error.message).toBe('无法连接评论服务')
 })
 

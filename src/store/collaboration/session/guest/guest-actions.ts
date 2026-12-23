@@ -1,18 +1,17 @@
 import { toast } from 'sonner'
-import { createSessionCallbacks } from '@/modules/collaboration/adapters/session/callbacks'
+import { CollaborationOperationError } from '@/modules/collaboration/contracts/errors'
 import {
-  CollaborationOperationError,
   connectDocumentSession,
   joinCollaborationCommentSession,
   renewCollaborationCommentSession,
-} from '@/modules/collaboration/adapters/session/service'
-import { createConnectedSessionState } from '@/modules/collaboration/adapters/session/state'
-import { rememberSessionRole } from '@/modules/collaboration/adapters/session/storage'
+} from '@/composition/collaboration/connections'
+import { createConnectedSessionState } from '@/modules/collaboration/domain/session'
+import { rememberSessionRole } from '@/composition/collaboration/membership'
 import type {
   CollaborationSessionSetState,
   CollaborationSessionStore,
   PreparedGuestSession,
-} from '@/modules/collaboration/adapters/session/types'
+} from '@/modules/collaboration/contracts/session'
 import { assertPreparedSession, getErrorMessage } from '../lifecycle/guards'
 import { startGuestLease } from './guest-lease'
 import { cleanupSession, setPhase } from '../lifecycle/lifecycle'
@@ -128,7 +127,7 @@ export function createGuestActions(
 
       const docManager = runtime.readDocument().docManager
 
-      if (!docManager?.getHandle() || docManager.canPersist()) {
+      if (!docManager?.isInitialized() || docManager.canPersist()) {
         throw new CollaborationOperationError(
           '共享简历尚未通过鉴权快照完成加载',
           {
@@ -152,7 +151,6 @@ export function createGuestActions(
         role: 'guest',
         getState: get,
         setState: set as CollaborationSessionSetState,
-        createCallbacks: createSessionCallbacks,
         getDocumentManager: () => runtime.readDocument().docManager,
         isCurrentSession: () => {
           const state = get()

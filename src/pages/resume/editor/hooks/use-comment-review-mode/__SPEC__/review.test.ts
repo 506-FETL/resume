@@ -2,7 +2,8 @@ import { notifyWorkingDocumentPersisted } from '@/modules/resume/application/wor
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
-import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/snapshot'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
+import { CommentError } from '@/modules/review/contracts/errors'
 import { assertWorkingDocumentCommentsReady } from '@/flows/review/sync/subscriptions'
 import { useCommentReviewMode } from '../review-mode'
 import { useWorkingDocumentCommentSync } from '../document-sync'
@@ -24,17 +25,13 @@ const api = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('@/modules/resume/adapters/history/queries', () => ({
+vi.mock('@/composition/resume/history/versions', () => ({
   listResumeVersions: api.list,
   getResumeVersionForShare: api.get,
 }))
 
 vi.mock('@/modules/resume/domain/snapshot', () => ({
   mapSourceToPersistedSnapshot: (s: unknown) => s,
-}))
-
-vi.mock('@/modules/review/adapters/api/client.ts', () => ({
-  isResumeCommentClientError: (e: { code?: string }) => !!e.code,
 }))
 
 vi.mock('@/modules/review/domain/anchors/document.ts', () => ({
@@ -161,7 +158,9 @@ test('失败保留工作版，重试后可以手动切回，协作者不请求�
 })
 
 test('正文版本冲突只重试一次，使用最新版本号并按返回事件序号更新评论', async () => {
-  client.syncWorkingDocument.mockRejectedValueOnce({ code: 'stale_document' })
+  client.syncWorkingDocument.mockRejectedValueOnce(
+    new CommentError('stale_document', '修订冲突'),
+  )
 
   const { unmount } = renderHook(() => useWorkingDocumentCommentSync('r'))
 

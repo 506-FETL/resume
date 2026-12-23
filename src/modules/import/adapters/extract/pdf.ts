@@ -1,10 +1,11 @@
 import { openPdfDocument } from '@/lib/media/pdf-document'
-import { createExperienceBlocks } from '@/modules/experience/adapters/files/extract'
+import { splitSourceText } from '@/lib/media/text/blocks'
+import { EXPERIENCE_MAX_BLOCK_TEXT } from '@/modules/experience/contracts/limits'
 import {
   MAX_RESUME_PDF_PAGES,
   MAX_RESUME_TEXT_LENGTH,
 } from '../../domain/const'
-import { createPdfTextAssembler } from '../pdf-text'
+import { createPdfTextAssembler } from '@/lib/media/text/pdf-text'
 import type { ExtractedResumeFile } from '../../domain/types'
 import { ResumeImportError } from '../../domain/types'
 import { checkAbort, validateText } from './file-input'
@@ -122,7 +123,10 @@ export async function extractPdf(
       return result
     })
 
-    return { text, blocks: createExperienceBlocks(text, ranges) }
+    return {
+      text,
+      blocks: splitSourceText(text, EXPERIENCE_MAX_BLOCK_TEXT, ranges),
+    }
   } catch (error) {
     checkAbort(signal)
 

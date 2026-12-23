@@ -6,7 +6,7 @@ import type {
   PreviewedCreationResources,
   ResumeCreationPersistence,
 } from '@/modules/creation/contracts/creation'
-import type { TemplateSource } from '@/modules/template/adapters/source/types'
+import type { TemplateSource } from '@/modules/template/contracts/source'
 import { create } from 'zustand'
 import isEqual from 'lodash/isEqual'
 import { CreationOutcomeUnknownError } from '@/modules/creation/contracts/creation'

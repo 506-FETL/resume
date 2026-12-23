@@ -1,25 +1,20 @@
-import type { RealtimeChannel } from '@supabase/supabase-js'
 import type {
+  CollaborationUIChannel,
   RemoteUserUIState,
   UIAction,
   UIActionBroadcastPayload,
-} from '@/flows/collaboration'
-import type { ORDERType } from '@/modules/resume/contracts/snapshot'
+} from '@/modules/collaboration/contracts/ui'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useThrottledCallback } from '@/hooks/timing/use-throttled-callback'
 import {
-  bindCollaborationUIChannel,
-  COLLAB_UI_ACTION_EVENT,
-  COLLAB_UI_STATE_EVENT,
   createRealtimeUserId,
-  createUIActionPayload,
-  createUIStatePayload,
-  isUIChannelSubscribed,
+  openCollaborationChannel,
+} from '@/composition/collaboration/channel'
+import {
   mergeRemoteUIState,
   removeRemoteUIUser,
-  trackCollaborationUIChannelPresence,
-} from '@/flows/collaboration'
-import { openCollaborationChannel } from '@/modules/collaboration/adapters/realtime-channel'
+} from '@/modules/collaboration/domain/ui-state'
 
 interface UseRealtimeCollaborationUIOptions {
   roomName: string
@@ -53,7 +48,7 @@ export function useRealtimeCollaborationUI({
     Record<number, RemoteUserUIState>
   >({})
 
-  const channelRef = useRef<RealtimeChannel | null>(null)
+  const channelRef = useRef<CollaborationUIChannel | null>(null)
   const drawerOpenRef = useRef(drawerOpen)
   const activeTabIdRef = useRef(activeTabId)
   const handleRemoteAction = useEffectEvent(onRemoteAction)
@@ -64,16 +59,11 @@ export function useRealtimeCollaborationUI({
   }, [drawerOpen, activeTabId])
 
   const broadcastState = useCallback(() => {
-    channelRef.current?.send({
-      type: 'broadcast',
-      event: COLLAB_UI_STATE_EVENT,
-      payload: createUIStatePayload({
-        identity: { userId: connectionId, userName, color },
-        drawerOpen: drawerOpenRef.current,
-        activeTabId: activeTabIdRef.current,
-      }),
+    channelRef.current?.sendState({
+      drawerOpen: drawerOpenRef.current,
+      activeTabId: activeTabIdRef.current,
     })
-  }, [connectionId, userName, color])
+  }, [])
 
   const throttledBroadcastState = useThrottledCallback(
     broadcastState,
@@ -87,27 +77,17 @@ export function useRealtimeCollaborationUI({
 
   const broadcastUIAction = useCallback(
     (action: UIAction) => {
-      if (!actionBroadcastEnabled) {
-        return
-      }
-
-      channelRef.current?.send({
-        type: 'broadcast',
-        event: COLLAB_UI_ACTION_EVENT,
-        payload: createUIActionPayload(
-          { userId: connectionId, userName, color },
-          action,
-        ),
-      })
+      if (actionBroadcastEnabled) channelRef.current?.sendAction(action)
     },
-    [actionBroadcastEnabled, connectionId, userName, color],
+    [actionBroadcastEnabled],
   )
 
   useEffect(() => {
-    const channel = bindCollaborationUIChannel({
-      channel: openCollaborationChannel(roomName),
-      selfUserId: connectionId,
-      onRemoteUserJoin: broadcastState,
+    const channel = openCollaborationChannel({
+      roomName,
+      identity: { userId: connectionId, userName, color },
+      broadcastState,
+      onDisconnect: () => setRemoteUsersById({}),
       onRemoteUserLeave: (userId) => {
         setRemoteUsersById((current) => removeRemoteUIUser(current, userId))
       },
@@ -117,36 +97,11 @@ export function useRealtimeCollaborationUI({
       onRemoteAction: handleRemoteAction,
     })
 
-    channel.subscribe(async (status) => {
-      if (!isUIChannelSubscribed(status)) {
-        if (channelRef.current === channel) {
-          channelRef.current = null
-          setRemoteUsersById({})
-        }
-
-        return
-      }
-
-      channelRef.current = channel
-
-      await trackCollaborationUIChannelPresence(channel, {
-        userId: connectionId,
-        userName,
-        color,
-      })
-
-      if (channelRef.current === channel) {
-        broadcastState()
-      }
-    })
+    channelRef.current = channel
 
     return () => {
-      channel.unsubscribe()
-
-      if (channelRef.current === channel) {
-        channelRef.current = null
-      }
-
+      channel.close()
+      channelRef.current = null
       setRemoteUsersById({})
     }
   }, [roomName, connectionId, userName, color, broadcastState])

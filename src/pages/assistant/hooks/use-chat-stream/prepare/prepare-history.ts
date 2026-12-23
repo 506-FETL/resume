@@ -8,10 +8,8 @@ import {
 } from '@/modules/assistant/application/references'
 import { freezeSourceScope } from '../../../store/source-scope'
 import { type AssistantRun } from '@/flows/assistant/tools/assistant-run'
-import {
-  listMessages,
-  truncateMessages,
-} from '@/modules/assistant/adapters/supabase'
+import { listMessages } from '@/composition/assistant/history'
+import { truncateMessages } from '@/composition/assistant/conversations'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils'
 import useAssistantStore, { cancelActiveAssistantRun } from '../../../store'

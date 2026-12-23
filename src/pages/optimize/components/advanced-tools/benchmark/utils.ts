@@ -1,4 +1,4 @@
-import type { ResumeSchema } from '@/modules/resume/contracts/snapshot'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import { getResumeSections } from '../analysis-rules/resume'
 import { keywordPattern } from '../analysis-rules/matches'
 import { guides } from './const'

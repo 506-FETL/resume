@@ -1,11 +1,9 @@
-import type {
-  PersistedResumeSnapshot,
-  ResumeAppearanceConfig,
-} from '@/modules/resume/contracts/schema/persisted'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import {
+  type ResumeAppearanceConfig,
   DEFAULT_RESUME_APPEARANCE,
   normalizeResumeAppearance,
-} from '@/modules/resume/contracts/schema/persisted'
+} from '@/modules/resume/contracts/schema/config/appearance'
 
 export const LEGACY_STORAGE_KEY = 'resume-config-storage'
 

@@ -1,16 +1,7 @@
+import type { ContextCheckpoint } from '../../contracts/history'
 import type { AiMessage } from '@/modules/assistant/contracts/types'
 import supabase from '@/lib/transport/supabase/client'
-import { getCurrentUser } from '@/modules/identity/adapters/supabase'
-
-export interface ContextCheckpoint {
-  conversation_id: string
-  user_id: string
-  boundary_message_id: string
-  boundary_created_at: string
-  summary: string
-  source_fingerprint: string
-  estimated_tokens: number
-}
+import { readSessionOwner } from '@/lib/transport/supabase/session'
 
 export async function readContextCheckpoint(
   conversationId: string,
@@ -38,7 +29,7 @@ export async function saveContextCheckpoint(
   estimatedTokens: number,
   signal: AbortSignal,
 ) {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) throw new Error('请登录后继续对话')
 

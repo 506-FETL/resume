@@ -1,4 +1,4 @@
-export type CollaborationRole = 'host' | 'guest'
+export type { CollaborationRole } from '../../contracts/session'
 
 export function createCollaborationSessionId() {
   return crypto.randomUUID().replace(/-/g, '').slice(0, 16)

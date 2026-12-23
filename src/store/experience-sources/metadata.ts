@@ -1,4 +1,4 @@
-import { readExperienceSourceMetadata } from '@/modules/experience/adapters/remote/read-metadata'
+import { readExperienceSourceMetadata } from '@/composition/experience/sources'
 
 import type { ExperienceSlice } from './types'
 import { metadataQueue } from './runtime'

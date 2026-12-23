@@ -15,9 +15,10 @@ import {
   isUIChannelSubscribed,
   trackCollaborationUIChannelPresence,
 } from '../ui-channel/channel'
-import { mergeRemoteUIState, removeRemoteUIUser } from '../ui-channel/state'
-import { getParticipantColor } from '../shared'
+import { mergeRemoteUIState, removeRemoteUIUser } from '../../domain/ui-state'
+import { getParticipantColor } from '../../domain/participant-color'
 import { createChannel } from './realtime-channel'
+import { openCollaborationChannel } from '../realtime-channel'
 
 const { channel } = vi.hoisted(() => ({ channel: vi.fn() }))
 
@@ -206,4 +207,54 @@ it('同一账户重连使用稳定的六位颜色，不同账户可以区分', (
   expect(new Set(colors).size).toBeGreaterThan(30)
   expect(colors.every((color) => /^#[0-9a-f]{6}$/.test(color))).toBe(true)
   expect(ids.reverse().map(getParticipantColor)).toEqual(colors.reverse())
+})
+
+it('只向已连接的房间发送界面状态，重连时补发，主动退出后不恢复', async () => {
+  const room = createChannel()
+  const broadcastState = vi.fn()
+  const onDisconnect = vi.fn()
+
+  channel.mockReturnValueOnce(room)
+
+  const identity = { userId: 1, userName: '小满', color: '#abc' }
+  const state = { drawerOpen: true, activeTabId: null }
+  const action = { kind: 'drawer-toggle', open: true } as const
+
+  const connection = openCollaborationChannel({
+    roomName: 'room',
+    identity,
+    broadcastState,
+    onDisconnect,
+    onRemoteAction: vi.fn(),
+    onRemoteState: vi.fn(),
+    onRemoteUserLeave: vi.fn(),
+  })
+
+  expect(channel).toHaveBeenCalledWith('room:ui')
+  connection.sendState(state)
+  connection.sendAction(action)
+  expect(room.send).not.toHaveBeenCalled()
+  await room.status()
+  expect(broadcastState).toHaveBeenCalledOnce()
+
+  connection.sendState(state)
+  connection.sendAction(action)
+
+  expect(
+    room.send.mock.calls.map(([message]) => message.payload),
+  ).toMatchObject([
+    { ...identity, type: 'ui-state-update', state },
+    { ...identity, type: 'ui-action', action },
+  ])
+
+  await room.status('CHANNEL_ERROR')
+  expect(onDisconnect).toHaveBeenCalledOnce()
+  connection.sendState(state)
+  expect(room.send).toHaveBeenCalledTimes(2)
+  await room.status()
+  expect(broadcastState).toHaveBeenCalledTimes(2)
+  connection.close()
+  await room.status()
+  expect(room.track).toHaveBeenCalledTimes(2)
+  expect(room.unsubscribe).toHaveBeenCalledOnce()
 })

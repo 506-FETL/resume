@@ -1,28 +1,26 @@
 import { it, vi, expect } from 'vitest'
 import { db, result, reject } from './query-client'
+import { deleteConversation } from '@/composition/assistant/delete-conversation'
 import * as conversations from '../../../../modules/assistant/adapters/supabase/conversations'
 import * as messages from '../../../../modules/assistant/adapters/supabase/messages'
 import {
   saveContextCheckpoint,
   readContextCheckpoint,
 } from '../../../../modules/assistant/adapters/supabase/context'
-import { deleteConversationExperienceSources } from '@/modules/experience/adapters/remote/api'
+import { deleteConversationExperienceSources } from '@/composition/experience/changes'
 import {
-  conversationMessageReads,
+  invalidateConversationMessages,
   invalidateConversationSummary,
-} from '../../../../modules/assistant/adapters/supabase/history-cache'
+} from '@/modules/assistant/application/conversation-history'
 
-vi.mock('@/modules/experience/adapters/remote/api', () => ({
+vi.mock('@/composition/experience/changes', () => ({
   deleteConversationExperienceSources: vi.fn(),
 }))
 
-vi.mock(
-  '../../../../modules/assistant/adapters/supabase/history-cache',
-  () => ({
-    conversationMessageReads: { invalidate: vi.fn() },
-    invalidateConversationSummary: vi.fn(),
-  }),
-)
+vi.mock('@/modules/assistant/application/conversation-history', () => ({
+  invalidateConversationMessages: vi.fn(),
+  invalidateConversationSummary: vi.fn(),
+}))
 
 const summary = {
   id: 'c',
@@ -111,7 +109,7 @@ it('更新、时间刷新、解绑和删除只在成功后通知缓存', async (
   result(null)
   await conversations.updateConversationResumeBinding('c', null)
   expect(db.update).toHaveBeenLastCalledWith({ resume_id: null })
-  await conversations.deleteConversation('c')
+  await deleteConversation('c')
   expect(deleteConversationExperienceSources).toHaveBeenCalledWith('c')
 
   expect(vi.mocked(invalidateConversationSummary).mock.calls).toEqual(
@@ -205,7 +203,7 @@ it('插入响应丢失时只接受同一角色的原记录，成功修改和截�
     message: 'offline',
   })
 
-  expect(conversationMessageReads.invalidate).not.toHaveBeenCalled()
+  expect(invalidateConversationMessages).not.toHaveBeenCalled()
   reject('duplicate')
   result(row)
   expect(await messages.insertMessage('c', row)).toMatchObject({ id: 'm' })
@@ -224,7 +222,7 @@ it('插入响应丢失时只接受同一角色的原记录，成功修改和截�
     p_user_id: 'owner',
   })
 
-  expect(vi.mocked(conversationMessageReads.invalidate).mock.calls).toEqual(
+  expect(vi.mocked(invalidateConversationMessages).mock.calls).toEqual(
     Array(4).fill(['c']),
   )
 

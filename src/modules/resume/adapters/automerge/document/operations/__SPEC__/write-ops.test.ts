@@ -1,5 +1,5 @@
 import { it, expect, vi } from 'vitest'
-import { setLeaf } from '@/modules/resume/adapters/automerge/document/set-leaf'
+import { setLeaf } from '@/modules/resume/application/document/set-leaf'
 import { applyWriteOps, getIn } from '../apply-write-ops.core'
 
 it('首次写入缺失栏目时创建父数组，文字类型不符回退到叶子写入，删除时保持顺序', () => {

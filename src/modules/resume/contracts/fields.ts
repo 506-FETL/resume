@@ -1,14 +1,4 @@
-import type {
-  ResumeSchema,
-  ORDERType,
-  VisibilityItemsType,
-} from './schema/form'
-import type { ResumeType } from './schema/resume-type'
-import type {
-  PersistedResumeSnapshot,
-  ResumeAppearanceConfig,
-  ResumeTemplateBinding,
-} from './schema/persisted'
+import type { ResumeSchema } from './schema/form'
 
 export type FormDataMap = ResumeSchema
 
@@ -27,14 +17,11 @@ export const FORM_DATA_KEYS = [
   'hobbies',
 ] as const satisfies readonly (keyof FormDataMap)[]
 
-export type PersistableResumeState = FormDataMap & {
-  order: ORDERType[]
-  visibility: Record<VisibilityItemsType, boolean>
-  type: ResumeType
-  templateBinding?: ResumeTemplateBinding
-}
+// satisfies 拒绝未知栏目，泛型约束检查是否漏掉表单新增的栏目。
+type ListedSection<Key extends (typeof FORM_DATA_KEYS)[number]> = Key
 
-export type ResumeFormPayload = Omit<
-  PersistedResumeSnapshot,
-  keyof ResumeAppearanceConfig
->
+export type ORDERType = ListedSection<keyof FormDataMap>
+
+export type VisibilityItemsType = Exclude<ORDERType, 'basics'>
+
+export const DEFAULT_ORDER: ORDERType[] = [...FORM_DATA_KEYS]

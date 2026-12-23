@@ -1,9 +1,10 @@
+import { submissionState } from '@/modules/tracker/domain/process/submissions'
+import { getJobSubmissionMaterial } from '@/composition/tracker/material'
 import {
   getJobSubmissionJd,
-  getJobSubmissionMaterial,
   getJobSubmissionState,
   listJobSubmissionRevisions,
-} from '@/modules/tracker/adapters/submissions'
+} from '@/composition/tracker/submissions'
 import {
   createTrackerAccountGuard,
   getTrackerAccountScope,
@@ -15,7 +16,7 @@ import type {
   JobSubmissionState,
   SubmissionRevision,
 } from '@/modules/tracker/contracts/submissions'
-import { getTrackerErrorMessage } from '@/modules/tracker/domain/process/errors'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 export interface SubmissionResource<T = JobSubmissionState> {
   data: T | null
@@ -128,16 +129,8 @@ export function createTrackerSubmissions(
               : [])
 
         const updated = [record, ...rows.filter((row) => row.id !== record.id)]
-        const primary = updated.find((row) => row.is_primary)
         const materialKey = submissionMaterialKey(record.id)
-
-        const data: JobSubmissionState = primary
-          ? {
-              kind: 'ready',
-              primary,
-              legacy: updated.filter((row) => !row.is_primary),
-            }
-          : { kind: 'needs-resolution', legacy: updated }
+        const data = submissionState(updated)
 
         return {
           submissionsByJob: {

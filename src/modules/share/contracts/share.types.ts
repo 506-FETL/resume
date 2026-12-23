@@ -3,7 +3,7 @@ import type {
   TemplateDefinition,
   PublishedTemplateManifest,
 } from '@/modules/template/contracts/manifest'
-import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/snapshot'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 
 export type SharePurpose = 'review' | 'application' | 'showcase'
 
@@ -69,6 +69,10 @@ export interface ResumeShareReviewRelease {
   createdAt: string
 }
 
+export type ReadPublishedTemplate = (
+  manifest: unknown,
+) => Promise<TemplateDefinition>
+
 export interface ResumeShareReviewPayload {
   snapshot: PersistedResumeSnapshot
   templateDefinition: TemplateDefinition
@@ -117,6 +121,7 @@ export interface ResumeShareRecord {
 
 /** 新建分享链接的可选项 */
 export interface CreateShareOptions {
+  restartFromCurrent?: boolean
   jobId?: string
   purpose?: SharePurpose
   showPhone?: boolean

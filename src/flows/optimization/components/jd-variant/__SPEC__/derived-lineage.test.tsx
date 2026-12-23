@@ -20,15 +20,11 @@ const api = vi.hoisted(() => ({
   change: vi.fn(),
 }))
 
-vi.mock('@/modules/optimization/adapters/indexeddb/lineage', () => ({
+vi.mock('@/composition/optimization/offline-lineage', () => ({
   fetchOfflineVariantTree: api.local,
 }))
 
-vi.mock('@/modules/resume/adapters/indexeddb', () => ({
-  isOfflineResumeId: (id: string) => id.startsWith('local:'),
-}))
-
-vi.mock('@/modules/optimization/adapters/variant', () => ({
+vi.mock('@/composition/optimization/lineage', () => ({
   fetchVariantTree: api.cloud,
 }))
 
@@ -84,7 +80,7 @@ it('本地关系读取失败后可重试，打开其他版本后关闭弹窗', a
     <VariantLineageTreeDialog
       open
       onOpenChange={close}
-      rootResumeId='local:A'
+      rootResumeId='local-A'
       currentResumeId='A'
       onOpen={onOpen}
     />,

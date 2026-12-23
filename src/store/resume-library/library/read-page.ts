@@ -1,5 +1,5 @@
-import { getOrderedOfflineResumeIds } from '@/modules/library/adapters/indexeddb/library-index'
-import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/library/adapters/supabase/library'
+import { getOrderedOfflineResumeIds } from '@/composition/resume/catalog/local-library'
+import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/resume/contracts/catalog'
 import type { LibraryQueryCache } from './cache-model'
 import { buildLibraryPage } from '../listing/library-page'
 import type { ResumeFilterMode } from '../selection/resume-ui'

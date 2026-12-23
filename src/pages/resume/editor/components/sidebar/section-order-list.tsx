@@ -1,4 +1,4 @@
-import type { ORDERType } from '@/modules/resume/contracts/snapshot'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
 import type { RefObject } from 'react'
 import { ChevronDown, ChevronUp, Eye, GripVertical } from 'lucide-react'
 import { Reorder } from 'motion/react'

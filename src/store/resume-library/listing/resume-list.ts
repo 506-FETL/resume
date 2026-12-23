@@ -1,11 +1,10 @@
 import type { StoreApi } from 'zustand'
 import type { ResumeItem } from '../items/item'
 import type { ResumeListState } from '../types'
-import { toast } from 'sonner'
 import { deleteResumes } from '../actions/delete-resumes'
-import { getAllOfflineResumes } from '@/modules/resume/adapters/indexeddb/queries'
+import { getAllOfflineResumes } from '@/composition/resume/offline/local-documents'
 import { readResumeListTemplateBinding } from '@/modules/template/domain/list-binding'
-import { getCurrentUser } from '@/modules/identity/adapters/supabase'
+import { getCurrentUser } from '@/composition/identity/session'
 import { getErrorMessage } from '@/utils'
 
 export interface ResumeListSlice {
@@ -16,8 +15,9 @@ export interface ResumeListSlice {
   cancelLoad: () => void
   _localDeletingIds: Set<string>
   loadResumes: () => Promise<void>
-  deleteResume: (id: string) => void
-  deleteResumes: (ids: string[]) => Promise<string[]>
+  deleteResumes: (
+    ids: string[],
+  ) => Promise<{ removed: string[]; failed: string[] }>
   updateResume: (
     resumeId: string,
     updates: { display_name: string; description: string; updated_at?: string },
@@ -72,7 +72,7 @@ export function createResumeListSlice(
         const outcomes = await Promise.allSettled([
           (async () => {
             const onlineResumes = user
-              ? await import('@/modules/resume/adapters/supabase/form').then(
+              ? await import('@/composition/resume/catalog/sync').then(
                   ({ getAllResumesFromUser }) => getAllResumesFromUser(),
                 )
               : []
@@ -120,13 +120,6 @@ export function createResumeListSlice(
       }
     },
 
-    deleteResume: (id) => {
-      const notice = toast.loading('正在删除简历…')
-
-      get()
-        .deleteResumes([id])
-        .finally(() => toast.dismiss(notice))
-    },
     deleteResumes: (ids) => deleteResumes(set, get, ids),
 
     updateResume: (resumeId, updates) => {

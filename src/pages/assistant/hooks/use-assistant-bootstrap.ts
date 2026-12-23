@@ -1,6 +1,10 @@
 import { useEffect } from 'react'
 import type { AiConversation } from '@/modules/assistant/contracts/types'
-import type { ListMessagesResult } from '@/modules/assistant/adapters/supabase/messages'
+import type { ListMessagesResult } from '@/modules/assistant/contracts/history'
+import {
+  loadAssistantConversations,
+  loadConversationSummary,
+} from '@/composition/assistant/history'
 import { getErrorMessage } from '@/utils'
 import useAssistantStore, { cancelActiveAssistantRun } from '../store'
 import {
@@ -10,9 +14,7 @@ import {
 import {
   applyAssistantConversationPage,
   consumeAssistantPreload,
-  loadAssistantConversations,
   loadAssistantMessages,
-  loadConversationSummary,
   useConversationReadScope,
 } from './conversation/conversation-reads'
 

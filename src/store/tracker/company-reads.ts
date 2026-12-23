@@ -2,7 +2,7 @@ import { createStore } from 'zustand/vanilla'
 import {
   readCompanyFacts,
   listCompanyMembers,
-} from '@/modules/tracker/adapters/company/process-reads'
+} from '@/composition/tracker/companies'
 import { ACTIVE_COMPANY_STATUSES } from '@/modules/tracker/domain/process/status'
 import type {
   CompanyMember,
@@ -17,7 +17,7 @@ import type {
   ApplicationStatus,
   CompanyProcessPolicy,
 } from '@/modules/tracker/contracts/jobs'
-import { getTrackerErrorMessage } from '@/modules/tracker/domain/process/errors'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 type Result<T> = { data?: T; error?: string }
 

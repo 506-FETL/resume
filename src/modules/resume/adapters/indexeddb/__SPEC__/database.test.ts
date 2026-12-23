@@ -5,8 +5,8 @@ import {
   OPTION_KEY,
   dbInstance,
   getDB,
-  isOfflineResumeStoreEmpty,
 } from '../storage/database'
+import { isOfflineResumeStoreEmpty } from '../read-model'
 
 const open = vi.hoisted(() => vi.fn())
 

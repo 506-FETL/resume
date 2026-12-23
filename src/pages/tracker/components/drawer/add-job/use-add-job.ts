@@ -5,8 +5,10 @@ import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import type { Drawer } from '@/components/ui/drawer'
 import { useIsMobile } from '@/hooks/viewport/use-mobile'
-import { createCompany } from '@/modules/tracker/adapters/company/mutations'
-import { extractJobProfile } from '@/modules/tracker/adapters/job-profile'
+import {
+  createCompany,
+  extractJobProfile,
+} from '@/composition/tracker/creation'
 import {
   assertTrackerAccountScope,
   createTrackerAccountGuard,
@@ -14,7 +16,7 @@ import {
   isTrackerAccountScopeCurrent,
 } from '@/store/tracker/account-scope'
 import useTrackerStore, { getTrackerConflictAction } from '../../../store'
-import { getTrackerErrorMessage } from '../../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { readCompanyMembers } from '@/store/tracker/company-reads'
 import { INITIAL_FORM_DATA } from './types'
 import { buildJobPayload, validateAddJobForm } from './utils'

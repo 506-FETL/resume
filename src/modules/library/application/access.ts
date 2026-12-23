@@ -1,10 +1,8 @@
-import type {
-  PersistedResumeSnapshot,
-  ResumeListItem,
-  ResumeType,
-  VariantMetadata,
-} from '@/modules/resume/contracts/snapshot'
-import { ResumeNotFoundError } from '@/modules/resume/domain/identity'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
+import type { ResumeListItem } from '@/modules/resume/contracts/catalog'
+import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
+import type { VariantMetadata } from '@/modules/resume/contracts/schema/variant/types'
+import { ResumeNotFoundError } from '@/modules/resume/contracts/identity'
 
 export type ResumeStorage = 'local' | 'cloud'
 
@@ -27,6 +25,15 @@ export interface ResumeMetaPatch {
   description?: string
 }
 
+type SectionKey =
+  (typeof import('@/modules/resume/contracts/fields').FORM_DATA_KEYS)[number]
+
+interface DetailReader {
+  metadata(id: string): Promise<Record<string, unknown>>
+  variant(id: string): Promise<Record<string, unknown>>
+  section(id: string, key: SectionKey): Promise<Record<string, unknown>>
+}
+
 interface ReadPorts {
   isOfflineResumeId: (id: string) => boolean
   getOfflineResumeSummaries: (limit?: number) => Promise<ResumeListItem[]>
@@ -37,14 +44,9 @@ interface ReadPorts {
   ) => Promise<
     (ResumeListItem & { data: Partial<PersistedResumeSnapshot> }) | undefined
   >
-  getOfflineResumeProjection: (
-    id: string,
-    fields: readonly string[],
-  ) => Promise<Record<string, unknown>>
-  getResumeById: (
-    id: string,
-    selector?: string,
-  ) => Promise<Record<string, unknown>>
+  readCloudResume(id: string): Promise<Record<string, unknown>>
+  offline: DetailReader
+  cloud: DetailReader
 }
 
 export function createLibraryQueries({
@@ -52,8 +54,9 @@ export function createLibraryQueries({
   getResumeSummaries,
   getOfflineResumeById,
   getOfflineResumeSummaries,
-  getOfflineResumeProjection,
-  getResumeById,
+  offline,
+  cloud,
+  readCloudResume,
   isOfflineResumeId,
 }: ReadPorts) {
   async function listAccessibleResumes(
@@ -104,7 +107,7 @@ export function createLibraryQueries({
       }
     }
 
-    const cloudResume = await getResumeById(resumeId)
+    const cloudResume = await readCloudResume(resumeId)
 
     return {
       ...cloudResume,
@@ -116,17 +119,8 @@ export function createLibraryQueries({
   async function getAccessibleResumeMetadata(
     resumeId: string,
   ): Promise<AccessibleResumeRecord> {
-    const selector = 'resume_id,display_name,description,type'
     const local = isOfflineResumeId(resumeId)
-
-    const record = local
-      ? await getOfflineResumeProjection(resumeId, [
-          'resume_id',
-          'display_name',
-          'description',
-          'type',
-        ])
-      : await getResumeById(resumeId, selector)
+    const record = await (local ? offline : cloud).metadata(resumeId)
 
     return {
       ...record,
@@ -138,22 +132,19 @@ export function createLibraryQueries({
   async function getAccessibleResumeDerivedMetadata(
     resumeId: string,
   ): Promise<VariantMetadata | null> {
-    const record = isOfflineResumeId(resumeId)
-      ? await getOfflineResumeProjection(resumeId, ['derived_metadata'])
-      : await getResumeById(resumeId, 'derived_metadata')
+    const reader = isOfflineResumeId(resumeId) ? offline : cloud
+    const record = await reader.variant(resumeId)
 
     return (record.derived_metadata as VariantMetadata | null) ?? null
   }
 
   async function getAccessibleResumeSection(
     resumeId: string,
-    sectionKey: (typeof import('@/modules/resume/contracts/fields').FORM_DATA_KEYS)[number],
+    sectionKey: SectionKey,
   ): Promise<Record<string, unknown>> {
-    if (isOfflineResumeId(resumeId)) {
-      return getOfflineResumeProjection(resumeId, [sectionKey])
-    }
+    const reader = isOfflineResumeId(resumeId) ? offline : cloud
 
-    return getResumeById(resumeId, sectionKey)
+    return reader.section(resumeId, sectionKey)
   }
 
   return {

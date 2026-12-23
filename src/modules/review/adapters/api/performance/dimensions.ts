@@ -1,7 +1,7 @@
 import type {
   CommentBootstrapClientStage,
   CommentResponseTelemetry,
-} from '../client.ts'
+} from '../../../contracts/protocol'
 import type {
   CommentPerformanceAuthMode,
   CommentPerformanceDimensions,

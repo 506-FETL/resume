@@ -1,8 +1,8 @@
 import type { ShareViewResult } from '@/modules/share/contracts/share.types'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useStore } from 'zustand'
-import { ResumeCommentClientError } from '@/modules/review/adapters/api/client/transport/error'
-import { fetchSharedResume } from '@/modules/share/adapters/share-view'
+import { CommentError } from '@/modules/review/contracts/errors'
+import { fetchSharedResume } from '@/composition/share/view'
 import { takeShareOpening } from '@/routes/share/view'
 import { createShareViewStore } from '../store'
 import { applyShareResult, refreshDelay } from '../utils'
@@ -202,7 +202,7 @@ export function useShareView(
     const current = store.getState().state
 
     if (!result || current.phase !== 'ready' || !current.commentAccess)
-      throw new ResumeCommentClientError(
+      throw new CommentError(
         'share_unavailable',
         '分享访问状态已变化，请重新验证',
       )

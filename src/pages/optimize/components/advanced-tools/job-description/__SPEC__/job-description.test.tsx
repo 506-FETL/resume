@@ -9,7 +9,7 @@ import {
 } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { MemoryRouter, useLocation } from 'react-router-dom'
-import { normalizeResumeFormData } from '@/modules/resume/contracts/snapshot'
+import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
 import useAtsStore from '@/pages/optimize/store'
 import JobDescriptionTool from '..'
 import useUserStore from '@/store/user'

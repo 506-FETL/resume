@@ -1,6 +1,5 @@
 import { z } from 'zod'
-import { resumeEntryIdSchema } from '../../entry-id'
-import { hiddenField } from '../shared'
+import { hiddenField, resumeEntryIdSchema } from '../shared'
 
 const schoolName = z.string().trim().default('')
 

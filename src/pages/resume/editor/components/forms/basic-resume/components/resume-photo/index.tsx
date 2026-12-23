@@ -1,7 +1,7 @@
 import { Spinner } from '@/components/ui/spinner'
 import type { UseFormReturn } from 'react-hook-form'
 import type { PercentCrop } from 'react-image-crop'
-import type { BasicFormInput } from '@/modules/resume/contracts/snapshot'
+import type { BasicFormInput } from '@/modules/resume/contracts/schema/form/identity/basic'
 import { ImagePlus, Trash2 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'

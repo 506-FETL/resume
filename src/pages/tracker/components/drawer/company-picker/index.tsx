@@ -1,5 +1,5 @@
 import { OptionRowsSkeleton } from '@/components/loading-skeleton'
-import type { TrackerCompanyOption } from '@/modules/tracker/adapters/tracker-companies'
+import type { TrackerCompanyOption } from '@/modules/tracker/contracts/reads'
 import { useEffect, useMemo, useState } from 'react'
 import { Combobox as BaseCombobox } from '@base-ui/react/combobox'
 import { AnimatePresence } from 'motion/react'

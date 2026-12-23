@@ -1,79 +1,81 @@
-import { isOfflineResumeId } from '@/modules/resume/domain/identity'
-import type { GetState, SetState } from './task-state'
-import { controllers, makePatch } from './task-state'
+import {
+  DraftConflict,
+  type DraftRemoval,
+} from '@/modules/resume/contracts/variant-draft'
+import type { TaskState } from './task-state'
 
-export async function markDraftFailed(resumeId: string, message: string) {
-  if (isOfflineResumeId(resumeId)) {
-    const { markOfflineVariantFailed } =
-      await import('@/modules/optimization/adapters/indexeddb/variants')
+export function recordDraftFailure(
+  { get, patch, failures, ports }: TaskState,
+  parentResumeId: string,
+  message: string,
+) {
+  const target = get().tasks[parentResumeId]?.draftRevision
 
-    return markOfflineVariantFailed(resumeId, message)
-  }
+  if (!target || target.status !== 'generating' || failures.has(target)) return
 
-  const { markVariantFailed } =
-    await import('@/modules/optimization/adapters/variant')
+  const pending = ports.markDraftFailed(target, message).then(
+    (revision) => {
+      const failed: DraftRemoval = { ...target, revision, status: 'failed' }
 
-  return markVariantFailed(resumeId, message)
+      if (get().tasks[parentResumeId]?.draftRevision === target)
+        patch(parentResumeId, { draftRevision: failed })
+
+      return failed
+    },
+    () => target,
+  )
+
+  failures.set(target, pending)
 }
 
-export function createAbortTask(set: SetState, get: GetState) {
-  const patch = makePatch(set)
-
+export function createAbortTask(state: TaskState) {
   return (parentResumeId: string) => {
-    controllers.get(parentResumeId)?.abort()
-    controllers.delete(parentResumeId)
-
-    const draftResumeId = get().tasks[parentResumeId]?.draftResumeId
-
-    if (draftResumeId)
-      markDraftFailed(draftResumeId, '已取消').catch(() => undefined)
-
-    patch(parentResumeId, { phase: 'aborted' })
+    state.stop(parentResumeId)
+    recordDraftFailure(state, parentResumeId, '已取消')
+    state.patch(parentResumeId, { phase: 'aborted' })
   }
 }
 
-export function createDiscardTask(set: SetState, get: GetState) {
+export function createDiscardTask({
+  get,
+  stop,
+  failures,
+  ports,
+  remove,
+}: TaskState) {
   return async (parentResumeId: string) => {
-    const draftResumeId = get().tasks[parentResumeId]?.draftResumeId
+    const task = get().tasks[parentResumeId]
 
-    controllers.get(parentResumeId)?.abort()
-    controllers.delete(parentResumeId)
+    stop(parentResumeId)
 
-    if (draftResumeId) {
-      if (isOfflineResumeId(draftResumeId)) {
-        const { deleteOfflineDraftVariant } =
-          await import('@/modules/optimization/adapters/indexeddb/variants')
+    const expected = task?.draftRevision
 
-        await deleteOfflineDraftVariant(draftResumeId)
-      } else {
-        const { deleteDraftVariant } =
-          await import('@/modules/optimization/adapters/variant')
+    // 取消、失败也会推进修订。用户立即丢弃时先等同一次任务的状态写入。
+    const target = expected && ((await failures.get(expected)) ?? expected)
+    const current = get().tasks[parentResumeId]
 
-        await deleteDraftVariant(draftResumeId)
-      }
+    if (current?.draftRevision !== target || (!target && current !== task))
+      throw new DraftConflict()
+
+    if (task?.draftResumeId) {
+      if (
+        !target ||
+        target.draftId !== task.draftResumeId ||
+        target.parentResumeId !== parentResumeId ||
+        (task.phase === 'success') !== (target.status === 'ready')
+      )
+        throw new DraftConflict()
+
+      await ports.discardDraft(target)
     }
 
-    set((s) => {
-      const next = { ...s.tasks }
-
-      delete next[parentResumeId]
-
-      return { tasks: next }
-    })
+    if (get().tasks[parentResumeId] === current) remove(parentResumeId)
   }
 }
 
-export function createClearTask(set: SetState, _get: GetState) {
+export function createClearTask({ stop, remove }: TaskState) {
   return (parentResumeId: string) => {
-    controllers.get(parentResumeId)?.abort()
-    controllers.delete(parentResumeId)
-
-    set((s) => {
-      const next = { ...s.tasks }
-
-      delete next[parentResumeId]
-
-      return { tasks: next }
-    })
+    stop(parentResumeId)
+    remove(parentResumeId)
   }
 }

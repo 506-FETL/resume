@@ -23,7 +23,7 @@ vi.mock('@/store/user', async () => ({
   })),
 }))
 
-vi.mock('@/modules/optimization/adapters/ats', () => ({
+vi.mock('@/composition/optimization/reports', () => ({
   readLatestAtsSelection: api.latest,
   getAtsReport: api.get,
   updateFixChecklist: api.check,

@@ -5,7 +5,7 @@ import {
   useDerivedMetadata,
   usePreparationRecord,
 } from '../../../../../flows/optimization/preparation/hooks'
-import { sectionFields } from '../../../adapters/preparation/evidence'
+import { sectionFields } from '@/composition/optimization/evidence'
 import {
   findPreparation,
   loadPreparation,

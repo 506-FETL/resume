@@ -1,3 +1,4 @@
+import { deleteConversation } from '@/composition/assistant/delete-conversation'
 import { makeLocalMessage } from '../response/messages'
 import { prepareSendHistory } from '../prepare/prepare-history'
 import { streamAssistantResponse } from '../response/stream-response'
@@ -18,9 +19,8 @@ import {
 } from '@/flows/assistant/sessions'
 import {
   createConversation,
-  deleteConversation,
   insertMessage,
-} from '@/modules/assistant/adapters/supabase'
+} from '@/composition/assistant/conversations'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils'
 import { DEFAULT_CONVERSATION_TITLE } from '../../../const'
@@ -266,11 +266,15 @@ export async function executeSend(
 
   // 3. 落库用户消息，用服务端行替换本地临时行
   try {
-    const savedUser = await insertMessage(conversationId, {
-      id: userMessageId,
-      role: 'user',
-      parts: userParts,
-    })
+    const savedUser = await insertMessage(
+      conversationId,
+      {
+        id: userMessageId,
+        role: 'user',
+        parts: userParts,
+      },
+      (owner) => owner === initialUserId && ownsView(),
+    )
 
     if (!ownsCurrentRun(conversationId)) {
       const state = useAssistantStore.getState()

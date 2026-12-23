@@ -1,12 +1,19 @@
-import type { DocHandle, Repo } from '@automerge/automerge-repo'
-import type { AutomergeResumeDocument } from '@/modules/resume/adapters/automerge/document/schema'
-import type { CollaborationCallbacks } from '@/modules/resume/adapters/automerge/shared'
+import {
+  canReuseConnection,
+  canReleaseConnection,
+} from '../../domain/connection'
+import type { Repo } from '@automerge/automerge-repo'
+import type { CollaborationCallbacks } from '@/modules/resume/contracts/collaboration'
 import { SupabaseNetworkAdapter } from './supabase-network-adapter'
+
+interface SessionHandle {
+  readonly documentId: string
+}
 
 interface CollaborationSessionManagerOptions {
   resumeId: string
   repo: Repo
-  getHandle: () => DocHandle<AutomergeResumeDocument> | null
+  getHandle: () => SessionHandle | null
 }
 
 export interface CollaborationSessionActivation {
@@ -37,7 +44,14 @@ export class CollaborationSessionManager {
 
     const activationId = ++this.activationSequence
 
-    if (this.adapter?.isReady() && this.currentSessionId === sessionId) {
+    if (
+      this.adapter &&
+      canReuseConnection(
+        this.currentSessionId,
+        sessionId,
+        this.adapter.isReady(),
+      )
+    ) {
       this.adapter.setCallbacks(callbacks)
       this.currentActivationId = activationId
       this.syncHandle(handle)
@@ -64,10 +78,7 @@ export class CollaborationSessionManager {
   }
 
   disable(expectedActivationId?: number) {
-    if (
-      expectedActivationId !== undefined &&
-      expectedActivationId !== this.currentActivationId
-    ) {
+    if (!canReleaseConnection(this.currentActivationId, expectedActivationId)) {
       return false
     }
 
@@ -92,9 +103,7 @@ export class CollaborationSessionManager {
     return true
   }
 
-  syncHandle(
-    handle: DocHandle<AutomergeResumeDocument> | null = this.options.getHandle(),
-  ) {
+  syncHandle(handle: SessionHandle | null = this.options.getHandle()) {
     this.adapter?.setLocalDocumentId(handle?.documentId ?? null)
   }
 

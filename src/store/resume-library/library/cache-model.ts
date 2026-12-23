@@ -1,12 +1,14 @@
 import type { ResumeItem } from '../items/item'
-import type { ResumeLibraryCloudCounts } from '@/modules/library/adapters/supabase/library'
+import {
+  RESUME_LIBRARY_PAGE_SIZE,
+  type ResumeLibraryCloudCounts,
+} from '@/modules/resume/contracts/catalog'
 import type {
   createOfflineResumeSearch,
   OfflineResumeLibraryIndex,
   OfflineResumeLibraryGroups,
-} from '@/modules/library/adapters/indexeddb/library-index'
+} from '@/composition/resume/catalog/local-library'
 import type { ResumeFilterMode } from '../selection/resume-ui'
-import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/library/adapters/supabase/library'
 import { getFilterTotal } from '../listing/queries'
 
 export interface ResumeLibraryCounts {

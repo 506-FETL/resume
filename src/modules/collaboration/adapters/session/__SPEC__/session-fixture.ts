@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, vi } from 'vitest'
-import type { CollaborationCallbacks } from '@/modules/resume/adapters/automerge'
+import type { CollaborationCallbacks } from '@/modules/resume/contracts/collaboration'
 import { useCollaborationStore as useStore } from '@/flows/collaboration/session'
 
 const { invoke, form, rich, adapter } = vi.hoisted(() => {

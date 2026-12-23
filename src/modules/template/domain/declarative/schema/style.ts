@@ -1,7 +1,10 @@
 import { z } from 'zod'
-import type { TemplateStyle } from '../types'
+import type { TemplateStyle } from '@/modules/template/contracts/definition'
 
-export { templateIdSchema, templateRefSchema } from '../../identity'
+export {
+  templateIdSchema,
+  templateRefSchema,
+} from '@/modules/template/contracts/identity'
 
 export const identifier = z
   .string()

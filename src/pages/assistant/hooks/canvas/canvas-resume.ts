@@ -1,19 +1,19 @@
 import {
   getOfflineResumeById,
-  getOfflineResumeProjection,
-} from '@/modules/resume/adapters/indexeddb/queries'
-import { getOrderedOfflineResumeIds } from '@/modules/library/adapters/indexeddb/library-index'
+  readOfflineResumeRevision,
+} from '@/composition/resume/offline/local-documents'
+import { getOrderedOfflineResumeIds } from '@/composition/resume/catalog/local-library'
 import {
   isCloudResumeId,
   isOfflineResumeId,
   ResumeNotFoundError,
-} from '@/modules/resume/domain/identity'
+} from '@/modules/resume/contracts/identity'
 import {
   readLatestResumePreview,
   readResumePreview,
-} from '@/modules/resume/adapters/supabase/preview-options'
-import { readOwnedResumeRow } from '@/modules/resume/adapters/supabase/read-owned-row'
-import { ensureCloudResumeTemplateBinding } from '@/modules/template/adapters/supabase/template-binding'
+} from '@/composition/resume/catalog/previews'
+import { readOwnedResumeRevision } from '@/composition/resume/content/owned-content'
+import { ensureCloudResumeTemplateBinding } from '@/composition/resume/content/template-binding'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 
 export interface CanvasResume {
@@ -82,11 +82,11 @@ async function readResume(
   const cached = snapshots.get(id)
 
   if (cached?.updatedAt) {
-    const meta = isOfflineResumeId(id)
-      ? await getOfflineResumeProjection(id, ['updated_at'])
-      : await readOwnedResumeRow(id, owner, 'updated_at')
+    const revision = isOfflineResumeId(id)
+      ? await readOfflineResumeRevision(id)
+      : await readOwnedResumeRevision(id, owner)
 
-    if (meta.updated_at === cached.updatedAt) return cached
+    if (revision === cached.updatedAt) return cached
   }
 
   return isOfflineResumeId(id)

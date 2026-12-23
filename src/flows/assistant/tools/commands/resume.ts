@@ -1,6 +1,6 @@
 import type { z } from 'zod'
 import isEqual from 'lodash/isEqual'
-import { recordAppliedAiEvidence } from '@/modules/optimization/adapters/preparation/evidence'
+import { recordAppliedAiEvidence } from '@/composition/optimization/evidence'
 import {
   documentField,
   writeField,
@@ -12,10 +12,8 @@ import {
   getAccessibleResumeSection,
   listAccessibleResumes,
 } from '@/flows/resume/access'
-import {
-  normalizeResumeSection,
-  resumeSchema,
-} from '@/modules/resume/contracts/snapshot'
+import { normalizeResumeSection } from '@/modules/resume/contracts/schema/normalize'
+import { resumeSchema } from '@/modules/resume/contracts/schema/form'
 import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
 import { requestConfirm } from '@/modules/assistant/application/confirm-bridge'
 import { registerTool } from '@/modules/assistant/application/agent/tool-registry'

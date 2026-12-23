@@ -11,7 +11,7 @@ import {
   loadImportDraft,
   preparationScope,
   subscribePreparation,
-} from '@/modules/optimization/adapters/preparation/storage'
+} from '@/composition/optimization/preparation'
 import useUserStore from '@/store/user'
 
 export default function ImportDraftNotice({

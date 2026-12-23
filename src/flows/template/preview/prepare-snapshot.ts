@@ -1,6 +1,6 @@
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import { resolveTemplateReference } from '@/modules/template/domain/binding'
-import { templateKey } from '@/modules/template/adapters/source/types'
+import { templateKey } from '@/modules/template/contracts/catalog-keys'
 import { useResumeTemplateStore } from '@/store/resume-template'
 import { mapSourceToPersistedSnapshot } from '@/modules/resume/domain/snapshot'
 

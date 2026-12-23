@@ -1,13 +1,13 @@
 import { getDatabaseFunctionUrl } from '@/lib/supabase/edge-functions'
 import type { CommentErrorCode } from '@/modules/review/contracts/threads.ts'
 import { getCommentAuthToken } from './auth-token'
-import { ResumeCommentClientError } from './error'
+import { CommentError } from '../../../../contracts/errors'
 import { readBootstrapTelemetry } from '../protocol/normalize-responses'
 import type {
   CommentAccessContext,
   CommentApiSuccess,
   CommentBootstrapClientStage,
-} from '../types'
+} from '../../../../contracts/protocol'
 import { asNumber, asRecord, isUuid } from '../protocol/values'
 
 export function buildCommentAccessBody(
@@ -98,7 +98,7 @@ export async function requestComment<T>(
     headers: requestHeaders,
     body: requestBody,
   }).catch(() => {
-    throw new ResumeCommentClientError(
+    throw new CommentError(
       'unexpected',
       '无法连接评论服务',
       undefined,
@@ -133,7 +133,7 @@ export async function requestComment<T>(
     const error = asRecord(result.error)
     const code = String(error.code ?? 'unexpected') as CommentErrorCode
 
-    throw new ResumeCommentClientError(
+    throw new CommentError(
       code,
       String(error.message ?? '评论服务暂时不可用'),
       error.retryAfterSeconds == null

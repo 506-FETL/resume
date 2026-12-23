@@ -1,6 +1,6 @@
 import { mergeCompletedTools } from './completed-tools'
-import { reportedUsage, sourceFingerprint } from './reported-usage'
-import type { ModelMessage } from 'ai'
+import { sourceFingerprint } from './reported-usage'
+import type { ContextMessage } from '@/modules/assistant/contracts/model-messages'
 import { getSkillReferences } from '@/modules/assistant/skills/references'
 import {
   buildSkillCatalogContext,
@@ -56,7 +56,7 @@ export async function runAgent(
   const usage: AgentUsage = { input: 0, output: 0, total: 0 }
   const counter = createContextTokenCounter()
   const readBudget = createToolReadBudgetTracker()
-  let lastStepMessages: ModelMessage[] = []
+  let lastStepMessages: ContextMessage[] = []
   let lastRequestInput: unknown
   let contextUsage: AiContextUsage | undefined
 
@@ -112,6 +112,7 @@ export async function runAgent(
       signal.throwIfAborted()
 
       const skillRuntime = createSkillRuntime({
+        createId: ports.createId,
         signal,
         loaders: dependencies.skillLoaders ?? ports.skillLoaders,
         onActivity: events.activity,
@@ -138,6 +139,7 @@ export async function runAgent(
       const compactStep = createStepContextCompactor(
         request,
         signal,
+        ports.now,
         {
           onCompaction: callbacks.onCompaction,
           skipCompaction: options.skipCompaction,
@@ -254,7 +256,7 @@ export async function runAgent(
 
         onUsage(stepUsage) {
           const { inputTokens, outputTokens, reasoningTokens } =
-            reportedUsage(stepUsage)
+            stepUsage.reported
 
           if (inputTokens != null && !fileTurn.model)
             counter.observe(lastStepMessages, inputTokens, lastRequestInput)

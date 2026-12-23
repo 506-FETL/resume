@@ -1,36 +1,12 @@
-import type { getCurrentUser } from '@/modules/identity/adapters/supabase'
-import { changeCreationAccount } from '@/modules/creation/application/initialization-handoff'
+import { useUserStore } from '@/composition/identity/account'
+import { changeCreationAccount } from '@/composition/resume/document/initialization'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
-import { create } from 'zustand'
 import {
   clearRecentCards,
   readRecentCards,
-} from '@/modules/library/adapters/recent'
+} from '@/composition/library/recent-cards'
 
-export type SupabaseUser = Awaited<ReturnType<typeof getCurrentUser>> | null
-
-export type AuthStatus = 'unknown' | 'authenticated' | 'anonymous'
-
-interface UserStore {
-  currentUser: SupabaseUser
-  accountRevision: number
-  authStatus: AuthStatus
-  setCurrentUser: (user: SupabaseUser) => void
-}
-
-const useUserStore = create<UserStore>()((set) => ({
-  currentUser: null,
-  accountRevision: 0,
-  authStatus: 'unknown',
-  setCurrentUser: (user) =>
-    set((previous) => ({
-      currentUser: user,
-      accountRevision:
-        previous.accountRevision +
-        Number(previous.currentUser?.id !== user?.id),
-      authStatus: user ? 'authenticated' : 'anonymous',
-    })),
-}))
+export type { SupabaseUser, AuthStatus } from '@/composition/identity/account'
 
 subscribeResumeReadChanges((id) => {
   if (!id?.startsWith('local-')) clearRecentCards()

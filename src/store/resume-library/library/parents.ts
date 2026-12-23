@@ -1,8 +1,6 @@
-import { getOfflineResumeSummariesByIds } from '@/modules/resume/adapters/indexeddb/queries'
-import {
-  getResumeLibraryParents,
-  RESUME_LIBRARY_PAGE_SIZE,
-} from '@/modules/library/adapters/supabase/library'
+import { getOfflineResumeSummariesByIds } from '@/composition/resume/catalog/local-library'
+import { getResumeLibraryParents } from '@/composition/resume/catalog/library'
+import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/resume/contracts/catalog'
 import { getErrorMessage } from '@/utils'
 import type { ResumeItem } from '../items/item'
 import type { LibraryGet, LibraryRuntime, LibrarySet } from './types'

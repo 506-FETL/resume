@@ -7,7 +7,7 @@ import type {
   RichTextBinding,
   TemplateCondition,
   TemplateNode,
-} from '../types'
+} from '@/modules/template/contracts/definition'
 import {
   bindingRegistry,
   fieldBindings,

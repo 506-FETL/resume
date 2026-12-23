@@ -1,14 +1,14 @@
 import type { FieldValues, UseFormReturn } from 'react-hook-form'
-import type { RemoteFieldArrayAdapters } from '@/modules/resume/adapters/automerge/document/operations/form-remote-sync'
+import type { RemoteFieldArrayAdapters } from '@/modules/resume/application/document/form-remote-sync'
 import type { CaretPreservationConfig } from '../use-form-remote-sync'
 import type { FormDataMap } from '@/modules/resume/contracts/fields'
 import { useEffect } from 'react'
 import useResumeStore from '@/store/resume/form'
-import { planRemoteFormSync } from '@/modules/resume/adapters/automerge/document/operations/form-remote-sync'
+import { planRemoteFormSync } from '@/modules/resume/application/document/form-remote-sync'
 import { useFormRemoteSync } from '../use-form-remote-sync'
-import { classifyLeaf } from '@/modules/resume/adapters/automerge/document/operations/classify-leaf'
+import { classifyLeaf } from '@/modules/resume/application/document/classify-leaf'
 import { getActiveTextField } from './focus-registry'
-import { buildWriteOps } from '@/modules/resume/adapters/automerge/document/operations/write-plan'
+import { buildWriteOps } from '@/modules/resume/application/document/write-plan'
 
 const PHOTO_ATOMIC_PATHS = ['photo'] as const
 const NO_ATOMIC_PATHS: readonly string[] = []

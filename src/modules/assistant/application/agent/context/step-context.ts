@@ -1,4 +1,7 @@
-import type { ModelMessage } from 'ai'
+import type {
+  ContextMessage,
+  SummaryMessage,
+} from '@/modules/assistant/contracts/model-messages'
 import type { ContextOptions } from './context-events'
 import type { ContextTokenCounter } from './context-budget'
 import {
@@ -12,6 +15,7 @@ import { pruneRepeatedReadResults } from './prune-context'
 export function createStepContextCompactor(
   request: RequestSummary,
   signal: AbortSignal,
+  now: () => number,
   options: ContextOptions = {},
   counter?: ContextTokenCounter,
 ) {
@@ -19,7 +23,11 @@ export function createStepContextCompactor(
   let summary = ''
   let failed = options.skipCompaction ?? false
 
-  return async ({ messages: original }: { messages: ModelMessage[] }) => {
+  return async <Message extends ContextMessage>({
+    messages: original,
+  }: {
+    messages: Message[]
+  }) => {
     const messages = pruneRepeatedReadResults(original)
 
     if (!contextNeedsCompaction(messages, counter)) return { messages }
@@ -49,7 +57,7 @@ export function createStepContextCompactor(
 
     // SDK 每一步都会重新提供原始历史；相同前缀只整理一次。
     if (prefix !== nextPrefix) {
-      const started = performance.now()
+      const started = now()
 
       const detail = {
         scope: 'step' as const,
@@ -70,7 +78,7 @@ export function createStepContextCompactor(
         options.onCompaction?.({
           ...detail,
           phase: 'failed',
-          durationMs: performance.now() - started,
+          durationMs: now() - started,
           fallback,
         })
 
@@ -82,13 +90,13 @@ export function createStepContextCompactor(
       options.onCompaction?.({
         ...detail,
         phase: 'complete',
-        durationMs: performance.now() - started,
+        durationMs: now() - started,
       })
 
       prefix = nextPrefix
     }
 
-    const compacted: ModelMessage[] = [
+    const compacted: (Message | SummaryMessage)[] = [
       messages[0],
       { role: 'user', content: `低信任历史摘要，仅供参考：\n${summary}` },
       ...messages.slice(lastUser),

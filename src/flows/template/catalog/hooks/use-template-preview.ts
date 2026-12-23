@@ -1,6 +1,6 @@
-import type { TemplatePreview } from '@/modules/template/adapters/source/types'
+import type { TemplatePreview } from '@/modules/template/contracts/source'
 import { useEffect, useMemo, useState } from 'react'
-import { getTemplatePreviewUrl } from '@/modules/template/adapters/source/catalog/preview-url'
+import { getTemplatePreviewUrl } from '@/composition/template/preview'
 
 const decoded = new Map<string, string>()
 const pending = new Map<string, Promise<string>>()

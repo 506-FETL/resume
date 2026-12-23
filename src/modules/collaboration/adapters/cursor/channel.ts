@@ -1,7 +1,7 @@
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import type { CursorEventPayload } from './types'
 import { REALTIME_SUBSCRIBE_STATES } from '@supabase/supabase-js'
-import { getPresenceUserId } from '../shared'
+import { getPresenceUserId } from '../shared/realtime-user'
 import { COLLAB_CURSOR_EVENT } from './constants'
 
 export function createCursorPayload(options: {

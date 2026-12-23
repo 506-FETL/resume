@@ -1,6 +1,7 @@
+import { prepareTransferTarget } from '@/composition/optimization/transfer'
 import { toast } from 'sonner'
-import { hasOfflineResumes } from '@/modules/resume/adapters/indexeddb/queries'
-import { syncOfflineResumesToCloud } from '@/modules/resume/adapters/offline-transfer'
+import { hasOfflineResumes } from '@/composition/resume/offline/local-documents'
+import { syncOfflineResumesToCloud } from '@/composition/resume/offline/migration'
 
 export async function hasOfflineResumesToSync() {
   try {
@@ -19,7 +20,7 @@ export async function autoSyncOnLogin() {
     if (!hasOfflineResumes) return
 
     // 显示同步提示
-    const syncPromise = syncOfflineResumesToCloud()
+    const syncPromise = syncOfflineResumesToCloud(prepareTransferTarget)
 
     toast.promise(syncPromise, {
       loading: '正在同步本地简历到云端...',

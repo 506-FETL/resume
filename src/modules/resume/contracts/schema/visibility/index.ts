@@ -1,10 +1,8 @@
 import type { ZodBoolean } from 'zod'
-import type { ORDERType } from '../form'
+import type { VisibilityItemsType } from '../../fields'
 import { z } from 'zod'
 
-type VisibilityKey = Exclude<ORDERType, 'basics'>
-
-type VisibilityForms = Record<VisibilityKey, ZodBoolean>
+type VisibilityForms = Record<VisibilityItemsType, ZodBoolean>
 
 export const visibilityFormsSchema = z.object<VisibilityForms>({
   job_intent: z.boolean(),

@@ -1,4 +1,4 @@
-import { createExperienceBlocks } from '../files/extract'
+import { createExperienceBlocks } from '../../domain/blocks'
 
 import type { ExperienceFileContent } from '../../contracts/content'
 

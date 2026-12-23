@@ -84,7 +84,6 @@ export function createProofreader(
 
       const stream = await callLLM(
         {
-          model: 'deepseek-v4-pro',
           messages: [
             { role: 'system', content: SYSTEM_PROMPT },
             {
@@ -101,10 +100,8 @@ export function createProofreader(
               }),
             },
           ],
-          response_format: { type: 'json_object' },
           temperature: 0,
-          max_tokens: 4096,
-          stream: true,
+          maxTokens: 4096,
         },
         requestController,
       )
@@ -116,12 +113,8 @@ export function createProofreader(
         if (requestController.signal.aborted)
           throw new DOMException('已取消校对', 'AbortError')
 
-        const choice = chunk.choices[0]
-
-        if (choice?.finish_reason) finishReason = choice.finish_reason
-        if (typeof choice?.delta.content === 'string')
-          content += choice.delta.content
-
+        if (chunk.finishReason) finishReason = chunk.finishReason
+        if (chunk.content) content += chunk.content
         if (content.length > MAX_OUTPUT_LENGTH) {
           requestController.abort()
 

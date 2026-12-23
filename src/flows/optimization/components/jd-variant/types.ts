@@ -1,16 +1,16 @@
-import type { GeneratorPhase } from '@/modules/optimization/domain/variant/types'
+import type { GeneratorPhase } from '@/modules/optimization/contracts/variant'
 import type { LucideIcon } from 'lucide-react'
 import type {
   DerivedStatus,
-  PersistedResumeSnapshot,
-  ResumeSchema,
   VariantChange,
   VariantMetadata,
-} from '@/modules/resume/contracts/snapshot'
+} from '@/modules/resume/contracts/schema/variant/types'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import type {
   VariantLineage,
   VariantTreeNode,
-} from '@/modules/optimization/adapters/variant'
+} from '@/modules/optimization/contracts/variant-lineage'
 
 export type {
   DerivedStatus,
@@ -23,7 +23,7 @@ export type {
 export type {
   GenerateVariantArgs,
   GeneratorPhase,
-} from '@/modules/optimization/domain/variant/types'
+} from '@/modules/optimization/contracts/variant'
 
 export interface VariantAnalysisLog {
   id: string

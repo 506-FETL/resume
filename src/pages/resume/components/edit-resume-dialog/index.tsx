@@ -1,6 +1,6 @@
 import useResumeListStore from '@/store/resume-library'
 import type { FormEvent } from 'react'
-import type { ResumeListItem } from '@/modules/resume/contracts/snapshot'
+import type { ResumeListItem } from '@/modules/resume/contracts/catalog'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -15,7 +15,7 @@ import {
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { isOfflineResumeId } from '@/modules/resume/domain/identity'
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { getErrorMessage } from '@/utils'
 
 interface EditResumeDialogProps {
@@ -67,12 +67,12 @@ export default function EditResumeDialog({
     try {
       if (isOfflineResumeId(resume.resume_id)) {
         const { updateOfflineResumeMeta } =
-          await import('@/modules/resume/adapters/indexeddb/mutations')
+          await import('@/composition/resume/offline/local-changes')
 
         await updateOfflineResumeMeta(resume.resume_id, result)
       } else {
         const { updateResumeLibraryMeta } =
-          await import('@/modules/resume/adapters/supabase/config')
+          await import('@/composition/resume/catalog/library-events')
 
         const updated = await updateResumeLibraryMeta(resume.resume_id, {
           display_name: displayName.trim() || null,

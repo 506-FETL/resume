@@ -18,7 +18,7 @@ import {
   useTrackerResumePreview,
 } from '../../../lib/resume-resources'
 import useTrackerStore from '../../../store'
-import { getTrackerErrorMessage } from '../../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 const SharedResumePreview = createDeferredComponent<{
   data: ResumePreviewData

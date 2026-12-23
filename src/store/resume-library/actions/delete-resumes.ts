@@ -1,7 +1,6 @@
-import { isOfflineResumeId } from '@/modules/resume/domain/identity'
-import type { OfflineResumeRecord } from '@/modules/resume/adapters/indexeddb/storage/database'
-import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/library/adapters/supabase/library'
-import useCurrentResumeStore from '@/store/resume/current'
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
+import type { OfflineResumeRecord } from '@/modules/resume/contracts/offline-record'
+import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/resume/contracts/catalog'
 import type { LibraryGet, LibrarySet } from '../library/types'
 import { toast } from 'sonner'
 
@@ -21,7 +20,7 @@ export async function deleteResumes(
     if (!cloud.length || !libraryAccountId) return
 
     const { deleteOwnedResumes } =
-      await import('@/modules/resume/adapters/supabase/form')
+      await import('@/composition/resume/content/cloud-changes')
 
     if (!current()) return
 
@@ -45,7 +44,7 @@ export async function deleteResumes(
     if (!local.length) return
 
     const { deleteOfflineResume } =
-      await import('@/modules/resume/adapters/indexeddb/mutations')
+      await import('@/composition/resume/offline/local-changes')
 
     for (const id of local) {
       if (!current()) return
@@ -64,7 +63,7 @@ export async function deleteResumes(
 
   await Promise.allSettled([deleteCloud(), deleteLocal()])
 
-  if (!current()) return []
+  if (!current()) return { removed: [], failed: ids }
 
   const failed = ids.filter((id) => !removed.has(id))
 
@@ -85,18 +84,13 @@ export async function deleteResumes(
     }
   })
 
-  const active = useCurrentResumeStore.getState()
-
-  if (active.resumeId && removed.has(active.resumeId))
-    active.clearCurrentResume()
-
   await get().invalidateLibrary()
 
-  if (!current()) return []
+  if (!current()) return { removed: [], failed: ids }
 
   async function undo() {
     const { undoOfflineDeletion } =
-      await import('@/modules/resume/adapters/indexeddb/mutations')
+      await import('@/composition/resume/offline/local-changes')
 
     if (!current()) throw new Error('登录状态已改变')
 
@@ -132,5 +126,5 @@ export async function deleteResumes(
   if (failed.length)
     toast.error(`${failed.length} 份简历未确认删除，请核对后重试`)
 
-  return failed
+  return { removed: [...removed], failed }
 }

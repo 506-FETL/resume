@@ -1,9 +1,7 @@
 import { createBlankResume } from '@/modules/import/domain/parse'
 import { createProfileExample } from '@/flows/resume/creation/profile-example'
-import {
-  DEFAULT_ORDER,
-  DEFAULT_VISIBILITY,
-} from '@/modules/resume/contracts/snapshot'
+import { DEFAULT_ORDER } from '@/modules/resume/contracts/fields'
+import { DEFAULT_VISIBILITY } from '@/modules/resume/contracts/schema/visibility'
 import { useCreationDraftStore } from '../../store'
 import type { CreationEntry } from '../../types'
 import { resumeDraftStep } from '../../utils'

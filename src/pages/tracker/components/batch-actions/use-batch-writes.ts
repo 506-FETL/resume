@@ -7,7 +7,7 @@ import {
   isTrackerAccountScopeCurrent,
   isTrackerAccountScopeError,
 } from '@/store/tracker/account-scope'
-import { getTrackerErrorMessage } from '@/modules/tracker/domain/process/errors'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { toast } from 'sonner'
 
 type Operation = ApplicationStatus | 'archive' | 'delete'

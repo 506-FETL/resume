@@ -9,8 +9,8 @@ import { readExperienceContent } from '@/flows/experience/read-content'
 export { createFileTurn } from './file-turn'
 
 import { getAccessibleResumeMetadata } from '@/flows/resume/access'
-import { searchExperienceSources } from '@/modules/experience/adapters/remote/api'
-import { findPreparation } from '@/modules/optimization/adapters/preparation/storage'
+import { searchExperienceSources } from '@/composition/experience/sources'
+import { findPreparation } from '@/composition/optimization/preparation'
 import useUserStore from '@/store/user'
 
 const queries: EvidenceQueries = {

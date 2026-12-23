@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils'
 import type {
   TemplateCardSummary,
   TemplateCatalogItem,
-} from '@/modules/template/adapters/source/types'
+} from '@/modules/template/contracts/source'
 import { useTemplatePageStore } from '../../store'
 import { prefetchTemplatePreview } from '@/flows/template/catalog/utils'
 
@@ -109,7 +109,7 @@ export default function TemplatePreviewDialog() {
 
     prefetchTemplatePreview(target, example).catch(() => {})
 
-    import('@/modules/template/adapters/source')
+    import('@/composition/template/catalog')
       .then(({ resumeTemplateSource }) =>
         resumeTemplateSource.getTemplateCatalogEntry(target.templateId, {
           force,

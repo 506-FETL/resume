@@ -1,8 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import {
-  getOfflineResumeProjection,
-  isOfflineResumeId,
-} from '@/modules/resume/adapters/indexeddb/queries'
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
+import { readOfflineResumeJobDescription } from '@/composition/resume/offline/local-documents'
 import {
   getTrackerAccountScope,
   subscribeTrackerAccountScope,
@@ -38,20 +36,10 @@ export function useDeriveJd(resumeId: string | null) {
     setState({ key, text: '', loading: true, error: null })
 
     const request = isOfflineResumeId(resumeId)
-      ? getOfflineResumeProjection(resumeId, ['linked_jd_text']).then(
-          (record) => ({
-            linked_jd_text:
-              typeof record.linked_jd_text === 'string'
-                ? record.linked_jd_text
-                : null,
-          }),
-        )
-      : import('@/modules/resume/adapters/supabase/get-by-id').then(
-          ({ getResumeById }) =>
-            getResumeById<{ linked_jd_text: string | null }>(
-              resumeId,
-              'linked_jd_text',
-            ),
+      ? readOfflineResumeJobDescription(resumeId)
+      : import('@/composition/resume/content/cloud-reads').then(
+          ({ readCloudResumeJobDescription }) =>
+            readCloudResumeJobDescription(resumeId),
         )
 
     request

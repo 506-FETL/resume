@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, test } from 'vitest'
 import { parseResumeText } from '../parse'
-import { resumeHtmlToText } from '../../adapters/text'
+import { resumeHtmlToText } from '@/lib/html/resume-text'
 
 test('从联系方式识别姓名和求职目标，重复的附加信息只保留一次', () => {
   const { content, unassignedText } = parseResumeText(

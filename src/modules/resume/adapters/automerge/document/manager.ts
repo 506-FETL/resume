@@ -3,20 +3,20 @@ import type {
   CollaborationCallbacks,
   DocumentInitializationSource,
   DocumentSaveResult,
-} from '../shared'
+} from '../shared/types'
 import type { AutomergeResumeDocument, ChangeFn } from './schema'
 import type { AutomergeSnapshotRow } from './persistence'
 import type { ResumeDocumentWrite } from '../../../contracts/save'
-import type { WriteOp } from '@/modules/resume/adapters/automerge/document/operations/write-plan'
-import type {
-  PersistedResumeSnapshot,
-  ResumeTemplateBinding,
-} from '@/modules/resume/contracts/snapshot'
+import type { WriteOp } from '@/modules/resume/application/document/write-plan'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
+import {
+  type ResumeTemplateBinding,
+  readResumeListTemplateBinding,
+} from '@/modules/resume/contracts/schema/template-binding'
 import { next as Automerge } from '@automerge/automerge'
 import { applyWriteOpsDefault } from '@/modules/resume/adapters/automerge/document/operations/apply-write-ops'
-import { readResumeListTemplateBinding } from '@/modules/template/domain/binding'
-import { CollaborationSessionManager } from '@/modules/collaboration/adapters/automerge/session-manager'
-import { getAutomergeRepo } from '../repo'
+import type { DocumentSession, SessionFactory } from './session'
+import { getAutomergeRepo } from '../repo/repo-instance'
 import { createResumeDocument, touchDocumentMetadata } from './factory'
 import { AutomergeDocumentPersistence } from './persistence'
 
@@ -31,7 +31,7 @@ export class DocumentManager {
   private readonly source: DocumentInitializationSource
   private handle: DocHandle<AutomergeResumeDocument> | null = null
   private repo: Repo | null = null
-  private collaboration: CollaborationSessionManager | null = null
+  private collaboration: DocumentSession | null = null
   private saveListeners = new Set<(result: DocumentSaveResult) => void>()
   private saveStartListeners = new Set<() => void>()
 
@@ -75,7 +75,6 @@ export class DocumentManager {
     const repo = getAutomergeRepo(this.resumeId)
 
     this.repo = repo
-    this.collaboration ??= this.createCollaborationSession(repo)
 
     if (this.source.kind === 'collaboration') {
       const handle = await this.persistence.importCollaborationHandle(
@@ -151,7 +150,7 @@ export class DocumentManager {
     if (binding) onTemplateBindingReady?.(binding)
 
     if (this.persistence.canPersist()) {
-      await this.saveToSupabase(handle, { config: {} })
+      await this.saveToSupabase(handle, this.persistence.initialWrite())
     }
 
     return this.attachHandle(handle)
@@ -183,13 +182,18 @@ export class DocumentManager {
 
   async enableCollaboration(
     sessionId: string,
-    callbacks: CollaborationCallbacks = {},
+    callbacks: CollaborationCallbacks,
+    Session: SessionFactory,
   ) {
     if (!this.repo) {
       throw new Error('Automerge repo 尚未初始化')
     }
 
-    this.collaboration ??= this.createCollaborationSession(this.repo)
+    this.collaboration ??= new Session({
+      resumeId: this.resumeId,
+      repo: this.repo,
+      getHandle: () => this.handle,
+    })
 
     return this.collaboration.enable(sessionId, callbacks)
   }
@@ -271,14 +275,6 @@ export class DocumentManager {
     this.collaboration = null
     this.repo = null
     this.handle = null
-  }
-
-  private createCollaborationSession(repo: Repo) {
-    return new CollaborationSessionManager({
-      resumeId: this.resumeId,
-      repo,
-      getHandle: () => this.handle,
-    })
   }
 
   private attachHandle(handle: DocHandle<AutomergeResumeDocument>) {

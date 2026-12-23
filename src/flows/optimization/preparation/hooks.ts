@@ -1,5 +1,5 @@
 import type { PreparationRecord } from '@/modules/optimization/domain/preparation/types'
-import type { VariantMetadata } from '@/modules/resume/contracts/snapshot'
+import type { VariantMetadata } from '@/modules/resume/contracts/schema/variant/types'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { getAccessibleResumeDerivedMetadata } from '@/flows/resume/access'
 import useUserStore from '@/store/user'
@@ -7,12 +7,12 @@ import {
   flushPendingEvidence,
   getEvidenceRevision,
   subscribeEvidence,
-} from '@/modules/optimization/adapters/preparation/evidence'
+} from '@/composition/optimization/evidence'
 import {
   getPreparationRevision,
   loadPreparation,
   subscribePreparation,
-} from '@/modules/optimization/adapters/preparation/storage'
+} from '@/composition/optimization/preparation'
 
 export function usePreparationRecord(resumeId: string | null, enabled = true) {
   const ownerId = useUserStore((state) => state.currentUser?.id ?? null)

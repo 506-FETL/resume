@@ -1,6 +1,9 @@
 import type { TemplateResumeData } from './context/resume-data-context'
 import type { TemplateDefinition } from '@/modules/template/domain/definition-schema'
-import type { ResumeAppearanceConfig } from '@/modules/resume/contracts/snapshot'
+import {
+  type ResumeAppearanceConfig,
+  normalizeResumeAppearance,
+} from '@/modules/resume/contracts/schema/config/appearance'
 import { useMemo } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import TemplateResourceStatus from '@/modules/template/ui/template-resource-status'
@@ -10,7 +13,6 @@ import {
   asTemplateError,
   parseTemplateDefinition,
 } from '@/modules/template/domain/definition-schema'
-import { normalizeResumeAppearance } from '@/modules/resume/contracts/snapshot'
 import { useResumeContext } from './context/resume-context'
 import { DeclarativeRenderer } from './declarative-renderer'
 import { TemplateRuntimeProviders } from './TemplateRuntimeProviders'

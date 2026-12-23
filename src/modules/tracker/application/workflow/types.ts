@@ -64,7 +64,7 @@ export interface PersistenceState {
 
 export interface Runtime {
   tail: Promise<unknown>
-  timer: ReturnType<typeof setTimeout> | null
+  timer: (() => void) | null
   saveAfter: number
   flushVersions: Partial<Record<WorkflowField, number>>
   flushTask: Promise<void> | null

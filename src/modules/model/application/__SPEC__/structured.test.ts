@@ -85,6 +85,9 @@ it('真实 SSE 解析分别积累推理和内容，结尾立即刷新最后一�
 
   expect(JSON.parse(request.mock.calls[0][1].body)).toMatchObject({
     action: 'ats',
+    max_tokens: 16384,
+    thinking: { type: 'enabled' },
+    reasoning_effort: 'low',
     stream: true,
     response_format: { type: 'json_object' },
   })
@@ -200,4 +203,18 @@ it('修复非严格 JSON 中的换行、内嵌引号与末尾逗号，仍拒绝�
   expect(() => parseLlmJsonObject('[]')).toThrow('有效的 JSON')
   vi.spyOn(console, 'error').mockImplementation(() => {})
   expect(() => parseLlmJsonObject('{"bad": nope}')).toThrow()
+})
+
+it('缺少余额头的响应不会生成虚假的零余额回执', async () => {
+  request.mockResolvedValueOnce(
+    new Response('', {
+      headers: {
+        'x-ai-quota-reset-at': 'time',
+        'x-ai-quota-daily-limit': '50',
+      },
+    }),
+  )
+
+  await requestLLM({})
+  expect(quota).not.toHaveBeenCalled()
 })

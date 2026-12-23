@@ -1,3 +1,7 @@
+import {
+  IncompleteShareCreation,
+  SharePasswordRequired,
+} from '@/modules/share/contracts/publication'
 import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
 import type { ShareDataSlice, ShareSlice } from '../types'
 import { addPending, mapShareLists, removePending } from './lists'
@@ -18,6 +22,7 @@ function assertShareGeneration(requests: ShareRequests, generation: number) {
 export const createShareMutations =
   (
     {
+      currentOwner,
       invalidateVersionPages,
       loadCreation,
       loadOwnerActions,
@@ -50,6 +55,9 @@ export const createShareMutations =
       }
 
       const record = update(previous)
+
+      requests.remember(record)
+
       const now = Date.now()
 
       set(
@@ -75,40 +83,68 @@ export const createShareMutations =
 
     return {
       createRelease: async (resumeId, release, options) => {
-        const generation = requests.generation
+        const scope = requests.capture(currentOwner)
 
-        const { createResumeShareRelease } = await loadCreation()
+        if (requests.creating.has(resumeId)) throw new Error('分享正在创建中')
 
-        assertShareGeneration(requests, generation)
+        requests.creating.add(resumeId)
 
-        const record = await createResumeShareRelease(
-          resumeId,
-          release,
-          options,
-        )
+        try {
+          const { createResumeShareRelease } = await loadCreation()
 
-        assertShareGeneration(requests, generation)
+          scope.assertCurrent()
 
-        if (
-          options?.purpose === 'application' &&
-          (release === 'saved-current' || release.source.kind === 'current')
-        )
-          invalidateVersionPages(resumeId)
+          const record = await createResumeShareRelease(
+            resumeId,
+            release,
+            options,
+            {
+              ...scope,
+              journal: requests.journal,
+              invalidateVersions: () => invalidateVersionPages(resumeId),
+            },
+          )
 
-        set((state) => ({
-          shares:
-            state.openForResumeId === resumeId
-              ? [record, ...state.shares]
-              : state.shares,
-          pageShares:
-            state.managementOpen &&
-            state.pageNumber === 1 &&
-            matchesManagementPage(state, record, Date.now())
-              ? [record, ...state.pageShares].slice(0, SHARE_PAGE_SIZE)
-              : state.pageShares,
-        }))
+          scope.assertCurrent(record.user_id)
+          requests.remember(record)
 
-        get().invalidateManagement()
+          const prepend = (shares: ResumeShareRecord[]) => [
+            record,
+            ...shares.filter((share) => share.id !== record.id),
+          ]
+
+          set((state) => ({
+            shares:
+              state.openForResumeId === resumeId
+                ? prepend(state.shares)
+                : state.shares,
+            pageShares:
+              state.managementOpen &&
+              state.pageNumber === 1 &&
+              matchesManagementPage(state, record, Date.now())
+                ? prepend(state.pageShares).slice(0, SHARE_PAGE_SIZE)
+                : state.pageShares,
+          }))
+
+          get().invalidateManagement()
+        } catch (error) {
+          scope.assertCurrent()
+
+          if (
+            error instanceof IncompleteShareCreation &&
+            error.phase !== 'frozen'
+          ) {
+            get().invalidateManagement()
+
+            if (get().openForResumeId === resumeId)
+              get().loadDialogShares(resumeId)
+          }
+
+          throw error
+        } finally {
+          if (requests.generation === scope.generation)
+            requests.creating.delete(resumeId)
+        }
       },
       setActive: async (shareId, isActive) => {
         if (get().pendingShareIds.includes(shareId))
@@ -125,7 +161,24 @@ export const createShareMutations =
 
           assertShareGeneration(requests, generation)
 
-          const saved = await setResumeShareActive(shareId, isActive)
+          const record = findShareById(get().pageShares, get().shares, shareId)
+
+          const protectedLink =
+            isActive && requests.journal.needsPassword(shareId, record?.token)
+
+          if (protectedLink && !record?.has_password)
+            throw new SharePasswordRequired()
+
+          const saved = protectedLink
+            ? await setResumeShareActive(shareId, true, true)
+            : await setResumeShareActive(shareId, isActive)
+
+          if (protectedLink) {
+            if (!saved.has_password) throw new SharePasswordRequired()
+
+            assertShareGeneration(requests, generation)
+            requests.journal.releasePasswordLock(record!.token)
+          }
 
           assertShareGeneration(requests, generation)
           applyShareUpdate(shareId, (share) => ({ ...share, ...saved }))
@@ -150,7 +203,28 @@ export const createShareMutations =
           const { updateResumeShareSettings } = await loadOwnerActions()
 
           assertShareGeneration(requests, generation)
-          await updateResumeShareSettings(shareId, settings)
+
+          const record = findShareById(get().pageShares, get().shares, shareId)
+
+          if (
+            record &&
+            settings.password &&
+            requests.journal.needsPassword(shareId, record.token)
+          ) {
+            const { assertCurrent } = requests.capture(currentOwner)
+
+            await updateResumeShareSettings(
+              shareId,
+              settings,
+              assertCurrent,
+              true,
+            )
+
+            assertCurrent()
+            requests.journal.releasePasswordLock(record.token)
+          } else {
+            await updateResumeShareSettings(shareId, settings)
+          }
 
           assertShareGeneration(requests, generation)
 
@@ -178,7 +252,7 @@ export const createShareMutations =
         if (get().pendingShareIds.includes(shareId))
           throw new Error('操作正在进行中')
 
-        const generation = requests.generation
+        const scope = requests.capture(currentOwner)
 
         set((state) => ({
           pendingShareIds: addPending(state.pendingShareIds, shareId),
@@ -187,15 +261,19 @@ export const createShareMutations =
         try {
           const { publishResumeShareRelease } = await loadPublication()
 
-          assertShareGeneration(requests, generation)
+          scope.assertCurrent()
 
-          const record = await publishResumeShareRelease(shareId, release)
+          const record = await publishResumeShareRelease(
+            shareId,
+            release,
+            scope,
+          )
 
-          assertShareGeneration(requests, generation)
+          scope.assertCurrent()
 
           applyShareUpdate(shareId, () => record)
         } finally {
-          if (requests.generation === generation)
+          if (requests.generation === scope.generation)
             set((state) => ({
               pendingShareIds: removePending(state.pendingShareIds, shareId),
             }))
@@ -221,6 +299,15 @@ export const createShareMutations =
           const archivedAt = new Date(now).toISOString()
 
           assertShareGeneration(requests, generation)
+
+          const previous = findShareById(
+            get().pageShares,
+            get().shares,
+            shareId,
+          )
+
+          if (previous)
+            requests.remember({ ...previous, archivedAt, is_active: false })
 
           set((state) => ({
             ...mapShareLists(state, now, (share) =>
@@ -259,6 +346,17 @@ export const createShareMutations =
           await deleteResumeShare(shareId)
 
           assertShareGeneration(requests, generation)
+
+          const previous = findShareById(
+            get().pageShares,
+            get().shares,
+            shareId,
+          )
+
+          if (previous) {
+            requests.journal.removed(previous.token)
+            requests.remember(previous, true)
+          }
 
           set((state) => ({
             shares: state.shares.filter((share) => share.id !== shareId),

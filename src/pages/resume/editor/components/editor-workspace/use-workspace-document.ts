@@ -1,7 +1,7 @@
 import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useResumePrint } from '@/modules/template/ui/pagination/use-resume-print'
-import { DEFAULT_RESUME_FONT_FAMILY_NAME } from '@/modules/resume/contracts/snapshot'
+import { DEFAULT_RESUME_FONT_FAMILY_NAME } from '@/modules/resume/contracts/schema/config/font'
 import { buildResumeShareSnapshotSource } from '@/flows/share/publication/source'
 import useCurrentResumeStore from '@/store/resume/current'
 import useResumeExportStore from '@/store/resume/export'

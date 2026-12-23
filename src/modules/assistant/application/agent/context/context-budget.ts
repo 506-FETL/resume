@@ -1,4 +1,4 @@
-import type { ModelMessage } from 'ai'
+import type { ContextMessage } from '@/modules/assistant/contracts/model-messages'
 
 // Provider 能力见官方 models 接口；实际预算继续受本项目代理及任务成本限制。
 export const FILE_MODEL = 'deepseek-flash'
@@ -68,7 +68,7 @@ export function createContextTokenCounter() {
 
   return {
     observe(
-      messages: ModelMessage[],
+      messages: ContextMessage[],
       inputTokens: number,
       requestInput: unknown = messages,
     ) {
@@ -81,7 +81,7 @@ export function createContextTokenCounter() {
           tokens: inputTokens,
         }
     },
-    estimate(messages: ModelMessage[], fallbackOverheadTokens = 0) {
+    estimate(messages: ContextMessage[], fallbackOverheadTokens = 0) {
       const samePrefix =
         measured &&
         measured.messages.length <= messages.length &&
@@ -103,7 +103,7 @@ export function createContextTokenCounter() {
 export type ContextTokenCounter = ReturnType<typeof createContextTokenCounter>
 
 export function contextNeedsCompaction(
-  messages: ModelMessage[],
+  messages: ContextMessage[],
   counter?: ContextTokenCounter,
 ): boolean {
   return (
@@ -116,7 +116,7 @@ export function contextNeedsCompaction(
 }
 
 export function contextFitsRequest(
-  messages: ModelMessage[],
+  messages: ContextMessage[],
   counter?: ContextTokenCounter,
 ): boolean {
   return (

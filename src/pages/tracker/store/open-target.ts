@@ -4,7 +4,7 @@ import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
 } from '@/store/tracker/account-scope'
-import { getTrackerErrorMessage } from '@/modules/tracker/domain/process/errors'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 export async function openTrackerTarget(id: string) {
   const scope = getTrackerAccountScope()

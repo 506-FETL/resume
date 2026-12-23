@@ -1,4 +1,4 @@
-import type { ResumeSchema } from '@/modules/resume/contracts/snapshot'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import type { AtsEvaluationResult } from '@/modules/optimization/contracts/ats'
 
 export type AdvancedToolKey = 'job-description' | 'formatter' | 'ats-preview'

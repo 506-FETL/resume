@@ -5,7 +5,7 @@ import type {
   ExperienceContent,
 } from '../../contracts/content'
 import type { TemplateResumeData } from '@/modules/template/contracts/resume-data'
-import type { ResumeSchema } from '@/modules/resume/contracts/snapshot'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import { contentField } from '../../contracts/content'
 
 interface ExperienceInput {

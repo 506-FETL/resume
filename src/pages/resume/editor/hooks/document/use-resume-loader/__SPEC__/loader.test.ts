@@ -2,7 +2,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { toast } from 'sonner'
-import { ResumeNotFoundError } from '@/modules/resume/domain/identity'
+import { ResumeNotFoundError } from '@/modules/resume/contracts/identity'
+import { preloadTemplate } from '@/flows/resume/preload-template'
 import { useResumeLoader } from '../loader'
 import type { CollaborationRoute } from '../route'
 
@@ -70,16 +71,12 @@ vi.mock('@/flows/identity/hooks/use-current-user', () => ({
   getUserDisplayName: () => '作者',
 }))
 
-vi.mock('@/flows/collaboration', () => ({
+vi.mock('@/composition/collaboration/membership', () => ({
   getStoredSessionRole: io.role,
+}))
+
+vi.mock('@/flows/collaboration/session', () => ({
   useCollaborationStore: { getState: () => io.session },
-  CollaborationOperationError: class extends Error {
-    code: string
-    constructor(message: string, { code }: { code: string }) {
-      super(message)
-      this.code = code
-    }
-  },
 }))
 
 vi.mock('@/store/resume/config', () => ({
@@ -149,6 +146,7 @@ test('本人文档缺失云端样式时恢复旧配置，更新 URL 参数不重
   const { rerender } = await ready()
 
   expect(io.form.loadResumeData).toHaveBeenCalledWith('r', {
+    preloadTemplate,
     source: { kind: 'owner' },
   })
 
@@ -173,6 +171,7 @@ test('访客用授权返回的正文恢复样式，准备完成后再连接，�
   expect(io.session.markGuestSessionHydrating).toHaveBeenCalledWith(prepared)
 
   expect(io.form.loadResumeData).toHaveBeenCalledWith('r', {
+    preloadTemplate,
     source: {
       kind: 'collaboration',
       documentData: 'seed',
@@ -198,7 +197,7 @@ test.each(['stored', 'server'])(
     if (via === 'stored') io.role.mockReturnValue('host')
     else {
       const { CollaborationOperationError } =
-        await import('@/flows/collaboration')
+        await import('@/modules/collaboration/contracts/errors')
 
       io.session.prepareGuestSession.mockRejectedValue(
         new CollaborationOperationError('本人简历', {
@@ -210,6 +209,7 @@ test.each(['stored', 'server'])(
     await ready()
 
     expect(io.form.loadResumeData).toHaveBeenCalledWith('r', {
+      preloadTemplate,
       source: { kind: 'owner' },
     })
 

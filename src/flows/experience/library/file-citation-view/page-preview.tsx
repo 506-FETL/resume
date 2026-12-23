@@ -3,7 +3,7 @@ import {
   isOfficeFileView,
   renderExperienceFileView,
   type RenderedFilePage,
-} from '@/modules/experience/adapters/file-view'
+} from '@/composition/experience/file-view'
 import { useExperienceSourcesStore } from '@/flows/experience/sources'
 import { ContinuousReader } from '../../original-preview/continuous-reader'
 import { Sheet } from '../../original-preview/continuous-reader/sheet'

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, renderHook } from '@testing-library/react'
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
-import { ResumeCommentClient } from '../../../../modules/review/adapters/api/client'
+import { createCommentSession } from '@/composition/review/comments'
 import { ResumeCommentContext } from '../comment-context'
 import { useCommentSelection } from '../hooks/use-comment-selection'
 import { rangeToVisiblePageRects } from '../../../../modules/review/ui/anchors/geometry'
@@ -18,13 +18,14 @@ import {
 import { bootstrap, anchor, share } from './fixtures'
 import { createResumeCommentStore } from '../../../../modules/review/ui/store/create-store'
 
-vi.mock(
-  '../../../../modules/review/adapters/api/client/transport/auth-token',
-  () => ({
-    getCommentAuthToken: async () => null,
-    cachedAuthUserId: null,
-  }),
-)
+vi.mock('@/lib/transport/supabase/client', () => ({
+  default: {
+    auth: {
+      onAuthStateChange: vi.fn(),
+      getSession: async () => ({ data: { session: null } }),
+    },
+  },
+}))
 
 let root: HTMLElement
 let paragraph: HTMLElement
@@ -72,7 +73,7 @@ afterEach(() => {
 
 function setup() {
   const store = createResumeCommentStore()
-  const client = new ResumeCommentClient(share)
+  const { client, prepareActor } = createCommentSession(share)
 
   store.getState().replaceScope(bootstrap())
 
@@ -88,7 +89,7 @@ function setup() {
       }),
     {
       wrapper: ({ children }) => (
-        <ResumeCommentContext value={{ client, store }}>
+        <ResumeCommentContext value={{ client, prepareActor, store }}>
           {children}
         </ResumeCommentContext>
       ),

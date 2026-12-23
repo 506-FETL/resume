@@ -6,7 +6,7 @@ import { useFormRemoteSync } from '../use-form-remote-sync'
 import {
   applyRemoteFormSyncPlan,
   planRemoteFormSync,
-} from '@/modules/resume/adapters/automerge/document/operations/form-remote-sync'
+} from '@/modules/resume/application/document/form-remote-sync'
 import { getActiveTextField } from '../collab/focus-registry'
 
 function Fields({ value }: { value: string }) {

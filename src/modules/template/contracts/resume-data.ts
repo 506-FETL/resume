@@ -1,10 +1,8 @@
-import type {
-  ORDERType,
-  ResumeSchema,
-  ResumeTemplateBinding,
-  ResumeType,
-  VisibilityFormType,
-} from '@/modules/resume/contracts/snapshot'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
+import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
+import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
+import type { VisibilityFormType } from '@/modules/resume/contracts/schema/visibility'
 
 type VisibleSection = Exclude<ORDERType, 'basics'>
 

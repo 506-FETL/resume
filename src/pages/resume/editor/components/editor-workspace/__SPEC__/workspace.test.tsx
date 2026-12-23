@@ -45,7 +45,7 @@ vi.mock('@/store/resume/form', () => ({
   ),
 }))
 
-vi.mock('@/flows/collaboration', () => ({
+vi.mock('@/flows/collaboration/session', () => ({
   useCollaborationStore: Object.assign(
     (select: (s: typeof ui) => unknown) => select(ui),
     { getState: () => ui },

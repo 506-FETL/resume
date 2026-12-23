@@ -1,10 +1,13 @@
-import type { ChatCompletionCreateParamsBase } from 'openai/resources/chat/completions'
 import type { AtsAssessmentInput } from '../domain/ats/types.ts'
-import type { ResumeSchema } from '../../resume/contracts/snapshot'
-import type { RewriteRequestArgs } from '@/modules/model/application/rewrite-request'
+import type { ResumeSchema } from '../../resume/contracts/schema/form'
+import type { RewriteRequestArgs } from '@/modules/optimization/contracts/rewrite-request'
 import type { EditableResumeView } from '@/modules/optimization/domain/variant/types'
 import { serializeAiToolValue } from '@/modules/model/contracts/serialize-tool-value'
-import type { CallModel } from '@/modules/model/contracts/stream'
+import type {
+  StreamStructuredJson,
+  StreamUpdate,
+  StructuredModelRequest,
+} from '@/modules/model/contracts/stream'
 import {
   buildJdParsePrompt,
   buildJdRewritePrompt,
@@ -15,22 +18,18 @@ import { createJobDescriptionAnalysisPrompt } from './prompts/job-description'
 import { buildOptimizePrompt } from './prompts/optimize'
 import { buildRewritePrompt, REWRITE_TEMPERATURE } from './prompts/rewrite'
 
-import {
-  createStructuredStream,
-  type StreamUpdate,
-} from '@/modules/model/application/structured'
-
-export function createStructuredRequests(callLLM: CallModel) {
-  const streamStructuredJson = createStructuredStream(callLLM)
-
+export function createStructuredRequests(
+  streamStructuredJson: StreamStructuredJson,
+  now: () => string,
+) {
   async function runAtsStructured(
     assessmentInput: AtsAssessmentInput,
     onUpdate?: (data: StreamUpdate) => void,
     options?: { throttleMs?: number },
   ) {
-    const promptText = buildOptimizePrompt(assessmentInput)
+    const promptText = buildOptimizePrompt(assessmentInput, now())
 
-    const req = {
+    const req: StructuredModelRequest = {
       messages: [
         {
           role: 'system',
@@ -39,19 +38,12 @@ export function createStructuredRequests(callLLM: CallModel) {
         },
         { role: 'user', content: promptText },
       ],
-      response_format: {
-        type: 'json_object',
-      },
       // 思考模式用于先判断候选人画像、模块适用性与跨模块证据，再生成结构化报告。
       // 显式使用 low 保留判断过程，避免默认 high 的长推理耗尽代理运行时间。
-      max_tokens: 16384,
-      thinking: { type: 'enabled' },
-      reasoning_effort: 'low',
+      maxTokens: 16384,
+      reasoning: 'low',
       // 标记本次调用为 ATS 用途（服务端据系统提示词权威判定 cost，此字段仅作辅助/日志）。
       action: 'ats',
-    } as ChatCompletionCreateParamsBase & {
-      action?: string
-      thinking?: { type: string }
     }
 
     return await streamStructuredJson(req, onUpdate, {
@@ -67,7 +59,7 @@ export function createStructuredRequests(callLLM: CallModel) {
   ) {
     const promptText = buildRewritePrompt(args)
 
-    const req = {
+    const req: StructuredModelRequest = {
       messages: [
         {
           role: 'system',
@@ -76,9 +68,8 @@ export function createStructuredRequests(callLLM: CallModel) {
         },
         { role: 'user', content: promptText },
       ],
-      response_format: { type: 'json_object' },
       temperature: REWRITE_TEMPERATURE,
-    } as ChatCompletionCreateParamsBase
+    }
 
     return await streamStructuredJson(req, onUpdate, options)
   }
@@ -96,7 +87,7 @@ export function createStructuredRequests(callLLM: CallModel) {
       jobDescription,
     )
 
-    const req = {
+    const req: StructuredModelRequest = {
       messages: [
         {
           role: 'system',
@@ -105,10 +96,7 @@ export function createStructuredRequests(callLLM: CallModel) {
         },
         { role: 'user', content: promptText },
       ],
-      response_format: {
-        type: 'json_object',
-      },
-    } as ChatCompletionCreateParamsBase
+    }
 
     return streamStructuredJson(req, onUpdate, {
       ...options,
@@ -123,14 +111,13 @@ export function createStructuredRequests(callLLM: CallModel) {
   ) {
     const { system, user } = buildJdParsePrompt(jdText)
 
-    const req = {
+    const req: StructuredModelRequest = {
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: user },
       ],
-      response_format: { type: 'json_object' },
       temperature: JD_VARIANT_PARSE_TEMPERATURE,
-    } as ChatCompletionCreateParamsBase
+    }
 
     return await streamStructuredJson(req, onUpdate, {
       ...options,
@@ -149,14 +136,13 @@ export function createStructuredRequests(callLLM: CallModel) {
   ) {
     const { system, user } = buildJdRewritePrompt(args)
 
-    const req = {
+    const req: StructuredModelRequest = {
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: user },
       ],
-      response_format: { type: 'json_object' },
       temperature: JD_VARIANT_REWRITE_TEMPERATURE,
-    } as ChatCompletionCreateParamsBase
+    }
 
     return await streamStructuredJson(req, onUpdate, {
       ...options,

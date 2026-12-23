@@ -1,8 +1,6 @@
 import { z } from 'zod'
-import {
-  resumeSchema,
-  visibilityFormsSchema,
-} from '@/modules/resume/contracts/snapshot'
+import { resumeSchema } from '@/modules/resume/contracts/schema/form'
+import { visibilityFormsSchema } from '@/modules/resume/contracts/schema/visibility'
 import { fontConfigSchema } from '@/modules/resume/contracts/schema/config/font'
 import { spacingConfigSchema } from '@/modules/resume/contracts/schema/config/spacing'
 import { themeConfigSchema } from '@/modules/resume/contracts/schema/config/theme'

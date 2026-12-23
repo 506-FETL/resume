@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, test } from 'vitest'
-import { normalizeResumeFormData } from '@/modules/resume/contracts/snapshot'
+import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
 import { normalizeJobDescriptionComparisonResult } from '../job-description/utils'
 import { buildAtsPreview } from '../ats-preview/utils'
 import { getResumeSections } from '../analysis-rules/resume'

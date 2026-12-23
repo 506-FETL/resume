@@ -6,8 +6,8 @@ import { create } from 'zustand'
 import {
   DEFAULT_RESUME_FONT_FAMILY_NAME,
   getFontFamilyCSS,
-  themeColorMap,
-} from '@/modules/resume/contracts/snapshot'
+} from '@/modules/resume/contracts/schema/config/font'
+import { themeColorMap } from '@/modules/resume/contracts/schema/config/theme'
 import useResumeConfigStore from './config'
 import useResumeStore from './form'
 import { createResumeDocHtml } from './helpers'

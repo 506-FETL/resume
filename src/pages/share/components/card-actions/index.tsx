@@ -1,3 +1,4 @@
+import { toggleError } from '@/modules/share/contracts/publication'
 import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
 import {
   Archive,
@@ -59,8 +60,8 @@ export default function CardActions({
     try {
       await setActive(share.id, !share.is_active)
       toast.success(share.is_active ? '链接已关闭' : '链接已启用')
-    } catch {
-      toast.error('操作失败')
+    } catch (error) {
+      toast.error(toggleError(error))
     }
   }
 

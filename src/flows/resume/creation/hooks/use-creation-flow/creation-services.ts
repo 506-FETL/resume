@@ -4,10 +4,10 @@ import { useJobContextStore } from '@/store/tracker/job-context'
 import {
   collectSectionEvidence,
   recordPreparationEvidence,
-} from '@/modules/optimization/adapters/preparation/evidence'
-import { DEFAULT_ORDER } from '@/modules/resume/contracts/snapshot'
-import { getDefaultTemplateSelection } from '@/modules/template/adapters/source/default-selection'
-import { resumeTemplateSource } from '@/modules/template/adapters/source'
+} from '@/composition/optimization/evidence'
+import { DEFAULT_ORDER } from '@/modules/resume/contracts/fields'
+import { getDefaultTemplateSelection } from '@/composition/template/default-selection'
+import { resumeTemplateSource } from '@/composition/template/catalog'
 import useResumeListStore from '@/store/resume-library'
 import { useResumeCreationStore } from '@/flows/resume/creation/creation-store'
 

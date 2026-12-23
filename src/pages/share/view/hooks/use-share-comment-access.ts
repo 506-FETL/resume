@@ -1,4 +1,4 @@
-import type { CommentAccessContext } from '@/modules/review/adapters/api/client.ts'
+import type { CommentAccessContext } from '@/modules/review/contracts/protocol'
 import type { ShareViewResult } from '@/modules/share/contracts/share.types.ts'
 
 export interface ShareCommentAccess {

@@ -1,10 +1,13 @@
-import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/snapshot'
+import { confirmActivation } from './pending-activation'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import supabase from '@/lib/transport/supabase/client'
-import { getCurrentUser } from '@/modules/identity/adapters/supabase'
+import { publishedVersionReference } from '@/lib/transport/supabase/resume-relations'
+import { readSessionOwner } from '@/lib/transport/supabase/session'
 import { readShareVersionSource } from '../../domain/version-source'
 import type {
   ResumeShareRecord,
   ResumeShareReleaseSummary,
+  ReadPublishedTemplate,
   ResumeShareReviewPayload,
   ResumeShareReviewRelease,
 } from '../../contracts/share.types'
@@ -29,11 +32,7 @@ export const SHARE_SELECT = `
   show_email,
   archived_at,
   version_id,
-  version:resume_config_versions!resume_shares_version_id_fkey(
-    id,
-    document_revision,
-    status
-  ),
+  ${publishedVersionReference},
   current_release:resume_share_releases!resume_shares_current_release_id_fkey(
     id,
     release_no,
@@ -134,14 +133,18 @@ export async function getResumeShareRecord(
 
   if (error) throw error
 
-  return toRecord(data)
+  const record = toRecord(data)
+
+  if (record.id === shareId && record.has_password) confirmActivation(shareId)
+
+  return record
 }
 
 /** 列出某简历的所有分享链接（owner） */
 export async function listResumeShares(
   resumeId: string,
 ): Promise<ResumeShareRecord[]> {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) throw new Error('用户未登陆')
 
@@ -161,7 +164,7 @@ export async function listResumeShares(
 export async function listResumeShareReviewReleases(
   resumeId: string,
 ): Promise<ResumeShareReviewRelease[]> {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   if (!user) throw new Error('用户未登录')
 
@@ -210,6 +213,7 @@ export async function listResumeShareReviewReleases(
 
 export async function getResumeShareReleaseForReview(
   releaseId: string,
+  readTemplate: ReadPublishedTemplate,
 ): Promise<ResumeShareReviewPayload> {
   const { data, error } = await supabase
     .from('resume_share_releases')
@@ -219,12 +223,9 @@ export async function getResumeShareReleaseForReview(
 
   if (error) throw error
 
-  const { parseSharedTemplateDefinition } =
-    await import('@/modules/template/domain/share')
-
   return {
     snapshot: data.snapshot as PersistedResumeSnapshot,
-    templateDefinition: parseSharedTemplateDefinition(data.template_manifest),
+    templateDefinition: await readTemplate(data.template_manifest),
     displayName: data.display_name ?? null,
   }
 }

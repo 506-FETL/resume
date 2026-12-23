@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, test, vi } from 'vitest'
+import { createCitationLinks } from '@/modules/assistant/contracts/citation'
 import { createEvidenceTools } from '../evidence-tools'
 import { ExperienceFileTurn } from '../../reading/experience-file-input'
 import { toModelMessages } from '../../messages/to-model-messages'
@@ -16,6 +17,7 @@ const tool = (name: string, sources = [source]) =>
   createEvidenceTools(
     sources,
     new ExperienceFileTurn('thread', 'q', {
+      citationUrl: createCitationLinks(location.href).href,
       readVersion: vi.fn(),
       render: vi.fn(),
     }),

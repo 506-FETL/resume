@@ -6,8 +6,8 @@ import { toast } from 'sonner'
 import {
   checkIssueSignature,
   createCheckPatch,
-} from '@/modules/optimization/adapters/checks/targets'
-import { updatePreparation } from '@/modules/optimization/adapters/preparation/storage'
+} from '@/composition/optimization/content-check'
+import { updatePreparation } from '@/composition/optimization/preparation'
 import useResumeStore from '@/store/resume/form'
 import useUserStore from '@/store/user'
 import { useResumeReviewStore } from '../review-store'

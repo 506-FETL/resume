@@ -1,12 +1,12 @@
-import type { DocumentManager } from '@/modules/resume/adapters/automerge'
-import { COLLABORATION_CONTROL_ACK_TIMEOUT_MS } from '@/modules/resume/adapters/automerge/shared/constants'
+import type { SessionDocumentPort } from '@/modules/collaboration/contracts/document'
+import { COLLABORATION_CONTROL_ACK_TIMEOUT_MS } from '@/modules/collaboration/domain/limits'
 import { toast } from 'sonner'
-import { leaveCollaborationCommentSession } from '@/modules/collaboration/adapters/session/service'
-import { createStoppedSessionState } from '@/modules/collaboration/adapters/session/state'
+import { leaveCollaborationCommentSession } from '@/composition/collaboration/connections'
+import { createStoppedSessionState } from '@/modules/collaboration/domain/session'
 import type {
   CollaborationSessionSetState,
   CollaborationSessionStore,
-} from '@/modules/collaboration/adapters/session/types'
+} from '@/modules/collaboration/contracts/session'
 import { getErrorMessage } from './guards'
 import { cleanupSession, setPhase } from './lifecycle'
 import {
@@ -17,7 +17,9 @@ import {
 } from './membership'
 import type { ActiveStopOperation, SessionRuntime } from '../types'
 
-export async function broadcastShareEnded(docManager: DocumentManager) {
+export async function broadcastShareEnded(
+  docManager: Pick<SessionDocumentPort, 'broadcastCollaborationEvent'>,
+) {
   let timeout: ReturnType<typeof setTimeout> | null = null
 
   try {

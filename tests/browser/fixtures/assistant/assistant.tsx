@@ -1,3 +1,4 @@
+import { installTemplateDefaults } from '@/flows/resume/template-defaults'
 import { createRoot } from 'react-dom/client'
 import { useEffect } from 'react'
 import { Toaster } from 'sonner'
@@ -5,11 +6,11 @@ import { MotionProvider } from '@/components/motion/motion-provider'
 import { getTool } from '@/modules/assistant/application/agent/tool-registry'
 import '@/flows/assistant/tools/commands/resume'
 import '@/flows/assistant/tools/commands/crud/create-resume'
+import { createOfflineResumeFromSnapshot } from '@/modules/resume/adapters/indexeddb/mutations'
 import {
-  createOfflineResumeFromSnapshot,
   getOfflineResumeById,
   getAllOfflineResumes,
-} from '@/modules/resume/adapters/indexeddb'
+} from '@/modules/resume/adapters/indexeddb/queries'
 import { loadPreparation } from '@/modules/optimization/adapters/preparation/storage'
 import { getCurrentUser } from '@/modules/identity/adapters/supabase/profile'
 import ChangeLog from '@/pages/assistant/components/assistant-canvas/change-log'
@@ -20,6 +21,8 @@ import useAssistantStore from '@/pages/assistant/store'
 import { applyResumeFieldToDocument, useResumeStore } from '@/store/resume'
 import { mapSourceToPersistedSnapshot } from '@/modules/resume/domain/snapshot'
 import useUserStore from '@/store/user'
+
+installTemplateDefaults()
 
 const editor = useResumeStore.getState
 
@@ -128,8 +131,8 @@ async function showChangeLog() {
 const fixture = {
   snapshot,
   sync: () => import('@/modules/resume/adapters/automerge/document/sync'),
-  history: () => import('@/modules/resume/adapters/history/restore'),
-  readHistory: () => import('@/modules/resume/adapters/history/queries/resume'),
+  history: () => import('@/composition/resume/history/commands'),
+  readHistory: () => import('@/composition/resume/history/versions'),
   comments: () => import('@/flows/review/sync/subscriptions'),
   apply: applyResumeFieldToDocument,
   showChangeLog,

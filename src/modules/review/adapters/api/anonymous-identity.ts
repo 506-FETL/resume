@@ -1,7 +1,5 @@
-import type {
-  AnonymousCommentCredential,
-  ResumeCommentClient,
-} from './client.ts'
+import type { AnonymousCommentCredential } from '../../contracts/protocol'
+import type { ResumeCommentClient } from './client'
 
 interface StoredAnonymousCommentIdentity {
   version: 1
@@ -94,7 +92,7 @@ export function loadAnonymousCommentIdentity(
 }
 
 export function attachStoredAnonymousCommentIdentity(
-  client: ResumeCommentClient,
+  client: Pick<ResumeCommentClient, 'setAnonymousCredential'>,
   versionId: number,
 ) {
   const identity = loadAnonymousCommentIdentity(versionId)
@@ -106,7 +104,10 @@ export function attachStoredAnonymousCommentIdentity(
 
 /** 仅在匿名访问者首次提交评论前调用；浏览分享页本身不会创建身份。 */
 export async function ensureAnonymousCommentIdentity(
-  client: ResumeCommentClient,
+  client: Pick<
+    ResumeCommentClient,
+    'setAnonymousCredential' | 'createAnonymousIdentity'
+  >,
   versionId: number,
 ): Promise<AnonymousCommentCredential> {
   const existing = loadAnonymousCommentIdentity(versionId)

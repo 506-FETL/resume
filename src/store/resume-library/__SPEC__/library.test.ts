@@ -19,13 +19,14 @@ const api = vi.hoisted(() => ({
   createOfflineResumeSearch: vi.fn(),
 }))
 
-vi.mock('@/modules/library/adapters/supabase/library', () => ({
-  ...api,
+vi.mock('@/composition/resume/catalog/library', () => api)
+
+vi.mock('@/modules/resume/contracts/catalog', () => ({
   RESUME_LIBRARY_PAGE_SIZE: 2,
 }))
 
-vi.mock('@/modules/resume/adapters/indexeddb/queries', () => api)
-vi.mock('@/modules/library/adapters/indexeddb/library-index', () => api)
+vi.mock('@/modules/resume/adapters/indexeddb/summaries', () => api)
+vi.mock('@/modules/resume/adapters/indexeddb/library-index', () => api)
 
 const state = store.getState
 

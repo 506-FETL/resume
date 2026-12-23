@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { act, render, renderHook, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/snapshot'
+import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/schema/config/appearance'
 import { createTemplateStyleEnvironment } from '@/modules/template/domain/declarative/styles/styles'
 import type {
   TemplateNode,
   RenderScope,
-} from '@/modules/template/domain/declarative/types'
+} from '@/modules/template/contracts/definition'
 import { TemplateResolutionError } from '@/modules/template/domain/definition-schema'
 import { useTemplateImageStore } from '@/store/resume-template/images'
 import { useResumeTemplateStore } from '@/store/resume-template'

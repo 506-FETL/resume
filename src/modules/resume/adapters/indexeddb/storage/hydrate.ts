@@ -1,5 +1,5 @@
-import { readResumeListTemplateBinding } from '@/modules/template/domain/binding'
-import { resolveDefaultTemplateBinding } from '@/modules/template/adapters/source/default-selection'
+import { readResumeListTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
+import { templateDefaults } from '@/modules/resume/application/template-defaults'
 import type { IDBPDatabase } from 'idb'
 import type { OfflineResumeRecord, ResumeDB } from './database'
 
@@ -23,7 +23,7 @@ export async function hydrateOfflineResumeRecord(
   }
 
   // 网络等待发生在事务之外；随后重读，防止覆盖其他标签页刚保存的正文或模板。
-  const binding = await resolveDefaultTemplateBinding(
+  const binding = await templateDefaults().resolveBinding(
     resume.data?.templateBinding,
   )
 

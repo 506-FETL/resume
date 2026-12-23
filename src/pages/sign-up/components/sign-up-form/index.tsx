@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AuthPanel } from '@/flows/identity/components/auth-form/panel'
 import { PasswordField } from '@/flows/identity/components/auth-form/fields'
-import { authErrorMessage } from '@/modules/identity/adapters/auth-error'
-import { SignUpWithEmail } from '@/modules/identity/adapters/supabase'
+import { authErrorMessage } from '@/composition/identity/errors'
+import { SignUpWithEmail } from '@/composition/identity/session'
 import { WORKSPACE_PATH } from '@/lib/workspace-path'
 
 export function SignUpForm({

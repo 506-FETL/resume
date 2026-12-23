@@ -1,5 +1,5 @@
 import { FORM_DATA_KEYS, type FormDataMap } from '../contracts/fields'
-import { LEGACY_KEY_MAP } from '../contracts/schema/form'
+import { LEGACY_KEY_MAP } from '../contracts/schema/legacy-fields'
 import { RESUME_FORM_DEFAULTS } from '../contracts/schema/normalize'
 
 const legacyNames = new Map(

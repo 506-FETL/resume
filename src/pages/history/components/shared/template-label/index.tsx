@@ -1,4 +1,4 @@
-import type { ResumeTemplateBinding } from '@/modules/resume/contracts/snapshot'
+import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import { useEffect, useRef } from 'react'
 import { inView } from 'motion/react'
 import { Skeleton } from '@/components/ui/skeleton'

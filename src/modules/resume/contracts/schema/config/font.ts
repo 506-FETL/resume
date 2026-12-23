@@ -67,6 +67,19 @@ export const DEFAULT_FONT_CONFIG: FontConfigType = {
   fontSize: 14,
 }
 
+export function normalizeFontConfig(value: unknown): FontConfigType {
+  const input =
+    value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+
+  const parsed = fontConfigSchema.safeParse({
+    ...DEFAULT_FONT_CONFIG,
+    ...input,
+    fontFamily: normalizeResumeFontFamily(input.fontFamily),
+  })
+
+  return parsed.success ? parsed.data : DEFAULT_FONT_CONFIG
+}
+
 export function getFontFamilyName(fontFamily: ResumeFontFamily) {
   switch (fontFamily) {
     case RESUME_FONT_FAMILIES.ibmPlexSans:

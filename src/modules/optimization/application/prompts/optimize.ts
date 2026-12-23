@@ -17,11 +17,14 @@ function serializeAssessmentInput(input: AtsAssessmentInput): string {
   )
 }
 
-export function buildOptimizePrompt(input: AtsAssessmentInput): string {
+export function buildOptimizePrompt(
+  input: AtsAssessmentInput,
+  assessedAt: string,
+): string {
   return `
 你是 ATS 简历评估引擎。请对用户实际提供的简历内容进行内容自适应评估，并只输出一个合法 JSON 对象。
 
-本次检测时间（UTC）：${new Date().toISOString()}。涉及当前时间或日期先后关系的判断，以此时间为准，不要自行假定当前年份。
+本次检测时间（UTC）：${assessedAt}。涉及当前时间或日期先后关系的判断，以此时间为准，不要自行假定当前年份。
 
 ========================
 一、最重要的评估原则

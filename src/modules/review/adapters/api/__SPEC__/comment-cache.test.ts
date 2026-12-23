@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import * as cache from '../cache'
+import {
+  deleteCommentCache,
+  readCommentCache,
+} from '@/composition/review/comment-cache'
+import { createCommentCache } from '../../../application/cache'
+import { serializeCommentCacheKey } from '../../../application/cache/keys'
+import type { CommentCacheEntry } from '../../../application/cache/types'
+import { cacheStorage } from '../cache-storage'
 import { ResumeCommentClient } from '../client'
 import { createCommentBootstrap } from '../../../../../flows/review/threads/hooks/use-comment-realtime/bootstrap'
 import { createResumeCommentStore } from '../../../ui/store/create-store'
@@ -18,7 +25,8 @@ vi.mock('../client/transport/auth-token', () => ({
   cachedAuthUserId: 'me',
 }))
 
-const entries = new Map<string, cache.CommentCacheEntry>()
+const cache = createCommentCache(cacheStorage)
+const entries = new Map<string, CommentCacheEntry>()
 const key = { versionId: 3, principalKey: 'owner:me' }
 const other = { versionId: 3, principalKey: 'owner:other' }
 
@@ -32,8 +40,7 @@ vi.mock('idb', () => ({
 
     const store = {
       get: async (key: string) => entries.get(key),
-      put: async (entry: cache.CommentCacheEntry) =>
-        entries.set(entry.key, entry),
+      put: async (entry: CommentCacheEntry) => entries.set(entry.key, entry),
       index: () => ({
         openCursor: async (principal: string) => {
           const keys = [...entries.values()]
@@ -157,7 +164,7 @@ test('登出清除本账户所有版本，阻止排队中的旧写入复活，�
   expect(await cache.writeCommentCache(key, snapshot, fence)).toBe(false)
   expect(cache.readCommentThreadReadCursors(key)).toEqual([])
   expect(cache.readCommentThreadReadCursors(other)).toHaveLength(1)
-  expect([...entries.keys()]).toEqual([cache.serializeCommentCacheKey(other)])
+  expect([...entries.keys()]).toEqual([serializeCommentCacheKey(other)])
   await cache.deleteCommentCache(other)
   expect(await cache.readCommentCache(other)).toBeNull()
 })
@@ -230,4 +237,32 @@ test('分享访问跳过历史正文缓存，不把新的可见正文写回同�
   expect((await cache.readCommentCache(cacheKey))?.value.threads).toHaveLength(
     1,
   )
+})
+
+test('引导请求未完成时失效的缓存不能被迟到回执重新写入', async () => {
+  const { fetch } = network()
+  const store = createResumeCommentStore()
+
+  const flow = createCommentBootstrap(
+    new ResumeCommentClient(owner),
+    store,
+    () => false,
+    vi.fn(),
+  )
+
+  let respond!: (value: Response) => void
+
+  fetch.mockReturnValueOnce(
+    new Promise((resolve) => {
+      respond = resolve
+    }),
+  )
+
+  const pending = flow.bootstrap()
+
+  await deleteCommentCache(key)
+  respond(response(raw))
+  await pending
+  expect(store.getState().scope?.id).toBe('scope')
+  await expect(readCommentCache(key)).resolves.toBeNull()
 })

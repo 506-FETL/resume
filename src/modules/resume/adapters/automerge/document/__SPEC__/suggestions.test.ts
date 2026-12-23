@@ -5,7 +5,7 @@ import {
   replaceAutomergeDocumentSnapshot,
   syncAutomergeDocument,
 } from '../sync'
-import { setLeaf } from '../set-leaf'
+import { setLeaf } from '@/modules/resume/application/document/set-leaf'
 
 const io = vi.hoisted(() => ({
   user: vi.fn(),
@@ -16,8 +16,8 @@ const io = vi.hoisted(() => ({
   initialize: vi.fn(),
 }))
 
-vi.mock('@/modules/identity/adapters/supabase', () => ({
-  getCurrentUser: io.user,
+vi.mock('@/lib/transport/supabase/session', () => ({
+  readSessionOwner: io.user,
 }))
 
 vi.mock('@/modules/resume/adapters/supabase/read-owned-row', () => ({

@@ -2,9 +2,9 @@ import { useShallow } from 'zustand/react/shallow'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import { deleteOfflineDraftVariant } from '@/modules/optimization/adapters/indexeddb/variants'
-import { isOfflineResumeId } from '@/modules/resume/adapters/indexeddb'
-import { deleteDraftVariant } from '@/modules/optimization/adapters/variant'
+import { deleteOfflineDraftVariant } from '@/composition/resume/drafts/local-drafts'
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
+import { deleteDraftVariant } from '@/composition/resume/drafts/cloud-drafts'
 import useResumeListStore from '@/store/resume-library'
 import useJdVariantStore from '@/flows/optimization/variants'
 
@@ -133,8 +133,23 @@ export function useDerivedTasks(
   )
 
   const discard = async (id: string) => {
-    if (isOfflineResumeId(id)) await deleteOfflineDraftVariant(id)
-    else await deleteDraftVariant(id)
+    const item = resumes.find((row) => row.resume_id === id)
+
+    if (
+      !item?.updated_at ||
+      (item.derived_status !== 'generating' && item.derived_status !== 'failed')
+    )
+      throw new Error('草稿状态已改变，请刷新后重试')
+
+    const target = {
+      draftId: id,
+      parentResumeId: item.parent_resume_id ?? null,
+      revision: item.updated_at,
+      status: item.derived_status,
+    }
+
+    if (isOfflineResumeId(id)) await deleteOfflineDraftVariant(target)
+    else await deleteDraftVariant(target)
   }
 
   const discardRunning = async (item: RunningItem) => {
@@ -164,13 +179,12 @@ export function useDerivedTasks(
     setPendingId(id)
 
     try {
-      await discard(id)
-      await loadResumes()
-
       if (retryParentId) {
         openDeriveFor(retryParentId)
         onOpenChange(false)
       } else {
+        await discard(id)
+        await loadResumes()
         toast.success('已丢弃草稿')
       }
     } catch (error) {

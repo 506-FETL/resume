@@ -3,8 +3,8 @@ import useUserStore from '@/store/user'
 import {
   readShareManagementPage,
   readShareManagementCounts,
-} from '@/modules/share/adapters/supabase/management'
-import { listResumeShares } from '@/modules/share/adapters/supabase/records'
+  listResumeShares,
+} from '@/composition/share/management'
 import {
   clearOptionPages,
   invalidateVersionPages,
@@ -27,9 +27,23 @@ const {
   invalidateVersionPages,
   loadCreation: () => import('./publication/create'),
   loadPublication: () =>
-    import('@/modules/share/adapters/supabase/release-publication'),
+    import('@/composition/share/publication').then(
+      ({ publishResumeShareRelease }) => ({ publishResumeShareRelease }),
+    ),
   loadOwnerActions: () =>
-    import('@/modules/share/adapters/supabase/owner-actions'),
+    import('@/composition/share/owner-actions').then(
+      ({
+        setResumeShareActive,
+        updateResumeShareSettings,
+        archiveResumeShare,
+        deleteResumeShare,
+      }) => ({
+        setResumeShareActive,
+        updateResumeShareSettings,
+        archiveResumeShare,
+        deleteResumeShare,
+      }),
+    ),
 })
 
 let accountId = currentOwner()

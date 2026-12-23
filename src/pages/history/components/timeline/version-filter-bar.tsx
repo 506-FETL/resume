@@ -1,5 +1,5 @@
 import type { VersionFilterCriteria, VersionSortOrder } from '../../filter'
-import type { ResumeVersionSourceType } from '@/modules/resume/adapters/history'
+import type { ResumeVersionSourceType } from '@/modules/resume/contracts/history'
 import { ListFilter, Search, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Button } from '@/components/ui/button'

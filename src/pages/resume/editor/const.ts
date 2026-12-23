@@ -1,7 +1,7 @@
 import type { ComponentType, ComponentProps, ReactNode } from 'react'
 import { loadComponent } from '@/lib/loading/load-component'
 import type { Item } from './types'
-import type { ORDERType } from '@/modules/resume/contracts/snapshot'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
 import {
   Award,
   Briefcase,

@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { createNextResumeVersion } from '@/modules/resume/adapters/history/queries'
+import { createNextResumeVersion } from '@/composition/resume/history/commands'
 import useResumeStore from '@/store/resume/form'
 
 interface QuickSaveVersionDialogProps {

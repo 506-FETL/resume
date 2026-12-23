@@ -19,7 +19,7 @@ import { Slider } from '@/components/ui/slider'
 import {
   fontFamilyEnum,
   fontFamilyOptions,
-} from '@/modules/resume/contracts/snapshot'
+} from '@/modules/resume/contracts/schema/config/font'
 import { cn } from '@/lib/utils'
 import useResumeConfigStore from '@/store/resume/config'
 

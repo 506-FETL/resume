@@ -1,9 +1,9 @@
+import { createCompany } from '@/composition/tracker/creation'
 import {
-  createCompany,
   getCompanyById,
   getCompanySummaryById,
   listAssistantJobs,
-} from '@/modules/tracker/adapters/company'
+} from '@/composition/tracker/assistant-jobs'
 import {
   assertTrackerAccountScope,
   createTrackerAccountGuard,
@@ -11,7 +11,10 @@ import {
 } from '@/store/tracker/account-scope'
 import useTrackerStore from '@/store/tracker'
 import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
-import type { JobFieldsPatch } from '@/modules/tracker/contracts/commands'
+import type {
+  CreateJobInput,
+  JobFieldsPatch,
+} from '@/modules/tracker/contracts/commands'
 
 // 每次工具调用捕获当时的账户代次，确认卡返回后仍用同一个守卫。
 export function captureJobActions() {
@@ -30,7 +33,7 @@ export function captureJobActions() {
     list: () => listAssistantJobs(guard),
     read: (id: string) => getCompanyById(id, guard),
     summary: (id: string) => getCompanySummaryById(id, guard),
-    async create(input: Parameters<typeof createCompany>[0]) {
+    async create(input: CreateJobInput) {
       const result = await createCompany(input, guard)
 
       useTrackerStore.getState().prependJob(result, scope)

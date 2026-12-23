@@ -17,7 +17,7 @@ import { useIssueSave } from '../../../hooks/use-issue-save'
 import { reviewIssues } from '../source-document/utils'
 import IssueAnalysis from '..'
 import SourceDocument from '../source-document'
-import { normalizeResumeFormData } from '@/modules/resume/contracts/snapshot'
+import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
 
 const api = vi.hoisted(() => ({
   fetch: vi.fn(),
@@ -47,7 +47,7 @@ vi.mock('@/modules/resume/adapters/automerge/document/sync', () => ({
   syncAutomergeDocument: api.sync,
 }))
 
-vi.mock('@/modules/optimization/adapters/ats', () => ({
+vi.mock('@/composition/optimization/reports', () => ({
   updateAtsConfig: api.update,
 }))
 

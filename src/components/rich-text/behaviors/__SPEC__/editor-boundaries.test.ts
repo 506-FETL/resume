@@ -26,7 +26,9 @@ vi.mock('@/lib/transport/supabase/client', () => ({
   },
 }))
 
-vi.mock('@/modules/identity/adapters/supabase', () => ({ getCurrentUser }))
+vi.mock('@/modules/identity/adapters/supabase/profile', () => ({
+  getCurrentUser,
+}))
 
 const file = new File(['data'], 'avatar.png')
 

@@ -1,4 +1,4 @@
-import { notifyWorkspaceChanges } from '@/modules/workspace/adapters/changes'
+import { jobChanges } from '@/modules/tracker/application/changes'
 import type {
   JobApplication,
   ReopenProcessInput,
@@ -6,24 +6,17 @@ import type {
 } from '@/modules/tracker/contracts/jobs'
 import { normalizeJobWorkflow } from '@/modules/tracker/domain/process/workflow'
 import supabase from '@/lib/transport/supabase/client'
-import { getCurrentUser } from '@/modules/identity/adapters/supabase'
-import { trackerProcessError } from '../tracker-companies'
-import type { CompanyRequestGuard } from './queries'
+import { readSessionOwner } from '@/lib/transport/supabase/session'
+import { trackerProcessError } from '../process-error'
+import type { TrackerRequestGuard } from '../../contracts/account'
+import type { CreateJobInput, JobFieldsPatch } from '../../contracts/commands'
 
 // 创建新公司/职位
 export async function createCompany(
-  jobData: Omit<
-    JobApplication,
-    | 'id'
-    | 'created_at'
-    | 'updated_at'
-    | 'user_id'
-    | 'tracker_company_id'
-    | 'focused_at'
-  > & { tracker_company_id: string | null },
-  assertUser?: CompanyRequestGuard,
+  jobData: CreateJobInput,
+  assertUser?: TrackerRequestGuard,
 ): Promise<JobApplication> {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   assertUser?.(user?.id ?? null)
 
@@ -37,7 +30,7 @@ export async function createCompany(
     throw trackerProcessError(error)
   }
 
-  notifyWorkspaceChanges(user.id, 'jobs')
+  jobChanges.publish(user.id)
 
   return normalizeJobWorkflow(data)
 }
@@ -45,11 +38,11 @@ export async function createCompany(
 // 更新公司/职位
 export async function updateCompany(
   id: string,
-  updates: Partial<Omit<JobApplication, 'id' | 'created_at' | 'user_id'>>,
-  assertUser?: CompanyRequestGuard,
+  updates: JobFieldsPatch,
+  assertUser?: TrackerRequestGuard,
   current?: JobApplication,
 ): Promise<JobApplication> {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   assertUser?.(user?.id ?? null)
 
@@ -83,7 +76,7 @@ export async function updateCompany(
 
   if (error) throw trackerProcessError(error)
 
-  notifyWorkspaceChanges(user.id, 'jobs')
+  jobChanges.publish(user.id)
 
   return normalizeJobWorkflow({ ...current, ...data })
 }
@@ -108,9 +101,9 @@ export async function addActivity(
 // 删除公司/职位
 export async function deleteCompany(
   id: string,
-  assertUser?: CompanyRequestGuard,
+  assertUser?: TrackerRequestGuard,
 ) {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   assertUser?.(user?.id ?? null)
 
@@ -126,15 +119,15 @@ export async function deleteCompany(
     throw trackerProcessError(error)
   }
 
-  notifyWorkspaceChanges(user.id, 'jobs')
+  jobChanges.publish(user.id)
 }
 
 export async function reassignTrackerProcess(
   jobId: string,
   companyId: string,
-  assertUser?: CompanyRequestGuard,
+  assertUser?: TrackerRequestGuard,
 ) {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   assertUser?.(user?.id ?? null)
 
@@ -157,16 +150,16 @@ export async function reassignTrackerProcess(
 
   if (error) throw trackerProcessError(error)
 
-  notifyWorkspaceChanges(user.id, 'jobs')
+  jobChanges.publish(user.id)
 
   return data
 }
 
 export async function reopenTrackerProcess(
   input: ReopenProcessInput,
-  assertUser?: CompanyRequestGuard,
+  assertUser?: TrackerRequestGuard,
 ) {
-  const user = await getCurrentUser()
+  const user = await readSessionOwner()
 
   assertUser?.(user?.id ?? null)
 
@@ -199,7 +192,7 @@ export async function reopenTrackerProcess(
 
   if (error) throw trackerProcessError(error)
 
-  notifyWorkspaceChanges(user.id, 'jobs')
+  jobChanges.publish(user.id)
 
   return normalizeJobWorkflow(data)
 }

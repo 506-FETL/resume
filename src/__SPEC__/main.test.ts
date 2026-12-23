@@ -50,7 +50,7 @@ vi.mock('@/flows/resume/first-open/finish-opening', () => ({
   FinishOpening: () => null,
 }))
 
-vi.mock('@/modules/identity/adapters/opening-callback', () => ({
+vi.mock('@/composition/identity/callback', () => ({
   get hasAuthCallback() {
     return app.callback
   },

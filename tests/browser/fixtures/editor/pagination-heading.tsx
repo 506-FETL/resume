@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
-import type { TemplateDefinition } from '@/modules/template/domain/declarative/types'
+import type { TemplateDefinition } from '@/modules/template/contracts/definition'
 import { createTemplateRenderer } from '@/modules/template/ui/runtime/declarative-renderer/renderer'
 import { createTemplateStyleEnvironment } from '@/modules/template/domain/declarative/styles/styles'
 

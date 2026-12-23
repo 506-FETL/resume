@@ -26,10 +26,12 @@ const { query, auth } = vi.hoisted(() => ({
     in: vi.fn(),
     range: vi.fn(),
   },
-  auth: { getState: () => ({ currentUser: { id: 'A' } }), subscribe: vi.fn() },
+  auth: { getState: () => ({ userId: 'A' }), subscribe: vi.fn() },
 }))
 
-vi.mock('@/store/user', () => ({ default: auth }))
+vi.mock('@/modules/identity/adapters/account', () => ({
+  accountIdentity: auth,
+}))
 
 vi.mock('@/lib/transport/supabase/client', () => ({
   default: { from: () => query },
@@ -102,13 +104,13 @@ test('成员按 200 条分页，切换账户再返回时不能继续读取旧分
   const guard = createTrackerAccountGuard(scope)
   const change = auth.subscribe.mock.calls[0][0]
 
-  change({ currentUser: { id: 'A' } })
+  change({ userId: 'A' })
   guard('A')
   expect(() => guard('B')).toThrow(TrackerAccountScopeError)
 
   query.range.mockImplementationOnce(async () => {
-    change({ currentUser: { id: 'B' } })
-    change({ currentUser: { id: 'A' } })
+    change({ userId: 'B' })
+    change({ userId: 'A' })
 
     return { data: page }
   })

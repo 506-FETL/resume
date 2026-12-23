@@ -1,4 +1,4 @@
-import { docxXmlToText } from '@/modules/import/adapters/extract/docx-xml'
+import { docxXmlToText } from '@/lib/media/text/docx-xml'
 import { checkAbort, createFileContent } from './shared'
 
 export async function readDocx(data: ArrayBuffer, signal?: AbortSignal) {
