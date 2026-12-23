@@ -26,6 +26,7 @@ src/modules/experience/contracts/types.ts	type	browser	src/modules/assistant/app
 src/modules/experience/contracts/types.ts	type	browser	src/modules/assistant/application/	type ExperienceSourceReference
 src/modules/experience/contracts/types.ts	type	browser	src/modules/assistant/application/	type ExperienceSourceRelation
 src/modules/experience/contracts/types.ts	type	browser	src/modules/assistant/contracts/	type ExperienceSourceBlock,type ExperienceSourceReference,type ExperienceSourceRelation
+src/modules/experience/contracts/types.ts	type	browser	src/modules/assistant/domain/	type ExperienceSourceMetadata,type ExperienceSourceRelation
 src/modules/experience/contracts/types.ts	type	browser	src/modules/import/domain/	type ExperienceSourceBlock
 src/modules/experience/contracts/types.ts	type	browser	src/pages/assistant/	type ExperienceSourceReadResult
 src/modules/experience/contracts/types.ts	type	browser	src/pages/assistant/	type ExperienceSourceReference
@@ -42,11 +43,12 @@ src/modules/experience/contracts/types.ts	type	browser	src/store/assistant/	type
 src/modules/experience/contracts/types.ts	type	browser	src/store/experience-sources/	type ExperienceSource
 src/modules/experience/contracts/types.ts	type	browser	src/store/experience-sources/	type ExperienceSource,type ExperienceSourceMetadata,type ExperienceSourceReadResult
 src/modules/experience/contracts/types.ts	type	browser	src/store/experience-sources/	type ExperienceSourceReadResult
+src/modules/experience/domain/archive-write.ts	static	browser	src/flows/experience/upload/queue.ts	archiveCommand,archiveTitle
 src/modules/experience/domain/attachment.ts	static	browser	src/flows/experience/upload/persist.ts	prepareExperienceFile
 src/modules/experience/domain/extract-text.ts	dynamic	browser	src/flows/experience/upload/persist.ts	extractExperienceText
-src/modules/experience/domain/upload-attempt.ts	static	browser	src/flows/experience/library/editor-archive/index.tsx	type UploadAttempt,uploadFailure
-src/modules/experience/domain/upload-attempt.ts	static	browser	src/flows/experience/upload/queue.ts	type UploadAttempt,uploadFailure
-src/modules/experience/domain/upload-attempt.ts	static	browser	src/pages/assistant/hooks/composer/use-composer-uploads.ts	type UploadAttempt,uploadFailure
+src/modules/experience/domain/upload-attempt.ts	static	browser	src/flows/experience/library/editor-archive/index.tsx	planUpload,type UploadAttempt,uploadFailure
+src/modules/experience/domain/upload-attempt.ts	static	browser	src/flows/experience/upload/queue.ts	confirmUploads,planUpload,type UploadAttempt,type UploadConfirmation,uploadConfirmation,uploadFailure
+src/modules/experience/domain/upload-attempt.ts	static	browser	src/pages/assistant/hooks/composer/use-composer-uploads.ts	planUpload,type UploadAttempt,uploadFailure
 src/modules/experience/ui/appearance.ts	static	browser	src/app/page-skeletons/experience.tsx	EXPERIENCE_GRID_CLASS,EXPERIENCE_HEADER_CLASS,EXPERIENCE_LIBRARY_CLASS,EXPERIENCE_MONTH_CLASS
 src/modules/experience/ui/appearance.ts	static	browser	src/pages/experience/components/library-rows/index.tsx	EXPERIENCE_GRID_CLASS,EXPERIENCE_MONTH_CLASS
 src/modules/experience/ui/appearance.ts	static	browser	src/pages/experience/components/library/index.tsx	EXPERIENCE_HEADER_CLASS,EXPERIENCE_LIBRARY_CLASS

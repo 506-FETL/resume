@@ -4,7 +4,7 @@ import {
   getTool,
   getTools,
 } from '../../../../../modules/assistant/application/agent/tool-registry'
-import { setConfirmHandler } from '../../../../../modules/assistant/application/confirm-bridge'
+import { setConfirmHandler } from '../../confirmation'
 import '../tracker'
 import '../crud/job-actions'
 

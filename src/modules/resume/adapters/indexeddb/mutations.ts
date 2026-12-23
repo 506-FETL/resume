@@ -1,8 +1,5 @@
-import {
-  resumeDeletionTarget,
-  type ResumeDeletionTarget,
-  type ResumeDeletionReceipt,
-} from '../../contracts/deletion'
+import type { ResumeDeletionTarget } from '../../contracts/deletion'
+import { planOfflineDeletion } from '../../domain/offline-deletion'
 import { libraryEdits, type ResumeLabels } from '../../domain/metadata'
 import { offlineResumeId } from '@/modules/resume/contracts/identity'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
@@ -150,51 +147,59 @@ export async function updateOfflineResumeMeta(
   return { display_name, description, updated_at }
 }
 
-export async function deleteOfflineResume(
-  target: ResumeDeletionTarget,
-  guard:
-    | (() => boolean)
-    | { assertOwner: () => Promise<void>; snapshot: string },
-): Promise<ResumeDeletionReceipt> {
+type OfflineRemoval =
+  | {
+      source: 'library'
+      targets: ResumeDeletionTarget[]
+      available: (id: string) => boolean
+    }
+  | {
+      source: 'transfer'
+      target: ResumeDeletionTarget
+      snapshot: string
+      assertOwner: () => Promise<void>
+    }
+
+export async function deleteOfflineResumes(removal: OfflineRemoval) {
   const db = await getDB()
 
-  if (typeof guard !== 'function') await guard.assertOwner()
+  if (removal.source === 'transfer') await removal.assertOwner()
 
-  const { id, revision } = target
+  const targets =
+    removal.source === 'transfer' ? [removal.target] : removal.targets
+
   const tx = db.transaction('resumes', 'readwrite')
-  const row = await tx.store.get(id)
+  const children = tx.store.index('parent_resume_id')
 
-  if (!row || !revision || (typeof guard === 'function' && !guard())) {
-    await tx.done
+  const rows = await Promise.all(
+    targets.map(async (target) => {
+      const [row, related] = await Promise.all([
+        tx.store.get(target.id),
+        children.getAll(target.id),
+      ])
 
-    return { id, status: 'unavailable' }
-  }
-
-  // 本地迁移另需比对上传时的完整记录，包括可能没有推进时间戳的旧格式数据。
-  if (
-    resumeDeletionTarget(row).revision !== revision ||
-    (typeof guard !== 'function' && JSON.stringify(row) !== guard.snapshot)
-  ) {
-    await tx.done
-
-    return { id, status: 'changed' }
-  }
-
-  // 已完成的副本仍可独立使用。本地允许撤销删除，保留父指针，未完成的生成不能再提交。
-  const children = await tx.store.index('parent_resume_id').getAll(id)
-
-  const interrupted = children.filter(
-    (child) => child.derived_status === 'generating',
+      return { target, row, related }
+    }),
   )
 
-  if (typeof guard === 'function' && !guard()) {
-    await tx.done
+  // 所有关联读取完成后再检查账号和同步状态。迁移还要覆盖未推进修订的旧格式。
+  const { receipts, interrupted } = planOfflineDeletion(
+    rows.map(({ target, row }) => ({
+      target,
+      row,
+      available: removal.source === 'transfer' || removal.available(target.id),
+      snapshotChanged:
+        removal.source === 'transfer' &&
+        JSON.stringify(row) !== removal.snapshot,
+    })),
+    rows.flatMap(({ related }) => related),
+  )
 
-    return { id, status: 'unavailable' }
-  }
+  const deleted = receipts.filter((item) => item.status === 'removed')
 
   await Promise.all([
-    tx.store.delete(id),
+    tx.done,
+    ...deleted.map(({ id }) => tx.store.delete(id)),
     ...interrupted.map((child) =>
       tx.store.put({
         ...child,
@@ -205,12 +210,11 @@ export async function deleteOfflineResume(
     ),
   ])
 
-  await tx.done
-  notifyResumeReadChanged(id)
+  for (const { id } of deleted) notifyResumeReadChanged(id)
 
   for (const child of interrupted) notifyResumeReadChanged(child.resume_id)
 
-  return { id, status: 'removed', backup: row }
+  return receipts
 }
 
 export async function undoOfflineDeletion(record: OfflineResumeRecord) {

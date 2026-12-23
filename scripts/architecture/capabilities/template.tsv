@@ -1,6 +1,6 @@
 provider	loading	runtime	consumer	symbols
+src/modules/template/application/runtime/default-selection.ts	static	browser	src/composition/template/default-selection.ts	templateCreationDefaults
 src/modules/template/application/runtime/resolve-appearance.ts	static	browser	src/flows/editor/hooks/use-resume-styles.ts	resolveResumeAppearanceStyles
-src/modules/template/application/runtime/resolve-template.ts	dynamic	browser	src/flows/resume/template-defaults.ts	resolveTemplate
 src/modules/template/application/runtime/resolve-template.ts	static	browser	src/flows/resume/creation/template/prepare.ts	resolveTemplate
 src/modules/template/application/runtime/resolve-template.ts	static	browser	src/flows/share/publication/source.ts	resolveTemplate
 src/modules/template/contracts/catalog-keys.ts	static	browser	src/flows/template/catalog/utils.ts	exampleKey
@@ -48,7 +48,6 @@ src/modules/template/contracts/source.ts	type	browser	src/store/resume-template/
 src/modules/template/contracts/source.ts	type	browser	src/store/resume-template/	type ExampleRef,type ResumeExample,type TemplateCatalogItem
 src/modules/template/contracts/source.ts	type	browser	src/store/resume-template/	type TemplateCardSummary
 src/modules/template/contracts/source.ts	type	browser	src/store/resume-template/	type TemplateSource
-src/modules/template/domain/binding.ts	dynamic	browser	src/flows/resume/template-defaults.ts	toTemplateBinding
 src/modules/template/domain/binding.ts	static	browser	src/flows/resume/creation/template/prepare.ts	toTemplateBinding
 src/modules/template/domain/binding.ts	static	browser	src/flows/template/preview/prepare-snapshot.ts	resolveTemplateReference
 src/modules/template/domain/binding.ts	static	browser	src/flows/template/preview/use-resolved-resume-template.ts	resolveTemplateReference

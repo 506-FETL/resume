@@ -1,19 +1,14 @@
 import type { StoreApi } from 'zustand'
-import type { AtsEvaluationResult, Suggestion, FindingsGroup } from '../types'
+import type { AtsEvaluationResult } from '../types'
 import type { ResumeReportLabel as AtsResumeLabel } from '@/modules/resume/contracts/report-projections'
 import type { AtsResumeOption, ResumeSource } from './picker-queries'
 import type { createAtsResumeOptions } from './resume-options'
 import { toast } from 'sonner'
-import {
-  ensureAtsFindingsHaveSuggestions,
-  type SuggestionOrigins,
-  suggestionChanges,
-} from '@/modules/optimization/domain/ats/result/persisted-findings'
+import { bindSuggestionAdoption } from '@/composition/optimization/suggestions'
 import {
   getAtsReport,
   readLatestAtsSelection,
   setChecklistProgress,
-  applyAtsSuggestions,
 } from '@/composition/optimization/reports'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils/error'
@@ -44,18 +39,8 @@ export function createAtsReports(
   set: StoreApi<AtsReportsState>['setState'],
   get: StoreApi<AtsReportsState>['getState'],
 ) {
-  const origins: SuggestionOrigins = new WeakMap()
-  // 正文成功后，待同步的采用值只随该份报告留在内存。它们不改变报告原文。
-  const appliedDrafts = new WeakMap<FindingsGroup, Record<string, Suggestion>>()
   const savedAt = new Map<number, number>()
   let progressRevision = 0
-
-  function normalizeReport(report: AtsEvaluationResult) {
-    return {
-      ...report,
-      findings: ensureAtsFindingsHaveSuggestions(report.findings, origins),
-    }
-  }
 
   let generation = 0
   let selectionRevision = 0
@@ -63,6 +48,23 @@ export function createAtsReports(
   const requests = new Map<string, Promise<Selection>>()
 
   let currentRequest: { id: string | null; task: Promise<void> } | null = null
+
+  function guardAccount(owner: string | undefined) {
+    const scope = generation
+
+    return () =>
+      Boolean(owner) &&
+      scope === generation &&
+      owner === useUserStore.getState().currentUser?.id
+  }
+
+  const { normalizeReport, adoptSuggestions, appliedSuggestionDrafts } =
+    bindSuggestionAdoption({
+      guard: guardAccount,
+      visible: () => get().currentAtsConfig,
+      cachedFindings: (id) => reports.get(id)?.findings,
+      confirm: (id, findings) => confirmProgress('findings', findings, id),
+    })
 
   const select = (
     id: string | null,
@@ -269,50 +271,8 @@ export function createAtsReports(
         return select(selectedResumeId, 'online')
     },
     acceptReport,
-    appliedSuggestionDrafts: (report: AtsEvaluationResult | null) =>
-      report && appliedDrafts.get(report.findings),
-    prepareSuggestionSave: (
-      report: AtsEvaluationResult,
-      edits: Record<string, Suggestion>,
-    ) => {
-      const scope = generation
-      const changes = suggestionChanges(report.findings, edits, origins)
-
-      const current = () =>
-        scope === generation &&
-        useUserStore.getState().currentUser?.id === report.user_id
-
-      if (!current() || get().currentAtsConfig?.findings !== report.findings)
-        throw new Error('报告已切换，请重新读取。')
-
-      return async () => {
-        if (!current()) return false
-
-        const pending = { ...appliedDrafts.get(report.findings), ...edits }
-
-        appliedDrafts.set(report.findings, pending)
-
-        const saved = await applyAtsSuggestions(report, changes)
-
-        if (!current()) return false
-
-        if (!saved) return null
-
-        const latest = reports.get(report.id)
-
-        if (latest && latest.findings !== report.findings) return null
-
-        const normalized = ensureAtsFindingsHaveSuggestions(saved, origins)
-
-        for (const id of Object.keys(edits)) delete pending[id]
-
-        if (Object.keys(pending).length) appliedDrafts.set(normalized, pending)
-
-        confirmProgress('findings', normalized, report.id)
-
-        return true
-      }
-    },
+    appliedSuggestionDrafts,
+    adoptSuggestions,
     setChecklistItem: async (id: string, done: boolean) => {
       const scope = generation
       const current = get().currentAtsConfig
@@ -369,14 +329,7 @@ export function createAtsReports(
         analysisError: null,
       })
     },
-    isReportAccountCurrent: () => {
-      const owner = useUserStore.getState().currentUser?.id ?? null
-      const scope = generation
-
-      return () =>
-        Boolean(owner) &&
-        scope === generation &&
-        owner === useUserStore.getState().currentUser?.id
-    },
+    isReportAccountCurrent: () =>
+      guardAccount(useUserStore.getState().currentUser?.id),
   }
 }

@@ -2,6 +2,7 @@ import { stableSerialize } from '../history/snapshot'
 import { assertDraftBody, DraftConflict, type DraftBody } from './draft'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import type {
+  DerivedStatus,
   VariantChange,
   VariantMetadata,
 } from '@/modules/resume/contracts/schema/variant/types'
@@ -76,4 +77,25 @@ export function confirmCompletedDraft(
   }
 
   return metadata
+}
+
+// 只重试失败且正文仍与源稿相同的副本。已完成的副本按原修改核实。
+export function planDraftReuse(
+  parent: DraftBody,
+  snapshot: DraftBody,
+  status: DerivedStatus | null | undefined,
+  metadata?: VariantMetadata | null,
+) {
+  if (status === 'ready')
+    return {
+      kind: 'completed',
+      completed: confirmCompletedDraft(parent, snapshot, metadata),
+    } as const
+
+  assertDraftBody(snapshot, parent)
+
+  if (status === 'generating') return { kind: 'continue' } as const
+  if (status === 'failed') return { kind: 'retry' } as const
+
+  throw new DraftConflict()
 }

@@ -1,3 +1,4 @@
+import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
 import {
   assertDocumentSource,
   openCloudDocument,
@@ -130,6 +131,7 @@ export function createDocumentSlice(
           id: resumeId,
           owner: owner.id,
           source,
+          resolveBinding: resolveTemplateBinding,
           readAppearance: getCloudAppearanceSource,
           assertCurrent: assertCurrentRequest,
           preloadTemplate(binding) {

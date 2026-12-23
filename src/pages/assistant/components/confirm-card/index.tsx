@@ -29,10 +29,11 @@ function Confirmation({ pending }: { pending: PendingConfirm }) {
   const reduceMotion = useReducedMotion()
   const isPresent = useIsPresent()
   const resolvedRef = useRef(false)
-  const { preview, resolve, status } = pending
+  const { preview, status } = pending
   const awaiting = status === 'pending'
 
   const errorMessage =
+    pending.status === 'error' &&
     pending.result &&
     typeof pending.result === 'object' &&
     'error' in pending.result
@@ -53,7 +54,7 @@ function Confirmation({ pending }: { pending: PendingConfirm }) {
       .closest<HTMLElement>('[data-slot=message-scroller-viewport]')
       ?.focus({ preventScroll: true })
 
-    resolve({ kind: accepted ? 'accept' : 'reject' })
+    pending.resolve({ kind: accepted ? 'accept' : 'reject' })
   }
 
   return (
@@ -111,7 +112,7 @@ function Confirmation({ pending }: { pending: PendingConfirm }) {
                 after={preview.after}
               />
             ) : (
-              <JobChangeSummary summary={preview.summary ?? ''} />
+              <JobChangeSummary summary={preview.summary} />
             )}
           </div>
         </ItemContent>

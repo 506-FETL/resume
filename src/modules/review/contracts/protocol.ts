@@ -52,7 +52,7 @@ export interface CommentRealtimeAccess {
   token: string
 }
 
-export interface CommentBootstrapResult {
+export interface CommentScopeSnapshot {
   scope: CommentScopeSummary
   version: CommentVersionReference
   counts: CommentThreadCounts
@@ -60,8 +60,26 @@ export interface CommentBootstrapResult {
   threads: ResumeCommentThread[]
   lastReadEventSeq: number
   threadReadStates: CommentThreadReadState[]
+}
+
+export interface CommentBootstrapResult extends CommentScopeSnapshot {
   scopeRealtime: CommentRealtimeAccess
   ownerRealtime: CommentRealtimeAccess | null
+}
+
+// 只投影可展示和缓存的评论事实，实时订阅凭据由连接持有。
+export function commentScopeSnapshot(
+  source: CommentScopeSnapshot,
+): CommentScopeSnapshot {
+  return {
+    scope: source.scope,
+    version: source.version,
+    counts: source.counts,
+    accessibleScopes: source.accessibleScopes,
+    threads: source.threads,
+    lastReadEventSeq: source.lastReadEventSeq,
+    threadReadStates: source.threadReadStates,
+  }
 }
 
 export interface CommentThreadListResult {

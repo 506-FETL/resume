@@ -1,3 +1,4 @@
+import type { ResolveTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import type { ResumeDocumentWrite } from '../../../contracts/save'
 import type { AutomergeUrl, DocHandle, Repo } from '@automerge/automerge-repo'
 import type { DocumentInitializationSource } from '../shared/types'
@@ -20,13 +21,16 @@ export class AutomergeDocumentPersistence {
   private readonly resumeId: string
   private readonly userId: string
   private readonly canPersistToSupabase: boolean
+  private readonly resolveBinding: ResolveTemplateBinding
   private savedHeads: string[] | null = null
 
   constructor(
     resumeId: string,
     userId: string,
     source: DocumentInitializationSource,
+    resolveBinding: ResolveTemplateBinding,
   ) {
+    this.resolveBinding = resolveBinding
     this.resumeId = resumeId
     this.userId = userId
     this.canPersistToSupabase = source.kind === 'owner'
@@ -157,6 +161,7 @@ export class AutomergeDocumentPersistence {
     }
 
     const templateBinding = await ensureCloudResumeTemplateBinding(
+      this.resolveBinding,
       this.resumeId,
       this.userId,
       template_binding,

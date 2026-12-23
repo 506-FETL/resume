@@ -1,10 +1,10 @@
-import type { RestoreResumeHistoryVersionInput } from '@/modules/resume/contracts/history'
 import { restoreVersion } from '@/modules/resume/application/restore-version'
 import {
-  commitRestore,
+  prepareRestore,
   readFrozenVersion,
 } from '@/modules/resume/adapters/history/restore'
 import { createResumeHistoryVersion } from '@/modules/resume/adapters/history/mutations'
+import type { ResolveTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import { createResumeSnapshotHash } from '@/modules/resume/adapters/history/snapshot-hash'
 
 export { createResumeHistoryVersion }
@@ -23,21 +23,13 @@ export {
   updateResumeHistoryVersion,
 } from '@/modules/resume/adapters/history/mutations'
 
-export async function restoreResumeHistoryVersion(
-  input: RestoreResumeHistoryVersionInput,
-  assertCurrent: () => void,
+export function bindResumeHistoryRestore(
+  resolveBinding: ResolveTemplateBinding,
 ) {
-  const { prepareRestoreDocument } =
-    await import('@/modules/resume/adapters/automerge/document/sync')
-
-  return restoreVersion(
-    {
-      createResumeSnapshotHash,
-      readFrozenVersion,
-      prepareDocument: prepareRestoreDocument,
-      commit: commitRestore,
-    },
-    input,
-    assertCurrent,
-  )
+  return restoreVersion.bind(null, {
+    createResumeSnapshotHash,
+    readFrozenVersion,
+    resolveBinding,
+    prepareRestore,
+  })
 }

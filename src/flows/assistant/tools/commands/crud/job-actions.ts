@@ -1,5 +1,5 @@
 import { captureJobActions } from '../../job-actions'
-import { requestConfirm } from '@/modules/assistant/application/confirm-bridge'
+import { requestConfirm } from '@/flows/assistant/confirmation'
 import { registerTool } from '@/modules/assistant/application/agent/tool-registry'
 
 registerTool({

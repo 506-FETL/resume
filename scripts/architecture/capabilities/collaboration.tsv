@@ -1,4 +1,5 @@
 provider	loading	runtime	consumer	symbols
+src/modules/collaboration/application/stop-session.ts	static	browser	src/store/collaboration/session/lifecycle/stop-action.ts	stopSession
 src/modules/collaboration/contracts/document.ts	type	browser	src/composition/collaboration/document.ts	type SessionDocumentPort
 src/modules/collaboration/contracts/document.ts	type	browser	src/store/collaboration/	type SessionDocumentPort
 src/modules/collaboration/contracts/errors.ts	static	browser	src/pages/resume/editor/hooks/document/use-resume-loader/appearance.ts	CollaborationOperationError

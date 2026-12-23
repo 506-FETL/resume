@@ -1,5 +1,7 @@
-import { readResumeListTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
-import { templateDefaults } from '@/modules/resume/application/template-defaults'
+import {
+  readResumeListTemplateBinding,
+  type ResolveTemplateBinding,
+} from '@/modules/resume/contracts/schema/template-binding'
 import type { IDBPDatabase } from 'idb'
 import type { OfflineResumeRecord, ResumeDB } from './database'
 
@@ -8,6 +10,7 @@ import { hasPersistedAppearance, hydrateOfflineResumeData } from '../appearance'
 export * from '../appearance'
 
 export async function hydrateOfflineResumeRecord(
+  resolveBinding: ResolveTemplateBinding,
   db: IDBPDatabase<ResumeDB>,
   resume: OfflineResumeRecord | undefined,
 ): Promise<OfflineResumeRecord | undefined> {
@@ -23,9 +26,7 @@ export async function hydrateOfflineResumeRecord(
   }
 
   // 网络等待发生在事务之外；随后重读，防止覆盖其他标签页刚保存的正文或模板。
-  const binding = await templateDefaults().resolveBinding(
-    resume.data?.templateBinding,
-  )
+  const binding = await resolveBinding(resume.data?.templateBinding)
 
   const tx = db.transaction('resumes', 'readwrite')
   const latest = await tx.store.get(resume.resume_id)

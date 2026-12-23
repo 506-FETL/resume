@@ -4,7 +4,7 @@ import {
   acknowledgeResumeRestores,
 } from '@/composition/resume/history/commands'
 import { isResumeNotFoundError } from '@/modules/resume/contracts/identity'
-import { getResumeHistoryResume } from '@/composition/resume/history/versions'
+import { getResumeHistoryResume } from '@/composition/template/resume-history'
 import { buildCurrentResume } from '../../utils/versions'
 import type { Get, HistoryRuntime, Set } from './types'
 

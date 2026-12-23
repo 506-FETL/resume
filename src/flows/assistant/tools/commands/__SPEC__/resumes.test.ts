@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { DEFAULT_BASICS } from '@/modules/resume/contracts/schema/form/identity/basic'
 import { getTool } from '../../../../../modules/assistant/application/agent/tool-registry'
-import { setConfirmHandler } from '../../../../../modules/assistant/application/confirm-bridge'
+import { setConfirmHandler } from '../../confirmation'
 import { resolveActiveResumeId } from '@/flows/assistant/active-resume'
 import '../queries'
 import '../resume'

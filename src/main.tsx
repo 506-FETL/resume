@@ -1,4 +1,3 @@
-import { installTemplateDefaults } from '@/flows/resume/template-defaults'
 import { prepareWorkspaceTransport } from './app/runtime/supabase'
 import { startDiagnostics, record } from './lib/diagnostics'
 import { StrictMode } from 'react'
@@ -12,7 +11,6 @@ import { WORKSPACE_PATH } from '@/lib/workspace-path'
 import { describeRoute } from '@/routes/policy'
 import { selectWorkspaceVisit, preloadPage } from '@/routes/visit'
 
-installTemplateDefaults()
 startDiagnostics()
 
 // 渲染器下载时即可启动身份、数据和路由加载，避免所有页面等待 React DOM 解析。

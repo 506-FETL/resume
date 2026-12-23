@@ -1,4 +1,5 @@
 provider	loading	runtime	consumer	symbols
+src/composition/identity/account.ts	static	browser	src/composition/identity/password.ts	accountIdentity
 src/composition/identity/account.ts	static	browser	src/composition/resume/document/open.ts	accountIdentity
 src/composition/identity/account.ts	static	browser	src/flows/identity/components/update-password-dialog.tsx	accountIdentity
 src/composition/identity/account.ts	static	browser	src/store/resume-library/library/auxiliary.ts	accountIdentity

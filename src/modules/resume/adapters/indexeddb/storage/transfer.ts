@@ -3,8 +3,8 @@ import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/
 import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
 import { getDB, type OfflineResumeRecord } from './database'
-import { deleteOfflineResume } from '../mutations'
-import { getOfflineResumeById } from '../queries'
+import { deleteOfflineResumes } from '../mutations'
+import type { ReadOfflineResume } from '../queries'
 
 /**
  * 将本地简历迁移到云端
@@ -16,6 +16,7 @@ export type PrepareTarget = (
 ) => Promise<string>
 
 export async function migrateOfflineResumesToCloud(
+  read: ReadOfflineResume,
   uploadFn: (
     resume: {
       display_name: string
@@ -63,7 +64,7 @@ export async function migrateOfflineResumesToCloud(
     try {
       await assertOwner()
 
-      const resume = await getOfflineResumeById(id)
+      const resume = await read(id)
 
       if (!resume) continue
 
@@ -91,7 +92,9 @@ export async function migrateOfflineResumesToCloud(
       await assertOwner()
 
       // 上传成功后删除本地简历
-      const removal = await deleteOfflineResume(resumeDeletionTarget(resume), {
+      const [removal] = await deleteOfflineResumes({
+        source: 'transfer',
+        target: resumeDeletionTarget(resume),
         assertOwner,
         snapshot: snapshotSignature,
       })

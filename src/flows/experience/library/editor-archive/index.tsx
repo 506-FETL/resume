@@ -22,6 +22,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import type { ExtractedExperienceFile } from '@/modules/experience/contracts/types'
 import {
+  planUpload,
   type UploadAttempt,
   uploadFailure,
 } from '@/modules/experience/domain/upload-attempt'
@@ -31,7 +32,7 @@ import { useExperienceSourcesStore } from '@/flows/experience/sources'
 import { experienceError } from '../utils'
 
 type ArchiveJob = {
-  attempt?: UploadAttempt
+  attempt: UploadAttempt
   operationId: string
   generation: number
   fieldLabel: string
@@ -119,6 +120,7 @@ function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
 
     const job: ArchiveJob = {
       operationId: crypto.randomUUID(),
+      attempt: 'initial',
       generation: state.generation,
       fieldLabel,
       name: fieldLabel.slice(0, 160),
@@ -141,7 +143,7 @@ function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
       toast.dismiss(job.operationId)
 
       job.operationId = crypto.randomUUID()
-      job.attempt = undefined
+      job.attempt = 'initial'
       job.extracted = undefined
       job.status = 'draft'
       job.error = undefined
@@ -166,12 +168,13 @@ function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
         setDraft({ ...job })
     }
 
-    if (job.attempt === 'new-required') {
-      if (confirmedId !== job.operationId) return
+    const plan = planUpload(job, confirmedId)
 
+    if (!plan) return
+    if (plan.restart) {
       toast.dismiss(job.operationId)
       job.operationId = crypto.randomUUID()
-      job.attempt = undefined
+      job.attempt = 'initial'
     }
 
     update({
@@ -184,7 +187,8 @@ function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
     try {
       const result = await persistExperienceUpload({
         operationId: job.operationId,
-        firstAttempt: !job.attempt,
+        target: 'create',
+        mode: plan.mode,
         name: job.name,
         text: job.text,
         extracted: job.extracted,

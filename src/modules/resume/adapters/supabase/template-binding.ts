@@ -1,10 +1,13 @@
-import { templateDefaults } from '@/modules/resume/application/template-defaults'
 import { ResumeNotFoundError } from '@/modules/resume/contracts/identity'
-import { readResumeListTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
+import {
+  readResumeListTemplateBinding,
+  type ResolveTemplateBinding,
+} from '@/modules/resume/contracts/schema/template-binding'
 import supabase from '@/lib/transport/supabase/client'
 
 /** 只补齐当前账号的无效引用；并发切换模板时保留服务端最新选择。 */
 export async function ensureCloudResumeTemplateBinding(
+  resolveBinding: ResolveTemplateBinding,
   resumeId: string,
   userId: string,
   value: unknown,
@@ -13,7 +16,7 @@ export async function ensureCloudResumeTemplateBinding(
 
   if (existing) return existing
 
-  const binding = await templateDefaults().resolveBinding(value)
+  const binding = await resolveBinding(value)
 
   const query = supabase
     .from('resume_config')

@@ -1,10 +1,11 @@
+import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
 import type { ResumeDeletionTarget } from '@/modules/resume/contracts/deletion'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import type { StoreApi } from 'zustand'
 import type { ResumeItem } from '../items/item'
 import type { ResumeListState } from '../types'
 import { deleteResumes } from '../actions/delete-resumes'
-import { getAllOfflineResumes } from '@/composition/resume/offline/local-documents'
+import { getAllOfflineResumes } from '@/composition/library/local-documents'
 import { readResumeListTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import { getCurrentUser } from '@/composition/identity/session'
 import { getErrorMessage } from '@/utils/error'
@@ -75,7 +76,8 @@ export function createResumeListSlice(
           (async () => {
             const onlineResumes = user
               ? await import('@/composition/resume/catalog/sync').then(
-                  ({ getAllResumesFromUser }) => getAllResumesFromUser(),
+                  ({ getAllResumesFromUser }) =>
+                    getAllResumesFromUser(resolveTemplateBinding),
                 )
               : []
 

@@ -4,7 +4,7 @@ import {
   updateAccessibleResumeMeta,
 } from '@/flows/resume/access'
 import { captureResumeAccount, openDocument } from '../../document-actions'
-import { requestConfirm } from '@/modules/assistant/application/confirm-bridge'
+import { requestConfirm } from '@/flows/assistant/confirmation'
 import { registerTool } from '@/modules/assistant/application/agent/tool-registry'
 import {
   RESUME_TYPES,

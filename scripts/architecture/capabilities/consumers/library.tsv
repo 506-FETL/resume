@@ -1,4 +1,17 @@
 provider	loading	runtime	consumer	symbols
+src/composition/library/backup.ts	dynamic	browser	src/flows/resume/creation/hooks/use-creation-flow/flow.ts	restoreBackup
+src/composition/library/backup.ts	dynamic	browser	src/pages/resume/components/resume-card/index.tsx	downloadBackup
+src/composition/library/cloud-documents.ts	dynamic	browser	src/pages/tracker/lib/resume-resources.ts	readSavedResumePreview
+src/composition/library/cloud-documents.ts	static	browser	src/flows/resume/access.ts	readCloudResume
+src/composition/library/cloud-documents.ts	static	browser	src/flows/share/publication/source.ts	readSavedResumeSource
+src/composition/library/cloud-documents.ts	static	browser	src/pages/assistant/hooks/canvas/canvas-resume.ts	ensureCloudResumeTemplateBinding
+src/composition/library/local-documents.ts	dynamic	browser	src/pages/optimize/store/analyze-resume.ts	getOfflineResumeById
+src/composition/library/local-documents.ts	static	browser	src/composition/library/backup.ts	getOfflineResumeById
+src/composition/library/local-documents.ts	static	browser	src/flows/resume/access.ts	getOfflineResumeById
+src/composition/library/local-documents.ts	static	browser	src/flows/resume/offline-transfer/sync.ts	getOfflineResumeById
+src/composition/library/local-documents.ts	static	browser	src/pages/assistant/hooks/canvas/canvas-resume.ts	getOfflineResumeById
+src/composition/library/local-documents.ts	static	browser	src/store/resume-library/actions/resume-sync.ts	getOfflineResumeById
+src/composition/library/local-documents.ts	static	browser	src/store/resume-library/listing/resume-list.ts	getAllOfflineResumes
 src/composition/library/recent-cards.ts	static	browser	src/flows/workspace/start/browser.ts	readRecentCards
 src/composition/library/recent-cards.ts	static	browser	src/pages/index/recent-cards.ts	clearRecentCards,readRecentCards,writeRecentCards
 src/composition/library/recent-cards.ts	static	browser	src/pages/index/store.ts	clearRecentCards

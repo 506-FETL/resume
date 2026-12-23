@@ -10,7 +10,7 @@ import { resolveResumeTemplateBinding } from '@/modules/resume/contracts/schema/
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 import { getDB } from './database'
 import { generateResumeId } from '../mutations'
-import { getOfflineResumeById } from '../queries'
+import type { ReadOfflineResume } from '../queries'
 
 const backupSchema = z.object({
   format: z.literal('gresume-v1'),
@@ -62,8 +62,8 @@ export function parseBackup(json: string) {
   }
 }
 
-export async function exportOfflineResume(id: string) {
-  const source = await getOfflineResumeById(id)
+export async function exportOfflineResume(read: ReadOfflineResume, id: string) {
+  const source = await read(id)
 
   if (!source) throw new Error('找不到这份本地简历')
 
@@ -82,8 +82,8 @@ export async function exportOfflineResume(id: string) {
   return json
 }
 
-export async function downloadBackup(id: string) {
-  const content = await exportOfflineResume(id)
+export async function downloadBackup(read: ReadOfflineResume, id: string) {
+  const content = await exportOfflineResume(read, id)
   const blob = new Blob([content], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
@@ -115,11 +115,15 @@ export async function importOfflineResume(json: string, signal?: AbortSignal) {
   return resume_id
 }
 
-export async function restoreBackup(file: File, signal: AbortSignal) {
+export async function restoreBackup(
+  read: ReadOfflineResume,
+  file: File,
+  signal: AbortSignal,
+) {
   if (file.size > 10 * 1024 * 1024) throw new Error('备份文件不能超过 10 MB')
 
   const id = await importOfflineResume(await file.text(), signal)
-  const item = await getOfflineResumeById(id)
+  const item = await read(id)
 
   if (!item) throw new Error('无法读回还原的简历，请检查简历库。')
 

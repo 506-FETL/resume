@@ -1,6 +1,8 @@
 import { buildResumeSnapshot, isRecord } from '../domain/history/build-snapshot'
-import { readResumeListTemplateBinding } from '../contracts/schema/template-binding'
-import { templateDefaults } from './template-defaults'
+import {
+  readResumeListTemplateBinding,
+  type ResolveTemplateBinding,
+} from '../contracts/schema/template-binding'
 import type {
   RestoreResumeHistoryVersionInput,
   ResumeHistoryVersionMeta,
@@ -8,67 +10,60 @@ import type {
   ResumeSnapshot,
 } from '../contracts/history'
 
-export interface RestoreDocument {
-  snapshot: ResumeSnapshot
-  expectedHeads: string[] | null
-  document: {
-    document_data: string
-    heads: string[]
-    document_version: number
-    metadata: Record<string, unknown>
-  }
+type RestoreTarget = RestoreResumeHistoryVersionInput['targetVersion']
+
+export interface RestoreCommit {
+  operationId: string
+  target: RestoreTarget
+  currentUpdatedAt: string | null
+  contentHash: string
+  backupHash: string | null
 }
 
 export type RestoreReceipt =
-  | { replayed: true }
   | {
-      replayed: false
+      status: 'rejected'
+      reason: 'conflict' | 'denied' | 'invalid'
+      message: string
+    }
+  | { status: 'unconfirmed'; error: Error }
+  | { status: 'replayed' }
+  | {
+      status: 'committed'
       current: ResumeHistoryOptionRecord
       restored: ResumeHistoryVersionMeta
       backup: ResumeHistoryVersionMeta | null
     }
 
-export interface RestoreCommand extends RestoreDocument {
-  ownerId: string
-  operationId: string
-  resumeId: string
-  targetId: number
-  targetRevision: string
-  targetNo: number
-  revision: string | null
-  contentHash: string
-  backupHash: string | null
-}
-
 interface RestorePorts {
+  resolveBinding: ResolveTemplateBinding
   readFrozenVersion(
     ownerId: string,
     resumeId: string,
     versionId: number,
-  ): Promise<{
-    id: number
-    updated_at: string
-    version_no: number
-    snapshot: unknown
-  }>
+  ): Promise<(RestoreTarget & { snapshot: unknown }) | null>
   createResumeSnapshotHash(snapshot: ResumeSnapshot): Promise<string>
-  prepareDocument(
+  prepareRestore(
     resumeId: string,
     ownerId: string,
     snapshot: ResumeSnapshot,
-  ): Promise<RestoreDocument>
-  commit(command: RestoreCommand): Promise<RestoreReceipt>
+  ): Promise<{
+    snapshot: ResumeSnapshot
+    commit(command: RestoreCommit): Promise<RestoreReceipt>
+  }>
 }
 
 // 旧记录可能没有精确模板。预览和恢复共用只读补齐逻辑，不修改冻结记录。
-export async function resolveVersionSnapshot(source: unknown) {
+export async function resolveVersionSnapshot(
+  source: unknown,
+  resolveBinding: ResolveTemplateBinding,
+) {
   if (!isRecord(source)) throw new Error('历史版本正文无效，请刷新后重新核对')
 
   const value = source.templateBinding ?? source.template_binding
 
   const templateBinding =
-    readResumeListTemplateBinding(value) ??
-    (await templateDefaults().resolveBinding(value))
+    readResumeListTemplateBinding(value) ?? (await resolveBinding(value))
 
   return buildResumeSnapshot({ ...source, templateBinding })
 }
@@ -92,18 +87,28 @@ export async function restoreVersion(
   assertCurrent()
 
   if (
+    !target ||
     target.id !== targetVersion.id ||
     target.version_no !== targetVersion.version_no ||
     target.updated_at !== targetVersion.updated_at
   )
-    throw new Error('目标版本已变化，请刷新后重新确认')
+    return {
+      status: 'rejected',
+      reason: 'conflict',
+      message: target
+        ? '目标版本已变化，请刷新后重新确认'
+        : '未找到该历史版本，请刷新后重新确认',
+    } as const
 
-  const targetSnapshot = await resolveVersionSnapshot(target.snapshot)
+  const targetSnapshot = await resolveVersionSnapshot(
+    target.snapshot,
+    ports.resolveBinding,
+  )
 
   assertCurrent()
 
   const [prepared, backupHash] = await Promise.all([
-    ports.prepareDocument(resumeId, ownerId, targetSnapshot),
+    ports.prepareRestore(resumeId, ownerId, targetSnapshot),
     input.strategy === 'with_backup'
       ? (input.currentContentHash ??
         ports.createResumeSnapshotHash(input.currentSnapshot))
@@ -114,15 +119,14 @@ export async function restoreVersion(
 
   assertCurrent()
 
-  const result = await ports.commit({
-    ...prepared,
+  const result = await prepared.commit({
     operationId,
-    resumeId,
-    ownerId,
-    targetId: target.id,
-    targetRevision: target.updated_at,
-    targetNo: target.version_no,
-    revision: currentUpdatedAt,
+    target: {
+      id: target.id,
+      version_no: target.version_no,
+      updated_at: target.updated_at,
+    },
+    currentUpdatedAt,
     contentHash,
     backupHash,
   })
@@ -130,10 +134,10 @@ export async function restoreVersion(
   assertCurrent()
 
   // 同号重放只证明此前提交过。页面重读，不能重复增加版本计数或恢复旧正文。
-  if (result.replayed) return result
+  if (result.status !== 'committed') return result
 
   return {
-    replayed: false as const,
+    status: result.status,
     current: result.current,
     restored: { ...result.restored, snapshot: prepared.snapshot },
     backup:

@@ -60,18 +60,14 @@ async function confirmedSave(
 export async function saveExperienceSource(
   options: SaveOptions,
 ): Promise<ExperienceSaveResult> {
-  const { ownerId, file, signal, firstAttempt, ...input } = options
+  const { ownerId, file, signal, mode, target, operationId, sourceId } = options
 
-  if (!firstAttempt) {
-    const previous = await getExperienceOperation(
-      input.operationId,
-      ownerId,
-      signal,
-    )
+  if (mode === 'verify') {
+    const previous = await getExperienceOperation(operationId, ownerId, signal)
 
     if (!previous)
       throw new ExperienceSourceError(
-        input.sourceId
+        sourceId
           ? '未找到上次的保存记录，请核对资料后重新上传。'
           : '未找到上次的保存记录，资料可能已删除。确认后可重新新增。',
         'operation_missing',
@@ -84,11 +80,20 @@ export async function saveExperienceSource(
 
   try {
     // 旧版服务会把每次换版的标题当成改名，不能向它发送新版换版意图。
-    const action =
-      input.sourceId === undefined ? 'save-archive' : 'replace-archive'
+    const action = target === 'create' ? 'save-archive' : 'replace-archive'
 
     const result = await request<ExperienceSaveResult>(
-      { action, replayOnly: !firstAttempt, ...input },
+      {
+        action,
+        replayOnly: mode === 'verify',
+        operationId,
+        sourceId,
+        expectedRevision: options.expectedRevision,
+        conversationId: options.conversationId,
+        name: options.name,
+        expectedName: options.expectedName,
+        extracted: options.extracted,
+      },
       { file, signal, ownerId },
     )
 
@@ -101,7 +106,7 @@ export async function saveExperienceSource(
       throw error
 
     const operation = await getExperienceOperation(
-      input.operationId,
+      operationId,
       ownerId,
       signal,
     ).catch(() => null)

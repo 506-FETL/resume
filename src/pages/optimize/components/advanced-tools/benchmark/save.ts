@@ -1,15 +1,15 @@
-import type { Suggestion } from '@/pages/optimize/types'
+import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
 import type { ResumeToolContext } from '@/modules/optimization/ui/tools/types'
 import type { Experience } from './experience'
-import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
-import get from 'lodash/get'
-import { setLeaf } from '@/modules/resume/application/document/set-leaf'
+import { bindResumeFieldWriter } from '@/composition/resume/document/sync-changes'
 import {
   isNonEmptyPlainText,
   valueContainsUserInputPlaceholder,
 } from '@/modules/optimization/domain/ats/result/suggestion-readiness'
 import { resumeHtmlToText } from '@/lib/html/resume-text'
 import useAtsStore from '@/pages/optimize/store'
+
+const writeResumeFields = bindResumeFieldWriter(resolveTemplateBinding)
 
 export function validDraft(html: string) {
   const text = resumeHtmlToText(html)
@@ -27,65 +27,25 @@ export async function saveExperience(
 
   const isCurrent = useAtsStore.getState().isReportAccountCurrent()
   const { resumeId, resumeType } = context
-  const { path, entryId } = source
 
-  const change: Suggestion & { expectedEntryId: string } = {
-    before,
-    after,
-    fixed: false,
-    reason: '手动修改经历',
-    kind: 'replace_text',
-    valueType: 'html_string',
-    expectedEntryId: entryId,
-    locate: {
-      path,
-      sectionLabel: source.label,
-      itemLabel: null,
-      fieldLabel: '经历描述',
-    },
-  }
-
-  let resume = context.resume
-
-  if (resumeType === 'online') {
-    const { syncAutomergeDocument } =
-      await import('@/composition/resume/document/sync-changes')
-
-    if (!isCurrent()) return false
-
-    const patch = await syncAutomergeDocument(resumeId, [change])
-
-    resume = { ...resume, ...patch }
-  } else {
-    const { updateOfflineResume } =
-      await import('@/composition/resume/offline/local-changes')
-
-    if (!isCurrent()) return false
-
-    await updateOfflineResume(resumeId, (latest) => {
-      const current = normalizeResumeFormData(latest)
-      const entry = get(current, path.slice(0, path.lastIndexOf('.')))
-      const value = get(current, path)
-
-      if (
-        !isCurrent() ||
-        entry?.entryId !== entryId ||
-        entry.hidden ||
-        (value !== before && value !== after)
-      )
-        throw new Error('经历已变化，请刷新后再试')
-
-      setLeaf(current, path.split('.'), after)
-      resume = current
-
-      return { [source.section]: current[source.section] }
-    })
-  }
+  const resume = await writeResumeFields(
+    context,
+    [
+      {
+        before,
+        after,
+        expectedEntryId: source.entryId,
+        path: source.path,
+      },
+    ],
+    isCurrent,
+  )
 
   const state = useAtsStore.getState()
   const active = state.advancedToolResumeContext
 
   if (
+    !resume ||
     !isCurrent() ||
     active?.resumeId !== resumeId ||
     active.resumeType !== resumeType

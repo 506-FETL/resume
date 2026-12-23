@@ -1,4 +1,5 @@
 import isEqual from 'lodash/isEqual'
+import { isEntryCollection } from '../contracts/schema/entry-id'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -65,6 +66,7 @@ export function mergeField(
   draft: unknown,
   current: unknown,
   conflict: () => never,
+  section?: string,
 ): unknown {
   if (isEqual(base, draft) || isEqual(current, draft)) return current
   if (isEqual(base, current)) return draft
@@ -72,8 +74,12 @@ export function mergeField(
   // 模板标识与版本、照片字节与尺寸必须来自同一次选择。
   if (key === 'templateBinding' || key === 'photo') conflict()
 
-  if (Array.isArray(base) && Array.isArray(draft) && Array.isArray(current))
+  if (Array.isArray(base) && Array.isArray(draft) && Array.isArray(current)) {
+    // 起止日期、自定义字段和排序都没有条目身份。两边改动不同时保留整体冲突。
+    if (!section || !isEntryCollection(section, key)) conflict()
+
     return mergeEntries(base, draft, current, conflict)
+  }
 
   if (!isRecord(base) || !isRecord(draft) || !isRecord(current)) conflict()
 
@@ -91,6 +97,7 @@ export function mergeField(
         draft[field],
         current[field],
         conflict,
+        key,
       )
 
       return value === undefined ? [] : [[field, value]]

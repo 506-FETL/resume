@@ -5,7 +5,7 @@ import type { ResumeLabel } from '../../contracts/label'
 import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 import { isCloudResumeId } from '@/modules/resume/contracts/identity'
-import { templateDefaults } from '@/modules/resume/application/template-defaults'
+import type { ResumeAppearanceConfig } from '../../contracts/schema/config/appearance'
 import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/schema/config/appearance'
 import supabase from '@/lib/transport/supabase/client'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
@@ -147,6 +147,10 @@ export async function uploadOfflineResumeToCloud(
 }
 
 export async function createNewResume(
+  loadDefaults: (binding?: ResumeTemplateBinding) => Promise<{
+    binding: ResumeTemplateBinding
+    appearance: ResumeAppearanceConfig
+  }>,
   info: { display_name?: string; description?: string } = {
     display_name: '简历',
     description: new Date().toLocaleDateString(),
@@ -165,9 +169,7 @@ export async function createNewResume(
   if (options?.expectedOwner && user.id !== options.expectedOwner)
     throw new Error('登录账号已改变，请重新确认创建简历')
 
-  const { binding, appearance } = await templateDefaults().creationDefaults(
-    options?.templateBinding,
-  )
+  const { binding, appearance } = await loadDefaults(options?.templateBinding)
 
   if ((await readSessionOwner())?.id !== user.id)
     throw new Error('登录账号已改变，请重新确认创建简历')

@@ -1,4 +1,3 @@
-import { installTemplateDefaults } from '@/flows/resume/template-defaults'
 import { createRoot } from 'react-dom/client'
 import { useEffect } from 'react'
 import { Toaster } from 'sonner'
@@ -10,9 +9,10 @@ import { createOfflineResumeFromSnapshot } from '@/modules/resume/adapters/index
 import {
   getOfflineResumeById,
   getAllOfflineResumes,
-} from '@/modules/resume/adapters/indexeddb/queries'
+} from '@/composition/library/local-documents'
+import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
 import { loadPreparation } from '@/modules/optimization/adapters/preparation/storage'
-import { getCurrentUser } from '@/modules/identity/adapters/supabase/profile'
+import { getCurrentUser } from '@/composition/identity/session'
 import ChangeLog from '@/pages/assistant/components/assistant-canvas/change-log'
 import { useCanvasModel } from '@/pages/assistant/hooks/canvas/use-canvas-model'
 import ConfirmCard from '@/pages/assistant/components/confirm-card'
@@ -21,8 +21,6 @@ import useAssistantStore from '@/pages/assistant/store'
 import { applyResumeFieldToDocument, useResumeStore } from '@/store/resume'
 import { mapSourceToPersistedSnapshot } from '@/modules/resume/domain/snapshot'
 import useUserStore from '@/store/user'
-
-installTemplateDefaults()
 
 const editor = useResumeStore.getState
 
@@ -130,9 +128,37 @@ async function showChangeLog() {
 
 const fixture = {
   snapshot,
-  sync: () => import('@/modules/resume/adapters/automerge/document/sync'),
-  history: () => import('@/composition/resume/history/commands'),
-  readHistory: () => import('@/composition/resume/history/versions'),
+  sync: async () => {
+    const { planFieldEdits } =
+      await import('@/modules/resume/domain/field-edits')
+
+    const { syncAutomergeDocument } =
+      await import('@/modules/resume/adapters/automerge/document/sync')
+
+    return {
+      syncAutomergeDocument: (
+        id: string,
+        changes: {
+          locate: { path: string }
+          before: unknown
+          after: unknown
+        }[],
+      ) =>
+        syncAutomergeDocument(
+          resolveTemplateBinding,
+          id,
+          planFieldEdits(
+            changes.map(({ locate, before, after }) => ({
+              path: locate.path,
+              before,
+              after,
+            })),
+          ),
+        ),
+    }
+  },
+  history: () => import('@/composition/template/resume-history'),
+  readHistory: () => import('@/composition/template/resume-history'),
   comments: () => import('@/flows/review/sync/subscriptions'),
   apply: applyResumeFieldToDocument,
   showChangeLog,

@@ -1,7 +1,7 @@
-import type { getCurrentUser } from '@/modules/identity/adapters/supabase/profile'
+import type { readSessionUser } from '@/lib/transport/supabase/session'
 import { create } from 'zustand'
 
-export type SupabaseUser = Awaited<ReturnType<typeof getCurrentUser>> | null
+export type SupabaseUser = Awaited<ReturnType<typeof readSessionUser>>
 
 export type AuthStatus = 'unknown' | 'authenticated' | 'anonymous'
 
@@ -25,6 +25,20 @@ export const useUserStore = create<UserStore>()((set) => ({
       authStatus: user ? 'authenticated' : 'anonymous',
     })),
 }))
+
+export function readProfileAccount() {
+  const { currentUser, accountRevision } = useUserStore.getState()
+
+  if (!currentUser) return null
+
+  return {
+    id: currentUser.id,
+    accountRevision,
+    email: currentUser.email,
+    avatar_url: currentUser.user_metadata?.avatar_url,
+    full_name: currentUser.user_metadata?.full_name,
+  }
+}
 
 function readIdentity(state: UserStore) {
   return {

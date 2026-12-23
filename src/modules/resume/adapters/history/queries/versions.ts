@@ -1,5 +1,4 @@
 import supabase from '@/lib/transport/supabase/client'
-import { resolveVersionSnapshot } from '../../../application/restore-version'
 import { collectPages } from '@/lib/transport/supabase/pagination'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
 import type {
@@ -102,10 +101,7 @@ export async function getResumeVersionForShare(
   return data as ResumeHistoryShareReleaseRow
 }
 
-export async function getResumeHistoryVersionSnapshot(
-  id: number,
-  resumeId?: string,
-) {
+export async function readVersionSnapshot(id: number, resumeId?: string) {
   const user = await readSessionOwner()
 
   if (!user) {
@@ -126,7 +122,7 @@ export async function getResumeHistoryVersionSnapshot(
     throw error
   }
 
-  return resolveVersionSnapshot(data.snapshot)
+  return data.snapshot as unknown
 }
 
 export async function listResumeHistoryVersionSummaries(resumeId?: string) {

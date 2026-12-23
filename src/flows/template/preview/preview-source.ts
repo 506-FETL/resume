@@ -4,7 +4,7 @@ import {
   isOfflineResumeId,
   ResumeNotFoundError,
 } from '@/modules/resume/contracts/identity'
-import { readResumeListTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
+import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
 import { readOwnedRenderSource } from '@/composition/resume/content/owned-content'
 
 export async function readResumePreviewSource(
@@ -28,7 +28,7 @@ export async function readResumePreviewSource(
     return {
       ...data,
       type: record.type,
-      templateBinding: await previewBinding(data.templateBinding),
+      templateBinding: await resolveTemplateBinding(data.templateBinding),
     }
   }
 
@@ -40,17 +40,8 @@ export async function readResumePreviewSource(
 
   signal.throwIfAborted()
 
-  return { ...row, templateBinding: await previewBinding(row.template_binding) }
-}
-
-async function previewBinding(value: unknown) {
-  const binding = readResumeListTemplateBinding(value)
-
-  if (binding) return binding
-
-  // 旧简历按已发布的默认版本显示，预览不改写正文或其更新时间。
-  const { resolveDefaultTemplateBinding } =
-    await import('@/composition/template/default-selection')
-
-  return resolveDefaultTemplateBinding(value)
+  return {
+    ...row,
+    templateBinding: await resolveTemplateBinding(row.template_binding),
+  }
 }

@@ -7,7 +7,7 @@ import { countJobs } from '../../domain/process/statistics'
 import { trackerQuery } from './job-query'
 
 export function createJobCounts(
-  { get, set, ports, requestFileCleanup }: PersistenceRuntime,
+  { get, set, ports, fileCleanup }: PersistenceRuntime,
   completedBase: (archived: boolean) => Set<string> | undefined,
 ) {
   const {
@@ -20,7 +20,6 @@ export function createJobCounts(
   const pending = new Map<string, Promise<void>>()
 
   let history: TrackerHistoryCounts | undefined
-  let checkedCleanup = false
 
   let batch = { depth: 0, dirty: false }
   let period: FollowUpPeriod | undefined
@@ -124,11 +123,7 @@ export function createJobCounts(
       .then((counts) => {
         if (!isTrackerAccountScopeCurrent(scope) || version !== revision) return
 
-        if (!checkedCleanup) {
-          checkedCleanup = true
-
-          if (counts.cleanupPending === true) requestFileCleanup(scope, 'visit')
-        }
+        fileCleanup.onVisit(scope, counts.cleanupPending)
 
         if (prior) counts = { ...counts, ...prior }
 
@@ -193,7 +188,7 @@ export function createJobCounts(
       }
     },
     resetCounts: () => {
-      checkedCleanup = false
+      fileCleanup.endVisit()
       batch = { depth: 0, dirty: false }
       period = undefined
       cache.clear()

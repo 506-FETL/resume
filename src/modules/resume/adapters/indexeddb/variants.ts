@@ -1,12 +1,13 @@
 import { notifyResumeReadChanged } from '../../application/read-events'
 import {
   applyDraftChanges,
-  confirmCompletedDraft,
+  planDraftReuse,
   type RewritePlan,
 } from '../../domain/variant/apply-changes'
 import {
   assertDraftBody,
   assertDraftIdentity,
+  assertPendingDraft,
   DraftConflict,
   initialVariantFields,
   type DraftBody,
@@ -70,24 +71,19 @@ export async function cloneOfflineResumeAsDraft(args: {
       revision: prior.updated_at,
     }
 
-    if (prior.derived_status === 'ready') {
-      const completed = confirmCompletedDraft(
-        source,
-        prior.data,
-        prior.derived_metadata,
-      )
+    const reuse = planDraftReuse(
+      source,
+      draft.snapshot,
+      prior.derived_status,
+      prior.derived_metadata,
+    )
 
+    if (reuse.kind !== 'retry') {
       await tx.done
 
-      return { ...draft, completed }
-    }
-
-    assertDraftBody(prior.data, source)
-
-    if (prior.derived_status === 'generating') {
-      await tx.done
-
-      return draft
+      return reuse.kind === 'completed'
+        ? { ...draft, completed: reuse.completed }
+        : draft
     }
 
     row = {
@@ -116,18 +112,6 @@ export async function cloneOfflineResumeAsDraft(args: {
   return { ...intent, snapshot: row.data, revision: row.updated_at }
 }
 
-function assertPending(
-  row: OfflineResumeRecord | undefined,
-  draft: DraftRevision,
-): asserts row is OfflineResumeRecord {
-  if (
-    !row ||
-    row.derived_status !== 'generating' ||
-    row.updated_at !== draft.revision
-  )
-    throw new DraftConflict()
-}
-
 export async function applyOfflineVariantChanges(
   draft: VariantDraft,
   plan: RewritePlan,
@@ -137,7 +121,7 @@ export async function applyOfflineVariantChanges(
   const tx = db.transaction('resumes', 'readwrite')
   const row = await tx.store.get(draft.draftId)
 
-  assertPending(row, draft)
+  assertPendingDraft(row, draft)
   assertDraftIdentity(draft, row)
   assertDraftBody(row.data, draft.snapshot)
   await assertOfflineDerivation(draft.parentResumeId, (id) => tx.store.get(id))
@@ -170,7 +154,7 @@ export async function markOfflineVariantFailed(
   const tx = db.transaction('resumes', 'readwrite')
   const row = await tx.store.get(draft.draftId)
 
-  assertPending(row, draft)
+  assertPendingDraft(row, draft)
 
   const revision = nextRevision(row.updated_at)
 

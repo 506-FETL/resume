@@ -4,6 +4,10 @@ export interface ResumeTemplateBinding {
   templateVersion: number
 }
 
+export type ResolveTemplateBinding = (
+  value: unknown,
+) => Promise<ResumeTemplateBinding>
+
 /** 精确引用是新简历的必填字段，不从简历类型推导模板。 */
 export function resolveResumeTemplateBinding(
   binding: unknown,

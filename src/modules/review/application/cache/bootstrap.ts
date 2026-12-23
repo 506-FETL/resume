@@ -1,4 +1,7 @@
-import type { CommentBootstrapResult } from '../../contracts/protocol'
+import {
+  commentScopeSnapshot,
+  type CommentBootstrapResult,
+} from '../../contracts/protocol'
 import type { createCacheOperations } from './database'
 import type { createLocalCursors } from './local-cursors'
 import { serializeCommentCacheKey } from './keys'
@@ -75,11 +78,7 @@ export function createBootstrapCache(
 
     if (!database) return false
 
-    const {
-      scopeRealtime: _scopeRealtime,
-      ownerRealtime: _ownerRealtime,
-      ...cacheValue
-    } = value
+    const cacheValue = commentScopeSnapshot(value)
 
     const serializedKey = serializeCommentCacheKey(key)
 

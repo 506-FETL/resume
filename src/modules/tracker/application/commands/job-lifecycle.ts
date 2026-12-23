@@ -181,7 +181,7 @@ export function createJobLifecycle(
 
         const { cleanupPending } = await deleteCompany(target, guard)
 
-        if (cleanupPending) core.requestFileCleanup(scope, 'deletion')
+        if (cleanupPending) core.fileCleanup.afterDeletion(scope)
 
         if (isLive(id, runtime)) get().removeJobs([id])
       })

@@ -4,8 +4,9 @@ import { readSessionOwner } from '@/lib/transport/supabase/session'
 import { resumeChanges } from '../../application/changes'
 import { notifyResumeReadChanged } from '../../application/read-events'
 import { confirmResumeSave } from '../../application/save-receipt'
+import type { ResumeSnapshot } from '../../contracts/history'
 import type {
-  RestoreCommand,
+  RestoreCommit,
   RestoreReceipt,
 } from '../../application/restore-version'
 
@@ -65,7 +66,7 @@ export async function readFrozenVersion(
 
   await assertOwner(ownerId)
 
-  if (!data) throw new Error('未找到该历史版本，请刷新后重新确认')
+  if (!data) return null
 
   return z
     .object({
@@ -77,37 +78,74 @@ export async function readFrozenVersion(
     .parse(data)
 }
 
-export async function commitRestore(
-  command: RestoreCommand,
+// 产生候选文档和提交它是同一次恢复。绑定账号、简历和协作基线，调用方只能提交这份候选。
+export async function prepareRestore(
+  resumeId: string,
+  ownerId: string,
+  snapshot: ResumeSnapshot,
+) {
+  const { prepareRestoreDocument } = await import('../automerge/document/sync')
+  const prepared = await prepareRestoreDocument(resumeId, ownerId, snapshot)
+
+  return {
+    snapshot: prepared.snapshot,
+    commit(command: RestoreCommit) {
+      return commitRestore(ownerId, resumeId, prepared, command)
+    },
+  }
+}
+
+type PreparedDocument = Awaited<
+  ReturnType<typeof import('../automerge/document/sync').prepareRestoreDocument>
+>
+
+async function commitRestore(
+  ownerId: string,
+  resumeId: string,
+  prepared: PreparedDocument,
+  command: RestoreCommit,
 ): Promise<RestoreReceipt> {
-  const { ownerId, operationId, resumeId, targetId } = command
+  const { operationId, target } = command
 
   await assertOwner(ownerId)
 
   // 协作文档已包含照片。恢复投影直接复用锁定版本的照片，避免重复上传。
-  const { photo: _photo, ...basics } = command.snapshot.basics
+  const { photo: _photo, ...basics } = prepared.snapshot.basics
 
   const { data, error } = await supabase.rpc('restore_resume_version', {
     p_owner: ownerId,
     p_resume_id: resumeId,
     p_operation: operationId,
-    p_target_id: targetId,
-    p_target_revision: command.targetRevision,
-    p_target_no: command.targetNo,
-    p_expected_revision: command.revision,
+    p_target_id: target.id,
+    p_target_revision: target.updated_at,
+    p_target_no: target.version_no,
+    p_expected_revision: command.currentUpdatedAt,
     p_with_backup: command.backupHash !== null,
-    p_document: command.document,
-    p_expected_heads: command.expectedHeads,
-    p_snapshot: { ...command.snapshot, basics },
+    p_document: prepared.document,
+    p_expected_heads: prepared.expectedHeads,
+    p_snapshot: { ...prepared.snapshot, basics },
     p_content_hash: command.contentHash,
     p_backup_hash: command.backupHash,
   })
 
   if (error?.code === 'PS409' || error?.code === '40001')
-    throw new Error('当前简历或目标版本已变化，请刷新后重新确认')
-  if (error?.code === '42501') throw new Error('当前账号无法恢复这份简历')
+    return {
+      status: 'rejected',
+      reason: 'conflict',
+      message: '当前简历或目标版本已变化，请刷新后重新确认',
+    }
+  if (error?.code === '42501')
+    return {
+      status: 'rejected',
+      reason: 'denied',
+      message: '当前账号无法恢复这份简历',
+    }
   if (error?.code === '22023')
-    throw new Error('版本数据格式异常，未恢复简历，请刷新后重新核对')
+    return {
+      status: 'rejected',
+      reason: 'invalid',
+      message: '版本数据格式异常，未恢复简历，请刷新后重新核对',
+    }
 
   const unknown = '未能确认恢复结果，请刷新版本记录核对'
 
@@ -115,16 +153,19 @@ export async function commitRestore(
     error ||
     data?.operation_id !== operationId ||
     data?.resume_id !== resumeId ||
-    data?.target_id !== targetId ||
-    data?.target_no !== command.targetNo
+    data?.target_id !== target.id ||
+    data?.target_no !== target.version_no
   )
-    throw new Error(unknown, { cause: error })
+    return {
+      status: 'unconfirmed',
+      error: new Error(unknown, { cause: error }),
+    }
 
   await assertOwner(ownerId)
   notifyResumeReadChanged(resumeId)
   resumeChanges.publish(ownerId, 'version')
 
-  if (data.replayed === true) return { replayed: true }
+  if (data.replayed === true) return { status: 'replayed' }
 
   const restored = version.safeParse(data.restored)
   const backup = version.nullable().safeParse(data.backup)
@@ -144,13 +185,20 @@ export async function commitRestore(
         backup.data.source_type !== 'autosave' ||
         backup.data.content_hash !== command.backupHash))
   )
-    throw new Error(unknown)
+    return { status: 'unconfirmed', error: new Error(unknown) }
 
-  return {
-    replayed: false,
-    current: confirmResumeSave(data.current, resumeId, true),
-    restored: restored.data,
-    backup: backup.data,
+  try {
+    return {
+      status: 'committed',
+      current: confirmResumeSave(data.current, resumeId, true),
+      restored: restored.data,
+      backup: backup.data,
+    }
+  } catch (cause) {
+    return {
+      status: 'unconfirmed',
+      error: cause instanceof Error ? cause : new Error(unknown, { cause }),
+    }
   }
 }
 

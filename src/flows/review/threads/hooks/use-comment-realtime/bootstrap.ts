@@ -6,7 +6,10 @@ import {
 } from '@/composition/review/comment-cache'
 import type { CommentClient } from '@/modules/review/contracts/session'
 import { beginCommentPerformance } from '@/composition/review/performance'
-import type { CommentRealtimeAccess } from '@/modules/review/contracts/protocol'
+import {
+  commentScopeSnapshot,
+  type CommentRealtimeAccess,
+} from '@/modules/review/contracts/protocol'
 import type { ResumeCommentStore } from '@/modules/review/ui/store/types.ts'
 import { isReadOnlyAccess } from '@/modules/review/domain/access'
 
@@ -90,11 +93,7 @@ export function createCommentBootstrap(
 
     marker.measureSync('store_commit', () => {
       store.getState().replaceScope({
-        scope: response.data.scope,
-        version: response.data.version,
-        counts: response.data.counts,
-        accessibleScopes: response.data.accessibleScopes,
-        threads: response.data.threads,
+        ...commentScopeSnapshot(response.data),
         eventSeq: response.eventSeq,
         lastReadEventSeq: readState.lastReadEventSeq,
         threadReadStates: readState.threadReadStates,
@@ -154,14 +153,8 @@ export function createCommentBootstrap(
     }
 
     store.getState().replaceScope({
-      scope: cached.value.scope,
-      version: cached.value.version,
-      counts: cached.value.counts,
-      accessibleScopes: cached.value.accessibleScopes,
-      threads: cached.value.threads,
+      ...commentScopeSnapshot(cached.value),
       eventSeq: cached.value.scope.nextEventSeq,
-      lastReadEventSeq: cached.value.lastReadEventSeq,
-      threadReadStates: cached.value.threadReadStates,
     })
 
     marker.end({

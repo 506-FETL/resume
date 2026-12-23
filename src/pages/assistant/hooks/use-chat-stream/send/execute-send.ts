@@ -3,14 +3,10 @@ import { makeLocalMessage } from '../response/messages'
 import type { HistoryRewrite } from '../types'
 import { prepareSendHistory } from '../prepare/prepare-history'
 import { streamAssistantResponse } from '../response/stream-response'
-import type {
-  AiMessagePart,
-  AiUserReference,
-} from '@/modules/assistant/contracts/types'
+import type { AiUserReference } from '@/modules/assistant/contracts/types'
 import { toast } from 'sonner'
-import { createUserParts } from '@/modules/assistant/application/references'
+import { prepareQuestion } from '@/modules/assistant/application/run/question'
 import type { AssistantSubmission } from '@/store/assistant/slices/composer-slice'
-import { freezeSourceScope } from '../../../store/source-scope'
 import type { AssistantRun } from '@/flows/assistant/tools/assistant-run'
 import {
   getDraftRecoveryEpoch,
@@ -76,27 +72,15 @@ export async function executeSend(
   import('@/flows/assistant/tools/register').catch(() => undefined)
 
   // 1. 同步占用运行锁；重跑保留原消息，普通发送立即上屏。
-  const frozenSources = freezeSourceScope(submission?.sources ?? [], references)
+  const turn = prepareQuestion(
+    trimmed,
+    references,
+    submission?.sources ?? [],
+    execution.targetResumeId,
+    submission?.proposalId,
+  )
 
-  const userParts: AiMessagePart[] = [
-    ...createUserParts(trimmed, references),
-    {
-      type: 'source-scope',
-      // 关联的原版本只随待发队列保存。重跑历史消息只读当时选定的版本。
-      sources: frozenSources.map(
-        ({ expectedRelationVersionId: _, ...source }) => source,
-      ),
-      targetResumeId: execution.targetResumeId,
-    },
-  ]
-
-  if (submission?.proposalId)
-    userParts.push({
-      type: 'revision',
-      proposalId: submission.proposalId,
-      feedback: trimmed,
-    })
-
+  const { frozenSources, userParts } = turn
   const localUser = makeLocalMessage('user', userParts)
   const userMessageId = execution.submissionId
   const assistantMessageId = crypto.randomUUID()
@@ -169,7 +153,7 @@ export async function executeSend(
       initialState,
       execution,
       { ownsView, ownsCurrentRun, finishConversationRun, recoveryEpoch },
-      { trimmed, references, frozenSources, userParts, localUser },
+      turn,
     )
 
     if (!prepared) return 'paused'
@@ -379,7 +363,7 @@ export async function executeSend(
 
   return streamAssistantResponse(
     execution,
-    { trimmed, references, frozenSources, userParts, localUser },
+    turn,
     {
       conversationId,
       isNewConversation,

@@ -1,10 +1,26 @@
-export { getResumeHistoryResume } from '@/modules/resume/adapters/history/queries/resume'
+import { getResumeHistoryResume as readHistory } from '@/modules/resume/adapters/history/queries/resume'
+import { bindResumeContentReader } from '@/modules/resume/adapters/supabase/get-by-id'
+import { resolveVersionSnapshot } from '@/modules/resume/application/restore-version'
+import { readVersionSnapshot } from '@/modules/resume/adapters/history/queries/versions'
+import type { ResolveTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 
 export {
   getCurrentResumeVersion,
   getFrozenVersionForRestore,
-  getResumeHistoryVersionSnapshot,
   getResumeVersionForShare,
   listResumeHistoryVersionSummaries,
   listResumeVersions,
 } from '@/modules/resume/adapters/history/queries/versions'
+
+export function bindResumeHistoryReads(resolveBinding: ResolveTemplateBinding) {
+  const readContent = bindResumeContentReader(resolveBinding)
+
+  return {
+    getResumeHistoryResume: readHistory.bind(null, readContent),
+    async getResumeHistoryVersionSnapshot(id: number, resumeId?: string) {
+      const source = await readVersionSnapshot(id, resumeId)
+
+      return resolveVersionSnapshot(source, resolveBinding)
+    },
+  }
+}

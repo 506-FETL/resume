@@ -7,7 +7,7 @@ import { resumeTemplateSource } from '@/composition/template/catalog'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import { mapSourceToPersistedSnapshot } from '@/modules/resume/domain/snapshot'
 import { redactHiddenResumeSections } from '../../../../supabase/functions/shared/resume-share-redaction.ts'
-import { readSavedResumeSource } from '@/composition/resume/content/cloud-reads'
+import { readSavedResumeSource } from '@/composition/library/cloud-documents'
 import {
   getCurrentResumeVersion,
   getResumeVersionForShare,

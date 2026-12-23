@@ -1,3 +1,4 @@
+import type { ResolveTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import { ResumeNotFoundError } from '../../contracts/identity'
 import { getDB, OPTION_KEY, type OfflineResumeRecord } from './storage/database'
 import { readOfflineOption } from './options'
@@ -12,7 +13,9 @@ export async function hasOfflineResumes() {
 /**
  * 获取所有离线简历
  */
-export async function getAllOfflineResumes() {
+export async function getAllOfflineResumes(
+  resolveBinding: ResolveTemplateBinding,
+) {
   const { hydrateOfflineResumeRecord } = await import('./storage/hydrate')
 
   const db = await getDB()
@@ -20,7 +23,9 @@ export async function getAllOfflineResumes() {
 
   const hydratedResumes = (
     await Promise.all(
-      resumes.map((resume) => hydrateOfflineResumeRecord(db, resume)),
+      resumes.map((resume) =>
+        hydrateOfflineResumeRecord(resolveBinding, db, resume),
+      ),
     )
   ).filter((resume): resume is OfflineResumeRecord => Boolean(resume))
 
@@ -31,15 +36,23 @@ export async function getAllOfflineResumes() {
   )
 }
 
-/**
- * 获取单个离线简历
- */
-export async function getOfflineResumeById(resumeId: string) {
+export type ReadOfflineResume = (
+  resumeId: string,
+) => Promise<OfflineResumeRecord | undefined>
+
+export async function getOfflineResumeById(
+  resolveBinding: ResolveTemplateBinding,
+  resumeId: string,
+) {
   const { hydrateOfflineResumeRecord } = await import('./storage/hydrate')
 
   const db = await getDB()
 
-  return await hydrateOfflineResumeRecord(db, await db.get('resumes', resumeId))
+  return await hydrateOfflineResumeRecord(
+    resolveBinding,
+    db,
+    await db.get('resumes', resumeId),
+  )
 }
 
 export async function getOfflineResumeProjection(

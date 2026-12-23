@@ -1,12 +1,14 @@
 import type { useQueueDrain } from './queue/use-queue-drain'
 import type { useRunSend } from './send/use-run-send'
 import { interruption } from './response/interruption'
-import { messageText } from './response/messages'
 import type {
   AiMessage,
   AiUserReference,
 } from '@/modules/assistant/contracts/types'
-import { captureMessageBranch } from '@/modules/assistant/domain/message-branch'
+import {
+  captureMessageBranch,
+  messageText,
+} from '@/modules/assistant/domain/message-branch'
 import type { MessageBranch } from '@/modules/assistant/contracts/history'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
@@ -17,7 +19,8 @@ import {
 } from '@/modules/assistant/application/references'
 import type { AssistantSubmission } from '@/store/assistant/slices/composer-slice'
 import { resolveActiveResumeId } from '@/flows/assistant/active-resume'
-import { freezeSourceScope, peekSourceScope } from '../../store/source-scope'
+import { peekSourceScope } from '../../store/source-scope'
+import { freezeSourceScope } from '@/modules/assistant/domain/source-scope'
 import { assistantRunner as runner } from '@/flows/assistant/tools/assistant-run'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils/error'
@@ -54,7 +57,7 @@ export function useHistoryActions(
       const explicitSources = freezeSourceScope([], references)
 
       const sources = historicalScope
-        ? (savedScope?.sources ?? freezeSourceScope([], references))
+        ? (savedScope?.sources ?? explicitSources)
         : explicitSources.length
           ? explicitSources
           : peekSourceScope({

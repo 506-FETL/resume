@@ -13,7 +13,10 @@ const purePackages = new Set([
   'zod',
   'lodash/cloneDeepWith',
   'lodash/escapeRegExp',
+  'lodash/get',
+  'lodash/isEqual',
   'lodash/throttle',
+  'lodash/toPath',
 ])
 
 const modulePath = /^src\/modules\/([^/]+)\/([^/]+)/

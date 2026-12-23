@@ -35,7 +35,7 @@ export async function analyzeResume({
   if (offline) {
     const [{ getOfflineResumeById }, { uploadOfflineResumeToCloud }] =
       await Promise.all([
-        import('@/composition/resume/offline/local-documents'),
+        import('@/composition/library/local-documents'),
         import('@/composition/resume/content/cloud-changes'),
       ])
 

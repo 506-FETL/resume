@@ -11,6 +11,7 @@ import type { WriteOp } from '@/modules/resume/application/document/write-plan'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import {
   type ResumeTemplateBinding,
+  type ResolveTemplateBinding,
   readResumeListTemplateBinding,
 } from '@/modules/resume/contracts/schema/template-binding'
 import { next as Automerge } from '@automerge/automerge'
@@ -21,6 +22,7 @@ import { createResumeDocument, touchDocumentMetadata } from './factory'
 import { AutomergeDocumentPersistence } from './persistence'
 
 interface DocumentManagerOptions {
+  resolveBinding: ResolveTemplateBinding
   source?: DocumentInitializationSource
 }
 
@@ -38,7 +40,7 @@ export class DocumentManager {
   constructor(
     resumeId: string,
     userId: string,
-    options: DocumentManagerOptions = {},
+    options: DocumentManagerOptions,
   ) {
     this.resumeId = resumeId
     this.userId = userId
@@ -48,6 +50,7 @@ export class DocumentManager {
       resumeId,
       userId,
       this.source,
+      options.resolveBinding,
     )
   }
 

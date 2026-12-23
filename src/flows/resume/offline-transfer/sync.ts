@@ -1,3 +1,4 @@
+import { getOfflineResumeById } from '@/composition/library/local-documents'
 import { prepareTransferTarget } from '@/composition/optimization/transfer'
 import { toast } from 'sonner'
 import { hasOfflineResumes } from '@/composition/resume/offline/local-documents'
@@ -20,7 +21,10 @@ export async function autoSyncOnLogin() {
     if (!hasOfflineResumes) return
 
     // 显示同步提示
-    const syncPromise = syncOfflineResumesToCloud(prepareTransferTarget)
+    const syncPromise = syncOfflineResumesToCloud(
+      getOfflineResumeById,
+      prepareTransferTarget,
+    )
 
     toast.promise(syncPromise, {
       loading: '正在同步本地简历到云端...',

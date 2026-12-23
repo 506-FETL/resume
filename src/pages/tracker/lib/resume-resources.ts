@@ -111,7 +111,7 @@ export function loadTrackerResumePreview(
 ) {
   return readResource(previewCache, resumeId, requestScope, async () => {
     const { readSavedResumePreview } =
-      await import('@/composition/resume/content/cloud-reads')
+      await import('@/composition/library/cloud-documents')
 
     const data = await readSavedResumePreview(resumeId)
 

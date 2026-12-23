@@ -24,6 +24,13 @@ const RESUME_ENTRY_COLLECTIONS = [
 
 type ResumeEntryCollection = (typeof RESUME_ENTRY_COLLECTIONS)[number]
 
+export function isEntryCollection(section: string, key: string) {
+  return RESUME_ENTRY_COLLECTIONS.some(
+    ({ sectionKey, collectionKey }) =>
+      section === sectionKey && key === collectionKey,
+  )
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

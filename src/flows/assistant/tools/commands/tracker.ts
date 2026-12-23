@@ -11,7 +11,7 @@ import {
 import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
 import { STATUS_LABELS as labels } from '@/modules/tracker/domain/process/status'
 import { captureJobActions } from '../job-actions'
-import { requestConfirm } from '@/modules/assistant/application/confirm-bridge'
+import { requestConfirm } from '@/flows/assistant/confirmation'
 import { registerTool } from '@/modules/assistant/application/agent/tool-registry'
 
 registerTool({

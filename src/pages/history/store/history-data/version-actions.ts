@@ -2,9 +2,9 @@ import {
   acknowledgeResumeRestores,
   createResumeHistoryVersion,
   deleteResumeHistoryVersion,
-  restoreResumeHistoryVersion,
   updateResumeHistoryVersion,
 } from '@/composition/resume/history/commands'
+import { restoreResumeHistoryVersion } from '@/composition/template/resume-history'
 import type { ResumeHistoryVersionRecord } from '@/modules/resume/contracts/history'
 import { toast } from 'sonner'
 import {
@@ -183,10 +183,14 @@ export function createVersionActions(
             operationId,
             resumeId,
             targetVersion,
-            currentSnapshot: currentResume.snapshot,
-            currentContentHash: currentResume.contentHash,
             currentUpdatedAt: revision,
-            strategy,
+            ...(strategy === 'with_backup'
+              ? {
+                  strategy,
+                  currentSnapshot: currentResume.snapshot,
+                  currentContentHash: currentResume.contentHash,
+                }
+              : { strategy }),
           },
           () => {
             if (!current())
@@ -196,7 +200,20 @@ export function createVersionActions(
 
         if (!current()) return null
 
-        if (receipt.replayed || get().currentResume?.updatedAt !== revision) {
+        if (receipt.status === 'rejected' || receipt.status === 'unconfirmed') {
+          toast.error(
+            receipt.status === 'rejected'
+              ? receipt.message
+              : receipt.error.message,
+          )
+
+          return null
+        }
+
+        if (
+          receipt.status === 'replayed' ||
+          get().currentResume?.updatedAt !== revision
+        ) {
           toast.info('此前已完成恢复，正在重新读取最新简历')
           await get().reload()
 

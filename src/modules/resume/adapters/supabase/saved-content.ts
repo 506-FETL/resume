@@ -4,7 +4,7 @@ import {
   RESUME_PERSISTED_SELECTOR,
   RESUME_RENDER_SELECTOR,
 } from '../../contracts/persisted-fields'
-import { getResumeById } from './get-by-id'
+import type { ReadResumeContent } from './get-by-id'
 
 type SavedPreview = Partial<
   Omit<PersistedResumeSnapshot, 'templateBinding'>
@@ -13,13 +13,10 @@ type SavedPreview = Partial<
   template_binding?: ResumeTemplateBinding
 }
 
-export function readSavedResumePreview(id: string) {
-  return getResumeById<SavedPreview>(
-    id,
-    `${RESUME_RENDER_SELECTOR},display_name`,
-  )
+export function readSavedResumePreview(read: ReadResumeContent, id: string) {
+  return read<SavedPreview>(id, `${RESUME_RENDER_SELECTOR},display_name`)
 }
 
-export function readSavedResumeSource(id: string) {
-  return getResumeById(id, `${RESUME_PERSISTED_SELECTOR},display_name`)
+export function readSavedResumeSource(read: ReadResumeContent, id: string) {
+  return read(id, `${RESUME_PERSISTED_SELECTOR},display_name`)
 }

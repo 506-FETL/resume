@@ -1,5 +1,13 @@
 import {
+  archiveCommand,
+  archiveTitle,
+} from '@/modules/experience/domain/archive-write'
+import {
+  confirmUploads,
+  planUpload,
   type UploadAttempt,
+  type UploadConfirmation,
+  uploadConfirmation,
   uploadFailure,
 } from '@/modules/experience/domain/upload-attempt'
 import { createStore } from 'zustand/vanilla'
@@ -20,7 +28,7 @@ export interface UploadJob {
   operationId: string
   name: string
   archiveName?: string
-  attempt?: UploadAttempt
+  attempt: UploadAttempt
   expectedRevision?: string
   expectedName?: string
   file?: File
@@ -74,23 +82,24 @@ export function createUploadQueue({
     text: '',
   }))
 
-  const pasteTitle = (draft: QueueState) =>
-    draft.title.trim().slice(0, 160) ||
-    (draft.conflictingName ?? draft.originalName ?? '职业背景与经历')
-
-  function expectedName(draft: QueueState) {
-    const original = draft.conflictingName ?? draft.originalName
-
-    return sourceId && original && original !== pasteTitle(draft)
-      ? original
-      : undefined
+  function pasteTitle(draft: QueueState) {
+    return archiveTitle(
+      sourceId,
+      draft.title,
+      draft.conflictingName ?? draft.originalName,
+    )
   }
 
-  const matchesDraft = (job: UploadJob, draft: QueueState) =>
-    job.tab === 'paste' &&
-    job.text === draft.text &&
-    job.name === pasteTitle(draft) &&
-    job.expectedName === expectedName(draft)
+  function matchesDraft(job: UploadJob, draft: QueueState) {
+    const { name, expectedName } = pasteTitle(draft)
+
+    return (
+      job.tab === 'paste' &&
+      job.text === draft.text &&
+      job.name === name &&
+      job.expectedName === expectedName
+    )
+  }
 
   function addFiles(files: File[], archiveName = sourceName) {
     const added = files.map(
@@ -102,6 +111,7 @@ export function createUploadQueue({
         expectedRevision: store.getState().originalRevision,
         file,
         status: 'queued',
+        attempt: 'initial',
       }),
     )
 
@@ -125,11 +135,11 @@ export function createUploadQueue({
     const job: UploadJob = {
       tab,
       operationId: crypto.randomUUID(),
-      name: pasteTitle(draft),
-      expectedName: expectedName(draft),
+      ...pasteTitle(draft),
       expectedRevision: draft.originalRevision,
       text: draft.text,
       status: 'queued',
+      attempt: 'initial',
     }
 
     const retained = draft.jobs.filter(
@@ -145,6 +155,10 @@ export function createUploadQueue({
     job: UploadJob,
   ): Promise<ExperienceSourceReference | undefined> {
     const { operationId } = job
+    const plan = planUpload(job)
+
+    if (!plan) return
+
     const controller = new AbortController()
     let extracted = job.extracted
 
@@ -162,16 +176,21 @@ export function createUploadQueue({
     update({ status: 'reading', error: undefined })
 
     try {
-      const result = await persist({
-        operationId,
-        firstAttempt: !job.attempt,
-        expectedRevision: job.expectedRevision,
+      const command = archiveCommand(
+        { operationId, mode: plan.mode },
         sourceId,
-        name: job.archiveName ?? job.name,
-        expectedName: job.expectedName,
+        {
+          name: job.archiveName ?? job.name,
+          expectedRevision: job.expectedRevision,
+          ...(job.file
+            ? { file: job.file }
+            : { text: job.text ?? '', expectedName: job.expectedName }),
+        },
+      )
+
+      const result = await persist({
+        ...command,
         extracted,
-        file: job.file,
-        text: job.text,
         controller,
         onExtracted: (value) => {
           extracted = value
@@ -249,49 +268,45 @@ export function createUploadQueue({
     }
   }
 
-  async function save(
-    tab: UploadTab,
-    confirmNew = false,
-    confirmedRevision?: string,
-  ) {
+  function confirmation(tab: UploadTab, revision?: string | null) {
+    return uploadConfirmation(
+      store.getState().jobs.filter((job) => job.tab === tab),
+      revision,
+    )
+  }
+
+  async function save(tab: UploadTab, confirmed?: UploadConfirmation) {
     const draft = store.getState()
 
     if (!current() || draft.saving) return
 
-    const pending = draft.jobs.filter((job) => job.tab === tab)
-    const waiting = pending.some((job) => job.attempt === 'new-required')
-    const changed = pending.some((job) => job.attempt === 'revision-changed')
-
-    if (waiting && !confirmNew) return
-    if (
-      changed &&
-      (!confirmedRevision ||
-        pending.some(
-          (job) =>
-            job.attempt === 'revision-changed' &&
-            job.expectedRevision === confirmedRevision,
-        ))
+    const next = confirmUploads(
+      draft.jobs.filter((job) => job.tab === tab),
+      confirmed,
     )
-      return
 
-    if (waiting || changed)
+    if (!next) return
+    if (next.kind !== 'none') {
       store.setState(({ jobs }) => ({
-        ...(changed ? { originalRevision: confirmedRevision } : {}),
+        ...(next.kind === 'revision'
+          ? { originalRevision: next.revision }
+          : {}),
         jobs: jobs.map((job) =>
-          job.tab === tab &&
-          (job.attempt === 'new-required' || job.attempt === 'revision-changed')
+          next.operationIds.has(job.operationId)
             ? {
                 ...job,
                 operationId: crypto.randomUUID(),
-                expectedRevision: changed
-                  ? confirmedRevision
-                  : job.expectedRevision,
-                attempt: undefined,
+                expectedRevision:
+                  next.kind === 'revision'
+                    ? next.revision
+                    : job.expectedRevision,
+                attempt: 'initial' as const,
                 status: 'queued' as const,
               }
             : job,
         ),
       }))
+    }
 
     const selected = select(tab)
 
@@ -331,6 +346,7 @@ export function createUploadQueue({
   return {
     store,
     addFiles,
+    confirmation,
     save,
     setText: (text: string) => store.setState({ text }),
     setTitle: (title: string) => store.setState({ title }),

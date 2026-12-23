@@ -3,6 +3,7 @@ src/modules/review/application/access.ts	static	browser	src/composition/review/c
 src/modules/review/application/cache/index.ts	static	browser	src/composition/review/comment-cache.ts	createCommentCache
 src/modules/review/application/cache/refresh.ts	static	browser	src/composition/review/comment-cache.ts	bindCommentRefresh
 src/modules/review/application/working-document.ts	static	browser	src/composition/review/working-document.ts	bindOwnerDocumentSync
+src/modules/review/application/working-document.ts	static	browser	src/pages/resume/editor/hooks/use-comment-review-mode/document-sync.ts	bindEditorDocumentSync
 src/modules/review/contracts/anchors.ts	type	browser	src/flows/review/	type CommentAnchor
 src/modules/review/contracts/anchors.ts	type	browser	src/modules/assistant/contracts/	type CommentAnchor
 src/modules/review/contracts/anchors.ts	type	browser	src/modules/share/application/	type CommentAnchorDocumentResult
@@ -15,10 +16,10 @@ src/modules/review/contracts/anchors.ts	type	browser	src/pages/assistant/	type C
 src/modules/review/contracts/errors.ts	static	browser	src/flows/review/threads/hooks/use-comment-actions/use-comment-creation.ts	isCommentError
 src/modules/review/contracts/errors.ts	static	browser	src/flows/review/threads/hooks/use-comment-actions/use-comment-mutation.ts	isCommentError
 src/modules/review/contracts/errors.ts	static	browser	src/flows/review/threads/hooks/use-comment-realtime/use-comment-realtime.ts	isCommentError
-src/modules/review/contracts/errors.ts	static	browser	src/pages/resume/editor/hooks/use-comment-review-mode/document-sync.ts	isCommentError
 src/modules/review/contracts/errors.ts	static	browser	src/pages/share/view/hooks/use-share-view.ts	CommentError
 src/modules/review/contracts/projection.ts	static	browser	src/modules/template/ui/fields/commentable-rich-text/index.tsx	normalizeCommentRichTextBlock,projectCommentRichTextBlocks
 src/modules/review/contracts/projection.ts	static	browser	src/modules/template/ui/runtime/template-projection.ts	projectCommentNodes
+src/modules/review/contracts/protocol.ts	static	browser	src/flows/review/threads/hooks/use-comment-realtime/bootstrap.ts	commentScopeSnapshot,type CommentRealtimeAccess
 src/modules/review/contracts/protocol.ts	type	browser	src/composition/review/comments.ts	type CommentAccessContext
 src/modules/review/contracts/protocol.ts	type	browser	src/flows/review/	type CommentAccessContext
 src/modules/review/contracts/protocol.ts	type	browser	src/flows/review/	type CommentRealtimeAccess
@@ -41,7 +42,6 @@ src/modules/review/domain/access.ts	static	browser	src/flows/review/threads/hook
 src/modules/review/domain/anchors/document.ts	static	browser	src/flows/review/threads/hooks/use-highlight-geometry.ts	sha256Hex
 src/modules/review/domain/anchors/document.ts	static	browser	src/flows/share/publication/source.ts	buildCommentAnchorDocument
 src/modules/review/domain/anchors/document.ts	static	browser	src/pages/assistant/components/assistant-canvas/resume-preview/loaded-preview.tsx	buildCommentAnchorDocument
-src/modules/review/domain/anchors/document.ts	static	browser	src/pages/resume/editor/hooks/use-comment-review-mode/document-sync.ts	buildCommentAnchorDocument
 src/modules/review/domain/anchors/graphemes.ts	static	browser	src/flows/review/threads/components/composer/comment-composer.tsx	countCommentGraphemes
 src/modules/review/domain/anchors/graphemes.ts	static	browser	src/flows/review/threads/components/selection/selection-action.tsx	countCommentGraphemes
 src/modules/review/domain/anchors/graphemes.ts	static	browser	src/pages/assistant/components/assistant-canvas/resume-preview/selection.ts	graphemeSlice

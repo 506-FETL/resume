@@ -80,15 +80,7 @@ export default function FormatterTool({
     setError('')
 
     try {
-      if (
-        !(await saveChanges(
-          resumeContext,
-          report,
-          chosen,
-          changes,
-          onResumeUpdated,
-        ))
-      )
+      if (!(await saveChanges(resumeContext, report, changes, onResumeUpdated)))
         return
 
       setSaved(true)

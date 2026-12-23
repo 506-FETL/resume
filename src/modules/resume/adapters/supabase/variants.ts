@@ -7,10 +7,12 @@ import type { VariantPersistedFields } from '../../contracts/schema/variant/type
 import {
   applyDraftChanges,
   confirmCompletedDraft,
+  planDraftReuse,
   type RewritePlan,
 } from '../../domain/variant/apply-changes'
 import {
   assertDraftIdentity,
+  assertPendingDraft,
   assertDraftBody,
   DraftConflict,
   initialVariantFields,
@@ -138,21 +140,19 @@ export async function cloneResumeAsDraft(args: {
 
   const draft = requireDraft(prior, intent, owner)
 
-  if (prior.derived_status === 'ready') {
-    const completed = confirmCompletedDraft(
-      parent,
-      draft.snapshot,
-      prior.derived_metadata,
-    )
+  const reuse = planDraftReuse(
+    parent,
+    draft.snapshot,
+    prior.derived_status,
+    prior.derived_metadata,
+  )
 
+  if (reuse.kind === 'completed') {
     notifyResumeReadChanged(draftId)
 
-    return { ...draft, completed }
+    return { ...draft, completed: reuse.completed }
   }
-
-  assertDraftBody(draft.snapshot, parent)
-
-  if (prior.derived_status === 'generating') return draft
+  if (reuse.kind === 'continue') return draft
 
   args.assertCurrent()
 
@@ -197,12 +197,7 @@ export async function applyVariantChanges(
   const row = await findDraft(owner, draft.draftId)
   const current = requireDraft(row, draft, owner)
 
-  if (
-    row?.derived_status !== 'generating' ||
-    current.revision !== draft.revision
-  )
-    throw new DraftConflict()
-
+  assertPendingDraft(row, draft)
   assertDraftBody(current.snapshot, draft.snapshot)
 
   // 老客户端或曾在失败状态打开的副本可能已持久化独立的编辑文档。

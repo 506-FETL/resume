@@ -1,4 +1,5 @@
 provider	loading	runtime	consumer	symbols
+src/modules/optimization/application/adopt-suggestions.ts	static	browser	src/composition/optimization/suggestions.ts	createSuggestionAdoption,type ReportSession
 src/modules/optimization/application/changes.ts	static	browser	src/flows/workspace/project-changes.ts	analysisChanges
 src/modules/optimization/application/evidence.ts	static	browser	src/composition/optimization/evidence.ts	createEvidenceRecorder
 src/modules/optimization/application/proofread/request.ts	static	browser	src/flows/optimization/proofread.ts	createProofreader
@@ -31,18 +32,17 @@ src/modules/optimization/domain/ats/constants.ts	static	browser	src/pages/assist
 src/modules/optimization/domain/ats/index.ts	static	browser	src/pages/optimize/components/analysis/custom-editor/card.tsx	isSuggestionReadyToApply
 src/modules/optimization/domain/ats/index.ts	static	browser	src/pages/optimize/store/analyze-resume.ts	buildAtsAssessmentInput,normalizeAtsEvaluationResult
 src/modules/optimization/domain/ats/rating.ts	static	browser	src/pages/optimize/utils/values.ts	export calculateRating
-src/modules/optimization/domain/ats/result/persisted-findings.ts	static	browser	src/pages/optimize/store/reports.ts	ensureAtsFindingsHaveSuggestions,suggestionChanges,type SuggestionOrigins
+src/modules/optimization/domain/ats/result/selection.ts	static	browser	src/pages/optimize/components/advanced-tools/formatter/utils.ts	export buildBatchOptimizationResult,export toggleReview
+src/modules/optimization/domain/ats/result/selection.ts	static	browser	src/pages/optimize/components/advanced-tools/formatter/utils.ts	reviewSuggestions
+src/modules/optimization/domain/ats/result/selection.ts	type	browser	src/pages/optimize/components/advanced-tools/formatter/types.ts	type SuggestionEdits,type SuggestionReview
 src/modules/optimization/domain/ats/result/suggestion-readiness.ts	static	browser	src/pages/optimize/components/advanced-tools/benchmark/save.ts	isNonEmptyPlainText,valueContainsUserInputPlaceholder
 src/modules/optimization/domain/ats/result/suggestion-readiness.ts	static	browser	src/pages/optimize/components/advanced-tools/formatter/finding-card.tsx	isSuggestionReadyToApply,suggestionNeedsUserInput
 src/modules/optimization/domain/ats/result/suggestion-readiness.ts	static	browser	src/pages/optimize/components/advanced-tools/formatter/passage-editor.tsx	valueContainsUserInputPlaceholder
 src/modules/optimization/domain/ats/result/suggestion-readiness.ts	static	browser	src/pages/optimize/components/advanced-tools/formatter/text-changes.tsx	suggestionNeedsUserInput
-src/modules/optimization/domain/ats/result/suggestion-readiness.ts	static	browser	src/pages/optimize/components/advanced-tools/formatter/utils.ts	isSuggestionReadyToApply
 src/modules/optimization/domain/ats/result/suggestion-readiness.ts	static	browser	src/pages/optimize/components/analysis/Issue-fix/content.tsx	hasUnresolvedSuggestionInput
 src/modules/optimization/domain/ats/result/suggestion-readiness.ts	static	browser	src/pages/optimize/components/analysis/Issue-fix/index.tsx	hasUnresolvedSuggestionInput
 src/modules/optimization/domain/ats/result/suggestion-readiness.ts	static	browser	src/pages/optimize/components/analysis/finding-item.tsx	isSuggestionReadyToApply
 src/modules/optimization/domain/ats/result/values.ts	static	browser	src/pages/optimize/components/advanced-tools/formatter/finding-card.tsx	deepEqual
-src/modules/optimization/domain/ats/result/values.ts	static	browser	src/pages/optimize/components/advanced-tools/formatter/save.ts	deepEqual
-src/modules/optimization/domain/ats/result/values.ts	static	browser	src/pages/optimize/components/advanced-tools/formatter/utils.ts	deepEqual
 src/modules/optimization/domain/ats/result/values.ts	static	browser	src/pages/optimize/components/analysis/custom-editor/index.tsx	deepEqual
 src/modules/optimization/domain/ats/status.ts	static	browser	src/pages/optimize/components/analysis/source-document/utils.ts	isAtsFindingPending
 src/modules/optimization/domain/ats/status.ts	static	browser	src/pages/optimize/components/dashboard/overview-summary-card.tsx	isAtsFindingPending

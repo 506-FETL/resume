@@ -191,8 +191,7 @@ function ResumeCard({
     setDownloading(true)
 
     try {
-      const { downloadBackup } =
-        await import('@/composition/resume/offline/backup')
+      const { downloadBackup } = await import('@/composition/library/backup')
 
       await downloadBackup(resume.resume_id)
     } catch {

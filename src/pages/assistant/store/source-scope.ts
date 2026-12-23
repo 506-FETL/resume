@@ -1,3 +1,4 @@
+import { freezeSourceScope } from '@/modules/assistant/domain/source-scope'
 import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
 import type { AiUserReference } from '@/modules/assistant/contracts/types'
 import { readSourceCatalogPage } from '@/composition/experience/catalog'
@@ -164,41 +165,6 @@ function loadSourceCatalog(
   pending.set(key, request)
 
   return request
-}
-
-export function freezeSourceScope(
-  sources: ExperienceSourceRelation[],
-  references: AiUserReference[],
-): ExperienceSourceRelation[] {
-  const selected = references.flatMap((reference) => {
-    if (reference.type !== 'reference' || reference.kind !== 'experience')
-      return []
-
-    const source = sources.find((source) => source.sourceId === reference.id)
-
-    return [
-      {
-        sourceId: reference.id,
-        versionId: reference.versionId,
-        currentVersionId: source?.currentVersionId ?? reference.versionId,
-        name: reference.label,
-        updatedAt: source?.updatedAt ?? '',
-        ...(source?.versionId === reference.versionId &&
-        source.expectedRelationVersionId !== undefined
-          ? { expectedRelationVersionId: source.expectedRelationVersionId }
-          : {}),
-      },
-    ]
-  })
-
-  return structuredClone([
-    ...new Map(
-      (selected.length ? selected : sources).map((source) => [
-        source.sourceId,
-        source,
-      ]),
-    ).values(),
-  ])
 }
 
 useExperienceSourcesStore.subscribe((state, previous) => {

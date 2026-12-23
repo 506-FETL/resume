@@ -3,10 +3,7 @@ import type {
   AssistantLayoutMode,
   CanvasTabKey,
 } from './preferences/preferences'
-import type {
-  ConfirmDecision,
-  ConfirmPreview,
-} from '@/modules/assistant/application/confirm-bridge'
+import type { Confirmation } from '@/modules/assistant/contracts/confirmation'
 import type { ComposerSlice } from './slices/composer-slice'
 import type {
   AiConversation,
@@ -65,14 +62,7 @@ export interface AssistantStore extends ComposerSlice, HistorySlice {
   streaming: boolean
   streamingText: string
   streamingParts: AiMessagePart[]
-  pendingConfirm: {
-    id: string
-    toolName: string
-    preview: ConfirmPreview
-    status: 'pending' | 'applying' | 'result' | 'error'
-    result?: unknown
-    resolve: (decision: ConfirmDecision) => void
-  } | null
+  pendingConfirm: Confirmation | null
   hasMoreMessages: boolean
   loadingOlder: boolean
   oldestMessageCursor: MessageCursor | null

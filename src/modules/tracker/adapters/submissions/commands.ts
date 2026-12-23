@@ -5,17 +5,29 @@ import type {
 } from '../../contracts/submissions'
 import type { TrackerRequestGuard } from '../../contracts/account'
 import { SubmissionSaveError } from '../../contracts/errors'
+import type { SubmissionCleanupOutcome } from '../../application/workflow/ports'
 import { invokeSubmission } from './invoke'
 
 export async function cleanupDeletedSubmissionFiles(
   ownerId: string,
   assertUser: TrackerRequestGuard,
-) {
-  await invokeSubmission(
+): Promise<SubmissionCleanupOutcome> {
+  const result: unknown = await invokeSubmission(
     { action: 'cleanup-deleted-files', ownerId },
     undefined,
     assertUser,
   )
+
+  if (
+    !result ||
+    typeof result !== 'object' ||
+    !('pending' in result) ||
+    typeof result.pending !== 'boolean'
+  )
+    return 'unknown'
+
+  // Edge 只确认当前可清理的路径。仍有引用的对象由服务端继续保护。
+  return result.pending ? 'pending' : 'cleared'
 }
 
 export async function recordJobSubmission(

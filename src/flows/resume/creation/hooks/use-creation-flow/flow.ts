@@ -126,8 +126,7 @@ export function useCreationFlow({
 
     try {
       if (file?.name.toLowerCase().endsWith('.json')) {
-        const { restoreBackup } =
-          await import('@/composition/resume/offline/backup')
+        const { restoreBackup } = await import('@/composition/library/backup')
 
         if (!isCurrent()) return
 

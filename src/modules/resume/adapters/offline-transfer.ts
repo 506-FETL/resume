@@ -1,3 +1,4 @@
+import type { ReadOfflineResume } from './indexeddb/queries'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
 import {
   migrateOfflineResumesToCloud,
@@ -6,6 +7,7 @@ import {
 import { uploadOfflineResumeToCloud } from './supabase/form'
 
 export async function syncOfflineResumesToCloud(
+  read: ReadOfflineResume,
   prepareTarget: PrepareTarget,
   selectedIds?: string[],
 ) {
@@ -16,6 +18,7 @@ export async function syncOfflineResumesToCloud(
   }
 
   return migrateOfflineResumesToCloud(
+    read,
     async (resume, targetId, ownerId) => {
       const onlineResume = await uploadOfflineResumeToCloud(
         resume.data,

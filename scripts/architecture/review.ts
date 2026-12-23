@@ -1,4 +1,5 @@
 import { log, table } from 'node:console'
+import { relative } from 'node:path'
 import { readFileSync, readdirSync } from 'node:fs'
 import { accessKey, compareAccess, controlled } from './public-access.ts'
 import { describeBoundaries, describeHosts } from './cohesion.ts'
@@ -68,8 +69,67 @@ function reportChanges() {
   }
 }
 
-if (process.argv.includes('--changes')) reportChanges()
+const impact = process.argv.indexOf('--impact')
+
+if (impact >= 0) reportImpact(process.argv[impact + 1])
+else if (process.argv.includes('--changes')) reportChanges()
 else reportOverview()
+
+// 从规则或写入点往回找第一个宿主。避免沿着路由和总入口列出整个应用。
+function reportImpact(input?: string) {
+  const target = input && relative(process.cwd(), input).replaceAll('\\', '/')
+
+  if (!target || !files.has(target))
+    throw new Error(
+      '请在 --impact 后指定源码文件，例如 src/modules/resume/domain/field-merge.ts',
+    )
+
+  const imports = new Map<string, typeof access>()
+
+  for (const item of access) {
+    const incoming = imports.get(item.to) ?? []
+
+    incoming.push(item)
+    imports.set(item.to, incoming)
+  }
+
+  const paths = new Map<string, string[]>([[target, []]])
+  const hosts = new Map<string, string[]>()
+  const types = new Set<string>()
+
+  for (const [file, path] of paths) {
+    for (const { from, kind, symbols, line } of imports.get(file) ?? []) {
+      const at = from + ':' + line
+
+      if (
+        kind === 'type' ||
+        symbols.every((s) => /^(?:export )?type /.test(s))
+      ) {
+        if (file === target) types.add(at)
+
+        continue
+      }
+      if (paths.has(from) || hosts.has(from)) continue
+
+      const step = at + (kind === 'dynamic' ? ' (按需)' : '')
+      const next = [step, ...path]
+
+      if (/^src\/(?:modules|composition)\//.test(from)) paths.set(from, next)
+      else hosts.set(from, next)
+    }
+  }
+
+  log('审查目标', target)
+
+  for (const path of hosts.values()) log([...path, target].join(' → '))
+
+  if (!hosts.size) log('未找到静态可追踪的运行入口。')
+  if (types.size) log('直接类型引用', [...types].join('、'))
+
+  log(
+    '每个宿主只列一条最短引用链。请另查实际写入、间接调用、数据库触发器和失败恢复。',
+  )
+}
 
 function reportOverview() {
   const entries = describeBoundaries(files, access, (file) =>

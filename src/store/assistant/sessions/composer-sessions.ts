@@ -355,7 +355,9 @@ export function installComposerSessions(
 
     const current = store.getState()
 
-    current.pendingConfirm?.resolve({ kind: 'reject' })
+    if (current.pendingConfirm?.status === 'pending')
+      current.pendingConfirm.resolve({ kind: 'reject' })
+
     current.abortController?.abort()
 
     store.setState({

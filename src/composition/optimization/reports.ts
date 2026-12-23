@@ -5,7 +5,6 @@ export {
   createAtsConfig,
   getAtsFromUserId,
   getAtsReport,
-  applyAtsSuggestions,
   setChecklistProgress,
 } from '@/modules/optimization/adapters/ats'
 

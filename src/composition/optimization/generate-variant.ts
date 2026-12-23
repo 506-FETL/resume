@@ -1,3 +1,4 @@
+import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
 import { generateVariant } from '@/modules/optimization/application/variant/generate'
 import type { DraftPort } from '@/modules/optimization/application/variant/ports'
 import type { createStructuredRequests } from '@/modules/optimization/application/structured'
@@ -38,7 +39,7 @@ const draftStore: DraftPort = {
   },
   async readParent(id) {
     if (isOfflineResumeId(id)) {
-      const record = await getOfflineResumeById(id)
+      const record = await getOfflineResumeById(resolveTemplateBinding, id)
 
       if (!record) return
 
@@ -49,7 +50,7 @@ const draftStore: DraftPort = {
       }
     }
 
-    const source = await readCloudVariantParent(id)
+    const source = await readCloudVariantParent(resolveTemplateBinding, id)
 
     if (source) return { mode: 'cloud', ...source }
   },

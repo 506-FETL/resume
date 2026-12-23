@@ -1,3 +1,5 @@
+import { getOfflineResumeById } from '@/composition/library/local-documents'
+import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
 import type { StoreApi } from 'zustand'
 import type { ResumeItem } from '../items/item'
 import type { ResumeListState } from '../types'
@@ -45,6 +47,7 @@ export function createResumeSyncSlice(
         if (generation !== get().libraryGeneration) return
 
         const result = await syncOfflineResumesToCloud(
+          getOfflineResumeById,
           prepareTransferTarget,
           selectedIds,
         )
@@ -85,7 +88,9 @@ export function createResumeSyncSlice(
             const { getAllResumesFromUser } =
               await import('@/composition/resume/catalog/sync')
 
-            const onlineResumes = await getAllResumesFromUser()
+            const onlineResumes = await getAllResumesFromUser(
+              resolveTemplateBinding,
+            )
 
             if (generation !== get().libraryGeneration) return
 
@@ -216,7 +221,9 @@ export function createResumeSyncSlice(
               const { getAllResumesFromUser } =
                 await import('@/composition/resume/catalog/sync')
 
-              const onlineResumes = await getAllResumesFromUser()
+              const onlineResumes = await getAllResumesFromUser(
+                resolveTemplateBinding,
+              )
 
               if (cancelled || generation !== get().libraryGeneration) return
 

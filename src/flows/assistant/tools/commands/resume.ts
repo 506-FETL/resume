@@ -15,7 +15,7 @@ import {
 import { normalizeResumeSection } from '@/modules/resume/contracts/schema/normalize'
 import { resumeSchema } from '@/modules/resume/contracts/schema/form'
 import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
-import { requestConfirm } from '@/modules/assistant/application/confirm-bridge'
+import { requestConfirm } from '@/flows/assistant/confirmation'
 import { registerTool } from '@/modules/assistant/application/agent/tool-registry'
 
 registerTool({

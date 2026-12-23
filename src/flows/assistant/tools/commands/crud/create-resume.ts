@@ -1,7 +1,8 @@
+import { loadTemplateDefaults } from '@/composition/template/lazy-defaults'
 import { createNewResume } from '@/composition/resume/content/create'
 import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
 import { captureResumeAccount, openDocument } from '../../document-actions'
-import { requestConfirm } from '@/modules/assistant/application/confirm-bridge'
+import { requestConfirm } from '@/flows/assistant/confirmation'
 import { registerTool } from '@/modules/assistant/application/agent/tool-registry'
 import {
   RESUME_TYPES,
@@ -64,6 +65,7 @@ registerTool({
             throw new Error('登录账号已改变，请重新确认创建简历')
 
           const { resume_id: resumeId } = await createNewResume(
+            loadTemplateDefaults,
             {
               display_name: displayName,
               description: args.description

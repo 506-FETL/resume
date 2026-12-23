@@ -7,6 +7,7 @@ src/modules/identity/application/auth/redirect.ts	static	browser	src/pages/reset
 src/modules/identity/application/auth/redirect.ts	static	browser	src/pages/reset-password/hooks/use-recovery-navigation.ts	sanitizeAppRedirect
 src/modules/identity/application/auth/redirect.ts	static	browser	src/pages/resume/editor/hooks/document/use-resume-loader/loader.ts	sanitizeAppRedirect
 src/modules/identity/application/auth/redirect.ts	static	browser	src/pages/sign-up/index.tsx	sanitizeAppRedirect
+src/modules/identity/application/profile.ts	static	browser	src/composition/identity/profile.ts	createProfileEditor
 src/modules/identity/ui/profile/preferences-card/index.tsx	static	browser	src/app/page-skeletons/profile.tsx	PreferencesCard
 src/modules/identity/ui/profile/preferences-card/index.tsx	static	browser	src/pages/profile/index.tsx	PreferencesCard
 src/modules/identity/ui/profile/profile-layout/index.tsx	static	browser	src/app/page-skeletons/profile.tsx	LoginRow,LoginSection,ProfileFolder,ProfileLayout

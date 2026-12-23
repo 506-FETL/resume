@@ -4,10 +4,13 @@ import type { DocumentManager } from '@/modules/resume/adapters/automerge/docume
 import { loadDocumentManager } from '@/modules/resume/adapters/automerge/document/load-manager'
 import { readAutomergeSnapshot } from '@/modules/resume/adapters/automerge/document/read-snapshot'
 import { CollaborationDocumentLoadError } from '@/modules/resume/adapters/automerge/shared/types'
-import { getOfflineResumeById } from '@/modules/resume/adapters/indexeddb/queries'
+import { getOfflineResumeById } from '../offline/local-documents'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { applyResumeEntryIdPatches } from '@/modules/resume/contracts/schema/entry-id'
-import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
+import type {
+  ResumeTemplateBinding,
+  ResolveTemplateBinding,
+} from '@/modules/resume/contracts/schema/template-binding'
 import { takeCreatedResumeInitialization } from './initialization'
 import { getCurrentUser } from '@/composition/identity/session'
 import { accountIdentity } from '@/composition/identity/account'
@@ -30,8 +33,11 @@ export function assertDocumentSource(id: string, source: DocumentSource) {
     throw new CollaborationDocumentLoadError('离线简历不支持实时协作')
 }
 
-export async function readOfflineDocument(id: string) {
-  const record = await getOfflineResumeById(id)
+export async function readOfflineDocument(
+  resolveBinding: ResolveTemplateBinding,
+  id: string,
+) {
+  const record = await getOfflineResumeById(resolveBinding, id)
 
   if (!record) return
 
@@ -75,6 +81,7 @@ export async function openCloudDocument({
   id,
   owner,
   source,
+  resolveBinding,
   readAppearance,
   assertCurrent,
   preloadTemplate,
@@ -84,6 +91,7 @@ export async function openCloudDocument({
   id: string
   owner: string
   source: DocumentSource
+  resolveBinding: ResolveTemplateBinding
   readAppearance: (resumeId: string) => Promise<CloudAppearance>
   assertCurrent: () => void
   preloadTemplate: (binding: ResumeTemplateBinding) => void
@@ -106,7 +114,10 @@ export async function openCloudDocument({
 
   assertCurrent()
 
-  const manager = new prepared.editor.DocumentManager(id, owner, { source })
+  const manager = new prepared.editor.DocumentManager(id, owner, {
+    source,
+    resolveBinding,
+  })
 
   try {
     const start = performance.now()

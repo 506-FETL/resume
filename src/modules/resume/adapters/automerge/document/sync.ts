@@ -1,13 +1,11 @@
 import type { AutomergeResumeDocument } from './schema'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
-import get from 'lodash/get'
-import toPath from 'lodash/toPath'
-import isEqual from 'lodash/isEqual'
+import type { FieldEditPlan } from '../../../domain/field-edits'
 import {
+  type ResolveTemplateBinding,
   readResumeListTemplateBinding,
   resolveResumeTemplateBinding,
 } from '@/modules/resume/contracts/schema/template-binding'
-import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
 import { readOwnedResumeRow } from '@/modules/resume/adapters/supabase/read-owned-row'
 import {
   normalizeResumeFormData,
@@ -27,37 +25,16 @@ import { decodeDocumentData, encodeBytesToBase64 } from '../shared/utils'
 
 export type ResumeDocumentSnapshot = PersistedResumeSnapshot
 
-interface FieldChange {
-  locate: { path: string }
-  before: unknown
-  after: unknown
-  fixed: boolean
-  expectedEntryId?: string
-}
-
 export async function syncAutomergeDocument(
+  resolveBinding: ResolveTemplateBinding,
   resumeId: string,
-  updates: FieldChange[],
+  { keys, pending }: FieldEditPlan,
 ) {
-  const suggestions = updates.filter(
-    (suggestion) => suggestion.locate.path && !suggestion.fixed,
-  )
-
-  if (!suggestions.length) throw new Error('没有可应用的修复建议')
-
-  const sections = [
-    ...new Set(suggestions.map((item) => toPath(item.locate.path)[0])),
-  ]
-
-  const keys = FORM_DATA_KEYS.filter((key) => sections.includes(key))
-
-  if (keys.length !== sections.length) throw new Error('建议指向的简历栏目无效')
-
   const user = await readSessionOwner()
 
   if (!user) throw new Error('用户未登录')
 
-  const manager = new DocumentManager(resumeId, user.id)
+  const manager = new DocumentManager(resumeId, user.id, { resolveBinding })
 
   try {
     const readSections = () =>
@@ -88,16 +65,13 @@ export async function syncAutomergeDocument(
       keys.map((key) => [key, normalizeResumeSection(key, row[key])]),
     )
 
-    const configChanges = pendingSuggestionChanges(patch, suggestions)
+    const configChanges = pending(patch)
 
     const documentSections = Object.fromEntries(
       keys.map((key) => [key, normalizeResumeSection(key, doc[key])]),
     )
 
-    const documentChanges = pendingSuggestionChanges(
-      documentSections,
-      suggestions,
-    )
+    const documentChanges = pending(documentSections)
 
     if (documentChanges.length) {
       // 旧条目的身份取决于原文，字段修改前先固定，新增条目再按新内容补齐。
@@ -109,8 +83,8 @@ export async function syncAutomergeDocument(
       manager.change((next) => {
         applyResumeEntryIdPatches(next, originalIds)
 
-        for (const suggestion of documentChanges)
-          setLeaf(next, toPath(suggestion.locate.path), suggestion.after)
+        for (const { path, after } of documentChanges)
+          setLeaf(next, path, after)
 
         const normalized = normalizeResumeFormData(next)
 
@@ -122,8 +96,7 @@ export async function syncAutomergeDocument(
     }
 
     if (documentChanges.length || configChanges.length) {
-      for (const suggestion of configChanges)
-        setLeaf(patch, toPath(suggestion.locate.path), suggestion.after)
+      for (const { path, after } of configChanges) setLeaf(patch, path, after)
 
       for (const key of keys)
         patch[key] = normalizeResumeSection(key, patch[key])
@@ -138,27 +111,6 @@ export async function syncAutomergeDocument(
   } finally {
     manager.destroy()
   }
-}
-
-function pendingSuggestionChanges(source: object, suggestions: FieldChange[]) {
-  return suggestions.filter(({ locate, before, after, expectedEntryId }) => {
-    const path = toPath(locate.path)
-
-    if (expectedEntryId) {
-      const entry = get(source, path.slice(0, -1))
-
-      if (entry?.entryId !== expectedEntryId || entry.hidden)
-        throw new Error('经历已变化，请刷新简历后再试')
-    }
-
-    const current = get(source, path) ?? null
-
-    if (isEqual(current, after)) return false
-    if (!isEqual(current, before))
-      throw new Error('要修改的字段已发生变化，请重新检测后再应用')
-
-    return true
-  })
 }
 
 // 在独立内存中生成候选文档，避免恢复事务失败之前就写入首次文档或传播协作修改。

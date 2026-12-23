@@ -7,15 +7,15 @@ import {
   acknowledgeResumeRestores,
   deleteResumeHistoryVersion,
   prepareHistoryVersionDeletion,
-  restoreResumeHistoryVersion,
 } from '@/composition/resume/history/commands'
+import { getFrozenVersionForRestore } from '@/composition/resume/history/versions'
 import {
   getResumeHistoryResume,
-  getFrozenVersionForRestore,
-} from '@/composition/resume/history/versions'
+  restoreResumeHistoryVersion,
+} from '@/composition/template/resume-history'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 import { captureResumeAccount } from '../../document-actions'
-import { requestConfirm } from '@/modules/assistant/application/confirm-bridge'
+import { requestConfirm } from '@/flows/assistant/confirmation'
 import { registerTool } from '@/modules/assistant/application/agent/tool-registry'
 
 registerTool({
@@ -151,7 +151,7 @@ registerTool({
         apply: async () => {
           assertCurrent()
 
-          await restoreResumeHistoryVersion(
+          const receipt = await restoreResumeHistoryVersion(
             {
               ownerId,
               operationId,
@@ -161,6 +161,9 @@ registerTool({
             },
             assertCurrent,
           )
+
+          if (receipt.status === 'rejected') throw new Error(receipt.message)
+          if (receipt.status === 'unconfirmed') throw receipt.error
 
           acknowledgeResumeRestores(ownerId, resumeId, [operationId]).catch(
             () => undefined,

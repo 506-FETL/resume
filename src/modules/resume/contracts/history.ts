@@ -202,8 +202,15 @@ export type RestoreResumeHistoryVersionInput = {
     'id' | 'version_no' | 'updated_at'
   >
   currentUpdatedAt: string | null
-  currentContentHash?: string
 } & (
-  | { strategy: 'with_backup'; currentSnapshot: ResumeSnapshot }
-  | { strategy: 'without_backup'; currentSnapshot?: ResumeSnapshot }
+  | {
+      strategy: 'with_backup'
+      currentSnapshot: ResumeSnapshot
+      currentContentHash?: string
+    }
+  | {
+      strategy: 'without_backup'
+      currentSnapshot?: never
+      currentContentHash?: never
+    }
 )

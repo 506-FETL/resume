@@ -15,7 +15,10 @@ export function saveTemplateResume(
   const { draft, setOperation, discard } =
     useTemplateCreationDraftStore.getState()
 
-  const submission = templateOperation(draft, selection)
+  const submission = templateOperation(draft, selection, () =>
+    crypto.randomUUID(),
+  )
+
   const { operation } = submission
   const resources = useResumeTemplateStore.getState()
   const definition = resources.definitions[templateKey(operation.template)]

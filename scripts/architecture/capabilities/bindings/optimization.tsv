@@ -2,7 +2,8 @@ provider	loading	runtime	consumer	symbols
 src/modules/optimization/adapters/ats-payload.ts	static	browser	src/composition/optimization/reports.ts	export buildAtsCreatePayload
 src/modules/optimization/adapters/ats-picker.ts	static	browser	src/composition/optimization/report-options.ts	export readMissingOptionScores
 src/modules/optimization/adapters/ats.ts	static	browser	src/composition/optimization/reports.ts	bindLatestAtsSelection
-src/modules/optimization/adapters/ats.ts	static	browser	src/composition/optimization/reports.ts	export applyAtsSuggestions,export createAtsConfig,export getAtsFromUserId,export getAtsReport,export setChecklistProgress
+src/modules/optimization/adapters/ats.ts	static	browser	src/composition/optimization/reports.ts	export createAtsConfig,export getAtsFromUserId,export getAtsReport,export setChecklistProgress
+src/modules/optimization/adapters/ats.ts	static	browser	src/composition/optimization/suggestions.ts	applyAtsSuggestions
 src/modules/optimization/adapters/checks/layout.ts	static	browser	src/composition/optimization/layout-check.ts	export checkResumeLayout
 src/modules/optimization/adapters/checks/targets.ts	static	browser	src/composition/optimization/content-check.ts	export checkIssueSignature,export collectCheckFields,export createCheckPatch
 src/modules/optimization/adapters/preparation/storage.ts	static	browser	src/composition/optimization/evidence.ts	updatePreparation

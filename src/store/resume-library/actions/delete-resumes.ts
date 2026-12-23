@@ -33,11 +33,11 @@ export async function deleteResumes(
 
       return deleteOwnedResumes(owner, items, active)
     },
-    removeLocal: async (target, active) => {
-      const { deleteOfflineResume } =
+    removeLocal: async (targets, available) => {
+      const { deleteOfflineResumes } =
         await import('@/composition/resume/offline/local-changes')
 
-      return deleteOfflineResume(target, active)
+      return deleteOfflineResumes({ source: 'library', targets, available })
     },
   })
 

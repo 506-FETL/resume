@@ -1,6 +1,6 @@
 export {
   createOfflineResumeFromSnapshot,
-  deleteOfflineResume,
+  deleteOfflineResumes,
   undoOfflineDeletion,
   updateOfflineResume,
   updateOfflineResumeMeta,

@@ -1,16 +1,19 @@
-import { accountIdentity } from '../account'
 import supabase from '@/lib/transport/supabase/client'
 import { isolatedAuth } from './isolated-auth'
 
-type PasswordOwner = ReturnType<typeof accountIdentity.getState>
+interface PasswordOwner {
+  userId: string | null
+  accountRevision: number
+}
 
 export async function changePassword(
+  readOwner: () => PasswordOwner,
   owner: PasswordOwner,
   previous: string,
   next: string,
 ) {
   const current = () => {
-    const latest = accountIdentity.getState()
+    const latest = readOwner()
 
     return (
       owner.userId === latest.userId &&

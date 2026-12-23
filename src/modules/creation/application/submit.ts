@@ -27,6 +27,7 @@ export type CreationOutcome =
 export function templateOperation(
   draft: TemplateCreationDraft,
   selection: Pick<CreateTemplateResumeInput, 'template' | 'example' | 'mode'>,
+  createId: () => string,
 ) {
   const saved = draft.operation
 
@@ -43,7 +44,7 @@ export function templateOperation(
       ...selection,
       displayName: draft.displayName.trim() || '示例简历',
       description: draft.description.trim(),
-      operationId: crypto.randomUUID(),
+      operationId: createId(),
     },
     progress: saved
       ? (draft.progress ?? { phase: 'submitted' as const })

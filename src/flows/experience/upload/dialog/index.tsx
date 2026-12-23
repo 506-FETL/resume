@@ -74,20 +74,7 @@ function UploadDialogContent({
     (job) => job.tab === 'paste' && job.status === 'unknown',
   )
 
-  const confirmNew = jobs.some(
-    (job) => job.tab === tab && job.attempt === 'new-required',
-  )
-
-  const changed = jobs.filter(
-    (job) => job.tab === tab && job.attempt === 'revision-changed',
-  )
-
-  const confirmedRevision =
-    changed.length &&
-    sourceRevision &&
-    changed.every((job) => job.expectedRevision !== sourceRevision)
-      ? sourceRevision
-      : undefined
+  const confirmation = queue.confirmation(tab, sourceRevision)
 
   const canSave =
     tab === 'paste'
@@ -119,7 +106,7 @@ function UploadDialogContent({
   }, [open, initialTab, queue])
 
   async function save() {
-    const result = await queue.save(tab, confirmNew, confirmedRevision)
+    const result = await queue.save(tab, confirmation)
 
     if (!result) return
     if (result.references.length) onCompleteRef.current?.(result.references)
@@ -246,16 +233,16 @@ function UploadDialogContent({
         <Button
           className='min-w-20'
           disabled={
-            saving || !canSave || (changed.length > 0 && !confirmedRevision)
+            saving || !canSave || confirmation.kind === 'wait-for-revision'
           }
           onClick={save}
         >
           {saving && <Spinner />}
           {saving
             ? '正在保存'
-            : confirmedRevision
+            : confirmation.kind === 'revision'
               ? '确认基于新版保存'
-              : confirmNew
+              : confirmation.kind === 'new'
                 ? sourceId
                   ? '确认重新上传'
                   : '确认重新新增'

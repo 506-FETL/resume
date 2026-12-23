@@ -20,7 +20,7 @@ import {
   recordAssistantRunToolResult,
 } from '@/flows/assistant/tools/assistant-run'
 import { persistAssistantMessageUpdate } from './runtime/message-persistence'
-import { freezeSourceScope } from './store/source-scope'
+import { freezeSourceScope } from '@/modules/assistant/domain/source-scope'
 
 type ToolCallPart = Extract<AiMessagePart, { type: 'tool-call' }>
 

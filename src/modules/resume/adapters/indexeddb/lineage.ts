@@ -1,4 +1,4 @@
-import { MAX_VARIANT_DEPTH } from '../../contracts/variant-draft'
+import { assertDerivationAllowed } from '../../domain/variant/draft'
 import type {
   ResumeLineageEntry,
   ReadResumeTree,
@@ -13,8 +13,10 @@ async function findRoot(id: string, read: ReadRecord, deriving = false) {
   let current = await read(id)
 
   if (!current) throw new Error('源简历不存在')
-  if (deriving && current.derived_status && current.derived_status !== 'ready')
-    throw new Error('源简历尚未生成成功，请选择已完成的简历。')
+
+  const sourceStatus = current.derived_status
+
+  if (deriving) assertDerivationAllowed(sourceStatus, 0)
 
   while (current.parent_resume_id) {
     seen.add(current.resume_id)
@@ -26,8 +28,7 @@ async function findRoot(id: string, read: ReadRecord, deriving = false) {
 
     // 本地旧记录在删除父稿后可能仍有旧 ID。事务明确读到不存在时视为独立根稿。
     if (!parent) break
-    if (deriving && seen.size >= MAX_VARIANT_DEPTH)
-      throw new Error('已达到派生层级上限，请基于原始简历派生。')
+    if (deriving) assertDerivationAllowed(sourceStatus, seen.size)
 
     current = parent
   }

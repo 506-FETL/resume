@@ -1,7 +1,8 @@
+import { readCloudResume } from '@/composition/library/cloud-documents'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { getOfflineResumeSummaries } from '@/composition/resume/catalog/local-library'
+import { getOfflineResumeById } from '@/composition/library/local-documents'
 import {
-  getOfflineResumeById,
   checkOfflineResume,
   readOfflineResumeMetadata,
   readOfflineVariantMetadata,
@@ -12,7 +13,6 @@ import {
   readCloudResumeMetadata,
   readCloudVariantMetadata,
   readCloudResumeSection,
-  readCloudResume,
 } from '@/composition/resume/content/cloud-reads'
 import { getCurrentUser } from '@/composition/identity/session'
 

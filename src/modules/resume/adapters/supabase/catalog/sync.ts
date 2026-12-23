@@ -1,8 +1,11 @@
+import type { ResolveTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import supabase from '@/lib/transport/supabase/client'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
 import { ensureCloudResumeTemplateBinding } from '@/modules/resume/adapters/supabase/template-binding'
 
-export async function getAllResumesFromUser() {
+export async function getAllResumesFromUser(
+  resolveBinding: ResolveTemplateBinding,
+) {
   const user = await readSessionOwner()
 
   if (!user) throw new Error('用户未登陆')
@@ -22,6 +25,7 @@ export async function getAllResumesFromUser() {
   return Promise.all(
     data.map(async (resume) => {
       const templateBinding = await ensureCloudResumeTemplateBinding(
+        resolveBinding,
         resume.resume_id,
         user.id,
         resume.template_binding,

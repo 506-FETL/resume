@@ -1,3 +1,4 @@
+import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
 import { readOfflineDocument } from '@/composition/resume/document/open'
 import { updateOfflineResume } from '@/composition/resume/offline/local-changes'
 import dayjs from 'dayjs'
@@ -70,7 +71,10 @@ export async function loadOfflineDocument(
   preloadTemplate?: ResumeLoadOptions['preloadTemplate'],
   conflict?: OfflineDocumentConflict,
 ): Promise<ResumeLoadResult> {
-  const offlineResume = await readOfflineDocument(resumeId)
+  const offlineResume = await readOfflineDocument(
+    resolveTemplateBinding,
+    resumeId,
+  )
 
   assertCurrentRequest()
 

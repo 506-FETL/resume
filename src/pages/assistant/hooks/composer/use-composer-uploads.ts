@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { uniqueReferences } from '@/modules/assistant/application/references'
 import { persistExperienceUpload } from '@/flows/experience/upload/persist'
 import {
+  planUpload,
   type UploadAttempt,
   uploadFailure,
 } from '@/modules/experience/domain/upload-attempt'
@@ -30,7 +31,7 @@ type UploadConversation = {
 }
 
 type UploadTask = {
-  attempt?: UploadAttempt
+  attempt: UploadAttempt
   operationId: string
   file: File
   extracted?: ExtractedExperienceFile
@@ -159,7 +160,17 @@ export function useComposerUploads() {
     return request
   }
 
-  async function run(task: UploadTask) {
+  async function run(task: UploadTask, confirmedId?: string) {
+    const plan = planUpload(task, confirmedId)
+
+    if (!plan) return
+    if (plan.restart) {
+      jobsRef.current.delete(task.operationId)
+      task.operationId = crypto.randomUUID()
+      task.attempt = 'initial'
+      jobsRef.current.set(task.operationId, task)
+    }
+
     task.status = task.target.persisted ? 'reading' : 'preparing'
     task.error = undefined
     task.controller = new AbortController()
@@ -187,7 +198,8 @@ export function useComposerUploads() {
 
       const result = await persistExperienceUpload({
         operationId: task.operationId,
-        firstAttempt: !task.attempt,
+        target: 'create',
+        mode: plan.mode,
         conversationId: target.conversationId,
         name: task.file.name.slice(0, 160),
         file: task.file,
@@ -293,6 +305,7 @@ export function useComposerUploads() {
       for (const file of files) {
         const task: UploadTask = {
           operationId: crypto.randomUUID(),
+          attempt: 'initial',
           file,
           target,
           status: target.persisted ? 'reading' : 'preparing',
@@ -310,16 +323,8 @@ export function useComposerUploads() {
       )
         return
       if (task.status !== 'failed' && task.status !== 'unknown') return
-      if (task.attempt === 'new-required') {
-        if (confirmedId !== task.operationId) return
 
-        jobsRef.current.delete(task.operationId)
-        task.operationId = crypto.randomUUID()
-        task.attempt = undefined
-        jobsRef.current.set(task.operationId, task)
-      }
-
-      run(task)
+      run(task, confirmedId)
     },
     remove: (task: UploadTask) => {
       task.controller.abort()

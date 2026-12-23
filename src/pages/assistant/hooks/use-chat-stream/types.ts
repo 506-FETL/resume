@@ -1,23 +1,7 @@
-import type {
-  AiMessage,
-  AiMessagePart,
-  AiUserReference,
-} from '@/modules/assistant/contracts/types'
-import type { MessageBranch } from '@/modules/assistant/contracts/history'
-import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
+import type { AssistantSendTurn } from '@/modules/assistant/application/run/question'
+import type { HistoryRewrite } from '@/modules/assistant/application/run/rewrite'
 
-export interface HistoryRewrite {
-  boundary: AiMessage
-  expected: MessageBranch
-}
-
-export interface AssistantSendTurn {
-  trimmed: string
-  references: AiUserReference[]
-  frozenSources: ExperienceSourceRelation[]
-  userParts: AiMessagePart[]
-  localUser: AiMessage
-}
+export type { AssistantSendTurn, HistoryRewrite }
 
 export interface SendLifecycle {
   ownsView: () => boolean

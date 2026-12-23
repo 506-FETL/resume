@@ -1,7 +1,4 @@
-import { installTemplateDefaults } from '@/flows/resume/template-defaults'
 import { afterEach } from 'vitest'
-
-installTemplateDefaults()
 
 if (typeof window !== 'undefined') {
   await import('@testing-library/jest-dom/vitest')

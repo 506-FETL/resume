@@ -1,14 +1,11 @@
-import type { CommentBootstrapResult } from '../../contracts/protocol'
+import type { CommentScopeSnapshot } from '../../contracts/protocol'
 
 export interface CommentCacheKey {
   versionId: number
   principalKey: string
 }
 
-export type CachedCommentBootstrap = Omit<
-  CommentBootstrapResult,
-  'scopeRealtime' | 'ownerRealtime'
->
+export type CachedCommentBootstrap = CommentScopeSnapshot
 
 export interface CommentCacheEntry {
   protocolVersion: 1
