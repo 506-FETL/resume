@@ -1,7 +1,8 @@
 import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
-import { updateConversationResumeBinding } from '@/composition/assistant/conversations'
+import type { AgentToolContext } from '@/modules/assistant/application/agent/tool-registry'
 import {
   activeConversationId,
+  resolveActiveResumeId,
   setConversationResume,
 } from '@/flows/assistant/active-resume'
 import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
@@ -10,24 +11,28 @@ import { captureResumeAccount } from '../../document-actions'
 // 兼容历史 AI 调用的类型值；正式模板入口当前统一使用默认模板。
 export const RESUME_TYPES: ResumeType[] = ['default', 'modern', 'simple']
 
-// 把简历绑定到当前会话：更新内存态（画布预览即时切换）并持久化，
-// 使助手画布预览跟随每个会话正在查看/修改的简历，而非全局当前简历。
-export function bindResumeToActiveConversation(
-  resumeId: string,
-  target?: import('@/modules/assistant/application/agent/tool-registry').AgentToolContext['target'],
-): void {
+// 在加载简历或等待用户确认前，固定这次切换的账户、会话和原绑定。
+export function captureResumeBinding(target?: AgentToolContext['target']) {
   const conversationId = target?.conversationId ?? activeConversationId()
+  const expected = target ? target.resumeId : resolveActiveResumeId()
+  const account = captureResumeAccount()
 
-  if (target) target.resumeId = resumeId
-  if (target && captureResumeAccount().ownerId !== target.ownerId) return
+  const isCurrent = () =>
+    account.current() &&
+    (target
+      ? target.ownerId === account.ownerId && target.resumeId === expected
+      : activeConversationId() === conversationId)
 
-  if (!conversationId) return
+  return async (resumeId: string) => {
+    if (!isCurrent()) throw new Error('会话已切换，请重新选择简历。')
 
-  setConversationResume(conversationId, resumeId)
+    if (conversationId)
+      await setConversationResume(conversationId, resumeId, expected, isCurrent)
 
-  updateConversationResumeBinding(conversationId, resumeId).catch(() => {
-    // 持久化失败静默：内存态已更新，切设备时回退到全局当前简历
-  })
+    if (target) target.resumeId = resumeId
+
+    return activeConversationId() === conversationId && account.current()
+  }
 }
 
 export function normalizeResumeType(value: unknown): ResumeType {

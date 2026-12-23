@@ -50,10 +50,17 @@ export async function deleteSource(
   admin: SupabaseClient,
   owner: string,
   sourceId: string,
+  revision?: string,
 ) {
   const { data: paths, error } = await admin.rpc(
-    'begin_delete_experience_source',
-    { p_owner: owner, p_source: sourceId },
+    revision
+      ? 'begin_delete_archived_source'
+      : 'begin_delete_experience_source',
+    {
+      p_owner: owner,
+      p_source: sourceId,
+      ...(revision ? { p_revision: revision } : {}),
+    },
   )
 
   if (error) throw error
@@ -77,12 +84,25 @@ export async function deleteSource(
     }
   }
 
-  const { error: deleteError } = await admin
+  const { data: deleted, error: deleteError } = await admin
     .from('experience_sources')
     .delete()
     .eq('owner_id', owner)
     .eq('id', sourceId)
     .in('status', ['deleting', 'delete-failed'])
+    .select('id')
+    .maybeSingle()
 
   if (deleteError) throw deleteError
+  if (!deleted) {
+    const { data: remaining, error: readError } = await admin
+      .from('experience_sources')
+      .select('id')
+      .eq('owner_id', owner)
+      .eq('id', sourceId)
+      .maybeSingle()
+
+    if (readError) throw readError
+    if (remaining) fail('delete_failed', '删除未完成，请核对资料后重试。', 409)
+  }
 }

@@ -1,3 +1,4 @@
+import type { ResumeDeletionTarget } from '@/modules/resume/contracts/deletion'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import type { StoreApi } from 'zustand'
 import type { ResumeItem } from '../items/item'
@@ -17,8 +18,8 @@ export interface ResumeListSlice {
   _localDeletingIds: Set<string>
   loadResumes: () => Promise<void>
   deleteResumes: (
-    ids: string[],
-  ) => Promise<{ removed: string[]; failed: string[] }>
+    targets: ResumeDeletionTarget[],
+  ) => ReturnType<typeof deleteResumes>
   updateResume: (
     resumeId: string,
     updates: { display_name: string; description: string; updated_at?: string },
@@ -121,7 +122,7 @@ export function createResumeListSlice(
       }
     },
 
-    deleteResumes: (ids) => deleteResumes(set, get, ids),
+    deleteResumes: (targets) => deleteResumes(set, get, targets),
 
     updateResume: (resumeId, updates) => {
       set((state) => ({

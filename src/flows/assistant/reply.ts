@@ -5,6 +5,7 @@ import type {
 } from '@/modules/assistant/contracts/types'
 import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
 import type { AgentRunOptions } from '@/modules/assistant/application/agent/agent-loop/types'
+import { MessageBranchConflict } from '@/modules/assistant/contracts/history'
 import { createCitationEvidenceRetainer } from '@/modules/assistant/application/agent/evidence/retain-citation-evidence'
 import {
   completeAssistantReply,
@@ -12,7 +13,6 @@ import {
 } from '@/modules/assistant/application/run/reply'
 import {
   insertMessage,
-  touchConversation,
   updateConversation,
 } from '@/composition/assistant/conversations'
 import { assistantCitations } from './citations'
@@ -26,6 +26,7 @@ function writeReply(message: AiMessage, currentOwner: () => boolean) {
     {
       id: message.id,
       role: 'assistant',
+      replyTo: message.replyTo,
       parts: message.parts,
     },
     (owner) => owner === message.userId && currentOwner(),
@@ -41,16 +42,19 @@ export function recoverAssistantReply(
   )
 }
 
-export function refreshConversation(id: string, title?: string) {
-  return title === undefined
-    ? touchConversation(id)
-    : updateConversation(id, { title })
+export function refreshConversation(
+  id: string,
+  replyId: string,
+  title?: string,
+) {
+  return updateConversation(id, { kind: 'finish', replyId, title })
 }
 
 interface ReplyRequest {
   ownerId: string
   conversationId: string
   messageId: string
+  replyTo: string
   targetResumeId: string | null
   thinking: boolean
   signal: AbortSignal
@@ -104,6 +108,12 @@ export function runAssistantReply(request: ReplyRequest, events: ReplyEvents) {
       ])
 
       signal.throwIfAborted()
+
+      const last = prepared.messages.at(-1)
+
+      if (last?.id !== request.replyTo || last.role !== 'user')
+        throw new MessageBranchConflict()
+
       events.onGenerating()
 
       const retain = createCitationEvidenceRetainer(

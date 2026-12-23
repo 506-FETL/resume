@@ -119,6 +119,8 @@ export type AiMessagePart =
 
 export interface AiConversation {
   id: string
+  metadataRevision: number
+  cloudResumeId: string | null
   userId: string
   title: string
   resumeId: string | null
@@ -143,6 +145,9 @@ export interface AiMessage {
   conversationId: string
   userId: string
   role: AiMessageRole
+  // 未落库的临时消息没有修订，也不能作为替换分支的依据。
+  revision?: number
+  replyTo?: string
   parts: AiMessagePart[]
   createdAt: string
 }

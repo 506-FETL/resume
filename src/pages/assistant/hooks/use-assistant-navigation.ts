@@ -7,6 +7,7 @@ import {
   forgetAssistantReturnPath,
   resolveAssistantReturnPath,
 } from '@/routes/assistant/navigation'
+import type { ConversationRemovalIntent } from '@/modules/assistant/contracts/history'
 import { deleteConversation } from '@/composition/assistant/delete-conversation'
 import {
   getHistoricalMessage,
@@ -221,7 +222,8 @@ export function useAssistantNavigation(bindShortcuts = false) {
   }, [closeOverlays])
 
   const deleteAndSelectConversation = useCallback(
-    async (id: string) => {
+    async (intent: ConversationRemovalIntent) => {
+      const { id } = intent
       const scope = useConversationReadScope.getState()
 
       const { conversations, activeConversationId } =
@@ -239,7 +241,7 @@ export function useAssistantNavigation(bindShortcuts = false) {
       try {
         if (activeConversationId === id) cancelActiveAssistantRun()
 
-        await deleteConversation(id)
+        await deleteConversation(intent)
 
         if (scope !== useConversationReadScope.getState()) return
 
@@ -259,7 +261,7 @@ export function useAssistantNavigation(bindShortcuts = false) {
       } catch (error) {
         if (scope !== useConversationReadScope.getState()) return
 
-        toast.error('删除失败', { description: getErrorMessage(error) })
+        toast.error('删除尚未完成', { description: getErrorMessage(error) })
       }
     },
     [openConversation],

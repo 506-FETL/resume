@@ -247,7 +247,17 @@ const useAssistantStore = create<AssistantStore>()((set, get, api) => ({
     set((state) => ({ messages: [...state.messages, msg] })),
   replaceMessage: (id, msg) =>
     set((state) => ({
-      messages: state.messages.map((m) => (m.id === id ? msg : m)),
+      messages: state.messages.map((m) => {
+        if (m.id !== id) return m
+        if (
+          m.revision !== undefined &&
+          msg.revision !== undefined &&
+          m.revision > msg.revision
+        )
+          return m
+
+        return msg
+      }),
     })),
   removeMessage: (id) =>
     set((state) => ({ messages: state.messages.filter((m) => m.id !== id) })),

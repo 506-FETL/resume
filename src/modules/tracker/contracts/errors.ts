@@ -28,6 +28,19 @@ export class TrackerProcessError extends Error {
   }
 }
 
+export class JobFieldsConflict extends TrackerProcessError {
+  constructor(cause?: unknown) {
+    super(
+      '职位信息已变化，本次修改未保存。请保留输入，刷新后核对。',
+      null,
+      'unknown',
+      { cause },
+    )
+
+    this.name = 'JobFieldsConflict'
+  }
+}
+
 export class WorkflowRevisionConflict extends TrackerProcessError {
   constructor(cause?: unknown) {
     super(

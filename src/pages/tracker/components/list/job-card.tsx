@@ -33,8 +33,12 @@ import {
   APPLICATION_STATUS_CONFIG,
   APPLICATION_STATUS_ORDER,
 } from '../../const'
-import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
+import {
+  captureJobDeletion,
+  isTrackerAccountScopeError,
+} from '@/store/tracker/account-scope'
 import useTrackerStore, { getTrackerConflictAction } from '../../store'
+import type { JobDeletionTarget } from '@/modules/tracker/contracts/commands'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { CompanyLogo } from '../company-logo'
 import { StageMark } from '../stage-mark'
@@ -68,7 +72,9 @@ function JobCardComponent({ job }: JobCardProps) {
     })),
   )
 
-  const [pendingDelete, setPendingDelete] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState<JobDeletionTarget | null>(
+    null,
+  )
 
   const [pendingStatus, setPendingStatus] = useState<{
     status: JobApplication['status']
@@ -84,16 +90,19 @@ function JobCardComponent({ job }: JobCardProps) {
   }
 
   const handleDelete = async () => {
-    if (!isPresent) return
+    if (!isPresent || !pendingDelete) return
 
     try {
-      await deleteJob(job.id)
+      await deleteJob(pendingDelete)
       toast.success('已删除')
     } catch (error) {
       if (isTrackerAccountScopeError(error)) return
 
       console.error('Failed to delete job:', error)
-      toast.error('删除失败', { description: getTrackerErrorMessage(error) })
+
+      toast.error(
+        getTrackerErrorMessage(error, '无法确认删除结果，请刷新后核对。'),
+      )
     }
   }
 
@@ -101,9 +110,7 @@ function JobCardComponent({ job }: JobCardProps) {
     if (!isPresent) return
 
     try {
-      await saveJobFields(job.id, (current) => ({
-        archived: !current.archived,
-      }))
+      await saveJobFields(job.id, { archived: !job.archived }, job)
     } catch (error) {
       if (isTrackerAccountScopeError(error)) return
 
@@ -263,7 +270,9 @@ function JobCardComponent({ job }: JobCardProps) {
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       variant='destructive'
-                      onClick={() => isPresent && setPendingDelete(true)}
+                      onClick={() =>
+                        isPresent && setPendingDelete(captureJobDeletion(job))
+                      }
                     >
                       <Trash2 data-icon='inline-start' />
                       删除
@@ -311,24 +320,24 @@ function JobCardComponent({ job }: JobCardProps) {
         </AlertDialogContent>
       </AlertDialog>
       <AlertDialog
-        open={isPresent && pendingDelete}
-        onOpenChange={(open) => !open && setPendingDelete(false)}
+        open={isPresent && pendingDelete !== null}
+        onOpenChange={(open) => !open && setPendingDelete(null)}
       >
         <AlertDialogContent size='sm'>
           <AlertDialogHeader>
             <AlertDialogTitle>确认删除职位？</AlertDialogTitle>
             <AlertDialogDescription>
-              {`「${job.company} - ${job.position}」将永久删除，无法恢复。`}
+              {`「${pendingDelete?.company ?? ''} - ${pendingDelete?.position ?? ''}」及其投递记录、原件和历次更正文件将永久删除，无法恢复。`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setPendingDelete(false)}>
+            <AlertDialogCancel onClick={() => setPendingDelete(null)}>
               取消
             </AlertDialogCancel>
             <AlertDialogAction
               className='bg-destructive text-destructive-foreground hover:bg-destructive/90'
               onClick={() => {
-                setPendingDelete(false)
+                setPendingDelete(null)
                 handleDelete()
               }}
             >

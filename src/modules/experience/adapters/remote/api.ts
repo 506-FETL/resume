@@ -93,17 +93,41 @@ export async function renameExperienceSource(
 }
 
 export async function deleteExperienceSource(
+  ownerId: string,
   sourceId: string,
+  revision: string,
   signal?: AbortSignal,
 ): Promise<void> {
-  await request({ action: 'delete', sourceId }, { signal })
+  const result = await request<{ deleted: boolean; sourceId: string }>(
+    { action: 'delete-archive', sourceId, revision },
+    { signal, ownerId },
+  )
+
+  if (result?.deleted !== true || result.sourceId !== sourceId)
+    throw new ExperienceSourceError(
+      '删除结果待核对，请重试。',
+      'removal_unknown',
+      'unknown',
+    )
 }
 
 export async function deleteConversationExperienceSources(
   conversationId: string,
+  ownerId: string,
+  stamp: string,
   signal?: AbortSignal,
 ): Promise<void> {
-  await request({ action: 'delete-conversation', conversationId }, { signal })
+  const result = await request<{ deleted: boolean }>(
+    { action: 'remove-confirmed-conversation', conversationId, ownerId, stamp },
+    { signal },
+  )
+
+  if (result?.deleted !== true)
+    throw new ExperienceSourceError(
+      '会话清理结果待核对，请重试。',
+      'removal_unknown',
+      'unknown',
+    )
 }
 
 export function searchExperienceSources(options: {
@@ -172,8 +196,9 @@ export async function setExperienceRelations(
 export function getExperienceSourceMetadata(
   sourceIds: string[],
   signal?: AbortSignal,
+  ownerId?: string,
 ): Promise<{ items: ExperienceSourceMetadata[]; missingIds: string[] }> {
   if (!sourceIds.length) return Promise.resolve({ items: [], missingIds: [] })
 
-  return request({ action: 'metadata', sourceIds }, { signal })
+  return request({ action: 'metadata', sourceIds }, { signal, ownerId })
 }

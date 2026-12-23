@@ -231,7 +231,10 @@ registerTool({
 
           // 经编辑器 store 写入 Automerge 文档并落库，保证编辑器与画布一致
           try {
-            await writeField(currentId, sectionKey, after)
+            await writeField(currentId, sectionKey, {
+              expected: stored,
+              next: after,
+            })
           } catch (error) {
             const failed = documentField(sectionKey)
 

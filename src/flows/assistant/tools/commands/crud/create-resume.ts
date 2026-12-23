@@ -1,12 +1,11 @@
 import { createNewResume } from '@/composition/resume/content/create'
-import { activeConversationId } from '@/flows/assistant/active-resume'
 import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
 import { captureResumeAccount, openDocument } from '../../document-actions'
 import { requestConfirm } from '@/modules/assistant/application/confirm-bridge'
 import { registerTool } from '@/modules/assistant/application/agent/tool-registry'
 import {
   RESUME_TYPES,
-  bindResumeToActiveConversation,
+  captureResumeBinding,
   normalizeResumeType,
   pickSectionColumns,
 } from './resume-context'
@@ -38,8 +37,7 @@ registerTool({
     const displayName = String(args.display_name ?? '').trim()
     const { ownerId, current: sameAccount } = captureResumeAccount()
 
-    const conversationId =
-      context?.target?.conversationId ?? activeConversationId()
+    const bind = captureResumeBinding(context?.target)
 
     if (!displayName) return { error: '新建简历需要 display_name（简历名称）' }
     if (!ownerId) return { error: '请先登录后创建简历。' }
@@ -86,13 +84,26 @@ registerTool({
               message: '简历已在原账户创建。登录状态已改变，未切换当前简历。',
             }
 
-          const opened =
-            !context?.signal?.aborted &&
-            activeConversationId() === conversationId
+          let opened = false
 
-          if (opened) openDocument(resumeId, type)
+          try {
+            opened =
+              !context?.signal?.aborted &&
+              (await bind(resumeId)) &&
+              !context?.signal?.aborted
 
-          bindResumeToActiveConversation(resumeId, context?.target)
+            if (opened) openDocument(resumeId, type)
+          } catch {
+            return {
+              ok: true,
+              resumeId,
+              opened: false,
+              before: '',
+              after: `名称：${displayName}`,
+              message:
+                '简历已创建，但未能确认会话切换。请在简历库中打开，勿重复创建。',
+            }
+          }
 
           // 统一红绿 diff：新建 → before 为空，after 为简历名称/描述
           const afterLines = [`名称：${displayName}`]

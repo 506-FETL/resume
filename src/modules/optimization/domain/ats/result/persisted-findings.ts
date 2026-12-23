@@ -12,10 +12,20 @@ import type {
 } from '@/modules/optimization/contracts/ats.ts'
 import { buildFallbackSuggestion } from './fallback-suggestion.ts'
 import { toInternalSuggestionValueType } from './suggestion-readiness.ts'
-import { isRecord, readString } from './values.ts'
+import { deepEqual, isRecord, readString, SEVERITIES } from './values.ts'
+
+// 归一化会过滤旧条目，显示下标不能直接作为写入位置。
+interface SuggestionOrigin {
+  finding: number
+  index: number | null
+  expected: unknown
+}
+
+export type SuggestionOrigins = WeakMap<Suggestion, SuggestionOrigin>
 
 export function ensureAtsFindingsHaveSuggestions(
   findings: unknown,
+  origins?: SuggestionOrigins,
 ): FindingsGroup {
   const source = isRecord(findings) ? findings : {}
 
@@ -90,7 +100,7 @@ export function ensureAtsFindingsHaveSuggestions(
     }
   }
 
-  const ensureFinding = (value: unknown): Finding | null => {
+  const ensureFinding = (value: unknown, position: number): Finding | null => {
     if (
       !isRecord(value) ||
       !isRecord(value.fix) ||
@@ -112,7 +122,18 @@ export function ensureAtsFindingsHaveSuggestions(
     const suggestions = (
       Array.isArray(value.fix.suggestions) ? value.fix.suggestions : []
     )
-      .map(normalizeSuggestionEntry)
+      .map((entry, index) => {
+        const suggestion = normalizeSuggestionEntry(entry)
+
+        if (suggestion)
+          origins?.set(suggestion, {
+            finding: position,
+            index,
+            expected: entry,
+          })
+
+        return suggestion
+      })
       .filter((entry): entry is Suggestion => entry !== null)
 
     const fixSummary = readString(value.fix.summary, title)
@@ -155,23 +176,23 @@ export function ensureAtsFindingsHaveSuggestions(
 
     if (!matchingEvidence) return null
 
-    return {
-      ...finding,
-      fix: {
-        ...finding.fix,
-        suggestions: [
-          buildFallbackSuggestion(
-            {
-              locate,
-              rawValue: matchingEvidence.rawValue,
-              requiredWithinEntry: true,
-            },
-            fixSummary,
-            steps,
-          ),
-        ],
+    const fallback = buildFallbackSuggestion(
+      {
+        locate,
+        rawValue: matchingEvidence.rawValue,
+        requiredWithinEntry: true,
       },
-    }
+      fixSummary,
+      steps,
+    )
+
+    origins?.set(fallback, {
+      finding: position,
+      index: null,
+      expected: value.fix.suggestions ?? null,
+    })
+
+    return { ...finding, fix: { ...finding.fix, suggestions: [fallback] } }
   }
 
   const ensureGroup = (group: unknown) =>
@@ -184,4 +205,51 @@ export function ensureAtsFindingsHaveSuggestions(
     medium: ensureGroup(source.medium),
     low: ensureGroup(source.low),
   }
+}
+
+export function suggestionChanges(
+  findings: FindingsGroup,
+  edits: Record<string, Suggestion>,
+  origins: SuggestionOrigins,
+) {
+  const changes = []
+  const seen = new Set<string>()
+
+  for (const severity of SEVERITIES) {
+    for (const finding of findings[severity]) {
+      for (const [index, suggestion] of finding.fix.suggestions.entries()) {
+        const key = finding.id + ':' + index
+        const edit = edits[key]
+
+        if (!edit) continue
+
+        const basis = origins.get(suggestion)
+
+        if (
+          !basis ||
+          seen.has(key) ||
+          suggestion.fixed ||
+          suggestion.locate.path !== edit.locate.path ||
+          !deepEqual(suggestion.before, edit.before) ||
+          edit.after === undefined
+        )
+          throw new Error('报告建议已变化，请重新读取后再操作。')
+
+        seen.add(key)
+
+        changes.push({
+          ...basis,
+          severity,
+          id: finding.id,
+          after: edit.after,
+          ...(basis.index === null ? { fallback: suggestion } : {}),
+        })
+      }
+    }
+  }
+
+  if (!changes.length || changes.length !== Object.keys(edits).length)
+    throw new Error('无法定位本次建议，请重新读取报告。')
+
+  return changes
 }

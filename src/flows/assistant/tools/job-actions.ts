@@ -6,6 +6,7 @@ import {
 } from '@/composition/tracker/assistant-jobs'
 import {
   assertTrackerAccountScope,
+  captureJobDeletion,
   createTrackerAccountGuard,
   getTrackerAccountScope,
 } from '@/store/tracker/account-scope'
@@ -14,6 +15,7 @@ import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
 import type {
   CreateJobInput,
   JobFieldsPatch,
+  JobDeletionTarget,
 } from '@/modules/tracker/contracts/commands'
 
 // 每次工具调用捕获当时的账户代次，确认卡返回后仍用同一个守卫。
@@ -41,11 +43,13 @@ export function captureJobActions() {
       return result
     },
     async update(
-      id: string,
+      original: NonNullable<Awaited<ReturnType<typeof getCompanyById>>>,
       status: ApplicationStatus | undefined,
       fields: JobFieldsPatch,
       expectedRevision?: number,
     ) {
+      const { id } = original
+
       await prepare(id)
 
       if (status !== undefined)
@@ -55,11 +59,11 @@ export function captureJobActions() {
       else if (Object.keys(fields).length)
         await useTrackerStore
           .getState()
-          .saveJobFields(id, fields, expectedRevision)
+          .saveJobFields(id, fields, expectedRevision ?? original)
     },
-    async remove(id: string) {
-      await prepare(id)
-      await useTrackerStore.getState().deleteJob(id)
+    async remove(job: Omit<JobDeletionTarget, 'scope'>) {
+      await prepare(job.id)
+      await useTrackerStore.getState().deleteJob(captureJobDeletion(job, scope))
     },
   }
 }

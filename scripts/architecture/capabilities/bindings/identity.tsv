@@ -8,5 +8,5 @@ src/modules/identity/adapters/recovery.ts	type	browser	src/composition/identity/
 src/modules/identity/adapters/supabase/auth.ts	static	browser	src/composition/identity/session.ts	export SignInWithEmailAndPassword,export SignOut,export SignUpWithEmail
 src/modules/identity/adapters/supabase/change-password.ts	static	browser	src/composition/identity/password.ts	export changePassword
 src/modules/identity/adapters/supabase/events.ts	static	browser	src/composition/identity/events.ts	export watchAccessRecovery,export watchSessionUser
-src/modules/identity/adapters/supabase/profile.ts	static	browser	src/composition/identity/profile.ts	export changeAvatar,export getUserProfile,export updateProfile
+src/modules/identity/adapters/supabase/profile.ts	static	browser	src/composition/identity/profile.ts	export beginProfileEdit,export changeAvatar,export getUserProfile,export isCurrentProfileEdit,export updateProfile
 src/modules/identity/adapters/supabase/profile.ts	static	browser	src/composition/identity/session.ts	export getCurrentUser

@@ -19,6 +19,19 @@ interface RawNode {
 const LINEAGE_SELECTOR =
   'resume_id,parent_resume_id,display_name,derived_status,generated_at:derived_metadata->>generatedAt,match_rate:derived_metadata->matchRate,jd_excerpt:resume_jd_excerpt'
 
+export async function assertCloudDerivation(id: string) {
+  const { error } = await supabase.rpc('assert_resume_derivation', {
+    p_parent: id,
+  })
+
+  if (error?.message === 'variant_depth_limit')
+    throw new Error('已达到派生层级上限，请基于原始简历派生。')
+  if (error)
+    throw new Error('暂时无法核实简历的派生关系，请重新读取后再试。', {
+      cause: error,
+    })
+}
+
 function toTreeNode(row: RawNode, excerptLength: number): ResumeLineageEntry {
   return {
     resumeId: row.resume_id,

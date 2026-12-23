@@ -1,4 +1,7 @@
-import { WorkflowRevisionConflict } from '../../contracts/errors'
+import {
+  JobFieldsConflict,
+  WorkflowRevisionConflict,
+} from '../../contracts/errors'
 import { isWorkflowWrite, workflowRevision } from '../../contracts/commands'
 import type { PersistenceRuntime } from '../workflow/runtime'
 import type { WorkflowDrafts } from './workflow-drafts'
@@ -25,6 +28,7 @@ export function createFieldWrites(
     id: string,
     runtime: Runtime,
     patch: JobFieldsPatch,
+    original?: JobFieldsPatch,
   ) => {
     if (
       'workflow_revision' in patch ||
@@ -37,6 +41,23 @@ export function createFieldWrites(
 
     const current = find(id)!
     const changesStatus = 'status' in patch
+    const expected = { ...current }
+
+    // 表单、助手确认和排队时保留同一份原值。详情未加载时允许使用已确认的详情原值。
+    if (!isWorkflowWrite(patch)) {
+      for (const field of Object.keys(patch) as (keyof JobFieldsPatch)[]) {
+        const value = original?.[field]
+
+        if (
+          value === undefined ||
+          patch[field] === undefined ||
+          (current[field] !== undefined && !sameValue(current[field], value))
+        )
+          throw new JobFieldsConflict()
+
+        Object.assign(expected, { [field]: value })
+      }
+    }
 
     patch = Object.fromEntries(
       Object.entries(patch).filter(
@@ -69,7 +90,7 @@ export function createFieldWrites(
         id,
         patch,
         createTrackerAccountGuard(getTrackerAccountScope()),
-        current,
+        expected,
       )
 
       if (!isLive(id, runtime)) throw new Error('该职位已删除或不可用')
@@ -93,6 +114,18 @@ export function createFieldWrites(
           Object.assign(accepted, { [field]: saved[field] })
       })
 
+      if ('tracker_company_id' in accepted) {
+        bump(runtime, 'company')
+        bump(runtime, 'company_logo')
+        accepted.company = saved.company
+        accepted.company_logo = saved.company_logo
+        runtime.baseline = {
+          ...runtime.baseline,
+          company: saved.company,
+          company_logo: saved.company_logo,
+        }
+      }
+
       if ('jd_text' in accepted) {
         accepted.source = saved.source
         accepted.jd_updated_at = saved.jd_updated_at
@@ -106,7 +139,16 @@ export function createFieldWrites(
       bump(runtime, 'updated_at')
       merge(id, accepted)
 
-      if (
+      if (accepted.tracker_company_id) {
+        core.get().resetCompanyOptions()
+        companyJobsChanged(current.tracker_company_id, current.status)
+
+        companyJobsChanged(
+          accepted.tracker_company_id,
+          undefined,
+          current.status,
+        )
+      } else if (
         ['status', 'archived', 'position', 'recruitment_batch'].some(
           (key) => key in accepted,
         )

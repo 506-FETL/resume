@@ -1,102 +1,145 @@
+import { buildResumeSnapshot, isRecord } from '../domain/history/build-snapshot'
+import { readResumeListTemplateBinding } from '../contracts/schema/template-binding'
+import { templateDefaults } from './template-defaults'
 import type {
-  CreateResumeHistoryVersionInput,
   RestoreResumeHistoryVersionInput,
-  ResumeHistoryVersionRow,
+  ResumeHistoryVersionMeta,
   ResumeHistoryOptionRecord,
   ResumeSnapshot,
 } from '../contracts/history'
-import { trimToNull } from '../domain/history/snapshot'
 
-export interface RestoreProgress {
-  backupSaved: (record: ResumeHistoryVersionRow) => void
-  currentSaved: (
-    record: ResumeHistoryOptionRecord,
-    snapshot: ResumeSnapshot,
-    contentHash: string,
-  ) => void
+export interface RestoreDocument {
+  snapshot: ResumeSnapshot
+  expectedHeads: string[] | null
+  document: {
+    document_data: string
+    heads: string[]
+    document_version: number
+    metadata: Record<string, unknown>
+  }
+}
+
+export type RestoreReceipt =
+  | { replayed: true }
+  | {
+      replayed: false
+      current: ResumeHistoryOptionRecord
+      restored: ResumeHistoryVersionMeta
+      backup: ResumeHistoryVersionMeta | null
+    }
+
+export interface RestoreCommand extends RestoreDocument {
+  ownerId: string
+  operationId: string
+  resumeId: string
+  targetId: number
+  targetRevision: string
+  targetNo: number
+  revision: string | null
+  contentHash: string
+  backupHash: string | null
 }
 
 interface RestorePorts {
-  createResumeHistoryVersion(
-    input: CreateResumeHistoryVersionInput,
-  ): Promise<ResumeHistoryVersionRow>
-  createResumeSnapshotHash(snapshot: ResumeSnapshot): Promise<string>
-  replaceSnapshot(
+  readFrozenVersion(
+    ownerId: string,
     resumeId: string,
+    versionId: number,
+  ): Promise<{
+    id: number
+    updated_at: string
+    version_no: number
+    snapshot: unknown
+  }>
+  createResumeSnapshotHash(snapshot: ResumeSnapshot): Promise<string>
+  prepareDocument(
+    resumeId: string,
+    ownerId: string,
     snapshot: ResumeSnapshot,
-    expectedUpdatedAt: string | null,
-  ): Promise<{ snapshot: ResumeSnapshot; record: ResumeHistoryOptionRecord }>
+  ): Promise<RestoreDocument>
+  commit(command: RestoreCommand): Promise<RestoreReceipt>
+}
+
+// 旧记录可能没有精确模板。预览和恢复共用只读补齐逻辑，不修改冻结记录。
+export async function resolveVersionSnapshot(source: unknown) {
+  if (!isRecord(source)) throw new Error('历史版本正文无效，请刷新后重新核对')
+
+  const value = source.templateBinding ?? source.template_binding
+
+  const templateBinding =
+    readResumeListTemplateBinding(value) ??
+    (await templateDefaults().resolveBinding(value))
+
+  return buildResumeSnapshot({ ...source, templateBinding })
 }
 
 export async function restoreVersion(
-  {
-    createResumeHistoryVersion,
-    createResumeSnapshotHash,
-    replaceSnapshot,
-  }: RestorePorts,
-  {
-    resumeId,
-    targetVersion,
-    targetSnapshot,
-    currentSnapshot,
-    currentContentHash,
-    currentUpdatedAt,
-    strategy,
-  }: RestoreResumeHistoryVersionInput,
-  progress?: RestoreProgress,
+  ports: RestorePorts,
+  input: RestoreResumeHistoryVersionInput,
+  assertCurrent: () => void,
 ) {
-  if (strategy === 'with_backup') {
-    const backup = await createResumeHistoryVersion({
-      resume_id: resumeId,
-      version_name: '恢复前备份',
-      description: `恢复到 V${targetVersion.version_no} 前自动保存`,
-      source_type: 'autosave',
-      tags: ['恢复前备份'],
-      snapshot: currentSnapshot,
-      content_hash:
-        currentContentHash ?? (await createResumeSnapshotHash(currentSnapshot)),
-      base_updated_at: currentUpdatedAt,
-    })
+  const { ownerId, operationId, resumeId, targetVersion, currentUpdatedAt } =
+    input
 
-    progress?.backupSaved(backup)
-  }
+  assertCurrent()
 
-  const { snapshot: restoredSnapshot, record } = await replaceSnapshot(
+  const target = await ports.readFrozenVersion(
+    ownerId,
     resumeId,
-    targetSnapshot,
-    currentUpdatedAt,
-  ).catch((cause: unknown) => {
-    if (strategy !== 'with_backup') throw cause
+    targetVersion.id,
+  )
 
-    const reason = cause instanceof Error ? cause.message : '未能确认正文已恢复'
+  assertCurrent()
 
-    throw new Error(`恢复前备份已保留。${reason}`, { cause })
+  if (
+    target.id !== targetVersion.id ||
+    target.version_no !== targetVersion.version_no ||
+    target.updated_at !== targetVersion.updated_at
+  )
+    throw new Error('目标版本已变化，请刷新后重新确认')
+
+  const targetSnapshot = await resolveVersionSnapshot(target.snapshot)
+
+  assertCurrent()
+
+  const [prepared, backupHash] = await Promise.all([
+    ports.prepareDocument(resumeId, ownerId, targetSnapshot),
+    input.strategy === 'with_backup'
+      ? (input.currentContentHash ??
+        ports.createResumeSnapshotHash(input.currentSnapshot))
+      : null,
+  ])
+
+  const contentHash = await ports.createResumeSnapshotHash(prepared.snapshot)
+
+  assertCurrent()
+
+  const result = await ports.commit({
+    ...prepared,
+    operationId,
+    resumeId,
+    ownerId,
+    targetId: target.id,
+    targetRevision: target.updated_at,
+    targetNo: target.version_no,
+    revision: currentUpdatedAt,
+    contentHash,
+    backupHash,
   })
 
-  const contentHash = await createResumeSnapshotHash(restoredSnapshot)
+  assertCurrent()
 
-  progress?.currentSaved(record, restoredSnapshot, contentHash)
+  // 同号重放只证明此前提交过。页面重读，不能重复增加版本计数或恢复旧正文。
+  if (result.replayed) return result
 
-  return createResumeHistoryVersion({
-    resume_id: resumeId,
-    version_name: `从 V${targetVersion.version_no} 恢复`,
-    description: trimToNull(
-      targetVersion.version_name
-        ? `从「${targetVersion.version_name}」恢复当前内容`
-        : `从 V${targetVersion.version_no} 恢复当前内容`,
-    ),
-    milestone_name: trimToNull(targetVersion.milestone_name),
-    source_type: 'restore',
-    tags: targetVersion.tags ?? [],
-    snapshot: restoredSnapshot,
-    content_hash: contentHash,
-    base_updated_at: currentUpdatedAt,
-  }).catch((cause: unknown) => {
-    throw new Error(
-      '正文已恢复，未能确认恢复记录已保存。请刷新版本列表核对。',
-      {
-        cause,
-      },
-    )
-  })
+  return {
+    replayed: false as const,
+    current: result.current,
+    restored: { ...result.restored, snapshot: prepared.snapshot },
+    backup:
+      result.backup && input.strategy === 'with_backup'
+        ? { ...result.backup, snapshot: input.currentSnapshot }
+        : null,
+    contentHash,
+  }
 }

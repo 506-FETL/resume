@@ -1,3 +1,4 @@
+import { deleteOwnedResumes } from './deletion'
 import { resumeChanges } from '../../application/changes'
 import { notifyResumeReadChanged } from '../../application/read-events'
 import { RESUME_PERSISTED_SELECTOR } from '../../contracts/persisted-fields'
@@ -296,25 +297,15 @@ export async function deleteDraftVariant(target: DraftRemoval) {
   )
     throw new DraftConflict()
 
-  const query = supabase
-    .from('resume_config')
-    .delete()
-    .eq('resume_id', target.draftId)
-    .eq('user_id', owner)
-    .eq('derived_status', target.status)
-    .eq('updated_at', target.revision)
+  const [result] = await deleteOwnedResumes(owner, [
+    {
+      id: target.draftId,
+      revision: target.revision,
+      draft: { status: target.status, parentResumeId: target.parentResumeId },
+    },
+  ])
 
-  const { data, error } = await (
-    target.parentResumeId
-      ? query.eq('parent_resume_id', target.parentResumeId)
-      : query.is('parent_resume_id', null)
-  )
-    .select('resume_id')
-    .maybeSingle()
-
-  if (error) throw error
-  if (data?.resume_id !== target.draftId) throw new DraftConflict()
-
-  resumeChanges.publish(owner, 'deleted')
-  notifyResumeReadChanged(target.draftId)
+  if (result?.status === 'busy')
+    throw new Error('岗位副本正在更新，请稍后重试。')
+  if (result?.status !== 'removed') throw new DraftConflict()
 }

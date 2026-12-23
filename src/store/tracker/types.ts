@@ -63,7 +63,11 @@ export interface TrackerStore
   showArchived: boolean
   filterCompanyId: string | null
   focusedOnly: boolean
-  toggleJobFocus: (id: string, focused: boolean) => Promise<void>
+  toggleJobFocus: (
+    id: string,
+    focused: boolean,
+    original: string | null,
+  ) => Promise<void>
   setFocusedOnly: (value: boolean) => void
   groupByCompany: boolean
 

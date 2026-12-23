@@ -9,4 +9,5 @@ export interface ExperienceUploadDialogProps {
   initialTab?: UploadTab
   sourceId?: string
   sourceName?: string
+  sourceRevision?: string | null
 }

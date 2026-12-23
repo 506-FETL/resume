@@ -52,6 +52,7 @@ function JobDrawer({ opener }: { opener?: HTMLElement | null }) {
     setIsEditing,
     viewingStage,
     setViewingStage,
+    deleteTarget,
     confirmKind,
     confirmOpen,
     setConfirmOpen,
@@ -381,7 +382,7 @@ function JobDrawer({ opener }: { opener?: HTMLElement | null }) {
         </DrawerContent>
       </Drawer>
       <DrawerConfirmation
-        selectedJob={selectedJob}
+        selectedJob={deleteTarget ?? selectedJob}
         reduce={reduce}
         confirmKind={confirmKind}
         confirmOpen={confirmOpen}

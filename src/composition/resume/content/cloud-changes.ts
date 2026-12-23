@@ -1,5 +1,6 @@
 export {
   deleteOwnedResumes,
-  deleteResume,
-  uploadOfflineResumeToCloud,
-} from '@/modules/resume/adapters/supabase/form'
+  readResumeDeletionImpact,
+} from '@/modules/resume/adapters/supabase/deletion'
+
+export { uploadOfflineResumeToCloud } from '@/modules/resume/adapters/supabase/form'

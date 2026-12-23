@@ -1,3 +1,4 @@
+import { useJobContextStore } from '@/store/tracker/job-context'
 import { prepareEditor } from '@/routes/resume/editor/entry'
 import { Checkbox } from '@/components/ui/checkbox'
 import { jobContextUrl } from '@/routes/tracker/job-context-url'
@@ -61,14 +62,26 @@ function ResumeCard({
 
   // 首次打开前不挂载；关闭后让 Radix 完成退出和回焦。
   const [downloading, setDownloading] = useState(false)
-  const [action, setAction] = useState<CardAction>()
+
+  const [dialog, setDialog] = useState<{
+    action: CardAction
+    resume: ResumeItem
+    generation: number
+  }>()
+
   const [open, setOpen] = useState(false)
 
   // 列表可操作后再准备弹窗。所有卡片共享同一个加载结果。
   useEffect(() => CardDialog.preload(), [])
 
   function show(next: CardAction) {
-    setAction(next)
+    // 从点击开始固定删除依据，弹窗分包还在加载时列表也可能收到实时更新。
+    setDialog({
+      action: next,
+      resume,
+      generation: useResumeListStore.getState().libraryGeneration,
+    })
+
     setOpen(true)
   }
 
@@ -124,14 +137,24 @@ function ResumeCard({
           return
         }
 
-        const [{ bindJobResume }, { useJobContextStore }] = await Promise.all([
-          import('@/flows/tracker/job-context'),
-          import('@/store/tracker/job-context'),
-        ])
+        const original = useJobContextStore.getState().context
 
-        const context = await bindJobResume(jobId, resume.resume_id)
+        if (original?.id !== jobId || original.userId !== accountId)
+          throw new Error('请等岗位加载完成后再试。')
 
-        if (useJobContextStore.getState().context?.id !== jobId) return
+        const { bindJobResume } = await import('@/flows/tracker/job-context')
+
+        const isCurrent = () =>
+          useJobContextStore.getState().context === original
+
+        const context = await bindJobResume(
+          jobId,
+          resume.resume_id,
+          isCurrent,
+          original.resumeId,
+        )
+
+        if (!isCurrent()) return
 
         useJobContextStore.getState().setContext(context)
       }
@@ -344,16 +367,17 @@ function ResumeCard({
           )}
         </div>
       </article>
-      {action && (
+      {dialog && (
         <CardDialog
           open={open}
-          loadingTitle={action}
+          loadingTitle={dialog.action}
           onClose={() => setOpen(false)}
         >
           {(Content) => (
             <Content
-              action={action}
-              resume={resume}
+              action={dialog.action}
+              generation={dialog.generation}
+              resume={dialog.action === '删除简历' ? dialog.resume : resume}
               request={request}
               open={open}
               onOpenChange={setOpen}

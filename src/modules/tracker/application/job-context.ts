@@ -14,7 +14,7 @@ export interface JobContextRepository {
     owner: string,
     jobId: string,
     resumeId: string,
-    expectedResumeId?: string | null,
+    expectedResumeId: string | null,
   ): Promise<JobContext | null>
   description(
     owner: string,
@@ -78,8 +78,8 @@ export function createJobContext({
   async function bindJobResume(
     jobId: string,
     resumeId: string,
-    isCurrent: () => boolean = () => true,
-    expectedResumeId?: string | null,
+    isCurrent: () => boolean,
+    expectedResumeId: string | null,
   ) {
     assertJobId(jobId)
 
@@ -107,7 +107,7 @@ export function createJobContext({
 
     checkTarget()
 
-    if (!job && expectedResumeId !== undefined) {
+    if (!job) {
       // 原请求已成功但回执丢失时只读回结果，其他新绑定不能被旧操作覆盖。
       job = await jobs.read(user!.id, jobId, true)
       checkTarget()

@@ -154,6 +154,47 @@ export async function handleSubmissionRequest(request: Request) {
     const id = String(input.id ?? '')
     const action = input.action
 
+    if (action === 'cleanup-deleted-files') {
+      if (input.ownerId !== userId || form.has('file'))
+        return respond({ error: '请核对当前账号。' }, 403)
+
+      try {
+        const pending = async () => {
+          const { data, error } = await admin.rpc(
+            'pending_deleted_submission_files',
+            {
+              p_owner: userId,
+            },
+          )
+
+          if (
+            error ||
+            !Array.isArray(data) ||
+            !data.every(
+              (path) =>
+                typeof path === 'string' && path.startsWith(userId + '/'),
+            )
+          )
+            throw new Error('未能确认待清理文件')
+
+          return data as string[]
+        }
+
+        const paths = await pending()
+
+        if (!paths.length) return respond({ pending: false })
+
+        const { error } = await admin.storage.from(BUCKET).remove(paths)
+
+        return respond({
+          pending: Boolean(error) || (await pending()).length > 0,
+        })
+      } catch {
+        // 删除岗位已提交。清理失败保留队列，不把业务结果改成删除失败。
+        return respond({ pending: true })
+      }
+    }
+
     if (!UUID.test(id)) return respond({ error: '记录编号无效' }, 400)
 
     if (action === 'material' || action === 'download')
@@ -169,7 +210,7 @@ export async function handleSubmissionRequest(request: Request) {
 
     if (
       typeof action !== 'string' ||
-      !['record', 'correct-material', 'update-details', 'resolve'].includes(
+      !['record', 'correct-material', 'correct-details', 'resolve'].includes(
         action,
       )
     )
@@ -193,7 +234,7 @@ export async function handleSubmissionRequest(request: Request) {
     }
 
     const isCorrection =
-      action === 'correct-material' || action === 'update-details'
+      action === 'correct-material' || action === 'correct-details'
 
     if (
       isCorrection &&
@@ -204,7 +245,7 @@ export async function handleSubmissionRequest(request: Request) {
       return respond({ error: '请填写 1000 字以内的更正原因' }, 400)
 
     if (
-      action !== 'update-details' &&
+      action !== 'correct-details' &&
       (!UUID.test(jobId) ||
         typeof kind !== 'string' ||
         !['pending', 'platform', 'file'].includes(kind))
@@ -251,11 +292,24 @@ export async function handleSubmissionRequest(request: Request) {
     )
       return respond({ error: '无法确认更正编号或版本，请刷新页面后重试' }, 409)
 
-    if (action === 'update-details') {
+    if (action === 'correct-details') {
+      const expected = input.expected
+
+      if (
+        input.ownerId !== userId ||
+        !expected ||
+        typeof expected !== 'object' ||
+        !['submittedOn', 'channel', 'note'].every(
+          (key) => Object.hasOwn(input, key) && Object.hasOwn(expected, key),
+        )
+      )
+        return respond({ error: '请重新读取投递详情后再更正。' }, 409)
+
       const { data, error } = await admin.rpc('update_job_submission_details', {
         p_user_id: userId,
         p_id: id,
         p_input: {
+          expected,
           submittedOn: input.submittedOn ?? null,
           channel: input.channel ?? null,
           note: input.note ?? null,
@@ -394,6 +448,7 @@ export async function handleSubmissionRequest(request: Request) {
         '岗位流程已有更新，请核对最新进度后重新记录投递。',
       active_process_conflict:
         '这家公司已有进行中的岗位，请先结束该流程，或修改公司的并行规则。',
+      submission_details_changed: '投递详情已变化，请重新打开并核对后再更正。',
       submission_already_recorded:
         '这个岗位已经记录过投递，请刷新后查看或更正原记录。',
       submission_needs_resolution: '请先从历史记录中选择本岗位的投递留档。',

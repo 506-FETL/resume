@@ -7,6 +7,17 @@ import type { TrackerRequestGuard } from '../../contracts/account'
 import { SubmissionSaveError } from '../../contracts/errors'
 import { invokeSubmission } from './invoke'
 
+export async function cleanupDeletedSubmissionFiles(
+  ownerId: string,
+  assertUser: TrackerRequestGuard,
+) {
+  await invokeSubmission(
+    { action: 'cleanup-deleted-files', ownerId },
+    undefined,
+    assertUser,
+  )
+}
+
 export async function recordJobSubmission(
   input: SubmissionInput,
   assertUser?: TrackerRequestGuard,
@@ -37,7 +48,10 @@ export async function resolveJobSubmission(
 }
 
 export async function updateJobSubmissionDetails(
-  id: string,
+  record: Pick<
+    JobSubmission,
+    'id' | 'user_id' | 'job_id' | 'submitted_on' | 'channel' | 'note'
+  >,
   fields: {
     submittedOn: string | null
     channel: string | null
@@ -46,11 +60,33 @@ export async function updateJobSubmissionDetails(
   },
   assertUser?: TrackerRequestGuard,
 ): Promise<JobSubmission> {
-  return invokeSubmission(
-    { action: 'update-details', id, ...fields },
+  const expected = {
+    submittedOn: record.submitted_on,
+    channel: record.channel,
+    note: record.note,
+  }
+
+  const saved = await invokeSubmission(
+    {
+      action: 'correct-details',
+      id: record.id,
+      ownerId: record.user_id,
+      expected,
+      ...fields,
+    },
     undefined,
     assertUser,
   )
+
+  if (
+    saved?.id !== record.id ||
+    saved.user_id !== record.user_id ||
+    saved.job_id !== record.job_id ||
+    !saved.is_primary
+  )
+    throw new SubmissionSaveError('无法确认投递详情，请重新读取。', 'unknown')
+
+  return saved
 }
 
 export async function correctJobSubmissionMaterial(

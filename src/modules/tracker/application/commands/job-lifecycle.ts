@@ -1,4 +1,8 @@
-import { WORKFLOW_FIELDS, workflowRevision } from '../../contracts/commands'
+import {
+  WORKFLOW_FIELDS,
+  workflowRevision,
+  type JobDeletionTarget,
+} from '../../contracts/commands'
 import { WorkflowRevisionConflict } from '../../contracts/errors'
 import type { PersistenceRuntime } from '../workflow/runtime'
 import type { WorkflowDrafts } from './workflow-drafts'
@@ -127,6 +131,8 @@ export function createJobLifecycle(
           status: full.status,
           updated_at: full.updated_at,
           has_submission: full.has_submission,
+          primary_submission_id: full.primary_submission_id,
+          material_updated_at: full.material_updated_at,
           unresolved_submissions: full.unresolved_submissions,
           workflowLoaded: true,
         }
@@ -155,16 +161,27 @@ export function createJobLifecycle(
 
       return task
     },
-    deleteJob: (id: string) => {
+    deleteJob: async (target: JobDeletionTarget) => {
+      const { id, scope } = target
+      const guard = createTrackerAccountGuard(scope)
+
+      guard(target.user_id)
+
       const runtime = runtimeFor(id)
+
+      if (runtime.deleting) throw new Error('该职位正在删除')
+      if (runtime.dirty.size || runtime.inFlight.size)
+        throw new Error('职位还有未保存的修改，请保存后再确认删除。')
 
       clearTimer(runtime)
 
       const task = enqueue(id, async () => {
-        await deleteCompany(
-          id,
-          createTrackerAccountGuard(getTrackerAccountScope()),
-        )
+        if (runtime.dirty.size)
+          throw new Error('职位还有未保存的修改，请保存后再确认删除。')
+
+        const { cleanupPending } = await deleteCompany(target, guard)
+
+        if (cleanupPending) core.requestFileCleanup(scope, 'deletion')
 
         if (isLive(id, runtime)) get().removeJobs([id])
       })

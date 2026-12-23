@@ -4,7 +4,12 @@ import { getDatabaseFunctionUrl } from '@/lib/supabase/edge-functions'
 
 export async function request<T>(
   input: Record<string, unknown>,
-  options: { file?: File; signal?: AbortSignal; download?: boolean } = {},
+  options: {
+    ownerId?: string
+    file?: File
+    signal?: AbortSignal
+    download?: boolean
+  } = {},
 ): Promise<T> {
   const { data, error } = await supabase.auth.getSession()
   const session = data.session
@@ -13,6 +18,12 @@ export async function request<T>(
 
   if (error || !session)
     throw new ExperienceSourceError('请先登录后使用职业档案。', 'unauthorized')
+
+  if (options.ownerId && session.user.id !== options.ownerId)
+    throw new ExperienceSourceError(
+      '账号已切换，请重新操作。',
+      'account_changed',
+    )
 
   const form = new FormData()
 

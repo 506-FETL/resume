@@ -42,6 +42,7 @@ function UploadDialogContent({
   initialTab = 'files',
   sourceId,
   sourceName,
+  sourceRevision,
 }: ExperienceUploadDialogProps) {
   const reduced = useReducedMotion()
   const [tab, setTab] = useState<UploadTab>(initialTab)
@@ -67,10 +68,26 @@ function UploadDialogContent({
 
   const onCompleteRef = useRef(onComplete)
   const sourceNameRef = useRef(sourceName)
+  const revisionRef = useRef(sourceRevision)
 
   const unresolvedPaste = jobs.some(
     (job) => job.tab === 'paste' && job.status === 'unknown',
   )
+
+  const confirmNew = jobs.some(
+    (job) => job.tab === tab && job.attempt === 'new-required',
+  )
+
+  const changed = jobs.filter(
+    (job) => job.tab === tab && job.attempt === 'revision-changed',
+  )
+
+  const confirmedRevision =
+    changed.length &&
+    sourceRevision &&
+    changed.every((job) => job.expectedRevision !== sourceRevision)
+      ? sourceRevision
+      : undefined
 
   const canSave =
     tab === 'paste'
@@ -79,6 +96,7 @@ function UploadDialogContent({
 
   onCompleteRef.current = onComplete
   sourceNameRef.current = sourceName
+  revisionRef.current = sourceRevision
 
   // 在浮层隔离背景前移入焦点；切换表单时不再干预用户的光标。
   const focusEntryTab = useCallback(
@@ -97,11 +115,11 @@ function UploadDialogContent({
 
     setTab(initialTab)
     setFileError(null)
-    queue.reopen(sourceNameRef.current)
+    queue.reopen(sourceNameRef.current, revisionRef.current)
   }, [open, initialTab, queue])
 
   async function save() {
-    const result = await queue.save(tab)
+    const result = await queue.save(tab, confirmNew, confirmedRevision)
 
     if (!result) return
     if (result.references.length) onCompleteRef.current?.(result.references)
@@ -227,22 +245,30 @@ function UploadDialogContent({
         </Button>
         <Button
           className='min-w-20'
-          disabled={saving || !canSave}
+          disabled={
+            saving || !canSave || (changed.length > 0 && !confirmedRevision)
+          }
           onClick={save}
         >
           {saving && <Spinner />}
           {saving
             ? '正在保存'
-            : (tab === 'paste' && unresolvedPaste) ||
-                (tab === 'files' &&
-                  files.some((job) => job.status === 'unknown'))
-              ? '核对并重试保存'
-              : tab === 'paste' &&
-                  conflictingName &&
-                  title.trim() &&
-                  title.trim() !== conflictingName
-                ? '确认改名并保存'
-                : '保存'}
+            : confirmedRevision
+              ? '确认基于新版保存'
+              : confirmNew
+                ? sourceId
+                  ? '确认重新上传'
+                  : '确认重新新增'
+                : (tab === 'paste' && unresolvedPaste) ||
+                    (tab === 'files' &&
+                      files.some((job) => job.status === 'unknown'))
+                  ? '核对并重试保存'
+                  : tab === 'paste' &&
+                      conflictingName &&
+                      title.trim() &&
+                      title.trim() !== conflictingName
+                    ? '确认改名并保存'
+                    : '保存'}
         </Button>
       </ResponsiveDialogFooter>
     </ResponsiveDialog>

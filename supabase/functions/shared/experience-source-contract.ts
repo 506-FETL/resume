@@ -125,6 +125,7 @@ export function hashExperienceRequest(input: {
   conversationId?: string
   name: string
   expectedName?: string
+  expectedRevision?: string
   contentHash: string
   extracted: ExtractedExperienceFile
 }): Promise<string> {
@@ -134,6 +135,9 @@ export function hashExperienceRequest(input: {
     sourceId: sourceId ?? null,
     ...(conversationId ? { conversationId } : {}),
     name: name.trim(),
+    ...(input.expectedRevision
+      ? { expectedRevision: input.expectedRevision }
+      : {}),
     ...(input.expectedName === undefined
       ? {}
       : { expectedName: input.expectedName }),

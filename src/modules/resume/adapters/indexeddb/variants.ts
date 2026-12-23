@@ -14,6 +14,7 @@ import {
   type DraftRevision,
   type VariantDraft,
 } from '../../domain/variant/draft'
+import { assertOfflineDerivation } from './lineage'
 import { getDB, type OfflineResumeRecord } from './storage/database'
 import { hydrateOfflineResumeData } from './appearance'
 import { generateResumeId, nextRevision } from './mutations'
@@ -32,6 +33,10 @@ export async function cloneOfflineResumeAsDraft(args: {
   const parent = await tx.store.get(args.parentResumeId)
 
   if (!parent) throw new Error('源简历不存在')
+
+  await assertOfflineDerivation(args.parentResumeId, (id) =>
+    id === args.parentResumeId ? Promise.resolve(parent) : tx.store.get(id),
+  )
 
   const source = hydrateOfflineResumeData(parent.data)
   const draftId = args.draftId ?? generateResumeId()
@@ -135,6 +140,7 @@ export async function applyOfflineVariantChanges(
   assertPending(row, draft)
   assertDraftIdentity(draft, row)
   assertDraftBody(row.data, draft.snapshot)
+  await assertOfflineDerivation(draft.parentResumeId, (id) => tx.store.get(id))
 
   const { snapshot, metadata } = applyDraftChanges(row.data, plan)
 
@@ -194,6 +200,9 @@ export async function deleteOfflineDraftVariant(target: DraftRemoval) {
     (row.parent_resume_id ?? null) !== target.parentResumeId ||
     (target.status === 'ready' && !target.parentResumeId)
   )
+    throw new DraftConflict()
+
+  if (await tx.store.index('parent_resume_id').count(target.draftId))
     throw new DraftConflict()
 
   await tx.store.delete(target.draftId)

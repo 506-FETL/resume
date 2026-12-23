@@ -1,13 +1,14 @@
 import type {
   ListMessagesResult,
   MessagePageOptions,
+  MessageBranch,
 } from '../../contracts/history'
 import type {
   AiMessage,
   AiMessagePart,
-  AiMessageRole,
   PendingMessageUpdate,
 } from '@/modules/assistant/contracts/types'
+import { MessageBranchConflict } from '../../contracts/history'
 import { normalizeUserParts } from '@/modules/assistant/application/references'
 import { mapConversation, SUMMARY_FIELDS } from './conversation-row'
 import { invalidateConversationMessages } from '../../application/conversation-history'
@@ -20,6 +21,8 @@ function mapMessage(row: any): AiMessage {
     conversationId: row.conversation_id,
     userId: row.user_id,
     role: row.role,
+    revision: row.revision,
+    ...(row.reply_to ? { replyTo: row.reply_to } : {}),
     parts:
       row.role === 'user'
         ? normalizeUserParts(row.parts || [])
@@ -30,7 +33,8 @@ function mapMessage(row: any): AiMessage {
 
 const LATEST_MESSAGE_LIMIT = 30
 
-const MESSAGE_FIELDS = 'id,conversation_id,user_id,role,parts,created_at'
+const MESSAGE_FIELDS =
+  'id,conversation_id,user_id,role,parts,created_at,revision,reply_to'
 
 export async function getConversationWithMessages(
   ownerId: string,
@@ -130,70 +134,78 @@ function mapMessagePage(
   return { messages, hasMore }
 }
 
-// 删除指定用户消息及其后的整个分支，边界由数据库解析，不受已加载页数影响。
-export async function truncateMessages(
-  conversationId: string,
-  messageId: string,
-  expectedUserId: string,
-): Promise<void> {
-  const { error } = await supabase.rpc('truncate_ai_messages', {
-    p_conversation_id: conversationId,
-    p_message_id: messageId,
-    p_user_id: expectedUserId,
-  })
-
-  if (error) throw error
-
-  invalidateConversationMessages(conversationId)
-}
+type NewMessage = {
+  id: string
+  parts: AiMessagePart[]
+} & (
+  | { role: 'user'; branch?: MessageBranch; checkOnly?: boolean }
+  | { role: 'assistant'; replyTo?: string }
+)
 
 export async function insertMessage(
   conversationId: string,
-  msg: { id?: string; role: AiMessageRole; parts: AiMessagePart[] },
-  acceptsOwner?: (owner: string) => boolean,
+  msg: NewMessage,
+  acceptsOwner: (owner: string) => boolean,
 ): Promise<AiMessage> {
   const user = await readSessionOwner()
 
-  if (!user) throw new Error('用户未登录')
-
-  if (acceptsOwner && !acceptsOwner(user.id))
+  if (!user || !acceptsOwner(user.id))
     throw new Error('登录状态已变更，请重新操作')
 
-  const { data, error } = await supabase
-    .from('ai_messages')
-    .insert({
-      ...(msg.id ? { id: msg.id } : {}),
-      conversation_id: conversationId,
-      user_id: user.id,
-      role: msg.role,
-      parts: msg.parts,
-    })
-    .select()
-    .single()
+  const checkOnly = msg.role === 'user' ? msg.checkOnly === true : !msg.replyTo
 
-  if (error) {
-    if (msg.id) {
-      const { data: existing, error: lookupError } = await supabase
-        .from('ai_messages')
-        .select('*')
-        .eq('id', msg.id)
-        .eq('conversation_id', conversationId)
-        .eq('user_id', user.id)
-        .maybeSingle()
+  async function write(owner: string, verify: boolean) {
+    const { data, error } = await supabase
+      .rpc('write_ai_message', {
+        p_conversation_id: conversationId,
+        p_user_id: owner,
+        p_message_id: msg.id,
+        p_role: msg.role,
+        p_parts: msg.parts,
+        p_reply_to: msg.role === 'assistant' ? (msg.replyTo ?? null) : null,
+        p_branch: msg.role === 'user' ? (msg.branch ?? null) : null,
+        p_check_only: verify,
+      })
+      .single()
 
-      if (!lookupError && existing && existing.role === msg.role) {
-        invalidateConversationMessages(conversationId)
+    if (error?.code === 'PS409') throw new MessageBranchConflict()
+    if (error) throw error
 
-        return mapMessage(existing)
-      }
-    }
+    if (!data) throw new Error('未能确认消息保存结果，请刷新核对。')
 
-    throw error
+    const saved = mapMessage(data)
+
+    if (
+      saved.id !== msg.id ||
+      saved.role !== msg.role ||
+      saved.userId !== owner ||
+      saved.conversationId !== conversationId ||
+      (msg.role === 'assistant' && saved.replyTo !== msg.replyTo)
+    )
+      throw new Error('未能确认消息保存结果，请刷新核对。')
+
+    return saved
   }
 
-  invalidateConversationMessages(data.conversation_id)
+  try {
+    return await write(user.id, checkOnly)
+  } catch (error) {
+    if (
+      checkOnly ||
+      error instanceof MessageBranchConflict ||
+      !acceptsOwner(user.id)
+    )
+      throw error
 
-  return mapMessage(data)
+    // 断线可能发生在提交之后。只核对原操作号，绝不再发一次替换或插入。
+    try {
+      return await write(user.id, true)
+    } catch {
+      throw error
+    }
+  } finally {
+    invalidateConversationMessages(conversationId)
+  }
 }
 
 // null 表示所见消息已变或已不存在。只用实际回执更新页面。

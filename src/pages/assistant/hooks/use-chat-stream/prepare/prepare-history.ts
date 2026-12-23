@@ -1,6 +1,9 @@
-import type { AssistantSendTurn, SendLifecycle } from '../types'
+import type { AssistantSendTurn, HistoryRewrite, SendLifecycle } from '../types'
 import { messageText } from '../response/messages'
-import type { AiMessage } from '@/modules/assistant/contracts/types'
+import {
+  captureMessageBranch,
+  requireUnchangedBranch,
+} from '@/modules/assistant/domain/message-branch'
 import { toast } from 'sonner'
 import {
   createUserParts,
@@ -9,13 +12,13 @@ import {
 import { freezeSourceScope } from '../../../store/source-scope'
 import type { AssistantRun } from '@/flows/assistant/tools/assistant-run'
 import { listMessages } from '@/composition/assistant/history'
-import { truncateMessages } from '@/composition/assistant/conversations'
+import { insertMessage } from '@/composition/assistant/conversations'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils/error'
 import useAssistantStore, { cancelActiveAssistantRun } from '../../../store'
 
 export async function prepareSendHistory(
-  truncateFrom: AiMessage,
+  rewrite: HistoryRewrite,
   initialState: ReturnType<typeof useAssistantStore.getState>,
   execution: AssistantRun,
   lifecycle: SendLifecycle,
@@ -39,15 +42,25 @@ export async function prepareSendHistory(
   })
 
   try {
-    let boundaryMessage = truncateFrom
+    let boundaryMessage = rewrite.boundary
     let history = initialState.messages
     let hasMore = initialState.hasMoreMessages
 
-    // 当前页可能恰好从助手消息开始：在锁内补齐它对应的用户消息。
-    while (boundaryMessage.role === 'assistant') {
+    // 页首只有回答时，只补读与其相邻的原提问。若还有未显示的回答，
+    // 先让用户看到它们，不可把后来读取的整页都纳入删除范围。
+    const missingQuestion = boundaryMessage.role === 'assistant'
+
+    let branch = requireUnchangedBranch(
+      history,
+      missingQuestion ? (history[0] ?? boundaryMessage) : boundaryMessage,
+      rewrite.expected,
+    )
+
+    if (missingQuestion) {
       const page = await listMessages(initialConversationId, {
         before: history[0],
-        limit: 30,
+        limit: 1,
+        signal: controller.signal,
       })
 
       if (!ownsCurrentRun(initialConversationId)) {
@@ -56,43 +69,44 @@ export async function prepareSendHistory(
         return null
       }
 
-      history = [...page.messages, ...history]
+      const user = page.messages[0]
+
+      if (
+        !user ||
+        user.role !== 'user' ||
+        (boundaryMessage.replyTo && boundaryMessage.replyTo !== user.id)
+      )
+        throw new Error('请先加载更早的对话并核对原提问。')
+
+      history = [user, ...history]
       hasMore = page.hasMore
-
-      const user = [...page.messages]
-        .reverse()
-        .find((message) => message.role === 'user')
-
-      if (user) {
-        boundaryMessage = user
-        trimmed = messageText(user).trim()
-        references = getUserReferences(user.parts)
-        frozenSources = freezeSourceScope(
-          user.parts.find((part) => part.type === 'source-scope')?.sources ??
-            [],
-          references,
-        )
-        userParts = [
-          ...createUserParts(trimmed, references),
-          {
-            type: 'source-scope',
-            sources: frozenSources,
-            targetResumeId: execution.targetResumeId,
-          },
-        ]
-        localUser.parts = userParts
-      } else if (!page.hasMore) {
-        throw new Error('未找到对应的用户消息')
-      }
+      boundaryMessage = user
+      branch = [...captureMessageBranch([user], user), ...branch]
+      trimmed = messageText(user).trim()
+      references = getUserReferences(user.parts)
+      frozenSources = freezeSourceScope(
+        user.parts.find((part) => part.type === 'source-scope')?.sources ?? [],
+        references,
+      )
+      userParts = [
+        ...createUserParts(trimmed, references),
+        {
+          type: 'source-scope',
+          sources: frozenSources,
+          targetResumeId: execution.targetResumeId,
+        },
+      ]
+      localUser.parts = userParts
     }
 
     if (!trimmed && !references.length)
       throw new Error('用户消息为空，无法重新生成')
 
-    await truncateMessages(
+    const saved = await insertMessage(
       initialConversationId,
-      boundaryMessage.id,
-      initialUserId,
+      { id: execution.submissionId, role: 'user', parts: userParts, branch },
+      (owner) =>
+        owner === initialUserId && ownsCurrentRun(initialConversationId),
     )
 
     const state = useAssistantStore.getState()
@@ -112,17 +126,21 @@ export async function prepareSendHistory(
       )
 
       useAssistantStore.setState({
-        messages: canSend ? [...kept, localUser] : kept,
+        // 停止生成只取消后续模型请求，已提交的用户消息仍然存在。
+        messages: [...kept, saved],
         hasMoreMessages: hasMore,
-        // 已删除边界仍可作为严格小于的游标，继续加载更早的历史。
+        // 继续从保留的最早一条向前翻页。
         oldestMessageCursor: {
-          createdAt: (kept[0] ?? boundaryMessage).createdAt,
-          id: (kept[0] ?? boundaryMessage).id,
+          createdAt: (kept[0] ?? saved).createdAt,
+          id: (kept[0] ?? saved).id,
         },
         targetMessageId: null,
       })
     }
     if (!canSend) {
+      if (state.abortController === controller)
+        useAssistantStore.setState({ streaming: false, abortController: null })
+
       finishConversationRun()
 
       return null
@@ -134,7 +152,9 @@ export async function prepareSendHistory(
         abortController: null,
       })
 
-      toast.error('更新历史失败', { description: getErrorMessage(error) })
+      toast.error('未能确认重新生成，请先保留输入', {
+        description: getErrorMessage(error),
+      })
     }
 
     finishConversationRun()

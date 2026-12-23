@@ -410,3 +410,21 @@ export function transitionJobWorkflow<T extends JobWorkflow>(
     interview_sub_stages: rounds,
   })
 }
+
+// 删除来源岗位会自动清空转岗的来源并改变其修订。同一批次先删除转岗，再处理其来源。
+export function jobDeletionBatches(jobs: JobApplication[]) {
+  let pending = jobs
+  const batches: JobApplication[][] = []
+
+  while (pending.length) {
+    const sources = new Set(pending.map((job) => job.referred_from_job_id))
+    const ready = pending.filter((job) => !sources.has(job.id))
+
+    if (!ready.length) throw new Error('转岗来源互相引用，请先核对岗位。')
+
+    batches.push(ready)
+    pending = pending.filter((job) => sources.has(job.id))
+  }
+
+  return batches
+}

@@ -12,9 +12,26 @@ import { request } from './request'
 
 function getExperienceOperation(
   operationId: string,
+  ownerId: string,
   signal?: AbortSignal,
 ): Promise<ExperienceOperation | null> {
-  return request({ action: 'operation', operationId }, { signal })
+  return request({ action: 'operation', operationId }, { signal, ownerId })
+}
+
+function verifySavedSource(options: SaveOptions, result: ExperienceSaveResult) {
+  if (
+    !result?.source?.id ||
+    !result.versionId ||
+    (options.sourceId && result.source.id !== options.sourceId) ||
+    (result.source.conversationId ?? null) !== (options.conversationId ?? null)
+  )
+    throw new ExperienceSourceError(
+      '未能确认保存的资料，请核对本次操作。',
+      'save_unknown',
+      'unknown',
+    )
+
+  return result
 }
 
 async function confirmedSave(
@@ -36,16 +53,30 @@ async function confirmedSave(
       'operation_conflict',
     )
 
-  if (operation.status === 'ready' && operation.result) return operation.result
+  if (operation.status === 'ready' && operation.result)
+    return verifySavedSource(options, operation.result)
 }
 
 export async function saveExperienceSource(
   options: SaveOptions,
 ): Promise<ExperienceSaveResult> {
-  const { file, signal, firstAttempt, ...input } = options
+  const { ownerId, file, signal, firstAttempt, ...input } = options
 
   if (!firstAttempt) {
-    const previous = await getExperienceOperation(input.operationId, signal)
+    const previous = await getExperienceOperation(
+      input.operationId,
+      ownerId,
+      signal,
+    )
+
+    if (!previous)
+      throw new ExperienceSourceError(
+        input.sourceId
+          ? '未找到上次的保存记录，请核对资料后重新上传。'
+          : '未找到上次的保存记录，资料可能已删除。确认后可重新新增。',
+        'operation_missing',
+      )
+
     const saved = await confirmedSave(options, previous)
 
     if (saved) return saved
@@ -53,9 +84,15 @@ export async function saveExperienceSource(
 
   try {
     // 旧版服务会把每次换版的标题当成改名，不能向它发送新版换版意图。
-    const action = input.sourceId === undefined ? 'save' : 'save-version'
+    const action =
+      input.sourceId === undefined ? 'save-archive' : 'replace-archive'
 
-    return await request({ action, ...input }, { file, signal })
+    const result = await request<ExperienceSaveResult>(
+      { action, replayOnly: !firstAttempt, ...input },
+      { file, signal, ownerId },
+    )
+
+    return verifySavedSource(options, result)
   } catch (error) {
     if (
       !(error instanceof ExperienceSourceError) ||
@@ -65,6 +102,7 @@ export async function saveExperienceSource(
 
     const operation = await getExperienceOperation(
       input.operationId,
+      ownerId,
       signal,
     ).catch(() => null)
 

@@ -1,6 +1,7 @@
 import type { ExtractedExperienceFile } from './types'
 
 export type SaveOptions = {
+  ownerId: string
   operationId: string
   sourceId?: string
   conversationId?: string
@@ -9,5 +10,6 @@ export type SaveOptions = {
   extracted: ExtractedExperienceFile
   file?: File
   signal?: AbortSignal
-  firstAttempt?: boolean
+  firstAttempt: boolean
+  expectedRevision?: string
 }

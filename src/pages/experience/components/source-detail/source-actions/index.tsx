@@ -55,7 +55,13 @@ export function SourceActions({
   onRenamed: (source: ExperienceSource) => void
 }) {
   const [renameOpen, setRenameOpen] = useState(false)
-  const [deleteOpen, setDeleteOpen] = useState(false)
+
+  const [deletion, setDeletion] = useState<{
+    id: string
+    revision: string
+  } | null>(null)
+
+  const deleteOpen = deletion?.id === sourceId
   const [updateOpen, setUpdateOpen] = useState(false)
   const [relationOpen, setRelationOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -225,7 +231,7 @@ export function SourceActions({
               onSelect={() =>
                 requestDialog(() => {
                   setError(null)
-                  setDeleteOpen(true)
+                  setDeletion({ id: sourceId, revision: source.updatedAt })
                 })
               }
             >
@@ -248,6 +254,7 @@ export function SourceActions({
         onOpenChange={setUpdateOpen}
         sourceId={sourceId}
         sourceName={source.name}
+        sourceRevision={source.updatedAt}
         onComplete={(references) => {
           const reference = references.find(
             (item) => item.sourceId === sourceId,
@@ -298,7 +305,10 @@ export function SourceActions({
       <DeleteSourceDialog
         sourceId={sourceId}
         open={deleteOpen}
-        onOpenChange={setDeleteOpen}
+        revision={deletion?.revision ?? ''}
+        onOpenChange={(open) => {
+          if (!open) setDeletion(null)
+        }}
         operation={{ busy, error, perform }}
       />
     </>

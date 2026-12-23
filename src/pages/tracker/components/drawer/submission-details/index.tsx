@@ -35,6 +35,7 @@ export default function SubmissionDetails({
   const reduce = useReducedMotion()
   const returnFocusRef = useRef(document.activeElement)
   const [open, setOpen] = useState(true)
+  const [scope] = useState(getTrackerAccountScope)
   const [date, setDate] = useState(record.submitted_on)
   const [channel, setChannel] = useState(record.channel ?? '')
   const [note, setNote] = useState(record.note ?? '')
@@ -57,7 +58,13 @@ export default function SubmissionDetails({
       return
     }
 
-    const scope = getTrackerAccountScope()
+    if (
+      busy ||
+      !isTrackerAccountScopeCurrent(scope) ||
+      scope.userId !== record.user_id
+    )
+      return
+
     let confirmed = saved
 
     setBusy(true)
@@ -66,7 +73,7 @@ export default function SubmissionDetails({
     try {
       if (!saved) {
         const updated = await updateJobSubmissionDetails(
-          record.id,
+          record,
           {
             submittedOn: date,
             channel: channel.trim() || null,
@@ -86,7 +93,8 @@ export default function SubmissionDetails({
       if (!isTrackerAccountScopeCurrent(scope)) return
 
       await useTrackerStore.getState().refreshSubmissionJob(record.job_id)
-      setOpen(false)
+
+      if (isTrackerAccountScopeCurrent(scope)) setOpen(false)
     } catch (cause) {
       if (isTrackerAccountScopeCurrent(scope))
         setError(

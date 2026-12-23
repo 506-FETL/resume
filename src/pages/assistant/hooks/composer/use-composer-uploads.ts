@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { uniqueReferences } from '@/modules/assistant/application/references'
 import { persistExperienceUpload } from '@/flows/experience/upload/persist'
-import { ExperienceSourceError } from '@/modules/experience/contracts/types'
+import {
+  type UploadAttempt,
+  uploadFailure,
+} from '@/modules/experience/domain/upload-attempt'
 import type { ExtractedExperienceFile } from '@/modules/experience/contracts/types'
 import { createConversation } from '@/composition/assistant/conversations'
 import { useExperienceSourcesStore } from '@/flows/experience/sources'
@@ -27,6 +30,7 @@ type UploadConversation = {
 }
 
 type UploadTask = {
+  attempt?: UploadAttempt
   operationId: string
   file: File
   extracted?: ExtractedExperienceFile
@@ -183,6 +187,7 @@ export function useComposerUploads() {
 
       const result = await persistExperienceUpload({
         operationId: task.operationId,
+        firstAttempt: !task.attempt,
         conversationId: target.conversationId,
         name: task.file.name.slice(0, 160),
         file: task.file,
@@ -192,6 +197,7 @@ export function useComposerUploads() {
           task.extracted = extracted
         },
         onSaving: () => {
+          task.attempt = 'sent'
           task.status = 'saving'
           publish()
         },
@@ -229,10 +235,7 @@ export function useComposerUploads() {
         return
       }
 
-      task.status =
-        error instanceof ExperienceSourceError && error.outcome === 'unknown'
-          ? 'unknown'
-          : 'failed'
+      Object.assign(task, uploadFailure(error))
       task.error = error instanceof Error ? error.message : '文件保存失败'
     } finally {
       unsubscribe()
@@ -300,7 +303,22 @@ export function useComposerUploads() {
         run(task)
       }
     },
-    retry: (task: UploadTask) => {
+    retry: (task: UploadTask, confirmedId?: string) => {
+      if (
+        jobsRef.current.get(task.operationId) !== task ||
+        !isCurrentUpload(task)
+      )
+        return
+      if (task.status !== 'failed' && task.status !== 'unknown') return
+      if (task.attempt === 'new-required') {
+        if (confirmedId !== task.operationId) return
+
+        jobsRef.current.delete(task.operationId)
+        task.operationId = crypto.randomUUID()
+        task.attempt = undefined
+        jobsRef.current.set(task.operationId, task)
+      }
+
       run(task)
     },
     remove: (task: UploadTask) => {

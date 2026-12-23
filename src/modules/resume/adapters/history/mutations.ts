@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { versionEdits } from '../../domain/metadata'
 import { resumeReferenceDate } from '@/modules/resume/contracts/history'
 import { resumeChanges } from '@/modules/resume/application/changes'
@@ -5,6 +6,7 @@ import supabase from '@/lib/transport/supabase/client'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
 import type {
   CreateResumeHistoryVersionInput,
+  HistoryVersionDeletion,
   ResumeHistoryVersionListItem,
   ResumeHistoryVersionListRow,
   ResumeHistoryVersionRow,
@@ -110,23 +112,98 @@ export async function updateResumeHistoryVersion(
   return data as ResumeHistoryVersionListRow
 }
 
-export async function deleteResumeHistoryVersion(id: number) {
-  const user = await readSessionOwner()
+const deletionTarget = z.object({
+  ownerId: z.uuid(),
+  resumeId: z.uuid(),
+  resumeName: z.string().nullable(),
+  versionId: z.number().int().positive(),
+  versionNo: z.number().int().positive(),
+  name: z.string().nullable(),
+  revision: z.iso.datetime({ offset: true }),
+  events: z.array(z.tuple([z.uuid(), z.number().int().nonnegative()])),
+})
 
-  if (!user) {
-    throw new Error('用户未登陆')
-  }
+function deletionFailure(code: string, message: string) {
+  if (code === 'PS409')
+    return new Error('版本信息或评论已变化，请刷新后重新确认')
+  if (code === 'PS412' || code === '23503')
+    return new Error(
+      '此版本仍被分享引用。请先在分享管理中更换版本或删除相关链接，包括已归档的链接。',
+    )
+  if (code === 'P0002' || code === '42501')
+    return new Error('版本已删除或当前账号不可访问')
 
-  const { error } = await supabase.rpc(
-    'delete_resume_history_version_with_comments',
+  return new Error(message)
+}
+
+export async function prepareHistoryVersionDeletion(
+  id: number,
+  original?: ResumeHistoryVersionListItem,
+): Promise<HistoryVersionDeletion> {
+  const owner = await readSessionOwner()
+
+  if (!owner) throw new Error('用户未登录')
+
+  const { data, error } = await supabase.rpc(
+    'prepare_history_version_deletion',
     {
-      p_history_version_id: id,
+      p_version_id: id,
+      p_seen: original
+        ? {
+            id: original.id,
+            version_no: original.version_no,
+            version_name: original.version_name,
+            description: original.description,
+            milestone_name: original.milestone_name,
+            tags:
+              original.storedTags === undefined
+                ? original.tags
+                : original.storedTags,
+            company_id: original.company_id,
+            submitted_at: original.submitted_at,
+          }
+        : null,
     },
   )
 
-  if (error) {
-    throw error
-  }
+  if (error) throw deletionFailure(error.code, '暂时无法核对版本，请重试')
+
+  const target = deletionTarget.safeParse(data)
+
+  if (
+    !target.success ||
+    target.data.versionId !== id ||
+    target.data.ownerId !== owner.id
+  )
+    throw new Error('未能核对待删除的版本，请重新打开')
+
+  return target.data
+}
+
+export async function deleteResumeHistoryVersion(
+  target: HistoryVersionDeletion,
+) {
+  const user = await readSessionOwner()
+  const id = target.versionId
+
+  if (!user || user.id !== target.ownerId)
+    throw new Error('账号已切换，请重新核对待删除的版本')
+
+  const { data, error } = await supabase.rpc(
+    'delete_confirmed_history_version',
+    {
+      p_owner: user.id,
+      p_resume_id: target.resumeId,
+      p_version_id: id,
+      p_revision: target.revision,
+      p_events: target.events,
+    },
+  )
+
+  if (error)
+    throw deletionFailure(error.code, '未能确认版本已删除，请刷新后核对')
+  if (data !== id || (await readSessionOwner())?.id !== user.id)
+    throw new Error('未能确认版本已删除，请回到原账号核对')
 
   resumeChanges.publish(user.id, 'version')
 

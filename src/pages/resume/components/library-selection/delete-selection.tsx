@@ -9,6 +9,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
+import { useDeletionConfirmation } from '../../hooks/use-deletion-confirmation'
 import type { LibrarySelection } from '../../hooks/use-library-selection'
 import TemplateBadge from '../template-badge'
 
@@ -20,6 +21,11 @@ export default function DeleteSelectionDialog({
   const { open, setOpen, busy, confirm, restoreFocus, rows } = state
   const local = rows.filter((item) => item.isOffline).length
   const cloud = rows.length - local
+
+  const { targets, consequence, failed, retry } = useDeletionConfirmation(
+    open,
+    rows,
+  )
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -37,7 +43,7 @@ export default function DeleteSelectionDialog({
           </DialogTitle>
           <DialogDescription className='leading-relaxed'>
             {cloud > 0 &&
-              `${cloud} 份云端简历及其历史版本、评论将永久删除，分享链接也会失效。`}
+              `${cloud} 份云端简历将永久删除，无法恢复。${consequence}`}
             {local > 0 &&
               `${local} 份本地简历将从此浏览器删除，可在删除后 10 秒内撤销。`}
           </DialogDescription>
@@ -85,12 +91,13 @@ export default function DeleteSelectionDialog({
             取消
           </Button>
           <Button
-            variant='destructive'
-            aria-busy={busy}
-            disabled={busy || !rows.length}
-            onClick={confirm}
+            variant={failed ? 'outline' : 'destructive'}
+            aria-busy={busy || (!targets && !failed)}
+            disabled={busy || !rows.length || (!targets && !failed)}
+            onClick={() => (targets ? confirm(targets) : retry())}
           >
-            {busy ? <Spinner aria-label='正在删除' /> : <Trash2 />}确认删除
+            {!failed && (busy ? <Spinner aria-label='正在删除' /> : <Trash2 />)}
+            {failed ? '重新核对' : '确认删除'}
           </Button>
         </DialogFooter>
       </DialogContent>

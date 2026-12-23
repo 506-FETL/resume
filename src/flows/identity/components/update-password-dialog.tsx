@@ -1,5 +1,6 @@
 import { Lock } from 'lucide-react'
-import React, { useCallback, useState } from 'react'
+import { accountIdentity } from '@/composition/identity/account'
+import React, { useCallback, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -17,6 +18,7 @@ import { changePassword } from '@/composition/identity/password'
 import { Spinner } from '@/components/ui/spinner'
 
 export function UpdatePasswordDialog() {
+  const ownerRef = useRef<ReturnType<typeof accountIdentity.getState>>(null)
   const [open, setOpen] = useState(false)
   const [oldPassword, setOldPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -58,12 +60,19 @@ export function UpdatePasswordDialog() {
   }, [oldPassword, newPassword, confirmPassword])
 
   const handleUpdatePassword = useCallback(async () => {
-    if (loading || !validatePassword()) return
+    const owner = ownerRef.current
+
+    if (!owner || loading || !validatePassword()) return
+
+    const current = () =>
+      accountIdentity.getState().accountRevision === owner.accountRevision
 
     setLoading(true)
 
     try {
-      const result = await changePassword(oldPassword, newPassword)
+      const result = await changePassword(owner, oldPassword, newPassword)
+
+      if (!current()) return
 
       if (result === 'missing-user') {
         toast.error('无法获取用户信息')
@@ -82,9 +91,8 @@ export function UpdatePasswordDialog() {
       setOldPassword('')
       setNewPassword('')
       setConfirmPassword('')
-    } catch (error) {
-      console.error('Failed to update password:', error)
-      toast.error('密码修改失败，请稍后重试')
+    } catch {
+      if (current()) toast.error('密码修改未确认，请核对登录状态后重试')
     } finally {
       setLoading(false)
     }
@@ -92,6 +100,9 @@ export function UpdatePasswordDialog() {
 
   const changeOpen = (nextOpen: boolean) => {
     if (loading) return
+
+    ownerRef.current = nextOpen ? accountIdentity.getState() : null
+
     if (nextOpen) {
       setOldPassword('')
       setNewPassword('')

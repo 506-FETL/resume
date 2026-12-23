@@ -1,4 +1,7 @@
-import type { JobFieldsPatch } from '../../contracts/commands'
+import type {
+  JobFieldsPatch,
+  JobDeletionTarget,
+} from '../../contracts/commands'
 import type { FollowUpPeriod } from '../../contracts/follow-up'
 import type {
   AccountGuard,
@@ -74,17 +77,14 @@ export interface WorkflowCommands {
     guard: TrackerRequestGuard,
     current: JobApplication,
   ): Promise<JobApplication>
-  deleteCompany(id: string, guard: TrackerRequestGuard): Promise<void>
-  reassignTrackerProcess(
-    id: string,
-    companyId: string,
+  deleteCompany(
+    target: JobDeletionTarget,
     guard: TrackerRequestGuard,
-  ): Promise<
-    Pick<
-      JobApplication,
-      'tracker_company_id' | 'company' | 'company_logo' | 'updated_at'
-    >
-  >
+  ): Promise<{ cleanupPending: boolean }>
+  cleanupDeletedSubmissionFiles(
+    ownerId: string,
+    guard: TrackerRequestGuard,
+  ): Promise<void>
   reopenTrackerProcess(
     input: ReopenProcessInput,
     guard: TrackerRequestGuard,

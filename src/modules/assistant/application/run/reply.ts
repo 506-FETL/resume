@@ -5,6 +5,7 @@ interface ReplyTarget {
   ownerId: string
   conversationId: string
   messageId: string
+  replyTo: string
   signal: AbortSignal
 }
 
@@ -74,7 +75,7 @@ export async function persistAssistantReply(
 }
 
 export async function completeAssistantReply(
-  { ownerId, conversationId, messageId, signal }: ReplyTarget,
+  { ownerId, conversationId, messageId, replyTo, signal }: ReplyTarget,
   ports: ReplyPorts,
 ): Promise<ReplyOutcome> {
   let draft: AiMessagePart[] = []
@@ -100,6 +101,7 @@ export async function completeAssistantReply(
 
   const pending: AiMessage = {
     id: messageId,
+    replyTo,
     userId: ownerId,
     conversationId,
     role: 'assistant',
@@ -121,6 +123,6 @@ export async function completeAssistantReply(
     return stopped ? { ...stopped, saved } : { kind: 'complete', saved }
   } catch (error) {
     // 丢回执时冻结已发送的最终载荷，不再写入第二份「中断」消息。
-    return { kind: 'paused', pending, error: stopped?.error ?? error }
+    return { kind: 'paused', pending, error }
   }
 }

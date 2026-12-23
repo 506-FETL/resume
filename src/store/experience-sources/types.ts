@@ -47,7 +47,11 @@ export interface ExperienceStore {
     expectedName: string,
     signal?: AbortSignal,
   ) => Promise<ExperienceSource>
-  remove: (sourceId: string, signal?: AbortSignal) => Promise<void>
+  remove: (
+    sourceId: string,
+    revision: string,
+    signal?: AbortSignal,
+  ) => Promise<void>
 }
 
 export type ExperienceSlice<K extends keyof ExperienceStore> = StateCreator<

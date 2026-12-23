@@ -11,7 +11,7 @@ import {
   recordAssistantRunToolResult,
   type AssistantRun,
 } from '@/flows/assistant/tools/assistant-run'
-import { updateConversationDraft } from '@/flows/assistant/sessions'
+import { keepUnsavedReply } from '../../../runtime/message-persistence'
 import { refreshConversation, runAssistantReply } from '@/flows/assistant/reply'
 import { QuotaExceededError } from '@/modules/model/contracts/quota'
 import { refetchAiQuota } from '@/store/ai-quota'
@@ -56,6 +56,7 @@ export async function streamAssistantResponse(
       conversationId,
       ownerId,
       messageId: assistantMessageId,
+      replyTo: execution.submissionId,
       signal: controller.signal,
       targetResumeId,
       thinking,
@@ -127,18 +128,8 @@ export async function streamAssistantResponse(
 
   const pending = result.kind === 'complete' ? undefined : result.pending
 
-  if (pending) {
-    updateConversationDraft(
-      useAssistantStore,
-      ownerId,
-      conversationId,
-      () => ({ pendingAssistantWrite: pending }),
-      recoveryEpoch,
-    )
-
-    if (ownsView())
-      toast.error('回复保存结果待核对，队列已暂停。继续时会先保存已有进展。')
-  }
+  if (result.kind !== 'complete' && result.pending)
+    keepUnsavedReply(result.pending, result.error, recoveryEpoch)
 
   const message = result.saved ?? pending
   const current = useAssistantStore.getState()
@@ -187,9 +178,14 @@ export async function streamAssistantResponse(
         )
       : undefined
 
-    const updated = await refreshConversation(conversationId, title)
+    const updated = await refreshConversation(
+      conversationId,
+      assistantMessageId,
+      title,
+    )
 
-    if (ownsView()) useAssistantStore.getState().upsertConversation(updated)
+    if (ownsView())
+      useAssistantStore.getState().upsertConversation(updated, 'metadata')
   } catch (error) {
     if (ownsView())
       toast.error('回复已保存，对话列表更新失败', {

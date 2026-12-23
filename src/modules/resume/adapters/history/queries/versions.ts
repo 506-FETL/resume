@@ -1,11 +1,11 @@
 import supabase from '@/lib/transport/supabase/client'
+import { resolveVersionSnapshot } from '../../../application/restore-version'
 import { collectPages } from '@/lib/transport/supabase/pagination'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
 import type {
   ResumeHistoryShareReleaseRow,
   ResumeHistoryVersionRow,
   ResumeHistoryVersionSummaryRecord,
-  ResumeSnapshot,
   ResumeVersionListItem,
 } from '@/modules/resume/contracts/history'
 import {
@@ -23,7 +23,7 @@ export async function getFrozenVersionForRestore(
 
   const { data, error } = await supabase
     .from('resume_config_versions')
-    .select('version_no,version_name,milestone_name,tags')
+    .select('id,version_no,updated_at')
     .eq('id', versionId)
     .eq('resume_id', resumeId)
     .eq('user_id', user.id)
@@ -126,8 +126,7 @@ export async function getResumeHistoryVersionSnapshot(
     throw error
   }
 
-  return (data as { snapshot: ResumeSnapshot | Record<string, unknown> })
-    .snapshot
+  return resolveVersionSnapshot(data.snapshot)
 }
 
 export async function listResumeHistoryVersionSummaries(resumeId?: string) {

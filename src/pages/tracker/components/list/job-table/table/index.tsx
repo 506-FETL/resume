@@ -21,10 +21,14 @@ import {
 import { Checkbox } from '@/components/ui/checkbox'
 import { DURATION, EASE } from '@/lib/motion'
 import { APPLICATION_STATUS_CONFIG } from '@/pages/tracker/const'
-import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
+import {
+  captureJobDeletion,
+  isTrackerAccountScopeError,
+} from '@/store/tracker/account-scope'
 import useTrackerStore, {
   getTrackerConflictAction,
 } from '@/pages/tracker/store'
+import type { JobDeletionTarget } from '@/modules/tracker/contracts/commands'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { CompanyGroupTitle } from '../company-group-title'
 import { SortableHead } from '../sortable-head'
@@ -67,7 +71,7 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
   )
 
   const [pendingDeleteJob, setPendingDeleteJob] =
-    useState<JobApplication | null>(null)
+    useState<JobDeletionTarget | null>(null)
 
   const [pendingStatus, setPendingStatus] = useState<{
     job: JobApplication
@@ -116,15 +120,18 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
     [commitStatus],
   )
 
-  const handleDelete = async (job: JobApplication) => {
+  const handleDelete = async (job: JobDeletionTarget) => {
     try {
-      await deleteJob(job.id)
+      await deleteJob(job)
       toast.success('已删除')
     } catch (error) {
       if (isTrackerAccountScopeError(error)) return
 
       console.error('Failed to delete job:', error)
-      toast.error('删除失败', { description: getTrackerErrorMessage(error) })
+
+      toast.error(
+        getTrackerErrorMessage(error, '无法确认删除结果，请刷新后核对。'),
+      )
     }
   }
 
@@ -133,7 +140,7 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
       const next = !job.archived
 
       try {
-        await saveJobFields(job.id, { archived: next })
+        await saveJobFields(job.id, { archived: next }, job)
       } catch (error) {
         if (isTrackerAccountScopeError(error)) return
 
@@ -244,7 +251,9 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
                   layoutKey={layoutKey}
                   onStatusChange={handleStatusChange}
                   onArchive={handleArchive}
-                  onDelete={setPendingDeleteJob}
+                  onDelete={(job) =>
+                    setPendingDeleteJob(captureJobDeletion(job))
+                  }
                 />,
               ])}
             </AnimatePresence>
@@ -290,7 +299,7 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>确认删除职位？</AlertDialogTitle>
             <AlertDialogDescription>
-              {`「${pendingDeleteJob?.company ?? ''} - ${pendingDeleteJob?.position ?? ''}」将永久删除，无法恢复。`}
+              {`「${pendingDeleteJob?.company ?? ''} - ${pendingDeleteJob?.position ?? ''}」及其投递记录、原件和历次更正文件将永久删除，无法恢复。`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -27,7 +27,11 @@ export default function FormatterTool({
   onResumeUpdated,
 }: FormatterToolProps) {
   const report = useAtsStore((s) => s.currentAtsConfig)
-  const [edits, setEdits] = useState<Edits>({})
+
+  const [edits, setEdits] = useState<Edits>(
+    () => useAtsStore.getState().appliedSuggestionDrafts(report) ?? {},
+  )
+
   const [selected, setSelected] = useState<string[]>([])
   const [multiple, setMultiple] = useState(false)
   const [busy, setBusy] = useState<string>()

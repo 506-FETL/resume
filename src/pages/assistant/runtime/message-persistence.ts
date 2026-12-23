@@ -4,7 +4,11 @@ import type {
 } from '@/modules/assistant/contracts/types'
 import { toast } from 'sonner'
 import { updateMessage } from '@/composition/assistant/conversations'
-import { getHistoricalMessage } from '@/composition/assistant/history'
+import { MessageBranchConflict } from '@/modules/assistant/contracts/history'
+import {
+  getHistoricalMessage,
+  listMessages,
+} from '@/composition/assistant/history'
 import useUserStore from '@/store/user'
 import useAssistantStore from '../store'
 import {
@@ -80,6 +84,41 @@ export async function persistAssistantMessageUpdate(
   return false
 }
 
+// 待保存的回答已失去原提问时，沿用现有的冲突核对入口，不再自动补写回答。
+export function keepUnsavedReply(
+  pending: AiMessage,
+  error: unknown,
+  epoch: number,
+) {
+  const changed = error instanceof MessageBranchConflict
+
+  updateConversationDraft(
+    useAssistantStore,
+    pending.userId,
+    pending.conversationId,
+    (draft) =>
+      changed
+        ? {
+            pendingAssistantWrite: null,
+            pendingMessageUpdates: [
+              ...draft.pendingMessageUpdates.filter(
+                (message) => message.id !== pending.id,
+              ),
+              { ...pending, conflict: true },
+            ],
+          }
+        : { pendingAssistantWrite: pending },
+    epoch,
+  )
+
+  if (isCurrent(pending, epoch))
+    toast.error(
+      changed
+        ? '原对话已变化，回复未追加。请复制需要保留的内容后核对云端记录。'
+        : '回复保存结果待核对，队列已暂停。继续时会先保存已有进展。',
+    )
+}
+
 export async function acceptCloudMessage(pending: PendingMessageUpdate) {
   const epoch = getDraftRecoveryEpoch(pending.userId)
 
@@ -88,6 +127,26 @@ export async function acceptCloudMessage(pending: PendingMessageUpdate) {
     useAssistantStore.getState().pendingMessageUpdates[0] === pending
 
   if (!pending.conflict || !active()) return
+
+  if (pending.replyTo && !pending.basis) {
+    const page = await listMessages(pending.conversationId)
+
+    if (!active()) return
+
+    const state = useAssistantStore.getState()
+
+    useAssistantStore.setState({
+      messages: page.messages,
+      oldestMessageCursor: page.messages[0] ?? null,
+      hasMoreMessages: page.hasMore,
+      targetMessageId: null,
+      pendingMessageUpdates: state.pendingMessageUpdates.slice(1),
+    })
+
+    state.bumpCanvasRefresh()
+
+    return
+  }
 
   const saved = await getHistoricalMessage(
     pending.userId,

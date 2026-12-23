@@ -33,6 +33,8 @@ export type ExperienceInput =
   | { action: 'operation'; operationId: string }
   | {
       action: 'save'
+      replayOnly: boolean
+      expectedRevision?: string
       operationId: string
       sourceId?: string
       conversationId?: string
@@ -51,8 +53,13 @@ export type ExperienceInput =
   | { action: 'download'; sourceId: string; versionId?: string }
   | { action: 'text'; sourceId: string; versionId: string }
   | { action: 'rename'; sourceId: string; name: string; expectedName: string }
-  | { action: 'delete'; sourceId: string }
-  | { action: 'delete-conversation'; conversationId: string }
+  | { action: 'delete'; sourceId: string; revision: string }
+  | {
+      action: 'delete-conversation'
+      conversationId: string
+      ownerId: string
+      stamp: string
+    }
   | {
       action: 'search'
       query: string
@@ -91,6 +98,14 @@ function string(value: unknown, max: number, allowEmpty = false): string {
     invalid()
 
   return value
+}
+
+function sourceRevision(value: unknown) {
+  const revision = string(value, 50)
+
+  if (!Number.isFinite(Date.parse(revision))) invalid()
+
+  return revision
 }
 
 function uuid(value: unknown): string {
@@ -279,9 +294,14 @@ export function parseExperienceInput(value: unknown): ExperienceInput {
 
     case 'operation':
       return { action, operationId: uuid(input.operationId) }
-    case 'save':
-    case 'save-version': {
-      if ((action === 'save-version') !== (input.sourceId !== undefined))
+    case 'save-archive':
+    case 'replace-archive': {
+      if (
+        typeof input.replayOnly !== 'boolean' ||
+        (action === 'replace-archive') !== (input.sourceId !== undefined) ||
+        (input.sourceId !== undefined) !==
+          (input.expectedRevision !== undefined)
+      )
         invalid('请刷新页面后重新保存这个版本。')
 
       const file = extracted(input.extracted)
@@ -294,6 +314,10 @@ export function parseExperienceInput(value: unknown): ExperienceInput {
 
       return {
         action: 'save',
+        replayOnly: input.replayOnly,
+        ...(input.expectedRevision === undefined
+          ? {}
+          : { expectedRevision: sourceRevision(input.expectedRevision) }),
         operationId: uuid(input.operationId),
         ...(input.sourceId === undefined
           ? {}
@@ -358,10 +382,19 @@ export function parseExperienceInput(value: unknown): ExperienceInput {
         expectedName: string(input.expectedName, 160),
         name: string(input.newName, 160).trim(),
       }
-    case 'delete':
-      return { action, sourceId: uuid(input.sourceId) }
-    case 'delete-conversation':
-      return { action, conversationId: uuid(input.conversationId) }
+    case 'delete-archive': {
+      const revision = sourceRevision(input.revision)
+
+      return { action: 'delete', sourceId: uuid(input.sourceId), revision }
+    }
+
+    case 'remove-confirmed-conversation':
+      return {
+        action: 'delete-conversation',
+        ownerId: uuid(input.ownerId),
+        conversationId: uuid(input.conversationId),
+        stamp: string(input.stamp, 64),
+      }
     case 'search': {
       if (!Array.isArray(input.sourceIds) || input.sourceIds.length > 200)
         invalid()

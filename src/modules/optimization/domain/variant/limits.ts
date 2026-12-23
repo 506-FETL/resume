@@ -11,8 +11,6 @@ export const MIN_CHANGES = 3
 
 export const MAX_CHANGES = 15
 
-export const MAX_VARIANT_DEPTH = 5
-
 export const REWRITE_AFTER_LENGTH_RATIO = 1.5
 
 /** 可改写字段白名单，与视图、解析和持久化映射共用同一契约。 */

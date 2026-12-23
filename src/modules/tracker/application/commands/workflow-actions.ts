@@ -55,13 +55,12 @@ export function createWorkflowActions(
     saveJobFields: (
       id: string,
       patch: JobFieldsPatch | JobPatchFactory,
-      expectedRevision?: number,
+      expected: number | JobFieldsPatch | undefined = find(id),
     ) =>
       enqueue(id, (runtime) => {
         const job = find(id)!
 
-        if (expectedRevision !== undefined)
-          assertWorkflowRevision(job, expectedRevision)
+        if (typeof expected === 'number') assertWorkflowRevision(job, expected)
 
         const changes = typeof patch === 'function' ? patch(job) : patch
 
@@ -73,7 +72,12 @@ export function createWorkflowActions(
         )
           throw new Error('流程状态和内容必须使用流程保存动作')
 
-        return writePatch(id, runtime, changes)
+        return writePatch(
+          id,
+          runtime,
+          changes,
+          typeof expected === 'object' ? expected : undefined,
+        )
       }),
     // 推进、恢复与首次投递都要先确认自己的草稿。弹窗不能占住保存队列。
     prepareWorkflowCommand: async (id: string) => {

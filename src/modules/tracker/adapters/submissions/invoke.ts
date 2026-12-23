@@ -90,7 +90,7 @@ export async function invokeSubmission(
   if (
     input.action === 'record' ||
     input.action === 'resolve' ||
-    input.action === 'update-details'
+    input.action === 'correct-details'
   )
     jobChanges.publish(owner)
 

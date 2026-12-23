@@ -70,7 +70,10 @@ export function readCloudResumeJobDescription(id: string) {
 }
 
 export function readCloudResumeMetadata(id: string) {
-  return getResumeById(id, 'resume_id,display_name,description,type')
+  return getResumeById(
+    id,
+    'resume_id,display_name,description,type,created_at,updated_at',
+  )
 }
 
 export function readCloudVariantMetadata(id: string) {

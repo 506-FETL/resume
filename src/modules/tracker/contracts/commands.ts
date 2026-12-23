@@ -1,5 +1,20 @@
+import type { TrackerAccountScope } from './account'
 import { WorkflowRevisionConflict } from './errors'
 import type { JobApplication } from './jobs'
+
+export type JobDeletionTarget = Pick<
+  JobApplication,
+  | 'id'
+  | 'user_id'
+  | 'company'
+  | 'position'
+  | 'created_at'
+  | 'updated_at'
+  | 'workflow_revision'
+  | 'focused_at'
+  | 'primary_submission_id'
+  | 'material_updated_at'
+> & { scope: TrackerAccountScope }
 
 export type JobFieldsPatch = Partial<
   Omit<JobApplication, 'id' | 'created_at' | 'user_id'>
@@ -17,6 +32,8 @@ export type CreateJobInput = Omit<
   | 'user_id'
   | 'tracker_company_id'
   | 'focused_at'
+  | 'primary_submission_id'
+  | 'material_updated_at'
 > & { tracker_company_id: string | null }
 
 export type TimelineNoteCommand =

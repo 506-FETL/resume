@@ -2,6 +2,7 @@ provider	loading	runtime	consumer	symbols
 src/modules/library/application/access.ts	static	browser	src/flows/resume/access.ts	createLibraryQueries
 src/modules/library/application/access.ts	type	browser	src/flows/resume/access.ts	export type AccessibleResumeListItem,export type AccessibleResumeRecord,export type ResumeStorage
 src/modules/library/application/commands.ts	static	browser	src/flows/resume/access.ts	createLibraryCommands
+src/modules/library/application/commands.ts	static	browser	src/store/resume-library/actions/delete-resumes.ts	deleteConfirmedResumes
 src/modules/library/application/option-pages.ts	static	browser	src/flows/resume/options/pages.ts	createOptionInvalidation
 src/modules/library/domain/search.ts	static	browser	src/store/resume-library/library/create-slice.ts	normalizeResumeLibraryQuery
 src/modules/library/domain/search.ts	static	browser	src/store/resume-library/library/load-cache.ts	matchesResumeLibraryQuery

@@ -112,7 +112,11 @@ export function deriveCanvasChanges(parts: AiMessagePart[]): CanvasChange[] {
     ) {
       const r = part.result as Record<string, unknown>
 
-      if (targetResumeId && typeof r.sectionKey === 'string' && 'before' in r)
+      if (
+        targetResumeId &&
+        typeof r.sectionKey === 'string' &&
+        detail?.kind === 'diff'
+      )
         undo = { sectionKey: r.sectionKey, before: r.before }
     }
 

@@ -1,3 +1,7 @@
+import {
+  type UploadAttempt,
+  uploadFailure,
+} from '@/modules/experience/domain/upload-attempt'
 import { createStore } from 'zustand/vanilla'
 import { observe } from '@/lib/data/observers'
 import { record } from '@/lib/diagnostics'
@@ -16,6 +20,8 @@ export interface UploadJob {
   operationId: string
   name: string
   archiveName?: string
+  attempt?: UploadAttempt
+  expectedRevision?: string
   expectedName?: string
   file?: File
   text?: string
@@ -37,6 +43,7 @@ interface QueueState {
   title: string
   text: string
   originalName?: string
+  originalRevision?: string
   conflictingName?: string
 }
 
@@ -92,6 +99,7 @@ export function createUploadQueue({
         operationId: crypto.randomUUID(),
         name: file.name.slice(0, 160),
         archiveName,
+        expectedRevision: store.getState().originalRevision,
         file,
         status: 'queued',
       }),
@@ -119,6 +127,7 @@ export function createUploadQueue({
       operationId: crypto.randomUUID(),
       name: pasteTitle(draft),
       expectedName: expectedName(draft),
+      expectedRevision: draft.originalRevision,
       text: draft.text,
       status: 'queued',
     }
@@ -155,7 +164,8 @@ export function createUploadQueue({
     try {
       const result = await persist({
         operationId,
-        firstAttempt: job.status === 'queued',
+        firstAttempt: !job.attempt,
+        expectedRevision: job.expectedRevision,
         sourceId,
         name: job.archiveName ?? job.name,
         expectedName: job.expectedName,
@@ -172,7 +182,7 @@ export function createUploadQueue({
           controller.signal.throwIfAborted()
           // 写入发出后只能等回执，不能把停止等待当成未保存。
           reading.delete(operationId)
-          update({ status: 'saving' })
+          update({ status: 'saving', attempt: 'sent' })
         },
       })
 
@@ -217,14 +227,20 @@ export function createUploadQueue({
       )
         store.setState({ conflictingName: cause.currentName })
 
+      const failure = uploadFailure(cause)
+
+      if (current() && sourceId && failure.attempt === 'revision-changed')
+        observe(
+          () => invalidate(sourceId),
+          () => record('projection', 'failed'),
+        )
+
       update({
+        ...failure,
         status:
           cause instanceof DOMException && cause.name === 'AbortError'
             ? 'cancelled'
-            : cause instanceof ExperienceSourceError &&
-                cause.outcome === 'unknown'
-              ? 'unknown'
-              : 'failed',
+            : failure.status,
         extracted,
         error: experienceError(cause),
       })
@@ -233,8 +249,49 @@ export function createUploadQueue({
     }
   }
 
-  async function save(tab: UploadTab) {
-    if (!current() || store.getState().saving) return
+  async function save(
+    tab: UploadTab,
+    confirmNew = false,
+    confirmedRevision?: string,
+  ) {
+    const draft = store.getState()
+
+    if (!current() || draft.saving) return
+
+    const pending = draft.jobs.filter((job) => job.tab === tab)
+    const waiting = pending.some((job) => job.attempt === 'new-required')
+    const changed = pending.some((job) => job.attempt === 'revision-changed')
+
+    if (waiting && !confirmNew) return
+    if (
+      changed &&
+      (!confirmedRevision ||
+        pending.some(
+          (job) =>
+            job.attempt === 'revision-changed' &&
+            job.expectedRevision === confirmedRevision,
+        ))
+    )
+      return
+
+    if (waiting || changed)
+      store.setState(({ jobs }) => ({
+        ...(changed ? { originalRevision: confirmedRevision } : {}),
+        jobs: jobs.map((job) =>
+          job.tab === tab &&
+          (job.attempt === 'new-required' || job.attempt === 'revision-changed')
+            ? {
+                ...job,
+                operationId: crypto.randomUUID(),
+                expectedRevision: changed
+                  ? confirmedRevision
+                  : job.expectedRevision,
+                attempt: undefined,
+                status: 'queued' as const,
+              }
+            : job,
+        ),
+      }))
 
     const selected = select(tab)
 
@@ -290,17 +347,23 @@ export function createUploadQueue({
         ),
       }))
     },
-    reopen(nextName = sourceName) {
-      store.setState(({ jobs, text, title, originalName }) => ({
-        jobs: jobs.filter((job) => job.status !== 'ready'),
-        ...(!text && title === (originalName ?? '')
-          ? {
-              title: nextName ?? '',
-              originalName: nextName,
-              conflictingName: undefined,
-            }
-          : {}),
-      }))
+    reopen(nextName = sourceName, revision?: string | null) {
+      store.setState(
+        ({ jobs, text, title, originalName, originalRevision }) => ({
+          jobs: jobs.filter((job) => job.status !== 'ready'),
+          originalRevision:
+            text && originalRevision
+              ? originalRevision
+              : (revision ?? undefined),
+          ...(!text && title === (originalName ?? '')
+            ? {
+                title: nextName ?? '',
+                originalName: nextName,
+                conflictingName: undefined,
+              }
+            : {}),
+        }),
+      )
     },
   }
 }

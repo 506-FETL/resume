@@ -38,12 +38,12 @@ interface ContextReader {
   ) => Promise<ContextCheckpoint | null>
   saveContextCheckpoint: (
     id: string,
-    boundary: AiMessage,
+    input: { expected: string | null; extend: boolean; messages: AiMessage[] },
     summary: string,
     fingerprint: string,
     tokens: number,
     signal: AbortSignal,
-  ) => Promise<void>
+  ) => Promise<string>
   request: RequestSummary
 }
 
@@ -121,7 +121,7 @@ export function createConversationReader({
     }))
 
     const fingerprint = JSON.stringify({
-      sourceProjectionVersion: 4,
+      sourceProjectionVersion: 5,
       resumeId: targetResumeId,
       sources: sourceVersions.sort((a, b) => a.id.localeCompare(b.id)),
     })
@@ -156,6 +156,8 @@ export function createConversationReader({
       before = page.messages[0]
     }
 
+    let expectedCheckpoint = checkpoint?.updated_at ?? null
+    let extend = Boolean(reusable)
     let summary = reusable?.summary
     let compactionFailed = false
     let compactedMessageCount = 0
@@ -284,15 +286,18 @@ export function createConversationReader({
         throw error
       }
 
-      if (!options.before)
-        await saveContextCheckpoint(
+      if (!options.before) {
+        expectedCheckpoint = await saveContextCheckpoint(
           conversationId,
-          boundary,
+          { expected: expectedCheckpoint, extend, messages: earlier },
           summary,
           fingerprint,
           estimateContextTokens(material),
           signal,
         )
+
+        extend = true
+      }
 
       messages = messages.slice(end)
       compactedMessageCount += earlier.length

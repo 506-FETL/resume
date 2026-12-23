@@ -123,8 +123,10 @@ export async function getCompanySummaryById(
     error,
     status: responseStatus,
   } = await supabase
-    .from('company')
-    .select('id,company,position,location')
+    .from('tracker_job_cards')
+    .select(
+      'id,user_id,created_at,updated_at,workflow_revision,focused_at,company,position,location,primary_submission_id,material_updated_at',
+    )
     .eq('user_id', user.id)
     .eq('id', id)
     .maybeSingle()

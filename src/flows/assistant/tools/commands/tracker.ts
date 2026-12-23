@@ -205,7 +205,7 @@ registerTool({
           const { status, ...fields } = patch
 
           await jobsPort.update(
-            jobId,
+            job,
             status as ApplicationStatus | undefined,
             fields as JobFieldsPatch,
             expectedRevision,

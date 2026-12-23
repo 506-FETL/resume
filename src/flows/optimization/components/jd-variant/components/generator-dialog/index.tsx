@@ -170,9 +170,22 @@ export function JdVariantDialog({
 
     try {
       if (jobId) {
-        const context = await bindJobResume(jobId, state.draftResumeId)
+        const original = useJobContextStore.getState().context
 
-        if (useJobContextStore.getState().context?.id !== jobId) return
+        if (original?.id !== jobId)
+          throw new Error('岗位已切换，请返回原岗位确认。')
+
+        const isCurrent = () =>
+          useJobContextStore.getState().context === original
+
+        const context = await bindJobResume(
+          jobId,
+          state.draftResumeId,
+          isCurrent,
+          original.resumeId,
+        )
+
+        if (!isCurrent()) return
 
         useJobContextStore.getState().setContext(context)
         toast.success('已设为这个岗位准备中的简历')

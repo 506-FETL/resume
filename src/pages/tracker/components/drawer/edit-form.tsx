@@ -32,17 +32,15 @@ export default function DrawerEditForm({
   onSaved,
   onCancel,
 }: DrawerEditFormProps) {
-  const { selectedJob, saveJobFields, reassignCompany, referralSource } =
-    useTrackerStore(
-      useShallow((state) => ({
-        selectedJob: state.selectedJob,
-        saveJobFields: state.saveJobFields,
-        reassignCompany: state.reassignCompany,
-        referralSource: state.jobs.find(
-          (job) => job.id === state.selectedJob?.referred_from_job_id,
-        ),
-      })),
-    )
+  const { selectedJob, saveJobFields, referralSource } = useTrackerStore(
+    useShallow((state) => ({
+      selectedJob: state.selectedJob,
+      saveJobFields: state.saveJobFields,
+      referralSource: state.jobs.find(
+        (job) => job.id === state.selectedJob?.referred_from_job_id,
+      ),
+    })),
+  )
 
   const referralId = selectedJob?.referred_from_job_id
   const owner = selectedJob?.user_id
@@ -66,19 +64,22 @@ export default function DrawerEditForm({
 
   const [saving, setSaving] = useState(false)
 
-  const parsedSalary = parseSalaryRange(selectedJob?.salary || '')
+  const [original] = useState(selectedJob)
+  const parsedSalary = parseSalaryRange(original?.salary || '')
 
-  const [formData, setFormData] = useState({
-    tracker_company_id: selectedJob?.tracker_company_id ?? null,
-    recruitment_batch: selectedJob?.recruitment_batch ?? '',
-    position: selectedJob?.position || '',
-    location: selectedJob?.location || '',
+  const [initial] = useState({
+    tracker_company_id: original?.tracker_company_id ?? null,
+    recruitment_batch: original?.recruitment_batch ?? '',
+    position: original?.position || '',
+    location: original?.location || '',
     salaryMin: parsedSalary.min,
     salaryMax: parsedSalary.max,
-    job_url: selectedJob?.job_url || '',
-    jd_text: selectedJob?.jd_text || '',
-    source: selectedJob?.source || '',
+    job_url: original?.job_url || '',
+    jd_text: original?.jd_text || '',
+    source: original?.source || '',
   })
+
+  const [formData, setFormData] = useState(initial)
 
   const handleChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
@@ -86,7 +87,8 @@ export default function DrawerEditForm({
 
   const handleSubmit = async () => {
     if (
-      !selectedJob ||
+      !original ||
+      selectedJob?.id !== original.id ||
       !formData.tracker_company_id ||
       !formData.position.trim()
     )
@@ -95,23 +97,41 @@ export default function DrawerEditForm({
     setSaving(true)
 
     try {
-      if (formData.tracker_company_id !== selectedJob.tracker_company_id)
-        await reassignCompany(selectedJob.id, formData.tracker_company_id)
+      // 只提交编辑过的字段，避免联动改写原先的薪资格式、空值或其他端刚保存的资料。
+      const patch = {
+        ...(formData.tracker_company_id !== initial.tracker_company_id && {
+          tracker_company_id: formData.tracker_company_id,
+        }),
+        ...(formData.recruitment_batch !== initial.recruitment_batch && {
+          recruitment_batch: formData.recruitment_batch.trim() || null,
+        }),
+        ...(formData.position !== initial.position && {
+          position: formData.position,
+        }),
+        ...(formData.location !== initial.location && {
+          location: formData.location,
+        }),
+        ...((formData.salaryMin !== initial.salaryMin ||
+          formData.salaryMax !== initial.salaryMax) && {
+          salary:
+            formData.salaryMin && formData.salaryMax
+              ? `${formData.salaryMin}K-${formData.salaryMax}K`
+              : formData.salaryMin
+                ? `${formData.salaryMin}K`
+                : null,
+        }),
+        ...(formData.job_url !== initial.job_url && {
+          job_url: formData.job_url || null,
+        }),
+        ...(formData.jd_text !== initial.jd_text && {
+          jd_text: formData.jd_text.trim() || null,
+        }),
+        ...(formData.source !== initial.source && {
+          source: formData.source.trim() || null,
+        }),
+      }
 
-      await saveJobFields(selectedJob.id, {
-        recruitment_batch: formData.recruitment_batch.trim() || null,
-        position: formData.position,
-        location: formData.location,
-        salary:
-          formData.salaryMin && formData.salaryMax
-            ? `${formData.salaryMin}K-${formData.salaryMax}K`
-            : formData.salaryMin
-              ? `${formData.salaryMin}K`
-              : null,
-        job_url: formData.job_url || null,
-        jd_text: formData.jd_text.trim() || null,
-        source: formData.source.trim() || null,
-      })
+      await saveJobFields(original.id, patch, original)
 
       onSaved()
     } catch (error) {

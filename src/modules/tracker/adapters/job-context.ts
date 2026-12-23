@@ -57,22 +57,18 @@ export const jobContextQueries: Omit<JobContextRepository, 'ownsResume'> = {
     return data ? toJobContext(data) : null
   },
   async bind(owner, jobId, resumeId, expectedResumeId) {
-    const query = supabase
-      .from('company')
-      .update({ resume_id: resumeId })
-      .eq('id', jobId)
-      .eq('user_id', owner)
-
-    if (expectedResumeId === null) query.is('resume_id', null)
-    else if (expectedResumeId !== undefined)
-      query.eq('resume_id', expectedResumeId)
-
-    const { data, error, status } = await query
+    const { data, error, status } = await supabase
+      .rpc('write_tracker_fields', {
+        p_job_id: jobId,
+        p_patch: { resume_id: resumeId },
+        p_expected: { resume_id: expectedResumeId },
+      })
       .select(JOB_CONTEXT_FIELDS)
       .eq(jobResumeOwner, owner)
       .single<JobContextRow>()
 
-    if (error?.code === 'PGRST116') return null
+    if (error?.code === 'PGRST116' || error?.message === 'job_fields_conflict')
+      return null
     if (error) throw trackerProcessError(error, status)
 
     return data && toJobContext(data)

@@ -5,6 +5,7 @@ import type {
 import type { SaveOptions } from '../contracts/upload'
 
 interface UploadPorts {
+  ownerId: () => string | null
   generation: () => number
   subscribe: (listener: (state: { generation: number }) => void) => () => void
   prepareFile: (file: File) => ExtractedExperienceFile
@@ -17,7 +18,8 @@ interface UploadPorts {
 export function createExperienceUpload(ports: UploadPorts) {
   return async function persistExperienceUpload(options: {
     operationId: string
-    firstAttempt?: boolean
+    firstAttempt: boolean
+    expectedRevision?: string
     sourceId?: string
     conversationId?: string
     name: string
@@ -29,7 +31,14 @@ export function createExperienceUpload(ports: UploadPorts) {
     onExtracted: (value: ExtractedExperienceFile) => void
     onSaving: () => void
   }) {
+    if (options.sourceId && !options.expectedRevision)
+      throw new Error('未能确认资料当前版本，请刷新后重新选择。')
+
     const generation = ports.generation()
+    const ownerId = ports.ownerId()
+
+    if (!ownerId) throw new Error('请先登录后使用职业档案。')
+
     const signal = options.controller.signal
 
     const unsubscribe = ports.subscribe((state) => {
@@ -57,8 +66,10 @@ export function createExperienceUpload(ports: UploadPorts) {
       options.onSaving()
 
       return await ports.save({
+        ownerId,
         operationId: options.operationId,
         firstAttempt: options.firstAttempt,
+        expectedRevision: options.expectedRevision,
         sourceId: options.sourceId,
         conversationId: options.conversationId,
         name: options.name,

@@ -92,6 +92,8 @@ export interface JobApplication {
   recruitment_batch: string | null
   referred_from_job_id: string | null
   has_submission?: boolean
+  primary_submission_id?: string | null
+  material_updated_at?: string | null
   unresolved_submissions?: boolean
   position: string
   location: string

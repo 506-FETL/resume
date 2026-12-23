@@ -7,10 +7,13 @@ import { normalizeJobWorkflow } from '@/modules/tracker/domain/process/workflow'
 import supabase from '@/lib/transport/supabase/client'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
 import { trackerLoginRequired, trackerProcessError } from '../process-error'
+import { TrackerProcessError } from '../../contracts/errors'
 import type { TrackerRequestGuard } from '../../contracts/account'
 import {
   isWorkflowWrite,
   workflowRevision,
+  storedWorkflowRevision,
+  type JobDeletionTarget,
   type CreateJobInput,
   type JobFieldsPatch,
 } from '../../contracts/commands'
@@ -41,33 +44,33 @@ export async function createCompany(
   return normalizeJobWorkflow(data)
 }
 
-// 更新公司/职位
 export async function updateCompany(
   id: string,
   updates: JobFieldsPatch,
-  assertUser?: TrackerRequestGuard,
-  current?: JobApplication,
+  assertUser: TrackerRequestGuard,
+  current: JobApplication,
 ): Promise<JobApplication> {
   const user = await readSessionOwner()
 
-  assertUser?.(user?.id ?? null)
+  assertUser(user?.id ?? null)
 
-  if (!user) throw trackerLoginRequired()
+  if (!user || user.id !== current.user_id || current.id !== id)
+    throw trackerLoginRequired()
 
   const workflow = isWorkflowWrite(updates)
+  const keys = Object.keys(updates) as (keyof JobFieldsPatch)[]
 
-  const fields = current
-    ? [
-        ...new Set([
-          ...Object.keys(updates),
-          'updated_at',
-          ...(workflow ? ['workflow_revision'] : []),
-          ...('jd_text' in updates ? ['jd_updated_at', 'source'] : []),
-          ...('stage_details' in updates ? ['status', 'activities'] : []),
-          ...('interview_sub_stages' in updates ? ['status'] : []),
-        ]),
-      ].join(',')
-    : '*'
+  const fields = [
+    ...new Set([
+      ...keys,
+      'updated_at',
+      ...(workflow ? ['workflow_revision'] : []),
+      ...('tracker_company_id' in updates ? ['company', 'company_logo'] : []),
+      ...('jd_text' in updates ? ['jd_updated_at', 'source'] : []),
+      ...('stage_details' in updates ? ['status', 'activities'] : []),
+      ...('interview_sub_stages' in updates ? ['status'] : []),
+    ]),
+  ].join(',')
 
   const query = workflow
     ? supabase.rpc('write_tracker_workflow', {
@@ -75,20 +78,19 @@ export async function updateCompany(
         p_job_id: id,
         p_patch: updates,
       })
-    : supabase
-        .from('company')
-        .update(updates)
-        .eq('id', id)
-        .eq('user_id', user.id)
+    : supabase.rpc('write_tracker_fields', {
+        p_expected: Object.fromEntries(keys.map((key) => [key, current[key]])),
+        p_job_id: id,
+        p_patch: updates,
+      })
 
   const { data, error, status } = await query
     .select(fields)
     .single<JobApplication>()
 
+  assertUser(user.id)
+
   if (error) throw trackerProcessError(error, status)
-
-  assertUser?.(user.id)
-
   if (workflow) workflowRevision(data)
 
   jobChanges.publish(user.id)
@@ -96,69 +98,65 @@ export async function updateCompany(
   return normalizeJobWorkflow({ ...current, ...data })
 }
 
-// 归档/取消归档（复用 updateCompany 的落库与映射逻辑）
-export async function archiveCompany(
-  id: string,
-  archived: boolean,
-): Promise<JobApplication> {
-  return updateCompany(id, { archived })
-}
-
-// 删除公司/职位
 export async function deleteCompany(
-  id: string,
-  assertUser?: TrackerRequestGuard,
+  target: JobDeletionTarget,
+  assertUser: TrackerRequestGuard,
 ) {
   const user = await readSessionOwner()
 
-  assertUser?.(user?.id ?? null)
+  assertUser(user?.id ?? null)
 
-  if (!user) throw trackerLoginRequired()
+  if (!user || user.id !== target.user_id) throw trackerLoginRequired()
 
-  const { error, status } = await supabase
-    .from('company')
-    .delete()
-    .eq('id', id)
-    .eq('user_id', user.id)
+  const revision = storedWorkflowRevision(target.workflow_revision)
+  const unknown = '无法确认删除结果，请刷新后核对。'
+  let cleanupPending = false
 
-  if (error) {
-    throw trackerProcessError(error, status)
+  try {
+    const { data, error, status } = await supabase.rpc(
+      'delete_confirmed_tracker_job',
+      {
+        p_job_id: target.id,
+        p_company: target.company,
+        p_position: target.position,
+        p_updated_at: target.updated_at || target.created_at,
+        p_workflow_revision: revision,
+        p_focused_at: target.focused_at,
+        p_submission_id: target.primary_submission_id ?? null,
+        p_material_updated_at: target.material_updated_at ?? null,
+      },
+    )
+
+    if (error) {
+      if (error.code === '55P03' || error.code === '40P01')
+        throw new TrackerProcessError('职位正在更新，本次未删除，请稍后重试。')
+      if (
+        error.message === 'job_deletion_conflict' ||
+        error.message === 'workflow_revision_conflict'
+      )
+        throw new TrackerProcessError(
+          '职位或投递记录已变化，本次未删除。请刷新后核对。',
+        )
+
+      if (status >= 400 && status < 500 && status !== 408 && status !== 499)
+        throw trackerProcessError(error, status)
+
+      throw trackerProcessError(error, status, unknown)
+    }
+
+    if (data?.id !== target.id) throw new TrackerProcessError(unknown)
+
+    cleanupPending = data.cleanupPending === true
+  } catch (cause) {
+    assertUser(user.id)
+
+    throw trackerProcessError(cause, undefined, unknown)
   }
 
-  jobChanges.publish(user.id)
-}
-
-export async function reassignTrackerProcess(
-  jobId: string,
-  companyId: string,
-  assertUser?: TrackerRequestGuard,
-) {
-  const user = await readSessionOwner()
-
-  assertUser?.(user?.id ?? null)
-
-  if (!user) throw trackerLoginRequired()
-
-  const { data, error, status } = await supabase
-    .rpc('reassign_tracker_process', {
-      p_job_id: jobId,
-      p_company_id: companyId,
-    })
-    .select('tracker_company_id,company,company_logo,updated_at')
-    .single<
-      Pick<
-        JobApplication,
-        'tracker_company_id' | 'company' | 'company_logo' | 'updated_at'
-      >
-    >()
-
-  assertUser?.(user.id)
-
-  if (error) throw trackerProcessError(error, status)
-
+  assertUser(user.id)
   jobChanges.publish(user.id)
 
-  return data
+  return { cleanupPending }
 }
 
 export async function reopenTrackerProcess(

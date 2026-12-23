@@ -4,10 +4,7 @@ import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
 import type { ResumeLabel } from '../../contracts/label'
 import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
-import {
-  isCloudResumeId,
-  ResumeNotFoundError,
-} from '@/modules/resume/contracts/identity'
+import { isCloudResumeId } from '@/modules/resume/contracts/identity'
 import { templateDefaults } from '@/modules/resume/application/template-defaults'
 import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/schema/config/appearance'
 import supabase from '@/lib/transport/supabase/client'
@@ -199,58 +196,4 @@ export async function createNewResume(
   notifyResumeReadChanged(data.resume_id)
 
   return { resume_id: data.resume_id }
-}
-
-export async function deleteResume(id: string) {
-  if (!isCloudResumeId(id)) throw new ResumeNotFoundError()
-
-  const user = await readSessionOwner()
-
-  if (!user) throw new Error('用户未登陆')
-
-  const { data, error } = await supabase
-    .from('resume_config')
-    .delete()
-    .eq('resume_id', id)
-    .eq('user_id', user.id)
-    .select('resume_id')
-    .maybeSingle()
-
-  if (error) {
-    throw error
-  }
-
-  if (data?.resume_id !== id) throw new ResumeNotFoundError()
-
-  resumeChanges.publish(user.id, 'deleted')
-  notifyResumeReadChanged(data.resume_id)
-
-  return true
-}
-
-export async function deleteOwnedResumes(ownerId: string, ids: string[]) {
-  if (!ids.length || !ids.every(isCloudResumeId))
-    throw new ResumeNotFoundError()
-
-  const user = await readSessionOwner()
-
-  if (user?.id !== ownerId) throw new Error('登录状态已改变')
-
-  const { data, error } = await supabase
-    .from('resume_config')
-    .delete()
-    .eq('user_id', ownerId)
-    .in('resume_id', ids)
-    .select('resume_id')
-
-  if (error) throw error
-
-  if (data.length) resumeChanges.publish(ownerId, 'deleted')
-
-  // 权限或记录发生变化时，成功响应也可能没有删除全部目标。
-  return data.map(({ resume_id }) => {
-    notifyResumeReadChanged(resume_id)
-
-    return resume_id
-  })
 }

@@ -1,8 +1,6 @@
+import type { HistoryRewrite } from '../types'
 import { executeSend } from './execute-send'
-import type {
-  AiMessage,
-  AiUserReference,
-} from '@/modules/assistant/contracts/types'
+import type { AiUserReference } from '@/modules/assistant/contracts/types'
 import { useCallback } from 'react'
 import type { AssistantSubmission } from '@/store/assistant/slices/composer-slice'
 import { resolveActiveResumeId } from '@/flows/assistant/active-resume'
@@ -19,7 +17,7 @@ export function useRunSend() {
     (
       text: string,
       references: AiUserReference[] = [],
-      boundary?: AiMessage,
+      rewrite?: HistoryRewrite,
       submission?: AssistantSubmission,
     ) => {
       const state = useAssistantStore.getState()
@@ -38,7 +36,7 @@ export function useRunSend() {
             ? submission.targetResumeId
             : resolveActiveResumeId(),
         },
-        (run) => executeSend(text, references, boundary, submission, run),
+        (run) => executeSend(text, references, rewrite, submission, run),
       )
     },
     [],

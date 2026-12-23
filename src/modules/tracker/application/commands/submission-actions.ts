@@ -17,7 +17,6 @@ export function createSubmissionActions(
   const {
     companyJobsChanged,
     getCompanyProgressById,
-    reassignTrackerProcess,
     reopenTrackerProcess,
     recordJobSubmission,
     assertTrackerAccountScope,
@@ -66,7 +65,16 @@ export function createSubmissionActions(
     })
 
     runtime.baseline = { ...runtime.baseline, ...accepted }
-    core.bump(runtime, 'workflow_revision')
+
+    // 更正投递原件不会改变岗位业务时间，分页的迟到响应不能回退这些凭据。
+    for (const field of [
+      'workflow_revision',
+      'has_submission',
+      'unresolved_submissions',
+      'primary_submission_id',
+      'material_updated_at',
+    ] as const)
+      core.bump(runtime, field)
 
     if (saved.status !== job.status)
       companyJobsChanged(job.tracker_company_id, job.status, saved.status)
@@ -77,15 +85,6 @@ export function createSubmissionActions(
   return {
     refreshSubmissionJob: (id: string) =>
       enqueue(id, (runtime) => refreshSubmissionJob(id, runtime)),
-    reassignCompany: (jobId: string, companyId: string) => {
-      const guard = createTrackerAccountGuard(getTrackerAccountScope())
-
-      return applyTransaction(
-        jobId,
-        ['tracker_company_id', 'company', 'company_logo', 'updated_at'],
-        () => reassignTrackerProcess(jobId, companyId, guard),
-      )
-    },
     reopenProcess: (input: ReopenProcessInput) => {
       const guard = createTrackerAccountGuard(getTrackerAccountScope())
 

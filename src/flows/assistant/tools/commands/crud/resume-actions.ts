@@ -1,18 +1,14 @@
+import { resumeDeletionTarget } from '@/modules/resume/contracts/deletion'
 import {
-  deleteAccessibleResume,
   getAccessibleResumeMetadata,
   updateAccessibleResumeMeta,
 } from '@/flows/resume/access'
-import {
-  captureResumeAccount,
-  closeIfCurrent,
-  openDocument,
-} from '../../document-actions'
+import { captureResumeAccount, openDocument } from '../../document-actions'
 import { requestConfirm } from '@/modules/assistant/application/confirm-bridge'
 import { registerTool } from '@/modules/assistant/application/agent/tool-registry'
 import {
   RESUME_TYPES,
-  bindResumeToActiveConversation,
+  captureResumeBinding,
   normalizeResumeType,
 } from './resume-context'
 
@@ -110,7 +106,7 @@ registerTool({
 registerTool({
   name: 'delete_resume',
   description:
-    '删除一份本地或云端简历。resumeId 从 list_resumes 获得。不可恢复，此操作需用户确认。',
+    '删除一份本地或云端简历。resumeId 从 list_resumes 获得。云端删除不可恢复，此操作需用户确认。',
   parameters: {
     type: 'object',
     properties: { resumeId: { type: 'string', description: '简历 resume_id' } },
@@ -124,6 +120,8 @@ registerTool({
 
     if (!resumeId) return { error: '缺少 resumeId' }
 
+    const account = captureResumeAccount()
+
     let current: Awaited<ReturnType<typeof getAccessibleResumeMetadata>>
 
     try {
@@ -134,7 +132,29 @@ registerTool({
       }
     }
 
+    const active = () =>
+      account.current() &&
+      (!context?.target || context.target.ownerId === account.ownerId)
+
+    if (!active())
+      return { cancelled: true, message: '账户已改变，请重新选择简历。' }
+
+    const target = resumeDeletionTarget(current)
+
+    if (target.id !== resumeId || !target.revision)
+      return { error: '无法核对简历版本，请重新读取后确认。' }
+
     const displayName = String(current.display_name || '未命名简历')
+
+    const { prepareLibraryDeletion, deleteLibraryResumes } =
+      await import('@/flows/resume/delete-library-resumes')
+
+    const { targets, consequence } = await prepareLibraryDeletion([target])
+
+    context?.signal?.throwIfAborted()
+
+    if (!active())
+      return { cancelled: true, message: '账户已改变，请重新选择简历。' }
 
     return requestConfirm(
       {
@@ -143,13 +163,34 @@ registerTool({
         preview: {
           kind: 'resume-delete',
           title: '删除简历',
-          summary: `将永久删除简历「${displayName}」及其全部内容，无法恢复。`,
+          summary: current.isOffline
+            ? `将从此浏览器删除本地简历「${displayName}」，删除后 10 秒内可以撤销。`
+            : `将永久删除云端简历「${displayName}」及其全部内容，无法恢复。${consequence}`,
         },
         apply: async () => {
-          await deleteAccessibleResume(resumeId)
+          context?.signal?.throwIfAborted()
 
-          // 若删除的是当前打开的简历，清空当前编辑态
-          closeIfCurrent(resumeId)
+          if (!active())
+            return { cancelled: true, message: '账户已改变，未执行删除。' }
+
+          const result = await deleteLibraryResumes(targets)
+
+          if (!active())
+            return {
+              cancelled: true,
+              message: '账户已变化，请在原账户核对删除结果。',
+            }
+          if (result.changed.includes(resumeId))
+            return {
+              conflict: true,
+              error: '简历或关联数据已更新，请核对后重新确认删除。',
+            }
+          if (result.busy.includes(resumeId))
+            return { error: '简历正在更新，本次未删除，请稍后重试。' }
+          if (result.unavailable.includes(resumeId))
+            return { error: '简历已不存在或暂不可删除。' }
+          if (!result.removed.includes(resumeId))
+            return { error: '删除结果未知，请先刷新核对。' }
 
           return {
             ok: true,
@@ -188,6 +229,8 @@ registerTool({
 
     if (!resumeId) return { error: '缺少 resumeId' }
 
+    const bind = captureResumeBinding(context?.target)
+
     try {
       const resume = await getAccessibleResumeMetadata(resumeId)
       const type = normalizeResumeType(resume.type ?? args.type)
@@ -200,10 +243,13 @@ registerTool({
       )
         return { cancelled: true, message: '账户已改变，本轮不再打开简历。' }
 
-      openDocument(resumeId, type)
-      bindResumeToActiveConversation(resumeId, context?.target)
+      const opened = await bind(resumeId)
 
-      return { ok: true, resumeId, type, storage: resume.storage }
+      context?.signal?.throwIfAborted()
+
+      if (opened) openDocument(resumeId, type)
+
+      return { ok: true, opened, resumeId, type, storage: resume.storage }
     } catch (error) {
       return { error: error instanceof Error ? error.message : '打开简历失败' }
     }

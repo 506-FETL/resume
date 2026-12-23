@@ -1,9 +1,9 @@
-import { deleteConversation } from '@/composition/assistant/delete-conversation'
+import { discardEmptyConversation } from '@/composition/assistant/delete-conversation'
 import { makeLocalMessage } from '../response/messages'
+import type { HistoryRewrite } from '../types'
 import { prepareSendHistory } from '../prepare/prepare-history'
 import { streamAssistantResponse } from '../response/stream-response'
 import type {
-  AiMessage,
   AiMessagePart,
   AiUserReference,
 } from '@/modules/assistant/contracts/types'
@@ -31,10 +31,12 @@ import { TextPart } from '../../../components/message-bubble/text-part'
 export async function executeSend(
   trimmed: string,
   references: AiUserReference[],
-  truncateFrom: AiMessage | undefined,
+  rewrite: HistoryRewrite | undefined,
   submission: AssistantSubmission | undefined,
   execution: AssistantRun,
 ): Promise<'complete' | 'interrupted' | 'paused'> {
+  const truncateFrom = rewrite?.boundary
+
   if (!trimmed && !references.length && truncateFrom?.role !== 'assistant')
     return 'paused'
 
@@ -74,9 +76,9 @@ export async function executeSend(
   import('@/flows/assistant/tools/register').catch(() => undefined)
 
   // 1. 同步占用运行锁；重跑保留原消息，普通发送立即上屏。
-  let frozenSources = freezeSourceScope(submission?.sources ?? [], references)
+  const frozenSources = freezeSourceScope(submission?.sources ?? [], references)
 
-  let userParts: AiMessagePart[] = [
+  const userParts: AiMessagePart[] = [
     ...createUserParts(trimmed, references),
     {
       type: 'source-scope',
@@ -112,6 +114,7 @@ export async function executeSend(
 
   const ownsView = () =>
     !identityChanged &&
+    getAssistantAccountGeneration() === execution.accountGeneration &&
     getDraftRecoveryEpoch(initialUserId) === recoveryEpoch &&
     useUserStore.getState().currentUser?.id === initialUserId
 
@@ -144,7 +147,10 @@ export async function executeSend(
   }
 
   useAssistantStore.setState((state) => ({
-    messages: truncateFrom ? state.messages : [...state.messages, localUser],
+    messages:
+      truncateFrom || state.messages.some((m) => m.id === userMessageId)
+        ? state.messages
+        : [...state.messages, localUser],
     streaming: true,
     pendingConfirm: null,
     runPhase: 'preparing',
@@ -156,10 +162,10 @@ export async function executeSend(
 
   if (initialConversationId) lockConversation(initialConversationId)
 
-  // 重跑先持久截断；等待期间复用运行锁和取消令牌，失败不改历史。
-  if (truncateFrom && initialConversationId && initialUserId) {
+  // 重跑用一次事务替换分支并保存新用户消息，之后只生成回复。
+  if (rewrite && initialConversationId) {
     const prepared = await prepareSendHistory(
-      truncateFrom,
+      rewrite,
       initialState,
       execution,
       { ownsView, ownsCurrentRun, finishConversationRun, recoveryEpoch },
@@ -168,10 +174,17 @@ export async function executeSend(
 
     if (!prepared) return 'paused'
 
-    trimmed = prepared.trimmed
-    references = prepared.references
-    frozenSources = prepared.frozenSources
-    userParts = prepared.userParts
+    return streamAssistantResponse(
+      execution,
+      prepared,
+      {
+        conversationId: initialConversationId,
+        isNewConversation: false,
+        assistantMessageId,
+        thinking: submission?.thinking ?? initialState.deepThinking,
+      },
+      { ownsView, ownsCurrentRun, finishConversationRun, recoveryEpoch },
+    )
   }
 
   // 2. 后台确保会话存在
@@ -188,13 +201,16 @@ export async function executeSend(
 
   try {
     if (!conversationId) {
-      const conv = await createConversation(DEFAULT_CONVERSATION_TITLE)
+      const conv = await createConversation(DEFAULT_CONVERSATION_TITLE, {
+        ownerId: initialUserId,
+      })
 
       if (
+        !ownsView() ||
         controller.signal.aborted ||
         useAssistantStore.getState().abortController !== controller
       ) {
-        await deleteConversation(conv.id).catch(() => undefined)
+        await discardEmptyConversation(conv).catch(() => undefined)
 
         if (useAssistantStore.getState().abortController === controller) {
           useAssistantStore.getState().removeMessage(localUser.id)
@@ -275,6 +291,7 @@ export async function executeSend(
         id: userMessageId,
         role: 'user',
         parts: userParts,
+        checkOnly: submission?.status === 'unknown',
       },
       (owner) => owner === initialUserId && ownsView(),
     )
@@ -284,7 +301,7 @@ export async function executeSend(
 
       if (
         state.activeConversationId === conversationId &&
-        useUserStore.getState().currentUser?.id === initialUserId &&
+        ownsView() &&
         (!state.abortController || state.abortController === controller)
       ) {
         state.replaceMessage(localUser.id, savedUser)
@@ -309,7 +326,8 @@ export async function executeSend(
 
     if (
       state.activeConversationId === conversationId &&
-      useUserStore.getState().currentUser?.id === initialUserId
+      ownsView() &&
+      state.abortController === controller
     ) {
       state.removeMessage(localUser.id)
 
@@ -346,9 +364,13 @@ export async function executeSend(
       recoveryEpoch,
     )
 
-    toast.error('暂时无法确认发送结果，消息已留在队列', {
-      description: getErrorMessage(error),
-    })
+    if (ownsView())
+      toast.error(
+        submission?.status === 'unknown'
+          ? '消息仍未确认。请核对对话并保留原文，移除队列中的消息后可重新发送。'
+          : '暂时无法确认发送结果，消息已留在队列',
+        { description: getErrorMessage(error) },
+      )
 
     finishConversationRun()
 

@@ -9,9 +9,7 @@ src/modules/experience/contracts/limits.ts	static	browser	src/modules/import/ada
 src/modules/experience/contracts/limits.ts	static	browser	src/modules/import/adapters/extract/pdf.ts	EXPERIENCE_MAX_BLOCK_TEXT
 src/modules/experience/contracts/office-format.mjs	static	browser	src/flows/experience/original-preview/prepare.ts	officeExtension
 src/modules/experience/contracts/office-format.mjs	static	node	server/experience-file-view/handler.mjs	officeExtension
-src/modules/experience/contracts/types.ts	static	browser	src/flows/experience/library/editor-archive/index.tsx	ExperienceSourceError
 src/modules/experience/contracts/types.ts	static	browser	src/flows/experience/upload/queue.ts	ExperienceSourceError,type ExperienceSourceReference,type ExtractedExperienceFile
-src/modules/experience/contracts/types.ts	static	browser	src/pages/assistant/hooks/composer/use-composer-uploads.ts	ExperienceSourceError
 src/modules/experience/contracts/types.ts	static	browser	src/pages/experience/components/source-detail/rename-dialog/index.tsx	ExperienceSourceError,type ExperienceSource
 src/modules/experience/contracts/types.ts	static	browser	src/store/experience-sources/mutations.ts	ExperienceSourceError
 src/modules/experience/contracts/types.ts	type	browser	src/flows/assistant/	type ExperienceSourceReference
@@ -46,6 +44,9 @@ src/modules/experience/contracts/types.ts	type	browser	src/store/experience-sour
 src/modules/experience/contracts/types.ts	type	browser	src/store/experience-sources/	type ExperienceSourceReadResult
 src/modules/experience/domain/attachment.ts	static	browser	src/flows/experience/upload/persist.ts	prepareExperienceFile
 src/modules/experience/domain/extract-text.ts	dynamic	browser	src/flows/experience/upload/persist.ts	extractExperienceText
+src/modules/experience/domain/upload-attempt.ts	static	browser	src/flows/experience/library/editor-archive/index.tsx	type UploadAttempt,uploadFailure
+src/modules/experience/domain/upload-attempt.ts	static	browser	src/flows/experience/upload/queue.ts	type UploadAttempt,uploadFailure
+src/modules/experience/domain/upload-attempt.ts	static	browser	src/pages/assistant/hooks/composer/use-composer-uploads.ts	type UploadAttempt,uploadFailure
 src/modules/experience/ui/appearance.ts	static	browser	src/app/page-skeletons/experience.tsx	EXPERIENCE_GRID_CLASS,EXPERIENCE_HEADER_CLASS,EXPERIENCE_LIBRARY_CLASS,EXPERIENCE_MONTH_CLASS
 src/modules/experience/ui/appearance.ts	static	browser	src/pages/experience/components/library-rows/index.tsx	EXPERIENCE_GRID_CLASS,EXPERIENCE_MONTH_CLASS
 src/modules/experience/ui/appearance.ts	static	browser	src/pages/experience/components/library/index.tsx	EXPERIENCE_HEADER_CLASS,EXPERIENCE_LIBRARY_CLASS

@@ -13,30 +13,13 @@ import {
   buildEditableView,
   computeMatchRate,
 } from '../../domain/variant/editable-view'
-import {
-  MAX_KEYWORDS,
-  MIN_KEYWORDS,
-  MAX_VARIANT_DEPTH,
-} from '../../domain/variant/limits'
+import { MAX_KEYWORDS, MIN_KEYWORDS } from '../../domain/variant/limits'
 import { parseVariantResponse } from '../../domain/variant/parse-response'
 import type {
-  SourceNode,
   SourceResume,
   VariantGenerationPorts,
   PreparationPort,
 } from './ports'
-
-function depthOf(root: SourceNode, target: string, depth = 0): number {
-  if (root.resumeId === target) return depth
-
-  for (const child of root.children) {
-    const result = depthOf(child, target, depth + 1)
-
-    if (result >= 0) return result
-  }
-
-  return -1
-}
 
 async function extractKeywords(
   args: GenerateVariantArgs,
@@ -126,20 +109,9 @@ export async function generateVariant(
 
   assertCurrent()
 
-  // 旧记录可能没有完整谱系。仅在能确认深度已达上限时拦截。
-  const lineage = await drafts.lineage(parentResumeId).catch(() => null)
-
+  // 只查真实父链，展示用的截断树和无权限时的占位节点都不能证明可派生。
+  await drafts.assertCanDerive(parentResumeId)
   assertCurrent()
-
-  if (lineage && depthOf(lineage.root, parentResumeId) >= MAX_VARIANT_DEPTH)
-    throw new Error(
-      `派生层级过深（已达 ${MAX_VARIANT_DEPTH} 层），请基于原始简历派生`,
-    )
-
-  const { keywords, summary } = await extractKeywords(args, scope, model)
-
-  assertCurrent()
-  report({ stage: 'keywords', keywords })
 
   const source = await drafts.readParent(parentResumeId)
 
@@ -147,6 +119,11 @@ export async function generateVariant(
 
   if (!source) throw new Error('源简历不存在')
   if (source.mode === 'cloud' && !ownerId) throw new Error('请先登录')
+
+  const { keywords, summary } = await extractKeywords(args, scope, model)
+
+  assertCurrent()
+  report({ stage: 'keywords', keywords })
 
   const { draftId, release } = await prepareDraft(
     args,

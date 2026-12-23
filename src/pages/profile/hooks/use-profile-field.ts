@@ -1,6 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { updateProfile } from '@/composition/identity/profile'
+import {
+  beginProfileEdit,
+  isCurrentProfileEdit,
+  updateProfile,
+} from '@/composition/identity/profile'
 import type { ProfileField } from '../types'
 
 export function useProfileField(field: ProfileField, value: string) {
@@ -10,6 +14,7 @@ export function useProfileField(field: ProfileField, value: string) {
   const [draft, setDraft] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const intentRef = useRef<ReturnType<typeof beginProfileEdit>>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const wasEditingRef = useRef(false)
@@ -25,6 +30,11 @@ export function useProfileField(field: ProfileField, value: string) {
   const changeOpen = (open: boolean) => {
     if (saving) return
     if (open) {
+      const edit = beginProfileEdit(isEmail ? 'email' : 'full_name')
+
+      if (!edit || (edit.expected ?? '') !== value) return
+
+      intentRef.current = edit
       setDraft(value)
       setError('')
     }
@@ -33,7 +43,9 @@ export function useProfileField(field: ProfileField, value: string) {
   }
 
   const save = async () => {
-    if (saving || !editing) return
+    const edit = intentRef.current
+
+    if (saving || !editing || !edit || !isCurrentProfileEdit(edit)) return
 
     const next = draft.trim()
 
@@ -54,9 +66,9 @@ export function useProfileField(field: ProfileField, value: string) {
     setError('')
 
     try {
-      await updateProfile(
-        isEmail ? { email: next } : { data: { full_name: next } },
-      )
+      await updateProfile(edit, next)
+
+      if (!isCurrentProfileEdit(edit)) return
 
       toast.success(
         isEmail ? '请查收验证邮件，按邮件提示完成更换' : '用户名已更新',
@@ -64,7 +76,14 @@ export function useProfileField(field: ProfileField, value: string) {
 
       setEditing(false)
     } catch {
-      setError(isEmail ? '邮箱更换失败，请重试' : '用户名保存失败，请重试')
+      if (!isCurrentProfileEdit(edit)) return
+
+      setError(
+        isEmail
+          ? '邮箱更换未确认，请刷新后核对'
+          : '用户名保存未确认，请刷新后核对',
+      )
+
       inputRef.current?.focus()
     } finally {
       setSaving(false)

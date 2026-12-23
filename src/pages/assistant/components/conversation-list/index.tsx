@@ -109,18 +109,26 @@ export default function ConversationList({
     if (opened) onNavigate?.()
   }
 
-  const handleRename = async (id: string, title: string) => {
+  const handleRename = async (id: string, expected: string, title: string) => {
     const scope = useConversationReadScope.getState()
 
     try {
-      const updated = await updateConversation(id, { title })
+      const updated = await updateConversation(id, {
+        kind: 'rename',
+        expected,
+        title,
+      })
 
-      if (scope === useConversationReadScope.getState())
-        useAssistantStore.getState().upsertConversation(updated)
+      if (scope !== useConversationReadScope.getState()) return false
+
+      useAssistantStore.getState().upsertConversation(updated, 'metadata')
+
+      return true
     } catch (error) {
-      if (scope !== useConversationReadScope.getState()) return
+      if (scope === useConversationReadScope.getState())
+        toast.error('重命名失败', { description: getErrorMessage(error) })
 
-      toast.error('重命名失败', { description: getErrorMessage(error) })
+      return false
     }
   }
 

@@ -87,23 +87,27 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
     try {
       const edited = dbNext.find((contact) => contact.id === rowId)
 
-      const savedJob = await saveJobFields(jobId, (current) => {
-        const rows = current.contacts
+      const savedJob = await saveJobFields(
+        jobId,
+        (current) => {
+          const rows = current.contacts
 
-        if (!rows) throw new Error('联系人已更新，请重新加载后保存')
+          if (!rows) throw new Error('联系人已更新，请重新加载后保存')
 
-        return {
-          contacts: options.isDelete
-            ? rows.filter((contact) => contact.id !== rowId)
-            : rows.some((contact) => contact.id === rowId)
-              ? rows.map((contact) =>
-                  contact.id === rowId && edited ? edited : contact,
-                )
-              : edited
-                ? [...rows, edited]
-                : rows,
-        }
-      })
+          return {
+            contacts: options.isDelete
+              ? rows.filter((contact) => contact.id !== rowId)
+              : rows.some((contact) => contact.id === rowId)
+                ? rows.map((contact) =>
+                    contact.id === rowId && edited ? edited : contact,
+                  )
+                : edited
+                  ? [...rows, edited]
+                  : rows,
+          }
+        },
+        { contacts: baselineRef.current },
+      )
 
       const savedContacts = savedJob.contacts
 

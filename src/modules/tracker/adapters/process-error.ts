@@ -1,6 +1,7 @@
 import {
   TrackerProcessError,
   WorkflowRevisionConflict,
+  JobFieldsConflict,
   type TrackerFailure,
 } from '../contracts/errors'
 
@@ -90,6 +91,12 @@ export function trackerProcessError(
 
   if (code) error.code = code
 
+  if (error.code === '55P03' || error.code === '40P01')
+    return new TrackerProcessError(
+      '相关记录正在更新，本次操作未完成，请稍后重试。',
+    )
+  if (error.message === 'job_fields_conflict')
+    return new JobFieldsConflict(cause)
   if (error.message === 'workflow_revision_conflict')
     return new WorkflowRevisionConflict(cause)
 
@@ -102,6 +109,8 @@ export function trackerProcessError(
       '这个岗位有关联的转岗流程，请先调整这些流程的公司关联。',
     invalid_referral: '转岗来源必须是同一家公司下的其他岗位。',
     company_not_found: '公司不存在或无权访问，请重新选择。',
+    invalid_job_fields: '职位信息不完整，请刷新后核对。',
+    resume_not_found: '简历不存在或无权访问。',
     job_not_found: '岗位不存在或无权访问。',
     invalid_activity_edit: '流程事件不能修改，请重新核对笔记。',
     invalid_transition: '职位进度已变化，请重新核对。',

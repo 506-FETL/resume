@@ -13,7 +13,9 @@ import {
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
-type Props = { selectedJob: JobApplication } & Pick<
+type Props = {
+  selectedJob: Pick<JobApplication, 'company' | 'position'>
+} & Pick<
   ReturnType<typeof useJobDrawer>,
   | 'reduce'
   | 'confirmKind'
@@ -71,7 +73,7 @@ export function DrawerConfirmation({
           </AlertDialogTitle>
           <AlertDialogDescription>
             {confirmKind === 'delete'
-              ? `「${selectedJob.company} - ${selectedJob.position}」将被永久删除，无法恢复。`
+              ? `「${selectedJob.company} - ${selectedJob.position}」及其投递记录、原件和历次更正文件将永久删除，无法恢复。`
               : confirmKind === 'jump-offer'
                 ? '将把该职位标记为已录用。'
                 : '该职位将标记为「已结束」，已有阶段与面试记录会保留。'}

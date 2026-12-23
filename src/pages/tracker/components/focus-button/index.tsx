@@ -51,7 +51,7 @@ export function FocusButton({
 
         useTrackerStore
           .getState()
-          .toggleJobFocus(job.id, !focused)
+          .toggleJobFocus(job.id, !focused, job.focused_at)
           .catch((error) => {
             if (isTrackerAccountScopeCurrent(scope))
               toast.error('关注标记保存失败', {

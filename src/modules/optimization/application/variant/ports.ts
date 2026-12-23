@@ -22,11 +22,6 @@ export type SourceResume = {
   | { mode: 'cloud'; snapshot: CloudDraftBody }
 )
 
-export interface SourceNode {
-  resumeId: string
-  children: SourceNode[]
-}
-
 interface DraftRequest {
   parentResumeId: string
   source: SourceResume
@@ -46,7 +41,7 @@ interface RewritePlan {
 }
 
 export interface DraftPort {
-  lineage(id: string): Promise<{ root: SourceNode }>
+  assertCanDerive(id: string): Promise<void>
   readParent(id: string): Promise<SourceResume | undefined>
   clone(request: DraftRequest): Promise<VariantDraft>
   apply(

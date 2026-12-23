@@ -1,3 +1,8 @@
+import {
+  resumeDeletionTarget,
+  type ResumeDeletionTarget,
+  type ResumeDeletionReceipt,
+} from '../../contracts/deletion'
 import { libraryEdits, type ResumeLabels } from '../../domain/metadata'
 import { offlineResumeId } from '@/modules/resume/contracts/identity'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
@@ -145,50 +150,77 @@ export async function updateOfflineResumeMeta(
   return { display_name, description, updated_at }
 }
 
-/**
- * 删除离线简历
- */
 export async function deleteOfflineResume(
-  resumeId: string,
-  beforeDelete?: () => void | Promise<void>,
-  expectedSnapshot?: string,
-) {
+  target: ResumeDeletionTarget,
+  guard:
+    | (() => boolean)
+    | { assertOwner: () => Promise<void>; snapshot: string },
+): Promise<ResumeDeletionReceipt> {
   const db = await getDB()
 
-  await beforeDelete?.()
+  if (typeof guard !== 'function') await guard.assertOwner()
 
+  const { id, revision } = target
   const tx = db.transaction('resumes', 'readwrite')
-  const current = await tx.store.get(resumeId)
+  const row = await tx.store.get(id)
 
-  if (expectedSnapshot && JSON.stringify(current) !== expectedSnapshot) {
-    tx.abort()
-    await tx.done.catch(() => undefined)
+  if (!row || !revision || (typeof guard === 'function' && !guard())) {
+    await tx.done
 
-    throw new Error(
-      '同步期间本地简历有新修改，已保留本地内容。请核对云端副本后再处理。',
-    )
+    return { id, status: 'unavailable' }
   }
 
-  await tx.store.delete(resumeId)
-  await tx.done
-  notifyResumeReadChanged(resumeId)
+  // 本地迁移另需比对上传时的完整记录，包括可能没有推进时间戳的旧格式数据。
+  if (
+    resumeDeletionTarget(row).revision !== revision ||
+    (typeof guard !== 'function' && JSON.stringify(row) !== guard.snapshot)
+  ) {
+    await tx.done
 
-  return current
+    return { id, status: 'changed' }
+  }
+
+  // 已完成的副本仍可独立使用。本地允许撤销删除，保留父指针，未完成的生成不能再提交。
+  const children = await tx.store.index('parent_resume_id').getAll(id)
+
+  const interrupted = children.filter(
+    (child) => child.derived_status === 'generating',
+  )
+
+  if (typeof guard === 'function' && !guard()) {
+    await tx.done
+
+    return { id, status: 'unavailable' }
+  }
+
+  await Promise.all([
+    tx.store.delete(id),
+    ...interrupted.map((child) =>
+      tx.store.put({
+        ...child,
+        derived_status: 'failed',
+        description: '派生失败：源简历已删除',
+        updated_at: nextRevision(child.updated_at),
+      }),
+    ),
+  ])
+
+  await tx.done
+  notifyResumeReadChanged(id)
+
+  for (const child of interrupted) notifyResumeReadChanged(child.resume_id)
+
+  return { id, status: 'removed', backup: row }
 }
 
 export async function undoOfflineDeletion(record: OfflineResumeRecord) {
   const db = await getDB()
 
-  // 恢复被删的同一条记录，保留引用。add 不覆盖已存在的同 ID 内容。
-  await db.add('resumes', record)
+  // 撤销保留引用并推进修订，让删除之前打开的确认框失效。add 不覆盖同 ID 新内容。
+  await db.add('resumes', {
+    ...record,
+    updated_at: nextRevision(record.updated_at),
+  })
+
   notifyResumeReadChanged(record.resume_id)
-}
-
-/**
- * 清空所有离线简历（用于登录后迁移）
- */
-export async function clearAllOfflineResumes() {
-  const db = await getDB()
-
-  await db.clear('resumes')
 }

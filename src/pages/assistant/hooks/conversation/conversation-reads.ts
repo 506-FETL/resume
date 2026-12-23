@@ -112,8 +112,8 @@ export async function loadMoreConversations(cursor: ConversationCursor) {
 
       return {
         conversations: mergeConversations(
-          page.conversations,
           current.conversations,
+          page.conversations,
         ),
         nextConversationCursor: page.next,
       }
@@ -131,14 +131,14 @@ export function applyAssistantConversationPage(
   if (appliedPage !== page || !preserve) {
     const state = useAssistantStore.getState()
 
-    const active = state.conversations.find(
-      (item) => item.id === state.activeConversationId,
+    const visibleIds = new Set(page.conversations.map((item) => item.id))
+
+    const retained = state.conversations.filter(
+      (item) =>
+        item.id === state.activeConversationId || visibleIds.has(item.id),
     )
 
-    const conversations =
-      active && !page.conversations.some((item) => item.id === active.id)
-        ? mergeConversations(page.conversations, [active])
-        : page.conversations
+    const conversations = mergeConversations(retained, page.conversations)
 
     useAssistantStore.setState({
       conversations,

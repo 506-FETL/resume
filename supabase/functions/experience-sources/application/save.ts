@@ -28,6 +28,7 @@ export async function saveExperienceSource(
     conversationId: input.conversationId,
     name: input.name,
     expectedName: input.expectedName,
+    expectedRevision: input.expectedRevision,
     contentHash,
     extracted,
   })
@@ -40,6 +41,8 @@ export async function saveExperienceSource(
       p_source: input.sourceId ?? null,
       p_name: input.name,
       p_expected_name: input.expectedName ?? null,
+      p_expected_revision: input.expectedRevision ?? null,
+      p_replay_only: input.replayOnly,
       p_kind: extracted.kind,
       p_hash: contentHash,
       p_request_hash: requestHash,

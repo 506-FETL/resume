@@ -1,4 +1,5 @@
 import { accountIdentity } from '@/composition/identity/account'
+import type { JobDeletionTarget } from '@/modules/tracker/contracts/commands'
 import type { TrackerAccountScope } from '@/modules/tracker/contracts/account'
 
 export type { TrackerAccountScope } from '@/modules/tracker/contracts/account'
@@ -21,6 +22,25 @@ accountIdentity.subscribe((state) => {
 })
 
 export const getTrackerAccountScope = () => scope
+
+export function captureJobDeletion(
+  job: Omit<JobDeletionTarget, 'scope'>,
+  account = getTrackerAccountScope(),
+): JobDeletionTarget {
+  return {
+    scope: account,
+    id: job.id,
+    user_id: job.user_id,
+    company: job.company,
+    position: job.position,
+    created_at: job.created_at,
+    updated_at: job.updated_at,
+    focused_at: job.focused_at,
+    workflow_revision: job.workflow_revision,
+    primary_submission_id: job.primary_submission_id,
+    material_updated_at: job.material_updated_at,
+  }
+}
 
 export function subscribeTrackerAccountScope(listener: () => void) {
   listeners.add(listener)

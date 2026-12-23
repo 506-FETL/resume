@@ -1,13 +1,7 @@
-import { markChangeState, runCanvasWrite } from './writes'
-import { recordAppliedAiEvidence } from '@/composition/optimization/evidence'
-import useUserStore from '@/store/user'
+import { replayChanges, runCanvasWrite } from './writes'
 import type { CanvasChange, CanvasModel } from '../../../types'
-import type { FormDataMap } from '@/modules/resume/contracts/fields'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { normalizeResumeSection } from '@/modules/resume/contracts/schema/normalize'
-import { getAssistantRun } from '@/flows/assistant/tools/assistant-run'
-import { applyResumeFieldToDocument } from '@/store/resume'
 import useAssistantStore from '../../../store'
 import { retryToolCall } from '../../../tool-retry'
 
@@ -29,220 +23,77 @@ export function useChangeActions(model: CanvasModel) {
 
   const isUndoneItem = (change: CanvasChange): boolean => Boolean(change.undone)
 
-  const handleUndo = async (change: CanvasChange) => {
+  const replay = (undo: boolean, single?: CanvasChange) => {
+    const selected = (single ? [single] : model.writes).flatMap((change) =>
+      change.resumeId &&
+      change.undo &&
+      change.state === 'result' &&
+      change.detail?.kind === 'diff' &&
+      isUndoneItem(change) !== undo
+        ? [
+            {
+              id: change.id,
+              resumeId: change.resumeId,
+              sectionKey: change.undo.sectionKey,
+              before: change.detail.before,
+              after: change.detail.after,
+            },
+          ]
+        : [],
+    )
+
+    if (!selected.length) return
+
+    const action = undo ? '撤销' : '重新应用'
+    const setBusy = undo ? setUndoAllPending : setReapplyPending
+
     return runCanvasWrite(async () => {
-      const messagesSnapshot = [...useAssistantStore.getState().messages]
-
-      if (!change.undo) return
-
-      const currentId = change.resumeId
-
-      if (!currentId) {
-        toast.error('这条修改缺少简历目标，无法撤销')
-
-        return
-      }
-
-      setPendingId(change.id)
+      if (single) setPendingId(single.id)
+      else setBusy(true)
 
       try {
-        await applyResumeFieldToDocument(
-          currentId,
-          change.undo.sectionKey as keyof FormDataMap,
-          normalizeResumeSection(
-            change.undo.sectionKey as keyof FormDataMap,
-            change.undo.before,
-          ),
-        )
+        const result = await replayChanges(selected, undo)
+        const count = result.completed.length
 
-        const saved = await markChangeState(change.id, true, messagesSnapshot)
+        if (count || result.applied) bumpCanvasRefresh()
+        if (result.stopped) {
+          const title = model.writes.find(
+            (item) => item.id === result.stopped,
+          )?.title
 
-        bumpCanvasRefresh()
+          const reason =
+            result.error instanceof Error
+              ? result.error.message
+              : '请先核对消息保存结果。'
 
-        if (saved) toast.success('已撤销该修改')
-      } catch (error) {
-        toast.error('撤销失败', {
-          description: error instanceof Error ? error.message : '请稍后重试',
-        })
-      } finally {
-        setPendingId(null)
-      }
-    }, change.resumeId)
-  }
+          toast.error(
+            single
+              ? `${action}未完成`
+              : `已${action} ${count} 项，在「${title ?? '原修改'}」处停止`,
+            {
+              description: result.applied
+                ? `简历已更新，记录待核对。${reason}`
+                : reason,
+            },
+          )
 
-  const handleRedo = async (change: CanvasChange) => {
-    return runCanvasWrite(async () => {
-      const messagesSnapshot = [...useAssistantStore.getState().messages]
-
-      const detail = change.detail
-      const ownerId = useUserStore.getState().currentUser?.id ?? null
-
-      if (!change.undo || detail?.kind !== 'diff') return
-
-      const currentId = change.resumeId
-
-      if (!currentId) {
-        toast.error('这条修改缺少简历目标，无法重做')
-
-        return
-      }
-
-      setPendingId(change.id)
-
-      try {
-        if ((useUserStore.getState().currentUser?.id ?? null) !== ownerId)
-          throw new Error('登录账号已改变，请重新确认修改')
-
-        await applyResumeFieldToDocument(
-          currentId,
-          change.undo.sectionKey as keyof FormDataMap,
-          detail.after as Record<string, unknown>,
-        )
-
-        await recordAppliedAiEvidence(
-          currentId,
-          ownerId,
-          change.undo.sectionKey as keyof FormDataMap,
-          detail.after,
-          detail.before,
-        )
-
-        const saved = await markChangeState(change.id, false, messagesSnapshot)
-
-        bumpCanvasRefresh()
-
-        if (saved) toast.success('已重新应用该修改')
-      } catch (error) {
-        toast.error('重做失败', {
-          description: error instanceof Error ? error.message : '请稍后重试',
-        })
-      } finally {
-        setPendingId(null)
-      }
-    }, change.resumeId)
-  }
-
-  const handleUndoAll = async () => {
-    return runCanvasWrite(async () => {
-      const messagesSnapshot = [...useAssistantStore.getState().messages]
-
-      setUndoAllPending(true)
-
-      const targets = model.writes
-        .filter(
-          (c) =>
-            c.resumeId && c.undo && c.state === 'result' && !isUndoneItem(c),
-        )
-        .reverse()
-
-      let successCount = 0
-
-      try {
-        for (const change of targets) {
-          if (getAssistantRun()?.controller.signal.aborted) break
-
-          try {
-            await applyResumeFieldToDocument(
-              change.resumeId!,
-              change.undo!.sectionKey as keyof FormDataMap,
-              normalizeResumeSection(
-                change.undo!.sectionKey as keyof FormDataMap,
-                change.undo!.before,
-              ),
-            )
-
-            if (await markChangeState(change.id, true, messagesSnapshot))
-              successCount++
-            else break
-          } catch (error) {
-            // 同一字段的后续操作依赖前一项，失败后不能继续写。
-            if (successCount) bumpCanvasRefresh()
-
-            toast.error(`已撤销 ${successCount} 项，剩余修改未完成`, {
-              description:
-                error instanceof Error ? error.message : '请稍后重试',
-            })
-
-            return
-          }
+          return
         }
 
-        if (successCount > 0) {
-          bumpCanvasRefresh()
-          toast.success(`已撤销 ${successCount} 项修改`)
-        }
+        toast.success(
+          single ? `已${action}该修改` : `已${action} ${count} 项修改`,
+        )
       } finally {
-        setUndoAllPending(false)
+        if (single) setPendingId(null)
+        else setBusy(false)
       }
-    })
+    }, single?.resumeId)
   }
 
-  const handleReapplyAll = async () => {
-    return runCanvasWrite(async () => {
-      const messagesSnapshot = [...useAssistantStore.getState().messages]
-
-      setReapplyPending(true)
-
-      const ownerId = useUserStore.getState().currentUser?.id ?? null
-
-      const targets = model.writes.filter(
-        (c) =>
-          c.resumeId && isUndoneItem(c) && c.undo && c.detail?.kind === 'diff',
-      )
-
-      let successCount = 0
-
-      try {
-        for (const change of targets) {
-          if (getAssistantRun()?.controller.signal.aborted) break
-
-          const detail = change.detail
-
-          if (detail?.kind !== 'diff') continue
-
-          try {
-            if ((useUserStore.getState().currentUser?.id ?? null) !== ownerId)
-              throw new Error('登录账号已改变，请重新确认修改')
-
-            await applyResumeFieldToDocument(
-              change.resumeId!,
-              change.undo!.sectionKey as keyof FormDataMap,
-              detail.after as Record<string, unknown>,
-            )
-
-            await recordAppliedAiEvidence(
-              change.resumeId!,
-              ownerId,
-              change.undo!.sectionKey as keyof FormDataMap,
-              detail.after,
-              detail.before,
-            )
-
-            if (await markChangeState(change.id, false, messagesSnapshot))
-              successCount++
-            else break
-          } catch (error) {
-            // 同一字段的后续操作依赖前一项，失败后不能继续写。
-            if (successCount) bumpCanvasRefresh()
-
-            toast.error(`已重新应用 ${successCount} 项，剩余修改未完成`, {
-              description:
-                error instanceof Error ? error.message : '请稍后重试',
-            })
-
-            return
-          }
-        }
-
-        if (successCount > 0) {
-          bumpCanvasRefresh()
-          toast.success(`已重新应用 ${successCount} 项修改`)
-        }
-      } finally {
-        setReapplyPending(false)
-      }
-    })
-  }
+  const handleUndo = (change: CanvasChange) => replay(true, change)
+  const handleRedo = (change: CanvasChange) => replay(false, change)
+  const handleUndoAll = () => replay(true)
+  const handleReapplyAll = () => replay(false)
 
   const handleRetry = async (change: CanvasChange) => {
     setPendingRetryId(change.id)

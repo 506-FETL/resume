@@ -1,6 +1,9 @@
 import type { DerivedStatus, VariantMetadata } from './schema/variant/types'
 import type { PersistedResumeSnapshot } from './schema/persisted'
 
+// 根稿深度为零。云端写入边界见 assert_resume_derivation。
+export const MAX_VARIANT_DEPTH = 5
+
 export type DraftBody = Partial<PersistedResumeSnapshot>
 
 // 历史记录可能缺少表单项。派生重试比较落库原值，只要求模板引用可用。

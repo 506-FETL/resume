@@ -1,3 +1,4 @@
+import type { TrackerAccountScope } from '../../contracts/account'
 import type {
   PersistenceGet,
   PersistenceSet,
@@ -15,6 +16,52 @@ export function createWorkflowRuntime(
   ports: WorkflowPorts,
 ) {
   const { getTrackerAccountScope, assertTrackerAccountScope } = ports
+
+  const cleanup = new WeakMap<TrackerAccountScope, { newDeletion: boolean }>()
+
+  // 同账号代次合并在途清理。只承接本次清理期间新登记的删除，失败或剩余项由下次进入处理。
+  function requestFileCleanup(
+    scope: TrackerAccountScope,
+    source: 'deletion' | 'visit',
+  ) {
+    const owner = scope.userId
+
+    if (!owner || !ports.isTrackerAccountScopeCurrent(scope)) return
+
+    const previous = cleanup.get(scope)
+
+    if (previous) {
+      if (source === 'deletion') previous.newDeletion = true
+
+      return
+    }
+
+    const pending = { newDeletion: false }
+
+    cleanup.set(scope, pending)
+
+    const drain = async () => {
+      try {
+        do {
+          pending.newDeletion = false
+
+          await ports.cleanupDeletedSubmissionFiles(
+            owner,
+            ports.createTrackerAccountGuard(scope),
+          )
+        } while (
+          pending.newDeletion &&
+          ports.isTrackerAccountScopeCurrent(scope)
+        )
+      } catch {
+        // 待清理记录保留在服务端，不能回滚已经成功的岗位删除。
+      } finally {
+        cleanup.delete(scope)
+      }
+    }
+
+    drain()
+  }
 
   const runtimes = new Map<string, Runtime>()
   const deleted = new Set<string>()
@@ -210,6 +257,7 @@ export function createWorkflowRuntime(
     get,
     set,
     ports,
+    requestFileCleanup,
     runtimes,
     deleted,
     generations,

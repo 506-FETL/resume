@@ -185,19 +185,23 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
     ...createTrackerView(set),
     setFocusedOnly: (value) =>
       set({ focusedOnly: value, boardTarget: null, selectedIds: new Set() }),
-    toggleJobFocus: async (id, focused) => {
-      const focusedAt = focused ? new Date().toISOString() : null
+    toggleJobFocus: async (id, focused, original) => {
+      const scope = getTrackerAccountScope()
 
-      await get().saveJobFields(id, () => {
-        if (get().focusedOnly && !focused) {
-          const selectedIds = new Set(get().selectedIds)
+      await get().saveJobFields(
+        id,
+        { focused_at: focused ? new Date().toISOString() : null },
+        { focused_at: original },
+      )
 
-          selectedIds.delete(id)
-          set({ selectedIds })
-        }
+      assertTrackerAccountScope(scope)
 
-        return { focused_at: focusedAt }
-      })
+      if (get().focusedOnly && !focused) {
+        const selectedIds = new Set(get().selectedIds)
+
+        selectedIds.delete(id)
+        set({ selectedIds })
+      }
     },
     setSearchKeyword: (keyword) =>
       set({

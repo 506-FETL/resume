@@ -1,1 +1,4 @@
-export { readCloudResumeTree } from '@/modules/resume/adapters/supabase/lineage'
+export {
+  readCloudResumeTree,
+  assertCloudDerivation,
+} from '@/modules/resume/adapters/supabase/lineage'

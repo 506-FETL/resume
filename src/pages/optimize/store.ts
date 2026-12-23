@@ -249,6 +249,7 @@ const useAtsStore = create<AtsStore>()((set, get) => {
     loading: true,
     loadError: null,
     analysisError: null,
+    pendingChecklist: new Set<string>(),
     currentAtsConfig: null,
     selectedResumeId: null,
     selectedResumeType: null,

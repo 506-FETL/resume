@@ -1,4 +1,6 @@
 export {
+  beginProfileEdit,
+  isCurrentProfileEdit,
   changeAvatar,
   getUserProfile,
   updateProfile,

@@ -8,7 +8,10 @@ import {
   getAssistantAccountGeneration,
   updateConversationDraft,
 } from '@/flows/assistant/sessions'
-import { saveMessageUpdate } from '../../../runtime/message-persistence'
+import {
+  saveMessageUpdate,
+  keepUnsavedReply,
+} from '../../../runtime/message-persistence'
 import { recoverAssistantReply } from '@/flows/assistant/reply'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils/error'
@@ -137,19 +140,7 @@ export function useQueueDrain(runSend: ReturnType<typeof useRunSend>) {
                   current.replaceMessage(pending.id, saved)
                 else current.appendMessage(saved)
               } catch (error) {
-                updateConversationDraft(
-                  useAssistantStore,
-                  ownerId,
-                  pending.conversationId,
-                  () => ({ pendingAssistantWrite: pending }),
-                  recoveryEpoch,
-                )
-
-                if (!currentOwner()) break
-
-                toast.error('回复仍未保存，稍后可继续核对', {
-                  description: getErrorMessage(error),
-                })
+                keepUnsavedReply(pending, error, recoveryEpoch)
 
                 break
               }

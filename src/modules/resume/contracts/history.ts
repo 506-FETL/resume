@@ -15,6 +15,17 @@ export type ResumeVersionSourceType =
   | 'ai_optimize'
   | 'import'
 
+export interface HistoryVersionDeletion {
+  ownerId: string
+  resumeId: string
+  resumeName: string | null
+  versionId: number
+  versionNo: number
+  name: string | null
+  revision: string
+  events: [string, number][]
+}
+
 export type RestoreStrategy = 'with_backup' | 'without_backup'
 
 export type ResumeVersionStatus = 'active' | 'frozen'
@@ -54,6 +65,7 @@ export type ResumeHistoryVersionListRow = Pick<
   | 'source_type'
   | 'tags'
   | 'created_at'
+  | 'updated_at'
   | 'company_id'
   | 'submitted_at'
   | 'projection_reference_date'
@@ -182,12 +194,13 @@ export interface UpdateResumeHistoryVersionInput {
 }
 
 export type RestoreResumeHistoryVersionInput = {
+  ownerId: string
+  operationId: string
   resumeId: string
   targetVersion: Pick<
     ResumeHistoryVersionListItem,
-    'version_no' | 'version_name' | 'milestone_name' | 'tags'
+    'id' | 'version_no' | 'updated_at'
   >
-  targetSnapshot: ResumeSnapshot
   currentUpdatedAt: string | null
   currentContentHash?: string
 } & (

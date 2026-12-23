@@ -56,6 +56,7 @@ const pendingMessageSchema = z.object({
   conversationId: z.string().uuid(),
   userId: z.string().uuid(),
   role: z.literal('assistant'),
+  replyTo: z.string().uuid().optional(),
   createdAt: z.string(),
   parts: z.array(
     z.union([

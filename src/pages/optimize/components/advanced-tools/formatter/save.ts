@@ -6,12 +6,8 @@ import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/norma
 import { deepEqual } from '@/modules/optimization/domain/ats/result/values'
 import type { AtsEvaluationResult } from '@/modules/optimization/contracts/ats'
 import type { Edits, ReviewItem } from './types'
-import { updateAtsConfig } from '@/composition/optimization/reports'
 import useAtsStore from '@/pages/optimize/store'
-import {
-  applySuggestionsToResume,
-  markAppliedSuggestionsAsFixed,
-} from './utils'
+import { applySuggestionsToResume } from './utils'
 
 export async function saveChanges(
   context: ResumeToolContext,
@@ -26,7 +22,10 @@ export async function saveChanges(
     .filter((item) => !item.synced)
     .map((item) => item.suggestion)
 
-  const findings = markAppliedSuggestionsAsFixed(report.findings, edits)
+  if (report.resume_id !== context.resumeId)
+    throw new Error('报告和当前简历不匹配，请重新选择。')
+
+  const saveReport = useAtsStore.getState().prepareSuggestionSave(report, edits)
   let resume = context.resume
 
   if (changes.length && context.resumeType === 'online') {
@@ -70,26 +69,19 @@ export async function saveChanges(
   if (useAtsStore.getState().currentAtsConfig?.id === report.id)
     onUpdated({ ...context, resume })
 
-  try {
-    await updateAtsConfig(report.id, { findings })
-  } catch {
-    // 正文已写入。保留本次实际采用的值，重试时仅补齐报告。
-    if (isCurrent()) {
-      useAtsStore
-        .getState()
-        .update(
-          'findings',
-          markAppliedSuggestionsAsFixed(report.findings, edits, false),
-          report.id,
-        )
-    }
+  let confirmed
 
-    throw new Error('简历已保存，报告未同步。请重试。')
+  try {
+    confirmed = await saveReport()
+  } catch (error) {
+    // 采用的文字留在编辑草稿里，不能用它替换下次核对报告的原始依据。
+    throw new Error('简历已保存，报告未同步。请重试。', { cause: error })
   }
 
   if (!isCurrent()) return false
-
-  useAtsStore.getState().update('findings', findings, report.id)
+  if (confirmed === null)
+    throw new Error('简历已保存，报告已变化。请重新读取报告。')
+  if (!confirmed) return false
 
   const current = useAtsStore.getState().currentAtsConfig
 

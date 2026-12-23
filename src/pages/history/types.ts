@@ -6,6 +6,15 @@ import type {
 
 export type { RestoreStrategy } from '@/modules/resume/contracts/history'
 
+export interface RestoreSelection {
+  resumeId: string
+  versionId: number
+  targetRevision: string
+  revision: string | null
+  operationId: string
+  generation: number
+}
+
 export type HistorySelection = number | 'current'
 
 export interface HistoryCurrentResume {

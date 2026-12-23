@@ -27,9 +27,9 @@ export async function deleteExperienceSource(
   owner: string,
   input: Extract<ExperienceInput, { action: 'delete' }>,
 ): Promise<unknown | Response> {
-  await deleteSource(admin, owner, input.sourceId)
+  await deleteSource(admin, owner, input.sourceId, input.revision)
 
-  return { deleted: true }
+  return { deleted: true, sourceId: input.sourceId }
 }
 
 export async function deleteExperienceConversation(
@@ -37,15 +37,24 @@ export async function deleteExperienceConversation(
   owner: string,
   input: Extract<ExperienceInput, { action: 'delete-conversation' }>,
 ): Promise<unknown | Response> {
-  const { data: conversation, error: targetError } = await admin
-    .from('ai_conversations')
-    .select('id')
-    .eq('user_id', owner)
-    .eq('id', input.conversationId)
-    .maybeSingle()
+  if (owner !== input.ownerId)
+    fail('account_changed', '登录状态已改变，请重新确认。', 409)
 
+  const { data: exists, error: targetError } = await admin.rpc(
+    'begin_ai_conversation_removal',
+    { p_owner: owner, p_id: input.conversationId, p_stamp: input.stamp },
+  )
+
+  if (targetError?.message === 'conversation_changed')
+    fail(
+      'conversation_changed',
+      '会话已变化，请重新核对消息和附件后删除。',
+      409,
+    )
   if (targetError) throw targetError
-  if (!conversation) return { deleted: true }
+  if (exists === false) return { deleted: true }
+  if (exists !== true)
+    fail('removal_unknown', '未能确认删除范围，请稍后重试。', 503)
 
   while (true) {
     const { data: sources, error } = await admin
@@ -62,11 +71,14 @@ export async function deleteExperienceConversation(
     for (const source of sources) await deleteSource(admin, owner, source.id)
   }
 
-  const { error: deleteError } = await admin
+  const { data: deleted, error: deleteError } = await admin
     .from('ai_conversations')
     .delete()
     .eq('user_id', owner)
     .eq('id', input.conversationId)
+    .eq('removal_stamp', input.stamp)
+    .select('id')
+    .maybeSingle()
 
   if (deleteError?.code === '23503')
     fail(
@@ -75,6 +87,8 @@ export async function deleteExperienceConversation(
       409,
     )
   if (deleteError) throw deleteError
+  if (deleted?.id !== input.conversationId)
+    fail('removal_unknown', '会话清理结果待核对，请稍后重试。', 503)
 
   return { deleted: true }
 }

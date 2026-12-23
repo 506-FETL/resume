@@ -1,3 +1,4 @@
+import type { ConversationRemovalIntent } from '@/modules/assistant/contracts/history'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,7 +12,7 @@ import {
 
 interface ConversationDeleteDialogProps {
   title: string
-  open: boolean
+  intent: ConversationRemovalIntent | null
   onOpenChange: (open: boolean) => void
   onConfirm: () => void
   returnFocus: () => HTMLElement | null
@@ -19,13 +20,13 @@ interface ConversationDeleteDialogProps {
 
 export function ConversationDeleteDialog({
   title,
-  open,
+  intent,
   onOpenChange,
   onConfirm,
   returnFocus,
 }: ConversationDeleteDialogProps) {
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog open={Boolean(intent)} onOpenChange={onOpenChange}>
       <AlertDialogContent
         size='sm'
         className='max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] overflow-y-auto wrap-anywhere'
@@ -39,9 +40,12 @@ export function ConversationDeleteDialog({
         }}
       >
         <AlertDialogHeader>
-          <AlertDialogTitle>确认删除该会话？</AlertDialogTitle>
+          <AlertDialogTitle>
+            {intent?.removing ? '继续删除该会话？' : '确认删除该会话？'}
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            {`「${title}」中的消息和上传附件将被永久删除，无法恢复。引用的职业档案会保留。`}
+            {intent &&
+              `「${title}」中的 ${intent.messageCount} 条消息和 ${intent.attachmentCount} 份附件将被永久删除，无法恢复。引用的职业档案会保留。`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -50,7 +54,7 @@ export function ConversationDeleteDialog({
             className='bg-destructive text-destructive-foreground hover:bg-destructive/90'
             onClick={onConfirm}
           >
-            删除
+            {intent?.removing ? '继续删除' : '删除'}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -18,12 +18,14 @@ import type { Drawer } from '@/components/ui/drawer'
 import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import { APPLICATION_STATUS_ORDER } from '../../const'
 import {
+  captureJobDeletion,
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
   isTrackerAccountScopeError,
 } from '@/store/tracker/account-scope'
 import useTrackerStore, { getTrackerConflictAction } from '../../store'
 import { selectTrackerDrawerJob } from '../../store/selectors'
+import type { JobDeletionTarget } from '@/modules/tracker/contracts/commands'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 type ConfirmKind = 'reject' | 'delete' | 'jump-offer'
@@ -63,6 +65,11 @@ export function useJobDrawer() {
   )
 
   const [confirmKind, setConfirmKind] = useState<ConfirmKind>('reject')
+
+  const [deleteTarget, setDeleteTarget] = useState<JobDeletionTarget | null>(
+    null,
+  )
+
   const [confirmOpen, setConfirmOpen] = useState(false)
   const confirmTriggerRef = useRef<HTMLElement | null>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
@@ -188,6 +195,10 @@ export function useJobDrawer() {
   }
 
   const openConfirmation = (kind: ConfirmKind) => {
+    setDeleteTarget(
+      kind === 'delete' && selectedJob ? captureJobDeletion(selectedJob) : null,
+    )
+
     setConfirmKind(kind)
     setConfirmOpen(true)
   }
@@ -225,17 +236,19 @@ export function useJobDrawer() {
   }
 
   const handleDelete = async () => {
-    if (!selectedJob) return
+    if (!deleteTarget || selectedJob?.id !== deleteTarget.id) return
 
     setConfirmOpen(false)
 
     try {
-      await deleteJob(selectedJob.id)
+      await deleteJob(deleteTarget)
       toast.success('已删除该职位')
     } catch (error) {
       if (isTrackerAccountScopeError(error)) return
 
-      toast.error('删除失败', { description: getTrackerErrorMessage(error) })
+      toast.error(
+        getTrackerErrorMessage(error, '无法确认删除结果，请刷新后核对。'),
+      )
     }
   }
 
@@ -245,7 +258,7 @@ export function useJobDrawer() {
     const next = !selectedJob.archived
 
     try {
-      await saveJobFields(selectedJob.id, { archived: next })
+      await saveJobFields(selectedJob.id, { archived: next }, selectedJob)
     } catch (error) {
       if (isTrackerAccountScopeError(error)) return
 
@@ -266,6 +279,7 @@ export function useJobDrawer() {
     setIsEditing,
     viewingStage,
     setViewingStage,
+    deleteTarget,
     confirmKind,
     confirmOpen,
     setConfirmOpen,

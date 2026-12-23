@@ -112,18 +112,22 @@ export const createMutationsSlice: ExperienceSlice<
 
     return source
   },
-  async remove(sourceId, signal) {
-    const generation = get().generation
+  async remove(sourceId, revision, signal) {
+    const { generation, ownerId } = get()
+
+    if (!ownerId) throw new Error('请先登录后使用职业档案。')
 
     const deletionKey = `${generation}:${sourceId}`
 
     try {
       const prior = unknownDeletions.has(deletionKey)
-        ? await getExperienceSourceMetadata([sourceId], signal)
+        ? await getExperienceSourceMetadata([sourceId], signal, ownerId)
         : null
 
+      if (get().generation !== generation)
+        throw new Error('账号已切换，请重新确认。')
       if (!prior?.missingIds.includes(sourceId))
-        await deleteExperienceSource(sourceId, signal)
+        await deleteExperienceSource(ownerId, sourceId, revision, signal)
     } catch (error) {
       if (
         !(error instanceof ExperienceSourceError) ||
@@ -136,6 +140,7 @@ export const createMutationsSlice: ExperienceSlice<
       const status = await getExperienceSourceMetadata(
         [sourceId],
         signal,
+        ownerId,
       ).catch(() => null)
 
       if (get().generation !== generation) throw error

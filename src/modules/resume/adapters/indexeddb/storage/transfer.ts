@@ -1,3 +1,4 @@
+import { resumeDeletionTarget } from '../../../contracts/deletion'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
@@ -90,11 +91,15 @@ export async function migrateOfflineResumesToCloud(
       await assertOwner()
 
       // 上传成功后删除本地简历
-      await deleteOfflineResume(
-        resume.resume_id,
+      const removal = await deleteOfflineResume(resumeDeletionTarget(resume), {
         assertOwner,
-        snapshotSignature,
-      )
+        snapshot: snapshotSignature,
+      })
+
+      if (removal.status !== 'removed')
+        throw new Error(
+          '同步期间本地简历已变化或不可用，请核对云端副本后再处理。',
+        )
 
       success++
       successIds.push(resume.resume_id)

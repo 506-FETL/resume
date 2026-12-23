@@ -11,6 +11,7 @@ import type {
 export type TrackerLane = 'list' | ApplicationStatus
 
 export interface TrackerCounts {
+  cleanupPending?: boolean
   active: Partial<Record<ApplicationStatus, number>>
   archived: Partial<Record<ApplicationStatus, number>>
   archivedTotal: number
@@ -64,6 +65,8 @@ export type JobApplicationProgress = Pick<
   | 'activities'
   | 'updated_at'
   | 'has_submission'
+  | 'primary_submission_id'
+  | 'material_updated_at'
   | 'unresolved_submissions'
 >
 

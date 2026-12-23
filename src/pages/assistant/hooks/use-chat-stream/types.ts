@@ -3,7 +3,13 @@ import type {
   AiMessagePart,
   AiUserReference,
 } from '@/modules/assistant/contracts/types'
+import type { MessageBranch } from '@/modules/assistant/contracts/history'
 import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
+
+export interface HistoryRewrite {
+  boundary: AiMessage
+  expected: MessageBranch
+}
 
 export interface AssistantSendTurn {
   trimmed: string

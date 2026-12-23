@@ -1,6 +1,7 @@
 import type { VersionFilterCriteria } from '../../filter'
 import type {
   LatestHistoryVersion,
+  HistoryVersionDeletion,
   ResumeHistoryVersionListItem,
   ResumeHistoryVersionRecord,
   ResumeSnapshot,
@@ -8,6 +9,7 @@ import type {
 import type { StoreApi } from 'zustand'
 import type {
   HistoryCurrentResume,
+  RestoreSelection,
   RestoreStrategy,
   VersionMetadataDraft,
 } from '../../types'
@@ -53,10 +55,13 @@ export interface HistoryDataSlice {
     draft: VersionMetadataDraft,
   ) => Promise<ResumeHistoryVersionListItem | null>
   restoreVersion: (
-    versionId: number,
+    selection: RestoreSelection,
     strategy: RestoreStrategy,
   ) => Promise<ResumeHistoryVersionRecord | null>
-  deleteVersion: (versionId: number) => Promise<boolean>
+  deleteVersion: (
+    target: HistoryVersionDeletion,
+    generation: number,
+  ) => Promise<boolean>
 }
 
 export type Set = StoreApi<HistoryStoreState>['setState']

@@ -61,7 +61,6 @@ export default function BatchActions({
     useState<ApplicationStatus | null>(null)
 
   const [batchStatusOpen, setBatchStatusOpen] = useState(false)
-  const [confirmationCount, setConfirmationCount] = useState(0)
   const [pendingBatchDelete, setPendingBatchDelete] = useState(false)
 
   const [selectingAll, setSelectingAll] = useState(false)
@@ -90,13 +89,19 @@ export default function BatchActions({
     exitSelectMode()
   }
 
-  const { apply, busy } = useBatchWrites(handleExitSelectMode)
+  const { apply, busy, captureBatch } = useBatchWrites(handleExitSelectMode)
+
+  const [pendingSelection, setPendingSelection] = useState<ReturnType<
+    typeof captureBatch
+  > | null>(null)
+
+  const confirmationCount = pendingSelection?.selectedIds.size ?? 0
 
   // 批量改到终态「已结束」需二次确认，与看板拖拽/抽屉单条路径一致
   const handleBatchStatusChange = (newStatus: ApplicationStatus) => {
     if (isTerminalStatus(newStatus)) {
       setPendingBatchStatus(newStatus)
-      setConfirmationCount(selectedCount)
+      setPendingSelection(captureBatch())
       setBatchStatusOpen(true)
 
       return
@@ -198,7 +203,7 @@ export default function BatchActions({
                     size='sm'
                     className='h-7'
                     onClick={() => {
-                      setConfirmationCount(selectedCount)
+                      setPendingSelection(captureBatch())
                       setPendingBatchDelete(true)
                     }}
                   >
@@ -253,7 +258,8 @@ export default function BatchActions({
               onClick={() => {
                 setBatchStatusOpen(false)
 
-                if (pendingBatchStatus) apply(pendingBatchStatus)
+                if (pendingBatchStatus && pendingSelection)
+                  apply(pendingBatchStatus, pendingSelection)
               }}
             >
               确认
@@ -282,7 +288,8 @@ export default function BatchActions({
           <AlertDialogHeader>
             <AlertDialogTitle>确认删除选中的职位？</AlertDialogTitle>
             <AlertDialogDescription>
-              将永久删除当前选中的 {confirmationCount} 个职位，且无法恢复。
+              将永久删除所选的 {confirmationCount}{' '}
+              个职位及其投递记录、原件和历次更正文件，无法恢复。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -293,7 +300,8 @@ export default function BatchActions({
               className='bg-destructive text-destructive-foreground hover:bg-destructive/90'
               onClick={() => {
                 setPendingBatchDelete(false)
-                apply('delete')
+
+                if (pendingSelection) apply('delete', pendingSelection)
               }}
             >
               确认删除

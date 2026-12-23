@@ -13,6 +13,8 @@ export interface AccessibleResumeListItem extends ResumeListItem {
 
 export interface AccessibleResumeRecord extends Record<string, unknown> {
   resume_id: string
+  created_at?: string
+  updated_at?: string | null
   display_name?: string
   description?: string
   type: ResumeType

@@ -52,8 +52,14 @@
 | 职业档案，按来源、版本及引用目标识别 | 上传负责版本，改名负责名称，关联负责特定目标引用的版本。助手把明确选用的附件及原关联放入发送队列。 | [资料事务](../supabase/migrations/20261223060000_experience_write_intent.sql)按来源检验原关联。上传新版本时只处理明确提出的改名。 |
 | 评论，按讨论范围、线程与评论识别 | [编辑依据](../src/modules/review/domain/comment-edit.ts)保留原修订和原文。收到实时变更后，用户先核对再继续编辑。 | [线程视图](../src/modules/review/ui/store/create-store/thread-view.ts)把临时修改叠加在已确认数据上。失败只撤销本次变动。 |
 | 助手消息，按会话、消息及工具调用识别 | [消息保存](../src/pages/assistant/runtime/message-persistence.ts)明确区分工具片段与整条回答。恢复时只核对记录，不重跑工具。 | [消息事务](../supabase/migrations/20261223062000_assistant_message_edits.sql)核对原片段或整条原消息。采用云端记录不撤销已执行的业务动作。 |
+| 助手撤销、重做与重生成 | [简历栏目](../src/modules/resume/domain/section-change.ts)负责比较已见字段、目标值和当前值。[会话分支](../src/modules/assistant/domain/message-branch.ts)按消息身份和修订确定范围。 | [撤销用例](../src/modules/assistant/application/run/change-history.ts)先确认正文，再更新工具记录。[分支事务](../supabase/migrations/20261223071000_assistant_branch_writes.sql)核对、替换和写入新消息一起完成。 |
+| 简历删除与历史恢复 | [简历库](../src/modules/library/application/commands.ts)汇总各目标的实际结果。[历史恢复](../src/modules/resume/application/restore-version.ts)从所选冻结记录取正文。 | [删除](../supabase/migrations/20261223070000_confirmed_resume_deletion.sql)复核关联影响。[恢复](../supabase/migrations/20261223072000_restore_resume_version.sql)把备份、协作文档、当前正文、历史及回执绑定到同一提交。 |
+| 档案换版及重试 | [上传结果](../src/modules/experience/domain/upload-attempt.ts)区分结果未知、回执缺失和换版冲突。 | [档案修订](../supabase/migrations/20261223074000_experience_revision.sql)随实际选择推进。即使重新选中旧文件也需新确认。 |
+| 岗位材料 | 岗位决定要移除的投递记录，投递更正只比较用户实际改动的字段。 | [岗位删除事务](../supabase/migrations/20261223075000_confirmed_tracker_deletion.sql)登记待清理路径，Edge 只处理已无引用的登记项。 |
+| 账号资料 | Auth 维护姓名和头像，应用按打开表单时的账户和原值提交。 | [账号投影](../supabase/migrations/20261223082000_profile_projection.sql)同事务更新。 |
+| 优化进度 | 简历决定正文是否采纳，报告只记录清单状态和采纳结果。 | [进度写入](../supabase/migrations/20261223083000_ats_report_progress.sql)锁定本人报告，逐项核对。报告失败时保留已保存的正文。 |
 
-时间也有业务含义。跟进日期按用户本地日历，停留阈值按连续时长。简历投影按 UTC 参考日，历史展示沿用记录的参考日。表单转换和格式化放在界面，不在每个页面另定阈值。具体反例见[业务验收表](superpowers/specs/2026-12-23-domain-decisions-review.md)、[聚合写入复审](superpowers/specs/2026-12-23-aggregate-write-integrity-review.md)和[写入冲突复审](superpowers/specs/2026-12-23-write-conflicts-review.md)。
+时间也有业务含义。跟进日期按用户本地日历，停留阈值按连续时长。简历投影按 UTC 参考日，历史展示沿用记录的参考日。表单转换和格式化放在界面，不在每个页面另定阈值。具体反例见[业务验收表](superpowers/specs/2026-12-23-domain-decisions-review.md)、[聚合写入复审](superpowers/specs/2026-12-23-aggregate-write-integrity-review.md)、[写入冲突复审](superpowers/specs/2026-12-23-write-conflicts-review.md)和[删除与恢复复审](superpowers/specs/2026-12-23-destructive-intent-review.md)。
 
 ## 启动、构建与运行环境
 

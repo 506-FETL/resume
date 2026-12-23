@@ -20,6 +20,10 @@ import {
 import { readSessionOwner } from '@/lib/transport/supabase/session'
 import { setLeaf } from '@/modules/resume/application/document/set-leaf'
 import { DocumentManager } from './manager'
+import { next as Automerge } from '@automerge/automerge'
+import { readAutomergeSnapshot } from './read-snapshot'
+import { touchDocumentMetadata } from './factory'
+import { decodeDocumentData, encodeBytesToBase64 } from '../shared/utils'
 
 export type ResumeDocumentSnapshot = PersistedResumeSnapshot
 
@@ -157,47 +161,56 @@ function pendingSuggestionChanges(source: object, suggestions: FieldChange[]) {
   })
 }
 
-export async function replaceAutomergeDocumentSnapshot(
+// 在独立内存中生成候选文档，避免恢复事务失败之前就写入首次文档或传播协作修改。
+export async function prepareRestoreDocument(
   resumeId: string,
+  userId: string,
   snapshot: ResumeDocumentSnapshot,
-  expectedUpdatedAt: string | null,
 ) {
-  const user = await readSessionOwner()
+  const row = await readAutomergeSnapshot(resumeId, userId)
+  const bytes = row && decodeDocumentData(row.document_data)
 
-  if (!user) {
-    throw new Error('用户未登录')
-  }
+  if (row && !bytes?.length)
+    throw new Error('暂时无法读取当前协作文档，请刷新后再试')
 
-  const manager = new DocumentManager(resumeId, user.id)
+  const base = bytes
+    ? Automerge.load<AutomergeResumeDocument>(bytes)
+    : Automerge.init<AutomergeResumeDocument>()
 
   try {
-    const handle = await manager.initialize()
+    if (
+      (base._metadata?.resumeId && base._metadata.resumeId !== resumeId) ||
+      (base._metadata?.userId && base._metadata.userId !== userId)
+    )
+      throw new Error('协作文档与当前简历不符，请刷新后核对')
 
-    manager.change((doc) => {
-      applySnapshotToDocument(doc, snapshot)
+    const expectedHeads = bytes ? Automerge.getHeads(base) : null
+    const payload = pickResumePayload(snapshot)
+
+    const next = Automerge.change(base, (doc) => {
+      applySnapshotToDocument(doc, payload)
+      touchDocumentMetadata(doc, { resumeId, userId })
     })
 
-    const resolvedDoc = handle.doc()
-    const payload = pickResumePayload(resolvedDoc ?? snapshot, snapshot)
-    const { templateBinding, ...resumeConfig } = payload
-
-    const record = await manager.saveToSupabase(handle, {
-      config: { ...resumeConfig, template_binding: templateBinding },
-      expectedUpdatedAt,
-    })
-
-    return { snapshot: payload, record }
+    return {
+      snapshot: payload,
+      expectedHeads,
+      document: {
+        document_data: encodeBytesToBase64(Automerge.save(next)),
+        heads: Automerge.getHeads(next),
+        document_version: next._metadata.version,
+        metadata: { docMetadata: { ...next._metadata } },
+      },
+    }
   } finally {
-    manager.destroy()
+    Automerge.free(base)
   }
 }
 
 function applySnapshotToDocument(
   doc: AutomergeResumeDocument,
-  snapshot: ResumeDocumentSnapshot,
+  payload: ResumeDocumentSnapshot,
 ) {
-  const payload = pickResumePayload(snapshot, snapshot)
-
   doc.basics = payload.basics as AutomergeResumeDocument['basics']
   doc.job_intent = payload.job_intent as AutomergeResumeDocument['job_intent']
 
@@ -246,61 +259,11 @@ function applySnapshotToDocument(
 }
 
 function pickResumePayload(
-  source: Partial<ResumeDocumentSnapshot | AutomergeResumeDocument>,
-  fallback: ResumeDocumentSnapshot,
+  source: ResumeDocumentSnapshot,
 ): ResumeDocumentSnapshot {
-  const payload = {
-    basics: cloneResumeValue(source.basics ?? fallback.basics),
-    job_intent: cloneResumeValue(source.job_intent ?? fallback.job_intent),
-    application_info: cloneResumeValue(
-      source.application_info ?? fallback.application_info,
-    ),
-    edu_background: cloneResumeValue(
-      source.edu_background ?? fallback.edu_background,
-    ),
-    work_experience: cloneResumeValue(
-      source.work_experience ?? fallback.work_experience,
-    ),
-    internship_experience: cloneResumeValue(
-      source.internship_experience ?? fallback.internship_experience,
-    ),
-    campus_experience: cloneResumeValue(
-      source.campus_experience ?? fallback.campus_experience,
-    ),
-    project_experience: cloneResumeValue(
-      source.project_experience ?? fallback.project_experience,
-    ),
-    skill_specialty: cloneResumeValue(
-      source.skill_specialty ?? fallback.skill_specialty,
-    ),
-    honors_certificates: cloneResumeValue(
-      source.honors_certificates ?? fallback.honors_certificates,
-    ),
-    self_evaluation: cloneResumeValue(
-      source.self_evaluation ?? fallback.self_evaluation,
-    ),
-    hobbies: cloneResumeValue(source.hobbies ?? fallback.hobbies),
-    order: cloneResumeValue(source.order ?? fallback.order),
-    visibility: cloneResumeValue(source.visibility ?? fallback.visibility),
-    type: cloneResumeValue(source.type ?? fallback.type),
-    templateBinding: cloneResumeValue(
-      resolveResumeTemplateBinding(
-        source.templateBinding ?? fallback.templateBinding,
-      ),
-    ),
-    spacing: cloneResumeValue(source.spacing ?? fallback.spacing),
-    font: cloneResumeValue(source.font ?? fallback.font),
-    theme: cloneResumeValue(source.theme ?? fallback.theme),
-  }
-
   return {
-    ...payload,
-    ...normalizeResumeFormData(payload),
+    ...source,
+    ...normalizeResumeFormData(source),
+    templateBinding: resolveResumeTemplateBinding(source.templateBinding),
   }
-}
-
-function cloneResumeValue<T>(value: T): T {
-  return typeof structuredClone === 'function'
-    ? structuredClone(value)
-    : (JSON.parse(JSON.stringify(value)) as T)
 }

@@ -166,12 +166,12 @@ async function submitDraft({
 
               return
             }
-            if (
-              creation.expectedResumeId === undefined ||
-              saved.resumeId !== creation.expectedResumeId
-            )
+            if (saved.resumeId !== creation.expectedResumeId)
               throw new Error('岗位关联已改变，请回原岗位核对。')
           }
+
+          if (creation.expectedResumeId === undefined)
+            throw new Error('无法核实岗位原先的简历，请回原岗位核对。')
 
           const context = await bindJobResume(
             targetJobId,

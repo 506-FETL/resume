@@ -112,6 +112,12 @@ export async function handleExperienceRequest(request: Request) {
     const code = (error as { message?: string })?.message
 
     const known: Record<string, [number, string]> = {
+      operation_missing: [
+        409,
+        '未找到上次的保存记录，资料可能已删除。确认后可重新新增。',
+      ],
+      source_changed: [409, '资料已变化，请刷新后重新选择要删除的资料。'],
+      source_version_conflict: [409, '资料已变化，请核对最新内容后重新上传。'],
       operation_conflict: [409, '本次操作内容已改变，请重新发起保存。'],
       relation_conflict: [409, '资料关联已变更，请重新读取后确认。'],
       relation_limit: [409, '最多关联 200 份资料，请先移除部分关联。'],

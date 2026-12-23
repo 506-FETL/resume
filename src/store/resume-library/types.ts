@@ -1,3 +1,4 @@
+import type { ResumeListSlice } from './listing/resume-list'
 import type { ResumeItem } from './items/item'
 import type { ResumeFilterMode } from './selection/resume-ui'
 import type { TemplateNamesSlice } from './items/template-names'
@@ -14,9 +15,7 @@ export interface ResumeListState
   _localDeletingIds: Set<string>
 
   loadResumes: () => Promise<void>
-  deleteResumes: (
-    ids: string[],
-  ) => Promise<{ removed: string[]; failed: string[] }>
+  deleteResumes: ResumeListSlice['deleteResumes']
   updateResume: (
     resumeId: string,
     updates: { display_name: string; description: string },

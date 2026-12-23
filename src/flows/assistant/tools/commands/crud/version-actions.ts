@@ -4,18 +4,17 @@ import { resolveActiveResumeId } from '@/flows/assistant/active-resume'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import {
   createResumeHistoryVersion,
+  acknowledgeResumeRestores,
   deleteResumeHistoryVersion,
+  prepareHistoryVersionDeletion,
   restoreResumeHistoryVersion,
 } from '@/composition/resume/history/commands'
 import {
   getResumeHistoryResume,
-  getResumeHistoryVersionSnapshot,
   getFrozenVersionForRestore,
 } from '@/composition/resume/history/versions'
-import {
-  buildResumeSnapshot,
-  normalizeTags,
-} from '@/modules/resume/domain/history/build-snapshot'
+import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
+import { captureResumeAccount } from '../../document-actions'
 import { requestConfirm } from '@/modules/assistant/application/confirm-bridge'
 import { registerTool } from '@/modules/assistant/application/agent/tool-registry'
 
@@ -114,17 +113,35 @@ registerTool({
 
     if (!Number.isFinite(versionId)) return { error: 'versionId 必须是数字' }
 
-    const rawTarget = await getFrozenVersionForRestore(resumeId, versionId)
+    const account = captureResumeAccount()
+    const ownerId = account.ownerId
 
-    if (!rawTarget) return { error: '未在当前简历下找到该版本' }
+    if (!ownerId || (context?.target && context.target.ownerId !== ownerId))
+      return { error: '账号已切换，请重新选择简历。' }
 
-    const target = { ...rawTarget, tags: normalizeTags(rawTarget.tags) }
+    const assertCurrent = () => {
+      context?.signal?.throwIfAborted()
+
+      if (!account.current())
+        throw new Error('账号已切换，请回到原账号核对恢复结果')
+    }
 
     const strategy = args.backup === false ? 'without_backup' : 'with_backup'
 
+    const [target, baseline] = await Promise.all([
+      getFrozenVersionForRestore(resumeId, versionId),
+      readRestoreBaseline(resumeId, strategy),
+    ])
+
+    assertCurrent()
+
+    if (!target) return { error: '未在当前简历下找到该版本' }
+
+    const operationId = crypto.randomUUID()
+
     return requestConfirm(
       {
-        id: crypto.randomUUID(),
+        id: operationId,
         toolName: 'restore_current_resume_version',
         preview: {
           kind: 'version-restore',
@@ -132,19 +149,22 @@ registerTool({
           summary: `恢复到 V${target.version_no}${strategy === 'with_backup' ? '（恢复前自动备份当前内容）' : '（不备份，直接覆盖）'}`,
         },
         apply: async () => {
-          const [baseline, savedSnapshot] = await Promise.all([
-            readRestoreBaseline(resumeId, strategy),
-            getResumeHistoryVersionSnapshot(versionId),
-          ])
+          assertCurrent()
 
-          const targetSnapshot = buildResumeSnapshot(savedSnapshot)
+          await restoreResumeHistoryVersion(
+            {
+              ownerId,
+              operationId,
+              resumeId,
+              targetVersion: target,
+              ...baseline,
+            },
+            assertCurrent,
+          )
 
-          await restoreResumeHistoryVersion({
-            resumeId,
-            targetVersion: target,
-            targetSnapshot,
-            ...baseline,
-          })
+          acknowledgeResumeRestores(ownerId, resumeId, [operationId]).catch(
+            () => undefined,
+          )
 
           return { ok: true, resumeId, restoredFrom: target.version_no }
         },
@@ -171,10 +191,20 @@ registerTool({
 
     if (!Number.isFinite(versionId)) return { error: 'versionId 必须是数字' }
 
-    // 尽力把这次删除归属到本对话绑定的简历，供画布按简历隔离变更记录
-    const resumeId = context?.target
-      ? context.target.resumeId
-      : resolveActiveResumeId()
+    const account = captureResumeAccount()
+
+    if (
+      !account.ownerId ||
+      (context?.target && context.target.ownerId !== account.ownerId)
+    )
+      return { error: '账号已切换，请重新选择简历。' }
+
+    const target = await prepareHistoryVersionDeletion(versionId)
+
+    if (!account.current() || account.ownerId !== target.ownerId)
+      return { error: '账号已切换，请重新选择简历。' }
+
+    const label = target.name?.trim() ? `「${target.name.trim()}」` : ''
 
     return requestConfirm(
       {
@@ -183,12 +213,16 @@ registerTool({
         preview: {
           kind: 'version-delete',
           title: '删除历史版本',
-          summary: `将永久删除版本记录（id=${versionId}），无法恢复。`,
+          summary: `将永久删除「${target.resumeName || '未命名简历'}」的 V${target.versionNo}${label}及内部评论，无法恢复。`,
         },
         apply: async () => {
-          await deleteResumeHistoryVersion(versionId)
+          context?.signal?.throwIfAborted()
 
-          return { ok: true, resumeId: resumeId ?? undefined, versionId }
+          if (!account.current()) return { error: '账号已切换，请重新确认。' }
+
+          await deleteResumeHistoryVersion(target)
+
+          return { ok: true, resumeId: target.resumeId, versionId }
         },
       },
       context?.signal,

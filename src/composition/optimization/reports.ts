@@ -5,8 +5,8 @@ export {
   createAtsConfig,
   getAtsFromUserId,
   getAtsReport,
-  updateAtsConfig,
-  updateFixChecklist,
+  applyAtsSuggestions,
+  setChecklistProgress,
 } from '@/modules/optimization/adapters/ats'
 
 export { buildAtsCreatePayload } from '@/modules/optimization/adapters/ats-payload'

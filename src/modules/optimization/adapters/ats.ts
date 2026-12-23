@@ -6,12 +6,13 @@ import { analysisChanges } from '@/modules/optimization/application/changes'
 import type {
   AtsCreatePayload,
   AtsEvaluationResult,
-  AtsPersistPatch,
   AtsRecordId,
   FindingsGroup,
   FixChecklistItem,
   Summary,
 } from '@/modules/optimization/contracts/ats'
+import type { suggestionChanges } from '../domain/ats/result/persisted-findings'
+import { deepEqual, isRecord } from '../domain/ats/result/values'
 import { atsReportFields } from '@/lib/transport/supabase/ats-reports'
 import supabase from '@/lib/transport/supabase/client'
 import { collectPages } from '@/lib/transport/supabase/pagination'
@@ -169,33 +170,55 @@ async function readLatestAtsFindings(userId: string) {
   return rows
 }
 
-export async function updateAtsConfig(
-  id: AtsRecordId,
-  payload: AtsPersistPatch,
-) {
+type ProgressReport = Pick<AtsEvaluationResult, 'id' | 'resume_id' | 'user_id'>
+
+async function progressTarget(report: ProgressReport) {
   const user = await readSessionOwner()
 
-  if (!user) {
-    throw new Error('用户未登录')
-  }
+  if (!user || user.id !== report.user_id)
+    throw new Error('账号已切换，请重新读取报告。')
 
-  const { sanitizeAtsPersistInput } = await import('./ats-payload')
-  const safePayload = sanitizeAtsPersistInput(payload)
+  return { p_report: report.id, p_resume: report.resume_id }
+}
 
-  const { error } = await supabase
-    .from('ats')
-    .update(safePayload)
-    .eq('user_id', user.id)
-    .eq('id', id)
-    .select('id')
-    .single()
+export async function applyAtsSuggestions(
+  report: ProgressReport,
+  changes: ReturnType<typeof suggestionChanges>,
+) {
+  const { data, error } = await supabase.rpc('apply_ats_suggestions', {
+    ...(await progressTarget(report)),
+    p_changes: changes,
+  })
 
-  if (error) {
-    throw error
-  }
-  if ('summary' in safePayload) analysisChanges.publish(user.id, 'summary')
-  else if ('findings' in safePayload)
-    analysisChanges.publish(user.id, 'findings')
+  if (error?.code === 'PS409') return null
+  if (error) throw error
+  if (
+    !isRecord(data) ||
+    !changes.every((change) => {
+      const group = data[change.severity]
+
+      if (!Array.isArray(group)) return false
+
+      const finding = group[change.finding]
+      const suggestions = finding?.fix?.suggestions
+
+      if (
+        typeof finding?.id !== 'string' ||
+        finding.id.trim() !== change.id ||
+        !Array.isArray(suggestions)
+      )
+        return false
+
+      const saved = suggestions[change.index ?? suggestions.length - 1]
+
+      return saved?.fixed === true && deepEqual(saved.after, change.after)
+    })
+  )
+    throw new Error('报告保存结果未确认。')
+
+  analysisChanges.publish(report.user_id, 'findings')
+
+  return data
 }
 
 export async function createAtsConfig(payload: AtsCreatePayload) {
@@ -230,23 +253,21 @@ export async function createAtsConfig(payload: AtsCreatePayload) {
   return data as AtsEvaluationResult
 }
 
-export async function updateFixChecklist(
-  fixChecklist: FixChecklistItem[],
-  id: AtsRecordId,
-) {
-  const user = await readSessionOwner()
+export async function setChecklistProgress(
+  report: ProgressReport,
+  itemId: string,
+  done: boolean,
+): Promise<FixChecklistItem> {
+  const { data, error } = await supabase.rpc('set_ats_checklist_progress', {
+    ...(await progressTarget(report)),
+    p_item: itemId,
+    p_done: done,
+  })
 
-  if (!user) {
-    throw new Error('用户未登录')
-  }
+  if (error?.code === 'PS409')
+    throw new Error('清单项目已变化，请重新读取报告。')
+  if (error || data?.id !== itemId || data.isDone !== done)
+    throw new Error('清单保存结果未确认，请重新读取报告。')
 
-  const { error } = await supabase
-    .from('ats')
-    .update({ fixChecklist })
-    .eq('user_id', user.id)
-    .eq('id', id)
-
-  if (error) {
-    throw error
-  }
+  return data
 }

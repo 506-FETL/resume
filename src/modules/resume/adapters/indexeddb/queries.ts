@@ -103,6 +103,8 @@ export function readOfflineResumeMetadata(id: string) {
     'display_name',
     'description',
     'type',
+    'created_at',
+    'updated_at',
   ])
 }
 

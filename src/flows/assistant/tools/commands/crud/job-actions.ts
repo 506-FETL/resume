@@ -33,10 +33,10 @@ registerTool({
         preview: {
           kind: 'job-delete',
           title: '删除职位',
-          summary: `将永久删除职位「${job.company} · ${job.position}」，无法恢复。`,
+          summary: `将永久删除职位「${job.company} · ${job.position}」及其投递记录、原件和历次更正文件，无法恢复。`,
         },
         apply: async () => {
-          await jobsPort.remove(jobId)
+          await jobsPort.remove(job)
 
           // 统一红绿 diff：删除 → before 为职位信息，after 为空（整体删除为红色）
           const beforeLines = [`公司：${job.company}`, `岗位：${job.position}`]

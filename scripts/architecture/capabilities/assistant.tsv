@@ -60,6 +60,7 @@ src/modules/assistant/application/references.ts	static	browser	src/pages/assista
 src/modules/assistant/application/references.ts	static	browser	src/pages/assistant/tool-retry.ts	getUserReferences
 src/modules/assistant/application/references.ts	static	browser	src/store/assistant/sessions/composer-sessions.ts	userReferenceSchema
 src/modules/assistant/application/references.ts	static	browser	src/store/assistant/slices/composer-slice.ts	uniqueReferences
+src/modules/assistant/application/run/change-history.ts	static	browser	src/pages/assistant/components/assistant-canvas/change-log/writes.ts	replayRecordedEdits,type RecordedEdit
 src/modules/assistant/application/run/history.ts	static	browser	src/store/assistant/run-history.ts	createRunHistory
 src/modules/assistant/application/run/history.ts	type	browser	src/flows/assistant/tools/assistant-run.ts	export type AssistantRun,export type AssistantRunEvent,export type AssistantRunIdentity
 src/modules/assistant/application/run/history.ts	type	browser	src/flows/assistant/tools/assistant-run.ts	type AssistantRun,type AssistantRunIdentity
@@ -70,8 +71,12 @@ src/modules/assistant/application/skills/runtime.ts	static	browser	src/pages/ass
 src/modules/assistant/contracts/citation.ts	static	browser	src/flows/assistant/citations.ts	createCitationLinks
 src/modules/assistant/contracts/citation.ts	static	browser	src/pages/assistant/components/source-viewer/index.tsx	citationPath
 src/modules/assistant/contracts/citation.ts	type	browser	src/pages/assistant/	type CitationTarget
+src/modules/assistant/contracts/history.ts	static	browser	src/flows/assistant/reply.ts	MessageBranchConflict
+src/modules/assistant/contracts/history.ts	static	browser	src/pages/assistant/runtime/message-persistence.ts	MessageBranchConflict
 src/modules/assistant/contracts/history.ts	type	browser	src/pages/assistant/	type ConversationCursor,type ConversationPage
+src/modules/assistant/contracts/history.ts	type	browser	src/pages/assistant/	type ConversationRemovalIntent
 src/modules/assistant/contracts/history.ts	type	browser	src/pages/assistant/	type ListMessagesResult
+src/modules/assistant/contracts/history.ts	type	browser	src/pages/assistant/	type MessageBranch
 src/modules/assistant/contracts/history.ts	type	browser	src/store/assistant/	type ConversationCursor
 src/modules/assistant/contracts/history.ts	type	browser	src/store/assistant/	type MessageCursor
 src/modules/assistant/contracts/run.ts	type	browser	src/store/assistant/	type AssistantRunPhase
@@ -86,11 +91,15 @@ src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/	type 
 src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/	type AiMessage,type AiUserReference
 src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/	type AiMessage,type PendingMessageUpdate
 src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/	type AiMessagePart
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/	type AiMessagePart,type AiUserReference
 src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/	type AiSkillActivity
 src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/	type AiUserReference
 src/modules/assistant/contracts/types.ts	type	browser	src/store/assistant/	type AiConversation,type AiMessage
 src/modules/assistant/contracts/types.ts	type	browser	src/store/assistant/	type AiConversation,type AiMessage,type AiMessagePart
 src/modules/assistant/contracts/types.ts	type	browser	src/store/assistant/	type AiMessage,type AiReferencePart,type AiUserReference,type PendingMessageUpdate
+src/modules/assistant/domain/message-branch.ts	static	browser	src/pages/assistant/components/message-bubble/index.tsx	captureMessageBranch
+src/modules/assistant/domain/message-branch.ts	static	browser	src/pages/assistant/hooks/use-chat-stream/prepare/prepare-history.ts	captureMessageBranch,requireUnchangedBranch
+src/modules/assistant/domain/message-branch.ts	static	browser	src/pages/assistant/hooks/use-chat-stream/use-history-actions.ts	captureMessageBranch
 src/modules/assistant/skills/catalog.ts	static	browser	src/pages/assistant/components/composer-tools/index.tsx	BUILTIN_SKILLS
 src/modules/assistant/skills/catalog.ts	static	browser	src/pages/assistant/components/skill-activity/index.tsx	getSkillDefinition
 src/modules/assistant/skills/references.ts	static	browser	src/pages/assistant/components/composer/use-composer.ts	createSkillReferences

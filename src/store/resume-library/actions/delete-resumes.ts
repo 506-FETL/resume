@@ -1,76 +1,72 @@
+import { deleteConfirmedResumes } from '@/modules/library/application/commands'
+import type { ResumeDeletionTarget } from '@/modules/resume/contracts/deletion'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import type { OfflineResumeRecord } from '@/modules/resume/contracts/offline-record'
-import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/resume/contracts/catalog'
 import type { LibraryGet, LibrarySet } from '../library/types'
 import { toast } from 'sonner'
 
 export async function deleteResumes(
   set: LibrarySet,
   get: LibraryGet,
-  ids: string[],
+  targets: ResumeDeletionTarget[],
 ) {
-  const { libraryGeneration, libraryAccountId, syncingIds } = get()
+  const { libraryGeneration, libraryAccountId } = get()
   const current = () => get().libraryGeneration === libraryGeneration
-  const removed = new Set<string>()
+  const cloud = targets.filter(({ id }) => !isOfflineResumeId(id))
+
+  const receipts = await deleteConfirmedResumes(targets, {
+    ownerId: libraryAccountId,
+    current,
+    syncing: (id) => get().syncingIds.has(id),
+    removeCloud: async (owner, items, active) => {
+      const { deleteOwnedResumes } =
+        await import('@/composition/resume/content/cloud-changes')
+
+      if (!active()) return []
+
+      set((state) => ({
+        _localDeletingIds: new Set([
+          ...state._localDeletingIds,
+          ...items.map((item) => item.id),
+        ]),
+      }))
+
+      return deleteOwnedResumes(owner, items, active)
+    },
+    removeLocal: async (target, active) => {
+      const { deleteOfflineResume } =
+        await import('@/composition/resume/offline/local-changes')
+
+      return deleteOfflineResume(target, active)
+    },
+  })
+
+  const result = {
+    removed: [] as string[],
+    changed: [] as string[],
+    unavailable: [] as string[],
+    unknown: [] as string[],
+    busy: [] as string[],
+  }
+
   const backups: OfflineResumeRecord[] = []
-  const cloud = ids.filter((id) => !isOfflineResumeId(id))
-  const local = ids.filter((id) => isOfflineResumeId(id) && !syncingIds.has(id))
 
-  async function deleteCloud() {
-    if (!cloud.length || !libraryAccountId) return
+  for (const receipt of receipts) {
+    result[receipt.status].push(receipt.id)
 
-    const { deleteOwnedResumes } =
-      await import('@/composition/resume/content/cloud-changes')
-
-    if (!current()) return
-
-    set((state) => ({
-      _localDeletingIds: new Set([...state._localDeletingIds, ...cloud]),
-    }))
-
-    for (
-      let index = 0;
-      index < cloud.length && current();
-      index += RESUME_LIBRARY_PAGE_SIZE
-    ) {
-      const batch = cloud.slice(index, index + RESUME_LIBRARY_PAGE_SIZE)
-      const deleted = await deleteOwnedResumes(libraryAccountId, batch)
-
-      deleted.forEach((id) => removed.add(id))
-    }
+    if (receipt.status === 'removed' && receipt.backup)
+      backups.push(receipt.backup)
   }
 
-  async function deleteLocal() {
-    if (!local.length) return
+  if (!current()) return result
 
-    const { deleteOfflineResume } =
-      await import('@/composition/resume/offline/local-changes')
-
-    for (const id of local) {
-      if (!current()) return
-
-      const record = await deleteOfflineResume(id, () => {
-        if (!current() || get().syncingIds.has(id))
-          throw new Error('简历正在同步或登录状态已改变')
-      })
-
-      if (record) {
-        backups.push(record)
-        removed.add(id)
-      }
-    }
-  }
-
-  await Promise.allSettled([deleteCloud(), deleteLocal()])
-
-  if (!current()) return { removed: [], failed: ids }
-
-  const failed = ids.filter((id) => !removed.has(id))
+  const removed = new Set(result.removed)
 
   set((state) => {
     const pending = new Set(state._localDeletingIds)
 
-    failed.forEach((id) => pending.delete(id))
+    for (const { id, status } of receipts)
+      if (status !== 'removed') pending.delete(id)
 
     return {
       _localDeletingIds: pending,
@@ -84,9 +80,13 @@ export async function deleteResumes(
     }
   })
 
-  await get().invalidateLibrary()
+  await get()
+    .invalidateLibrary()
+    .catch(() => {
+      if (current()) toast.error('简历列表刷新失败，请重新加载')
+    })
 
-  if (!current()) return { removed: [], failed: ids }
+  if (!current()) return result
 
   async function undo() {
     const { undoOfflineDeletion } =
@@ -123,8 +123,19 @@ export async function deleteResumes(
   }
   if (removed.size > backups.length)
     toast.success(`已删除 ${removed.size - backups.length} 份云端简历`)
-  if (failed.length)
-    toast.error(`${failed.length} 份简历未确认删除，请核对后重试`)
 
-  return { removed: [...removed], failed }
+  const failures = [
+    result.changed.length &&
+      `${result.changed.length} 份简历或关联数据已更新，请核对后重新选择`,
+    result.unavailable.length &&
+      `${result.unavailable.length} 份简历已不存在或暂不可删除`,
+    result.busy.length &&
+      `${result.busy.length} 份简历正在更新，本次未删除，请稍后重试`,
+    result.unknown.length &&
+      `${result.unknown.length} 份简历删除结果未知，请刷新核对`,
+  ].filter(Boolean)
+
+  if (failures.length) toast.error(failures.join('。'))
+
+  return result
 }

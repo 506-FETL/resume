@@ -21,8 +21,10 @@ src/modules/tracker/contracts/account.ts	type	browser	src/store/tracker/	type Tr
 src/modules/tracker/contracts/account.ts	type	browser	src/store/tracker/account-scope.ts	export type TrackerAccountScope
 src/modules/tracker/contracts/commands.ts	static	browser	src/flows/assistant/tools/commands/tracker.ts	isWorkflowWrite,type CreateJobInput,type JobFieldsPatch,workflowRevision
 src/modules/tracker/contracts/commands.ts	static	browser	src/store/tracker/state.ts	assertWorkflowRevision
-src/modules/tracker/contracts/commands.ts	type	browser	src/flows/assistant/	type CreateJobInput,type JobFieldsPatch
+src/modules/tracker/contracts/commands.ts	type	browser	src/flows/assistant/	type CreateJobInput,type JobDeletionTarget,type JobFieldsPatch
+src/modules/tracker/contracts/commands.ts	type	browser	src/pages/tracker/	type JobDeletionTarget
 src/modules/tracker/contracts/commands.ts	type	browser	src/pages/tracker/	type TimelineNoteCommand
+src/modules/tracker/contracts/commands.ts	type	browser	src/store/tracker/	type JobDeletionTarget
 src/modules/tracker/contracts/errors.ts	static	browser	src/pages/tracker/components/batch-actions/index.tsx	getTrackerErrorMessage
 src/modules/tracker/contracts/errors.ts	static	browser	src/pages/tracker/components/batch-actions/use-batch-writes.ts	getTrackerErrorMessage
 src/modules/tracker/contracts/errors.ts	static	browser	src/pages/tracker/components/board/index.tsx	getTrackerErrorMessage
@@ -110,7 +112,7 @@ src/modules/tracker/domain/process/status.ts	static	browser	src/pages/tracker/ut
 src/modules/tracker/domain/process/status.ts	static	browser	src/store/tracker/company-reads.ts	ACTIVE_COMPANY_STATUSES
 src/modules/tracker/domain/process/submissions.ts	static	browser	src/store/tracker/submissions.ts	submissionState
 src/modules/tracker/domain/process/workflow.ts	static	browser	src/flows/assistant/tools/commands/tracker.ts	decideJobTransition,startJobWorkflow
-src/modules/tracker/domain/process/workflow.ts	static	browser	src/pages/tracker/components/batch-actions/use-batch-writes.ts	decideJobTransition
+src/modules/tracker/domain/process/workflow.ts	static	browser	src/pages/tracker/components/batch-actions/use-batch-writes.ts	decideJobTransition,jobDeletionBatches
 src/modules/tracker/domain/process/workflow.ts	static	browser	src/pages/tracker/components/board/index.tsx	decideJobTransition
 src/modules/tracker/domain/process/workflow.ts	static	browser	src/pages/tracker/components/drawer/add-job/use-add-job.ts	startJobWorkflow
 src/modules/tracker/domain/process/workflow.ts	static	browser	src/pages/tracker/components/drawer/add-job/utils.ts	startJobWorkflow

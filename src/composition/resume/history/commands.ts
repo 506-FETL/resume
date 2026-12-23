@@ -1,35 +1,43 @@
 import type { RestoreResumeHistoryVersionInput } from '@/modules/resume/contracts/history'
+import { restoreVersion } from '@/modules/resume/application/restore-version'
 import {
-  restoreVersion,
-  type RestoreProgress,
-} from '@/modules/resume/application/restore-version'
+  commitRestore,
+  readFrozenVersion,
+} from '@/modules/resume/adapters/history/restore'
 import { createResumeHistoryVersion } from '@/modules/resume/adapters/history/mutations'
 import { createResumeSnapshotHash } from '@/modules/resume/adapters/history/snapshot-hash'
 
 export { createResumeHistoryVersion }
+
+export {
+  acknowledgeResumeRestores,
+  pendingResumeRestores,
+} from '@/modules/resume/adapters/history/restore'
 
 export { freezeShareVersion } from '@/modules/resume/adapters/history/freeze-share-version'
 
 export {
   createNextResumeVersion,
   deleteResumeHistoryVersion,
+  prepareHistoryVersionDeletion,
   updateResumeHistoryVersion,
 } from '@/modules/resume/adapters/history/mutations'
 
 export async function restoreResumeHistoryVersion(
   input: RestoreResumeHistoryVersionInput,
-  progress?: RestoreProgress,
+  assertCurrent: () => void,
 ) {
-  const { replaceAutomergeDocumentSnapshot } =
+  const { prepareRestoreDocument } =
     await import('@/modules/resume/adapters/automerge/document/sync')
 
   return restoreVersion(
     {
-      createResumeHistoryVersion,
       createResumeSnapshotHash,
-      replaceSnapshot: replaceAutomergeDocumentSnapshot,
+      readFrozenVersion,
+      prepareDocument: prepareRestoreDocument,
+      commit: commitRestore,
     },
     input,
-    progress,
+    assertCurrent,
   )
 }

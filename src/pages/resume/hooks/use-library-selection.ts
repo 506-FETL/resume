@@ -1,3 +1,4 @@
+import type { ResumeDeletionTarget } from '@/modules/resume/contracts/deletion'
 import { deleteLibraryResumes } from '@/flows/resume/delete-library-resumes'
 import {
   useCallback,
@@ -18,6 +19,8 @@ type Selection = Pick<
   | 'created_at'
   | 'updated_at'
   | 'templateBinding'
+  | 'derived_status'
+  | 'parent_resume_id'
 >
 
 export function useLibrarySelection(results: RefObject<HTMLDivElement | null>) {
@@ -56,6 +59,8 @@ export function useLibrarySelection(results: RefObject<HTMLDivElement | null>) {
         created_at,
         updated_at,
         templateBinding,
+        derived_status,
+        parent_resume_id,
       } of items) {
         if (checked)
           next.set(resume_id, {
@@ -65,6 +70,8 @@ export function useLibrarySelection(results: RefObject<HTMLDivElement | null>) {
             created_at,
             updated_at,
             templateBinding,
+            derived_status,
+            parent_resume_id,
           })
         else next.delete(resume_id)
       }
@@ -73,23 +80,28 @@ export function useLibrarySelection(results: RefObject<HTMLDivElement | null>) {
     })
   }, [])
 
-  async function confirm() {
+  async function confirm(targets: ResumeDeletionTarget[]) {
     const store = useResumeListStore.getState()
 
-    if (!selection?.size || busy || generation !== store.libraryGeneration)
+    if (!open || !rows.length || busy || generation !== store.libraryGeneration)
       return
 
     setBusy(true)
 
     try {
-      const failed = await deleteLibraryResumes([...selection.keys()])
+      const { unknown, busy: blocked } = await deleteLibraryResumes(targets)
 
       if (generation !== useResumeListStore.getState().libraryGeneration) return
 
-      const retry = new Map(selection)
+      // 已变化的版本需要重新选择，未知结果只允许带原修订核对。
+      const pending = new Set([...unknown, ...blocked])
 
-      for (const id of selection.keys())
-        if (!failed.includes(id)) retry.delete(id)
+      const retry = new Map(
+        rows
+          .filter((item) => pending.has(item.resume_id))
+          .map((item) => [item.resume_id, item]),
+      )
+
       submittedRef.current = true
       setOpen(false)
       setSelection(retry.size ? retry : null)
