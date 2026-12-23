@@ -124,7 +124,8 @@ function example() {
     leave: () => {
       current = false
     },
-    adopt: () => api.adoptSuggestions(target, report, edits, vi.fn()),
+    adopt: (saved = vi.fn()) =>
+      api.adoptSuggestions(target, report, edits, saved),
   }
 }
 
@@ -245,7 +246,10 @@ it('正文已同步但服务端拒绝补记，不再写正文，也不把冲突�
   resume.hobbies.hobbies[1].name = '阅读历史书籍'
   ports.saveFindings.mockResolvedValueOnce(null)
 
-  await expect(adopt()).resolves.toEqual({ status: 'report-conflict' })
+  const saved = vi.fn()
+
+  await expect(adopt(saved)).resolves.toEqual({ status: 'sync-conflict' })
+  expect(saved).not.toHaveBeenCalled()
   expect(ports.saveFields).not.toHaveBeenCalled()
   expect(ports.saveFindings).toHaveBeenCalledOnce()
   expect(confirm).not.toHaveBeenCalled()
@@ -256,7 +260,11 @@ it('已在其他窗口同步相同内容时只核实报告，失败后保留本�
 
   resume.hobbies.hobbies[1].name = '阅读历史书籍'
   ports.saveFindings.mockRejectedValueOnce(Error('写入中断'))
-  await expect(adopt()).resolves.toMatchObject({ status: 'report-pending' })
+
+  const saved = vi.fn()
+
+  await expect(adopt(saved)).resolves.toMatchObject({ status: 'sync-failed' })
+  expect(saved).not.toHaveBeenCalled()
   expect(ports.saveFields).not.toHaveBeenCalled()
   expect(ports.saveFindings).toHaveBeenCalledOnce()
   expect(api.appliedSuggestionDrafts(report)).toEqual(edits)
@@ -291,7 +299,7 @@ it('自定义正文已存但报告未确认，同页重试只补记报告，原�
   expect(api.appliedSuggestionDrafts(report)).toEqual(edits)
   expect(ports.saveFindings).not.toHaveBeenCalled()
   resume.hobbies.hobbies[1].name = '阅读历史书籍'
-  await expect(adopt()).resolves.toMatchObject({ status: 'saved' })
+  await expect(adopt()).resolves.toMatchObject({ status: 'synced' })
   expect(ports.saveFields).toHaveBeenCalledOnce()
   expect(ports.saveFindings).toHaveBeenCalledOnce()
 })

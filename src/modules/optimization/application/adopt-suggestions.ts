@@ -64,7 +64,8 @@ export interface ReportSession {
 type AdoptionOutcome =
   | { status: 'saved'; resume: ResumeSchema }
   | { status: 'account-changed' }
-  | { status: 'report-conflict' }
+  | { status: 'report-conflict' | 'sync-conflict' | 'synced' }
+  | { status: 'sync-failed'; cause: unknown }
   | { status: 'report-pending'; cause?: unknown }
 
 export function createSuggestionAdoption(
@@ -106,13 +107,15 @@ export function createSuggestionAdoption(
 
     const receipt: FieldReceipt | undefined = fields.length
       ? await ports.saveFields(target, fields, current, report, changes)
-      : { resume: target.resume }
+      : undefined
 
-    if (!receipt || !current()) return { status: 'account-changed' }
+    if ((fields.length && !receipt) || !current())
+      return { status: 'account-changed' }
 
-    const { resume, progress } = receipt
+    const progress = receipt?.progress
 
-    if (session.visible()?.id === report.id) onResumeSaved(resume)
+    if (receipt && session.visible()?.id === report.id)
+      onResumeSaved(receipt.resume)
     if (!current()) return { status: 'account-changed' }
 
     const pending = { ...appliedDrafts.get(report.findings), ...edits }
@@ -131,7 +134,9 @@ export function createSuggestionAdoption(
     } catch (cause) {
       if (!current()) return { status: 'account-changed' }
 
-      return { status: 'report-pending', cause }
+      return receipt
+        ? { status: 'report-pending', cause }
+        : { status: 'sync-failed', cause }
     }
 
     if (!current()) return { status: 'account-changed' }
@@ -139,7 +144,7 @@ export function createSuggestionAdoption(
     const latest = session.cachedFindings(report.id)
 
     if (saved === null || (latest && latest !== report.findings))
-      return { status: 'report-conflict' }
+      return { status: receipt ? 'report-conflict' : 'sync-conflict' }
 
     const normalized = ensureAtsFindingsHaveSuggestions(saved, origins)
 
@@ -149,7 +154,9 @@ export function createSuggestionAdoption(
 
     session.confirm(report.id, normalized)
 
-    return { status: 'saved', resume }
+    return receipt
+      ? { status: 'saved', resume: receipt.resume }
+      : { status: 'synced' }
   }
 
   async function inspectProgress(report: AtsEvaluationResult) {
