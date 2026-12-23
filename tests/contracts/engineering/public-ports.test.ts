@@ -475,3 +475,46 @@ test('同一页面的纯契约可按导出名复用，其他页面、写入、�
     )
   }
 })
+
+test('同一装配功能改名可复用纯类型与明确审过的查询，写入和跨域依然逐处授权', () => {
+  const from = 'src/composition/resume/document/open.ts'
+  const sibling = 'src/composition/resume/document/another.ts'
+
+  const type = {
+    from,
+    to: 'src/modules/resume/adapters/automerge/document/schema.ts',
+    kind: 'type',
+    symbols: ['type AutomergeResumeDocument'],
+    line: 1,
+  } as const
+
+  const read: Access = {
+    ...type,
+    kind: 'static',
+    symbols: ['readAutomergeSnapshot'],
+    to: 'src/modules/resume/adapters/automerge/document/read-snapshot.ts',
+  }
+
+  for (const item of [read, { ...type, symbols: [...type.symbols] }]) {
+    expect(accessKey(item)).toBe(accessKey({ ...item, from: sibling }))
+
+    for (const other of [
+      sibling.replace('/document/', '/offline/'),
+      sibling.replace('/resume/', '/history/'),
+    ])
+      expect(accessKey(item)).not.toBe(accessKey({ ...item, from: other }))
+  }
+
+  for (const edge of [
+    { ...read, symbols: ['writeAutomergeSnapshot'] },
+    {
+      ...read,
+      to: 'src/composition/resume/offline/local-documents.ts',
+      symbols: ['getOfflineResumeById'],
+    },
+    { ...read, kind: 'dynamic' as const },
+    { ...read, symbols: ['export readAutomergeSnapshot'] },
+    { ...read, to: 'src/modules/tracker/contracts/reads.ts' },
+  ])
+    expect(accessKey(edge)).not.toBe(accessKey({ ...edge, from: sibling }))
+})

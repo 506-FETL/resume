@@ -113,7 +113,7 @@ src/modules/resume/contracts/history.ts	type	browser	src/pages/history/types.ts	
 src/modules/resume/contracts/history.ts	type	browser	src/store/resume/	type ResumeSnapshot
 src/modules/resume/contracts/identity.ts	static	browser	src/composition/optimization/generate-variant.ts	isOfflineResumeId
 src/modules/resume/contracts/identity.ts	static	browser	src/composition/optimization/variant-actions.ts	isOfflineResumeId
-src/modules/resume/contracts/identity.ts	static	browser	src/composition/resume/document/open.ts	isOfflineResumeId
+src/modules/resume/contracts/identity.ts	static	browser	src/composition/resume/document/	isOfflineResumeId
 src/modules/resume/contracts/identity.ts	static	browser	src/flows/assistant/	isOfflineResumeId
 src/modules/resume/contracts/identity.ts	static	browser	src/flows/optimization/	isOfflineResumeId
 src/modules/resume/contracts/identity.ts	static	browser	src/flows/resume/	isOfflineResumeId
@@ -283,12 +283,11 @@ src/modules/resume/contracts/schema/template-binding.ts	static	browser	src/pages
 src/modules/resume/contracts/schema/template-binding.ts	static	browser	src/pages/tracker/utils/resume-preview.ts	resolveResumeTemplateBinding
 src/modules/resume/contracts/schema/template-binding.ts	static	browser	src/store/resume-library/actions/resume-sync.ts	readResumeListTemplateBinding
 src/modules/resume/contracts/schema/template-binding.ts	static	browser	src/store/resume-library/listing/resume-list.ts	readResumeListTemplateBinding
-src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/composition/resume/content/cloud-reads.ts	type ResolveTemplateBinding
-src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/composition/resume/document/open.ts	type ResolveTemplateBinding,type ResumeTemplateBinding
-src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/composition/resume/document/sync-changes.ts	type ResolveTemplateBinding
-src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/composition/resume/drafts/cloud-drafts.ts	type ResolveTemplateBinding
-src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/composition/resume/history/commands.ts	type ResolveTemplateBinding
-src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/composition/resume/history/versions.ts	type ResolveTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/composition/resume/content/	type ResolveTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/composition/resume/document/	type ResolveTemplateBinding,type ResumeTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/composition/resume/document/	type ResolveTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/composition/resume/drafts/	type ResolveTemplateBinding
+src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/composition/resume/history/	type ResolveTemplateBinding
 src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/flows/resume/	type ResumeTemplateBinding
 src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/flows/template/	type ResumeTemplateBinding
 src/modules/resume/contracts/schema/template-binding.ts	type	browser	src/modules/creation/contracts/	type ResumeTemplateBinding
@@ -343,7 +342,7 @@ src/modules/resume/domain/offline-document.ts	static	browser	src/store/resume/sl
 src/modules/resume/domain/section-change.ts	static	browser	src/flows/assistant/tools/document-actions.ts	planSectionChange,type SectionChange
 src/modules/resume/domain/section-change.ts	static	browser	src/store/resume/apply-field.ts	planSectionChange,type SectionChange
 src/modules/resume/domain/snapshot.ts	static	browser	src/composition/resume/content/snapshot.ts	export mapSourceToPersistedSnapshot
-src/modules/resume/domain/snapshot.ts	static	browser	src/composition/resume/document/open.ts	hasPersistedAppearance,mapSourceToPersistedSnapshot
+src/modules/resume/domain/snapshot.ts	static	browser	src/composition/resume/document/	hasPersistedAppearance,mapSourceToPersistedSnapshot
 src/modules/resume/domain/snapshot.ts	static	browser	src/flows/share/publication/source.ts	mapSourceToPersistedSnapshot
 src/modules/resume/domain/snapshot.ts	static	browser	src/flows/template/preview/prepare-snapshot.ts	mapSourceToPersistedSnapshot
 src/modules/resume/domain/snapshot.ts	static	browser	src/pages/resume/editor/hooks/document/use-editor-snapshot.ts	getFormPayload

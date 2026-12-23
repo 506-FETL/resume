@@ -6,7 +6,6 @@ import {
   result,
 } from '@/lib/transport/supabase/__SPEC__/query-client'
 import {
-  checkCloudResume,
   bindResumeContentReader,
   readCloudResumeAppearance,
   readCloudResumeJobDescription,
@@ -89,7 +88,6 @@ it('按需读取分析正文和渲染源，预览转交取消信号且不写入�
 it('指定用途读取会话内的简历，选择器由简历查询限定并保留原有字段', async () => {
   const cases: [string, (id: string) => Promise<unknown>][] = [
     ['*', readCloudResume],
-    ['resume_id', checkCloudResume],
     ['type', readCloudResumeType],
     ['updated_at', readCloudResumeRevision],
     ['linked_jd_text', readCloudResumeJobDescription],

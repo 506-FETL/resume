@@ -175,7 +175,39 @@ const pureContracts = new Map([
   ['src/modules/share/contracts/management.ts', ['SHARE_PAGE_SIZE']],
 ])
 
+// 同域装配只在当前功能目录复用类型和已核实的读取。跨域、动态加载、写入与转导出仍逐文件审查。
+const documentReads = new Map([
+  [
+    'src/modules/resume/domain/snapshot.ts',
+    ['hasPersistedAppearance', 'mapSourceToPersistedSnapshot'],
+  ],
+  [
+    'src/modules/resume/adapters/automerge/document/read-snapshot.ts',
+    ['readAutomergeSnapshot'],
+  ],
+  [
+    'src/modules/resume/adapters/automerge/shared/types.ts',
+    ['CollaborationDocumentLoadError'],
+  ],
+])
+
 function contractScope({ from, to, kind, symbols }: Access) {
+  const feature = /^src\/composition\/([^/]+)\/[^/]+\//.exec(from)
+
+  if (feature && feature[1] === to.split('/')[2] && symbols.length) {
+    if (kind === 'type' && symbols.every((name) => /^type [\w$]+$/.test(name)))
+      return feature[0]
+
+    const allowed = pureContracts.get(to) ?? documentReads.get(to)
+
+    if (
+      kind === 'static' &&
+      allowed &&
+      symbols.every((name) => allowed.includes(name))
+    )
+      return feature[0]
+  }
+
   if (!symbols.length || !/^src\/modules\/[^/]+\/contracts\//.test(to)) return
 
   if (kind === 'type') {

@@ -134,7 +134,6 @@ vi.mock('@/modules/resume/adapters/supabase/get-by-id', () => ({
   readCloudResumeMetadata: cloud.getResumeById,
   readCloudVariantMetadata: cloud.getResumeById,
   readCloudResumeSection: cloud.getResumeById,
-  checkCloudResume: cloud.getResumeById,
 }))
 
 vi.mock('@/composition/resume/catalog/library-events', () => ({

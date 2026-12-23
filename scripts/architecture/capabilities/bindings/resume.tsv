@@ -1,12 +1,12 @@
 provider	loading	runtime	consumer	symbols
 src/modules/resume/adapters/automerge/document/load-manager.ts	static	browser	src/composition/resume/document/loader.ts	export loadDocumentManager
 src/modules/resume/adapters/automerge/document/load-manager.ts	static	browser	src/composition/resume/document/open.ts	loadDocumentManager
-src/modules/resume/adapters/automerge/document/manager.ts	type	browser	src/composition/resume/document/open.ts	type DocumentManager
-src/modules/resume/adapters/automerge/document/read-snapshot.ts	static	browser	src/composition/resume/document/open.ts	readAutomergeSnapshot
-src/modules/resume/adapters/automerge/document/schema.ts	type	browser	src/composition/resume/document/open.ts	type AutomergeResumeDocument
+src/modules/resume/adapters/automerge/document/manager.ts	type	browser	src/composition/resume/document/	type DocumentManager
+src/modules/resume/adapters/automerge/document/read-snapshot.ts	static	browser	src/composition/resume/document/	readAutomergeSnapshot
+src/modules/resume/adapters/automerge/document/schema.ts	type	browser	src/composition/resume/document/	type AutomergeResumeDocument
 src/modules/resume/adapters/automerge/document/sync.ts	dynamic	browser	src/composition/resume/document/sync-changes.ts	syncAutomergeDocument
-src/modules/resume/adapters/automerge/shared/types.ts	static	browser	src/composition/resume/document/open.ts	CollaborationDocumentLoadError
-src/modules/resume/adapters/automerge/shared/types.ts	type	browser	src/composition/resume/document/open.ts	type DocumentInitializationSource
+src/modules/resume/adapters/automerge/shared/types.ts	static	browser	src/composition/resume/document/	CollaborationDocumentLoadError
+src/modules/resume/adapters/automerge/shared/types.ts	type	browser	src/composition/resume/document/	type DocumentInitializationSource
 src/modules/resume/adapters/history/freeze-share-version.ts	static	browser	src/composition/resume/history/commands.ts	export freezeShareVersion
 src/modules/resume/adapters/history/mutations.ts	static	browser	src/composition/resume/history/commands.ts	createResumeHistoryVersion
 src/modules/resume/adapters/history/mutations.ts	static	browser	src/composition/resume/history/commands.ts	export createNextResumeVersion,export deleteResumeHistoryVersion,export prepareHistoryVersionDeletion,export updateResumeHistoryVersion
@@ -42,11 +42,11 @@ src/modules/resume/adapters/supabase/catalog/sync.ts	static	browser	src/composit
 src/modules/resume/adapters/supabase/config.ts	static	browser	src/composition/resume/catalog/library-events.ts	export subscribeToResumeConfigUpdates,export updateResumeLibraryMeta
 src/modules/resume/adapters/supabase/create-snapshot.ts	static	browser	src/composition/resume/content/create.ts	export createResumeFromSnapshot,export findPreparedCloudResume
 src/modules/resume/adapters/supabase/deletion.ts	static	browser	src/composition/resume/content/cloud-changes.ts	export deleteOwnedResumes,export readResumeDeletionImpact
-src/modules/resume/adapters/supabase/document.ts	type	browser	src/composition/resume/document/sync-changes.ts	type CommitDocument
+src/modules/resume/adapters/supabase/document.ts	type	browser	src/composition/resume/document/	type CommitDocument
 src/modules/resume/adapters/supabase/form.ts	static	browser	src/composition/resume/content/cloud-changes.ts	export uploadOfflineResumeToCloud
 src/modules/resume/adapters/supabase/form.ts	static	browser	src/composition/resume/content/create.ts	export createNewResume
 src/modules/resume/adapters/supabase/get-by-id.ts	static	browser	src/composition/resume/content/cloud-reads.ts	bindResumeContentReader
-src/modules/resume/adapters/supabase/get-by-id.ts	static	browser	src/composition/resume/content/cloud-reads.ts	export checkCloudResume,export readCloudResumeAppearance,export readCloudResumeJobDescription,export readCloudResumeMetadata,export readCloudResumeRevision,export readCloudResumeSection,export readCloudResumeType,export readCloudVariantMetadata
+src/modules/resume/adapters/supabase/get-by-id.ts	static	browser	src/composition/resume/content/cloud-reads.ts	export readCloudResumeAppearance,export readCloudResumeJobDescription,export readCloudResumeMetadata,export readCloudResumeRevision,export readCloudResumeSection,export readCloudResumeType,export readCloudVariantMetadata
 src/modules/resume/adapters/supabase/get-by-id.ts	static	browser	src/composition/resume/drafts/cloud-drafts.ts	bindResumeContentReader
 src/modules/resume/adapters/supabase/get-by-id.ts	static	browser	src/composition/resume/history/versions.ts	bindResumeContentReader
 src/modules/resume/adapters/supabase/lineage.ts	static	browser	src/composition/resume/drafts/cloud-lineage.ts	export assertCloudDerivation,export readCloudResumeTree
