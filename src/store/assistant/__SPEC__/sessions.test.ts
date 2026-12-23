@@ -28,6 +28,7 @@ import {
 } from '../../../flows/assistant/tools/assistant-run'
 import {
   getDraftRecoveryEpoch,
+  reserveNewConversationDraft,
   updateConversationDraft,
 } from '@/flows/assistant/sessions'
 
@@ -265,4 +266,80 @@ test('运行事件记录工具结果、压缩及最终状态，失败释放当�
 
   expect(getAssistantRun()).toBeNull()
   expect(getAssistantRunEvents().at(-1)?.phase).toBe('failed')
+})
+
+test('首条消息分配会话后草稿跟随目标，离开后的回执只改原会话，退出后旧回执失效', () => {
+  const target = crypto.randomUUID()
+  const next = crypto.randomUUID()
+  const epoch = getDraftRecoveryEpoch(ownerId)
+
+  state().setComposerDraft('首次提问')
+  reserveNewConversationDraft(store, ownerId, target)
+  state().setConversationView(target, [])
+  expect(state().composerDraft).toBe('首次提问')
+  state().setConversationView(null, [])
+  expect(state().composerDraft).toBe('')
+  state().setConversationView(next, [])
+  state().setComposerDraft('第二次提问')
+
+  updateConversationDraft(
+    store,
+    ownerId,
+    target,
+    () => ({ composerDraft: '仅供重试' }),
+    epoch,
+  )
+
+  expect(state().composerDraft).toBe('第二次提问')
+  state().setConversationView(target, [])
+  expect(state().composerDraft).toBe('仅供重试')
+
+  user.getState().setCurrentUser(null)
+  expect(getDraftRecoveryEpoch(ownerId)).toBeGreaterThan(epoch)
+  login(ownerId)
+
+  updateConversationDraft(
+    store,
+    ownerId,
+    target,
+    () => ({ composerDraft: '迟到的回执' }),
+    epoch,
+  )
+
+  state().setConversationView(target, [])
+  expect(state().composerDraft).toBe('')
+})
+
+test('本会话存储失败时保留内存草稿，恢复写入后清除失败提示，其他账号看不到内容', () => {
+  const target = crypto.randomUUID()
+
+  state().setConversationView(target, [])
+
+  const write = vi
+    .spyOn(Storage.prototype, 'setItem')
+    .mockImplementation(() => {
+      throw new DOMException('已满', 'QuotaExceededError')
+    })
+
+  try {
+    state().setComposerDraft('本地待发')
+    expect(state().draftStorageFailed).toBe(true)
+    login(crypto.randomUUID())
+    state().setConversationView(target, [])
+    expect(state().composerDraft).toBe('')
+  } finally {
+    write.mockRestore()
+  }
+
+  login(ownerId)
+  state().setConversationView(target, [])
+  expect(state().composerDraft).toBe('本地待发')
+  state().setComposerDraft('恢复后待发')
+  expect(state().draftStorageFailed).toBe(false)
+
+  expect(
+    JSON.parse(
+      sessionStorage.getItem(`assistant-draft-v1:${ownerId}:${target}`)!,
+    ),
+  ).toMatchObject({ composerDraft: '恢复后待发' })
 })

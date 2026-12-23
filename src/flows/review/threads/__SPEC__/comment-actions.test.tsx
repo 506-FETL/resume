@@ -124,6 +124,8 @@ test.each(['http', 'realtime'])(
     const echo = async () => {
       fetch.mockResolvedValueOnce(
         response({
+          hasMore: false,
+          throughEventSeq: 9,
           threads: [created],
           events: [{ ...event, client_request_id: requestId }],
         }),

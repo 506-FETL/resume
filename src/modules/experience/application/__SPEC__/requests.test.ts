@@ -269,6 +269,149 @@ it('原件按版本下载，搜索和关联参数只进请求体，取消与解�
   })
 })
 
+const relationTarget = { target: 'resume' as const, targetId: 'cv' }
+
+const changes = [
+  { sourceId: 'first', expectedVersionId: 'a1', versionId: 'a2' },
+  { sourceId: 'second', expectedVersionId: 'b1', versionId: null },
+]
+
+it('关联与解除的回执同时丢失，回查全部目标已达成后保留其他窗口新增的资料', async () => {
+  const actual = [
+    { sourceId: 'first', versionId: 'a2' },
+    { sourceId: 'third', versionId: 'c1' },
+  ]
+
+  request
+    .mockRejectedValueOnce(Error('断线'))
+    .mockResolvedValueOnce(Response.json(actual))
+
+  await expect(
+    api.setExperienceRelations({ ...relationTarget, changes }),
+  ).resolves.toEqual(actual)
+
+  expect(request).toHaveBeenCalledTimes(2)
+
+  expect(input()).toEqual({
+    action: 'set-relations',
+    ...relationTarget,
+    changes,
+  })
+
+  expect(input(1)).toEqual({ action: 'relations', ...relationTarget })
+})
+
+it.each([
+  {
+    reason: '解除未生效',
+    current: [
+      { sourceId: 'first', versionId: 'a2' },
+      { sourceId: 'second', versionId: 'b1' },
+    ],
+  },
+  { reason: '版本不同', current: [{ sourceId: 'first', versionId: 'a3' }] },
+  { reason: '回查失败', current: null },
+])('关联回执丢失且$reason，不误报成功或再次覆盖关联', async ({ current }) => {
+  request.mockRejectedValueOnce(Error('断线'))
+
+  if (current) request.mockResolvedValueOnce(Response.json(current))
+  else request.mockRejectedValueOnce(Error('读取失败'))
+
+  await expect(
+    api.setExperienceRelations({ ...relationTarget, changes }),
+  ).rejects.toMatchObject({
+    code: 'network',
+    outcome: 'unknown',
+  })
+
+  expect(request).toHaveBeenCalledTimes(2)
+  expect(input(1)).toEqual({ action: 'relations', ...relationTarget })
+})
+
+it('来源版本冲突由服务端明确拒绝，不能通过回查把拒绝改成成功', async () => {
+  request.mockResolvedValueOnce(
+    Response.json(
+      { code: 'relation_conflict', error: '关联已变化' },
+      { status: 409 },
+    ),
+  )
+
+  await expect(
+    api.setExperienceRelations({ ...relationTarget, changes }),
+  ).rejects.toMatchObject({
+    code: 'relation_conflict',
+    outcome: 'rejected',
+  })
+
+  expect(request).toHaveBeenCalledOnce()
+})
+
+it('改名超时只核对这份资料的现名，未确认时保留原错误且不重发', async () => {
+  const rename = () => api.renameExperienceSource('s', '新名', '原名')
+  const source = { id: 's', currentVersionId: 'v2', name: '新名' }
+
+  request
+    .mockRejectedValueOnce(Error('回执中断'))
+    .mockResolvedValueOnce(Response.json({ source }))
+    .mockRejectedValueOnce(Error('回执中断'))
+    .mockResolvedValueOnce(
+      Response.json({ source: { ...source, name: '另一名称' } }),
+    )
+
+  await expect(rename()).resolves.toEqual(source)
+
+  expect(input()).toEqual({
+    action: 'rename',
+    sourceId: 's',
+    newName: '新名',
+    expectedName: '原名',
+  })
+
+  expect(input(1)).toEqual({ action: 'read', sourceId: 's', limit: 1 })
+
+  await expect(rename()).rejects.toMatchObject({
+    code: 'network',
+    outcome: 'unknown',
+  })
+
+  expect(input(3)).toEqual(input(1))
+  expect(request).toHaveBeenCalledTimes(4)
+})
+
+it('改名冲突保留当前名称供确认，删除回执指向其他资料时保留未确认状态', async () => {
+  request
+    .mockResolvedValueOnce(
+      Response.json(
+        { code: 'source_name_conflict', currentName: '他处更新' },
+        { status: 409 },
+      ),
+    )
+    .mockResolvedValueOnce(Response.json({ deleted: true, sourceId: 'other' }))
+
+  await expect(
+    api.renameExperienceSource('s', '新名', '原名'),
+  ).rejects.toMatchObject({
+    code: 'source_name_conflict',
+    currentName: '他处更新',
+    outcome: 'rejected',
+  })
+
+  await expect(
+    api.deleteExperienceSource('u', 's', 'rev'),
+  ).rejects.toMatchObject({
+    code: 'removal_unknown',
+    outcome: 'unknown',
+  })
+
+  expect(input(1)).toEqual({
+    action: 'delete-archive',
+    sourceId: 's',
+    revision: 'rev',
+  })
+
+  expect(request).toHaveBeenCalledTimes(2)
+})
+
 it('响应体读取时中断会直接上报取消，上传和回查同时失败时保持结果未知', async () => {
   request.mockResolvedValueOnce({
     ok: true,

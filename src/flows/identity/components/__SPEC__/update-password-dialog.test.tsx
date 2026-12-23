@@ -4,11 +4,30 @@ import { afterEach, beforeEach, it, expect, vi } from 'vitest'
 import { UpdatePasswordDialog } from '../update-password-dialog'
 
 const { auth, toast } = vi.hoisted(() => ({
-  auth: { getUser: vi.fn(), signInWithPassword: vi.fn(), updateUser: vi.fn() },
+  auth: {
+    getUser: vi.fn(),
+    signInWithPassword: vi.fn(),
+    updateUser: vi.fn(),
+    signOut: vi.fn(),
+    stopAutoRefresh: vi.fn(),
+  },
   toast: { success: vi.fn(), error: vi.fn() },
 }))
 
-vi.mock('@/lib/transport/supabase/client', () => ({ default: { auth } }))
+vi.mock('@/lib/transport/supabase/client', () => ({
+  default: { auth: { getUser: auth.getUser } },
+}))
+
+vi.mock('@/composition/identity/account', () => ({
+  accountIdentity: {
+    getState: () => ({ userId: 'owner', accountRevision: 1 }),
+  },
+}))
+
+vi.mock('@/modules/identity/adapters/supabase/isolated-auth', () => ({
+  isolatedAuth: () => auth,
+}))
+
 vi.mock('sonner', () => ({ toast }))
 
 // Radix 卸载时延后恢复焦点，等它在当前文档完成再释放 jsdom。
@@ -36,11 +55,20 @@ beforeEach(() => {
   vi.clearAllMocks()
 
   auth.getUser.mockResolvedValue({
-    data: { user: { email: 'test@example.invalid' } },
+    data: { user: { id: 'owner', email: 'test@example.invalid' } },
   })
 
-  auth.signInWithPassword.mockResolvedValue({ error: null })
-  auth.updateUser.mockResolvedValue({ error: null })
+  auth.signInWithPassword.mockResolvedValue({
+    data: { user: { id: 'owner' } },
+    error: null,
+  })
+
+  auth.updateUser.mockResolvedValue({
+    data: { user: { id: 'owner' } },
+    error: null,
+  })
+
+  auth.signOut.mockResolvedValue({ error: null })
   render(<UpdatePasswordDialog />)
   open()
 })
@@ -71,7 +99,10 @@ it('账户缺失或校验失败均不更新密码，表单允许重试', async (
 
   expect(toast.error).toHaveBeenCalledWith('无法获取用户信息')
   expect(auth.signInWithPassword).not.toHaveBeenCalled()
-  auth.signInWithPassword.mockResolvedValueOnce({ error: new Error('invalid') })
+
+  auth.signInWithPassword.mockResolvedValueOnce({
+    error: { code: 'invalid_credentials' },
+  })
 
   await act(async () => {
     submit()
@@ -79,6 +110,25 @@ it('账户缺失或校验失败均不更新密码，表单允许重试', async (
 
   expect(toast.error).toHaveBeenLastCalledWith('旧密码错误')
   expect(auth.updateUser).not.toHaveBeenCalled()
+  expect(screen.getByLabelText('旧密码')).toBeEnabled()
+})
+
+it('旧密码验证返回其他账号时终止修改并释放验证会话', async () => {
+  auth.signInWithPassword.mockResolvedValueOnce({
+    data: { user: { id: 'another' } },
+    error: null,
+  })
+
+  fill()
+
+  await act(async () => {
+    submit()
+  })
+
+  expect(auth.updateUser).not.toHaveBeenCalled()
+  expect(auth.signOut).toHaveBeenCalledExactlyOnceWith({ scope: 'local' })
+  expect(auth.stopAutoRefresh).toHaveBeenCalledOnce()
+  expect(toast.error).toHaveBeenCalledWith('无法获取用户信息')
   expect(screen.getByLabelText('旧密码')).toBeEnabled()
 })
 
@@ -98,7 +148,11 @@ it('提交中禁止关闭及重复保存，验证通过后更新密码并清空�
 
   expect(auth.updateUser).toHaveBeenCalledExactlyOnceWith({
     password: 'second2',
+    current_password: 'first1',
   })
+
+  expect(auth.signOut).toHaveBeenCalledExactlyOnceWith({ scope: 'local' })
+  expect(auth.stopAutoRefresh).toHaveBeenCalledOnce()
 
   expect(toast.success).toHaveBeenCalledWith('密码修改成功')
   expect(screen.queryByRole('dialog')).toBeNull()
@@ -119,6 +173,10 @@ it('更新失败保留弹窗，不向用户展示服务端错误详情', async (
     submit()
   })
 
-  expect(toast.error).toHaveBeenCalledWith('密码修改失败，请稍后重试')
+  expect(toast.error).toHaveBeenCalledWith(
+    '密码修改未确认，请核对登录状态后重试',
+  )
+
+  expect(auth.signOut).toHaveBeenCalledExactlyOnceWith({ scope: 'local' })
   expect(screen.getByLabelText('新密码')).toBeEnabled()
 })

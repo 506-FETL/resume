@@ -11,9 +11,8 @@ import {
   MAX_FILE_SIZE,
 } from '../../../../flows/editor/rich-text/image-upload'
 
-const { getSession, getCurrentUser, getPublicUrl } = vi.hoisted(() => ({
+const { getSession, getPublicUrl } = vi.hoisted(() => ({
   getSession: vi.fn(),
-  getCurrentUser: vi.fn(),
   getPublicUrl: vi.fn((path: string) => ({
     data: { publicUrl: 'https://example.invalid/' + path },
   })),
@@ -24,10 +23,6 @@ vi.mock('@/lib/transport/supabase/client', () => ({
     auth: { getSession },
     storage: { from: () => ({ getPublicUrl }) },
   },
-}))
-
-vi.mock('@/modules/identity/adapters/supabase/profile', () => ({
-  getCurrentUser,
 }))
 
 const file = new File(['data'], 'avatar.png')
@@ -47,8 +42,10 @@ let xhr: Request
 beforeEach(() => {
   vi.clearAllMocks()
   xhr = new Request()
-  getSession.mockResolvedValue({ data: { session: { access_token: 'mock' } } })
-  getCurrentUser.mockResolvedValue({ id: 'owner' })
+
+  getSession.mockResolvedValue({
+    data: { session: { user: { id: 'owner' }, access_token: 'mock' } },
+  })
 
   vi.stubGlobal(
     'XMLHttpRequest',
@@ -136,8 +133,6 @@ it('超出上限、会话失效和提前取消均不启动上传', async () => {
     handleImageUpload(file, undefined, AbortSignal.abort()),
   ).rejects.toMatchObject({ name: 'AbortError' })
 
-  getCurrentUser.mockResolvedValueOnce(null)
-  await expect(handleImageUpload(file)).rejects.toThrow('登录')
   getSession.mockResolvedValueOnce({ data: { session: null } })
   await expect(handleImageUpload(file)).rejects.toThrow('登录')
 
@@ -146,6 +141,24 @@ it('超出上限、会话失效和提前取消均不启动上传', async () => {
   ).rejects.toMatchObject({ name: 'AbortError' })
 
   expect(xhr.send).not.toHaveBeenCalled()
+})
+
+it('确认上传者后会话失效，不能发出图片请求或返回公开地址', async () => {
+  getSession
+    .mockResolvedValueOnce({
+      data: { session: { user: { id: 'owner' }, access_token: 'mock' } },
+    })
+    .mockResolvedValueOnce({ data: { session: null } })
+
+  const progress = vi.fn()
+
+  await expect(handleImageUpload(file, progress)).rejects.toThrow(
+    '请登录后上传图片',
+  )
+
+  expect(progress).toHaveBeenLastCalledWith({ progress: 10 })
+  expect(xhr.send).not.toHaveBeenCalled()
+  expect(getPublicUrl).not.toHaveBeenCalled()
 })
 
 it('节点查找按对象和位置回退，末尾横线后新建可编辑段落', () => {

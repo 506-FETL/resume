@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '../../support/playwright/test'
-import { openArchive, sourceId, versionId } from './experience-fixtures'
+import {
+  openArchive,
+  sourceId,
+  sourceRevision,
+  versionId,
+} from './experience-fixtures'
 
 const number = (page: Page) => page.getByRole('textbox', { name: '当前页' })
 const viewport = (page: Page) => page.getByRole('region', { name: '原件预览' })
@@ -220,7 +225,7 @@ test('短屏键盘上传、超限拒绝与确认保存', async ({ page, baseURL 
   await page.setViewportSize({ width: 960, height: 460 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
 
-  const { requests } = await openArchive(page, baseURL)
+  const { requests, writes } = await openArchive(page, baseURL)
   const trigger = page.locator('[data-experience-upload]')
 
   await trigger.press('Enter')
@@ -254,14 +259,27 @@ test('短屏键盘上传、超限拒绝与确认保存', async ({ page, baseURL 
   expect(requests).toEqual([])
   await save.click()
   await expect(dialog).toHaveCount(0)
-  expect(requests).toEqual(['save'])
+  expect(requests).toEqual(['save-archive'])
+
+  expect(writes).toEqual([
+    expect.objectContaining({
+      action: 'save-archive',
+      operationId: expect.any(String),
+      replayOnly: false,
+      name: '记录.txt',
+    }),
+  ])
+
+  expect(writes[0]).not.toHaveProperty('sourceId')
+  expect(writes[0]).not.toHaveProperty('expectedRevision')
+  await expect(page.getByRole('button', { name: '打开记录.txt' })).toBeVisible()
   await trigger.click()
   await expect(choose).toBeVisible()
   await expect(save).toBeDisabled()
 })
 
 test('下载原件、上传新版本与再次打开', async ({ page, baseURL }) => {
-  const { name, item, requests } = await openArchive(page, baseURL)
+  const { name, item, writes } = await openArchive(page, baseURL)
 
   await item.click()
   await expect(number(page)).toHaveValue('1')
@@ -297,7 +315,21 @@ test('下载原件、上传新版本与再次打开', async ({ page, baseURL }) 
 
   await dialog.getByRole('button', { name: '保存', exact: true }).click()
   await expect(dialog).toHaveCount(0)
-  expect(requests.filter((action) => action === 'save')).toHaveLength(1)
+
+  expect(writes).toEqual([
+    expect.objectContaining({
+      action: 'replace-archive',
+      sourceId,
+      expectedRevision: sourceRevision,
+      replayOnly: false,
+      operationId: expect.any(String),
+      name,
+      extracted: expect.objectContaining({ sourceName: '修订稿.txt' }),
+    }),
+  ])
+
+  expect(writes[0]).not.toHaveProperty('expectedName')
+  await expect(page.getByText('修订', { exact: true })).toBeVisible()
   await update()
   await expect(dialog.getByRole('button', { name: '选择文件' })).toBeVisible()
 })

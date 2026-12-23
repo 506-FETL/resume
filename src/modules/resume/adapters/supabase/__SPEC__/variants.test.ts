@@ -25,8 +25,10 @@ const snapshot = buildResumeSnapshot({
   self_evaluation: { content: '原文' },
 })
 
+const copy = '00000000-0000-0000-0000-000000000012'
+
 const intent = {
-  draftId: 'copy',
+  draftId: copy,
   parentResumeId: 'original',
   jdText: '岗位要求',
 }
@@ -106,7 +108,7 @@ it('首建复用简历持久字段与落库的副本修订，不复制父稿的�
 
   expect(db.insert).toHaveBeenCalledWith(
     expect.objectContaining({
-      resume_id: 'copy',
+      resume_id: copy,
       user_id: 'owner',
       parent_resume_id: 'original',
       display_name: '原简历 - 前端',
@@ -116,7 +118,7 @@ it('首建复用简历持久字段与落库的副本修订，不复制父稿的�
 
   expect(db.insert.mock.calls[0][0]).not.toHaveProperty('templateBinding')
   expect(notify).toHaveBeenCalledOnce()
-  expect(changed).toHaveBeenCalledWith('copy')
+  expect(changed).toHaveBeenCalledWith(copy)
 })
 
 it('同编号重试核对来源与实际正文，已编辑的副本和已经完成的副本都不重置', async () => {
@@ -137,8 +139,22 @@ it('失败草稿只恢复任务字段，插入结果未知时按固定编号找�
   result(null)
   result({ ...prior, updated_at: 'r2' })
   expect(await clone()).toMatchObject({ revision: 'r2' })
-  expect(db.update.mock.calls[0][0]).not.toHaveProperty('self_evaluation')
-  expect(db.eq).toHaveBeenCalledWith('updated_at', 'r1')
+  expect(db.rpc).toHaveBeenCalledTimes(2)
+
+  expect(db.rpc).toHaveBeenLastCalledWith('transition_resume_variant', {
+    p_resume_id: copy,
+    p_revision: 'r1',
+    p_status: 'generating',
+    p_description: expect.stringContaining('JD 变体'),
+    p_metadata: {
+      keywords: args.keywords,
+      changes: [],
+      matchRate: 0,
+      generatedAt: expect.any(String),
+    },
+  })
+
+  expect(db.update).not.toHaveBeenCalled()
   result(null)
   reject('响应丢失')
   result(prior)
@@ -181,6 +197,37 @@ it('副本已有编辑文档时不能单独改写表单，读取失败也不继�
   expect(changed).not.toHaveBeenCalled()
 })
 
+it.each([
+  null,
+  { ...prior, updated_at: '' },
+  { ...prior, derived_status: 'failed' },
+  { ...prior, self_evaluation: { content: '用户已修改' } },
+])(
+  '失败稿重启时回执缺失、状态不符或正文已变，不允许继续改写 %#',
+  async (receipt) => {
+    result({ ...prior, derived_status: 'failed' })
+    result(null)
+    result(receipt)
+    await expect(clone()).rejects.toThrow('副本已更改')
+    expect(db.update).not.toHaveBeenCalled()
+    expect(changed).not.toHaveBeenCalled()
+  },
+)
+
+it.each([
+  { ...prior, derived_status: 'failed', updated_at: '' },
+  { ...prior, derived_status: 'failed', resume_id: 'other' },
+  prior,
+])('失败回执缺少有效修订或指向其他任务时不得通知已保存 %#', async (receipt) => {
+  result(receipt)
+
+  await expect(variants.markVariantFailed(draft, '超时')).rejects.toThrow(
+    '副本已更改',
+  )
+
+  expect(changed).not.toHaveBeenCalled()
+})
+
 it('重读后仍需检查账户及任务是否有效', async () => {
   db.auth.getSession
     .mockResolvedValueOnce(user())
@@ -216,14 +263,14 @@ it('只写变更栏目，正文与完成状态共享修订条件和实际回执'
   })
 
   for (const [field, value] of Object.entries({
-    resume_id: 'copy',
+    resume_id: copy,
     user_id: 'owner',
     parent_resume_id: 'original',
     updated_at: 'r1',
     derived_status: 'generating',
   }))
     expect(db.eq).toHaveBeenCalledWith(field, value)
-  expect(changed.mock.calls).toEqual([['copy']])
+  expect(changed.mock.calls).toEqual([[copy]])
   expect(snapshot.self_evaluation.content).toBe('原文')
 })
 
@@ -264,16 +311,29 @@ it('失败原因截断到 200 字，丢弃绑定实际失败回执的修订', as
 
   expect(revision).toBe('r2')
 
-  expect(db.update).toHaveBeenCalledWith({
-    derived_status: 'failed',
-    description: '派生失败：' + '错'.repeat(200),
+  expect(db.rpc).toHaveBeenCalledExactlyOnceWith('transition_resume_variant', {
+    p_resume_id: copy,
+    p_revision: 'r1',
+    p_status: 'failed',
+    p_description: '派生失败：' + '错'.repeat(200),
+    p_metadata: null,
   })
 
-  result(prior)
+  result([{ id: copy, status: 'removed' }])
   await variants.deleteDraftVariant(failed)
-  expect(db.eq).toHaveBeenCalledWith('derived_status', 'failed')
-  expect(db.eq).toHaveBeenCalledWith('updated_at', 'r2')
-  expect(changed.mock.calls).toEqual([['copy'], ['copy']])
+
+  expect(db.rpc).toHaveBeenLastCalledWith('delete_confirmed_resumes', {
+    p_owner: 'owner',
+    p_targets: [
+      {
+        id: copy,
+        revision: 'r2',
+        draft: { status: 'failed', parentResumeId: 'original' },
+      },
+    ],
+  })
+
+  expect(changed.mock.calls).toEqual([[copy], [copy]])
   changed.mockClear()
 
   for (const attempt of [
@@ -298,28 +358,33 @@ it('只有本次任务的完成回执可丢弃云端结果，旧修订不能误�
     variants.deleteDraftVariant({ ...target, ownerId: undefined }),
   ).rejects.toThrow('副本已更改')
 
-  expect(db.delete).not.toHaveBeenCalled()
+  expect(db.rpc).not.toHaveBeenCalled()
 
-  result(null)
+  result([{ id: copy, status: 'changed' }])
 
   await expect(variants.deleteDraftVariant(target)).rejects.toThrow(
     '副本已更改',
   )
 
+  reject('busy', { code: '55P03' })
+  await expect(variants.deleteDraftVariant(target)).rejects.toThrow('正在更新')
   expect(changed).not.toHaveBeenCalled()
 
-  result(ready)
+  result([{ id: copy, status: 'removed' }])
   await variants.deleteDraftVariant(target)
 
-  for (const [field, value] of Object.entries({
-    resume_id: 'copy',
-    parent_resume_id: 'original',
-    user_id: 'owner',
-    derived_status: 'ready',
-    updated_at: 'r2',
-  }))
-    expect(db.eq).toHaveBeenCalledWith(field, value)
-  expect(changed).toHaveBeenCalledExactlyOnceWith('copy')
+  expect(db.rpc).toHaveBeenLastCalledWith('delete_confirmed_resumes', {
+    p_owner: 'owner',
+    p_targets: [
+      {
+        id: copy,
+        revision: 'r2',
+        draft: { status: 'ready', parentResumeId: 'original' },
+      },
+    ],
+  })
+
+  expect(changed).toHaveBeenCalledExactlyOnceWith(copy)
 })
 
 it.each([null, { ...prior, derived_status: 'failed' }])(
@@ -350,6 +415,7 @@ it.each([null, { ...prior, derived_status: 'failed' }])(
     release()
     await expect(pending).rejects.toThrow('任务已失效')
     expect(db.insert).not.toHaveBeenCalled()
+    expect(db.rpc).not.toHaveBeenCalled()
     expect(db.update).not.toHaveBeenCalled()
   },
 )
@@ -358,6 +424,13 @@ it('失败副本已打开并建过编辑文档，同号重试不能把旧副本�
   result({ ...prior, derived_status: 'failed' })
   result({ document_data: '已落库' })
   await expect(clone()).rejects.toThrow('副本已更改')
+
+  expect(db.rpc).toHaveBeenCalledExactlyOnceWith(
+    'get_automerge_snapshot',
+    { p_resume_id: copy, p_user_id: 'owner' },
+    { get: true },
+  )
+
   expect(db.update).not.toHaveBeenCalled()
   expect(changed).not.toHaveBeenCalled()
 })

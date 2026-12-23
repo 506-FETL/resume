@@ -9,9 +9,15 @@ import {
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
-  IncompleteShareCreation,
   SharePasswordRequired,
+  ShareSettingsConflict,
 } from '@/modules/share/contracts/publication'
+import { bindReleaseCreation } from '@/modules/share/application/create-release'
+import {
+  context,
+  creationPorts,
+  source,
+} from '@/modules/share/application/__SPEC__/fixtures'
 import { clearOptionPages } from '@/flows/resume/options/pages'
 import ArchiveDialog from '../components/archive-dialog'
 import DeleteDialog from '../components/delete-dialog'
@@ -182,16 +188,24 @@ test('快速分享已有链接读取失败可重试，正式投递切换固定�
     expect(toast.success).toHaveBeenCalledWith('分享链接已生成'),
   )
 
-  expect(state.createRelease).toHaveBeenCalledWith('resume', 'saved-current', {
-    purpose: 'application',
-    showPhone: false,
-    showEmail: true,
-    allowComments: true,
-    password: '本地样例',
-    expiresAt: null,
-    jobId: 'job',
-    label: '校招',
-  })
+  expect(state.createRelease).toHaveBeenCalledWith(
+    'resume',
+    {
+      selection: { kind: 'current' },
+      displayName: '开发简历',
+      getCurrentSource: expect.any(Function),
+    },
+    {
+      purpose: 'application',
+      showPhone: false,
+      showEmail: true,
+      allowComments: true,
+      password: '本地样例',
+      expiresAt: null,
+      jobId: 'job',
+      label: '校招',
+    },
+  )
 
   expect(screen.getByRole('radio', { name: '请人审阅' })).toBeChecked()
   expect(screen.getByLabelText('链接名称')).toHaveValue('')
@@ -230,7 +244,7 @@ test('复制完整链接与展示短地址分开，管理操作指向该分享�
   )
 
   await click(/启用或关闭/, 'switch')
-  expect(state.setActive).toHaveBeenCalledWith('link', false)
+  expect(state.setActive).toHaveBeenCalledWith(share, false)
 
   for (const [label, open] of [
     ['编辑设置', state.openSettingsDialog],
@@ -290,11 +304,11 @@ test.each(['archive', 'delete'])(
       ),
     )
 
-    expect(action).toHaveBeenCalledWith('link')
+    expect(action).toHaveBeenCalledWith(share)
   },
 )
 
-test('编辑分享设置只提交实际修改，保留原过期时刻并允许独立关闭联系方式', async () => {
+test('编辑分享设置携带原始记录，保留原过期时刻并允许独立关闭联系方式', async () => {
   const expires = '2035-07-01T06:12:00Z'
 
   state.settingsDialogOpen = true
@@ -318,7 +332,9 @@ test('编辑分享设置只提交实际修改，保留原过期时刻并允许�
   await click('保存设置')
 
   await waitFor(() =>
-    expect(toast.error).toHaveBeenCalledWith('请先设置访问密码，再启用链接'),
+    expect(toast.error).toHaveBeenCalledWith(
+      '请先在编辑设置中设置访问密码，再启用链接',
+    ),
   )
 
   expect(screen.getByLabelText('访问密码')).toHaveValue(' 本地测试 ')
@@ -330,14 +346,44 @@ test('编辑分享设置只提交实际修改，保留原过期时刻并允许�
     expect(toast.success).toHaveBeenCalledWith('分享设置已更新'),
   )
 
-  expect(state.updateSettings).toHaveBeenCalledWith('link', {
-    expiresAt: expires,
-    label: '评审',
-    showPhone: false,
-    showEmail: false,
-    allowComments: true,
-    password: '本地测试',
-  })
+  expect(state.updateSettings).toHaveBeenCalledWith(
+    { ...share, expires_at: expires },
+    {
+      expiresAt: expires,
+      label: '评审',
+      showPhone: false,
+      showEmail: false,
+      allowComments: true,
+      password: '本地测试',
+    },
+  )
+})
+
+test('设置弹窗打开后收到新修订，提交仍绑定原记录，冲突后关闭且不显示成功', async () => {
+  state.settingsDialogOpen = true
+
+  const { rerender } = render(<SettingsDialog />)
+
+  await click('显示邮箱', 'switch')
+  state.shares = [{ ...share, settings_revision: 2, label: '另一窗口已改名' }]
+  rerender(<SettingsDialog />)
+
+  const conflict = new ShareSettingsConflict()
+
+  state.updateSettings.mockRejectedValueOnce(conflict)
+  await click('保存设置')
+
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith(conflict.message),
+  )
+
+  expect(state.updateSettings).toHaveBeenCalledExactlyOnceWith(
+    share,
+    expect.objectContaining({ label: share.label, showEmail: false }),
+  )
+
+  expect(state.closeSettingsDialog).toHaveBeenCalledOnce()
+  expect(toast.success).not.toHaveBeenCalled()
 })
 
 test('检查原版本失败可重试，确认已删除后禁用发布，重新选择其他版本后可发布', async () => {
@@ -357,7 +403,7 @@ test('检查原版本失败可重试，确认已删除后禁用发布，重新�
   await click('发布所选版本')
 
   await waitFor(() =>
-    expect(state.publishRelease).toHaveBeenCalledWith('link', 'saved-current'),
+    expect(state.publishRelease).toHaveBeenCalledWith(share, 'saved-current'),
   )
 
   expect(resolve).toHaveBeenCalledWith(
@@ -399,44 +445,49 @@ test('版本检查只合并相同账户同目标的在途请求，删除后可�
 })
 
 test('快速分享明确重试原稿时跳过编辑器当前正文，首次和改用最新内容仍需准备快照', async () => {
-  const pending = new IncompleteShareCreation(
-    'freeze-unknown',
-    undefined,
-    undefined,
-    'pending',
-  )
+  const ports = creationPorts()
+  const create = bindReleaseCreation(ports)
+  const scope = context()
+  const getSnapshot = vi.fn(async () => source)
 
-  state.createRelease
-    .mockRejectedValueOnce(pending)
-    .mockRejectedValueOnce(pending)
-    .mockResolvedValueOnce(undefined)
+  ports.freezeSaved
+    .mockRejectedValueOnce(new Error('回执丢失'))
+    .mockRejectedValueOnce(new Error('仍未确认'))
+
+  state.createRelease.mockImplementation((id, input, options) =>
+    create(id, input, options, scope),
+  )
 
   render(
     <MemoryRouter>
-      <QuickDialog getSnapshot={vi.fn()} />
+      <QuickDialog getSnapshot={getSnapshot} />
     </MemoryRouter>,
   )
 
   await click('正式投递', 'radio')
   await click('生成分享链接')
   await click('继续用原稿创建')
-  await waitFor(() => expect(state.createRelease).toHaveBeenCalledTimes(2))
-  expect(resolve).toHaveBeenCalledOnce()
+  await waitFor(() => expect(ports.freezeSaved).toHaveBeenCalledTimes(2))
+  expect(getSnapshot).toHaveBeenCalledOnce()
 
-  expect(state.createRelease).toHaveBeenLastCalledWith(
-    'resume',
-    'saved-current',
-    expect.objectContaining({ retryFreezeOperationId: 'pending' }),
+  expect(ports.freezeSaved.mock.calls[1][0]).toEqual(
+    ports.freezeSaved.mock.calls[0][0],
   )
+
+  expect(ports.insert).not.toHaveBeenCalled()
 
   await click('改用最新云端内容')
   await click('生成分享链接')
-  await waitFor(() => expect(state.createRelease).toHaveBeenCalledTimes(3))
-  expect(resolve).toHaveBeenCalledTimes(2)
 
-  expect(state.createRelease).toHaveBeenLastCalledWith(
-    'resume',
-    'saved-current',
-    expect.objectContaining({ restartFromCurrent: true }),
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledWith('分享链接已生成'),
   )
+
+  expect(getSnapshot).toHaveBeenCalledTimes(2)
+
+  expect(ports.freezeSaved.mock.calls[2][0].command.operationId).not.toBe(
+    ports.freezeSaved.mock.calls[0][0].command.operationId,
+  )
+
+  expect(ports.insert).toHaveBeenCalledOnce()
 })

@@ -23,7 +23,7 @@ const {
   create,
   toggle,
   width,
-  resolve,
+  readShare,
   remove,
   archive,
 } = vi.hoisted(() => ({
@@ -34,7 +34,7 @@ const {
   create: vi.fn(),
   toggle: vi.fn(),
   width: { value: 450 },
-  resolve: vi.fn(),
+  readShare: vi.fn(),
   remove: vi.fn(),
   archive: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn() },
@@ -51,7 +51,12 @@ vi.mock('@/store/user', () => {
   }
 })
 
-vi.mock('@/modules/share/contracts/management', () => ({ SHARE_PAGE_SIZE: 2 }))
+vi.mock('@/modules/share/contracts/management', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@/modules/share/contracts/management')
+  >()),
+  SHARE_PAGE_SIZE: 2,
+}))
 
 vi.mock('@/modules/share/adapters/supabase/management', () => ({
   readShareManagementCounts: counts,
@@ -72,9 +77,9 @@ vi.mock('@/composition/share/view', () => ({
   fetchSharedResume: view,
 }))
 
-vi.mock('@/flows/share/publication/source', () => ({
-  getResumeSnapshotById: vi.fn(),
-  resolveResumeShareRelease: resolve,
+vi.mock('@/modules/share/adapters/supabase/records', () => ({
+  getResumeShareRecord: readShare,
+  listResumeShares: vi.fn(),
 }))
 
 vi.mock('@/flows/share/publication/create', () => ({
@@ -131,7 +136,15 @@ beforeEach(() => {
   counts.mockResolvedValue(summary)
   view.mockResolvedValue({ unavailable: true })
   options.mockResolvedValue([{ resume_id: 'resume', display_name: '开发简历' }])
-  toggle.mockResolvedValue({ is_active: false })
+  toggle.mockResolvedValue({ is_active: false, settings_revision: 2 })
+
+  readShare.mockResolvedValue({
+    ...row,
+    is_active: false,
+    archivedAt: row.updated_at,
+    settings_revision: 2,
+  })
+
   width.value = 450
   vi.stubGlobal('open', opened)
 
@@ -238,6 +251,7 @@ test('翻页先聚焦页码再滚动到顶部，输入法组字期间不提交�
 test('分栏访客预览用刷新读取，切换受保护分享会终止旧请求且不读取受保护正文', async () => {
   width.value = 1100
   await show()
+  await vi.dynamicImportSettled()
   await screen.findByText('分享链接已失效')
 
   expect(view).toHaveBeenCalledWith(
@@ -271,8 +285,6 @@ test('创建分享先选云端简历，创建失败保留输入，重试成功�
     target: { value: '校招' },
   })
 
-  resolve.mockResolvedValue('saved-current')
-
   create
     .mockRejectedValueOnce(new Error('保存出错'))
     .mockResolvedValueOnce({ ...share, id: 'new', label: '校招' })
@@ -291,7 +303,7 @@ test('创建分享先选云端简历，创建失败保留输入，重试成功�
 
   expect(create).toHaveBeenLastCalledWith(
     'resume',
-    'saved-current',
+    { selection: { kind: 'current' }, displayName: '开发简历' },
     expect.objectContaining({ label: '校招', purpose: 'review' }),
     expect.objectContaining({
       ownerId: 'owner',
@@ -354,7 +366,7 @@ test('折叠行复制失败可重试，展开行可预览、编辑，关闭链�
     )
   }
 
-  expect(toggle).toHaveBeenCalledWith(share.id, false)
+  expect(toggle).toHaveBeenCalledWith(share.id, false, share.settings_revision)
 })
 
 test.each(['归档分享', '永久删除', '更换分享版本', '编辑设置'])(
@@ -374,14 +386,35 @@ test.each(['归档分享', '永久删除', '更换分享版本', '编辑设置']
       await screen.findByRole('button', { name: '保存设置' })
       expect(state().settingsShareId).toBe(row.id)
     } else {
-      page.mockResolvedValueOnce({ ...cards, shares: [share] })
+      if (name === '永久删除')
+        page.mockResolvedValueOnce({ ...cards, shares: [share], total: 2 })
+
       await click(name === '归档分享' ? '确认归档' : '永久删除')
 
       await waitFor(() =>
         expect(name === '归档分享' ? archive : remove).toHaveBeenCalledWith(
           row.id,
+          row.settings_revision,
         ),
       )
+
+      if (name === '归档分享') {
+        expect(readShare).toHaveBeenCalledWith(row.id)
+
+        const card = await screen.findByRole('article', { name: /内部/ })
+
+        await within(card).findByText('已归档')
+
+        expect(
+          state().pageShares.find((item) => item.id === row.id),
+        ).toMatchObject({
+          is_active: false,
+          archivedAt: row.updated_at,
+          settings_revision: 2,
+        })
+
+        return
+      }
 
       await waitFor(() =>
         expect(screen.queryByRole('article', { name: /内部/ })).toBeNull(),

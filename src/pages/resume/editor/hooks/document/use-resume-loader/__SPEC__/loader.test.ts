@@ -9,6 +9,7 @@ import type { CollaborationRoute } from '../route'
 
 const io = vi.hoisted(() => ({
   route: { kind: 'none' } as CollaborationRoute,
+  pathname: '/resume/editor',
   params: new URLSearchParams(),
   navigate: vi.fn(),
   role: vi.fn(),
@@ -57,7 +58,7 @@ vi.mock('../lifecycle', () => ({
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
   useLocation: () => ({
-    pathname: '/resume/editor',
+    pathname: io.pathname,
     search: '?' + io.params,
     hash: '#section',
   }),
@@ -125,6 +126,7 @@ const ready = async () => {
 beforeEach(() => {
   vi.resetAllMocks()
   io.route = { kind: 'none' }
+  io.pathname = '/resume/editor'
   io.current.resumeId = 'r'
   io.auth.authStatus = 'authenticated'
   io.auth.currentUser = { id: 'owner' }
@@ -294,4 +296,101 @@ test('无效链接回到列表，空目标不发请求', async () => {
   io.params = new URLSearchParams()
   await ready()
   expect(io.form.loadResumeData).not.toHaveBeenCalled()
+})
+
+test('协作正文读取期间切换本人文档，迟到的结果仅释放原会话，不应用旧样式或重新连接', async () => {
+  io.route = invite
+
+  let finish!: () => void
+
+  io.form.loadResumeData.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = () =>
+          resolve({ mode: 'online', snapshot: { content: '旧正文' } })
+      }),
+  )
+
+  const { result, rerender } = renderHook(() => useResumeLoader())
+
+  await waitFor(() => expect(io.form.loadResumeData).toHaveBeenCalledOnce())
+  io.params = new URLSearchParams('resumeId=next')
+  io.route = { kind: 'none' }
+  rerender()
+
+  await waitFor(() => expect(result.current.loading).toBe(false))
+  expect(io.current.setCurrentResume).toHaveBeenCalledWith('next', 'default')
+
+  expect(io.form.loadResumeData).toHaveBeenLastCalledWith('next', {
+    preloadTemplate,
+    source: { kind: 'owner' },
+  })
+
+  await act(async () => finish())
+
+  expect(io.session.abortPreparedGuestSession).toHaveBeenCalledWith(prepared)
+  expect(io.session.connectPreparedGuestSession).not.toHaveBeenCalled()
+
+  expect(io.config.hydrateFromSnapshot).not.toHaveBeenCalledWith({
+    content: '旧正文',
+  })
+
+  expect(io.navigate).not.toHaveBeenCalled()
+  expect(toast.error).not.toHaveBeenCalled()
+})
+
+test('主持会话恢复失败时退回列表，保留本人简历并避免重复报错', async () => {
+  io.route = { kind: 'host-recovery', resumeId: 'r', sessionId: 's' }
+  io.role.mockReturnValue('host')
+  io.session.resumeHosting.mockRejectedValue(new Error('会话结束'))
+
+  await ready()
+
+  expect(io.session.resumeHosting).toHaveBeenCalledWith({
+    resumeId: 'r',
+    sessionId: 's',
+    userId: 'owner',
+    userName: '作者',
+  })
+
+  expect(io.navigate).toHaveBeenCalledWith('/resume', { replace: true })
+  expect(toast.error).not.toHaveBeenCalled()
+  expect(io.current.clearCurrentResume).not.toHaveBeenCalled()
+})
+
+test('退出动画期间进入登录页时不按本人文档加载，返回编辑器后才读取', async () => {
+  io.pathname = '/login'
+  io.params = new URLSearchParams('redirect=/resume/editor')
+
+  const { result, rerender } = renderHook(() => useResumeLoader())
+
+  await act(async () => {})
+  expect(io.form.loadResumeData).not.toHaveBeenCalled()
+  expect(io.config.discardSpacingPreview).not.toHaveBeenCalled()
+  io.pathname = '/resume/editor'
+  io.params = new URLSearchParams('resumeId=r')
+  rerender()
+  await waitFor(() => expect(result.current.loading).toBe(false))
+  expect(io.form.loadResumeData).toHaveBeenCalledOnce()
+})
+
+test('身份已通过但用户信息尚未就绪时保留邀请，补齐用户后才准备访客会话', async () => {
+  io.route = invite
+  io.auth.currentUser = null
+
+  const { result, rerender } = renderHook(() => useResumeLoader())
+
+  expect(io.session.markInviteAuthenticating).toHaveBeenCalledOnce()
+  expect(io.session.prepareGuestSession).not.toHaveBeenCalled()
+  expect(io.navigate).not.toHaveBeenCalled()
+
+  io.auth.currentUser = { id: 'guest' }
+  rerender()
+  await waitFor(() => expect(result.current.loading).toBe(false))
+
+  expect(io.session.prepareGuestSession).toHaveBeenCalledWith(
+    expect.objectContaining({ userId: 'guest' }),
+  )
+
+  expect(io.session.connectPreparedGuestSession).toHaveBeenCalledOnce()
 })

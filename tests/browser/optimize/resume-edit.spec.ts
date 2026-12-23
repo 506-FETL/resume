@@ -82,6 +82,7 @@ test('需要补充成果时只编辑相关原句，其他列表项和格式原�
     valueType: 'html_string',
     locate: {
       path: 'work_experience.items.0.workInfo',
+      entryId: cloud.config.work_experience.items[0].entryId,
       sectionLabel: '工作经历',
       fieldLabel: '工作描述',
       itemLabel: '工作 1',
@@ -317,6 +318,7 @@ test('单句补充后须勾选才批量保存，报告失败只补同步', async
     valueType: 'html_string',
     locate: {
       path: 'work_experience.items.0.workInfo',
+      entryId: cloud.config.work_experience.items[0].entryId,
       sectionLabel: '工作经历',
       fieldLabel: '工作描述',
       itemLabel: '工作 1',

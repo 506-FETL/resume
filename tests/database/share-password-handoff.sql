@@ -18,7 +18,19 @@ begin
   );
   select settings_revision into strict rev from public.resume_shares where id=link;
   set local role authenticated;
+  -- 用页面实际读取的卡片确认修订号可用，旧卡片不能覆盖已经更新的设置。
+  select card into strict result from public.get_share_management_cards('',array[resume],'all',1) card
+    where card->>'id' = link::text;
+  assert result->'settings_revision' = to_jsonb(rev);
   perform public.change_share_state(link, rev, 'disable');
+  select card into strict result from public.get_share_management_cards('',array[resume],'all',1) card
+    where card->>'id' = link::text;
+  assert result->'settings_revision' = to_jsonb(rev+1) and result->'is_active'='false'::jsonb;
+  begin
+    perform public.change_share_state(link, rev, 'enable');
+    raise exception '旧修订不能重新启用链接';
+  exception when sqlstate 'PS409' then null;
+  end;
   assert (public.change_share_state(link, rev+1, 'enable')->>'is_active')::boolean;
   perform public.change_share_state(link, rev+2, 'disable');
   result := public.change_share_state(link, rev+3, 'enable', null, true);

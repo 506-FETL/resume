@@ -10,7 +10,16 @@ import {
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { db, id, setupDB, first, version, record, range } from './records'
+import {
+  db,
+  id,
+  setupDB,
+  first,
+  version,
+  record,
+  range,
+  oldSnapshot,
+} from './records'
 import useHistoryStore from '../store'
 import { resetHistoryOptions } from '../store/options'
 import History from '../index'
@@ -158,6 +167,7 @@ async function fill(label: string, value: string) {
 
 async function show() {
   mount()
+  await vi.dynamicImportSettled()
   await screen.findByText('当前姓名', {}, { timeout: 1500 })
 }
 
@@ -176,6 +186,9 @@ test('目标缺失时按需读取简历选项，失败重试后只预取一条�
   expect(range).toHaveBeenLastCalledWith(0, 0)
   await menu('选择简历')
   await click(/开发简历/, 'menuitemradio')
+  await waitFor(() => expect(state().currentResume?.resumeId).toBe(id))
+  // 选中后才加载工作区和预览，先等动态导入完成，再检查实际显示的正文。
+  await vi.dynamicImportSettled()
   await screen.findByText('当前姓名')
   expect(range).toHaveBeenLastCalledWith(1, 10)
   expect(state().resumeId).toBe(id)
@@ -209,7 +222,9 @@ test('保存前可增删标签，提交失败不清空输入，重试后按写�
       description: '补充实践',
       milestone_name: '第一轮',
       tags: ['实习'],
+      base_updated_at: record.updated_at,
     }),
+    expect.any(Function),
   )
 
   expect(state().versionTotal).toBe(4)
@@ -275,7 +290,12 @@ test('编辑下的取消需先确认未保存修改，保留草稿后可选择�
   await screen.findByRole('heading', { name: '实习版' })
 
   expect(db.update).toHaveBeenCalledWith(
-    2,
+    id,
+    expect.objectContaining({
+      id: 2,
+      updated_at: version(2).updated_at,
+      version_name: '草稿2',
+    }),
     expect.objectContaining({
       company_id: 'company',
       milestone_name: '发布',
@@ -326,6 +346,19 @@ test.each(['with_backup', 'without_backup'])(
   '恢复 %s 时直接覆盖需二次确认，提交策略和目标版本一致',
   async (strategy) => {
     await show()
+
+    const backup = strategy === 'with_backup'
+
+    db.restore.mockImplementationOnce(async (input) => ({
+      status: 'committed',
+      current: record,
+      restored: { ...version(backup ? 5 : 4), snapshot: oldSnapshot },
+      backup: backup
+        ? { ...version(4), snapshot: input.currentSnapshot }
+        : null,
+      contentHash: 'hash-2',
+    }))
+
     await click(/草稿2/)
     await click('恢复此版本')
 
@@ -345,15 +378,42 @@ test.each(['with_backup', 'without_backup'])(
       ),
     )
 
-    expect(db.toast.success).toHaveBeenCalledWith('已恢复至所选版本')
+    await waitFor(() =>
+      expect(db.toast.success).toHaveBeenCalledWith('已恢复至所选版本'),
+    )
+
+    expect(state().currentResume?.snapshot.basics.name).toBe('历史姓名')
+    expect(state().versionTotal).toBe(backup ? 5 : 4)
+
+    expect(db.acknowledge).toHaveBeenCalledWith('owner', id, [
+      db.restore.mock.calls[0][0].operationId,
+    ])
   },
 )
 
 test('从版本菜单删除需要确认，成功后选中当前内容，返回的时间线不再包含该版本', async () => {
+  const target = {
+    ownerId: 'owner',
+    resumeId: id,
+    resumeName: record.display_name,
+    versionId: 2,
+    versionNo: 2,
+    name: version(2).version_name,
+    revision: version(2).updated_at,
+    events: [],
+  }
+
+  db.prepareDelete.mockResolvedValueOnce(target)
   await show()
   await click(/草稿2/)
   await menu('更多版本操作')
   await click('删除版本', 'menuitem')
+
+  expect(db.prepareDelete).toHaveBeenCalledWith(
+    2,
+    expect.objectContaining({ id: 2, updated_at: target.revision }),
+  )
+
   expect(db.remove).not.toHaveBeenCalled()
 
   db.timeline.mockResolvedValueOnce({
@@ -363,7 +423,7 @@ test('从版本菜单删除需要确认，成功后选中当前内容，返回�
   })
 
   await click('确认删除')
-  await waitFor(() => expect(db.remove).toHaveBeenCalledWith(2))
+  await waitFor(() => expect(db.remove).toHaveBeenCalledWith(target))
   await screen.findByText('当前姓名')
   expect(state().timelineVersions.map((item) => item.id)).toEqual([3, 1])
 })

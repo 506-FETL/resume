@@ -62,6 +62,93 @@ test('本地简历不会查询云端，当前简历与时间线分别失败、�
   expect(state().currentResumeMissing).toBe(true)
 })
 
+const pendingRestore = {
+  operation_id: 'first',
+  target_no: 2,
+  restored_id: 4,
+  version_exists: true,
+  still_current: true,
+}
+
+test('回执核对失败仍能读正文和时间线，刷新后仅确认已完成的恢复，不再次写入', async () => {
+  db.pending.mockRejectedValueOnce(new Error('恢复查询暂不可用'))
+  await state().init(id)
+
+  expect(db.toast.error).toHaveBeenCalledExactlyOnceWith(
+    '暂时无法核对上次恢复结果，请刷新版本记录后再试',
+  )
+
+  expect(state().currentResume?.snapshot.basics.name).toBe('当前姓名')
+  expect(state().versionTotal).toBe(3)
+  expect(db.acknowledge).not.toHaveBeenCalled()
+
+  db.pending.mockResolvedValueOnce([
+    {
+      ...pendingRestore,
+      operation_id: 'second',
+      target_no: 3,
+      restored_id: 5,
+      still_current: false,
+    },
+    pendingRestore,
+  ])
+
+  db.acknowledge.mockRejectedValueOnce(new Error('确认失败'))
+  await state().reload()
+
+  expect(db.pending).toHaveBeenLastCalledWith('owner', id)
+
+  expect(db.toast.info).toHaveBeenCalledWith(
+    '此前已完成 2 次恢复，最后一次恢复到 V3。此后简历又有修改。',
+  )
+
+  expect(db.acknowledge).toHaveBeenCalledExactlyOnceWith('owner', id, [
+    'second',
+    'first',
+  ])
+
+  expect(db.toast.error).toHaveBeenCalledOnce()
+  expect(db.restore).not.toHaveBeenCalled()
+})
+
+test.each([
+  [true, '请核对当前内容'],
+  [false, '恢复记录后来已被删除'],
+] as const)(
+  '恢复记录仍存在为 %s 时按服务端事实提示并确认',
+  async (exists, message) => {
+    db.pending.mockResolvedValueOnce([
+      { ...pendingRestore, version_exists: exists },
+    ])
+
+    await state().init(id)
+
+    expect(db.toast.info).toHaveBeenCalledWith(
+      '此前已恢复到 V2。' + message + '。',
+    )
+
+    expect(db.acknowledge).toHaveBeenCalledExactlyOnceWith('owner', id, [
+      'first',
+    ])
+
+    expect(db.restore).not.toHaveBeenCalled()
+  },
+)
+
+test('账号切换再切回原简历时，上一轮回执不能弹提示或被新会话自动确认', async () => {
+  const old = delayed<(typeof pendingRestore)[]>()
+
+  db.pending.mockReturnValueOnce(old.promise)
+  await state().init(id)
+  switchAccount('other')
+  switchAccount('owner')
+  await state().init(id)
+  old.resolve([pendingRestore])
+  await old.promise
+  expect(db.toast.info).not.toHaveBeenCalled()
+  expect(db.acknowledge).not.toHaveBeenCalled()
+})
+
 test('相同筛选去空格忽略大小写合并请求，跨页迟到结果只填充缓存，越界页返回最后有效页', async () => {
   await state().init(id)
 

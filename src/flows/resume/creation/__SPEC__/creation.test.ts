@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import './draft-storage'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { hasResumeContent } from '@/composition/import/mapping'
 import { useCreationDraftStore } from '../store'
 import {
@@ -6,11 +7,6 @@ import {
   prepareProfileDraft,
 } from '../hooks/use-creation-flow/profile'
 import { creationName, resumeDraftStep } from '../utils'
-
-vi.mock('@/modules/optimization/adapters/preparation/storage', () => ({
-  loadImportDraft: vi.fn(async () => null),
-  saveImportDraft: vi.fn(async () => {}),
-}))
 
 describe('创建简历的入口和草稿', () => {
   const state = useCreationDraftStore.getState

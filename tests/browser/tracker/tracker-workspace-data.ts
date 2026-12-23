@@ -7,7 +7,7 @@ export async function visit(
   page: Page,
   width = 1640,
   scenario: 'mixed' | 'single' | 'finished' = 'mixed',
-  failCounts = false,
+  countsUnavailable = () => false,
 ) {
   const now = new Date()
 
@@ -27,6 +27,7 @@ export async function visit(
   ) => ({
     id: crypto.randomUUID(),
     user_id: ownerId,
+    workflow_revision: 0,
     tracker_company_id: crypto.randomUUID(),
     company,
     position: '产品工程师',
@@ -79,15 +80,10 @@ export async function visit(
   }
 
   await page.route(api + 'get_tracker_job_counts', (r) =>
-    r.fulfill({ json: counts }),
+    countsUnavailable()
+      ? r.fulfill({ status: 403, json: { message: '统计读取失败' } })
+      : r.fulfill({ json: counts }),
   )
-
-  if (failCounts)
-    await page.route(
-      api + 'get_tracker_job_counts',
-      (r) => r.fulfill({ status: 403, json: { message: '统计读取失败' } }),
-      { times: 1 },
-    )
 
   await page.route('https://p0.invalid/rest/v1/tracker_companies?*', (r) =>
     r.fulfill({

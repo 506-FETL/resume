@@ -94,7 +94,9 @@ test('候选列表失败时重试加载，选择第二页简历后只增删目�
     .mockRejectedValueOnce(new Error('读取失败'))
     .mockResolvedValueOnce([existing])
 
-  setRelations.mockImplementation(async ({ references }) => references)
+  setRelations
+    .mockResolvedValueOnce([existing, ref])
+    .mockResolvedValueOnce([existing])
 
   render(
     <ExperienceResumeRelations open reference={ref} onOpenChange={close} />,
@@ -115,18 +117,27 @@ test('候选列表失败时重试加载，选择第二页简历后只增删目�
   await click('关联这份资料')
   await screen.findByText('这份资料已关联到所选简历。')
 
-  expect(setRelations).toHaveBeenCalledWith({
+  const { signal } = getRelations.mock.calls[1][0]
+
+  expect(signal.aborted).toBe(false)
+
+  expect(setRelations).toHaveBeenCalledExactlyOnceWith({
     target: 'resume',
     targetId: 'r3',
-    references: [existing, ref],
+    changes: [{ sourceId: 'file', expectedVersionId: null, versionId: 'v2' }],
+    signal,
   })
 
   await click('取消关联')
+  await screen.findByText('这份资料尚未关联到所选简历。')
+
+  expect(setRelations).toHaveBeenCalledTimes(2)
 
   expect(setRelations).toHaveBeenLastCalledWith({
     target: 'resume',
     targetId: 'r3',
-    references: [existing],
+    changes: [{ sourceId: 'file', expectedVersionId: 'v2', versionId: null }],
+    signal,
   })
 
   await click('完成')

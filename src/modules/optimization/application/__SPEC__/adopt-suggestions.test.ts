@@ -47,13 +47,20 @@ function example() {
     catalog,
   )
 
+  const scores = {
+    job_match: { score: 19, max: 25 },
+    content_completeness: { score: 20, max: 25 },
+    impact_quantification: { score: 14, max: 20 },
+    ats_parsing: { score: 12, max: 15 },
+    format_readability: { score: 10, max: 15 },
+  }
+
   const raw = {
-    ...normalizeAtsEvaluationResult({}, input, '2026-12-21'),
+    ...normalizeAtsEvaluationResult({ scores, findings }, input, '2026-12-21'),
     id: 1,
     user_id: 'owner',
     resume_id: 'resume',
     created_at: '2026-12-21',
-    findings,
   }
 
   let current = true
@@ -71,14 +78,16 @@ function example() {
       { ticket: 'ready', available: true, title: '明确阅读方向' },
       { ticket: 'changed', available: false, title: '已变化' },
     ]),
-    recoverProgress: vi.fn(async () => ({ ...findings })),
+    recoverProgress: vi.fn(async () => ({ ...saved })),
     saveFields: vi.fn<
       Parameters<typeof createSuggestionAdoption>[1]['saveFields']
     >(async () => ({
       resume,
       progress: { status: 'saved', findings: { ...saved } },
     })),
-    saveFindings: vi.fn(async () => ({ ...saved })),
+    saveFindings: vi.fn<
+      Parameters<typeof createSuggestionAdoption>[1]['saveFindings']
+    >(async () => ({ ...saved })),
   } satisfies Parameters<typeof createSuggestionAdoption>[1]
 
   const session: Parameters<typeof createSuggestionAdoption>[0] = {
@@ -203,12 +212,52 @@ it('联合保存期间切号，迟到的回执不更新当前账号状态', asyn
   expect(ports.saveFindings).not.toHaveBeenCalled()
 })
 
+it('报告切换后不能用另一份报告的选择提交正文', async () => {
+  const { session, report, adopt, ports, confirm } = example()
+
+  session.visible = () => ({
+    ...report,
+    id: 2,
+    findings: { ...report.findings },
+  })
+
+  await expect(adopt()).rejects.toThrow('报告已切换')
+  expect(ports.saveFields).not.toHaveBeenCalled()
+  expect(ports.saveFindings).not.toHaveBeenCalled()
+  expect(confirm).not.toHaveBeenCalled()
+})
+
+it('保存期间报告已经刷新，旧联合回执不能覆盖相同编号的新报告', async () => {
+  const { adopt, ports, session, report, confirm } = example()
+  const saving = adopt()
+
+  session.cachedFindings = () => structuredClone(report.findings)
+
+  await expect(saving).resolves.toEqual({ status: 'report-conflict' })
+  expect(ports.saveFields).toHaveBeenCalledOnce()
+  expect(ports.saveFindings).not.toHaveBeenCalled()
+  expect(confirm).not.toHaveBeenCalled()
+})
+
+it('正文已同步但服务端拒绝补记，不再写正文，也不把冲突显示为成功', async () => {
+  const { resume, ports, adopt, confirm } = example()
+
+  resume.hobbies.hobbies[1].name = '阅读历史书籍'
+  ports.saveFindings.mockResolvedValueOnce(null)
+
+  await expect(adopt()).resolves.toEqual({ status: 'report-conflict' })
+  expect(ports.saveFields).not.toHaveBeenCalled()
+  expect(ports.saveFindings).toHaveBeenCalledOnce()
+  expect(confirm).not.toHaveBeenCalled()
+})
+
 it('已在其他窗口同步相同内容时只核实报告，失败后保留本页的重试依据', async () => {
   const { adopt, ports, resume, report, api, edits } = example()
 
-  ports.saveFields.mockResolvedValueOnce({ resume })
+  resume.hobbies.hobbies[1].name = '阅读历史书籍'
   ports.saveFindings.mockRejectedValueOnce(Error('写入中断'))
   await expect(adopt()).resolves.toMatchObject({ status: 'report-pending' })
+  expect(ports.saveFields).not.toHaveBeenCalled()
   expect(ports.saveFindings).toHaveBeenCalledOnce()
   expect(api.appliedSuggestionDrafts(report)).toEqual(edits)
 })
@@ -261,6 +310,43 @@ it('重新进入只显示可恢复的项目，用户确认后按所见回执补�
 
   expect(ports.saveFields).not.toHaveBeenCalled()
   expect(confirm).toHaveBeenCalledOnce()
+
+  expect(confirm.mock.calls[0][1].high[0].fix.suggestions[0]).toMatchObject({
+    fixed: true,
+    after: '阅读历史书籍',
+  })
+})
+
+it('所有待办原文均已变更时只提示失效，无法提交任何旧回执', async () => {
+  const { api, report, ports, confirm } = example()
+
+  ports.readPendingProgress.mockResolvedValueOnce([
+    { ticket: 'stale', available: false, title: '原文已改' },
+  ])
+
+  const pending = await api.inspectProgress(report)
+
+  expect(pending).toMatchObject({ titles: [], changed: true })
+  await expect(pending!.confirm()).rejects.toThrow('报告已变化')
+  expect(ports.recoverProgress).not.toHaveBeenCalled()
+  expect(ports.saveFields).not.toHaveBeenCalled()
+  expect(confirm).not.toHaveBeenCalled()
+})
+
+it('查询待办期间切换账号或重载报告，迟到的待办不可见', async () => {
+  const { api, report, session, leave, ports } = example()
+  const first = api.inspectProgress(report)
+
+  session.visible = () => ({ ...report, findings: { ...report.findings } })
+  await expect(first).resolves.toBeNull()
+  session.visible = () => report
+
+  const second = api.inspectProgress(report)
+
+  leave()
+  await expect(second).resolves.toBeNull()
+  expect(ports.readPendingProgress).toHaveBeenCalledTimes(2)
+  expect(ports.recoverProgress).not.toHaveBeenCalled()
 })
 
 it('账号离开或同号报告重新读取，旧确认均失效', async () => {

@@ -10,6 +10,7 @@ import {
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useExperienceSourcesStore as sources } from '@/flows/experience/sources'
+import { ExperienceSourceError } from '@/modules/experience/contracts/types'
 import { useExperiencePageStore as page } from '../../../store'
 import SourceDetail from '..'
 import { CopySourceButton } from '../copy-source-button'
@@ -249,7 +250,55 @@ it('菜单重命名校验空白、保留错误输入，重试成功后显示实�
     await screen.findByRole('heading', { name: '新名称' }),
   ).toBeInTheDocument()
 
-  expect(api.rename).toHaveBeenLastCalledWith('source', '新名称')
+  expect(api.rename).toHaveBeenCalledTimes(2)
+
+  expect(api.rename).toHaveBeenLastCalledWith(
+    'source',
+    '新名称',
+    '项目记录',
+    expect.any(AbortSignal),
+  )
+})
+
+it('资料已由其他窗口改名，展示现名并保留输入，明确确认后再按现名提交', async () => {
+  api.rename
+    .mockRejectedValueOnce(
+      new ExperienceSourceError(
+        '资料名称已更改',
+        'source_name_conflict',
+        'rejected',
+        '他处更新',
+      ),
+    )
+    .mockResolvedValueOnce({ ...detail().source, name: '本地修改' })
+
+  mount()
+  await menu('重命名')
+
+  const field = await screen.findByLabelText('资料名称')
+
+  fireEvent.change(field, { target: { value: '本地修改' } })
+  fireEvent.click(button('保存名称'))
+  await screen.findByText('资料现名为「他处更新」。')
+  expect(field).toHaveValue('本地修改')
+
+  expect(api.rename).toHaveBeenCalledExactlyOnceWith(
+    'source',
+    '本地修改',
+    '项目记录',
+    expect.any(AbortSignal),
+  )
+
+  fireEvent.click(button('确认改名'))
+  await screen.findByRole('heading', { name: '本地修改' })
+  expect(api.rename).toHaveBeenCalledTimes(2)
+
+  expect(api.rename).toHaveBeenLastCalledWith(
+    'source',
+    '本地修改',
+    '他处更新',
+    expect.any(AbortSignal),
+  )
 })
 
 it('确认删除后清除当前版本和地址定位，失败时保留详情供重试', async () => {
@@ -280,7 +329,12 @@ it('确认删除后清除当前版本和地址定位，失败时保留详情供�
   })
 
   expect(api.remove).toHaveBeenCalledTimes(2)
-  expect(api.remove).toHaveBeenLastCalledWith('source')
+
+  expect(api.remove.mock.calls).toEqual([
+    ['source', '2026-01-02'],
+    ['source', '2026-01-02'],
+  ])
+
   expect(api.toast.success).toHaveBeenCalledWith('资料已删除')
 })
 

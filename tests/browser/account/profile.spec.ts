@@ -32,7 +32,20 @@ test.beforeEach(async ({ page, baseURL }) => {
       localStorage.setItem(
         key,
         JSON.stringify({
-          access_token: 'p0.access.token',
+          access_token: [
+            btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' })),
+            btoa(
+              JSON.stringify({
+                sub: user.id,
+                exp: Math.floor(Date.now() / 1000) + 3600,
+              }),
+            ),
+            'cDA',
+          ]
+            .map((part) =>
+              part.replace(/=+$/, '').replaceAll('+', '-').replaceAll('/', '_'),
+            )
+            .join('.'),
           refresh_token: 'p0-refresh',
           expires_at: Math.floor(Date.now() / 1000) + 3600,
           token_type: 'bearer',
@@ -112,12 +125,22 @@ test('用户名原位编辑，取消、失败重试、保存回焦并读回', as
   let saved = ''
 
   await page.route('https://p0.invalid/auth/v1/user*', async (route) => {
-    const name = route.request().postDataJSON().data.full_name
+    const { full_name: name, gresume_profile_edit: edit } = route
+      .request()
+      .postDataJSON().data
+
+    expect(edit).toEqual({
+      owner: ownerId,
+      expected: testUser.user_metadata.full_name,
+      field: 'full_name',
+    })
 
     attempts++
 
     if (attempts === 1)
       return route.fulfill({ status: 400, json: { message: 'test error' } })
+
+    saved = name
 
     await route.fulfill({
       json: { ...testUser, user_metadata: { full_name: name } },
@@ -125,8 +148,7 @@ test('用户名原位编辑，取消、失败重试、保存回焦并读回', as
   })
 
   await page.route('https://p0.invalid/rest/v1/profiles*', (route) => {
-    if (route.request().method() === 'POST')
-      saved = route.request().postDataJSON().full_name
+    expect(route.request().method()).toBe('GET')
 
     return route.fulfill({ json: [] })
   })
@@ -148,7 +170,7 @@ test('用户名原位编辑，取消、失败重试、保存回焦并读回', as
   await expect(page.getByText('用户名不能为空')).toBeVisible()
   await input.fill('林青')
   await input.press('Enter')
-  await expect(page.getByText('用户名保存失败，请重试')).toBeVisible()
+  await expect(page.getByText('用户名保存未确认，请刷新后核对')).toBeVisible()
   await expect(input).toHaveValue('林青')
   await page.getByRole('button', { name: '保存用户名' }).click()
   await expect(edit).toBeFocused()
@@ -165,6 +187,9 @@ test('更换邮箱保留已验证地址，切换主题不丢草稿', async ({ pa
   let requested = ''
 
   await page.route('https://p0.invalid/auth/v1/user*', (route) => {
+    if (route.request().method() === 'GET')
+      return route.fulfill({ json: testUser })
+
     requested = route.request().postDataJSON().email
 
     return route.fulfill({ json: { ...testUser, new_email: requested } })

@@ -6,6 +6,7 @@ import {
 } from '../appearance'
 import { fetchOfflineVariantTree } from '@/composition/optimization/offline-lineage'
 import { updateOfflineResume, updateOfflineResumeMeta } from '../mutations'
+import { assertOfflineDerivation } from '../lineage'
 import * as variants from '../variants'
 
 it('从中间节点查找根简历，沿索引读取派生树并限制岗位摘要长度', async () => {
@@ -106,3 +107,36 @@ it('无浏览器环境不读取旧版外观，数组不视作已保存的外观'
   expect(readLegacyLocalAppearance()).toBeNull()
   expect(hasPersistedAppearance([])).toBe(false)
 })
+
+it('派生核实完整父链，四层允许、五层拒绝，旧父稿已删除时按剩余链长判断', async () => {
+  seed('local-0')
+
+  for (let depth = 1; depth <= 5; depth++) {
+    seed('local-' + depth, {
+      parent_resume_id: 'local-' + (depth - 1),
+      derived_status: 'ready',
+    })
+  }
+
+  await expect(assertOfflineDerivation('local-4')).resolves.toBeUndefined()
+
+  await expect(assertOfflineDerivation('local-5')).rejects.toThrow(
+    '派生层级上限',
+  )
+
+  await database.delete('resumes', 'local-0')
+  await expect(assertOfflineDerivation('local-5')).resolves.toBeUndefined()
+  seed('local-1', { parent_resume_id: 'local-5' })
+  await expect(assertOfflineDerivation('local-5')).rejects.toThrow('循环')
+})
+
+it.each(['generating', 'failed'] as const)(
+  '未完成的来源不能继续派生 %s',
+  async (status) => {
+    seed('local-source', { derived_status: status })
+
+    await expect(assertOfflineDerivation('local-source')).rejects.toThrow(
+      '源简历尚未生成成功',
+    )
+  },
+)

@@ -57,6 +57,8 @@ export const sourceId = '11111111-1111-4111-8111-111111111111'
 
 export const versionId = '22222222-2222-4222-8222-222222222222'
 
+export const sourceRevision = '2026-12-01T09:15:00Z'
+
 export async function openArchive(
   page: Page,
   baseURL?: string,
@@ -68,7 +70,6 @@ export async function openArchive(
   await signIn(page)
 
   const name = '年度项目复盘与工作记录.' + extension
-  const now = '2026-12-01T09:15:00Z'
 
   const source = {
     id: sourceId,
@@ -77,8 +78,8 @@ export async function openArchive(
     kind: 'file',
     previewText: '',
     status: 'ready',
-    createdAt: now,
-    updatedAt: now,
+    createdAt: sourceRevision,
+    updatedAt: sourceRevision,
   }
 
   const version = {
@@ -88,7 +89,7 @@ export async function openArchive(
     fileName: name,
     fileSize: 128000,
     fileMime: null,
-    createdAt: now,
+    createdAt: sourceRevision,
     textLength: 0,
     blockCount: 0,
     contentHash: 'test',
@@ -96,16 +97,20 @@ export async function openArchive(
   }
 
   const requests: string[] = []
+  const writes: unknown[] = []
+  const sources = [source]
+  const nextVersionId = '33333333-3333-4333-8333-333333333333'
+  let upload: File | undefined
 
   await page.route('https://p0.invalid/rest/v1/**', async (route) => {
     if (!route.request().url().includes('/experience_sources'))
       return route.fulfill({ json: [] })
 
     await route.fulfill({
-      json: [source],
+      json: sources,
       headers: {
         'access-control-expose-headers': 'content-range',
-        'content-range': '0-0/1',
+        'content-range': `0-${sources.length - 1}/${sources.length}`,
       },
     })
   })
@@ -113,14 +118,71 @@ export async function openArchive(
   await page.route(
     'https://p0.invalid/functions/v1/experience-sources*',
     async (route) => {
-      const body = route.request().postData() ?? ''
+      const request = route.request()
 
-      const input = JSON.parse(
-        body.slice(body.indexOf('{'), body.indexOf('\r\n', body.indexOf('{'))),
-      )
+      const form = await new Response(
+        new Uint8Array(request.postDataBuffer()!),
+        { headers: { 'content-type': request.headers()['content-type'] } },
+      ).formData()
+
+      const input = JSON.parse(String(form.get('input')))
 
       requests.push(input.action)
 
+      if (
+        input.action === 'save-archive' ||
+        input.action === 'replace-archive'
+      ) {
+        writes.push(input)
+
+        const file = form.get('file')
+
+        if (!(file instanceof File)) return route.fulfill({ status: 400 })
+
+        upload = file
+
+        const saved =
+          input.action === 'save-archive'
+            ? {
+                ...source,
+                id: '44444444-4444-4444-8444-444444444444',
+                name: input.name,
+              }
+            : source
+
+        if (saved !== source) sources.unshift(saved)
+
+        saved.currentVersionId = nextVersionId
+        saved.updatedAt = '2026-12-02T09:15:00Z'
+
+        return route.fulfill({
+          json: { source: saved, versionId: nextVersionId, reused: false },
+        })
+      }
+      if (upload && input.versionId === nextVersionId) {
+        if (input.action === 'download')
+          return route.fulfill({
+            body: Buffer.from(await upload.arrayBuffer()),
+            contentType: upload.type,
+          })
+        if (input.action === 'read')
+          return route.fulfill({
+            json: {
+              source: sources[0],
+              version: {
+                ...version,
+                id: nextVersionId,
+                sourceId: sources[0].id,
+                fileName: upload.name,
+                fileSize: upload.size,
+                fileMime: upload.type,
+                createdAt: sources[0].updatedAt,
+              },
+              blocks: [],
+              hasMore: false,
+            },
+          })
+      }
       if (input.action === 'read')
         return route.fulfill({
           json: { source, version, blocks: [], hasMore: false },
@@ -140,8 +202,6 @@ export async function openArchive(
                 : await word(),
           contentType: 'application/octet-stream',
         })
-      if (input.action === 'save')
-        return route.fulfill({ json: { source, versionId, reused: false } })
 
       return route.fulfill({ status: 503, json: { error: '暂时无法读取原文' } })
     },
@@ -154,5 +214,5 @@ export async function openArchive(
 
   if (link === '/experience') await expect(item).toBeVisible()
 
-  return { item, name, requests }
+  return { item, name, requests, writes }
 }

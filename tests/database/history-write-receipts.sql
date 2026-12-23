@@ -136,9 +136,23 @@ begin
     or (select basics->>'name' from public.resume_config where resume_id = resume) is distinct from '历史姓名' then
     raise exception '恢复后正文或备份不正确';
   end if;
-  update public.resume_config set basics = '{"name":"后续编辑"}' where resume_id = resume;
+  set local role authenticated;
+  assert exists (select from public.pending_resume_restores(resume) r
+    where r.operation_id=restored and r.still_current and r.version_exists);
+  perform set_config('request.jwt.claim.sub',other::text,true);
+  assert not exists (select from public.pending_resume_restores(resume));
   perform public.acknowledge_resume_restores(resume,array[restored]);
+  perform set_config('request.jwt.claim.sub',own::text,true);
+  reset role;
+  update public.resume_config set basics = '{"name":"后续编辑"}' where resume_id = resume;
   delete from public.resume_config_versions where id = target;
+  -- 删除被恢复的原版本不会删除这次恢复产生的新记录。
+  set local role authenticated;
+  assert exists (select from public.pending_resume_restores(resume) r
+    where r.operation_id=restored and r.restored_id=(result#>>'{restored,id}')::bigint and r.version_exists);
+  perform public.acknowledge_resume_restores(resume,array[restored]);
+  assert not exists (select from public.pending_resume_restores(resume));
+  reset role;
   if not public.inspect_resume_restore(own,resume,restored,target,target_no,instant,revision,true) then
     raise exception '已读回执在目标删除后仍应证明原恢复成功';
   end if;

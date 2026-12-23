@@ -2,7 +2,7 @@ import { expect, test } from '../../support/playwright/test'
 import { setupNetwork } from '../../support/playwright/network'
 import { signIn } from '../../support/playwright/auth'
 import { waitForAssistant } from '../fixtures/assistant/actions'
-import { serveCloudResume } from '../fixtures/cloud'
+import { resumeId, serveCloudResume } from '../fixtures/cloud'
 import { expectHistoryMotion } from './history-motion'
 
 const rest = 'https://p0.invalid/rest/v1'
@@ -37,6 +37,10 @@ test('时间轴快速切换，错误可重试，比较和编辑对应所选存�
       version_name,
       status: 'frozen',
       source_type: 'manual',
+      resume_id: resumeId,
+      company_id: null,
+      submitted_at: null,
+      updated_at: `2026-12-${10 + i}T10:42:30Z`,
       created_at: `2026-12-${10 + i}T10:42:30Z`,
       milestone_name: i === 3 ? '正式投递' : null,
       tags: i === 3 ? ['产品设计'] : [],
@@ -109,19 +113,32 @@ test('时间轴快速切换，错误可重试，比较和编辑对应所选存�
     })
   })
 
+  await page.route(rest + '/rpc/pending_resume_restores', (route) =>
+    route.fulfill({ json: [] }),
+  )
+
+  await page.route(rest + '/rpc/edit_resume_version_metadata?*', (route) => {
+    const input = route.request().postDataJSON()
+
+    expect(input).toEqual({
+      p_resume_id: resumeId,
+      p_version_id: 4,
+      p_original: { version_name: '设计岗投递版' },
+      p_changes: { version_name: '设计岗二面' },
+    })
+
+    const row = items.find((item) => item.id === input.p_version_id)!
+
+    Object.assign(row, input.p_changes)
+    updates.push(row.id)
+
+    return route.fulfill({ json: row })
+  })
+
   await page.route(rest + '/resume_config_versions?*', async (route) => {
     const id = Number(
       new URL(route.request().url()).searchParams.get('id')?.slice(3),
     )
-
-    if (route.request().method() === 'PATCH') {
-      const row = items.find((item) => item.id === id)!
-
-      Object.assign(row, route.request().postDataJSON())
-      updates.push(id)
-
-      return route.fulfill({ json: row })
-    }
 
     expect(route.request().method()).toBe('GET')
     reads.push(id)

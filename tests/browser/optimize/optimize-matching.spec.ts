@@ -1,5 +1,6 @@
 import { expect, test } from '../../support/playwright/test'
 import { openTools } from './optimize-fixture'
+import { resumeId } from '../fixtures/cloud'
 
 for (const width of [390, 1280]) {
   test(
@@ -21,6 +22,17 @@ for (const width of [390, 1280]) {
       })
 
       let calls = 0
+      let derivations = 0
+
+      await page.route(
+        'https://p0.invalid/rest/v1/rpc/assert_resume_derivation',
+        (route) => {
+          expect(route.request().postDataJSON()).toEqual({ p_parent: resumeId })
+          derivations++
+
+          return route.fulfill({ status: 204 })
+        },
+      )
 
       await page.route('https://p0.invalid/functions/v1/llm-proxy', (route) => {
         calls++
@@ -100,6 +112,7 @@ for (const width of [390, 1280]) {
       await expect(variant.getByText('岗位版本生成失败')).toBeVisible()
       await variant.getByRole('button', { name: '重试' }).click()
       await expect.poll(() => calls).toBe(5)
+      expect(derivations).toBe(2)
       await expect(variant.getByText('岗位版本生成失败')).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(derive).toBeFocused()

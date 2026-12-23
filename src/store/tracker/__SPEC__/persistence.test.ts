@@ -227,7 +227,12 @@ test('重新投递和恢复各自去重，换号后清空队列且迟到响应�
 
   login('second')
   login('account')
-  await Promise.all([...pending, read])
+
+  await Promise.all(
+    pending.map((request) => expect(request).rejects.toThrow('登录状态已变更')),
+  )
+
+  await read
 
   expect(state()).toMatchObject({
     jobs: [],
@@ -372,4 +377,77 @@ test('删除失败保留数据，成功后清除对应选择和保存状态', as
   await expect(
     state().saveJobFields('a', { position: '失效' }),
   ).rejects.toThrow()
+})
+
+test('切换抽屉前保存旧职位，取消打开或立即关闭不让过期动画打开错误职位', async () => {
+  vi.useFakeTimers()
+  add(job('a'))
+  add(job('b'))
+
+  const flush = vi.fn().mockResolvedValue(undefined)
+  const load = vi.fn().mockResolvedValue(undefined)
+
+  store.setState({ flushWorkflow: flush, ensureJobLoaded: load })
+
+  state().openJobDrawer(job('removed'))
+  expect(load).not.toHaveBeenCalled()
+  state().openJobDrawer(job('a'))
+  state().openJobDrawer(job('b'))
+  expect(flush).toHaveBeenCalledExactlyOnceWith('a')
+  expect(state().drawerOpen).toBe(false)
+  vi.advanceTimersToNextFrame()
+  expect(state()).toMatchObject({ drawerOpen: true, selectedJob: { id: 'b' } })
+  expect(load.mock.calls).toEqual([['a'], ['b']])
+
+  state().closeJobDrawer()
+  expect(flush).toHaveBeenLastCalledWith('b')
+  state().openJobDrawer(job('a'))
+  state().closeJobDrawer()
+  vi.advanceTimersToNextFrame()
+  expect(state().drawerOpen).toBe(false)
+
+  state().openAddDrawer(job('b'))
+  expect(state().referralSourceId).toBe('b')
+  state().closeAddDrawer()
+  state().openAddDrawer()
+  expect(state()).toMatchObject({ addDrawerOpen: true, referralSourceId: null })
+})
+
+test('操作前缺少职位或摘要修订已过期，不能按旧状态推进', async () => {
+  const load = vi.fn().mockResolvedValue(undefined)
+
+  store.setState({ ensureJobLoaded: load })
+
+  await expect(state().changeJobStatus('missing', 'interview')).rejects.toThrow(
+    '已删除',
+  )
+
+  expect(load).toHaveBeenCalledExactlyOnceWith('missing')
+
+  add(
+    job('a', { status: 'screen', workflowLoaded: false, workflow_revision: 5 }),
+  )
+
+  await expect(
+    state().changeJobStatus('a', 'interview', {}, 4),
+  ).rejects.toThrow('进度已变化')
+
+  expect(load).toHaveBeenCalledOnce()
+
+  load.mockImplementationOnce(async () => {
+    store.setState({
+      jobs: [job('a', { status: 'screen', workflow_revision: 6 })],
+    })
+  })
+
+  await expect(
+    state().changeJobStatus('a', 'interview', {}, 5),
+  ).rejects.toThrow('进度已变化')
+
+  expect(state().jobs[0]).toMatchObject({
+    status: 'screen',
+    workflow_revision: 6,
+  })
+
+  expect(update).not.toHaveBeenCalled()
 })

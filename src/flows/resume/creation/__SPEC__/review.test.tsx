@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { load, save } from './draft-storage'
+import { DraftChanged } from '@/composition/creation/drafts'
 import {
   act,
   cleanup,
@@ -16,7 +18,7 @@ import { ImportReview } from '../components/review/view'
 import { TemplatePicker } from '../components/template-picker/view'
 import { CreationJob } from '../components/job-step'
 
-const { library, job, catalog, info, load, save } = vi.hoisted(() => ({
+const { library, job, catalog, info } = vi.hoisted(() => ({
   library: {
     libraryAccountId: 'user',
     libraryOptionsError: null as string | null,
@@ -40,13 +42,6 @@ const { library, job, catalog, info, load, save } = vi.hoisted(() => ({
   job: { id: 'job', jdText: '' },
   catalog: { listTemplatePage: vi.fn(), getTemplateCatalogEntry: vi.fn() },
   info: vi.fn(),
-  load: vi.fn(async () => null),
-  save: vi.fn(async () => {}),
-}))
-
-vi.mock('@/modules/optimization/adapters/preparation/storage', () => ({
-  loadImportDraft: load,
-  saveImportDraft: save,
 }))
 
 vi.mock('@/modules/template/adapters/source', () => ({
@@ -323,12 +318,23 @@ test('草稿写入失败后可恢复，删除失败重新显示原始文本', as
   expect(state().saveError).toBeTruthy()
 })
 
-test('切换账户后即使读取草稿失败也不会泄露旧文，新输入可在本账户保存', async () => {
+test('切换账户读取失败后不泄露旧文或覆盖未读草稿，重读成功后可保存', async () => {
   load.mockRejectedValueOnce(new Error('读取失败'))
   await state().load('other')
-  expect(state().ready).toBe(true)
-  expect(state().saveError).toContain('无法读取本地草稿')
+  expect(state().ready).toBe(false)
+  expect(state().loadError).toContain('无法读取本地草稿')
   expect(draft().sourceText).toBe('')
+
+  await expect(state().persist({ sourceText: '过早输入' })).rejects.toThrow(
+    '草稿尚未读取成功',
+  )
+
+  expect(save).not.toHaveBeenCalledWith('other', expect.anything())
+  load.mockResolvedValueOnce({ ...draft(), sourceText: '已存草稿' })
+  await state().load('other')
+  expect(state().ready).toBe(true)
+  expect(state().loadError).toBeNull()
+  expect(draft().sourceText).toBe('已存草稿')
   state().patch({ sourceText: '新账户内容' })
   await state().persist()
 
@@ -338,4 +344,22 @@ test('切换账户后即使读取草稿失败也不会泄露旧文，新输入�
   )
 
   expect(state().saveError).toBeNull()
+})
+
+test('其他窗口修改草稿后，当前窗口不能用旧修订保存或清空草稿', async () => {
+  await state().persist()
+  save.mockRejectedValueOnce(new DraftChanged())
+
+  await expect(
+    state().persist({ sourceText: '旧窗口' }),
+  ).rejects.toBeInstanceOf(DraftChanged)
+
+  expect(state().ready).toBe(false)
+  expect(state().loadError).toContain('其他窗口修改')
+  save.mockClear()
+  await expect(state().discard()).rejects.toThrow('草稿尚未读取成功')
+  expect(save).not.toHaveBeenCalled()
+  load.mockResolvedValueOnce({ ...draft(), sourceText: '其他窗口保存的版本' })
+  await state().load('user')
+  expect(draft().sourceText).toBe('其他窗口保存的版本')
 })

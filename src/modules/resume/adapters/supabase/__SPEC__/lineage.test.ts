@@ -1,7 +1,11 @@
 import { expect, it } from 'vitest'
-import { db, result } from '@/lib/transport/supabase/__SPEC__/query-client'
+import {
+  db,
+  result,
+  reject,
+} from '@/lib/transport/supabase/__SPEC__/query-client'
 import { fetchVariantTree } from '@/composition/optimization/lineage'
-import { readCloudResumeTree } from '../lineage'
+import { assertCloudDerivation, readCloudResumeTree } from '../lineage'
 
 function node(id: string, parent: string | null) {
   return {
@@ -69,4 +73,23 @@ it('优化入口保留当前简历标识，后代最多读取五层', async () =
   expect(tree.currentId).toBe('0')
   expect(tree.root.resumeId).toBe('0')
   expect(db.in).toHaveBeenCalledTimes(5)
+})
+
+it('云端由数据库核实完整父链，达到上限和网络错误分别处理，不能用展示树替代', async () => {
+  result(null)
+  await assertCloudDerivation('source')
+
+  expect(db.rpc).toHaveBeenCalledExactlyOnceWith('assert_resume_derivation', {
+    p_parent: 'source',
+  })
+
+  reject('variant_depth_limit')
+  await expect(assertCloudDerivation('source')).rejects.toThrow('派生层级上限')
+  reject('unavailable')
+
+  await expect(assertCloudDerivation('source')).rejects.toThrow(
+    '无法核实简历的派生关系',
+  )
+
+  expect(db.from).not.toHaveBeenCalled()
 })

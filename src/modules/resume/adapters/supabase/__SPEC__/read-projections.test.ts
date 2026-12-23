@@ -94,7 +94,10 @@ it('指定用途读取会话内的简历，选择器由简历查询限定并保�
     ['updated_at', readCloudResumeRevision],
     ['linked_jd_text', readCloudResumeJobDescription],
     ['derived_metadata', readCloudVariantMetadata],
-    ['resume_id,display_name,description,type', readCloudResumeMetadata],
+    [
+      'resume_id,display_name,description,type,created_at,updated_at',
+      readCloudResumeMetadata,
+    ],
     [
       'spacing,font,theme,display_name,updated_at,parent_resume_id',
       readCloudResumeAppearance,

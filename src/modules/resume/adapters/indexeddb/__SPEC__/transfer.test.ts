@@ -686,9 +686,15 @@ it.each([true, false])(
     const child = 'local-child'
     const spare = 'local-spare'
 
-    seed(id)
-    seed(child, { parent_resume_id: id, derived_status: 'ready' })
-    seed(spare)
+    seed(id, { data: snapshot })
+
+    seed(child, {
+      data: snapshot,
+      parent_resume_id: id,
+      derived_status: 'ready',
+    })
+
+    seed(spare, { data: snapshot })
 
     const ids = childFirst ? [child, id, spare] : [id, child, spare]
 
@@ -699,6 +705,7 @@ it.each([true, false])(
     )
 
     seed(child, {
+      data: snapshot,
       parent_resume_id: id,
       derived_status: 'generating',
       updated_at: '2026-10-01',

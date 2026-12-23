@@ -13,6 +13,11 @@ const rest = 'https://p0.invalid/rest/v1'
 
 async function openComparison(page: Page, detailed = false) {
   const { config, summary } = await serveCloudResume(page)
+
+  await page.route(rest + '/rpc/pending_resume_restores', (route) =>
+    route.fulfill({ json: [] }),
+  )
+
   const snapshot = structuredClone(config)
 
   config.job_intent.dateEntry = '随时到岗'

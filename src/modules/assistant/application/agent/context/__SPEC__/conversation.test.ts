@@ -114,9 +114,17 @@ test('分页拼回历史，以完整轮次保存摘要，只有目标及资料�
     'complete',
   ])
 
-  const [, boundary, summary, fingerprint] = io.save.mock.calls[0]
+  const [id, branch, summary, fingerprint] = io.save.mock.calls[0]
 
-  expect(boundary).toEqual(all[3])
+  expect(id).toBe('c')
+
+  expect(branch).toEqual({
+    expected: null,
+    extend: false,
+    messages: all.slice(0, 4),
+  })
+
+  const boundary = branch.messages.at(-1)
 
   io.read.mockResolvedValue({
     source_fingerprint: fingerprint,

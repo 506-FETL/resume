@@ -178,9 +178,7 @@ for (const path of ['/resume', '/resume/']) {
 
       await page.goto(`${path}?jobId=${jobId}`)
 
-      await expect(page.getByRole('alert')).toContainText(
-        '岗位不存在或你没有访问权限',
-      )
+      await expect(page.getByRole('alert')).toContainText('无权访问岗位')
 
       expect(reads.size).toBe(0)
 

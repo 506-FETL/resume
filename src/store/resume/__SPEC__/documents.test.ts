@@ -194,6 +194,7 @@ it.each(['local-3', 'cloud'])(
   async (id) => {
     await state().loadResumeData(id)
 
+    const base = state().getPersistedSnapshot()
     const binding = { ...templateBinding, templateVersion: 3 }
 
     state().setTemplateBinding(binding)
@@ -229,7 +230,7 @@ it.each(['local-3', 'cloud'])(
     if (id === 'cloud') {
       expect(doc).toMatchObject(snapshot)
       expect(io.notify).toHaveBeenLastCalledWith(id, snapshot)
-    } else expect(io.saveLocal).toHaveBeenLastCalledWith(id, snapshot)
+    } else expect(io.saveLocal).toHaveBeenLastCalledWith(id, { base, snapshot })
   },
 )
 
@@ -387,10 +388,13 @@ it('保存期间继续输入时等待新一轮落盘，离开前最后的失败�
   state().updateForm('basics', { name: '初稿' })
   await state().flushPendingChanges()
 
-  expect(io.saveLocal.mock.calls.map(([, data]) => data.basics.name)).toEqual([
-    '初稿',
-    '第二稿',
-  ])
+  expect(
+    io.saveLocal.mock.calls.map(([, write]) => write.snapshot.basics.name),
+  ).toEqual(['初稿', '第二稿'])
+
+  expect(io.saveLocal.mock.calls[1][1].base).toEqual(
+    io.saveLocal.mock.calls[0][1].snapshot,
+  )
 
   io.saveLocal.mockRejectedValueOnce(new Error('磁盘已满'))
   state().updateForm('basics', { name: '第三稿' })

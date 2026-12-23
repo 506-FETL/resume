@@ -10,6 +10,8 @@ import {
 import { useState } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import DateField from '../components/quick-dialog/date-field'
+// 日历交互与分包耗时独立，先让 Vitest 编译日期组件。
+import '../components/quick-dialog/calendar-content'
 
 afterEach(() => {
   cleanup()

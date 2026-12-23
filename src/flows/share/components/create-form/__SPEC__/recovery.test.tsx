@@ -13,6 +13,12 @@ import {
 } from '@/modules/share/application/__SPEC__/fixtures'
 import { CreateForm } from '..'
 
+const acknowledge = vi.hoisted(() => vi.fn())
+
+vi.mock('@/composition/share/creation', () => ({
+  acknowledgeShareCreation: acknowledge,
+}))
+
 vi.mock('@/composition/resume/catalog/share', () => ({
   listShareVersionOptions: async () => [version],
 }))
@@ -21,7 +27,10 @@ vi.mock('@/store/user', () => ({
   default: Object.assign(
     (select: (s: object) => unknown) =>
       select({ currentUser: { id: 'owner' }, accountRevision: 1 }),
-    { subscribe: vi.fn() },
+    {
+      subscribe: vi.fn(),
+      getState: () => ({ currentUser: { id: 'owner' }, accountRevision: 1 }),
+    },
   ),
 }))
 
@@ -70,7 +79,105 @@ it('保存历史后遇到超时，保留表单并选择已冻结版本，只在�
   )
 })
 
-it.each(['frozen', 'freeze-unknown', 'freeze-unavailable'] as const)(
+it('原投递版本已失效后不能沿用失效的操作，重新选择版本后只提交新选择', async () => {
+  const submit = vi
+    .fn()
+    .mockRejectedValueOnce(new IncompleteShareCreation('freeze-unavailable'))
+    .mockResolvedValueOnce(true)
+
+  const { container } = render(
+    <CreateForm
+      formId='reselect'
+      submitting={false}
+      onSubmittingChange={vi.fn()}
+      resumeId='resume'
+      onCreate={submit}
+    />,
+  )
+
+  fireEvent.click(screen.getByRole('radio', { name: '正式投递' }))
+  fireEvent.submit(container.querySelector('form')!)
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    '原投递版本已变更或删除',
+  )
+
+  expect(screen.queryByRole('button', { name: '继续用原稿创建' })).toBeNull()
+  fireEvent.click(screen.getByRole('combobox'))
+  fireEvent.click(await screen.findByRole('option', { name: /投递版/ }))
+  expect(submit).toHaveBeenCalledOnce()
+  fireEvent.submit(container.querySelector('form')!)
+
+  expect(submit).toHaveBeenLastCalledWith(
+    { kind: 'history', versionId: version.id },
+    expect.objectContaining({ recovery: undefined }),
+  )
+
+  await waitFor(() =>
+    expect(screen.getByRole('radio', { name: '请人审阅' })).toBeChecked(),
+  )
+})
+
+it('换设备发现待设密的旧链接，重复提交不新建、不自动确认，核对后只提交原修订', async () => {
+  const checkpoint = {
+    operationId: 'pending-create',
+    phase: 'published' as const,
+    shareId: 'prior-share',
+    label: '待核实的投递',
+    createdAt: '2026-12-10T10:00:00Z',
+    active: false,
+    archivedAt: null,
+    expiresAt: null,
+    passwordPending: true,
+    settingsRevision: 8,
+  }
+
+  const submit = vi
+    .fn()
+    .mockRejectedValue(
+      new IncompleteShareCreation(
+        'existing',
+        undefined,
+        undefined,
+        checkpoint.operationId,
+        checkpoint,
+      ),
+    )
+
+  const { container } = render(
+    <CreateForm
+      formId='recover-link'
+      submitting={false}
+      onSubmittingChange={vi.fn()}
+      resumeId='resume'
+      onCreate={submit}
+    />,
+  )
+
+  const form = container.querySelector('form')!
+
+  fireEvent.submit(form)
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    /待核实的投递.*待设密码/,
+  )
+
+  fireEvent.submit(form)
+  expect(screen.getByText('请先核对上次分享的结果')).toBeVisible()
+  expect(acknowledge).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: '我已核对' }))
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+
+  expect(acknowledge).toHaveBeenCalledExactlyOnceWith(
+    'pending-create',
+    'published',
+    8,
+  )
+
+  expect(submit).toHaveBeenCalledOnce()
+})
+
+it.each(['frozen', 'freeze-unknown', 'recovered'] as const)(
   '%s 时用户可以明确改回最新云端内容',
   async (phase) => {
     const submit = vi
@@ -79,6 +186,8 @@ it.each(['frozen', 'freeze-unknown', 'freeze-unavailable'] as const)(
         new IncompleteShareCreation(
           phase,
           phase === 'frozen' ? fixed : undefined,
+          undefined,
+          'prior-operation',
         ),
       )
       .mockResolvedValue(true)
@@ -106,7 +215,9 @@ it.each(['frozen', 'freeze-unknown', 'freeze-unavailable'] as const)(
     await waitFor(() =>
       expect(submit).toHaveBeenLastCalledWith(
         { kind: 'current' },
-        expect.objectContaining({ restartFromCurrent: true }),
+        expect.objectContaining({
+          recovery: { kind: 'replace', operationId: 'prior-operation' },
+        }),
       ),
     )
   },

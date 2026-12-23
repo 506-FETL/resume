@@ -78,6 +78,7 @@ for (const width of [390, 1240]) {
           ...p_job,
           id: crypto.randomUUID(),
           user_id: ownerId,
+          workflow_revision: 0,
           tracker_company_id: crypto.randomUUID(),
           created_at: now,
           updated_at: now,

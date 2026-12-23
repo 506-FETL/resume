@@ -5,7 +5,8 @@ const io = vi.hoisted(() => ({
   unsubscribe: vi.fn(),
   parse: vi.fn(),
   rewrite: vi.fn(),
-  tree: vi.fn(),
+  localDerivation: vi.fn(),
+  cloudDerivation: vi.fn(),
   localParent: vi.fn(),
   cloudParent: vi.fn(),
   cloudClone: vi.fn(),
@@ -34,8 +35,8 @@ vi.mock('@/flows/model/structured', () => ({
   runJdVariantRewrite: io.rewrite,
 }))
 
-vi.mock('@/composition/optimization/offline-lineage', () => ({
-  fetchOfflineVariantTree: io.tree,
+vi.mock('@/composition/resume/drafts/local-lineage', () => ({
+  assertOfflineDerivation: io.localDerivation,
 }))
 
 vi.mock('@/composition/resume/offline/local-documents', () => ({
@@ -49,8 +50,8 @@ vi.mock('@/composition/resume/drafts/local-drafts', () => ({
   deleteOfflineDraftVariant: io.localDelete,
 }))
 
-vi.mock('@/composition/optimization/lineage', () => ({
-  fetchVariantTree: io.tree,
+vi.mock('@/composition/resume/drafts/cloud-lineage', () => ({
+  assertCloudDerivation: io.cloudDerivation,
 }))
 
 vi.mock('@/composition/resume/drafts/cloud-drafts', () => ({
@@ -75,7 +76,11 @@ export { io }
 
 export const keywords = ['前端', '交互', '性能']
 
-export const args = { parentResumeId: 'parent', jdText: '前端交互与性能优化' }
+export const args = {
+  parentResumeId: 'parent',
+  jdText:
+    '负责前端交互与性能优化，熟悉浏览器渲染机制和工程化流程，有移动端开发经验。',
+}
 
 export const local = {
   ...args,

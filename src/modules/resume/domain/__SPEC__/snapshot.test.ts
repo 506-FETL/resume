@@ -13,6 +13,12 @@ import {
   mapSourceToPersistedSnapshot,
 } from '../snapshot'
 
+const templateBinding = {
+  source: 'official' as const,
+  templateId: 'classic',
+  templateVersion: 1,
+}
+
 it('表单、默认值、渲染与持久化使用相同的栏目契约', () => {
   expect(FORM_DATA_KEYS).toEqual(Object.keys(resumeSchema.shape))
   expect(Object.keys(RESUME_FORM_DEFAULTS)).toEqual(FORM_DATA_KEYS)
@@ -28,12 +34,6 @@ it('表单、默认值、渲染与持久化使用相同的栏目契约', () => {
 })
 
 it('旧字段和模板引用能还原到表单，文档元数据和外观不进入表单提交内容', () => {
-  const templateBinding = {
-    source: 'official' as const,
-    templateId: 'classic',
-    templateVersion: 1,
-  }
-
   const jobIntent = {
     ...RESUME_FORM_DEFAULTS.job_intent,
     jobIntent: '前端开发',
@@ -61,6 +61,7 @@ it('旧字段和模板引用能还原到表单，文档元数据和外观不进�
 it('历史和编辑共用新旧字段优先级，历史不补写栏目内部默认值', () => {
   const source = {
     type: 'default' as const,
+    templateBinding,
     jobIntent: { jobIntent: '旧值' },
     job_intent: {
       ...RESUME_FORM_DEFAULTS.job_intent,
@@ -79,6 +80,7 @@ it('历史和编辑共用新旧字段优先级，历史不补写栏目内部默�
   }
 
   expect(
-    buildResumeSnapshot({ jobIntent: source.jobIntent }).job_intent,
+    buildResumeSnapshot({ templateBinding, jobIntent: source.jobIntent })
+      .job_intent,
   ).toStrictEqual(source.jobIntent)
 })

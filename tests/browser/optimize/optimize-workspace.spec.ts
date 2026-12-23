@@ -2,11 +2,15 @@ import { expect, test } from '../../support/playwright/test'
 import { openTools } from './optimize-fixture'
 import { decode } from '../fixtures/cloud'
 
-test('原文和问题双向定位，编辑后更新正文，报告失败重试不重复写入', async ({
+test('原文和问题双向定位，确认补记报告时不重复写入正文', async ({
   page,
   baseURL,
 }) => {
-  const { cloud, report, failReport, reads } = await openTools(page, baseURL)
+  const { cloud, report, failReport, reads, recoveries } = await openTools(
+    page,
+    baseURL,
+  )
+
   const source = page.getByRole('region', { name: '简历原文' })
   const panel = page.getByRole('region', { name: '修改建议' })
   const job = source.getByRole('button', { name: /意向岗位/ })
@@ -45,8 +49,18 @@ test('原文和问题双向定位，编辑后更新正文，报告失败重试�
 
   expect(count).toBeGreaterThan(0)
   failReport(false)
-  await panel.getByRole('button', { name: '同步报告' }).click()
+
+  const confirm = page.getByRole('button', { name: '确认补记到报告' })
+
+  await expect(confirm).toBeVisible()
+  await expect(job).toHaveText('前端工程师')
+  await expect(progress).toHaveAttribute('aria-valuenow', '0')
+  expect(recoveries).toHaveLength(0)
+  expect(report.findings.high[0].fix.suggestions[0].fixed).toBe(false)
+  await confirm.click()
   await expect(progress).toHaveAttribute('aria-valuenow', '50')
+  await expect(confirm).toHaveCount(0)
+  expect(recoveries).toHaveLength(1)
 
   await expect(
     page.getByRole('heading', { name: '上次检测评分' }),
@@ -79,6 +93,50 @@ test('原文和问题双向定位，编辑后更新正文，报告失败重试�
   await page.reload()
   await expect(source).toContainText('前端工程师')
   await expect(progress).toHaveAttribute('aria-valuenow', '100')
+})
+
+test('自定义建议保存后刷新，确认前保留待办，确认后只补记报告', async ({
+  page,
+  baseURL,
+}) => {
+  const { cloud, report, failReport, recoveries } = await openTools(
+    page,
+    baseURL,
+  )
+
+  const panel = page.getByRole('region', { name: '修改建议' })
+  const source = page.getByRole('region', { name: '简历原文' })
+  const confirm = page.getByRole('button', { name: '确认补记到报告' })
+  const progress = page.getByRole('progressbar', { name: '问题处理进度' })
+
+  await panel.getByRole('button', { name: '编辑', exact: true }).click()
+  await panel.getByRole('textbox', { name: '修改意向岗位' }).fill('全栈开发')
+  failReport(true)
+  await panel.getByRole('button', { name: '应用修改' }).click()
+  await expect(confirm).toBeVisible()
+
+  const count = cloud.calls.length
+
+  expect(count).toBeGreaterThan(0)
+  failReport(false)
+  await page.reload()
+  await expect(confirm).toBeVisible()
+  await expect(source).toContainText('全栈开发')
+  await expect(progress).toHaveAttribute('aria-valuenow', '0')
+  expect(recoveries).toHaveLength(0)
+  expect(report.findings.high[0].fix.suggestions[0].fixed).toBe(false)
+  await confirm.click()
+  await expect(progress).toHaveAttribute('aria-valuenow', '50')
+  await page.reload()
+  await expect(progress).toHaveAttribute('aria-valuenow', '50')
+  await expect(confirm).toHaveCount(0)
+  expect(recoveries).toHaveLength(1)
+  expect(cloud.calls).toHaveLength(count)
+
+  expect(report.findings.high[0].fix.suggestions[0]).toMatchObject({
+    fixed: true,
+    after: '全栈开发',
+  })
 })
 
 test('诊断概览的刻度环显示当前报告分数，减少动效时直接到位', async ({
@@ -226,6 +284,7 @@ test('重复经历按原下标定位，只修改命中证据的那一条富文�
 
   const locate = {
     path: 'work_experience.items[2].workInfo',
+    entryId: cloud.config.work_experience.items[2].entryId,
     sectionLabel: '工作经历',
     itemLabel: '工作 3',
     fieldLabel: '工作描述',
@@ -318,7 +377,8 @@ test('手动勾选清单单独保存，失败时回滚，不改正文和问题�
   const progress = page.getByRole('progressbar', { name: '问题处理进度' })
 
   await trigger.press('Enter')
-  await checkbox.check()
+  await checkbox.click()
+  await expect(checkbox).toBeChecked()
   await expect.poll(() => report.fixChecklist[0].isDone).toBe(true)
   await page.keyboard.press('Escape')
   await expect(trigger).toBeFocused()
@@ -328,12 +388,15 @@ test('手动勾选清单单独保存，失败时回滚，不改正文和问题�
   failReport(true)
 
   const response = page.waitForResponse(
-    (r) => r.url().includes('/rest/v1/ats?') && r.status() === 400,
+    (r) =>
+      r.url().endsWith('/rpc/set_ats_checklist_progress') && r.status() === 400,
   )
 
   await checkbox.click()
   await response
+  await expect(checkbox).toBeEnabled()
   await expect(checkbox).toBeChecked()
+  expect(report.fixChecklist[0].isDone).toBe(true)
   await expect(progress).toHaveAttribute('aria-valuenow', '0')
   expect(cloud.calls).toHaveLength(0)
 })

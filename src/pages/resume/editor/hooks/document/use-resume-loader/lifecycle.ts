@@ -85,7 +85,11 @@ export function useResumeDeletion(
 
           navigate('/resume')
         })
+
+        if (cancelled) unSubscribe()
       } catch (error: unknown) {
+        if (cancelled) return
+
         toast.error(`监听简历更新失败, ${getErrorMessage(error, '未知错误')}`)
       }
     }

@@ -5,11 +5,16 @@ import {
   notify,
   resolveRequest,
   reject,
+  user,
 } from '../../../../../lib/transport/supabase/__SPEC__/query-client'
 import * as mutations from '../mutations'
 import * as versions from '../queries/versions'
 import { deletionTarget, versionRow } from './fixtures'
-import { inspectResumeRestore } from '../restore'
+import {
+  acknowledgeResumeRestores,
+  inspectResumeRestore,
+  pendingResumeRestores,
+} from '../restore'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -165,6 +170,49 @@ it('恢复按原操作、版本修订及备份意图核对，不把未知响应�
   expect(await inspectResumeRestore(input)).toEqual({ status: 'replayed' })
 })
 
+it('缺失恢复查询或返回不完整回执均不视为空列表，重新读取后只确认指定操作', async () => {
+  const receipt = {
+    operation_id: crypto.randomUUID(),
+    target_no: 3,
+    restored_id: 8,
+    still_current: true,
+    version_exists: true,
+  }
+
+  reject('未找到恢复回执查询', { code: 'PGRST202' })
+
+  await expect(pendingResumeRestores('owner', id)).rejects.toMatchObject({
+    code: 'PGRST202',
+  })
+
+  result([{ ...receipt, still_current: null }])
+  await expect(pendingResumeRestores('owner', id)).rejects.toThrow()
+  await acknowledgeResumeRestores('owner', id, [])
+
+  expect(db.rpc.mock.calls).toEqual([
+    ['pending_resume_restores', { p_resume_id: id }],
+    ['pending_resume_restores', { p_resume_id: id }],
+  ])
+
+  result([receipt])
+
+  const pending = await pendingResumeRestores('owner', id)
+
+  expect(pending).toEqual([receipt])
+  result(null)
+
+  await acknowledgeResumeRestores(
+    'owner',
+    id,
+    pending.map((row) => row.operation_id),
+  )
+
+  expect(db.rpc).toHaveBeenLastCalledWith('acknowledge_resume_restores', {
+    p_resume_id: id,
+    p_operations: [receipt.operation_id],
+  })
+})
+
 it('元数据只更新变化字段，按原修订和评论确认删除并广播', async () => {
   result({ ...original, version_name: '更新' })
 
@@ -207,6 +255,123 @@ it('元数据只更新变化字段，按原修订和评论确认删除并广播'
   })
 
   expect(close).toHaveBeenCalledOnce()
+})
+
+it('版本信息已变化或回执指向另一版本时不接受保存结果', async () => {
+  const save = () =>
+    mutations.updateResumeHistoryVersion(id, original, {
+      version_name: '新名称',
+    })
+
+  reject('版本已更新', { code: 'PS409' })
+  await expect(save()).rejects.toThrow('版本信息已变化')
+  result({ ...original, id: 8 })
+  await expect(save()).rejects.toThrow('未能确认版本信息已保存')
+  expect(original.version_name).toBeNull()
+})
+
+it('删除预检用原始标签和所见字段核对，确认提交时带回原评论修订', async () => {
+  const owner = crypto.randomUUID()
+  const event = crypto.randomUUID()
+  const target = { ...deletion, ownerId: owner, events: [[event, 3]] }
+
+  db.auth.getSession.mockResolvedValue(user(owner))
+  result(target)
+
+  const confirmed = await mutations.prepareHistoryVersionDeletion(original.id, {
+    ...original,
+    tags: ['研发'],
+    storedTags: [' 研发 '],
+  })
+
+  expect(db.rpc).toHaveBeenCalledWith('prepare_history_version_deletion', {
+    p_version_id: original.id,
+    p_seen: expect.objectContaining({
+      version_no: original.version_no,
+      version_name: null,
+      tags: [' 研发 '],
+    }),
+  })
+
+  expect(confirmed).toEqual(target)
+  reject('评论变更', { code: 'PS409' })
+
+  await expect(mutations.deleteResumeHistoryVersion(confirmed)).rejects.toThrow(
+    '评论已变化',
+  )
+
+  expect(db.rpc).toHaveBeenLastCalledWith('delete_confirmed_history_version', {
+    p_owner: owner,
+    p_resume_id: id,
+    p_version_id: original.id,
+    p_revision: original.updated_at,
+    p_events: [[event, 3]],
+  })
+
+  expect(notify).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['PS412', '仍被分享引用'],
+  ['23503', '仍被分享引用'],
+  ['42501', '当前账号不可访问'],
+  ['P0002', '版本已删除'],
+  ['unexpected', '暂时无法核对版本'],
+])('版本删除预检失败 %s 时给出明确原因且不删除', async (code, message) => {
+  reject('内部详情', { code })
+
+  await expect(
+    mutations.prepareHistoryVersionDeletion(original.id),
+  ).rejects.toThrow(message)
+
+  expect(db.rpc).toHaveBeenCalledExactlyOnceWith(
+    'prepare_history_version_deletion',
+    {
+      p_version_id: original.id,
+      p_seen: null,
+    },
+  )
+})
+
+it('预检拒绝未登录、错账号、错版本与无效的评论信息', async () => {
+  db.auth.getSession.mockResolvedValueOnce({ data: { session: null } })
+
+  const prepare = () => mutations.prepareHistoryVersionDeletion(original.id)
+
+  await expect(prepare()).rejects.toThrow('用户未登录')
+  expect(db.rpc).not.toHaveBeenCalled()
+
+  const ownerId = crypto.randomUUID()
+
+  db.auth.getSession.mockResolvedValue(user(ownerId))
+
+  for (const mismatch of [
+    { ownerId: crypto.randomUUID() },
+    { versionId: 8 },
+    { events: [[crypto.randomUUID(), -1]] },
+  ]) {
+    result({ ...deletion, ownerId, ...mismatch })
+    await expect(prepare()).rejects.toThrow('未能核对待删除的版本')
+  }
+})
+
+it('删除前已换号不提交，提交后换号或回执错位均不广播成功', async () => {
+  const remove = () => mutations.deleteResumeHistoryVersion(deletion)
+
+  db.auth.getSession.mockResolvedValueOnce(user('other'))
+  await expect(remove()).rejects.toThrow('账号已切换')
+  expect(db.rpc).not.toHaveBeenCalled()
+
+  result(original.id)
+
+  db.auth.getSession
+    .mockResolvedValueOnce(user())
+    .mockResolvedValueOnce(user('other'))
+
+  await expect(remove()).rejects.toThrow('请回到原账号核对')
+  result(8)
+  await expect(remove()).rejects.toThrow('未能确认版本已删除')
+  expect(notify).not.toHaveBeenCalled()
 })
 
 it('历史列表和版本摘要不取快照，恢复和快照读取同时约束简历与冻结状态', async () => {

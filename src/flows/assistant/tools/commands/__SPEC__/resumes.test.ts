@@ -143,6 +143,15 @@ const resume = {
 
 const target = { ownerId: 'owner', conversationId: 'c', resumeId: 'r' }
 
+const impact = {
+  revision: 'i1',
+  versions: 1,
+  shares: 0,
+  comments: 1,
+  jobs: 0,
+  dependent: false,
+}
+
 beforeEach(() => {
   vi.resetAllMocks()
   app.revision = 1
@@ -218,15 +227,6 @@ test('打开简历绑定指定会话，删除当前简历后清理编辑目标',
     resumeId: 'other',
   })
 
-  const impact = {
-    revision: 'i1',
-    versions: 1,
-    shares: 0,
-    comments: 1,
-    jobs: 0,
-    dependent: false,
-  }
-
   access.readResumeDeletionImpact.mockResolvedValue(new Map([['r', impact]]))
 
   access.deleteResumes.mockResolvedValue({
@@ -245,6 +245,111 @@ test('打开简历绑定指定会话，删除当前简历后清理编辑目标',
   ])
 
   expect(app.clearCurrentResume).toHaveBeenCalledOnce()
+})
+
+test('读取简历失败、编号不符或无时间基线时不发起删除确认', async () => {
+  const decide = vi.fn()
+
+  setConfirmHandler(decide)
+
+  access.getAccessibleResumeMetadata
+    .mockRejectedValueOnce(new Error('读取失败'))
+    .mockResolvedValueOnce({ ...resume, resume_id: 'other' })
+    .mockResolvedValueOnce({ ...resume, updated_at: null })
+
+  for (const error of ['读取失败', '无法核对简历版本', '无法核对简历版本']) {
+    expect(await run('delete_resume', { resumeId: 'r' })).toMatchObject({
+      error: expect.stringContaining(error),
+    })
+  }
+
+  expect(access.readResumeDeletionImpact).not.toHaveBeenCalled()
+  expect(decide).not.toHaveBeenCalled()
+  expect(access.deleteResumes).not.toHaveBeenCalled()
+})
+
+test.each(['读取简历', '核对影响', '等待确认'])(
+  '删除简历在%s时切换账号，停止后续操作',
+  async (stage) => {
+    access.getAccessibleResumeMetadata.mockImplementation(async () => {
+      if (stage === '读取简历') app.revision++
+
+      return resume
+    })
+
+    access.readResumeDeletionImpact.mockImplementation(async () => {
+      if (stage === '核对影响') app.revision++
+
+      return new Map([['r', impact]])
+    })
+
+    const confirm = vi.fn(async () => {
+      if (stage === '等待确认') app.revision++
+
+      return { kind: 'accept' as const }
+    })
+
+    setConfirmHandler(confirm)
+
+    expect(await run('delete_resume', { resumeId: 'r' })).toMatchObject({
+      cancelled: true,
+    })
+
+    expect(access.readResumeDeletionImpact).toHaveBeenCalledTimes(
+      stage === '读取简历' ? 0 : 1,
+    )
+
+    expect(confirm).toHaveBeenCalledTimes(stage === '等待确认' ? 1 : 0)
+    expect(access.deleteResumes).not.toHaveBeenCalled()
+    expect(app.clearCurrentResume).not.toHaveBeenCalled()
+  },
+)
+
+test.each([
+  ['changed', '重新确认删除'],
+  ['busy', '正在更新'],
+  ['unavailable', '暂不可删除'],
+  ['unknown', '删除结果未知'],
+])(
+  '删除回执为 %s 时保留当前简历，不向助手报告成功',
+  async (status, message) => {
+    access.readResumeDeletionImpact.mockResolvedValue(new Map([['r', impact]]))
+
+    access.deleteResumes.mockResolvedValue({
+      removed: [],
+      changed: [],
+      busy: [],
+      unavailable: [],
+      [status]: ['r'],
+    })
+
+    const result = await run('delete_resume', { resumeId: 'r' })
+
+    expect(result).toMatchObject({ error: expect.stringContaining(message) })
+
+    if (status === 'changed') expect(result).toMatchObject({ conflict: true })
+
+    expect(access.deleteResumes).toHaveBeenCalledOnce()
+    expect(app.clearCurrentResume).not.toHaveBeenCalled()
+  },
+)
+
+test('打开简历时无法读取或上下文已跨账号，不切换编辑目标', async () => {
+  access.getAccessibleResumeMetadata.mockRejectedValueOnce(Error('无权读取'))
+
+  expect(await run('open_resume', { resumeId: 'r' })).toEqual({
+    error: '无权读取',
+  })
+
+  expect(
+    await getTool('open_resume')!.execute(
+      { resumeId: 'r' },
+      { target: { ...target, ownerId: 'other' } },
+    ),
+  ).toMatchObject({ cancelled: true })
+
+  expect(app.bind).not.toHaveBeenCalled()
+  expect(app.setCurrentResume).not.toHaveBeenCalled()
 })
 
 test('创建时仅接受已知非空模块，按原账号写入，未知模板回退默认值', async () => {
@@ -439,6 +544,48 @@ test('保存历史等待确认期间账号已切换，禁止读写其他账号�
   await expect(run('save_current_resume_version')).rejects.toThrow('账号已切换')
   expect(db.getResumeHistoryResume).not.toHaveBeenCalled()
   expect(db.createResumeHistoryVersion).not.toHaveBeenCalled()
+})
+
+test('删除历史版本时拒绝其他账号的上下文、预检和已过期确认', async () => {
+  const remove = getTool('delete_resume_version')!.execute
+  const args = { versionId: 2 }
+  const other = { target: { ...target, ownerId: 'other' } }
+
+  expect(await remove(args, other)).toMatchObject({
+    error: expect.stringContaining('账号已切换'),
+  })
+
+  expect(db.prepareHistoryVersionDeletion).not.toHaveBeenCalled()
+  db.prepareHistoryVersionDeletion.mockResolvedValueOnce({ ownerId: 'other' })
+
+  const confirm = vi.fn(async () => {
+    app.revision++
+
+    return { kind: 'accept' as const }
+  })
+
+  setConfirmHandler(confirm)
+
+  expect(await remove(args)).toMatchObject({
+    error: expect.stringContaining('账号已切换'),
+  })
+
+  expect(confirm).not.toHaveBeenCalled()
+
+  db.prepareHistoryVersionDeletion.mockResolvedValueOnce({
+    ownerId: 'owner',
+    resumeId: 'r',
+    versionNo: 2,
+    versionId: 2,
+    name: '初稿',
+    resumeName: '当前',
+    revision: 't1',
+    events: [],
+  })
+
+  expect(await remove(args)).toEqual({ error: '账号已切换，请重新确认。' })
+  expect(confirm).toHaveBeenCalledOnce()
+  expect(db.deleteResumeHistoryVersion).not.toHaveBeenCalled()
 })
 
 test('恢复尚未确认时保留操作号，不向服务端确认已处理', async () => {

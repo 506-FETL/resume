@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 
 const db = vi.hoisted(() => ({
   resume: vi.fn(),
@@ -6,6 +7,7 @@ const db = vi.hoisted(() => ({
   snapshot: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
+  prepareDelete: vi.fn(),
   remove: vi.fn(),
   restore: vi.fn(),
   pending: vi.fn(),
@@ -49,6 +51,7 @@ vi.mock('@/composition/template/resume-history', () => ({
 vi.mock('@/composition/resume/history/commands', () => ({
   createResumeHistoryVersion: db.create,
   updateResumeHistoryVersion: db.update,
+  prepareHistoryVersionDeletion: db.prepareDelete,
   deleteResumeHistoryVersion: db.remove,
   pendingResumeRestores: db.pending,
   acknowledgeResumeRestores: db.acknowledge,
@@ -111,7 +114,10 @@ export const first = {
 
 export const last = { total: 3, items: [version(1)], latest: version(3) }
 
-export const oldSnapshot = { templateBinding, basics: { name: '历史姓名' } }
+export const oldSnapshot = buildResumeSnapshot({
+  templateBinding,
+  basics: { name: '历史姓名' },
+})
 
 export function setupDB() {
   vi.clearAllMocks()

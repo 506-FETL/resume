@@ -20,6 +20,8 @@ vi.mock('@/modules/resume/adapters/supabase/read-owned-row', () => ({
   readOwnedResumeRow: io.row,
 }))
 
+vi.mock('../read-snapshot', () => ({ readAutomergeSnapshot: vi.fn() }))
+
 vi.mock('../manager', () => ({
   DocumentManager: class {
     initialize = io.initialize

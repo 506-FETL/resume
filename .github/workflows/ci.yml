@@ -53,10 +53,7 @@ jobs:
             deno check --no-config --no-lock --node-modules-dir=none "$entry"
             deno bundle --no-config --no-lock --node-modules-dir=none "$entry" -o "$RUNNER_TEMP/$(basename "$(dirname "$entry")").js"
           done
-          deno test --no-config --no-lock --node-modules-dir=none \
-            supabase/functions/shared/submission/__SPEC__/submission-file.test.ts \
-            supabase/functions/resume-share/owner/__SPEC__/owner-settings.test.ts \
-            supabase/functions/experience-sources/application/__SPEC__/save.test.ts
+          deno test --no-config --no-lock --node-modules-dir=none supabase/functions
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:coverage:frontend
       - run: pnpm test:smoke

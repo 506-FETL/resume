@@ -60,6 +60,8 @@ it('描述延后读取，失败后重试共用同一请求，必须核对绑定�
 
   expect(db.select.mock.calls[0][0]).not.toContain('jd_text')
   reject('offline')
+  await expect(readJobContextDescription(context)).rejects.toThrow('offline')
+  reject('missing', { code: 'PGRST116' })
   await expect(readJobContextDescription(context)).rejects.toThrow('重试')
   result({ jd_text: '原文' })
 
@@ -70,7 +72,7 @@ it('描述延后读取，失败后重试共用同一请求，必须核对绑定�
     ]),
   ).toEqual(['原文', '原文'])
 
-  expect(resolveRequest).toHaveBeenCalledTimes(3)
+  expect(resolveRequest).toHaveBeenCalledTimes(4)
   expect(db.eq).toHaveBeenLastCalledWith('resume_id', id)
 })
 

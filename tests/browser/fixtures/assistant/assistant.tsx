@@ -139,7 +139,7 @@ const fixture = {
       syncAutomergeDocument: (
         id: string,
         changes: {
-          locate: { path: string }
+          locate: { path: string; entryId?: string }
           before: unknown
           after: unknown
         }[],
@@ -150,6 +150,7 @@ const fixture = {
           planFieldEdits(
             changes.map(({ locate, before, after }) => ({
               path: locate.path,
+              expectedEntryId: locate.entryId,
               before,
               after,
             })),

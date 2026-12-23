@@ -47,6 +47,7 @@ export async function serveCloudResume(page: Page) {
 
   const cloud = {
     calls,
+    saveDocument,
     config,
     summary,
     document: null as SaveRequest['p_document'] | null,
@@ -82,50 +83,50 @@ export async function serveCloudResume(page: Page) {
       }),
   )
 
+  function saveDocument(call: SaveRequest) {
+    calls.push(call)
+
+    if (Object.keys(call.p_config).length) {
+      const repeated =
+        isDeepStrictEqual(cloud.document?.heads, call.p_document.heads) &&
+        Object.entries(call.p_config).every(([key, value]) =>
+          isDeepStrictEqual(Reflect.get(config, key), value),
+        )
+
+      if (repeated) return { json: summary }
+      if (
+        cloud.response === 'error' ||
+        (call.p_expected_updated_at !== undefined &&
+          call.p_expected_updated_at !== summary.updated_at) ||
+        !isDeepStrictEqual(cloud.document?.heads, call.p_expected_heads)
+      )
+        return {
+          status: 409,
+          json: { code: '40001', message: '版本冲突' },
+        }
+      if (cloud.response === 'incomplete')
+        return { json: { resume_id: resumeId } }
+      if (cloud.response === 'wrong-id')
+        return { json: { ...summary, resume_id: ownerId } }
+
+      Object.assign(config, call.p_config)
+
+      summary.updated_at = new Date(
+        Date.parse(summary.updated_at) + 1000,
+      ).toISOString()
+    }
+
+    cloud.document = call.p_document
+
+    if (cloud.response === 'lost' && Object.keys(call.p_config).length)
+      return { json: { resume_id: resumeId } }
+
+    return { json: summary }
+  }
+
   await page.route(
     'https://p0.invalid/rest/v1/rpc/save_resume_document',
-    (route) => {
-      const call: SaveRequest = route.request().postDataJSON()
-
-      calls.push(call)
-
-      if (Object.keys(call.p_config).length) {
-        const repeated =
-          isDeepStrictEqual(cloud.document?.heads, call.p_document.heads) &&
-          Object.entries(call.p_config).every(([key, value]) =>
-            isDeepStrictEqual(Reflect.get(config, key), value),
-          )
-
-        if (repeated) return route.fulfill({ json: summary })
-        if (
-          cloud.response === 'error' ||
-          (call.p_expected_updated_at !== undefined &&
-            call.p_expected_updated_at !== summary.updated_at) ||
-          !isDeepStrictEqual(cloud.document?.heads, call.p_expected_heads)
-        )
-          return route.fulfill({
-            status: 409,
-            json: { code: '40001', message: '版本冲突' },
-          })
-        if (cloud.response === 'incomplete')
-          return route.fulfill({ json: { resume_id: resumeId } })
-        if (cloud.response === 'wrong-id')
-          return route.fulfill({ json: { ...summary, resume_id: ownerId } })
-
-        Object.assign(config, call.p_config)
-
-        summary.updated_at = new Date(
-          Date.parse(summary.updated_at) + 1000,
-        ).toISOString()
-      }
-
-      cloud.document = call.p_document
-
-      if (cloud.response === 'lost' && Object.keys(call.p_config).length)
-        return route.fulfill({ json: { resume_id: resumeId } })
-
-      return route.fulfill({ json: summary })
-    },
+    (route) => route.fulfill(saveDocument(route.request().postDataJSON())),
   )
 
   return cloud

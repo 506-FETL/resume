@@ -8,6 +8,7 @@ import {
   within,
 } from '@testing-library/react'
 import { beforeEach, it, expect, vi } from 'vitest'
+import { deferred } from '../../../../../../tests/support/vitest/deferred'
 import { makeIdleTask } from '@/store/jd-variant/types'
 import { DerivedJobsDialog } from '../components/tasks-dialog'
 import { useDerivedTasks } from '../components/tasks-dialog/use-derived-tasks'
@@ -25,6 +26,7 @@ const actions = vi.hoisted(() => ({
   loadLibraryParents: vi.fn(),
   openDeriveFor: vi.fn(),
   bind: vi.fn(),
+  context: { id: 'job', resumeId: 'original' },
   setContext: vi.fn(),
   toast: { info: vi.fn(), error: vi.fn(), success: vi.fn() },
 }))
@@ -46,7 +48,7 @@ vi.mock('@/flows/tracker/job-context', () => ({
 vi.mock('@/store/tracker/job-context', () => ({
   useJobContextStore: {
     getState: () => ({
-      context: { id: 'job' },
+      context: actions.context,
       setContext: actions.setContext,
     }),
   },
@@ -99,6 +101,7 @@ const close = vi.fn()
 
 beforeEach(() => {
   vi.clearAllMocks()
+  actions.context = { id: 'job', resumeId: 'original' }
   tasks.parent = { ...makeIdleTask('parent'), phase: 'parsing' }
 })
 
@@ -275,7 +278,14 @@ it('关联失败允许重试，成功后仅打开派生简历并清除任务', a
     click('用于此岗位并打开')
   })
 
-  expect(actions.bind).toHaveBeenCalledWith('job', 'new')
+  expect(actions.bind).toHaveBeenCalledTimes(2)
+
+  expect(actions.bind).toHaveBeenLastCalledWith(
+    'job',
+    'new',
+    expect.any(Function),
+    'original',
+  )
 
   expect(actions.setContext).toHaveBeenCalledWith({
     id: 'job',
@@ -304,4 +314,33 @@ it('成功后仍可点击丢弃，删除失败时弹窗保留', async () => {
   })
 
   expect(close).toHaveBeenCalledWith(false)
+})
+
+it('绑定期间同一岗位的简历已切换，迟到的关联结果不能改回选择或清除任务', async () => {
+  tasks.parent = { ...tasks.parent, phase: 'success', draftResumeId: 'new' }
+
+  const pending = deferred<typeof actions.context>()
+
+  actions.bind.mockReturnValueOnce(pending.promise)
+  render(<JdVariantDialog {...props} jobId='job' />)
+  click('用于此岗位并打开')
+
+  expect(actions.bind).toHaveBeenCalledExactlyOnceWith(
+    'job',
+    'new',
+    expect.any(Function),
+    'original',
+  )
+
+  const current = actions.bind.mock.calls[0][2]
+
+  expect(current()).toBe(true)
+  actions.context = { id: 'job', resumeId: 'another' }
+  expect(current()).toBe(false)
+  await act(async () => pending.resolve({ id: 'job', resumeId: 'new' }))
+  expect(actions.setContext).not.toHaveBeenCalled()
+  expect(props.onOpenResume).not.toHaveBeenCalled()
+  expect(actions.clearTask).not.toHaveBeenCalled()
+  expect(actions.toast.success).not.toHaveBeenCalled()
+  expect(close).not.toHaveBeenCalled()
 })

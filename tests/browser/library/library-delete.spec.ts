@@ -84,7 +84,7 @@ test('手机跨页勾选同名简历，取消保留选择，删除后回退末�
   await expect(button('多选')).toBeVisible()
 })
 
-test('云端按当前账户和选中 ID 删除，只重读一轮，未删除项可单独重试', async ({
+test('云端按当前账户和选中 ID 删除，只重读一轮，已变化项须重新选择再确认', async ({
   page,
   baseURL,
 }) => {
@@ -111,7 +111,7 @@ test('云端按当前账户和选中 ID 删除，只重读一轮，未删除项�
 
   const original = rows.slice()
   let reads = 0
-  const requests: string[] = []
+  const requests: string[][] = []
 
   await page.route(rest + '/rpc/get_resume_library_counts', (r) =>
     r.fulfill({
@@ -125,26 +125,58 @@ test('云端按当前账户和选中 ID 删除，只重读一轮，未删除项�
     }),
   )
 
+  const impact = (id: string) => ({
+    revision: original.find((row) => row.resume_id === id)!.updated_at,
+    versions: 1,
+    shares: 0,
+    comments: 0,
+    jobs: 0,
+    dependent: false,
+  })
+
+  await page.route(rest + '/rpc/prepare_resume_deletion', (route) => {
+    const { p_owner, p_resume_ids: ids } = route.request().postDataJSON()
+
+    expect(p_owner).toBe(ownerId)
+
+    return route.fulfill({
+      json: Object.fromEntries(ids.map((id: string) => [id, impact(id)])),
+    })
+  })
+
+  await page.route(rest + '/rpc/delete_confirmed_resumes', (route) => {
+    const { p_owner, p_targets: targets } = route.request().postDataJSON()
+
+    expect(p_owner).toBe(ownerId)
+
+    const ids: string[] = targets.map((target: { id: string }) => target.id)
+
+    expect(targets).toEqual(
+      ids.map((id) => ({
+        id,
+        revision: impact(id).revision,
+        impact: impact(id),
+      })),
+    )
+
+    requests.push(ids)
+    rows = rows.filter((row) => row.resume_id !== ids[0])
+
+    return route.fulfill({
+      json: ids.map((id, index) => ({
+        id,
+        status: index === 0 ? 'removed' : 'changed',
+      })),
+    })
+  })
+
   await page.route(rest + '/resume_config?*', (route) => {
     const req = route.request()
     const query = new URL(req.url()).searchParams
     const id = query.get('resume_id')
 
-    if (req.method() === 'DELETE') {
-      expect(query.get('user_id')).toBe('eq.' + ownerId)
-      expect(query.get('select')).toBe('resume_id')
-      requests.push(id!)
+    expect(req.method()).toBe('GET')
 
-      const removed = rows
-        .filter((row) => id?.includes(row.resume_id))
-        .slice(0, 1)
-
-      rows = rows.filter((row) => !removed.includes(row))
-
-      return route.fulfill({
-        json: removed.map(({ resume_id }) => ({ resume_id })),
-      })
-    }
     if (id)
       return route.fulfill({
         json: rows
@@ -180,19 +212,22 @@ test('云端按当前账户和选中 ID 删除，只重读一轮，未删除项�
   await expect(page.getByRole('dialog')).toContainText('永久删除')
   expect(requests).toHaveLength(0)
   await button('确认删除').click()
-  await expect(page.getByText('已选 1 份')).toBeVisible()
+  await expect(cards).toHaveCount(3)
+  await expect(button('多选')).toBeVisible()
 
-  expect(requests).toEqual([
-    `in.(${original[1].resume_id},${original[2].resume_id})`,
-  ])
+  expect(requests).toEqual([[original[1].resume_id, original[2].resume_id]])
 
   expect(reads).toBe(before + 1)
+  await button('多选').click()
+  await expect(selections).toHaveCount(1)
+  await expect(selections).not.toBeChecked()
+  await selections.click()
   await expect(selections).toBeChecked()
   await button('删除').click()
   await button('确认删除').click()
   await expect(cards).toHaveCount(2)
   await expect(button('多选')).toBeVisible()
-  expect(requests[1]).toBe(`in.(${original[2].resume_id})`)
+  expect(requests[1]).toEqual([original[2].resume_id])
   await page.reload()
   await expect(cards).toHaveCount(2)
   await expect(cards.first()).toContainText('前端开发')

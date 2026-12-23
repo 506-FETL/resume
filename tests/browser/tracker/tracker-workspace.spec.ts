@@ -156,7 +156,9 @@ test('窄屏沿用列表，日程每次显示一项，恢复桌面后仍为看�
 })
 
 test('统计重试后可定位待跟进，保留其他日程和职位', async ({ page }) => {
-  await visit(page, 1440, 'mixed', true)
+  let unavailable = true
+
+  await visit(page, 1440, 'mixed', () => unavailable)
 
   const retry = page.getByRole('button', { name: '重试统计' })
 
@@ -166,6 +168,7 @@ test('统计重试后可定位待跟进，保留其他日程和职位', async ({
     page.getByRole('button', { name: /查看 小满工作室/ }),
   ).toBeInViewport()
 
+  unavailable = false
   await retry.click()
   await expect(retry).toHaveCount(0)
   await page.getByRole('button', { name: /待跟进：2 个职位/ }).click()

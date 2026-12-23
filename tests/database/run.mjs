@@ -258,6 +258,9 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
 
           await admin.query('RESET ROLE')
 
+          // 与工作台一致，补齐隔离库未安装的实时协作迁移中的 schema 授权。
+          await admin.query('GRANT USAGE ON SCHEMA private TO authenticated')
+
           await applyInTransaction(admin, [
             '20261125114300_share_management_paging',
             '20261126075600_share_management_cards',

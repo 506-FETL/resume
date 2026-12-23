@@ -121,6 +121,12 @@ test('读取失败时可以重试，候选减少后不能提交已经消失的�
 })
 
 test('本地修改截去多余空格，空名称使用默认值', async () => {
+  actions.local.mockResolvedValueOnce({
+    display_name: '未命名简历',
+    description: '项目经历',
+    updated_at: 'r2',
+  })
+
   render(<Edit {...props} resume={local} />)
   edit(await screen.findByPlaceholderText('例如：前端开发简历'), '   ')
   edit(screen.getByPlaceholderText('例如：前端岗位投递'), '  项目经历  ')
@@ -130,13 +136,18 @@ test('本地修改截去多余空格，空名称使用默认值', async () => {
     expect(actions.success).toHaveBeenCalledWith({
       display_name: '未命名简历',
       description: '项目经历',
+      updated_at: 'r2',
     }),
   )
 
-  expect(actions.local).toHaveBeenCalledWith('local-1', {
-    display_name: '未命名简历',
-    description: '项目经历',
-  })
+  expect(actions.local).toHaveBeenCalledWith(
+    'local-1',
+    {
+      display_name: '未命名简历',
+      description: '项目经历',
+    },
+    local,
+  )
 
   expect(actions.cloud).not.toHaveBeenCalled()
   expect(actions.close).toHaveBeenCalledWith(false)

@@ -8,7 +8,10 @@ import {
   currentInput,
   historyInput,
 } from '@/modules/share/application/__SPEC__/fixtures'
-import { ShareChangeUnconfirmed } from '@/modules/share/contracts/publication'
+import {
+  ShareChangeUnconfirmed,
+  ShareSettingsConflict,
+} from '@/modules/share/contracts/publication'
 import user, { type SupabaseUser } from '@/store/user'
 import store from '@/flows/share/store'
 
@@ -221,6 +224,71 @@ test('投递新版本使历史缓存失效，后续发布采用实际返回记�
 
   expect(state().shares[1].currentReleaseId).toBe('replacement')
   expect(state().pageShares[1]).toEqual(state().shares[1])
+})
+
+test.each([
+  ['设置冲突', new ShareSettingsConflict()],
+  ['结果未确认', new ShareChangeUnconfirmed()],
+] as const)(
+  '换版遇到%s时重新读取来源，保留原卡片直到管理页刷新',
+  async (_, failure) => {
+    const newer = { ...share, settings_revision: 3, currentReleaseId: 'other' }
+
+    api.publishResumeShareRelease.mockRejectedValueOnce(failure)
+    api.listResumeShares.mockResolvedValueOnce([newer])
+
+    await expect(state().publishRelease(share, frozen)).rejects.toBe(failure)
+    await vi.waitFor(() => expect(state().shares).toEqual([newer]))
+    expect(invalidate).toHaveBeenCalledOnce()
+    expect(state().pageShares).toEqual([share])
+    expect(state().pendingShareIds).toEqual([])
+    expect(api.publishResumeShareRelease).toHaveBeenCalledOnce()
+  },
+)
+
+test('换版期间拒绝重复提交，列表切走后迟到回执不能重新插入旧卡片', async () => {
+  const pending = deferred<typeof share>()
+
+  api.publishResumeShareRelease.mockReturnValueOnce(pending.promise)
+
+  const first = state().publishRelease(share, frozen)
+
+  await expect(state().publishRelease(share, frozen)).rejects.toThrow(
+    '操作正在进行中',
+  )
+
+  expect(state().pendingShareIds).toEqual([id])
+  store.setState({ shares: [], pageShares: [], openForResumeId: null })
+  pending.resolve({ ...share, currentReleaseId: 'later' })
+  await first
+  expect(api.publishResumeShareRelease).toHaveBeenCalledOnce()
+  expect(invalidate).toHaveBeenCalledOnce()
+
+  expect(state()).toMatchObject({
+    shares: [],
+    pageShares: [],
+    pendingShareIds: [],
+  })
+})
+
+test('换版时切换账号，不为新账号回读旧链接或显示旧错误', async () => {
+  api.publishResumeShareRelease.mockImplementationOnce(async () => {
+    login('other')
+
+    throw new ShareSettingsConflict()
+  })
+
+  await expect(state().publishRelease(share, frozen)).rejects.toThrow(
+    /登录状态/,
+  )
+
+  expect(api.listResumeShares).not.toHaveBeenCalled()
+
+  expect(state()).toMatchObject({
+    shares: [],
+    pageShares: [],
+    pendingShareIds: [],
+  })
 })
 
 test('归档停用链接，删除同步移除并关闭关联弹窗', async () => {

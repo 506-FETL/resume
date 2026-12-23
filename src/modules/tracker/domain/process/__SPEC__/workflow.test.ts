@@ -1,8 +1,12 @@
 import { expect, test } from 'vitest'
 import type { InterviewSubStage, StageDetail } from '../../../contracts/jobs'
+import { suggestedStage } from '../status'
+import { job } from './job'
 import {
+  decideJobTransition,
   getApplicationStageProgress,
   getEndedApplicationStage,
+  jobDeletionBatches,
   normalizeInterviewSubStages,
   normalizeJobWorkflow,
   transitionJobWorkflow,
@@ -257,4 +261,136 @@ test('从已结束的面试恢复时仅追加一轮，原轮次和备注保持�
   expect(
     transitionJobWorkflow(resumed, 'interview', date, createRoundId),
   ).toEqual(resumed)
+})
+
+test('无留档时先记录投递，已结束需明确恢复，面试及终态均不自动推定结果', () => {
+  expect(suggestedStage('saved')).toBe('applied')
+
+  expect(decideJobTransition({ status: 'saved' }, 'applied')).toEqual({
+    kind: 'record-submission',
+  })
+
+  expect(
+    decideJobTransition({ status: 'saved', has_submission: true }, 'applied'),
+  ).toEqual({ kind: 'change' })
+
+  expect(decideJobTransition({ status: 'rejected' }, 'written')).toEqual({
+    kind: 'reopen',
+    target: 'written',
+  })
+
+  expect(suggestedStage('interview')).toBeNull()
+  expect(suggestedStage('rejected')).toBeNull()
+  expect(suggestedStage('offer')).toBeNull()
+})
+
+test('恢复后再结束，终态之间的纠正不遮盖恢复目标，也不补造中间阶段', () => {
+  const resumed: JobWorkflow = {
+    ...legacy,
+    activities: [
+      {
+        id: 'resume',
+        at: date,
+        type: 'workflow_resume',
+        label: '恢复流程',
+        resume_details: {
+          target: 'written',
+          source_stage: 'assessment',
+          ended_detail: null,
+          date,
+          history_round_ids: [],
+        },
+      },
+      {
+        id: 'end',
+        at: date,
+        type: 'status_change',
+        from_stage: 'offer',
+        to_stage: 'rejected',
+        label: '面试中',
+        note: '结束于：面试中',
+      },
+    ],
+  }
+
+  expect(getEndedApplicationStage(resumed)).toBe('written')
+
+  expect(getApplicationStageProgress(resumed)).toEqual([
+    'skipped',
+    'completed',
+    'completed',
+    'skipped',
+    'completed',
+    'skipped',
+  ])
+
+  expect(
+    getEndedApplicationStage({
+      ...legacy,
+      activities: [
+        {
+          id: 'stop',
+          at: date,
+          type: 'status_change',
+          from_stage: 'screen',
+          to_stage: 'rejected',
+          label: '结束',
+          note: '结束于：面试中',
+        },
+      ],
+    }),
+  ).toBe('screen')
+})
+
+test('纠正录用结果时以结构化前后态为准，只有缺少字段的旧事件才读取文案', () => {
+  const old = {
+    id: 'accepted',
+    at: date,
+    type: 'status_change' as const,
+    label: '推进到「已录用」',
+    note: '录用于：面试中',
+  }
+
+  const correct = (activities: JobWorkflow['activities']) =>
+    getEndedApplicationStage(
+      transitionJobWorkflow(
+        { ...legacy, status: 'offer', activities },
+        'rejected',
+        date,
+        createRoundId,
+      ),
+    )
+
+  expect(correct([old])).toBe('interview')
+
+  expect(correct([{ ...old, from_stage: 'screen', to_stage: 'offer' }])).toBe(
+    'screen',
+  )
+
+  expect(
+    correct([{ ...old, from_stage: 'written', to_stage: 'interview' }]),
+  ).toBeNull()
+
+  expect(correct([])).toBeNull()
+})
+
+test('批量删除先处理转岗再处理来源，互相引用时拒绝生成删除批次', () => {
+  const origin = job('origin')
+  const branch = job('branch', { referred_from_job_id: origin.id })
+  const leaf = job('leaf', { referred_from_job_id: branch.id })
+  const standalone = job('other')
+
+  expect(jobDeletionBatches([origin, branch, leaf, standalone])).toEqual([
+    [leaf, standalone],
+    [branch],
+    [origin],
+  ])
+
+  expect(() =>
+    jobDeletionBatches([
+      { ...origin, referred_from_job_id: leaf.id },
+      branch,
+      leaf,
+    ]),
+  ).toThrow('转岗来源互相引用')
 })

@@ -44,9 +44,11 @@ for (const [path, label, budget, maxBytes] of entries) {
       return {
         count: scripts.length,
         bytes: scripts.reduce((sum, r) => sum + r.decodedBodySize, 0),
-        panels: scripts
+        deferred: scripts
           .filter((r) =>
-            /\/(job-panels|library-card|dropdown-menu|popper)-/.test(r.name),
+            /\/(job-panels|library-card|dropdown-menu|popper|template-definition|template-identity)-/.test(
+              r.name,
+            ),
           )
           .map((r) => r.name),
         drawer: scripts.some((r) => r.name.includes('/drawer-')),
@@ -59,7 +61,7 @@ for (const [path, label, budget, maxBytes] of entries) {
     expect(stats.wasm || stats.drawer).toBe(false)
 
     if (path === '/workspace' || path === '/resume')
-      expect(stats.panels).toEqual([])
+      expect(stats.deferred).toEqual([])
 
     const trigger = page.getByRole('button', { name: '切换导航栏' })
 

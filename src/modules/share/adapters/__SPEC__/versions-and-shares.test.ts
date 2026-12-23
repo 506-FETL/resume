@@ -6,6 +6,7 @@ import {
   resolveRequest,
 } from '../../../../lib/transport/supabase/__SPEC__/query-client'
 import * as records from '../supabase/records'
+import { readShareManagementPage } from '../supabase/management'
 import * as owner from '../supabase/owner-actions'
 import { createResumeShareRelease } from '../../../../flows/share/publication/create'
 import {
@@ -538,6 +539,48 @@ it('发布超时取消请求，解除同链接的在途锁', async () => {
   expect(
     toPublishError({ message: 'upstream request timeout' }, false).message,
   ).toContain('发布超时')
+})
+
+it('分享列表成功响应缺少设置修订时拒绝整页，重新读取后接受真实的初始修订 0', async () => {
+  const query = {
+    p_keyword: '',
+    p_resume_ids: [],
+    p_status: 'all' as const,
+    p_page: 1,
+  }
+
+  const card = {
+    ...share,
+    group_title: '投递',
+    group_count: 2,
+    filtered_total: 2,
+  }
+
+  const legacy = { ...card, id: 'second', settings_revision: undefined }
+
+  result([card, legacy])
+
+  await expect(readShareManagementPage(query)).rejects.toThrow(
+    '无法核实分享设置的修订',
+  )
+
+  expect(db.rpc).toHaveBeenCalledExactlyOnceWith(
+    'get_share_management_cards',
+    query,
+  )
+
+  expect(db.update).not.toHaveBeenCalled()
+
+  result([card, { ...legacy, settings_revision: 0 }])
+
+  expect(await readShareManagementPage(query)).toMatchObject({
+    total: 2,
+    groups: { [id]: { title: '投递', count: 2 } },
+    shares: [
+      { id: 's', settings_revision: 3 },
+      { id: 'second', settings_revision: 0 },
+    ],
+  })
 })
 
 it('批次、版本和记录一致，归档和停用独立执行，编辑未设置新密码时不传密码', async () => {

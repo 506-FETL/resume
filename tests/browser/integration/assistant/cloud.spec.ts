@@ -135,28 +135,32 @@ test('ATS 修复旧经历只提交目标栏目，保留修改前的条目身份�
 
   Object.assign(cloud.config, { work_experience: { items: [legacy] } })
 
-  await page.evaluate(async (id) => {
-    const { syncAutomergeDocument } = await window.assistant.sync()
+  await page.evaluate(
+    async ({ id, entryId }) => {
+      const { syncAutomergeDocument } = await window.assistant.sync()
 
-    const suggestions = [
-      {
-        kind: 'replace_text',
-        valueType: 'string',
-        locate: {
-          path: 'work_experience.items[0].companyName',
-          sectionLabel: '工作经历',
-          fieldLabel: '公司名称',
-          itemLabel: null,
+      const suggestions = [
+        {
+          kind: 'replace_text',
+          valueType: 'string',
+          locate: {
+            path: 'work_experience.items[0].companyName',
+            entryId,
+            sectionLabel: '工作经历',
+            fieldLabel: '公司名称',
+            itemLabel: null,
+          },
+          before: '原公司',
+          after: '新公司',
+          reason: '测试',
+          fixed: false,
         },
-        before: '原公司',
-        after: '新公司',
-        reason: '测试',
-        fixed: false,
-      },
-    ]
+      ]
 
-    await syncAutomergeDocument(id, suggestions)
-  }, resumeId)
+      await syncAutomergeDocument(id, suggestions)
+    },
+    { id: resumeId, entryId },
+  )
 
   expect(cloud.calls).toHaveLength(2)
 

@@ -8,7 +8,6 @@ const state = useJdVariantStore.getState
 beforeEach(() => {
   vi.resetAllMocks()
   io.subscribe.mockReturnValue(io.unsubscribe)
-  io.tree.mockResolvedValue({ root: { resumeId: 'parent', children: [] } })
   io.localParent.mockResolvedValue({ data: snapshot('before') })
 
   io.cloudParent.mockResolvedValue({
@@ -148,9 +147,21 @@ it('云端按账号和来源保留草稿身份，完整校验改写并从落库�
   expect(io.cloudDelete).not.toHaveBeenCalled()
 })
 
-it('离线重试复用关键词，谱系暂时不可读时仍可生成', async () => {
-  io.tree.mockRejectedValueOnce(new Error('旧数据'))
+it('离线重试复用关键词，谱系不可读时保持原文，重新核实后再派生', async () => {
+  io.localDerivation.mockRejectedValueOnce(new Error('无法核实谱系'))
   await state().startGenerate(local)
+
+  expect(state().tasks[local.parentResumeId]).toMatchObject({
+    phase: 'error',
+    errorMessage: '无法核实谱系',
+  })
+
+  expect(io.reserve).not.toHaveBeenCalled()
+  expect(io.localClone).not.toHaveBeenCalled()
+  await state().startGenerate(local)
+  expect(io.localDerivation).toHaveBeenCalledTimes(2)
+  expect(io.localDerivation).toHaveBeenLastCalledWith(local.parentResumeId)
+  expect(io.cloudDerivation).not.toHaveBeenCalled()
 
   expect(state().tasks[local.parentResumeId]).toMatchObject({
     phase: 'success',
@@ -185,23 +196,28 @@ it('离线重试复用关键词，谱系暂时不可读时仍可生成', async (
   )
 })
 
-it('谱系达到上限和关键词不足都应在复制简历前拦截', async () => {
-  interface Node {
-    resumeId: string
-    children: Node[]
-  }
+it('岗位描述去掉空白后不足三十字，先阻止派生，不读取源简历', async () => {
+  await state().startGenerate({
+    ...args,
+    jdText: '  ' + '岗'.repeat(29) + '  ',
+  })
 
-  const root = [1, 2, 3, 4, 5].reduce<Node>(
-    (child, n) => ({
-      resumeId: String(n),
-      children: [{ resumeId: 'other', children: [] }, child],
-    }),
-    { resumeId: 'parent', children: [] },
+  expect(state().tasks.parent.errorMessage).toContain('至少需要 30 字')
+  expect(io.cloudDerivation).not.toHaveBeenCalled()
+  expect(io.cloudParent).not.toHaveBeenCalled()
+  expect(io.parse).not.toHaveBeenCalled()
+})
+
+it('谱系达到上限和关键词不足都应在复制简历前拦截', async () => {
+  io.cloudDerivation.mockRejectedValueOnce(new Error('已达到派生层级上限'))
+  await state().startGenerate(args)
+
+  expect(io.cloudDerivation).toHaveBeenCalledExactlyOnceWith(
+    args.parentResumeId,
   )
 
-  io.tree.mockResolvedValueOnce({ root })
-  await state().startGenerate(args)
-  expect(state().tasks.parent.errorMessage).toContain('派生层级过深')
+  expect(state().tasks.parent.errorMessage).toContain('派生层级上限')
+  expect(io.reserve).not.toHaveBeenCalled()
   expect(io.parse).not.toHaveBeenCalled()
   io.parse.mockResolvedValueOnce({ content: '{"keywords":["前端",null]}' })
   await state().startGenerate(args)

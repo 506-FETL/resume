@@ -420,6 +420,43 @@ async function checkRewrite(
   await write(question, [{ type: 'text', text: '原提问' }])
   await write(answer, [{ type: 'text', text: '原回答' }])
 
+  // 用对话列表与消息页的真实投影读取，并验证另一个账号看不到会话。
+  const readConversation = () =>
+    second.query(
+      `select c.id, c.metadata_revision, m.role, m.revision, m.reply_to
+       from public.ai_conversations c
+       join public.ai_messages m on m.conversation_id=c.id
+       where c.id=$1 order by m.role desc`,
+      [conversationId],
+    )
+
+  assert.deepEqual((await readConversation()).rows, [
+    {
+      id: conversationId,
+      metadata_revision: 0,
+      role: 'user',
+      revision: 0,
+      reply_to: null,
+    },
+    {
+      id: conversationId,
+      metadata_revision: 0,
+      role: 'assistant',
+      revision: 0,
+      reply_to: question,
+    },
+  ])
+
+  await second.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [
+    other,
+  ])
+
+  assert.deepEqual((await readConversation()).rows, [])
+
+  await second.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [
+    owner,
+  ])
+
   async function create(input: Upload) {
     await reserve(first, input)
 
@@ -534,6 +571,13 @@ export async function checkAssistantSources(
     )
 
     await admin.query(await readFile(path, 'utf8'))
+
+    // 仅给这两张新表补齐 Supabase 初始读权限，后续迁移仍能收回授权。
+    if (name === '20260804000002_add_ai_messages') {
+      await admin.query(
+        'GRANT SELECT ON public.ai_conversations, public.ai_messages TO authenticated',
+      )
+    }
   }
 
   const conversationId = randomUUID()

@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { useTemplatePageStore as page } from '../../../store'
 import { useTemplateCreationDraftStore as creation } from '../../../store/creation'
@@ -17,7 +24,8 @@ const api = vi.hoisted(() => ({
   save: vi.fn(),
   evidence: vi.fn(),
   open: vi.fn(),
-  beforeWrite: vi.fn(),
+  readResult: vi.fn(),
+  add: vi.fn(),
 }))
 
 vi.mock('@/modules/template/adapters/source', () => ({
@@ -46,17 +54,33 @@ vi.mock('../../../hooks/use-preview-drawer', () => ({
   }),
 }))
 
-vi.mock('@/modules/optimization/adapters/preparation/storage', () => ({
-  preparationScope: (owner: string) => owner,
-  loadTemplateCreationDraft: api.load,
-  saveTemplateCreationDraft: api.store,
+vi.mock('@/composition/creation/drafts', async (original) => ({
+  ...(await original<typeof import('@/composition/creation/drafts')>()),
+  openTemplateCreationDraft: async (key: string) => ({
+    draft: await api.load(key),
+    save: (draft: unknown) => api.store(key, draft),
+  }),
 }))
 
-vi.mock('../../../store/submit-creation', () => ({
-  saveTemplateResume: api.save,
-  recordExampleEvidence: api.evidence,
-  openCreatedResume: api.open,
-  failedBeforeWrite: api.beforeWrite,
+vi.mock('@/flows/resume/creation/creation-store', () => ({
+  useResumeCreationStore: { getState: () => ({ submit: api.save }) },
+}))
+
+vi.mock('@/flows/resume/creation/template/browser-persistence', () => ({
+  readCreationResult: api.readResult,
+}))
+
+vi.mock('@/flows/resume/creation/template/prepare', () => ({
+  prepareTemplateResume: async () => ({ snapshot: {} }),
+}))
+
+vi.mock('@/composition/optimization/evidence', () => ({
+  collectSectionEvidence: () => [],
+  recordPreparationEvidence: api.evidence,
+}))
+
+vi.mock('@/store/resume-library', () => ({
+  default: { getState: () => ({ addResume: api.add }) },
 }))
 
 vi.mock('../../example-preview', () => ({ default: () => null }))
@@ -66,7 +90,10 @@ vi.mock('@/flows/template/catalog/hooks/use-template-preview', () => ({
 }))
 
 vi.mock('@/store/resume/current', () => ({
-  default: (select: (s: object) => unknown) => select({ resumeId: null }),
+  default: Object.assign(
+    (select: (s: object) => unknown) => select({ resumeId: null }),
+    { getState: () => ({ setCurrentResume: api.open }) },
+  ),
 }))
 
 vi.mock('@/store/user', async () => {
@@ -133,6 +160,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  cleanup()
   document.body.replaceChildren()
 })
 
@@ -204,11 +232,9 @@ test('手机端抽屉分包失败时允许重试，Esc 取消后回到目录首�
 
 test('提交前失败解除锁定，回执丢失时复用原操作，确认成功才清草稿和导航', async () => {
   api.save
-    .mockRejectedValueOnce(Error('模板失效'))
-    .mockRejectedValueOnce(Error('回执丢失'))
-    .mockResolvedValueOnce({ resumeId: 'new' })
+    .mockResolvedValueOnce({ status: 'not-written', reason: Error('模板失效') })
+    .mockResolvedValueOnce({ status: 'uncertain', reason: Error('回执丢失') })
 
-  api.beforeWrite.mockReturnValueOnce(true).mockReturnValueOnce(false)
   await details()
   fireEvent.click(button('返回预览'))
   expect(button('使用此模板')).toHaveFocus()
@@ -230,16 +256,34 @@ test('提交前失败解除锁定，回执丢失时复用原操作，确认成�
   await screen.findByText('回执丢失')
   expect(name).toBeDisabled()
   expect(api.open).not.toHaveBeenCalled()
+
+  const [first, second] = api.save.mock.calls.map(([op]) => op)
+  const id = second.operationId
+
+  expect(first.operationId).not.toBe(id)
+  expect(creation.getState().draft.operation).toEqual(second)
+
+  api.readResult.mockResolvedValueOnce(null).mockResolvedValueOnce({
+    resumeId: id,
+    mode: 'cloud',
+    type: 'default',
+    displayName: '已保存',
+  })
+
   fireEvent.click(button('确认创建结果'))
+  await screen.findByText(/暂未查到这份简历/)
+  expect(name).toBeDisabled()
+  expect(api.open).not.toHaveBeenCalled()
+  expect(api.evidence).not.toHaveBeenCalled()
+  expect(creation.getState().draft.operation).toEqual(second)
+  fireEvent.click(button('确认创建结果'))
+  await waitFor(() => expect(api.open).toHaveBeenCalledWith(id, 'default'))
 
-  await waitFor(() =>
-    expect(api.open).toHaveBeenCalledWith({ resumeId: 'new' }),
-  )
+  expect(api.save).toHaveBeenCalledTimes(2)
 
-  const [first, second, third] = api.save.mock.calls.map(([op]) => op)
+  const target = { operationId: id, resumeId: id, ownerId: 'u', mode: 'cloud' }
 
-  expect(first.operationId).not.toBe(second.operationId)
-  expect(second).toEqual(third)
+  expect(api.readResult.mock.calls).toEqual([[target], [target]])
 
   expect(second).toMatchObject({
     displayName: '开发简历',
@@ -248,8 +292,18 @@ test('提交前失败解除锁定，回执丢失时复用原操作，确认成�
     example,
   })
 
-  expect(api.evidence).toHaveBeenCalledExactlyOnceWith({ resumeId: 'new' }, 'u')
-  expect(api.store).toHaveBeenLastCalledWith('u:style@1', null)
+  expect(api.evidence).toHaveBeenCalledExactlyOnceWith(
+    id,
+    'u',
+    expect.any(Array),
+    expect.any(String),
+  )
+
+  expect(api.add).toHaveBeenCalledWith(
+    expect.objectContaining({ resume_id: id, display_name: '已保存' }),
+  )
+
+  expect(api.store).toHaveBeenLastCalledWith('account:u:style@1', null)
 
   expect(screen.getByTestId('route')).toHaveTextContent(
     '/resume/editor?prepare=1',

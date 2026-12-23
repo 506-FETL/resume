@@ -94,7 +94,17 @@ test('确认后创建职位，终态不臆测来源，删除返回删除前字�
   })
 
   expect(api.createCompany.mock.calls[0][0]).toMatchObject({
-    stage_details: [{ stage: 'offer', source_stage: null }],
+    stage_details: [
+      ...[
+        'saved',
+        'applied',
+        'assessment',
+        'screen',
+        'written',
+        'interview',
+      ].map((stage) => ({ stage, status: '待处理' })),
+      { stage: 'offer', source_stage: null, status: '已完成' },
+    ],
     interview_sub_stages: [],
   })
 

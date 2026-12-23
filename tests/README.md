@@ -52,7 +52,7 @@
 
 ## 运行方式
 
-- Edge 文件校验使用 Deno 和函数自身的依赖，独立于 Vitest。执行 `deno test --no-config --no-lock --node-modules-dir=none supabase/functions/shared/submission/__SPEC__/submission-file.test.ts supabase/functions/resume-share/owner/__SPEC__/owner-settings.test.ts`，用合成 PDF 和 DOCX 验证文件内容与类型。分享用例注入数据库拒绝，核实待设密错误映射，不访问线上项目。
+- Edge 用例独立于 Vitest。和 CI 一样，执行 `deno test --no-config --no-lock --node-modules-dir=none supabase/functions` 自动发现函数目录下的测试。用合成文件和隔离的服务替身检查投递文件类型、经历上传重试、分享设置修订冲突与评论授权，不访问线上项目。
 
 - Node.js 24、仓库指定的 pnpm 和 `pnpm install --frozen-lockfile`。`pnpm test` 与兼容入口 `pnpm test:unit` 都跑全量 Vitest，`pnpm test:architecture` 检查页面边界、静态循环、跨端引用、公开入口和分包映射。`pnpm test:coverage` 使用 V8，HTML 报告在 coverage 目录。`pnpm check` 还包含格式、类型和生产构建。
 - `pnpm exec playwright install chromium` 后运行 `pnpm test:e2e`，由 Playwright 在 4176 启动专用服务。浏览器只访问本地测试站点。编辑器使用真实 IndexedDB，云端访问使用隔离数据和可控的延迟、错误及回执。运行 `pnpm build && pnpm test:smoke` 检查 4177 的生产包。CI 每次推送和合并请求执行，夜间及手动执行另跑 WebKit 核心流程。本机安装 WebKit 后可用 `pnpm test:e2e --browser=webkit tests/browser/journeys/journeys.spec.ts tests/browser/library/drafts.spec.ts` 复现。

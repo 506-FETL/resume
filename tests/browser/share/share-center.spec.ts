@@ -166,6 +166,44 @@ test('分享管理换页、跨页搜索和无结果后恢复', async ({ page, ba
   await expect(search).toBeFocused()
 })
 
+test('分享列表缺少设置修订时禁止操作，重试取得有效修订后展示原链接', async ({
+  page,
+  baseURL,
+}) => {
+  const link = makeLink(1, '研发内推')
+  const calls = await serveLinks(page, baseURL, [link])
+
+  await page.route(
+    'https://p0.invalid/rest/v1/rpc/get_share_management_cards',
+    (route) =>
+      route.fulfill({
+        json: [
+          {
+            ...link,
+            settings_revision: undefined,
+            filtered_total: 1,
+            group_count: 1,
+          },
+        ],
+      }),
+    { times: 1 },
+  )
+
+  await page.goto('/share')
+  await expect(page.getByText('分享链接暂时不可用')).toBeVisible()
+
+  await expect(
+    page.getByText('无法核实分享设置的修订，请刷新后重试'),
+  ).toBeVisible()
+
+  await expect(page.getByRole('button', { name: '编辑设置' })).toHaveCount(0)
+  expect(calls.reads).toEqual([])
+  await page.getByRole('button', { name: '重试', exact: true }).click()
+  await expect(page.getByRole('article')).toContainText('研发内推')
+  await expect(page.getByRole('button', { name: '编辑设置' })).toBeEnabled()
+  expect(calls.cards).toBe(1)
+})
+
 test('分享管理统计和列表可分别重试', async ({ page, baseURL }) => {
   const calls = await serveLinks(page, baseURL, [
     makeLink(1, '内推'),

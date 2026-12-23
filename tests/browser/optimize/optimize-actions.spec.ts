@@ -20,6 +20,7 @@ for (const width of [320, 1366]) {
 
       const locate = {
         path: 'work_experience.items[0].workInfo',
+        entryId: cloud.config.work_experience.items[0].entryId,
         sectionLabel: '工作经历',
         itemLabel: '工作 1',
         fieldLabel: '工作描述',

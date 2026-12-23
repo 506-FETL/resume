@@ -553,8 +553,11 @@ it('保存与更正使用不同动作，文件独立上传，下载保留历史�
     snapshot: { name: '历史' },
   })
 
+  edge.mockResolvedValueOnce({ data: { kind: 'pending', note: '待补充' } })
+
   expect(await getJobSubmissionMaterial('s')).toMatchObject({
     kind: 'pending',
+    note: '待补充',
   })
 })
 

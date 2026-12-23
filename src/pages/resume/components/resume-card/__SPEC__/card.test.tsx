@@ -14,7 +14,7 @@ const api = vi.hoisted(() => ({
   prepare: vi.fn(),
   menu: vi.fn(),
   bind: vi.fn(),
-  context: { id: 'j' },
+  context: { id: 'j', userId: 'u', resumeId: 'old' },
   setContext: vi.fn(),
   libraryParents: {} as Record<string, ResumeItem | null>,
   libraryParentErrors: {} as Record<string, string>,
@@ -42,7 +42,7 @@ vi.mock('@/flows/optimization/variants', () => ({
   default: { getState: () => api },
 }))
 
-vi.mock('@/modules/resume/adapters/indexeddb/storage/backup', () => ({
+vi.mock('@/composition/library/backup', () => ({
   downloadBackup: api.download,
 }))
 
@@ -107,7 +107,7 @@ const edit = () => fireEvent.click(button('编辑前端简历'))
 
 beforeEach(() => {
   vi.resetAllMocks()
-  api.context.id = 'j'
+  api.context = { id: 'j', userId: 'u', resumeId: 'old' }
   api.libraryParents = {}
   api.libraryParentErrors = {}
   api.menu.mockImplementation(() => import('../card-actions/card-menu'))
@@ -124,7 +124,7 @@ test('云端岗位入口先关联，再带着岗位进入编辑器，分享和�
     expect(api.setCurrentResume).toHaveBeenCalledWith('r', 'default'),
   )
 
-  expect(api.bind).toHaveBeenCalledWith('j', 'r')
+  expect(api.bind).toHaveBeenCalledWith('j', 'r', expect.any(Function), 'old')
   expect(api.setContext).toHaveBeenCalledWith({ id: 'j', name: '开发' })
 
   expect(api.prepare).toHaveBeenCalledWith(
@@ -140,11 +140,24 @@ test('云端岗位入口先关联，再带着岗位进入编辑器，分享和�
   expect(await screen.findByRole('dialog')).toHaveTextContent('放大预览')
 })
 
+test('岗位归属与当前账户不同时不允许发起绑定', async () => {
+  api.context = { ...api.context, userId: 'other' }
+  renderCard(card, '/resume?jobId=j')
+  edit()
+
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith('请等岗位加载完成后再试。'),
+  )
+
+  expect(api.bind).not.toHaveBeenCalled()
+  expect(api.setCurrentResume).not.toHaveBeenCalled()
+})
+
 test('岗位关联失败或岗位已切换时不导航', async () => {
   api.bind
     .mockRejectedValueOnce(Error('岗位已移除'))
     .mockImplementationOnce(() => {
-      api.context.id = 'other'
+      api.context = { ...api.context, id: 'other' }
     })
 
   renderCard(card, '/resume?jobId=j')

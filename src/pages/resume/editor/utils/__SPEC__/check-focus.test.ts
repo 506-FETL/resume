@@ -79,3 +79,73 @@ test('等待时切换简历或手动取消不能抢走焦点', () => {
   vi.advanceTimersToNextFrame()
   expect(document.activeElement).not.toBe(host.querySelector('input'))
 })
+
+test('定位附加个人字段时展开折叠项，只选中原文命中的文字', () => {
+  host.innerHTML =
+    '<button data-extra-personal-fields aria-expanded="false"></button><section data-editor-section="basics" hidden></section>'
+
+  const button = host.querySelector('button')!
+  const section = host.querySelector('section')!
+
+  button.addEventListener('click', () => {
+    button.setAttribute('aria-expanded', 'true')
+    section.hidden = false
+    section.innerHTML =
+      '<div data-form-field="nation"><input value="原文测试内容"></div>'
+  })
+
+  stop = focusCheckField(
+    { section: 'basics', path: '/nation', quote: '测试' },
+    false,
+  )
+
+  vi.advanceTimersToNextFrame()
+
+  expect(button.getAttribute('aria-expanded')).toBe('true')
+
+  const input = section.querySelector('input')!
+
+  expect(document.activeElement).toBe(input)
+
+  expect(input.value.slice(input.selectionStart!, input.selectionEnd!)).toBe(
+    '测试',
+  )
+})
+
+test('工具栏先出现时保持焦点，停止轮询后仍能等待富文本正文加载', async () => {
+  host.innerHTML =
+    '<input id="current"><section data-editor-section="work_experience"><div data-form-field="items.1.jobDescription"><div class="simple-editor-wrapper"><button>加粗</button></div></div></section>'
+
+  const current = host.querySelector('input')!
+
+  current.focus()
+
+  stop = focusCheckField({ ...target, path: '/items/@a/jobDescription' }, false)
+  vi.advanceTimersByTime(3000)
+  expect(document.activeElement).toBe(current)
+
+  const editor = document.createElement('div')
+
+  editor.setAttribute('contenteditable', 'true')
+  Object.defineProperty(editor, 'isContentEditable', { value: true })
+  host.querySelector('.simple-editor-wrapper')!.append(editor)
+  await Promise.resolve()
+  vi.advanceTimersToNextFrame()
+
+  expect(document.activeElement).toBe(editor)
+})
+
+test('等待展开期间条目被删除时中止定位，不误选接替旧下标的输入', () => {
+  stop = focusCheckField(
+    { ...target, path: '/items/@removed/workDuration/1' },
+    false,
+  )
+
+  vi.advanceTimersToNextFrame()
+
+  host.innerHTML =
+    '<section data-editor-section="work_experience"><div data-form-field="items.1.workDuration"><input><input></div></section>'
+
+  vi.advanceTimersToNextFrame()
+  expect(host.contains(document.activeElement)).toBe(false)
+})

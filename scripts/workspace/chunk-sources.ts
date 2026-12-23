@@ -42,6 +42,7 @@ export const workspaceSources: Record<string, string[]> = {
     'app/integrations/github-stars',
     'modules/resume/adapters/supabase/read-owned-row',
     'modules/identity/adapters/supabase/profile',
+    'modules/identity/adapters/supabase/isolated-auth',
     'modules/identity/adapters/supabase/events',
   ],
   'workspace-ui': [
@@ -77,7 +78,6 @@ export const workspaceSources: Record<string, string[]> = {
     'modules/experience/ui/appearance',
     'flows/share/const',
     'modules/tracker/ui/status',
-    'modules/tracker/domain/process/status',
     'components/motion/animated-content',
     'components/motion/presence-item',
     'components/layout/page-layout',
@@ -158,6 +158,9 @@ export const workspaceSources: Record<string, string[]> = {
   'ats-summary': [
     'modules/tracker/contracts/follow-up',
     'modules/optimization/contracts/suggestion-values',
+    // 工作台的跟进日期和终态判定不能经跟进 Store 引入模板，也不能等待导航动效。
+    'modules/tracker/domain/process/business-date',
+    'modules/tracker/domain/process/status',
     'modules/tracker/domain/process/follow-up',
     'modules/optimization/domain/ats/constants',
     'modules/optimization/domain/ats/result/values',
@@ -176,15 +179,23 @@ export const workspaceSources: Record<string, string[]> = {
     'modules/resume/adapters/automerge/document/load-manager',
     'modules/resume/contracts/persisted-fields',
     'modules/optimization/adapters/preparation/storage',
+    'lib/data/preparation-database',
     'routes/tracker/job-context-url',
     'utils/date',
     'components/ui/empty',
+  ],
+  'resume-scope': [
+    'lib/transport/supabase/resume-relations',
+    'modules/resume/adapters/supabase/scope-reads',
   ],
   'resume-list-data': [
     'modules/resume/contracts/catalog',
     'modules/resume/adapters/supabase/catalog/library',
     'modules/resume/adapters/supabase/config',
     'modules/resume/domain/section',
+    'modules/resume/domain/metadata',
+    'composition/resume/catalog/library-events',
+    'modules/library/application/commands',
     'modules/resume/adapters/indexeddb/queries',
     'modules/resume/adapters/indexeddb/options',
     'modules/resume/adapters/indexeddb/summaries',
@@ -203,6 +214,8 @@ export const workspaceSources: Record<string, string[]> = {
     'store/tracker/job-context',
     'modules/tracker/application/job-context',
     'modules/tracker/adapters/process-error',
+    'modules/tracker/contracts/errors',
+    'store/tracker/account-scope',
   ],
   // 动态导出的命名空间要与实现一起延迟加载，否则入口将静态引入整个模板分包。
   'template-definition': [

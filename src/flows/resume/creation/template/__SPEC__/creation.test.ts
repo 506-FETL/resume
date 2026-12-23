@@ -15,6 +15,7 @@ import { persistPreparedResume } from '../persist'
 import { prepareTemplateResume } from '../prepare'
 import {
   CreationLookupFailedError,
+  CreationWriteRejected,
   CreationOutcomeUnknownError,
 } from '@/modules/creation/contracts/creation'
 
@@ -201,9 +202,11 @@ it('离线创建重试复用原条目身份，查到对应记录不覆盖已改�
 
   storage.local.mockResolvedValueOnce(record)
 
-  storage.get
-    .mockResolvedValueOnce(null)
-    .mockResolvedValueOnce({ ...record, display_name: '修改后' })
+  storage.get.mockResolvedValueOnce(null).mockResolvedValueOnce({
+    ...record,
+    data: prepared.snapshot,
+    display_name: '修改后',
+  })
 
   const created = await persistPreparedResume(
     prepared,
@@ -245,12 +248,17 @@ it('云端初次查询失败禁止插入，写回丢失时重查原记录区分�
 
   await expect(save()).rejects.toBeInstanceOf(CreationOutcomeUnknownError)
   storage.find.mockResolvedValue(null)
-  await expect(save()).rejects.toBe(failed)
+  await expect(save()).rejects.toBeInstanceOf(CreationOutcomeUnknownError)
+  storage.cloud.mockRejectedValueOnce({ code: '42501' })
+  await expect(save()).rejects.toBeInstanceOf(CreationWriteRejected)
+  storage.cloud.mockRejectedValueOnce({ code: '23505' })
+  await expect(save()).rejects.toBeInstanceOf(CreationOutcomeUnknownError)
 
   storage.find.mockResolvedValueOnce(null).mockResolvedValueOnce({
     resume_id: prepared.resumeId,
     created_at: '2026-01-01',
     display_name: '已保存',
+    template_binding: binding,
   })
 
   await expect(save()).resolves.toMatchObject({

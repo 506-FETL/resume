@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import './draft-storage'
+import { useCreationDraftStore } from '../store'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { CreationChoices } from '../components/choose-step'
@@ -17,7 +19,9 @@ it('可改写简历就绪才出现岗位改写，空白入口不走示例', () =
   expect(props.go).toHaveBeenCalledWith('job')
 })
 
-it('文件和粘贴默认均仅在本机识别，在线选项可撤销', () => {
+it('文件和粘贴默认均仅在本机识别，在线选项可撤销', async () => {
+  await useCreationDraftStore.getState().load('guest')
+
   const onImport = vi.fn()
 
   const { container } = render(

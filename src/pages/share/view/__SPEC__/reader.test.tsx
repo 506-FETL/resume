@@ -14,6 +14,8 @@ import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snaps
 import type { useCommentRealtime } from '@/flows/review/threads/hooks/use-comment-realtime'
 import { bootstrap, selection } from '@/flows/review/threads/__SPEC__/fixtures'
 import ResumeSharePage from '../index'
+// 这里只验证权限与草稿，提前编译懒加载的评论面板，避免把编译时间计入交互等待。
+import '../components/share-resume-comments'
 
 const { fetchShare, realtime, print, measured } = vi.hoisted(() => ({
   fetchShare: vi.fn(),

@@ -207,6 +207,51 @@ it('搜索响应校验角色和命中类型，区分接口缺失', async () => {
   await expect(search()).rejects.toEqual(missing)
 })
 
+it('会话列缺失时保留读取错误，重试后拿到会话修订、消息修订和回复来源', async () => {
+  const missing = {
+    code: '42703',
+    message: 'column metadata_revision does not exist',
+  }
+
+  const read = () => messages.getConversationWithMessages('owner', 'c')
+
+  result(null, missing)
+  await expect(read()).rejects.toEqual(missing)
+
+  const conversation = { ...summary, metadata_revision: 4 }
+
+  result([conversation])
+
+  const page = await conversations.listConversations('owner')
+
+  expect(page.conversations[0]).toMatchObject({ id: 'c', metadataRevision: 4 })
+
+  expect(db.select).toHaveBeenLastCalledWith(
+    expect.stringContaining('metadata_revision'),
+  )
+
+  result({
+    ...conversation,
+    ai_messages: [
+      { ...row, role: 'assistant', reply_to: 'question', revision: 3 },
+    ],
+  })
+
+  await expect(read()).resolves.toMatchObject({
+    conversation: { id: 'c', metadataRevision: 4 },
+    messages: [{ id: 'm', revision: 3, replyTo: 'question' }],
+  })
+
+  const [fields] = db.select.mock.lastCall!
+  const [header, nested] = fields.split('ai_messages(')
+
+  expect(header.split(',')).toContain('metadata_revision')
+
+  expect(nested.replace(')', '').split(',')).toEqual(
+    expect.arrayContaining(['revision', 'reply_to']),
+  )
+})
+
 it('首次读取与历史翻页都去掉额外行并按正序交付消息', async () => {
   const rows = Array.from({ length: 31 }, (_, i) => ({ ...row, id: String(i) }))
 
