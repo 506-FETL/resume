@@ -7,6 +7,7 @@ import type {
 } from './preview-types'
 import { create } from 'zustand'
 import {
+  capturePreviewDate,
   releasePreviewPaper,
   resumePreviewKey,
   resumePreviewVersion,
@@ -272,7 +273,9 @@ export function createResumePreviewStore(
     return {
       accountId,
       entries: {},
-      acquire(request) {
+      acquire(input) {
+        const request = capturePreviewDate(input)
+
         if (request.accountId !== get().accountId) return () => undefined
 
         const version = resumePreviewVersion(request)

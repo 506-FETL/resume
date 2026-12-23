@@ -5,7 +5,7 @@ import {
   loadAssistantConversations,
   loadConversationSummary,
 } from '@/composition/assistant/history'
-import { getErrorMessage } from '@/utils'
+import { getErrorMessage } from '@/utils/error'
 import useAssistantStore, { cancelActiveAssistantRun } from '../store'
 import {
   readLastConversationId,

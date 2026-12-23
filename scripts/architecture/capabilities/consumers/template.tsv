@@ -7,6 +7,7 @@ src/composition/template/catalog.ts	static	browser	src/flows/assistant/tools/com
 src/composition/template/catalog.ts	static	browser	src/flows/resume/creation/components/template-picker/view/index.tsx	resumeTemplateSource
 src/composition/template/catalog.ts	static	browser	src/flows/resume/creation/creation-store.ts	resumeTemplateSource
 src/composition/template/catalog.ts	static	browser	src/flows/resume/creation/hooks/use-creation-flow/creation-services.ts	resumeTemplateSource
+src/composition/template/catalog.ts	static	browser	src/flows/resume/creation/submit.ts	resumeTemplateSource
 src/composition/template/catalog.ts	static	browser	src/flows/share/publication/source.ts	resumeTemplateSource
 src/composition/template/catalog.ts	static	browser	src/pages/resume/editor/template-switch/const.ts	resumeTemplateSource
 src/composition/template/catalog.ts	static	browser	src/store/resume-template/images.ts	resumeTemplateSource

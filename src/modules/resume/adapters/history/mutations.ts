@@ -1,8 +1,11 @@
+import { versionEdits } from '../../domain/metadata'
+import { resumeReferenceDate } from '@/modules/resume/contracts/history'
 import { resumeChanges } from '@/modules/resume/application/changes'
 import supabase from '@/lib/transport/supabase/client'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
 import type {
   CreateResumeHistoryVersionInput,
+  ResumeHistoryVersionListItem,
   ResumeHistoryVersionListRow,
   ResumeHistoryVersionRow,
   UpdateResumeHistoryVersionInput,
@@ -61,7 +64,7 @@ export async function createResumeHistoryVersion(
       company_id: input.company_id ?? null,
       submitted_at: input.submitted_at ?? null,
       status: 'frozen',
-      projection_reference_date: new Date().toISOString().slice(0, 10),
+      projection_reference_date: resumeReferenceDate(new Date()),
     })
     .select(VERSION_SELECTOR)
     .single()
@@ -76,33 +79,33 @@ export async function createResumeHistoryVersion(
 }
 
 export async function updateResumeHistoryVersion(
-  id: number,
+  resumeId: string,
+  original: ResumeHistoryVersionListItem,
   input: UpdateResumeHistoryVersionInput,
 ) {
   const user = await readSessionOwner()
 
-  if (!user) {
-    throw new Error('用户未登陆')
-  }
+  if (!user) throw new Error('用户未登陆')
+
+  const { changes, expected } = versionEdits(original, input)
+
+  if (!Object.keys(changes).length) return original
 
   const { data, error } = await supabase
-    .from('resume_config_versions')
-    .update({
-      version_name: input.version_name ?? null,
-      description: input.description ?? null,
-      milestone_name: input.milestone_name ?? null,
-      tags: input.tags ?? [],
-      company_id: input.company_id ?? null,
-      submitted_at: input.submitted_at ?? null,
+    .rpc('edit_resume_version_metadata', {
+      p_resume_id: resumeId,
+      p_version_id: original.id,
+      p_original: expected,
+      p_changes: changes,
     })
-    .eq('id', id)
-    .eq('user_id', user.id)
     .select(VERSION_LIST_SELECTOR)
     .single()
 
-  if (error) {
-    throw error
-  }
+  if (error?.code === 'PS409')
+    throw new Error('版本信息已变化，请保留输入，刷新后重新核对。')
+  if (error) throw error
+  if (data?.id !== original.id)
+    throw new Error('未能确认版本信息已保存，请刷新核对。')
 
   return data as ResumeHistoryVersionListRow
 }

@@ -61,6 +61,7 @@ export async function retryToolCall(toolCallId: string): Promise<boolean> {
   const viewVersion = state.conversationViewVersion
   const recoveryEpoch = getDraftRecoveryEpoch(ownerId)
   let updatedMessage: AiMessage = message
+  let replacedAnswer = false
   let canContinue = false
 
   await assistantRunner.start(() =>
@@ -249,6 +250,7 @@ export async function retryToolCall(toolCallId: string): Promise<boolean> {
               controller.signal,
             )
 
+            replacedAnswer = true
             updatedMessage = appendFileAnswer(
               updatedMessage,
               toolCallId,
@@ -292,6 +294,7 @@ export async function retryToolCall(toolCallId: string): Promise<boolean> {
 
           const saved = await persistAssistantMessageUpdate(
             updatedMessage,
+            replacedAnswer ? message.parts : part,
             recoveryEpoch,
           )
 

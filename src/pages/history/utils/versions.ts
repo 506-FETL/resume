@@ -17,7 +17,7 @@ import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snaps
 export function normalizeHistoryVersionListItem(
   row: ResumeHistoryVersionListRow,
 ): ResumeHistoryVersionListItem {
-  return { ...row, tags: normalizeTags(row.tags) }
+  return { ...row, storedTags: row.tags, tags: normalizeTags(row.tags) }
 }
 
 export function normalizeHistoryVersion(

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { IncompleteShareCreation } from '@/modules/share/contracts/publication'
@@ -7,7 +8,11 @@ import type {
   CreateShareOptions,
   ShareVersionSelection,
 } from '@/modules/share/contracts/share.types'
-import { dateToExpiryIso } from '@/flows/share/presentation'
+import { confirmShareResult } from '../../publication/guard'
+import {
+  describeRecoveredLink,
+  dateToExpiryIso,
+} from '@/flows/share/presentation'
 import PurposeFields, { PurposePicker } from '../purpose-fields'
 import LinkFields from '../link-fields'
 import PasswordField from '../password-field'
@@ -44,9 +49,33 @@ export function CreateForm({
   const [password, setPassword] = useState('')
   const [passwordEnabled, setPasswordEnabled] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [restart, setRestart] = useState(false)
+  const [restart, setRestart] = useState<CreateShareOptions['recovery']>()
   const [incomplete, setIncomplete] = useState<IncompleteShareCreation>()
   const [expiresAt, setExpiresAt] = useState<Date>()
+
+  const replace =
+    policy.purpose === 'application' ? incomplete?.replaceAction : undefined
+
+  const resume = incomplete?.resumeAction
+  const checkpoint = incomplete?.checkpoint
+
+  async function acknowledgeResult() {
+    if (!open || !checkpoint || submitting) return
+
+    onSubmittingChange(true)
+
+    try {
+      await confirmShareResult(checkpoint)
+      setIncomplete(undefined)
+      setError(null)
+    } catch {
+      setIncomplete(undefined)
+      setError(null)
+      toast.error('确认未完成，请重新核实上次分享')
+    } finally {
+      onSubmittingChange(false)
+    }
+  }
 
   function reset() {
     setLabel('')
@@ -54,7 +83,7 @@ export function CreateForm({
     setPasswordEnabled(false)
     setError(null)
     setIncomplete(undefined)
-    setRestart(false)
+    setRestart(undefined)
     setExpiresAt(undefined)
     setPolicy(sharePurposeDefaults('review'))
     setSelection({ kind: 'current' })
@@ -66,12 +95,29 @@ export function CreateForm({
 
   useLayoutEffect(() => {
     setSelection({ kind: 'current' })
+    setError(null)
     setIncomplete(undefined)
-    setRestart(false)
+    setRestart(undefined)
   }, [resumeId])
 
-  const handleCreate = async () => {
+  const handleCreate = async (
+    recovery: CreateShareOptions['recovery'] = restart,
+  ) => {
     if (!open || !resumeId || submitting) return
+
+    if (checkpoint || (resume && !recovery)) {
+      setError(
+        checkpoint
+          ? '请先核对上次分享的结果'
+          : replace
+            ? '请先选择原稿或最新内容'
+            : '请先确认是否继续使用原稿',
+      )
+
+      return
+    }
+
+    setError(null)
 
     if (passwordEnabled && !password.trim()) {
       setError('请输入访问密码')
@@ -87,17 +133,17 @@ export function CreateForm({
         password: passwordEnabled ? password.trim() : null,
         expiresAt: dateToExpiryIso(expiresAt),
         ...policy,
-        ...(restart ? { restartFromCurrent: true } : {}),
+        recovery,
       })
 
       if (created && !resumeField) reset()
     } catch (error) {
       if (!(error instanceof IncompleteShareCreation)) throw error
 
-      setRestart(false)
+      setRestart(undefined)
       setIncomplete(error)
 
-      if (error.frozen)
+      if (error.frozen && error.phase !== 'recovered')
         setSelection({ kind: 'history', versionId: error.frozen.versionId })
     } finally {
       onSubmittingChange(false)
@@ -131,9 +177,8 @@ export function CreateForm({
             resumeId={resumeId}
             disabled={!open || !resumeId || submitting}
             onChange={(value) => {
-              setRestart(
-                value.kind === 'current' && Boolean(incomplete?.frozen),
-              )
+              setError(null)
+              setRestart(value.kind === 'current' ? replace : undefined)
 
               setSelection(value)
               setIncomplete(undefined)
@@ -143,26 +188,70 @@ export function CreateForm({
       </FieldGroup>
       {incomplete && (
         <div role='alert' className='text-sm text-destructive'>
-          {incomplete.message}
-          {incomplete.frozen && (
+          <p className='text-pretty'>{incomplete.message}</p>
+          {checkpoint?.phase === 'published' && (
+            <p>{describeRecoveredLink(checkpoint, Date.now())}</p>
+          )}
+          {checkpoint && (
             <Button
               type='button'
               variant='link'
+              className='px-0'
               disabled={submitting}
-              onClick={() => {
-                setRestart(true)
-                setSelection({ kind: 'current' })
-                setIncomplete(undefined)
-              }}
+              onClick={acknowledgeResult}
             >
-              改用最新云端内容
+              我已核对
             </Button>
+          )}
+          {(resume || replace) && (
+            <div className='flex flex-wrap gap-x-5 mt-1'>
+              {resume && (
+                <Button
+                  type='button'
+                  variant='link'
+                  className='px-0'
+                  disabled={submitting}
+                  onClick={() => handleCreate(resume)}
+                >
+                  继续用原稿创建
+                </Button>
+              )}
+              {replace && (
+                <Button
+                  type='button'
+                  variant='link'
+                  className='px-0'
+                  disabled={submitting}
+                  onClick={() => {
+                    setError(null)
+                    setRestart(replace)
+                    setSelection({ kind: 'current' })
+                    setIncomplete(undefined)
+                  }}
+                >
+                  改用最新云端内容
+                </Button>
+              )}
+            </div>
           )}
         </div>
       )}
+      {error && (checkpoint || resume || !passwordEnabled) && (
+        <p role='alert' className='text-sm text-destructive'>
+          {error}
+        </p>
+      )}
       <PurposePicker
         purpose={policy.purpose}
-        onPurposeChange={(purpose) => setPolicy(sharePurposeDefaults(purpose))}
+        onPurposeChange={(purpose) => {
+          if (purpose !== policy.purpose) {
+            setError(null)
+            setRestart(undefined)
+            setIncomplete(undefined)
+          }
+
+          setPolicy(sharePurposeDefaults(purpose))
+        }}
         disabled={submitting}
       />
       <LinkFields
@@ -185,7 +274,7 @@ export function CreateForm({
           enabled={passwordEnabled}
           value={password}
           disabled={submitting}
-          error={error}
+          error={checkpoint || resume ? null : error}
           onEnabledChange={(enabled) => {
             setPasswordEnabled(enabled)
             setError(null)

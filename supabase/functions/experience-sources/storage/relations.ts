@@ -7,23 +7,28 @@ export async function handleExperienceRelations(
   owner: string,
   input: Extract<ExperienceInput, { action: 'relations' | 'set-relations' }>,
 ): Promise<unknown | Response> {
-  await ownedTarget(admin, owner, input.target, input.targetId)
-
   if (input.action === 'set-relations') {
-    const { error } = await admin.rpc('set_experience_source_relations', {
-      p_owner: owner,
-      p_target: input.target,
-      p_target_id: input.targetId,
-      p_references: input.references,
-    })
+    const { data, error } = await admin.rpc(
+      'change_experience_source_relations',
+      {
+        p_owner: owner,
+        p_target: input.target,
+        p_target_id: input.targetId,
+        p_changes: input.changes,
+      },
+    )
 
     if (error) throw error
+
+    return data
   }
+
+  await ownedTarget(admin, owner, input.target, input.targetId)
 
   const { data, error } = await admin
     .from('experience_source_relations')
     .select(
-      'source_id,version_id,source:experience_sources!experience_source_relations_source_id_owner_id_fkey(name,status,current_version_id,updated_at)',
+      'source_id,version_id,source:experience_sources!experience_source_relations_source_id_owner_id_fkey(name,status,conversation_id,current_version_id,updated_at)',
     )
     .eq('owner_id', owner)
     .eq(
@@ -38,11 +43,15 @@ export async function handleExperienceRelations(
     const source = row.source as unknown as {
       name: string
       status: string
+      conversation_id: string | null
       current_version_id: string | null
       updated_at: string
     } | null
 
-    return source?.status === 'ready'
+    return source?.status === 'ready' &&
+      (!source.conversation_id ||
+        (input.target === 'conversation' &&
+          source.conversation_id === input.targetId))
       ? [
           {
             sourceId: row.source_id,

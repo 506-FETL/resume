@@ -1,5 +1,7 @@
 import { PasteFields } from './paste-fields'
-import type { UploadTab, UploadJob, ExperienceUploadDialogProps } from './types'
+import type { ExperienceUploadDialogProps } from './types'
+import { createUploadQueue, type UploadTab } from '../queue'
+import { useStore } from 'zustand'
 import { UploadJobList } from './upload-job-list'
 import { Button } from '@/components/ui/button'
 import { UploadPanel } from './upload-panel'
@@ -12,22 +14,24 @@ import {
 } from '@/components/ui/responsive-dialog'
 import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import type { ExperienceSourceReference } from '@/modules/experience/contracts/types'
-import { ExperienceSourceError } from '@/modules/experience/contracts/types'
 import { persistExperienceUpload } from '@/flows/experience/upload/persist'
 import { useExperienceSourcesStore } from '@/flows/experience/sources'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { cn } from '@/lib/utils'
 import { ClipboardPaste, Upload } from 'lucide-react'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import { experienceError } from '../../library/utils'
 
 export type { ExperienceUploadDialogProps } from './types'
 
 export function ExperienceUploadDialog(props: ExperienceUploadDialogProps) {
   const generation = useExperienceSourcesStore((state) => state.generation)
 
-  return <UploadDialogContent key={generation} {...props} />
+  return (
+    <UploadDialogContent
+      key={generation + '/' + (props.sourceId ?? '')}
+      {...props}
+    />
+  )
 }
 
 function UploadDialogContent({
@@ -41,12 +45,18 @@ function UploadDialogContent({
 }: ExperienceUploadDialogProps) {
   const reduced = useReducedMotion()
   const [tab, setTab] = useState<UploadTab>(initialTab)
-  const [title, setTitle] = useState(sourceName ?? '')
-  const defaultTitle = sourceName ?? '职业背景与经历'
-  const [text, setText] = useState('')
-  const [jobs, setJobs] = useState<UploadJob[]>([])
-  const [saving, setSaving] = useState(false)
-  const savingRef = useRef(false)
+
+  const [queue] = useState(() =>
+    createUploadQueue({
+      sourceId,
+      sourceName,
+      generation: () => useExperienceSourcesStore.getState().generation,
+      invalidate: (id) => useExperienceSourcesStore.getState().invalidate(id),
+      persist: persistExperienceUpload,
+    }),
+  )
+
+  const { jobs, saving, title, text, conflictingName } = useStore(queue.store)
   const [fileError, setFileError] = useState<string | null>(null)
 
   const panelClass = cn(
@@ -56,18 +66,7 @@ function UploadDialogContent({
   )
 
   const onCompleteRef = useRef(onComplete)
-  const pasteDraftRef = useRef({ title, text })
-
-  pasteDraftRef.current = { title, text }
-
-  const pendingPaste = jobs.find(
-    (job) =>
-      job.tab === 'paste' &&
-      job.sourceId === sourceId &&
-      job.name === (title.trim().slice(0, 160) || defaultTitle) &&
-      job.text === text &&
-      job.status !== 'ready',
-  )
+  const sourceNameRef = useRef(sourceName)
 
   const unresolvedPaste = jobs.some(
     (job) => job.tab === 'paste' && job.status === 'unknown',
@@ -79,6 +78,7 @@ function UploadDialogContent({
       : jobs.some((job) => job.file && job.status !== 'ready')
 
   onCompleteRef.current = onComplete
+  sourceNameRef.current = sourceName
 
   // 在浮层隔离背景前移入焦点；切换表单时不再干预用户的光标。
   const focusEntryTab = useCallback(
@@ -97,172 +97,15 @@ function UploadDialogContent({
 
     setTab(initialTab)
     setFileError(null)
-    setJobs((previous) => previous.filter((job) => job.status !== 'ready'))
-  }, [open, initialTab])
-
-  async function run(job: UploadJob) {
-    const generation = useExperienceSourcesStore.getState().generation
-    const firstAttempt = job.status === 'queued'
-
-    const sameAccount = () =>
-      useExperienceSourcesStore.getState().generation === generation
-
-    const update = (patch: Partial<UploadJob>) => {
-      Object.assign(job, patch)
-
-      if (sameAccount())
-        setJobs((current) =>
-          current.map((item) =>
-            item.operationId === job.operationId ? { ...job } : item,
-          ),
-        )
-    }
-
-    update({ controller: new AbortController() })
-
-    try {
-      update({ status: 'reading', error: undefined })
-
-      const result = await persistExperienceUpload({
-        operationId: job.operationId,
-        firstAttempt,
-        sourceId: job.sourceId,
-        name: job.archiveName ?? job.name,
-        extracted: job.extracted,
-        file: job.file,
-        text: job.text,
-        controller: job.controller,
-        onExtracted: (extracted) => {
-          job.extracted = extracted
-        },
-        onSaving: () => {
-          if (!sameAccount()) job.controller.abort()
-
-          job.controller.signal.throwIfAborted()
-          update({ status: 'saving', error: undefined })
-        },
-      })
-
-      if (!sameAccount()) return
-
-      clearCompletedDraft(job)
-
-      update({
-        status: 'ready',
-        file: undefined,
-        extracted: undefined,
-        text: undefined,
-      })
-
-      useExperienceSourcesStore.getState().invalidate(result.source.id)
-
-      return {
-        sourceId: result.source.id,
-        versionId: result.versionId,
-        name: result.source.name,
-      }
-    } catch (cause) {
-      update({
-        status:
-          cause instanceof DOMException && cause.name === 'AbortError'
-            ? 'cancelled'
-            : cause instanceof ExperienceSourceError &&
-                cause.outcome === 'unknown'
-              ? 'unknown'
-              : 'failed',
-        error: experienceError(cause),
-      })
-    }
-  }
-
-  function clearCompletedDraft(job: UploadJob) {
-    const draft = pasteDraftRef.current
-
-    if (
-      job.file ||
-      job.text !== draft.text ||
-      job.name !== (draft.title.trim().slice(0, 160) || defaultTitle)
-    )
-      return
-
-    setText('')
-    setTitle(sourceName ?? '')
-  }
-
-  function addFiles(files: File[]) {
-    const added = files.map(
-      (file): UploadJob => ({
-        operationId: crypto.randomUUID(),
-        tab: 'files',
-        sourceId,
-        name: file.name.slice(0, 160),
-        archiveName: sourceName,
-        file,
-        status: 'queued',
-        controller: new AbortController(),
-      }),
-    )
-
-    setJobs((current) => [...current, ...added])
-  }
+    queue.reopen(sourceNameRef.current)
+  }, [open, initialTab, queue])
 
   async function save() {
-    if (savingRef.current || !canSave) return
+    const result = await queue.save(tab)
 
-    const generation = useExperienceSourcesStore.getState().generation
-    let selected = jobs.filter((job) => job.file && job.status !== 'ready')
-
-    if (tab === 'paste') {
-      const job: UploadJob = pendingPaste ?? {
-        tab: 'paste',
-        operationId: crypto.randomUUID(),
-        sourceId,
-        name: title.trim().slice(0, 160) || defaultTitle,
-        text,
-        status: 'queued',
-        controller: new AbortController(),
-      }
-
-      if (!pendingPaste) setJobs((current) => [...current, job])
-
-      selected = [job]
-    }
-
-    savingRef.current = true
-    setSaving(true)
-
-    try {
-      const queue = selected.entries()
-      const completed: (ExperienceSourceReference | undefined)[] = []
-
-      async function processFiles() {
-        for (const [index, job] of queue) {
-          if (useExperienceSourcesStore.getState().generation !== generation)
-            return
-
-          completed[index] = await run(job)
-        }
-      }
-
-      // 文件读取与上传最多同时处理两份，保留列表和最终引用的选择顺序。
-      await Promise.all(
-        Array.from({ length: Math.min(2, selected.length) }, processFiles),
-      )
-
-      if (useExperienceSourcesStore.getState().generation !== generation) return
-
-      const references = completed.filter(
-        (reference) => reference !== undefined,
-      )
-
-      if (references.length) onCompleteRef.current?.(references)
-      if (selected.every((job) => job.status === 'ready')) onOpenChange(false)
-    } finally {
-      savingRef.current = false
-
-      if (useExperienceSourcesStore.getState().generation === generation)
-        setSaving(false)
-    }
+    if (!result) return
+    if (result.references.length) onCompleteRef.current?.(result.references)
+    if (result.complete) onOpenChange(false)
   }
 
   const files = jobs.filter((job) => job.tab === 'files')
@@ -331,10 +174,15 @@ function UploadDialogContent({
                 jobs={files}
                 single={!!sourceId}
                 saving={saving}
-                onAccept={addFiles}
+                onAccept={(files) => queue.addFiles(files, sourceName)}
                 onError={setFileError}
               />
-              <UploadJobList jobs={files} saving={saving} setJobs={setJobs} />
+              <UploadJobList
+                jobs={files}
+                saving={saving}
+                cancel={queue.cancel}
+                remove={queue.remove}
+              />
             </TabsContent>
             <TabsContent
               value='paste'
@@ -345,13 +193,19 @@ function UploadDialogContent({
               <UploadJobList
                 jobs={jobs.filter((job) => job.tab === 'paste')}
                 saving={saving}
-                setJobs={setJobs}
+                cancel={queue.cancel}
+                remove={queue.remove}
               />
+              {conflictingName && (
+                <p role='alert' className='wrap-anywhere text-sm'>
+                  资料现名为「{conflictingName}」。清空名称可只保存内容。
+                </p>
+              )}
               <PasteFields
                 title={title}
                 text={text}
-                setTitle={setTitle}
-                setText={setText}
+                setTitle={queue.setTitle}
+                setText={queue.setText}
                 disabled={saving || unresolvedPaste}
               />
             </TabsContent>
@@ -379,11 +233,16 @@ function UploadDialogContent({
           {saving && <Spinner />}
           {saving
             ? '正在保存'
-            : (tab === 'paste' && pendingPaste?.status === 'unknown') ||
+            : (tab === 'paste' && unresolvedPaste) ||
                 (tab === 'files' &&
                   files.some((job) => job.status === 'unknown'))
               ? '核对并重试保存'
-              : '保存'}
+              : tab === 'paste' &&
+                  conflictingName &&
+                  title.trim() &&
+                  title.trim() !== conflictingName
+                ? '确认改名并保存'
+                : '保存'}
         </Button>
       </ResponsiveDialogFooter>
     </ResponsiveDialog>

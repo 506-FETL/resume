@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { type ShareManagementStatus as ShareStatusFilter } from '@/modules/share/contracts/management'
+import type { ShareManagementStatus as ShareStatusFilter } from '@/modules/share/contracts/management'
 import type { SharePurpose } from '@/modules/share/contracts/share.types'
 import {
   Archive,

@@ -7,12 +7,11 @@ src/composition/optimization/content-check.ts	static	browser	src/pages/resume/ed
 src/composition/optimization/evidence.ts	static	browser	src/composition/optimization/generate-variant.ts	derivedEvidence,flushPendingEvidence
 src/composition/optimization/evidence.ts	static	browser	src/composition/optimization/transfer.ts	derivedEvidence,flushPendingEvidence
 src/composition/optimization/evidence.ts	static	browser	src/flows/assistant/tools/commands/resume.ts	recordAppliedAiEvidence
+src/composition/optimization/evidence.ts	static	browser	src/flows/optimization/preparation/editor.ts	collectSectionEvidence
 src/composition/optimization/evidence.ts	static	browser	src/flows/optimization/preparation/hooks.ts	flushPendingEvidence,getEvidenceRevision,subscribeEvidence
-src/composition/optimization/evidence.ts	static	browser	src/flows/resume/creation/hooks/use-creation-flow/creation-services.ts	collectSectionEvidence,recordPreparationEvidence
+src/composition/optimization/evidence.ts	static	browser	src/flows/resume/creation/submit.ts	collectSectionEvidence,recordPreparationEvidence
 src/composition/optimization/evidence.ts	static	browser	src/pages/assistant/components/assistant-canvas/change-log/use-change-actions.ts	recordAppliedAiEvidence
-src/composition/optimization/evidence.ts	static	browser	src/pages/resume/editor/components/preparation/components/dialog-content/index.tsx	collectSectionEvidence
 src/composition/optimization/evidence.ts	static	browser	src/pages/resume/editor/hooks/checks/use-resume-checks.ts	derivedEvidence
-src/composition/optimization/evidence.ts	static	browser	src/pages/template/store/submit-creation.ts	collectSectionEvidence,recordPreparationEvidence
 src/composition/optimization/generate-variant.ts	dynamic	browser	src/flows/optimization/variants.ts	runGeneration
 src/composition/optimization/layout-check.ts	static	browser	src/pages/resume/editor/hooks/checks/use-check-layout.ts	checkResumeLayout
 src/composition/optimization/lineage.ts	static	browser	src/composition/optimization/generate-variant.ts	fetchVariantTree
@@ -21,14 +20,10 @@ src/composition/optimization/lineage.ts	static	browser	src/flows/optimization/co
 src/composition/optimization/offline-lineage.ts	static	browser	src/composition/optimization/generate-variant.ts	fetchOfflineVariantTree
 src/composition/optimization/offline-lineage.ts	static	browser	src/flows/optimization/components/jd-variant/hooks/use-lineage.ts	fetchOfflineVariantTree
 src/composition/optimization/preparation.ts	static	browser	src/flows/assistant/evidence.ts	findPreparation
+src/composition/optimization/preparation.ts	static	browser	src/flows/optimization/preparation/editor.ts	updatePreparation
 src/composition/optimization/preparation.ts	static	browser	src/flows/optimization/preparation/hooks.ts	getPreparationRevision,loadPreparation,subscribePreparation
-src/composition/optimization/preparation.ts	static	browser	src/flows/resume/creation/hooks/use-creation-flow/flow.ts	preparationScope,updatePreparation
-src/composition/optimization/preparation.ts	static	browser	src/flows/resume/creation/store.ts	loadImportDraft,saveImportDraft
-src/composition/optimization/preparation.ts	static	browser	src/pages/index/components/import-draft/index.tsx	getPreparationRevision,loadImportDraft,preparationScope,subscribePreparation
-src/composition/optimization/preparation.ts	static	browser	src/pages/resume/editor/components/preparation/components/dialog-content/index.tsx	updatePreparation
+src/composition/optimization/preparation.ts	static	browser	src/flows/resume/creation/hooks/use-creation-flow/creation-services.ts	updatePreparation
 src/composition/optimization/preparation.ts	static	browser	src/pages/resume/editor/utils/check-actions.ts	updatePreparation
-src/composition/optimization/preparation.ts	static	browser	src/pages/template/hooks/use-template-creation.ts	preparationScope
-src/composition/optimization/preparation.ts	static	browser	src/pages/template/store/creation.ts	loadTemplateCreationDraft,saveTemplateCreationDraft
 src/composition/optimization/report-options.ts	static	browser	src/pages/optimize/store/picker-queries.ts	export readMissingOptionScores
 src/composition/optimization/reports.ts	static	browser	src/flows/assistant/tools/commands/queries/cloud-resume.ts	getAtsFromUserId
 src/composition/optimization/reports.ts	static	browser	src/pages/optimize/components/advanced-tools/formatter/save.ts	updateAtsConfig

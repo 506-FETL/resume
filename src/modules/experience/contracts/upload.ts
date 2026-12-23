@@ -5,6 +5,7 @@ export type SaveOptions = {
   sourceId?: string
   conversationId?: string
   name: string
+  expectedName?: string
   extracted: ExtractedExperienceFile
   file?: File
   signal?: AbortSignal

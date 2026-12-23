@@ -1,3 +1,9 @@
-export * from './heading-button'
+export { HeadingButton } from './heading-button'
 
-export * from './use-heading'
+export {
+  type Level,
+  headingIcons,
+  canToggle,
+  isHeadingActive,
+  shouldShowButton,
+} from './use-heading'

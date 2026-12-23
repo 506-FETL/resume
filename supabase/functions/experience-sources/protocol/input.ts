@@ -1,5 +1,6 @@
 import type {
   ExtractedExperienceFile,
+  ExperienceRelationChange,
   ExperienceSourceReference,
 } from '../../shared/experience-source-contract.ts'
 import {
@@ -36,6 +37,7 @@ export type ExperienceInput =
       sourceId?: string
       conversationId?: string
       name: string
+      expectedName?: string
       extracted: ExtractedExperienceFile
     }
   | {
@@ -48,7 +50,7 @@ export type ExperienceInput =
     }
   | { action: 'download'; sourceId: string; versionId?: string }
   | { action: 'text'; sourceId: string; versionId: string }
-  | { action: 'rename'; sourceId: string; name: string }
+  | { action: 'rename'; sourceId: string; name: string; expectedName: string }
   | { action: 'delete'; sourceId: string }
   | { action: 'delete-conversation'; conversationId: string }
   | {
@@ -64,7 +66,7 @@ export type ExperienceInput =
       action: 'set-relations'
       target: 'conversation' | 'resume'
       targetId: string
-      references: ExperienceSourceReference[]
+      changes: ExperienceRelationChange[]
     }
 
 const UUID =
@@ -133,6 +135,29 @@ function references(value: unknown): ExperienceSourceReference[] {
     invalid()
 
   return result
+}
+
+function relationChanges(value: unknown) {
+  if (!Array.isArray(value) || !value.length || value.length > 200)
+    invalid('请重新读取关联状态后再操作。')
+
+  const seen = new Set<string>()
+
+  return value.map((entry) => {
+    const row = object(entry)
+    const sourceId = uuid(row.sourceId).toLowerCase()
+
+    const expectedVersionId =
+      row.expectedVersionId === null ? null : uuid(row.expectedVersionId)
+
+    const versionId = row.versionId === null ? null : uuid(row.versionId)
+
+    if (seen.has(sourceId) || (!expectedVersionId && !versionId)) invalid()
+
+    seen.add(sourceId)
+
+    return { sourceId, expectedVersionId, versionId }
+  })
 }
 
 function extracted(value: unknown): ExtractedExperienceFile {
@@ -255,8 +280,20 @@ export function parseExperienceInput(value: unknown): ExperienceInput {
     case 'operation':
       return { action, operationId: uuid(input.operationId) }
     case 'save':
+    case 'save-version': {
+      if ((action === 'save-version') !== (input.sourceId !== undefined))
+        invalid('请刷新页面后重新保存这个版本。')
+
+      const file = extracted(input.extracted)
+
+      if (
+        input.expectedName !== undefined &&
+        (input.sourceId === undefined || file.kind !== 'paste')
+      )
+        invalid('只有更新文字资料时才能同时修改名称。')
+
       return {
-        action,
+        action: 'save',
         operationId: uuid(input.operationId),
         ...(input.sourceId === undefined
           ? {}
@@ -265,8 +302,13 @@ export function parseExperienceInput(value: unknown): ExperienceInput {
           ? {}
           : { conversationId: uuid(input.conversationId) }),
         name: string(input.name, 160).trim(),
-        extracted: extracted(input.extracted),
+        ...(input.expectedName === undefined
+          ? {}
+          : { expectedName: string(input.expectedName, 160) }),
+        extracted: file,
       }
+    }
+
     case 'read': {
       let blockIds: string[] | undefined
 
@@ -313,7 +355,8 @@ export function parseExperienceInput(value: unknown): ExperienceInput {
       return {
         action,
         sourceId: uuid(input.sourceId),
-        name: string(input.name, 160).trim(),
+        expectedName: string(input.expectedName, 160),
+        name: string(input.newName, 160).trim(),
       }
     case 'delete':
       return { action, sourceId: uuid(input.sourceId) }
@@ -358,7 +401,7 @@ export function parseExperienceInput(value: unknown): ExperienceInput {
 
       return action === 'relations'
         ? { action, target, targetId }
-        : { action, target, targetId, references: references(input.references) }
+        : { action, target, targetId, changes: relationChanges(input.changes) }
     }
 
     default:

@@ -161,16 +161,13 @@ export async function cloneResumeAsDraft(args: {
 
   // 重试只恢复任务状态，绝不从父稿重新铺写正文。
   const { data, error } = await supabase
-    .from('resume_config')
-    .update({
-      derived_status: 'generating',
-      derived_metadata: fields.derived_metadata,
-      description: fields.description,
+    .rpc('transition_resume_variant', {
+      p_resume_id: draftId,
+      p_revision: draft.revision,
+      p_status: 'generating',
+      p_description: fields.description,
+      p_metadata: fields.derived_metadata,
     })
-    .eq('resume_id', draftId)
-    .eq('user_id', owner)
-    .eq('updated_at', draft.revision)
-    .eq('derived_status', 'failed')
     .select(SELECTOR)
     .maybeSingle()
     .overrideTypes<DraftRow | null, { merge: false }>()
@@ -267,15 +264,13 @@ export async function markVariantFailed(
   if (owner !== draft.ownerId) throw new Error('登录状态已改变')
 
   const { data, error } = await supabase
-    .from('resume_config')
-    .update({
-      derived_status: 'failed',
-      description: `派生失败：${errorMessage.slice(0, 200)}`,
+    .rpc('transition_resume_variant', {
+      p_resume_id: draft.draftId,
+      p_revision: draft.revision,
+      p_status: 'failed',
+      p_description: `派生失败：${errorMessage.slice(0, 200)}`,
+      p_metadata: null,
     })
-    .eq('resume_id', draft.draftId)
-    .eq('user_id', owner)
-    .eq('derived_status', 'generating')
-    .eq('updated_at', draft.revision)
     .select('resume_id,updated_at,derived_status')
     .maybeSingle()
 

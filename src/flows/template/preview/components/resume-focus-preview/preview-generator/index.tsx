@@ -10,11 +10,13 @@ import { normalizeResumeAppearance } from '@/modules/resume/contracts/schema/con
 
 export default function PreviewGenerator({
   snapshot,
+  projectionReferenceDate,
   signal,
   retry,
   onReady,
   onError,
 }: {
+  projectionReferenceDate: string
   snapshot: PersistedResumeSnapshot
   signal: AbortSignal
   retry: boolean
@@ -30,8 +32,6 @@ export default function PreviewGenerator({
     () => normalizeResumeAppearance(snapshot),
     [snapshot],
   )
-
-  const projectionReferenceDate = new Date().toISOString().slice(0, 10)
 
   const {
     resource,

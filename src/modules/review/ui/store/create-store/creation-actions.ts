@@ -6,9 +6,9 @@ import {
   removePendingCreationFromThreads,
   updatePendingCreationDelivery,
 } from '../pending-creations.ts'
-import { applyCommentEventsToThreadReadStates } from '../read-state.ts'
 import type { ResumeCommentStore, ResumeCommentStoreState } from '../types.ts'
-import { orderThreads } from './order-threads'
+import { mergeThreadUpdates } from './thread-updates'
+import { threadView } from './thread-view'
 
 export function createCreationActions(
   set: ResumeCommentStore['setState'],
@@ -28,13 +28,11 @@ export function createCreationActions(
 
       set((state) => {
         const thread = createPendingThread(pending)
-        const threadsById = { ...state.threadsById, [thread.id]: thread }
 
         return {
-          threadsById,
-          orderedThreadIds: orderThreads(
-            Object.values(threadsById),
-            state.scope,
+          ...threadView(
+            { ...state.baseThreadsById, [thread.id]: thread },
+            state,
           ),
           activeThreadId: thread.id,
           pendingCreationsByRequestId: {
@@ -48,17 +46,21 @@ export function createCreationActions(
     },
     enqueuePendingReply: (input) => {
       const state = get()
-      const thread = state.threadsById[input.threadId]
+      const thread = state.baseThreadsById[input.threadId]
 
-      if (!thread || thread.localOnly) return null
+      if (!thread || thread.localOnly || !state.threadsById[thread.id])
+        return null
 
       const pending = createPendingReplyRecord(input)
 
       set({
-        threadsById: {
-          ...state.threadsById,
-          [thread.id]: appendPendingReply(thread, pending),
-        },
+        ...threadView(
+          {
+            ...state.baseThreadsById,
+            [thread.id]: appendPendingReply(thread, pending),
+          },
+          state,
+        ),
         pendingCreationsByRequestId: {
           ...state.pendingCreationsByRequestId,
           [pending.requestId]: pending,
@@ -73,14 +75,17 @@ export function createCreationActions(
 
       if (!pending) return null
 
-      set({
-        threadsById: updatePendingCreationDelivery(
-          state.threadsById,
-          pending,
-          'sending',
-          null,
+      set(
+        threadView(
+          updatePendingCreationDelivery(
+            state.baseThreadsById,
+            pending,
+            'sending',
+            null,
+          ),
+          state,
         ),
-      })
+      )
 
       return pending
     },
@@ -89,21 +94,22 @@ export function createCreationActions(
         const pending = state.pendingCreationsByRequestId[requestId]
 
         return pending
-          ? {
-              threadsById: updatePendingCreationDelivery(
-                state.threadsById,
+          ? threadView(
+              updatePendingCreationDelivery(
+                state.baseThreadsById,
                 pending,
                 'failed',
                 message,
               ),
-            }
-          : {}
+              state,
+            )
+          : state
       }),
     discardPendingCreation: (requestId) =>
       set((state) => {
         const pending = state.pendingCreationsByRequestId[requestId]
 
-        if (!pending) return {}
+        if (!pending) return state
 
         const pendingCreationsByRequestId = {
           ...state.pendingCreationsByRequestId,
@@ -112,16 +118,12 @@ export function createCreationActions(
         delete pendingCreationsByRequestId[requestId]
 
         const threadsById = removePendingCreationFromThreads(
-          state.threadsById,
+          state.baseThreadsById,
           pending,
         )
 
         return {
-          threadsById,
-          orderedThreadIds: orderThreads(
-            Object.values(threadsById),
-            state.scope,
-          ),
+          ...threadView(threadsById, state),
           activeThreadId:
             pending.kind === 'thread' &&
             state.activeThreadId === pending.threadId
@@ -131,56 +133,20 @@ export function createCreationActions(
         }
       }),
     settlePendingCreation: (requestId, input) =>
-      set((state) => {
-        const pending = state.pendingCreationsByRequestId[requestId]
-
-        const threadsById = pending
-          ? removePendingCreationFromThreads(state.threadsById, pending)
-          : { ...state.threadsById }
-
-        if (input.thread) threadsById[input.thread.id] = input.thread
-
-        const pendingCreationsByRequestId = {
-          ...state.pendingCreationsByRequestId,
-        }
-
-        delete pendingCreationsByRequestId[requestId]
-
-        const uniqueEvents = new Map(
-          state.events.map((event) => [event.eventSeq, event]),
-        )
-
-        uniqueEvents.set(input.event.eventSeq, input.event)
-
-        return {
-          threadsById,
-          orderedThreadIds: orderThreads(
-            Object.values(threadsById),
-            state.scope,
-          ),
-          counts: input.counts,
-          events: [...uniqueEvents.values()]
-            .sort((left, right) => left.eventSeq - right.eventSeq)
-            .slice(-500),
-          lastEventSeq: Math.max(state.lastEventSeq, input.eventSeq),
-          threadReadStateById: applyCommentEventsToThreadReadStates(
-            state.threadReadStateById,
-            [input.event],
-          ),
-          activeThreadId:
-            pending?.kind === 'thread' &&
-            state.activeThreadId === pending.threadId
-              ? (input.thread?.id ?? input.event.threadId)
-              : state.activeThreadId,
-          pendingCreationsByRequestId,
-          commentRenderKeys:
-            pending && input.event.commentId
-              ? {
-                  ...state.commentRenderKeys,
-                  [input.event.commentId]: pending.commentId,
-                }
-              : state.commentRenderKeys,
-        }
-      }),
+      set((state) =>
+        mergeThreadUpdates(state, {
+          source: 'receipt',
+          threads: input.thread ? [input.thread] : [],
+          events: [
+            {
+              ...input.event,
+              eventSeq: input.event.eventSeq || input.eventSeq,
+              threadId: input.event.threadId ?? input.thread?.id ?? null,
+              clientRequestId: requestId,
+            },
+          ],
+          eventSeq: input.eventSeq,
+        }),
+      ),
   }
 }

@@ -154,10 +154,11 @@ export const workspaceSources: Record<string, string[]> = {
     'pages/index/utils',
     'pages/index/hooks/dashboard-insights/resource-store',
     'pages/index/hooks/dashboard-insights/jobs',
-    'pages/index/hooks/dashboard-insights/queries',
     'pages/index/hooks/dashboard-insights/resources',
   ],
   'ats-summary': [
+    'modules/tracker/contracts/follow-up',
+    'modules/optimization/contracts/suggestion-values',
     'modules/tracker/domain/process/follow-up',
     'modules/optimization/domain/ats/constants',
     'modules/optimization/domain/ats/result/values',
@@ -169,7 +170,6 @@ export const workspaceSources: Record<string, string[]> = {
     'modules/resume/adapters/indexeddb/storage/database',
     'modules/resume/adapters/indexeddb/read-model',
     'composition/resume/offline/local-availability',
-    'modules/template/domain/list-binding',
     'modules/resume/contracts/schema/template-binding',
   ],
   'resume-cards': [

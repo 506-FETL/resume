@@ -1,3 +1,5 @@
+import { WorkflowRevisionConflict } from '../../contracts/errors'
+import { isWorkflowWrite, workflowRevision } from '../../contracts/commands'
 import type { PersistenceRuntime } from '../workflow/runtime'
 import type { WorkflowDrafts } from './workflow-drafts'
 import type { Runtime, JobFieldsPatch, WorkflowField } from '../workflow/types'
@@ -24,7 +26,13 @@ export function createFieldWrites(
     runtime: Runtime,
     patch: JobFieldsPatch,
   ) => {
-    if ('id' in patch || 'created_at' in patch || 'user_id' in patch)
+    if (
+      'workflow_revision' in patch ||
+      'workflowLoaded' in patch ||
+      'id' in patch ||
+      'created_at' in patch ||
+      'user_id' in patch
+    )
       throw new Error('不能修改职位标识或归属信息')
 
     const current = find(id)!
@@ -67,6 +75,16 @@ export function createFieldWrites(
       if (!isLive(id, runtime)) throw new Error('该职位已删除或不可用')
 
       const accepted: JobFieldsPatch = { updated_at: saved.updated_at }
+
+      if (isWorkflowWrite(patch)) {
+        accepted.workflow_revision = workflowRevision(saved)
+        runtime.baseline = {
+          ...runtime.baseline,
+          workflow_revision: accepted.workflow_revision,
+        }
+
+        bump(runtime, 'workflow_revision')
+      }
 
       fields.forEach((field, index) => {
         runtime.baseline = { ...runtime.baseline, [field]: saved[field] }
@@ -229,16 +247,39 @@ export function createFieldWrites(
 
       const original = find(id)!
       const versions = { ...runtime.versions }
-      const saved = await save()
+
+      fields.forEach((field) => runtime.inFlight.add(field))
+
+      let saved: Pick<JobApplication, K>
+
+      try {
+        saved = await save()
+      } finally {
+        fields.forEach((field) => runtime.inFlight.delete(field))
+      }
+
       const accepted: JobFieldsPatch = {}
 
       if (!isLive(id, runtime)) throw new Error('该职位已删除或不可用')
+
+      if (
+        'workflow_revision' in saved &&
+        (runtime.dirty.size ||
+          fields.some((field) => runtime.versions[field] !== versions[field]))
+      )
+        throw new WorkflowRevisionConflict()
 
       for (const field of fields) {
         runtime.baseline = { ...runtime.baseline, [field]: saved[field] }
 
         if (runtime.versions[field] === versions[field])
           Object.assign(accepted, { [field]: saved[field] })
+      }
+
+      if ('workflow_revision' in accepted) {
+        bump(runtime, 'workflow_revision')
+        accepted.workflowLoaded = true
+        runtime.baseline = { ...runtime.baseline, workflowLoaded: true }
       }
 
       merge(id, accepted)

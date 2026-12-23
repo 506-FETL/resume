@@ -1,5 +1,6 @@
 import type { StoreApi } from 'zustand/vanilla'
 import type { CommentAnchor } from '../../contracts/anchors.ts'
+import type { CommentEditTarget } from '../../domain/comment-edit'
 import type {
   CommentAuthor,
   CommentErrorCode,
@@ -66,28 +67,47 @@ export type CommentConnectionState = 'idle' | 'connecting' | 'live' | 'offline'
 
 export type CommentAccessState = 'active' | 'read_only' | 'unavailable'
 
-export interface CommentMutationSnapshot {
-  threadsById: Record<string, ResumeCommentThread>
-  orderedThreadIds: string[]
+export type CommentMutationSnapshot =
+  | { kind: 'pending' }
+  | { kind: 'remove'; threadId: string; revision: number }
+  | {
+      kind: 'comment'
+      threadId: string
+      commentId: string
+      revision: number
+      update:
+        | { body: string; editedAt: string }
+        | { body: ''; deletedAt: string }
+    }
+
+interface ThreadMutation {
+  thread: ResumeCommentThread | null
+  removedThreadId?: string | null
   counts: CommentThreadCounts
-  activeThreadId: string | null
-  hoveredThreadId: string | null
+  event: ResumeCommentEvent
+  eventSeq: number
 }
 
-export interface ResumeCommentStoreState {
+interface CommentDrafts {
+  draftsByThreadKey: Record<string, string>
+  editTargetsByKey: Record<string, CommentEditTarget>
+}
+
+export interface ResumeCommentStoreState extends CommentDrafts {
   scope: CommentScopeSummary | null
   scopeEpoch: number
   version: CommentVersionReference | null
   counts: CommentThreadCounts
   accessibleScopes: AccessibleCommentScopeSummary[]
+  baseThreadsById: Record<string, ResumeCommentThread>
+  optimisticMutations: Record<string, CommentMutationSnapshot>
   threadsById: Record<string, ResumeCommentThread>
   orderedThreadIds: string[]
   events: ResumeCommentEvent[]
   activeThreadId: string | null
   hoveredThreadId: string | null
   selection: PendingCommentSelection | null
-  draftsByThreadKey: Record<string, string>
-  draftsByScopeId: Record<string, Record<string, string>>
+  draftsByScopeId: Record<string, CommentDrafts>
   preserveDraftsOnNextScope: boolean
   relinkThreadId: string | null
   relinkError: string | null
@@ -120,29 +140,12 @@ export interface ResumeCommentStoreState {
     events: ResumeCommentEvent[]
     eventSeq: number
   }) => void
-  applyMutation: (input: {
-    thread: ResumeCommentThread | null
-    removedThreadId?: string | null
-    counts: CommentThreadCounts
-    event: ResumeCommentEvent
-    eventSeq: number
-  }) => void
+  applyMutation: (input: ThreadMutation) => void
   applyOptimisticMutation: (input: {
     entityKey: string
-    thread?: ResumeCommentThread | null
-    removedThreadId?: string | null
-    counts?: CommentThreadCounts
+    change?: CommentMutationSnapshot
   }) => CommentMutationSnapshot
-  commitMutation: (
-    entityKey: string,
-    input: {
-      thread: ResumeCommentThread | null
-      removedThreadId?: string | null
-      counts: CommentThreadCounts
-      event: ResumeCommentEvent
-      eventSeq: number
-    },
-  ) => void
+  commitMutation: (entityKey: string, input: ThreadMutation | null) => void
   rollbackMutation: (
     entityKey: string,
     snapshot: CommentMutationSnapshot,
@@ -189,6 +192,11 @@ export interface ResumeCommentStoreState {
   setHoveredThread: (threadId: string | null) => void
   setSelection: (selection: PendingCommentSelection | null) => void
   setDraft: (threadKey: string, value: string) => void
+  beginCommentEdit: (
+    thread: ResumeCommentThread,
+    commentId: string,
+    acceptLatest?: boolean,
+  ) => void
   clearDraft: (threadKey: string) => void
   preserveDraftsForNextScope: () => void
   beginScopeSwitch: () => void

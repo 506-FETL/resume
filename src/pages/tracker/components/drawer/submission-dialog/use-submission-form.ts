@@ -1,4 +1,4 @@
-import { trackerBusinessDate } from '@/modules/tracker/domain/process/business-date'
+import { trackerBusinessDate } from '@/modules/tracker/contracts/follow-up'
 import type { SubmissionFormProps } from './types'
 import type {
   JobSubmission,
@@ -12,17 +12,10 @@ import type { SubmissionResult } from '@/modules/tracker/application/commands/su
 import { useTrackerResumeName } from '../../../lib/resume-resources'
 import useTrackerStore from '../../../store'
 
-export function useSubmissionForm({
-  jobId,
-  requestId,
-  correctingRecord,
-  onClose,
-}: SubmissionFormProps) {
+export function useSubmissionForm(props: SubmissionFormProps) {
+  const { jobId, correctingRecord, onClose } = props
   const correcting = Boolean(correctingRecord)
-
-  const [session] = useState(() =>
-    openSubmission({ jobId, requestId, correctingRecord }),
-  )
+  const [session] = useState(() => openSubmission(props))
 
   const reduce = useReducedMotion()
   const returnFocusRef = useRef(document.activeElement)
@@ -62,7 +55,11 @@ export function useSubmissionForm({
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [uncertain, setUncertain] = useState(false)
+
+  const [issue, setIssue] = useState<'uncertain' | 'revision-conflict' | null>(
+    null,
+  )
+
   const [savedRecord, setSavedRecord] = useState<JobSubmission | null>(null)
 
   const run = async (command: () => Promise<SubmissionResult>) => {
@@ -76,7 +73,11 @@ export function useSubmissionForm({
 
       if (result.kind === 'stale') return
 
-      setUncertain(result.kind === 'uncertain')
+      setIssue(
+        result.kind === 'uncertain' || result.kind === 'revision-conflict'
+          ? result.kind
+          : null,
+      )
 
       if ('record' in result) setSavedRecord(result.record)
       if (result.kind === 'saved') close()
@@ -134,7 +135,8 @@ export function useSubmissionForm({
     busy,
     error,
     setError,
-    uncertain,
+    uncertain: issue === 'uncertain',
+    revisionConflict: issue === 'revision-conflict',
     savedRecord,
     refreshSaved: () => run(session.refresh),
     save,

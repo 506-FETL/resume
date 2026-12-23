@@ -1,3 +1,4 @@
+import { TrackerProcessError } from '../contracts/errors'
 import type { AccountGuard, TrackerAccountScope } from '../contracts/account'
 import type { JobContext } from '../contracts/job-reference'
 
@@ -13,6 +14,7 @@ export interface JobContextRepository {
     owner: string,
     jobId: string,
     resumeId: string,
+    expectedResumeId?: string | null,
   ): Promise<JobContext | null>
   description(
     owner: string,
@@ -73,29 +75,62 @@ export function createJobContext({
     return requireJob(job)
   }
 
-  async function bindJobResume(jobId: string, resumeId: string) {
+  async function bindJobResume(
+    jobId: string,
+    resumeId: string,
+    isCurrent: () => boolean = () => true,
+    expectedResumeId?: string | null,
+  ) {
     assertJobId(jobId)
 
     const scope = account.getTrackerAccountScope()
     const user = await currentUser()
+    const guard = account.createTrackerAccountGuard(scope)
 
-    account.createTrackerAccountGuard(scope)(user?.id ?? null)
+    function checkTarget() {
+      guard(user?.id ?? null)
+
+      if (!isCurrent())
+        throw new TrackerProcessError('岗位已切换，请回原岗位核实关联')
+    }
+
+    checkTarget()
 
     const owns = await jobs.ownsResume(user!.id, resumeId)
 
-    account.assertTrackerAccountScope(scope)
+    checkTarget()
 
-    if (!owns) throw new Error('只能关联自己的云端简历')
+    if (!owns)
+      throw new TrackerProcessError('只能关联自己的云端简历', null, 'forbidden')
 
-    const result = await jobs.bind(user!.id, jobId, resumeId)
+    let job = await jobs.bind(user!.id, jobId, resumeId, expectedResumeId)
 
-    account.assertTrackerAccountScope(scope)
+    checkTarget()
 
-    const job = requireJob(result)
+    if (!job && expectedResumeId !== undefined) {
+      // 原请求已成功但回执丢失时只读回结果，其他新绑定不能被旧操作覆盖。
+      job = await jobs.read(user!.id, jobId, true)
+      checkTarget()
+
+      if (job && job.resumeId !== resumeId)
+        throw new TrackerProcessError(
+          '岗位关联的简历已更换，请回岗位核实',
+          jobId,
+        )
+    }
+
+    const saved = requireJob(job)
+
+    if (
+      saved.id !== jobId ||
+      saved.userId !== user!.id ||
+      saved.resumeId !== resumeId
+    )
+      throw new TrackerProcessError('未能核实岗位关联，请重新打开岗位')
 
     jobsChanged(user!.id)
 
-    return job
+    return saved
   }
 
   async function readJobContextDescription(

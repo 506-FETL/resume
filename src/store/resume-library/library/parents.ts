@@ -1,7 +1,8 @@
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { getOfflineResumeSummariesByIds } from '@/composition/resume/catalog/local-library'
 import { getResumeLibraryParents } from '@/composition/resume/catalog/library'
 import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/resume/contracts/catalog'
-import { getErrorMessage } from '@/utils'
+import { getErrorMessage } from '@/utils/error'
 import type { ResumeItem } from '../items/item'
 import type { LibraryGet, LibraryRuntime, LibrarySet } from './types'
 
@@ -81,8 +82,8 @@ export async function loadLibraryParents(
   )
 
   const fresh = needed.filter((id) => !requests.has(id))
-  const local = fresh.filter((id) => id.startsWith('local-'))
-  const cloud = fresh.filter((id) => !id.startsWith('local-'))
+  const local = fresh.filter(isOfflineResumeId)
+  const cloud = fresh.filter((id) => !isOfflineResumeId(id))
 
   if (fresh.some((id) => state.libraryParentErrors[id])) {
     const errors = { ...state.libraryParentErrors }

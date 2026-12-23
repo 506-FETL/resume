@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 import { useResumeCommentClient, useResumeCommentStore } from '../../context'
 import { useCommentActions } from '../../hooks/use-comment-actions.ts'
 import { CommentComposer } from '../composer/comment-composer.tsx'
-import { CommentTree } from './tree.tsx'
+import { CommentTree } from './comment-tree'
 import { isCurrentCommentAuthor } from '../types.ts'
 
 const COMMENT_SECTION_LABELS: Record<string, string> = {
@@ -83,7 +83,10 @@ export function ThreadDetail({
   footer?: ReactNode
 }) {
   const actions = useCommentActions()
-  const [confirmingThreadDelete, setConfirmingThreadDelete] = useState(false)
+
+  const [deleteTarget, setDeleteTarget] = useState<ResumeCommentThread | null>(
+    null,
+  )
 
   const [replyTarget, setReplyTarget] = useState<{
     commentId: string
@@ -95,6 +98,15 @@ export function ThreadDetail({
   const relinkError = useResumeCommentStore((state) => state.relinkError)
   const cancelRelink = useResumeCommentStore((state) => state.cancelRelink)
   const accessState = useResumeCommentStore((state) => state.accessState)
+  const deleteKey = `thread:${thread.id}:delete`
+
+  const deleting = useResumeCommentStore(
+    (state) => state.pendingEntities[deleteKey],
+  )
+
+  const deleteError = useResumeCommentStore(
+    (state) => state.mutationErrors[deleteKey],
+  )
 
   const hasPendingCreation = useResumeCommentStore((state) =>
     Object.values(state.pendingCreationsByRequestId).some(
@@ -161,23 +173,21 @@ export function ThreadDetail({
           </Button>
         ) : null}
         {permissions.canModerateAll && !thread.localOnly ? (
-          confirmingThreadDelete ? (
+          deleteTarget?.id === thread.id &&
+          deleteTarget.revision === thread.revision ? (
             <div className='flex items-center gap-1'>
               <Button
                 size='xs'
                 variant='destructive'
-                onClick={() =>
-                  actions
-                    .deleteThread(thread)
-                    .then((response) => response && onBack())
-                }
+                disabled={deleting}
+                onClick={() => actions.deleteThread(deleteTarget)}
               >
                 确认删除
               </Button>
               <Button
                 size='xs'
                 variant='ghost'
-                onClick={() => setConfirmingThreadDelete(false)}
+                onClick={() => setDeleteTarget(null)}
               >
                 取消
               </Button>
@@ -187,7 +197,8 @@ export function ThreadDetail({
               size='icon-sm'
               variant='ghost'
               aria-label='删除评论线程'
-              onClick={() => setConfirmingThreadDelete(true)}
+              disabled={deleting}
+              onClick={() => setDeleteTarget(thread)}
             >
               <Trash2 />
             </Button>
@@ -245,9 +256,9 @@ export function ThreadDetail({
           onReply={setReplyTarget}
         />
       </div>
-      {actions.errorMessage ? (
+      {actions.errorMessage || deleteError ? (
         <p role='alert' className='shrink-0 px-4 py-2 text-xs text-destructive'>
-          {actions.errorMessage}
+          {actions.errorMessage ?? deleteError}
         </p>
       ) : null}
       {permissions.canCreate &&

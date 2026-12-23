@@ -21,18 +21,13 @@ export function useChangeActions(model: CanvasModel) {
       state.pendingMessageUpdates.length > 0,
   )
 
-  const [localUndone, setLocalUndone] = useState<Map<string, boolean>>(
-    () => new Map(),
-  )
-
   const [pendingId, setPendingId] = useState<string | null>(null)
   const [pendingRetryId, setPendingRetryId] = useState<string | null>(null)
   const [undoAllPending, setUndoAllPending] = useState(false)
   const [reapplyPending, setReapplyPending] = useState(false)
   const [retryAllPending, setRetryAllPending] = useState(false)
 
-  const isUndoneItem = (change: CanvasChange): boolean =>
-    localUndone.get(change.id) ?? Boolean(change.undone)
+  const isUndoneItem = (change: CanvasChange): boolean => Boolean(change.undone)
 
   const handleUndo = async (change: CanvasChange) => {
     return runCanvasWrite(async () => {
@@ -59,8 +54,6 @@ export function useChangeActions(model: CanvasModel) {
             change.undo.before,
           ),
         )
-
-        setLocalUndone((prev) => new Map(prev).set(change.id, true))
 
         const saved = await markChangeState(change.id, true, messagesSnapshot)
 
@@ -114,8 +107,6 @@ export function useChangeActions(model: CanvasModel) {
           detail.before,
         )
 
-        setLocalUndone((prev) => new Map(prev).set(change.id, false))
-
         const saved = await markChangeState(change.id, false, messagesSnapshot)
 
         bumpCanvasRefresh()
@@ -159,8 +150,6 @@ export function useChangeActions(model: CanvasModel) {
                 change.undo!.before,
               ),
             )
-
-            setLocalUndone((prev) => new Map(prev).set(change.id, true))
 
             if (await markChangeState(change.id, true, messagesSnapshot))
               successCount++
@@ -228,8 +217,6 @@ export function useChangeActions(model: CanvasModel) {
               detail.after,
               detail.before,
             )
-
-            setLocalUndone((prev) => new Map(prev).set(change.id, false))
 
             if (await markChangeState(change.id, false, messagesSnapshot))
               successCount++

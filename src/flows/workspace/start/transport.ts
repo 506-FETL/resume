@@ -1,3 +1,4 @@
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { WORKSPACE_PATH } from '@/lib/workspace-path'
 import { asList, messages } from './stream'
 import { matchesCards } from './query'
@@ -37,7 +38,7 @@ export function createOpeningTransport(
   }
 
   const unsubscribe = subscribeResumeReadChanges((id) => {
-    if (!id?.startsWith('local-')) close()
+    if (!isOfflineResumeId(id)) close()
   })
 
   function start(body: string, authorization?: string) {

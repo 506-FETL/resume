@@ -1,18 +1,27 @@
 import type {
   JobSubmission,
+  SubmissionCorrection,
   SubmissionInput,
-  SubmissionMaterialInput,
 } from '../../contracts/submissions'
 import type { TrackerRequestGuard } from '../../contracts/account'
+import { SubmissionSaveError } from '../../contracts/errors'
 import { invokeSubmission } from './invoke'
 
 export async function recordJobSubmission(
   input: SubmissionInput,
   assertUser?: TrackerRequestGuard,
 ): Promise<JobSubmission> {
-  const { file, ...fields } = input
+  const { file, expectedWorkflowRevision, ...fields } = input
 
-  return invokeSubmission({ ...fields, action: 'record' }, file, assertUser)
+  return invokeSubmission(
+    {
+      ...fields,
+      action: 'record',
+      expected_workflow_revision: expectedWorkflowRevision,
+    },
+    file,
+    assertUser,
+  )
 }
 
 export async function resolveJobSubmission(
@@ -46,14 +55,21 @@ export async function updateJobSubmissionDetails(
 
 export async function correctJobSubmissionMaterial(
   id: string,
-  material: SubmissionMaterialInput & { jobId: string; reason: string },
+  material: SubmissionCorrection,
   assertUser?: TrackerRequestGuard,
 ): Promise<JobSubmission> {
   const { file, ...fields } = material
 
-  return invokeSubmission(
+  const saved = await invokeSubmission(
     { ...fields, id, action: 'correct-material' },
     file,
     assertUser,
   )
+
+  const { correctionOperationId, ...record } = saved ?? {}
+
+  if (!correctionOperationId || correctionOperationId !== material.operationId)
+    throw new SubmissionSaveError('未收到本次更正的回执', 'unknown')
+
+  return record
 }

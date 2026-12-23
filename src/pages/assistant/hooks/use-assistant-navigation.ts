@@ -18,7 +18,7 @@ import {
   loadAssistantMessages,
   useConversationReadScope,
 } from './conversation/conversation-reads'
-import { getErrorMessage } from '@/utils'
+import { getErrorMessage } from '@/utils/error'
 import { useExperienceSourcesStore } from '@/flows/experience/sources'
 import useAssistantStore, { cancelActiveAssistantRun } from '../store'
 import {

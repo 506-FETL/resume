@@ -14,6 +14,7 @@ import type {
 
 export const SHARE_SELECT = `
   id,
+  settings_revision,
   resume_id,
   user_id,
   token,
@@ -84,6 +85,12 @@ export function toRecord(row: Record<string, any>): ResumeShareRecord {
     version,
     ...record
   } = row
+
+  if (
+    !Number.isSafeInteger(record.settings_revision) ||
+    record.settings_revision < 0
+  )
+    throw new Error('无法核实分享设置的修订，请刷新后重试')
 
   const currentRelease = toReleaseSummary(current_release)
 

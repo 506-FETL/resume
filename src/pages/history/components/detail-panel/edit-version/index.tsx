@@ -15,7 +15,7 @@ import {
 import { createDeferredComponent } from '@/components/deferred-content'
 import { FormSkeleton } from '@/components/loading-skeleton'
 import { useHistoryDialogMotion } from '../../../hooks/use-history-dialog-motion'
-import { historyComponent } from '../../../utils/load-component'
+import { loadComponent } from '@/lib/loading/load-component'
 import {
   applyMetadataDraftPatch,
   createMetadataDraft,
@@ -25,7 +25,7 @@ import useHistoryStore from '../../../store'
 import DetailDiscardDialog from '../discard-dialog'
 
 const VersionMetadataFields = createDeferredComponent(
-  historyComponent(
+  loadComponent(
     () => import('../../shared/version-metadata-fields'),
     'VersionMetadataFields',
   ),
@@ -41,11 +41,12 @@ export default function EditVersion({
 }) {
   const [open, setOpen] = useState(false)
   const [discard, setDiscard] = useState(false)
+  const [original, setOriginal] = useState(version)
   const [draft, setDraft] = useState(() => createMetadataDraft(version))
   const saving = useHistoryStore((s) => s.savingMetadata)
   const motion = useHistoryDialogMotion()
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const dirty = isMetadataDraftDirty(draft, version)
+  const dirty = isMetadataDraftDirty(draft, original)
 
   function changeOpen(next: boolean) {
     if (saving) return
@@ -55,7 +56,10 @@ export default function EditVersion({
       return
     }
 
-    if (next) setDraft(createMetadataDraft(version))
+    if (next) {
+      setOriginal(version)
+      setDraft(createMetadataDraft(version))
+    }
 
     setOpen(next)
   }
@@ -65,7 +69,7 @@ export default function EditVersion({
 
     const updated = await useHistoryStore
       .getState()
-      .updateVersionMetadata(version.id, draft)
+      .updateVersionMetadata(original, draft)
 
     if (updated) setOpen(false)
   }
@@ -96,7 +100,7 @@ export default function EditVersion({
           <DialogTitle>
             编辑版本信息{' '}
             <span className='ml-1 text-sm text-muted-foreground'>
-              V{version.version_no}
+              V{original.version_no}
             </span>
           </DialogTitle>
           <DialogDescription className='sr-only'>

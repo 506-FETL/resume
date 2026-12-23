@@ -1,6 +1,23 @@
 import type { ResumeShareRecord } from './share.types'
 
+export interface SettingsPayload {
+  showPhone?: boolean
+  showEmail?: boolean
+  label: string | null
+  expiresAt: string | null
+  password: string | null | undefined
+  allowComments: boolean
+}
+
+export type ShareSettingsWrite =
+  | { expectedRevision: number; changes: Partial<SettingsPayload> }
+  | { activationOperationId: string; password: string }
+
 export const SHARE_PAGE_SIZE = 20
+
+export const SHARE_LABEL_LIMIT = 120
+
+export const SHARE_PASSWORD_LIMIT = 128
 
 export type ShareManagementStatus =
   | 'all'

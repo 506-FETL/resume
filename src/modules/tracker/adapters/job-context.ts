@@ -47,29 +47,38 @@ export const jobContextQueries: Omit<JobContextRepository, 'ownsResume'> = {
       .eq('user_id', owner)
       .eq(jobResumeOwner, owner)
 
-    const { data, error } = await (
+    const { data, error, status } = await (
       signal ? query.abortSignal(signal) : query
     ).single<JobContextRow>()
 
-    return error || !data ? null : toJobContext(data)
+    if (error && error.code !== 'PGRST116')
+      throw trackerProcessError(error, status)
+
+    return data ? toJobContext(data) : null
   },
-  async bind(owner, jobId, resumeId) {
-    const { data, error } = await supabase
+  async bind(owner, jobId, resumeId, expectedResumeId) {
+    const query = supabase
       .from('company')
       .update({ resume_id: resumeId })
       .eq('id', jobId)
       .eq('user_id', owner)
+
+    if (expectedResumeId === null) query.is('resume_id', null)
+    else if (expectedResumeId !== undefined)
+      query.eq('resume_id', expectedResumeId)
+
+    const { data, error, status } = await query
       .select(JOB_CONTEXT_FIELDS)
       .eq(jobResumeOwner, owner)
       .single<JobContextRow>()
 
     if (error?.code === 'PGRST116') return null
-    if (error) throw trackerProcessError(error)
+    if (error) throw trackerProcessError(error, status)
 
     return data && toJobContext(data)
   },
   async description(owner, jobId, resumeId) {
-    const { data, error } = await supabase
+    const { data, error, status } = await supabase
       .from('company')
       .select('jd_text')
       .eq('id', jobId)
@@ -77,6 +86,9 @@ export const jobContextQueries: Omit<JobContextRepository, 'ownsResume'> = {
       .eq('resume_id', resumeId)
       .single()
 
-    return error || !data ? null : (data.jd_text ?? '')
+    if (error && error.code !== 'PGRST116')
+      throw trackerProcessError(error, status)
+
+    return data ? (data.jd_text ?? '') : null
   },
 }

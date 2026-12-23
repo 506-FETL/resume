@@ -1,4 +1,4 @@
-export type { CrossListDropResult, CrossListScrollArea } from './types'
+export type { CrossListDropResult } from './types'
 
 export { CrossListDragProvider } from './provider'
 

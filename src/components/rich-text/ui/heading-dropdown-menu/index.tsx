@@ -1,3 +1,1 @@
-export * from './heading-dropdown-menu'
-
-export * from './use-heading-dropdown-menu'
+export { HeadingDropdownMenu } from './heading-dropdown-menu'

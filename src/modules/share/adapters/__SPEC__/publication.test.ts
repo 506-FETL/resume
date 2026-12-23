@@ -14,9 +14,20 @@ import {
 } from '../../application/__SPEC__/fixtures'
 import { bindReleaseCreation } from '../../application/create-release'
 import { insertShareRelease } from '../supabase/create-release'
-import { publishResumeShareRelease } from '../supabase/release-publication'
-import { updateResumeShareSettings } from '../supabase/owner-actions'
-import { UnknownActivationResult } from '../../contracts/publication'
+import {
+  publishResumeShareRelease,
+  toPublishError,
+} from '../supabase/release-publication'
+import {
+  updateResumeShareSettings,
+  setResumeShareActive,
+} from '../supabase/owner-actions'
+import {
+  UnknownActivationResult,
+  SharePasswordRequired,
+  SharePublishTimeout,
+  IncompleteShareCreation,
+} from '../../contracts/publication'
 
 const receipt = [{ release_id: 'batch', release_no: 3 }]
 
@@ -193,7 +204,6 @@ it('取令牌期间切换账户，密码不发往旧链接', async () => {
 })
 
 it('刷新页面后未完成加密的链接只能在服务器确认有密码时启用，普通停用链接无需密码', async () => {
-  const { setResumeShareActive } = await import('../supabase/owner-actions')
   const values = new Map<string, string>()
 
   vi.stubGlobal('localStorage', {
@@ -232,5 +242,173 @@ it('刷新页面后未完成加密的链接只能在服务器确认有密码时�
   db.eq.mockClear()
   result({ has_password: false, is_active: true })
   await setResumeShareActive('public-link', true)
+  expect(db.eq).not.toHaveBeenCalledWith('has_password', true)
+})
+
+it('创建需设密链接的回执丢失，刷新后即使没有客户端记录也识别服务端拒绝', async () => {
+  const values = new Map<string, string>()
+
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+  })
+
+  const requests = createShareRequests()
+  const ports = creationPorts()
+  const create = bindReleaseCreation({ ...ports, insert: insertShareRelease })
+
+  resolveRequest.mockRejectedValueOnce(Error('网络中断'))
+
+  await expect(
+    create(
+      'resume',
+      frozen,
+      { password: '本次设置' },
+      { ...context(), journal: requests.journal },
+    ),
+  ).rejects.toMatchObject({ phase: 'insert-unknown' })
+
+  expect(requests.journal.needsPassword('missed', 'fixture')).toBe(true)
+  expect(values.size).toBe(0)
+  requests.clear()
+  expect(requests.journal.needsPassword('missed', 'fixture')).toBe(false)
+  result(null, { code: 'PS401', message: '另一种语言' })
+
+  await expect(setResumeShareActive('missed', true)).rejects.toBeInstanceOf(
+    SharePasswordRequired,
+  )
+
+  expect(ports.activate).not.toHaveBeenCalled()
+  result({ is_active: true, has_password: false })
+
+  await expect(setResumeShareActive('regular', true)).resolves.toMatchObject({
+    is_active: true,
+  })
+})
+
+it('设置接口按稳定错误码提示先设密，其他冲突仍按更新失败处理', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({ error: 'password_required' }, { status: 409 }),
+      )
+      .mockResolvedValueOnce(new Response('other', { status: 409 })),
+  )
+
+  const settings = {
+    label: null,
+    expiresAt: null,
+    password: null,
+    allowComments: true,
+    activate: true as const,
+  }
+
+  await expect(
+    updateResumeShareSettings('pending', settings),
+  ).rejects.toBeInstanceOf(SharePasswordRequired)
+
+  await expect(updateResumeShareSettings('pending', settings)).rejects.toThrow(
+    '更新分享设置失败',
+  )
+})
+
+it('超时分类与显示语言解耦，普通错误即使包含相同字样也不会误报', () => {
+  const timeout = new SharePublishTimeout('request timed out')
+
+  expect(
+    new IncompleteShareCreation('insert-unknown', undefined, timeout).message,
+  ).toContain('发布超时')
+
+  expect(
+    new IncompleteShareCreation('insert-unknown', undefined, Error('发布超时'))
+      .message,
+  ).not.toContain('发布超时')
+
+  expect(
+    toPublishError({ code: 'PGRST003', message: '排队时限已到' }, false),
+  ).toBeInstanceOf(SharePublishTimeout)
+
+  expect(
+    toPublishError({ message: 'upstream request timeout' }, false),
+  ).toBeInstanceOf(SharePublishTimeout)
+
+  expect(toPublishError({ name: 'TimeoutError' }, false)).toBeInstanceOf(
+    SharePublishTimeout,
+  )
+
+  expect(
+    toPublishError({ code: '57014', message: 'cancelled' }, false),
+  ).not.toBeInstanceOf(SharePublishTimeout)
+
+  expect(toPublishError(undefined, true)).toBeInstanceOf(SharePublishTimeout)
+})
+
+it.each([408, 504])(
+  '创建与发布遇到 HTTP %i 时保留未知结果并标记超时',
+  async (status) => {
+    const response = { status, error: { message: '网络异常' } }
+
+    resolveRequest.mockReturnValueOnce(response).mockReturnValueOnce(response)
+
+    const create = bindReleaseCreation({
+      ...creationPorts(),
+      insert: insertShareRelease,
+    })
+
+    await expect(create('resume', frozen, {}, context())).rejects.toMatchObject(
+      {
+        phase: 'insert-unknown',
+        cause: expect.any(SharePublishTimeout),
+      },
+    )
+
+    await expect(
+      publishResumeShareRelease(created.id, frozen, context()),
+    ).rejects.toBeInstanceOf(SharePublishTimeout)
+  },
+)
+
+it('仅在明确移除已有密码且服务器保存成功之后清理旧标记', async () => {
+  const id = 'password-changed'
+
+  const values = new Map<string, string>([
+    ['resume-share:password-required:' + id, '1'],
+  ])
+
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => values.get(key) ?? null,
+    removeItem: (key: string) => values.delete(key),
+  })
+
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(new Response('ok'))
+      .mockResolvedValueOnce(new Response('fail', { status: 500 }))
+      .mockResolvedValueOnce(new Response('ok')),
+  )
+
+  const settings = {
+    label: null,
+    expiresAt: null,
+    password: null,
+    allowComments: false,
+  }
+
+  await updateResumeShareSettings(id, settings)
+  expect(values.size).toBe(1)
+
+  const remove = () =>
+    updateResumeShareSettings(id, settings, vi.fn(), 'remove-existing')
+
+  await expect(remove()).rejects.toThrow('更新分享设置失败')
+  expect(values.size).toBe(1)
+  await remove()
+  expect(values.size).toBe(0)
+  result({ is_active: true, has_password: false })
+  await setResumeShareActive(id, true)
   expect(db.eq).not.toHaveBeenCalledWith('has_password', true)
 })

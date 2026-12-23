@@ -4,6 +4,7 @@ import {
   readShareManagementPage,
   readShareManagementCounts,
   listResumeShares,
+  getResumeShareRecord,
 } from '@/composition/share/management'
 import {
   clearOptionPages,
@@ -38,6 +39,7 @@ const {
         archiveResumeShare,
         deleteResumeShare,
       }) => ({
+        getResumeShareRecord,
         setResumeShareActive,
         updateResumeShareSettings,
         archiveResumeShare,

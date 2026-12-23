@@ -2,7 +2,7 @@ import { isOfflineResumeStoreEmpty } from '@/composition/resume/offline/local-av
 import { normalizeResumeLibraryQuery } from '@/modules/library/domain/search'
 import { getCurrentUser } from '@/composition/identity/session'
 import { accountIdentity } from '@/composition/identity/account'
-import { getErrorMessage } from '@/utils'
+import { getErrorMessage } from '@/utils/error'
 import { getFilterTotal, getLibraryPageNumber } from '../listing/queries'
 import { readCachedLibraryItems } from './cache-model'
 import { createAuxiliaryActions } from './auxiliary'

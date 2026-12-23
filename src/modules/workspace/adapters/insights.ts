@@ -9,7 +9,7 @@ import {
 } from './insight-rows'
 import { workspaceReadError } from './read-error'
 
-export interface AtsRules {
+interface AtsRules {
   suggestionKinds: ReadonlySet<string>
   valueTypes: ReadonlySet<string>
 }
@@ -17,10 +17,10 @@ export interface AtsRules {
 interface QueryResult {
   data: unknown
   error: unknown
-  status?: number
+  status: number
 }
 
-export type ReadActivity = (owner: string) => Promise<QueryResult>
+type ReadActivity = (owner: string) => Promise<QueryResult>
 
 function dataFrom({ data, error, status }: QueryResult, batch = false) {
   if (error) throw workspaceReadError(error, status, batch)

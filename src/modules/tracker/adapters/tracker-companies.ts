@@ -11,7 +11,7 @@ export async function listTrackerCompanies(
   from: number,
   size: number,
 ): Promise<TrackerCompanyOption[]> {
-  const { data, error } = await supabase
+  const { data, error, status } = await supabase
     .from('tracker_companies')
     .select('id,name')
     .eq('user_id', owner)
@@ -19,13 +19,13 @@ export async function listTrackerCompanies(
     .order('id')
     .range(from, from + size)
 
-  if (error) throw trackerProcessError(error)
+  if (error) throw trackerProcessError(error, status)
 
   return data
 }
 
 export async function readCompanyPositionHints(owner: string, ids: string[]) {
-  const { data, error } = await supabase
+  const { data, error, status } = await supabase
     .from('tracker_companies')
     .select('id,company(position)')
     .eq('user_id', owner)
@@ -34,7 +34,7 @@ export async function readCompanyPositionHints(owner: string, ids: string[]) {
     .order('id', { referencedTable: 'company', ascending: false })
     .limit(1, { referencedTable: 'company' })
 
-  if (error) throw trackerProcessError(error)
+  if (error) throw trackerProcessError(error, status)
 
   return Object.fromEntries(
     data.map((row) => [row.id, row.company[0]?.position ?? null]),
@@ -45,7 +45,7 @@ export async function updateTrackerCompanyPolicy(
   id: string,
   policy: CompanyProcessPolicy,
 ): Promise<Pick<TrackerCompany, 'process_policy'>> {
-  const { data, error } = await supabase
+  const { data, error, status } = await supabase
     .rpc('update_tracker_company_policy', {
       p_company_id: id,
       p_policy: policy,
@@ -53,7 +53,7 @@ export async function updateTrackerCompanyPolicy(
     .select('process_policy')
     .single<Pick<TrackerCompany, 'process_policy'>>()
 
-  if (error) throw trackerProcessError(error)
+  if (error) throw trackerProcessError(error, status)
 
   return data
 }

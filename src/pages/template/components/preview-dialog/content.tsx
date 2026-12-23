@@ -20,6 +20,7 @@ import { DURATION } from '@/lib/motion'
 import { exampleKey } from '@/modules/template/contracts/catalog-keys'
 import { useTemplateCreation } from '../../hooks/use-template-creation'
 import { useTemplatePageStore } from '../../store'
+import { CreationRecovery } from '@/flows/resume/creation/components/recovery'
 import TemplateCreationForm from '../creation-form'
 import PreviewWorkspace from '../preview-workspace'
 
@@ -129,13 +130,15 @@ export default function PreviewContent({
           {creation.error}
         </p>
       )}
-      {creation.operation && !creation.loading && !creation.error && (
-        <p
-          role='status'
-          className='shrink-0 px-5 pt-3 text-xs text-muted-foreground'
-        >
-          这次创建还没有确认完成，重试会继续确认原来的简历。
-        </p>
+      {details && creation.operation && !creation.loading && (
+        <div className='shrink-0 px-5 pt-3'>
+          <CreationRecovery
+            key={creation.operation.operationId}
+            progress={creation.progress}
+            showStatus={!creation.error}
+            onEnd={creation.endOperation}
+          />
+        </div>
       )}
       <Footer className='m-0 shrink-0 flex-row items-center border-t px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6'>
         <p className='mr-auto hidden text-xs text-muted-foreground sm:block'>
@@ -166,10 +169,10 @@ export default function PreviewContent({
           className='h-10 flex-1 px-4 motion-reduce:transform-none sm:flex-none'
           style={transitionStyle}
           disabled={
-            !entry ||
             (details && (!formReady || !creation.ready)) ||
             creation.loading ||
-            !creation.isExampleReady(selectedExample)
+            (!(details && creation.operation) &&
+              (!entry || !creation.isExampleReady(selectedExample)))
           }
           onClick={
             details

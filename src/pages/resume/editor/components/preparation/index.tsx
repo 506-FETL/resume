@@ -1,5 +1,5 @@
 import { ContentSkeleton } from '@/components/loading-skeleton'
-import type { ResumeProfile } from '@/modules/optimization/domain/preparation/types'
+import type { ResumeProfile } from '@/modules/creation/contracts/drafts'
 import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { Lightbulb } from 'lucide-react'
 import { useRef, useState } from 'react'

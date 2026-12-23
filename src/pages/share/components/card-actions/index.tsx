@@ -58,7 +58,7 @@ export default function CardActions({
 
   const handleToggleActive = async () => {
     try {
-      await setActive(share.id, !share.is_active)
+      await setActive(share, !share.is_active)
       toast.success(share.is_active ? '链接已关闭' : '链接已启用')
     } catch (error) {
       toast.error(toggleError(error))

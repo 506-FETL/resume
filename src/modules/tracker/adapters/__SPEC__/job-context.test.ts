@@ -98,3 +98,20 @@ it('关联先校验云端归属，缺行不通知，成功直接读回岗位及�
   expect(db.eq).toHaveBeenCalledWith('resume.user_id', 'owner')
   expect(notify).toHaveBeenCalledWith('owner', 'jobs')
 })
+
+it('岗位关联的权限状态优先于不稳定的响应消息', async () => {
+  const resumeId = crypto.randomUUID()
+
+  owns.mockResolvedValueOnce(true)
+
+  resolveRequest.mockResolvedValueOnce({
+    status: 403,
+    error: { message: 'network gateway' },
+  })
+
+  await expect(bindJobResume(id, resumeId)).rejects.toMatchObject({
+    reason: 'forbidden',
+  })
+
+  expect(notify).not.toHaveBeenCalled()
+})

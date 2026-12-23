@@ -5,7 +5,7 @@ import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { resumeHtmlToText } from '@/lib/html/resume-text'
 import { PROFILE_GUIDES } from '@/modules/optimization/domain/preparation/const'
 import { createProfileExample } from '@/flows/resume/creation/profile-example'
-import type { ResumeProfile } from '@/modules/optimization/domain/preparation/types'
+import type { ResumeProfile } from '@/modules/creation/contracts/drafts'
 import { cn } from '@/lib/utils'
 import { useCreationDraftStore } from '../../store'
 

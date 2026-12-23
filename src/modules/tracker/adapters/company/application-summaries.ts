@@ -2,7 +2,7 @@ import type { ApplicationStatus, InterviewSubStage } from '../../contracts/jobs'
 import { collectPages } from '@/lib/transport/supabase/pagination'
 import supabase from '@/lib/transport/supabase/client'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
-import { trackerProcessError } from '../process-error'
+import { trackerLoginRequired, trackerProcessError } from '../process-error'
 
 interface JobApplicationSummary {
   focused_at: string | null
@@ -26,11 +26,15 @@ export async function listJobApplicationSummaries(): Promise<
   const user = await readSessionOwner()
 
   if (!user) {
-    throw new Error('用户未登陆')
+    throw trackerLoginRequired()
   }
 
   return collectPages(async (from, to) => {
-    const { data, error } = await supabase
+    const {
+      data,
+      error,
+      status: responseStatus,
+    } = await supabase
       .from('dashboard_job_summaries')
       .select(
         'id,status,updated_at,company,position,archived,focused_at,next_action_date,next_action,interview_sub_stages',
@@ -40,7 +44,7 @@ export async function listJobApplicationSummaries(): Promise<
       .order('id', { ascending: false })
       .range(from, to)
 
-    if (error) throw trackerProcessError(error)
+    if (error) throw trackerProcessError(error, responseStatus)
 
     return data.map((item) => ({
       ...item,

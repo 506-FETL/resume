@@ -1,6 +1,13 @@
+import { libraryEdits, type ResumeLabels } from '../../domain/metadata'
+import { offlineResumeId } from '@/modules/resume/contracts/identity'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 import type { PreparedResumeCreation } from '@/modules/resume/contracts/prepared-creation'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
+import {
+  mergeOfflineDocument,
+  type OfflineDocumentWrite,
+} from '../../domain/offline-document'
+import { mapSourceToPersistedSnapshot } from '../../domain/snapshot'
 import dayjs from 'dayjs'
 import type { OfflineResumeRecord } from './storage/database'
 import { getDB } from './storage/database'
@@ -16,7 +23,7 @@ export function nextRevision(previous: string) {
  * 生成唯一的简历 ID
  */
 export function generateResumeId(): string {
-  return `local-${crypto.randomUUID()}`
+  return offlineResumeId(crypto.randomUUID())
 }
 
 export async function createOfflineResumeFromSnapshot(
@@ -24,7 +31,7 @@ export async function createOfflineResumeFromSnapshot(
 ) {
   if (
     prepared.mode !== 'local' ||
-    prepared.resumeId !== `local-${prepared.operationId}`
+    prepared.resumeId !== offlineResumeId(prepared.operationId)
   )
     throw new Error('本地创建操作无效')
 
@@ -57,7 +64,7 @@ export async function createOfflineResumeFromSnapshot(
 export async function updateOfflineResume(
   resumeId: string,
   data:
-    | Partial<PersistedResumeSnapshot>
+    | OfflineDocumentWrite
     | ((
         latest: Partial<PersistedResumeSnapshot>,
       ) => Partial<PersistedResumeSnapshot>),
@@ -71,7 +78,17 @@ export async function updateOfflineResume(
   }
 
   const latest = hydrateOfflineResumeData(resume.data)
-  const changes = typeof data === 'function' ? data(latest) : data
+
+  const { changes, merged } =
+    typeof data === 'function'
+      ? { changes: data(latest), merged: undefined }
+      : mergeOfflineDocument(data, mapSourceToPersistedSnapshot(latest))
+
+  if (Object.keys(changes).length === 0) {
+    await tx.done
+
+    return merged
+  }
 
   resume.data = { ...latest, ...changes }
   resume.updated_at = nextRevision(resume.updated_at)
@@ -79,6 +96,8 @@ export async function updateOfflineResume(
   await tx.store.put(resume)
   await tx.done
   notifyResumeReadChanged(resume.resume_id)
+
+  return merged
 }
 
 /**
@@ -87,23 +106,43 @@ export async function updateOfflineResume(
 export async function updateOfflineResumeMeta(
   resumeId: string,
   meta: { display_name?: string; description?: string },
+  original: ResumeLabels,
 ) {
+  const { changes, expected } = libraryEdits(original, meta)
+
+  if (!Object.keys(changes).length) return null
+
   const db = await getDB()
   const tx = db.transaction('resumes', 'readwrite')
   const resume = await tx.store.get(resumeId)
 
-  if (!resume) {
-    throw new Error('简历不存在')
+  if (!resume) throw new Error('简历不存在')
+
+  let changed = false
+
+  for (const field of ['display_name', 'description'] as const) {
+    const value = changes[field]
+
+    if (value == null || resume[field] === value) continue
+    if ((resume[field] ?? '') !== (expected[field] ?? ''))
+      throw new Error('简历信息已变化，请保留输入，刷新后重新核对。')
+
+    resume[field] = value
+    changed = true
   }
 
-  if (meta.display_name !== undefined) resume.display_name = meta.display_name
-  if (meta.description !== undefined) resume.description = meta.description
+  if (changed) {
+    resume.updated_at = nextRevision(resume.updated_at)
+    await tx.store.put(resume)
+  }
 
-  resume.updated_at = nextRevision(resume.updated_at)
-
-  await tx.store.put(resume)
   await tx.done
-  notifyResumeReadChanged(resume.resume_id)
+
+  if (changed) notifyResumeReadChanged(resume.resume_id)
+
+  const { display_name, description, updated_at } = resume
+
+  return { display_name, description, updated_at }
 }
 
 /**

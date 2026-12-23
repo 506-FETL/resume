@@ -1,9 +1,39 @@
+import { deriveShareStatus } from '@/modules/share/domain/status'
+import type { LinkCheckpoint } from '@/modules/share/contracts/publication'
+import { formatDateTime } from '@/utils/date'
 import type { VersionDialogSelection } from '@/flows/share/types'
 import type {
   ResumeShareRecord,
   ShareVersionSelection,
   ShareVersionSource,
 } from '@/modules/share/contracts/share.types'
+
+export function describeRecoveredLink(
+  link: LinkCheckpoint & { phase: 'published' },
+  now: number,
+) {
+  const status = deriveShareStatus(
+    {
+      archivedAt: link.archivedAt,
+      expires_at: link.expiresAt,
+      is_active: link.active,
+    },
+    now,
+  )
+
+  const label = {
+    active: '已启用',
+    inactive: link.passwordPending ? '待设密码' : '已关闭',
+    expired: '已过期',
+    archived: '已归档',
+  }[status]
+
+  return [
+    link.label || '未命名链接',
+    formatDateTime(Date.parse(link.createdAt)),
+    label,
+  ].join(' · ')
+}
 
 export function formatSharedContacts({
   showPhone,

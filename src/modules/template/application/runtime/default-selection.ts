@@ -1,8 +1,6 @@
 import type { TemplateSource } from '@/modules/template/contracts/source'
-import {
-  readResumeListTemplateBinding,
-  toTemplateBinding,
-} from '../../domain/binding'
+import { readResumeListTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
+import { toTemplateBinding } from '../../domain/binding'
 import { TemplateResolutionError } from '../../domain/definition-schema'
 import { resolveTemplate } from './resolve-template'
 

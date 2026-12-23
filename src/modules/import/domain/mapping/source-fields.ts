@@ -1,4 +1,4 @@
-import { type EntrySection } from '../../../../../supabase/functions/shared/resume-import-contract'
+import type { EntrySection } from '../../../../../supabase/functions/shared/resume-import-contract'
 import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import { textToResumeHtml } from '../text'
 

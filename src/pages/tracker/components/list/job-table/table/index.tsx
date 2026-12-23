@@ -1,3 +1,4 @@
+import { isTerminalStatus } from '@/modules/tracker/domain/process/status'
 import { MoreJobs } from '../../../more-jobs'
 import { useJobWindow } from '@/pages/tracker/hooks/use-job-window'
 import type { JobApplication } from '@/modules/tracker/contracts/jobs'
@@ -86,9 +87,9 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
   )
 
   const commitStatus = useCallback(
-    async (id: string, newStatus: JobApplication['status']) => {
+    async (job: JobApplication, newStatus: JobApplication['status']) => {
       try {
-        await changeJobStatus(id, newStatus)
+        await changeJobStatus(job.id, newStatus, {}, job.workflow_revision)
       } catch (error) {
         if (isTrackerAccountScopeError(error)) return
 
@@ -104,13 +105,13 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
   const handleStatusChange = useCallback(
     async (job: JobApplication, newStatus: JobApplication['status']) => {
       if (job.status === newStatus) return
-      if (newStatus === 'offer' || newStatus === 'rejected') {
+      if (isTerminalStatus(newStatus)) {
         setPendingStatus({ job, status: newStatus })
 
         return
       }
 
-      await commitStatus(job.id, newStatus)
+      await commitStatus(job, newStatus)
     },
     [commitStatus],
   )
@@ -272,7 +273,7 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
               onClick={() => {
                 if (!pendingStatus) return
 
-                commitStatus(pendingStatus.job.id, pendingStatus.status)
+                commitStatus(pendingStatus.job, pendingStatus.status)
                 setPendingStatus(null)
               }}
             >

@@ -1,1 +1,1 @@
-export * from './use-comment-actions/index.ts'
+export { useCommentActions } from './use-comment-actions/use-comment-actions'

@@ -6,12 +6,55 @@ import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
 import { useResumeCommentContext, useResumeCommentStore } from '../../context'
 import { useCommentActions } from '../../hooks/use-comment-actions.ts'
 import { getUnreadCommentThreadIds } from '@/modules/review/ui/store/read-state.ts'
 import { CommentComposer } from '../composer/comment-composer.tsx'
 import { ThreadDetail } from '../threads/thread-detail.tsx'
 import { filterCommentThreads, ThreadList } from '../threads/thread-list.tsx'
+
+function UnavailableCommentDrafts() {
+  const keys = useResumeCommentStore(
+    useShallow((state) =>
+      Object.keys(state.editTargetsByKey).filter((key) => {
+        const target = state.editTargetsByKey[key]
+        const thread = state.baseThreadsById[target.threadId]
+        const text = state.draftsByThreadKey[key]
+
+        return (
+          target.scopeId === state.scope?.id &&
+          text?.trim() &&
+          text !== target.originalBody &&
+          !thread?.comments.some((comment) => comment.id === target.commentId)
+        )
+      }),
+    ),
+  )
+
+  const drafts = useResumeCommentStore((state) => state.draftsByThreadKey)
+  const clearDraft = useResumeCommentStore((state) => state.clearDraft)
+
+  if (!keys.length) return null
+
+  return (
+    <div className='space-y-2 p-3 text-xs'>
+      <p role='status'>原讨论已不可用。你仍可复制草稿。</p>
+      {keys.map((key) => (
+        <div key={key} className='space-y-1'>
+          <Textarea
+            aria-label='未保存的评论草稿'
+            readOnly
+            value={drafts[key]}
+          />
+          <Button size='xs' variant='ghost' onClick={() => clearDraft(key)}>
+            放弃草稿
+          </Button>
+        </div>
+      ))}
+    </div>
+  )
+}
 
 export default function CommentsPanelContent({
   sourceLabel,
@@ -54,7 +97,7 @@ export default function CommentsPanelContent({
       getUnreadCommentThreadIds(
         state.threadReadStateById,
         state.lastReadEventSeq,
-      ),
+      ).filter((id) => state.threadsById[id]),
     ),
   )
 
@@ -198,7 +241,8 @@ export default function CommentsPanelContent({
               </Button>
             ))}
           </div>
-          <div className='flex min-h-0 flex-1 overflow-y-auto'>
+          <div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
+            {accessState === 'active' ? <UnavailableCommentDrafts /> : null}
             <ThreadList
               threads={threads}
               filter={filter}

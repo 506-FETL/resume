@@ -8,10 +8,10 @@ import {
   getAssistantAccountGeneration,
   updateConversationDraft,
 } from '@/flows/assistant/sessions'
-import { updateMessage } from '@/composition/assistant/conversations'
+import { saveMessageUpdate } from '../../../runtime/message-persistence'
 import { recoverAssistantReply } from '@/flows/assistant/reply'
 import useUserStore from '@/store/user'
-import { getErrorMessage } from '@/utils'
+import { getErrorMessage } from '@/utils/error'
 import useAssistantStore from '../../../store'
 
 export function useQueueDrain(runSend: ReturnType<typeof useRunSend>) {
@@ -35,22 +35,44 @@ export function useQueueDrain(runSend: ReturnType<typeof useRunSend>) {
               useAssistantStore.setState({ runPhase: 'saving' })
 
               try {
-                await updateMessage(pendingUpdate.id, {
-                  parts: pendingUpdate.parts,
-                })
+                if (
+                  pendingUpdate.userId !== ownerId ||
+                  pendingUpdate.conversationId !== state.activeConversationId
+                )
+                  throw new Error('待确认消息与当前会话不一致')
+
+                const saved = await saveMessageUpdate(
+                  pendingUpdate,
+                  recoveryEpoch,
+                )
 
                 updateConversationDraft(
                   useAssistantStore,
                   ownerId,
                   pendingUpdate.conversationId,
                   (draft) => ({
-                    pendingMessageUpdates: draft.pendingMessageUpdates.filter(
-                      (message) => message.id !== pendingUpdate.id,
-                    ),
+                    pendingMessageUpdates: saved
+                      ? draft.pendingMessageUpdates.filter(
+                          (message) => message.id !== pendingUpdate.id,
+                        )
+                      : draft.pendingMessageUpdates.map((message) =>
+                          message.id === pendingUpdate.id
+                            ? { ...message, conflict: true }
+                            : message,
+                        ),
                   }),
                   recoveryEpoch,
                 )
+
+                if (!saved) break
               } catch (error) {
+                if (
+                  useUserStore.getState().currentUser?.id !== ownerId ||
+                  useAssistantStore.getState().conversationViewVersion !==
+                    viewVersion
+                )
+                  break
+
                 toast.error('修改记录仍未保存，队列已暂停', {
                   description: getErrorMessage(error),
                 })

@@ -1,3 +1,4 @@
+import { creationDestination } from '@/modules/creation/contracts/creation'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import type { RefObject } from 'react'
@@ -27,8 +28,11 @@ export function CreationFooter({
   const busy = flow.creating || flow.reading
   const templateWorkspace = step === 'template' || step === 'details'
 
-  const storageMode =
-    draft.creation?.mode ?? draft.creationMode ?? (isOnline ? 'cloud' : 'local')
+  const storageMode = creationDestination({
+    operation: draft.creation,
+    preferred: draft.creationMode,
+    cloudAvailable: isOnline,
+  })
 
   if (step === 'choose' || step === 'import' || step === 'job') return null
 
@@ -115,7 +119,7 @@ export function CreationFooter({
             {flow.creating
               ? '正在创建…'
               : draft.creation
-                ? '重试创建'
+                ? '继续核实'
                 : '创建简历'}
           </Button>
         )}

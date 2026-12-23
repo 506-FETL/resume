@@ -127,25 +127,18 @@ function QuickDialog({ getSnapshot, returnFocusTo }: QuickDialogProps) {
     const job = useJobContextStore.getState().context
 
     try {
-      const { resolveResumeShareRelease } =
-        await import('@/flows/share/publication/source')
-
-      assertCurrent()
-
-      const release = await resolveResumeShareRelease({
-        resumeId: openForResumeId,
-        displayName: openForResumeName,
-        selection,
-        assertCurrent,
-        getCurrentSource: async () => getSnapshot(),
-      })
-
-      assertCurrent()
-
-      await createRelease(openForResumeId, release, {
-        ...options,
-        jobId: job?.resumeId === openForResumeId ? job.id : undefined,
-      })
+      await createRelease(
+        openForResumeId,
+        {
+          selection,
+          displayName: openForResumeName,
+          getCurrentSource: () => getSnapshot(),
+        },
+        {
+          ...options,
+          jobId: job?.resumeId === openForResumeId ? job.id : undefined,
+        },
+      )
 
       assertCurrent()
       toast.success('分享链接已生成')

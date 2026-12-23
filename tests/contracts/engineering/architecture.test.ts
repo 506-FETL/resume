@@ -111,7 +111,7 @@ test('仅实际运行的静态依赖形成同步加载环，能识别别名和�
 
   const refs = imports(
     a,
-    "export * from '@/b'; import { type C } from './c'; import('./c?raw')",
+    "export * from '@/b'; import type { C } from './c'; import('./c?raw')",
     paths,
   )
 

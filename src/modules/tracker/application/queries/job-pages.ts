@@ -1,4 +1,4 @@
-import { trackerBusinessDate } from '@/modules/tracker/domain/process/business-date'
+import { followUpPeriod, type FollowUpPeriod } from '../../contracts/follow-up'
 import { ALL_APPLICATION_STATUSES } from '@/modules/tracker/domain/process/status'
 import type {
   ApplicationStatus,
@@ -23,18 +23,22 @@ import type { PersistenceState } from '../workflow/types'
 const LIST_SIZE = 32
 const COLUMN_SIZE = 12
 
-function createRange(archived: boolean, filters: TrackerFilters, now: Date) {
+function createRange(
+  archived: boolean,
+  filters: TrackerFilters,
+  period: FollowUpPeriod,
+) {
   return {
     archived,
+    period,
     filters: {
       ...filters,
       ...(filters.metric === 'pending'
-        ? {
-            today: trackerBusinessDate(now),
-            staleBefore: new Date(now.getTime() - 7 * 86400000).toISOString(),
-          }
+        ? { today: period.today, staleBefore: period.staleBefore }
         : {}),
-      ...(filters.sortBy === 'days' ? { now: now.toISOString() } : {}),
+      ...(filters.sortBy === 'days'
+        ? { now: new Date(period.now).toISOString() }
+        : {}),
     },
     ids: new Set<string>(),
     cursors: new Map<TrackerLane, TrackerCursor>(),
@@ -52,6 +56,7 @@ type Range = ReturnType<typeof createRange>
 type Mode = ViewMode | 'all'
 
 export const emptyTrackerPages = {
+  queryPeriod: null as FollowUpPeriod | null,
   baseScopeComplete: false,
   scopeComplete: false,
   viewJobIds: new Set<string>(),
@@ -94,6 +99,7 @@ export function createJobPages(core: PersistenceRuntime) {
     if (active !== range) return
 
     set({
+      queryPeriod: range.period,
       isInitialized: range.ready,
       loading: range.pending.has('initial'),
       error: range.error,
@@ -120,6 +126,12 @@ export function createJobPages(core: PersistenceRuntime) {
     if (pending) return pending
 
     const scope = getTrackerAccountScope()
+
+    const current = () =>
+      isTrackerAccountScopeCurrent(scope) &&
+      active?.period === range.period &&
+      [...ranges.values()].includes(range)
+
     let replaceOnSuccess = !lane && !range.cursors.size
     const mergePage = createPageMerge(core, scope.userId)
     const generation = new Map(core.generations)
@@ -141,11 +153,7 @@ export function createJobPages(core: PersistenceRuntime) {
           range.filters,
         )
 
-        if (
-          !isTrackerAccountScopeCurrent(scope) ||
-          ![...ranges.values()].includes(range)
-        )
-          return
+        if (!current()) return
 
         if (replaceOnSuccess) {
           range.ids = new Set(
@@ -190,7 +198,7 @@ export function createJobPages(core: PersistenceRuntime) {
 
     const task = run()
       .catch((error) => {
-        if (!isTrackerAccountScopeCurrent(scope)) return
+        if (!current()) return
         if (lane) range.errors[lane] = getTrackerErrorMessage(error)
         else range.error = getTrackerErrorMessage(error)
 
@@ -213,8 +221,6 @@ export function createJobPages(core: PersistenceRuntime) {
 
     if (!getTrackerAccountScope().userId) return Promise.resolve()
 
-    refreshJobCounts(force)
-
     const archived = state.showArchived
     const query = trackerQuery(state, view)
     const prefix = String(archived) + '-' + query.key + '-'
@@ -229,14 +235,16 @@ export function createJobPages(core: PersistenceRuntime) {
     const previous = complete ?? ranges.get(key)
     const listRange = ranges.get(prefix + 'list')
 
-    if (force) {
-      for (const k of ranges.keys())
-        if (k.startsWith(String(archived) + '-')) ranges.delete(k)
-    }
+    // 同轮的列表、看板、全选和归档共享游标时间。强制刷新使整轮失效。
+    const period =
+      !force && active
+        ? active.period
+        : followUpPeriod(new Date(core.ports.now()))
+
+    if (force) ranges.clear()
 
     const range =
-      (!force && previous) ||
-      createRange(archived, query.filters, new Date(core.ports.now()))
+      (!force && previous) || createRange(archived, query.filters, period)
 
     if (
       !force &&
@@ -259,6 +267,7 @@ export function createJobPages(core: PersistenceRuntime) {
     active = range
     activeKey = key
     sync(range)
+    refreshJobCounts(force)
 
     if (!force && (range.ready || range.error)) return Promise.resolve()
 
@@ -274,6 +283,13 @@ export function createJobPages(core: PersistenceRuntime) {
       active = undefined
       resetCounts()
       activeKey = ''
+
+      set({
+        ...emptyTrackerPages,
+        loading: false,
+        isInitialized: false,
+        error: null,
+      })
     },
     ensureJobsView: (mode: ViewMode) => {
       view = mode
@@ -285,12 +301,6 @@ export function createJobPages(core: PersistenceRuntime) {
       const state = get()
       const query = trackerQuery(state, view)
       const mode = query.localOrder ? 'all' : view
-
-      if (
-        active?.error &&
-        activeKey === String(state.showArchived) + '-' + query.key + '-' + mode
-      )
-        return read(state.showArchived, mode, active)
 
       return ensure(mode, true)
     },
@@ -310,15 +320,13 @@ export function createJobPages(core: PersistenceRuntime) {
       return read(get().showArchived, status ? 'board' : 'list', active, lane)
     },
     rememberJob: (job: JobApplication) => {
-      const now = core.ports.now()
-
       for (const r of new Set(ranges.values())) {
         const f = r.filters
 
         const match =
           (!f.companyId || f.companyId === job.tracker_company_id) &&
           filterJobs(
-            now,
+            r.period,
             [job],
             f.status ?? null,
             f.keyword ?? '',

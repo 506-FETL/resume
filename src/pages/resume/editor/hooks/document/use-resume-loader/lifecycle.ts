@@ -7,7 +7,7 @@ import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { subscribeToResumeConfigUpdates } from '@/composition/resume/catalog/library-events'
 import useResumeConfigStore from '@/store/resume/config'
 import useResumeStore from '@/store/resume/form'
-import { getErrorMessage } from '@/utils'
+import { getErrorMessage } from '@/utils/error'
 
 export function useResumeLoaderCleanup() {
   // 先发起服务端 leave/revoke，再销毁本地文档，避免卸载时留下幽灵成员。

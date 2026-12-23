@@ -1,8 +1,8 @@
 provider	loading	runtime	consumer	symbols
 src/modules/share/adapters/share-request.ts	static	browser	src/composition/share/request.ts	export requestSharedResume
 src/modules/share/adapters/share-view.ts	static	browser	src/composition/share/view.ts	createSharedResumeReader
-src/modules/share/adapters/supabase/create-release.ts	static	browser	src/composition/share/creation.ts	export generateToken,export insertShareRelease
+src/modules/share/adapters/supabase/create-release.ts	static	browser	src/composition/share/creation.ts	export acknowledgeShareCreation,export generateToken,export insertShareRelease,export inspectShareCreation
 src/modules/share/adapters/supabase/management.ts	static	browser	src/composition/share/management.ts	export readShareManagementCounts,export readShareManagementPage
-src/modules/share/adapters/supabase/owner-actions.ts	static	browser	src/composition/share/owner-actions.ts	export archiveResumeShare,export deleteResumeShare,export setResumeShareActive,export updateResumeShareSettings
+src/modules/share/adapters/supabase/owner-actions.ts	static	browser	src/composition/share/owner-actions.ts	export archiveResumeShare,export cancelPendingShare,export deleteResumeShare,export setResumeShareActive,export updateResumeShareSettings
 src/modules/share/adapters/supabase/records.ts	static	browser	src/composition/share/management.ts	export getResumeShareRecord,export listResumeShares
 src/modules/share/adapters/supabase/release-publication.ts	static	browser	src/composition/share/publication.ts	export publishResumeShareRelease

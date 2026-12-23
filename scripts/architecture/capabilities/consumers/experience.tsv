@@ -10,9 +10,10 @@ src/composition/experience/pdf.ts	static	browser	src/flows/experience/original-p
 src/composition/experience/pdf.ts	static	browser	src/flows/experience/original-preview/viewers.tsx	loadPdfEngine
 src/composition/experience/read-file.ts	dynamic	browser	src/flows/experience/read-content.ts	readExperienceFile
 src/composition/experience/relations.ts	static	browser	src/flows/assistant/conversation.ts	getExperienceRelations
-src/composition/experience/relations.ts	static	browser	src/flows/assistant/run-sources.ts	getExperienceRelations,setExperienceRelations
+src/composition/experience/relations.ts	static	browser	src/flows/assistant/run-sources.ts	setExperienceRelations
 src/composition/experience/relations.ts	static	browser	src/flows/experience/relations/index.tsx	getExperienceRelations,setExperienceRelations
-src/composition/experience/relations.ts	static	browser	src/pages/assistant/components/conversation-sources/index.tsx	setExperienceRelations
+src/composition/experience/relations.ts	static	browser	src/pages/assistant/components/conversation-sources/index.tsx	getExperienceRelations,setExperienceRelations
+src/composition/experience/relations.ts	static	browser	src/pages/assistant/store/source-scope.ts	getExperienceRelations
 src/composition/experience/sources.ts	static	browser	src/flows/assistant/evidence.ts	searchExperienceSources
 src/composition/experience/sources.ts	static	browser	src/flows/assistant/run-sources.ts	readExperienceSourceMetadata
 src/composition/experience/sources.ts	static	browser	src/pages/assistant/tool-retry.ts	readExperienceSourceMetadata

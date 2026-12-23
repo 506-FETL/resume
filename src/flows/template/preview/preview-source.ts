@@ -4,7 +4,7 @@ import {
   isOfflineResumeId,
   ResumeNotFoundError,
 } from '@/modules/resume/contracts/identity'
-import { readResumeListTemplateBinding } from '@/modules/template/domain/list-binding'
+import { readResumeListTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import { readOwnedRenderSource } from '@/composition/resume/content/owned-content'
 
 export async function readResumePreviewSource(

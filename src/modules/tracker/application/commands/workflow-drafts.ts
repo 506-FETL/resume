@@ -1,3 +1,4 @@
+import { workflowRevision } from '../../contracts/commands'
 import type { PersistenceRuntime } from '../workflow/runtime'
 import type { Runtime, JobFieldsPatch, WorkflowField } from '../workflow/types'
 import { sameValue } from '../workflow/values'
@@ -5,7 +6,10 @@ import type {
   InterviewSubStage,
   StageDetail,
 } from '@/modules/tracker/contracts/jobs'
-import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
+import {
+  getTrackerErrorMessage,
+  WorkflowRevisionConflict,
+} from '@/modules/tracker/contracts/errors'
 
 export function createWorkflowDrafts(core: PersistenceRuntime) {
   const { updateCompany, createTrackerAccountGuard, getTrackerAccountScope } =
@@ -26,6 +30,8 @@ export function createWorkflowDrafts(core: PersistenceRuntime) {
 
   const persistDirty = async (id: string, runtime: Runtime) => {
     if (!runtime.dirty.size) return
+
+    let savedRevision: number | undefined
 
     while (runtime.dirty.size && isLive(id, runtime)) {
       // 主动刷新只加速当前批次。请求期间的新输入仍遵守自己的防抖截止时间。
@@ -69,7 +75,17 @@ export function createWorkflowDrafts(core: PersistenceRuntime) {
 
         if (!isLive(id, runtime)) return
 
-        const accepted: JobFieldsPatch = { updated_at: saved.updated_at }
+        const revision = workflowRevision(saved)
+
+        savedRevision = revision
+
+        const accepted: JobFieldsPatch = {
+          updated_at: saved.updated_at,
+          workflow_revision: revision,
+        }
+
+        runtime.baseline = { ...runtime.baseline, workflow_revision: revision }
+        bump(runtime, 'workflow_revision')
 
         fields.forEach((field, index) => {
           runtime.baseline = { ...runtime.baseline, [field]: saved[field] }
@@ -85,7 +101,13 @@ export function createWorkflowDrafts(core: PersistenceRuntime) {
       } catch (error) {
         clearTimer(runtime)
         runtime.flushVersions = {}
-        saveState(id, runtime, 'error', getTrackerErrorMessage(error))
+
+        saveState(
+          id,
+          runtime,
+          error instanceof WorkflowRevisionConflict ? 'conflict' : 'error',
+          getTrackerErrorMessage(error),
+        )
 
         throw error
       } finally {
@@ -102,14 +124,17 @@ export function createWorkflowDrafts(core: PersistenceRuntime) {
       runtime.flushVersions = {}
       saveState(id, runtime, 'saved')
     }
+
+    return savedRevision
   }
 
   const queueWorkflowSave = (id: string, immediate: boolean) => {
     const runtime = runtimes.get(id)
 
     if (!runtime || runtime.deleting || !isLive(id, runtime))
-      return Promise.resolve()
-    if (!runtime.dirty.size) return runtime.flushTask ?? Promise.resolve()
+      return Promise.resolve(undefined)
+    if (!runtime.dirty.size)
+      return runtime.flushTask ?? Promise.resolve(undefined)
     if (immediate) {
       clearTimer(runtime)
       requestFlush(runtime)

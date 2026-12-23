@@ -10,6 +10,7 @@ import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import {
   ACTIVE_APPLICATION_STAGES,
+  TERMINAL_APPLICATION_STATUSES,
   APPLICATION_STATUS_CONFIG,
 } from '../../../const'
 import useTrackerStore from '../../../store'
@@ -114,7 +115,7 @@ export default function ProgressTimeline({
             viewBox={`0 0 ${width} 128`}
             preserveAspectRatio='none'
           >
-            {(['offer', 'rejected'] as const).map((status, index) => (
+            {TERMINAL_APPLICATION_STATUSES.map((status, index) => (
               <motion.path
                 key={status}
                 d={
@@ -202,7 +203,7 @@ export default function ProgressTimeline({
             })}
           </Stepper>
           <div className='relative w-[140px] shrink-0' aria-label='流程结果'>
-            {(['offer', 'rejected'] as const).map((status, index) => {
+            {TERMINAL_APPLICATION_STATUSES.map((status, index) => {
               const current = job.status === status
               const Icon = status === 'offer' ? CircleCheck : CircleMinus
 

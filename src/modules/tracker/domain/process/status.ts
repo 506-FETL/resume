@@ -26,6 +26,21 @@ export const ACTIVE_COMPANY_STATUSES: ApplicationStatus[] =
 
 export const TERMINAL_APPLICATION_STATUSES = ['offer', 'rejected'] as const
 
+export function isTerminalStatus(
+  status: ApplicationStatus,
+): status is (typeof TERMINAL_APPLICATION_STATUSES)[number] {
+  return TERMINAL_APPLICATION_STATUSES.some((terminal) => terminal === status)
+}
+
+// 面试之后需要显式选择结果。推进不能默认录用，也不能从终态自动重开。
+export function suggestedStage(status: ApplicationStatus) {
+  const index = ACTIVE_APPLICATION_STAGES.findIndex((item) => item === status)
+
+  if (index < 0) return null
+
+  return ACTIVE_APPLICATION_STAGES[index + 1] ?? null
+}
+
 // 保留历史漏斗与排序的正向顺序；流程图使用在办阶段与同级终态集合。
 export const APPLICATION_STATUS_ORDER: ApplicationStatus[] = [
   ...ACTIVE_APPLICATION_STAGES,

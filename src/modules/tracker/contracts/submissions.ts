@@ -11,12 +11,34 @@ export interface SubmissionMaterialInput {
 }
 
 export interface SubmissionInput extends SubmissionMaterialInput {
+  expectedWorkflowRevision: number
   id: string
   jobId: string
   submittedOn: string | null
   channel: string | null
   note: string | null
 }
+
+export type SubmissionTarget = {
+  jobId: string
+  requestId: string
+} & (
+  | { correctingRecord?: undefined; expectedWorkflowRevision: number }
+  | { correctingRecord: JobSubmission; expectedWorkflowRevision?: never }
+)
+
+export type SubmissionCorrection = {
+  jobId: string
+  reason: string
+  operationId: string
+  expectedSupplementedAt: string | null
+} & (
+  | { materialKind: 'file'; file: File }
+  | ({ materialKind: 'platform'; resumeId: string; file?: never } & (
+      | { versionId: number; sourceUpdatedAt?: never }
+      | { versionId?: never; sourceUpdatedAt: string }
+    ))
+)
 
 export interface JobSubmission {
   id: string

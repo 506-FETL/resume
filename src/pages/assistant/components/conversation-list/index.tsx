@@ -11,7 +11,7 @@ import {
   retryAssistantConversationList,
   useConversationReadScope,
 } from '../../hooks/conversation/conversation-reads'
-import { getErrorMessage } from '@/utils'
+import { getErrorMessage } from '@/utils/error'
 import { useAssistantNavigation } from '../../hooks/use-assistant-navigation'
 import useAssistantStore from '../../store'
 import { ConversationItem } from './conversation-item'

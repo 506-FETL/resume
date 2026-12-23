@@ -1,7 +1,7 @@
 import useResumeListStore from '@/store/resume-library'
 import type { FormEvent } from 'react'
 import type { ResumeListItem } from '@/modules/resume/contracts/catalog'
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -16,7 +16,7 @@ import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import { getErrorMessage } from '@/utils'
+import { getErrorMessage } from '@/utils/error'
 
 interface EditResumeDialogProps {
   resume: Pick<
@@ -42,58 +42,88 @@ export default function EditResumeDialog({
   const [description, setDescription] = useState(resume.description || '')
   const [loading, setLoading] = useState(false)
 
-  useEffect(() => {
-    if (open) {
-      setDisplayName(resume.display_name || '')
-      setDescription(resume.description || '')
+  const originalRef = useRef<EditResumeDialogProps['resume'] | null>(null)
+
+  useLayoutEffect(() => {
+    if (!open) {
+      originalRef.current = null
+
+      return
     }
+
+    if (originalRef.current?.resume_id === resume.resume_id) return
+
+    originalRef.current = resume
+    setDisplayName(resume.display_name || '')
+    setDescription(resume.description || '')
   }, [open, resume])
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
+
+    const before = originalRef.current
+
+    if (!before || loading) return
+
     setLoading(true)
 
     const generation = useResumeListStore.getState().libraryGeneration
 
-    let result: {
-      display_name: string
-      description: string
-      updated_at?: string
-    } = {
-      display_name: displayName.trim() || '未命名简历',
-      description: description.trim(),
-    }
+    const isCurrent = () =>
+      generation === useResumeListStore.getState().libraryGeneration &&
+      originalRef.current === before
 
     try {
-      if (isOfflineResumeId(resume.resume_id)) {
+      let updated
+
+      const name = displayName.trim()
+      const text = description.trim()
+
+      if (isOfflineResumeId(before.resume_id)) {
         const { updateOfflineResumeMeta } =
           await import('@/composition/resume/offline/local-changes')
 
-        await updateOfflineResumeMeta(resume.resume_id, result)
+        if (!isCurrent()) return
+
+        updated = await updateOfflineResumeMeta(
+          before.resume_id,
+          {
+            display_name: name || (before.display_name ? '未命名简历' : ''),
+            description: text,
+          },
+          before,
+        )
       } else {
         const { updateResumeLibraryMeta } =
           await import('@/composition/resume/catalog/library-events')
 
-        const updated = await updateResumeLibraryMeta(resume.resume_id, {
-          display_name: displayName.trim() || null,
-          description: description.trim() || null,
-        })
+        if (!isCurrent()) return
 
-        result = {
-          display_name: updated.display_name || '未命名简历',
-          description: updated.description ?? '',
-          updated_at: updated.updated_at,
-        }
+        updated = await updateResumeLibraryMeta(
+          before.resume_id,
+          {
+            display_name: name || null,
+            description: text || null,
+          },
+          before,
+        )
       }
 
-      if (generation !== useResumeListStore.getState().libraryGeneration) return
+      if (!isCurrent()) return
 
-      toast.success('简历信息更新成功')
+      if (updated) {
+        onSuccess?.({
+          display_name: updated.display_name ?? '',
+          description: updated.description ?? '',
+          updated_at: updated.updated_at,
+        })
+
+        toast.success('简历信息更新成功')
+      }
+
       onOpenChange(false)
-
-      onSuccess?.(result)
     } catch (error: unknown) {
-      toast.error(`更新失败: ${getErrorMessage(error, '请重试')}`)
+      if (isCurrent()) toast.error(getErrorMessage(error, '更新失败，请重试'))
     } finally {
       setLoading(false)
     }

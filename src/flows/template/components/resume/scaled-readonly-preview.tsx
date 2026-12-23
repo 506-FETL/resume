@@ -1,3 +1,4 @@
+import { resumeReferenceDate } from '@/modules/resume/contracts/history'
 import { useResumeStyles } from '@/flows/editor/hooks/use-resume-styles'
 import type { Ref } from 'react'
 import type { ResumeDocumentStateChange } from '@/modules/template/ui/pagination/types'
@@ -32,7 +33,7 @@ function ScaledReadonlyPreview({
   documentRef,
   sourceRef,
   onDocumentStateChange,
-  projectionReferenceDate = new Date().toISOString().slice(0, 10),
+  projectionReferenceDate = resumeReferenceDate(new Date()),
 }: ScaledReadonlyPreviewProps) {
   const { resource, retry, assetUrls } = useResolvedResumeTemplate({
     binding: data.templateBinding,

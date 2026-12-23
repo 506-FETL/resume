@@ -52,7 +52,10 @@ export async function saveExperienceSource(
   }
 
   try {
-    return await request({ action: 'save', ...input }, { file, signal })
+    // 旧版服务会把每次换版的标题当成改名，不能向它发送新版换版意图。
+    const action = input.sourceId === undefined ? 'save' : 'save-version'
+
+    return await request({ action, ...input }, { file, signal })
   } catch (error) {
     if (
       !(error instanceof ExperienceSourceError) ||

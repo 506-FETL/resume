@@ -1,3 +1,4 @@
+import { hasShareExpired } from '@/modules/share/domain/status'
 import { toggleError } from '@/modules/share/contracts/publication'
 import type { Ref } from 'react'
 import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
@@ -72,7 +73,7 @@ export function LinkRow({ ref, share, busy }: LinkRowProps) {
 
   const handleToggleActive = async (isActive: boolean) => {
     try {
-      await setActive(share.id, isActive)
+      await setActive(share, isActive)
       toast.success(isActive ? '链接已启用' : '链接已关闭')
     } catch (error) {
       toast.error(toggleError(error))
@@ -86,9 +87,7 @@ export function LinkRow({ ref, share, busy }: LinkRowProps) {
     [],
   )
 
-  const expired = share.expires_at
-    ? new Date(share.expires_at).getTime() < Date.now()
-    : false
+  const expired = hasShareExpired(share.expires_at, Date.now())
 
   return (
     <PresenceDiv

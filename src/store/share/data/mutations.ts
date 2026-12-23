@@ -1,7 +1,10 @@
 import {
   IncompleteShareCreation,
-  SharePasswordRequired,
+  ShareChangeUnconfirmed,
+  ShareSettingsConflict,
 } from '@/modules/share/contracts/publication'
+import { changeShareLink } from '@/modules/share/application/manage-link'
+import type { LinkCommand } from '@/modules/share/domain/link'
 import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
 import type { ShareDataSlice, ShareSlice } from '../types'
 import { addPending, mapShareLists, removePending } from './lists'
@@ -13,11 +16,6 @@ import {
   findShareById,
   matchesManagementPage,
 } from '@/modules/share/domain/status'
-
-function assertShareGeneration(requests: ShareRequests, generation: number) {
-  if (generation !== requests.generation)
-    throw new Error('登录状态已变更，请重新加载')
-}
 
 export const createShareMutations =
   (
@@ -81,6 +79,83 @@ export const createShareMutations =
       get().invalidateManagement({ cards, stats })
     }
 
+    async function change(previous: ResumeShareRecord, command: LinkCommand) {
+      const shareId = previous.id
+
+      if (get().pendingShareIds.includes(shareId))
+        throw new Error('操作正在进行中')
+
+      const scope = requests.capture(currentOwner)
+
+      set((state) => ({
+        pendingShareIds: addPending(state.pendingShareIds, shareId),
+      }))
+
+      try {
+        const actions = await loadOwnerActions()
+
+        scope.assertCurrent()
+
+        const saved = await changeShareLink(
+          actions,
+          scope,
+          requests.journal,
+          previous,
+          command,
+        )
+
+        scope.assertCurrent()
+
+        if (saved) {
+          applyShareUpdate(shareId, () => saved)
+
+          if (command.kind === 'archive' && get().archiveShareId === shareId)
+            set({ archiveDialogOpen: false })
+
+          return
+        }
+
+        requests.remember(previous, true)
+
+        set((state) => ({
+          shares: state.shares.filter((share) => share.id !== shareId),
+          pageShares: state.pageShares.filter((share) => share.id !== shareId),
+          settingsDialogOpen:
+            state.settingsShareId === shareId
+              ? false
+              : state.settingsDialogOpen,
+          archiveDialogOpen:
+            state.archiveShareId === shareId ? false : state.archiveDialogOpen,
+          deleteDialogOpen:
+            state.deleteShareId === shareId ? false : state.deleteDialogOpen,
+          versionDialogOpen:
+            state.versionShareId === shareId ? false : state.versionDialogOpen,
+        }))
+
+        get().invalidateManagement()
+      } catch (error) {
+        scope.assertCurrent()
+
+        if (
+          error instanceof ShareChangeUnconfirmed ||
+          error instanceof ShareSettingsConflict
+        ) {
+          get().invalidateManagement()
+
+          const resumeId = get().openForResumeId
+
+          if (resumeId) get().loadDialogShares(resumeId)
+        }
+
+        throw error
+      } finally {
+        if (requests.generation === scope.generation)
+          set((state) => ({
+            pendingShareIds: removePending(state.pendingShareIds, shareId),
+          }))
+      }
+    }
+
     return {
       createRelease: async (resumeId, release, options) => {
         const scope = requests.capture(currentOwner)
@@ -132,7 +207,7 @@ export const createShareMutations =
 
           if (
             error instanceof IncompleteShareCreation &&
-            error.phase !== 'frozen'
+            error.mayHaveChangedLinks
           ) {
             get().invalidateManagement()
 
@@ -146,109 +221,15 @@ export const createShareMutations =
             requests.creating.delete(resumeId)
         }
       },
-      setActive: async (shareId, isActive) => {
-        if (get().pendingShareIds.includes(shareId))
-          throw new Error('操作正在进行中')
+      setActive: (share, active) =>
+        change(share, { kind: 'set-active', active }),
+      updateSettings: (share, settings) =>
+        change(share, { kind: 'settings', settings }),
+      archive: (share) => change(share, { kind: 'archive' }),
+      remove: (share) => change(share, { kind: 'remove' }),
+      publishRelease: async (share, release) => {
+        const shareId = share.id
 
-        const generation = requests.generation
-
-        set((state) => ({
-          pendingShareIds: addPending(state.pendingShareIds, shareId),
-        }))
-
-        try {
-          const { setResumeShareActive } = await loadOwnerActions()
-
-          assertShareGeneration(requests, generation)
-
-          const record = findShareById(get().pageShares, get().shares, shareId)
-
-          const protectedLink =
-            isActive && requests.journal.needsPassword(shareId, record?.token)
-
-          if (protectedLink && !record?.has_password)
-            throw new SharePasswordRequired()
-
-          const saved = protectedLink
-            ? await setResumeShareActive(shareId, true, true)
-            : await setResumeShareActive(shareId, isActive)
-
-          if (protectedLink) {
-            if (!saved.has_password) throw new SharePasswordRequired()
-
-            assertShareGeneration(requests, generation)
-            requests.journal.releasePasswordLock(record!.token)
-          }
-
-          assertShareGeneration(requests, generation)
-          applyShareUpdate(shareId, (share) => ({ ...share, ...saved }))
-        } finally {
-          if (requests.generation === generation)
-            set((state) => ({
-              pendingShareIds: removePending(state.pendingShareIds, shareId),
-            }))
-        }
-      },
-      updateSettings: async (shareId, settings) => {
-        if (get().pendingShareIds.includes(shareId))
-          throw new Error('操作正在进行中')
-
-        const generation = requests.generation
-
-        set((state) => ({
-          pendingShareIds: addPending(state.pendingShareIds, shareId),
-        }))
-
-        try {
-          const { updateResumeShareSettings } = await loadOwnerActions()
-
-          assertShareGeneration(requests, generation)
-
-          const record = findShareById(get().pageShares, get().shares, shareId)
-
-          if (
-            record &&
-            settings.password &&
-            requests.journal.needsPassword(shareId, record.token)
-          ) {
-            const { assertCurrent } = requests.capture(currentOwner)
-
-            await updateResumeShareSettings(
-              shareId,
-              settings,
-              assertCurrent,
-              true,
-            )
-
-            assertCurrent()
-            requests.journal.releasePasswordLock(record.token)
-          } else {
-            await updateResumeShareSettings(shareId, settings)
-          }
-
-          assertShareGeneration(requests, generation)
-
-          applyShareUpdate(shareId, (share) => ({
-            ...share,
-            label: settings.label,
-            expires_at: settings.expiresAt,
-            has_password:
-              settings.password === undefined
-                ? share.has_password
-                : Boolean(settings.password),
-            allowComments: settings.allowComments,
-            showPhone: settings.showPhone ?? share.showPhone,
-            showEmail: settings.showEmail ?? share.showEmail,
-          }))
-        } finally {
-          if (requests.generation === generation) {
-            set((state) => ({
-              pendingShareIds: removePending(state.pendingShareIds, shareId),
-            }))
-          }
-        }
-      },
-      publishRelease: async (shareId, release) => {
         if (get().pendingShareIds.includes(shareId))
           throw new Error('操作正在进行中')
 
@@ -261,127 +242,30 @@ export const createShareMutations =
         try {
           const { publishResumeShareRelease } = await loadPublication()
 
-          scope.assertCurrent()
+          scope.assertCurrent(share.user_id)
 
-          const record = await publishResumeShareRelease(
-            shareId,
-            release,
-            scope,
-          )
+          const record = await publishResumeShareRelease(share, release, scope)
 
           scope.assertCurrent()
 
           applyShareUpdate(shareId, () => record)
-        } finally {
-          if (requests.generation === scope.generation)
-            set((state) => ({
-              pendingShareIds: removePending(state.pendingShareIds, shareId),
-            }))
-        }
-      },
-      archive: async (shareId) => {
-        if (get().pendingShareIds.includes(shareId))
-          throw new Error('操作正在进行中')
+        } catch (error) {
+          scope.assertCurrent()
 
-        const generation = requests.generation
+          if (
+            error instanceof ShareSettingsConflict ||
+            error instanceof ShareChangeUnconfirmed
+          ) {
+            get().invalidateManagement()
 
-        set((state) => ({
-          pendingShareIds: addPending(state.pendingShareIds, shareId),
-        }))
+            const resumeId = get().openForResumeId
 
-        try {
-          const { archiveResumeShare } = await loadOwnerActions()
-
-          assertShareGeneration(requests, generation)
-          await archiveResumeShare(shareId)
-
-          const now = Date.now()
-          const archivedAt = new Date(now).toISOString()
-
-          assertShareGeneration(requests, generation)
-
-          const previous = findShareById(
-            get().pageShares,
-            get().shares,
-            shareId,
-          )
-
-          if (previous)
-            requests.remember({ ...previous, archivedAt, is_active: false })
-
-          set((state) => ({
-            ...mapShareLists(state, now, (share) =>
-              share.id === shareId
-                ? { ...share, archivedAt, is_active: false }
-                : share,
-            ),
-            archiveDialogOpen:
-              state.archiveShareId === shareId
-                ? false
-                : state.archiveDialogOpen,
-          }))
-
-          get().invalidateManagement()
-        } finally {
-          if (requests.generation === generation)
-            set((state) => ({
-              pendingShareIds: removePending(state.pendingShareIds, shareId),
-            }))
-        }
-      },
-      remove: async (shareId) => {
-        if (get().pendingShareIds.includes(shareId))
-          throw new Error('操作正在进行中')
-
-        const generation = requests.generation
-
-        set((state) => ({
-          pendingShareIds: addPending(state.pendingShareIds, shareId),
-        }))
-
-        try {
-          const { deleteResumeShare } = await loadOwnerActions()
-
-          assertShareGeneration(requests, generation)
-          await deleteResumeShare(shareId)
-
-          assertShareGeneration(requests, generation)
-
-          const previous = findShareById(
-            get().pageShares,
-            get().shares,
-            shareId,
-          )
-
-          if (previous) {
-            requests.journal.removed(previous.token)
-            requests.remember(previous, true)
+            if (resumeId) get().loadDialogShares(resumeId)
           }
 
-          set((state) => ({
-            shares: state.shares.filter((share) => share.id !== shareId),
-            pageShares: state.pageShares.filter(
-              (share) => share.id !== shareId,
-            ),
-            settingsDialogOpen:
-              state.settingsShareId === shareId
-                ? false
-                : state.settingsDialogOpen,
-            archiveDialogOpen:
-              state.archiveShareId === shareId
-                ? false
-                : state.archiveDialogOpen,
-            deleteDialogOpen:
-              state.deleteShareId === shareId ? false : state.deleteDialogOpen,
-            versionDialogOpen:
-              state.versionShareId === shareId
-                ? false
-                : state.versionDialogOpen,
-          }))
-
-          get().invalidateManagement()
+          throw error
         } finally {
-          if (requests.generation === generation)
+          if (requests.generation === scope.generation)
             set((state) => ({
               pendingShareIds: removePending(state.pendingShareIds, shareId),
             }))

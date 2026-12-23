@@ -8,14 +8,17 @@ export interface WorkspacePeriod {
   dayStarts: string[]
 }
 
-export function workspacePeriod(now: Date, staleDays: number): WorkspacePeriod {
+export function workspacePeriod(
+  now: Date,
+  followUp: Pick<WorkspacePeriod, 'today' | 'staleBefore'>,
+): WorkspacePeriod {
   const days = dashboardDayStarts(now)
 
   // 跟进按已满的 24 小时计算，投递和编辑则按本地自然日划分。
   return {
-    today: localDateKey(now),
+    today: followUp.today,
     weekStart: localDateKey(days[0]),
-    staleBefore: new Date(now.getTime() - staleDays * 86400000).toISOString(),
+    staleBefore: followUp.staleBefore,
     dayStarts: days.map((day) => day.toISOString()),
   }
 }
@@ -25,14 +28,12 @@ export type WorkspaceBatch = {
 }
 
 export function readWorkspaceRound(
-  now: Date,
-  staleDays: number,
+  currentPeriod: () => WorkspacePeriod,
   request: (
     period: WorkspacePeriod,
     sections: WorkspaceSection[],
   ) => Promise<WorkspaceBatch>,
 ) {
-  const period = workspacePeriod(now, staleDays)
   const sections = new Set<WorkspaceSection>()
   let pending: Promise<WorkspaceBatch> | undefined
 
@@ -46,7 +47,7 @@ export function readWorkspaceRound(
       sections.clear()
       pending = undefined
 
-      return request(period, selected)
+      return request(currentPeriod(), selected)
     })
 
     return pending

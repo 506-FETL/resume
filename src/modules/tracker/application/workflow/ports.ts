@@ -1,4 +1,5 @@
 import type { JobFieldsPatch } from '../../contracts/commands'
+import type { FollowUpPeriod } from '../../contracts/follow-up'
 import type {
   AccountGuard,
   TrackerAccountScope,
@@ -54,6 +55,7 @@ export interface WorkflowReads {
   getTrackerJobCounts(
     filters: TrackerFilters,
     includeHistory: boolean,
+    period: FollowUpPeriod,
   ): Promise<TrackerCounts>
   getTrackerJobPage(
     archived: boolean,
@@ -90,6 +92,9 @@ export interface WorkflowCommands {
     Pick<
       JobApplication,
       | 'status'
+      | 'workflow_revision'
+      | 'next_action'
+      | 'next_action_date'
       | 'stage_details'
       | 'interview_sub_stages'
       | 'activities'

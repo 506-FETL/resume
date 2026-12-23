@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { Client } from 'pg'
 import { checkSave } from './save-resume-document.ts'
+import { checkPublication } from './share-invariants.ts'
 
 const migrations = [
   '20260220021550_create_resume_config',
@@ -19,6 +20,37 @@ const migrations = [
   '20260813000001_add_resume_share_releases',
   '20260816072828_harden_base_table_rls',
   '20261113123136_compact_automerge_snapshot',
+]
+
+const authSchema = `
+  CREATE SCHEMA extensions;
+  CREATE SCHEMA auth;
+  CREATE TABLE auth.users (id uuid PRIMARY KEY);
+  CREATE FUNCTION auth.uid() RETURNS uuid STABLE LANGUAGE sql AS $$
+    SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+  $$;
+  GRANT USAGE ON SCHEMA auth, extensions TO anon, authenticated, service_role;
+`
+
+const shareMigrations = [
+  '20260810000001_add_version_job_link',
+  '20260813000002_add_resume_comments',
+  '20260813000003_add_resume_comment_api_transactions',
+  '20260814000001_add_version_centric_resume_comments',
+  '20260814000002_ensure_comment_collaboration_and_active_version',
+  '20260815000001_fix_resume_share_public_snapshot',
+  '20260815164604_grant_resume_share_allow_comments_insert',
+  '20261024024424_live_current_resume_shares',
+  '20261026112753_phase_three_share_purposes',
+  '20261026122646_phase_three_share_column_permissions',
+  '20261102065625_create_resume_share_release_transaction',
+  '20261217063123_allow_history_for_review_and_showcase',
+  '20261217110000_independent_share_comments',
+]
+
+const publicationMigrations = [
+  '20261223030000_share_password_intent',
+  '20261223030100_freeze_share_version',
 ]
 
 const authRole = `
@@ -90,13 +122,7 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
         CREATE ROLE anon;
         CREATE ROLE authenticated;
         CREATE ROLE service_role BYPASSRLS;
-        CREATE SCHEMA extensions;
-        CREATE SCHEMA auth;
-        CREATE TABLE auth.users (id uuid PRIMARY KEY);
-        CREATE FUNCTION auth.uid() RETURNS uuid STABLE LANGUAGE sql AS $$
-          SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
-        $$;
-        GRANT USAGE ON SCHEMA auth, extensions TO anon, authenticated, service_role;
+        ${authSchema}
       `)
     }
 
@@ -186,21 +212,7 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
         try {
           await admin.query(authRole)
 
-          for (const name of [
-            '20260810000001_add_version_job_link',
-            '20260813000002_add_resume_comments',
-            '20260813000003_add_resume_comment_api_transactions',
-            '20260814000001_add_version_centric_resume_comments',
-            '20260814000002_ensure_comment_collaboration_and_active_version',
-            '20260815000001_fix_resume_share_public_snapshot',
-            '20260815164604_grant_resume_share_allow_comments_insert',
-            '20261024024424_live_current_resume_shares',
-            '20261026112753_phase_three_share_purposes',
-            '20261026122646_phase_three_share_column_permissions',
-            '20261102065625_create_resume_share_release_transaction',
-            '20261217063123_allow_history_for_review_and_showcase',
-            '20261217110000_independent_share_comments',
-          ]) {
+          for (const name of [...shareMigrations, ...publicationMigrations]) {
             const file = new URL(
               `../../supabase/migrations/${name}.sql`,
               import.meta.url,
@@ -218,6 +230,12 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
         }
       },
     )
+
+    await checkPublication(t, admin, options, {
+      schema: authSchema + authRole,
+      base: [...migrations, ...shareMigrations],
+      updates: publicationMigrations,
+    })
   } finally {
     await admin.end()
   }

@@ -1,4 +1,4 @@
-import { type ShareManagementStatus as ShareStatusFilter } from '@/modules/share/contracts/management'
+import type { ShareManagementStatus as ShareStatusFilter } from '@/modules/share/contracts/management'
 import { ChevronDown, FileUser, ListFilter, Search, X } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'

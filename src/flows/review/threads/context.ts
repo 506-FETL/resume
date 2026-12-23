@@ -1,7 +1,4 @@
-export {
-  ResumeCommentProvider,
-  type ResumeCommentProviderProps,
-} from './comment-provider'
+export { ResumeCommentProvider } from './comment-provider'
 
 export {
   useResumeCommentContext,

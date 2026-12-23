@@ -69,28 +69,14 @@ export default function CreateDialog({
     const { generation, assertCurrent } = captureSubmission()
 
     try {
-      const { getResumeSnapshotById, resolveResumeShareRelease } =
-        await import('@/flows/share/publication/source')
-
-      assertCurrent()
-
-      const release =
-        options.purpose === 'application' && selection.kind === 'current'
-          ? 'saved-current'
-          : await resolveResumeShareRelease({
-              resumeId,
-              displayName: resume?.display_name ?? null,
-              selection,
-              assertCurrent,
-              getCurrentSource: getResumeSnapshotById,
-            })
-
-      assertCurrent()
-
-      await createRelease(resumeId, release, {
-        ...options,
-        jobId: jobContext?.resumeId === resumeId ? jobContext.id : undefined,
-      })
+      await createRelease(
+        resumeId,
+        { selection, displayName: resume?.display_name ?? null },
+        {
+          ...options,
+          jobId: jobContext?.resumeId === resumeId ? jobContext.id : undefined,
+        },
+      )
 
       assertCurrent()
       toast.success('分享链接已生成')

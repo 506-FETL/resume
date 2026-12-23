@@ -1,8 +1,9 @@
 import type { TrackerCounts, TrackerHistoryCounts } from '../../contracts/reads'
+import { followUpPeriod, type FollowUpPeriod } from '../../contracts/follow-up'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import type { PersistenceRuntime } from '../workflow/runtime'
 import { filterJobs } from '@/modules/tracker/domain/process/filtering'
-import { isJobPendingFollowUp } from '@/modules/tracker/domain/process/follow-up'
+import { countJobs } from '../../domain/process/statistics'
 import { trackerQuery } from './job-query'
 
 export function createJobCounts(
@@ -20,8 +21,8 @@ export function createJobCounts(
 
   let history: TrackerHistoryCounts | undefined
 
-  let batchDepth = 0
-  let dirty = false
+  let batch = { depth: 0, dirty: false }
+  let period: FollowUpPeriod | undefined
   let version = 0
   let localKey: string | undefined
   let activeKey: string | undefined
@@ -31,13 +32,24 @@ export function createJobCounts(
 
     if (!scope.userId) return Promise.resolve()
 
-    if (force && batchDepth) {
-      dirty = true
+    const state = get()
+    const { queryPeriod } = state
+
+    // 单独重试计数或写后刷新沿用原时刻。新一轮不得等待旧统计，也不能接收旧响应。
+    const newPeriod = queryPeriod !== null && period !== queryPeriod
+
+    if (newPeriod) {
+      period = queryPeriod
+      pending.clear()
+      force = true
+    } else if (force && batch.depth) {
+      batch.dirty = true
 
       return Promise.resolve()
     }
 
-    const state = get()
+    period ??= followUpPeriod(new Date(ports.now()))
+
     const { base, baseKey } = trackerQuery(state, 'list')
 
     if (force) {
@@ -52,42 +64,25 @@ export function createJobCounts(
 
     if (!force && history && globalIds && !cache.has(baseKey)) {
       if (localKey !== computedKey) {
-        const counts: TrackerCounts = {
-          active: {},
-          archived: {},
-          pending: 0,
-          pendingByStage: {},
-          ...history,
-        }
-
-        const scope = state.showArchived ? counts.archived : counts.active
-
         const jobs = state.jobs.filter(
           (job) =>
             globalIds.has(job.id) &&
             (!base.companyId || job.tracker_company_id === base.companyId),
         )
 
-        const now = ports.now()
-
-        for (const job of filterJobs(
-          now,
-          jobs,
-          null,
-          base.keyword ?? '',
-          state.showArchived,
-          null,
-          base.focused,
-        )) {
-          scope[job.status] = (scope[job.status] ?? 0) + 1
-
-          if (isJobPendingFollowUp(now, job)) {
-            counts.pending++
-
-            counts.pendingByStage[job.status] =
-              (counts.pendingByStage[job.status] ?? 0) + 1
-          }
-        }
+        const counts = countJobs(
+          period,
+          filterJobs(
+            period,
+            jobs,
+            null,
+            base.keyword ?? '',
+            state.showArchived,
+            null,
+            base.focused,
+          ),
+          history,
+        )
 
         set({ countsKey: baseKey, counts, countsError: null })
       }
@@ -98,7 +93,7 @@ export function createJobCounts(
       return Promise.resolve()
     }
 
-    const changed = baseKey !== activeKey || localKey !== undefined
+    const changed = newPeriod || baseKey !== activeKey || localKey !== undefined
 
     localKey = undefined
 
@@ -124,7 +119,7 @@ export function createJobCounts(
 
     const prior = history
 
-    const task = getTrackerJobCounts(base, !prior)
+    const task = getTrackerJobCounts(base, !prior, period)
       .then((counts) => {
         if (!isTrackerAccountScopeCurrent(scope) || version !== revision) return
 
@@ -173,24 +168,26 @@ export function createJobCounts(
     runJobBatch: async (task: () => Promise<void>) => {
       const scope = getTrackerAccountScope()
 
-      batchDepth++
+      const current = batch
+
+      current.depth++
 
       try {
         await task()
       } finally {
-        if (isTrackerAccountScopeCurrent(scope)) {
-          batchDepth--
+        if (current === batch && isTrackerAccountScopeCurrent(scope)) {
+          current.depth--
 
-          if (!batchDepth && dirty) {
-            dirty = false
+          if (!current.depth && current.dirty) {
+            current.dirty = false
             refreshJobCounts()
           }
         }
       }
     },
     resetCounts: () => {
-      batchDepth = 0
-      dirty = false
+      batch = { depth: 0, dirty: false }
+      period = undefined
       cache.clear()
       pending.clear()
       history = undefined

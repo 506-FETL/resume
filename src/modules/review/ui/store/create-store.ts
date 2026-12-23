@@ -1,1 +1,1 @@
-export * from './create-store/index.ts'
+export { createResumeCommentStore } from './create-store/create-store'

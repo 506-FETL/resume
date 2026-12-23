@@ -5,7 +5,7 @@ import {
   readableConversationTitle,
   readableMessageText,
 } from '../../composer-references'
-import { formatRelativeTime } from '@/utils'
+import { formatRelativeTime } from '@/utils/date'
 
 interface SearchResultProps {
   result: AiConversationSearchResult

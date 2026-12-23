@@ -1,6 +1,7 @@
 import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
 import type { AiUserReference } from '@/modules/assistant/contracts/types'
 import { readSourceCatalogPage } from '@/composition/experience/catalog'
+import { getExperienceRelations } from '@/composition/experience/relations'
 import { useExperienceSourcesStore } from '@/flows/experience/sources'
 import useUserStore from '@/store/user'
 import { restoreFileVersions } from './follow-up-sources'
@@ -13,29 +14,17 @@ type SourceScopeTarget = {
   scopeRevision: number
 }
 
-const details = new Map<
-  string,
-  {
-    conversation: ExperienceSourceRelation[]
-    resume: ExperienceSourceRelation[]
-  }
->()
-
 const scopes = new Map<string, ExperienceSourceRelation[]>()
 const pending = new Map<string, Promise<ExperienceSourceRelation[]>>()
 
-export function sourceScopeKey(target: SourceScopeTarget) {
+export function sourceScopeKey(target: SourceScopeTarget, explicit = false) {
   const { generation, revision } = useExperienceSourcesStore.getState()
 
-  return JSON.stringify([target, generation, revision])
+  return JSON.stringify([target, generation, revision, explicit])
 }
 
-export function peekSourceScopeDetails(target: SourceScopeTarget) {
-  return details.get(sourceScopeKey(target)) ?? { conversation: [], resume: [] }
-}
-
-export function peekSourceScope(target: SourceScopeTarget) {
-  return scopes.get(sourceScopeKey(target))
+export function peekSourceScope(target: SourceScopeTarget, explicit = false) {
+  return scopes.get(sourceScopeKey(target, explicit))
 }
 
 export function resolveSubmissionScope(
@@ -46,7 +35,20 @@ export function resolveSubmissionScope(
 ) {
   const explicit = freezeSourceScope([], references)
 
-  if (explicit.length) return explicit
+  if (explicit.length) {
+    const links = target.conversationId ? peekSourceScope(target, true) : []
+
+    if (!links) return
+
+    const versions = new Map(
+      links.map((link) => [link.sourceId, link.versionId]),
+    )
+
+    return explicit.map((item) => ({
+      ...item,
+      expectedRelationVersionId: versions.get(item.sourceId) ?? null,
+    }))
+  }
 
   const catalog = library ?? peekSourceScope(target)
 
@@ -62,8 +64,9 @@ export function resolveSubmissionScope(
 
 export function loadSourceScope(
   target: SourceScopeTarget,
+  explicit = false,
 ): Promise<ExperienceSourceRelation[]> {
-  const key = sourceScopeKey(target)
+  const key = sourceScopeKey(target, explicit)
   const cached = scopes.get(key)
 
   if (cached) return Promise.resolve(cached)
@@ -73,23 +76,29 @@ export function loadSourceScope(
 
   if (current) return current
 
-  const request = Promise.all([
-    loadLibraryScope(target),
-    target.conversationId
-      ? loadSourceCatalog(target.ownerId, target.conversationId)
-      : Promise.resolve([]),
-  ])
-    .then(([library, conversation]) => {
+  const load = explicit
+    ? target.conversationId
+      ? getExperienceRelations({
+          target: 'conversation',
+          targetId: target.conversationId,
+        })
+      : Promise.resolve([])
+    : Promise.all([
+        loadLibraryScope(target),
+        target.conversationId
+          ? loadSourceCatalog(target.ownerId, target.conversationId)
+          : Promise.resolve([]),
+      ]).then(([library, conversation]) => [...library, ...conversation])
+
+  const request = load
+    .then((sources) => {
       if (
-        sourceScopeKey(target) !== key ||
+        sourceScopeKey(target, explicit) !== key ||
         useUserStore.getState().currentUser?.id !== target.ownerId
       )
         throw new Error('资料已变化，请重新读取。')
 
-      const sources = [...library, ...conversation]
-
       scopes.set(key, sources)
-      details.set(key, { conversation, resume: [] })
 
       return sources
     })
@@ -174,6 +183,10 @@ export function freezeSourceScope(
         currentVersionId: source?.currentVersionId ?? reference.versionId,
         name: reference.label,
         updatedAt: source?.updatedAt ?? '',
+        ...(source?.versionId === reference.versionId &&
+        source.expectedRelationVersionId !== undefined
+          ? { expectedRelationVersionId: source.expectedRelationVersionId }
+          : {}),
       },
     ]
   })
@@ -193,7 +206,6 @@ useExperienceSourcesStore.subscribe((state, previous) => {
     state.generation !== previous.generation ||
     state.revision !== previous.revision
   ) {
-    details.clear()
     scopes.clear()
     pending.clear()
   }

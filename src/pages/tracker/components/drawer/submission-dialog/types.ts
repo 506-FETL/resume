@@ -1,9 +1,6 @@
-import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
+import type { SubmissionTarget } from '@/modules/tracker/contracts/submissions'
 
-export interface SubmissionFormProps {
+export type SubmissionFormProps = SubmissionTarget & {
   opener?: HTMLElement | null
-  jobId: string
-  requestId: string
-  correctingRecord?: JobSubmission
   onClose: () => void
 }

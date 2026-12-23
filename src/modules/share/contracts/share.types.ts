@@ -46,9 +46,11 @@ export interface ResolvedResumeShareRelease extends ResumeShareSnapshotSource {
   commentDocumentHash: string
 }
 
-export type CreateShareReleaseSource =
-  | ResolvedResumeShareRelease
-  | 'saved-current'
+export interface CreateShareReleaseSource {
+  selection: ShareVersionSelection
+  displayName: string | null
+  getCurrentSource?: CurrentResumeShareSnapshotProvider
+}
 
 export interface ResumeShareReleaseSummary {
   id: string
@@ -110,6 +112,7 @@ export interface ResumeShareRecord {
   last_viewed_at: string | null
   created_at: string
   updated_at: string
+  settings_revision: number
   currentReleaseId: string
   currentRelease: ResumeShareReleaseSummary
   versionId: number
@@ -121,7 +124,7 @@ export interface ResumeShareRecord {
 
 /** 新建分享链接的可选项 */
 export interface CreateShareOptions {
-  restartFromCurrent?: boolean
+  recovery?: { kind: 'retry' | 'recover' | 'replace'; operationId: string }
   jobId?: string
   purpose?: SharePurpose
   showPhone?: boolean

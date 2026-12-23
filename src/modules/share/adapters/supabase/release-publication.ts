@@ -1,5 +1,10 @@
 import supabase from '@/lib/transport/supabase/client'
-import type { PublicationScope } from '../../contracts/publication'
+import {
+  ShareChangeUnconfirmed,
+  SharePublishTimeout,
+  ShareSettingsConflict,
+  type PublicationScope,
+} from '../../contracts/publication'
 import { confirmsVersion } from '../../domain/receipt'
 import { toShareVersionSourcePatch } from '../../domain/version-source'
 import type {
@@ -16,13 +21,22 @@ const sharePublishRequests = new Map<
 >()
 
 export function toPublishError(error: unknown, timedOut: boolean): Error {
-  if (timedOut) return new Error('发布超时，请稍后重试')
+  if (timedOut) return new SharePublishTimeout()
 
-  const value = error as { code?: string; message?: string } | null
+  const value = error as {
+    code?: string
+    name?: string
+    message?: string
+  } | null
 
   if (value?.code === '55P03') return new Error('分享链接正在发布，请稍后重试')
-  if (value?.message?.includes('upstream request timeout'))
-    return new Error('发布超时，请稍后重试')
+  if (
+    value?.name === 'TimeoutError' ||
+    value?.code === 'PGRST003' ||
+    (typeof value?.message === 'string' &&
+      value.message.includes('upstream request timeout'))
+  )
+    return new SharePublishTimeout()
   if (error instanceof Error) return error
 
   return new Error('发布失败，请稍后重试')
@@ -51,10 +65,11 @@ export function toShareReleaseRpcParameters(
 }
 
 async function performResumeShareReleasePublish(
-  shareId: string,
+  share: ResumeShareRecord,
   release: ResolvedResumeShareRelease,
   scope: PublicationScope,
 ): Promise<ResumeShareRecord> {
+  const shareId = share.id
   const controller = new AbortController()
   let timedOut = false
 
@@ -66,13 +81,16 @@ async function performResumeShareReleasePublish(
   try {
     scope.assertCurrent()
 
-    const { data, error } = await supabase
-      .rpc('publish_resume_share_release', {
+    const { data, error, status } = await supabase
+      .rpc('publish_share_revision', {
+        p_expected_revision: share.settings_revision,
         ...toShareReleaseRpcParameters(release),
         p_share_id: shareId,
       })
       .abortSignal(controller.signal)
 
+    if (status === 408 || status === 504) throw new SharePublishTimeout()
+    if (error?.code === 'PS409') throw new ShareSettingsConflict()
     if (error) throw error
 
     scope.assertCurrent()
@@ -83,9 +101,20 @@ async function performResumeShareReleasePublish(
     if (!receipt?.release_id || !Number.isSafeInteger(receipt.release_no))
       throw new Error('未收到有效的分享发布回执，请刷新核实')
 
-    const record = await getResumeShareRecord(shareId, controller.signal)
+    const record = await getResumeShareRecord(shareId, controller.signal).catch(
+      (cause) => {
+        scope.assertCurrent()
+
+        if (cause?.code === 'PGRST116') throw new ShareSettingsConflict()
+
+        throw new ShareChangeUnconfirmed(cause)
+      },
+    )
 
     scope.assertCurrent(record.user_id)
+
+    if (record.settings_revision !== share.settings_revision + 1)
+      throw new ShareSettingsConflict()
 
     if (
       record.id !== shareId ||
@@ -106,11 +135,14 @@ async function performResumeShareReleasePublish(
 
 /** 原子创建不可变 release，并切换分享链接的 current release 指针。 */
 export function publishResumeShareRelease(
-  shareId: string,
+  share: ResumeShareRecord,
   release: ResolvedResumeShareRelease,
   scope: PublicationScope,
 ): Promise<ResumeShareRecord> {
+  const shareId = share.id
+
   const intent = JSON.stringify([
+    share.settings_revision,
     scope.ownerId,
     scope.generation,
     toShareReleaseRpcParameters(release),
@@ -125,7 +157,7 @@ export function publishResumeShareRelease(
   }
 
   const request = performResumeShareReleasePublish(
-    shareId,
+    share,
     release,
     scope,
   ).finally(() => sharePublishRequests.delete(shareId))

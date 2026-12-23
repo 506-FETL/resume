@@ -2,8 +2,7 @@ provider	loading	runtime	consumer	symbols
 src/modules/experience/application/read-content.ts	static	browser	src/flows/experience/read-content.ts	createContentReader
 src/modules/experience/application/read-content.ts	type	browser	src/flows/experience/read-content.ts	export type ExperienceContentResult
 src/modules/experience/application/upload.ts	static	browser	src/flows/experience/upload/persist.ts	createExperienceUpload
-src/modules/experience/contracts/content.ts	type	browser	src/modules/assistant/application/agent/evidence/evidence-tools.ts	type ReadExperienceContent
-src/modules/experience/contracts/content.ts	type	browser	src/modules/assistant/application/agent/reading/experience-read-tool.ts	type ReadExperienceContent
+src/modules/experience/contracts/content.ts	type	browser	src/modules/assistant/application/	type ReadExperienceContent
 src/modules/experience/contracts/limits.ts	static	browser	src/flows/experience/upload/dialog/paste-fields.tsx	EXPERIENCE_MAX_TEXT
 src/modules/experience/contracts/limits.ts	static	browser	src/flows/experience/upload/dialog/upload-panel/index.tsx	EXPERIENCE_MAX_BYTES
 src/modules/experience/contracts/limits.ts	static	browser	src/modules/import/adapters/extract/docx.ts	EXPERIENCE_MAX_BLOCK_TEXT
@@ -11,58 +10,40 @@ src/modules/experience/contracts/limits.ts	static	browser	src/modules/import/ada
 src/modules/experience/contracts/office-format.mjs	static	browser	src/flows/experience/original-preview/prepare.ts	officeExtension
 src/modules/experience/contracts/office-format.mjs	static	node	server/experience-file-view/handler.mjs	officeExtension
 src/modules/experience/contracts/types.ts	static	browser	src/flows/experience/library/editor-archive/index.tsx	ExperienceSourceError
-src/modules/experience/contracts/types.ts	static	browser	src/flows/experience/upload/dialog/index.tsx	ExperienceSourceError
+src/modules/experience/contracts/types.ts	static	browser	src/flows/experience/upload/queue.ts	ExperienceSourceError,type ExperienceSourceReference,type ExtractedExperienceFile
 src/modules/experience/contracts/types.ts	static	browser	src/pages/assistant/hooks/composer/use-composer-uploads.ts	ExperienceSourceError
+src/modules/experience/contracts/types.ts	static	browser	src/pages/experience/components/source-detail/rename-dialog/index.tsx	ExperienceSourceError,type ExperienceSource
 src/modules/experience/contracts/types.ts	static	browser	src/store/experience-sources/mutations.ts	ExperienceSourceError
-src/modules/experience/contracts/types.ts	type	browser	src/flows/assistant/evidence.ts	type ExperienceSourceReference
-src/modules/experience/contracts/types.ts	type	browser	src/flows/assistant/reply.ts	type ExperienceSourceRelation
-src/modules/experience/contracts/types.ts	type	browser	src/flows/experience/library/cited-block/index.tsx	type ExperienceSourceReadResult
-src/modules/experience/contracts/types.ts	type	browser	src/flows/experience/library/editor-archive/index.tsx	type ExtractedExperienceFile
-src/modules/experience/contracts/types.ts	type	browser	src/flows/experience/library/file-citation-view/index.tsx	type ExperienceSourceReadResult
-src/modules/experience/contracts/types.ts	type	browser	src/flows/experience/library/source-picker/index.tsx	type ExperienceSourceReference
-src/modules/experience/contracts/types.ts	type	browser	src/flows/experience/library/source-reader/index.tsx	type ExperienceSourceReadResult
-src/modules/experience/contracts/types.ts	type	browser	src/flows/experience/library/utils.ts	type ExperienceSource
-src/modules/experience/contracts/types.ts	type	browser	src/flows/experience/original-preview/index.tsx	type ExperienceSourceVersion
-src/modules/experience/contracts/types.ts	type	browser	src/flows/experience/original-preview/placeholder.tsx	type ExperienceSourceKind
-src/modules/experience/contracts/types.ts	type	browser	src/flows/experience/relations/index.tsx	type ExperienceSourceReference
-src/modules/experience/contracts/types.ts	type	browser	src/flows/experience/upload/dialog/index.tsx	type ExperienceSourceReference
-src/modules/experience/contracts/types.ts	type	browser	src/flows/experience/upload/dialog/types.ts	type ExperienceSourceReference,type ExtractedExperienceFile
-src/modules/experience/contracts/types.ts	type	browser	src/modules/assistant/application/agent/agent-loop/types.ts	type ExperienceSourceReference
-src/modules/experience/contracts/types.ts	type	browser	src/modules/assistant/application/agent/context/conversation-context.ts	type ExperienceSourceRelation
-src/modules/experience/contracts/types.ts	type	browser	src/modules/assistant/application/agent/evidence/evidence-tools.ts	type ExperienceSearchMatch
-src/modules/experience/contracts/types.ts	type	browser	src/modules/assistant/application/agent/evidence/evidence-tools.ts	type ExperienceSourceReference
-src/modules/experience/contracts/types.ts	type	browser	src/modules/assistant/application/agent/evidence/retain-citation-evidence.ts	type ExperienceSourceReference
-src/modules/experience/contracts/types.ts	type	browser	src/modules/assistant/application/agent/messages/to-model-messages.ts	type ExperienceSourceReference
-src/modules/experience/contracts/types.ts	type	browser	src/modules/assistant/application/agent/reading/experience-file-input.ts	type ExperienceSourceReference
-src/modules/experience/contracts/types.ts	type	browser	src/modules/assistant/application/agent/reading/experience-read-result.ts	type ExperienceSourceBlock
-src/modules/experience/contracts/types.ts	type	browser	src/modules/assistant/application/agent/reading/experience-read-tool.ts	type ExperienceSourceReference
-src/modules/experience/contracts/types.ts	type	browser	src/modules/assistant/application/run/sources.ts	type ExperienceSourceMetadata,type ExperienceSourceReference,type ExperienceSourceRelation
-src/modules/experience/contracts/types.ts	type	browser	src/modules/assistant/contracts/types.ts	type ExperienceSourceBlock,type ExperienceSourceReference,type ExperienceSourceRelation
-src/modules/experience/contracts/types.ts	type	browser	src/modules/import/domain/types.ts	type ExperienceSourceBlock
-src/modules/experience/contracts/types.ts	type	browser	src/pages/assistant/components/composer-tools/reference-picker/index.tsx	type ExperienceSourceReference
-src/modules/experience/contracts/types.ts	type	browser	src/pages/assistant/components/conversation-sources/index.tsx	type ExperienceSourceReference
-src/modules/experience/contracts/types.ts	type	browser	src/pages/assistant/components/conversation-sources/source-scope-summary.tsx	type ExperienceSourceRelation
-src/modules/experience/contracts/types.ts	type	browser	src/pages/assistant/components/source-viewer/index.tsx	type ExperienceSourceReadResult
-src/modules/experience/contracts/types.ts	type	browser	src/pages/assistant/hooks/composer/use-composer-uploads.ts	type ExtractedExperienceFile
-src/modules/experience/contracts/types.ts	type	browser	src/pages/assistant/hooks/composer/use-source-scope.ts	type ExperienceSourceRelation
-src/modules/experience/contracts/types.ts	type	browser	src/pages/assistant/hooks/use-chat-stream/types.ts	type ExperienceSourceRelation
-src/modules/experience/contracts/types.ts	type	browser	src/pages/assistant/retry-file-answer.ts	type ExperienceSourceRelation
-src/modules/experience/contracts/types.ts	type	browser	src/pages/assistant/store/follow-up-sources.ts	type ExperienceSourceRelation
-src/modules/experience/contracts/types.ts	type	browser	src/pages/assistant/store/source-scope.ts	type ExperienceSourceRelation
-src/modules/experience/contracts/types.ts	type	browser	src/pages/experience/components/library-rows/index.tsx	type ExperienceSource
-src/modules/experience/contracts/types.ts	type	browser	src/pages/experience/components/source-detail/content.tsx	type ExperienceSource,type ExperienceSourceReadResult
-src/modules/experience/contracts/types.ts	type	browser	src/pages/experience/components/source-detail/content.tsx	type ExperienceSourceKind
-src/modules/experience/contracts/types.ts	type	browser	src/pages/experience/components/source-detail/index.tsx	type ExperienceSource,type ExperienceSourceReadResult
-src/modules/experience/contracts/types.ts	type	browser	src/pages/experience/components/source-detail/rename-dialog/index.tsx	type ExperienceSource
-src/modules/experience/contracts/types.ts	type	browser	src/pages/experience/components/source-detail/source-actions/index.tsx	type ExperienceSource,type ExperienceSourceReadResult,type ExperienceSourceReference
-src/modules/experience/contracts/types.ts	type	browser	src/pages/experience/components/source-detail/source-heading.tsx	type ExperienceSource,type ExperienceSourceVersion
-src/modules/experience/contracts/types.ts	type	browser	src/pages/experience/components/source-item/index.tsx	type ExperienceSource
-src/modules/experience/contracts/types.ts	type	browser	src/pages/experience/store.ts	type ExperienceSourceReference
-src/modules/experience/contracts/types.ts	type	browser	src/pages/experience/utils.ts	type ExperienceSource
-src/modules/experience/contracts/types.ts	type	browser	src/store/assistant/slices/composer-slice.ts	type ExperienceSourceRelation
-src/modules/experience/contracts/types.ts	type	browser	src/store/experience-sources/page-cache.ts	type ExperienceSource
-src/modules/experience/contracts/types.ts	type	browser	src/store/experience-sources/reads.ts	type ExperienceSourceReadResult
-src/modules/experience/contracts/types.ts	type	browser	src/store/experience-sources/types.ts	type ExperienceSource,type ExperienceSourceMetadata,type ExperienceSourceReadResult
+src/modules/experience/contracts/types.ts	type	browser	src/flows/assistant/	type ExperienceSourceReference
+src/modules/experience/contracts/types.ts	type	browser	src/flows/assistant/	type ExperienceSourceRelation
+src/modules/experience/contracts/types.ts	type	browser	src/flows/experience/	type ExperienceSource
+src/modules/experience/contracts/types.ts	type	browser	src/flows/experience/	type ExperienceSourceKind
+src/modules/experience/contracts/types.ts	type	browser	src/flows/experience/	type ExperienceSourceReadResult
+src/modules/experience/contracts/types.ts	type	browser	src/flows/experience/	type ExperienceSourceReference
+src/modules/experience/contracts/types.ts	type	browser	src/flows/experience/	type ExperienceSourceVersion
+src/modules/experience/contracts/types.ts	type	browser	src/flows/experience/	type ExtractedExperienceFile
+src/modules/experience/contracts/types.ts	type	browser	src/modules/assistant/application/	type ExperienceRelationChange,type ExperienceSourceMetadata,type ExperienceSourceRelation
+src/modules/experience/contracts/types.ts	type	browser	src/modules/assistant/application/	type ExperienceSearchMatch
+src/modules/experience/contracts/types.ts	type	browser	src/modules/assistant/application/	type ExperienceSourceBlock
+src/modules/experience/contracts/types.ts	type	browser	src/modules/assistant/application/	type ExperienceSourceReference
+src/modules/experience/contracts/types.ts	type	browser	src/modules/assistant/application/	type ExperienceSourceRelation
+src/modules/experience/contracts/types.ts	type	browser	src/modules/assistant/contracts/	type ExperienceSourceBlock,type ExperienceSourceReference,type ExperienceSourceRelation
+src/modules/experience/contracts/types.ts	type	browser	src/modules/import/domain/	type ExperienceSourceBlock
+src/modules/experience/contracts/types.ts	type	browser	src/pages/assistant/	type ExperienceSourceReadResult
+src/modules/experience/contracts/types.ts	type	browser	src/pages/assistant/	type ExperienceSourceReference
+src/modules/experience/contracts/types.ts	type	browser	src/pages/assistant/	type ExperienceSourceReference,type ExperienceSourceRelation
+src/modules/experience/contracts/types.ts	type	browser	src/pages/assistant/	type ExperienceSourceRelation
+src/modules/experience/contracts/types.ts	type	browser	src/pages/assistant/	type ExtractedExperienceFile
+src/modules/experience/contracts/types.ts	type	browser	src/pages/experience/	type ExperienceSource
+src/modules/experience/contracts/types.ts	type	browser	src/pages/experience/	type ExperienceSource,type ExperienceSourceReadResult
+src/modules/experience/contracts/types.ts	type	browser	src/pages/experience/	type ExperienceSource,type ExperienceSourceReadResult,type ExperienceSourceReference
+src/modules/experience/contracts/types.ts	type	browser	src/pages/experience/	type ExperienceSource,type ExperienceSourceVersion
+src/modules/experience/contracts/types.ts	type	browser	src/pages/experience/	type ExperienceSourceKind
+src/modules/experience/contracts/types.ts	type	browser	src/pages/experience/	type ExperienceSourceReference
+src/modules/experience/contracts/types.ts	type	browser	src/store/assistant/	type ExperienceSourceRelation
+src/modules/experience/contracts/types.ts	type	browser	src/store/experience-sources/	type ExperienceSource
+src/modules/experience/contracts/types.ts	type	browser	src/store/experience-sources/	type ExperienceSource,type ExperienceSourceMetadata,type ExperienceSourceReadResult
+src/modules/experience/contracts/types.ts	type	browser	src/store/experience-sources/	type ExperienceSourceReadResult
 src/modules/experience/domain/attachment.ts	static	browser	src/flows/experience/upload/persist.ts	prepareExperienceFile
 src/modules/experience/domain/extract-text.ts	dynamic	browser	src/flows/experience/upload/persist.ts	extractExperienceText
 src/modules/experience/ui/appearance.ts	static	browser	src/app/page-skeletons/experience.tsx	EXPERIENCE_GRID_CLASS,EXPERIENCE_HEADER_CLASS,EXPERIENCE_LIBRARY_CLASS,EXPERIENCE_MONTH_CLASS

@@ -47,9 +47,12 @@ export type TrackerActivityType =
   | 'follow_up'
   | 'workflow_resume'
 
-export interface TrackerActivity {
+type StageTransition =
+  | { from_stage: ApplicationStatus; to_stage: ApplicationStatus }
+  | { from_stage?: never; to_stage?: never }
+
+export type TrackerActivity = {
   id: string
-  type: TrackerActivityType
   label: string
   at: string // ISO 时间戳
   note?: string
@@ -60,7 +63,10 @@ export interface TrackerActivity {
     source_stage: ApplicationStatus | null
     history_round_ids: string[]
   }
-}
+} & (
+  | ({ type: 'status_change' } & StageTransition)
+  | { type: Exclude<TrackerActivityType, 'status_change'> }
+)
 
 export interface TrackerContact {
   id: string
@@ -72,6 +78,8 @@ export interface TrackerContact {
 
 export interface JobApplication {
   workflowLoaded?: boolean
+  /** 摘要与详情共享同一修订，写回完整流程前必须先装载对应正文。 */
+  workflow_revision?: number
   focused_at: string | null
   id: string
   created_at: string
@@ -121,6 +129,8 @@ export interface TrackerCompany {
 export interface ReopenProcessInput {
   jobId: string
   eventId: string
+  expectedRevision: number
+  expectedArchived: boolean
   target: 'assessment' | 'screen' | 'written' | 'interview'
   date: string
   reason: string

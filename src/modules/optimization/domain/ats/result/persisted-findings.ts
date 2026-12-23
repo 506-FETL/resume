@@ -1,3 +1,7 @@
+import {
+  SUGGESTION_KINDS,
+  PERSISTED_VALUE_TYPES,
+} from '@/modules/optimization/contracts/suggestion-values.ts'
 import type {
   Evidence,
   Finding,
@@ -8,12 +12,7 @@ import type {
 } from '@/modules/optimization/contracts/ats.ts'
 import { buildFallbackSuggestion } from './fallback-suggestion.ts'
 import { toInternalSuggestionValueType } from './suggestion-readiness.ts'
-import {
-  isRecord,
-  PERSISTED_VALUE_TYPES,
-  readString,
-  SUGGESTION_KINDS,
-} from './values.ts'
+import { isRecord, readString } from './values.ts'
 
 export function ensureAtsFindingsHaveSuggestions(
   findings: unknown,

@@ -16,7 +16,7 @@ export function CommentComposer({
   pending = false,
   pendingLabel = '正在发送…',
   autoFocus = false,
-  initialValue,
+  cancelLabel = '取消',
   onSubmit,
   onCancel,
 }: {
@@ -28,12 +28,12 @@ export function CommentComposer({
   pending?: boolean
   pendingLabel?: string
   autoFocus?: boolean
-  initialValue?: string
+  cancelLabel?: string
   onSubmit: (value: string) => Promise<boolean>
   onCancel?: () => void
 }) {
   const value = useResumeCommentStore(
-    (state) => state.draftsByThreadKey[draftKey] ?? initialValue ?? '',
+    (state) => state.draftsByThreadKey[draftKey] ?? '',
   )
 
   const setDraft = useResumeCommentStore((state) => state.setDraft)
@@ -76,8 +76,14 @@ export function CommentComposer({
         </span>
         <div className='flex gap-2'>
           {onCancel ? (
-            <Button type='button' size='sm' variant='ghost' onClick={onCancel}>
-              取消
+            <Button
+              type='button'
+              size='sm'
+              variant='ghost'
+              disabled={pending}
+              onClick={onCancel}
+            >
+              {cancelLabel}
             </Button>
           ) : null}
           <Button

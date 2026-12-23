@@ -36,6 +36,19 @@ const sourceRelationSchema = z.object({
   currentVersionId: z.string().uuid().nullable(),
   updatedAt: z.string(),
   usedFileVersion: z.literal(true).optional(),
+  expectedRelationVersionId: z.string().uuid().nullable().optional(),
+})
+
+const toolCallSchema = z.object({
+  type: z.literal('tool-call'),
+  toolCallId: z.string(),
+  toolName: z.string(),
+  targetResumeId: z.string().nullable().optional(),
+  step: z.number().optional(),
+  args: z.unknown(),
+  result: z.unknown().optional(),
+  state: z.enum(['call', 'awaiting-confirm', 'result', 'error', 'cancelled']),
+  undone: z.boolean().optional(),
 })
 
 const pendingMessageSchema = z.object({
@@ -53,7 +66,21 @@ const pendingMessageSchema = z.object({
         sources: z.array(sourceRelationSchema),
         targetResumeId: z.string().nullable().optional(),
       }),
-      z.object({ type: z.literal('text'), text: z.string() }),
+      z.object({
+        type: z.literal('text'),
+        text: z.string(),
+        inputFormat: z.literal('plain').optional(),
+      }),
+      z.object({
+        type: z.literal('context-usage'),
+        inputTokens: z.number(),
+        outputTokens: z.number().optional(),
+        reasoningTokens: z.number().optional(),
+        estimated: z.boolean(),
+        model: z.string(),
+        sourceFingerprint: z.string(),
+        targetResumeId: z.string().nullable().optional(),
+      }),
       z.object({ type: z.literal('reasoning'), text: z.string() }),
       z.object({
         type: z.literal('revision'),
@@ -69,23 +96,7 @@ const pendingMessageSchema = z.object({
         state: z.enum(['loading', 'ready', 'error']),
         error: z.string().optional(),
       }),
-      z.object({
-        type: z.literal('tool-call'),
-        toolCallId: z.string(),
-        toolName: z.string(),
-        targetResumeId: z.string().nullable().optional(),
-        step: z.number().optional(),
-        args: z.unknown(),
-        result: z.unknown().optional(),
-        state: z.enum([
-          'call',
-          'awaiting-confirm',
-          'result',
-          'error',
-          'cancelled',
-        ]),
-        undone: z.boolean().optional(),
-      }),
+      toolCallSchema,
     ]),
   ),
 })
@@ -114,7 +125,16 @@ const draftSchema = z.object({
     }),
   ),
   pendingAssistantWrite: pendingMessageSchema.nullable().default(null),
-  pendingMessageUpdates: z.array(pendingMessageSchema).default([]),
+  pendingMessageUpdates: z
+    .array(
+      pendingMessageSchema.extend({
+        basis: z
+          .union([toolCallSchema, pendingMessageSchema.shape.parts])
+          .optional(),
+        conflict: z.boolean().optional(),
+      }),
+    )
+    .default([]),
 })
 
 const emptyDraft = (): Draft => ({

@@ -43,6 +43,7 @@ export default function ActivityTimeline({ job }: ActivityTimelineProps) {
     deleteTriggerRef,
     deletingConfirmedRef,
     sorted,
+    notes,
     handleAdd,
     handleDelete,
     enterSelectMode,
@@ -67,7 +68,7 @@ export default function ActivityTimeline({ job }: ActivityTimelineProps) {
             {job.activities.length} 条
           </span>
         </div>
-        {sorted.length > 0 &&
+        {(notes.size > 0 || selectMode) &&
           (selectMode ? (
             <div className='flex items-center gap-3'>
               <label className='flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground'>
@@ -75,9 +76,9 @@ export default function ActivityTimeline({ job }: ActivityTimelineProps) {
                   checked={allSelected}
                   disabled={saving}
                   onCheckedChange={toggleSelectAll}
-                  aria-label='全选'
+                  aria-label='全选笔记'
                 />
-                全选
+                全选笔记
               </label>
               <Button
                 variant='ghost'

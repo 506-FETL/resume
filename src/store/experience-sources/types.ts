@@ -41,7 +41,12 @@ export interface ExperienceStore {
   originals: Record<string, Blob>
   original: (sourceId: string, versionId: string) => Promise<Blob>
   invalidate: (sourceId?: string) => void
-  rename: (sourceId: string, name: string) => Promise<ExperienceSource>
+  rename: (
+    sourceId: string,
+    name: string,
+    expectedName: string,
+    signal?: AbortSignal,
+  ) => Promise<ExperienceSource>
   remove: (sourceId: string, signal?: AbortSignal) => Promise<void>
 }
 

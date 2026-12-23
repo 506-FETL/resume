@@ -1,11 +1,8 @@
 import type { SourceOperation } from '../types'
-import { useEffect, useState } from 'react'
-
+import { useLayoutEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
-
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
-
 import {
   ResponsiveDialog,
   ResponsiveDialogHeader,
@@ -13,8 +10,10 @@ import {
   ResponsiveDialogDescription,
   ResponsiveDialogFooter,
 } from '@/components/ui/responsive-dialog'
-
-import type { ExperienceSource } from '@/modules/experience/contracts/types'
+import {
+  ExperienceSourceError,
+  type ExperienceSource,
+} from '@/modules/experience/contracts/types'
 import { useExperienceSourcesStore } from '@/flows/experience/sources'
 
 export function RenameSourceDialog({
@@ -32,17 +31,33 @@ export function RenameSourceDialog({
   operation: SourceOperation
   onRenamed: (source: ExperienceSource) => void
 }) {
-  const [name, setName] = useState(sourceName)
-  const { busy, error, perform } = operation
+  const [draft, setDraft] = useState<{
+    sourceId: string
+    original: string
+    name: string
+    conflictingName?: string
+  }>()
 
-  useEffect(() => {
-    if (open) {
-      setName(sourceName)
-    }
-  }, [open, sourceName])
+  const { busy, error, perform } = operation
+  const name = draft?.name ?? sourceName
+
+  useLayoutEffect(() => {
+    if (!open) setDraft(undefined)
+    else
+      setDraft((previous) =>
+        previous?.sourceId === sourceId
+          ? previous
+          : { sourceId, original: sourceName, name: sourceName },
+      )
+  }, [open, sourceId, sourceName])
 
   return (
-    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!busy) onOpenChange(next)
+      }}
+    >
       <ResponsiveDialogHeader className='px-6 pt-6'>
         <ResponsiveDialogTitle>重命名资料</ResponsiveDialogTitle>
         <ResponsiveDialogDescription>
@@ -54,8 +69,16 @@ export function RenameSourceDialog({
           aria-label='资料名称'
           value={name}
           maxLength={160}
-          onChange={(event) => setName(event.target.value)}
+          disabled={busy}
+          onChange={(event) => {
+            if (draft) setDraft({ ...draft, name: event.target.value })
+          }}
         />
+        {draft?.conflictingName && (
+          <p className='wrap-anywhere text-sm'>
+            资料现名为「{draft.conflictingName}」。
+          </p>
+        )}
         {error && (
           <p role='alert' className='text-sm text-destructive'>
             {error}
@@ -63,31 +86,64 @@ export function RenameSourceDialog({
         )}
       </div>
       <ResponsiveDialogFooter>
-        <Button variant='outline' onClick={() => onOpenChange(false)}>
+        <Button
+          variant='outline'
+          disabled={busy}
+          onClick={() => onOpenChange(false)}
+        >
           取消
         </Button>
         <Button
-          disabled={busy || !name.trim()}
+          disabled={busy || !draft || !name.trim()}
           onClick={() => {
+            if (!draft) return
+
             perform(async () => {
               const generation = useExperienceSourcesStore.getState().generation
+              const controller = new AbortController()
 
-              const updatedSource = await useExperienceSourcesStore
-                .getState()
-                .rename(sourceId, name.trim().slice(0, 160))
-
-              if (
-                generation !== useExperienceSourcesStore.getState().generation
+              const unsubscribe = useExperienceSourcesStore.subscribe(
+                (state) => {
+                  if (state.generation !== generation) controller.abort()
+                },
               )
-                return
 
-              onRenamed(updatedSource)
+              try {
+                const updatedSource = await useExperienceSourcesStore
+                  .getState()
+                  .rename(
+                    sourceId,
+                    name.trim().slice(0, 160),
+                    draft.conflictingName ?? draft.original,
+                    controller.signal,
+                  )
 
-              onOpenChange(false)
+                if (controller.signal.aborted) return
+
+                onRenamed(updatedSource)
+                onOpenChange(false)
+              } catch (cause) {
+                if (controller.signal.aborted) return
+
+                if (
+                  cause instanceof ExperienceSourceError &&
+                  cause.code === 'source_name_conflict'
+                )
+                  setDraft((active) =>
+                    active === draft
+                      ? { ...draft, conflictingName: cause.currentName }
+                      : active,
+                  )
+
+                throw cause
+              } finally {
+                unsubscribe()
+              }
             })
           }}
         >
-          {busy && <Spinner />}保存名称
+          {busy && <Spinner />}
+          {draft?.conflictingName ? '确认改名' : '保存名称'}
         </Button>
       </ResponsiveDialogFooter>
     </ResponsiveDialog>

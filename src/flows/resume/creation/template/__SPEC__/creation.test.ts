@@ -16,7 +16,7 @@ import { prepareTemplateResume } from '../prepare'
 import {
   CreationLookupFailedError,
   CreationOutcomeUnknownError,
-} from '../types'
+} from '@/modules/creation/contracts/creation'
 
 const storage = vi.hoisted(() => ({
   get: vi.fn(),

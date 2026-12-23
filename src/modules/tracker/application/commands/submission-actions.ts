@@ -1,7 +1,9 @@
+import { WORKFLOW_FIELDS, workflowRevision } from '../../contracts/commands'
+import { WorkflowRevisionConflict } from '../../contracts/errors'
 import type { PersistenceRuntime } from '../workflow/runtime'
 import type { WorkflowDrafts } from './workflow-drafts'
 import type { FieldWrites } from './field-writes'
-import type { Runtime, JobFieldsPatch, WorkflowField } from '../workflow/types'
+import type { Runtime, JobFieldsPatch } from '../workflow/types'
 import { SubmissionRefreshError } from '../workflow/errors'
 import type { ReopenProcessInput } from '@/modules/tracker/contracts/jobs'
 import type { SubmissionInput } from '@/modules/tracker/contracts/submissions'
@@ -43,39 +45,33 @@ export function createSubmissionActions(
 
     if (!saved || !isLive(id, runtime)) throw new Error('该职位已删除或不可用')
 
-    const accepted: JobFieldsPatch = {}
-
-    for (const field of [
-      'status',
-      'stage_details',
-      'interview_sub_stages',
-      'activities',
-      'updated_at',
-      'has_submission',
-      'unresolved_submissions',
-    ] as const) {
-      runtime.baseline = { ...runtime.baseline, [field]: saved[field] }
-
-      if (
-        !runtime.dirty.has(field as WorkflowField) &&
-        runtime.versions[field] === versions[field]
-      )
-        Object.assign(accepted, { [field]: saved[field] })
-    }
-
     const job = find(id)!
+    const revision = workflowRevision(saved)
+
+    // 投递在服务器上也会推进流程。提交期间有新输入时不能给旧草稿换上新修订。
+    if (
+      (job.workflow_revision !== undefined &&
+        revision < job.workflow_revision) ||
+      runtime.dirty.size ||
+      WORKFLOW_FIELDS.some(
+        (field) => runtime.versions[field] !== versions[field],
+      )
+    )
+      throw new WorkflowRevisionConflict()
+
+    const accepted: JobFieldsPatch = normalizeJobWorkflow({
+      ...saved,
+      workflow_revision: revision,
+      workflowLoaded: true,
+    })
+
+    runtime.baseline = { ...runtime.baseline, ...accepted }
+    core.bump(runtime, 'workflow_revision')
 
     if (saved.status !== job.status)
       companyJobsChanged(job.tracker_company_id, job.status, saved.status)
 
     merge(id, accepted)
-
-    const latest = normalizeJobWorkflow(find(id)!)
-
-    merge(id, {
-      stage_details: latest.stage_details,
-      interview_sub_stages: latest.interview_sub_stages,
-    })
   }
 
   return {
@@ -96,6 +92,9 @@ export function createSubmissionActions(
       return applyTransaction(
         input.jobId,
         [
+          'workflow_revision',
+          'next_action',
+          'next_action_date',
           'status',
           'stage_details',
           'interview_sub_stages',

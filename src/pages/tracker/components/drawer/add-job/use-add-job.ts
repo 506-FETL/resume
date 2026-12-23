@@ -1,3 +1,5 @@
+import { isTerminalStatus } from '@/modules/tracker/domain/process/status'
+import { startJobWorkflow } from '@/modules/tracker/domain/process/workflow'
 import type { ComponentProps } from 'react'
 import type { AddJobFormData } from './types'
 import { useEffect, useRef, useState } from 'react'
@@ -15,6 +17,7 @@ import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
 } from '@/store/tracker/account-scope'
+import { reportWorkflowDialogFailure } from '../../../store/conflict'
 import useTrackerStore, { getTrackerConflictAction } from '../../../store'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { readCompanyMembers } from '@/store/tracker/company-reads'
@@ -175,11 +178,10 @@ export function useAddJob(inline = false) {
     try {
       assertTrackerAccountScope(scope)
 
+      const { workflow, needsSubmission } = startJobWorkflow(formData.status)
+
       const newJob = await createCompany(
-        buildJobPayload({
-          ...formData,
-          status: formData.status === 'applied' ? 'saved' : formData.status,
-        }),
+        buildJobPayload(formData, workflow),
         createTrackerAccountGuard(scope),
       )
 
@@ -188,9 +190,13 @@ export function useAddJob(inline = false) {
       toast.success('已添加职位')
       resetForm()
 
-      if (formData.status === 'applied') {
+      if (needsSubmission) {
         useTrackerStore.getState().openJobDrawer(newJob)
-        useTrackerStore.getState().requestSubmission(newJob.id)
+
+        useTrackerStore
+          .getState()
+          .requestSubmission(newJob.id)
+          .catch(reportWorkflowDialogFailure)
       }
     } catch (error) {
       if (!isTrackerAccountScopeCurrent(scope)) return
@@ -248,7 +254,7 @@ export function useAddJob(inline = false) {
       }
     }
 
-    if (formData.status === 'offer' || formData.status === 'rejected') {
+    if (isTerminalStatus(formData.status)) {
       setPendingTerminal(true)
 
       return

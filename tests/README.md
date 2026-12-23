@@ -52,11 +52,11 @@
 
 ## 运行方式
 
-- Edge 文件校验使用 Deno 和函数自身的依赖，独立于 Vitest。执行 `deno test --no-config --no-lock --node-modules-dir=none supabase/functions/shared/submission/__SPEC__/submission-file.test.ts`，用合成 PDF 和 DOCX 验证文件扩展名、内容与类型。
+- Edge 文件校验使用 Deno 和函数自身的依赖，独立于 Vitest。执行 `deno test --no-config --no-lock --node-modules-dir=none supabase/functions/shared/submission/__SPEC__/submission-file.test.ts supabase/functions/resume-share/owner/__SPEC__/owner-settings.test.ts`，用合成 PDF 和 DOCX 验证文件内容与类型。分享用例注入数据库拒绝，核实待设密错误映射，不访问线上项目。
 
 - Node.js 24、仓库指定的 pnpm 和 `pnpm install --frozen-lockfile`。`pnpm test` 与兼容入口 `pnpm test:unit` 都跑全量 Vitest，`pnpm test:architecture` 检查页面边界、静态循环、跨端引用、公开入口和分包映射。`pnpm test:coverage` 使用 V8，HTML 报告在 coverage 目录。`pnpm check` 还包含格式、类型和生产构建。
 - `pnpm exec playwright install chromium` 后运行 `pnpm test:e2e`，由 Playwright 在 4176 启动专用服务。浏览器只访问本地测试站点。编辑器使用真实 IndexedDB，云端访问使用隔离数据和可控的延迟、错误及回执。运行 `pnpm build && pnpm test:smoke` 检查 4177 的生产包。CI 每次推送和合并请求执行，夜间及手动执行另跑 WebKit 核心流程。本机安装 WebKit 后可用 `pnpm test:e2e --browser=webkit tests/browser/journeys/journeys.spec.ts tests/browser/library/drafts.spec.ts` 复现。
-- 数据库测试使用一次性空库，覆盖权限、过期写入、回执、两表回滚和并发。绝不要指定业务库。每轮使用新的容器，测试后停止本轮容器。此命令不涉及已链接的 Supabase 项目。
+- 数据库测试使用一次性空库，覆盖权限、过期写入、回执、两表回滚和并发。分享并发用例需要本机空的 resume_p0 和可创建数据库的测试管理员，在同一隔离实例新建临时库、应用迁移、以两条已登录连接重叠写入，结束后只清理本轮临时库。绝不要指定业务库。每轮使用新的容器，测试后停止本轮容器。此命令不涉及已链接的 Supabase 项目。
 
 ```bash
 docker run --rm -d --name gresume-test-db -e POSTGRES_DB=resume_p0 -e POSTGRES_PASSWORD=local_test -p 127.0.0.1:56491:5432 postgres:17

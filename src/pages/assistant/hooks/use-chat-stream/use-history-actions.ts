@@ -18,7 +18,7 @@ import { resolveActiveResumeId } from '@/flows/assistant/active-resume'
 import { freezeSourceScope, peekSourceScope } from '../../store/source-scope'
 import { assistantRunner as runner } from '@/flows/assistant/tools/assistant-run'
 import useUserStore from '@/store/user'
-import { getErrorMessage } from '@/utils'
+import { getErrorMessage } from '@/utils/error'
 import useAssistantStore from '../../store'
 
 export function useHistoryActions(

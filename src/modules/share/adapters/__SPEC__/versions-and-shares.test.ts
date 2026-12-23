@@ -20,7 +20,14 @@ import {
 import { context } from '../../application/__SPEC__/fixtures'
 import { readJobContext } from '@/flows/tracker/job-context'
 
-const { sync } = vi.hoisted(() => ({ sync: vi.fn() }))
+const { sync, saved } = vi.hoisted(() => ({
+  sync: vi.fn(),
+  saved: vi.fn(async () => ({
+    text: '已保存',
+    templateBinding: { id: '精确版本' },
+    display_name: '标题',
+  })),
+}))
 
 vi.mock('@/flows/tracker/job-context', () => ({ readJobContext: vi.fn() }))
 
@@ -53,11 +60,7 @@ vi.mock('@/composition/review/working-document', () => ({
 }))
 
 vi.mock('../../../resume/adapters/supabase/get-by-id', () => ({
-  getResumeById: async () => ({
-    text: '已保存',
-    templateBinding: { id: '精确版本' },
-    display_name: '标题',
-  }),
+  getResumeById: saved,
 }))
 
 const id = crypto.randomUUID()
@@ -246,7 +249,19 @@ it('投递分享验证岗位，再冻结已保存正文，其他用途不能请�
     )
 
   await expect(create()).rejects.toThrow('简历已更换')
-  result(version)
+
+  resolveRequest.mockImplementationOnce(() => ({
+    data: {
+      ...version,
+      resume_id: id,
+      user_id: 'owner',
+      company_id: 'job',
+      status: 'frozen',
+      projection_reference_date:
+        db.rpc.mock.calls[0][1].p_projection_reference_date,
+    },
+  }))
+
   result('s')
 
   resolveRequest.mockImplementationOnce(() => ({
@@ -258,7 +273,7 @@ it('投递分享验证岗位，再冻结已保存正文，其他用途不能请�
       show_email: true,
       allow_comments: false,
       expires_at: null,
-      token: db.rpc.mock.calls[0][1].p_token,
+      token: db.rpc.mock.calls[1][1].p_token,
       current_release: [
         {
           ...release,
@@ -274,18 +289,138 @@ it('投递分享验证岗位，再冻结已保存正文，其他用途不能请�
 
   expect((await create()).id).toBe('s')
 
-  expect(db.insert).toHaveBeenCalledWith(
+  expect(db.insert).not.toHaveBeenCalled()
+
+  expect(db.rpc).toHaveBeenNthCalledWith(
+    1,
+    'freeze_share_version',
     expect.objectContaining({
-      version_name: '用于投递公司的版本',
-      company_id: 'job',
+      p_version_name: '用于投递公司的版本',
+      p_company_id: 'job',
+      p_operation_id: expect.any(String),
     }),
   )
 
-  expect(db.rpc.mock.calls[0][1]).toMatchObject({
+  expect(db.rpc.mock.calls[1][1]).toMatchObject({
+    p_snapshot: expect.objectContaining({ templateBinding: { id: '历史' } }),
     p_source_kind: 'history',
     p_source_version_id: 7,
     p_activate: true,
   })
+})
+
+it('冻结成功但未收到回执时，跨午夜改名后仍只发布原操作读回的版本', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2026-12-15T23:59:59Z'))
+  saved.mockClear()
+
+  const session = context()
+
+  const prepared = {
+    id: 'job',
+    userId: 'owner',
+    company: '原公司',
+    position: '前端',
+    resumeId: id,
+    resumeName: null,
+    resumeType: null,
+  }
+
+  vi.mocked(readJobContext)
+    .mockResolvedValueOnce(prepared)
+    .mockResolvedValueOnce({ ...prepared, company: '新公司' })
+
+  const submit = (retryFreezeOperationId?: string) =>
+    createResumeShareRelease(
+      id,
+      'saved-current',
+      { purpose: 'application', jobId: 'job', retryFreezeOperationId },
+      session,
+    )
+
+  resolveRequest.mockRejectedValueOnce(new Error('响应丢失'))
+  await expect(submit()).rejects.toMatchObject({ phase: 'freeze-unknown' })
+  expect(session.invalidateVersions).not.toHaveBeenCalled()
+  expect(db.rpc).toHaveBeenCalledOnce()
+
+  const [name, command] = db.rpc.mock.calls[0]
+
+  expect(name).toBe('freeze_share_version')
+
+  expect(command).toMatchObject({
+    p_operation_id: expect.any(String),
+    p_snapshot: expect.objectContaining({ text: '已保存' }),
+    p_version_name: '用于投递原公司的版本',
+    p_projection_reference_date: '2026-12-15',
+  })
+
+  vi.setSystemTime(new Date('2026-12-16T00:00:03Z'))
+
+  const changed = saved.withImplementation(
+    async () => ({
+      text: '次日更新',
+      templateBinding: { id: '另一个模板' },
+      display_name: '新标题',
+    }),
+    async () => {
+      result({
+        ...version,
+        user_id: 'owner',
+        resume_id: id,
+        company_id: 'job',
+        status: 'frozen',
+        projection_reference_date: '2026-12-15',
+      })
+
+      result('s')
+
+      resolveRequest.mockImplementationOnce(() => ({
+        data: {
+          ...share,
+          purpose: 'application',
+          label: null,
+          expires_at: null,
+          show_phone: true,
+          show_email: true,
+          allow_comments: false,
+          token: db.rpc.mock.calls[2][1].p_token,
+          current_release: [
+            {
+              ...release,
+              source_kind: 'history',
+              source_version_id: 7,
+              source_version_no: 3,
+              source_version_created_at: version.created_at,
+              source_version_label: '归档',
+            },
+          ],
+        },
+      }))
+
+      await expect(submit(command.p_operation_id)).resolves.toMatchObject({
+        id: 's',
+      })
+    },
+  )
+
+  await changed
+
+  expect(saved).toHaveBeenCalledOnce()
+  expect(db.rpc.mock.calls[1]).toEqual([name, command])
+  expect(db.rpc).toHaveBeenCalledTimes(3)
+
+  expect(db.rpc).toHaveBeenLastCalledWith(
+    'create_resume_share_release',
+    expect.objectContaining({
+      p_display_name: '标题',
+      p_source_version_id: 7,
+      p_snapshot: expect.objectContaining({ templateBinding: { id: '历史' } }),
+    }),
+  )
+
+  expect(db.insert).not.toHaveBeenCalled()
+  expect(session.invalidateVersions).toHaveBeenCalledOnce()
+  expect(session.journal.find(id, 'job', undefined)).toBeUndefined()
 })
 
 it('发布超时取消请求，解除同链接的在途锁', async () => {

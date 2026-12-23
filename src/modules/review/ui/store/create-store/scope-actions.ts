@@ -4,7 +4,29 @@ import {
   mergeCommentThreadReadStateMaps,
 } from '../read-state.ts'
 import type { ResumeCommentStore, ResumeCommentStoreState } from '../types.ts'
-import { orderThreads } from './order-threads'
+import { threadView } from './thread-view'
+
+function rememberDrafts(state: ResumeCommentStoreState) {
+  const { scope, draftsByScopeId, draftsByThreadKey, editTargetsByKey } = state
+
+  if (!scope) return draftsByScopeId
+
+  return {
+    ...draftsByScopeId,
+    [scope.id]: { draftsByThreadKey, editTargetsByKey },
+  }
+}
+
+function transferableDrafts(state: ResumeCommentStoreState) {
+  if (!state.preserveDraftsOnNextScope) return {}
+
+  // 编辑只能回到原评论，不能把原文和修订带给新发布的版本。
+  return Object.fromEntries(
+    Object.entries(state.draftsByThreadKey).filter(
+      ([key]) => !state.editTargetsByKey[key],
+    ),
+  )
+}
 
 export function createScopeActions(
   set: ResumeCommentStore['setState'],
@@ -13,6 +35,13 @@ export function createScopeActions(
     replaceScope: (input) =>
       set((state) => {
         const scopeChanged = state.scope?.id !== input.scope.id
+
+        if (
+          !scopeChanged &&
+          input.eventSeq <
+            Math.max(state.lastEventSeq, state.events.at(-1)?.eventSeq ?? 0)
+        )
+          return state
 
         const lastReadEventSeq = scopeChanged
           ? input.lastReadEventSeq
@@ -24,7 +53,7 @@ export function createScopeActions(
 
         const threadsById = mergePendingCreationsIntoThreads(
           input.threads,
-          state.threadsById,
+          state.baseThreadsById,
           pendingCreationsByRequestId,
         )
 
@@ -47,18 +76,13 @@ export function createScopeActions(
               incomingThreadReadStates,
             )
 
-        const draftsByScopeId = state.scope
-          ? {
-              ...state.draftsByScopeId,
-              [state.scope.id]: state.draftsByThreadKey,
-            }
-          : state.draftsByScopeId
+        const draftsByScopeId = rememberDrafts(state)
+        const saved = draftsByScopeId[input.scope.id]
 
         return {
           scope: input.scope,
           scopeEpoch: scopeChanged ? state.scopeEpoch + 1 : state.scopeEpoch,
           version: input.version,
-          counts: input.counts,
           accessibleScopes: input.accessibleScopes.map((scope) =>
             scope.id === input.scope.id
               ? {
@@ -70,22 +94,31 @@ export function createScopeActions(
                 }
               : scope,
           ),
-          threadsById,
-          orderedThreadIds: orderThreads(
-            Object.values(threadsById),
-            input.scope,
-          ),
+          ...threadView(threadsById, {
+            scope: input.scope,
+            optimisticMutations: scopeChanged ? {} : state.optimisticMutations,
+          }),
           events: input.events ?? [],
-          activeThreadId: scopeChanged ? null : state.activeThreadId,
-          hoveredThreadId: scopeChanged ? null : state.hoveredThreadId,
+          activeThreadId:
+            !scopeChanged &&
+            state.activeThreadId &&
+            liveThreadIds.has(state.activeThreadId)
+              ? state.activeThreadId
+              : null,
+          hoveredThreadId:
+            !scopeChanged &&
+            state.hoveredThreadId &&
+            liveThreadIds.has(state.hoveredThreadId)
+              ? state.hoveredThreadId
+              : null,
           selection: scopeChanged ? null : state.selection,
           draftsByScopeId,
-          // 草稿按 scope 隔离保存；stale release 切换时允许显式携带当前草稿。
           draftsByThreadKey: scopeChanged
-            ? state.preserveDraftsOnNextScope
-              ? state.draftsByThreadKey
-              : (draftsByScopeId[input.scope.id] ?? {})
+            ? { ...saved?.draftsByThreadKey, ...transferableDrafts(state) }
             : state.draftsByThreadKey,
+          editTargetsByKey: scopeChanged
+            ? (saved?.editTargetsByKey ?? {})
+            : state.editTargetsByKey,
           preserveDraftsOnNextScope: false,
           relinkThreadId: scopeChanged ? null : state.relinkThreadId,
           relinkError: scopeChanged ? null : state.relinkError,
@@ -95,10 +128,10 @@ export function createScopeActions(
           lastReadEventSeq,
           threadReadStateById,
           lastError: null,
-          pendingEntities: {},
+          pendingEntities: scopeChanged ? {} : state.pendingEntities,
           pendingCreationsByRequestId,
           commentRenderKeys: scopeChanged ? {} : state.commentRenderKeys,
-          mutationErrors: {},
+          mutationErrors: scopeChanged ? {} : state.mutationErrors,
           contentNotice: null,
         }
       }),
@@ -109,20 +142,16 @@ export function createScopeActions(
         version: null,
         counts: { unresolved: 0, resolved: 0, detached: 0 },
         threadsById: {},
+        baseThreadsById: {},
+        optimisticMutations: {},
         orderedThreadIds: [],
         events: [],
         activeThreadId: null,
         hoveredThreadId: null,
         selection: null,
-        draftsByScopeId: state.scope
-          ? {
-              ...state.draftsByScopeId,
-              [state.scope.id]: state.draftsByThreadKey,
-            }
-          : state.draftsByScopeId,
-        draftsByThreadKey: state.preserveDraftsOnNextScope
-          ? state.draftsByThreadKey
-          : {},
+        draftsByScopeId: rememberDrafts(state),
+        draftsByThreadKey: transferableDrafts(state),
+        editTargetsByKey: {},
         relinkThreadId: null,
         relinkError: null,
         lastEventSeq: 0,

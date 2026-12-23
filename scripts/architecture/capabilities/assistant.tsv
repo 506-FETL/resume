@@ -69,51 +69,28 @@ src/modules/assistant/application/run/sources.ts	static	browser	src/flows/assist
 src/modules/assistant/application/skills/runtime.ts	static	browser	src/pages/assistant/components/message-bubble/tool-call-part.tsx	isSkillTool
 src/modules/assistant/contracts/citation.ts	static	browser	src/flows/assistant/citations.ts	createCitationLinks
 src/modules/assistant/contracts/citation.ts	static	browser	src/pages/assistant/components/source-viewer/index.tsx	citationPath
-src/modules/assistant/contracts/citation.ts	type	browser	src/pages/assistant/components/message-bubble/text-content/index.tsx	type CitationTarget
-src/modules/assistant/contracts/history.ts	type	browser	src/pages/assistant/hooks/conversation/conversation-reads.ts	type ConversationCursor,type ConversationPage
-src/modules/assistant/contracts/history.ts	type	browser	src/pages/assistant/hooks/use-assistant-bootstrap.ts	type ListMessagesResult
-src/modules/assistant/contracts/history.ts	type	browser	src/store/assistant/slices/history-slice.ts	type ConversationCursor
-src/modules/assistant/contracts/history.ts	type	browser	src/store/assistant/state.ts	type MessageCursor
+src/modules/assistant/contracts/citation.ts	type	browser	src/pages/assistant/	type CitationTarget
+src/modules/assistant/contracts/history.ts	type	browser	src/pages/assistant/	type ConversationCursor,type ConversationPage
+src/modules/assistant/contracts/history.ts	type	browser	src/pages/assistant/	type ListMessagesResult
+src/modules/assistant/contracts/history.ts	type	browser	src/store/assistant/	type ConversationCursor
+src/modules/assistant/contracts/history.ts	type	browser	src/store/assistant/	type MessageCursor
+src/modules/assistant/contracts/run.ts	type	browser	src/store/assistant/	type AssistantRunPhase
 src/modules/assistant/contracts/run.ts	type	browser	src/store/assistant/slices/composer-slice.ts	export type AssistantRunPhase
-src/modules/assistant/contracts/run.ts	type	browser	src/store/assistant/slices/composer-slice.ts	type AssistantRunPhase
-src/modules/assistant/contracts/types.ts	type	browser	src/flows/assistant/reply.ts	type AiMessage,type AiMessagePart,type AiUserReference
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/assistant-canvas/change-log/writes.ts	type AiMessage
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/composer-tools/reference-picker/index.tsx	type AiUserReference
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/composer/use-composer.ts	type AiUserReference
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/conversation-list/conversation-item.tsx	type AiConversation
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/conversation-list/index.tsx	type AiConversation
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/conversation-search/search-result.tsx	type AiConversationSearchResult
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/message-bubble/index.tsx	type AiMessage,type AiMessagePart,type AiUserReference
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/message-bubble/message-actions.tsx	type AiMessage
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/message-bubble/tool-call-part.tsx	type AiMessagePart
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/message-bubble/use-citation-evidence.ts	type AiMessage
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/message-list/transcript/index.tsx	type AiMessage
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/reference-tags/index.tsx	type AiUserReference
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/components/skill-activity/index.tsx	type AiSkillActivity
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/composer/use-source-scope.ts	type AiUserReference
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/conversation/use-conversation-search.ts	type AiConversationSearchResult
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/conversation/use-message-row-keys.ts	type AiMessage
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/use-assistant-bootstrap.ts	type AiConversation
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/use-chat-stream/prepare/prepare-history.ts	type AiMessage
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/use-chat-stream/response/messages.ts	type AiMessage,type AiMessagePart
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/use-chat-stream/response/stream-response.ts	type AiMessagePart
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/use-chat-stream/send/execute-send.ts	type AiMessage,type AiMessagePart,type AiUserReference
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/use-chat-stream/send/use-run-send.ts	type AiMessage,type AiUserReference
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/use-chat-stream/send/use-send-actions.ts	type AiUserReference
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/use-chat-stream/types.ts	type AiMessage,type AiMessagePart,type AiUserReference
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/hooks/use-chat-stream/use-history-actions.ts	type AiMessage,type AiUserReference
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/retry-file-answer.ts	type AiMessage,type AiMessagePart
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/runtime/message-persistence.ts	type AiMessage
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/store/follow-up-sources.ts	type AiMessage
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/store/source-scope.ts	type AiMessage
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/store/source-scope.ts	type AiUserReference
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/tool-retry.ts	type AiMessage,type AiMessagePart
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/types.ts	type AiConversation,type AiMessage,type AiToolCallState
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/types.ts	type AiUserReference
-src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/utils/canvas-model.ts	type AiMessagePart
-src/modules/assistant/contracts/types.ts	type	browser	src/store/assistant/slices/composer-slice.ts	type AiMessage,type AiReferencePart,type AiUserReference
-src/modules/assistant/contracts/types.ts	type	browser	src/store/assistant/slices/history-slice.ts	type AiConversation,type AiMessage
-src/modules/assistant/contracts/types.ts	type	browser	src/store/assistant/state.ts	type AiConversation,type AiMessage,type AiMessagePart
+src/modules/assistant/contracts/types.ts	type	browser	src/flows/assistant/	type AiMessage,type AiMessagePart,type AiUserReference
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/	type AiConversation
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/	type AiConversation,type AiMessage,type AiToolCallState
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/	type AiConversationSearchResult
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/	type AiMessage
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/	type AiMessage,type AiMessagePart
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/	type AiMessage,type AiMessagePart,type AiUserReference
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/	type AiMessage,type AiUserReference
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/	type AiMessage,type PendingMessageUpdate
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/	type AiMessagePart
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/	type AiSkillActivity
+src/modules/assistant/contracts/types.ts	type	browser	src/pages/assistant/	type AiUserReference
+src/modules/assistant/contracts/types.ts	type	browser	src/store/assistant/	type AiConversation,type AiMessage
+src/modules/assistant/contracts/types.ts	type	browser	src/store/assistant/	type AiConversation,type AiMessage,type AiMessagePart
+src/modules/assistant/contracts/types.ts	type	browser	src/store/assistant/	type AiMessage,type AiReferencePart,type AiUserReference,type PendingMessageUpdate
 src/modules/assistant/skills/catalog.ts	static	browser	src/pages/assistant/components/composer-tools/index.tsx	BUILTIN_SKILLS
 src/modules/assistant/skills/catalog.ts	static	browser	src/pages/assistant/components/skill-activity/index.tsx	getSkillDefinition
 src/modules/assistant/skills/references.ts	static	browser	src/pages/assistant/components/composer/use-composer.ts	createSkillReferences

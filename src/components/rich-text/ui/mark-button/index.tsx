@@ -1,3 +1,1 @@
-export * from './mark-button'
-
-export * from './use-mark'
+export { MarkButton } from './mark-button'

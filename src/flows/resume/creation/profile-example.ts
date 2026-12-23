@@ -4,7 +4,7 @@ import {
 } from '@/modules/resume/contracts/fields'
 import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import type { VisibilityFormType } from '@/modules/resume/contracts/schema/visibility'
-import type { ResumeProfile } from '@/modules/optimization/domain/preparation/types'
+import type { ResumeProfile } from '@/modules/creation/contracts/drafts'
 import { createBlankResume } from '@/modules/import/domain/parse'
 import { textToResumeHtml } from '@/modules/import/domain/text'
 import { createResumeEntryId } from '@/composition/resume/document/entry-id'

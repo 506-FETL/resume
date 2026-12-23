@@ -1,1 +1,1 @@
-export * from './list-dropdown-menu'
+export { ListDropdownMenu } from './list-dropdown-menu'

@@ -11,7 +11,7 @@ import { toast } from 'sonner'
 import { createUserParts } from '@/modules/assistant/application/references'
 import type { AssistantSubmission } from '@/store/assistant/slices/composer-slice'
 import { freezeSourceScope } from '../../../store/source-scope'
-import { type AssistantRun } from '@/flows/assistant/tools/assistant-run'
+import type { AssistantRun } from '@/flows/assistant/tools/assistant-run'
 import {
   getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
@@ -22,7 +22,7 @@ import {
   insertMessage,
 } from '@/composition/assistant/conversations'
 import useUserStore from '@/store/user'
-import { getErrorMessage } from '@/utils'
+import { getErrorMessage } from '@/utils/error'
 import { DEFAULT_CONVERSATION_TITLE } from '../../../const'
 import useAssistantStore from '../../../store'
 import { writeLastConversationId } from '../../../utils'
@@ -80,7 +80,10 @@ export async function executeSend(
     ...createUserParts(trimmed, references),
     {
       type: 'source-scope',
-      sources: frozenSources,
+      // 关联的原版本只随待发队列保存。重跑历史消息只读当时选定的版本。
+      sources: frozenSources.map(
+        ({ expectedRelationVersionId: _, ...source }) => source,
+      ),
       targetResumeId: execution.targetResumeId,
     },
   ]

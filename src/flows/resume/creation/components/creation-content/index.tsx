@@ -7,9 +7,11 @@ import useResumeListStore from '@/store/resume-library'
 import useUserStore from '@/store/user'
 import { ArrowLeft } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
+import { Link } from 'react-router-dom'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { CreationChoices } from '../choose-step'
+import { CreationRecovery } from '../recovery'
 import { CreationFooter } from '../creation-footer'
 import { CreationStepPanel } from '../creation-step-panel'
 import ImportSource from '../import-source'
@@ -70,6 +72,7 @@ export default function CreationContent({
   const draft = useCreationDraftStore((state) => state.draft)
   const loadedScope = useCreationDraftStore((state) => state.scope)
   const ready = useCreationDraftStore((state) => state.ready)
+  const loadError = useCreationDraftStore((state) => state.loadError)
   const saveError = useCreationDraftStore((state) => state.saveError)
 
   const flow = useCreationFlow({
@@ -116,6 +119,7 @@ export default function CreationContent({
                 : '创建简历'
 
   const draftReady = ready && loadedScope === flow.scope
+  const draftLoadError = loadedScope === flow.scope ? loadError : null
   const busy = flow.creating || flow.reading
   const templateWorkspace = step === 'template' || step === 'details'
 
@@ -133,9 +137,11 @@ export default function CreationContent({
             ? templateWorkspace
               ? 'template-workspace'
               : step
-            : 'loading'
+            : draftLoadError
+              ? 'load-error'
+              : 'loading'
         }
-        loading={!draftReady}
+        loading={!draftReady && !draftLoadError}
         measureRef={measureRef}
         refreshBounds={refreshBounds}
         className={cn(
@@ -188,7 +194,14 @@ export default function CreationContent({
                   : '选择创建简历的方式。'}
           </p>
         </div>
-        {!draftReady ? (
+        {draftLoadError ? (
+          <div role='alert' className='text-sm text-destructive'>
+            {draftLoadError}
+            <Button variant='link' size='sm' onClick={flow.loadDraft}>
+              重新读取草稿
+            </Button>
+          </div>
+        ) : !draftReady ? (
           <CreationChoicesSkeleton hasResumes={hasResumes} />
         ) : (
           <>
@@ -240,6 +253,16 @@ export default function CreationContent({
             {(flow.error || saveError) && (
               <div role='alert' className='shrink-0 text-sm text-destructive'>
                 {flow.error || saveError}
+                {flow.recovery && (
+                  <Button variant='link' size='sm' asChild>
+                    <Link
+                      to={flow.recovery.path}
+                      onClick={() => setIsOpen(false)}
+                    >
+                      {flow.recovery.label}
+                    </Link>
+                  </Button>
+                )}
                 {saveError && (
                   <Button
                     variant='link'
@@ -257,9 +280,12 @@ export default function CreationContent({
               </div>
             )}
             {draft.creation && !flow.creating && (
-              <p className='text-xs text-muted-foreground'>
-                创建尚未确认，重试不会重复保存。
-              </p>
+              <CreationRecovery
+                key={draft.creation.operationId}
+                progress={draft.creation.progress}
+                showStatus={!flow.error && !saveError}
+                onEnd={() => flow.endOperation(draft.creation!.operationId)}
+              />
             )}
             <CreationFooter
               step={step}

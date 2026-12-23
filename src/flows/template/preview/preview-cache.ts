@@ -57,6 +57,7 @@ export const useResumePreviewStore = createResumePreviewStore(
               renderSignal,
               retry,
               thumbnail,
+              request.referenceDate,
             )
         },
       ),

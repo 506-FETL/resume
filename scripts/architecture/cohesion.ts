@@ -20,9 +20,51 @@ function outwardNames(statement: ts.Statement) {
     : []
 }
 
+function forwardingOnly(source: ts.SourceFile) {
+  return (
+    source.statements.length > 0 &&
+    source.statements.every(
+      (statement) =>
+        ts.isExportDeclaration(statement) && Boolean(statement.moduleSpecifier),
+    )
+  )
+}
+
+function hostFeature(file: string) {
+  return /^src\/(?:pages|store|flows)\/[^/]+/.exec(file)?.[0]
+}
+
+export function describeHosts(access: Access[]) {
+  const hosts = new Map<string, string[]>()
+
+  for (const { from, to, kind } of access) {
+    const owner = ownership(to)
+
+    if (kind === 'type' || !hostFeature(from) || !owner) continue
+
+    const domains = hosts.get(from) ?? []
+
+    domains.push(owner)
+    hosts.set(from, domains)
+  }
+
+  return [...hosts]
+    .map(([file, domains]) => ({ file, domains: unique(domains) }))
+    .filter(({ domains }) => domains.length > 1)
+    .sort(
+      (a, b) =>
+        b.domains.length - a.domains.length || a.file.localeCompare(b.file),
+    )
+}
+
 // 统计引用到公开面的实际名字。别名看导出侧，加载方式看消费侧。
 export function describeEntry(file: string, code: string, access: Access[]) {
   const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest)
+
+  return describeSource(file, source, access)
+}
+
+function describeSource(file: string, source: ts.SourceFile, access: Access[]) {
   const incoming = access.filter(({ to }) => to === file)
   const outgoing = access.filter(({ from }) => from === file)
   const forwarded = unique(source.statements.flatMap(outwardNames))
@@ -37,13 +79,12 @@ export function describeEntry(file: string, code: string, access: Access[]) {
 
   return {
     file,
-    forwardingOnly:
-      source.statements.length > 0 &&
-      source.statements.every(
-        (statement) =>
-          ts.isExportDeclaration(statement) &&
-          Boolean(statement.moduleSpecifier),
-      ),
+    forwardingOnly: forwardingOnly(source),
+    hostFeatures: unique(
+      consumers
+        .map(hostFeature)
+        .filter((name): name is string => Boolean(name)),
+    ),
     consumers: consumers.length,
     externalDomains: unique(
       consumers
@@ -69,10 +110,21 @@ export function describeBoundaries(
   read: (file: string) => string,
 ) {
   return [...files]
-    .filter((file) =>
-      /^src\/(?:composition|modules\/[^/]+\/contracts)\//.test(file),
-    )
-    .map((file) => describeEntry(file, read(file), access))
+    .flatMap((file) => {
+      const source = ts.createSourceFile(
+        file,
+        read(file),
+        ts.ScriptTarget.Latest,
+      )
+
+      if (
+        !/^src\/(?:composition|modules\/[^/]+\/contracts)\//.test(file) &&
+        !forwardingOnly(source)
+      )
+        return []
+
+      return [describeSource(file, source, access)]
+    })
     .sort(
       (a, b) =>
         b.externalDomains.length - a.externalDomains.length ||

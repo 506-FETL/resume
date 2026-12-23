@@ -3,7 +3,7 @@ import { ChevronRight, PencilRuler, Search, Send } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { TodoSkeleton } from '@/flows/workspace/dashboard/skeleton'
-import { TodoHeader } from './todo-header'
+import { TodayHeading } from '@/flows/workspace/dashboard/layout'
 
 export function TodoCard({
   actions,
@@ -16,7 +16,7 @@ export function TodoCard({
 }) {
   return (
     <section aria-label='今日待办' className='min-w-0'>
-      <TodoHeader />
+      <TodayHeading />
       <div className='mt-3'>
         {actions.map((action) => {
           const Icon =

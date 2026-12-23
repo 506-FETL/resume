@@ -6,24 +6,9 @@ import type {
 } from '@/modules/share/contracts/management'
 import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
 import type { PublicationScope } from '@/modules/share/contracts/publication'
+import type { OwnerActions } from '@/modules/share/application/manage-link'
 import type { bindReleaseCreation } from '@/modules/share/application/create-release'
-import type { ShareDataSlice, SettingsPayload } from './types'
-
-interface OwnerActions {
-  setResumeShareActive: (
-    id: string,
-    active: boolean,
-    protectedLink?: boolean,
-  ) => Promise<Partial<ResumeShareRecord>>
-  updateResumeShareSettings: (
-    id: string,
-    settings: SettingsPayload,
-    assertCurrent?: PublicationScope['assertCurrent'],
-    verifyPassword?: boolean,
-  ) => Promise<void>
-  archiveResumeShare: (id: string) => Promise<void>
-  deleteResumeShare: (id: string) => Promise<void>
-}
+import type { ShareDataSlice } from './types'
 
 export interface SharePorts {
   currentOwner: () => string | undefined

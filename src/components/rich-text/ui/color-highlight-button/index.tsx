@@ -1,3 +1,8 @@
-export * from './color-highlight-button'
+export { ColorHighlightButton } from './color-highlight-button'
 
-export * from './use-color-highlight'
+export {
+  type HighlightColor,
+  type UseColorHighlightConfig,
+  pickHighlightColorsByValue,
+  useColorHighlight,
+} from './use-color-highlight'

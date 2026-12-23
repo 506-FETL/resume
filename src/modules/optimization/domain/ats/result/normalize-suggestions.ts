@@ -1,3 +1,7 @@
+import {
+  SUGGESTION_KINDS,
+  VALUE_TYPES,
+} from '@/modules/optimization/contracts/suggestion-values.ts'
 import type {
   AfterValue,
   Suggestion,
@@ -7,13 +11,7 @@ import type {
 import type { AtsAssessmentField } from '../types.ts'
 import { resolveField } from './field-catalog.ts'
 import { toInternalSuggestionValueType } from './suggestion-readiness.ts'
-import {
-  deepEqual,
-  isRecord,
-  readString,
-  SUGGESTION_KINDS,
-  VALUE_TYPES,
-} from './values.ts'
+import { deepEqual, isRecord, readString } from './values.ts'
 
 export function isNonEmptyAfter(
   value: unknown,

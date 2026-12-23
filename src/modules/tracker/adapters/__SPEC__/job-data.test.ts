@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest'
 import {
   db,
   notify,
+  resolveRequest,
   result,
   reject,
 } from '../../../../lib/transport/supabase/__SPEC__/query-client'
@@ -422,4 +423,37 @@ it('识别 JD 先校验原文，失败时保留后端错误', async () => {
   await expect(extractJobProfile('JD')).rejects.toThrow('暂时离线')
   edge.mockResolvedValueOnce({ data: { profile: { company: '公司' } } })
   expect(await extractJobProfile('JD')).toMatchObject({ company: '公司' })
+})
+
+it('分页与岗位详情把接口的拒绝状态带到读取错误，保留冲突以外的信息', async () => {
+  resolveRequest.mockReturnValueOnce({
+    status: 403,
+    error: { message: '新的提示' },
+    data: null,
+  })
+
+  await expect(getTrackerJobPage(false, false, 20)).rejects.toMatchObject({
+    reason: 'forbidden',
+  })
+
+  resolveRequest.mockReturnValueOnce({
+    status: 401,
+    error: { message: 'new response' },
+    data: null,
+  })
+
+  await expect(getCompanyById('test')).rejects.toMatchObject({
+    reason: 'authentication',
+  })
+})
+
+it('未登录的岗位摘要保留既有提示并携带身份错误，无需请求数据', async () => {
+  db.auth.getSession.mockResolvedValueOnce({ data: { session: null } })
+
+  await expect(listJobApplicationSummaries()).rejects.toMatchObject({
+    reason: 'authentication',
+    message: '用户未登录',
+  })
+
+  expect(db.from).not.toHaveBeenCalled()
 })

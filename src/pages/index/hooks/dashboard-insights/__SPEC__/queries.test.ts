@@ -8,7 +8,7 @@ import {
   listDashboardVersions,
   loadDashboardWeeklyEdits,
   workspaceQueries,
-} from '../queries'
+} from '@/composition/workspace/insights'
 
 const rpc = vi.hoisted(() => vi.fn())
 

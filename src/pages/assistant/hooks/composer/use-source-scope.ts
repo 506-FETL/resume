@@ -7,7 +7,6 @@ import useAssistantStore from '../../store'
 import {
   loadSourceScope,
   peekSourceScope,
-  peekSourceScopeDetails,
   sourceScopeKey,
 } from '../../store/source-scope'
 import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
@@ -21,12 +20,15 @@ export function useSubmissionSources(
       reference.type === 'reference' && reference.kind === 'experience',
   )
 
-  const scope = useSourceScope(needed && !explicit)
+  const scope = useSourceScope(needed, explicit)
 
-  return { ...scope, ready: explicit || Boolean(scope.sources) }
+  return {
+    ...scope,
+    ready: (explicit && !scope.conversationId) || Boolean(scope.sources),
+  }
 }
 
-export function useSourceScope(needed = true) {
+export function useSourceScope(needed = true, explicit = false) {
   const ownerId = useUserStore((state) => state.currentUser?.id)
 
   const conversationId = useAssistantStore(
@@ -49,7 +51,7 @@ export function useSourceScope(needed = true) {
     scopeRevision,
   }
 
-  const key = sourceScopeKey(target)
+  const key = sourceScopeKey(target, explicit)
   const [attempt, setAttempt] = useState(0)
 
   const [view, setView] = useState<{
@@ -58,7 +60,7 @@ export function useSourceScope(needed = true) {
     error?: string
   }>({ key: '' })
 
-  const cached = peekSourceScope(target)
+  const cached = peekSourceScope(target, explicit)
   const sources = cached ?? (view.key === key ? view.sources : undefined)
   const error = needed && view.key === key ? view.error : undefined
 
@@ -67,10 +69,18 @@ export function useSourceScope(needed = true) {
 
     let active = true
 
-    if (!peekSourceScope({ ownerId, conversationId, resumeId, scopeRevision }))
+    if (
+      !peekSourceScope(
+        { ownerId, conversationId, resumeId, scopeRevision },
+        explicit,
+      )
+    )
       setView({ key })
 
-    loadSourceScope({ ownerId, conversationId, resumeId, scopeRevision }).then(
+    loadSourceScope(
+      { ownerId, conversationId, resumeId, scopeRevision },
+      explicit,
+    ).then(
       (sources) => {
         if (active) setView({ key, sources })
       },
@@ -86,11 +96,22 @@ export function useSourceScope(needed = true) {
     return () => {
       active = false
     }
-  }, [needed, ownerId, conversationId, resumeId, scopeRevision, key, attempt])
+  }, [
+    needed,
+    ownerId,
+    conversationId,
+    resumeId,
+    scopeRevision,
+    key,
+    attempt,
+    explicit,
+  ])
 
   return {
+    conversationId,
+    resumeId,
+    scopeKey: key,
     sources,
-    ...peekSourceScopeDetails(target),
     error,
     loading: needed && !sources && !error,
     retry: () => setAttempt((value) => value + 1),

@@ -8,6 +8,8 @@ import { createResumeSnapshotHash } from '@/modules/resume/adapters/history/snap
 
 export { createResumeHistoryVersion }
 
+export { freezeShareVersion } from '@/modules/resume/adapters/history/freeze-share-version'
+
 export {
   createNextResumeVersion,
   deleteResumeHistoryVersion,

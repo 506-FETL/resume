@@ -3,7 +3,7 @@ import { FileUpload, FileUploadDropzone } from '@/components/ui/file-upload'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { EXPERIENCE_MAX_BYTES } from '@/modules/experience/contracts/limits'
 import { cn } from '@/lib/utils'
-import type { UploadJob } from '../types'
+import type { UploadJob } from '../../queue'
 
 function FolderArtwork({ reduced }: { reduced: boolean }) {
   return (

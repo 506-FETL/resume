@@ -48,8 +48,13 @@ export async function markChangeState(
   )
     current.replaceMessage(owner.id, updated)
 
+  const original = owner.parts.find(
+    (part) => part.type === 'tool-call' && part.toolCallId === toolCallId,
+  )
+
   return persistAssistantMessageUpdate(
     updated,
+    original?.type === 'tool-call' ? original : owner.parts,
     getAssistantRun()?.recoveryEpoch,
   )
 }

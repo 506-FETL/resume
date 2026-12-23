@@ -1,0 +1,4 @@
+provider	loading	runtime	consumer	symbols
+src/composition/creation/drafts.ts	static	browser	src/flows/resume/creation/store.ts	DraftChanged,openImportDraft
+src/composition/creation/drafts.ts	static	browser	src/pages/index/components/import-draft/index.tsx	getDraftRevision,loadImportDraft,subscribeDraft
+src/composition/creation/drafts.ts	static	browser	src/pages/template/store/creation.ts	DraftChanged,openTemplateCreationDraft

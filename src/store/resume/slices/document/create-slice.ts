@@ -5,6 +5,7 @@ import {
   type WorkingDocument,
 } from '@/composition/resume/document/open'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
+import { OfflineDocumentConflict } from '@/modules/resume/domain/offline-document'
 import { hasCompleteResumeEntryIds } from '@/modules/resume/contracts/schema/entry-id'
 import { toast } from 'sonner'
 import type { StoreApi } from 'zustand'
@@ -49,7 +50,21 @@ export function createDocumentSlice(
       // 切文档前先落盘；失败时保留旧文档和 pending/error，允许显式重试。
       await get().flushPendingChanges()
       assertCurrentRequest()
-      await get().waitForResumePersist(resumeId)
+
+      let conflict: OfflineDocumentConflict | undefined
+
+      try {
+        await get().waitForResumePersist(resumeId)
+      } catch (error) {
+        if (
+          !isOfflineResumeId(resumeId) ||
+          !(error instanceof OfflineDocumentConflict)
+        )
+          throw error
+
+        conflict = error
+      }
+
       assertCurrentRequest()
 
       // 等待目标旧保存期间，源文档仍会接收协作变更。最后一次稳定 flush
@@ -84,6 +99,7 @@ export function createDocumentSlice(
         pendingChanges: false,
         docManager: null,
         docHandle: null,
+        saveOffline: null,
         cleanupFns: [],
         currentResumeId: resumeId,
         documentDisplayName: null,
@@ -103,6 +119,7 @@ export function createDocumentSlice(
           resumeId,
           assertCurrentRequest,
           options?.preloadTemplate,
+          conflict,
         )
       }
 
@@ -224,6 +241,7 @@ export function createDocumentSlice(
         cleanupFns: [],
         docManager: null,
         docHandle: null,
+        saveOffline: null,
         mode: null,
         currentResumeId: null,
         documentDisplayName: null,

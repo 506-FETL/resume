@@ -1,5 +1,4 @@
 export {
-  findNodeAtPosition,
   findNodePosition,
   focusNextNode,
   isExtensionAvailable,
@@ -9,13 +8,8 @@ export {
   isValidPosition,
 } from './selection'
 
-export {
-  MAC_SYMBOLS,
-  formatShortcutKey,
-  isMac,
-  parseShortcutKeys,
-} from './shortcuts'
+export { parseShortcutKeys } from './shortcuts'
 
-export { isAllowedUri, sanitizeUrl } from './url'
+export { sanitizeUrl } from './url'
 
 export { cn } from '@/lib/utils'

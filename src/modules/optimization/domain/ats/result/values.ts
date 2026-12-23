@@ -1,39 +1,12 @@
 import type {
   ScoreKey,
   Severity,
-  SuggestionKind,
-  ValueType,
 } from '@/modules/optimization/contracts/ats.ts'
 import { ATS_SCORE_MAX } from '../constants.ts'
 
 export const SCORE_KEYS = Object.keys(ATS_SCORE_MAX) as ScoreKey[]
 
 export const SEVERITIES: Severity[] = ['high', 'medium', 'low']
-
-export const SUGGESTION_KINDS = new Set<SuggestionKind>([
-  'replace_text',
-  'replace_value',
-  'fill_field',
-  'normalize_date',
-])
-
-export const VALUE_TYPES = new Set<ValueType>([
-  'string',
-  'number',
-  'boolean',
-  'html_string',
-  'string_array',
-  'object_array',
-])
-
-export const PERSISTED_VALUE_TYPES = new Set<ValueType>([
-  ...VALUE_TYPES,
-  'object',
-  'date_range',
-  'skill_list',
-  'skill_item',
-  'certificate_list',
-])
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)

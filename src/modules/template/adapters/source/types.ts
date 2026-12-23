@@ -1,4 +1,14 @@
-export type * from '../../contracts/source'
+export type {
+  CatalogFacets,
+  CatalogPage,
+  CatalogQuery,
+  ExampleRef,
+  ResourceOptions,
+  ResumeExample,
+  TemplateAssetRef,
+  TemplateCatalogItem,
+  TemplateSource,
+} from '../../contracts/source'
 
 export {
   CATALOG_TTL_MS,

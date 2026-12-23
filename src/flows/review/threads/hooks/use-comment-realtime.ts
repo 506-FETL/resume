@@ -1,1 +1,1 @@
-export * from './use-comment-realtime/index.ts'
+export { useCommentRealtime } from './use-comment-realtime/use-comment-realtime'

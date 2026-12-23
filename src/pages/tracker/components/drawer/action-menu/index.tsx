@@ -19,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { APPLICATION_STATUS_ORDER } from '../../../const'
+import { reportWorkflowDialogFailure } from '../../../store/conflict'
 import useTrackerStore from '../../../store'
 
 type Props = { selectedJob: JobApplication; includeEdit: boolean } & Pick<
@@ -53,7 +54,10 @@ export function DrawerActionMenu({
         {selectedJob.status === 'rejected' && (
           <DropdownMenuItem
             onClick={() => {
-              useTrackerStore.getState().requestReopen(selectedJob.id)
+              useTrackerStore
+                .getState()
+                .requestReopen(selectedJob.id)
+                .catch(reportWorkflowDialogFailure)
             }}
           >
             <ArrowRight className='size-4' />

@@ -1,5 +1,7 @@
 import { request } from './request'
+import { ExperienceSourceError } from '../../contracts/types'
 import type {
+  ExperienceRelationChange,
   ExperienceSearchMatch,
   ExperienceSource,
   ExperienceSourceMetadata,
@@ -60,12 +62,34 @@ export function readExperienceSourceText(
   return request({ action: 'text', ...input }, { signal })
 }
 
-export function renameExperienceSource(
+export async function renameExperienceSource(
   sourceId: string,
   name: string,
+  expectedName: string,
   signal?: AbortSignal,
 ): Promise<ExperienceSource> {
-  return request({ action: 'rename', sourceId, name }, { signal })
+  try {
+    return await request(
+      { action: 'rename', sourceId, newName: name, expectedName },
+      { signal },
+    )
+  } catch (cause) {
+    if (
+      !(cause instanceof ExperienceSourceError) ||
+      cause.outcome !== 'unknown'
+    )
+      throw cause
+
+    const current = await readExperienceSource({
+      sourceId,
+      limit: 1,
+      signal,
+    }).catch(() => null)
+
+    if (current?.source.name === name) return current.source
+
+    throw cause
+  }
 }
 
 export async function deleteExperienceSource(
@@ -106,12 +130,43 @@ export function getExperienceRelations(
   return request({ action: 'relations', ...input }, { signal })
 }
 
-export function setExperienceRelations(
-  options: RelationTarget & { references: ExperienceSourceReference[] },
-): Promise<ExperienceSourceReference[]> {
-  const { signal, ...input } = options
+export async function setExperienceRelations(
+  options: RelationTarget & { changes: ExperienceRelationChange[] },
+): Promise<ExperienceSourceRelation[]> {
+  const { signal, changes, ...target } = options
 
-  return request({ action: 'set-relations', ...input }, { signal })
+  try {
+    return await request(
+      { action: 'set-relations', ...target, changes },
+      { signal },
+    )
+  } catch (cause) {
+    if (
+      !(cause instanceof ExperienceSourceError) ||
+      cause.outcome !== 'unknown'
+    )
+      throw cause
+
+    const current = await getExperienceRelations({ ...target, signal }).catch(
+      () => null,
+    )
+
+    if (!current) throw cause
+
+    const versions = new Map(
+      current.map((item) => [item.sourceId, item.versionId]),
+    )
+
+    if (
+      changes.every(
+        ({ sourceId, versionId }) =>
+          (versions.get(sourceId) ?? null) === versionId,
+      )
+    )
+      return current
+
+    throw cause
+  }
 }
 
 export function getExperienceSourceMetadata(

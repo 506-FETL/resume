@@ -44,13 +44,18 @@ export function captureJobActions() {
       id: string,
       status: ApplicationStatus | undefined,
       fields: JobFieldsPatch,
+      expectedRevision?: number,
     ) {
       await prepare(id)
 
       if (status !== undefined)
-        await useTrackerStore.getState().changeJobStatus(id, status, fields)
+        await useTrackerStore
+          .getState()
+          .changeJobStatus(id, status, fields, expectedRevision)
       else if (Object.keys(fields).length)
-        await useTrackerStore.getState().saveJobFields(id, fields)
+        await useTrackerStore
+          .getState()
+          .saveJobFields(id, fields, expectedRevision)
     },
     async remove(id: string) {
       await prepare(id)

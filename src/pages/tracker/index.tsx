@@ -28,7 +28,7 @@ import ViewTransition from './components/view-transition'
 import { useTrackerJobs } from './hooks/use-tracker-jobs'
 import useTrackerStore, { showFocusedTrackerJobs } from './store'
 import { selectTrackerListJobs } from './store/selectors'
-import { filterJobs } from './utils'
+import { useTrackerRules } from './utils/current'
 import { getTrackerLoadErrorMeta } from '@/modules/tracker/ui/load-error'
 
 function TrackerContent() {
@@ -128,10 +128,11 @@ function TrackerContent() {
   const ListView = isMobile ? MobileList : DesktopList
   const busy = !isInitialized && (loading || !error)
   const showRefreshing = useDelayedBusy(isInitialized && loading)
+  const rules = useTrackerRules()
 
   const visibleJobs = useMemo(
     () =>
-      filterJobs(
+      rules?.filterJobs(
         filterCompanyId
           ? jobs.filter((job) => job.tracker_company_id === filterCompanyId)
           : jobs,
@@ -140,8 +141,9 @@ function TrackerContent() {
         showArchived,
         metricFilter,
         focusedOnly,
-      ),
+      ) ?? [],
     [
+      rules,
       jobs,
       filterStatus,
       metricFilter,

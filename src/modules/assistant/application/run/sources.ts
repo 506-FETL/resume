@@ -1,6 +1,6 @@
 import type { AiUserReference } from '../../contracts/types'
 import type {
-  ExperienceSourceReference,
+  ExperienceRelationChange,
   ExperienceSourceMetadata,
   ExperienceSourceRelation,
 } from '@/modules/experience/contracts/types'
@@ -16,9 +16,8 @@ interface SourcePorts {
     ids: string[],
     signal: AbortSignal,
   ): Promise<{ items: ExperienceSourceMetadata[] }>
-  relations(target: Target): Promise<ExperienceSourceRelation[]>
   link(
-    input: Target & { references: ExperienceSourceReference[] },
+    input: Target & { changes: ExperienceRelationChange[] },
   ): Promise<unknown>
 }
 
@@ -48,20 +47,23 @@ export function createRunSources(ports: SourcePorts) {
         .map((source) => [source.id, source]),
     )
 
-    const sources = frozenSources.flatMap((source) => {
-      const metadata = available.get(source.sourceId)
+    const sources = frozenSources.flatMap(
+      ({ expectedRelationVersionId: _, ...source }) => {
+        const metadata = available.get(source.sourceId)
 
-      return metadata?.status === 'ready' &&
-        (!metadata.conversationId || metadata.conversationId === conversationId)
-        ? [
-            {
-              ...source,
-              currentVersionId: metadata.currentVersionId,
-              updatedAt: metadata.updatedAt,
-            },
-          ]
-        : []
-    })
+        return metadata?.status === 'ready' &&
+          (!metadata.conversationId ||
+            metadata.conversationId === conversationId)
+          ? [
+              {
+                ...source,
+                currentVersionId: metadata.currentVersionId,
+                updatedAt: metadata.updatedAt,
+              },
+            ]
+          : []
+      },
+    )
 
     return { available, sources }
   }
@@ -87,7 +89,6 @@ export function createRunSources(ports: SourcePorts) {
       .map((reference) => ({
         sourceId: reference.id,
         versionId: reference.versionId,
-        name: reference.label,
       }))
 
     if (
@@ -100,35 +101,47 @@ export function createRunSources(ports: SourcePorts) {
       })
     )
       throw new Error('附件属于其他对话，请移除后在当前对话重新上传。')
+    if (
+      selectedSources.some(
+        (source) => available.get(source.sourceId)?.status !== 'ready',
+      )
+    )
+      throw new Error('选用的资料已不可用，请重新选择。')
 
-    if (selectedSources.length) {
+    const selected = new Map(
+      selectedSources.map((source) => [source.sourceId, source.versionId]),
+    )
+
+    const changes = frozenSources.flatMap(
+      ({ sourceId, versionId, expectedRelationVersionId }) =>
+        expectedRelationVersionId !== undefined &&
+        selected.get(sourceId) === versionId
+          ? [
+              {
+                sourceId,
+                expectedVersionId: expectedRelationVersionId,
+                versionId,
+              },
+            ]
+          : [],
+    )
+
+    if (changes.length) {
       signal.throwIfAborted()
 
-      const existing = await ports.relations({
-        target: 'conversation',
-        targetId: conversationId,
-        signal,
-      })
-
-      const nextSources = [
-        ...new Map(
-          [...existing, ...selectedSources].map((source) => [
-            source.sourceId,
-            source,
-          ]),
-        ).values(),
-      ]
+      try {
+        await ports.link({
+          target: 'conversation',
+          targetId: conversationId,
+          changes,
+          signal,
+        })
+      } finally {
+        // 关联冲突也需要失效原快照，下一次用户提交重新确认。
+        if (!signal.aborted) onLinked()
+      }
 
       signal.throwIfAborted()
-
-      await ports.link({
-        target: 'conversation',
-        targetId: conversationId,
-        references: nextSources,
-        signal,
-      })
-
-      onLinked()
     }
 
     return runSources

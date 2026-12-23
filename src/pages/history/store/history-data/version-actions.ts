@@ -100,22 +100,26 @@ export function createVersionActions(
           set({ savingCurrent: false })
       }
     },
-    async updateVersionMetadata(versionId, draft) {
+    async updateVersionMetadata(original, draft) {
+      const versionId = original.id
       const versions = get().versions
       const targetVersion = versions.find((version) => version.id === versionId)
 
       if (!targetVersion) return null
-      if (!isMetadataDraftDirty(draft, targetVersion)) return targetVersion
+      if (!isMetadataDraftDirty(draft, original)) return targetVersion
 
       const generation = runtime.requestId
       const resumeId = get().resumeId
+
+      if (!resumeId) return null
 
       set({ savingMetadata: true })
 
       try {
         const updated = normalizeHistoryVersionListItem(
           await updateResumeHistoryVersion(
-            versionId,
+            resumeId,
+            original,
             toVersionMutationPayload(draft),
           ),
         )

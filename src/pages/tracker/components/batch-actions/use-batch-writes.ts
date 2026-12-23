@@ -1,3 +1,4 @@
+import { decideJobTransition } from '@/modules/tracker/domain/process/workflow'
 import { useState } from 'react'
 import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
 import useTrackerStore from '../../store'
@@ -27,27 +28,28 @@ export function useBatchWrites(exit: () => void) {
 
     if (busy || !targets.length) return
 
-    const guided = targets.filter(
-      (job) =>
-        (operation === 'applied' && !job.has_submission) ||
-        (job.status === 'rejected' &&
-          ['applied', 'assessment', 'screen', 'written', 'interview'].includes(
-            operation,
-          )),
-    )
+    const guided =
+      operation === 'delete' || operation === 'archive'
+        ? []
+        : targets.filter(
+            (job) => decideJobTransition(job, operation).kind !== 'change',
+          )
 
     const waiting = new Set(guided)
     const queue = targets.filter((job) => !waiting.has(job)).values()
     const failures = new Map<string, unknown>()
 
-    const write = async (id: string) => {
+    const write = async ({
+      id,
+      workflow_revision,
+    }: (typeof targets)[number]) => {
       assertTrackerAccountScope(scope)
 
       try {
         if (operation === 'delete') await state.deleteJob(id)
         else if (operation === 'archive')
           await state.saveJobFields(id, { archived: true })
-        else await state.changeJobStatus(id, operation)
+        else await state.changeJobStatus(id, operation, {}, workflow_revision)
       } catch (error) {
         if (isTrackerAccountScopeError(error)) throw error
 
@@ -56,7 +58,7 @@ export function useBatchWrites(exit: () => void) {
     }
 
     const worker = async () => {
-      for (const job of queue) await write(job.id)
+      for (const job of queue) await write(job)
     }
 
     setBusy(true)
@@ -70,7 +72,7 @@ export function useBatchWrites(exit: () => void) {
           ),
         )
 
-        for (const job of guided) await write(job.id)
+        for (const job of guided) await write(job)
       })
 
       assertTrackerAccountScope(scope)

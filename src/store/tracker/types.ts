@@ -20,6 +20,8 @@ export interface TrackerStore
   reopenQueue: {
     jobId: string
     eventId: string
+    expectedRevision: number
+    expectedArchived: boolean
     target: ReopenProcessInput['target']
     resolve: () => void
   }[]
@@ -28,7 +30,12 @@ export interface TrackerStore
     target?: ReopenProcessInput['target'],
   ) => Promise<void>
   finishReopen: () => void
-  submissionQueue: { id: string; jobId: string; resolve: () => void }[]
+  submissionQueue: {
+    id: string
+    jobId: string
+    expectedWorkflowRevision: number
+    resolve: () => void
+  }[]
   requestSubmission: (jobId: string) => Promise<void>
   finishSubmission: () => void
   correctJobStatus: TrackerPersistence['changeJobStatus']

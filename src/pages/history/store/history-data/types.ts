@@ -49,7 +49,7 @@ export interface HistoryDataSlice {
     draft: VersionMetadataDraft,
   ) => Promise<ResumeHistoryVersionRecord | null>
   updateVersionMetadata: (
-    versionId: number,
+    original: ResumeHistoryVersionListItem,
     draft: VersionMetadataDraft,
   ) => Promise<ResumeHistoryVersionListItem | null>
   restoreVersion: (

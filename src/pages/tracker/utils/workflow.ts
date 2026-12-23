@@ -1,4 +1,8 @@
-import { trackerBusinessDate } from '@/modules/tracker/domain/process/business-date'
+import {
+  suggestedStage,
+  isTerminalStatus,
+} from '@/modules/tracker/domain/process/status'
+import { trackerBusinessDate } from '@/modules/tracker/contracts/follow-up'
 import type {
   ApplicationStatus,
   JobApplication,
@@ -42,57 +46,10 @@ export function autoCompleteStages(
 }
 
 export function getTrackerNextAction(job: JobApplication): TrackerNextAction {
-  switch (job.status) {
-    case 'saved':
-      return {
-        label: TRACKER_NEXT_ACTION_LABELS.saved,
-        targetStatus: 'applied',
-        emphasize: 'primary',
-      }
-    case 'applied':
-      return {
-        label: TRACKER_NEXT_ACTION_LABELS.applied,
-        targetStatus: 'assessment',
-        emphasize: 'primary',
-      }
-    case 'assessment':
-      return {
-        label: TRACKER_NEXT_ACTION_LABELS.assessment,
-        targetStatus: 'screen',
-        emphasize: 'primary',
-      }
-    case 'screen':
-      return {
-        label: TRACKER_NEXT_ACTION_LABELS.screen,
-        targetStatus: 'written',
-        emphasize: 'primary',
-      }
-    case 'written':
-      return {
-        label: TRACKER_NEXT_ACTION_LABELS.written,
-        targetStatus: 'interview',
-        emphasize: 'primary',
-      }
-    case 'interview':
-      return {
-        label: TRACKER_NEXT_ACTION_LABELS.interview,
-        targetStatus: null,
-        emphasize: 'primary',
-      }
-    case 'offer':
-      return {
-        label: TRACKER_NEXT_ACTION_LABELS.offer,
-        targetStatus: null,
-        emphasize: 'neutral',
-      }
-    case 'rejected':
-      return {
-        label: TRACKER_NEXT_ACTION_LABELS.rejected,
-        targetStatus: null,
-        emphasize: 'neutral',
-      }
-    default:
-      return { label: '查看详情', targetStatus: null, emphasize: 'neutral' }
+  return {
+    label: TRACKER_NEXT_ACTION_LABELS[job.status] ?? '查看详情',
+    targetStatus: suggestedStage(job.status),
+    emphasize: isTerminalStatus(job.status) ? 'neutral' : 'primary',
   }
 }
 

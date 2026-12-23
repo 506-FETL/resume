@@ -119,6 +119,9 @@ test('工作台先预加载认证与数据，其他入口保留原有渲染器�
     expect(entry).not.toMatch(/rel="modulepreload"[^>]*first-resume-/)
   }
 
+  // 列表入口只提前发现卡片加载器，用户身份和索引还未确认时不拉取卡片实现。
+  expect(library).toMatch(/rel="modulepreload"[^>]*assets\/cards-[^"]+\.js/)
+  expect(library).not.toMatch(/rel="modulepreload"[^>]*assets\/resume-cards-/)
   expect(app).toContain("sheet.rel = 'stylesheet'")
   expect(app).toMatch(/sheet.href = '\/assets\/workspace-app-[^']+\.css'/)
   expect(app).not.toMatch(/dashboard-shell-|editor-workspace-|\.wasm/)

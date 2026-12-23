@@ -5,8 +5,11 @@ import type {
   CreationIdentity,
   PreparedResumeCreation,
   PreviewedCreationResources,
-} from './types'
-import { isCloudResumeId } from '@/modules/resume/contracts/identity'
+} from '@/modules/creation/contracts/creation'
+import {
+  isCloudResumeId,
+  offlineResumeId,
+} from '@/modules/resume/contracts/identity'
 import { DEFAULT_ORDER } from '@/modules/resume/contracts/fields'
 import { DEFAULT_VISIBILITY } from '@/modules/resume/contracts/schema/visibility'
 import { resumeSchema } from '@/modules/resume/contracts/schema/form'
@@ -54,7 +57,7 @@ export async function prepareTemplateResume(
     ...identity,
     resumeId:
       input.mode === 'local'
-        ? `local-${identity.operationId}`
+        ? offlineResumeId(identity.operationId)
         : identity.operationId,
     mode: input.mode,
     displayName: input.displayName.trim() || '我的简历',

@@ -1,7 +1,7 @@
 'use client'
 
 import type { Editor } from '@tiptap/react'
-import type { RewriteFieldContext } from '@/flows/optimization/components/ai-rewrite'
+import type { RewriteFieldContext } from '@/modules/optimization/contracts/rewrite-request'
 import type { CollabExtensionConfig } from '@/composition/collaboration/editor'
 import type { DebouncedMirror } from './mirror-debounce'
 import { EditorContent, EditorContext, useEditor } from '@tiptap/react'

@@ -1,10 +1,8 @@
+import { WORKFLOW_FIELDS, workflowRevision } from '../../contracts/commands'
+import { WorkflowRevisionConflict } from '../../contracts/errors'
 import type { PersistenceRuntime } from '../workflow/runtime'
 import type { WorkflowDrafts } from './workflow-drafts'
-import type {
-  JobFieldsPatch,
-  WorkflowField,
-  WorkflowSaveState,
-} from '../workflow/types'
+import type { JobFieldsPatch, WorkflowSaveState } from '../workflow/types'
 import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { normalizeJobWorkflow } from '@/modules/tracker/domain/process/workflow'
 
@@ -66,6 +64,8 @@ export function createJobLifecycle(
 
           if (!full || deleted.has(id)) throw new Error('该职位已删除或不可用')
 
+          workflowRevision(full)
+
           const found = core.find(id)
 
           if (!found) {
@@ -73,24 +73,7 @@ export function createJobLifecycle(
 
             return
           }
-          if (
-            found.workflowLoaded === false &&
-            found.updated_at === full.updated_at
-          ) {
-            const runtime = core.runtimeFor(id)
-
-            const patch = {
-              stage_details: full.stage_details,
-              interview_sub_stages: full.interview_sub_stages,
-              activities: full.activities,
-              workflowLoaded: true,
-            }
-
-            runtime.baseline = { ...runtime.baseline, ...patch }
-            core.merge(id, patch)
-
-            return
-          }
+          if (found.workflowLoaded !== false) return
         }
 
         const before = core.find(id)!
@@ -114,7 +97,19 @@ export function createJobLifecycle(
         )
           throw new Error('该职位已删除或不可用')
         if (current.workflowLoaded !== false) return
-        if (current.updated_at !== before.updated_at) return read()
+        if (
+          current.updated_at !== before.updated_at ||
+          current.workflow_revision !== before.workflow_revision
+        )
+          return read()
+
+        const revision = workflowRevision(saved)
+
+        if (
+          current.workflow_revision !== undefined &&
+          revision < current.workflow_revision
+        )
+          throw new WorkflowRevisionConflict()
 
         const full = normalizeJobWorkflow({
           ...current,
@@ -123,6 +118,9 @@ export function createJobLifecycle(
         })
 
         const patch: JobFieldsPatch = {
+          workflow_revision: revision,
+          next_action: full.next_action,
+          next_action_date: full.next_action_date,
           stage_details: full.stage_details,
           interview_sub_stages: full.interview_sub_stages,
           activities: full.activities,
@@ -133,18 +131,20 @@ export function createJobLifecycle(
           workflowLoaded: true,
         }
 
-        for (const field of Object.keys(patch) as (keyof JobFieldsPatch)[]) {
-          if (
-            runtime.dirty.has(field as WorkflowField) ||
-            runtime.inFlight.has(field) ||
-            inFlight.has(field) ||
-            runtime.versions[field] !== versions[field]
+        // 修订和流程内容必须来自同一次读取，不能按字段拼接成新快照。
+        if (
+          runtime.dirty.size ||
+          [...WORKFLOW_FIELDS, 'workflow_revision' as const].some(
+            (field) =>
+              runtime.inFlight.has(field) ||
+              inFlight.has(field) ||
+              runtime.versions[field] !== versions[field],
           )
-            delete patch[field]
-        }
+        )
+          throw new WorkflowRevisionConflict()
 
         runtime.baseline = { ...runtime.baseline, ...patch }
-        core.merge(id, patch)
+        core.merge(id, patch, true)
       }
 
       const task = read().finally(() => {

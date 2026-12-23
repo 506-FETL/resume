@@ -8,6 +8,7 @@ src/modules/resume/adapters/automerge/document/sync.ts	dynamic	browser	src/compo
 src/modules/resume/adapters/automerge/document/sync.ts	static	browser	src/composition/resume/document/sync-changes.ts	export syncAutomergeDocument
 src/modules/resume/adapters/automerge/shared/types.ts	static	browser	src/composition/resume/document/open.ts	CollaborationDocumentLoadError
 src/modules/resume/adapters/automerge/shared/types.ts	type	browser	src/composition/resume/document/open.ts	type DocumentInitializationSource
+src/modules/resume/adapters/history/freeze-share-version.ts	static	browser	src/composition/resume/history/commands.ts	export freezeShareVersion
 src/modules/resume/adapters/history/mutations.ts	static	browser	src/composition/resume/history/commands.ts	createResumeHistoryVersion
 src/modules/resume/adapters/history/mutations.ts	static	browser	src/composition/resume/history/commands.ts	export createNextResumeVersion,export deleteResumeHistoryVersion,export updateResumeHistoryVersion
 src/modules/resume/adapters/history/queries/comparison.ts	static	browser	src/composition/resume/history/comparison.ts	export listComparisonVersions,export readComparisonNeighbor

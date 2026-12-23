@@ -16,12 +16,17 @@ import type {
   JobSubmissionState,
   SubmissionRevision,
 } from '@/modules/tracker/contracts/submissions'
-import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
+import {
+  getTrackerErrorMessage,
+  TrackerProcessError,
+  type TrackerFailure,
+} from '@/modules/tracker/contracts/errors'
 
 export interface SubmissionResource<T = JobSubmissionState> {
   data: T | null
   loading: boolean
   error: string | null
+  reason: TrackerFailure | null
   revision: number
 }
 
@@ -48,6 +53,7 @@ function invalidateResource<T>(resource?: SubmissionResource<T>) {
     data: null,
     loading: false,
     error: null,
+    reason: null,
     revision: (resource?.revision ?? 0) + 1,
   }
 }
@@ -90,17 +96,18 @@ export function createTrackerSubmissions(
       )
     }
 
-    write({ data: null, loading: true, error: null })
+    write({ data: null, loading: true, error: null, reason: null })
 
     try {
       const data = await load(createTrackerAccountGuard(scope))
 
-      write({ data, loading: false, error: null })
+      write({ data, loading: false, error: null, reason: null })
     } catch (cause) {
       write({
         data: null,
         loading: false,
         error: getTrackerErrorMessage(cause),
+        reason: cause instanceof TrackerProcessError ? cause.reason : 'unknown',
       })
     }
   }

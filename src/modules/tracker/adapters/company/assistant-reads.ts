@@ -8,7 +8,7 @@ import type { TrackerRequestGuard } from '../../contracts/account'
 import { collectPages } from '@/lib/transport/supabase/pagination'
 import supabase from '@/lib/transport/supabase/client'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
-import { trackerProcessError } from '../process-error'
+import { trackerLoginRequired, trackerProcessError } from '../process-error'
 
 export async function listAssistantJobs(
   assertUser?: TrackerRequestGuard,
@@ -17,10 +17,14 @@ export async function listAssistantJobs(
 
   assertUser?.(user?.id ?? null)
 
-  if (!user) throw new Error('用户未登陆')
+  if (!user) throw trackerLoginRequired()
 
   return collectPages(async (from, to) => {
-    const { data, error } = await supabase
+    const {
+      data,
+      error,
+      status: responseStatus,
+    } = await supabase
       .from('company')
       .select('id,company,position,status,location,salary,next_action,archived')
       .eq('user_id', user.id)
@@ -28,7 +32,7 @@ export async function listAssistantJobs(
       .order('id', { ascending: false })
       .range(from, to)
 
-    if (error) throw trackerProcessError(error)
+    if (error) throw trackerProcessError(error, responseStatus)
 
     return data ?? []
   })
@@ -40,10 +44,14 @@ export async function listAssistantJobOverviews(
 ): Promise<AssistantJobOverview[]> {
   const user = await readSessionOwner()
 
-  if (!user) throw new Error('用户未登陆')
+  if (!user) throw trackerLoginRequired()
 
   const fetchPage = async (from: number, to: number) => {
-    const { data, error } = await supabase
+    const {
+      data,
+      error,
+      status: responseStatus,
+    } = await supabase
       .from('company')
       .select('id,company,position,status')
       .eq('user_id', user.id)
@@ -51,7 +59,7 @@ export async function listAssistantJobOverviews(
       .order('id', { ascending: false })
       .range(from, to)
 
-    if (error) throw trackerProcessError(error)
+    if (error) throw trackerProcessError(error, responseStatus)
 
     return data ?? []
   }
@@ -69,16 +77,20 @@ export async function getCompanyById(
 
   assertUser?.(user?.id ?? null)
 
-  if (!user) throw new Error('用户未登陆')
+  if (!user) throw trackerLoginRequired()
 
-  const { data, error } = await supabase
+  const {
+    data,
+    error,
+    status: responseStatus,
+  } = await supabase
     .from('company')
     .select('*,job_submissions(is_primary)')
     .eq('user_id', user.id)
     .eq('id', id)
     .maybeSingle()
 
-  if (error) throw trackerProcessError(error)
+  if (error) throw trackerProcessError(error, responseStatus)
   if (!data) return null
 
   const { job_submissions, ...row } = data
@@ -104,16 +116,20 @@ export async function getCompanySummaryById(
 
   assertUser?.(user?.id ?? null)
 
-  if (!user) throw new Error('用户未登陆')
+  if (!user) throw trackerLoginRequired()
 
-  const { data, error } = await supabase
+  const {
+    data,
+    error,
+    status: responseStatus,
+  } = await supabase
     .from('company')
     .select('id,company,position,location')
     .eq('user_id', user.id)
     .eq('id', id)
     .maybeSingle()
 
-  if (error) throw trackerProcessError(error)
+  if (error) throw trackerProcessError(error, responseStatus)
 
   return data
 }

@@ -6,17 +6,18 @@ import SourceIcon from '@/modules/experience/ui/source-icon'
 import { fileMark } from '@/modules/experience/ui/source-icon/file-mark'
 import { Check, X } from 'lucide-react'
 import { motion } from 'motion/react'
-import type { Dispatch, SetStateAction } from 'react'
-import type { UploadJob } from '../types'
+import type { UploadJob } from '../../queue'
 
 export function UploadJobList({
   jobs,
   saving,
-  setJobs,
+  cancel,
+  remove,
 }: {
   jobs: UploadJob[]
   saving: boolean
-  setJobs: Dispatch<SetStateAction<UploadJob[]>>
+  cancel: (id: string) => void
+  remove: (id: string) => void
 }) {
   const reduced = useReducedMotion()
 
@@ -76,7 +77,7 @@ export function UploadJobList({
               size='icon-sm'
               variant='ghost'
               aria-label={`停止保存${job.name}`}
-              onClick={() => job.controller.abort()}
+              onClick={() => cancel(job.operationId)}
             >
               <X />
             </Button>
@@ -86,13 +87,7 @@ export function UploadJobList({
               size='icon-sm'
               variant='ghost'
               aria-label={`移除${job.name}`}
-              onClick={() =>
-                setJobs((current) =>
-                  current.filter(
-                    (item) => item.operationId !== job.operationId,
-                  ),
-                )
-              }
+              onClick={() => remove(job.operationId)}
             >
               <X />
             </Button>

@@ -18,14 +18,17 @@ interface CreatedResumeRecord extends Record<string, unknown> {
   updated_at: string | null
 }
 
-export async function findPreparedCloudResume(
-  prepared: PreparedResumeCreation,
-) {
+type CreationTarget = Pick<
+  PreparedResumeCreation,
+  'ownerId' | 'resumeId' | 'operationId' | 'mode'
+>
+
+export async function findPreparedCloudResume(prepared: CreationTarget) {
   const user = await assertCreationOwner(prepared)
 
   const { data, error } = await supabase
     .from('resume_config')
-    .select(CREATED_RESUME_SELECTOR)
+    .select(`${CREATED_RESUME_SELECTOR},template_binding`)
     .eq('user_id', user.id)
     .eq('resume_id', prepared.resumeId)
     .maybeSingle()
@@ -67,7 +70,7 @@ export async function createResumeFromSnapshot(
   return { ...data, snapshot: readRenderedSnapshot(data) }
 }
 
-async function assertCreationOwner(prepared: PreparedResumeCreation) {
+async function assertCreationOwner(prepared: CreationTarget) {
   const user = await readSessionOwner()
 
   if (!user || user.id !== prepared.ownerId)

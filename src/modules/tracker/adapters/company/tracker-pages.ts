@@ -1,4 +1,5 @@
-import { trackerBusinessDate } from '@/modules/tracker/domain/process/business-date'
+import { storedWorkflowRevision } from '../../contracts/commands'
+import type { FollowUpPeriod } from '../../contracts/follow-up'
 import type { ApplicationStatus, JobApplication } from '../../contracts/jobs'
 import type {
   TrackerCounts,
@@ -16,7 +17,11 @@ export async function getTrackerJobPage(
   cursor?: TrackerCursor,
   filters: TrackerFilters = {},
 ): Promise<JobApplication[]> {
-  const { data, error } = await supabase.rpc('get_tracker_job_page', {
+  const {
+    data,
+    error,
+    status: responseStatus,
+  } = await supabase.rpc('get_tracker_job_page', {
     p_filters: {
       ...filters,
       ...(cursor && filters.sortBy
@@ -31,10 +36,11 @@ export async function getTrackerJobPage(
     p_cursor_id: cursor?.id ?? null,
   })
 
-  if (error) throw trackerProcessError(error)
+  if (error) throw trackerProcessError(error, responseStatus)
 
   return data.map((row: JobApplication) => ({
     ...row,
+    workflow_revision: storedWorkflowRevision(row.workflow_revision),
     workflowLoaded: false,
     stage_details: [],
     interview_sub_stages: [],
@@ -44,18 +50,20 @@ export async function getTrackerJobPage(
 
 export async function getTrackerJobCounts(
   filters: TrackerFilters,
-  includeHistory = true,
+  includeHistory: boolean,
+  period: FollowUpPeriod,
 ): Promise<TrackerCounts> {
-  const now = new Date()
-  const staleBefore = new Date(now.getTime() - 7 * 86_400_000)
-
-  const { data, error } = await supabase.rpc('get_tracker_job_counts', {
+  const {
+    data,
+    error,
+    status: responseStatus,
+  } = await supabase.rpc('get_tracker_job_counts', {
     p_filters: { ...filters, includeHistory },
-    p_today: trackerBusinessDate(now),
-    p_stale_before: staleBefore.toISOString(),
+    p_today: period.today,
+    p_stale_before: period.staleBefore,
   })
 
-  if (error) throw trackerProcessError(error)
+  if (error) throw trackerProcessError(error, responseStatus)
 
   return data
 }

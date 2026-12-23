@@ -21,6 +21,7 @@ export function createExperienceUpload(ports: UploadPorts) {
     sourceId?: string
     conversationId?: string
     name: string
+    expectedName?: string
     file?: File
     text?: string
     extracted?: ExtractedExperienceFile
@@ -61,6 +62,7 @@ export function createExperienceUpload(ports: UploadPorts) {
         sourceId: options.sourceId,
         conversationId: options.conversationId,
         name: options.name,
+        expectedName: options.expectedName,
         extracted,
         file: options.file,
         signal,

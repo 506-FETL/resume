@@ -1,16 +1,74 @@
 import { readOfflineDocument } from '@/composition/resume/document/open'
+import { updateOfflineResume } from '@/composition/resume/offline/local-changes'
 import dayjs from 'dayjs'
+import isEqual from 'lodash/isEqual'
 import type { StoreApi } from 'zustand'
+import useResumeConfigStore from '../../config'
 import type { ResumeState } from '../../form'
+import { OfflineDocumentConflict } from '@/modules/resume/domain/offline-document'
 import { mapSnapshotToState } from '@/modules/resume/domain/snapshot'
 import type { ResumeLoadResult } from '../../helpers/sync-service'
 import type { ResumeLoadOptions } from './types'
+
+type Snapshot = ResumeLoadResult['snapshot']
+
+function createOfflineSave(
+  set: StoreApi<ResumeState>['setState'],
+  resumeId: string,
+  initial: Snapshot,
+  conflict?: OfflineDocumentConflict,
+) {
+  let base = structuredClone(initial)
+  let confirmedRevision = -1
+  let blocked = conflict && { revision: 0, conflict }
+
+  return async (
+    snapshot: Snapshot,
+    revision: number,
+    isStable: () => boolean,
+  ) => {
+    if (revision <= confirmedRevision) return
+    if (blocked?.revision === revision) throw blocked.conflict
+
+    let merged: Snapshot | undefined
+
+    try {
+      merged = await updateOfflineResume(resumeId, { base, snapshot })
+    } catch (error) {
+      if (error instanceof OfflineDocumentConflict)
+        blocked = { revision, conflict: error }
+
+      throw error
+    }
+
+    // 后续排队的输入仍基于本页看到的值，不能把尚未展示的他端改动当作原值。
+    confirmedRevision = revision
+    blocked = undefined
+    base = snapshot
+
+    if (!merged || !isStable()) return
+
+    const config = useResumeConfigStore.getState()
+
+    // 精细间距在点击确认前独立预览，仍以开始预览时的间距判断差异。
+    const visible = config.spacingPreview
+      ? { ...merged, spacing: snapshot.spacing }
+      : merged
+
+    if (isEqual(visible, snapshot)) return
+
+    base = structuredClone(visible)
+    config.replaceConfig(visible)
+    set(mapSnapshotToState(visible))
+  }
+}
 
 export async function loadOfflineDocument(
   set: StoreApi<ResumeState>['setState'],
   resumeId: string,
   assertCurrentRequest: () => void,
   preloadTemplate?: ResumeLoadOptions['preloadTemplate'],
+  conflict?: OfflineDocumentConflict,
 ): Promise<ResumeLoadResult> {
   const offlineResume = await readOfflineDocument(resumeId)
 
@@ -20,21 +78,27 @@ export async function loadOfflineDocument(
     throw new Error('离线简历不存在')
   }
 
-  const {
-    snapshot,
-    displayName,
-    parentResumeId,
-    updatedAt,
-    hasPersistedAppearance,
-  } = offlineResume
+  const { displayName, parentResumeId, updatedAt, hasPersistedAppearance } =
+    offlineResume
+
+  const draft = conflict?.recover()
+  const snapshot = draft?.snapshot ?? offlineResume.snapshot
 
   if (snapshot.templateBinding) preloadTemplate?.(snapshot.templateBinding)
 
+  useResumeConfigStore.getState().hydrateFromSnapshot(snapshot)
+
   set({
     ...mapSnapshotToState(snapshot),
+    saveOffline: createOfflineSave(
+      set,
+      resumeId,
+      draft?.base ?? snapshot,
+      conflict,
+    ),
     isSyncing: false,
-    pendingChanges: false,
-    syncError: null,
+    pendingChanges: Boolean(conflict),
+    syncError: conflict?.message ?? null,
     mode: 'offline',
     documentDisplayName: displayName,
     documentParentResumeId: parentResumeId,

@@ -1,3 +1,4 @@
+import { resumeReferenceDate } from '@/modules/resume/contracts/history'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 
@@ -17,7 +18,7 @@ export function sameTemplateBinding(
 }
 
 export function templateSwitchReferenceDate(): string {
-  return new Date().toISOString().slice(0, 10)
+  return resumeReferenceDate(new Date())
 }
 
 /** 直接保留完整签名，避免短哈希碰撞允许过期预览写入。 */

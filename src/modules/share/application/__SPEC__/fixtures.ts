@@ -65,6 +65,23 @@ export function creationPorts() {
       company: '公司',
       resumeId: 'resume',
     })),
+    prepareFreeze: vi.fn(
+      async (
+        resumeId: string,
+        versionName: string,
+        companyId: string | null,
+      ) => ({
+        command: {
+          operationId: crypto.randomUUID(),
+          resumeId,
+          versionName,
+          companyId,
+          snapshot: source.snapshot,
+          projectionReferenceDate: frozen.projectionReferenceDate,
+        },
+        displayName: source.displayName,
+      }),
+    ),
     freezeSaved: vi.fn<
       Parameters<typeof bindReleaseCreation>[0]['freezeSaved']
     >(async () => frozen),

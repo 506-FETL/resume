@@ -83,29 +83,13 @@ export function imports(
 
   function visit(node: ts.Node) {
     if (ts.isImportDeclaration(node)) {
-      const clause = node.importClause
-      const named = clause?.namedBindings
-
-      const typeOnly =
-        clause?.isTypeOnly ||
-        (!clause?.name &&
-          named &&
-          ts.isNamedImports(named) &&
-          named.elements.length > 0 &&
-          named.elements.every((item) => item.isTypeOnly))
-
-      add(node.moduleSpecifier, typeOnly ? 'type' : 'static')
+      // verbatimModuleSyntax 下 import { type T } 仍可能生成带副作用的 import {}。
+      add(
+        node.moduleSpecifier,
+        node.importClause?.isTypeOnly ? 'type' : 'static',
+      )
     } else if (ts.isExportDeclaration(node) && node.moduleSpecifier) {
-      const names = node.exportClause
-
-      const typeOnly =
-        node.isTypeOnly ||
-        (names &&
-          ts.isNamedExports(names) &&
-          names.elements.length > 0 &&
-          names.elements.every((item) => item.isTypeOnly))
-
-      add(node.moduleSpecifier, typeOnly ? 'type' : 'static')
+      add(node.moduleSpecifier, node.isTypeOnly ? 'type' : 'static')
     } else if (ts.isCallExpression(node)) {
       if (node.expression.kind === ts.SyntaxKind.ImportKeyword)
         add(node.arguments[0], 'dynamic')

@@ -1,10 +1,15 @@
 import type {
   ApplicationStatus,
   InterviewSubStage,
+  ReopenProcessInput,
   JobApplication,
   StageDetail,
 } from '../../contracts/jobs'
-import { ACTIVE_APPLICATION_STAGES, STATUS_LABELS } from './status'
+import {
+  ACTIVE_APPLICATION_STAGES,
+  isTerminalStatus,
+  STATUS_LABELS,
+} from './status'
 
 export type ActiveApplicationStage = (typeof ACTIVE_APPLICATION_STAGES)[number]
 
@@ -16,6 +21,10 @@ export type JobWorkflow = Pick<
 
 function stageIndex(status: ApplicationStatus): number {
   return ACTIVE_APPLICATION_STAGES.findIndex((stage) => stage === status)
+}
+
+function recordedActiveStage(value?: ApplicationStatus) {
+  return ACTIVE_APPLICATION_STAGES.find((stage) => stage === value) ?? null
 }
 
 function hasStageHistory(detail: StageDetail): boolean {
@@ -30,7 +39,22 @@ function getLastActiveActivityStage(
   job: JobWorkflow,
 ): ActiveApplicationStage | null {
   for (const activity of [...(job.activities ?? [])].reverse()) {
+    if (activity.type === 'workflow_resume') {
+      const target = recordedActiveStage(activity.resume_details?.target)
+
+      if (target) return target
+    }
     if (activity.type !== 'status_change') continue
+
+    if ('from_stage' in activity || 'to_stage' in activity) {
+      const stage =
+        recordedActiveStage(activity.to_stage) ??
+        recordedActiveStage(activity.from_stage)
+
+      if (stage) return stage
+
+      continue
+    }
 
     for (const stage of ACTIVE_APPLICATION_STAGES) {
       const label = STATUS_LABELS[stage]
@@ -57,6 +81,11 @@ function getRecordedOfferSourceStage(
   const latest = [...(job.activities ?? [])]
     .reverse()
     .find((activity) => activity.type === 'status_change')
+
+  if (latest && ('from_stage' in latest || 'to_stage' in latest))
+    return latest.to_stage === 'offer'
+      ? recordedActiveStage(latest.from_stage)
+      : null
 
   if (!latest?.label.endsWith(`「${STATUS_LABELS.offer}」`)) return null
 
@@ -108,7 +137,7 @@ export type ApplicationStageProgress =
 export function getApplicationStageProgress(
   job: JobWorkflow,
 ): ApplicationStageProgress[] {
-  const terminal = job.status === 'offer' || job.status === 'rejected'
+  const terminal = isTerminalStatus(job.status)
 
   const source =
     job.status === 'rejected'
@@ -136,13 +165,16 @@ export function getApplicationStageProgress(
   })
 }
 
-function hasRecordedStageHistory(
+export function hasRecordedStageHistory(
   job: JobWorkflow,
-  stage: ActiveApplicationStage,
+  stage: ApplicationStatus,
 ): boolean {
-  const detail = job.stage_details.find((entry) => entry.stage === stage)
-
-  if (detail && hasStageHistory(detail)) return true
+  if (
+    job.stage_details.some(
+      (entry) => entry.stage === stage && hasStageHistory(entry),
+    )
+  )
+    return true
 
   const label = STATUS_LABELS[stage]
 
@@ -154,12 +186,16 @@ function hasRecordedStageHistory(
         activity.resume_details?.source_stage === stage
       )
 
+    if (activity.type !== 'status_change') return false
+    if ('from_stage' in activity || 'to_stage' in activity)
+      return activity.from_stage === stage || activity.to_stage === stage
+
+    // 仅旧记录缺少前后态，需要从当时的展示文案识别。
     return (
-      activity.type === 'status_change' &&
-      (activity.label === `推进到「${label}」` ||
-        activity.label === `回退到「${label}」` ||
-        activity.note === `结束于：${label}` ||
-        activity.note === `录用于：${label}`)
+      activity.label === `推进到「${label}」` ||
+      activity.label === `回退到「${label}」` ||
+      activity.note === `结束于：${label}` ||
+      activity.note === `录用于：${label}`
     )
   })
 }
@@ -246,6 +282,57 @@ export function normalizeJobWorkflow<T extends JobWorkflow>(job: T): T {
   }
 }
 
+export type JobTransition =
+  | { kind: 'reopen'; target: ReopenProcessInput['target'] }
+  | { kind: 'record-submission' }
+  | { kind: 'change' }
+
+// 结束后恢复必须选择日期，说明可选。未留档时，只有投递事务可以把状态推进到已投递。
+export function decideJobTransition(
+  job: Pick<JobApplication, 'status' | 'has_submission'>,
+  target: ApplicationStatus,
+): JobTransition {
+  if (
+    job.status === 'rejected' &&
+    target !== 'saved' &&
+    !isTerminalStatus(target)
+  )
+    return {
+      kind: 'reopen',
+      target: target === 'applied' ? 'interview' : target,
+    }
+  if (target === 'applied' && !job.has_submission)
+    return { kind: 'record-submission' }
+
+  return { kind: 'change' }
+}
+
+export function startJobWorkflow(requested: ApplicationStatus) {
+  const needsSubmission =
+    decideJobTransition({ status: 'saved' }, requested).kind ===
+    'record-submission'
+
+  const status = needsSubmission ? 'saved' : requested
+
+  const initial: StageDetail = {
+    stage: status,
+    status: '待处理',
+    start_date: null,
+    notes: '',
+    ...(isTerminalStatus(status) ? { source_stage: null } : {}),
+  }
+
+  return {
+    needsSubmission,
+    workflow: normalizeJobWorkflow({
+      status,
+      stage_details: [initial],
+      interview_sub_stages: [],
+      activities: [],
+    }),
+  }
+}
+
 export function transitionJobWorkflow<T extends JobWorkflow>(
   job: T,
   target: ApplicationStatus,
@@ -265,10 +352,7 @@ export function transitionJobWorkflow<T extends JobWorkflow>(
 
   // 进入终态不填前序日期；跨过未记录阶段也不创造其完成经历。
   const stageDetails = normalized.stage_details.map((detail): StageDetail => {
-    if (
-      (target === 'offer' || target === 'rejected') &&
-      detail.stage === target
-    )
+    if (isTerminalStatus(target) && detail.stage === target)
       return {
         ...detail,
         source_stage: source as ActiveApplicationStage | null,

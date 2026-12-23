@@ -37,6 +37,24 @@
 
 读写分开维护。写入采用实际回执，只让受影响的记录、列表和统计失效。缓存按资源区分账户代次、目标、条件、来源和实际版本。分享与跟进的候选页由 `flows/resume/options/pages.ts` 统一安装订阅。切换账户后，迟到响应不得恢复上一个账户的记录。跟进的账户范围和用户的 `accountRevision` 保留各自的变化条件。
 
+## 从业务动作判断修改位置
+
+先问一笔操作由谁识别、哪一步算成功、断线后靠什么核实。聚合边界按必须一起成立的事实划分。一次界面操作可以经过多个聚合，后一步失败时保留前一步已经提交的结果。
+
+| 业务对象与标识 | 不变量和决定者 | 写入与恢复 |
+| --- | --- | --- |
+| 岗位流程，按账户和岗位识别 | [流程规则](../src/modules/tracker/domain/process/workflow.ts)判定普通变更、留档或显式恢复。已到达阶段用历史证据判断，不能从顺序补出跳过的阶段。 | [投递会话](../src/modules/tracker/application/commands/submission-session.ts)固定命令。[岗位事务](../supabase/migrations/20261223051000_tracker_workflow_integrity.sql)按所见流程修订写入。首次投递与自动推进一起提交，原件更正另用操作号和材料修订。系统活动不能按笔记改删。 |
+| 简历创建，按账户范围和操作号识别 | [创建用例](../src/modules/creation/application/submit.ts)判断能否释放操作号。模板、内容来源和保存位置在重试时沿用原选择。 | [创建流程](../src/flows/resume/creation/submit.ts)先保存草稿，再创建、关联岗位、清理草稿。[创建草稿](../src/modules/creation/adapters/drafts.ts)记录提交、待绑定和待清理。恢复只查原简历，按草稿修订清理。优化域维护检查证据，不决定创建进度。 |
+| 一次分享创建，按账户和操作号识别 | [创建状态](../src/modules/share/application/creation-recovery.ts)限定每一步可用的数据。[恢复用例](../src/modules/share/application/publication-recovery.ts)核实服务端回执和用户选择。 | 冻结和发布分别随业务写入更新同一条回执。再次提交先核实，已建或已删除只供确认，未发布的冻结稿由用户选择。 |
+| 分享链接，按所有者和链接 ID 识别 | [链接规则](../src/modules/share/domain/link.ts)约束归档、设密与修改。发布新版本不改变链接身份。 | [管理用例](../src/modules/share/application/manage-link.ts)根据返回值或回读决定能否更新本地状态。[设置修订](../supabase/migrations/20261223050000_share_settings_revision.sql)随配置、归档和换版变化。访客计数不影响设置。首次激活和取消还要匹配原操作。 |
+| 离线简历，按文档与编辑会话识别 | [正文合并](../src/modules/resume/domain/offline-document.ts)比较编辑前、本次提交和事务内最新内容。条目按身份合并，照片和模板各自整体处理。 | [保存队列](../src/modules/resume/application/save-queue.ts)遇到冲突停止自动重试。未写入的草稿只在当前页面会话保留。 |
+| 简历库与历史版本，分别按简历和版本识别 | [元数据规则](../src/modules/resume/domain/metadata.ts)只提交有差异的字段及其原值。岗位归属由数据源核对。 | [云端写入](../supabase/migrations/20261223061000_resume_metadata_edits.sql)与[本地编辑](../src/modules/resume/adapters/indexeddb/mutations.ts)在各自事务内核对，返回已保存的值。 |
+| 职业档案，按来源、版本及引用目标识别 | 上传负责版本，改名负责名称，关联负责特定目标引用的版本。助手把明确选用的附件及原关联放入发送队列。 | [资料事务](../supabase/migrations/20261223060000_experience_write_intent.sql)按来源检验原关联。上传新版本时只处理明确提出的改名。 |
+| 评论，按讨论范围、线程与评论识别 | [编辑依据](../src/modules/review/domain/comment-edit.ts)保留原修订和原文。收到实时变更后，用户先核对再继续编辑。 | [线程视图](../src/modules/review/ui/store/create-store/thread-view.ts)把临时修改叠加在已确认数据上。失败只撤销本次变动。 |
+| 助手消息，按会话、消息及工具调用识别 | [消息保存](../src/pages/assistant/runtime/message-persistence.ts)明确区分工具片段与整条回答。恢复时只核对记录，不重跑工具。 | [消息事务](../supabase/migrations/20261223062000_assistant_message_edits.sql)核对原片段或整条原消息。采用云端记录不撤销已执行的业务动作。 |
+
+时间也有业务含义。跟进日期按用户本地日历，停留阈值按连续时长。简历投影按 UTC 参考日，历史展示沿用记录的参考日。表单转换和格式化放在界面，不在每个页面另定阈值。具体反例见[业务验收表](superpowers/specs/2026-12-23-domain-decisions-review.md)、[聚合写入复审](superpowers/specs/2026-12-23-aggregate-write-integrity-review.md)和[写入冲突复审](superpowers/specs/2026-12-23-write-conflicts-review.md)。
+
 ## 启动、构建与运行环境
 
 - `main.tsx` 分流公开入口与工作台。`workspace-app.tsx` 和 `App.tsx` 加载工作台并处理访问。公开首页与指南静态渲染不能同步引入工作台、编辑器、WASM 或工具注册。`guides/entries.ts`、`render.tsx`、`navigation.ts` 分别管理构建入口、静态渲染和导航。页面增强脚本由 `guides/layout/client-entries.ts` 单独登记。
@@ -65,18 +83,22 @@
 1. 先确认写入方。工作稿、派生副本和历史版本由简历域写入。优化域提交改写计划，模板域提供定义。协作域创建连接并控制重连和释放，简历文档通过连接接口使用它。分享域负责发布与激活。查询侧不能凭预期值推算写入成功。
 2. 消费方仅声明所需的参数、返回值与失败语义。另一个业务模块只能使用对方的 `contracts`。执行操作时由 [装配层](../src/composition) 传入具体函数，例如 [生成岗位副本](../src/composition/optimization/generate-variant.ts) 和 [简历打开](../src/composition/resume/document/open.ts)。同域可以直接复用实现。页面和 store 使用公开入口，不能直接导入适配器。
 3. 先从[简历目录](../src/composition/resume/catalog/)选择分页、摘要等最小读取，避免透传 SQL 字段、游标和事务。岗位与分享保留[两种外键投影](../src/lib/transport/supabase/resume-relations.ts)。界面使用[账户状态](../src/composition/identity/account.ts)，读写时仍通过会话客户端核验归属。工作台通过[领域变更投影](../src/flows/workspace/project-changes.ts)决定刷新范围。
-4. 查看[能力表](../scripts/architecture/capabilities)。根目录按提供方登记契约、纯规则、用例和界面符号，`bindings/` 登记所属装配对适配器的引用，`consumers/` 登记装配入口的消费者。每行固定文件、加载方式、执行环境、消费者和导出名。类型、转导出和延迟导入分别审查。变更时只更新必要的行，删除调用也撤销旧授权。CI 不自动重建表，不使用通配符。
+4. 查看[能力表](../scripts/architecture/capabilities)。根目录按提供方登记契约、纯规则、用例和界面符号，`bindings/` 登记所属装配对适配器的引用，`consumers/` 登记装配入口的消费者。每行固定提供文件、加载方式、执行环境、消费范围和完整导出名集合。只有公开契约的纯类型引用可以在同一宿主功能或同域同层内复用，范围以斜杠结尾。装配、适配器、外部环境、私有实现、转导出、内联类型与混合导入仍精确到文件。变更时只更新必要的行，删除调用也撤销旧授权。CI 不自动重建表，不使用通配符。
 5. 执行 `pnpm test:architecture`。规则优先于登记表。检查跨域私有实现的直接及间接依赖、装配与领域合并后的环、契约反向引用、私有表访问和未登记导入。生产分包重试仅允许既有同源地址入口，协议权限与实际下载仍需数据库和浏览器回归。
 
-[本轮复审](superpowers/specs/2026-12-23-ddd-cohesion-review.md)说明当前边界与验证范围。原有的[逐项授权审查表](superpowers/specs/2026-12-22-ddd-public-ports.csv)、[公开能力复审](superpowers/specs/2026-12-22-ddd-public-ports-review.md)和[上轮记录](superpowers/specs/2026-12-22-ddd-remediation-review.md)保留当时路径。
+[装配复审](superpowers/specs/2026-12-23-ddd-cohesion-review.md)说明当前边界与验证范围。原有的[逐项授权审查表](superpowers/specs/2026-12-22-ddd-public-ports.csv)、[公开能力复审](superpowers/specs/2026-12-22-ddd-public-ports-review.md)和[上轮记录](superpowers/specs/2026-12-22-ddd-remediation-review.md)保留当时路径。
 
 ## 如何审查契约与装配
 
-执行 `pnpm review:architecture` 查看外部领域、消费文件、通过该入口实际使用的符号、运行依赖和加载方式。用 `pnpm --silent review:architecture --json` 导出各入口明细。排序只决定复审先后，不决定拆分。外部领域只统计 `modules` 和 `composition` 路径的其他领域，消费文件数还包含宿主和同域文件。
+先沿一笔操作检查规则归属、提交点、读取的依据和失败后的下一步。然后用 `pnpm review:architecture --changes` 只看新增或闲置的能力。按调用目的核对每个消费者、符号和运行环境，确认后编辑对应授权。该命令只读，不批量放行。没有授权变化也可能有行为变化。
+
+执行 `pnpm review:architecture` 查看外部领域、消费文件、通过该入口实际使用的符号、运行依赖和加载方式。用 `pnpm --silent review:architecture --json` 导出契约、装配与全图纯转导入口。用 `--details` 查询每条授权的实际消费者、符号、行号，以及直接调用多个领域运行能力的页面、状态和流程文件。图外的构建脚本和 SSR 字符串入口仍需人工核查。排序只决定复审先后，不决定拆分。外部领域只统计 `modules` 和 `composition` 路径的其他领域，消费文件数还包含宿主和同域文件。
 
 - 先写出调用方要完成的动作和维护者。表单结构、字段顺序、外观、快照分别使用简历对应契约。只有读取类型时使用 `import type`。引入一个校验器时，核对首屏的运行依赖。
 - 把业务决定放进领域规则或应用用例，存储字段、协议翻译和请求失败语义留在适配器。装配负责选择具体实现，建立会话、订阅、缓存和延迟加载的边界。调用方直接消费已有契约。避免给其他装配再起一个转导出名字。
 - 允许具名入口隔离私有适配器。检查移除后谁会碰到存储实现，合并会把哪些加载推到首屏，分离会不会产生重复缓存。只有通过这三项检查才决定去留。
 - 修改时检查是否同时牵动多套独立规则、数据源和界面，是否遗漏取消、失败、重试和释放。共同维护一个事务、一组不变量或同一状态机的代码可以放在一起。短文件也可能泄漏实现，评审没有行数门槛。
 
-[本轮逐项复审表](superpowers/specs/2026-12-23-ddd-entrypoints.csv)记录旧入口、消费关系、当前去向和保留理由。它是迁移记录。当前访问权以真实源码和能力表的双向核对为准。
+[装配逐项复审表](superpowers/specs/2026-12-23-ddd-entrypoints.csv)记录旧入口、消费关系、当前去向和保留理由。它是迁移记录。当前访问权以真实源码和能力表的双向核对为准。
+
+[业务规则规格](superpowers/specs/2026-12-23-ddd-business-invariants-design.md)和[转导出清单](superpowers/specs/2026-12-23-ddd-forwarding.csv)记录本轮变更。[业务复审](superpowers/specs/2026-12-23-ddd-business-invariants-review.md)列出剩余边界和验证结果。

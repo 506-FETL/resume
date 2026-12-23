@@ -26,6 +26,12 @@ export function isResumeNotFoundError(
   )
 }
 
-export function isOfflineResumeId(resumeId: string): boolean {
-  return resumeId.startsWith('local-')
+const offlinePrefix = 'local-'
+
+export function offlineResumeId(operationId: string): string {
+  return offlinePrefix + operationId
+}
+
+export function isOfflineResumeId(resumeId: string | undefined): boolean {
+  return resumeId?.startsWith(offlinePrefix) ?? false
 }

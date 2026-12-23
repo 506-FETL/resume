@@ -27,6 +27,7 @@ export default function SourceDetailContent({
   source,
   detail,
   onLoaded,
+  onRenamed,
   preparedOriginal,
   previewKind,
 }: {
@@ -38,6 +39,7 @@ export default function SourceDetailContent({
   source?: ExperienceSource
   detail: ExperienceSourceReadResult | null
   onLoaded: (next: ExperienceSourceReadResult) => void
+  onRenamed: (source: ExperienceSource) => void
   preparedOriginal?: Promise<Blob>
   previewKind?: ExperienceSourceKind | null
 }) {
@@ -90,9 +92,7 @@ export default function SourceDetailContent({
               versionId: actionDetail.version.id,
               name: source?.name ?? actionDetail.source.name,
             }}
-            onRenamed={(updatedSource) =>
-              onLoaded({ ...actionDetail, source: updatedSource })
-            }
+            onRenamed={onRenamed}
           />
         )}
       </header>

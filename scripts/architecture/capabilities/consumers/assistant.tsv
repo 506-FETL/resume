@@ -7,7 +7,6 @@ src/composition/assistant/conversations.ts	static	browser	src/flows/assistant/to
 src/composition/assistant/conversations.ts	static	browser	src/pages/assistant/components/conversation-list/index.tsx	updateConversation
 src/composition/assistant/conversations.ts	static	browser	src/pages/assistant/hooks/composer/use-composer-uploads.ts	createConversation
 src/composition/assistant/conversations.ts	static	browser	src/pages/assistant/hooks/use-chat-stream/prepare/prepare-history.ts	truncateMessages
-src/composition/assistant/conversations.ts	static	browser	src/pages/assistant/hooks/use-chat-stream/queue/use-queue-drain.ts	updateMessage
 src/composition/assistant/conversations.ts	static	browser	src/pages/assistant/hooks/use-chat-stream/send/execute-send.ts	createConversation,insertMessage
 src/composition/assistant/conversations.ts	static	browser	src/pages/assistant/runtime/message-persistence.ts	updateMessage
 src/composition/assistant/delete-conversation.ts	static	browser	src/pages/assistant/hooks/use-assistant-navigation.ts	deleteConversation
@@ -18,4 +17,5 @@ src/composition/assistant/history.ts	static	browser	src/pages/assistant/hooks/co
 src/composition/assistant/history.ts	static	browser	src/pages/assistant/hooks/use-assistant-bootstrap.ts	loadAssistantConversations,loadConversationSummary
 src/composition/assistant/history.ts	static	browser	src/pages/assistant/hooks/use-assistant-navigation.ts	getHistoricalMessage,listMessages,loadConversationSummary
 src/composition/assistant/history.ts	static	browser	src/pages/assistant/hooks/use-chat-stream/prepare/prepare-history.ts	listMessages
+src/composition/assistant/history.ts	static	browser	src/pages/assistant/runtime/message-persistence.ts	getHistoricalMessage
 src/composition/assistant/history.ts	static	browser	src/pages/assistant/tool-retry.ts	listMessages

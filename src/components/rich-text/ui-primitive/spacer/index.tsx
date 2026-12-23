@@ -1,1 +1,1 @@
-export * from './spacer'
+export { Spacer } from './spacer'

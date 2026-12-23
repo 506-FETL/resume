@@ -6,7 +6,6 @@ import {
   recordOperationMetric,
 } from '../shared/monitor/operation-metrics.ts'
 import { readShareRequest } from './transport/input.ts'
-import { setSharePassword } from './owner/owner-password.ts'
 import { updateShareSettings } from './owner/owner-settings.ts'
 import { readPublicShare } from './reader/public-read.ts'
 import { SupabaseAuthenticationError } from '../shared/auth/supabase-auth.ts'
@@ -99,16 +98,7 @@ export async function handleShareRequest(req: Request) {
 
     operation = input.operation
 
-    if (input.op === 'set_password')
-      return await setSharePassword({
-        req,
-        admin,
-        supabaseUrl,
-        context,
-        json,
-        input,
-      })
-    if (input.op === 'update_settings')
+    if (input.op === 'set_password' || input.op === 'update_settings')
       return await updateShareSettings({
         req,
         admin,

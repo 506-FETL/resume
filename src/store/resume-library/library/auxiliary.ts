@@ -6,7 +6,7 @@ import {
 import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/resume/contracts/catalog'
 import { getCurrentUser } from '@/composition/identity/session'
 import { accountIdentity } from '@/composition/identity/account'
-import { getErrorMessage } from '@/utils'
+import { getErrorMessage } from '@/utils/error'
 import type { ResumeItem } from '../items/item'
 import { compareResumes } from '../listing/queries'
 import { readCompleteLibraryItems, type LibraryQueryCache } from './cache-model'

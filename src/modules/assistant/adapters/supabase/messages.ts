@@ -6,6 +6,7 @@ import type {
   AiMessage,
   AiMessagePart,
   AiMessageRole,
+  PendingMessageUpdate,
 } from '@/modules/assistant/contracts/types'
 import { normalizeUserParts } from '@/modules/assistant/application/references'
 import { mapConversation, SUMMARY_FIELDS } from './conversation-row'
@@ -195,26 +196,57 @@ export async function insertMessage(
   return mapMessage(data)
 }
 
-// 就地更新一条消息的 parts（用于工具重试后回写状态/结果、diff 撤销标记等持久化）
+// null 表示所见消息已变或已不存在。只用实际回执更新页面。
 export async function updateMessage(
-  messageId: string,
-  patch: { parts: AiMessagePart[] },
-): Promise<AiMessage> {
+  pending: PendingMessageUpdate,
+): Promise<AiMessage | null> {
   const user = await readSessionOwner()
 
-  if (!user) throw new Error('用户未登录')
+  if (!user || user.id !== pending.userId)
+    throw new Error('登录状态已变更，请回原账号核对')
+
+  const { basis } = pending
+  let next: AiMessagePart | AiMessagePart[] = pending.parts
+
+  if (basis && !Array.isArray(basis)) {
+    const targets = pending.parts.filter(
+      (part) =>
+        part.type === 'tool-call' && part.toolCallId === basis.toolCallId,
+    )
+
+    if (targets.length !== 1) return null
+
+    next = targets[0]
+  }
 
   const { data, error } = await supabase
-    .from('ai_messages')
-    .update({ parts: patch.parts })
-    .eq('id', messageId)
-    .eq('user_id', user.id)
-    .select()
+    .rpc('edit_assistant_message', {
+      p_conversation_id: pending.conversationId,
+      p_message_id: pending.id,
+      p_expected: basis ?? null,
+      p_next: next,
+    })
     .single()
+
+  if (error?.code === 'PS409') {
+    invalidateConversationMessages(pending.conversationId)
+
+    return null
+  }
 
   if (error) throw error
 
-  invalidateConversationMessages(data.conversation_id)
+  const saved = mapMessage(data)
 
-  return mapMessage(data)
+  if (
+    saved.id !== pending.id ||
+    saved.userId !== user.id ||
+    saved.conversationId !== pending.conversationId ||
+    saved.role !== 'assistant'
+  )
+    throw new Error('未能确认消息保存结果，请重试')
+
+  invalidateConversationMessages(saved.conversationId)
+
+  return saved
 }

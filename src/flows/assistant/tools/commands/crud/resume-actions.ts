@@ -97,7 +97,7 @@ registerTool({
               conflict: true,
             }
 
-          await updateAccessibleResumeMeta(resumeId, patch)
+          await updateAccessibleResumeMeta(resumeId, patch, current)
 
           return { ok: true, resumeId, before, after }
         },

@@ -1,5 +1,5 @@
 provider	loading	runtime	consumer	symbols
-src/composition/resume/catalog/activity.ts	static	browser	src/pages/index/hooks/dashboard-insights/queries.ts	readLatestVersions
+src/composition/resume/catalog/activity.ts	static	browser	src/composition/workspace/insights.ts	readLatestVersions
 src/composition/resume/catalog/ats-projections.ts	static	browser	src/composition/optimization/reports.ts	readResumeReportSelection
 src/composition/resume/catalog/ats-projections.ts	static	browser	src/pages/optimize/store/picker-queries.ts	readResumeReportOptions
 src/composition/resume/catalog/history.ts	static	browser	src/pages/history/store/options.ts	listHistoryResumeOptions
@@ -47,6 +47,7 @@ src/composition/resume/content/cloud-reads.ts	static	browser	src/store/resume/he
 src/composition/resume/content/create.ts	static	browser	src/flows/assistant/tools/commands/crud/create-resume.ts	createNewResume
 src/composition/resume/content/create.ts	static	browser	src/flows/resume/creation/template/browser-persistence.ts	createResumeFromSnapshot,findPreparedCloudResume
 src/composition/resume/content/owned-content.ts	static	browser	src/flows/template/preview/preview-source.ts	readOwnedRenderSource
+src/composition/resume/content/owned-content.ts	static	browser	src/flows/tracker/submission.ts	readOwnedResumeRevision
 src/composition/resume/content/owned-content.ts	static	browser	src/pages/assistant/hooks/canvas/canvas-resume.ts	readOwnedResumeRevision
 src/composition/resume/content/owned-content.ts	static	browser	src/pages/optimize/store/picker-queries.ts	readOwnedResumeLabel
 src/composition/resume/content/owned-content.ts	static	browser	src/pages/optimize/utils/resume-data.ts	readOwnedResumeForm
@@ -55,6 +56,7 @@ src/composition/resume/content/scope-reads.ts	static	browser	src/composition/ass
 src/composition/resume/content/scope-reads.ts	static	browser	src/composition/tracker/context.ts	ownsCloudResume
 src/composition/resume/content/snapshot.ts	static	browser	src/composition/tracker/material.ts	mapSourceToPersistedSnapshot
 src/composition/resume/content/template-binding.ts	static	browser	src/pages/assistant/hooks/canvas/canvas-resume.ts	ensureCloudResumeTemplateBinding
+src/composition/resume/document/entry-id.ts	static	browser	src/flows/optimization/preparation/editor.ts	createResumeEntryId
 src/composition/resume/document/entry-id.ts	static	browser	src/flows/resume/creation/profile-example.ts	createResumeEntryId
 src/composition/resume/document/entry-id.ts	static	browser	src/pages/optimize/components/editors/certificate-list-editor/index.tsx	createResumeEntryId
 src/composition/resume/document/entry-id.ts	static	browser	src/pages/optimize/components/editors/skill-list-editor/index.tsx	createResumeEntryId
@@ -84,7 +86,7 @@ src/composition/resume/drafts/local-drafts.ts	static	browser	src/composition/opt
 src/composition/resume/drafts/local-drafts.ts	static	browser	src/flows/optimization/components/jd-variant/components/tasks-dialog/use-derived-tasks.ts	deleteOfflineDraftVariant
 src/composition/resume/drafts/local-lineage.ts	static	browser	src/composition/optimization/offline-lineage.ts	readOfflineResumeTree
 src/composition/resume/history/commands.ts	static	browser	src/flows/assistant/tools/commands/crud/version-actions.ts	createResumeHistoryVersion,deleteResumeHistoryVersion,restoreResumeHistoryVersion
-src/composition/resume/history/commands.ts	static	browser	src/flows/share/publication/create.ts	createResumeHistoryVersion
+src/composition/resume/history/commands.ts	static	browser	src/flows/share/publication/create.ts	freezeShareVersion
 src/composition/resume/history/commands.ts	static	browser	src/pages/history/store/history-data/version-actions.ts	createResumeHistoryVersion,deleteResumeHistoryVersion,restoreResumeHistoryVersion,updateResumeHistoryVersion
 src/composition/resume/history/commands.ts	static	browser	src/pages/resume/editor/components/toolbar/quick-save-version-dialog.tsx	createNextResumeVersion
 src/composition/resume/history/comparison.ts	static	browser	src/pages/history/components/compare-dialog/use-comparison.ts	readComparisonNeighbor
@@ -94,6 +96,7 @@ src/composition/resume/history/snapshot-hash.ts	static	browser	src/pages/history
 src/composition/resume/history/timeline.ts	static	browser	src/pages/history/store/history-data/timeline.ts	listHistoryVersionPage
 src/composition/resume/history/versions.ts	static	browser	src/flows/assistant/tools/commands/crud/version-actions.ts	getFrozenVersionForRestore,getResumeHistoryResume,getResumeHistoryVersionSnapshot
 src/composition/resume/history/versions.ts	static	browser	src/flows/assistant/tools/commands/queries/cloud-resume.ts	listResumeHistoryVersionSummaries
+src/composition/resume/history/versions.ts	static	browser	src/flows/share/publication/create.ts	getResumeVersionForShare
 src/composition/resume/history/versions.ts	static	browser	src/flows/share/publication/source.ts	getCurrentResumeVersion,getResumeVersionForShare
 src/composition/resume/history/versions.ts	static	browser	src/pages/history/store/history-data/create-slice.ts	getResumeHistoryVersionSnapshot
 src/composition/resume/history/versions.ts	static	browser	src/pages/history/store/history-data/readers.ts	getResumeHistoryResume
@@ -115,7 +118,7 @@ src/composition/resume/offline/local-changes.ts	dynamic	browser	src/pages/resume
 src/composition/resume/offline/local-changes.ts	dynamic	browser	src/store/resume-library/actions/delete-resumes.ts	deleteOfflineResume
 src/composition/resume/offline/local-changes.ts	dynamic	browser	src/store/resume-library/actions/delete-resumes.ts	undoOfflineDeletion
 src/composition/resume/offline/local-changes.ts	static	browser	src/flows/resume/creation/template/browser-persistence.ts	createOfflineResumeFromSnapshot
-src/composition/resume/offline/local-changes.ts	static	browser	src/store/resume/slices/sync.ts	updateOfflineResume
+src/composition/resume/offline/local-changes.ts	static	browser	src/store/resume/slices/document/offline.ts	updateOfflineResume
 src/composition/resume/offline/local-documents.ts	dynamic	browser	src/pages/optimize/store/analyze-resume.ts	getOfflineResumeById
 src/composition/resume/offline/local-documents.ts	static	browser	src/composition/optimization/generate-variant.ts	getOfflineResumeById
 src/composition/resume/offline/local-documents.ts	static	browser	src/flows/resume/access.ts	checkOfflineResume,getOfflineResumeById,readOfflineResumeMetadata,readOfflineResumeSection,readOfflineVariantMetadata

@@ -1,9 +1,9 @@
-import { historyComponent } from '../../../utils/load-component'
+import { loadComponent } from '@/lib/loading/load-component'
 import { createDeferredComponent } from '@/components/deferred-content'
 import { PaperSkeleton } from '@/components/loading-skeleton'
 
 export const HistoryPreview = createDeferredComponent(
-  historyComponent(() => import('./index'), 'HistoryPreviewDocument'),
+  loadComponent(() => import('./index'), 'HistoryPreviewDocument'),
   '版本预览',
   <PaperSkeleton
     label='正在加载版本预览'

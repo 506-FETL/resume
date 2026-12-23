@@ -1,3 +1,4 @@
+import { SHARE_PASSWORD_LIMIT } from '@/modules/share/contracts/management'
 import { LockKeyhole } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
@@ -87,7 +88,7 @@ export default function PasswordField({
               placeholder={
                 hasPassword ? '输入新密码，留空保留原密码' : '输入访问密码'
               }
-              maxLength={128}
+              maxLength={SHARE_PASSWORD_LIMIT}
               autoComplete='new-password'
               disabled={disabled || !enabled}
               onChange={(event) => onChange(event.target.value)}

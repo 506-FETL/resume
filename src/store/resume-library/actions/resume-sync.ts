@@ -2,7 +2,7 @@ import type { StoreApi } from 'zustand'
 import type { ResumeItem } from '../items/item'
 import type { ResumeListState } from '../types'
 import { toast } from 'sonner'
-import { readResumeListTemplateBinding } from '@/modules/template/domain/list-binding'
+import { readResumeListTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import { subscribeToResumeConfigUpdates } from '@/composition/resume/catalog/library-events'
 
 export interface ResumeSyncSlice {

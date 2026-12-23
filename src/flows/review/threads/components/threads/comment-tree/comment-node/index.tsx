@@ -8,6 +8,7 @@ import { MessageCircle, RefreshCw, Trash2, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useRef, useState } from 'react'
 import { COMMENT_MOTION } from '@/modules/review/ui/anchors/const.ts'
+import { commentEditConflict } from '@/modules/review/domain/comment-edit'
 import { useResumeCommentStore } from '@/flows/review/threads/context'
 import type { useCommentActions } from '@/flows/review/threads/hooks/use-comment-actions.ts'
 import type { ResumeCommentThread } from '@/modules/review/contracts/threads.ts'
@@ -44,12 +45,33 @@ export function CommentNode({
     (state) => state.commentRenderKeys,
   )
 
-  const [editing, setEditing] = useState(false)
-  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [deleteRevision, setDeleteRevision] = useState<number | null>(null)
+  const confirmingDelete = deleteRevision === thread.revision
+  const [refreshing, setRefreshing] = useState(false)
+  const [refreshError, setRefreshError] = useState<string | null>(null)
   const comment = node.comment
   const delivery = comment.delivery
+  const draftKey = `edit:${comment.id}`
+
+  const target = useResumeCommentStore(
+    (state) => state.editTargetsByKey[draftKey],
+  )
+
+  const beginEdit = useResumeCommentStore((state) => state.beginCommentEdit)
+  const clearDraft = useResumeCommentStore((state) => state.clearDraft)
+  const accessState = useResumeCommentStore((state) => state.accessState)
+
+  const editing =
+    target?.threadId === thread.id && target.scopeId === thread.scopeId
+
+  const conflict = useResumeCommentStore((state) =>
+    editing
+      ? commentEditConflict(target, state.baseThreadsById[thread.id])
+      : null,
+  )
 
   const canManage =
+    accessState === 'active' &&
     !delivery &&
     !comment.deletedAt &&
     isCurrentCommentAuthor(comment.author, permissions)
@@ -62,8 +84,21 @@ export function CommentNode({
   )
 
   const error = useResumeCommentStore(
-    (state) => state.mutationErrors[editKey] ?? state.mutationErrors[deleteKey],
+    (state) => state.mutationErrors[editing ? editKey : deleteKey],
   )
+
+  const refresh = async () => {
+    setRefreshing(true)
+    setRefreshError(null)
+
+    try {
+      await actions.refreshThreads()
+    } catch {
+      setRefreshError('刷新失败，请稍后重试。')
+    } finally {
+      setRefreshing(false)
+    }
+  }
 
   const image = comment.author.kind === 'user' ? comment.author.avatarUrl : null
   const visibleChildren = depth < 2 ? node.children : []
@@ -139,23 +174,52 @@ export function CommentNode({
             ) : null}
           </div>
           {editing ? (
-            <div className='mt-2'>
+            <div className='mt-2 space-y-2'>
+              {conflict && !pending ? (
+                <div
+                  role='alert'
+                  className='space-y-2 rounded-md bg-muted p-2 text-xs'
+                >
+                  {conflict === 'unavailable' ? (
+                    <p>原评论已不可用。你仍可复制草稿。</p>
+                  ) : (
+                    <>
+                      {conflict === 'comment' ? (
+                        <>
+                          <p>这条评论已在别处改为以下内容。</p>
+                          <CommentBody body={comment.body} />
+                        </>
+                      ) : (
+                        <p>讨论有新动态，这条评论的正文未变。</p>
+                      )}
+                      <Button
+                        type='button'
+                        size='xs'
+                        variant='outline'
+                        disabled={refreshing || !canManage}
+                        onClick={() => beginEdit(thread, comment.id, true)}
+                      >
+                        保留草稿，继续编辑
+                      </Button>
+                    </>
+                  )}
+                </div>
+              ) : null}
               <CommentComposer
-                draftKey={`edit:${comment.id}`}
-                initialValue={comment.body}
+                draftKey={draftKey}
                 submitLabel='保存'
                 pending={pending}
                 pendingLabel='正在保存…'
                 disabled={pending}
-                onCancel={() => setEditing(false)}
+                submitDisabled={Boolean(conflict) || refreshing || !canManage}
+                cancelLabel={conflict ? '放弃草稿' : '取消'}
+                onCancel={() => clearDraft(draftKey)}
                 onSubmit={async (value) => {
                   const response = await actions.editComment(
                     thread,
                     comment.id,
                     value,
                   )
-
-                  if (response) setEditing(false)
 
                   return Boolean(response)
                 }}
@@ -241,7 +305,11 @@ export function CommentNode({
                         <Button
                           size='xs'
                           variant='ghost'
-                          onClick={() => setEditing(true)}
+                          disabled={pending}
+                          onClick={() => {
+                            setRefreshError(null)
+                            beginEdit(thread, comment.id)
+                          }}
                         >
                           编辑
                         </Button>
@@ -249,7 +317,7 @@ export function CommentNode({
                           size='icon-xs'
                           variant='ghost'
                           aria-label='删除评论'
-                          onClick={() => setConfirmingDelete(true)}
+                          onClick={() => setDeleteRevision(thread.revision)}
                         >
                           <Trash2 />
                         </Button>
@@ -270,7 +338,7 @@ export function CommentNode({
                         <Button
                           size='xs'
                           variant='ghost'
-                          onClick={() => setConfirmingDelete(false)}
+                          onClick={() => setDeleteRevision(null)}
                         >
                           取消
                         </Button>
@@ -281,10 +349,23 @@ export function CommentNode({
               </AnimatedContent>
             </div>
           ) : null}
-          {error ? (
-            <p role='alert' className='mt-1 text-xs text-destructive'>
-              {error}
-            </p>
+          {error && !conflict ? (
+            <div className='mt-1 flex flex-wrap items-center gap-1'>
+              <p role='alert' className='text-xs text-destructive'>
+                {editing && refreshError ? refreshError : error}
+              </p>
+              {editing ? (
+                <Button
+                  size='xs'
+                  variant='outline'
+                  disabled={refreshing}
+                  onClick={refresh}
+                >
+                  {refreshing ? <Spinner /> : null}
+                  刷新讨论
+                </Button>
+              ) : null}
+            </div>
           ) : null}
         </div>
       </article>

@@ -1,3 +1,4 @@
+import { isTerminalStatus } from '@/modules/tracker/domain/process/status'
 import { useBatchWrites } from './use-batch-writes'
 import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
 import { Archive, ArrowRightLeft, Trash2, X } from 'lucide-react'
@@ -93,7 +94,7 @@ export default function BatchActions({
 
   // 批量改到终态「已结束」需二次确认，与看板拖拽/抽屉单条路径一致
   const handleBatchStatusChange = (newStatus: ApplicationStatus) => {
-    if (newStatus === 'rejected' || newStatus === 'offer') {
+    if (isTerminalStatus(newStatus)) {
       setPendingBatchStatus(newStatus)
       setConfirmationCount(selectedCount)
       setBatchStatusOpen(true)

@@ -7,7 +7,10 @@ import type { CreationEntry } from '../../types'
 import { resumeDraftStep } from '../../utils'
 
 export function openCreationEntry(entry: CreationEntry) {
-  const { draft, setStep } = useCreationDraftStore.getState()
+  const { draft, ready, setStep } = useCreationDraftStore.getState()
+
+  if (!ready) return
+
   const previous = resumeDraftStep(draft)
 
   if (entry === 'resume') return setStep(previous)
@@ -22,9 +25,9 @@ export function openCreationEntry(entry: CreationEntry) {
 }
 
 export function prepareProfileDraft(source: 'profile' | 'blank' = 'profile') {
-  const { draft, patch, setStep } = useCreationDraftStore.getState()
+  const { draft, ready, patch, setStep } = useCreationDraftStore.getState()
 
-  if (draft.creation) return
+  if (!ready || draft.creation) return
 
   const content =
     source === 'blank'

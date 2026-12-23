@@ -1,3 +1,4 @@
+import { isTerminalStatus } from '@/modules/tracker/domain/process/status'
 import { FocusButton } from '../focus-button'
 import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { Archive, Building2, MoreVertical, Trash2 } from 'lucide-react'
@@ -69,9 +70,10 @@ function JobCardComponent({ job }: JobCardProps) {
 
   const [pendingDelete, setPendingDelete] = useState(false)
 
-  const [pendingStatus, setPendingStatus] = useState<
-    JobApplication['status'] | null
-  >(null)
+  const [pendingStatus, setPendingStatus] = useState<{
+    status: JobApplication['status']
+    revision?: number
+  } | null>(null)
 
   const statusConfig = APPLICATION_STATUS_CONFIG[job.status]
 
@@ -109,9 +111,12 @@ function JobCardComponent({ job }: JobCardProps) {
     }
   }
 
-  const commitStatus = async (newStatus: JobApplication['status']) => {
+  const commitStatus = async (
+    newStatus: JobApplication['status'],
+    revision?: number,
+  ) => {
     try {
-      await changeJobStatus(job.id, newStatus)
+      await changeJobStatus(job.id, newStatus, {}, revision)
     } catch (error) {
       if (isTrackerAccountScopeError(error)) return
 
@@ -124,13 +129,13 @@ function JobCardComponent({ job }: JobCardProps) {
 
   const handleStatusChange = async (newStatus: JobApplication['status']) => {
     if (job.status === newStatus || !isPresent) return
-    if (newStatus === 'offer' || newStatus === 'rejected') {
-      setPendingStatus(newStatus)
+    if (isTerminalStatus(newStatus)) {
+      setPendingStatus({ status: newStatus, revision: job.workflow_revision })
 
       return
     }
 
-    await commitStatus(newStatus)
+    await commitStatus(newStatus, job.workflow_revision)
   }
 
   return (
@@ -285,7 +290,7 @@ function JobCardComponent({ job }: JobCardProps) {
             <AlertDialogDescription>
               将把该职位标记为「
               {pendingStatus
-                ? APPLICATION_STATUS_CONFIG[pendingStatus].label
+                ? APPLICATION_STATUS_CONFIG[pendingStatus.status].label
                 : ''}
               」。
             </AlertDialogDescription>
@@ -296,7 +301,7 @@ function JobCardComponent({ job }: JobCardProps) {
               onClick={() => {
                 if (!pendingStatus) return
 
-                commitStatus(pendingStatus)
+                commitStatus(pendingStatus.status, pendingStatus.revision)
                 setPendingStatus(null)
               }}
             >

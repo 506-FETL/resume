@@ -1,4 +1,8 @@
-import { describeEntry } from '../../../scripts/architecture/cohesion'
+import {
+  describeBoundaries,
+  describeHosts,
+  describeEntry,
+} from '../../../scripts/architecture/cohesion'
 import { expect, test } from 'vitest'
 import {
   imports,
@@ -323,4 +327,113 @@ test('复审按消费符号、来源和加载方式识别转导，独立于文�
     describeEntry(port, alias + '\nexport const period = 2', access)
       .forwardingOnly,
   ).toBe(false)
+})
+
+test('授权只在同一功能或同一领域层内复用完全匹配的公开类型', () => {
+  const code =
+    "import type {Revision} from '@/modules/resume/contracts/revision'"
+
+  const grants = scan(page, code).map(accessKey)
+  const card = 'src/pages/resume/components/card.tsx'
+  const moved = scan(card, code.replace('Revision', 'Revision as Version'))
+
+  expect(compareAccess(grants, moved)).toEqual({ added: [], unused: [] })
+  expect(compareAccess(grants, [])).toEqual({ added: [], unused: grants })
+
+  for (const from of [
+    'src/pages/index/index.tsx',
+    store,
+    caller,
+    foreignPort,
+    'src/flows/resume/start.ts',
+  ]) {
+    expect(compareAccess(grants, scan(from, code)).added, from).toHaveLength(1)
+  }
+
+  const domain = 'src/modules/optimization/domain/'
+  const rules = scan(domain + 'score.ts', code).map(accessKey)
+
+  expect(scan(domain + 'grade.ts', code).map(accessKey)).toEqual(rules)
+
+  expect(
+    scan(domain.replace('/domain/', '/application/') + 'grade.ts', code).map(
+      accessKey,
+    ),
+  ).not.toEqual(rules)
+
+  for (const from of [caller, foreignPort]) {
+    expect(scan(from, code).map(accessKey)).not.toEqual(
+      scan(from + 'x', code).map(accessKey),
+    )
+  }
+
+  for (const statement of [
+    'import {type Revision}',
+    'import {Revision}',
+    'import {type Revision, read}',
+    'import type {Revision, Row}',
+    'import type * as Types',
+    'export type {Revision}',
+  ]) {
+    const edges = scan(
+      card,
+      statement + " from '@/modules/resume/contracts/revision'",
+    )
+
+    expect(compareAccess(grants, edges).added, statement).toHaveLength(1)
+
+    if (statement === 'import {type Revision}')
+      expect(edges[0].kind).toBe('static')
+  }
+
+  expect(
+    compareAccess(
+      grants,
+      scan(
+        card,
+        "const {Revision}=await import('@/modules/resume/contracts/revision')",
+      ),
+    ).added,
+  ).toHaveLength(1)
+})
+
+test('复审同时列出宿主转导、无图内消费者的构建入口和多域宿主', () => {
+  const ssr = 'src/guides/entries.ts'
+
+  const sources = new Map([
+    [page, "export {read} from '@/composition/resume/revision'"],
+    [ssr, "export * from './render'"],
+    [store, 'export const state = 1'],
+  ])
+
+  const access = [
+    ...scan(page, sources.get(page)!),
+    ...scan(page, "import {score} from '@/composition/optimization/report'"),
+    ...scan(
+      store,
+      "import type {Revision} from '@/modules/resume/contracts/revision'",
+    ),
+    ...scan(store, "import {score} from '@/composition/optimization/report'"),
+  ]
+
+  const entries = describeBoundaries(
+    sources.keys(),
+    access,
+    (file) => sources.get(file)!,
+  )
+
+  expect(entries.map((entry) => entry.file).sort()).toEqual([ssr, page])
+
+  expect(entries.find((entry) => entry.file === ssr)).toMatchObject({
+    consumers: 0,
+    forwardingOnly: true,
+  })
+
+  expect(describeHosts(access)).toEqual([
+    { file: page, domains: ['optimization', 'resume'] },
+  ])
+
+  expect(
+    describeEntry(foreignPort, 'export const score = 1', access).hostFeatures,
+  ).toEqual(['src/pages/resume', 'src/store/resume'])
 })

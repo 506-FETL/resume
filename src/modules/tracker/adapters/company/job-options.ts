@@ -1,14 +1,18 @@
 import type { JobOptionSummary } from '../../contracts/reads'
 import supabase from '@/lib/transport/supabase/client'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
-import { trackerProcessError } from '../process-error'
+import { trackerLoginRequired, trackerProcessError } from '../process-error'
 
 export async function listJobOptionPage(
   owner: string,
   offset: number,
   limit: number,
 ): Promise<JobOptionSummary[]> {
-  const { data, error } = await supabase
+  const {
+    data,
+    error,
+    status: responseStatus,
+  } = await supabase
     .from('company')
     .select('id,company,position')
     .eq('user_id', owner)
@@ -16,7 +20,7 @@ export async function listJobOptionPage(
     .order('id', { ascending: false })
     .range(offset, offset + limit - 1)
 
-  if (error) throw error
+  if (error) throw trackerProcessError(error, responseStatus)
 
   return data
 }
@@ -40,9 +44,13 @@ export async function listJobOptions(
 ): Promise<JobOptionSummary[]> {
   const user = await readSessionOwner()
 
-  if (!user) throw new Error('用户未登陆')
+  if (!user) throw trackerLoginRequired()
 
-  const { data, error } = await supabase
+  const {
+    data,
+    error,
+    status: responseStatus,
+  } = await supabase
     .from('company')
     .select('id,company,position')
     .eq('user_id', user.id)
@@ -51,7 +59,7 @@ export async function listJobOptions(
     .order('id', { ascending: false })
     .range(0, 0)
 
-  if (error) throw trackerProcessError(error)
+  if (error) throw trackerProcessError(error, responseStatus)
 
   return data ?? []
 }

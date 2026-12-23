@@ -30,11 +30,8 @@ import {
   APPLICATION_STATUS_ORDER,
 } from '@/pages/tracker/const'
 import useTrackerStore from '@/pages/tracker/store'
-import {
-  getDaysInStage,
-  getNextActionBadge,
-  getTrackerNextAction,
-} from '@/pages/tracker/utils'
+import { getTrackerNextAction } from '@/pages/tracker/utils'
+import { useTrackerRules } from '@/pages/tracker/utils/current'
 import { JobFollowUp } from '../../../job-follow-up'
 import { StageMark } from '../../../stage-mark'
 import { CompanyLogo } from '../../../company-logo'
@@ -77,8 +74,9 @@ export const JobTableRow = memo(
     const isPresent = useIsPresent()
     const statusConfig = APPLICATION_STATUS_CONFIG[job.status]
     const nextAction = getTrackerNextAction(job)
-    const nextActionBadge = getNextActionBadge(job)
-    const daysInStage = getDaysInStage(job)
+    const rules = useTrackerRules()
+    const nextActionBadge = rules?.getNextActionBadge(job)
+    const daysInStage = rules?.getDaysInStage(job) ?? 0
 
     const lastUpdate =
       daysInStage === 0 ? '今天更新' : `${daysInStage} 天未更新`

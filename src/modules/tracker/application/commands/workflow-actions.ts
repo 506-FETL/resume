@@ -1,4 +1,5 @@
-import { trackerBusinessDate } from '@/modules/tracker/domain/process/business-date'
+import { WorkflowRevisionConflict } from '../../contracts/errors'
+import { trackerBusinessDate } from '../../contracts/follow-up'
 import type { PersistenceRuntime } from '../workflow/runtime'
 import type { WorkflowDrafts } from './workflow-drafts'
 import type { FieldWrites } from './field-writes'
@@ -8,8 +9,17 @@ import type {
   InterviewSubStage,
   StageDetail,
 } from '@/modules/tracker/contracts/jobs'
-import { appendStatusChangeActivity } from '@/modules/tracker/domain/process/activities'
 import {
+  assertWorkflowRevision,
+  storedWorkflowRevision,
+  type TimelineNoteCommand,
+} from '../../contracts/commands'
+import {
+  appendStatusChangeActivity,
+  changeTimelineNotes,
+} from '@/modules/tracker/domain/process/activities'
+import {
+  decideJobTransition,
   normalizeInterviewSubStages,
   normalizeJobWorkflow,
   transitionJobWorkflow,
@@ -27,12 +37,37 @@ export function createWorkflowActions(
   const { writePatch } = writes
 
   return {
-    saveJobFields: (id: string, patch: JobFieldsPatch | JobPatchFactory) =>
+    changeNotes: (id: string, command: TimelineNoteCommand) =>
       enqueue(id, (runtime) => {
-        const changes = typeof patch === 'function' ? patch(find(id)!) : patch
+        const current = find(id)!
+
+        const activities = changeTimelineNotes(
+          current.activities,
+          command,
+          () => ({
+            id: core.ports.createId(),
+            at: new Date(core.ports.now()).toISOString(),
+          }),
+        )
+
+        return writePatch(id, runtime, { activities })
+      }),
+    saveJobFields: (
+      id: string,
+      patch: JobFieldsPatch | JobPatchFactory,
+      expectedRevision?: number,
+    ) =>
+      enqueue(id, (runtime) => {
+        const job = find(id)!
+
+        if (expectedRevision !== undefined)
+          assertWorkflowRevision(job, expectedRevision)
+
+        const changes = typeof patch === 'function' ? patch(job) : patch
 
         if (
           'status' in changes ||
+          'activities' in changes ||
           'stage_details' in changes ||
           'interview_sub_stages' in changes
         )
@@ -40,6 +75,49 @@ export function createWorkflowActions(
 
         return writePatch(id, runtime, changes)
       }),
+    // 推进、恢复与首次投递都要先确认自己的草稿。弹窗不能占住保存队列。
+    prepareWorkflowCommand: async (id: string) => {
+      const scope = core.ports.getTrackerAccountScope()
+      const before = find(id)
+
+      if (!before) throw new Error('该职位已删除或不可用')
+
+      const snapshot = {
+        status: before.status,
+        archived: before.archived ?? false,
+        revision: storedWorkflowRevision(before.workflow_revision),
+      }
+
+      const runtime = runtimes.get(id)
+
+      if (runtime?.deleting) throw new Error('该职位正在删除')
+      if (!runtime?.dirty.size) return snapshot
+
+      const receipt = await flushWorkflow(id)
+
+      core.ports.assertTrackerAccountScope(scope)
+
+      const current = find(id)
+
+      if (!current || !isLive(id, runtime) || runtime.deleting)
+        throw new Error('该职位已删除或不可用')
+      if (runtime.dirty.size)
+        throw new Error('有新的修改尚未保存，请稍后再操作')
+
+      // 不采纳列表刷新或另一项操作带来的修订，只有自己的保存回执可以推进本次操作。
+      const revision = receipt ?? snapshot.revision
+
+      assertWorkflowRevision(current, revision)
+
+      if (
+        current.status !== before.status ||
+        (current.archived ?? false) !== snapshot.archived ||
+        current.has_submission !== before.has_submission
+      )
+        throw new WorkflowRevisionConflict()
+
+      return { ...snapshot, revision }
+    },
     flushWorkflow,
     retryWorkflow: flushWorkflow,
     hasPendingWorkflow: () =>
@@ -57,6 +135,7 @@ export function createWorkflowActions(
       id: string,
       target: ApplicationStatus,
       fields: JobFieldsPatch = {},
+      expectedRevision?: number,
     ) =>
       enqueue(id, async (runtime) => {
         if (
@@ -76,11 +155,18 @@ export function createWorkflowActions(
 
         const job = find(id)!
 
+        if (expectedRevision !== undefined)
+          assertWorkflowRevision(job, expectedRevision)
+
         if (job.status === target) {
           if (Object.keys(fields).length) await writePatch(id, runtime, fields)
 
           return
         }
+
+        // 队列等待期间，岗位可能已经结束，不能绕过恢复或投递所需的用户输入。
+        if (decideJobTransition(job, target).kind !== 'change')
+          throw new Error('职位状态已变化，请重新选择下一步')
 
         const at = new Date(core.ports.now())
 

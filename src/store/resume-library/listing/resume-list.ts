@@ -1,11 +1,12 @@
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import type { StoreApi } from 'zustand'
 import type { ResumeItem } from '../items/item'
 import type { ResumeListState } from '../types'
 import { deleteResumes } from '../actions/delete-resumes'
 import { getAllOfflineResumes } from '@/composition/resume/offline/local-documents'
-import { readResumeListTemplateBinding } from '@/modules/template/domain/list-binding'
+import { readResumeListTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import { getCurrentUser } from '@/composition/identity/session'
-import { getErrorMessage } from '@/utils'
+import { getErrorMessage } from '@/utils/error'
 
 export interface ResumeListSlice {
   resumes: ResumeItem[]
@@ -127,7 +128,7 @@ export function createResumeListSlice(
         resumes: state.resumes.map((r) =>
           r.resume_id === resumeId ? { ...r, ...updates } : r,
         ),
-        offlineResumes: resumeId.startsWith('local-')
+        offlineResumes: isOfflineResumeId(resumeId)
           ? state.offlineResumes.map((r) =>
               r.resume_id === resumeId ? { ...r, ...updates } : r,
             )

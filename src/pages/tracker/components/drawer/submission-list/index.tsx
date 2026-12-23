@@ -13,6 +13,7 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
 import { ContentSkeleton } from '@/components/loading-skeleton'
+import { reportWorkflowDialogFailure } from '../../../store/conflict'
 import useTrackerStore from '../../../store'
 import { deferDialog } from '@/components/deferred-dialog'
 import SubmissionDetails from '../submission-details'
@@ -107,7 +108,10 @@ export default function SubmissionList({
             <Button
               size='sm'
               onClick={() =>
-                useTrackerStore.getState().requestSubmission(jobId)
+                useTrackerStore
+                  .getState()
+                  .requestSubmission(jobId)
+                  .catch(reportWorkflowDialogFailure)
               }
             >
               记录投递
@@ -171,7 +175,12 @@ export default function SubmissionList({
               <SubmissionFileRow
                 record={primary}
                 onPreview={() => setViewing({ record: primary })}
-                onCorrect={() => setMaterialEdit(primary)}
+                onCorrect={() =>
+                  setMaterialEdit({
+                    record: primary,
+                    requestId: crypto.randomUUID(),
+                  })
+                }
               />
             )}
             <div className='space-y-2 border-t pt-3'>
@@ -369,10 +378,10 @@ export default function SubmissionList({
         {(Content, opener) =>
           materialEdit && (
             <Content
-              key={materialEdit.id}
+              key={materialEdit.requestId}
               jobId={jobId}
-              requestId={materialEdit.id}
-              correctingRecord={materialEdit}
+              requestId={materialEdit.requestId}
+              correctingRecord={materialEdit.record}
               opener={opener}
               onClose={() => setMaterialEdit(null)}
             />

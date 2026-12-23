@@ -1,31 +1,32 @@
+import { useMemo } from 'react'
 import {
-  filterJobs as filterJobsAt,
-  matchesMetric as matchesMetricAt,
-  sortJobs as sortJobsAt,
+  filterJobs,
+  sortJobs,
 } from '@/modules/tracker/domain/process/filtering'
 import {
-  getDaysInStage as getDaysInStageAt,
-  getDaysUntil as getDaysUntilAt,
-  getNextActionBadge as getNextActionBadgeAt,
-  isJobPendingFollowUp as isJobPendingFollowUpAt,
+  canFollowUp,
+  getDaysInStage,
+  getDaysUntil,
+  getNextActionBadge,
+  isJobPendingFollowUp,
 } from '@/modules/tracker/domain/process/follow-up'
+import useTrackerStore from '../store'
 
-function withCurrentTime<Args extends unknown[], Result>(
-  rule: (now: number, ...args: Args) => Result,
-) {
-  return (...args: Args) => rule(Date.now(), ...args)
+export function useTrackerRules() {
+  const period = useTrackerStore((state) => state.queryPeriod)
+
+  return useMemo(
+    () =>
+      period && {
+        today: period.today,
+        filterJobs: filterJobs.bind(null, period),
+        sortJobs: sortJobs.bind(null, period),
+        canFollowUp,
+        getDaysInStage: getDaysInStage.bind(null, period),
+        getDaysUntil: getDaysUntil.bind(null, period),
+        isJobPendingFollowUp: isJobPendingFollowUp.bind(null, period),
+        getNextActionBadge: getNextActionBadge.bind(null, period),
+      },
+    [period],
+  )
 }
-
-export const filterJobs = withCurrentTime(filterJobsAt)
-
-export const sortJobs = withCurrentTime(sortJobsAt)
-
-export const matchesMetric = withCurrentTime(matchesMetricAt)
-
-export const getDaysInStage = withCurrentTime(getDaysInStageAt)
-
-export const getDaysUntil = withCurrentTime(getDaysUntilAt)
-
-export const isJobPendingFollowUp = withCurrentTime(isJobPendingFollowUpAt)
-
-export const getNextActionBadge = withCurrentTime(getNextActionBadgeAt)

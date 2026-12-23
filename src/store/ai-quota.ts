@@ -11,7 +11,7 @@ export type {
 
 import { create } from 'zustand'
 import { getAiQuota } from '@/composition/model/quota'
-import { getErrorMessage } from '@/utils'
+import { getErrorMessage } from '@/utils/error'
 
 interface AiQuotaStore {
   quota: AiQuota | null

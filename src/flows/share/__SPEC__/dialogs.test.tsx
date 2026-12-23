@@ -8,6 +8,10 @@ import {
 } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import {
+  IncompleteShareCreation,
+  SharePasswordRequired,
+} from '@/modules/share/contracts/publication'
 import { clearOptionPages } from '@/flows/resume/options/pages'
 import ArchiveDialog from '../components/archive-dialog'
 import DeleteDialog from '../components/delete-dialog'
@@ -307,9 +311,17 @@ test('编辑分享设置只提交实际修改，保留原过期时刻并允许�
   })
 
   state.updateSettings
+    .mockRejectedValueOnce(new SharePasswordRequired())
     .mockRejectedValueOnce(new Error('失败'))
     .mockResolvedValueOnce(undefined)
 
+  await click('保存设置')
+
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith('请先设置访问密码，再启用链接'),
+  )
+
+  expect(screen.getByLabelText('访问密码')).toHaveValue(' 本地测试 ')
   await click('保存设置')
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith('保存设置失败'))
   await click('保存设置')
@@ -384,4 +396,47 @@ test('版本检查只合并相同账户同目标的在途请求，删除后可�
   )
 
   expect(getDeletedSelection(99, null, share)).toBeNull()
+})
+
+test('快速分享明确重试原稿时跳过编辑器当前正文，首次和改用最新内容仍需准备快照', async () => {
+  const pending = new IncompleteShareCreation(
+    'freeze-unknown',
+    undefined,
+    undefined,
+    'pending',
+  )
+
+  state.createRelease
+    .mockRejectedValueOnce(pending)
+    .mockRejectedValueOnce(pending)
+    .mockResolvedValueOnce(undefined)
+
+  render(
+    <MemoryRouter>
+      <QuickDialog getSnapshot={vi.fn()} />
+    </MemoryRouter>,
+  )
+
+  await click('正式投递', 'radio')
+  await click('生成分享链接')
+  await click('继续用原稿创建')
+  await waitFor(() => expect(state.createRelease).toHaveBeenCalledTimes(2))
+  expect(resolve).toHaveBeenCalledOnce()
+
+  expect(state.createRelease).toHaveBeenLastCalledWith(
+    'resume',
+    'saved-current',
+    expect.objectContaining({ retryFreezeOperationId: 'pending' }),
+  )
+
+  await click('改用最新云端内容')
+  await click('生成分享链接')
+  await waitFor(() => expect(state.createRelease).toHaveBeenCalledTimes(3))
+  expect(resolve).toHaveBeenCalledTimes(2)
+
+  expect(state.createRelease).toHaveBeenLastCalledWith(
+    'resume',
+    'saved-current',
+    expect.objectContaining({ restartFromCurrent: true }),
+  )
 })

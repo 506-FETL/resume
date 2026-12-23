@@ -55,7 +55,7 @@ export function createWorkflowRuntime(
   const isLive = (id: string, runtime: Runtime) =>
     runtimes.get(id) === runtime && !deleted.has(id) && Boolean(find(id))
 
-  const merge = (id: string, patch: JobFieldsPatch) => {
+  const merge = (id: string, patch: JobFieldsPatch, initialRead = false) => {
     const current = find(id)
     const stale: JobFieldsPatch = {}
 
@@ -90,10 +90,10 @@ export function createWorkflowRuntime(
           : state.selectedJob,
     }))
 
-    if (!current || 'workflowLoaded' in patch) return
+    if (!current || initialRead) return
 
     const merged = { ...current, ...patch }
-    const now = ports.now()
+    const now = get().queryPeriod ?? ports.now()
 
     const pendingChanged =
       isJobPendingFollowUp(now, current) !== isJobPendingFollowUp(now, merged)

@@ -44,6 +44,12 @@ export interface ExperienceSourceRelation extends ExperienceSourceReference {
   updatedAt: string
 }
 
+export interface ExperienceRelationChange {
+  sourceId: string
+  expectedVersionId: string | null
+  versionId: string | null
+}
+
 export interface ExperienceSource {
   id: string
   conversationId?: string
@@ -118,6 +124,7 @@ export function hashExperienceRequest(input: {
   sourceId?: string
   conversationId?: string
   name: string
+  expectedName?: string
   contentHash: string
   extracted: ExtractedExperienceFile
 }): Promise<string> {
@@ -127,6 +134,9 @@ export function hashExperienceRequest(input: {
     sourceId: sourceId ?? null,
     ...(conversationId ? { conversationId } : {}),
     name: name.trim(),
+    ...(input.expectedName === undefined
+      ? {}
+      : { expectedName: input.expectedName }),
     contentHash,
     extracted: {
       text: extracted.text,

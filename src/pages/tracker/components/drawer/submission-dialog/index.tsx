@@ -29,13 +29,9 @@ import {
 import useTrackerStore from '../../../store'
 import WorkflowDateField from '../workflow-date-field'
 
-export function SubmissionForm({
-  jobId,
-  requestId,
-  correctingRecord,
-  opener,
-  onClose,
-}: SubmissionFormProps) {
+export function SubmissionForm(props: SubmissionFormProps) {
+  const { requestId, correctingRecord, opener } = props
+
   const {
     correcting,
     reduce,
@@ -64,11 +60,12 @@ export function SubmissionForm({
     error,
     setError,
     uncertain,
+    revisionConflict,
     savedRecord,
     refreshSaved,
     save,
     query,
-  } = useSubmissionForm({ jobId, requestId, correctingRecord, onClose })
+  } = useSubmissionForm(props)
 
   return (
     <Dialog
@@ -260,7 +257,7 @@ export function SubmissionForm({
           )}
           {uncertain && (
             <p className='break-all text-xs text-muted-foreground'>
-              本次操作编号：{correctingRecord?.id ?? requestId}
+              本次操作编号：{requestId}
             </p>
           )}
         </div>
@@ -270,26 +267,28 @@ export function SubmissionForm({
             disabled={busy || uncertain}
             onClick={close}
           >
-            {savedRecord ? '关闭' : '取消'}
+            {savedRecord || revisionConflict ? '关闭' : '取消'}
           </Button>
           {uncertain && !correcting && (
             <Button variant='outline' disabled={busy} onClick={query}>
               查询保存结果
             </Button>
           )}
-          <Button disabled={busy} onClick={savedRecord ? refreshSaved : save}>
-            {savedRecord
-              ? busy
-                ? '正在读取…'
-                : '重新读取职位'
-              : busy
-                ? '正在保存…'
-                : uncertain
-                  ? '使用原编号重试'
-                  : correctingRecord
-                    ? '保存更正'
-                    : '确认已投递'}
-          </Button>
+          {!revisionConflict && (
+            <Button disabled={busy} onClick={savedRecord ? refreshSaved : save}>
+              {savedRecord
+                ? busy
+                  ? '正在读取…'
+                  : '重新读取职位'
+                : busy
+                  ? '正在保存…'
+                  : uncertain
+                    ? '使用原编号重试'
+                    : correctingRecord
+                      ? '保存更正'
+                      : '确认已投递'}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -311,6 +310,7 @@ export default function SubmissionDialog({
       opener={opener}
       jobId={current.jobId}
       requestId={current.id}
+      expectedWorkflowRevision={current.expectedWorkflowRevision}
       onClose={() => useTrackerStore.getState().finishSubmission()}
     />
   )

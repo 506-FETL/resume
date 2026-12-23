@@ -16,6 +16,7 @@ const displayFields = [
   'resume_id',
   'job_url',
   'status',
+  'workflow_revision',
   'archived',
   'focused_at',
   'next_action',

@@ -1,41 +1,35 @@
 import type { ApplicationStatus, JobApplication } from '../../contracts/jobs'
-
-export const TRACKER_FOLLOW_UP_STALE_DAYS = 7
+import { DAY_MS, followUpPeriod } from '../../contracts/follow-up'
+import {
+  actionDate,
+  startOfBusinessDay,
+  type FollowUpTime,
+} from './business-date'
+import { isTerminalStatus } from './status'
 
 // 停留天数按距上次更新已满的 24 小时计算。
 export function getDaysInStage(
-  now: number,
+  time: FollowUpTime,
   job: { updated_at: string },
 ): number {
+  const now = typeof time === 'number' ? time : time.now
   const last = new Date(job.updated_at).getTime()
 
   if (Number.isNaN(last)) return 0
 
-  return Math.max(0, Math.floor((now - last) / (1000 * 60 * 60 * 24)))
-}
-
-function actionDate(dateStr: string | null) {
-  if (!dateStr) return null
-
-  const target = new Date(`${dateStr}T00:00:00`).getTime()
-
-  return Number.isNaN(target) ? null : target
+  return Math.max(0, Math.floor((now - last) / DAY_MS))
 }
 
 // 距今天的自然天数：负=已逾期，0=今天，正=未来。无效日期返回 null。
 export function getDaysUntil(
-  now: number,
+  now: FollowUpTime,
   dateStr: string | null,
 ): number | null {
   const target = actionDate(dateStr)
 
   if (target === null) return null
 
-  const startOfToday = new Date(now)
-
-  startOfToday.setHours(0, 0, 0, 0)
-
-  return Math.round((target - startOfToday.getTime()) / (1000 * 60 * 60 * 24))
+  return (target - startOfBusinessDay(now)) / DAY_MS
 }
 
 // 待跟进口径所需的最小字段结构（JobApplication 与列表摘要均满足）
@@ -46,20 +40,26 @@ export interface PendingFollowUpJob {
   next_action_date: string | null
 }
 
+export function canFollowUp(
+  job: Pick<PendingFollowUpJob, 'archived' | 'status'>,
+) {
+  return !job.archived && !isTerminalStatus(job.status)
+}
+
 // 待跟进口径：终态(offer/rejected)与已归档不计。
 // 有 next_action_date 时以“今天到期或已逾期”为准；否则回退到陈旧度阈值。
 export function isJobPendingFollowUp(
-  now: number,
+  now: FollowUpTime,
   job: PendingFollowUpJob,
 ): boolean {
-  if (job.archived || job.status === 'offer' || job.status === 'rejected')
-    return false
+  if (!canFollowUp(job)) return false
 
-  const daysUntil = getDaysUntil(now, job.next_action_date)
+  const period = typeof now === 'number' ? followUpPeriod(new Date(now)) : now
+  const daysUntil = getDaysUntil(period, job.next_action_date)
 
   if (daysUntil !== null) return daysUntil <= 0
 
-  return getDaysInStage(now, job) >= TRACKER_FOLLOW_UP_STALE_DAYS
+  return new Date(job.updated_at).getTime() <= Date.parse(period.staleBefore)
 }
 
 export function comparePendingFollowUpUrgency(
@@ -97,12 +97,10 @@ export interface NextActionBadge {
 
 // 下一步日期徽标：逾期/今天/未来。无日期返回 null。
 export function getNextActionBadge(
-  now: number,
+  now: FollowUpTime,
   job: JobApplication,
 ): NextActionBadge | null {
-  // 终态与已归档不再提示下一步。
-  if (job.archived || job.status === 'offer' || job.status === 'rejected')
-    return null
+  if (!canFollowUp(job)) return null
 
   const daysUntil = getDaysUntil(now, job.next_action_date)
 

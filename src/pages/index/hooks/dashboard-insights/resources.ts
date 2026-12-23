@@ -9,7 +9,7 @@ import {
   listDashboardVersions,
   loadDashboardWeeklyEdits,
   workspaceQueries,
-} from './queries'
+} from '@/composition/workspace/insights'
 import type { DashboardResources } from './types'
 
 const jobs = createDashboardResource(EMPTY_DASHBOARD_JOBS, loadDashboardJobs)

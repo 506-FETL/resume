@@ -3,6 +3,11 @@ import type { PersistedResumeSnapshot } from './schema/persisted'
 import type { ResumeType } from './schema/resume-type'
 import type { VisibilityFormType } from './schema/visibility'
 
+// 正文投影按 UTC 日固化，历史和评论始终优先沿用版本保存的参考日。
+export function resumeReferenceDate(at: Date) {
+  return at.toISOString().slice(0, 10)
+}
+
 export type ResumeVersionSourceType =
   | 'manual'
   | 'autosave'
@@ -54,7 +59,10 @@ export type ResumeHistoryVersionListRow = Pick<
   | 'projection_reference_date'
 >
 
-export type ResumeHistoryVersionListItem = ResumeHistoryVersionListRow
+export type ResumeHistoryVersionListItem = ResumeHistoryVersionListRow & {
+  // 展示层会去重、修剪标签。比较数据库原值时需要保留旧格式。
+  storedTags?: string[] | null
+}
 
 export type LatestHistoryVersion = Pick<
   ResumeHistoryVersionMeta,
@@ -130,6 +138,24 @@ export interface ResumeHistoryVersionSummaryRecord {
   created_at: string
   source_type: ResumeVersionSourceType
   milestone_name: string | null
+}
+
+export interface FreezeShareVersionCommand {
+  operationId: string
+  resumeId: string
+  versionName: string
+  companyId: string | null
+  snapshot: ResumeSnapshot
+  projectionReferenceDate: string
+}
+
+export class VersionFreezeRejected extends Error {
+  readonly reason: 'conflict' | 'removed' | 'invalid' | 'denied' | 'rolled-back'
+
+  constructor(reason: VersionFreezeRejected['reason'], message: string) {
+    super(message)
+    this.reason = reason
+  }
 }
 
 export interface CreateResumeHistoryVersionInput {

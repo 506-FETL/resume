@@ -1,3 +1,4 @@
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { WorkspaceReadError } from '@/modules/workspace/contracts/read-error'
 import { showOpeningCards } from './opening-cards'
 import { create } from 'zustand'
@@ -209,7 +210,7 @@ if (
 }
 
 subscribeResumeReadChanges((id, receipt) => {
-  if (id?.startsWith('local-')) return
+  if (isOfflineResumeId(id)) return
   if (receipt && receipt.owner !== useIndexStore.getState().accountId) return
 
   pending.delete('cloud')

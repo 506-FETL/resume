@@ -2,6 +2,11 @@ import type {
   JobApplication,
   TrackerActivity,
 } from '@/modules/tracker/contracts/jobs'
+import type { TimelineNoteCommand } from '@/modules/tracker/contracts/commands'
+import {
+  canEditNote,
+  describeTrackerActivity,
+} from '@/modules/tracker/domain/process/activities'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -10,7 +15,7 @@ import useTrackerStore from '../../../store'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 export function useActivityTimeline(job: JobApplication) {
-  const saveJobFields = useTrackerStore((state) => state.saveJobFields)
+  const changeNotes = useTrackerStore((state) => state.changeNotes)
   const reduce = useReducedMotion()
   const [draft, setDraft] = useState('')
   const [saving, setSaving] = useState(false)
@@ -19,10 +24,15 @@ export function useActivityTimeline(job: JobApplication) {
     useState<TrackerActivity | null>(null)
 
   const [deleteOpen, setDeleteOpen] = useState(false)
-  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editing, setEditing] = useState<TrackerActivity | null>(null)
+  const editingId = editing?.id ?? null
   const [editDraft, setEditDraft] = useState('')
   const [selectMode, setSelectMode] = useState(false)
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
+
+  const [selectedIds, setSelectedIds] = useState<Map<string, string>>(
+    () => new Map(),
+  )
+
   const [pendingBatchDelete, setPendingBatchDelete] = useState(false)
   const [batchDeleteCount, setBatchDeleteCount] = useState(0)
   const sectionRef = useRef<HTMLElement>(null)
@@ -32,10 +42,16 @@ export function useActivityTimeline(job: JobApplication) {
   // 最新在上
   const sorted = useMemo(
     () =>
-      [...job.activities].sort(
-        (a, b) => new Date(b.at).getTime() - new Date(a.at).getTime(),
-      ),
+      job.activities
+        .map(describeTrackerActivity)
+        .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()),
     [job.activities],
+  )
+
+  const notes = useMemo(
+    () =>
+      new Map(sorted.filter(canEditNote).map((note) => [note.id, note.label])),
+    [sorted],
   )
 
   const layoutKey = useMemo(
@@ -49,142 +65,126 @@ export function useActivityTimeline(job: JobApplication) {
     [sorted],
   )
 
-  const persist = async (
-    update: (activities: TrackerActivity[]) => TrackerActivity[],
-    successText: string,
-  ) => {
+  const persist = async (command: TimelineNoteCommand, successText: string) => {
     setSaving(true)
 
     try {
-      await saveJobFields(job.id, (current) => ({
-        activities: update(current.activities),
-      }))
-
+      await changeNotes(job.id, command)
       toast.success(successText)
-    } catch (error) {
-      if (isTrackerAccountScopeError(error)) return
 
-      toast.error('操作失败', { description: getTrackerErrorMessage(error) })
+      return true
+    } catch (error) {
+      if (!isTrackerAccountScopeError(error))
+        toast.error('操作失败', { description: getTrackerErrorMessage(error) })
+
+      return false
     } finally {
       setSaving(false)
     }
   }
 
   const handleAdd = async () => {
-    const text = draft.trim()
+    if (!draft.trim() || saving) return
 
-    if (!text) return
-
-    const activity: TrackerActivity = {
-      id: crypto.randomUUID(),
-      type: 'note',
-      label: text,
-      at: new Date().toISOString(),
-    }
-
-    await persist((current) => [...current, activity], '已添加记录')
-    setDraft('')
-  }
-
-  const handleDelete = async () => {
-    const deleteId = pendingDeleteActivity?.id
-
-    if (!deleteId || saving) return
-
-    deletingConfirmedRef.current = true
-    setDeleteOpen(false)
-
-    if (editingId === deleteId) setEditingId(null)
-
-    await persist(
-      (current) => current.filter((activity) => activity.id !== deleteId),
-      '已删除记录',
-    )
+    if (await persist({ kind: 'add', text: draft }, '已添加记录')) setDraft('')
   }
 
   const startEdit = (activity: TrackerActivity) => {
-    setEditingId(activity.id)
+    if (!canEditNote(activity)) return
+
+    setEditing(activity)
     setEditDraft(activity.label)
   }
 
   const cancelEdit = () => {
-    setEditingId(null)
+    setEditing(null)
     setEditDraft('')
+  }
+
+  const handleDelete = async () => {
+    const note = pendingDeleteActivity
+
+    if (!note || !canEditNote(note) || saving) return
+
+    deletingConfirmedRef.current = true
+    setDeleteOpen(false)
+
+    const deleted = await persist(
+      { kind: 'remove', notes: new Map([[note.id, note.label]]) },
+      '已删除记录',
+    )
+
+    if (deleted && editingId === note.id) cancelEdit()
   }
 
   const handleEditSave = async () => {
     const text = editDraft.trim()
 
-    if (!editingId || saving) return
+    if (!editing || saving) return
     if (!text) {
       toast.error('内容不能为空')
 
       return
     }
 
-    const target = job.activities.find((activity) => activity.id === editingId)
-
-    if (target && target.label === text) {
+    if (
+      editing.label === text ||
+      (await persist(
+        { kind: 'edit', id: editing.id, text, original: editing.label },
+        '已更新记录',
+      ))
+    )
       cancelEdit()
-
-      return
-    }
-
-    const update = (current: TrackerActivity[]) =>
-      current.map((activity) =>
-        activity.id === editingId ? { ...activity, label: text } : activity,
-      )
-
-    await persist(update, '已更新记录')
-    cancelEdit()
   }
 
   const enterSelectMode = () => {
     cancelEdit()
     setSelectMode(true)
-    setSelectedIds(new Set())
+    setSelectedIds(new Map())
   }
 
   const exitSelectMode = () => {
     setSelectMode(false)
-    setSelectedIds(new Set())
+    setSelectedIds(new Map())
   }
 
   const toggleSelected = (id: string) => {
+    const label = notes.get(id)
+
+    if (label === undefined) return
+
     setSelectedIds((prev) => {
-      const next = new Set(prev)
+      const next = new Map(prev)
 
       if (next.has(id)) next.delete(id)
-      else next.add(id)
+      else next.set(id, label)
 
       return next
     })
   }
 
-  const allSelected = sorted.length > 0 && selectedIds.size === sorted.length
+  const allSelected =
+    notes.size > 0 &&
+    notes.size === selectedIds.size &&
+    Array.from(notes.keys()).every((id) => selectedIds.has(id))
 
   const toggleSelectAll = () => {
-    setSelectedIds((prev) =>
-      prev.size === sorted.length
-        ? new Set()
-        : new Set(sorted.map((a) => a.id)),
-    )
+    setSelectedIds(allSelected ? new Map() : new Map(notes))
   }
 
   const handleBatchDelete = async () => {
-    if (saving || selectedIds.size === 0) return
+    if (saving || !selectedIds.size) return
 
     deletingConfirmedRef.current = true
     setPendingBatchDelete(false)
 
-    const removed = selectedIds.size
-
-    await persist(
-      (current) => current.filter((activity) => !selectedIds.has(activity.id)),
-      `已删除 ${removed} 条记录`,
+    if (
+      await persist(
+        { kind: 'remove', notes: selectedIds },
+        `已删除 ${selectedIds.size} 条记录`,
+      )
     )
-
-    exitSelectMode()
+      exitSelectMode()
   }
 
   const restoreDeleteFocus = (event: Event) => {
@@ -220,6 +220,7 @@ export function useActivityTimeline(job: JobApplication) {
     deleteTriggerRef,
     deletingConfirmedRef,
     sorted,
+    notes,
     layoutKey,
     handleAdd,
     handleDelete,

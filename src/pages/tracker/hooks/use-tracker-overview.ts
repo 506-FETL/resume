@@ -9,6 +9,7 @@ import type {
 import useTrackerStore from '../store'
 import type { TrackerStore } from '@/store/tracker/types'
 import { trackerBaseKey } from '@/modules/tracker/application/queries/job-query'
+import { describeOverview } from '@/modules/tracker/domain/process/statistics'
 
 function overview(
   counts: TrackerCounts | null,
@@ -18,50 +19,8 @@ function overview(
   status: ApplicationStatus | null,
   metric: TrackerMetricKey | null,
 ) {
-  const stageCounts = (showArchived ? counts?.archived : counts?.active) ?? {}
-  const visibleStageCounts = { ...stageCounts }
-
-  for (const stage of Object.keys(visibleStageCounts) as ApplicationStatus[]) {
-    if (status && stage !== status) visibleStageCounts[stage] = 0
-    else if (metric === 'pending')
-      visibleStageCounts[stage] = showArchived
-        ? 0
-        : (counts?.pendingByStage?.[stage] ?? 0)
-    else if (
-      metric === 'applied' &&
-      ['saved', 'offer', 'rejected'].includes(stage)
-    )
-      visibleStageCounts[stage] = 0
-    else if ((metric === 'offer' || metric === 'interview') && stage !== metric)
-      visibleStageCounts[stage] = 0
-  }
-
-  const total = Object.values(stageCounts).reduce((sum, n) => sum + n, 0)
-  const historicalApplied = history?.historicalApplied ?? 0
-  const responded = history?.responded ?? 0
-
   return {
-    stats: {
-      total,
-      applied:
-        total -
-        (stageCounts.saved ?? 0) -
-        (stageCounts.offer ?? 0) -
-        (stageCounts.rejected ?? 0),
-      interview: stageCounts.interview ?? 0,
-      offer: stageCounts.offer ?? 0,
-      pending: showArchived ? 0 : (counts?.pending ?? 0),
-      historicalApplied,
-      responded,
-      unresolvedSubmissions: history?.unresolvedSubmissions ?? 0,
-      responseRate: historicalApplied
-        ? Math.round((responded / historicalApplied) * 100)
-        : 0,
-    },
-    stageCounts,
-    visibleStageCounts,
-    pendingByStage: showArchived ? {} : (counts?.pendingByStage ?? {}),
-    showArchived,
+    ...describeOverview(counts, history, showArchived, status, metric),
     busy: !counts && !countsError,
     error: !counts && Boolean(countsError),
     historyBusy: !history && !countsError,

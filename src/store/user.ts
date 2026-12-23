@@ -1,3 +1,4 @@
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { useUserStore } from '@/composition/identity/account'
 import { changeCreationAccount } from '@/composition/resume/document/initialization'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
@@ -9,7 +10,7 @@ import {
 export type { SupabaseUser, AuthStatus } from '@/composition/identity/account'
 
 subscribeResumeReadChanges((id) => {
-  if (!id?.startsWith('local-')) clearRecentCards()
+  if (!isOfflineResumeId(id)) clearRecentCards()
 })
 
 // 从其他页面退出或换账号时，工作台模块可能尚未加载。

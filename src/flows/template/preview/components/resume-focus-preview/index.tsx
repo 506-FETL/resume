@@ -9,13 +9,14 @@ import { PaperSkeleton } from '@/components/loading-skeleton'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { CONTENT_SWITCH, DURATION, EASE } from '@/lib/motion'
 import { useResumePreviewStore } from '../../preview-cache'
-import { resumePreviewKey } from '../../preview-types'
+import { capturePreviewDate, resumePreviewKey } from '../../preview-types'
 
 export default function ResumeFocusPreview({
   accountId,
   resumeId,
   updatedAt,
   templateBinding,
+  referenceDate,
   thumbnail = false,
 }: ResumePreviewRequest) {
   const previewRef = useRef<HTMLDivElement>(null)
@@ -23,8 +24,16 @@ export default function ResumeFocusPreview({
   const present = useIsPresent()
 
   const request = useMemo(
-    () => ({ accountId, resumeId, updatedAt, templateBinding, thumbnail }),
-    [accountId, resumeId, updatedAt, templateBinding, thumbnail],
+    () =>
+      capturePreviewDate({
+        accountId,
+        resumeId,
+        updatedAt,
+        templateBinding,
+        thumbnail,
+        referenceDate,
+      }),
+    [accountId, resumeId, updatedAt, templateBinding, thumbnail, referenceDate],
   )
 
   const key = resumePreviewKey(request)

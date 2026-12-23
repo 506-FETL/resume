@@ -1,3 +1,5 @@
+import { OfflineDocumentConflict } from '../domain/offline-document'
+
 type SaveRequest = () => Promise<void>
 
 /** 每份简历串行保存捕获的快照，其他简历可以独立落盘。 */
@@ -53,6 +55,7 @@ export function createResumeSaveQueue() {
       const latest = operations.get(resumeId)
 
       if (latest !== request) return latest
+      if (error instanceof OfflineDocumentConflict) throw error
 
       const retry = failedRequests.get(resumeId)
 

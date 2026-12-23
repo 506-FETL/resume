@@ -35,9 +35,37 @@ export const createMutationsSlice: ExperienceSlice<
       revision: state.revision + 1,
     }))
   },
-  async rename(sourceId, name) {
-    const generation = get().generation
-    const source = await renameExperienceSource(sourceId, name)
+  async rename(sourceId, name, expectedName, signal) {
+    const { generation, revision } = get()
+
+    let source = await renameExperienceSource(
+      sourceId,
+      name,
+      expectedName,
+      signal,
+    )
+
+    // 上传回执可能先让旧版本失效。此时只接纳当前档案，不用改名回执恢复旧版本。
+    if (get().generation === generation && get().revision !== revision) {
+      const latest = await get().read(
+        sourceId,
+        undefined,
+        0,
+        true,
+        undefined,
+        1,
+      )
+
+      source = latest.source
+
+      if (source.name !== name)
+        throw new ExperienceSourceError(
+          '资料名称已更改，请确认后再保存。',
+          'source_name_conflict',
+          'rejected',
+          source.name,
+        )
+    }
 
     if (get().generation === generation) {
       set((state) => {

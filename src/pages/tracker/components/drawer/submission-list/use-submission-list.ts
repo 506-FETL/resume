@@ -23,7 +23,11 @@ export function useSubmissionList(jobId: string, onViewDetails?: () => void) {
     revisionId?: string
   } | null>(null)
 
-  const [materialEdit, setMaterialEdit] = useState<JobSubmission | null>(null)
+  const [materialEdit, setMaterialEdit] = useState<{
+    record: JobSubmission
+    requestId: string
+  } | null>(null)
+
   const [details, setDetails] = useState<JobSubmission | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [legacyOpen, setLegacyOpen] = useState(false)

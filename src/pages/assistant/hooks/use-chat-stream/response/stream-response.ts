@@ -16,7 +16,7 @@ import { refreshConversation, runAssistantReply } from '@/flows/assistant/reply'
 import { QuotaExceededError } from '@/modules/model/contracts/quota'
 import { refetchAiQuota } from '@/store/ai-quota'
 import { openUpgradeDialog } from '@/store/upgrade-dialog'
-import { getErrorMessage } from '@/utils'
+import { getErrorMessage } from '@/utils/error'
 import { CONVERSATION_TITLE_MAX_LEN } from '../../../const'
 import useAssistantStore from '../../../store'
 

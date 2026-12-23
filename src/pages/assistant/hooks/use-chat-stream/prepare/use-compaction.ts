@@ -18,7 +18,7 @@ import { QuotaExceededError } from '@/modules/model/contracts/quota'
 import { refetchAiQuota } from '@/store/ai-quota'
 import { openUpgradeDialog } from '@/store/upgrade-dialog'
 import useUserStore from '@/store/user'
-import { getErrorMessage } from '@/utils'
+import { getErrorMessage } from '@/utils/error'
 import useAssistantStore from '../../../store'
 
 export function useCompaction(drainQueue: ReturnType<typeof useQueueDrain>) {

@@ -1,20 +1,16 @@
 import type {
   JobSubmission,
+  SubmissionCorrection,
   SubmissionInput,
-  SubmissionMaterialInput,
+  SubmissionTarget,
   SubmissionMaterialKind,
 } from '../../contracts/submissions'
 import {
   getTrackerErrorMessage,
   SubmissionSaveError,
+  WorkflowRevisionConflict,
 } from '../../contracts/errors'
 import { SubmissionRefreshError } from '../workflow/errors'
-
-interface SubmissionTarget {
-  jobId: string
-  requestId: string
-  correctingRecord?: JobSubmission
-}
 
 interface SubmissionDraft {
   kind: SubmissionMaterialKind
@@ -31,10 +27,8 @@ interface SubmissionPorts {
   owner: string | null
   current(): boolean
   record(input: SubmissionInput): Promise<JobSubmission>
-  correct(
-    id: string,
-    fields: SubmissionMaterialInput & { jobId: string; reason: string },
-  ): Promise<JobSubmission>
+  readResumeRevision(resumeId: string, owner: string): Promise<unknown>
+  correct(id: string, fields: SubmissionCorrection): Promise<JobSubmission>
   list(jobId: string): Promise<JobSubmission[]>
   refresh(jobId: string): Promise<void>
   accept(record: JobSubmission, rows?: JobSubmission[]): void
@@ -44,41 +38,57 @@ export type SubmissionResult =
   | { kind: 'stale' }
   | { kind: 'saved'; record: JobSubmission }
   | { kind: 'refresh-required'; record: JobSubmission; message: string }
-  | { kind: 'rejected' | 'uncertain'; message: string }
+  | { kind: 'rejected' | 'uncertain' | 'revision-conflict'; message: string }
 
-function validate(draft: SubmissionDraft, correcting: boolean) {
-  if (draft.kind === 'platform' && !draft.resumeId)
-    return '请选择一份已保存的简历'
-  if (draft.kind === 'file' && !draft.file) return '请选择 PDF 或 DOCX 原件'
-  if (correcting && draft.kind === 'pending') return '请选择更正后的原件'
-  if (correcting && !draft.reason.trim()) return '请填写更正原因'
-}
+type SubmissionCommand =
+  | { kind: 'record'; fields: SubmissionInput }
+  | { kind: 'correct'; fields: SubmissionCorrection }
 
-function materialOf(draft: SubmissionDraft): SubmissionMaterialInput {
-  if (draft.kind === 'platform')
-    return {
+function materialOf(draft: SubmissionDraft) {
+  if (draft.kind === 'platform') {
+    if (!draft.resumeId) return '请选择一份已保存的简历'
+
+    const material = {
       materialKind: draft.kind,
       resumeId: draft.resumeId,
-      versionId: draft.versionId ? Number(draft.versionId) : undefined,
-    }
-  if (draft.kind === 'file')
-    return { materialKind: draft.kind, file: draft.file }
+    } as const
 
-  return { materialKind: 'pending' }
+    if (!draft.versionId) return material
+
+    const versionId = Number(draft.versionId)
+
+    if (!Number.isSafeInteger(versionId) || versionId <= 0)
+      return '简历版本无效，请重新选择。'
+
+    return { ...material, versionId }
+  }
+  if (draft.kind === 'file') {
+    if (!draft.file) return '请选择 PDF 或 DOCX 原件'
+
+    return { materialKind: draft.kind, file: draft.file } as const
+  }
+
+  return { materialKind: 'pending' } as const
 }
 
 export function createSubmissionSession(
-  { jobId, requestId, correctingRecord }: SubmissionTarget,
+  {
+    jobId,
+    requestId,
+    correctingRecord,
+    expectedWorkflowRevision,
+  }: SubmissionTarget,
   ports: SubmissionPorts,
 ) {
   const stale = { kind: 'stale' } as const
   const id = correctingRecord?.id ?? requestId
+  const expectedSupplementedAt = correctingRecord?.supplemented_at ?? null
 
   const matches = (row: JobSubmission) =>
     row.id === id && row.job_id === jobId && row.user_id === ports.owner
 
   let confirmed: JobSubmission | undefined
-  let pending: SubmissionDraft | undefined
+  let pending: SubmissionCommand | undefined
 
   const refresh = async (): Promise<SubmissionResult> => {
     if (!confirmed || !ports.current()) return stale
@@ -104,36 +114,98 @@ export function createSubmissionSession(
     ports.accept(record, rows)
   }
 
+  async function prepare(
+    draft: SubmissionDraft,
+  ): Promise<
+    SubmissionCommand | typeof stale | { kind: 'rejected'; message: string }
+  > {
+    const material = materialOf(draft)
+
+    if (typeof material === 'string')
+      return { kind: 'rejected', message: material }
+
+    if (!correctingRecord)
+      return {
+        kind: 'record',
+        fields: {
+          ...material,
+          id,
+          jobId,
+          expectedWorkflowRevision,
+          submittedOn: draft.date || null,
+          channel: draft.channel.trim() || null,
+          note: draft.note.trim() || null,
+        },
+      }
+
+    if (material.materialKind === 'pending')
+      return { kind: 'rejected', message: '请选择更正后的原件' }
+
+    const reason = draft.reason.trim()
+
+    if (!reason) return { kind: 'rejected', message: '请填写更正原因' }
+
+    const fields = {
+      jobId,
+      reason,
+      operationId: requestId,
+      expectedSupplementedAt,
+    }
+
+    if (material.materialKind === 'file' || 'versionId' in material)
+      return { kind: 'correct', fields: { ...fields, ...material } }
+
+    // “当前内容”会继续变化。首次发送前只读云端修订时间，重试不得改选新正文。
+    if (!ports.owner) return stale
+
+    try {
+      const revision = await ports.readResumeRevision(
+        material.resumeId,
+        ports.owner,
+      )
+
+      if (!ports.current()) return stale
+      if (
+        typeof revision !== 'string' ||
+        !Number.isFinite(Date.parse(revision))
+      )
+        return {
+          kind: 'rejected',
+          message: '无法确认云端简历版本，尚未提交更正。请重新选择。',
+        }
+
+      return {
+        kind: 'correct',
+        fields: { ...fields, ...material, sourceUpdatedAt: revision },
+      }
+    } catch {
+      return ports.current()
+        ? {
+            kind: 'rejected',
+            message: '读取云端简历失败，尚未提交更正。请重试。',
+          }
+        : stale
+    }
+  }
+
   async function save(input: SubmissionDraft): Promise<SubmissionResult> {
     if (!ports.current() || (correctingRecord && !matches(correctingRecord)))
       return stale
     if (confirmed) return refresh()
 
-    // 结果未知时只允许重放本次操作的原始内容，不能用同一请求编号发送新载荷。
-    const draft = pending ?? { ...input }
-    const invalid = validate(draft, Boolean(correctingRecord))
+    // 未确认时重放同一命令，包括原件、源修订和更正原因。
+    const command = pending ?? (await prepare(input))
 
-    if (invalid) return { kind: 'rejected', message: invalid }
+    if (!ports.current()) return stale
+    if (command.kind === 'stale' || command.kind === 'rejected') return command
 
-    const material = materialOf(draft)
-
-    pending = draft
+    pending = command
 
     try {
-      const record = correctingRecord
-        ? await ports.correct(id, {
-            ...material,
-            jobId,
-            reason: draft.reason.trim(),
-          })
-        : await ports.record({
-            ...material,
-            id,
-            jobId,
-            submittedOn: draft.date || null,
-            channel: draft.channel.trim() || null,
-            note: draft.note.trim() || null,
-          })
+      const record =
+        command.kind === 'correct'
+          ? await ports.correct(id, command.fields)
+          : await ports.record(command.fields)
 
       if (!ports.current()) return stale
       if (!matches(record)) throw new Error('投递回执与本次操作不符')
@@ -157,6 +229,13 @@ export function createSubmissionSession(
         }
       }
 
+      if (!correctingRecord && cause instanceof WorkflowRevisionConflict)
+        return {
+          kind: 'revision-conflict',
+          message:
+            '岗位进度已变化，投递未保存。请先复制需要的内容，刷新岗位后重新打开“记录投递”。',
+        }
+
       if (
         cause instanceof SubmissionSaveError &&
         cause.outcome === 'rejected'
@@ -165,7 +244,9 @@ export function createSubmissionSession(
 
         return {
           kind: 'rejected',
-          message: `${cause.message}。输入已保留，可修改后重试。`,
+          message: correctingRecord
+            ? cause.message
+            : `${cause.message}。输入已保留，可修改后重试。`,
         }
       }
 
@@ -183,7 +264,7 @@ export function createSubmissionSession(
   async function query(): Promise<SubmissionResult> {
     if (!ports.current()) return stale
     if (confirmed) return refresh()
-    // 更正复用的是已有记录编号。仅凭旧记录存在无法确认原件已经变更。
+    // 更正有独立操作号。仅凭主记录存在无法确认原件已经变更。
     if (correctingRecord)
       return { kind: 'uncertain', message: '请使用原编号重试更正。' }
 

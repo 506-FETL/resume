@@ -3,7 +3,7 @@ import type { CommentMutationReceipt } from '@/modules/review/contracts/session'
 import { isCommentError } from '@/modules/review/contracts/errors'
 import { beginCommentPerformance } from '@/composition/review/performance'
 import { useResumeCommentContext } from '../../context'
-import type { ResumeCommentThread } from '@/modules/review/contracts/threads'
+import type { CommentMutationSnapshot } from '@/modules/review/ui/store/types'
 import { CommentScopeChangedError } from './helpers'
 
 export function useCommentMutation(
@@ -18,14 +18,13 @@ export function useCommentMutation(
       entityKey: string,
       operation: () => Promise<CommentMutationReceipt>,
       requiresDocumentSync = false,
-      optimistic?: {
-        thread?: ResumeCommentThread | null
-        removedThreadId?: string | null
-        counts?: ReturnType<typeof store.getState>['counts']
-      },
+      change?: CommentMutationSnapshot,
       onIdempotentNotFound?: () => void,
     ) => {
       const initialState = store.getState()
+
+      if (initialState.pendingEntities[entityKey]) return null
+
       const mutationScopeId = initialState.scope?.id ?? null
       const mutationScopeEpoch = initialState.scopeEpoch
 
@@ -47,7 +46,7 @@ export function useCommentMutation(
 
       const snapshot = store.getState().applyOptimisticMutation({
         entityKey,
-        ...optimistic,
+        change,
       })
 
       const marker = beginCommentPerformance('mutation')
@@ -67,7 +66,7 @@ export function useCommentMutation(
 
         store.getState().commitMutation(entityKey, {
           thread: response.data.thread,
-          removedThreadId: optimistic?.removedThreadId,
+          removedThreadId: change?.kind === 'remove' ? change.threadId : null,
           counts: response.data.counts,
           event: response.data.event,
           eventSeq: response.eventSeq,
@@ -101,13 +100,14 @@ export function useCommentMutation(
           isMutationScopeCurrent()
         ) {
           // 删除已经在其他端完成时保留本地乐观结果，并按幂等成功收敛。
-          store.getState().finishPending(entityKey)
+          store.getState().commitMutation(entityKey, null)
           onIdempotentNotFound()
           marker.end({ detail: { status: 'already_deleted' } })
 
           return null
         }
         if (
+          isMutationScopeCurrent() &&
           isCommentError(error) &&
           (error.code === 'stale_release' || error.code === 'share_unavailable')
         ) {

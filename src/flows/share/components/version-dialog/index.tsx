@@ -1,10 +1,8 @@
+import { ShareSettingsConflict } from '@/modules/share/contracts/publication'
 import type { VersionDialogSelection } from '../../types'
 import type { ResumeHistoryShareOption } from '@/modules/resume/contracts/catalog-options'
-import type {
-  CurrentResumeShareSnapshotProvider,
-  ResumeShareRecord,
-} from '@/modules/share/contracts/share.types'
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import type { CurrentResumeShareSnapshotProvider } from '@/modules/share/contracts/share.types'
+import { useEffect, useEffectEvent, useLayoutEffect, useState } from 'react'
 import useUserStore from '@/store/user'
 import { getShareVersionOption } from '@/composition/resume/catalog/share'
 import { invalidateVersionPages } from '@/flows/resume/options/pages'
@@ -21,7 +19,7 @@ import {
 import { Spinner } from '@/components/ui/spinner'
 import useShareStore, { readShareGeneration } from '@/flows/share/store'
 import { useShareDialogFocus } from '../../hooks/use-share-dialog-focus'
-import { findShareById } from '@/modules/share/domain/status'
+import { useShareDialogSnapshot } from '../../hooks/use-share-dialog-snapshot'
 import {
   isPublishableVersionSelection,
   toVersionDialogSelection,
@@ -49,26 +47,19 @@ export default function VersionDialog({
     ),
   )
 
-  const share = useShareStore((state) =>
-    findShareById(state.pageShares, state.shares, state.versionShareId),
+  const renderedShare = useShareDialogSnapshot(
+    versionDialogOpen,
+    versionShareId,
   )
 
   const { publishRelease, closeVersionDialog } = useShareStore.getState()
   const dialogFocus = useShareDialogFocus(returnFocusTo)
-
-  const [retainedShare, setRetainedShare] = useState<ResumeShareRecord | null>(
-    null,
-  )
-
-  const renderedShare =
-    share ?? (retainedShare?.id === versionShareId ? retainedShare : null)
 
   const [selection, setSelection] = useState<VersionDialogSelection>({
     kind: 'current',
   })
 
   const [submitting, setSubmitting] = useState(false)
-  const initializedShareIdRef = useRef<string | null>(null)
 
   const busy = submitting || pending
 
@@ -77,25 +68,12 @@ export default function VersionDialog({
   const [checkAttempt, setCheckAttempt] = useState(0)
   const [picked, setPicked] = useState<ResumeHistoryShareOption | null>(null)
 
-  useEffect(() => {
-    if (share) setRetainedShare(share)
-  }, [share])
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!versionDialogOpen || !renderedShare) return
-    if (initializedShareIdRef.current === renderedShare.id) return
 
-    initializedShareIdRef.current = renderedShare.id
     setSelection(toVersionDialogSelection(renderedShare.source))
-
     setPicked(null)
   }, [renderedShare, versionDialogOpen])
-
-  useEffect(() => {
-    if (versionDialogOpen) return
-
-    initializedShareIdRef.current = null
-  }, [versionDialogOpen])
 
   const source = renderedShare?.source
   const resumeId = renderedShare?.resume_id
@@ -181,12 +159,18 @@ export default function VersionDialog({
       })
 
       assertCurrent()
-      await publishRelease(renderedShare.id, release)
+      await publishRelease(renderedShare, release)
       assertCurrent()
       toast.success('已发布所选版本')
       closeVersionDialog()
     } catch (error) {
       if (generation !== readShareGeneration()) return
+      if (error instanceof ShareSettingsConflict) {
+        closeVersionDialog()
+        toast.error(error.message)
+
+        return
+      }
       if (
         submittedSelection.kind === 'history' &&
         ownerId &&

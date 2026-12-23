@@ -3,6 +3,7 @@ import {
   diffDates,
   formatDate,
   formatDateTime,
+  formatFromNow,
   formatRelativeTime,
   formatTime,
   getAge,
@@ -44,6 +45,7 @@ test('年龄按已过生日计算，无效时间和缺失时间分别处理', ()
   for (const format of [
     formatTime,
     formatDateTime,
+    formatFromNow,
     formatDate,
     formatRelativeTime,
   ]) {
@@ -56,4 +58,11 @@ test('年龄按已过生日计算，无效时间和缺失时间分别处理', ()
   expect(formatTime(date)).toBe('12:03:09')
   expect(formatDateTime(date)).toBe('2026年6月5日 12:03')
   expect(diffDates(date, date.getTime() + 1000)).toBe(-1000)
+})
+
+test('选择器直接加载日期模块就能格式化中文相对时间，跨月仍显示相对值', () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2026-12-20T12:00:00Z'))
+  expect(formatFromNow('2026-12-18T12:00:00Z')).toBe('2 天前')
+  expect(formatFromNow('2026-10-20T12:00:00Z')).toBe('2 个月前')
 })

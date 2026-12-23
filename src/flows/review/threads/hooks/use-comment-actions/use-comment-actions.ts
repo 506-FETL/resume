@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { deleteCommentCache } from '@/composition/review/comment-cache'
 import { useResumeCommentContext } from '../../context'
 import type { ResumeCommentThread } from '@/modules/review/contracts/threads'
-import { countsAfterThreadRemoval } from './helpers'
+import { commentEditConflict } from '@/modules/review/domain/comment-edit'
 import { useCommentReadContext } from './use-comment-access'
 import { useCommentCreation } from './use-comment-creation'
 import { useCommentMutation } from './use-comment-mutation'
@@ -69,23 +69,102 @@ export function useCommentActions() {
 
   const editComment = useCallback(
     async (thread: ResumeCommentThread, commentId: string, body: string) => {
-      const optimisticThread = {
-        ...thread,
-        comments: thread.comments.map((comment) =>
-          comment.id === commentId
-            ? { ...comment, body, editedAt: new Date().toISOString() }
-            : comment,
-        ),
+      const key = `edit:${commentId}`
+      const entityKey = `comment:${commentId}:edit`
+      const state = store.getState()
+
+      if (state.pendingEntities[entityKey]) return null
+      if (!state.editTargetsByKey[key]) {
+        state.beginCommentEdit(thread, commentId)
+
+        if (store.getState().editTargetsByKey[key]) state.setDraft(key, body)
+      }
+
+      const target = store.getState().editTargetsByKey[key]
+
+      const message = '这条讨论已更新，请核对后再保存。'
+
+      const canSubmit = () => {
+        const current = store.getState()
+
+        return (
+          current.scope?.id === thread.scopeId &&
+          current.scopeEpoch === state.scopeEpoch &&
+          current.accessState === 'active' &&
+          Boolean(current.threadsById[thread.id]) &&
+          current.editTargetsByKey[key] === target &&
+          current.draftsByThreadKey[key]?.trim() === body &&
+          !commentEditConflict(target, current.baseThreadsById[thread.id])
+        )
+      }
+
+      if (!target || !canSubmit()) {
+        state.failPending(entityKey, message)
+        setErrorMessage(message)
+
+        return null
       }
 
       const response = await execute(
-        `comment:${commentId}:edit`,
-        () => client.editComment(thread, commentId, body),
+        entityKey,
+        async () => {
+          // 准备身份期间也可能收到实时消息。即使尚未收到，服务端仍校验原修订。
+          if (!canSubmit()) throw new Error(message)
+
+          const result = await client.editComment(
+            { id: target.threadId, revision: target.revision },
+            target.commentId,
+            body,
+          )
+
+          const saved = result.data.thread
+
+          if (
+            saved?.id !== target.threadId ||
+            saved.scopeId !== target.scopeId ||
+            (result.data.commentId &&
+              result.data.commentId !== target.commentId) ||
+            !saved.comments.some(
+              (comment) =>
+                comment.id === target.commentId &&
+                comment.threadId === target.threadId &&
+                !comment.deletedAt,
+            )
+          )
+            throw new Error('暂时无法确认保存结果，请刷新讨论后核对。')
+
+          return result
+        },
         false,
-        { thread: optimisticThread },
+        {
+          kind: 'comment',
+          threadId: target.threadId,
+          commentId: target.commentId,
+          revision: target.revision,
+          update: { body, editedAt: new Date().toISOString() },
+        },
       )
 
-      if (response) store.getState().clearDraft(`edit:${commentId}`)
+      const current = store.getState()
+
+      const saved = response?.data.thread?.comments.find(
+        (comment) => comment.id === commentId,
+      )
+
+      const latest = current.baseThreadsById[thread.id]?.comments.find(
+        (comment) => comment.id === commentId,
+      )
+
+      if (
+        saved &&
+        latest &&
+        !latest.deletedAt &&
+        saved.body === latest.body &&
+        current.scopeEpoch === state.scopeEpoch &&
+        current.editTargetsByKey[key] === target &&
+        current.draftsByThreadKey[key]?.trim() === body
+      )
+        current.clearDraft(key)
 
       return response
     },
@@ -94,6 +173,10 @@ export function useCommentActions() {
 
   const deleteComment = useCallback(
     async (thread: ResumeCommentThread, commentId: string) => {
+      const comment = thread.comments.find((item) => item.id === commentId)
+
+      if (!comment) return null
+
       let alreadyDeleted = false
 
       const cacheKeyPromise = resolveReadContext()
@@ -105,14 +188,11 @@ export function useCommentActions() {
         () => client.deleteComment(thread, commentId),
         false,
         {
-          thread: {
-            ...thread,
-            comments: thread.comments.map((comment) =>
-              comment.id === commentId
-                ? { ...comment, body: '', deletedAt: new Date().toISOString() }
-                : comment,
-            ),
-          },
+          kind: 'comment',
+          threadId: thread.id,
+          commentId,
+          revision: thread.revision,
+          update: { body: '', deletedAt: new Date().toISOString() },
         },
         () => {
           alreadyDeleted = true
@@ -141,8 +221,9 @@ export function useCommentActions() {
         () => client.deleteThread(thread),
         false,
         {
-          removedThreadId: thread.id,
-          counts: countsAfterThreadRemoval(thread, store.getState().counts),
+          kind: 'remove',
+          threadId: thread.id,
+          revision: thread.revision,
         },
         () => {
           alreadyDeleted = true
@@ -155,7 +236,7 @@ export function useCommentActions() {
 
       return response ?? (alreadyDeleted ? true : null)
     },
-    [client, execute, resolveReadContext, store],
+    [client, execute, resolveReadContext],
   )
 
   return {

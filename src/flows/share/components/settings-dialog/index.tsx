@@ -1,5 +1,10 @@
 import PurposeFields from '../purpose-fields'
-import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
+import { passwordEdit } from '@/modules/share/domain/link'
+import {
+  SharePasswordRequired,
+  ShareSettingsConflict,
+  ShareChangeUnconfirmed,
+} from '@/modules/share/contracts/publication'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -24,7 +29,7 @@ import {
   expiryIsoToDate,
   formatShareVersionSource,
 } from '@/flows/share/presentation'
-import { findShareById } from '@/modules/share/domain/status'
+import { useShareDialogSnapshot } from '../../hooks/use-share-dialog-snapshot'
 import LinkFields from '../link-fields'
 import PasswordField from '../password-field'
 
@@ -39,8 +44,9 @@ export default function SettingsDialog({
   const settingsDialogOpen = useShareStore((state) => state.settingsDialogOpen)
   const settingsShareId = useShareStore((state) => state.settingsShareId)
 
-  const share = useShareStore((state) =>
-    findShareById(state.pageShares, state.shares, settingsShareId),
+  const renderedShare = useShareDialogSnapshot(
+    settingsDialogOpen,
+    settingsShareId,
   )
 
   const busy = useShareStore((state) =>
@@ -49,14 +55,6 @@ export default function SettingsDialog({
 
   const { closeSettingsDialog, updateSettings } = useShareStore.getState()
 
-  const [retainedShare, setRetainedShare] = useState<ResumeShareRecord | null>(
-    null,
-  )
-
-  const renderedShare =
-    retainedShare?.id === settingsShareId ? retainedShare : share
-
-  const initializedShareIdRef = useRef<string | null>(null)
   const dialogFocus = useShareDialogFocus(returnFocusTo)
 
   const [showPhone, setShowPhone] = useState(true)
@@ -70,15 +68,10 @@ export default function SettingsDialog({
   const [validationError, setValidationError] = useState<string | null>(null)
 
   useLayoutEffect(() => {
-    if (!settingsDialogOpen) {
-      initializedShareIdRef.current = null
+    const share = renderedShare
 
-      return
-    }
-    if (!share || initializedShareIdRef.current === share.id) return
+    if (!settingsDialogOpen || !share) return
 
-    initializedShareIdRef.current = share.id
-    setRetainedShare(share)
     setShowPhone(share.showPhone)
     setShowEmail(share.showEmail)
     setLabel(share?.label ?? '')
@@ -87,7 +80,7 @@ export default function SettingsDialog({
     setAllowComments(share?.allowComments ?? true)
     setPassword('')
     setValidationError(null)
-  }, [settingsDialogOpen, share])
+  }, [settingsDialogOpen, renderedShare])
 
   const original = renderedShare
   const originalDate = expiryIsoToDate(original?.expires_at ?? null)
@@ -95,7 +88,12 @@ export default function SettingsDialog({
   const expiryChanged =
     expiresAt?.toDateString() !== originalDate?.toDateString()
 
-  const nextPassword = password.trim()
+  const nextPassword = passwordEdit(
+    Boolean(original?.has_password),
+    passwordEnabled,
+    password,
+  )
+
   const nextLabel = label.trim() || null
 
   const changed =
@@ -109,9 +107,9 @@ export default function SettingsDialog({
       showEmail !== original.showEmail)
 
   const handleSave = async () => {
-    if (!share || !changed) return
+    if (!original || !changed) return
 
-    if (passwordEnabled && !share.has_password && !nextPassword) {
+    if (passwordEnabled && !original.has_password && !nextPassword) {
       setValidationError('请输入访问密码')
 
       return
@@ -120,16 +118,12 @@ export default function SettingsDialog({
     setValidationError(null)
 
     try {
-      await updateSettings(share.id, {
+      await updateSettings(original, {
         label: nextLabel,
         expiresAt: expiryChanged
           ? dateToExpiryIso(expiresAt)
           : original.expires_at,
-        password: passwordEnabled
-          ? nextPassword || undefined
-          : original.has_password
-            ? null
-            : undefined,
+        password: nextPassword,
         allowComments,
         showPhone,
         showEmail,
@@ -137,8 +131,20 @@ export default function SettingsDialog({
 
       toast.success('分享设置已更新')
       closeSettingsDialog()
-    } catch {
-      toast.error('保存设置失败')
+    } catch (error) {
+      if (error instanceof ShareSettingsConflict) {
+        closeSettingsDialog()
+        toast.error(error.message)
+
+        return
+      }
+
+      toast.error(
+        error instanceof SharePasswordRequired ||
+          error instanceof ShareChangeUnconfirmed
+          ? error.message
+          : '保存设置失败',
+      )
     }
   }
 
@@ -240,7 +246,10 @@ export default function SettingsDialog({
           >
             取消
           </Button>
-          <Button onClick={handleSave} disabled={!share || !changed || busy}>
+          <Button
+            onClick={handleSave}
+            disabled={!renderedShare || !changed || busy}
+          >
             {busy && <Spinner data-icon='inline-start' />}
             {busy ? '正在保存…' : '保存设置'}
           </Button>

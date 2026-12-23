@@ -1,1 +1,5 @@
-export * from './color-highlight-popover'
+export {
+  ColorHighlightPopoverButton,
+  ColorHighlightPopoverContent,
+  ColorHighlightPopover,
+} from './color-highlight-popover'

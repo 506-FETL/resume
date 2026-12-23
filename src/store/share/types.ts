@@ -1,5 +1,6 @@
 import type {
   ShareManagementCounts,
+  SettingsPayload,
   ShareGroup,
   ShareManagementStatus as ShareStatusFilter,
 } from '@/modules/share/contracts/management'
@@ -11,15 +12,6 @@ import type {
   ResolvedResumeShareRelease,
   ResumeShareRecord,
 } from '@/modules/share/contracts/share.types'
-
-export interface SettingsPayload {
-  showPhone?: boolean
-  showEmail?: boolean
-  label: string | null
-  expiresAt: string | null
-  password: string | null | undefined
-  allowComments: boolean
-}
 
 export interface ShareDataSlice {
   statsRequestId: number
@@ -60,14 +52,17 @@ export interface ShareDataSlice {
     release: CreateShareReleaseSource,
     options?: CreateShareOptions,
   ) => Promise<void>
-  setActive: (shareId: string, isActive: boolean) => Promise<void>
-  updateSettings: (shareId: string, settings: SettingsPayload) => Promise<void>
+  setActive: (share: ResumeShareRecord, isActive: boolean) => Promise<void>
+  updateSettings: (
+    share: ResumeShareRecord,
+    settings: SettingsPayload,
+  ) => Promise<void>
   publishRelease: (
-    shareId: string,
+    share: ResumeShareRecord,
     release: ResolvedResumeShareRelease,
   ) => Promise<void>
-  archive: (shareId: string) => Promise<void>
-  remove: (shareId: string) => Promise<void>
+  archive: (share: ResumeShareRecord) => Promise<void>
+  remove: (share: ResumeShareRecord) => Promise<void>
 }
 
 export interface ShareUiSlice {

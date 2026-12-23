@@ -1,3 +1,5 @@
+import { decideJobTransition } from '@/modules/tracker/domain/process/workflow'
+import { isTerminalStatus } from '@/modules/tracker/domain/process/status'
 import { useTrackerOverview } from '../../hooks/use-tracker-overview'
 import type { RefCallback } from 'react'
 import type {
@@ -35,6 +37,7 @@ function BoardView({
   const {
     filterStatus,
     boardTarget,
+    queryPeriod,
     changeJobStatus,
     rejectedCollapsed,
     toggleRejectedCollapsed,
@@ -42,6 +45,7 @@ function BoardView({
     useShallow((state) => ({
       filterStatus: state.filterStatus,
       boardTarget: state.boardTarget,
+      queryPeriod: state.queryPeriod,
       changeJobStatus: state.changeJobStatus,
       rejectedCollapsed: state.rejectedCollapsed,
       toggleRejectedCollapsed: state.toggleRejectedCollapsed,
@@ -99,6 +103,7 @@ function BoardView({
 
   const [pendingMove, setPendingMove] = useState<{
     jobId: string
+    expectedRevision?: number
     newStatus: ApplicationStatus
   } | null>(null)
 
@@ -114,12 +119,14 @@ function BoardView({
 
   const metricStatus = useMemo(
     () =>
+      queryPeriod &&
       resolveTrackerMetricStatus(
+        queryPeriod,
         jobs,
         boardTarget?.metric ?? null,
         pendingByStage,
       ),
-    [jobs, boardTarget, pendingByStage],
+    [queryPeriod, jobs, boardTarget, pendingByStage],
   )
 
   const highlightedStatus = boardTarget ? metricStatus : filterStatus
@@ -185,23 +192,25 @@ function BoardView({
     return () => cancelAnimationFrame(frame)
   }, [target, highlightedStatus, boardTarget, groupedJobs, scrollToColumn])
 
-  const commitMove = (jobId: string, newStatus: ApplicationStatus) => {
-    const save = changeJobStatus(jobId, newStatus).catch((error) => {
-      if (!isTrackerAccountScopeError(error))
-        toast.error('更新状态失败', {
-          description: getTrackerErrorMessage(error),
-          action: getTrackerConflictAction(error),
-        })
-    })
-
-    const { submissionQueue, reopenQueue } = useTrackerStore.getState()
-
-    // 需要用户补充投递或恢复流程时，预览先回源，不停留在弹窗上方。
-    if (
-      submissionQueue.some((request) => request.jobId === jobId) ||
-      reopenQueue.some((request) => request.jobId === jobId)
+  const commitMove = (
+    jobId: string,
+    newStatus: ApplicationStatus,
+    expectedRevision?: number,
+  ) => {
+    const save = changeJobStatus(jobId, newStatus, {}, expectedRevision).catch(
+      (error) => {
+        if (!isTrackerAccountScopeError(error))
+          toast.error('更新状态失败', {
+            description: getTrackerErrorMessage(error),
+            action: getTrackerConflictAction(error),
+          })
+      },
     )
-      return
+
+    // 记录投递或恢复可能还在等待草稿保存。不能让拖动预览停留到确认弹窗关闭。
+    const job = useTrackerStore.getState().jobs.find((row) => row.id === jobId)
+
+    if (job && decideJobTransition(job, newStatus).kind !== 'change') return
 
     return save
   }
@@ -215,14 +224,19 @@ function BoardView({
 
     if (!currentJob || currentJob.status === newStatus) return
 
-    if (newStatus === 'offer' || newStatus === 'rejected') {
+    if (isTerminalStatus(newStatus)) {
       pendingMoveJobIdRef.current = itemId
-      setPendingMove({ jobId: itemId, newStatus })
+
+      setPendingMove({
+        jobId: itemId,
+        newStatus,
+        expectedRevision: currentJob.workflow_revision,
+      })
 
       return
     }
 
-    return commitMove(itemId, newStatus)
+    return commitMove(itemId, newStatus, currentJob.workflow_revision)
   }
 
   const scrollAreas = [

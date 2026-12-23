@@ -1,14 +1,40 @@
-import {
-  mergePendingCreationsIntoThreads,
-  removePendingCreationFromThreads,
-} from '../pending-creations.ts'
+import { mergePendingCreationsIntoThreads } from '../pending-creations.ts'
 import { applyCommentEventsToThreadReadStates } from '../read-state.ts'
-import type { ResumeCommentStore, ResumeCommentStoreState } from '../types.ts'
-import { orderThreads } from './order-threads'
+import type {
+  CommentMutationSnapshot,
+  ResumeCommentStore,
+  ResumeCommentStoreState,
+} from '../types.ts'
+import { mergeThreadUpdates } from './thread-updates'
+import { applyThreadChange, threadView } from './thread-view'
+
+function applyReceipt(
+  state: ResumeCommentStoreState,
+  input: Parameters<ResumeCommentStoreState['applyMutation']>[0],
+) {
+  return mergeThreadUpdates(state, {
+    source: 'receipt',
+    threads: input.thread ? [input.thread] : [],
+    events: [
+      { ...input.event, eventSeq: input.event.eventSeq || input.eventSeq },
+    ],
+    eventSeq: input.eventSeq,
+    removedThreadId: input.removedThreadId,
+  })
+}
+
+function finishMutation(state: ResumeCommentStoreState, entityKey: string) {
+  const optimisticMutations = { ...state.optimisticMutations }
+  const pendingEntities = { ...state.pendingEntities }
+
+  delete optimisticMutations[entityKey]
+  delete pendingEntities[entityKey]
+
+  return { optimisticMutations, pendingEntities }
+}
 
 export function createThreadActions(
   set: ResumeCommentStore['setState'],
-  get: ResumeCommentStore['getState'],
 ): Pick<
   ResumeCommentStoreState,
   | 'replaceThreads'
@@ -22,18 +48,25 @@ export function createThreadActions(
   return {
     replaceThreads: (input) =>
       set((state) => {
+        if (
+          input.eventSeq <
+          Math.max(state.lastEventSeq, state.events.at(-1)?.eventSeq ?? 0)
+        )
+          return state
+
         const threadsById = mergePendingCreationsIntoThreads(
           input.threads,
-          state.threadsById,
+          state.baseThreadsById,
           state.pendingCreationsByRequestId,
         )
 
+        const readStates = applyCommentEventsToThreadReadStates(
+          state.threadReadStateById,
+          input.events,
+        )
+
         return {
-          threadsById,
-          orderedThreadIds: orderThreads(
-            Object.values(threadsById),
-            state.scope,
-          ),
+          ...threadView(threadsById, state),
           events: input.events,
           accessibleScopes: state.scope
             ? state.accessibleScopes.map((scope) =>
@@ -43,160 +76,120 @@ export function createThreadActions(
               )
             : state.accessibleScopes,
           lastEventSeq: input.eventSeq,
-          threadReadStateById: applyCommentEventsToThreadReadStates(
-            state.threadReadStateById,
-            input.events,
+          threadReadStateById: Object.fromEntries(
+            Object.entries(readStates).filter(([id]) => threadsById[id]),
           ),
+          activeThreadId:
+            state.activeThreadId && threadsById[state.activeThreadId]
+              ? state.activeThreadId
+              : null,
+          hoveredThreadId:
+            state.hoveredThreadId && threadsById[state.hoveredThreadId]
+              ? state.hoveredThreadId
+              : null,
           lastError: null,
         }
       }),
-    applyMutation: (input) =>
+    applyMutation: (input) => set((state) => applyReceipt(state, input)),
+    applyOptimisticMutation: ({ entityKey, change }) => {
+      const snapshot: CommentMutationSnapshot = change ?? { kind: 'pending' }
+
       set((state) => {
-        const threadsById = { ...state.threadsById }
+        const mutationErrors = { ...state.mutationErrors }
 
-        if (input.removedThreadId) delete threadsById[input.removedThreadId]
-        if (input.thread) threadsById[input.thread.id] = input.thread
-
-        const threads = Object.values(threadsById)
+        delete mutationErrors[entityKey]
 
         return {
-          threadsById,
-          orderedThreadIds: orderThreads(threads, state.scope),
-          counts: input.counts,
-          events: [...state.events, input.event].slice(-500),
-          lastEventSeq: Math.max(state.lastEventSeq, input.eventSeq),
-          threadReadStateById: applyCommentEventsToThreadReadStates(
-            state.threadReadStateById,
-            [input.event],
-          ),
-          activeThreadId:
-            input.removedThreadId === state.activeThreadId
-              ? null
-              : state.activeThreadId,
+          ...threadView(state.baseThreadsById, {
+            scope: state.scope,
+            optimisticMutations: {
+              ...state.optimisticMutations,
+              [entityKey]: snapshot,
+            },
+          }),
+          pendingEntities: { ...state.pendingEntities, [entityKey]: true },
+          mutationErrors,
         }
-      }),
-    applyOptimisticMutation: (input) => {
-      const state = get()
-
-      const snapshot = {
-        threadsById: state.threadsById,
-        orderedThreadIds: state.orderedThreadIds,
-        counts: state.counts,
-        activeThreadId: state.activeThreadId,
-        hoveredThreadId: state.hoveredThreadId,
-      }
-
-      const threadsById = { ...state.threadsById }
-
-      if (input.removedThreadId) delete threadsById[input.removedThreadId]
-      if (input.thread) threadsById[input.thread.id] = input.thread
-
-      set({
-        threadsById,
-        orderedThreadIds: orderThreads(Object.values(threadsById), state.scope),
-        counts: input.counts ?? state.counts,
-        pendingEntities: { ...state.pendingEntities, [input.entityKey]: true },
-        mutationErrors: Object.fromEntries(
-          Object.entries(state.mutationErrors).filter(
-            ([key]) => key !== input.entityKey,
-          ),
-        ),
       })
 
       return snapshot
     },
-    commitMutation: (entityKey, input) => {
-      get().applyMutation(input)
-      get().finishPending(entityKey)
-    },
-    rollbackMutation: (entityKey, snapshot, message) =>
-      set((state) => ({
-        ...snapshot,
-        pendingEntities: Object.fromEntries(
-          Object.entries(state.pendingEntities).filter(
-            ([key]) => key !== entityKey,
-          ),
-        ),
-        mutationErrors: { ...state.mutationErrors, [entityKey]: message },
-      })),
-    applyRealtimePatch: (input) =>
+    commitMutation: (entityKey, input) =>
       set((state) => {
-        let threadsById = { ...state.threadsById }
+        const change = state.optimisticMutations[entityKey]
 
-        const pendingCreationsByRequestId = {
-          ...state.pendingCreationsByRequestId,
-        }
+        if (!change) return state
 
-        let activeThreadId = state.activeThreadId
-        let commentRenderKeys = state.commentRenderKeys
+        const finished = finishMutation(state, entityKey)
+        const current = { ...state, ...finished }
 
-        for (const event of input.events) {
-          if (!event.clientRequestId) continue
+        if (input) return { ...finished, ...applyReceipt(current, input) }
 
-          const pending = pendingCreationsByRequestId[event.clientRequestId]
+        // 服务端确认目标已不存在，按删除成功处理，不生成虚构事件。
+        const threads = applyThreadChange(state.baseThreadsById, change)
 
-          if (!pending) continue
+        if (change.kind !== 'remove' || threads[change.threadId])
+          return { ...finished, ...threadView(threads, current) }
 
-          if (event.commentId)
-            commentRenderKeys = {
-              ...commentRenderKeys,
-              [event.commentId]: pending.commentId,
-            }
+        const threadReadStateById = { ...state.threadReadStateById }
 
-          threadsById = removePendingCreationFromThreads(threadsById, pending)
-
-          if (pending.kind === 'thread' && activeThreadId === pending.threadId)
-            activeThreadId = event.threadId
-
-          delete pendingCreationsByRequestId[event.clientRequestId]
-        }
-
-        for (const event of input.events) {
-          if (event.type === 'thread_deleted' && event.threadId)
-            delete threadsById[event.threadId]
-        }
-
-        for (const thread of input.threads) threadsById[thread.id] = thread
-
-        const uniqueEvents = new Map(
-          state.events.map((event) => [event.eventSeq, event]),
-        )
-
-        for (const event of input.events)
-          uniqueEvents.set(event.eventSeq, event)
+        delete threadReadStateById[change.threadId]
 
         return {
-          threadsById,
-          orderedThreadIds: orderThreads(
-            Object.values(threadsById),
-            state.scope,
-          ),
-          events: [...uniqueEvents.values()]
-            .sort((left, right) => left.eventSeq - right.eventSeq)
-            .slice(-500),
-          lastEventSeq: Math.max(state.lastEventSeq, input.eventSeq),
-          threadReadStateById: applyCommentEventsToThreadReadStates(
-            state.threadReadStateById,
-            input.events,
-          ),
-          activeThreadId,
-          pendingCreationsByRequestId,
-          commentRenderKeys,
+          ...finished,
+          ...threadView(threads, current),
+          threadReadStateById,
+          activeThreadId:
+            state.activeThreadId === change.threadId
+              ? null
+              : state.activeThreadId,
+          hoveredThreadId:
+            state.hoveredThreadId === change.threadId
+              ? null
+              : state.hoveredThreadId,
         }
       }),
-    applyDocumentSync: (input) =>
+    rollbackMutation: (entityKey, snapshot, message) =>
       set((state) => {
-        const threadsById = { ...state.threadsById }
+        if (state.optimisticMutations[entityKey] !== snapshot) return state
 
-        for (const thread of input.threads) threadsById[thread.id] = thread
+        const finished = finishMutation(state, entityKey)
 
         return {
+          ...finished,
+          ...threadView(state.baseThreadsById, {
+            ...finished,
+            scope: state.scope,
+          }),
+          mutationErrors: { ...state.mutationErrors, [entityKey]: message },
+        }
+      }),
+    applyRealtimePatch: (input) =>
+      set((state) => mergeThreadUpdates(state, { ...input, source: 'events' })),
+    applyDocumentSync: (input) =>
+      set((state) => {
+        if (
+          state.scope &&
+          input.documentRevision < state.scope.documentRevision
+        )
+          return state
+
+        return {
+          ...mergeThreadUpdates(state, {
+            source: 'receipt',
+            threads: input.threads,
+            events: [input.event],
+            eventSeq: input.eventSeq,
+          }),
           scope: state.scope
             ? {
                 ...state.scope,
                 documentHash: input.documentHash,
                 documentRevision: input.documentRevision,
-                nextEventSeq: input.eventSeq,
+                nextEventSeq: Math.max(
+                  state.scope.nextEventSeq,
+                  input.eventSeq,
+                ),
               }
             : null,
           version: state.version
@@ -206,14 +199,6 @@ export function createThreadActions(
                 documentRevision: input.documentRevision,
               }
             : null,
-          threadsById,
-          orderedThreadIds: orderThreads(
-            Object.values(threadsById),
-            state.scope,
-          ),
-          counts: input.counts,
-          events: [...state.events, input.event].slice(-500),
-          lastEventSeq: Math.max(state.lastEventSeq, input.eventSeq),
         }
       }),
   }

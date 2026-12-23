@@ -1,6 +1,8 @@
 import type { MouseEvent } from 'react'
-import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
-import { useEffect, useState } from 'react'
+import {
+  ShareChangeUnconfirmed,
+  ShareSettingsConflict,
+} from '@/modules/share/contracts/publication'
 import { toast } from 'sonner'
 import {
   AlertDialog,
@@ -15,7 +17,7 @@ import {
 import { Spinner } from '@/components/ui/spinner'
 import useShareStore from '@/flows/share/store'
 import { useShareDialogFocus } from '../../hooks/use-share-dialog-focus'
-import { findShareById } from '@/modules/share/domain/status'
+import { useShareDialogSnapshot } from '../../hooks/use-share-dialog-snapshot'
 
 export default function DeleteDialog({
   returnFocusTo,
@@ -25,9 +27,7 @@ export default function DeleteDialog({
   const deleteDialogOpen = useShareStore((state) => state.deleteDialogOpen)
   const deleteShareId = useShareStore((state) => state.deleteShareId)
 
-  const share = useShareStore((state) =>
-    findShareById(state.pageShares, state.shares, deleteShareId),
-  )
+  const renderedShare = useShareDialogSnapshot(deleteDialogOpen, deleteShareId)
 
   const busy = useShareStore((state) =>
     Boolean(deleteShareId && state.pendingShareIds.includes(deleteShareId)),
@@ -37,27 +37,25 @@ export default function DeleteDialog({
 
   const dialogFocus = useShareDialogFocus(returnFocusTo)
 
-  const [retainedShare, setRetainedShare] = useState<ResumeShareRecord | null>(
-    null,
-  )
-
-  const renderedShare =
-    share ?? (retainedShare?.id === deleteShareId ? retainedShare : null)
-
-  useEffect(() => {
-    if (share) setRetainedShare(share)
-  }, [share])
-
   const handleDelete = async (event: MouseEvent<HTMLButtonElement>) => {
     event.preventDefault()
 
-    if (!deleteShareId) return
+    if (!renderedShare || renderedShare.id !== deleteShareId) return
 
     try {
-      await remove(deleteShareId)
+      await remove(renderedShare)
       toast.success('分享链接已永久删除')
-    } catch {
-      toast.error('删除失败')
+    } catch (error) {
+      if (error instanceof ShareSettingsConflict) {
+        closeDeleteDialog()
+        toast.error(error.message)
+
+        return
+      }
+
+      toast.error(
+        error instanceof ShareChangeUnconfirmed ? error.message : '删除失败',
+      )
     }
   }
 

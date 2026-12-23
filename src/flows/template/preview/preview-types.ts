@@ -1,9 +1,11 @@
+import { resumeReferenceDate } from '@/modules/resume/contracts/history'
 import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 
 export interface ResumePreviewRequest {
   accountId: string | null
   resumeId: string
   updatedAt: string
+  referenceDate?: string
   thumbnail?: boolean
   templateBinding?: ResumeTemplateBinding | null
 }
@@ -17,7 +19,7 @@ export interface ResumePreviewPaper {
 }
 
 export type ResumePreviewEntry = {
-  request: ResumePreviewRequest
+  request: ReturnType<typeof capturePreviewDate>
   version: string
   attempt: number
 } & (
@@ -38,7 +40,7 @@ export interface PreviewPreparation {
 }
 
 export type PrepareResumePreview = (
-  request: ResumePreviewRequest,
+  request: ReturnType<typeof capturePreviewDate>,
   signal: AbortSignal,
 ) => PreviewPreparation
 
@@ -47,6 +49,13 @@ export function resumePreviewKey(
   version = resumePreviewVersion(request),
 ): string {
   return request.thumbnail ? 'thumbnail:' + version : version
+}
+
+export function capturePreviewDate(request: ResumePreviewRequest) {
+  return {
+    ...request,
+    referenceDate: request.referenceDate ?? resumeReferenceDate(new Date()),
+  }
 }
 
 export function resumePreviewVersion(request: ResumePreviewRequest): string {
@@ -59,7 +68,7 @@ export function resumePreviewVersion(request: ResumePreviewRequest): string {
     binding?.source,
     binding?.templateId,
     binding?.templateVersion,
-    new Date().toISOString().slice(0, 10),
+    request.referenceDate ?? resumeReferenceDate(new Date()),
   ])
 }
 

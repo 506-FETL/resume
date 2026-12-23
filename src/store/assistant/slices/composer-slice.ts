@@ -3,6 +3,7 @@ import type { ExperienceSourceRelation } from '@/modules/experience/contracts/ty
 import type { StateCreator } from 'zustand'
 import type {
   AiMessage,
+  PendingMessageUpdate,
   AiReferencePart,
   AiUserReference,
 } from '@/modules/assistant/contracts/types'
@@ -33,7 +34,7 @@ export interface ComposerSlice {
   confirmationFeedback: string
   queuedMessages: AssistantSubmission[]
   pendingAssistantWrite: AiMessage | null
-  pendingMessageUpdates: AiMessage[]
+  pendingMessageUpdates: PendingMessageUpdate[]
   draftStorageFailed: boolean
   queuePaused: boolean
   runPhase: AssistantRunPhase

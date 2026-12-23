@@ -1,3 +1,4 @@
+import { resumeReferenceDate } from '@/modules/resume/contracts/history'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
 import { buildCommentAnchorDocument } from '@/modules/review/domain/anchors/document'
@@ -20,7 +21,7 @@ export default function LoadedPreview({
     state: ResumeDocumentState
   } | null>(null)
 
-  const referenceDate = useMemo(() => new Date().toISOString().slice(0, 10), [])
+  const referenceDate = useMemo(() => resumeReferenceDate(new Date()), [])
 
   const previewData = useMemo(
     () => buildTemplateResumeData(snapshot),

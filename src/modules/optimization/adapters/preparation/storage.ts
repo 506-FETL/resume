@@ -1,35 +1,18 @@
-import type {
-  ImportDraft,
-  PreparationRecord,
-} from '../../domain/preparation/types'
-import type { TemplateCreationDraft } from '@/modules/creation/contracts/creation'
-import { openDB } from 'idb'
+import {
+  isOfflineResumeId,
+  offlineResumeId,
+} from '@/modules/resume/contracts/identity'
+import type { PreparationRecord } from '../../domain/preparation/types'
+import {
+  preparationDatabase as database,
+  preparationScope,
+} from '@/lib/data/preparation-database'
 
 const listeners = new Set<() => void>()
 let revision = 0
 
-let connection: ReturnType<typeof openDB> | null = null
-
-const database = () => {
-  connection ??= openDB('resume-preparation', 1, {
-    upgrade(db) {
-      db.createObjectStore('drafts')
-      db.createObjectStore('records')
-    },
-  }).catch((error) => {
-    connection = null
-
-    throw error
-  })
-
-  return connection
-}
-
-export const preparationScope = (ownerId: string | null) =>
-  ownerId ? `account:${ownerId}` : 'guest'
-
 function recordKey(resumeId: string, ownerId: string | null) {
-  if (!resumeId.startsWith('local-') && !ownerId)
+  if (!isOfflineResumeId(resumeId) && !ownerId)
     throw new Error('请登录后读取这份简历的检查记录')
 
   return `${preparationScope(ownerId)}:${resumeId}`
@@ -47,26 +30,6 @@ export const subscribePreparation = (listener: () => void) => {
 }
 
 export const getPreparationRevision = () => revision
-
-export async function loadImportDraft(
-  scope: string,
-): Promise<ImportDraft | null> {
-  const db = await database()
-
-  return (await db.get('drafts', scope)) ?? null
-}
-
-export async function saveImportDraft(
-  scope: string,
-  draft: ImportDraft | null,
-) {
-  const db = await database()
-
-  if (draft) await db.put('drafts', structuredClone(draft), scope)
-  else await db.delete('drafts', scope)
-
-  notify()
-}
 
 export async function findPreparation(
   resumeId: string,
@@ -179,7 +142,7 @@ export async function reserveDerivedPreparationId(
 
   const targetId: string =
     (await tx.store.get(storageKey)) ??
-    `${offline ? 'local-' : ''}${crypto.randomUUID()}`
+    (offline ? offlineResumeId(crypto.randomUUID()) : crypto.randomUUID())
 
   await tx.store.put(targetId, storageKey)
   await tx.done
@@ -196,23 +159,4 @@ export async function completeDerivedPreparation(key: string, draftId: string) {
     await tx.store.delete(storageKey)
 
   await tx.done
-}
-
-export async function loadTemplateCreationDraft(
-  key: string,
-): Promise<TemplateCreationDraft | null> {
-  const db = await database()
-
-  return (await db.get('drafts', `template-creation:${key}`)) ?? null
-}
-
-export async function saveTemplateCreationDraft(
-  key: string,
-  draft: TemplateCreationDraft | null,
-) {
-  const db = await database()
-  const storageKey = `template-creation:${key}`
-
-  if (draft) await db.put('drafts', structuredClone(draft), storageKey)
-  else await db.delete('drafts', storageKey)
 }

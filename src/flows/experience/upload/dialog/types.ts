@@ -1,30 +1,5 @@
-import type {
-  ExperienceSourceReference,
-  ExtractedExperienceFile,
-} from '@/modules/experience/contracts/types'
-
-export type UploadTab = 'files' | 'paste'
-
-export type UploadJob = {
-  tab: UploadTab
-  operationId: string
-  sourceId?: string
-  name: string
-  archiveName?: string
-  file?: File
-  text?: string
-  extracted?: ExtractedExperienceFile
-  status:
-    | 'queued'
-    | 'reading'
-    | 'saving'
-    | 'ready'
-    | 'failed'
-    | 'unknown'
-    | 'cancelled'
-  error?: string
-  controller: AbortController
-}
+import type { ExperienceSourceReference } from '@/modules/experience/contracts/types'
+import type { UploadTab } from '../queue'
 
 export interface ExperienceUploadDialogProps {
   returnFocusTo?: HTMLElement | null

@@ -4,7 +4,6 @@ import cloneDeep from 'lodash/cloneDeep'
 import { notifyWorkingDocumentPersisted } from '@/modules/resume/application/working-document-sync'
 import { createResumeSaveQueue } from '@/modules/resume/application/save-queue'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import { updateOfflineResume } from '@/composition/resume/offline/local-changes'
 import { hasCompleteResumeEntryIds } from '@/modules/resume/contracts/schema/entry-id'
 import { getTimestamp } from '@/utils/date'
 import { mapSourceToPersistedSnapshot } from '@/modules/resume/domain/snapshot'
@@ -52,6 +51,7 @@ export function createSyncSlice(
     const offline = state.mode === 'offline' || isOfflineResumeId(resumeId)
     const manager = state.docManager
     const handle = state.docHandle
+    const saveOffline = state.saveOffline
 
     if (!offline && (!manager || !handle || !manager.canPersist())) return null
 
@@ -74,12 +74,18 @@ export function createSyncSlice(
       current.currentResumeId === resumeId &&
       current.documentSessionId === session
 
-    return queue.capture(resumeId, async () => {
+    const persist = queue.capture(resumeId, async () => {
       set((current) => (isCurrent(current) ? { isSyncing: true } : {}))
 
       try {
         if (offline) {
-          await updateOfflineResume(resumeId, snapshot!)
+          if (!saveOffline) throw new Error('本地简历尚未就绪，请重新打开')
+
+          await saveOffline(
+            snapshot!,
+            revision,
+            () => isCurrent(get()) && get().documentChangeRevision === revision,
+          )
         } else {
           await manager!.saveToSupabase(handle!, { config: payload! }, doc)
 
@@ -122,6 +128,18 @@ export function createSyncSlice(
         throw error
       }
     })
+
+    if (!offline) return persist
+
+    return () => {
+      const current = get()
+
+      // 已经入队的保存可在卸载后完成，旧定时器不能再提交已被替代的草稿。
+      if (!isCurrent(current) || current.documentChangeRevision !== revision)
+        return Promise.resolve()
+
+      return persist()
+    }
   }
 
   return {

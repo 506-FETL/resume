@@ -1,3 +1,3 @@
-export * from './code-block-button'
+export { CodeBlockButton } from './code-block-button'
 
-export * from './use-code-block'
+export { canToggle } from './use-code-block'

@@ -1,3 +1,4 @@
+import { SHARE_LABEL_LIMIT } from '@/modules/share/contracts/management'
 import { useId } from 'react'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -29,7 +30,7 @@ export default function LinkFields({
           value={label}
           onChange={(event) => onLabelChange(event.target.value)}
           placeholder='选填'
-          maxLength={120}
+          maxLength={SHARE_LABEL_LIMIT}
           disabled={disabled}
         />
       </Field>

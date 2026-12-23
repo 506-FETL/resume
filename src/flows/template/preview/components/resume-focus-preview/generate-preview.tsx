@@ -12,6 +12,7 @@ export async function generateResumePreview(
   signal: AbortSignal,
   retry: boolean,
   thumbnail: boolean,
+  projectionReferenceDate: string,
 ) {
   signal.throwIfAborted()
 
@@ -38,6 +39,7 @@ export async function generateResumePreview(
           <ResumeThumbnailContext value={thumbnail}>
             <PreviewGenerator
               snapshot={snapshot}
+              projectionReferenceDate={projectionReferenceDate}
               signal={signal}
               retry={retry}
               onReady={(paper) => {

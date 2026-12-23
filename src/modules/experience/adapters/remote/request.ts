@@ -50,6 +50,10 @@ export async function request<T>(
       detail?.error ?? '职业档案暂时无法读取，请稍后重试。',
       detail?.code ?? 'unavailable',
       response.status >= 500 ? 'unknown' : 'rejected',
+      detail?.code === 'source_name_conflict' &&
+        typeof detail.currentName === 'string'
+        ? detail.currentName
+        : undefined,
     )
   }
 

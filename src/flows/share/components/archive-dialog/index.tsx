@@ -1,6 +1,8 @@
 import type { MouseEvent } from 'react'
-import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
-import { useEffect, useState } from 'react'
+import {
+  ShareChangeUnconfirmed,
+  ShareSettingsConflict,
+} from '@/modules/share/contracts/publication'
 import { toast } from 'sonner'
 import {
   AlertDialog,
@@ -15,7 +17,7 @@ import {
 import { Spinner } from '@/components/ui/spinner'
 import useShareStore from '@/flows/share/store'
 import { useShareDialogFocus } from '../../hooks/use-share-dialog-focus'
-import { findShareById } from '@/modules/share/domain/status'
+import { useShareDialogSnapshot } from '../../hooks/use-share-dialog-snapshot'
 
 export default function ArchiveDialog({
   returnFocusTo,
@@ -25,8 +27,9 @@ export default function ArchiveDialog({
   const archiveDialogOpen = useShareStore((state) => state.archiveDialogOpen)
   const archiveShareId = useShareStore((state) => state.archiveShareId)
 
-  const share = useShareStore((state) =>
-    findShareById(state.pageShares, state.shares, archiveShareId),
+  const renderedShare = useShareDialogSnapshot(
+    archiveDialogOpen,
+    archiveShareId,
   )
 
   const busy = useShareStore((state) =>
@@ -37,27 +40,25 @@ export default function ArchiveDialog({
 
   const dialogFocus = useShareDialogFocus(returnFocusTo)
 
-  const [retainedShare, setRetainedShare] = useState<ResumeShareRecord | null>(
-    null,
-  )
-
-  const renderedShare =
-    share ?? (retainedShare?.id === archiveShareId ? retainedShare : null)
-
-  useEffect(() => {
-    if (share) setRetainedShare(share)
-  }, [share])
-
   const handleArchive = async (event: MouseEvent<HTMLButtonElement>) => {
     event.preventDefault()
 
-    if (!archiveShareId) return
+    if (!renderedShare || renderedShare.id !== archiveShareId) return
 
     try {
-      await archive(archiveShareId)
+      await archive(renderedShare)
       toast.success('分享已归档')
-    } catch {
-      toast.error('归档失败')
+    } catch (error) {
+      if (error instanceof ShareSettingsConflict) {
+        closeArchiveDialog()
+        toast.error(error.message)
+
+        return
+      }
+
+      toast.error(
+        error instanceof ShareChangeUnconfirmed ? error.message : '归档失败',
+      )
     }
   }
 

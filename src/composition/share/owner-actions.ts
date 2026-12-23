@@ -1,5 +1,6 @@
 export {
   archiveResumeShare,
+  cancelPendingShare,
   deleteResumeShare,
   setResumeShareActive,
   updateResumeShareSettings,

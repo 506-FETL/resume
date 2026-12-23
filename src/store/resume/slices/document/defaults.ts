@@ -16,6 +16,7 @@ export const documentDefaults: Pick<
   | 'entryIdMigrationReady'
   | 'documentChangeRevision'
   | 'documentSessionId'
+  | 'saveOffline'
 > = {
   mode: null,
   currentResumeId: null,
@@ -31,6 +32,7 @@ export const documentDefaults: Pick<
   entryIdMigrationReady: false,
   documentChangeRevision: 0,
   documentSessionId: 0,
+  saveOffline: null,
 }
 
 export class ResumeLoadSupersededError extends Error {

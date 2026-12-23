@@ -1,3 +1,4 @@
+import { captureCommentEdit } from '../../../domain/comment-edit'
 import type { ResumeCommentStore, ResumeCommentStoreState } from '../types.ts'
 
 export function createInteractionActions(
@@ -13,6 +14,7 @@ export function createInteractionActions(
   | 'setHoveredThread'
   | 'setSelection'
   | 'setDraft'
+  | 'beginCommentEdit'
   | 'clearDraft'
   | 'preserveDraftsForNextScope'
   | 'beginRelink'
@@ -60,17 +62,63 @@ export function createInteractionActions(
     setActiveThread: (threadId) => set({ activeThreadId: threadId }),
     setHoveredThread: (threadId) => set({ hoveredThreadId: threadId }),
     setSelection: (selection) => set({ selection }),
+    beginCommentEdit: (thread, commentId, acceptLatest = false) =>
+      set((state) => {
+        const key = `edit:${commentId}`
+        const target = captureCommentEdit(thread, commentId)
+
+        if (!target || target.scopeId !== state.scope?.id) return state
+        if (state.editTargetsByKey[key] && !acceptLatest) return state
+
+        const mutationErrors = { ...state.mutationErrors }
+
+        delete mutationErrors[`comment:${commentId}:edit`]
+
+        return {
+          editTargetsByKey: { ...state.editTargetsByKey, [key]: target },
+          draftsByThreadKey: {
+            ...state.draftsByThreadKey,
+            [key]: state.draftsByThreadKey[key] ?? target.originalBody,
+          },
+          mutationErrors,
+        }
+      }),
     setDraft: (threadKey, value) =>
-      set((state) => ({
-        draftsByThreadKey: { ...state.draftsByThreadKey, [threadKey]: value },
-      })),
+      set((state) => {
+        let editTargetsByKey = state.editTargetsByKey
+
+        if (threadKey.startsWith('edit:') && !editTargetsByKey[threadKey]) {
+          const id = threadKey.slice('edit:'.length)
+
+          const thread = Object.values(state.baseThreadsById).find((item) =>
+            item.comments.some((comment) => comment.id === id),
+          )
+
+          const target = thread && captureCommentEdit(thread, id)
+
+          if (!target) return state
+
+          editTargetsByKey = { ...editTargetsByKey, [threadKey]: target }
+        }
+
+        return {
+          draftsByThreadKey: { ...state.draftsByThreadKey, [threadKey]: value },
+          editTargetsByKey,
+        }
+      }),
     clearDraft: (threadKey) =>
       set((state) => {
         const drafts = { ...state.draftsByThreadKey }
+        const editTargetsByKey = { ...state.editTargetsByKey }
+        const mutationErrors = { ...state.mutationErrors }
+        const target = editTargetsByKey[threadKey]
 
         delete drafts[threadKey]
+        delete editTargetsByKey[threadKey]
 
-        return { draftsByThreadKey: drafts }
+        if (target) delete mutationErrors[`comment:${target.commentId}:edit`]
+
+        return { draftsByThreadKey: drafts, editTargetsByKey, mutationErrors }
       }),
     preserveDraftsForNextScope: () => set({ preserveDraftsOnNextScope: true }),
     beginRelink: (relinkThreadId) =>
@@ -99,6 +147,9 @@ export function createInteractionActions(
       }),
     markThreadReadLocally: (threadId, eventSeq) => {
       const state = get()
+
+      if (!state.baseThreadsById[threadId]) return
+
       const current = state.threadReadStateById[threadId]
 
       set({

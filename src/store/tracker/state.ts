@@ -1,9 +1,12 @@
 import { companyJobsChanged } from '@/store/tracker/company-reads'
-import type { ReopenProcessInput } from '@/modules/tracker/contracts/jobs'
+import { assertWorkflowRevision } from '@/modules/tracker/contracts/commands'
+import { WorkflowRevisionConflict } from '@/modules/tracker/contracts/errors'
+import { decideJobTransition } from '@/modules/tracker/domain/process/workflow'
 import { create } from 'zustand'
 import {
   assertTrackerAccountScope,
   getTrackerAccountScope,
+  onTrackerVisitEnd,
   subscribeTrackerAccountScope,
 } from '@/store/tracker/account-scope'
 import { emptyTrackerPages } from '../../modules/tracker/application/queries/job-pages'
@@ -32,13 +35,15 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
     ...createTrackerSubmissions(get, set),
     correctJobStatus: (...args) => get().changeJobStatus(...args),
     reopenQueue: [],
-    requestReopen: (jobId, target = 'interview') =>
-      new Promise<void>((resolve) => {
-        const job = get().jobs.find((row) => row.id === jobId)
+    requestReopen: async (jobId, target = 'interview') => {
+      const scope = getTrackerAccountScope()
+      const snapshot = await persistence.prepareWorkflowCommand(jobId)
 
+      assertTrackerAccountScope(scope)
+
+      return new Promise<void>((resolve) => {
         if (
-          !job ||
-          job.status !== 'rejected' ||
+          snapshot.status !== 'rejected' ||
           get().reopenQueue.some((request) => request.jobId === jobId)
         )
           return resolve()
@@ -46,10 +51,18 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
         set((state) => ({
           reopenQueue: [
             ...state.reopenQueue,
-            { jobId, target, eventId: crypto.randomUUID(), resolve },
+            {
+              jobId,
+              target,
+              eventId: crypto.randomUUID(),
+              expectedRevision: snapshot.revision,
+              expectedArchived: snapshot.archived,
+              resolve,
+            },
           ],
         }))
-      }),
+      })
+    },
     finishReopen: () => {
       const current = get().reopenQueue[0]
 
@@ -57,22 +70,29 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
       current?.resolve()
     },
     submissionQueue: [],
-    requestSubmission: (jobId) =>
-      new Promise<void>((resolve) => {
-        const job = get().jobs.find((row) => row.id === jobId)
+    requestSubmission: async (jobId) => {
+      const scope = getTrackerAccountScope()
+      const snapshot = await persistence.prepareWorkflowCommand(jobId)
 
-        if (!job || job.user_id !== getTrackerAccountScope().userId)
-          return resolve()
+      assertTrackerAccountScope(scope)
+
+      return new Promise<void>((resolve) => {
         if (get().submissionQueue.some((request) => request.jobId === jobId))
           return resolve()
 
         set((state) => ({
           submissionQueue: [
             ...state.submissionQueue,
-            { id: crypto.randomUUID(), jobId, resolve },
+            {
+              id: crypto.randomUUID(),
+              jobId,
+              expectedWorkflowRevision: snapshot.revision,
+              resolve,
+            },
           ],
         }))
-      }),
+      })
+    },
     finishSubmission: () => {
       const current = get().submissionQueue[0]
 
@@ -82,27 +102,49 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
 
       current?.resolve()
     },
-    changeJobStatus: (id, target, fields = {}) => {
-      const job = get().jobs.find((row) => row.id === id)
+    changeJobStatus: async (id, target, fields = {}, expectedRevision) => {
+      const scope = getTrackerAccountScope()
+      let job = get().jobs.find((row) => row.id === id)
+
+      if (!job) {
+        await get().ensureJobLoaded(id)
+        assertTrackerAccountScope(scope)
+        job = get().jobs.find((row) => row.id === id)
+      }
+      if (!job) throw new Error('该职位已删除或不可用')
 
       if (
-        job?.status === 'rejected' &&
-        ['applied', 'assessment', 'screen', 'written', 'interview'].includes(
-          target,
-        )
+        expectedRevision !== undefined &&
+        job.workflow_revision !== expectedRevision
       )
-        return get().requestReopen(
-          id,
-          target === 'applied'
-            ? 'interview'
-            : (target as ReopenProcessInput['target']),
-        )
-      if (target === 'applied' && !job?.has_submission)
+        throw new WorkflowRevisionConflict()
+
+      const decision = decideJobTransition(job, target)
+
+      if (decision.kind === 'reopen')
+        return get().requestReopen(id, decision.target)
+      if (decision.kind === 'record-submission')
         return get().requestSubmission(id)
 
-      return get()
-        .ensureJobLoaded(id)
-        .then(() => persistence.changeJobStatus(id, target, fields))
+      if (job.workflowLoaded === false) {
+        const origin = job.workflow_revision
+
+        await get().ensureJobLoaded(id)
+        assertTrackerAccountScope(scope)
+
+        const loaded = get().jobs.find((row) => row.id === id)
+
+        if (!loaded || origin === undefined)
+          throw new WorkflowRevisionConflict()
+
+        assertWorkflowRevision(loaded, origin)
+      }
+
+      const snapshot = await persistence.prepareWorkflowCommand(id)
+
+      assertTrackerAccountScope(scope)
+
+      return persistence.changeJobStatus(id, target, fields, snapshot.revision)
     },
     // 初始状态
     jobs: [],
@@ -201,6 +243,8 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
       if (
         !state.isSelectMode ||
         !state.scopeComplete ||
+        !state.queryPeriod ||
+        before.queryPeriod !== state.queryPeriod ||
         before.accountScope !== state.accountScope ||
         before.showArchived !== state.showArchived ||
         before.filterStatus !== state.filterStatus ||
@@ -211,11 +255,13 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
       )
         return
 
+      const period = state.queryPeriod
+
       set((state) => {
         const inRange = state.jobs.filter((job) => state.viewJobIds.has(job.id))
 
         const selectableJobs = filterJobs(
-          Date.now(),
+          period,
           state.filterCompanyId
             ? inRange.filter(
                 (job) => job.tracker_company_id === state.filterCompanyId,
@@ -340,6 +386,8 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
     },
   }
 })
+
+onTrackerVisitEnd(() => useTrackerStore.getState().resetJobPages())
 
 // 即使页面已卸载，身份变化也必须同步终止旧队列；这里不发起网络请求。
 subscribeTrackerAccountScope(() => {

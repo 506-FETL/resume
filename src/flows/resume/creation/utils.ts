@@ -7,7 +7,7 @@ import { DEFAULT_VISIBILITY } from '@/modules/resume/contracts/schema/visibility
 import type {
   CreationTemplateSelection,
   ImportDraft,
-} from '@/modules/optimization/domain/preparation/types'
+} from '@/modules/creation/contracts/drafts'
 import type { TemplateCatalogItem } from '@/modules/template/contracts/source'
 import { resumeHtmlToText } from '@/lib/html/resume-text'
 import { hasResumeContent } from '@/composition/import/mapping'

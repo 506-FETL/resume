@@ -1,4 +1,4 @@
-import { historyComponent } from '../../utils/load-component'
+import { loadComponent } from '@/lib/loading/load-component'
 import { History as HistoryIcon, RefreshCcw } from 'lucide-react'
 import { useEffect } from 'react'
 import { createDeferredComponent } from '@/components/deferred-content'
@@ -25,7 +25,7 @@ import { useHistoryDetailPanelState } from '../detail-panel/use-detail-panel-sta
 import HistoryTimeline from '../timeline'
 
 const HistoryDetailPanel = createDeferredComponent(
-  historyComponent(() => import('../detail-panel'), 'HistoryDetailPanel'),
+  loadComponent(() => import('../detail-panel'), 'HistoryDetailPanel'),
   '版本详情',
   <HistoryDetailSkeleton />,
   { wrapFallback: false },

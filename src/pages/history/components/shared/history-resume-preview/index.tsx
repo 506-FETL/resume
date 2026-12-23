@@ -1,3 +1,4 @@
+import { resumeReferenceDate } from '@/modules/resume/contracts/history'
 import type { RefObject } from 'react'
 import type {
   ResumeDocumentState,
@@ -33,8 +34,7 @@ interface HistoryResumePreviewProps {
 function HistoryResumePreview(props: HistoryResumePreviewProps) {
   const cache = use(HistoryPaperContext)
 
-  const date =
-    props.projectionReferenceDate ?? new Date().toISOString().slice(0, 10)
+  const date = props.projectionReferenceDate ?? resumeReferenceDate(new Date())
 
   const [cached, setCached] = useState(() => cache?.paper)
 

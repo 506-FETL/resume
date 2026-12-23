@@ -2,51 +2,61 @@ import supabase from '@/lib/transport/supabase/client'
 import { needsPassword, confirmActivation } from './pending-activation'
 import {
   UnknownActivationResult,
+  ShareActivationRejected,
   SharePasswordRequired,
+  ShareChangeUnconfirmed,
+  ShareSettingsConflict,
 } from '../../contracts/publication'
+import type { ShareSettingsWrite } from '../../contracts/management'
 import { getDatabaseFunctionUrl } from '@/lib/supabase/edge-functions'
 
-/** 撤销 / 启用 */
-export async function setResumeShareActive(
-  shareId: string,
-  isActive: boolean,
-  protectedLink = false,
+async function changeState(
+  id: string,
+  expectedRevision: number,
+  action: 'enable' | 'disable' | 'archive' | 'delete' | 'cancel_pending',
+  operationId?: string,
 ) {
-  const guarded = isActive && (protectedLink || needsPassword(shareId))
+  const { data, error, status } = await supabase.rpc('change_share_state', {
+    p_share_id: id,
+    p_expected_revision: expectedRevision,
+    p_action: action,
+    p_operation_id: operationId ?? null,
+    p_require_password: action === 'enable' && needsPassword(id),
+  })
 
-  const query = supabase
-    .from('resume_shares')
-    .update({ is_active: isActive })
-    .eq('id', shareId)
-
-  // 密码条件与启用在同一条 UPDATE 内生效，避免先读后写之间的状态变化。
-  if (guarded) query.eq('has_password', true)
-
-  const { data, error } = await query
-    .select('is_active,has_password,updated_at,view_count,last_viewed_at')
-    .single()
-
-  if (guarded && !data?.has_password) throw new SharePasswordRequired()
+  if (error?.code === 'PS401') throw new SharePasswordRequired()
+  if (error?.code === 'PS409') throw new ShareSettingsConflict()
+  if (error && (!status || status === 408 || status >= 500))
+    throw new ShareChangeUnconfirmed(error)
   if (error) throw error
-  if (guarded) confirmActivation(shareId)
 
   return data
 }
 
+export async function setResumeShareActive(
+  id: string,
+  active: boolean,
+  revision: number,
+) {
+  const saved = await changeState(id, revision, active ? 'enable' : 'disable')
+
+  if (
+    saved?.is_active !== active ||
+    !Number.isSafeInteger(saved.settings_revision)
+  )
+    throw new ShareChangeUnconfirmed()
+  if (saved.has_password) confirmActivation(id)
+
+  return saved
+}
+
 export async function updateResumeShareSettings(
   shareId: string,
-  settings: {
-    label: string | null
-    expiresAt: string | null
-    password: string | null | undefined
-    allowComments: boolean
-    showPhone?: boolean
-    showEmail?: boolean
-    activate?: true
-  },
+  command: ShareSettingsWrite,
   assertCurrent?: (ownerId?: string) => void,
-  verifyPassword = false,
-): Promise<void> {
+): Promise<number> {
+  const activating = 'activationOperationId' in command
+
   const {
     data: { session },
   } = await supabase.auth.getSession()
@@ -66,71 +76,98 @@ export async function updateResumeShareSettings(
     body: JSON.stringify({
       op: 'update_settings',
       shareId,
-      label: settings.label,
-      expiresAt: settings.expiresAt,
-      allowComments: settings.allowComments,
-      showPhone: settings.showPhone,
-      showEmail: settings.showEmail,
-      activate: settings.activate,
-      ...(settings.password !== undefined
-        ? { password: settings.password }
-        : {}),
+      ...(activating
+        ? {
+            activate: true,
+            activationOperationId: command.activationOperationId,
+            expectedRevision: 0,
+            password: command.password,
+          }
+        : { expectedRevision: command.expectedRevision, ...command.changes }),
     }),
   }).catch((error: unknown) => {
-    if (settings.activate)
+    if (activating)
       throw new UnknownActivationResult('尚未确认链接是否启用', {
         cause: error,
       })
 
-    throw error
+    throw new ShareChangeUnconfirmed(error)
   })
 
   if (!response.ok) {
-    if (
-      settings.activate &&
-      (response.status >= 500 || response.status === 408)
-    )
+    if (activating && (response.status >= 500 || response.status === 408))
       throw new UnknownActivationResult('尚未确认链接是否启用')
 
-    const text = await response.text().catch(() => '')
+    const payload = await response.json().catch(() => null)
 
-    throw new Error(`更新分享设置失败: ${text}`)
+    if (
+      (response.status === 409 &&
+        payload?.error === 'share_settings_conflict') ||
+      (response.status === 404 && payload?.error === 'not_found')
+    )
+      throw new ShareSettingsConflict()
+    if (response.status === 409 && payload?.error === 'password_required')
+      throw new SharePasswordRequired()
+
+    if (activating) {
+      if (
+        response.status === 400 &&
+        [
+          'label_too_long',
+          'password_too_long',
+          'invalid_expiry',
+          'invalid_activation',
+          'invalid_contact_policy',
+        ].includes(payload?.error)
+      )
+        throw new ShareActivationRejected('分享设置不符合要求，请修改后重试')
+
+      throw new UnknownActivationResult('尚未确认链接是否启用')
+    }
+
+    if (response.status >= 500 || response.status === 408)
+      throw new ShareChangeUnconfirmed()
+
+    throw new Error('更新分享设置失败，请稍后重试')
   }
 
-  if (
-    !settings.activate &&
-    settings.password &&
-    (verifyPassword || needsPassword(shareId))
-  ) {
-    assertCurrent?.()
+  assertCurrent?.()
 
-    const { data, error } = await supabase
-      .from('resume_shares')
-      .select('has_password')
-      .eq('id', shareId)
-      .single()
+  const result = await response.json().catch(() => null)
 
-    if (error) throw error
-    if (!data?.has_password) throw new SharePasswordRequired()
+  assertCurrent?.()
 
+  if (!result?.ok || !Number.isSafeInteger(result.settingsRevision))
+    throw new ShareChangeUnconfirmed()
+  if (!activating && command.changes.password === null)
     confirmActivation(shareId)
-  }
+
+  return result.settingsRevision as number
 }
 
-export async function archiveResumeShare(shareId: string): Promise<void> {
-  const { error } = await supabase.rpc('archive_resume_share', {
-    p_share_id: shareId,
-  })
-
-  if (error) throw error
+export async function archiveResumeShare(
+  id: string,
+  revision: number,
+): Promise<void> {
+  await changeState(id, revision, 'archive')
 }
 
-export async function deleteResumeShare(shareId: string): Promise<void> {
-  const { error } = await supabase.rpc('delete_resume_share_permanently', {
-    p_share_id: shareId,
-  })
+export async function deleteResumeShare(
+  id: string,
+  revision: number,
+): Promise<void> {
+  const saved = await changeState(id, revision, 'delete')
 
-  if (error) throw error
+  if (saved?.id !== id) throw new ShareChangeUnconfirmed()
 
-  confirmActivation(shareId)
+  confirmActivation(id)
+}
+
+export async function cancelPendingShare(
+  id: string,
+  operationId: string,
+): Promise<void> {
+  const saved = await changeState(id, 0, 'cancel_pending', operationId)
+
+  if (saved?.id !== id) throw new ShareChangeUnconfirmed()
 }

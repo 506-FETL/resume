@@ -145,6 +145,13 @@ export default function SourceDetail({
           source={source}
           detail={current}
           onLoaded={setDetail}
+          onRenamed={(updatedSource) =>
+            setDetail((current) =>
+              current?.source.id === updatedSource.id
+                ? { ...current, source: updatedSource }
+                : current,
+            )
+          }
           preparedOriginal={original}
         />
       )}

@@ -1,5 +1,5 @@
 import { FileText } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { LoadingRegion } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
 import {
@@ -58,35 +58,43 @@ export function ExperienceResumeRelations({
     retry,
   } = useResumeOptions(open, ownerId)
 
-  const linked = references?.some(
+  const requestRef = useRef<AbortController | null>(null)
+
+  const linked = references?.find(
     (item) => item.sourceId === reference.sourceId,
   )
 
   useEffect(() => {
-    if (!open || !targetId) return
+    if (!open || !targetId || !ownerId) return
 
-    let active = true
+    const request = new AbortController()
 
+    requestRef.current = request
     setReferences(null)
     setError(null)
+    setSaving(false)
 
-    getExperienceRelations({ target: 'resume', targetId })
+    getExperienceRelations({
+      target: 'resume',
+      targetId,
+      signal: request.signal,
+    })
       .then((next) => {
-        if (active) setReferences(next)
+        if (!request.signal.aborted) setReferences(next)
       })
       .catch((cause) => {
-        if (active) setError(experienceError(cause))
+        if (!request.signal.aborted) setError(experienceError(cause))
       })
 
     return () => {
-      active = false
+      request.abort()
     }
-  }, [targetId, open, attempt])
+  }, [targetId, open, attempt, ownerId])
 
   async function toggleRelation() {
-    if (!references) return
+    const signal = requestRef.current?.signal
 
-    const generation = useExperienceSourcesStore.getState().generation
+    if (!references || saving || !signal || signal.aborted) return
 
     setSaving(true)
     setError(null)
@@ -95,18 +103,21 @@ export function ExperienceResumeRelations({
       const next = await setExperienceRelations({
         target: 'resume',
         targetId,
-        references: linked
-          ? references.filter((item) => item.sourceId !== reference.sourceId)
-          : [...references, reference],
+        changes: [
+          {
+            sourceId: reference.sourceId,
+            expectedVersionId: linked?.versionId ?? null,
+            versionId: linked ? null : reference.versionId,
+          },
+        ],
+        signal,
       })
 
-      if (generation !== useExperienceSourcesStore.getState().generation) return
-
-      setReferences(next)
+      if (!signal.aborted) setReferences(next)
     } catch (cause) {
-      setError(experienceError(cause))
+      if (!signal.aborted) setError(experienceError(cause))
     } finally {
-      setSaving(false)
+      if (!signal.aborted) setSaving(false)
     }
   }
 

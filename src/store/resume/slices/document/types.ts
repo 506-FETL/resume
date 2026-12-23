@@ -19,6 +19,13 @@ export interface DocumentSlice {
   entryIdMigrationReady: boolean
   documentChangeRevision: number
   documentSessionId: number
+  saveOffline:
+    | ((
+        snapshot: ResumeLoadResult['snapshot'],
+        revision: number,
+        isStable: () => boolean,
+      ) => Promise<void>)
+    | null
 
   loadResumeData: (
     resumeId: string,

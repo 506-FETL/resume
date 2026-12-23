@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils'
 import { NEXT_ACTION_TONE_CLASSES } from '../../../const'
 import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
 import useTrackerStore from '../../../store'
-import { getNextActionBadge } from '../../../utils'
+import { useTrackerRules } from '../../../utils/current'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 interface NextActionSectionProps {
@@ -27,6 +27,7 @@ interface NextActionSectionProps {
 }
 
 interface FollowUpDraft {
+  expectedRevision: number | undefined
   action: string
   date: string | null
 }
@@ -45,6 +46,11 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
   const titleId = useId()
   const inputId = useId()
   const reduce = useReducedMotion()
+
+  const expectedRevision = draft
+    ? draft.expectedRevision
+    : job.workflow_revision
+
   const action = draft?.action ?? job.next_action ?? ''
   const date = draft ? draft.date : (job.next_action_date ?? null)
 
@@ -52,7 +58,7 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
     action.trim() !== (job.next_action ?? '').trim() ||
     date !== (job.next_action_date ?? null)
 
-  const badge = getNextActionBadge(job)
+  const badge = useTrackerRules()?.getNextActionBadge(job)
   const selectedDate = date ? dayjs(date).toDate() : undefined
   const hasSavedAction = Boolean(job.next_action || job.next_action_date)
   const badgeLabel = saving ? '保存中' : isDirty ? '未保存' : badge?.label
@@ -78,7 +84,7 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
   }
 
   const chooseDate = (value: string | null) => {
-    setDraft({ action, date: value })
+    setDraft({ expectedRevision, action, date: value })
     handleDateOpenChange(false)
   }
 
@@ -88,10 +94,14 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
     setSaving(true)
 
     try {
-      await saveJobFields(job.id, {
-        next_action: action.trim() || null,
-        next_action_date: date,
-      })
+      await saveJobFields(
+        job.id,
+        {
+          next_action: action.trim() || null,
+          next_action_date: date,
+        },
+        expectedRevision,
+      )
 
       setDraft(null)
       handleOpenChange(false)
@@ -117,7 +127,12 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
     setSaving(true)
 
     try {
-      await saveJobFields(job.id, { next_action: null, next_action_date: null })
+      await saveJobFields(
+        job.id,
+        { next_action: null, next_action_date: null },
+        expectedRevision,
+      )
+
       setDraft(null)
       handleOpenChange(false)
     } catch (error) {
@@ -213,7 +228,7 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
               placeholder='例如：问问面试结果'
               disabled={saving}
               onChange={(event) =>
-                setDraft({ action: event.target.value, date })
+                setDraft({ expectedRevision, action: event.target.value, date })
               }
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && !event.nativeEvent.isComposing) {

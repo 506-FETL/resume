@@ -1,6 +1,6 @@
 import { useSharedLayoutId } from '@/hooks/rendering/use-shared-layout-id'
 import { Columns2, RotateCcw } from 'lucide-react'
-import { type MouseEventHandler } from 'react'
+import type { MouseEventHandler } from 'react'
 import { motion } from 'motion/react'
 import { useShallow } from 'zustand/react/shallow'
 import { TemplateFilterSkeleton } from '@/app/page-skeletons/template'

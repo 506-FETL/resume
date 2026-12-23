@@ -2,5 +2,5 @@ provider	loading	runtime	consumer	symbols
 src/composition/workspace/changes.ts	static	browser	src/flows/tracker/job-context.ts	notifyWorkspaceChanges
 src/composition/workspace/changes.ts	static	browser	src/flows/workspace/project-changes.ts	notifyWorkspaceChanges,sections
 src/composition/workspace/changes.ts	static	browser	src/pages/index/hooks/dashboard-insights/resources.ts	subscribeWorkspaceChanges
-src/composition/workspace/insights.ts	static	browser	src/pages/index/hooks/dashboard-insights/queries.ts	bindWorkspaceInsights
+src/composition/workspace/insights.ts	static	browser	src/pages/index/hooks/dashboard-insights/resources.ts	getDashboardAtsSummary,listDashboardTrend,listDashboardVersions,loadDashboardJobs,loadDashboardWeeklyEdits,workspaceQueries
 src/composition/workspace/recent.ts	static	browser	src/pages/index/store.ts	getDashboardCloudResumes

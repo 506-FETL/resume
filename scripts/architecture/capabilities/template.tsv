@@ -22,43 +22,32 @@ src/modules/template/contracts/catalog-keys.ts	static	browser	src/pages/template
 src/modules/template/contracts/catalog-keys.ts	static	browser	src/pages/template/store/submit-creation.ts	exampleKey,templateKey
 src/modules/template/contracts/catalog-keys.ts	static	browser	src/store/resume-template/catalog.ts	CATALOG_PAGE_SIZE,CATALOG_TTL_MS,catalogQueryKey
 src/modules/template/contracts/catalog-keys.ts	static	browser	src/store/resume-template/store.ts	exampleKey,templateKey
-src/modules/template/contracts/errors.ts	type	browser	src/store/resume-template/types.ts	type TemplateResolutionError
+src/modules/template/contracts/errors.ts	type	browser	src/store/resume-template/	type TemplateResolutionError
 src/modules/template/contracts/identity.ts	static	browser	src/pages/template/components/linked-preview/index.tsx	templateIdSchema
-src/modules/template/contracts/image-resources.ts	type	browser	src/store/resume-template/images.ts	type ImageResources,type TemplateImage
-src/modules/template/contracts/manifest.ts	type	browser	src/modules/creation/contracts/creation.ts	type TemplateDefinition,type TemplateRef
-src/modules/template/contracts/manifest.ts	type	browser	src/modules/share/contracts/share.types.ts	type PublishedTemplateManifest,type TemplateDefinition
-src/modules/template/contracts/manifest.ts	type	browser	src/modules/tracker/contracts/submissions.ts	type TemplateDefinition
-src/modules/template/contracts/manifest.ts	type	browser	src/store/resume-template/types.ts	type TemplateDefinition,type TemplateRef
-src/modules/template/contracts/source.ts	type	browser	src/flows/resume/creation/components/template-picker/template-option/index.tsx	type ExampleRef,type TemplateCatalogItem
-src/modules/template/contracts/source.ts	type	browser	src/flows/resume/creation/components/template-picker/view/index.tsx	type TemplateCatalogItem
-src/modules/template/contracts/source.ts	type	browser	src/flows/resume/creation/template/prepare.ts	type TemplateSource
-src/modules/template/contracts/source.ts	type	browser	src/flows/resume/creation/utils.ts	type TemplateCatalogItem
-src/modules/template/contracts/source.ts	type	browser	src/flows/template/catalog/hooks/use-template-preview.ts	type TemplatePreview
-src/modules/template/contracts/source.ts	type	browser	src/flows/template/catalog/utils.ts	type ExampleRef,type TemplateCardSummary,type TemplateCatalogItem
-src/modules/template/contracts/source.ts	type	browser	src/modules/creation/contracts/creation.ts	type ExampleRef,type ResumeExample
-src/modules/template/contracts/source.ts	type	browser	src/pages/resume/editor/components/template-switch-gallery/index.tsx	type TemplateCatalogItem
-src/modules/template/contracts/source.ts	type	browser	src/pages/resume/editor/template-switch/const.ts	type TemplateCatalogItem
-src/modules/template/contracts/source.ts	type	browser	src/pages/template/components/card-preview/index.tsx	type ExampleRef,type TemplateCardSummary
-src/modules/template/contracts/source.ts	type	browser	src/pages/template/components/example-picker/index.tsx	type ExampleOption,type ExampleRef,type TemplateCatalogItem
-src/modules/template/contracts/source.ts	type	browser	src/pages/template/components/example-preview/index.tsx	type ExampleRef,type TemplateCardSummary
-src/modules/template/contracts/source.ts	type	browser	src/pages/template/components/paper-preview/index.tsx	type TemplateCardSummary
-src/modules/template/contracts/source.ts	type	browser	src/pages/template/components/preview-dialog/content.tsx	type TemplateCardSummary,type TemplateCatalogItem
-src/modules/template/contracts/source.ts	type	browser	src/pages/template/components/preview-dialog/index.tsx	type TemplateCardSummary,type TemplateCatalogItem
-src/modules/template/contracts/source.ts	type	browser	src/pages/template/components/preview-workspace/index.tsx	type ExampleRef,type TemplateCardSummary,type TemplateCatalogItem
-src/modules/template/contracts/source.ts	type	browser	src/pages/template/components/template-card/index.tsx	type TemplateCardSummary
-src/modules/template/contracts/source.ts	type	browser	src/pages/template/hooks/use-gallery-navigation.ts	type TemplateCardSummary
-src/modules/template/contracts/source.ts	type	browser	src/pages/template/hooks/use-paper.ts	type TemplateCardSummary
-src/modules/template/contracts/source.ts	type	browser	src/pages/template/hooks/use-template-creation.ts	type ExampleRef,type TemplateCatalogItem
-src/modules/template/contracts/source.ts	type	browser	src/pages/template/hooks/use-template-example.ts	type ExampleRef
-src/modules/template/contracts/source.ts	type	browser	src/pages/template/hooks/use-template-prefetch.ts	type ExampleRef,type TemplateCatalogItem
-src/modules/template/contracts/source.ts	type	browser	src/pages/template/types.ts	type ExampleRef,type TemplateCardSummary,type TemplateCatalogItem
-src/modules/template/contracts/source.ts	type	browser	src/store/resume-creation/create-store.ts	type TemplateSource
-src/modules/template/contracts/source.ts	type	browser	src/store/resume-template/catalog.ts	type CatalogFacets,type CatalogPage,type CatalogQuery,type ResourceOptions,type TemplateCatalogItem
-src/modules/template/contracts/source.ts	type	browser	src/store/resume-template/gallery-catalog.ts	type TemplateCardSummary
-src/modules/template/contracts/source.ts	type	browser	src/store/resume-template/images.ts	type TemplateSource
-src/modules/template/contracts/source.ts	type	browser	src/store/resume-template/leases.ts	type TemplateSource
-src/modules/template/contracts/source.ts	type	browser	src/store/resume-template/store.ts	type TemplateSource
-src/modules/template/contracts/source.ts	type	browser	src/store/resume-template/types.ts	type ExampleRef,type ResumeExample,type TemplateCatalogItem
+src/modules/template/contracts/image-resources.ts	type	browser	src/store/resume-template/	type ImageResources,type TemplateImage
+src/modules/template/contracts/manifest.ts	type	browser	src/modules/creation/contracts/	type TemplateDefinition,type TemplateRef
+src/modules/template/contracts/manifest.ts	type	browser	src/modules/share/contracts/	type PublishedTemplateManifest,type TemplateDefinition
+src/modules/template/contracts/manifest.ts	type	browser	src/modules/tracker/contracts/	type TemplateDefinition
+src/modules/template/contracts/manifest.ts	type	browser	src/store/resume-template/	type TemplateDefinition,type TemplateRef
+src/modules/template/contracts/source.ts	type	browser	src/flows/resume/	type ExampleRef,type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/flows/resume/	type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/flows/resume/	type TemplateSource
+src/modules/template/contracts/source.ts	type	browser	src/flows/template/	type ExampleRef,type TemplateCardSummary,type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/flows/template/	type TemplatePreview
+src/modules/template/contracts/source.ts	type	browser	src/modules/creation/contracts/	type ExampleRef,type ResumeExample
+src/modules/template/contracts/source.ts	type	browser	src/pages/resume/	type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/pages/template/	type ExampleOption,type ExampleRef,type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/pages/template/	type ExampleRef
+src/modules/template/contracts/source.ts	type	browser	src/pages/template/	type ExampleRef,type TemplateCardSummary
+src/modules/template/contracts/source.ts	type	browser	src/pages/template/	type ExampleRef,type TemplateCardSummary,type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/pages/template/	type ExampleRef,type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/pages/template/	type TemplateCardSummary
+src/modules/template/contracts/source.ts	type	browser	src/pages/template/	type TemplateCardSummary,type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/store/resume-creation/	type TemplateSource
+src/modules/template/contracts/source.ts	type	browser	src/store/resume-template/	type CatalogFacets,type CatalogPage,type CatalogQuery,type ResourceOptions,type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/store/resume-template/	type ExampleRef,type ResumeExample,type TemplateCatalogItem
+src/modules/template/contracts/source.ts	type	browser	src/store/resume-template/	type TemplateCardSummary
+src/modules/template/contracts/source.ts	type	browser	src/store/resume-template/	type TemplateSource
 src/modules/template/domain/binding.ts	dynamic	browser	src/flows/resume/template-defaults.ts	toTemplateBinding
 src/modules/template/domain/binding.ts	static	browser	src/flows/resume/creation/template/prepare.ts	toTemplateBinding
 src/modules/template/domain/binding.ts	static	browser	src/flows/template/preview/prepare-snapshot.ts	resolveTemplateReference
@@ -77,9 +66,6 @@ src/modules/template/domain/definition-schema.ts	type	browser	src/pages/share/vi
 src/modules/template/domain/errors.ts	static	browser	src/store/resume-template/catalog.ts	asTemplateError
 src/modules/template/domain/errors.ts	static	browser	src/store/resume-template/leases.ts	TemplateResolutionError
 src/modules/template/domain/errors.ts	static	browser	src/store/resume-template/requests.ts	asTemplateError
-src/modules/template/domain/list-binding.ts	static	browser	src/flows/template/preview/preview-source.ts	readResumeListTemplateBinding
-src/modules/template/domain/list-binding.ts	static	browser	src/store/resume-library/actions/resume-sync.ts	readResumeListTemplateBinding
-src/modules/template/domain/list-binding.ts	static	browser	src/store/resume-library/listing/resume-list.ts	readResumeListTemplateBinding
 src/modules/template/domain/resource-budget.ts	static	browser	src/store/resume-template/cache.ts	MAX_CACHE_BYTES,resourceBytes
 src/modules/template/domain/resource-budget.ts	static	browser	src/store/resume-template/catalog.ts	MAX_CACHE_BYTES,resourceBytes
 src/modules/template/domain/resource-budget.ts	static	browser	src/store/resume-template/resource-bytes.ts	resourceBytes

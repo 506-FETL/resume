@@ -36,10 +36,19 @@ it('投递版本已固化但创建分享结果未知时，不自动重试或执�
     ),
   ).rejects.toMatchObject({ phase: 'insert-unknown', cause: timeout })
 
-  expect(ports.freezeSaved).toHaveBeenCalledWith(
+  expect(ports.prepareFreeze).toHaveBeenCalledExactlyOnceWith(
     'resume',
     '用于投递公司的版本',
     'job',
+  )
+
+  expect(ports.freezeSaved).toHaveBeenCalledWith(
+    expect.objectContaining({
+      command: expect.objectContaining({
+        companyId: 'job',
+        versionName: '用于投递公司的版本',
+      }),
+    }),
     expect.objectContaining({ onFrozen: expect.any(Function) }),
   )
 

@@ -5,8 +5,6 @@ import {
 } from '@/modules/resume/contracts/schema/template-binding'
 import { templateRefSchema, TemplateResolutionError } from './definition-schema'
 
-export { readResumeListTemplateBinding } from './list-binding'
-
 export function resolveTemplateReference(binding: unknown): TemplateRef {
   try {
     const value = resolveResumeTemplateBinding(binding)

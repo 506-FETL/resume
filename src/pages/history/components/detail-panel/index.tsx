@@ -1,7 +1,7 @@
 import type { HistoryDetailPanelState } from './use-detail-panel-state'
 import useHistoryStore from '../../store'
 import HistoryDetailContent from './detail-content'
-import DetailPanelLoadingState from './loading-state'
+import { HistoryDetailSkeleton } from '@/app/page-skeletons/history'
 import HistoryLoadError from '../shared/history-load-error'
 import HistoryMotionContent from '../motion-content'
 import './story.css'
@@ -35,7 +35,7 @@ export default function HistoryDetailPanel({ state }: HistoryDetailPanelProps) {
               loading={currentResumeLoading}
             />
           ) : (
-            <DetailPanelLoadingState />
+            <HistoryDetailSkeleton />
           )
         ) : (
           <HistoryDetailContent key={state.selectedEntry} state={state} />

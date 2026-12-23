@@ -46,6 +46,7 @@ export function TimelineEntries({
     deleteTriggerRef,
     deletingConfirmedRef,
     sorted,
+    notes,
     layoutKey,
     startEdit,
     cancelEdit,
@@ -61,7 +62,8 @@ export function TimelineEntries({
       <AnimatePresence initial={false} mode='popLayout'>
         {sorted.map((activity, index) => {
           const Icon = TYPE_ICON[activity.type] ?? CircleDot
-          const isAuto = activity.type === 'status_change'
+          const editable = activity.type === 'note' && notes.has(activity.id)
+          const isAuto = !editable
           const isChecked = selectedIds.has(activity.id)
 
           return (
@@ -91,16 +93,17 @@ export function TimelineEntries({
               }
               className={cn(
                 'group flex gap-3',
-                selectMode &&
+                editable &&
+                  selectMode &&
                   'cursor-pointer rounded-md -mx-1 px-1 hover:bg-muted/40',
               )}
               onClick={
-                selectMode && !saving
+                editable && selectMode && !saving
                   ? () => toggleSelected(activity.id)
                   : undefined
               }
             >
-              {selectMode && (
+              {editable && selectMode && (
                 <div className='flex h-8 shrink-0 items-center self-start'>
                   <Checkbox
                     checked={isChecked}
@@ -125,7 +128,7 @@ export function TimelineEntries({
                 <span className='w-px flex-1 bg-border group-last:hidden' />
               </div>
               <div className='flex min-w-0 flex-1 items-start justify-between gap-2 pb-4'>
-                {editingId === activity.id && !selectMode ? (
+                {editable && editingId === activity.id && !selectMode ? (
                   <div className='flex flex-1 items-center gap-2'>
                     <Input
                       autoFocus
@@ -169,33 +172,34 @@ export function TimelineEntries({
                           {activity.note}
                         </p>
                       )}
-                      {activity.resume_details && (
-                        <div className='mt-1 space-y-1 text-xs text-muted-foreground'>
-                          <p>
-                            {activity.resume_details.date} · 恢复到
-                            {
-                              APPLICATION_STATUS_CONFIG[
-                                activity.resume_details.target
-                              ].label
-                            }
-                          </p>
-                          {activity.resume_details.ended_detail && (
+                      {activity.type === 'workflow_resume' &&
+                        activity.resume_details && (
+                          <div className='mt-1 space-y-1 text-xs text-muted-foreground'>
                             <p>
-                              上次结束：
-                              {activity.resume_details.ended_detail
-                                .start_date ?? '日期未知'}
-                              {activity.resume_details.ended_detail.notes
-                                ? ` · ${resumeHtmlToText(activity.resume_details.ended_detail.notes)}`
-                                : ''}
+                              {activity.resume_details.date} · 恢复到
+                              {
+                                APPLICATION_STATUS_CONFIG[
+                                  activity.resume_details.target
+                                ].label
+                              }
                             </p>
-                          )}
-                        </div>
-                      )}
+                            {activity.resume_details.ended_detail && (
+                              <p>
+                                上次结束：
+                                {activity.resume_details.ended_detail
+                                  .start_date ?? '日期未知'}
+                                {activity.resume_details.ended_detail.notes
+                                  ? ` · ${resumeHtmlToText(activity.resume_details.ended_detail.notes)}`
+                                  : ''}
+                              </p>
+                            )}
+                          </div>
+                        )}
                       <p className='mt-0.5 text-[11px] text-muted-foreground'>
                         {dayjs(activity.at).format('YYYY-MM-DD HH:mm')}
                       </p>
                     </div>
-                    {!selectMode && (
+                    {editable && !selectMode && (
                       <div
                         className='ml-auto flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100'
                         style={{

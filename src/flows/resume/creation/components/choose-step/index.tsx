@@ -96,7 +96,7 @@ export function CreationChoices({
           <ItemContent className='min-w-24'>
             <ItemTitle>
               {draft.creation
-                ? '上次创建尚未确认'
+                ? '上次创建尚未完成'
                 : draft.sourceText
                   ? '有一份导入草稿'
                   : '有一份未完成的简历'}

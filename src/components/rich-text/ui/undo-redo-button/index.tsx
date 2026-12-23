@@ -1,3 +1,1 @@
-export * from './undo-redo-button'
-
-export * from './use-undo-redo'
+export { UndoRedoButton } from './undo-redo-button'

@@ -5,41 +5,39 @@ import useMeasure from 'react-use-measure'
 import { Button } from '@/components/ui/button'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import {
-  getDaysInStage,
-  getDaysUntil,
-  isJobPendingFollowUp,
-} from '../../utils/current'
+import { useTrackerRules } from '../../utils/current'
 import { cn } from '@/lib/utils'
 import { formatDate } from '@/utils/date'
 import useTrackerStore from '../../store'
-import { getNextActionBadge } from '../../utils'
 
-function calendarOrder(job: JobApplication) {
-  const days = getDaysUntil(job.next_action_date)
+function calendarOrder(
+  job: JobApplication,
+  rules: NonNullable<ReturnType<typeof useTrackerRules>>,
+) {
+  const days = rules.getDaysUntil(job.next_action_date)
 
   if (days != null) return days
 
-  if (isJobPendingFollowUp(job)) return 0.5
+  if (rules.isJobPendingFollowUp(job)) return 0.5
 
   return Infinity
 }
 
-function DateLeaf() {
-  const now = new Date()
+function DateLeaf({ today }: { today: string }) {
+  const [, month, day] = today.split('-')
 
   return (
     <time
-      dateTime={formatDate(now, 'YYYY-MM-DD')}
+      dateTime={today}
       className='relative flex h-12 w-11 shrink-0 -rotate-3 flex-col items-center rounded-[7px] border-[1.5px] border-[#292821] bg-[#fffefa] text-[#292821] shadow-[0_2px_0_#d3cfc1,0_3px_0_#292821]'
     >
       <span className='absolute -top-1.5 left-2 h-2.5 w-1 rounded-full border-[1.5px] border-[#292821] bg-white' />
       <span className='absolute -top-1.5 right-2 h-2.5 w-1 rounded-full border-[1.5px] border-[#292821] bg-white' />
       <span className='w-full rounded-t-[5px] border-b-[1.5px] border-[#292821] bg-[#fac14c] pt-0.5 text-center text-[10px] leading-4 font-semibold'>
-        {now.getMonth() + 1}月
+        {Number(month)}月
       </span>
       <span className='text-[21px] leading-6 font-bold tracking-tight'>
-        {now.getDate()}
+        {Number(day)}
       </span>
     </time>
   )
@@ -51,24 +49,22 @@ export function Agenda({ jobs }: { jobs: JobApplication[] }) {
   const reduce = useReducedMotion()
   const count = width >= 920 ? 3 : width >= 610 ? 2 : 1
   const open = useTrackerStore((state) => state.openJobDrawer)
+  const rules = useTrackerRules()
 
   const items = useMemo(
     () =>
-      jobs
-        .filter(
-          (job) =>
-            !job.archived &&
-            job.status !== 'offer' &&
-            job.status !== 'rejected',
-        )
-        .map((job) => ({ job, order: calendarOrder(job) }))
-        .filter((item) => Number.isFinite(item.order))
-        .sort(
-          (a, b) =>
-            a.order - b.order ||
-            Date.parse(a.job.updated_at) - Date.parse(b.job.updated_at),
-        ),
-    [jobs],
+      !rules
+        ? []
+        : jobs
+            .filter(rules.canFollowUp)
+            .map((job) => ({ job, order: calendarOrder(job, rules) }))
+            .filter((item) => Number.isFinite(item.order))
+            .sort(
+              (a, b) =>
+                a.order - b.order ||
+                Date.parse(a.job.updated_at) - Date.parse(b.job.updated_at),
+            ),
+    [jobs, rules],
   )
 
   const complete = useTrackerStore((state) => state.scopeComplete)
@@ -81,6 +77,8 @@ export function Agenda({ jobs }: { jobs: JobApplication[] }) {
   const start = Math.min(last, Math.floor(offset / count) * count)
   const page = items.slice(start, start + count)
 
+  if (!rules) return null
+
   return (
     <section
       aria-label='跟进安排'
@@ -90,7 +88,7 @@ export function Agenda({ jobs }: { jobs: JobApplication[] }) {
         pending && 'border-foreground/30',
       )}
     >
-      <DateLeaf />
+      <DateLeaf today={rules.today} />
       <div
         className={cn(
           'order-2 shrink-0 @min-[750px]/tracker:order-none @min-[750px]/tracker:border-r @min-[750px]/tracker:pr-5',
@@ -153,12 +151,12 @@ export function Agenda({ jobs }: { jobs: JobApplication[] }) {
               }}
             >
               {page.map(({ job, order }) => {
-                const badge = getNextActionBadge(job)
+                const badge = rules.getNextActionBadge(job)
 
                 const label =
                   order > 1
                     ? formatDate(job.next_action_date, 'M月D日')
-                    : (badge?.label ?? getDaysInStage(job) + ' 天未更新')
+                    : (badge?.label ?? rules.getDaysInStage(job) + ' 天未更新')
 
                 return (
                   <div

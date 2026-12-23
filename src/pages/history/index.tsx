@@ -24,12 +24,12 @@ import HistoryHeader from './components/header'
 import { createDeferredComponent } from '@/components/deferred-content'
 import { useActiveHistoryResumeId } from './hooks/use-active-resume-id'
 import { useHistoryMotion } from './hooks/use-history-motion'
-import { historyComponent } from './utils/load-component'
+import { loadComponent } from '@/lib/loading/load-component'
 import useHistoryStore from './store'
 import './motion.css'
 
 const HistoryWorkspace = createDeferredComponent(
-  historyComponent(() => import('./components/workspace'), 'HistoryWorkspace'),
+  loadComponent(() => import('./components/workspace'), 'HistoryWorkspace'),
   '历史版本工作区',
   <HistoryWorkspaceSkeleton />,
   { wrapFallback: false },

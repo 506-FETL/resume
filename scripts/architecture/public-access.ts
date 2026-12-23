@@ -136,7 +136,7 @@ export function accessSymbols(
   return [format('*')]
 }
 
-// 宿主公开能力与内部装配均按调用点核准。模块内部相对引用不需登记。
+// 宿主和外域需要授权，同域私有引用由分层检查。
 export function controlled({ from, to }: Dependency) {
   if (to.startsWith('src/composition/')) return true
   if (!to.startsWith('src/modules/')) return false
@@ -146,14 +146,37 @@ export function controlled({ from, to }: Dependency) {
   )
 }
 
-export function accessKey({ from, to, kind, symbols }: Access) {
+// 只复用编译后被擦除的公开类型。层、宿主功能和契约文件均参与授权。
+export function typeConsumerScope({ from, to, kind, symbols }: Access) {
+  if (
+    kind !== 'type' ||
+    !/^src\/modules\/[^/]+\/contracts\//.test(to) ||
+    !symbols.length ||
+    !symbols.every((name) => /^type [\w$]+$/.test(name))
+  )
+    return
+
+  return /^src\/(?:(?:pages|store|flows)\/[^/]+|modules\/[^/]+\/(?:contracts|application|domain|ui))\//.exec(
+    from,
+  )?.[0]
+}
+
+export function accessKey(item: Access) {
+  const { from, to, kind, symbols } = item
+
   const runtime = from.startsWith('supabase/')
     ? 'edge'
     : from.startsWith('src/')
       ? 'browser'
       : 'node'
 
-  return [to, kind, runtime, from, symbols.join(',')].join('\t')
+  return [
+    to,
+    kind,
+    runtime,
+    typeConsumerScope(item) ?? from,
+    symbols.join(','),
+  ].join('\t')
 }
 
 // 任意 SQL 字段、索引与事务对象只供简历持久化内部使用。

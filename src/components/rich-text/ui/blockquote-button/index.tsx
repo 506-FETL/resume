@@ -1,3 +1,3 @@
-export * from './blockquote-button'
+export { BlockquoteButton } from './blockquote-button'
 
-export * from './use-blockquote'
+export { canToggleBlockquote } from './use-blockquote'

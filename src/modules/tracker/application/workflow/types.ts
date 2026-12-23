@@ -1,3 +1,4 @@
+import type { FollowUpPeriod } from '../../contracts/follow-up'
 import type {
   TrackerCounts,
   TrackerHistoryCounts,
@@ -17,6 +18,7 @@ export type WorkflowSaveStatus =
   | 'pending'
   | 'saving'
   | 'saved'
+  | 'conflict'
   | 'error'
 
 export interface WorkflowSaveState {
@@ -29,6 +31,7 @@ export type { JobFieldsPatch, JobPatchFactory } from '../../contracts/commands'
 export type WorkflowField = 'stage_details' | 'interview_sub_stages'
 
 export interface PersistenceState {
+  queryPeriod: FollowUpPeriod | null
   viewMode: ViewMode
   showArchived: boolean
   filterCompanyId: string | null
@@ -54,6 +57,7 @@ export interface PersistenceState {
   rememberJob: (job: JobApplication) => void
   refreshJobCounts: () => Promise<void>
   jobs: JobApplication[]
+  drawerOpen: boolean
   selectedJob: JobApplication | null
   saveStates: Record<string, WorkflowSaveState>
   loading: boolean
@@ -67,7 +71,7 @@ export interface Runtime {
   timer: (() => void) | null
   saveAfter: number
   flushVersions: Partial<Record<WorkflowField, number>>
-  flushTask: Promise<void> | null
+  flushTask: Promise<number | undefined> | null
   versions: Partial<Record<keyof JobApplication, number>>
   baseline: JobApplication
   inFlight: Set<keyof JobApplication>

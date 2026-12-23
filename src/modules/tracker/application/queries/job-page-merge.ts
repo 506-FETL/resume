@@ -1,11 +1,11 @@
+import { WORKFLOW_FIELDS } from '../../contracts/commands'
 import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import type { PersistenceRuntime } from '../workflow/runtime'
 import type { WorkflowField } from '../workflow/types'
 
 const workflowFields = [
-  'stage_details',
-  'interview_sub_stages',
-  'activities',
+  ...WORKFLOW_FIELDS,
+  'workflow_revision',
   'workflowLoaded',
 ] as const
 
@@ -14,7 +14,6 @@ const revisionFields = [
   'jd_text',
   'jd_updated_at',
   'contacts',
-  ...workflowFields,
 ] as const
 
 /** 摘要可以刷新卡片。已读取的正文只在版本相同时复用，进行中的字段写入由原队列处理。 */
@@ -62,10 +61,38 @@ export function createPageMerge(
             for (const field of revisionFields)
               Object.assign(next, { [field]: job[field] })
           }
+
+          // 已打开的正文、尚未保存的草稿以及新于这次请求的流程快照必须整体保留。
+          const preserveWorkflow =
+            job.workflow_revision !== undefined &&
+            ((row.workflow_revision !== undefined &&
+              job.workflow_revision >= row.workflow_revision) ||
+              (core.get().drawerOpen &&
+                core.get().selectedJob?.id === job.id &&
+                job.workflowLoaded !== false) ||
+              Boolean(runtime?.dirty.size) ||
+              workflowFields.some(
+                (field) =>
+                  runtime?.inFlight.has(field) ||
+                  start?.inFlight.has(field) ||
+                  (runtime?.versions[field] ?? 0) !==
+                    (start?.versions[field] ?? 0),
+              ))
+
+          if (preserveWorkflow) {
+            for (const field of workflowFields)
+              Object.assign(next, { [field]: job[field] })
+          }
+
           if (runtime) {
             const baseline = { ...runtime.baseline }
 
             for (const field of Object.keys(next) as (keyof JobApplication)[]) {
+              if (
+                preserveWorkflow &&
+                workflowFields.some((key) => key === field)
+              )
+                continue
               if (
                 runtime.dirty.has(field as WorkflowField) ||
                 runtime.inFlight.has(field) ||

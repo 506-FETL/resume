@@ -8,7 +8,7 @@ import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import { getParticipantCount } from '@/modules/collaboration/domain/session'
 import { useCollaborationStore } from '@/flows/collaboration/session'
 import useResumeStore from '@/store/resume/form'
-import { getErrorMessage } from '@/utils'
+import { getErrorMessage } from '@/utils/error'
 
 interface UseCollaborationPanelValueParams {
   currentUser: SupabaseUser

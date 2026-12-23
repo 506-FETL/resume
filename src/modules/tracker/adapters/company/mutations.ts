@@ -2,14 +2,18 @@ import { jobChanges } from '@/modules/tracker/application/changes'
 import type {
   JobApplication,
   ReopenProcessInput,
-  TrackerActivity,
 } from '@/modules/tracker/contracts/jobs'
 import { normalizeJobWorkflow } from '@/modules/tracker/domain/process/workflow'
 import supabase from '@/lib/transport/supabase/client'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
-import { trackerProcessError } from '../process-error'
+import { trackerLoginRequired, trackerProcessError } from '../process-error'
 import type { TrackerRequestGuard } from '../../contracts/account'
-import type { CreateJobInput, JobFieldsPatch } from '../../contracts/commands'
+import {
+  isWorkflowWrite,
+  workflowRevision,
+  type CreateJobInput,
+  type JobFieldsPatch,
+} from '../../contracts/commands'
 
 // 创建新公司/职位
 export async function createCompany(
@@ -20,16 +24,18 @@ export async function createCompany(
 
   assertUser?.(user?.id ?? null)
 
-  if (!user) throw new Error('用户未登陆')
+  if (!user) throw trackerLoginRequired()
 
-  const { data, error } = await supabase.rpc('create_tracker_process', {
+  const { data, error, status } = await supabase.rpc('create_tracker_process', {
     p_job: normalizeJobWorkflow(jobData),
   })
 
   if (error) {
-    throw trackerProcessError(error)
+    throw trackerProcessError(error, status)
   }
 
+  assertUser?.(user.id)
+  workflowRevision(data)
   jobChanges.publish(user.id)
 
   return normalizeJobWorkflow(data)
@@ -46,13 +52,16 @@ export async function updateCompany(
 
   assertUser?.(user?.id ?? null)
 
-  if (!user) throw new Error('用户未登陆')
+  if (!user) throw trackerLoginRequired()
+
+  const workflow = isWorkflowWrite(updates)
 
   const fields = current
     ? [
         ...new Set([
           ...Object.keys(updates),
           'updated_at',
+          ...(workflow ? ['workflow_revision'] : []),
           ...('jd_text' in updates ? ['jd_updated_at', 'source'] : []),
           ...('stage_details' in updates ? ['status', 'activities'] : []),
           ...('interview_sub_stages' in updates ? ['status'] : []),
@@ -60,21 +69,27 @@ export async function updateCompany(
       ].join(',')
     : '*'
 
-  const query =
-    'status' in updates
-      ? supabase.rpc('transition_tracker_process', {
-          p_job_id: id,
-          p_patch: updates,
-        })
-      : supabase
-          .from('company')
-          .update(updates)
-          .eq('id', id)
-          .eq('user_id', user.id)
+  const query = workflow
+    ? supabase.rpc('write_tracker_workflow', {
+        p_expected_revision: workflowRevision(current),
+        p_job_id: id,
+        p_patch: updates,
+      })
+    : supabase
+        .from('company')
+        .update(updates)
+        .eq('id', id)
+        .eq('user_id', user.id)
 
-  const { data, error } = await query.select(fields).single<JobApplication>()
+  const { data, error, status } = await query
+    .select(fields)
+    .single<JobApplication>()
 
-  if (error) throw trackerProcessError(error)
+  if (error) throw trackerProcessError(error, status)
+
+  assertUser?.(user.id)
+
+  if (workflow) workflowRevision(data)
 
   jobChanges.publish(user.id)
 
@@ -89,15 +104,6 @@ export async function archiveCompany(
   return updateCompany(id, { archived })
 }
 
-// 追加一条活动记录（在既有 activities 基础上 append，复用 updateCompany）
-export async function addActivity(
-  id: string,
-  existing: TrackerActivity[],
-  activity: TrackerActivity,
-): Promise<JobApplication> {
-  return updateCompany(id, { activities: [...existing, activity] })
-}
-
 // 删除公司/职位
 export async function deleteCompany(
   id: string,
@@ -107,16 +113,16 @@ export async function deleteCompany(
 
   assertUser?.(user?.id ?? null)
 
-  if (!user) throw new Error('用户未登陆')
+  if (!user) throw trackerLoginRequired()
 
-  const { error } = await supabase
+  const { error, status } = await supabase
     .from('company')
     .delete()
     .eq('id', id)
     .eq('user_id', user.id)
 
   if (error) {
-    throw trackerProcessError(error)
+    throw trackerProcessError(error, status)
   }
 
   jobChanges.publish(user.id)
@@ -131,9 +137,9 @@ export async function reassignTrackerProcess(
 
   assertUser?.(user?.id ?? null)
 
-  if (!user) throw new Error('请先登录')
+  if (!user) throw trackerLoginRequired()
 
-  const { data, error } = await supabase
+  const { data, error, status } = await supabase
     .rpc('reassign_tracker_process', {
       p_job_id: jobId,
       p_company_id: companyId,
@@ -148,7 +154,7 @@ export async function reassignTrackerProcess(
 
   assertUser?.(user.id)
 
-  if (error) throw trackerProcessError(error)
+  if (error) throw trackerProcessError(error, status)
 
   jobChanges.publish(user.id)
 
@@ -163,23 +169,28 @@ export async function reopenTrackerProcess(
 
   assertUser?.(user?.id ?? null)
 
-  if (!user) throw new Error('请先登录')
+  if (!user) throw trackerLoginRequired()
 
-  const { data, error } = await supabase
+  const { data, error, status } = await supabase
     .rpc('reopen_tracker_process', {
       p_job_id: input.jobId,
       p_event_id: input.eventId,
+      p_expected_revision: input.expectedRevision,
+      p_expected_archived: input.expectedArchived,
       p_target: input.target,
       p_date: input.date,
       p_reason: input.reason,
     })
     .select(
-      'status,stage_details,interview_sub_stages,activities,archived,updated_at',
+      'workflow_revision,next_action,next_action_date,status,stage_details,interview_sub_stages,activities,archived,updated_at',
     )
     .single<
       Pick<
         JobApplication,
         | 'status'
+        | 'workflow_revision'
+        | 'next_action'
+        | 'next_action_date'
         | 'stage_details'
         | 'interview_sub_stages'
         | 'activities'
@@ -190,8 +201,9 @@ export async function reopenTrackerProcess(
 
   assertUser?.(user.id)
 
-  if (error) throw trackerProcessError(error)
+  if (error) throw trackerProcessError(error, status)
 
+  workflowRevision(data)
   jobChanges.publish(user.id)
 
   return normalizeJobWorkflow(data)

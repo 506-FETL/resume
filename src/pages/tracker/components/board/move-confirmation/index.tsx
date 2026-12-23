@@ -13,12 +13,20 @@ import {
 import { TRACKER_SEARCH_INPUT_ID } from '../../../const'
 
 interface MoveConfirmationProps {
-  pendingMove: { jobId: string; newStatus: ApplicationStatus } | null
+  pendingMove: {
+    jobId: string
+    newStatus: ApplicationStatus
+    expectedRevision?: number
+  } | null
   setPendingMove: (value: null) => void
   scrollContainerRef: React.RefObject<HTMLDivElement | null>
   pendingMoveJobIdRef: React.RefObject<string | null>
   focusCancel: RefCallback<HTMLButtonElement>
-  commitMove: (jobId: string, status: ApplicationStatus) => void
+  commitMove: (
+    jobId: string,
+    status: ApplicationStatus,
+    expectedRevision?: number,
+  ) => void
 }
 
 export function MoveConfirmation({
@@ -70,7 +78,11 @@ export function MoveConfirmation({
           <AlertDialogAction
             onClick={() => {
               if (pendingMove)
-                commitMove(pendingMove.jobId, pendingMove.newStatus)
+                commitMove(
+                  pendingMove.jobId,
+                  pendingMove.newStatus,
+                  pendingMove.expectedRevision,
+                )
 
               setPendingMove(null)
             }}

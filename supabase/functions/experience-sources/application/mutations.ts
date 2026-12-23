@@ -1,6 +1,6 @@
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 import type { ExperienceInput } from '../protocol/input.ts'
-import { SOURCE_FIELDS, sourceResult } from '../storage/records.ts'
+import { sourceResult } from '../storage/records.ts'
 import { fail } from '../protocol/errors.ts'
 import { deleteSource } from '../storage/repository.ts'
 
@@ -9,14 +9,12 @@ export async function renameExperienceSource(
   owner: string,
   input: Extract<ExperienceInput, { action: 'rename' }>,
 ): Promise<unknown | Response> {
-  const { data, error } = await admin
-    .from('experience_sources')
-    .update({ name: input.name, updated_at: new Date().toISOString() })
-    .eq('owner_id', owner)
-    .eq('id', input.sourceId)
-    .eq('status', 'ready')
-    .select(SOURCE_FIELDS)
-    .maybeSingle()
+  const { data, error } = await admin.rpc('rename_experience_source', {
+    p_owner: owner,
+    p_source: input.sourceId,
+    p_expected_name: input.expectedName,
+    p_name: input.name,
+  })
 
   if (error) throw error
   if (!data) fail('source_not_found', '资料不存在或暂时无法修改。', 404)

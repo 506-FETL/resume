@@ -1,3 +1,4 @@
+import { resumeReferenceDate } from '@/modules/resume/contracts/history'
 import { usePrepareWorkingCommentWrite } from './prepare-write'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import { useCallback, useEffect } from 'react'
@@ -26,7 +27,7 @@ export function useWorkingDocumentCommentSync(
     ) => {
       const projectionReferenceDate =
         store.getState().scope?.projectionReferenceDate ??
-        new Date().toISOString().slice(0, 10)
+        resumeReferenceDate(new Date())
 
       const projected = buildCommentAnchorDocument(
         snapshot,

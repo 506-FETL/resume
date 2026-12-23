@@ -1,5 +1,5 @@
 import type { ORDERType } from '@/modules/resume/contracts/fields'
-import type { ResumeProfile } from './types'
+import type { ResumeProfile } from '@/modules/creation/contracts/drafts'
 
 export const SECTION_LABELS: Record<ORDERType, string> = {
   basics: '基本信息',

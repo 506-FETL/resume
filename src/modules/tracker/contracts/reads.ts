@@ -56,6 +56,9 @@ export type JobDetails = Pick<
 export type JobApplicationProgress = Pick<
   JobApplication,
   | 'status'
+  | 'workflow_revision'
+  | 'next_action'
+  | 'next_action_date'
   | 'stage_details'
   | 'interview_sub_stages'
   | 'activities'

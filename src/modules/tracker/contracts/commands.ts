@@ -1,3 +1,4 @@
+import { WorkflowRevisionConflict } from './errors'
 import type { JobApplication } from './jobs'
 
 export type JobFieldsPatch = Partial<
@@ -10,8 +11,52 @@ export type CreateJobInput = Omit<
   JobApplication,
   | 'id'
   | 'created_at'
+  | 'workflow_revision'
+  | 'workflowLoaded'
   | 'updated_at'
   | 'user_id'
   | 'tracker_company_id'
   | 'focused_at'
 > & { tracker_company_id: string | null }
+
+export type TimelineNoteCommand =
+  | { kind: 'add'; text: string }
+  | { kind: 'edit'; id: string; text: string; original: string }
+  | { kind: 'remove'; notes: ReadonlyMap<string, string> }
+
+// 这些字段共同构成一个流程快照。摘要修订只能用于核对来源，不得替换已加载正文的修订。
+export const WORKFLOW_FIELDS = [
+  'status',
+  'activities',
+  'stage_details',
+  'interview_sub_stages',
+  'next_action',
+  'next_action_date',
+] as const
+
+export function isWorkflowWrite(patch: JobFieldsPatch) {
+  return WORKFLOW_FIELDS.some((field) => field in patch)
+}
+
+export function workflowRevision(
+  job?: Pick<JobApplication, 'workflow_revision' | 'workflowLoaded'>,
+) {
+  if (job?.workflowLoaded === false) throw new WorkflowRevisionConflict()
+
+  return storedWorkflowRevision(job?.workflow_revision)
+}
+
+export function storedWorkflowRevision(revision?: number) {
+  if (
+    typeof revision !== 'number' ||
+    !Number.isSafeInteger(revision) ||
+    revision < 0
+  )
+    throw new WorkflowRevisionConflict()
+
+  return revision
+}
+
+export function assertWorkflowRevision(job: JobApplication, expected: number) {
+  if (workflowRevision(job) !== expected) throw new WorkflowRevisionConflict()
+}

@@ -279,7 +279,7 @@ test('简历选择器支持分页、错误恢复、补读分数与零分报告',
   const rows = Array.from({ length: 11 }, (_, i) => ({
     ...cloud.summary,
     resume_id: i === 0 ? resumeId : 'another-' + i,
-    created_at: cloud.summary.updated_at,
+    created_at: new Date(Date.now() - 2 * 86_400_000).toISOString(),
     display_name: '云端版本 ' + (i + 1),
   }))
 
@@ -308,6 +308,11 @@ test('简历选择器支持分页、错误恢复、补读分数与零分报告',
   await expect(dialog.getByText(/云端简历加载失败/)).toBeVisible()
   fail = false
   await dialog.getByRole('button', { name: '重试', exact: true }).click()
+
+  await expect(
+    dialog.getByText('2 天前', { exact: true }).first(),
+  ).toBeVisible()
+
   await dialog.getByText('加载更多云端简历').click()
   await expect(dialog.getByText('云端版本 11')).toBeVisible()
   await dialog.getByText('重试检测记录').click()

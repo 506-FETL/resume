@@ -1,82 +1,36 @@
-import type {
-  CreatedTemplateResume,
-  CreateTemplateResumeInput,
-} from '@/flows/resume/creation/template/types'
-import {
-  collectSectionEvidence,
-  recordPreparationEvidence,
-} from '@/composition/optimization/evidence'
-import { CreationLookupFailedError } from '@/flows/resume/creation/template/types'
+import type { CreateTemplateResumeInput } from '@/modules/creation/contracts/creation'
+import { templateOperation } from '@/modules/creation/application/submit'
 import {
   exampleKey,
   templateKey,
 } from '@/modules/template/contracts/catalog-keys'
-import { DEFAULT_ORDER } from '@/modules/resume/contracts/fields'
-import useResumeListStore from '@/store/resume-library'
-import { useResumeCreationStore } from '@/flows/resume/creation/creation-store'
+import { submitResume } from '@/flows/resume/creation/submit'
 import { useResumeTemplateStore } from '@/store/resume-template'
-import useCurrentResumeStore from '@/store/resume/current'
+import { useTemplateCreationDraftStore } from './creation'
 
-export function saveTemplateResume(operation: CreateTemplateResumeInput) {
+export function saveTemplateResume(
+  selection: Pick<CreateTemplateResumeInput, 'template' | 'example' | 'mode'>,
+  isCurrent: () => boolean,
+) {
+  const { draft, setOperation, discard } =
+    useTemplateCreationDraftStore.getState()
+
+  const submission = templateOperation(draft, selection)
+  const { operation } = submission
   const resources = useResumeTemplateStore.getState()
   const definition = resources.definitions[templateKey(operation.template)]
   const example = resources.examples[exampleKey(operation.example)]
 
-  return useResumeCreationStore
-    .getState()
-    .start(
-      operation,
+  return submitResume({
+    ...submission,
+    preview:
       definition?.status === 'ready' && example?.status === 'ready'
         ? { definition: definition.data, example: example.data }
         : undefined,
-    )
-}
-
-export function failedBeforeWrite(
-  operationId: string | undefined,
-  reason: unknown,
-) {
-  const prepared = useResumeCreationStore.getState().prepared
-
-  return (
-    prepared?.operationId !== operationId ||
-    reason instanceof CreationLookupFailedError
-  )
-}
-
-export async function recordExampleEvidence(
-  result: CreatedTemplateResume,
-  ownerId: string | null,
-) {
-  const prepared = useResumeCreationStore.getState().prepared
-
-  if (prepared?.resumeId !== result.resumeId) return
-
-  await recordPreparationEvidence(
-    result.resumeId,
-    ownerId,
-    DEFAULT_ORDER.flatMap((section) =>
-      collectSectionEvidence(section, prepared.snapshot[section], 'example'),
-    ),
-    '简历已创建，示例检查记录保存失败，请在导出前重试',
-  )
-}
-
-export function openCreatedResume(result: CreatedTemplateResume) {
-  useResumeListStore.getState().addResume({
-    resume_id: result.resumeId,
-    display_name: result.displayName,
-    description: result.description,
-    type: result.type,
-    created_at: result.createdAt,
-    updated_at: result.updatedAt,
-    isOffline: result.mode === 'local',
-    templateBinding: result.templateBinding,
+    isCurrent,
+    reserve: () => setOperation(operation, { phase: 'submitted' }),
+    checkpoint: (progress) => setOperation(operation, progress),
+    unlock: () => setOperation(undefined),
+    discard,
   })
-
-  useCurrentResumeStore
-    .getState()
-    .setCurrentResume(result.resumeId, result.type)
-
-  useResumeCreationStore.getState().reset()
 }
