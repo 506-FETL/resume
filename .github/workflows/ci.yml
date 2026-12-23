@@ -4,6 +4,16 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      operation:
+        description: 仅检查或处理已有的生产发布
+        required: true
+        type: choice
+        options: [verify, resume, rollback]
+        default: verify
+      deployment:
+        description: 恢复时填写未决候选 ID，回退时填写前一正式部署 ID
+        type: string
   schedule:
     - cron: '20 18 * * *'
 
@@ -13,7 +23,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 50
     env:
       VITE_SUPABASE_URL: https://p0.invalid
       VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test_p0
@@ -31,20 +41,21 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: node --test tests/deployment/*.test.mjs
       - run: pnpm format:check
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm seo:check --local
-      - uses: denoland/setup-deno@v2
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2
         with:
           deno-version: v2.9.9
       - name: Edge Functions
@@ -57,10 +68,34 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:coverage:frontend
       - run: pnpm test:smoke
-      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      - name: WebKit 核心操作
         run: |
           pnpm exec playwright install --with-deps webkit
           pnpm test:e2e --browser=webkit tests/browser/journeys/journeys.spec.ts tests/browser/library/drafts.spec.ts
       - run: pnpm test:db
         env:
           P0_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/resume_p0
+
+      - name: 从空库执行全部迁移并验证普通用户权限
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund supabase@3.4.0
+          export PATH="$RUNNER_TEMP/tools/node_modules/.bin:$PATH"
+          node scripts/deployment/rehearse.mjs
+
+  release:
+    needs: check
+    if: >-
+      github.repository == '506-FETL/resume' &&
+      github.ref == 'refs/heads/main' &&
+      needs.check.result == 'success' &&
+      (github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' &&
+      (inputs.operation == 'resume' || inputs.operation == 'rollback')))
+    permissions:
+      contents: read
+      deployments: write
+    uses: ./.github/workflows/release-production.yml
+    with:
+      operation: ${{ github.event_name == 'push' && 'release' || inputs.operation }}
+      deployment: ${{ inputs.deployment || '' }}
+      result: ${{ needs.check.result }}
