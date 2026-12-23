@@ -252,7 +252,10 @@ test('跨域和宿主使用的公开能力按导出名、来源、执行环境�
 
   expect(access.filter(exposesStorageDetails)).toEqual([])
   expect(compareAccess(allowed, access)).toEqual({ added: [], unused: [] })
+})
 
+// 扫描需要建立整个模块与装配层的 TypeScript 程序，覆盖率运行时单独计时。
+test('模块与装配层不越权访问宿主环境和简历表', { timeout: 15_000 }, () => {
   expect(
     hostViolations(
       new Map(
