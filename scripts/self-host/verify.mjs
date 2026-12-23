@@ -94,6 +94,20 @@ try {
     const marker = '独立部署' + definition.templateId
 
     await expect(input).toBeVisible()
+
+    const company = '青山科技'
+    const position = '前端工程师'
+    const expected = [marker, company, position]
+    const sections = page.getByRole('combobox', { name: '切换栏目' })
+
+    await sections.click()
+    await page.getByRole('option', { name: '工作经历' }).click()
+    await button('添加工作经历').click()
+    await page.getByPlaceholder('请输入公司名称').fill(company)
+    await page.getByPlaceholder('请输入职位', { exact: true }).fill(position)
+    await sections.click()
+    await page.getByRole('option', { name: '基本信息' }).click()
+    await expect(input).toBeVisible()
     await context.setOffline(true)
     await input.fill(marker)
     await expect(page.getByText('有未保存的更改')).toBeVisible()
@@ -141,7 +155,8 @@ try {
       html,
     )
 
-    assert.ok(body.includes(marker), 'Word 缺少重开后的姓名')
+    for (const value of expected)
+      assert.ok(body.includes(value), 'Word 缺少重开后的内容 ' + value)
 
     await button('导出简历').click()
     await button('导出 PDF').click()
@@ -187,7 +202,9 @@ try {
         .join('')
         .replaceAll(/\s/g, '')
 
-      assert.ok(text.includes(marker), 'PDF 缺少重开后的姓名')
+      for (const value of expected)
+        assert.ok(text.includes(value), 'PDF 缺少重开后的内容 ' + value)
+
       await task.destroy()
 
       writeFileSync(
