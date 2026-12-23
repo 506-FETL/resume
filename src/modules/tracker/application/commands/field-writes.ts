@@ -44,7 +44,9 @@ export function createFieldWrites(
     const expected = { ...current }
 
     // 表单、助手确认和排队时保留同一份原值。详情未加载时允许使用已确认的详情原值。
-    if (!isWorkflowWrite(patch)) {
+    if (isWorkflowWrite(patch)) {
+      workflowRevision(current)
+    } else {
       for (const field of Object.keys(patch) as (keyof JobFieldsPatch)[]) {
         const value = original?.[field]
 

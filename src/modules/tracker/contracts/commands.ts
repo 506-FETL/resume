@@ -20,7 +20,30 @@ export type JobFieldsPatch = Partial<
   Omit<JobApplication, 'id' | 'created_at' | 'user_id'>
 >
 
-export type JobPatchFactory = (job: JobApplication) => JobFieldsPatch
+// 普通资料命令不接收回执字段、流程快照或权限信息。
+export type EditableJobFields = Partial<
+  Pick<
+    JobApplication,
+    | 'resume_id'
+    | 'position'
+    | 'location'
+    | 'salary'
+    | 'job_url'
+    | 'archived'
+    | 'contacts'
+    | 'jd_text'
+    | 'source'
+    | 'recruitment_batch'
+    | 'focused_at'
+    | 'tracker_company_id'
+    | 'next_action'
+    | 'next_action_date'
+  >
+>
+
+export type JobPatchFactory = (
+  job: Readonly<JobApplication>,
+) => EditableJobFields
 
 export type CreateJobInput = Omit<
   JobApplication,

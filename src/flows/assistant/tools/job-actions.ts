@@ -14,7 +14,7 @@ import useTrackerStore from '@/store/tracker'
 import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
 import type {
   CreateJobInput,
-  JobFieldsPatch,
+  EditableJobFields,
   JobDeletionTarget,
 } from '@/modules/tracker/contracts/commands'
 
@@ -45,7 +45,7 @@ export function captureJobActions() {
     async update(
       original: NonNullable<Awaited<ReturnType<typeof getCompanyById>>>,
       status: ApplicationStatus | undefined,
-      fields: JobFieldsPatch,
+      fields: EditableJobFields,
       expectedRevision?: number,
     ) {
       const { id } = original
