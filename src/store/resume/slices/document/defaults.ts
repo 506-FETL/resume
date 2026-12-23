@@ -15,6 +15,7 @@ export const documentDefaults: Pick<
   | 'appearanceDirty'
   | 'entryIdMigrationReady'
   | 'documentChangeRevision'
+  | 'documentWriteFailed'
   | 'documentSessionId'
   | 'saveOffline'
 > = {
@@ -31,6 +32,7 @@ export const documentDefaults: Pick<
   appearanceDirty: false,
   entryIdMigrationReady: false,
   documentChangeRevision: 0,
+  documentWriteFailed: false,
   documentSessionId: 0,
   saveOffline: null,
 }

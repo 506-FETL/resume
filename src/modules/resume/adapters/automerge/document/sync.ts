@@ -85,8 +85,29 @@ export async function syncAutomergeDocument(
       manager.change((next) => {
         applyResumeEntryIdPatches(next, originalIds)
 
-        for (const { path, after } of documentChanges)
-          setLeaf(next, path, after)
+        for (const { path, after, expectedEntryId } of documentChanges) {
+          if (!expectedEntryId) {
+            setLeaf(next, path, after)
+            continue
+          }
+
+          const [section, field, , ...rest] = path
+
+          const group = next[section as keyof typeof next] as Record<
+            string,
+            unknown
+          >
+
+          const items = group[field] as { entryId: string }[]
+
+          const index = items.findIndex(
+            (item) => item.entryId === expectedEntryId,
+          )
+
+          if (index < 0) throw new Error('经历已变化，请重新加载。')
+
+          setLeaf(next, [section, field, index, ...rest], after)
+        }
 
         const normalized = normalizeResumeFormData(next)
 

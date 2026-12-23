@@ -102,7 +102,7 @@ export function applyResumeChange(
       return {
         ...updates,
         pendingChanges: true,
-        syncError: null,
+        syncError: prev.documentWriteFailed ? prev.syncError : null,
         documentChangeRevision: prev.documentChangeRevision + 1,
       }
     } catch (error) {
@@ -138,9 +138,16 @@ export function applyResumeChange(
         docUpdate(doc)
       })
     } catch (error) {
-      console.error('Document update failed:', error)
-      set({ syncError: '文档同步失败，请刷新重试' })
+      console.error('文档同步失败')
+
+      set({
+        syncError: '文档同步失败，请先复制未保存的内容再重新打开',
+        documentWriteFailed: !onDocumentError || freshState.documentWriteFailed,
+      })
+
       onDocumentError?.(error)
+
+      return
     }
   }
 

@@ -46,7 +46,8 @@ export function createSyncSlice(
     const state = get()
     const resumeId = state.currentResumeId
 
-    if (!resumeId || !state.isInitialized) return null
+    if (!resumeId || !state.isInitialized || state.documentWriteFailed)
+      return null
 
     const offline = state.mode === 'offline' || isOfflineResumeId(resumeId)
     const manager = state.docManager
@@ -97,6 +98,8 @@ export function createSyncSlice(
 
         set((current) => {
           if (!isCurrent(current)) return {}
+
+          if (current.documentWriteFailed) return { isSyncing: false }
 
           const stable = current.documentChangeRevision === revision
 
@@ -150,6 +153,10 @@ export function createSyncSlice(
       clearSyncTimers()
 
       const state = get()
+
+      if (state.documentWriteFailed)
+        throw new Error(state.syncError ?? '文档同步失败，请重新打开')
+
       const persist = state.pendingChanges ? capturePersistRequest() : null
 
       await (persist?.() ??

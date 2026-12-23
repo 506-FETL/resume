@@ -9,7 +9,9 @@ import type { FormDataMap } from '@/modules/resume/contracts/fields'
 export interface RichFieldEntry {
   sectionKey: keyof FormDataMap
   /** 列出该 section 下所有富文本字段实例（section 级 1 个；数组级每项 1 个）。 */
-  list: (data: FormDataMap) => Array<{ relativePath: string; html: string }>
+  list: (
+    data: FormDataMap,
+  ) => Array<{ relativePath: string; html: string; entryId?: string }>
 }
 
 function sectionLevel(
@@ -41,6 +43,7 @@ function arrayLevel(
         (section?.[itemKey] as Array<Record<string, unknown>> | undefined) ?? []
 
       return items.map((item, index) => ({
+        entryId: typeof item.entryId === 'string' ? item.entryId : undefined,
         relativePath: `${itemKey}.${index}.${field}`,
         html: (item?.[field] as string | undefined) ?? '',
       }))

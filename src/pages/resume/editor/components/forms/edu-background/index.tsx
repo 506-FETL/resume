@@ -158,6 +158,7 @@ function EduBackgroundForm({ className }: { className?: string }) {
                 <FormControl>
                   <RichTextFieldEditor
                     sectionKey='edu_background'
+                    entryId={fields[index]?.entryId}
                     relativePath={`items.${index}.eduInfo`}
                     value={field.value || ''}
                     onChange={field.onChange}

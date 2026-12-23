@@ -46,9 +46,10 @@ export function useResumeFieldForm<
       [arrayFieldName]: {
         append: (value, options) => append(value as any, options),
         remove,
+        move,
       },
     }),
-    [append, arrayFieldName, remove],
+    [append, arrayFieldName, remove, move],
   )
 
   const sync = useMemo(

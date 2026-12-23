@@ -85,11 +85,12 @@ const useRichTextCollabStore = create<RichTextCollabStore>()((set, get) => ({
         const extensions = seedExtensions()
 
         for (const entry of RICH_FIELDS) {
-          for (const { relativePath, html } of entry.list(data)) {
+          for (const { relativePath, html, entryId } of entry.list(data)) {
             try {
               const key = buildFragmentKey(
                 entry.sectionKey as string,
                 relativePath,
+                entryId,
               )
 
               const fragment = session.getFieldFragment(key)

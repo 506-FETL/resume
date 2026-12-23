@@ -148,3 +148,28 @@ it('字段数组保留已有控件，逆序删除且追加不抢焦点，普通�
     /adapter for "rows"/,
   )
 })
+
+it('按条目标识应用远端移动、编辑和删除，日期仍逐项比较', () => {
+  const a = { entryId: 'a', duration: ['1', '2'] },
+    b = { entryId: 'b' },
+    c = { entryId: 'c' }
+
+  const plan = planRemoteFormSync(
+    { items: [a, b, c] },
+    { items: [c, { ...a, duration: ['1', '3'] }] },
+    ['items'],
+    [],
+    'edu_background',
+  )
+
+  const items = { append: vi.fn(), remove: vi.fn(), move: vi.fn() }
+  const writer = { setValue: vi.fn() }
+
+  applyRemoteFormSyncPlan(plan, writer, { items })
+  expect(items.remove).toHaveBeenCalledWith(1)
+  expect(items.move).toHaveBeenCalledWith(1, 0)
+
+  expect(writer.setValue.mock.calls.map((args) => args.slice(0, 2))).toEqual([
+    ['items.0.duration.1', '3'],
+  ])
+})

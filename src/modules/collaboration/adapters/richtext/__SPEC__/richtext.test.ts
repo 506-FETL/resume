@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { buildFragmentKey } from '../document/fragment-key'
 import { renderHook } from '@testing-library/react'
 import { createCollaborationCaret } from '../caret/caret-dom'
 import { useRichTextCollab } from '../binding/use-rich-text-collab'
@@ -19,7 +20,9 @@ const { channel, getResumeFormData } = vi.hoisted(() => ({
   channel: vi.fn(),
   getResumeFormData: vi.fn(() => ({
     self_evaluation: { content: '<p><strong>自评</strong></p>' },
-    work_experience: { items: [{}, { workInfo: '<p>工作</p>' }] },
+    work_experience: {
+      items: [{ entryId: 'a' }, { entryId: 'b', workInfo: '<p>工作</p>' }],
+    },
   })),
 }))
 
@@ -127,11 +130,17 @@ it('首次共享按字段注入富文本，重连有同伴时等待同步，提�
   )
 
   expect(
-    session.getFieldFragment('work_experience.items.0.workInfo').length,
+    session.getFieldFragment(
+      buildFragmentKey('work_experience', 'items.0.workInfo', 'a'),
+    ).length,
   ).toBe(0)
 
   expect(
-    session.getFieldFragment('work_experience.items.1.workInfo').toString(),
+    session
+      .getFieldFragment(
+        buildFragmentKey('work_experience', 'items.0.workInfo', 'b'),
+      )
+      .toString(),
   ).toContain('工作')
 
   expect(session.awareness.getLocalState()?.user.id).toBe('1')

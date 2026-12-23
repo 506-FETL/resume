@@ -31,11 +31,37 @@ export function getIn(doc: any, path: (string | number)[]): unknown {
  *
  * - `updateText`：目标当前为字符串 → 字符级合并；否则回退 `setLeaf`（spec §5 兜底）。
  * - `setLeaf`：原子赋值（富文本 / 枚举 / 日期 / number 等）。
- * - `arrayPush` / `arrayDeleteAt`：对父数组代理做尾部结构操作。
+ * - `arrayPush` / `arrayDeleteAt`：追加新对象或删除目标行。
  */
 export function applyWriteOps(doc: any, ops: WriteOp[], deps: WriteDeps): void {
-  for (const op of ops) {
+  for (const operation of ops) {
+    let op = operation
+
+    if (operation.entryId) {
+      const [section, collection] = operation.path
+      const items = doc[section]?.[collection]
+
+      const index = items?.findIndex(
+        (item: { entryId: string }) => item.entryId === operation.entryId,
+      )
+
+      if (index === undefined || index < 0)
+        throw new Error('经历已变化，请重新加载。')
+      if (operation.kind === 'arrayDeleteAt') op = { ...operation, index }
+      else
+        op = {
+          ...operation,
+          path: [section, collection, index, ...operation.path.slice(3)],
+        }
+    }
+
     switch (op.kind) {
+      case 'entryOrder': {
+        // 不重建已有行。并发文本仍写入原 Automerge 对象，排序只影响读取。
+        deps.setLeaf(doc, [op.path[0], '_entryOrder'], op.ids)
+        break
+      }
+
       case 'updateText': {
         const current = getIn(doc, op.path)
 
@@ -53,6 +79,13 @@ export function applyWriteOps(doc: any, ops: WriteOp[], deps: WriteDeps): void {
         // 与旧的 applyPatch/sanitizeDeep 行为一致：跳过 undefined。
         if (op.value !== undefined) {
           deps.setLeaf(doc, op.path, op.value)
+        } else if (op.entryId) {
+          const parent = getIn(doc, op.path.slice(0, -1)) as Record<
+            string,
+            unknown
+          >
+
+          if (parent) delete parent[op.path.at(-1)!]
         }
 
         break

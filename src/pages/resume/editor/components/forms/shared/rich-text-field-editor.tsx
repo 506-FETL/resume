@@ -8,6 +8,7 @@ interface RichTextFieldEditorProps {
   sectionKey: string
   /** 该富文本字段相对 section 的路径，如 `content` / `items.0.workInfo` */
   relativePath: string
+  entryId?: string
   /** 当前 HTML 值（standalone 模式驱动；协作模式仅用于回落） */
   value: string
   /** HTML 变化回调（写回 RHF field.onChange） */
@@ -26,12 +27,13 @@ interface RichTextFieldEditorProps {
 export function RichTextFieldEditor({
   sectionKey,
   relativePath,
+  entryId,
   value,
   onChange,
   fieldContext,
 }: RichTextFieldEditorProps) {
   const self = useCollaborationStore((state) => state.self)
-  const collab = useRichTextCollab(sectionKey, relativePath, self)
+  const collab = useRichTextCollab(sectionKey, relativePath, self, entryId)
 
   return (
     <SimpleEditor

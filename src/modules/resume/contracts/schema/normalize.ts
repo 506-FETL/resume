@@ -1,6 +1,6 @@
 import { FORM_DATA_KEYS } from '../fields'
 import type { ResumeSchema } from './form'
-import { ensureResumeSectionEntryIds } from './entry-id'
+import { ensureResumeSectionEntryIds, projectEntryOrder } from './entry-id'
 import { readSectionValue } from './legacy-fields'
 import { DEFAULT_APPLICATION_INFO } from './form/identity/applicationInfo'
 import { DEFAULT_BASICS } from './form/identity/basic'
@@ -86,7 +86,7 @@ export function normalizeResumeSection<K extends keyof ResumeSchema>(
     RESUME_FORM_DEFAULTS[key],
   ) as ResumeSchema[K]
 
-  return ensureResumeSectionEntryIds(key, normalized)
+  return projectEntryOrder(key, ensureResumeSectionEntryIds(key, normalized))
 }
 
 export function normalizeResumeFormData(value: unknown): ResumeSchema {

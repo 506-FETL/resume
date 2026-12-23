@@ -104,6 +104,7 @@ function WorkExperienceForm({ className }: { className?: string }) {
                 <FormControl>
                   <RichTextFieldEditor
                     sectionKey='work_experience'
+                    entryId={fields[index]?.entryId}
                     relativePath={`items.${index}.workInfo`}
                     value={field.value || ''}
                     onChange={field.onChange}

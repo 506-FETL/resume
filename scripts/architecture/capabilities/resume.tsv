@@ -356,3 +356,7 @@ src/modules/resume/domain/snapshot.ts	static	browser	src/store/resume/helpers/sy
 src/modules/resume/domain/snapshot.ts	static	browser	src/store/resume/slices/document/create-slice.ts	mapSnapshotToState,mapSourceToPersistedSnapshot
 src/modules/resume/domain/snapshot.ts	static	browser	src/store/resume/slices/document/offline.ts	mapSnapshotToState
 src/modules/resume/domain/snapshot.ts	static	browser	src/store/resume/slices/sync.ts	mapSourceToPersistedSnapshot
+src/modules/resume/application/document/classify-leaf.ts	static	browser	src/store/resume/form.ts	classifyLeaf
+src/modules/resume/application/document/form-remote-sync.ts	static	browser	src/store/resume/form.ts	planRemoteFormSync
+src/modules/resume/application/document/write-plan.ts	static	browser	src/store/resume/form.ts	buildWriteOps
+src/modules/resume/contracts/schema/entry-id.ts	static	browser	src/store/resume/form.ts	isEntryCollection
