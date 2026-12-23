@@ -5,6 +5,8 @@ tags: ['简历检查', '首页']
 version: '0.5'
 ---
 
+{import.meta.env.VITE_SELF_HOST !== 'true' && (
+
 <img
   src='https://bitxrpdtlohlnywgusfw.supabase.co/storage/v1/object/public/changelog/ATS.png'
   alt='简历检查的评分与改进建议'
@@ -13,6 +15,7 @@ version: '0.5'
   loading='lazy'
   className='h-auto w-full'
 />
+)}
 
 云端和本机简历都能做 ATS 检查，看看招聘系统能否顺利读取简历。报告会列出岗位关键词、格式、内容完整度等各项得分，标出发现的问题，并给出逐项修改建议。
 

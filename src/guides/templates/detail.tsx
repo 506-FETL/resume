@@ -28,7 +28,8 @@ export function TemplateDetail({ item }: { item: Featured }) {
           <p className='layout-key'>{item.layout}</p>
           <p>{item.fit}</p>
           <a className='choose primary' href={item.use}>
-            使用模板 <ArrowUpRight />
+            {item.use === '/template' ? '选择已安装模板' : '使用模板'}{' '}
+            <ArrowUpRight />
           </a>
         </div>
         <figure>

@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 const selection = [
   {
     id: 'default',
@@ -100,7 +101,10 @@ export const featured = selection.map((item) => ({
   example: item.id === 'default' ? 'graduate' : 'frontend',
   path: '/resume-templates/' + item.id,
   image: '/guides/previews/' + item.id + '-resume',
-  use: '/template?preview=' + item.id,
+  use:
+    import.meta.env?.VITE_SELF_HOST === 'true'
+      ? '/template'
+      : '/template?preview=' + item.id,
 }))
 
 export type Featured = (typeof featured)[number]

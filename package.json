@@ -6,6 +6,8 @@
   "packageManager": "pnpm@10.33.3",
   "scripts": {
     "dev": "vite",
+    "self-host": "node scripts/self-host/init.mjs",
+    "self-host:verify": "node scripts/self-host/verify.mjs && node scripts/self-host/journey.mjs",
     "build": "pnpm build:api-config && vite build --manifest && node scripts/seo/build-seo.mjs && pnpm check:api",
     "check:api": "tsc --noEmit --module nodenext --moduleResolution nodenext --resolveJsonModule --target es2023 --skipLibCheck --types node --allowImportingTsExtensions --allowJs api/workspace-start.ts api/experience-file-view.mjs",
     "build:api-config": "node scripts/deployment/build-file-view-config.mjs",

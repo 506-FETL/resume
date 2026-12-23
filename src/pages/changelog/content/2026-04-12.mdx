@@ -5,6 +5,8 @@ tags: ['简历模板']
 version: '0.10'
 ---
 
+{import.meta.env.VITE_SELF_HOST !== 'true' && (
+
 <img
   src='https://bitxrpdtlohlnywgusfw.supabase.co/storage/v1/object/public/changelog/Template%20Center.png'
   alt='模板工作台中的简历样式预览'
@@ -13,6 +15,7 @@ version: '0.10'
   loading='lazy'
   className='h-auto w-full'
 />
+)}
 
 在模板工作台看缩略图，挑一款用到当前简历上。换模板时，已经写好的经历会保留。
 

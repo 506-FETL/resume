@@ -5,6 +5,8 @@ tags: ['历史版本', 'AI 修改']
 version: '0.6'
 ---
 
+{import.meta.env.VITE_SELF_HOST !== 'true' && (
+
 <img
   src='https://bitxrpdtlohlnywgusfw.supabase.co/storage/v1/object/public/changelog/Historical%20version.png'
   alt='简历历史版本时间线与预览'
@@ -13,6 +15,7 @@ version: '0.6'
   loading='lazy'
   className='h-auto w-full'
 />
+)}
 
 在历史版本时间线上点开一次保存记录，就能预览当时的整份简历。恢复旧版前，系统会先留一份当前的内容。
 

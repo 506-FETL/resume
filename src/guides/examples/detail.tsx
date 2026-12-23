@@ -128,7 +128,8 @@ function Notes({ item }: { item: Sample }) {
           </h3>
           {'templateTip' in item && <p>{item.templateTip}</p>}
           <a href={item.use} className='jump'>
-            使用模板 <ArrowUpRight />
+            {item.use === '/template' ? '选择已安装模板' : '使用模板'}{' '}
+            <ArrowUpRight />
           </a>
         </div>
       </div>
@@ -177,7 +178,10 @@ export function ResumeExample({ item }: { item: Sample }) {
         {item.lead ? (
           <div className='case-actions'>
             <a className='primary' href={item.use}>
-              预览{item.template.label} <ArrowUpRight />
+              {item.use === '/template'
+                ? '选择已安装模板'
+                : '预览' + item.template.label}{' '}
+              <ArrowUpRight />
             </a>
             <a className='jump' href='/resume'>
               我的简历 <ArrowUpRight />
