@@ -17,6 +17,7 @@ import {
   ItemTitle,
 } from '@/components/ui/item'
 import { DURATION, EASE } from '@/lib/motion'
+import type { ConfirmDecision } from '@/modules/assistant/contracts/confirmation'
 import useAssistantStore from '../../store'
 import { JobChangeSummary } from './job-change-summary'
 import { ResumeFieldDiff } from './resume-field-diff'
@@ -31,6 +32,19 @@ function Confirmation({ pending }: { pending: PendingConfirm }) {
   const resolvedRef = useRef(false)
   const { preview, status } = pending
   const awaiting = status === 'pending'
+  const recovery = preview.kind === 'resume-recovery'
+
+  const messages = recovery
+    ? {
+        pending: '上次请求仍可能成功，另建后可能有两份简历。',
+        applying: '正在确认创建结果。',
+        result: '简历已创建。',
+      }
+    : {
+        pending: '确认后将应用以下修改。',
+        applying: '正在保存修改，请等待实际结果。',
+        result: '修改已完成。',
+      }
 
   const errorMessage =
     pending.status === 'error' &&
@@ -45,7 +59,7 @@ function Confirmation({ pending }: { pending: PendingConfirm }) {
   const feedbackRef = useRef<HTMLTextAreaElement>(null)
   const { reviseConfirmation } = useChatStream()
 
-  const respond = (accepted: boolean, button: HTMLButtonElement) => {
+  const respond = (decision: ConfirmDecision, button: HTMLButtonElement) => {
     if (!isPresent || resolvedRef.current || !awaiting) return
 
     resolvedRef.current = true
@@ -54,7 +68,7 @@ function Confirmation({ pending }: { pending: PendingConfirm }) {
       .closest<HTMLElement>('[data-slot=message-scroller-viewport]')
       ?.focus({ preventScroll: true })
 
-    pending.resolve({ kind: accepted ? 'accept' : 'reject' })
+    pending.resolve(decision)
   }
 
   return (
@@ -85,24 +99,20 @@ function Confirmation({ pending }: { pending: PendingConfirm }) {
         <ItemContent className='min-w-0'>
           <ItemTitle className='line-clamp-none'>
             <AnimatedContent as='span' animationKey={status}>
-              {status === 'pending'
-                ? '等待确认：'
-                : status === 'applying'
-                  ? '正在应用：'
-                  : status === 'result'
-                    ? '已应用：'
-                    : '未能应用：'}
+              {recovery
+                ? ''
+                : status === 'pending'
+                  ? '等待确认：'
+                  : status === 'applying'
+                    ? '正在应用：'
+                    : status === 'result'
+                      ? '已应用：'
+                      : '未能应用：'}
               {preview.title}
             </AnimatedContent>
           </ItemTitle>
           <ItemDescription role={status === 'error' ? 'alert' : 'status'}>
-            {status === 'pending'
-              ? '确认后将应用以下修改。'
-              : status === 'applying'
-                ? '正在保存修改，请等待实际结果。'
-                : status === 'result'
-                  ? '修改已完成。'
-                  : errorMessage}
+            {status === 'error' ? errorMessage : messages[status]}
           </ItemDescription>
           <div className='mt-2'>
             {preview.kind === 'resume-field' ? (
@@ -132,39 +142,63 @@ function Confirmation({ pending }: { pending: PendingConfirm }) {
                 ease: EASE.out,
               }}
             >
-              <ItemActions className='justify-end'>
+              <ItemActions className='flex-wrap justify-end'>
                 <Button
                   variant='ghost'
                   size='sm'
                   disabled={!awaiting}
-                  onClick={(event) => respond(false, event.currentTarget)}
+                  onClick={(event) =>
+                    respond({ kind: 'reject' }, event.currentTarget)
+                  }
                 >
                   <X className='size-3.5' />
-                  拒绝
+                  {recovery ? '取消' : '拒绝'}
                 </Button>
+                {recovery ? (
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    disabled={!awaiting}
+                    onClick={(event) =>
+                      respond(
+                        { kind: 'accept', createAnother: true },
+                        event.currentTarget,
+                      )
+                    }
+                  >
+                    放弃核实并另建
+                  </Button>
+                ) : (
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    disabled={!awaiting}
+                    onClick={() => {
+                      setFeedbackOpen(true)
+                      requestAnimationFrame(() => feedbackRef.current?.focus())
+                    }}
+                  >
+                    <MessageSquarePlus className='size-3.5' />
+                    继续修改
+                  </Button>
+                )}
                 <Button
-                  variant='outline'
                   size='sm'
                   disabled={!awaiting}
-                  onClick={() => {
-                    setFeedbackOpen(true)
-                    requestAnimationFrame(() => feedbackRef.current?.focus())
-                  }}
-                >
-                  <MessageSquarePlus className='size-3.5' />
-                  继续修改
-                </Button>
-                <Button
-                  size='sm'
-                  disabled={!awaiting}
-                  onClick={(event) => respond(true, event.currentTarget)}
+                  onClick={(event) =>
+                    respond({ kind: 'accept' }, event.currentTarget)
+                  }
                 >
                   {status === 'applying' ? (
                     <Spinner aria-hidden='true' className='size-3.5' />
                   ) : (
                     <Check className='size-3.5' />
                   )}
-                  {status === 'applying' ? '正在应用' : '确认应用'}
+                  {status === 'applying'
+                    ? '正在应用'
+                    : recovery
+                      ? '继续核实'
+                      : '确认应用'}
                 </Button>
               </ItemActions>
             </motion.div>

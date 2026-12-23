@@ -15,6 +15,7 @@ import { parseAssistantSection } from '@/modules/resume/contracts/schema/assista
 import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
 import { requestConfirm } from '@/flows/assistant/confirmation'
 import { registerTool } from '@/modules/assistant/application/agent/tool-registry'
+import { SECTION_LABELS } from './section-labels'
 
 registerTool({
   name: 'list_resumes',
@@ -71,22 +72,6 @@ registerTool({
     }
   },
 })
-
-// 简历模块中文名（用于确认卡标题与工具描述）
-const SECTION_LABELS: Record<string, string> = {
-  basics: '基本信息',
-  job_intent: '求职意向',
-  application_info: '应聘信息',
-  edu_background: '教育背景',
-  work_experience: '工作经历',
-  internship_experience: '实习经历',
-  campus_experience: '校园经历',
-  project_experience: '项目经历',
-  skill_specialty: '技能特长',
-  honors_certificates: '荣誉证书',
-  self_evaluation: '自我评价',
-  hobbies: '兴趣爱好',
-}
 
 // 仅在原栏目对象仍待保存时保留撤销基线，切换文档或再次编辑后自动失效。
 const pendingEdits = new WeakMap<
