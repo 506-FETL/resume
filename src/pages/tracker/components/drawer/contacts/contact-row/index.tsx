@@ -1,10 +1,11 @@
-import { Copy, Mail, Pencil, Trash2, UserRound } from 'lucide-react'
+import { Copy, Mail, Pencil, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { TrackerContact } from '@/features/tracker/types'
-import { contactEqual } from '../utils'
+import { ContactAvatar, ContactAvatarPicker } from '../contact-avatar'
+import { contactAvatar, contactEqual } from '../utils'
 
 interface Props {
   contact: TrackerContact
@@ -33,12 +34,13 @@ export function ContactRow({
   onDelete,
 }: Props) {
   const [editing, setEditing] = useState(!baseline)
-  const editRef = useRef<HTMLButtonElement>(null)
+  const focusEditRef = useRef(false)
   const dirty = !contactEqual(contact, baseline)
+  const avatar = contactAvatar(contact)
 
   function finish() {
+    focusEditRef.current = true
     setEditing(false)
-    requestAnimationFrame(() => editRef.current?.focus({ preventScroll: true }))
   }
 
   async function copy() {
@@ -53,6 +55,11 @@ export function ContactRow({
   if (editing)
     return (
       <div className='space-y-3'>
+        <ContactAvatarPicker
+          value={avatar}
+          disabled={saving}
+          onChange={(value) => onChange(contact.id, { avatar: value })}
+        />
         {fields.map(([name, label]) => (
           <label key={name} className='flex min-w-0 flex-col gap-1'>
             <span className='text-xs text-muted-foreground'>{label}</span>
@@ -109,14 +116,7 @@ export function ContactRow({
   return (
     <div className='space-y-2'>
       <div className='flex min-w-0 items-center gap-2.5'>
-        <span
-          aria-hidden
-          className='grid size-10 shrink-0 place-items-center rounded-full bg-indigo-500/10 font-semibold text-indigo-600 dark:text-indigo-400'
-        >
-          {Array.from(contact.name.trim())[0] || (
-            <UserRound className='size-4' />
-          )}
-        </span>
+        <ContactAvatar value={avatar} />
         <div className='min-w-0 flex-1 space-y-0.5 wrap-anywhere'>
           <p className='text-[15px] font-semibold'>
             {contact.name || '未填写姓名'}
@@ -126,7 +126,12 @@ export function ContactRow({
           )}
         </div>
         <Button
-          ref={editRef}
+          ref={(button) => {
+            if (!button || saving || !focusEditRef.current) return
+
+            focusEditRef.current = false
+            button.focus({ preventScroll: true })
+          }}
           size='icon-sm'
           variant='ghost'
           aria-label={`编辑联系人${contact.name}`}

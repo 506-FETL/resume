@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ViewMode } from '@/features/tracker/types'
 import type { AddJobController } from '../types'
-import { Editor } from './editor'
+import { Editor } from '../../job-editor/editor'
 import { QuickCard } from './quick-card'
 
 function QuickPortal({

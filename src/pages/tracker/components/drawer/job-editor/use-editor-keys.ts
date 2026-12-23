@@ -1,25 +1,23 @@
 import type { KeyboardEvent } from 'react'
 import { useLayoutEffect, useState } from 'react'
-import type { AddJobController } from '../types'
+import type { EditorModel } from './types'
 
-export function useEditorKeys(model: AddJobController, quick = false) {
-  const {
-    formData,
-    submitting,
-    pendingTerminal,
-    duplicateId,
-    closeAddDrawer,
-    handleSubmit,
-  } = model
+export function useEditorKeys(model: EditorModel, quick = false) {
+  const { formData, submitting, handleSubmit, mode } = model
+
+  const confirming =
+    mode === 'add' && (model.pendingTerminal || model.duplicateId)
 
   const [firstField] = useState(() =>
-    !formData.position.trim()
-      ? 'add-position'
-      : !formData.companyConfirmed
-        ? 'add-company'
-        : quick
-          ? 'add-position'
-          : 'add-job-jd',
+    mode === 'edit'
+      ? 'edit-position'
+      : !formData.position.trim()
+        ? 'add-position'
+        : !formData.companyConfirmed
+          ? 'add-company'
+          : quick
+            ? 'add-position'
+            : 'add-job-jd',
   )
 
   useLayoutEffect(() => {
@@ -44,24 +42,20 @@ export function useEditorKeys(model: AddJobController, quick = false) {
     if (event.key === 'Escape') {
       event.stopPropagation()
 
-      if (
-        submitting ||
-        pendingTerminal ||
-        duplicateId ||
-        target.closest('[aria-expanded=true]')
-      )
+      if (submitting || confirming || target.closest('[aria-expanded=true]'))
         return
 
       event.preventDefault()
-      closeAddDrawer()
+
+      if (model.mode === 'edit') model.handleCancel()
+      else model.closeAddDrawer()
 
       return
     }
     if (
       event.key !== 'Enter' ||
       submitting ||
-      pendingTerminal ||
-      duplicateId ||
+      confirming ||
       target.closest('button')
     )
       return
@@ -74,19 +68,19 @@ export function useEditorKeys(model: AddJobController, quick = false) {
     }
     if (target.hasAttribute('aria-activedescendant')) return
 
-    if (target.id === 'add-position') {
+    if (target.id === mode + '-position') {
       event.preventDefault()
-      document.getElementById('add-company')?.focus()
+      document.getElementById(mode + '-company')?.focus()
     }
     if (
-      target.id === 'add-company' &&
+      target.id === mode + '-company' &&
       target.getAttribute('aria-expanded') !== 'true'
     ) {
       event.preventDefault()
 
       if (!formData.companyConfirmed) target.click()
       else if (quick) handleSubmit()
-      else document.getElementById('add-location')?.focus()
+      else document.getElementById(mode + '-location')?.focus()
     }
   }
 }

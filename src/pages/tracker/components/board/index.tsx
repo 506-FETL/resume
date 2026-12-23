@@ -30,7 +30,6 @@ const BoardLane = memo(
   (prev, next) =>
     prev.status === next.status &&
     prev.reduceMotion === next.reduceMotion &&
-    prev.highlighted === next.highlighted &&
     shallow(prev.jobs, next.jobs),
 )
 
@@ -142,7 +141,13 @@ function BoardView({
     [jobs, boardTarget, pendingByStage],
   )
 
-  const highlightedStatus = boardTarget ? metricStatus : filterStatus
+  const highlightedStatus = boardTarget
+    ? boardTarget.silent
+      ? null
+      : metricStatus
+    : filterStatus
+
+  const forceScroll = Boolean(boardTarget || filterStatus)
 
   const firstOccupied = BOARD_COLUMNS.find(
     ({ status }) => groupedJobs[status].length > 0,
@@ -180,7 +185,7 @@ function BoardView({
     if (positionedRef.current === locationRequest) return
     if (target === 'rejected' && useTrackerStore.getState().rejectedCollapsed)
       useTrackerStore.getState().toggleRejectedCollapsed()
-    if (target && highlightedStatus)
+    if (target && forceScroll)
       setFolded((previous) => {
         if (!previous.has(target)) return previous
 
@@ -190,20 +195,23 @@ function BoardView({
 
         return next
       })
-  }, [target, highlightedStatus, boardTarget, locationRequest])
+  }, [target, forceScroll, boardTarget, locationRequest])
 
   useEffect(() => {
     if (!target || positionedRef.current === locationRequest) return
 
     const frame = requestAnimationFrame(() => {
       const board = scrollContainerRef.current
+      const columnEl = columnElementsRef.current.get(target)
 
-      if (!board) return
+      if (!board || !columnEl) return
+
+      const initial = positionedRef.current === null
 
       positionedRef.current = locationRequest
 
       // 手动浏览时保留当前位置，筛选后整屏空列才定位到第一条结果。
-      if (!highlightedStatus) {
+      if (!forceScroll) {
         for (const [status, column] of columnElementsRef.current) {
           if (
             groupedJobs[status].length &&
@@ -215,15 +223,37 @@ function BoardView({
         }
       }
 
-      scrollToColumn(target, !highlightedStatus)
+      scrollToColumn(target, !forceScroll || initial)
+
+      if (!initial) return
+
+      const selectedId = useTrackerStore.getState().selectedJob?.id
+
+      if (!selectedId) return
+
+      const card = columnEl.querySelector<HTMLElement>(
+        `[data-motion-drag-item="${CSS.escape(selectedId)}"]`,
+      )
+
+      const list = columnEl.querySelector<HTMLElement>('[role="list"]')
+
+      if (!card || !list) return
+
+      const top = card.offsetTop
+      const bottom = top + card.offsetHeight
+
+      if (top < list.scrollTop) list.scrollTop = top
+      else if (bottom > list.scrollTop + list.clientHeight)
+        list.scrollTop = bottom - list.clientHeight
     })
 
     return () => cancelAnimationFrame(frame)
   }, [
     target,
-    highlightedStatus,
+    forceScroll,
     boardTarget,
     groupedJobs,
+    rejectedCollapsed,
     scrollToColumn,
     locationRequest,
   ])
@@ -265,7 +295,7 @@ function BoardView({
           scrollAreas={scrollAreas}
           renderOverlay={renderOverlay}
         >
-          <div className='flex min-h-0 min-w-0 flex-1 gap-3 bg-[#f7f7fb] px-3 pt-5 @min-[760px]/tracker:px-6 dark:bg-muted/35'>
+          <div className='flex min-h-0 min-w-0 flex-1 gap-3 bg-background px-3 pt-5 @min-[760px]/tracker:px-6'>
             <motion.div
               layoutScroll
               ref={setBoard}
@@ -298,11 +328,7 @@ function BoardView({
                           columnElementsRef.current.set(status, element)
                         else columnElementsRef.current.delete(status)
                       }}
-                      className={cn(
-                        'flex min-h-0 w-full min-w-0 shrink-0 flex-col rounded-xl transition-colors @min-[460px]/board:w-[calc((100%-10px)/2)] @min-[770px]/board:w-[calc((100%-20px)/3)] @min-[1070px]/board:w-[calc((100%-30px)/4)]',
-                        highlighted &&
-                          'bg-indigo-500/[0.05] ring-1 ring-inset ring-indigo-500/20',
-                      )}
+                      className='flex min-h-0 w-full min-w-0 shrink-0 flex-col rounded-xl transition-colors @min-[460px]/board:w-[calc((100%-10px)/2)] @min-[770px]/board:w-[calc((100%-20px)/3)] @min-[1070px]/board:w-[calc((100%-30px)/4)]'
                       style={{
                         transitionDuration: reduceMotion
                           ? '0s'
@@ -319,7 +345,6 @@ function BoardView({
                       <BoardLane
                         status={status}
                         jobs={groupedJobs[status]}
-                        highlighted={highlighted}
                         reduceMotion={reduceMotion}
                       />
                     </motion.div>

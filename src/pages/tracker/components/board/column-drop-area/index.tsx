@@ -103,12 +103,10 @@ const BoardJobItem = memo(function BoardJobItem({
 export function BoardColumnDropArea({
   status,
   jobs,
-  highlighted,
   reduceMotion,
 }: {
   status: ApplicationStatus
   jobs: JobApplication[]
-  highlighted: boolean
   reduceMotion: boolean | null
 }) {
   const scrollRef = useRef<HTMLDivElement | null>(null)
@@ -200,10 +198,7 @@ export function BoardColumnDropArea({
       aria-label={`${APPLICATION_STATUS_CONFIG[status].label}职位`}
       data-motion-drop-container={status}
       data-motion-project-rows={drag ? '' : undefined}
-      className={cn(
-        'relative flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-b-xl px-1 pt-1 pb-5 transition-[background-color] [overflow-anchor:none] [scrollbar-width:thin]',
-        highlighted && 'bg-foreground/[0.015]',
-      )}
+      className='relative flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-b-xl px-1 pt-1 pb-5 transition-[background-color] [overflow-anchor:none] [scrollbar-width:thin]'
       style={{
         transitionDuration: `${reduceMotion ? 0 : DURATION.fast}s`,
         transitionTimingFunction: `cubic-bezier(${EASE.out.join(',')})`,

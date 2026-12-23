@@ -1,9 +1,9 @@
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import useTrackerStore from '../../../../../store'
-import type { AddJobController } from '../../types'
-import { CancelButton, CreateButton, JobStage } from '../job-controls'
+import useTrackerStore from '../../../../store'
+import type { EditorModel } from '../types'
+import { CancelButton, SubmitButton, JobStage } from '../job-controls'
 import { JobDescription } from '../job-description'
 import { JobFields, JobMark } from '../job-fields'
 import { JobInformation } from '../job-information'
@@ -13,11 +13,13 @@ export function Editor({
   model,
   board,
 }: {
-  model: AddJobController
+  model: EditorModel
   board: boolean
 }) {
   const onKeyDown = useEditorKeys(model)
 
+  const editing = model.mode === 'edit'
+  const title = editing ? '编辑职位' : '新增职位'
   const referralId = model.formData.referred_from_job_id
 
   const source = useTrackerStore(
@@ -28,27 +30,27 @@ export function Editor({
   const actions = (
     <>
       <CancelButton model={model} />
-      <CreateButton model={model} />
+      <SubmitButton model={model} />
     </>
   )
 
   return (
     <div
       role='dialog'
-      aria-label='新增职位'
+      aria-label={title}
       aria-busy={model.submitting}
       onKeyDown={onKeyDown}
       className='@container/create flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background'
     >
       {board && (
         <header className='flex h-[62px] shrink-0 items-center justify-between pt-1 pr-[15px] pl-[27px]'>
-          <h2 className='text-[15px] font-semibold'>新增职位</h2>
+          <h2 className='text-[15px] font-semibold'>{title}</h2>
           <Button
             type='button'
             variant='ghost'
             size='icon-sm'
-            aria-label='收起草稿'
-            onClick={model.closeAddDrawer}
+            aria-label={editing ? '关闭编辑' : '收起草稿'}
+            onClick={editing ? model.handleCancel : model.closeAddDrawer}
             disabled={model.submitting}
           >
             <X aria-hidden className='size-[17px]' />
@@ -83,7 +85,9 @@ export function Editor({
           </div>
           {referralId && (
             <p className='col-span-full mt-2 text-sm text-muted-foreground'>
-              由「{source || '原职位'}」转岗或推荐，原职位的流程将保留。
+              {editing
+                ? `来自「${model.referralPosition || '原职位'}」的转岗或推荐。`
+                : `由「${source || '原职位'}」转岗或推荐，原职位的流程将保留。`}
             </p>
           )}
         </div>

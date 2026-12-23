@@ -288,3 +288,45 @@ test('看板快捷定位保留卡片和选择，列表仍按条件筛选', async
   await filter(page, '面试中')
   await expect(board.getByText('小满工作室')).toBeVisible()
 })
+
+test('列表查看职位详情后切换看板，详情关闭并直接定位到该职位所在列', async ({
+  page,
+}) => {
+  await visit(page)
+
+  const boardTab = page.getByLabel('切换到看板视图')
+  const listTab = page.getByLabel('切换到列表视图')
+  const detail = page.getByRole('region', { name: '职位详情' })
+  const board = page.getByRole('region', { name: '职位看板' })
+
+  await listTab.click()
+  await expect(detail).toBeVisible()
+  await page.getByRole('button', { name: /查看 山谷笔记/ }).click()
+  await expect(detail).toContainText('山谷笔记')
+
+  await boardTab.click()
+  await expect(detail).toHaveCount(0)
+  await expect(boardTab).toBeFocused()
+
+  const interview = board.locator('[data-stage-column=interview]')
+
+  await expect(interview).not.toHaveAttribute('aria-current', 'true')
+  await expect(interview).toHaveCSS('box-shadow', 'none')
+  await expect(interview).toBeInViewport({ ratio: 0.98 })
+  await expect(interview.getByText('山谷笔记')).toBeInViewport()
+
+  await listTab.click()
+  await expect(detail).toBeVisible()
+  await page.getByRole('button', { name: /查看 南风/ }).click()
+  await expect(detail).toContainText('南风')
+
+  await boardTab.click()
+  await expect(detail).toHaveCount(0)
+
+  const rejected = board.locator('[data-stage-column=rejected]')
+
+  await expect(rejected).not.toHaveAttribute('aria-current', 'true')
+  await expect(rejected).toHaveCSS('box-shadow', 'none')
+  await expect(rejected).toBeInViewport({ ratio: 0.98 })
+  await expect(rejected.getByText('南风')).toBeInViewport()
+})

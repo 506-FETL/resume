@@ -97,7 +97,11 @@ function usePanelFocus() {
           state.selectedJob?.id === previous.selectedJob?.id
 
         if (!closedAdd && !closedJob) return
-        if (state.accountScope !== previous.accountScope) return
+        if (
+          state.accountScope !== previous.accountScope ||
+          state.viewMode !== previous.viewMode
+        )
+          return
 
         const target = closedAdd ? addOpenerRef.current : openerRef.current
 

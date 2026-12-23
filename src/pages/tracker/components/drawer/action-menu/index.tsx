@@ -38,14 +38,14 @@ type Props = {
   board: boolean
 } & Pick<
   ReturnType<typeof useJobDrawer>,
-  'setIsEditing' | 'handleStepBack' | 'openConfirmation' | 'handleArchive'
+  'startEditing' | 'handleStepBack' | 'openConfirmation' | 'handleArchive'
 >
 
 export function DrawerActionMenu({
   selectedJob,
   includeEdit,
   board,
-  setIsEditing,
+  startEditing,
   handleStepBack,
   openConfirmation,
   handleArchive,
@@ -86,6 +86,7 @@ export function DrawerActionMenu({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
+          data-tracker-edit={includeEdit || board ? 'main' : undefined}
           ref={triggerRef}
           variant={includeEdit ? 'outline' : 'ghost'}
           size={includeEdit ? 'icon' : 'icon-sm'}
@@ -148,7 +149,7 @@ export function DrawerActionMenu({
         {(includeEdit || board) && (
           <DropdownMenuItem
             onSelect={() => {
-              afterCloseRef.current = () => setIsEditing(true)
+              afterCloseRef.current = () => startEditing()
             }}
           >
             <Pencil className='size-4' />

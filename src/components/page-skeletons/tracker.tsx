@@ -49,7 +49,7 @@ export function TrackerContentSkeleton({
           ))}
         </div>
       ) : (
-        <div className='flex min-w-0 flex-1 gap-3 bg-[#f7f7fb] px-3 pt-5 @min-[760px]/tracker:px-6 dark:bg-muted/35'>
+        <div className='flex min-w-0 flex-1 gap-3 bg-background px-3 pt-5 @min-[760px]/tracker:px-6'>
           <div className='@container/board flex min-w-0 flex-1 gap-2.5 overflow-hidden'>
             {BOARD_COLUMNS.slice(0, 4).map(({ label, status }) => (
               <div
@@ -62,12 +62,15 @@ export function TrackerContentSkeleton({
                   <Skeleton className='h-4 w-4' />
                   <Plus className='ml-auto mr-9 size-5 text-muted-foreground' />
                 </div>
-                <div className='mx-1 mt-1 space-y-4 rounded-[14px] border border-border/70 bg-card p-4'>
-                  <div className='flex items-center gap-2.5'>
-                    <Skeleton className='size-[34px] rounded-lg' />
-                    <Skeleton className='h-4 w-1/3' />
+                <div className='mx-1 mt-1 rounded-[14px] border border-border/70 bg-card'>
+                  <Skeleton className='mx-2 mt-2 aspect-[4.5] rounded-[10px]' />
+                  <div className='space-y-2.5 p-[18px]'>
+                    <Skeleton className='h-5 w-3/4' />
+                    <div className='flex items-center gap-2'>
+                      <Skeleton className='size-5 rounded-[5px]' />
+                      <Skeleton className='h-4 w-1/3' />
+                    </div>
                   </div>
-                  <Skeleton className='h-5 w-3/4' />
                 </div>
               </div>
             ))}

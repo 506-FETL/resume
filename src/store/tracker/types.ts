@@ -56,6 +56,7 @@ export interface TrackerStore
   boardTarget: {
     metric: TrackerMetricKey | null
     status?: ApplicationStatus
+    silent?: boolean
   } | null
   locateStage: (status: ApplicationStatus) => void
   locateBoard: (key: TrackerMetricKey | null) => void

@@ -1,3 +1,4 @@
+import { jobSalary } from '../job-editor/job-profile'
 import type { JobApplication } from '@/features/tracker/types'
 import type { AddJobFormData } from './types'
 import { toast } from 'sonner'
@@ -26,13 +27,6 @@ export function validateAddJobForm(formData: AddJobFormData): boolean {
   }
 
   return true
-}
-
-export function jobSalary({ salary, salaryMin, salaryMax }: AddJobFormData) {
-  if (salary !== undefined) return salary
-  if (!salaryMin) return ''
-
-  return salaryMax ? `${salaryMin}K-${salaryMax}K` : `${salaryMin}K`
 }
 
 export function buildJobPayload(

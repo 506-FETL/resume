@@ -15,7 +15,7 @@ interface Props {
   board: boolean
   actions: ReactNode
   stageMenu: ReactNode
-  setIsEditing: ReturnType<typeof useJobDrawer>['setIsEditing']
+  startEditing: ReturnType<typeof useJobDrawer>['startEditing']
 }
 
 export function DetailHeader({
@@ -23,7 +23,7 @@ export function DetailHeader({
   board,
   actions,
   stageMenu,
-  setIsEditing,
+  startEditing,
 }: Props) {
   const source = useTrackerStore((state) => state.selectedJob?.source)
   const [renaming, setRenaming] = useState(false)
@@ -76,6 +76,7 @@ export function DetailHeader({
         >
           <FocusButton job={job} />
           <Button
+            data-tracker-edit={board ? undefined : 'main'}
             ref={editTriggerRef}
             variant='ghost'
             size='sm'
@@ -85,7 +86,7 @@ export function DetailHeader({
                 '@min-[52rem]/detail:w-auto @min-[52rem]/detail:border-border @min-[52rem]/detail:px-3 @min-[52rem]/detail:text-foreground',
             )}
             aria-label={board ? '修改职位名称' : '编辑职位信息'}
-            onClick={() => (board ? setRenaming(true) : setIsEditing(true))}
+            onClick={() => (board ? setRenaming(true) : startEditing())}
           >
             <Pencil className='size-[17px]' />
             {!board && (

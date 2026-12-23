@@ -1,12 +1,10 @@
 import type { ComponentProps } from 'react'
-import type { AddJobFormData } from './types'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import type { Drawer } from '@/components/ui/drawer'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { createCompany } from '@/lib/supabase/resume/company/mutations'
-import { extractJobProfile } from '@/lib/supabase/resume/job-profile'
 import {
   assertTrackerAccountScope,
   createTrackerAccountGuard,
@@ -17,7 +15,7 @@ import useTrackerStore, { getTrackerConflictAction } from '../../../store'
 import { getTrackerErrorMessage } from '../../../utils'
 import { readCompanyMembers } from '@/features/tracker/company-reads'
 import { useAddDraft } from './use-add-draft'
-import { fillJobProfile, salaryParts } from './job-profile'
+import { useJobProfile } from '../job-editor/use-job-profile'
 import { buildJobPayload, validateAddJobForm } from './utils'
 
 export function useAddJob(inline = false, embedded = false) {
@@ -41,114 +39,8 @@ export function useAddJob(inline = false, embedded = false) {
   const [submitting, setSubmitting] = useState(false)
   const [pendingTerminal, setPendingTerminal] = useState(false)
   const [duplicateId, setDuplicateId] = useState<string | null>(null)
-  const [extracting, setExtracting] = useState(false)
-  const [extracted, setExtracted] = useState(false)
-  const [extractError, setExtractError] = useState<string | null>(null)
-  const extractRef = useRef<AbortController | null>(null)
-  const fieldVersionsRef = useRef<Record<string, number>>({})
   const createButtonRef = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    if (!inline && !addDrawerOpen) {
-      extractRef.current?.abort()
-      setExtracting(false)
-      setExtractError(null)
-      setExtracted(false)
-    }
-
-    return () => extractRef.current?.abort()
-  }, [inline, addDrawerOpen, scope])
-
-  const handleChange = (field: keyof AddJobFormData, value: string) => {
-    fieldVersionsRef.current[field] = (fieldVersionsRef.current[field] ?? 0) + 1
-
-    if (field === 'jd_text') {
-      extractRef.current?.abort()
-      setExtracting(false)
-      setExtractError(null)
-      setExtracted(false)
-    }
-
-    setFormData((prev) => ({
-      ...prev,
-      [field]: value,
-      ...(field === 'salary' && salaryParts(value)),
-      ...((field === 'salaryMin' || field === 'salaryMax') && {
-        salary: undefined,
-      }),
-    }))
-  }
-
-  const extract = async () => {
-    extractRef.current?.abort()
-
-    const controller = new AbortController()
-    const versions = { ...fieldVersionsRef.current }
-
-    extractRef.current = controller
-    setExtracting(true)
-    setExtracted(false)
-    setExtractError(null)
-
-    try {
-      const profile = await extractJobProfile(
-        formData.jd_text,
-        controller.signal,
-      )
-
-      if (controller.signal.aborted || !isTrackerAccountScopeCurrent(scope))
-        return
-
-      setFormData((current) =>
-        fillJobProfile(
-          current,
-          profile,
-          (key) => fieldVersionsRef.current[key] !== versions[key],
-        ),
-      )
-
-      setExtracted(true)
-    } catch (error) {
-      if (!controller.signal.aborted && isTrackerAccountScopeCurrent(scope))
-        setExtractError(getTrackerErrorMessage(error))
-    } finally {
-      if (
-        extractRef.current === controller &&
-        isTrackerAccountScopeCurrent(scope)
-      )
-        setExtracting(false)
-    }
-  }
-
-  const handleResumeChange = (resumeId: string | null, label?: string) => {
-    setFormData((prev) => ({
-      ...prev,
-      resume_id: resumeId,
-      resumeLabel: label,
-    }))
-  }
-
-  const handleCompanyChange = (
-    id: string | null,
-    name: string,
-    confirmed: boolean,
-    logo?: string | null,
-  ) => {
-    fieldVersionsRef.current.company =
-      (fieldVersionsRef.current.company ?? 0) + 1
-
-    setFormData((current) => ({
-      ...current,
-      tracker_company_id: id,
-      company: name,
-      companyConfirmed: confirmed,
-      company_logo:
-        logo ??
-        (current.company === name && current.tracker_company_id === id
-          ? current.company_logo
-          : ''),
-    }))
-  }
+  const profile = useJobProfile(formData, setFormData, inline || addDrawerOpen)
 
   const submitJob = async () => {
     setSubmitting(true)
@@ -198,7 +90,7 @@ export function useAddJob(inline = false, embedded = false) {
   }
 
   const handleSubmit = async () => {
-    if (submitting || extracting) return
+    if (submitting || profile.extracting) return
 
     if (!validateAddJobForm(formData)) {
       const field = formData.position.trim() ? 'company' : 'position'
@@ -280,20 +172,14 @@ export function useAddJob(inline = false, embedded = false) {
     closeAddDrawer,
     addInitialStatus,
     isMobile,
-    formData,
+    mode: 'add' as const,
+    ...profile,
     submitting,
     pendingTerminal,
     setPendingTerminal,
     duplicateId,
     setDuplicateId,
-    extracting,
-    extracted,
-    extractError,
     createButtonRef,
-    handleChange,
-    extract,
-    handleResumeChange,
-    handleCompanyChange,
     submitJob,
     handleSubmit,
     handleCancel: clearDraft,

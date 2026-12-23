@@ -103,18 +103,8 @@ function view(saved: string[], applied: string[], onDrop: () => Promise<void>) {
 
   return (
     <CrossListDragProvider onDrop={onDrop} renderOverlay={(id) => id}>
-      <BoardColumnDropArea
-        status='saved'
-        jobs={jobs(saved)}
-        highlighted={false}
-        reduceMotion
-      />
-      <BoardColumnDropArea
-        status='applied'
-        jobs={jobs(applied)}
-        highlighted={false}
-        reduceMotion
-      />
+      <BoardColumnDropArea status='saved' jobs={jobs(saved)} reduceMotion />
+      <BoardColumnDropArea status='applied' jobs={jobs(applied)} reduceMotion />
     </CrossListDragProvider>
   )
 }

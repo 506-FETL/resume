@@ -1,4 +1,6 @@
 import type { StoreApi } from 'zustand'
+import { projectBoardJob } from '@/features/tracker/board-order'
+import { filterTrackerJobs } from '@/features/tracker/filtering'
 import type { TrackerStore } from './types'
 
 type TrackerView = Pick<
@@ -14,7 +16,9 @@ type TrackerView = Pick<
 >
 
 export function createTrackerView(
+  get: StoreApi<TrackerStore>['getState'],
   set: StoreApi<TrackerStore>['setState'],
+  prepareCloseDrawer: () => boolean,
 ): TrackerView {
   return {
     boardTarget: null,
@@ -34,7 +38,47 @@ export function createTrackerView(
         boardTarget: null,
         selectedIds: new Set(),
       }),
-    setViewMode: (viewMode) => set({ viewMode, boardTarget: null }),
+    setViewMode: (viewMode) => {
+      const state = get()
+
+      if (state.viewMode === viewMode) return
+
+      if (state.viewMode !== 'list' || viewMode !== 'board') {
+        set({ viewMode, boardTarget: null })
+
+        return
+      }
+
+      const opening = prepareCloseDrawer()
+
+      const viewing =
+        (state.drawerOpen || opening) &&
+        !state.addDrawerOpen &&
+        !state.isSelectMode &&
+        state.selectedJob
+
+      const latest = viewing
+        ? (state.jobs.find((row) => row.id === viewing.id) ?? viewing)
+        : null
+
+      const current = latest ? projectBoardJob(latest, state.boardMoves) : null
+
+      const targetStatus =
+        current && filterTrackerJobs([current], state).length > 0
+          ? current.status
+          : null
+
+      set({
+        viewMode: 'board',
+        drawerOpen: false,
+        boardTarget:
+          targetStatus && !state.filterStatus
+            ? { metric: null, status: targetStatus, silent: true }
+            : null,
+        ...(targetStatus ? { metricFilter: null } : {}),
+        ...(targetStatus === 'rejected' ? { rejectedCollapsed: false } : {}),
+      })
+    },
     setFilterStatus: (status) =>
       set({
         filterStatus: status,

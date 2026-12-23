@@ -141,7 +141,7 @@ export function ColumnHeader({
             }
             aria-expanded={adding}
             aria-controls={`tracker-quick-slot-${status}`}
-            className='rounded-lg text-muted-foreground hover:bg-background aria-expanded:bg-indigo-100 aria-expanded:text-indigo-600 [@media(pointer:coarse)]:size-11 dark:aria-expanded:bg-indigo-950 dark:aria-expanded:text-indigo-300'
+            className='rounded-lg text-muted-foreground hover:bg-muted aria-expanded:bg-indigo-100 aria-expanded:text-indigo-600 [@media(pointer:coarse)]:size-11 dark:aria-expanded:bg-indigo-950 dark:aria-expanded:text-indigo-300'
             style={{ transitionDuration: duration }}
             onClick={(event) => {
               event.currentTarget.focus({ preventScroll: true })
@@ -169,7 +169,7 @@ export function ColumnHeader({
                 size='icon-sm'
                 aria-label={label + '列操作'}
                 aria-busy={busy}
-                className='text-muted-foreground hover:bg-background [@media(pointer:coarse)]:size-11'
+                className='text-muted-foreground hover:bg-muted [@media(pointer:coarse)]:size-11'
               >
                 {showBusy ? <Spinner /> : <Ellipsis className='size-[18px]' />}
               </Button>
@@ -218,7 +218,7 @@ export function ColumnHeader({
             aria-expanded
             disabled={adding}
             onClick={onCollapse}
-            className='text-muted-foreground hover:bg-background [@media(pointer:coarse)]:size-11'
+            className='text-muted-foreground hover:bg-muted [@media(pointer:coarse)]:size-11'
           >
             <ChevronDown />
           </Button>

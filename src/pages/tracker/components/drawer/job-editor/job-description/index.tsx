@@ -5,7 +5,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { useDelayedBusy } from '@/hooks/use-delayed-busy'
 import { cn } from '@/lib/utils'
-import type { AddJobController } from '../../types'
+import type { EditorModel } from '../types'
 
 const example = `职位名称：前端开发工程师
 公司：字节跳动
@@ -21,7 +21,7 @@ const example = `职位名称：前端开发工程师
 任职要求
 熟悉 TypeScript、React 和浏览器渲染机制。`
 
-export function JobDescription({ model }: { model: AddJobController }) {
+export function JobDescription({ model }: { model: EditorModel }) {
   const {
     formData,
     handleChange,
@@ -32,6 +32,7 @@ export function JobDescription({ model }: { model: AddJobController }) {
     extract,
   } = model
 
+  const fieldId = model.mode + '-job-jd'
   const parseButtonRef = useRef<HTMLButtonElement>(null)
   const busy = useDelayedBusy(extracting)
   const hasText = Boolean(formData.jd_text.trim())
@@ -48,10 +49,10 @@ export function JobDescription({ model }: { model: AddJobController }) {
     <section className='min-w-0'>
       <div className='flex flex-wrap items-center justify-between gap-x-3'>
         <h3 className='text-[16.5px] font-semibold @min-[760px]/create:text-lg'>
-          <label htmlFor='add-job-jd'>职位描述</label>
+          <label htmlFor={fieldId}>职位描述</label>
         </h3>
         <div className='flex items-center gap-3 text-indigo-600 dark:text-indigo-300'>
-          {!hasText && (
+          {!hasText && model.mode === 'add' && (
             <Button
               type='button'
               variant='ghost'
@@ -78,7 +79,7 @@ export function JobDescription({ model }: { model: AddJobController }) {
       </div>
       <div className='relative mt-3 h-[116px] @min-[760px]/create:mt-[15px] @min-[760px]/create:h-[387px]'>
         <Textarea
-          id='add-job-jd'
+          id={fieldId}
           className='scrollbar-thin-subtle h-full resize-none rounded-xl px-[15px] py-2.5 text-sm leading-[23.5px] shadow-none [field-sizing:fixed] focus-visible:border-indigo-300 focus-visible:ring-3 focus-visible:ring-indigo-500/5 @min-[760px]/create:px-[19px] @min-[760px]/create:py-[17px] @min-[760px]/create:text-[15px]! @min-[760px]/create:leading-[1.76]'
           placeholder='粘贴招聘原文，或直接填写'
           maxLength={30000}
@@ -86,7 +87,7 @@ export function JobDescription({ model }: { model: AddJobController }) {
           onChange={(event) => handleChange('jd_text', event.target.value)}
           disabled={submitting}
         />
-        {!hasText && (
+        {!hasText && model.mode === 'add' && (
           <div className='pointer-events-none absolute inset-x-0 top-[38%] hidden justify-items-center gap-1.5 @min-[760px]/create:grid'>
             <img
               alt=''

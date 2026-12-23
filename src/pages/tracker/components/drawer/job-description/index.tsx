@@ -160,6 +160,7 @@ export function JobDescriptionPanel({
             variant='ghost'
             size='sm'
             className='text-muted-foreground'
+            data-tracker-edit='description'
             onClick={onEdit}
           >
             <Pencil aria-hidden />

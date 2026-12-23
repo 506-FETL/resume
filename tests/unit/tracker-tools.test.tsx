@@ -174,3 +174,82 @@ test('跟进排序兼顾今天、逾期和长期未跟进，终态与暂无安�
 
   expect(rows[0].id).toBe('future')
 })
+
+test('列表切回看板时关闭详情并定位到当前职位所在列，已结束列自动展开', () => {
+  const written = job('W', 'written')
+  const rejected = job('R', 'rejected')
+
+  const pending = {
+    ...job('P', 'written'),
+    next_action_date: '2020-01-01',
+  }
+
+  store.setState({
+    jobs: [written, rejected, pending],
+    viewMode: 'list',
+    selectedJob: written,
+    drawerOpen: true,
+    rejectedCollapsed: true,
+  })
+
+  get().setViewMode('board')
+  get().setViewMode('board')
+  expect(get().viewMode).toBe('board')
+  expect(get().drawerOpen).toBe(false)
+
+  expect(get().boardTarget).toEqual({
+    metric: null,
+    status: 'written',
+    silent: true,
+  })
+
+  expect(get().rejectedCollapsed).toBe(true)
+
+  store.setState({
+    viewMode: 'list',
+    selectedJob: rejected,
+    drawerOpen: true,
+    boardTarget: null,
+    rejectedCollapsed: true,
+  })
+
+  get().setViewMode('board')
+  expect(get().drawerOpen).toBe(false)
+  expect(get().rejectedCollapsed).toBe(false)
+
+  expect(get().boardTarget).toEqual({
+    metric: null,
+    status: 'rejected',
+    silent: true,
+  })
+
+  store.setState({
+    viewMode: 'list',
+    selectedJob: pending,
+    drawerOpen: true,
+    metricFilter: 'pending',
+    boardTarget: null,
+  })
+
+  get().setViewMode('board')
+  expect(get().drawerOpen).toBe(false)
+  expect(get().metricFilter).toBeNull()
+
+  expect(get().boardTarget).toEqual({
+    metric: null,
+    status: 'written',
+    silent: true,
+  })
+
+  store.setState({
+    viewMode: 'list',
+    selectedJob: written,
+    drawerOpen: true,
+    addDrawerOpen: true,
+    boardTarget: null,
+  })
+
+  get().setViewMode('board')
+  expect(get().drawerOpen).toBe(false)
+  expect(get().boardTarget).toBeNull()
+})

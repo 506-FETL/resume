@@ -195,7 +195,10 @@ function TrackerContent() {
     !overview.busy &&
     overview.stats.total === 0
 
-  const locating = useTrackerStore((state) => Boolean(state.boardTarget))
+  const locating = useTrackerStore((state) =>
+    Boolean(state.boardTarget && !state.boardTarget.silent),
+  )
+
   const desktopList = viewMode === 'list' && !isMobile && !firstJob
 
   // 指定阶段没有匹配职位时，仍保留空列及其高亮。

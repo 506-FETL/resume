@@ -1,5 +1,9 @@
 import type { TrackerContact } from '@/features/tracker/types'
 
+export function contactAvatar(contact: TrackerContact) {
+  return contact.avatar === 'man' ? 'man' : 'woman'
+}
+
 // 单行相等判断：用于逐行 dirty 计算，与全局保存解耦。
 export function contactEqual(
   a: TrackerContact | undefined,
@@ -9,6 +13,7 @@ export function contactEqual(
 
   return (
     a.id === b.id &&
+    contactAvatar(a) === contactAvatar(b) &&
     a.name === b.name &&
     a.role === b.role &&
     a.channel === b.channel &&

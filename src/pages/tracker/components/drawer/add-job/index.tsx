@@ -35,8 +35,7 @@ import { cn } from '@/lib/utils'
 import { APPLICATION_STATUS_CONFIG } from '../../../const'
 import useTrackerStore from '../../../store'
 import { openTrackerTarget } from '../../../store/open-target'
-import { AddJobForm } from './add-job-form'
-import { AddJobStageSection } from './add-job-stage-section'
+import { StackedForm } from '../job-editor/stacked-form'
 
 export default function AddJobDrawer({
   opener,
@@ -62,53 +61,14 @@ export default function AddJobDrawer({
     duplicateId,
     setDuplicateId,
     extracting,
-    extractError,
     createButtonRef,
-    handleChange,
-    extract,
-    handleResumeChange,
-    handleCompanyChange,
     submitJob,
     handleSubmit,
     handleCancel,
     handleOpenChange,
   } = model
 
-  const fields = (
-    <AddJobForm
-      formData={formData}
-      onChange={handleChange}
-      onCompanyChange={handleCompanyChange}
-      inline={inline}
-      extractAction={
-        <div className='space-y-2'>
-          <p className='text-xs leading-5 text-muted-foreground'>
-            提取时会将职位描述发送到在线识别服务。
-          </p>
-          <Button
-            type='button'
-            variant='outline'
-            disabled={submitting || extracting || !formData.jd_text.trim()}
-            onClick={extract}
-          >
-            {extracting && <Spinner data-icon='inline-start' />}
-            {extracting ? '正在提取…' : '提取职位信息'}
-          </Button>
-          {extractError && (
-            <p role='alert' className='text-sm text-destructive'>
-              {extractError}
-            </p>
-          )}
-        </div>
-      }
-    >
-      <AddJobStageSection
-        formData={formData}
-        onChange={handleChange}
-        onResumeChange={handleResumeChange}
-      />
-    </AddJobForm>
-  )
+  const fields = <StackedForm model={model} inline={inline} />
 
   const actions = (
     <>

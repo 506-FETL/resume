@@ -75,6 +75,7 @@ export interface TrackerActivity {
 
 export interface TrackerContact {
   id: string
+  avatar?: 'woman' | 'man'
   name: string
   role: string
   channel: string

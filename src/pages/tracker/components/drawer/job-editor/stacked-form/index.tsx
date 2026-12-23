@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
-import type { AddJobFormData } from '../types'
+import type { EditorModel } from '../types'
+import { StageSection } from '../stage-section'
+import { Spinner } from '@/components/ui/spinner'
 import { ChevronDown } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { Button } from '@/components/ui/button'
@@ -17,23 +18,25 @@ import { TrackerCombobox } from '../../tracker-combobox'
 import { CompanyPicker } from '../../company-picker'
 import useTrackerStore from '../../../../store'
 
-interface AddJobFormProps {
-  formData: AddJobFormData
-  onChange: (field: keyof AddJobFormData, value: string) => void
-  onCompanyChange: (id: string | null, name: string, confirmed: boolean) => void
-  inline: boolean
-  extractAction: ReactNode
-  children?: ReactNode
-}
+export function StackedForm({
+  model,
+  inline = false,
+}: {
+  model: EditorModel
+  inline?: boolean
+}) {
+  const {
+    formData,
+    handleChange: onChange,
+    handleCompanyChange,
+    extracting,
+    submitting,
+    extract,
+    extractError,
+  } = model
 
-export function AddJobForm({
-  formData,
-  onChange,
-  onCompanyChange,
-  inline,
-  extractAction,
-  children,
-}: AddJobFormProps) {
+  const editing = model.mode === 'edit'
+  const controls = <StageSection model={model} />
   const reduceMotion = useReducedMotion()
 
   const sourceJob = useTrackerStore((state) =>
@@ -71,16 +74,17 @@ export function AddJobForm({
             value={formData.tracker_company_id}
             name={formData.company}
             confirmed={formData.companyConfirmed}
-            onChange={onCompanyChange}
-            disabled={Boolean(formData.referred_from_job_id)}
-            allowCreate
+            onChange={handleCompanyChange}
+            disabled={!editing && Boolean(formData.referred_from_job_id)}
+            allowCreate={!editing}
           />
         </Field>
       </FieldGroup>
       {formData.referred_from_job_id && (
         <p className='text-sm text-muted-foreground'>
-          由「{sourceJob?.position ?? '原岗位'}」转岗 /
-          推荐，原岗位流程继续保留。
+          {editing
+            ? `来自「${model.referralPosition || '原职位'}」的转岗或推荐。`
+            : `由「${sourceJob?.position ?? '原岗位'}」转岗 / 推荐，原岗位流程继续保留。`}
         </p>
       )}
       <Collapsible defaultOpen={!inline}>
@@ -105,6 +109,7 @@ export function AddJobForm({
               <FieldLabel htmlFor='new-job-jd'>职位描述（选填）</FieldLabel>
               <Textarea
                 id='new-job-jd'
+                className='max-h-64'
                 value={formData.jd_text}
                 maxLength={30000}
                 onChange={(event) => onChange('jd_text', event.target.value)}
@@ -112,12 +117,30 @@ export function AddJobForm({
               />
             </Field>
 
-            {extractAction}
+            <div className='space-y-2'>
+              <p className='text-xs leading-5 text-muted-foreground'>
+                提取时会将职位描述发送到在线识别服务。
+              </p>
+              <Button
+                type='button'
+                variant='outline'
+                disabled={submitting || extracting || !formData.jd_text.trim()}
+                onClick={extract}
+              >
+                {extracting && <Spinner data-icon='inline-start' />}
+                {extracting ? '正在提取…' : '提取职位信息'}
+              </Button>
+              {extractError && (
+                <p role='alert' className='text-sm text-destructive'>
+                  {extractError}
+                </p>
+              )}
+            </div>
           </div>
         </CollapsibleContent>
       </Collapsible>
-      {!inline && children}
-      <Collapsible>
+      {!inline && controls}
+      <Collapsible defaultOpen={editing}>
         <CollapsibleTrigger asChild>
           <Button
             type='button'
@@ -135,7 +158,7 @@ export function AddJobForm({
         </CollapsibleTrigger>
         <CollapsibleContent className='overflow-hidden' style={motionStyle}>
           <FieldGroup className='gap-4 px-1 pt-3 pb-1'>
-            {inline && children}
+            {inline && controls}
             <Field>
               <FieldLabel htmlFor='location'>工作地点</FieldLabel>
               <TrackerCombobox

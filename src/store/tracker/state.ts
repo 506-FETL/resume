@@ -26,6 +26,21 @@ function cancelPendingDrawerOpen() {
 const useTrackerStore = create<TrackerStore>()((set, get) => {
   const persistence = createTrackerPersistence(get, set)
 
+  function prepareCloseDrawer() {
+    const pending = pendingDrawerOpenFrame !== null
+
+    cancelPendingDrawerOpen()
+
+    const id = get().selectedJob?.id
+
+    if (id)
+      get()
+        .flushWorkflow(id)
+        .catch(() => {})
+
+    return pending
+  }
+
   return {
     ...persistence,
     ...createTrackerCompanies(get, set),
@@ -153,7 +168,7 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
     addInitialStatus: 'saved',
 
     // 共享状态操作
-    ...createTrackerView(set),
+    ...createTrackerView(get, set, prepareCloseDrawer),
     setFocusedOnly: (value) =>
       set({ focusedOnly: value, boardTarget: null, selectedIds: new Set() }),
     toggleJobFocus: async (id, focused) => {
@@ -235,15 +250,7 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
       })
     },
     closeJobDrawer: () => {
-      cancelPendingDrawerOpen()
-
-      const id = get().selectedJob?.id
-
-      if (id)
-        get()
-          .flushWorkflow(id)
-          .catch(() => {})
-
+      prepareCloseDrawer()
       set({ drawerOpen: false })
     },
     setAddDraft: (addDraft) => set({ addDraft }),

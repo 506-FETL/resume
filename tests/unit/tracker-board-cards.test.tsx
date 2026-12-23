@@ -214,7 +214,7 @@ test('列头选择保留已勾选的其他列，菜单退出后才收起列', as
   expect(screen.queryByRole('menu')).toBeNull()
 })
 
-test('卡片首行显示公司图标与名称，跟进条从日期开始', () => {
+test('卡片首行显示职位标题，第二行显示公司图标与名称，跟进条从日期开始', () => {
   const future = new Date()
 
   future.setDate(future.getDate() + 3)
@@ -250,14 +250,23 @@ test('卡片首行显示公司图标与名称，跟进条从日期开始', () =>
     </BoardCardActions>,
   )
 
+  const title = screen.getByRole('button', { name: '查看 腾讯 前端开发工程师' })
   const company = screen.getByText('腾讯')
   const companyRow = company.parentElement!
+  const images = screen.getAllByAltText('')
+  const banner = images[0]
+  const logo = companyRow.querySelector('img')
 
-  const logo = screen.getByAltText('')
-
+  expect(banner).toHaveAttribute('src', '/tracker-art/banner.svg')
   expect(logo).toHaveAttribute('src', item.company_logo)
   expect(companyRow.firstElementChild).toContainElement(logo)
   expect(companyRow.children[1]).toBe(company)
+
+  expect(
+    Boolean(
+      title.compareDocumentPosition(company) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ),
+  ).toBe(true)
 
   const action = screen.getByText('投递结果')
 

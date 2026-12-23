@@ -1,16 +1,12 @@
 import { memo, type CSSProperties } from 'react'
-import {
-  ArrowLeft,
-  ChevronsLeftRight,
-  ChevronsRightLeft,
-  X,
-} from 'lucide-react'
+import { ChevronsLeftRight, ChevronsRightLeft, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Drawer,
   DrawerContent,
   DrawerDescription,
   DrawerHeader,
+  DrawerTitle,
 } from '@/components/ui/drawer'
 import { Separator } from '@/components/ui/separator'
 import { cn } from '@/lib/utils'
@@ -20,6 +16,7 @@ import { DrawerActionMenu } from './action-menu'
 import { DrawerConfirmation } from './confirmation'
 import { DrawerEditForm } from './deferred-sections'
 import { DetailHeader } from './detail-header'
+import { EditPlaceholder } from './edit-placeholder'
 import { DetailTabs } from './detail-tabs'
 import { DrawerHeaderContent } from './header-content'
 import JobDetailContent from './job-detail-content'
@@ -47,7 +44,7 @@ function JobDrawer({
     isMobile,
     reduce,
     isEditing,
-    setIsEditing,
+    startEditing,
     confirmKind,
     confirmOpen,
     setConfirmOpen,
@@ -56,7 +53,7 @@ function JobDrawer({
     drawerTriggerRef,
     setCloseButtonRef,
     handleOpenChange,
-    handleSaved,
+    finishEditing,
     handleProgressChange,
     openConfirmation,
     handleStageJump,
@@ -81,7 +78,7 @@ function JobDrawer({
       selectedJob={selectedJob}
       includeEdit={isMobile}
       board={embedded === 'board'}
-      setIsEditing={setIsEditing}
+      startEditing={startEditing}
       handleStepBack={handleStepBack}
       openConfirmation={openConfirmation}
       handleArchive={handleArchive}
@@ -98,28 +95,17 @@ function JobDrawer({
   )
 
   const body = isEditing ? (
-    <section className='mx-auto flex max-w-2xl flex-col gap-4'>
-      <div className='flex items-center justify-between gap-2'>
-        <h3 className='text-lg font-semibold'>编辑职位信息</h3>
-        <Button
-          autoFocus
-          variant='ghost'
-          size='sm'
-          onClick={() => setIsEditing(false)}
-        >
-          <ArrowLeft className='size-4' />
-          返回
-        </Button>
-      </div>
-      <JobDetailContent key={selectedJob.id} field='jd_text'>
-        {() => (
-          <DrawerEditForm
-            onSaved={handleSaved}
-            onCancel={() => setIsEditing(false)}
-          />
-        )}
-      </JobDetailContent>
-    </section>
+    <JobDetailContent
+      key={selectedJob.id}
+      field='jd_text'
+      renderPending={(retry) => (
+        <EditPlaceholder embedded={embedded} onCancel={finishEditing}>
+          {retry}
+        </EditPlaceholder>
+      )}
+    >
+      {() => <DrawerEditForm embedded={embedded} onCancel={finishEditing} />}
+    </JobDetailContent>
   ) : (
     <DetailTabs key={selectedJob.id} job={selectedJob} model={model} />
   )
@@ -176,7 +162,7 @@ function JobDrawer({
             event.preventDefault()
             event.stopPropagation()
 
-            if (isEditing) setIsEditing(false)
+            if (isEditing) finishEditing()
             else if (expanded && onToggleExpand) onToggleExpand()
             else handleOpenChange(false)
           }}
@@ -206,27 +192,29 @@ function JobDrawer({
               {actions}
             </header>
           )}
-          <div
-            data-slot='detail-content'
-            className={cn(
-              'scrollbar-thin-subtle min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pb-9',
-              inset,
-              (embedded === 'list' || isEditing) && 'pt-6',
-              embedded === 'list' &&
-                '@min-[43rem]/detail:px-12 @min-[54rem]/detail:px-16',
-            )}
-          >
-            {!isEditing && (
+          {isEditing ? (
+            body
+          ) : (
+            <div
+              data-slot='detail-content'
+              className={cn(
+                'scrollbar-thin-subtle min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pb-9',
+                inset,
+                embedded === 'list' && 'pt-6',
+                embedded === 'list' &&
+                  '@min-[43rem]/detail:px-12 @min-[54rem]/detail:px-16',
+              )}
+            >
               <DetailHeader
                 job={selectedJob}
                 board={embedded === 'board'}
                 actions={actions}
                 stageMenu={stageMenu}
-                setIsEditing={setIsEditing}
+                startEditing={startEditing}
               />
-            )}
-            {body}
-          </div>
+              {body}
+            </div>
+          )}
         </section>
         {confirmation}
       </>
@@ -270,24 +258,33 @@ function JobDrawer({
               isMobile ? 'px-4 py-2' : 'px-5 py-4 lg:px-6',
             )}
           >
-            <DrawerHeaderContent
-              selectedJob={selectedJob}
-              actionMenu={actionMenu}
-              stageMenu={stageMenu}
-              isMobile={isMobile}
-              isEditing={isEditing}
-              setIsEditing={setIsEditing}
-              setCloseButtonRef={setCloseButtonRef}
-              handleOpenChange={handleOpenChange}
-            />
+            {isEditing ? (
+              <DrawerTitle tabIndex={-1} autoFocus>
+                编辑职位
+              </DrawerTitle>
+            ) : (
+              <DrawerHeaderContent
+                selectedJob={selectedJob}
+                actionMenu={actionMenu}
+                stageMenu={stageMenu}
+                isMobile={isMobile}
+                startEditing={startEditing}
+                setCloseButtonRef={setCloseButtonRef}
+                handleOpenChange={handleOpenChange}
+              />
+            )}
             <DrawerDescription className='sr-only'>
               {selectedJob.company}
             </DrawerDescription>
           </DrawerHeader>
           <Separator />
-          <div className='scrollbar-thin-subtle @container/detail min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 md:px-6'>
-            {body}
-          </div>
+          {isEditing ? (
+            body
+          ) : (
+            <div className='scrollbar-thin-subtle @container/detail min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 md:px-6'>
+              {body}
+            </div>
+          )}
           {isMobile && !isEditing && (
             <div className='flex shrink-0 items-center gap-2 border-t bg-popover px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]'>
               <FocusButton job={selectedJob} />

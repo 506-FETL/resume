@@ -11,9 +11,9 @@ import { useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { Input } from '@/components/ui/input'
-import ResourcePicker from '../../../resource-picker'
-import type { AddJobController } from '../../types'
-import { jobSalary } from '../../utils'
+import ResourcePicker from '../../resource-picker'
+import type { EditorModel } from '../types'
+import { jobSalary } from '../job-profile'
 
 const fields = [
   { key: 'salary', title: '月薪', Icon: Banknote, placeholder: '填写月薪范围' },
@@ -32,7 +32,7 @@ const fields = [
   { key: 'job_url', title: '链接', Icon: Link2, placeholder: '粘贴职位链接' },
 ] as const
 
-export function JobInformation({ model }: { model: AddJobController }) {
+export function JobInformation({ model }: { model: EditorModel }) {
   const { formData, handleChange, handleResumeChange, submitting } = model
 
   const selectedRef = useRef<HTMLDivElement>(null)
@@ -66,7 +66,7 @@ export function JobInformation({ model }: { model: AddJobController }) {
           <h3 className='text-base font-semibold'>准备中的简历</h3>
           <div className='[&>button]:h-8 [&>button]:justify-end [&>button]:gap-1 [&>button]:border-transparent [&>button]:bg-transparent [&>button]:px-0.5 [&>button]:font-medium [&>button]:text-indigo-600 [&>button]:shadow-none dark:[&>button]:text-indigo-300'>
             <ResourcePicker
-              id='add-job-resume'
+              id={model.mode + '-job-resume'}
               value={formData.resume_id || ''}
               disabled={submitting}
               onChange={({ value, label }) => {
@@ -108,7 +108,8 @@ export function JobInformation({ model }: { model: AddJobController }) {
                 className='min-w-0 flex-1 truncate font-medium text-foreground/75'
                 title={formData.resumeLabel}
               >
-                {formData.resumeLabel || '已选择简历'}
+                {formData.resumeLabel ||
+                  (model.mode === 'edit' ? '已关联简历' : '已选择简历')}
               </span>
               <Button
                 type='button'

@@ -61,6 +61,12 @@ export function useJobDrawer(embedded?: 'board' | 'list') {
   const defaultTab = embedded === 'board' ? 'interview' : 'follow-up'
   const [activeTab, setActiveTab] = useState<DrawerTab>(defaultTab)
   const [isEditing, setIsEditing] = useState(false)
+  const editOriginRef = useRef<'main' | 'description' | null>(null)
+
+  const startEditing = (origin: 'main' | 'description' = 'main') => {
+    editOriginRef.current = origin
+    setIsEditing(true)
+  }
 
   const [viewingStage, setViewingStage] = useState<ApplicationStatus | null>(
     null,
@@ -82,7 +88,9 @@ export function useJobDrawer(embedded?: 'board' | 'list') {
       const focused = document.activeElement
       const popup = element.closest('[data-slot="drawer-popup"]')
 
-      if (focused instanceof HTMLElement && !popup?.contains(focused))
+      if (editOriginRef.current || popup?.contains(focused)) return
+
+      if (focused instanceof HTMLElement)
         drawerTriggerRef.current =
           focused === document.body || focused === document.documentElement
             ? null
@@ -107,6 +115,7 @@ export function useJobDrawer(embedded?: 'board' | 'list') {
         : defaultTab,
     )
 
+    editOriginRef.current = null
     setIsEditing(false)
     setViewingStage(null)
     setConfirmOpen(false)
@@ -127,6 +136,19 @@ export function useJobDrawer(embedded?: 'board' | 'list') {
     )
       DrawerStageDetail.preload().catch(() => {})
   }, [activeTab, drawerOpen, isEditing, selectedJob?.status, viewingStage])
+
+  useLayoutEffect(() => {
+    if (!drawerOpen || isEditing || !editOriginRef.current) return
+
+    const trigger = document.querySelector<HTMLElement>(
+      `[data-tracker-edit="${editOriginRef.current}"]`,
+    )
+
+    editOriginRef.current = null
+    trigger?.focus({ preventScroll: true })
+  }, [drawerOpen, isEditing])
+
+  const finishEditing = () => setIsEditing(false)
 
   const handleOpenChange = (
     newOpen: boolean,
@@ -166,12 +188,16 @@ export function useJobDrawer(embedded?: 'board' | 'list') {
 
       return
     }
+    if (!newOpen && isEditing && details?.reason === 'escape-key') {
+      details.cancel()
+      finishEditing()
+
+      return
+    }
     if (!newOpen) {
       closeJobDrawer()
     }
   }
-
-  const handleSaved = () => setIsEditing(false)
 
   const handleProgressChange = (newStatus: ApplicationStatus) => {
     if (!selectedJob) return
@@ -278,7 +304,7 @@ export function useJobDrawer(embedded?: 'board' | 'list') {
     activeTab,
     setActiveTab,
     isEditing,
-    setIsEditing,
+    startEditing,
     viewingStage,
     setViewingStage,
     confirmKind,
@@ -290,7 +316,7 @@ export function useJobDrawer(embedded?: 'board' | 'list') {
     tabElementsRef,
     setCloseButtonRef,
     handleOpenChange,
-    handleSaved,
+    finishEditing,
     handleProgressChange,
     openConfirmation,
     handleStageJump,

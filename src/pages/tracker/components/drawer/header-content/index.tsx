@@ -17,19 +17,14 @@ type Props = {
   stageMenu: ReactNode
 } & Pick<
   ReturnType<typeof useJobDrawer>,
-  | 'isMobile'
-  | 'isEditing'
-  | 'setIsEditing'
-  | 'setCloseButtonRef'
-  | 'handleOpenChange'
+  'isMobile' | 'startEditing' | 'setCloseButtonRef' | 'handleOpenChange'
 >
 
 export function DrawerHeaderContent({
   selectedJob,
   actionMenu,
   isMobile,
-  isEditing,
-  setIsEditing,
+  startEditing,
   stageMenu,
   setCloseButtonRef,
   handleOpenChange,
@@ -74,15 +69,16 @@ export function DrawerHeaderContent({
     </div>
   )
 
-  const desktopToolbar = !isEditing && (
+  const desktopToolbar = (
     <div className='flex items-center gap-1'>
       {stageMenu}
       <Button
         variant='ghost'
         size='sm'
         className='h-8 gap-1.5 px-2 text-xs sm:px-3'
+        data-tracker-edit='main'
         aria-label='编辑信息'
-        onClick={() => setIsEditing(true)}
+        onClick={() => startEditing()}
       >
         <Pencil className='size-3.5' />
         <span className='hidden sm:inline'>编辑信息</span>

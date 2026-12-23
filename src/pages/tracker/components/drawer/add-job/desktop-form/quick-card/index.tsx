@@ -8,9 +8,13 @@ import { CONTENT_SWITCH } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import useTrackerStore from '../../../../../store'
 import type { AddJobController } from '../../types'
-import { CancelButton, CreateButton, JobStage } from '../job-controls'
-import { JobFields, JobMark } from '../job-fields'
-import { useEditorKeys } from '../use-editor-keys'
+import {
+  CancelButton,
+  SubmitButton,
+  JobStage,
+} from '../../../job-editor/job-controls'
+import { JobFields, JobMark } from '../../../job-editor/job-fields'
+import { useEditorKeys } from '../../../job-editor/use-editor-keys'
 
 export function QuickCard({
   model,
@@ -64,7 +68,7 @@ export function QuickCard({
               aria-hidden
             />
           </Button>
-          <CreateButton model={model} quick={quick} />
+          <SubmitButton model={model} quick={quick} />
         </div>
       </Card>
     </motion.div>

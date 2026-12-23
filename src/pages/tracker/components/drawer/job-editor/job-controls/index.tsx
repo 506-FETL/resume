@@ -14,13 +14,13 @@ import { useDelayedBusy } from '@/hooks/use-delayed-busy'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
 import { cn } from '@/lib/utils'
-import { APPLICATION_STATUS_CONFIG, BOARD_COLUMNS } from '../../../../../const'
-import useTrackerStore from '../../../../../store'
-import { STAGE_ICON } from '../../../stage-menu/const'
-import type { AddJobController } from '../../types'
+import { APPLICATION_STATUS_CONFIG, BOARD_COLUMNS } from '../../../../const'
+import useTrackerStore from '../../../../store'
+import { STAGE_ICON } from '../../stage-menu/const'
+import type { EditorModel } from '../types'
 
 type ControlProps = {
-  model: AddJobController
+  model: EditorModel
   quick?: ViewMode
 }
 
@@ -28,6 +28,17 @@ export function JobStage({ model, quick }: ControlProps) {
   const { status } = model.formData
   const Icon = STAGE_ICON[status]
   const reduce = useReducedMotion()
+
+  if (model.mode === 'edit')
+    return (
+      <span className='inline-flex h-9 items-center gap-2 rounded-[9px] bg-[#f4f4f8] px-3 text-sm font-semibold dark:bg-muted'>
+        <Icon aria-hidden className='size-4' />
+        <span className='text-[13px] font-normal text-muted-foreground'>
+          阶段
+        </span>
+        {APPLICATION_STATUS_CONFIG[status].label}
+      </span>
+    )
 
   return (
     <Select
@@ -104,21 +115,23 @@ export function CancelButton({ model, quick }: ControlProps) {
   )
 }
 
-export function CreateButton({ model, quick }: ControlProps) {
+export function SubmitButton({ model, quick }: ControlProps) {
   const { formData, submitting, extracting } = model
   const busy = useDelayedBusy(submitting)
 
   return (
     <Button
       type='button'
-      ref={model.createButtonRef}
+      ref={model.mode === 'add' ? model.createButtonRef : undefined}
       aria-busy={submitting}
       aria-keyshortcuts='Control+Enter Meta+Enter'
       disabled={
         submitting ||
         extracting ||
         !formData.position.trim() ||
-        !formData.company.trim()
+        (model.mode === 'edit'
+          ? !formData.tracker_company_id
+          : !formData.company.trim())
       }
       onClick={model.handleSubmit}
       className={cn(
@@ -129,7 +142,7 @@ export function CreateButton({ model, quick }: ControlProps) {
       )}
     >
       {busy && <Spinner aria-hidden />}
-      {quick ? '添加' : '添加职位'}
+      {model.mode === 'edit' ? '保存' : quick ? '添加' : '添加职位'}
       {quick && !busy && (
         <CornerDownLeft
           aria-hidden

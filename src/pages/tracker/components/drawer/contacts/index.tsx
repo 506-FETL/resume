@@ -135,6 +135,7 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
 
     const contact: TrackerContact = {
       id: crypto.randomUUID(),
+      avatar: 'woman',
       name: '',
       role: '',
       channel: '',
@@ -252,15 +253,21 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
                       onChange={handleFieldChange}
                       onSave={handleSaveRow}
                       onCancel={() => {
-                        if (baselineRow)
-                          handleFieldChange(contact.id, baselineRow)
-                        else {
-                          sectionRef.current?.focus({ preventScroll: true })
-
+                        if (baselineRow) {
                           setContacts((prev) =>
-                            prev.filter((c) => c.id !== contact.id),
+                            prev.map((row) =>
+                              row.id === contact.id ? baselineRow : row,
+                            ),
                           )
+
+                          return
                         }
+
+                        sectionRef.current?.focus({ preventScroll: true })
+
+                        setContacts((prev) =>
+                          prev.filter((row) => row.id !== contact.id),
+                        )
                       }}
                       onDelete={(trigger) => {
                         deleteTriggerRef.current = trigger

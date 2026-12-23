@@ -40,7 +40,7 @@ export function DetailTabs({ job, model }: Props) {
     tabElementsRef,
     underlineId,
     reduce,
-    setIsEditing,
+    startEditing,
   } = model
 
   const displayStage = viewingStage ?? job.status
@@ -147,7 +147,7 @@ export function DetailTabs({ job, model }: Props) {
               {activeTab === 'description' && (
                 <JobDescriptionPanel
                   job={job}
-                  onEdit={() => setIsEditing(true)}
+                  onEdit={() => startEditing('description')}
                   onViewSubmission={() => {
                     openSubmission()
                     setShowSnapshot(true)

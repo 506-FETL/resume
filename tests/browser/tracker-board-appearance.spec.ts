@@ -81,7 +81,7 @@ test('键盘跨列仍显示卡片与焦点环，取消时回焦', async ({ page,
   await expect(card).toBeFocused()
 })
 
-test('公司位于首行，标题与地点齐行，悬停及选中不改变文字位置，日期早于事项', async ({
+test('看板背景与其他模块一致，公司图标位于第二行且悬停右移', async ({
   page,
   baseURL,
 }) => {
@@ -104,7 +104,17 @@ test('公司位于首行，标题与地点齐行，悬停及选中不改变文�
     rows[0].next_action_date = dateStr
   })
 
+  const board = page.getByRole('region', { name: '职位看板' })
+  const boardContainer = board.locator('..')
+
+  const bodyBg = await page.evaluate(
+    () => getComputedStyle(document.body).backgroundColor,
+  )
+
+  await expect(boardContainer).toHaveCSS('background-color', bodyBg)
+
   const card = page.locator(`[data-motion-drag-item="${job.id}"]`)
+  const banner = card.locator('img[src="/tracker-art/banner.svg"]')
   const title = card.getByText('前端开发工程师')
   const icon = card.getByText('示', { exact: true })
   const company = card.getByText('示例公司', { exact: true })
@@ -112,6 +122,8 @@ test('公司位于首行，标题与地点齐行，悬停及选中不改变文�
   const action = card.getByText('投递结果')
   const schedule = card.locator('time')
   const checkbox = card.getByRole('checkbox').locator('..')
+
+  await expect(banner).toBeVisible()
 
   const cardBox = (await card.boundingBox())!
   const titleBefore = (await title.boundingBox())!
@@ -121,24 +133,40 @@ test('公司位于首行，标题与地点齐行，悬停及选中不改变文�
   const actionBox = (await action.boundingBox())!
   const scheduleBox = (await schedule.boundingBox())!
 
+  expect(titleBefore.y + titleBefore.height).toBeLessThan(companyBefore.y)
   expect(Math.abs(iconBefore.x - titleBefore.x)).toBeLessThanOrEqual(1)
   expect(iconBefore.x + iconBefore.width).toBeLessThan(companyBefore.x)
-  expect(iconBefore.height).toBeCloseTo(34, 0)
-  expect(companyBefore.y + companyBefore.height).toBeLessThan(titleBefore.y)
-  expect(Math.abs(locationBefore.y - titleBefore.y)).toBeLessThanOrEqual(4)
-  expect(actionBox.y).toBeGreaterThan(titleBefore.y)
+  expect(Math.abs(iconBefore.y - companyBefore.y)).toBeLessThanOrEqual(3)
+  expect(iconBefore.height).toBeCloseTo(20, 0)
+  expect(Math.abs(locationBefore.y - companyBefore.y)).toBeLessThanOrEqual(4)
+  expect(actionBox.y).toBeGreaterThan(companyBefore.y)
   expect(scheduleBox.x + scheduleBox.width).toBeLessThan(actionBox.x)
   await expect(schedule).toHaveAttribute('datetime', dateStr)
 
   await expect(checkbox).toHaveCSS('opacity', '0')
   await card.hover()
   await expect(checkbox).toHaveCSS('opacity', '1')
-  expect((await title.boundingBox())!.x).toBeCloseTo(titleBefore.x, 0)
+
+  await expect
+    .poll(async () => Math.round((await icon.boundingBox())!.x - iconBefore.x))
+    .toBe(24)
+
+  const titleAfter = (await title.boundingBox())!
+  const iconAfter = (await icon.boundingBox())!
+  const companyAfter = (await company.boundingBox())!
+
+  expect(Math.round(titleAfter.x - titleBefore.x)).toBe(24)
+  expect(Math.abs(iconAfter.x - titleAfter.x)).toBeLessThanOrEqual(1)
+  expect(companyAfter.x + companyAfter.width).toBeLessThan(locationBefore.x)
   expect((await card.boundingBox())!.height).toBeCloseTo(cardBox.height, 0)
 
   await card.getByRole('button', { name: /查看 示例公司/ }).click()
   await page.mouse.move(0, 0)
   await expect(checkbox).toHaveCSS('opacity', '0')
+
+  await expect
+    .poll(async () => Math.round((await icon.boundingBox())!.x - iconBefore.x))
+    .toBe(0)
 
   await expect(
     card.getByRole('button', { name: /查看 示例公司/ }),

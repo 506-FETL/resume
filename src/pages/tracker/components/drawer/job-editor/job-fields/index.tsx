@@ -1,5 +1,5 @@
 import type { ViewMode } from '@/features/tracker/types'
-import { MapPin } from 'lucide-react'
+import { Building2, MapPin } from 'lucide-react'
 import { useState } from 'react'
 import {
   Combobox,
@@ -11,13 +11,14 @@ import {
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
 import { cn } from '@/lib/utils'
-import { COMMON_CITIES, COMMON_POSITIONS } from '../../../../../const'
-import { CompanyBrand } from '../../../../company-brand'
-import { CompanyPicker } from '../../../company-picker'
-import type { AddJobController } from '../../types'
+import { COMMON_CITIES, COMMON_POSITIONS } from '../../../../const'
+import { CompanyLogo } from '../../../company-logo'
+import { CompanyBrand } from '../../../company-brand'
+import { CompanyPicker } from '../../company-picker'
+import type { EditorModel } from '../types'
 
 type FieldProps = {
-  model: AddJobController
+  model: EditorModel
   quick?: ViewMode
 }
 
@@ -61,7 +62,7 @@ function JobCombobox({
           if (!matches.length) setOpen(false)
         }}
         aria-label={label}
-        id={`add-${field}`}
+        id={`${model.mode}-${field}`}
         aria-required={title || undefined}
         placeholder={label}
         showTrigger={false}
@@ -95,24 +96,39 @@ function JobCombobox({
 export function JobMark({ model, quick }: FieldProps) {
   const { formData, handleChange } = model
 
+  const className = cn(
+    'shrink-0',
+    quick
+      ? 'mt-2 size-[35px] rounded-lg'
+      : 'size-12 rounded-xl @min-[880px]/create:size-[60px] @min-[880px]/create:rounded-2xl',
+  )
+
+  if (model.mode === 'edit')
+    return (
+      <span className={className}>
+        <CompanyLogo
+          company={formData.company}
+          logo={formData.company_logo}
+          icon={Building2}
+          letterClassName='text-xl'
+        />
+      </span>
+    )
+
   return (
     <CompanyBrand
       company={formData.company}
       companyId={formData.tracker_company_id}
       logo={formData.company_logo}
       onChange={(value) => handleChange('company_logo', value)}
-      className={cn(
-        'shrink-0',
-        quick
-          ? 'mt-2 size-[35px] rounded-lg'
-          : 'size-12 rounded-xl @min-[880px]/create:size-[60px] @min-[880px]/create:rounded-2xl',
-      )}
+      className={className}
     />
   )
 }
 
 export function JobFields({ model, quick }: FieldProps) {
   const { formData } = model
+  const companyId = model.mode + '-company'
 
   return (
     <div className='min-w-0 flex-1'>
@@ -129,18 +145,19 @@ export function JobFields({ model, quick }: FieldProps) {
             quick ? 'max-w-full' : 'max-w-[56%] shrink-0',
           )}
         >
-          <label className='sr-only' htmlFor='add-company'>
+          <label className='sr-only' htmlFor={companyId}>
             公司名称
           </label>
           <CompanyPicker
-            id='add-company'
+            id={companyId}
             compact
-            allowCreate
+            allowCreate={model.mode === 'add'}
             name={formData.company}
             value={formData.tracker_company_id}
             confirmed={formData.companyConfirmed}
             disabled={
-              model.submitting || Boolean(formData.referred_from_job_id)
+              model.submitting ||
+              (model.mode === 'add' && Boolean(formData.referred_from_job_id))
             }
             onChange={model.handleCompanyChange}
             feedbackPlacement='inline'
