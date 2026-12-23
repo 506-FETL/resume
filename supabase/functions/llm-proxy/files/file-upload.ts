@@ -1,3 +1,4 @@
+import { modelProfile } from '../../shared/model-profile.ts'
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 import {
   EXPERIENCE_IMAGE_MIMES,
@@ -154,6 +155,7 @@ export async function uploadOriginal(
   purpose: string,
   apiKey: string,
   signal: AbortSignal,
+  uploadUrl = modelProfile().files,
 ) {
   const { data: blob, error } = await admin.storage
     .from(BUCKET)
@@ -175,7 +177,8 @@ export async function uploadOriginal(
   form.set('expires_after[seconds]', '3600')
   form.set('file', blob, file.file_name)
 
-  const response = await fetch('https://api.deepseek.com/files', {
+  const response = await fetch(uploadUrl, {
+    redirect: 'error',
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}` },
     body: form,

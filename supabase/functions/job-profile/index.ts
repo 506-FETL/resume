@@ -7,6 +7,7 @@ import {
   SupabaseAuthenticationError,
 } from '../shared/auth/supabase-auth.ts'
 import { createRequestContext } from '../shared/http/request-context.ts'
+import { modelProfile } from '../shared/model-profile.ts'
 import { validateJobProfile } from './core.ts'
 
 Deno.serve(async (request: Request) => {
@@ -129,7 +130,10 @@ Deno.serve(async (request: Request) => {
 
     lease = { userId, hash, id: admission.leaseId }
 
-    const upstream = await fetch('https://api.deepseek.com/chat/completions', {
+    const modelConfig = modelProfile((name) => Deno.env.get(name))
+
+    const upstream = await fetch(modelConfig.completions, {
+      redirect: 'error',
       method: 'POST',
       signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
       headers: {
@@ -137,8 +141,8 @@ Deno.serve(async (request: Request) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'deepseek-flash',
-        thinking: { type: 'disabled' },
+        model: modelConfig.jobModel,
+        ...(modelConfig.deepseek && { thinking: { type: 'disabled' } }),
         stream: false,
         temperature: 0,
         max_tokens: 1200,

@@ -1,3 +1,4 @@
+import { modelProfile, acceptedModel } from '../../shared/model-profile.ts'
 import { isExperienceFiles, validateContent } from '../files/file-request.ts'
 import { isRecord } from './values.ts'
 import type { LLMProxyRequest } from './types.ts'
@@ -41,13 +42,12 @@ export function validateRequest(value: unknown) {
   if (!isRecord(value)) return { ok: false as const, code: 'invalid_request' }
 
   const request = value as LLMProxyRequest
-  const model = request.model ?? 'deepseek-v4-pro'
 
   const files = request.experienceFiles
 
   if (files !== undefined && !isExperienceFiles(files))
     return { ok: false as const, code: 'invalid_file_references' }
-  if (model !== (files ? 'deepseek-flash' : 'deepseek-v4-pro'))
+  if (!acceptedModel(request.model, Boolean(files)))
     return { ok: false as const, code: 'unsupported_model' }
   if (!validateMessages(request.messages))
     return { ok: false as const, code: 'invalid_request' }
@@ -97,7 +97,6 @@ export function validateRequest(value: unknown) {
     files,
     ...content,
     messages: request.messages,
-    model,
     stream: request.stream ?? true,
     temperature: request.temperature ?? 0,
   }
@@ -106,11 +105,12 @@ export function validateRequest(value: unknown) {
 export function buildUpstreamBody(
   validated: ReturnType<typeof validateRequest> & { ok: true },
   messages = validated.messages,
+  profile = modelProfile(),
 ) {
   const request = validated.request
 
   const body: Record<string, unknown> = {
-    model: validated.model,
+    model: validated.files ? profile.fileModel : profile.assistant,
     messages,
     temperature: validated.temperature,
     stream: validated.stream,
@@ -122,6 +122,7 @@ export function buildUpstreamBody(
   if (request.max_tokens !== undefined) body.max_tokens = request.max_tokens
   if (request.tools !== undefined) body.tools = request.tools
   if (request.tool_choice !== undefined) body.tool_choice = request.tool_choice
+  if (!profile.deepseek) return body
   if (request.thinking !== undefined) body.thinking = request.thinking
   if (request.reasoning_effort !== undefined)
     body.reasoning_effort = request.reasoning_effort
