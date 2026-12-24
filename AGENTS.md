@@ -12,7 +12,8 @@
 
 ## 开工与交付
 
-- 按改动查阅[产品开发防回归清单](docs/product-development-guardrails.md)的相关章节。需要追溯决策或复现问题时，再读对应规格、计划和验收记录。新问题在清单中写明触发场景、根因、长期约束和验收方法。
+- 按改动查阅[产品开发防回归清单](docs/product-development-guardrails.md)。修复 Bug 时优先补能复现原问题的回归测试，只有无法自动化校验时才允许向清单新增条目，写明触发场景、根因、长期约束和人工验收方法。带日期的调查过程和证据放入[专题复盘](docs/postmortems/README.md)。
+- [进行中的工作](docs/superpowers/README.md)保留当前规格、计划和未结事项。交付后按原文件日期将规格、计划及配套材料移入[季度归档](docs/archive/superpowers/README.md)，同步更新引用。归档时保留实际验证和审查状态。
 - 需求、交互或架构有重要取舍时用 `brainstorming`。目标和验收条件明确的轻量改动直接完成并验证。复杂工作在 `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` 记录规格，获批后用 `writing-plans` 将计划写入 `docs/superpowers/plans/YYYY-MM-DD-<feature>.md`。
 - 只做已授权期次，完成实现与验证后交用户审查，三项状态分别记录。本期授权无需重复确认。默认在当前分支工作，创建或切换分支、执行 `git push` 均须用户明确要求。
 - 网页检查、交互验收、性能排查和已登录后台的操作统一使用 Chrome DevTools Protocol（CDP）。日常浏览器用 Dia，先确认当前进程的本机 CDP 连接可用。连接失败时排查并说明阻塞，不自动切换到 Chrome 或 Computer Use。批量测试可用 Playwright 配合隔离的 Chromium CDP 会话，保留 WebKit 等跨浏览器回归。只访问任务相关页面，不复制登录凭证或对外开放调试端口。
@@ -55,7 +56,7 @@
 - **复用请求，核对写后结果。** 按账户代次、目标、查询条件及实际版本共享在途请求和成功结果。写入用数据库实际返回值，只更新受影响的记录、分页和统计，合并本次写入的 Realtime 回声。验收回页、外部更新、失败重试和账户 A→B→A，检查迟到响应。保留权限复查、保存队列、版本事务及模型结算。流式请求要等正文完整结束，保存要确认实际落库。
 - **查实际下载和渲染。** 核对生产模块图与浏览器网络，防止公共入口经统一导出间接加载编辑器、WASM 或排版引擎。仅为可见卡片准备预览，同版本、同尺寸复用已完成的纸页。逐键输入与流式更新只刷新相关区域，静止元素不逐帧测量。验收慢分包、首次打开、关闭重开和局部失败，确认输入与焦点保留。
 
-专项复盘见防回归清单的[编辑输入（第 14 节）](docs/product-development-guardrails.md#14-编辑输入性能)、[请求链路（第 23–27 节）](docs/product-development-guardrails.md#23-列表详情与助手读取链路)、[文件预览（第 37 节）](docs/product-development-guardrails.md#37-文件预览并行准备与首屏复用2026-11-16)、[构建与加载（第 41–43 节）](docs/product-development-guardrails.md#41-全项目加载与模型超时复盘2026-11-18)和[工作台逐页验收（第 44–53 节）](docs/product-development-guardrails.md#44-逐页性能验收与计数2026-11-25)。
+人工验收见[编辑器性能](docs/product-development-guardrails.md#编辑器性能)、[导出分页](docs/product-development-guardrails.md#导出分页)和[构建与首屏](docs/product-development-guardrails.md#构建与首屏)。追溯旧问题时按[复盘索引](docs/postmortems/README.md)查原章节。
 
 ## 模板与 PDF
 

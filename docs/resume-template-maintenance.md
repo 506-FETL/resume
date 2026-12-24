@@ -1,10 +1,10 @@
 # 简历模板维护手册
 
-适用版本：2026-11-12，单一声明式协议 `schemaVersion: 3`、渲染契约 `declarative-page@1`。设计与实施依据见 [声明式模板方案](superpowers/specs/2026-10-23-qm-hot-ten-templates-design.md) 和 [实现计划](superpowers/plans/2026-10-23-qm-hot-ten-templates.md)。第 10 节保留历史导出问题的复盘与长期回归要求。
+适用版本：2026-11-12，单一声明式协议 `schemaVersion: 3`、渲染契约 `declarative-page@1`。设计与实施依据见 [声明式模板方案](archive/superpowers/2026-Q4/specs/2026-10-23-qm-hot-ten-templates-design.md) 和 [实现计划](archive/superpowers/2026-Q4/plans/2026-10-23-qm-hot-ten-templates.md)。第 10 节保留历史导出问题的复盘与长期回归要求。
 
 ## 1. 当前交付范围
 
-当前云端目录有 100 套模板：69 套单栏、31 套双栏，包含 `default@3`、`classic-ribbon@3` 和 98 套 `@1` 模板。本期在原有 63 套基础上新增 37 套，新增版式与精确哈希见[百套扩充验收](superpowers/specs/2026-11-11-template-hundred-acceptance.md)。100 套目录共有 199 张精确示例预览；阿酥模版有一份示例，其余各有两份。所有设计都由版本化 JSON 描述，经同一通用解释器呈现。运行时不注册模板专属 React 组件，不按模板 ID 选择页头、标题或经历样式。
+当前云端目录有 100 套模板：69 套单栏、31 套双栏，包含 `default@3`、`classic-ribbon@3` 和 98 套 `@1` 模板。本期在原有 63 套基础上新增 37 套，新增版式与精确哈希见[百套扩充验收](archive/superpowers/2026-Q4/specs/2026-11-11-template-hundred-acceptance.md)。100 套目录共有 199 张精确示例预览；阿酥模版有一份示例，其余各有两份。所有设计都由版本化 JSON 描述，经同一通用解释器呈现。运行时不注册模板专属 React 组件，不按模板 ID 选择页头、标题或经历样式。
 
 目录、模板定义、独立示例和图片素材从 Supabase 官方资源读取。目录卡片优先使用默认示例的 512 像素宽 WebP，尚未生成小图的模板使用原始静态预览；打开详情才读取定义和示例、运行完整渲染与分页。本地 `template-resources/`、一次性发布脚本和模板验收目录已按用户要求清理；前端生产构建不包含这些资源副本。
 
@@ -210,9 +210,9 @@ node scripts/publish-template-release.mjs tests/<本期任务>/release.json --pu
 4. 涉及 schema 时用 `supabase migration new <name>` 创建迁移，通过具备维护权限的通道部署，并核对迁移账本与原始文件。维护凭据不得写入前端、文档或发布输入。
 5. 发布后从公开 API 核对目录、精确资源、哈希、草稿隔离与只读权限，再通过真实应用预览、创建及 PDF 导出验证。
 
-历史迁移 `20261022164611_page_region_resume_templates` 于北京时间 2026-10-23 发布到链接项目 `bitxrpdtlohlnywgusfw`，当时十二套模板、二十四份预览及迁移账本均已线上核验。示例为 `graduate@2`、`frontend@2`。本地清理不删除云端资源或数据库迁移；当时的发布事实与验证范围见[历史验收记录](superpowers/plans/2026-10-23-qm-hot-ten-templates-validation.md)。
+历史迁移 `20261022164611_page_region_resume_templates` 于北京时间 2026-10-23 发布到链接项目 `bitxrpdtlohlnywgusfw`，当时十二套模板、二十四份预览及迁移账本均已线上核验。示例为 `graduate@2`、`frontend@2`。本地清理不删除云端资源或数据库迁移；当时的发布事实与验证范围见[历史验收记录](archive/superpowers/2026-Q4/plans/2026-10-23-qm-hot-ten-templates-validation.md)。
 
-2026-11-12 的新增 37 套资源已发布；匿名公开读取核对 100 套目录、37 份新定义、74 张新增 CDN 预览、199 份预览引用，原有 63 套目录、版本及定义哈希不变。此次没有 schema 或 Edge Functions 改动，未部署前端。详见[本期验收](superpowers/specs/2026-11-11-template-hundred-acceptance.md)。
+2026-11-12 的新增 37 套资源已发布；匿名公开读取核对 100 套目录、37 份新定义、74 张新增 CDN 预览、199 份预览引用，原有 63 套目录、版本及定义哈希不变。此次没有 schema 或 Edge Functions 改动，未部署前端。详见[本期验收](archive/superpowers/2026-Q4/specs/2026-11-11-template-hundred-acceptance.md)。
 
 如果涉及 Edge Functions 变更，还须部署相应函数并核对版本。上述 2026-10-23 验收中的 `resume-share` 当时为 ACTIVE v41；这是历史状态，不代表当前版本。单纯发布声明式模板资源无需重新部署未修改的函数。
 
@@ -275,7 +275,7 @@ git diff --check
 | 背景打印   | 关闭、开启两种情况下，模板关键颜色和图形均正确                 |
 | 最终文件   | 检查生成的 PDF 图像与文本，确认无缺色、裁切、异常换行或空白页  |
 
-以上是浏览器／PDF 回归要求，协议、资源或业务脚本、类型检查和构建均不能替代这些检查。上文的一页和三页案例属于旧实现的历史复盘；新声明式引擎必须建立自己的短、临界和多页输出基线，不能据此宣称新引擎或所有浏览器已通过。历史证据见 [经典蓝金模板验收记录](superpowers/plans/2026-10-22-classic-ribbon-template-validation.md)，新体系证据以本轮声明式模板验收记录为准。
+以上是浏览器／PDF 回归要求，协议、资源或业务脚本、类型检查和构建均不能替代这些检查。上文的一页和三页案例属于旧实现的历史复盘；新声明式引擎必须建立自己的短、临界和多页输出基线，不能据此宣称新引擎或所有浏览器已通过。历史证据见 [经典蓝金模板验收记录](archive/superpowers/2026-Q4/plans/2026-10-22-classic-ribbon-template-validation.md)，新体系证据以本轮声明式模板验收记录为准。
 
 ### 10.4 百套模板扩充中的最终 PDF 差异（2026-11-12）
 
@@ -285,7 +285,7 @@ git diff --check
 
 临时工具保存打印 HTML 时须先合并网络字节，再整体解码 UTF-8。此次逐块转换字符串损坏了跨块汉字，发生在正式打印门禁通过之后。捕获源、接收内容和实际落盘分别计算 SHA-256，并拒收替换字符；同时主动测试一个汉字跨两个网络块的情况。最终 PDF 还须按真实投影核对完整中文段落与字段，按区域跨页重组，不能只扫描 ASCII 标记或 U+FFFD。
 
-合并多份打印副本仅用于提高验收效率。合并中发现异常时，使用同一个正式打印副本独立导出，对比 HTML、字体、分页签名和文字基线，区分模板问题与合并上下文问题。最终证据按场景记录来源 PDF、哈希、页码和两种背景结果；使用独立导出替代某个合并场景时，保留原失败事实，不把整份失败的合并 PDF 改写为通过。本期结果见[百套模板验收](superpowers/specs/2026-11-11-template-hundred-acceptance.md)。
+合并多份打印副本仅用于提高验收效率。合并中发现异常时，使用同一个正式打印副本独立导出，对比 HTML、字体、分页签名和文字基线，区分模板问题与合并上下文问题。最终证据按场景记录来源 PDF、哈希、页码和两种背景结果；使用独立导出替代某个合并场景时，保留原失败事实，不把整份失败的合并 PDF 改写为通过。本期结果见[百套模板验收](archive/superpowers/2026-Q4/specs/2026-11-11-template-hundred-acceptance.md)。
 
 ## 11. 固定纸张的浏览器二次分页（2026-10-23）
 

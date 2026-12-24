@@ -1,6 +1,6 @@
 # 项目目录与依赖边界
 
-先找谁决定业务结果，再找谁把数据和界面接起来。以下前端路径均相对于 `src/`。本轮的[领域设计](superpowers/specs/2026-12-22-ddd-design.md)、[迁移表](superpowers/specs/2026-12-22-ddd-files.csv)和[验收标准](superpowers/specs/2026-12-22-ddd-acceptance.md)记录了调整依据和需要保护的行为。
+先找谁决定业务结果，再找谁把数据和界面接起来。以下前端路径均相对于 `src/`。本轮的[领域设计](archive/superpowers/2026-Q4/specs/2026-12-22-ddd-design.md)、[迁移表](archive/superpowers/2026-Q4/specs/2026-12-22-ddd-files.csv)和[验收标准](archive/superpowers/2026-Q4/specs/2026-12-22-ddd-acceptance.md)记录了调整依据和需要保护的行为。
 
 ## 新代码放在哪里
 
@@ -60,20 +60,20 @@
 | 账号资料                               | Auth 维护姓名和头像，应用按打开表单时的账户和原值提交。                                                                                                                               | [账号投影](../supabase/migrations/20261223082000_profile_projection.sql)同事务更新。                                                                                                                                                                                                                                                                                                   |
 | 优化进度                               | 简历决定正文是否采纳，报告只记录清单状态和采纳结果。                                                                                                                                  | [联合提交](../supabase/migrations/20261223102000_ats_adoption.sql)同时更新云端正文与报告。报告锁超时后仍能核实原建议时登记[补记依据](../supabase/migrations/20261223093000_ats_progress_receipts.sql)，由用户确认补记。                                                                                                                                                                |
 
-[业务复审与恢复记录](superpowers/plans/2026-12-23-business-recovery.md)列出各入口的确认条件、重试范围和未验证行为。发布时先更新数据库及对应的 Edge 函数，前端直接调用当前协议。历史资料的格式转换、实际提交结果的核实仍由各自领域负责。
+[业务复审与恢复记录](archive/superpowers/2026-Q4/plans/2026-12-23-business-recovery.md)列出各入口的确认条件、重试范围和未验证行为。发布时先更新数据库及对应的 Edge 函数，前端直接调用当前协议。历史资料的格式转换、实际提交结果的核实仍由各自领域负责。
 
-时间也有业务含义。跟进日期按用户本地日历，停留阈值按连续时长。简历投影按 UTC 参考日，历史展示沿用记录的参考日。表单转换和格式化放在界面，不在每个页面另定阈值。具体反例见[业务验收表](superpowers/specs/2026-12-23-domain-decisions-review.md)、[聚合写入复审](superpowers/specs/2026-12-23-aggregate-write-integrity-review.md)、[写入冲突复审](superpowers/specs/2026-12-23-write-conflicts-review.md)和[删除与恢复复审](superpowers/specs/2026-12-23-destructive-intent-review.md)。
+时间也有业务含义。跟进日期按用户本地日历，停留阈值按连续时长。简历投影按 UTC 参考日，历史展示沿用记录的参考日。表单转换和格式化放在界面，不在每个页面另定阈值。具体反例见[业务验收表](archive/superpowers/2026-Q4/specs/2026-12-23-domain-decisions-review.md)、[聚合写入复审](archive/superpowers/2026-Q4/specs/2026-12-23-aggregate-write-integrity-review.md)、[写入冲突复审](archive/superpowers/2026-Q4/specs/2026-12-23-write-conflicts-review.md)和[删除与恢复复审](archive/superpowers/2026-Q4/specs/2026-12-23-destructive-intent-review.md)。
 
 ## 启动、构建与运行环境
 
 - `main.tsx` 分流公开入口与工作台。`workspace-app.tsx` 和 `App.tsx` 加载工作台并处理访问。公开首页与指南静态渲染不能同步引入工作台、编辑器、WASM 或工具注册。`guides/entries.ts`、`render.tsx`、`navigation.ts` 分别管理构建入口、静态渲染和导航。页面增强脚本由 `guides/layout/client-entries.ts` 单独登记。
 - 仓库根目录的 `scripts/` 按任务维护。构建插件放 `vite/`，工作台分包和启动资源放 `workspace/`，公开页与 SEO 分别放 `public-pages/` 和 `seo/`，搜索巡检放 `search-monitor/`。模板、字体、邮件和部署分别用 `templates/`、`fonts/`、`email/`、`deployment/`。依赖图和页面边界规则放 `architecture/`，临时验收文件放 `tests/.cache/`。
 - Node 部署入口放 `api/`，处理器分别放 `server/workspace-start/` 和 `server/experience-file-view/`。Node 从前端只复用 [摘要查询协议](../src/modules/workspace/contracts/dashboard-query.ts) 和 [文件格式协议](../src/modules/experience/contracts/office-format.mjs)。保留运行环境能直接解析的扩展名。
-- Edge 函数从 `supabase/functions/<函数>/index.ts` 启动。函数之间只经 `shared/` 复用，不引用其他函数的私有处理器。浏览器只允许引用[验收表 X](superpowers/specs/2026-12-22-ddd-acceptance.md)登记的超时、材料、导入、锚点和脱敏入口。检查传递依赖，避免把服务端鉴权或凭据带入浏览器。已执行的 SQL 迁移保持原文。
+- Edge 函数从 `supabase/functions/<函数>/index.ts` 启动。函数之间只经 `shared/` 复用，不引用其他函数的私有处理器。浏览器只允许引用[验收表 X](archive/superpowers/2026-Q4/specs/2026-12-22-ddd-acceptance.md)登记的超时、材料、导入、锚点和脱敏入口。检查传递依赖，避免把服务端鉴权或凭据带入浏览器。已执行的 SQL 迁移保持原文。
 
 ## 修改后如何验证
 
-[迁移执行记录](superpowers/plans/2026-12-22-ddd.md)按旧路径列出实际位置、调用方与例外。新增领域代码时同时检查[内核依赖规则](../scripts/architecture/domain-boundaries.ts)和[正反例](../tests/contracts/engineering/domain-boundaries.test.ts)。领域逻辑需要当前时间或新标识时，由调用者提供。页面只能通过命名查询和命令读写业务数据。
+[迁移执行记录](archive/superpowers/2026-Q4/plans/2026-12-22-ddd.md)按旧路径列出实际位置、调用方与例外。新增领域代码时同时检查[内核依赖规则](../scripts/architecture/domain-boundaries.ts)和[正反例](../tests/contracts/engineering/domain-boundaries.test.ts)。领域逻辑需要当前时间或新标识时，由调用者提供。页面只能通过命名查询和命令读写业务数据。
 
 移动入口时同步检查动态导入、测试替身、相对资源、样式顺序、`scripts/workspace/chunks.ts`、构建清单键和 CI 文件过滤条件。静态依赖图无法证明浏览器实际下载了哪些资源，首开与首次操作要分别核对生产包。
 
@@ -109,6 +109,6 @@
 - 允许具名入口隔离私有适配器。检查移除后谁会碰到存储实现，合并会把哪些加载推到首屏，分离会不会产生重复缓存。只有通过这三项检查才决定去留。
 - 修改时检查是否同时牵动多套独立规则、数据源和界面，是否遗漏取消、失败、重试和释放。共同维护一个事务、一组不变量或同一状态机的代码可以放在一起。短文件也可能泄漏实现，评审没有行数门槛。
 
-[装配逐项复审表](superpowers/specs/2026-12-23-ddd-entrypoints.csv)记录旧入口、消费关系、当前去向和保留理由。它是迁移记录。当前依赖以源码和自动化边界检查为准。
+[装配逐项复审表](archive/superpowers/2026-Q4/specs/2026-12-23-ddd-entrypoints.csv)记录旧入口、消费关系、当前去向和保留理由。它是迁移记录。当前依赖以源码和自动化边界检查为准。
 
-[业务规则规格](superpowers/specs/2026-12-23-ddd-business-invariants-design.md)和[转导出清单](superpowers/specs/2026-12-23-ddd-forwarding.csv)记录本轮变更。[业务复审](superpowers/specs/2026-12-23-ddd-business-invariants-review.md)列出剩余边界和验证结果。
+[业务规则规格](archive/superpowers/2026-Q4/specs/2026-12-23-ddd-business-invariants-design.md)和[转导出清单](archive/superpowers/2026-Q4/specs/2026-12-23-ddd-forwarding.csv)记录本轮变更。[业务复审](archive/superpowers/2026-Q4/specs/2026-12-23-ddd-business-invariants-review.md)列出剩余边界和验证结果。

@@ -8,7 +8,7 @@
 
 **技术栈：** 当前 React / TypeScript、Zustand、shadcn/ui、Base UI / Radix、Motion、Supabase PostgreSQL / Edge Functions。使用已安装的 pnpm、Supabase CLI 和 pg，不引入新依赖或测试框架。
 
-**设计依据：** [已确认的设计](../specs/2026-10-26-company-process-design.md)。本计划取代 [10 月 26 日提纲](2026-10-26-company-process.md)。
+**设计依据：** [已确认的设计](../specs/2026-10-26-company-process-design.md)。本计划取代 [10 月 26 日提纲](../../archive/superpowers/2026-Q4/plans/2026-10-26-company-process.md)。
 
 ## 1. 当前状态与范围
 
@@ -359,7 +359,7 @@ pnpm exec supabase functions list
 
 - 根 AGENTS.md 与 docs/product-development-guardrails.md，2026-10-28 重新读取；本次新增规则为防御性编码八条。
 - [第三期旧设计](../specs/2026-10-26-product-phase-three-design.md)与[执行记录](2026-10-26-product-phase-three.md)：多次投递已撤回，其他既有能力继续保留。
-- [看板账户隔离](../specs/2026-10-15-tracker-account-isolation-design.md)、[布局与统计](../specs/2026-10-25-tracker-layout-counts-design.md)、[切换与预览性能](../specs/2026-10-26-ui-transition-performance-design.md)。
+- [看板账户隔离](../../archive/superpowers/2026-Q4/specs/2026-10-15-tracker-account-isolation-design.md)、[布局与统计](../../archive/superpowers/2026-Q4/specs/2026-10-25-tracker-layout-counts-design.md)、[切换与预览性能](../../archive/superpowers/2026-Q4/specs/2026-10-26-ui-transition-performance-design.md)。
 - 当前 Supabase CLI 2.120.0 的 migration new / list、db push、functions deploy / list help 已核对；计划阶段未执行迁移创建或云端写入。
 - Supabase 官方[迁移流程](https://supabase.com/docs/guides/local-development/cli-workflows)与[列权限](https://supabase.com/docs/guides/database/postgres/column-level-security)：沿用现有迁移模式并明确检查新增列授权。实施前再核对当时文档与环境，不为计划升级依赖。
 
