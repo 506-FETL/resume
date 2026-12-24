@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { createPortal } from 'react-dom'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { cn } from '@/lib/utils'
 import { PortalContainerProvider } from '@/components/ui/portal-container'
@@ -63,8 +64,11 @@ function DialogContent({
   const [contentElement, setContentElement] =
     React.useState<HTMLDivElement | null>(null)
 
-  return (
-    <DialogPortal>
+  if (typeof document === 'undefined') return null
+
+  // 共用一个 Portal，避免重开时先退出的遮罩被追加到面板之后，挡住点击。
+  return createPortal(
+    <>
       <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         data-slot='dialog-content'
@@ -136,7 +140,8 @@ function DialogContent({
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Content>
-    </DialogPortal>
+    </>,
+    document.body,
   )
 }
 
