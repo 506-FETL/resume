@@ -1,30 +1,27 @@
 'use client'
 
 import * as React from 'react'
-import { Drawer as DrawerPrimitive } from '@base-ui/react/drawer'
+import { Dialog as DrawerPrimitive } from 'radix-ui'
 import { useMergeRefs } from '@floating-ui/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { cn } from '@/lib/utils'
 import { PortalContainerProvider } from '@/components/ui/portal-container'
 
-type DrawerContextProps = {
-  hasSnapPoints: boolean
-  modal: DrawerPrimitive.Root.Props['modal']
-  showSwipeHandle: boolean
-  swipeDirection: NonNullable<DrawerPrimitive.Root.Props['swipeDirection']>
-}
+type DrawerProps = Pick<
+  React.ComponentProps<typeof DrawerPrimitive.Root>,
+  'modal' | 'children' | 'onOpenChange'
+> & { open: boolean }
 
-const DrawerContext = React.createContext<DrawerContextProps | null>(null)
-
-function useDrawer() {
-  const context = React.useContext(DrawerContext)
-
-  if (!context) {
-    throw new Error('useDrawer must be used within a Drawer.')
-  }
-
-  return context
-}
+const DrawerContext = React.createContext<{
+  open: boolean
+  current: React.RefObject<boolean>
+  trigger: React.RefObject<HTMLButtonElement | null>
+  modal: boolean
+  nested: boolean
+  setNested: (open: boolean) => void
+  onOpenChange?: (open: boolean) => void
+} | null>(null)
 
 function useDrawerMotion(forwardedRef: React.Ref<HTMLDivElement> | undefined) {
   const reduceMotion = useReducedMotion()
@@ -55,89 +52,69 @@ function useDrawerMotion(forwardedRef: React.Ref<HTMLDivElement> | undefined) {
   return { reduceMotion, ref }
 }
 
-function Drawer({
-  modal = true,
-  onOpenChange,
-  showSwipeHandle = false,
-  snapPoints,
-  swipeDirection = 'down',
-  ...props
-}: DrawerPrimitive.Root.Props & {
-  showSwipeHandle?: boolean
-}) {
-  const hasSnapPoints = snapPoints != null && snapPoints.length > 0
+function Drawer({ open, modal = true, onOpenChange, children }: DrawerProps) {
+  const setParentNested = React.useContext(DrawerContext)?.setNested
+  const [nested, setNested] = React.useState(false)
+  const current = React.useRef(open)
+  const trigger = React.useRef<HTMLButtonElement>(null)
 
-  const contextValue = React.useMemo(
-    () => ({ hasSnapPoints, modal, showSwipeHandle, swipeDirection }),
-    [hasSnapPoints, modal, showSwipeHandle, swipeDirection],
-  )
+  React.useLayoutEffect(() => {
+    current.current = open
+
+    if (open) setParentNested?.(true)
+
+    return () => {
+      current.current = false
+
+      if (open) setParentNested?.(false)
+    }
+  }, [open, setParentNested])
 
   return (
-    <DrawerContext.Provider value={contextValue}>
+    <DrawerContext.Provider
+      value={{ open, current, trigger, modal, nested, setNested, onOpenChange }}
+    >
       <DrawerPrimitive.Root
-        data-slot='drawer'
+        open={open}
         modal={modal}
-        snapPoints={snapPoints}
-        swipeDirection={swipeDirection}
-        onOpenChange={(open, details) => {
-          if (!open && details.reason === 'escape-key') {
-            // Radix 和 Base UI 各自监听 Escape，交给事件路径中最内层的面板。
-            const panel = details.event
-              .composedPath()
-              .find(
-                (node): node is Element =>
-                  node instanceof Element &&
-                  node.matches(
-                    '[data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="dropdown-menu-content"], [data-slot="drawer-popup"]',
-                  ),
-              )
-
-            if (panel && panel.getAttribute('data-slot') !== 'drawer-popup') {
-              details.cancel()
-
-              return
-            }
-          }
-
-          onOpenChange?.(open, details)
-        }}
-        {...props}
-      />
+        onOpenChange={onOpenChange}
+      >
+        {children}
+      </DrawerPrimitive.Root>
     </DrawerContext.Provider>
   )
 }
 
-function DrawerTrigger({ ...props }: DrawerPrimitive.Trigger.Props) {
-  return <DrawerPrimitive.Trigger data-slot='drawer-trigger' {...props} />
+function DrawerTrigger({
+  ref,
+  ...props
+}: React.ComponentProps<typeof DrawerPrimitive.Trigger>) {
+  const context = React.use(DrawerContext)
+  const merged = useMergeRefs([context?.trigger, ref])
+
+  return <DrawerPrimitive.Trigger ref={merged} {...props} />
 }
 
-function DrawerPortal({ ...props }: DrawerPrimitive.Portal.Props) {
-  return <DrawerPrimitive.Portal data-slot='drawer-portal' {...props} />
-}
-
-function DrawerClose({ ...props }: DrawerPrimitive.Close.Props) {
-  return <DrawerPrimitive.Close data-slot='drawer-close' {...props} />
-}
+const DrawerClose = DrawerPrimitive.Close
 
 function DrawerOverlay({
   className,
   style,
   ref: forwardedRef,
   ...props
-}: DrawerPrimitive.Backdrop.Props) {
-  const { reduceMotion, ref: motionRef } = useDrawerMotion(forwardedRef)
+}: React.ComponentProps<typeof DrawerPrimitive.Overlay>) {
+  const { reduceMotion, ref } = useDrawerMotion(forwardedRef)
 
   return (
-    <DrawerPrimitive.Backdrop
+    <DrawerPrimitive.Overlay
       data-slot='drawer-overlay'
-      ref={motionRef}
-      style={(state) => ({
-        ...(typeof style === 'function' ? style(state) : style),
-        ...(reduceMotion && { transitionDuration: '0s' }),
-      })}
+      ref={ref}
+      style={{
+        ...style,
+        ...(reduceMotion && { transitionDuration: '0s', animation: 'none' }),
+      }}
       className={cn(
-        'fixed inset-0 z-50 min-h-dvh bg-black/30 opacity-[max(var(--drawer-overlay-min-opacity,0),calc(1-var(--drawer-swipe-progress)))] transition-opacity duration-(--ui-motion-slow) ease-(--ui-motion-enter-ease) select-none data-ending-style:pointer-events-none data-ending-style:opacity-0 data-ending-style:duration-(--ui-motion-fast) data-snap-points:[--drawer-overlay-min-opacity:0.5] data-starting-style:opacity-0 data-swiping:duration-0 supports-backdrop-filter:backdrop-blur-sm supports-[-webkit-touch-callout:none]:absolute',
-        'data-open:starting:opacity-0',
+        'fixed inset-0 z-50 min-h-dvh bg-black/30 transition-opacity select-none supports-backdrop-filter:backdrop-blur-sm',
         className,
       )}
       {...props}
@@ -145,19 +122,48 @@ function DrawerOverlay({
   )
 }
 
-function DrawerSwipeHandle({
-  className,
-  ...props
-}: React.ComponentProps<'div'>) {
+function DrawerSwipeHandle({ onDismiss }: { onDismiss: () => void }) {
+  const drag = React.useRef<{ start: number; id: number } | null>(null)
+
+  function release(event: React.PointerEvent<HTMLDivElement>) {
+    const panel = event.currentTarget.parentElement
+
+    if (!panel || drag.current?.id !== event.pointerId) return
+
+    const distance = event.clientY - drag.current.start
+
+    drag.current = null
+    delete panel.dataset.swiping
+    panel.style.removeProperty('transform')
+
+    if (event.type === 'pointerup' && distance > panel.offsetHeight * 0.25)
+      onDismiss()
+  }
+
   return (
     <div
+      onPointerDown={(event) => {
+        if (!event.isPrimary || event.button !== 0) return
+
+        event.currentTarget.setPointerCapture(event.pointerId)
+        drag.current = { start: event.clientY, id: event.pointerId }
+      }}
+      onPointerMove={(event) => {
+        const panel = event.currentTarget.parentElement
+
+        if (!panel || drag.current?.id !== event.pointerId) return
+
+        const distance = Math.max(0, event.clientY - drag.current.start)
+
+        panel.dataset.swiping = ''
+        panel.style.transform = 'translateY(' + distance + 'px)'
+      }}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onLostPointerCapture={release}
       data-slot='drawer-swipe-handle'
       aria-hidden='true'
-      className={cn(
-        'relative z-10 flex shrink-0 cursor-grab transition-opacity duration-(--ui-motion-base) group-data-nested-drawer-open/drawer-popup:opacity-0 group-data-nested-drawer-swiping/drawer-popup:opacity-100 group-data-[swipe-axis=x]/drawer-popup:h-full group-data-[swipe-axis=x]/drawer-popup:w-3 group-data-[swipe-axis=x]/drawer-popup:items-center group-data-[swipe-axis=y]/drawer-popup:h-3 group-data-[swipe-axis=y]/drawer-popup:w-full group-data-[swipe-axis=y]/drawer-popup:justify-center group-data-[swipe-direction=down]/drawer-popup:items-end group-data-[swipe-direction=left]/drawer-popup:order-last group-data-[swipe-direction=left]/drawer-popup:justify-start group-data-[swipe-direction=right]/drawer-popup:justify-end group-data-[swipe-direction=up]/drawer-popup:order-last group-data-[swipe-direction=up]/drawer-popup:items-start after:block after:shrink-0 after:rounded-full after:bg-muted group-data-[swipe-axis=x]/drawer-popup:after:h-[100px] group-data-[swipe-axis=x]/drawer-popup:after:w-1.5 group-data-[swipe-axis=y]/drawer-popup:after:h-1.5 group-data-[swipe-axis=y]/drawer-popup:after:w-[100px] active:cursor-grabbing',
-        className,
-      )}
-      {...props}
+      className='relative z-10 flex h-3 w-full shrink-0 cursor-grab touch-none items-end justify-center transition-opacity duration-(--ui-motion-base) group-data-nested-drawer-open/drawer-popup:opacity-0 after:block after:h-1.5 after:w-[100px] after:rounded-full after:bg-muted active:cursor-grabbing'
     />
   )
 }
@@ -168,74 +174,135 @@ function DrawerContent({
   overlayClassName,
   style,
   ref: forwardedRef,
+  direction = 'down',
+  showSwipeHandle = false,
+  keyboardAware = false,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
+  onEscapeKeyDown,
+  onInteractOutside,
   ...props
-}: DrawerPrimitive.Popup.Props & {
+}: React.ComponentProps<typeof DrawerPrimitive.Content> & {
   overlayClassName?: string
+  direction?: 'down' | 'left' | 'right'
+  showSwipeHandle?: boolean
+  keyboardAware?: boolean
 }) {
-  const { hasSnapPoints, modal, showSwipeHandle, swipeDirection } = useDrawer()
-  const { reduceMotion, ref: motionRef } = useDrawerMotion(forwardedRef)
+  const context = React.use(DrawerContext)
 
-  const swipeAxis =
-    swipeDirection === 'down' || swipeDirection === 'up' ? 'y' : 'x'
+  if (!context) throw new Error('DrawerContent 缺少 Drawer')
+
+  const { modal, open, current, nested, onOpenChange } = context
+  const { reduceMotion, ref } = useDrawerMotion(forwardedRef)
+  const returnTarget = React.useRef<HTMLElement | null>(null)
+  const [inset, setInset] = React.useState(0)
+  const axis = direction === 'down' ? 'y' : 'x'
+
+  React.useEffect(() => {
+    const viewport = window.visualViewport
+
+    if (!keyboardAware || !open || !viewport) return
+
+    const update = () =>
+      setInset(
+        Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop),
+      )
+
+    update()
+    viewport.addEventListener('resize', update)
+    viewport.addEventListener('scroll', update)
+
+    return () => {
+      viewport.removeEventListener('resize', update)
+      viewport.removeEventListener('scroll', update)
+    }
+  }, [keyboardAware, open])
 
   return (
-    <DrawerPortal data-slot='drawer-portal'>
-      {modal === true && (
-        <DrawerOverlay
-          data-snap-points={hasSnapPoints ? '' : undefined}
-          className={overlayClassName}
-        />
-      )}
-      <DrawerPrimitive.Viewport
-        data-slot='drawer-viewport'
-        data-modal={modal}
-        className='pointer-events-none fixed inset-x-0 top-0 bottom-(--drawer-keyboard-inset,0px) z-50 select-none data-[modal=true]:pointer-events-auto'
+    <DrawerPrimitive.Portal>
+      {modal && <DrawerOverlay className={overlayClassName} />}
+      <DrawerPrimitive.Content
+        data-slot='drawer-popup'
+        ref={ref}
+        data-swipe-direction={direction}
+        data-swipe-axis={axis}
+        data-nested-drawer-open={nested ? '' : undefined}
+        onEscapeKeyDown={(event) => {
+          onEscapeKeyDown?.(event)
+
+          // 浮层可能先于抽屉响应 Esc 并卸载，仍需按原始事件路径判断层级。
+          if (
+            event
+              .composedPath()
+              .some(
+                (node) =>
+                  node instanceof Element &&
+                  node.matches(
+                    '[data-slot="dialog-content"], [role="alertdialog"], [role="listbox"], [role="menu"], [data-slot="popover-content"], [role="combobox"][aria-expanded="true"]',
+                  ),
+              )
+          )
+            event.preventDefault()
+        }}
+        onInteractOutside={(event) => {
+          onInteractOutside?.(event)
+
+          if (
+            event.target instanceof Element &&
+            event.target.closest('[data-sonner-toast]')
+          )
+            event.preventDefault()
+        }}
+        onOpenAutoFocus={(event) => {
+          const active = document.activeElement
+
+          returnTarget.current =
+            active instanceof HTMLElement && active !== document.body
+              ? active
+              : null
+
+          onOpenAutoFocus?.(event)
+        }}
+        onCloseAutoFocus={(event) => {
+          // Radix 延迟回焦，退出期间重新打开时不能再执行上一轮的清理。
+          if (current.current) {
+            event.preventDefault()
+
+            return
+          }
+
+          onCloseAutoFocus?.(event)
+
+          // 有入口时让 Radix 回到它。只有通过状态打开的无入口抽屉才恢复旧焦点。
+          if (!event.defaultPrevented && !context.trigger.current?.isConnected)
+            restoreDialogFocus(event, returnTarget.current)
+        }}
+        style={{
+          ...style,
+          ...(reduceMotion && { transitionDuration: '0s', animation: 'none' }),
+          ...(inset && {
+            bottom: inset,
+            maxHeight: 'calc(100% - ' + inset + 'px - 2 * var(--drawer-inset))',
+          }),
+        }}
+        className={cn(
+          'group/drawer-popup pointer-events-auto fixed z-50 m-(--drawer-inset,0px) flex h-(--drawer-content-height) max-h-[min(var(--drawer-content-max-height,100%),calc(100%-var(--drawer-inset,0px)*2))] min-h-0 w-(--drawer-content-width,auto) flex-col rounded-[min(var(--radius-4xl),24px)] border border-popover bg-popover text-sm text-popover-foreground shadow-xl transition-[transform,opacity,filter] will-change-transform outline-none select-none [--drawer-inset:--spacing(2)] dark:border-border',
+          'data-nested-drawer-open:overflow-hidden data-nested-drawer-open:brightness-95',
+          '[--drawer-content-height:auto] data-[swipe-axis=x]:[--drawer-content-width:75%] data-[swipe-axis=y]:[--drawer-content-height:70dvh] data-[swipe-axis=y]:[--drawer-content-max-height:70dvh] data-[swipe-axis=x]:sm:[--drawer-content-width:24rem]',
+          'data-[swipe-axis=y]:inset-x-0 data-[swipe-axis=x]:inset-y-0 data-[swipe-axis=x]:flex-row',
+          'data-[swipe-direction=down]:bottom-0 data-[swipe-direction=down]:origin-bottom data-[swipe-direction=down]:[--closed-transform:translateY(calc(100%+var(--drawer-inset)+2px))]',
+          'data-[swipe-direction=left]:left-0 data-[swipe-direction=left]:origin-left data-[swipe-direction=left]:[--closed-transform:translateX(calc(-100%-var(--drawer-inset)-2px))]',
+          'data-[swipe-direction=right]:right-0 data-[swipe-direction=right]:origin-right data-[swipe-direction=right]:[--closed-transform:translateX(calc(100%+var(--drawer-inset)+2px))]',
+          className,
+        )}
+        {...props}
       >
-        <DrawerPrimitive.Popup
-          data-slot='drawer-popup'
-          ref={motionRef}
-          style={(state) => ({
-            ...(typeof style === 'function' ? style(state) : style),
-            ...(reduceMotion && { transitionDuration: '0s' }),
-          })}
-          data-swipe-axis={swipeAxis}
-          data-snap-points={hasSnapPoints ? '' : undefined}
-          className={cn(
-            // Base.
-            'group/drawer-popup pointer-events-auto absolute z-50 m-(--drawer-inset,0px) flex h-(--drawer-content-height) max-h-[min(var(--drawer-content-max-height,100%),calc(100%-var(--drawer-inset,0px)*2))] min-h-0 w-(--drawer-content-width,auto) transform-[translate3d(var(--gr-translate-x,0px),var(--gr-translate-y,0px),0)_scale(var(--gr-stack-scale))] flex-col rounded-[min(var(--radius-4xl),24px)] border border-popover bg-popover text-sm text-popover-foreground shadow-xl transition-[transform,opacity,filter] duration-(--ui-motion-slow) ease-(--ui-motion-enter-ease) will-change-transform outline-none select-none [--drawer-bleed-background:transparent] [--drawer-inset:--spacing(2)] [--drawer-stacked-shadow:0_-20px_25px_-5px_rgb(0_0_0/0.1),0_-8px_10px_-6px_rgb(0_0_0/0.1)] data-[swipe-direction=down]:data-nested-drawer-open:shadow-(--drawer-stacked-shadow) dark:border-border',
-            // Nested.
-            'data-nested-drawer-open:overflow-hidden data-nested-drawer-open:brightness-95',
-            // Bleed.
-            'after:pointer-events-none after:absolute after:bg-(--drawer-bleed-background,var(--color-popover)) data-[swipe-axis=x]:after:inset-y-0 data-[swipe-axis=x]:after:w-(--bleed) data-[swipe-axis=y]:after:inset-x-0 data-[swipe-axis=y]:after:h-(--bleed) data-[swipe-direction=down]:after:top-full data-[swipe-direction=left]:after:right-full data-[swipe-direction=right]:after:left-full data-[swipe-direction=up]:after:bottom-full',
-            // Sizing.
-            '[--drawer-content-height:var(--drawer-height,auto)] data-[swipe-axis=x]:[--drawer-content-width:75%] data-[swipe-axis=y]:[--drawer-content-height:70dvh] data-[swipe-axis=y]:[--drawer-content-max-height:70dvh] data-[swipe-axis=x]:sm:[--drawer-content-width:24rem]',
-            // Stack.
-            '[--bleed:3rem] [--peek:1rem] [--gr-stack-height:var(--drawer-frontmost-height,var(--drawer-height,0px))] [--gr-stack-peek-offset:max(0px,calc((var(--nested-drawers)-var(--gr-stack-progress))*var(--peek)))] [--gr-stack-progress:clamp(0,var(--drawer-swipe-progress),1)] [--gr-stack-scale-base:max(0,calc(1-(var(--nested-drawers)*var(--stack-step))))] [--gr-stack-scale:clamp(0,calc(var(--gr-stack-scale-base)+(var(--stack-step)*var(--gr-stack-progress))),1)] [--gr-stack-shrink:calc(1-var(--gr-stack-scale))] [--stack-step:0.05]',
-            // Transitions.
-            'data-ending-style:transform-(--closed-transform) data-ending-style:opacity-[0.9999] data-ending-style:duration-(--ui-motion-fast) data-nested-drawer-swiping:duration-0 data-ending-style:data-nested-drawer-swiping:duration-(--ui-motion-fast) data-starting-style:transform-(--closed-transform) data-swiping:duration-0 data-ending-style:data-swiping:duration-(--ui-motion-fast)',
-            // 分包就绪时可能已经打开，Base UI 此时不会设置 data-starting-style。
-            'data-open:starting:transform-(--closed-transform)',
-            // Axis: y.
-            'data-[swipe-axis=y]:inset-x-0 data-[swipe-axis=y]:data-nested-drawer-open:h-(--gr-stack-height)',
-            // Axis: x.
-            'data-[swipe-axis=x]:inset-y-0 data-[swipe-axis=x]:flex-row',
-            // Direction: down.
-            'data-[swipe-direction=down]:bottom-0 data-[swipe-direction=down]:origin-bottom data-[swipe-direction=down]:[--closed-transform:translate3d(0,calc(100%+var(--drawer-inset,0px)+2px),0)] data-[swipe-direction=down]:[--gr-translate-y:calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y)-var(--gr-stack-peek-offset)-(var(--gr-stack-shrink)*var(--gr-stack-height)))]',
-            // Direction: up.
-            'data-[swipe-direction=up]:top-0 data-[swipe-direction=up]:origin-top data-[swipe-direction=up]:[--closed-transform:translate3d(0,calc(-100%-var(--drawer-inset,0px)-2px),0)] data-[swipe-direction=up]:[--gr-translate-y:calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y)+var(--gr-stack-peek-offset)+(var(--gr-stack-shrink)*var(--gr-stack-height)))]',
-            // Direction: left.
-            'data-[swipe-direction=left]:left-0 data-[swipe-direction=left]:origin-left data-[swipe-direction=left]:[--closed-transform:translate3d(calc(-100%-var(--drawer-inset,0px)-2px),0,0)] data-[swipe-direction=left]:[--gr-translate-x:calc(var(--drawer-swipe-movement-x)+var(--gr-stack-peek-offset)+(var(--gr-stack-shrink)*100%))]',
-            // Direction: right.
-            'data-[swipe-direction=right]:right-0 data-[swipe-direction=right]:origin-right data-[swipe-direction=right]:[--closed-transform:translate3d(calc(100%+var(--drawer-inset,0px)+2px),0,0)] data-[swipe-direction=right]:[--gr-translate-x:calc(var(--drawer-swipe-movement-x)-var(--gr-stack-peek-offset)-(var(--gr-stack-shrink)*100%))]',
-            className,
-          )}
-          {...props}
-        >
-          {showSwipeHandle && <DrawerSwipeHandle />}
-          <DrawerBody>{children}</DrawerBody>
-        </DrawerPrimitive.Popup>
-      </DrawerPrimitive.Viewport>
-    </DrawerPortal>
+        {showSwipeHandle && direction === 'down' && onOpenChange && (
+          <DrawerSwipeHandle onDismiss={() => onOpenChange(false)} />
+        )}
+        <DrawerBody>{children}</DrawerBody>
+      </DrawerPrimitive.Content>
+    </DrawerPrimitive.Portal>
   )
 }
 
@@ -245,27 +312,17 @@ function DrawerBody({ children }: { children: React.ReactNode }) {
     React.useState<HTMLDivElement | null>(null)
 
   return (
-    <DrawerPrimitive.Content
+    <div
       data-slot='drawer-content'
-      data-base-ui-swipe-ignore=''
-      onTouchStart={(event) => {
-        if (
-          event.target instanceof HTMLElement &&
-          event.target.isContentEditable
-        ) {
-          // 键盘适配的隐藏后聚焦会让 iOS 丢失富文本光标，保留原生点按聚焦。
-          event.stopPropagation()
-        }
-      }}
       className={cn(
-        'flex min-h-0 flex-1 touch-auto flex-col overflow-hidden overscroll-contain rounded-[inherit] transition-opacity duration-(--ui-motion-base) ease-(--ui-motion-enter-ease) select-text group-data-nested-drawer-open/drawer-popup:opacity-0 group-data-nested-drawer-swiping/drawer-popup:opacity-100 group-data-swiping/drawer-popup:select-none',
+        'flex min-h-0 flex-1 touch-auto flex-col overflow-hidden overscroll-contain rounded-[inherit] transition-opacity duration-(--ui-motion-base) ease-(--ui-motion-enter-ease) select-text group-data-nested-drawer-open/drawer-popup:opacity-0 group-data-swiping/drawer-popup:select-none',
       )}
       ref={setContentElement}
     >
       <PortalContainerProvider container={contentElement}>
         {children}
       </PortalContainerProvider>
-    </DrawerPrimitive.Content>
+    </div>
   )
 }
 
@@ -292,7 +349,10 @@ function DrawerFooter({ className, ...props }: React.ComponentProps<'div'>) {
   )
 }
 
-function DrawerTitle({ className, ...props }: DrawerPrimitive.Title.Props) {
+function DrawerTitle({
+  className,
+  ...props
+}: React.ComponentProps<typeof DrawerPrimitive.Title>) {
   return (
     <DrawerPrimitive.Title
       data-slot='drawer-title'
@@ -308,7 +368,7 @@ function DrawerTitle({ className, ...props }: DrawerPrimitive.Title.Props) {
 function DrawerDescription({
   className,
   ...props
-}: DrawerPrimitive.Description.Props) {
+}: React.ComponentProps<typeof DrawerPrimitive.Description>) {
   return (
     <DrawerPrimitive.Description
       data-slot='drawer-description'
@@ -318,17 +378,8 @@ function DrawerDescription({
   )
 }
 
-function DrawerVirtualKeyboardProvider({
-  ...props
-}: DrawerPrimitive.VirtualKeyboardProvider.Props) {
-  return <DrawerPrimitive.VirtualKeyboardProvider {...props} />
-}
-
 export {
   Drawer,
-  DrawerPortal,
-  DrawerOverlay,
-  DrawerSwipeHandle,
   DrawerTrigger,
   DrawerClose,
   DrawerContent,
@@ -336,5 +387,4 @@ export {
   DrawerFooter,
   DrawerTitle,
   DrawerDescription,
-  DrawerVirtualKeyboardProvider,
 }

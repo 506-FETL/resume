@@ -1,7 +1,9 @@
 import { createSubmissionSession } from '@/modules/tracker/application/commands/submission-session'
-import { listJobSubmissions } from '@/composition/tracker/submissions'
-import { correctJobSubmissionMaterial } from '@/composition/tracker/submission-commands'
-import { readOwnedResumeRevision } from '@/composition/resume/content/owned-content'
+import {
+  listJobSubmissions,
+  correctJobSubmissionMaterial,
+} from '@/composition/tracker/material'
+import { readOwnedResumeRevision } from '@/modules/resume/public/owned-content'
 import useTrackerStore from '@/store/tracker'
 import {
   createTrackerAccountGuard,

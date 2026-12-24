@@ -7,7 +7,7 @@ import type { ResumeListState } from '../types'
 import { deleteResumes } from '../actions/delete-resumes'
 import { getAllOfflineResumes } from '@/composition/library/local-documents'
 import { readResumeListTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
-import { getCurrentUser } from '@/composition/identity/session'
+import { getCurrentUser } from '@/modules/identity/public/session'
 import { getErrorMessage } from '@/utils/error'
 
 export interface ResumeListSlice {
@@ -75,7 +75,7 @@ export function createResumeListSlice(
         const outcomes = await Promise.allSettled([
           (async () => {
             const onlineResumes = user
-              ? await import('@/composition/resume/catalog/sync').then(
+              ? await import('@/modules/resume/public/sync-list').then(
                   ({ getAllResumesFromUser }) =>
                     getAllResumesFromUser(resolveTemplateBinding),
                 )

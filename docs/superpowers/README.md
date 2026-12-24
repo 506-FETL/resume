@@ -1,0 +1,19 @@
+# 进行中的工作
+
+这里保留当前工作和有明确未结事项的记录。查已交付的实现、旧方案或当时的验证材料，请从[季度归档](../archive/superpowers/README.md)进入。查具体缺陷见[复盘索引](../postmortems/README.md)。
+
+## 当前工作
+
+[工程整理第四阶段](specs/2026-12-24-engineering-phase-4-design.md)只调整文档。范围和验收结果见[实施记录](plans/2026-12-24-engineering-phase-4.md)。
+
+## 待核实的交付与验收
+
+以下按原文记录未结事项。继续工作前应先查后续实现和已有验证，避免重复执行。
+
+| 事项           | 尚待核实                                                 | 原始依据                                                                                                                                              |
+| -------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 面试讲述稿     | 仓库中没有外部文档副本的交付记录                         | [规格](specs/2026-08-24-gresume-interview-document-rewrite-design.md) · [计划](plans/2026-08-24-gresume-interview-document-rewrite.md)                |
+| 产品路线图     | 后续期次仍有未启动的任务，产品分期与本轮工程整理分开记录 | [方向](specs/2026-10-25-product-roadmap-design.md) · [路线图](plans/2026-10-25-product-roadmap.md)                                                    |
+| 产品二期       | 真实用户试用尚无结果                                     | [规格](specs/2026-10-25-product-phase-two-design.md) · [计划](plans/2026-10-25-product-phase-two.md) · [试用记录](../product-phase-two-user-study.md) |
+| 产品三期       | 原生文件选择、实际投递等流程仍有未核实的实机验收项       | [规格](specs/2026-10-26-product-phase-three-design.md) · [计划](plans/2026-10-26-product-phase-three.md)                                              |
+| 公司与岗位流程 | 核心实现已有验证，完整页面验收记录仍有缺口               | [规格](specs/2026-10-26-company-process-design.md) · [现行计划](plans/2026-10-28-company-process.md)                                                  |

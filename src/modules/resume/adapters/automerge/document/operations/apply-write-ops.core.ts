@@ -7,20 +7,27 @@ import type { WriteOp } from '@/modules/resume/application/document/write-plan'
  * 可独立验证操作分发。真实依赖在 `apply-write-ops.ts` 组装。
  */
 export interface WriteDeps {
-  updateText: (doc: any, path: (string | number)[], value: string) => void
-  setLeaf: (doc: any, path: (string | number)[], value: unknown) => void
+  updateText: (doc: object, path: (string | number)[], value: string) => void
+  setLeaf: (doc: object, path: (string | number)[], value: unknown) => void
+}
+
+// Automerge 的代理按读取动作提供列表方法，不能用 in 判断方法是否存在。
+type DocumentList = {
+  push?: (value: unknown) => void
+  deleteAt?: (index: number) => void
+  splice?: (index: number, count: number) => void
 }
 
 /** 按完整 Prop 路径解引用文档节点。 */
-export function getIn(doc: any, path: (string | number)[]): unknown {
-  let cur: any = doc
+export function getIn(doc: object, path: (string | number)[]): unknown {
+  let cur: unknown = doc
 
   for (const key of path) {
     if (cur == null) {
       return undefined
     }
 
-    cur = cur[key]
+    cur = (cur as Record<string, unknown>)[key]
   }
 
   return cur
@@ -33,20 +40,25 @@ export function getIn(doc: any, path: (string | number)[]): unknown {
  * - `setLeaf`：原子赋值（富文本 / 枚举 / 日期 / number 等）。
  * - `arrayPush` / `arrayDeleteAt`：追加新对象或删除目标行。
  */
-export function applyWriteOps(doc: any, ops: WriteOp[], deps: WriteDeps): void {
+export function applyWriteOps(
+  doc: object,
+  ops: WriteOp[],
+  deps: WriteDeps,
+): void {
   for (const operation of ops) {
     let op = operation
 
     if (operation.entryId) {
       const [section, collection] = operation.path
-      const items = doc[section]?.[collection]
+      const items = getIn(doc, [section, collection])
 
-      const index = items?.findIndex(
+      if (!Array.isArray(items)) throw new Error('经历已变化，请重新加载。')
+
+      const index = items.findIndex(
         (item: { entryId: string }) => item.entryId === operation.entryId,
       )
 
-      if (index === undefined || index < 0)
-        throw new Error('经历已变化，请重新加载。')
+      if (index < 0) throw new Error('经历已变化，请重新加载。')
       if (operation.kind === 'arrayDeleteAt') op = { ...operation, index }
       else
         op = {
@@ -92,16 +104,16 @@ export function applyWriteOps(doc: any, ops: WriteOp[], deps: WriteDeps): void {
       }
 
       case 'arrayPush': {
-        let arr = getIn(doc, op.path) as any
+        let arr = getIn(doc, op.path) as DocumentList | undefined
 
         if (arr == null) {
           // 全新简历 / 从未编辑过的 section：父数组尚未物化。
           // 先用 setLeaf 建出空数组（会一并建出缺失的 section 对象），再 push，
           // 否则结构操作会静默丢失（回归自旧的整段数组写入）。
           deps.setLeaf(doc, op.path, [])
-          arr = getIn(doc, op.path) as any
+          arr = getIn(doc, op.path) as DocumentList | undefined
         }
-        if (Array.isArray(arr) || typeof arr?.push === 'function') {
+        if (typeof arr?.push === 'function') {
           arr.push(op.value)
         }
 
@@ -109,9 +121,9 @@ export function applyWriteOps(doc: any, ops: WriteOp[], deps: WriteDeps): void {
       }
 
       case 'arrayDeleteAt': {
-        const arr = getIn(doc, op.path) as any
+        const arr = getIn(doc, op.path) as DocumentList | undefined
 
-        if (arr == null) {
+        if (!arr) {
           break
         }
         if (typeof arr.deleteAt === 'function') {

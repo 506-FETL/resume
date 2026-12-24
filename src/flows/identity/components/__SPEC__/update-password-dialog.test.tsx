@@ -18,7 +18,7 @@ vi.mock('@/lib/transport/supabase/client', () => ({
   default: { auth: { getUser: auth.getUser } },
 }))
 
-vi.mock('@/composition/identity/account', () => ({
+vi.mock('@/modules/identity/public/account', () => ({
   accountIdentity: {
     getState: () => ({ userId: 'owner', accountRevision: 1 }),
   },

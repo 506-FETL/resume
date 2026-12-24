@@ -3,9 +3,9 @@ import {
   connectDocumentSession,
   leaveCollaborationCommentSession,
   registerCollaborationCommentSession,
+  rememberSessionRole,
 } from '@/composition/collaboration/connections'
 import { createConnectedSessionState } from '@/modules/collaboration/domain/session'
-import { rememberSessionRole } from '@/composition/collaboration/membership'
 import type {
   CollaborationProtocolVersion,
   CollaborationSessionSetState,

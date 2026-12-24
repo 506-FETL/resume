@@ -1,3 +1,4 @@
+import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { BoardSnapshotSkeleton } from './board-snapshot/skeleton'
 import { LoadingRegion } from '@/components/loading-skeleton'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -264,35 +265,37 @@ export default function AssistantCanvas() {
     return (
       <Drawer
         modal={!guiding && !openedDuringGuide}
-        disablePointerDismissal={guiding || openedDuringGuide}
         open={canvasMobileOpen}
-        onOpenChange={(open, details) => {
-          if (!open && guiding && details.reason !== 'close-press') {
-            details.cancel()
-
-            return
-          }
-
-          setCanvasMobileOpen(open)
-        }}
-        swipeDirection='right'
+        onOpenChange={setCanvasMobileOpen}
       >
         <DrawerContent
-          initialFocus={guiding ? false : undefined}
+          direction='right'
+          onInteractOutside={(event) => {
+            if (guiding || openedDuringGuide) event.preventDefault()
+          }}
+          onEscapeKeyDown={(event) => {
+            if (guiding) event.preventDefault()
+          }}
+          onOpenAutoFocus={(event) => {
+            if (guiding) event.preventDefault()
+          }}
           data-assistant-canvas
           className='flex-col! gap-0 overflow-hidden p-0 motion-reduce:transition-none'
           overlayClassName='motion-reduce:transition-none'
-          finalFocus={() => {
+          onCloseAutoFocus={(event) => {
             const focusComposer =
               useAssistantStore.getState().focusComposerOnCanvasClose
 
             useAssistantStore.setState({ focusComposerOnCanvasClose: false })
 
-            return focusComposer
-              ? document.querySelector<HTMLTextAreaElement>(
-                  '[data-composer] textarea',
-                )
-              : document.getElementById('assistant-canvas-trigger')
+            restoreDialogFocus(
+              event,
+              focusComposer
+                ? document.querySelector<HTMLTextAreaElement>(
+                    '[data-composer] textarea',
+                  )
+                : document.getElementById('assistant-canvas-trigger'),
+            )
           }}
           style={
             {
@@ -309,18 +312,16 @@ export default function AssistantCanvas() {
             <DrawerDescription className='sr-only'>
               简历预览与本轮变更。
             </DrawerDescription>
-            <DrawerClose
-              render={
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='icon-lg'
-                  className='absolute top-2 right-2 text-muted-foreground'
-                  aria-label='关闭画布'
-                />
-              }
-            >
-              <X />
+            <DrawerClose asChild>
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon-lg'
+                className='absolute top-2 right-2 text-muted-foreground'
+                aria-label='关闭画布'
+              >
+                <X />
+              </Button>
             </DrawerClose>
           </DrawerHeader>
           <div className='min-h-0 flex-1 overflow-hidden'>

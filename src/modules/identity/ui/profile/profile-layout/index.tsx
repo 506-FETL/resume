@@ -107,3 +107,16 @@ export function LoginRow({
     </div>
   )
 }
+
+export function PreferencesLayout({ children }: { children: ReactNode }) {
+  return (
+    <fieldset className='min-w-0'>
+      <legend className='mb-4 text-base leading-6 font-semibold sm:text-[17px] sm:mb-5'>
+        外观偏好
+      </legend>
+      <div className='relative grid grid-cols-3 gap-(--theme-gap) [--theme-gap:12px] sm:[--theme-gap:18px]'>
+        {children}
+      </div>
+    </fieldset>
+  )
+}

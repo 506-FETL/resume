@@ -9,7 +9,7 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command'
-import { listShareResumeOptions } from '@/composition/resume/catalog/share'
+import { listShareResumeOptions } from '@/modules/resume/public/catalog'
 import type { ShareResumeOption } from '@/modules/resume/contracts/catalog-options'
 import { useOptionPage } from '@/flows/resume/options/use-option-page'
 import { resumeOptionPages } from '@/flows/resume/options/pages'

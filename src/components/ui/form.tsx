@@ -1,8 +1,8 @@
 'use client'
 
-import type * as LabelPrimitive from '@radix-ui/react-label'
+import type { Label as LabelPrimitive } from 'radix-ui'
 import type { ControllerProps, FieldPath, FieldValues } from 'react-hook-form'
-import { Slot } from '@radix-ui/react-slot'
+import { Slot } from 'radix-ui'
 import { CircleAlert, Info, TriangleAlert } from 'lucide-react'
 import * as React from 'react'
 import {
@@ -155,7 +155,7 @@ function FormLabel({
   )
 }
 
-function FormControl({ ...props }: React.ComponentProps<typeof Slot>) {
+function FormControl({ ...props }: React.ComponentProps<typeof Slot.Root>) {
   const {
     error,
     formItemId,
@@ -166,7 +166,7 @@ function FormControl({ ...props }: React.ComponentProps<typeof Slot>) {
   } = useFormField()
 
   return (
-    <Slot
+    <Slot.Root
       data-slot='form-control'
       id={formItemId}
       aria-describedby={[

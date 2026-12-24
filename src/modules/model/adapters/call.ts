@@ -1,6 +1,4 @@
-import type { ChatCompletionChunk } from 'openai/resources/chat/completions'
 import type { ModelDelta, StructuredModelRequest } from '../contracts/stream'
-import { Stream } from 'openai/streaming'
 import { QuotaExceededError, type AiQuotaReservation } from '../contracts/quota'
 
 // callLLM 的额度相关扩展参数：action（本次调用用途标记）。
@@ -36,9 +34,7 @@ export function createModelClient(ports: ModelPorts) {
       controller.signal,
     )
 
-    return readDeltas(
-      Stream.fromSSEResponse<ChatCompletionChunk>(response, controller),
-    )
+    return readDeltas(response)
   }
 
   async function requestLLM(
@@ -82,6 +78,9 @@ export function createModelClient(ports: ModelPorts) {
           // action 仅作无害透传（服务端不据此扣费）
           ...(action !== undefined ? { action } : {}),
           ...rest,
+          ...(typeof rest.thinking === 'boolean' && {
+            thinking: { type: rest.thinking ? 'enabled' : 'disabled' },
+          }),
         }),
         signal,
       },
@@ -158,25 +157,95 @@ export function createModelClient(ports: ModelPorts) {
   return { callLLM, requestLLM }
 }
 
-async function* readDeltas(
-  stream: AsyncIterable<ChatCompletionChunk>,
-): AsyncIterable<ModelDelta> {
-  for await (const chunk of stream) {
-    const choice = chunk.choices[0]
+async function* readDeltas(response: Response): AsyncIterable<ModelDelta> {
+  if (!response.body) throw new Error('模型响应缺少数据流')
 
-    if (!choice) continue
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder('utf-8', { fatal: true })
+  let buffer = ''
+  let data: string[] = []
+  let event = ''
 
-    const { delta, finish_reason } = choice
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
 
-    yield {
-      content: typeof delta?.content === 'string' ? delta.content : undefined,
-      reasoning:
-        delta &&
-        'reasoning_content' in delta &&
-        typeof delta.reasoning_content === 'string'
-          ? delta.reasoning_content
-          : undefined,
-      finishReason: finish_reason ?? undefined,
+      buffer += decoder.decode(value, { stream: !done })
+
+      // 跨块的 CRLF 只能算一个换行，延迟到下一个字节再消费末尾的 CR。
+      let start = 0
+
+      for (let i = 0; i < buffer.length; i++) {
+        if (buffer[i] !== '\n' && buffer[i] !== '\r') continue
+        if (buffer[i] === '\r' && i === buffer.length - 1 && !done) break
+
+        const line = buffer.slice(start, i)
+
+        if (buffer[i] === '\r' && buffer[i + 1] === '\n') i++
+
+        start = i + 1
+
+        if (line) {
+          if (line.startsWith('data:'))
+            data.push(line.slice(5).replace(/^ /, ''))
+          if (line.startsWith('event:')) event = line.slice(6).trim()
+
+          continue
+        }
+        if (event === 'error') throw new Error('模型返回错误事件')
+
+        event = ''
+
+        if (!data.length) continue
+
+        const payload = data.join('\n')
+
+        data = []
+
+        if (payload.trim() === '[DONE]') return
+
+        yield* decodeDelta(payload)
+      }
+
+      buffer = buffer.slice(start)
+
+      if (done) throw new Error('模型响应中断')
     }
+  } finally {
+    await reader.cancel().catch(() => {})
+    reader.releaseLock()
   }
+}
+
+function* decodeDelta(payload: string): Iterable<ModelDelta> {
+  let chunk
+
+  try {
+    chunk = JSON.parse(payload)
+  } catch {
+    throw new Error('模型响应格式错误')
+  }
+
+  if (chunk?.error || !Array.isArray(chunk?.choices))
+    throw new Error('模型响应异常')
+  if (!chunk.choices.length && chunk.usage) return
+
+  const choice = chunk.choices[0]
+
+  if (!choice?.delta || typeof choice.delta !== 'object')
+    throw new Error('模型回复缺少增量')
+
+  const { delta, finish_reason } = choice
+  const content = delta.content ?? undefined
+  const reasoning = delta.reasoning_content ?? undefined
+  const finishReason = finish_reason ?? undefined
+
+  if (
+    [content, reasoning, finishReason].some(
+      (v) => v !== undefined && typeof v !== 'string',
+    )
+  )
+    throw new Error('模型回复字段格式错误')
+
+  yield { content, reasoning, finishReason }
 }

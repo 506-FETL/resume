@@ -1,11 +1,11 @@
-import { getOfflineResumeSummariesByIds } from '@/composition/resume/catalog/local-library'
+import { getOfflineResumeSummariesByIds } from '@/modules/resume/public/offline-reads'
 import {
   getResumeLibraryOptionsPage,
   getResumeLibraryPage,
-} from '@/composition/resume/catalog/library'
+} from '@/modules/resume/public/catalog'
 import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/resume/contracts/catalog'
-import { getCurrentUser } from '@/composition/identity/session'
-import { accountIdentity } from '@/composition/identity/account'
+import { getCurrentUser } from '@/modules/identity/public/session'
+import { accountIdentity } from '@/modules/identity/public/account'
 import { getErrorMessage } from '@/utils/error'
 import type { ResumeItem } from '../items/item'
 import { compareResumes } from '../listing/queries'

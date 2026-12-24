@@ -7,15 +7,6 @@
 @source not './**/__SPEC__/**';
 @plugin "@tailwindcss/typography";
 
-@font-face {
-  font-family: 'ZCOOL XiaoWei';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 400;
-  src: url('@fontsource/zcool-xiaowei/files/zcool-xiaowei-chinese-simplified-400-normal.woff2')
-    format('woff2');
-}
-
 body {
   position: relative;
 }

@@ -20,7 +20,7 @@ import {
   honorsCertificatesFormSchema,
   PRESET_CERTIFICATES,
 } from '@/modules/resume/contracts/schema/form/qualifications/honorsCertificates'
-import { createResumeEntryId } from '@/composition/resume/document/entry-id'
+import { createResumeEntryId } from '@/composition/resume/document/initialization'
 import { cn } from '@/lib/utils'
 import { RichTextFieldEditor } from '@/pages/resume/editor/components/forms/shared/rich-text-field-editor'
 import useResumeStore from '@/store/resume/form'
@@ -217,9 +217,7 @@ function HonorsCertificatesForm({ className }: { className?: string }) {
                         `certificates.${index}.name`,
                       )
 
-                      const hidden = form.watch(
-                        `certificates.${index}.hidden` as any,
-                      )
+                      const hidden = form.watch(`certificates.${index}.hidden`)
 
                       return (
                         <PresenceDiv
@@ -267,8 +265,8 @@ function HonorsCertificatesForm({ className }: { className?: string }) {
                                 size='sm'
                                 onClick={() => {
                                   form.setValue(
-                                    `certificates.${index}.hidden` as any,
-                                    !hidden as any,
+                                    `certificates.${index}.hidden`,
+                                    !hidden,
                                     { shouldDirty: true },
                                   )
                                 }}

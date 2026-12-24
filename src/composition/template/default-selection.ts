@@ -1,5 +1,5 @@
 import { templateCreationDefaults } from '@/modules/template/application/runtime/default-selection'
-import { resumeTemplateSource } from './catalog'
+import { resumeTemplateSource } from '@/modules/template/public/catalog'
 
 export {
   getDefaultTemplateSelection,

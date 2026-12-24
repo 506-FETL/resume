@@ -4,6 +4,7 @@ import { publishedVersionReference } from '@/lib/transport/supabase/resume-relat
 import { readSessionOwner } from '@/lib/transport/supabase/session'
 import { readShareVersionSource } from '../../domain/version-source'
 import type {
+  ResumeShareVersionSourceColumns,
   ResumeShareRecord,
   ResumeShareReleaseSummary,
 } from '../../contracts/share.types'
@@ -44,10 +45,14 @@ export const SHARE_SELECT = `
 `
 
 export function toReleaseSummary(value: unknown): ResumeShareReleaseSummary {
-  const row = (Array.isArray(value) ? value[0] : value) as Record<
-    string,
-    any
-  > | null
+  const row = (Array.isArray(value) ? value[0] : value) as
+    | (ResumeShareVersionSourceColumns & {
+        id: string
+        release_no: number
+        display_name: string | null
+        created_at: string
+      })
+    | null
 
   if (!row?.id || !Number.isInteger(row.release_no)) {
     throw new Error('分享链接缺少当前发布批次')
@@ -57,18 +62,12 @@ export function toReleaseSummary(value: unknown): ResumeShareReleaseSummary {
     id: row.id,
     releaseNo: row.release_no,
     displayName: row.display_name ?? null,
-    source: readShareVersionSource({
-      source_kind: row.source_kind,
-      source_version_id: row.source_version_id,
-      source_version_no: row.source_version_no,
-      source_version_label: row.source_version_label,
-      source_version_created_at: row.source_version_created_at,
-    }),
+    source: readShareVersionSource(row),
     createdAt: row.created_at,
   }
 }
 
-export function toRecord(row: Record<string, any>): ResumeShareRecord {
+export function toRecord(row: Record<string, unknown>): ResumeShareRecord {
   const {
     current_release_id,
     current_release,
@@ -83,6 +82,7 @@ export function toRecord(row: Record<string, any>): ResumeShareRecord {
   } = row
 
   if (
+    typeof record.settings_revision !== 'number' ||
     !Number.isSafeInteger(record.settings_revision) ||
     record.settings_revision < 0
   )
@@ -92,7 +92,7 @@ export function toRecord(row: Record<string, any>): ResumeShareRecord {
 
   const currentVersion = (
     Array.isArray(version) ? version[0] : version
-  ) as Record<string, any> | null
+  ) as Record<string, unknown> | null
 
   if (current_release_id !== currentRelease.id) {
     throw new Error('分享链接当前发布批次不一致')

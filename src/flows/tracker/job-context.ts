@@ -1,7 +1,7 @@
 import { createJobContext } from '@/modules/tracker/application/job-context'
 import { jobContextRepository } from '@/composition/tracker/context'
-import { getCurrentUser } from '@/composition/identity/session'
-import { notifyWorkspaceChanges } from '@/composition/workspace/changes'
+import { getCurrentUser } from '@/modules/identity/public/session'
+import { notifyWorkspaceChanges } from '@/modules/workspace/public/changes'
 import {
   assertTrackerAccountScope,
   createTrackerAccountGuard,

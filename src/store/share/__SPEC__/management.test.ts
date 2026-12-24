@@ -30,10 +30,9 @@ const api = vi.hoisted(() => ({
   clearOptionPages: vi.fn(),
 }))
 
-vi.mock('@/composition/share/management', () => api)
-vi.mock('@/composition/share/owner-actions', () => api)
+vi.mock('@/modules/share/public/management', () => api)
+vi.mock('@/modules/share/public/commands', () => api)
 vi.mock('@/flows/share/publication/create', () => api)
-vi.mock('@/composition/share/publication', () => api)
 vi.mock('@/flows/resume/options/pages', () => api)
 
 const { id, resume_id: resumeId } = share

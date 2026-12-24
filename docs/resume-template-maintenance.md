@@ -1,10 +1,10 @@
 # 简历模板维护手册
 
-适用版本：2026-11-12，单一声明式协议 `schemaVersion: 3`、渲染契约 `declarative-page@1`。设计与实施依据见 [声明式模板方案](superpowers/specs/2026-10-23-qm-hot-ten-templates-design.md) 和 [实现计划](superpowers/plans/2026-10-23-qm-hot-ten-templates.md)。第 10 节保留历史导出问题的复盘与长期回归要求。
+适用版本：2026-11-12，单一声明式协议 `schemaVersion: 3`、渲染契约 `declarative-page@1`。设计与实施依据见 [声明式模板方案](archive/superpowers/2026-Q4/specs/2026-10-23-qm-hot-ten-templates-design.md) 和 [实现计划](archive/superpowers/2026-Q4/plans/2026-10-23-qm-hot-ten-templates.md)。第 10 节保留历史导出问题的复盘与长期回归要求。
 
 ## 1. 当前交付范围
 
-当前云端目录有 100 套模板：69 套单栏、31 套双栏，包含 `default@3`、`classic-ribbon@3` 和 98 套 `@1` 模板。本期在原有 63 套基础上新增 37 套，新增版式与精确哈希见[百套扩充验收](superpowers/specs/2026-11-11-template-hundred-acceptance.md)。100 套目录共有 199 张精确示例预览；阿酥模版有一份示例，其余各有两份。所有设计都由版本化 JSON 描述，经同一通用解释器呈现。运行时不注册模板专属 React 组件，不按模板 ID 选择页头、标题或经历样式。
+当前云端目录有 100 套模板：69 套单栏、31 套双栏，包含 `default@3`、`classic-ribbon@3` 和 98 套 `@1` 模板。本期在原有 63 套基础上新增 37 套，新增版式与精确哈希见[百套扩充验收](archive/superpowers/2026-Q4/specs/2026-11-11-template-hundred-acceptance.md)。100 套目录共有 199 张精确示例预览；阿酥模版有一份示例，其余各有两份。所有设计都由版本化 JSON 描述，经同一通用解释器呈现。运行时不注册模板专属 React 组件，不按模板 ID 选择页头、标题或经历样式。
 
 目录、模板定义、独立示例和图片素材从 Supabase 官方资源读取。目录卡片优先使用默认示例的 512 像素宽 WebP，尚未生成小图的模板使用原始静态预览；打开详情才读取定义和示例、运行完整渲染与分页。本地 `template-resources/`、一次性发布脚本和模板验收目录已按用户要求清理；前端生产构建不包含这些资源副本。
 
@@ -160,8 +160,8 @@
 模板版本及其原始 CDN 预览发布完成后，在已链接项目的维护工作区运行：
 
 ```sh
-node --env-file=.env scripts/templates/sync-template-card-previews.mjs
-node --env-file=.env scripts/templates/sync-template-card-previews.mjs --publish
+node --env-file=.env.local scripts/templates/sync-template-card-previews.mjs
+node --env-file=.env.local scripts/templates/sync-template-card-previews.mjs --publish
 ```
 
 第一条命令只读，核对已生成的小图并计算缺少的小图。第二条命令核对已发布原图的 SHA-256、MIME、字节数和解码尺寸，等比例缩放至最多 512 像素宽，使用 WebP 质量 85 编码。工具使用现有 PDF 依赖携带的原生 Canvas，不进入前端构建。写入凭据由 Supabase CLI 从当前链接项目取得，仅在维护进程内使用。
@@ -210,9 +210,9 @@ node scripts/publish-template-release.mjs tests/<本期任务>/release.json --pu
 4. 涉及 schema 时用 `supabase migration new <name>` 创建迁移，通过具备维护权限的通道部署，并核对迁移账本与原始文件。维护凭据不得写入前端、文档或发布输入。
 5. 发布后从公开 API 核对目录、精确资源、哈希、草稿隔离与只读权限，再通过真实应用预览、创建及 PDF 导出验证。
 
-历史迁移 `20261022164611_page_region_resume_templates` 于北京时间 2026-10-23 发布到链接项目 `bitxrpdtlohlnywgusfw`，当时十二套模板、二十四份预览及迁移账本均已线上核验。示例为 `graduate@2`、`frontend@2`。本地清理不删除云端资源或数据库迁移；当时的发布事实与验证范围见[历史验收记录](superpowers/plans/2026-10-23-qm-hot-ten-templates-validation.md)。
+历史迁移 `20261022164611_page_region_resume_templates` 于北京时间 2026-10-23 发布到链接项目 `bitxrpdtlohlnywgusfw`，当时十二套模板、二十四份预览及迁移账本均已线上核验。示例为 `graduate@2`、`frontend@2`。本地清理不删除云端资源或数据库迁移；当时的发布事实与验证范围见[历史验收记录](archive/superpowers/2026-Q4/plans/2026-10-23-qm-hot-ten-templates-validation.md)。
 
-2026-11-12 的新增 37 套资源已发布；匿名公开读取核对 100 套目录、37 份新定义、74 张新增 CDN 预览、199 份预览引用，原有 63 套目录、版本及定义哈希不变。此次没有 schema 或 Edge Functions 改动，未部署前端。详见[本期验收](superpowers/specs/2026-11-11-template-hundred-acceptance.md)。
+2026-11-12 的新增 37 套资源已发布；匿名公开读取核对 100 套目录、37 份新定义、74 张新增 CDN 预览、199 份预览引用，原有 63 套目录、版本及定义哈希不变。此次没有 schema 或 Edge Functions 改动，未部署前端。详见[本期验收](archive/superpowers/2026-Q4/specs/2026-11-11-template-hundred-acceptance.md)。
 
 如果涉及 Edge Functions 变更，还须部署相应函数并核对版本。上述 2026-10-23 验收中的 `resume-share` 当时为 ACTIVE v41；这是历史状态，不代表当前版本。单纯发布声明式模板资源无需重新部署未修改的函数。
 
@@ -275,7 +275,7 @@ git diff --check
 | 背景打印   | 关闭、开启两种情况下，模板关键颜色和图形均正确                 |
 | 最终文件   | 检查生成的 PDF 图像与文本，确认无缺色、裁切、异常换行或空白页  |
 
-以上是浏览器／PDF 回归要求，协议、资源或业务脚本、类型检查和构建均不能替代这些检查。上文的一页和三页案例属于旧实现的历史复盘；新声明式引擎必须建立自己的短、临界和多页输出基线，不能据此宣称新引擎或所有浏览器已通过。历史证据见 [经典蓝金模板验收记录](superpowers/plans/2026-10-22-classic-ribbon-template-validation.md)，新体系证据以本轮声明式模板验收记录为准。
+以上是浏览器／PDF 回归要求，协议、资源或业务脚本、类型检查和构建均不能替代这些检查。上文的一页和三页案例属于旧实现的历史复盘；新声明式引擎必须建立自己的短、临界和多页输出基线，不能据此宣称新引擎或所有浏览器已通过。历史证据见 [经典蓝金模板验收记录](archive/superpowers/2026-Q4/plans/2026-10-22-classic-ribbon-template-validation.md)，新体系证据以本轮声明式模板验收记录为准。
 
 ### 10.4 百套模板扩充中的最终 PDF 差异（2026-11-12）
 
@@ -285,7 +285,7 @@ git diff --check
 
 临时工具保存打印 HTML 时须先合并网络字节，再整体解码 UTF-8。此次逐块转换字符串损坏了跨块汉字，发生在正式打印门禁通过之后。捕获源、接收内容和实际落盘分别计算 SHA-256，并拒收替换字符；同时主动测试一个汉字跨两个网络块的情况。最终 PDF 还须按真实投影核对完整中文段落与字段，按区域跨页重组，不能只扫描 ASCII 标记或 U+FFFD。
 
-合并多份打印副本仅用于提高验收效率。合并中发现异常时，使用同一个正式打印副本独立导出，对比 HTML、字体、分页签名和文字基线，区分模板问题与合并上下文问题。最终证据按场景记录来源 PDF、哈希、页码和两种背景结果；使用独立导出替代某个合并场景时，保留原失败事实，不把整份失败的合并 PDF 改写为通过。本期结果见[百套模板验收](superpowers/specs/2026-11-11-template-hundred-acceptance.md)。
+合并多份打印副本仅用于提高验收效率。合并中发现异常时，使用同一个正式打印副本独立导出，对比 HTML、字体、分页签名和文字基线，区分模板问题与合并上下文问题。最终证据按场景记录来源 PDF、哈希、页码和两种背景结果；使用独立导出替代某个合并场景时，保留原失败事实，不把整份失败的合并 PDF 改写为通过。本期结果见[百套模板验收](archive/superpowers/2026-Q4/specs/2026-11-11-template-hundred-acceptance.md)。
 
 ## 11. 固定纸张的浏览器二次分页（2026-10-23）
 
@@ -312,3 +312,16 @@ Poppler `pdftotext -bbox` 的 Noto 字体全局 ascender/descender 框可能越�
 - 经正式入口取得打印副本后，由 Chrome 输出 12 份 PDF、合计 22 页，分别关闭和开启背景打印。核对全部 18 个唯一经历标题各一次、每项正文四次、47 行临界文字、末尾标记、非空页和字符边界；两种背景设置的文本及 72dpi 渲染图像一致，并抽查临界页和多页蓝金模板图像。
 - 本机 Safari 26.5.2 实际进入系统打印预览；用户在原报错的本地应用中确认“已经能打开打印窗口”。没有取得 iPhone/iPad 真机最终 PDF，手机视口的 WebKit 验证不等同于 iOS 真机验收；上述最终 PDF 文件检查使用 Chrome。
 - 应用与 Node 类型检查、修改文件的 ESLint、生产构建和 `git diff --check` 通过。生产构建仍有既有的大体积 chunk 提示。本轮未部署前端，也未推送 Git；一次性测试脚本与产物按仓库约定清理。
+
+## 中文字体分片
+
+修改字体包或分组规则后，运行 `node scripts/fonts/build.mjs`。脚本保留原有字重，核对 IBM Plex Sans SC、霞鹜文楷和站酷小薇体分片的字形与字宽，输出内容哈希和文件数。分片及清单位于 `node_modules/.cache/resume-fonts/` 下对应的缓存目录。许可证随站点保留在 `public/licenses/`。
+
+思源黑体由预览与富文本编辑器共用。其余四套中文字体各有独立样式表，按当前字体栈加载。站酷小薇体同时声明了思源宋体作为后备字体。新增字体时需同步核对开发样式、分片脚本、构建插件和分页前的字体加载。打印与预览必须使用相同的字体栈。
+
+正式发布使用公开桶 `resume-fonts/<版本哈希>/`。旧资源保留给已发布页面。核对项目编号和授权后，在独立终端为上传进程提供 `SUPABASE_PROJECT_REF` 和临时服务端密钥 `SUPABASE_SERVICE_ROLE_KEY`。不要把密钥放入前端变量、仓库、命令行参数或日志。
+
+1. 先运行 `node scripts/fonts/publish.mjs <版本哈希> --upload --pilot` 校验首个对象。
+2. 再运行 `node scripts/fonts/publish.mjs <版本哈希> --upload`。脚本只新增缺失的 WOFF2，逐个验证公开访问、跨域、媒体类型和 SHA-256。失败可重试，旧版本仍须保留给已打开的页面。
+3. 撤下写入凭据。仅校验时运行 `node scripts/fonts/publish.mjs <版本哈希>`。全部通过才更新 `scripts/fonts/published.txt`。发布流程从已核实的项目地址构造字体路径，并在部署前检查构建产物。
+4. 以相同的 `RESUME_FONT_BASE_URL` 运行 `pnpm build` 和 `pnpm test:smoke tests/smoke/editor/font-print.spec.ts`。比较打印副本与预览页数，核对 PDF 中文和背景开关，并检查按需请求的分片数。最后在无该变量的环境回归自托管构建。

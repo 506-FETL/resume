@@ -165,9 +165,7 @@ function QuickDialog({ getSnapshot, returnFocusTo }: QuickDialogProps) {
         open={open}
         busy={submitting}
         onOpenChange={handleOpenChange}
-        onOpenChangeComplete={(nextOpen) => {
-          if (!nextOpen) setRetainedDisplay(null)
-        }}
+        onClosed={() => setRetainedDisplay(null)}
         title={`分享「${display?.resumeName || '简历'}」`}
         description='生成新链接，或在下方管理这份简历已有的链接。'
         footer={

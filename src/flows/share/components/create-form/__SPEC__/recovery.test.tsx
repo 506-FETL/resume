@@ -15,11 +15,11 @@ import { CreateForm } from '..'
 
 const acknowledge = vi.hoisted(() => vi.fn())
 
-vi.mock('@/composition/share/creation', () => ({
+vi.mock('@/modules/share/public/commands', () => ({
   acknowledgeShareCreation: acknowledge,
 }))
 
-vi.mock('@/composition/resume/catalog/share', () => ({
+vi.mock('@/modules/resume/public/catalog', () => ({
   listShareVersionOptions: async () => [version],
 }))
 

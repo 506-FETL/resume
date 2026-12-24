@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { Client } from 'pg'
+import { fontBucket } from '../../scripts/fonts/storage.mjs'
 import { checkProfileProjection } from './profile-projection.ts'
 import { checkAtsProgress } from './ats-progress.ts'
 import { checkSubmissionSource } from './tracker-submissions.ts'
@@ -184,6 +185,49 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
     await t.test('正文和报告联合提交，报告锁等待失败后跨会话确认补记', () =>
       checkAtsProgress(admin),
     )
+
+    await t.test('空库创建公开字体桶，重放迁移保留已有桶的配置', async () => {
+      const migration = ['20261224091900_resume_fonts_bucket']
+
+      await admin.query('BEGIN')
+
+      try {
+        await admin.query(`
+          CREATE SCHEMA storage;
+          CREATE TABLE storage.buckets (
+            id text PRIMARY KEY, name text UNIQUE, public boolean,
+            file_size_limit bigint, allowed_mime_types text[]
+          );
+        `)
+
+        await applyInTransaction(admin, migration)
+
+        const readBuckets = async () =>
+          (await admin.query('SELECT * FROM storage.buckets')).rows
+
+        assert.deepEqual(await readBuckets(), [
+          {
+            id: fontBucket,
+            name: fontBucket,
+            public: true,
+            file_size_limit: '1048576',
+            allowed_mime_types: ['font/woff2'],
+          },
+        ])
+
+        await admin.query(`
+          UPDATE storage.buckets
+          SET public = false, file_size_limit = 524288, allowed_mime_types = null
+        `)
+
+        const existing = await readBuckets()
+
+        await applyInTransaction(admin, migration)
+        assert.deepEqual(await readBuckets(), existing)
+      } finally {
+        await admin.query('ROLLBACK')
+      }
+    })
 
     await t.test('投递前核对所选工作稿，已提交的请求可查回原回执', () =>
       checkSubmissionSource(admin),

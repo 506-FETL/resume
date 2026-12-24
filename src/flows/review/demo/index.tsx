@@ -175,20 +175,17 @@ export default function CommentDemo({
   }
 
   return (
-    <Drawer
-      open={phase !== null}
-      modal={false}
-      swipeDirection={mobile ? 'down' : 'right'}
-      disablePointerDismissal
-      onOpenChange={(_open, details) => details.cancel()}
-    >
+    <Drawer open={phase !== null} modal={false}>
       <DrawerContent
+        direction={mobile ? 'down' : 'right'}
+        onInteractOutside={(event) => event.preventDefault()}
+        onEscapeKeyDown={(event) => event.preventDefault()}
         ref={setContent}
         data-feature-guide-ui
         data-feature-guide-demo='comment'
         data-guide-blocked={blocked || undefined}
-        initialFocus={false}
-        finalFocus={false}
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        onCloseAutoFocus={(event) => event.preventDefault()}
         className='print:hidden'
         style={
           {

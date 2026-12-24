@@ -1,9 +1,15 @@
 import type { Suggestion, ValueType } from '@/pages/optimize/types'
-import { detectValueType, isEmptyValue } from '@/pages/optimize/utils'
+import { classifyValue } from '@/pages/optimize/utils'
 import {
   EmptyValue,
   HtmlStringValue,
-  RENDERER_MAP,
+  CertificateListValue,
+  DateRangeValue,
+  ObjectArrayValue,
+  ObjectValue,
+  SkillItemValue,
+  SkillListValue,
+  StringArrayValue,
   StringValue,
 } from './field-renderers'
 
@@ -18,15 +24,30 @@ export function SuggestionValueRenderer({
   valueType,
   variant,
 }: SuggestionValueRendererProps) {
-  if (isEmptyValue(value)) return <EmptyValue />
+  const field = classifyValue(value)
 
-  if (valueType === 'html_string')
-    return <HtmlStringValue value={value as string} variant={variant} />
+  if (field.type === 'empty') return <EmptyValue />
+  if (valueType === 'html_string' && typeof value === 'string')
+    return <HtmlStringValue value={value} variant={variant} />
 
-  const detectedType = detectValueType(value)
-  const Renderer = RENDERER_MAP[detectedType] || StringValue
-
-  return <Renderer value={value} variant={variant} />
+  switch (field.type) {
+    case 'skill_list':
+      return <SkillListValue value={field.value} variant={variant} />
+    case 'skill_item':
+      return <SkillItemValue value={field.value} variant={variant} />
+    case 'certificate_list':
+      return <CertificateListValue value={field.value} variant={variant} />
+    case 'date_range':
+      return <DateRangeValue value={field.value} variant={variant} />
+    case 'object':
+      return <ObjectValue value={field.value} variant={variant} />
+    case 'object_array':
+      return <ObjectArrayValue value={field.value} variant={variant} />
+    case 'string_array':
+      return <StringArrayValue value={field.value} variant={variant} />
+    case 'string':
+      return <StringValue value={field.value} variant={variant} />
+  }
 }
 
 export function SuggestionCompareCard({

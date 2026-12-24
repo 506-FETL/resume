@@ -9,8 +9,8 @@
 ## 依据与现状
 
 - [产品方向](2026-10-25-product-roadmap-design.md)、[第三期排期 P3-01～P3-06](../plans/2026-10-25-product-roadmap.md)、[产品开发防回归清单](../../product-development-guardrails.md)。
-- [求职跟进布局与统计](2026-10-25-tracker-layout-counts-design.md)：沿用看板、列表、紧凑卡片及跟进安排入口，不更换外层导航。看板普通列继续固定 256 px，列间距 8 px。
-- [当前分享约定](2026-10-24-live-current-share-design.md)：当前链接随已保存内容更新；历史链接保持固定内容和精确模板版本。
+- [求职跟进布局与统计](../../archive/superpowers/2026-Q4/specs/2026-10-25-tracker-layout-counts-design.md)：沿用看板、列表、紧凑卡片及跟进安排入口，不更换外层导航。看板普通列继续固定 256 px，列间距 8 px。
+- [当前分享约定](../../archive/superpowers/2026-Q4/specs/2026-10-24-live-current-share-design.md)：当前链接随已保存内容更新；历史链接保持固定内容和精确模板版本。
 - 已查看本地求职跟进与历史版本实际页面，并检查 tracker 类型、详情抽屉、关联简历、岗位定制弹窗、历史工作区和分享入口。当前 `resume_id` 是可继续编辑的关联简历，不能代表实际投递快照。
 
 ## 用户已确认

@@ -1,9 +1,4 @@
-import {
-  Root as Tabs,
-  Content as TabsContent,
-  List as TabsList,
-  Trigger as TabsTrigger,
-} from '@radix-ui/react-tabs'
+import { Tabs } from 'radix-ui'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import {
   demoRoles,
@@ -38,30 +33,30 @@ export default function VersionDemo({ role, onRoleChange }: VersionDemoProps) {
           <use href='#cover-front' />
         </svg>
 
-        <Tabs
+        <Tabs.Root
           className='cover-versions'
           value={role}
           onValueChange={(value) =>
             onRoleChange(value === 'frontend' ? 'frontend' : 'design')
           }
         >
-          <TabsList aria-label='示例简历的岗位版本' className='cover-dividers'>
+          <Tabs.List aria-label='示例简历的岗位版本' className='cover-dividers'>
             {demoRoles.map((version) => (
-              <TabsTrigger key={version} value={version}>
+              <Tabs.Trigger key={version} value={version}>
                 {storyExamples[version].tab}
-              </TabsTrigger>
+              </Tabs.Trigger>
             ))}
-          </TabsList>
+          </Tabs.List>
 
           <div className='story-sr'>
             {demoRoles.map((version) => (
-              <TabsContent key={version} value={version} tabIndex={-1}>
+              <Tabs.Content key={version} value={version} tabIndex={-1}>
                 {storyExamples[version].job}，项目经历为
                 {storyExamples[version].project.name}。
-              </TabsContent>
+              </Tabs.Content>
             ))}
           </div>
-        </Tabs>
+        </Tabs.Root>
       </div>
     </div>
   )

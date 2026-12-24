@@ -4,7 +4,7 @@ import {
   hasPersistedAppearance,
   readLegacyLocalAppearance,
 } from '../appearance'
-import { fetchOfflineVariantTree } from '@/composition/optimization/offline-lineage'
+import { fetchVariantTree } from '@/composition/optimization/lineage'
 import { updateOfflineResume, updateOfflineResumeMeta } from '../mutations'
 import { assertOfflineDerivation } from '../lineage'
 import * as variants from '../variants'
@@ -20,7 +20,7 @@ it('从中间节点查找根简历，沿索引读取派生树并限制岗位摘�
 
   seed('local-c', { parent_resume_id: 'local-b' })
 
-  const lineage = await fetchOfflineVariantTree('local-b')
+  const lineage = await fetchVariantTree('local-b')
 
   expect(lineage).toMatchObject({
     currentId: 'local-b',
@@ -42,17 +42,15 @@ it('异常父级环路拒绝展示，父稿已删除时把现存副本当作根�
   seed('local-a', { parent_resume_id: 'local-b' })
   seed('local-b', { parent_resume_id: 'local-a' })
 
-  await expect(fetchOfflineVariantTree('local-a')).rejects.toThrow('循环')
+  await expect(fetchVariantTree('local-a')).rejects.toThrow('循环')
   await database.delete('resumes', 'local-b')
 
-  expect((await fetchOfflineVariantTree('local-a')).root).toMatchObject({
+  expect((await fetchVariantTree('local-a')).root).toMatchObject({
     resumeId: 'local-a',
     children: [],
   })
 
-  await expect(fetchOfflineVariantTree('local-b')).rejects.toThrow(
-    '源简历不存在',
-  )
+  await expect(fetchVariantTree('local-b')).rejects.toThrow('源简历不存在')
 })
 
 it('原件或草稿被删后，修改和标记操作都不能重建空白记录', async () => {

@@ -215,7 +215,7 @@ export class SupabaseNetworkAdapter extends NetworkAdapter {
   }
 
   private registerSyncBroadcast(channel: RealtimeChannel, generation: number) {
-    channel.on('broadcast', { event: 'automerge-sync' }, (payload: any) => {
+    channel.on('broadcast', { event: 'automerge-sync' }, (payload) => {
       if (!this.isCurrentConnection(channel, generation)) {
         return
       }
@@ -262,7 +262,7 @@ export class SupabaseNetworkAdapter extends NetworkAdapter {
     channel: RealtimeChannel,
     generation: number,
   ) {
-    channel.on('broadcast', { event: 'automerge-control' }, (payload: any) => {
+    channel.on('broadcast', { event: 'automerge-control' }, (payload) => {
       if (!this.isCurrentConnection(channel, generation)) {
         return
       }

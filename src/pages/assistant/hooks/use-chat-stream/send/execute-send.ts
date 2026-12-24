@@ -1,4 +1,8 @@
-import { discardEmptyConversation } from '@/composition/assistant/delete-conversation'
+import {
+  discardEmptyConversation,
+  createConversation,
+  insertMessage,
+} from '@/composition/assistant/conversations'
 import { makeLocalMessage } from '../response/messages'
 import type { HistoryRewrite } from '../types'
 import { prepareSendHistory } from '../prepare/prepare-history'
@@ -13,10 +17,6 @@ import {
   getAssistantAccountGeneration,
   updateConversationDraft,
 } from '@/flows/assistant/sessions'
-import {
-  createConversation,
-  insertMessage,
-} from '@/composition/assistant/conversations'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils/error'
 import { DEFAULT_CONVERSATION_TITLE } from '../../../const'

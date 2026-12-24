@@ -7,7 +7,7 @@ import type { VisibilityFormType } from '@/modules/resume/contracts/schema/visib
 import type { ResumeProfile } from '@/modules/creation/contracts/drafts'
 import { createBlankResume } from '@/modules/import/domain/parse'
 import { textToResumeHtml } from '@/modules/import/domain/text'
-import { createResumeEntryId } from '@/composition/resume/document/entry-id'
+import { createResumeEntryId } from '@/composition/resume/document/initialization'
 import { PROFILE_GUIDES } from '@/modules/optimization/domain/preparation/const'
 
 export function createProfileExample(

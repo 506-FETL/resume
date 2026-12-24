@@ -1,4 +1,4 @@
-import { getOrderedOfflineResumeIds } from '@/composition/resume/catalog/local-library'
+import { getOrderedOfflineResumeIds } from '@/modules/resume/public/offline-reads'
 import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/resume/contracts/catalog'
 import type { LibraryQueryCache } from './cache-model'
 import { buildLibraryPage } from '../listing/library-page'

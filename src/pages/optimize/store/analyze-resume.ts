@@ -5,8 +5,10 @@ import {
   normalizeAtsEvaluationResult,
 } from '@/modules/optimization/domain/ats'
 import { parseLlmJsonObject, runAtsStructured } from '@/flows/model/structured'
-import { createAtsConfig } from '@/composition/optimization/reports'
-import { buildAtsCreatePayload } from '@/composition/optimization/reports'
+import {
+  createAtsConfig,
+  buildAtsCreatePayload,
+} from '@/composition/optimization/reports'
 import type { ResumeReportLabel as AtsResumeLabel } from '@/modules/resume/contracts/report-projections'
 import { fetchResumeDataForAnalysis } from '../utils/resume-data'
 
@@ -34,7 +36,7 @@ export async function analyzeResume({
     const [{ getOfflineResumeById }, { uploadOfflineResumeToCloud }] =
       await Promise.all([
         import('@/composition/library/local-documents'),
-        import('@/composition/resume/content/cloud-changes'),
+        import('@/modules/resume/public/cloud-changes'),
       ])
 
     const local = await getOfflineResumeById(id)

@@ -55,7 +55,7 @@
 - Edge 用例独立于 Vitest。和 CI 一样，执行 `deno test --no-config --no-lock --node-modules-dir=none supabase/functions` 自动发现函数目录下的测试。用合成文件和隔离的服务替身检查投递文件类型、经历上传重试、分享设置修订冲突与评论授权，不访问线上项目。
 
 - Node.js 24、仓库指定的 pnpm 和 `pnpm install --frozen-lockfile`。`pnpm test` 与兼容入口 `pnpm test:unit` 都跑全量 Vitest，`pnpm test:architecture` 检查页面边界、静态循环、跨端引用、公开入口和分包映射。`pnpm test:coverage` 使用 V8，HTML 报告在 coverage 目录。`pnpm check` 还包含格式、类型和生产构建。
-- `pnpm exec playwright install chromium` 后运行 `pnpm test:e2e`，由 Playwright 在 4176 启动专用服务。浏览器只访问本地测试站点。编辑器使用真实 IndexedDB，云端访问使用隔离数据和可控的延迟、错误及回执。运行 `pnpm build && pnpm test:smoke` 检查 4177 的生产包。CI 每次推送和合并请求执行，夜间及手动执行另跑 WebKit 核心流程。本机安装 WebKit 后可用 `pnpm test:e2e --browser=webkit tests/browser/journeys/journeys.spec.ts tests/browser/library/drafts.spec.ts` 复现。
+- `pnpm exec playwright install chromium` 后运行 `pnpm test:e2e`，由 Playwright 在 4176 启动专用服务。浏览器只访问本地测试站点。编辑器使用真实 IndexedDB，云端访问使用隔离数据和可控的延迟、错误及回执。运行 `pnpm build && pnpm test:smoke` 检查 4177 的生产包。CI 的 `smoke-and-webkit` 下载前置构建的 `dist/` 运行冒烟测试，再用开发服务执行 WebKit 核心流程。本机安装 WebKit 后可用 `pnpm test:e2e --browser=webkit tests/browser/journeys/journeys.spec.ts tests/browser/library/drafts.spec.ts` 复现。
 - 数据库测试使用一次性空库，覆盖权限、过期写入、回执、两表回滚和并发。分享并发用例需要本机空的 resume_p0 和可创建数据库的测试管理员，在同一隔离实例新建临时库、应用迁移、以两条已登录连接重叠写入，结束后只清理本轮临时库。绝不要指定业务库。每轮使用新的容器，测试后停止本轮容器。此命令不涉及已链接的 Supabase 项目。
 
 ```bash

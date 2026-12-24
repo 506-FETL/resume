@@ -5,7 +5,7 @@ import { createResumeSyncSlice } from './actions/resume-sync'
 import { createResumeUiSlice } from './selection/resume-ui'
 import { createTemplateNamesSlice } from './items/template-names'
 import { createResumeLibrarySlice } from './library'
-import { accountIdentity } from '@/composition/identity/account'
+import { accountIdentity } from '@/modules/identity/public/account'
 
 const useResumeListStore = create<ResumeListState>()((set, get) => ({
   ...createResumeListSlice(set, get),

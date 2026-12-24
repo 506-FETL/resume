@@ -27,12 +27,12 @@ const defaultOptions: ThrottleSettings = {
  * @param options 节流配置，决定是否在触发开始和结束时执行
  * @returns 一个具备 `cancel` 与 `flush` 方法的节流回调函数
  */
-export function useThrottledCallback<T extends (...args: any[]) => any>(
-  fn: T,
+export function useThrottledCallback<Args extends unknown[], Result>(
+  fn: (...args: Args) => Result,
   wait = 250,
   dependencies: React.DependencyList = [],
   options: ThrottleSettings = defaultOptions,
-): DebouncedFunc<T> {
+): DebouncedFunc<typeof fn> {
   const fnRef = React.useRef(fn)
   const { leading = false, trailing = true } = options
 
@@ -42,7 +42,7 @@ export function useThrottledCallback<T extends (...args: any[]) => any>(
 
   const throttledCallback = React.useMemo(
     () =>
-      throttle<T>(((...args: any[]) => fnRef.current(...args)) as T, wait, {
+      throttle((...args: Args) => fnRef.current(...args), wait, {
         leading,
         trailing,
       }),

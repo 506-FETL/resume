@@ -10,7 +10,7 @@
 
 开工时记录了 2104 个文件的内容指纹和暂存区差异指纹。此次只修改下面涉及的 18 个源码文件，净减少 62 行，新增本报告；原有工作区和暂存改动均保留。没有手改自动生成文件，没有修改依赖、迁移或 Edge Functions。
 
-依据包括 `AGENTS.md`、[防回归清单](../product-development-guardrails.md)、[自动导入设计](../superpowers/specs/2026-10-25-automatic-resume-import-design.md)、[来源归属修复](../superpowers/specs/2026-10-25-import-source-ownership-design.md)、[检查设计](../superpowers/specs/2026-10-25-resume-checks-design.md)、[检查计划](../superpowers/plans/2026-10-25-resume-checks.md)、[输入性能复盘](../superpowers/specs/2026-10-26-editor-input-performance-design.md)、[第三期计划](../superpowers/plans/2026-10-26-product-phase-three.md)。这些局部精简不改变产品流程，不启动公司流程重构或下一期产品工作。
+依据包括 `AGENTS.md`、[防回归清单](../product-development-guardrails.md)、[自动导入设计](../archive/superpowers/2026-Q4/specs/2026-10-25-automatic-resume-import-design.md)、[来源归属修复](../archive/superpowers/2026-Q4/specs/2026-10-25-import-source-ownership-design.md)、[检查设计](../archive/superpowers/2026-Q4/specs/2026-10-25-resume-checks-design.md)、[检查计划](../archive/superpowers/2026-Q4/plans/2026-10-25-resume-checks.md)、[输入性能复盘](../archive/superpowers/2026-Q4/specs/2026-10-26-editor-input-performance-design.md)、[第三期计划](../superpowers/plans/2026-10-26-product-phase-three.md)。这些局部精简不改变产品流程，不启动公司流程重构或下一期产品工作。
 
 ## 已处理的发现
 

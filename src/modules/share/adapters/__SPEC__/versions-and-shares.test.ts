@@ -55,7 +55,7 @@ vi.mock('@/modules/review/domain/anchors/document.ts', () => ({
   }),
 }))
 
-vi.mock('@/composition/review/working-document', () => ({
+vi.mock('@/composition/review/comments', () => ({
   syncOwnerWorkingDocument: sync,
 }))
 

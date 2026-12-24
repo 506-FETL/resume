@@ -1,5 +1,5 @@
 import type { ConversationRemovalIntent } from '@/modules/assistant/contracts/history'
-import { inspectConversationRemoval } from '@/composition/assistant/delete-conversation'
+import { inspectConversationRemoval } from '@/composition/assistant/conversations'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/utils/error'
 import { useConversationReadScope } from '../../hooks/conversation/conversation-reads'

@@ -1,5 +1,5 @@
 import { toast } from 'sonner'
-import { createCollaborationSessionId } from '@/composition/collaboration/membership'
+import { createCollaborationSessionId } from '@/composition/collaboration/connections'
 import type {
   CollaborationSessionSetState,
   CollaborationSessionStore,

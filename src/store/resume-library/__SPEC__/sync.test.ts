@@ -11,11 +11,11 @@ const api = vi.hoisted(() => ({
   sync: vi.fn(),
 }))
 
-vi.mock('@/modules/resume/adapters/supabase/config', () => ({
+vi.mock('@/modules/resume/public/library-events', () => ({
   subscribeToResumeConfigUpdates: api.subscribe,
 }))
 
-vi.mock('@/composition/identity/session', () => ({
+vi.mock('@/modules/identity/public/session', () => ({
   getCurrentUser: api.user,
 }))
 
@@ -28,7 +28,7 @@ vi.mock('@/composition/library/local-documents', () => ({
   getOfflineResumeById: vi.fn(),
 }))
 
-vi.mock('@/modules/resume/adapters/offline-transfer', () => ({
+vi.mock('@/modules/resume/public/migration', () => ({
   syncOfflineResumesToCloud: api.sync,
 }))
 

@@ -36,3 +36,25 @@ export const workflowCommands: WorkflowCommands = {
   updateCompany,
   recordJobSubmission,
 }
+
+export {
+  listTrackerCompanies,
+  readCompanyPositionHints,
+  updateTrackerCompanyPolicy,
+} from '@/modules/tracker/adapters/tracker-companies'
+
+export {
+  listCompanyMembers,
+  readCompanyFacts,
+} from '@/modules/tracker/adapters/company/process-reads'
+
+export { createCompany } from '@/modules/tracker/adapters/company/mutations'
+
+export { extractJobProfile } from '@/modules/tracker/adapters/job-profile'
+
+export {
+  getCompanyById,
+  getCompanySummaryById,
+  listAssistantJobOverviews,
+  listAssistantJobs,
+} from '@/modules/tracker/adapters/company/assistant-reads'

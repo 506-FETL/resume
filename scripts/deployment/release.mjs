@@ -1,4 +1,4 @@
-import { isDeepStrictEqual, parseEnv } from 'node:util'
+import { isDeepStrictEqual } from 'node:util'
 import { readFileSync, writeFileSync } from 'node:fs'
 import {
   checkOrigin,
@@ -250,10 +250,6 @@ async function main(env) {
     '发布工具版本不符',
   )
 
-  env.SUPABASE_PUBLISHABLE_KEY = parseEnv(
-    readFileSync('.env', 'utf8'),
-  ).VITE_SUPABASE_PUBLISHABLE_KEY
-
   const origin = {
     sha: env.GITHUB_SHA,
     ref: env.GITHUB_REF,
@@ -263,6 +259,7 @@ async function main(env) {
   }
 
   const git = github(env)
+  const site = vercel(env)
 
   await release({
     origin,
@@ -293,7 +290,7 @@ async function main(env) {
         await git.record(data)
       },
     },
-    site: vercel(env),
+    site,
     database: async (base) => {
       const files = databaseFiles()
       const changes = files.slice(base.count)
@@ -315,7 +312,8 @@ async function main(env) {
 
       return backend(remoteCLI(env), base, rehearsal)
     },
-    checkBusiness: () => business(env),
+    checkBusiness: () =>
+      business({ ...env, SUPABASE_PUBLISHABLE_KEY: site.publishableKey }),
     checkSite: (url, marker) => verifySite(url, env, marker),
   })
 }

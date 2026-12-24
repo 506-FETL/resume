@@ -26,3 +26,8 @@ export function bindCloudResumeReads(resolve: ResolveTemplateBinding) {
     ensureCloudResumeTemplateBinding: ensure.bind(null, resolve),
   }
 }
+
+export {
+  ownsCloudResume,
+  readCloudResumeOverview,
+} from '@/modules/resume/adapters/supabase/scope-reads'

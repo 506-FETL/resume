@@ -1,7 +1,7 @@
 import type { ConversationSearchStatus } from '../../types'
 import type { AiConversationSearchResult } from '@/modules/assistant/contracts/types'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { searchConversations } from '@/composition/assistant/history'
+import { searchConversations } from '@/composition/assistant/conversations'
 import {
   CONVERSATION_SEARCH_DEBOUNCE_MS,
   CONVERSATION_SEARCH_MIN_LENGTH,

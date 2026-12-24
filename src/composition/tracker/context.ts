@@ -1,4 +1,4 @@
-import { ownsCloudResume } from '@/composition/resume/content/scope-reads'
+import { ownsCloudResume } from '@/composition/resume/content/cloud-reads'
 import { jobContextQueries } from '@/modules/tracker/adapters/job-context'
 
 export const jobContextRepository = {

@@ -12,7 +12,7 @@ import {
   getPreparationRevision,
   loadPreparation,
   subscribePreparation,
-} from '@/composition/optimization/preparation'
+} from '@/modules/optimization/public/preparation'
 
 export function usePreparationRecord(resumeId: string | null, enabled = true) {
   const ownerId = useUserStore((state) => state.currentUser?.id ?? null)

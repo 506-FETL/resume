@@ -226,11 +226,11 @@ components:
 
 「专注编辑」是用户已经批准的方向。界面以黑白中性表面、连贯侧栏和明确的文字层级承载日常编辑；简历名称、岗位名称和当前问题先被看见，操作紧邻对象，统计与元信息退到辅助位置。
 
-普通内容用留白与细分隔线组织，独立对象保留轻量容器，浮层保持现有组件的层级反馈。工作台用真实纸张、顶边标尺、分段周图和平均分表盘建立辨识度。彩色只用于来源、提醒和评分等有含义的位置。详见[工作台首页规格](docs/superpowers/specs/2026-12-15-workspace-desk-design.md)。
+普通内容用留白与细分隔线组织，独立对象保留轻量容器，浮层保持现有组件的层级反馈。工作台用真实纸张、顶边标尺、分段周图和平均分表盘建立辨识度。彩色只用于来源、提醒和评分等有含义的位置。详见[工作台首页规格](docs/archive/superpowers/2026-Q4/specs/2026-12-15-workspace-desk-design.md)。
 
-2026-10-31 按用户要求保留首页。用户认为第一轮只是把卡片改成列表，视觉审查未通过；第二轮进一步建立主次：简历库按用户后续反馈统一为左侧真实纸张、右侧标题与操作的纵向文档行，取消最近与其他的区分，每页最多 10 份；分享按简历形成章节，名称与链接数量构成紧凑组标题，下方用途链接连续排列；优化以评估结论和首个待处理问题组织阅读。编辑与设置继续按章节组织。最新范围见[层级与辨识度规格](docs/superpowers/specs/2026-10-31-personal-app-character-design.md)，用户对本轮视觉效果的审查仍待完成。
+2026-10-31 按用户要求保留首页。用户认为第一轮只是把卡片改成列表，视觉审查未通过；第二轮进一步建立主次：简历库按用户后续反馈统一为左侧真实纸张、右侧标题与操作的纵向文档行，取消最近与其他的区分，每页最多 10 份；分享按简历形成章节，名称与链接数量构成紧凑组标题，下方用途链接连续排列；优化以评估结论和首个待处理问题组织阅读。编辑与设置继续按章节组织。最新范围见[层级与辨识度规格](docs/archive/superpowers/2026-Q4/specs/2026-10-31-personal-app-character-design.md)，用户对本轮视觉效果的审查仍待完成。
 
-本文件在上一轮实现及独立 finish review 后提取；2026-10-29 依据八项反馈更新相关布局与组件规则，不重新定义视觉方向。前置 token 以源码为准：`src/index.css`、`src/components/ui/`、`src/components/layout/`、`src/lib/motion.ts` 和已安装 Tailwind 主题。范围仅为应用界面；保留 GResume 名称与既有 SVG 图标，不新增生产位图。页面构图详见[方向合同](.impeccable/surfaces/src-app-tsx.md)与[已批准规格](docs/superpowers/specs/2026-10-29-visual-redesign-design.md)。
+本文件在上一轮实现及独立 finish review 后提取；2026-10-29 依据八项反馈更新相关布局与组件规则，不重新定义视觉方向。前置 token 以源码为准：`src/index.css`、`src/components/ui/`、`src/components/layout/`、`src/lib/motion.ts` 和已安装 Tailwind 主题。范围仅为应用界面；保留 GResume 名称与既有 SVG 图标，不新增生产位图。页面构图详见[方向合同](.impeccable/surfaces/src-app-tsx.md)与[已批准规格](docs/archive/superpowers/2026-Q4/specs/2026-10-29-visual-redesign-design.md)。
 
 **Key Characteristics:**
 

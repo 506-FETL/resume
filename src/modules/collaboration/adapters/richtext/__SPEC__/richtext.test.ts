@@ -2,7 +2,6 @@
 import { buildFragmentKey } from '../document/fragment-key'
 import { renderHook } from '@testing-library/react'
 import { createCollaborationCaret } from '../caret/caret-dom'
-import { useRichTextCollab } from '../binding/use-rich-text-collab'
 import { Editor } from '@tiptap/core'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createChannel } from '../../__SPEC__/realtime-channel'
@@ -12,7 +11,7 @@ import {
 } from '../caret/caret-dedupe'
 import { buildEditorExtensions } from '../binding/collab-extensions'
 import { seedFragmentFromHtml } from '../document/seed'
-import useRichText from '../binding/store'
+import useRichText, { useRichTextCollab } from '../../../public/editor-session'
 import { SupabaseYjsProvider } from '../transport/supabase-yjs-provider'
 import { RichTextCollabSession } from '../document/yjs-doc'
 

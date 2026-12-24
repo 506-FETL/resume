@@ -50,6 +50,6 @@
 
 ## 验收与实施
 
-完整排期见 [产品路线图](../plans/2026-10-25-product-roadmap.md)，一期执行步骤见 [一期实施计划](../plans/2026-10-25-product-phase-one.md)。历史约束见 [产品开发防回归清单](../../product-development-guardrails.md) 和仓库 `AGENTS.md`。
+完整排期见 [产品路线图](../plans/2026-10-25-product-roadmap.md)，一期执行步骤见 [一期实施计划](../../archive/superpowers/2026-Q4/plans/2026-10-25-product-phase-one.md)。历史约束见 [产品开发防回归清单](../../product-development-guardrails.md) 和仓库 `AGENTS.md`。
 
 第一期交付需有类型检查、局部格式检查、构建、真实浏览器体验与针对性状态验证的实际证据。用户审查是本期交付后的环节，不以用户审查替代代理验证。尚未实施的各期只能标记“未开始”。

@@ -12,7 +12,17 @@ import { mapConversation, SUMMARY_FIELDS } from './conversation-row'
 import supabase from '@/lib/transport/supabase/client'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
 
-function mapConversationSearchResult(row: any): AiConversationSearchResult {
+function mapConversationSearchResult(row: {
+  conversation_id: string
+  conversation_title: string
+  message_id: string | null
+  excerpt: string | null
+  role: string | null
+  matched_at: string
+  conversation_updated_at: string
+  match_type: string
+  relevance: number | string
+}): AiConversationSearchResult {
   if (row.role !== null && row.role !== 'user' && row.role !== 'assistant')
     throw new Error('搜索结果包含未知消息角色')
   if (row.match_type !== 'title' && row.match_type !== 'message')
@@ -134,7 +144,8 @@ export async function createConversation(
 
   if (options.signal) request = request.abortSignal(options.signal)
 
-  const { data, error } = await request.single()
+  const { data, error } =
+    await request.single<Parameters<typeof mapConversation>[0]>()
 
   options.signal?.throwIfAborted()
 
@@ -197,7 +208,8 @@ export async function updateConversation(
             p_next: edit.resumeId,
           })
 
-  const { data, error } = await request.single()
+  const { data, error } =
+    await request.single<Parameters<typeof mapConversation>[0]>()
 
   invalidateConversationSummary(user.id, id)
 

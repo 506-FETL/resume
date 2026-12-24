@@ -16,7 +16,6 @@ import {
   DrawerClose,
   DrawerContent,
   DrawerTrigger,
-  DrawerVirtualKeyboardProvider,
 } from '@/components/ui/drawer'
 import { CommentSourceSelector } from '@/flows/review/threads/components/composer/comment-source-selector.tsx'
 import { ResumeCommentProvider } from '@/flows/review/threads/context'
@@ -189,94 +188,63 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
         // 移动端：底部抽屉
         <>
           {commentReview.isWorking && (
-            <Drawer
-              open={open}
-              onOpenChange={(next, details) => {
-                // WebKit 打开模板筛选时，按下和松开分属两个浮层，click 会落到 body。
-                if (
-                  !next &&
-                  details.reason === 'outside-press' &&
-                  useTemplateSwitchStore.getState().open
-                ) {
-                  details.cancel()
-
-                  return
-                }
-
-                // Radix 的选项列表不属于 Base UI 抽屉树，Escape 只关闭当前层。
-                if (
-                  !next &&
-                  details.reason === 'escape-key' &&
-                  details.event
-                    .composedPath()
-                    .some(
-                      (node) =>
-                        node instanceof Element &&
-                        node.matches(
-                          '[role="listbox"], [role="menu"], [data-slot="popover-content"]',
-                        ),
-                    )
-                ) {
-                  details.cancel()
-
-                  return
-                }
-
-                handleMobileEditOpenChange(next)
-              }}
-              showSwipeHandle
-            >
-              <DrawerTrigger
-                render={
-                  <Button className='fixed bottom-6 left-1/2 z-1 -transform -translate-x-1/2' />
+            <Drawer open={open} onOpenChange={handleMobileEditOpenChange}>
+              <DrawerTrigger asChild>
+                <Button className='fixed bottom-6 left-1/2 z-1 -transform -translate-x-1/2'>
+                  <Edit />{' '}
+                  {previewId && previewId === currentResumeId
+                    ? '返回编辑'
+                    : '编辑简历'}
+                </Button>
+              </DrawerTrigger>
+              <DrawerContent
+                showSwipeHandle
+                keyboardAware
+                onPointerDownOutside={(event) => {
+                  // WebKit 打开筛选时按下和松开分属两个浮层。
+                  if (useTemplateSwitchStore.getState().open)
+                    event.preventDefault()
+                }}
+                className='@container/editor-drawer @container-[size]'
+                style={
+                  {
+                    '--drawer-content-height': '90dvh',
+                    '--drawer-content-max-height': '90dvh',
+                  } as CSSProperties
                 }
               >
-                <Edit />{' '}
-                {previewId && previewId === currentResumeId
-                  ? '返回编辑'
-                  : '编辑简历'}
-              </DrawerTrigger>
-              <DrawerVirtualKeyboardProvider>
-                <DrawerContent
-                  className='@container/editor-drawer @container-[size]'
-                  style={
-                    {
-                      '--drawer-content-height': '90dvh',
-                      '--drawer-content-max-height': '90dvh',
-                    } as CSSProperties
-                  }
-                >
-                  <CheckWorkspace
-                    deferBody
-                    header={
-                      <div className='shrink-0 [@container_editor-drawer_(max-height:320px)]:**:data-[slot=drawer-header]:gap-1 [@container_editor-drawer_(max-height:320px)]:**:data-[slot=drawer-header]:p-2'>
-                        <CollaborationControls
-                          headingAction={
-                            <DrawerClose
-                              onClick={() =>
-                                setPreviewId(currentResumeId ?? null)
-                              }
-                              render={<Button variant='outline' />}
-                            >
+                <CheckWorkspace
+                  deferBody
+                  header={
+                    <div className='shrink-0 [@container_editor-drawer_(max-height:320px)]:**:data-[slot=drawer-header]:gap-1 [@container_editor-drawer_(max-height:320px)]:**:data-[slot=drawer-header]:p-2'>
+                      <CollaborationControls
+                        headingAction={
+                          <DrawerClose
+                            onClick={() =>
+                              setPreviewId(currentResumeId ?? null)
+                            }
+                            asChild
+                          >
+                            <Button variant='outline'>
                               <Eye /> 预览
-                            </DrawerClose>
-                          }
-                          actions={<CheckModeToggle />}
-                        />
-                      </div>
-                    }
-                  >
-                    <div className='@container/panel flex min-h-0 flex-1 flex-col overflow-hidden'>
-                      <SidebarEditor
-                        activeTabId={activeTabId}
-                        order={order}
-                        visibilityState={visibilityState}
-                        onUpdateActiveTabId={updateActiveTabId}
+                            </Button>
+                          </DrawerClose>
+                        }
+                        actions={<CheckModeToggle />}
                       />
                     </div>
-                  </CheckWorkspace>
-                </DrawerContent>
-              </DrawerVirtualKeyboardProvider>
+                  }
+                >
+                  <div className='@container/panel flex min-h-0 flex-1 flex-col overflow-hidden'>
+                    <SidebarEditor
+                      activeTabId={activeTabId}
+                      order={order}
+                      visibilityState={visibilityState}
+                      onUpdateActiveTabId={updateActiveTabId}
+                    />
+                  </div>
+                </CheckWorkspace>
+              </DrawerContent>
             </Drawer>
           )}
           <div className='relative flex min-h-full flex-col overflow-auto md:flex-row'>

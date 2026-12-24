@@ -14,6 +14,7 @@ import {
   inventory,
   functionTree,
 } from '../../scripts/deployment/gates.mjs'
+import { verifyProductionConfig } from '../../scripts/deployment/platforms.mjs'
 import { release } from '../../scripts/deployment/release.mjs'
 import { backend, verifyLink } from '../../scripts/deployment/supabase.mjs'
 
@@ -641,4 +642,39 @@ test('全新 runner 首次关联后须独立读回生产项目和默认分支', 
       project,
     ),
   )
+})
+
+test('发布、恢复与回退只接受 Production 提供的目标项目和有效公开密钥', async () => {
+  const ref = 'a'.repeat(20)
+  const url = 'https://' + ref + '.supabase.co'
+  const key = 'sb_publishable_test'
+  const config = { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key }
+  const calls = []
+  const get = async (...args) => calls.push(args)
+
+  for (const invalid of [
+    {},
+    { VITE_SUPABASE_URL: url },
+    { ...config, VITE_SUPABASE_URL: 'https://other.invalid' },
+    { ...config, VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_secret_test' },
+  ])
+    await assert.rejects(
+      verifyProductionConfig(invalid, ref, get),
+      /Production/,
+    )
+
+  assert.deepEqual(calls, [])
+
+  await assert.rejects(
+    verifyProductionConfig(config, ref, async () => {
+      throw new Error('HTTP 401')
+    }),
+    /401/,
+  )
+
+  assert.deepEqual(await verifyProductionConfig(config, ref, get), { url, key })
+
+  assert.deepEqual(calls, [
+    [url + '/auth/v1/settings', { headers: { apikey: key } }],
+  ])
 })

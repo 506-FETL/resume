@@ -1,5 +1,5 @@
 import type { AgentTool } from '@/modules/assistant/application/agent/tool-registry'
-import { resumeTemplateSource } from '@/composition/template/catalog'
+import { resumeTemplateSource } from '@/modules/template/public/catalog'
 
 export const templates: AgentTool = {
   name: 'list_templates',

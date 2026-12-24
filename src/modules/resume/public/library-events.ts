@@ -1,0 +1,88 @@
+import type { ResumeListItem } from '../contracts/catalog'
+import { libraryEdits, type ResumeLabels } from '../domain/metadata'
+import { resumeChanges } from '@/modules/resume/application/changes'
+import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js'
+import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
+import {
+  isCloudResumeId,
+  ResumeNotFoundError,
+} from '@/modules/resume/contracts/identity'
+import supabase from '@/lib/transport/supabase/client'
+import { readSessionOwner } from '@/lib/transport/supabase/session'
+
+export async function updateResumeLibraryMeta(
+  resumeId: string,
+  fields: ResumeLabels,
+  original: ResumeLabels,
+) {
+  const userId = await getResumeOwnerId(resumeId)
+  const { changes, expected } = libraryEdits(original, fields)
+
+  if (!Object.keys(changes).length) return null
+
+  const { data, error } = await supabase.rpc('edit_resume_library_metadata', {
+    p_resume_id: resumeId,
+    p_original: expected,
+    p_changes: changes,
+  })
+
+  if (error?.code === 'PS409')
+    throw new Error('简历信息已变化，请保留输入，刷新后重新核对。')
+  if (error) throw error
+  if (!data || !('display_name' in data) || !('description' in data))
+    throw new Error('未能确认简历信息已保存，请刷新核对。')
+
+  if ('display_name' in changes) resumeChanges.publish(userId, 'renamed')
+
+  notifyResumeReadChanged(resumeId)
+
+  return data
+}
+
+async function getResumeOwnerId(resumeId: string) {
+  if (!isCloudResumeId(resumeId)) throw new ResumeNotFoundError()
+
+  const user = await readSessionOwner()
+
+  if (!user) throw new Error('用户未登陆')
+
+  return user.id
+}
+
+type ResumeConfigRow = Pick<
+  ResumeListItem,
+  | 'resume_id'
+  | 'created_at'
+  | 'updated_at'
+  | 'type'
+  | 'display_name'
+  | 'description'
+> & { template_binding: unknown }
+
+export async function subscribeToResumeConfigUpdates(
+  callback: (payload: RealtimePostgresChangesPayload<ResumeConfigRow>) => void,
+) {
+  const user = await readSessionOwner()
+
+  if (!user) throw new Error('用户未登陆')
+
+  const channel = supabase
+    .channel(`resume_config_changes:${user.id}:${crypto.randomUUID()}`)
+    .on<ResumeConfigRow>(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'resume_config',
+        filter: `user_id=eq.${user.id}`,
+      },
+      (payload) => {
+        callback(payload)
+      },
+    )
+    .subscribe()
+
+  return () => {
+    supabase.removeChannel(channel)
+  }
+}

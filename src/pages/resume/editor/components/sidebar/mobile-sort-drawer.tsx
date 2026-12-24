@@ -223,9 +223,10 @@ export function MobileSortDrawer({
 
   if (mobile)
     return (
-      <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
-        <DrawerTrigger render={trigger} />
+      <Drawer open={open} onOpenChange={onOpenChange}>
+        <DrawerTrigger asChild>{trigger}</DrawerTrigger>
         <DrawerContent
+          showSwipeHandle
           data-editor-controls
           aria-label='管理栏目'
           className='z-[60] data-[swipe-axis=y]:[--drawer-content-height:auto] data-[swipe-axis=y]:[--drawer-content-max-height:88dvh]'

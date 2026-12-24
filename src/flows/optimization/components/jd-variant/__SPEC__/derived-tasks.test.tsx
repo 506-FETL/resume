@@ -37,7 +37,7 @@ vi.mock('@/composition/resume/drafts/cloud-drafts', () => ({
   deleteDraftVariant: actions.deleteCloud,
 }))
 
-vi.mock('@/composition/resume/drafts/local-drafts', () => ({
+vi.mock('@/modules/resume/public/local-drafts', () => ({
   deleteOfflineDraftVariant: actions.deleteLocal,
 }))
 

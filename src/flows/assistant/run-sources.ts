@@ -1,6 +1,8 @@
 import { createRunSources } from '@/modules/assistant/application/run/sources'
-import { readExperienceSourceMetadata } from '@/composition/experience/sources'
-import { setExperienceRelations } from '@/composition/experience/relations'
+import {
+  readExperienceSourceMetadata,
+  setExperienceRelations,
+} from '@/modules/experience/public/sources'
 
 export const { loadRunSources, prepareRunSources, checkRewriteSources } =
   createRunSources({

@@ -1,11 +1,11 @@
 import {
   readOfflineResumeOption,
   readOfflineResumeOptionPage,
-} from '@/composition/resume/catalog/local-options'
-import { readOwnedResumeLabel } from '@/composition/resume/content/owned-content'
-import { readResumeReportOptions as readCloudAtsResumePage } from '@/composition/resume/catalog/ats-projections'
+} from '@/modules/resume/public/offline-reads'
+import { readOwnedResumeLabel } from '@/modules/resume/public/owned-content'
+import { readResumeReportOptions as readCloudAtsResumePage } from '@/modules/resume/public/catalog'
 
-export { readMissingOptionScores } from '@/composition/optimization/report-options'
+export { readMissingOptionScores } from '@/composition/optimization/reports'
 
 export type {
   ResumeReportOption as AtsResumeOption,

@@ -97,7 +97,10 @@ vi.mock('@/composition/optimization/evidence', () => ({
   collectSectionEvidence: () => [],
 }))
 
-vi.mock('@/composition/optimization/preparation', () => ({ updatePreparation }))
+vi.mock('@/modules/optimization/public/preparation', () => ({
+  updatePreparation,
+}))
+
 vi.mock('@/store/tracker/job-context', () => service)
 vi.mock('@/flows/tracker/job-context', () => service)
 

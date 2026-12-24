@@ -19,7 +19,7 @@ export async function confirmShareResult(checkpoint: LinkCheckpoint) {
   const { assertCurrent } = captureSubmission()
 
   const { acknowledgeShareCreation } =
-    await import('@/composition/share/creation')
+    await import('@/modules/share/public/commands')
 
   assertCurrent()
 

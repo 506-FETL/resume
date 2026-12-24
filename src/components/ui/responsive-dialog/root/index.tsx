@@ -35,13 +35,12 @@ export function ResponsiveDialog({
   if (isMobile) {
     return (
       <ResponsiveDialogContext.Provider value={contextValue}>
-        <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
-          {trigger && <DrawerTrigger render={trigger} />}
+        <Drawer open={open} onOpenChange={onOpenChange}>
+          {trigger && <DrawerTrigger asChild>{trigger}</DrawerTrigger>}
           <DrawerContent
-            finalFocus={
-              returnFocusTo
-                ? () => (returnFocusTo.isConnected ? returnFocusTo : true)
-                : undefined
+            showSwipeHandle
+            onCloseAutoFocus={(event) =>
+              restoreDialogFocus(event, returnFocusTo)
             }
             className={contentClassName}
             overlayClassName={overlayClassName}

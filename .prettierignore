@@ -15,6 +15,9 @@ supabase/.branches/
 /tests/.cache/
 /coverage/
 
+# 季度归档保留当时的文档格式
+/docs/archive/
+
 # 锁文件与外部技能
 pnpm-lock.yaml
 skills-lock.json

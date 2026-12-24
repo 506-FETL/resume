@@ -6,6 +6,13 @@ test('生产包的简历预览和富文本共用一套中文字体声明', async
   page,
   baseURL,
 }) => {
+  const stylesheets: string[] = []
+
+  page.on('request', (request) => {
+    if (request.resourceType() === 'stylesheet')
+      stylesheets.push(new URL(request.url()).pathname)
+  })
+
   await createExample(page, baseURL, (target) => serveTemplate(target, '**'))
   await page.getByRole('combobox', { name: '切换栏目' }).click()
   await page.getByRole('option', { name: '教育背景' }).click()
@@ -36,6 +43,25 @@ test('生产包的简历预览和富文本共用一套中文字体声明', async
     return { total: rules.length, unique: new Set(rules).size }
   })
 
+  expect(
+    stylesheets.filter((path) =>
+      /\/(ibm-plex|lxgw-wenkai|noto-serif|zcool-xiaowei)-/.test(path),
+    ),
+  ).toEqual([])
+
+  const bytes = await page.evaluate(() =>
+    performance
+      .getEntriesByType('resource')
+      .filter(
+        (entry) =>
+          entry.name.includes('/canonical-paged-document-') &&
+          entry.name.endsWith('.css'),
+      )
+      .map((entry) => (entry as PerformanceResourceTiming).decodedBodySize),
+  )
+
+  expect(bytes.length).toBeGreaterThan(0)
+  expect(Math.max(...bytes)).toBeLessThan(10 * 1024)
   expect(faces.total).toBeGreaterThan(0)
   expect(faces.total).toBe(faces.unique)
 })

@@ -38,14 +38,15 @@ vi.mock('@/modules/resume/contracts/history-list', () => ({
   HISTORY_PAGE_SIZE: 2,
 }))
 
-vi.mock('@/composition/resume/history/timeline', () => ({
-  listHistoryVersionPage: db.timeline,
-}))
-
 vi.mock('@/composition/template/resume-history', () => ({
   restoreResumeHistoryVersion: db.restore,
   getResumeHistoryResume: db.resume,
   getResumeHistoryVersionSnapshot: db.snapshot,
+}))
+
+vi.mock(import('@/modules/resume/public/history'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  listHistoryVersionPage: db.timeline,
 }))
 
 vi.mock('@/composition/resume/history/commands', () => ({
@@ -57,9 +58,9 @@ vi.mock('@/composition/resume/history/commands', () => ({
   acknowledgeResumeRestores: db.acknowledge,
 }))
 
-vi.mock('@/composition/tracker/job-options', async (importOriginal) => ({
+vi.mock('@/modules/tracker/public/job-options', async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import('@/composition/tracker/job-options')
+    typeof import('@/modules/tracker/public/job-options')
   >()),
   listJobOptions: db.jobs,
 }))

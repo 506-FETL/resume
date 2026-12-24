@@ -1,26 +1,30 @@
 import { it, vi, expect } from 'vitest'
 import { db, result, reject } from './query-client'
-import { deleteConversation } from '@/composition/assistant/delete-conversation'
+import { deleteConversation } from '@/composition/assistant/conversations'
 import * as conversations from '../../../../modules/assistant/adapters/supabase/conversations'
 import * as messages from '../../../../modules/assistant/adapters/supabase/messages'
 import {
   saveContextCheckpoint,
   readContextCheckpoint,
 } from '../../../../modules/assistant/adapters/supabase/context'
-import { deleteConversationExperienceSources } from '@/composition/experience/changes'
+import { deleteConversationExperienceSources } from '@/modules/experience/public/changes'
 import {
   invalidateConversationMessages,
   invalidateConversationSummary,
 } from '@/modules/assistant/application/conversation-history'
 
-vi.mock('@/composition/experience/changes', () => ({
+vi.mock('@/modules/experience/public/changes', () => ({
   deleteConversationExperienceSources: vi.fn(),
 }))
 
-vi.mock('@/modules/assistant/application/conversation-history', () => ({
-  invalidateConversationMessages: vi.fn(),
-  invalidateConversationSummary: vi.fn(),
-}))
+vi.mock(
+  import('@/modules/assistant/application/conversation-history'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    invalidateConversationMessages: vi.fn(),
+    invalidateConversationSummary: vi.fn(),
+  }),
+)
 
 const summary = {
   id: 'c',

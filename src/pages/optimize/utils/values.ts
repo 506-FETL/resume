@@ -1,5 +1,6 @@
+import type { SkillItem } from '@/modules/resume/contracts/schema/form/qualifications/skillSpecialty'
 import type { ValueType } from '../types'
-import { FIELD_LABEL_MAP, PREVIEW_RENDERER_MAP } from '../const'
+import { FIELD_LABEL_MAP } from '../const'
 
 export { calculateRating } from '@/modules/optimization/domain/ats/rating'
 
@@ -26,65 +27,46 @@ export function isEmptyValue(value: unknown): boolean {
   return false
 }
 
-export function detectValueType(
-  value: unknown,
-):
-  | 'skill_list'
-  | 'skill_item'
-  | 'certificate_list'
-  | 'date_range'
-  | 'string_array'
-  | 'object_array'
-  | 'object'
-  | 'string'
-  | 'empty' {
-  if (isEmptyValue(value)) return 'empty'
+export function classifyValue(value: unknown) {
+  if (isEmptyValue(value)) return { type: 'empty' } as const
 
-  // 检测日期范围（长度为2的字符串数组）
-  if (
-    Array.isArray(value) &&
-    value.length === 2 &&
-    value.every((v) => typeof v === 'string' || v === null || v === '')
-  ) {
-    return 'date_range'
-  }
+  if (Array.isArray(value)) {
+    if (
+      value.length === 2 &&
+      value.every((v) => typeof v === 'string' || v === null)
+    )
+      return { type: 'date_range', value } as const
 
-  // 检测技能列表
-  if (
-    Array.isArray(value) &&
-    value.length > 0 &&
-    value[0] &&
-    typeof value[0] === 'object'
-  ) {
-    const first = value[0] as Record<string, unknown>
+    const first = value[0]
 
-    if ('label' in first && 'proficiencyLevel' in first) {
-      return 'skill_list'
+    if (first && typeof first === 'object') {
+      if ('label' in first && 'proficiencyLevel' in first)
+        return { type: 'skill_list', value: value as SkillItem[] } as const
+      if ('name' in first && Object.keys(first).length === 1)
+        return {
+          type: 'certificate_list',
+          value: value as { name: string }[],
+        } as const
+
+      return {
+        type: 'object_array',
+        value: value as Record<string, unknown>[],
+      } as const
     }
-    if ('name' in first && Object.keys(first).length === 1) {
-      return 'certificate_list'
-    }
+    if (value.every((v) => typeof v === 'string'))
+      return { type: 'string_array', value } as const
+  } else if (value && typeof value === 'object') {
+    if ('label' in value && 'proficiencyLevel' in value)
+      return { type: 'skill_item', value: value as SkillItem } as const
 
-    return 'object_array'
+    return { type: 'object', value: value as Record<string, unknown> } as const
   }
 
-  // 检测技能项
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
-    const obj = value as Record<string, unknown>
+  return { type: 'string', value: String(value) } as const
+}
 
-    if ('label' in obj && 'proficiencyLevel' in obj) {
-      return 'skill_item'
-    }
-
-    return 'object'
-  }
-
-  // 检测字符串数组
-  if (Array.isArray(value) && value.every((v) => typeof v === 'string')) {
-    return 'string_array'
-  }
-
-  return 'string'
+export function detectValueType(value: unknown) {
+  return classifyValue(value).type
 }
 
 export function renderValue(value: unknown): string {
@@ -107,14 +89,33 @@ export function renderPreview(value: unknown, valueType: ValueType): string {
     return text.slice(0, 150) + (text.length > 150 ? '...' : '')
   }
 
-  const detectedType = detectValueType(value)
-  const renderer = PREVIEW_RENDERER_MAP[detectedType]
+  const field = classifyValue(value)
 
-  if (renderer) {
-    return renderer(value)
+  switch (field.type) {
+    case 'skill_list':
+      return field.value
+        .map((skill) => `${skill.label}(${skill.proficiencyLevel})`)
+        .join('、')
+    case 'certificate_list':
+      return field.value.map((cert) => cert.name).join('、')
+    case 'date_range': {
+      const [start, end] = field.value
+
+      return `${start || '未填'} 至 ${end || '至今'}`
+    }
+
+    case 'string_array':
+      return field.value.join('、')
+    case 'object':
+    case 'object_array': {
+      const str = JSON.stringify(field.value)
+
+      return str.slice(0, 100) + (str.length > 100 ? '...' : '')
+    }
+
+    default:
+      return String(value)
   }
-
-  return String(value)
 }
 
 export const callAll =

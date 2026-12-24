@@ -1,4 +1,4 @@
-import { readExperienceSourceMetadata } from '@/composition/experience/sources'
+import { readExperienceSourceMetadata } from '@/modules/experience/public/sources'
 
 import type { ExperienceSlice } from './types'
 import { metadataQueue } from './runtime'

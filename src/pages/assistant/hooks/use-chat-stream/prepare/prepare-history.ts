@@ -3,8 +3,10 @@ import { rewriteHistory } from '@/modules/assistant/application/run/rewrite'
 import { checkRewriteSources } from '@/flows/assistant/run-sources'
 import { toast } from 'sonner'
 import type { AssistantRun } from '@/flows/assistant/tools/assistant-run'
-import { listMessages } from '@/composition/assistant/history'
-import { insertMessage } from '@/composition/assistant/conversations'
+import {
+  listMessages,
+  insertMessage,
+} from '@/composition/assistant/conversations'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils/error'
 import useAssistantStore, { cancelActiveAssistantRun } from '../../../store'

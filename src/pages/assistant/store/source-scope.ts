@@ -1,8 +1,10 @@
 import { freezeSourceScope } from '@/modules/assistant/domain/source-scope'
 import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
 import type { AiUserReference } from '@/modules/assistant/contracts/types'
-import { readSourceCatalogPage } from '@/composition/experience/catalog'
-import { getExperienceRelations } from '@/composition/experience/relations'
+import {
+  readSourceCatalogPage,
+  getExperienceRelations,
+} from '@/modules/experience/public/sources'
 import { useExperienceSourcesStore } from '@/flows/experience/sources'
 import useUserStore from '@/store/user'
 import { restoreFileVersions } from './follow-up-sources'

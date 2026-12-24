@@ -15,7 +15,18 @@ import { invalidateConversationMessages } from '../../application/conversation-h
 import supabase from '@/lib/transport/supabase/client'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
 
-function mapMessage(row: any): AiMessage {
+interface MessageRow {
+  id: string
+  conversation_id: string
+  user_id: string
+  role: AiMessage['role']
+  revision: number
+  reply_to: string | null
+  parts: AiMessagePart[] | null
+  created_at: string
+}
+
+function mapMessage(row: MessageRow): AiMessage {
   return {
     id: row.id,
     conversationId: row.conversation_id,
@@ -122,10 +133,7 @@ export async function listMessages(
   return mapMessagePage(data, limit)
 }
 
-function mapMessagePage(
-  rows: Parameters<typeof mapMessage>[0][],
-  limit: number,
-) {
+function mapMessagePage(rows: MessageRow[], limit: number) {
   const hasMore = rows.length > limit
   const page = hasMore ? rows.slice(0, limit) : rows
   // 倒序取回后 reverse 成升序（旧 → 新）
@@ -172,7 +180,7 @@ export async function insertMessage(
         p_branch: msg.role === 'user' ? (msg.branch ?? null) : null,
         p_check_only: verify,
       })
-      .single()
+      .single<MessageRow>()
 
     if (error?.code === 'PS422') throw new UnavailableRewriteSource()
     if (error?.code === 'PS409') throw new MessageBranchConflict()
@@ -246,7 +254,7 @@ export async function updateMessage(
       p_expected: basis ?? null,
       p_next: next,
     })
-    .single()
+    .single<MessageRow>()
 
   if (error?.code === 'PS409') {
     invalidateConversationMessages(pending.conversationId)

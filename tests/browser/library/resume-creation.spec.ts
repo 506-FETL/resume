@@ -221,9 +221,21 @@ test('文件入口支持键盘选择 PDF、左右对照及重复打开', async (
 
   await page.keyboard.press('Enter')
   await expect(button('关闭创建简历')).toBeVisible()
+
+  // 暂停面板退出，稳定复现遮罩已卸载、面板尚在的重开时机。
+  const overlay = page.locator('[data-slot="dialog-overlay"]')
+
+  await page.addStyleTag({
+    content:
+      '[data-slot="dialog-content"][data-state="closed"] { animation-play-state: paused !important; }',
+  })
+
   await page.keyboard.press('Escape')
+  await expect(overlay).toHaveCount(0)
+  await expect(dialog).toHaveAttribute('data-state', 'closed')
   await trigger!.evaluate((el) => (el as HTMLButtonElement).click())
   await expect(dialog).toHaveAttribute('data-state', 'open')
+  await expect(overlay).toHaveAttribute('data-state', 'open')
   await dialog.getByText('导入旧简历').click()
 
   const upload = button('选择文件')

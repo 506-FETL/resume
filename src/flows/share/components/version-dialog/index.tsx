@@ -4,7 +4,7 @@ import type { ResumeHistoryShareOption } from '@/modules/resume/contracts/catalo
 import type { CurrentResumeShareSnapshotProvider } from '@/modules/share/contracts/share.types'
 import { useEffect, useEffectEvent, useLayoutEffect, useState } from 'react'
 import useUserStore from '@/store/user'
-import { getShareVersionOption } from '@/composition/resume/catalog/share'
+import { getShareVersionOption } from '@/modules/resume/public/catalog'
 import { invalidateVersionPages } from '@/flows/resume/options/pages'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'

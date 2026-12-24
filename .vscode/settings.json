@@ -1,4 +1,7 @@
 {
+  "search.exclude": {
+    "docs/archive": true
+  },
   "prettier.enable": true,
   "prettier.requireConfig": true,
   "editor.defaultFormatter": "esbenp.prettier-vscode",

@@ -1,4 +1,4 @@
-import { createDeepSeek } from '@ai-sdk/deepseek'
+import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import {
   createUIMessageStream,
   jsonSchema,
@@ -60,12 +60,14 @@ export const streamAgent: AgentTransport = async function* ({
         ]),
       )
 
-      const provider = createDeepSeek({
-        // 真正鉴权由 requestLLM 交给现有代理；浏览器不持有模型密钥。
-        apiKey: 'handled-by-llm-proxy',
+      const provider = createOpenAICompatible({
+        // 仅复用协议转换。鉴权、地址和实际模型都由代理决定。
+        name: 'proxy',
+        baseURL: 'https://proxy.invalid/v1',
+        includeUsage: true,
         fetch: async (_url, init) =>
           turn.request(
-            JSON.parse(init?.body as string),
+            { ...JSON.parse(init?.body as string), thinking },
             init?.signal ?? signal,
           ),
       })
@@ -78,9 +80,6 @@ export const streamAgent: AgentTransport = async function* ({
         maxOutputTokens,
         prepareStep: ({ messages }) => turn.prepareStep({ messages }),
         ...(!thinking ? { temperature: 0 } : {}),
-        providerOptions: {
-          deepseek: { thinking: { type: thinking ? 'enabled' : 'disabled' } },
-        },
         onStepFinish: ({ usage }) =>
           turn.onUsage({
             inputTokens: usage.inputTokens,

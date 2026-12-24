@@ -2,7 +2,6 @@
 
 import type { LucideIcon } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
-import { useControllableState } from '@radix-ui/react-use-controllable-state'
 import {
   BrainIcon,
   ChevronDownIcon,
@@ -10,7 +9,7 @@ import {
   ImageIcon,
   SearchIcon,
 } from 'lucide-react'
-import { createContext, memo, use, useMemo } from 'react'
+import { createContext, memo, use, useMemo, useState, useCallback } from 'react'
 import { Image } from '@/flows/assistant/components/ai/image'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -57,11 +56,18 @@ export const ChainOfThought = memo(
     children,
     ...props
   }: ChainOfThoughtProps) => {
-    const [isOpen, setIsOpen] = useControllableState({
-      prop: open,
-      defaultProp: defaultOpen,
-      onChange: onOpenChange,
-    })
+    const [uncontrolled, setUncontrolled] = useState(defaultOpen)
+    const isOpen = open ?? uncontrolled
+
+    const setIsOpen = useCallback(
+      (next: boolean) => {
+        if (next === isOpen) return
+        if (open === undefined) setUncontrolled(next)
+
+        onOpenChange?.(next)
+      },
+      [isOpen, open, onOpenChange],
+    )
 
     const chainOfThoughtContext = useMemo(
       () => ({ isOpen, setIsOpen }),

@@ -8,7 +8,7 @@ import { buildWriteOps } from '@/modules/resume/application/document/write-plan'
 import { normalizeResumeSection } from '@/modules/resume/contracts/schema/normalize'
 import type { FormDataMap } from '../../modules/resume/contracts/fields'
 import isEqual from 'lodash/isEqual'
-import { accountIdentity } from '@/composition/identity/account'
+import { accountIdentity } from '@/modules/identity/public/account'
 import useResumeStore from './form'
 
 // 助手、画布调用时编辑器可能没有挂载，不能把空文档或协作者的只读保存当作成功。

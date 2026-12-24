@@ -1,62 +1,15 @@
 import { log, table } from 'node:console'
 import { relative } from 'node:path'
 import { readFileSync } from 'node:fs'
-import {
-  accessKey,
-  compareAccess,
-  controlled,
-  readCapabilities,
-  registryRoot,
-  capabilityFile,
-} from './public-access.ts'
+import { crossesBoundary, isPort } from './public-access.ts'
 import { describeBoundaries, describeHosts } from './cohesion.ts'
 import { readGraph } from './import-graph.ts'
 
 const { files, access } = readGraph()
 
-// 提供逐项复核的资料，不自动接受新依赖或重写授权。
-function reportChanges() {
-  const existing = readCapabilities()
-  const { added, unused } = compareAccess(existing.keys(), access)
-
-  if (!added.length && !unused.length) {
-    log('没有待复核的能力变更。业务规则和写入结果仍需按场景审查。')
-
-    return
-  }
-
-  const locations = new Map<string, string[]>()
-  const pending = new Set(added)
-
-  for (const item of access.filter(controlled)) {
-    const row = accessKey(item)
-
-    if (!pending.has(row)) continue
-
-    locations.set(row, [
-      ...(locations.get(row) ?? []),
-      item.from + ':' + item.line,
-    ])
-  }
-
-  log('请核对调用目的和职责归属。下列内容只展示差异，不修改授权。')
-
-  for (const row of unused.sort())
-    log(registryRoot + existing.get(row), '\n-' + row)
-
-  for (const row of added.sort()) {
-    log(
-      registryRoot + capabilityFile(row),
-      locations.get(row)?.join(', '),
-      '\n+' + row,
-    )
-  }
-}
-
 const impact = process.argv.indexOf('--impact')
 
 if (impact >= 0) reportImpact(process.argv[impact + 1])
-else if (process.argv.includes('--changes')) reportChanges()
 else reportOverview()
 
 // 从规则或写入点往回找第一个宿主。避免沿着路由和总入口列出整个应用。
@@ -82,13 +35,10 @@ function reportImpact(input?: string) {
   const types = new Set<string>()
 
   for (const [file, path] of paths) {
-    for (const { from, kind, symbols, line } of imports.get(file) ?? []) {
+    for (const { from, kind, line } of imports.get(file) ?? []) {
       const at = from + ':' + line
 
-      if (
-        kind === 'type' ||
-        symbols.every((s) => /^(?:export )?type /.test(s))
-      ) {
+      if (kind === 'type') {
         if (file === target) types.add(at)
 
         continue
@@ -123,15 +73,15 @@ function reportOverview() {
   const hosts = describeHosts(access)
 
   if (process.argv.includes('--details')) {
-    const permissions = access
-      .filter(controlled)
-      .map((item) => ({ ...item, grant: accessKey(item) }))
+    const imports = access.filter(crossesBoundary)
 
-    log(JSON.stringify({ entries, hosts, permissions }, null, 2))
+    log(JSON.stringify({ entries, hosts, imports }, null, 2))
   } else if (process.argv.includes('--json')) {
     log(JSON.stringify(entries, null, 2))
   } else {
-    const bindings = entries.filter((entry) =>
+    const bindings = entries.filter((entry) => isPort(entry.file))
+
+    const composition = bindings.filter((entry) =>
       entry.file.startsWith('src/composition/'),
     )
 
@@ -141,10 +91,12 @@ function reportOverview() {
 
     log(
       '装配入口',
-      bindings.length,
+      composition.length,
       '仅转导出',
-      bindings.filter((entry) => entry.forwardingOnly).length,
+      composition.filter((entry) => entry.forwardingOnly).length,
     )
+
+    log('模块公开入口', bindings.length - composition.length)
 
     const forwards = entries.filter((entry) => entry.forwardingOnly)
 
@@ -161,7 +113,7 @@ function reportOverview() {
         log('图内无消费者，需核对构建和脚本入口', entry.file)
     }
 
-    log('按外部领域数、消费文件数列出契约和装配的复审顺序')
+    log('按外部领域数、消费文件数列出契约和公开入口的复审顺序')
 
     for (const group of [contracts, bindings]) {
       table(

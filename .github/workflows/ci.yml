@@ -21,12 +21,66 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  build-and-static:
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
-    env:
+    timeout-minutes: 25
+    env: &test-env
       VITE_SUPABASE_URL: https://p0.invalid
       VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test_p0
+    outputs:
+      artifact: ${{ steps.bundle.outputs.name }}
+    steps:
+      - &checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - &pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - &node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - &install
+        run: pnpm install --frozen-lockfile
+      - run: node --test tests/deployment/*.test.mjs
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm test:architecture
+      - run: pnpm build
+      - name: 确认表格预览和提取共用一个 Worker
+        run: test "$(find dist/assets -name 'spreadsheet.worker-*.js' -type f | wc -l)" -eq 1
+      - run: pnpm seo:check --local
+      # 单独重跑下游任务时，沿用上一次成功构建的产物名。
+      - id: bundle
+        run: echo "name=dist-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ${{ steps.bundle.outputs.name }}
+          path: dist/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  edge-functions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2
+        with:
+          deno-version: v2.9.9
+      - name: Edge Functions
+        run: |
+          for entry in supabase/functions/*/index.ts; do
+            deno check --no-config --no-lock --node-modules-dir=none "$entry"
+            deno bundle --no-config --no-lock --node-modules-dir=none "$entry" -o "$RUNNER_TEMP/$(basename "$(dirname "$entry")").js"
+          done
+          deno test --no-config --no-lock --node-modules-dir=none supabase/functions
+
+  database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:17
@@ -41,37 +95,10 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: node --test tests/deployment/*.test.mjs
-      - run: pnpm format:check
-      - run: pnpm typecheck
-      - run: pnpm build
-      - run: pnpm seo:check --local
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2
-        with:
-          deno-version: v2.9.9
-      - name: Edge Functions
-        run: |
-          for entry in supabase/functions/*/index.ts; do
-            deno check --no-config --no-lock --node-modules-dir=none "$entry"
-            deno bundle --no-config --no-lock --node-modules-dir=none "$entry" -o "$RUNNER_TEMP/$(basename "$(dirname "$entry")").js"
-          done
-          deno test --no-config --no-lock --node-modules-dir=none supabase/functions
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:coverage:frontend
-      - run: pnpm test:smoke
-      - name: WebKit 核心操作
-        run: |
-          pnpm exec playwright install --with-deps webkit
-          pnpm test:e2e --browser=webkit tests/browser/journeys/journeys.spec.ts tests/browser/library/drafts.spec.ts
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
       - run: pnpm test:db
         env:
           P0_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/resume_p0
@@ -82,12 +109,61 @@ jobs:
           export PATH="$RUNNER_TEMP/tools/node_modules/.bin:$PATH"
           node scripts/deployment/rehearse.mjs
 
+  frontend-coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env: *test-env
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:coverage:frontend
+
+  smoke-and-webkit:
+    needs: build-and-static
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env: *test-env
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ${{ needs.build-and-static.outputs.artifact }}
+          path: dist/
+      - run: pnpm exec playwright install --with-deps chromium webkit
+      - run: pnpm test:smoke
+      - name: WebKit 核心操作
+        run: pnpm test:e2e --browser=webkit tests/browser/journeys/journeys.spec.ts tests/browser/library/drafts.spec.ts
+
+  # main 的分支保护仍要求 check，失败、取消及跳过都不能视为通过。
+  check:
+    needs:
+      &checks [
+        build-and-static,
+        edge-functions,
+        database,
+        frontend-coverage,
+        smoke-and-webkit,
+      ]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ',') }}
+        run: test "$RESULTS" = 'success,success,success,success,success'
+
   release:
-    needs: check
+    needs: *checks
     if: >-
       github.repository == '506-FETL/resume' &&
       github.ref == 'refs/heads/main' &&
-      needs.check.result == 'success' &&
+      success() &&
       (github.event_name == 'push' ||
       (github.event_name == 'workflow_dispatch' &&
       (inputs.operation == 'resume' || inputs.operation == 'rollback')))
@@ -98,4 +174,6 @@ jobs:
     with:
       operation: ${{ github.event_name == 'push' && 'release' || inputs.operation }}
       deployment: ${{ inputs.deployment || '' }}
-      result: ${{ needs.check.result }}
+      result: >-
+        ${{ join(needs.*.result, ',') == 'success,success,success,success,success'
+        && 'success' || 'failure' }}

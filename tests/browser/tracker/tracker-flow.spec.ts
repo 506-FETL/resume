@@ -102,6 +102,20 @@ for (const width of [390, 1240]) {
     await expect(page.getByRole('option', { name: /设计师/ })).toBeVisible()
     await company.press('ArrowDown')
     await company.press('ArrowDown')
+    await expect(company).toBeFocused()
+    await expect(company).toHaveAttribute('aria-controls', /\S+/)
+
+    await expect
+      .poll(() =>
+        company.evaluate(
+          (field) =>
+            document.getElementById(
+              field.getAttribute('aria-activedescendant') ?? '',
+            )?.textContent,
+        ),
+      )
+      .toContain('设计师')
+
     await company.press('Enter')
     await expect(page.getByText(/已选中公司.*设计师/)).toBeVisible()
     await company.fill('青山科')

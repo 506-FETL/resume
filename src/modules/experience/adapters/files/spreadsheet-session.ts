@@ -1,8 +1,12 @@
-import type { SpreadsheetCommand, SpreadsheetPage } from './spreadsheet-types'
+import type {
+  SpreadsheetCommand,
+  SpreadsheetPage,
+  SpreadsheetRequest,
+} from './spreadsheet-types'
 
 export function createSpreadsheetSession() {
   const worker = new Worker(
-    new URL('./spreadsheet.worker.ts', import.meta.url),
+    new URL('../spreadsheet.worker.ts', import.meta.url),
     { type: 'module' },
   )
 
@@ -45,7 +49,7 @@ export function createSpreadsheetSession() {
       pending.set(id, { resolve: (value) => resolve(value as T), reject })
 
       worker.postMessage(
-        { id, ...command },
+        { mode: 'session', id, ...command } satisfies SpreadsheetRequest,
         command.action === 'open' ? [command.data] : [],
       )
     })
