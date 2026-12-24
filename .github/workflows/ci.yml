@@ -171,6 +171,13 @@ jobs:
       contents: read
       deployments: write
     uses: ./.github/workflows/release-production.yml
+    # 复用工作流仍需显式传递 Production 环境中的密钥。
+    secrets:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
+      SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
     with:
       operation: ${{ github.event_name == 'push' && 'release' || inputs.operation }}
       deployment: ${{ inputs.deployment || '' }}
