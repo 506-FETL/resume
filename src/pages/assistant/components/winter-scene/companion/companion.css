@@ -1,0 +1,193 @@
+/* 逐格跳变保持像素感。1px 对应 SVG 内一个像素，1% 约 120ms。 */
+[data-winter-companion] :is(g, rect) {
+  animation-duration: 12s;
+  animation-iteration-count: infinite;
+  animation-timing-function: step-end;
+}
+
+[data-winter-companion] [data-part='body'] {
+  animation-name: companion-body;
+}
+
+[data-winter-companion] [data-part='gaze'] {
+  animation-name: companion-gaze;
+}
+
+[data-winter-companion] [data-part='eyes'] {
+  animation-name: companion-blink;
+  transform-box: fill-box;
+  transform-origin: bottom;
+}
+
+[data-winter-companion] [data-part='arm'] {
+  animation-name: companion-pat;
+}
+
+[data-winter-companion] [data-part='snow-first'] {
+  animation-name: companion-snow-first;
+}
+
+[data-winter-companion] [data-part='snow-second'] {
+  animation-name: companion-snow-second;
+}
+
+[data-winter-companion][data-reduced-motion] :is(g, rect) {
+  animation: none;
+}
+
+/* 呼吸，积雪变多后左右抖落。 */
+@keyframes companion-body {
+  0%,
+  16%,
+  32%,
+  48%,
+  64%,
+  72%,
+  88% {
+    transform: translate(0, 0);
+  }
+  8%,
+  24%,
+  40%,
+  56%,
+  80%,
+  96% {
+    transform: translate(0, 1px);
+  }
+  66%,
+  68%,
+  70% {
+    transform: translate(-1px, 0);
+  }
+  67%,
+  69%,
+  71% {
+    transform: translate(1px, 0);
+  }
+}
+
+@keyframes companion-gaze {
+  0%,
+  60% {
+    transform: translateX(0);
+  }
+  36% {
+    transform: translateX(-2px);
+  }
+}
+
+@keyframes companion-blink {
+  0%,
+  15%,
+  31%,
+  49%,
+  72%,
+  90%,
+  92% {
+    transform: scaleY(1);
+  }
+  14%,
+  30%,
+  48%,
+  66%,
+  89%,
+  91% {
+    transform: scaleY(0.5);
+  }
+}
+
+@keyframes companion-pat {
+  0%,
+  44%,
+  48%,
+  52% {
+    transform: translateY(0);
+  }
+  42%,
+  46%,
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes companion-snow-first {
+  0% {
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+    transform: translate(0, -6px);
+  }
+  11% {
+    opacity: 1;
+    transform: translate(0, -4px);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(0, -2px);
+  }
+  13% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  67% {
+    opacity: 1;
+    transform: translate(3px, -3px);
+  }
+  68% {
+    opacity: 1;
+    transform: translate(6px, -3px);
+  }
+  69% {
+    opacity: 1;
+    transform: translate(9px, 0);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(11px, 5px);
+  }
+  71%,
+  100% {
+    opacity: 0;
+    transform: translate(12px, 10px);
+  }
+}
+
+@keyframes companion-snow-second {
+  0% {
+    opacity: 0;
+  }
+  26% {
+    opacity: 1;
+    transform: translate(0, -6px);
+  }
+  27% {
+    opacity: 1;
+    transform: translate(0, -4px);
+  }
+  28% {
+    opacity: 1;
+    transform: translate(0, -2px);
+  }
+  29% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  68% {
+    opacity: 1;
+    transform: translate(2px, -3px);
+  }
+  69% {
+    opacity: 1;
+    transform: translate(4px, -2px);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(6px, 2px);
+  }
+  71%,
+  100% {
+    opacity: 0;
+    transform: translate(7px, 7px);
+  }
+}

@@ -4,6 +4,9 @@ import { preloadNavUser } from '@/app/layout/workspace/account/load-nav-user'
 import { AnimatedThemeToggler } from '@/components/ui/animated-theme-toggler'
 import { Button } from '@/components/ui/button'
 import { SidebarTrigger } from '@/components/ui/sidebar'
+import { SnowflakeIcon } from '@/components/ui/snowflake-icon'
+import { cn } from '@/lib/utils'
+import { useWinterScene } from '../../hooks/use-winter-scene'
 import useAssistantStore from '../../store'
 import ConversationNavigation from '../conversation-navigation'
 
@@ -28,6 +31,7 @@ export default function ChatHeader() {
     })),
   )
 
+  const winter = useWinterScene()
   const isMobile = layoutMode === 'drawer'
 
   const title =
@@ -36,7 +40,7 @@ export default function ChatHeader() {
     )?.title ?? '新对话'
 
   return (
-    <header className='flex h-16 shrink-0 items-center gap-2 border-b bg-background px-3 sm:px-5'>
+    <header className='flex h-16 shrink-0 items-center gap-2 border-b px-3 sm:px-5'>
       <SidebarTrigger
         aria-label='切换侧边栏'
         onPointerEnter={preloadNavUser}
@@ -46,6 +50,18 @@ export default function ChatHeader() {
       <div className='min-w-0 flex-1'>
         <ConversationNavigation title={title} />
       </div>
+      {winter.available && (
+        <Button
+          variant='ghost'
+          size='icon'
+          aria-label='冬日动画'
+          aria-pressed={winter.active}
+          className={cn(!winter.active && 'text-muted-foreground')}
+          onClick={() => winter.setEnabled(!winter.active)}
+        >
+          <SnowflakeIcon />
+        </Button>
+      )}
       <AnimatedThemeToggler aria-label='切换主题' />
       <Button
         variant='ghost'
