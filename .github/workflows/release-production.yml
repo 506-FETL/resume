@@ -1,6 +1,17 @@
 name: GResume 正式发布
 on:
   workflow_call:
+    secrets:
+      VERCEL_TOKEN:
+        required: true
+      VERCEL_AUTOMATION_BYPASS_SECRET:
+        required: true
+      SUPABASE_ACCESS_TOKEN:
+        required: true
+      SMOKE_EMAIL:
+        required: true
+      SMOKE_PASSWORD:
+        required: true
     inputs:
       operation:
         required: true
