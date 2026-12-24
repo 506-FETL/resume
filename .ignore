@@ -1,0 +1,2 @@
+# 日常搜索跳过历史归档。需要追溯时用 rg --no-ignore <关键词> docs/archive/。
+/docs/archive/
