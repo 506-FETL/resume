@@ -1,8 +1,15 @@
 import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
-import { Badge } from '@/components/ui/badge'
-import { APPLICATION_STATUS_CONFIG } from '../../../const'
-import { getEndedApplicationStage } from '@/modules/tracker/domain/process/workflow'
+import { useTrackerRules } from '../../../utils/current'
+import {
+  getApplicationStageProgress,
+  getEndedApplicationStage,
+} from '@/modules/tracker/domain/process/workflow'
+import {
+  ACTIVE_APPLICATION_STAGES,
+  APPLICATION_STATUS_CONFIG,
+} from '../../../const'
 import { InterviewSubStages } from '../interview-sub-stages/index'
+import { STAGE_TITLE } from '../stage-menu/const'
 import { useStageDetail } from '../use-stage-detail'
 import WorkflowDateField from '../workflow-date-field'
 import WorkflowNotesEditor from '../workflow-notes-editor'
@@ -18,7 +25,6 @@ export default function DrawerStageDetail({
   const {
     job,
     currentStageDetail,
-    currentStatus,
     saveState,
     flush,
     retry,
@@ -27,6 +33,8 @@ export default function DrawerStageDetail({
     removeRound,
     updateRound,
   } = useStageDetail({ displayStage })
+
+  const rules = useTrackerRules()
 
   if (!job) return null
 
@@ -38,87 +46,94 @@ export default function DrawerStageDetail({
     />
   )
 
-  if (displayStage === 'interview') {
-    return (
-      <InterviewSubStages
-        key={job.id}
-        jobId={job.id}
-        subStages={job.interview_sub_stages}
-        canAdd={job.status === 'interview'}
-        saveStatus={saveFeedback}
-        onAddSubStage={addRound}
-        onDeleteSubStage={removeRound}
-        onUpdateSubStage={updateRound}
-        onFlush={flush}
-      />
-    )
-  }
-
-  const label = APPLICATION_STATUS_CONFIG[displayStage].label
-
-  const stateLabel =
-    currentStatus === '进行中'
-      ? '进行中'
-      : currentStatus === '已完成'
-        ? '已通过'
-        : currentStatus === '已拒绝'
-          ? '已结束'
-          : '未记录'
-
+  const date = currentStageDetail?.start_date ?? null
+  const current = job.status === displayStage
   const endedAt = getEndedApplicationStage(job)
 
+  const index = ACTIVE_APPLICATION_STAGES.findIndex(
+    (stage) => stage === displayStage,
+  )
+
+  const progress = getApplicationStageProgress(job)[index]
+  const days = rules?.getDaysUntil(date) ?? null
+
+  const stateLabel = !current
+    ? progress === 'completed'
+      ? '已完成'
+      : progress === 'skipped'
+        ? '未进行'
+        : '尚未进入'
+    : displayStage === 'rejected'
+      ? endedAt
+        ? `结束于${APPLICATION_STATUS_CONFIG[endedAt].label}`
+        : null
+      : displayStage === 'offer' || days === null || days > 0
+        ? null
+        : days === 0
+          ? '今天进入'
+          : `已停留 ${-days} 天`
+
   return (
-    <section className='space-y-5' aria-label={`${label}详情`}>
-      <header className='flex flex-wrap items-start justify-between gap-3'>
-        <div className='space-y-1.5'>
-          <div className='flex items-center gap-2'>
-            <h3 className='text-base font-semibold'>{label}</h3>
-            <Badge
-              variant='outline'
-              className='rounded-full text-[11px] font-normal'
-            >
-              {displayStage === 'offer' && job.status === 'offer'
-                ? '已录用'
-                : stateLabel}
-            </Badge>
-          </div>
-          {displayStage === 'rejected' &&
-            job.status === 'rejected' &&
-            endedAt && (
-              <p className='text-xs text-muted-foreground'>
-                结束于：
-                {APPLICATION_STATUS_CONFIG[endedAt].label}
-              </p>
-            )}
+    <section
+      className='space-y-7'
+      aria-label={`${APPLICATION_STATUS_CONFIG[displayStage].label}详情`}
+    >
+      <header className='flex min-h-9 flex-wrap items-center justify-between gap-3'>
+        <div className='flex flex-wrap items-center gap-4'>
+          <h3 className='text-[19px] font-semibold'>
+            {STAGE_TITLE[displayStage]}
+          </h3>
+          {stateLabel && (
+            <span className='border-l pl-4 text-sm text-muted-foreground'>
+              {stateLabel}
+            </span>
+          )}
         </div>
-        {saveFeedback}
+        {(current || progress === 'completed' || date) && (
+          <WorkflowDateField
+            label={
+              displayStage === 'offer'
+                ? '录用日期'
+                : displayStage === 'rejected'
+                  ? '结束日期'
+                  : '进入日期'
+            }
+            compact
+            value={date}
+            onChange={(value) => updateStage({ start_date: value }, true)}
+          />
+        )}
       </header>
-      <div className='space-y-5 rounded-xl border bg-card p-4'>
-        <WorkflowDateField
-          label={
-            displayStage === 'offer'
-              ? '录用日期'
-              : displayStage === 'rejected'
-                ? '结束日期'
-                : '进入日期'
-          }
-          value={currentStageDetail?.start_date ?? null}
-          onChange={(value) => updateStage({ start_date: value }, true)}
+      {displayStage === 'interview' ? (
+        <InterviewSubStages
+          key={job.id}
+          jobId={job.id}
+          subStages={job.interview_sub_stages}
+          canAdd={job.status === 'interview'}
+          saveStatus={saveFeedback}
+          onAddSubStage={addRound}
+          onDeleteSubStage={removeRound}
+          onUpdateSubStage={updateRound}
+          onFlush={flush}
         />
+      ) : (
         <div
-          className='space-y-2'
+          className='space-y-4'
           onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget)) flush()
           }}
         >
-          <p className='text-xs font-medium text-muted-foreground'>阶段备注</p>
+          <div className='flex min-h-8 flex-wrap items-center justify-between gap-2'>
+            <h4 className='text-[16px] font-semibold'>阶段备注</h4>
+            {saveState?.status && saveState.status !== 'idle' && saveFeedback}
+          </div>
           <WorkflowNotesEditor
             jobId={job.id}
             kind='stage'
             targetId={displayStage}
           />
         </div>
-      </div>
+      )}
     </section>
   )
 }

@@ -4,6 +4,7 @@ import type {
   ReopenProcessInput,
 } from '@/modules/tracker/contracts/jobs'
 import { normalizeJobWorkflow } from '@/modules/tracker/domain/process/workflow'
+import { placementPayload } from '../../domain/process/board-order'
 import supabase from '@/lib/transport/supabase/client'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
 import { trackerLoginRequired, trackerProcessError } from '../process-error'
@@ -64,6 +65,7 @@ export async function updateCompany(
     ...new Set([
       ...keys,
       'updated_at',
+      ...('status' in updates || 'archived' in updates ? ['board_rank'] : []),
       ...(workflow ? ['workflow_revision'] : []),
       ...('tracker_company_id' in updates ? ['company', 'company_logo'] : []),
       ...('jd_text' in updates ? ['jd_updated_at', 'source'] : []),
@@ -162,6 +164,7 @@ export async function deleteCompany(
 export async function reopenTrackerProcess(
   input: ReopenProcessInput,
   assertUser?: TrackerRequestGuard,
+  current?: JobApplication,
 ) {
   const user = await readSessionOwner()
 
@@ -169,23 +172,45 @@ export async function reopenTrackerProcess(
 
   if (!user) throw trackerLoginRequired()
 
-  const { data, error, status } = await supabase
-    .rpc('reopen_tracker_process', {
-      p_job_id: input.jobId,
-      p_event_id: input.eventId,
-      p_expected_revision: input.expectedRevision,
-      p_expected_archived: input.expectedArchived,
-      p_target: input.target,
-      p_date: input.date,
-      p_reason: input.reason,
-    })
+  const command = {
+    p_job_id: input.jobId,
+    p_event_id: input.eventId,
+    p_target: input.target,
+    p_date: input.date,
+    p_reason: input.reason,
+  }
+
+  if (
+    input.placement &&
+    (!current || current.id !== input.jobId || current.user_id !== user.id)
+  )
+    throw new TrackerProcessError('无法确认职位位置，请重新加载看板。')
+
+  const query =
+    input.placement && current
+      ? supabase.rpc('reopen_tracker_job_at', {
+          ...command,
+          p_placement: {
+            ...placementPayload(current, input.placement),
+            expectedWorkflowRevision: input.expectedRevision,
+            expectedArchived: input.expectedArchived,
+          },
+        })
+      : supabase.rpc('reopen_tracker_process', {
+          ...command,
+          p_expected_revision: input.expectedRevision,
+          p_expected_archived: input.expectedArchived,
+        })
+
+  const { data, error, status } = await query
     .select(
-      'workflow_revision,next_action,next_action_date,status,stage_details,interview_sub_stages,activities,archived,updated_at',
+      'workflow_revision,next_action,next_action_date,status,stage_details,interview_sub_stages,activities,archived,updated_at,board_rank',
     )
     .single<
       Pick<
         JobApplication,
         | 'status'
+        | 'board_rank'
         | 'workflow_revision'
         | 'next_action'
         | 'next_action_date'

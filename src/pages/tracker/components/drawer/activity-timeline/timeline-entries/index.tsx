@@ -1,11 +1,14 @@
 import type { useActivityTimeline } from '../use-activity-timeline'
-import type { TrackerActivityType } from '@/modules/tracker/contracts/jobs'
+import type {
+  TrackerActivity,
+  TrackerActivityType,
+} from '@/modules/tracker/contracts/jobs'
 import dayjs from 'dayjs'
 import {
   Check,
   CircleDot,
   GitCommitHorizontal,
-  MessageSquarePlus,
+  MessageSquareText,
   Pencil,
   Trash2,
   X,
@@ -18,14 +21,30 @@ import { Input } from '@/components/ui/input'
 import { DURATION, EASE, SPRING } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { resumeHtmlToText } from '@/lib/html/resume-text'
-import { APPLICATION_STATUS_CONFIG } from '@/pages/tracker/const'
+import { APPLICATION_STATUS_CONFIG } from '../../../../const'
 
 const TYPE_ICON: Record<TrackerActivityType, typeof CircleDot> = {
   status_change: GitCommitHorizontal,
   workflow_resume: GitCommitHorizontal,
   interview: CircleDot,
   follow_up: CircleDot,
-  note: MessageSquarePlus,
+  note: MessageSquareText,
+}
+
+// 阶段统计仍按原记录识别历史事件，只调整展示文案。
+function entryText({ type, label, note }: TrackerActivity) {
+  if (type !== 'status_change') return { label, note }
+
+  if (label === '结束流程于「已结束」')
+    return {
+      label: '流程已结束',
+      note: note?.replace(/^结束于：/, '结束前阶段为'),
+    }
+
+  if (label === '推进到「已录用」')
+    return { label: '已录用', note: note?.replace(/^录用于：/, '录用前阶段为') }
+
+  return { label, note }
 }
 
 export function TimelineEntries({
@@ -55,16 +74,13 @@ export function TimelineEntries({
   } = model
 
   return (
-    <ol
-      aria-label='跟进时间线'
-      className='relative flex flex-col gap-0.5 px-1 pr-2'
-    >
+    <ol aria-label='跟进时间线' className='relative flex flex-col'>
       <AnimatePresence initial={false} mode='popLayout'>
         {sorted.map((activity, index) => {
           const Icon = TYPE_ICON[activity.type] ?? CircleDot
           const editable = activity.type === 'note' && notes.has(activity.id)
-          const isAuto = !editable
           const isChecked = selectedIds.has(activity.id)
+          const { label, note } = entryText(activity)
 
           return (
             <PresenceListItem
@@ -78,7 +94,7 @@ export function TimelineEntries({
                 transition: {
                   duration: reduce ? 0 : DURATION.fast,
                   delay: 0,
-                  ease: EASE.in,
+                  ease: EASE.out,
                 },
               }}
               transition={
@@ -108,26 +124,19 @@ export function TimelineEntries({
                   <Checkbox
                     checked={isChecked}
                     disabled={saving}
-                    aria-label={`选择记录：${activity.label}`}
+                    aria-label={`选择记录：${label}`}
                     onClick={(event) => event.stopPropagation()}
                     onCheckedChange={() => toggleSelected(activity.id)}
                   />
                 </div>
               )}
               <div className='flex flex-col items-center'>
-                <span
-                  className={cn(
-                    'mt-1 flex size-6 shrink-0 items-center justify-center rounded-full border',
-                    isAuto
-                      ? 'border-primary/30 bg-primary/5 text-primary'
-                      : 'border-border bg-background text-muted-foreground',
-                  )}
-                >
-                  <Icon className='size-3' />
+                <span className='mt-0.5 flex size-[34px] shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground'>
+                  <Icon className='size-4' />
                 </span>
                 <span className='w-px flex-1 bg-border group-last:hidden' />
               </div>
-              <div className='flex min-w-0 flex-1 items-start justify-between gap-2 pb-4'>
+              <div className='flex min-w-0 flex-1 items-start justify-between gap-2 pb-6'>
                 {editable && editingId === activity.id && !selectMode ? (
                   <div className='flex flex-1 items-center gap-2'>
                     <Input
@@ -139,7 +148,10 @@ export function TimelineEntries({
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' && !e.nativeEvent.isComposing)
                           handleEditSave()
-                        else if (e.key === 'Escape') cancelEdit()
+                        else if (e.key === 'Escape') {
+                          e.preventDefault()
+                          cancelEdit()
+                        }
                       }}
                     />
                     <Button
@@ -164,39 +176,52 @@ export function TimelineEntries({
                 ) : (
                   <>
                     <div className='min-w-0 flex-1'>
-                      <p className='text-sm leading-snug break-words'>
-                        {activity.label}
+                      <p className='text-sm leading-snug font-medium wrap-anywhere @min-[43rem]/detail:text-[15px]'>
+                        {label}
                       </p>
-                      {activity.note && (
+                      {note && (
                         <p className='mt-0.5 text-xs text-muted-foreground break-words'>
-                          {activity.note}
+                          {note}
                         </p>
                       )}
-                      {activity.type === 'workflow_resume' &&
-                        activity.resume_details && (
-                          <div className='mt-1 space-y-1 text-xs text-muted-foreground'>
+                      {activity.resume_details && (
+                        <div className='mt-1 space-y-1 text-xs text-muted-foreground'>
+                          <p>
+                            {activity.resume_details.date} · 恢复到
+                            {
+                              APPLICATION_STATUS_CONFIG[
+                                activity.resume_details.target
+                              ].label
+                            }
+                          </p>
+                          {activity.resume_details.ended_detail && (
                             <p>
-                              {activity.resume_details.date} · 恢复到
-                              {
-                                APPLICATION_STATUS_CONFIG[
-                                  activity.resume_details.target
-                                ].label
-                              }
+                              上次结束：
+                              {activity.resume_details.ended_detail
+                                .start_date ?? '日期未知'}
+                              {activity.resume_details.ended_detail.notes
+                                ? ` · ${resumeHtmlToText(activity.resume_details.ended_detail.notes)}`
+                                : ''}
                             </p>
-                            {activity.resume_details.ended_detail && (
-                              <p>
-                                上次结束：
-                                {activity.resume_details.ended_detail
-                                  .start_date ?? '日期未知'}
-                                {activity.resume_details.ended_detail.notes
-                                  ? ` · ${resumeHtmlToText(activity.resume_details.ended_detail.notes)}`
-                                  : ''}
-                              </p>
-                            )}
-                          </div>
-                        )}
-                      <p className='mt-0.5 text-[11px] text-muted-foreground'>
-                        {dayjs(activity.at).format('YYYY-MM-DD HH:mm')}
+                          )}
+                        </div>
+                      )}
+                      <p className='mt-1.5 text-[13px] text-muted-foreground'>
+                        {dayjs(activity.at).format(
+                          dayjs(activity.at).year() === dayjs().year()
+                            ? 'M 月 D 日 HH:mm'
+                            : 'YYYY 年 M 月 D 日 HH:mm',
+                        )}{' '}
+                        ·{' '}
+                        {
+                          {
+                            status_change: '阶段变更',
+                            workflow_resume: '恢复流程',
+                            interview: '面试',
+                            follow_up: '跟进',
+                            note: '备注',
+                          }[activity.type]
+                        }
                       </p>
                     </div>
                     {editable && !selectMode && (

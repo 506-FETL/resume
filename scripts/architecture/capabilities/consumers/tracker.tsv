@@ -4,12 +4,16 @@ src/composition/tracker/assistant-jobs.ts	static	browser	src/pages/assistant/hoo
 src/composition/tracker/assistant-jobs.ts	static	browser	src/pages/assistant/hooks/composer/use-composer-context.ts	listAssistantJobOverviews
 src/composition/tracker/companies.ts	static	browser	src/store/tracker/companies.ts	listTrackerCompanies,readCompanyPositionHints,updateTrackerCompanyPolicy
 src/composition/tracker/companies.ts	static	browser	src/store/tracker/company-reads.ts	listCompanyMembers,readCompanyFacts
+src/composition/tracker/company-brand.ts	static	browser	src/pages/tracker/components/company-brand/index.tsx	companyImage
+src/composition/tracker/company-brand.ts	static	browser	src/pages/tracker/components/company-logo.tsx	companyImage
+src/composition/tracker/company-brand.ts	static	browser	src/pages/tracker/hooks/use-brand-search.ts	brandClientId,searchBrands,type BrandMatch
 src/composition/tracker/context.ts	static	browser	src/flows/tracker/job-context.ts	jobContextRepository
 src/composition/tracker/creation.ts	static	browser	src/flows/assistant/tools/job-actions.ts	createCompany
-src/composition/tracker/creation.ts	static	browser	src/pages/tracker/components/drawer/add-job/use-add-job.ts	createCompany,extractJobProfile
+src/composition/tracker/creation.ts	static	browser	src/pages/tracker/components/drawer/add-job/use-add-job.ts	createCompany
+src/composition/tracker/creation.ts	static	browser	src/pages/tracker/components/drawer/job-editor/use-job-profile.ts	extractJobProfile
 src/composition/tracker/job-options.ts	dynamic	browser	src/pages/history/store/job-options.ts	listJobOptions
 src/composition/tracker/job-options.ts	static	browser	src/pages/history/store/options.ts	listJobOptionPage
-src/composition/tracker/job-options.ts	static	browser	src/pages/tracker/components/drawer/edit-form.tsx	readReferralPosition
+src/composition/tracker/job-options.ts	static	browser	src/pages/tracker/components/drawer/edit-form/use-edit-job.ts	readReferralPosition
 src/composition/tracker/jobs.ts	static	browser	src/store/tracker/workflow-save/runtime.ts	workflowCommands,workflowReads
 src/composition/tracker/material.ts	static	browser	src/store/tracker/submissions.ts	getJobSubmissionMaterial
 src/composition/tracker/submission-commands.ts	static	browser	src/flows/tracker/submission.ts	correctJobSubmissionMaterial

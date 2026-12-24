@@ -2,7 +2,7 @@ import { FocusButton } from '../../../focus-button'
 import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import {
   Archive,
-  ArrowRight,
+  Star,
   Building2,
   ExternalLink,
   MoreHorizontal,
@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import { useIsPresent } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { memo, type Ref } from 'react'
+import { memo, useRef, type Ref } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { PresenceTableRow } from '@/components/motion/presence-item'
 import { Button } from '@/components/ui/button'
@@ -23,24 +23,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { DURATION, EASE, staggerDelay } from '@/lib/motion'
+import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import {
   APPLICATION_STATUS_CONFIG,
   APPLICATION_STATUS_ORDER,
-} from '@/pages/tracker/const'
-import useTrackerStore from '@/pages/tracker/store'
-import { getTrackerNextAction } from '@/pages/tracker/utils'
-import { useTrackerRules } from '@/pages/tracker/utils/current'
-import { JobFollowUp } from '../../../job-follow-up'
-import { StageMark } from '../../../stage-mark'
+} from '../../../../const'
+import useTrackerStore from '../../../../store'
+import { useFollowUpDate } from '../../follow-up-date'
 import { CompanyLogo } from '../../../company-logo'
-import { formatDateTime } from '@/utils/date'
 
 interface JobTableRowProps {
   ref?: Ref<HTMLTableRowElement>
   job: JobApplication
-  index: number
   layoutKey: { jobs: JobApplication[]; isSelectMode: boolean }
   onStatusChange: (
     job: JobApplication,
@@ -54,7 +49,6 @@ export const JobTableRow = memo(
   ({
     ref,
     job,
-    index,
     layoutKey,
     onStatusChange,
     onArchive,
@@ -70,21 +64,27 @@ export const JobTableRow = memo(
         })),
       )
 
+    const current = useTrackerStore(
+      (state) =>
+        !state.isSelectMode &&
+        state.drawerOpen &&
+        (!state.addDrawerOpen || state.quickAdd) &&
+        state.selectedJob?.id === job.id,
+    )
+
+    const openerRef = useRef<HTMLButtonElement>(null)
     const reduce = useReducedMotion()
     const isPresent = useIsPresent()
     const statusConfig = APPLICATION_STATUS_CONFIG[job.status]
-    const nextAction = getTrackerNextAction(job)
-    const rules = useTrackerRules()
-    const nextActionBadge = rules?.getNextActionBadge(job)
-    const daysInStage = rules?.getDaysInStage(job) ?? 0
-
-    const lastUpdate =
-      daysInStage === 0 ? '今天更新' : `${daysInStage} 天未更新`
+    const date = useFollowUpDate(job)
 
     const handleRowClick = () => {
       if (!isPresent) return
       if (isSelectMode) toggleSelect(job.id)
-      else openJobDrawer(job)
+      else {
+        openerRef.current?.focus({ preventScroll: true })
+        openJobDrawer(job)
+      }
     }
 
     return (
@@ -100,7 +100,7 @@ export const JobTableRow = memo(
           transition: {
             duration: reduce ? 0 : DURATION.fast,
             delay: 0,
-            ease: EASE.in,
+            ease: EASE.out,
           },
         }}
         transition={
@@ -108,7 +108,6 @@ export const JobTableRow = memo(
             ? { duration: 0 }
             : {
                 duration: DURATION.base,
-                delay: staggerDelay(Math.min(index, 8)),
                 ease: EASE.out,
                 layout: {
                   type: 'tween',
@@ -117,178 +116,202 @@ export const JobTableRow = memo(
                 },
               }
         }
-        onClick={handleRowClick}
-        className={cn(
-          'group cursor-pointer border-t border-border/60 transition-colors hover:bg-muted/35',
-          isSelected && 'bg-primary/5',
-        )}
-        style={{ transitionDuration: `${reduce ? 0 : DURATION.fast}s` }}
+        data-current={current || undefined}
+        className='group/row'
       >
-        {isSelectMode && (
-          <td className='px-4 py-4' onClick={(e) => e.stopPropagation()}>
-            <Checkbox
-              checked={isSelected}
-              aria-label={`选择 ${job.company} ${job.position}`}
-              onCheckedChange={() => isPresent && toggleSelect(job.id)}
-            />
-          </td>
-        )}
-        <td className='px-3 py-3.5'>
-          <div className='flex min-w-0 items-center gap-2.5'>
-            <div className='flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground'>
-              <CompanyLogo
-                logo={job.company_logo}
-                company={job.company}
-                icon={Building2}
-              />
-            </div>
-            <div className='min-w-0 flex-1'>
-              <div className='flex items-center gap-1.5'>
-                <span className='truncate text-xs font-medium text-muted-foreground'>
-                  {job.company}
-                </span>
-                {job.archived && (
-                  <span className='shrink-0 rounded-full border px-1.5 py-0 text-xs font-medium text-muted-foreground'>
-                    已归档
-                  </span>
-                )}
-              </div>
-              <Button
-                variant='ghost'
-                type='button'
-                className='mt-1 block h-auto w-full rounded-sm p-0 text-left text-[15px] font-semibold leading-5 text-foreground whitespace-normal hover:bg-transparent'
-                aria-label={
-                  isSelectMode
-                    ? `选择 ${job.position}`
-                    : `查看 ${job.company} ${job.position}`
-                }
-                onClick={(event) => {
-                  event.stopPropagation()
-                  handleRowClick()
-                }}
-              >
-                <span className='line-clamp-2 break-words'>{job.position}</span>
-              </Button>
-              {job.recruitment_batch && (
-                <p className='mt-1 truncate text-xs text-muted-foreground'>
-                  {job.recruitment_batch}
-                </p>
+        <td className='py-[3px]'>
+          <div
+            data-tracker-list-job={job.id}
+            onClick={handleRowClick}
+            className={cn(
+              'relative flex min-h-[78px] min-w-0 cursor-pointer items-center gap-2.5 rounded-[13px] px-4 py-3 transition-colors',
+              current || isSelected
+                ? 'bg-[#efefff] dark:bg-indigo-500/15'
+                : 'hover:bg-muted/55 focus-within:bg-muted/55',
+              !current &&
+                !isSelected &&
+                'after:absolute after:-bottom-[3px] after:right-4 after:left-[69px] after:border-b after:border-border/65 group-last/row:after:hidden group-has-[+tr[data-current]]/row:after:hidden',
+            )}
+            style={{ transitionDuration: (reduce ? 0 : DURATION.fast) + 's' }}
+          >
+            <div className='grid size-9 shrink-0 place-items-center rounded-[9px]'>
+              {isSelectMode ? (
+                <Checkbox
+                  checked={isSelected}
+                  className='size-[18px] cursor-pointer data-[state=checked]:border-indigo-600 data-[state=checked]:bg-indigo-600 data-[state=checked]:text-white'
+                  aria-label={`选择 ${job.company} ${job.position}`}
+                  onClick={(event) => event.stopPropagation()}
+                  onCheckedChange={() => isPresent && toggleSelect(job.id)}
+                />
+              ) : (
+                <CompanyLogo
+                  logo={job.company_logo}
+                  company={job.company}
+                  icon={Building2}
+                  imgClassName='size-full rounded-[inherit]'
+                />
               )}
             </div>
-            <FocusButton job={job} />
-          </div>
-        </td>
-        <td className='hidden px-3 py-3 text-xs @min-[880px]/jobs:table-cell'>
-          <p className='truncate'>{job.location || '—'}</p>
-          <p className='mt-1 truncate text-muted-foreground'>{job.salary}</p>
-        </td>
-        <td className='px-3 py-3 text-xs'>
-          <span className='inline-flex items-center gap-2 text-[13px] font-medium'>
-            <StageMark status={job.status} />
-            {statusConfig.label}
-          </span>
-          <p className='mt-1 text-muted-foreground @min-[1100px]/jobs:hidden'>
-            {lastUpdate}
-          </p>
-        </td>
-        <td className='hidden px-3 py-3 text-xs @min-[680px]/jobs:table-cell'>
-          {job.next_action || nextActionBadge ? (
-            <JobFollowUp job={job} table />
-          ) : (
-            <span className='text-muted-foreground/70'>—</span>
-          )}
-        </td>
-        <td className='hidden whitespace-nowrap px-3 py-3 text-xs text-muted-foreground @min-[1100px]/jobs:table-cell'>
-          <time
-            dateTime={job.updated_at}
-            title={formatDateTime(job.updated_at)}
-          >
-            {lastUpdate}
-          </time>
-        </td>
-        <td className='px-4 py-4' onClick={(e) => e.stopPropagation()}>
-          <div className='flex items-center justify-end gap-1'>
-            {nextAction.targetStatus && (
-              <Button
-                variant='ghost'
-                size='sm'
-                className='hidden h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground @min-[745px]/jobs:inline-flex'
-                onClick={() =>
-                  isPresent && onStatusChange(job, nextAction.targetStatus!)
-                }
+            <Button
+              ref={openerRef}
+              type='button'
+              variant='ghost'
+              aria-current={current || undefined}
+              aria-label={
+                isSelectMode
+                  ? '选择 ' + job.position
+                  : '查看 ' + job.company + ' ' + job.position
+              }
+              className='block h-auto min-w-0 flex-1 self-stretch border-0 p-0 text-left hover:bg-transparent dark:hover:bg-transparent'
+              onClick={(event) => {
+                event.stopPropagation()
+                handleRowClick()
+              }}
+            >
+              <span
+                className='block truncate text-[15px] leading-6 font-semibold'
+                title={job.position}
               >
-                {nextAction.label}
-                <ArrowRight />
-              </Button>
-            )}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant='ghost' size='icon-sm' aria-label='更多操作'>
-                  <MoreHorizontal />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                inert={!isPresent}
-                aria-hidden={!isPresent || undefined}
-                align='end'
-                onClick={(e) => e.stopPropagation()}
+                {job.position}
+              </span>
+              <span
+                className={cn(
+                  'mt-1 flex min-w-0 items-center gap-1 text-sm leading-5 font-normal text-muted-foreground',
+                  current && 'font-medium text-indigo-600 dark:text-indigo-300',
+                )}
               >
-                <DropdownMenuGroup>
-                  <DropdownMenuItem
-                    onClick={() => isPresent && openJobDrawer(job)}
+                <span className='truncate' title={job.company}>
+                  {job.company}
+                </span>
+                <span className='shrink-0'>· {statusConfig.label}</span>
+              </span>
+            </Button>
+            <div className='flex shrink-0 flex-col items-end'>
+              <div className='flex h-6 items-center'>
+                {date && (
+                  <time
+                    dateTime={job.next_action_date ?? undefined}
+                    title={job.next_action || undefined}
+                    className={cn(
+                      'text-[13px] font-medium tabular-nums',
+                      date.tone,
+                    )}
                   >
-                    查看详情
-                  </DropdownMenuItem>
-                  {job.job_url && (
-                    <DropdownMenuItem asChild>
-                      <a
-                        href={job.job_url}
-                        target='_blank'
-                        rel='noopener noreferrer'
-                      >
-                        <ExternalLink data-icon='inline-start' />
-                        打开 JD
-                      </a>
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                  {APPLICATION_STATUS_ORDER.filter(
-                    (status) => status !== job.status,
-                  ).map((status) => (
-                    <DropdownMenuItem
-                      key={status}
-                      onClick={() => isPresent && onStatusChange(job, status)}
+                    {date.label}
+                  </time>
+                )}
+              </div>
+              <div
+                className='-mr-2 mt-1 flex h-5 items-center'
+                onClick={(event) => {
+                  if (!isSelectMode) event.stopPropagation()
+                }}
+              >
+                {isSelectMode ? (
+                  job.focused_at && (
+                    <Star
+                      aria-hidden
+                      className='mr-2 size-4 fill-amber-300 text-amber-500'
+                    />
+                  )
+                ) : (
+                  <>
+                    <div
+                      className='opacity-0 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(pointer:coarse)]:opacity-100'
+                      style={{
+                        transitionDuration: (reduce ? 0 : DURATION.fast) + 's',
+                      }}
                     >
-                      标记为
-                      {APPLICATION_STATUS_CONFIG[status].label}
-                    </DropdownMenuItem>
-                  ))}
-                  {job.status !== 'rejected' && (
-                    <DropdownMenuItem
-                      onClick={() =>
-                        isPresent && onStatusChange(job, 'rejected')
-                      }
-                    >
-                      终止流程
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => isPresent && onArchive(job)}>
-                  <Archive data-icon='inline-start' />
-                  {job.archived ? '取消归档' : '归档'}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  variant='destructive'
-                  onClick={() => isPresent && onDelete(job)}
-                >
-                  <Trash2 data-icon='inline-start' />
-                  删除
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant='ghost'
+                            size='icon-sm'
+                            aria-label={
+                              '更多操作：' + job.company + ' ' + job.position
+                            }
+                          >
+                            <MoreHorizontal />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent
+                          inert={!isPresent}
+                          aria-hidden={!isPresent || undefined}
+                          align='end'
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <DropdownMenuGroup>
+                            <DropdownMenuItem
+                              onClick={() => isPresent && openJobDrawer(job)}
+                            >
+                              查看详情
+                            </DropdownMenuItem>
+                            {job.job_url && (
+                              <DropdownMenuItem asChild>
+                                <a
+                                  href={job.job_url}
+                                  target='_blank'
+                                  rel='noopener noreferrer'
+                                >
+                                  <ExternalLink data-icon='inline-start' />
+                                  查看职位链接
+                                </a>
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuGroup>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuGroup>
+                            {APPLICATION_STATUS_ORDER.filter(
+                              (status) => status !== job.status,
+                            ).map((status) => (
+                              <DropdownMenuItem
+                                key={status}
+                                onClick={() =>
+                                  isPresent && onStatusChange(job, status)
+                                }
+                              >
+                                标记为
+                                {APPLICATION_STATUS_CONFIG[status].label}
+                              </DropdownMenuItem>
+                            ))}
+                            {job.status !== 'rejected' && (
+                              <DropdownMenuItem
+                                onClick={() =>
+                                  isPresent && onStatusChange(job, 'rejected')
+                                }
+                              >
+                                终止流程
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuGroup>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            onClick={() => isPresent && onArchive(job)}
+                          >
+                            <Archive data-icon='inline-start' />
+                            {job.archived ? '取消归档' : '归档'}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            variant='destructive'
+                            onClick={() => isPresent && onDelete(job)}
+                          >
+                            <Trash2 data-icon='inline-start' />
+                            删除
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                    <FocusButton
+                      job={job}
+                      className={cn(
+                        !job.focused_at &&
+                          'opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 [@media(pointer:coarse)]:opacity-100',
+                      )}
+                    />
+                  </>
+                )}
+              </div>
+            </div>
           </div>
         </td>
       </PresenceTableRow>

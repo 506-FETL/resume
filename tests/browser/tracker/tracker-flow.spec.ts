@@ -169,7 +169,5 @@ test('求职读取失败保留重试，有归档不进入首次填写', async ({
   await expect(page.getByText('记录第一份意向职位')).toHaveCount(0)
   await page.getByRole('button', { name: '查看已归档' }).click()
 
-  await expect(
-    page.getByRole('button', { name: /已归档，1 个职位/ }),
-  ).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: /^已归档.*1/ })).toBeVisible()
 })

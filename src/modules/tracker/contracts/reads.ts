@@ -49,6 +49,7 @@ export interface TrackerFilters {
 }
 
 export interface TrackerCursor {
+  rank?: string
   id: string
   time: string
   created: string
@@ -65,6 +66,7 @@ export type JobDetails = Pick<
 export type JobApplicationProgress = Pick<
   JobApplication,
   | 'status'
+  | 'board_rank'
   | 'workflow_revision'
   | 'next_action'
   | 'next_action_date'
@@ -88,7 +90,8 @@ export interface CompanyFacts {
   active: number
 }
 
-export type TrackerCompanyOption = Pick<TrackerCompany, 'id' | 'name'>
+export type TrackerCompanyOption = Pick<TrackerCompany, 'id' | 'name'> &
+  Partial<Pick<TrackerCompany, 'logo'>>
 
 export type JobOptionSummary = Pick<
   JobApplication,

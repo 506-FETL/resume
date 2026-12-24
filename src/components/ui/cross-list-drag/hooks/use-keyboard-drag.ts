@@ -38,7 +38,7 @@ export function useKeyboardDrag({
 
     if (!container) return ''
 
-    return `已移动到${container.label}第 ${next.index + 1} 位`
+    return `准备移到${container.label}第 ${next.index + 1} 位`
   }, [])
 
   const handleKeyboardDrag = useCallback(
@@ -109,11 +109,7 @@ export function useKeyboardDrag({
 
         finishSession()
 
-        setLiveMessage(
-          finalDestination
-            ? `已放置，${describeDestination(finalDestination)}`
-            : '已取消拖动',
-        )
+        setLiveMessage(finalDestination ? '已放下拖动项目' : '已取消拖动')
 
         return
       }
@@ -126,7 +122,13 @@ export function useKeyboardDrag({
       event.preventDefault()
       event.stopPropagation()
 
-      const containers = [...containersRef.current.values()]
+      const containers = [...containersRef.current.values()].sort(
+        (left, right) =>
+          left.element.compareDocumentPosition(right.element) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+            ? -1
+            : 1,
+      )
 
       const currentDestination = session.destination ?? {
         containerId: session.sourceId,

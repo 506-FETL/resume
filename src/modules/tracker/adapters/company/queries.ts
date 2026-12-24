@@ -32,7 +32,7 @@ export async function readJobWorkflow(
   } = await supabase
     .from('company')
     .select(
-      'id,user_id,created_at,updated_at,workflow_revision,company,company_logo,tracker_company_id,recruitment_batch,referred_from_job_id,position,location,salary,job_url,resume_id,status,stage_details,interview_sub_stages,archived,next_action,next_action_date,activities,focused_at,job_submissions(id,is_primary,supplemented_at)',
+      'id,user_id,created_at,updated_at,board_rank,workflow_revision,company,company_logo,tracker_company_id,recruitment_batch,referred_from_job_id,position,location,salary,job_url,resume_id,status,stage_details,interview_sub_stages,archived,next_action,next_action_date,activities,focused_at,job_submissions(id,is_primary,supplemented_at)',
     )
     .eq('user_id', user.id)
     .eq('id', id)
@@ -105,7 +105,7 @@ export async function getCompanyProgressById(
   } = await supabase
     .from('company')
     .select(
-      'workflow_revision,next_action,next_action_date,status,stage_details,interview_sub_stages,activities,updated_at,job_submissions(id,is_primary,supplemented_at)',
+      'workflow_revision,next_action,next_action_date,status,stage_details,interview_sub_stages,activities,updated_at,board_rank,job_submissions(id,is_primary,supplemented_at)',
     )
     .eq('user_id', user.id)
     .eq('id', id)

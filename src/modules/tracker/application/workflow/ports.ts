@@ -11,6 +11,7 @@ import type {
 import type {
   JobApplication,
   ApplicationStatus,
+  BoardPlacement,
   ReopenProcessInput,
 } from '../../contracts/jobs'
 import type {
@@ -42,6 +43,10 @@ export interface WorkflowPorts
 }
 
 export interface WorkflowReads {
+  listJobSubmissions(
+    jobId: string,
+    guard: TrackerRequestGuard,
+  ): Promise<JobSubmission[]>
   readJobWorkflow(
     id: string,
     guard: TrackerRequestGuard,
@@ -73,6 +78,16 @@ export interface WorkflowReads {
 export type SubmissionCleanupOutcome = 'cleared' | 'pending' | 'unknown'
 
 export interface WorkflowCommands {
+  updateCompanyLogo(
+    id: string,
+    logo: string,
+  ): Promise<{ logo: string; changes: Record<string, string> }>
+  moveTrackerJob(
+    job: JobApplication,
+    placement: BoardPlacement,
+    patch: JobFieldsPatch,
+    guard: TrackerRequestGuard,
+  ): Promise<JobApplication>
   updateCompany(
     id: string,
     patch: JobFieldsPatch,
@@ -90,6 +105,7 @@ export interface WorkflowCommands {
   reopenTrackerProcess(
     input: ReopenProcessInput,
     guard: TrackerRequestGuard,
+    job?: JobApplication,
   ): Promise<
     Pick<
       JobApplication,
@@ -101,6 +117,7 @@ export interface WorkflowCommands {
       | 'interview_sub_stages'
       | 'activities'
       | 'archived'
+      | 'board_rank'
       | 'updated_at'
     >
   >

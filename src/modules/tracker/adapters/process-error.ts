@@ -101,6 +101,9 @@ export function trackerProcessError(
     return new WorkflowRevisionConflict(cause)
 
   const messages: Record<string, string> = {
+    tracker_board_conflict: '卡片位置已变化，请重新加载看板后重试。',
+    invalid_board_placement: '目标位置已变化，请重新拖动。',
+    invalid_company_logo: '公司标志无效，请重新选择。',
     active_process_conflict:
       '这家公司已有进行中的岗位，请先结束该流程，或修改公司的并行规则。',
     submission_required: '请先记录本次投递，原件可以不附。',

@@ -1,3 +1,4 @@
+import type { JobDeletionTarget } from '@/modules/tracker/contracts/commands'
 import { useSharedLayoutId } from '@/hooks/rendering/use-shared-layout-id'
 import { DrawerEditForm, DrawerStageDetail } from './deferred-sections'
 import { useSearchParams } from 'react-router-dom'
@@ -23,19 +24,22 @@ import {
   isTrackerAccountScopeCurrent,
   isTrackerAccountScopeError,
 } from '@/store/tracker/account-scope'
-import useTrackerStore, { getTrackerConflictAction } from '../../store'
+import { getTrackerConflictAction } from '../../store/conflict'
+import useTrackerStore from '../../store'
+import {
+  changeStatusInView,
+  showStatusChangeError,
+} from '../../store/status-change'
 import { selectTrackerDrawerJob } from '../../store/selectors'
-import type { JobDeletionTarget } from '@/modules/tracker/contracts/commands'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 type ConfirmKind = 'reject' | 'delete' | 'jump-offer'
 
-export function useJobDrawer() {
+export function useJobDrawer(embedded?: 'board' | 'list') {
   const {
     selectedJob,
     drawerOpen,
     closeJobDrawer,
-    changeJobStatus,
     saveJobFields,
     deleteJob,
     flushWorkflow,
@@ -44,7 +48,6 @@ export function useJobDrawer() {
       selectedJob: selectTrackerDrawerJob(state),
       drawerOpen: state.drawerOpen,
       closeJobDrawer: state.closeJobDrawer,
-      changeJobStatus: state.changeJobStatus,
       saveJobFields: state.saveJobFields,
       deleteJob: state.deleteJob,
       flushWorkflow: state.flushWorkflow,
@@ -57,19 +60,25 @@ export function useJobDrawer() {
   const [routeParams] = useSearchParams()
   const routeTab = routeParams.get('tab')
   const routeJobId = routeParams.get('jobId')
-  const [activeTab, setActiveTab] = useState<DrawerTab>('follow-up')
+  const defaultTab = embedded === 'board' ? 'interview' : 'follow-up'
+  const [activeTab, setActiveTab] = useState<DrawerTab>(defaultTab)
   const [isEditing, setIsEditing] = useState(false)
+  const editOriginRef = useRef<'main' | 'description' | null>(null)
+
+  const startEditing = (origin: 'main' | 'description' = 'main') => {
+    editOriginRef.current = origin
+    setIsEditing(true)
+  }
 
   const [viewingStage, setViewingStage] = useState<ApplicationStatus | null>(
     null,
   )
 
-  const [confirmKind, setConfirmKind] = useState<ConfirmKind>('reject')
-
   const [deleteTarget, setDeleteTarget] = useState<JobDeletionTarget | null>(
     null,
   )
 
+  const [confirmKind, setConfirmKind] = useState<ConfirmKind>('reject')
   const [confirmOpen, setConfirmOpen] = useState(false)
   const confirmTriggerRef = useRef<HTMLElement | null>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
@@ -85,7 +94,9 @@ export function useJobDrawer() {
       const focused = document.activeElement
       const popup = element.closest('[data-slot="drawer-popup"]')
 
-      if (focused instanceof HTMLElement && !popup?.contains(focused))
+      if (editOriginRef.current || popup?.contains(focused)) return
+
+      if (focused instanceof HTMLElement)
         drawerTriggerRef.current =
           focused === document.body || focused === document.documentElement
             ? null
@@ -102,15 +113,33 @@ export function useJobDrawer() {
 
     setActiveTab(
       selectedJob?.id === routeJobId &&
-        (routeTab === 'documents' || routeTab === 'interview')
+        (routeTab === 'documents' ||
+          routeTab === 'interview' ||
+          routeTab === 'description' ||
+          routeTab === 'follow-up')
         ? routeTab
-        : 'follow-up',
+        : defaultTab,
     )
 
+    editOriginRef.current = null
     setIsEditing(false)
     setViewingStage(null)
     setConfirmOpen(false)
-  }, [selectedJob?.id, drawerOpen, routeJobId, routeTab])
+  }, [selectedJob?.id, drawerOpen, routeJobId, routeTab, defaultTab])
+
+  // 拖动和详情菜单都会先显示新阶段，只有收到新版本才退出历史查看。
+  const confirmedStageRef = useRef(selectedJob)
+
+  useLayoutEffect(() => {
+    const previous = confirmedStageRef.current
+
+    if (previous && selectedJob && previous.id === selectedJob.id) {
+      if (previous.workflow_revision === selectedJob.workflow_revision) return
+      if (previous.status !== selectedJob.status) setViewingStage(null)
+    }
+
+    confirmedStageRef.current = selectedJob
+  }, [selectedJob])
 
   useEffect(() => {
     if (!drawerOpen) return
@@ -122,6 +151,19 @@ export function useJobDrawer() {
     )
       DrawerStageDetail.preload().catch(() => {})
   }, [activeTab, drawerOpen, isEditing, selectedJob?.status, viewingStage])
+
+  useLayoutEffect(() => {
+    if (!drawerOpen || isEditing || !editOriginRef.current) return
+
+    const trigger = document.querySelector<HTMLElement>(
+      `[data-tracker-edit="${editOriginRef.current}"]`,
+    )
+
+    editOriginRef.current = null
+    trigger?.focus({ preventScroll: true })
+  }, [drawerOpen, isEditing])
+
+  const finishEditing = () => setIsEditing(false)
 
   const handleOpenChange = (
     newOpen: boolean,
@@ -161,37 +203,26 @@ export function useJobDrawer() {
 
       return
     }
+    if (!newOpen && isEditing && details?.reason === 'escape-key') {
+      details.cancel()
+      finishEditing()
+
+      return
+    }
     if (!newOpen) {
       closeJobDrawer()
     }
   }
 
-  const handleSaved = () => setIsEditing(false)
-
   const handleProgressChange = (newStatus: ApplicationStatus) => {
     if (!selectedJob) return
 
-    const scope = getTrackerAccountScope()
-    const { id, status } = selectedJob
-
-    changeJobStatus(id, newStatus)
-      .then(() => {
-        const current = selectTrackerDrawerJob(useTrackerStore.getState())
-
-        if (
-          isTrackerAccountScopeCurrent(scope) &&
-          current?.id === id &&
-          current.status !== status
-        )
-          setViewingStage(null)
-      })
-      .catch((error) => {
-        if (!isTrackerAccountScopeError(error))
-          toast.error('更新失败', {
-            description: getTrackerErrorMessage(error),
-            action: getTrackerConflictAction(error),
-          })
-      })
+    changeStatusInView(
+      selectedJob.id,
+      newStatus,
+      isMobile,
+      selectedJob.workflow_revision,
+    ).catch(showStatusChangeError)
   }
 
   const openConfirmation = (kind: ConfirmKind) => {
@@ -246,9 +277,7 @@ export function useJobDrawer() {
     } catch (error) {
       if (isTrackerAccountScopeError(error)) return
 
-      toast.error(
-        getTrackerErrorMessage(error, '无法确认删除结果，请刷新后核对。'),
-      )
+      toast.error('删除失败', { description: getTrackerErrorMessage(error) })
     }
   }
 
@@ -256,14 +285,39 @@ export function useJobDrawer() {
     if (!selectedJob) return
 
     const next = !selectedJob.archived
+    const scope = getTrackerAccountScope()
 
-    try {
-      await saveJobFields(selectedJob.id, { archived: next }, selectedJob)
-    } catch (error) {
-      if (isTrackerAccountScopeError(error)) return
+    const save = async (archived: boolean) => {
+      if (!isTrackerAccountScopeCurrent(scope)) return false
 
-      toast.error('操作失败', { description: getTrackerErrorMessage(error) })
+      try {
+        await saveJobFields(
+          selectedJob.id,
+          { archived },
+          { ...selectedJob, archived: !archived },
+        )
+
+        return isTrackerAccountScopeCurrent(scope)
+      } catch (error) {
+        if (isTrackerAccountScopeCurrent(scope))
+          toast.error(archived ? '归档失败' : '取消归档失败', {
+            description: getTrackerErrorMessage(error),
+            action: getTrackerConflictAction(error),
+          })
+
+        return false
+      }
     }
+
+    if (await save(next))
+      toast.success(next ? '已归档职位' : '已取消归档', {
+        action: {
+          label: '撤销',
+          onClick: () => {
+            save(!next)
+          },
+        },
+      })
   }
 
   return {
@@ -276,7 +330,7 @@ export function useJobDrawer() {
     activeTab,
     setActiveTab,
     isEditing,
-    setIsEditing,
+    startEditing,
     viewingStage,
     setViewingStage,
     deleteTarget,
@@ -289,7 +343,7 @@ export function useJobDrawer() {
     tabElementsRef,
     setCloseButtonRef,
     handleOpenChange,
-    handleSaved,
+    finishEditing,
     handleProgressChange,
     openConfirmation,
     handleStageJump,

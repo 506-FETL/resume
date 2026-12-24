@@ -1,18 +1,13 @@
-import { Archive, CheckSquare, Flag } from 'lucide-react'
-import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import { CheckSquare, Plus, X } from 'lucide-react'
+import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import { useShallow } from 'zustand/react/shallow'
 import { Button } from '@/components/ui/button'
-import { TrackerSearch } from './search'
-import { useIsMobile } from '@/hooks/viewport/use-mobile'
-import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import useTrackerStore from '../../store'
 import BatchActions from '../batch-actions'
 import { BoardNavigation } from './board-navigation'
-import { CompanyPicker } from '../drawer/company-picker'
-import MobileStageFilter from '../mobile-stage-filter'
-import OverviewBar from '../overview-bar'
 import FilterMenu from './filter-menu'
+import { JobScope } from './scope'
 import SortMenu from './sort-menu'
 
 export default function TrackerToolbar({
@@ -22,193 +17,138 @@ export default function TrackerToolbar({
   visibleCount: number | null
   board: HTMLDivElement | null
 }) {
-  const {
-    counts,
-    error,
-    isInitialized,
-    viewMode,
-    showArchived,
-    setShowArchived,
-    isSelectMode,
-    enterSelectMode,
-    exitSelectMode,
-    filterCompanyId,
-    focusedOnly,
-    setFilterCompanyId,
-    groupByCompany,
-    setGroupByCompany,
-  } = useTrackerStore(
+  const { viewMode, selecting, busy, adding, archived } = useTrackerStore(
     useShallow((state) => ({
-      counts: state.historyCounts,
-      error: state.error,
-      isInitialized: state.isInitialized,
       viewMode: state.viewMode,
-      showArchived: state.showArchived,
-      setShowArchived: state.setShowArchived,
-      isSelectMode: state.isSelectMode,
-      enterSelectMode: state.enterSelectMode,
-      exitSelectMode: state.exitSelectMode,
-      filterCompanyId: state.filterCompanyId,
-      focusedOnly: state.focusedOnly,
-      setFilterCompanyId: state.setFilterCompanyId,
-      groupByCompany: state.groupByCompany,
-      setGroupByCompany: state.setGroupByCompany,
+      selecting: state.isSelectMode,
+      busy: !state.isInitialized && !state.error,
+      adding: state.quickAdd,
+      archived: state.showArchived,
     })),
   )
 
-  const reduce = useReducedMotion()
-  const isMobile = useIsMobile()
-  const effectiveViewMode = isMobile ? 'list' : viewMode
-
-  const archivedCount = counts?.archivedTotal ?? null
-
-  const busy = !isInitialized && !error
-
-  const actionTransition = {
-    transitionDuration: `${reduce ? 0 : DURATION.fast}s`,
-    transitionTimingFunction: `cubic-bezier(${EASE.out.join(',')})`,
-  }
-
-  const actionTools = (
-    <div
-      role='group'
-      aria-label='职位工具'
-      className='flex shrink-0 items-center'
-    >
-      <Button
-        title='重点关注'
-        id='tracker-focus-filter'
-        variant={focusedOnly ? 'secondary' : 'ghost'}
-        size='icon'
-        aria-label='重点关注'
-        aria-pressed={focusedOnly}
-        className={cn(
-          'size-9 rounded-lg md:@min-[620px]/tracker:[@media(pointer:coarse)]:size-11',
-          focusedOnly
-            ? 'text-red-600 hover:text-red-600 dark:text-red-400 dark:hover:text-red-400'
-            : 'text-muted-foreground',
-        )}
-        style={actionTransition}
-        onClick={() => useTrackerStore.getState().setFocusedOnly(!focusedOnly)}
-      >
-        <Flag
-          className='size-4'
-          fill={focusedOnly ? 'currentColor' : 'none'}
-          aria-hidden
-        />
-      </Button>
-      <Button
-        title='已归档'
-        variant={showArchived ? 'secondary' : 'ghost'}
-        size='icon'
-        className={cn(
-          'size-9 rounded-lg md:@min-[620px]/tracker:[@media(pointer:coarse)]:size-11',
-          !showArchived && 'text-muted-foreground',
-        )}
-        style={actionTransition}
-        aria-label={
-          archivedCount === null ? '已归档' : `已归档，${archivedCount} 个职位`
-        }
-        aria-pressed={showArchived}
-        onClick={() => setShowArchived(!showArchived)}
-      >
-        <Archive className='size-4' aria-hidden />
-      </Button>
-      <Button
-        variant={isSelectMode ? 'secondary' : 'ghost'}
-        size='icon'
-        className={cn(
-          'size-9 rounded-lg md:@min-[620px]/tracker:[@media(pointer:coarse)]:size-11',
-          !isSelectMode && 'text-muted-foreground',
-        )}
-        style={actionTransition}
-        aria-pressed={isSelectMode}
-        title='批量管理'
-        id='tracker-batch-toggle'
-        aria-label={isSelectMode ? '退出批量管理' : '批量管理'}
-        onClick={isSelectMode ? exitSelectMode : enterSelectMode}
-      >
-        <CheckSquare className='size-4' aria-hidden />
-      </Button>
-    </div>
-  )
-
-  const listTools = (
-    <>
-      <Button
-        variant={groupByCompany ? 'secondary' : 'ghost'}
-        size='sm'
-        className='px-2 text-xs'
-        aria-pressed={groupByCompany}
-        onClick={() => setGroupByCompany(!groupByCompany)}
-      >
-        按公司分组
-      </Button>
-      <SortMenu />
-    </>
-  )
+  const mobile = useIsMobile()
+  const isBoard = !mobile && viewMode === 'board'
 
   return (
-    <div className='mb-3 shrink-0 [@media(max-height:570px)]:max-h-[calc(100%-6rem)] [@media(max-height:570px)]:overflow-y-auto [@media(max-height:570px)]:overscroll-contain'>
-      <div className='flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2'>
-        <span className='sr-only' role='status'>
-          {busy
-            ? '正在加载职位'
-            : error && !isInitialized
-              ? '职位数量暂不可用'
-              : visibleCount === null
-                ? '职位数量暂不可用'
-                : `当前显示 ${visibleCount} 个职位`}
-        </span>
-        {!isMobile && <OverviewBar />}
+    <div
+      className={cn(
+        'shrink-0 [@media(max-height:570px)]:max-h-[calc(100%-6rem)] [@media(max-height:570px)]:overflow-y-auto [@media(max-height:570px)]:overscroll-contain',
+        isBoard
+          ? 'tracker-board-tools flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-4 py-4 @max-[460px]/tracker:gap-x-0 @max-[360px]/tracker:px-2 @min-[840px]/tracker:px-7 @min-[1020px]/tracker:gap-x-5'
+          : 'px-3 pt-3 @min-[355px]/tracker:px-[18px] md:pt-[22px]',
+      )}
+    >
+      <span className='sr-only' role='status'>
+        {busy
+          ? '正在加载职位'
+          : visibleCount === null
+            ? '职位数量暂不可用'
+            : `当前显示 ${visibleCount} 个职位`}
+      </span>
+      <div
+        className={cn(
+          'flex min-w-0 items-center gap-2.5',
+          isBoard
+            ? '@container/board-search w-full @min-[645px]/tracker:flex-1'
+            : 'mb-4',
+          isBoard &&
+            (selecting
+              ? '@min-[1120px]/tracker:max-w-[324px]'
+              : '@min-[645px]/tracker:max-w-[242px] @min-[1020px]/tracker:max-w-[324px]'),
+        )}
+      >
+        <FilterMenu />
+        {!isBoard && !archived && !mobile && (
+          <Button
+            variant='outline'
+            size='icon-lg'
+            aria-label={adding ? '收起快记' : '快速新增职位'}
+            aria-expanded={adding}
+            aria-controls='tracker-quick-slot-list'
+            disabled={selecting || busy}
+            className='rounded-[10px] border-[#dcdeed] shadow-none aria-expanded:bg-indigo-500/10 aria-expanded:text-indigo-600 dark:border-input'
+            onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true })
+
+              const state = useTrackerStore.getState()
+
+              if (adding) state.closeAddDrawer()
+              else {
+                document
+                  .getElementById('tracker-quick-slot-list')
+                  ?.parentElement?.parentElement?.scrollTo?.({ top: 0 })
+
+                state.openQuickAdd(state.filterStatus ?? undefined)
+              }
+            }}
+          >
+            {adding ? <X className='size-5' /> : <Plus className='size-5' />}
+          </Button>
+        )}
+      </div>
+      <div
+        className={cn(
+          'flex min-w-0 items-center',
+          isBoard
+            ? 'contents'
+            : 'gap-1 border-b @min-[345px]/tracker:gap-3 @min-[370px]/tracker:gap-5',
+        )}
+      >
+        {(isBoard || !selecting) && <JobScope board={isBoard} />}
         <div
+          role='group'
+          aria-label='职位工具'
           className={cn(
-            'order-1 flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1',
-            effectiveViewMode === 'board'
-              ? '@min-[1080px]/tracker:order-none @min-[1080px]/tracker:ml-auto @min-[1080px]/tracker:w-auto'
-              : '@min-[1190px]/tracker:order-none @min-[1190px]/tracker:ml-auto @min-[1190px]/tracker:w-auto',
+            'flex shrink-0 items-center text-foreground/75',
+            isBoard
+              ? 'ml-auto max-w-full flex-wrap gap-1 @max-[460px]/tracker:gap-0 @max-[460px]/tracker:[&>span]:hidden @min-[1020px]/tracker:gap-2'
+              : 'gap-1',
+            selecting && isBoard && '@max-[1120px]/tracker:w-full',
+            selecting && !isBoard && 'min-h-[50px] w-full',
           )}
         >
-          <div className='flex min-w-0 basis-full items-center gap-2 md:max-w-md md:flex-[1_1_14rem] @min-[1080px]/tracker:w-[19rem] @min-[1080px]/tracker:flex-none'>
-            <TrackerSearch isMobile={isMobile} />
-            <FilterMenu mobile={isMobile} />
-          </div>
-          {isMobile && (
-            <div className='basis-full'>
-              <MobileStageFilter />
-            </div>
+          {!selecting && (
+            <>
+              <SortMenu board={isBoard} />
+              <span className='h-3.5 w-px bg-border' aria-hidden />
+              <Button
+                id='tracker-batch-toggle'
+                variant='ghost'
+                aria-label='批量管理'
+                className={
+                  isBoard ? 'gap-2 rounded-lg px-2' : 'pr-0 pl-1.5 text-[13px]'
+                }
+                onClick={() => {
+                  useTrackerStore.getState().enterSelectMode()
+
+                  requestAnimationFrame(() => {
+                    const control = document.getElementById(
+                      visibleCount === 0
+                        ? 'tracker-batch-exit'
+                        : 'tracker-select-all',
+                    )
+
+                    control?.focus({ preventScroll: true })
+                  })
+                }}
+              >
+                {isBoard && <CheckSquare />}
+                <span className={isBoard ? '@max-[725px]/tracker:hidden' : ''}>
+                  多选
+                </span>
+              </Button>
+            </>
           )}
-          <div className='min-w-0 flex-1 md:w-32 @min-[600px]/tracker:w-36 md:flex-none @min-[1080px]/tracker:w-[8.25rem]'>
-            <label htmlFor='tracker-company-filter' className='sr-only'>
-              按公司筛选
-            </label>
-            <CompanyPicker
-              id='tracker-company-filter'
-              value={filterCompanyId}
-              onChange={setFilterCompanyId}
-              allLabel='全部公司'
-              feedbackPlacement='inline'
-              inputClassName={
-                isMobile
-                  ? 'h-9 border-transparent bg-transparent shadow-none dark:bg-transparent [&>input]:pl-0'
-                  : 'h-9 rounded-lg shadow-none'
-              }
-            />
-          </div>
-          <div className='ml-auto'>{actionTools}</div>
-        </div>
-        {!isMobile &&
-          (effectiveViewMode === 'board' ? (
-            <div className='ml-auto @min-[1080px]/tracker:ml-0'>
+          <BatchActions selectableCount={visibleCount} />
+          {isBoard && (
+            <>
+              <span className='h-3.5 w-px bg-border' aria-hidden />
               <BoardNavigation board={board} />
-            </div>
-          ) : (
-            <div className='order-2 ml-auto flex gap-1 @min-[705px]/tracker:order-none @min-[1190px]/tracker:ml-0'>
-              {listTools}
-            </div>
-          ))}
+            </>
+          )}
+        </div>
       </div>
-      <BatchActions selectableCount={visibleCount ?? 0} />
     </div>
   )
 }

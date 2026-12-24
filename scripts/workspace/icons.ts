@@ -47,6 +47,7 @@ export const workspaceIcons = new Set([
   'palette',
   'check-check',
   'list-filter',
+  'sliders-horizontal',
   'list-checks',
   'triangle-alert',
   'info',

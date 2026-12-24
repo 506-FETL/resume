@@ -1,7 +1,5 @@
 import { companyJobsChanged } from '@/store/tracker/company-reads'
-import { assertWorkflowRevision } from '@/modules/tracker/contracts/commands'
-import { WorkflowRevisionConflict } from '@/modules/tracker/contracts/errors'
-import { decideJobTransition } from '@/modules/tracker/domain/process/workflow'
+import { createTrackerTransitions } from './transitions'
 import { create } from 'zustand'
 import {
   assertTrackerAccountScope,
@@ -14,7 +12,7 @@ import { createTrackerPersistence } from './workflow-save'
 import { createTrackerView } from './view'
 import { createTrackerCompanies } from './companies'
 import { createTrackerSubmissions } from './submissions'
-import { filterJobs } from '@/modules/tracker/domain/process/filtering'
+import { createTrackerSelection } from './selection'
 import type { TrackerStore } from './types'
 
 let pendingDrawerOpenFrame: number | null = null
@@ -29,123 +27,26 @@ function cancelPendingDrawerOpen() {
 const useTrackerStore = create<TrackerStore>()((set, get) => {
   const persistence = createTrackerPersistence(get, set)
 
+  function prepareCloseDrawer() {
+    const pending = pendingDrawerOpenFrame !== null
+
+    cancelPendingDrawerOpen()
+
+    const id = get().selectedJob?.id
+
+    if (id)
+      get()
+        .flushWorkflow(id)
+        .catch(() => {})
+
+    return pending
+  }
+
   return {
     ...persistence,
     ...createTrackerCompanies(get, set),
     ...createTrackerSubmissions(get, set),
-    correctJobStatus: (...args) => get().changeJobStatus(...args),
-    reopenQueue: [],
-    requestReopen: async (jobId, target = 'interview') => {
-      const scope = getTrackerAccountScope()
-      const snapshot = await persistence.prepareWorkflowCommand(jobId)
-
-      assertTrackerAccountScope(scope)
-
-      return new Promise<void>((resolve) => {
-        if (
-          snapshot.status !== 'rejected' ||
-          get().reopenQueue.some((request) => request.jobId === jobId)
-        )
-          return resolve()
-
-        set((state) => ({
-          reopenQueue: [
-            ...state.reopenQueue,
-            {
-              jobId,
-              target,
-              eventId: crypto.randomUUID(),
-              expectedRevision: snapshot.revision,
-              expectedArchived: snapshot.archived,
-              resolve,
-            },
-          ],
-        }))
-      })
-    },
-    finishReopen: () => {
-      const current = get().reopenQueue[0]
-
-      set((state) => ({ reopenQueue: state.reopenQueue.slice(1) }))
-      current?.resolve()
-    },
-    submissionQueue: [],
-    requestSubmission: async (jobId) => {
-      const scope = getTrackerAccountScope()
-      const snapshot = await persistence.prepareWorkflowCommand(jobId)
-
-      assertTrackerAccountScope(scope)
-
-      return new Promise<void>((resolve) => {
-        if (get().submissionQueue.some((request) => request.jobId === jobId))
-          return resolve()
-
-        set((state) => ({
-          submissionQueue: [
-            ...state.submissionQueue,
-            {
-              id: crypto.randomUUID(),
-              jobId,
-              expectedWorkflowRevision: snapshot.revision,
-              resolve,
-            },
-          ],
-        }))
-      })
-    },
-    finishSubmission: () => {
-      const current = get().submissionQueue[0]
-
-      set((state) => ({
-        submissionQueue: state.submissionQueue.slice(1),
-      }))
-
-      current?.resolve()
-    },
-    changeJobStatus: async (id, target, fields = {}, expectedRevision) => {
-      const scope = getTrackerAccountScope()
-      let job = get().jobs.find((row) => row.id === id)
-
-      if (!job) {
-        await get().ensureJobLoaded(id)
-        assertTrackerAccountScope(scope)
-        job = get().jobs.find((row) => row.id === id)
-      }
-      if (!job) throw new Error('该职位已删除或不可用')
-
-      if (
-        expectedRevision !== undefined &&
-        job.workflow_revision !== expectedRevision
-      )
-        throw new WorkflowRevisionConflict()
-
-      const decision = decideJobTransition(job, target)
-
-      if (decision.kind === 'reopen')
-        return get().requestReopen(id, decision.target)
-      if (decision.kind === 'record-submission')
-        return get().requestSubmission(id)
-
-      if (job.workflowLoaded === false) {
-        const origin = job.workflow_revision
-
-        await get().ensureJobLoaded(id)
-        assertTrackerAccountScope(scope)
-
-        const loaded = get().jobs.find((row) => row.id === id)
-
-        if (!loaded || origin === undefined)
-          throw new WorkflowRevisionConflict()
-
-        assertWorkflowRevision(loaded, origin)
-      }
-
-      const snapshot = await persistence.prepareWorkflowCommand(id)
-
-      assertTrackerAccountScope(scope)
-
-      return persistence.changeJobStatus(id, target, fields, snapshot.revision)
-    },
+    ...createTrackerTransitions(get, set, persistence),
     // 初始状态
     jobs: [],
     accountScope: getTrackerAccountScope(),
@@ -163,6 +64,9 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
 
     // 筛选
     filterStatus: null,
+    filterStages: [],
+    filterLocation: '',
+    boardSort: 'manual',
     metricFilter: null,
     searchKeyword: '',
     showArchived: false,
@@ -179,10 +83,13 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
     selectedJob: null,
     drawerOpen: false,
     addDrawerOpen: false,
+    quickAdd: false,
+    addDraft: null,
     referralSourceId: null,
+    addInitialStatus: 'saved',
 
     // 共享状态操作
-    ...createTrackerView(set),
+    ...createTrackerView(get, set, prepareCloseDrawer),
     setFocusedOnly: (value) =>
       set({ focusedOnly: value, boardTarget: null, selectedIds: new Set() }),
     toggleJobFocus: async (id, focused, original) => {
@@ -218,75 +125,15 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
       set((state) =>
         state.sortBy === sortBy
           ? { sortDir: state.sortDir === 'asc' ? 'desc' : 'asc' }
-          : { sortBy, sortDir: 'desc' },
+          : {
+              sortBy,
+              sortDir:
+                sortBy === 'followUp' || sortBy === 'company' ? 'asc' : 'desc',
+            },
       ),
     toggleRejectedCollapsed: () =>
       set((state) => ({ rejectedCollapsed: !state.rejectedCollapsed })),
-    enterSelectMode: () => set({ isSelectMode: true, selectedIds: new Set() }),
-    exitSelectMode: () => set({ isSelectMode: false, selectedIds: new Set() }),
-    toggleSelect: (id) => {
-      set((state) => {
-        const nextSelectedIds = new Set(state.selectedIds)
-
-        if (nextSelectedIds.has(id)) {
-          nextSelectedIds.delete(id)
-        } else {
-          nextSelectedIds.add(id)
-        }
-
-        return { selectedIds: nextSelectedIds }
-      })
-    },
-    selectAll: async () => {
-      const before = get()
-
-      if (!before.scopeComplete) await before.ensureAllJobs()
-
-      const state = get()
-
-      if (
-        !state.isSelectMode ||
-        !state.scopeComplete ||
-        !state.queryPeriod ||
-        before.queryPeriod !== state.queryPeriod ||
-        before.accountScope !== state.accountScope ||
-        before.showArchived !== state.showArchived ||
-        before.filterStatus !== state.filterStatus ||
-        before.metricFilter !== state.metricFilter ||
-        before.searchKeyword !== state.searchKeyword ||
-        before.filterCompanyId !== state.filterCompanyId ||
-        before.focusedOnly !== state.focusedOnly
-      )
-        return
-
-      const period = state.queryPeriod
-
-      set((state) => {
-        const inRange = state.jobs.filter((job) => state.viewJobIds.has(job.id))
-
-        const selectableJobs = filterJobs(
-          period,
-          state.filterCompanyId
-            ? inRange.filter(
-                (job) => job.tracker_company_id === state.filterCompanyId,
-              )
-            : inRange,
-          state.filterStatus,
-          state.searchKeyword,
-          state.showArchived,
-          state.metricFilter,
-          state.focusedOnly,
-        )
-
-        return {
-          selectedIds: selectableJobs.every((job) =>
-            state.selectedIds.has(job.id),
-          )
-            ? new Set()
-            : new Set(selectableJobs.map((job) => job.id)),
-        }
-      })
-    },
+    ...createTrackerSelection(get, set),
     openJobDrawer: (job) => {
       const current = get().jobs.find(
         (row) =>
@@ -307,7 +154,16 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
       const drawerWorkflowRead = get().ensureJobLoaded(job.id)
 
       drawerWorkflowRead.catch(() => {})
-      set({ selectedJob: current, drawerOpen: false, drawerWorkflowRead })
+
+      set({
+        selectedJob: current,
+        drawerWorkflowRead,
+        addDrawerOpen: false,
+        quickAdd: false,
+        referralSourceId: null,
+      })
+
+      if (get().drawerOpen) return
 
       // Base UI 需要先渲染一次关闭态的 Popup，下一帧切换 open 才能应用 starting-style。
       pendingDrawerOpenFrame = requestAnimationFrame(() => {
@@ -319,20 +175,34 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
       })
     },
     closeJobDrawer: () => {
-      cancelPendingDrawerOpen()
-
-      const id = get().selectedJob?.id
-
-      if (id)
-        get()
-          .flushWorkflow(id)
-          .catch(() => {})
-
+      prepareCloseDrawer()
       set({ drawerOpen: false })
     },
-    openAddDrawer: (sourceJob) =>
-      set({ addDrawerOpen: true, referralSourceId: sourceJob?.id ?? null }),
-    closeAddDrawer: () => set({ addDrawerOpen: false, referralSourceId: null }),
+    setAddDraft: (addDraft) => set({ addDraft }),
+    openQuickAdd: (status) => {
+      get().openAddDrawer(undefined, status)
+      set({ quickAdd: true })
+    },
+    openAddDrawer: (sourceJob, status) =>
+      set(({ addDraft }) => {
+        const draft = sourceJob ? null : addDraft
+
+        return {
+          addDrawerOpen: true,
+          quickAdd: false,
+          addInitialStatus: status ?? draft?.status ?? 'saved',
+          addDraft: draft && status ? { ...draft, status } : draft,
+          referralSourceId:
+            sourceJob?.id ?? draft?.referred_from_job_id ?? null,
+        }
+      }),
+    closeAddDrawer: () =>
+      set({
+        addDrawerOpen: false,
+        quickAdd: false,
+        addInitialStatus: 'saved',
+        referralSourceId: null,
+      }),
     removeJobs: (ids) => {
       const idsSet = ids instanceof Set ? ids : new Set(ids)
 
@@ -422,12 +292,17 @@ subscribeTrackerAccountScope(() => {
     isSelectMode: false,
     drawerOpen: false,
     addDrawerOpen: false,
+    quickAdd: false,
+    addDraft: null,
     saveStates: {},
     loading: false,
     error: null,
     isInitialized: false,
     searchKeyword: '',
     filterStatus: null,
+    filterStages: [],
+    filterLocation: '',
+    boardSort: 'manual',
     metricFilter: null,
     boardTarget: null,
     showArchived: false,
@@ -435,6 +310,7 @@ subscribeTrackerAccountScope(() => {
     focusedOnly: false,
     groupByCompany: false,
     referralSourceId: null,
+    addInitialStatus: 'saved',
   })
 })
 

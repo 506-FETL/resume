@@ -35,6 +35,13 @@ function useIdleNavigation(path: string) {
 export function SiteHeader() {
   const reduceMotion = useReducedMotion()
   const location = useLocation()
+  const { isMobile } = useSidebar()
+
+  const guest = useUserStore((state) => state.authStatus === 'anonymous')
+
+  const tracker =
+    !isMobile && !guest && location.pathname.replace(/\/$/, '') === '/tracker'
+
   const isResumeEditor = location.pathname.startsWith('/resume/editor')
 
   useIdleNavigation(location.pathname)
@@ -70,7 +77,14 @@ export function SiteHeader() {
           className='mx-2 h-4 data-vertical:self-center'
         />
       )}
-      {!isResumeEditor && <HeaderCrumbs />}
+      {tracker ? (
+        <div
+          id='tracker-page-header'
+          className='@container/actions min-w-0 flex-1'
+        />
+      ) : (
+        !isResumeEditor && <HeaderCrumbs />
+      )}
 
       <AnimatePresence mode='wait' initial={false}>
         {isResumeEditor && (

@@ -1,22 +1,9 @@
-import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
+import type { AddJobFormData } from '@/modules/tracker/contracts/jobs'
+import type { useAddJob } from './use-add-job'
 
-export interface AddJobFormData {
-  position: string
-  company: string
-  companyConfirmed: boolean
-  tracker_company_id: string | null
-  recruitment_batch: string
-  referred_from_job_id: string | null
-  location: string
-  status: ApplicationStatus
-  job_url: string
-  company_logo: string
-  jd_text: string
-  source: string
-  salaryMin: string
-  salaryMax: string
-  resume_id: string | null
-}
+export type { AddJobFormData }
+
+export type AddJobController = ReturnType<typeof useAddJob>
 
 export const INITIAL_FORM_DATA: AddJobFormData = {
   position: '',

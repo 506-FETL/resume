@@ -1,1 +1,1 @@
-export type DrawerTab = 'follow-up' | 'interview' | 'documents'
+export type DrawerTab = 'follow-up' | 'description' | 'interview' | 'documents'

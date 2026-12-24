@@ -1,4 +1,5 @@
 import { FirstEntry } from '../first-entry'
+import { loadAddJob } from '../drawer/add-job/load'
 import { createDeferredComponent } from '@/components/deferred-content'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TrackerContentSkeleton } from '@/app/page-skeletons/tracker'
@@ -30,12 +31,12 @@ export const MobileList = createDeferredComponent<ViewProps>(
 )
 
 export const FirstJob = createDeferredComponent(
-  () => import('../drawer/add-job'),
+  loadAddJob,
   '新增职位表单',
   <FirstEntry>
     <Skeleton className='h-16 w-full' />
     <Skeleton className='h-16 w-full' />
     <Skeleton className='h-10 w-full' />
   </FirstEntry>,
-  { wrapFallback: false },
+  { wrapFallback: false, revealOnLoad: true },
 )

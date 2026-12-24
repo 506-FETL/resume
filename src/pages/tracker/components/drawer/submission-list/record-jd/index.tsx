@@ -10,9 +10,15 @@ import {
 } from '@/components/ui/collapsible'
 import SubmissionJd from '../../submission-jd'
 
-export function RecordJd({ recordId }: { recordId: string }) {
+export function RecordJd({
+  recordId,
+  defaultOpen = false,
+}: {
+  recordId: string
+  defaultOpen?: boolean
+}) {
   const reduce = useReducedMotion()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
   const triggerRef = useRef<HTMLButtonElement>(null)
 
   return (

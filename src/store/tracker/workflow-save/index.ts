@@ -22,9 +22,15 @@ export function createTrackerPersistence(
   const drafts = createWorkflowDrafts(core)
   const writes = createFieldWrites(core, drafts)
 
+  const { recordBoardSubmission, ...submissions } = createSubmissionActions(
+    core,
+    drafts,
+    writes,
+  )
+
   return {
-    ...createSubmissionActions(core, drafts, writes),
-    ...createWorkflowActions(core, drafts, writes),
+    ...submissions,
+    ...createWorkflowActions(core, drafts, writes, recordBoardSubmission),
     ...createJobPages(core),
     ...createJobLifecycle(core, drafts),
     ...createJobDetails(core),

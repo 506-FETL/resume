@@ -18,6 +18,15 @@ export type TrackerSortBy =
   | 'days'
   | 'company'
   | 'status'
+  | 'followUp'
+  | 'focused'
+
+export type TrackerBoardSort =
+  | 'manual'
+  | 'updated'
+  | 'company'
+  | 'followUp'
+  | 'focused'
 
 export type TrackerSortDir = 'asc' | 'desc'
 
@@ -70,6 +79,7 @@ export type TrackerActivity = {
 
 export interface TrackerContact {
   id: string
+  avatar?: 'woman' | 'man'
   name: string
   role: string
   channel: string
@@ -78,6 +88,7 @@ export interface TrackerContact {
 
 export interface JobApplication {
   workflowLoaded?: boolean
+  board_rank?: string
   /** 摘要与详情共享同一修订，写回完整流程前必须先装载对应正文。 */
   workflow_revision?: number
   focused_at: string | null
@@ -128,7 +139,21 @@ export interface TrackerCompany {
   process_policy: CompanyProcessPolicy
 }
 
+export interface BoardPlacement {
+  source: ApplicationStatus
+  beforeId: string | null
+  afterId: string | null
+  rank: string
+  expectedWorkflowRevision?: number
+}
+
+export type BoardPlacementPayload = Omit<BoardPlacement, 'rank'> & {
+  expectedRank?: string
+  expectedUpdatedAt: string
+}
+
 export interface ReopenProcessInput {
+  placement?: BoardPlacement
   jobId: string
   eventId: string
   expectedRevision: number
@@ -136,4 +161,24 @@ export interface ReopenProcessInput {
   target: 'assessment' | 'screen' | 'written' | 'interview'
   date: string
   reason: string
+}
+
+export interface AddJobFormData {
+  position: string
+  company: string
+  companyConfirmed: boolean
+  tracker_company_id: string | null
+  recruitment_batch: string
+  referred_from_job_id: string | null
+  location: string
+  status: ApplicationStatus
+  job_url: string
+  company_logo: string
+  jd_text: string
+  source: string
+  salaryMin: string
+  salaryMax: string
+  salary?: string
+  resume_id: string | null
+  resumeLabel?: string
 }

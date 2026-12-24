@@ -29,24 +29,24 @@ export function ViewToggle() {
         setViewMode(value as ViewMode)
       }}
     >
-      <TabsList className='h-9 rounded-lg bg-muted/70 p-1'>
+      <TabsList className='h-10 rounded-xl bg-[#f2f2f6] p-1 dark:bg-muted'>
         <TabsTrigger
           ref={listTriggerRef}
           value='list'
           aria-label='切换到列表视图'
-          className='gap-1.5'
+          className='gap-2 rounded-lg @min-[41rem]/actions:px-4'
         >
           <List data-icon='inline-start' />
-          列表
+          <span className='hidden @min-[33rem]/actions:inline'>列表</span>
         </TabsTrigger>
         <TabsTrigger
           ref={boardTriggerRef}
           value='board'
           aria-label='切换到看板视图'
-          className='gap-1.5'
+          className='gap-2 rounded-lg @min-[41rem]/actions:px-4'
         >
           <Kanban data-icon='inline-start' />
-          看板
+          <span className='hidden @min-[33rem]/actions:inline'>看板</span>
         </TabsTrigger>
       </TabsList>
     </Tabs>

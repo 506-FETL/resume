@@ -1,108 +1,293 @@
-import { FocusButton } from '../focus-button'
 import type { JobApplication } from '@/modules/tracker/contracts/jobs'
-import { Building2 } from 'lucide-react'
-import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { memo } from 'react'
+import type { MouseEvent } from 'react'
+import {
+  Building2,
+  CalendarDays,
+  ChevronRight,
+  Ellipsis,
+  Star,
+} from 'lucide-react'
+import { memo, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
-import { JobFollowUp } from '../job-follow-up'
 import useTrackerStore from '../../store'
 import { CompanyLogo } from '../company-logo'
+import { FocusButton } from '../focus-button'
+import { useFollowUpDate } from '../list/follow-up-date'
+import { useBoardCardActions } from './card-actions/context'
+import { CardMenu } from './card-menu'
 
 interface ColumnCardProps {
   job: JobApplication
   previewing?: boolean
+  overlay?: boolean
 }
 
-export const ColumnCard = memo(({ job, previewing }: ColumnCardProps) => {
-  const reduceMotion = useReducedMotion()
+function CardSchedule({ job }: { job: JobApplication }) {
+  const date = useFollowUpDate(job)
 
-  const { isSelectMode, isSelected, toggleSelect, openJobDrawer } =
-    useTrackerStore(
-      useShallow((state) => ({
-        isSelectMode: state.isSelectMode,
-        isSelected: state.selectedIds.has(job.id),
-        toggleSelect: state.toggleSelect,
-        openJobDrawer: state.openJobDrawer,
-      })),
-    )
-
-  const handleClick = () => {
-    if (isSelectMode) toggleSelect(job.id)
-    else openJobDrawer(job)
-  }
+  if (
+    job.archived ||
+    job.status === 'offer' ||
+    job.status === 'rejected' ||
+    (!job.next_action && !date)
+  )
+    return null
 
   return (
-    <Card
-      className={cn(
-        'group gap-0 cursor-grab rounded-[10px] border border-foreground/[0.075] bg-card p-3.5 shadow-[0_1px_2px_rgba(0,0,0,.04)] ring-0 transition-[background-color,border-color,box-shadow] select-none active:cursor-grabbing',
-        !previewing && 'hover:border-foreground/20 hover:shadow-sm',
-        isSelected && 'border-primary bg-primary/5',
-        job.archived && 'opacity-60',
+    <div className='mx-[18px] flex min-h-[46px] min-w-0 items-center gap-3 border-t border-border/75 text-[13px] text-foreground/75'>
+      <span
+        className={cn(
+          'inline-flex shrink-0 items-center gap-2 font-medium tabular-nums',
+          date?.tone,
+        )}
+      >
+        <CalendarDays aria-hidden className='size-[15px]' />
+        {date && (
+          <time dateTime={job.next_action_date ?? undefined}>{date.label}</time>
+        )}
+      </span>
+      {job.next_action && (
+        <span title={job.next_action} className='min-w-0 truncate'>
+          {job.next_action}
+        </span>
       )}
-      style={{
-        transitionDuration: `${reduceMotion ? 0 : DURATION.base}s`,
-        transitionTimingFunction: `cubic-bezier(${EASE.out.join(',')})`,
-      }}
-      onClick={handleClick}
-    >
-      <div className='flex min-w-0 items-center gap-2'>
-        <div className='pointer-events-none flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted'>
-          <CompanyLogo
-            logo={job.company_logo}
-            company={job.company}
-            icon={Building2}
+      <ChevronRight
+        aria-hidden
+        className='ml-auto size-3.5 shrink-0 text-muted-foreground'
+      />
+    </div>
+  )
+}
+
+export const ColumnCard = memo(
+  ({ job, previewing, overlay }: ColumnCardProps) => {
+    const reduce = useReducedMotion()
+    const { select } = useBoardCardActions()
+    const openerRef = useRef<HTMLButtonElement>(null)
+
+    const [selecting, selected, current] = useTrackerStore(
+      useShallow((state) => [
+        state.isSelectMode,
+        state.selectedIds.has(job.id),
+        state.drawerOpen &&
+          (!state.addDrawerOpen || state.quickAdd) &&
+          state.selectedJob?.id === job.id,
+      ]),
+    )
+
+    function activate(event: MouseEvent) {
+      if (selecting || event.shiftKey) {
+        select(job, event.shiftKey)
+
+        return
+      }
+
+      openerRef.current?.focus({ preventScroll: true })
+      useTrackerStore.getState().openJobDrawer(job)
+    }
+
+    const active = current && !selecting && !overlay
+
+    const title = (
+      <span className='line-clamp-2 wrap-anywhere break-keep'>
+        {job.position}
+      </span>
+    )
+
+    const motionStyle = {
+      transitionDuration: reduce ? '0s' : DURATION.fast + 's',
+      transitionTimingFunction: 'cubic-bezier(' + EASE.out.join(',') + ')',
+    }
+
+    const shiftStyle = {
+      transitionDuration: reduce ? '0s' : DURATION.base + 's',
+      transitionTimingFunction: 'cubic-bezier(' + EASE.out.join(',') + ')',
+    }
+
+    const shiftClass = cn(
+      'transition-transform',
+      selecting
+        ? 'translate-x-6'
+        : !overlay &&
+            !previewing &&
+            'group-hover/job:translate-x-6 group-has-[[role=checkbox]:focus-visible]/job:translate-x-6 [@media(pointer:coarse)]:translate-x-6',
+    )
+
+    return (
+      <Card
+        className={cn(
+          'group/job gap-0 rounded-[14px] border border-border bg-card p-0 shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-0 transition-[background-color,border-color,box-shadow] select-none',
+          selecting ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing',
+          !overlay &&
+            !previewing &&
+            !active &&
+            !selected &&
+            'hover:border-foreground/20 hover:shadow-sm',
+          active &&
+            'border-indigo-500 shadow-[0_0_0_3px_rgb(99_102_241/0.14)] dark:border-indigo-400',
+          selected &&
+            'border-indigo-500 bg-[#f3f2ff] ring-1 ring-inset ring-indigo-500/40 dark:border-indigo-400 dark:bg-indigo-950/50',
+        )}
+        style={motionStyle}
+        onClick={overlay ? undefined : activate}
+      >
+        <div
+          className='mx-2 mt-2 aspect-[4.5] overflow-hidden rounded-[10px]'
+          aria-hidden
+        >
+          <img
+            className='pointer-events-none size-full object-cover'
+            draggable={false}
+            alt=''
+            src='/tracker-art/banner.svg'
           />
         </div>
-        <span className='min-w-0 flex-1 truncate text-[13px] font-medium text-foreground/80'>
-          {job.company}
-        </span>
-        <div className='-my-1 -mr-1.5 flex shrink-0 items-center gap-1'>
-          <FocusButton job={job} />
-          {isSelectMode && (
-            <Checkbox
-              checked={isSelected}
-              aria-label={`选择 ${job.company} ${job.position}`}
-              className='mr-1.5 size-4 shrink-0'
-              onClick={(e) => e.stopPropagation()}
-              onCheckedChange={() => toggleSelect(job.id)}
-            />
+        <div className='relative flex min-w-0 items-start gap-1 px-[18px] pt-4'>
+          {!overlay && (
+            <div
+              className={cn(
+                'absolute top-4 left-[18px] z-10 flex h-6 w-4 items-center justify-center transition-[opacity,transform]',
+                !selecting &&
+                  'pointer-events-none opacity-0 focus-within:pointer-events-auto focus-within:opacity-100',
+                !selecting &&
+                  !reduce &&
+                  '-translate-x-1 focus-within:translate-x-0',
+                !selecting &&
+                  !previewing &&
+                  'group-hover/job:pointer-events-auto group-hover/job:translate-x-0 group-hover/job:opacity-100 [@media(pointer:coarse)]:pointer-events-auto [@media(pointer:coarse)]:translate-x-0 [@media(pointer:coarse)]:opacity-100',
+              )}
+              style={motionStyle}
+            >
+              <CardCheckbox job={job} />
+            </div>
           )}
+          <div className='min-w-0 flex-1 pr-6'>
+            <div className={cn('min-w-0', shiftClass)} style={shiftStyle}>
+              {overlay ? (
+                <span className='block w-full text-base leading-6 font-semibold'>
+                  {title}
+                </span>
+              ) : (
+                <Button
+                  ref={openerRef}
+                  type='button'
+                  variant='ghost'
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    activate(event)
+                  }}
+                  data-drag-handle
+                  className='block h-auto w-full cursor-inherit rounded-sm border-0 p-0 text-left text-base leading-6 font-semibold whitespace-normal hover:bg-transparent dark:hover:bg-transparent'
+                  aria-current={active || undefined}
+                  aria-label={
+                    (selecting ? '选择 ' : '查看 ') +
+                    job.company +
+                    ' ' +
+                    job.position
+                  }
+                >
+                  {title}
+                </Button>
+              )}
+            </div>
+          </div>
+          <div className='-my-1 -mr-2 flex shrink-0 items-center text-muted-foreground'>
+            {overlay || selecting ? (
+              job.focused_at && (
+                <span className='grid size-8 place-items-center'>
+                  <Star
+                    aria-hidden
+                    className='size-4 fill-amber-300 text-amber-500'
+                  />
+                </span>
+              )
+            ) : (
+              <FocusButton
+                job={job}
+                className={cn(
+                  !job.focused_at &&
+                    'opacity-0 group-focus-within/job:opacity-100 group-hover/job:opacity-100 [@media(pointer:coarse)]:opacity-100',
+                )}
+              />
+            )}
+            {selecting ? (
+              <span
+                aria-hidden
+                className='size-8 [@media(pointer:coarse)]:size-11'
+              />
+            ) : overlay ? (
+              <span className='grid size-8 place-items-center [@media(pointer:coarse)]:size-11'>
+                <Ellipsis className='size-4' />
+              </span>
+            ) : (
+              <CardMenu job={job} />
+            )}
+          </div>
         </div>
-      </div>
-      <Button
-        type='button'
-        variant='ghost'
-        onClick={(event) => {
-          event.stopPropagation()
-          handleClick()
-        }}
-        // 标题接受键盘，指针交给整卡拖动。
-        className='pointer-events-none mt-3 block h-auto w-full rounded-sm border-0 p-0 text-left text-[15px] leading-[1.4] font-semibold whitespace-normal text-foreground'
-        aria-label={
-          isSelectMode
-            ? `选择 ${job.position}`
-            : `查看 ${job.company} ${job.position}`
-        }
-      >
-        <span className='line-clamp-2 wrap-anywhere'>{job.position}</span>
-      </Button>
-      {(job.location || job.salary) && (
-        <div className='mt-1 flex min-w-0 items-center gap-2 text-xs leading-5 text-muted-foreground'>
-          {job.location && <span className='truncate'>{job.location}</span>}
-          {job.location && job.salary && <span aria-hidden>·</span>}
-          {job.salary && (
-            <span className='max-w-[65%] truncate tabular-nums'>
-              {job.salary}
+        <div className='flex min-w-0 items-center gap-2 px-[18px] pt-2 pb-[18px] text-sm leading-5 text-muted-foreground'>
+          <div className='min-w-0 flex-1 pr-6'>
+            <div
+              className={cn('flex min-w-0 items-center gap-2', shiftClass)}
+              style={shiftStyle}
+            >
+              <div className='pointer-events-none flex size-5 shrink-0 items-center justify-center rounded-[5px]'>
+                <CompanyLogo
+                  logo={job.company_logo}
+                  company={job.company}
+                  icon={Building2}
+                  imgClassName='pointer-events-none size-full rounded-[inherit]'
+                  iconClassName='size-3.5'
+                  letterClassName='text-[11px] leading-none'
+                />
+              </div>
+              <span
+                className='min-w-0 truncate text-foreground/80'
+                title={job.company}
+              >
+                {job.company}
+              </span>
+            </div>
+          </div>
+          {job.location && (
+            <span
+              title={job.location}
+              className='max-w-[36%] shrink-0 truncate text-[13px] text-muted-foreground'
+            >
+              {job.location}
             </span>
           )}
         </div>
-      )}
-      <JobFollowUp job={job} board />
-    </Card>
+        <CardSchedule job={job} />
+      </Card>
+    )
+  },
+)
+
+function CardCheckbox({ job }: { job: JobApplication }) {
+  const { select } = useBoardCardActions()
+  const selected = useTrackerStore((state) => state.selectedIds.has(job.id))
+
+  return (
+    <Checkbox
+      checked={selected}
+      aria-label={'选择 ' + job.company + ' ' + job.position}
+      className='cursor-pointer border-slate-400 bg-card after:-inset-x-2 after:-inset-y-1.5 focus-visible:pointer-events-auto group-hover/job:pointer-events-auto data-[state=checked]:border-indigo-600 data-[state=checked]:bg-indigo-600 data-[state=checked]:text-white'
+      onClick={(event) => {
+        event.stopPropagation()
+        select(job, event.shiftKey)
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== ' ' || !event.shiftKey) return
+
+        event.preventDefault()
+        select(job, true)
+      }}
+    />
   )
-})
+}

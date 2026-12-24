@@ -12,6 +12,7 @@ src/modules/tracker/application/queries/job-details.ts	static	browser	src/store/
 src/modules/tracker/application/queries/job-pages.ts	static	browser	src/store/tracker/state.ts	emptyTrackerPages
 src/modules/tracker/application/queries/job-pages.ts	static	browser	src/store/tracker/workflow-save/index.ts	createJobPages
 src/modules/tracker/application/queries/job-query.ts	static	browser	src/pages/tracker/hooks/use-tracker-overview.ts	trackerBaseKey
+src/modules/tracker/application/workflow/errors.ts	static	browser	src/pages/tracker/store/status-change.ts	SubmissionRefreshError
 src/modules/tracker/application/workflow/errors.ts	static	browser	src/store/tracker/workflow-save/index.ts	export SubmissionRefreshError
 src/modules/tracker/application/workflow/ports.ts	type	browser	src/composition/tracker/jobs.ts	type WorkflowCommands,type WorkflowReads
 src/modules/tracker/application/workflow/runtime.ts	static	browser	src/store/tracker/workflow-save/runtime.ts	createWorkflowRuntime
@@ -20,8 +21,9 @@ src/modules/tracker/application/workflow/types.ts	type	browser	src/store/tracker
 src/modules/tracker/contracts/account.ts	type	browser	src/store/tracker/	type TrackerAccountScope
 src/modules/tracker/contracts/account.ts	type	browser	src/store/tracker/account-scope.ts	export type TrackerAccountScope
 src/modules/tracker/contracts/commands.ts	static	browser	src/flows/assistant/tools/commands/tracker.ts	isWorkflowWrite,type CreateJobInput,workflowRevision
-src/modules/tracker/contracts/commands.ts	static	browser	src/store/tracker/state.ts	assertWorkflowRevision
+src/modules/tracker/contracts/commands.ts	static	browser	src/store/tracker/transitions.ts	assertWorkflowRevision
 src/modules/tracker/contracts/commands.ts	type	browser	src/flows/assistant/	type CreateJobInput,type EditableJobFields,type JobDeletionTarget
+src/modules/tracker/contracts/commands.ts	type	browser	src/pages/tracker/	type EditableJobFields
 src/modules/tracker/contracts/commands.ts	type	browser	src/pages/tracker/	type JobDeletionTarget
 src/modules/tracker/contracts/commands.ts	type	browser	src/pages/tracker/	type TimelineNoteCommand
 src/modules/tracker/contracts/commands.ts	type	browser	src/store/tracker/	type JobDeletionTarget
@@ -30,8 +32,8 @@ src/modules/tracker/contracts/errors.ts	static	browser	src/pages/tracker/compone
 src/modules/tracker/contracts/errors.ts	static	browser	src/pages/tracker/components/drawer/reopen-process/index.tsx	TrackerProcessError,getTrackerErrorMessage
 src/modules/tracker/contracts/errors.ts	static	browser	src/pages/tracker/store/conflict.ts	TrackerProcessError,getTrackerErrorMessage
 src/modules/tracker/contracts/errors.ts	static	browser	src/store/tracker/	getTrackerErrorMessage
-src/modules/tracker/contracts/errors.ts	static	browser	src/store/tracker/state.ts	WorkflowRevisionConflict
 src/modules/tracker/contracts/errors.ts	static	browser	src/store/tracker/submissions.ts	TrackerProcessError,getTrackerErrorMessage,type TrackerFailure
+src/modules/tracker/contracts/errors.ts	static	browser	src/store/tracker/transitions.ts	WorkflowRevisionConflict
 src/modules/tracker/contracts/errors.ts	static	browser	src/store/tracker/workflow-save/errors.ts	SubmissionSaveError
 src/modules/tracker/contracts/follow-up.ts	static	browser	src/composition/workspace/insights.ts	followUpPeriod
 src/modules/tracker/contracts/follow-up.ts	static	browser	src/pages/tracker/components/drawer/reopen-process/index.tsx	trackerBusinessDate
@@ -41,6 +43,8 @@ src/modules/tracker/contracts/job-reference.ts	type	browser	src/store/tracker/jo
 src/modules/tracker/contracts/jobs.ts	type	browser	src/flows/assistant/	type ApplicationStatus
 src/modules/tracker/contracts/jobs.ts	type	browser	src/modules/workspace/contracts/	type ApplicationStatus
 src/modules/tracker/contracts/jobs.ts	type	browser	src/pages/index/	type ApplicationStatus
+src/modules/tracker/contracts/jobs.ts	type	browser	src/pages/tracker/	type AddJobFormData
+src/modules/tracker/contracts/jobs.ts	type	browser	src/pages/tracker/	type AddJobFormData,type JobApplication
 src/modules/tracker/contracts/jobs.ts	type	browser	src/pages/tracker/	type ApplicationStatus
 src/modules/tracker/contracts/jobs.ts	type	browser	src/pages/tracker/	type ApplicationStatus,type JobApplication
 src/modules/tracker/contracts/jobs.ts	type	browser	src/pages/tracker/	type ApplicationStatus,type JobApplication,type TrackerMetricKey
@@ -50,17 +54,19 @@ src/modules/tracker/contracts/jobs.ts	type	browser	src/pages/tracker/	type Compa
 src/modules/tracker/contracts/jobs.ts	type	browser	src/pages/tracker/	type InterviewSubStage
 src/modules/tracker/contracts/jobs.ts	type	browser	src/pages/tracker/	type JobApplication
 src/modules/tracker/contracts/jobs.ts	type	browser	src/pages/tracker/	type JobApplication,type TrackerActivity
+src/modules/tracker/contracts/jobs.ts	type	browser	src/pages/tracker/	type JobApplication,type ViewMode
 src/modules/tracker/contracts/jobs.ts	type	browser	src/pages/tracker/	type ReopenProcessInput
-src/modules/tracker/contracts/jobs.ts	type	browser	src/pages/tracker/	type TrackerActivityType
+src/modules/tracker/contracts/jobs.ts	type	browser	src/pages/tracker/	type TrackerActivity,type TrackerActivityType
 src/modules/tracker/contracts/jobs.ts	type	browser	src/pages/tracker/	type TrackerContact
 src/modules/tracker/contracts/jobs.ts	type	browser	src/pages/tracker/	type TrackerMetricKey
 src/modules/tracker/contracts/jobs.ts	type	browser	src/pages/tracker/	type TrackerSortBy
 src/modules/tracker/contracts/jobs.ts	type	browser	src/pages/tracker/	type ViewMode
+src/modules/tracker/contracts/jobs.ts	type	browser	src/store/tracker/	type AddJobFormData,type ApplicationStatus,type BoardPlacement,type JobApplication,type ReopenProcessInput,type TrackerBoardSort,type TrackerMetricKey,type TrackerSortBy,type TrackerSortDir,type ViewMode
 src/modules/tracker/contracts/jobs.ts	type	browser	src/store/tracker/	type ApplicationStatus,type CompanyProcessPolicy
-src/modules/tracker/contracts/jobs.ts	type	browser	src/store/tracker/	type ApplicationStatus,type JobApplication,type ReopenProcessInput,type TrackerMetricKey,type TrackerSortBy,type TrackerSortDir,type ViewMode
 src/modules/tracker/contracts/jobs.ts	type	browser	src/store/tracker/	type CompanyProcessPolicy
 src/modules/tracker/contracts/reads.ts	type	browser	src/pages/assistant/	type AssistantJobOverview
 src/modules/tracker/contracts/reads.ts	type	browser	src/pages/history/	type JobOptionSummary
+src/modules/tracker/contracts/reads.ts	type	browser	src/pages/tracker/	type ExtractedJobProfile
 src/modules/tracker/contracts/reads.ts	type	browser	src/pages/tracker/	type JobDetailField
 src/modules/tracker/contracts/reads.ts	type	browser	src/pages/tracker/	type TrackerCompanyOption
 src/modules/tracker/contracts/reads.ts	type	browser	src/pages/tracker/	type TrackerCounts,type TrackerHistoryCounts
@@ -73,31 +79,42 @@ src/modules/tracker/contracts/submissions.ts	type	browser	src/pages/tracker/	typ
 src/modules/tracker/contracts/submissions.ts	type	browser	src/pages/tracker/	type SubmissionTarget
 src/modules/tracker/contracts/submissions.ts	type	browser	src/store/tracker/	type JobSubmission,type JobSubmissionMaterial,type JobSubmissionState,type SubmissionRevision
 src/modules/tracker/domain/process/activities.ts	static	browser	src/pages/tracker/components/drawer/activity-timeline/use-activity-timeline.ts	canEditNote,describeTrackerActivity
+src/modules/tracker/domain/process/board-order.ts	static	browser	src/pages/tracker/components/board/use-board-columns.ts	compareBoardJobs,projectBoardJob
+src/modules/tracker/domain/process/board-order.ts	static	browser	src/pages/tracker/components/board/use-board-moves.ts	boardPlacement,compareBoardJobs,projectBoardJob,type BoardPlacement
+src/modules/tracker/domain/process/board-order.ts	static	browser	src/pages/tracker/store/status-change.ts	boardPlacement,compareBoardJobs,projectBoardJob
+src/modules/tracker/domain/process/board-order.ts	static	browser	src/store/tracker/selection.ts	projectBoardJob
+src/modules/tracker/domain/process/board-order.ts	static	browser	src/store/tracker/view.ts	projectBoardJob
+src/modules/tracker/domain/process/company-brand.ts	static	browser	src/pages/tracker/components/company-brand/index.tsx	parseDomain
+src/modules/tracker/domain/process/filtering.ts	static	browser	src/pages/tracker/components/board/use-board-columns.ts	sortJobs
+src/modules/tracker/domain/process/filtering.ts	static	browser	src/pages/tracker/components/toolbar/filter-menu.tsx	filterTrackerJobs
+src/modules/tracker/domain/process/filtering.ts	static	browser	src/pages/tracker/hooks/use-tracker-overview.ts	filterTrackerJobs
+src/modules/tracker/domain/process/filtering.ts	static	browser	src/pages/tracker/hooks/use-visible-jobs.ts	filterTrackerJobs
 src/modules/tracker/domain/process/filtering.ts	static	browser	src/pages/tracker/utils/current.ts	filterJobs,sortJobs
-src/modules/tracker/domain/process/filtering.ts	static	browser	src/store/tracker/state.ts	filterJobs
+src/modules/tracker/domain/process/filtering.ts	static	browser	src/store/tracker/selection.ts	filterTrackerJobs
+src/modules/tracker/domain/process/filtering.ts	static	browser	src/store/tracker/view.ts	filterTrackerJobs
 src/modules/tracker/domain/process/follow-up.ts	static	browser	src/pages/tracker/utils/current.ts	canFollowUp,getDaysInStage,getDaysUntil,getNextActionBadge,isJobPendingFollowUp
 src/modules/tracker/domain/process/follow-up.ts	static	browser	src/pages/tracker/utils/statistics.ts	comparePendingFollowUpUrgency,isJobPendingFollowUp
-src/modules/tracker/domain/process/statistics.ts	static	browser	src/pages/tracker/hooks/use-tracker-overview.ts	describeOverview
+src/modules/tracker/domain/process/statistics.ts	static	browser	src/pages/tracker/hooks/use-tracker-overview.ts	countJobs,describeOverview
 src/modules/tracker/domain/process/statistics.ts	static	browser	src/pages/tracker/utils/statistics.ts	export getFurthestStageIndex,export getTrackerOverviewStats,export type TrackerOverviewStats
 src/modules/tracker/domain/process/status.ts	static	browser	src/flows/assistant/tools/commands/tracker.ts	STATUS_LABELS
 src/modules/tracker/domain/process/status.ts	static	browser	src/pages/index/hooks/dashboard-insights/extras.ts	APPLICATION_STATUS_ORDER
-src/modules/tracker/domain/process/status.ts	static	browser	src/pages/tracker/components/batch-actions/index.tsx	isTerminalStatus
-src/modules/tracker/domain/process/status.ts	static	browser	src/pages/tracker/components/board/index.tsx	isTerminalStatus
+src/modules/tracker/domain/process/status.ts	static	browser	src/pages/tracker/components/board/use-board-moves.ts	isTerminalStatus
 src/modules/tracker/domain/process/status.ts	static	browser	src/pages/tracker/components/drawer/add-job/use-add-job.ts	isTerminalStatus
 src/modules/tracker/domain/process/status.ts	static	browser	src/pages/tracker/components/list/job-card.tsx	isTerminalStatus
-src/modules/tracker/domain/process/status.ts	static	browser	src/pages/tracker/components/list/job-table/table/index.tsx	isTerminalStatus
 src/modules/tracker/domain/process/status.ts	static	browser	src/pages/tracker/const.ts	export ACTIVE_APPLICATION_STAGES,export APPLICATION_STATUS_ORDER,export TERMINAL_APPLICATION_STATUSES
 src/modules/tracker/domain/process/status.ts	static	browser	src/pages/tracker/utils/workflow.ts	isTerminalStatus,suggestedStage
 src/modules/tracker/domain/process/status.ts	static	browser	src/store/tracker/company-reads.ts	ACTIVE_COMPANY_STATUSES
 src/modules/tracker/domain/process/submissions.ts	static	browser	src/store/tracker/submissions.ts	submissionState
 src/modules/tracker/domain/process/workflow.ts	static	browser	src/flows/assistant/tools/commands/tracker.ts	decideJobTransition,startJobWorkflow
 src/modules/tracker/domain/process/workflow.ts	static	browser	src/pages/tracker/components/batch-actions/use-batch-writes.ts	decideJobTransition,jobDeletionBatches
-src/modules/tracker/domain/process/workflow.ts	static	browser	src/pages/tracker/components/board/index.tsx	decideJobTransition
+src/modules/tracker/domain/process/workflow.ts	static	browser	src/pages/tracker/components/board/use-board-moves.ts	decideJobTransition
 src/modules/tracker/domain/process/workflow.ts	static	browser	src/pages/tracker/components/drawer/add-job/use-add-job.ts	startJobWorkflow
 src/modules/tracker/domain/process/workflow.ts	static	browser	src/pages/tracker/components/drawer/add-job/utils.ts	startJobWorkflow
-src/modules/tracker/domain/process/workflow.ts	static	browser	src/pages/tracker/components/drawer/progress-timeline/index.tsx	getApplicationStageProgress,getEndedApplicationStage
-src/modules/tracker/domain/process/workflow.ts	static	browser	src/pages/tracker/components/drawer/stage-detail/index.tsx	getEndedApplicationStage
-src/modules/tracker/domain/process/workflow.ts	static	browser	src/store/tracker/state.ts	decideJobTransition
+src/modules/tracker/domain/process/workflow.ts	static	browser	src/pages/tracker/components/drawer/detail-tabs/index.tsx	getEndedApplicationStage
+src/modules/tracker/domain/process/workflow.ts	static	browser	src/pages/tracker/components/drawer/progress-timeline/index.tsx	getApplicationStageProgress
+src/modules/tracker/domain/process/workflow.ts	static	browser	src/pages/tracker/components/drawer/stage-detail/index.tsx	getApplicationStageProgress,getEndedApplicationStage
+src/modules/tracker/domain/process/workflow.ts	static	browser	src/pages/tracker/components/drawer/stage-history/index.tsx	getApplicationStageProgress
+src/modules/tracker/domain/process/workflow.ts	static	browser	src/store/tracker/transitions.ts	decideJobTransition
 src/modules/tracker/ui/load-error.ts	static	browser	src/pages/tracker/hooks/use-tracker-jobs.ts	getTrackerLoadErrorMeta
 src/modules/tracker/ui/load-error.ts	static	browser	src/pages/tracker/index.tsx	getTrackerLoadErrorMeta
 src/modules/tracker/ui/status.ts	static	browser	src/app/page-skeletons/tracker.tsx	BOARD_COLUMNS

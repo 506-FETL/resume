@@ -1,3 +1,5 @@
+import type { PendingBoardMove } from '../../domain/process/board-order'
+import type { JobSubmission } from '../../contracts/submissions'
 import type { FollowUpPeriod } from '../../contracts/follow-up'
 import type {
   TrackerCounts,
@@ -9,6 +11,7 @@ import type {
   ViewMode,
   ApplicationStatus,
   TrackerMetricKey,
+  TrackerBoardSort,
   TrackerSortBy,
   TrackerSortDir,
 } from '@/modules/tracker/contracts/jobs'
@@ -37,10 +40,13 @@ export interface PersistenceState {
   filterCompanyId: string | null
   focusedOnly: boolean
   filterStatus: ApplicationStatus | null
+  filterStages: ApplicationStatus[]
+  filterLocation: string
   metricFilter: TrackerMetricKey | null
   searchKeyword: string
   groupByCompany: boolean
   isSelectMode: boolean
+  boardSort: TrackerBoardSort
   sortBy: TrackerSortBy
   sortDir: TrackerSortDir
   viewJobIds: Set<string>
@@ -57,6 +63,9 @@ export interface PersistenceState {
   rememberJob: (job: JobApplication) => void
   refreshJobCounts: () => Promise<void>
   jobs: JobApplication[]
+  boardMoves: Map<string, PendingBoardMove>
+  ensureJobLoaded: (id: string) => Promise<void>
+  notifySubmissionChanged: (record: JobSubmission) => void
   drawerOpen: boolean
   selectedJob: JobApplication | null
   saveStates: Record<string, WorkflowSaveState>

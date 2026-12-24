@@ -1,3 +1,4 @@
+import type { BoardPlacementPayload } from './jobs'
 import type { TemplateDefinition } from '@/modules/template/contracts/manifest'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 
@@ -28,6 +29,7 @@ export type SubmissionMaterialInput =
 
 export type SubmissionInput = SubmissionMaterialInput & {
   expectedWorkflowRevision: number
+  boardPlacement?: BoardPlacementPayload
   id: string
   jobId: string
   submittedOn: string | null

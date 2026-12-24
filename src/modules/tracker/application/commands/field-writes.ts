@@ -1,3 +1,4 @@
+import type { BoardPlacement, JobApplication } from '../../contracts/jobs'
 import {
   JobFieldsConflict,
   WorkflowRevisionConflict,
@@ -7,8 +8,7 @@ import type { PersistenceRuntime } from '../workflow/runtime'
 import type { WorkflowDrafts } from './workflow-drafts'
 import type { Runtime, JobFieldsPatch, WorkflowField } from '../workflow/types'
 import { sameValue } from '../workflow/values'
-import type { JobApplication } from '@/modules/tracker/contracts/jobs'
-import { normalizeJobWorkflow } from '@/modules/tracker/domain/process/workflow'
+import { rollbackFields } from './workflow-rollback'
 
 export function createFieldWrites(
   core: PersistenceRuntime,
@@ -17,6 +17,7 @@ export function createFieldWrites(
   const {
     companyJobsChanged,
     updateCompany,
+    moveTrackerJob,
     createTrackerAccountGuard,
     getTrackerAccountScope,
   } = core.ports
@@ -24,13 +25,33 @@ export function createFieldWrites(
   const { find, isLive, merge, bump, requestFlush, enqueue } = core
   const { persistDirty } = drafts
 
+  // 入队时固定依赖，A、B、A 连拖时 B 只能等待第一次 A。
+  const pendingNeighbors = (
+    id: string,
+    { beforeId, afterId }: BoardPlacement,
+  ) => {
+    const tasks: Promise<void>[] = []
+
+    for (const [other, { placement, task }] of core.get().boardMoves) {
+      if (other === beforeId || other === afterId) tasks.push(task)
+      // 当前卡也可能是前一次移动的落点。等它用完位置，失败不影响本次移走。
+      else if (placement.beforeId === id || placement.afterId === id)
+        tasks.push(task.catch(() => {}))
+    }
+
+    return tasks
+  }
+
   const writePatch = async (
     id: string,
     runtime: Runtime,
     patch: JobFieldsPatch,
     original?: JobFieldsPatch,
+    placement?: BoardPlacement,
+    neighbors: Promise<void>[] = [],
   ) => {
     if (
+      'board_rank' in patch ||
       'workflow_revision' in patch ||
       'workflowLoaded' in patch ||
       'id' in patch ||
@@ -61,10 +82,18 @@ export function createFieldWrites(
       }
     }
 
+    if (placement) {
+      if (placement.source !== current.status)
+        throw new Error('职位阶段已变化，请重新拖动。')
+
+      patch = { ...patch, board_rank: placement.rank }
+    }
+
     patch = Object.fromEntries(
       Object.entries(patch).filter(
         ([field, value]) =>
           // 流程 RPC 需要完整的阶段、轮次与活动快照，即使某个数组未变化。
+          (placement && field === 'board_rank') ||
           (changesStatus &&
             [
               'status',
@@ -84,16 +113,26 @@ export function createFieldWrites(
 
     const versions = fields.map((field) => bump(runtime, field))
 
-    merge(id, patch)
+    // 编辑器持有资料草稿。过早更新筛选字段会让列表切换职位，冲突时草稿也随之卸载。
+    const waitForProfile =
+      !changesStatus &&
+      ('position' in patch ||
+        'tracker_company_id' in patch ||
+        'location' in patch ||
+        'salary' in patch)
+
+    if (!waitForProfile) merge(id, patch)
+
     fields.forEach((field) => runtime.inFlight.add(field))
 
     try {
-      const saved = await updateCompany(
-        id,
-        patch,
-        createTrackerAccountGuard(getTrackerAccountScope()),
-        expected,
-      )
+      const guard = createTrackerAccountGuard(getTrackerAccountScope())
+
+      if (placement) await Promise.all(neighbors)
+
+      const saved = placement
+        ? await moveTrackerJob(current, placement, patch, guard)
+        : await updateCompany(id, patch, guard, expected)
 
       if (!isLive(id, runtime)) throw new Error('该职位已删除或不可用')
 
@@ -138,6 +177,28 @@ export function createFieldWrites(
         }
       }
 
+      if (
+        !placement &&
+        saved.board_rank !== undefined &&
+        (changesStatus || 'archived' in patch)
+      ) {
+        bump(runtime, 'board_rank')
+        runtime.baseline = { ...runtime.baseline, board_rank: saved.board_rank }
+        accepted.board_rank = saved.board_rank
+      }
+
+      if (placement && !changesStatus) {
+        if (accepted.board_rank && accepted.board_rank !== find(id)?.board_rank)
+          merge(id, { board_rank: accepted.board_rank })
+
+        // 筛选结果中从旧游标之后移到前面的卡片，下一页将不再返回。
+        const moved = find(id)!
+
+        core.get().rememberJob(moved)
+
+        return moved
+      }
+
       bump(runtime, 'updated_at')
       merge(id, accepted)
 
@@ -166,112 +227,8 @@ export function createFieldWrites(
 
       return find(id)!
     } catch (error) {
-      if (isLive(id, runtime)) {
-        const rollback: JobFieldsPatch = {}
-
-        fields.forEach((field, index) => {
-          if (runtime.versions[field] === versions[index])
-            Object.assign(rollback, { [field]: runtime.baseline[field] })
-        })
-
-        // 状态请求中的新输入仍保留，但状态恢复后要重新计算轮次状态。
-        const current = find(id)!
-
-        if ('status' in patch) {
-          if (
-            runtime.versions.stage_details !==
-            versions[fields.indexOf('stage_details')]
-          ) {
-            // 首次进入已结束时条目可能只存在于乐观请求中；保留随后输入的内容，
-            // 以弱态空条目作为回滚基线，移除失败转换创造的来源和历史标记。
-            const newContentStages = current.stage_details
-              .filter((detail) => {
-                if (
-                  runtime.baseline.stage_details.some(
-                    (base) => base.stage === detail.stage,
-                  )
-                )
-                  return false
-
-                const submitted = patch.stage_details?.find(
-                  (item) => item.stage === detail.stage,
-                )
-
-                return (
-                  detail.notes !== (submitted?.notes ?? '') ||
-                  detail.start_date !== (submitted?.start_date ?? null)
-                )
-              })
-              .map((detail) => ({
-                stage: detail.stage,
-                status: '待处理' as const,
-                start_date: null,
-                notes: '',
-              }))
-
-            rollback.stage_details = [
-              ...runtime.baseline.stage_details,
-              ...newContentStages,
-            ].map((detail) => {
-              const draft = current.stage_details.find(
-                (item) => item.stage === detail.stage,
-              )
-
-              const submitted = patch.stage_details?.find(
-                (item) => item.stage === detail.stage,
-              )
-
-              return {
-                ...detail,
-                ...(draft && draft.notes !== submitted?.notes
-                  ? { notes: draft.notes }
-                  : {}),
-                ...(draft && draft.start_date !== submitted?.start_date
-                  ? { start_date: draft.start_date }
-                  : {}),
-              }
-            })
-          }
-          if (
-            runtime.versions.interview_sub_stages !==
-            versions[fields.indexOf('interview_sub_stages')]
-          ) {
-            rollback.interview_sub_stages = current.interview_sub_stages.map(
-              (round) => {
-                const base = runtime.baseline.interview_sub_stages.find(
-                  (item) => item.id === round.id,
-                )
-
-                const submitted = patch.interview_sub_stages?.find(
-                  (item) => item.id === round.id,
-                )
-
-                if (!base) return round
-
-                return {
-                  ...base,
-                  ...(round.label !== submitted?.label
-                    ? { label: round.label }
-                    : {}),
-                  ...(round.notes !== submitted?.notes
-                    ? { notes: round.notes }
-                    : {}),
-                  ...(round.start_date !== submitted?.start_date
-                    ? { start_date: round.start_date }
-                    : {}),
-                }
-              },
-            )
-          }
-        }
-
-        const normalized = normalizeJobWorkflow({ ...current, ...rollback })
-
-        merge(id, {
-          ...rollback,
-          stage_details: normalized.stage_details,
-          interview_sub_stages: normalized.interview_sub_stages,
-        })
+      if (!waitForProfile && isLive(id, runtime)) {
+        merge(id, rollbackFields(find(id)!, runtime, patch, fields, versions))
       }
 
       throw error
@@ -350,7 +307,7 @@ export function createFieldWrites(
       return find(id)!
     })
 
-  return { writePatch, applyTransaction }
+  return { writePatch, applyTransaction, pendingNeighbors }
 }
 
 export type FieldWrites = ReturnType<typeof createFieldWrites>
