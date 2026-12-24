@@ -113,7 +113,21 @@ test('已保存直达测评，刷新后投递仍打勾，查看与补记均不�
   const detail = page.getByRole('region', { name: '职位详情' })
 
   await detail.getByRole('button', { name: '测评中', exact: true }).click()
-  await page.getByRole('menuitem', { name: /^已投递/ }).click()
+
+  // 卡片会先落位，补记投递后还要单独保存阶段。
+  const [moved] = await Promise.all([
+    page.waitForResponse((response) => {
+      if (!response.url().startsWith(api + 'move_tracker_job')) return false
+
+      const input = response.request().postDataJSON()
+
+      return input?.p_job_id === job.id && input.p_target === 'applied'
+    }),
+    page.getByRole('menuitem', { name: /^已投递/ }).click(),
+  ])
+
+  expect(moved.ok()).toBe(true)
+  expect(await moved.json()).toMatchObject({ status: 'applied' })
 
   await expect(
     page.getByRole('button', { name: '已投递，当前阶段' }),
