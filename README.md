@@ -1,132 +1,179 @@
-<p align="center">
-  <a href="https://www.506resume.cc/">
-    <img src="./docs/assets/readme/gresume.png" width="96" alt="GResume" />
-  </a>
-</p>
+<h1 align="center">用 GResume 写简历</h1>
 
-<h1 align="center">GResume</h1>
-
-<p align="center">开源的在线简历编辑器和求职工作台</p>
+<p align="center">开源的简历编辑器和求职跟进工具。按岗位保存投出的简历，面试前随时查阅。</p>
 
 <p align="center">
-  <a href="https://www.506resume.cc/workspace"><strong>写简历</strong></a> ·
-  <a href="https://www.506resume.cc/resume-templates">模板</a> ·
-  <a href="https://www.506resume.cc/resume-examples">范例</a> ·
-  <a href="#架构与流程">架构图</a> ·
-  <a href="#本地运行与自托管">本地运行</a>
+  <strong><a href="https://www.506resume.cc/workspace">在线写简历</a></strong> ·
+  <strong><a href="#本地运行与自托管">自托管</a></strong> ·
+  <a href="https://www.506resume.cc/resume-writing">写作指南</a>
 </p>
-
-[![GResume 总览，从本地编写基础简历到按岗位定制、分享固定版本和跟进面试](./docs/assets/readme/hero.svg)](./docs/assets/readme/hero.svg)
-
-## 编辑与导出
-
-**无需注册即可编辑简历并导出 PDF 或 Word。** 你可以粘贴旧简历，导入可提取文字的 PDF 或 DOCX，也可以从空白模板开始写。修改内容、切换模板时，预览会实时更新排版和分页。
 
 <p align="center">
-  <picture>
-    <source media="(max-width: 600px)" srcset="./docs/assets/readme/screenshots/editor-mobile.webp" />
-    <img src="./docs/assets/readme/screenshots/editor.webp" alt="GResume 编辑器中使用卡通贴纸模板的前端实习简历" />
-  </picture>
+  <a href="https://www.506resume.cc/workspace"><img src="./docs/assets/readme/hero.svg" alt="从一份基础简历生成岗位副本，分享固定版本，按岗位跟进面试" width="500"></a>
 </p>
 
-要试用图中的版式，首次打开[工作台](https://www.506resume.cc/workspace)时选「从示例开始」，再选「应届生」和「卡通贴纸」模板。
+<p align="center">
+  <sub>
+    <a href="./README.en.md">English</a> ·
+    <strong>简体中文</strong>
+  </sub>
+</p>
 
-投递前，用[简历检查](https://www.506resume.cc/resume-checker)核对联系方式、日期和未替换的示例文字，或用 [JD 关键词匹配](https://www.506resume.cc/jd-match)查看职位描述里的关键词出现在简历的哪些段落。两项工具都免费，文字只在浏览器里处理。
+## 快速开始
 
-## 管理多份简历
+打开[工作台](https://www.506resume.cc/workspace)，选「从示例开始」，换上自己的项目经历，导出 PDF。无需注册。
 
-在工作台里，你可以分别打开不同岗位的简历，继续编辑或检查后导出。
+## 用 GResume 能做什么
+
+[编辑](#边写边看简历怎么分页) · [检查](#对照职位描述检查简历) · [定制](#为每个岗位定制简历) · [AI](#和-ai-一起改写项目经历) · [分享](#请人审阅再固定投递版本) · [跟进](#记录投递和面试)
+
+### 边写边看简历怎么分页
+
+粘贴旧简历，或导入能提取文字的 PDF、DOCX。试试把双栏换成单栏，预览会显示哪些内容移到了下一页。排好版后，可以导出 PDF 或 Word 兼容文件（`.doc`）。[浏览模板](https://www.506resume.cc/resume-templates) · [查看范例](https://www.506resume.cc/resume-examples)
 
 <p align="center">
   <picture>
-    <source media="(max-width: 600px)" srcset="./docs/assets/readme/screenshots/dashboard-mobile.webp" />
-    <img src="./docs/assets/readme/screenshots/dashboard.webp" alt="工作台中的两份本地简历，分别用于申请前端实习和前端开发岗位" />
+    <source media="(max-width: 600px)" srcset="./docs/assets/readme/screenshots/editor-mobile.webp">
+    <img src="./docs/assets/readme/screenshots/editor.webp" alt="用卡通贴纸模板预览 Web 前端实习生简历" width="520">
   </picture>
 </p>
 
-未登录时，简历只保存在当前浏览器。清除站点数据前，请在「我的简历」里下载 JSON 备份，或登录后同步到云端。要恢复备份，在「导入旧简历」中选择 JSON 文件即可。
+### 对照职位描述检查简历
 
-## 岗位定制与投递跟进
-
-登录后，你可以用同一份简历申请多个岗位，为每个岗位保留独立的版本和面试记录。
-
-[![正式投递示例，从基础简历生成岗位副本，分享固定版本，再跟进面试](./docs/assets/readme/workflow.svg)](./docs/assets/readme/workflow.svg)
-
-- **按岗位改写**　选一份简历，粘贴职位描述，生成独立副本。修改副本不会影响原稿。
-- **简历优化**　对照原文逐条查看修改建议，跟踪哪些问题已经解决。需要找回之前的写法时，可以对比和恢复历史版本。
-- **审阅与协作**　请朋友选中原文留下评论，或邀请对方一起编辑。审阅链接可以随云端保存自动更新，也可以固定版本。正式投递链接始终展示固定版本。
-- **求职跟进**　投递后，记录日期和渠道，按需附上简历版本或上传原件。面试前可以按岗位找回发出的简历，查看每轮反馈和下一次面试安排。
-
-## AI 助手
-
-登录后，你可以在对话中引用简历、目标岗位和「职业档案」里的项目资料。助手修改简历前会展示改动，等你确认后再写入。
-
-比如，上面的实习简历只写了「根据同学试用反馈调整操作流程」。在这段示例对话里，求职者补充了具体做法，助手据此写出了表单如何提示错误、如何定位到填错的输入框。
+岗位要求「自动化测试」，简历里写的是「编写脚本模拟提交空表单，自动核对报错信息」。工具会标出没匹配到的词。回到原句，就能判断是漏写了经历，还是换了种说法。[JD 关键词匹配](https://www.506resume.cc/jd-match) · [检查日期和联系方式](https://www.506resume.cc/resume-checker)
 
 <p align="center">
   <picture>
-    <source media="(max-width: 600px)" srcset="./docs/assets/readme/screenshots/assistant-workspace-mobile.webp" />
-    <img src="./docs/assets/readme/screenshots/assistant-workspace.webp" alt="AI 助手示例对话，围绕校园活动报名系统的表单校验改写项目经历" />
+    <source media="(max-width: 600px)" srcset="./docs/assets/readme/screenshots/jd-match-mobile.webp">
+    <img src="./docs/assets/readme/screenshots/jd-match.webp" alt="示例中匹配到 React 和组件库，原句没有直接写出自动化测试" width="520">
   </picture>
 </p>
 
-使用 AI 助手、按岗位改写或勾选「使用在线辅助识别」时，相关内容会发送给模型。部分操作会消耗 AI 额度。
+### 为每个岗位定制简历
 
-## 架构与流程
+同一个报名系统，投前端岗时可以写表单交互，投测试岗时可以写怎么复现错误。登录后，选「按岗位改写」，粘贴职位描述，生成独立副本。修改副本不会影响原稿。想找回之前的写法，可以对比和恢复历史版本。
 
-浏览器负责编辑、排版和导出，本地简历保存在 IndexedDB。公开模板可以匿名读取。登录后，Supabase 提供云端同步、版本管理和实时协作，模型请求由服务端代理转发。
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="./docs/assets/readme/screenshots/dashboard-mobile.webp">
+    <img src="./docs/assets/readme/screenshots/dashboard.webp" alt="工作台分别列出 Web 前端实习生和前端开发工程师两份本地简历" width="520">
+  </picture>
+</p>
 
-[![系统架构，浏览器工作台、本地文档、Supabase 服务与模型代理](./docs/assets/readme/architecture.svg)](./docs/assets/readme/architecture.svg)
+### 和 AI 一起改写项目经历
 
-### 模板与分页
+「根据同学反馈调整操作流程」具体改了什么？助手追问后，求职者补充说，表单提交失败时，输入框下方会显示提示，页面会跳到第一个填错的位置。登录后，你可以引用简历、岗位和职业档案里的资料，让助手起草修改。你确认后，助手才会写入简历。
 
-正文和模板分开保存。换模板时，编辑器用同一份经历重新排版。模板发布新版本后，已有简历继续使用原来的版本。预览和 PDF 共用分页规则，打印前还会复核页面布局。
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="./docs/assets/readme/screenshots/assistant-workspace-mobile.webp">
+    <img src="./docs/assets/readme/screenshots/assistant-workspace.webp" alt="求职者与 AI 助手讨论如何描述校园活动报名表的错误提示和自动定位" width="520">
+  </picture>
+</p>
 
-|                                                                 用模板创建简历                                                                  |                                                                            模板版本管理                                                                             |
-| :---------------------------------------------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------------------------------------------------------------: |
-|        [![挑选排版、预览示例、创建简历并替换经历](./docs/assets/readme/template-journey.svg)](./docs/assets/readme/template-journey.svg)        |       [![新模板发布后，已有简历、新简历和固定版本分享分别读取哪些资源](./docs/assets/readme/template-release.svg)](./docs/assets/readme/template-release.svg)       |
-|                                                                  **模板渲染**                                                                   |                                                                          **A4 分页与打印**                                                                          |
-| [![模板定义、示例、素材与用户正文如何生成预览](./docs/assets/readme/template-architecture.svg)](./docs/assets/readme/template-architecture.svg) | [![按实际行高与图片边界分页，等字体就绪后复核打印布局](./docs/assets/readme/deterministic-a4-pagination.svg)](./docs/assets/readme/deterministic-a4-pagination.svg) |
+### 请人审阅，再固定投递版本
 
-[模板维护手册](./docs/resume-template-maintenance.md) · [十套模板的 PDF 实测](./docs/resume-pdf-comparison.md)
+登录后，用「请人审阅」让朋友选中原文留评，也可以邀请对方一起编辑。审阅链接可以随云端保存更新。发给招聘方时选「正式投递」，链接就会固定在选定的版本。之后继续改稿，招聘方看到的内容也不会变。
 
-### AI、分享与协作
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="./docs/assets/readme/screenshots/share-mobile.webp">
+    <img src="./docs/assets/readme/screenshots/share.webp" alt="新建正式投递链接，固定当前云端版本，选择是否显示联系方式和允许评论" width="520">
+  </picture>
+</p>
 
-以正式投递为例，助手先校验字段并展示差异。你确认修改后，可以选择这版简历，创建固定版本的分享链接。
+### 记录投递和面试
 
-多人编辑时，Automerge 合并表单字段，Yjs 合并富文本。评论会保留选中的原文和前后文，方便改稿后重新定位。
-
-|                                                                          AI 写入确认                                                                           |                                                                            固定版本分享                                                                             |
-| :------------------------------------------------------------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------------------------------------------------------------: |
-|               [![模型调用工具、确认写入并结算额度](./docs/assets/readme/agent-control-plane.svg)](./docs/assets/readme/agent-control-plane.svg)                |             [![求职者、浏览器、云端服务和模型代理之间的请求顺序](./docs/assets/readme/product-sequence.svg)](./docs/assets/readme/product-sequence.svg)             |
-|                                                                        **多人实时协作**                                                                        |                                                                         **评论定位与恢复**                                                                          |
-| [![Automerge 和 Yjs 如何合并修改、同步光标并避免重复广播](./docs/assets/readme/dual-crdt-collaboration.svg)](./docs/assets/readme/dual-crdt-collaboration.svg) | [![按版本保存评论，重新定位原文并补齐断线期间的评论事件](./docs/assets/readme/comment-anchoring-recovery.svg)](./docs/assets/readme/comment-anchoring-recovery.svg) |
+- 投出简历后，登录工作台，在「求职跟进」里记录日期和渠道。可以选定发出的简历版本，也可以上传当时提交的文件。导出简历或创建链接不会自动登记投递。
+- 面试前，按岗位找回发出的简历。面试后，记下这轮的反馈和下一次面试时间。
 
 ## 本地运行与自托管
 
-准备 Node.js 24、pnpm 10.33.3、Docker 和 Supabase CLI。在独立目录中运行以下命令。
+安装 Node.js 24 和 pnpm 10.33.3，启动 Docker。确保本机端口 `5173`、`54321` 和 `54322` 可用，勿将本地开发服务暴露到公网。项目依赖已包含 Supabase CLI。
+
+**首次安装**请使用独立目录。仓库的 `.env` 默认指向 GResume 线上服务，启动前请先完成本机初始化。
 
 ```bash
 git clone https://github.com/506-FETL/resume.git
 cd resume
 pnpm install --frozen-lockfile
+```
+
+运行以下命令启动本机 Supabase、执行数据库迁移并安装两套模板。脚本核实模板可读后会生成 `.env.local`，不会覆盖内容不同的已有配置。
+
+```bash
 pnpm self-host
 pnpm dev --host 127.0.0.1
 ```
 
-打开[我的简历](http://127.0.0.1:5173/resume)，选择“新建空白简历”，使用“简约单栏”或“青色标题”。游客可以在浏览器中编辑、保存和导出 PDF，无需模型密钥。
+打开[我的简历](http://127.0.0.1:5173/resume)，依次选择「创建简历」和「新建空白简历」，试用「简约单栏」或「青色标题」。本地编辑、保存和导出无需模型密钥。账号、分享和 AI 服务需要另外配置。
 
-`pnpm self-host` 会启动本机 Supabase，执行数据库迁移，发布两套 v3 模板并生成 `.env.local`。首次安装需要下载依赖和镜像。跳过初始化且不覆盖仓库的 `.env` 时，前端会连接 GResume 线上服务。
+[自托管指南](./docs/self-hosting.md) · [验证断网编辑和导出](./docs/self-hosting.md#核对实际结果) · [部署到自己的 Supabase 项目](./docs/self-hosting.md#在自管的空项目发布基础模板)
 
-连接自己的空项目、运行断网验收或启用账号、分享与 AI，请看[自托管指南](./docs/self-hosting.md)。
+## 社区与支持
+
+遇到问题或有功能建议，欢迎在 [GitHub Issues](https://github.com/506-FETL/resume/issues) 反馈。报告问题时请附上复现步骤，用示例数据替换真实简历和联系方式。
+
+[更新日志](https://www.506resume.cc/changelog) · [GResume 官网](https://www.506resume.cc/) · [模板库](https://www.506resume.cc/resume-templates)
+
+<p align="center">
+  <a href="https://www.506resume.cc/"><img src="./docs/assets/readme/gresume.png" alt="GResume" width="64"></a>
+</p>
 
 ## 参与贡献
 
-[![技术栈包括 React、TypeScript、Vite、Tailwind CSS、Tiptap、Zustand 和 Supabase](./docs/assets/readme/tech-badges.svg)](./docs/assets/readme/tech-badges.svg)
+先读[项目架构](./docs/architecture.md)和[测试说明](./tests/README.md)。运行 `pnpm check` 检查格式和类型、执行单元测试并构建生产包。提交 [Pull Request](https://github.com/506-FETL/resume/pulls) 时请说明改动和验证方法，界面改动请附截图。
 
-- [报告问题](https://github.com/506-FETL/resume/issues)时，请附上复现步骤，用示例数据替换真实简历和联系方式。近期变更见[更新日志](https://www.506resume.cc/changelog)。
-- 开发前可查阅[项目架构](./docs/architecture.md)和[测试说明](./tests/README.md)。运行 `pnpm check` 检查格式和类型、执行单元测试并构建生产包。
-- 提交 [Pull Request](https://github.com/506-FETL/resume/pulls) 时，请说明改动和验证方式。界面改动请附截图。
+[![React、TypeScript、Vite、Tailwind CSS、Tiptap、Zustand 和 Supabase](./docs/assets/readme/tech-badges.svg)](./docs/architecture.md)
+
+<details>
+<summary><strong>架构与流程</strong> · 本地编辑、云端同步和岗位版本</summary>
+
+浏览器负责编辑、分页和导出，游客简历保存在 IndexedDB。登录后，Supabase 提供云端同步、历史版本和实时协作。岗位副本与原稿分开保存。
+
+[![浏览器、IndexedDB、Supabase 与模型代理的分工](./docs/assets/readme/architecture.svg)](./docs/assets/readme/architecture.svg)
+
+[![一份简历从创建、岗位改写到固定版本分享与投递跟进的流程](./docs/assets/readme/workflow.svg)](./docs/assets/readme/workflow.svg)
+
+</details>
+
+<details>
+<summary><strong>模板与分页</strong> · 模板版本、渲染和 PDF 导出</summary>
+
+正文与模板分开保存。模板发布新版本后，已有简历继续使用原版。预览和 PDF 共用分页规则，打印前还会复核页面布局。
+
+[![选择模板和示例，创建简历并替换经历](./docs/assets/readme/template-journey.svg)](./docs/assets/readme/template-journey.svg)
+
+[![模板更新后，新简历、已有简历和分享快照如何选择版本](./docs/assets/readme/template-release.svg)](./docs/assets/readme/template-release.svg)
+
+[![模板定义、素材与简历正文如何生成预览](./docs/assets/readme/template-architecture.svg)](./docs/assets/readme/template-architecture.svg)
+
+[![测量行高与图片边界，等字体就绪后复核 A4 打印布局](./docs/assets/readme/deterministic-a4-pagination.svg)](./docs/assets/readme/deterministic-a4-pagination.svg)
+
+[模板维护手册](./docs/resume-template-maintenance.md) · [十套模板的 PDF 实测](./docs/resume-pdf-comparison.md)
+
+</details>
+
+<details>
+<summary><strong>AI、分享与协作</strong> · 写入确认、固定版本和评论定位</summary>
+
+助手写入前会校验字段并展示差异。多人编辑时，Automerge 合并表单字段，Yjs 合并富文本。评论保留选中的原文和前后文，方便改稿后重新定位。
+
+[![助手调用工具、确认修改与结算额度](./docs/assets/readme/agent-control-plane.svg)](./docs/assets/readme/agent-control-plane.svg)
+
+[![从选定岗位、确认修改到发布固定版本的请求顺序](./docs/assets/readme/product-sequence.svg)](./docs/assets/readme/product-sequence.svg)
+
+[![Automerge 和 Yjs 如何合并并同步多人修改](./docs/assets/readme/dual-crdt-collaboration.svg)](./docs/assets/readme/dual-crdt-collaboration.svg)
+
+[![按版本保存评论，重新定位原文并补齐断线期间的评论](./docs/assets/readme/comment-anchoring-recovery.svg)](./docs/assets/readme/comment-anchoring-recovery.svg)
+
+</details>
+
+## 数据与隐私
+
+未登录时，简历只保存在当前浏览器。清除站点数据前，请在「我的简历」里下载 JSON 备份，或登录后同步到云端。恢复备份时选「导入旧简历」。免费的简历检查和 JD 关键词匹配都在浏览器里运行。
+
+使用 AI 助手、按岗位改写或勾选「使用在线辅助识别」时，相关内容会发送给模型。部分操作会消耗 AI 额度。
 
 ## 许可证
 
