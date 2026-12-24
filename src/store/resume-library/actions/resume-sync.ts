@@ -216,6 +216,9 @@ export function createResumeSyncSlice(
 
           case 'DELETE': {
             const deletedResumeId = payload.old.resume_id
+
+            if (!deletedResumeId) break
+
             const { _localDeletingIds, resumes } = get()
 
             const existsLocally = resumes.some(

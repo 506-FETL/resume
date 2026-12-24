@@ -204,9 +204,7 @@ function HobbiesForm({ className }: { className?: string }) {
                     {fields.map((item, index) => {
                       const hobbyValue = form.watch(`hobbies.${index}.name`)
 
-                      const hidden = form.watch(
-                        `hobbies.${index}.hidden` as any,
-                      )
+                      const hidden = form.watch(`hobbies.${index}.hidden`)
 
                       return (
                         <PresenceDiv
@@ -254,8 +252,8 @@ function HobbiesForm({ className }: { className?: string }) {
                                 size='sm'
                                 onClick={() => {
                                   form.setValue(
-                                    `hobbies.${index}.hidden` as any,
-                                    !hidden as any,
+                                    `hobbies.${index}.hidden`,
+                                    !hidden,
                                     { shouldDirty: true },
                                   )
                                 }}

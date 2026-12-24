@@ -217,9 +217,7 @@ function HonorsCertificatesForm({ className }: { className?: string }) {
                         `certificates.${index}.name`,
                       )
 
-                      const hidden = form.watch(
-                        `certificates.${index}.hidden` as any,
-                      )
+                      const hidden = form.watch(`certificates.${index}.hidden`)
 
                       return (
                         <PresenceDiv
@@ -267,8 +265,8 @@ function HonorsCertificatesForm({ className }: { className?: string }) {
                                 size='sm'
                                 onClick={() => {
                                   form.setValue(
-                                    `certificates.${index}.hidden` as any,
-                                    !hidden as any,
+                                    `certificates.${index}.hidden`,
+                                    !hidden,
                                     { shouldDirty: true },
                                   )
                                 }}

@@ -52,7 +52,7 @@ export function useSkillSpecialty() {
         label: skillLabel,
         proficiencyLevel: '熟练',
         displayType: 'percentage',
-      } as any)
+      })
     }
   }
 
@@ -80,7 +80,7 @@ export function useSkillSpecialty() {
       label: trimmedLabel,
       proficiencyLevel: '熟练',
       displayType: 'percentage',
-    } as any)
+    })
 
     setCustomSkillInput('')
   }

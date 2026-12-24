@@ -1,3 +1,4 @@
+import type { ResumeListItem } from '../../contracts/catalog'
 import { libraryEdits, type ResumeLabels } from '../../domain/metadata'
 import { resumeChanges } from '@/modules/resume/application/changes'
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js'
@@ -48,10 +49,18 @@ async function getResumeOwnerId(resumeId: string) {
   return user.id
 }
 
+type ResumeConfigRow = Pick<
+  ResumeListItem,
+  | 'resume_id'
+  | 'created_at'
+  | 'updated_at'
+  | 'type'
+  | 'display_name'
+  | 'description'
+> & { template_binding: unknown }
+
 export async function subscribeToResumeConfigUpdates(
-  callback: (
-    payload: RealtimePostgresChangesPayload<{ [key: string]: any }>,
-  ) => void,
+  callback: (payload: RealtimePostgresChangesPayload<ResumeConfigRow>) => void,
 ) {
   const user = await readSessionOwner()
 
@@ -59,7 +68,7 @@ export async function subscribeToResumeConfigUpdates(
 
   const channel = supabase
     .channel(`resume_config_changes:${user.id}:${crypto.randomUUID()}`)
-    .on(
+    .on<ResumeConfigRow>(
       'postgres_changes',
       {
         event: '*',

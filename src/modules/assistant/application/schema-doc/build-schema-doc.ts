@@ -16,24 +16,23 @@ const SECTION_LABELS: Record<string, string> = {
   hobbies: '兴趣爱好',
 }
 
-type AnyZod = z.ZodTypeAny
+type AnyZod = z.core.$ZodType
 
 /**
  * 解开 ZodOptional / ZodDefault / ZodNullable 包装层，返回内部核心类型。
- * Zod 4 中这三个包装类均通过 _def.innerType 指向内层 schema。
  */
 function unwrap(schema: AnyZod): AnyZod {
-  let cur: any = schema
+  let cur = schema
 
   while (
     cur instanceof z.ZodOptional ||
     cur instanceof z.ZodDefault ||
     cur instanceof z.ZodNullable
   ) {
-    cur = cur._def.innerType
+    cur = cur.unwrap()
   }
 
-  return cur as AnyZod
+  return cur
 }
 
 /**
@@ -41,14 +40,18 @@ function unwrap(schema: AnyZod): AnyZod {
  * Zod 4 的 check 对象将元数据存储在非枚举属性 _zod.def 中。
  */
 
-function getArrayExactLength(schema: any): number | undefined {
-  const checks: any[] = schema._def.checks ?? []
+function getArrayExactLength(schema: z.ZodArray): number | undefined {
+  const checks = schema._def.checks ?? []
 
   for (const check of checks) {
     const def = check._zod?.def
 
-    if (def?.check === 'length_equals') {
-      return def.length as number
+    if (
+      def?.check === 'length_equals' &&
+      'length' in def &&
+      typeof def.length === 'number'
+    ) {
+      return def.length
     }
   }
 
@@ -75,15 +78,13 @@ function describeField(schema: AnyZod): string {
   if (t instanceof z.ZodEnum) {
     // Zod 4 公开 API：t.options 返回枚举值数组
 
-    const values = (t as any).options as string[]
+    const values = t.options
 
     return `enum(${values.map((v) => `"${v}"`).join(' | ')})`
   }
 
   if (t instanceof z.ZodArray) {
-    // Zod 4：元素类型在 _def.element
-
-    const element = unwrap((t as any)._def.element as AnyZod)
+    const element = unwrap(t.element)
     const exactLen = getArrayExactLength(t)
 
     if (element instanceof z.ZodString) {
@@ -111,7 +112,7 @@ function describeField(schema: AnyZod): string {
  * 过滤 entryId（系统生成）和 hidden（内部 UI 状态）。
  */
 
-function describeObjectShape(objSchema: z.ZodObject<any>): string {
+function describeObjectShape(objSchema: z.ZodObject): string {
   const shape = objSchema.shape as Record<string, AnyZod>
 
   return Object.entries(shape)

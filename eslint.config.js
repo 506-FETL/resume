@@ -84,7 +84,7 @@ export default defineConfig([
     rules: {
       // unused-imports 已基于 TypeScript 规则校验变量和导入，避免重复报告。
       '@typescript-eslint/no-unused-vars': 'off',
-      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-empty-object-type': [
         'error',
         { allowInterfaces: 'always' },
@@ -155,6 +155,7 @@ export default defineConfig([
       'react-hooks': reactHooks,
       'react-refresh': reactRefresh,
     },
+    rules: { '@typescript-eslint/no-explicit-any': 'error' },
     linterOptions: { reportUnusedDisableDirectives: 'off' },
   },
   prettier,

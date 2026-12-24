@@ -1,4 +1,9 @@
-import type { FieldArrayPath, FieldValues } from 'react-hook-form'
+import type {
+  DefaultValues,
+  FieldArray,
+  FieldArrayPath,
+  FieldValues,
+} from 'react-hook-form'
 import type { ZodType } from 'zod'
 import type { RemoteFieldArrayAdapters } from '@/modules/resume/application/document/form-remote-sync'
 import type { FormDataMap } from '@/modules/resume/contracts/fields'
@@ -13,10 +18,10 @@ interface UseResumeFieldFormOptions<
   TArrayFieldName extends FieldArrayPath<TFieldValues>,
 > {
   fieldName: keyof FormDataMap
-  schema: ZodType
+  schema: ZodType<TFieldValues>
   storeFormData: TFieldValues
   arrayFieldName: TArrayFieldName
-  defaultItem?: FieldValues[string]
+  defaultItem?: FieldArray<TFieldValues, TArrayFieldName>
 }
 
 export function useResumeFieldForm<
@@ -30,8 +35,8 @@ export function useResumeFieldForm<
   defaultItem,
 }: UseResumeFieldFormOptions<TFieldValues, TArrayFieldName>) {
   const form = useForm<TFieldValues>({
-    resolver: zodResolver(schema as any) as any,
-    defaultValues: storeFormData as any,
+    resolver: zodResolver(schema as ZodType<TFieldValues, TFieldValues>),
+    defaultValues: storeFormData as DefaultValues<TFieldValues>,
     mode: 'onChange',
     reValidateMode: 'onChange',
   })
@@ -44,7 +49,8 @@ export function useResumeFieldForm<
   const remoteFieldArrays = useMemo<RemoteFieldArrayAdapters>(
     () => ({
       [arrayFieldName]: {
-        append: (value, options) => append(value as any, options),
+        append: (value, options) =>
+          append(value as FieldArray<TFieldValues, TArrayFieldName>, options),
         remove,
         move,
       },
@@ -66,7 +72,7 @@ export function useResumeFieldForm<
     if (defaultItem) {
       const entryId = createResumeEntryId()
 
-      append({ ...defaultItem, entryId } as any, { shouldFocus: false })
+      append({ ...defaultItem, entryId }, { shouldFocus: false })
 
       return entryId
     }

@@ -1,5 +1,5 @@
 import supabase from '@/lib/transport/supabase/client'
-import type { Message, PeerId } from '@automerge/automerge-repo'
+import type { DocumentId, Message, PeerId } from '@automerge/automerge-repo'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { decodeBase64ToBytes, encodeBytesToBase64 } from '@/lib/data/base64'
 import type { PendingMessageBuffer } from './pending-messages'
@@ -36,10 +36,13 @@ export function decodeSyncMessage(
   // to one resume/session; map its messages onto this repo's local handle.
   const resolvedDocumentId = localDocumentId || message.documentId || resumeId
 
-  ;(payload as any).documentId = resolvedDocumentId
-  ;(payload as any).channelId = resolvedDocumentId
+  const routed = {
+    ...payload,
+    documentId: resolvedDocumentId as DocumentId,
+    channelId: resolvedDocumentId,
+  }
 
-  return payload
+  return routed
 }
 
 export function settleReadyWaiters(readyWaiters: Set<() => void>) {

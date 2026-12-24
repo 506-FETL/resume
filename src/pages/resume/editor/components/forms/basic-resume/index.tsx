@@ -42,7 +42,8 @@ function BasicResumeForm({ className }: { className?: string }) {
   const remoteFieldArrays = useMemo<RemoteFieldArrayAdapters>(
     () => ({
       customFields: {
-        append: (value, options) => append(value as any, options),
+        append: (value, options) =>
+          append(value as Parameters<typeof append>[0], options),
         remove,
       },
     }),

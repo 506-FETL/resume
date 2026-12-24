@@ -16,10 +16,7 @@ type WithAsChild<Base extends object> =
   | (Base & { asChild: true; children: React.ReactElement })
   | (Base & { asChild?: false | undefined })
 
-type SlotProps<T extends HTMLElement = HTMLElement> = {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  children?: any
-} & DOMMotionProps<T>
+type SlotProps<T extends HTMLElement = HTMLElement> = DOMMotionProps<T>
 
 function mergeRefs<T>(
   ...refs: (React.Ref<T> | undefined)[]
@@ -64,22 +61,24 @@ function Slot<T extends HTMLElement = HTMLElement>({
   ref,
   ...props
 }: SlotProps<T>) {
+  const type = React.isValidElement(children) ? children.type : null
+
   const isAlreadyMotion =
-    typeof children.type === 'object' &&
-    children.type !== null &&
-    isMotionComponent(children.type)
+    typeof type === 'object' && type !== null && isMotionComponent(type)
 
   const Base = React.useMemo(
     () =>
-      isAlreadyMotion
-        ? (children.type as React.ElementType)
-        : motion.create(children.type as React.ElementType),
-    [isAlreadyMotion, children.type],
+      !type
+        ? null
+        : isAlreadyMotion
+          ? (type as React.ElementType)
+          : motion.create(type as React.ElementType),
+    [isAlreadyMotion, type],
   )
 
-  if (!React.isValidElement(children)) return null
+  if (!Base || !React.isValidElement<AnyProps>(children)) return null
 
-  const { ref: childRef, ...childProps } = children.props as AnyProps
+  const { ref: childRef, ...childProps } = children.props
 
   const mergedProps = mergeProps(childProps, props)
 
