@@ -44,7 +44,7 @@ export default function ShareDrawer({
       swipeDirection='right'
       onOpenChangeComplete={onOpenChangeComplete}
       onOpenChange={(nextOpen, details) => {
-        // Radix 浮层不在 Base UI 的浮层树中，Escape 只关闭当前层。
+        // 保留原始事件路径，Escape 只关闭最内层。
         const nestedEscape =
           details.reason === 'escape-key' &&
           details.event

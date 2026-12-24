@@ -274,7 +274,7 @@ export function useAddJob(inline = false) {
       NonNullable<ComponentProps<typeof Drawer>['onOpenChange']>
     >[1],
   ) => {
-    // 手机端 Base UI 抽屉不在 Radix 确认框的浮层树里；取消确认不能关闭表单。
+    // 取消内层确认框时保留手机端的职位表单。
     if (
       !open &&
       (pendingTerminal ||

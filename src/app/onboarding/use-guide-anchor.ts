@@ -13,7 +13,7 @@ const surfaces = [
 ].join(',')
 
 const unavailable =
-  '[inert], [hidden], [aria-hidden="true"], [data-slot="drawer-popup"][data-ending-style]'
+  '[inert], [hidden], [aria-hidden="true"], [data-slot="drawer-popup"][data-state="closed"]'
 
 function isAvailable(node: HTMLElement) {
   return (
@@ -201,7 +201,7 @@ export function useGuideAnchor(
         'disabled',
         'aria-hidden',
         'aria-disabled',
-        'data-ending-style',
+        'data-state',
         'data-feature-guide-selection',
         'open',
       ],

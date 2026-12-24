@@ -1,8 +1,7 @@
 import * as React from 'react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
-import { mergeProps } from '@base-ui/react/merge-props'
-import { useRender } from '@base-ui/react/use-render'
+import { Slot } from 'radix-ui'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
@@ -167,24 +166,20 @@ function AttachmentAction({
 
 function AttachmentTrigger({
   className,
-  render,
+  asChild,
   type,
   ...props
-}: useRender.ComponentProps<'button'>) {
-  return useRender({
-    defaultTagName: 'button',
-    props: mergeProps<'button'>(
-      {
-        type: render ? type : (type ?? 'button'),
-        className: cn('absolute inset-0 z-10 outline-none', className),
-      },
-      props,
-    ),
-    render,
-    state: {
-      slot: 'attachment-trigger',
-    },
-  })
+}: React.ComponentProps<'button'> & { asChild?: boolean }) {
+  const Component = asChild ? Slot.Root : 'button'
+
+  return (
+    <Component
+      data-slot='attachment-trigger'
+      className={cn('absolute inset-0 z-10 outline-none', className)}
+      type={asChild ? type : (type ?? 'button')}
+      {...props}
+    />
+  )
 }
 
 function AttachmentGroup({ className, ...props }: React.ComponentProps<'div'>) {

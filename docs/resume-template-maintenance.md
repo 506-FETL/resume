@@ -312,3 +312,14 @@ Poppler `pdftotext -bbox` 的 Noto 字体全局 ascender/descender 框可能越�
 - 经正式入口取得打印副本后，由 Chrome 输出 12 份 PDF、合计 22 页，分别关闭和开启背景打印。核对全部 18 个唯一经历标题各一次、每项正文四次、47 行临界文字、末尾标记、非空页和字符边界；两种背景设置的文本及 72dpi 渲染图像一致，并抽查临界页和多页蓝金模板图像。
 - 本机 Safari 26.5.2 实际进入系统打印预览；用户在原报错的本地应用中确认“已经能打开打印窗口”。没有取得 iPhone/iPad 真机最终 PDF，手机视口的 WebKit 验证不等同于 iOS 真机验收；上述最终 PDF 文件检查使用 Chrome。
 - 应用与 Node 类型检查、修改文件的 ESLint、生产构建和 `git diff --check` 通过。生产构建仍有既有的大体积 chunk 提示。本轮未部署前端，也未推送 Git；一次性测试脚本与产物按仓库约定清理。
+
+## 中文字体分片
+
+修改字体包或分组规则后，运行 `node scripts/fonts/build.mjs`。脚本保留原有字重，核对 IBM Plex Sans SC、霞鹜文楷和站酷小薇体分片的字形与字宽，输出内容哈希和文件数。分片及清单位于 `node_modules/.cache/resume-fonts/` 下对应的缓存目录。许可证随站点保留在 `public/licenses/`。
+
+正式发布使用公开素材桶 `changelog/fonts/<版本哈希>/`。核对项目编号和授权后，在独立终端为上传进程提供 `SUPABASE_PROJECT_REF` 和临时服务端密钥 `SUPABASE_SERVICE_ROLE_KEY`。不要把密钥放入前端变量、仓库、命令行参数或日志。
+
+1. 先运行 `node scripts/fonts/publish.mjs <版本哈希> --upload --pilot` 校验首个对象。
+2. 再运行 `node scripts/fonts/publish.mjs <版本哈希> --upload`。脚本只新增缺失的 WOFF2，逐个验证公开访问、跨域、媒体类型和 SHA-256。失败可重试，旧版本仍须保留给已打开的页面。
+3. 撤下写入凭据。仅校验时运行 `node scripts/fonts/publish.mjs <版本哈希>`。全部通过才更新 `scripts/fonts/published.txt`。发布流程从已核实的项目地址构造字体路径，并在部署前检查构建产物。
+4. 以相同的 `RESUME_FONT_BASE_URL` 运行 `pnpm build` 和 `pnpm test:smoke tests/smoke/editor/font-print.spec.ts`。比较打印副本与预览页数，核对 PDF 中文和背景开关，并检查按需请求的分片数。最后在无该变量的环境回归自托管构建。

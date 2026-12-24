@@ -281,7 +281,7 @@ test('手机导航退出中重开只保留一层，账户菜单仍可操作', as
     if (!popup || !opener) throw new Error('未找到导航或打开按钮')
 
     const observer = new MutationObserver(() => {
-      if (!popup.hasAttribute('data-ending-style')) return
+      if (popup.getAttribute('data-state') !== 'closed') return
 
       observer.disconnect()
       performance.mark('reopen-during-exit')
@@ -290,7 +290,7 @@ test('手机导航退出中重开只保留一层，账户菜单仍可操作', as
 
     observer.observe(popup, {
       attributes: true,
-      attributeFilter: ['data-ending-style'],
+      attributeFilter: ['data-state'],
     })
   })
 
@@ -300,7 +300,7 @@ test('手机导航退出中重开只保留一层，账户菜单仍可操作', as
     () => performance.getEntriesByName('reopen-during-exit').length === 1,
   )
 
-  await expect(nav).toHaveAttribute('data-open', '')
+  await expect(nav).toHaveAttribute('data-state', 'open')
   await expect(page.locator('[data-slot=drawer-overlay]')).toHaveCount(1)
   await entry.tap()
   await expect(page.getByRole('menuitem', { name: '账户设置' })).toBeVisible()

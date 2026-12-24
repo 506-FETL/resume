@@ -284,8 +284,17 @@ test('编辑下的取消需先确认未保存修改，保留草稿后可选择�
 
   await menu('关联岗位')
   await click(/本地企业/, 'menuitemradio')
+
+  const editDialog = screen.getByRole('dialog', { name: /编辑版本信息/ })
+
   await click('保存修改')
-  await waitFor(() => expect(db.update).toHaveBeenCalled())
+
+  // 存储调用开始时弹窗尚未关闭，等回执生效后再模拟退出动画结束。
+  await waitFor(() =>
+    expect(editDialog).not.toHaveAttribute('data-state', 'open'),
+  )
+
+  expect(db.update).toHaveBeenCalledOnce()
   finishExit()
   await screen.findByRole('heading', { name: '实习版' })
 

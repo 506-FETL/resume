@@ -66,6 +66,8 @@ async function printResume(
     printDocument,
     documentState.fontFamily,
     documentState.fontWeights,
+    printDocument.querySelector<HTMLElement>('[data-resume-page-content]') ??
+      undefined,
   )
 
   await waitForResumeImages(printDocument)

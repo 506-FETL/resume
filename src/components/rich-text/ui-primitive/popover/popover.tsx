@@ -1,4 +1,4 @@
-import * as PopoverPrimitive from '@radix-ui/react-popover'
+import { Popover as PopoverPrimitive } from 'radix-ui'
 import * as React from 'react'
 import { cn } from '@/components/rich-text/behaviors'
 import '@/components/rich-text/ui-primitive/popover/popover.scss'

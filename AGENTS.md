@@ -44,7 +44,7 @@
 - 先查已有 shadcn/ui、Magic UI 及其封装，再查官方组件、registry 或成熟的 shadcn 实现。确需自建时在计划中记录原因，沿用现有样式、键盘、焦点和禁用行为。普通语义布局和隐藏文件输入可直接使用。
 - 已知页面从路由加载到首次取数共用同一布局的轻量骨架，保留标题、导航和操作。列表、表单用 `Skeleton`，图片与纸张按比例占位，结构未知时才用 `PageLoading`。同账户同目标刷新保留已有内容，失败就地重试。短任务只延后视觉提示，请求、禁用和读屏状态立即生效。需转圈时只用 `@/components/ui/spinner` 的 `Spinner`，提交反馈留在操作处，保留真实进度。
 - 桌面和手机交互都保留过渡，复用[公共动效预设](src/lib/motion.ts)，所有动效接入 `useReducedMotion()`。折叠沿用现有 collapsible 动画与 `overflow-hidden`。微交互用 `transitions-dev`，复杂时间轴或滚动动效用 GSAP Skills。修改动效或精修界面后，按影响范围用 `review-animations` 或 Impeccable 的 `critique`、`polish` 检查。
-- 状态选择器跟随底层组件，Radix 用 `data-[state=open]` / `data-[state=closed]`，Base UI 用 `data-open` / `data-closed`。每个 `DialogContent` 关联 `DialogDescription`，无可见说明时用 `sr-only`。实测键盘、回焦和减少动效。弹窗连续开关两轮，再在退出中重开。改共享 Dialog 时，在创建简历、创建分享和简历优化三个入口检查遮罩与内容的进出。
+- 弹层统一使用 Radix 的 `data-[state=open]` / `data-[state=closed]`。每个 `DialogContent` 关联 `DialogDescription`，无可见说明时用 `sr-only`。实测键盘、回焦和减少动效。弹窗连续开关两轮，再在退出中重开。改共享 Dialog 时，在创建简历、创建分享和简历优化三个入口检查遮罩与内容的进出。
 
 ## 性能排查
 

@@ -203,7 +203,7 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
                   return
                 }
 
-                // Radix 的选项列表不属于 Base UI 抽屉树，Escape 只关闭当前层。
+                // 选项列表退出时，Escape 不能连带关闭编辑抽屉。
                 if (
                   !next &&
                   details.reason === 'escape-key' &&

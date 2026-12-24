@@ -1,5 +1,5 @@
 import { dirname } from 'node:path'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile, unlink } from 'node:fs/promises'
 import { JSDOM } from 'jsdom'
 import { site, noindex, verification } from './seo-config.mjs'
 import { buildFirstResumePages } from '../public-pages/first-resume.mjs'
@@ -316,3 +316,6 @@ await Promise.all([
   ),
   writeFile('dist/sitemap.xml', sitemap),
 ])
+
+// 清单只供本次预渲染查找入口，生产站点无需公开源码目录和模块图。
+if (process.env.VERCEL_ENV) await unlink('dist/.vite/manifest.json')

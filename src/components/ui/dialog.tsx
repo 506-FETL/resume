@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as DialogPrimitive from '@radix-ui/react-dialog'
+import { Dialog as DialogPrimitive } from 'radix-ui'
 import { cn } from '@/lib/utils'
 import { PortalContainerProvider } from '@/components/ui/portal-container'
 import { Button } from '@/components/ui/button'
@@ -104,7 +104,7 @@ function DialogContent({
 
           if (event.defaultPrevented) return
 
-          // Radix 先在捕获阶段处理 Escape，需把展开的 Base UI 下拉留给自身关闭。
+          // 组合框焦点仍在输入框，Escape 先关闭它的候选列表。
           if (
             event
               .composedPath()
@@ -113,7 +113,7 @@ function DialogContent({
                   node instanceof Element &&
                   contentElement?.contains(node) &&
                   node.matches(
-                    '[role="combobox"][aria-expanded="true"], [data-slot="combobox-content"][data-open]',
+                    '[role="combobox"][aria-expanded="true"], [data-slot="combobox-content"][data-state="open"]',
                   ),
               )
           )

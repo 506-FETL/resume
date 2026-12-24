@@ -202,3 +202,32 @@ it('未就绪和分页错误均不调用打印，异常副本立即释放并透�
   config.onPrintError('print', new Error('缺字重'))
   expect(toast.error).toHaveBeenLastCalledWith('缺字重')
 })
+
+it('按实际字重核对正文的中文分片，拉丁字体就绪也不能漏掉失败的分片', async () => {
+  const source = document.createElement('div')
+
+  source.style.fontFamily = '示例'
+  source.style.fontWeight = '700'
+  source.textContent = '林知秋'
+  document.body.append(source)
+
+  const load = vi.fn(async (font: string, text: string) => {
+    if (font.startsWith('700') && text.includes('秋'))
+      throw new Error('分片失败')
+
+    return [{}]
+  })
+
+  const doc = document.implementation.createHTMLDocument()
+
+  Object.defineProperties(doc, {
+    fonts: { value: { load, ready: Promise.resolve(), check: () => true } },
+    defaultView: { value: window },
+  })
+
+  await expect(
+    waitForResumeFont(doc, '示例', [400, 700], source),
+  ).rejects.toThrow('分片失败')
+
+  source.remove()
+})

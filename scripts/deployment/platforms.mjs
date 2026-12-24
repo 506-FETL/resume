@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { parseEnv } from 'node:util'
 import { setTimeout as wait } from 'node:timers/promises'
 import {
@@ -125,8 +125,9 @@ export function vercel(env) {
     return response.json()
   }
 
-  const cli = (args) =>
+  const cli = (args, buildEnv = {}) =>
     command('vercel', args, {
+      ...buildEnv,
       VERCEL_ORG_ID: org,
       VERCEL_PROJECT_ID: id,
       VERCEL_TOKEN: token,
@@ -172,7 +173,9 @@ export function vercel(env) {
     aliases: () =>
       Promise.all(domains.map(async (name) => (await deployment(name)).id)),
     async prepare(marker) {
-      cli(['build', '--prod', '--yes'])
+      const base = production.url + '/storage/v1/object/public/changelog/fonts'
+
+      cli(['build', '--prod', '--yes'], { RESUME_FONT_BASE_URL: base })
 
       const built = JSON.parse(
         readFileSync('build/experience-file-view-config.json', 'utf8'),
@@ -190,6 +193,20 @@ export function vercel(env) {
             'functions/api/experience-file-view.func',
           ].every((p) => existsSync(output + p)),
         '构建目标或两条 API 产物不符',
+      )
+
+      const release = readFileSync('scripts/fonts/published.txt', 'utf8').trim()
+      const assets = output + 'static/assets/'
+
+      requireState(
+        readdirSync(assets).some(
+          (name) =>
+            name.endsWith('.css') &&
+            readFileSync(assets + name, 'utf8').includes(
+              base + '/' + release + '/',
+            ),
+        ),
+        '正式构建缺少已校验的字体地址',
       )
 
       writeFileSync(

@@ -1,3 +1,4 @@
+import { compressGrammars } from './scripts/vite/compress-grammars'
 import { resumeFonts } from './scripts/vite/resume-fonts'
 import { compressAutomerge } from './scripts/vite/compress-automerge'
 import path from 'node:path'
@@ -175,6 +176,7 @@ export default defineConfig({
     },
     compressAutomerge(),
     resumeFonts(),
+    compressGrammars(),
     wasm(),
     // MDX 会去掉 query 再匹配；Skill 文档必须保留 ?raw 的原始文本。
     {
@@ -253,7 +255,7 @@ export default defineConfig({
             : 'assets/[name]-[hash].js',
         onlyExplicitManualChunks: true,
         // 详情与时间线共享预览上下文；重试工作区入口时，两者仍应引用同一份实例。
-        manualChunks(id, graph) {
+        manualChunks(id) {
           if (id === classRulesId) return 'common-ui'
 
           if (id.endsWith('/pages/history/components/workspace/index.tsx'))
@@ -263,7 +265,7 @@ export default defineConfig({
           if (id.endsWith('/pages/resume/editor/components/toolbar/index.tsx'))
             return 'resume-editor-toolbar'
 
-          return workspaceChunk(id, graph)
+          return workspaceChunk(id)
         },
       },
     },
@@ -281,12 +283,8 @@ export default defineConfig({
       '@automerge/automerge-repo',
       'motion',
       'react-markdown',
-      '@radix-ui/react-progress',
-      '@radix-ui/react-scroll-area',
-      '@radix-ui/react-tabs',
-      '@radix-ui/react-use-controllable-state',
       'dayjs/plugin/customParseFormat',
-      'openai/streaming',
+      'radix-ui',
       'shiki/bundle/web',
       'dompurify',
     ],

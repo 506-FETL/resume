@@ -1,7 +1,6 @@
 import { OptionRowsSkeleton } from '@/components/loading-skeleton'
 import type { TrackerCompanyOption } from '@/modules/tracker/contracts/reads'
 import { useEffect, useMemo, useState } from 'react'
-import { Combobox as BaseCombobox } from '@base-ui/react/combobox'
 import { AnimatePresence } from 'motion/react'
 import { Building2, Plus, RotateCcw } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
@@ -82,14 +81,17 @@ export function CompanyPicker({
   const [search, setSearch] = useState('')
   const query = allowCreate ? name.trim() : search
   const [limit, setLimit] = useState(30)
-  const { contains } = BaseCombobox.useFilter({ multiple: true })
 
   const matches = useMemo(
     () =>
       query
-        ? companies.filter((company) => contains(company.name, query))
+        ? companies.filter((company) =>
+            company.name
+              .toLocaleLowerCase()
+              .includes(query.toLocaleLowerCase()),
+          )
         : companies,
-    [companies, query, contains],
+    [companies, query],
   )
 
   const shown = useMemo(() => matches.slice(0, limit), [matches, limit])

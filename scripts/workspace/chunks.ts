@@ -1,5 +1,4 @@
 import path from 'node:path'
-import type { Rollup } from 'vite'
 import { workspaceIcons, resumeIcons, authIcons, editorIcons } from './icons'
 import { workspaceSources } from './chunk-sources'
 
@@ -37,10 +36,8 @@ function dependencyChunk(id: string) {
   if (/\/(class-variance-authority|clsx|tailwind-merge)\//.test(id))
     return 'common-ui'
   if (id.includes('/zustand/')) return 'user-state'
-  if (id.includes('/use-sync-external-store/')) {
-    if (!id.includes('with-selector')) return 'user-state'
-    if (id.includes('shim/')) return 'base-render'
-  }
+  if (id.includes('/use-sync-external-store/') && !id.includes('with-selector'))
+    return 'user-state'
   if (/\/(tslib|@supabase|iceberg-js)\//.test(id)) return 'supabase'
   if (
     /\/(sonner|react-router|react-error-boundary|react-use-measure)\//.test(id)
@@ -59,7 +56,8 @@ function dependencyChunk(id: string) {
     )
   )
     return 'dialog'
-  if (!id.includes('/@radix-ui/')) return
+  if (id.includes('/@floating-ui/')) return 'popper'
+  if (!/\/@?radix-ui\//.test(id)) return
   if (/\/(number|react-use-previous)\//.test(id)) return 'tab-primitives'
   if (id.includes('/react-use-size/')) return 'common-ui'
   if (/\/react-(dropdown-menu|menu|avatar|use-is-hydrated)\//.test(id))
@@ -82,59 +80,8 @@ function dependencyChunk(id: string) {
     return 'tab-primitives'
 }
 
-type ModuleGraph = Parameters<Rollup.GetManualChunk>[1]
-
-// 只跟随各入口实际解析到的依赖。抽屉和下拉菜单用的 Floating UI 版本可能不同。
-// Item 也用到的基础渲染函数单独保留，避免普通列表提前下载整个抽屉。
-function navigationChunks(graph: ModuleGraph) {
-  const groups = new Map<string, string>()
-  const ids = [...graph.getModuleIds()]
-
-  function collect(id: string, name: string) {
-    // 两个统一导出中还有组合框专属的定位、列表导航和按键检索。
-    for (const child of graph.getModuleInfo(id)?.importedIds ?? []) {
-      if (
-        groups.has(child) ||
-        (name === 'drawer' &&
-          /\/(@floating-ui\/(core|dom|react-dom)\/|floating-ui-react\/hooks\/(useFloating(RootContext)?|useListNavigation|useTypeahead)\.)/.test(
-            child,
-          )) ||
-        !/\/node_modules\/@(base-ui|floating-ui)\//.test(child)
-      )
-        continue
-
-      groups.set(child, name)
-      collect(child, name)
-    }
-  }
-
-  for (const id of ids) {
-    if (id.endsWith('/src/components/ui/item.tsx')) collect(id, 'base-render')
-    if (id.includes('/node_modules/@radix-ui/react-popper/'))
-      collect(id, 'popper')
-  }
-
-  for (const id of ids)
-    if (id.endsWith('/src/components/ui/drawer.tsx')) collect(id, 'drawer')
-
-  return groups
-}
-
-const navigation = new WeakMap<ModuleGraph, Map<string, string>>()
-
-export function workspaceChunk(id: string, graph: ModuleGraph) {
+export function workspaceChunk(id: string) {
   if (id === '/favicon.svg?inline') return 'workspace-ui'
-
-  if (/\/node_modules\/@(base-ui|floating-ui)\//.test(id)) {
-    let groups = navigation.get(graph)
-
-    if (!groups) {
-      groups = navigationChunks(graph)
-      navigation.set(graph, groups)
-    }
-
-    return groups.get(id)
-  }
 
   const modules = id.lastIndexOf('/node_modules/')
 

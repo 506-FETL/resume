@@ -40,7 +40,7 @@ function isAvailableFocusTarget(
     target !== document.documentElement &&
     !target.matches(':disabled') &&
     !target.closest(
-      '[data-ending-style], [inert], [aria-hidden="true"], [hidden]',
+      '[data-slot="drawer-popup"][data-state="closed"], [inert], [aria-hidden="true"], [hidden]',
     ),
   )
 }
