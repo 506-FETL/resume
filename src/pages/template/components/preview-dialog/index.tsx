@@ -109,7 +109,7 @@ export default function TemplatePreviewDialog() {
 
     prefetchTemplatePreview(target, example).catch(() => {})
 
-    import('@/composition/template/catalog')
+    import('@/modules/template/public/catalog')
       .then(({ resumeTemplateSource }) =>
         resumeTemplateSource.getTemplateCatalogEntry(target.templateId, {
           force,

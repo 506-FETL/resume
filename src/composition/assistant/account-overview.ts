@@ -1,7 +1,7 @@
 import { bindAccountOverview } from '@/modules/assistant/adapters/account-overview'
-import { readCloudResumeOverview } from '@/composition/resume/content/scope-reads'
-import { countOfflineResumes } from '@/composition/resume/offline/local-availability'
-import { getOfflineResumeSummaries } from '@/composition/resume/catalog/local-library'
+import { readCloudResumeOverview } from '@/composition/resume/content/cloud-reads'
+import { countOfflineResumes } from '@/modules/resume/public/offline-storage'
+import { getOfflineResumeSummaries } from '@/modules/resume/public/offline-reads'
 
 export const { readResumeOverview, readJobOverview } = bindAccountOverview({
   readCloud: readCloudResumeOverview,

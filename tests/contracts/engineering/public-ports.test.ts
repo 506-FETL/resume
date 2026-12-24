@@ -15,9 +15,7 @@ import {
   violatesBoundary,
 } from '../../../scripts/architecture/domain-boundaries'
 import {
-  compareAccess,
-  unapprovedExports,
-  accessKey,
+  invalidExport,
   exposesStorageDetails,
   type Access,
 } from '../../../scripts/architecture/public-access'
@@ -26,9 +24,11 @@ import { hostViolations } from '../../../scripts/architecture/host-access'
 
 const caller = 'src/modules/optimization/adapters/reports.ts'
 const adapter = 'src/modules/resume/adapters/cloud/rows.ts'
+const adapterIndex = 'src/modules/resume/adapters/cloud/index.ts'
 const business = 'src/modules/resume/domain/revision.ts'
 const query = 'src/modules/resume/application/read.ts'
 const contract = 'src/modules/resume/contracts/revision.ts'
+const api = 'src/modules/resume/public/reads.ts'
 const port = 'src/composition/resume/revision.ts'
 const foreignPort = 'src/composition/optimization/report.ts'
 const page = 'src/pages/resume/index.tsx'
@@ -46,6 +46,7 @@ function scan(from: string, source: string) {
       business,
       query,
       contract,
+      api,
       port,
       foreignPort,
       page,
@@ -62,6 +63,8 @@ function scan(from: string, source: string) {
 }
 
 test.each([
+  ['server/worker.ts', "import { read } from '@/modules/resume/public/reads'"],
+  [caller, "import {read} from '@/modules/resume/public/reads'"],
   [caller, "import {read} from '@/modules/resume/adapters/cloud/rows'"],
   [caller, "import type {Revision} from '@/modules/resume/domain/revision'"],
   [caller, "export {fetch} from '@/modules/resume/application/read'"],
@@ -75,7 +78,7 @@ test.each([
     "export type {Revision} from '@/modules/resume/domain/revision'",
   ],
   [port, "import {state} from '@/store/resume/current'"],
-])('登记不能豁免私有依赖 %s → %s', (from, source) => {
+])('禁止私有依赖 %s → %s', (from, source) => {
   const [edge] = scan(from, source)
 
   expect(violatesBoundary(edge)).toBe(true)
@@ -87,6 +90,8 @@ test('允许通过公开契约、所属装配和指定的具名查询协作', ()
       caller,
       "import type {Revision} from '@/modules/resume/contracts/revision'",
     ),
+    ...scan(page, "import {read} from '@/modules/resume/public/reads'"),
+    ...scan(foreignPort, "import {read} from '@/modules/resume/public/reads'"),
     ...scan(port, "export {read} from '@/modules/resume/adapters/cloud/rows'"),
     ...scan(
       page,
@@ -96,20 +101,6 @@ test('允许通过公开契约、所属装配和指定的具名查询协作', ()
   ]
 
   expect(edges.filter(violatesBoundary)).toEqual([])
-
-  const grants = edges.map(accessKey)
-
-  expect(compareAccess(grants, edges)).toEqual({ added: [], unused: [] })
-
-  const changed = scan(
-    page,
-    "const {write}=await import('@/composition/resume/revision')",
-  )
-
-  expect(compareAccess(grants, [...edges.slice(0, 2), ...changed])).toEqual({
-    added: changed.map(accessKey),
-    unused: grants.slice(2),
-  })
 })
 
 test('对外只允许按用途读取，改别名或只暴露类型也不能开放表与游标', () => {
@@ -121,7 +112,7 @@ test('对外只允许按用途读取，改别名或只暴露类型也不能开�
     expect(scan(port, source).filter(exposesStorageDetails)).toHaveLength(1)
 })
 
-test('动态导入不能把 Promise 的 catch 和 finally 当成具体授权', () => {
+test('动态导入不能把 Promise 的 catch 和 finally 当成具体导出', () => {
   for (const method of ['catch', 'finally']) {
     const [access] = scan(
       page,
@@ -132,7 +123,7 @@ test('动态导入不能把 Promise 的 catch 和 finally 当成具体授权', (
   }
 })
 
-test('跨域装配也不能反向依赖使用本域契约的上游', () => {
+test('跨域装配不能反向依赖使用本域契约的上游', () => {
   const edges = [
     ...scan(
       caller,
@@ -148,7 +139,7 @@ test('跨域装配也不能反向依赖使用本域契约的上游', () => {
   expect(moduleCycles(edges, 'all')).toEqual([['optimization', 'resume']])
 })
 
-test('宿主桥接的已登记访问仍需核对调用方所属领域', () => {
+test('宿主桥接的访问仍需核对调用方所属领域', () => {
   const via = 'src/bridge.ts'
 
   for (const kind of ['static', 'dynamic', 'type'] as const) {
@@ -164,7 +155,7 @@ test('宿主桥接的已登记访问仍需核对调用方所属领域', () => {
   }
 })
 
-test('宿主不能使用运行时路径越过静态授权', () => {
+test('宿主不能使用运行时路径越过静态检查', () => {
   for (const code of [
     "import('./' + name)",
     'require(path)',
@@ -183,8 +174,8 @@ test('契约同域转导出也要明确列出符号', () => {
   const all = scan(from, "export * from './revision'")
   const named = scan(from, "export type {Revision} from './revision'")
 
-  expect(all.filter(unapprovedExports)).toHaveLength(1)
-  expect(named.filter(unapprovedExports)).toEqual([])
+  expect(all.filter(invalidExport)).toHaveLength(1)
+  expect(named.filter(invalidExport)).toEqual([])
 })
 
 test('外域关联查询不能拼接简历表私有列', () => {
@@ -202,38 +193,8 @@ test('具名导出本地符号无需解析外部路径', () => {
   expect(missing).toEqual([])
 })
 
-test('装配查询不授予写入、转导出、类型深引或其他消费者访问权', () => {
-  const from = 'src/composition/b/read.ts'
+test('状态、契约、跨域环和内核检查覆盖类型及动态依赖', () => {
   const to = 'src/modules/b/adapters/queries.ts'
-  const fixture = new Set([from, to])
-
-  function scan(code: string) {
-    const result: Access[] = []
-
-    imports(from, code, fixture, [], [], result)
-
-    return result
-  }
-
-  const allowed = scan(
-    "import {list as read,type Row} from '@/modules/b/adapters/queries'",
-  ).map(accessKey)
-
-  expect(
-    compareAccess(
-      allowed,
-      scan("import {type Row, list} from '@/modules/b/adapters/queries'"),
-    ),
-  ).toEqual({ added: [], unused: [] })
-
-  for (const source of [
-    "import {list,Row} from '@/modules/b/adapters/queries'",
-    "import {write as list,type Row} from '@/modules/b/adapters/queries'",
-    "export {list,type Row} from '@/modules/b/adapters/queries'",
-    "const {list}=await import('@/modules/b/adapters/queries')",
-    "type X = import('@/modules/b/adapters/queries').Private",
-  ])
-    expect(compareAccess(allowed, scan(source)).added, source).toHaveLength(1)
 
   expect(
     violatesBoundary({
@@ -291,9 +252,9 @@ test('装配使用其他装配或公开契约时不再给它们建立转导出�
     "import {read as fetch} from '@/composition/resume/revision'",
   )
 
-  expect(passes.filter(unapprovedExports)).toHaveLength(1)
-  expect(types.filter(unapprovedExports)).toHaveLength(1)
-  expect(imports.filter(unapprovedExports)).toEqual([])
+  expect(passes.filter(invalidExport)).toHaveLength(1)
+  expect(types.filter(invalidExport)).toHaveLength(1)
+  expect(imports.filter(invalidExport)).toEqual([])
 })
 
 test('复审按消费符号、来源和加载方式识别转导，独立于文件长度', () => {
@@ -327,74 +288,6 @@ test('复审按消费符号、来源和加载方式识别转导，独立于文�
     describeEntry(port, alias + '\nexport const period = 2', access)
       .forwardingOnly,
   ).toBe(false)
-})
-
-test('授权只在同一功能或同一领域层内复用完全匹配的公开类型', () => {
-  const code =
-    "import type {Revision} from '@/modules/resume/contracts/revision'"
-
-  const grants = scan(page, code).map(accessKey)
-  const card = 'src/pages/resume/components/card.tsx'
-  const moved = scan(card, code.replace('Revision', 'Revision as Version'))
-
-  expect(compareAccess(grants, moved)).toEqual({ added: [], unused: [] })
-  expect(compareAccess(grants, [])).toEqual({ added: [], unused: grants })
-
-  for (const from of [
-    'src/pages/index/index.tsx',
-    store,
-    caller,
-    foreignPort,
-    'src/flows/resume/start.ts',
-  ]) {
-    expect(compareAccess(grants, scan(from, code)).added, from).toHaveLength(1)
-  }
-
-  const domain = 'src/modules/optimization/domain/'
-  const rules = scan(domain + 'score.ts', code).map(accessKey)
-
-  expect(scan(domain + 'grade.ts', code).map(accessKey)).toEqual(rules)
-
-  expect(
-    scan(domain.replace('/domain/', '/application/') + 'grade.ts', code).map(
-      accessKey,
-    ),
-  ).not.toEqual(rules)
-
-  for (const from of [caller, foreignPort]) {
-    expect(scan(from, code).map(accessKey)).not.toEqual(
-      scan(from + 'x', code).map(accessKey),
-    )
-  }
-
-  for (const statement of [
-    'import {type Revision}',
-    'import {Revision}',
-    'import {type Revision, read}',
-    'import type {Revision, Row}',
-    'import type * as Types',
-    'export type {Revision}',
-  ]) {
-    const edges = scan(
-      card,
-      statement + " from '@/modules/resume/contracts/revision'",
-    )
-
-    expect(compareAccess(grants, edges).added, statement).toHaveLength(1)
-
-    if (statement === 'import {type Revision}')
-      expect(edges[0].kind).toBe('static')
-  }
-
-  expect(
-    compareAccess(
-      grants,
-      scan(
-        card,
-        "const {Revision}=await import('@/modules/resume/contracts/revision')",
-      ),
-    ).added,
-  ).toHaveLength(1)
 })
 
 test('复审同时列出宿主转导、无图内消费者的构建入口和多域宿主', () => {
@@ -438,83 +331,82 @@ test('复审同时列出宿主转导、无图内消费者的构建入口和多�
   ).toEqual(['src/pages/resume', 'src/store/resume'])
 })
 
-test('同一页面的纯契约可按导出名复用，其他页面、写入、混合导入和动态依赖仍独立授权', () => {
-  const read: Access = {
-    from: page,
-    to: 'src/modules/resume/contracts/identity.ts',
-    kind: 'static',
-    symbols: ['isOfflineResumeId'],
-    line: 1,
-  }
+test('宿主通过中转调用读写能力时也必须经过公开入口', () => {
+  const via = 'src/bridge.ts'
+  const client = 'src/lib/transport/supabase/client.ts'
 
-  const moved = { ...read, from: 'src/pages/resume/components/card.tsx' }
-  const allowed = [accessKey(read)]
+  for (const kind of ['static', 'type', 'dynamic'] as const) {
+    for (const [from, to] of [
+      [page, adapter],
+      [store, client],
+      [store, 'src/store/other/slice.ts'],
+      [foreignPort, query],
+      ['src/flows/share/read.ts', 'src/lib/transport/supabase/session.ts'],
+    ]) {
+      expect(
+        privatePaths([
+          { from, to: via, kind },
+          { from: via, to, kind },
+        ]),
+      ).toEqual([[from, via, to].join(' → ')])
+    }
 
-  expect(compareAccess(allowed, [moved])).toEqual({ added: [], unused: [] })
-  expect(compareAccess(allowed, [])).toEqual({ added: [], unused: allowed })
-
-  for (const item of [
-    { ...moved, from: store },
-    { ...moved, from: 'src/pages/home/index.tsx' },
-    { ...moved, symbols: ['isCloudResumeId'] },
-  ]) {
-    expect(compareAccess(allowed, [item]).added).toHaveLength(1)
-  }
-
-  for (const patch of [
-    { kind: 'dynamic' as const },
-    { to: port },
-    { to: adapter },
-    { symbols: ['save'] },
-    { symbols: ['isOfflineResumeId', 'type Resume'] },
-    { symbols: ['export isOfflineResumeId'] },
-    { symbols: ['*'] },
-  ]) {
-    expect(accessKey({ ...read, ...patch })).not.toBe(
-      accessKey({ ...moved, ...patch }),
-    )
+    for (const to of [port, api])
+      expect(
+        privatePaths([
+          { from: page, to, kind },
+          { from: to, to: adapter, kind },
+        ]),
+      ).toEqual([])
   }
 })
 
-test('同一装配功能改名可复用纯类型与明确审过的查询，写入和跨域依然逐处授权', () => {
-  const from = 'src/composition/resume/document/open.ts'
-  const sibling = 'src/composition/resume/document/another.ts'
+test('公开端口不能把客户端、关联字段或底层读取改名后转出', () => {
+  for (const from of [api, port]) {
+    const ref = '@/modules/resume/adapters/cloud/rows'
 
-  const type = {
-    from,
-    to: 'src/modules/resume/adapters/automerge/document/schema.ts',
-    kind: 'type',
-    symbols: ['type AutomergeResumeDocument'],
-    line: 1,
-  } as const
-
-  const read: Access = {
-    ...type,
-    kind: 'static',
-    symbols: ['readAutomergeSnapshot'],
-    to: 'src/modules/resume/adapters/automerge/document/read-snapshot.ts',
-  }
-
-  for (const item of [read, { ...type, symbols: [...type.symbols] }]) {
-    expect(accessKey(item)).toBe(accessKey({ ...item, from: sibling }))
-
-    for (const other of [
-      sibling.replace('/document/', '/offline/'),
-      sibling.replace('/resume/', '/history/'),
+    for (const statement of [
+      "export {getDB as load} from '" + ref + "'",
+      "const {['getDB']: load}=await import('" + ref + "')",
     ])
-      expect(accessKey(item)).not.toBe(accessKey({ ...item, from: other }))
+      expect(scan(from, statement).filter(exposesStorageDetails)).toHaveLength(
+        1,
+      )
+
+    for (const to of ['client', 'resume-relations', 'ats-reports'])
+      expect(
+        invalidExport({
+          from,
+          to: 'src/lib/transport/supabase/' + to + '.ts',
+          kind: 'static',
+          symbols: ['export default'],
+          line: 1,
+        }),
+      ).toBe(true)
   }
 
-  for (const edge of [
-    { ...read, symbols: ['writeAutomergeSnapshot'] },
-    {
-      ...read,
-      to: 'src/composition/resume/offline/local-documents.ts',
-      symbols: ['getOfflineResumeById'],
-    },
-    { ...read, kind: 'dynamic' as const },
-    { ...read, symbols: ['export readAutomergeSnapshot'] },
-    { ...read, to: 'src/modules/tracker/contracts/reads.ts' },
-  ])
-    expect(accessKey(edge)).not.toBe(accessKey({ ...edge, from: sibling }))
+  expect(
+    scan(
+      adapterIndex,
+      "export {ResumeDB as Alias} from '@/modules/resume/adapters/cloud/rows'",
+    ).filter(exposesStorageDetails),
+  ).toHaveLength(1)
+})
+
+test('先改为本地名称再转出仍然检查原始符号', () => {
+  const hidden = scan(
+    adapterIndex,
+    "import type {ResumeDB as Data} from './rows'; export type {Data as Page}",
+  )
+
+  expect(hidden.filter(exposesStorageDetails)).toHaveLength(1)
+
+  for (const end of ['export {load as fetch}', 'export default load']) {
+    const forwarded = scan(
+      foreignPort,
+      "import {read as load} from '@/composition/resume/revision'; " + end,
+    )
+
+    expect(forwarded.filter(invalidExport)).toHaveLength(1)
+  }
 })

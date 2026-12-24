@@ -1,2 +1,0 @@
-provider	loading	runtime	consumer	symbols
-src/modules/library/adapters/recent.ts	static	browser	src/composition/library/recent-cards.ts	export clearRecentCards,export readRecentCards,export writeRecentCards

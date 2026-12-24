@@ -1,4 +1,4 @@
-import { warmCatalogValidation } from '@/composition/template/validation'
+import { warmCatalogValidation } from '@/modules/template/public/validation'
 import { normalizePath, paths } from '../policy'
 
 export function isTemplateGallery(pathname: string) {
@@ -18,7 +18,7 @@ async function fetchLinkedTemplate(id: string) {
   warmCatalogValidation()
 
   const { resumeTemplateSource } =
-    await import('@/composition/template/catalog')
+    await import('@/modules/template/public/catalog')
 
   const entry = resumeTemplateSource.getTemplateCatalogEntry(id, {
     force: true,

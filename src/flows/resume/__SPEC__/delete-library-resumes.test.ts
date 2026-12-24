@@ -13,7 +13,7 @@ const state = vi.hoisted(() => ({
   clearCurrentResume: vi.fn(),
 }))
 
-vi.mock('@/composition/resume/content/cloud-changes', () => ({
+vi.mock('@/modules/resume/public/cloud-changes', () => ({
   readResumeDeletionImpact: state.impact,
 }))
 

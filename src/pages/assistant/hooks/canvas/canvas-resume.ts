@@ -1,6 +1,8 @@
 import { getOfflineResumeById } from '@/composition/library/local-documents'
-import { readOfflineResumeRevision } from '@/composition/resume/offline/local-documents'
-import { getOrderedOfflineResumeIds } from '@/composition/resume/catalog/local-library'
+import {
+  readOfflineResumeRevision,
+  getOrderedOfflineResumeIds,
+} from '@/modules/resume/public/offline-reads'
 import {
   isCloudResumeId,
   isOfflineResumeId,
@@ -9,8 +11,8 @@ import {
 import {
   readLatestResumePreview,
   readResumePreview,
-} from '@/composition/resume/catalog/previews'
-import { readOwnedResumeRevision } from '@/composition/resume/content/owned-content'
+} from '@/modules/resume/public/previews'
+import { readOwnedResumeRevision } from '@/modules/resume/public/owned-content'
 import { ensureCloudResumeTemplateBinding } from '@/composition/library/cloud-documents'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 

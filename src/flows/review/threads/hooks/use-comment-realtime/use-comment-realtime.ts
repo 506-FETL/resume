@@ -1,11 +1,11 @@
-import { watchAccessRecovery } from '@/composition/identity/events'
+import { watchAccessRecovery } from '@/modules/identity/public/session'
 import { useEffect } from 'react'
 import {
   deleteCommentCache,
   deriveCommentCacheKey,
+  beginCommentPerformance,
 } from '@/composition/review/comment-cache'
 import { isCommentError } from '@/modules/review/contracts/errors'
-import { beginCommentPerformance } from '@/composition/review/performance'
 import { decideCommentRealtimeRecovery } from '@/modules/review/domain/realtime-recovery'
 import type { CommentRealtimeAccess } from '@/modules/review/contracts/protocol'
 import type { UseCommentRealtimeOptions } from './access'

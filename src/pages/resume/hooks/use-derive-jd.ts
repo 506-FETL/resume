@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import { readOfflineResumeJobDescription } from '@/composition/resume/offline/local-documents'
+import { readOfflineResumeJobDescription } from '@/modules/resume/public/offline-reads'
 import {
   getTrackerAccountScope,
   subscribeTrackerAccountScope,

@@ -1,6 +1,6 @@
 import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
 import { readOfflineDocument } from '@/composition/resume/document/open'
-import { updateOfflineResume } from '@/composition/resume/offline/local-changes'
+import { updateOfflineResume } from '@/modules/resume/public/offline-changes'
 import dayjs from 'dayjs'
 import isEqual from 'lodash/isEqual'
 import type { StoreApi } from 'zustand'

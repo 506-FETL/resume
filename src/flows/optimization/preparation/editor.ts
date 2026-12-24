@@ -1,6 +1,6 @@
 import { collectSectionEvidence } from '@/composition/optimization/evidence'
-import { updatePreparation } from '@/composition/optimization/preparation'
-import { createResumeEntryId } from '@/composition/resume/document/entry-id'
+import { updatePreparation } from '@/modules/optimization/public/preparation'
+import { createResumeEntryId } from '@/composition/resume/document/initialization'
 import { textToResumeHtml } from '@/modules/import/domain/text'
 import { PROFILE_GUIDES } from '@/modules/optimization/domain/preparation/const'
 import type { ResumeProfile } from '@/modules/creation/contracts/drafts'

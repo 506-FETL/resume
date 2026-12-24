@@ -20,11 +20,8 @@ const api = vi.hoisted(() => ({
   change: vi.fn(),
 }))
 
-vi.mock('@/composition/optimization/offline-lineage', () => ({
-  fetchOfflineVariantTree: api.local,
-}))
-
 vi.mock('@/composition/optimization/lineage', () => ({
+  fetchOfflineVariantTree: api.local,
   fetchVariantTree: api.cloud,
 }))
 

@@ -42,7 +42,7 @@ const { invoke, form, rich, adapter } = vi.hoisted(() => {
 
 vi.mock('@/store/resume/form', () => ({ default: { getState: () => form } }))
 
-vi.mock('../../richtext/binding/store', () => ({
+vi.mock('../../../public/editor-session', () => ({
   default: { getState: () => rich },
 }))
 

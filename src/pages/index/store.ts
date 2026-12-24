@@ -4,16 +4,16 @@ import { showOpeningCards } from './opening-cards'
 import { create } from 'zustand'
 import { loadComponent } from '@/lib/loading/load-component'
 import { preloadComponent } from '@/lib/loading/preload-component'
-import { getDashboardCloudResumes } from '@/composition/workspace/recent'
+import { getDashboardCloudResumes } from '@/composition/workspace/insights'
 import {
   loadDashboardInsights,
   disconnectDashboardInsights,
 } from './hooks/dashboard-insights/resources'
-import { isOfflineResumeStoreEmpty } from '@/composition/resume/offline/local-availability'
-import { getDashboardOfflineResumes } from '@/composition/resume/catalog/local-recent'
+import { isOfflineResumeStoreEmpty } from '@/modules/resume/public/offline-storage'
+import { getDashboardOfflineResumes } from '@/modules/resume/public/offline-reads'
 import useUserStore from '@/store/user'
 import type { Resume } from './types'
-import { clearRecentCards } from '@/composition/library/recent-cards'
+import { clearRecentCards } from '@/modules/library/public/recent-cards'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
 import { readDashboardCards, rememberDashboardCards } from './recent-cards'
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
-import { getDashboardCloudResumes } from '@/composition/workspace/recent'
+import { getDashboardCloudResumes } from '@/composition/workspace/insights'
 import {
   db,
   resolveRequest,

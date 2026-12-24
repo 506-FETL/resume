@@ -1,7 +1,11 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { posix } from 'node:path'
 import ts from 'typescript'
-import { accessSymbols, type Access } from './public-access.ts'
+import {
+  accessSymbols,
+  forwardedBindings,
+  type Access,
+} from './public-access.ts'
 
 export type Dependency = {
   from: string
@@ -52,6 +56,7 @@ export function imports(
 ) {
   const source = ts.createSourceFile(from, code, ts.ScriptTarget.Latest, true)
   const result: Dependency[] = []
+  const forwarded = access && forwardedBindings(source)
 
   function add(name: ts.Node | undefined, kind: Dependency['kind']) {
     if (!name || !ts.isStringLiteralLike(name)) {
@@ -73,7 +78,7 @@ export function imports(
         from,
         to,
         kind,
-        symbols: accessSymbols(name, kind),
+        symbols: accessSymbols(name, kind, forwarded),
         line: source.getLineAndCharacterOfPosition(name.getStart()).line + 1,
       })
     } else if (!/^(?:[./]|@[/])/.test(name.text))

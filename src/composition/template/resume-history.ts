@@ -1,5 +1,7 @@
-import { bindResumeHistoryRestore } from '@/composition/resume/history/commands'
-import { bindResumeHistoryReads } from '@/composition/resume/history/versions'
+import {
+  bindResumeHistoryRestore,
+  bindResumeHistoryReads,
+} from '@/composition/resume/history/commands'
 import { resolveTemplateBinding } from './lazy-defaults'
 
 export const restoreResumeHistoryVersion = bindResumeHistoryRestore(

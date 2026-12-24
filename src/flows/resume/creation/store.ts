@@ -1,7 +1,7 @@
 import type { ImportDraft } from '@/modules/creation/contracts/drafts'
 import type { CreationStep } from './types'
 import { create } from 'zustand'
-import { DraftChanged, openImportDraft } from '@/composition/creation/drafts'
+import { DraftChanged, openImportDraft } from '@/modules/creation/public/drafts'
 
 interface CreationDraftState {
   step: CreationStep

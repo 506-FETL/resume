@@ -54,7 +54,7 @@ export function AccountMenu({
 
   const handleSignOut = async () => {
     try {
-      const { SignOut } = await import('@/composition/identity/session')
+      const { SignOut } = await import('@/modules/identity/public/session')
 
       await SignOut()
       setOpenMobile(false)

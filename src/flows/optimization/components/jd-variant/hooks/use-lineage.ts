@@ -1,9 +1,11 @@
 import type { VariantLineage } from '@/modules/optimization/contracts/variant-lineage'
 import { useCallback, useEffect } from 'react'
 import { create } from 'zustand'
-import { fetchOfflineVariantTree } from '@/composition/optimization/offline-lineage'
+import {
+  fetchOfflineVariantTree,
+  fetchVariantTree,
+} from '@/composition/optimization/lineage'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import { fetchVariantTree } from '@/composition/optimization/lineage'
 import useUserStore from '@/store/user'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
 import useResumeListStore from '@/store/resume-library'

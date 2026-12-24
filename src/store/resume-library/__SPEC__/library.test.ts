@@ -19,7 +19,7 @@ const api = vi.hoisted(() => ({
   createOfflineResumeSearch: vi.fn(),
 }))
 
-vi.mock('@/composition/resume/catalog/library', () => api)
+vi.mock('@/modules/resume/public/catalog', () => api)
 
 vi.mock('@/modules/resume/contracts/catalog', () => ({
   RESUME_LIBRARY_PAGE_SIZE: 2,

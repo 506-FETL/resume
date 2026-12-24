@@ -8,11 +8,9 @@ import {
   initializeRecovery,
   verifyRecoveryToken,
   watchRecoverySession,
-} from '@/composition/identity/recovery'
-import {
   updateRecoveryPassword,
   verifyRecoveryIdentity,
-} from '@/composition/identity/recovery'
+} from '@/modules/identity/public/recovery'
 import { INVALID_RECOVERY_MESSAGE } from './const'
 import { isSameRecovery, validateRecoveryPassword } from './utils'
 

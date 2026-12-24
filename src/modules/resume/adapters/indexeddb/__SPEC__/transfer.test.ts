@@ -11,7 +11,7 @@ import {
   transaction,
 } from './memory-database'
 import { prepareTransferTarget } from '@/composition/optimization/transfer'
-import { syncOfflineResumesToCloud } from '@/modules/resume/adapters/offline-transfer'
+import { syncOfflineResumesToCloud } from '@/modules/resume/public/migration'
 import * as access from '@/flows/resume/access'
 import * as storage from '@/modules/optimization/adapters/preparation/storage'
 import {

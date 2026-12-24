@@ -5,6 +5,8 @@ import {
   readProfileSession,
   updateMetadata,
 } from '@/modules/identity/adapters/supabase/profile'
+import { changePassword as updatePassword } from '@/modules/identity/adapters/supabase/change-password'
+import { accountIdentity } from '@/modules/identity/public/account'
 
 export { getUserProfile } from '@/modules/identity/adapters/supabase/profile'
 
@@ -19,3 +21,8 @@ export const {
   prepareAvatar,
   updateMetadata,
 })
+
+export const changePassword = updatePassword.bind(
+  null,
+  accountIdentity.getState,
+)

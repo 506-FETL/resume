@@ -7,10 +7,7 @@ import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import type { Drawer } from '@/components/ui/drawer'
 import { useIsMobile } from '@/hooks/viewport/use-mobile'
-import {
-  createCompany,
-  extractJobProfile,
-} from '@/composition/tracker/creation'
+import { createCompany, extractJobProfile } from '@/composition/tracker/jobs'
 import {
   assertTrackerAccountScope,
   createTrackerAccountGuard,

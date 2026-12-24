@@ -15,3 +15,5 @@ export const {
   updateCommentCacheReadCursor,
   updateCommentCacheThreadReadCursor,
 } = cache
+
+export { beginCommentPerformance } from '@/modules/review/adapters/api/performance/samples'

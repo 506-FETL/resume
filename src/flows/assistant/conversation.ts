@@ -1,9 +1,9 @@
 import { createConversationReader } from '@/modules/assistant/application/agent/context/conversation-context'
 import { resolveActiveResumeId } from './active-resume'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import { getExperienceRelations } from '@/composition/experience/relations'
-import { listMessages } from '@/composition/assistant/history'
+import { getExperienceRelations } from '@/modules/experience/public/sources'
 import {
+  listMessages,
   readContextCheckpoint,
   saveContextCheckpoint,
 } from '@/composition/assistant/conversations'

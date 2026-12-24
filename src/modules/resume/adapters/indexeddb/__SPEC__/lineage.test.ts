@@ -4,7 +4,7 @@ import {
   hasPersistedAppearance,
   readLegacyLocalAppearance,
 } from '../appearance'
-import { fetchOfflineVariantTree } from '@/composition/optimization/offline-lineage'
+import { fetchOfflineVariantTree } from '@/composition/optimization/lineage'
 import { updateOfflineResume, updateOfflineResumeMeta } from '../mutations'
 import { assertOfflineDerivation } from '../lineage'
 import * as variants from '../variants'

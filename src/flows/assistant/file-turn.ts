@@ -14,7 +14,7 @@ export function createFileTurn(conversationId: string, userMessageId: string) {
     },
     async render({ sourceId, versionId }, target, name, mime, signal) {
       const { isOfficeFileView, renderExperienceFileView } =
-        await import('@/composition/experience/file-view')
+        await import('@/modules/experience/public/file-view')
 
       signal?.throwIfAborted()
 

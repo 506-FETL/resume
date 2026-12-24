@@ -25,7 +25,7 @@ const api = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('@/composition/resume/history/versions', () => ({
+vi.mock('@/modules/resume/public/history', () => ({
   listResumeVersions: api.list,
   getResumeVersionForShare: api.get,
 }))

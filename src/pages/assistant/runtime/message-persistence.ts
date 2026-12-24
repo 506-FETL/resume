@@ -3,12 +3,12 @@ import type {
   PendingMessageUpdate,
 } from '@/modules/assistant/contracts/types'
 import { toast } from 'sonner'
-import { updateMessage } from '@/composition/assistant/conversations'
-import { MessageBranchConflict } from '@/modules/assistant/contracts/history'
 import {
+  updateMessage,
   getHistoricalMessage,
   listMessages,
-} from '@/composition/assistant/history'
+} from '@/composition/assistant/conversations'
+import { MessageBranchConflict } from '@/modules/assistant/contracts/history'
 import useUserStore from '@/store/user'
 import useAssistantStore from '../store'
 import {

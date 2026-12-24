@@ -25,7 +25,7 @@ vi.mock('@/flows/collaboration/session', () => ({
   useCollaborationStore: { getState: () => io },
 }))
 
-vi.mock('@/composition/resume/catalog/library-events', () => ({
+vi.mock('@/modules/resume/public/library-events', () => ({
   subscribeToResumeConfigUpdates: io.subscribe,
 }))
 

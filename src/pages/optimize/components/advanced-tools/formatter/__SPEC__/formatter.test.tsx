@@ -30,7 +30,7 @@ vi.mock('@/store/user', async () => ({
   })),
 }))
 
-vi.mock('@/composition/resume/offline/local-changes', () => ({
+vi.mock('@/modules/resume/public/offline-changes', () => ({
   updateOfflineResume: api.offline,
 }))
 

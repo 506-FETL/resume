@@ -10,9 +10,9 @@ import {
   getAtsFromUserId,
   getAtsReport,
   readLatestAtsSelection,
+  readMissingOptionScores,
 } from '@/composition/optimization/reports'
 import { readResumeReportOptions as readCloudAtsResumePage } from '../ats-projections'
-import { readMissingOptionScores } from '@/composition/optimization/report-options'
 
 const label = {
   resume_id: 'resume',

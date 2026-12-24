@@ -6,9 +6,11 @@ export const readPublishedTemplate: ReadPublishedTemplate = async (
   manifest,
 ) => {
   const { parseSharedTemplateDefinition } =
-    await import('@/composition/template/published')
+    await import('@/modules/template/public/published')
 
   return parseSharedTemplateDefinition(manifest)
 }
 
 export const fetchSharedResume = createSharedResumeReader(readPublishedTemplate)
+
+export { requestSharedResume } from '@/modules/share/adapters/share-request'

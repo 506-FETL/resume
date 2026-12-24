@@ -8,7 +8,7 @@ import {
   reject,
 } from '@/lib/transport/supabase/__SPEC__/query-client'
 import { DocumentManager } from '../manager'
-import { loadDocumentManager } from '../load-manager'
+import { loadDocumentManager } from '../../../../public/document-loader'
 import { AutomergeDocumentPersistence } from '../persistence'
 import { decodeDocumentData, encodeBytesToBase64 } from '../../shared/utils'
 import { setLeaf } from '@/modules/resume/application/document/set-leaf'

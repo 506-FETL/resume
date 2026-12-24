@@ -1,4 +1,4 @@
-import { watchSessionUser } from '@/composition/identity/events'
+import { watchSessionUser } from '@/modules/identity/public/session'
 import useUserStore from '@/store/user'
 
 let subscription: { unsubscribe: () => void } | undefined

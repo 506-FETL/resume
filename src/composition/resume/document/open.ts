@@ -1,10 +1,10 @@
 import type { AutomergeResumeDocument } from '@/modules/resume/adapters/automerge/document/schema'
 import type { DocumentInitializationSource } from '@/modules/resume/adapters/automerge/shared/types'
 import type { DocumentManager } from '@/modules/resume/adapters/automerge/document/manager'
-import { loadDocumentManager } from '@/modules/resume/adapters/automerge/document/load-manager'
+import { loadDocumentManager } from '@/modules/resume/public/document-loader'
 import { readAutomergeSnapshot } from '@/modules/resume/adapters/automerge/document/read-snapshot'
 import { CollaborationDocumentLoadError } from '@/modules/resume/adapters/automerge/shared/types'
-import { getOfflineResumeById } from '../offline/local-documents'
+import { getOfflineResumeById } from '@/modules/resume/public/offline-reads'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { applyResumeEntryIdPatches } from '@/modules/resume/contracts/schema/entry-id'
 import type {
@@ -12,8 +12,8 @@ import type {
   ResolveTemplateBinding,
 } from '@/modules/resume/contracts/schema/template-binding'
 import { takeCreatedResumeInitialization } from './initialization'
-import { getCurrentUser } from '@/composition/identity/session'
-import { accountIdentity } from '@/composition/identity/account'
+import { getCurrentUser } from '@/modules/identity/public/session'
+import { accountIdentity } from '@/modules/identity/public/account'
 import {
   prepareCloudDocument,
   projectOpenedDocument,

@@ -2,7 +2,7 @@ import { openPdfDocument } from '@/lib/media/pdf-document'
 import { useEffect, useState } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { experienceError } from '../../library/utils'
-import { loadPdfEngine } from '@/composition/experience/pdf'
+import { loadPdfEngine } from '@/modules/experience/public/file-view'
 import { getPdfFirstPage } from './pdf-page-cache'
 
 export function usePdfPreview(blob: Blob, width: number) {

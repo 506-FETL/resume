@@ -17,9 +17,8 @@ const api = vi.hoisted(() => ({
   readExperienceSourceMetadata: vi.fn(),
 }))
 
-vi.mock('@/composition/experience/sources', () => api)
-vi.mock('@/composition/experience/changes', () => api)
-vi.mock('@/composition/experience/catalog', () => api)
+vi.mock('@/modules/experience/public/sources', () => api)
+vi.mock('@/modules/experience/public/changes', () => api)
 
 const login = (id: string) =>
   user.getState().setCurrentUser({ id } as SupabaseUser)

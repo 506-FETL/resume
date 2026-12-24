@@ -1,7 +1,7 @@
 import type { ResumePreviewData } from '../components/drawer/types'
 import type { TrackerAccountScope as ResumeScope } from '@/store/tracker/account-scope'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import { readOwnedResumeName } from '@/composition/resume/content/owned-content'
+import { readOwnedResumeName } from '@/modules/resume/public/owned-content'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import {

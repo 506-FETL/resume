@@ -18,10 +18,13 @@ vi.mock('@/lib/transport/supabase/client', () => ({
   default: { channel: connect },
 }))
 
-vi.mock(import('@/composition/collaboration/channel'), async (original) => ({
-  ...(await original()),
-  createRealtimeUserId: () => 1,
-}))
+vi.mock(
+  import('@/composition/collaboration/connections'),
+  async (original) => ({
+    ...(await original()),
+    createRealtimeUserId: () => 1,
+  }),
+)
 
 vi.mock('sonner', () => ({ toast: { info: vi.fn() } }))
 
