@@ -236,4 +236,6 @@ supabase test db --local
 
 默认构建从锁定的依赖生成中文字体分片，与网页同源提供，不访问官方素材桶。开发服务器直接使用依赖自带的字体。首次构建或锁文件变化后需重新切片，可在构建前执行 `node scripts/fonts/build.mjs` 预热缓存。缓存位于 `node_modules/.cache/resume-fonts/`，部署时保留整个 `dist/assets/`。
 
+使用 Supabase 托管字体时，先[应用迁移](#1-链接项目并应用迁移)。迁移会创建公开桶 `resume-fonts`，只接受 `font/woff2`，每个文件不超过 1 MiB。已有同名桶的配置会保留，上传前请核对公开读取和文件限制。迁移不会上传字体。
+
 只有在自己的 HTTPS 主机已提供相同版本的全部分片时，才在构建进程设置 `RESUME_FONT_BASE_URL`。其下按 `<版本哈希>/<字体名>-<内容哈希>.woff2` 提供文件，允许跨域读取并返回 `font/woff2`。构建不会上传文件。详见[模板维护手册](resume-template-maintenance.md#中文字体分片)。
