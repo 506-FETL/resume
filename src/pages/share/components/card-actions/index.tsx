@@ -1,4 +1,5 @@
-import type { ResumeShareRecord } from '@/lib/supabase/resume/share.types'
+import { toggleError } from '@/modules/share/contracts/publication'
+import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
 import {
   Archive,
   History,
@@ -19,10 +20,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
-import useShareStore from '@/store/share'
-import { hasShareOperationDialog } from '@/store/share/selectors'
+import useShareStore from '@/flows/share/store'
+import { hasShareOperationDialog } from '@/store/share'
 import { linkName } from '../../utils'
-import { buildShareUrl } from '@/features/share/utils'
+import { buildShareUrl } from '@/flows/share/presentation'
 import CopyLinkButton from '../copy-link-button'
 
 export default function CardActions({
@@ -57,10 +58,10 @@ export default function CardActions({
 
   const handleToggleActive = async () => {
     try {
-      await setActive(share.id, !share.is_active)
+      await setActive(share, !share.is_active)
       toast.success(share.is_active ? '链接已关闭' : '链接已启用')
-    } catch {
-      toast.error('操作失败')
+    } catch (error) {
+      toast.error(toggleError(error))
     }
   }
 

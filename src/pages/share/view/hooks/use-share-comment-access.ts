@@ -1,5 +1,5 @@
-import type { CommentAccessContext } from '@/features/resume-comments/api/client.ts'
-import type { ShareViewResult } from '@/lib/supabase/resume/share.types.ts'
+import type { CommentAccessContext } from '@/modules/review/contracts/protocol'
+import type { ShareViewResult } from '@/modules/share/contracts/share.types.ts'
 
 export interface ShareCommentAccess {
   context: Extract<CommentAccessContext, { kind: 'share' }>

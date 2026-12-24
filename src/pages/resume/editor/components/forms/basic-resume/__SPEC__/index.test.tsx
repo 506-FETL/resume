@@ -5,7 +5,8 @@ import { expect, test, vi } from 'vitest'
 import BasicResumeForm from '..'
 
 vi.mock('@/store/resume/form', async () => {
-  const { DEFAULT_BASICS } = await import('@/lib/schema')
+  const { DEFAULT_BASICS } =
+    await import('@/modules/resume/contracts/schema/form/identity/basic')
 
   return { default: { getState: () => ({ basics: DEFAULT_BASICS }) } }
 })

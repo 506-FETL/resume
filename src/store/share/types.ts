@@ -1,25 +1,17 @@
 import type {
   ShareManagementCounts,
+  SettingsPayload,
   ShareGroup,
-} from '@/lib/supabase/resume/share/management'
+  ShareManagementStatus as ShareStatusFilter,
+} from '@/modules/share/contracts/management'
 import type { StateCreator } from 'zustand'
-import type { ShareStatusFilter } from '@/features/share/utils'
-import type { ShareResumeOption } from '@/lib/supabase/resume/share/option-pages'
+import type { ShareResumeOption } from '@/modules/resume/contracts/catalog-options'
 import type {
   CreateShareOptions,
   CreateShareReleaseSource,
   ResolvedResumeShareRelease,
   ResumeShareRecord,
-} from '@/lib/supabase/resume/share.types'
-
-export interface SettingsPayload {
-  showPhone?: boolean
-  showEmail?: boolean
-  label: string | null
-  expiresAt: string | null
-  password: string | null | undefined
-  allowComments: boolean
-}
+} from '@/modules/share/contracts/share.types'
 
 export interface ShareDataSlice {
   statsRequestId: number
@@ -60,14 +52,17 @@ export interface ShareDataSlice {
     release: CreateShareReleaseSource,
     options?: CreateShareOptions,
   ) => Promise<void>
-  setActive: (shareId: string, isActive: boolean) => Promise<void>
-  updateSettings: (shareId: string, settings: SettingsPayload) => Promise<void>
+  setActive: (share: ResumeShareRecord, isActive: boolean) => Promise<void>
+  updateSettings: (
+    share: ResumeShareRecord,
+    settings: SettingsPayload,
+  ) => Promise<void>
   publishRelease: (
-    shareId: string,
+    share: ResumeShareRecord,
     release: ResolvedResumeShareRelease,
   ) => Promise<void>
-  archive: (shareId: string) => Promise<void>
-  remove: (shareId: string) => Promise<void>
+  archive: (share: ResumeShareRecord) => Promise<void>
+  remove: (share: ResumeShareRecord) => Promise<void>
 }
 
 export interface ShareUiSlice {

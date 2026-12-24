@@ -1,6 +1,6 @@
 // 简历各模块字段的中文名，用于变更记录字段级对比展示
 
-/** 模块 key → 中文名（与 src/lib/ai/tools/resume.ts 中的 SECTION_LABELS 保持一致） */
+/** 模块 key → 中文名（与 src/flows/assistant/tools/commands/resume.ts 中的 SECTION_LABELS 保持一致） */
 export const SECTION_LABELS: Record<string, string> = {
   basics: '基本信息',
   job_intent: '求职意向',

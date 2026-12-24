@@ -1,6 +1,6 @@
 import { Flag, Heart } from 'lucide-react'
 import type { UseFormReturn } from 'react-hook-form'
-import type { BasicFormInput } from '@/lib/schema'
+import type { BasicFormInput } from '@/modules/resume/contracts/schema/form/identity/basic'
 import { REGEXP_ONLY_DIGITS } from 'input-otp'
 import {
   FormControl,

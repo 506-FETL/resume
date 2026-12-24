@@ -7,17 +7,17 @@ import type {
   ResumeHistoryVersionListRow,
   ResumeHistoryVersionRecord,
   ResumeHistoryVersionRow,
-} from '@/lib/supabase/resume/history'
+} from '@/modules/resume/contracts/history'
 import dayjs from 'dayjs'
-import { normalizeResumeType } from '@/lib/schema'
-import { createResumeSnapshotHash } from '@/lib/supabase/resume/history/snapshot'
-import { normalizeTags } from '@/lib/supabase/resume/history/build-snapshot'
-import { buildResumeSnapshot } from '@/lib/supabase/resume/history/build-snapshot'
+import { normalizeResumeType } from '@/modules/resume/contracts/schema/resume-type'
+import { createResumeSnapshotHash } from '@/composition/resume/history/snapshot-hash'
+import { normalizeTags } from '@/modules/resume/domain/history/build-snapshot'
+import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 
 export function normalizeHistoryVersionListItem(
   row: ResumeHistoryVersionListRow,
 ): ResumeHistoryVersionListItem {
-  return { ...row, tags: normalizeTags(row.tags) }
+  return { ...row, storedTags: row.tags, tags: normalizeTags(row.tags) }
 }
 
 export function normalizeHistoryVersion(

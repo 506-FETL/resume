@@ -1,6 +1,6 @@
 import type { RefObject, Dispatch, SetStateAction } from 'react'
-import type { TemplateResumeData } from '@/components/resume/runtime/context/resume-data-context'
-import type { CommentAnchorDocumentResult } from '@/features/resume-comments/anchors/types'
+import type { TemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
+import type { CommentAnchorDocumentResult } from '@/modules/review/contracts/anchors'
 import type { resolveCanvasSelection } from '../selection'
 
 export interface AnnotationControlsProps {

@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { ChevronRight, FileText, MoreHorizontal, Pencil } from 'lucide-react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { DURATION } from '@/lib/motion'
-import type { JobSubmission } from '@/features/tracker/submission-types'
+import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
 
 export default function SubmissionFileRow({
   record,

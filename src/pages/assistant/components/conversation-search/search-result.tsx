@@ -1,11 +1,11 @@
-import type { AiConversationSearchResult } from '@/lib/ai/types'
+import type { AiConversationSearchResult } from '@/modules/assistant/contracts/types'
 import { Bot, MessageSquareText, UserRound } from 'lucide-react'
 import { CommandItem } from '@/components/ui/command'
 import {
   readableConversationTitle,
   readableMessageText,
 } from '../../composer-references'
-import { formatRelativeTime } from '@/utils'
+import { formatRelativeTime } from '@/utils/date'
 
 interface SearchResultProps {
   result: AiConversationSearchResult

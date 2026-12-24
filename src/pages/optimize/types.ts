@@ -1,8 +1,40 @@
-import type { AtsRecordId } from '@/lib/schema/ats'
+import type { AtsRecordId } from '@/modules/optimization/contracts/ats'
 import type { LucideIcon } from 'lucide-react'
 import type { ElementType } from 'react'
 
-export * from '@/lib/schema/ats'
+export type {
+  ChecklistOption,
+  Priority,
+  Mode,
+  Severity,
+  ScoreKey,
+  SuggestionKind,
+  ValueType,
+  RawValue,
+  AfterValue,
+  Locate,
+  Meta,
+  AtsAssessmentMeta,
+  ReadabilityIndex,
+  FixChecklistItem,
+  Action,
+  Summary,
+  ScoreItem,
+  Scores,
+  Evidence,
+  WhyBlock,
+  Suggestion,
+  FixBlock,
+  Finding,
+  FindingsGroup,
+  AtsRecordId,
+  AtsEvaluationResult,
+  AtsWritableFieldKey,
+  AtsWritableFields,
+  AtsPersistPatch,
+  AtsCreatePayload,
+  AtsLlmDraft,
+} from '@/modules/optimization/contracts/ats'
 
 export interface ResumeItem {
   id: string

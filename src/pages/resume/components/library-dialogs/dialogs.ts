@@ -1,7 +1,7 @@
 import { deferDialog } from '@/components/deferred-dialog'
 
 export const LibraryShareDialog = deferDialog(
-  () => import('@/features/share/components/quick-dialog'),
+  () => import('@/flows/share/components/quick-dialog'),
   '分享简历',
 )
 
@@ -11,13 +11,15 @@ export const LibrarySyncDialog = deferDialog(
 )
 
 export const LibraryTasksDialog = deferDialog(
-  () => import('@/components/jd-variant/components/tasks-dialog'),
+  () =>
+    import('@/flows/optimization/components/jd-variant/components/tasks-dialog'),
   '岗位版本任务',
   'DerivedJobsDialog',
 )
 
 export const LibraryVariantDialog = deferDialog(
-  () => import('@/components/jd-variant/components/generator-dialog'),
+  () =>
+    import('@/flows/optimization/components/jd-variant/components/generator-dialog'),
   '创建岗位版本',
   'JdVariantDialog',
 )

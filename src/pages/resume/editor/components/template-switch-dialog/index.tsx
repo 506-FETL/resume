@@ -9,10 +9,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import useResumeStore from '@/store/resume/form'
-import { useTemplateCatalogEntry } from '../../hooks/use-template-catalog-entry'
+import { useTemplateCatalogEntry } from '../../hooks/templates/use-template-catalog-entry'
 import { useTemplateSwitchStore } from '../../template-switch/store'
 
 const DialogBody = createDeferredComponent(

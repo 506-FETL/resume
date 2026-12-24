@@ -1,0 +1,7 @@
+provider	loading	runtime	consumer	symbols
+src/modules/review/adapters/api/anonymous-identity.ts	static	browser	src/composition/review/comments.ts	attachStoredAnonymousCommentIdentity,ensureAnonymousCommentIdentity
+src/modules/review/adapters/api/cache-storage.ts	static	browser	src/composition/review/comment-cache.ts	cacheStorage
+src/modules/review/adapters/api/client.ts	static	browser	src/composition/review/comments.ts	ResumeCommentClient
+src/modules/review/adapters/api/client.ts	static	browser	src/composition/review/working-document.ts	ResumeCommentClient
+src/modules/review/adapters/api/performance/samples.ts	static	browser	src/composition/review/performance.ts	export beginCommentPerformance
+src/modules/review/adapters/api/realtime.ts	static	browser	src/composition/review/comments.ts	ResumeCommentRealtimeSubscription

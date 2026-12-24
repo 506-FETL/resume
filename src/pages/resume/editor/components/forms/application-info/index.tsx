@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { motion } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useForm } from 'react-hook-form'
 import {
   Form,
@@ -13,7 +13,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { ResumeFormSync } from '../shared/resume-form-sync'
 import { SPRING } from '@/lib/motion'
-import { resumeSchema } from '@/lib/schema'
+import { resumeSchema } from '@/modules/resume/contracts/schema/form'
 import { cn } from '@/lib/utils'
 import useResumeStore from '@/store/resume/form'
 

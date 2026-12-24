@@ -1,12 +1,16 @@
-import { createHistorySlice, type HistorySlice } from './history-slice'
-import type { AssistantLayoutMode, CanvasTabKey } from './preferences'
+import { createHistorySlice, type HistorySlice } from './slices/history-slice'
 import type {
-  ConfirmDecision,
-  ConfirmPreview,
-} from '@/lib/ai/agent/confirm-bridge'
-import type { ComposerSlice } from './composer-slice'
-import type { AiConversation, AiMessage, AiMessagePart } from '@/lib/ai/types'
-import type { MessageCursor } from '@/lib/supabase/ai'
+  AssistantLayoutMode,
+  CanvasTabKey,
+} from './preferences/preferences'
+import type { Confirmation } from '@/modules/assistant/contracts/confirmation'
+import type { ComposerSlice } from './slices/composer-slice'
+import type {
+  AiConversation,
+  AiMessage,
+  AiMessagePart,
+} from '@/modules/assistant/contracts/types'
+import type { MessageCursor } from '@/modules/assistant/contracts/history'
 import { create } from 'zustand'
 import {
   ASSISTANT_CANVAS_STORAGE_KEY,
@@ -17,12 +21,11 @@ import {
   CANVAS_MAX_WIDTH,
   CANVAS_MIN_WIDTH,
   CANVAS_TABS,
-} from './preferences'
-import { readStoredBoolean, writeStoredBoolean } from './storage'
-import { readAssistantCanvasPreferences } from './canvas-preferences'
-import { createComposerSlice } from './composer-slice'
-import { recordAssistantRunPhase } from './assistant-run'
-import { installComposerSessions } from './composer-sessions'
+} from './preferences/preferences'
+import { readStoredBoolean, writeStoredBoolean } from './sessions/storage'
+import { readAssistantCanvasPreferences } from './preferences/canvas-preferences'
+import { createComposerSlice } from './slices/composer-slice'
+import { recordAssistantRunPhase } from './run-history'
 
 const initialCanvasPreferences = readAssistantCanvasPreferences()
 
@@ -59,14 +62,7 @@ export interface AssistantStore extends ComposerSlice, HistorySlice {
   streaming: boolean
   streamingText: string
   streamingParts: AiMessagePart[]
-  pendingConfirm: {
-    id: string
-    toolName: string
-    preview: ConfirmPreview
-    status: 'pending' | 'applying' | 'result' | 'error'
-    result?: unknown
-    resolve: (decision: ConfirmDecision) => void
-  } | null
+  pendingConfirm: Confirmation | null
   hasMoreMessages: boolean
   loadingOlder: boolean
   oldestMessageCursor: MessageCursor | null
@@ -241,7 +237,17 @@ const useAssistantStore = create<AssistantStore>()((set, get, api) => ({
     set((state) => ({ messages: [...state.messages, msg] })),
   replaceMessage: (id, msg) =>
     set((state) => ({
-      messages: state.messages.map((m) => (m.id === id ? msg : m)),
+      messages: state.messages.map((m) => {
+        if (m.id !== id) return m
+        if (
+          m.revision !== undefined &&
+          msg.revision !== undefined &&
+          m.revision > msg.revision
+        )
+          return m
+
+        return msg
+      }),
     })),
   removeMessage: (id) =>
     set((state) => ({ messages: state.messages.filter((m) => m.id !== id) })),
@@ -372,7 +378,5 @@ useAssistantStore.subscribe((state, previous) => {
   if (state.runPhase !== previous.runPhase)
     recordAssistantRunPhase(state.runPhase)
 })
-
-installComposerSessions(useAssistantStore)
 
 export default useAssistantStore

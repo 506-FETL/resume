@@ -1,4 +1,4 @@
-import type { ResumeListItem } from '@/lib/schema'
+import type { ResumeListItem } from '@/modules/resume/contracts/catalog'
 import type { AuthStatus } from '@/store/user'
 
 export type Resume = Required<Pick<ResumeListItem, 'updated_at'>> &

@@ -2,13 +2,13 @@ import { memo, type RefObject } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { DURATION, EASE, staggerDelay } from '@/lib/motion'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import type { ExperienceSource } from '@/lib/experience-sources/types'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import type { ExperienceSource } from '@/modules/experience/contracts/types'
 import type { ExperienceView } from '../../types'
 import {
   EXPERIENCE_GRID_CLASS,
   EXPERIENCE_MONTH_CLASS,
-} from '@/features/experience-sources/appearance'
+} from '@/modules/experience/ui/appearance'
 import { groupArchiveMonths } from '../../utils'
 import SourceItem from '../source-item'
 import MonthLabel from './month-label'

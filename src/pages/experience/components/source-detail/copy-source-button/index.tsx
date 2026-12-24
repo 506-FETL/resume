@@ -4,10 +4,10 @@ import { Copy } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { readExperienceSourceText } from '@/lib/experience-sources/api'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import { readExperienceSourceText } from '@/composition/experience/sources'
 import { DURATION, EASE } from '@/lib/motion'
-import { useExperienceSourcesStore } from '@/store/experience-sources'
+import { useExperienceSourcesStore } from '@/flows/experience/sources'
 import { useExperiencePageStore } from '../../../store'
 
 type CopySourceButtonProps = { sourceId: string; versionId: string }

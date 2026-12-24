@@ -1,6 +1,6 @@
 import { Eye, EyeOff, Plus, Trash2, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
@@ -14,10 +14,13 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
-import { useIsMobile } from '@/hooks/use-mobile'
+import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import { DURATION, EASE, SPRING } from '@/lib/motion'
-import { honorsCertificatesFormSchema, PRESET_CERTIFICATES } from '@/lib/schema'
-import { createResumeEntryId } from '@/lib/schema/resume/entry-id'
+import {
+  honorsCertificatesFormSchema,
+  PRESET_CERTIFICATES,
+} from '@/modules/resume/contracts/schema/form/qualifications/honorsCertificates'
+import { createResumeEntryId } from '@/composition/resume/document/entry-id'
 import { cn } from '@/lib/utils'
 import { RichTextFieldEditor } from '@/pages/resume/editor/components/forms/shared/rich-text-field-editor'
 import useResumeStore from '@/store/resume/form'

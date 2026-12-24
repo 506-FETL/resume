@@ -1,18 +1,21 @@
 import type {
   ExampleRef,
   TemplateCatalogItem,
-} from '@/lib/resume-template/source/types'
+} from '@/modules/template/contracts/source'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { isOfflineResumeId } from '@/lib/resume-id'
-import { preparationScope } from '@/lib/resume-preparation/storage'
-import { exampleKey, templateKey } from '@/lib/resume-template/source/types'
+import { creationDestination } from '@/modules/creation/contracts/creation'
+import { preparationScope } from '@/lib/data/preparation-database'
+import {
+  exampleKey,
+  templateKey,
+} from '@/modules/template/contracts/catalog-keys'
 import { useResumeTemplateStore } from '@/store/resume-template'
 import useCurrentResumeStore from '@/store/resume/current'
 import useUserStore from '@/store/user'
 import { useTemplatePageStore } from '../store'
 import { useTemplateCreationDraftStore } from '../store/creation'
-import { catalogTemplateRef } from '@/features/template-catalog/utils'
+import { catalogTemplateRef } from '@/flows/template/catalog/utils'
 
 export function useTemplateCreation(
   item: Pick<
@@ -31,6 +34,7 @@ export function useTemplateCreation(
 
   const authStatus = useUserStore((state) => state.authStatus)
   const ownerId = useUserStore((state) => state.currentUser?.id ?? null)
+  const accountRevision = useUserStore((state) => state.accountRevision)
   const previewOpen = useTemplatePageStore((state) => state.previewOpen)
 
   const details = useTemplatePageStore(
@@ -46,6 +50,10 @@ export function useTemplateCreation(
 
   const operation = useTemplateCreationDraftStore((state) =>
     ready ? state.draft.operation : undefined,
+  )
+
+  const progress = useTemplateCreationDraftStore((state) =>
+    ready ? state.draft.progress : undefined,
   )
 
   const saveError = useTemplateCreationDraftStore((state) =>
@@ -67,18 +75,18 @@ export function useTemplateCreation(
     (state) => state.examples[selectedKey]?.status === 'ready',
   )
 
-  const mode =
-    operation?.mode ??
-    (ownerId && !(currentId && isOfflineResumeId(currentId))
-      ? 'cloud'
-      : 'local')
+  const mode = creationDestination({
+    operation,
+    cloudAvailable: Boolean(ownerId),
+    currentResumeId: currentId,
+  })
 
   useLayoutEffect(() => {
     sessionRef.current += 1
     pendingRef.current = false
     setLoading(false)
     setError(null)
-  }, [key, previewOpen, authStatus])
+  }, [key, previewOpen, authStatus, accountRevision])
 
   useLayoutEffect(() => {
     if (details && previewOpen && authStatus !== 'unknown')
@@ -96,14 +104,20 @@ export function useTemplateCreation(
     }
 
     const unsubscribeUser = useUserStore.subscribe((next, previous) => {
-      if (next.currentUser?.id !== previous.currentUser?.id) invalidate()
+      if (
+        next.accountRevision !== previous.accountRevision ||
+        next.authStatus !== previous.authStatus
+      )
+        invalidate()
     })
 
     const unsubscribePage = useTemplatePageStore.subscribe((next, previous) => {
       if (
         next.previewOpen !== previous.previewOpen ||
         next.previewStep !== previous.previewStep ||
-        next.selectedTemplateId !== previous.selectedTemplateId
+        next.previewTarget !== previous.previewTarget ||
+        next.selectedTemplateId !== previous.selectedTemplateId ||
+        next.selectedExamples !== previous.selectedExamples
       )
         invalidate()
     })
@@ -122,83 +136,51 @@ export function useTemplateCreation(
     if (pendingRef.current || !ready || !details || !previewOpen) return
 
     const session = sessionRef.current
-    const state = useTemplateCreationDraftStore.getState()
 
-    if (
-      state.key !== key ||
-      (useUserStore.getState().currentUser?.id ?? null) !== ownerId
-    )
-      return
+    const isCurrent = () => {
+      const user = useUserStore.getState()
+      const page = useTemplatePageStore.getState()
 
-    const previousOperation = state.draft.operation
-
-    const operation = previousOperation ?? {
-      template,
-      example,
-      mode,
-      displayName: state.draft.displayName.trim() || '示例简历',
-      description: state.draft.description.trim(),
-      operationId: crypto.randomUUID(),
+      return (
+        mountedRef.current &&
+        sessionRef.current === session &&
+        user.accountRevision === accountRevision &&
+        (user.currentUser?.id ?? null) === ownerId &&
+        useTemplateCreationDraftStore.getState().key === key &&
+        page.previewOpen &&
+        page.previewStep === 'details' &&
+        page.selectedTemplateId === item.templateId &&
+        page.previewTarget?.currentVersion === item.currentVersion
+      )
     }
 
-    const isCurrent = () =>
-      mountedRef.current &&
-      sessionRef.current === session &&
-      (useUserStore.getState().currentUser?.id ?? null) === ownerId &&
-      useTemplateCreationDraftStore.getState().key === key &&
-      useTemplatePageStore.getState().previewOpen &&
-      useTemplatePageStore.getState().selectedTemplateId === item.templateId
+    if (!isCurrent()) return
 
     pendingRef.current = true
     setLoading(true)
     setError(null)
 
-    let submission: typeof import('../store/submit-creation') | undefined
-
     try {
-      submission = await import('../store/submit-creation')
+      const submission = await import('../store/submit-creation').catch(
+        () => null,
+      )
 
       if (!isCurrent()) return
+      if (!submission) throw new Error('暂时无法加载创建功能，请重试。')
 
-      await state.setOperation(operation)
+      const outcome = await submission.saveTemplateResume(
+        { template, example, mode },
+        isCurrent,
+      )
 
-      if (!isCurrent()) return
-
-      const result = await submission.saveTemplateResume(operation)
-
-      if (!isCurrent()) return
-
-      await submission.recordExampleEvidence(result, ownerId)
-
-      if (!isCurrent()) return
-
-      await state.discard()
-
-      if (!isCurrent()) return
-
-      submission.openCreatedResume(result)
+      if (!isCurrent() || outcome.status === 'cancelled') return
+      if (outcome.status !== 'created') throw outcome.reason
 
       useTemplatePageStore.getState().setPreviewOpen(false)
       navigate('/resume/editor?prepare=1')
     } catch (reason) {
-      if (!isCurrent()) return
-
-      if (
-        !previousOperation &&
-        useTemplateCreationDraftStore.getState().draft.operation
-          ?.operationId === operation.operationId &&
-        submission?.failedBeforeWrite(operation.operationId, reason)
-      )
-        await state.setOperation(undefined).catch(() => undefined)
-
       if (isCurrent())
-        setError(
-          !submission
-            ? '暂时无法加载创建功能，请重试。'
-            : reason instanceof Error
-              ? reason.message
-              : '创建失败，请重试',
-        )
+        setError(reason instanceof Error ? reason.message : '创建失败，请重试')
     } finally {
       if (isCurrent()) {
         pendingRef.current = false
@@ -207,8 +189,41 @@ export function useTemplateCreation(
     }
   }
 
+  async function endOperation() {
+    const state = useTemplateCreationDraftStore.getState()
+
+    if (
+      !operation ||
+      pendingRef.current ||
+      !state.ready ||
+      state.key !== key ||
+      state.draft.operation !== operation ||
+      useUserStore.getState().accountRevision !== accountRevision
+    )
+      return
+
+    const session = sessionRef.current
+
+    pendingRef.current = true
+    setLoading(true)
+    setError(null)
+
+    try {
+      await state.setOperation(undefined)
+    } catch {
+      if (session === sessionRef.current) setError('无法结束本次创建，请重试。')
+    } finally {
+      if (session === sessionRef.current) {
+        pendingRef.current = false
+        setLoading(false)
+      }
+    }
+  }
+
   return {
     operation,
+    progress,
+    endOperation,
     ready,
     locked: loading || Boolean(operation),
     loading,

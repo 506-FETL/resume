@@ -1,13 +1,13 @@
 import { useEffect } from 'react'
-import { setConfirmHandler } from '@/lib/ai/agent/confirm-bridge'
-import type { ConfirmDecision } from '@/lib/ai/agent/confirm-bridge'
+import { setConfirmHandler } from '@/flows/assistant/confirmation'
+import type { ConfirmDecision } from '@/modules/assistant/contracts/confirmation'
 import useAssistantStore from '../store'
 
 export function useWriteConfirmBridge() {
   useEffect(() => {
     let cancelActiveConfirm: (() => void) | null = null
 
-    setConfirmHandler(
+    const detach = setConfirmHandler(
       (request, signal) =>
         new Promise((resolve) => {
           let settled = false
@@ -25,19 +25,16 @@ export function useWriteConfirmBridge() {
             if (
               useAssistantStore.getState().pendingConfirm?.id === request.id
             ) {
-              if (decision.kind === 'accept')
-                useAssistantStore.setState((state) => ({
-                  pendingConfirm: state.pendingConfirm
-                    ? { ...state.pendingConfirm, status: 'applying' }
-                    : null,
-                }))
-              else useAssistantStore.getState().setPendingConfirm(null)
-            }
+              const accepted = decision.kind === 'accept'
 
-            useAssistantStore.setState({
-              runPhase: decision.kind === 'accept' ? 'applying' : 'generating',
-              confirmationFeedback: '',
-            })
+              useAssistantStore.setState({
+                pendingConfirm: accepted
+                  ? { ...request, status: 'applying' }
+                  : null,
+                runPhase: accepted ? 'applying' : 'generating',
+                confirmationFeedback: '',
+              })
+            }
 
             resolve(decision)
           }
@@ -58,36 +55,26 @@ export function useWriteConfirmBridge() {
           useAssistantStore.setState({
             runPhase: 'confirming',
             confirmationFeedback: '',
-          })
-
-          useAssistantStore.getState().setPendingConfirm({
-            id: request.id,
-            toolName: request.toolName,
-            preview: request.preview,
-            status: 'pending',
-            resolve: finish,
+            pendingConfirm: { ...request, status: 'pending', resolve: finish },
           })
         }),
       (id, status, result) => {
-        const current = useAssistantStore.getState()
+        const current = useAssistantStore.getState().pendingConfirm
 
-        if (current.pendingConfirm?.id !== id) return
-        if (status === 'cancelled') {
-          current.setPendingConfirm(null)
-
-          return
-        }
+        if (current?.id !== id || current.status !== 'applying') return
+        if (status === 'applying') return
 
         useAssistantStore.setState({
-          pendingConfirm: { ...current.pendingConfirm, status, result },
-          runPhase: status === 'applying' ? 'applying' : 'generating',
+          pendingConfirm:
+            status === 'cancelled' ? null : { ...current, status, result },
+          runPhase: 'generating',
         })
       },
     )
 
     return () => {
       cancelActiveConfirm?.()
-      setConfirmHandler(null)
+      detach()
     }
   }, [])
 }

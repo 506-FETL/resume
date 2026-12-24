@@ -1,24 +1,26 @@
-import type { AiMessage, AiMessagePart } from '@/lib/ai/types'
+import type {
+  AiMessage,
+  AiMessagePart,
+} from '@/modules/assistant/contracts/types'
 import { toast } from 'sonner'
-import { ExperienceFileTurn } from '@/lib/ai/agent/experience-file-input'
+import { createFileTurn, createEvidenceTools } from '@/flows/assistant/evidence'
 import { appendFileAnswer, retryFileAnswer } from './retry-file-answer'
-import { createEvidenceTools } from '@/lib/ai/agent/evidence-tools'
-import { getUserReferences } from '@/lib/ai/references'
-import { readExperienceSourceMetadata } from '@/lib/experience-sources/read-metadata'
-import { listMessages } from '@/lib/supabase/ai/messages'
+import { getUserReferences } from '@/modules/assistant/application/references'
+import { readExperienceSourceMetadata } from '@/composition/experience/sources'
+import { listMessages } from '@/composition/assistant/history'
 import useUserStore from '@/store/user'
 import useAssistantStore from './store'
 import {
   getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
-} from '@/store/assistant/composer-sessions'
+} from '@/flows/assistant/sessions'
 import {
   assistantRunner,
   executeAssistantRun,
   recordAssistantRunToolResult,
-} from '@/store/assistant/assistant-run'
+} from '@/flows/assistant/tools/assistant-run'
 import { persistAssistantMessageUpdate } from './runtime/message-persistence'
-import { freezeSourceScope } from './store/source-scope'
+import { freezeSourceScope } from '@/modules/assistant/domain/source-scope'
 
 type ToolCallPart = Extract<AiMessagePart, { type: 'tool-call' }>
 
@@ -59,6 +61,7 @@ export async function retryToolCall(toolCallId: string): Promise<boolean> {
   const viewVersion = state.conversationViewVersion
   const recoveryEpoch = getDraftRecoveryEpoch(ownerId)
   let updatedMessage: AiMessage = message
+  let replacedAnswer = false
   let canContinue = false
 
   await assistantRunner.start(() =>
@@ -126,8 +129,8 @@ export async function retryToolCall(toolCallId: string): Promise<boolean> {
 
         try {
           const [{ getTool }, { getToolResultState }] = await Promise.all([
-            import('@/lib/ai/agent'),
-            import('@/lib/ai/agent/to-message-parts'),
+            import('@/flows/assistant/tools/register'),
+            import('@/modules/assistant/application/agent/messages/to-message-parts'),
           ])
 
           controller.signal.throwIfAborted()
@@ -201,7 +204,7 @@ export async function retryToolCall(toolCallId: string): Promise<boolean> {
             )
           })
 
-          const files = new ExperienceFileTurn(
+          const files = createFileTurn(
             message.conversationId,
             originalUser?.id ?? '',
           )
@@ -247,6 +250,7 @@ export async function retryToolCall(toolCallId: string): Promise<boolean> {
               controller.signal,
             )
 
+            replacedAnswer = true
             updatedMessage = appendFileAnswer(
               updatedMessage,
               toolCallId,
@@ -290,6 +294,7 @@ export async function retryToolCall(toolCallId: string): Promise<boolean> {
 
           const saved = await persistAssistantMessageUpdate(
             updatedMessage,
+            replacedAnswer ? message.parts : part,
             recoveryEpoch,
           )
 

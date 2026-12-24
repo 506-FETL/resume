@@ -10,7 +10,7 @@ import { ExperienceDates } from '../shared/experience-dates'
 import {
   DEFAULT_PROJECT_EXPERIENCE,
   projectExperienceFormSchema,
-} from '@/lib/schema'
+} from '@/modules/resume/contracts/schema/form/experience/projectExperience'
 import { RichTextFieldEditor } from '@/pages/resume/editor/components/forms/shared/rich-text-field-editor'
 import useResumeStore from '@/store/resume/form'
 import { useResumeFieldForm } from '../hooks/use-resume-field-form'
@@ -104,6 +104,7 @@ function ProjectExperienceForm({ className }: { className?: string }) {
                 <FormControl>
                   <RichTextFieldEditor
                     sectionKey='project_experience'
+                    entryId={fields[index]?.entryId}
                     relativePath={`items.${index}.projectInfo`}
                     value={field.value || ''}
                     onChange={field.onChange}

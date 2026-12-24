@@ -1,0 +1,166 @@
+import { clearLegacyPasswordIntent } from './pending-activation'
+import supabase from '@/lib/transport/supabase/client'
+import { publishedVersionReference } from '@/lib/transport/supabase/resume-relations'
+import { readSessionOwner } from '@/lib/transport/supabase/session'
+import { readShareVersionSource } from '../../domain/version-source'
+import type {
+  ResumeShareRecord,
+  ResumeShareReleaseSummary,
+} from '../../contracts/share.types'
+
+export const SHARE_SELECT = `
+  id,
+  settings_revision,
+  resume_id,
+  user_id,
+  token,
+  label,
+  is_active,
+  has_password,
+  expires_at,
+  view_count,
+  last_viewed_at,
+  created_at,
+  updated_at,
+  current_release_id,
+  allow_comments,
+  purpose,
+  show_phone,
+  show_email,
+  archived_at,
+  version_id,
+  ${publishedVersionReference},
+  current_release:resume_share_releases!resume_shares_current_release_id_fkey(
+    id,
+    release_no,
+    display_name,
+    source_kind,
+    source_version_id,
+    source_version_no,
+    source_version_label,
+    source_version_created_at,
+    created_at
+  )
+`
+
+export function toReleaseSummary(value: unknown): ResumeShareReleaseSummary {
+  const row = (Array.isArray(value) ? value[0] : value) as Record<
+    string,
+    any
+  > | null
+
+  if (!row?.id || !Number.isInteger(row.release_no)) {
+    throw new Error('分享链接缺少当前发布批次')
+  }
+
+  return {
+    id: row.id,
+    releaseNo: row.release_no,
+    displayName: row.display_name ?? null,
+    source: readShareVersionSource({
+      source_kind: row.source_kind,
+      source_version_id: row.source_version_id,
+      source_version_no: row.source_version_no,
+      source_version_label: row.source_version_label,
+      source_version_created_at: row.source_version_created_at,
+    }),
+    createdAt: row.created_at,
+  }
+}
+
+export function toRecord(row: Record<string, any>): ResumeShareRecord {
+  const {
+    current_release_id,
+    current_release,
+    allow_comments,
+    purpose,
+    show_phone,
+    show_email,
+    archived_at,
+    version_id,
+    version,
+    ...record
+  } = row
+
+  if (
+    !Number.isSafeInteger(record.settings_revision) ||
+    record.settings_revision < 0
+  )
+    throw new Error('无法核实分享设置的修订，请刷新后重试')
+
+  const currentRelease = toReleaseSummary(current_release)
+
+  const currentVersion = (
+    Array.isArray(version) ? version[0] : version
+  ) as Record<string, any> | null
+
+  if (current_release_id !== currentRelease.id) {
+    throw new Error('分享链接当前发布批次不一致')
+  }
+  if (
+    !currentVersion ||
+    !Number.isSafeInteger(version_id) ||
+    currentVersion.id !== version_id
+  ) {
+    throw new Error('分享链接缺少有效版本')
+  }
+
+  return {
+    ...record,
+    display_name: currentRelease.displayName,
+    currentReleaseId: current_release_id,
+    currentRelease,
+    versionId: version_id,
+    documentRevision: Number(currentVersion.document_revision ?? 1),
+    allowComments: allow_comments,
+    purpose: purpose ?? null,
+    showPhone: show_phone !== false,
+    showEmail: show_email !== false,
+    archivedAt: archived_at ?? null,
+    source: currentRelease.source,
+  } as ResumeShareRecord
+}
+
+export async function getResumeShareRecord(
+  shareId: string,
+  signal?: AbortSignal,
+): Promise<ResumeShareRecord> {
+  const query = supabase
+    .from('resume_shares')
+    .select(SHARE_SELECT)
+    .eq('id', shareId)
+
+  const { data, error } = await (
+    signal ? query.abortSignal(signal) : query
+  ).single()
+
+  if (error) throw error
+
+  const record = toRecord(data)
+
+  if (record.id === shareId && record.has_password)
+    clearLegacyPasswordIntent(shareId)
+
+  return record
+}
+
+/** 列出某简历的所有分享链接（owner） */
+export async function listResumeShares(
+  resumeId: string,
+): Promise<ResumeShareRecord[]> {
+  const user = await readSessionOwner()
+
+  if (!user) throw new Error('用户未登陆')
+
+  const { data, error } = await supabase
+    .from('resume_shares')
+    .select(SHARE_SELECT)
+    .eq('user_id', user.id)
+    .eq('resume_id', resumeId)
+    .not('current_release_id', 'is', null)
+    .order('created_at', { ascending: false })
+
+  if (error) throw error
+
+  return (data ?? []).map(toRecord)
+}

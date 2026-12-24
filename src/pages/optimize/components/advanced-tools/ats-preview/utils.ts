@@ -1,6 +1,6 @@
 import type { AtsPreviewResult, TextCheck } from './types'
-import type { ResumeSchema } from '@/lib/schema'
-import { getResumeSections } from '../shared/resume'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
+import { getResumeSections } from '../analysis-rules/resume'
 
 function check(label: string, hint?: string): TextCheck {
   return { label, passed: !hint, hint }

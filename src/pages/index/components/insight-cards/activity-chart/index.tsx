@@ -5,9 +5,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { cn } from '@/lib/utils'
-import { localDateKey } from '../../../utils'
+import { localDateKey } from '@/modules/workspace/domain/week'
 
 const levels = [4, 3, 2, 1, 0]
 

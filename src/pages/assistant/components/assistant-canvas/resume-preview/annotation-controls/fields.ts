@@ -1,6 +1,9 @@
-import type { TemplateResumeData } from '@/components/resume/runtime/context/resume-data-context'
-import type { CommentAnchorDocumentResult } from '@/features/resume-comments/anchors/types'
-import { ATS_FIELD_LABELS, ATS_SECTION_LABELS } from '@/lib/ats/constants'
+import type { TemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
+import type { CommentAnchorDocumentResult } from '@/modules/review/contracts/anchors'
+import {
+  ATS_FIELD_LABELS,
+  ATS_SECTION_LABELS,
+} from '@/modules/optimization/domain/ats/constants'
 
 const FIELD_LABELS: Record<string, string> = {
   ...ATS_FIELD_LABELS,

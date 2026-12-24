@@ -11,36 +11,26 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { createCompany } from '@/lib/supabase/resume/company/mutations'
-import { extractJobProfile } from '@/lib/supabase/resume/job-profile'
-import { readCompanyMembers } from '@/features/tracker/company-reads'
-import type { ViewMode } from '@/features/tracker/types'
-import useUserStore from '@/store/user'
+import {
+  createCompany,
+  extractJobProfile,
+} from '@/composition/tracker/creation'
+import { readCompanyMembers } from '@/store/tracker/company-reads'
+import type { ViewMode } from '@/modules/tracker/contracts/jobs'
+import useUserStore, { type SupabaseUser } from '@/store/user'
 import useTrackerStore from '../../../../store'
 import { INITIAL_FORM_DATA } from '../types'
 import { useAddJob } from '../use-add-job'
 import { buildJobPayload } from '../utils'
 import AddJobDrawer from '..'
 
-vi.mock('@/store/user', async () => {
-  const { create } = await import('zustand')
-
-  return { default: create(() => ({ currentUser: { id: 'test' } })) }
-})
-
-vi.mock('@/lib/supabase/resume/company/mutations', async (original) => ({
-  ...(await original<
-    typeof import('@/lib/supabase/resume/company/mutations')
-  >()),
-  createCompany: vi.fn(),
-}))
-
-vi.mock('@/features/tracker/company-reads', async (original) => ({
-  ...(await original<typeof import('@/features/tracker/company-reads')>()),
+vi.mock('@/store/tracker/company-reads', async (original) => ({
+  ...(await original<typeof import('@/store/tracker/company-reads')>()),
   readCompanyMembers: vi.fn(),
 }))
 
-vi.mock('@/lib/supabase/resume/job-profile', () => ({
+vi.mock('@/composition/tracker/creation', () => ({
+  createCompany: vi.fn(),
   extractJobProfile: vi.fn(),
 }))
 
@@ -63,6 +53,7 @@ const saved = {
   created_at: '2026-01-01',
   updated_at: '2026-01-01',
   focused_at: null,
+  workflow_revision: 0,
 }
 
 function Workspace({
@@ -94,7 +85,10 @@ function Workspace({
   )
 }
 
+const user = { id: 'test' } as SupabaseUser
+
 beforeEach(() => {
+  useUserStore.getState().setCurrentUser(user)
   vi.mocked(createCompany).mockResolvedValue(saved)
   vi.mocked(readCompanyMembers).mockResolvedValue([])
 
@@ -104,13 +98,13 @@ beforeEach(() => {
     loadCompanyHints: vi.fn(),
     prependJob: vi.fn(),
     openJobDrawer: vi.fn(),
-    requestSubmission: vi.fn(),
+    requestSubmission: vi.fn().mockResolvedValue(undefined),
   })
 })
 
 afterEach(() => {
   cleanup()
-  useUserStore.setState(useUserStore.getInitialState(), true)
+  useUserStore.getState().setCurrentUser(null)
   useTrackerStore.setState(useTrackerStore.getInitialState(), true)
   vi.clearAllMocks()
 })
@@ -312,8 +306,8 @@ it('已收起草稿不随账号切换而恢复', () => {
   useTrackerStore.setState({ addDraft: ready })
   get().closeAddDrawer()
 
-  useUserStore.setState({ currentUser: null })
-  useUserStore.setState(useUserStore.getInitialState(), true)
+  useUserStore.getState().setCurrentUser(null)
+  useUserStore.getState().setCurrentUser(user)
   get().openAddDrawer()
 
   expect(get().addDraft).toBeNull()

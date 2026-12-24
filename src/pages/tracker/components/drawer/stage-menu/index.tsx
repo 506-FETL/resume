@@ -13,8 +13,8 @@ import {
 import type {
   JobApplication,
   ApplicationStatus,
-} from '@/features/tracker/types'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+} from '@/modules/tracker/contracts/jobs'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import {

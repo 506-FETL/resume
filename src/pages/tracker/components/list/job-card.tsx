@@ -1,8 +1,9 @@
+import { isTerminalStatus } from '@/modules/tracker/domain/process/status'
 import { FocusButton } from '../focus-button'
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { Archive, Building2, MoreVertical, Trash2 } from 'lucide-react'
 import { useIsPresent } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { memo, useState } from 'react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
@@ -32,9 +33,13 @@ import {
   APPLICATION_STATUS_CONFIG,
   APPLICATION_STATUS_ORDER,
 } from '../../const'
-import { isTrackerAccountScopeError } from '@/features/tracker/account-scope'
+import {
+  captureJobDeletion,
+  isTrackerAccountScopeError,
+} from '@/store/tracker/account-scope'
 import useTrackerStore, { getTrackerConflictAction } from '../../store'
-import { getTrackerErrorMessage } from '../../utils'
+import type { JobDeletionTarget } from '@/modules/tracker/contracts/commands'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { CompanyLogo } from '../company-logo'
 import { StageMark } from '../stage-mark'
 import { JobFollowUp } from '../job-follow-up'
@@ -67,11 +72,14 @@ function JobCardComponent({ job }: JobCardProps) {
     })),
   )
 
-  const [pendingDelete, setPendingDelete] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState<JobDeletionTarget | null>(
+    null,
+  )
 
-  const [pendingStatus, setPendingStatus] = useState<
-    JobApplication['status'] | null
-  >(null)
+  const [pendingStatus, setPendingStatus] = useState<{
+    status: JobApplication['status']
+    revision?: number
+  } | null>(null)
 
   const statusConfig = APPLICATION_STATUS_CONFIG[job.status]
 
@@ -82,16 +90,19 @@ function JobCardComponent({ job }: JobCardProps) {
   }
 
   const handleDelete = async () => {
-    if (!isPresent) return
+    if (!isPresent || !pendingDelete) return
 
     try {
-      await deleteJob(job.id)
+      await deleteJob(pendingDelete)
       toast.success('已删除')
     } catch (error) {
       if (isTrackerAccountScopeError(error)) return
 
       console.error('Failed to delete job:', error)
-      toast.error('删除失败', { description: getTrackerErrorMessage(error) })
+
+      toast.error(
+        getTrackerErrorMessage(error, '无法确认删除结果，请刷新后核对。'),
+      )
     }
   }
 
@@ -99,9 +110,7 @@ function JobCardComponent({ job }: JobCardProps) {
     if (!isPresent) return
 
     try {
-      await saveJobFields(job.id, (current) => ({
-        archived: !current.archived,
-      }))
+      await saveJobFields(job.id, { archived: !job.archived }, job)
     } catch (error) {
       if (isTrackerAccountScopeError(error)) return
 
@@ -109,9 +118,12 @@ function JobCardComponent({ job }: JobCardProps) {
     }
   }
 
-  const commitStatus = async (newStatus: JobApplication['status']) => {
+  const commitStatus = async (
+    newStatus: JobApplication['status'],
+    revision?: number,
+  ) => {
     try {
-      await changeJobStatus(job.id, newStatus)
+      await changeJobStatus(job.id, newStatus, {}, revision)
     } catch (error) {
       if (isTrackerAccountScopeError(error)) return
 
@@ -124,13 +136,13 @@ function JobCardComponent({ job }: JobCardProps) {
 
   const handleStatusChange = async (newStatus: JobApplication['status']) => {
     if (job.status === newStatus || !isPresent) return
-    if (newStatus === 'offer' || newStatus === 'rejected') {
-      setPendingStatus(newStatus)
+    if (isTerminalStatus(newStatus)) {
+      setPendingStatus({ status: newStatus, revision: job.workflow_revision })
 
       return
     }
 
-    await commitStatus(newStatus)
+    await commitStatus(newStatus, job.workflow_revision)
   }
 
   return (
@@ -258,7 +270,9 @@ function JobCardComponent({ job }: JobCardProps) {
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       variant='destructive'
-                      onClick={() => isPresent && setPendingDelete(true)}
+                      onClick={() =>
+                        isPresent && setPendingDelete(captureJobDeletion(job))
+                      }
                     >
                       <Trash2 data-icon='inline-start' />
                       删除
@@ -285,7 +299,7 @@ function JobCardComponent({ job }: JobCardProps) {
             <AlertDialogDescription>
               将把该职位标记为「
               {pendingStatus
-                ? APPLICATION_STATUS_CONFIG[pendingStatus].label
+                ? APPLICATION_STATUS_CONFIG[pendingStatus.status].label
                 : ''}
               」。
             </AlertDialogDescription>
@@ -296,7 +310,7 @@ function JobCardComponent({ job }: JobCardProps) {
               onClick={() => {
                 if (!pendingStatus) return
 
-                commitStatus(pendingStatus)
+                commitStatus(pendingStatus.status, pendingStatus.revision)
                 setPendingStatus(null)
               }}
             >
@@ -306,24 +320,24 @@ function JobCardComponent({ job }: JobCardProps) {
         </AlertDialogContent>
       </AlertDialog>
       <AlertDialog
-        open={isPresent && pendingDelete}
-        onOpenChange={(open) => !open && setPendingDelete(false)}
+        open={isPresent && pendingDelete !== null}
+        onOpenChange={(open) => !open && setPendingDelete(null)}
       >
         <AlertDialogContent size='sm'>
           <AlertDialogHeader>
             <AlertDialogTitle>确认删除职位？</AlertDialogTitle>
             <AlertDialogDescription>
-              {`「${job.company} - ${job.position}」将永久删除，无法恢复。`}
+              {`「${pendingDelete?.company ?? ''} - ${pendingDelete?.position ?? ''}」及其投递记录、原件和历次更正文件将永久删除，无法恢复。`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setPendingDelete(false)}>
+            <AlertDialogCancel onClick={() => setPendingDelete(null)}>
               取消
             </AlertDialogCancel>
             <AlertDialogAction
               className='bg-destructive text-destructive-foreground hover:bg-destructive/90'
               onClick={() => {
-                setPendingDelete(false)
+                setPendingDelete(null)
                 handleDelete()
               }}
             >

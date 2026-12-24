@@ -1,17 +1,17 @@
 import { useShallow } from 'zustand/react/shallow'
-import type { AiConversation } from '@/lib/ai/types'
+import type { AiConversation } from '@/modules/assistant/contracts/types'
 import dayjs from 'dayjs'
 import { useMemo } from 'react'
 import { toast } from 'sonner'
-import { AssistantConversationListSkeleton } from '@/components/page-skeletons/assistant'
-import { updateConversation } from '@/lib/supabase/ai/conversations'
+import { AssistantConversationListSkeleton } from '@/app/page-skeletons/assistant'
+import { updateConversation } from '@/composition/assistant/conversations'
 import { Button } from '@/components/ui/button'
 import {
   loadMoreConversations,
   retryAssistantConversationList,
   useConversationReadScope,
-} from '../../hooks/conversation-reads'
-import { getErrorMessage } from '@/utils'
+} from '../../hooks/conversation/conversation-reads'
+import { getErrorMessage } from '@/utils/error'
 import { useAssistantNavigation } from '../../hooks/use-assistant-navigation'
 import useAssistantStore from '../../store'
 import { ConversationItem } from './conversation-item'
@@ -109,18 +109,26 @@ export default function ConversationList({
     if (opened) onNavigate?.()
   }
 
-  const handleRename = async (id: string, title: string) => {
+  const handleRename = async (id: string, expected: string, title: string) => {
     const scope = useConversationReadScope.getState()
 
     try {
-      const updated = await updateConversation(id, { title })
+      const updated = await updateConversation(id, {
+        kind: 'rename',
+        expected,
+        title,
+      })
 
-      if (scope === useConversationReadScope.getState())
-        useAssistantStore.getState().upsertConversation(updated)
+      if (scope !== useConversationReadScope.getState()) return false
+
+      useAssistantStore.getState().upsertConversation(updated, 'metadata')
+
+      return true
     } catch (error) {
-      if (scope !== useConversationReadScope.getState()) return
+      if (scope === useConversationReadScope.getState())
+        toast.error('重命名失败', { description: getErrorMessage(error) })
 
-      toast.error('重命名失败', { description: getErrorMessage(error) })
+      return false
     }
   }
 

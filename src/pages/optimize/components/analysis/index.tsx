@@ -1,19 +1,20 @@
-import { optimizeLayout } from '@/features/optimize/layout'
+import { optimizeLayout } from '@/modules/optimization/ui/workspace/layout'
 import { useMemo, useRef, useState } from 'react'
 import { BookOpenCheck, CheckCheck, FileText, ListChecks } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ContentSkeleton } from '@/components/loading-skeleton'
-import { OptimizeFindingsSkeleton } from '@/components/page-skeletons/optimize'
-import { useIsMobile } from '@/hooks/use-mobile'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { OptimizeFindingsSkeleton } from '@/app/page-skeletons/optimize'
+import { useIsMobile } from '@/hooks/viewport/use-mobile'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { cn } from '@/lib/utils'
 import { useReviewSource } from '../../hooks/use-review-source'
 import useAtsStore from '../../store'
-import { EditResume } from '../advanced-tools/shared/workspace'
+import { EditResume } from '../advanced-tools/presentation/workspace'
 import { reviewItems } from '../advanced-tools/formatter/utils'
 import { reviewIssues } from './source-document/utils'
 import SourceDocument from './source-document'
+import { PendingProgress } from './pending-progress'
 import FindingItem from './finding-item'
 
 export default function IssueAnalysis() {
@@ -115,6 +116,7 @@ export default function IssueAnalysis() {
 
   return (
     <div className='min-w-0 overflow-hidden rounded-xl border bg-card'>
+      {report && <PendingProgress report={report} />}
       {compact && !sourceOnly && (
         <Tabs
           value={pane === 'source' ? 'source' : showDone ? 'done' : 'pending'}

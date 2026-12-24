@@ -11,30 +11,18 @@ export type SyncRelocation = ResumeCommentRelocationResult & {
   threadId: string
 }
 
-export interface ScopeRow {
+export interface AccessScopeRow {
   id: string
-  kind: 'working' | 'history' | 'share_release' | 'version'
+  kind: 'version'
   owner_user_id: string
   resume_id: string
-  version_id: number | null
-  history_version_id: number | null
-  share_release_id: string | null
-  anchor_document: {
-    nodes?: Array<{
-      nodeKey: string
-      text: string
-      blocks: unknown[]
-      nodeTextHash: string
-    }>
-  }
+  version_id: number
   document_hash: string
   document_revision: number
   projection_reference_date: string
   next_event_seq: number
-  archived_at: string | null
+  archived_at: null
 }
-
-export type AccessScopeRow = Omit<ScopeRow, 'anchor_document'>
 
 export interface ShareRow {
   id: string

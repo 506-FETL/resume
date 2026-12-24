@@ -1,4 +1,4 @@
-import type { ApplicationStatus } from '@/features/tracker/types'
+import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
 import useTrackerStore from '../../store'
 
 interface UseStageDetailProps {

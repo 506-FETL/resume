@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { MotionConfig } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 
 /** Portals and page content share the same timing tokens and accessibility preference. */

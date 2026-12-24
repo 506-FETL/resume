@@ -1,9 +1,9 @@
-import { parseCheckDate } from '../../lib/resume-checks/dates'
+import { parseCheckDate } from '../../modules/optimization/domain/checks/dates'
 import {
   jobTerms,
   keywordPattern,
   uniqueTerms,
-} from '../../lib/resume-checks/job-terms'
+} from '../../modules/optimization/domain/checks/job-terms'
 
 export type Finding = { title: string; detail: string }
 

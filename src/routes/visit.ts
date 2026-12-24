@@ -1,16 +1,17 @@
-import { setEditorOpening } from './editor-opening'
-import { selectAssistantPage } from './assistant'
-import { changelogPage } from './changelog'
-import { selectExperienceArchive } from './experience'
-import { selectHistoryPage } from './history'
-import { selectWorkspaceData, workspaceHomePage } from './home'
-import { resumeLibraryPage, selectResumeLibrary } from './library'
-import { selectOptimizePage } from './optimize'
+import { setEditorOpening } from './resume/editor/opening'
+import { selectAssistantPage } from './assistant/prepare'
+import { changelogPage } from './updates/changelog'
+import { selectExperienceArchive } from './experience/prepare'
+import { selectHistoryPage } from './resume/history'
+import { workspaceHomePage, resumeLibraryPage } from './page-loaders'
+import { selectWorkspaceData } from './workspace/home'
+import { selectResumeLibrary } from './resume/library'
+import { selectOptimizePage } from './optimization/prepare'
 import { paths, type WorkspaceRoute } from './policy'
-import { selectShareManagement } from './share'
-import { prepareShareView } from './share-view'
-import { selectTemplateGallery } from './template'
-import { selectTrackerPage } from './tracker'
+import { selectShareManagement } from './share/manage'
+import { prepareShareView } from './share/view'
+import { selectTemplateGallery } from './resume/template'
+import { selectTrackerPage } from './tracker/prepare'
 
 export function preloadPage(route: WorkspaceRoute) {
   const { path, isShareView } = route
@@ -50,11 +51,20 @@ export function selectWorkspaceVisit(route: WorkspaceRoute, key: string) {
     path === paths.experience && !authCallback ? key : undefined,
   )
 
-  if (!template || !authCallback) selectTemplateGallery(template)
+  if (!template || !authCallback)
+    selectTemplateGallery(template, () => import('@/pages/template/index'))
   if (!history || !authCallback)
-    selectHistoryPage(history, history ? jobId : null)
+    selectHistoryPage(
+      history,
+      history ? jobId : null,
+      () => import('@/pages/history/index'),
+    )
   if (!optimize || !authCallback)
-    selectOptimizePage(optimize, optimize ? jobId : null)
+    selectOptimizePage(
+      optimize,
+      optimize ? jobId : null,
+      () => import('@/pages/optimize/index'),
+    )
 
   selectTrackerPage(path === paths.tracker)
   selectShareManagement(route.prepareShare)

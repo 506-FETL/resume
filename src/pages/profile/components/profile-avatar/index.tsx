@@ -3,15 +3,20 @@ import type { AvatarCropShape, AvatarPercentCrop } from '../../types'
 import { Camera } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { CurrentUserAvatar } from '@/components/current-user-avatar'
+import { CurrentUserAvatar } from '@/flows/identity/components/current-user-avatar'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { createCroppedImageFile } from '@/lib/crop-image'
-import { changeAvatar } from '@/lib/supabase/user'
+import { createCroppedImageFile } from '@/lib/media/crop-image'
+import {
+  beginProfileEdit,
+  changeAvatar,
+  isCurrentProfileEdit,
+} from '@/composition/identity/profile'
 import { MAX_AVATAR_SIZE } from '../../const'
 import { AvatarCropDialog } from '../avatar-crop-dialog'
 
 interface PendingAvatarSelection {
+  edit: NonNullable<ReturnType<typeof beginProfileEdit>>
   name: string
   src: string
 }
@@ -63,7 +68,12 @@ export function ProfileAvatar() {
 
     clearPendingAvatar()
 
+    const edit = beginProfileEdit('avatar_url')
+
+    if (!edit) return
+
     setPendingAvatar({
+      edit,
       name: file.name,
       src: URL.createObjectURL(file),
     })
@@ -97,10 +107,15 @@ export function ProfileAvatar() {
         outputSize: 192,
       })
 
-      await changeAvatar(croppedFile)
+      await changeAvatar(croppedFile, pendingAvatar.edit)
+
+      if (!isCurrentProfileEdit(pendingAvatar.edit)) return
+
       toast.success('头像更新成功')
       setCropOpen(false)
     } catch (error) {
+      if (!isCurrentProfileEdit(pendingAvatar.edit)) return
+
       const message = error instanceof Error ? error.message : '未知错误'
 
       toast.error(`头像上传失败，请稍后重试：${message}`)

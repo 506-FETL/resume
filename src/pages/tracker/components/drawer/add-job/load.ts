@@ -1,4 +1,4 @@
-import { loadComponent } from '@/lib/load-component'
+import { loadComponent } from '@/lib/loading/load-component'
 
 const load = loadComponent(
   () => import('./index'),

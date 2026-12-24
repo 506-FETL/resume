@@ -1,11 +1,11 @@
-import { usePaperEditing } from '../../hooks/use-paper-editing'
+import { usePaperEditing } from '../../hooks/paper/use-paper-editing'
 import { useWorkspaceDocument } from './use-workspace-document'
-import type { ORDERType } from '@/lib/schema'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useIsMobile } from '@/hooks/use-mobile'
-import { useCollaborationStore } from '@/lib/collaboration'
+import { useIsMobile } from '@/hooks/viewport/use-mobile'
+import { useCollaborationStore } from '@/flows/collaboration/session'
 import useResumeStore from '@/store/resume/form'
 import { useResumeCheckStore } from '../../store/checks'
 import { focusCheckField } from '../../utils/check-focus'
@@ -14,7 +14,7 @@ import {
   usePrepareWorkingCommentWrite,
 } from '../../hooks/use-comment-review-mode'
 import { useEditPanel } from '../../hooks/use-edit-panel'
-import { useScrollToSection } from '../../hooks/use-scroll-to-section'
+import { useScrollToSection } from '../../hooks/paper/use-scroll-to-section'
 import { useResumeReviewStore } from '../../review-store'
 import { usePreparationUiStore } from '../../preparation-store'
 
@@ -349,7 +349,6 @@ export function useEditorWorkspace(loading: boolean) {
     currentResumeId,
     getShareSnapshot,
     editorMode,
-    collaborationCommentAccess,
     collaboratorMode,
     collaboratorCommentContext,
     refreshCollaboratorCommentAccess,

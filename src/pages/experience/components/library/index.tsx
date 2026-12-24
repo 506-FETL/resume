@@ -2,9 +2,9 @@ import { useEffect, useId, useRef } from 'react'
 import type { RefObject } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { FileStack } from 'lucide-react'
-import { LibraryHeader } from '@/features/experience-sources/library-controls'
+import { LibraryHeader } from '@/flows/experience/library/library-controls'
 import { PresenceDiv } from '@/components/motion/presence-item'
-import { ExperienceRowsSkeleton } from '@/components/page-skeletons/experience'
+import { ExperienceRowsSkeleton } from '@/app/page-skeletons/experience'
 import { Button } from '@/components/ui/button'
 import {
   Empty,
@@ -13,14 +13,14 @@ import {
   EmptyContent,
   EmptyMedia,
 } from '@/components/ui/empty'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { CONTENT_SWITCH } from '@/lib/motion'
 import {
   EXPERIENCE_LIBRARY_CLASS,
   EXPERIENCE_HEADER_CLASS,
-} from '@/features/experience-sources/appearance'
+} from '@/modules/experience/ui/appearance'
 import { useExperienceList } from '../../hooks/use-experience-list'
-import { DeferredExperienceUploadDialog } from '@/features/experience-sources/deferred-upload-dialog'
+import { DeferredExperienceUploadDialog } from '@/flows/experience/upload/deferred-dialog'
 import { useExperiencePageStore } from '../../store'
 import LibraryToolbar from '../library-toolbar'
 import LibrarySelection from '../library-selection'

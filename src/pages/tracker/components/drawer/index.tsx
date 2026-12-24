@@ -45,6 +45,7 @@ function JobDrawer({
     reduce,
     isEditing,
     startEditing,
+    deleteTarget,
     confirmKind,
     confirmOpen,
     setConfirmOpen,
@@ -112,7 +113,7 @@ function JobDrawer({
 
   const confirmation = (
     <DrawerConfirmation
-      selectedJob={selectedJob}
+      selectedJob={deleteTarget ?? selectedJob}
       reduce={reduce}
       confirmKind={confirmKind}
       confirmOpen={confirmOpen}

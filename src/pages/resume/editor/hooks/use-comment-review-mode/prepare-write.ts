@@ -1,10 +1,8 @@
+import { notifyWorkingDocumentPersisted } from '@/modules/resume/application/working-document-sync'
 import { useCallback } from 'react'
-import {
-  assertWorkingDocumentCommentsReady,
-  notifyWorkingDocumentPersisted,
-} from '@/features/resume-comments/api/working-document-sync.ts'
+import { assertWorkingDocumentCommentsReady } from '@/flows/review/sync/subscriptions.ts'
 import useResumeStore from '@/store/resume/form'
-import { mapSourceToPersistedSnapshot } from '@/store/resume/helpers'
+import { mapSourceToPersistedSnapshot } from '@/modules/resume/domain/snapshot'
 
 export function usePrepareWorkingCommentWrite(resumeId: string | null) {
   return useCallback(async () => {

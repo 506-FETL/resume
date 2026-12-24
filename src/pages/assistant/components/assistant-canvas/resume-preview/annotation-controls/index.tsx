@@ -15,8 +15,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import type { CommentAnchor } from '@/features/resume-comments/anchors/types'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import type { CommentAnchor } from '@/modules/review/contracts/anchors'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { MessageSquarePlus } from 'lucide-react'

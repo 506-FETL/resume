@@ -3,7 +3,7 @@
 import type { FileUploadTriggerProps } from '../types'
 import { useFileUploadContext } from '../upload-context'
 import { TRIGGER_NAME } from '../constants'
-import { useValueAsRef } from '@/hooks/use-value-as-ref'
+import { useValueAsRef } from '@/hooks/refs/use-value-as-ref'
 import * as React from 'react'
 import * as SlotPrimitive from '@radix-ui/react-slot'
 

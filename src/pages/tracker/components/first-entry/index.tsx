@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import stationery from '@/components/workspace-intro/stationery.svg?url'
+import stationery from '@/app/workspace-intro/stationery.svg?url'
 
 export function FirstEntry({ children }: { children: ReactNode }) {
   return (

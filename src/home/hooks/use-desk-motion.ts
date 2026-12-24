@@ -2,7 +2,7 @@ import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { CustomEase } from 'gsap/CustomEase'
 import { useRef } from 'react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE, staggerDelay } from '@/lib/motion'
 
 gsap.registerPlugin(useGSAP, CustomEase)

@@ -1,14 +1,11 @@
-import type { ResumeHistoryVersionListItem } from '@/lib/supabase/resume/history'
 import { useEffect, useMemo, useState } from 'react'
-import supabase from '@/lib/supabase/client'
+import type { ComparisonVersion } from '@/modules/resume/contracts/history-list'
+import { readComparisonNeighbor } from '@/composition/resume/history/comparison'
 import useUserStore from '@/store/user'
 import { diffSnapshots, totalChangedFields } from '../../compare'
 import useHistoryStore from '../../store'
 
-export type VersionOption = Pick<
-  ResumeHistoryVersionListItem,
-  'id' | 'version_no' | 'created_at'
->
+export type VersionOption = ComparisonVersion
 
 export type ComparisonChoice = VersionOption | 'current'
 
@@ -65,31 +62,18 @@ export function useDefaultBase(
 
     let active = true
 
-    const candidates = () =>
-      supabase
-        .from('resume_config_versions')
-        .select('id,version_no,created_at')
-        .eq('user_id', owner)
-        .eq('resume_id', resumeId)
-        .eq('status', 'frozen')
+    const neighbor = (direction: 'earlier' | 'later') =>
+      readComparisonNeighbor(owner, resumeId, selected.version_no, direction)
 
     async function findNeighbor() {
       if (selected.version_no > 1) {
-        const earlier = await candidates()
-          .lt('version_no', selected.version_no)
-          .order('version_no', { ascending: false })
-          .limit(1)
-          .maybeSingle<VersionOption>()
+        const earlier = await neighbor('earlier')
 
         if (earlier.error || earlier.data || !active) return earlier
       }
       if (newer) return { data: newer, error: null }
 
-      return candidates()
-        .gt('version_no', selected.version_no)
-        .order('version_no', { ascending: true })
-        .limit(1)
-        .maybeSingle<VersionOption>()
+      return neighbor('later')
     }
 
     findNeighbor().then(({ data, error }) => {

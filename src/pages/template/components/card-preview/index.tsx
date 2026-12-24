@@ -2,14 +2,14 @@ import { PaperSkeleton } from '@/components/loading-skeleton'
 import type {
   ExampleRef,
   TemplateCardSummary,
-} from '@/lib/resume-template/source/types'
+} from '@/modules/template/contracts/source'
 import { FileText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { exampleKey } from '@/lib/resume-template/source/types'
+import { exampleKey } from '@/modules/template/contracts/catalog-keys'
 import { cn } from '@/lib/utils'
 import { TEMPLATE_PREVIEW_ROOT_MARGIN } from '../../const'
-import { useTemplateIntersection } from '@/features/template-catalog/hooks/use-template-intersection'
-import { useTemplatePreview } from '@/features/template-catalog/hooks/use-template-preview'
+import { useTemplateIntersection } from '@/flows/template/catalog/hooks/use-template-intersection'
+import { useTemplatePreview } from '@/flows/template/catalog/hooks/use-template-preview'
 
 export default function CardPreview({
   item,

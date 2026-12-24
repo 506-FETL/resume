@@ -1,0 +1,1 @@
+export const UPSTREAM_TIMEOUT_MS = 120_000

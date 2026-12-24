@@ -16,8 +16,8 @@ import { Button } from '@/components/ui/button'
 import {
   OptionPagination,
   OptionResults,
-} from '@/features/resume-options/option-results'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+} from '@/flows/resume/options/option-results'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import {
   useTrackerOptions,
   type TrackerOption,

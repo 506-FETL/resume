@@ -1,34 +1,22 @@
+import { trackerBusinessDate } from '@/modules/tracker/contracts/follow-up'
 import type { SubmissionFormProps } from './types'
 import type {
   JobSubmission,
   SubmissionMaterialKind,
-} from '@/features/tracker/submission-types'
+} from '@/modules/tracker/contracts/submissions'
 import { useEffect, useRef, useState } from 'react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
-import {
-  listJobSubmissions,
-  correctJobSubmissionMaterial,
-  SubmissionSaveError,
-} from '@/lib/supabase/resume/submissions'
-import {
-  createTrackerAccountGuard,
-  getTrackerAccountScope,
-  isTrackerAccountScopeCurrent,
-} from '@/features/tracker/account-scope'
+import { openSubmission } from '@/flows/tracker/submission'
+import type { SubmissionResult } from '@/modules/tracker/application/commands/submission-session'
 import { useTrackerResumeName } from '../../../lib/resume-resources'
 import useTrackerStore from '../../../store'
-import { SubmissionRefreshError } from '@/store/tracker/workflow-save'
-import { getTrackerErrorMessage } from '../../../utils'
 
-export function useSubmissionForm({
-  jobId,
-  requestId,
-  correctingRecord,
-  onClose,
-}: SubmissionFormProps) {
+export function useSubmissionForm(props: SubmissionFormProps) {
+  const { jobId, correctingRecord, onClose } = props
   const correcting = Boolean(correctingRecord)
-  const scope = getTrackerAccountScope()
+  const [session] = useState(() => openSubmission(props))
+
   const reduce = useReducedMotion()
   const returnFocusRef = useRef(document.activeElement)
   const [open, setOpen] = useState(true)
@@ -64,7 +52,7 @@ export function useSubmissionForm({
 
   const [date, setDate] = useState(() =>
     job?.status === 'saved'
-      ? new Date().toLocaleDateString('sv-SE')
+      ? trackerBusinessDate(new Date())
       : (job?.stage_details.find((detail) => detail.stage === 'applied')
           ?.start_date ?? ''),
   )
@@ -74,127 +62,51 @@ export function useSubmissionForm({
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [uncertain, setUncertain] = useState(false)
+
+  const [issue, setIssue] = useState<'uncertain' | 'revision-conflict' | null>(
+    null,
+  )
+
   const [savedRecord, setSavedRecord] = useState<JobSubmission | null>(null)
 
-  const acceptSaved = (record: JobSubmission, rows?: JobSubmission[]) => {
-    useTrackerStore.getState().notifySubmissionChanged(record, rows)
-    setSavedRecord(record)
-    setUncertain(false)
-  }
-
-  const refreshSaved = async () => {
-    setBusy(true)
-    setError(null)
-
-    try {
-      await useTrackerStore.getState().refreshSubmissionJob(jobId)
-
-      if (isTrackerAccountScopeCurrent(scope)) close()
-    } catch (cause) {
-      if (isTrackerAccountScopeCurrent(scope))
-        setError(
-          `投递已保存，但职位进度读取失败：${getTrackerErrorMessage(cause)}。请重新读取，无需再次提交。`,
-        )
-    } finally {
-      if (isTrackerAccountScopeCurrent(scope)) setBusy(false)
-    }
-  }
-
-  const save = async () => {
+  const run = async (command: () => Promise<SubmissionResult>) => {
     if (!job || busy) return
-    if (kind === 'platform' && !resumeId)
-      return setError('请选择一份已保存的简历')
-    if (kind === 'file' && !file) return setError('请选择 PDF 或 DOCX 原件')
-
-    if (correcting && !reason.trim()) return setError('请填写更正原因')
 
     setBusy(true)
     setError(null)
 
     try {
-      const material = {
-        materialKind: kind,
-        resumeId: kind === 'platform' ? resumeId : undefined,
-        versionId:
-          kind === 'platform' && versionId ? Number(versionId) : undefined,
-        file: kind === 'file' ? file : undefined,
-      }
+      const result = await command()
 
-      const saved = correctingRecord
-        ? await correctJobSubmissionMaterial(
-            correctingRecord.id,
-            { ...material, jobId, reason: reason.trim() },
-            createTrackerAccountGuard(scope),
-          )
-        : await useTrackerStore.getState().recordSubmission({
-            ...material,
-            id: requestId,
-            jobId,
-            submittedOn: date || null,
-            channel: channel.trim() || null,
-            note: note.trim() || null,
-          })
+      if (result.kind === 'stale') return
 
-      if (!isTrackerAccountScopeCurrent(scope)) return
-
-      acceptSaved(saved)
-
-      close()
-    } catch (cause) {
-      if (!isTrackerAccountScopeCurrent(scope)) return
-
-      if (cause instanceof SubmissionRefreshError) {
-        acceptSaved(cause.submission)
-        setError(cause.message)
-
-        return
-      }
-
-      const rejected =
-        cause instanceof SubmissionSaveError && cause.outcome === 'rejected'
-
-      setError(
-        `${getTrackerErrorMessage(cause)}。${
-          rejected
-            ? '输入已保留，可修改后重试。'
-            : correcting
-              ? '输入已保留，可使用原编号重试。'
-              : '输入已保留；先查询结果，再使用本次编号重试。'
-        }`,
+      setIssue(
+        result.kind === 'uncertain' || result.kind === 'revision-conflict'
+          ? result.kind
+          : null,
       )
 
-      setUncertain(!rejected)
+      if ('record' in result) setSavedRecord(result.record)
+      if (result.kind === 'saved') close()
+      else setError(result.message)
     } finally {
-      if (isTrackerAccountScopeCurrent(scope)) setBusy(false)
+      setBusy(false)
     }
   }
 
-  const query = async () => {
-    setBusy(true)
-
-    try {
-      const rows = await listJobSubmissions(
-        jobId,
-        createTrackerAccountGuard(scope),
-      )
-
-      const found = rows.find(
-        (row) => row.id === (correctingRecord?.id ?? requestId),
-      )
-
-      if (!isTrackerAccountScopeCurrent(scope)) return
-      if (found && !correctingRecord) {
-        acceptSaved(found, rows)
-        await refreshSaved()
-      } else setError('暂未查到本次保存结果，可使用原编号重试。')
-    } catch (cause) {
-      if (isTrackerAccountScopeCurrent(scope))
-        setError(getTrackerErrorMessage(cause))
-    } finally {
-      if (isTrackerAccountScopeCurrent(scope)) setBusy(false)
-    }
-  }
+  const save = () =>
+    run(() =>
+      session.save({
+        kind,
+        resumeId,
+        versionId,
+        file,
+        date,
+        channel,
+        note,
+        reason,
+      }),
+    )
 
   return {
     correcting,
@@ -230,10 +142,11 @@ export function useSubmissionForm({
     busy,
     error,
     setError,
-    uncertain,
+    uncertain: issue === 'uncertain',
+    revisionConflict: issue === 'revision-conflict',
     savedRecord,
-    refreshSaved,
+    refreshSaved: () => run(session.refresh),
     save,
-    query,
+    query: () => run(session.query),
   }
 }

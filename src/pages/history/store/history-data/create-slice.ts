@@ -1,8 +1,7 @@
-import { isOfflineResumeId } from '@/lib/resume-id'
-import { getResumeHistoryVersionSnapshot } from '@/lib/supabase/resume/history/queries/versions'
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
+import { getResumeHistoryVersionSnapshot } from '@/composition/template/resume-history'
 import useUserStore from '@/store/user'
-import { buildResumeSnapshot } from '@/lib/supabase/resume/history/build-snapshot'
-import { isCurrent, readCurrentResume } from './readers'
+import { isCurrent, readCurrentResume, reportPendingRestores } from './readers'
 import { initialTimeline, pageKey, showVersionPage } from './timeline'
 import type { Get, HistoryDataSlice, HistoryRuntime, Set } from './types'
 import { createVersionActions } from './version-actions'
@@ -76,10 +75,8 @@ export function createHistoryDataSlice(set: Set, get: Get): HistoryDataSlice {
         runtime.snapshotRequests.get(id) === request
 
       const request = getResumeHistoryVersionSnapshot(id, resumeId)
-        .then((raw) => {
+        .then((snapshot) => {
           if (!current()) return null
-
-          const snapshot = buildResumeSnapshot(raw)
 
           set((state) => ({
             snapshotCache: { ...state.snapshotCache, [id]: snapshot },
@@ -149,6 +146,8 @@ export function createHistoryDataSlice(set: Set, get: Get): HistoryDataSlice {
 
         return
       }
+
+      reportPendingRestores(runtime, get, resumeId, activeRequestId)
 
       await Promise.all([
         readCurrentResume(runtime, set, get, resumeId, activeRequestId),

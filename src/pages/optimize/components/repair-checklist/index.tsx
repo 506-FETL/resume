@@ -7,13 +7,15 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { cn } from '@/lib/utils'
 import useAtsStore from '../../store'
 
 export default function RepairChecklist() {
   const items = useAtsStore((s) => s.currentAtsConfig?.fixChecklist)
-  const toggle = useAtsStore((s) => s.revertFixChecklist)
+  const reportId = useAtsStore((s) => s.currentAtsConfig?.id)
+  const pending = useAtsStore((s) => s.pendingChecklist)
+  const setDone = useAtsStore((s) => s.setChecklistItem)
   const reduced = useReducedMotion()
   const id = useId()
 
@@ -57,7 +59,8 @@ export default function RepairChecklist() {
               <Checkbox
                 id={id + item.id}
                 checked={item.isDone}
-                onCheckedChange={() => toggle(item.id)}
+                disabled={pending.has(reportId + ':' + item.id)}
+                onCheckedChange={(value) => setDone(item.id, value === true)}
                 className='mt-0.5'
               />
               <label

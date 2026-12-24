@@ -1,16 +1,16 @@
-import { useJobContextStore } from '@/lib/job-context-store'
+import { useJobContextStore } from '@/store/tracker/job-context'
 import type {
   CreateShareOptions,
   ShareVersionSelection,
-} from '@/lib/supabase/resume/share.types'
-import { CreateForm } from '@/features/share/components/create-form'
+} from '@/modules/share/contracts/share.types'
+import { CreateForm } from '@/flows/share/components/create-form'
 import { ChevronsUpDown, Plus } from 'lucide-react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useId, useLayoutEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import ResumeCommand from '../resume-option-command'
-import type { ShareResumeOption } from '@/lib/supabase/resume/share/option-pages'
+import type { ShareResumeOption } from '@/modules/resume/contracts/catalog-options'
 import { Field, FieldLabel } from '@/components/ui/field'
 import {
   Popover,
@@ -19,8 +19,10 @@ import {
 } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/spinner'
 import { DURATION, EASE } from '@/lib/motion'
-import useShareStore from '@/store/share'
-import ShareDrawer from '@/features/share/components/share-drawer'
+import useShareStore, { readShareGeneration } from '@/flows/share/store'
+import { captureSubmission } from '@/flows/share/publication/guard'
+import { IncompleteShareCreation } from '@/modules/share/contracts/publication'
+import ShareDrawer from '@/flows/share/components/share-drawer'
 
 interface CreateDialogProps {
   open: boolean
@@ -64,30 +66,27 @@ export default function CreateDialog({
   ) => {
     if (!resumeId) return false
 
+    const { generation, assertCurrent } = captureSubmission()
+
     try {
-      const { getResumeSnapshotById, resolveResumeShareRelease } =
-        await import('@/lib/supabase/resume/share/release-source')
+      await createRelease(
+        resumeId,
+        { selection, displayName: resume?.display_name ?? null },
+        {
+          ...options,
+          jobId: jobContext?.resumeId === resumeId ? jobContext.id : undefined,
+        },
+      )
 
-      const release =
-        options.purpose === 'application' && selection.kind === 'current'
-          ? 'saved-current'
-          : await resolveResumeShareRelease({
-              resumeId,
-              displayName: resume?.display_name ?? null,
-              selection,
-              getCurrentSource: getResumeSnapshotById,
-            })
-
-      await createRelease(resumeId, release, {
-        ...options,
-        jobId: jobContext?.resumeId === resumeId ? jobContext.id : undefined,
-      })
-
+      assertCurrent()
       toast.success('分享链接已生成')
       onOpenChange(false)
 
       return true
     } catch (error) {
+      if (generation !== readShareGeneration()) return false
+      if (error instanceof IncompleteShareCreation) throw error
+
       toast.error(error instanceof Error ? error.message : '创建失败，请重试')
 
       return false

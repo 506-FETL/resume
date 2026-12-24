@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -13,16 +13,16 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { updateJobSubmissionDetails } from '@/lib/supabase/resume/submissions'
+import { updateJobSubmissionDetails } from '@/composition/tracker/submission-commands'
 import { DURATION } from '@/lib/motion'
-import type { JobSubmission } from '@/features/tracker/submission-types'
+import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
 import {
   createTrackerAccountGuard,
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/features/tracker/account-scope'
+} from '@/store/tracker/account-scope'
 import useTrackerStore from '../../../store'
-import { getTrackerErrorMessage } from '../../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import WorkflowDateField from '../workflow-date-field'
 
 export default function SubmissionDetails({
@@ -35,6 +35,7 @@ export default function SubmissionDetails({
   const reduce = useReducedMotion()
   const returnFocusRef = useRef(document.activeElement)
   const [open, setOpen] = useState(true)
+  const [scope] = useState(getTrackerAccountScope)
   const [date, setDate] = useState(record.submitted_on)
   const [channel, setChannel] = useState(record.channel ?? '')
   const [note, setNote] = useState(record.note ?? '')
@@ -57,7 +58,13 @@ export default function SubmissionDetails({
       return
     }
 
-    const scope = getTrackerAccountScope()
+    if (
+      busy ||
+      !isTrackerAccountScopeCurrent(scope) ||
+      scope.userId !== record.user_id
+    )
+      return
+
     let confirmed = saved
 
     setBusy(true)
@@ -66,7 +73,7 @@ export default function SubmissionDetails({
     try {
       if (!saved) {
         const updated = await updateJobSubmissionDetails(
-          record.id,
+          record,
           {
             submittedOn: date,
             channel: channel.trim() || null,
@@ -86,7 +93,8 @@ export default function SubmissionDetails({
       if (!isTrackerAccountScopeCurrent(scope)) return
 
       await useTrackerStore.getState().refreshSubmissionJob(record.job_id)
-      setOpen(false)
+
+      if (isTrackerAccountScopeCurrent(scope)) setOpen(false)
     } catch (cause) {
       if (isTrackerAccountScopeCurrent(scope))
         setError(

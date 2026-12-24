@@ -2,7 +2,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
-import { SimpleEditor } from '@/components/tiptap-templates/simple/simple-editor'
+import { SimpleEditor } from '@/flows/editor/rich-text/simple/simple-editor'
 import { NotesEditor } from '../workflow-notes-editor/notes-editor'
 
 test('默认富文本仍显示完整工具栏', async () => {

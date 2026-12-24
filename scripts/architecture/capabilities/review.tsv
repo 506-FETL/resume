@@ -1,0 +1,89 @@
+provider	loading	runtime	consumer	symbols
+src/modules/review/application/access.ts	static	browser	src/composition/review/comments.ts	bindCommentAccess
+src/modules/review/application/cache/index.ts	static	browser	src/composition/review/comment-cache.ts	createCommentCache
+src/modules/review/application/cache/refresh.ts	static	browser	src/composition/review/comment-cache.ts	bindCommentRefresh
+src/modules/review/application/working-document.ts	static	browser	src/composition/review/working-document.ts	bindOwnerDocumentSync
+src/modules/review/application/working-document.ts	static	browser	src/pages/resume/editor/hooks/use-comment-review-mode/document-sync.ts	bindEditorDocumentSync
+src/modules/review/contracts/anchors.ts	type	browser	src/flows/review/	type CommentAnchor
+src/modules/review/contracts/anchors.ts	type	browser	src/modules/assistant/contracts/	type CommentAnchor
+src/modules/review/contracts/anchors.ts	type	browser	src/modules/share/application/	type CommentAnchorDocumentResult
+src/modules/review/contracts/anchors.ts	type	browser	src/modules/share/contracts/	type CommentAnchorDocument
+src/modules/review/contracts/anchors.ts	type	browser	src/modules/template/contracts/	type CommentAnchorDocumentNode
+src/modules/review/contracts/anchors.ts	type	browser	src/modules/template/ui/	type CommentAnchorDocumentNode
+src/modules/review/contracts/anchors.ts	type	browser	src/pages/assistant/	type CommentAnchor
+src/modules/review/contracts/anchors.ts	type	browser	src/pages/assistant/	type CommentAnchor,type CommentAnchorDocumentResult
+src/modules/review/contracts/anchors.ts	type	browser	src/pages/assistant/	type CommentAnchorDocumentResult
+src/modules/review/contracts/errors.ts	static	browser	src/flows/review/threads/hooks/use-comment-actions/use-comment-creation.ts	isCommentError
+src/modules/review/contracts/errors.ts	static	browser	src/flows/review/threads/hooks/use-comment-actions/use-comment-mutation.ts	isCommentError
+src/modules/review/contracts/errors.ts	static	browser	src/flows/review/threads/hooks/use-comment-realtime/use-comment-realtime.ts	isCommentError
+src/modules/review/contracts/errors.ts	static	browser	src/pages/share/view/hooks/use-share-view.ts	CommentError
+src/modules/review/contracts/projection.ts	static	browser	src/modules/template/ui/fields/commentable-rich-text/index.tsx	normalizeCommentRichTextBlock,projectCommentRichTextBlocks
+src/modules/review/contracts/projection.ts	static	browser	src/modules/template/ui/runtime/template-projection.ts	projectCommentNodes
+src/modules/review/contracts/protocol.ts	static	browser	src/flows/review/threads/hooks/use-comment-realtime/bootstrap.ts	commentScopeSnapshot,type CommentRealtimeAccess
+src/modules/review/contracts/protocol.ts	type	browser	src/composition/review/comments.ts	type CommentAccessContext
+src/modules/review/contracts/protocol.ts	type	browser	src/flows/review/	type CommentAccessContext
+src/modules/review/contracts/protocol.ts	type	browser	src/flows/review/	type CommentRealtimeAccess
+src/modules/review/contracts/protocol.ts	type	browser	src/pages/resume/	type CommentAccessContext
+src/modules/review/contracts/protocol.ts	type	browser	src/pages/share/	type CommentAccessContext
+src/modules/review/contracts/session.ts	type	browser	src/composition/review/comments.ts	type CommentClient,type CommentUpdates
+src/modules/review/contracts/session.ts	type	browser	src/flows/review/	type CommentClient
+src/modules/review/contracts/session.ts	type	browser	src/flows/review/	type CommentClient,type CommentUpdates
+src/modules/review/contracts/session.ts	type	browser	src/flows/review/	type CommentMutationReceipt
+src/modules/review/contracts/threads.ts	type	browser	src/flows/review/	type AccessibleCommentScopeSummary
+src/modules/review/contracts/threads.ts	type	browser	src/flows/review/	type CommentAuthor,type CommentThreadCounts,type ResumeCommentThread
+src/modules/review/contracts/threads.ts	type	browser	src/flows/review/	type CommentPermissions
+src/modules/review/contracts/threads.ts	type	browser	src/flows/review/	type CommentPermissions,type ResumeComment,type ResumeCommentThread
+src/modules/review/contracts/threads.ts	type	browser	src/flows/review/	type CommentPermissions,type ResumeCommentThread
+src/modules/review/contracts/threads.ts	type	browser	src/flows/review/	type ResumeComment
+src/modules/review/contracts/threads.ts	type	browser	src/flows/review/	type ResumeCommentThread
+src/modules/review/domain/access.ts	static	browser	src/flows/review/threads/comment-provider.tsx	getAccessIdentityKey,isReadOnlyAccess
+src/modules/review/domain/access.ts	static	browser	src/flows/review/threads/hooks/use-comment-actions/use-comment-access.ts	hasServerReadPrincipal
+src/modules/review/domain/access.ts	static	browser	src/flows/review/threads/hooks/use-comment-realtime/bootstrap.ts	isReadOnlyAccess
+src/modules/review/domain/access.ts	static	browser	src/flows/review/threads/hooks/use-comment-realtime/use-comment-realtime.ts	accessChangedVersion,isReadOnlyAccess
+src/modules/review/domain/anchors/document.ts	static	browser	src/flows/review/threads/hooks/use-highlight-geometry.ts	sha256Hex
+src/modules/review/domain/anchors/document.ts	static	browser	src/flows/share/publication/source.ts	buildCommentAnchorDocument
+src/modules/review/domain/anchors/document.ts	static	browser	src/pages/assistant/components/assistant-canvas/resume-preview/loaded-preview.tsx	buildCommentAnchorDocument
+src/modules/review/domain/anchors/graphemes.ts	static	browser	src/flows/review/threads/components/composer/comment-composer.tsx	countCommentGraphemes
+src/modules/review/domain/anchors/graphemes.ts	static	browser	src/flows/review/threads/components/selection/selection-action.tsx	countCommentGraphemes
+src/modules/review/domain/anchors/graphemes.ts	static	browser	src/pages/assistant/components/assistant-canvas/resume-preview/selection.ts	graphemeSlice
+src/modules/review/domain/anchors/relocate.ts	static	browser	src/flows/review/threads/hooks/use-highlight-geometry.ts	relocateAnchor
+src/modules/review/domain/comment-edit.ts	static	browser	src/flows/review/threads/components/threads/comment-tree/comment-node/index.tsx	commentEditConflict
+src/modules/review/domain/comment-edit.ts	static	browser	src/flows/review/threads/hooks/use-comment-actions/use-comment-actions.ts	commentEditConflict
+src/modules/review/domain/limits.ts	static	browser	src/flows/review/threads/components/composer/comment-composer.tsx	COMMENT_BODY_MAX_GRAPHEMES
+src/modules/review/domain/permissions.ts	static	browser	src/flows/review/threads/components/panel/comment-surface.tsx	resolveCommentPermissions
+src/modules/review/domain/permissions.ts	static	browser	src/flows/review/threads/components/threads/comment-tree/comment-node/index.tsx	canManageComment
+src/modules/review/domain/permissions.ts	static	browser	src/flows/review/threads/components/threads/thread-detail.tsx	canResolveThread
+src/modules/review/domain/permissions.ts	static	browser	src/flows/review/threads/components/threads/thread-list.tsx	canResolveThread
+src/modules/review/domain/realtime-recovery.ts	static	browser	src/flows/review/threads/hooks/use-comment-realtime/use-comment-realtime.ts	decideCommentRealtimeRecovery
+src/modules/review/ui/anchors/const.ts	static	browser	src/flows/review/threads/components/selection/relink-status-alert.tsx	COMMENT_MOTION
+src/modules/review/ui/anchors/const.ts	static	browser	src/flows/review/threads/components/selection/selection-action.tsx	COMMENT_MOTION
+src/modules/review/ui/anchors/const.ts	static	browser	src/flows/review/threads/components/threads/comment-bookmark.tsx	COMMENT_MOTION
+src/modules/review/ui/anchors/const.ts	static	browser	src/flows/review/threads/components/threads/comment-tree/comment-node/index.tsx	COMMENT_MOTION
+src/modules/review/ui/anchors/const.ts	static	browser	src/flows/review/threads/components/threads/comment-tree/comment-tree/index.tsx	COMMENT_MOTION
+src/modules/review/ui/anchors/const.ts	static	browser	src/flows/review/threads/components/threads/thread-list.tsx	COMMENT_MOTION
+src/modules/review/ui/anchors/const.ts	static	browser	src/flows/review/threads/components/threads/thread-picker.tsx	COMMENT_MOTION
+src/modules/review/ui/anchors/const.ts	static	browser	src/flows/review/threads/hooks/use-highlight-geometry.ts	COMMENT_HIDDEN_PAGE_SELECTOR,COMMENT_MEASUREMENT_SOURCE_SELECTOR
+src/modules/review/ui/anchors/const.ts	static	browser	src/pages/assistant/components/assistant-canvas/resume-preview/annotation-controls/use-focusable-fields.ts	COMMENT_HIDDEN_PAGE_SELECTOR,COMMENT_MEASUREMENT_SOURCE_SELECTOR
+src/modules/review/ui/anchors/const.ts	static	browser	src/pages/assistant/components/assistant-canvas/resume-preview/selection.ts	COMMENT_HIDDEN_PAGE_SELECTOR,COMMENT_MEASUREMENT_SOURCE_SELECTOR
+src/modules/review/ui/anchors/const.ts	static	browser	src/pages/assistant/components/assistant-canvas/resume-preview/use-annotation-target.ts	COMMENT_HIDDEN_PAGE_SELECTOR,COMMENT_MEASUREMENT_SOURCE_SELECTOR
+src/modules/review/ui/anchors/dom-projection.ts	static	browser	src/flows/review/threads/hooks/use-highlight-geometry.ts	commentDomGraphemeOffsetToPoint,findCommentDomBlockAtOffset,findCommentDomBlockByOrdinal,projectCommentDomNode
+src/modules/review/ui/anchors/geometry.ts	static	browser	src/flows/review/threads/hooks/use-comment-selection.ts	rangeToVisiblePageRects
+src/modules/review/ui/anchors/geometry.ts	static	browser	src/flows/review/threads/hooks/use-highlight-geometry.ts	rangeToVisiblePageRects
+src/modules/review/ui/anchors/geometry.ts	static	browser	src/pages/assistant/components/assistant-canvas/resume-preview/use-annotation-target.ts	rangeToVisiblePageRects
+src/modules/review/ui/anchors/geometry.ts	type	browser	src/flows/review/threads/hooks/use-highlight-geometry.ts	type CommentPageRect
+src/modules/review/ui/anchors/selection.ts	static	browser	src/flows/review/threads/components/panel/comment-surface.tsx	compareAnchorOverlap
+src/modules/review/ui/anchors/selection.ts	static	browser	src/flows/review/threads/hooks/use-comment-selection.ts	resolveCommentSelection
+src/modules/review/ui/anchors/selection.ts	static	browser	src/pages/assistant/components/assistant-canvas/resume-preview/selection.ts	resolveCommentSelection
+src/modules/review/ui/store/create-store.ts	static	browser	src/flows/review/threads/comment-provider.tsx	createResumeCommentStore
+src/modules/review/ui/store/create-store.ts	type	browser	src/flows/review/threads/types.ts	type createResumeCommentStore
+src/modules/review/ui/store/read-state.ts	static	browser	src/flows/review/threads/components/panel/comments-panel-content.tsx	getUnreadCommentThreadIds
+src/modules/review/ui/store/types.ts	type	browser	src/flows/review/threads/comment-context.ts	type ResumeCommentStoreState
+src/modules/review/ui/store/types.ts	type	browser	src/flows/review/threads/components/panel/comment-surface.tsx	type PendingCommentCreationSnapshot
+src/modules/review/ui/store/types.ts	type	browser	src/flows/review/threads/components/panel/comments-panel-content.tsx	type PendingCommentCreationSnapshot
+src/modules/review/ui/store/types.ts	type	browser	src/flows/review/threads/components/panel/comments-panel.tsx	type PendingCommentCreationSnapshot
+src/modules/review/ui/store/types.ts	type	browser	src/flows/review/threads/components/selection/selection-action.tsx	type PendingCommentSelection
+src/modules/review/ui/store/types.ts	type	browser	src/flows/review/threads/hooks/use-comment-actions/use-comment-creation.ts	type PendingCommentCreation,type PendingCommentCreationSnapshot
+src/modules/review/ui/store/types.ts	type	browser	src/flows/review/threads/hooks/use-comment-actions/use-comment-mutation.ts	type CommentMutationSnapshot
+src/modules/review/ui/store/types.ts	type	browser	src/flows/review/threads/hooks/use-comment-realtime/access.ts	type ResumeCommentStore
+src/modules/review/ui/store/types.ts	type	browser	src/flows/review/threads/hooks/use-comment-realtime/bootstrap.ts	type ResumeCommentStore
+src/modules/review/ui/store/types.ts	type	browser	src/flows/review/threads/hooks/use-comment-selection.ts	type PendingCommentSelection

@@ -1,10 +1,11 @@
+import { shallow } from 'zustand/shallow'
 import { MoreJobs } from '../../more-jobs'
 import { useJobWindow } from '../../../hooks/use-job-window'
 import type { RefCallback } from 'react'
 import type {
   ApplicationStatus,
   JobApplication,
-} from '@/features/tracker/types'
+} from '@/modules/tracker/contracts/jobs'
 import { motion } from 'motion/react'
 import { memo, useCallback, useMemo, useRef, useLayoutEffect } from 'react'
 import {
@@ -213,3 +214,11 @@ export function BoardColumnDropArea({
     </motion.div>
   )
 }
+
+export const BoardLane = memo(
+  BoardColumnDropArea,
+  (prev, next) =>
+    prev.status === next.status &&
+    prev.reduceMotion === next.reduceMotion &&
+    shallow(prev.jobs, next.jobs),
+)

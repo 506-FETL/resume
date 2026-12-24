@@ -1,7 +1,8 @@
+import { clientEntries } from './layout/client-entries'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { DURATION, EASE } from '../lib/motion'
-import { GuideBody } from './guide-body'
-import { pages, type Guide } from './content'
+import { GuideBody } from './layout/guide-body'
+import { pages, type Guide } from './layout/pages'
 import { examples, optimization, templates, writing } from './navigation'
 
 const timing = `:root{--snap:${DURATION.fast}s;--turn:${DURATION.slow}s;--ease:cubic-bezier(${EASE.out.join(',')})}`
@@ -92,13 +93,9 @@ function renderGuide(
 
 export function renderGuides(
   site: string,
-  scripts: Clients = {
-    'public-tools': '/src/guides/tools/client.ts',
-    'sample-search': '/src/guides/search.ts',
-    'writing-preview': '/src/guides/writing-preview.ts',
-    'revision-demo': '/src/guides/revision-demo.ts',
-    'template-viewer': '/src/guides/template-viewer.ts',
-  },
+  scripts: Clients = Object.fromEntries(
+    Object.entries(clientEntries).map(([key, path]) => [key, '/' + path]),
+  ),
   manifest?: Record<string, { file: string }>,
   stylesheets: Stylesheets = stylesheetLinks,
 ) {

@@ -1,0 +1,120 @@
+import {
+  CommentApiError,
+  readUuid,
+  type CommentApiOp,
+} from '../../shared/review/resume-comment-schema.ts'
+import {
+  canReadShareComments,
+  needsPrivateCommentView,
+} from '../../shared/privacy/resume-share-privacy.ts'
+import { createPrivateCommentView } from './private-view.ts'
+import type { AdminClient } from '../types.ts'
+import type { BootstrapAccessEnvelope } from '../bootstrap/bootstrap-types.ts'
+
+type VerifiedShare = Pick<
+  BootstrapAccessEnvelope,
+  'shareId' | 'releaseId' | 'scopeId' | 'versionId'
+>
+
+// 只使用鉴权 RPC 已确认的版本和发布记录。旧凭据不能沿用签发时的可见范围。
+export async function loadShareCommentView(
+  admin: AdminClient,
+  access: VerifiedShare,
+  op: CommentApiOp,
+  body: Record<string, unknown>,
+) {
+  const { data: policy, error } = await admin
+    .from('resume_shares')
+    .select('purpose,show_phone,show_email,allow_comments')
+    .eq('id', access.shareId)
+    .eq('current_release_id', access.releaseId)
+    .eq('version_id', access.versionId)
+    .eq('is_active', true)
+    .is('archived_at', null)
+    .maybeSingle()
+
+  if (error) throw error
+  if (
+    !policy ||
+    typeof policy.show_phone !== 'boolean' ||
+    typeof policy.show_email !== 'boolean' ||
+    !canReadShareComments(policy)
+  )
+    throw new CommentApiError('share_unavailable', '此分享暂不开放评论', 404)
+
+  if (
+    !policy.allow_comments &&
+    ![
+      'bootstrap_scope',
+      'list_events',
+      'list_threads',
+      'issue_realtime_token',
+      'mark_read',
+      'mark_thread_read',
+    ].includes(op)
+  )
+    throw new CommentApiError('comments_disabled', '当前分享已关闭评论', 403)
+
+  if (!needsPrivateCommentView(policy) || op === 'issue_realtime_token')
+    return null
+
+  // 已读回执和匿名身份没有正文，仍按允许的字段返回，避免重试时带出其他操作的内容。
+  if (
+    ['create_anonymous_identity', 'mark_read', 'mark_thread_read'].includes(op)
+  )
+    return createPrivateCommentView(policy, { nodes: [] })
+
+  const { data: scope, error: scopeError } = await admin
+    .from('resume_comment_scopes')
+    .select('anchor_document')
+    .eq('id', access.scopeId)
+    .eq('kind', 'version')
+    .eq('version_id', access.versionId)
+    .is('archived_at', null)
+    .maybeSingle()
+
+  if (scopeError) throw scopeError
+
+  const view = createPrivateCommentView(policy, scope?.anchor_document)
+
+  if (op === 'create_thread' || op === 'relink_anchor') {
+    const anchor = view.publicAnchor(body.anchor)
+
+    if (!anchor)
+      throw new CommentApiError(
+        'invalid_selection',
+        '请选择可见的简历正文',
+        400,
+      )
+
+    body.anchor = anchor
+  }
+
+  if (
+    [
+      'create_reply',
+      'edit_comment',
+      'delete_comment',
+      'resolve_thread',
+      'reopen_thread',
+      'relink_anchor',
+    ].includes(op)
+  ) {
+    const { data: thread, error: threadError } = await admin
+      .from('resume_comment_threads')
+      .select('anchor,anchor_status')
+      .eq('id', readUuid(body, 'threadId'))
+      .eq('scope_id', access.scopeId)
+      .is('deleted_at', null)
+      .maybeSingle()
+
+    if (threadError) throw threadError
+    if (
+      thread?.anchor_status !== 'anchored' ||
+      !view.publicAnchor(thread.anchor)
+    )
+      throw new CommentApiError('not_found', '此评论不可用', 404)
+  }
+
+  return view
+}

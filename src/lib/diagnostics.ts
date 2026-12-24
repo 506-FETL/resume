@@ -6,6 +6,7 @@ type Operation =
   | 'lcp'
   | 'request'
   | 'save'
+  | 'projection'
 
 type Result = 'ok' | 'failed' | 'cancelled'
 

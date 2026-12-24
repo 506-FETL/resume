@@ -1,10 +1,11 @@
 import { useMemo } from 'react'
-import {
-  APPLICATION_STATUS_CONFIG,
-  APPLICATION_STATUS_ORDER,
-} from '@/features/tracker/status'
+import { APPLICATION_STATUS_CONFIG } from '@/modules/tracker/ui/status'
+import { APPLICATION_STATUS_ORDER } from '@/modules/tracker/domain/process/status'
 import { formatDate, formatDateTime } from '@/utils/date'
-import { dashboardDayStarts, localDateKey } from '../../utils'
+import {
+  dashboardDayStarts,
+  localDateKey,
+} from '@/modules/workspace/domain/week'
 import type { DashboardExtras, DashboardResources } from './types'
 
 export const WEEKDAY_LABELS = ['日', '一', '二', '三', '四', '五', '六']
@@ -50,7 +51,7 @@ export function useDashboardExtras(
   )
 
   const activity = useMemo(() => {
-    const days = dashboardDayStarts()
+    const days = dashboardDayStarts(new Date())
       .slice(0, 7)
       .map((day) => {
         const key = day.toISOString()

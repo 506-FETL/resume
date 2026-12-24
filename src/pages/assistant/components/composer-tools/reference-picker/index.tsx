@@ -1,12 +1,12 @@
-import { readAssistantCanvasPreferences } from '@/store/assistant/canvas-preferences'
+import { readAssistantCanvasPreferences } from '@/store/assistant/preferences/canvas-preferences'
 import useAssistantStore from '../../../store'
-import type { AiUserReference } from '@/lib/ai/types'
+import type { AiUserReference } from '@/modules/assistant/contracts/types'
 import { Archive, Briefcase, FileText, Plus, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { ExperienceSourcePicker } from '@/features/experience-sources/source-picker'
-import { useComposerContext } from '../../../hooks/use-composer-context'
-import type { ExperienceSourceReference } from '@/lib/experience-sources/types'
+import { ExperienceSourcePicker } from '@/flows/experience/library/source-picker'
+import { useComposerContext } from '../../../hooks/composer/use-composer-context'
+import type { ExperienceSourceReference } from '@/modules/experience/contracts/types'
 import {
   Command,
   CommandEmpty,
@@ -23,7 +23,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import type { ComposerReferencePickerProps } from '../../../types'
 
 export function ComposerReferencePicker({

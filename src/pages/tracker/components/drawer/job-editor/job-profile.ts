@@ -1,5 +1,5 @@
-import type { ExtractedJobProfile } from '@/lib/supabase/resume/job-profile'
-import type { AddJobFormData } from '@/features/tracker/types'
+import type { ExtractedJobProfile } from '@/modules/tracker/contracts/reads'
+import type { AddJobFormData } from '@/modules/tracker/contracts/jobs'
 
 export function jobSalary({ salary, salaryMin, salaryMax }: AddJobFormData) {
   if (salary !== undefined) return salary

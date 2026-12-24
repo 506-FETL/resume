@@ -1,9 +1,9 @@
-import { useSharedLayoutId } from '@/hooks/use-shared-layout-id'
+import { useSharedLayoutId } from '@/hooks/rendering/use-shared-layout-id'
 import { Columns2, RotateCcw } from 'lucide-react'
-import { type MouseEventHandler } from 'react'
+import type { MouseEventHandler } from 'react'
 import { motion } from 'motion/react'
 import { useShallow } from 'zustand/react/shallow'
-import { TemplateFilterSkeleton } from '@/components/page-skeletons/template'
+import { TemplateFilterSkeleton } from '@/app/page-skeletons/template'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -12,7 +12,7 @@ import {
   SelectContent,
   SelectItem,
 } from '@/components/ui/select'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { useTemplateGalleryCatalog } from '@/store/resume-template/gallery-catalog'

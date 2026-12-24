@@ -1,4 +1,4 @@
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 
 const displayFields = [
   'id',
@@ -8,6 +8,8 @@ const displayFields = [
   'recruitment_batch',
   'referred_from_job_id',
   'has_submission',
+  'primary_submission_id',
+  'material_updated_at',
   'unresolved_submissions',
   'position',
   'location',
@@ -16,6 +18,7 @@ const displayFields = [
   'resume_id',
   'job_url',
   'status',
+  'workflow_revision',
   'archived',
   'focused_at',
   'next_action',

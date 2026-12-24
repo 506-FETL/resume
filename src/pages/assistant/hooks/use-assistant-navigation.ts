@@ -6,22 +6,26 @@ import { useSidebar } from '@/components/ui/sidebar'
 import {
   forgetAssistantReturnPath,
   resolveAssistantReturnPath,
-} from '@/lib/ai/navigation'
-import { deleteConversation } from '@/lib/supabase/ai/conversations'
-import { getHistoricalMessage, listMessages } from '@/lib/supabase/ai/messages'
+} from '@/routes/assistant/navigation'
+import type { ConversationRemovalIntent } from '@/modules/assistant/contracts/history'
+import { deleteConversation } from '@/composition/assistant/delete-conversation'
+import {
+  getHistoricalMessage,
+  listMessages,
+  loadConversationSummary,
+} from '@/composition/assistant/history'
 import { CONVERSATION_BOTTOM_TARGET } from '../const'
 import {
   loadAssistantMessages,
-  loadConversationSummary,
   useConversationReadScope,
-} from './conversation-reads'
-import { getErrorMessage } from '@/utils'
-import { useExperienceSourcesStore } from '@/store/experience-sources'
+} from './conversation/conversation-reads'
+import { getErrorMessage } from '@/utils/error'
+import { useExperienceSourcesStore } from '@/flows/experience/sources'
 import useAssistantStore, { cancelActiveAssistantRun } from '../store'
 import {
   clearLastConversationId,
   writeLastConversationId,
-} from '@/store/assistant/storage'
+} from '@/flows/assistant/sessions'
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -218,7 +222,8 @@ export function useAssistantNavigation(bindShortcuts = false) {
   }, [closeOverlays])
 
   const deleteAndSelectConversation = useCallback(
-    async (id: string) => {
+    async (intent: ConversationRemovalIntent) => {
+      const { id } = intent
       const scope = useConversationReadScope.getState()
 
       const { conversations, activeConversationId } =
@@ -236,7 +241,7 @@ export function useAssistantNavigation(bindShortcuts = false) {
       try {
         if (activeConversationId === id) cancelActiveAssistantRun()
 
-        await deleteConversation(id)
+        await deleteConversation(intent)
 
         if (scope !== useConversationReadScope.getState()) return
 
@@ -256,7 +261,7 @@ export function useAssistantNavigation(bindShortcuts = false) {
       } catch (error) {
         if (scope !== useConversationReadScope.getState()) return
 
-        toast.error('删除失败', { description: getErrorMessage(error) })
+        toast.error('删除尚未完成', { description: getErrorMessage(error) })
       }
     },
     [openConversation],

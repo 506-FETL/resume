@@ -1,10 +1,14 @@
 import type { ImportMapping } from '../shared/resume-import-contract.ts'
-import type { ImportErrorCode } from './core.ts'
+import {
+  ImportError,
+  readBoundedJson,
+  type ImportErrorCode,
+} from '../shared/http/bounded-json.ts'
 import {
   buildCorsHeaders,
   corsPreflightResponse,
   isOriginAllowed,
-} from '../shared/cors.ts'
+} from '../shared/http/cors.ts'
 import {
   IMPORT_MAPPING_VERSION,
   MAX_IMPORT_AI_CHARACTERS,
@@ -14,11 +18,11 @@ import {
 } from '../shared/resume-import-contract.ts'
 import {
   hashImportLines,
-  ImportError,
   IMPORT_REQUEST_TIMEOUT_MS,
-  readBoundedJson,
   requestImportMapping,
 } from './core.ts'
+
+import type { ModelProfile } from '../shared/model-profile.ts'
 
 export type ImportReservation =
   | { state: 'cached'; mapping: unknown }
@@ -27,6 +31,7 @@ export type ImportReservation =
 
 export interface ImportDependencies {
   apiKey: string
+  profile?: ModelProfile
   authenticate: (
     request: Request,
     signal: AbortSignal,
@@ -150,6 +155,7 @@ export async function handleImportRequest(
       mapping = await requestImportMapping({
         lines,
         apiKey: dependencies.apiKey,
+        profile: dependencies.profile,
         signal: controller.signal,
         fetcher: dependencies.fetcher,
         timeoutMs: dependencies.upstreamTimeoutMs,

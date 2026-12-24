@@ -6,16 +6,17 @@ import { IMPORT_MAPPING_VERSION } from '../shared/resume-import-contract.ts'
 import {
   authenticateSupabaseUser,
   SupabaseAuthenticationError,
-} from '../shared/supabase-auth.ts'
-import { ImportError, readDailyLimit } from './core.ts'
+} from '../shared/auth/supabase-auth.ts'
+import { ImportError } from '../shared/http/bounded-json.ts'
+import { readDailyLimit } from './core.ts'
+import { modelProfile } from '../shared/model-profile.ts'
 import { handleImportRequest } from './handler.ts'
 
 Deno.serve(async (request: Request) => {
   const url = Deno.env.get('SUPABASE_URL') ?? ''
   const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 
-  const apiKey =
-    Deno.env.get('DEEPSEEK_API_KEY') ?? Deno.env.get('OPENAI_API_KEY') ?? ''
+  const apiKey = Deno.env.get('OPENAI_API_KEY') ?? ''
 
   // A request-scoped signal also bounds Auth and PostgREST network operations.
   let requestSignal: AbortSignal | undefined
@@ -39,6 +40,7 @@ Deno.serve(async (request: Request) => {
 
   return handleImportRequest(request, {
     apiKey,
+    profile: modelProfile((name) => Deno.env.get(name)),
     fetcher: fetch,
     authenticate: async (incoming, signal) => {
       requestSignal = signal

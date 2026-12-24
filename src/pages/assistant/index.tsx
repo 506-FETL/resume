@@ -1,7 +1,7 @@
 import { motion } from 'motion/react'
 import { DURATION, EASE } from '@/lib/motion'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { useExperienceHandoff } from './hooks/use-experience-handoff'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import { useExperienceHandoff } from './hooks/composer/use-experience-handoff'
 import AssistantCanvas from './components/assistant-canvas'
 import ChatHeader from './components/chat-header'
 import Composer from './components/composer'
@@ -18,9 +18,7 @@ import useUserStore from '@/store/user'
 import { useFeatureGuidesStore } from '@/store/feature-guides'
 import { ErrorBoundary } from 'react-error-boundary'
 
-const AssistantGuide = lazy(
-  () => import('@/features/feature-guides/assistant-guide'),
-)
+const AssistantGuide = lazy(() => import('@/flows/assistant/guide'))
 
 export default function Assistant() {
   const owner = useUserStore((state) => state.currentUser?.id)

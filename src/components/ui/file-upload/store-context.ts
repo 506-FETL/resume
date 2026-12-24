@@ -3,7 +3,7 @@
 import * as React from 'react'
 import type { Store, StoreState } from './types'
 import { ROOT_NAME } from './constants'
-import { useRefWithInit } from '@/hooks/use-ref-with-init'
+import { useRefWithInit } from '@/hooks/refs/use-ref-with-init'
 
 export const StoreContext = React.createContext<Store | null>(null)
 

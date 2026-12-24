@@ -1,4 +1,4 @@
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import type { MouseEvent } from 'react'
 import {
   Building2,
@@ -12,13 +12,13 @@ import { useShallow } from 'zustand/react/shallow'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import useTrackerStore from '../../store'
 import { CompanyLogo } from '../company-logo'
 import { FocusButton } from '../focus-button'
-import { followUpDate } from '../list/follow-up-date'
+import { useFollowUpDate } from '../list/follow-up-date'
 import { useBoardCardActions } from './card-actions/context'
 import { CardMenu } from './card-menu'
 
@@ -29,7 +29,7 @@ interface ColumnCardProps {
 }
 
 function CardSchedule({ job }: { job: JobApplication }) {
-  const date = followUpDate(job)
+  const date = useFollowUpDate(job)
 
   if (
     job.archived ||

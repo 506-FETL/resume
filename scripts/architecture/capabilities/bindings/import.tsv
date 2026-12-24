@@ -1,0 +1,3 @@
+provider	loading	runtime	consumer	symbols
+src/modules/import/adapters/classification.ts	static	browser	src/composition/import/classification.ts	export classifyResumeText
+src/modules/import/adapters/extract/extract-file.ts	static	browser	src/composition/import/extract.ts	export extractResumeFile

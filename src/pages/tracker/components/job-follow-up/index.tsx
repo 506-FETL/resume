@@ -1,7 +1,7 @@
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { CalendarDays } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { getNextActionBadge } from '../../utils'
+import { useTrackerRules } from '../../utils/current'
 
 export function JobFollowUp({
   job,
@@ -12,7 +12,7 @@ export function JobFollowUp({
   board?: boolean
   table?: boolean
 }) {
-  const badge = getNextActionBadge(job)
+  const badge = useTrackerRules()?.getNextActionBadge(job)
 
   if (!job.next_action && !badge) return null
 

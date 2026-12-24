@@ -1,14 +1,14 @@
-import { setEditorOpening } from '@/routes/editor-opening'
+import { setEditorOpening } from '@/routes/resume/editor/opening'
 import { BasicResumeForm } from '../../const'
 import type { EditorWorkspaceProps } from './types'
 import { useEditorWorkspace } from './use-editor-workspace'
 import { WorkingResumeComments } from './working-resume-comments'
-import { JobContextBar } from '@/components/job-context'
+import { JobContextBar } from '@/flows/tracker/components/job-context'
 import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { Edit, Eye } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
-import { RouteSkeleton } from '@/components/route-skeleton'
+import { RouteSkeleton } from '@/app/route-skeleton'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { Button } from '@/components/ui/button'
 import {
@@ -18,10 +18,10 @@ import {
   DrawerTrigger,
   DrawerVirtualKeyboardProvider,
 } from '@/components/ui/drawer'
-import { CommentSourceSelector } from '@/features/resume-comments/components/comment-source-selector.tsx'
-import { ResumeCommentProvider } from '@/features/resume-comments/context'
+import { CommentSourceSelector } from '@/flows/review/threads/components/composer/comment-source-selector.tsx'
+import { ResumeCommentProvider } from '@/flows/review/threads/context'
 import { DURATION, EASE } from '@/lib/motion'
-import QuickDialog from '@/features/share/components/quick-dialog'
+import QuickDialog from '@/flows/share/components/quick-dialog'
 import CollaborationPanelProvider from '../../components/collaboration'
 import { CollaborationControls } from '../../components/collaboration/collaboration-controls'
 import { CollaborationDialog } from '../../components/collaboration/collaboration-dialog'
@@ -35,9 +35,7 @@ import ResumePreview from '../../components/preview'
 import { useTemplateSwitchStore } from '../../template-switch/store'
 import SidebarEditor from '../../components/sidebar'
 
-const CommentGuide = lazy(
-  () => import('@/features/feature-guides/comment-guide'),
-)
+const CommentGuide = lazy(() => import('@/flows/review/guide'))
 
 function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
   const [previewId, setPreviewId] = useState<string | null>(null)
@@ -59,7 +57,6 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
     currentResumeId,
     getShareSnapshot,
     editorMode,
-    collaborationCommentAccess,
     collaboratorMode,
     collaboratorCommentContext,
     refreshCollaboratorCommentAccess,
@@ -349,10 +346,6 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
             rootRef={documentRef}
             sourceLabel={commentReview.sourceLabel}
             currentUserId={currentUser?.id ?? null}
-            canCreate={
-              !collaboratorMode || collaborationCommentAccess?.role === 'editor'
-            }
-            canModerateAll={!collaboratorMode}
             open={commentsOpen}
             bookmarkVisible={!panelOpen && !open}
             onOpenChange={setCommentsOpen}

@@ -5,7 +5,7 @@ import { hasVisibleCanvasText, resolveCanvasSelection } from '../selection'
 import {
   COMMENT_HIDDEN_PAGE_SELECTOR,
   COMMENT_MEASUREMENT_SOURCE_SELECTOR,
-} from '@/features/resume-comments/const'
+} from '@/modules/review/ui/anchors/const'
 
 export function useFocusableFields({
   rootRef,

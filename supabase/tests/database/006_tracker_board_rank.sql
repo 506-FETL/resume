@@ -1,12 +1,15 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(24);
+select plan(26);
 
 select ok(
   has_function_privilege('authenticated', 'public.move_tracker_job(uuid,text,jsonb,jsonb)', 'execute')
   and not has_function_privilege('anon', 'public.move_tracker_job(uuid,text,jsonb,jsonb)', 'execute')
   and not has_function_privilege('authenticated', 'private.tracker_board_rank(public.company,text,jsonb)', 'execute')
+  and not has_function_privilege('authenticated', 'private.transition_tracker_process(uuid,jsonb)', 'execute')
+  and not has_column_privilege('authenticated', 'public.company', 'archived', 'update')
+  and not has_column_privilege('authenticated', 'public.company', 'focused_at', 'update')
   and not has_column_privilege('authenticated', 'public.company', 'board_rank', 'update'),
   '只有登录用户可调用看板入口，不能直接写入位置或调用内部函数'
 );
@@ -38,14 +41,15 @@ select set_config('request.jwt.claim.sub', pg_temp.job_id(1)::text, true);
 create function pg_temp.placement(n int, preceding int, following int) returns jsonb
 language sql stable as $$
   select jsonb_build_object('source', j.status, 'expectedRank', j.board_rank,
-    'expectedUpdatedAt', j.updated_at, 'afterId', pg_temp.job_id(preceding),
+    'expectedWorkflowRevision', j.workflow_revision, 'expectedUpdatedAt', j.updated_at, 'afterId', pg_temp.job_id(preceding),
     'beforeId', pg_temp.job_id(following))
   from public.company j where j.id = pg_temp.job_id(n)
 $$;
 
-create function pg_temp.transition(target text) returns jsonb language sql immutable as $$
+create function pg_temp.transition(source text, target text) returns jsonb language sql immutable as $$
   select jsonb_build_object('status', target, 'stage_details', '[]'::jsonb,
-    'interview_sub_stages', '[]'::jsonb, 'activities', '[{"type":"status_change"}]'::jsonb)
+    'interview_sub_stages', '[]'::jsonb, 'activities', jsonb_build_array(jsonb_build_object(
+      'id', 'move', 'type', 'status_change', 'from_stage', source, 'to_stage', target)))
 $$;
 
 select is(
@@ -132,21 +136,33 @@ select ok(
 select throws_ok(
   $$select public.move_tracker_job(pg_temp.job_id(1), 'assessment',
     pg_temp.placement(1, 17, 16) || '{"expectedUpdatedAt":"2024-01-01T00:00:00Z"}'::jsonb,
-    pg_temp.transition('assessment'))$$,
+    pg_temp.transition('saved', 'assessment'))$$,
   '40001', 'tracker_board_conflict', '拒绝用过期流程覆盖新版本'
 );
 select throws_ok(
+  $$select public.move_tracker_job(pg_temp.job_id(1), 'assessment',
+    pg_temp.placement(1, 17, 16) || '{"expectedWorkflowRevision":1}'::jsonb,
+    pg_temp.transition('saved', 'assessment'))$$,
+  'PS409', 'workflow_revision_conflict', '位置和更新时间仍相同时也需要匹配所见流程修订'
+);
+select throws_ok(
+  $$select public.move_tracker_job(pg_temp.job_id(1), 'assessment',
+    pg_temp.placement(1, 17, 16), pg_temp.transition('screen', 'assessment'))$$,
+  '22023', 'invalid_transition', '状态变更事件的来源列必须与实际流程一致'
+);
+select throws_ok(
   $$select public.move_tracker_job(pg_temp.job_id(1), 'applied',
-    pg_temp.placement(1, null, null), pg_temp.transition('applied'))$$,
+    pg_temp.placement(1, null, null), pg_temp.transition('saved', 'applied'))$$,
   'P0001', 'submission_required', '没有投递事实时跨列不能绕过补投递流程'
 );
 select is((public.move_tracker_job(pg_temp.job_id(1), 'assessment',
-  pg_temp.placement(1, 17, 16), pg_temp.transition('assessment'))).status,
+  pg_temp.placement(1, 17, 16), pg_temp.transition('saved', 'assessment'))).status,
   'assessment', '失败后原职位仍可按原阶段跨列移动');
 select ok(
   (select array_agg(position) from public.get_tracker_job_page(false, true, 12, 'assessment'))
     = array['17','1','16']
-  and (select updated_at > '2025-01-01' and activities = '[{"type":"status_change"}]'::jsonb
+  and (select updated_at > '2025-01-01' and workflow_revision = 1
+    and activities = pg_temp.transition('saved', 'assessment')->'activities'
     from public.company where id = pg_temp.job_id(1)),
   '跨列状态、活动和位置同时写入，读回顺序正确'
 );
@@ -155,13 +171,22 @@ select throws_ok(
   $$select public.move_tracker_job(pg_temp.job_id(3), 'saved', pg_temp.placement(3, 3, null))$$,
   '22023', 'invalid_board_placement', '卡片不能把自己作为落点锚点'
 );
-update public.company set focused_at = now() where id = pg_temp.job_id(3);
-select is((select updated_at from public.company where id = pg_temp.job_id(3)),
+do $$
+begin
+  perform public.write_tracker_fields(pg_temp.job_id(3), '{"focused_at":null}',
+    jsonb_build_object('focused_at', now()));
+end;
+$$;
+select is((select updated_at from public.company where id = pg_temp.job_id(3) and focused_at is not null),
   '2025-01-01'::timestamptz, '关注仍不改变业务更新时间');
 
-update public.company set archived = true where id = pg_temp.job_id(3);
+do $$
+begin
+  perform public.write_tracker_fields(pg_temp.job_id(3), '{"archived":false}', '{"archived":true}');
+end;
+$$;
 select is((select count(*) from public.get_tracker_job_page(true, true, 12, 'saved')),
-  2::bigint, '原有普通归档写入仍可执行');
+  2::bigint, '普通归档按确认时的原值写入');
 
 do $$
 begin
@@ -175,8 +200,8 @@ select is((select position from public.get_tracker_job_page(false, true, 1, 'sav
   '新职位', '从列头新增后出现在当前阶段首位');
 
 -- 16 是测评列最早创建的职位，和筛选列中唯一的职位拥有相同的初始顺序值。
-select is((public.transition_tracker_process(pg_temp.job_id(16),
-  pg_temp.transition('screen'))).status, 'screen', '普通阶段变更无需提交排序字段');
+select is((public.write_tracker_workflow(pg_temp.job_id(16), 0,
+  pg_temp.transition('assessment', 'screen'))).status, 'screen', '普通阶段变更无需提交排序字段');
 select is((select count(distinct board_rank)
   from public.get_tracker_job_page(false, true, 12, 'screen')),
   2::bigint, '不同列初始顺序相同时，普通推进不会留下无法插入的重号');

@@ -1,7 +1,7 @@
 /// <reference types="node" />
 
 import defaults from '../build/experience-file-view-config.json' with { type: 'json' }
-import { workspaceStart } from '../server/workspace-start.js'
+import { workspaceStart } from '../server/workspace-start/handler.js'
 
 export function POST(request: Request) {
   return workspaceStart(request, {

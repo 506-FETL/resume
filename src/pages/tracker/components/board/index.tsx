@@ -2,16 +2,15 @@ import { useTrackerOverview } from '../../hooks/use-tracker-overview'
 import type {
   ApplicationStatus,
   JobApplication,
-} from '@/features/tracker/types'
+} from '@/modules/tracker/contracts/jobs'
 import { useQuickLocation } from './use-quick-location'
 import { useBoardColumns } from './use-board-columns'
 import { useBoardMoves } from './use-board-moves'
 import { ColumnHeader } from './column-header'
 import { ChevronRight } from 'lucide-react'
 import { motion } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { shallow } from 'zustand/shallow'
 import { useShallow } from 'zustand/react/shallow'
 import { Button } from '@/components/ui/button'
 import { CrossListDragProvider } from '@/components/ui/cross-list-drag'
@@ -21,17 +20,9 @@ import { BOARD_COLUMNS } from '../../const'
 import useTrackerStore from '../../store'
 import { resolveTrackerMetricStatus } from '../../utils'
 import { BoardCardActions } from './card-actions'
-import { BoardColumnDropArea } from './column-drop-area'
+import { BoardLane } from './column-drop-area'
 import { JobOverlay } from './job-overlay'
 import { MoveConfirmation } from './move-confirmation'
-
-const BoardLane = memo(
-  BoardColumnDropArea,
-  (prev, next) =>
-    prev.status === next.status &&
-    prev.reduceMotion === next.reduceMotion &&
-    shallow(prev.jobs, next.jobs),
-)
 
 function renderOverlay(jobId: string, settling: boolean) {
   const job = useTrackerStore.getState().jobs.find((item) => item.id === jobId)
@@ -130,15 +121,19 @@ function BoardView({
 
   const { move, handleDrop, confirmation } = useBoardMoves(groupedJobs)
 
+  const period = useTrackerStore((state) => state.queryPeriod)
+
   const metricStatus = useMemo(
     () =>
       boardTarget?.status ??
-      resolveTrackerMetricStatus(
-        jobs,
-        boardTarget?.metric ?? null,
-        pendingByStage,
-      ),
-    [jobs, boardTarget, pendingByStage],
+      (period &&
+        resolveTrackerMetricStatus(
+          period,
+          jobs,
+          boardTarget?.metric ?? null,
+          pendingByStage,
+        )),
+    [period, jobs, boardTarget, pendingByStage],
   )
 
   const highlightedStatus = boardTarget

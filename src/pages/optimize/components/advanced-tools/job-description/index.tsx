@@ -1,14 +1,12 @@
-import {
-  jobContextUrl,
-  readJobContextDescription,
-  useJobContextStore,
-} from '@/lib/job-context'
-import type { ResumeToolContext } from '@/features/optimization-tools/types'
+import { jobContextUrl } from '@/routes/tracker/job-context-url'
+import { readJobContextDescription } from '@/flows/tracker/job-context'
+import { useJobContextStore } from '@/store/tracker/job-context'
+import type { ResumeToolContext } from '@/modules/optimization/ui/tools/types'
 import type { ComponentProps } from 'react'
 import { createDeferredComponent } from '@/components/deferred-content'
 import { ContentSkeleton } from '@/components/loading-skeleton'
 import { Files } from 'lucide-react'
-import { MIN_JD_CHARS } from '@/components/jd-variant/const'
+import { MIN_JD_CHARS } from '@/modules/optimization/domain/variant/limits'
 import { cn } from '@/lib/utils'
 import {
   useCallback,
@@ -20,12 +18,12 @@ import {
   useState,
 } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { analyzeDescription } from './analyze'
+import { analyzeDescription } from './analysis/analyze'
 import { deferDialog } from '@/components/deferred-dialog'
-import type { JdVariantDialogProps } from '@/components/jd-variant/components/generator-dialog'
+import type { JdVariantDialogProps } from '@/flows/optimization/components/jd-variant/components/generator-dialog'
 import ExperienceEditor from '../benchmark'
-import { resumeStamp } from './keywords'
-import { Workspace } from '../shared/workspace'
+import { resumeStamp } from './comparison/keywords'
+import { Workspace } from '../presentation/workspace'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
@@ -40,12 +38,12 @@ import useJobDescriptionToolStore, {
 import { hasJobDescriptionAnalysisFlow } from './utils'
 
 const AnalysisTrace = createDeferredComponent<
-  ComponentProps<typeof import('./analysis-trace').default>
->(() => import('./analysis-trace'), '比对过程')
+  ComponentProps<typeof import('./analysis/analysis-trace').default>
+>(() => import('./analysis/analysis-trace'), '比对过程')
 
 const ComparisonResultView = createDeferredComponent<
-  ComponentProps<typeof import('./comparison-result').default>
->(() => import('./comparison-result'), '比对结果')
+  ComponentProps<typeof import('./comparison/comparison-result').default>
+>(() => import('./comparison/comparison-result'), '比对结果')
 
 const VariantDialog = deferDialog<JdVariantDialogProps>(
   () => import('./variant-dialog'),

@@ -1,10 +1,13 @@
-import type { CheckPatch, ResumeCheckIssue } from '@/lib/resume-checks/types'
+import type {
+  CheckPatch,
+  ResumeCheckIssue,
+} from '@/modules/optimization/domain/checks/types'
 import { toast } from 'sonner'
 import {
   checkIssueSignature,
   createCheckPatch,
-} from '@/lib/resume-checks/targets'
-import { updatePreparation } from '@/lib/resume-preparation/storage'
+} from '@/composition/optimization/content-check'
+import { updatePreparation } from '@/composition/optimization/preparation'
 import useResumeStore from '@/store/resume/form'
 import useUserStore from '@/store/user'
 import { useResumeReviewStore } from '../review-store'
@@ -57,7 +60,7 @@ export async function runProofreading() {
   })
 
   try {
-    const { proofreadResume } = await import('@/lib/resume-checks/proofread')
+    const { proofreadResume } = await import('@/flows/optimization/proofread')
     const issues = await proofreadResume(snapshot, controller)
 
     if (request !== controller || !isCurrent(state.identity)) return

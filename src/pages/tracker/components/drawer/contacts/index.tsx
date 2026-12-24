@@ -1,8 +1,8 @@
 import { ContactRow } from './contact-row'
-import type { TrackerContact } from '@/features/tracker/types'
+import type { TrackerContact } from '@/modules/tracker/contracts/jobs'
 import { Plus } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import AnimatedContent from '@/components/motion/animated-content'
@@ -19,9 +19,9 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { DURATION, EASE, SPRING } from '@/lib/motion'
-import { isTrackerAccountScopeError } from '@/features/tracker/account-scope'
+import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
 import useTrackerStore from '../../../store'
-import { getTrackerErrorMessage } from '../../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 interface ContactsProps {
   jobId: string
@@ -86,23 +86,27 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
     try {
       const edited = dbNext.find((contact) => contact.id === rowId)
 
-      const savedJob = await saveJobFields(jobId, (current) => {
-        const rows = current.contacts
+      const savedJob = await saveJobFields(
+        jobId,
+        (current) => {
+          const rows = current.contacts
 
-        if (!rows) throw new Error('联系人已更新，请重新加载后保存')
+          if (!rows) throw new Error('联系人已更新，请重新加载后保存')
 
-        return {
-          contacts: options.isDelete
-            ? rows.filter((contact) => contact.id !== rowId)
-            : rows.some((contact) => contact.id === rowId)
-              ? rows.map((contact) =>
-                  contact.id === rowId && edited ? edited : contact,
-                )
-              : edited
-                ? [...rows, edited]
-                : rows,
-        }
-      })
+          return {
+            contacts: options.isDelete
+              ? rows.filter((contact) => contact.id !== rowId)
+              : rows.some((contact) => contact.id === rowId)
+                ? rows.map((contact) =>
+                    contact.id === rowId && edited ? edited : contact,
+                  )
+                : edited
+                  ? [...rows, edited]
+                  : rows,
+          }
+        },
+        { contacts: baselineRef.current },
+      )
 
       const savedContacts = savedJob.contacts
 

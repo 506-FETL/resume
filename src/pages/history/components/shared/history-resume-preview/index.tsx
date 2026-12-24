@@ -1,9 +1,10 @@
+import { resumeReferenceDate } from '@/modules/resume/contracts/history'
 import type { RefObject } from 'react'
 import type {
   ResumeDocumentState,
   ResumeDocumentStateChange,
-} from '@/components/resume/pagination/types'
-import type { ResumeSnapshot } from '@/lib/supabase/resume/history'
+} from '@/modules/template/ui/pagination/types'
+import type { ResumeSnapshot } from '@/modules/resume/contracts/history'
 import {
   memo,
   useCallback,
@@ -14,11 +15,11 @@ import {
   useRef,
   useState,
 } from 'react'
-import { buildTemplateResumeData } from '@/components/resume/runtime/context/resume-data-context'
-import ScaledReadonlyPreview from '@/components/resume/scaled-readonly-preview'
-import StaticResumePaper from '@/components/resume/static-resume-paper'
-import { resolveTemplateReference } from '@/lib/resume-template/binding'
-import { templateKey } from '@/lib/resume-template/source/types'
+import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
+import ScaledReadonlyPreview from '@/flows/template/components/resume/scaled-readonly-preview'
+import StaticResumePaper from '@/flows/template/components/resume/static-resume-paper'
+import { resolveTemplateReference } from '@/modules/template/domain/binding'
+import { templateKey } from '@/modules/template/contracts/catalog-keys'
 import { useResumeTemplateStore } from '@/store/resume-template'
 import { useTemplateImageStore } from '@/store/resume-template/images'
 import { HistoryPaperContext, paperViewport } from './paper'
@@ -33,8 +34,7 @@ interface HistoryResumePreviewProps {
 function HistoryResumePreview(props: HistoryResumePreviewProps) {
   const cache = use(HistoryPaperContext)
 
-  const date =
-    props.projectionReferenceDate ?? new Date().toISOString().slice(0, 10)
+  const date = props.projectionReferenceDate ?? resumeReferenceDate(new Date())
 
   const [cached, setCached] = useState(() => cache?.paper)
 

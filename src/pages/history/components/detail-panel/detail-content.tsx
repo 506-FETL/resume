@@ -1,5 +1,5 @@
 import type { HistoryDetailPanelState } from './use-detail-panel-state'
-import type { ResumeDocumentState } from '@/components/resume/pagination/types'
+import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
 import { useEffect, useState } from 'react'
 import { PaperSkeleton } from '@/components/loading-skeleton'
 import DepartingPaper from './departing-paper'

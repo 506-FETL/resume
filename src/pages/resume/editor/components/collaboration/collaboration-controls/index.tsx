@@ -18,13 +18,13 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from '@/components/ui/drawer'
-import { isOfflineResumeId } from '@/lib/offline-resume-manager'
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { cn } from '@/lib/utils'
-import useShareStore from '@/store/share'
+import useShareStore from '@/flows/share/store'
 import { useCurrentResumeStore } from '@/store/resume'
 import useResumeStore from '@/store/resume/form'
 import { formatTime } from '@/utils/date'
-import { useResumeDisplayName } from '../../../hooks/use-resume-display-name'
+import { useResumeDisplayName } from '../../../hooks/document/use-resume-display-name'
 import { useCollaborationPanel } from '../context'
 
 interface CollaborationControlsProps {

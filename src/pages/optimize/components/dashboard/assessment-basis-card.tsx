@@ -1,6 +1,6 @@
 import type { ScoreKey } from '../../types'
 import { useId } from 'react'
-import { useIsMobile } from '@/hooks/use-mobile'
+import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import {
   Accordion,
   AccordionContent,

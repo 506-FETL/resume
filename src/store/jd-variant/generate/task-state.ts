@@ -1,16 +1,17 @@
-import type { PersistedResumeSnapshot, VariantMetadata } from '@/lib/schema'
 import type { StoreApi } from 'zustand'
-import type { JdVariantStore, VariantTask } from '../types'
+import type { DraftRemoval } from '@/modules/resume/contracts/variant-draft'
+import type { JdVariantStore, VariantTask, VariantPorts } from '../types'
 import { makeIdleTask } from '../types'
 
-export type SetState = StoreApi<JdVariantStore>['setState']
+export function createTaskState(
+  set: StoreApi<JdVariantStore>['setState'],
+  get: StoreApi<JdVariantStore>['getState'],
+  ports: VariantPorts,
+) {
+  const controllers = new Map<string, AbortController>()
+  const failures = new WeakMap<DraftRemoval, Promise<DraftRemoval>>()
 
-export type GetState = StoreApi<JdVariantStore>['getState']
-
-export const controllers = new Map<string, AbortController>()
-
-export function makePatch(set: SetState) {
-  return (parentResumeId: string, partial: Partial<VariantTask>) => {
+  const patch = (parentResumeId: string, partial: Partial<VariantTask>) => {
     set((s) => ({
       tasks: {
         ...s.tasks,
@@ -21,40 +22,23 @@ export function makePatch(set: SetState) {
       },
     }))
   }
-}
 
-export interface OfflineResumeRecord {
-  resume_id: string
-  display_name?: string
-  data: PersistedResumeSnapshot
-  derived_metadata?: VariantMetadata | null
-}
-
-export interface CloudResumeRecord extends Omit<
-  PersistedResumeSnapshot,
-  'templateBinding'
-> {
-  template_binding: PersistedResumeSnapshot['templateBinding']
-  derived_metadata?: VariantMetadata | null
-  resume_id: string
-  display_name?: string
-}
-
-export function computeDepth(
-  root: {
-    resumeId: string
-    children: { resumeId: string; children: unknown[] }[]
-  },
-  targetId: string,
-  d = 0,
-): number {
-  if (root.resumeId === targetId) return d
-
-  for (const c of root.children) {
-    const r = computeDepth(c as typeof root, targetId, d + 1)
-
-    if (r >= 0) return r
+  const stop = (id: string) => {
+    controllers.get(id)?.abort()
+    controllers.delete(id)
   }
 
-  return -1
+  const remove = (id: string) => {
+    set((state) => {
+      const tasks = { ...state.tasks }
+
+      delete tasks[id]
+
+      return { tasks }
+    })
+  }
+
+  return { controllers, failures, patch, stop, remove, get, ports }
 }
+
+export type TaskState = ReturnType<typeof createTaskState>

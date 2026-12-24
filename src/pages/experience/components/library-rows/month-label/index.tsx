@@ -1,4 +1,4 @@
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 
 export default function MonthLabel({
   year,

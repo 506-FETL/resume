@@ -2,10 +2,10 @@ import type { PointerEvent } from 'react'
 import type {
   ExampleRef,
   TemplateCatalogItem,
-} from '@/lib/resume-template/source/types'
+} from '@/modules/template/contracts/source'
 import { useCallback, useEffect, useRef } from 'react'
 import { TEMPLATE_PREFETCH_DELAY_MS } from '../const'
-import { prefetchTemplatePreview } from '@/features/template-catalog/utils'
+import { prefetchTemplatePreview } from '@/flows/template/catalog/utils'
 
 /** 划过卡片不会下载详情；点击仍立即启动必要数据加载。 */
 export function useTemplatePrefetch(

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { ViewMode } from '@/features/tracker/types'
+import type { ViewMode } from '@/modules/tracker/contracts/jobs'
 import { FormSkeleton, LoadingRegion } from '@/components/loading-skeleton'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'

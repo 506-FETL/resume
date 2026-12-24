@@ -1,5 +1,13 @@
 import type { ReactNode } from 'react'
-import type { AiMessage, AiMessagePart, AiUserReference } from '@/lib/ai/types'
+import type {
+  AiMessage,
+  AiMessagePart,
+  AiUserReference,
+} from '@/modules/assistant/contracts/types'
+import type { MessageBranch } from '@/modules/assistant/contracts/history'
+import { captureMessageBranch } from '@/modules/assistant/domain/message-branch'
+import { toast } from 'sonner'
+import { getErrorMessage } from '@/utils/error'
 import { Brain, Sparkles } from 'lucide-react'
 import { memo, useRef, useState } from 'react'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
@@ -13,14 +21,17 @@ import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
-import { getUserReferences, referenceKey } from '@/lib/ai/references'
+import {
+  getUserReferences,
+  referenceKey,
+} from '@/modules/assistant/application/references'
 import ReferenceTags from '../reference-tags'
-import { useSubmissionSources } from '../../hooks/use-source-scope'
+import { useSubmissionSources } from '../../hooks/composer/use-source-scope'
 import { SourceScopeFeedback } from '../source-scope-feedback'
 import SkillActivity from '../skill-activity'
 import { MessageActions } from './message-actions'
 import { ReasoningPart } from './reasoning-part'
-import type { CitationEvidence } from '@/lib/ai/agent/citation-evidence'
+import type { CitationEvidence } from '@/modules/assistant/application/agent/evidence/citation-evidence'
 import { useCitationEvidence } from './use-citation-evidence'
 import { TextPart } from './text-part'
 import { ToolCallPartGroup } from './tool-call-part'
@@ -32,6 +43,7 @@ interface MessageBubbleProps {
     messageId: string,
     newText: string,
     references: AiUserReference[],
+    branch: MessageBranch,
   ) => void
   onRegenerate?: (messageId: string) => void
 }
@@ -140,7 +152,8 @@ function UserMessageEditor({
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const hasContent = Boolean(value.trim() || references.length)
   const scope = useSubmissionSources(references, hasContent)
-  const canSave = hasContent && scope.ready
+  const busy = useAssistantStore((state) => state.streaming)
+  const canSave = !busy && hasContent && scope.ready
 
   return (
     <div className='flex w-full flex-col gap-2'>
@@ -148,6 +161,8 @@ function UserMessageEditor({
         <ReferenceTags
           references={references}
           onRemove={(key) => {
+            if (busy) return
+
             setReferences((current) =>
               current.filter((reference) => referenceKey(reference) !== key),
             )
@@ -159,6 +174,7 @@ function UserMessageEditor({
       <Textarea
         ref={textareaRef}
         value={value}
+        readOnly={busy}
         autoFocus
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => {
@@ -196,7 +212,7 @@ export const MessageBubble = memo(function MessageBubble({
   onRegenerate,
 }: MessageBubbleProps) {
   const isUser = message.role === 'user'
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState<MessageBranch | null>(null)
   const userMessageRef = useRef<HTMLDivElement>(null)
   const evidence = useCitationEvidence(message)
 
@@ -210,7 +226,7 @@ export const MessageBubble = memo(function MessageBubble({
 
   const finishEditing = () => {
     userMessageRef.current?.focus({ preventScroll: true })
-    setEditing(false)
+    setEditing(null)
   }
 
   // 本地临时行 / 进行中行不显示操作栏
@@ -248,8 +264,8 @@ export const MessageBubble = memo(function MessageBubble({
                   initialReferences={getUserReferences(parts)}
                   onCancel={finishEditing}
                   onSave={(value, references) => {
-                    finishEditing()
-                    onEditSave?.(message.id, value, references)
+                    // 仅提交成功才会由新消息替换本行。冲突和断线时保持原输入。
+                    onEditSave?.(message.id, value, references, editing)
                   }}
                 />
               </div>
@@ -281,7 +297,16 @@ export const MessageBubble = memo(function MessageBubble({
                               preventScroll: true,
                             })
 
-                            setEditing(true)
+                            try {
+                              setEditing(
+                                captureMessageBranch(
+                                  useAssistantStore.getState().messages,
+                                  message,
+                                ),
+                              )
+                            } catch (error) {
+                              toast.error(getErrorMessage(error))
+                            }
                           }
                         : undefined
                     }

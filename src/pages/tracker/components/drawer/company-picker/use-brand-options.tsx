@@ -1,10 +1,10 @@
 import { Search } from 'lucide-react'
 import { useMemo } from 'react'
-import type { TrackerCompanyOption } from '@/lib/supabase/resume/tracker-companies'
+import type { TrackerCompanyOption } from '@/modules/tracker/contracts/reads'
 import { useBrandSearch } from '../../../hooks/use-brand-search'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { useDelayedBusy } from '@/hooks/use-delayed-busy'
+import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
 
 export interface CompanyChoice extends TrackerCompanyOption {
   domain?: string

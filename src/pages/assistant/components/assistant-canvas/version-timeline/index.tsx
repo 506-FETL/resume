@@ -1,5 +1,4 @@
 import { Spinner } from '@/components/ui/spinner'
-import type { ResumeType } from '@/lib/schema'
 import { History } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -12,8 +11,8 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@/components/ui/empty'
-import { isOfflineResumeId } from '@/lib/resume-id'
-import { getResumeById } from '@/lib/supabase/resume/get-by-id'
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
+import { readCloudResumeType } from '@/composition/resume/content/cloud-reads'
 import useCurrentResumeStore from '@/store/resume/current'
 import useAssistantStore from '../../../store'
 
@@ -49,10 +48,7 @@ export default function VersionTimeline() {
     setOpening(true)
 
     try {
-      const resume = await getResumeById<{ type: ResumeType }>(
-        previewResumeId,
-        'type',
-      )
+      const resume = await readCloudResumeType(previewResumeId)
 
       if (requestId !== requestIdRef.current) return
 

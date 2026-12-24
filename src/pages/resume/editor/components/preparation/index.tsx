@@ -1,6 +1,6 @@
 import { ContentSkeleton } from '@/components/loading-skeleton'
-import type { ResumeProfile } from '@/lib/resume-preparation/types'
-import type { ORDERType } from '@/lib/schema'
+import type { ResumeProfile } from '@/modules/creation/contracts/drafts'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { Lightbulb } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { createDeferredComponent } from '@/components/deferred-content'
@@ -13,7 +13,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import useResumeStore from '@/store/resume/form'
 import { useResumeReviewStore } from '../../review-store'

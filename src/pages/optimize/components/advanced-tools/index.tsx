@@ -1,25 +1,25 @@
 import { toast } from 'sonner'
-import { pendingCount } from './shared/suggestions'
-import type { AdvancedToolKey } from '@/features/optimization-tools/types'
+import { pendingCount } from './analysis-rules/suggestions'
+import type { AdvancedToolKey } from '@/modules/optimization/ui/tools/types'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { TabsContent } from '@/components/ui/tabs'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { cn } from '@/lib/utils'
 import useAtsStore from '../../store'
 import {
   formatToolError,
   TOOL_DEFINITIONS,
-} from '@/features/optimization-tools/config'
-import { AdvancedToolsModal } from './shared/modal'
-import { useJobContextStore } from '@/lib/job-context-store'
+} from '@/modules/optimization/ui/tools/config'
+import { AdvancedToolsModal } from './presentation/modal'
+import { useJobContextStore } from '@/store/tracker/job-context'
 import {
   AtsPreviewTool,
   FormatterTool,
   JobDescriptionTool,
   ToolSkeleton,
 } from './tool-modules'
-import { ToolCard } from '@/features/optimization-tools/tool-card'
+import { ToolCard } from '@/modules/optimization/ui/tools/tool-card'
 
 const toolContents = {
   'ats-preview': AtsPreviewTool,
@@ -120,7 +120,7 @@ export default function AdvancedTools() {
         job.resumeId === id &&
         job.jdText === undefined
       ) {
-        const description = import('@/lib/job-context').then(
+        const description = import('@/flows/tracker/job-context').then(
           ({ readJobContextDescription }) => readJobContextDescription(job),
         )
 

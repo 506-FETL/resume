@@ -1,4 +1,4 @@
-import type { DragAxis } from '@/lib/motion-drag'
+import type { DragAxis } from '@/lib/motion-behaviors/motion-drag'
 import type { RefObject, RefCallback } from 'react'
 import { use, useRef, useMemo, useCallback, useEffect } from 'react'
 import { DropDestinationContext, useCrossListDragContext } from '../context'

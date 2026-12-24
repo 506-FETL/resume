@@ -1,8 +1,8 @@
 import type { AtsEvaluationResult, AtsProgress } from '../../../types'
 import { Check, X } from 'lucide-react'
-import { AtsScoreDial } from '@/components/resume/ats-score-dial'
+import { AtsScoreDial } from '@/modules/optimization/ui/ats-score-dial'
 import { Spinner } from '@/components/ui/spinner'
-import { isAtsFindingPending } from '@/lib/ats/status'
+import { isAtsFindingPending } from '@/modules/optimization/domain/ats/status'
 import { cn } from '@/lib/utils'
 import { analysisSteps } from '../../../utils/analysis'
 

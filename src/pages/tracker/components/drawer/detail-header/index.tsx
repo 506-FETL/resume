@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { MapPin, Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { cn } from '@/lib/utils'
 import useTrackerStore from '../../../store'
 import { CompanyBrand } from '../../company-brand'

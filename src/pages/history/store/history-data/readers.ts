@@ -1,5 +1,10 @@
-import { isResumeNotFoundError } from '@/lib/resume-id'
-import { getResumeHistoryResume } from '@/lib/supabase/resume/history/queries/resumes'
+import { toast } from 'sonner'
+import {
+  pendingResumeRestores,
+  acknowledgeResumeRestores,
+} from '@/composition/resume/history/commands'
+import { isResumeNotFoundError } from '@/modules/resume/contracts/identity'
+import { getResumeHistoryResume } from '@/composition/template/resume-history'
 import { buildCurrentResume } from '../../utils/versions'
 import type { Get, HistoryRuntime, Set } from './types'
 
@@ -46,5 +51,50 @@ export const readCurrentResume = async (
     })
 
     return false
+  }
+}
+
+// 仅核实已完成的操作。页面重载及重登后都不能据此重放正文。
+export async function reportPendingRestores(
+  runtime: HistoryRuntime,
+  get: Get,
+  resumeId: string,
+  generation: number,
+) {
+  const ownerId = runtime.accountId
+
+  if (!ownerId) return
+
+  const current = () =>
+    runtime.accountId === ownerId &&
+    isCurrent(runtime, get, generation, resumeId)
+
+  try {
+    const pending = await pendingResumeRestores(ownerId, resumeId)
+
+    if (!current() || !pending.length) return
+
+    const last = pending[0]
+
+    const result = !last.version_exists
+      ? '恢复记录后来已被删除'
+      : !last.still_current
+        ? '此后简历又有修改'
+        : '请核对当前内容'
+
+    toast.info(
+      pending.length > 1
+        ? `此前已完成 ${pending.length} 次恢复，最后一次恢复到 V${last.target_no}。${result}。`
+        : `此前已恢复到 V${last.target_no}。${result}。`,
+    )
+
+    // 回执确认失败仅影响下次提醒，不能将已提交的恢复显示为失败。
+    acknowledgeResumeRestores(
+      ownerId,
+      resumeId,
+      pending.map((item) => item.operation_id),
+    ).catch(() => undefined)
+  } catch {
+    if (current()) toast.error('暂时无法核对上次恢复结果，请刷新版本记录后再试')
   }
 }

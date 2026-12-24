@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
-import type { AddJobFormData, JobApplication } from '@/features/tracker/types'
+import type {
+  AddJobFormData,
+  JobApplication,
+} from '@/modules/tracker/contracts/jobs'
 import {
   assertTrackerAccountScope,
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
   isTrackerAccountScopeError,
-} from '@/features/tracker/account-scope'
-import supabase from '@/lib/supabase/client'
+} from '@/store/tracker/account-scope'
+import { readReferralPosition } from '@/composition/tracker/job-options'
+import type { EditableJobFields } from '@/modules/tracker/contracts/commands'
 import useTrackerStore, { getTrackerConflictAction } from '../../../store'
-import { getTrackerErrorMessage } from '../../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { useJobProfile } from '../job-editor/use-job-profile'
 
 function initialValues(job: JobApplication): AddJobFormData {
@@ -35,7 +39,7 @@ function initialValues(job: JobApplication): AddJobFormData {
 }
 
 function changedFields(initial: AddJobFormData, data: AddJobFormData) {
-  const patch: Partial<JobApplication> = {}
+  const patch: EditableJobFields = {}
 
   if (initial.position !== data.position) patch.position = data.position.trim()
   if (initial.location !== data.location) patch.location = data.location.trim()
@@ -55,10 +59,9 @@ function changedFields(initial: AddJobFormData, data: AddJobFormData) {
 }
 
 export function useEditJob(selectedJob: JobApplication, onCancel: () => void) {
-  const { saveJobFields, reassignCompany, referralSource } = useTrackerStore(
+  const { saveJobFields, referralSource } = useTrackerStore(
     useShallow((state) => ({
       saveJobFields: state.saveJobFields,
-      reassignCompany: state.reassignCompany,
       referralSource: state.jobs.find(
         (job) => job.id === selectedJob.referred_from_job_id,
       )?.position,
@@ -76,22 +79,17 @@ export function useEditJob(selectedJob: JobApplication, onCancel: () => void) {
 
     let active = true
 
-    supabase
-      .from('company')
-      .select('position')
-      .eq('id', referralId)
-      .eq('user_id', owner)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (active && data) setRemotePosition(data.position)
-      })
+    readReferralPosition(owner, referralId).then((position) => {
+      if (active && position) setRemotePosition(position)
+    })
 
     return () => {
       active = false
     }
   }, [referralId, owner, referralSource])
 
-  const [initial] = useState(() => initialValues(selectedJob))
+  const [original] = useState(selectedJob)
+  const [initial] = useState(() => initialValues(original))
   const [formData, setFormData] = useState(initial)
   const [submitting, setSubmitting] = useState(false)
   const profile = useJobProfile(formData, setFormData)
@@ -113,6 +111,7 @@ export function useEditJob(selectedJob: JobApplication, onCancel: () => void) {
     const company = formData.tracker_company_id
 
     if (
+      selectedJob.id !== original.id ||
       submitting ||
       profile.extracting ||
       !company ||
@@ -126,15 +125,13 @@ export function useEditJob(selectedJob: JobApplication, onCancel: () => void) {
     setSubmitting(true)
 
     try {
-      if (
-        company !== initial.tracker_company_id &&
-        company !== selectedJob.tracker_company_id
-      )
-        await reassignCompany(selectedJob.id, company)
-
       assertTrackerAccountScope(scope)
 
-      if (Object.keys(patch).length) await saveJobFields(selectedJob.id, patch)
+      if (company !== initial.tracker_company_id)
+        patch.tracker_company_id = company
+
+      if (Object.keys(patch).length)
+        await saveJobFields(original.id, patch, original)
 
       if (isTrackerAccountScopeCurrent(scope)) handleCancel()
     } catch (error) {

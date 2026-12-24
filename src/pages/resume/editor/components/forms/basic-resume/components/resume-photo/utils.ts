@@ -1,10 +1,10 @@
 import type { PercentCrop } from 'react-image-crop'
-import type { ResumePhoto } from '@/lib/schema/resume/form/photo'
+import type { ResumePhoto } from '@/modules/resume/contracts/schema/form/identity/photo'
 import {
   RESUME_PHOTO_MAX_BYTES,
   RESUME_PHOTO_MAX_EDGE,
   resumePhotoSchema,
-} from '@/lib/schema/resume/form/photo'
+} from '@/modules/resume/contracts/schema/form/identity/photo'
 
 export async function readPhotoFile(file: File): Promise<string> {
   if (file.size > 8 * 1024 * 1024) throw new Error('请选择小于 8 MB 的照片')

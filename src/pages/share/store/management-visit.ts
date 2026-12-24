@@ -1,8 +1,7 @@
-import useShareStore from '@/store/share'
-import {
+import useShareStore, {
   clearManagementCache,
   preloadManagement,
-} from '@/store/share/data/management'
+} from '@/flows/share/store'
 
 export function prepareManagementVisit() {
   const state = useShareStore.getState()

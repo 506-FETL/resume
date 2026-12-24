@@ -5,4 +5,5 @@ export type ExperienceView = 'grid' | 'list'
 export interface ExperienceSourceTarget {
   id: string
   name: string
+  updatedAt: string
 }

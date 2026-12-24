@@ -1,11 +1,11 @@
 import type { MouseEventHandler } from 'react'
 import { Link } from 'react-router-dom'
 import { CloudUpload, GitBranch, LayoutTemplate, Plus } from 'lucide-react'
-import { LibraryHeading } from '@/features/first-resume/library'
+import { LibraryHeading } from '@/flows/resume/first-open/library'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
 import useResumeListStore from '@/store/resume-library'
-import useJdVariantStore from '@/store/jd-variant'
+import useJdVariantStore from '@/flows/optimization/variants'
 
 export default function HeadBars({
   authPending,

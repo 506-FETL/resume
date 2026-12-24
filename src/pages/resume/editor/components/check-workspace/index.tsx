@@ -4,7 +4,7 @@ import { OptionRowsSkeleton } from '@/components/loading-skeleton'
 import type { ReactNode } from 'react'
 import { useDeferredValue, useEffect, useState } from 'react'
 import { createDeferredComponent } from '@/components/deferred-content'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { useResumeCheckStore } from '../../store/checks'
 

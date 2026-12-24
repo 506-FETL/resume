@@ -14,12 +14,15 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type {
   ApplicationStatus,
   JobApplication,
-} from '@/features/tracker/types'
-import { transitionJobWorkflow } from '@/features/tracker/workflow'
+} from '@/modules/tracker/contracts/jobs'
+import useUserStore, { type SupabaseUser } from '@/store/user'
+import { JobFieldsConflict } from '@/modules/tracker/contracts/errors'
+import { followUpPeriod } from '@/modules/tracker/contracts/follow-up'
+import { transitionJobWorkflow } from '@/modules/tracker/domain/process/workflow'
 import store from '../../../store'
 import JobDrawer from '..'
 import { StageMenu } from '../stage-menu'
-import { job } from '../../../../../../tests/unit/tracker-board-fixture'
+import { job } from '../../../__SPEC__/board-fixture'
 
 vi.mock('../stage-detail', () => ({
   default: ({ displayStage }: { displayStage: ApplicationStatus }) => (
@@ -32,6 +35,7 @@ vi.mock('../../company-brand', () => ({ CompanyBrand: () => null }))
 
 afterEach(() => {
   cleanup()
+  useUserStore.getState().setCurrentUser(null)
   store.setState(store.getInitialState(), true)
 })
 
@@ -59,7 +63,17 @@ function renderDrawer(
 
   const changeJobStatus = vi.fn(
     async (_id: string, stage: ApplicationStatus) => {
-      store.setState({ selectedJob: transitionJobWorkflow(selectedJob, stage) })
+      store.setState({
+        selectedJob: {
+          ...transitionJobWorkflow(
+            selectedJob,
+            stage,
+            '2026-12-19',
+            () => 'round-1',
+          ),
+          workflow_revision: 2,
+        },
+      })
     },
   )
 
@@ -67,6 +81,7 @@ function renderDrawer(
 
   store.setState({
     viewMode: embedded,
+    queryPeriod: followUpPeriod(new Date()),
     drawerOpen: true,
     selectedJob,
     jobs: [selectedJob],
@@ -123,7 +138,7 @@ test('看板详情查看历史保留当前阶段，当前阶段菜单第一项�
   await user.click(choices[0])
 
   await waitFor(() =>
-    expect(changeJobStatus).toHaveBeenCalledWith('demo', 'written'),
+    expect(changeJobStatus).toHaveBeenCalledWith('demo', 'written', {}, 1),
   )
 
   expect(screen.getByRole('button', { name: '笔试中，当前阶段' })).toBeVisible()
@@ -152,7 +167,7 @@ test('结果只列两项，取消回到结果节点，确认后同步阶段按�
   await user.click(await screen.findByRole('button', { name: '确认' }))
 
   await waitFor(() =>
-    expect(changeJobStatus).toHaveBeenCalledWith('demo', 'offer'),
+    expect(changeJobStatus).toHaveBeenCalledWith('demo', 'offer', {}, 1),
   )
 
   expect(
@@ -177,15 +192,20 @@ test('列表四页签切换，跟进记录提交失败时保留输入', async ()
     'true',
   )
 
-  const saveJobFields = vi.fn().mockRejectedValue(new Error('保存失败'))
+  const changeNotes = vi.fn().mockRejectedValue(new Error('保存失败'))
 
-  act(() => store.setState({ saveJobFields }))
+  act(() => store.setState({ changeNotes }))
   await user.click(screen.getByRole('button', { name: '添加跟进记录' }))
 
   const input = screen.getByRole('textbox', { name: '跟进记录' })
 
   await user.type(input, '需要保留的草稿{Enter}')
-  expect(saveJobFields).toHaveBeenCalledOnce()
+
+  expect(changeNotes).toHaveBeenCalledExactlyOnceWith('demo', {
+    kind: 'add',
+    text: '需要保留的草稿',
+  })
+
   expect(input).toHaveValue('需要保留的草稿')
   await user.click(screen.getByRole('tab', { name: '职位描述' }))
   expect(await screen.findByText('职位原文')).toBeInTheDocument()
@@ -237,11 +257,120 @@ test('看板详情可以改名或取消，并从更多菜单进入多选', async
 
   await user.clear(title)
   await user.type(title, '项目工程师{Enter}')
-  expect(saveJobFields).toHaveBeenCalledWith('demo', { position: '项目工程师' })
+
+  expect(saveJobFields).toHaveBeenCalledExactlyOnceWith(
+    'demo',
+    { position: '项目工程师' },
+    { position: '测试工程师' },
+  )
+
   await waitFor(() => expect(rename).toHaveFocus())
   await user.click(screen.getByRole('button', { name: '更多操作' }))
   expect(screen.getByRole('menuitem', { name: '编辑信息' })).toBeVisible()
   await user.click(screen.getByRole('menuitem', { name: '选择此职位' }))
   await waitFor(() => expect(closeJobDrawer).toHaveBeenCalledOnce())
   expect(selectBoardJobs).toHaveBeenCalledWith(['demo'], true)
+})
+
+test('改名时收到别处更新，保留输入并按编辑前的名称核对', async () => {
+  useUserStore.getState().setCurrentUser({ id: 'test' } as SupabaseUser)
+
+  const { user } = renderDrawer('board')
+  const original = store.getState().selectedJob!
+  const save = vi.spyOn(store.getState(), 'saveJobFields')
+
+  await user.click(screen.getByRole('button', { name: '修改职位名称' }))
+
+  const title = screen.getByRole('textbox', { name: '职位名称' })
+
+  await user.clear(title)
+  await user.type(title, '项目工程师')
+
+  const updated = { ...original, position: '另一窗口修改的职位' }
+
+  act(() => store.setState({ jobs: [updated], selectedJob: updated }))
+  await user.keyboard('{Enter}')
+
+  expect(save).toHaveBeenCalledExactlyOnceWith(
+    original.id,
+    { position: '项目工程师' },
+    { position: original.position },
+  )
+
+  await expect(save.mock.results[0].value).rejects.toBeInstanceOf(
+    JobFieldsConflict,
+  )
+
+  await waitFor(() => expect(title).not.toHaveAttribute('readonly'))
+  expect(title).toHaveValue('项目工程师')
+  expect(store.getState().selectedJob?.position).toBe(updated.position)
+  await user.keyboard('{Escape}')
+  expect(screen.getByRole('heading', { name: updated.position })).toBeVisible()
+})
+
+test('查看历史时，阶段写入失败保留当前位置，收到新阶段的回执才返回当前阶段', async () => {
+  const { user } = renderDrawer('board')
+  const original = store.getState().selectedJob!
+
+  const optimistic = transitionJobWorkflow(
+    original,
+    'written',
+    '2026-12-19',
+    () => 'round-1',
+  )
+
+  const back = () => screen.queryByRole('button', { name: /返回当前阶段/ })
+
+  await user.click(screen.getByRole('button', { name: '已保存，已完成' }))
+  expect(back()).toBeVisible()
+
+  act(() => store.setState({ selectedJob: optimistic }))
+  expect(back()).toBeVisible()
+  act(() => store.setState({ selectedJob: original }))
+  expect(back()).toBeVisible()
+
+  const edited = { ...original, workflow_revision: 2 }
+
+  act(() => store.setState({ selectedJob: edited }))
+  expect(back()).toBeVisible()
+
+  act(() =>
+    store.setState({ selectedJob: { ...optimistic, workflow_revision: 3 } }),
+  )
+
+  expect(back()).toBeNull()
+})
+
+test('系统记录保留在时间线，只有手写笔记可编辑、删除和批量选择', async () => {
+  const { user } = renderDrawer('list')
+  const original = store.getState().selectedJob!
+  const at = '2026-12-19T08:30:00Z'
+
+  const changed: JobApplication = {
+    ...original,
+    activities: [
+      {
+        id: 'moved',
+        type: 'status_change',
+        label: '旧阶段',
+        from_stage: 'assessment',
+        to_stage: 'screen',
+        at,
+      },
+      { id: 'memo', type: 'note', label: '明天回电', at },
+    ],
+  }
+
+  act(() => store.setState({ selectedJob: changed }))
+
+  await waitFor(() =>
+    expect(screen.getByText('推进到「筛选中」')).toBeVisible(),
+  )
+
+  expect(screen.getAllByRole('button', { name: '编辑记录' })).toHaveLength(1)
+  expect(screen.getAllByRole('button', { name: '删除记录' })).toHaveLength(1)
+  await user.click(screen.getByRole('button', { name: '批量选择记录' }))
+  await user.click(screen.getByRole('checkbox', { name: '全选' }))
+  expect(screen.getByText('已选 1 条')).toBeVisible()
+  expect(screen.getByRole('checkbox', { name: /明天回电/ })).toBeChecked()
 })

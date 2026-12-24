@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import { useState } from 'react'
-import { companyImage } from '@/features/tracker/company-brand'
+import { companyImage } from '@/composition/tracker/company-brand'
 import { cn } from '@/lib/utils'
 
 interface CompanyLogoProps {

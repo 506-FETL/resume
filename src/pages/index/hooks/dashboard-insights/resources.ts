@@ -1,35 +1,28 @@
-import {
-  subscribeWorkspaceChanges,
-  type WorkspaceSection,
-} from '@/lib/workspace-changes'
+import type {
+  WorkspaceInsights,
+  WorkspaceSection,
+} from '@/modules/workspace/contracts/insights'
+import { subscribeWorkspaceChanges } from '@/composition/workspace/changes'
 import { createDashboardResource } from './resource-store'
-import { EMPTY_DASHBOARD_JOBS, loadDashboardJobs } from './jobs'
-import {
-  getDashboardAtsSummary,
-  listDashboardTrend,
-  listDashboardVersions,
-  loadDashboardWeeklyEdits,
-  workspaceQueries,
-} from './queries'
+import { EMPTY_DASHBOARD_JOBS } from './jobs'
+import { workspaceQueries } from '@/composition/workspace/insights'
 import type { DashboardResources } from './types'
 
-const jobs = createDashboardResource(EMPTY_DASHBOARD_JOBS, loadDashboardJobs)
+const jobs = createDashboardResource(EMPTY_DASHBOARD_JOBS)
 
-const ats = createDashboardResource(
-  {
-    avgAtsScore: null,
-    atsResumeCount: 0,
-    scoredResumeCount: 0,
-    atsTodoTotal: 0,
-  },
-  getDashboardAtsSummary,
+const ats = createDashboardResource<WorkspaceInsights['ats']>({
+  avgAtsScore: null,
+  atsResumeCount: 0,
+  scoredResumeCount: 0,
+  atsTodoTotal: 0,
+})
+
+const trend = createDashboardResource<WorkspaceInsights['trend']>([])
+const versions = createDashboardResource<WorkspaceInsights['versions']>([])
+
+const weeklyEdits = createDashboardResource<WorkspaceInsights['weeklyEdits']>(
+  {},
 )
-
-const trend = createDashboardResource([], listDashboardTrend)
-
-const versions = createDashboardResource([], listDashboardVersions)
-
-const weeklyEdits = createDashboardResource({}, loadDashboardWeeklyEdits)
 
 const resources = { jobs, ats, trend, versions, weeklyEdits }
 const changed = new Set<WorkspaceSection>()
@@ -39,12 +32,11 @@ let flush: ReturnType<typeof setTimeout> | undefined
 function readSections(accountId: string | null, keys?: Set<WorkspaceSection>) {
   const queries = accountId ? workspaceQueries(accountId) : undefined
 
-  if (!keys || keys.has('jobs')) jobs.load(accountId, queries?.jobs)
-  if (!keys || keys.has('ats')) ats.load(accountId, queries?.ats)
-  if (!keys || keys.has('trend')) trend.load(accountId, queries?.trend)
-  if (!keys || keys.has('versions')) versions.load(accountId, queries?.versions)
-  if (!keys || keys.has('weeklyEdits'))
-    weeklyEdits.load(accountId, queries?.weeklyEdits)
+  if (!keys || keys.has('jobs')) jobs.load(queries?.jobs)
+  if (!keys || keys.has('ats')) ats.load(queries?.ats)
+  if (!keys || keys.has('trend')) trend.load(queries?.trend)
+  if (!keys || keys.has('versions')) versions.load(queries?.versions)
+  if (!keys || keys.has('weeklyEdits')) weeklyEdits.load(queries?.weeklyEdits)
 }
 
 export function loadDashboardInsights(accountId: string | null) {

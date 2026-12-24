@@ -3,7 +3,7 @@ import { useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
-import { useDelayedBusy } from '@/hooks/use-delayed-busy'
+import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
 import { cn } from '@/lib/utils'
 import type { EditorModel } from '../types'
 

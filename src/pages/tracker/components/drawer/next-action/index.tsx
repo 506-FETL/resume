@@ -1,13 +1,13 @@
 import { Spinner } from '@/components/ui/spinner'
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import dayjs from 'dayjs'
 import { CalendarIcon, Check, Pencil, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { TrackerCalendar } from '../deferred-sections'
+import { TrackerCalendar } from '../deferred-calendar'
 import { Input } from '@/components/ui/input'
 import {
   Popover,
@@ -16,15 +16,17 @@ import {
 } from '@/components/ui/popover'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
-import { isTrackerAccountScopeError } from '@/features/tracker/account-scope'
+import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
 import useTrackerStore from '../../../store'
-import { getNextActionBadge, getTrackerErrorMessage } from '../../../utils'
+import { useTrackerRules } from '../../../utils/current'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 interface NextActionSectionProps {
   job: JobApplication
 }
 
 interface FollowUpDraft {
+  expectedRevision: number | undefined
   action: string
   date: string | null
 }
@@ -43,6 +45,11 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
   const titleId = useId()
   const inputId = useId()
   const reduce = useReducedMotion()
+
+  const expectedRevision = draft
+    ? draft.expectedRevision
+    : job.workflow_revision
+
   const action = draft?.action ?? job.next_action ?? ''
   const date = draft ? draft.date : (job.next_action_date ?? null)
 
@@ -50,7 +57,7 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
     action.trim() !== (job.next_action ?? '').trim() ||
     date !== (job.next_action_date ?? null)
 
-  const badge = getNextActionBadge(job)
+  const badge = useTrackerRules()?.getNextActionBadge(job)
   const selectedDate = date ? dayjs(date).toDate() : undefined
   const hasSavedAction = Boolean(job.next_action || job.next_action_date)
   const savedDate = job.next_action_date ? dayjs(job.next_action_date) : null
@@ -77,7 +84,7 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
   }
 
   const chooseDate = (value: string | null) => {
-    setDraft({ action, date: value })
+    setDraft({ expectedRevision, action, date: value })
     handleDateOpenChange(false)
   }
 
@@ -87,10 +94,14 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
     setSaving(true)
 
     try {
-      await saveJobFields(job.id, {
-        next_action: action.trim() || null,
-        next_action_date: date,
-      })
+      await saveJobFields(
+        job.id,
+        {
+          next_action: action.trim() || null,
+          next_action_date: date,
+        },
+        expectedRevision,
+      )
 
       setDraft(null)
       handleOpenChange(false)
@@ -116,7 +127,12 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
     setSaving(true)
 
     try {
-      await saveJobFields(job.id, { next_action: null, next_action_date: null })
+      await saveJobFields(
+        job.id,
+        { next_action: null, next_action_date: null },
+        expectedRevision,
+      )
+
       setDraft(null)
       handleOpenChange(false)
     } catch (error) {
@@ -230,7 +246,7 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
               placeholder='例如：问问面试结果'
               disabled={saving}
               onChange={(event) =>
-                setDraft({ action: event.target.value, date })
+                setDraft({ expectedRevision, action: event.target.value, date })
               }
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && !event.nativeEvent.isComposing) {

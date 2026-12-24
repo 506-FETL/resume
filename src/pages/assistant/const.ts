@@ -25,4 +25,4 @@ export {
   CANVAS_MIN_WIDTH,
   CANVAS_DEFAULT_WIDTH,
   CANVAS_MAX_WIDTH,
-} from '@/store/assistant/preferences'
+} from '@/store/assistant/preferences/preferences'

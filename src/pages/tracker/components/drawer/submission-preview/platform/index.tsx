@@ -1,6 +1,6 @@
-import type { JobSubmissionMaterial } from '@/features/tracker/submission-types'
-import { buildTemplateResumeData } from '@/components/resume/runtime/context/resume-data-context'
-import ScaledReadonlyPreview from '@/components/resume/scaled-readonly-preview'
+import type { JobSubmissionMaterial } from '@/modules/tracker/contracts/submissions'
+import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
+import ScaledReadonlyPreview from '@/flows/template/components/resume/scaled-readonly-preview'
 import { useMemo } from 'react'
 
 export default function PlatformPreview({

@@ -1,6 +1,6 @@
-import { historyComponent } from '../../utils/load-component'
+import { loadComponent } from '@/lib/loading/load-component'
 import type { RefObject } from 'react'
-import type { ResumeDocumentState } from '@/components/resume/pagination/types'
+import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
 import { FileDown } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -8,7 +8,7 @@ import { Spinner } from '@/components/ui/spinner'
 import HistoryActionButton from '../shared/history-action-button'
 import type PrintTask from './print-task'
 
-const loadPrint = historyComponent(() => import('./print-task'), 'PrintTask')
+const loadPrint = loadComponent(() => import('./print-task'), 'PrintTask')
 
 export interface VersionPrintProps {
   documentRef: RefObject<HTMLDivElement | null>

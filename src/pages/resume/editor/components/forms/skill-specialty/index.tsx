@@ -2,7 +2,7 @@ import { useSkillSpecialty } from './use-skill-specialty'
 import type {
   DisplayType,
   ProficiencyLevel,
-} from '@/lib/schema/resume/form/skillSpecialty'
+} from '@/modules/resume/contracts/schema/form/qualifications/skillSpecialty'
 import {
   ChartBar,
   ChartNoAxesColumn,
@@ -37,7 +37,7 @@ import { DURATION, EASE, SPRING } from '@/lib/motion'
 import {
   PRESET_SKILLS,
   PROFICIENCY_PERCENTAGE_MAP,
-} from '@/lib/schema/resume/form/skillSpecialty'
+} from '@/modules/resume/contracts/schema/form/qualifications/skillSpecialty'
 import { cn } from '@/lib/utils'
 import { RichTextFieldEditor } from '@/pages/resume/editor/components/forms/shared/rich-text-field-editor'
 import { ResumeFieldExitSnapshot } from '../shared/resume-field-exit-snapshot'

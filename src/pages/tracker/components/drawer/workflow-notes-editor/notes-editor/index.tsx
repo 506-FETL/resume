@@ -2,15 +2,15 @@ import type { ComponentProps } from 'react'
 import { useCallback, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Maximize2 } from 'lucide-react'
-import { SimpleEditor } from '@/components/tiptap-templates/simple/simple-editor'
+import { SimpleEditor } from '@/flows/editor/rich-text/simple/simple-editor'
 import {
   ToolbarGroup,
   ToolbarSeparator,
-} from '@/components/tiptap-ui-primitive/toolbar'
-import { ImageUploadButton } from '@/components/tiptap-ui/image-upload-button'
-import { LinkPopover } from '@/components/tiptap-ui/link-popover'
-import { ListButton } from '@/components/tiptap-ui/list-button'
-import { MarkButton } from '@/components/tiptap-ui/mark-button'
+} from '@/components/rich-text/ui-primitive/toolbar'
+import { ImageUploadButton } from '@/components/rich-text/ui/image-upload-button'
+import { LinkPopover } from '@/components/rich-text/ui/link-popover'
+import { ListButton } from '@/components/rich-text/ui/list-button'
+import { MarkButton } from '@/components/rich-text/ui/mark-button'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -18,7 +18,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
 
 export function NotesEditor({

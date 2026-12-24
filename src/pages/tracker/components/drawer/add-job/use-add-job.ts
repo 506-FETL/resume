@@ -1,19 +1,22 @@
+import { isTerminalStatus } from '@/modules/tracker/domain/process/status'
+import { startJobWorkflow } from '@/modules/tracker/domain/process/workflow'
 import type { ComponentProps } from 'react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import type { Drawer } from '@/components/ui/drawer'
-import { useIsMobile } from '@/hooks/use-mobile'
-import { createCompany } from '@/lib/supabase/resume/company/mutations'
+import { useIsMobile } from '@/hooks/viewport/use-mobile'
+import { createCompany } from '@/composition/tracker/creation'
 import {
   assertTrackerAccountScope,
   createTrackerAccountGuard,
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/features/tracker/account-scope'
+} from '@/store/tracker/account-scope'
+import { reportWorkflowDialogFailure } from '../../../store/conflict'
 import useTrackerStore, { getTrackerConflictAction } from '../../../store'
-import { getTrackerErrorMessage } from '../../../utils'
-import { readCompanyMembers } from '@/features/tracker/company-reads'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
+import { readCompanyMembers } from '@/store/tracker/company-reads'
 import { useAddDraft } from './use-add-draft'
 import { useJobProfile } from '../job-editor/use-job-profile'
 import { buildJobPayload, validateAddJobForm } from './utils'
@@ -48,30 +51,31 @@ export function useAddJob(inline = false, embedded = false) {
     try {
       assertTrackerAccountScope(scope)
 
+      const { workflow, needsSubmission } = startJobWorkflow(formData.status)
+
       const newJob = await createCompany(
-        buildJobPayload({
-          ...formData,
-          status: formData.status === 'applied' ? 'saved' : formData.status,
-        }),
+        buildJobPayload(formData, workflow),
         createTrackerAccountGuard(scope),
       )
 
       prependJob(newJob, scope)
       clearDraft()
 
-      const applied = formData.status === 'applied'
-
       const openJob = () => {
         if (isTrackerAccountScopeCurrent(scope))
           useTrackerStore.getState().openJobDrawer(newJob)
       }
 
-      if (applied || (embedded && !quickAdd)) openJob()
-      if (applied) useTrackerStore.getState().requestSubmission(newJob.id)
+      if (needsSubmission || (embedded && !quickAdd)) openJob()
+      if (needsSubmission)
+        useTrackerStore
+          .getState()
+          .requestSubmission(newJob.id)
+          .catch(reportWorkflowDialogFailure)
 
       toast.success('已添加职位', {
         action:
-          embedded && quickAdd && !applied
+          embedded && quickAdd && !needsSubmission
             ? { label: '查看职位', onClick: openJob }
             : undefined,
       })
@@ -133,7 +137,7 @@ export function useAddJob(inline = false, embedded = false) {
       }
     }
 
-    if (formData.status === 'offer' || formData.status === 'rejected') {
+    if (isTerminalStatus(formData.status)) {
       setPendingTerminal(true)
 
       return

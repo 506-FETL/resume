@@ -1,4 +1,4 @@
-import type { TrackerContact } from '@/features/tracker/types'
+import type { TrackerContact } from '@/modules/tracker/contracts/jobs'
 
 export function contactAvatar(contact: TrackerContact) {
   return contact.avatar === 'man' ? 'man' : 'woman'

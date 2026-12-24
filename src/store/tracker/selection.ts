@@ -1,6 +1,6 @@
 import type { StoreApi } from 'zustand'
-import { projectBoardJob } from '@/features/tracker/board-order'
-import { filterTrackerJobs } from '@/features/tracker/filtering'
+import { projectBoardJob } from '@/modules/tracker/domain/process/board-order'
+import { filterTrackerJobs } from '@/modules/tracker/domain/process/filtering'
 import type { TrackerStore } from './types'
 
 type Selection = Pick<
@@ -37,9 +37,12 @@ export function createTrackerSelection(
       const state = get()
 
       if (
+        !state.queryPeriod ||
+        before.queryPeriod !== state.queryPeriod ||
         before.accountScope !== state.accountScope ||
         (before.isSelectMode && !state.isSelectMode) ||
         state.viewMode !== 'board' ||
+        before.metricFilter !== state.metricFilter ||
         before.showArchived !== state.showArchived ||
         before.filterStatus !== state.filterStatus ||
         before.filterStages !== state.filterStages ||
@@ -54,6 +57,7 @@ export function createTrackerSelection(
       const rows = state.jobs.filter((job) => state.viewJobIds.has(job.id))
 
       const ids = filterTrackerJobs(
+        state.queryPeriod,
         rows.map((job) => projectBoardJob(job, state.boardMoves)),
         { ...state, filterStatus: status },
       ).map((job) => job.id)
@@ -85,6 +89,8 @@ export function createTrackerSelection(
       if (
         !state.isSelectMode ||
         !state.scopeComplete ||
+        !state.queryPeriod ||
+        before.queryPeriod !== state.queryPeriod ||
         before.accountScope !== state.accountScope ||
         before.showArchived !== state.showArchived ||
         before.filterStatus !== state.filterStatus ||
@@ -97,10 +103,18 @@ export function createTrackerSelection(
       )
         return
 
+      const period = state.queryPeriod
+
       set((state) => {
         const inRange = state.jobs.filter((job) => state.viewJobIds.has(job.id))
 
-        const selectableJobs = filterTrackerJobs(inRange, state)
+        const selectableJobs = filterTrackerJobs(
+          period,
+          state.viewMode === 'board'
+            ? inRange.map((job) => projectBoardJob(job, state.boardMoves))
+            : inRange,
+          state,
+        )
 
         return {
           selectedIds: selectableJobs.every((job) =>

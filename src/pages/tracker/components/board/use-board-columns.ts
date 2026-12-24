@@ -1,17 +1,18 @@
 import type {
   ApplicationStatus,
   JobApplication,
-} from '@/features/tracker/types'
+} from '@/modules/tracker/contracts/jobs'
 import { useMemo } from 'react'
 import {
   compareBoardJobs,
   projectBoardJob,
-} from '@/features/tracker/board-order'
-import { sortJobs } from '@/features/tracker/filtering'
+} from '@/modules/tracker/domain/process/board-order'
+import { sortJobs } from '@/modules/tracker/domain/process/filtering'
 import { BOARD_COLUMNS } from '../../const'
 import useTrackerStore from '../../store'
 
 export function useBoardColumns(jobs: JobApplication[]) {
+  const period = useTrackerStore((state) => state.queryPeriod)
   const moves = useTrackerStore((state) => state.boardMoves)
   const sort = useTrackerStore((state) => state.boardSort)
 
@@ -30,8 +31,9 @@ export function useBoardColumns(jobs: JobApplication[]) {
       const column = groups[status]
 
       if (sort === 'manual') column.sort(compareBoardJobs)
-      else
+      else if (period)
         groups[status] = sortJobs(
+          period,
           column,
           sort,
           sort === 'company' || sort === 'followUp' ? 'asc' : 'desc',
@@ -39,5 +41,5 @@ export function useBoardColumns(jobs: JobApplication[]) {
     }
 
     return groups
-  }, [jobs, moves, sort])
+  }, [period, jobs, moves, sort])
 }

@@ -1,6 +1,6 @@
 import { useShallow } from 'zustand/react/shallow'
 import { PanelRight } from 'lucide-react'
-import { preloadNavUser } from '@/components/dashboard/load-nav-user'
+import { preloadNavUser } from '@/app/layout/workspace/account/load-nav-user'
 import { AnimatedThemeToggler } from '@/components/ui/animated-theme-toggler'
 import { Button } from '@/components/ui/button'
 import { SidebarTrigger } from '@/components/ui/sidebar'

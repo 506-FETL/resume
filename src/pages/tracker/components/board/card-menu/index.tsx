@@ -1,4 +1,4 @@
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import {
   Archive,
   ArchiveRestore,
@@ -20,12 +20,12 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { isTrackerAccountScopeError } from '@/features/tracker/account-scope'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { BOARD_COLUMNS } from '../../../const'
 import useTrackerStore from '../../../store'
-import { getTrackerErrorMessage } from '../../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { StageMark } from '../../stage-mark'
 import { useBoardCardActions } from '../card-actions/context'
 import { focusColumn } from '../card-actions/focus'
@@ -51,7 +51,7 @@ export function CardMenu({ job }: { job: JobApplication }) {
     try {
       await useTrackerStore
         .getState()
-        .saveJobFields(job.id, { archived: !job.archived })
+        .saveJobFields(job.id, { archived: !job.archived }, job)
     } catch (error) {
       if (!isTrackerAccountScopeError(error))
         toast.error(job.archived ? '取消归档失败' : '归档失败', {

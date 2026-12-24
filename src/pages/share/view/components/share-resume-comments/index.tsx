@@ -1,13 +1,13 @@
 import type { ComponentProps, RefObject } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { useEffect, useRef } from 'react'
-import { CommentBookmark } from '@/features/resume-comments/components/comment-bookmark'
-import { CommentSurface } from '@/features/resume-comments/components/comment-surface'
-import useCurrentUser from '@/hooks/use-current-user'
+import { CommentBookmark } from '@/flows/review/threads/components/threads/comment-bookmark'
+import { CommentSurface } from '@/flows/review/threads/components/panel/comment-surface'
+import useCurrentUser from '@/flows/identity/hooks/use-current-user'
 import {
   useResumeCommentStore,
   ResumeCommentProvider,
-} from '@/features/resume-comments/context'
+} from '@/flows/review/threads/context'
 
 type CommentSession = Pick<
   ComponentProps<typeof ResumeCommentProvider>,
@@ -34,7 +34,6 @@ export default function ShareResumeComments({
 function Comments({
   rootRef,
   sourceLabel,
-  allowComments,
   open,
   onOpenChange,
   layoutRevision,
@@ -42,7 +41,6 @@ function Comments({
 }: {
   rootRef: RefObject<HTMLElement | null>
   sourceLabel: string
-  allowComments: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
   layoutRevision: string
@@ -94,11 +92,7 @@ function Comments({
       <CommentSurface
         rootRef={rootRef}
         sourceLabel={sourceLabel}
-        permissions={{
-          canCreate: allowComments,
-          canModerateAll: false,
-          currentUserId: currentUser?.id ?? null,
-        }}
+        currentUserId={currentUser?.id ?? null}
         layoutRevision={layoutRevision}
         open={open}
         onOpenChange={onOpenChange}

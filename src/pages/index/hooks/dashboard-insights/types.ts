@@ -1,10 +1,5 @@
-import type { ApplicationStatus } from '@/features/tracker/types'
-import type {
-  getDashboardAtsSummary,
-  listDashboardTrend,
-  listDashboardVersions,
-} from './queries'
-import type { DashboardJobs } from './jobs'
+import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
+import type { WorkspaceInsights } from '@/modules/workspace/contracts/insights'
 
 // 求职漏斗核心指标（首页统计卡数据源）
 export interface DashboardFunnel {
@@ -33,12 +28,6 @@ export interface DashboardInsights {
   atsLoading: boolean
 }
 
-export type AtsSummary = Awaited<ReturnType<typeof getDashboardAtsSummary>>
-
-export type TrendScores = Awaited<ReturnType<typeof listDashboardTrend>>
-
-export type VersionSummaries = Awaited<ReturnType<typeof listDashboardVersions>>
-
 export interface DashboardResource<T> {
   data: T
   loading: boolean
@@ -47,12 +36,8 @@ export interface DashboardResource<T> {
   retry: () => void
 }
 
-export interface DashboardResources {
-  jobs: DashboardResource<DashboardJobs>
-  ats: DashboardResource<AtsSummary>
-  trend: DashboardResource<TrendScores>
-  versions: DashboardResource<VersionSummaries>
-  weeklyEdits: DashboardResource<Record<string, number>>
+export type DashboardResources = {
+  [K in keyof WorkspaceInsights]: DashboardResource<WorkspaceInsights[K]>
 }
 
 // 首页「最近动态」时间线事件类型
@@ -70,19 +55,6 @@ export interface TimelineEvent {
 export interface DashboardTimeline {
   events: TimelineEvent[]
   loading: boolean
-}
-
-// ==================== 首页扩展模块（待跟进 / 漏斗 / ATS 趋势 / 本周活跃度） ====================
-
-// 待跟进岗位（首页 Top3 数据源）
-export interface FollowUpJob {
-  id: string
-  company: string
-  position: string
-  status: ApplicationStatus
-  statusLabel: string
-  // 距下一步天数：负=逾期，0=今天，正=未来，null=按陈旧度判定（无 next_action_date）
-  daysUntil: number | null
 }
 
 // 求职漏斗单阶段（按当前状态分布，非历史漏斗口径）

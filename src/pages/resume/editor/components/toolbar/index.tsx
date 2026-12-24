@@ -1,14 +1,14 @@
-import { useTemplateSwitchSession } from '../../hooks/use-template-switch-session'
+import { useTemplateSwitchSession } from '../../hooks/templates/use-template-switch-session'
 import { FileDown, ListChecks } from 'lucide-react'
 import {
   editorToolbarLayout,
   editorToolbarGroup,
   editorToolbarDivider,
-} from '@/components/page-skeletons/editor-toolbar'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+} from '@/app/page-skeletons/editor-toolbar'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
-import { useIsMobile } from '@/hooks/use-mobile'
+import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import { cn } from '@/lib/utils'
 import { DURATION } from '@/lib/motion'
 import useResumeStore from '@/store/resume/form'

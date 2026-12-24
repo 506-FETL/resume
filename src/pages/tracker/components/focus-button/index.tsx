@@ -1,6 +1,6 @@
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { Star } from 'lucide-react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { DURATION, EASE } from '@/lib/motion'
@@ -8,9 +8,9 @@ import { cn } from '@/lib/utils'
 import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/features/tracker/account-scope'
+} from '@/store/tracker/account-scope'
 import useTrackerStore from '../../store'
-import { getTrackerErrorMessage } from '../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 export function FocusButton({
   job,
@@ -55,7 +55,7 @@ export function FocusButton({
 
         useTrackerStore
           .getState()
-          .toggleJobFocus(job.id, !focused)
+          .toggleJobFocus(job.id, !focused, job.focused_at)
           .catch((error) => {
             if (isTrackerAccountScopeCurrent(scope))
               toast.error('关注标记保存失败', {

@@ -1,7 +1,7 @@
 import { Briefcase } from 'lucide-react'
-import type { ResumeProfile } from '@/lib/resume-preparation/types'
-import type { ORDERType } from '@/lib/schema'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import type { ResumeProfile } from '@/modules/creation/contracts/drafts'
+import type { ORDERType } from '@/modules/resume/contracts/fields'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { toast } from 'sonner'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import {
@@ -28,13 +28,16 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { DURATION } from '@/lib/motion'
-import { PROFILE_GUIDES, SECTION_LABELS } from '@/lib/resume-preparation/const'
-import { collectSectionEvidence } from '@/lib/resume-preparation/evidence'
-import { usePreparationRecord } from '@/lib/resume-preparation/hooks'
-import { updatePreparation } from '@/lib/resume-preparation/storage'
-import { textToResumeHtml } from '@/lib/resume-import/text'
+import {
+  PROFILE_GUIDES,
+  SECTION_LABELS,
+} from '@/modules/optimization/domain/preparation/const'
+import {
+  addPreparationExample,
+  clearImportedSource,
+} from '@/flows/optimization/preparation/editor'
+import { usePreparationRecord } from '@/flows/optimization/preparation/hooks'
 import useResumeStore from '@/store/resume/form'
-import useUserStore from '@/store/user'
 import { useResumeReviewStore } from '@/pages/resume/editor/review-store'
 
 interface PreparationContentProps {
@@ -71,74 +74,20 @@ export default function PreparationContent({
   const copyExample = async () => {
     if (!resumeId || busy || reviewActive || !record) return
 
-    const targetId = resumeId
-    const targetOwner = ownerId
-    const entryId = crypto.randomUUID()
-    const section = guide.section
-    const html = textToResumeHtml(guide.example)
-
-    const item =
-      section === 'work_experience'
-        ? {
-            entryId,
-            hidden: false,
-            companyName: '',
-            position: '',
-            workDuration: ['', ''],
-            workInfo: html,
-          }
-        : {
-            entryId,
-            hidden: false,
-            projectName: '',
-            participantRole: '',
-            projectDuration: ['', ''],
-            projectInfo: html,
-          }
-
-    const evidence = collectSectionEvidence(
-      section,
-      { items: [item] },
-      'example',
-    )
-
     setBusy(true)
 
     try {
-      // 先保存来源；失败时不写入正文。成功后同步守卫目标，避免迟到更新其他账户。
-      await updatePreparation(targetId, targetOwner, (value) => ({
-        ...value,
+      const added = await addPreparationExample({
+        resumeId,
+        ownerId,
         profile,
-        evidence: [...value.evidence, ...evidence],
-      }))
+        isReviewing: () => useResumeReviewStore.getState().active,
+      })
 
-      if (
-        useResumeStore.getState().currentResumeId !== targetId ||
-        (useUserStore.getState().currentUser?.id ?? null) !== targetOwner ||
-        useResumeReviewStore.getState().active
-      )
-        return
-
-      const state = useResumeStore.getState()
-
-      if (section === 'work_experience') {
-        state.updateForm(section, {
-          items: [
-            ...state.work_experience.items,
-            item,
-          ] as typeof state.work_experience.items,
-        })
-      } else {
-        state.updateForm('project_experience', {
-          items: [
-            ...state.project_experience.items,
-            item,
-          ] as typeof state.project_experience.items,
-        })
-      }
+      if (!added) return
 
       toast.success('示例已新增，请改成你自己的经历')
-      onEdit({ resumeId: targetId, section })
+      onEdit(added)
     } catch (reason) {
       toast.error(
         reason instanceof Error
@@ -156,12 +105,7 @@ export default function PreparationContent({
     setBusy(true)
 
     try {
-      await updatePreparation(resumeId, ownerId, (value) => ({
-        ...value,
-        sourceText: undefined,
-        sourceName: undefined,
-        unassignedText: undefined,
-      }))
+      await clearImportedSource(resumeId, ownerId)
 
       toast.success('保留的导入原文已删除，简历正文不受影响')
     } catch (reason) {

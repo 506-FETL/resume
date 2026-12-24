@@ -1,13 +1,13 @@
 import type { JobDescriptionComparisonResult, JobSectionMatch } from './types'
-import type { ResumeSchema } from '@/lib/schema'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import type { AnalysisState } from '@/pages/optimize/types'
-import { SECTION_LABEL_MAP } from '../shared/const'
-import { uniqueTerms } from '../shared/matches'
+import { SECTION_LABEL_MAP } from '../analysis-rules/const'
+import { uniqueTerms } from '../analysis-rules/matches'
 import {
   isPlainObject,
   normalizeInlineText,
   normalizeMultilineText,
-} from '../shared/text'
+} from '../analysis-rules/text'
 
 function strings(value: unknown, limit = 5) {
   if (!Array.isArray(value)) return []

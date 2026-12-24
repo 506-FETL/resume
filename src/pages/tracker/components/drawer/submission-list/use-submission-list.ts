@@ -1,14 +1,15 @@
-import type { JobSubmission } from '@/features/tracker/submission-types'
+import { reportWorkflowDialogFailure } from '../../../store/conflict'
+import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
 import { useEffect, useRef, useState } from 'react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { resolveJobSubmission } from '@/lib/supabase/resume/submissions'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import { resolveJobSubmission } from '@/composition/tracker/submission-commands'
 import {
   createTrackerAccountGuard,
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/features/tracker/account-scope'
+} from '@/store/tracker/account-scope'
 import useTrackerStore from '../../../store'
-import { getTrackerErrorMessage } from '../../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 export function useSubmissionList(jobId: string, onViewDetails?: () => void) {
   const reduce = useReducedMotion()
@@ -23,7 +24,11 @@ export function useSubmissionList(jobId: string, onViewDetails?: () => void) {
     revisionId?: string
   } | null>(null)
 
-  const [materialEdit, setMaterialEdit] = useState<JobSubmission | null>(null)
+  const [materialEdit, setMaterialEdit] = useState<{
+    record: JobSubmission
+    requestId: string
+  } | null>(null)
+
   const [details, setDetails] = useState<JobSubmission | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [legacyOpen, setLegacyOpen] = useState(false)
@@ -100,7 +105,20 @@ export function useSubmissionList(jobId: string, onViewDetails?: () => void) {
     setViewing(target)
   }
 
+  const isSaved = useTrackerStore(
+    (state) => state.selectedJob?.status === 'saved',
+  )
+
+  function requestSubmission() {
+    return useTrackerStore
+      .getState()
+      .requestSubmission(jobId)
+      .catch(reportWorkflowDialogFailure)
+  }
+
   return {
+    isSaved,
+    requestSubmission,
     reduce,
     resource,
     sectionRef,

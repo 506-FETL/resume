@@ -4,7 +4,7 @@ import type {
   SeverityConfigVariant,
   SuggestionKind,
 } from './types'
-import type { SkillItem } from '@/lib/schema'
+import type { SkillItem } from '@/modules/resume/contracts/schema/form/qualifications/skillSpecialty'
 import { AlertCircle, AlertTriangle, Info } from 'lucide-react'
 
 // 对应 llm-proxy/pricing.ts 中 ATS 评估的固定费用。

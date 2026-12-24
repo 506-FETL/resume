@@ -1,29 +1,20 @@
-import type {
-  TemplateAssetRef,
-  TemplateSource,
-} from '@/lib/resume-template/source/types'
+import type { TemplateSource } from '@/modules/template/contracts/source'
 import { create } from 'zustand'
 import {
   asTemplateError,
   TemplateResolutionError,
-} from '@/lib/resume-template/definition-schema'
-import { resumeTemplateSource } from '@/lib/resume-template/source'
+} from '@/modules/template/domain/definition-schema'
+import { resumeTemplateSource } from '@/composition/template/catalog'
 
-type TemplateImage =
-  | { status: 'idle' | 'loading' }
-  | { status: 'ready'; url: string }
-  | { status: 'error'; error: TemplateResolutionError }
+import type {
+  ImageResources,
+  TemplateImage,
+} from '@/modules/template/contracts/image-resources'
 
 export const IDLE_IMAGE = { status: 'idle' } as const
 
 const MAX_IMAGES = 64
 const MAX_IMAGE_BYTES = 64 * 1024 * 1024
-
-interface ImageResources {
-  images: Record<string, TemplateImage>
-  load: (asset: TemplateAssetRef, force?: boolean) => Promise<void>
-  retain: (hash: string, graceMs?: number) => () => void
-}
 
 /** 哈希标识不可变图片；下载、解码和 Blob URL 跨卡片、弹窗与编辑器共享。 */
 export function createTemplateImageStore(source: TemplateSource) {

@@ -1,12 +1,14 @@
 import type { ComponentProps } from 'react'
-import { SimpleEditor } from '@/components/tiptap-templates/simple/simple-editor'
-import { useRichTextCollab } from '@/lib/collaboration/richtext/use-rich-text-collab'
+import { SimpleEditor } from '@/flows/editor/rich-text/simple/simple-editor'
+import { useCollaborationStore } from '@/flows/collaboration/session'
+import { useRichTextCollab } from '@/composition/collaboration/editor-binding'
 
 interface RichTextFieldEditorProps {
   /** store section key，如 `self_evaluation` / `work_experience` */
   sectionKey: string
   /** 该富文本字段相对 section 的路径，如 `content` / `items.0.workInfo` */
   relativePath: string
+  entryId?: string
   /** 当前 HTML 值（standalone 模式驱动；协作模式仅用于回落） */
   value: string
   /** HTML 变化回调（写回 RHF field.onChange） */
@@ -25,11 +27,13 @@ interface RichTextFieldEditorProps {
 export function RichTextFieldEditor({
   sectionKey,
   relativePath,
+  entryId,
   value,
   onChange,
   fieldContext,
 }: RichTextFieldEditorProps) {
-  const collab = useRichTextCollab(sectionKey, relativePath)
+  const self = useCollaborationStore((state) => state.self)
+  const collab = useRichTextCollab(sectionKey, relativePath, self, entryId)
 
   return (
     <SimpleEditor

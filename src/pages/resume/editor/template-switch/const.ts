@@ -1,7 +1,7 @@
-import type { TemplateCatalogItem } from '@/lib/resume-template/source/types'
+import type { TemplateCatalogItem } from '@/modules/template/contracts/source'
 import { create } from 'zustand'
-import { resumeTemplateSource } from '@/lib/resume-template/source'
-import { CATALOG_TTL_MS } from '@/lib/resume-template/source/remote'
+import { resumeTemplateSource } from '@/composition/template/catalog'
+import { CATALOG_TTL_MS } from '@/modules/template/contracts/catalog-keys'
 import { createTemplateResourceStore } from '@/store/resume-template'
 
 // 独立维护弹窗的筛选和分页；定义、图片和底层请求仍使用共享缓存。

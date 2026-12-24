@@ -1,57 +1,54 @@
-import type { AiMessage } from '@/lib/ai/types'
+import {
+  replayRecordedEdits,
+  type RecordedEdit,
+} from '@/modules/assistant/application/run/change-history'
+import { writeField } from '@/flows/assistant/tools/document-actions'
+import { recordAppliedAiEvidence } from '@/composition/optimization/evidence'
 import {
   getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
-} from '@/store/assistant/composer-sessions'
+} from '@/flows/assistant/sessions'
 import useUserStore from '@/store/user'
-import { resolveActiveResumeId } from '@/lib/ai/active-resume'
+import { resolveActiveResumeId } from '@/flows/assistant/active-resume'
 import { persistAssistantMessageUpdate } from '../../../runtime/message-persistence'
 import {
   assistantRunner,
   executeAssistantRun,
   getAssistantRun,
-} from '@/store/assistant/assistant-run'
+} from '@/flows/assistant/tools/assistant-run'
 import useAssistantStore from '../../../store'
 
-export async function markChangeState(
-  toolCallId: string,
-  undone: boolean,
-  messages: AiMessage[],
-): Promise<boolean> {
-  const index = messages.findIndex((message) =>
-    message.parts.some(
-      (part) => part.type === 'tool-call' && part.toolCallId === toolCallId,
-    ),
-  )
+export function replayChanges(edits: RecordedEdit[], undo: boolean) {
+  const run = getAssistantRun()
+  const ownerId = useUserStore.getState().currentUser?.id
+  const conversationId = useAssistantStore.getState().activeConversationId
 
-  const owner = messages[index]
+  return replayRecordedEdits(edits, undo, {
+    messages() {
+      const state = useAssistantStore.getState()
 
-  if (!owner) return false
+      if (
+        !run ||
+        run.controller.signal.aborted ||
+        !ownerId ||
+        useUserStore.getState().currentUser?.id !== ownerId ||
+        getDraftRecoveryEpoch(ownerId) !== run.recoveryEpoch ||
+        state.activeConversationId !== conversationId
+      )
+        throw new Error('会话已切换或操作已停止，请核对变更记录。')
 
-  const updated = {
-    ...owner,
-    parts: owner.parts.map((part) =>
-      part.type === 'tool-call' && part.toolCallId === toolCallId
-        ? { ...part, undone }
-        : part,
-    ),
-  }
-
-  const current = useAssistantStore.getState()
-
-  messages[index] = updated
-
-  if (
-    useUserStore.getState().currentUser?.id === owner.userId &&
-    current.activeConversationId === owner.conversationId &&
-    !getAssistantRun()?.controller.signal.aborted
-  )
-    current.replaceMessage(owner.id, updated)
-
-  return persistAssistantMessageUpdate(
-    updated,
-    getAssistantRun()?.recoveryEpoch,
-  )
+      return state.messages.filter(
+        (message) =>
+          message.userId === ownerId &&
+          message.conversationId === conversationId,
+      )
+    },
+    apply: writeField,
+    recordEvidence: (id, key, next, expected) =>
+      recordAppliedAiEvidence(id, ownerId ?? null, key, next, expected),
+    save: (message, basis) =>
+      persistAssistantMessageUpdate(message, basis, run?.recoveryEpoch),
+  })
 }
 
 export async function runCanvasWrite(

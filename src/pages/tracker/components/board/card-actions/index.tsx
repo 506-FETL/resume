@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type {
   ApplicationStatus,
   JobApplication,
-} from '@/features/tracker/types'
+} from '@/modules/tracker/contracts/jobs'
 import type { CardActions, DeleteTarget } from './context'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import useTrackerStore from '../../../store'

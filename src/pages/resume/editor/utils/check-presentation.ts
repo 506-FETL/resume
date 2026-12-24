@@ -1,4 +1,4 @@
-import type { ResumeCheckIssue } from '@/lib/resume-checks/types'
+import type { ResumeCheckIssue } from '@/modules/optimization/domain/checks/types'
 import { CircleAlert, Info, TriangleAlert } from 'lucide-react'
 
 export const CHECK_LEVELS = {

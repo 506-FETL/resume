@@ -1,0 +1,18 @@
+provider	loading	runtime	consumer	symbols
+src/modules/identity/application/auth/recovery-callback.ts	static	browser	src/composition/identity/callback.ts	readCallback
+src/modules/identity/application/auth/recovery-message.ts	static	browser	src/pages/reset-password/const.ts	export INVALID_RECOVERY_MESSAGE
+src/modules/identity/application/auth/redirect.ts	static	browser	src/pages/forgot-password/components/forgot-password-form/index.tsx	sanitizeAppRedirect
+src/modules/identity/application/auth/redirect.ts	static	browser	src/pages/login/index.tsx	sanitizeAppRedirect
+src/modules/identity/application/auth/redirect.ts	static	browser	src/pages/reset-password/components/reset-password-form/index.tsx	sanitizeAppRedirect
+src/modules/identity/application/auth/redirect.ts	static	browser	src/pages/reset-password/hooks/use-recovery-navigation.ts	sanitizeAppRedirect
+src/modules/identity/application/auth/redirect.ts	static	browser	src/pages/resume/editor/hooks/document/use-resume-loader/loader.ts	sanitizeAppRedirect
+src/modules/identity/application/auth/redirect.ts	static	browser	src/pages/sign-up/index.tsx	sanitizeAppRedirect
+src/modules/identity/application/profile.ts	static	browser	src/composition/identity/profile.ts	createProfileEditor
+src/modules/identity/ui/profile/preferences-card/index.tsx	static	browser	src/app/page-skeletons/profile.tsx	PreferencesCard
+src/modules/identity/ui/profile/preferences-card/index.tsx	static	browser	src/pages/profile/index.tsx	PreferencesCard
+src/modules/identity/ui/profile/profile-layout/index.tsx	static	browser	src/app/page-skeletons/profile.tsx	LoginRow,LoginSection,ProfileFolder,ProfileLayout
+src/modules/identity/ui/profile/profile-layout/index.tsx	static	browser	src/pages/profile/components/account-settings-card/email-row/index.tsx	LoginRow
+src/modules/identity/ui/profile/profile-layout/index.tsx	static	browser	src/pages/profile/components/account-settings-card/index.tsx	LoginRow,LoginSection
+src/modules/identity/ui/profile/profile-layout/index.tsx	static	browser	src/pages/profile/components/profile-info-card/index.tsx	ProfileFolder
+src/modules/identity/ui/profile/profile-layout/index.tsx	static	browser	src/pages/profile/components/session-info/index.tsx	LoginRow
+src/modules/identity/ui/profile/profile-layout/index.tsx	static	browser	src/pages/profile/index.tsx	ProfileLayout

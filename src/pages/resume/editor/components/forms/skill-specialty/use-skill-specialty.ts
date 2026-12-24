@@ -1,9 +1,9 @@
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { useIsMobile } from '@/hooks/use-mobile'
-import { createResumeEntryId } from '@/lib/schema/resume/entry-id'
-import { skillSpecialtyFormSchema } from '@/lib/schema/resume/form/skillSpecialty'
+import { useIsMobile } from '@/hooks/viewport/use-mobile'
+import { createResumeEntryId } from '@/composition/resume/document/entry-id'
+import { skillSpecialtyFormSchema } from '@/modules/resume/contracts/schema/form/qualifications/skillSpecialty'
 import useResumeStore from '@/store/resume/form'
 import { useResumeFieldForm } from '../hooks/use-resume-field-form'
 

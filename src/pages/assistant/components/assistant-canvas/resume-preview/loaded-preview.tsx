@@ -1,11 +1,12 @@
+import { resumeReferenceDate } from '@/modules/resume/contracts/history'
 import { useCallback, useMemo, useRef, useState } from 'react'
-import type { ResumeDocumentState } from '@/components/resume/pagination/types'
-import { buildCommentAnchorDocument } from '@/features/resume-comments/anchors/document'
+import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
+import { buildCommentAnchorDocument } from '@/modules/review/domain/anchors/document'
 import AnnotationControls from './annotation-controls'
 import { useAnnotationTarget } from './use-annotation-target'
-import { buildTemplateResumeData } from '@/components/resume/runtime/context/resume-data-context'
-import ScaledReadonlyPreview from '@/components/resume/scaled-readonly-preview'
-import type { CanvasResume } from '../../../hooks/canvas-resume'
+import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
+import ScaledReadonlyPreview from '@/flows/template/components/resume/scaled-readonly-preview'
+import type { CanvasResume } from '../../../hooks/canvas/canvas-resume'
 import { PreviewHeader } from './preview-header'
 
 export default function LoadedPreview({
@@ -20,7 +21,7 @@ export default function LoadedPreview({
     state: ResumeDocumentState
   } | null>(null)
 
-  const referenceDate = useMemo(() => new Date().toISOString().slice(0, 10), [])
+  const referenceDate = useMemo(() => resumeReferenceDate(new Date()), [])
 
   const previewData = useMemo(
     () => buildTemplateResumeData(snapshot),

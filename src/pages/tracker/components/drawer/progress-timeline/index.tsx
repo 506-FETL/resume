@@ -1,9 +1,9 @@
 import type { CSSProperties } from 'react'
 import { useLayoutEffect, useRef } from 'react'
 import { Check, ChevronDown, Minus } from 'lucide-react'
-import type { ApplicationStatus } from '@/features/tracker/types'
-import { getApplicationStageProgress } from '@/features/tracker/workflow'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
+import { getApplicationStageProgress } from '@/modules/tracker/domain/process/workflow'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import {

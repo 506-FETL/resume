@@ -1,22 +1,27 @@
 import type { StoreApi } from 'zustand'
-import type { PersistableResumeState } from '../const'
-import type { ResumeState } from '../form'
-import type { AutomergeResumeDocument } from '@/lib/automerge'
 import type {
+  PersistableResumeState,
   PersistedResumeSnapshot,
-  ResumeAppearancePatch,
-} from '@/lib/schema'
-import { isOfflineResumeId } from '@/lib/offline-resume-manager'
-import { isResumeNotFoundError } from '@/lib/resume-id'
-import { getResumeById } from '@/lib/supabase/resume/form'
+} from '@/modules/resume/contracts/schema/persisted'
+import type { ResumeState } from '../form'
+import type { WorkingDocument as AutomergeResumeDocument } from '@/composition/resume/document/open'
+import type { ResumeAppearancePatch } from '@/modules/resume/contracts/schema/config/appearance'
+import {
+  isOfflineResumeId,
+  isResumeNotFoundError,
+} from '@/modules/resume/contracts/identity'
+import { readCloudResumeAppearance } from '@/composition/resume/content/cloud-reads'
 import {
   getFormPayload,
   hasPersistedAppearance,
   mapSourceToPersistedSnapshot,
   mergeSnapshotAppearance,
-} from '.'
+} from '@/modules/resume/domain/snapshot'
 import useResumeConfigStore from '../config'
-import { ONLINE_SYNC_DELAY, SYNC_DELAY } from '../const'
+import {
+  ONLINE_SYNC_DELAY,
+  SYNC_DELAY,
+} from '@/store/resume/persistence-settings'
 import useCurrentResumeStore from '../current'
 
 export type EditorMode = 'online' | 'offline' | null
@@ -97,7 +102,7 @@ export function applyResumeChange(
       return {
         ...updates,
         pendingChanges: true,
-        syncError: null,
+        syncError: prev.documentWriteFailed ? prev.syncError : null,
         documentChangeRevision: prev.documentChangeRevision + 1,
       }
     } catch (error) {
@@ -133,9 +138,16 @@ export function applyResumeChange(
         docUpdate(doc)
       })
     } catch (error) {
-      console.error('Document update failed:', error)
-      set({ syncError: '文档同步失败，请刷新重试' })
+      console.error('文档同步失败')
+
+      set({
+        syncError: '文档同步失败，请先复制未保存的内容再重新打开',
+        documentWriteFailed: !onDocumentError || freshState.documentWriteFailed,
+      })
+
       onDocumentError?.(error)
+
+      return
     }
   }
 
@@ -155,13 +167,7 @@ export async function getCloudAppearanceSource(resumeId: string): Promise<{
 }> {
   try {
     const { display_name, updated_at, parent_resume_id, ...appearance } =
-      await getResumeById<
-        ResumeAppearancePatch & {
-          parent_resume_id: string | null
-          display_name: string | null
-          updated_at: string | null
-        }
-      >(resumeId, 'spacing,font,theme,display_name,updated_at,parent_resume_id')
+      await readCloudResumeAppearance(resumeId)
 
     return {
       status: hasPersistedAppearance(appearance) ? 'present' : 'missing',

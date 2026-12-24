@@ -43,9 +43,17 @@ export function UploadTasks({
               <InputGroupButton
                 type='button'
                 size='sm'
-                onClick={() => uploads.retry(task)}
+                onClick={
+                  task.attempt === 'new-required'
+                    ? uploads.retry.bind(null, task, task.operationId)
+                    : () => uploads.retry(task)
+                }
               >
-                {task.status === 'unknown' ? '核对并重试' : '重试'}
+                {task.attempt === 'new-required'
+                  ? '确认重新新增'
+                  : task.status === 'unknown'
+                    ? '核对并重试'
+                    : '重试'}
               </InputGroupButton>
             )}
             <InputGroupButton

@@ -1,18 +1,20 @@
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
+import { WorkspaceReadError } from '@/modules/workspace/contracts/read-error'
 import { showOpeningCards } from './opening-cards'
 import { create } from 'zustand'
-import { loadComponent } from '@/lib/load-component'
-import { preloadComponent } from '@/lib/preload-component'
-import { getDashboardCloudResumes } from '@/lib/supabase/resume/dashboard-cards'
+import { loadComponent } from '@/lib/loading/load-component'
+import { preloadComponent } from '@/lib/loading/preload-component'
+import { getDashboardCloudResumes } from '@/composition/workspace/recent'
 import {
   loadDashboardInsights,
   disconnectDashboardInsights,
 } from './hooks/dashboard-insights/resources'
-import { isOfflineResumeStoreEmpty } from '@/lib/offline-resume-manager/database'
-import { getDashboardOfflineResumes } from '@/lib/offline-resume-manager/dashboard'
+import { isOfflineResumeStoreEmpty } from '@/composition/resume/offline/local-availability'
+import { getDashboardOfflineResumes } from '@/composition/resume/catalog/local-recent'
 import useUserStore from '@/store/user'
 import type { Resume } from './types'
-import { clearRecentCards } from '@/lib/recent-resume-storage'
-import { subscribeResumeReadChanges } from '@/lib/resume-read-events'
+import { clearRecentCards } from '@/composition/library/recent-cards'
+import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
 import { readDashboardCards, rememberDashboardCards } from './recent-cards'
 
 const panels = () => import('./components/insight-cards/job-panels')
@@ -94,9 +96,8 @@ const useIndexStore = create<IndexStore>()((set, get) => {
 
         const revoked =
           owner &&
-          (error?.code === '42501' ||
-            error?.status === 401 ||
-            error?.status === 403)
+          error instanceof WorkspaceReadError &&
+          error.reason === 'denied'
 
         if (revoked) clearRecentCards()
 
@@ -209,7 +210,7 @@ if (
 }
 
 subscribeResumeReadChanges((id, receipt) => {
-  if (id?.startsWith('local-')) return
+  if (isOfflineResumeId(id)) return
   if (receipt && receipt.owner !== useIndexStore.getState().accountId) return
 
   pending.delete('cloud')

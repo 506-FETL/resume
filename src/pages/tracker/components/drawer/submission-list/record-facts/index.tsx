@@ -1,4 +1,4 @@
-import type { JobSubmission } from '@/features/tracker/submission-types'
+import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
 
 export function RecordFacts({ record }: { record: JobSubmission }) {
   return (

@@ -12,12 +12,15 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { isTrackerAccountScopeError } from '@/features/tracker/account-scope'
-import { useDelayedBusy } from '@/hooks/use-delayed-busy'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import {
+  captureJobDeletion,
+  isTrackerAccountScopeError,
+} from '@/store/tracker/account-scope'
+import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
 import useTrackerStore from '../../../../store'
-import { getTrackerErrorMessage } from '../../../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { focusColumn } from '../focus'
 
 export function DeleteCardDialog({
@@ -27,6 +30,7 @@ export function DeleteCardDialog({
   target: DeleteTarget
   onClosed: () => void
 }) {
+  const [target] = useState(() => captureJobDeletion(job))
   const [open, setOpen] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -38,7 +42,7 @@ export function DeleteCardDialog({
     setError(null)
 
     try {
-      await useTrackerStore.getState().deleteJob(job.id)
+      await useTrackerStore.getState().deleteJob(target)
       setOpen(false)
       toast.success('已删除职位')
     } catch (error) {
@@ -66,7 +70,8 @@ export function DeleteCardDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>确认删除职位？</AlertDialogTitle>
           <AlertDialogDescription className='wrap-anywhere'>
-            删除「{job.company} · {job.position}」后无法恢复。
+            「{job.company} · {job.position}
+            」及其投递记录、原件和历次更正文件将永久删除，无法恢复。
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error && (

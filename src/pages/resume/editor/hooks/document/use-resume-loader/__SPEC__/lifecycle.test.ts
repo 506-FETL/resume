@@ -1,0 +1,172 @@
+// @vitest-environment jsdom
+import { act, renderHook } from '@testing-library/react'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { toast } from 'sonner'
+import type { SupabaseUser } from '@/store/user'
+import { useResumeDeletion, useResumeLoaderCleanup } from '../lifecycle'
+
+const io = vi.hoisted(() => ({
+  form: {
+    pendingChanges: false,
+    isSyncing: false,
+    manualSync: vi.fn(),
+    cleanup: vi.fn(),
+  },
+  discardSpacingPreview: vi.fn(),
+  stopSharing: vi.fn(),
+  navigate: vi.fn(),
+  subscribe: vi.fn(),
+}))
+
+vi.mock('@/store/resume/form', () => ({ default: { getState: () => io.form } }))
+vi.mock('@/store/resume/config', () => ({ default: { getState: () => io } }))
+
+vi.mock('@/flows/collaboration/session', () => ({
+  useCollaborationStore: { getState: () => io },
+}))
+
+vi.mock('@/composition/resume/catalog/library-events', () => ({
+  subscribeToResumeConfigUpdates: io.subscribe,
+}))
+
+vi.mock('react-router-dom', () => ({ useNavigate: () => io.navigate }))
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
+
+const user = { id: 'owner' } as SupabaseUser
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  io.form.pendingChanges = false
+  io.form.isSyncing = false
+  io.stopSharing.mockResolvedValue(undefined)
+})
+
+test('隐藏页面只提交未同步修改，卸载前先发起退会再释放文档和事件监听', () => {
+  const { unmount } = renderHook(useResumeLoaderCleanup)
+
+  const leave = () =>
+    window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+
+  const hide = () => document.dispatchEvent(new Event('visibilitychange'))
+
+  expect(leave()).toBe(true)
+  io.form.pendingChanges = true
+
+  const visibility = vi
+    .spyOn(document, 'visibilityState', 'get')
+    .mockReturnValue('visible')
+
+  hide()
+  expect(io.form.manualSync).not.toHaveBeenCalled()
+  visibility.mockReturnValue('hidden')
+  hide()
+  expect(io.form.manualSync).toHaveBeenCalledOnce()
+  io.form.isSyncing = true
+  expect(leave()).toBe(false)
+  expect(io.form.manualSync).toHaveBeenCalledOnce()
+  io.form.isSyncing = false
+  expect(leave()).toBe(false)
+  expect(io.form.manualSync).toHaveBeenCalledTimes(2)
+
+  unmount()
+  expect(io.discardSpacingPreview).toHaveBeenCalledOnce()
+
+  expect(io.stopSharing).toHaveBeenCalledWith({
+    silent: true,
+    bestEffort: true,
+  })
+
+  expect(io.stopSharing).toHaveBeenCalledBefore(io.form.cleanup)
+  expect(io.form.cleanup).toHaveBeenCalledOnce()
+  hide()
+  expect(leave()).toBe(true)
+  expect(io.form.manualSync).toHaveBeenCalledTimes(2)
+  visibility.mockRestore()
+})
+
+test('只有当前云端简历被删除时才退出编辑器，离线文档和匿名访问均不订阅', async () => {
+  const unsubscribe = vi.fn()
+
+  io.subscribe.mockResolvedValue(unsubscribe)
+
+  const { rerender, unmount } = renderHook(
+    ({ id, owner }: { id: string; owner: SupabaseUser }) =>
+      useResumeDeletion(id, owner),
+    { initialProps: { id: 'local-draft', owner: user } },
+  )
+
+  rerender({ id: 'cloud', owner: null })
+  expect(io.subscribe).not.toHaveBeenCalled()
+
+  await act(async () => rerender({ id: 'cloud', owner: user }))
+  expect(io.subscribe).toHaveBeenCalledOnce()
+
+  const notify = io.subscribe.mock.calls[0][0]
+
+  notify({ eventType: 'UPDATE', old: { resume_id: 'cloud' } })
+  notify({ eventType: 'DELETE', old: { resume_id: 'other' } })
+  expect(io.navigate).not.toHaveBeenCalled()
+  expect(toast.error).not.toHaveBeenCalled()
+
+  notify({
+    eventType: 'DELETE',
+    old: { resume_id: 'cloud', display_name: '作品集' },
+  })
+
+  expect(toast.error).toHaveBeenCalledWith('简历 "作品集" 已在其他窗口被删除', {
+    duration: 5000,
+  })
+
+  expect(io.navigate).toHaveBeenCalledWith('/resume')
+  unmount()
+  expect(unsubscribe).toHaveBeenCalledOnce()
+})
+
+test('切换文档后才建立的旧订阅立即释放，迟到的删除事件不影响新文档', async () => {
+  const unsubscribe = vi.fn()
+  const active = vi.fn()
+  let finish!: () => void
+
+  io.subscribe
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve(unsubscribe)
+        }),
+    )
+    .mockResolvedValue(active)
+
+  const { rerender, unmount } = renderHook(
+    (id: string) => useResumeDeletion(id, user),
+    { initialProps: 'a' },
+  )
+
+  rerender('b')
+  await act(async () => finish())
+  expect(unsubscribe).toHaveBeenCalledOnce()
+  expect(active).not.toHaveBeenCalled()
+
+  io.subscribe.mock.calls[0][0]({
+    eventType: 'DELETE',
+    old: { resume_id: 'a' },
+  })
+
+  expect(io.navigate).not.toHaveBeenCalled()
+  unmount()
+  expect(active).toHaveBeenCalledOnce()
+})
+
+test('已离开的编辑器不再报告订阅失败，只提示当前文档的错误', async () => {
+  io.subscribe
+    .mockRejectedValueOnce(new Error('旧错误'))
+    .mockRejectedValueOnce(new Error('新错误'))
+
+  const { rerender } = renderHook((id: string) => useResumeDeletion(id, user), {
+    initialProps: 'a',
+  })
+
+  rerender('b')
+  await act(async () => {})
+  expect(toast.error).toHaveBeenCalledOnce()
+  expect(toast.error).toHaveBeenCalledWith('监听简历更新失败, 新错误')
+})

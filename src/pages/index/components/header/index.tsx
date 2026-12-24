@@ -1,5 +1,5 @@
 import type { ReactNode, MouseEventHandler } from 'react'
-import { RecentHeading } from '@/features/dashboard/layout'
+import { RecentHeading } from '@/flows/workspace/dashboard/layout'
 
 export default function Header({
   onCreate,

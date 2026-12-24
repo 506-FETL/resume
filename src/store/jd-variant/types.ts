@@ -1,14 +1,21 @@
 import type {
+  DraftRemoval,
+  DraftRevision,
+} from '@/modules/resume/contracts/variant-draft'
+import type {
   GenerateVariantArgs,
   GeneratorPhase,
-  VariantChange,
-} from '@/components/jd-variant/types'
-import type { ResumeSchema } from '@/lib/schema'
+  GeneratedVariant,
+  GenerationScope,
+} from '@/modules/optimization/contracts/variant'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
+import type { VariantChange } from '@/modules/resume/contracts/schema/variant/types'
 
 export interface VariantTask {
   parentResumeId: string
   phase: GeneratorPhase
   draftResumeId: string | null
+  draftRevision?: DraftRemoval
   keywords: string[]
   changes: VariantChange[]
   completedSections: Array<keyof ResumeSchema>
@@ -32,6 +39,7 @@ export function makeIdleTask(parentResumeId: string): VariantTask {
     parentResumeId,
     phase: 'idle',
     draftResumeId: null,
+    draftRevision: undefined,
     keywords: [],
     changes: [],
     completedSections: [],
@@ -41,4 +49,15 @@ export function makeIdleTask(parentResumeId: string): VariantTask {
     rewriteReasoning: '',
     rewriteContent: '',
   }
+}
+
+export interface VariantPorts {
+  owner(): string | null
+  subscribeOwner(listener: (id: string | null) => void): () => void
+  generate(
+    args: GenerateVariantArgs,
+    scope: GenerationScope,
+  ): Promise<GeneratedVariant>
+  markDraftFailed(draft: DraftRevision, message: string): Promise<string>
+  discardDraft(draft: DraftRemoval): Promise<void>
 }

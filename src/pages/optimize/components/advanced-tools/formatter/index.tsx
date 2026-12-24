@@ -1,4 +1,4 @@
-import type { ResumeToolContext } from '@/features/optimization-tools/types'
+import type { ResumeToolContext } from '@/modules/optimization/ui/tools/types'
 import { experienceFields } from '../benchmark/experience'
 import type { Edits, ReviewItem } from './types'
 import { useMemo, useState } from 'react'
@@ -6,9 +6,9 @@ import { CheckCircle2, ListChecks } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { formatToolError } from '@/features/optimization-tools/config'
+import { formatToolError } from '@/modules/optimization/ui/tools/config'
 import useAtsStore from '@/pages/optimize/store'
-import { EditResume } from '../shared/workspace'
+import { EditResume } from '../presentation/workspace'
 import FindingCard from './finding-card'
 import {
   buildBatchOptimizationResult,
@@ -27,7 +27,11 @@ export default function FormatterTool({
   onResumeUpdated,
 }: FormatterToolProps) {
   const report = useAtsStore((s) => s.currentAtsConfig)
-  const [edits, setEdits] = useState<Edits>({})
+
+  const [edits, setEdits] = useState<Edits>(
+    () => useAtsStore.getState().appliedSuggestionDrafts(report) ?? {},
+  )
+
   const [selected, setSelected] = useState<string[]>([])
   const [multiple, setMultiple] = useState(false)
   const [busy, setBusy] = useState<string>()
@@ -76,15 +80,7 @@ export default function FormatterTool({
     setError('')
 
     try {
-      if (
-        !(await saveChanges(
-          resumeContext,
-          report,
-          chosen,
-          changes,
-          onResumeUpdated,
-        ))
-      )
+      if (!(await saveChanges(resumeContext, report, changes, onResumeUpdated)))
         return
 
       setSaved(true)

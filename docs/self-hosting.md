@@ -1,21 +1,58 @@
 # 自托管指南
 
-本指南用于部署 GResume 前端，并连接自己管理的 Supabase 项目。前端本地启动见 [README](../README.md#本地运行与自托管)；这里不包含整套 Supabase 平台的 Docker 部署。
+## 在本机从空库开始
+
+按 [README](../README.md#本地运行与自托管) 安装。验证用的是 Node.js 24、pnpm 10.33.3、Docker 和 Supabase CLI 2.115。CLI 须在 PATH 内。先确认 5173、54321 和 54322 端口可用，清除终端中覆盖本地文件的 `VITE_SUPABASE_*` 变量。Supabase 本地开发栈只用于受信任的本机环境，勿将其端口暴露到公网。
+
+`pnpm self-host` 使用 `.cache/self-host` 下的独立 CLI 项目，运行迁移，向 Storage 发布预览图，再在同一数据库事务中发布定义与目录。两套模板绑定随迁移安装的示例，保留旧版本。脚本会按哈希核对图片，并使用公开密钥回读上架记录、示例和定义。只有回读通过才写入 `.env.local`。已有配置不同时会停止。网络中断后可直接重试，不需要清库。已上传的同内容图片会复用，已修改的目录或同版本的不同定义不会被覆盖。
+
+最小安装只需要 Auth、REST、数据库和存储等本地服务。游客简历保存在当前浏览器的 IndexedDB 中，切换域名或清除站点数据前请先备份。本机未启动邮件与 Edge 运行时。在线分享、多人会话、投递原件和 AI 需要按下文配置相关服务。
+
+### 核对实际结果
+
+在已初始化的本机目录中运行以下命令。需要中文字体、Chromium 和空闲的 4291、4293 端口。
+
+```bash
+pnpm exec playwright install chromium
+pnpm build
+pnpm self-host:verify
+```
+
+第一部分拦截非本机 HTTP 请求，在独立浏览器上下文中分别新建简历，添加工作经历，断网改名并等到本地保存，恢复网络后刷新。脚本通过“导出 Word”下载两份 Word 兼容的 HTML 文件（扩展名为 `.doc`），核对文件名和正文中的姓名、公司、职位。再从“导出 PDF”捕获打印文档，通过 Chromium 的打印接口分别开启和关闭背景，检查页数和同样三项内容。两份 Word 文件与四份 PDF 位于 `tests/.cache/self-host/`。
+
+第二部分仅连接上面启动的本机数据库，在最后回滚的事务内使用合成数据。它调用文本导入、两份 Automerge 副本、助手栏目校验和数据库函数，检查过期写入、历史版本重放、岗位副本、分享和重复投递。两个独立的 Chromium 会话使用编辑器的表单同步代码，一端离线修改，另一端重排，再次打开后交叉删除与编辑。测试控制文档交换时机并固定模型输出。公网模型、邮件和两台设备之间的 Realtime 传输需要单独验证。
+
+独立的[自托管验收工作流](../.github/workflows/self-host.yml)在相关 PR 和每周六 19:35 UTC 运行，也可手动触发。它从空库连续初始化两次，再构建并执行上述验收，不使用生产凭证。
+
+停止本机服务用 `supabase stop --workdir .cache/self-host`。再次运行 `pnpm self-host` 即可重启。不要使用 `db reset` 处理已有数据。
+
+### 在自管的空项目发布基础模板
+
+先按下文“链接项目并应用迁移”完成数据库安装。仅在自己的新项目上操作，核对 API 与数据库指向同一实例。使用单次终端会话或 CI 的秘密变量提供下表参数，执行 `pnpm self-host --external`。这一模式不执行迁移，也不启动 Docker。完成后撤销临时凭据。
+
+| 变量                    | 用途                                             |
+| ----------------------- | ------------------------------------------------ |
+| `SELF_HOST_API_URL`     | Supabase API 根地址                              |
+| `SELF_HOST_SITE_URL`    | 前端站点根地址                                   |
+| `SELF_HOST_DB_URL`      | 可发布模板的 PostgreSQL 连接串，远端启用证书校验 |
+| `SELF_HOST_PUBLIC_KEY`  | publishable 或 anon key                          |
+| `SELF_HOST_SERVICE_KEY` | 仅上传 Storage 预览图的服务端 service role key   |
+
+配置生成后再运行 `pnpm build`。默认关闭索引和工作台服务端加速。上线前按需更改 SEO 和认证回调。要发布自己的版式，按[模板维护手册](resume-template-maintenance.md)新建版本。
 
 ## 前端配置与构建
 
 使用 Node.js 24、pnpm 10.33.3，在项目根目录的 `.env.local` 中配置：
 
-| 变量                                     | 说明                                                                  |
-| ---------------------------------------- | --------------------------------------------------------------------- |
-| `VITE_SUPABASE_URL`                      | 必需，Supabase 项目 URL                                               |
-| `VITE_SUPABASE_PUBLISHABLE_KEY`          | 必需，可公开的 publishable / anon key                                 |
-| `VITE_BASE_URL`                          | 站点基地址，用于认证回调和分享链接                                    |
-| `VITE_SUPABASE_FUNCTION_REGION`          | 可选，数据库密集函数的统一区域；默认 `us-east-1`，`auto` 使用自动选择 |
-| `VITE_RESUME_COMMENTS_FUNCTION_REGION`   | 可选，覆盖评论及实时协作函数区域                                      |
-| `VITE_JOB_SUBMISSIONS_FUNCTION_REGION`   | 可选，覆盖投递记录及原件函数区域                                      |
-| `VITE_RESUME_SHARE_FUNCTION_REGION`      | 可选，覆盖分享读取与管理写入函数区域                                  |
-| `VITE_COLLABORATION_PROTOCOL_V2_ENABLED` | 可选，协作协议 v2 开关；当前默认关闭                                  |
+| 变量                                   | 说明                                                                  |
+| -------------------------------------- | --------------------------------------------------------------------- |
+| `VITE_SUPABASE_URL`                    | 必需，Supabase 项目 URL                                               |
+| `VITE_SUPABASE_PUBLISHABLE_KEY`        | 必需，可公开的 publishable / anon key                                 |
+| `VITE_BASE_URL`                        | 站点基地址，用于认证回调和分享链接                                    |
+| `VITE_SUPABASE_FUNCTION_REGION`        | 可选，数据库密集函数的统一区域；默认 `us-east-1`，`auto` 使用自动选择 |
+| `VITE_RESUME_COMMENTS_FUNCTION_REGION` | 可选，覆盖评论及实时协作函数区域                                      |
+| `VITE_JOB_SUBMISSIONS_FUNCTION_REGION` | 可选，覆盖投递记录及原件函数区域                                      |
+| `VITE_RESUME_SHARE_FUNCTION_REGION`    | 可选，覆盖分享读取与管理写入函数区域                                  |
 
 `VITE_` 变量会写入浏览器构建产物，只能放公开配置。模型密钥、service role key 和评论签名密钥放在服务端。
 
@@ -68,6 +105,8 @@ pnpm preview
 
 准备 Supabase CLI 和目标项目。仓库已包含 [`supabase/config.toml`](../supabase/config.toml) 与[迁移](../supabase/migrations/)，无需重新初始化。CLI 用法参见官方[环境管理](https://supabase.com/docs/guides/deployment/managing-environments)和[函数部署](https://supabase.com/docs/guides/functions/deploy)文档。
 
+工作台在 Vercel 构建时默认只合并过期会话的续期和首次读取。其他环境部署了工作台服务端入口后，可显式配置 `WORKSPACE_START=refresh`。原来的 `WORKSPACE_START=1` 已退出，有效会话直接读取数据。
+
 ### 1. 链接项目并应用迁移
 
 ```bash
@@ -78,15 +117,19 @@ supabase db push
 supabase migration list
 ```
 
-先确认项目和 dry-run 列表，再执行正式迁移；已有数据库还需核对远端迁移记录。
+先确认项目和 dry-run 列表，再执行正式迁移。已有数据库还需核对远端迁移记录。
+
+升级已有实例时，先应用数据库迁移并核对账本，再部署本次改动涉及的 Edge 函数，最后发布前端。资料同步触发器随数据库迁移安装，客户端改名或上传头像时无需额外查询部署状态。涉及上传预约和投递来源时，数据库与函数应在同一发布窗口切换，等待旧请求结束再恢复相关写入。若版本未对齐，先完成升级，不要让客户端自动改用旧写入方式。
+
+本轮[精简迁移](superpowers/plans/2026-12-23-simplification.md)还会收回未带回执的历史写入权限，移除工作台七参数统计和评论旧签名。已有站点先确认旧调用方退出，或在维护窗口停止相关流量并等待已发出的请求结束。先备好新配置和发布包，再按顺序更新数据库、函数和前端，核对后恢复流量。新协作会话只用 v2，存量会话保留原期限。不要根据停用状态猜测旧分享是否要设密。
 
 ### 2. 设置服务端密钥
 
 将以下配置写入已被 Git 忽略的 `supabase/functions/.env`，每个评论密钥使用不同的长随机值：
 
 ```dotenv
-# 历史兼容变量名，值必须是 DeepSeek API key
-OPENAI_API_KEY=your-deepseek-api-key
+# 启用模型服务时填写，默认使用 DeepSeek
+OPENAI_API_KEY=your-server-api-key
 RESUME_COMMENT_TOKEN_SECRET=replace-with-a-long-random-secret
 RESUME_COMMENT_COLLABORATOR_SECRET=replace-with-a-different-random-secret
 RESUME_COMMENT_ANONYMOUS_PEPPER=replace-with-a-different-random-secret
@@ -112,7 +155,7 @@ supabase functions deploy job-submissions
 supabase functions deploy experience-sources
 ```
 
-用 `supabase functions list` 核对七个业务函数。简历导入和职位描述解析使用 DeepSeek，可单独设置 `DEEPSEEK_API_KEY`，未设置时兼容上面的密钥。线上导入日限额可用 `RESUME_IMPORT_USER_DAILY_LIMIT`、`RESUME_IMPORT_GLOBAL_DAILY_LIMIT` 调整。本机读取不依赖在线识别。
+用 `supabase functions list` 核对七个业务函数。模型代理、简历导入和职位描述解析统一读取 `OPENAI_API_KEY`。默认使用 DeepSeek。若使用其他兼容 Chat Completions 的服务，同时设置 `MODEL_PROTOCOL=openai`、`MODEL_BASE_URL`（含所需的 /v1 前缀，不含 /chat/completions）、`MODEL_CHAT` 和 `MODEL_FAST`。简历导入和岗位解析可分别用 `MODEL_IMPORT` 和 `MODEL_JOB` 覆盖快速模型。远端只接受 HTTPS。本地容器访问宿主机可用 http://host.docker.internal。兼容模式只发送通用参数，不支持原件上传。默认协议下 `MODEL_FILES` 可单独指定原件模型。供应商需支持实际使用的工具、结构化输出、流式用量和上下文预算。先用合成材料验证再开放账号。线上导入日限额可用 `RESUME_IMPORT_USER_DAILY_LIMIT`、`RESUME_IMPORT_GLOBAL_DAILY_LIMIT` 调整。本机读取不依赖在线识别。
 
 ### 4. 配置认证回调并验收
 
@@ -135,12 +178,11 @@ supabase functions deploy github-stars-refresh
 supabase functions deploy backend-ops-monitor
 ```
 
-| Secret                                    | 用途                         |
-| ----------------------------------------- | ---------------------------- |
-| `BACKEND_MAINTENANCE_TOKEN`               | 后端维护调用鉴权，至少 32 位 |
-| `GITHUB_TOKEN`                            | GitHub stars 缓存刷新        |
-| `OPS_ALERT_WEBHOOK_URL`                   | 后端运维告警                 |
-| `COLLABORATION_LEGACY_REGISTER_CUTOFF_AT` | 可选，旧协作注册流程截止时间 |
+| Secret                      | 用途                         |
+| --------------------------- | ---------------------------- |
+| `BACKEND_MAINTENANCE_TOKEN` | 后端维护调用鉴权，至少 32 位 |
+| `GITHUB_TOKEN`              | GitHub stars 缓存刷新        |
+| `OPS_ALERT_WEBHOOK_URL`     | 后端运维告警                 |
 
 部署函数不会自动启用定时调用。开启前，将同一个维护令牌配置为 Edge secret 和 Vault secret，再设置项目 URL 与开关：
 
@@ -175,7 +217,7 @@ select private.invoke_backend_edge_job_v1('github-stars-refresh');
 
 ## 开发验证
 
-Node.js 24 下执行 `pnpm check` 校验格式、类型、Vitest 和生产构建。开发时用 `pnpm test:watch`，覆盖率用 `pnpm test:coverage`。安装 Chromium 后执行 `pnpm test:e2e`。隔离服务、浏览器和 PostgreSQL 测试步骤见[测试说明](../tests/README.md)。
+Node.js 24 下执行 `pnpm check` 校验格式、类型、Vitest 和生产构建。开发时用 `pnpm test:watch`，单独检查 Vitest 覆盖率用 `pnpm test:coverage`。安装 Chromium 后执行 `pnpm test:coverage:frontend` 验证前端全量行覆盖率，单跑浏览器回归用 `pnpm test:e2e`。隔离服务、浏览器和 PostgreSQL 测试步骤见[测试说明](../tests/README.md)。
 
 数据库合约位于 [`supabase/tests/database`](../supabase/tests/database/)。在已安装 Supabase CLI 和容器运行环境的本机执行：
 

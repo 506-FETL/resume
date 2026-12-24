@@ -1,9 +1,9 @@
-import { getNextActionBadge } from '@/features/tracker/follow-up'
-import type { JobApplication } from '@/features/tracker/types'
+import { useTrackerRules } from '../../utils/current'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { formatDate } from '@/utils/date'
 
-export function followUpDate(job: JobApplication) {
-  const badge = getNextActionBadge(job)
+export function useFollowUpDate(job: JobApplication) {
+  const badge = useTrackerRules()?.getNextActionBadge(job)
 
   if (!badge || !job.next_action_date) return null
   if (badge.tone === 'overdue')

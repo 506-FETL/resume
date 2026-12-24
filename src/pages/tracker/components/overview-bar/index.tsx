@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { useIsMobile } from '@/hooks/use-mobile'
+import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import { useTrackerOverview } from '../../hooks/use-tracker-overview'
 import useTrackerStore from '../../store'
 import { MetricCard } from './metric-card'

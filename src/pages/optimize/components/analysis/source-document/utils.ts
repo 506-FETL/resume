@@ -1,18 +1,18 @@
-import type { ResumeSchema } from '@/lib/schema'
+import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import type { Finding, FindingsGroup, Severity } from '../../../types'
 import {
   buildAtsAssessmentInput,
   isMeaningfulAtsValue,
-} from '@/lib/ats/assessment-input'
-import { isAtsFindingPending } from '@/lib/ats/status'
-import { resumeHtmlToText } from '@/lib/resume-import/text'
+} from '@/modules/optimization/domain/ats/assessment-input'
+import { isAtsFindingPending } from '@/modules/optimization/domain/ats/status'
+import { resumeHtmlToText } from '@/lib/html/resume-text'
 import get from 'lodash/get'
 import toPath from 'lodash/toPath'
 import {
   normalizeDateRange,
   normalizeDateToken,
-} from '../../advanced-tools/shared/text'
-import { SECTION_LABEL_MAP } from '../../advanced-tools/shared/const'
+} from '../../advanced-tools/analysis-rules/text'
+import { SECTION_LABEL_MAP } from '../../advanced-tools/analysis-rules/const'
 import { FIELD_LABEL_MAP } from '../../../const'
 
 export interface Issue {

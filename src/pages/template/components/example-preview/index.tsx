@@ -5,21 +5,21 @@ import {
   previewViewport,
 } from '../../store/preview-paper'
 import { useTemplateImageStore } from '@/store/resume-template/images'
-import type { ResumeDocumentStateChange } from '@/components/resume/pagination/types'
+import type { ResumeDocumentStateChange } from '@/modules/template/ui/pagination/types'
 import type {
   ExampleRef,
   TemplateCardSummary,
-} from '@/lib/resume-template/source/types'
+} from '@/modules/template/contracts/source'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { buildTemplateResumeData } from '@/components/resume/runtime/context/resume-data-context'
-import ScaledReadonlyPreview from '@/components/resume/scaled-readonly-preview'
-import TemplateResourceStatus from '@/components/resume/template-resource-status'
-import { useResolvedResumeTemplate } from '@/hooks/use-resolved-resume-template'
-import { toTemplateBinding } from '@/lib/resume-template/binding'
+import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
+import ScaledReadonlyPreview from '@/flows/template/components/resume/scaled-readonly-preview'
+import TemplateResourceStatus from '@/modules/template/ui/template-resource-status'
+import { useResolvedResumeTemplate } from '@/flows/template/preview/use-resolved-resume-template'
+import { toTemplateBinding } from '@/modules/template/domain/binding'
 import { useTemplateExample } from '../../hooks/use-template-example'
-import { useTemplatePreview } from '@/features/template-catalog/hooks/use-template-preview'
+import { useTemplatePreview } from '@/flows/template/catalog/hooks/use-template-preview'
 import { usePreviewReady } from '../../hooks/use-preview-ready'
-import { catalogTemplateRef } from '@/features/template-catalog/utils.ts'
+import { catalogTemplateRef } from '@/flows/template/catalog/utils.ts'
 
 interface PreviewProps {
   item: TemplateCardSummary

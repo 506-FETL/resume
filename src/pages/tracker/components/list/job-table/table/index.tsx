@@ -1,8 +1,10 @@
+import type { JobDeletionTarget } from '@/modules/tracker/contracts/commands'
+import { captureJobDeletion } from '@/store/tracker/account-scope'
 import { MoreJobs } from '../../../more-jobs'
 import { useJobWindow } from '../../../../hooks/use-job-window'
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { AnimatePresence } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useCallback, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
@@ -19,9 +21,9 @@ import {
 } from '@/components/ui/alert-dialog'
 import { DURATION, EASE } from '@/lib/motion'
 import { APPLICATION_STATUS_CONFIG } from '../../../../const'
-import { isTrackerAccountScopeError } from '@/features/tracker/account-scope'
+import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
 import useTrackerStore, { getTrackerConflictAction } from '../../../../store'
-import { getTrackerErrorMessage } from '../../../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { CompanyGroupTitle } from '../company-group-title'
 import { JobTableRow } from '../job-table-row'
 
@@ -44,7 +46,7 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
     )
 
   const [pendingDeleteJob, setPendingDeleteJob] =
-    useState<JobApplication | null>(null)
+    useState<JobDeletionTarget | null>(null)
 
   const [pendingStatus, setPendingStatus] = useState<{
     job: JobApplication
@@ -59,9 +61,9 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
   )
 
   const commitStatus = useCallback(
-    async (id: string, newStatus: JobApplication['status']) => {
+    async (job: JobApplication, newStatus: JobApplication['status']) => {
       try {
-        await changeJobStatus(id, newStatus)
+        await changeJobStatus(job.id, newStatus, {}, job.workflow_revision)
       } catch (error) {
         if (isTrackerAccountScopeError(error)) return
 
@@ -83,14 +85,14 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
         return
       }
 
-      await commitStatus(job.id, newStatus)
+      await commitStatus(job, newStatus)
     },
     [commitStatus],
   )
 
-  const handleDelete = async (job: JobApplication) => {
+  const handleDelete = async (job: JobDeletionTarget) => {
     try {
-      await deleteJob(job.id)
+      await deleteJob(job)
       toast.success('已删除')
     } catch (error) {
       if (isTrackerAccountScopeError(error)) return
@@ -105,7 +107,7 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
       const next = !job.archived
 
       try {
-        await saveJobFields(job.id, { archived: next })
+        await saveJobFields(job.id, { archived: next }, job)
       } catch (error) {
         if (isTrackerAccountScopeError(error)) return
 
@@ -162,7 +164,9 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
                 layoutKey={layoutKey}
                 onStatusChange={handleStatusChange}
                 onArchive={handleArchive}
-                onDelete={setPendingDeleteJob}
+                onDelete={(target) =>
+                  setPendingDeleteJob(captureJobDeletion(target))
+                }
               />,
             ])}
           </AnimatePresence>
@@ -190,7 +194,7 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
               onClick={() => {
                 if (!pendingStatus) return
 
-                commitStatus(pendingStatus.job.id, pendingStatus.status)
+                commitStatus(pendingStatus.job, pendingStatus.status)
                 setPendingStatus(null)
               }}
             >
@@ -207,7 +211,7 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>确认删除职位？</AlertDialogTitle>
             <AlertDialogDescription>
-              {`「${pendingDeleteJob?.company ?? ''} - ${pendingDeleteJob?.position ?? ''}」将永久删除，无法恢复。`}
+              {`「${pendingDeleteJob?.company ?? ''} - ${pendingDeleteJob?.position ?? ''}」及其投递记录、原件和历次更正文件将永久删除，无法恢复。`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

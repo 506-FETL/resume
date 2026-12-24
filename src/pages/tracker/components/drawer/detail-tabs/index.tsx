@@ -6,8 +6,8 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type {
   ApplicationStatus,
   JobApplication,
-} from '@/features/tracker/types'
-import { getEndedApplicationStage } from '@/features/tracker/workflow'
+} from '@/modules/tracker/contracts/jobs'
+import { getEndedApplicationStage } from '@/modules/tracker/domain/process/workflow'
 import { DURATION, EASE } from '@/lib/motion'
 import { APPLICATION_STATUS_CONFIG, DRAWER_TABS } from '../../../const'
 import type { DrawerTab } from '../../../types'

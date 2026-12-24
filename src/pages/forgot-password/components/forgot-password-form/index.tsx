@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { AuthPanel } from '@/components/auth-form/panel'
-import { sanitizeAppRedirect } from '@/lib/auth/redirect'
-import { authErrorMessage } from '@/lib/auth/feedback'
-import supabase from '@/lib/supabase/client'
+import { AuthPanel } from '@/flows/identity/components/auth-form/panel'
+import { sanitizeAppRedirect } from '@/modules/identity/application/auth/redirect'
+import { authErrorMessage } from '@/composition/identity/errors'
+import { sendRecoveryEmail } from '@/composition/identity/password'
 
 export function ForgotPasswordForm() {
   const [params] = useSearchParams()
@@ -24,7 +24,7 @@ export function ForgotPasswordForm() {
     setError(null)
 
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      const { error } = await sendRecoveryEmail(email, {
         redirectTo: new URL(`/reset-password${query}`, window.location.origin)
           .href,
       })

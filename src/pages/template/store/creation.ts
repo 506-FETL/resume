@@ -1,12 +1,13 @@
 import type {
   CreateTemplateResumeInput,
   TemplateCreationDraft,
-} from '@/lib/resume-template/create/types'
+  CreationProgress,
+} from '@/modules/creation/contracts/creation'
 import { create } from 'zustand'
 import {
-  loadTemplateCreationDraft,
-  saveTemplateCreationDraft,
-} from '@/lib/resume-preparation/storage'
+  DraftChanged,
+  openTemplateCreationDraft,
+} from '@/composition/creation/drafts'
 
 interface TemplateCreationState {
   key: string | null
@@ -19,8 +20,9 @@ interface TemplateCreationState {
   ) => void
   setOperation: (
     operation: CreateTemplateResumeInput | undefined,
+    progress?: CreationProgress,
   ) => Promise<void>
-  persist: () => Promise<void>
+  persist: (release?: boolean) => Promise<void>
   discard: () => Promise<void>
 }
 
@@ -32,7 +34,7 @@ const emptyDraft = (): TemplateCreationDraft => ({
 let saveQueue = Promise.resolve()
 let generation = 0
 let revision = 0
-let persistedOperation: CreateTemplateResumeInput | undefined
+let slot: Awaited<ReturnType<typeof openTemplateCreationDraft>> | undefined
 
 export const useTemplateCreationDraftStore = create<TemplateCreationState>(
   (set, get) => ({
@@ -52,11 +54,11 @@ export const useTemplateCreationDraftStore = create<TemplateCreationState>(
       try {
         await saveQueue
 
-        const draft = await loadTemplateCreationDraft(key)
+        const opened = await openTemplateCreationDraft(key)
 
         if (request === generation) {
-          persistedOperation = draft?.operation
-          set({ draft: draft ?? emptyDraft(), ready: true })
+          slot = opened
+          set({ draft: opened.draft ?? emptyDraft(), ready: true })
         }
       } catch {
         if (request === generation)
@@ -72,38 +74,44 @@ export const useTemplateCreationDraftStore = create<TemplateCreationState>(
         .persist()
         .catch(() => undefined)
     },
-    setOperation: async (operation) => {
-      // 关闭后立刻重开时，内存里的操作可能还在写盘。只复用已持久化的身份。
-      if (
-        operation &&
-        operation === persistedOperation &&
-        operation === get().draft.operation
-      )
-        return
+    setOperation: async (operation, progress) => {
+      if (!get().ready) throw new Error('草稿尚未读取成功')
 
-      set({ draft: { ...get().draft, operation } })
-      await get().persist()
-      persistedOperation = operation
+      if (operation) set({ draft: { ...get().draft, operation, progress } })
+
+      await get().persist(!operation)
     },
-    persist: () => {
-      const { key, draft } = get()
+    persist: (release = false) => {
+      const { key, ready } = get()
+
+      const draft = release
+        ? { ...get().draft, operation: undefined, progress: undefined }
+        : get().draft
+
       const request = generation
+      const active = slot
       const edit = ++revision
 
-      if (!key) return Promise.reject(new Error('简历信息尚未准备好'))
+      if (!key || !ready || !active)
+        return Promise.reject(new Error('草稿尚未读取成功'))
 
-      const pending = saveQueue.then(() =>
-        saveTemplateCreationDraft(key, draft),
-      )
+      const pending = saveQueue.then(() => active.save(draft))
 
       saveQueue = pending.catch(() => undefined)
 
       return pending.then(
         () => {
           if (generation === request && revision === edit)
-            set({ saveError: null })
+            set({ saveError: null, ...(release ? { draft } : {}) })
         },
-        () => {
+        (cause: unknown) => {
+          if (cause instanceof DraftChanged) {
+            if (generation === request && revision === edit)
+              set({ ready: false, saveError: cause.message })
+
+            throw cause
+          }
+
           if (generation === request && revision === edit)
             set({ saveError: '简历信息未能保存到本设备，请重试。' })
 
@@ -112,18 +120,31 @@ export const useTemplateCreationDraftStore = create<TemplateCreationState>(
       )
     },
     discard: async () => {
-      const { key } = get()
+      const { key, ready } = get()
       const request = generation
+      const active = slot
+      const edit = ++revision
 
-      if (!key) return
+      if (!key || !ready || !active) throw new Error('草稿尚未读取成功')
 
-      const pending = saveQueue.then(() => saveTemplateCreationDraft(key, null))
+      const pending = saveQueue.then(() => active.save(null))
 
       saveQueue = pending.catch(() => undefined)
-      await pending
 
-      if (generation === request) {
-        persistedOperation = undefined
+      try {
+        await pending
+      } catch (cause) {
+        if (
+          cause instanceof DraftChanged &&
+          generation === request &&
+          revision === edit
+        )
+          set({ ready: false, saveError: cause.message })
+
+        throw cause
+      }
+
+      if (generation === request && revision === edit) {
         set({ draft: emptyDraft(), saveError: null })
       }
     },

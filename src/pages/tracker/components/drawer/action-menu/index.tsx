@@ -1,11 +1,11 @@
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { useRef } from 'react'
 import { toast } from 'sonner'
 import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/features/tracker/account-scope'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+} from '@/store/tracker/account-scope'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
 import type { useJobDrawer } from '../use-job-drawer'
 import {
@@ -29,8 +29,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { APPLICATION_STATUS_ORDER } from '../../../const'
+import { reportWorkflowDialogFailure } from '../../../store/conflict'
 import useTrackerStore from '../../../store'
-import { getTrackerErrorMessage } from '../../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 type Props = {
   selectedJob: JobApplication
@@ -66,7 +67,11 @@ export function DrawerActionMenu({
 
     useTrackerStore
       .getState()
-      .toggleJobFocus(selectedJob.id, !selectedJob.focused_at)
+      .toggleJobFocus(
+        selectedJob.id,
+        !selectedJob.focused_at,
+        selectedJob.focused_at,
+      )
       .catch((error) => {
         if (isTrackerAccountScopeCurrent(scope))
           toast.error('关注标记保存失败', {
@@ -130,7 +135,10 @@ export function DrawerActionMenu({
           <DropdownMenuItem
             onSelect={() => {
               afterCloseRef.current = () =>
-                useTrackerStore.getState().requestReopen(selectedJob.id)
+                useTrackerStore
+                  .getState()
+                  .requestReopen(selectedJob.id)
+                  .catch(reportWorkflowDialogFailure)
             }}
           >
             <ArrowRight className='size-4' />

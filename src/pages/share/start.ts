@@ -1,4 +1,4 @@
-import type { ShareStoreState } from '@/store/share/types'
+import type { ShareStoreState } from '@/store/share'
 
 export function getShareStart(
   state: Pick<

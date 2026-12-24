@@ -2,7 +2,7 @@ import type { RefCallback } from 'react'
 import type {
   ApplicationStatus,
   JobApplication,
-} from '@/features/tracker/types'
+} from '@/modules/tracker/contracts/jobs'
 import {
   CheckSquare,
   ChevronDown,
@@ -22,14 +22,14 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
-import { isTrackerAccountScopeError } from '@/features/tracker/account-scope'
-import { useDelayedBusy } from '@/hooks/use-delayed-busy'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
+import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { APPLICATION_STATUS_CONFIG } from '../../../const'
 import useTrackerStore from '../../../store'
-import { getTrackerErrorMessage } from '../../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { STAGE_ICON } from '../../drawer/stage-menu/const'
 
 interface ColumnHeaderProps {

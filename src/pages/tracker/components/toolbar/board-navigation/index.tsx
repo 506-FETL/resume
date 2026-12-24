@@ -10,7 +10,7 @@ import {
 import { BOARD_COLUMNS, APPLICATION_STATUS_DOT_CLASSES } from '../../../const'
 import { useTrackerOverview } from '../../../hooks/use-tracker-overview'
 import useTrackerStore from '../../../store'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 
 export function BoardNavigation({ board }: { board: HTMLDivElement | null }) {
   const reduced = useReducedMotion()

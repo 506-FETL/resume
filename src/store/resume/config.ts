@@ -1,15 +1,13 @@
-import type {
-  PersistedResumeSnapshot,
-  ResumeAppearanceConfig,
-  ResumeAppearancePatch,
-} from '@/lib/schema'
-import { create } from 'zustand'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import {
+  type ResumeAppearanceConfig,
+  type ResumeAppearancePatch,
   DEFAULT_RESUME_APPEARANCE,
   mergeResumeAppearance,
   normalizeResumeAppearance,
-} from '@/lib/schema'
-import { LEGACY_RESUME_CONFIG_STORAGE_KEY } from './const'
+} from '@/modules/resume/contracts/schema/config/appearance'
+import { create } from 'zustand'
+import { LEGACY_RESUME_CONFIG_STORAGE_KEY } from '@/store/resume/persistence-settings'
 
 interface ResumeConfigState {
   spacing: ResumeAppearanceConfig['spacing']

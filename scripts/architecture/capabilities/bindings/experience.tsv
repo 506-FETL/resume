@@ -1,0 +1,14 @@
+provider	loading	runtime	consumer	symbols
+src/modules/experience/adapters/file-view/pdf-engine.ts	static	browser	src/composition/experience/pdf.ts	export loadPdfEngine
+src/modules/experience/adapters/file-view/render.ts	static	browser	src/composition/experience/file-view.ts	export isOfficeFileView,export renderExperienceFileView
+src/modules/experience/adapters/file-view/render.ts	type	browser	src/composition/experience/file-view.ts	export type RenderedFilePage
+src/modules/experience/adapters/files/spreadsheet-session.ts	static	browser	src/composition/experience/spreadsheet.ts	export createSpreadsheetSession
+src/modules/experience/adapters/files/spreadsheet-types.ts	type	browser	src/composition/experience/spreadsheet.ts	export type SpreadsheetPage
+src/modules/experience/adapters/read-file/index.ts	static	browser	src/composition/experience/read-file.ts	export readExperienceFile
+src/modules/experience/adapters/remote/api.ts	static	browser	src/composition/experience/changes.ts	export deleteConversationExperienceSources,export deleteExperienceSource,export renameExperienceSource
+src/modules/experience/adapters/remote/api.ts	static	browser	src/composition/experience/relations.ts	export getExperienceRelations,export setExperienceRelations
+src/modules/experience/adapters/remote/api.ts	static	browser	src/composition/experience/sources.ts	export downloadExperienceSource,export getExperienceSourceMetadata,export listExperienceSources,export readExperienceSource,export readExperienceSourceText,export searchExperienceSources
+src/modules/experience/adapters/remote/list-page.ts	static	browser	src/composition/experience/catalog.ts	export listArchivePage
+src/modules/experience/adapters/remote/read-metadata.ts	static	browser	src/composition/experience/sources.ts	export readExperienceSourceMetadata
+src/modules/experience/adapters/remote/save.ts	static	browser	src/composition/experience/changes.ts	export saveExperienceSource
+src/modules/experience/adapters/remote/source-catalog.ts	static	browser	src/composition/experience/catalog.ts	export readSourceCatalogPage

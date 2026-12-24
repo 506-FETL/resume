@@ -2,7 +2,7 @@ import type { useActivityTimeline } from '../use-activity-timeline'
 import type {
   TrackerActivity,
   TrackerActivityType,
-} from '@/features/tracker/types'
+} from '@/modules/tracker/contracts/jobs'
 import dayjs from 'dayjs'
 import {
   Check,
@@ -20,7 +20,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { DURATION, EASE, SPRING } from '@/lib/motion'
 import { cn } from '@/lib/utils'
-import { resumeHtmlToText } from '@/lib/resume-import/text'
+import { resumeHtmlToText } from '@/lib/html/resume-text'
 import { APPLICATION_STATUS_CONFIG } from '../../../../const'
 
 const TYPE_ICON: Record<TrackerActivityType, typeof CircleDot> = {
@@ -65,6 +65,7 @@ export function TimelineEntries({
     deleteTriggerRef,
     deletingConfirmedRef,
     sorted,
+    notes,
     layoutKey,
     startEdit,
     cancelEdit,
@@ -77,6 +78,7 @@ export function TimelineEntries({
       <AnimatePresence initial={false} mode='popLayout'>
         {sorted.map((activity, index) => {
           const Icon = TYPE_ICON[activity.type] ?? CircleDot
+          const editable = activity.type === 'note' && notes.has(activity.id)
           const isChecked = selectedIds.has(activity.id)
           const { label, note } = entryText(activity)
 
@@ -107,16 +109,17 @@ export function TimelineEntries({
               }
               className={cn(
                 'group flex gap-3',
-                selectMode &&
+                editable &&
+                  selectMode &&
                   'cursor-pointer rounded-md -mx-1 px-1 hover:bg-muted/40',
               )}
               onClick={
-                selectMode && !saving
+                editable && selectMode && !saving
                   ? () => toggleSelected(activity.id)
                   : undefined
               }
             >
-              {selectMode && (
+              {editable && selectMode && (
                 <div className='flex h-8 shrink-0 items-center self-start'>
                   <Checkbox
                     checked={isChecked}
@@ -134,7 +137,7 @@ export function TimelineEntries({
                 <span className='w-px flex-1 bg-border group-last:hidden' />
               </div>
               <div className='flex min-w-0 flex-1 items-start justify-between gap-2 pb-6'>
-                {editingId === activity.id && !selectMode ? (
+                {editable && editingId === activity.id && !selectMode ? (
                   <div className='flex flex-1 items-center gap-2'>
                     <Input
                       autoFocus
@@ -221,7 +224,7 @@ export function TimelineEntries({
                         }
                       </p>
                     </div>
-                    {!selectMode && (
+                    {editable && !selectMode && (
                       <div
                         className='ml-auto flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100'
                         style={{

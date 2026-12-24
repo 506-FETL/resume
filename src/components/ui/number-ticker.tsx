@@ -5,7 +5,7 @@ import {
   useRef,
 } from 'react'
 import { animate, useInView, useMotionValue } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 

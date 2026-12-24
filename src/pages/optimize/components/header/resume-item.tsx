@@ -1,4 +1,4 @@
-import dayjs from 'dayjs'
+import { formatFromNow } from '@/utils/date'
 import { CheckCircle, Cloud, FileCheck, HardDrive } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -91,7 +91,7 @@ export function ResumeItem({ resume, isSelected, onSelect }: ResumeItemProps) {
             )}
           </div>
           <div className='flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-xs text-muted-foreground mt-0.5'>
-            <span>{dayjs(resume.created_at).fromNow()}</span>
+            <span>{formatFromNow(resume.created_at)}</span>
             {resume.isScored && resume.overall_score != null && (
               <>
                 <span>•</span>

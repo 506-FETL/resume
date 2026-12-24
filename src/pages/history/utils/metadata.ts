@@ -1,6 +1,6 @@
 import type { VersionMetadataDraft } from '../types'
-import type { ResumeHistoryVersionListItem } from '@/lib/supabase/resume/history'
-import { normalizeTags } from '@/lib/supabase/resume/history/build-snapshot'
+import type { ResumeHistoryVersionListItem } from '@/modules/resume/contracts/history'
+import { normalizeTags } from '@/modules/resume/domain/history/build-snapshot'
 
 export function createMetadataDraft(
   version?: ResumeHistoryVersionListItem | null,

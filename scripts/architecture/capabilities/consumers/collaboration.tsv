@@ -1,0 +1,20 @@
+provider	loading	runtime	consumer	symbols
+src/composition/collaboration/channel.ts	static	browser	src/pages/resume/editor/components/collaboration/realtime-cursors/index.tsx	useRealtimeCursors
+src/composition/collaboration/channel.ts	static	browser	src/pages/resume/editor/hooks/collaboration/use-realtime-collaboration-ui.ts	createRealtimeUserId,openCollaborationChannel
+src/composition/collaboration/connections.ts	static	browser	src/store/collaboration/session/guest/guest-actions.ts	connectDocumentSession,joinCollaborationCommentSession,renewCollaborationCommentSession
+src/composition/collaboration/connections.ts	static	browser	src/store/collaboration/session/guest/guest-lease.ts	renewCollaborationCommentSession,startCollaborationLeaseMonitor
+src/composition/collaboration/connections.ts	static	browser	src/store/collaboration/session/host/host-connection.ts	connectDocumentSession,leaveCollaborationCommentSession,registerCollaborationCommentSession
+src/composition/collaboration/connections.ts	static	browser	src/store/collaboration/session/lifecycle/membership.ts	leaveCollaborationCommentSession
+src/composition/collaboration/connections.ts	static	browser	src/store/collaboration/session/lifecycle/stop-action.ts	leaveCollaborationCommentSession
+src/composition/collaboration/document.ts	static	browser	src/flows/collaboration/session.ts	documentPort
+src/composition/collaboration/editor-binding.ts	static	browser	src/pages/resume/editor/components/forms/shared/rich-text-field-editor.tsx	useRichTextCollab
+src/composition/collaboration/editor-session.ts	dynamic	browser	src/store/collaboration/session/rich-text.ts	default
+src/composition/collaboration/editor.ts	static	browser	src/flows/editor/rich-text/simple/simple-editor.tsx	buildEditorExtensions
+src/composition/collaboration/editor.ts	type	browser	src/flows/editor/rich-text/simple/simple-editor.tsx	type CollabExtensionConfig
+src/composition/collaboration/images.ts	static	browser	src/flows/editor/rich-text/image-upload-node-extension.ts	ImageUploadSchema
+src/composition/collaboration/images.ts	type	browser	src/flows/editor/rich-text/image-upload-node-extension.ts	export type ImageUploadNodeOptions,export type UploadFunction
+src/composition/collaboration/membership.ts	static	browser	src/pages/resume/editor/hooks/document/use-resume-loader/loader.ts	getStoredSessionRole
+src/composition/collaboration/membership.ts	static	browser	src/store/collaboration/session/guest/guest-actions.ts	rememberSessionRole
+src/composition/collaboration/membership.ts	static	browser	src/store/collaboration/session/host/host-actions.ts	createCollaborationSessionId
+src/composition/collaboration/membership.ts	static	browser	src/store/collaboration/session/host/host-connection.ts	rememberSessionRole
+src/composition/collaboration/membership.ts	static	browser	src/store/collaboration/session/lifecycle/lifecycle.ts	clearStoredSession

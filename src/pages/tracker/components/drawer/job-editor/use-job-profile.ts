@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import type { AddJobFormData } from '@/features/tracker/types'
+import type { AddJobFormData } from '@/modules/tracker/contracts/jobs'
 import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/features/tracker/account-scope'
-import { extractJobProfile } from '@/lib/supabase/resume/job-profile'
-import { getTrackerErrorMessage } from '../../../utils'
+} from '@/store/tracker/account-scope'
+import { extractJobProfile } from '@/composition/tracker/creation'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { fillJobProfile, salaryParts } from './job-profile'
 
 export function useJobProfile(

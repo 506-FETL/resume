@@ -1,13 +1,15 @@
 import type { VersionFilterCriteria } from '../../filter'
 import type {
   LatestHistoryVersion,
+  HistoryVersionDeletion,
   ResumeHistoryVersionListItem,
   ResumeHistoryVersionRecord,
   ResumeSnapshot,
-} from '@/lib/supabase/resume/history'
+} from '@/modules/resume/contracts/history'
 import type { StoreApi } from 'zustand'
 import type {
   HistoryCurrentResume,
+  RestoreSelection,
   RestoreStrategy,
   VersionMetadataDraft,
 } from '../../types'
@@ -49,14 +51,17 @@ export interface HistoryDataSlice {
     draft: VersionMetadataDraft,
   ) => Promise<ResumeHistoryVersionRecord | null>
   updateVersionMetadata: (
-    versionId: number,
+    original: ResumeHistoryVersionListItem,
     draft: VersionMetadataDraft,
   ) => Promise<ResumeHistoryVersionListItem | null>
   restoreVersion: (
-    versionId: number,
+    selection: RestoreSelection,
     strategy: RestoreStrategy,
   ) => Promise<ResumeHistoryVersionRecord | null>
-  deleteVersion: (versionId: number) => Promise<boolean>
+  deleteVersion: (
+    target: HistoryVersionDeletion,
+    generation: number,
+  ) => Promise<boolean>
 }
 
 export type Set = StoreApi<HistoryStoreState>['setState']

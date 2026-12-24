@@ -2,7 +2,7 @@ import { diffChars } from 'diff'
 import { useMemo } from 'react'
 import type { Suggestion } from '@/pages/optimize/types'
 import { changedSentences } from './sentences'
-import { suggestionNeedsUserInput } from '@/lib/ats/result/suggestion-readiness'
+import { suggestionNeedsUserInput } from '@/modules/optimization/domain/ats/result/suggestion-readiness'
 import { SuggestionCompareCard } from '../../analysis/custom-editor/renderer'
 
 function ChangedLine({ from, to }: { from: string; to: string }) {

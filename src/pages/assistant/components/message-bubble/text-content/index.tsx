@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { createContext, isValidElement, memo, use } from 'react'
 import { Streamdown, defaultRehypePlugins } from 'streamdown'
 import { Button } from '@/components/ui/button'
@@ -16,24 +16,16 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { DURATION, EASE } from '@/lib/motion'
-import { z } from 'zod'
+import { assistantCitations } from '@/flows/assistant/citations'
+import type { CitationTarget } from '@/modules/assistant/contracts/citation'
 import {
   citationLabel,
   resolveCitationEvidence,
   type CitationEvidence,
-} from '@/lib/ai/agent/citation-evidence'
-import { useSourceMetadata } from '@/features/experience-sources/use-source-metadata'
+} from '@/modules/assistant/application/agent/evidence/citation-evidence'
+import { useSourceMetadata } from '@/flows/experience/library/use-source-metadata'
 import useAssistantStore from '../../../store'
 import type { TextPartProps } from './types'
-
-const citationSchema = z.object({
-  sourceId: z.string().uuid(),
-  versionId: z.string().uuid(),
-  blockId: z.string().min(1).max(120).optional(),
-  page: z.coerce.number().int().positive().optional(),
-  sheet: z.string().min(1).max(128).optional(),
-  quote: z.string().min(1).max(2400).optional(),
-})
 
 // 从 markdown 的 <pre><code class="language-xxx">...</code></pre> 结构里取出语言与源码
 function extractCode(children: ReactNode): { code: string; language: string } {
@@ -81,40 +73,23 @@ const CitationEvidenceContext = createContext(noEvidence)
 
 function experienceCitations() {
   return (tree: CitationNode) => {
+    const citations = assistantCitations()
+
     const visit = (node: CitationNode) => {
       const href = node.properties?.href
 
       if (node.tagName === 'a' && typeof href === 'string') {
-        let url: URL | undefined
+        const target = citations.parse(href)
 
-        try {
-          url = new URL(href, window.location.href)
-        } catch {
-          /* 无效链接继续交给 Markdown 渲染器。 */
-        }
-
-        if (
-          url?.origin === window.location.origin &&
-          url.pathname === '/experience'
-        ) {
-          const parsed = citationSchema.safeParse(
-            Object.fromEntries(url.searchParams),
-          )
-
-          if (parsed.success) {
-            node.tagName = 'experience-citation'
-            node.properties = { href, ...parsed.data }
-          } else if (
-            ['sourceId', 'versionId', 'blockId'].some((key) =>
-              url.searchParams.has(key),
-            )
-          ) {
-            node.tagName = 'span'
-            node.properties = { title: '来源暂不可定位' }
-            node.children = [
-              { value: '来源暂不可定位', type: 'text' } as CitationNode,
-            ]
-          }
+        if (target) {
+          node.tagName = 'experience-citation'
+          node.properties = { href, ...target }
+        } else if (target === null) {
+          node.tagName = 'span'
+          node.properties = { title: '来源暂不可定位' }
+          node.children = [
+            { value: '来源暂不可定位', type: 'text' } as CitationNode,
+          ]
         }
       }
 
@@ -136,7 +111,7 @@ function linkText(node: ReactNode): string {
 
 function ExperienceCitation(props: Record<string, unknown>) {
   const { href, children, sourceId, versionId, blockId, quote, page, sheet } =
-    props as unknown as ComponentProps<'a'> & z.infer<typeof citationSchema>
+    props as unknown as ComponentProps<'a'> & CitationTarget
 
   const evidence = use(CitationEvidenceContext)()
 

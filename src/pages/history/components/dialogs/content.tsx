@@ -1,4 +1,4 @@
-import { restoreDialogFocus } from '@/lib/dialog-focus'
+import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { Spinner } from '@/components/ui/spinner'
 import type { RestoreStrategy } from '../../types'
 import { Trash2 } from 'lucide-react'
@@ -101,7 +101,7 @@ export default function HistoryDialogs({
             <AlertDialogDescription>
               删除后，V
               {displayedDeleteTarget?.version_no}
-              的说明、标签、内容和内部评论将永久删除；当前正在编辑的内容和已发布分享不受影响。
+              的说明、标签、内容和内部评论将永久删除。当前简历不受影响。仍被分享引用的版本无法删除。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

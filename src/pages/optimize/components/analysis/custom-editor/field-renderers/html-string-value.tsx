@@ -1,5 +1,5 @@
 import type { FieldRendererProps } from './types'
-import { parseSanitizedHtml } from '@/lib/safe-html'
+import { parseSanitizedHtml } from '@/lib/html/safe-html'
 import { cn } from '@/lib/utils'
 import { isEmptyValue } from '@/pages/optimize/utils'
 import { EmptyValue } from './types'

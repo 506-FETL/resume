@@ -3,8 +3,8 @@ import { createDeferredComponent } from '@/components/deferred-content'
 import {
   DashboardChartSkeleton,
   DashboardPriorityContentSkeleton,
-} from '@/components/page-skeletons/dashboard'
-import { ActivitySkeleton } from '@/features/dashboard/skeleton'
+} from '@/app/page-skeletons/dashboard'
+import { ActivitySkeleton } from '@/flows/workspace/dashboard/skeleton'
 import { jobPanels } from '../../store'
 
 const options = { wrapFallback: false, revealOnLoad: true }

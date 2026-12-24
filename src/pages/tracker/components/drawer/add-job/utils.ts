@@ -1,8 +1,8 @@
 import { jobSalary } from '../job-editor/job-profile'
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import type { AddJobFormData } from './types'
 import { toast } from 'sonner'
-import { normalizeJobWorkflow } from '@/features/tracker/workflow'
+import { startJobWorkflow } from '@/modules/tracker/domain/process/workflow'
 
 /**
  * Validate the required fields. Shows a toast for the first missing field.
@@ -31,6 +31,7 @@ export function validateAddJobForm(formData: AddJobFormData): boolean {
 
 export function buildJobPayload(
   formData: AddJobFormData,
+  initial = startJobWorkflow(formData.status).workflow,
 ): Omit<
   JobApplication,
   | 'id'
@@ -40,7 +41,7 @@ export function buildJobPayload(
   | 'tracker_company_id'
   | 'focused_at'
 > & { tracker_company_id: string | null } {
-  return normalizeJobWorkflow({
+  return {
     resume_id: formData.resume_id,
     company: formData.company.trim(),
     tracker_company_id: formData.tracker_company_id,
@@ -53,23 +54,10 @@ export function buildJobPayload(
     job_url: formData.job_url.trim() || null,
     jd_text: formData.jd_text.trim() || null,
     source: formData.source.trim() || null,
-    status: formData.status,
-    stage_details: [
-      {
-        stage: formData.status,
-        status: '待处理',
-        start_date: null,
-        notes: '',
-        ...(formData.status === 'offer' || formData.status === 'rejected'
-          ? { source_stage: null }
-          : {}),
-      },
-    ],
-    interview_sub_stages: [],
+    ...initial,
     archived: false,
     next_action: null,
     next_action_date: null,
-    activities: [],
     contacts: [],
-  })
+  }
 }

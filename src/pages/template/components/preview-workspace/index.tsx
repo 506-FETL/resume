@@ -1,24 +1,24 @@
-import { useSharedLayoutId } from '@/hooks/use-shared-layout-id'
+import { useSharedLayoutId } from '@/hooks/rendering/use-shared-layout-id'
 import type { ReactNode } from 'react'
 import type {
   ExampleRef,
   TemplateCatalogItem,
   TemplateCardSummary,
-} from '@/lib/resume-template/source/types'
+} from '@/modules/template/contracts/source'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { LayoutGroup, motion, useAnimationControls } from 'motion/react'
 import AnimatedContent from '@/components/motion/animated-content'
 import { PaperSkeleton } from '@/components/loading-skeleton'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
-import { exampleKey } from '@/lib/resume-template/source/types'
+import { exampleKey } from '@/modules/template/contracts/catalog-keys'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   publishedPreview,
   defaultCardPreview,
-} from '@/features/template-catalog/utils'
+} from '@/flows/template/catalog/utils'
 import { cn } from '@/lib/utils'
-import { useTemplatePreview } from '@/features/template-catalog/hooks/use-template-preview'
+import { useTemplatePreview } from '@/flows/template/catalog/hooks/use-template-preview'
 import { useTemplatePageStore } from '../../store'
 import ExamplePicker from '../example-picker'
 import ExamplePreview from '../example-preview'

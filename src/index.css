@@ -4,6 +4,7 @@
 @import '@fontsource-variable/inter';
 @import './styles/motion.css';
 @source not '../tests';
+@source not './**/__SPEC__/**';
 @plugin "@tailwindcss/typography";
 
 @font-face {

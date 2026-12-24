@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { toast } from 'sonner'
-import { useExperienceSourcesStore } from '@/store/experience-sources'
-import type { ExperienceSourceReference } from '@/lib/experience-sources/types'
+import { useExperienceSourcesStore } from '@/flows/experience/sources'
+import type { ExperienceSourceReference } from '@/modules/experience/contracts/types'
 import type {
   ExperienceFilter,
   ExperienceSourceTarget,
@@ -79,11 +79,11 @@ export const useExperiencePageStore = create<ExperiencePageStore>(
     setView: (view) => set({ view }),
     setSelectionMode: (selectionMode) =>
       set({ selectionMode, selectedSources: [] }),
-    toggleSource: ({ id, name }) =>
+    toggleSource: ({ id, name, updatedAt }) =>
       set((state) => ({
         selectedSources: state.selectedSources.some((item) => item.id === id)
           ? state.selectedSources.filter((item) => item.id !== id)
-          : [...state.selectedSources, { id, name }],
+          : [...state.selectedSources, { id, name, updatedAt }],
       })),
     togglePage: (sources) => {
       const selected = get().selectedSources
@@ -98,7 +98,7 @@ export const useExperiencePageStore = create<ExperiencePageStore>(
               ...selected,
               ...sources
                 .filter((source) => !selectedIds.has(source.id))
-                .map(({ id, name }) => ({ id, name })),
+                .map(({ id, name, updatedAt }) => ({ id, name, updatedAt })),
             ],
       })
     },
@@ -108,7 +108,11 @@ export const useExperiencePageStore = create<ExperiencePageStore>(
 
       set({
         deleteOpen: true,
-        deleteTargets: sources.map(({ id, name }) => ({ id, name })),
+        deleteTargets: sources.map(({ id, name, updatedAt }) => ({
+          id,
+          name,
+          updatedAt,
+        })),
         deleteProgress: { completed: 0, total: sources.length },
         deleteError: null,
       })
@@ -146,7 +150,7 @@ export const useExperiencePageStore = create<ExperiencePageStore>(
           try {
             await useExperienceSourcesStore
               .getState()
-              .remove(target.id, controller.signal)
+              .remove(target.id, target.updatedAt, controller.signal)
           } catch (error) {
             if (controller.signal.aborted) return
 

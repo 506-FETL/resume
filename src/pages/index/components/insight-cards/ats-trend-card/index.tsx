@@ -1,5 +1,5 @@
 import { createDeferredComponent } from '@/components/deferred-content'
-import { DashboardChartSkeleton } from '@/components/page-skeletons/dashboard'
+import { DashboardChartSkeleton } from '@/app/page-skeletons/dashboard'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
 import { ArrowRight, FileSearch } from 'lucide-react'

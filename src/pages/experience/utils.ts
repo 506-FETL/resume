@@ -1,9 +1,9 @@
-import type { ExperienceSource } from '@/lib/experience-sources/types'
+import type { ExperienceSource } from '@/modules/experience/contracts/types'
 import { getCachedSourcePage } from '@/store/experience-sources/page-cache'
 import type { ExperienceStore } from '@/store/experience-sources/types'
 import type { ExperienceFilter } from './types'
 
-export { formatSourceDate } from '@/features/experience-sources/utils'
+export { formatSourceDate } from '@/flows/experience/library/utils'
 
 export function getExperienceListSource(
   data: Pick<ExperienceStore, 'pages' | 'stalePages' | 'metadata'>,

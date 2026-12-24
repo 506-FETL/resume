@@ -1,8 +1,8 @@
 import type {
   LatestHistoryVersion,
   ResumeHistoryVersionListItem as Version,
-} from '@/lib/supabase/resume/history/types'
-import { HISTORY_PAGE_SIZE } from '@/lib/supabase/resume/history/queries/timeline'
+} from '@/modules/resume/contracts/history'
+import { HISTORY_PAGE_SIZE } from '@/modules/resume/contracts/history-list'
 import { matchesVersionFilter } from '../../filter'
 import type { Get, HistoryRuntime, Set, TimelinePage } from './types'
 import { mergeVersions, pageKey, visiblePage } from './timeline'

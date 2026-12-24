@@ -1,6 +1,6 @@
 import { useActivityTimeline } from './use-activity-timeline'
 import { TimelineEntries } from './timeline-entries'
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { ListChecks, Plus, Trash2, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import {
@@ -83,7 +83,7 @@ export default function ActivityTimeline({ job }: ActivityTimelineProps) {
             </span>
           </div>
           <div className='flex items-center gap-1'>
-            {sorted.length > 0 &&
+            {(model.notes.size > 0 || selectMode) &&
               (selectMode ? (
                 <div className='flex items-center gap-3'>
                   <label className='flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground'>

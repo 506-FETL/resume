@@ -1,7 +1,7 @@
 import { useShallow } from 'zustand/react/shallow'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
-import { AssistantMessagesSkeleton } from '@/components/page-skeletons/assistant'
+import { AssistantMessagesSkeleton } from '@/app/page-skeletons/assistant'
 import useAssistantStore from '../../store'
 import { LoadedMessages } from './transcript'
 

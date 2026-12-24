@@ -4,12 +4,12 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
-import { isTrackerAccountScopeError } from '@/features/tracker/account-scope'
-import type { JobApplication } from '@/features/tracker/types'
-import { useDelayedBusy } from '@/hooks/use-delayed-busy'
+import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
+import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
 import useTrackerStore from '../../../../store'
 import { getTrackerConflictAction } from '../../../../store/conflict'
-import { getTrackerErrorMessage } from '../../../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 export function PositionEditor({
   job,
@@ -18,19 +18,23 @@ export function PositionEditor({
   job: JobApplication
   onDone: () => void
 }) {
-  const [value, setValue] = useState(job.position)
+  const [original] = useState(job.position)
+  const [value, setValue] = useState(original)
   const [saving, setSaving] = useState(false)
   const showBusy = useDelayedBusy(saving)
   const position = value.trim()
 
   const save = async () => {
     if (saving || !position) return
-    if (position === job.position) return onDone()
+    if (position === original) return onDone()
 
     setSaving(true)
 
     try {
-      await useTrackerStore.getState().saveJobFields(job.id, { position })
+      await useTrackerStore
+        .getState()
+        .saveJobFields(job.id, { position }, { position: original })
+
       onDone()
     } catch (error) {
       if (isTrackerAccountScopeError(error)) return

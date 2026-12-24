@@ -1,10 +1,11 @@
-import { bindJobResume, useJobContextStore } from '@/lib/job-context'
+import { bindJobResume } from '@/flows/tracker/job-context'
+import { useJobContextStore } from '@/store/tracker/job-context'
 import useResumeListStore from '@/store/resume-library'
-import useShareStore from '@/store/share'
+import useShareStore from '@/flows/share/store'
 import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/features/tracker/account-scope'
+} from '@/store/tracker/account-scope'
 import useUserStore from '@/store/user'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -24,8 +25,10 @@ export function useJobPreparation(loading: boolean) {
     resumeId: string
   } | null>(null)
 
+  const visitRef = useRef(0)
   const prepareOperationRef = useRef(0)
   const prepareQueueRef = useRef<Promise<void>>(Promise.resolve())
+  const lastBindingRef = useRef<typeof jobContext>(null)
   const handledJobActionRef = useRef<string | null>(null)
 
   useEffect(() => {
@@ -55,8 +58,10 @@ export function useJobPreparation(loading: boolean) {
 
   useLayoutEffect(() => {
     setPreparingResume(null)
+    lastBindingRef.current = null
 
     return () => {
+      visitRef.current += 1
       prepareOperationRef.current += 1
     }
   }, [routeJobId, user?.id])
@@ -66,6 +71,7 @@ export function useJobPreparation(loading: boolean) {
 
     const jobId = jobContext.id
     const scope = getTrackerAccountScope()
+    const visit = visitRef.current
     const operation = ++prepareOperationRef.current
 
     setPreparingResume({ jobId, userId: scope.userId, resumeId })
@@ -81,12 +87,33 @@ export function useJobPreparation(loading: boolean) {
       if (!isCurrent()) return
 
       try {
-        const context = await bindJobResume(jobId, resumeId)
+        const original = useJobContextStore.getState().context
 
-        if (!isCurrent()) return
+        // 连续切换可以承接队列里自己的落库回执，不能借用外部刷新产生的新绑定。
+        if (
+          !original ||
+          (original !== jobContext && original !== lastBindingRef.current)
+        )
+          throw new Error('岗位已更新，请核对后重新选择。')
 
+        const sameJob = () =>
+          visitRef.current === visit &&
+          isTrackerAccountScopeCurrent(scope) &&
+          useJobContextStore.getState().context === original
+
+        const context = await bindJobResume(
+          jobId,
+          resumeId,
+          sameJob,
+          original.resumeId,
+        )
+
+        if (!sameJob()) return
+
+        lastBindingRef.current = context
         useJobContextStore.getState().setContext(context)
-        toast.success('已设为准备中的简历')
+
+        if (isCurrent()) toast.success('已设为准备中的简历')
       } catch (error) {
         if (!isCurrent()) return
 

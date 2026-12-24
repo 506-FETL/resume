@@ -2,7 +2,7 @@ import { useSubmissionList } from './use-submission-list'
 import { RecordFacts } from './record-facts'
 import { CompactSubmission } from './compact'
 import { RecordJd } from './record-jd'
-import type { JobSubmission } from '@/features/tracker/submission-types'
+import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
 import { ChevronDown, Pencil } from 'lucide-react'
 import { DURATION } from '@/lib/motion'
 import AnimatedContent from '@/components/motion/animated-content'
@@ -37,6 +37,8 @@ export default function SubmissionList({
   showSnapshot?: boolean
 }) {
   const {
+    isSaved,
+    requestSubmission,
     reduce,
     resource,
     sectionRef,
@@ -64,10 +66,6 @@ export default function SubmissionList({
     historyError,
     choose,
   } = useSubmissionList(jobId, onViewDetails)
-
-  const isSaved = useTrackerStore(
-    (state) => state.selectedJob?.status === 'saved',
-  )
 
   const readonlyRecord = (row: JobSubmission) => (
     <article
@@ -111,12 +109,7 @@ export default function SubmissionList({
               编辑
             </Button>
           ) : rows?.length === 0 && !resource?.loading ? (
-            <Button
-              size='sm'
-              onClick={() =>
-                useTrackerStore.getState().requestSubmission(jobId)
-              }
-            >
+            <Button size='sm' onClick={requestSubmission}>
               {isSaved ? '记录投递' : '补充投递信息'}
             </Button>
           ) : null}
@@ -161,7 +154,7 @@ export default function SubmissionList({
           />
         ) : compact ? (
           <CompactSubmission
-            jobId={jobId}
+            onSubmit={requestSubmission}
             primary={primary}
             legacy={legacy}
             onView={onViewDetails}
@@ -178,7 +171,12 @@ export default function SubmissionList({
               <SubmissionFileRow
                 record={primary}
                 onPreview={() => setViewing({ record: primary })}
-                onCorrect={() => setMaterialEdit(primary)}
+                onCorrect={() =>
+                  setMaterialEdit({
+                    record: primary,
+                    requestId: crypto.randomUUID(),
+                  })
+                }
               />
             )}
             <div className='space-y-2 border-t pt-3'>
@@ -373,10 +371,10 @@ export default function SubmissionList({
         {(Content, opener) =>
           materialEdit && (
             <Content
-              key={materialEdit.id}
+              key={materialEdit.requestId}
               jobId={jobId}
-              requestId={materialEdit.id}
-              correctingRecord={materialEdit}
+              requestId={materialEdit.requestId}
+              correctingRecord={materialEdit.record}
               opener={opener}
               onClose={() => setMaterialEdit(null)}
             />

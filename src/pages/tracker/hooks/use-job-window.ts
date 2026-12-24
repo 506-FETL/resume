@@ -4,7 +4,7 @@ import useTrackerStore from '../store'
 import type {
   ApplicationStatus,
   JobApplication,
-} from '@/features/tracker/types'
+} from '@/modules/tracker/contracts/jobs'
 
 export function useJobWindow(
   jobs: JobApplication[],

@@ -1,10 +1,10 @@
-import { isCloudResumeId } from '@/lib/resume-id'
-import { RESUME_TYPES } from '@/lib/schema/resume/resume-type'
+import { isCloudResumeId } from '@/modules/resume/contracts/identity'
+import { RESUME_TYPES } from '@/modules/resume/contracts/schema/resume-type'
 import {
   clearRecentCards,
   readRecentCards,
   writeRecentCards,
-} from '@/lib/recent-resume-storage'
+} from '@/composition/library/recent-cards'
 import type { Resume } from './types'
 
 // 云端列表与本地摘要之间只传递卡片用到的字段，不能直接序列化整份简历。

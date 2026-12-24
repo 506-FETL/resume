@@ -1,40 +1,28 @@
-import type { FormDataMap } from './const'
+import {
+  type FormDataMap,
+  type ORDERType,
+  type VisibilityItemsType,
+  DEFAULT_ORDER,
+} from '@/modules/resume/contracts/fields'
 import type { DocumentSlice } from './slices/document'
 import type { SyncSlice } from './slices/sync'
-import type { WriteOp } from '@/hooks/collab/write-plan'
-import type {
-  ORDERType,
-  PersistedResumeSnapshot,
-  ResumeAppearancePatch,
-  ResumeTemplateBinding,
-  ResumeType,
-  VisibilityItemsType,
-} from '@/lib/schema'
-import type { ResumeSnapshot } from '@/lib/supabase/resume/history'
+import type { WriteOp } from '@/modules/resume/application/document/write-plan'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
+import type { ResumeAppearancePatch } from '@/modules/resume/contracts/schema/config/appearance'
+import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
+import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
+import type { ResumeSnapshot } from '@/modules/resume/contracts/history'
 import { create } from 'zustand'
-import {
-  DEFAULT_APPLICATION_INFO,
-  DEFAULT_BASICS,
-  DEFAULT_CAMPUS_EXPERIENCE,
-  DEFAULT_EDU_BACKGROUND,
-  DEFAULT_HOBBIES,
-  DEFAULT_HONORS_CERTIFICATES,
-  DEFAULT_INTERNSHIP_EXPERIENCE,
-  DEFAULT_JOB_INTENT,
-  DEFAULT_ORDER,
-  DEFAULT_PROJECT_EXPERIENCE,
-  DEFAULT_SELF_EVALUATION,
-  DEFAULT_SKILL_SPECIALTY,
-  DEFAULT_VISIBILITY,
-  DEFAULT_WORK_EXPERIENCE,
-} from '@/lib/schema'
+import { DEFAULT_VISIBILITY } from '@/modules/resume/contracts/schema/visibility'
+import { RESUME_FORM_DEFAULTS } from '@/modules/resume/contracts/schema/normalize'
 import useResumeConfigStore, { registerResumeConfigPersistence } from './config'
-import { FORM_DATA_KEYS, FORM_FIELD_DEFAULTS } from './const'
-import {
-  applyPatch,
-  mapSourceToPersistedSnapshot,
-  sanitizeDeep,
-} from './helpers'
+import { readFormData } from '@/modules/resume/domain/fields'
+import { applyPatch } from './helpers'
+import { isEntryCollection } from '@/modules/resume/contracts/schema/entry-id'
+import { planRemoteFormSync } from '@/modules/resume/application/document/form-remote-sync'
+import { buildWriteOps } from '@/modules/resume/application/document/write-plan'
+import { classifyLeaf } from '@/modules/resume/application/document/classify-leaf'
+import { sanitizeDeep } from '@/modules/resume/contracts/schema/normalize'
 import {
   applyResumeChange,
   ensureSection,
@@ -82,21 +70,10 @@ export interface ResumeState extends FormSlice, SyncSlice, DocumentSlice {}
 
 const useResumeStore = create<ResumeState>()((set, get) => ({
   // --- Form state defaults ---
-  basics: DEFAULT_BASICS,
-  job_intent: DEFAULT_JOB_INTENT,
+  ...RESUME_FORM_DEFAULTS,
   order: DEFAULT_ORDER,
   activeTabId: 'basics',
   openSections: ['basics'],
-  application_info: DEFAULT_APPLICATION_INFO,
-  edu_background: DEFAULT_EDU_BACKGROUND,
-  work_experience: DEFAULT_WORK_EXPERIENCE,
-  internship_experience: DEFAULT_INTERNSHIP_EXPERIENCE,
-  campus_experience: DEFAULT_CAMPUS_EXPERIENCE,
-  project_experience: DEFAULT_PROJECT_EXPERIENCE,
-  skill_specialty: DEFAULT_SKILL_SPECIALTY,
-  honors_certificates: DEFAULT_HONORS_CERTIFICATES,
-  self_evaluation: DEFAULT_SELF_EVALUATION,
-  hobbies: DEFAULT_HOBBIES,
   visibility: DEFAULT_VISIBILITY,
   type: 'default',
   templateBinding: undefined,
@@ -108,15 +85,7 @@ const useResumeStore = create<ResumeState>()((set, get) => ({
   ...createDocumentSlice(set, get),
 
   // --- Form actions ---
-  getResumeFormData: () => {
-    const state = get()
-
-    return FORM_DATA_KEYS.reduce((acc, key) => {
-      ;(acc[key] as any) = state[key]
-
-      return acc
-    }, {} as FormDataMap)
-  },
+  getResumeFormData: () => readFormData(get()),
 
   getPersistedSnapshot: () => getPersistedSnapshot(get()),
 
@@ -146,17 +115,22 @@ const useResumeStore = create<ResumeState>()((set, get) => ({
     }),
 
   updateForm: (key, data) => {
-    const sanitized = sanitizeDeep(data)
+    const current = get()[key]
+    const patch = sanitizeDeep(data)
+    const next = { ...current, ...patch }
 
-    applyResumeChange(
-      set,
-      get,
-      (prev) => ({ [key]: { ...prev[key], ...sanitized } }),
-      (doc) => {
+    if (!Object.keys(patch).some((field) => isEntryCollection(key, field))) {
+      applyResumeChange(set, get, { [key]: next }, (doc) => {
         ensureSection(doc, key)
-        applyPatch(doc[key], sanitized)
-      },
-    )
+        applyPatch(doc[key], patch)
+      })
+
+      return
+    }
+
+    const plan = planRemoteFormSync(current, next, [], ['photo'], key)
+
+    get().updateFormFields(key, next, buildWriteOps(plan, key, classifyLeaf))
   },
 
   updateFormFields: (key, nextValue, ops) => {
@@ -168,6 +142,20 @@ const useResumeStore = create<ResumeState>()((set, get) => ({
       { [key]: nextValue } as Partial<ResumeState>,
       (doc) => {
         ensureSection(doc, key)
+
+        // 初次编辑旧空栏时，条目只存在于规范化后的默认值中。
+        const section = doc[key] as Record<string, unknown>
+
+        for (const op of ops) {
+          const field = String(op.path[1])
+
+          if (section[field] === undefined && isEntryCollection(key, field)) {
+            section[field] = sanitizeDeep(
+              (RESUME_FORM_DEFAULTS[key] as Record<string, unknown>)[field],
+            )
+          }
+        }
+
         get().docManager?.applyWriteOps(doc, ops)
       },
     )
@@ -255,16 +243,20 @@ const useResumeStore = create<ResumeState>()((set, get) => ({
     useResumeConfigStore.getState().resetConfig()
 
     const defaultState = {
-      ...Object.fromEntries(
-        FORM_DATA_KEYS.map((key) => [key, FORM_FIELD_DEFAULTS[key].default]),
-      ),
+      ...RESUME_FORM_DEFAULTS,
       order: DEFAULT_ORDER,
       visibility: DEFAULT_VISIBILITY,
-      templateBinding: undefined,
     }
 
+    if (!get().isInitialized) {
+      set({ ...defaultState, templateBinding: undefined })
+
+      return
+    }
+
+    // 已打开的简历沿用当前模板与类型，云端文档和离线保存使用同一份重置结果。
     applyResumeChange(set, get, defaultState, (doc) => {
-      Object.assign(doc, mapSourceToPersistedSnapshot(null))
+      Object.assign(doc, getPersistedSnapshot(get()))
     })
   },
 }))

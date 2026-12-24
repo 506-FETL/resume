@@ -1,20 +1,22 @@
 import { useEffect } from 'react'
-import type { AiConversation } from '@/lib/ai/types'
-import type { ListMessagesResult } from '@/lib/supabase/ai/messages'
-import { getErrorMessage } from '@/utils'
+import type { AiConversation } from '@/modules/assistant/contracts/types'
+import type { ListMessagesResult } from '@/modules/assistant/contracts/history'
+import {
+  loadAssistantConversations,
+  loadConversationSummary,
+} from '@/composition/assistant/history'
+import { getErrorMessage } from '@/utils/error'
 import useAssistantStore, { cancelActiveAssistantRun } from '../store'
 import {
   readLastConversationId,
   writeLastConversationId,
-} from '@/store/assistant/storage'
+} from '@/flows/assistant/sessions'
 import {
   applyAssistantConversationPage,
   consumeAssistantPreload,
-  loadAssistantConversations,
   loadAssistantMessages,
-  loadConversationSummary,
   useConversationReadScope,
-} from './conversation-reads'
+} from './conversation/conversation-reads'
 
 export function useAssistantBootstrap() {
   const scope = useConversationReadScope()

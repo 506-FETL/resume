@@ -4,7 +4,7 @@ import { motion } from 'motion/react'
 import type { EntryListProps } from './use-entry-labels'
 import { EntryOrderList } from './entry-order-list'
 import { Button } from '@/components/ui/button'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { cn } from '@/lib/utils'
 import { usePreparationUiStore } from '../../../preparation-store'
 

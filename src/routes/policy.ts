@@ -69,3 +69,7 @@ export function describeRoute(
 }
 
 export type WorkspaceRoute = ReturnType<typeof describeRoute>
+
+export function isResumeLibrary(pathname: string) {
+  return normalizePath(pathname) === paths.library
+}

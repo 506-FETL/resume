@@ -1,6 +1,9 @@
-import type { ExperienceSourceReference } from '@/lib/experience-sources/types'
+import type {
+  ExperienceSourceReference,
+  ExperienceSourceRelation,
+} from '@/modules/experience/contracts/types'
 import { Archive, ChevronDown, Plus, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -15,25 +18,89 @@ import {
 } from '@/components/ui/collapsible'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
-import { ExperienceSourcePicker } from '@/features/experience-sources'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { setExperienceRelations } from '@/lib/experience-sources/api'
-import { resolveActiveResumeId } from '@/lib/ai/active-resume'
-import { getErrorMessage } from '@/utils'
+import { ExperienceSourcePicker } from '@/flows/experience/library'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import {
+  getExperienceRelations,
+  setExperienceRelations,
+} from '@/composition/experience/relations'
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
+import { useExperienceSourcesStore } from '@/flows/experience/sources'
+import { getErrorMessage } from '@/utils/error'
 import useUserStore from '@/store/user'
-import { useSourceScope } from '../../hooks/use-source-scope'
+import { useSourceScope } from '../../hooks/composer/use-source-scope'
 import { loadLibraryScope } from '../../store/source-scope'
 import useAssistantStore from '../../store'
+
+function useLinkedSources(
+  open: boolean,
+  { conversationId, resumeId, scopeKey }: ReturnType<typeof useSourceScope>,
+) {
+  const [attempt, setAttempt] = useState(0)
+
+  const [view, setView] = useState<{
+    key: string
+    links?: {
+      conversation: ExperienceSourceRelation[]
+      resume: ExperienceSourceRelation[]
+    }
+    error?: string
+  }>()
+
+  // 发送可检索的目录和用户明确添加的关联有不同的范围和版本。
+  useEffect(() => {
+    if (!open) {
+      setView(undefined)
+
+      return
+    }
+
+    const controller = new AbortController()
+    const { signal } = controller
+
+    setView({ key: scopeKey })
+
+    Promise.all([
+      conversationId
+        ? getExperienceRelations({
+            target: 'conversation',
+            targetId: conversationId,
+            signal,
+          })
+        : [],
+      resumeId && !isOfflineResumeId(resumeId)
+        ? getExperienceRelations({
+            target: 'resume',
+            targetId: resumeId,
+            signal,
+          })
+        : [],
+    ]).then(
+      ([conversation, resume]) => {
+        if (!signal.aborted)
+          setView({ key: scopeKey, links: { conversation, resume } })
+      },
+      (cause) => {
+        if (!signal.aborted)
+          setView({ key: scopeKey, error: getErrorMessage(cause) })
+      },
+    )
+
+    return () => controller.abort()
+  }, [open, conversationId, resumeId, scopeKey, attempt])
+
+  return {
+    links: view?.key === scopeKey ? view.links : undefined,
+    error: view?.key === scopeKey ? view.error : undefined,
+    retry: () => setAttempt((count) => count + 1),
+  }
+}
 
 export default function ConversationSources({
   inline = false,
 }: {
   inline?: boolean
 }) {
-  const conversationId = useAssistantStore(
-    (state) => state.activeConversationId,
-  )
-
   const librarySources = useAssistantStore(
     (state) => state.composerLibrarySources,
   )
@@ -41,6 +108,7 @@ export default function ConversationSources({
   const ownerId = useUserStore((state) => state.currentUser?.id)
   const scope = useSourceScope()
   const [open, setOpen] = useState(false)
+  const { links, error, retry } = useLinkedSources(open && !!ownerId, scope)
   const [picking, setPicking] = useState(false)
   const [saving, setSaving] = useState<string | null>(null)
   const anchorRef = useRef<HTMLButtonElement>(null)
@@ -48,31 +116,41 @@ export default function ConversationSources({
 
   const remove = async (
     target: 'conversation' | 'resume',
-    sourceId: string,
+    source: ExperienceSourceReference,
   ) => {
     const targetId =
-      target === 'conversation' ? conversationId : resolveActiveResumeId()
+      target === 'conversation' ? scope.conversationId : scope.resumeId
 
     if (!targetId || saving) return
 
-    setSaving(`${target}:${sourceId}`)
+    const generation = useExperienceSourcesStore.getState().generation
+
+    const current = () =>
+      useExperienceSourcesStore.getState().generation === generation
+
+    setSaving(`${target}:${source.sourceId}`)
 
     try {
       await setExperienceRelations({
         target,
         targetId,
-        references: scope[target].filter(
-          (source) => source.sourceId !== sourceId,
-        ),
+        changes: [
+          {
+            sourceId: source.sourceId,
+            expectedVersionId: source.versionId,
+            versionId: null,
+          },
+        ],
       })
-
-      if (useUserStore.getState().currentUser?.id === ownerId)
+    } catch (cause) {
+      if (current())
+        toast.error('移除失败', { description: getErrorMessage(cause) })
+    } finally {
+      if (current())
         useAssistantStore.setState((state) => ({
           sourceScopeRevision: state.sourceScopeRevision + 1,
         }))
-    } catch (cause) {
-      toast.error('移除失败', { description: getErrorMessage(cause) })
-    } finally {
+
       setSaving(null)
     }
   }
@@ -96,35 +174,35 @@ export default function ConversationSources({
           添加
         </Button>
       </div>
-      {!scope.sources && !scope.error && (
-        <div role='status' aria-label='正在读取资料范围' className='space-y-2'>
+      {!links && !error && (
+        <div role='status' aria-label='正在读取资料关联' className='space-y-2'>
           <Skeleton className='h-5 w-4/5' />
           <Skeleton className='h-5 w-3/5' />
         </div>
       )}
-      {scope.error && (
+      {(error || scope.error) && (
         <div role='alert' className='space-y-2'>
-          <p className='text-sm text-destructive'>{scope.error}</p>
+          <p className='text-sm text-destructive'>{error ?? scope.error}</p>
           <Button
             type='button'
             size='sm'
             variant='outline'
-            onClick={scope.retry}
+            onClick={error ? retry : scope.retry}
           >
             重新加载
           </Button>
         </div>
       )}
-      {scope.sources && (
+      {links && (
         <div className='max-h-48 space-y-3 overflow-y-auto'>
           {(['conversation', 'resume'] as const).map(
             (target) =>
-              scope[target].length > 0 && (
+              links[target].length > 0 && (
                 <div key={target} className='space-y-1'>
                   <p className='text-xs text-muted-foreground'>
                     {target === 'conversation' ? '本对话选用' : '来自关联简历'}
                   </p>
-                  {scope[target].map((source) => (
+                  {links[target].map((source) => (
                     <div
                       key={source.sourceId}
                       className='flex min-w-0 items-center gap-1'
@@ -150,7 +228,7 @@ export default function ConversationSources({
                         variant='ghost'
                         disabled={Boolean(saving)}
                         aria-label={`${target === 'conversation' ? '从本对话移除' : '取消简历关联'}${source.name}`}
-                        onClick={() => remove(target, source.sourceId)}
+                        onClick={() => remove(target, source)}
                       >
                         {saving === `${target}:${source.sourceId}` ? (
                           <Spinner />
@@ -163,14 +241,14 @@ export default function ConversationSources({
                 </div>
               ),
           )}
-          {!scope.sources.length && (
+          {!links.conversation.length && !links.resume.length && (
             <p className='py-2 text-sm text-muted-foreground'>
-              还没有选用资料，可以添加已有资料。
+              还没有关联资料。
             </p>
           )}
         </div>
       )}
-      {scope.resume.length > 0 && (
+      {links && links.resume.length > 0 && (
         <p className='text-xs text-muted-foreground'>
           取消简历关联也会影响使用该简历的其他对话。
         </p>

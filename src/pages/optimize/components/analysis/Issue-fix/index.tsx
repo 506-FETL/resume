@@ -9,7 +9,7 @@ import {
   ResponsiveDialogDescription,
 } from '@/components/ui/responsive-dialog'
 import { createDeferredComponent } from '@/components/deferred-content'
-import { hasUnresolvedSuggestionInput } from '@/lib/ats/result/suggestion-readiness'
+import { hasUnresolvedSuggestionInput } from '@/modules/optimization/domain/ats/result/suggestion-readiness'
 
 const Content = createDeferredComponent<
   ComponentProps<typeof import('./content').default>

@@ -1,26 +1,32 @@
+import { submissionState } from '@/modules/tracker/domain/process/submissions'
+import { getJobSubmissionMaterial } from '@/composition/tracker/material'
 import {
   getJobSubmissionJd,
-  getJobSubmissionMaterial,
   getJobSubmissionState,
   listJobSubmissionRevisions,
-} from '@/lib/supabase/resume/submissions'
+} from '@/composition/tracker/submissions'
 import {
   createTrackerAccountGuard,
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/features/tracker/account-scope'
+} from '@/store/tracker/account-scope'
 import type {
   JobSubmission,
   JobSubmissionMaterial,
   JobSubmissionState,
   SubmissionRevision,
-} from '@/features/tracker/submission-types'
-import { getTrackerErrorMessage } from '@/features/tracker/errors'
+} from '@/modules/tracker/contracts/submissions'
+import {
+  getTrackerErrorMessage,
+  TrackerProcessError,
+  type TrackerFailure,
+} from '@/modules/tracker/contracts/errors'
 
 export interface SubmissionResource<T = JobSubmissionState> {
   data: T | null
   loading: boolean
   error: string | null
+  reason: TrackerFailure | null
   revision: number
 }
 
@@ -47,6 +53,7 @@ function invalidateResource<T>(resource?: SubmissionResource<T>) {
     data: null,
     loading: false,
     error: null,
+    reason: null,
     revision: (resource?.revision ?? 0) + 1,
   }
 }
@@ -89,17 +96,18 @@ export function createTrackerSubmissions(
       )
     }
 
-    write({ data: null, loading: true, error: null })
+    write({ data: null, loading: true, error: null, reason: null })
 
     try {
       const data = await load(createTrackerAccountGuard(scope))
 
-      write({ data, loading: false, error: null })
+      write({ data, loading: false, error: null, reason: null })
     } catch (cause) {
       write({
         data: null,
         loading: false,
         error: getTrackerErrorMessage(cause),
+        reason: cause instanceof TrackerProcessError ? cause.reason : 'unknown',
       })
     }
   }
@@ -128,16 +136,8 @@ export function createTrackerSubmissions(
               : [])
 
         const updated = [record, ...rows.filter((row) => row.id !== record.id)]
-        const primary = updated.find((row) => row.is_primary)
         const materialKey = submissionMaterialKey(record.id)
-
-        const data: JobSubmissionState = primary
-          ? {
-              kind: 'ready',
-              primary,
-              legacy: updated.filter((row) => !row.is_primary),
-            }
-          : { kind: 'needs-resolution', legacy: updated }
+        const data = submissionState(updated)
 
         return {
           submissionsByJob: {

@@ -1,5 +1,8 @@
-import type { CheckSeverity, ResumeCheckIssue } from '@/lib/resume-checks/types'
-import type { PreparationRecord } from '@/lib/resume-preparation/types'
+import type {
+  CheckSeverity,
+  ResumeCheckIssue,
+} from '@/modules/optimization/domain/checks/types'
+import type { PreparationRecord } from '@/modules/optimization/domain/preparation/types'
 import { create } from 'zustand'
 
 export type CheckFilter = 'all' | CheckSeverity | 'resolved'

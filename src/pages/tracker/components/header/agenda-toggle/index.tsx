@@ -10,8 +10,8 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { Skeleton } from '@/components/ui/skeleton'
-import type { JobApplication } from '@/features/tracker/types'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import useTrackerStore from '../../../store'
 import { Agenda } from '../../agenda'

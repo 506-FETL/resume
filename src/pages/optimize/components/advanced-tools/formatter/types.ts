@@ -1,17 +1,10 @@
-import type { Severity, Suggestion } from '@/pages/optimize/types'
+import type {
+  SuggestionEdits,
+  SuggestionReview,
+} from '@/modules/optimization/domain/ats/result/selection'
 
-export interface ReviewItem {
-  id: string
-  title: string
-  severity: Severity
+export interface ReviewItem extends SuggestionReview {
   field: string
-  reason: string
-  suggestion: Suggestion
-  original: Suggestion
-  stale: boolean
-  ready: boolean
-  conflict: boolean
-  synced: boolean
 }
 
-export type Edits = Record<string, Suggestion>
+export type Edits = SuggestionEdits

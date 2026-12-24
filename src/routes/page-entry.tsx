@@ -1,8 +1,8 @@
 import type { ComponentType } from 'react'
 import { useLocation } from 'react-router-dom'
-import { RouteSkeleton } from '@/components/route-skeleton'
-import { usePreloadedComponent } from '@/hooks/use-preloaded-component'
-import { preloadComponent } from '@/lib/preload-component'
+import { RouteSkeleton } from '@/app/route-skeleton'
+import { usePreloadedComponent } from '@/hooks/loading/use-preloaded-component'
+import { preloadComponent } from '@/lib/loading/preload-component'
 import useUserStore from '@/store/user'
 
 export function createPageEntry(

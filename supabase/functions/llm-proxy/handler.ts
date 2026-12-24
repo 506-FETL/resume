@@ -1,27 +1,27 @@
-import { FileInputError, MAX_IMAGE_DATA_BYTES } from './file-request.ts'
-import { prepareFileMessages } from './file-input.ts'
-import { createRequestContext } from '../shared/request-context.ts'
+import { modelProfile } from '../shared/model-profile.ts'
+import { UPSTREAM_TIMEOUT_MS } from '../shared/model-timeout.ts'
+import { FileInputError, MAX_IMAGE_DATA_BYTES } from './files/file-request.ts'
+import { prepareFileMessages } from './files/file-input.ts'
+import { createRequestContext } from '../shared/http/request-context.ts'
 import {
   FUNCTION_NAME,
   OPERATION,
   MAX_BODY_BYTES,
-  UPSTREAM_TIMEOUT_MS,
-  DEEPSEEK_URL,
-} from './constants.ts'
-import { corsPreflightResponse, isOriginAllowed } from '../shared/cors.ts'
+} from './protocol/constants.ts'
+import { corsPreflightResponse, isOriginAllowed } from '../shared/http/cors.ts'
 import { createAdminClient } from './client.ts'
-import { createQuotaLedger, quotaHeaders } from './ledger.ts'
-import type { ReservationResult } from './types.ts'
+import { createQuotaLedger, quotaHeaders } from './settlement/ledger.ts'
+import type { ReservationResult } from './protocol/types.ts'
 import {
   authenticateSupabaseUser,
   SupabaseAuthenticationError,
-} from '../shared/supabase-auth.ts'
-import { validateRequest, buildUpstreamBody } from './request.ts'
-import { computeCost } from './pricing.ts'
-import { readSqlState } from './values.ts'
+} from '../shared/auth/supabase-auth.ts'
+import { validateRequest, buildUpstreamBody } from './protocol/request.ts'
+import { computeCost } from './settlement/pricing.ts'
+import { readSqlState } from './protocol/values.ts'
 import { classifyUpstreamFailure } from './core.ts'
-import { createCompleteResponse } from './complete-response.ts'
-import { createStreamingResponse } from './streaming-response.ts'
+import { createCompleteResponse } from './response/complete-response.ts'
+import { createStreamingResponse } from './response/streaming-response.ts'
 
 export async function handleLLMRequest(request: Request) {
   const context = createRequestContext(request, FUNCTION_NAME, 'allowlist')
@@ -117,6 +117,11 @@ export async function handleLLMRequest(request: Request) {
       return context.json({ error: 'payload_too_large' }, 413)
     }
 
+    const profile = modelProfile((name) => Deno.env.get(name))
+
+    if (validated.files && !profile.deepseek)
+      return context.json({ error: 'unsupported_file_protocol' }, 400)
+
     const { cost, action } = computeCost(validated.messages)
 
     const reserveResult = await admin.rpc('reserve_ai_credits', {
@@ -180,6 +185,7 @@ export async function handleLLMRequest(request: Request) {
           owner: userId,
           files: validated.files,
           apiKey,
+          uploadUrl: profile.files,
           messages,
           lastUser: validated.lastUser,
           signal,
@@ -230,14 +236,15 @@ export async function handleLLMRequest(request: Request) {
     let upstream: Response
 
     try {
-      upstream = await fetch(DEEPSEEK_URL, {
+      upstream = await fetch(profile.completions, {
+        redirect: 'error',
         method: 'POST',
         headers: {
           Authorization: `Bearer ${apiKey}`,
           'Content-Type': 'application/json',
           'X-Request-Id': context.requestId,
         },
-        body: JSON.stringify(buildUpstreamBody(validated, messages)),
+        body: JSON.stringify(buildUpstreamBody(validated, messages, profile)),
         signal: upstreamController.signal,
       })
     } catch {

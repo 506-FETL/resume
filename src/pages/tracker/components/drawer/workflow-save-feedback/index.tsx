@@ -1,17 +1,17 @@
-import { useDelayedBusy } from '@/hooks/use-delayed-busy'
+import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import { Spinner } from '@/components/ui/spinner'
 import type { RefObject } from 'react'
 import { useLayoutEffect, useRef } from 'react'
 import { Check, CircleAlert, Cloud, RotateCcw } from 'lucide-react'
 import { AnimatePresence, motion, useIsPresent } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { Button } from '@/components/ui/button'
 import { CONTENT_SWITCH } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
 interface WorkflowSaveFeedbackProps {
-  status: 'idle' | 'pending' | 'saving' | 'saved' | 'error'
+  status: 'idle' | 'pending' | 'saving' | 'saved' | 'conflict' | 'error'
   error?: string | null
   onRetry: () => void
 }
@@ -21,6 +21,7 @@ const STATUS_LABEL = {
   pending: '等待保存',
   saving: '保存中…',
   saved: '已保存',
+  conflict: '进度已变化，请复制草稿后刷新',
   error: '保存失败，草稿已保留',
 }
 
@@ -99,13 +100,14 @@ export default function WorkflowSaveFeedback({
 }: WorkflowSaveFeedbackProps) {
   const ref = useRef<HTMLDivElement>(null)
   const showSaving = useDelayedBusy(status === 'saving')
+  const failed = status === 'conflict' || status === 'error'
 
   const Icon =
     status === 'saving' && showSaving
       ? Spinner
       : status === 'saved'
         ? Check
-        : status === 'error'
+        : failed
           ? CircleAlert
           : Cloud
 
@@ -114,7 +116,7 @@ export default function WorkflowSaveFeedback({
       ref={ref}
       tabIndex={-1}
       aria-label={STATUS_LABEL[status]}
-      aria-description={status === 'error' ? (error ?? undefined) : undefined}
+      aria-description={failed ? (error ?? undefined) : undefined}
       className='flex min-h-7 items-center gap-1.5 text-xs outline-none'
     >
       <span role='status' className='sr-only'>
@@ -134,9 +136,7 @@ export default function WorkflowSaveFeedback({
       </AnimatedContent>
       <span
         aria-hidden
-        className={
-          status === 'error' ? 'text-destructive' : 'text-muted-foreground'
-        }
+        className={failed ? 'text-destructive' : 'text-muted-foreground'}
       >
         {STATUS_LABEL[status]}
       </span>

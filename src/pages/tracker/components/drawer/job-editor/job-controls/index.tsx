@@ -1,4 +1,4 @@
-import type { ViewMode } from '@/features/tracker/types'
+import type { ViewMode } from '@/modules/tracker/contracts/jobs'
 import { CornerDownLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -10,8 +10,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
-import { useDelayedBusy } from '@/hooks/use-delayed-busy'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { APPLICATION_STATUS_CONFIG, BOARD_COLUMNS } from '../../../../const'

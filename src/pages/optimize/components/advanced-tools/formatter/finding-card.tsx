@@ -7,8 +7,8 @@ import { Textarea } from '@/components/ui/textarea'
 import {
   isSuggestionReadyToApply,
   suggestionNeedsUserInput,
-} from '@/lib/ats/result/suggestion-readiness'
-import { deepEqual } from '@/lib/ats/result/values'
+} from '@/modules/optimization/domain/ats/result/suggestion-readiness'
+import { deepEqual } from '@/modules/optimization/domain/ats/result/values'
 import { ValueEditor } from '../../analysis/custom-editor/deferred'
 import { editablePassages, passageFields } from './sentences'
 import { useMemo, useState } from 'react'

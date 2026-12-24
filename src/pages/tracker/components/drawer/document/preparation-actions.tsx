@@ -9,7 +9,7 @@ import {
 import {
   assertTrackerAccountScope,
   getTrackerAccountScope,
-} from '@/features/tracker/account-scope'
+} from '@/store/tracker/account-scope'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -20,9 +20,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
-import { jobContextUrl } from '@/lib/job-context'
+import { jobContextUrl } from '@/routes/tracker/job-context-url'
 import useTrackerStore from '../../../store'
 
 export default function PreparationActions() {

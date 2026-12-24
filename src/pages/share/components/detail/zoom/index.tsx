@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import { useState, useRef } from 'react'
 import { Expand } from 'lucide-react'
-import StaticResumePaper from '@/components/resume/static-resume-paper'
+import StaticResumePaper from '@/flows/template/components/resume/static-resume-paper'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -10,8 +10,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { restoreDialogFocus } from '@/lib/dialog-focus'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 
 export default function Zoom({
   documentRef,

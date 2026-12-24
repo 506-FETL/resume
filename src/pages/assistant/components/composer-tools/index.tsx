@@ -11,9 +11,9 @@ import {
   UserRound,
   WandSparkles,
 } from 'lucide-react'
-import { COMMAND_COLORS } from '@/lib/ai/commands'
+import { COMMAND_COLORS } from '@/modules/assistant/application/commands'
 import { cn } from '@/lib/utils'
-import { BUILTIN_SKILLS } from '@/lib/ai/skills/catalog'
+import { BUILTIN_SKILLS } from '@/modules/assistant/skills/catalog'
 
 // Slash 与工具菜单共用目录；action 直接执行，指令与技能保存为引用。
 // 每个工具配置独立图标，避免下拉里所有条目都是同一个「工具」图标。
@@ -102,4 +102,4 @@ export const ASSISTANT_TOOLS: ComposerTool[] = [
   })),
 ]
 
-export { TEMPLATE_PROMPTS } from '@/lib/ai/commands'
+export { TEMPLATE_PROMPTS } from '@/modules/assistant/application/commands'

@@ -1,5 +1,3 @@
-import type { Session } from '@supabase/supabase-js'
-
 export type RecoveryStatus =
   | 'checking'
   | 'idle'
@@ -7,8 +5,4 @@ export type RecoveryStatus =
   | 'invalid'
   | 'success'
 
-export interface RecoveryIdentity {
-  userId: string
-  sessionId: string
-  session: Session
-}
+export type { RecoveryIdentity } from '@/composition/identity/recovery'

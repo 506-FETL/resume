@@ -1,13 +1,7 @@
-import type { AiMessage, AiMessagePart, AiUserReference } from '@/lib/ai/types'
-import type { ExperienceSourceRelation } from '@/lib/experience-sources/types'
+import type { AssistantSendTurn } from '@/modules/assistant/application/run/question'
+import type { HistoryRewrite } from '@/modules/assistant/application/run/rewrite'
 
-export interface AssistantSendTurn {
-  trimmed: string
-  references: AiUserReference[]
-  frozenSources: ExperienceSourceRelation[]
-  userParts: AiMessagePart[]
-  localUser: AiMessage
-}
+export type { AssistantSendTurn, HistoryRewrite }
 
 export interface SendLifecycle {
   ownsView: () => boolean

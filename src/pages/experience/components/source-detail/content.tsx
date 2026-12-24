@@ -1,6 +1,6 @@
-import type { ExperienceSourceKind } from '@/lib/experience-sources/types'
-import { needsPagePreview } from '@/features/experience-sources/original-preview/prepare'
-import FileCitationView from '@/features/experience-sources/file-citation-view'
+import type { ExperienceSourceKind } from '@/modules/experience/contracts/types'
+import { needsPagePreview } from '@/flows/experience/original-preview/prepare'
+import FileCitationView from '@/flows/experience/library/file-citation-view'
 import { useState } from 'react'
 import { FileText, FileType } from 'lucide-react'
 import { SourceHeading } from './source-heading'
@@ -9,13 +9,13 @@ import {
   OriginalPreviewPlaceholder,
   sourceHeadingLayout,
   sourcePreviewLayout,
-} from '@/features/experience-sources/original-preview/placeholder'
-import { ExperienceSourceReader } from '@/features/experience-sources/source-reader'
-import ExperienceOriginalPreview from '@/features/experience-sources/original-preview'
+} from '@/flows/experience/original-preview/placeholder'
+import { ExperienceSourceReader } from '@/flows/experience/library/source-reader'
+import ExperienceOriginalPreview from '@/flows/experience/original-preview'
 import type {
   ExperienceSource,
   ExperienceSourceReadResult,
-} from '@/lib/experience-sources/types'
+} from '@/modules/experience/contracts/types'
 import { SourceActions } from './source-actions'
 
 export default function SourceDetailContent({
@@ -27,6 +27,7 @@ export default function SourceDetailContent({
   source,
   detail,
   onLoaded,
+  onRenamed,
   preparedOriginal,
   previewKind,
 }: {
@@ -38,6 +39,7 @@ export default function SourceDetailContent({
   source?: ExperienceSource
   detail: ExperienceSourceReadResult | null
   onLoaded: (next: ExperienceSourceReadResult) => void
+  onRenamed: (source: ExperienceSource) => void
   preparedOriginal?: Promise<Blob>
   previewKind?: ExperienceSourceKind | null
 }) {
@@ -90,9 +92,7 @@ export default function SourceDetailContent({
               versionId: actionDetail.version.id,
               name: source?.name ?? actionDetail.source.name,
             }}
-            onRenamed={(updatedSource) =>
-              onLoaded({ ...actionDetail, source: updatedSource })
-            }
+            onRenamed={onRenamed}
           />
         )}
       </header>

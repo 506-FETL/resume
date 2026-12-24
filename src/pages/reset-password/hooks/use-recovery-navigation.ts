@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { sanitizeAppRedirect } from '@/lib/auth/redirect'
+import { sanitizeAppRedirect } from '@/modules/identity/application/auth/redirect'
 import { RESET_PASSWORD_PATH } from '../const'
 import { useRecoveryStore } from '../store'
 

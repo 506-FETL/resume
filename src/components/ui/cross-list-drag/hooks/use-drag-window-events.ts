@@ -2,7 +2,7 @@ import type { RefObject, Dispatch, SetStateAction } from 'react'
 import { useEffect } from 'react'
 import type { DragSession } from '../types'
 import type { MotionValue } from 'motion/react'
-import type { DragPoint } from '@/lib/motion-drag'
+import type { DragPoint } from '@/lib/motion-behaviors/motion-drag'
 import { distanceBetween } from '../geometry'
 import {
   DRAG_ACTIVATION_DISTANCE,

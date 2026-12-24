@@ -1,5 +1,5 @@
-import type { AiMessage } from '@/lib/ai/types'
-import type { ExperienceSourceRelation } from '@/lib/experience-sources/types'
+import type { AiMessage } from '@/modules/assistant/contracts/types'
+import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
 
 export function restoreFileVersions(
   sources: ExperienceSourceRelation[],

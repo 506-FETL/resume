@@ -1,0 +1,2 @@
+provider	loading	runtime	consumer	symbols
+src/modules/creation/adapters/drafts.ts	static	browser	src/composition/creation/drafts.ts	export DraftChanged,export getDraftRevision,export loadImportDraft,export openImportDraft,export openTemplateCreationDraft,export subscribeDraft

@@ -1,10 +1,9 @@
 import { ArrowUpRight, FileText, LockKeyhole } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import type { JobSubmission } from '@/features/tracker/submission-types'
-import useTrackerStore from '../../../../store'
+import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
 
 interface Props {
-  jobId: string
+  onSubmit: () => void
   primary: JobSubmission | null
   legacy: JobSubmission[]
   onView?: () => void
@@ -12,7 +11,7 @@ interface Props {
 }
 
 export function CompactSubmission({
-  jobId,
+  onSubmit,
   primary,
   legacy,
   onView,
@@ -78,11 +77,7 @@ export function CompactSubmission({
         className='h-6 px-0 text-indigo-600 dark:text-indigo-400'
         size='sm'
         variant='link'
-        onClick={
-          primary || legacy.length
-            ? onView
-            : () => useTrackerStore.getState().requestSubmission(jobId)
-        }
+        onClick={primary || legacy.length ? onView : onSubmit}
       >
         {primary || legacy.length ? '查看投递详情' : '记录投递'}
       </Button>

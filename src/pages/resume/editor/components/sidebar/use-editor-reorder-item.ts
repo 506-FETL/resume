@@ -4,8 +4,8 @@ import {
   autoScrollAtEdge,
   MOTION_REORDER_TRANSITION,
 } from '@/components/ui/motion-reorder'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import type { DragAxis } from '@/lib/motion-drag'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import type { DragAxis } from '@/lib/motion-behaviors/motion-drag'
 
 export function useEditorReorderItem(
   id: string,

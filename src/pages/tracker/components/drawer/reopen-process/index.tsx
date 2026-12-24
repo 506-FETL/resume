@@ -1,6 +1,7 @@
+import { trackerBusinessDate } from '@/modules/tracker/contracts/follow-up'
 import { ListTree } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -21,15 +22,17 @@ import {
 } from '@/components/ui/select'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { DURATION } from '@/lib/motion'
-import { TrackerProcessError } from '@/lib/supabase/resume/tracker-companies'
+import {
+  TrackerProcessError,
+  getTrackerErrorMessage,
+} from '@/modules/tracker/contracts/errors'
 import useTrackerStore from '../../../store'
 import { APPLICATION_STATUS_CONFIG } from '../../../const'
-import type { ReopenProcessInput } from '@/features/tracker/types'
-import { getTrackerErrorMessage } from '../../../utils'
+import type { ReopenProcessInput } from '@/modules/tracker/contracts/jobs'
 import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/features/tracker/account-scope'
+} from '@/store/tracker/account-scope'
 import { openTrackerTarget } from '../../../store/open-target'
 import WorkflowDateField from '../workflow-date-field'
 
@@ -42,6 +45,8 @@ function ReopenForm({
     placement?: ReopenProcessInput['placement']
     jobId: string
     eventId: string
+    expectedRevision: number
+    expectedArchived: boolean
     target: ReopenProcessInput['target']
   }
 }) {
@@ -51,17 +56,13 @@ function ReopenForm({
   const [open, setOpen] = useState(true)
   const [target, setTarget] = useState(request.target)
 
-  const [date, setDate] = useState<string | null>(
-    new Date().toLocaleDateString('sv-SE'),
+  const [date, setDate] = useState<string | null>(() =>
+    trackerBusinessDate(new Date()),
   )
 
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
-
-  const archived = useTrackerStore(
-    (state) => state.jobs.find((job) => job.id === request.jobId)?.archived,
-  )
 
   const save = async () => {
     if (!date) return setError(new Error('请选择恢复日期'))
@@ -75,7 +76,7 @@ function ReopenForm({
       await useTrackerStore.getState().reopenProcess({
         ...request,
         placement:
-          request.target === target && !archived
+          request.target === target && !request.expectedArchived
             ? request.placement
             : undefined,
         target,
@@ -121,7 +122,7 @@ function ReopenForm({
         </DialogHeader>
         <div className='scrollbar-thin-subtle -mx-1 min-h-0 space-y-4 overflow-y-auto px-1'>
           <fieldset disabled={busy} className='space-y-4'>
-            {archived && (
+            {request.expectedArchived && (
               <p className='text-sm text-muted-foreground'>
                 恢复后会取消归档，并显示在当前岗位列表中。
               </p>

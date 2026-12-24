@@ -1,0 +1,296 @@
+// @vitest-environment jsdom
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
+import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { beforeEach, afterEach, expect, test, vi } from 'vitest'
+import { definition } from '../../../../../tests/support/playwright/template'
+import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
+import type { useCommentRealtime } from '@/flows/review/threads/hooks/use-comment-realtime'
+import { bootstrap, selection } from '@/flows/review/threads/__SPEC__/fixtures'
+import ResumeSharePage from '../index'
+// 这里只验证权限与草稿，提前编译懒加载的评论面板，避免把编译时间计入交互等待。
+import '../components/share-resume-comments'
+
+const { fetchShare, realtime, print, measured } = vi.hoisted(() => ({
+  fetchShare: vi.fn(),
+  realtime: vi.fn<typeof useCommentRealtime>(),
+  print: vi.fn(async () => {}),
+  measured: vi.fn(),
+}))
+
+vi.mock('@/composition/share/view', () => ({
+  fetchSharedResume: fetchShare,
+}))
+
+vi.mock('@/routes/share/view', () => ({ takeShareOpening: vi.fn() }))
+
+vi.mock('@/flows/review/threads/hooks/use-comment-realtime', () => ({
+  useCommentRealtime: realtime,
+}))
+
+vi.mock('@/lib/transport/supabase/client', () => ({
+  default: {
+    auth: {
+      onAuthStateChange: vi.fn(),
+      getSession: async () => ({ data: { session: null } }),
+    },
+  },
+}))
+
+vi.mock('@/flows/identity/hooks/use-current-user', () => ({
+  default: () => null,
+}))
+
+vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
+  useReducedMotion: () => true,
+}))
+
+vi.mock('@/modules/template/ui/pagination/use-resume-print', () => ({
+  useResumePrint: () => print,
+}))
+
+vi.mock('@/flows/template/components/resume/scaled-readonly-preview', () => ({
+  default: (props: {
+    appearance: { basics: { name: string } }
+    onDocumentStateChange: () => void
+  }) => {
+    measured(props.onDocumentStateChange)
+
+    return <p>{props.appearance.basics.name}</p>
+  },
+}))
+
+const view = {
+  snapshot: buildResumeSnapshot({
+    templateBinding: {
+      templateId: 'default',
+      templateVersion: 3,
+      source: 'official',
+    },
+    basics: { name: '候选人' },
+  }),
+  templateDefinition: definition,
+  displayName: '公开简历',
+  contentRevision: 'one',
+  sourceKind: 'current',
+  documentRevision: 1,
+}
+
+const access = {
+  shareId: 'link',
+  versionId: 3,
+  releaseId: 'release',
+  allowComments: true,
+  commentScopeId: 'scope',
+  commentAccessToken: 'test-session',
+  commentAccessExpiresAt: '2030-01-01',
+}
+
+function renderReader() {
+  return render(
+    <MemoryRouter initialEntries={['/share/view/local']}>
+      <Routes>
+        <Route path='/share/view/:token' element={<ResumeSharePage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+async function click(name: string, role = 'button') {
+  fireEvent.click(await screen.findByRole(role, { name }, { timeout: 2500 }))
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  fetchShare.mockReset().mockResolvedValue(view)
+  Object.assign(Element.prototype, { getAnimations: () => [] })
+})
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  Reflect.deleteProperty(Element.prototype, 'getAnimations')
+})
+
+test('首读失败可重试，空白密码无法提交，区分网络失败、错误密码和限流，验证成功后在刷新时沿用密码', async () => {
+  fetchShare
+    .mockRejectedValueOnce(new Error('离线'))
+    .mockResolvedValueOnce({ needPassword: true })
+    .mockRejectedValueOnce(new Error('网络失败'))
+    .mockResolvedValueOnce({ needPassword: true, wrongPassword: true })
+    .mockResolvedValueOnce({
+      needPassword: true,
+      wrongPassword: true,
+      rateLimited: true,
+    })
+
+  renderReader()
+  await click('重新加载')
+
+  const input = await screen.findByLabelText('访问密码')
+
+  fireEvent.change(input, { target: { value: '  ' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(screen.getByRole('button', { name: '查看简历' })).toBeDisabled()
+  expect(fetchShare).toHaveBeenCalledTimes(2)
+  fireEvent.change(input, { target: { value: ' 本地测试 ' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  await screen.findByText('暂时无法验证密码，请重试。')
+  await click('查看简历')
+  await screen.findByText('密码错误，请重试。')
+  await click('查看简历')
+  await screen.findByText('尝试过于频繁，请稍后再试。')
+  await click('查看简历')
+  await screen.findByText('候选人')
+  fireEvent(window, new Event('online'))
+
+  await waitFor(() =>
+    expect(fetchShare).toHaveBeenLastCalledWith(
+      'local',
+      '本地测试',
+      expect.objectContaining({ refresh: true, knownContentRevision: 'one' }),
+    ),
+  )
+})
+
+test('等当前文档排版就绪才可导出，缩放可切回适宽，访问失效后撤下简历和工具栏', async () => {
+  renderReader()
+  await screen.findByText('随编辑更新')
+  expect(screen.getByRole('button', { name: '准备中…' })).toBeDisabled()
+  act(() => measured.mock.lastCall![0]({ status: 'ready', signature: 'one' }))
+  await click('下载 PDF')
+  expect(print).toHaveBeenCalledOnce()
+
+  fireEvent.keyDown(screen.getByRole('combobox', { name: '文档显示比例' }), {
+    key: 'ArrowDown',
+  })
+
+  await click('75%', 'option')
+
+  expect(screen.getByRole('button', { name: '适宽' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  )
+
+  await click('适宽')
+
+  expect(screen.getByRole('button', { name: '适宽' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+
+  fetchShare.mockResolvedValueOnce({ unavailable: true })
+  fireEvent(window, new Event('focus'))
+  await screen.findByText('链接不可用')
+  expect(screen.queryByText('候选人')).toBeNull()
+})
+
+test('评论刷新单独轮换权限，正文已更新时取消旧选区并保留草稿，权限撤销后要求重新验证', async () => {
+  fetchShare.mockResolvedValue({ ...view, ...access })
+  renderReader()
+  await screen.findByRole('button', { name: '展开评论' })
+
+  const session = realtime.mock.lastCall![0]
+  const state = session.store.getState
+
+  act(() => {
+    state().replaceScope(bootstrap())
+    state().setDraft('thread', '未发送评论')
+    state().setSelection(selection)
+  })
+
+  fetchShare.mockResolvedValueOnce({
+    ...view,
+    ...access,
+    commentAccessToken: 'second',
+    documentRevision: 2,
+    contentRevision: 'two',
+  })
+
+  await act(async () => {
+    const updated = await session.refreshAccess!()
+
+    expect(updated).toMatchObject({ accessToken: 'second' })
+  })
+
+  await waitFor(() => expect(state().selection).toBeNull())
+  expect(state().contentNotice).toContain('内容已更新')
+  expect(state().draftsByThreadKey.thread).toBe('未发送评论')
+  await click('展开评论')
+  await screen.findByRole('dialog', { name: '简历评论' })
+  fetchShare.mockResolvedValueOnce({ needPassword: true })
+
+  await act(async () => {
+    await expect(session.refreshAccess!()).rejects.toMatchObject({
+      code: 'share_unavailable',
+    })
+  })
+
+  await screen.findByLabelText('访问密码')
+  expect(screen.queryByText('候选人')).toBeNull()
+})
+
+test('页面隐藏暂停校验，恢复可见时只发一次请求；离开中止在途校验', async () => {
+  const app = renderReader()
+
+  await screen.findByText('候选人')
+
+  const visible = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+
+  fireEvent(document, new Event('visibilitychange'))
+  fireEvent(window, new Event('focus'))
+  expect(fetchShare).toHaveBeenCalledOnce()
+  visible.mockReturnValue(false)
+
+  let finish!: (body: object) => void
+
+  fetchShare.mockImplementationOnce(
+    () =>
+      new Promise((done) => {
+        finish = done
+      }),
+  )
+
+  fireEvent(document, new Event('visibilitychange'))
+  fireEvent(window, new Event('online'))
+  expect(fetchShare).toHaveBeenCalledTimes(2)
+
+  const signal = fetchShare.mock.lastCall![2].signal
+
+  app.unmount()
+  expect(signal.aborted).toBe(true)
+  finish({ unavailable: true })
+})
+
+test('无分享标识时不读取资源；收到发布批次变更后重新验证权限', async () => {
+  const missing = render(
+    <MemoryRouter>
+      <ResumeSharePage />
+    </MemoryRouter>,
+  )
+
+  await screen.findByText('链接不可用')
+  expect(fetchShare).not.toHaveBeenCalled()
+  missing.unmount()
+
+  fetchShare
+    .mockResolvedValueOnce({ ...view, ...access })
+    .mockResolvedValueOnce({ unavailable: true })
+
+  renderReader()
+  await screen.findByRole('button', { name: '展开评论' })
+  act(() => realtime.mock.lastCall![0].onAccessInvalidated?.('stale_release'))
+  await screen.findByText('链接不可用')
+
+  expect(fetchShare).toHaveBeenLastCalledWith(
+    'local',
+    undefined,
+    expect.objectContaining({ accessToken: 'test-session', refresh: true }),
+  )
+})

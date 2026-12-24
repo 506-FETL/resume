@@ -1,13 +1,13 @@
 import { useBatchWrites } from './use-batch-writes'
-import type { ApplicationStatus } from '@/features/tracker/types'
+import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
 import { ChevronDown, Ellipsis, Trash2 } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useRef, useState } from 'react'
-import { useDelayedBusy } from '@/hooks/use-delayed-busy'
+import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
 import { Spinner } from '@/components/ui/spinner'
 import { Checkbox } from '@/components/ui/checkbox'
-import { useIsMobile } from '@/hooks/use-mobile'
+import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import {
@@ -36,9 +36,9 @@ import {
 import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/features/tracker/account-scope'
+} from '@/store/tracker/account-scope'
 import useTrackerStore from '../../store'
-import { getTrackerErrorMessage } from '../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 export default function BatchActions({
   selectableCount,
@@ -66,21 +66,12 @@ export default function BatchActions({
     useState<ApplicationStatus | null>(null)
 
   const [batchStatusOpen, setBatchStatusOpen] = useState(false)
-  const [confirmationCount, setConfirmationCount] = useState(0)
   const [pendingBatchDelete, setPendingBatchDelete] = useState(false)
 
   const [selectingAll, setSelectingAll] = useState(false)
   const selectedCount = selectedIds.size
   const all = selectedCount > 0 && selectedCount === selectableCount
   const showSelecting = useDelayedBusy(selectingAll)
-
-  const selectedJobs = useTrackerStore(
-    useShallow((state) =>
-      pendingBatchDelete
-        ? state.jobs.filter((job) => selectedIds.has(job.id))
-        : [],
-    ),
-  )
 
   const handleSelectAll = async () => {
     const scope = getTrackerAccountScope()
@@ -107,8 +98,12 @@ export default function BatchActions({
     })
   }
 
-  const { apply, busy } = useBatchWrites(handleExitSelectMode)
+  const { apply, busy, captureBatch } = useBatchWrites(handleExitSelectMode)
 
+  const [pendingSelection, setPendingSelection] =
+    useState<ReturnType<typeof captureBatch>>()
+
+  const confirmationCount = pendingSelection?.selectedIds.size ?? 0
   const showBusy = useDelayedBusy(busy)
   const disabled = busy || selectingAll || !selectedCount
 
@@ -116,7 +111,7 @@ export default function BatchActions({
   const handleBatchStatusChange = (newStatus: ApplicationStatus) => {
     if (newStatus === 'rejected' || newStatus === 'offer') {
       setPendingBatchStatus(newStatus)
-      setConfirmationCount(selectedCount)
+      setPendingSelection(captureBatch())
       setBatchStatusOpen(true)
 
       return
@@ -217,7 +212,7 @@ export default function BatchActions({
                 <DropdownMenuItem
                   variant='destructive'
                   onSelect={() => {
-                    setConfirmationCount(selectedCount)
+                    setPendingSelection(captureBatch())
                     setPendingBatchDelete(true)
                   }}
                 >
@@ -277,7 +272,8 @@ export default function BatchActions({
               onClick={() => {
                 setBatchStatusOpen(false)
 
-                if (pendingBatchStatus) apply(pendingBatchStatus)
+                if (pendingBatchStatus && pendingSelection)
+                  apply(pendingBatchStatus, pendingSelection)
               }}
             >
               确认
@@ -306,11 +302,12 @@ export default function BatchActions({
           <AlertDialogHeader>
             <AlertDialogTitle>确认删除选中的职位？</AlertDialogTitle>
             <AlertDialogDescription>
-              将永久删除当前选中的 {confirmationCount} 个职位，且无法恢复。
+              选中的 {confirmationCount}{' '}
+              个职位及其投递记录、原件和历次更正文件将永久删除，无法恢复。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <ul className='max-h-[35dvh] overflow-y-auto text-sm'>
-            {selectedJobs.map((job) => (
+            {pendingSelection?.jobs.map((job) => (
               <li
                 key={job.id}
                 className='border-b py-2 wrap-anywhere last:border-0'
@@ -327,7 +324,8 @@ export default function BatchActions({
               className='bg-destructive text-destructive-foreground hover:bg-destructive/90'
               onClick={() => {
                 setPendingBatchDelete(false)
-                apply('delete')
+
+                if (pendingSelection) apply('delete', pendingSelection)
               }}
             >
               确认删除

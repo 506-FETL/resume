@@ -2,10 +2,6 @@ import type { Suggestion } from '../types'
 import type { Issue } from '../components/analysis/source-document/utils'
 import { useState } from 'react'
 import { getErrorMessage } from '@/utils/error'
-import {
-  buildBatchOptimizationResult,
-  reviewItems,
-} from '../components/advanced-tools/formatter/utils'
 import { saveChanges } from '../components/advanced-tools/formatter/save'
 import useAtsStore from '../store'
 
@@ -29,41 +25,36 @@ export function useIssueSave(issue: Issue, onSaved: () => void) {
     const current = state.isReportAccountCurrent()
 
     const edits = Object.fromEntries(
-      suggestions.map((suggestion, i) => [
-        issue.finding.id + ':' + i,
-        suggestion,
-      ]),
+      suggestions.flatMap((suggestion, i) =>
+        suggestion.fixed ? [] : [[issue.finding.id + ':' + i, suggestion]],
+      ),
     )
 
     setSaving(true)
     setError('')
 
     try {
-      const items = reviewItems(report.findings, context.resume, edits).filter(
-        (item) => edits[item.id],
-      )
-
-      if (!items.length || items.some((item) => item.stale))
-        throw new Error('原文已变化，请重新检测。')
-      if (items.some((item) => !item.ready))
-        throw new Error('请先补全需要核对的字段。')
-
-      const batch = buildBatchOptimizationResult(
-        items,
-        items.map((item) => item.id),
-      )
-
       const saved = await saveChanges(
         context,
         report,
-        batch.chosen,
-        batch.edits,
+        edits,
         state.setAdvancedToolResumeContext,
       )
 
       if (saved) onSaved()
     } catch (e) {
-      if (current()) setError(getErrorMessage(e, '保存失败，请重试'))
+      if (!current()) return
+
+      setError(getErrorMessage(e, '保存失败，请重试'))
+
+      const latest = useAtsStore.getState()
+
+      // 自定义文字已写入后，原建议不再匹配正文。重新读取会显示待补记项或已提交的结果。
+      if (
+        latest.currentAtsConfig?.findings === report.findings &&
+        latest.appliedSuggestionDrafts(report)
+      )
+        await latest.reloadCurrentReport()
     } finally {
       setSaving(false)
     }

@@ -1,8 +1,8 @@
-import type { ResumeHistoryVersionListItem } from '@/lib/supabase/resume/history'
-import type { HistoryTimelineFilter as VersionFilterCriteria } from '@/lib/supabase/resume/history/queries/timeline'
+import type { ResumeHistoryVersionListItem } from '@/modules/resume/contracts/history'
+import type { HistoryTimelineFilter as VersionFilterCriteria } from '@/modules/resume/contracts/history-list'
 import { getVersionTitle } from './utils'
 
-export type { HistoryTimelineFilter as VersionFilterCriteria } from '@/lib/supabase/resume/history/queries/timeline'
+export type { VersionFilterCriteria }
 
 export type VersionSortOrder = VersionFilterCriteria['sort']
 

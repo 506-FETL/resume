@@ -2,13 +2,13 @@
 
 import type { GithubRefreshErrorCode } from './core.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
-import { corsPreflightResponse, isOriginAllowed } from '../shared/cors.ts'
-import { hasValidMaintenanceToken } from '../shared/maintenance-auth.ts'
+import { corsPreflightResponse, isOriginAllowed } from '../shared/http/cors.ts'
+import { hasValidMaintenanceToken } from '../shared/auth/maintenance-auth.ts'
 import {
   recordOperationMetric,
   scheduleBackground,
-} from '../shared/operation-metrics.ts'
-import { createRequestContext } from '../shared/request-context.ts'
+} from '../shared/monitor/operation-metrics.ts'
+import { createRequestContext } from '../shared/http/request-context.ts'
 import {
   APP_GITHUB_API_URL,
   APP_GITHUB_REPOSITORY_KEY,

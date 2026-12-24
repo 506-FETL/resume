@@ -3,8 +3,8 @@ import { Button } from '@/components/ui/button'
 import type {
   JobApplication,
   ApplicationStatus,
-} from '@/features/tracker/types'
-import { getApplicationStageProgress } from '@/features/tracker/workflow'
+} from '@/modules/tracker/contracts/jobs'
+import { getApplicationStageProgress } from '@/modules/tracker/domain/process/workflow'
 import { cn } from '@/lib/utils'
 import {
   ACTIVE_APPLICATION_STAGES,

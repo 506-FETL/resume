@@ -3,7 +3,7 @@
 import { Spinner } from '@/components/ui/spinner'
 import { useTheme } from 'next-themes'
 import { Toaster as Sonner, type ToasterProps } from 'sonner'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import {
   CircleCheckIcon,
   InfoIcon,

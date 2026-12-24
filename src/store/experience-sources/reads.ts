@@ -1,6 +1,10 @@
-import * as api from '@/lib/experience-sources/api'
-import { listArchivePage } from '@/lib/experience-sources/list-page'
-import type { ExperienceSourceReadResult } from '@/lib/experience-sources/types'
+import {
+  listExperienceSources,
+  readExperienceSource,
+  downloadExperienceSource,
+} from '@/composition/experience/sources'
+import { listArchivePage } from '@/composition/experience/catalog'
+import type { ExperienceSourceReadResult } from '@/modules/experience/contracts/types'
 
 import type { ExperienceSlice, SourcePage } from './types'
 import { pending, sourceReadKey, sourceRequestKey } from './runtime'
@@ -31,7 +35,7 @@ export const createReadsSlice: ExperienceSlice<'load' | 'read' | 'original'> = (
 
     // 搜索词可能包含私有资料名称，继续放在 POST 正文中。
     const page = query
-      ? api.listExperienceSources({ query, offset, limit: 10, kind })
+      ? listExperienceSources({ query, offset, limit: 10, kind })
       : listArchivePage(state.ownerId, offset, kind)
 
     const request = page
@@ -88,8 +92,13 @@ export const createReadsSlice: ExperienceSlice<'load' | 'read' | 'original'> = (
     if (pending.has(requestKey))
       return pending.get(requestKey) as Promise<ExperienceSourceReadResult>
 
-    const request = api
-      .readExperienceSource({ sourceId, versionId, offset, blockIds, limit })
+    const request = readExperienceSource({
+      sourceId,
+      versionId,
+      offset,
+      blockIds,
+      limit,
+    })
       .then((result) => {
         if (get().generation !== state.generation)
           throw new Error('账户已切换，请重新读取。')
@@ -135,8 +144,7 @@ export const createReadsSlice: ExperienceSlice<'load' | 'read' | 'original'> = (
     if (state.originals[key]) return state.originals[key]
     if (pending.has(requestKey)) return pending.get(requestKey) as Promise<Blob>
 
-    const request = api
-      .downloadExperienceSource({ sourceId, versionId })
+    const request = downloadExperienceSource({ sourceId, versionId })
       .then((blob) => {
         if (
           get().generation !== state.generation ||

@@ -2,13 +2,16 @@
 
 import * as React from 'react'
 import { motion, AnimatePresence, type HTMLMotionProps } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import {
   Slot,
   type WithAsChild,
 } from '@/components/animate-ui/primitives/animate/slot'
-import { useIsInView, type UseIsInViewOptions } from '@/hooks/use-is-in-view'
-import { getStrictContext } from '@/lib/get-strict-context'
+import {
+  useIsInView,
+  type UseIsInViewOptions,
+} from '@/hooks/viewport/use-is-in-view'
+import { getStrictContext } from '@/lib/react/get-strict-context'
 
 type Side = 'top' | 'bottom' | 'left' | 'right'
 

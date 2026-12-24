@@ -1,5 +1,8 @@
 import type { ReactElement } from 'react'
-import type { ORDERType, VisibilityItemsType } from '@/lib/schema'
+import type {
+  ORDERType,
+  VisibilityItemsType,
+} from '@/modules/resume/contracts/fields'
 import { Plus } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useRef, useState } from 'react'
@@ -20,8 +23,8 @@ import {
   DrawerTrigger,
 } from '@/components/ui/drawer'
 import { useMotionReorder } from '@/components/ui/motion-reorder'
-import { useIsMobile } from '@/hooks/use-mobile'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useIsMobile } from '@/hooks/viewport/use-mobile'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import useResumeStore from '@/store/resume/form'
 import { ITEMS } from '../../const'

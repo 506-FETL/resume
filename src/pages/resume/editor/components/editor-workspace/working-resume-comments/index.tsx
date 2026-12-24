@@ -1,8 +1,8 @@
 import type { RefObject } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { CommentBookmark } from '@/features/resume-comments/components/comment-bookmark.tsx'
-import { CommentSurface } from '@/features/resume-comments/components/comment-surface.tsx'
-import { useResumeCommentStore } from '@/features/resume-comments/context'
+import { CommentBookmark } from '@/flows/review/threads/components/threads/comment-bookmark.tsx'
+import { CommentSurface } from '@/flows/review/threads/components/panel/comment-surface.tsx'
+import { useResumeCommentStore } from '@/flows/review/threads/context'
 import { useWorkingDocumentCommentSync } from '../../../hooks/use-comment-review-mode'
 
 export function WorkingResumeComments({
@@ -11,8 +11,6 @@ export function WorkingResumeComments({
   rootRef,
   sourceLabel,
   currentUserId,
-  canCreate,
-  canModerateAll,
   open,
   bookmarkVisible,
   onOpenChange,
@@ -23,8 +21,6 @@ export function WorkingResumeComments({
   rootRef: RefObject<HTMLElement | null>
   sourceLabel: string
   currentUserId: string | null
-  canCreate: boolean
-  canModerateAll: boolean
   open: boolean
   bookmarkVisible: boolean
   onOpenChange: (open: boolean) => void
@@ -53,11 +49,7 @@ export function WorkingResumeComments({
       <CommentSurface
         rootRef={rootRef}
         sourceLabel={sourceLabel}
-        permissions={{
-          canCreate,
-          canModerateAll,
-          currentUserId,
-        }}
+        currentUserId={currentUserId}
         layoutRevision={layoutRevision}
         open={open}
         onOpenChange={onOpenChange}

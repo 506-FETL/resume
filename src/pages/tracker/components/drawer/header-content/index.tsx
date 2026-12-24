@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import type { useJobDrawer } from '../use-job-drawer'
 import { FocusButton } from '../../focus-button'
 import { Pencil, X } from 'lucide-react'

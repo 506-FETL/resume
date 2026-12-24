@@ -1,10 +1,11 @@
 import {
+  acknowledgeResumeRestores,
   createResumeHistoryVersion,
   deleteResumeHistoryVersion,
   updateResumeHistoryVersion,
-} from '@/lib/supabase/resume/history/queries'
-import { restoreResumeHistoryVersion } from '@/lib/supabase/resume/history/restore'
-import type { ResumeHistoryVersionRecord } from '@/lib/supabase/resume/history/types'
+} from '@/composition/resume/history/commands'
+import { restoreResumeHistoryVersion } from '@/composition/template/resume-history'
+import type { ResumeHistoryVersionRecord } from '@/modules/resume/contracts/history'
 import { toast } from 'sonner'
 import {
   normalizeHistoryVersion,
@@ -71,18 +72,35 @@ export function createVersionActions(
           return null
         }
 
-        const created = normalizeHistoryVersion(
-          await createResumeHistoryVersion({
+        const { replayed, ...saved } = await createResumeHistoryVersion(
+          {
             resume_id: resumeId,
             ...toVersionMutationPayload(draft),
             source_type: 'manual',
             snapshot: currentResume.snapshot,
             content_hash: nextHash,
             base_updated_at: currentResume.updatedAt,
-          }),
+          },
+          (owner) => {
+            if (
+              owner !== runtime.accountId ||
+              !isCurrent(runtime, get, generation, resumeId)
+            )
+              throw new Error('账号或简历已切换，请回到原账号核对版本')
+          },
         )
 
         if (!isCurrent(runtime, get, generation, resumeId)) return null
+
+        const created = normalizeHistoryVersion(saved)
+
+        if (replayed) {
+          toast.info('此前已保存该版本，正在刷新历史记录')
+          set({ saveDialogOpen: false })
+          await get().reload()
+
+          return null
+        }
 
         addCreatedVersion(created)
 
@@ -100,22 +118,26 @@ export function createVersionActions(
           set({ savingCurrent: false })
       }
     },
-    async updateVersionMetadata(versionId, draft) {
+    async updateVersionMetadata(original, draft) {
+      const versionId = original.id
       const versions = get().versions
       const targetVersion = versions.find((version) => version.id === versionId)
 
       if (!targetVersion) return null
-      if (!isMetadataDraftDirty(draft, targetVersion)) return targetVersion
+      if (!isMetadataDraftDirty(draft, original)) return targetVersion
 
       const generation = runtime.requestId
       const resumeId = get().resumeId
+
+      if (!resumeId) return null
 
       set({ savingMetadata: true })
 
       try {
         const updated = normalizeHistoryVersionListItem(
           await updateResumeHistoryVersion(
-            versionId,
+            resumeId,
+            original,
             toVersionMutationPayload(draft),
           ),
         )
@@ -141,90 +163,131 @@ export function createVersionActions(
           set({ savingMetadata: false })
       }
     },
-    async restoreVersion(versionId, strategy) {
-      const { resumeId, currentResume, versions } = get()
+    async restoreVersion(selection, strategy) {
+      const { resumeId, currentResume, versions, restoring } = get()
+      const { versionId, operationId, revision, generation } = selection
       const targetVersion = versions.find((version) => version.id === versionId)
+      const ownerId = runtime.accountId
 
-      if (
-        !resumeId ||
-        !currentResume ||
-        !targetVersion ||
-        get().currentResumeLoading ||
-        get().currentResumeError
-      )
-        return null
+      if (restoring) return null
 
-      const generation = runtime.requestId
+      const current = () =>
+        runtime.accountId === ownerId &&
+        isCurrent(runtime, get, generation, selection.resumeId)
+
+      if (!ownerId || !resumeId || !current()) return null
+
+      const intent = {
+        ownerId,
+        operationId,
+        resumeId,
+        currentUpdatedAt: revision,
+        targetVersion: {
+          id: versionId,
+          version_no: selection.targetNo,
+          updated_at: selection.targetRevision,
+        },
+      }
 
       set({ restoring: true })
 
       try {
-        const targetSnapshot = await get().loadVersionSnapshot(versionId)
+        // 旧弹窗仍能核实原操作，但不能凭新的简历或新修订再次发起恢复。
+        const request =
+          !currentResume ||
+          !targetVersion ||
+          currentResume.updatedAt !== revision ||
+          targetVersion.updated_at !== selection.targetRevision ||
+          targetVersion.version_no !== selection.targetNo ||
+          get().currentResumeLoading ||
+          get().currentResumeError
+            ? { ...intent, strategy, verificationOnly: true as const }
+            : strategy === 'with_backup'
+              ? {
+                  ...intent,
+                  strategy,
+                  currentSnapshot: currentResume.snapshot,
+                  currentContentHash: currentResume.contentHash,
+                }
+              : { ...intent, strategy }
 
-        if (!targetSnapshot || !isCurrent(runtime, get, generation, resumeId))
+        const receipt = await restoreResumeHistoryVersion(request, () => {
+          if (!current())
+            throw new Error('账号或简历已切换，请重新核对恢复记录')
+        })
+
+        if (!current()) return null
+
+        if (receipt.status === 'rejected' || receipt.status === 'unconfirmed') {
+          toast.error(
+            receipt.status === 'rejected'
+              ? receipt.message
+              : receipt.error.message,
+          )
+
           return null
+        }
 
-        const restoredVersion = normalizeHistoryVersion(
-          await restoreResumeHistoryVersion(
-            {
-              resumeId,
-              targetVersion,
-              targetSnapshot,
-              currentSnapshot: currentResume.snapshot,
-              currentContentHash: currentResume.contentHash,
-              currentUpdatedAt: currentResume.updatedAt,
-              strategy,
-            },
-            {
-              backupSaved(record) {
-                if (isCurrent(runtime, get, generation, resumeId))
-                  addCreatedVersion(normalizeHistoryVersion(record))
-              },
-              currentSaved(record, snapshot, contentHash) {
-                if (isCurrent(runtime, get, generation, resumeId))
-                  set({
-                    currentResume: {
-                      ...buildHistoryResumeOption(record),
-                      snapshot,
-                      contentHash,
-                    },
-                  })
-              },
-            },
-          ),
-        )
+        if (
+          receipt.status === 'replayed' ||
+          get().currentResume?.updatedAt !== revision
+        ) {
+          toast.info('此前已完成恢复，正在重新读取最新简历')
+          await get().reload()
 
-        if (!isCurrent(runtime, get, generation, resumeId)) return null
+          return null
+        }
 
-        addCreatedVersion(restoredVersion)
+        const restored = normalizeHistoryVersion(receipt.restored)
 
+        if (receipt.backup)
+          addCreatedVersion(normalizeHistoryVersion(receipt.backup))
+
+        set({
+          currentResume: {
+            ...buildHistoryResumeOption(receipt.current),
+            snapshot: restored.snapshot,
+            contentHash: receipt.contentHash,
+          },
+        })
+
+        addCreatedVersion(restored)
         toast.success('已恢复至所选版本')
 
-        return restoredVersion
+        acknowledgeResumeRestores(ownerId, resumeId, [operationId]).catch(
+          () => undefined,
+        )
+
+        return restored
       } catch (error) {
-        if (!isCurrent(runtime, get, generation, resumeId)) return null
+        if (!current()) return null
 
         toast.error(error instanceof Error ? error.message : '恢复版本失败')
 
         return null
       } finally {
-        if (isCurrent(runtime, get, generation, resumeId))
-          set({ restoring: false })
+        if (current()) set({ restoring: false })
       }
     },
-    async deleteVersion(versionId) {
+    async deleteVersion(target, generation) {
+      const { versionId, resumeId } = target
+
+      if (
+        !isCurrent(runtime, get, generation, resumeId) ||
+        runtime.accountId !== target.ownerId ||
+        get().deletingVersionId
+      )
+        return false
+
       const versions = get().versions
       const targetVersion = versions.find((version) => version.id === versionId)
 
       if (!targetVersion) return false
 
-      const generation = runtime.requestId
-      const resumeId = get().resumeId
-
       set({ deletingVersionId: versionId })
 
       try {
-        await deleteResumeHistoryVersion(versionId)
+        await deleteResumeHistoryVersion(target)
 
         if (!isCurrent(runtime, get, generation, resumeId)) return false
 

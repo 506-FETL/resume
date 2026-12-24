@@ -1,4 +1,4 @@
-import type { ResumeTemplateBinding } from '@/lib/schema'
+import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 
 export interface TemplateSwitchUndoRecord {
   operationId: string

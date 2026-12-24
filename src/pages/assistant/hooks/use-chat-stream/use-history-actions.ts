@@ -1,18 +1,29 @@
-import type { useQueueDrain } from './use-queue-drain'
-import type { useRunSend } from './use-run-send'
-import { interruption } from './interruption'
-import { messageText } from './messages'
-import type { AiMessage, AiUserReference } from '@/lib/ai/types'
+import type { useQueueDrain } from './queue/use-queue-drain'
+import type { useRunSend } from './send/use-run-send'
+import { interruption } from './response/interruption'
+import type {
+  AiMessage,
+  AiUserReference,
+} from '@/modules/assistant/contracts/types'
+import {
+  captureMessageBranch,
+  messageText,
+} from '@/modules/assistant/domain/message-branch'
+import type { MessageBranch } from '@/modules/assistant/contracts/history'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
-import { createSkillReferences } from '@/lib/ai/skills/references'
-import { getUserReferences, uniqueReferences } from '@/lib/ai/references'
-import type { AssistantSubmission } from '@/store/assistant/composer-slice'
-import { resolveActiveResumeId } from '@/lib/ai/active-resume'
-import { freezeSourceScope, peekSourceScope } from '../../store/source-scope'
-import { assistantRunner as runner } from '@/store/assistant/assistant-run'
+import { createSkillReferences } from '@/modules/assistant/skills/references'
+import {
+  getUserReferences,
+  uniqueReferences,
+} from '@/modules/assistant/application/references'
+import type { AssistantSubmission } from '@/store/assistant/slices/composer-slice'
+import { resolveActiveResumeId } from '@/flows/assistant/active-resume'
+import { peekSourceScope } from '../../store/source-scope'
+import { freezeSourceScope } from '@/modules/assistant/domain/source-scope'
+import { assistantRunner as runner } from '@/flows/assistant/tools/assistant-run'
 import useUserStore from '@/store/user'
-import { getErrorMessage } from '@/utils'
+import { getErrorMessage } from '@/utils/error'
 import useAssistantStore from '../../store'
 
 export function useHistoryActions(
@@ -25,6 +36,7 @@ export function useHistoryActions(
       references: AiUserReference[],
       boundary: AiMessage,
       historicalScope = true,
+      editBranch?: MessageBranch,
     ) => {
       const state = useAssistantStore.getState()
       const ownerId = useUserStore.getState().currentUser?.id
@@ -45,7 +57,7 @@ export function useHistoryActions(
       const explicitSources = freezeSourceScope([], references)
 
       const sources = historicalScope
-        ? (savedScope?.sources ?? freezeSourceScope([], references))
+        ? (savedScope?.sources ?? explicitSources)
         : explicitSources.length
           ? explicitSources
           : peekSourceScope({
@@ -73,9 +85,32 @@ export function useHistoryActions(
         sources: freezeSourceScope(sources, references),
       }
 
+      let expected: MessageBranch
+
+      try {
+        // 页首为助手时，补页前就锁定已见消息。不能用稍后加载的列表替换原依据。
+        expected =
+          editBranch ??
+          captureMessageBranch(
+            state.messages,
+            boundary.role === 'user'
+              ? boundary
+              : (state.messages[0] ?? boundary),
+          )
+      } catch (error) {
+        toast.error(getErrorMessage(error))
+
+        return
+      }
+
       runner
         .start(async () => {
-          const outcome = await runSend(text, references, boundary, submission)
+          const outcome = await runSend(
+            text,
+            references,
+            { boundary, expected },
+            submission,
+          )
 
           if (
             outcome === 'paused' ||
@@ -115,7 +150,7 @@ export function useHistoryActions(
 
     let lastUser: AiMessage | null = null
 
-    // 从后往前定位用户消息，持久截断和重新追加统一由 runSend 执行。
+    // 从后往前定位用户消息，替换分支统一交给 runSend 执行。
     for (let i = messages.length - 1; i >= 0; i--) {
       if (messages[i].role === 'user') {
         lastUser = messages[i]
@@ -187,12 +222,13 @@ export function useHistoryActions(
     [runHistory],
   )
 
-  // 编辑历史用户消息后重新生成：截断该用户消息及之后的所有消息，用新文本重跑
+  // 编辑期间保留原分支。提交成功后服务端同时写入替代消息。
   const editUserMessageAndRerun = useCallback(
     (
       userMessageId: string,
       newText: string,
-      selectedReferences?: AiUserReference[],
+      selectedReferences: AiUserReference[],
+      editBranch: MessageBranch,
     ) => {
       const {
         messages,
@@ -215,18 +251,15 @@ export function useHistoryActions(
 
       if (ui < 0) return
 
-      const selected =
-        selectedReferences ?? getUserReferences(messages[ui].parts)
-
-      if (!trimmed && !selected.length) return
+      if (!trimmed && !selectedReferences.length) return
 
       try {
         const references = uniqueReferences([
-          ...selected,
+          ...selectedReferences,
           ...createSkillReferences(trimmed),
         ])
 
-        runHistory(trimmed, references, messages[ui], false)
+        runHistory(trimmed, references, messages[ui], false, editBranch)
       } catch (error) {
         toast.error('无法调用技能', { description: getErrorMessage(error) })
       }

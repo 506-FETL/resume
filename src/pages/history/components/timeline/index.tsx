@@ -1,9 +1,12 @@
-import { useSharedLayoutId } from '@/hooks/use-shared-layout-id'
+import { useSharedLayoutId } from '@/hooks/rendering/use-shared-layout-id'
 import type { HistorySelection } from '../../types'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { LayoutGroup } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { HistoryTimelineSkeleton } from '@/components/page-skeletons/history'
+import {
+  HistoryTimelineSkeleton,
+  HistoryVersionRowsSkeleton,
+} from '@/app/page-skeletons/history'
 import { Button } from '@/components/ui/button'
 import {
   DEFAULT_VERSION_FILTER,
@@ -15,7 +18,6 @@ import useHistoryStore from '../../store'
 import HistoryLoadError from '../shared/history-load-error'
 import CurrentVersionCard from './current-version-card'
 import TimelineEmptyState from './empty-state'
-import TimelineLoadingState from './loading-state'
 import VersionCard from './version-card'
 import TimelinePagination from './pagination'
 import VersionFilterBar from './version-filter-bar'
@@ -190,7 +192,7 @@ export default function HistoryTimeline({
               onSelectEntry={onSelectEntry}
             />
           ))}
-          {!versionsLoaded && !versionsError && <TimelineLoadingState />}
+          {!versionsLoaded && !versionsError && <HistoryVersionRowsSkeleton />}
           {hasFilter && versionsLoaded && timelineVersions.length === 0 && (
             <TimelineEmptyState
               onReset={() => changeFilter(DEFAULT_VERSION_FILTER)}

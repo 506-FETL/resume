@@ -2,7 +2,7 @@ import * as React from 'react'
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
 
 import { cn } from '@/lib/utils'
-import { getPopperAnimationProps } from '@/lib/popper-animation'
+import { getPopperAnimationProps } from '@/lib/motion-behaviors/popper-animation'
 import { CheckIcon, ChevronRightIcon } from 'lucide-react'
 
 function DropdownMenu({

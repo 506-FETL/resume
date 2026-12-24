@@ -1,7 +1,7 @@
 'use client'
 
 import type { SpringOptions, MotionValue, HTMLMotionProps } from 'motion/react'
-import type { UseIsInViewOptions } from '@/hooks/use-is-in-view'
+import type { UseIsInViewOptions } from '@/hooks/viewport/use-is-in-view'
 
 export type SlidingNumberRollerProps = {
   prevValue: number

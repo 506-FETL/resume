@@ -1,8 +1,8 @@
-import { optimizeLayout } from '@/features/optimize/layout'
+import { optimizeLayout } from '@/modules/optimization/ui/workspace/layout'
 import type { Scores, ScoreKey } from '../../types'
 import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
-import { AtsScoreDial } from '@/components/resume/ats-score-dial'
+import { AtsScoreDial } from '@/modules/optimization/ui/ats-score-dial'
 import { Button } from '@/components/ui/button'
 import {
   Collapsible,
@@ -10,8 +10,8 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
 import { Progress } from '@/components/ui/progress'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { isAtsFindingPending } from '@/lib/ats/status'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import { isAtsFindingPending } from '@/modules/optimization/domain/ats/status'
 import { cn } from '@/lib/utils'
 import { SCORE_LABELS } from '../../const'
 import useAtsStore from '../../store'

@@ -14,7 +14,7 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { CalendarSkeleton } from '@/components/loading-skeleton'
 import { useHistoryMotion } from '../../../hooks/use-history-motion'
-import { historyComponent } from '../../../utils/load-component'
+import { loadComponent } from '@/lib/loading/load-component'
 import VersionJobPicker from '../version-job-picker'
 import VersionTagInput from '../tag-input'
 
@@ -26,7 +26,7 @@ interface VersionMetadataFieldsProps {
 const Calendar = createDeferredComponent<
   ComponentProps<typeof import('@/components/ui/calendar').Calendar>
 >(
-  historyComponent(() => import('@/components/ui/calendar'), 'Calendar'),
+  loadComponent(() => import('@/components/ui/calendar'), 'Calendar'),
   '投递日期',
   <CalendarSkeleton />,
   { wrapFallback: false },

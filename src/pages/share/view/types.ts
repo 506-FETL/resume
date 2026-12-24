@@ -1,6 +1,6 @@
 import type { ShareCommentAccess } from './hooks/use-share-comment-access'
-import type { TemplateDefinition } from '@/lib/resume-template/definition-schema'
-import type { PersistedResumeSnapshot } from '@/lib/schema'
+import type { TemplateDefinition } from '@/modules/template/domain/definition-schema'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 
 export type ViewState =
   | { phase: 'loading' }
@@ -18,7 +18,6 @@ export type ViewState =
       releaseNo: number | null
       versionId: number
       documentRevision: number
-      allowComments: boolean
       projectionReferenceDate: string | undefined
       commentAccess: ShareCommentAccess | null
     }

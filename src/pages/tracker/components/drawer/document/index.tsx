@@ -1,6 +1,6 @@
 import { createDeferredComponent } from '@/components/deferred-content'
 import PreparationActions from './preparation-actions'
-import { jobContextUrl } from '@/lib/job-context'
+import { jobContextUrl } from '@/routes/tracker/job-context-url'
 import type { ResumePreviewData } from '../types'
 import { ArrowLeftRight } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -17,7 +17,7 @@ import {
   useTrackerResumePreview,
 } from '../../../lib/resume-resources'
 import useTrackerStore from '../../../store'
-import { getTrackerErrorMessage } from '../../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 const SharedResumePreview = createDeferredComponent<{
   data: ResumePreviewData
@@ -70,7 +70,7 @@ export default function DrawerDocument() {
     try {
       await useTrackerStore
         .getState()
-        .saveJobFields(jobId, { resume_id: value })
+        .saveJobFields(jobId, { resume_id: value }, { resume_id: resumeId })
 
       if (
         version === bindingVersionRef.current &&

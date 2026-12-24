@@ -1,4 +1,4 @@
-import type { AiMessage } from '@/lib/ai/types'
+import type { AiMessage } from '@/modules/assistant/contracts/types'
 import { AnimatePresence, useIsPresent } from 'motion/react'
 import { useEffect, useRef } from 'react'
 import {
@@ -16,11 +16,11 @@ import { TextPart } from '../../message-bubble/text-part'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAssistantNavigation } from '../../../hooks/use-assistant-navigation'
 import { useChatStream } from '../../../hooks/use-chat-stream'
-import { useMessageRowKeys } from '../../../hooks/use-message-row-keys'
+import { useMessageRowKeys } from '../../../hooks/conversation/use-message-row-keys'
 import {
   isCurrentMessageView,
   useMessageTarget,
-} from '../../../hooks/use-message-target'
+} from '../../../hooks/conversation/use-message-target'
 import useAssistantStore from '../../../store'
 import type { MessageViewSnapshot } from '../types'
 import { MessageRow } from '../message-row'

@@ -2,7 +2,7 @@ import type {
   ExampleRef,
   TemplateCardSummary,
   TemplateCatalogItem,
-} from '@/lib/resume-template/source/types'
+} from '@/modules/template/contracts/source'
 
 export interface TemplatePageState {
   previewTarget: TemplateCardSummary | null

@@ -1,7 +1,7 @@
-import type { ViewMode } from '@/features/tracker/types'
+import type { ViewMode } from '@/modules/tracker/contracts/jobs'
 import { DesktopForm } from './desktop-form'
 import { FirstEntry } from '../../first-entry'
-import { restoreDialogFocus } from '@/lib/dialog-focus'
+import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { useAddJob } from './use-add-job'
 import {
   AlertDialog,

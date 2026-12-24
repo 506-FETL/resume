@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button'
-import { RESUME_LIBRARY_PAGE_SIZE } from '@/lib/supabase/resume/library'
+import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/resume/contracts/catalog'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { MouseEvent, RefObject } from 'react'
 import useResumeListStore from '@/store/resume-library'

@@ -1,4 +1,4 @@
-import type { ResumeAppearanceConfig } from '@/lib/schema'
+import type { ResumeAppearanceConfig } from '@/modules/resume/contracts/schema/config/appearance'
 
 export const FINE_SPACING_FIELDS = [
   {

@@ -1,4 +1,4 @@
-import type { AiMessage } from '@/lib/ai/types'
+import type { AiMessage } from '@/modules/assistant/contracts/types'
 import dayjs from 'dayjs'
 import { Check, Copy, Pencil, RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
 import { MessageFooter } from '@/components/ui/message'
-import { visibleMessageText } from '@/lib/ai/references'
+import { visibleMessageText } from '@/modules/assistant/application/references'
 import { cn } from '@/lib/utils'
 
 interface MessageActionsProps {

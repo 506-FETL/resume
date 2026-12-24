@@ -1,5 +1,7 @@
-import type { ResumePreviewRequest } from '@/features/resume-preview/preview-types'
-import type { ResumeItem } from '@/store/resume-library/item'
+import { toast } from 'sonner'
+import { deleteLibraryResumes } from '@/flows/resume/delete-library-resumes'
+import type { ResumePreviewRequest } from '@/flows/template/preview/preview-types'
+import type { ResumeItem } from '@/store/resume-library/items/item'
 import useResumeListStore from '@/store/resume-library'
 import DeleteResumeDialog from '../delete-resume-dialog'
 import EditResumeDialog from '../edit-resume-dialog'
@@ -9,6 +11,7 @@ export type CardAction = '放大预览' | '编辑信息' | '删除简历'
 
 export default function CardDialogs({
   action,
+  generation,
   resume,
   request,
   onEdit,
@@ -17,6 +20,7 @@ export default function CardDialogs({
   onOpenChange,
 }: {
   action: CardAction
+  generation: number
   resume: ResumeItem
   request: ResumePreviewRequest
   onEdit: () => void
@@ -51,10 +55,16 @@ export default function CardDialogs({
   return (
     <DeleteResumeDialog
       {...control}
-      local={!!resume.isOffline}
+      resume={resume}
       resumeName={name}
-      onConfirm={() => {
-        useResumeListStore.getState().deleteResume(resume.resume_id)
+      onConfirm={(targets) => {
+        if (generation !== useResumeListStore.getState().libraryGeneration)
+          toast.error('登录状态已变更，请重新选择简历')
+        else
+          deleteLibraryResumes(targets, true).catch(() =>
+            toast.error('删除结果无法确认，请刷新后核对'),
+          )
+
         onOpenChange(false)
       }}
       onDeletedClose={onDeletedClose}

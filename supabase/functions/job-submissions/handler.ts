@@ -1,14 +1,14 @@
-import { corsPreflightResponse, isOriginAllowed } from '../shared/cors.ts'
-import { createRequestContext } from '../shared/request-context.ts'
+import { corsPreflightResponse, isOriginAllowed } from '../shared/http/cors.ts'
+import { createRequestContext } from '../shared/http/request-context.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 import {
   authenticateSupabaseUser,
   SupabaseAuthenticationError,
-} from '../shared/supabase-auth.ts'
+} from '../shared/auth/supabase-auth.ts'
 import { UUID, BUCKET } from './constants.ts'
+import { cleanupDeletedSubmissionFiles } from './cleanup.ts'
 import { readSubmissionMaterial } from './read.ts'
-import { validateSubmissionFile } from './files.ts'
-import { validBoardPlacement } from './board-placement.ts'
+import { saveSubmissionMaterial, UNCONFIRMED } from './save-material.ts'
 
 export async function handleSubmissionRequest(request: Request) {
   if (request.method === 'OPTIONS')
@@ -43,8 +43,6 @@ export async function handleSubmissionRequest(request: Request) {
       auth: { persistSession: false, autoRefreshToken: false },
     },
   )
-
-  let uploadedPath: string | null = null
 
   try {
     const { userId } = await authenticateSupabaseUser({
@@ -86,16 +84,43 @@ export async function handleSubmissionRequest(request: Request) {
 
     const form = await bodyRequest.formData()
 
-    const input = JSON.parse(String(form.get('input') ?? '{}')) as Record<
-      string,
-      unknown
-    >
+    let input: Record<string, unknown>
+
+    try {
+      input = JSON.parse(String(form.get('input') ?? '{}'))
+    } catch {
+      return respond({ error: '请求内容无效' }, 400)
+    }
 
     if (!input || typeof input !== 'object' || Array.isArray(input))
       return respond({ error: '请求内容无效' }, 400)
 
     const id = String(input.id ?? '')
     const action = input.action
+
+    if (action === 'cleanup-deleted-files') {
+      if (input.ownerId !== userId || form.has('file'))
+        return respond({ error: '请核对当前账号。' }, 403)
+
+      const result = await cleanupDeletedSubmissionFiles(
+        userId,
+        async () => {
+          const { data, error } = await admin.rpc(
+            'pending_deleted_submission_files',
+            {
+              p_owner: userId,
+            },
+          )
+
+          if (error) throw error
+
+          return data
+        },
+        (paths) => admin.storage.from(BUCKET).remove(paths),
+      )
+
+      return respond(result)
+    }
 
     if (!UUID.test(id)) return respond({ error: '记录编号无效' }, 400)
 
@@ -111,16 +136,16 @@ export async function handleSubmissionRequest(request: Request) {
       })
 
     if (
-      !['record', 'correct-material', 'update-details', 'resolve'].includes(
-        String(action),
-      )
+      action !== 'record' &&
+      action !== 'correct-material' &&
+      action !== 'correct-details' &&
+      action !== 'resolve'
     )
       return respond({ error: '操作无效' }, 400)
 
-    const jobId = String(input.jobId ?? '')
-    const kind = input.materialKind
-
     if (action === 'resolve') {
+      const jobId = String(input.jobId ?? '')
+
       if (!UUID.test(jobId)) return respond({ error: '岗位编号无效' }, 400)
 
       const { data, error } = await admin.rpc('resolve_job_submission', {
@@ -135,7 +160,7 @@ export async function handleSubmissionRequest(request: Request) {
     }
 
     const isCorrection =
-      action === 'correct-material' || action === 'update-details'
+      action === 'correct-material' || action === 'correct-details'
 
     if (
       isCorrection &&
@@ -145,14 +170,6 @@ export async function handleSubmissionRequest(request: Request) {
     )
       return respond({ error: '请填写 1000 字以内的更正原因' }, 400)
 
-    if (
-      action !== 'update-details' &&
-      (!UUID.test(jobId) ||
-        !['pending', 'platform', 'file'].includes(String(kind)))
-    )
-      return respond({ error: '岗位或材料来源无效' }, 400)
-    if (action === 'correct-material' && kind === 'pending')
-      return respond({ error: '请选择更正后的原件' }, 400)
     if (
       input.submittedOn != null &&
       (typeof input.submittedOn !== 'string' ||
@@ -169,20 +186,25 @@ export async function handleSubmissionRequest(request: Request) {
         (typeof input.note !== 'string' || input.note.length > 4000))
     )
       return respond({ error: '渠道或备注过长' }, 400)
-    if (
-      kind === 'platform' &&
-      (!UUID.test(String(input.resumeId ?? '')) ||
-        (input.versionId != null &&
-          (!Number.isSafeInteger(input.versionId) ||
-            Number(input.versionId) <= 0)))
-    )
-      return respond({ error: '简历版本无效' }, 400)
 
-    if (action === 'update-details') {
+    if (action === 'correct-details') {
+      const expected = input.expected
+
+      if (
+        input.ownerId !== userId ||
+        !expected ||
+        typeof expected !== 'object' ||
+        !['submittedOn', 'channel', 'note'].every(
+          (key) => Object.hasOwn(input, key) && Object.hasOwn(expected, key),
+        )
+      )
+        return respond({ error: '请重新读取投递详情后再更正。' }, 409)
+
       const { data, error } = await admin.rpc('update_job_submission_details', {
         p_user_id: userId,
         p_id: id,
         p_input: {
+          expected,
           submittedOn: input.submittedOn ?? null,
           channel: input.channel ?? null,
           note: input.note ?? null,
@@ -195,142 +217,18 @@ export async function handleSubmissionRequest(request: Request) {
       return respond(data)
     }
 
-    // Ownership before accepting/uploading bytes. The RPC checks again under lock.
-    const placement = action === 'record' ? input.boardPlacement : null
-
-    if (placement != null && !validBoardPlacement(placement, jobId))
-      return respond({ error: '目标位置无效，请取消并重新拖动。' }, 400)
-
-    const { data: job, error: ownershipError } = await admin
-      .from('company')
-      .select('id')
-      .eq('id', jobId)
-      .eq('user_id', userId)
-      .maybeSingle()
-
-    if (ownershipError) throw ownershipError
-    if (!job) return respond({ error: '岗位不存在' }, 404)
-
-    if (action === 'correct-material') {
-      const { data: original, error: originalError } = await admin
-        .from('job_submissions')
-        .select('material_kind')
-        .eq('id', id)
-        .eq('job_id', jobId)
-        .eq('user_id', userId)
-        .maybeSingle()
-
-      if (originalError) throw originalError
-      if (!original) return respond({ error: '投递记录不存在' }, 404)
-      if (original.material_kind === 'pending')
-        return respond({ error: '这条投递没有原件可更正' }, 409)
-    }
-
-    let material: Record<string, unknown> = { kind }
-
-    if (kind === 'platform') {
-      material = {
-        kind,
-        resumeId: input.resumeId,
-        versionId: input.versionId ?? null,
-      }
-    } else if (kind === 'file') {
-      const file = form.get('file')
-
-      if (!(file instanceof File) || file.name.length > 255)
-        return respond({ error: '请选择有效原文件' }, 400)
-
-      const checked = await validateSubmissionFile(file)
-      const path = `${userId}/${id}/${crypto.randomUUID()}.${checked.extension}`
-
-      const { error } = await admin.storage
-        .from(BUCKET)
-        .upload(path, checked.bytes, {
-          contentType: checked.mime,
-          upsert: false,
-        })
-
-      if (error) throw error
-
-      uploadedPath = path
-      material = {
-        kind,
-        path,
-        name: file.name,
-        mime: checked.mime,
-        size: file.size,
-        hash: checked.hash,
-      }
-    }
-
-    const { data, error } = await admin.rpc(
-      placement ? 'save_board_job_submission' : 'save_job_submission_material',
-      {
-        p_user_id: userId,
-        p_id: id,
-        p_job_id: jobId,
-        p_input:
-          action !== 'record'
-            ? {}
-            : {
-                submittedOn: input.submittedOn ?? null,
-                channel: input.channel ?? null,
-                note: input.note ?? null,
-              },
-        p_material: material,
-        ...(placement
-          ? { p_placement: placement }
-          : {
-              p_supplement: action !== 'record',
-              p_replace: action === 'correct-material',
-              p_reason:
-                action === 'correct-material'
-                  ? String(input.reason).trim()
-                  : '',
-            }),
-      },
-    )
-
-    if (error) throw error
-
-    if (uploadedPath) {
-      const { data: saved, error: readError } = await admin
-        .from('job_submissions')
-        .select('file_path')
-        .eq('id', id)
-        .eq('user_id', userId)
-        .single()
-
-      if (readError) {
-        // Unknown transaction outcome: do not delete a potentially committed file.
-        uploadedPath = null
-
-        throw readError
-      }
-      if (saved.file_path !== uploadedPath)
-        await admin.storage.from(BUCKET).remove([uploadedPath])
-
-      uploadedPath = null
-    }
-
-    return respond(data)
+    return await saveSubmissionMaterial({
+      admin,
+      userId,
+      id,
+      action,
+      input,
+      form,
+      respond,
+    })
   } catch (error) {
-    if (uploadedPath) {
-      // PostgREST transport errors can hide a committed transaction. Check before cleanup.
-      const { data: referenced, error: checkError } = await admin
-        .from('job_submissions')
-        .select('id')
-        .eq('file_path', uploadedPath)
-        .maybeSingle()
-
-      if (!checkError && !referenced)
-        await admin.storage.from(BUCKET).remove([uploadedPath])
-    }
-
     if (error instanceof SupabaseAuthenticationError)
       return respond({ error: '请重新登录' }, 401)
-    if (error instanceof SyntaxError)
-      return respond({ error: '请求内容无效' }, 400)
 
     const message =
       error instanceof Error
@@ -340,13 +238,23 @@ export async function handleSubmissionRequest(request: Request) {
     const known: Record<string, string> = {
       tracker_board_conflict: '目标列已变化，请取消并重新拖动。',
       invalid_board_placement: '目标位置无效，请取消并重新拖动。',
+      workflow_revision_conflict:
+        '岗位流程已有更新，请核对最新进度后重新记录投递。',
       active_process_conflict:
         '这家公司已有进行中的岗位，请先结束该流程，或修改公司的并行规则。',
+      submission_details_changed: '投递详情已变化，请重新打开并核对后再更正。',
       submission_already_recorded:
         '这个岗位已经记录过投递，请刷新后查看或更正原记录。',
       submission_needs_resolution: '请先从历史记录中选择本岗位的投递留档。',
       submission_already_selected: '已经选定其他投递留档，请刷新后查看。',
       material_original_missing: '这条投递没有原件可更正。',
+      invalid_correction_operation: '更正编号无效，请刷新页面后重试。',
+      correction_operation_conflict:
+        '该编号已用于其他更正，请刷新页面后核对原件。',
+      material_correction_stale: '投递原件已有更新，请刷新页面后核对原件。',
+      material_correction_superseded:
+        '本次更正已保存，此后原件又有更正，请刷新页面核对。',
+      material_source_changed: '云端简历已更新，请核对当前内容后重新保存。',
     }
 
     if (known[message])
@@ -376,7 +284,7 @@ export async function handleSubmissionRequest(request: Request) {
               ? '指定模板版本不可用，请保留表单并重试'
               : invalid
                 ? message
-                : '保存未能确认，请保留本次操作编号后重试',
+                : UNCONFIRMED,
       },
       conflict ? 409 : denied ? 403 : invalid ? 400 : 503,
     )

@@ -2,9 +2,17 @@ import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 import 'dayjs/locale/zh-cn'
 
-// 加载插件和语言包
 dayjs.extend(relativeTime)
 dayjs.locale('zh-cn')
+
+// 选择器的创建时间始终用相对值，超过一个月也不切换为日历日期。
+export function formatFromNow(createdAt: string) {
+  if (!createdAt) return '未知'
+
+  const date = dayjs(createdAt)
+
+  return date.isValid() ? date.locale('zh-cn').fromNow() : '无效日期'
+}
 
 /**
  * 格式化相对时间

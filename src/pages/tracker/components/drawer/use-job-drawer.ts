@@ -1,10 +1,11 @@
-import { useSharedLayoutId } from '@/hooks/use-shared-layout-id'
+import type { JobDeletionTarget } from '@/modules/tracker/contracts/commands'
+import { useSharedLayoutId } from '@/hooks/rendering/use-shared-layout-id'
 import { DrawerEditForm, DrawerStageDetail } from './deferred-sections'
 import { useSearchParams } from 'react-router-dom'
 import type { ComponentProps } from 'react'
-import type { ApplicationStatus } from '@/features/tracker/types'
+import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
 import type { DrawerTab } from '../../types'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import {
   useEffect,
   useCallback,
@@ -15,13 +16,14 @@ import {
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import type { Drawer } from '@/components/ui/drawer'
-import { useIsMobile } from '@/hooks/use-mobile'
+import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import { APPLICATION_STATUS_ORDER } from '../../const'
 import {
+  captureJobDeletion,
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
   isTrackerAccountScopeError,
-} from '@/features/tracker/account-scope'
+} from '@/store/tracker/account-scope'
 import { getTrackerConflictAction } from '../../store/conflict'
 import useTrackerStore from '../../store'
 import {
@@ -29,7 +31,7 @@ import {
   showStatusChangeError,
 } from '../../store/status-change'
 import { selectTrackerDrawerJob } from '../../store/selectors'
-import { getTrackerErrorMessage } from '../../utils'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 type ConfirmKind = 'reject' | 'delete' | 'jump-offer'
 
@@ -69,6 +71,10 @@ export function useJobDrawer(embedded?: 'board' | 'list') {
   }
 
   const [viewingStage, setViewingStage] = useState<ApplicationStatus | null>(
+    null,
+  )
+
+  const [deleteTarget, setDeleteTarget] = useState<JobDeletionTarget | null>(
     null,
   )
 
@@ -121,10 +127,19 @@ export function useJobDrawer(embedded?: 'board' | 'list') {
     setConfirmOpen(false)
   }, [selectedJob?.id, drawerOpen, routeJobId, routeTab, defaultTab])
 
-  // 看板拖动和详情菜单都能更改阶段，按实际读回的状态结束历史查看。
+  // 拖动和详情菜单都会先显示新阶段，只有收到新版本才退出历史查看。
+  const confirmedStageRef = useRef(selectedJob)
+
   useLayoutEffect(() => {
-    setViewingStage(null)
-  }, [selectedJob?.status])
+    const previous = confirmedStageRef.current
+
+    if (previous && selectedJob && previous.id === selectedJob.id) {
+      if (previous.workflow_revision === selectedJob.workflow_revision) return
+      if (previous.status !== selectedJob.status) setViewingStage(null)
+    }
+
+    confirmedStageRef.current = selectedJob
+  }, [selectedJob])
 
   useEffect(() => {
     if (!drawerOpen) return
@@ -202,12 +217,19 @@ export function useJobDrawer(embedded?: 'board' | 'list') {
   const handleProgressChange = (newStatus: ApplicationStatus) => {
     if (!selectedJob) return
 
-    changeStatusInView(selectedJob.id, newStatus, isMobile).catch(
-      showStatusChangeError,
-    )
+    changeStatusInView(
+      selectedJob.id,
+      newStatus,
+      isMobile,
+      selectedJob.workflow_revision,
+    ).catch(showStatusChangeError)
   }
 
   const openConfirmation = (kind: ConfirmKind) => {
+    setDeleteTarget(
+      kind === 'delete' && selectedJob ? captureJobDeletion(selectedJob) : null,
+    )
+
     setConfirmKind(kind)
     setConfirmOpen(true)
   }
@@ -245,12 +267,12 @@ export function useJobDrawer(embedded?: 'board' | 'list') {
   }
 
   const handleDelete = async () => {
-    if (!selectedJob) return
+    if (!deleteTarget || selectedJob?.id !== deleteTarget.id) return
 
     setConfirmOpen(false)
 
     try {
-      await deleteJob(selectedJob.id)
+      await deleteJob(deleteTarget)
       toast.success('已删除该职位')
     } catch (error) {
       if (isTrackerAccountScopeError(error)) return
@@ -269,7 +291,11 @@ export function useJobDrawer(embedded?: 'board' | 'list') {
       if (!isTrackerAccountScopeCurrent(scope)) return false
 
       try {
-        await saveJobFields(selectedJob.id, { archived })
+        await saveJobFields(
+          selectedJob.id,
+          { archived },
+          { ...selectedJob, archived: !archived },
+        )
 
         return isTrackerAccountScopeCurrent(scope)
       } catch (error) {
@@ -307,6 +333,7 @@ export function useJobDrawer(embedded?: 'board' | 'list') {
     startEditing,
     viewingStage,
     setViewingStage,
+    deleteTarget,
     confirmKind,
     confirmOpen,
     setConfirmOpen,

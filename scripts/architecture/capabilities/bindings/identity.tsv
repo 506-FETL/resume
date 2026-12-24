@@ -1,0 +1,13 @@
+provider	loading	runtime	consumer	symbols
+src/modules/identity/adapters/account.ts	static	browser	src/composition/identity/account.ts	export accountIdentity,export useUserStore
+src/modules/identity/adapters/account.ts	static	browser	src/composition/identity/profile.ts	readProfileAccount
+src/modules/identity/adapters/account.ts	type	browser	src/composition/identity/account.ts	export type AuthStatus,export type SupabaseUser
+src/modules/identity/adapters/auth-error.ts	static	browser	src/composition/identity/errors.ts	export authErrorMessage
+src/modules/identity/adapters/recovery-email.ts	static	browser	src/composition/identity/password.ts	export sendRecoveryEmail
+src/modules/identity/adapters/recovery.ts	static	browser	src/composition/identity/recovery.ts	export initializeRecovery,export updateRecoveryPassword,export verifyRecoveryIdentity,export verifyRecoveryToken,export watchRecoverySession
+src/modules/identity/adapters/recovery.ts	type	browser	src/composition/identity/recovery.ts	export type RecoveryIdentity
+src/modules/identity/adapters/supabase/auth.ts	static	browser	src/composition/identity/session.ts	export SignInWithEmailAndPassword,export SignOut,export SignUpWithEmail
+src/modules/identity/adapters/supabase/change-password.ts	static	browser	src/composition/identity/password.ts	changePassword
+src/modules/identity/adapters/supabase/events.ts	static	browser	src/composition/identity/events.ts	export watchAccessRecovery,export watchSessionUser
+src/modules/identity/adapters/supabase/profile.ts	static	browser	src/composition/identity/profile.ts	export getUserProfile
+src/modules/identity/adapters/supabase/profile.ts	static	browser	src/composition/identity/profile.ts	prepareAvatar,readProfileSession,updateMetadata

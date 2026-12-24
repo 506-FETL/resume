@@ -8,13 +8,14 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/spinner'
-import { useDelayedBusy } from '@/hooks/use-delayed-busy'
-import { companyImage, parseDomain } from '@/features/tracker/company-brand'
+import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
+import { companyImage } from '@/composition/tracker/company-brand'
+import { parseDomain } from '@/modules/tracker/domain/process/company-brand'
 import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/features/tracker/account-scope'
-import type { JobApplication } from '@/features/tracker/types'
+} from '@/store/tracker/account-scope'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { cn } from '@/lib/utils'
 import { CompanyLogo } from '../company-logo'
 import { useBrandSearch } from '../../hooks/use-brand-search'

@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { createNextResumeVersion } from '@/lib/supabase/resume/history/queries'
+import { createNextResumeVersion } from '@/composition/resume/history/commands'
 import useResumeStore from '@/store/resume/form'
 
 interface QuickSaveVersionDialogProps {
@@ -74,7 +74,21 @@ export function QuickSaveVersionDialog({
           throw new Error(synced.syncError ?? '简历尚未同步，无法创建新版本')
       }
 
-      await createNextResumeVersion(resumeId, normalizedVersionName || null)
+      const current = useResumeStore.getState()
+
+      if (
+        current.currentResumeId !== resumeId ||
+        current.pendingChanges ||
+        current.syncError
+      )
+        throw new Error('当前简历已变化或尚未同步，请确认后再保存')
+
+      const { replayed } = await createNextResumeVersion(
+        resumeId,
+        normalizedVersionName || null,
+      )
+
+      if (useResumeStore.getState().currentResumeId !== resumeId) return
 
       window.dispatchEvent(
         new CustomEvent('resume-active-version-created', {
@@ -82,7 +96,12 @@ export function QuickSaveVersionDialog({
         }),
       )
 
-      notifyIfMounted(() => toast.success('新版本已创建'))
+      notifyIfMounted(() =>
+        toast.success(
+          replayed ? '此前已保存该版本，请核对历史记录' : '新版本已创建',
+        ),
+      )
+
       completed = true
     } catch (error) {
       notifyIfMounted(() =>

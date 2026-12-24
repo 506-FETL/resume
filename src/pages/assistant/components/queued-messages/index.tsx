@@ -1,4 +1,6 @@
-import type { AssistantSubmission } from '@/store/assistant/composer-slice'
+import type { AssistantSubmission } from '@/store/assistant/slices/composer-slice'
+import { acceptCloudMessage } from '../../runtime/message-persistence'
+import { toast } from 'sonner'
 import { ChevronDown, Pencil, Play, Send, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
@@ -9,7 +11,7 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
 import { Textarea } from '@/components/ui/textarea'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { useChatStream } from '../../hooks/use-chat-stream'
 import useAssistantStore from '../../store'
@@ -143,9 +145,23 @@ export default function QueuedMessages() {
   const paused = useAssistantStore((state) => state.queuePaused)
   const pendingWrite = useAssistantStore((state) => state.pendingAssistantWrite)
 
-  const pendingUpdates = useAssistantStore(
-    (state) => state.pendingMessageUpdates.length > 0,
-  )
+  const pending = useAssistantStore((state) => state.pendingMessageUpdates[0])
+  const pendingUpdates = Boolean(pending)
+  const [resolving, setResolving] = useState(false)
+
+  const acceptCloud = async () => {
+    if (!pending?.conflict || resolving) return
+
+    setResolving(true)
+
+    try {
+      await acceptCloudMessage(pending)
+    } catch {
+      toast.error('暂时无法读取云端记录，请重试')
+    } finally {
+      setResolving(false)
+    }
+  }
 
   const reduced = useReducedMotion()
   const { resumeQueue } = useChatStream()
@@ -212,22 +228,36 @@ export default function QueuedMessages() {
                   />
                 </Button>
               </CollapsibleTrigger>
-              {paused && (
+              {pending?.conflict ? (
                 <Button
                   size='sm'
-                  variant='ghost'
+                  variant='outline'
                   className='h-7 px-2 text-xs'
-                  onClick={resumeQueue}
+                  onClick={acceptCloud}
+                  disabled={resolving}
                 >
-                  <Play className='size-3.5' />
-                  继续
+                  采用云端记录
                 </Button>
+              ) : (
+                paused && (
+                  <Button
+                    size='sm'
+                    variant='ghost'
+                    className='h-7 px-2 text-xs'
+                    onClick={resumeQueue}
+                  >
+                    <Play className='size-3.5' />
+                    继续
+                  </Button>
+                )
               )}
             </div>
             <CollapsibleContent className='overflow-hidden'>
               {(pendingWrite || pendingUpdates) && (
                 <p role='status' className='pb-2 text-xs text-muted-foreground'>
-                  继续时会先核对并保存已有进展，不会重新执行修改。
+                  {pending?.conflict
+                    ? '消息已变化或缺少原记录。采用云端记录将放弃这次未同步的消息修改，已执行的操作仍然保留。'
+                    : '继续时会先核对并保存已有进展，不会重新执行修改。'}
                 </p>
               )}
               <div

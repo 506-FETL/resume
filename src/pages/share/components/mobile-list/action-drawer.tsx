@@ -1,8 +1,9 @@
+import { toggleError } from '@/modules/share/contracts/publication'
 import type { ComponentProps } from 'react'
-import type { ResumeShareRecord } from '@/lib/supabase/resume/share.types'
+import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
 import { Archive, Eye, History, Power, Settings2, Trash2 } from 'lucide-react'
 import { motion } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { toast } from 'sonner'
 import { Spinner } from '@/components/ui/spinner'
 import { DURATION, EASE, staggerDelay } from '@/lib/motion'
@@ -14,10 +15,10 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from '@/components/ui/drawer'
-import useShareStore from '@/store/share'
-import { hasShareOperationDialog } from '@/store/share/selectors'
-import { getShareReturnFocus } from '@/features/share/hooks/use-share-dialog-focus'
-import { buildShareUrl } from '@/features/share/utils'
+import useShareStore from '@/flows/share/store'
+import { hasShareOperationDialog } from '@/store/share'
+import { getShareReturnFocus } from '@/flows/share/hooks/use-share-dialog-focus'
+import { buildShareUrl } from '@/flows/share/presentation'
 
 interface ActionDrawerProps {
   open: boolean
@@ -97,11 +98,11 @@ export default function ActionDrawer({
     if (!share) return
 
     try {
-      await setActive(share.id, !share.is_active)
+      await setActive(share, !share.is_active)
       toast.success(share.is_active ? '链接已关闭' : '链接已启用')
       onOpenChange(false)
-    } catch {
-      toast.error('操作失败')
+    } catch (error) {
+      toast.error(toggleError(error))
     }
   }
 

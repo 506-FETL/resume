@@ -1,7 +1,7 @@
 import { INTERACTIVE_SELECTOR } from './constants'
-import type { DragPoint } from '@/lib/motion-drag'
+import type { DragPoint } from '@/lib/motion-behaviors/motion-drag'
 import type { ContainerRegistration, DragSession } from './types'
-import { findDropIndex } from '@/lib/motion-drag'
+import { findDropIndex } from '@/lib/motion-behaviors/motion-drag'
 
 export function rectToDragRect(id: string, rect: DOMRect) {
   return {

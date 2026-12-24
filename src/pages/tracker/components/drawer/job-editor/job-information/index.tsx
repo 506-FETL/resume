@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { useRef } from 'react'
 import { Button } from '@/components/ui/button'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { Input } from '@/components/ui/input'
 import ResourcePicker from '../../resource-picker'
 import type { EditorModel } from '../types'

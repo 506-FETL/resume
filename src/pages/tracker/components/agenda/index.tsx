@@ -1,32 +1,30 @@
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import useMeasure from 'react-use-measure'
 import { Button } from '@/components/ui/button'
 import { AnimatedContent } from '@/components/motion/animated-content'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import {
-  getDaysInStage,
-  getDaysUntil,
-  isJobPendingFollowUp,
-} from '@/features/tracker/follow-up'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import { useTrackerRules } from '../../utils/current'
 import { cn } from '@/lib/utils'
 import { formatDate } from '@/utils/date'
 import useTrackerStore from '../../store'
-import { getNextActionBadge } from '../../utils'
 
-function calendarOrder(job: JobApplication) {
-  const days = getDaysUntil(job.next_action_date)
+function calendarOrder(
+  job: JobApplication,
+  rules: NonNullable<ReturnType<typeof useTrackerRules>>,
+) {
+  const days = rules.getDaysUntil(job.next_action_date)
 
   if (days != null) return days
 
-  if (isJobPendingFollowUp(job)) return 0.5
+  if (rules.isJobPendingFollowUp(job)) return 0.5
 
   return Infinity
 }
 
-function DateLeaf({ compact }: { compact: boolean }) {
-  const now = new Date()
+function DateLeaf({ compact, today }: { compact: boolean; today: string }) {
+  const [, month, day] = today.split('-')
 
   const ring = cn(
     'absolute rounded-full border-[#292821] bg-white',
@@ -37,7 +35,7 @@ function DateLeaf({ compact }: { compact: boolean }) {
 
   return (
     <time
-      dateTime={formatDate(now, 'YYYY-MM-DD')}
+      dateTime={today}
       className={cn(
         'relative flex shrink-0 -rotate-3 flex-col items-center border-[1.5px] border-[#292821] bg-[#fffefa] text-[#292821] shadow-[0_2px_0_#d3cfc1,0_3px_0_#292821]',
         compact ? 'h-8 w-[30px] rounded-[5px]' : 'h-12 w-11 rounded-[7px]',
@@ -53,7 +51,7 @@ function DateLeaf({ compact }: { compact: boolean }) {
             : 'rounded-t-[5px] text-[10px] leading-4',
         )}
       >
-        {now.getMonth() + 1}月
+        {Number(month)}月
       </span>
       <span
         className={cn(
@@ -61,7 +59,7 @@ function DateLeaf({ compact }: { compact: boolean }) {
           compact ? 'text-[15px] leading-4' : 'text-[21px] leading-6',
         )}
       >
-        {now.getDate()}
+        {Number(day)}
       </span>
     </time>
   )
@@ -95,24 +93,22 @@ export function Agenda({
         : 1
 
   const open = useTrackerStore((state) => state.openJobDrawer)
+  const rules = useTrackerRules()
 
   const items = useMemo(
     () =>
-      jobs
-        .filter(
-          (job) =>
-            !job.archived &&
-            job.status !== 'offer' &&
-            job.status !== 'rejected',
-        )
-        .map((job) => ({ job, order: calendarOrder(job) }))
-        .filter((item) => Number.isFinite(item.order))
-        .sort(
-          (a, b) =>
-            a.order - b.order ||
-            Date.parse(a.job.updated_at) - Date.parse(b.job.updated_at),
-        ),
-    [jobs],
+      !rules
+        ? []
+        : jobs
+            .filter(rules.canFollowUp)
+            .map((job) => ({ job, order: calendarOrder(job, rules) }))
+            .filter((item) => Number.isFinite(item.order))
+            .sort(
+              (a, b) =>
+                a.order - b.order ||
+                Date.parse(a.job.updated_at) - Date.parse(b.job.updated_at),
+            ),
+    [jobs, rules],
   )
 
   const complete = useTrackerStore((state) => state.scopeComplete)
@@ -124,6 +120,8 @@ export function Agenda({
   const last = items.length ? Math.floor((items.length - 1) / count) * count : 0
   const start = Math.min(last, Math.floor(offset / count) * count)
   const page = items.slice(start, start + count)
+
+  if (!rules) return null
 
   return (
     <section
@@ -141,7 +139,7 @@ export function Agenda({
           'mb-0 border-none bg-background [@media(max-height:610px)]:flex',
       )}
     >
-      <DateLeaf compact={inline} />
+      <DateLeaf compact={inline} today={rules.today} />
       <div
         className={cn(
           'order-2 shrink-0 @min-[750px]/tracker:order-none @min-[750px]/tracker:border-r @min-[750px]/tracker:pr-5',
@@ -212,12 +210,12 @@ export function Agenda({
               }}
             >
               {page.map(({ job, order }) => {
-                const badge = getNextActionBadge(job)
+                const badge = rules.getNextActionBadge(job)
 
                 const label =
                   order > 1
                     ? formatDate(job.next_action_date, 'M月D日')
-                    : (badge?.label ?? getDaysInStage(job) + ' 天未更新')
+                    : (badge?.label ?? rules.getDaysInStage(job) + ' 天未更新')
 
                 return (
                   <div

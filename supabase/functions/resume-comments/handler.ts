@@ -1,30 +1,30 @@
-import { createCommentResponses } from './response.ts'
-import { corsPreflightResponse, isOriginAllowed } from '../shared/cors.ts'
+import { createCommentResponses } from './transport/response.ts'
+import { corsPreflightResponse, isOriginAllowed } from '../shared/http/cors.ts'
 import {
   CommentApiError,
   readCommentOp,
   isRecord,
-} from '../shared/resume-comment-schema.ts'
-import { createAdminClient } from './client.ts'
-import { loadShareCommentView } from './share-privacy.ts'
+} from '../shared/review/resume-comment-schema.ts'
+import { createAdminClient } from './transport/client.ts'
+import { loadShareCommentView } from './access/share-privacy.ts'
 import {
   authenticateSupabaseUser,
   SupabaseAuthenticationError,
-} from '../shared/supabase-auth.ts'
-import type { BootstrapTimingName } from './bootstrap-types.ts'
-import { handleCollaborationSessionOperation } from './collaboration-operations.ts'
-import { handleBootstrapScope } from './bootstrap-operation.ts'
-import { buildBootstrapInput } from './bootstrap-input.ts'
+} from '../shared/auth/supabase-auth.ts'
+import type { BootstrapTimingName } from './bootstrap/bootstrap-types.ts'
+import { handleCollaborationSessionOperation } from './collaboration/collaboration-operations.ts'
+import { handleBootstrapScope } from './bootstrap/bootstrap-operation.ts'
+import { buildBootstrapInput } from './bootstrap/bootstrap-input.ts'
 import {
   resolveCommentAccessRpc,
   assertResolvedSharePasswordGeneration,
-} from './bootstrap-rpc.ts'
-import { createAnonymousCommentIdentity } from './anonymous-identity.ts'
-import { listCommentEvents, issueTopics } from './events.ts'
-import { syncCommentDocument } from './document-sync.ts'
-import { executeCommentMutation } from './mutations.ts'
-import { BootstrapInternalError } from './bootstrap-errors.ts'
-import { mapDatabaseError } from './write-payload.ts'
+} from './bootstrap/bootstrap-rpc.ts'
+import { createAnonymousCommentIdentity } from './access/anonymous-identity.ts'
+import { listCommentEvents, issueTopics } from './transport/events.ts'
+import { syncCommentDocument } from './collaboration/document-sync.ts'
+import { executeCommentMutation } from './threads/mutations.ts'
+import { BootstrapInternalError } from './bootstrap/bootstrap-errors.ts'
+import { mapDatabaseError } from './threads/write-payload.ts'
 
 export async function handleCommentRequest(req: Request) {
   const responses = createCommentResponses(req)
@@ -173,11 +173,7 @@ export async function handleCommentRequest(req: Request) {
     )
 
     const resolvedAccess = await timeOperation('access_rpc', () =>
-      resolveCommentAccessRpc(
-        admin,
-        accessInput.rpcInput,
-        accessInput.collaboratorLease,
-      ),
+      resolveCommentAccessRpc(admin, accessInput.rpcInput),
     )
 
     await timeOperation('access_token', () =>

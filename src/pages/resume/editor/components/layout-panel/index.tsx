@@ -20,7 +20,7 @@ import {
   fontFamilyEnum,
   fontFamilyOptions,
   getFontFamilyCSS,
-} from '@/lib/schema'
+} from '@/modules/resume/contracts/schema/config/font'
 import useResumeConfigStore from '@/store/resume/config'
 import { useResumeReviewStore } from '../../review-store'
 import { SpacingSettings } from '../toolbar/spacing-settings'

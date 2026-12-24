@@ -1,0 +1,61 @@
+provider	loading	runtime	consumer	symbols
+src/modules/resume/adapters/automerge/document/load-manager.ts	static	browser	src/composition/resume/document/loader.ts	export loadDocumentManager
+src/modules/resume/adapters/automerge/document/load-manager.ts	static	browser	src/composition/resume/document/open.ts	loadDocumentManager
+src/modules/resume/adapters/automerge/document/manager.ts	type	browser	src/composition/resume/document/	type DocumentManager
+src/modules/resume/adapters/automerge/document/read-snapshot.ts	static	browser	src/composition/resume/document/	readAutomergeSnapshot
+src/modules/resume/adapters/automerge/document/schema.ts	type	browser	src/composition/resume/document/	type AutomergeResumeDocument
+src/modules/resume/adapters/automerge/document/sync.ts	dynamic	browser	src/composition/resume/document/sync-changes.ts	syncAutomergeDocument
+src/modules/resume/adapters/automerge/shared/types.ts	static	browser	src/composition/resume/document/	CollaborationDocumentLoadError
+src/modules/resume/adapters/automerge/shared/types.ts	type	browser	src/composition/resume/document/	type DocumentInitializationSource
+src/modules/resume/adapters/history/freeze-share-version.ts	static	browser	src/composition/resume/history/commands.ts	export freezeShareVersion
+src/modules/resume/adapters/history/mutations.ts	static	browser	src/composition/resume/history/commands.ts	createResumeHistoryVersion
+src/modules/resume/adapters/history/mutations.ts	static	browser	src/composition/resume/history/commands.ts	export createNextResumeVersion,export deleteResumeHistoryVersion,export prepareHistoryVersionDeletion,export updateResumeHistoryVersion
+src/modules/resume/adapters/history/queries/comparison.ts	static	browser	src/composition/resume/history/comparison.ts	export listComparisonVersions,export readComparisonNeighbor
+src/modules/resume/adapters/history/queries/resume.ts	static	browser	src/composition/resume/history/versions.ts	getResumeHistoryResume
+src/modules/resume/adapters/history/queries/timeline.ts	static	browser	src/composition/resume/history/timeline.ts	export listHistoryVersionPage
+src/modules/resume/adapters/history/queries/versions.ts	static	browser	src/composition/resume/history/versions.ts	export getCurrentResumeVersion,export getFrozenVersionForRestore,export getResumeVersionForShare,export listResumeHistoryVersionSummaries,export listResumeVersions
+src/modules/resume/adapters/history/queries/versions.ts	static	browser	src/composition/resume/history/versions.ts	readVersionSnapshot
+src/modules/resume/adapters/history/restore.ts	static	browser	src/composition/resume/history/commands.ts	export acknowledgeResumeRestores,export pendingResumeRestores
+src/modules/resume/adapters/history/restore.ts	static	browser	src/composition/resume/history/commands.ts	inspectResumeRestore,prepareRestore,readFrozenVersion
+src/modules/resume/adapters/history/snapshot-hash.ts	static	browser	src/composition/resume/history/commands.ts	createResumeSnapshotHash
+src/modules/resume/adapters/history/snapshot-hash.ts	static	browser	src/composition/resume/history/snapshot-hash.ts	export createResumeSnapshotHash
+src/modules/resume/adapters/indexeddb/appearance.ts	static	browser	src/composition/resume/offline/local-appearance.ts	export hydrateOfflineResumeData
+src/modules/resume/adapters/indexeddb/dashboard.ts	static	browser	src/composition/resume/catalog/local-recent.ts	export getDashboardOfflineResumes
+src/modules/resume/adapters/indexeddb/library-index.ts	static	browser	src/composition/resume/catalog/local-library.ts	export createOfflineResumeSearch,export getOfflineResumeLibraryGroups,export getOfflineResumeLibraryIndex,export getOrderedOfflineResumeIds
+src/modules/resume/adapters/indexeddb/library-index.ts	type	browser	src/composition/resume/catalog/local-library.ts	export type OfflineResumeLibraryGroups,export type OfflineResumeLibraryIndex
+src/modules/resume/adapters/indexeddb/lineage.ts	static	browser	src/composition/resume/drafts/local-lineage.ts	export assertOfflineDerivation,export readOfflineResumeTree
+src/modules/resume/adapters/indexeddb/mutations.ts	static	browser	src/composition/resume/offline/local-changes.ts	export createOfflineResumeFromSnapshot,export deleteOfflineResumes,export undoOfflineDeletion,export updateOfflineResume,export updateOfflineResumeMeta
+src/modules/resume/adapters/indexeddb/options.ts	static	browser	src/composition/resume/catalog/local-options.ts	export getOfflineResumeOptions,export readOfflineResumeOption,export readOfflineResumeOptionPage
+src/modules/resume/adapters/indexeddb/queries.ts	static	browser	src/composition/resume/offline/local-documents.ts	export checkOfflineResume,export getAllOfflineResumes,export getOfflineResumeById,export readOfflineResumeJobDescription,export readOfflineResumeMetadata,export readOfflineResumeRevision,export readOfflineResumeSection,export readOfflineVariantMetadata
+src/modules/resume/adapters/indexeddb/read-model.ts	static	browser	src/composition/resume/offline/local-availability.ts	export countOfflineResumes,export isOfflineResumeStoreEmpty,export readStoredResume
+src/modules/resume/adapters/indexeddb/storage/backup.ts	static	browser	src/composition/resume/offline/backup.ts	export downloadBackup,export restoreBackup
+src/modules/resume/adapters/indexeddb/summaries.ts	static	browser	src/composition/resume/catalog/local-library.ts	export getOfflineResumeSummaries,export getOfflineResumeSummariesByIds
+src/modules/resume/adapters/indexeddb/variants.ts	static	browser	src/composition/resume/drafts/local-drafts.ts	export applyOfflineVariantChanges,export cloneOfflineResumeAsDraft,export deleteOfflineDraftVariant,export markOfflineVariantFailed
+src/modules/resume/adapters/offline-transfer.ts	static	browser	src/composition/resume/offline/migration.ts	export syncOfflineResumesToCloud
+src/modules/resume/adapters/supabase/ats-projections.ts	static	browser	src/composition/resume/catalog/ats-projections.ts	export readResumeReportOptions,export readResumeReportSelection
+src/modules/resume/adapters/supabase/catalog/history.ts	static	browser	src/composition/resume/catalog/history.ts	export listHistoryResumeOptions
+src/modules/resume/adapters/supabase/catalog/library.ts	static	browser	src/composition/resume/catalog/library.ts	export getResumeLibraryCounts,export getResumeLibraryOptionsPage,export getResumeLibraryPage,export getResumeLibraryParents
+src/modules/resume/adapters/supabase/catalog/relations.ts	static	browser	src/composition/resume/catalog/relations.ts	export listRelationOptions
+src/modules/resume/adapters/supabase/catalog/share.ts	static	browser	src/composition/resume/catalog/share.ts	export getShareVersionOption,export listRecentResumeOptions,export listShareResumeOptions,export listShareVersionOptions
+src/modules/resume/adapters/supabase/catalog/summaries.ts	static	browser	src/composition/resume/catalog/summaries.ts	export getResumeSummaries
+src/modules/resume/adapters/supabase/catalog/sync.ts	static	browser	src/composition/resume/catalog/sync.ts	export getAllResumesFromUser
+src/modules/resume/adapters/supabase/config.ts	static	browser	src/composition/resume/catalog/library-events.ts	export subscribeToResumeConfigUpdates,export updateResumeLibraryMeta
+src/modules/resume/adapters/supabase/create-snapshot.ts	static	browser	src/composition/resume/content/create.ts	export createResumeFromSnapshot,export findPreparedCloudResume
+src/modules/resume/adapters/supabase/deletion.ts	static	browser	src/composition/resume/content/cloud-changes.ts	export deleteOwnedResumes,export readResumeDeletionImpact
+src/modules/resume/adapters/supabase/document.ts	type	browser	src/composition/resume/document/	type CommitDocument
+src/modules/resume/adapters/supabase/form.ts	static	browser	src/composition/resume/content/cloud-changes.ts	export uploadOfflineResumeToCloud
+src/modules/resume/adapters/supabase/form.ts	static	browser	src/composition/resume/content/create.ts	export createNewResume
+src/modules/resume/adapters/supabase/get-by-id.ts	static	browser	src/composition/resume/content/cloud-reads.ts	bindResumeContentReader
+src/modules/resume/adapters/supabase/get-by-id.ts	static	browser	src/composition/resume/content/cloud-reads.ts	export readCloudResumeAppearance,export readCloudResumeJobDescription,export readCloudResumeMetadata,export readCloudResumeRevision,export readCloudResumeSection,export readCloudResumeType,export readCloudVariantMetadata
+src/modules/resume/adapters/supabase/get-by-id.ts	static	browser	src/composition/resume/drafts/cloud-drafts.ts	bindResumeContentReader
+src/modules/resume/adapters/supabase/get-by-id.ts	static	browser	src/composition/resume/history/versions.ts	bindResumeContentReader
+src/modules/resume/adapters/supabase/lineage.ts	static	browser	src/composition/resume/drafts/cloud-lineage.ts	export assertCloudDerivation,export readCloudResumeTree
+src/modules/resume/adapters/supabase/owned-content.ts	static	browser	src/composition/resume/content/owned-content.ts	export readOwnedRenderSource,export readOwnedResumeForm
+src/modules/resume/adapters/supabase/owned-metadata.ts	static	browser	src/composition/resume/content/owned-content.ts	export readOwnedResumeLabel,export readOwnedResumeName,export readOwnedResumeRevision
+src/modules/resume/adapters/supabase/preview-options.ts	static	browser	src/composition/resume/catalog/previews.ts	export listRecentResumeOptions,export readLatestResumePreview,export readResumePreview
+src/modules/resume/adapters/supabase/rich-text-image.ts	static	browser	src/composition/resume/document/images.ts	export imageUrl,export uploadWithProgress
+src/modules/resume/adapters/supabase/saved-content.ts	static	browser	src/composition/resume/content/cloud-reads.ts	readSavedResumePreview,readSavedResumeSource
+src/modules/resume/adapters/supabase/scope-reads.ts	static	browser	src/composition/resume/content/scope-reads.ts	export ownsCloudResume,export readCloudResumeOverview
+src/modules/resume/adapters/supabase/template-binding.ts	static	browser	src/composition/resume/content/cloud-reads.ts	ensureCloudResumeTemplateBinding
+src/modules/resume/adapters/supabase/variant-parent.ts	static	browser	src/composition/resume/drafts/cloud-drafts.ts	readCloudVariantParent
+src/modules/resume/adapters/supabase/variants.ts	static	browser	src/composition/resume/drafts/cloud-drafts.ts	export applyVariantChanges,export cloneResumeAsDraft,export deleteDraftVariant,export markVariantFailed

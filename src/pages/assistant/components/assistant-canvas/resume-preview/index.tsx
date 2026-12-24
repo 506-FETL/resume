@@ -1,7 +1,7 @@
 import { FileText } from 'lucide-react'
 import { createDeferredComponent } from '@/components/deferred-content'
 import AnimatedContent from '@/components/motion/animated-content'
-import { AssistantCanvasPreviewSkeleton } from '@/components/page-skeletons/assistant'
+import { AssistantCanvasPreviewSkeleton } from '@/app/page-skeletons/assistant'
 import { Button } from '@/components/ui/button'
 import {
   Empty,
@@ -10,7 +10,7 @@ import {
   EmptyTitle,
   EmptyDescription,
 } from '@/components/ui/empty'
-import { useCanvasPreview } from '../../../hooks/use-canvas-preview'
+import { useCanvasPreview } from '../../../hooks/canvas/use-canvas-preview'
 import useAssistantStore from '../../../store'
 import { PreviewHeader } from './preview-header'
 

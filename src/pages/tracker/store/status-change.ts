@@ -1,18 +1,18 @@
 import { toast } from 'sonner'
-import type { ApplicationStatus } from '@/features/tracker/types'
+import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
 import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
   isTrackerAccountScopeError,
-} from '@/features/tracker/account-scope'
+} from '@/store/tracker/account-scope'
 import {
   boardPlacement,
   compareBoardJobs,
   projectBoardJob,
-} from '@/features/tracker/board-order'
-import { getTrackerErrorMessage } from '@/features/tracker/errors'
+} from '@/modules/tracker/domain/process/board-order'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import useTrackerStore from '@/store/tracker/state'
-import { SubmissionRefreshError } from '@/store/tracker/workflow-save/errors'
+import { SubmissionRefreshError } from '@/modules/tracker/application/workflow/errors'
 import { getTrackerConflictAction } from './conflict'
 
 // 看板详情和批量操作没有指针落点，与卡片菜单一样放到可见列首。
@@ -20,16 +20,18 @@ export function changeStatusInView(
   id: string,
   target: ApplicationStatus,
   isMobile: boolean,
+  expectedRevision?: number,
 ) {
   const { viewMode, changeJobStatus, jobs, boardMoves, viewJobIds } =
     useTrackerStore.getState()
 
   if (isMobile || viewMode !== 'board' || target !== 'applied')
-    return changeJobStatus(id, target)
+    return changeJobStatus(id, target, {}, expectedRevision)
 
   const job = jobs.find((row) => row.id === id)
 
-  if (!job || job.has_submission) return changeJobStatus(id, target)
+  if (!job || job.has_submission)
+    return changeJobStatus(id, target, {}, expectedRevision)
 
   const visible = projectBoardJob(job, boardMoves)
   let first
@@ -44,6 +46,9 @@ export function changeStatusInView(
   }
 
   const placement = boardPlacement(visible, first ? [first] : [], 0)
+
+  if (expectedRevision !== undefined)
+    placement.expectedWorkflowRevision = expectedRevision
 
   return changeJobStatus(id, target, {}, placement)
 }

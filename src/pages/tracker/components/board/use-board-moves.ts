@@ -1,16 +1,18 @@
+import { decideJobTransition } from '@/modules/tracker/domain/process/workflow'
+import { isTerminalStatus } from '@/modules/tracker/domain/process/status'
 import type { RefCallback } from 'react'
 import { useCallback, useRef, useState } from 'react'
 import type {
   ApplicationStatus,
   JobApplication,
-} from '@/features/tracker/types'
+} from '@/modules/tracker/contracts/jobs'
 import type { CrossListDropResult } from '@/components/ui/cross-list-drag'
 import {
   boardPlacement,
   compareBoardJobs,
   projectBoardJob,
   type BoardPlacement,
-} from '@/features/tracker/board-order'
+} from '@/modules/tracker/domain/process/board-order'
 import { toast } from 'sonner'
 import useTrackerStore from '../../store'
 import { showStatusChangeError } from '../../store/status-change'
@@ -45,10 +47,13 @@ export function useBoardMoves(
         ),
       )
 
-    const { reopenQueue } = useTrackerStore.getState()
-
     // 恢复流程仍需确认，弹窗打开时先释放拖动预览。
-    if (reopenQueue.some((item) => item.jobId === jobId)) return
+    if (
+      placement.source !== status &&
+      decideJobTransition({ status: placement.source }, status).kind ===
+        'reopen'
+    )
+      return
 
     return save
   }
@@ -74,10 +79,7 @@ export function useBoardMoves(
       ? boardPlacement(job, columns[newStatus], index)
       : boardPlacement(job, [...columns[newStatus]].sort(compareBoardJobs), 0)
 
-    if (
-      job.status !== newStatus &&
-      (newStatus === 'offer' || newStatus === 'rejected')
-    ) {
+    if (job.status !== newStatus && isTerminalStatus(newStatus)) {
       pendingMoveJobIdRef.current = jobId
       setPendingMove({ jobId, newStatus, placement })
 

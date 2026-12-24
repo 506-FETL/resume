@@ -1,12 +1,13 @@
 /* global Deno */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
-import { ImportError, readBoundedJson } from '../resume-import/core.ts'
-import { corsPreflightResponse, isOriginAllowed } from '../shared/cors.ts'
+import { ImportError, readBoundedJson } from '../shared/http/bounded-json.ts'
+import { corsPreflightResponse, isOriginAllowed } from '../shared/http/cors.ts'
 import {
   authenticateSupabaseUser,
   SupabaseAuthenticationError,
-} from '../shared/supabase-auth.ts'
-import { createRequestContext } from '../shared/request-context.ts'
+} from '../shared/auth/supabase-auth.ts'
+import { createRequestContext } from '../shared/http/request-context.ts'
+import { modelProfile } from '../shared/model-profile.ts'
 import { validateJobProfile } from './core.ts'
 
 Deno.serve(async (request: Request) => {
@@ -86,8 +87,7 @@ Deno.serve(async (request: Request) => {
 
     const text = body.text
 
-    const apiKey =
-      Deno.env.get('DEEPSEEK_API_KEY') ?? Deno.env.get('OPENAI_API_KEY') ?? ''
+    const apiKey = Deno.env.get('OPENAI_API_KEY') ?? ''
 
     if (!apiKey) throw new Error('模型服务未配置')
 
@@ -130,7 +130,10 @@ Deno.serve(async (request: Request) => {
 
     lease = { userId, hash, id: admission.leaseId }
 
-    const upstream = await fetch('https://api.deepseek.com/chat/completions', {
+    const modelConfig = modelProfile((name) => Deno.env.get(name))
+
+    const upstream = await fetch(modelConfig.completions, {
+      redirect: 'error',
       method: 'POST',
       signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
       headers: {
@@ -138,8 +141,8 @@ Deno.serve(async (request: Request) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'deepseek-flash',
-        thinking: { type: 'disabled' },
+        model: modelConfig.jobModel,
+        ...(modelConfig.deepseek && { thinking: { type: 'disabled' } }),
         stream: false,
         temperature: 0,
         max_tokens: 1200,

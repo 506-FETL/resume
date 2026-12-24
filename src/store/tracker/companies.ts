@@ -1,17 +1,17 @@
-import type { CompanyProcessPolicy } from '@/features/tracker/types'
+import type { TrackerCompanyOption } from '@/modules/tracker/contracts/reads'
+import type { CompanyProcessPolicy } from '@/modules/tracker/contracts/jobs'
 import {
   listTrackerCompanies,
   readCompanyPositionHints,
-  type TrackerCompanyOption,
   updateTrackerCompanyPolicy,
-} from '@/lib/supabase/resume/tracker-companies'
+} from '@/composition/tracker/companies'
 import {
   assertTrackerAccountScope,
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/features/tracker/account-scope'
-import { acceptCompanyPolicy } from '@/features/tracker/company-reads'
-import { getTrackerErrorMessage } from '@/features/tracker/errors'
+} from '@/store/tracker/account-scope'
+import { acceptCompanyPolicy } from '@/store/tracker/company-reads'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 export const COMPANY_POLICY_LABELS: Record<CompanyProcessPolicy, string> = {
   unknown: '规则未确认',

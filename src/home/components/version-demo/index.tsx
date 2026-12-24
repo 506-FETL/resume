@@ -4,7 +4,7 @@ import {
   List as TabsList,
   Trigger as TabsTrigger,
 } from '@radix-ui/react-tabs'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import {
   demoRoles,
   storyExamples,

@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from 'react'
 import { AnimatePresence, motion, useIsPresent } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { CONTENT_SWITCH } from '@/lib/motion'
 
 interface AnimatedContentProps {

@@ -1,6 +1,6 @@
 import type { RefObject } from 'react'
 import { useRef, useState } from 'react'
-import { restoreDialogFocus } from '@/lib/dialog-focus'
+import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { Expand, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -10,7 +10,7 @@ import {
   DialogDescription,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import StaticResumePaper from '@/components/resume/static-resume-paper'
+import StaticResumePaper from '@/flows/template/components/resume/static-resume-paper'
 import { useHistoryDialogMotion } from '../../../hooks/use-history-dialog-motion'
 
 export default function PaperZoom({

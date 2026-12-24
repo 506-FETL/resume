@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSourceList } from '@/features/experience-sources/use-source-list'
+import { useSourceList } from '@/flows/experience/library/use-source-list'
 import { useExperiencePageStore } from '../store'
 
 export function useExperienceList() {

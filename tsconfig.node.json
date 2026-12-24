@@ -25,6 +25,7 @@
   "include": [
     "vite.config.ts",
     "vitest.config.ts",
+    "scripts/architecture/*.ts",
     "scripts/search-monitor/*.ts"
   ]
 }

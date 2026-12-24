@@ -3,7 +3,7 @@ import {
   brandClientId,
   type BrandMatch,
   searchBrands,
-} from '@/features/tracker/company-brand'
+} from '@/composition/tracker/company-brand'
 
 export function useBrandSearch(query: string, open: boolean) {
   const name = query.trim()

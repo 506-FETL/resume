@@ -10,7 +10,7 @@ import { ExperienceDates } from '../shared/experience-dates'
 import {
   DEFAULT_INTERNSHIP_EXPERIENCE,
   internshipExperienceFormSchema,
-} from '@/lib/schema'
+} from '@/modules/resume/contracts/schema/form/experience/internshipExperience'
 import { RichTextFieldEditor } from '@/pages/resume/editor/components/forms/shared/rich-text-field-editor'
 import useResumeStore from '@/store/resume/form'
 import { useResumeFieldForm } from '../hooks/use-resume-field-form'
@@ -104,6 +104,7 @@ function InternshipExperienceForm({ className }: { className?: string }) {
                 <FormControl>
                   <RichTextFieldEditor
                     sectionKey='internship_experience'
+                    entryId={fields[index]?.entryId}
                     relativePath={`items.${index}.internshipInfo`}
                     value={field.value || ''}
                     onChange={field.onChange}

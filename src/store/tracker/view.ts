@@ -1,6 +1,6 @@
 import type { StoreApi } from 'zustand'
-import { projectBoardJob } from '@/features/tracker/board-order'
-import { filterTrackerJobs } from '@/features/tracker/filtering'
+import { projectBoardJob } from '@/modules/tracker/domain/process/board-order'
+import { filterTrackerJobs } from '@/modules/tracker/domain/process/filtering'
 import type { TrackerStore } from './types'
 
 type TrackerView = Pick<
@@ -32,6 +32,7 @@ export function createTrackerView(
     applyJobFilters: (stages, company, location) =>
       set({
         filterStatus: stages.length === 1 ? stages[0] : null,
+        metricFilter: null,
         filterStages: stages.length > 1 ? stages : [],
         filterCompanyId: company,
         filterLocation: location.trim(),
@@ -64,7 +65,9 @@ export function createTrackerView(
       const current = latest ? projectBoardJob(latest, state.boardMoves) : null
 
       const targetStatus =
-        current && filterTrackerJobs([current], state).length > 0
+        current &&
+        state.queryPeriod &&
+        filterTrackerJobs(state.queryPeriod, [current], state).length > 0
           ? current.status
           : null
 

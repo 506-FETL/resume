@@ -1,4 +1,4 @@
-import type { AddJobFormData } from '@/features/tracker/types'
+import type { AddJobFormData } from '@/modules/tracker/contracts/jobs'
 import type { useAddJob } from './use-add-job'
 
 export type { AddJobFormData }

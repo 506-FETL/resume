@@ -4,10 +4,10 @@ import { ErrorBoundary } from 'react-error-boundary'
 import {
   ShareDetailSkeleton,
   SharePreviewSkeleton,
-} from '@/components/page-skeletons/share'
+} from '@/app/page-skeletons/share'
 import { Button } from '@/components/ui/button'
-import { SHARE_DETAIL_CLASS, SHARE_STATUS_META } from '@/features/share/const'
-import { deriveShareStatus } from '@/features/share/utils'
+import { SHARE_DETAIL_CLASS, SHARE_STATUS_META } from '@/flows/share/const'
+import { deriveShareStatus } from '@/modules/share/domain/status'
 import { SHARE_DETAIL_ID } from '../../const'
 import { linkName } from '../../utils'
 import type { Share } from '../../types'
@@ -21,7 +21,7 @@ export default function Detail({
   share?: Share
   loading: boolean
 }) {
-  const status = share && deriveShareStatus(share)
+  const status = share && deriveShareStatus(share, Date.now())
 
   const blocked =
     status && status !== 'active'

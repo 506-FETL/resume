@@ -1,13 +1,24 @@
 import { UUID } from './constants.ts'
 
-export function validBoardPlacement(input: unknown, jobId: string) {
+export function validBoardPlacement(
+  input: unknown,
+  jobId: string,
+  revision: unknown,
+) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return false
 
-  const { source, expectedRank, expectedUpdatedAt, beforeId, afterId } =
-    input as Record<string, unknown>
+  const {
+    source,
+    expectedRank,
+    expectedUpdatedAt,
+    expectedWorkflowRevision,
+    beforeId,
+    afterId,
+  } = input as Record<string, unknown>
 
   return (
     source === 'saved' &&
+    expectedWorkflowRevision === revision &&
     typeof expectedRank === 'string' &&
     /^[1-9]\d{15}(\.\d+)?$/.test(expectedRank) &&
     (expectedUpdatedAt == null ||
@@ -16,8 +27,11 @@ export function validBoardPlacement(input: unknown, jobId: string) {
     [beforeId, afterId].every(
       (id) =>
         id === null ||
-        (typeof id === 'string' && UUID.test(id) && id !== jobId),
+        (typeof id === 'string' &&
+          UUID.test(id) &&
+          id.toLowerCase() !== jobId.toLowerCase()),
     ) &&
-    (beforeId === null || beforeId !== afterId)
+    (beforeId === null ||
+      String(beforeId).toLowerCase() !== String(afterId).toLowerCase())
   )
 }

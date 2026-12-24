@@ -1,16 +1,14 @@
+import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
 import type { AnalysisStatus, AtsLlmDraft } from '../types'
 import {
   buildAtsAssessmentInput,
   normalizeAtsEvaluationResult,
-} from '@/lib/ats'
-import { parseLlmJsonObject, runAtsStructured } from '@/lib/llm'
-import { createAtsConfig } from '@/lib/supabase/resume/ats'
-import { buildAtsCreatePayload } from '@/lib/supabase/resume/utils'
-import type { AtsResumeLabel } from '@/lib/supabase/resume/ats'
-import {
-  fetchResumeDataForAnalysis,
-  mapDocToResumeSchema,
-} from '../utils/resume-data'
+} from '@/modules/optimization/domain/ats'
+import { parseLlmJsonObject, runAtsStructured } from '@/flows/model/structured'
+import { createAtsConfig } from '@/composition/optimization/reports'
+import { buildAtsCreatePayload } from '@/composition/optimization/reports'
+import type { ResumeReportLabel as AtsResumeLabel } from '@/modules/resume/contracts/report-projections'
+import { fetchResumeDataForAnalysis } from '../utils/resume-data'
 
 interface AnalysisRequest {
   id: string
@@ -35,8 +33,8 @@ export async function analyzeResume({
   if (offline) {
     const [{ getOfflineResumeById }, { uploadOfflineResumeToCloud }] =
       await Promise.all([
-        import('@/lib/offline-resume-manager'),
-        import('@/lib/supabase/resume/form'),
+        import('@/composition/library/local-documents'),
+        import('@/composition/resume/content/cloud-changes'),
       ])
 
     const local = await getOfflineResumeById(id)
@@ -57,7 +55,7 @@ export async function analyzeResume({
     if (!isCurrent()) return
 
     resumeId = cloud.resume_id
-    resume = mapDocToResumeSchema(cloud)
+    resume = normalizeResumeFormData(cloud)
 
     selectUploaded({
       resume_id: cloud.resume_id,
@@ -92,6 +90,7 @@ export async function analyzeResume({
   const result = normalizeAtsEvaluationResult(
     parseLlmJsonObject<AtsLlmDraft>(content),
     assessment,
+    new Date().toISOString(),
   )
 
   progress('saving')

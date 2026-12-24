@@ -1,4 +1,4 @@
-import type { ViewMode } from '@/features/tracker/types'
+import type { ViewMode } from '@/modules/tracker/contracts/jobs'
 import { Building2, MapPin } from 'lucide-react'
 import { useState } from 'react'
 import {
@@ -8,7 +8,7 @@ import {
   ComboboxItem,
   ComboboxList,
 } from '@/components/ui/combobox'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { COMMON_CITIES, COMMON_POSITIONS } from '../../../../const'

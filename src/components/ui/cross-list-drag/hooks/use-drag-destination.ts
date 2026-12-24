@@ -12,8 +12,11 @@ import type {
   DropDestination,
   DragAxis,
   DragRect,
-} from '@/lib/motion-drag'
-import { findDropContainer, getEdgeScrollDelta } from '@/lib/motion-drag'
+} from '@/lib/motion-behaviors/motion-drag'
+import {
+  findDropContainer,
+  getEdgeScrollDelta,
+} from '@/lib/motion-behaviors/motion-drag'
 import { rectToDragRect, resolveItemIndex } from '../geometry'
 
 interface ScrollFrame {

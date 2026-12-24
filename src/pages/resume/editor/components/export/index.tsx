@@ -12,9 +12,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { loadComponent } from '@/lib/load-component'
-import { restoreDialogFocus } from '@/lib/dialog-focus'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import { loadComponent } from '@/lib/loading/load-component'
+import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { DURATION, EASE } from '@/lib/motion'
 import useResumeStore from '@/store/resume/form'
 import useUserStore from '@/store/user'

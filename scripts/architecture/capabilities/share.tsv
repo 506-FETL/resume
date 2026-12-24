@@ -1,0 +1,60 @@
+provider	loading	runtime	consumer	symbols
+src/modules/share/application/create-release.ts	static	browser	src/flows/share/publication/create.ts	bindReleaseCreation
+src/modules/share/application/create-release.ts	type	browser	src/store/share/ports.ts	type bindReleaseCreation
+src/modules/share/application/creation-recovery.ts	static	browser	src/store/share/data/requests.ts	createCreationJournal
+src/modules/share/application/current-release.ts	static	browser	src/flows/share/publication/source.ts	bindCurrentRelease
+src/modules/share/application/manage-link.ts	static	browser	src/store/share/data/mutations.ts	changeShareLink
+src/modules/share/application/manage-link.ts	type	browser	src/store/share/ports.ts	type OwnerActions
+src/modules/share/contracts/management.ts	static	browser	src/flows/share/components/link-fields/index.tsx	SHARE_LABEL_LIMIT
+src/modules/share/contracts/management.ts	static	browser	src/flows/share/components/password-field/index.tsx	SHARE_PASSWORD_LIMIT
+src/modules/share/contracts/management.ts	static	browser	src/pages/share/	SHARE_PAGE_SIZE
+src/modules/share/contracts/management.ts	static	browser	src/store/share/	SHARE_PAGE_SIZE
+src/modules/share/contracts/management.ts	type	browser	src/flows/share/	type ShareManagementStatus
+src/modules/share/contracts/management.ts	type	browser	src/pages/share/	type ShareManagementStatus
+src/modules/share/contracts/management.ts	type	browser	src/store/share/	type SettingsPayload,type ShareGroup,type ShareManagementCounts,type ShareManagementStatus
+src/modules/share/contracts/management.ts	type	browser	src/store/share/	type ShareManagementCounts,type ShareManagementPage
+src/modules/share/contracts/management.ts	type	browser	src/store/share/	type ShareManagementCounts,type ShareManagementPage,type ShareManagementQuery,type ShareManagementScope
+src/modules/share/contracts/publication.ts	static	browser	src/flows/share/components/archive-dialog/index.tsx	ShareChangeUnconfirmed,ShareSettingsConflict
+src/modules/share/contracts/publication.ts	static	browser	src/flows/share/components/create-form/index.tsx	IncompleteShareCreation
+src/modules/share/contracts/publication.ts	static	browser	src/flows/share/components/delete-dialog/index.tsx	ShareChangeUnconfirmed,ShareSettingsConflict
+src/modules/share/contracts/publication.ts	static	browser	src/flows/share/components/quick-dialog/index.tsx	IncompleteShareCreation
+src/modules/share/contracts/publication.ts	static	browser	src/flows/share/components/quick-dialog/link-row.tsx	toggleError
+src/modules/share/contracts/publication.ts	static	browser	src/flows/share/components/settings-dialog/index.tsx	ShareChangeUnconfirmed,SharePasswordRequired,ShareSettingsConflict
+src/modules/share/contracts/publication.ts	static	browser	src/flows/share/components/version-dialog/index.tsx	ShareSettingsConflict
+src/modules/share/contracts/publication.ts	static	browser	src/flows/share/publication/create.ts	IncompleteShareCreation
+src/modules/share/contracts/publication.ts	static	browser	src/pages/share/components/card-actions/index.tsx	toggleError
+src/modules/share/contracts/publication.ts	static	browser	src/pages/share/components/create-dialog/index.tsx	IncompleteShareCreation
+src/modules/share/contracts/publication.ts	static	browser	src/pages/share/components/mobile-list/action-drawer.tsx	toggleError
+src/modules/share/contracts/publication.ts	static	browser	src/store/share/data/mutations.ts	IncompleteShareCreation,ShareChangeUnconfirmed,SharePasswordRequired,ShareSettingsConflict
+src/modules/share/contracts/publication.ts	type	browser	src/flows/share/	type LinkCheckpoint
+src/modules/share/contracts/publication.ts	type	browser	src/store/share/	type PublicationScope
+src/modules/share/contracts/share.types.ts	type	browser	src/composition/share/view.ts	type ReadPublishedTemplate
+src/modules/share/contracts/share.types.ts	type	browser	src/flows/share/	type CreateShareOptions,type ShareVersionSelection
+src/modules/share/contracts/share.types.ts	type	browser	src/flows/share/	type CurrentResumeShareSnapshotProvider
+src/modules/share/contracts/share.types.ts	type	browser	src/flows/share/	type CurrentResumeShareSnapshotProvider,type ResolvedResumeShareRelease,type ResumeShareSnapshotSource,type ShareVersionSelection
+src/modules/share/contracts/share.types.ts	type	browser	src/flows/share/	type ResumeShareRecord
+src/modules/share/contracts/share.types.ts	type	browser	src/flows/share/	type ResumeShareRecord,type ShareVersionSelection,type ShareVersionSource
+src/modules/share/contracts/share.types.ts	type	browser	src/flows/share/	type ResumeShareSnapshotSource,type ShareVersionSelection
+src/modules/share/contracts/share.types.ts	type	browser	src/flows/share/	type SharePurpose
+src/modules/share/contracts/share.types.ts	type	browser	src/flows/share/	type ShareVersionSelection,type ShareVersionSource
+src/modules/share/contracts/share.types.ts	type	browser	src/flows/share/	type ShareVersionSource
+src/modules/share/contracts/share.types.ts	type	browser	src/pages/share/	type CreateShareOptions,type ShareVersionSelection
+src/modules/share/contracts/share.types.ts	type	browser	src/pages/share/	type ResumeShareRecord
+src/modules/share/contracts/share.types.ts	type	browser	src/pages/share/	type ShareViewResult
+src/modules/share/contracts/share.types.ts	type	browser	src/store/share/	type CreateShareOptions,type CreateShareReleaseSource,type ResolvedResumeShareRelease,type ResumeShareRecord
+src/modules/share/contracts/share.types.ts	type	browser	src/store/share/	type ResumeShareRecord
+src/modules/share/domain/link.ts	static	browser	src/flows/share/components/settings-dialog/index.tsx	passwordEdit
+src/modules/share/domain/link.ts	type	browser	src/store/share/data/mutations.ts	type LinkCommand
+src/modules/share/domain/purpose.ts	static	browser	src/flows/share/components/create-form/index.tsx	sharePurposeDefaults
+src/modules/share/domain/purpose.ts	static	browser	src/flows/share/components/purpose-fields/index.tsx	SHARE_PURPOSE_LABELS
+src/modules/share/domain/purpose.ts	static	browser	src/flows/share/components/settings-dialog/index.tsx	SHARE_PURPOSE_LABELS
+src/modules/share/domain/purpose.ts	static	browser	src/pages/share/components/card/index.tsx	SHARE_PURPOSE_LABELS
+src/modules/share/domain/purpose.ts	static	browser	src/pages/share/utils.ts	SHARE_PURPOSE_LABELS
+src/modules/share/domain/status.ts	static	browser	src/flows/share/components/quick-dialog/link-row.tsx	hasShareExpired
+src/modules/share/domain/status.ts	static	browser	src/flows/share/hooks/use-share-dialog-snapshot.ts	findShareById
+src/modules/share/domain/status.ts	static	browser	src/flows/share/presentation.ts	deriveShareStatus
+src/modules/share/domain/status.ts	static	browser	src/pages/share/components/card/index.tsx	deriveShareStatus
+src/modules/share/domain/status.ts	static	browser	src/pages/share/components/detail/index.tsx	deriveShareStatus
+src/modules/share/domain/status.ts	static	browser	src/pages/share/components/mobile-list/mobile-item.tsx	deriveShareStatus
+src/modules/share/domain/status.ts	static	browser	src/store/share/data/lists.ts	matchesManagementPage
+src/modules/share/domain/status.ts	static	browser	src/store/share/data/mutations.ts	deriveShareStatus,findShareById,matchesManagementPage

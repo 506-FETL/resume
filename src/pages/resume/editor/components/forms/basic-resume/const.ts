@@ -3,7 +3,7 @@ import type {
   MaritalStatus,
   PoliticalStatus,
   WorkYears,
-} from '@/lib/schema'
+} from '@/modules/resume/contracts/schema/form/identity/basic'
 
 export const genderOptions: Gender[] = ['不填', '男', '女', '其他']
 

@@ -1,10 +1,9 @@
-import { getOfflineResumeSummariesByIds } from '@/lib/offline-resume-manager/queries'
-import {
-  getResumeLibraryParents,
-  RESUME_LIBRARY_PAGE_SIZE,
-} from '@/lib/supabase/resume/library'
-import { getErrorMessage } from '@/utils'
-import type { ResumeItem } from '../item'
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
+import { getOfflineResumeSummariesByIds } from '@/composition/resume/catalog/local-library'
+import { getResumeLibraryParents } from '@/composition/resume/catalog/library'
+import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/resume/contracts/catalog'
+import { getErrorMessage } from '@/utils/error'
+import type { ResumeItem } from '../items/item'
 import type { LibraryGet, LibraryRuntime, LibrarySet } from './types'
 
 // 搜索结果本身有上限，来源索引也只需保留最近两页及当前 UI 实际依赖的记录。
@@ -83,8 +82,8 @@ export async function loadLibraryParents(
   )
 
   const fresh = needed.filter((id) => !requests.has(id))
-  const local = fresh.filter((id) => id.startsWith('local-'))
-  const cloud = fresh.filter((id) => !id.startsWith('local-'))
+  const local = fresh.filter(isOfflineResumeId)
+  const cloud = fresh.filter((id) => !isOfflineResumeId(id))
 
   if (fresh.some((id) => state.libraryParentErrors[id])) {
     const errors = { ...state.libraryParentErrors }

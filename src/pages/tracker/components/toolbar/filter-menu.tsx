@@ -1,4 +1,4 @@
-import type { ApplicationStatus } from '@/features/tracker/types'
+import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
 import { useMemo, useState } from 'react'
 import { Building2, MapPin, SlidersHorizontal, X } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
@@ -18,8 +18,8 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import { filterTrackerJobs } from '@/features/tracker/filtering'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { filterTrackerJobs } from '@/modules/tracker/domain/process/filtering'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { BOARD_COLUMNS, COMMON_CITIES } from '../../const'
@@ -68,9 +68,11 @@ function FilterPanel({ close }: { close: () => void }) {
     return [...options]
   }, [jobs, baseComplete, location])
 
+  const period = useTrackerStore((state) => state.queryPeriod)
+
   const count = useMemo(() => {
-    if (baseComplete)
-      return filterTrackerJobs(jobs, {
+    if (baseComplete && period)
+      return filterTrackerJobs(period, jobs, {
         filterStatus: null,
         filterStages: stages,
         filterCompanyId: company,
@@ -97,6 +99,7 @@ function FilterPanel({ close }: { close: () => void }) {
 
     return stages.reduce((sum, stage) => sum + (counts[stage] ?? 0), 0)
   }, [
+    period,
     baseComplete,
     jobs,
     stages,

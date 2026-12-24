@@ -5,20 +5,20 @@ import { createDeferredComponent } from '@/components/deferred-content'
 import { PaperSkeleton } from '@/components/loading-skeleton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { RESUME_BADGE_COLORS } from '@/features/resume-preview/badge'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { loadComponent } from '@/lib/load-component'
-import { preloadComponent } from '@/lib/preload-component'
-import { loadEditor } from '@/routes/load-editor'
+import { RESUME_BADGE_COLORS } from '@/flows/template/preview/badge'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import { loadComponent } from '@/lib/loading/load-component'
+import { preloadComponent } from '@/lib/loading/preload-component'
+import { loadEditor } from '@/routes/resume/editor/load'
 import useCurrentResumeStore from '@/store/resume/current'
 import { formatRelativeTime } from '@/utils/date'
 
 const editor = preloadComponent(
-  loadComponent(() => import('@/routes/editor'), 'prepareEditor'),
+  loadComponent(() => import('@/routes/resume/editor/entry'), 'prepareEditor'),
 )
 
 const loadPreview = loadComponent(
-  () => import('@/features/resume-preview/components/resume-focus-preview'),
+  () => import('@/flows/template/preview/components/resume-focus-preview'),
   'default',
   'resume-focus-preview',
 )

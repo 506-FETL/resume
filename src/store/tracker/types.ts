@@ -1,7 +1,7 @@
-import type { BoardPlacement } from '@/features/tracker/board-order'
-import type { TrackerAccountScope } from '@/features/tracker/account-scope'
+import type { TrackerAccountScope } from '@/modules/tracker/contracts/account'
 import type {
   ApplicationStatus,
+  BoardPlacement,
   AddJobFormData,
   JobApplication,
   TrackerMetricKey,
@@ -10,20 +10,26 @@ import type {
   TrackerSortDir,
   ViewMode,
   ReopenProcessInput,
-} from '@/features/tracker/types'
-import type { createTrackerPersistence } from './workflow-save'
+} from '@/modules/tracker/contracts/jobs'
+import type { TrackerPersistence } from './workflow-save/types'
 import type { createTrackerCompanies } from './companies'
 import type { createTrackerSubmissions } from './submissions'
 
 export interface TrackerStore
   extends
-    ReturnType<typeof createTrackerPersistence>,
+    TrackerPersistence,
     ReturnType<typeof createTrackerCompanies>,
     ReturnType<typeof createTrackerSubmissions> {
   reopenQueue: {
     jobId: string
     eventId: string
     placement?: BoardPlacement
+    expectedRevision: number
+    expectedArchived: boolean
+    endReceipt?: Promise<
+      | Awaited<ReturnType<TrackerPersistence['prepareWorkflowCommand']>>
+      | { error: unknown }
+    >
     target: ReopenProcessInput['target']
     resolve: () => void
   }[]
@@ -36,13 +42,12 @@ export interface TrackerStore
   submissionQueue: {
     id: string
     jobId: string
+    expectedWorkflowRevision: number
     resolve: () => void
   }[]
   requestSubmission: (jobId: string) => Promise<void>
   finishSubmission: () => void
-  correctJobStatus: ReturnType<
-    typeof createTrackerPersistence
-  >['changeJobStatus']
+  correctJobStatus: TrackerPersistence['changeJobStatus']
   // 数据
   jobs: JobApplication[]
   accountScope: TrackerAccountScope
@@ -74,7 +79,11 @@ export interface TrackerStore
   showArchived: boolean
   filterCompanyId: string | null
   focusedOnly: boolean
-  toggleJobFocus: (id: string, focused: boolean) => Promise<void>
+  toggleJobFocus: (
+    id: string,
+    focused: boolean,
+    original: string | null,
+  ) => Promise<void>
   setFocusedOnly: (value: boolean) => void
   groupByCompany: boolean
 

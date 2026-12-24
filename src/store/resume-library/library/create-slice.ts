@@ -1,17 +1,17 @@
-import { isOfflineResumeStoreEmpty } from '@/lib/offline-resume-manager/database'
-import { normalizeResumeLibraryQuery } from '@/lib/resume-library-search'
-import { getCurrentUser } from '@/lib/supabase/user'
-import useUserStore from '@/store/user'
-import { getErrorMessage } from '@/utils'
-import { getFilterTotal, getLibraryPageNumber } from '../queries'
-import { readCachedLibraryItems } from '../library-cache'
+import { isOfflineResumeStoreEmpty } from '@/composition/resume/offline/local-availability'
+import { normalizeResumeLibraryQuery } from '@/modules/library/domain/search'
+import { getCurrentUser } from '@/composition/identity/session'
+import { accountIdentity } from '@/composition/identity/account'
+import { getErrorMessage } from '@/utils/error'
+import { getFilterTotal, getLibraryPageNumber } from '../listing/queries'
+import { readCachedLibraryItems } from './cache-model'
 import { createAuxiliaryActions } from './auxiliary'
 import {
   clearCache,
   createLibraryRuntime,
   getQueryCache,
   readIndex,
-} from './cache'
+} from './load-cache'
 import { readQueryPage } from './read-page'
 import { loadLibraryParents, rememberLibraryItems } from './parents'
 import type { LibraryGet, LibrarySet, ResumeLibrarySlice } from './types'
@@ -129,12 +129,12 @@ export function createResumeLibrarySlice(
         request === runtime.requestId && currentRevision === runtime.revision
 
       try {
-        const identity = useUserStore.getState()
+        const identity = accountIdentity.getState()
 
         const ownerId =
           identity.authStatus === 'unknown'
             ? ((await getCurrentUser())?.id ?? null)
-            : (identity.currentUser?.id ?? null)
+            : identity.userId
 
         if (!current()) return
 

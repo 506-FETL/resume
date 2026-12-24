@@ -1,9 +1,9 @@
-import type { ApplicationStatus } from '@/features/tracker/types'
-import { getDaysUntil } from '@/features/tracker/follow-up'
+import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
+import { useTrackerRules } from '../../../utils/current'
 import {
   getApplicationStageProgress,
   getEndedApplicationStage,
-} from '@/features/tracker/workflow'
+} from '@/modules/tracker/domain/process/workflow'
 import {
   ACTIVE_APPLICATION_STAGES,
   APPLICATION_STATUS_CONFIG,
@@ -34,6 +34,8 @@ export default function DrawerStageDetail({
     updateRound,
   } = useStageDetail({ displayStage })
 
+  const rules = useTrackerRules()
+
   if (!job) return null
 
   const saveFeedback = (
@@ -53,7 +55,7 @@ export default function DrawerStageDetail({
   )
 
   const progress = getApplicationStageProgress(job)[index]
-  const days = getDaysUntil(date)
+  const days = rules?.getDaysUntil(date) ?? null
 
   const stateLabel = !current
     ? progress === 'completed'

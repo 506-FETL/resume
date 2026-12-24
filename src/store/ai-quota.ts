@@ -1,8 +1,17 @@
-import type { AiQuota } from '@/lib/supabase/quota'
+import type {
+  AiQuota,
+  AiQuotaReservation,
+  AiQuotaRequestIdentity,
+} from '@/modules/model/contracts/quota'
+
+export type {
+  AiQuotaReservation,
+  AiQuotaRequestIdentity,
+} from '@/modules/model/contracts/quota'
+
 import { create } from 'zustand'
-import supabase from '@/lib/supabase/client'
-import { getAiQuota } from '@/lib/supabase/quota'
-import { getErrorMessage } from '@/utils'
+import { getAiQuota } from '@/composition/model/quota'
+import { getErrorMessage } from '@/utils/error'
 
 interface AiQuotaStore {
   quota: AiQuota | null
@@ -21,25 +30,15 @@ interface AiQuotaStore {
   ) => void
 }
 
-export interface AiQuotaReservation {
-  remaining: number
-  dailyLimit: number
-  resetAt: string
-  unlimited: boolean
-}
-
-export interface AiQuotaRequestIdentity {
-  userId: string
-  generation: number
-}
-
 // 模块级 in-flight，保证并发调用共享同一次请求
 let inflight: Promise<void> | null = null
 // 每次身份切换递增，防止 A -> B -> A 时第一次 A 的响应被接受。
 let identityGeneration = 0
+// 同一身份的读取和预留都在发出时捕获已确认的额度版本。
+let revision = 0
 
 export function captureAiQuotaIdentity(userId: string): AiQuotaRequestIdentity {
-  return { userId, generation: identityGeneration }
+  return { userId, generation: identityGeneration, revision }
 }
 
 function isCurrentIdentity(
@@ -66,6 +65,10 @@ const useAiQuotaStore = create<AiQuotaStore>((set, get) => ({
 
     const identity = captureAiQuotaIdentity(userId)
 
+    const current = () =>
+      isCurrentIdentity(identity, get().currentUserId) &&
+      identity.revision === revision
+
     set({ loading: true, error: null })
 
     const request: Promise<void> = (async () => {
@@ -76,10 +79,12 @@ const useAiQuotaStore = create<AiQuotaStore>((set, get) => ({
         // 一旦卡住会让 inflight 永不 resolve，导致必须刷新页面才恢复。
         const quota = await getAiQuota()
 
-        if (isCurrentIdentity(identity, get().currentUserId))
-          set({ quota, loading: false, error: null, hasFetched: true })
+        if (!current()) return
+
+        revision++
+        set({ quota, loading: false, error: null, hasFetched: true })
       } catch (e) {
-        if (isCurrentIdentity(identity, get().currentUserId))
+        if (current())
           set({ loading: false, error: getErrorMessage(e), hasFetched: true })
       }
     })().finally(() => {
@@ -95,9 +100,26 @@ const useAiQuotaStore = create<AiQuotaStore>((set, get) => ({
 
     const { quota } = get()
 
+    const conflict = identity.revision !== revision
+    const awaitingFirstRead = !quota && inflight !== null
+
+    revision++
+    inflight = null
+
+    // 预留与其他回执并发时，响应先后不能证明服务端扣款顺序。
+    // 重新读取也能覆盖退款、跨日重置等余额增加的情况。
+    if (conflict || awaitingFirstRead) {
+      get().fetchQuota()
+
+      return
+    }
+
     if (!quota) return
 
     set({
+      loading: false,
+      error: null,
+      hasFetched: true,
       quota: {
         ...quota,
         dailyLimit: reservation.dailyLimit,
@@ -127,8 +149,7 @@ export function applyAiQuotaReservation(
 }
 
 // 身份切换立即失效旧请求；额度由当前可见的展示位按需读取。
-supabase.auth.onAuthStateChange((_event, session) => {
-  const uid = session?.user?.id ?? null
+export function setQuotaOwner(uid: string | null) {
   const state = useAiQuotaStore.getState()
 
   // 身份未变化：忽略（TOKEN_REFRESHED 等事件不需要重拉）
@@ -136,6 +157,7 @@ supabase.auth.onAuthStateChange((_event, session) => {
 
   // 身份变化（首屏 / 登录 / 登出 / 切换账号）：丢弃旧身份可能残留的 in-flight，清空旧额度
   identityGeneration += 1
+  revision = 0
 
   inflight = null
 
@@ -146,4 +168,4 @@ supabase.auth.onAuthStateChange((_event, session) => {
     error: null,
     hasFetched: false,
   })
-})
+}

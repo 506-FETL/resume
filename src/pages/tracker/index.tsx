@@ -5,8 +5,8 @@ import { PageLayout, PageTitle } from '@/components/layout/page-layout'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { useDelayedBusy } from '@/hooks/use-delayed-busy'
-import { useIsMobile } from '@/hooks/use-mobile'
+import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
+import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import {
   BoardView,
   DesktopList,
@@ -21,7 +21,7 @@ import { TrackerPageState } from './components/page-state'
 import {
   TrackerAgendaSkeleton,
   TrackerContentSkeleton,
-} from '@/components/page-skeletons/tracker'
+} from '@/app/page-skeletons/tracker'
 import { Agenda } from './components/agenda'
 import { DraftRow } from './components/list/draft-row'
 import TrackerToolbar from './components/toolbar'
@@ -30,7 +30,7 @@ import { useTrackerJobs } from './hooks/use-tracker-jobs'
 import useTrackerStore, { showFocusedTrackerJobs } from './store'
 import { Workspace } from './components/workspace'
 import { useVisibleJobs } from './hooks/use-visible-jobs'
-import { getTrackerLoadErrorMeta } from './utils'
+import { getTrackerLoadErrorMeta } from '@/modules/tracker/ui/load-error'
 
 function TrackerContent() {
   const {

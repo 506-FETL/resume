@@ -1,6 +1,6 @@
-import type { ResumeTemplateBinding } from '@/lib/schema'
+import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import { RotateCw } from 'lucide-react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useEffect, useRef } from 'react'
 import { inView, useIsPresent } from 'motion/react'
 import AnimatedContent from '@/components/motion/animated-content'

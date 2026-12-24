@@ -1,5 +1,6 @@
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import type { StoreApi } from 'zustand'
-import type { AtsResumeLabel } from '@/lib/supabase/resume/ats'
+import type { ResumeReportLabel as AtsResumeLabel } from '@/modules/resume/contracts/report-projections'
 import { getErrorMessage } from '@/utils/error'
 import {
   readAtsResumePage,
@@ -184,7 +185,7 @@ export function createAtsResumeOptions(
 
   const invalidateResumeOptions = (id?: string, confirmed?: AtsResumeLabel) => {
     const sources: ResumeSource[] = id
-      ? [id.startsWith('local-') ? 'offline' : 'online']
+      ? [isOfflineResumeId(id) ? 'offline' : 'online']
       : ['online', 'offline']
 
     for (const source of sources) {

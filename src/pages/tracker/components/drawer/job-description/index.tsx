@@ -1,9 +1,9 @@
 import dayjs from 'dayjs'
 import { ArrowUpRight, ChevronRight, Globe, Pencil } from 'lucide-react'
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { DetailColumns } from '../detail-columns'
 import { useState } from 'react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
 import { Button } from '@/components/ui/button'
 import {

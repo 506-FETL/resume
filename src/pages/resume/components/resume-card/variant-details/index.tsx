@@ -5,9 +5,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import useResumeListStore from '@/store/resume-library'
-import type { ResumeItem } from '@/store/resume-library/item'
+import type { ResumeItem } from '@/store/resume-library/items/item'
 import useCurrentResumeStore from '@/store/resume/current'
-import { RESUME_BADGE_COLORS } from '@/features/resume-preview/badge'
+import { RESUME_BADGE_COLORS } from '@/flows/template/preview/badge'
 import { VariantBadge } from '../variant-badge'
 
 export function VariantDetails({

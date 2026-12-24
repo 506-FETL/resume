@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(16);
+select plan(19);
 
 select ok(
   has_function_privilege('service_role',
@@ -49,6 +49,7 @@ values (pg_temp.key_for(15), pg_temp.key_for(90), pg_temp.key_for(5), 'pending',
 create function pg_temp.placement(n int, preceding int, following int) returns jsonb
 language sql stable as $$
   select jsonb_build_object('source', j.status, 'expectedRank', j.board_rank,
+    'expectedWorkflowRevision', j.workflow_revision, 'expectedArchived', j.archived,
     'expectedUpdatedAt', j.updated_at, 'afterId', pg_temp.key_for(preceding),
     'beforeId', pg_temp.key_for(following))
   from public.company j where j.id = pg_temp.key_for(n)
@@ -57,7 +58,7 @@ $$;
 create function pg_temp.submit(n int, preceding int, following int) returns jsonb
 language sql as $$
   select public.save_board_job_submission(pg_temp.key_for(90), pg_temp.key_for(n+10), pg_temp.key_for(n),
-    '{"submittedOn":"2026-11-06","channel":"官网"}', '{"kind":"pending"}',
+    '{"submittedOn":"2026-11-06","channel":"官网","expectedWorkflowRevision":0}', '{"kind":"pending"}',
     pg_temp.placement(n, preceding, following))
 $$;
 
@@ -65,6 +66,12 @@ set local role service_role;
 select throws_ok(
   $$select pg_temp.submit(8, null, null)$$,
   '42501', 'job_not_found', '服务端不能代用户向他人的职位写入投递'
+);
+select throws_ok(
+  $$select public.save_board_job_submission(pg_temp.key_for(90), pg_temp.key_for(14), pg_temp.key_for(4),
+    '{"submittedOn":"2026-11-06","channel":"官网","expectedWorkflowRevision":1}',
+    '{"kind":"pending"}', pg_temp.placement(4, null, null))$$,
+  'PS409', 'workflow_revision_conflict', '首次补投递必须校验原流程修订'
 );
 select throws_ok(
   $$select pg_temp.submit(4, null, 2)$$,
@@ -96,7 +103,7 @@ select is(pg_temp.submit(3, null, 1)->>'id', pg_temp.key_for(13)::text,
   '投递重试返回同一凭据');
 select ok(
   (select count(*) from public.job_submissions where job_id = pg_temp.key_for(3)) = 1
-  and (select jsonb_array_length(activities) = 1 from public.company where id = pg_temp.key_for(3))
+  and (select workflow_revision = 1 and jsonb_array_length(activities) = 1 from public.company where id = pg_temp.key_for(3))
   and (select array_agg(position order by board_rank desc)
     from public.company where user_id = pg_temp.key_for(90) and status = 'applied') = array['1','3','2'],
   '投递重试不重复记账、追加活动或重新排位'
@@ -110,6 +117,16 @@ select throws_ok(
   $$select public.reopen_tracker_job_at(pg_temp.key_for(8), pg_temp.key_for(22),
     'interview', '2026-12-01', '', pg_temp.placement(5, 7, 6))$$,
   '42501', 'job_not_found', '恢复入口验证登录用户的职位归属'
+);
+select throws_ok(
+  $$select public.reopen_tracker_job_at(pg_temp.key_for(5), pg_temp.key_for(21),
+    'interview', '2026-12-01', '', pg_temp.placement(5, 7, 6) || '{"expectedWorkflowRevision":1}'::jsonb)$$,
+  'PS409', 'workflow_revision_conflict', '恢复前流程修订已变化时拒绝写入'
+);
+select throws_ok(
+  $$select public.reopen_tracker_job_at(pg_temp.key_for(5), pg_temp.key_for(21),
+    'interview', '2026-12-01', '', pg_temp.placement(5, 7, 6) || '{"expectedArchived":false}'::jsonb)$$,
+  'PS409', 'workflow_revision_conflict', '恢复前归档状态已变化时拒绝写入'
 );
 select throws_ok(
   $$select public.reopen_tracker_job_at(pg_temp.key_for(5), pg_temp.key_for(21),
@@ -131,7 +148,7 @@ select is((public.reopen_tracker_job_at(pg_temp.key_for(5), pg_temp.key_for(21),
     'interview', '2026-12-01', '通知补面', pg_temp.placement(5, null, 7))).status,
   'interview', '恢复重试返回成功状态');
 select ok(
-  (select jsonb_array_length(activities) = 1 and jsonb_array_length(interview_sub_stages) = 2
+  (select workflow_revision = 1 and jsonb_array_length(activities) = 1 and jsonb_array_length(interview_sub_stages) = 2
     and interview_sub_stages->0->>'is_history' = 'true'
     and activities->0->'resume_details'->'ended_detail'->>'notes' = '结束记录'
     from public.company where id = pg_temp.key_for(5))

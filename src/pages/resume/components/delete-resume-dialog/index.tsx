@@ -1,3 +1,6 @@
+import type { ResumeItem } from '@/store/resume-library/items/item'
+import type { ResumeDeletionTarget } from '@/modules/resume/contracts/deletion'
+import { useDeletionConfirmation } from '../../hooks/use-deletion-confirmation'
 import { useRef } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -11,23 +14,28 @@ import {
 } from '@/components/ui/dialog'
 
 interface DeleteResumeDialogProps {
-  local: boolean
+  resume: ResumeItem
   resumeName: string
   open: boolean
   onOpenChange: (open: boolean) => void
-  onConfirm: () => void
+  onConfirm: (targets: ResumeDeletionTarget[]) => void
   onDeletedClose?: () => void
 }
 
 export default function DeleteResumeDialog({
   resumeName,
-  local,
+  resume,
   open,
   onOpenChange,
   onConfirm,
   onDeletedClose,
 }: DeleteResumeDialogProps) {
   const confirmedRef = useRef(false)
+
+  const { targets, consequence, failed, retry } = useDeletionConfirmation(
+    open,
+    resume,
+  )
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -52,9 +60,9 @@ export default function DeleteResumeDialog({
             >
               {resumeName}
             </Badge>
-            {local
+            {resume.isOffline
               ? ' 将从此浏览器删除。删除后可在提示中撤销。'
-              : ' 的所有数据将永久删除，无法恢复。'}
+              : ` 的所有数据将永久删除，无法恢复。${consequence}`}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -62,13 +70,16 @@ export default function DeleteResumeDialog({
             取消
           </Button>
           <Button
-            variant='destructive'
+            variant={failed ? 'outline' : 'destructive'}
+            disabled={!targets && !failed}
             onClick={() => {
+              if (!targets) return retry()
+
               confirmedRef.current = true
-              onConfirm()
+              onConfirm(targets)
             }}
           >
-            删除
+            {failed ? '重新核对' : '删除'}
           </Button>
         </DialogFooter>
       </DialogContent>

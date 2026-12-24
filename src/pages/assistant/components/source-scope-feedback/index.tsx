@@ -1,5 +1,5 @@
 import { InputGroupButton } from '@/components/ui/input-group'
-import type { useSourceScope } from '../../hooks/use-source-scope'
+import type { useSourceScope } from '../../hooks/composer/use-source-scope'
 
 export function SourceScopeFeedback({
   scope,

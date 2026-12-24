@@ -1,13 +1,16 @@
-import { normalizeResumeFormData } from '@/lib/schema'
+import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
 import { describe, test, expect } from 'vitest'
-import type { Finding, FindingsGroup, Suggestion } from '@/lib/schema/ats'
+import type {
+  Finding,
+  FindingsGroup,
+  Suggestion,
+} from '@/modules/optimization/contracts/ats'
 import {
   buildBatchOptimizationResult,
-  markAppliedSuggestionsAsFixed,
   reviewItems,
   toggleReview,
 } from '../utils'
-import { isSuggestionReadyToApply } from '@/lib/ats/result/suggestion-readiness'
+import { isSuggestionReadyToApply } from '@/modules/optimization/domain/ats/result/suggestion-readiness'
 
 const locate = {
   path: 'basics.name',
@@ -65,11 +68,8 @@ describe('批量应用建议', () => {
 
     expect(result.chosen[0].suggestion.after).toBe('林小秋')
 
-    const updated = markAppliedSuggestionsAsFixed(input, result.edits)
-
-    expect(updated.medium[0].fix.suggestions[0].fixed).toBe(true)
+    expect(Object.keys(result.edits)).toEqual(['b:0'])
     expect(input.medium[0].fix.suggestions[0].fixed).toBe(false)
-    expect(reviewItems(updated, resume)).toHaveLength(2)
     expect(() => buildBatchOptimizationResult(items, ['a:0', 'b:0'])).toThrow()
   })
 
@@ -102,14 +102,9 @@ describe('批量应用建议', () => {
 
     const items = reviewItems(data, resume, { 'a:1': suggestion('林小秋') })
     const result = buildBatchOptimizationResult(items, ['a:1'])
-    const next = markAppliedSuggestionsAsFixed(data, result.edits)
 
-    expect(next.medium[0].fix.suggestions).toEqual([
-      done,
-      { ...suggestion('林小秋'), fixed: true },
-    ])
-
-    expect(reviewItems(next, resume)).toHaveLength(0)
+    expect(result.edits).toEqual({ 'a:1': suggestion('林小秋') })
+    expect(data.medium[0].fix.suggestions[0]).toEqual(done)
   })
 
   test('原文已变化时跳过，写入后报告失败时可同步', () => {
@@ -150,4 +145,55 @@ describe('批量应用建议', () => {
       }),
     ).toBe(false)
   })
+})
+
+test('多选不跨同文的经历重排、隐藏条目或没有评估标识的旧建议', () => {
+  const original = normalizeResumeFormData({
+    work_experience: {
+      items: [
+        { entryId: 'old', companyName: '甲', workInfo: '同一段工作' },
+        { entryId: 'new', companyName: '乙', workInfo: '同一段工作' },
+      ],
+    },
+  })
+
+  const [first, second] = original.work_experience.items
+
+  const change = {
+    ...suggestion('改进内容'),
+    before: '同一段工作',
+    locate: {
+      ...locate,
+      path: 'work_experience.items[0].workInfo',
+      entryId: first.entryId,
+    },
+  }
+
+  const data = { high: [issue('work', change)], medium: [], low: [] }
+
+  expect(reviewItems(data, original)[0]).toMatchObject({
+    stale: false,
+    ready: true,
+  })
+
+  for (const items of [
+    [second, first],
+    [{ ...first, hidden: true }, second],
+    [second],
+  ]) {
+    const current = { ...original, work_experience: { items } }
+    const review = reviewItems(data, current)
+
+    expect(review[0]).toMatchObject({ stale: true, ready: false })
+
+    expect(
+      buildBatchOptimizationResult(review, ['work:0']).chosen,
+    ).toHaveLength(0)
+  }
+
+  const old = { ...change, locate: { ...change.locate, entryId: undefined } }
+
+  expect(
+    reviewItems({ ...data, high: [issue('work', old)] }, original)[0].stale,
+  ).toBe(true)
 })

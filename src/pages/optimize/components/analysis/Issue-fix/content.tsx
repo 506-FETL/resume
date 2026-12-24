@@ -3,10 +3,10 @@ import type { Finding, Suggestion } from '../../../types'
 import { useLayoutEffect } from 'react'
 import { createDeferredComponent } from '@/components/deferred-content'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { hasUnresolvedSuggestionInput } from '@/lib/ats/result/suggestion-readiness'
+import { hasUnresolvedSuggestionInput } from '@/modules/optimization/domain/ats/result/suggestion-readiness'
 import { CustomEditor } from '../custom-editor/deferred'
 import { SuggestionCompareCard } from '../custom-editor/renderer'
-import { fieldName } from '../../advanced-tools/shared/suggestions'
+import { fieldName } from '../../advanced-tools/analysis-rules/suggestions'
 
 const CodeComparison = createDeferredComponent<
   ComponentProps<typeof import('./code-comparison').default>

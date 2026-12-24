@@ -1,10 +1,12 @@
 import { useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import useTrackerStore from '../store'
-import type { JobApplication } from '@/features/tracker/types'
-import { sortJobs } from '@/features/tracker/filtering'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
+import { useTrackerRules } from '../utils/current'
 
 export function useSortedJobs(jobs: JobApplication[]) {
+  const rules = useTrackerRules()
+
   const { sortBy, sortDir, groupByCompany } = useTrackerStore(
     useShallow((state) => ({
       sortBy: state.sortBy,
@@ -14,8 +16,8 @@ export function useSortedJobs(jobs: JobApplication[]) {
   )
 
   const filteredJobs = useMemo(
-    () => sortJobs(jobs, sortBy, sortDir),
-    [jobs, sortBy, sortDir],
+    () => rules?.sortJobs(jobs, sortBy, sortDir) ?? jobs,
+    [rules, jobs, sortBy, sortDir],
   )
 
   const displayJobs = useMemo(() => {

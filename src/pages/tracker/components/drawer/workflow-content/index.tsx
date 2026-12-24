@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { ContentSkeleton } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
 import useTrackerStore from '../../../store'
-import { getTrackerErrorMessage } from '@/features/tracker/errors'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 export default function WorkflowContent({
   id,

@@ -1,5 +1,17 @@
-import { TrackerProcessError } from '@/lib/supabase/resume/tracker-companies'
+import { toast } from 'sonner'
+import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
+import {
+  TrackerProcessError,
+  getTrackerErrorMessage,
+} from '@/modules/tracker/contracts/errors'
 import { openTrackerTarget } from './open-target'
+
+export function reportWorkflowDialogFailure(error: unknown) {
+  if (!isTrackerAccountScopeError(error))
+    toast.error('暂时无法继续操作', {
+      description: getTrackerErrorMessage(error),
+    })
+}
 
 export function getTrackerConflictAction(
   error: unknown,

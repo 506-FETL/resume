@@ -1,19 +1,16 @@
-import { getOfflineResumeSummariesByIds } from '@/lib/offline-resume-manager/queries'
+import { getOfflineResumeSummariesByIds } from '@/composition/resume/catalog/local-library'
 import {
   getResumeLibraryOptionsPage,
   getResumeLibraryPage,
-  RESUME_LIBRARY_PAGE_SIZE,
-} from '@/lib/supabase/resume/library'
-import { getCurrentUser } from '@/lib/supabase/user'
-import useUserStore from '@/store/user'
-import { getErrorMessage } from '@/utils'
-import type { ResumeItem } from '../item'
-import { compareResumes } from '../queries'
-import {
-  readCompleteLibraryItems,
-  type LibraryQueryCache,
-} from '../library-cache'
-import { getQueryCache, readLocalIndex } from './cache'
+} from '@/composition/resume/catalog/library'
+import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/resume/contracts/catalog'
+import { getCurrentUser } from '@/composition/identity/session'
+import { accountIdentity } from '@/composition/identity/account'
+import { getErrorMessage } from '@/utils/error'
+import type { ResumeItem } from '../items/item'
+import { compareResumes } from '../listing/queries'
+import { readCompleteLibraryItems, type LibraryQueryCache } from './cache-model'
+import { getQueryCache, readLocalIndex } from './load-cache'
 import { rememberLibraryItems } from './parents'
 import type {
   LibraryGet,
@@ -51,12 +48,12 @@ async function loadAuxiliary(
   )
 
   try {
-    const identity = useUserStore.getState()
+    const identity = accountIdentity.getState()
 
     const ownerId =
       identity.authStatus === 'unknown'
         ? ((await getCurrentUser())?.id ?? null)
-        : (identity.currentUser?.id ?? null)
+        : identity.userId
 
     if (!current()) return
 

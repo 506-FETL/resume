@@ -1,11 +1,11 @@
 import type { Ref } from 'react'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import useResumeListStore from '@/store/resume-library'
-import type { ResumeLibraryCounts } from '@/store/resume-library/library-cache'
-import { getFilterTotal } from '@/store/resume-library/queries'
-import type { ResumeFilterMode } from '@/store/resume-library/resume-ui'
+import type { ResumeLibraryCounts } from '@/store/resume-library/library/cache-model'
+import { getFilterTotal } from '@/store/resume-library/listing/queries'
+import type { ResumeFilterMode } from '@/store/resume-library/selection/resume-ui'
 
-import { libraryFilters } from '@/features/first-resume/library-layout'
+import { libraryFilters } from '@/flows/resume/first-open/library-layout'
 
 export function LibraryFilters({
   disabled,

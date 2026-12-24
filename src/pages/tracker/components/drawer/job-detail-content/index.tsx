@@ -3,10 +3,10 @@ import { ContentSkeleton } from '@/components/loading-skeleton'
 import AnimatedContent from '@/components/motion/animated-content'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import type { JobDetailField } from '@/lib/supabase/resume/company/queries'
+import type { JobDetailField } from '@/modules/tracker/contracts/reads'
 import useTrackerStore from '../../../store'
-import type { JobApplication } from '@/features/tracker/types'
-import { getTrackerErrorMessage } from '../../../utils'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 export default function JobDetailContent<K extends JobDetailField>({
   field,

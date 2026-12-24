@@ -14,9 +14,8 @@ import {
   CollapsibleTrigger,
   CollapsibleContent,
 } from '@/components/ui/collapsible'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
-import { DashboardPriorityContentSkeleton } from '@/components/page-skeletons/dashboard'
-import { jobContextUrl } from '@/lib/job-context-url'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import { DashboardPriorityContentSkeleton } from '@/app/page-skeletons/dashboard'
 import { buildJobPriorities } from '../../job-priorities'
 
 export default function JobPriorities({
@@ -109,20 +108,6 @@ export default function JobPriorities({
             </Link>
           </Button>
         ))}
-        {title === '到期跟进' &&
-          count > 0 &&
-          !items.length &&
-          data.firstPendingId && (
-            <Button variant='link' asChild>
-              <Link
-                to={jobContextUrl('/tracker', data.firstPendingId, {
-                  tab: 'follow-up',
-                })}
-              >
-                跟进岗位
-              </Link>
-            </Button>
-          )}
       </div>
     ),
   )

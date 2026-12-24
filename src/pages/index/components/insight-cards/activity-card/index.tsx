@@ -1,4 +1,4 @@
-import { ActivitySkeleton } from '@/features/dashboard/skeleton'
+import { ActivitySkeleton } from '@/flows/workspace/dashboard/skeleton'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import type { ActivityDay, DashboardResources } from '../../../insights'
 import { ActivityChart } from '../deferred'

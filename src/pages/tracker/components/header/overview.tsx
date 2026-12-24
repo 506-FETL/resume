@@ -1,5 +1,5 @@
 import { ChartNoAxesCombined } from 'lucide-react'
-import type { JobApplication } from '@/features/tracker/types'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { Button } from '@/components/ui/button'
 import {
   Popover,

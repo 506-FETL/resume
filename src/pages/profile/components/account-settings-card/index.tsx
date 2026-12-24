@@ -1,6 +1,9 @@
 import type { User } from '@supabase/supabase-js'
-import { UpdatePasswordDialog } from '@/components/update-password-dialog'
-import { LoginRow, LoginSection } from '@/features/profile/profile-layout'
+import { UpdatePasswordDialog } from '@/flows/identity/components/update-password-dialog'
+import {
+  LoginRow,
+  LoginSection,
+} from '@/modules/identity/ui/profile/profile-layout'
 import { getLoginMethod } from '../../utils'
 import { SessionInfo } from '../session-info'
 import { EmailRow } from './email-row'

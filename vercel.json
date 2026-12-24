@@ -1,4 +1,5 @@
 {
+  "git": { "deploymentEnabled": { "main": false } },
   "trailingSlash": false,
   "buildCommand": "pnpm build",
   "rewrites": [

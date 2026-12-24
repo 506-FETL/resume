@@ -6,14 +6,14 @@ import type {
   Store,
   FileUploadContextValue,
 } from '../types'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import * as React from 'react'
 import {
   Direction as DirectionPrimitive,
   Slot as SlotPrimitive,
 } from 'radix-ui'
-import { useRefWithInit } from '@/hooks/use-ref-with-init'
-import { useValueAsRef } from '@/hooks/use-value-as-ref'
+import { useRefWithInit } from '@/hooks/refs/use-ref-with-init'
+import { useValueAsRef } from '@/hooks/refs/use-value-as-ref'
 import { createFileUploadStore } from '../store'
 import { StoreContext } from '../store-context'
 import { FileUploadContext } from '../upload-context'

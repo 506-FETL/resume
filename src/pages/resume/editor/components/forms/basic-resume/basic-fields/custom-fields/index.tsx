@@ -4,10 +4,10 @@ import type {
   UseFieldArrayRemove,
   UseFormReturn,
 } from 'react-hook-form'
-import type { BasicFormInput } from '@/lib/schema'
+import type { BasicFormInput } from '@/modules/resume/contracts/schema/form/identity/basic'
 import { Delete, Plus } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { Button } from '@/components/ui/button'
 import {

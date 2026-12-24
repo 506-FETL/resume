@@ -1,7 +1,7 @@
 import type {
   ApplicationStatus,
   JobApplication,
-} from '@/features/tracker/types'
+} from '@/modules/tracker/contracts/jobs'
 import { createContext, use } from 'react'
 
 export interface DeleteTarget {

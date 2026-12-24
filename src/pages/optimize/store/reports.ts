@@ -1,15 +1,15 @@
 import type { StoreApi } from 'zustand'
 import type { AtsEvaluationResult } from '../types'
-import type { AtsResumeLabel } from '@/lib/supabase/resume/ats'
+import type { ResumeReportLabel as AtsResumeLabel } from '@/modules/resume/contracts/report-projections'
 import type { AtsResumeOption, ResumeSource } from './picker-queries'
 import type { createAtsResumeOptions } from './resume-options'
 import { toast } from 'sonner'
-import { ensureAtsFindingsHaveSuggestions } from '@/lib/ats/result/persisted-findings'
+import { bindSuggestionAdoption } from '@/composition/optimization/suggestions'
 import {
   getAtsReport,
   readLatestAtsSelection,
-  updateFixChecklist,
-} from '@/lib/supabase/resume/ats'
+  setChecklistProgress,
+} from '@/composition/optimization/reports'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils/error'
 
@@ -21,6 +21,7 @@ export interface AtsReportsState extends Pick<
   | 'selectedResumeRevision'
   | 'loadSelectedResumeOption'
 > {
+  pendingChecklist: ReadonlySet<string>
   currentAtsConfig: AtsEvaluationResult | null
   loading: boolean
   loadError: string | null
@@ -34,23 +35,40 @@ interface Selection {
   resume: AtsResumeLabel | null
 }
 
-function normalizeReport(report: AtsEvaluationResult) {
-  return {
-    ...report,
-    findings: ensureAtsFindingsHaveSuggestions(report.findings),
-  }
-}
-
 export function createAtsReports(
   set: StoreApi<AtsReportsState>['setState'],
   get: StoreApi<AtsReportsState>['getState'],
 ) {
+  const savedAt = new Map<number, number>()
+  let progressRevision = 0
+
   let generation = 0
   let selectionRevision = 0
   const reports = new Map<number, AtsEvaluationResult>()
   const requests = new Map<string, Promise<Selection>>()
 
   let currentRequest: { id: string | null; task: Promise<void> } | null = null
+
+  function guardAccount(owner: string | undefined) {
+    const scope = generation
+
+    return () =>
+      Boolean(owner) &&
+      scope === generation &&
+      owner === useUserStore.getState().currentUser?.id
+  }
+
+  const {
+    normalizeReport,
+    adoptSuggestions,
+    appliedSuggestionDrafts,
+    inspectProgress,
+  } = bindSuggestionAdoption({
+    guard: guardAccount,
+    visible: () => get().currentAtsConfig,
+    cachedFindings: (id) => reports.get(id)?.findings,
+    confirm: (id, findings) => confirmProgress('findings', findings, id),
+  })
 
   const select = (
     id: string | null,
@@ -103,6 +121,8 @@ export function createAtsReports(
     let pending = requests.get(key)
 
     if (!pending) {
+      const started = progressRevision
+
       const query = score
         ? getAtsReport(score.id).then((report) => ({
             report,
@@ -112,6 +132,12 @@ export function createAtsReports(
 
       const request = query
         .then(({ report, resume }) => {
+          if (report && (savedAt.get(report.id) ?? 0) > started) {
+            const cached = reports.get(report.id)
+
+            if (cached) return { report: cached, resume }
+          }
+
           const normalized = report ? normalizeReport(report) : null
 
           if (normalized && requests.get(key) === request)
@@ -134,7 +160,7 @@ export function createAtsReports(
         const current = get()
 
         set({
-          currentAtsConfig: report,
+          currentAtsConfig: report ? (reports.get(report.id) ?? report) : null,
           ...(resume &&
           selectedResumeRevision === current.selectedResumeRevision &&
           selected === current.selectedResumeOption
@@ -184,13 +210,11 @@ export function createAtsReports(
     set({ currentAtsConfig: normalized, loading: false, loadError: null })
   }
 
-  const update = <K extends keyof AtsEvaluationResult>(
+  function confirmProgress<K extends 'findings' | 'fixChecklist'>(
     key: K,
     value: AtsEvaluationResult[K],
-    reportId = get().currentAtsConfig?.id,
-  ) => {
-    if (reportId === undefined) return
-
+    reportId: number,
+  ) {
     const visible = get().currentAtsConfig
     const current = visible?.id === reportId ? visible : reports.get(reportId)
 
@@ -199,13 +223,9 @@ export function createAtsReports(
     const next = { ...current, [key]: value }
 
     reports.set(reportId, next)
+    savedAt.set(reportId, ++progressRevision)
 
-    if (key === 'summary')
-      get().rememberOptionScore(current.resume_id, {
-        id: reportId,
-        overall_score: next.summary.overall_score,
-      })
-    if (get().currentAtsConfig?.id === reportId) set({ currentAtsConfig: next })
+    if (visible?.id === reportId) set({ currentAtsConfig: next })
   }
 
   return {
@@ -255,30 +275,50 @@ export function createAtsReports(
         return select(selectedResumeId, 'online')
     },
     acceptReport,
-    update,
-    revertFixChecklist: async (id: string) => {
+    appliedSuggestionDrafts,
+    inspectProgress,
+    adoptSuggestions,
+    setChecklistItem: async (id: string, done: boolean) => {
       const scope = generation
       const current = get().currentAtsConfig
 
       if (!current) throw new Error('当前没有 ATS 配置')
 
-      const checklist = current.fixChecklist.map((item) =>
-        item.id === id ? { ...item, isDone: !item.isDone } : item,
-      )
+      const key = current.id + ':' + id
 
-      update('fixChecklist', checklist, current.id)
+      if (get().pendingChecklist.has(key)) return
+
+      set({ pendingChecklist: new Set(get().pendingChecklist).add(key) })
 
       try {
-        await updateFixChecklist(checklist, current.id)
-      } catch (error) {
+        const saved = await setChecklistProgress(current, id, done)
+
         if (scope !== generation) return
 
-        update('fixChecklist', current.fixChecklist, current.id)
-        toast.error(getErrorMessage(error, '操作失败'))
+        const latest = reports.get(current.id)
+
+        if (!latest) return
+
+        confirmProgress(
+          'fixChecklist',
+          latest.fixChecklist.map((item) => (item.id === id ? saved : item)),
+          current.id,
+        )
+      } catch (error) {
+        if (scope === generation && get().currentAtsConfig?.id === current.id)
+          toast.error(getErrorMessage(error, '清单保存失败，请重试'))
+      } finally {
+        if (scope === generation) {
+          const pendingChecklist = new Set(get().pendingChecklist)
+
+          pendingChecklist.delete(key)
+          set({ pendingChecklist })
+        }
       }
     },
     resetReports: () => {
       generation += 1
+      savedAt.clear()
       selectionRevision += 1
       currentRequest = null
       reports.clear()
@@ -286,6 +326,7 @@ export function createAtsReports(
 
       set({
         currentAtsConfig: null,
+        pendingChecklist: new Set(),
         selectedResumeId: null,
         selectedResumeType: null,
         loading: true,
@@ -293,14 +334,7 @@ export function createAtsReports(
         analysisError: null,
       })
     },
-    isReportAccountCurrent: () => {
-      const owner = useUserStore.getState().currentUser?.id ?? null
-      const scope = generation
-
-      return () =>
-        Boolean(owner) &&
-        scope === generation &&
-        owner === useUserStore.getState().currentUser?.id
-    },
+    isReportAccountCurrent: () =>
+      guardAccount(useUserStore.getState().currentUser?.id),
   }
 }

@@ -1,8 +1,8 @@
 import { Check, UserRound } from 'lucide-react'
 import { useId } from 'react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import type { TrackerContact } from '@/features/tracker/types'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import type { TrackerContact } from '@/modules/tracker/contracts/jobs'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
 
 type AvatarValue = NonNullable<TrackerContact['avatar']>

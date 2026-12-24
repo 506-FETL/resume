@@ -2,7 +2,11 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { Client } from 'pg'
+import { checkProfileProjection } from './profile-projection.ts'
+import { checkAtsProgress } from './ats-progress.ts'
+import { checkSubmissionSource } from './tracker-submissions.ts'
 import { checkSave } from './save-resume-document.ts'
+import { checkPublication } from './share-invariants.ts'
 
 const migrations = [
   '20260220021550_create_resume_config',
@@ -19,6 +23,37 @@ const migrations = [
   '20260813000001_add_resume_share_releases',
   '20260816072828_harden_base_table_rls',
   '20261113123136_compact_automerge_snapshot',
+]
+
+const authSchema = `
+  CREATE SCHEMA extensions;
+  CREATE SCHEMA auth;
+  CREATE TABLE auth.users (id uuid PRIMARY KEY);
+  CREATE FUNCTION auth.uid() RETURNS uuid STABLE LANGUAGE sql AS $$
+    SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+  $$;
+  GRANT USAGE ON SCHEMA auth, extensions TO anon, authenticated, service_role;
+`
+
+const shareMigrations = [
+  '20260810000001_add_version_job_link',
+  '20260813000002_add_resume_comments',
+  '20260813000003_add_resume_comment_api_transactions',
+  '20260814000001_add_version_centric_resume_comments',
+  '20260814000002_ensure_comment_collaboration_and_active_version',
+  '20260815000001_fix_resume_share_public_snapshot',
+  '20260815164604_grant_resume_share_allow_comments_insert',
+  '20261024024424_live_current_resume_shares',
+  '20261026112753_phase_three_share_purposes',
+  '20261026122646_phase_three_share_column_permissions',
+  '20261102065625_create_resume_share_release_transaction',
+  '20261217063123_allow_history_for_review_and_showcase',
+  '20261217110000_independent_share_comments',
+]
+
+const publicationMigrations = [
+  '20261223030000_share_password_intent',
+  '20261223030100_freeze_share_version',
 ]
 
 const authRole = `
@@ -48,6 +83,24 @@ function connectionOptions() {
     password: decodeURIComponent(url.password),
     connectionTimeoutMillis: 5000,
     statement_timeout: 10000,
+  }
+}
+
+// 部分迁移自带事务，隔离场景必须连同断言一起回滚。
+/**
+ * @param {Client} admin
+ * @param {string[]} names
+ */
+async function applyInTransaction(admin, names) {
+  for (const name of names) {
+    const file = new URL(
+      '../../supabase/migrations/' + name + '.sql',
+      import.meta.url,
+    )
+
+    const sql = await readFile(file, 'utf8')
+
+    await admin.query(sql.replace(/^begin;([\s\S]*)commit;\s*$/i, '$1'))
   }
 }
 
@@ -90,13 +143,7 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
         CREATE ROLE anon;
         CREATE ROLE authenticated;
         CREATE ROLE service_role BYPASSRLS;
-        CREATE SCHEMA extensions;
-        CREATE SCHEMA auth;
-        CREATE TABLE auth.users (id uuid PRIMARY KEY);
-        CREATE FUNCTION auth.uid() RETURNS uuid STABLE LANGUAGE sql AS $$
-          SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
-        $$;
-        GRANT USAGE ON SCHEMA auth, extensions TO anon, authenticated, service_role;
+        ${authSchema}
       `)
     }
 
@@ -130,6 +177,18 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
     await admin.query('COMMIT')
     await checkSave(t, admin, options)
 
+    await t.test('先升级账号投影，兼容旧认证更新并防止重复写入', () =>
+      checkProfileProjection(admin),
+    )
+
+    await t.test('正文和报告联合提交，报告锁等待失败后跨会话确认补记', () =>
+      checkAtsProgress(admin),
+    )
+
+    await t.test('投递前核对所选工作稿，已提交的请求可查回原回执', () =>
+      checkSubmissionSource(admin),
+    )
+
     await t.test(
       '工作台合并统计按本人读取，保留排序、周边界和局部错误',
       async () => {
@@ -149,7 +208,7 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
           GRANT SELECT ON public.job_submissions TO authenticated;
         `)
 
-          for (const name of [
+          await applyInTransaction(admin, [
             '20260728000001_add_company_archived',
             '20260728000002_add_company_next_action',
             '20260813000002_add_resume_comments',
@@ -160,18 +219,20 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
             '20261125134212_workspace_job_summary',
             '20261221074000_workspace_insights',
             '20261221082000_workspace_sections',
-          ]) {
-            const file = new URL(
-              `../../supabase/migrations/${name}.sql`,
-              import.meta.url,
-            )
-
-            await admin.query(await readFile(file, 'utf8'))
-          }
+          ])
 
           const checks = new URL('./workspace-insights.sql', import.meta.url)
 
           await admin.query(await readFile(checks, 'utf8'))
+          await admin.query('RESET ROLE')
+          await applyInTransaction(admin, ['20261223103000_workspace_contract'])
+
+          await admin.query(
+            await readFile(
+              new URL('./workspace-contract.sql', import.meta.url),
+              'utf8',
+            ),
+          )
         } finally {
           await admin.query('ROLLBACK')
         }
@@ -186,38 +247,103 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
         try {
           await admin.query(authRole)
 
-          for (const name of [
-            '20260810000001_add_version_job_link',
-            '20260813000002_add_resume_comments',
-            '20260813000003_add_resume_comment_api_transactions',
-            '20260814000001_add_version_centric_resume_comments',
-            '20260814000002_ensure_comment_collaboration_and_active_version',
-            '20260815000001_fix_resume_share_public_snapshot',
-            '20260815164604_grant_resume_share_allow_comments_insert',
-            '20261024024424_live_current_resume_shares',
-            '20261026112753_phase_three_share_purposes',
-            '20261026122646_phase_three_share_column_permissions',
-            '20261102065625_create_resume_share_release_transaction',
-            '20261217063123_allow_history_for_review_and_showcase',
-            '20261217110000_independent_share_comments',
-          ]) {
-            const file = new URL(
-              `../../supabase/migrations/${name}.sql`,
-              import.meta.url,
-            )
-
-            await admin.query(await readFile(file, 'utf8'))
-          }
+          await applyInTransaction(admin, [
+            ...shareMigrations,
+            ...publicationMigrations,
+          ])
 
           const checks = new URL('./share-versions.sql', import.meta.url)
 
           await admin.query(await readFile(checks, 'utf8'))
+
+          await admin.query('RESET ROLE')
+
+          // 与工作台一致，补齐隔离库未安装的实时协作迁移中的 schema 授权。
+          await admin.query('GRANT USAGE ON SCHEMA private TO authenticated')
+
+          await applyInTransaction(admin, [
+            '20261125114300_share_management_paging',
+            '20261126075600_share_management_cards',
+            '20261223040000_share_creation_checkpoints',
+            '20261223050000_share_settings_revision',
+            '20261223104000_legacy_password_intent',
+          ])
+
+          await admin.query(
+            await readFile(
+              new URL('./share-password-handoff.sql', import.meta.url),
+              'utf8',
+            ),
+          )
         } finally {
           // 保留原保存测试的基线，重跑时仍从相同的表结构应用分享迁移。
           await admin.query('ROLLBACK')
         }
       },
     )
+
+    await t.test('评论授权与协作会话使用当前签名，旧会话可退出', async () => {
+      await admin.query('BEGIN')
+
+      try {
+        await admin.query(authRole)
+
+        await admin.query(
+          'CREATE TABLE public.profiles (id uuid PRIMARY KEY, full_name text, avatar_url text)',
+        )
+
+        await applyInTransaction(admin, [
+          ...shareMigrations.slice(0, 5),
+          '20260814060000_optimize_resume_comment_bootstrap',
+          '20260818051900_add_comment_collaboration_member_lease',
+          '20260822075237_optimize_resume_comment_mutations',
+          '20261102082516_request_path_performance',
+          '20261223101000_comment_contracts',
+        ])
+
+        await admin.query(
+          await readFile(
+            new URL('./comment-contracts.sql', import.meta.url),
+            'utf8',
+          ),
+        )
+      } finally {
+        await admin.query('ROLLBACK')
+      }
+    })
+
+    await t.test('历史保存回执、活动版本切换与恢复重放', async () => {
+      await admin.query('BEGIN')
+
+      try {
+        await admin.query(authRole)
+
+        await applyInTransaction(admin, [
+          ...shareMigrations,
+          '20260817000002_fix_version_time_and_delete_with_shares',
+          ...publicationMigrations,
+          '20261223040000_share_creation_checkpoints',
+          '20261223072000_restore_resume_version',
+          '20261223091000_history_write_receipts',
+          '20261223100000_version_write_grants',
+        ])
+
+        await admin.query(
+          await readFile(
+            new URL('./history-write-receipts.sql', import.meta.url),
+            'utf8',
+          ),
+        )
+      } finally {
+        await admin.query('ROLLBACK')
+      }
+    })
+
+    await checkPublication(t, admin, options, {
+      schema: authSchema + authRole,
+      base: [...migrations, ...shareMigrations],
+      updates: publicationMigrations,
+    })
   } finally {
     await admin.end()
   }

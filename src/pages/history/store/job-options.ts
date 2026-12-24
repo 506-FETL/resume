@@ -1,6 +1,6 @@
 import type { StoreApi } from 'zustand'
 import type { HistoryStoreState } from './types'
-import type { JobOptionSummary } from '@/lib/supabase/resume/company'
+import type { JobOptionSummary } from '@/modules/tracker/contracts/reads'
 
 interface JobOptionsResource {
   items: JobOptionSummary[]
@@ -46,7 +46,7 @@ export function createHistoryJobOptionsSlice(
 
       write({ items: [], loading: true, error: null })
 
-      const request = import('@/lib/supabase/resume/company/queries')
+      const request = import('@/composition/tracker/job-options')
         .then(({ listJobOptions }) => listJobOptions(companyId))
         .then(
           (items) => write({ items, loading: false, error: null }),

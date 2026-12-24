@@ -1,0 +1,32 @@
+import { useLayoutEffect, useState } from 'react'
+import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
+import { findShareById } from '@/modules/share/domain/status'
+import useShareStore from '@/flows/share/store'
+
+// 在一次确认期间固定所见内容和修订。退出动效仍展示原记录，重开才取最新值。
+export function useShareDialogSnapshot(open: boolean, id: string | null) {
+  const current = useShareStore((state) =>
+    findShareById(state.pageShares, state.shares, id),
+  )
+
+  const [snapshot, setSnapshot] = useState<{
+    active: boolean
+    share: ResumeShareRecord
+  } | null>(null)
+
+  const retained = snapshot?.share.id === id ? snapshot : null
+
+  useLayoutEffect(() => {
+    if (!open) {
+      if (snapshot?.active) setSnapshot({ ...snapshot, active: false })
+
+      return
+    }
+    if (!retained?.active && current)
+      setSnapshot({ active: true, share: current })
+  }, [open, current, retained, snapshot])
+
+  if (!open) return retained?.share ?? current
+
+  return retained?.active ? retained.share : current
+}
