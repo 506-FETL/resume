@@ -28,13 +28,15 @@ function workbook() {
   return write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer
 }
 
-function scope() {
+async function scope() {
   const worker = {
     postMessage: vi.fn(),
     onmessage: async (_event: MessageEvent) => {},
   }
 
   vi.stubGlobal('self', worker)
+  vi.resetModules()
+  await import('../../adapters/spreadsheet.worker')
 
   return async (data: unknown) => {
     await worker.onmessage(new MessageEvent('message', { data }))
@@ -44,18 +46,31 @@ function scope() {
 }
 
 it('表格预览按百行分页，合并单元格跨页仍显示原值，页数与空表独立', async () => {
-  const send = scope()
+  const send = await scope()
 
-  await import('../../adapters/files/spreadsheet.worker')
-
-  const open = { action: 'open', extension: 'xlsx', id: 0 }
+  const open = { mode: 'session', action: 'open', extension: 'xlsx', id: 0 }
 
   expect(await send({ ...open, data: workbook() })).toEqual({
     id: 0,
     value: ['项目', '空白'],
   })
 
-  const page = { action: 'preview', sheet: '项目', id: 1, page: 9 }
+  expect(
+    await send({
+      mode: 'extract',
+      extension: 'csv',
+      data: encode('另一份表格'),
+    }),
+  ).toMatchObject({ text: expect.stringContaining('另一份表格') })
+
+  const page = {
+    mode: 'session',
+    action: 'preview',
+    sheet: '项目',
+    id: 1,
+    page: 9,
+  }
+
   const { value } = await send(page)
 
   expect(value).toMatchObject({ page: 1, pages: 2, range: 'A101:B101' })
@@ -78,11 +93,10 @@ it('表格预览按百行分页，合并单元格跨页仍显示原值，页数�
 })
 
 it('提取按行列保留单元格地址，跳过空值，二进制伪装和格式错配单独报错', async () => {
-  const send = scope()
+  const send = await scope()
 
-  await import('../../adapters/read-file/spreadsheet.worker')
-
-  const csv = (text: string) => send({ data: encode(text), extension: 'csv' })
+  const csv = (text: string) =>
+    send({ mode: 'extract', data: encode(text), extension: 'csv' })
 
   expect((await csv('甲,,乙\n丙,4,')).text).toContain(
     'A1: 甲\tC1: 乙\nA2: 丙\tB2: 4',
@@ -90,17 +104,24 @@ it('提取按行列保留单元格地址，跳过空值，二进制伪装和格�
 
   expect((await csv('a\0b')).error).toContain('二进制')
 
-  expect((await send({ extension: 'xlsx', data: workbook() })).text).toContain(
-    'A100: 跨页',
-  )
+  expect(
+    (await send({ mode: 'extract', extension: 'xlsx', data: workbook() })).text,
+  ).toContain('A100: 跨页')
 
   expect(
-    (await send({ extension: 'xls', data: encode('not a workbook') })).error,
+    (
+      await send({
+        mode: 'extract',
+        extension: 'xls',
+        data: encode('not a workbook'),
+      })
+    ).error,
   ).toContain('格式与文件名不符')
 })
 
 it('工作线程成功、出错或取消时都能结束，预览服务故障通知所有等待者', async () => {
   const terminate = vi.fn()
+  const posted = vi.fn()
   const controller = new AbortController()
   let mode = 'success'
 
@@ -110,7 +131,9 @@ it('工作线程成功、出错或取消时都能结束，预览服务故障通�
       terminate = terminate
       onmessage!: (event: MessageEvent) => void
       onerror!: () => void
-      postMessage() {
+      postMessage(data: unknown) {
+        posted(data)
+
         if (mode === 'success')
           this.onmessage(
             new MessageEvent('message', { data: { text: '第一行' } }),
@@ -128,6 +151,10 @@ it('工作线程成功、出错或取消时都能结束，预览服务故障通�
   expect(
     (await readExperienceFile(new Blob(['x']), 'a.csv')).blocks[0].text,
   ).toBe('第一行')
+
+  expect(posted).toHaveBeenCalledWith(
+    expect.objectContaining({ mode: 'extract', extension: 'csv' }),
+  )
 
   expect(terminate).toHaveBeenCalledOnce()
   mode = 'reject'
@@ -147,6 +174,14 @@ it('工作线程成功、出错或取消时都能结束，预览服务故障通�
     preview.preview('项目', 0),
     preview.preview('项目', 1),
   ])
+
+  expect(posted).toHaveBeenLastCalledWith({
+    mode: 'session',
+    id: 1,
+    action: 'preview',
+    sheet: '项目',
+    page: 1,
+  })
 
   expect(pages.every((p) => p.status === 'rejected')).toBe(true)
   await expect(preview.preview('项目', 0)).rejects.toThrow('无法加载')
