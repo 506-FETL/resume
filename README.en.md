@@ -91,7 +91,7 @@ Sign in and choose **请人审阅** (Request feedback) so a friend can comment o
 
 Use Node.js 24 and pnpm 10.33.3. Start Docker and make sure ports `5173`, `54321` and `54322` are free. Keep local development services off the public internet. The project dependencies include the Supabase CLI.
 
-For a **new installation**, start with a fresh clone. The checked-in `.env` points to the hosted GResume service. Complete the local setup before starting the app.
+For a **new installation**, start with a fresh clone. The repository has no default backend.
 
 ```bash
 git clone https://github.com/506-FETL/resume.git
@@ -99,7 +99,9 @@ cd resume
 pnpm install --frozen-lockfile
 ```
 
-The setup command starts Supabase locally, applies the migrations and installs two templates. It verifies that the app can read both templates before writing `.env.local`. It stops if the file already contains different settings.
+If your Supabase project already has the templates installed, skip `pnpm self-host`. Copy [`.env.example`](./.env.example) to `.env.local`, enter your project URL and publishable key, then run the development server command below.
+
+For a fresh local database, leave the environment file to `pnpm self-host`. It starts Supabase locally, applies the migrations and installs two templates. It verifies that the app can read both templates before writing `.env.local`. It stops if the file already contains different settings.
 
 ```bash
 pnpm self-host

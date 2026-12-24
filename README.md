@@ -91,7 +91,7 @@
 
 安装 Node.js 24 和 pnpm 10.33.3，启动 Docker。确保本机端口 `5173`、`54321` 和 `54322` 可用，勿将本地开发服务暴露到公网。项目依赖已包含 Supabase CLI。
 
-**首次安装**请使用独立目录。仓库的 `.env` 默认指向 GResume 线上服务，启动前请先完成本机初始化。
+**首次安装**请使用独立目录。仓库不提供默认后端。
 
 ```bash
 git clone https://github.com/506-FETL/resume.git
@@ -99,7 +99,9 @@ cd resume
 pnpm install --frozen-lockfile
 ```
 
-运行以下命令启动本机 Supabase、执行数据库迁移并安装两套模板。脚本核实模板可读后会生成 `.env.local`，不会覆盖内容不同的已有配置。
+如果已有配置好模板的 Supabase 项目，可跳过 `pnpm self-host`，将 [`.env.example`](./.env.example) 复制为 `.env.local`，填写项目地址和公开密钥，再运行下方的开发命令。
+
+在本机从空库开始时，无需手动创建环境文件。`pnpm self-host` 会启动本机 Supabase、执行数据库迁移并安装两套模板。脚本核实模板可读后会生成 `.env.local`，不会覆盖内容不同的已有配置。
 
 ```bash
 pnpm self-host
@@ -154,7 +156,6 @@ pnpm dev --host 127.0.0.1
 
 </details>
 
-`pnpm self-host` 会启动本机 Supabase，执行数据库迁移，发布两套 v3 模板并生成 `.env.local`。首次安装需要下载依赖和镜像。仓库不提供默认后端。使用上述命令时，无需手动创建环境文件。已有自管项目时，可以跳过初始化，将 [`.env.example`](./.env.example) 复制为 `.env.local`，填写自己的 Supabase 地址和公开密钥。
 <details>
 <summary><strong>AI、分享与协作</strong> · 写入确认、固定版本和评论定位</summary>
 
