@@ -10,7 +10,6 @@ import { LoadingRegion, PaperSkeleton } from '@/components/loading-skeleton'
 import { AnimatedThemeToggler } from '@/components/ui/animated-theme-toggler'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { SnowflakeIcon } from '@/components/ui/snowflake-icon'
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -114,11 +113,7 @@ export function AssistantPageSkeleton({
           <div className='min-w-0 flex-1'>
             <Skeleton className='h-6 w-24' />
           </div>
-          {winter && (
-            <Button disabled variant='ghost' size='icon' aria-label='冬日动画'>
-              <SnowflakeIcon />
-            </Button>
-          )}
+          {winter && <Skeleton className='size-9 shrink-0' />}
           <AnimatedThemeToggler aria-label='切换主题' />
           <Button disabled variant='ghost' size='icon-sm' aria-label='打开画布'>
             <PanelRight />

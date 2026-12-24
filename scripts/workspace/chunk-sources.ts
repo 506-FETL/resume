@@ -97,6 +97,7 @@ export const workspaceSources: Record<string, string[]> = {
     'app/navigation/hooks/use-breadcrumbs',
     'store/assistant/preferences/canvas-preferences',
     'store/assistant/preferences/preferences',
+    'store/assistant/preferences/winter-season',
     'store/upgrade-dialog',
     'components/ui/alert',
     'components/ui/input',
