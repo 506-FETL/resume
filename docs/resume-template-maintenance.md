@@ -160,8 +160,8 @@
 模板版本及其原始 CDN 预览发布完成后，在已链接项目的维护工作区运行：
 
 ```sh
-node --env-file=.env scripts/templates/sync-template-card-previews.mjs
-node --env-file=.env scripts/templates/sync-template-card-previews.mjs --publish
+node --env-file=.env.local scripts/templates/sync-template-card-previews.mjs
+node --env-file=.env.local scripts/templates/sync-template-card-previews.mjs --publish
 ```
 
 第一条命令只读，核对已生成的小图并计算缺少的小图。第二条命令核对已发布原图的 SHA-256、MIME、字节数和解码尺寸，等比例缩放至最多 512 像素宽，使用 WebP 质量 85 编码。工具使用现有 PDF 依赖携带的原生 Canvas，不进入前端构建。写入凭据由 Supabase CLI 从当前链接项目取得，仅在维护进程内使用。

@@ -90,7 +90,30 @@ export function github(env) {
   }
 }
 
+export async function verifyProductionConfig(
+  config,
+  projectRef,
+  get = request,
+) {
+  const url = 'https://' + projectRef + '.supabase.co'
+  const key = config.VITE_SUPABASE_PUBLISHABLE_KEY
+
+  requireState(
+    /^[a-z]{20}$/.test(projectRef) &&
+      config.VITE_SUPABASE_URL === url &&
+      /^sb_publishable_[A-Za-z0-9_-]+$/.test(key),
+    'Vercel Production 的 Supabase 地址或公开密钥不符',
+  )
+
+  // 先固定项目，再用公开接口核实密钥，绝不向配置中任意地址发请求。
+  await get(url + '/auth/v1/settings', { headers: { apikey: key } })
+
+  return { url, key }
+}
+
 export function vercel(env) {
+  let production
+
   const { VERCEL_ORG_ID: org, VERCEL_PROJECT_ID: id, VERCEL_TOKEN: token } = env
 
   const get = async (path) => {
@@ -129,27 +152,26 @@ export function vercel(env) {
         org,
         id,
       )
+
+      if (!production) {
+        cli(['pull', '--yes', '--environment=production'])
+
+        const config = parseEnv(
+          readFileSync('.vercel/.env.production.local', 'utf8'),
+        )
+
+        production = await verifyProductionConfig(
+          config,
+          env.SUPABASE_PROJECT_REF,
+        )
+      }
+    },
+    get publishableKey() {
+      return production.key
     },
     aliases: () =>
       Promise.all(domains.map(async (name) => (await deployment(name)).id)),
     async prepare(marker) {
-      cli(['pull', '--yes', '--environment=production'])
-
-      const config = parseEnv(
-        readFileSync('.vercel/.env.production.local', 'utf8'),
-      )
-
-      const defaults = parseEnv(readFileSync('.env', 'utf8'))
-      const url = 'https://' + env.SUPABASE_PROJECT_REF + '.supabase.co'
-
-      requireState(
-        (config.VITE_SUPABASE_URL ?? defaults.VITE_SUPABASE_URL) === url &&
-          (config.VITE_SUPABASE_PUBLISHABLE_KEY ??
-            defaults.VITE_SUPABASE_PUBLISHABLE_KEY) ===
-            env.SUPABASE_PUBLISHABLE_KEY,
-        '运行时 Supabase 目标不符',
-      )
-
       cli(['build', '--prod', '--yes'])
 
       const built = JSON.parse(
@@ -159,9 +181,8 @@ export function vercel(env) {
       const output = '.vercel/output/'
 
       requireState(
-        built.VITE_SUPABASE_URL === url &&
-          built.VITE_SUPABASE_PUBLISHABLE_KEY ===
-            env.SUPABASE_PUBLISHABLE_KEY &&
+        built.VITE_SUPABASE_URL === production.url &&
+          built.VITE_SUPABASE_PUBLISHABLE_KEY === production.key &&
           [
             'static/app.html',
             'static/index.html',

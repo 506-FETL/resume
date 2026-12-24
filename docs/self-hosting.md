@@ -2,9 +2,9 @@
 
 ## 在本机从空库开始
 
-按 [README](../README.md#本地运行与自托管) 安装。验证用的是 Node.js 24、pnpm 10.33.3、Docker 和 Supabase CLI 2.115。CLI 须在 PATH 内。先确认 5173、54321 和 54322 端口可用，清除终端中覆盖本地文件的 `VITE_SUPABASE_*` 变量。Supabase 本地开发栈只用于受信任的本机环境，勿将其端口暴露到公网。
+按 [README](../README.md#本地运行与自托管) 安装。验证用的是 Node.js 24、pnpm 10.33.3、Docker 和 Supabase CLI 2.120。CLI 须在 PATH 内。先确认 5173、54321 和 54322 端口可用，清除终端中覆盖本地文件的 `VITE_SUPABASE_*` 变量。Supabase 本地开发栈只用于受信任的本机环境，勿将其端口暴露到公网。
 
-`pnpm self-host` 使用 `.cache/self-host` 下的独立 CLI 项目，运行迁移，向 Storage 发布预览图，再在同一数据库事务中发布定义与目录。两套模板绑定随迁移安装的示例，保留旧版本。脚本会按哈希核对图片，并使用公开密钥回读上架记录、示例和定义。只有回读通过才写入 `.env.local`。已有配置不同时会停止。网络中断后可直接重试，不需要清库。已上传的同内容图片会复用，已修改的目录或同版本的不同定义不会被覆盖。
+`pnpm self-host` 使用 `.cache/self-host` 下的独立 CLI 项目，运行迁移，向 Storage 发布预览图，再在同一数据库事务中发布定义与目录。两套模板绑定随迁移安装的示例，保留旧版本。脚本会按哈希核对图片，并使用公开密钥回读上架记录、示例和定义。只有回读通过才写入 `.env.local`。请勿提前复制示例文件，已有 `.env.local` 与目标配置不同时脚本会停止。网络中断后可直接重试，不需要清库。已上传的同内容图片会复用，已修改的目录或同版本的不同定义不会被覆盖。
 
 最小安装只需要 Auth、REST、数据库和存储等本地服务。游客简历保存在当前浏览器的 IndexedDB 中，切换域名或清除站点数据前请先备份。本机未启动邮件与 Edge 运行时。在线分享、多人会话、投递原件和 AI 需要按下文配置相关服务。
 
@@ -42,13 +42,16 @@ pnpm self-host:verify
 
 ## 前端配置与构建
 
-使用 Node.js 24、pnpm 10.33.3，在项目根目录的 `.env.local` 中配置：
+`pnpm self-host` 已自动生成本机配置。若自行管理 Supabase 且没有运行初始化脚本，在项目根目录执行 `cp -n .env.example .env.local`，把占位符换成自己的配置，再启动开发服务。旧检出目录可能还留有 `.env`，请先核对目标地址和终端环境变量。不要将本地配置提交到 Git。
+
+部署到 Vercel 时，在项目的 Environment Variables 中为 Production 配置下表的必需项并重新构建。Preview 需要单独配置隔离项目。
 
 | 变量                                   | 说明                                                                  |
 | -------------------------------------- | --------------------------------------------------------------------- |
 | `VITE_SUPABASE_URL`                    | 必需，Supabase 项目 URL                                               |
 | `VITE_SUPABASE_PUBLISHABLE_KEY`        | 必需，可公开的 publishable / anon key                                 |
-| `VITE_BASE_URL`                        | 站点基地址，用于认证回调和分享链接                                    |
+| `VITE_BASE_URL`                        | 站点基地址，保持与 Supabase Auth 的 Site URL 一致                     |
+| `VITE_SELF_HOST`                       | 自托管设为 `true`，避免加载官方站点的外部素材                         |
 | `VITE_SUPABASE_FUNCTION_REGION`        | 可选，数据库密集函数的统一区域；默认 `us-east-1`，`auto` 使用自动选择 |
 | `VITE_RESUME_COMMENTS_FUNCTION_REGION` | 可选，覆盖评论及实时协作函数区域                                      |
 | `VITE_JOB_SUBMISSIONS_FUNCTION_REGION` | 可选，覆盖投递记录及原件函数区域                                      |

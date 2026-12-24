@@ -9,6 +9,10 @@
 3. 在 Supabase 项目 GitHub Integration 确认没有绑定自动生产发布，或关闭 Deploy to production。核实没有其他生产写入任务后，才将 GitHub Production 变量 `SUPABASE_AUTO_DEPLOY_DISABLED` 设为 `true`。该变量是管理者的确认，平台配置变动后要重新核实。
 4. 核对下面的凭据、样本和基线。在隔离项目验证完整流水线和失败恢复，随后才能批准首次生产发布。关闭任何环节的生产授权都不影响普通 CI。
 
+## Vercel Production 配置
+
+在 Vercel 项目的 Production 环境配置 `VITE_SUPABASE_URL` 和 `VITE_SUPABASE_PUBLISHABLE_KEY`。正式发布、恢复和回退都会先核对项目，拉取 Production 配置，将地址与 GitHub 的 `SUPABASE_PROJECT_REF` 对照，再用 `sb_publishable_` 公开密钥只读请求该项目的 Auth 设置。任一项缺失、目标不符或请求失败都会中止流程。构建和业务验收使用同一组配置，不读取仓库根目录的 `.env`。
+
 ## GitHub Production 配置
 
 通过 [Environments](https://github.com/506-FETL/resume/settings/environments) 管理。生产凭据只给 Production 作业中的发布步骤，不写入仓库、前端变量、日志或验收产物。
@@ -32,7 +36,7 @@
 
 ## 发布顺序
 
-1. PR 和 main 各自运行全量 CI。普通手动运行默认 `verify`，定时运行和 PR 永远不发布。`check` 还会在一次性托管 runner 用独立的本地 Supabase PostgreSQL 从空库重建全部迁移。
+1. PR 和 main 各自运行全量 CI。普通手动运行默认 `verify`，定时运行和 PR 永远不发布。前置构建使用隔离测试配置，上传的 `dist/` 只保留一天。Edge、数据库、前端覆盖率和浏览器四组任务随后并行，数据库任务在一次性托管 runner 从空库重建全部迁移。五项都成功时，分支保护要求的 `check` 才会通过。构建产物过期后请重新运行整个工作流。
 2. main 的 push 通过检查后等待 Production 审批。运行期间共用 `gresume-production` 锁。发布任务检查分支头、项目、自动分配、保护状态和原域名归属。缺少配置时停止，不修改生产。
 3. 拉取目标构建配置，检查浏览器与两条 API 产物。生产构建用 `--prebuilt --prod --skip-domain` 生成受保护的候选地址，写入提交和运行标记。后续只提升此部署 ID。
 4. 对照安全基线核对迁移和执行语句。新增迁移先在隔离环境重建旧版，写合成样本，升级后回读，再核对远端预演清单。旧文件变动、远端分叉或未批准的变更立即中止。破坏性 SQL 检测只辅助审查，不能代替人工判断。拒绝自动收权、删除或改变旧协议。涉及此类变更应另行安排维护窗口，确认旧客户端、协作会话和在途请求退出后再实施。
