@@ -22,6 +22,8 @@ import {
   requestImportMapping,
 } from './core.ts'
 
+import type { ModelProfile } from '../shared/model-profile.ts'
+
 export type ImportReservation =
   | { state: 'cached'; mapping: unknown }
   | { state: 'reserved'; leaseId: string }
@@ -29,6 +31,7 @@ export type ImportReservation =
 
 export interface ImportDependencies {
   apiKey: string
+  profile?: ModelProfile
   authenticate: (
     request: Request,
     signal: AbortSignal,
@@ -152,6 +155,7 @@ export async function handleImportRequest(
       mapping = await requestImportMapping({
         lines,
         apiKey: dependencies.apiKey,
+        profile: dependencies.profile,
         signal: controller.signal,
         fetcher: dependencies.fetcher,
         timeoutMs: dependencies.upstreamTimeoutMs,

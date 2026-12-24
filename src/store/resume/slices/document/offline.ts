@@ -113,6 +113,7 @@ export async function loadOfflineDocument(
     appearanceDirty: false,
     entryIdMigrationReady: false,
     documentChangeRevision: 0,
+    documentWriteFailed: false,
   })
 
   return {

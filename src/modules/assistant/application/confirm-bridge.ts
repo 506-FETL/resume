@@ -5,7 +5,9 @@ import type {
 } from '../contracts/confirmation'
 
 export interface ConfirmRequest extends ConfirmProposal {
-  apply(): Promise<unknown>
+  apply(
+    decision: Extract<ConfirmDecision, { kind: 'accept' }>,
+  ): Promise<unknown>
 }
 
 export interface ConfirmationPort {
@@ -49,7 +51,7 @@ export async function executeConfirmation(
   port.notify?.(proposal.id, 'applying')
 
   try {
-    const result = await apply()
+    const result = await apply(decision)
 
     const failed = Boolean(
       result && typeof result === 'object' && 'error' in result,

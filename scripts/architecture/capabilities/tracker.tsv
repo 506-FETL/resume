@@ -19,9 +19,9 @@ src/modules/tracker/application/workflow/types.ts	type	browser	src/store/tracker
 src/modules/tracker/application/workflow/types.ts	type	browser	src/store/tracker/workflow-save/runtime.ts	type PersistenceGet,type PersistenceSet
 src/modules/tracker/contracts/account.ts	type	browser	src/store/tracker/	type TrackerAccountScope
 src/modules/tracker/contracts/account.ts	type	browser	src/store/tracker/account-scope.ts	export type TrackerAccountScope
-src/modules/tracker/contracts/commands.ts	static	browser	src/flows/assistant/tools/commands/tracker.ts	isWorkflowWrite,type CreateJobInput,type JobFieldsPatch,workflowRevision
+src/modules/tracker/contracts/commands.ts	static	browser	src/flows/assistant/tools/commands/tracker.ts	isWorkflowWrite,type CreateJobInput,workflowRevision
 src/modules/tracker/contracts/commands.ts	static	browser	src/store/tracker/state.ts	assertWorkflowRevision
-src/modules/tracker/contracts/commands.ts	type	browser	src/flows/assistant/	type CreateJobInput,type JobDeletionTarget,type JobFieldsPatch
+src/modules/tracker/contracts/commands.ts	type	browser	src/flows/assistant/	type CreateJobInput,type EditableJobFields,type JobDeletionTarget
 src/modules/tracker/contracts/commands.ts	type	browser	src/pages/tracker/	type JobDeletionTarget
 src/modules/tracker/contracts/commands.ts	type	browser	src/pages/tracker/	type TimelineNoteCommand
 src/modules/tracker/contracts/commands.ts	type	browser	src/store/tracker/	type JobDeletionTarget

@@ -42,7 +42,7 @@ src/composition/resume/content/cloud-reads.ts	static	browser	src/flows/assistant
 src/composition/resume/content/cloud-reads.ts	static	browser	src/flows/resume/access.ts	readCloudResumeMetadata,readCloudResumeSection,readCloudVariantMetadata
 src/composition/resume/content/cloud-reads.ts	static	browser	src/pages/assistant/components/assistant-canvas/version-timeline/index.tsx	readCloudResumeType
 src/composition/resume/content/cloud-reads.ts	static	browser	src/store/resume/helpers/sync-service.ts	readCloudResumeAppearance
-src/composition/resume/content/create.ts	static	browser	src/flows/assistant/tools/commands/crud/create-resume.ts	createNewResume
+src/composition/resume/content/create.ts	static	browser	src/flows/assistant/tools/commands/crud/create-resume.ts	createNewResume,findPreparedCloudResume
 src/composition/resume/content/create.ts	static	browser	src/flows/resume/creation/template/browser-persistence.ts	createResumeFromSnapshot,findPreparedCloudResume
 src/composition/resume/content/owned-content.ts	static	browser	src/flows/template/preview/preview-source.ts	readOwnedRenderSource
 src/composition/resume/content/owned-content.ts	static	browser	src/flows/tracker/submission.ts	readOwnedResumeRevision

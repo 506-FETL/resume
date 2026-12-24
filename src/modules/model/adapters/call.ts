@@ -46,7 +46,7 @@ export function createModelClient(ports: ModelPorts) {
     signal?: AbortSignal,
   ): Promise<Response> {
     const {
-      model = 'deepseek-v4-pro',
+      model,
       messages = [],
       temperature = 0,
       stream = true,

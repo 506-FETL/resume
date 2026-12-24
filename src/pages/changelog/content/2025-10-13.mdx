@@ -5,6 +5,8 @@ tags: ['简历编辑', '外观设置']
 version: '0.1'
 ---
 
+{import.meta.env.VITE_SELF_HOST !== 'true' && (
+
 <img
   src='https://bitxrpdtlohlnywgusfw.supabase.co/storage/v1/object/public/changelog/Resume%20Editing.png'
   alt='简历编辑器与实时预览'
@@ -13,6 +15,7 @@ version: '0.1'
   loading='lazy'
   className='h-auto w-full'
 />
+)}
 
 GResume 的第一版有十余个简历栏目，包括教育、工作、实习、项目和技能。写下一段经历，预览里就会显示出来。正文支持加粗和列表，也能插入图片。
 

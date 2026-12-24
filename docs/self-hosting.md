@@ -1,6 +1,44 @@
 # 自托管指南
 
-本指南用于部署 GResume 前端，并连接自己管理的 Supabase 项目。前端本地启动见 [README](../README.md#本地运行与自托管)；这里不包含整套 Supabase 平台的 Docker 部署。
+## 在本机从空库开始
+
+按 [README](../README.md#本地运行与自托管) 安装。验证用的是 Node.js 24、pnpm 10.33.3、Docker 和 Supabase CLI 2.115。CLI 须在 PATH 内。先确认 5173、54321 和 54322 端口可用，清除终端中覆盖本地文件的 `VITE_SUPABASE_*` 变量。Supabase 本地开发栈只用于受信任的本机环境，勿将其端口暴露到公网。
+
+`pnpm self-host` 使用 `.cache/self-host` 下的独立 CLI 项目，运行迁移，向 Storage 发布预览图，再在同一数据库事务中发布定义与目录。两套模板绑定随迁移安装的示例，保留旧版本。脚本会按哈希核对图片，并使用公开密钥回读上架记录、示例和定义。只有回读通过才写入 `.env.local`。已有配置不同时会停止。网络中断后可直接重试，不需要清库。已上传的同内容图片会复用，已修改的目录或同版本的不同定义不会被覆盖。
+
+最小安装只需要 Auth、REST、数据库和存储等本地服务。游客简历保存在当前浏览器的 IndexedDB 中，切换域名或清除站点数据前请先备份。本机未启动邮件与 Edge 运行时。在线分享、多人会话、投递原件和 AI 需要按下文配置相关服务。
+
+### 核对实际结果
+
+在已初始化的本机目录中运行以下命令。需要中文字体、Chromium 和空闲的 4291、4293 端口。
+
+```bash
+pnpm exec playwright install chromium
+pnpm build
+pnpm self-host:verify
+```
+
+第一部分拦截非本机 HTTP 请求，在独立浏览器上下文中分别新建简历，添加工作经历，断网改名并等到本地保存，恢复网络后刷新。脚本通过“导出 Word”下载两份 Word 兼容的 HTML 文件（扩展名为 `.doc`），核对文件名和正文中的姓名、公司、职位。再从“导出 PDF”捕获打印文档，通过 Chromium 的打印接口分别开启和关闭背景，检查页数和同样三项内容。两份 Word 文件与四份 PDF 位于 `tests/.cache/self-host/`。
+
+第二部分仅连接上面启动的本机数据库，在最后回滚的事务内使用合成数据。它调用文本导入、两份 Automerge 副本、助手栏目校验和数据库函数，检查过期写入、历史版本重放、岗位副本、分享和重复投递。两个独立的 Chromium 会话使用编辑器的表单同步代码，一端离线修改，另一端重排，再次打开后交叉删除与编辑。测试控制文档交换时机并固定模型输出。公网模型、邮件和两台设备之间的 Realtime 传输需要单独验证。
+
+独立的[自托管验收工作流](../.github/workflows/self-host.yml)在相关 PR 和每周六 19:35 UTC 运行，也可手动触发。它从空库连续初始化两次，再构建并执行上述验收，不使用生产凭证。
+
+停止本机服务用 `supabase stop --workdir .cache/self-host`。再次运行 `pnpm self-host` 即可重启。不要使用 `db reset` 处理已有数据。
+
+### 在自管的空项目发布基础模板
+
+先按下文“链接项目并应用迁移”完成数据库安装。仅在自己的新项目上操作，核对 API 与数据库指向同一实例。使用单次终端会话或 CI 的秘密变量提供下表参数，执行 `pnpm self-host --external`。这一模式不执行迁移，也不启动 Docker。完成后撤销临时凭据。
+
+| 变量                    | 用途                                             |
+| ----------------------- | ------------------------------------------------ |
+| `SELF_HOST_API_URL`     | Supabase API 根地址                              |
+| `SELF_HOST_SITE_URL`    | 前端站点根地址                                   |
+| `SELF_HOST_DB_URL`      | 可发布模板的 PostgreSQL 连接串，远端启用证书校验 |
+| `SELF_HOST_PUBLIC_KEY`  | publishable 或 anon key                          |
+| `SELF_HOST_SERVICE_KEY` | 仅上传 Storage 预览图的服务端 service role key   |
+
+配置生成后再运行 `pnpm build`。默认关闭索引和工作台服务端加速。上线前按需更改 SEO 和认证回调。要发布自己的版式，按[模板维护手册](resume-template-maintenance.md)新建版本。
 
 ## 前端配置与构建
 
@@ -90,8 +128,8 @@ supabase migration list
 将以下配置写入已被 Git 忽略的 `supabase/functions/.env`，每个评论密钥使用不同的长随机值：
 
 ```dotenv
-# 历史兼容变量名，值必须是 DeepSeek API key
-OPENAI_API_KEY=your-deepseek-api-key
+# 启用模型服务时填写，默认使用 DeepSeek
+OPENAI_API_KEY=your-server-api-key
 RESUME_COMMENT_TOKEN_SECRET=replace-with-a-long-random-secret
 RESUME_COMMENT_COLLABORATOR_SECRET=replace-with-a-different-random-secret
 RESUME_COMMENT_ANONYMOUS_PEPPER=replace-with-a-different-random-secret
@@ -117,7 +155,7 @@ supabase functions deploy job-submissions
 supabase functions deploy experience-sources
 ```
 
-用 `supabase functions list` 核对七个业务函数。模型代理、简历导入和职位描述解析统一读取 `OPENAI_API_KEY`。沿用生产实例已有的变量名，值为 DeepSeek 密钥。发布前核对配置。线上导入日限额可用 `RESUME_IMPORT_USER_DAILY_LIMIT`、`RESUME_IMPORT_GLOBAL_DAILY_LIMIT` 调整。本机读取不依赖在线识别。
+用 `supabase functions list` 核对七个业务函数。模型代理、简历导入和职位描述解析统一读取 `OPENAI_API_KEY`。默认使用 DeepSeek。若使用其他兼容 Chat Completions 的服务，同时设置 `MODEL_PROTOCOL=openai`、`MODEL_BASE_URL`（含所需的 /v1 前缀，不含 /chat/completions）、`MODEL_CHAT` 和 `MODEL_FAST`。简历导入和岗位解析可分别用 `MODEL_IMPORT` 和 `MODEL_JOB` 覆盖快速模型。远端只接受 HTTPS。本地容器访问宿主机可用 http://host.docker.internal。兼容模式只发送通用参数，不支持原件上传。默认协议下 `MODEL_FILES` 可单独指定原件模型。供应商需支持实际使用的工具、结构化输出、流式用量和上下文预算。先用合成材料验证再开放账号。线上导入日限额可用 `RESUME_IMPORT_USER_DAILY_LIMIT`、`RESUME_IMPORT_GLOBAL_DAILY_LIMIT` 调整。本机读取不依赖在线识别。
 
 ### 4. 配置认证回调并验收
 

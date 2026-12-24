@@ -238,3 +238,20 @@ test('取消、要求修订和确认期间换号均不会提交旧账号修改',
   await expect(run('create_job', data)).rejects.toThrow(/登录状态/)
   expect(api.createCompany).not.toHaveBeenCalled()
 })
+
+test.each([
+  { notes: '联系' },
+  { salary: 23 },
+  { workflow_revision: 2 },
+  { archived: 'true' },
+  { next_action_date: '随便' },
+  {},
+  { bogus: 1 },
+])('不支持的岗位修改 %j 在确认前拒绝', async (patch) => {
+  const decide = vi.fn()
+
+  setConfirmHandler(decide)
+  expect(await run('update_job', { jobId: 'a', patch })).toHaveProperty('error')
+  expect(decide).not.toHaveBeenCalled()
+  expect(store.saveJobFields).not.toHaveBeenCalled()
+})

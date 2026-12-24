@@ -4,7 +4,6 @@ import {
   resolveActiveResumeId,
   setConversationResume,
 } from '@/flows/assistant/active-resume'
-import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
 import { captureResumeAccount } from '../../document-actions'
 
 // 在加载简历或等待用户确认前，固定这次切换的账户、会话和原绑定。
@@ -29,20 +28,4 @@ export function captureResumeBinding(target?: AgentToolContext['target']) {
 
     return activeConversationId() === conversationId && account.current()
   }
-}
-
-// 从模型给的 sections 里挑出合法模块列，作为 resume_config 的初始内容列写入。
-// 简历正文首次打开时会以 resume_config 行的这些列 seed 到 Automerge 文档，因此可直接落库。
-export function pickSectionColumns(sections: unknown): Record<string, unknown> {
-  const out: Record<string, unknown> = {}
-
-  if (!sections || typeof sections !== 'object') return out
-
-  for (const key of FORM_DATA_KEYS) {
-    const value = (sections as Record<string, unknown>)[key]
-
-    if (value !== undefined && value !== null) out[key] = value
-  }
-
-  return out
 }

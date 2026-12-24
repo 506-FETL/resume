@@ -7,7 +7,6 @@ import { bindResumeContentReader } from '@/modules/resume/adapters/supabase/get-
 import type { ResolveTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 
 export {
-  checkCloudResume,
   readCloudResumeAppearance,
   readCloudResumeJobDescription,
   readCloudResumeMetadata,

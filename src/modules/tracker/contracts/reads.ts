@@ -8,6 +8,14 @@ import type {
   TrackerSortDir,
 } from '@/modules/tracker/contracts/jobs'
 
+export type JobCard = JobApplication & {
+  workflowLoaded: false
+  workflow_revision: number
+  activities: []
+  stage_details: []
+  interview_sub_stages: []
+}
+
 export type TrackerLane = 'list' | ApplicationStatus
 
 export interface TrackerCounts {

@@ -5,6 +5,8 @@ tags: ['外观设置', 'PDF 导出']
 version: '0.9'
 ---
 
+{import.meta.env.VITE_SELF_HOST !== 'true' && (
+
 <img
   src='https://bitxrpdtlohlnywgusfw.supabase.co/storage/v1/object/public/changelog/Appearance-toolbar.png'
   alt='编辑器中的字体、间距和配色设置'
@@ -13,6 +15,7 @@ version: '0.9'
   loading='lazy'
   className='h-auto w-full'
 />
+)}
 
 在工具栏里给标题和正文分别选字体，再调行距、栏目间距和主题色，预览会跟着变。云端简历会记住这些设置，换设备或升级后也能沿用。
 

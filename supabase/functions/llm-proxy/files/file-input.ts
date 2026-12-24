@@ -35,6 +35,7 @@ async function preparedFile(
   purpose: string,
   apiKey: string,
   signal: AbortSignal,
+  uploadUrl?: string,
 ): Promise<string> {
   const lease = crypto.randomUUID()
 
@@ -66,6 +67,7 @@ async function preparedFile(
       purpose,
       apiKey,
       AbortSignal.timeout(125_000),
+      uploadUrl,
     )
 
     const { data, error } = await admin
@@ -105,6 +107,7 @@ export async function prepareFileMessages(options: {
   owner: string
   files: ExperienceFiles
   apiKey: string
+  uploadUrl?: string
   messages: Record<string, unknown>[]
   lastUser: number
   signal: AbortSignal
@@ -136,7 +139,7 @@ export async function prepareFileMessages(options: {
 
     const results = await Promise.allSettled(
       batch.map(({ file, purpose }) =>
-        preparedFile(admin, file, purpose, apiKey, signal),
+        preparedFile(admin, file, purpose, apiKey, signal, options.uploadUrl),
       ),
     )
 

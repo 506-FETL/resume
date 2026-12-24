@@ -259,6 +259,7 @@ test('字段写入失败回滚，之后可以继续写，同值不会重复提�
   expect(update).toHaveBeenCalledTimes(2)
   expect(state().jobs[0].position).toBe('研发')
 
+  // @ts-expect-error 绕过类型检查仍要阻止直接修改流程。
   await expect(state().saveJobFields('a', { status: 'offer' })).rejects.toThrow(
     /流程/,
   )

@@ -64,10 +64,6 @@ export function bindResumeContentReader(
   }
 }
 
-export function checkCloudResume(id: string) {
-  return readProjection(id, 'resume_id')
-}
-
 export function readCloudResumeType(id: string) {
   return readProjection<{ type: ResumeType }>(id, 'type')
 }

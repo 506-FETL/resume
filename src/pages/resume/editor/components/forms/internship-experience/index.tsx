@@ -104,6 +104,7 @@ function InternshipExperienceForm({ className }: { className?: string }) {
                 <FormControl>
                   <RichTextFieldEditor
                     sectionKey='internship_experience'
+                    entryId={fields[index]?.entryId}
                     relativePath={`items.${index}.internshipInfo`}
                     value={field.value || ''}
                     onChange={field.onChange}

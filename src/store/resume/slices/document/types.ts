@@ -18,6 +18,7 @@ export interface DocumentSlice {
   appearanceDirty: boolean
   entryIdMigrationReady: boolean
   documentChangeRevision: number
+  documentWriteFailed: boolean
   documentSessionId: number
   saveOffline:
     | ((

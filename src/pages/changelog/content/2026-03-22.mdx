@@ -5,6 +5,8 @@ tags: ['求职跟进', '岗位匹配']
 version: '0.8'
 ---
 
+{import.meta.env.VITE_SELF_HOST !== 'true' && (
+
 <img
   src='https://bitxrpdtlohlnywgusfw.supabase.co/storage/v1/object/public/changelog/tracker.png'
   alt='按投递阶段排列的求职看板'
@@ -13,6 +15,7 @@ version: '0.8'
   loading='lazy'
   className='h-auto w-full'
 />
+)}
 
 把职位卡拖到相应阶段，就记下了这次投递的进展。点开卡片可以补充岗位信息、面试记录和备注。职位多了，可以切到列表，按需要排序或筛选。
 

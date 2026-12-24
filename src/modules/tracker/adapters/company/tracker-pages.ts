@@ -2,6 +2,7 @@ import { storedWorkflowRevision } from '../../contracts/commands'
 import type { FollowUpPeriod } from '../../contracts/follow-up'
 import type { ApplicationStatus, JobApplication } from '../../contracts/jobs'
 import type {
+  JobCard,
   TrackerCounts,
   TrackerCursor,
   TrackerFilters,
@@ -16,7 +17,7 @@ export async function getTrackerJobPage(
   status?: ApplicationStatus,
   cursor?: TrackerCursor,
   filters: TrackerFilters = {},
-): Promise<JobApplication[]> {
+): Promise<JobCard[]> {
   const {
     data,
     error,
@@ -38,14 +39,21 @@ export async function getTrackerJobPage(
 
   if (error) throw trackerProcessError(error, responseStatus)
 
-  return data.map((row: JobApplication) => ({
-    ...row,
-    workflow_revision: storedWorkflowRevision(row.workflow_revision),
-    workflowLoaded: false,
-    stage_details: [],
-    interview_sub_stages: [],
-    activities: [],
-  }))
+  return data.map(
+    (
+      row: Omit<
+        JobApplication,
+        'activities' | 'stage_details' | 'interview_sub_stages'
+      >,
+    ): JobCard => ({
+      ...row,
+      workflow_revision: storedWorkflowRevision(row.workflow_revision),
+      workflowLoaded: false,
+      stage_details: [],
+      interview_sub_stages: [],
+      activities: [],
+    }),
+  )
 }
 
 export async function getTrackerJobCounts(

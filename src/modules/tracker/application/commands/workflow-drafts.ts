@@ -66,6 +66,8 @@ export function createWorkflowDrafts(core: PersistenceRuntime) {
       fields.forEach((field) => runtime.inFlight.add(field))
 
       try {
+        workflowRevision(job)
+
         const saved = await updateCompany(
           id,
           patch,

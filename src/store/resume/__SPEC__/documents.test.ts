@@ -404,3 +404,23 @@ it('保存期间继续输入时等待新一轮落盘，离开前最后的失败�
     expect(io.toast).toHaveBeenCalledWith('离开前保存失败：磁盘已满'),
   )
 })
+
+it('条目写入失败不得用旧文档伪造保存成功，重开后解除阻塞', async () => {
+  await state().loadResumeData('cloud')
+  manager.saveToSupabase.mockClear()
+
+  manager.change.mockImplementationOnce(() => {
+    throw Error('经历已删除')
+  })
+
+  state().updateForm('basics', { name: '尚未保存' })
+  await state().manualSync()
+  await expect(state().flushPendingChanges()).rejects.toThrow('同步失败')
+  expect(state().getResumeFormData().basics.name).toBe('尚未保存')
+  expect(manager.saveToSupabase).not.toHaveBeenCalled()
+  expect(state().pendingChanges).toBe(true)
+  await expect(state().loadResumeData('other')).rejects.toThrow('同步失败')
+  state().cleanup()
+  await state().loadResumeData('other')
+  expect(state().documentWriteFailed).toBe(false)
+})

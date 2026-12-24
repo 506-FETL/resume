@@ -9,6 +9,7 @@ import {
 } from '../shared/auth/supabase-auth.ts'
 import { ImportError } from '../shared/http/bounded-json.ts'
 import { readDailyLimit } from './core.ts'
+import { modelProfile } from '../shared/model-profile.ts'
 import { handleImportRequest } from './handler.ts'
 
 Deno.serve(async (request: Request) => {
@@ -39,6 +40,7 @@ Deno.serve(async (request: Request) => {
 
   return handleImportRequest(request, {
     apiKey,
+    profile: modelProfile((name) => Deno.env.get(name)),
     fetcher: fetch,
     authenticate: async (incoming, signal) => {
       requestSignal = signal

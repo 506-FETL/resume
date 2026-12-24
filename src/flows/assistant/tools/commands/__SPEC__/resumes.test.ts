@@ -22,6 +22,7 @@ const db = vi.hoisted(() => ({
   getAtsFromUserId: vi.fn(),
   listResumeHistoryVersionSummaries: vi.fn(),
   createNewResume: vi.fn(),
+  findPreparedCloudResume: vi.fn(),
 }))
 
 const access = vi.hoisted(() => ({
@@ -359,7 +360,7 @@ test('创建时仅接受已知非空模块，按原账号写入，未知模板�
     display_name: '  新简历  ',
     description: '说明',
     type: 'unknown',
-    sections: { basics: DEFAULT_BASICS, skills: null, owner: 'x' },
+    sections: { basics: { name: DEFAULT_BASICS.name } },
   }
 
   expect(getTool('create_resume')!.parameters.properties).not.toHaveProperty(
@@ -381,7 +382,11 @@ test('创建时仅接受已知非空模块，按原账号写入，未知模板�
     expect.any(Function),
     { display_name: '新简历', description: '说明' },
     'default',
-    { expectedOwner: 'owner', sections: { basics: DEFAULT_BASICS } },
+    {
+      expectedOwner: 'owner',
+      sections: { basics: DEFAULT_BASICS },
+      operationId: expect.any(String),
+    },
   )
 
   expect(app.setCurrentResume).toHaveBeenCalledWith('new', 'default')
@@ -675,4 +680,133 @@ test('账号资料、评估记录、派生树、模板与历史只返回所请�
     count: 1,
     versions: [{ version_no: 1 }],
   })
+})
+
+test.each([
+  {
+    hobbies: {
+      hobbies: [
+        { entryId: 'same', name: '骑行' },
+        { entryId: 'same', name: '远足' },
+      ],
+    },
+  },
+  { skill_specialty: { skills: ['TypeScript'] } },
+  { skill_specialty: { skills: 'TS' } },
+  { basics: { photo: null } },
+  { basics: { unknownName: '未识别' } },
+  { user_id: '禁止伪造归属' },
+  { unknownSection: {} },
+])('新建拒绝非法栏目 %j，不发起确认或写入', async (sections) => {
+  const decide = vi.fn()
+
+  setConfirmHandler(decide)
+
+  expect(
+    await run('create_resume', { display_name: '测试', sections }),
+  ).toHaveProperty('error')
+
+  expect(decide).not.toHaveBeenCalled()
+  expect(db.createNewResume).not.toHaveBeenCalled()
+})
+
+test.each(['读失败', '尚未提交'])(
+  '创建丢回执且首查%s，下次确认只核实原目标，之后可以主动另建',
+  async (reason) => {
+    const pending = new Map<string, string>()
+
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => pending.get(k) ?? null,
+      setItem: (k: string, v: string) => pending.set(k, v),
+      removeItem: (k: string) => pending.delete(k),
+    })
+
+    try {
+      const args = { display_name: '新简历' }
+
+      db.createNewResume.mockRejectedValueOnce(Error('断线'))
+
+      if (reason === '读失败')
+        db.findPreparedCloudResume.mockRejectedValueOnce(Error('读取中断'))
+      else db.findPreparedCloudResume.mockResolvedValueOnce(null)
+
+      await expect(run('create_resume', args)).rejects.toThrow('核对')
+
+      const id = db.createNewResume.mock.calls[0][3].operationId
+
+      db.findPreparedCloudResume.mockResolvedValueOnce({ resume_id: id })
+
+      expect(await run('create_resume', args)).toMatchObject({
+        resumeId: id,
+        opened: false,
+      })
+
+      expect(db.findPreparedCloudResume).toHaveBeenLastCalledWith(
+        expect.objectContaining({ resumeId: id, ownerId: 'owner' }),
+      )
+
+      expect(db.createNewResume).toHaveBeenCalledOnce()
+      db.createNewResume.mockResolvedValueOnce({ resume_id: 'another' })
+      await run('create_resume', args)
+      expect(db.createNewResume.mock.calls[1][3].operationId).not.toBe(id)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  },
+)
+
+test.each([{ display_name: 42 }, { display_name: '简历', description: {} }])(
+  '拒绝非文本名称或描述 %j',
+  async (args) => {
+    const decide = vi.fn()
+
+    setConfirmHandler(decide)
+    expect(await run('create_resume', args)).toHaveProperty('error')
+    expect(decide).not.toHaveBeenCalled()
+  },
+)
+
+test('创建回执丢失后连续查空和取消不释放原目标，迟到提交时只认回原简历', async () => {
+  const pending = new Map<string, string>()
+
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => pending.get(k) ?? null,
+    setItem: (k: string, v: string) => pending.set(k, v),
+    removeItem: (k: string) => pending.delete(k),
+  })
+
+  try {
+    const args = { display_name: '迟到的简历' }
+
+    db.createNewResume.mockRejectedValueOnce(Error('响应丢失'))
+
+    db.findPreparedCloudResume
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+
+    await expect(run('create_resume', args)).rejects.toThrow('核对')
+
+    const id = db.createNewResume.mock.calls[0][3].operationId
+
+    expect(await run('create_resume', args)).toHaveProperty('error')
+    expect([...pending.values()]).toEqual([id])
+    setConfirmHandler(async () => ({ kind: 'reject' }))
+    expect(await run('create_resume', args)).toMatchObject({ cancelled: true })
+    setConfirmHandler(async () => ({ kind: 'accept' }))
+    db.findPreparedCloudResume.mockResolvedValueOnce({ resume_id: id })
+
+    expect(
+      await run('create_resume', { ...args, createAnother: true }),
+    ).toMatchObject({ ok: true, resumeId: id })
+
+    expect(db.createNewResume).toHaveBeenCalledOnce()
+
+    expect(
+      db.findPreparedCloudResume.mock.calls.map(([target]) => target.resumeId),
+    ).toEqual([id, id, id])
+
+    expect(pending.size).toBe(0)
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

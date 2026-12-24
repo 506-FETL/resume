@@ -1,0 +1,48 @@
+name: 自托管独立验收
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/self-host.yml'
+      - 'scripts/self-host/**'
+      - 'supabase/migrations/**'
+      - 'src/modules/template/**'
+      - 'src/store/resume/**'
+      - 'src/pages/resume/**'
+      - 'tests/browser/fixtures/peers/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+  workflow_dispatch:
+  schedule:
+    - cron: '35 19 * * 6'
+
+permissions:
+  contents: read
+
+jobs:
+  self-host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: 安装中文字体和 Supabase CLI
+        run: |
+          sudo apt-get install -y fonts-noto-cjk
+          npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund supabase@2.115.0
+          echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: 从空库启动并重复初始化
+        run: |
+          pnpm self-host
+          pnpm self-host
+      - run: pnpm build
+      - name: 验证断网编辑、Word、PDF 和跨领域写入
+        run: pnpm self-host:verify

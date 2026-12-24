@@ -111,6 +111,7 @@ export function createDocumentSlice(
           source.kind === 'collaboration' ? 'not_applicable' : 'error',
         entryIdMigrationReady: false,
         documentChangeRevision: 0,
+        documentWriteFailed: false,
         documentSessionId: get().documentSessionId + 1,
       })
 
@@ -202,6 +203,7 @@ export function createDocumentSlice(
               appearanceDirty: false,
               entryIdMigrationReady: view.entryIdMigrationReady,
               documentChangeRevision: 0,
+              documentWriteFailed: false,
             })
           },
         })
@@ -254,6 +256,7 @@ export function createDocumentSlice(
         appearanceDirty: false,
         entryIdMigrationReady: false,
         documentChangeRevision: 0,
+        documentWriteFailed: false,
         documentSessionId: get().documentSessionId + 1,
         isSyncing: false,
       })

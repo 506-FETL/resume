@@ -187,7 +187,6 @@ const fixture = {
         display_name: '创建验收',
         sections: {
           self_evaluation: { content: '测试内容' },
-          user_id: '过滤无效字段',
         },
       })
       .catch((error: Error) => ({ error: error.message }))

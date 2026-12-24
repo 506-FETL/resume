@@ -1,8 +1,8 @@
+import { z } from 'zod'
 import {
   isWorkflowWrite,
   workflowRevision,
   type CreateJobInput,
-  type JobFieldsPatch,
 } from '@/modules/tracker/contracts/commands'
 import {
   decideJobTransition,
@@ -83,7 +83,7 @@ const JOB_FIELD_LABELS: Record<string, string> = {
   position: '岗位',
   status: '状态',
   next_action: '下一步',
-  notes: '备注',
+  next_action_date: '跟进日期',
   location: '城市',
   salary: '薪资',
 }
@@ -99,15 +99,33 @@ function jobFieldLine(key: string, value: unknown): string {
   return `${JOB_FIELD_LABELS[key] ?? key}：${formatJobField(key, value)}`
 }
 
+const nullableText = z.string().trim().nullable()
+
+const jobUpdate = z
+  .strictObject({
+    status: z.enum(Object.keys(labels) as ApplicationStatus[]),
+    next_action: nullableText,
+    next_action_date: z.iso.date().nullable(),
+    position: z.string().trim().min(1),
+    location: z.string().trim(),
+    salary: nullableText,
+    archived: z.boolean(),
+    job_url: z.url({ protocol: /^https?$/ }).nullable(),
+    source: nullableText,
+    jd_text: nullableText,
+    recruitment_batch: nullableText,
+  })
+  .partial()
+
 registerTool({
   name: 'update_job',
   description:
-    '修改某个看板职位的字段（如 status 状态、next_action 下一步、notes 备注、location、salary 等）。status 可选：saved/applied/assessment/screen/written/interview/offer/rejected。此操作需用户确认。',
+    '修改某个看板职位的字段（如 status 状态、next_action 下一步、location 城市、salary 薪资等，笔记请在求职跟进中添加）。status 可选：saved/applied/assessment/screen/written/interview/offer/rejected。此操作需用户确认。',
   parameters: {
     type: 'object',
     properties: {
       jobId: { type: 'string', description: '职位 id' },
-      patch: { type: 'object', description: '要更新的字段对象' },
+      patch: z.toJSONSchema(jobUpdate, { target: 'draft-7' }),
     },
     required: ['jobId', 'patch'],
     additionalProperties: false,
@@ -125,7 +143,14 @@ registerTool({
     )
       return { error: '请提供要更新的职位字段' }
 
-    const patch = args.patch as Record<string, unknown>
+    const parsed = jobUpdate.safeParse(args.patch)
+
+    if (!parsed.success || !Object.keys(parsed.data).length)
+      return {
+        error: '请提供有效的职位字段。阶段、面试轮次和笔记请在求职跟进里编辑。',
+      }
+
+    const patch = parsed.data
 
     const job = await jobsPort.read(jobId)
 
@@ -136,16 +161,6 @@ registerTool({
     const isWorkflow = isWorkflowWrite(patch)
 
     if (
-      [
-        'activities',
-        'stage_details',
-        'interview_sub_stages',
-        'workflow_revision',
-        'workflowLoaded',
-      ].some((field) => field in patch)
-    )
-      return { error: '请在求职跟进里编辑阶段、面试轮次和笔记' }
-    if (
       isWorkflow &&
       Object.keys(patch).some(
         (field) =>
@@ -154,17 +169,8 @@ registerTool({
     )
       return { error: '岗位进度和跟进安排请与其他职位信息分开修改' }
     if (patch.status !== undefined) {
-      if (
-        typeof patch.status !== 'string' ||
-        !Object.hasOwn(labels, patch.status)
-      )
-        return { error: '无效的职位状态' }
-
       // 只有求职跟进页面有投递和恢复表单，助手不能等待未挂载的弹窗。
-      const transition = decideJobTransition(
-        job,
-        patch.status as ApplicationStatus,
-      )
+      const transition = decideJobTransition(job, patch.status)
 
       if (transition.kind !== 'change')
         return {
@@ -204,12 +210,7 @@ registerTool({
 
           const { status, ...fields } = patch
 
-          await jobsPort.update(
-            job,
-            status as ApplicationStatus | undefined,
-            fields as JobFieldsPatch,
-            expectedRevision,
-          )
+          await jobsPort.update(job, status, fields, expectedRevision)
 
           // 生成统一的红绿 diff：逐字段对比旧值 → 新值
           const keys = Object.keys(patch)
@@ -220,7 +221,9 @@ registerTool({
             )
             .join('\n')
 
-          const after = keys.map((k) => jobFieldLine(k, patch[k])).join('\n')
+          const after = Object.entries(patch)
+            .map(([k, v]) => jobFieldLine(k, v))
+            .join('\n')
 
           return { ok: true, jobId, before, after }
         },

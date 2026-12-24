@@ -71,6 +71,7 @@ export function useFormRemoteSync<T extends FieldValues>(
       storeData,
       Object.keys(adapters),
       atomicPathsRef.current,
+      caretRef.current?.sectionKey,
     )
 
     if (

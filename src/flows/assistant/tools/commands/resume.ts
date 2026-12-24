@@ -1,4 +1,3 @@
-import type { z } from 'zod'
 import isEqual from 'lodash/isEqual'
 import { recordAppliedAiEvidence } from '@/composition/optimization/evidence'
 import {
@@ -12,11 +11,11 @@ import {
   getAccessibleResumeSection,
   listAccessibleResumes,
 } from '@/flows/resume/access'
-import { normalizeResumeSection } from '@/modules/resume/contracts/schema/normalize'
-import { resumeSchema } from '@/modules/resume/contracts/schema/form'
+import { parseAssistantSection } from '@/modules/resume/contracts/schema/assistant-section'
 import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
 import { requestConfirm } from '@/flows/assistant/confirmation'
 import { registerTool } from '@/modules/assistant/application/agent/tool-registry'
+import { SECTION_LABELS } from './section-labels'
 
 registerTool({
   name: 'list_resumes',
@@ -73,30 +72,6 @@ registerTool({
     }
   },
 })
-
-// 简历模块中文名（用于确认卡标题与工具描述）
-const SECTION_LABELS: Record<string, string> = {
-  basics: '基本信息',
-  job_intent: '求职意向',
-  application_info: '应聘信息',
-  edu_background: '教育背景',
-  work_experience: '工作经历',
-  internship_experience: '实习经历',
-  campus_experience: '校园经历',
-  project_experience: '项目经历',
-  skill_specialty: '技能特长',
-  honors_certificates: '荣誉证书',
-  self_evaluation: '自我评价',
-  hobbies: '兴趣爱好',
-}
-
-// 把 zod 校验错误整理成给模型看的简明中文提示
-function formatSectionIssues(error: z.ZodError): string {
-  return error.issues
-    .slice(0, 8)
-    .map((i) => `${i.path.join('.') || '(根)'}：${i.message}`)
-    .join('；')
-}
 
 // 仅在原栏目对象仍待保存时保留撤销基线，切换文档或再次编辑后自动失效。
 const pendingEdits = new WeakMap<
@@ -164,33 +139,10 @@ registerTool({
 
     const stored = current[sectionKey]
 
-    // value 必须是对象；以完整模块内容为基线合并本次改动，再按该模块的字段结构（zod schema）校验，
-    // 拒绝结构错误的写入（如把技能写成空对象/字符串数组），避免简历渲染成一排空标签。
-    const rawValue = args.value
+    const parsed = parseAssistantSection(sectionKey, args.value, stored)
 
-    if (!rawValue || typeof rawValue !== 'object' || Array.isArray(rawValue))
-      return {
-        error: `value 必须是【${SECTION_LABELS[sectionKey] ?? sectionKey}】模块的内容对象`,
-      }
+    if ('error' in parsed) return parsed
 
-    if (sectionKey === 'basics' && Object.hasOwn(rawValue, 'photo'))
-      return { error: '照片请在简历编辑器中选择或替换，AI 工具只修改文字内容' }
-
-    const merged = {
-      ...((stored as Record<string, unknown> | null) ?? {}),
-      ...(rawValue as Record<string, unknown>),
-    }
-
-    const normalized = normalizeResumeSection(sectionKey, merged)
-    const parsed = resumeSchema.shape[sectionKey].safeParse(normalized)
-
-    if (!parsed.success) {
-      return {
-        error: `写入【${SECTION_LABELS[sectionKey] ?? sectionKey}】的数据不符合该模块的字段结构约束，已拒绝写入：${formatSectionIssues(parsed.error)}。请先用 get_resume_detail 查看该模块的现有结构，再严格按相同结构重新提供 value。`,
-      }
-    }
-
-    // 使用校验并规范化（去空格、补默认值）后的完整模块内容
     const after = parsed.data
     const editor = documentField(sectionKey)
     const pending = pendingEdits.get(editor.value)

@@ -158,6 +158,7 @@ export async function createNewResume(
   options?: {
     templateBinding?: ResumeTemplateBinding
     expectedOwner?: string
+    operationId?: string
     sections?: Partial<Record<(typeof FORM_DATA_KEYS)[number], unknown>>
   },
 ) {
@@ -177,6 +178,7 @@ export async function createNewResume(
     .from('resume_config')
     .insert({
       ...options?.sections,
+      ...(options?.operationId && { resume_id: options.operationId }),
       user_id: user.id,
       type,
       template_binding: binding,
@@ -190,7 +192,10 @@ export async function createNewResume(
     throw error
   }
 
-  if (!isCloudResumeId(data?.resume_id))
+  if (
+    !isCloudResumeId(data?.resume_id) ||
+    (options?.operationId && data.resume_id !== options.operationId)
+  )
     throw new Error('未收到新简历的编号，请在简历库中核对')
 
   resumeChanges.publish(user.id, 'created')

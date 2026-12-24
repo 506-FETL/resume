@@ -57,7 +57,13 @@ export async function applyResumeFieldToDocument<K extends keyof FormDataMap>(
   }
 
   if (changed) {
-    const plan = planRemoteFormSync(current, proposed, [], ['photo'])
+    const plan = planRemoteFormSync(
+      current,
+      proposed,
+      [],
+      ['photo'],
+      sectionKey,
+    )
 
     target.updateFormFields(
       sectionKey,

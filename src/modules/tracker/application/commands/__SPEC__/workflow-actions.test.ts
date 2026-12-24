@@ -246,11 +246,13 @@ test('草稿撤回不写入，冲突保留输入并停止自动重试', async ()
 test('受保护的流程字段、过期的表单和缺少投递留档的状态跳转均不能绕过专用命令', async () => {
   const actions = setup({ status: 'saved', has_submission: false })
 
+  // @ts-expect-error 模拟未经过类型检查的非法命令，运行时也要拒绝。
   await expect(actions.saveJobFields(id, { activities: [] })).rejects.toThrow(
     '必须使用流程保存动作',
   )
 
   await expect(
+    // @ts-expect-error 模拟未经过类型检查的非法命令，运行时也要拒绝。
     actions.saveJobFields(id, { workflow_revision: 5 }),
   ).rejects.toThrow('不能修改职位标识')
 
@@ -259,6 +261,7 @@ test('受保护的流程字段、过期的表单和缺少投递留档的状态�
   ).rejects.toBeInstanceOf(JobFieldsConflict)
 
   await expect(
+    // @ts-expect-error 模拟未经过类型检查的非法命令，运行时也要拒绝。
     actions.changeJobStatus(id, 'applied', { stage_details: [] }),
   ).rejects.toThrow('附加字段不能覆盖')
 
@@ -472,4 +475,19 @@ test('岗位失效时迟到回执不应用到新记录，原操作中止', async
   await expect(preparation).rejects.toThrow('该职位已删除或不可用')
   expect(actions.current()).toEqual(incoming)
   expect(actions.hasPendingWorkflow()).toBe(false)
+})
+
+test('岗位卡片尚未读取活动时不能从空数组生成笔记或推进状态', async () => {
+  const actions = setup({ workflowLoaded: false })
+
+  await expect(
+    actions.changeNotes(id, { kind: 'add', text: '面试' }),
+  ).rejects.toBeInstanceOf(WorkflowRevisionConflict)
+
+  await expect(actions.changeJobStatus(id, 'rejected')).rejects.toBeInstanceOf(
+    WorkflowRevisionConflict,
+  )
+
+  expect(actions.updateCompany).not.toHaveBeenCalled()
+  expect(actions.current().workflowLoaded).toBe(false)
 })

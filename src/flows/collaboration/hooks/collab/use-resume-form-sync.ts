@@ -66,6 +66,7 @@ export function useResumeFormSync<T extends FieldValues>(
           values,
           Object.keys(fieldArrays),
           atomicPaths,
+          sectionKey,
         )
 
         if (

@@ -7,11 +7,13 @@ import type { LeafClass } from './classify-leaf'
  *
  * `path` 为**含 sectionKey 的完整 Prop 路径**，数组索引段为 number。
  */
-export type WriteOp =
+export type WriteOp = { entryId?: string } & (
   | { kind: 'updateText'; path: (string | number)[]; value: string }
   | { kind: 'setLeaf'; path: (string | number)[]; value: unknown }
   | { kind: 'arrayPush'; path: (string | number)[]; value: unknown }
   | { kind: 'arrayDeleteAt'; path: (string | number)[]; index: number }
+  | { kind: 'entryOrder'; path: (string | number)[]; ids: string[] }
+)
 
 export type ClassifyLeaf = (
   sectionKey: string,
@@ -27,7 +29,7 @@ export type ClassifyLeaf = (
  * 合并策略：
  * - `freeText` 且新值为字符串 -> `updateText`（字符级合并）。
  * - 其余（`rich` / `atomic` / 非字符串）-> `setLeaf`（LWW）。
- * - 字段数组 `append` -> `arrayPush`；`remove` -> `arrayDeleteAt`（均为尾部操作）。
+ * - 字段数组 `append` -> `arrayPush`；`remove` -> `arrayDeleteAt`，条目顺序单独保存。
  */
 export function buildWriteOps(
   plan: RemoteFormSyncPlan,
@@ -38,25 +40,39 @@ export function buildWriteOps(
 
   for (const update of plan.fieldUpdates) {
     const fullPath = toFullPath(sectionKey, update.path)
+    const identity = update.entryId ? { entryId: update.entryId } : {}
     const isFreeText = classify(sectionKey, update.path) === 'freeText'
 
     if (isFreeText && typeof update.value === 'string') {
-      ops.push({ kind: 'updateText', path: fullPath, value: update.value })
+      ops.push({
+        kind: 'updateText',
+        ...identity,
+        path: fullPath,
+        value: update.value,
+      })
     } else {
-      ops.push({ kind: 'setLeaf', path: fullPath, value: update.value })
+      ops.push({
+        kind: 'setLeaf',
+        ...identity,
+        path: fullPath,
+        value: update.value,
+      })
     }
   }
 
   for (const operation of plan.fieldArrayOperations) {
     const fullPath = toFullPath(sectionKey, operation.path)
 
-    if (operation.type === 'append') {
+    if (operation.type === 'order') {
+      ops.push({ kind: 'entryOrder', path: fullPath, ids: operation.ids })
+    } else if (operation.type === 'append') {
       ops.push({ kind: 'arrayPush', path: fullPath, value: operation.value })
     } else {
       ops.push({
         kind: 'arrayDeleteAt',
         path: fullPath,
         index: operation.index,
+        ...(operation.entryId && { entryId: operation.entryId }),
       })
     }
   }

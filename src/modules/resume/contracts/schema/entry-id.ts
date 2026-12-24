@@ -31,6 +31,25 @@ export function isEntryCollection(section: string, key: string) {
   )
 }
 
+// 新增时允许未分配的条目，显式提供的身份不能被旧数据修复逻辑悄悄替换。
+export function validEntryIds(entries: unknown[], allowNew = false) {
+  const ids = new Set<string>()
+
+  for (const entry of entries) {
+    if (allowNew && isRecord(entry) && !Object.hasOwn(entry, 'entryId'))
+      continue
+
+    const id = readEntryId(entry)
+
+    if (!id || ids.has(id) || !isRecord(entry) || entry.entryId !== id)
+      return false
+
+    ids.add(id)
+  }
+
+  return true
+}
+
 // 仅条目内部的字段需要绑定身份。整组替换仍按完整原值比较。
 export function matchesEntryTarget(
   source: object,
@@ -202,6 +221,37 @@ export function ensureResumeSectionEntryIds<K extends keyof ResumeSchema>(
   return value
 }
 
+// 物理位置只属于协作文档。投影丢弃顺序标记，未参与该次重排的并发新增保留在末尾。
+export function projectEntryOrder<K extends keyof ResumeSchema>(
+  key: K,
+  section: ResumeSchema[K],
+) {
+  if (!('_entryOrder' in section)) return section
+
+  const order = section._entryOrder
+
+  delete section._entryOrder
+
+  if (Array.isArray(order)) {
+    const rank = new Map(order.map((id, index) => [id, index]))
+
+    const entries = RESUME_ENTRY_COLLECTIONS.find(
+      (collection) => collection.sectionKey === key,
+    )
+
+    if (entries) {
+      const rows = readCollection({ [key]: section }, entries)
+
+      const priority = (value: unknown) =>
+        rank.get(readEntryId(value)) ?? order.length
+
+      rows.sort((a, b) => priority(a) - priority(b))
+    }
+  }
+
+  return section
+}
+
 export function hasCompleteResumeEntryIds(value: unknown): boolean {
   return RESUME_ENTRY_COLLECTIONS.every((collection) => {
     const usedIds = new Set<string>()
@@ -226,7 +276,27 @@ export function collectMissingResumeEntryIdPatches(
 ): ResumeEntryIdPatch[] {
   return RESUME_ENTRY_COLLECTIONS.flatMap((collection) => {
     const sourceEntries = readCollection(source, collection)
-    const normalizedEntries = readCollection(normalized, collection)
+
+    // 只给文档中真实存在的条目补 ID。投影可能已排序或含界面默认行。
+    if (!sourceEntries.length) return []
+
+    const raw = isRecord(source) ? source[collection.sectionKey] : undefined
+    let normalizedEntries = readCollection(normalized, collection)
+
+    if (isRecord(raw) && '_entryOrder' in raw) {
+      normalizedEntries = sourceEntries.map((item) =>
+        isRecord(item) ? { ...item } : item,
+      )
+
+      ensureCollectionEntryIds(
+        {
+          [collection.sectionKey]: {
+            [collection.collectionKey]: normalizedEntries,
+          },
+        },
+        collection,
+      )
+    }
 
     return normalizedEntries.flatMap((entry, index) => {
       const entryId = readEntryId(entry)

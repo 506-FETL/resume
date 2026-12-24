@@ -14,12 +14,13 @@ export function useRichTextCollab(
   sectionKey: string,
   relativePath: string,
   self: CollaborationSelf | null,
+  entryId?: string,
 ): CollabExtensionConfig | undefined {
   const session = useRichTextCollabStore((state) => state.session)
   const provider = useRichTextCollabStore((state) => state.provider)
   const ready = useRichTextCollabStore((state) => state.ready)
 
-  const key = buildFragmentKey(sectionKey, relativePath)
+  const key = buildFragmentKey(sectionKey, relativePath, entryId)
 
   return useMemo(() => {
     if (!ready || !session || !provider || !self) {

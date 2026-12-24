@@ -104,20 +104,21 @@
 
 ## 本地运行与自托管
 
-准备 Node.js 24 和 pnpm 10.33.3。
+准备 Node.js 24、pnpm 10.33.3、Docker 和 Supabase CLI。在独立目录中运行以下命令。
 
 ```bash
 git clone https://github.com/506-FETL/resume.git
 cd resume
 pnpm install --frozen-lockfile
-pnpm dev
+pnpm self-host
+pnpm dev --host 127.0.0.1
 ```
 
-打开[本地工作台](http://localhost:5173/workspace)。仓库自带的 `.env` 连接 GResume 的线上服务，首次加载模板需要联网。
+打开[我的简历](http://127.0.0.1:5173/resume)，选择“新建空白简历”，使用“简约单栏”或“青色标题”。游客可以在浏览器中编辑、保存和导出 PDF，无需模型密钥。
 
-自托管时，在项目根目录的 `.env.local` 中配置自己的 Supabase 地址和公开密钥。所有以 `VITE_` 开头的变量都会写入前端产物，请勿填入服务端密钥。
+`pnpm self-host` 会启动本机 Supabase，执行数据库迁移，发布两套 v3 模板并生成 `.env.local`。首次安装需要下载依赖和镜像。跳过初始化且不覆盖仓库的 `.env` 时，前端会连接 GResume 线上服务。
 
-数据库迁移、函数部署和登录回调见[自托管指南](./docs/self-hosting.md)。仓库不包含线上模板库的副本，新项目需要按[模板维护手册](./docs/resume-template-maintenance.md)发布模板资源。
+连接自己的空项目、运行断网验收或启用账号、分享与 AI，请看[自托管指南](./docs/self-hosting.md)。
 
 ## 参与贡献
 

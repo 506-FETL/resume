@@ -18,6 +18,10 @@ import { RESUME_FORM_DEFAULTS } from '@/modules/resume/contracts/schema/normaliz
 import useResumeConfigStore, { registerResumeConfigPersistence } from './config'
 import { readFormData } from '@/modules/resume/domain/fields'
 import { applyPatch } from './helpers'
+import { isEntryCollection } from '@/modules/resume/contracts/schema/entry-id'
+import { planRemoteFormSync } from '@/modules/resume/application/document/form-remote-sync'
+import { buildWriteOps } from '@/modules/resume/application/document/write-plan'
+import { classifyLeaf } from '@/modules/resume/application/document/classify-leaf'
 import { sanitizeDeep } from '@/modules/resume/contracts/schema/normalize'
 import {
   applyResumeChange,
@@ -111,17 +115,22 @@ const useResumeStore = create<ResumeState>()((set, get) => ({
     }),
 
   updateForm: (key, data) => {
-    const sanitized = sanitizeDeep(data)
+    const current = get()[key]
+    const patch = sanitizeDeep(data)
+    const next = { ...current, ...patch }
 
-    applyResumeChange(
-      set,
-      get,
-      (prev) => ({ [key]: { ...prev[key], ...sanitized } }),
-      (doc) => {
+    if (!Object.keys(patch).some((field) => isEntryCollection(key, field))) {
+      applyResumeChange(set, get, { [key]: next }, (doc) => {
         ensureSection(doc, key)
-        applyPatch(doc[key], sanitized)
-      },
-    )
+        applyPatch(doc[key], patch)
+      })
+
+      return
+    }
+
+    const plan = planRemoteFormSync(current, next, [], ['photo'], key)
+
+    get().updateFormFields(key, next, buildWriteOps(plan, key, classifyLeaf))
   },
 
   updateFormFields: (key, nextValue, ops) => {
@@ -133,6 +142,20 @@ const useResumeStore = create<ResumeState>()((set, get) => ({
       { [key]: nextValue } as Partial<ResumeState>,
       (doc) => {
         ensureSection(doc, key)
+
+        // 初次编辑旧空栏时，条目只存在于规范化后的默认值中。
+        const section = doc[key] as Record<string, unknown>
+
+        for (const op of ops) {
+          const field = String(op.path[1])
+
+          if (section[field] === undefined && isEntryCollection(key, field)) {
+            section[field] = sanitizeDeep(
+              (RESUME_FORM_DEFAULTS[key] as Record<string, unknown>)[field],
+            )
+          }
+        }
+
         get().docManager?.applyWriteOps(doc, ops)
       },
     )

@@ -12,6 +12,7 @@ import type {
 import {
   assertWorkflowRevision,
   storedWorkflowRevision,
+  type EditableJobFields,
   type TimelineNoteCommand,
 } from '../../contracts/commands'
 import {
@@ -54,7 +55,7 @@ export function createWorkflowActions(
       }),
     saveJobFields: (
       id: string,
-      patch: JobFieldsPatch | JobPatchFactory,
+      patch: EditableJobFields | JobPatchFactory,
       expected: number | JobFieldsPatch | undefined = find(id),
     ) =>
       enqueue(id, (runtime) => {
@@ -138,7 +139,7 @@ export function createWorkflowActions(
     changeJobStatus: (
       id: string,
       target: ApplicationStatus,
-      fields: JobFieldsPatch = {},
+      fields: EditableJobFields = {},
       expectedRevision?: number,
     ) =>
       enqueue(id, async (runtime) => {
