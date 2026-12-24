@@ -8,3 +8,9 @@ export {
   readOwnedResumeName,
   readOwnedResumeRevision,
 } from '@/modules/resume/adapters/supabase/owned-metadata'
+
+export {
+  listRecentResumeOptions,
+  readLatestResumePreview,
+  readResumePreview,
+} from '@/modules/resume/adapters/supabase/preview-options'

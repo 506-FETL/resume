@@ -11,8 +11,8 @@ import {
 import {
   readLatestResumePreview,
   readResumePreview,
-} from '@/modules/resume/public/previews'
-import { readOwnedResumeRevision } from '@/modules/resume/public/owned-content'
+  readOwnedResumeRevision,
+} from '@/modules/resume/public/owned-content'
 import { ensureCloudResumeTemplateBinding } from '@/composition/library/cloud-documents'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 

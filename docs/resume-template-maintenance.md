@@ -317,7 +317,9 @@ Poppler `pdftotext -bbox` 的 Noto 字体全局 ascender/descender 框可能越�
 
 修改字体包或分组规则后，运行 `node scripts/fonts/build.mjs`。脚本保留原有字重，核对 IBM Plex Sans SC、霞鹜文楷和站酷小薇体分片的字形与字宽，输出内容哈希和文件数。分片及清单位于 `node_modules/.cache/resume-fonts/` 下对应的缓存目录。许可证随站点保留在 `public/licenses/`。
 
-正式发布使用公开素材桶 `changelog/fonts/<版本哈希>/`。核对项目编号和授权后，在独立终端为上传进程提供 `SUPABASE_PROJECT_REF` 和临时服务端密钥 `SUPABASE_SERVICE_ROLE_KEY`。不要把密钥放入前端变量、仓库、命令行参数或日志。
+思源黑体由预览与富文本编辑器共用。其余四套中文字体各有独立样式表，按当前字体栈加载。站酷小薇体同时声明了思源宋体作为后备字体。新增字体时需同步核对开发样式、分片脚本、构建插件和分页前的字体加载。打印与预览必须使用相同的字体栈。
+
+正式发布使用公开桶 `resume-fonts/<版本哈希>/`。旧资源保留给已发布页面。核对项目编号和授权后，在独立终端为上传进程提供 `SUPABASE_PROJECT_REF` 和临时服务端密钥 `SUPABASE_SERVICE_ROLE_KEY`。不要把密钥放入前端变量、仓库、命令行参数或日志。
 
 1. 先运行 `node scripts/fonts/publish.mjs <版本哈希> --upload --pilot` 校验首个对象。
 2. 再运行 `node scripts/fonts/publish.mjs <版本哈希> --upload`。脚本只新增缺失的 WOFF2，逐个验证公开访问、跨域、媒体类型和 SHA-256。失败可重试，旧版本仍须保留给已打开的页面。

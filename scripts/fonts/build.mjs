@@ -23,6 +23,15 @@ const version = hash(
 export const directory = join(root, 'node_modules/.cache/resume-fonts', version)
 
 const assets = join(directory, 'files')
+
+const sheets = new Map([
+  ['Noto Sans SC Variable', 'sans'],
+  ['Noto Serif SC Variable', 'noto-serif'],
+  ['IBM Plex Sans SC', 'ibm-plex'],
+  ['LXGW WenKai', 'lxgw-wenkai'],
+  ['ZCOOL XiaoWei', 'zcool-xiaowei'],
+])
+
 const faces = new Map()
 const files = new Map()
 
@@ -71,7 +80,10 @@ function emit(family, weight, data, codes) {
   files.set(file, { digest, bytes: data.length })
   writeFileSync(join(assets, file), data)
 
-  const sheet = family === 'Noto Sans SC Variable' ? 'sans' : 'resume'
+  const sheet = sheets.get(family)
+
+  assert(sheet, '未指定字体样式表 ' + family)
+
   const css = faces.get(sheet) ?? []
 
   css.push(

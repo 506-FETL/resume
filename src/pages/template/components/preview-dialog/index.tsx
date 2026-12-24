@@ -243,9 +243,9 @@ export default function TemplatePreviewDialog() {
         <drawer.Drawer
           open={isMobile && previewOpen}
           onOpenChange={setPreviewOpen}
-          showSwipeHandle
         >
           <drawer.DrawerContent
+            showSwipeHandle
             className={cn(
               'overflow-clip rounded-t-2xl rounded-b-none duration-(--ui-motion-slow) [--drawer-inset:0px] data-[swipe-axis=y]:[--drawer-content-height:92dvh] data-[swipe-axis=y]:[--drawer-content-max-height:92dvh] data-[state=closed]:duration-(--ui-motion-fast)',
               reduceMotion && 'transition-none!',
@@ -254,9 +254,12 @@ export default function TemplatePreviewDialog() {
               'duration-(--ui-motion-slow) data-[state=closed]:duration-(--ui-motion-fast)',
               reduceMotion && 'transition-none!',
             )}
-            finalFocus={() =>
-              isMobile && (returnTarget(previewTrigger) ?? false)
-            }
+            onCloseAutoFocus={(event) => {
+              event.preventDefault()
+
+              if (isMobile)
+                returnTarget(previewTrigger)?.focus({ preventScroll: true })
+            }}
           >
             {panel(true)}
           </drawer.DrawerContent>

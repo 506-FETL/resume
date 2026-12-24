@@ -1,3 +1,4 @@
+import { fontBucket } from '../fonts/storage.mjs'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { parseEnv } from 'node:util'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -173,7 +174,7 @@ export function vercel(env) {
     aliases: () =>
       Promise.all(domains.map(async (name) => (await deployment(name)).id)),
     async prepare(marker) {
-      const base = production.url + '/storage/v1/object/public/changelog/fonts'
+      const base = production.url + '/storage/v1/object/public/' + fontBucket
 
       cli(['build', '--prod', '--yes'], { RESUME_FONT_BASE_URL: base })
 

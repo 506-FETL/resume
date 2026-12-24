@@ -63,7 +63,6 @@ jobs:
           retention-days: 1
 
   edge-functions:
-    needs: build-and-static
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -80,7 +79,6 @@ jobs:
           deno test --no-config --no-lock --node-modules-dir=none supabase/functions
 
   database:
-    needs: build-and-static
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     services:
@@ -112,7 +110,6 @@ jobs:
           node scripts/deployment/rehearse.mjs
 
   frontend-coverage:
-    needs: build-and-static
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env: *test-env

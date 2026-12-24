@@ -39,7 +39,7 @@ vi.mock('@/modules/resume/public/offline-reads', () => ({
   getOfflineResumeById: io.localParent,
 }))
 
-vi.mock('@/modules/resume/public/offline-lineage', () => ({
+vi.mock('@/modules/resume/adapters/indexeddb/lineage', () => ({
   assertOfflineDerivation: io.localDerivation,
 }))
 
@@ -50,7 +50,7 @@ vi.mock('@/modules/resume/public/local-drafts', () => ({
   deleteOfflineDraftVariant: io.localDelete,
 }))
 
-vi.mock('@/modules/resume/public/lineage', () => ({
+vi.mock('@/modules/resume/adapters/supabase/lineage', () => ({
   assertCloudDerivation: io.cloudDerivation,
 }))
 

@@ -134,17 +134,10 @@ export default function AddJobDrawer({
           {actions}
         </FirstEntry>
       ) : isMobile ? (
-        <Drawer
-          open={addDrawerOpen}
-          onOpenChange={handleOpenChange}
-          showSwipeHandle
-        >
+        <Drawer open={addDrawerOpen} onOpenChange={handleOpenChange}>
           <DrawerContent
-            finalFocus={
-              opener
-                ? () => (opener.isConnected ? opener : undefined)
-                : undefined
-            }
+            showSwipeHandle
+            onCloseAutoFocus={(event) => restoreDialogFocus(event, opener)}
             className='max-h-[calc(100dvh-1rem)] overflow-clip'
           >
             <DrawerHeader>

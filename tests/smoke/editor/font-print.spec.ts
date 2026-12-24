@@ -6,6 +6,7 @@ for (const [name, family, prefix] of [
   ['霞鹜文楷', 'LXGW WenKai', 'lxgw-wenkai'],
   ['IBM Plex Sans SC', 'IBM Plex Sans SC', 'ibm-plex-sans-sc'],
   ['站酷小薇体', 'ZCOOL XiaoWei', 'zcool-xiaowei'],
+  ['思源宋体', 'Noto Serif SC Variable', 'noto-serif-sc'],
   ['思源黑体', 'Noto Sans SC Variable', 'noto-sans-sc'],
 ]) {
   test(
@@ -46,6 +47,24 @@ for (const [name, family, prefix] of [
           await target.route(base + '/**/*.woff2', (route) => route.continue())
       })
 
+      const optionalFonts = () =>
+        page.evaluate(() => {
+          const names = new Set(
+            Array.from(document.fonts, (face) =>
+              face.family.replace(/["']/g, ''),
+            ),
+          )
+
+          return [
+            'IBM Plex Sans SC',
+            'LXGW WenKai',
+            'Noto Serif SC Variable',
+            'ZCOOL XiaoWei',
+          ].filter((name) => names.has(name))
+        })
+
+      expect(await optionalFonts()).toEqual([])
+
       const multiPage = prefix === 'lxgw-wenkai'
 
       if (multiPage || prefix === 'ibm-plex-sans-sc') {
@@ -75,6 +94,16 @@ for (const [name, family, prefix] of [
 
       await expect(paper).toContainText('示例用户')
       await page.evaluate(() => document.fonts.ready)
+
+      await expect
+        .poll(optionalFonts, { timeout: 15000 })
+        .toEqual(
+          prefix === 'noto-sans-sc'
+            ? []
+            : prefix === 'zcool-xiaowei'
+              ? ['Noto Serif SC Variable', family]
+              : [family],
+        )
 
       if (multiPage)
         await expect(page.locator('[data-resume-page]').nth(1)).toBeVisible({
@@ -188,7 +217,11 @@ for (const [name, family, prefix] of [
       expect(failures).toEqual([])
       expect(requests.size).toBeGreaterThan(0)
       expect(requests.size).toBeLessThan(50)
-      expect(Math.max(...requests.values())).toBeLessThan(100 * 1024)
+
+      // 思源宋体保留上游第 119 片，原包为 103532 字节。
+      const maxBytes = prefix === 'noto-serif-sc' ? 103532 : 100 * 1024 - 1
+
+      expect(Math.max(...requests.values())).toBeLessThanOrEqual(maxBytes)
 
       testInfo.annotations.push({
         type: '字体',

@@ -1,11 +1,7 @@
 import type { VariantLineage } from '@/modules/optimization/contracts/variant-lineage'
 import { useCallback, useEffect } from 'react'
 import { create } from 'zustand'
-import {
-  fetchOfflineVariantTree,
-  fetchVariantTree,
-} from '@/composition/optimization/lineage'
-import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
+import { fetchVariantTree } from '@/composition/optimization/lineage'
 import useUserStore from '@/store/user'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
 import useResumeListStore from '@/store/resume-library'
@@ -49,11 +45,7 @@ const useLineageCache = create<CacheState>((set, get) => {
 
       write({ data: previous, loading: true, error: null })
 
-      const fetcher = isOfflineResumeId(id)
-        ? fetchOfflineVariantTree
-        : fetchVariantTree
-
-      const request = fetcher(id)
+      const request = fetchVariantTree(id)
         .then((data) => {
           write({ data, loading: false, error: null })
         })

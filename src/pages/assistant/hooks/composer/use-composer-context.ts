@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { listRecentResumeOptions } from '@/modules/resume/public/previews'
+import { listRecentResumeOptions } from '@/modules/resume/public/owned-content'
 import { getCurrentUser } from '@/modules/identity/public/session'
 import { getOfflineResumeOptions } from '@/modules/resume/public/offline-reads'
 import { listAssistantJobOverviews } from '@/composition/tracker/jobs'

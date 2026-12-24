@@ -1,3 +1,5 @@
+import { loadResumeFontStyles } from './font-styles'
+
 export async function waitForResumeFont(
   targetDocument: Document,
   familyName: string,
@@ -5,6 +7,8 @@ export async function waitForResumeFont(
   source?: HTMLElement,
 ) {
   if (!targetDocument.fonts) throw new Error('当前浏览器不支持字体状态检测')
+
+  await loadResumeFontStyles(targetDocument, familyName)
 
   // Safari 的字体就绪状态依赖样式与布局解析，先触发正文实际使用的字体分片加载。
   targetDocument.body.getBoundingClientRect()

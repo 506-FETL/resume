@@ -1,3 +1,4 @@
+import { fontBucket } from './storage.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -13,7 +14,7 @@ assert(/^[a-z0-9]{20}$/.test(ref ?? ''), '缺少目标项目编号')
 assert(!write || key, '上传需要存储写入凭据')
 assert.equal(process.argv[2], release, '请先核对本次构建的版本哈希')
 
-const prefix = 'changelog/fonts/' + release + '/'
+const prefix = fontBucket + '/' + release + '/'
 const endpoint = 'https://' + ref + '.supabase.co/storage/v1/object/'
 const hash = (data) => createHash('sha256').update(data).digest('hex')
 const queue = Object.entries(files)
@@ -94,10 +95,10 @@ async function worker() {
 
         break
       } catch (error) {
-        if (attempt === 4 || error.code === 'ERR_ASSERTION') {
+        if (attempt === 7 || error.code === 'ERR_ASSERTION') {
           queue.length = 0
 
-          throw new Error(file + ' ' + error.message)
+          throw new Error(file + ' ' + (error.cause?.code ?? error.message))
         }
 
         await new Promise((resolve) => setTimeout(resolve, attempt * 1500))

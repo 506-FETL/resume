@@ -1,16 +1,13 @@
 import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import type { Plugin } from 'vite'
 
 const require = createRequire(import.meta.url)
 
-const sheets = new Map([
-  [require.resolve('@fontsource-variable/noto-sans-sc/wght.css'), 'sans'],
-  [require.resolve('@fontsource-variable/noto-serif-sc/wght.css'), 'resume'],
-])
+const sans = require.resolve('@fontsource-variable/noto-sans-sc/wght.css')
 
 async function prepare(root: string) {
   // 用独立 Node 进程生成，避免把字体解析器和 WASM 打进 Vite 配置。
@@ -52,18 +49,20 @@ export function resumeFonts(): Plugin {
   return {
     name: 'resume-fonts',
     enforce: 'pre',
+    apply: 'build',
     configResolved(config) {
       root = config.root
     },
-    // 在首次请求编辑器前完成冷缓存构建，避免用户打开页面后等待字体切片。
-    async configureServer() {
-      fonts ??= prepare(root)
-      await fonts
-    },
     async load(id) {
-      const sheet = sheets.get(id)
+      const [path, query] = id.split('?')
 
-      if (!sheet) return
+      // ?url 交给 Vite 生成独立资源路径，只替换样式表的实际内容。
+      if (!path.endsWith('.css') || new URLSearchParams(query).has('url'))
+        return
+      if (path !== sans && dirname(path) !== join(root, 'src/styles/fonts'))
+        return
+
+      const sheet = path === sans ? 'sans' : basename(path, '.css')
 
       fonts ??= prepare(root)
 

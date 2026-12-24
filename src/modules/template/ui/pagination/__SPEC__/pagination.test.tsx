@@ -16,6 +16,10 @@ const { toast, print, options } = vi.hoisted(() => ({
   options: vi.fn(),
 }))
 
+vi.mock('@/styles/fonts/lxgw-wenkai.css?url', () => ({
+  default: '/assets/lxgw-wenkai.css',
+}))
+
 vi.mock('sonner', () => ({ toast }))
 
 vi.mock('react-to-print', () => ({
@@ -124,6 +128,37 @@ it('几何持续改变时超出稳定帧预算，破损区域不能生成分页�
   elements.source.dataset.resumeRegionViewport = 'main'
   elements.source.getBoundingClientRect = () => new DOMRect()
   expect(() => measurePaginationSnapshot(elements)).toThrow(/没有可用空间/)
+})
+
+it('按选中的字体共享样式请求，失败后重新加载再测量', async () => {
+  const doc = document.implementation.createHTMLDocument()
+  const load = vi.fn().mockResolvedValue([{}])
+
+  Object.assign(doc, {
+    fonts: { load, ready: Promise.resolve(), check: () => true },
+  })
+
+  const prepare = () => waitForResumeFont(doc, 'LXGW WenKai', [500])
+  const requests = Promise.allSettled([prepare(), prepare()])
+  const links = doc.head.getElementsByTagName('link')
+
+  expect(links).toHaveLength(1)
+  expect(links[0].href).toContain('lxgw-wenkai')
+  expect(load).not.toHaveBeenCalled()
+  links[0].dispatchEvent(new Event('error'))
+
+  expect((await requests).map((r) => r.status)).toEqual([
+    'rejected',
+    'rejected',
+  ])
+
+  expect(links).toHaveLength(0)
+
+  const retry = prepare()
+
+  links[0].dispatchEvent(new Event('load'))
+  await retry
+  expect(load).toHaveBeenCalledOnce()
 })
 
 it('字重缺失、解码失败、解码超时都会阻止发布，定时器随请求结束释放', async () => {

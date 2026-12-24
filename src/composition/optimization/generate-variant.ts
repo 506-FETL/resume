@@ -27,16 +27,11 @@ import {
   readCloudVariantParent,
   cloneResumeAsDraft,
 } from '@/composition/resume/drafts/cloud-drafts'
-import { assertCloudDerivation } from '@/modules/resume/public/lineage'
-import { assertOfflineDerivation } from '@/modules/resume/public/offline-lineage'
+import { assertCanDerive } from '@/modules/resume/public/lineage'
 import { readVariantModel } from '@/modules/optimization/adapters/variant-timeout'
 
 const draftStore: DraftPort = {
-  assertCanDerive(id) {
-    return isOfflineResumeId(id)
-      ? assertOfflineDerivation(id)
-      : assertCloudDerivation(id)
-  },
+  assertCanDerive,
   async readParent(id) {
     if (isOfflineResumeId(id)) {
       const record = await getOfflineResumeById(resolveTemplateBinding, id)

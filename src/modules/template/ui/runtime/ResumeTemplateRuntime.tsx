@@ -17,7 +17,6 @@ import { useResumeContext } from './context/resume-context'
 import { DeclarativeRenderer } from './declarative-renderer'
 import { TemplateRuntimeProviders } from './TemplateRuntimeProviders'
 import '@fontsource-variable/noto-sans-sc/wght.css'
-import '@fontsource-variable/noto-serif-sc/wght.css'
 import '@/styles/resume-fonts.css'
 
 function ResumeContent({
