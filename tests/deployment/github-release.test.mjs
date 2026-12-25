@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import {
+  pendingRelease,
   planRelease,
   publishRelease,
 } from '../../scripts/deployment/github-release.mjs'
@@ -43,139 +44,163 @@ test('不接受版本倒退、重复、空说明、错误格式和一次增加�
     assert.throws(() => planRelease(previous, notes))
 })
 
-function fixture() {
-  const record = {
-    id: 7,
-    task: 'gresume-release',
-    environment: 'gresume-ledger',
-    creator: { login: 'github-actions[bot]' },
-    sha,
-    payload: {
-      format: 1,
-      phase: 'complete',
-      operation: 'release',
-      sha,
-      before: { sha: before },
-      target: { sha, marker: { sha } },
-    },
-  }
+test('创建时绑定本次SHA，回执丢失后回读，已有标签和发布说明不得覆盖', () => {
+  const plan = planRelease(previous, current)
 
-  const state = { record, tag: null, release: null, posts: [], verified: true }
+  let tag = null,
+    release = null,
+    calls = 0
 
-  const api = async (path, body) => {
-    if (path === 'deployments/7') return record
-    if (path === 'deployments/7/statuses?per_page=1')
-      return [{ state: state.verified ? 'success' : 'failure' }]
-    if (path === 'git/ref/tags/v1.0.1') return state.tag
-    if (path === 'releases/tags/v1.0.1') return state.release
+  const read = (path) => (path.startsWith('git/') ? tag : release)
 
-    state.posts.push(path)
-
-    if (path === 'git/refs') {
-      assert.deepEqual(body, { ref: 'refs/tags/v1.0.1', sha })
-
-      return (state.tag = { object: { type: 'commit', sha } })
-    }
-    if (path === 'releases') {
-      assert.equal(body.target_commitish, sha)
-      assert.equal(body.body, '新功能')
-      state.release = { ...body, id: 3 }
-
-      if (state.timeout) throw Error('创建超时')
-
-      return state.release
+  const write = (entry, target, exists) => {
+    assert.equal(target, sha)
+    assert.deepEqual(entry, plan)
+    assert.equal(exists, !!tag)
+    calls++
+    tag = { object: { type: 'commit', sha } }
+    release = {
+      tag_name: entry.tag,
+      body: entry.body,
+      draft: false,
+      prerelease: false,
     }
 
-    throw Error('unexpected API')
+    return { status: 1, stderr: 'network timeout' }
   }
 
-  const run = () =>
-    publishRelease({
-      api,
-      sha,
-      id: '7',
-      notes: current,
-      pushBase: before,
-      readBefore: (key) => {
-        assert.equal(key, before)
+  const run = () => publishRelease(plan, sha, read, write)
 
-        return previous
-      },
-    })
-
-  return { state, run, api }
-}
-
-test('首次上线创建精确提交标签和正式 Release，重跑不重复创建', async () => {
-  const { state, run } = fixture()
-
-  await run()
-  await run()
-  assert.deepEqual(state.posts, ['git/refs', 'releases'])
+  publishRelease(null, sha, read, write)
+  assert.equal(calls, 0)
+  run()
+  run()
+  assert.equal(calls, 1)
+  release = null
+  run()
+  assert.equal(calls, 2)
+  release.body = '另一个版本'
+  assert.throws(run, /冲突/)
+  tag.object.sha = before
+  assert.throws(run, /同名/)
+  assert.equal(calls, 2)
 })
 
-test('已有同提交标签时只补发说明，回执丢失后先读取远端', async () => {
-  const { state, run } = fixture()
+test('读取失败不创建版本，未收到创建回执时只尝试一次', () => {
+  const plan = planRelease(previous, current)
+  let calls = 0
 
-  state.tag = { object: { type: 'commit', sha } }
-  state.timeout = true
-  await run()
-  assert.deepEqual(state.posts, ['releases'])
-})
+  const write = () => {
+    calls++
 
-test('同名异提交、回退、未验收、错误来源或提交均不能发布', async () => {
-  for (const reason of [
-    'tag',
-    'source',
-    'rollback',
-    'phase',
-    'sha',
-    'status',
-  ]) {
-    const { state, run } = fixture()
-
-    if (reason === 'tag')
-      state.tag = { object: { type: 'commit', sha: before } }
-    if (reason === 'source') state.record.creator.login = 'someone'
-    if (reason === 'rollback') state.record.payload.operation = 'rollback'
-    if (reason === 'phase') state.record.payload.phase = 'promoting'
-    if (reason === 'sha') state.record.payload.target.marker.sha = before
-    if (reason === 'status') state.verified = false
-
-    await assert.rejects(run())
-    assert.deepEqual(state.posts, [])
+    return { status: 0 }
   }
-})
 
-test('普通合并不沿用上次的版本标记', async () => {
-  const { state, api } = fixture()
-
-  await publishRelease({
-    api,
-    sha,
-    id: '7',
-    notes: current,
-    pushBase: before,
-    readBefore: () => current,
-  })
-
-  assert.deepEqual(state.posts, [])
-})
-
-test('恢复发布时缺少合并基线，不能用更早的线上版本推断标签', async () => {
-  const { state, api } = fixture()
-
-  await assert.rejects(
-    publishRelease({
-      api,
-      sha,
-      id: '7',
-      notes: current,
-      readBefore: () => previous,
-    }),
+  assert.throws(
+    () =>
+      publishRelease(
+        plan,
+        sha,
+        () => {
+          throw new Error('HTTP 403')
+        },
+        write,
+      ),
+    /403/,
   )
 
-  assert.deepEqual(state.posts, [])
+  assert.equal(calls, 0)
+  assert.throws(() => publishRelease(plan, sha, () => null, write), /未确认/)
+  assert.equal(calls, 1)
+})
+
+test('切流后巡检失败，下次通过时按正式 Release 补发修订过的版本说明', () => {
+  const latest = { tag_name: 'v1.0.0', draft: false, prerelease: false }
+
+  const read = (path) => {
+    if (path === 'releases/latest') return latest
+
+    assert.equal(path, 'git/ref/tags/v1.0.0')
+
+    return { object: { type: 'commit', sha: before } }
+  }
+
+  const added = '3'.repeat(40)
+
+  const history = (cmd, ...args) => {
+    if (cmd === 'merge-base') {
+      assert.deepEqual(args, [before, 'HEAD'])
+
+      return before
+    }
+    if (cmd === 'log') {
+      assert.ok(args.includes(before + '..HEAD'))
+      assert.equal(args.at(-1), 'releases/1.0.1.md')
+
+      return added
+    }
+
+    assert.equal(cmd, 'show')
+    assert.equal(args[0], before + ':CHANGELOG.md')
+
+    return previous
+  }
+
+  const notes = current.replace('新功能', '修订后的新功能')
+
+  assert.deepEqual(pendingRelease(notes, sha, read, history), {
+    tag: 'v1.0.1',
+    body: '修订后的新功能',
+  })
+
+  assert.equal(pendingRelease(previous, sha, read, history), null)
+  assert.throws(() => pendingRelease(previous, before, read, history), /冲突/)
+  latest.body = '旧版说明'
+  assert.equal(pendingRelease(previous, before, read, history), null)
+  assert.throws(() => pendingRelease(notes, sha, () => null, history), /基线/)
+  assert.throws(() => pendingRelease(notes, sha, read, () => sha), /祖先/)
+
+  assert.throws(
+    () =>
+      pendingRelease(notes, sha, read, (cmd, ...args) =>
+        cmd === 'log' ? '' : history(cmd, ...args),
+      ),
+    /新增/,
+  )
+
+  assert.throws(
+    () => pendingRelease('## [1.0.2]\n其他\n' + notes, sha, read, history),
+    /一个版本/,
+  )
+})
+
+test('创建失败保留 gh 状态和错误类别，不回显凭据，也不重复创建', () => {
+  for (const [stderr, reason] of [
+    ['failed (HTTP 403)', /HTTP 403/],
+    ['GraphQL: Resource not accessible by integration', /权限/],
+    ['dial tcp: i/o timeout', /超时/],
+  ]) {
+    let calls = 0
+
+    const create = () => {
+      calls++
+
+      return { status: 1, stderr: stderr + ' secret-value' }
+    }
+
+    assert.throws(
+      () =>
+        publishRelease(planRelease(previous, current), sha, () => null, create),
+      (error) => {
+        assert.match(error.message, reason)
+        assert.doesNotMatch(error.message, /secret-value/)
+
+        return true
+      },
+    )
+
+    assert.equal(calls, 1)
+  }
 })
 
 test('从源文件生成多个版本，检查模式只报错，重复生成不影响历史文章', (t) => {
@@ -239,31 +264,4 @@ test('同一份说明只把使用体验同步到站内，纯维护版本不产�
   )
 
   assert.throws(() => readNote('v1.0.1', body))
-})
-
-test('未决版本由新 main 验收时，沿用原合并引入且内容未变的说明，标签指向已验收提交', async () => {
-  const { state, api } = fixture()
-  const original = '3'.repeat(40)
-  const prior = '4'.repeat(40)
-
-  state.record.payload.notesSha = original
-
-  const publish = () =>
-    publishRelease({
-      api,
-      sha,
-      id: '7',
-      notes: current,
-      pushBase: before,
-      readBefore: (commit) => (commit === prior ? previous : current),
-      parentOf: (commit) => {
-        assert.equal(commit, original)
-
-        return prior
-      },
-    })
-
-  await publish()
-  await publish()
-  assert.deepEqual(state.posts, ['git/refs', 'releases'])
 })

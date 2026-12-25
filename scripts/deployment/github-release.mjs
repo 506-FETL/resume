@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { git } from './git.mjs'
 
 export const versionPattern = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/
 
@@ -53,154 +54,179 @@ export function planRelease(previous, current) {
   return changed ? { tag: 'v' + next[0].version, body: next[0].body } : null
 }
 
-function firstParent(sha) {
-  assert.match(sha, shaPattern)
-
-  return execFileSync('git', ['rev-parse', sha + '^1'], {
-    encoding: 'utf8',
-  }).trim()
-}
-
 function readBefore(sha) {
   assert.match(sha, shaPattern)
-
-  const git = (...args) => execFileSync('git', args, { encoding: 'utf8' })
 
   return git('ls-tree', sha, '--', 'CHANGELOG.md')
     ? git('show', sha + ':CHANGELOG.md')
     : ''
 }
 
-// 写请求可能已生效。回读固定目标，绝不覆盖已有标签或重复发送创建请求。
-async function createOnce(api, path, collection, data, verify) {
-  let item = await api(path)
+// gh 的原始输出可能含请求地址、正文或令牌。只保留可定位问题的状态和类别。
+function diagnostic(result) {
+  const stderr = result.stderr ?? ''
+  const http = /\bHTTP \d{3}\b/.exec(stderr)?.[0]
 
-  if (!item) {
-    try {
-      await api(collection, data)
-    } catch (error) {
-      item = await api(path)
+  if (http) return http
+  if (
+    /not accessible|permission|forbidden|unauthorized|authentication/i.test(
+      stderr,
+    )
+  )
+    return '权限或认证失败'
+  if (/timeout|timed out|deadline exceeded/i.test(stderr)) return '网络超时'
+  if (/dial tcp|connection|no such host|TLS/i.test(stderr))
+    return '网络连接失败'
 
-      if (!item) throw error
-    }
-
-    item ??= await api(path)
-  }
-
-  assert.ok(item && verify(item), '标签或发布记录冲突，请人工核对 ' + path)
+  return result.error?.code ?? result.signal ?? '退出码 ' + result.status
 }
 
-export async function publishRelease({
-  api,
-  sha,
-  id,
-  notes,
-  readBefore,
-  pushBase,
-  parentOf = firstParent,
-}) {
-  assert.match(sha, shaPattern)
-  assert.match(id, /^[1-9]\d*$/)
-  assert.match(pushBase, shaPattern, '缺少这次合并的基线')
+function lookup(path) {
+  const res = spawnSync('gh', ['api', 'repos/' + repo + '/' + path], {
+    encoding: 'utf8',
+  })
 
-  const path = 'deployments/' + id
-  const record = await api(path)
-  const data = record.payload
+  if (res.status === 0) {
+    try {
+      return JSON.parse(res.stdout)
+    } catch {
+      throw new Error('gh api 返回的版本信息无法解析')
+    }
+  }
+  if (/\(HTTP 404\)/.test(res.stderr)) return null
 
-  assert.ok(
-    String(record.id) === id &&
-      record.task === 'gresume-release' &&
-      record.environment === 'gresume-ledger' &&
-      record.creator?.login === 'github-actions[bot]' &&
-      record.sha === sha &&
-      data?.format === 1 &&
-      data.phase === 'complete' &&
-      data.operation === 'release' &&
-      data.sha === sha &&
-      data.target?.sha === sha &&
-      data.target?.marker?.sha === sha,
-    '缺少本次提交的正式验收记录',
+  throw new Error('无法核对 GitHub 标签或版本，gh api ' + diagnostic(res))
+}
+
+// 站点可能已经切流而巡检失败，已上线的 SHA 不能证明版本说明也发出去了。
+export function pendingRelease(notes, sha, read = lookup, run = git) {
+  const latest = read('releases/latest')
+  const tag = latest?.tag_name
+
+  assert(
+    latest &&
+      !latest.draft &&
+      !latest.prerelease &&
+      tag?.startsWith('v') &&
+      versionPattern.test(tag.slice(1)),
+    '缺少可信的正式 Release 基线',
   )
 
-  const [status] = await api(path + '/statuses?per_page=1')
+  const ref = read('git/ref/tags/' + tag)?.object
 
-  assert.equal(status?.state, 'success', '正式验收未成功')
+  assert(
+    ref?.type === 'commit' && shaPattern.test(ref.sha),
+    '正式 Release 基线标签异常',
+  )
 
-  let plan = planRelease(readBefore(pushBase), notes)
+  const base = ref.sha
 
-  // 跨提交恢复只补原未决合并明确新增、且截至验收正文仍相同的版本。
-  if (!plan && data.notesSha && data.notesSha !== sha) {
-    const original = readBefore(data.notesSha)
+  assert(
+    run('merge-base', base, 'HEAD') === base,
+    '正式 Release 不在本次提交的祖先中',
+  )
 
-    if (original === notes)
-      plan = planRelease(readBefore(parentOf(data.notesSha)), original)
+  const previous = run('show', base + ':CHANGELOG.md')
+  const released = entries(previous)[0]
+
+  assert('v' + released?.version === tag, '正式 Release 与版本记录不符')
+
+  const plan = planRelease(previous, notes)
+
+  if (!plan) {
+    if (base === sha)
+      assert(
+        latest.body?.replaceAll('\r\n', '\n').trim() === released.body,
+        '已有版本说明冲突',
+      )
+
+    return null
   }
 
+  const file = 'releases/' + plan.tag.slice(1) + '.md'
+
+  const added = run(
+    'log',
+    '--first-parent',
+    '--diff-filter=A',
+    '--format=%H',
+    base + '..HEAD',
+    '--',
+    file,
+  )
+
+  assert(shaPattern.test(added), '无法确认版本说明只新增一次')
+
+  return plan
+}
+
+function create({ tag, body }, sha, exists) {
+  const args = [
+    'release',
+    'create',
+    tag,
+    '--target',
+    sha,
+    '--title',
+    'GResume ' + tag,
+  ]
+
+  if (exists) args.push('--verify-tag')
+
+  return spawnSync('gh', [...args, '--notes-file', '-'], {
+    input: body,
+    encoding: 'utf8',
+  })
+}
+
+export function publishRelease(plan, sha, read = lookup, write = create) {
   if (!plan) return
+
+  assert.match(sha, shaPattern)
 
   const { tag, body } = plan
 
-  await createOnce(
-    api,
-    'git/ref/tags/' + tag,
-    'git/refs',
-    { ref: 'refs/tags/' + tag, sha },
-    (item) => item.object?.type === 'commit' && item.object.sha === sha,
-  )
+  function inspect() {
+    const ref = read('git/ref/tags/' + tag)
 
-  await createOnce(
-    api,
-    'releases/tags/' + tag,
-    'releases',
-    {
-      tag_name: tag,
-      target_commitish: sha,
-      name: 'GResume ' + tag,
-      body,
-      draft: false,
-      prerelease: false,
-      make_latest: 'legacy',
-    },
-    (item) =>
-      item.tag_name === tag &&
-      item.draft === false &&
-      item.prerelease === false &&
-      item.body?.replaceAll('\r\n', '\n').trim() === body,
-  )
+    if (ref)
+      assert(
+        ref.object.type === 'commit' && ref.object.sha === sha,
+        '同名标签指向不同提交',
+      )
 
-  process.stdout.write(`已核实 GitHub Release ${tag} ${sha}\n`)
-}
+    const release = read('releases/tags/' + tag)
 
-async function github(path, body) {
-  const response = await fetch(
-    'https://api.github.com/repos/' + repo + '/' + path,
-    {
-      method: body ? 'POST' : 'GET',
-      headers: {
-        authorization: 'Bearer ' + process.env.GH_TOKEN,
-        accept: 'application/vnd.github+json',
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(30000),
-      redirect: 'error',
-    },
-  )
+    if (release)
+      assert(
+        ref &&
+          !release.draft &&
+          !release.prerelease &&
+          release.tag_name === tag &&
+          release.body?.replaceAll('\r\n', '\n').trim() === body,
+        '已有版本说明冲突',
+      )
 
-  if (
-    !body &&
-    response.status === 404 &&
-    /^(git\/ref|releases\/tags)\//.test(path)
-  )
-    return null
+    return { ref, release }
+  }
 
-  assert.equal(
-    response.status,
-    body ? 201 : 200,
-    'GitHub ' + path + ' 返回 ' + response.status,
-  )
+  const { ref, release } = inspect()
 
-  return response.json()
+  if (release) return
+
+  // CLI 可能在服务端完成创建后失去回执，只回读，不重复写入。
+  const result = write(plan, sha, !!ref)
+
+  try {
+    assert(inspect().release, '未确认 GitHub Release，请检查后单独重跑')
+  } catch (error) {
+    if (result.status !== 0)
+      throw new Error(
+        'gh release create ' + diagnostic(result) + '，' + error.message,
+      )
+
+    throw error
+  }
 }
 
 if (import.meta.main) {
@@ -211,33 +237,20 @@ if (import.meta.main) {
     const plan = planRelease(readBefore(env.PR_BASE), notes)
 
     process.stdout.write(
-      plan ? '生产验收后发布 ' + plan.tag + '\n' : '本次不新增版本\n',
+      (plan ? '生产验收后发布 ' + plan.tag : '本次不新增版本') + '\n',
     )
   } else {
-    assert.ok(
+    const sha = env.GITHUB_SHA
+
+    assert(
       env.GITHUB_REPOSITORY === repo &&
         env.GITHUB_REF === 'refs/heads/main' &&
-        ['push', 'workflow_dispatch'].includes(env.GITHUB_EVENT_NAME) &&
-        env.GH_TOKEN,
-      '仅限正式发布任务',
+        env.GITHUB_EVENT_NAME === 'push' &&
+        env.GH_TOKEN &&
+        git('rev-parse', 'HEAD') === sha,
+      '仅限本次正式发布',
     )
 
-    assert.equal(
-      execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
-      env.GITHUB_SHA,
-    )
-
-    await publishRelease({
-      api: github,
-      sha: env.GITHUB_SHA,
-      id: env.LEDGER_ID,
-      notes,
-      readBefore,
-      // 手动恢复没有 push 事件。跨提交的版本来源由正式验收记录提供。
-      pushBase:
-        env.GITHUB_EVENT_NAME === 'workflow_dispatch'
-          ? firstParent(env.GITHUB_SHA)
-          : env.PUSH_BASE,
-    })
+    publishRelease(pendingRelease(notes, sha), sha)
   }
 }

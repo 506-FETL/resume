@@ -5,23 +5,13 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-    inputs:
-      operation:
-        description: 仅检查或处理已有的生产发布
-        required: true
-        type: choice
-        options: [verify, resume, rollback]
-        default: verify
-      deployment:
-        description: 恢复时填写未决候选 ID，回退时填写前一正式部署 ID
-        type: string
   schedule:
     - cron: '20 18 * * *'
 
 permissions:
   contents: read
 
-# PR 更新只需验证最新合并结果。main、定时任务和恢复操作互不取消。
+# PR 更新只需验证最新合并结果。main、定时任务和手动检查互不取消。
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -117,7 +107,10 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - *checkout
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - *pnpm
       - *node
       - *install
@@ -125,7 +118,9 @@ jobs:
         env:
           P0_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/resume_p0
 
-      - name: 从空库执行全部迁移并验证普通用户权限
+      - name: 从空库重放全部迁移，新增迁移时另验旧数据升级
+        env:
+          MIGRATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund supabase@3.4.0
           export PATH="$RUNNER_TEMP/tools/node_modules/.bin:$PATH"
@@ -251,12 +246,9 @@ jobs:
       github.ref_protected &&
       github.ref == 'refs/heads/main' &&
       needs.check.result == 'success' &&
-      (github.event_name == 'push' ||
-      (github.event_name == 'workflow_dispatch' &&
-      (inputs.operation == 'resume' || inputs.operation == 'rollback')))
+      github.event_name == 'push'
     permissions:
       contents: read
-      deployments: write
     uses: ./.github/workflows/release-production.yml
     # 复用工作流仍需显式传递 Production 环境中的密钥。
     secrets:
@@ -266,26 +258,20 @@ jobs:
       SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
       SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
     with:
-      operation: ${{ github.event_name == 'push' && 'release' || inputs.operation }}
-      deployment: ${{ inputs.deployment || '' }}
       result: ${{ needs.check.result }}
 
-  # 这个作业只读验收记录，不接触 Production 密钥，也不会写回 main。
+  # 只有本次提交通过正式站巡检，才允许创建标签。此作业不使用生产密钥。
   github-release:
     needs: release
     if: >-
       github.repository == '506-FETL/resume' &&
-      github.ref == 'refs/heads/main' &&
-      github.ref_protected &&
-      needs.release.result == 'success' &&
-      needs.release.outputs.ledger_id != '' &&
-      (github.event_name == 'push' ||
-      (github.event_name == 'workflow_dispatch' && inputs.operation == 'resume'))
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event_name == 'push' && needs.release.result == 'success' &&
+      needs.release.outputs.verified_sha == github.sha
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 3
     permissions:
       contents: write
-      deployments: read
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -295,9 +281,7 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
-      - name: 核实验收记录，按新增版本说明发布 GitHub Release
+      - name: 按已验收提交和新增版本说明发布 GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          LEDGER_ID: ${{ needs.release.outputs.ledger_id }}
-          PUSH_BASE: ${{ github.event.before }}
         run: node scripts/deployment/github-release.mjs

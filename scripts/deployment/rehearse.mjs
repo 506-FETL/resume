@@ -9,18 +9,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import pg from 'pg'
-import { databaseFiles, requireState, ledgerDigest } from './gates.mjs'
-import { command, ledgerQuery } from './supabase.mjs'
-import { progress } from './watch.mjs'
+import { execFileSync } from 'node:child_process'
+import assert from 'node:assert/strict'
+import { checkPending } from './migration-policy.mjs'
+import { migrationFiles, upgradeBase } from './migrations.mjs'
 
-// 只在一次性 Linux runner 运行，使用新生成的工作目录、端口和项目 ID。
-export async function rehearse(base) {
-  requireState(
-    process.env.GITHUB_ACTIONS === 'true' &&
-      process.env.RUNNER_ENVIRONMENT === 'github-hosted',
-    '完整升级演练仅允许托管的隔离 runner',
-  )
-
+async function rehearse(files, count) {
   const root = mkdtempSync(join(tmpdir(), 'gresume-migrations-'))
   const id = 'gresume-' + randomUUID()
   const dir = join(root, 'supabase/migrations')
@@ -34,21 +28,23 @@ export async function rehearse(base) {
       '"\n[db]\nport = 55483\nmajor_version = 17\n[db.seed]\nenabled = false\n',
   )
 
-  const files = databaseFiles()
-  const count = base?.count ?? files.length
-
-  if (base)
-    requireState(
-      ledgerDigest(files.slice(0, count)) === base.files,
-      '不能按旧版完整重建生产结构',
-    )
-
   const copy = (items) => {
-    for (const { file } of items)
+    for (const file of items)
       copyFileSync('supabase/migrations/' + file, join(dir, file))
   }
 
-  const cli = (...args) => command('supabase', args, {}, root)
+  const cli = (...args) => {
+    const { PATH, HOME, DOCKER_HOST } = process.env
+
+    execFileSync('supabase', args, {
+      cwd: root,
+      env: { PATH, HOME, DOCKER_HOST, CI: 'true' },
+      stdio: ['ignore', 'ignore', 'inherit'],
+    })
+  }
+
+  const ledgerQuery =
+    'select version,name from supabase_migrations.schema_migrations order by version'
 
   const client = new pg.Client({
     host: '127.0.0.1',
@@ -64,13 +60,13 @@ export async function rehearse(base) {
 
   try {
     copy(files.slice(0, count))
-    progress('启动隔离数据库并重建基线', 'long')
+    process.stdout.write('启动隔离数据库并重建基线\n')
     cli('db', 'start')
     await client.connect()
 
     const existing = await client.query(ledgerQuery)
 
-    requireState(existing.rows.length === count, '生产基线重建失败')
+    assert(existing.rows.length === count, 'Git 基线重建失败')
     await client.query('insert into auth.users(id) values ($1)', [user])
 
     await client.query(
@@ -83,9 +79,9 @@ export async function rehearse(base) {
     )
 
     copy(files.slice(count))
-    progress('在隔离库执行待发布的迁移', 'long')
+    process.stdout.write('在隔离库执行待发布的迁移\n')
     cli('db', 'push', '--skip-vault', '--yes')
-    progress('验证隔离库的迁移结果和权限')
+    process.stdout.write('验证隔离库的迁移结果和权限\n')
     await client.query('begin')
 
     await client.query("select set_config('request.jwt.claim.sub',$1,true)", [
@@ -99,7 +95,7 @@ export async function rehearse(base) {
       [resume],
     )
 
-    requireState(
+    assert(
       sample.rows[0]?.display_name === 'upgrade sample',
       '升级后旧数据不可读',
     )
@@ -128,23 +124,16 @@ export async function rehearse(base) {
 
     const { rows } = await client.query(ledgerQuery)
 
-    requireState(
-      rows.length === files.length &&
-        rows.every(
-          (row, i) =>
-            row.version === files[i].version &&
-            row.name === files[i].name &&
-            row.digest,
-        ),
+    assert.deepEqual(
+      rows.map((row) => row.version + '_' + row.name + '.sql'),
+      files,
       '重建结果与仓库不一致',
     )
-
-    return { rows }
   } finally {
     await client.end()
 
     try {
-      progress('停止隔离数据库')
+      process.stdout.write('停止隔离数据库\n')
       cli('stop', '--no-backup')
     } finally {
       rmSync(root, { recursive: true, force: true })
@@ -152,4 +141,19 @@ export async function rehearse(base) {
   }
 }
 
-if (import.meta.main) await rehearse()
+if (import.meta.main) {
+  const files = migrationFiles()
+  const count = upgradeBase(process.env.MIGRATION_BASE, files)
+
+  checkPending(files.slice(count))
+  process.stdout.write('从空库重放全部迁移\n')
+  await rehearse(files, files.length)
+
+  if (count < files.length) {
+    process.stdout.write(
+      '验证旧数据升级，新增迁移 ' + (files.length - count) + '\n',
+    )
+
+    await rehearse(files, count)
+  }
+}

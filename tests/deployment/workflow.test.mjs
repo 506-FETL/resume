@@ -7,46 +7,118 @@ function workflow(name) {
   return parse(readFileSync('.github/workflows/' + name + '.yml', 'utf8'))
 }
 
-test('生产发布仅显式传递所需密钥，并隔离到 Production 的发布步骤', () => {
-  const caller = workflow('ci').jobs.release
+test('候选、生产写入、巡检和版本发布依序执行，只有写入持锁', () => {
+  const ci = workflow('ci')
   const release = workflow('release-production')
-  const job = release.jobs.production
+  const jobs = release.jobs
+  const prepare = jobs['prepare-candidate']
+  const publish = jobs['publish-production']
+  const smoke = jobs['post-deploy-smoke']
+  const notes = ci.jobs['github-release']
 
-  const step = job.steps.find(
-    ({ run }) => run === 'node scripts/deployment/watch.mjs',
+  assert.deepEqual(Object.keys(jobs), [
+    'prepare-candidate',
+    'publish-production',
+    'post-deploy-smoke',
+  ])
+
+  assert.equal(publish.needs, 'prepare-candidate')
+  assert.equal(smoke.needs, 'publish-production')
+  assert.equal(prepare.concurrency, undefined)
+  assert.equal(smoke.concurrency, undefined)
+  assert.equal(smoke.environment, undefined)
+  assert.equal(prepare.environment, 'Production')
+  assert.equal(publish.environment, 'Production')
+
+  assert.deepEqual(
+    [prepare, publish, smoke, notes].map((job) => job['timeout-minutes']),
+    [10, 8, 8, 3],
   )
 
-  const names = [
+  assert.equal(
+    smoke.steps.find((step) => step.id === 'smoke')['timeout-minutes'],
+    2,
+  )
+
+  for (const job of [prepare, smoke]) {
+    const pnpm = job.steps.findIndex((step) =>
+      step.uses?.startsWith('pnpm/action-setup@'),
+    )
+
+    const node = job.steps.findIndex((step) =>
+      step.uses?.startsWith('actions/setup-node@'),
+    )
+
+    assert.ok(pnpm >= 0 && pnpm < node)
+    assert.equal(job.steps[node].with.cache, 'pnpm')
+  }
+
+  assert.doesNotMatch(JSON.stringify(publish), /pnpm/)
+
+  assert.doesNotMatch(
+    JSON.stringify([prepare, publish]),
+    /playwright|chromium|watch\.mjs|ledger|CONFIRM_DEPLOYMENT/,
+  )
+
+  assert.doesNotMatch(
+    JSON.stringify(prepare),
+    /SUPABASE_ACCESS_TOKEN|SMOKE_PASSWORD/,
+  )
+
+  assert.doesNotMatch(JSON.stringify([smoke, notes]), /secrets\./)
+  assert.match(JSON.stringify(smoke), /smoke\.mjs/)
+
+  for (const name of [
     'VERCEL_TOKEN',
     'VERCEL_AUTOMATION_BYPASS_SECRET',
     'SUPABASE_ACCESS_TOKEN',
     'SMOKE_EMAIL',
     'SMOKE_PASSWORD',
-  ]
+  ]) {
+    const ref = '${{ secrets.' + name + ' }}'
 
-  assert.equal(caller.uses, './.github/workflows/release-production.yml')
-  assert.equal(job.environment, 'Production')
-  assert.equal(job.steps[0].with['fetch-depth'], 0)
-
-  const cleanup = job.steps.find(({ run }) => run?.includes('.markFailure()'))
-
-  assert.match(cleanup.if, /failure\(\) \|\| cancelled\(\)/)
-  assert.equal(cleanup.env.VERCEL_PROJECT_ID, step.env.VERCEL_PROJECT_ID)
-
-  assert.deepEqual(Object.keys(cleanup.env).sort(), [
-    'GH_TOKEN',
-    'VERCEL_PROJECT_ID',
-  ])
-
-  assert.deepEqual(Object.keys(caller.secrets ?? {}).sort(), names.toSorted())
-
-  for (const name of names) {
-    const expression = '${{ secrets.' + name + ' }}'
-
-    assert.equal(caller.secrets[name], expression)
+    assert.equal(ci.jobs.release.secrets[name], ref)
     assert.equal(release.on.workflow_call.secrets[name].required, true)
-    assert.equal(step.env[name], expression)
+
+    assert.ok(
+      [...prepare.steps, ...publish.steps].some(
+        (step) => step.env?.[name] === ref,
+      ),
+    )
   }
+
+  const build = prepare.steps.map((step) => step.run).join(' ')
+
+  assert.match(
+    build,
+    /vercel build --prod.*--prebuilt --archive=tgz --prod --skip-domain.*--dry.*verify-http/ms,
+  )
+
+  const steps = publish.steps.map((step) => step.run).join(' ')
+
+  assert.match(
+    steps,
+    /preflight.*database.*edge.*--backend.*before-promote.*vercel promote.*confirmed/s,
+  )
+
+  assert.doesNotMatch(steps, /--force|--prune|rollback/)
+})
+
+test('数据库作业检出完整历史，CI 只传入 Git 基线', () => {
+  const db = workflow('ci').jobs.database
+
+  assert.equal(db.steps[0].with['fetch-depth'], 0)
+  assert.equal(db.environment, undefined)
+
+  assert.doesNotMatch(
+    JSON.stringify(db),
+    /secrets\.|SUPABASE_ACCESS_TOKEN|--remote/,
+  )
+
+  assert.match(
+    db.steps.at(-1).env.MIGRATION_BASE,
+    /pull_request.base.sha.*github.event.before/,
+  )
 })
 
 test('分支推送不重复跑 CI，同一 PR 取消旧检查，主分支发布不被取消', () => {
@@ -55,7 +127,7 @@ test('分支推送不重复跑 CI，同一 PR 取消旧检查，主分支发布�
   assert.deepEqual(ci.on.push, { branches: ['main'] })
   assert.ok('pull_request' in ci.on)
   assert.ok('schedule' in ci.on)
-  assert.equal(ci.on.workflow_dispatch.inputs.operation.default, 'verify')
+  assert.ok('workflow_dispatch' in ci.on)
   assert.match(ci.concurrency.group, /github.event.pull_request.number/)
   assert.match(ci.concurrency.group, /github.run_id/)
 
@@ -74,7 +146,7 @@ test('分支推送不重复跑 CI，同一 PR 取消旧检查，主分支发布�
     ci.concurrency['cancel-in-progress'],
   )
 
-  const job = workflow('release-production').jobs.production
+  const job = workflow('release-production').jobs['publish-production']
 
   assert.deepEqual(job.concurrency, {
     group: 'gresume-production',
@@ -109,13 +181,12 @@ test('三个构建入口只按字体输入恢复分片缓存，搜索巡检无�
   for (const job of [
     workflow('ci').jobs.build,
     workflow('self-host').jobs['self-host'],
-    workflow('release-production').jobs.production,
+    workflow('release-production').jobs['prepare-candidate'],
   ]) {
     const restore = job.steps.findIndex(({ uses }) => uses === fonts)
 
     const build = job.steps.findIndex(
-      ({ run }) =>
-        run === 'pnpm build' || run === 'node scripts/deployment/watch.mjs',
+      ({ run }) => run === 'pnpm build' || run?.includes('vercel build --prod'),
     )
 
     assert.ok(restore >= 0 && restore < build)
@@ -164,7 +235,7 @@ test('单测与两组 Chromium 并行执行，覆盖率必须等到所有报告�
   )
 })
 
-test('发布只依赖受保护的 check，自动入口仅限 main push，手动入口仅供恢复或回退', () => {
+test('发布只依赖受保护的 check，自动入口仅限 main push，手动入口只验证', () => {
   const { check, release } = workflow('ci').jobs
 
   assert.deepEqual(check.needs.toSorted(), [
@@ -186,58 +257,42 @@ test('发布只依赖受保护的 check，自动入口仅限 main push，手动�
   assert.equal(release.needs, 'check')
   assert.equal(release.with.result, '${{ needs.check.result }}')
 
-  const job = workflow('release-production').jobs.production
+  const job = workflow('release-production').jobs['prepare-candidate']
 
   for (const entry of [release, job]) {
     assert.match(entry.if, /github\.repository == '506-FETL\/resume'/)
     assert.match(entry.if, /github\.ref == 'refs\/heads\/main'/)
     assert.match(entry.if, /github\.ref_protected/)
     assert.match(entry.if, /github\.event_name == 'push'/)
-    assert.match(entry.if, /github\.event_name == 'workflow_dispatch'/)
-    assert.match(entry.if, /inputs\.operation == 'resume'/)
-    assert.match(entry.if, /inputs\.operation == 'rollback'/)
-    assert.doesNotMatch(entry.if, /pull_request|schedule|verify/)
-  }
 
-  assert.doesNotMatch(JSON.stringify(job), /BACKEND_APPROVED_SHA/)
+    assert.doesNotMatch(
+      entry.if,
+      /pull_request|schedule|workflow_dispatch|inputs\.operation/,
+    )
+  }
 })
 
-test('GitHub Release 只能接收正式发布回执，写权限与生产凭据相互隔离', () => {
+test('GitHub Release 只能接收正式巡检成功的当前提交，不能读写生产凭据', () => {
   const ci = workflow('ci')
   const release = workflow('release-production')
-  const publish = ci.jobs['github-release']
+  const job = ci.jobs['github-release']
 
   assert.deepEqual(ci.permissions, { contents: 'read' })
-  assert.equal(ci.jobs.release.permissions.contents, 'read')
-  assert.equal(release.permissions.contents, 'read')
-  assert.equal(publish.needs, 'release')
-  assert.equal(publish.environment, undefined)
+  assert.deepEqual(ci.jobs.release.permissions, { contents: 'read' })
+  assert.deepEqual(release.permissions, { contents: 'read' })
+  assert.equal(job.needs, 'release')
+  assert.equal(job.environment, undefined)
+  assert.deepEqual(job.permissions, { contents: 'write' })
+  assert.match(job.if, /needs\.release\.result == 'success'/)
+  assert.match(job.if, /needs\.release\.outputs\.verified_sha == github\.sha/)
 
-  assert.deepEqual(publish.permissions, {
-    contents: 'write',
-    deployments: 'read',
-  })
-
-  assert.match(publish.if, /needs\.release\.result == 'success'/)
-  assert.match(publish.if, /needs\.release\.outputs\.ledger_id != ''/)
+  assert.equal(
+    release.on.workflow_call.outputs.verified_sha.value,
+    '${{ jobs.post-deploy-smoke.outputs.verified_sha }}',
+  )
 
   assert.doesNotMatch(
-    JSON.stringify(publish),
-    /secrets\.|rollback|pnpm install/,
-  )
-
-  assert.equal(
-    release.on.workflow_call.outputs.ledger_id.value,
-    '${{ jobs.production.outputs.ledger_id }}',
-  )
-
-  assert.equal(
-    release.jobs.production.outputs.ledger_id,
-    '${{ steps.deploy.outputs.ledger_id }}',
-  )
-
-  assert.equal(
-    publish.steps.at(-1).env.LEDGER_ID,
-    '${{ needs.release.outputs.ledger_id }}',
+    JSON.stringify(job),
+    /secrets\.|ledger|rollback|pnpm install|BASE_SHA|PUSH_BASE/,
   )
 })

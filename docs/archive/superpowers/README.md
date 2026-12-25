@@ -9,6 +9,8 @@
 
 从[工程第一阶段](2026-Q4/plans/2026-12-24-engineering-phase-1.md)、[第二阶段](2026-Q4/plans/2026-12-24-engineering-phase-2.md)和[第三阶段](2026-Q4/plans/2026-12-24-engineering-phase-3.md)可查本地实现、资源对照与验收记录。原文中的发布、远端验证和用户审查状态仅反映记录当时的情况。
 
+[精简生产发布](2026-Q4/specs/2026-12-25-production-jobs-design.md)的实现和验证见[一、二期实施记录](2026-Q4/plans/2026-12-25-production-jobs.md)。
+
 默认搜索会跳过归档。可在仓库根目录运行 `rg --no-ignore '分页断点' docs/archive/superpowers/` 查找历史资料。旧源码已迁移时，历史链接指向对应的 Git 版本。未入库的本机截图只保留位置说明。
 
 回到[进行中的工作](../../superpowers/README.md)或[专题复盘](../../postmortems/README.md)。
