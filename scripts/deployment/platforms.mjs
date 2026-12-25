@@ -1,3 +1,4 @@
+import { progress } from './watch.mjs'
 import { fontBucket } from '../fonts/storage.mjs'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { parseEnv } from 'node:util'
@@ -127,6 +128,8 @@ export function uploadCandidate(cli, sha) {
     'releaseSha=' + sha,
   ]
 
+  progress('预演候选上传并核对压缩清单')
+
   const report = JSON.parse(cli([...args, '--dry', '--json']))
 
   requireState(
@@ -147,6 +150,8 @@ export function uploadCandidate(cli, sha) {
   )
 
   process.stdout.write(`候选上传预演通过，压缩包字节数 ${report.totalSize}\n`)
+
+  progress('上传并等待候选部署就绪', 'long')
 
   const url = new URL(cli(args))
 
@@ -202,6 +207,7 @@ export function vercel(env) {
       )
 
       if (!production) {
+        progress('拉取正式构建配置')
         cli(['pull', '--yes', '--environment=production'])
 
         const config = parseEnv(
@@ -222,6 +228,7 @@ export function vercel(env) {
     async prepare(marker) {
       const base = production.url + '/storage/v1/object/public/' + fontBucket
 
+      progress('构建正式候选产物', 'long')
       cli(['build', '--prod', '--yes'], { RESUME_FONT_BASE_URL: base })
 
       const built = JSON.parse(
@@ -262,6 +269,9 @@ export function vercel(env) {
       )
 
       const hostname = uploadCandidate(cli, marker.sha)
+
+      progress('核对候选来源和部署状态')
+
       const item = await deployment(hostname)
 
       checkCandidate(item, id, marker.sha)

@@ -9,6 +9,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { progress } from './watch.mjs'
 import {
   databaseFiles,
   edgePlan,
@@ -26,12 +27,18 @@ export const ledgerQuery =
 export function command(binary, args, env = {}, cwd = process.cwd()) {
   const { PATH, HOME, RUNNER_TEMP } = process.env
 
+  const readOnly =
+    binary === 'supabase' &&
+    (['list', 'download', 'query'].includes(args[1]) ||
+      args.includes('--dry-run'))
+
   try {
     return execFileSync(binary, args, {
       cwd,
       env: { PATH, HOME, RUNNER_TEMP, CI: 'true', ...env },
       encoding: 'utf8',
-      timeout: 600000,
+      timeout: readOnly ? 60_000 : 600_000,
+      killSignal: 'SIGKILL',
       stdio: ['ignore', 'pipe', 'pipe'],
       maxBuffer: 32 * 1024 * 1024,
     }).trim()
@@ -169,7 +176,20 @@ export function functionVersions(entries, read) {
   )
 }
 
-export function readFunctions(remote, only) {
+// 同次发布只复用已读回的同一份包。入口、版本、摘要或鉴权变化都须重新下载。
+function bundleKey(fn) {
+  return [
+    fn.id,
+    fn.version,
+    fn.ezbr_sha256,
+    fn.entrypoint_path,
+    fn.import_map,
+    fn.verify_jwt,
+    fn.status,
+  ]
+}
+
+export function readFunctions(remote, only, cache = new Map()) {
   const directory = mkdtempSync(join(tmpdir(), 'gresume-verify-'))
 
   try {
@@ -178,14 +198,44 @@ export function readFunctions(remote, only) {
         (fn) => !only || fn.slug === only,
       )
 
+    progress('读取线上函数清单')
+
     const first = list()
 
-    requireState(first.length > 0, '函数列表为空')
+    requireState(
+      first.length > 0 &&
+        new Set(first.map((fn) => fn.slug)).size === first.length,
+      '函数列表为空或有重复项',
+    )
 
     const live = {}
+    const keys = new Map()
+    let reused = 0
 
     for (const fn of first) {
       requireState(/^[a-z0-9-]+$/.test(fn.slug), '函数名异常')
+
+      requireState(
+        fn.status === 'ACTIVE' &&
+          /^[a-f0-9]{64}$/.test(fn.ezbr_sha256) &&
+          Number.isInteger(fn.version) &&
+          typeof fn.verify_jwt === 'boolean',
+        '线上函数状态或摘要异常 ' + fn.slug,
+      )
+
+      const key = bundleKey(fn)
+
+      keys.set(fn.slug, key)
+
+      const prior = cache.get(fn.slug)
+
+      if (prior && isDeepStrictEqual(prior.key, key)) {
+        live[fn.slug] = prior.value
+        reused++
+        continue
+      }
+
+      progress('下载并核对函数 ' + fn.slug)
 
       const folder = mkdtempSync(join(directory, 'function-'))
 
@@ -200,18 +250,22 @@ export function readFunctions(remote, only) {
       )
     }
 
+    progress(
+      `复核函数清单与包摘要，下载 ${first.length - reused}，复用 ${reused}`,
+    )
+
     const after = list()
 
     requireState(
       after.length === first.length &&
-        after.every(
-          (x) =>
-            live[x.slug]?.version === x.version &&
-            live[x.slug]?.bundle === x.ezbr_sha256 &&
-            x.status === 'ACTIVE',
+        isDeepStrictEqual(
+          keys,
+          new Map(after.map((fn) => [fn.slug, bundleKey(fn)])),
         ),
       '读取期间函数已被替换',
     )
+
+    for (const [slug, key] of keys) cache.set(slug, { key, value: live[slug] })
 
     return live
   } finally {
@@ -230,6 +284,7 @@ export function snapshot(files, rows, functions) {
 }
 
 export function backend(remote, base, rehearsal) {
+  const cache = new Map()
   const files = databaseFiles()
   const target = inventory((path) => readFileSync(path, 'utf8'))
 
@@ -245,9 +300,12 @@ export function backend(remote, base, rehearsal) {
   const rows = () => remote(['db', 'query', '--read-only', ledgerQuery]).rows
 
   const plan = () => {
+    progress('核对数据库迁移账本')
+
     const ledger = rows()
     const pending = pendingFiles(files, ledger, base, rehearsal.rows)
 
+    progress('预演待执行的数据库迁移')
     verifyDryRun(remote(['db', 'push', '--dry-run', '--skip-vault']), pending)
 
     return { ledger, pending }
@@ -255,7 +313,7 @@ export function backend(remote, base, rehearsal) {
 
   function inspect() {
     const db = plan()
-    const live = readFunctions(remote)
+    const live = readFunctions(remote, undefined, cache)
     const functions = edgePlan(base.functions, target, live)
 
     return { ...db, functions, live }
@@ -280,15 +338,19 @@ export function backend(remote, base, rehearsal) {
       )
 
       await checkpoint('database')
+      progress('应用数据库迁移', 'long')
       remote(['db', 'push', '--skip-vault', '--yes'])
       requireState(plan().pending.length === 0, '迁移未完成，禁止更新 Edge')
     }
 
     for (const slug of state.functions) {
       await checkpoint('edge-' + slug)
+      progress('部署函数 ' + slug, 'long')
       remote(['functions', 'deploy', slug, '--use-api', '--yes'])
 
-      const current = readFunctions(remote, slug)
+      cache.delete(slug)
+
+      const current = readFunctions(remote, slug, cache)
 
       requireState(
         edgePlan(

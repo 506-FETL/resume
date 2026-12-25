@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto'
 import pg from 'pg'
 import { databaseFiles, requireState, ledgerDigest } from './gates.mjs'
 import { command, ledgerQuery } from './supabase.mjs'
+import { progress } from './watch.mjs'
 
 // 只在一次性 Linux runner 运行，使用新生成的工作目录、端口和项目 ID。
 export async function rehearse(base) {
@@ -63,6 +64,7 @@ export async function rehearse(base) {
 
   try {
     copy(files.slice(0, count))
+    progress('启动隔离数据库并重建基线', 'long')
     cli('db', 'start')
     await client.connect()
 
@@ -81,7 +83,9 @@ export async function rehearse(base) {
     )
 
     copy(files.slice(count))
+    progress('在隔离库执行待发布的迁移', 'long')
     cli('db', 'push', '--skip-vault', '--yes')
+    progress('验证隔离库的迁移结果和权限')
     await client.query('begin')
 
     await client.query("select set_config('request.jwt.claim.sub',$1,true)", [
@@ -140,6 +144,7 @@ export async function rehearse(base) {
     await client.end()
 
     try {
+      progress('停止隔离数据库')
       cli('stop', '--no-backup')
     } finally {
       rmSync(root, { recursive: true, force: true })

@@ -1,3 +1,4 @@
+import { progress } from './watch.mjs'
 import { chromium } from '@playwright/test'
 import { domains, requireState, verifyBusiness } from './gates.mjs'
 
@@ -72,6 +73,8 @@ export async function business(env) {
 
     requireState(uuid.test(conversation), '专用验收账户缺少助手会话')
 
+    progress('回读分享、历史版本、助手、岗位和 ATS')
+
     const [cards, history, receipts, messages, jobs, reports] =
       await Promise.all([
         read('rpc/get_share_management_cards', {
@@ -102,6 +105,8 @@ export async function business(env) {
 
     form.set('input', JSON.stringify({ action: 'list', limit: 1, offset: 0 }))
 
+    progress('回读职业档案列表')
+
     const sources = await request(base + '/functions/v1/experience-sources', {
       method: 'POST',
       headers: { apikey: headers.apikey, authorization: headers.authorization },
@@ -126,6 +131,8 @@ export async function business(env) {
       '测试分享、岗位或 ATS 样本不完整',
     )
   } finally {
+    progress('退出本次验收会话')
+
     await request(
       base + '/auth/v1/logout?scope=local',
       { method: 'POST', headers },
@@ -138,11 +145,15 @@ export async function verifySite(origin, env, marker) {
   const host = new URL(origin).hostname
   const protectedUrl = !domains.includes(host)
 
+  const site = protectedUrl ? '受保护部署' : '正式站'
+
   const headers = protectedUrl
     ? { 'x-vercel-protection-bypass': env.VERCEL_AUTOMATION_BYPASS_SECRET }
     : {}
 
   if (marker) {
+    progress(site + ' 核对发布标记')
+
     const stamp = await request(origin + '/gresume-release.json', {
       headers: { ...headers, 'cache-control': 'no-cache' },
     })
@@ -154,6 +165,8 @@ export async function verifySite(origin, env, marker) {
       '实际资源与已验收产物不同',
     )
   }
+
+  progress(site + ' 工作台接口')
 
   const start = await request(
     origin + '/api/workspace-start',
@@ -174,6 +187,8 @@ export async function verifySite(origin, env, marker) {
     '工作台错误响应缓存设置不符',
   )
 
+  progress(site + ' 文档预览接口')
+
   const view = await request(
     origin + '/api/experience-file-view',
     { method: 'POST', headers, body: '{}' },
@@ -185,10 +200,16 @@ export async function verifySite(origin, env, marker) {
     '资料预览接口不符',
   )
 
-  const browser = await chromium.launch()
+  progress(site + ' 启动浏览器', 'browser')
+
+  const browser = await chromium.launch({ timeout: 30_000 })
 
   try {
     for (const width of [390, 1440]) {
+      const viewport = site + ' ' + width + 'px '
+
+      progress(viewport + '打开页面', 'browser')
+
       const page = await browser.newPage({
         viewport: { width, height: 850 },
         serviceWorkers: 'block',
@@ -209,6 +230,7 @@ export async function verifySite(origin, env, marker) {
           const response = await route.fetch({
             headers: { ...req.headers(), ...headers },
             maxRedirects: 0,
+            timeout: 20_000,
           })
 
           return await route.fulfill({ response })
@@ -219,8 +241,11 @@ export async function verifySite(origin, env, marker) {
       })
 
       for (const path of ['/', '/workspace']) {
+        progress(viewport + '访问 ' + path, 'browser')
+
         const res = await page.goto(origin + path, {
           waitUntil: 'domcontentloaded',
+          timeout: 30_000,
         })
 
         requireState(
@@ -233,7 +258,8 @@ export async function verifySite(origin, env, marker) {
             ? page.locator('h1').first()
             : page.getByText('从示例开始', { exact: true }).first()
 
-        await target.waitFor({ state: 'visible', timeout: 25000 })
+        progress(viewport + '核对页面内容 ' + path, 'browser')
+        await target.waitFor({ state: 'visible', timeout: 25_000 })
 
         requireState(
           (await page.locator('script[src*="/assets/"]').count()) > 0,
@@ -241,11 +267,15 @@ export async function verifySite(origin, env, marker) {
         )
       }
 
+      // 保留对进行中资源的检查。独立进程负责限制 Playwright 无超时参数的清理操作。
+      progress(viewport + '结束网络请求', 'cleanup')
       await page.unrouteAll({ behavior: 'wait' })
       requireState(!resourceFailed, '受保护的候选站资源读取失败')
+      progress(viewport + '关闭页面', 'cleanup')
       await page.close()
     }
   } finally {
+    progress(site + ' 关闭浏览器', 'cleanup')
     await browser.close()
   }
 }
