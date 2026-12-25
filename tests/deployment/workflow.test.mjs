@@ -26,6 +26,18 @@ test('生产发布仅显式传递所需密钥，并隔离到 Production 的发�
 
   assert.equal(caller.uses, './.github/workflows/release-production.yml')
   assert.equal(job.environment, 'Production')
+  assert.equal(job.steps[0].with['fetch-depth'], 0)
+
+  const cleanup = job.steps.find(({ run }) => run?.includes('.markFailure()'))
+
+  assert.match(cleanup.if, /failure\(\) \|\| cancelled\(\)/)
+  assert.equal(cleanup.env.VERCEL_PROJECT_ID, step.env.VERCEL_PROJECT_ID)
+
+  assert.deepEqual(Object.keys(cleanup.env).sort(), [
+    'GH_TOKEN',
+    'VERCEL_PROJECT_ID',
+  ])
+
   assert.deepEqual(Object.keys(caller.secrets ?? {}).sort(), names.toSorted())
 
   for (const name of names) {
@@ -62,16 +74,6 @@ test('分支推送不重复跑 CI，同一 PR 取消旧检查，主分支发布�
     ci.concurrency['cancel-in-progress'],
   )
 
-  const build = ci.jobs['build-and-static'].steps
-
-  assert.ok(!build.some(({ run }) => run === 'pnpm test:architecture'))
-
-  assert.ok(
-    ci.jobs['frontend-coverage'].steps.some(
-      ({ run }) => run === 'pnpm test:coverage:frontend',
-    ),
-  )
-
   const job = workflow('release-production').jobs.production
 
   assert.deepEqual(job.concurrency, {
@@ -80,18 +82,107 @@ test('分支推送不重复跑 CI，同一 PR 取消旧检查，主分支发布�
   })
 })
 
+test('构建、静态检查和 WebKit 独立启动，只有冒烟测试等待构建产物', () => {
+  const { build, static: checks, webkit, smoke } = workflow('ci').jobs
+
+  for (const job of [build, checks, webkit]) assert.equal(job.needs, undefined)
+  assert.ok(build.steps.some(({ run }) => run === 'pnpm build'))
+  assert.ok(checks.steps.some(({ run }) => run === 'pnpm typecheck'))
+  assert.ok(checks.steps.some(({ run }) => run === 'pnpm format:check'))
+  assert.ok(webkit.steps.some(({ run }) => run?.includes('--browser=webkit')))
+  assert.equal(smoke.needs, 'build')
+  assert.ok(smoke.steps.some(({ run }) => run === 'pnpm test:smoke'))
+
+  assert.ok(
+    smoke.steps.some(
+      ({ with: options }) =>
+        options?.name === '${{ needs.build.outputs.artifact }}',
+    ),
+  )
+})
+
+test('三个构建入口只按字体输入恢复分片缓存，搜索巡检无需完整构建', () => {
+  const fonts = './.github/actions/resume-fonts'
+  const action = parse(readFileSync(fonts + '/action.yml', 'utf8'))
+  const cache = action.runs.steps[0]
+
+  for (const job of [
+    workflow('ci').jobs.build,
+    workflow('self-host').jobs['self-host'],
+    workflow('release-production').jobs.production,
+  ]) {
+    const restore = job.steps.findIndex(({ uses }) => uses === fonts)
+
+    const build = job.steps.findIndex(
+      ({ run }) =>
+        run === 'pnpm build' || run === 'node scripts/deployment/watch.mjs',
+    )
+
+    assert.ok(restore >= 0 && restore < build)
+  }
+
+  const monitor = workflow('search-monitor').jobs['public-pages']
+
+  assert.ok(!monitor.steps.some(({ run }) => run === 'pnpm build'))
+  assert.equal(monitor.steps.at(-1).run, 'pnpm seo:check --from-source')
+  assert.match(cache.uses, /^actions\/cache@[a-f0-9]{40}$/)
+
+  assert.equal(cache.with.path, 'node_modules/.cache/resume-fonts')
+
+  assert.match(
+    cache.with.key,
+    /hashFiles\('scripts\/fonts\/build.mjs', 'pnpm-lock.yaml'\)/,
+  )
+
+  assert.equal(cache.with['restore-keys'], undefined)
+})
+
+test('单测与两组 Chromium 并行执行，覆盖率必须等到所有报告就绪', () => {
+  const jobs = workflow('ci').jobs
+  const { vitest, chromium, 'frontend-coverage': coverage } = jobs
+
+  assert.equal(vitest.needs, undefined)
+  assert.equal(chromium.needs, undefined)
+  assert.deepEqual(chromium.strategy.matrix.shard, [1, 2])
+  assert.ok(vitest.steps.some(({ run }) => run === 'pnpm test:coverage'))
+  assert.equal(JSON.stringify(jobs).includes('pnpm test:architecture'), false)
+
+  assert.ok(
+    chromium.steps.some(
+      ({ run }) =>
+        run ===
+        'pnpm test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}',
+    ),
+  )
+
+  assert.deepEqual(coverage.needs.toSorted(), ['chromium', 'vitest'])
+  assert.equal(coverage.if, undefined)
+
+  assert.match(
+    coverage.steps.at(-1).run,
+    /report\.mjs.*coverage-vitest.*coverage-chromium-1.*coverage-chromium-2/s,
+  )
+})
+
 test('发布只依赖受保护的 check，自动入口仅限 main push，手动入口仅供恢复或回退', () => {
   const { check, release } = workflow('ci').jobs
 
   assert.deepEqual(check.needs.toSorted(), [
-    'build-and-static',
+    'build',
     'database',
     'edge-functions',
     'frontend-coverage',
-    'smoke-and-webkit',
+    'smoke',
+    'static',
+    'webkit',
   ])
 
   assert.equal(check.if, 'always()')
+
+  assert.ok(
+    check.steps.at(-1).run.includes(check.needs.map(() => 'success').join(',')),
+  )
+
   assert.equal(release.needs, 'check')
   assert.equal(release.with.result, '${{ needs.check.result }}')
 

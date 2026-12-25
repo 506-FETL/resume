@@ -26,7 +26,7 @@ try {
 
   const passed = await combinedCoverage(
     'coverage/coverage-final.json',
-    directory,
+    [directory],
     'coverage/frontend',
   )
 
