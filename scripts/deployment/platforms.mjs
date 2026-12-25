@@ -33,8 +33,42 @@ export function github(env) {
   const task = 'gresume-release'
   const environment = 'gresume-ledger'
 
+  async function setStatus(id, state, phase) {
+    const path = 'deployments/' + id + '/statuses'
+
+    const status = await call(path, {
+      state,
+      description: phase,
+      log_url:
+        'https://github.com/506-FETL/resume/actions/runs/' + env.GITHUB_RUN_ID,
+      auto_inactive: false,
+    }).catch(async (error) => {
+      // GitHub 可能已保存状态，不能因回执丢失再发一次写请求。
+      const [saved] = await call(path + '?per_page=1')
+
+      if (saved?.state !== state) throw error
+
+      return saved
+    })
+
+    requireState(status.state === state, '发布检查点状态回执不符')
+  }
+
   return {
     head: async () => (await call('branches/main')).commit.sha,
+    checkBackendSource(from, to) {
+      requireState(
+        /^[0-9a-f]{40}$/.test(from) && to === env.GITHUB_SHA,
+        '未决提交不符',
+      )
+
+      command('git', ['merge-base', '--is-ancestor', from, to])
+
+      requireState(
+        !command('git', ['diff', '--name-only', from, to, '--', 'supabase/']),
+        '未决发布后后端源码有变化，请核对并手动恢复',
+      )
+    },
     async latest() {
       const records = await call(
         'deployments?task=' +
@@ -53,13 +87,40 @@ export function github(env) {
 
       requireState(
         record.creator?.login === 'github-actions[bot]' &&
+          record.environment === environment &&
+          record.task === task &&
           record.sha === data?.sha &&
           data?.format === 1 &&
           data.project === env.VERCEL_PROJECT_ID,
         '上次发布记录来源异常',
       )
 
+      if (data.phase === 'complete') {
+        const [status] = await call(
+          'deployments/' + record.id + '/statuses?per_page=1',
+        )
+
+        requireState(
+          status?.state === 'success',
+          '正式验收记录缺少成功回执，请核对后再发布',
+        )
+      }
+
       return { ...data, ledgerId: record.id }
+    },
+    async markFailure() {
+      const last = await this.latest()
+
+      if (
+        !last ||
+        last.phase === 'complete' ||
+        last.sha !== env.GITHUB_SHA ||
+        last.run !== env.GITHUB_RUN_ID ||
+        last.attempt !== env.GITHUB_RUN_ATTEMPT
+      )
+        return
+
+      await setStatus(last.ledgerId, 'failure', last.phase)
     },
     async record(data) {
       const record = await call('deployments', {
@@ -75,6 +136,7 @@ export function github(env) {
           project: env.VERCEL_PROJECT_ID,
           sha: env.GITHUB_SHA,
           run: env.GITHUB_RUN_ID,
+          attempt: env.GITHUB_RUN_ATTEMPT,
         },
       })
 
@@ -83,11 +145,12 @@ export function github(env) {
         '发布记录写入失败',
       )
 
-      await call('deployments/' + record.id + '/statuses', {
-        state: data.phase === 'complete' ? 'success' : 'in_progress',
-        description: data.phase,
-        auto_inactive: false,
-      })
+      // 进度由 Production 作业展示。检查点只保存恢复数据，即使 runner 突然退出也不悬挂。
+      await setStatus(
+        record.id,
+        data.phase === 'complete' ? 'success' : 'inactive',
+        data.phase,
+      )
 
       return record.id
     },

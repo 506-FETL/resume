@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - '.github/workflows/self-host.yml'
+      - '.github/actions/resume-fonts/**'
+      - 'scripts/fonts/build.mjs'
       - 'scripts/self-host/**'
       - 'supabase/migrations/**'
       - 'src/modules/template/**'
@@ -43,10 +45,14 @@ jobs:
           sudo apt-get install -y fonts-noto-cjk
           npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund supabase@2.115.0
           echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
-      - name: 从空库启动并重复初始化
+      - uses: ./.github/actions/resume-fonts
+      - name: 在准备字体期间从空库启动并重复初始化
         run: |
+          node scripts/fonts/build.mjs &
+          fonts=$!
           pnpm self-host
           pnpm self-host
+          wait "$fonts"
       - run: pnpm build
       - name: 验证断网编辑、Word、PDF 和跨领域写入
         run: pnpm self-host:verify

@@ -1,4 +1,36 @@
 import { expect, test } from '@playwright/test'
+import { setupNetwork } from '../../support/playwright/network'
+
+test('跨页时视口变化取消过渡，工作台仍能操作且没有未处理的拒绝', async ({
+  page,
+  baseURL,
+}) => {
+  const errors: string[] = []
+
+  await setupNetwork(page, baseURL)
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/')
+
+  // 固定浏览器在新旧页面分别拒绝 ready 的时机，不靠调整窗口的毫秒数触发。
+  const interrupt = (event: string) => {
+    const name = event === 'pageswap' ? 'AbortError' : 'InvalidStateError'
+
+    const ready = Promise.reject(
+      new DOMException('Viewport size changed', name),
+    )
+
+    window.dispatchEvent(
+      Object.assign(new Event(event), { viewTransition: { ready } }),
+    )
+  }
+
+  await page.evaluate(interrupt, 'pageswap')
+  await page.locator('header a[href="/workspace"]').click()
+  await page.evaluate(interrupt, 'pagereveal')
+  await page.getByRole('button', { name: '导入旧简历', exact: true }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  expect(errors).toEqual([])
+})
 
 test('工作台 HTML 先发现数据模块和匿名连接提示，其他页面不预取', async ({
   request,

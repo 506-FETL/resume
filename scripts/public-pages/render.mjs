@@ -25,7 +25,7 @@ async function buildClients() {
   )
 }
 
-export async function renderPublicPages(site, manifest) {
+async function loadPublicEntries() {
   const outDir = 'node_modules/.vite/home-ssr'
 
   await build({
@@ -41,8 +41,19 @@ export async function renderPublicPages(site, manifest) {
     },
   })
 
-  const { Home, renderGuides } =
-    await import('../../node_modules/.vite/home-ssr/home.mjs')
+  return import('../../node_modules/.vite/home-ssr/home.mjs')
+}
+
+// 巡检只需与正式构建同源的网址清单，无需构建编辑器和字体。
+export async function sourcePublicUrls(site) {
+  const { renderGuides } = await loadPublicEntries()
+  const guides = renderGuides(site.href)
+
+  return [site.href, ...guides.map(({ path }) => new URL(path, site).href)]
+}
+
+export async function renderPublicPages(site, manifest) {
+  const { Home, renderGuides } = await loadPublicEntries()
 
   // 公开正文只需要几份小样式。保留开发时的层叠顺序，发布时随 HTML 一起到达。
   const css = new Map()

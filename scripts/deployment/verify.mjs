@@ -215,28 +215,44 @@ export async function verifySite(origin, env, marker) {
         serviceWorkers: 'block',
       })
 
-      // 只对已核实的候选域名发送自动化通行凭证。禁止页面发起业务写入。
+      const pending = new Set()
       let resourceFailed = false
+      let closing = false
 
-      await page.route('**/*', async (route) => {
-        const req = route.request()
-
-        if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method()))
-          return route.abort()
-        if (new URL(req.url()).origin !== origin || !protectedUrl)
-          return route.continue()
-
+      async function serve(route) {
         try {
           const response = await route.fetch({
-            headers: { ...req.headers(), ...headers },
+            headers: { ...route.request().headers(), ...headers },
             maxRedirects: 0,
             timeout: 20_000,
           })
 
-          return await route.fulfill({ response })
+          if (response.status() >= 400) resourceFailed = true
+
+          await route.fulfill({ response })
         } catch {
           resourceFailed = true
           await route.abort().catch(() => {})
+        }
+      }
+
+      // 通行凭证只随已核实的候选域名请求发出，直到关页都不放行业务写入。
+      await page.route('**/*', async (route) => {
+        const req = route.request()
+
+        if (closing || !['GET', 'HEAD', 'OPTIONS'].includes(req.method()))
+          return route.abort().catch(() => {})
+        if (new URL(req.url()).origin !== origin || !protectedUrl)
+          return route.continue()
+
+        const task = serve(route)
+
+        pending.add(task)
+
+        try {
+          await task
+        } finally {
+          pending.delete(task)
         }
       })
 
@@ -267,9 +283,10 @@ export async function verifySite(origin, env, marker) {
         )
       }
 
-      // 保留对进行中资源的检查。独立进程负责限制 Playwright 无超时参数的清理操作。
+      // 只等待已接手的下载。移除路由会放行迟到请求，且浏览器可能一直等不到解绑回执。
       progress(viewport + '结束网络请求', 'cleanup')
-      await page.unrouteAll({ behavior: 'wait' })
+      closing = true
+      await Promise.all(pending)
       requireState(!resourceFailed, '受保护的候选站资源读取失败')
       progress(viewport + '关闭页面', 'cleanup')
       await page.close()

@@ -29,6 +29,5 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
       - name: 检查正式站响应与主分支公开页面清单
-        run: pnpm seo:check
+        run: pnpm seo:check --from-source

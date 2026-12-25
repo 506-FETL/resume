@@ -107,6 +107,13 @@ for (const [width, height] of [
     const heading = page.locator('header')
     const paper = page.locator('header + div > div').first()
 
+    // commit 只表示收到 HTML。冷启动时要先等阅读页挂载，再计时核对布局。
+    const skeleton = page
+      .getByRole('status')
+      .filter({ hasText: '正在加载简历' })
+
+    await expect(skeleton.first()).toBeVisible({ timeout: 20_000 })
+
     // 路由骨架交接时节点可能被隐藏。两处都可测量时在同一帧读取。
     const visible = heading.or(paper).filter({ visible: true })
     let loading: number[][] = []

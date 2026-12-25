@@ -27,14 +27,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build-and-static:
+  static:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env: &test-env
       VITE_SUPABASE_URL: https://p0.invalid
       VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test_p0
-    outputs:
-      artifact: ${{ steps.bundle.outputs.name }}
     steps:
       - &checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -58,7 +56,19 @@ jobs:
         run: node scripts/deployment/github-release.mjs --check
       - run: pnpm format:check
       - run: pnpm typecheck
-      # 架构测试已由 frontend-coverage 中的完整 Vitest 套件执行。
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env: *test-env
+    outputs:
+      artifact: ${{ steps.bundle.outputs.name }}
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+      - uses: ./.github/actions/resume-fonts
       - run: pnpm build
       - name: 确认表格预览和提取共用一个 Worker
         run: test "$(find dist/assets -name 'spreadsheet.worker-*.js' -type f | wc -l)" -eq 1
@@ -121,9 +131,32 @@ jobs:
           export PATH="$RUNNER_TEMP/tools/node_modules/.bin:$PATH"
           node scripts/deployment/rehearse.mjs
 
-  frontend-coverage:
+  vitest:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 25
+    env: *test-env
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+      # 完整 Vitest 套件已包含架构测试和关键模块的独立门槛。
+      - run: pnpm test:coverage
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: coverage-vitest
+          path: coverage/coverage-final.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     env: *test-env
     steps:
       - *checkout
@@ -131,10 +164,40 @@ jobs:
       - *node
       - *install
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:coverage:frontend
+      - run: mkdir -p "$RUNNER_TEMP/browser-coverage"
+      - run: pnpm test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        env:
+          FRONTEND_COVERAGE_DIR: ${{ runner.temp }}/browser-coverage
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: coverage-chromium-${{ matrix.shard }}
+          path: ${{ runner.temp }}/browser-coverage
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
 
-  smoke-and-webkit:
-    needs: build-and-static
+  frontend-coverage:
+    needs: [vitest, chromium]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: coverage-*
+          path: coverage/inputs
+      - name: 按源码合并各分片，核对全量行覆盖率达到 95%
+        run: >-
+          node tests/frontend-coverage/report.mjs
+          coverage/inputs/coverage-vitest/coverage-final.json
+          coverage/inputs/coverage-chromium-1
+          coverage/inputs/coverage-chromium-2
+
+  smoke:
+    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env: *test-env
@@ -145,28 +208,41 @@ jobs:
       - *install
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: ${{ needs.build-and-static.outputs.artifact }}
+          name: ${{ needs.build.outputs.artifact }}
           path: dist/
-      - run: pnpm exec playwright install --with-deps chromium webkit
+      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:smoke
+
+  webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env: *test-env
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+      - run: pnpm exec playwright install --with-deps webkit
       - name: WebKit 核心操作
         run: pnpm test:e2e --browser=webkit tests/browser/journeys/journeys.spec.ts tests/browser/library/drafts.spec.ts
 
   # main 的分支保护仍要求 check，失败、取消及跳过都不能视为通过。
   check:
     needs:
-      - build-and-static
+      - static
+      - build
       - edge-functions
       - database
       - frontend-coverage
-      - smoke-and-webkit
+      - smoke
+      - webkit
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - env:
           RESULTS: ${{ join(needs.*.result, ',') }}
-        run: test "$RESULTS" = 'success,success,success,success,success'
+        run: test "$RESULTS" = 'success,success,success,success,success,success,success'
 
   release:
     needs: check

@@ -53,6 +53,14 @@ export function planRelease(previous, current) {
   return changed ? { tag: 'v' + next[0].version, body: next[0].body } : null
 }
 
+function firstParent(sha) {
+  assert.match(sha, shaPattern)
+
+  return execFileSync('git', ['rev-parse', sha + '^1'], {
+    encoding: 'utf8',
+  }).trim()
+}
+
 function readBefore(sha) {
   assert.match(sha, shaPattern)
 
@@ -89,6 +97,7 @@ export async function publishRelease({
   notes,
   readBefore,
   pushBase,
+  parentOf = firstParent,
 }) {
   assert.match(sha, shaPattern)
   assert.match(id, /^[1-9]\d*$/)
@@ -117,7 +126,15 @@ export async function publishRelease({
 
   assert.equal(status?.state, 'success', '正式验收未成功')
 
-  const plan = planRelease(readBefore(pushBase), notes)
+  let plan = planRelease(readBefore(pushBase), notes)
+
+  // 跨提交恢复只补原未决合并明确新增、且截至验收正文仍相同的版本。
+  if (!plan && data.notesSha && data.notesSha !== sha) {
+    const original = readBefore(data.notesSha)
+
+    if (original === notes)
+      plan = planRelease(readBefore(parentOf(data.notesSha)), original)
+  }
 
   if (!plan) return
 
@@ -216,12 +233,10 @@ if (import.meta.main) {
       id: env.LEDGER_ID,
       notes,
       readBefore,
-      // 手动恢复没有 push 事件。只认当前合并引入的版本，不沿用先前失败的版本说明。
+      // 手动恢复没有 push 事件。跨提交的版本来源由正式验收记录提供。
       pushBase:
         env.GITHUB_EVENT_NAME === 'workflow_dispatch'
-          ? execFileSync('git', ['rev-parse', 'HEAD^1'], {
-              encoding: 'utf8',
-            }).trim()
+          ? firstParent(env.GITHUB_SHA)
           : env.PUSH_BASE,
     })
   }

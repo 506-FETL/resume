@@ -6,6 +6,15 @@ import { signIn } from '../../support/playwright/auth'
 const api = 'https://p0.invalid/rest/v1/'
 const christmas = new Date('2026-12-24T12:00:00')
 
+async function waitForAssistant(page: Page) {
+  // 初始导航结束后仍需加载助手分包，挂载后才开始检查空对话和动画。
+  await page.locator('[data-assistant-chat]').waitFor({ timeout: 20_000 })
+
+  await expect(
+    page.getByRole('heading', { name: '想改哪段经历？' }),
+  ).toBeVisible()
+}
+
 async function openPage(page: Page, baseURL: string | undefined, date: Date) {
   await page.clock.setFixedTime(date)
   await signIn(page)
@@ -16,10 +25,7 @@ async function openPage(page: Page, baseURL: string | undefined, date: Date) {
   )
 
   await page.goto('/assistant')
-
-  await expect(
-    page.getByRole('heading', { name: '想改哪段经历？' }),
-  ).toBeVisible()
+  await waitForAssistant(page)
 }
 
 function readSnow(page: Page) {
@@ -56,6 +62,7 @@ test('冬日动画可关闭，刷新后保留选择，重新打开后雪和宠�
   await expect(companion).toHaveCount(0)
 
   await page.reload()
+  await waitForAssistant(page)
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
   await expect(snow).toHaveCount(0)
 

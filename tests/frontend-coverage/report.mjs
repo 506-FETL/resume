@@ -9,38 +9,58 @@ import report from 'istanbul-lib-report'
 import reports from 'istanbul-reports'
 import { mergeHits, remainingLines } from './merge.ts'
 
-function collect(directory) {
+function collect(directories) {
   const groups = new Map()
+  const tests = new Set()
 
-  for (const file of readdirSync(directory)) {
-    if (!file.endsWith('.json')) continue
+  for (const directory of directories) {
+    const files = readdirSync(directory).filter((file) =>
+      file.endsWith('.json'),
+    )
 
-    const entries = JSON.parse(readFileSync(join(directory, file), 'utf8'))
+    let collected = false
 
-    for (const { path, source, functions } of entries) {
-      const key = path + ':' + source
-      const group = groups.get(key) ?? { path, source, scripts: [] }
+    for (const file of files) {
+      if (tests.has(file)) throw new Error('浏览器用例重复 ' + file)
 
-      group.scripts.push({ scriptId: '0', url: path, functions })
-      groups.set(key, group)
+      tests.add(file)
+
+      const entries = JSON.parse(readFileSync(join(directory, file), 'utf8'))
+
+      for (const { path, source, functions } of entries) {
+        // source 是 Chromium 返回的脚本内容哈希，同一份源码只转换一次。
+        const key = path + ':' + source
+
+        const group = groups.get(key) ?? {
+          path,
+          source: join(directory, source),
+          scripts: [],
+        }
+
+        group.scripts.push({ scriptId: '0', url: path, functions })
+        groups.set(key, group)
+        collected = true
+      }
     }
+
+    if (!collected) throw new Error('浏览器覆盖率空分片 ' + directory)
   }
 
   return groups.values()
 }
 
-export async function combinedCoverage(unit, directory, output) {
+export async function combinedCoverage(unit, directories, output) {
   const data = JSON.parse(readFileSync(unit, 'utf8'))
 
   let mapped = 0
 
-  for (const { path, source, scripts } of collect(directory)) {
+  for (const { path, source, scripts } of collect(directories)) {
     const file = resolve('.' + decodeURIComponent(path))
 
     // Vitest 的全量清单决定范围。只处理该清单中来自当前工作树的模块。
     if (!Object.hasOwn(data, file)) continue
 
-    const code = readFileSync(join(directory, source), 'utf8')
+    const code = readFileSync(source, 'utf8')
     const encoded = code.match(/sourceMappingURL=data:.*?base64,(.+)/)?.[1]
     const original = readFileSync(file, 'utf8')
     const url = pathToFileURL(file).href
@@ -99,4 +119,11 @@ export async function combinedCoverage(unit, directory, output) {
   )
 
   return remaining === 0
+}
+
+if (import.meta.main) {
+  const [, , unit, ...directories] = process.argv
+
+  if (!(await combinedCoverage(unit, directories, 'coverage/frontend')))
+    process.exitCode = 1
 }
