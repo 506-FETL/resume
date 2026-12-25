@@ -1,3 +1,4 @@
+import { progress } from './watch.mjs'
 import { isDeepStrictEqual } from 'node:util'
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import {
@@ -21,6 +22,7 @@ export async function release(ctx) {
     await site.project()
   }
 
+  progress('核对主分支、正式项目和上次发布记录')
   await guard()
 
   const last = await git.latest()
@@ -127,6 +129,8 @@ export async function release(ctx) {
   let next
 
   async function record(phase) {
+    progress('记录发布检查点 ' + phase)
+
     const id = await git.record({
       phase,
       operation,
@@ -154,12 +158,14 @@ export async function release(ctx) {
     await record('promoting')
 
     try {
+      progress(operation === 'rollback' ? '恢复上一份正式部署' : '切换生产域名')
       await site.promote(target)
     } catch {
       // 请求可能已生效。本次只回读，绝不自动重发提升请求。
       console.warn('提升回执未知，正在核对域名')
     }
 
+    progress('回读全部生产域名')
     await site.waitForAliases(target)
     requireState((await state()) === 'promoted', '未确认全部域名')
   }
@@ -170,9 +176,12 @@ export async function release(ctx) {
   }
 
   if (mode === 'rollback') {
+    progress('回读后端状态')
     next = await db.verify()
     requireState(isDeepStrictEqual(next, base), '后端已变化，禁止回退')
   } else if (status === 'waiting') {
+    progress('检查后端变更范围')
+
     const plan = await db.inspect()
 
     requireState(
@@ -194,8 +203,10 @@ export async function release(ctx) {
       await db.upgrade(plan, record)
     }
 
+    progress('回读后端状态')
     next = await db.verify()
   } else {
+    progress('回读后端状态')
     next = await db.verify()
 
     requireState(
@@ -210,7 +221,10 @@ export async function release(ctx) {
     if (mode !== 'rollback')
       await ctx.checkSite('https://' + domains[0], before.marker)
 
+    progress('准备验收候选站')
     await ctx.checkSite(candidate, target.marker)
+
+    progress('切换前复核后端')
 
     requireState(
       isDeepStrictEqual(await db.verify(), next),
@@ -248,6 +262,7 @@ export async function release(ctx) {
     await verifyLive()
   }
 
+  progress('切换后复核后端')
   requireState(isDeepStrictEqual(await db.verify(), next), '切换后后端核对失败')
   requireState((await state()) === 'promoted', '正式验收后域名不一致')
 
@@ -344,12 +359,16 @@ async function main(env) {
 
       const rehearsal = changes.length ? await rehearse(base) : { rows: [] }
 
+      progress('核对 Supabase 生产项目')
       linkProduction(env)
 
       return backend(remoteCLI(env), base, rehearsal)
     },
-    checkBusiness: () =>
-      business({ ...env, SUPABASE_PUBLISHABLE_KEY: site.publishableKey }),
+    checkBusiness: () => {
+      progress('验收账户登录与业务数据核对')
+
+      return business({ ...env, SUPABASE_PUBLISHABLE_KEY: site.publishableKey })
+    },
     checkSite: (url, marker) => verifySite(url, env, marker),
   })
 

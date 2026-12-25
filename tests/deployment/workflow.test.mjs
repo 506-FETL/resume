@@ -13,7 +13,7 @@ test('生产发布仅显式传递所需密钥，并隔离到 Production 的发�
   const job = release.jobs.production
 
   const step = job.steps.find(
-    ({ run }) => run === 'node scripts/deployment/release.mjs',
+    ({ run }) => run === 'node scripts/deployment/watch.mjs',
   )
 
   const names = [

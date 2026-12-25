@@ -65,7 +65,7 @@ jobs:
           echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
       - name: 核对生产基线、更新后端、验收并切换同一产物
         id: deploy
-        run: node scripts/deployment/release.mjs
+        run: node scripts/deployment/watch.mjs
         env:
           GH_TOKEN: ${{ github.token }}
           CI_RESULT: ${{ inputs.result }}
