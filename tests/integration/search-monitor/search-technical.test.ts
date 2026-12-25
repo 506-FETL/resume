@@ -14,6 +14,7 @@ async function audit({
   extra = '',
   xml = `<urlset xmlns="${map}"><url><loc>${home}</loc></url></urlset>`,
   fail = '',
+  disconnect = '',
   meta = '',
 } = {}) {
   const seen: string[] = []
@@ -22,6 +23,12 @@ async function audit({
     const path = url.pathname
 
     seen.push(path)
+
+    if (
+      path === disconnect &&
+      seen.filter((value) => value === path).length === 1
+    )
+      throw new TypeError('fetch failed')
 
     if (path === fail) throw new Error('private')
     if (path === '/robots.txt')
@@ -88,6 +95,17 @@ test('单个请求失败时保留所查路径，继续检查其他页面且不�
   expect(result.text).toContain('/sitemap.xml')
   expect(result.text).not.toContain('private')
   expect(result.seen).toContain('/seo-probe-not-found')
+})
+
+test('公开页请求断开只重试一次，返回有效响应后仍检查正文', async () => {
+  const result = await audit({
+    disconnect: '/',
+    meta: '<meta name="robots" content="noindex">',
+  })
+
+  expect(result.seen.filter((path) => path === '/')).toHaveLength(2)
+  expect(result.text).toContain('索引指令')
+  expect(result.text).not.toContain('请求失败')
 })
 
 test('地图重提后保留时间和未知状态，未报告的错误数不显示为零', async () => {
