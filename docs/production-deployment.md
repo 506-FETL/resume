@@ -4,7 +4,7 @@
 
 ## 开通前检查
 
-1. GitHub 的 main 分支要求 PR 通过最新的 `check`，至少一位其他成员批准。推送新改动会清除旧批准。保留管理员合并限制。Production 只允许 main 分支，不设置 Required reviewers 或等待时间。若需暂停发布，在 Production 临时恢复 Required reviewers。
+1. 所有改动通过 PR 合入 main。最新的 `check` 通过后，仅仓库管理员可以合并。其他成员可参与审查，无需额外的批准票。Production 只允许 main 分支，不设置 Required reviewers 或等待时间。若需暂停发布，在 Production 临时恢复 Required reviewers。
 2. Vercel 的 Production → Branch Tracking 关闭 Auto-assign Custom Production Domains，保留 Standard Protection。项目和 CI 统一使用 Node 24。合入本次配置后 main 不再由 Git 集成重复构建，其他分支保留预览。不要将 Preview 指向可写的生产后端进行破坏性测试。
 3. 在 Supabase 项目 GitHub Integration 确认没有绑定自动生产发布，或关闭 Deploy to production。核实没有其他生产写入任务后，才将 GitHub Production 变量 `SUPABASE_AUTO_DEPLOY_DISABLED` 设为 `true`。该变量是管理者的确认，平台配置变动后要重新核实。
 4. 核对下面的凭据、样本和基线。首次启用前在隔离项目验证发布和失败恢复。生产凭据缺失时停止发布，普通 CI 仍可执行。
