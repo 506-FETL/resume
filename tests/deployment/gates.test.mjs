@@ -897,3 +897,71 @@ test('无后端写入时，候选验收失败不应冻结下一次正常发布',
   await release(ctx)
   assert.equal(last().target.id, candidate.id)
 })
+
+test('新 main 只接管切换前已全部生效的同版后端，重新构建验收并保留版本来源', async () => {
+  const { ctx, events, db, last } = fixture(true)
+
+  db.upgrade = async (_, record) => {
+    await record('edge-resume-share')
+
+    throw Error('意外中断')
+  }
+
+  await assert.rejects(release(ctx), /意外中断/)
+
+  const newer = 'e'.repeat(40)
+
+  ctx.origin.sha = newer
+  ctx.git.head = () => newer
+  ctx.git.checkBackendSource = (from, to) =>
+    assert.deepEqual([from, to], [sha, newer])
+  ctx.site.prepare = (marker) => ({ sha: newer, id: 'dpl_new', marker })
+  db.upgrade = () => assert.fail('不得重复部署')
+  db.inspect = () => ({
+    pending: [],
+    functions: [],
+    live: {},
+    ledger: [{}, {}],
+  })
+  db.verify = () => ({ ...base, count: 2 })
+
+  await release(ctx)
+  assert.equal(last().target.sha, newer)
+  assert.equal(last().notesSha, sha)
+  assert.equal(last().phase, 'complete')
+  assert.equal(events.filter((x) => x === 'promote').length, 1)
+})
+
+test('后端仍有待办、来源变更、提升回执未知或域名漂移时，新 main 不自动写入', async () => {
+  for (const reason of ['pending', 'changed', 'promoting', 'aliases']) {
+    const { ctx, events, db, setAliases } = fixture(true)
+    const newer = 'e'.repeat(40)
+
+    ctx.git.latest = () => ({
+      phase: reason === 'promoting' ? 'promoting' : 'database',
+      sha,
+      operation: 'release',
+      before: first,
+      target: candidate,
+      base,
+    })
+    ctx.git.head = () => newer
+    ctx.origin.sha = newer
+    ctx.site.prepare = (marker) => ({ sha: newer, id: 'dpl_new', marker })
+    ctx.git.checkBackendSource = () => {
+      if (reason === 'changed') throw Error('变更')
+    }
+
+    if (reason === 'aliases') setAliases([first.id, first.id, candidate.id])
+    if (reason !== 'pending')
+      db.inspect = () => ({
+        pending: [],
+        functions: [],
+        live: {},
+        ledger: [{}],
+      })
+
+    await assert.rejects(release(ctx))
+    assert.ok(!events.includes('promote') && !events.includes('upgrade'))
+  }
+})

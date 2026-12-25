@@ -28,10 +28,27 @@ export async function release(ctx) {
   const last = await git.latest()
   const unfinished = last && last.phase !== 'complete'
 
-  requireState(
-    !unfinished || mode !== 'release',
-    '有未决的生产发布，须先核对并恢复',
-  )
+  const continuing = unfinished && mode === 'release'
+
+  if (continuing) {
+    // 只接管在切换域名前中断、后端源码未变化的新 main。提升回执未知时仍需人工核实。
+    requireState(
+      last.operation === 'release' &&
+        last.sha !== origin.sha &&
+        last.target?.sha === last.sha &&
+        last.target.marker?.sha === last.sha &&
+        /^(?:database|edge-[a-z0-9-]+)$/.test(last.phase),
+      '有未决的生产发布，须先核对并恢复',
+    )
+
+    await git.checkBackendSource(last.sha, origin.sha)
+
+    requireState(
+      promotionState(await site.aliases(), last.before.id, last.target.id) ===
+        'waiting',
+      '未决发布的域名已变化，请核对并恢复',
+    )
+  }
 
   requireState(
     mode !== 'resume' || (unfinished && last.operation === 'release'),
@@ -134,6 +151,10 @@ export async function release(ctx) {
     const id = await git.record({
       phase,
       operation,
+      notesSha:
+        unfinished && operation === 'release'
+          ? (last.notesSha ?? last.sha)
+          : undefined,
       before,
       base,
       target,
@@ -184,12 +205,18 @@ export async function release(ctx) {
 
     const plan = await db.inspect()
 
-    requireState(
-      mode === 'resume' ||
-        (plan.ledger.length === base.count &&
-          isDeepStrictEqual(plan.live, base.functions)),
-      '未登记的后端变更',
-    )
+    if (continuing) {
+      requireState(
+        plan.pending.length === 0 && plan.functions.length === 0,
+        '未决发布仍有后端变更，请核对后手动恢复',
+      )
+    } else if (mode !== 'resume') {
+      requireState(
+        plan.ledger.length === base.count &&
+          isDeepStrictEqual(plan.live, base.functions),
+        '未登记的后端变更',
+      )
+    }
 
     process.stdout.write(
       `待执行迁移 ${plan.pending.length}，待更新函数 ${plan.functions.length}\n`,

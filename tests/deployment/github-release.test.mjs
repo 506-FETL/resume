@@ -240,3 +240,30 @@ test('同一份说明只把使用体验同步到站内，纯维护版本不产�
 
   assert.throws(() => readNote('v1.0.1', body))
 })
+
+test('未决版本由新 main 验收时，沿用原合并引入且内容未变的说明，标签指向已验收提交', async () => {
+  const { state, api } = fixture()
+  const original = '3'.repeat(40)
+  const prior = '4'.repeat(40)
+
+  state.record.payload.notesSha = original
+
+  const publish = () =>
+    publishRelease({
+      api,
+      sha,
+      id: '7',
+      notes: current,
+      pushBase: before,
+      readBefore: (commit) => (commit === prior ? previous : current),
+      parentOf: (commit) => {
+        assert.equal(commit, original)
+
+        return prior
+      },
+    })
+
+  await publish()
+  await publish()
+  assert.deepEqual(state.posts, ['git/refs', 'releases'])
+})

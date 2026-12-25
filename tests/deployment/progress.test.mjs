@@ -170,7 +170,7 @@ test('正常完成与异常退出均保留真实退出码并记录耗时', async
   }
 })
 
-for (const block of ['unrouteAll', 'page.close', 'browser.close']) {
+for (const block of ['route.fetch', 'page.close', 'browser.close']) {
   test(
     '浏览器验收在 ' + block + ' 停滞时报告准确位置且不继续发布',
     { timeout: 10000 },
@@ -193,10 +193,15 @@ for (const block of ['unrouteAll', 'page.close', 'browser.close']) {
       const target = {first(){return this}, waitFor(){},count(){return 1}}
       chromium.launch=async()=>({
         newPage:async()=>({
-          route(){}, goto(){return {ok:()=>true}},
+          route(pattern,handle){
+            if(${JSON.stringify(block)}==='route.fetch')void handle({
+              request:()=>({url:()=>'https://test.invalid/a',method:()=>'GET',headers:()=>({})}),
+              fetch:()=>pause('route.fetch'),abort:async()=>{}
+            })
+          }, goto(){return {ok:()=>true}},
           url(){return 'https://test.invalid/'},
           locator(){return target},getByText(){return target},
-          unrouteAll(){return pause('unrouteAll')},close(){return pause('page.close')}
+          unrouteAll(){},close(){return pause('page.close')}
         }),
         close(){return pause('browser.close')}
       })
@@ -208,7 +213,7 @@ for (const block of ['unrouteAll', 'page.close', 'browser.close']) {
       )
 
       const label = {
-        unrouteAll: '结束网络请求',
+        'route.fetch': '结束网络请求',
         'page.close': '关闭页面',
         'browser.close': '关闭浏览器',
       }[block]
@@ -230,3 +235,100 @@ for (const block of ['unrouteAll', 'page.close', 'browser.close']) {
     },
   )
 }
+
+test('受保护站验收期间直到关页仍拦截写入，下载完成才关闭，不能放过失败的资源', async (t) => {
+  const { chromium } = await import('@playwright/test')
+  const { verifySite } = await import('../../scripts/deployment/verify.mjs')
+  const origin = 'https://preview.invalid'
+  const secret = 'fixture-value'
+  let status = 200
+  let checked = 0
+
+  t.mock.method(globalThis, 'fetch', async (url) =>
+    url.endsWith('workspace-start')
+      ? new Response('{}', {
+          status: 400,
+          headers: { 'cache-control': 'no-store' },
+        })
+      : Response.json({ error: '请先登录后查看资料。' }, { status: 401 }),
+  )
+
+  t.mock.method(chromium, 'launch', async () => ({
+    close: async () => {},
+    newPage: async () => {
+      let handle
+      let request
+      let served = false
+
+      const locator = {
+        first: () => locator,
+        waitFor: async () => {},
+        count: () => 1,
+      }
+
+      return {
+        route: async (_, handler) => {
+          handle = handler
+        },
+        url: () => origin,
+        locator: () => locator,
+        getByText: () => locator,
+        goto: async (url) => {
+          if (url === origin + '/workspace')
+            request = handle({
+              request: () => ({
+                url: () => origin + '/page.js',
+                method: () => 'GET',
+                headers: () => ({}),
+              }),
+              fetch: async (options) => {
+                assert.equal(options.maxRedirects, 0)
+
+                assert.equal(
+                  options.headers['x-vercel-protection-bypass'],
+                  secret,
+                )
+
+                await new Promise((resolve) => setTimeout(resolve, 10))
+
+                return { status: () => status }
+              },
+              fulfill: async () => {
+                served = true
+              },
+              abort: async () => {},
+            })
+
+          return { ok: () => true }
+        },
+        unrouteAll: async () => {
+          throw Error('移除拦截会让后续请求直达服务器')
+        },
+        close: async () => {
+          assert.ok(served)
+          await request
+
+          let blocked = false
+
+          await handle({
+            request: () => ({ method: () => 'POST' }),
+            abort: async () => {
+              blocked = true
+            },
+          })
+
+          assert.ok(blocked)
+          checked++
+        },
+      }
+    },
+  }))
+
+  const verify = () =>
+    verifySite(origin, { VERCEL_AUTOMATION_BYPASS_SECRET: secret })
+
+  await verify()
+  assert.equal(checked, 2)
+  status = 403
+  await assert.rejects(verify(), /资源读取失败/)
+})
