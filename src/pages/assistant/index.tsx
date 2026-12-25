@@ -1,5 +1,6 @@
-import { motion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { DURATION, EASE } from '@/lib/motion'
+import { cn } from '@/lib/utils'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useExperienceHandoff } from './hooks/composer/use-experience-handoff'
 import AssistantCanvas from './components/assistant-canvas'
@@ -8,9 +9,11 @@ import Composer from './components/composer'
 import ConversationSearch from './components/conversation-search'
 import MessageList from './components/message-list'
 import SourceViewer from './components/source-viewer'
+import Snowfall from './components/winter-scene/snowfall'
 import { useAssistantBootstrap } from './hooks/use-assistant-bootstrap'
 import { useAssistantLayout } from './hooks/use-assistant-layout'
 import { useAssistantNavigation } from './hooks/use-assistant-navigation'
+import { useWinterScene } from './hooks/use-winter-scene'
 import { useWriteConfirmBridge } from './hooks/use-write-confirm-bridge'
 import { lazy, Suspense, useState } from 'react'
 import useAssistantStore from './store'
@@ -28,6 +31,7 @@ export default function Assistant() {
 
 function AssistantWorkspace({ owner }: { owner: string }) {
   const reduceMotion = useReducedMotion()
+  const { active: winter } = useWinterScene()
 
   const empty = useAssistantStore(
     (s) =>
@@ -61,7 +65,13 @@ function AssistantWorkspace({ owner }: { owner: string }) {
       ref={rootRef}
       className='flex h-full min-h-0 w-full overflow-hidden bg-background'
     >
-      <div data-assistant-chat className='flex min-h-0 min-w-0 flex-1 flex-col'>
+      <div
+        data-assistant-chat
+        className='relative isolate flex min-h-0 min-w-0 flex-1 flex-col'
+      >
+        <AnimatePresence initial={false}>
+          {winter && <Snowfall key='snowfall' />}
+        </AnimatePresence>
         <ChatHeader />
         <div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
           {!empty && (
@@ -78,11 +88,17 @@ function AssistantWorkspace({ owner }: { owner: string }) {
             className={
               empty
                 ? 'my-auto w-full shrink-0 py-5 sm:pb-[10vh]'
-                : 'shrink-0 bg-background py-3'
+                : 'shrink-0 py-3'
             }
           >
             {empty && (
-              <h2 className='mb-5 text-center text-xl font-semibold tracking-tight sm:mb-7 sm:text-2xl'>
+              <h2
+                className={cn(
+                  'text-center text-xl font-semibold tracking-tight transition-[margin] sm:text-2xl',
+                  // 宠物所在的一行已留出间距。
+                  winter ? 'mb-0' : 'mb-5 sm:mb-7',
+                )}
+              >
                 想改哪段经历？
               </h2>
             )}

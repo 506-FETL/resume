@@ -16,6 +16,7 @@ import AnimatedContent from '@/components/motion/animated-content'
 import ContextUsage from '../context-usage'
 import ReferenceTags from '../reference-tags'
 import QueuedMessages from '../queued-messages'
+import WinterCompanion from '../winter-scene/companion'
 import { ComposerReferencePicker } from '../composer-tools/reference-picker'
 import { ComposerTools } from '../composer-tools/tool-menu'
 import { COMPOSER_PLACEHOLDER } from '../../const'
@@ -121,6 +122,7 @@ export default function Composer() {
           </p>
         )}
       </AnimatedContent>
+      <WinterCompanion />
       <form
         onDragOver={(event) => {
           if (!disabled && event.dataTransfer.types.includes('Files'))

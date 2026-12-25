@@ -182,7 +182,8 @@ function MessageTranscript({ snapshot }: { snapshot: MessageViewSnapshot }) {
             <Skeleton className='mx-auto mt-1 h-1 w-24 rounded-full' />
           )}
         </div>
-        <MessageScrollerContent className='relative mx-auto flex w-full max-w-4xl flex-col gap-5 px-3 py-4 sm:gap-6 sm:px-6 sm:py-6 lg:px-8'>
+        {/* 不透明底色挡住雪点，避免混进正文标点。 */}
+        <MessageScrollerContent className='relative mx-auto flex w-full max-w-4xl flex-col gap-5 bg-background px-3 py-4 sm:gap-6 sm:px-6 sm:py-6 lg:px-8'>
           {detachedMatch && (
             <MessageScrollerItem messageId={detachedMatch.id}>
               <div className='space-y-3 rounded-xl border p-4'>

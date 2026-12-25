@@ -17,6 +17,9 @@ export const CANVAS_TABS = ['resume', 'board', 'version', 'changes'] as const
 export const ASSISTANT_DEEP_THINKING_STORAGE_KEY =
   'gresume:assistant:deep-thinking'
 
+export const ASSISTANT_WINTER_SCENE_STORAGE_KEY =
+  'gresume:assistant:winter-scene'
+
 export const ASSISTANT_CANVAS_WIDTH_STORAGE_KEY =
   'gresume:assistant:canvas-width'
 
