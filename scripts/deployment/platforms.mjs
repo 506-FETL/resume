@@ -112,6 +112,29 @@ export async function verifyProductionConfig(
   return { url, key }
 }
 
+export function uploadCandidate(cli, sha) {
+  const raw = cli([
+    'deploy',
+    '--prebuilt',
+    // 文档预览的 WASM 单文件超过 Hobby 上传上限，交给 CLI 压缩分片。
+    '--archive=tgz',
+    '--prod',
+    '--skip-domain',
+    '--yes',
+    '--meta',
+    'releaseSha=' + sha,
+  ])
+
+  const url = new URL(raw)
+
+  requireState(
+    url.protocol === 'https:' && url.hostname.endsWith('.vercel.app'),
+    '候选地址无效',
+  )
+
+  return url.hostname
+}
+
 export function vercel(env) {
   let production
 
@@ -215,25 +238,8 @@ export function vercel(env) {
         JSON.stringify(marker),
       )
 
-      const raw = cli([
-        'deploy',
-        '--prebuilt',
-        '--prod',
-        '--skip-domain',
-        '--yes',
-        '--meta',
-        'releaseSha=' + marker.sha,
-      ])
-
-      const urlResult = new URL(raw)
-
-      requireState(
-        urlResult.protocol === 'https:' &&
-          urlResult.hostname.endsWith('.vercel.app'),
-        '候选地址无效',
-      )
-
-      const item = await deployment(urlResult.hostname)
+      const hostname = uploadCandidate(cli, marker.sha)
+      const item = await deployment(hostname)
 
       checkCandidate(item, id, marker.sha)
 

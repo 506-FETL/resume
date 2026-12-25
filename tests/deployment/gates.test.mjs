@@ -14,7 +14,10 @@ import {
   inventory,
   functionTree,
 } from '../../scripts/deployment/gates.mjs'
-import { verifyProductionConfig } from '../../scripts/deployment/platforms.mjs'
+import {
+  uploadCandidate,
+  verifyProductionConfig,
+} from '../../scripts/deployment/platforms.mjs'
 import { release } from '../../scripts/deployment/release.mjs'
 import { backend, verifyLink } from '../../scripts/deployment/supabase.mjs'
 
@@ -400,6 +403,26 @@ test('真实后端调度在数据库未完成时禁止部署函数', async () =>
   )
 
   assert.deepEqual(commands, ['db query', 'db push'])
+})
+
+test('候选部署压缩上传预构建产物，保留提交标记且不切换正式域名', () => {
+  const cli = (args) => {
+    assert.equal(args[0], 'deploy')
+    assert.ok(args.includes('--prebuilt'))
+    assert.ok(args.includes('--archive=tgz'))
+    assert.ok(args.includes('--prod'))
+    assert.ok(args.includes('--skip-domain'))
+    assert.equal(args[args.indexOf('--meta') + 1], 'releaseSha=' + sha)
+
+    return 'https://candidate.vercel.app'
+  }
+
+  assert.equal(uploadCandidate(cli, sha), 'candidate.vercel.app')
+
+  assert.throws(
+    () => uploadCandidate(() => 'https://candidate.vercel.app.invalid', sha),
+    /候选地址无效/,
+  )
 })
 
 test('项目错误、自动别名开启或部署 SHA 错配均拒绝', () => {
