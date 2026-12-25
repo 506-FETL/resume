@@ -9,6 +9,12 @@
 3. 在 Supabase 项目 GitHub Integration 确认没有绑定自动生产发布，或关闭 Deploy to production。核实没有其他生产写入任务后，才将 GitHub Production 变量 `SUPABASE_AUTO_DEPLOY_DISABLED` 设为 `true`。该变量是管理者的确认，平台配置变动后要重新核实。
 4. 核对下面的凭据、样本和基线。首次启用前在隔离项目验证发布和失败恢复。生产凭据缺失时停止发布，普通 CI 仍可执行。
 
+## Vercel Preview 配置
+
+分支预览由 Vercel 的 Git 集成单独构建。在 Preview 环境为目标分支配置 `VITE_SUPABASE_URL`（HTTPS 项目根地址，不带末尾斜杠）和 `VITE_SUPABASE_PUBLISHABLE_KEY`（以 `sb_publishable_` 开头的公开密钥）。优先使用独立测试项目。接入正式项目后，登录用户的操作会影响正式数据。
+
+修改变量后重新部署该分支，从首页进入工作台并直接刷新 `/workspace`，确认访客能看到“写第一份简历”。构建会检查两项变量的格式。GitHub 的 `verify` 使用隔离测试配置，无法证明 Vercel Preview 已配置正确。
+
 ## Vercel Production 配置
 
 在 Vercel 项目的 Production 环境配置 `VITE_SUPABASE_URL` 和 `VITE_SUPABASE_PUBLISHABLE_KEY`。正式发布、恢复和回退都会先核对项目，拉取 Production 配置，将地址与 GitHub 的 `SUPABASE_PROJECT_REF` 对照，再用 `sb_publishable_` 公开密钥只读请求该项目的 Auth 设置。任一项缺失、目标不符或请求失败都会中止流程。构建和业务验收使用同一组配置，不读取仓库根目录的 `.env`。
