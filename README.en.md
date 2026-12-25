@@ -116,7 +116,7 @@ Open [My resumes](http://127.0.0.1:5173/resume). Choose **创建简历** (Create
 
 Report bugs or suggest features in [GitHub Issues](https://github.com/506-FETL/resume/issues). Include steps to reproduce the problem. Replace real resumes and contact details with sample data.
 
-[Changelog](https://www.506resume.cc/changelog) · [GResume](https://www.506resume.cc/) · [Template gallery](https://www.506resume.cc/resume-templates)
+[Version history](CHANGELOG.md) · [Releases](https://github.com/506-FETL/resume/releases) · [Changelog](https://www.506resume.cc/changelog) · [GResume](https://www.506resume.cc/) · [Template gallery](https://www.506resume.cc/resume-templates)
 
 <p align="center">
   <a href="https://www.506resume.cc/"><img src="./docs/assets/readme/gresume.png" alt="GResume" width="64"></a>

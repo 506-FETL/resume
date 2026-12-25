@@ -1,6 +1,9 @@
 name: GResume 正式发布
 on:
   workflow_call:
+    outputs:
+      ledger_id:
+        value: ${{ jobs.production.outputs.ledger_id }}
     secrets:
       VERCEL_TOKEN:
         required: true
@@ -31,6 +34,7 @@ jobs:
   production:
     if: >-
       github.repository == '506-FETL/resume' &&
+      github.ref_protected &&
       github.ref == 'refs/heads/main' &&
       inputs.result == 'success' &&
       ((github.event_name == 'push' && inputs.operation == 'release') ||
@@ -39,6 +43,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     environment: Production
+    outputs:
+      ledger_id: ${{ steps.deploy.outputs.ledger_id }}
     concurrency:
       group: gresume-production
       cancel-in-progress: false
@@ -57,7 +63,8 @@ jobs:
           pnpm exec playwright install --with-deps chromium
           npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund supabase@3.4.0 vercel@69.8.0
           echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
-      - name: 审核生产基线、更新后端、验收并切换同一产物
+      - name: 核对生产基线、更新后端、验收并切换同一产物
+        id: deploy
         run: node scripts/deployment/release.mjs
         env:
           GH_TOKEN: ${{ github.token }}
@@ -73,7 +80,6 @@ jobs:
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
           SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
           SUPABASE_AUTO_DEPLOY_DISABLED: ${{ vars.SUPABASE_AUTO_DEPLOY_DISABLED }}
-          BACKEND_APPROVED_SHA: ${{ vars.BACKEND_APPROVED_SHA }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
           SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}

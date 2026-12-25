@@ -77,6 +77,19 @@ export function pendingFiles(files, rows, base, expected) {
   return files.slice(rows.length).map((x) => x.file)
 }
 
+// 静态检查拦截常见破坏性语句。旧协议兼容性仍由 PR 审查与隔离升级验证。
+export function checkMigration(sql) {
+  const normalized = sql.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\s+/g, ' ')
+
+  const destructive =
+    /\b(drop|truncate|revoke|rename|grant)\b|\balter column\b|\bdelete from\b|\bupdate [^;]+? set\b|\bdisable row level security\b/i
+
+  requireState(
+    !destructive.test(normalized),
+    '涉及破坏性写入或权限变更，须在独立维护窗口处理',
+  )
+}
+
 export function verifyDryRun(plan, pending) {
   requireState(
     plan.dryRun === true &&
@@ -178,6 +191,11 @@ export function edgePlan(before, after, live) {
     const old = before[slug],
       next = after[slug],
       actual = live[slug]
+
+    requireState(
+      typeof old.jwt === 'boolean' && next.jwt === old.jwt,
+      '函数鉴权变更须单独审核 ' + slug,
+    )
 
     requireState(
       actual.status === 'ACTIVE' &&

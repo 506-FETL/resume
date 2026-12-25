@@ -116,7 +116,7 @@ pnpm dev --host 127.0.0.1
 
 遇到问题或有功能建议，欢迎在 [GitHub Issues](https://github.com/506-FETL/resume/issues) 反馈。报告问题时请附上复现步骤，用示例数据替换真实简历和联系方式。
 
-[更新日志](https://www.506resume.cc/changelog) · [GResume 官网](https://www.506resume.cc/) · [模板库](https://www.506resume.cc/resume-templates)
+[版本记录](CHANGELOG.md) · [正式版本](https://github.com/506-FETL/resume/releases) · [更新日志](https://www.506resume.cc/changelog) · [GResume 官网](https://www.506resume.cc/) · [模板库](https://www.506resume.cc/resume-templates)
 
 <p align="center">
   <a href="https://www.506resume.cc/"><img src="./docs/assets/readme/gresume.png" alt="GResume" width="64"></a>

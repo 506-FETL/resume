@@ -23,11 +23,18 @@ for (const width of [1280, 320]) {
 
     await page.goto('/changelog')
 
-    const latest = page.getByRole('heading', {
-      name: '一站式简历制作与求职管理',
+    const winter = page.getByRole('heading', {
+      name: 'AI 助手的冬日动画与简历字体加载',
     })
 
-    await expect(latest).toBeVisible()
+    await expect(page.getByText('1.0.1', { exact: true })).toBeVisible()
+    await expect(page.getByText(/雪花按钮/)).toBeVisible()
+
+    await expect(
+      page.getByRole('heading', { name: '一站式简历制作与求职管理' }),
+    ).toBeVisible()
+
+    await expect(winter).toBeVisible()
     await expect(page.getByText('1.0', { exact: true }).first()).toBeVisible()
 
     const release = page.locator('.release-one')
@@ -57,7 +64,7 @@ for (const width of [1280, 320]) {
 
     await expect(previous).toBeAttached()
 
-    expect((await latest.boundingBox())?.x).toBe(
+    expect((await winter.boundingBox())?.x).toBe(
       (await previous.boundingBox())?.x,
     )
 

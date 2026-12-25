@@ -35,11 +35,28 @@ export function command(binary, args, env = {}, cwd = process.cwd()) {
       stdio: ['ignore', 'pipe', 'pipe'],
       maxBuffer: 32 * 1024 * 1024,
     }).trim()
-  } catch {
-    // CLI 的 stderr 可能含连接串、临时令牌或数据库记录。
-    throw new Error(
-      binary + ' ' + args.slice(0, 2).join(' ') + ' 未完成，请先核对实际状态',
+  } catch (error) {
+    // 只输出固定分类。命令参数和 stderr 可能含连接串、令牌或数据库记录。
+    const label =
+      binary === 'supabase' && ['db', 'functions', 'branches'].includes(args[0])
+        ? args.slice(0, 2).join(' ')
+        : args[0]
+
+    let reason = '请先核对实际状态'
+
+    if (error.code === 'ETIMEDOUT') reason = '请求超时，请先核对实际状态'
+    else if (
+      /size_limit_exceeded|payload too large|entity too large/i.test(
+        error.stderr,
+      )
     )
+      reason = '上传文件超过平台上限'
+    else if (/too_many_files/i.test(error.stderr))
+      reason = '上传文件数超过平台上限'
+    else if (/unauthorized|forbidden|invalid.token/i.test(error.stderr))
+      reason = '请核对凭据及项目权限'
+
+    throw new Error(binary + ' ' + label + ' 未完成，' + reason)
   }
 }
 

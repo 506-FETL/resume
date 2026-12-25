@@ -1,14 +1,15 @@
 {
   "name": "granular-resume",
   "type": "module",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "packageManager": "pnpm@10.33.3",
   "scripts": {
     "dev": "vite",
     "self-host": "node scripts/self-host/init.mjs",
     "self-host:verify": "node scripts/self-host/verify.mjs && node scripts/self-host/journey.mjs",
-    "build": "pnpm build:api-config && vite build --manifest && node scripts/seo/build-seo.mjs && pnpm check:api",
+    "release:prepare": "node scripts/deployment/changelog.mjs",
+    "build": "pnpm release:prepare && pnpm build:api-config && vite build --manifest && node scripts/seo/build-seo.mjs && pnpm check:api",
     "check:api": "tsc --noEmit --module nodenext --moduleResolution nodenext --resolveJsonModule --target es2023 --skipLibCheck --types node --allowImportingTsExtensions --allowJs api/workspace-start.ts api/experience-file-view.mjs",
     "build:api-config": "node scripts/deployment/build-file-view-config.mjs",
     "vercel-build": "pnpm build:api-config",
@@ -30,8 +31,8 @@
     "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.node.json && tsc -p tests",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "format": "prettier . --write && eslint . --fix --fix-type layout",
-    "format:check": "eslint . --max-warnings 0 && prettier . --check",
+    "format": "pnpm release:prepare && prettier . --write && eslint . --fix --fix-type layout",
+    "format:check": "node scripts/deployment/changelog.mjs --check && eslint . --max-warnings 0 && prettier . --check",
     "seo:images": "node scripts/templates/template-images.mjs"
   },
   "dependencies": {

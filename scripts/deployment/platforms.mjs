@@ -58,7 +58,7 @@ export function github(env) {
         '上次发布记录来源异常',
       )
 
-      return data
+      return { ...data, ledgerId: record.id }
     },
     async record(data) {
       const record = await call('deployments', {
@@ -87,6 +87,8 @@ export function github(env) {
         description: data.phase,
         auto_inactive: false,
       })
+
+      return record.id
     },
   }
 }
@@ -110,6 +112,50 @@ export async function verifyProductionConfig(
   await get(url + '/auth/v1/settings', { headers: { apikey: key } })
 
   return { url, key }
+}
+
+export function uploadCandidate(cli, sha) {
+  const args = [
+    'deploy',
+    '--prebuilt',
+    // 文档预览的 WASM 单文件超过 Hobby 上传上限，交给 CLI 压缩分片。
+    '--archive=tgz',
+    '--prod',
+    '--skip-domain',
+    '--yes',
+    '--meta',
+    'releaseSha=' + sha,
+  ]
+
+  const report = JSON.parse(cli([...args, '--dry', '--json']))
+
+  requireState(
+    Array.isArray(report?.files) &&
+      report.fileCount > 0 &&
+      report.files.length === report.fileCount &&
+      report.files.every(
+        ({ size }) => Number.isSafeInteger(size) && size > 0,
+      ) &&
+      report.files.reduce((sum, file) => sum + file.size, 0) ===
+        report.totalSize,
+    'Vercel 上传预演未返回有效清单',
+  )
+
+  requireState(
+    report.totalSize <= 100_000_000,
+    '压缩产物超过 Hobby 100 MB 上传上限',
+  )
+
+  process.stdout.write(`候选上传预演通过，压缩包字节数 ${report.totalSize}\n`)
+
+  const url = new URL(cli(args))
+
+  requireState(
+    url.protocol === 'https:' && url.hostname.endsWith('.vercel.app'),
+    '候选地址无效',
+  )
+
+  return url.hostname
 }
 
 export function vercel(env) {
@@ -215,25 +261,8 @@ export function vercel(env) {
         JSON.stringify(marker),
       )
 
-      const raw = cli([
-        'deploy',
-        '--prebuilt',
-        '--prod',
-        '--skip-domain',
-        '--yes',
-        '--meta',
-        'releaseSha=' + marker.sha,
-      ])
-
-      const urlResult = new URL(raw)
-
-      requireState(
-        urlResult.protocol === 'https:' &&
-          urlResult.hostname.endsWith('.vercel.app'),
-        '候选地址无效',
-      )
-
-      const item = await deployment(urlResult.hostname)
+      const hostname = uploadCandidate(cli, marker.sha)
+      const item = await deployment(hostname)
 
       checkCandidate(item, id, marker.sha)
 

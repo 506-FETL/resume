@@ -1,7 +1,8 @@
 import { isDeepStrictEqual } from 'node:util'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import {
   checkOrigin,
+  checkMigration,
   databaseFiles,
   domains,
   promotionState,
@@ -97,7 +98,7 @@ export async function release(ctx) {
         '重复发布时域名不一致',
       )
 
-      return
+      return last?.operation === 'release' ? last.ledgerId : undefined
     }
 
     requireState(
@@ -108,7 +109,7 @@ export async function release(ctx) {
     target = await site.prepare({ sha: origin.sha, run })
   }
 
-  const operation = mode === 'resume' ? 'release' : mode
+  let operation = mode === 'resume' ? 'release' : mode
   const candidate = await site.candidate(target)
 
   const state = async () =>
@@ -126,22 +127,47 @@ export async function release(ctx) {
   let next
 
   async function record(phase) {
-    await git.record({
+    const id = await git.record({
       phase,
       operation,
       before,
       base,
       target,
       backend: next,
-      previous: { target: before, backend: base },
+      // 回退的起点是故障版，只用于恢复中断的回退，不能再次提升。
+      previous:
+        operation === 'release' ? { target: before, backend: base } : undefined,
     })
 
     // 保存检查点需要多次远端请求，期间 main 可能已合入下一次提交。
     if (phase !== 'complete')
       checkOrigin({ ...origin, mode, head: await git.head() })
+
+    return id
   }
 
   const db = await ctx.database(base)
+
+  async function promote() {
+    await guard()
+    requireState((await state()) === 'waiting', '验收期间生产域名发生变化')
+    await record('promoting')
+
+    try {
+      await site.promote(target)
+    } catch {
+      // 请求可能已生效。本次只回读，绝不自动重发提升请求。
+      console.warn('提升回执未知，正在核对域名')
+    }
+
+    await site.waitForAliases(target)
+    requireState((await state()) === 'promoted', '未确认全部域名')
+  }
+
+  async function verifyLive() {
+    await ctx.checkSite('https://' + domains[0], target.marker)
+    await ctx.checkBusiness()
+  }
 
   if (mode === 'rollback') {
     next = await db.verify()
@@ -156,22 +182,18 @@ export async function release(ctx) {
       '未登记的后端变更',
     )
 
-    if (
-      plan.pending.length ||
-      plan.functions.length ||
-      plan.ledger.length !== base.count ||
-      !isDeepStrictEqual(plan.live, base.functions)
-    ) {
-      requireState(
-        ctx.approved === origin.sha,
-        '后端变更需核对兼容性并按 SHA 放行',
-      )
-    }
+    process.stdout.write(
+      `待执行迁移 ${plan.pending.length}，待更新函数 ${plan.functions.length}\n`,
+    )
 
     await guard()
     requireState((await state()) === 'waiting', '发布期间域名发生变化')
-    await record('prepared')
-    await db.upgrade(plan, record)
+
+    if (plan.pending.length || plan.functions.length) {
+      await record('prepared')
+      await db.upgrade(plan, record)
+    }
+
     next = await db.verify()
   } else {
     next = await db.verify()
@@ -195,26 +217,46 @@ export async function release(ctx) {
       '验收期间后端发生变化',
     )
 
-    await guard()
-    requireState((await state()) === 'waiting', '验收期间生产域名发生变化')
-    await record('promoting')
-
-    try {
-      await site.promote(target)
-    } catch {
-      // 请求可能已生效。本次只回读，绝不自动重发提升请求。
-      console.warn('提升回执未知，正在核对域名')
-    }
-
-    await site.waitForAliases(target)
+    await promote()
   }
 
-  requireState((await state()) === 'promoted', '未确认全部域名')
-  await ctx.checkSite('https://' + domains[0], target.marker)
-  await ctx.checkBusiness()
+  try {
+    await verifyLive()
+  } catch (error) {
+    // 只处理已确认切换后的验收失败。域名混用、回执未知和后端变化均保留检查点。
+    if (operation !== 'release' || !isDeepStrictEqual(base, next)) throw error
+
+    await guard()
+
+    const previousUrl = await site.candidate(before)
+
+    await ctx.checkSite(previousUrl, before.marker)
+    await ctx.checkBusiness()
+
+    requireState(
+      isDeepStrictEqual(await db.verify(), base),
+      '后端已变化，禁止回退',
+    )
+
+    operation = 'rollback'
+
+    const failed = target
+
+    target = before
+    before = failed
+    await promote()
+    await verifyLive()
+  }
+
   requireState(isDeepStrictEqual(await db.verify(), next), '切换后后端核对失败')
   requireState((await state()) === 'promoted', '正式验收后域名不一致')
-  await record('complete')
+
+  const ledgerId = await record('complete')
+
+  if (operation === 'rollback' && mode !== 'rollback')
+    throw new Error('正式验收失败，已自动回退并复验上一版')
+
+  if (operation === 'release') return ledgerId
 }
 
 async function main(env) {
@@ -261,12 +303,11 @@ async function main(env) {
   const git = github(env)
   const site = vercel(env)
 
-  await release({
+  const ledgerId = await release({
     origin,
     mode: env.RELEASE_MODE,
     run: env.GITHUB_RUN_ID,
     confirm: env.CONFIRM_DEPLOYMENT,
-    approved: env.BACKEND_APPROVED_SHA,
     bootstrap: {
       target: { id: env.RELEASE_BASE_DEPLOYMENT, sha: env.RELEASE_BASE_SHA },
       backend: JSON.parse(env.RELEASE_BASE_BACKEND),
@@ -287,7 +328,7 @@ async function main(env) {
           '发布进度 ' + data.phase + ' ' + data.target.id + '\n',
         )
 
-        await git.record(data)
+        return git.record(data)
       },
     },
     site,
@@ -298,12 +339,7 @@ async function main(env) {
       for (const file of changes) {
         const sql = readFileSync('supabase/migrations/' + file.file, 'utf8')
 
-        requireState(
-          !/\b(drop|truncate|revoke|rename)\b|alter\s+column|delete\s+from/i.test(
-            sql,
-          ),
-          '涉及删除、改列或收权，须在独立维护窗口处理',
-        )
+        checkMigration(sql)
       }
 
       const rehearsal = changes.length ? await rehearse(base) : { rows: [] }
@@ -316,6 +352,9 @@ async function main(env) {
       business({ ...env, SUPABASE_PUBLISHABLE_KEY: site.publishableKey }),
     checkSite: (url, marker) => verifySite(url, env, marker),
   })
+
+  if (ledgerId)
+    appendFileSync(env.GITHUB_OUTPUT, 'ledger_id=' + ledgerId + '\n')
 }
 
 if (import.meta.main) {
