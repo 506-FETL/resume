@@ -73,4 +73,4 @@ docker stop gresume-test-db
 
 ## 生产发布门禁
 
-执行 `node --test tests/deployment/*.test.mjs`，使用模拟的 GitHub、Vercel 和 Supabase 响应检查发布顺序、故障拦截和恢复。完整迁移重放只在隔离 runner 执行。生产配置、检查点和受控恢复见[生产发布与恢复](../docs/production-deployment.md)。
+执行 `node --test tests/deployment/*.test.mjs`，使用模拟的 GitHub、Vercel 和 Supabase 响应检查发布顺序、故障拦截和恢复。版本测试在临时目录生成多版日志，并检查验收失败、标签冲突和回执丢失。执行 `pnpm format:check` 可核对当前仓库的生成结果。完整迁移重放只在隔离 runner 执行。生产配置、检查点和受控恢复见[生产发布与恢复](../docs/production-deployment.md)。

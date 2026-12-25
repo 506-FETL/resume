@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import {
+  checkMigration,
   databaseFiles,
   ledgerDigest,
   hash,
@@ -19,7 +20,11 @@ import {
   verifyProductionConfig,
 } from '../../scripts/deployment/platforms.mjs'
 import { release } from '../../scripts/deployment/release.mjs'
-import { backend, verifyLink } from '../../scripts/deployment/supabase.mjs'
+import {
+  backend,
+  verifyLink,
+  command,
+} from '../../scripts/deployment/supabase.mjs'
 
 const sha = 'd'.repeat(40)
 const first = { id: 'dpl_1', sha: 'c'.repeat(40) }
@@ -27,13 +32,18 @@ const candidate = { id: 'dpl_2', sha, marker: { sha, run: '2' } }
 const base = { count: 1, functions: {} }
 const previous = { phase: 'complete', target: first, backend: base }
 
-function fixture() {
+function fixture(withBackend = false) {
   let latest = previous
   let aliases = [first.id, first.id, first.id]
   const events = []
 
   const db = {
-    inspect: () => ({ pending: [], functions: [], live: {}, ledger: [{}] }),
+    inspect: () => ({
+      pending: [],
+      functions: withBackend ? ['resume-share'] : [],
+      live: {},
+      ledger: [{}],
+    }),
     upgrade: async () => {
       events.push('upgrade')
     },
@@ -50,13 +60,14 @@ function fixture() {
     },
     mode: 'release',
     run: '2',
-    approved: sha,
     git: {
       head: () => sha,
       latest: () => latest,
       record(data) {
-        latest = { ...data, sha }
+        latest = { ...data, sha, ledgerId: data.phase === 'complete' ? 7 : 6 }
         events.push(data.phase)
+
+        return latest.ledgerId
       },
     },
     site: {
@@ -138,12 +149,10 @@ for (const change of [
 test('通过完整验收后仅提升一次，重复执行保持原版本', async () => {
   const { ctx, events, last } = fixture()
 
-  await release(ctx)
+  assert.equal(await release(ctx), 7)
 
   assert.deepEqual(events, [
     'build',
-    'prepared',
-    'upgrade',
     'business',
     'live',
     'preview',
@@ -154,13 +163,13 @@ test('通过完整验收后仅提升一次，重复执行保持原版本', async
     'complete',
   ])
 
-  await release(ctx)
+  assert.equal(await release(ctx), 7)
   assert.equal(events.filter((x) => x === 'promote').length, 1)
   assert.equal(last().target.id, candidate.id)
 })
 
 test('迁移或函数失败，停止并冻结下一次发布', async () => {
-  const { ctx, events, db, last } = fixture()
+  const { ctx, events, db, last } = fixture(true)
 
   db.upgrade = async (_, record) => {
     await record('edge-resume-share')
@@ -174,14 +183,15 @@ test('迁移或函数失败，停止并冻结下一次发布', async () => {
   assert.ok(!events.includes('promote'))
 })
 
-test('未批准的新增后端内容不能写入', async () => {
+test('合并后的兼容变更按实际计划执行，无需单独批准提交', async () => {
   const { ctx, events, db } = fixture()
   const plan = db.inspect()
 
   db.inspect = () => ({ ...plan, pending: ['example.sql'] })
-  ctx.approved = ''
-  await assert.rejects(release(ctx), /兼容性/)
-  assert.ok(!events.includes('upgrade'))
+  db.verify = () => ({ ...base, count: 2 })
+  await release(ctx)
+  assert.ok(events.indexOf('upgrade') > events.indexOf('prepared'))
+  assert.ok(events.includes('complete'))
 })
 
 test('旧提交即使完成验收也不能覆盖更新的 main', async () => {
@@ -197,7 +207,7 @@ test('旧提交即使完成验收也不能覆盖更新的 main', async () => {
 
 test('保存检查点时 main 前移，不能再更新后端或切换生产域名', async () => {
   for (const phase of ['prepared', 'promoting']) {
-    const { ctx, events, last } = fixture()
+    const { ctx, events, last } = fixture(true)
     const save = ctx.git.record
 
     ctx.git.record = (record) => {
@@ -231,7 +241,7 @@ test('提升回执丢失，通过全部域名复核，不能重复提升', async
 })
 
 test('提升后中断，恢复只补验收，不重做升级', async () => {
-  const { ctx, events, last, recover } = fixture()
+  const { ctx, events, last, recover } = fixture(true)
 
   ctx.site.waitForAliases = () => {
     throw Error('中断')
@@ -255,14 +265,14 @@ test('混用域名时拒绝推进', async () => {
   assert.ok(!events.includes('promote'))
 })
 
-test('恢复前端需审批并指定已验收的前版，禁止回写数据库', async () => {
-  const { ctx, recover, events, last } = fixture()
+test('恢复前端需指定已验收的前版，禁止回写数据库', async () => {
+  const { ctx, recover, events, last } = fixture(true)
 
   await release(ctx)
   recover('rollback')
   await assert.rejects(release(ctx), /部署 ID/)
   recover('rollback', first)
-  await release(ctx)
+  assert.equal(await release(ctx), undefined)
   assert.equal(last().target.id, first.id)
   assert.equal(events.filter((x) => x === 'upgrade').length, 1)
 })
@@ -406,7 +416,10 @@ test('真实后端调度在数据库未完成时禁止部署函数', async () =>
 })
 
 test('候选部署压缩上传预构建产物，保留提交标记且不切换正式域名', () => {
+  const calls = []
+
   const cli = (args) => {
+    calls.push(args)
     assert.equal(args[0], 'deploy')
     assert.ok(args.includes('--prebuilt'))
     assert.ok(args.includes('--archive=tgz'))
@@ -414,13 +427,29 @@ test('候选部署压缩上传预构建产物，保留提交标记且不切换�
     assert.ok(args.includes('--skip-domain'))
     assert.equal(args[args.indexOf('--meta') + 1], 'releaseSha=' + sha)
 
+    if (args.includes('--dry'))
+      return JSON.stringify({
+        fileCount: 1,
+        totalSize: 65230133,
+        files: [{ size: 65230133 }],
+      })
+
     return 'https://candidate.vercel.app'
   }
 
   assert.equal(uploadCandidate(cli, sha), 'candidate.vercel.app')
 
+  assert.deepEqual(calls, [[...calls[1], '--dry', '--json'], calls[1]])
+
   assert.throws(
-    () => uploadCandidate(() => 'https://candidate.vercel.app.invalid', sha),
+    () =>
+      uploadCandidate(
+        (args) =>
+          args.includes('--dry')
+            ? cli(args)
+            : 'https://candidate.vercel.app.invalid',
+        sha,
+      ),
     /候选地址无效/,
   )
 })
@@ -480,7 +509,7 @@ test('HTTP 200 缺字段、空样本与业务验证失败不能放行', async ()
 })
 
 test('未决发布遇到新 main 时仍须确认旧 ID，并重新构建新提交', async () => {
-  const { ctx, events, db, recover, last } = fixture()
+  const { ctx, events, db, recover, last } = fixture(true)
 
   db.upgrade = () => {
     throw Error('中断')
@@ -700,4 +729,171 @@ test('发布、恢复与回退只接受 Production 提供的目标项目和有�
   assert.deepEqual(calls, [
     [url + '/auth/v1/settings', { headers: { apikey: key } }],
   ])
+})
+
+test('预演结果缺失或压缩后仍超限，不尝试真正上传', () => {
+  for (const report of [
+    {},
+    { fileCount: 1, totalSize: 0, files: [] },
+    { fileCount: 1, totalSize: 128000000, files: [{ size: 128000000 }] },
+  ]) {
+    let attempts = 0
+
+    assert.throws(
+      () =>
+        uploadCandidate((args) => {
+          attempts++
+          assert.ok(args.includes('--dry'))
+
+          return JSON.stringify(report)
+        }, sha),
+      /预演|上限/,
+    )
+
+    assert.equal(attempts, 1)
+  }
+})
+
+test('密钥和原始错误不进入发布日志，仅提示已识别的错误类型', () => {
+  assert.throws(
+    () =>
+      command(process.execPath, [
+        '-e',
+        "console.error('size_limit_exceeded private-sample');process.exit(1)",
+      ]),
+    (error) =>
+      /上传.*上限/.test(error.message) &&
+      !error.message.includes('private-sample'),
+  )
+})
+
+test('不允许按普通函数更新改变鉴权开关', () => {
+  const fn = {
+    tree: 'a',
+    jwt: true,
+    status: 'ACTIVE',
+    version: 1,
+    bundle: hash('a'),
+  }
+
+  assert.throws(
+    () => edgePlan({ a: fn }, { a: { ...fn, jwt: false } }, { a: fn }),
+    /鉴权/,
+  )
+})
+
+test('未登记的生产漂移不能被自动放行', async () => {
+  for (const drift of [{ ledger: [{}, {}] }, { live: { extra: {} } }]) {
+    const { ctx, db, events } = fixture()
+    const plan = db.inspect()
+
+    db.inspect = () => ({ ...plan, ...drift })
+    await assert.rejects(release(ctx), /未登记/)
+    assert.ok(!events.includes('prepared'))
+    assert.ok(!events.includes('upgrade'))
+  }
+})
+
+test('正式验收失败只恢复已验证的上一版，原运行报错且不能再回退到故障版', async () => {
+  const { ctx, last, events, recover } = fixture()
+  const check = ctx.checkSite
+
+  ctx.checkSite = (url, marker) => {
+    if (url.includes('506resume.cc') && marker?.sha === sha)
+      throw Error('正式站异常')
+
+    check(url)
+  }
+
+  await assert.rejects(release(ctx), /已自动回退/)
+  assert.equal(last().operation, 'rollback')
+  assert.equal(last().phase, 'complete')
+  assert.equal(last().target.id, first.id)
+  assert.equal(events.filter((x) => x === 'promote').length, 2)
+  assert.ok(!events.includes('upgrade'))
+  await assert.rejects(release(ctx), /已回退/)
+  recover('rollback', candidate)
+  await assert.rejects(release(ctx), /无已验证前版/)
+})
+
+test('后端变动、域名混用、旧版不健康或 main 前移时禁止自动回退', async () => {
+  for (const reason of ['changed', 'drift', 'mixed', 'unhealthy', 'outdated']) {
+    const { ctx, last, events, db, setAliases } = fixture()
+
+    if (reason === 'changed') db.verify = () => ({ ...base, count: 2 })
+
+    ctx.checkSite = (url, marker) => {
+      if (url.includes('506resume.cc') && marker?.sha === sha) {
+        if (reason === 'drift') db.verify = () => ({ ...base, count: 2 })
+        if (reason === 'mixed')
+          setAliases([first.id, candidate.id, candidate.id])
+        if (reason === 'outdated') ctx.git.head = () => '1'.repeat(40)
+
+        throw Error('正式站异常')
+      }
+      if (reason === 'unhealthy' && url.includes('vercel.app') && !marker)
+        throw Error('旧版不可用')
+    }
+
+    await assert.rejects(release(ctx))
+    assert.equal(events.filter((x) => x === 'promote').length, 1)
+    assert.equal(last().phase, 'promoting')
+    assert.equal(last().operation, 'release')
+  }
+})
+
+test('自动回退时回执中断，按原 ID 恢复只补验收', async () => {
+  const { ctx, events, recover, last } = fixture()
+
+  ctx.checkSite = (url, marker) => {
+    if (url.includes('506resume.cc') && marker?.sha === sha)
+      throw Error('正式站异常')
+  }
+  ctx.site.waitForAliases = (target) => {
+    if (target.id === first.id) throw Error('回退回执丢失')
+  }
+
+  await assert.rejects(release(ctx), /回退回执丢失/)
+  assert.equal(last().operation, 'rollback')
+  assert.equal(last().phase, 'promoting')
+  recover('rollback', first)
+  await release(ctx)
+  assert.equal(last().phase, 'complete')
+  assert.equal(events.filter((x) => x === 'promote').length, 2)
+})
+
+test('新迁移允许增量写入，拦截数据清空、改列、收权和鉴权放宽', async () => {
+  for (const sql of [
+    'drop table public.resume_config',
+    'truncate public.company',
+    'delete /* note */ from public.ats',
+    'update public.ats set name = null',
+    'alter table public.company alter column name type int',
+    'alter table public.company rename column name to title',
+    'alter table public.company disable row level security',
+    'revoke execute on function public.test() from anon',
+    'grant all privileges on public.resume_config to anon',
+  ])
+    assert.throws(() => checkMigration(sql), /维护窗口/)
+  checkMigration('alter table public.company add column note text')
+
+  checkMigration(
+    "insert into storage.buckets values ('example') on conflict do nothing",
+  )
+})
+
+test('无后端写入时，候选验收失败不应冻结下一次正常发布', async () => {
+  const { ctx, events, last } = fixture()
+  const original = ctx.checkSite
+
+  ctx.checkSite = (url) => {
+    if (url.includes('vercel.app')) throw Error('候选页异常')
+  }
+
+  await assert.rejects(release(ctx), /候选页异常/)
+  assert.equal(last().phase, 'complete')
+  assert.ok(!events.includes('upgrade'))
+  ctx.checkSite = original
+  await release(ctx)
+  assert.equal(last().target.id, candidate.id)
 })

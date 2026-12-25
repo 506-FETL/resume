@@ -58,7 +58,7 @@ export function github(env) {
         '上次发布记录来源异常',
       )
 
-      return data
+      return { ...data, ledgerId: record.id }
     },
     async record(data) {
       const record = await call('deployments', {
@@ -87,6 +87,8 @@ export function github(env) {
         description: data.phase,
         auto_inactive: false,
       })
+
+      return record.id
     },
   }
 }
@@ -113,7 +115,7 @@ export async function verifyProductionConfig(
 }
 
 export function uploadCandidate(cli, sha) {
-  const raw = cli([
+  const args = [
     'deploy',
     '--prebuilt',
     // 文档预览的 WASM 单文件超过 Hobby 上传上限，交给 CLI 压缩分片。
@@ -123,9 +125,30 @@ export function uploadCandidate(cli, sha) {
     '--yes',
     '--meta',
     'releaseSha=' + sha,
-  ])
+  ]
 
-  const url = new URL(raw)
+  const report = JSON.parse(cli([...args, '--dry', '--json']))
+
+  requireState(
+    Array.isArray(report?.files) &&
+      report.fileCount > 0 &&
+      report.files.length === report.fileCount &&
+      report.files.every(
+        ({ size }) => Number.isSafeInteger(size) && size > 0,
+      ) &&
+      report.files.reduce((sum, file) => sum + file.size, 0) ===
+        report.totalSize,
+    'Vercel 上传预演未返回有效清单',
+  )
+
+  requireState(
+    report.totalSize <= 100_000_000,
+    '压缩产物超过 Hobby 100 MB 上传上限',
+  )
+
+  process.stdout.write(`候选上传预演通过，压缩包字节数 ${report.totalSize}\n`)
+
+  const url = new URL(cli(args))
 
   requireState(
     url.protocol === 'https:' && url.hostname.endsWith('.vercel.app'),
