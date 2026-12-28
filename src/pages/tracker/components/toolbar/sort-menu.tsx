@@ -85,11 +85,13 @@ export default function SortMenu({ board }: { board: boolean }) {
                 (groupByCompany ? '，按公司分组' : '')
           }
           className={cn(
-            'gap-2 rounded-lg px-2 text-foreground/75 aria-expanded:bg-indigo-500/10 aria-expanded:text-indigo-600 dark:aria-expanded:text-indigo-300',
-            !board && 'size-8 px-0',
+            'gap-[7px] rounded-lg',
+            board
+              ? '@max-[780px]/tracker:size-7 @max-[780px]/tracker:px-0'
+              : 'size-7 px-0',
           )}
         >
-          <ListFilter className='size-[17px]' />
+          <ListFilter className='size-4' />
           {board && (
             <>
               <span className='hidden @min-[1020px]/tracker:block'>
@@ -138,8 +140,7 @@ export default function SortMenu({ board }: { board: boolean }) {
               }}
               className={cn(
                 'min-h-[38px] gap-2.5 rounded-lg px-2.5',
-                isActive &&
-                  'bg-indigo-500/[0.07] font-medium text-indigo-600 dark:text-indigo-300',
+                isActive && 'bg-muted font-medium text-foreground',
               )}
             >
               <Icon />

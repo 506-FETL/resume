@@ -104,21 +104,34 @@ export function ColumnHeader({
   }
 
   return (
-    <div className='flex h-14 shrink-0 items-center gap-2 pl-2 text-base'>
-      <Icon aria-hidden className='size-[18px] shrink-0' strokeWidth={1.8} />
+    <div
+      className='flex h-12 shrink-0 items-center gap-2 border-b pl-[3px] text-[15px] transition-colors group-aria-[current=true]/column:border-foreground @max-[198px]/column:gap-1 @max-[198px]/column:text-sm'
+      style={{ transitionDuration: duration }}
+    >
+      <Icon
+        aria-hidden
+        className='size-4 shrink-0 @max-[162px]/column:hidden'
+        strokeWidth={1.8}
+      />
       <h3 className='shrink-0 font-semibold'>{label}</h3>
-      <span className='truncate text-sm text-muted-foreground tabular-nums'>
+      <span className='truncate text-[13px] text-muted-foreground tabular-nums'>
         {count}
       </span>
-      <div className='ml-auto flex shrink-0 items-center gap-0.5'>
+      <div className='ml-auto flex shrink-0 items-center'>
         {selecting && (
           <label
             className={cn(
-              'mr-2 flex h-10 cursor-pointer items-center gap-2 text-sm text-muted-foreground',
-              selectedCount > 0 && 'text-indigo-600 dark:text-indigo-300',
+              'mr-2 flex h-10 cursor-pointer items-center gap-2 text-[13px] text-muted-foreground',
+              selectedCount > 0 && 'text-foreground',
             )}
           >
-            {showBusy ? <Spinner /> : all ? '取消全选' : '全选'}
+            {showBusy ? (
+              <Spinner />
+            ) : (
+              <span className='@max-[190px]/column:sr-only'>
+                {all ? '取消全选' : '全选'}
+              </span>
+            )}
             <Checkbox
               id={'tracker-column-select-' + status}
               ref={collapseRef}
@@ -127,7 +140,7 @@ export function ColumnHeader({
               disabled={busy || count === 0}
               aria-busy={busy}
               onCheckedChange={selectColumn}
-              className='cursor-pointer border-slate-400 bg-card data-[state=checked]:border-indigo-600 data-[state=checked]:bg-indigo-600 data-[state=checked]:text-white data-[state=indeterminate]:border-indigo-600 data-[state=indeterminate]:bg-indigo-600 data-[state=indeterminate]:text-white'
+              className='cursor-pointer border-muted-foreground/60'
             />
           </label>
         )}
@@ -141,7 +154,7 @@ export function ColumnHeader({
             }
             aria-expanded={adding}
             aria-controls={`tracker-quick-slot-${status}`}
-            className='rounded-lg text-muted-foreground hover:bg-muted aria-expanded:bg-indigo-100 aria-expanded:text-indigo-600 [@media(pointer:coarse)]:size-11 dark:aria-expanded:bg-indigo-950 dark:aria-expanded:text-indigo-300'
+            className='size-7 text-muted-foreground [@media(pointer:coarse)]:size-11'
             style={{ transitionDuration: duration }}
             onClick={(event) => {
               event.currentTarget.focus({ preventScroll: true })
@@ -152,11 +165,7 @@ export function ColumnHeader({
               else store.openQuickAdd(status)
             }}
           >
-            {adding ? (
-              <X className='size-[18px]' />
-            ) : (
-              <Plus className='size-5' />
-            )}
+            {adding ? <X /> : <Plus />}
           </Button>
         )}
         {!selecting && (
@@ -169,9 +178,9 @@ export function ColumnHeader({
                 size='icon-sm'
                 aria-label={label + '列操作'}
                 aria-busy={busy}
-                className='text-muted-foreground hover:bg-muted [@media(pointer:coarse)]:size-11'
+                className='size-7 text-muted-foreground [@media(pointer:coarse)]:size-11'
               >
-                {showBusy ? <Spinner /> : <Ellipsis className='size-[18px]' />}
+                {showBusy ? <Spinner /> : <Ellipsis />}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
@@ -218,7 +227,7 @@ export function ColumnHeader({
             aria-expanded
             disabled={adding}
             onClick={onCollapse}
-            className='text-muted-foreground hover:bg-muted [@media(pointer:coarse)]:size-11'
+            className='size-7 text-muted-foreground [@media(pointer:coarse)]:size-11'
           >
             <ChevronDown />
           </Button>

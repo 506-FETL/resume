@@ -5,6 +5,7 @@ import type {
 } from '@/modules/tracker/contracts/jobs'
 import dayjs from 'dayjs'
 import {
+  CalendarClock,
   Check,
   CircleDot,
   GitCommitHorizontal,
@@ -22,12 +23,13 @@ import { DURATION, EASE, SPRING } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { resumeHtmlToText } from '@/lib/html/resume-text'
 import { APPLICATION_STATUS_CONFIG } from '../../../../const'
+import { STAGE_ICON } from '../../stage-menu/const'
 
 const TYPE_ICON: Record<TrackerActivityType, typeof CircleDot> = {
   status_change: GitCommitHorizontal,
   workflow_resume: GitCommitHorizontal,
-  interview: CircleDot,
-  follow_up: CircleDot,
+  interview: STAGE_ICON.interview,
+  follow_up: CalendarClock,
   note: MessageSquareText,
 }
 
@@ -77,7 +79,12 @@ export function TimelineEntries({
     <ol aria-label='跟进时间线' className='relative flex flex-col'>
       <AnimatePresence initial={false} mode='popLayout'>
         {sorted.map((activity, index) => {
-          const Icon = TYPE_ICON[activity.type] ?? CircleDot
+          const stage = activity.type === 'status_change' && activity.to_stage
+
+          const Icon = stage
+            ? STAGE_ICON[stage]
+            : (TYPE_ICON[activity.type] ?? CircleDot)
+
           const editable = activity.type === 'note' && notes.has(activity.id)
           const isChecked = selectedIds.has(activity.id)
           const { label, note } = entryText(activity)
@@ -108,10 +115,10 @@ export function TimelineEntries({
                     }
               }
               className={cn(
-                'group flex gap-3',
+                'group flex min-h-[68px] gap-3 @min-[43rem]/detail:min-h-[74px]',
                 editable &&
                   selectMode &&
-                  'cursor-pointer rounded-md -mx-1 px-1 hover:bg-muted/40',
+                  'cursor-pointer rounded-md hover:bg-muted/40',
               )}
               onClick={
                 editable && selectMode && !saving
@@ -131,14 +138,14 @@ export function TimelineEntries({
                 </div>
               )}
               <div className='flex flex-col items-center'>
-                <span className='mt-0.5 flex size-[34px] shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground'>
-                  <Icon className='size-4' />
+                <span className='mt-0.5 flex size-[30px] shrink-0 items-center justify-center rounded-full bg-muted text-foreground/75'>
+                  <Icon aria-hidden className='size-[15px]' />
                 </span>
-                <span className='w-px flex-1 bg-border group-last:hidden' />
+                <span className='mt-1 mb-0.5 w-px flex-1 bg-border group-last:hidden' />
               </div>
-              <div className='flex min-w-0 flex-1 items-start justify-between gap-2 pb-6'>
+              <div className='flex min-w-0 flex-1 items-start justify-between gap-2 pt-0.5 pb-5'>
                 {editable && editingId === activity.id && !selectMode ? (
-                  <div className='flex flex-1 items-center gap-2'>
+                  <div className='flex min-w-0 flex-1 items-center gap-2'>
                     <Input
                       autoFocus
                       value={editDraft}
@@ -176,16 +183,14 @@ export function TimelineEntries({
                 ) : (
                   <>
                     <div className='min-w-0 flex-1'>
-                      <p className='text-sm leading-snug font-medium wrap-anywhere @min-[43rem]/detail:text-[15px]'>
-                        {label}
-                      </p>
+                      <p className='text-sm leading-5 wrap-anywhere'>{label}</p>
                       {note && (
-                        <p className='mt-0.5 text-xs text-muted-foreground break-words'>
+                        <p className='mt-0.5 text-xs text-muted-foreground wrap-anywhere'>
                           {note}
                         </p>
                       )}
                       {activity.resume_details && (
-                        <div className='mt-1 space-y-1 text-xs text-muted-foreground'>
+                        <div className='mt-1 space-y-1 text-xs text-muted-foreground wrap-anywhere'>
                           <p>
                             {activity.resume_details.date} · 恢复到
                             {
@@ -206,27 +211,31 @@ export function TimelineEntries({
                           )}
                         </div>
                       )}
-                      <p className='mt-1.5 text-[13px] text-muted-foreground'>
-                        {dayjs(activity.at).format(
-                          dayjs(activity.at).year() === dayjs().year()
-                            ? 'M 月 D 日 HH:mm'
-                            : 'YYYY 年 M 月 D 日 HH:mm',
-                        )}{' '}
-                        ·{' '}
-                        {
-                          {
-                            status_change: '阶段变更',
-                            workflow_resume: '恢复流程',
-                            interview: '面试',
-                            follow_up: '跟进',
-                            note: '备注',
-                          }[activity.type]
-                        }
+                      <p className='mt-1.5 flex flex-wrap items-center gap-x-3 text-xs leading-[17px] text-muted-foreground tabular-nums'>
+                        <time dateTime={activity.at}>
+                          {dayjs(activity.at).format(
+                            dayjs(activity.at).year() === dayjs().year()
+                              ? 'M 月 D 日 HH:mm'
+                              : 'YYYY 年 M 月 D 日 HH:mm',
+                          )}
+                        </time>
+                        <span className='inline-flex items-center gap-3'>
+                          <span aria-hidden>·</span>
+                          {stage
+                            ? APPLICATION_STATUS_CONFIG[stage].label
+                            : {
+                                status_change: '阶段变更',
+                                workflow_resume: '恢复流程',
+                                interview: '面试',
+                                follow_up: '跟进安排',
+                                note: '备注',
+                              }[activity.type]}
+                        </span>
                       </p>
                     </div>
                     {editable && !selectMode && (
                       <div
-                        className='ml-auto flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100'
+                        className='ml-auto flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-within:opacity-100'
                         style={{
                           transitionDuration: `${reduce ? 0 : DURATION.fast}s`,
                           transitionTimingFunction: `cubic-bezier(${EASE.out.join(',')})`,

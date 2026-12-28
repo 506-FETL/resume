@@ -194,7 +194,7 @@ for (const switchFocus of [false, true]) {
   })
 }
 
-test('拖到第四列内保持静止，贴近右侧边缘才自动横滚', async ({
+test('拖到第四、第五列内保持静止，贴近右侧边缘才自动横滚', async ({
   page,
   baseURL,
 }) => {
@@ -204,15 +204,20 @@ test('拖到第四列内保持静止，贴近右侧边缘才自动横滚', async
   const target = page.locator('[data-motion-drop-container=screen]')
   const area = (await board.boundingBox())!
   const right = area.x + area.width
-  const y = (await target.boundingBox())!.y + 180
+  const fourth = (await target.boundingBox())!
+  const fifth = page.locator('[data-motion-drop-container=written]')
+  const y = fourth.y + 180
   const scroll = () => board.evaluate((element) => element.scrollLeft)
   const left = await scroll()
 
   await startDrag(page, board.locator('[data-motion-drag-item]').first())
-  await page.mouse.move(right - 80, y, { steps: 16 })
+  await page.mouse.move(fourth.x + fourth.width / 2, y, { steps: 16 })
+  await expect(target.locator(slot)).toBeVisible()
+  expect(await scroll()).toBe(left)
+  await page.mouse.move(right - 80, y, { steps: 8 })
   await frames(page, 12)
   expect(await scroll()).toBe(left)
-  await expect(target.locator(slot)).toBeVisible()
+  await expect(fifth.locator(slot)).toBeVisible()
   await page.mouse.move(right - 18, y)
   await expect.poll(scroll).toBeGreaterThan(left)
   await page.keyboard.press('Escape')

@@ -38,7 +38,14 @@ export function CompanyBrand(props: BrandProps) {
 
   if (!company.trim())
     return (
-      <img src='/tracker-art/pencil.svg' alt='' className={props.className} />
+      <span
+        className={cn(
+          'grid place-items-center bg-muted text-muted-foreground',
+          props.className,
+        )}
+      >
+        <Building2 aria-hidden className='size-1/2' />
+      </span>
     )
 
   return (
@@ -107,7 +114,7 @@ function Editor({
         <button
           type='button'
           className={cn(
-            'grid cursor-pointer place-items-center outline-none hover:ring-2 hover:ring-indigo-200 focus-visible:ring-2 focus-visible:ring-indigo-500',
+            'grid cursor-pointer place-items-center outline-none hover:ring-2 hover:ring-border focus-visible:ring-2 focus-visible:ring-ring',
             className,
           )}
           aria-label={'更换' + company + '的公司标志'}

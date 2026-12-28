@@ -31,10 +31,13 @@ interface ProgressTimelineProps {
 const shortLabels = ['已保存', '已投递', '测评', '筛选', '笔试', '面试']
 
 const triggerClass =
-  'w-[45px] justify-center gap-1.5 hover:text-indigo-600 @min-[43rem]/detail:w-auto @min-[43rem]/detail:flex-row @min-[43rem]/detail:gap-2'
+  'w-[clamp(38px,14cqi,40px)] min-w-0 shrink-0 justify-center gap-2 focus-visible:ring-inset focus-visible:ring-offset-0 @min-[43rem]/detail:w-auto @min-[43rem]/detail:flex-row @min-[43rem]/detail:gap-1.5 pointer-coarse:min-w-[min(44px,14cqi)]'
 
 const titleClass =
-  'text-[13px] @min-[43rem]/detail:text-sm group-hover/step:text-indigo-600 dark:group-hover/step:text-indigo-400'
+  'text-xs leading-[17px] font-normal group-hover/step:text-foreground data-[state=active]:font-semibold @min-[43rem]/detail:text-[13px]'
+
+const indicatorClass =
+  'size-3.5 border-muted-foreground/40 data-[state=active]:size-[15px] data-[state=active]:border-foreground data-[state=active]:ring-0'
 
 export default function ProgressTimeline({
   viewingStage,
@@ -75,7 +78,7 @@ export default function ProgressTimeline({
     <section
       ref={viewportRef}
       aria-label='求职流程'
-      className='scrollbar-thin-subtle -mx-1 min-w-0 overflow-x-auto overscroll-x-contain px-1 py-3 @min-[26rem]/detail:mr-0 @min-[26rem]/detail:pr-3 @min-[43rem]/detail:py-4 @min-[43rem]/detail:pr-1'
+      className='scrollbar-thin-subtle min-w-0 overflow-x-auto overscroll-x-contain pt-5 pb-3 @min-[43rem]/detail:pt-[18px] @min-[43rem]/detail:pb-[5px]'
       style={
         {
           '--stepper-duration': `${reduce ? 0 : DURATION.fast}s`,
@@ -83,10 +86,7 @@ export default function ProgressTimeline({
         } as CSSProperties
       }
     >
-      <Stepper
-        aria-label='求职阶段'
-        className='min-w-[337px] items-center py-1 pr-2 @min-[26rem]/detail:pr-0'
-      >
+      <Stepper aria-label='求职阶段' className='min-w-[266px] items-center'>
         {ACTIVE_APPLICATION_STAGES.map((status, index) => {
           const current = job.status === status
           const state = progress[index]
@@ -112,7 +112,7 @@ export default function ProgressTimeline({
             <StepperItem
               key={status}
               state={state}
-              className='items-center justify-start'
+              className='items-center justify-start @min-[43rem]/detail:flex-auto'
             >
               <StepperTrigger
                 className={triggerClass}
@@ -122,35 +122,28 @@ export default function ProgressTimeline({
               >
                 <StepperIndicator
                   className={cn(
-                    'size-[15px] border-muted-foreground/40 @min-[43rem]/detail:size-[17px]',
-                    'data-[state=completed]:border-indigo-500 data-[state=completed]:bg-indigo-500 data-[state=completed]:text-white',
-                    'data-[state=active]:border-2 data-[state=active]:border-indigo-600 data-[state=active]:ring-indigo-500/15 dark:data-[state=active]:border-indigo-400',
+                    indicatorClass,
                     viewingStage === status &&
                       !current &&
-                      'ring-4 ring-indigo-500/15',
+                      'ring-4 ring-foreground/15',
                   )}
                 >
                   {completed ? (
-                    <Check aria-hidden className='size-3' strokeWidth={3} />
+                    <Check aria-hidden className='size-2.5' strokeWidth={2.4} />
                   ) : skipped ? (
                     <Minus aria-hidden className='size-3' />
                   ) : current ? (
-                    <span className='size-[7px] rounded-full bg-indigo-600 dark:bg-indigo-400' />
+                    <span className='size-[7px] rounded-full bg-foreground' />
                   ) : null}
                 </StepperIndicator>
-                <StepperTitle
-                  className={cn(
-                    titleClass,
-                    'data-[state=active]:font-semibold data-[state=active]:text-indigo-600 dark:data-[state=active]:text-indigo-400',
-                  )}
-                >
+                <StepperTitle className={titleClass}>
                   {current ? label : shortLabels[index]}
                 </StepperTitle>
               </StepperTrigger>
               <StepperSeparator
                 className={cn(
-                  'relative -mx-2.5 h-px flex-1 -translate-y-3.5 @min-[43rem]/detail:mx-2 @min-[43rem]/detail:h-0.5 @min-[43rem]/detail:translate-y-0',
-                  connected && 'bg-indigo-300 dark:bg-indigo-500/75',
+                  'relative -mx-[9px] h-px flex-1 -translate-y-[13px] @min-[43rem]/detail:mx-2 @min-[43rem]/detail:translate-y-0',
+                  connected && 'bg-foreground/85',
                 )}
               />
             </StepperItem>
@@ -170,32 +163,23 @@ export default function ProgressTimeline({
               >
                 <StepperIndicator
                   className={cn(
-                    'size-[15px] border-muted-foreground/40 @min-[43rem]/detail:size-[17px]',
-                    job.status === 'offer' &&
-                      'data-[state=active]:border-emerald-700 data-[state=active]:bg-emerald-700 data-[state=active]:text-white data-[state=active]:ring-emerald-500/15',
-                    job.status === 'rejected' &&
+                    indicatorClass,
+                    ended &&
                       'data-[state=active]:bg-foreground data-[state=active]:text-background',
                   )}
                 >
                   {job.status === 'offer' ? (
-                    <Check aria-hidden className='size-3' strokeWidth={3} />
+                    <Check aria-hidden className='size-2.5' strokeWidth={2.4} />
                   ) : job.status === 'rejected' ? (
                     <span className='size-1.5 rounded-[1px] bg-current' />
                   ) : null}
                 </StepperIndicator>
-                <StepperTitle
-                  className={cn(
-                    titleClass,
-                    ended && 'font-semibold',
-                    job.status === 'offer' &&
-                      'data-[state=active]:text-emerald-700 dark:data-[state=active]:text-emerald-400',
-                  )}
-                >
+                <StepperTitle className={titleClass}>
                   {resultLabel}
                 </StepperTitle>
                 <ChevronDown
                   aria-hidden
-                  className='absolute top-[3px] -right-1.5 size-3.5 transition-transform duration-[var(--stepper-duration)] ease-[var(--stepper-ease)] group-aria-expanded/result:rotate-180 @min-[43rem]/detail:static'
+                  className='hidden size-3 transition-transform duration-[var(--stepper-duration)] ease-[var(--stepper-ease)] group-aria-expanded/result:rotate-180 @min-[43rem]/detail:block'
                 />
               </StepperTrigger>
             }

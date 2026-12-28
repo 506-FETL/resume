@@ -10,9 +10,11 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { CrossListDragProvider } from '@/components/ui/cross-list-drag'
 import { followUpPeriod } from '@/modules/tracker/contracts/follow-up'
 import { BoardCardActions } from '@/pages/tracker/components/board/card-actions'
 import { ColumnCard } from '@/pages/tracker/components/board/column-card'
+import { BoardColumnDropArea } from '@/pages/tracker/components/board/column-drop-area'
 import { ColumnHeader } from '@/pages/tracker/components/board/column-header'
 import { useAddJob } from '@/pages/tracker/components/drawer/add-job/use-add-job'
 import store from '@/pages/tracker/store'
@@ -38,7 +40,7 @@ function cards(onMove = vi.fn(), rows = saved) {
       {[...rows, ...applied].map((item) => (
         <ColumnCard key={item.id} job={item} />
       ))}
-      <ColumnCard job={saved[0]} overlay />
+      <ColumnCard job={rows[0]} overlay />
     </BoardCardActions>
   )
 }
@@ -108,6 +110,33 @@ test('列内新增预选对应阶段，取消后不污染页头默认阶段和�
     referred_from_job_id: 'A',
     company: '公司A',
   })
+})
+
+test('空列快速新增沿用本列阶段，归档、多选和待加载时不展示入口', async () => {
+  const user = userEvent.setup()
+
+  render(
+    <CrossListDragProvider onDrop={vi.fn()} renderOverlay={() => null}>
+      <BoardColumnDropArea status='assessment' jobs={[]} reduceMotion />
+    </CrossListDragProvider>,
+  )
+
+  const add = screen.getByRole('button', { name: '快速新增测评中职位' })
+
+  add.focus()
+  await user.keyboard('{Enter}')
+  expect(store.getState().quickAdd).toBe(true)
+  expect(store.getState().addInitialStatus).toBe('assessment')
+  expect(add).toHaveClass('hidden')
+  act(() => store.getState().closeAddDrawer())
+  expect(add).not.toHaveClass('hidden')
+
+  act(() => store.setState({ showArchived: true }))
+  expect(add).toHaveClass('hidden')
+  act(() => store.setState({ showArchived: false, isSelectMode: true }))
+  expect(add).toHaveClass('hidden')
+  act(() => store.setState({ isSelectMode: false, loading: true }))
+  expect(add).toHaveClass('hidden')
 })
 
 test('菜单移动走看板的确认入口，取消删除回到原按钮且不打开详情', async () => {
@@ -224,7 +253,7 @@ test('列头选择保留已勾选的其他列，菜单退出后才收起列', as
   expect(screen.queryByRole('menu')).toBeNull()
 })
 
-test('卡片首行显示职位标题，第二行显示公司图标与名称，跟进条从日期开始', () => {
+test('卡片首行显示职位，第二行显示公司标志、名称与地点，跟进条从日期开始', () => {
   const future = new Date()
 
   future.setDate(future.getDate() + 3)
@@ -238,6 +267,7 @@ test('卡片首行显示职位标题，第二行显示公司图标与名称，�
     company: '腾讯',
     company_logo: '/company-test.svg',
     position: '前端开发工程师',
+    location: '深圳',
     next_action: '投递结果',
     next_action_date: `${yyyy}-${mm}-${dd}`,
   }
@@ -263,14 +293,14 @@ test('卡片首行显示职位标题，第二行显示公司图标与名称，�
   const title = screen.getByRole('button', { name: '查看 腾讯 前端开发工程师' })
   const company = screen.getByText('腾讯')
   const companyRow = company.parentElement!
-  const images = screen.getAllByAltText('')
-  const banner = images[0]
   const logo = companyRow.querySelector('img')
 
-  expect(banner).toHaveAttribute('src', '/tracker-art/banner.svg')
+  expect(screen.getAllByAltText('')).toEqual([logo])
   expect(logo).toHaveAttribute('src', item.company_logo)
   expect(companyRow.firstElementChild).toContainElement(logo)
   expect(companyRow.children[1]).toBe(company)
+  expect(companyRow.lastElementChild).toBe(screen.getByText('深圳'))
+  expect(title).toHaveAttribute('data-drag-handle')
 
   expect(
     Boolean(
@@ -287,4 +317,15 @@ test('卡片首行显示职位标题，第二行显示公司图标与名称，�
   expect(action.parentElement?.firstElementChild).toContainElement(schedule)
   expect(schedule).toHaveAttribute('datetime', item.next_action_date)
   expect(action.parentElement?.children[1]).toBe(action)
+})
+
+test('拖动预览只显示与原卡相同的职位信息和公司标志，不包含封面或交互按钮', () => {
+  const item = { ...job('A'), company_logo: '/logo.svg', location: '杭州' }
+  const { container } = render(cards(vi.fn(), [item]))
+  const [original, , preview] = container.querySelectorAll('[data-slot=card]')
+
+  expect(preview.textContent).toBe(original.textContent)
+  expect(preview.querySelector('button')).toBeNull()
+  expect(preview.querySelectorAll('img')).toHaveLength(1)
+  expect(preview.querySelector('img')).toHaveAttribute('src', item.company_logo)
 })

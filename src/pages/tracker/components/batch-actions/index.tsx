@@ -139,7 +139,7 @@ export default function BatchActions({
             <label
               aria-live='polite'
               aria-busy={busy || selectingAll}
-              className='flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-500/[0.08] px-2 text-[13px] font-medium whitespace-nowrap text-indigo-600 tabular-nums @min-[780px]/tracker:gap-2 @min-[780px]/tracker:px-3 @min-[780px]/tracker:text-sm dark:text-indigo-300'
+              className='flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-muted px-2 text-[13px] font-medium whitespace-nowrap text-foreground tabular-nums @min-[780px]/tracker:gap-2 @min-[780px]/tracker:px-3 @min-[780px]/tracker:text-sm'
             >
               <Checkbox
                 id='tracker-select-all'
@@ -147,7 +147,7 @@ export default function BatchActions({
                 disabled={busy || selectingAll || selectableCount === 0}
                 aria-label={all ? '取消全选' : '全选所有页的职位'}
                 onCheckedChange={handleSelectAll}
-                className='cursor-pointer border-indigo-400 data-[state=checked]:border-indigo-600 data-[state=checked]:bg-indigo-600 data-[state=checked]:text-white data-[state=indeterminate]:border-indigo-600 data-[state=indeterminate]:bg-indigo-600 data-[state=indeterminate]:text-white'
+                className='cursor-pointer border-muted-foreground/60'
               />
               {(showSelecting || showBusy) && (
                 <Spinner aria-hidden className='size-3.5' />
@@ -231,7 +231,7 @@ export default function BatchActions({
               disabled={busy}
               id='tracker-batch-exit'
               aria-label='退出批量管理'
-              className='px-1 text-indigo-600 @min-[780px]/tracker:px-2 dark:text-indigo-300'
+              className='px-1 text-foreground @min-[780px]/tracker:px-2'
               onClick={handleExitSelectMode}
             >
               取消

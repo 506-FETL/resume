@@ -14,7 +14,7 @@ const portraits = [
 
 export function ContactAvatar({ value }: { value: AvatarValue }) {
   return (
-    <Avatar aria-hidden size='lg' className='after:hidden'>
+    <Avatar aria-hidden className='after:hidden'>
       <AvatarImage src={`/tracker-art/contact-${value}.svg`} alt='' />
       <AvatarFallback>
         <UserRound className='size-4 text-muted-foreground' />
@@ -58,14 +58,14 @@ export function ContactAvatarPicker({
               onChange={() => onChange(portrait.value)}
             />
             <span
-              className='block rounded-full border-2 border-transparent p-0.5 transition-colors group-hover:border-muted-foreground/40 peer-checked:border-indigo-600 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring dark:peer-checked:border-indigo-400'
+              className='block rounded-full border-2 border-transparent p-0.5 transition-colors group-hover:border-muted-foreground/40 peer-checked:border-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring'
               style={style}
             >
               <ContactAvatar value={portrait.value} />
             </span>
             <span
               aria-hidden
-              className='absolute right-0 bottom-0 grid size-4 place-items-center rounded-full bg-indigo-600 text-white opacity-0 ring-2 ring-background transition-opacity peer-checked:opacity-100'
+              className='absolute right-0 bottom-0 grid size-4 place-items-center rounded-full bg-foreground text-background opacity-0 ring-2 ring-background transition-opacity peer-checked:opacity-100'
               style={style}
             >
               <Check className='size-3' strokeWidth={3} />

@@ -7,6 +7,7 @@ import {
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 import { definition } from '../../support/playwright/template'
 import { setupNetwork } from '../../support/playwright/network'
+import { api, prepareWorkspace } from '../tracker/tracker-workspace-data'
 import { signIn } from '../../support/playwright/auth'
 
 async function hold(page: Page, pattern: string) {
@@ -244,3 +245,39 @@ for (const [width, height] of [
     },
   )
 }
+
+test('求职跟进从路由占位到看板就绪，页头、视图切换和工具栏不移动', async ({
+  page,
+}) => {
+  await signIn(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+
+  await page.route(api + 'get_app_github_stars', (r) =>
+    r.fulfill({ json: null }),
+  )
+
+  await prepareWorkspace(page)
+
+  const releaseJobs = await hold(page, api + 'get_tracker_job_page')
+  const releaseShell = await openShell(page, '/tracker')
+
+  const positions = () =>
+    bounds(
+      page.locator(
+        'h1,header [data-slot=tabs-list],main[aria-label="职位工作区"]',
+      ),
+    )
+
+  const opening = await positions()
+
+  expect(opening).toHaveLength(3)
+  releaseShell()
+
+  const search = page.getByRole('searchbox', { name: '搜索职位' })
+
+  await expect(search).toBeVisible()
+  await expect.poll(positions).toEqual(opening)
+  releaseJobs()
+  await expect(page.getByRole('region', { name: '职位看板' })).toBeVisible()
+  await expect.poll(positions).toEqual(opening)
+})

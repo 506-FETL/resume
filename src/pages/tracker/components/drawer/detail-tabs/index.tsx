@@ -16,7 +16,7 @@ import ActivityTimeline from '../activity-timeline'
 import Contacts from '../contacts'
 import { DrawerStageDetail } from '../deferred-sections'
 import { DetailColumns } from '../detail-columns'
-import DrawerDocument from '../document'
+import DrawerDocument, { ResumeSummary } from '../document'
 import { JobDescriptionPanel } from '../job-description'
 import JobDetailContent from '../job-detail-content'
 import NextActionSection from '../next-action'
@@ -88,7 +88,7 @@ export function DetailTabs({ job, model }: Props) {
       >
         <TabsList
           variant='line'
-          className='scrollbar-thin-subtle relative w-full justify-between gap-2 overflow-x-auto rounded-none border-b bg-transparent p-0 shadow-none group-data-[orientation=horizontal]/tabs:h-12 @min-[26rem]/detail:justify-start @min-[26rem]/detail:gap-[8cqi] @min-[43rem]/detail:gap-14 @min-[43rem]/detail:group-data-[orientation=horizontal]/tabs:h-[52px]'
+          className='scrollbar-thin-subtle relative w-full justify-between gap-2 overflow-x-auto rounded-none border-b bg-transparent p-0 shadow-none group-data-[orientation=horizontal]/tabs:h-[46px] @min-[29rem]/detail:justify-start @min-[29rem]/detail:gap-9'
         >
           {DRAWER_TABS.map((tab) => (
             <TabsTrigger
@@ -98,7 +98,7 @@ export function DetailTabs({ job, model }: Props) {
                 else tabElementsRef.current.delete(tab.value)
               }}
               value={tab.value}
-              className='h-full flex-none rounded-none border-0 px-0 text-[13px] transition-colors after:hidden focus-visible:ring-inset data-[state=active]:font-semibold @min-[24rem]/detail:text-[14.5px] @min-[43rem]/detail:text-[16px]'
+              className='h-full flex-none rounded-none border-0 px-0 text-[13px] transition-colors after:hidden focus-visible:ring-inset data-[state=active]:font-semibold @min-[24rem]/detail:text-sm'
               style={{
                 transitionDuration: `${reduce ? 0 : DURATION.fast}s`,
                 transitionTimingFunction: `cubic-bezier(${EASE.out.join(',')})`,
@@ -119,11 +119,18 @@ export function DetailTabs({ job, model }: Props) {
             </TabsTrigger>
           ))}
         </TabsList>
-        <div className='relative mt-6 min-w-0 @min-[43rem]/detail:mt-8'>
+        <div className='relative mt-5 min-w-0 @min-[43rem]/detail:mt-[26px]'>
           <AnimatePresence initial={false} mode='popLayout'>
             <DrawerTabPanel key={activeTab} value={activeTab}>
               {activeTab === 'follow-up' && (
-                <DetailColumns aside={materials}>
+                <DetailColumns
+                  aside={
+                    <>
+                      <ResumeSummary onPreview={() => switchTab('documents')} />
+                      {materials}
+                    </>
+                  }
+                >
                   {terminal ? (
                     <div className='flex flex-wrap items-center gap-3'>
                       <ResultIcon aria-hidden className='size-5' />
@@ -169,7 +176,7 @@ export function DetailTabs({ job, model }: Props) {
                       {displayStage !== job.status && (
                         <Button
                           variant='link'
-                          className='h-7 px-0 text-indigo-600 dark:text-indigo-400'
+                          className='h-7 px-0'
                           onClick={() => {
                             tabElementsRef.current
                               .get('interview')

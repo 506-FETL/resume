@@ -1,6 +1,19 @@
-import { Kanban, List, Plus, Search, SlidersHorizontal } from 'lucide-react'
-import { createPortal } from 'react-dom'
-import { useLayoutEffect, useState } from 'react'
+import {
+  CalendarDays,
+  ChartNoAxesCombined,
+  Plus,
+  Search,
+  SlidersHorizontal,
+} from 'lucide-react'
+import {
+  BOARD_COLUMN_GAP,
+  BOARD_COLUMN_WIDTH,
+  TRACKER_LAYOUT,
+  TRACKER_HEADER,
+  TRACKER_ADD_BUTTON,
+} from '@/flows/tracker/layout'
+import { ViewToggle } from '@/flows/tracker/components/view-toggle'
+import { cn } from '@/lib/utils'
 import { PageLayout, PageTitle } from '@/components/layout/page-layout'
 import { LoadingRegion } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
@@ -33,13 +46,15 @@ export function TrackerContentSkeleton({
       className='flex min-h-0 min-w-0 flex-1 overflow-hidden'
     >
       {mobile || viewMode === 'list' ? (
-        <div className='skeleton-group w-full px-4 py-3'>
+        <div
+          className={cn('skeleton-group w-full py-3', mobile ? 'px-4' : 'pr-6')}
+        >
           {[0, 1, 2, 3].map((item) => (
             <div
               key={item}
-              className='flex h-[83px] items-center gap-3 border-b border-border/60'
+              className='flex h-[73px] items-center gap-3 border-b border-border/60'
             >
-              <Skeleton className='size-9 shrink-0 rounded-[9px]' />
+              <Skeleton className='size-7 shrink-0 rounded-lg' />
               <div className='flex-1 space-y-2'>
                 <Skeleton className='h-4 w-3/4' />
                 <Skeleton className='h-3 w-1/2' />
@@ -49,34 +64,25 @@ export function TrackerContentSkeleton({
           ))}
         </div>
       ) : (
-        <div className='flex min-w-0 flex-1 gap-3 bg-background px-3 pt-5 @min-[760px]/tracker:px-6'>
-          <div className='@container/board flex min-w-0 flex-1 gap-2.5 overflow-hidden'>
-            {BOARD_COLUMNS.slice(0, 4).map(({ label, status }) => (
-              <div
-                key={status}
-                className='min-w-0 w-full shrink-0 @min-[460px]/board:w-[calc((100%-10px)/2)] @min-[770px]/board:w-[calc((100%-20px)/3)] @min-[1070px]/board:w-[calc((100%-30px)/4)]'
-              >
-                <div className='flex h-14 items-center gap-2 pl-2'>
-                  <Skeleton className='size-4 rounded-full' />
-                  <span className='font-semibold'>{label}</span>
+        <div className='@container/board min-w-0 flex-1 pt-6 pr-(--tracker-board-inset)'>
+          <div className={cn('flex min-w-0', BOARD_COLUMN_GAP)}>
+            {BOARD_COLUMNS.map(({ label, status }) => (
+              <div key={status} className={BOARD_COLUMN_WIDTH}>
+                <div className='flex h-12 items-center gap-2 border-b pl-1'>
+                  <Skeleton className='size-4' />
+                  <span className='text-sm font-semibold'>{label}</span>
                   <Skeleton className='h-4 w-4' />
-                  <Plus className='ml-auto mr-9 size-5 text-muted-foreground' />
+                  <Plus className='ml-auto mr-8 size-4 text-muted-foreground' />
                 </div>
-                <div className='mx-1 mt-1 rounded-[14px] border border-border/70 bg-card'>
-                  <Skeleton className='mx-2 mt-2 aspect-[4.5] rounded-[10px]' />
-                  <div className='space-y-2.5 p-[18px]'>
-                    <Skeleton className='h-5 w-3/4' />
-                    <div className='flex items-center gap-2'>
-                      <Skeleton className='size-5 rounded-[5px]' />
-                      <Skeleton className='h-4 w-1/3' />
-                    </div>
+                <div className='mt-3.5 space-y-3 rounded-[10px] border bg-card p-[17px]'>
+                  <Skeleton className='h-5 w-3/4' />
+                  <div className='flex items-center gap-2'>
+                    <Skeleton className='size-5' />
+                    <Skeleton className='h-3 w-1/3' />
                   </div>
                 </div>
               </div>
             ))}
-          </div>
-          <div className='w-11 rounded-xl bg-muted/65 pt-11 text-center text-sm text-muted-foreground'>
-            <span className='[writing-mode:vertical-rl]'>已结束</span>
           </div>
         </div>
       )}
@@ -86,46 +92,57 @@ export function TrackerContentSkeleton({
 
 export function TrackerPageSkeleton() {
   const mobile = useIsMobile()
-  const [host, setHost] = useState<HTMLElement | null>(null)
-
-  useLayoutEffect(() => {
-    setHost(mobile ? null : document.getElementById('tracker-page-header'))
-  }, [mobile])
-
-  const header = (
-    <div className='flex h-[60px] items-center gap-5'>
-      <PageTitle className='shrink-0 sm:text-2xl'>求职跟进</PageTitle>
-      {!mobile && (
-        <div className='hidden items-center gap-3 rounded-lg bg-muted px-4 py-2 text-sm @min-[30rem]/actions:flex'>
-          <List className='size-4' />
-          列表
-          <Kanban className='size-4' />
-          看板
-        </div>
-      )}
-      <Button disabled className='ml-auto h-10 rounded-[10px]'>
-        <Plus />
-        {mobile ? '新增' : '新增职位'}
-      </Button>
-    </div>
-  )
 
   return (
-    <PageLayout
-      workspace
-      className={
-        mobile
-          ? 'gap-4'
-          : 'max-w-none gap-0 p-0 sm:p-0 lg:px-0 [@media(max-height:500px)]:py-0'
-      }
-    >
-      {host ? createPortal(header, host) : header}
+    <PageLayout workspace className={mobile ? 'gap-4' : TRACKER_LAYOUT}>
+      {mobile ? (
+        <header className='flex shrink-0 items-start justify-between'>
+          <div>
+            <PageTitle>求职跟进</PageTitle>
+            <Skeleton className='mt-1 h-4 w-36' />
+          </div>
+          <Button disabled className='h-10 rounded-xl px-3'>
+            <Plus />
+            新增
+          </Button>
+        </header>
+      ) : (
+        <header className='@container/actions shrink-0'>
+          <div className={TRACKER_HEADER}>
+            <PageTitle className='shrink-0'>求职跟进</PageTitle>
+            <ViewToggle viewMode='board' />
+            <div className='ml-auto flex items-center gap-1 @min-[43rem]/actions:gap-3'>
+              <Button variant='ghost' disabled className='px-2'>
+                <CalendarDays />
+                <span className='hidden @min-[43rem]/actions:inline'>日程</span>
+              </Button>
+              <Button variant='ghost' disabled className='px-2'>
+                <ChartNoAxesCombined />
+                <span className='hidden @min-[47rem]/actions:inline'>
+                  投递统计
+                </span>
+              </Button>
+              <Button disabled className={TRACKER_ADD_BUTTON}>
+                <Plus />
+                <span className='hidden @min-[38rem]/actions:inline'>
+                  新增职位
+                </span>
+              </Button>
+            </div>
+          </div>
+        </header>
+      )}
       <main
         aria-label='职位工作区'
         className='@container/tracker flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'
       >
-        <div className='flex min-h-[73px] items-center gap-5 border-b px-4 @min-[760px]/tracker:px-7'>
-          <div className='flex h-10 w-full max-w-[324px] items-center gap-2 rounded-[10px] border px-3 text-sm text-muted-foreground'>
+        <div className='flex shrink-0 items-center gap-4'>
+          <div
+            className={cn(
+              'flex w-full items-center gap-2 rounded-lg border px-3 text-sm text-muted-foreground',
+              mobile ? 'h-10' : 'h-9 max-w-[268px]',
+            )}
+          >
             <Search className='size-4' />
             搜索职位或公司
             <SlidersHorizontal className='ml-auto size-4' />
@@ -133,7 +150,9 @@ export function TrackerPageSkeleton() {
           </div>
           {!mobile && (
             <>
-              <span className='shrink-0 text-sm font-semibold'>全部职位</span>
+              <span className='shrink-0 text-[13px] font-semibold'>
+                全部职位
+              </span>
               <Skeleton className='ml-auto h-5 w-48' />
             </>
           )}

@@ -30,7 +30,12 @@ export function TrackerCombobox({
       onInputValueChange={onChange}
       onValueChange={(nextValue) => onChange(nextValue ?? '')}
     >
-      <ComboboxInput id={id} placeholder={placeholder} showClear>
+      <ComboboxInput
+        id={id}
+        aria-required={id === 'position' || undefined}
+        placeholder={placeholder}
+        showClear
+      >
         <InputGroupAddon align='inline-start' aria-hidden>
           {id === 'position' ? <Briefcase /> : <MapPin />}
         </InputGroupAddon>

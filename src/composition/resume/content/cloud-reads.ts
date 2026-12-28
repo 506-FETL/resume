@@ -21,7 +21,10 @@ export function bindCloudResumeReads(resolve: ResolveTemplateBinding) {
 
   return {
     readCloudResume: (id: string) => readContent(id, '*'),
-    readSavedResumePreview: readPreview.bind(null, readContent),
+    readSavedResumePreview: readPreview.bind(
+      null,
+      bindResumeContentReader(resolve, 'read-only'),
+    ),
     readSavedResumeSource: readSource.bind(null, readContent),
     ensureCloudResumeTemplateBinding: ensure.bind(null, resolve),
   }

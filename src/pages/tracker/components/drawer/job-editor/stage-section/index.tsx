@@ -1,4 +1,5 @@
 import { ListTree } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import ResourcePicker from '../../resource-picker'
 import type { EditorModel } from '../types'
 import { Field, FieldLabel } from '@/components/ui/field'
@@ -24,11 +25,19 @@ export function StageSection({ model }: { model: EditorModel }) {
   } = model
 
   return (
-    <div className='grid min-w-0 gap-4 sm:grid-cols-2'>
+    <div
+      className={cn(
+        'grid min-w-0 gap-4',
+        model.mode === 'add' && 'sm:grid-cols-2',
+      )}
+    >
       {model.mode === 'add' && (
         <Field>
           <FieldLabel htmlFor='status' className='items-center'>
-            申请状态 <span className='text-destructive'>*</span>
+            申请状态{' '}
+            <span aria-hidden className='text-destructive'>
+              *
+            </span>
           </FieldLabel>
           <Select
             value={formData.status}
@@ -38,6 +47,7 @@ export function StageSection({ model }: { model: EditorModel }) {
               leadingIcon={<ListTree />}
               className='w-full'
               id='status'
+              aria-required
             >
               <SelectValue />
             </SelectTrigger>

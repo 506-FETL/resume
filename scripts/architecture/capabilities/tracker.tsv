@@ -41,6 +41,7 @@ src/modules/tracker/contracts/follow-up.ts	static	browser	src/pages/tracker/comp
 src/modules/tracker/contracts/job-reference.ts	type	browser	src/store/tracker/	type JobContext
 src/modules/tracker/contracts/job-reference.ts	type	browser	src/store/tracker/job-context.ts	export type JobContext
 src/modules/tracker/contracts/jobs.ts	type	browser	src/flows/assistant/	type ApplicationStatus
+src/modules/tracker/contracts/jobs.ts	type	browser	src/flows/tracker/	type ViewMode
 src/modules/tracker/contracts/jobs.ts	type	browser	src/modules/workspace/contracts/	type ApplicationStatus
 src/modules/tracker/contracts/jobs.ts	type	browser	src/pages/index/	type ApplicationStatus
 src/modules/tracker/contracts/jobs.ts	type	browser	src/pages/tracker/	type AddJobFormData

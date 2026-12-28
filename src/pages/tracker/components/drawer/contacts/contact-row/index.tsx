@@ -1,8 +1,15 @@
-import { Copy, Mail, Pencil, Trash2 } from 'lucide-react'
+import { Copy, Mail, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import { DURATION } from '@/lib/motion'
 import type { TrackerContact } from '@/modules/tracker/contracts/jobs'
 import { ContactAvatar, ContactAvatarPicker } from '../contact-avatar'
 import { contactAvatar, contactEqual } from '../utils'
@@ -34,6 +41,7 @@ export function ContactRow({
   onDelete,
 }: Props) {
   const [editing, setEditing] = useState(!baseline)
+  const reduce = useReducedMotion()
   const focusEditRef = useRef(false)
   const dirty = !contactEqual(contact, baseline)
   const avatar = contactAvatar(contact)
@@ -115,16 +123,7 @@ export function ContactRow({
 
   return (
     <div className='space-y-2'>
-      <div className='flex min-w-0 items-center gap-2.5'>
-        <ContactAvatar value={avatar} />
-        <div className='min-w-0 flex-1 space-y-0.5 wrap-anywhere'>
-          <p className='text-[15px] font-semibold'>
-            {contact.name || '未填写姓名'}
-          </p>
-          {contact.role && (
-            <p className='text-[13px] text-muted-foreground'>{contact.role}</p>
-          )}
-        </div>
+      <div className='flex min-w-0 items-center gap-1'>
         <Button
           ref={(button) => {
             if (!button || saving || !focusEditRef.current) return
@@ -132,34 +131,59 @@ export function ContactRow({
             focusEditRef.current = false
             button.focus({ preventScroll: true })
           }}
-          size='icon-sm'
           variant='ghost'
           aria-label={`编辑联系人${contact.name}`}
-          className='text-muted-foreground'
+          className='h-auto min-h-10 min-w-0 flex-1 justify-start gap-2.5 border-0 p-0 text-left whitespace-normal'
           disabled={saving}
           onClick={() => setEditing(true)}
         >
-          <Pencil aria-hidden className='size-3.5' />
-        </Button>
-      </div>
-      {contact.channel && (
-        <div className='flex items-center gap-2 text-muted-foreground'>
-          <Mail aria-hidden className='size-4 shrink-0' />
-          <span className='min-w-0 flex-1 wrap-anywhere'>
-            {contact.channel}
+          <ContactAvatar value={avatar} />
+          <span className='min-w-0 space-y-[3px] wrap-anywhere'>
+            <span className='block text-sm'>
+              {contact.name || '未填写姓名'}
+            </span>
+            {contact.role && (
+              <span className='block text-xs leading-[17px] font-normal text-muted-foreground'>
+                {contact.role}
+              </span>
+            )}
           </span>
-          <Button
-            size='icon-sm'
-            variant='ghost'
-            aria-label='复制联系方式'
-            onClick={copy}
-          >
-            <Copy aria-hidden className='size-3.5' />
-          </Button>
-        </div>
-      )}
+        </Button>
+        {contact.channel && (
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                size='icon-sm'
+                variant='ghost'
+                className='justify-end border-0 text-muted-foreground [@media(pointer:coarse)]:size-11'
+                aria-label={`查看${contact.name}的联系方式`}
+              >
+                <Mail aria-hidden className='size-4' />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              align='end'
+              aria-label='联系方式'
+              className='w-fit max-w-[min(18rem,calc(100vw-2rem))] flex-row items-center gap-2 py-2 pr-2 pl-3'
+              style={{ animationDuration: `${reduce ? 0 : DURATION.fast}s` }}
+            >
+              <span className='min-w-0 flex-1 select-text wrap-anywhere'>
+                {contact.channel}
+              </span>
+              <Button
+                size='icon-sm'
+                variant='ghost'
+                aria-label='复制联系方式'
+                onClick={copy}
+              >
+                <Copy aria-hidden className='size-3.5' />
+              </Button>
+            </PopoverContent>
+          </Popover>
+        )}
+      </div>
       {contact.note && (
-        <p className='text-sm wrap-anywhere text-muted-foreground'>
+        <p className='text-[13px] wrap-anywhere text-muted-foreground'>
           {contact.note}
         </p>
       )}

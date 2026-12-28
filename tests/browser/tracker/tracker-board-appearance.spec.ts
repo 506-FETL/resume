@@ -20,6 +20,14 @@ test('跨列只倾斜浮层内的卡片，空列保留无边框的等高落点',
   await page.mouse.down()
   await page.mouse.move(to.x + 90, to.y + 180, { steps: 14 })
   await expect(gap).toBeVisible()
+  await expect(preview).toContainText(job.position)
+  await expect(preview).toContainText(job.company)
+
+  await expect(
+    preview.locator('img[src="/tracker-art/banner.svg"]'),
+  ).toHaveCount(0)
+
+  await expect(preview.locator('[data-slot=card]')).toHaveCSS('height', '88px')
 
   const angles = () =>
     preview.evaluate((layer) => {
@@ -123,7 +131,7 @@ test('看板背景与其他模块一致，公司图标位于第二行且悬停�
   const schedule = card.locator('time')
   const checkbox = card.getByRole('checkbox').locator('..')
 
-  await expect(banner).toBeVisible()
+  await expect(banner).toHaveCount(0)
 
   const cardBox = (await card.boundingBox())!
   const titleBefore = (await title.boundingBox())!
@@ -133,9 +141,12 @@ test('看板背景与其他模块一致，公司图标位于第二行且悬停�
   const actionBox = (await action.boundingBox())!
   const scheduleBox = (await schedule.boundingBox())!
 
+  expect(cardBox.height).toBeCloseTo(128, 0)
+  expect(titleBefore.y - cardBox.y).toBeCloseTo(16, 0)
   expect(titleBefore.y + titleBefore.height).toBeLessThan(companyBefore.y)
   expect(Math.abs(iconBefore.x - titleBefore.x)).toBeLessThanOrEqual(1)
   expect(iconBefore.x + iconBefore.width).toBeLessThan(companyBefore.x)
+  expect(companyBefore.x + companyBefore.width).toBeLessThan(locationBefore.x)
   expect(Math.abs(iconBefore.y - companyBefore.y)).toBeLessThanOrEqual(3)
   expect(iconBefore.height).toBeCloseTo(20, 0)
   expect(Math.abs(locationBefore.y - companyBefore.y)).toBeLessThanOrEqual(4)
@@ -154,10 +165,12 @@ test('看板背景与其他模块一致，公司图标位于第二行且悬停�
   const titleAfter = (await title.boundingBox())!
   const iconAfter = (await icon.boundingBox())!
   const companyAfter = (await company.boundingBox())!
+  const locationAfter = (await location.boundingBox())!
 
   expect(Math.round(titleAfter.x - titleBefore.x)).toBe(24)
   expect(Math.abs(iconAfter.x - titleAfter.x)).toBeLessThanOrEqual(1)
-  expect(companyAfter.x + companyAfter.width).toBeLessThan(locationBefore.x)
+  expect(Math.round(locationAfter.x - locationBefore.x)).toBe(24)
+  expect(companyAfter.x + companyAfter.width).toBeLessThan(locationAfter.x)
   expect((await card.boundingBox())!.height).toBeCloseTo(cardBox.height, 0)
 
   await card.getByRole('button', { name: /查看 示例公司/ }).click()

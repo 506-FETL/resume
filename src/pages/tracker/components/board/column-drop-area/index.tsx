@@ -1,4 +1,6 @@
 import { shallow } from 'zustand/shallow'
+import { Plus } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { MoreJobs } from '../../more-jobs'
 import { useJobWindow } from '../../../hooks/use-job-window'
 import type { RefCallback } from 'react'
@@ -18,6 +20,36 @@ import { cn } from '@/lib/utils'
 import { APPLICATION_STATUS_CONFIG } from '../../../const'
 import useTrackerStore from '../../../store'
 import { ColumnCard } from '../column-card'
+
+function EmptyColumnAction({ status }: { status: ApplicationStatus }) {
+  const hidden = useTrackerStore(
+    (state) =>
+      state.showArchived ||
+      state.isSelectMode ||
+      state.quickAdd ||
+      state.loading,
+  )
+
+  return (
+    <Button
+      type='button'
+      variant='ghost'
+      aria-controls={`tracker-quick-slot-${status}`}
+      aria-label={'快速新增' + APPLICATION_STATUS_CONFIG[status].label + '职位'}
+      className={cn(
+        'h-11 w-full text-[13px] font-normal text-muted-foreground',
+        hidden && 'hidden',
+      )}
+      onClick={(event) => {
+        event.currentTarget.focus({ preventScroll: true })
+        useTrackerStore.getState().openQuickAdd(status)
+      }}
+    >
+      <Plus />
+      快速新增
+    </Button>
+  )
+}
 
 const BoardJobItem = memo(function BoardJobItem({
   job,
@@ -78,10 +110,10 @@ const BoardJobItem = memo(function BoardJobItem({
           },
         }}
         className={cn(
-          'shrink-0 rounded-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+          'shrink-0 rounded-[10px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
           !selecting && 'cursor-grab active:cursor-grabbing',
           // 保留真实节点的指针捕获和键盘焦点，流内只让占位参与布局。
-          dragging && 'pointer-events-none absolute inset-x-1 top-0 opacity-0!',
+          dragging && 'pointer-events-none absolute inset-x-0 top-0 opacity-0!',
           settling && 'opacity-0!',
         )}
       >
@@ -179,7 +211,7 @@ export function BoardColumnDropArea({
         data-motion-drag-slot=''
         aria-hidden
         className={cn(
-          'pointer-events-none shrink-0 rounded-[14px]',
+          'pointer-events-none shrink-0 rounded-[10px]',
           keyboard
             ? 'ring-2 ring-ring ring-offset-2'
             : 'bg-foreground/[0.045] dark:bg-foreground/[0.07]',
@@ -199,7 +231,7 @@ export function BoardColumnDropArea({
       aria-label={`${APPLICATION_STATUS_CONFIG[status].label}职位`}
       data-motion-drop-container={status}
       data-motion-project-rows={drag ? '' : undefined}
-      className='relative flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-b-xl px-1 pt-1 pb-5 transition-[background-color] [overflow-anchor:none] [scrollbar-width:thin]'
+      className='relative flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-y-contain pt-3.5 pb-5 transition-[background-color] [overflow-anchor:none] [scrollbar-width:thin]'
       style={{
         transitionDuration: `${reduceMotion ? 0 : DURATION.fast}s`,
         transitionTimingFunction: `cubic-bezier(${EASE.out.join(',')})`,
@@ -210,6 +242,11 @@ export function BoardColumnDropArea({
         className='shrink-0 empty:hidden'
       />
       {cards}
+      {!moving &&
+        !rows.length &&
+        !page.more &&
+        !page.error &&
+        !page.loading && <EmptyColumnAction status={status} />}
       <MoreJobs {...page} paused={Boolean(moving)} />
     </motion.div>
   )

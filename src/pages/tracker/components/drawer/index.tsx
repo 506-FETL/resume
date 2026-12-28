@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/drawer'
 import { Separator } from '@/components/ui/separator'
 import { cn } from '@/lib/utils'
+import { TRACKER_PANEL_INSET } from '@/flows/tracker/layout'
 import { TRACKER_SEARCH_INPUT_ID } from '../../const'
 import { FocusButton } from '../focus-button'
 import { DrawerActionMenu } from './action-menu'
@@ -91,7 +92,7 @@ function JobDrawer({
       job={selectedJob}
       board={embedded === 'board'}
       onChange={handleStageJump}
-      className={isMobile ? 'flex-1' : 'ml-2'}
+      className={isMobile ? 'flex-1' : undefined}
     />
   )
 
@@ -127,7 +128,6 @@ function JobDrawer({
   )
 
   if (embedded) {
-    const inset = 'px-4 @min-[26rem]/detail:px-7'
     const ExpandIcon = expanded ? ChevronsRightLeft : ChevronsLeftRight
 
     const actions = (
@@ -171,8 +171,8 @@ function JobDrawer({
           {embedded === 'board' && !isEditing && (
             <header
               className={cn(
-                'flex h-[62px] shrink-0 items-center gap-2 bg-background pt-1',
-                inset,
+                'flex h-14 shrink-0 items-center gap-1 bg-background pb-5',
+                TRACKER_PANEL_INSET,
               )}
             >
               <h2 className='mr-auto text-[15px] font-semibold'>职位详情</h2>
@@ -200,10 +200,7 @@ function JobDrawer({
               data-slot='detail-content'
               className={cn(
                 'scrollbar-thin-subtle min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pb-9',
-                inset,
-                embedded === 'list' && 'pt-6',
-                embedded === 'list' &&
-                  '@min-[43rem]/detail:px-12 @min-[54rem]/detail:px-16',
+                TRACKER_PANEL_INSET,
               )}
             >
               <DetailHeader

@@ -40,9 +40,8 @@ export function DraftRow() {
       variant='ghost'
       aria-current={open || undefined}
       className={cn(
-        'mt-[15px] flex h-[78px] w-full min-w-0 justify-start gap-2.5 rounded-[13px] px-4 text-left',
-        open &&
-          'border-indigo-200 bg-[#efefff] hover:bg-indigo-100/65 dark:border-indigo-400/25 dark:bg-indigo-500/15',
+        'mt-3 flex h-[73px] w-full min-w-0 justify-start gap-3 rounded-[9px] border-0 px-3 text-left',
+        open && 'bg-muted',
       )}
       onClick={(event) => {
         event.currentTarget.focus({ preventScroll: true })
@@ -51,28 +50,29 @@ export function DraftRow() {
         else useTrackerStore.getState().openAddDrawer()
       }}
     >
-      <span className='grid size-9 shrink-0 place-items-center rounded-[9px] bg-background'>
+      <span className='grid size-[26px] shrink-0 place-items-center rounded-md'>
         {company ? (
           <CompanyLogo
             company={company}
             logo={logo}
             icon={Building2}
             imgClassName='size-full rounded-[inherit]'
+            letterClassName='text-[13px]'
           />
         ) : (
-          <img src='/tracker-art/pencil.svg' className='size-8' alt='' />
+          <Building2 aria-hidden className='size-5 text-muted-foreground' />
         )}
       </span>
       <span className='min-w-0 flex-1'>
-        <span className='block truncate text-[15px] leading-6 font-semibold'>
+        <span className='block truncate text-[15px] leading-[22px] font-semibold'>
           {position}
         </span>
-        <span className='mt-1 block truncate text-sm font-normal text-muted-foreground'>
+        <span className='mt-[5px] block truncate text-[13px] leading-[19px] font-normal text-muted-foreground'>
           {company || '未填写公司'}
           {location && ' · ' + location}
         </span>
       </span>
-      <span className='inline-flex items-center gap-1 text-[13px] text-indigo-600 dark:text-indigo-300'>
+      <span className='inline-flex items-center gap-1 text-xs text-muted-foreground'>
         <Pencil className='size-3.5' />
         草稿
       </span>

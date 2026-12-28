@@ -96,11 +96,11 @@ export function CompanyDetails({
           <Button
             variant='link'
             size='sm'
-            className='h-7 max-w-full gap-1.5 px-0 text-[15px] font-semibold text-foreground'
+            className='h-[19px] max-w-full gap-[3px] border-0 px-0 text-[13px] font-medium text-foreground/85'
             aria-label={`查看${job.company}与关联岗位`}
           >
             <span className='truncate'>{job.company}</span>
-            <ArrowUpRight className='size-3.5 text-muted-foreground' />
+            <ArrowUpRight aria-hidden className='size-3' />
           </Button>
         ) : (
           <Button variant='ghost' size='sm' className='h-6 px-1 text-xs'>

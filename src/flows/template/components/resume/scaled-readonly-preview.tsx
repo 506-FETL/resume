@@ -18,6 +18,7 @@ interface ScaledReadonlyPreviewProps {
   definition?: TemplateDefinition | null
   assetUrls?: ReadonlyMap<string, string>
   className?: string
+  firstPageOnly?: boolean
   documentRef?: Ref<HTMLDivElement>
   sourceRef?: Ref<HTMLDivElement>
   onDocumentStateChange?: ResumeDocumentStateChange
@@ -30,6 +31,7 @@ function ScaledReadonlyPreview({
   definition,
   assetUrls: suppliedAssetUrls,
   className,
+  firstPageOnly,
   documentRef,
   sourceRef,
   onDocumentStateChange,
@@ -74,6 +76,7 @@ function ScaledReadonlyPreview({
         effectiveAppearance,
         projectionReferenceDate,
       ])}
+      firstPageOnly={firstPageOnly}
       documentRef={documentRef}
       sourceRef={sourceRef}
       onStateChange={onDocumentStateChange}

@@ -118,7 +118,7 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
   )
 
   return (
-    <div className='relative min-w-0 px-3 pt-3 pb-5'>
+    <div className='relative min-w-0 pt-3 pr-[17px] pb-5'>
       <table aria-label='职位列表' className='w-full table-fixed text-sm'>
         <tbody className='relative'>
           <AnimatePresence initial={false} mode='popLayout'>
@@ -152,7 +152,7 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
                       }}
                       className='bg-muted/40'
                     >
-                      <td className='px-4 py-3'>
+                      <td className='p-3'>
                         <CompanyGroupTitle job={job} />
                       </td>
                     </PresenceTableRow>,

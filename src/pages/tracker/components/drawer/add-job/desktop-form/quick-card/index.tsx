@@ -38,23 +38,23 @@ export function QuickCard({
         aria-busy={model.submitting}
         onKeyDown={onKeyDown}
         className={cn(
-          '@container/quick min-w-0 rounded-[14px] border border-indigo-400 py-[15px] ring-0 dark:border-indigo-500',
+          '@container/quick min-w-0 gap-3 rounded-lg border px-3 py-3 ring-0',
           quick === 'board'
-            ? 'min-h-[138px] gap-[17px] px-[13px]'
-            : 'min-h-[132px] gap-3 bg-indigo-500/[0.035] px-[15px]',
+            ? 'border-foreground px-2.5'
+            : 'bg-muted/50 shadow-none',
         )}
       >
-        <div className='flex min-w-0 items-start gap-3 @max-[242px]/quick:gap-1.5'>
+        <div className='flex min-w-0 items-start gap-2.5 @max-[242px]/quick:gap-1.5'>
           <JobMark model={model} quick={quick} />
           <JobFields model={model} quick={quick} />
           <CancelButton model={model} quick={quick} />
         </div>
-        <div className='flex flex-wrap items-center gap-1.5'>
+        <div className='flex flex-wrap items-center gap-1.5 @max-[192px]/quick:gap-1'>
           <JobStage model={model} quick={quick} />
           <Button
             type='button'
             variant='ghost'
-            className='ml-auto h-8 gap-0.5 px-0.5 text-[13px] text-muted-foreground'
+            className='ml-auto h-8 gap-0.5 px-0.5 text-[13px] text-muted-foreground @max-[192px]/quick:px-0 @max-[192px]/quick:text-xs'
             disabled={model.submitting}
             onClick={() =>
               useTrackerStore

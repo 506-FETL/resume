@@ -1,7 +1,8 @@
 import {
   Banknote,
-  ChevronDown,
   Compass,
+  Ellipsis,
+  FileText,
   Layers2,
   Link2,
   Plus,
@@ -16,7 +17,12 @@ import type { EditorModel } from '../types'
 import { jobSalary } from '../job-profile'
 
 const fields = [
-  { key: 'salary', title: '月薪', Icon: Banknote, placeholder: '填写月薪范围' },
+  {
+    key: 'salary',
+    title: '月薪',
+    Icon: Banknote,
+    placeholder: '例如 15K – 20K',
+  },
   {
     key: 'recruitment_batch',
     title: '批次',
@@ -39,21 +45,21 @@ export function JobInformation({ model }: { model: EditorModel }) {
   const reduce = useReducedMotion()
 
   return (
-    <section className='min-w-0 @min-[760px]/create:min-h-[477px] @min-[760px]/create:border-l @min-[760px]/create:pl-9'>
-      <h3 className='mb-2 hidden text-[17px] font-semibold @min-[760px]/create:block'>
+    <section className='min-w-0 @min-[43rem]/detail:border-l @min-[43rem]/detail:pl-6'>
+      <h3 className='mb-2 hidden h-8 items-center text-[15px] font-semibold @min-[43rem]/detail:flex'>
         职位信息
       </h3>
       {fields.map(({ key, title, Icon, placeholder }) => (
         <label
           key={key}
-          className='grid h-[41px] min-w-0 grid-cols-[88px_minmax(0,1fr)] items-center @min-[760px]/create:h-12'
+          className='grid h-10 min-w-0 grid-cols-[4.5rem_minmax(0,1fr)] items-center'
         >
-          <span className='inline-flex items-center gap-2.5 text-sm text-muted-foreground'>
+          <span className='inline-flex items-center gap-2 text-sm text-muted-foreground'>
             <Icon aria-hidden className='size-4' />
             {title}
           </span>
           <Input
-            className='rounded-none border-none px-0 text-ellipsis font-medium shadow-none placeholder:font-normal focus-visible:shadow-[0_1px_0_var(--color-indigo-300)] md:text-[14.5px] dark:bg-transparent'
+            className='rounded-none border-0 border-b border-transparent px-0 text-ellipsis shadow-none hover:border-input dark:bg-transparent'
             placeholder={placeholder}
             value={key === 'salary' ? jobSalary(formData) : formData[key]}
             disabled={submitting}
@@ -61,13 +67,14 @@ export function JobInformation({ model }: { model: EditorModel }) {
           />
         </label>
       ))}
-      <div className='mt-[14px] border-t pt-[13px] pb-2 @min-[760px]/create:mt-[19px] @min-[760px]/create:pt-[23px]'>
+      <div className='mt-4 border-t pt-4 @min-[43rem]/detail:mt-5 @min-[43rem]/detail:pt-5'>
         <div className='flex flex-wrap items-center justify-between gap-x-2'>
-          <h3 className='text-base font-semibold'>准备中的简历</h3>
-          <div className='[&>button]:h-8 [&>button]:justify-end [&>button]:gap-1 [&>button]:border-transparent [&>button]:bg-transparent [&>button]:px-0.5 [&>button]:font-medium [&>button]:text-indigo-600 [&>button]:shadow-none dark:[&>button]:text-indigo-300'>
+          <h3 className='text-[15px] font-semibold'>准备中的简历</h3>
+          <div className='[&>button]:h-8 [&>button]:text-[13px] [&>button]:focus-visible:ring-inset'>
             <ResourcePicker
               id={model.mode + '-job-resume'}
               value={formData.resume_id || ''}
+              compact={Boolean(formData.resume_id)}
               disabled={submitting}
               onChange={({ value, label }) => {
                 handleResumeChange(value, label)
@@ -81,10 +88,7 @@ export function JobInformation({ model }: { model: EditorModel }) {
               }}
               triggerLabel={
                 formData.resume_id ? (
-                  <>
-                    更换<span className='sr-only'>简历</span>
-                    <ChevronDown aria-hidden className='size-3.5' />
-                  </>
+                  <Ellipsis aria-hidden />
                 ) : (
                   <>
                     <Plus aria-hidden />
@@ -96,32 +100,32 @@ export function JobInformation({ model }: { model: EditorModel }) {
           </div>
         </div>
         {formData.resume_id && (
-          <div ref={selectedRef} className='min-w-0'>
-            <div
+          <div
+            ref={selectedRef}
+            className='mt-2 flex min-w-0 items-center gap-2 text-sm'
+          >
+            <FileText
               aria-hidden
-              className='mt-3 hidden h-[144px] place-items-center rounded-xl bg-muted @min-[760px]/create:grid'
+              className='size-4 shrink-0 text-muted-foreground'
+            />
+            <span
+              className='min-w-0 flex-1 truncate'
+              title={formData.resumeLabel}
             >
-              <img src='/tracker-art/paper.svg' alt='' className='h-20' />
-            </div>
-            <div className='mt-1 flex items-center gap-1 text-sm'>
-              <span
-                className='min-w-0 flex-1 truncate font-medium text-foreground/75'
-                title={formData.resumeLabel}
-              >
-                {formData.resumeLabel ||
-                  (model.mode === 'edit' ? '已关联简历' : '已选择简历')}
-              </span>
-              <Button
-                type='button'
-                variant='ghost'
-                size='icon-xs'
-                aria-label='取消关联简历'
-                disabled={submitting}
-                onClick={() => handleResumeChange(null)}
-              >
-                <X aria-hidden />
-              </Button>
-            </div>
+              {formData.resumeLabel ||
+                (model.mode === 'edit' ? '已关联简历' : '已选择简历')}
+            </span>
+            <Button
+              type='button'
+              variant='ghost'
+              size='icon-xs'
+              className='focus-visible:ring-inset'
+              aria-label='取消关联简历'
+              disabled={submitting}
+              onClick={() => handleResumeChange(null)}
+            >
+              <X aria-hidden />
+            </Button>
           </div>
         )}
       </div>

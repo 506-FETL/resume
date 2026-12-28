@@ -93,7 +93,7 @@ export default function SubmissionList({
       ref={sectionRef}
       tabIndex={-1}
       aria-label={compact ? '投递原件' : '投递详情'}
-      className='min-w-0 space-y-4 px-1 py-1 outline-none'
+      className='min-w-0 space-y-4 outline-none'
     >
       {!compact && (
         <div className='flex items-center justify-between gap-3'>
@@ -165,7 +165,7 @@ export default function SubmissionList({
             <RecordFacts record={primary} />
             {primary.material_kind === 'pending' ? (
               <p className='text-sm text-muted-foreground'>
-                这次投递未留存原件
+                本次投递未留存原件
               </p>
             ) : (
               <SubmissionFileRow

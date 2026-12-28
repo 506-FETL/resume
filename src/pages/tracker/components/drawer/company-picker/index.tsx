@@ -36,6 +36,7 @@ export function CompanyPicker({
   confirmed = false,
   compact = false,
   allLabel,
+  required,
   disabled = false,
   inputClassName,
   feedbackPlacement = 'below',
@@ -53,6 +54,7 @@ export function CompanyPicker({
   confirmed?: boolean
   allowCreate?: boolean
   allLabel?: string
+  required?: boolean
   disabled?: boolean
   inputClassName?: string
   feedbackPlacement?: 'below' | 'inline'
@@ -220,14 +222,17 @@ export function CompanyPicker({
               inlineFeedback && companiesError && !companiesLoading
                 ? '公司加载失败'
                 : (allLabel ??
-                  (allowCreate
-                    ? compact
+                  (compact
+                    ? allowCreate
                       ? '公司名称'
-                      : '输入公司名称，选择或新建'
-                    : '搜索并选择已有公司'))
+                      : '选择公司'
+                    : allowCreate
+                      ? '选择已有公司或新建'
+                      : '搜索并选择已有公司'))
             }
             showClear={Boolean(allLabel) || (allowCreate && !compact)}
             disabled={disabled}
+            aria-required={required}
             aria-busy={
               open && (companiesLoading || (!initialized && !companiesError))
             }

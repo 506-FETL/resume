@@ -30,7 +30,11 @@ vi.mock('../stage-detail', () => ({
   ),
 }))
 
-vi.mock('../document', () => ({ default: () => <span>准备中的简历</span> }))
+vi.mock('../document', () => ({
+  ResumeSummary: () => null,
+  default: () => <span>准备中的简历</span>,
+}))
+
 vi.mock('../../company-brand', () => ({ CompanyBrand: () => null }))
 
 afterEach(() => {

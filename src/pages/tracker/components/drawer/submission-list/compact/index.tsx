@@ -1,4 +1,4 @@
-import { ArrowUpRight, FileText, LockKeyhole } from 'lucide-react'
+import { ArrowUpRight, ChevronRight, FileText, LockKeyhole } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
 
@@ -22,9 +22,9 @@ export function CompactSubmission({
   )
 
   return (
-    <section className='space-y-4'>
+    <section className='flex min-w-0 flex-col gap-3'>
       <header className='flex items-center justify-between gap-2'>
-        <h3 className='text-[17px] font-semibold'>投递原件</h3>
+        <h3 className='text-[15px] leading-6 font-semibold'>投递原件</h3>
         {materials.length > 0 && (
           <LockKeyhole aria-hidden className='size-4 text-muted-foreground' />
         )}
@@ -33,11 +33,11 @@ export function CompactSubmission({
         <Button
           key={record.id}
           variant='ghost'
-          className='h-auto w-full min-w-0 justify-start gap-3 rounded-lg px-0 py-2 text-left whitespace-normal'
+          className='h-auto w-full min-w-0 justify-start gap-2 rounded-lg p-0 text-left text-[13px] whitespace-normal'
           onClick={() => onPreview(record)}
         >
-          <span className='grid size-10 shrink-0 place-items-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400'>
-            <FileText className='size-[19px]' aria-hidden />
+          <span className='grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground'>
+            <FileText className='size-4' aria-hidden />
           </span>
           <span className='min-w-0 flex-1 space-y-1'>
             <span className='block wrap-anywhere'>
@@ -45,7 +45,7 @@ export function CompactSubmission({
                 ? '平台简历 · 固定版本'
                 : record.file_name}
             </span>
-            <span className='block text-[13px] font-normal text-muted-foreground'>
+            <span className='block text-xs font-normal text-muted-foreground'>
               {record.submitted_on
                 ? `${record.submitted_on} 投递`
                 : '投递日期未知'}
@@ -59,27 +59,28 @@ export function CompactSubmission({
             </span>
           </span>
           <ArrowUpRight
-            className='size-4 shrink-0 text-indigo-600 dark:text-indigo-400'
+            className='size-3.5 shrink-0 text-muted-foreground'
             aria-hidden
           />
         </Button>
       ))}
       {!materials.length && (
-        <p className='text-sm text-muted-foreground'>
+        <p className='text-[13px] leading-[19px] text-muted-foreground'>
           {primary
-            ? '这次投递未留存原件'
+            ? '本次投递未留存原件'
             : legacy.length
               ? '历史投递未留存原件'
               : '尚未记录投递'}
         </p>
       )}
       <Button
-        className='h-6 px-0 text-indigo-600 dark:text-indigo-400'
+        className='h-5 w-fit gap-1 border-0 px-0 text-[13px] text-foreground [@media(pointer:coarse)]:min-h-11'
         size='sm'
         variant='link'
         onClick={primary || legacy.length ? onView : onSubmit}
       >
         {primary || legacy.length ? '查看投递详情' : '记录投递'}
+        <ChevronRight aria-hidden className='size-3' />
       </Button>
     </section>
   )

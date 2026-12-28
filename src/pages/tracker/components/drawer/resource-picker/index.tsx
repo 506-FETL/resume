@@ -34,6 +34,7 @@ export default function ResourcePicker({
   disabled,
   emptyMessage,
   triggerLabel,
+  compact,
 }: {
   id: string
   value: string
@@ -43,6 +44,7 @@ export default function ResourcePicker({
   disabled?: boolean
   emptyMessage?: ReactNode
   triggerLabel?: ReactNode
+  compact?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [picked, setPicked] = useState<TrackerOption | null>(null)
@@ -95,9 +97,12 @@ export default function ResourcePicker({
             triggerLabel ? (value ? '更换' : '选择') + name : undefined
           }
           aria-expanded={open}
-          variant='outline'
+          variant={compact ? 'ghost' : 'outline'}
+          size={compact ? 'icon-sm' : 'default'}
           disabled={disabled || (versions && !resumeId)}
-          className='w-full min-w-0 justify-between font-normal'
+          className={
+            compact ? undefined : 'w-full min-w-0 justify-between font-normal'
+          }
         >
           {triggerLabel ?? (
             <>

@@ -92,15 +92,15 @@ export function JobDescriptionPanel({
     <DetailColumns
       aside={
         <>
-          <section className='space-y-5'>
-            <h3 className='text-[17px] font-semibold'>职位信息</h3>
-            <dl className='space-y-4'>
+          <section className='space-y-3'>
+            <h3 className='text-[15px] leading-6 font-semibold'>职位信息</h3>
+            <dl className='space-y-3 text-[13px]'>
               {facts.map(
                 ([label, value]) =>
                   value && (
                     <div
                       key={label}
-                      className='flex items-start justify-between gap-4'
+                      className='flex items-start justify-between gap-3'
                     >
                       <dt className='shrink-0 text-muted-foreground'>
                         {label}
@@ -114,14 +114,14 @@ export function JobDescriptionPanel({
             </dl>
           </section>
           {(source || job.job_url || updatedAt || job.has_submission) && (
-            <section className='space-y-4 border-t pt-6'>
-              <h3 className='text-[17px] font-semibold'>职位来源</h3>
+            <section className='space-y-3 text-[13px]'>
+              <h3 className='text-[15px] leading-6 font-semibold'>职位来源</h3>
               {job.job_url ? (
                 <a
                   href={job.job_url}
                   target='_blank'
                   rel='noopener noreferrer'
-                  className='flex items-center gap-2 font-medium text-indigo-600 hover:underline dark:text-indigo-400'
+                  className='flex items-center gap-2 font-medium text-foreground hover:underline'
                 >
                   <Globe className='size-4 shrink-0' />
                   <span className='min-w-0 flex-1 wrap-anywhere'>
@@ -141,7 +141,7 @@ export function JobDescriptionPanel({
                 <Button
                   variant='link'
                   size='sm'
-                  className='px-0 text-indigo-600 dark:text-indigo-400'
+                  className='px-0 text-[13px] text-foreground'
                   onClick={onViewSubmission}
                 >
                   查看投递时的描述
@@ -155,11 +155,11 @@ export function JobDescriptionPanel({
     >
       <section className='space-y-5'>
         <div className='flex items-center justify-between gap-2'>
-          <h3 className='text-lg font-semibold'>职位描述</h3>
+          <h3 className='text-base font-semibold'>职位描述</h3>
           <Button
             variant='ghost'
             size='sm'
-            className='text-muted-foreground'
+            className='gap-1.5 px-0.5 text-[13px]'
             data-tracker-edit='description'
             onClick={onEdit}
           >
@@ -170,7 +170,7 @@ export function JobDescriptionPanel({
         <JobDetailContent field='jd_text'>
           {(text) =>
             text ? (
-              <p className='text-[15px] leading-8 whitespace-pre-wrap wrap-anywhere'>
+              <p className='text-sm leading-7 whitespace-pre-wrap wrap-anywhere'>
                 {text}
               </p>
             ) : (

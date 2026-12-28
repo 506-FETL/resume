@@ -109,6 +109,52 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
+it('首次填写只展开选中的分区，粘贴原文后说明在线提取的数据去向', async () => {
+  const user = userEvent.setup()
+
+  render(<AddJobDrawer inline />)
+
+  for (const name of ['职位名称', '公司名称']) {
+    expect(screen.getByRole('combobox', { name })).toBeRequired()
+  }
+
+  expect(screen.queryByLabelText('职位描述（选填）')).toBeNull()
+  await user.click(screen.getByRole('button', { name: '粘贴职位描述' }))
+
+  const extract = screen.getByRole('button', { name: '提取职位信息' })
+
+  expect(extract).toBeDisabled()
+  await user.type(screen.getByLabelText('职位描述（选填）'), '参与产品研发')
+  expect(extract).toBeEnabled()
+
+  expect(extract).toHaveAccessibleDescription(
+    '提取时会将职位描述发送到在线识别服务。',
+  )
+
+  expect(screen.queryByLabelText('工作地点')).toBeNull()
+  expect(extractJobProfile).not.toHaveBeenCalled()
+})
+
+it.each(['board', 'list'] as const)(
+  '%s 填入示例只更新原文，焦点转到提取按钮',
+  async (view) => {
+    const user = userEvent.setup()
+
+    get().openAddDrawer()
+    render(<Workspace view={view} />)
+
+    await user.click(screen.getByRole('button', { name: '填入示例' }))
+    expect(get().addDraft?.jd_text).toContain('任职要求')
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '提取信息' })).toHaveFocus(),
+    )
+
+    expect(screen.queryByRole('button', { name: '填入示例' })).toBeNull()
+    expect(extractJobProfile).not.toHaveBeenCalled()
+  },
+)
+
 it('快记可以等收起的列展开，补充详情、收起和重开均沿用输入，取消清空', async () => {
   const user = userEvent.setup()
 

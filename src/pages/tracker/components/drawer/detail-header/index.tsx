@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { MapPin, Pencil } from 'lucide-react'
+import { Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { cn } from '@/lib/utils'
@@ -35,92 +35,24 @@ export function DetailHeader({
   }
 
   return (
-    <header className='contents'>
-      <div
-        aria-hidden
-        className={cn(
-          '-mx-1 h-[89px] rounded-xl bg-[url(/tracker-art/cover.svg)] bg-[length:100%_100%] bg-no-repeat',
-          !board &&
-            '@min-[43rem]/detail:-mx-8 @min-[43rem]/detail:h-[116px] @min-[43rem]/detail:rounded-2xl',
-        )}
-      />
-      <div
-        className={cn(
-          'grid grid-cols-[auto_1fr] items-start gap-x-2',
-          !board &&
-            '@min-[43rem]/detail:grid-cols-[auto_1fr_auto] @min-[43rem]/detail:gap-x-5',
-        )}
-      >
-        <div
-          className={cn(
-            '-mt-9 ml-4 grid size-[73px] place-items-center rounded-[17px] border bg-background shadow-[0_4px_9px_#10182b0c]',
-            !board &&
-              '@min-[43rem]/detail:-mt-11 @min-[43rem]/detail:ml-0 @min-[43rem]/detail:size-[94px] @min-[43rem]/detail:rounded-[21px]',
-          )}
-        >
-          <CompanyBrand
-            job={job}
-            className={cn(
-              'size-12 rounded-xl',
-              !board &&
-                '@min-[43rem]/detail:size-[60px] @min-[43rem]/detail:rounded-2xl',
-            )}
-          />
-        </div>
-        <div
-          className={cn(
-            'col-start-2 row-start-1 flex min-h-[52px] flex-wrap items-end justify-end gap-1 pb-px',
-            !board &&
-              '@min-[43rem]/detail:col-start-3 @min-[43rem]/detail:gap-2 @min-[43rem]/detail:pt-6',
-          )}
-        >
-          <FocusButton job={job} />
-          <Button
-            data-tracker-edit={board ? undefined : 'main'}
-            ref={editTriggerRef}
-            variant='ghost'
-            size='sm'
-            className={cn(
-              'h-9 w-8 p-0 text-muted-foreground',
-              !board &&
-                '@min-[52rem]/detail:w-auto @min-[52rem]/detail:border-border @min-[52rem]/detail:px-3 @min-[52rem]/detail:text-foreground',
-            )}
-            aria-label={board ? '修改职位名称' : '编辑职位信息'}
-            onClick={() => (board ? setRenaming(true) : startEditing())}
-          >
-            <Pencil className='size-[17px]' />
-            {!board && (
-              <span className='hidden @min-[52rem]/detail:inline'>编辑</span>
-            )}
-          </Button>
-          {stageMenu}
-          {!board && actions}
-        </div>
-        <div
-          className={cn(
-            'col-span-full min-w-0 pt-0.5',
-            !board &&
-              '@min-[43rem]/detail:col-span-1 @min-[43rem]/detail:col-start-2 @min-[43rem]/detail:row-start-1 @min-[43rem]/detail:pt-[18px]',
-          )}
-        >
+    <header className='flex min-w-0 flex-col gap-2.5 bg-background @min-[43rem]/detail:flex-row @min-[43rem]/detail:items-center @min-[43rem]/detail:gap-4'>
+      <div className='flex min-h-[62px] min-w-0 flex-1 items-center gap-[15px]'>
+        <CompanyBrand
+          job={job}
+          className='size-[35px] shrink-0 rounded-lg @min-[43rem]/detail:size-[43px] [@media(pointer:coarse)]:size-11'
+        />
+        <div className='min-w-0 flex-1'>
           {renaming ? (
             <PositionEditor job={job} onDone={finishRename} />
           ) : (
-            <h2
-              className={cn(
-                'text-[23px] leading-[35px] font-semibold tracking-tight wrap-anywhere',
-                !board &&
-                  '@min-[43rem]/detail:text-[27px] @min-[43rem]/detail:leading-9',
-              )}
-            >
+            <h2 className='text-[21px] leading-8 font-semibold tracking-[-0.5px] wrap-anywhere @min-[43rem]/detail:text-2xl'>
               {job.position}
             </h2>
           )}
-          <div className='flex min-h-[34px] flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground'>
+          <div className='mt-[5px] flex flex-wrap items-center gap-x-[9px] gap-y-1 text-[13px] leading-[19px] text-muted-foreground'>
             <CompanyDetails key={job.id} job={job} asName />
             {job.location && (
-              <span className='inline-flex min-w-0 max-w-full items-center gap-1.5 border-l pl-3 wrap-anywhere'>
-                <MapPin className='size-4 shrink-0' />
+              <span className='inline-flex min-w-0 items-center gap-[9px] wrap-anywhere before:h-3 before:shrink-0 before:border-l'>
                 {job.location}
               </span>
             )}
@@ -129,14 +61,44 @@ export function DetailHeader({
                 item && (
                   <span
                     key={key}
-                    className='inline-flex min-w-0 max-w-full items-center gap-3 wrap-anywhere before:size-1 before:shrink-0 before:rounded-full before:bg-muted-foreground/60'
+                    className='inline-flex min-w-0 items-center gap-3 wrap-anywhere'
                   >
+                    <span aria-hidden>·</span>
                     {item}
                   </span>
                 ),
             )}
           </div>
         </div>
+      </div>
+      <div
+        className={cn(
+          'flex flex-wrap items-center gap-1.5',
+          board && 'gap-[9px]',
+        )}
+      >
+        {board && stageMenu}
+        <FocusButton
+          job={job}
+          className={cn(
+            'aria-[pressed=false]:text-foreground @min-[43rem]/detail:h-9 @min-[43rem]/detail:w-[30px]',
+            board && 'ml-auto',
+          )}
+        />
+        <Button
+          data-tracker-edit={board ? undefined : 'main'}
+          ref={editTriggerRef}
+          variant={board ? 'ghost' : 'outline'}
+          size='sm'
+          className='gap-1.5 text-[13px] @min-[43rem]/detail:h-9 @min-[43rem]/detail:gap-[7px] @min-[43rem]/detail:text-sm [@media(pointer:coarse)]:min-h-11'
+          aria-label={board ? '修改职位名称' : '编辑职位信息'}
+          onClick={() => (board ? setRenaming(true) : startEditing())}
+        >
+          <Pencil aria-hidden className='size-3.5 @min-[43rem]/detail:size-4' />
+          编辑
+        </Button>
+        {!board && stageMenu}
+        {!board && actions}
       </div>
     </header>
   )

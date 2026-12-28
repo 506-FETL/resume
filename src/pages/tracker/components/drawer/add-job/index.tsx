@@ -2,6 +2,7 @@ import type { ViewMode } from '@/modules/tracker/contracts/jobs'
 import { DesktopForm } from './desktop-form'
 import { FirstEntry } from '../../first-entry'
 import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
+import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
 import { useAddJob } from './use-add-job'
 import {
   AlertDialog,
@@ -27,7 +28,6 @@ import {
   Drawer,
   DrawerContent,
   DrawerDescription,
-  DrawerFooter,
   DrawerHeader,
   DrawerTitle,
 } from '@/components/ui/drawer'
@@ -36,6 +36,7 @@ import { APPLICATION_STATUS_CONFIG } from '../../../const'
 import useTrackerStore from '../../../store'
 import { openTrackerTarget } from '../../../store/open-target'
 import { StackedForm } from '../job-editor/stacked-form'
+import { MobileEditorLayout } from '../job-editor/editor-layout'
 
 export default function AddJobDrawer({
   opener,
@@ -68,6 +69,7 @@ export default function AddJobDrawer({
     handleOpenChange,
   } = model
 
+  const busy = useDelayedBusy(submitting && (!embedded || isMobile))
   const fields = <StackedForm model={model} inline={inline} />
 
   const actions = (
@@ -86,10 +88,11 @@ export default function AddJobDrawer({
         ref={createButtonRef}
         className={cn((isMobile || inline) && 'h-11 w-full')}
         onClick={() => handleSubmit()}
+        aria-busy={submitting}
         disabled={submitting || extracting}
       >
-        {submitting && <Spinner data-icon='inline-start' />}
-        {submitting ? '正在添加…' : '添加职位'}
+        {busy && <Spinner aria-hidden data-icon='inline-start' />}
+        {busy ? '正在添加…' : '添加职位'}
       </Button>
     </>
   )
@@ -123,12 +126,7 @@ export default function AddJobDrawer({
                 填写职位和公司信息。
               </DrawerDescription>
             </DrawerHeader>
-            <div className='min-h-0 flex-1 scroll-py-4 overflow-y-auto px-4 py-5'>
-              {fields}
-            </div>
-            <DrawerFooter className='grid grid-cols-2 gap-3 border-t bg-background pt-3 pb-[max(env(safe-area-inset-bottom),1rem)]'>
-              {actions}
-            </DrawerFooter>
+            <MobileEditorLayout actions={actions}>{fields}</MobileEditorLayout>
           </DrawerContent>
         </Drawer>
       ) : (

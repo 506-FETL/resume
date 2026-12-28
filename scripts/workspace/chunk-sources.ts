@@ -78,6 +78,8 @@ export const workspaceSources: Record<string, string[]> = {
     'modules/experience/ui/appearance',
     'flows/share/const',
     'modules/tracker/ui/status',
+    'flows/tracker/layout',
+    'flows/tracker/components/view-toggle',
     'components/motion/animated-content',
     'components/motion/presence-item',
     'components/layout/page-layout',

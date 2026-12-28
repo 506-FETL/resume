@@ -1,5 +1,5 @@
-import { type MouseEvent, useLayoutEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
+import type { MouseEvent } from 'react'
+import { TRACKER_HEADER, TRACKER_ADD_BUTTON } from '@/flows/tracker/layout'
 import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { OverviewActions } from './overview'
 import { PageTitle } from '@/components/layout/page-layout'
@@ -9,7 +9,7 @@ import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import { TRACKER_PRIMARY_ACTION_TEXT } from '../../const'
 import { useTrackerOverview } from '../../hooks/use-tracker-overview'
 import useTrackerStore from '../../store'
-import { ViewToggle } from './view-toggle'
+import { ViewToggle } from '@/flows/tracker/components/view-toggle'
 import ResponseRate from '../response-rate'
 
 export default function TrackerHeader({
@@ -19,8 +19,6 @@ export default function TrackerHeader({
   jobs: JobApplication[]
   firstJob?: boolean
 }) {
-  const [host, setHost] = useState<HTMLElement | null>(null)
-
   const adding = useTrackerStore(
     (state) => state.addDrawerOpen && !state.quickAdd,
   )
@@ -30,10 +28,8 @@ export default function TrackerHeader({
   )
 
   const isMobile = useIsMobile()
-
-  useLayoutEffect(() => {
-    setHost(isMobile ? null : document.getElementById('tracker-page-header'))
-  }, [isMobile])
+  const viewMode = useTrackerStore((state) => state.viewMode)
+  const setViewMode = useTrackerStore((state) => state.setViewMode)
 
   const { stats, busy, error } = useTrackerOverview()
   const openAddDrawer = useTrackerStore((state) => state.openAddDrawer)
@@ -85,34 +81,32 @@ export default function TrackerHeader({
       ? '继续填写'
       : TRACKER_PRIMARY_ACTION_TEXT
 
-  const content = (
-    <div className='flex h-[60px] min-w-0 shrink-0 items-center gap-2 pr-2 @min-[48rem]/actions:h-[62px] @min-[52rem]/actions:gap-6 @min-[52rem]/actions:pr-4'>
-      <PageTitle className='shrink-0 text-lg sm:text-xl @min-[36rem]/actions:text-2xl'>
-        求职跟进
-      </PageTitle>
-      {!firstJob && (
-        <>
-          <ViewToggle />
-          <div className='flex min-w-0 flex-1 items-center gap-1 @min-[43rem]/actions:gap-3'>
-            {retry}
-            <OverviewActions jobs={jobs} />
-            <Button
-              id='tracker-add-job'
-              aria-label={label}
-              className='h-10 shrink-0 rounded-[10px] px-3 font-semibold @min-[43rem]/actions:ml-1 @min-[43rem]/actions:px-4'
-              variant={adding ? 'secondary' : 'default'}
-              onClick={addJob}
-            >
-              <Icon />
-              <span className='hidden @min-[38rem]/actions:inline'>
-                {label}
-              </span>
-            </Button>
-          </div>
-        </>
-      )}
-    </div>
+  return (
+    <header className='@container/actions shrink-0'>
+      <div className={TRACKER_HEADER}>
+        <PageTitle className='shrink-0'>求职跟进</PageTitle>
+        {!firstJob && (
+          <>
+            <ViewToggle viewMode={viewMode} onChange={setViewMode} />
+            <div className='flex min-w-0 flex-1 items-center gap-1 @min-[43rem]/actions:gap-3'>
+              {retry}
+              <OverviewActions jobs={jobs} />
+              <Button
+                id='tracker-add-job'
+                aria-label={label}
+                className={TRACKER_ADD_BUTTON}
+                variant={adding ? 'secondary' : 'default'}
+                onClick={addJob}
+              >
+                <Icon />
+                <span className='hidden @min-[38rem]/actions:inline'>
+                  {label}
+                </span>
+              </Button>
+            </div>
+          </>
+        )}
+      </div>
+    </header>
   )
-
-  return host ? createPortal(content, host) : content
 }

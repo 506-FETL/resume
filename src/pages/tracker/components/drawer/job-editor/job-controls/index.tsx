@@ -31,11 +31,9 @@ export function JobStage({ model, quick }: ControlProps) {
 
   if (model.mode === 'edit')
     return (
-      <span className='inline-flex h-9 items-center gap-2 rounded-[9px] bg-[#f4f4f8] px-3 text-sm font-semibold dark:bg-muted'>
+      <span className='inline-flex h-8 items-center gap-1.5 text-sm font-medium'>
         <Icon aria-hidden className='size-4' />
-        <span className='text-[13px] font-normal text-muted-foreground'>
-          阶段
-        </span>
+        <span className='sr-only'>当前阶段</span>
         {APPLICATION_STATUS_CONFIG[status].label}
       </span>
     )
@@ -59,26 +57,19 @@ export function JobStage({ model, quick }: ControlProps) {
         aria-label='申请状态'
         disabled={model.submitting}
         className={cn(
-          'rounded-[9px] border-transparent font-semibold shadow-none focus-visible:ring-2 focus-visible:ring-indigo-400/50 [&_[data-slot=select-chevron]]:size-3.5',
-          quick
-            ? 'gap-1 bg-indigo-500/10 px-1.5 text-[13px] text-indigo-900 hover:bg-indigo-500/15 dark:text-indigo-200 @max-[248px]/quick:[&>svg:first-child]:hidden'
-            : 'gap-2 bg-[#f4f4f8] px-3 hover:bg-indigo-500/10 data-[state=open]:bg-indigo-500/10 dark:bg-muted',
+          'font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 data-[state=open]:bg-muted [&_[data-slot=select-chevron]]:size-3.5',
+          quick &&
+            'gap-1 px-1.5 text-[13px] @max-[192px]/quick:px-1 @max-[248px]/quick:[&>svg:first-child]:hidden',
         )}
       >
         <Icon aria-hidden className='size-4' />
-        {!quick && (
-          <span
-            aria-hidden
-            className="text-[13px] font-normal text-muted-foreground before:content-['阶段']"
-          />
-        )}
         <SelectValue>{APPLICATION_STATUS_CONFIG[status].label}</SelectValue>
       </SelectTrigger>
       <SelectContent
         position='popper'
         align='start'
         collisionPadding={8}
-        className='min-w-44 rounded-xl'
+        className='min-w-40'
         style={{ animationDuration: `${reduce ? 0 : DURATION.fast}s` }}
       >
         <SelectGroup>
@@ -105,10 +96,9 @@ export function CancelButton({ model, quick }: ControlProps) {
       variant='ghost'
       onClick={model.handleCancel}
       disabled={model.submitting}
-      className={cn(
-        'text-muted-foreground',
-        quick ? 'h-6 px-1 text-[13px]' : 'h-[38px] px-3 text-[14.5px]',
-      )}
+      className={
+        quick ? 'h-6 px-1 text-[13px] text-muted-foreground' : undefined
+      }
     >
       取消
     </Button>
@@ -135,10 +125,10 @@ export function SubmitButton({ model, quick }: ControlProps) {
       }
       onClick={model.handleSubmit}
       className={cn(
-        'rounded-[9px] bg-foreground text-background hover:bg-foreground/85 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100',
+        'disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100',
         quick
-          ? 'h-8 gap-1.5 px-2 text-[13.5px]'
-          : 'h-[38px] min-w-[104px] px-4 text-[14.5px]',
+          ? 'h-8 gap-1 px-2 text-[13px] @max-[192px]/quick:px-1.5'
+          : 'min-w-20 px-3.5 focus-visible:ring-inset',
       )}
     >
       {busy && <Spinner aria-hidden />}

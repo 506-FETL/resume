@@ -40,6 +40,7 @@ export type ReadResumeContent = <T = Record<string, unknown>>(
 
 export function bindResumeContentReader(
   resolveBinding: ResolveTemplateBinding,
+  mode: 'read-only' | 'repair' = 'repair',
 ): ReadResumeContent {
   return async function readContent<T>(id: string, selector: string) {
     const { data, ownerId } = await readSelection(id, selector)
@@ -48,6 +49,13 @@ export function bindResumeContentReader(
       'template_binding' in data &&
       !readResumeListTemplateBinding(data.template_binding)
     ) {
+      // 工作台自动展示预览时，不能因读取旧简历改变它的编辑时间。
+      if (mode === 'read-only') {
+        data.template_binding = await resolveBinding(data.template_binding)
+
+        return data as T
+      }
+
       data.template_binding = await ensureCloudResumeTemplateBinding(
         resolveBinding,
         id,

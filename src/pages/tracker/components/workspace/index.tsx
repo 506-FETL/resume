@@ -16,10 +16,15 @@ import { loadAddJob } from '../drawer/add-job/load'
 function Loading() {
   return (
     <div aria-label='正在加载职位面板' role='status' className='space-y-5 p-6'>
-      <Skeleton className='h-5 w-20' />
-      <Skeleton className='h-24 w-full' />
-      <Skeleton className='h-7 w-3/5' />
-      <Skeleton className='h-5 w-4/5' />
+      <div className='flex items-center gap-4'>
+        <Skeleton className='size-10' />
+        <div className='flex flex-1 flex-col gap-2'>
+          <Skeleton className='h-6 w-3/5' />
+          <Skeleton className='h-3 w-2/5' />
+        </div>
+      </div>
+      <Skeleton className='h-5 w-full' />
+      <Skeleton className='h-8 w-4/5' />
       <Skeleton className='h-40 w-full' />
     </div>
   )
@@ -174,7 +179,11 @@ export function Workspace({
 
   return (
     <div
-      className='relative flex min-h-0 min-w-0 flex-1 overflow-hidden'
+      className={cn(
+        'relative flex min-h-0 min-w-0 flex-1 overflow-hidden',
+        list && split && '-ml-[7px]',
+        !list && split && '@min-[44rem]/workspace:[--tracker-board-inset:24px]',
+      )}
       onKeyDown={(event) => {
         if (
           event.key !== 'Escape' ||
@@ -213,8 +222,8 @@ export function Workspace({
             className={cn(
               'min-h-0 min-w-0 shrink-0 overflow-hidden border-l bg-background',
               list
-                ? 'w-[calc(100%-clamp(300px,32%,404px))]'
-                : 'w-[min(501px,max(420px,37%))] max-w-[63%]',
+                ? 'w-[calc(100%-clamp(300px,29cqi,380px)-7px)]'
+                : 'w-[clamp(380px,35.75%,468px)] max-w-[63%]',
               wide && 'w-[min(900px,67%)] max-w-[70%]',
               !reduce &&
                 'transition-[width] duration-(--ui-motion-base) ease-(--ui-motion-enter-ease)',

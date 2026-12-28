@@ -192,25 +192,19 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
     <section
       ref={sectionRef}
       tabIndex={-1}
-      className='flex flex-col gap-3 border-t pt-6 outline-none'
+      className='flex min-w-0 flex-col gap-3.5 outline-none'
     >
       <div className='flex items-center justify-between gap-2'>
-        <div className='flex items-center gap-2'>
-          <h3 className='text-[17px] font-semibold'>联系人</h3>
-          <span className='text-xs text-muted-foreground'>
-            {contacts.length}
-          </span>
-        </div>
+        <h3 className='text-[15px] leading-6 font-semibold'>联系人</h3>
         <Button
           variant='ghost'
-          size='sm'
-          className='h-8 text-indigo-600 dark:text-indigo-400'
+          size='icon-sm'
+          className='-my-1 justify-end border-0 [@media(pointer:coarse)]:size-11'
           aria-label='添加联系人'
           disabled={saving}
           onClick={handleAdd}
         >
-          <Plus className='size-3.5' />
-          添加
+          <Plus aria-hidden className='size-4' />
         </Button>
       </div>
 
@@ -218,7 +212,7 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
         animationKey={contacts.length === 0 ? 'empty' : 'contacts'}
       >
         {contacts.length === 0 ? (
-          <p className='text-sm text-muted-foreground'>暂无联系人</p>
+          <p className='text-[13px] text-muted-foreground'>暂无联系人</p>
         ) : (
           <ul className='flex flex-col divide-y'>
             <AnimatePresence initial={false} mode='popLayout'>
@@ -248,7 +242,7 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
                             layout: SPRING.layout,
                           }
                     }
-                    className='min-w-0 py-4'
+                    className='min-w-0 py-3.5 first:pt-0 last:pb-0'
                   >
                     <ContactRow
                       contact={contact}

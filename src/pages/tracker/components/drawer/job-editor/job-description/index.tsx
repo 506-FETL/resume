@@ -48,15 +48,17 @@ export function JobDescription({ model }: { model: EditorModel }) {
   return (
     <section className='min-w-0'>
       <div className='flex flex-wrap items-center justify-between gap-x-3'>
-        <h3 className='text-[16.5px] font-semibold @min-[760px]/create:text-lg'>
+        <h3 className='text-base font-semibold'>
           <label htmlFor={fieldId}>职位描述</label>
         </h3>
-        <div className='flex items-center gap-3 text-indigo-600 dark:text-indigo-300'>
+        <div className='flex items-center gap-1.5'>
           {!hasText && model.mode === 'add' && (
             <Button
               type='button'
               variant='ghost'
-              className='h-8 px-0.5 text-[13.5px] hover:text-inherit @min-[760px]/create:hidden'
+              size='sm'
+              className='text-[13px] text-muted-foreground'
+              disabled={submitting}
               onClick={sample}
             >
               填入示例
@@ -64,9 +66,10 @@ export function JobDescription({ model }: { model: EditorModel }) {
           )}
           <Button
             type='button'
-            variant='ghost'
+            variant='outline'
+            size='sm'
             ref={parseButtonRef}
-            className='h-8 gap-1.5 rounded-lg bg-indigo-500/10 px-2.5 text-[13.5px] font-semibold hover:bg-indigo-500/15 hover:text-inherit disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100'
+            className='gap-1.5 text-[13px] focus-visible:ring-inset'
             disabled={submitting || extracting || !hasText}
             aria-busy={extracting}
             aria-describedby={hasText ? 'jd-notice' : undefined}
@@ -77,35 +80,16 @@ export function JobDescription({ model }: { model: EditorModel }) {
           </Button>
         </div>
       </div>
-      <div className='relative mt-3 h-[116px] @min-[760px]/create:mt-[15px] @min-[760px]/create:h-[387px]'>
-        <Textarea
-          id={fieldId}
-          className='scrollbar-thin-subtle h-full resize-none rounded-xl px-[15px] py-2.5 text-sm leading-[23.5px] shadow-none [field-sizing:fixed] focus-visible:border-indigo-300 focus-visible:ring-3 focus-visible:ring-indigo-500/5 @min-[760px]/create:px-[19px] @min-[760px]/create:py-[17px] @min-[760px]/create:text-[15px]! @min-[760px]/create:leading-[1.76]'
-          placeholder='粘贴招聘原文，或直接填写'
-          maxLength={30000}
-          value={formData.jd_text}
-          onChange={(event) => handleChange('jd_text', event.target.value)}
-          disabled={submitting}
-        />
-        {!hasText && model.mode === 'add' && (
-          <div className='pointer-events-none absolute inset-x-0 top-[38%] hidden justify-items-center gap-1.5 @min-[760px]/create:grid'>
-            <img
-              alt=''
-              className='h-20 w-[103px]'
-              src='/tracker-art/paper.svg'
-            />
-            <Button
-              type='button'
-              variant='outline'
-              className='pointer-events-auto h-[33px] rounded-lg px-3 text-[13.5px] text-indigo-600 shadow-none dark:text-indigo-300'
-              onClick={sample}
-            >
-              填入示例原文
-            </Button>
-          </div>
-        )}
-      </div>
-      <div className='mt-1 min-h-6 text-[12.5px] leading-5 text-muted-foreground @min-[760px]/create:mt-2.5'>
+      <Textarea
+        id={fieldId}
+        className='scrollbar-thin-subtle mt-2 h-32 resize-none field-sizing-fixed px-3 py-2.5 text-sm leading-6 shadow-none @min-[43rem]/detail:mt-3 @min-[43rem]/detail:h-[clamp(18rem,45dvh,32rem)] @min-[43rem]/detail:px-4 @min-[43rem]/detail:py-3'
+        placeholder='粘贴招聘原文，或直接填写'
+        maxLength={30000}
+        value={formData.jd_text}
+        onChange={(event) => handleChange('jd_text', event.target.value)}
+        disabled={submitting}
+      />
+      <div className='mt-1.5 text-xs leading-5 text-muted-foreground empty:hidden'>
         {hasText && (
           <p id='jd-notice' className='flex items-center gap-1.5'>
             <ShieldCheck aria-hidden className='size-3.5 shrink-0' />
@@ -117,9 +101,7 @@ export function JobDescription({ model }: { model: EditorModel }) {
             role={extractError ? 'alert' : 'status'}
             className={cn(
               'flex items-center gap-1.5',
-              extractError
-                ? 'text-destructive'
-                : 'text-emerald-700 dark:text-emerald-400',
+              extractError ? 'text-destructive' : 'text-foreground',
             )}
           >
             {extractError ? (

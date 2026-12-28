@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { CrossListDragProvider } from '@/components/ui/cross-list-drag'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
+import { BOARD_COLUMN_GAP, BOARD_COLUMN_WIDTH } from '@/flows/tracker/layout'
 import { BOARD_COLUMNS } from '../../const'
 import useTrackerStore from '../../store'
 import { resolveTrackerMetricStatus } from '../../utils'
@@ -290,7 +291,7 @@ function BoardView({
           scrollAreas={scrollAreas}
           renderOverlay={renderOverlay}
         >
-          <div className='flex min-h-0 min-w-0 flex-1 gap-3 bg-background px-3 pt-5 @min-[760px]/tracker:px-6'>
+          <div className='flex min-h-0 min-w-0 flex-1 gap-3 bg-background pt-6 pr-[var(--tracker-board-inset,0px)]'>
             <motion.div
               layoutScroll
               ref={setBoard}
@@ -299,7 +300,12 @@ function BoardView({
               tabIndex={0}
               className='@container/board scrollbar-thin-subtle relative flex min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden overscroll-x-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
             >
-              <div className='flex w-full min-w-0 flex-none items-stretch gap-2.5 pb-1'>
+              <div
+                className={cn(
+                  'flex w-full min-w-0 flex-none items-stretch pb-1',
+                  BOARD_COLUMN_GAP,
+                )}
+              >
                 {columns.map(({ status }) => {
                   const highlighted = highlightedStatus === status
 
@@ -323,12 +329,10 @@ function BoardView({
                           columnElementsRef.current.set(status, element)
                         else columnElementsRef.current.delete(status)
                       }}
-                      className='flex min-h-0 w-full min-w-0 shrink-0 flex-col rounded-xl transition-colors @min-[460px]/board:w-[calc((100%-10px)/2)] @min-[770px]/board:w-[calc((100%-20px)/3)] @min-[1070px]/board:w-[calc((100%-30px)/4)]'
-                      style={{
-                        transitionDuration: reduceMotion
-                          ? '0s'
-                          : DURATION.fast + 's',
-                      }}
+                      className={cn(
+                        '@container/column group/column flex min-h-0 flex-col',
+                        BOARD_COLUMN_WIDTH,
+                      )}
                     >
                       <ColumnHeader
                         status={status}
@@ -365,7 +369,7 @@ function BoardView({
                       '展开' + label + '，' + counts(status) + ' 个职位'
                     }
                     onClick={() => toggleColumn(status)}
-                    className='flex h-auto w-11 shrink-0 flex-col justify-start gap-3 rounded-xl bg-muted/65 px-0 py-4 text-muted-foreground hover:bg-muted'
+                    className='flex h-auto w-11 shrink-0 flex-col justify-start gap-3 rounded-lg bg-muted/65 px-0 py-4 text-muted-foreground hover:bg-muted'
                   >
                     <ChevronRight className='size-4 rotate-180' />
                     <span className='[writing-mode:vertical-rl] text-sm font-medium tracking-wider'>

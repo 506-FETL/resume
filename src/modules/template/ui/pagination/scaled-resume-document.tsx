@@ -10,6 +10,7 @@ interface ScaledResumeDocumentProps {
   definition: TemplateDefinition
   appearance?: Partial<ResumeAppearanceConfig> | null
   contentVersion: string
+  firstPageOnly?: boolean
   documentRef?: Ref<HTMLDivElement>
   sourceRef?: Ref<HTMLDivElement>
   onStateChange?: ResumeDocumentStateChange
@@ -21,6 +22,7 @@ export default function ScaledResumeDocument({
   definition,
   appearance,
   contentVersion,
+  firstPageOnly,
   documentRef,
   sourceRef,
   onStateChange,
@@ -113,6 +115,7 @@ export default function ScaledResumeDocument({
               definition={definition}
               appearance={appearance}
               contentVersion={contentVersion}
+              firstPageOnly={firstPageOnly}
               documentRef={documentRef}
               sourceRef={sourceRef}
               onStateChange={onStateChange}

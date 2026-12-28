@@ -72,12 +72,12 @@ export default function ActivityTimeline({ job }: ActivityTimelineProps) {
       ref={sectionRef}
       tabIndex={-1}
       aria-label='跟进记录'
-      className='flex min-w-0 flex-col gap-5 outline-none'
+      className='group/history flex min-w-0 flex-col gap-[17px] outline-none'
     >
       <Collapsible open={adding} onOpenChange={setAdding}>
         <div className='flex flex-wrap items-center justify-between gap-2'>
-          <div className='flex items-center gap-2'>
-            <h3 className='text-[17px] font-semibold'>跟进记录</h3>
+          <div className='flex items-center gap-[9px]'>
+            <h3 className='text-base font-semibold'>跟进记录</h3>
             <span className='text-xs text-muted-foreground'>
               {job.activities.length} 条
             </span>
@@ -109,7 +109,10 @@ export default function ActivityTimeline({ job }: ActivityTimelineProps) {
                 <Button
                   variant='ghost'
                   size='sm'
-                  className='h-7 gap-1.5 px-2 text-xs'
+                  className='size-8 p-0 text-muted-foreground pointer-fine:opacity-0 pointer-fine:group-hover/history:opacity-100 pointer-fine:group-focus-within/history:opacity-100 [@media(pointer:coarse)]:size-11'
+                  style={{
+                    transitionDuration: `${reduce ? 0 : DURATION.fast}s`,
+                  }}
                   disabled={saving || adding}
                   aria-label='批量选择记录'
                   onClick={enterSelectMode}
@@ -123,11 +126,15 @@ export default function ActivityTimeline({ job }: ActivityTimelineProps) {
                   ref={triggerRef}
                   size='sm'
                   variant='ghost'
-                  className='gap-1 px-2 text-indigo-600 dark:text-indigo-400'
+                  className='gap-1.5 px-0.5 text-[13px] [@media(pointer:coarse)]:min-h-11'
                   disabled={saving}
                   aria-label={adding ? '收起添加记录' : '添加跟进记录'}
                 >
-                  {adding ? <X aria-hidden /> : <Plus aria-hidden />}
+                  {adding ? (
+                    <X aria-hidden className='size-3.5' />
+                  ) : (
+                    <Plus aria-hidden className='size-3.5' />
+                  )}
                   {adding ? '收起' : '添加'}
                 </Button>
               </CollapsibleTrigger>
@@ -180,9 +187,7 @@ export default function ActivityTimeline({ job }: ActivityTimelineProps) {
           className='flex shrink-0 grow flex-col'
         >
           {sorted.length === 0 ? (
-            <p className='flex flex-1 items-center justify-center rounded-lg border border-dashed bg-muted/20 px-3 py-6 text-center text-xs text-muted-foreground'>
-              暂无跟进记录
-            </p>
+            <p className='text-sm text-muted-foreground'>暂无跟进记录</p>
           ) : (
             <TimelineEntries model={model} />
           )}

@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils'
 import { useSearchParams } from 'react-router-dom'
 import { memo, useState, useEffect, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
@@ -22,6 +23,7 @@ import {
   TrackerAgendaSkeleton,
   TrackerContentSkeleton,
 } from '@/app/page-skeletons/tracker'
+import { TRACKER_LAYOUT } from '@/flows/tracker/layout'
 import { Agenda } from './components/agenda'
 import { DraftRow } from './components/list/draft-row'
 import TrackerToolbar from './components/toolbar'
@@ -223,7 +225,10 @@ function TrackerContent() {
   const left = (
     <main
       aria-label='职位工作区'
-      className='@container/tracker flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background'
+      className={cn(
+        '@container/tracker flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background',
+        desktopList && 'pl-[7px]',
+      )}
     >
       {!firstJob && (
         <TrackerToolbar board={board} visibleCount={visibleCount} />
@@ -292,12 +297,12 @@ function TrackerContent() {
       <div
         className={
           desktopList
-            ? 'flex min-h-0 flex-1 flex-col overflow-y-auto'
+            ? '-ml-[7px] flex min-h-0 flex-1 flex-col overflow-y-auto'
             : 'contents'
         }
       >
         {desktopList && (
-          <div className='shrink-0 px-3'>
+          <div className='shrink-0 pr-[17px]'>
             <DraftRow />
             <div id='tracker-quick-slot-list' className='pt-3 empty:hidden' />
           </div>
@@ -346,9 +351,7 @@ function TrackerContent() {
       <PageLayout
         workspace
         className={
-          isMobile
-            ? 'gap-4 [@media(max-height:500px)]:gap-2'
-            : 'max-w-none gap-0 p-0 sm:p-0 lg:px-0 [@media(max-height:500px)]:py-0'
+          isMobile ? 'gap-4 [@media(max-height:500px)]:gap-2' : TRACKER_LAYOUT
         }
       >
         {firstJob && isMobile ? (

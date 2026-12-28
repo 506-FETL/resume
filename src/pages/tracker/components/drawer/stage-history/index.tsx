@@ -41,11 +41,11 @@ export function StageHistory({
   const duration = end && first ? dayjs(end).diff(first, 'day') : null
 
   return (
-    <section className='space-y-4' aria-label='阶段记录'>
+    <section className='space-y-3' aria-label='阶段记录'>
       <div className='flex items-center justify-between gap-2'>
-        <h3 className='text-[17px] font-semibold'>阶段记录</h3>
+        <h3 className='text-[15px] leading-6 font-semibold'>阶段记录</h3>
         {duration !== null && duration >= 0 && (
-          <span className='text-sm text-muted-foreground'>
+          <span className='text-xs text-muted-foreground'>
             共 {duration} 天
           </span>
         )}
@@ -64,22 +64,21 @@ export function StageHistory({
                 onClick={() => onView(stage)}
                 aria-pressed={displayStage === stage}
                 className={cn(
-                  'h-auto w-full justify-start gap-3 rounded-xl px-2.5 py-3 text-left',
-                  displayStage === stage &&
-                    'bg-indigo-500/[0.08] text-indigo-600 dark:text-indigo-400',
+                  'h-auto w-full justify-start gap-2 rounded-lg px-2 py-2 text-left text-[13px] whitespace-normal wrap-anywhere',
+                  displayStage === stage && 'bg-muted text-foreground',
                 )}
               >
                 <Icon aria-hidden className='size-4 shrink-0' />
                 <span className='min-w-0 flex-1 space-y-1'>
-                  <span className='flex flex-wrap items-center gap-x-2 font-semibold'>
+                  <span className='flex flex-wrap items-center gap-x-1 font-medium'>
                     {STAGE_TITLE[stage]}
                     {current && (
-                      <span className='text-xs text-indigo-600 dark:text-indigo-400'>
+                      <span className='text-xs font-normal text-muted-foreground'>
                         · 当前
                       </span>
                     )}
                   </span>
-                  <span className='block text-[13px] font-normal opacity-80'>
+                  <span className='block text-xs font-normal text-muted-foreground'>
                     {date
                       ? dayjs(date).format(
                           dayjs(date).year() === today.year()
@@ -92,7 +91,7 @@ export function StageHistory({
                   </span>
                 </span>
                 {days !== null && days >= 0 && !(current && terminal) && (
-                  <span className='font-normal'>
+                  <span className='shrink-0 text-xs font-normal text-muted-foreground'>
                     {days === 0 ? '当天' : `${days} 天`}
                   </span>
                 )}

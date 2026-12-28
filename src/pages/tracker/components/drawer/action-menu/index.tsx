@@ -95,6 +95,11 @@ export function DrawerActionMenu({
           ref={triggerRef}
           variant={includeEdit ? 'outline' : 'ghost'}
           size={includeEdit ? 'icon' : 'icon-sm'}
+          className={
+            includeEdit
+              ? 'size-11'
+              : 'w-[30px] [@media(pointer:coarse)]:size-11'
+          }
           aria-label='更多操作'
         >
           <MoreHorizontal className='size-4' />

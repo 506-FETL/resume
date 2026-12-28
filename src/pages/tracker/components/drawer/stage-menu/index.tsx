@@ -23,7 +23,6 @@ import {
   TERMINAL_APPLICATION_STATUSES,
 } from '../../../const'
 import { getTrackerNextAction } from '../../../utils'
-
 import { STAGE_ICON } from './const'
 
 interface Props {
@@ -42,6 +41,7 @@ export function StageMenu({
   className,
 }: Props) {
   const { status } = job
+  const StatusIcon = STAGE_ICON[status]
   const next = getTrackerNextAction(job).targetStatus
   const reduce = useReducedMotion()
   const pendingRef = useRef<ApplicationStatus | null>(null)
@@ -63,10 +63,8 @@ export function StageMenu({
         key={stage}
         className={cn(
           'min-h-9 gap-3 rounded-md px-2.5',
-          stage === 'offer' && 'text-emerald-700 dark:text-emerald-400',
-          current && 'font-semibold text-indigo-600 dark:text-indigo-400',
-          stage === next &&
-            'bg-indigo-500/10 font-semibold text-indigo-600 dark:text-indigo-400',
+          current && 'font-semibold',
+          stage === next && 'bg-muted font-semibold',
         )}
         onSelect={() => {
           if (!current) pendingRef.current = stage
@@ -92,13 +90,19 @@ export function StageMenu({
       <DropdownMenuTrigger ref={triggerRef} asChild>
         {resultTrigger || (
           <Button
+            size='sm'
+            variant='outline'
             className={cn(
-              'h-9 min-w-28 gap-4 rounded-[9px] bg-foreground text-background hover:bg-foreground/90',
+              'gap-1.5 rounded-lg text-[13px] @min-[43rem]/detail:h-9 @min-[43rem]/detail:gap-[7px] @min-[43rem]/detail:text-sm [@media(pointer:coarse)]:min-h-11',
               className,
             )}
           >
+            <StatusIcon
+              aria-hidden
+              className='size-3.5 @min-[43rem]/detail:size-4'
+            />
             {APPLICATION_STATUS_CONFIG[status].label}
-            <ChevronDown aria-hidden className='size-4' />
+            <ChevronDown aria-hidden className='size-3.5' />
           </Button>
         )}
       </DropdownMenuTrigger>

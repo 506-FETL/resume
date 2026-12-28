@@ -51,7 +51,7 @@ export function TrackerSearch() {
         aria-label='搜索职位'
         value={draft}
         placeholder='搜索职位或公司'
-        className='h-9 rounded-lg border-0 pl-9 pr-9 shadow-none placeholder-shown:pr-1 dark:bg-transparent [&::-webkit-search-cancel-button]:appearance-none'
+        className='h-[34px] rounded-lg border-0 pl-9 pr-9 shadow-none placeholder-shown:pr-1 dark:bg-transparent [&::-webkit-search-cancel-button]:appearance-none'
         onChange={(event) => setDraft(event.target.value)}
         onCompositionStart={() => setComposing(true)}
         onCompositionEnd={() => setComposing(false)}
@@ -59,7 +59,7 @@ export function TrackerSearch() {
       <AnimatePresence initial={false}>
         {draft && (
           <PresenceDiv
-            className='absolute right-1 top-0.5'
+            className='absolute top-px right-1'
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

@@ -156,8 +156,7 @@ function FilterPanel({ close }: { close: () => void }) {
                 key={status}
                 className={cn(
                   'flex min-h-[34px] cursor-pointer items-center gap-2 rounded-lg px-1.5 text-sm hover:bg-muted [@media(pointer:coarse)]:min-h-11',
-                  checked &&
-                    'bg-indigo-500/10 font-semibold text-indigo-600 hover:bg-indigo-500/15 dark:text-indigo-300',
+                  checked && 'bg-muted font-semibold text-foreground',
                 )}
               >
                 <Checkbox
@@ -169,7 +168,7 @@ function FilterPanel({ close }: { close: () => void }) {
                         : current.filter((stage) => stage !== status),
                     )
                   }
-                  className='cursor-pointer border-slate-400 shadow-none data-[state=checked]:border-indigo-600 data-[state=checked]:bg-indigo-600 data-[state=checked]:text-white'
+                  className='cursor-pointer border-muted-foreground/60 shadow-none'
                 />
                 {label}
               </label>
@@ -259,7 +258,7 @@ export default function FilterMenu() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverAnchor asChild>
-        <div className='flex h-10 min-w-0 flex-1 items-center rounded-[10px] border border-[#dcdeed] bg-background pr-1 focus-within:border-ring dark:border-input'>
+        <div className='flex h-9 min-w-0 flex-1 items-center rounded-lg border border-input bg-background pr-0.5 shadow-xs focus-within:border-ring'>
           <TrackerSearch />
           <span className='mr-1 h-4 w-px shrink-0 bg-border' aria-hidden />
           <PopoverTrigger asChild>
@@ -270,9 +269,8 @@ export default function FilterMenu() {
                 active ? '筛选职位，已应用 ' + active + ' 个条件' : '筛选职位'
               }
               className={cn(
-                'gap-1.5 rounded-[7px] px-2 text-foreground/75 aria-expanded:bg-indigo-500/10 aria-expanded:text-indigo-600 dark:aria-expanded:text-indigo-300',
-                active &&
-                  'bg-indigo-500/10 text-indigo-600 dark:text-indigo-300',
+                'gap-[7px] rounded-md px-2 text-foreground/90',
+                active && 'bg-muted text-foreground',
               )}
             >
               <SlidersHorizontal className='size-[15px]' />
@@ -287,7 +285,7 @@ export default function FilterMenu() {
         sideOffset={7}
         collisionPadding={10}
         aria-labelledby='tracker-filter-heading'
-        className='max-h-(--radix-popover-content-available-height) w-[min(324px,calc(100vw-20px))] gap-3 overflow-y-auto overscroll-contain rounded-[14px] px-5 py-3.5 shadow-xl'
+        className='max-h-(--radix-popover-content-available-height) w-[min(324px,calc(100vw-20px))] gap-3 overflow-y-auto overscroll-contain rounded-xl px-5 py-3.5 shadow-xl'
         style={{
           animationDuration: (reduce ? 0 : DURATION.fast) + 's',
           animationTimingFunction: 'cubic-bezier(' + EASE.out.join(',') + ')',

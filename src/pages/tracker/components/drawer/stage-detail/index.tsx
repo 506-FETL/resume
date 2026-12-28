@@ -75,16 +75,16 @@ export default function DrawerStageDetail({
 
   return (
     <section
-      className='space-y-7'
+      className='space-y-5'
       aria-label={`${APPLICATION_STATUS_CONFIG[displayStage].label}详情`}
     >
       <header className='flex min-h-9 flex-wrap items-center justify-between gap-3'>
-        <div className='flex flex-wrap items-center gap-4'>
-          <h3 className='text-[19px] font-semibold'>
+        <div className='flex flex-wrap items-center gap-3'>
+          <h3 className='text-base font-semibold'>
             {STAGE_TITLE[displayStage]}
           </h3>
           {stateLabel && (
-            <span className='border-l pl-4 text-sm text-muted-foreground'>
+            <span className='border-l pl-3 text-[13px] text-muted-foreground'>
               {stateLabel}
             </span>
           )}
@@ -124,7 +124,7 @@ export default function DrawerStageDetail({
           }}
         >
           <div className='flex min-h-8 flex-wrap items-center justify-between gap-2'>
-            <h4 className='text-[16px] font-semibold'>阶段备注</h4>
+            <h4 className='text-[15px] font-semibold'>阶段备注</h4>
             {saveState?.status && saveState.status !== 'idle' && saveFeedback}
           </div>
           <WorkflowNotesEditor

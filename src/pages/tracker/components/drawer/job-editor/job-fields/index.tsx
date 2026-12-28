@@ -23,7 +23,7 @@ type FieldProps = {
 }
 
 const fieldStyle =
-  'rounded-none border-none shadow-none focus-within:shadow-[0_1px_0_var(--color-indigo-300)] dark:bg-transparent [&>input]:h-full [&>input]:px-0! [&>input]:py-0 [&>input]:text-ellipsis [&>input]:placeholder:font-medium [&>input]:placeholder:text-muted-foreground/85'
+  'rounded-none border-0 border-b border-transparent shadow-none hover:border-input focus-within:border-ring dark:bg-transparent [&>input]:h-full [&>input]:px-0! [&>input]:py-0 [&>input]:text-ellipsis [&>input]:placeholder:font-medium'
 
 function JobCombobox({
   model,
@@ -72,13 +72,13 @@ function JobCombobox({
           '[&>[data-slot=input-group-addon]]:hidden',
           title
             ? quick
-              ? 'h-[26px] [&>input]:text-base! [&>input]:font-semibold'
-              : 'h-[37px] [&>input]:text-[23px]! [&>input]:font-bold [&>input]:tracking-tight @min-[760px]/create:[&>input]:text-[28px]!'
-            : 'h-7 w-[150px] max-w-full [&>input]:text-[14.5px]! [&>input]:text-foreground/75',
+              ? 'h-6 [&>input]:text-[15px]! [&>input]:font-semibold'
+              : 'h-8 [&>input]:text-[21px]! [&>input]:font-semibold [&>input]:tracking-tight @min-[43rem]/detail:h-9 @min-[43rem]/detail:[&>input]:text-2xl!'
+            : 'h-7 w-36 max-w-full [&>input]:text-[13px]! [&>input]:text-foreground/75',
         )}
       />
       <ComboboxContent
-        className='min-w-52 rounded-xl'
+        className='min-w-52'
         style={{ animationDuration: `${reduce ? 0 : DURATION.fast}s` }}
       >
         <ComboboxList>
@@ -99,8 +99,8 @@ export function JobMark({ model, quick }: FieldProps) {
   const className = cn(
     'shrink-0',
     quick
-      ? 'mt-2 size-[35px] rounded-lg'
-      : 'size-12 rounded-xl @min-[880px]/create:size-[60px] @min-[880px]/create:rounded-2xl',
+      ? 'mt-0.5 size-6 rounded'
+      : 'size-[35px] rounded-lg @min-[43rem]/detail:size-[43px] [@media(pointer:coarse)]:size-11',
   )
 
   if (model.mode === 'edit')
@@ -133,12 +133,7 @@ export function JobFields({ model, quick }: FieldProps) {
   return (
     <div className='min-w-0 flex-1'>
       <JobCombobox field='position' model={model} quick={quick} />
-      <div
-        className={cn(
-          'flex min-w-0 items-center gap-3',
-          quick ? 'mt-0.5' : 'min-h-[34px] @min-[760px]/create:mt-1',
-        )}
-      >
+      <div className={cn('flex min-w-0 items-center gap-2', quick && 'mt-0.5')}>
         <div
           className={cn(
             'min-w-0',
@@ -150,6 +145,7 @@ export function JobFields({ model, quick }: FieldProps) {
           </label>
           <CompanyPicker
             id={companyId}
+            required
             compact
             allowCreate={model.mode === 'add'}
             name={formData.company}
@@ -163,16 +159,14 @@ export function JobFields({ model, quick }: FieldProps) {
             feedbackPlacement='inline'
             inputClassName={cn(
               fieldStyle,
-              'h-7 [&>input]:[field-sizing:content] [&>input]:w-auto [&>input]:min-w-16 [&>input]:flex-initial [&>input]:max-w-[calc(100%-28px)]',
-              quick
-                ? '[&>input]:text-sm! [&>input]:text-foreground/75'
-                : '[&>input]:text-[15px]! [&>input]:font-semibold @min-[760px]/create:[&>input]:text-base!',
+              'h-7 [&>input]:[field-sizing:content] [&>input]:w-auto [&>input]:min-w-14 [&>input]:flex-initial [&>input]:max-w-[calc(100%-28px)] [&>input]:text-[13px]!',
+              quick ? '[&>input]:text-foreground/75' : '[&>input]:font-medium',
             )}
           />
         </div>
         {!quick && (
-          <div className='flex min-w-0 items-center gap-1.5 text-muted-foreground before:mr-0.5 before:h-4 before:w-px before:shrink-0 before:bg-border'>
-            <MapPin aria-hidden className='size-4 shrink-0' />
+          <div className='flex min-w-0 items-center gap-1 text-muted-foreground before:mr-1 before:h-3 before:w-px before:shrink-0 before:bg-border'>
+            <MapPin aria-hidden className='size-3.5 shrink-0' />
             <JobCombobox field='location' model={model} />
           </div>
         )}

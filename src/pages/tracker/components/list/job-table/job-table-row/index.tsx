@@ -30,7 +30,7 @@ import {
   APPLICATION_STATUS_ORDER,
 } from '../../../../const'
 import useTrackerStore from '../../../../store'
-import { useFollowUpDate } from '../../follow-up-date'
+import { useFollowUp } from '../../../../hooks/use-follow-up'
 import { CompanyLogo } from '../../../company-logo'
 
 interface JobTableRowProps {
@@ -76,7 +76,7 @@ export const JobTableRow = memo(
     const reduce = useReducedMotion()
     const isPresent = useIsPresent()
     const statusConfig = APPLICATION_STATUS_CONFIG[job.status]
-    const date = useFollowUpDate(job)
+    const date = useFollowUp(job)?.date
 
     const handleRowClick = () => {
       if (!isPresent) return
@@ -119,26 +119,26 @@ export const JobTableRow = memo(
         data-current={current || undefined}
         className='group/row'
       >
-        <td className='py-[3px]'>
+        <td>
           <div
             data-tracker-list-job={job.id}
             onClick={handleRowClick}
             className={cn(
-              'relative flex min-h-[78px] min-w-0 cursor-pointer items-center gap-2.5 rounded-[13px] px-4 py-3 transition-colors',
+              'relative flex min-h-[73px] min-w-0 cursor-pointer items-center gap-3 rounded-[9px] p-3 transition-colors',
               current || isSelected
-                ? 'bg-[#efefff] dark:bg-indigo-500/15'
+                ? 'bg-muted'
                 : 'hover:bg-muted/55 focus-within:bg-muted/55',
               !current &&
                 !isSelected &&
-                'after:absolute after:-bottom-[3px] after:right-4 after:left-[69px] after:border-b after:border-border/65 group-last/row:after:hidden group-has-[+tr[data-current]]/row:after:hidden',
+                'after:absolute after:right-3 after:bottom-0 after:left-[50px] after:border-b after:border-border/70 group-has-[+tr[data-current]]/row:after:hidden',
             )}
             style={{ transitionDuration: (reduce ? 0 : DURATION.fast) + 's' }}
           >
-            <div className='grid size-9 shrink-0 place-items-center rounded-[9px]'>
+            <div className='grid size-[26px] shrink-0 place-items-center rounded-md'>
               {isSelectMode ? (
                 <Checkbox
                   checked={isSelected}
-                  className='size-[18px] cursor-pointer data-[state=checked]:border-indigo-600 data-[state=checked]:bg-indigo-600 data-[state=checked]:text-white'
+                  className='size-[18px] cursor-pointer border-muted-foreground/60'
                   aria-label={`选择 ${job.company} ${job.position}`}
                   onClick={(event) => event.stopPropagation()}
                   onCheckedChange={() => isPresent && toggleSelect(job.id)}
@@ -149,6 +149,7 @@ export const JobTableRow = memo(
                   company={job.company}
                   icon={Building2}
                   imgClassName='size-full rounded-[inherit]'
+                  letterClassName='text-[13px]'
                 />
               )}
             </div>
@@ -169,17 +170,15 @@ export const JobTableRow = memo(
               }}
             >
               <span
-                className='block truncate text-[15px] leading-6 font-semibold'
+                className={cn(
+                  'block truncate text-[15px] leading-[22px]',
+                  current && 'font-semibold',
+                )}
                 title={job.position}
               >
                 {job.position}
               </span>
-              <span
-                className={cn(
-                  'mt-1 flex min-w-0 items-center gap-1 text-sm leading-5 font-normal text-muted-foreground',
-                  current && 'font-medium text-indigo-600 dark:text-indigo-300',
-                )}
-              >
+              <span className='mt-[5px] flex min-w-0 items-center gap-1 text-[13px] leading-[19px] font-normal text-muted-foreground'>
                 <span className='truncate' title={job.company}>
                   {job.company}
                 </span>
@@ -193,7 +192,7 @@ export const JobTableRow = memo(
                     dateTime={job.next_action_date ?? undefined}
                     title={job.next_action || undefined}
                     className={cn(
-                      'text-[13px] font-medium tabular-nums',
+                      'text-xs font-medium tabular-nums',
                       date.tone,
                     )}
                   >
@@ -211,7 +210,7 @@ export const JobTableRow = memo(
                   job.focused_at && (
                     <Star
                       aria-hidden
-                      className='mr-2 size-4 fill-amber-300 text-amber-500'
+                      className='mr-2 size-3.5 fill-amber-300 text-amber-500'
                     />
                   )
                 ) : (
@@ -304,6 +303,7 @@ export const JobTableRow = memo(
                     <FocusButton
                       job={job}
                       className={cn(
+                        '[&_svg]:size-3.5',
                         !job.focused_at &&
                           'opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 [@media(pointer:coarse)]:opacity-100',
                       )}

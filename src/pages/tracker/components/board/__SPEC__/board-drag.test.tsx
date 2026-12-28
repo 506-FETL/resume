@@ -293,6 +293,18 @@ test('同列键盘快速反向让位时，焦点仍在拖动卡片上', () => {
   expect(drop).not.toHaveBeenCalled()
 })
 
+test('键盘进入空列时仅保留落点，取消后恢复本列的快速新增', () => {
+  const { card, key, slot } = setup(['a'], [])
+  const lane = card().parentElement!.nextElementSibling!
+
+  key('ArrowRight')
+  expect(lane).toContainElement(slot())
+  expect(lane).not.toHaveTextContent('快速新增')
+  key('Escape')
+  expect(lane).toHaveTextContent('快速新增')
+  expect(card()).toHaveFocus()
+})
+
 test('进入拖动时暂停列尾观察，取消后继续沿用原有分页', () => {
   const observe = vi.fn()
   const disconnect = vi.fn()

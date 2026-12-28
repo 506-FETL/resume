@@ -3,6 +3,7 @@ import { StageSection } from '../stage-section'
 import { Spinner } from '@/components/ui/spinner'
 import { ChevronDown } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
 import { Button } from '@/components/ui/button'
 import {
   Collapsible,
@@ -38,6 +39,8 @@ export function StackedForm({
   const editing = model.mode === 'edit'
   const controls = <StageSection model={model} />
   const reduceMotion = useReducedMotion()
+  const busy = useDelayedBusy(extracting)
+  const hasText = Boolean(formData.jd_text.trim())
 
   const sourceJob = useTrackerStore((state) =>
     state.jobs.find((job) => job.id === formData.referred_from_job_id),
@@ -49,12 +52,14 @@ export function StackedForm({
   }
 
   return (
-    <div className='space-y-5'>
+    <div className='space-y-4 [&_[data-slot=field]]:gap-2'>
       <FieldGroup className='gap-4'>
         <Field>
           <FieldLabel htmlFor='position'>
             职位名称
-            <span className='text-destructive'>*</span>
+            <span aria-hidden className='text-destructive'>
+              *
+            </span>
           </FieldLabel>
           <TrackerCombobox
             id='position'
@@ -67,10 +72,13 @@ export function StackedForm({
         <Field>
           <FieldLabel htmlFor='company'>
             公司名称
-            <span className='text-destructive'>*</span>
+            <span aria-hidden className='text-destructive'>
+              *
+            </span>
           </FieldLabel>
           <CompanyPicker
             id='company'
+            required
             value={formData.tracker_company_id}
             name={formData.company}
             confirmed={formData.companyConfirmed}
@@ -81,16 +89,20 @@ export function StackedForm({
         </Field>
       </FieldGroup>
       {formData.referred_from_job_id && (
-        <p className='text-sm text-muted-foreground'>
+        <p className='text-sm wrap-anywhere text-muted-foreground'>
           {editing
             ? `来自「${model.referralPosition || '原职位'}」的转岗或推荐。`
-            : `由「${sourceJob?.position ?? '原岗位'}」转岗 / 推荐，原岗位流程继续保留。`}
+            : `由「${sourceJob?.position ?? '原职位'}」转岗或推荐，原职位的流程将保留。`}
         </p>
       )}
       <Collapsible defaultOpen={!inline}>
         {inline && (
           <CollapsibleTrigger asChild>
-            <Button variant='link' type='button' className='group h-auto px-0'>
+            <Button
+              variant='ghost'
+              type='button'
+              className='group w-full justify-between px-0 text-muted-foreground hover:bg-transparent'
+            >
               粘贴职位描述
               <ChevronDown
                 className='size-4 transition-transform group-data-[state=open]:rotate-180'
@@ -102,33 +114,44 @@ export function StackedForm({
           </CollapsibleTrigger>
         )}
         <CollapsibleContent className='overflow-hidden' style={motionStyle}>
-          <div
-            className={inline ? 'space-y-3 px-1 pt-3 pb-1' : 'space-y-3 p-1'}
-          >
+          <div className='space-y-2 py-1'>
             <Field>
-              <FieldLabel htmlFor='new-job-jd'>职位描述（选填）</FieldLabel>
+              <FieldLabel
+                htmlFor='new-job-jd'
+                className={inline ? 'sr-only' : undefined}
+              >
+                职位描述（选填）
+              </FieldLabel>
               <Textarea
                 id='new-job-jd'
-                className='max-h-64'
+                className='max-h-64 min-h-24'
                 value={formData.jd_text}
                 maxLength={30000}
                 onChange={(event) => onChange('jd_text', event.target.value)}
-                placeholder='粘贴招聘信息，提取公司、职位等信息'
+                placeholder='粘贴招聘原文，或直接填写'
               />
             </Field>
 
             <div className='space-y-2'>
-              <p className='text-xs leading-5 text-muted-foreground'>
-                提取时会将职位描述发送到在线识别服务。
-              </p>
+              {hasText && (
+                <p
+                  id='new-job-notice'
+                  className='text-xs leading-5 text-muted-foreground'
+                >
+                  提取时会将职位描述发送到在线识别服务。
+                </p>
+              )}
               <Button
                 type='button'
                 variant='outline'
-                disabled={submitting || extracting || !formData.jd_text.trim()}
+                className='focus-visible:ring-inset'
+                aria-busy={extracting}
+                aria-describedby={hasText ? 'new-job-notice' : undefined}
+                disabled={submitting || extracting || !hasText}
                 onClick={extract}
               >
-                {extracting && <Spinner data-icon='inline-start' />}
-                {extracting ? '正在提取…' : '提取职位信息'}
+                {busy && <Spinner aria-hidden data-icon='inline-start' />}
+                {busy ? '正在提取…' : '提取职位信息'}
               </Button>
               {extractError && (
                 <p role='alert' className='text-sm text-destructive'>
@@ -157,7 +180,7 @@ export function StackedForm({
           </Button>
         </CollapsibleTrigger>
         <CollapsibleContent className='overflow-hidden' style={motionStyle}>
-          <FieldGroup className='gap-4 px-1 pt-3 pb-1'>
+          <FieldGroup className='gap-4 pt-3 pb-1'>
             {inline && controls}
             <Field>
               <FieldLabel htmlFor='location'>工作地点</FieldLabel>
@@ -179,7 +202,7 @@ export function StackedForm({
                 onChange={(event) =>
                   onChange('recruitment_batch', event.target.value)
                 }
-                placeholder='例如：2027 届秋招、研发二部'
+                placeholder='例如 2027 届秋招、研发二部'
               />
             </Field>
 
