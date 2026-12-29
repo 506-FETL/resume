@@ -1,4 +1,6 @@
-import { beforeEach, expect, it, vi } from 'vitest'
+import { useJobContextStore as jobs } from '@/store/tracker/job-context'
+import { deferred } from '../../../../tests/support/vitest/deferred'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   deleteLibraryResumes,
   prepareLibraryDeletion,
@@ -8,6 +10,7 @@ const state = vi.hoisted(() => ({
   libraryGeneration: 0,
   libraryAccountId: 'owner' as string | null,
   impact: vi.fn(),
+  readJob: vi.fn(),
   deleteResumes: vi.fn(),
   resumeId: 'active',
   clearCurrentResume: vi.fn(),
@@ -15,6 +18,10 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@/modules/resume/public/cloud-changes', () => ({
   readResumeDeletionImpact: state.impact,
+}))
+
+vi.mock('@/flows/tracker/job-context', () => ({
+  readJobContext: state.readJob,
 }))
 
 vi.mock('@/store/resume-library', () => ({
@@ -129,4 +136,88 @@ it('跨账号代次的删除回执不能清理新会话中的同一编号', asyn
   state.libraryGeneration += 2
   await done
   expect(state.clearCurrentResume).not.toHaveBeenCalled()
+})
+
+const job = {
+  id: 'job',
+  userId: 'owner',
+  company: '公司',
+  position: '开发',
+  jdText: '要求',
+  resumeId: 'active',
+  resumeName: '准备稿',
+  resumeType: null,
+}
+
+afterEach(() => {
+  jobs.getState().setContext(null)
+})
+
+it.each([
+  { removed: ['active'], unknown: [], resumeId: null },
+  { removed: ['active'], unknown: ['other'], resumeId: 'external' },
+])(
+  '确认删除原关联后只读取一次岗位，保留真实的后续关联 $resumeId',
+  async ({ removed, unknown, resumeId }) => {
+    jobs.getState().setContext(job)
+
+    const fresh = { ...job, resumeId }
+
+    state.readJob.mockResolvedValueOnce(fresh)
+    state.deleteResumes.mockResolvedValueOnce({ removed, unknown })
+    await deleteLibraryResumes(unknown.length ? [active, other] : [active])
+    expect(state.readJob).toHaveBeenCalledExactlyOnceWith('job')
+    expect(jobs.getState().context).toBe(fresh)
+  },
+)
+
+it('删除结果未知或等待回执期间切换岗位时不读回原岗位', async () => {
+  jobs.getState().setContext(job)
+
+  state.deleteResumes.mockResolvedValueOnce({
+    removed: ['other'],
+    unknown: ['active'],
+  })
+
+  await deleteLibraryResumes([active, other])
+  expect(jobs.getState().context).toBe(job)
+
+  state.deleteResumes.mockResolvedValueOnce({
+    removed: ['active'],
+    unknown: [],
+  })
+
+  const done = deleteLibraryResumes([active])
+  const next = { ...job, id: 'next' }
+
+  jobs.getState().setContext(next)
+  await done
+  expect(state.readJob).not.toHaveBeenCalled()
+  expect(jobs.getState().context).toBe(next)
+})
+
+it('删除已提交，岗位回读失败或迟到不把原绑定猜成空值，也不覆盖新选择', async () => {
+  jobs.getState().setContext(job)
+
+  const result = { removed: ['active'], unknown: [] }
+
+  state.deleteResumes.mockResolvedValue(result)
+  state.readJob.mockRejectedValueOnce(Error('岗位读取失败'))
+  await expect(deleteLibraryResumes([active])).resolves.toEqual(result)
+  expect(jobs.getState().context).toBe(job)
+
+  const pending = deferred<typeof job>()
+
+  state.readJob.mockReturnValueOnce(pending.promise)
+
+  const done = deleteLibraryResumes([active])
+
+  await vi.waitFor(() => expect(state.readJob).toHaveBeenCalledTimes(2))
+
+  const next = { ...job, resumeId: 'next' }
+
+  jobs.getState().setContext(next)
+  pending.resolve(job)
+  await done
+  expect(jobs.getState().context).toBe(next)
 })

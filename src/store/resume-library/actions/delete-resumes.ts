@@ -5,6 +5,55 @@ import type { OfflineResumeRecord } from '@/modules/resume/contracts/offline-rec
 import type { LibraryGet, LibrarySet } from '../library/types'
 import { toast } from 'sonner'
 
+// 切号会重置页面的删除标记，已经发出的请求仍需等到返回。离线稿由本机账户共用。
+const deleting = new Set<string>()
+
+function deletionKey(id: string, owner: string) {
+  return isOfflineResumeId(id) ? id : JSON.stringify([owner, id])
+}
+
+export function isDeletingResume(id: string, owner: string) {
+  return deleting.has(deletionKey(id, owner))
+}
+
+export function reserveDeletions(
+  set: LibrarySet,
+  get: LibraryGet,
+  ids: string[],
+) {
+  const { libraryGeneration, libraryAccountId, syncingIds, _localDeletingIds } =
+    get()
+
+  const owner = libraryAccountId ?? ''
+
+  const reserved = new Set(
+    ids.filter(
+      (id) =>
+        !syncingIds.has(id) &&
+        !_localDeletingIds.has(id) &&
+        !isDeletingResume(id, owner),
+    ),
+  )
+
+  for (const id of reserved) deleting.add(deletionKey(id, owner))
+
+  if (reserved.size)
+    set({ _localDeletingIds: new Set([..._localDeletingIds, ...reserved]) })
+
+  function release() {
+    for (const id of reserved) deleting.delete(deletionKey(id, owner))
+
+    if (!reserved.size || libraryGeneration !== get().libraryGeneration) return
+
+    const pending = new Set(get()._localDeletingIds)
+
+    for (const id of reserved) pending.delete(id)
+    set({ _localDeletingIds: pending })
+  }
+
+  return { reserved, release }
+}
+
 export async function deleteResumes(
   set: LibrarySet,
   get: LibraryGet,
@@ -24,20 +73,71 @@ export async function deleteResumes(
 
       if (!active()) return []
 
-      set((state) => ({
-        _localDeletingIds: new Set([
-          ...state._localDeletingIds,
-          ...items.map((item) => item.id),
-        ]),
-      }))
+      // 分包加载期间同步可能已经拿到了云端目标。未被阻止的项仍逐份返回结果。
+      const { reserved, release } = reserveDeletions(
+        set,
+        get,
+        items.map((item) => item.id),
+      )
 
-      return deleteOwnedResumes(owner, items, active)
+      const available = items.filter(({ id }) => reserved.has(id))
+
+      const skipped = items
+        .filter(({ id }) => !reserved.has(id))
+        .map(({ id }) => ({ id, status: 'busy' as const }))
+
+      if (!available.length) return skipped
+
+      try {
+        const removed = await deleteOwnedResumes(owner, available, active)
+
+        return [...removed, ...skipped]
+      } catch {
+        return [
+          ...available.map(({ id }) => ({ id, status: 'unknown' as const })),
+          ...skipped,
+        ]
+      } finally {
+        release()
+      }
     },
     removeLocal: async (targets, available) => {
       const { deleteOfflineResumes } =
         await import('@/modules/resume/public/offline-changes')
 
-      return deleteOfflineResumes({ source: 'library', targets, available })
+      if (!current()) return []
+
+      const { syncingIds } = get()
+
+      const { reserved, release } = reserveDeletions(
+        set,
+        get,
+        targets.map((item) => item.id),
+      )
+
+      const blocked = (id: string) => ({
+        id,
+        status: syncingIds.has(id)
+          ? ('unavailable' as const)
+          : ('busy' as const),
+      })
+
+      if (!reserved.size) return targets.map(({ id }) => blocked(id))
+
+      try {
+        // 保留同批次所有父子稿，事务内仍按实际关联、修订和同步状态检查。
+        const result = await deleteOfflineResumes({
+          source: 'library',
+          targets,
+          available: (id) => reserved.has(id) && available(id),
+        })
+
+        return result.map((item) =>
+          reserved.has(item.id) ? item : blocked(item.id),
+        )
+      } finally {
+        release()
+      }
     },
   })
 
@@ -63,13 +163,7 @@ export async function deleteResumes(
   const removed = new Set(result.removed)
 
   set((state) => {
-    const pending = new Set(state._localDeletingIds)
-
-    for (const { id, status } of receipts)
-      if (status !== 'removed') pending.delete(id)
-
     return {
-      _localDeletingIds: pending,
       resumes: state.resumes.filter((item) => !removed.has(item.resume_id)),
       offlineResumes: state.offlineResumes.filter(
         (item) => !removed.has(item.resume_id),

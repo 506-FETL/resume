@@ -5,10 +5,17 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import useResumeListStore from '@/store/resume-library'
+import type { ResumeListState } from '@/store/resume-library/types'
 import type { ResumeItem } from '@/store/resume-library/items/item'
 import useCurrentResumeStore from '@/store/resume/current'
 import { RESUME_BADGE_COLORS } from '@/flows/template/preview/badge'
 import { VariantBadge } from '../variant-badge'
+
+function readParent(state: ResumeListState, id: string) {
+  return id in state.libraryParents
+    ? state.libraryParents[id]
+    : state.libraryPreviousParents?.[id]
+}
 
 export function VariantDetails({
   resume,
@@ -20,7 +27,7 @@ export function VariantDetails({
   const parentId = resume.parent_resume_id
 
   const parent = useResumeListStore((s) =>
-    parentId ? s.libraryParents[parentId] : undefined,
+    parentId ? readParent(s, parentId) : undefined,
   )
 
   const parentError = useResumeListStore((s) =>
@@ -77,6 +84,7 @@ function VariantSource({
   error?: string
 }) {
   const navigate = useNavigate()
+  const syncing = useResumeListStore((s) => s.syncingIds.has(id))
 
   if (parent) {
     return (
@@ -85,10 +93,17 @@ function VariantSource({
         variant='link'
         size='sm'
         className='h-auto min-w-0 max-w-full px-0 py-0 text-xs font-normal text-muted-foreground'
+        disabled={syncing}
         onClick={() => {
+          // 来源链接可能还在退场，先核对当前列表里的原稿。
+          const state = useResumeListStore.getState()
+          const source = readParent(state, id)
+
+          if (!source || state.syncingIds.has(id)) return
+
           useCurrentResumeStore
             .getState()
-            .setCurrentResume(parent.resume_id, parent.type)
+            .setCurrentResume(source.resume_id, source.type)
 
           navigate('/resume/editor')
         }}

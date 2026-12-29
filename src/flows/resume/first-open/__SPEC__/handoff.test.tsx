@@ -45,7 +45,7 @@ function start() {
     return { click, list, scroll }
   }
 
-  return { root, original, finish }
+  return { root, original, finish, transfer }
 }
 
 test('页面接管后恢复滚动和创建入口焦点，首屏连点只交接一次', () => {
@@ -81,3 +81,110 @@ test.each(['Escape', 'link'])(
     ).toHaveFocus()
   },
 )
+
+test.each(['pointer', 'space'])(
+  '按压跨过接管边界，%s 抬起后的原生点击只交接一次',
+  async (kind) => {
+    const { root, original, transfer } = start()
+
+    original.focus()
+
+    if (kind === 'pointer')
+      fireEvent.pointerDown(original, {
+        button: 0,
+        isPrimary: true,
+        pointerId: 1,
+      })
+    else fireEvent.keyDown(original, { key: ' ' })
+
+    const ready = vi.fn()
+    const wait = transfer.waitForPress()
+
+    expect(wait).toBeDefined()
+
+    const done = wait!.then(ready)
+
+    await Promise.resolve()
+    expect(ready).not.toHaveBeenCalled()
+
+    if (kind === 'pointer') fireEvent.pointerUp(original, { pointerId: 1 })
+    else fireEvent.keyUp(original, { key: ' ' })
+
+    fireEvent.click(original)
+    await done
+
+    const resume = transfer()
+
+    root.innerHTML = '<button data-create-entry="new">新建</button>'
+
+    const click = vi.fn()
+
+    root.addEventListener('click', click)
+    resume()
+    expect(click).toHaveBeenCalledOnce()
+  },
+)
+
+test.each(['pointercancel', 'blur', 'visibilitychange', 'Escape'])(
+  '接管等待中的 %s 会立即放弃按压',
+  async (event) => {
+    const { original, transfer, finish } = start()
+
+    fireEvent.pointerDown(original, {
+      button: 0,
+      isPrimary: true,
+      pointerId: 1,
+    })
+
+    const pending = transfer.waitForPress()
+
+    expect(pending).toBeDefined()
+
+    if (event === 'Escape') fireEvent.keyDown(document, { key: 'Escape' })
+    else (event === 'blur' ? window : document).dispatchEvent(new Event(event))
+
+    await pending
+    expect(transfer.waitForPress()).toBeUndefined()
+    expect(finish().click).not.toHaveBeenCalled()
+  },
+)
+
+test.each(['focus', 'scroll', 'pointerleave', 'popstate', 'Escape'])(
+  '接管前 %s 取消按压，后续抬起不补点',
+  (reason) => {
+    const { root, original, transfer, finish } = start()
+
+    original.focus()
+
+    fireEvent.pointerDown(original, {
+      button: 0,
+      isPrimary: true,
+      pointerId: 1,
+    })
+
+    if (reason === 'focus') root.querySelector('a')!.focus()
+    else if (reason === 'Escape') fireEvent.keyDown(document, { key: 'Escape' })
+    else if (reason === 'pointerleave')
+      fireEvent.pointerLeave(document, { pointerId: 1 })
+    else (reason === 'scroll' ? root : window).dispatchEvent(new Event(reason))
+
+    expect(transfer.waitForPress()).toBeUndefined()
+    fireEvent.pointerUp(original, { pointerId: 1 })
+    fireEvent.click(original, { detail: 1 })
+    expect(finish().click).not.toHaveBeenCalled()
+  },
+)
+
+test('WebKit 鼠标按下让焦点暂时回到外层滚动区时仍等原生点击', () => {
+  const { root, original, transfer, finish } = start()
+  const viewport = root.querySelector<HTMLElement>('[data-opening-scroll]')!
+
+  viewport.tabIndex = -1
+  original.focus()
+  fireEvent.pointerDown(original, { button: 0, isPrimary: true, pointerId: 1 })
+  viewport.focus()
+  expect(transfer.waitForPress()).toBeDefined()
+  fireEvent.pointerUp(original, { pointerId: 1 })
+  fireEvent.click(original)
+  expect(finish().click).toHaveBeenCalledOnce()
+})

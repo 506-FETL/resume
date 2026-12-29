@@ -1,4 +1,4 @@
-import type { MouseEventHandler } from 'react'
+import { useCallback, type MouseEventHandler, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import { CloudUpload, GitBranch, LayoutTemplate, Plus } from 'lucide-react'
 import { LibraryHeading } from '@/flows/resume/first-open/library'
@@ -13,6 +13,7 @@ export default function HeadBars({
   pending,
   showTemplates,
   offlineCount,
+  resultsRef,
   emptyLibrary,
 }: {
   authPending: boolean
@@ -20,6 +21,7 @@ export default function HeadBars({
   pending: number
   showTemplates: boolean
   offlineCount: number
+  resultsRef: RefObject<HTMLDivElement | null>
   emptyLibrary: boolean
 }) {
   const libraryCountsError = useResumeListStore((s) => s.libraryCountsError)
@@ -27,6 +29,19 @@ export default function HeadBars({
   const loadLibraryCounts = useResumeListStore((s) => s.loadLibraryCounts)
   const setShowSyncDialog = useResumeListStore((s) => s.setShowSyncDialog)
   const setDerivedJobsOpen = useResumeListStore((s) => s.setDerivedJobsOpen)
+
+  const syncButtonRef = useCallback(
+    (button: HTMLButtonElement | null) => {
+      if (!button) return
+
+      // 用户可能先关窗，上传成功后按钮才消失。已移到别处的焦点保持不变。
+      return () => {
+        if (document.activeElement === button)
+          resultsRef.current?.focus({ preventScroll: true })
+      }
+    },
+    [resultsRef],
+  )
 
   const running = useJdVariantStore((s) =>
     Object.values(s.tasks).some(
@@ -51,9 +66,14 @@ export default function HeadBars({
         )}
         {offlineCount > 0 && (
           <Button
+            ref={syncButtonRef}
             variant='ghost'
             className='text-muted-foreground max-lg:size-9 max-[360px]:size-8! sm:text-[13px]'
-            onClick={() => setShowSyncDialog(true)}
+            onClick={(event) => {
+              // WebKit 点按按钮时不会自动聚焦，须在弹窗记录入口之前设置。
+              event.currentTarget.focus({ preventScroll: true })
+              setShowSyncDialog(true)
+            }}
             title={`同步本地简历 (${offlineCount})`}
           >
             <CloudUpload />

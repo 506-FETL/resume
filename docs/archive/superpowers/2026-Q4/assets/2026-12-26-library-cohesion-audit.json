@@ -1,0 +1,393 @@
+{
+  "date": "2026-12-26",
+  "scope": "原试点工作树。合成样本，Chromium 147.0.7727.15，生产包使用真实 IndexedDB 及本机受控接口，不连接生产。以下包含故障复现，不代表业务验收通过。",
+  "manifestSha256": {
+    "phase1": "2b5945563d9ff71d640446f25cb356b1ee46ba34e8af9bc7156f369495147eda",
+    "phase2BeforeGate": "3d6ccb2d3b0fd43a75a2d95496b142bfe1548e50cb0a95f9791a2b98b79de357",
+    "phase2AfterGate": "14e04826f4b0c55d3d2eb8ab75523368642451cbe33478e41bd3e1671c276ba9"
+  },
+  "phase2AfterGateSourceSha256": "4ddfd58f13f3db2ad6b423c89a1e11203c7e3056021ecc02b9327a14e576fb1c",
+  "gateDiff": [
+    {
+      "path": "src/flows/tracker/components/job-context/index.tsx",
+      "before": "c0cb3a83480ebc8ec18e0570d9c022c7678ab97d97e9a0c31f8a3ba8f119c22f",
+      "after": "52b3c22537b443ca8ed10578741f2a83633d4b2e25238a528b2598e71525d0b9"
+    },
+    {
+      "path": "src/flows/tracker/components/job-context/__SPEC__/job-context.test.tsx",
+      "before": "147cd400e086ee452ee9acde484d2703fa9b855128f92b0980c18f68260ce099",
+      "after": "5fd778d436e783e2e190a4635bda40871e1fc897b0c7057fd610c559841c6bb9"
+    },
+    {
+      "path": "tests/browser/library/library-coordination.spec.ts",
+      "before": "2cb8c2b23b1f5922a49f661abe1d3311e2cd9921362b488e8af053d163dd012f",
+      "after": "c8b79294462e4f0c8cd92298d22e9fa6f57999ddeb33252f23b214ce9368363b"
+    }
+  ],
+  "gate": {
+    "method": "仅共享入口修复前后。延后编辑器分包，等旧页退场、读取返回后检查编辑器与岗位栏，在原地址触发同状态重绘。reads 为选择后新增的岗位 GET。",
+    "paired": [
+      {
+        "hasBar": false,
+        "emptyAfterRerender": true,
+        "version": "before",
+        "intercepted": true,
+        "selected": true,
+        "reads": 2,
+        "actual": "correct"
+      },
+      {
+        "hasBar": true,
+        "emptyAfterRerender": false,
+        "version": "after",
+        "intercepted": true,
+        "selected": true,
+        "reads": 1,
+        "actual": "correct"
+      },
+      {
+        "hasBar": false,
+        "emptyAfterRerender": true,
+        "version": "before",
+        "intercepted": true,
+        "selected": true,
+        "reads": 2,
+        "actual": "correct"
+      },
+      {
+        "hasBar": true,
+        "emptyAfterRerender": false,
+        "version": "after",
+        "intercepted": true,
+        "selected": true,
+        "reads": 1,
+        "actual": "correct"
+      },
+      {
+        "hasBar": false,
+        "emptyAfterRerender": true,
+        "version": "before",
+        "intercepted": true,
+        "selected": true,
+        "reads": 2,
+        "actual": "correct"
+      },
+      {
+        "hasBar": true,
+        "emptyAfterRerender": false,
+        "version": "after",
+        "intercepted": true,
+        "selected": true,
+        "reads": 1,
+        "actual": "correct"
+      }
+    ],
+    "lazyGateDuringNavigation": [
+      {
+        "after": true,
+        "reads": 1,
+        "hasBar": true,
+        "empty": false,
+        "name": true
+      },
+      {
+        "after": true,
+        "reads": 1,
+        "hasBar": true,
+        "empty": false,
+        "name": true
+      },
+      {
+        "after": true,
+        "reads": 1,
+        "hasBar": true,
+        "empty": false,
+        "name": true
+      }
+    ],
+    "newUnitTests": 4,
+    "entryTestsBeforeFailed": 2,
+    "entryTestsAfterPassed": 6
+  },
+  "browser": {
+    "versions": "before=true 为第一阶段归档生产包，false 为修复岗位入口后的第二阶段。均为 1440px。仅合成数据。",
+    "syncNotes": "legacy=false 时两份同名稿保持默认全选，模拟本地删除 A、新增 C，首次上传 B 返回 400 且未写入，用户再次按原按钮。checked 为全选及两项，uploads 只计模拟成功，extra 指是否发送 C，stillLocal 指本地是否保留 C。legacy=true 时只给一份含旧键自我评价的稿，payload 为请求是否含原文，remaining 为本地剩余行数。",
+    "sync": [
+      {
+        "before": true,
+        "legacy": false,
+        "checked": ["true", "true", "true"],
+        "uploads": 1,
+        "firstReused": true,
+        "extra": false,
+        "stillLocal": true
+      },
+      {
+        "before": false,
+        "legacy": false,
+        "checked": ["true", "true", "true"],
+        "uploads": 2,
+        "firstReused": true,
+        "extra": true,
+        "stillLocal": false
+      },
+      {
+        "before": true,
+        "legacy": false,
+        "checked": ["true", "true", "true"],
+        "uploads": 1,
+        "firstReused": true,
+        "extra": false,
+        "stillLocal": true
+      },
+      {
+        "before": false,
+        "legacy": false,
+        "checked": ["true", "true", "true"],
+        "uploads": 2,
+        "firstReused": true,
+        "extra": true,
+        "stillLocal": false
+      },
+      {
+        "before": true,
+        "legacy": true,
+        "hasOriginal": true,
+        "payload": false,
+        "remaining": 0,
+        "uploaded": 1
+      },
+      {
+        "before": false,
+        "legacy": true,
+        "hasOriginal": true,
+        "payload": false,
+        "remaining": 0,
+        "uploaded": 1
+      },
+      {
+        "before": true,
+        "legacy": true,
+        "hasOriginal": true,
+        "payload": false,
+        "remaining": 0,
+        "uploaded": 1
+      },
+      {
+        "before": false,
+        "legacy": true,
+        "hasOriginal": true,
+        "payload": false,
+        "remaining": 0,
+        "uploaded": 1
+      }
+    ],
+    "creationNotes": "按压均在首屏、跨接管、均在正式页面。保持鼠标位置，跨接管时没有 click。",
+    "creation": [
+      {
+        "before": true,
+        "mode": "opening",
+        "opened": true,
+        "samePosition": true,
+        "events": [
+          "pointerdown@choose:static",
+          "mousedown@choose:static",
+          "focusin@choose:static",
+          "pointerup@choose:static",
+          "click@choose:static",
+          "focusout@choose:static",
+          "focusin@choose:formal",
+          "click@choose:formal"
+        ]
+      },
+      {
+        "before": true,
+        "mode": "straddle",
+        "opened": false,
+        "samePosition": true,
+        "events": [
+          "pointerdown@choose:static",
+          "mousedown@choose:static",
+          "focusin@choose:static",
+          "focusout@choose:static",
+          "focusin@choose:formal",
+          "pointerup@choose:formal"
+        ]
+      },
+      {
+        "before": true,
+        "mode": "formal",
+        "opened": true,
+        "samePosition": true,
+        "events": [
+          "pointerdown@choose:formal",
+          "mousedown@choose:formal",
+          "focusin@choose:formal",
+          "pointerup@choose:formal",
+          "click@choose:formal",
+          "focusout@choose:formal",
+          "focusin@BUTTON:static"
+        ]
+      },
+      {
+        "before": false,
+        "mode": "opening",
+        "opened": true,
+        "samePosition": true,
+        "events": [
+          "pointerdown@choose:static",
+          "mousedown@choose:static",
+          "focusin@choose:static",
+          "pointerup@choose:static",
+          "click@choose:static",
+          "focusout@choose:static",
+          "focusin@choose:formal",
+          "click@choose:formal"
+        ]
+      },
+      {
+        "before": false,
+        "mode": "straddle",
+        "opened": false,
+        "samePosition": true,
+        "events": [
+          "pointerdown@choose:static",
+          "mousedown@choose:static",
+          "focusin@choose:static",
+          "focusout@choose:static",
+          "focusin@choose:formal",
+          "pointerup@choose:formal"
+        ]
+      },
+      {
+        "before": false,
+        "mode": "formal",
+        "opened": true,
+        "samePosition": true,
+        "events": [
+          "pointerdown@choose:formal",
+          "mousedown@choose:formal",
+          "focusin@choose:formal",
+          "pointerup@choose:formal",
+          "click@choose:formal",
+          "focusout@choose:formal",
+          "focusin@BUTTON:static"
+        ]
+      }
+    ],
+    "listNotes": "selection 为多选后同步全部，paging 为 11 份云端稿的第 2 页首次失败后点击重试，secondReads 是第 2 页的总请求次数。stale 为搜索明细失败后全选本页，count 表示界面显示已选 10 份。只检查删除按钮，未点击。",
+    "list": [
+      {
+        "before": true,
+        "mode": "selection",
+        "cloud": 2,
+        "local": 0,
+        "stillSelected": true,
+        "canDelete": true
+      },
+      {
+        "before": false,
+        "mode": "selection",
+        "cloud": 2,
+        "local": 0,
+        "stillSelected": true,
+        "canDelete": true
+      },
+      {
+        "before": true,
+        "mode": "paging",
+        "secondReads": 1,
+        "stillFirst": true,
+        "numberOfRows": 10
+      },
+      {
+        "before": false,
+        "mode": "paging",
+        "secondReads": 1,
+        "stillFirst": true,
+        "numberOfRows": 10
+      },
+      {
+        "before": true,
+        "mode": "stale",
+        "rows": 10,
+        "count": true,
+        "canDelete": true
+      },
+      {
+        "before": false,
+        "mode": "stale",
+        "rows": 10,
+        "count": true,
+        "canDelete": true
+      }
+    ]
+  },
+  "controlled": {
+    "method": "两版各 11 组临时诊断，真实弹窗或 Store 接内存 IndexedDB，模拟云端接口、订阅与回执先后。preInsert、legacy 使用真实上传实现和模拟客户端。输出仅保留合成标识与计数。两版入口适配原有签名，旧版 toast.promise 执行回调。以下保留诊断观测，未纳入永久回归套件。",
+    "keys": {
+      "candidate": "重读后的 ID、勾选和首次上传调用数",
+      "retry": "两次提交累计上传调用数及 C 是否还在本地",
+      "variant": "传出元信息、选项、派生字段、是否保留子稿",
+      "parent": "是否保留父稿、子稿原引用",
+      "echo": "分页读取数、上传数",
+      "pagination": "重试前后的页码、错误、累计请求数",
+      "race": "外删等待期间和返回后的云端 ID",
+      "copied": "是否保留来源稿、源与目标的检查记录值",
+      "deleteRemote": "主动删除数、本地是否存在、模拟云端剩余、提示",
+      "filter": "换号后仍选中的分类",
+      "preInsert": "查重时 A→B→A 后的插入数、归属、本地是否还在、旧成功提示数",
+      "legacy": "旧键可读、是否上传、是否保留本地稿、指针是否仍指向来源"
+    },
+    "phase1": [
+      "candidate [ 'local-b', 'local-a' ] [ 'true', 'true', 'true' ] 1",
+      "retry 2 true",
+      "variant [ 'display_name', 'description' ] [ 'resumeId', 'expectedOwner' ] [] child kept false",
+      "parent false local-a",
+      "echo 2 1",
+      "pagination [ 1, '第 2 页读取失败', 2 ] [ 1, null, 2 ]",
+      "race [ 'new', 'gone', 'old' ] [ 'old' ]",
+      "copied false 稍后 首次",
+      "deleteRemote 1 local false cloud 0 success [ '已删除 1 份云端简历', '已同步 1 个简历到云端' ]",
+      "filter variants",
+      "preInsert 1 u local false success 0",
+      "legacy true sent false local false pointer true"
+    ],
+    "phase2": [
+      "candidate [ 'local-c', 'local-b' ] [ 'true', 'true', 'true' ] 1",
+      "retry 3 false",
+      "variant [ 'display_name', 'description' ] [ 'resumeId', 'expectedOwner' ] [] child kept false",
+      "parent false local-a",
+      "echo 2 1",
+      "pagination [ 1, '第 2 页读取失败', 2 ] [ 1, null, 2 ]",
+      "race [ 'new', 'gone', 'old' ] [ 'old' ]",
+      "copied false 稍后 首次",
+      "deleteRemote 1 local false cloud 0 success [ '已删除 1 份云端简历', '已同步 1 个简历到云端' ]",
+      "filter variants",
+      "preInsert 1 u local true success 0",
+      "legacy true sent false local false pointer true"
+    ]
+  },
+  "validation": {
+    "architecture": 52,
+    "vitest": 2183,
+    "chromium": 241,
+    "coveredLines": 37119,
+    "allLines": 38943,
+    "webkitScoped": 26,
+    "smokePassedOf138": [137, 137, 138],
+    "smokeFailureBeforeFontChecks": [
+      "editor-font-print IBM Plex Sans SC",
+      "editor-fonts 预览与富文本"
+    ],
+    "fontRetryPassed": 3,
+    "localSeo": 50,
+    "deployment": 35,
+    "deno": "2.9.9",
+    "denoTests": 12,
+    "edgeBundles": 9,
+    "postgres17Tests": 29,
+    "migrationReplay": "本次沿用同阶段完整迁移与权限记录，见 2026-12-26-library-cohesion-local.json，本次仅重跑 29 项专用库事务。",
+    "diaVersionHttp": 404
+  }
+}

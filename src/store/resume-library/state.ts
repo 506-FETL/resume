@@ -1,15 +1,15 @@
 import type { ResumeListState } from './types'
 import { create } from 'zustand'
 import { createResumeListSlice } from './listing/resume-list'
-import { createResumeSyncSlice } from './actions/resume-sync'
+import { createResumeChangesSlice } from './actions/resume-changes'
 import { createResumeUiSlice } from './selection/resume-ui'
 import { createTemplateNamesSlice } from './items/template-names'
 import { createResumeLibrarySlice } from './library'
 import { accountIdentity } from '@/modules/identity/public/account'
 
-const useResumeListStore = create<ResumeListState>()((set, get) => ({
-  ...createResumeListSlice(set, get),
-  ...createResumeSyncSlice(set, get),
+const useResumeListStore = create<ResumeListState>()((set, get, store) => ({
+  ...createResumeListSlice(set, get, store.subscribe),
+  ...createResumeChangesSlice(set, get),
   ...createResumeUiSlice(set),
   ...createTemplateNamesSlice(set, get),
   ...createResumeLibrarySlice(set, get),
@@ -21,24 +21,7 @@ accountIdentity.subscribe((state, previous) => {
 
   if (accountId === previous.userId) return
 
-  const store = useResumeListStore.getState()
-
-  store.cancelLoad()
-  store.resetLibraryAccount(accountId)
-
-  useResumeListStore.setState({
-    accountId,
-    resumes: [],
-    offlineResumes: [],
-    loading: true,
-    loadError: null,
-    syncingIds: new Set(),
-    isSyncing: false,
-    showSyncDialog: false,
-    derivePendingFor: null,
-    derivedJobsOpen: false,
-    _localDeletingIds: new Set(),
-  })
+  useResumeListStore.getState().resetLibraryAccount(accountId)
 })
 
 export default useResumeListStore

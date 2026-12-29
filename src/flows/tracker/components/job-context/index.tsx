@@ -27,8 +27,12 @@ import useUserStore from '@/store/user'
 export function JobContextGate({ children }: { children: ReactNode }) {
   const [params] = useSearchParams()
   const location = useLocation()
+  // 工作台按路径保留退场页。旧页会看到新地址，但岗位只由新页读取。
+  const [pagePath] = useState(location.pathname)
+  const leaving = pagePath !== location.pathname
   const jobId = params.get('jobId')
   const userId = useUserStore((state) => state.currentUser?.id ?? null)
+  const revision = useUserStore((state) => state.accountRevision)
 
   const [state, setState] = useState<{
     key: string
@@ -41,17 +45,20 @@ export function JobContextGate({ children }: { children: ReactNode }) {
   const historyPage = isHistoryPage(location.pathname)
   const includeDescription = !historyPage && !isOptimizePage(location.pathname)
 
-  const key = `${userId}:${jobId}:${location.pathname}:${attempt}`
+  const key = `${revision}:${userId}:${jobId}:${location.pathname}:${attempt}`
 
   useEffect(() => {
-    const controller = new AbortController()
-    let cancelled = false
+    // 退出中返回原页时也要重新核验，不能沿用上次的就绪状态。
+    setState({ key, error: null, ready: false })
+
+    if (leaving) return
 
     useJobContextStore.getState().setContext(null)
 
     if (!jobId) return
 
-    setState({ key, error: null, ready: false })
+    const controller = new AbortController()
+    let cancelled = false
 
     readJobContext(jobId, controller.signal, includeDescription)
       .then((context) => {
@@ -86,7 +93,7 @@ export function JobContextGate({ children }: { children: ReactNode }) {
       controller.abort()
       useJobContextStore.getState().setContext(null)
     }
-  }, [jobId, key, includeDescription, historyPage])
+  }, [jobId, key, includeDescription, historyPage, leaving])
 
   if (!jobId) return children
   if (state.key !== key || (!state.ready && !state.error))

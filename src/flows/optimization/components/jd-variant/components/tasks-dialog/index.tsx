@@ -1,3 +1,4 @@
+import type { VariantTask } from '@/store/jd-variant'
 import { useDerivedTasks } from './use-derived-tasks'
 import { CircleAlert, GitBranch } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
@@ -29,12 +30,16 @@ export interface DerivedJobsDialogProps {
   open: boolean
   returnFocusTo?: HTMLElement | null
   onOpenChange: (next: boolean) => void
+  onShowProgress: (task: VariantTask) => void
+  onRetryDraft: (parentResumeId: string, draftId: string) => void
 }
 
 export function DerivedJobsDialog({
   open,
   returnFocusTo,
   onOpenChange,
+  onShowProgress,
+  onRetryDraft,
 }: DerivedJobsDialogProps) {
   const {
     resumes,
@@ -50,8 +55,7 @@ export function DerivedJobsDialog({
     tasks,
     discardRunning,
     handleFailedTask,
-    openDeriveFor,
-  } = useDerivedTasks(open, onOpenChange)
+  } = useDerivedTasks(open, onOpenChange, onRetryDraft)
 
   const reduceMotion = useReducedMotion()
 
@@ -215,7 +219,7 @@ export function DerivedJobsDialog({
                                 variant='outline'
                                 disabled={pendingId !== null}
                                 onClick={() => {
-                                  openDeriveFor(item.parentResumeId)
+                                  onShowProgress(tasks[item.parentResumeId])
                                   onOpenChange(false)
                                 }}
                               >

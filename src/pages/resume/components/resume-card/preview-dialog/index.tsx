@@ -1,3 +1,4 @@
+import type { EditAction } from '..'
 import { PencilLine } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,13 +15,13 @@ export default function PreviewDialog({
   request,
   open,
   onOpenChange,
-  onEdit,
+  edit,
 }: {
   name: string
   request: ResumePreviewRequest
   open: boolean
   onOpenChange: (open: boolean) => void
-  onEdit: () => void
+  edit: EditAction
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -35,9 +36,9 @@ export default function PreviewDialog({
           <DialogDescription className='sr-only'>
             简历首页预览
           </DialogDescription>
-          <Button size='sm' onClick={onEdit}>
+          <Button size='sm' onClick={edit.run}>
             <PencilLine />
-            继续编辑
+            {edit.label}
           </Button>
         </div>
         <div className='min-h-0 overflow-y-auto overscroll-contain bg-muted p-3 sm:p-7'>

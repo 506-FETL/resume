@@ -11,6 +11,16 @@
 
 [精简生产发布](2026-Q4/specs/2026-12-25-production-jobs-design.md)的实现和验证见[一、二期实施记录](2026-Q4/plans/2026-12-25-production-jobs.md)。
 
+[简历库第一阶段](2026-Q4/specs/2026-12-26-library-pilot-design.md)的[实施记录](2026-Q4/plans/2026-12-26-library-pilot.md)、[前后对比](../../postmortems/2026-12-26-library-pilot.md)附有[首次试点数据](2026-Q4/assets/2026-12-26-library-pilot.csv)、[最终逐轮表](2026-Q4/assets/2026-12-26-library-pilot-final.csv)和[脱敏测量记录](2026-Q4/assets/2026-12-26-library-pilot-final.jsonl.gz)。
+
 默认搜索会跳过归档。可在仓库根目录运行 `rg --no-ignore '分页断点' docs/archive/superpowers/` 查找历史资料。旧源码已迁移时，历史链接指向对应的 Git 版本。未入库的本机截图只保留位置说明。
 
 回到[进行中的工作](../../superpowers/README.md)或[专题复盘](../../postmortems/README.md)。
+
+[简历库第二阶段架构复核](2026-Q4/specs/2026-12-29-library-closure-design.md)的[计划](2026-Q4/plans/2026-12-29-library-closure.md)、[验收记录](../../postmortems/2026-12-29-library-closure.md)、[源码走查与本机读回](2026-Q4/assets/2026-12-29-library-closure.json)、[耗时对照](2026-Q4/assets/2026-12-29-library-closure.csv)和[原始采样](2026-Q4/assets/2026-12-29-library-closure.jsonl.gz)保留了未达标项。
+
+[简历库第二阶段复审修复](2026-Q4/specs/2026-12-27-library-cohesion-resolution-design.md)的[执行计划](2026-Q4/plans/2026-12-27-library-cohesion-resolution.md)、[复验记录](../../postmortems/2026-12-27-library-cohesion-resolution.md)和[对比数据](2026-Q4/assets/2026-12-27-library-cohesion-resolution.json)已归档。源码定位未全部达标，用户审查待进行。
+
+[简历库第二阶段收尾](2026-Q4/specs/2026-12-26-library-cohesion-followup-design.md)的[实施计划](2026-Q4/plans/2026-12-26-library-cohesion-followup.md)、[复测数据](2026-Q4/assets/2026-12-26-library-cohesion-followup.json)和[维护与性能对照](../../postmortems/2026-12-26-library-cohesion.md#收尾复核)保留后续验收结果。
+
+[简历库第二阶段](2026-Q4/specs/2026-12-26-library-cohesion-design.md)的[实施记录](2026-Q4/plans/2026-12-26-library-cohesion.md)和[复审结果](../../postmortems/2026-12-26-library-cohesion.md)附有[逐对数据](2026-Q4/assets/2026-12-26-library-cohesion.csv)、[测量记录](2026-Q4/assets/2026-12-26-library-cohesion.jsonl.gz)和[本机数据库联调](2026-Q4/assets/2026-12-26-library-cohesion-local.json)。

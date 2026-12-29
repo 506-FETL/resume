@@ -373,7 +373,16 @@ test('按岗位改写可返回，重新进入时读取选项并将正确的简�
   await click(/按岗位改写/)
   await click('返回')
   await click(/按岗位改写/)
-  await click(/开发简历.*简约/)
+
+  let opener: Element | null = null
+
+  library.openDeriveFor.mockImplementationOnce(() => {
+    opener = document.activeElement
+  })
+
+  const source = await click(/开发简历.*简约/)
+
+  expect(opener).toBe(source)
   expect(library.loadLibraryOptions).toHaveBeenCalledTimes(2)
   expect(library.loadTemplateName).toHaveBeenCalledWith('one')
   expect(library.openDeriveFor).toHaveBeenCalledWith('r')

@@ -5,16 +5,38 @@ import useResumeStore from '@/store/resume/form'
 export function useResumeDisplayName() {
   const resumeId = useCurrentResumeStore((state) => state.resumeId)
 
-  const listName = useResumeListStore(
-    (state) =>
-      state.resumes.find((resume) => resume.resume_id === resumeId)
-        ?.display_name,
-  )
+  const cached = useResumeListStore((state) => {
+    const page = state.libraryItems.find((item) => item.resume_id === resumeId)
+    const all = state.resumes.find((item) => item.resume_id === resumeId)
 
-  // 刷新或直接打开编辑器时列表尚未加载，复用文档加载时读取的元信息。
-  const documentName = useResumeStore((state) =>
-    state.currentResumeId === resumeId ? state.documentDisplayName : null,
-  )
+    if (!page) return all
+    if (
+      all?.updated_at &&
+      page.updated_at &&
+      Date.parse(all.updated_at) > Date.parse(page.updated_at)
+    )
+      return all
 
-  return listName?.trim() || documentName?.trim() || '未命名简历'
+    return page
+  })
+
+  const name = useResumeStore((state) => {
+    if (
+      state.currentResumeId !== resumeId ||
+      (state.documentDisplayName == null && !state.documentUpdatedAt)
+    )
+      return cached?.display_name
+
+    // 名称和修订来自同一次读取。只有列表能证明已更新时才替换文档标题。
+    if (
+      cached?.updated_at &&
+      state.documentUpdatedAt &&
+      Date.parse(cached.updated_at) > Date.parse(state.documentUpdatedAt)
+    )
+      return cached.display_name
+
+    return state.documentDisplayName
+  })
+
+  return name?.trim() || '未命名简历'
 }

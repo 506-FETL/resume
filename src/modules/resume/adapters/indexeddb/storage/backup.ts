@@ -8,9 +8,8 @@ import { normalizeFontConfig } from '@/modules/resume/contracts/schema/config/fo
 import { normalizeSpacingConfig } from '@/modules/resume/contracts/schema/config/spacing'
 import { resolveResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
-import { getDB } from './database'
+import { getDB, type OfflineResumeRecord } from './database'
 import { generateResumeId } from '../mutations'
-import type { ReadOfflineResume } from '../queries'
 
 const backupSchema = z.object({
   format: z.literal('gresume-v1'),
@@ -62,11 +61,12 @@ export function parseBackup(json: string) {
   }
 }
 
-export async function exportOfflineResume(read: ReadOfflineResume, id: string) {
-  const source = await read(id)
-
-  if (!source) throw new Error('找不到这份本地简历')
-
+export function serializeBackup(
+  source: Pick<
+    OfflineResumeRecord,
+    'display_name' | 'description' | 'type' | 'data'
+  >,
+) {
   const { display_name, description, type, data } = source
 
   const json = JSON.stringify({

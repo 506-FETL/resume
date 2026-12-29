@@ -147,6 +147,9 @@ export function prepareFirstResume(container: HTMLElement, path: string) {
     get visible() {
       return !!handoff
     },
+    get pendingPress() {
+      return handoff?.waitForPress()
+    },
     takeOver() {
       gate.abort()
       template.remove()

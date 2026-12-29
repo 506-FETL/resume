@@ -53,20 +53,33 @@ async function prepareDraft(
 ) {
   const { parentResumeId, jdText, reuseKeywords } = args
 
-  await preparation.flush(parentResumeId, ownerId)
-  assertCurrent()
-
-  const original = await preparation.load(parentResumeId, ownerId)
-
-  assertCurrent()
-
   // 用用户的原始输入固定重试身份，模型重新解析出的关键词可能不同。
   const key = JSON.stringify([
     ownerId,
     parentResumeId,
     jdText,
     reuseKeywords ?? null,
+    ...(args.forkedFrom
+      ? [args.forkedFrom.draftId, args.forkedFrom.revision]
+      : []),
   ])
+
+  const release = (id: string) =>
+    preparation.release(key, id).catch(() => undefined)
+
+  // 同步会改变父子编号。明确重试以选中的副本为准，保留它已有的准备记录。
+  if (args.retryDraft) {
+    const { draftId, revision } = args.retryDraft
+
+    return { draftId, retryRevision: revision, release: () => release(draftId) }
+  }
+
+  await preparation.flush(parentResumeId, ownerId)
+  assertCurrent()
+
+  const original = await preparation.load(parentResumeId, ownerId)
+
+  assertCurrent()
 
   const draftId = await preparation.reserve(key, source.mode === 'offline')
 
@@ -89,7 +102,7 @@ async function prepareDraft(
 
   return {
     draftId,
-    release: () => preparation.release(key, draftId).catch(() => undefined),
+    release: () => release(draftId),
   }
 }
 
@@ -122,7 +135,7 @@ export async function generateVariant(
   assertCurrent()
   report({ stage: 'keywords', keywords })
 
-  const { draftId, release } = await prepareDraft(
+  const { draftId, retryRevision, release } = await prepareDraft(
     args,
     scope,
     source,
@@ -133,7 +146,8 @@ export async function generateVariant(
 
   async function rejectConflict(error: unknown): Promise<never> {
     if (error instanceof DraftConflict) {
-      await release()
+      if (error.reason !== 'in-progress') await release()
+
       assertCurrent()
       report({ stage: 'conflict' })
     }
@@ -146,6 +160,8 @@ export async function generateVariant(
       source,
       parentResumeId,
       draftId,
+      retryRevision,
+      retryAttemptId: args.retryDraft?.attemptId,
       ownerId,
       jdText,
       keywords,

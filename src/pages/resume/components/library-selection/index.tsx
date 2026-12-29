@@ -77,7 +77,7 @@ export function SelectionBar({
         <Button
           variant='destructive'
           ref={state.deleteRef}
-          disabled={busy || loading || !selection.size}
+          disabled={busy || loading || !state.deletable.length}
           className='cursor-pointer px-2.5 sm:px-3'
           onClick={(event) => {
             event.currentTarget.focus({ preventScroll: true })

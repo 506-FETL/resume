@@ -15,6 +15,7 @@ export function isEmptyLibrary(
     | 'librarySearchInput'
   >,
 ) {
+  // 刷新中的总数可能沿用旧页。只有全库计数也确认为空，才保留“开始写第一份简历”。
   const confirmedEmpty =
     !state.libraryCountsError && state.libraryCounts?.all === 0
 

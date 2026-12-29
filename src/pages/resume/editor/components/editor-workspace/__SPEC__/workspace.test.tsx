@@ -6,6 +6,7 @@ import { usePreparationUiStore as prep } from '../../../preparation-store'
 import { useResumeCheckStore as checks } from '../../../store/checks'
 import { useResumeReviewStore as review } from '../../../review-store'
 import { useEditorWorkspace } from '../use-editor-workspace'
+import { useWorkspaceDocument } from '../use-workspace-document'
 
 const ui = vi.hoisted(() => ({
   mobile: false,
@@ -26,6 +27,8 @@ const ui = vi.hoisted(() => ({
 
 const form = vi.hoisted(() => ({
   basics: { name: '候选人' },
+  documentDisplayName: '展示名' as string | null,
+  documentUpdatedAt: '2026-12-02T00:00:00Z' as string | null,
   mode: 'online',
   currentResumeId: 'r',
   pendingChanges: false,
@@ -82,8 +85,25 @@ vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => true,
 }))
 
-vi.mock('../../../hooks/document/use-resume-display-name', () => ({
-  useResumeDisplayName: () => '展示名',
+const library = {
+  resumes: [
+    {
+      resume_id: 'r',
+      display_name: '未分页旧名',
+      updated_at: '2026-12-01T00:00:00Z',
+    },
+  ],
+  libraryItems: [
+    {
+      resume_id: 'r',
+      display_name: '展示名',
+      updated_at: '2026-12-02T00:00:00Z',
+    },
+  ],
+}
+
+vi.mock('@/store/resume-library', () => ({
+  default: (select: (s: typeof library) => unknown) => select(library),
 }))
 
 vi.mock('../../../hooks/paper/use-paper-editing', () => ({
@@ -125,7 +145,12 @@ beforeEach(() => {
   checks.setState(checks.getInitialState())
   Object.assign(ui, { mobile: false, working: true, role: 'host' })
 
+  library.libraryItems[0].display_name = '展示名'
+  library.libraryItems[0].updated_at = '2026-12-02T00:00:00Z'
+
   Object.assign(form, {
+    documentDisplayName: '展示名',
+    documentUpdatedAt: '2026-12-02T00:00:00Z',
     mode: 'online',
     currentResumeId: 'r',
     pendingChanges: false,
@@ -286,4 +311,35 @@ test('本地、同步失败或保存期间已切换的简历均不能分享', as
 
   await expect(result.current.getShareSnapshot()).rejects.toThrow('已切换')
   expect(form.getPersistedSnapshot).not.toHaveBeenCalled()
+})
+
+test('外部改名后从分页卡片打开，文档和新分享均不沿用旧缓存名', async () => {
+  const { result, rerender } = renderHook(useWorkspaceDocument)
+
+  const name = async (expected: string) => {
+    expect(result.current.currentDisplayName).toBe(expected)
+
+    await expect(result.current.getShareSnapshot()).resolves.toMatchObject({
+      name: expected,
+    })
+  }
+
+  await name('展示名')
+  form.documentDisplayName = '文档新名'
+  form.documentUpdatedAt = null
+  rerender()
+  await name('文档新名')
+  form.documentUpdatedAt = '2026-12-03T00:00:00Z'
+  library.libraryItems[0].display_name = '后续改名'
+  library.libraryItems[0].updated_at = '2026-12-04T00:00:00Z'
+  rerender()
+  await name('后续改名')
+  form.documentDisplayName = null
+  form.documentUpdatedAt = '2026-12-05T00:00:00Z'
+  rerender()
+  await name('未命名简历')
+  form.currentResumeId = 'other'
+  form.documentDisplayName = '其他文档'
+  rerender()
+  expect(result.current.currentDisplayName).toBe('后续改名')
 })

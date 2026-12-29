@@ -92,6 +92,10 @@ export function planDraftReuse(
       completed: confirmCompletedDraft(parent, snapshot, metadata),
     } as const
 
+  // 普通定制也可能命中正在被另一窗口明确重试的旧预留。
+  if (status === 'generating' && metadata?.retryAttemptId)
+    throw new DraftConflict('in-progress')
+
   assertDraftBody(snapshot, parent)
 
   if (status === 'generating') return { kind: 'continue' } as const

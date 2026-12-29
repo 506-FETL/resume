@@ -9,11 +9,12 @@ import {
 type JdState = {
   key: string
   text: string
+  revision?: string
   loading: boolean
   error: string | null
 }
 
-export function useDeriveJd(resumeId: string | null) {
+export function useDeriveJd(resumeId: string | null, retryDraft = false) {
   const scope = useSyncExternalStore(
     subscribeTrackerAccountScope,
     getTrackerAccountScope,
@@ -21,7 +22,7 @@ export function useDeriveJd(resumeId: string | null) {
   )
 
   const [attempt, setAttempt] = useState(0)
-  const key = JSON.stringify([scope.generation, resumeId, attempt])
+  const key = JSON.stringify([scope.generation, resumeId, retryDraft, attempt])
   const [state, setState] = useState<JdState | null>(null)
 
   useEffect(() => {
@@ -47,10 +48,16 @@ export function useDeriveJd(resumeId: string | null) {
         if (!active || scope !== getTrackerAccountScope()) return
 
         if (!record) throw new Error('未找到这份简历，请刷新后重试')
+        if (
+          retryDraft &&
+          (typeof record.updated_at !== 'string' || !record.updated_at.trim())
+        )
+          throw new Error('未能确认草稿版本，请刷新后重试')
 
         setState({
           key,
           text: record.linked_jd_text ?? '',
+          revision: record.updated_at ?? undefined,
           loading: false,
           error: null,
         })
@@ -70,12 +77,16 @@ export function useDeriveJd(resumeId: string | null) {
     return () => {
       active = false
     }
-  }, [resumeId, scope, key])
+  }, [resumeId, scope, key, retryDraft])
 
   const current = resumeId && state?.key === key ? state : null
 
   return {
     text: current?.text ?? '',
+    retryDraft:
+      retryDraft && resumeId && current?.revision
+        ? { draftId: resumeId, revision: current.revision }
+        : undefined,
     loading: Boolean(resumeId) && (current?.loading ?? true),
     error: current?.error ?? null,
     retry: () => setAttempt((value) => value + 1),

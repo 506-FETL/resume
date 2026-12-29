@@ -45,6 +45,23 @@ export function assertPendingDraft<
     throw new DraftConflict()
 }
 
+export function assertFailedRevision(
+  row:
+    | { updated_at: string; derived_status?: DerivedStatus | null }
+    | null
+    | undefined,
+  revision: string,
+) {
+  if (row?.derived_status === 'generating')
+    throw new DraftConflict('in-progress')
+  if (
+    !revision ||
+    row?.derived_status !== 'failed' ||
+    row.updated_at !== revision
+  )
+    throw new DraftConflict()
+}
+
 export function assertDraftIdentity(
   expected: DraftIdentity,
   row: {
@@ -79,7 +96,12 @@ export function assertDraftBody(actual: DraftBody, expected: DraftBody) {
 }
 
 export function initialVariantFields(
-  args: { keywords: string[]; summary?: string; jdText: string },
+  args: {
+    keywords: string[]
+    summary?: string
+    jdText: string
+    retryAttemptId?: string
+  },
   name: string,
   parentResumeId: string,
   now: Date,
@@ -92,6 +114,7 @@ export function initialVariantFields(
     parent_resume_id: parentResumeId,
     linked_jd_text: args.jdText,
     derived_metadata: {
+      ...(args.retryAttemptId && { retryAttemptId: args.retryAttemptId }),
       keywords: args.keywords,
       changes: [],
       generatedAt: now.toISOString(),

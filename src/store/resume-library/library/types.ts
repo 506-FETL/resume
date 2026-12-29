@@ -9,11 +9,16 @@ export interface ResumeLibrarySlice {
   libraryGeneration: number
   libraryAccountId: string | null
   libraryItems: ResumeItem[]
+  getCompleteLibraryIndex: (
+    visible: ResumeItem[],
+  ) => ReadonlyMap<string, ResumeItem> | undefined
   libraryParents: Record<string, ResumeItem | null>
+  libraryPreviousParents: Record<string, ResumeItem | null>
   libraryParentErrors: Record<string, string>
   loadLibraryParents: (ids: string[]) => Promise<void>
   libraryLoading: boolean
   libraryError: string | null
+  libraryFailedPage: number | null
   libraryHasLoaded: boolean
   libraryCountsLoading: boolean
   libraryCountsError: string | null
@@ -21,6 +26,7 @@ export interface ResumeLibrarySlice {
   libraryPage: number
   libraryTotal: number | null
   librarySearchCountError: string | null
+  librarySearchCounts: ResumeLibraryCounts | null
   libraryAuxiliaryRevision: number
   libraryCounts: ResumeLibraryCounts | null
   librarySearchInput: string
@@ -35,8 +41,9 @@ export interface ResumeLibrarySlice {
   libraryOfflineError: string | null
   loadLibraryPage: (page?: number) => Promise<void>
   loadLibraryCounts: () => Promise<void>
+  loadLibrarySearchCount: () => Promise<void>
   refreshLibrary: () => Promise<void>
-  invalidateLibrary: () => Promise<void>
+  invalidateLibrary: (refresh?: 'on-next-visit') => Promise<void>
   invalidateLibraryUpdate: (id: string, updatedAt?: string) => Promise<void>
   cancelLibraryLoad: () => void
   resetLibraryAccount: (accountId: string | null) => void

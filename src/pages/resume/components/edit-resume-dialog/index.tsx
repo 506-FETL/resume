@@ -1,4 +1,5 @@
 import useResumeListStore from '@/store/resume-library'
+import type { ResumeListUpdate } from '@/store/resume-library/actions/resume-changes'
 import type { FormEvent } from 'react'
 import type { ResumeListItem } from '@/modules/resume/contracts/catalog'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -21,22 +22,18 @@ import { getErrorMessage } from '@/utils/error'
 interface EditResumeDialogProps {
   resume: Pick<
     ResumeListItem,
-    'resume_id' | 'display_name' | 'description' | 'isOffline'
+    'resume_id' | 'display_name' | 'description' | 'isOffline' | 'updated_at'
   >
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSuccess?: (updatedResume: {
-    display_name: string
-    description: string
-    updated_at?: string
-  }) => void
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 export default function EditResumeDialog({
   resume,
   open,
   onOpenChange,
-  onSuccess,
+  onCloseAutoFocus,
 }: EditResumeDialogProps) {
   const [displayName, setDisplayName] = useState(resume.display_name || '')
   const [description, setDescription] = useState(resume.description || '')
@@ -45,15 +42,19 @@ export default function EditResumeDialog({
   const originalRef = useRef<EditResumeDialogProps['resume'] | null>(null)
 
   useLayoutEffect(() => {
-    if (!open) {
+    if (!open) return
+
+    return () => {
       originalRef.current = null
-
-      return
     }
+  }, [open, resume.resume_id])
 
-    if (originalRef.current?.resume_id === resume.resume_id) return
+  useLayoutEffect(() => {
+    if (!open || originalRef.current) return
 
-    originalRef.current = resume
+    // 关闭后可能用同一个简历对象重开，每次打开都保留独立的编辑快照。
+    originalRef.current = { ...resume }
+    setLoading(false)
     setDisplayName(resume.display_name || '')
     setDescription(resume.description || '')
   }, [open, resume])
@@ -109,29 +110,54 @@ export default function EditResumeDialog({
         )
       }
 
-      if (!isCurrent()) return
+      const library = useResumeListStore.getState()
+
+      if (generation !== library.libraryGeneration) return
 
       if (updated) {
-        onSuccess?.({
+        const updates: ResumeListUpdate = {
           display_name: updated.display_name ?? '',
           description: updated.description ?? '',
           updated_at: updated.updated_at,
-        })
+        }
 
-        toast.success('简历信息更新成功')
+        const closed = originalRef.current !== before
+
+        if (closed) {
+          const cached = library.resumes.find(
+            (item) => item.resume_id === before.resume_id,
+          )
+
+          // 弹窗关闭后只有仍停在原版本的列表能接收旧回执。
+          if (!before.updated_at || cached?.updated_at !== before.updated_at) {
+            library.invalidateLibraryUpdate(
+              before.resume_id,
+              updates.updated_at,
+            )
+
+            return
+          }
+        }
+
+        library.updateResume(before.resume_id, updates)
+
+        if (!closed) toast.success('简历信息更新成功')
       }
 
-      onOpenChange(false)
+      if (isCurrent()) onOpenChange(false)
     } catch (error: unknown) {
       if (isCurrent()) toast.error(getErrorMessage(error, '更新失败，请重试'))
     } finally {
-      setLoading(false)
+      if (isCurrent()) setLoading(false)
     }
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-125'>
+      <DialogContent
+        onCloseAutoFocus={onCloseAutoFocus}
+        className='max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-125'
+      >
         <DialogHeader>
           <DialogTitle>编辑简历信息</DialogTitle>
           <DialogDescription className='sr-only'>
@@ -150,6 +176,7 @@ export default function EditResumeDialog({
                 id='display_name'
                 placeholder='例如：前端开发简历'
                 value={displayName}
+                readOnly={loading}
                 onChange={(e) => setDisplayName(e.target.value)}
                 maxLength={50}
               />
@@ -164,6 +191,7 @@ export default function EditResumeDialog({
                 id='description'
                 placeholder='例如：前端岗位投递'
                 value={description}
+                readOnly={loading}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={4}
                 maxLength={200}

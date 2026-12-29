@@ -1,3 +1,4 @@
+import { loadBackupFiles } from '@/composition/library/local-documents'
 import { loadComponent } from '@/lib/loading/load-component'
 import { storeImportResult } from './import-result'
 import { extractResumeFile } from '@/modules/import/public/files'
@@ -6,6 +7,7 @@ import {
   type ImportStage,
 } from '@/flows/experience/organize'
 import { preparationScope } from '@/lib/data/preparation-database'
+import useResumeListStore from '@/store/resume-library'
 import useCurrentResumeStore from '@/store/resume/current'
 import useUserStore from '@/store/user'
 import type { Dispatch, SetStateAction } from 'react'
@@ -114,23 +116,34 @@ export function useCreationFlow({
     setImportStage(file ? 'reading' : 'organizing')
     setError(null)
 
+    const sameAccount = () =>
+      useUserStore.getState().accountRevision === accountRevision &&
+      (useUserStore.getState().currentUser?.id ?? null) === userId
+
     const isCurrent = () =>
       mountedRef.current &&
       !controller.signal.aborted &&
       abortRef.current === controller &&
       session === sessionRef.current &&
       useCreationDraftStore.getState().scope === scope &&
-      useUserStore.getState().accountRevision === accountRevision &&
-      (useUserStore.getState().currentUser?.id ?? null) === userId &&
+      sameAccount() &&
       useCreationDraftStore.getState().draft.sourceText === originalText
+
+    let restoreState: 'saved' | 'opened' | undefined
 
     try {
       if (file?.name.toLowerCase().endsWith('.json')) {
-        const { restoreBackup } = await import('@/composition/library/backup')
+        const files = await loadBackupFiles().then(
+          (module) => module.default,
+          () => null,
+        )
 
         if (!isCurrent()) return
+        if (!files) throw new Error('备份还原功能加载失败，请重新选择文件。')
 
-        const item = await restoreBackup(file, controller.signal)
+        const item = await files.restoreBackup(file, controller.signal, () => {
+          restoreState = 'saved'
+        })
 
         if (!isCurrent()) return
 
@@ -141,6 +154,7 @@ export function useCreationFlow({
         onClose()
         onCreated?.(item.resume_id, 'offline')
         navigate('/resume/editor')
+        restoreState = 'opened'
 
         return
       }
@@ -168,13 +182,35 @@ export function useCreationFlow({
       storeImportResult(result, source, file)
       state.setStep('review')
     } catch (reason) {
-      if (isCurrent())
+      if (!isCurrent()) return
+
+      if (restoreState) {
+        const { libraryQuery, librarySearchInput } =
+          useResumeListStore.getState()
+
         setError(
-          reason instanceof Error
-            ? reason.message
-            : '导入未完成，可以换一个文件或粘贴文字。',
+          libraryQuery || librarySearchInput.trim()
+            ? '副本已保存，暂时无法打开。请在简历库清空搜索，再查看“全部”。'
+            : '副本已保存，暂时无法打开。请到简历库的“全部”中查看。',
         )
+
+        return
+      }
+
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : '导入未完成，可以换一个文件或粘贴文字。',
+      )
     } finally {
+      // 关窗不能撤销已写入的副本。去编辑器时只清缓存，留在库中则立即刷新。
+      if (restoreState && sameAccount())
+        useResumeListStore
+          .getState()
+          .invalidateLibrary(
+            restoreState === 'opened' ? 'on-next-visit' : undefined,
+          )
+
       if (abortRef.current === controller && mountedRef.current)
         setImportStage(null)
     }

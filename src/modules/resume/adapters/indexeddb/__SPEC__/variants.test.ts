@@ -215,3 +215,49 @@ it('离线首次复制和恢复前校验任务，取消后不创建也不重置�
     derived_status: 'failed',
   })
 })
+
+it('显式重试只恢复选中的失败版本，不能复活已删副本或接管进行中的任务', async () => {
+  const draft = await openDraft()
+
+  const retry = (retryRevision: string) =>
+    cloneOfflineResumeAsDraft({ ...args, retryRevision })
+
+  await expect(retry(draft.revision)).rejects.toThrow('副本已更改')
+
+  const revision = await markOfflineVariantFailed(draft, '网络失败')
+
+  await expect(retry(draft.revision)).rejects.toThrow('副本已更改')
+
+  const next = await retry(revision)
+
+  expect(next.draftId).toBe(draftId)
+  await deleteOfflineDraftVariant({ ...next, status: 'generating' })
+  await expect(retry(revision)).rejects.toThrow('副本已更改')
+  expect(await getOfflineResumeById(draftId)).toBeFalsy()
+})
+
+it('显式恢复本地失败副本后，其他普通定制不能接管该任务', async () => {
+  const draft = await openDraft()
+  const retryRevision = await markOfflineVariantFailed(draft, '失败')
+
+  const resumed = await cloneOfflineResumeAsDraft({
+    ...args,
+    retryRevision,
+    retryAttemptId: 'owner-window',
+  })
+
+  await expect(cloneOfflineResumeAsDraft(args)).rejects.toThrow('正在生成')
+
+  await expect(
+    cloneOfflineResumeAsDraft({
+      ...args,
+      retryRevision,
+      retryAttemptId: 'another-window',
+    }),
+  ).rejects.toThrow('正在生成')
+
+  expect(await getOfflineResumeById(draftId)).toMatchObject({
+    updated_at: resumed.revision,
+    derived_status: 'generating',
+  })
+})

@@ -1,37 +1,10 @@
-import {
-  DraftConflict,
-  type DraftRemoval,
-} from '@/modules/resume/contracts/variant-draft'
+import { DraftConflict } from '@/modules/resume/contracts/variant-draft'
 import type { TaskState } from './task-state'
-
-export function recordDraftFailure(
-  { get, patch, failures, ports }: TaskState,
-  parentResumeId: string,
-  message: string,
-) {
-  const target = get().tasks[parentResumeId]?.draftRevision
-
-  if (!target || target.status !== 'generating' || failures.has(target)) return
-
-  const pending = ports.markDraftFailed(target, message).then(
-    (revision) => {
-      const failed: DraftRemoval = { ...target, revision, status: 'failed' }
-
-      if (get().tasks[parentResumeId]?.draftRevision === target)
-        patch(parentResumeId, { draftRevision: failed })
-
-      return failed
-    },
-    () => target,
-  )
-
-  failures.set(target, pending)
-}
 
 export function createAbortTask(state: TaskState) {
   return (parentResumeId: string) => {
     state.stop(parentResumeId)
-    recordDraftFailure(state, parentResumeId, '已取消')
+    state.recordDraftFailure(parentResumeId, '已取消')
     state.patch(parentResumeId, { phase: 'aborted' })
   }
 }
@@ -66,7 +39,11 @@ export function createDiscardTask({
       )
         throw new DraftConflict()
 
-      await ports.discardDraft(target)
+      const discard = await ports.loadDiscardDraft()
+
+      if (get().tasks[parentResumeId] !== current) throw new DraftConflict()
+
+      await discard(target)
     }
 
     if (get().tasks[parentResumeId] === current) remove(parentResumeId)

@@ -3,6 +3,10 @@ import { ChevronRight, FileText, Search } from 'lucide-react'
 import { inView } from 'motion/react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
+import {
+  prepareVariantInput,
+  isVariantSource,
+} from '@/flows/optimization/components/jd-variant/hooks/use-generator'
 import { ContentSkeleton } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
 import {
@@ -56,11 +60,10 @@ export function CreationJob({ onClose }: { onClose: () => void }) {
   const loadOptions = useResumeListStore((s) => s.loadLibraryOptions)
   const options = useResumeListStore((s) => s.libraryOptions)
   const accountId = useResumeListStore((s) => s.libraryAccountId)
+  const generation = useResumeListStore((s) => s.libraryGeneration)
   const accountMatches = accountId === (user?.id ?? null)
 
-  const resumes = accountMatches
-    ? options.filter((resume) => resume.derived_status !== 'generating')
-    : []
+  const resumes = accountMatches ? options.filter(isVariantSource) : []
 
   const query = search.trim().toLowerCase()
 
@@ -70,16 +73,26 @@ export function CreationJob({ onClose }: { onClose: () => void }) {
     ),
   )
 
-  function select(id: string) {
+  function select(id: string, source: HTMLButtonElement) {
+    if (generation !== useResumeListStore.getState().libraryGeneration) return
     if (jobContext && !jobContext.jdText?.trim()) {
       toast.info('请先在岗位中补充职位描述')
 
       return
     }
 
+    // WebKit 点按按钮时不一定聚焦，岗位弹窗需在打开时识别创建入口。
+    source.focus({ preventScroll: true })
+    prepareVariantInput(id)
     useResumeListStore.getState().openDeriveFor(id)
+
+    const { deriveRequestId } = useResumeListStore.getState()
+
     onClose()
-    navigate(jobContext ? jobContextUrl('/resume', jobContext.id) : '/resume')
+
+    navigate(jobContext ? jobContextUrl('/resume', jobContext.id) : '/resume', {
+      state: { deriveRequestId },
+    })
   }
 
   return (
@@ -126,7 +139,9 @@ export function CreationJob({ onClose }: { onClose: () => void }) {
                     'h-auto w-full justify-start gap-3 rounded-lg px-2 py-3 text-left focus-visible:ring-inset',
                     reduced && 'transition-none',
                   )}
-                  onClick={() => select(resume.resume_id)}
+                  onClick={(event) =>
+                    select(resume.resume_id, event.currentTarget)
+                  }
                 >
                   <FileText
                     className='size-5 text-muted-foreground'

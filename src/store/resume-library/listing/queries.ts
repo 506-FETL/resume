@@ -3,6 +3,11 @@ import type { ResumeFilterMode } from '../selection/resume-ui'
 import type { ResumeLibraryCounts } from '../library/cache-model'
 import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/resume/contracts/catalog'
 
+// 保留微秒，只统一 REST 与 Realtime 表示同一 UTC 时间时的格式差异。
+export function resumeVersion(value?: string) {
+  return value?.replace(' ', 'T').replace(/(?:Z|\+00(?::?00)?)$/u, '')
+}
+
 export function getFilterTotal(
   counts: ResumeLibraryCounts,
   filter: ResumeFilterMode,

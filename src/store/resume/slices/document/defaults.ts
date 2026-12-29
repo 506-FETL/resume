@@ -5,6 +5,7 @@ export const documentDefaults: Pick<
   | 'mode'
   | 'currentResumeId'
   | 'documentDisplayName'
+  | 'documentUpdatedAt'
   | 'documentParentResumeId'
   | 'docManager'
   | 'docHandle'
@@ -22,6 +23,7 @@ export const documentDefaults: Pick<
   mode: null,
   currentResumeId: null,
   documentDisplayName: null,
+  documentUpdatedAt: null,
   documentParentResumeId: null,
   docManager: null,
   docHandle: null,

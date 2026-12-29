@@ -6,7 +6,7 @@ export const LibraryShareDialog = deferDialog(
 )
 
 export const LibrarySyncDialog = deferDialog(
-  () => import('../sync-resumes-dialog'),
+  () => import('@/flows/resume/offline-transfer'),
   '同步本地简历',
 )
 

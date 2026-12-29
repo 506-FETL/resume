@@ -7,6 +7,7 @@ import {
 import {
   assertDraftBody,
   assertDraftIdentity,
+  assertFailedRevision,
   assertPendingDraft,
   DraftConflict,
   initialVariantFields,
@@ -17,6 +18,7 @@ import {
 } from '../../domain/variant/draft'
 import { assertOfflineDerivation } from './lineage'
 import { getDB, type OfflineResumeRecord } from './storage/database'
+import { applyOfflineChanges } from './storage/legacy-fields'
 import { hydrateOfflineResumeData } from './appearance'
 import { generateResumeId, nextRevision } from './mutations'
 
@@ -27,6 +29,8 @@ export async function cloneOfflineResumeAsDraft(args: {
   jdText: string
   keywords: string[]
   summary?: string
+  retryRevision?: string
+  retryAttemptId?: string
   draftId?: string
 }): Promise<VariantDraft> {
   const db = await getDB()
@@ -59,6 +63,9 @@ export async function cloneOfflineResumeAsDraft(args: {
   )
 
   assertDraftBody(source, args.parentSnapshot)
+
+  if (args.retryRevision !== undefined)
+    assertFailedRevision(prior, args.retryRevision)
 
   let row: OfflineResumeRecord
 
@@ -128,13 +135,19 @@ export async function applyOfflineVariantChanges(
 
   const { snapshot, metadata } = applyDraftChanges(row.data, plan)
 
+  const changes = Object.fromEntries(
+    plan.changes
+      .filter(({ before, after }) => before !== after)
+      .map(({ section }) => [section, snapshot[section]]),
+  )
+
   assertCurrent()
 
   const revision = nextRevision(row.updated_at)
 
   await tx.store.put({
     ...row,
-    data: snapshot,
+    data: applyOfflineChanges(row.data, changes),
     derived_metadata: metadata,
     derived_status: 'ready',
     updated_at: revision,

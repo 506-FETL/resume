@@ -1,27 +1,20 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { deferred } from '../../../../../tests/support/vitest/deferred'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { toast } from 'sonner'
-import Sync from '../sync-resumes-dialog'
 import Edit from '../edit-resume-dialog'
 
 const model = vi.hoisted(() => ({
-  showSyncDialog: true,
-  setShowSyncDialog: vi.fn(),
-  offlineResumes: [] as object[],
   libraryGeneration: 0,
-  isSyncing: false,
-  libraryActive: true,
-  libraryOfflineLoading: false,
-  libraryOfflineError: null as null | string,
-  loadLibraryOfflineOptions: vi.fn(),
-  syncResumes: vi.fn(),
+  invalidateLibraryUpdate: vi.fn(),
+  updateResume: vi.fn(),
+  resumes: [] as { resume_id: string; updated_at: string }[],
 }))
 
 const actions = vi.hoisted(() => ({
   local: vi.fn(),
   cloud: vi.fn(),
-  success: vi.fn(),
   close: vi.fn(),
 }))
 
@@ -53,7 +46,6 @@ const local = {
 
 const props = {
   onOpenChange: actions.close,
-  onSuccess: actions.success,
   open: true,
 }
 
@@ -65,59 +57,7 @@ const edit = (field: HTMLElement, value: string) =>
 beforeEach(() => {
   vi.resetAllMocks()
 
-  Object.assign(model, {
-    showSyncDialog: true,
-    libraryGeneration: 0,
-    libraryOfflineLoading: false,
-    libraryOfflineError: null,
-    isSyncing: false,
-    offlineResumes: [
-      local,
-      { ...local, resume_id: 'local-2', display_name: '' },
-    ],
-  })
-})
-
-test('开窗读取候选，取消全选后只提交选中项，关闭重开恢复默认选择', async () => {
-  const { rerender } = render(<Sync />)
-
-  expect(model.loadLibraryOfflineOptions).toHaveBeenCalledOnce()
-
-  expect(
-    await screen.findByRole('checkbox', { name: '选择未命名简历' }),
-  ).toBeChecked()
-
-  fireEvent.click(screen.getByText(/全选/))
-  expect(button('同步 0 个简历')).toBeDisabled()
-  fireEvent.click(screen.getByText('本地'))
-  fireEvent.click(button('同步 1 个简历'))
-  expect(model.syncResumes).toHaveBeenCalledExactlyOnceWith(['local-1'])
-  model.showSyncDialog = false
-  rerender(<Sync />)
-  model.showSyncDialog = true
-  rerender(<Sync />)
-
-  expect(
-    await screen.findByRole('button', { name: '同步 2 个简历' }),
-  ).toBeEnabled()
-})
-
-test('读取失败时可以重试，候选减少后不能提交已经消失的项', async () => {
-  model.libraryOfflineError = '失败'
-
-  const { rerender } = render(<Sync />)
-
-  fireEvent.click(await screen.findByRole('button', { name: '重试' }))
-  expect(model.loadLibraryOfflineOptions).toHaveBeenLastCalledWith(true)
-  model.libraryOfflineError = null
-  rerender(<Sync />)
-  fireEvent.click(await screen.findByRole('checkbox', { name: '选择本地' }))
-  model.offlineResumes = [local]
-  rerender(<Sync />)
-  expect(button('同步 0 个简历')).toBeDisabled()
-  model.offlineResumes = []
-  rerender(<Sync />)
-  await waitFor(() => expect(screen.getByText(/没有需要同步/)).toBeVisible())
+  Object.assign(model, { libraryGeneration: 0, resumes: [] })
 })
 
 test('本地修改截去多余空格，空名称使用默认值', async () => {
@@ -133,7 +73,7 @@ test('本地修改截去多余空格，空名称使用默认值', async () => {
   fireEvent.click(button('保存'))
 
   await waitFor(() =>
-    expect(actions.success).toHaveBeenCalledWith({
+    expect(model.updateResume).toHaveBeenCalledExactlyOnceWith('local-1', {
       display_name: '未命名简历',
       description: '项目经历',
       updated_at: 'r2',
@@ -178,7 +118,7 @@ test('云端重试保留输入，成功按服务端的时间和实际值通知�
   fireEvent.click(button('保存'))
 
   await waitFor(() =>
-    expect(actions.success).toHaveBeenCalledWith({
+    expect(model.updateResume).toHaveBeenCalledExactlyOnceWith('r', {
       display_name: '回执',
       description: '',
       updated_at: 'v2',
@@ -188,12 +128,161 @@ test('云端重试保留输入，成功按服务端的时间和实际值通知�
 
 test('提交中切换账号不刷新新账号列表', async () => {
   actions.local.mockImplementation(async () => {
-    model.libraryGeneration++
+    model.libraryGeneration += 2
+
+    return { display_name: '旧账户结果', updated_at: 'v2' }
   })
 
   render(<Edit {...props} resume={local} />)
   fireEvent.click(await screen.findByRole('button', { name: '保存' }))
   await waitFor(() => expect(actions.local).toHaveBeenCalledOnce())
-  expect(actions.success).not.toHaveBeenCalled()
+  expect(model.updateResume).not.toHaveBeenCalled()
   expect(actions.close).not.toHaveBeenCalled()
+  expect(model.invalidateLibraryUpdate).not.toHaveBeenCalled()
 })
+
+test('保存期间锁定本次提交的名称和描述，失败后保留输入并恢复编辑', async () => {
+  const pending = deferred<never>()
+
+  actions.local.mockReturnValueOnce(pending.promise)
+  render(<Edit {...props} resume={local} />)
+
+  const name = screen.getByRole('textbox', { name: /简历名称/ })
+  const description = screen.getByRole('textbox', { name: /简历描述/ })
+
+  edit(name, '本次标题')
+  edit(description, '本次说明')
+  fireEvent.click(button('保存'))
+  await waitFor(() => expect(actions.local).toHaveBeenCalledOnce())
+
+  expect(name).toHaveAttribute('readonly')
+  expect(description).toHaveAttribute('readonly')
+
+  await act(async () => pending.reject(Error('保存失败')))
+
+  expect(name).not.toHaveAttribute('readonly')
+  expect(description).not.toHaveAttribute('readonly')
+  expect(name).toHaveValue('本次标题')
+  expect(description).toHaveValue('本次说明')
+  expect(actions.close).not.toHaveBeenCalled()
+  expect(model.updateResume).not.toHaveBeenCalled()
+  expect(button('保存')).toBeEnabled()
+})
+
+test('同一份简历关窗后重开，旧保存回执不能关闭新弹窗或结束新一轮保存', async () => {
+  const first = deferred<{ display_name: string; updated_at: string }>()
+  const second = deferred<{ display_name: string; updated_at: string }>()
+
+  actions.local
+    .mockReturnValueOnce(first.promise)
+    .mockReturnValueOnce(second.promise)
+
+  const { rerender } = render(<Edit {...props} resume={local} />)
+  const input = () => screen.getByRole('textbox', { name: /简历名称/ })
+
+  edit(input(), '第一次修改')
+  fireEvent.click(button('保存'))
+  await waitFor(() => expect(actions.local).toHaveBeenCalledOnce())
+  rerender(<Edit {...props} resume={local} open={false} />)
+  rerender(<Edit {...props} resume={local} />)
+  expect(input()).not.toHaveAttribute('readonly')
+  edit(input(), '新一轮修改')
+  fireEvent.click(button('保存'))
+  await waitFor(() => expect(actions.local).toHaveBeenCalledTimes(2))
+
+  await act(async () =>
+    first.resolve({ display_name: '第一次修改', updated_at: 'v1' }),
+  )
+
+  expect(input()).toHaveValue('新一轮修改')
+  expect(button('保存中...')).toBeDisabled()
+  expect(model.updateResume).not.toHaveBeenCalled()
+  expect(actions.close).not.toHaveBeenCalled()
+  expect(toast.success).not.toHaveBeenCalled()
+
+  await act(async () =>
+    second.resolve({ display_name: '新一轮修改', updated_at: 'v2' }),
+  )
+
+  expect(model.updateResume).toHaveBeenCalledExactlyOnceWith('local-1', {
+    display_name: '新一轮修改',
+    description: '',
+    updated_at: 'v2',
+  })
+
+  expect(actions.close).toHaveBeenCalledExactlyOnceWith(false)
+})
+
+test('同一简历已重开，旧回执只刷新列表，保留新输入', async () => {
+  const first = deferred<{ display_name: string; updated_at: string }>()
+
+  actions.local.mockReturnValueOnce(first.promise)
+
+  const { rerender } = render(<Edit {...props} resume={local} />)
+  const field = () => screen.getByRole('textbox', { name: /简历名称/ })
+
+  edit(field(), '第一笔')
+  fireEvent.click(button('保存'))
+  await waitFor(() => expect(actions.local).toHaveBeenCalledOnce())
+  rerender(<Edit {...props} resume={local} open={false} />)
+  rerender(<Edit {...props} resume={local} />)
+  edit(field(), '新草稿')
+
+  await act(async () =>
+    first.resolve({ display_name: '第一笔', updated_at: 'v1' }),
+  )
+
+  expect(field()).toHaveValue('新草稿')
+  expect(actions.close).not.toHaveBeenCalled()
+  expect(model.updateResume).not.toHaveBeenCalled()
+  expect(toast.success).not.toHaveBeenCalled()
+
+  rerender(<Edit {...props} resume={local} open={false} />)
+
+  expect(model.invalidateLibraryUpdate).toHaveBeenCalledExactlyOnceWith(
+    'local-1',
+    'v1',
+  )
+})
+
+test.each(['v1', 'v3'])(
+  '编辑窗已关闭，旧回执只合入尚停在原版本的列表缓存 %s',
+  async (version) => {
+    const first = deferred<{ display_name: string; updated_at: string }>()
+
+    actions.local.mockReturnValueOnce(first.promise)
+
+    const source = { ...local, updated_at: 'v1' }
+
+    model.resumes = [{ ...source, updated_at: version }]
+
+    const { rerender } = render(<Edit {...props} resume={source} />)
+
+    edit(screen.getByRole('textbox', { name: /简历名称/ }), '改名')
+    fireEvent.click(button('保存'))
+    await waitFor(() => expect(actions.local).toHaveBeenCalledOnce())
+    rerender(<Edit {...props} resume={source} open={false} />)
+
+    await act(async () =>
+      first.resolve({ display_name: '改名', updated_at: 'v2' }),
+    )
+
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(actions.close).not.toHaveBeenCalled()
+
+    if (version === 'v1') {
+      expect(model.updateResume).toHaveBeenCalledExactlyOnceWith('local-1', {
+        display_name: '改名',
+        description: '',
+        updated_at: 'v2',
+      })
+    } else {
+      expect(model.updateResume).not.toHaveBeenCalled()
+
+      expect(model.invalidateLibraryUpdate).toHaveBeenCalledExactlyOnceWith(
+        'local-1',
+        'v2',
+      )
+    }
+  },
+)

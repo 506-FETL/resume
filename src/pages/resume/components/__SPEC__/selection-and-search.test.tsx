@@ -21,7 +21,7 @@ const store = create<{
   librarySearchInput: string
   libraryQuery: string
   filterMode: string
-  syncingIds: string[]
+  syncingIds: Set<string>
   deleteResumes: typeof remove
   setLibraryQuery: typeof query
   setLibrarySearchInput: (value: string) => void
@@ -30,7 +30,7 @@ const store = create<{
   librarySearchInput: '',
   libraryQuery: '',
   filterMode: 'all',
-  syncingIds: [],
+  syncingIds: new Set(),
   deleteResumes: remove,
   setLibraryQuery: query,
   setLibrarySearchInput: (librarySearchInput) => set({ librarySearchInput }),

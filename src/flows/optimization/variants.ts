@@ -1,16 +1,10 @@
+import library from '@/store/resume-library'
 import { createVariantStore } from '@/store/jd-variant'
-import useUserStore from '@/store/user'
-import {
-  markDraftFailed,
-  discardDraft,
-} from '@/composition/optimization/lineage'
+import { markDraftFailed } from '@/composition/optimization/lineage'
 
 export { makeIdleTask } from '@/store/jd-variant/types'
 
 const useJdVariantStore = createVariantStore({
-  owner: () => useUserStore.getState().currentUser?.id ?? null,
-  subscribeOwner: (listener) =>
-    useUserStore.subscribe((state) => listener(state.currentUser?.id ?? null)),
   async generate(args, scope) {
     const [{ runGeneration }, model] = await Promise.all([
       import('@/composition/optimization/generate-variant'),
@@ -19,8 +13,16 @@ const useJdVariantStore = createVariantStore({
 
     return runGeneration(args, scope, model)
   },
+  onDraftWritten({ draftId, revision }) {
+    library.getState().invalidateLibraryUpdate(draftId, revision)
+  },
   markDraftFailed,
-  discardDraft,
+  async loadDiscardDraft() {
+    const { discardLibraryDraft } =
+      await import('@/flows/resume/delete-library-resumes')
+
+    return discardLibraryDraft
+  },
 })
 
 export default useJdVariantStore

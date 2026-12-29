@@ -108,6 +108,7 @@ export function projectOpenedDocument(
     docHasPersistedAppearance,
     cloudAppearanceStatus: appearance?.status ?? ('not_applicable' as const),
     documentDisplayName: appearance?.displayName ?? null,
+    documentUpdatedAt: appearance?.updatedAt ?? null,
     documentParentResumeId: appearance?.parentResumeId ?? null,
     entryIdMigrationReady:
       patches.length === 0 && hasCompleteResumeEntryIds(doc),

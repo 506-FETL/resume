@@ -13,7 +13,7 @@ interface CurrentResumeState {
  * 当前编辑简历的 Store
  */
 const useCurrentResumeStore = create<CurrentResumeState>()(
-  persist(
+  persist<CurrentResumeState>(
     (set) => ({
       resumeId: null,
       resumeType: null,

@@ -83,7 +83,10 @@ export function readCloudResumeAppearance(id: string) {
 }
 
 export function readCloudResumeJobDescription(id: string) {
-  return readProjection<{ linked_jd_text: string | null }>(id, 'linked_jd_text')
+  return readProjection<{
+    linked_jd_text: string | null
+    updated_at: string | null
+  }>(id, 'linked_jd_text,updated_at')
 }
 
 export function readCloudResumeMetadata(id: string) {

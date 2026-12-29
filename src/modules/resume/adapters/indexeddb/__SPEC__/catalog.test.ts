@@ -94,15 +94,17 @@ it('读取岗位描述只返回指定内容，非法栏目在读取数据库前�
 
   expect(transaction).not.toHaveBeenCalled()
 
-  seed('local-a', { linked_jd_text: '职位描述' })
+  seed('local-a', { linked_jd_text: '职位描述', updated_at: 'r1' })
   seed('local-b')
 
   expect(await readOfflineResumeJobDescription('local-a')).toEqual({
     linked_jd_text: '职位描述',
+    updated_at: 'r1',
   })
 
   expect(await readOfflineResumeJobDescription('local-b')).toEqual({
     linked_jd_text: null,
+    updated_at: '2026-02-01',
   })
 })
 

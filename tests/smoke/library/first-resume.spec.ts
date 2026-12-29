@@ -230,3 +230,67 @@ test('简历库样式预载失败后，正式页面能重新加载样式并打�
   await page.getByRole('button', { name: '导入旧简历', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(1)
 })
+
+for (const action of ['鼠标', '空格', '拖出按钮'] as const) {
+  test('创建简历在渲染器就绪时仍按住' + action, async ({ page }) => {
+    let release!: () => void
+
+    const wait = new Promise<void>((resolve) => {
+      release = resolve
+    })
+
+    let blocked = false
+
+    await page.route('**/assets/client-*.js', async (route) => {
+      blocked = true
+      await wait
+      await route.continue()
+    })
+
+    const trigger = page.getByRole('button', { name: '创建简历', exact: true })
+    const dialog = page.getByRole('dialog')
+
+    try {
+      await page.goto('/resume', { waitUntil: 'domcontentloaded' })
+      await expect.poll(() => blocked).toBe(true)
+      await expect(trigger).toBeVisible()
+      await trigger.focus()
+
+      if (action === '空格') await page.keyboard.down('Space')
+      else {
+        const { x, y } = await trigger.evaluate((button) => {
+          const rect = button.getBoundingClientRect()
+
+          return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+        })
+
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+      }
+    } finally {
+      release()
+    }
+
+    await page.waitForLoadState('networkidle')
+    await expect(dialog).toHaveCount(0)
+
+    if (action === '空格') await page.keyboard.up('Space')
+    else {
+      if (action === '拖出按钮') await page.mouse.move(1, 1)
+
+      await page.mouse.up()
+    }
+
+    if (action !== '拖出按钮') {
+      await expect(dialog).toHaveCount(1)
+      await page.keyboard.press('Escape')
+      await expect(trigger).toBeFocused()
+    }
+
+    await expect(
+      page.getByRole('button', { name: '切换导航栏' }),
+    ).toBeAttached()
+
+    await expect(dialog).toHaveCount(0)
+  })
+}

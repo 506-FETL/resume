@@ -113,7 +113,12 @@ beforeEach(() => {
   io.snapshot.mockResolvedValue(null)
   io.user.mockResolvedValue({ id: 'owner' })
   io.subscribe.mockReturnValue(vi.fn())
-  io.cloud.mockResolvedValue({ display_name: '工程师', font: { fontSize: 15 } })
+
+  io.cloud.mockResolvedValue({
+    display_name: '工程师',
+    updated_at: '2026-01-10',
+    font: { fontSize: 15 },
+  })
 
   io.readLocal.mockResolvedValue({
     data: { templateBinding },
@@ -132,6 +137,12 @@ afterEach(() => {
 
 it('合并表单、显隐和外观到文档，保存时使用更新后的绑定和字段', async () => {
   await state().loadResumeData('cloud')
+
+  expect(state()).toMatchObject({
+    documentDisplayName: '工程师',
+    documentUpdatedAt: '2026-01-10',
+  })
+
   manager.saveToSupabase.mockClear()
   io.notify.mockClear()
   state().updateForm('basics', { name: '小林', phone: undefined })
@@ -286,6 +297,7 @@ it('协作读者不查询所有者数据，切回离线后忽略旧句柄的变�
     change({ doc: { ...doc, basics: { name: '失效事件' } } })
     expect(state().basics.name).not.toBe('失效事件')
     expect(state().documentDisplayName).toBe('离线版')
+    expect(state().documentUpdatedAt).toBe('2026-01-01')
     state().cleanup()
     state().resetToDefaults()
     expect(state().templateBinding).toBeUndefined()

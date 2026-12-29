@@ -12,6 +12,7 @@ import {
 } from '../../domain/variant/apply-changes'
 import {
   assertDraftIdentity,
+  assertFailedRevision,
   assertPendingDraft,
   assertDraftBody,
   DraftConflict,
@@ -86,6 +87,8 @@ export async function cloneResumeAsDraft(args: {
   jdText: string
   keywords: string[]
   summary?: string
+  retryRevision?: string
+  retryAttemptId?: string
   draftId: string
   expectedOwner: string
   assertCurrent: () => void
@@ -104,6 +107,32 @@ export async function cloneResumeAsDraft(args: {
   let prior = await findDraft(owner, draftId)
 
   await requireOwner(owner)
+
+  // 只有本次重试已提交但未收到回执时，才允许接续生成中的云端副本。
+  async function resumeOwnAttempt(row: DraftRow) {
+    if (
+      !args.retryAttemptId ||
+      row.derived_metadata?.retryAttemptId !== args.retryAttemptId
+    )
+      throw new DraftConflict('in-progress')
+    if (row.updated_at === args.retryRevision) throw new DraftConflict()
+
+    const resumed = requireDraft(row, intent, owner)
+
+    assertDraftBody(resumed.snapshot, parent)
+    await assertNoDocument(draftId, owner)
+    await requireOwner(owner)
+    args.assertCurrent()
+    notifyResumeReadChanged(draftId)
+
+    return resumed
+  }
+
+  if (args.retryRevision !== undefined) {
+    if (prior?.derived_status === 'generating') return resumeOwnAttempt(prior)
+
+    assertFailedRevision(prior, args.retryRevision)
+  }
 
   if (!prior) {
     args.assertCurrent()
@@ -161,19 +190,35 @@ export async function cloneResumeAsDraft(args: {
   args.assertCurrent()
 
   // 重试只恢复任务状态，绝不从父稿重新铺写正文。
-  const { data, error } = await supabase
-    .rpc('transition_resume_variant', {
-      p_resume_id: draftId,
-      p_revision: draft.revision,
-      p_status: 'generating',
-      p_description: fields.description,
-      p_metadata: fields.derived_metadata,
-    })
-    .select(SELECTOR)
-    .maybeSingle()
-    .overrideTypes<DraftRow | null, { merge: false }>()
+  let data: DraftRow | null
 
-  if (error) throw error
+  try {
+    const receipt = await supabase
+      .rpc('transition_resume_variant', {
+        p_resume_id: draftId,
+        p_revision: draft.revision,
+        p_status: 'generating',
+        p_description: fields.description,
+        p_metadata: fields.derived_metadata,
+      })
+      .select(SELECTOR)
+      .maybeSingle()
+      .overrideTypes<DraftRow | null, { merge: false }>()
+
+    if (receipt.error) throw receipt.error
+
+    data = receipt.data
+  } catch (error) {
+    if (!args.retryAttemptId) throw error
+
+    args.assertCurrent()
+
+    const row = await findDraft(owner, draftId)
+
+    if (row?.derived_status === 'generating') return resumeOwnAttempt(row)
+
+    throw error
+  }
 
   const resumed = requireDraft(data, intent, owner)
 

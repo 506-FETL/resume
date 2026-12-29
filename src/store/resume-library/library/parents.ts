@@ -9,6 +9,61 @@ import type { LibraryGet, LibraryRuntime, LibrarySet } from './types'
 // 搜索结果本身有上限，来源索引也只需保留最近两页及当前 UI 实际依赖的记录。
 const RECENT_SUMMARIES = 2 * RESUME_LIBRARY_PAGE_SIZE
 
+// 刷新保留的卡片仍要能打开原稿，但旧来源不能让新一轮查询跳过读回。
+export function retainVisibleParents(state: ReturnType<LibraryGet>) {
+  const previous: typeof state.libraryParents = {}
+  const errors: typeof state.libraryParentErrors = {}
+
+  for (const { parent_resume_id: id } of state.libraryItems) {
+    if (!id) continue
+
+    const source =
+      id in state.libraryParents
+        ? state.libraryParents[id]
+        : state.libraryPreviousParents[id]
+
+    if (source !== undefined) previous[id] = source
+    else errors[id] = state.libraryParentErrors[id] || '原简历信息读取中断'
+  }
+
+  return {
+    libraryParents: {},
+    libraryPreviousParents: previous,
+    libraryParentErrors: errors,
+  }
+}
+
+// 空页回退时只核对新页依赖的页外来源。读齐整库后直接复用，否则让来源请求补读。
+export function recheckPageParents(
+  runtime: LibraryRuntime,
+  set: LibrarySet,
+  get: LibraryGet,
+  items: ResumeItem[],
+) {
+  const ids = new Set<string>()
+
+  for (const { parent_resume_id: id } of items) {
+    if (id && !items.some((item) => item.resume_id === id)) ids.add(id)
+  }
+
+  if (!ids.size) return
+
+  const state = get()
+  const complete = state.getCompleteLibraryIndex(items)
+  const parents = { ...state.libraryParents }
+  const errors = { ...state.libraryParentErrors }
+
+  for (const id of ids) {
+    runtime.parentRequests.delete(id)
+    delete errors[id]
+
+    if (complete) parents[id] = complete.get(id) ?? null
+    else delete parents[id]
+  }
+
+  set({ libraryParents: parents, libraryParentErrors: errors })
+}
+
 function staleSummaries(state: ReturnType<LibraryGet>, items: ResumeItem[]) {
   if (state.derivedJobsOpen) return []
 
@@ -112,7 +167,8 @@ export async function loadLibraryParents(
           const parents = { ...current.libraryParents }
 
           for (const id of ids) {
-            if (!(id in parents)) parents[id] = found.get(id) ?? null
+            if (requests.get(id) === request && !(id in parents))
+              parents[id] = found.get(id) ?? null
           }
 
           return { libraryParents: parents }
@@ -125,7 +181,7 @@ export async function loadLibraryParents(
           const errors = { ...current.libraryParentErrors }
 
           for (const id of ids) {
-            if (!(id in current.libraryParents))
+            if (requests.get(id) === request && !(id in current.libraryParents))
               errors[id] = getErrorMessage(error)
           }
 
@@ -133,7 +189,8 @@ export async function loadLibraryParents(
         })
       })
       .finally(() => {
-        for (const id of ids) requests.delete(id)
+        for (const id of ids)
+          if (requests.get(id) === request) requests.delete(id)
       })
 
     for (const id of ids) requests.set(id, request)

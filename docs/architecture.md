@@ -36,6 +36,19 @@
 | 材料、助手与模型     | `modules/experience/` 管材料与原件，`modules/assistant/application/agent/` 管运行循环和工具协议，`modules/model/` 管模型请求能力                                                           | `flows/experience/` 组织上传和预览，`flows/model/` 绑定调用，`flows/assistant/tools/register.ts` 在启动助手时注册工具，普通读取不经过注册入口                                                  |
 | 登录与账户           | `modules/identity/` 管账户能力，`store/user.ts` 保存身份与账户代次                                                                                                                         | `routes/account/` 维护登录入口对应的页面信息，`flows/identity/` 和 `app/layout/workspace/account/` 分别维护认证交互和工作台账户入口                                                            |
 
+维护简历库时，可按用户操作定位决定结果的地方。
+
+| 想调整的行为                               | 从哪里改                                                         | 还要核对什么                                                                                                                                                                                                                                       |
+| ------------------------------------------ | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 刷新时保留“开始写第一份简历”               | [整库为空的判断](../src/store/resume-library/selection/empty.ts) | [首开](../src/routes/workspace/first-resume.ts)要确认匿名身份和允许显示模板。[正式页](../src/pages/resume/components/library-page/index.tsx)核对当前账户。搜索无结果不能当作整库为空。                                                             |
+| 改“设为准备简历”和“继续编辑”的关联失败提示 | [岗位准备](../src/pages/resume/hooks/use-job-preparation.ts)     | [卡片](../src/pages/resume/components/resume-card/index.tsx)共用一条队列。关联时核对执行当时的原绑定，只有最后一次有效的编辑请求可以跳转。打开编辑器失败有单独的提示。                                                                             |
+| 改未分页列表的本地和云端排列               | [列表合并](../src/store/resume-library/listing/resume-list.ts)   | 初载和外部删除在同一处读回，分别检查请求号、订阅与通知。[手动同步](../src/flows/resume/offline-transfer/sync.ts)按账户和代次判断。[新增与编辑](../src/store/resume-library/actions/resume-changes.ts)单独处理。                                    |
+| 改已上传但清理未确认的提示                 | [同步任务](../src/flows/resume/offline-transfer/sync.ts)         | 逐份回执同时决定行内提示、整批警告、移除和刷新。[本地迁移](../src/modules/resume/adapters/indexeddb/storage/transfer.ts)确认清理后才切换当前稿。[目标预留](../src/modules/optimization/adapters/preparation/offline-transfer.ts)决定重试能否写入。 |
+
+[岗位任务](../src/store/jd-variant/generate/task-state.ts)按账户代次接收副本回执，实际保存后才通知简历库。[结果操作](../src/flows/optimization/components/jd-variant/components/generator-dialog/footer/index.tsx)用副本编号判定本机稿。跨岗位查看云端结果也可能无法绑定。维护成本与验证结果见[第二阶段复盘](postmortems/2026-12-29-library-closure.md)。
+
+[编辑信息](../src/pages/resume/components/edit-resume-dialog/index.tsx)按保存回执更新，卡片移出当前页时编辑仍可继续。[本地备份](../src/modules/resume/public/backup.ts)在浏览器内完成。还原成功却未能打开时，[创建窗口](../src/flows/resume/creation/hooks/use-creation-flow/flow.ts)提示查看已保存的副本。[同步弹窗](../src/flows/resume/offline-transfer/index.tsx)记住本次勾选的编号，刷新不能代替用户增选。换号、同步中断、岗位副本重试和末页消失的处理见[简历库复验记录](postmortems/2026-12-27-library-cohesion-resolution.md)。
+
 读写分开维护。写入采用实际回执，只让受影响的记录、列表和统计失效。缓存按资源区分账户代次、目标、条件、来源和实际版本。分享与跟进的候选页由 `flows/resume/options/pages.ts` 统一安装订阅。切换账户后，迟到响应不得恢复上一个账户的记录。跟进的账户范围和用户的 `accountRevision` 保留各自的变化条件。
 
 ## 从业务动作判断修改位置

@@ -1,5 +1,5 @@
 import { Calendar, FileText } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -24,17 +24,19 @@ import { ContentSkeleton } from '@/components/loading-skeleton'
 import useResumeListStore from '@/store/resume-library'
 import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { formatDate } from '@/utils/date'
+import { syncResumes } from './sync'
 
 export default function SyncResumesDialog({
   returnFocusTo,
+  resultsRef,
 }: {
   returnFocusTo?: HTMLElement | null
+  resultsRef?: RefObject<HTMLDivElement | null>
 }) {
   const open = useResumeListStore((s) => s.showSyncDialog)
   const setOpen = useResumeListStore((s) => s.setShowSyncDialog)
   const rawOfflineResumes = useResumeListStore((s) => s.offlineResumes)
   const isSyncing = useResumeListStore((s) => s.isSyncing)
-  const syncResumes = useResumeListStore((s) => s.syncResumes)
 
   const libraryActive = useResumeListStore((s) => s.libraryActive)
 
@@ -63,6 +65,8 @@ export default function SyncResumesDialog({
     [rawOfflineResumes],
   )
 
+  const submissionRef = useRef(0)
+  const [issues, setIssues] = useState<Map<string, string>>()
   const [selection, setSelection] = useState<Set<string> | null>(null)
 
   const selectedIds = useMemo(
@@ -74,8 +78,19 @@ export default function SyncResumesDialog({
   )
 
   useEffect(() => {
-    if (!open) setSelection(null)
-  }, [open])
+    if (!open) {
+      submissionRef.current += 1
+      setIssues(undefined)
+      setSelection(null)
+
+      return
+    }
+    if (unavailable || (!offlineResumes.length && !selection)) return
+
+    // 只默认选中首次展示的一批。刷新可以缩小选择，不能替用户添加新稿。
+    if (!selection || selection.size !== selectedIds.length)
+      setSelection(new Set(selectedIds))
+  }, [open, unavailable, offlineResumes, selectedIds, selection])
 
   const handleToggle = (resumeId: string) => {
     const next = new Set(selectedIds)
@@ -88,20 +103,27 @@ export default function SyncResumesDialog({
 
   const handleToggleAll = () => {
     setSelection(
-      selectedIds.length === offlineResumes.length ? new Set() : null,
+      new Set(
+        selectedIds.length === offlineResumes.length
+          ? []
+          : offlineResumes.map((item) => item.resume_id),
+      ),
     )
-  }
-
-  const handleSync = async () => {
-    if (selectedIds.length === 0) return
-
-    await syncResumes(selectedIds)
   }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent
-        onCloseAutoFocus={(event) => restoreDialogFocus(event, returnFocusTo)}
+        onCloseAutoFocus={(event) => {
+          // 最后一份同步完成会移除表头按钮，直接回到当前列表。
+          const target =
+            (rawOfflineResumes.length || unavailable) &&
+            returnFocusTo?.isConnected
+              ? returnFocusTo
+              : resultsRef?.current
+
+          restoreDialogFocus(event, target)
+        }}
         className='max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-150'
       >
         <DialogHeader>
@@ -174,6 +196,8 @@ export default function SyncResumesDialog({
           <ScrollArea className='min-h-0 max-h-100 pr-4'>
             <div className='flex flex-col gap-3'>
               {offlineResumes.map((resume) => {
+                const issue = issues?.get(resume.resume_id)
+
                 const isSelected =
                   selection === null || selection.has(resume.resume_id)
 
@@ -196,6 +220,7 @@ export default function SyncResumesDialog({
                         <div onClick={(e) => e.stopPropagation()}>
                           <Checkbox
                             aria-label={`选择${resume.display_name}`}
+                            aria-description={issue}
                             checked={isSelected}
                             onCheckedChange={() =>
                               handleToggle(resume.resume_id)
@@ -224,6 +249,11 @@ export default function SyncResumesDialog({
                           {resume.type}
                         </Badge>
                       </div>
+                      {issue && (
+                        <p className='mt-2 text-sm' role='status'>
+                          {issue}
+                        </p>
+                      )}
                     </CardContent>
                   </Card>
                 )
@@ -250,7 +280,15 @@ export default function SyncResumesDialog({
               稍后同步
             </Button>
             <Button
-              onClick={handleSync}
+              onClick={async () => {
+                const batch = ++submissionRef.current
+
+                setIssues(undefined)
+
+                const result = await syncResumes(selectedIds)
+
+                if (submissionRef.current === batch) setIssues(result)
+              }}
               disabled={selectedIds.length === 0 || isSyncing || unavailable}
             >
               {isSyncing ? '同步中...' : `同步 ${selectedIds.length} 个简历`}

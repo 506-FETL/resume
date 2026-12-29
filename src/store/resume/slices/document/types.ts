@@ -8,6 +8,7 @@ export interface DocumentSlice {
   mode: EditorMode
   currentResumeId: string | null
   documentDisplayName: string | null
+  documentUpdatedAt: string | null
   documentParentResumeId: string | null
   docManager: OpenedDocument['manager'] | null
   docHandle: OpenedDocument['handle'] | null

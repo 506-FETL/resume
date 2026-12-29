@@ -105,6 +105,7 @@ export async function loadOfflineDocument(
     syncError: conflict?.message ?? null,
     mode: 'offline',
     documentDisplayName: displayName,
+    documentUpdatedAt: updatedAt ?? null,
     documentParentResumeId: parentResumeId,
     isInitialized: true,
     lastSyncTime: updatedAt ? dayjs(updatedAt).valueOf() : null,

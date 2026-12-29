@@ -202,3 +202,97 @@ it.each([true, false])(
     expect(clone).not.toHaveBeenCalled()
   },
 )
+
+it('迁移后的明确重试只恢复所选副本，不再按新父稿预留或覆盖现有证据', async () => {
+  const { ports, scope, reserve, release, clone } = fixture()
+  const retryDraft = { draftId: 'migrated', revision: 'r0' }
+  const update = vi.spyOn(ports.preparation, 'update')
+
+  scope.ownerId = 'owner'
+  ports.drafts.readParent = async () => ({
+    mode: 'cloud',
+    snapshot: {
+      ...snapshot,
+      templateBinding: {
+        source: 'official',
+        templateId: 'classic',
+        templateVersion: 1,
+      },
+    },
+  })
+
+  clone.mockResolvedValueOnce({
+    ...args,
+    ...retryDraft,
+    snapshot,
+    revision: 'r1',
+  })
+
+  const result = await generateVariant({ ...args, retryDraft }, scope, ports)
+
+  expect(clone).toHaveBeenCalledWith(
+    expect.objectContaining({
+      draftId: 'migrated',
+      retryRevision: 'r0',
+      ownerId: 'owner',
+    }),
+  )
+
+  expect(result.draft).toMatchObject({ draftId: 'migrated', revision: 'r2' })
+  expect(reserve).not.toHaveBeenCalled()
+  expect(update).not.toHaveBeenCalled()
+  expect(release).toHaveBeenCalledWith(expect.any(String), 'migrated')
+})
+
+it('修改失败副本的原文后另建，不接管另一份相同岗位的预留，原请求仍可续用', async () => {
+  const { ports, scope, reserve, release } = fixture()
+  const forkedFrom = { draftId: 'failed-other', revision: 'r0' }
+  const changed = { ...args, forkedFrom }
+
+  await generateVariant(changed, scope, ports)
+
+  const key = JSON.stringify([
+    null,
+    args.parentResumeId,
+    args.jdText,
+    null,
+    'failed-other',
+    'r0',
+  ])
+
+  expect(reserve).toHaveBeenCalledWith(key, true)
+  expect(release).toHaveBeenCalledWith(key, 'copy')
+
+  const { clone } = ports.drafts
+
+  await generateVariant(
+    {
+      ...changed,
+      retryDraft: { draftId: 'copy', revision: 'r1', attemptId: 'request' },
+    },
+    scope,
+    ports,
+  )
+
+  expect(clone).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      draftId: 'copy',
+      retryRevision: 'r1',
+      retryAttemptId: 'request',
+    }),
+  )
+
+  expect(reserve).toHaveBeenCalledTimes(1)
+  expect(release).toHaveBeenLastCalledWith(key, 'copy')
+})
+
+it('遇到别的窗口已接续明确重试时，不释放该窗口的预留或改写它的副本', async () => {
+  const { clone, release, ports, report, run } = fixture()
+  const rewrite = vi.spyOn(ports.model, 'rewrite')
+
+  clone.mockRejectedValueOnce(new DraftConflict('in-progress'))
+  await expect(run()).rejects.toThrow('正在生成')
+  expect(release).not.toHaveBeenCalled()
+  expect(rewrite).not.toHaveBeenCalled()
+  expect(report).toHaveBeenLastCalledWith({ stage: 'conflict' })
+})

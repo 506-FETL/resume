@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { deferred } from '../../../../tests/support/vitest/deferred'
 import user, { type SupabaseUser } from '@/store/user'
 import store from '../state'
 import { createLibraryRuntime, getQueryCache } from '../library/load-cache'
@@ -10,6 +11,8 @@ import {
 } from '../library/cache-model'
 
 const api = vi.hoisted(() => ({
+  getOrderedOfflineResumeIds: vi.fn(),
+  getResumeLibraryCounts: vi.fn(),
   getResumeLibraryParents: vi.fn(),
   getResumeLibraryOptionsPage: vi.fn(),
   getResumeLibraryPage: vi.fn(),
@@ -219,4 +222,452 @@ test('同一更新时间的 REST 和实时通知只刷新一次，分页筛选�
   await state().setLibraryQuery(' 前端 ')
   await state().setLibraryQuery('前端')
   expect(load).toHaveBeenCalledTimes(2)
+})
+
+test('缺少版本时重新读取，切换账号后同一 ID 和版本也要重新确认', async () => {
+  const refresh = vi.fn()
+
+  store.setState({ refreshLibrary: refresh, libraryActive: true })
+
+  const time = '2026-10-01T10:30:00Z'
+
+  state().updateResume('parent', {
+    display_name: '调整',
+    description: '',
+    updated_at: time,
+  })
+
+  await state().invalidateLibraryUpdate('parent', '2026-10-01 10:30:00+00')
+  expect(refresh).toHaveBeenCalledOnce()
+
+  state().updateResume('parent', {
+    display_name: '第二次调整',
+    description: '',
+  })
+
+  expect(refresh).toHaveBeenCalledTimes(2)
+  login('other')
+  login('owner')
+  store.setState({ libraryActive: true })
+  await state().invalidateLibraryUpdate('parent', time)
+  expect(refresh).toHaveBeenCalledTimes(3)
+})
+
+test('还原后离开简历库，候选在下次使用时重读，不请求即将卸载的分页', async () => {
+  const refresh = vi.fn()
+
+  store.setState({ refreshLibrary: refresh, libraryActive: true })
+  await state().loadLibraryOptions()
+
+  const loads = api.getResumeLibraryOptionsPage.mock.calls.length
+
+  expect(loads).toBeGreaterThan(0)
+  await state().invalidateLibrary('on-next-visit')
+  expect(refresh).not.toHaveBeenCalled()
+  await state().loadLibraryOptions()
+  expect(api.getResumeLibraryOptionsPage).toHaveBeenCalledTimes(loads * 2)
+})
+
+function pagedCloud() {
+  const zero = { all: 0, roots: 0, variants: 0, readyVariants: 0, pending: 0 }
+  const page = [cloud, { ...cloud, resume_id: 'other' }]
+  const last = { ...cloud, resume_id: 'last', display_name: '末页' }
+
+  api.getOrderedOfflineResumeIds.mockResolvedValue([])
+  api.getOfflineResumeLibraryGroups.mockResolvedValue({ counts: zero })
+
+  api.getOfflineResumeLibraryIndex.mockResolvedValue({
+    all: [],
+    roots: [],
+    variants: [],
+    pending: [],
+    variantCount: 0,
+  })
+
+  api.getResumeLibraryCounts.mockResolvedValue({ ...zero, all: 3, roots: 3 })
+  api.getResumeLibraryPage.mockResolvedValueOnce(page)
+
+  return { page, last, zero }
+}
+
+test('第 2 页失败保留第 1 页与失败页号，重试只读第 2 页，末页删除后退回', async () => {
+  const { page, last, zero } = pagedCloud()
+
+  api.getResumeLibraryPage
+    .mockRejectedValueOnce(Error('第二页失败'))
+    .mockResolvedValueOnce([last])
+
+  await state().loadLibraryPage(1)
+  await state().loadLibraryPage(2)
+
+  expect(state()).toMatchObject({
+    libraryItems: page,
+    libraryPage: 1,
+    libraryFailedPage: 2,
+    libraryError: '第二页失败',
+  })
+
+  await state().loadLibraryPage(state().libraryFailedPage!)
+
+  expect(api.getResumeLibraryPage.mock.calls.map((call) => call[2])).toEqual([
+    0, 2, 2,
+  ])
+
+  expect(state()).toMatchObject({
+    libraryItems: [last],
+    libraryPage: 2,
+    libraryError: null,
+    libraryFailedPage: null,
+  })
+
+  api.getResumeLibraryCounts.mockResolvedValue({ ...zero, all: 2, roots: 2 })
+  api.getResumeLibraryPage.mockResolvedValueOnce(page).mockResolvedValueOnce([])
+  await state().refreshLibrary()
+
+  expect(state()).toMatchObject({
+    libraryItems: page,
+    libraryPage: 1,
+    libraryTotal: 2,
+  })
+})
+
+test('搜索明细和匹配统计分别重试，失败时旧查询的条目和翻页权限不再可用', async () => {
+  const { page, last, zero } = pagedCloud()
+
+  await state().loadLibraryPage()
+  expect(state().libraryItems).toEqual(page)
+
+  api.getResumeLibraryCounts
+    .mockRejectedValueOnce(Error('统计失败'))
+    .mockResolvedValueOnce({ ...zero, all: 1, roots: 1 })
+
+  api.getResumeLibraryPage
+    .mockRejectedValueOnce(Error('搜索失败'))
+    .mockResolvedValueOnce([last])
+
+  const search = state().setLibraryQuery('末页')
+
+  expect(state().libraryItems).toEqual([])
+  await search
+
+  expect(state()).toMatchObject({
+    libraryItems: [],
+    libraryPage: 1,
+    libraryHasNextPage: false,
+    libraryError: '搜索失败',
+    librarySearchCountError: '统计失败',
+    libraryTotal: null,
+  })
+
+  await state().loadLibrarySearchCount()
+  expect(api.getResumeLibraryPage).toHaveBeenCalledTimes(2)
+
+  expect(state()).toMatchObject({
+    libraryTotal: 1,
+    librarySearchCountError: null,
+    libraryError: '搜索失败',
+    libraryFailedPage: 1,
+  })
+
+  await state().loadLibraryPage(state().libraryFailedPage!)
+
+  expect(state()).toMatchObject({
+    libraryItems: [last],
+    libraryQuery: '末页',
+    libraryError: null,
+  })
+
+  await state().setLibraryQuery('')
+  expect(state().libraryItems).toEqual(page)
+})
+
+test('搜索末页消失时只核对当前查询，未筛选的首页和总数仍可复用', async () => {
+  const { page, last, zero } = pagedCloud()
+  const match = { ...last, display_name: '移动开发' }
+
+  await state().loadLibraryPage()
+
+  api.getResumeLibraryPage
+    .mockResolvedValueOnce(page)
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([match])
+
+  await state().setLibraryQuery('开发')
+
+  api.getResumeLibraryCounts.mockResolvedValueOnce({
+    ...zero,
+    all: 1,
+    roots: 1,
+  })
+
+  await state().loadLibraryPage(2)
+
+  expect(state()).toMatchObject({
+    libraryQuery: '开发',
+    libraryPage: 1,
+    libraryTotal: 1,
+    libraryItems: [match],
+    librarySearchCounts: { all: 1 },
+    libraryCounts: { all: 3 },
+  })
+
+  await state().setLibraryQuery('')
+  expect(state().libraryItems).toEqual(page)
+  expect(state().libraryTotal).toBe(3)
+
+  expect(api.getResumeLibraryCounts.mock.calls.map((call) => call[1])).toEqual([
+    '',
+    '开发',
+    '开发',
+  ])
+
+  expect(api.getResumeLibraryPage.mock.calls.map((call) => call[2])).toEqual([
+    0, 0, 2, 0,
+  ])
+})
+
+test('空页与重新读取的统计仍然矛盾时停止自动核对，手动重试从新数据恢复', async () => {
+  const { page, zero } = pagedCloud()
+
+  api.getResumeLibraryPage
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce(page)
+    .mockResolvedValueOnce([])
+
+  await state().loadLibraryPage()
+  await state().loadLibraryPage(2)
+  expect(api.getResumeLibraryCounts).toHaveBeenCalledTimes(2)
+
+  expect(api.getResumeLibraryPage.mock.calls.map((call) => call[2])).toEqual([
+    0, 2, 0, 2,
+  ])
+
+  expect(state()).toMatchObject({
+    libraryPage: 1,
+    libraryItems: page,
+    libraryTotal: null,
+    libraryHasNextPage: false,
+    libraryFailedPage: 2,
+    libraryLoading: false,
+  })
+
+  expect(state().libraryError).toBeTruthy()
+
+  api.getResumeLibraryCounts.mockResolvedValueOnce({
+    ...zero,
+    all: 1,
+    roots: 1,
+  })
+
+  api.getResumeLibraryPage.mockResolvedValueOnce([cloud])
+  await state().loadLibraryPage(state().libraryFailedPage!)
+
+  expect(state()).toMatchObject({
+    libraryPage: 1,
+    libraryItems: [cloud],
+    libraryTotal: 1,
+    libraryError: null,
+    libraryFailedPage: null,
+  })
+})
+
+test('空页重读计数失败时保留新列表，只重试统计即可恢复分页', async () => {
+  const { page, last, zero } = pagedCloud()
+
+  await state().loadLibraryPage()
+
+  api.getResumeLibraryCounts
+    .mockRejectedValueOnce(Error('统计不可用'))
+    .mockResolvedValueOnce({ ...zero, all: 2, roots: 2 })
+
+  api.getResumeLibraryPage
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([page[1], last])
+
+  await state().loadLibraryPage(2)
+
+  expect(state()).toMatchObject({
+    libraryPage: 1,
+    libraryItems: [page[1], last],
+    libraryTotal: null,
+    libraryHasNextPage: false,
+    libraryError: null,
+    libraryCountsError: '统计不可用',
+  })
+
+  await state().loadLibraryCounts()
+  expect(state().libraryTotal).toBe(2)
+  expect(api.getResumeLibraryPage).toHaveBeenCalledTimes(3)
+})
+
+test.each(['失败', '成功'])(
+  '空页后废弃原有在途计数，旧统计%s都不能覆盖已核对的第一页',
+  async (status) => {
+    const { page, zero } = pagedCloud()
+    const stale = deferred<unknown>()
+
+    api.getResumeLibraryCounts
+      .mockReturnValueOnce(stale.promise)
+      .mockResolvedValueOnce({ ...zero, all: 2, roots: 2 })
+
+    api.getResumeLibraryPage
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(page)
+
+    await state().loadLibraryPage()
+
+    const old = state().loadLibraryCounts()
+
+    await state().loadLibraryPage(2)
+
+    if (status === '失败') stale.reject(Error('旧统计失败'))
+    else stale.resolve({ ...zero, all: 3, roots: 3 })
+
+    await old
+
+    expect(state()).toMatchObject({
+      libraryPage: 1,
+      libraryItems: page,
+      libraryTotal: 2,
+      libraryCounts: { all: 2 },
+      libraryCountsError: null,
+      libraryCountsLoading: false,
+      libraryHasNextPage: false,
+    })
+  },
+)
+
+test('旧计数恰好在第二页返回空页前到达，仍要替换可能已失效的第一页', async () => {
+  const { page, last, zero } = pagedCloud()
+  const counts = deferred<unknown>()
+  const second = deferred<unknown>()
+
+  api.getResumeLibraryCounts
+    .mockReturnValueOnce(counts.promise)
+    .mockResolvedValueOnce({ ...zero, all: 2, roots: 2 })
+
+  api.getResumeLibraryPage
+    .mockReturnValueOnce(second.promise)
+    .mockResolvedValueOnce([page[1], last])
+
+  await state().loadLibraryPage()
+
+  const old = state().loadLibraryCounts()
+  const next = state().loadLibraryPage(2)
+
+  counts.resolve({ ...zero, all: 2, roots: 2 })
+  await old
+  second.resolve([])
+  await next
+  expect(state().libraryItems).toEqual([page[1], last])
+  expect(state().libraryTotal).toBe(2)
+})
+
+test('重新核对空页时换号又切回，不得用旧统计再读新账户的页面', async () => {
+  const { zero } = pagedCloud()
+  const counts = deferred<unknown>()
+
+  await state().loadLibraryPage()
+  api.getResumeLibraryCounts.mockReturnValueOnce(counts.promise)
+  api.getResumeLibraryPage.mockResolvedValueOnce([])
+
+  const next = state().loadLibraryPage(2)
+
+  await vi.waitFor(() =>
+    expect(api.getResumeLibraryCounts).toHaveBeenCalledTimes(2),
+  )
+
+  login('other')
+  login('owner')
+  counts.resolve({ ...zero, all: 2, roots: 2 })
+  await next
+  expect(api.getResumeLibraryPage).toHaveBeenCalledTimes(2)
+
+  expect(state()).toMatchObject({
+    libraryItems: [],
+    libraryTotal: null,
+    libraryCounts: null,
+  })
+})
+
+test('过期搜索响应不得覆盖较新的搜索，切分类丢弃旧错误，切号重置全部条件', async () => {
+  const { page, last } = pagedCloud()
+
+  await state().loadLibraryPage()
+
+  api.getResumeLibraryCounts.mockResolvedValue({
+    all: 3,
+    roots: 1,
+    variants: 2,
+    readyVariants: 2,
+    pending: 0,
+  })
+
+  const delayed = deferred<unknown>()
+
+  api.getResumeLibraryPage
+    .mockReturnValueOnce(delayed.promise)
+    .mockResolvedValueOnce([last])
+    .mockRejectedValueOnce(Error('分类失败'))
+
+  const old = state().setLibraryQuery('前端')
+
+  state().setLibrarySearchInput('末页')
+  await state().setLibraryQuery('末页')
+  delayed.resolve(page)
+  await old
+  expect(state().libraryItems).toEqual([last])
+  state().setLibraryFilter('variants')
+  await vi.waitFor(() => expect(state().libraryError).toBe('分类失败'))
+  expect(state().libraryItems).toEqual([])
+  login('new-owner')
+  login('owner')
+
+  expect(state()).toMatchObject({
+    librarySearchInput: '',
+    libraryQuery: '',
+    filterMode: 'all',
+    libraryFailedPage: null,
+    libraryError: null,
+    libraryTotal: null,
+  })
+})
+
+test('同一查询刷新失败仍可查看上次结果，重试读取原页', async () => {
+  const { page } = pagedCloud()
+
+  await state().loadLibraryPage()
+  api.getResumeLibraryPage.mockRejectedValueOnce(Error('刷新失败'))
+  await state().refreshLibrary()
+
+  expect(state()).toMatchObject({
+    libraryItems: page,
+    libraryPage: 1,
+    libraryError: '刷新失败',
+    libraryFailedPage: 1,
+  })
+})
+
+test('翻页中订阅就绪并重新核对时，保留用户请求的第二页，较早的响应失效', async () => {
+  const { page, last } = pagedCloud()
+  const stale = deferred<unknown>()
+
+  await state().loadLibraryPage()
+
+  api.getResumeLibraryPage
+    .mockReturnValueOnce(stale.promise)
+    .mockResolvedValueOnce(page)
+    .mockResolvedValueOnce([last])
+
+  const request = state().loadLibraryPage(2)
+
+  await state().refreshLibrary()
+  stale.resolve([])
+  await request
+
+  expect(state()).toMatchObject({
+    libraryPage: 2,
+    libraryItems: [last],
+    libraryLoading: false,
+  })
 })

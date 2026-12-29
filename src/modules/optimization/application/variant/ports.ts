@@ -26,6 +26,8 @@ interface DraftRequest {
   parentResumeId: string
   source: SourceResume
   draftId: string
+  retryRevision?: string
+  retryAttemptId?: string
   ownerId: string | null
   jdText: string
   keywords: string[]

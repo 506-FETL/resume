@@ -434,3 +434,141 @@ it('失败副本已打开并建过编辑文档，同号重试不能把旧副本�
   expect(db.update).not.toHaveBeenCalled()
   expect(changed).not.toHaveBeenCalled()
 })
+
+it('迁移副本只能按选中版本重试，缺失、换人、变化或非失败时不插入或改写', async () => {
+  const failed = { ...prior, derived_status: 'failed' }
+
+  const retry = () =>
+    variants.cloneResumeAsDraft({ ...args, retryRevision: 'r1' })
+
+  for (const changed of [
+    null,
+    { ...failed, user_id: 'other' },
+    { ...failed, updated_at: 'r2' },
+    prior,
+    ready,
+    { ...failed, linked_jd_text: '另一岗位' },
+    { ...failed, parent_resume_id: 'other' },
+  ]) {
+    result(changed)
+    await expect(retry()).rejects.toThrow()
+  }
+
+  expect(db.insert).not.toHaveBeenCalled()
+  expect(db.rpc).not.toHaveBeenCalled()
+  result(failed)
+  result(null)
+  result({ ...prior, updated_at: 'r3' })
+  expect(await retry()).toMatchObject({ draftId: copy, revision: 'r3' })
+
+  expect(db.rpc).toHaveBeenLastCalledWith(
+    'transition_resume_variant',
+    expect.objectContaining({
+      p_resume_id: copy,
+      p_revision: 'r1',
+      p_status: 'generating',
+    }),
+  )
+
+  expect(db.insert).not.toHaveBeenCalled()
+})
+
+it('明确重试的状态回执丢失，仅找回自己提交的任务，其他窗口不能接管', async () => {
+  const retry = { ...args, retryRevision: 'r1', retryAttemptId: 'session-one' }
+
+  const generating = {
+    ...prior,
+    updated_at: 'r2',
+    derived_metadata: {
+      ...metadata,
+      changes: [],
+      matchRate: 0,
+      retryAttemptId: 'session-one',
+    },
+  }
+
+  result({ ...prior, derived_status: 'failed' })
+  result(null)
+  reject('断线')
+  result(generating)
+  result(null)
+
+  expect(await variants.cloneResumeAsDraft(retry)).toMatchObject({
+    revision: 'r2',
+    draftId: copy,
+  })
+
+  expect(db.rpc).toHaveBeenCalledWith(
+    'transition_resume_variant',
+    expect.objectContaining({
+      p_metadata: expect.objectContaining({ retryAttemptId: 'session-one' }),
+    }),
+  )
+
+  result(generating)
+  result(null)
+
+  expect(await variants.cloneResumeAsDraft(retry)).toMatchObject({
+    revision: 'r2',
+  })
+
+  result(generating)
+
+  await expect(
+    variants.cloneResumeAsDraft({ ...retry, retryAttemptId: 'session-two' }),
+  ).rejects.toThrow('副本已更改')
+
+  expect(
+    db.rpc.mock.calls.filter(([fn]) => fn === 'transition_resume_variant'),
+  ).toHaveLength(1)
+
+  expect(db.insert).not.toHaveBeenCalled()
+})
+
+it('读回时发现别的窗口先开始或副本已有编辑文档，不继续改写', async () => {
+  const retry = { ...args, retryRevision: 'r1', retryAttemptId: 'my-task' }
+
+  result({ ...prior, derived_status: 'failed' })
+  result(null)
+  reject('网络错误')
+
+  result({
+    ...prior,
+    updated_at: 'r2',
+    derived_metadata: { retryAttemptId: 'another' },
+  })
+
+  await expect(variants.cloneResumeAsDraft(retry)).rejects.toThrow('副本已更改')
+
+  result({
+    ...prior,
+    updated_at: 'r2',
+    derived_metadata: { retryAttemptId: 'my-task' },
+  })
+
+  result({ document_data: 'already edited' })
+  await expect(variants.cloneResumeAsDraft(retry)).rejects.toThrow('副本已更改')
+  expect(db.update).not.toHaveBeenCalled()
+})
+
+it.each([false, true])(
+  '普通任务不能沿旧预留接管另一窗口明确重试的稿件，插入冲突后读回=%s',
+  async (afterInsert) => {
+    if (afterInsert) {
+      result(null)
+      reject('重复编号')
+    }
+
+    result({
+      ...prior,
+      derived_metadata: {
+        ...metadata,
+        changes: [],
+        retryAttemptId: 'other-window',
+      },
+    })
+
+    await expect(clone()).rejects.toThrow('正在生成')
+    expect(db.rpc).not.toHaveBeenCalled()
+  },
+)

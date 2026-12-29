@@ -1,3 +1,4 @@
+import { loadComponent } from '@/lib/loading/load-component'
 import {
   getAllOfflineResumes as readAll,
   getOfflineResumeById as readOne,
@@ -7,3 +8,20 @@ import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
 export const getAllOfflineResumes = readAll.bind(null, resolveTemplateBinding)
 
 export const getOfflineResumeById = readOne.bind(null, resolveTemplateBinding)
+
+// 两个操作共用分包和重试结果，避免另一个入口再次命中浏览器缓存的失败地址。
+export const loadBackupFiles = loadComponent(
+  async () => {
+    const { backupFiles } = await import('@/modules/resume/public/backup')
+
+    return { backupFiles }
+  },
+  'backupFiles',
+  'backup',
+)
+
+export async function downloadBackup(id: string) {
+  const { default: files } = await loadBackupFiles()
+
+  files.downloadBackupFile(await getOfflineResumeById(id))
+}

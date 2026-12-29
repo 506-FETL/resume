@@ -1,0 +1,1143 @@
+{
+  "source": {
+    "before": "da3a227655ec8408285104004ca93b12d121f410ce9a704b17aeb3f29fa80d6c",
+    "after": "d90b0d5572f866b7e1b4f1845fa8c01111d806079cb66acde70a508c9d18bd37",
+    "method": "SHA-256 of the UTF-8 output of shasum -a 256 on 2,743 .ts/.tsx paths under src, tests/browser and tests/integration sorted by relative path in LC_ALL=C. Before and after use the same file set except for the path replacement in changes. The prior report used a separate source digest.",
+    "beforeFilesVerified": 2743,
+    "afterFilesVerified": 2743
+  },
+  "changes": {
+    "src/flows/optimization/components/jd-variant/components/generator-dialog/footer/index.tsx": {
+      "before": "4680a0117b1fabb674a698baf19f290bc579e2b671745430a6c6de27c776e4b9",
+      "after": "62605b8b226dc46ed281051ed78f81b0aa2054f064f093637f120fe14f54e57c"
+    },
+    "src/flows/optimization/components/jd-variant/components/generator-dialog/index.tsx": {
+      "before": "ca08663b2be76d5c102a2767093c2d22054a37cd2e3af90b6bbfaff4f4cddb22",
+      "after": "c1e5bdc277c372c0fc643789e747b5430f4a47649362240c6ec029a0a253d8c7"
+    },
+    "src/flows/optimization/components/jd-variant/components/tasks-dialog/use-derived-tasks.ts": {
+      "before": "05ef5321b5389987a19104f334855cab76e5e48d14b6691cd0b320894abea7a8",
+      "after": "975fff07f94e3e57ae11a51b296d947fb0de7795dd5fc706d7fccbfdc4c3c477"
+    },
+    "src/flows/optimization/variants.ts": {
+      "before": "d8154286be294af5ffb2f548b2e291112f9942ee720258d51924ab34c02d7cb7",
+      "after": "a62b250c5fbb1ea13ac84a836268ab831eeb6973d6d964ed647be99205a3817c"
+    },
+    "src/flows/resume/offline-transfer/__SPEC__/sync.test.ts": {
+      "before": "f33a9fe65ba905e5627363d162d7695bef5a12f0f313dd06cee52bf4e9104291",
+      "after": "bdf32081dbb443a3da8f3374bb45fbd9ad9c4b0cd389c4dc19d7a922688b5c71"
+    },
+    "src/flows/resume/offline-transfer/sync.ts": {
+      "before": "919e2fc16708b98eae700feedae63bfc3bb6626b02d5770ea06f8433f98fd968",
+      "after": "dc63815602d624399bb7356dfe4cb2f42b0a6a633daf55df4959dff5aeff0828"
+    },
+    "src/modules/resume/adapters/indexeddb/__SPEC__/transfer.test.ts": {
+      "before": "11570264de680309c46c9bc46ab1059537bddb5cbed78e8954003c4e4f054e04",
+      "after": "8bd3a3d826c53aa15f354624b7a242d9696c061ce704d9119cb0241eb8738116"
+    },
+    "src/modules/resume/adapters/indexeddb/storage/transfer.ts": {
+      "before": "73a6b0d32378d984ae8bac1460b00fe4673ce39008a9b30dc37dd2249a12ca5d",
+      "after": "f123b20a9f427dcf6c845d9ec97ee6c52b6260b7a46b44fa86986b93d0040af3"
+    },
+    "src/pages/resume/components/__SPEC__/library-job-actions.test.tsx": {
+      "before": "b15ab895eeeffbaf9dfc7fcce478f7d8f75496fbea891b7ee8c55d1a165c10fe",
+      "after": "36918e2c74e71200c631c6a9a252c820e46f84ab711bfa7791c10ecc2133a24f"
+    },
+    "src/pages/resume/components/edit-resume-dialog/index.tsx": {
+      "before": "587d542cdae46620078405316ab1970606d13c194b660830d054462e7ff5eb95",
+      "after": "b014e0988cdae4252a700400e387c28c3ac747931be6b09dd7abe99819ed24b9"
+    },
+    "src/pages/resume/components/library-results/index.tsx": {
+      "before": "c3f32bc798f179370baddf00db7db17a595a664e4c2e8232f01d68d3c88497c4",
+      "after": "425ce21fab3ca6633d3ee2d4c2b41e5966d280bb9255cd37fc1d22982e8965c9"
+    },
+    "src/pages/resume/components/resume-card/__SPEC__/card.test.tsx": {
+      "before": "7a7f28969ff8a25778c5f5ae0036c032b5550180f8b8bd21caad8ca44841eae1",
+      "after": "a56e20851e45f991e7c1f85f9f9ac550f7a6b28130ba65515519f74a8fcac4c8"
+    },
+    "src/pages/resume/components/resume-card/index.tsx": {
+      "before": "8af513213583b32a3851177874fb7dc981166458b44c4de547f82e0a295e3b40",
+      "after": "eb51a42d433763f6bdda8d6f9e8fbf515abdf5b66fa669db7104ddbb81cf4140"
+    },
+    "src/pages/resume/hooks/__SPEC__/preparation.test.ts": {
+      "before": "e996b5754f95fef22760d425c675d5e3c7fabc13c33c4bb8a6db9ef7f10769b8",
+      "after": "a9d86cf49298d84e432567ff3c5d0dcbf6b699010bb6832980314fd793bf3881"
+    },
+    "src/pages/resume/hooks/use-job-preparation.ts": {
+      "before": "e9b6deec0f0269649805d0e6ff0f44e0c6b18274ee2ed83891fa6b870a1f4129",
+      "after": "fc4f36b2378e107ca9481ad2913f75b3d253d7748db7daac79cecb9e1cd8c935"
+    },
+    "src/store/jd-variant/__SPEC__/generation.test.ts": {
+      "before": "51c238377a5be3c5c215100891271dfba7933803f6c9ee36d87e9792554f4d73",
+      "after": "36f11f646ca8130bda33022c9b508aeb94e730f44c8df5fe02c1c257aae0c49d"
+    },
+    "src/store/jd-variant/generate/start-generation.ts": {
+      "before": "f90fbba0fdc68b1501f8e9fe402772ba1ee15e394a29ca49d6ba7463f3725f00",
+      "after": "66e5f2d13520df127c2dd82f28a52cb6d13a07b8f83d88505e5c21c2696b65f3"
+    },
+    "src/store/jd-variant/generate/task-actions.ts": {
+      "before": "4d6306a22ebc43c3f66758e6563e457da912bacccd4a57be41dff424c8bdf4b8",
+      "after": "c36a9e23624523893593e5d0c71089e169f1c7fa38de061b03373d7c8edc7d6d"
+    },
+    "src/store/jd-variant/generate/task-state.ts": {
+      "before": "7eb7fa832a1a51bb3a0de399e34686f50514fe3ca8cbdaa637bf33b64836cbe2",
+      "after": "fb8c8d63b51e748dfb4986ebffcedfc57a2a08cac67444d83e4e1bba45310a67"
+    },
+    "src/store/jd-variant/index.ts": {
+      "before": "7fc8d8336248bd58615a98e9ef5bfa070280a63fad8516a654591e08ec7af1d8",
+      "after": "9fcccafbfd5fbfe7537d32977db406db83b356543a732e493bfd0e1fb1e36e3b"
+    },
+    "src/store/jd-variant/types.ts": {
+      "before": "5871e871f84fa9d75f974d92a07bcbe3f593bce47b15257aed2b845752fa8fbb",
+      "after": "6e2011fe06407b4973d36473b792d5013d933d32a4221d95d948d649dcdfaa77"
+    },
+    "src/store/resume-library/__SPEC__/sync.test.ts": {
+      "before": "9bb8d3cd44092a068bb6cad9529bd92a409489a5ed7cc0eb10f3440aa1dce7e1",
+      "after": "6095926ac9cb619dcca02ae4a28a567ee721f0dc30e48d32911fd1edae30414d"
+    },
+    "src/store/resume-library/actions/resume-changes.ts": {
+      "before": null,
+      "after": "275fbae4e72f5a29968c1fee9fe0518e39f586eecbe95658685cc01914059760"
+    },
+    "src/store/resume-library/actions/resume-sync.ts": {
+      "before": "fe668625dba5daeb4f9f57c70d1ed1c11da8fd320af43a7f598e85fea45998ee",
+      "after": null
+    },
+    "src/store/resume-library/library/create-slice.ts": {
+      "before": "d3de7b33ed299d7e37f901744a7418f8a98b3ae4ebb6b208bdcb5f4cad7c70de",
+      "after": "fad7b44e9cbecc5024cf31fcc69d2c13f2eba1c798ecbc7304575f1b887cc79b"
+    },
+    "src/store/resume-library/listing/resume-list.ts": {
+      "before": "65c0167c696af9e66322cb9eb49bd9a7b342efa3032ca41b1d53fa94f4e2196b",
+      "after": "41fa1ec2b124b9495817f52af15be7075ed9a9745de3ba3f8940269b62f727eb"
+    },
+    "src/store/resume-library/selection/empty.ts": {
+      "before": "64652f29db5f948cfa02ad6b2284594b3170fa9460ab378ef7ff03b592547bb8",
+      "after": "5c72b819b61ae5d692677af5f526d2b57026df698eaa5931cc80139075a9220c"
+    },
+    "src/store/resume-library/state.ts": {
+      "before": "f38d0cc3cafc21705c8c5b1030fb9f4de14be3ed3a9cd2940987233386b09c1b",
+      "after": "9d18c23b9247070722f9ce12482dd83633a3fe301bd56ca102bed3b465bf6334"
+    },
+    "src/store/resume-library/types.ts": {
+      "before": "60b28074ba5da7ca216cd98595e2166b13f0cb31dbeade1152569bcbe8e13ded",
+      "after": "6ac1860ad104e3062ea695f8cb4785edffc54a30458928651a6a5fa42f2ff62c"
+    }
+  },
+  "manifest": {
+    "before": "0862a3c9460ec492ec8a42f3b57227ca158f57c3237f6f11b563202c8e3e0901",
+    "after": "29fcafb388ea53b40180cc8c45b7053fa1414ad3fe546b3fb09617c83aa96c99"
+  },
+  "cases": {
+    "unit.json": {
+      "before": 2396,
+      "after": 2399,
+      "previous": [
+        {
+          "file": "src/store/resume-library/__SPEC__/sync.test.ts",
+          "case": "取消中的账户读取不触发查询，也不能清掉新列表"
+        }
+      ],
+      "new": [
+        {
+          "file": "src/pages/resume/components/__SPEC__/library-job-actions.test.tsx",
+          "case": "岗位任务按实际副本 'local-result' 决定提示与打开方式"
+        },
+        {
+          "file": "src/pages/resume/components/__SPEC__/library-job-actions.test.tsx",
+          "case": "岗位任务按实际副本 'cloud-result' 决定提示与打开方式"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/sync.test.ts",
+          "case": "换号再切回时旧账户读取不触发查询，也不能清掉新列表"
+        },
+        {
+          "file": "src/store/jd-variant/__SPEC__/generation.test.ts",
+          "case": "等待丢弃功能加载时清掉任务，不允许旧操作删除原副本"
+        }
+      ]
+    },
+    "smoke": {
+      "before": 141,
+      "after": 141,
+      "previous": [],
+      "new": []
+    },
+    "e2e": {
+      "before": 243,
+      "after": 243,
+      "previous": [],
+      "new": []
+    }
+  },
+  "runtimeHosts": {
+    "before": 87,
+    "after": 85,
+    "added": {},
+    "removed": {
+      "src/flows/optimization/components/jd-variant/components/generator-dialog/index.tsx": [
+        "optimization",
+        "resume"
+      ],
+      "src/flows/optimization/variants.ts": [
+        "identity",
+        "optimization"
+      ]
+    }
+  },
+  "intermediate": {
+    "firstCandidate": "1541907fa1ecbf66ec5b61951d66d8d9a82e917fd46bdbc70f68923c92a625ef",
+    "sourceWalk": [
+      11,
+      12,
+      13,
+      7
+    ],
+    "checks": "2398 unit, 141 Chromium and 14 WebKit smoke passed. Coverage interrupted before source revisions. Reran full suite on final source.",
+    "secondCandidate": "7153ff225832829564768fcc806145af363f8c7c1db52dbfd2f366516c66d23e",
+    "secondSourceWalk": [
+      10,
+      8,
+      8,
+      6
+    ],
+    "secondChecks": "2399 unit passed. Initial browser runs interrupted to refine list ownership. Reran full suite on final source."
+  },
+  "walk": {
+    "method": "两次独立走查均只读生产源码。文件按题去重，跨题重计。按原口径计入正文和用于回答的搜索片段，另列未用于作答的偶然命中。",
+    "phase1": [
+      12,
+      10,
+      7,
+      6
+    ],
+    "previous": [
+      7,
+      8,
+      13,
+      7
+    ],
+    "candidates": [
+      [
+        11,
+        12,
+        13,
+        7
+      ],
+      [
+        10,
+        8,
+        8,
+        6
+      ]
+    ],
+    "baselineReaders": [
+      [
+        6,
+        5,
+        4,
+        3
+      ],
+      [
+        6,
+        5,
+        3,
+        3
+      ]
+    ],
+    "finalReaders": [
+      [
+        5,
+        4,
+        3,
+        3
+      ],
+      [
+        5,
+        4,
+        3,
+        4
+      ]
+    ],
+    "firstReader": {
+      "A": [
+        "开始写第一份简历",
+        "LibraryStart",
+        "isEmptyLibrary"
+      ],
+      "B": [
+        "设为准备简历",
+        "继续编辑",
+        "useJobPreparation",
+        "jobPreparation"
+      ],
+      "C": [
+        "cloudRows",
+        "DELETE",
+        "loadUnpagedResumes",
+        "refreshUnpagedCloudResumes",
+        "current"
+      ],
+      "D": [
+        "cleanup-pending",
+        "已上传",
+        "loadMigration",
+        "migrateOfflineResumesToCloud"
+      ]
+    },
+    "secondReader": {
+      "A": [
+        "开始写第一份简历",
+        "LibraryStart",
+        "isEmptyLibrary"
+      ],
+      "B": [
+        "设为准备简历",
+        "继续编辑",
+        "关联失败",
+        "useJobPreparation"
+      ],
+      "C": [
+        "未分页",
+        "loadUnpagedResumes",
+        "refreshUnpagedCloudResumes"
+      ],
+      "D": [
+        "cleanup-pending",
+        "已上传",
+        "migrateOfflineResumesToCloud",
+        "syncResumes"
+      ]
+    },
+    "readByBoth": {
+      "A": [
+        "src/flows/resume/first-open/library.tsx",
+        "src/flows/resume/first-open/opening.tsx",
+        "src/store/resume-library/selection/empty.ts",
+        "src/routes/workspace/first-resume.ts",
+        "src/pages/resume/components/library-page/index.tsx"
+      ],
+      "B": [
+        "src/pages/resume/components/library-page/index.tsx",
+        "src/pages/resume/components/library-results/index.tsx",
+        "src/pages/resume/components/resume-card/index.tsx",
+        "src/pages/resume/hooks/use-job-preparation.ts"
+      ],
+      "C": [
+        "src/flows/optimization/components/jd-variant/components/tasks-dialog/use-derived-tasks.ts",
+        "src/store/resume-library/listing/resume-list.ts",
+        "src/flows/resume/offline-transfer/sync.ts"
+      ],
+      "D": [
+        "src/flows/resume/offline-transfer/sync.ts",
+        "src/modules/resume/public/migration.ts",
+        "src/modules/resume/adapters/indexeddb/storage/transfer.ts"
+      ]
+    },
+    "additionalReadSecond": {
+      "D": [
+        "src/flows/resume/offline-transfer/index.tsx"
+      ]
+    },
+    "incidentalSearchResultSecond": {
+      "B": [
+        "src/pages/resume/components/resume-card/dialogs.tsx"
+      ]
+    },
+    "finalIncludingIncidentalResults": [
+      10,
+      9,
+      6,
+      7
+    ],
+    "edits": {
+      "business": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "wiring": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "types": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "architecture": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "notMet": [
+      "D 两轮计 7，高于第一阶段的 6。"
+    ]
+  },
+  "localReadback": {
+    "midbatch": {
+      "sign-in": {
+        "chromium": "147.0.7727.15"
+      },
+      "mid-batch-state": {
+        "before": true,
+        "after": true,
+        "local": false,
+        "oldCard": false,
+        "remainingCard": true
+      },
+      "mid-batch-verified": {
+        "posts": 2,
+        "cloudRows": 2
+      },
+      "complete": {
+        "pageErrors": [],
+        "httpErrors": [],
+        "reauth": true
+      }
+    },
+    "confirm05": {
+      "sign-in": {
+        "chromium": "147.0.7727.15"
+      },
+      "pending": {
+        "start": [
+          0,
+          null
+        ],
+        "middle": [
+          1,
+          "failed"
+        ],
+        "end": [
+          0,
+          "ready"
+        ],
+        "same": true,
+        "rewrites": 2,
+        "rows": 2
+      },
+      "complete": {
+        "pageErrors": [],
+        "httpErrors": [],
+        "reauth": true
+      }
+    },
+    "integrated": {
+      "sign-in": {
+        "chromium": "147.0.7727.15"
+      },
+      "permissions": {
+        "otherJob": "42501",
+        "otherResume": "42501",
+        "bindingUnchanged": true,
+        "foreignRows": 0
+      },
+      "list": {
+        "accountRows": 14,
+        "pages": 2,
+        "visible": 10,
+        "foreignRows": 0,
+        "oldTemplate": 1,
+        "duplicates": 4
+      },
+      "off-page-search": {
+        "hits": 1
+      },
+      "bind": {
+        "writes": 1,
+        "expectedNull": true,
+        "dbAndUITarget": true,
+        "stayed": true
+      },
+      "stale": {
+        "http": 400,
+        "writes": 1,
+        "externalBindingUnchanged": true,
+        "stayed": true,
+        "warning": true
+      },
+      "reopened-job": {
+        "current": 1,
+        "rowIndices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "jobButtons": 10
+      },
+      "edit": {
+        "writes": 1,
+        "dbAndUITarget": true,
+        "expectedMatched": true,
+        "navigation": true
+      },
+      "realtime": {
+        "update": true,
+        "uiChanged": true
+      },
+      "cleanup-pending": {
+        "posts": 1,
+        "rows": 1,
+        "firstReservedTargetMatched": true,
+        "localUnchanged": true,
+        "ownerMatched": true,
+        "fieldsMatched": 22,
+        "guestAndOwnerMerged": true,
+        "otherAccountExcluded": true,
+        "realInsertEcho": true
+      },
+      "retry": {
+        "additionalPosts": 0,
+        "rows": 1,
+        "localGone": true,
+        "sameReservation": true,
+        "fieldsMatched": 22,
+        "preparationUnchanged": true,
+        "cloudShownAfterReload": true,
+        "localShownAfterReload": false
+      },
+      "visible-recheck": {
+        "staleBefore": true,
+        "deletedAfter": true
+      },
+      "delete-echo": {
+        "removed": true,
+        "ownerReadAfterDelete": 0,
+        "subscribedUserFilter": true,
+        "sameSocketBeforeAfter": true,
+        "frameSequence": [
+          "UPDATE",
+          "UPDATE"
+        ],
+        "deleteFrames": 0,
+        "oldKeys": [],
+        "includesResumeId": false,
+        "waitBeforeNextControlMs": 6000,
+        "visibleBeforeNextControl": true,
+        "visibleAfterNextUpdate": false,
+        "visibleAfterReload": false
+      },
+      "copy-retry": {
+        "copyTransactionAborted": true,
+        "firstCopyClaims": false,
+        "localKeptThenRemoved": true,
+        "sameTarget": true,
+        "posts": 1,
+        "guestAndOwnerMerged": true
+      },
+      "account-switch": {
+        "sequence": "A-B-A",
+        "closedReopenedLocked": true,
+        "previousReceiptIgnored": true,
+        "postsByB": 0,
+        "otherAccountReservation": false,
+        "accountGenerationChangedTwice": true,
+        "localKept": true,
+        "retrySameTarget": true,
+        "totalPosts": 1
+      },
+      "unknown-retry": {
+        "serverCommitted": true,
+        "clientReceiptLost": true,
+        "confirmationReadsInterrupted": 12,
+        "localKept": true,
+        "posts": 1,
+        "sameReservation": true,
+        "localClearedOnRetry": true
+      },
+      "conflict": {
+        "localUpdated": true,
+        "cloudOriginal": true,
+        "sameReservation": true,
+        "posts": 1,
+        "conflictAfterRetry": true,
+        "bothVisibleAfterReload": true
+      },
+      "complete": {
+        "pageErrors": [],
+        "httpErrors": [
+          [
+            400,
+            "write_tracker_fields"
+          ]
+        ],
+        "reauth": true
+      }
+    },
+    "migrated": {
+      "sign-in": {
+        "chromium": "147.0.7727.15"
+      },
+      "migrated-retry": {
+        "before": 2,
+        "after": 2,
+        "ready": true,
+        "same": true,
+        "stale": true,
+        "rewrites": 1,
+        "legacy": true,
+        "rewritten": true
+      },
+      "complete": {
+        "pageErrors": [],
+        "httpErrors": [],
+        "reauth": true
+      }
+    },
+    "lost": {
+      "sign-in": {
+        "chromium": "147.0.7727.15"
+      },
+      "migrated-retry": {
+        "before": 2,
+        "after": 2,
+        "ready": true,
+        "same": true,
+        "stale": true,
+        "rewrites": 1,
+        "legacy": true,
+        "rewritten": true,
+        "discardedReceipts": 1
+      },
+      "complete": {
+        "pageErrors": [],
+        "httpErrors": [],
+        "reauth": true
+      }
+    }
+  },
+  "verification": {
+    "architecture": 52,
+    "unit": 2399,
+    "database": 29,
+    "deployment": 35,
+    "edge": 12,
+    "seo": 50,
+    "migrations": 135,
+    "bundles": 9,
+    "chromium": 243,
+    "webkit": 26,
+    "webkitFocus": 3,
+    "smoke": 141,
+    "webkitSmoke": 14
+  },
+  "empty": [
+    {
+      "version": "before",
+      "width": 390,
+      "count": 36,
+      "decoded": 1022368
+    },
+    {
+      "version": "after",
+      "width": 390,
+      "count": 36,
+      "decoded": 1022148
+    },
+    {
+      "version": "before",
+      "width": 1440,
+      "count": 40,
+      "decoded": 1105984
+    },
+    {
+      "version": "after",
+      "width": 1440,
+      "count": 40,
+      "decoded": 1105764
+    }
+  ],
+  "frontendLines": "95.42% ( 37779/39589 )",
+  "touch": [
+    {
+      "width": 390,
+      "action": "create",
+      "ok": true,
+      "title": 83.59999990463257,
+      "ready": 83.59999990463257,
+      "up": 725.2999997138977,
+      "dialog": 781.5
+    },
+    {
+      "width": 390,
+      "action": "import",
+      "ok": true,
+      "title": 65.7999997138977,
+      "ready": 65.7999997138977,
+      "up": 708.1999998092651,
+      "dialog": 757.7999997138977
+    },
+    {
+      "width": 390,
+      "action": "cancel",
+      "ok": true,
+      "title": 69.59999990463257,
+      "ready": 69.59999990463257
+    },
+    {
+      "width": 767,
+      "action": "create",
+      "ok": true,
+      "title": 69.90000009536743,
+      "ready": 69.90000009536743,
+      "up": 712.9000000953674,
+      "dialog": 774.9000000953674
+    },
+    {
+      "width": 767,
+      "action": "import",
+      "ok": true,
+      "title": 68.19999980926514,
+      "ready": 68.19999980926514,
+      "up": 711.0999999046326,
+      "dialog": 772.0999999046326
+    },
+    {
+      "width": 767,
+      "action": "cancel",
+      "ok": true,
+      "title": 64.2000002861023,
+      "ready": 64.2000002861023
+    },
+    {
+      "width": 768,
+      "action": "create",
+      "ok": true,
+      "title": 57.10000038146973,
+      "ready": 57.10000038146973,
+      "up": 724,
+      "dialog": 790.8000001907349
+    },
+    {
+      "width": 768,
+      "action": "import",
+      "ok": true,
+      "title": 59.09999990463257,
+      "ready": 59.09999990463257,
+      "up": 711.8000001907349,
+      "dialog": 780.9000000953674
+    },
+    {
+      "width": 768,
+      "action": "cancel",
+      "ok": true,
+      "title": 57.90000009536743,
+      "ready": 57.90000009536743
+    },
+    {
+      "width": 1440,
+      "action": "create",
+      "ok": true,
+      "title": 60.10000038146973,
+      "ready": 60.10000038146973,
+      "up": 702.2000002861023,
+      "dialog": 759.9000000953674
+    },
+    {
+      "width": 1440,
+      "action": "import",
+      "ok": true,
+      "title": 62.30000019073486,
+      "ready": 62.30000019073486,
+      "up": 712.0999999046326,
+      "dialog": 783.5
+    },
+    {
+      "width": 1440,
+      "action": "cancel",
+      "ok": true,
+      "title": 68.59999990463257,
+      "ready": 68.59999990463257
+    }
+  ],
+  "opening": [
+    {
+      "before": true,
+      "mode": "opening",
+      "opened": true,
+      "samePosition": true,
+      "events": [
+        "pointerdown@choose:static",
+        "mousedown@choose:static",
+        "focusin@choose:static",
+        "pointerup@choose:static",
+        "click@choose:static",
+        "focusout@choose:static",
+        "focusin@choose:formal",
+        "click@choose:formal"
+      ]
+    },
+    {
+      "before": true,
+      "mode": "straddle",
+      "opened": true,
+      "samePosition": true,
+      "events": [
+        "pointerdown@choose:static",
+        "mousedown@choose:static",
+        "focusin@choose:static",
+        "pointerup@choose:static",
+        "click@choose:static",
+        "focusout@choose:static",
+        "focusin@choose:formal",
+        "click@choose:formal"
+      ]
+    },
+    {
+      "before": true,
+      "mode": "formal",
+      "opened": true,
+      "samePosition": true,
+      "events": [
+        "pointerdown@choose:formal",
+        "mousedown@choose:formal",
+        "focusin@choose:formal",
+        "pointerup@choose:formal",
+        "click@choose:formal",
+        "focusout@choose:formal",
+        "focusin@BUTTON:static"
+      ]
+    },
+    {
+      "before": false,
+      "mode": "opening",
+      "opened": true,
+      "samePosition": true,
+      "events": [
+        "pointerdown@choose:static",
+        "mousedown@choose:static",
+        "focusin@choose:static",
+        "pointerup@choose:static",
+        "click@choose:static",
+        "focusout@choose:static",
+        "focusin@choose:formal",
+        "click@choose:formal"
+      ]
+    },
+    {
+      "before": false,
+      "mode": "straddle",
+      "opened": true,
+      "samePosition": true,
+      "events": [
+        "pointerdown@choose:static",
+        "mousedown@choose:static",
+        "focusin@choose:static",
+        "pointerup@choose:static",
+        "click@choose:static",
+        "focusout@choose:static",
+        "focusin@choose:formal",
+        "click@choose:formal"
+      ]
+    },
+    {
+      "before": false,
+      "mode": "formal",
+      "opened": true,
+      "samePosition": true,
+      "events": [
+        "pointerdown@choose:formal",
+        "mousedown@choose:formal",
+        "focusin@choose:formal",
+        "pointerup@choose:formal",
+        "click@choose:formal",
+        "focusout@choose:formal",
+        "focusin@BUTTON:static"
+      ]
+    }
+  ],
+  "reopened": [
+    390,
+    767,
+    768,
+    1440
+  ],
+  "retests": {
+    "browserFirst": {
+      "passed": 242,
+      "failed": 1,
+      "failure": "editor-comments.spec.ts:146 visibility timeout after 5 seconds"
+    },
+    "browserFullRepeat": 243,
+    "commentRepeats": 3,
+    "previewPort": "4177 from interrupted local smoke suite. Stopped owned preview and reran both smoke suites."
+  },
+  "large": [
+    {
+      "large": true,
+      "before": true,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 95.5,
+      "warmMs": 61.799999713897705
+    },
+    {
+      "large": true,
+      "before": false,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 91.09999990463257,
+      "warmMs": 62.30000019073486
+    },
+    {
+      "large": true,
+      "before": false,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 96.2000002861023,
+      "warmMs": 62.80000019073486
+    },
+    {
+      "large": true,
+      "before": true,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 96.80000019073486,
+      "warmMs": 61.69999980926514
+    },
+    {
+      "large": true,
+      "before": true,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 99,
+      "warmMs": 62.5
+    },
+    {
+      "large": true,
+      "before": false,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 97.69999980926514,
+      "warmMs": 62.90000009536743
+    },
+    {
+      "large": true,
+      "before": false,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 97,
+      "warmMs": 61.90000009536743
+    },
+    {
+      "large": true,
+      "before": true,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 94.90000009536743,
+      "warmMs": 68.19999980926514
+    },
+    {
+      "large": true,
+      "before": true,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 96.59999990463257,
+      "warmMs": 61.80000019073486
+    },
+    {
+      "large": true,
+      "before": false,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 98.69999980926514,
+      "warmMs": 62.90000009536743
+    },
+    {
+      "large": true,
+      "before": false,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 100.80000019073486,
+      "warmMs": 62.200000286102295
+    },
+    {
+      "large": true,
+      "before": true,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 99,
+      "warmMs": 62.59999990463257
+    },
+    {
+      "large": true,
+      "before": true,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 96.2999997138977,
+      "warmMs": 62.40000009536743
+    },
+    {
+      "large": true,
+      "before": false,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 89,
+      "warmMs": 61.80000019073486
+    }
+  ],
+  "pairs": {
+    "core": 14,
+    "reverse": 14,
+    "backup": 65
+  },
+  "measures": 513,
+  "hashesChecked": 2743,
+  "lockedRun": [
+    "10:17:13 db starting",
+    "10:17:13 arch starting",
+    "10:17:16 arch 0",
+    "10:17:16 scan starting",
+    "10:17:16 db 0",
+    "10:17:16 replay starting",
+    "10:17:17 scan 0",
+    "10:17:17 check starting",
+    "10:17:26 replay 0",
+    "10:17:26 edge starting",
+    "10:17:27 edge 0",
+    "10:17:27 deployment starting",
+    "10:17:31 deployment 0",
+    "10:17:31 live starting",
+    "10:18:45 live 0",
+    "10:19:19 check 0",
+    "10:19:19 smoke starting",
+    "10:19:19 seo starting",
+    "10:19:19 smoke 1",
+    "10:19:19 smoke_confirm starting",
+    "10:19:20 smoke_confirm 1",
+    "10:19:20 wsmoke starting",
+    "10:19:21 wsmoke 1",
+    "10:19:21 seo 0",
+    "10:19:21 empty starting",
+    "10:19:27 empty 0",
+    "10:19:27 coverage starting",
+    "10:24:36 coverage 1",
+    "10:24:36 coverage_confirm starting",
+    "10:26:31 smoke_confirm starting",
+    "10:29:09 smoke_confirm 0",
+    "10:29:09 wsmoke starting",
+    "10:29:42 wsmoke 0",
+    "10:30:08 coverage_confirm 0",
+    "10:30:08 webkit starting",
+    "10:31:24 webkit 0",
+    "10:31:24 wkfocus starting",
+    "10:31:30 wkfocus 0",
+    "10:31:30 touch starting",
+    "10:31:42 touch 0",
+    "10:31:42 reopen starting",
+    "10:31:49 reopen 0",
+    "10:31:49 opening starting",
+    "10:31:53 opening 0",
+    "10:31:53 core starting",
+    "10:33:17 core 0",
+    "10:33:17 reverse starting",
+    "10:34:42 reverse 0",
+    "10:34:42 large starting",
+    "10:35:06 large 0",
+    "10:35:06 backup starting",
+    "10:38:09 backup 0",
+    "10:38:09 hashes starting",
+    "10:38:09 hashes 0",
+    "10:38:09 suite 1"
+  ],
+  "lastRunByCheck": {
+    "arch": 0,
+    "db": 0,
+    "scan": 0,
+    "replay": 0,
+    "edge": 0,
+    "deployment": 0,
+    "live": 0,
+    "check": 0,
+    "smoke": 0,
+    "wsmoke": 0,
+    "seo": 0,
+    "empty": 0,
+    "coverage": 0,
+    "webkit": 0,
+    "wkfocus": 0,
+    "touch": 0,
+    "reopen": 0,
+    "opening": 0,
+    "core": 0,
+    "reverse": 0,
+    "large": 0,
+    "backup": 0,
+    "hashes": 0
+  },
+  "runNote": "总进程保留预览端口冲突时的退出码。生产冒烟改为独立进程重跑，检查每个项目最后一次退出码、测试数和原始样本。",
+  "jobTimingBreakdown": [
+    "all 14",
+    "None title 4.2 9",
+    "title jobConfirmed -0.7 6",
+    "jobConfirmed firstList 0.6 10",
+    "firstList ready 0.8 9",
+    "ready preview 2.7 11",
+    "None ready 5.9 11",
+    "None preview 8.1 11",
+    "core 7",
+    "None title 3.5 5",
+    "title jobConfirmed -3.5 3",
+    "jobConfirmed firstList 0.1 4",
+    "firstList ready 0.9 6",
+    "ready preview 3.1 6",
+    "None ready 6.3 5",
+    "None preview 9 5",
+    "reverse 7",
+    "None title 6.0 4",
+    "title jobConfirmed -0.3 3",
+    "jobConfirmed firstList 1.7 6",
+    "firstList ready 0.0 3",
+    "ready preview 2.5 5",
+    "None ready 5.6 6",
+    "None preview 7.2 6",
+    "before 7",
+    "None title -0.5 2",
+    "title jobConfirmed -4.7 3",
+    "jobConfirmed firstList 1.7 6",
+    "firstList ready 0.7 5",
+    "ready preview 2.9 5",
+    "None ready 4.9 5",
+    "None preview 3.3 5",
+    "after 7",
+    "None title 6.0 7",
+    "title jobConfirmed -0.3 3",
+    "jobConfirmed firstList 0.0 4",
+    "firstList ready 0.9 4",
+    "ready preview 2.5 6",
+    "None ready 10 6",
+    "None preview 13.0 6"
+  ],
+  "artifactHashes": {
+    "2026-12-29-library-closure.jsonl.gz": "e800a294018609133934c17ec8a9aaceba623719756dd7b9dda9f6ec2124d0dc",
+    "2026-12-29-library-closure.csv": "4a8ed7e5327901411e91c3df22ade88a5eef1b28110fb49c0af662c5918c5b62"
+  }
+}

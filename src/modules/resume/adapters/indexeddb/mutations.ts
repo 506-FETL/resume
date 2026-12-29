@@ -14,6 +14,7 @@ import dayjs from 'dayjs'
 import type { OfflineResumeRecord } from './storage/database'
 import { getDB } from './storage/database'
 import { hydrateOfflineResumeData } from './storage/hydrate'
+import { applyOfflineChanges } from './storage/legacy-fields'
 
 export function nextRevision(previous: string) {
   return new Date(
@@ -92,7 +93,7 @@ export async function updateOfflineResume(
     return merged
   }
 
-  resume.data = { ...latest, ...changes }
+  resume.data = applyOfflineChanges(latest, changes)
   resume.updated_at = nextRevision(resume.updated_at)
 
   await tx.store.put(resume)
@@ -158,6 +159,7 @@ type OfflineRemoval =
       target: ResumeDeletionTarget
       snapshot: string
       assertOwner: () => Promise<void>
+      assertCurrent?: () => void
     }
 
 export async function deleteOfflineResumes(removal: OfflineRemoval) {
@@ -169,6 +171,10 @@ export async function deleteOfflineResumes(removal: OfflineRemoval) {
     removal.source === 'transfer' ? [removal.target] : removal.targets
 
   const tx = db.transaction('resumes', 'readwrite')
+
+  // 读取关联稿失败时，IndexedDB 还会单独拒绝事务的完成回执。
+  tx.done.catch(() => {})
+
   const children = tx.store.index('parent_resume_id')
 
   const rows = await Promise.all(
@@ -183,6 +189,8 @@ export async function deleteOfflineResumes(removal: OfflineRemoval) {
   )
 
   // 所有关联读取完成后再检查账号和同步状态。迁移还要覆盖未推进修订的旧格式。
+  if (removal.source === 'transfer') removal.assertCurrent?.()
+
   const { receipts, interrupted } = planOfflineDeletion(
     rows.map(({ target, row }) => ({
       target,

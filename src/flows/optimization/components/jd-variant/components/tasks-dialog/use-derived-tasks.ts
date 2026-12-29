@@ -2,9 +2,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import { deleteOfflineDraftVariant } from '@/modules/resume/public/local-drafts'
-import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import { deleteDraftVariant } from '@/composition/resume/drafts/cloud-drafts'
+import { discardLibraryDraft } from '@/flows/resume/delete-library-resumes'
 import useResumeListStore from '@/store/resume-library'
 import useJdVariantStore from '@/flows/optimization/variants'
 
@@ -20,28 +18,29 @@ type RunningItem =
 export function useDerivedTasks(
   open: boolean,
   onOpenChange: (next: boolean) => void,
+  onRetryDraft: (parentResumeId: string, draftId: string) => void,
 ) {
   const {
-    openDeriveFor,
+    libraryGeneration,
     auxiliaryRevision,
     resumes,
     loading,
     loadError,
     loadPending,
-    loadResumes,
     loadParents,
     libraryActive,
     libraryParents,
     libraryParentErrors,
   } = useResumeListStore(
     useShallow((s) => ({
-      openDeriveFor: s.openDeriveFor,
+      libraryGeneration: s.libraryGeneration,
       auxiliaryRevision: s.libraryAuxiliaryRevision,
       resumes: s.libraryActive ? s.libraryPendingItems : s.resumes,
       loading: s.libraryActive ? s.libraryPendingLoading : s.loading,
       loadError: s.libraryActive ? s.libraryPendingError : s.loadError,
-      loadPending: s.libraryActive ? s.loadLibraryPendingItems : s.loadResumes,
-      loadResumes: s.libraryActive ? s.refreshLibrary : s.loadResumes,
+      loadPending: s.libraryActive
+        ? s.loadLibraryPendingItems
+        : s.loadUnpagedResumes,
       loadParents: s.loadLibraryParents,
       libraryActive: s.libraryActive,
       libraryParents: s.libraryParents,
@@ -54,6 +53,7 @@ export function useDerivedTasks(
   }, [open, loadPending, auxiliaryRevision])
 
   const tasks = useJdVariantStore((s) => s.tasks)
+  const clearTask = useJdVariantStore((s) => s.clearTask)
   const discardTask = useJdVariantStore((s) => s.discardTask)
   const runningTabRef = useRef<HTMLButtonElement>(null)
   const [pendingId, setPendingId] = useState<string | null>(null)
@@ -132,6 +132,9 @@ export function useDerivedTasks(
     [resumes],
   )
 
+  const currentAccount = () =>
+    libraryGeneration === useResumeListStore.getState().libraryGeneration
+
   const discard = async (id: string) => {
     const item = resumes.find((row) => row.resume_id === id)
 
@@ -148,12 +151,11 @@ export function useDerivedTasks(
       status: item.derived_status,
     }
 
-    if (isOfflineResumeId(id)) await deleteOfflineDraftVariant(target)
-    else await deleteDraftVariant(target)
+    await discardLibraryDraft(target)
   }
 
   const discardRunning = async (item: RunningItem) => {
-    if (pendingId) return
+    if (pendingId || !currentAccount()) return
 
     setPendingId(item.parentResumeId)
 
@@ -161,10 +163,10 @@ export function useDerivedTasks(
       if (item.source === 'db') await discard(item.dbResumeId)
       else await discardTask(item.parentResumeId)
 
-      await loadResumes()
-      toast.success('已丢弃草稿')
+      if (currentAccount()) toast.success('已丢弃草稿')
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : '丢弃失败，请重试')
+      if (currentAccount())
+        toast.error(error instanceof Error ? error.message : '丢弃失败，请重试')
     } finally {
       setPendingId(null)
     }
@@ -174,21 +176,32 @@ export function useDerivedTasks(
     id: string,
     retryParentId?: string | null,
   ) => {
-    if (pendingId) return
+    if (pendingId || !currentAccount()) return
 
     setPendingId(id)
 
     try {
       if (retryParentId) {
-        openDeriveFor(retryParentId)
+        const task = tasks[retryParentId]
+
+        if (task?.phase === 'parsing' || task?.phase === 'rewriting') {
+          toast.info('这份简历正在生成岗位版本，请完成后再重试。')
+
+          return
+        }
+
+        if (task) clearTask(retryParentId)
+
+        onRetryDraft(retryParentId, id)
         onOpenChange(false)
       } else {
         await discard(id)
-        await loadResumes()
-        toast.success('已丢弃草稿')
+
+        if (currentAccount()) toast.success('已丢弃草稿')
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : '操作失败，请重试')
+      if (currentAccount())
+        toast.error(error instanceof Error ? error.message : '操作失败，请重试')
     } finally {
       setPendingId(null)
     }
@@ -208,6 +221,5 @@ export function useDerivedTasks(
     tasks,
     discardRunning,
     handleFailedTask,
-    openDeriveFor,
   }
 }

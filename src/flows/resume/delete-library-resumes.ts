@@ -1,8 +1,11 @@
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import type { ResumeDeletionTarget } from '@/modules/resume/contracts/deletion'
+import type { DraftRemoval } from '@/modules/resume/contracts/variant-draft'
+import { reserveDeletions } from '@/store/resume-library/actions/delete-resumes'
 import { toast } from 'sonner'
 import library from '@/store/resume-library'
 import current from '@/store/resume/current'
+import { useJobContextStore } from '@/store/tracker/job-context'
 
 export async function prepareLibraryDeletion(targets: ResumeDeletionTarget[]) {
   const { libraryGeneration, libraryAccountId } = library.getState()
@@ -61,7 +64,15 @@ export async function deleteLibraryResumes(
   targets: ResumeDeletionTarget[],
   showProgress = false,
 ) {
-  const { libraryGeneration, deleteResumes } = library.getState()
+  const { libraryGeneration, libraryAccountId, deleteResumes } =
+    library.getState()
+
+  const { context: job } = useJobContextStore.getState()
+
+  const sameVisit = () =>
+    library.getState().libraryGeneration === libraryGeneration &&
+    useJobContextStore.getState().context === job
+
   const notice = showProgress ? toast.loading('正在删除简历…') : undefined
 
   try {
@@ -75,8 +86,86 @@ export async function deleteLibraryResumes(
     )
       active.clearCurrentResume()
 
+    // 外键可能已解除关联，也可能已由其他人重新选稿。只读回这次确认删除的原绑定。
+    if (
+      job?.resumeId &&
+      job.userId === libraryAccountId &&
+      result.removed.includes(job.resumeId) &&
+      sameVisit()
+    ) {
+      try {
+        const { readJobContext } = await import('@/flows/tracker/job-context')
+
+        if (!sameVisit()) return result
+
+        const fresh = await readJobContext(job.id)
+
+        if (fresh.id !== job.id || fresh.userId !== job.userId)
+          throw new Error('岗位不匹配')
+        if (sameVisit()) {
+          useJobContextStore.getState().setContext(fresh)
+
+          if (fresh.resumeId)
+            toast.info('岗位已关联其他简历，请核对后重新选择。')
+        }
+      } catch {
+        if (sameVisit())
+          toast.error('简历已删除，岗位关联未能刷新，请重新打开岗位核对。')
+      }
+    }
+
     return result
   } finally {
     if (notice !== undefined) toast.dismiss(notice)
   }
+}
+
+export async function discardLibraryDraft(target: DraftRemoval) {
+  const { libraryGeneration, libraryAccountId } = library.getState()
+
+  function assertCurrent() {
+    if (
+      libraryGeneration !== library.getState().libraryGeneration ||
+      (target.ownerId && target.ownerId !== libraryAccountId)
+    )
+      throw new Error('登录状态已改变，请重新选择草稿。')
+  }
+
+  assertCurrent()
+
+  const { reserved, release } = reserveDeletions(
+    library.setState,
+    library.getState,
+    [target.draftId],
+  )
+
+  if (!reserved.size) throw new Error('岗位副本正在更新，请稍后重试。')
+
+  try {
+    if (isOfflineResumeId(target.draftId)) {
+      const { deleteOfflineDraftVariant } =
+        await import('@/modules/resume/public/local-drafts')
+
+      assertCurrent()
+      await deleteOfflineDraftVariant(target)
+    } else {
+      const { deleteDraftVariant } =
+        await import('@/composition/resume/drafts/cloud-drafts')
+
+      assertCurrent()
+      await deleteDraftVariant(target)
+    }
+  } finally {
+    release()
+  }
+
+  // 删除回声可能在释放锁前到达。两处丢弃入口都按真实成功结果刷新一次。
+  if (library.getState().libraryGeneration === libraryGeneration)
+    await library
+      .getState()
+      .invalidateLibrary()
+      .catch(() => {
+        if (library.getState().libraryGeneration === libraryGeneration)
+          toast.error('草稿已丢弃，简历列表刷新失败，请重新加载。')
+      })
 }

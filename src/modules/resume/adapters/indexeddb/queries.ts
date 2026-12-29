@@ -96,9 +96,13 @@ export async function readOfflineResumeRevision(id: string) {
 }
 
 export async function readOfflineResumeJobDescription(id: string) {
-  const row = await getOfflineResumeProjection(id, ['linked_jd_text'])
+  const row = await getOfflineResumeProjection(id, [
+    'linked_jd_text',
+    'updated_at',
+  ])
 
   return {
+    updated_at: typeof row.updated_at === 'string' ? row.updated_at : null,
     linked_jd_text:
       typeof row.linked_jd_text === 'string' ? row.linked_jd_text : null,
   }

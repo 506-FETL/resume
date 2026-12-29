@@ -1,7 +1,10 @@
 import type { ResumeListItem } from '../contracts/catalog'
 import { libraryEdits, type ResumeLabels } from '../domain/metadata'
 import { resumeChanges } from '@/modules/resume/application/changes'
-import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js'
+import type {
+  RealtimePostgresChangesPayload,
+  REALTIME_SUBSCRIBE_STATES,
+} from '@supabase/supabase-js'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 import {
   isCloudResumeId,
@@ -61,10 +64,15 @@ type ResumeConfigRow = Pick<
 
 export async function subscribeToResumeConfigUpdates(
   callback: (payload: RealtimePostgresChangesPayload<ResumeConfigRow>) => void,
+  onStatus?: (status: REALTIME_SUBSCRIBE_STATES) => void,
+  expectedOwner?: string | null,
 ) {
   const user = await readSessionOwner()
 
   if (!user) throw new Error('用户未登陆')
+
+  if (expectedOwner && expectedOwner !== user.id)
+    throw new Error('订阅账号已变化')
 
   const channel = supabase
     .channel(`resume_config_changes:${user.id}:${crypto.randomUUID()}`)
@@ -76,11 +84,9 @@ export async function subscribeToResumeConfigUpdates(
         table: 'resume_config',
         filter: `user_id=eq.${user.id}`,
       },
-      (payload) => {
-        callback(payload)
-      },
+      callback,
     )
-    .subscribe()
+    .subscribe(onStatus)
 
   return () => {
     supabase.removeChannel(channel)

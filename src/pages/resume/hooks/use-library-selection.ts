@@ -33,6 +33,10 @@ export function useLibrarySelection(results: RefObject<HTMLDivElement | null>) {
     null,
   )
 
+  const deletable = selection
+    ? [...selection.values()].filter((item) => !syncing.has(item.resume_id))
+    : []
+
   const [rows, setRows] = useState<Selection[]>([])
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -45,6 +49,53 @@ export function useLibrarySelection(results: RefObject<HTMLDivElement | null>) {
     setOpen(false)
     setBusy(false)
   }, [generation, query, filter])
+
+  // 翻页、筛选或搜索都可能隐藏仍存在的稿件。只有完整的整库结果能证明缺失。
+  useLayoutEffect(() => {
+    return useResumeListStore.subscribe((state, previous) => {
+      if (state.libraryGeneration !== generation) return
+
+      const removed =
+        state.removedLocalIds !== previous.removedLocalIds
+          ? state.removedLocalIds
+          : null
+
+      const ready =
+        selection?.size &&
+        (state.libraryItems !== previous.libraryItems ||
+          state.libraryLoading !== previous.libraryLoading ||
+          state.libraryCountsLoading !== previous.libraryCountsLoading) &&
+        state.libraryActive &&
+        state.libraryHasLoaded &&
+        !state.libraryLoading &&
+        !state.libraryError &&
+        !state.libraryCountsLoading &&
+        !state.libraryCountsError
+
+      const complete =
+        ready && state.getCompleteLibraryIndex(state.libraryItems)
+
+      if (!removed && !complete) return
+
+      const missing = (id: string) =>
+        removed?.has(id) || (complete && !complete.has(id))
+
+      setSelection((current) => {
+        if (!current) return current
+
+        const next = new Map(current)
+
+        for (const id of current.keys()) if (missing(id)) next.delete(id)
+
+        return next.size === current.size ? current : next
+      })
+
+      if (rows.some((row) => missing(row.resume_id))) {
+        submittedRef.current = true
+        setOpen(false)
+      }
+    })
+  }, [generation, rows, selection?.size])
 
   const toggle = useCallback((items: ResumeItem[], checked: boolean) => {
     setSelection((previous) => {
@@ -115,6 +166,7 @@ export function useLibrarySelection(results: RefObject<HTMLDivElement | null>) {
 
   return {
     selection,
+    deletable,
     rows,
     toggle,
     deleteRef,
@@ -126,13 +178,16 @@ export function useLibrarySelection(results: RefObject<HTMLDivElement | null>) {
     setOpen: (value: boolean) => {
       if (busy) return
 
-      if (value) setRows(Array.from(selection?.values() ?? []))
+      if (value) setRows(deletable)
 
       submittedRef.current = false
       setOpen(value)
     },
     restoreFocus: () => {
-      const target = submittedRef.current ? results.current : deleteRef.current
+      const target =
+        submittedRef.current || !deleteRef.current?.isConnected
+          ? results.current
+          : deleteRef.current
 
       setRows([])
       target?.focus({ preventScroll: true })

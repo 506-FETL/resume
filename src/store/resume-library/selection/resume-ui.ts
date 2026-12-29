@@ -9,6 +9,7 @@ export interface ResumeUiSlice {
   filterMode: ResumeFilterMode
   setFilterMode: (mode: ResumeFilterMode) => void
   derivePendingFor: string | null
+  deriveRequestId: number
   openDeriveFor: (id: string | null) => void
   derivedJobsOpen: boolean
   setDerivedJobsOpen: (open: boolean) => void
@@ -23,7 +24,12 @@ export function createResumeUiSlice(set: Set): ResumeUiSlice {
     filterMode: 'all',
     setFilterMode: (mode) => set({ filterMode: mode }),
     derivePendingFor: null,
-    openDeriveFor: (id) => set({ derivePendingFor: id }),
+    deriveRequestId: 0,
+    openDeriveFor: (id) =>
+      set((state) => ({
+        derivePendingFor: id,
+        deriveRequestId: state.deriveRequestId + Number(id !== null),
+      })),
     derivedJobsOpen: false,
     setDerivedJobsOpen: (open) => set({ derivedJobsOpen: open }),
   }

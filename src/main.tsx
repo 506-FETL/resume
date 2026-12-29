@@ -147,12 +147,16 @@ async function loadPage() {
 }
 
 Promise.all([renderer, loadPage()]).then(
-  ([{ createRoot, hydrateRoot }, page]) => {
+  async ([{ createRoot, hydrateRoot }, page]) => {
     const app = <StrictMode>{page}</StrictMode>
 
     if (isPublicHome && container.hasChildNodes()) {
       hydrateRoot(container, app)
     } else {
+      const pressed = opening?.pendingPress
+
+      if (pressed) await pressed
+
       const root = createRoot(container)
       const resume = opening?.takeOver()
 

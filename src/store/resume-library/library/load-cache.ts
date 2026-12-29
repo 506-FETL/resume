@@ -82,6 +82,20 @@ export function getQueryCache(runtime: LibraryRuntime, query: string) {
   return cache
 }
 
+export function invalidateQueryCache(runtime: LibraryRuntime, query: string) {
+  const index = runtime.queries.get(query)?.index
+
+  // 纯云端搜索与其它查询各自取数。本机结果共用索引，末页消失后整库计数也可能过期。
+  if (query && index && index.counts.all === index.cloud.all) {
+    runtime.queries.delete(query)
+
+    return
+  }
+
+  runtime.queries.clear()
+  runtime.countsRequest = null
+}
+
 export function readLocalIndex(
   cache: LibraryQueryCache,
   query = '',
@@ -97,7 +111,7 @@ export function readLocalIndex(
     getLocalGroups(base),
     base.localSearch,
   ).catch((error) => {
-    cache.localRequest = null
+    if (cache.localRequest === request) cache.localRequest = null
 
     throw error
   })
@@ -110,13 +124,15 @@ export function readLocalIndex(
 function getLocalGroups(cache: LibraryQueryCache) {
   if (cache.localGroups) return cache.localGroups
 
-  cache.localGroups = getOfflineResumeLibraryGroups().catch((error) => {
-    cache.localGroups = null
+  const request = getOfflineResumeLibraryGroups().catch((error) => {
+    if (cache.localGroups === request) cache.localGroups = null
 
     throw error
   })
 
-  return cache.localGroups
+  cache.localGroups = request
+
+  return request
 }
 
 export async function readIndex(

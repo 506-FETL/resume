@@ -1,3 +1,4 @@
+import { registerOfflineActivity } from '../offline-activity'
 import type { StoreApi } from 'zustand'
 import type { ResumeState } from '../form'
 import cloneDeep from 'lodash/cloneDeep'
@@ -41,6 +42,10 @@ export function createSyncSlice(
   get: StoreApi<ResumeState>['getState'],
 ): SyncSlice {
   const queue = createResumeSaveQueue()
+
+  registerOfflineActivity(
+    (id) => get().currentResumeId === id || !!queue.current(id),
+  )
 
   const capturePersistRequest = (): (() => Promise<void>) | null => {
     const state = get()

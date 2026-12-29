@@ -1,8 +1,6 @@
 import { vi } from 'vitest'
 
 const io = vi.hoisted(() => ({
-  subscribe: vi.fn(),
-  unsubscribe: vi.fn(),
   parse: vi.fn(),
   rewrite: vi.fn(),
   localDerivation: vi.fn(),
@@ -13,6 +11,7 @@ const io = vi.hoisted(() => ({
   localClone: vi.fn(),
   cloudApply: vi.fn(),
   localApply: vi.fn(),
+  refreshDraft: vi.fn(async (_id: string, _revision: string) => {}),
   cloudFail: vi.fn(),
   localFail: vi.fn(),
   cloudDelete: vi.fn(),
@@ -22,12 +21,23 @@ const io = vi.hoisted(() => ({
   update: vi.fn(),
 }))
 
-vi.mock('@/store/user', () => ({
-  default: {
-    getState: () => ({ currentUser: { id: 'owner' } }),
-    subscribe: io.subscribe,
-  },
-}))
+vi.mock('@/store/resume-library', () => {
+  const state = {
+    libraryAccountId: 'owner',
+    libraryGeneration: 1,
+    syncingIds: new Set<string>(),
+    _localDeletingIds: new Set<string>(),
+    invalidateLibrary: async () => {},
+    invalidateLibraryUpdate: io.refreshDraft,
+  }
+
+  return {
+    default: {
+      getState: () => state,
+      setState: (patch: object) => Object.assign(state, patch),
+    },
+  }
+})
 
 vi.mock('@/flows/model/structured', () => ({
   parseLlmJsonObject: JSON.parse,

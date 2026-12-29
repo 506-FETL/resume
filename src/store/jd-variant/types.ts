@@ -13,6 +13,11 @@ import type { VariantChange } from '@/modules/resume/contracts/schema/variant/ty
 
 export interface VariantTask {
   parentResumeId: string
+  job?: { id: string; jdText: string }
+  submittedJd?: string
+  // 收到副本回执前保留明确选择的重试目标。冲突后必须重新选择。
+  retryDraft?: GenerateVariantArgs['retryDraft'] | null
+  forkedFrom?: GenerateVariantArgs['forkedFrom']
   phase: GeneratorPhase
   draftResumeId: string | null
   draftRevision?: DraftRemoval
@@ -28,7 +33,10 @@ export interface VariantTask {
 
 export interface JdVariantStore {
   tasks: Record<string, VariantTask>
-  startGenerate: (args: GenerateVariantArgs) => Promise<void>
+  startGenerate: (
+    args: GenerateVariantArgs,
+    job?: VariantTask['job'],
+  ) => Promise<void>
   abortTask: (parentResumeId: string) => void
   discardTask: (parentResumeId: string) => Promise<void>
   clearTask: (parentResumeId: string) => void
@@ -52,12 +60,11 @@ export function makeIdleTask(parentResumeId: string): VariantTask {
 }
 
 export interface VariantPorts {
-  owner(): string | null
-  subscribeOwner(listener: (id: string | null) => void): () => void
   generate(
     args: GenerateVariantArgs,
     scope: GenerationScope,
   ): Promise<GeneratedVariant>
+  onDraftWritten(draft: DraftRevision): void
   markDraftFailed(draft: DraftRevision, message: string): Promise<string>
-  discardDraft(draft: DraftRemoval): Promise<void>
+  loadDiscardDraft(): Promise<(draft: DraftRemoval) => Promise<void>>
 }

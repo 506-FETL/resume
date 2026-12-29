@@ -158,6 +158,55 @@ test('操作弹窗脚本失败时仍能使用列表，重试只打开选中的�
   await expect(page.getByRole('dialog', { name: '列表验收' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  await page.getByRole('button', { name: '简历更多操作' }).click()
+  await page.getByRole('menuitem', { name: '编辑信息' }).click()
+
+  await expect(
+    page
+      .getByRole('dialog', { name: '编辑简历信息' })
+      .getByRole('textbox', { name: /简历名称/ }),
+  ).toHaveValue('列表验收')
+
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('编辑信息分包重试后，卡片预览复用同一次恢复结果', async ({ page }) => {
+  let blocked = true
+  let requests = 0
+
+  await page.route('**/assets/library-dialogs-*.js*', (route) => {
+    requests++
+
+    return blocked ? route.fulfill({ status: 503, body: '' }) : route.continue()
+  })
+
+  await page.goto('/resume')
+  await page.getByRole('button', { name: '简历更多操作' }).click()
+  await page.getByRole('menuitem', { name: '编辑信息' }).click()
+
+  const failed = page
+    .getByRole('alert')
+    .filter({ hasText: '暂时无法打开「编辑信息」' })
+
+  await expect(failed).toBeVisible()
+  blocked = false
+  await failed.getByRole('button', { name: '重试' }).click()
+
+  const edit = page.getByRole('dialog', { name: '编辑简历信息' })
+
+  await expect(edit.getByRole('textbox', { name: /简历名称/ })).toHaveValue(
+    '列表验收',
+  )
+
+  const recovered = requests
+
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button', { name: '放大预览列表验收' }).press('Enter')
+  await expect(page.getByRole('dialog', { name: '列表验收' })).toBeVisible()
+  expect(requests).toBe(recovered)
 })
 
 test('缩略图不加载简历字体，放大后在排版脚本完成前准备字形', async ({

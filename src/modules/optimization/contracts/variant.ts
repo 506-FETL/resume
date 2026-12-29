@@ -16,6 +16,8 @@ export interface GenerateVariantArgs {
   parentResumeId: string
   jdText: string
   reuseKeywords?: string[]
+  retryDraft?: { draftId: string; revision: string; attemptId?: string }
+  forkedFrom?: { draftId: string; revision: string }
 }
 
 export interface VariantStream {

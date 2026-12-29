@@ -1,13 +1,18 @@
 import { io, args, local, changes, keywords, snapshot } from './fixture'
 import { DraftConflict } from '@/modules/resume/contracts/variant-draft'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import user, { type SupabaseUser } from '@/store/user'
+import { deferred } from '../../../../tests/support/vitest/deferred'
 import useJdVariantStore from '@/flows/optimization/variants'
 
 const state = useJdVariantStore.getState
 
+const login = (id: string) =>
+  user.getState().setCurrentUser({ id } as SupabaseUser)
+
 beforeEach(() => {
   vi.resetAllMocks()
-  io.subscribe.mockReturnValue(io.unsubscribe)
+  login('owner')
   io.localParent.mockResolvedValue({ data: snapshot('before') })
 
   io.cloudParent.mockResolvedValue({
@@ -136,7 +141,6 @@ it('云端按账号和来源保留草稿身份，完整校验改写并从落库�
   )
 
   expect(io.complete).toHaveBeenCalledWith(key, 'draft')
-  expect(io.unsubscribe).toHaveBeenCalledOnce()
 
   const abort = vi.spyOn(AbortController.prototype, 'abort')
 
@@ -321,16 +325,13 @@ it('切换账号中断解析，旧任务不能在新账号下创建草稿', asyn
   const task = state().startGenerate(args)
 
   await vi.waitFor(() => expect(io.parse).toHaveBeenCalled())
-  io.subscribe.mock.calls[0][0]({ currentUser: { id: 'another' } })
+  login('another')
   await task
 
-  expect(state().tasks.parent).toMatchObject({
-    phase: 'aborted',
-    errorMessage: expect.stringContaining('登录状态已改变'),
-  })
+  expect(state().tasks).toEqual({})
+  expect(io.parse.mock.calls[0][2].abortController.signal.aborted).toBe(true)
 
   expect(io.reserve).not.toHaveBeenCalled()
-  expect(io.unsubscribe).toHaveBeenCalledOnce()
 })
 
 it('提交时副本已修改，释放目标映射且不标记失败、不丢弃用户的修改', async () => {
@@ -341,6 +342,7 @@ it('提交时副本已修改，释放目标映射且不标记失败、不丢弃�
     phase: 'error',
     draftResumeId: null,
     errorMessage: expect.stringContaining('副本已更改'),
+    retryDraft: null,
   })
 
   expect(io.complete).toHaveBeenCalledWith(expect.any(String), 'draft')
@@ -400,13 +402,151 @@ it('查询草稿期间账户切走又返回，旧任务的写前校验仍会失�
 
   await vi.waitFor(() => expect(io.cloudClone).toHaveBeenCalledOnce())
 
-  const onChange = io.subscribe.mock.calls[0][0]
-
-  onChange({ currentUser: { id: 'other' } })
-  onChange({ currentUser: { id: 'owner' } })
+  login('other')
+  login('owner')
   release()
   await task
-  expect(state().tasks.parent.phase).toBe('aborted')
+  expect(state().tasks).toEqual({})
   expect(insert).not.toHaveBeenCalled()
   expect(io.rewrite).not.toHaveBeenCalled()
+})
+
+it('任务记录发起时的岗位和原始 JD，用户编辑的内容才用于生成', async () => {
+  const job = { id: 'job', jdText: '岗位原文' }
+
+  await state().startGenerate(args, job)
+
+  expect(state().tasks.parent).toMatchObject({
+    phase: 'success',
+    job,
+    submittedJd: args.jdText,
+  })
+
+  expect(io.reserve).toHaveBeenCalledWith(
+    JSON.stringify(['owner', 'parent', args.jdText, null]),
+    false,
+  )
+})
+
+it('同一原稿生成中又提交其他岗位，不中止或重复请求模型', async () => {
+  const job = { id: 'a', jdText: '甲岗位' }
+  const first = state().startGenerate(args, job)
+  const second = state().startGenerate(args, { id: 'b', jdText: '乙岗位' })
+
+  await Promise.all([first, second])
+  expect(io.parse).toHaveBeenCalledOnce()
+  expect(io.rewrite).toHaveBeenCalledOnce()
+  expect(state().tasks.parent).toMatchObject({ job, phase: 'success' })
+})
+
+it('同账号更新会话保留任务，切号再回来不恢复任何成功或失败的旧任务', async () => {
+  await state().startGenerate(local)
+  io.parse.mockRejectedValueOnce(new Error('解析失败'))
+  await state().startGenerate(args)
+  login('owner')
+  expect(state().tasks.parent.phase).toBe('error')
+  expect(state().tasks[local.parentResumeId].phase).toBe('success')
+  login('other')
+  expect(state().tasks).toEqual({})
+  login('owner')
+  await state().discardTask(local.parentResumeId)
+  expect(state().tasks).toEqual({})
+  expect(io.localDelete).not.toHaveBeenCalled()
+})
+
+it('切号时仍在等待失败回执的旧丢弃任务不能删除新任务', async () => {
+  let release!: (revision: string) => void
+
+  io.localFail.mockReturnValueOnce(
+    new Promise<string>((resolve) => {
+      release = resolve
+    }),
+  )
+
+  io.rewrite.mockRejectedValueOnce(new Error('失败'))
+  await state().startGenerate(local)
+  await vi.waitFor(() => expect(io.localFail).toHaveBeenCalledOnce())
+
+  const discard = state().discardTask(local.parentResumeId)
+
+  login('other')
+  release('failed')
+  await expect(discard).rejects.toThrow(DraftConflict)
+  expect(io.localDelete).not.toHaveBeenCalled()
+  expect(state().tasks).toEqual({})
+})
+
+it('首次重试生成新的尝试编号，解析失败再次重试沿用，另一次主动选择使用新编号', async () => {
+  io.parse.mockRejectedValue(new Error('解析失败'))
+
+  const retryDraft = { draftId: 'existing', revision: 'v1' }
+
+  await state().startGenerate({ ...args, retryDraft })
+
+  const retry = state().tasks.parent.retryDraft
+
+  expect(retry).toEqual({ ...retryDraft, attemptId: expect.any(String) })
+  await state().startGenerate({ ...args, retryDraft: retry! })
+  expect(state().tasks.parent.retryDraft).toEqual(retry)
+  await state().startGenerate({ ...args, retryDraft })
+
+  expect(state().tasks.parent.retryDraft?.attemptId).not.toEqual(
+    retry?.attemptId,
+  )
+
+  expect(retryDraft).toEqual({ draftId: 'existing', revision: 'v1' })
+})
+
+it('本机任务落库才刷新列表，重试成功不能继续显示失败副本', async () => {
+  io.localDerivation.mockRejectedValueOnce(new Error('未能读取原稿'))
+  await state().startGenerate(local)
+  expect(io.refreshDraft).not.toHaveBeenCalled()
+
+  io.rewrite.mockRejectedValueOnce(new Error('改写中断'))
+  await state().startGenerate(local)
+
+  await vi.waitFor(() =>
+    expect(io.refreshDraft).toHaveBeenLastCalledWith('local-draft', 'failed'),
+  )
+
+  await state().startGenerate({
+    ...local,
+    retryDraft: { draftId: 'local-draft', revision: 'failed' },
+  })
+
+  expect(state().tasks[local.parentResumeId].phase).toBe('success')
+
+  expect(io.refreshDraft.mock.calls).toEqual([
+    ['local-draft', 'r1'],
+    ['local-draft', 'failed'],
+    ['local-draft', 'r1'],
+    ['local-draft', 'r2'],
+  ])
+})
+
+it('失败副本写回前切号又返回，上一代回执不刷新当前列表', async () => {
+  const pending = deferred<string>()
+
+  io.localFail.mockReturnValueOnce(pending.promise)
+  io.rewrite.mockRejectedValueOnce(new Error('改写中断'))
+  await state().startGenerate(local)
+  await vi.waitFor(() => expect(io.localFail).toHaveBeenCalledOnce())
+  login('peer')
+  login('owner')
+  pending.resolve('stale')
+  await pending.promise
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(io.refreshDraft.mock.calls).toEqual([['local-draft', 'r1']])
+})
+
+it('等待丢弃功能加载时清掉任务，不允许旧操作删除原副本', async () => {
+  await state().startGenerate(local)
+
+  const discard = state().discardTask(local.parentResumeId)
+
+  // 已核对完成稿的修订，删除模块仍在异步加载。
+  await Promise.resolve()
+  state().clearTask(local.parentResumeId)
+  await expect(discard).rejects.toThrow(DraftConflict)
+  expect(io.localDelete).not.toHaveBeenCalled()
 })

@@ -33,7 +33,15 @@ export interface VariantDraft extends DraftIdentity, DraftRevision {
 }
 
 export class DraftConflict extends Error {
-  constructor() {
-    super('岗位副本已更改或删除，请先在简历库核对。重试将另建副本。')
+  readonly reason: 'changed' | 'in-progress'
+
+  constructor(reason: 'changed' | 'in-progress' = 'changed') {
+    super(
+      reason === 'in-progress'
+        ? '岗位副本已更改，其他窗口正在生成，请稍后核对。'
+        : '岗位副本已更改或删除，请先在简历库核对。',
+    )
+
+    this.reason = reason
   }
 }
