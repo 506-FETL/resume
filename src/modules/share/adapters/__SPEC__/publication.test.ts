@@ -62,7 +62,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('相同请求只发一次，退登后同链接的新版本不能拿到旧发布结果', async () => {
+it('退登再登录可发布同一链接的新版本，之前的回执不会串用', async () => {
   const pending = deferred<{ data: typeof receipt }>()
   const requests = createShareRequests()
   const capture = () => requests.capture(() => 'owner')
@@ -73,16 +73,6 @@ it('相同请求只发一次，退登后同链接的新版本不能拿到旧发�
   resolveRequest.mockReturnValueOnce(pending.promise)
 
   const first = publish()
-
-  expect(publish({ ...frozen })).toBe(first)
-
-  await expect(publish({ ...frozen, displayName: '不同内容' })).rejects.toThrow(
-    '其他发布',
-  )
-
-  await expect(publish({ ...frozen, documentRevision: 2 })).rejects.toThrow(
-    '其他发布',
-  )
 
   user.getState().setCurrentUser({ id: 'other' } as SupabaseUser)
   requests.clear()
@@ -101,12 +91,6 @@ it('相同请求只发一次，退登后同链接的新版本不能拿到旧发�
     },
   }
 
-  await expect(publish()).rejects.toThrow('其他发布')
-  await expect(publish(next)).rejects.toThrow('其他发布')
-  pending.resolve({ data: receipt })
-  await expect(first).rejects.toThrow('登录状态已变更')
-  expect(db.from).not.toHaveBeenCalled()
-
   result(receipt)
 
   result({
@@ -120,6 +104,10 @@ it('相同请求只发一次，退登后同链接的新版本不能拿到旧发�
     versionId: 9,
     currentReleaseId: 'batch',
   })
+
+  pending.resolve({ data: receipt })
+  await expect(first).rejects.toThrow('登录状态已变更')
+  expect(db.from).toHaveBeenCalledOnce()
 
   expect(db.rpc.mock.calls.map(([, p]) => p.p_version_id)).toEqual([8, 9])
 

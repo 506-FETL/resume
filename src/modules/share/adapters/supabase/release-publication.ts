@@ -15,11 +15,6 @@ import { getResumeShareRecord } from './records'
 
 export const SHARE_PUBLISH_TIMEOUT_MS = 15_000
 
-const sharePublishRequests = new Map<
-  string,
-  { intent: string; request: Promise<ResumeShareRecord> }
->()
-
 export function toPublishError(error: unknown, timedOut: boolean): Error {
   if (timedOut) return new SharePublishTimeout()
 
@@ -64,7 +59,7 @@ export function toShareReleaseRpcParameters(
   }
 }
 
-async function performResumeShareReleasePublish(
+export async function publishResumeShareRelease(
   share: ResumeShareRecord,
   release: ResolvedResumeShareRelease,
   scope: PublicationScope,
@@ -79,7 +74,7 @@ async function performResumeShareReleasePublish(
   }, SHARE_PUBLISH_TIMEOUT_MS)
 
   try {
-    scope.assertCurrent()
+    scope.assertCurrent(share.user_id)
 
     const { data, error, status } = await supabase
       .rpc('publish_share_revision', {
@@ -133,38 +128,4 @@ async function performResumeShareReleasePublish(
   } finally {
     globalThis.clearTimeout(timeoutId)
   }
-}
-
-/** 原子创建不可变 release，并切换分享链接的 current release 指针。 */
-export function publishResumeShareRelease(
-  share: ResumeShareRecord,
-  release: ResolvedResumeShareRelease,
-  scope: PublicationScope,
-): Promise<ResumeShareRecord> {
-  const shareId = share.id
-
-  const intent = JSON.stringify([
-    share.settings_revision,
-    scope.ownerId,
-    scope.generation,
-    toShareReleaseRpcParameters(release),
-  ])
-
-  const pending = sharePublishRequests.get(shareId)
-
-  if (pending) {
-    if (pending.intent === intent) return pending.request
-
-    return Promise.reject(new Error('该链接有其他发布正在进行，请稍后重试'))
-  }
-
-  const request = performResumeShareReleasePublish(
-    share,
-    release,
-    scope,
-  ).finally(() => sharePublishRequests.delete(shareId))
-
-  sharePublishRequests.set(shareId, { intent, request })
-
-  return request
 }

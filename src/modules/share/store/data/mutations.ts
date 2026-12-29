@@ -107,8 +107,6 @@ export const createShareMutations =
       try {
         const actions = await loadOwnerActions()
 
-        scope.assertCurrent()
-
         const saved = await changeShareLink(
           actions,
           scope,
@@ -187,8 +185,6 @@ export const createShareMutations =
         try {
           const { createResumeShareRelease } = await loadCreation()
 
-          scope.assertCurrent()
-
           const record = await createResumeShareRelease(
             resumeId,
             release,
@@ -256,8 +252,6 @@ export const createShareMutations =
 
         try {
           const { publishResumeShareRelease } = await loadPublication()
-
-          scope.assertCurrent(share.user_id)
 
           const record = await publishResumeShareRelease(share, release, scope)
 

@@ -149,8 +149,6 @@ export default function VersionDialog({
       const { resolveResumeShareRelease } =
         await import('@/modules/share/flows/publication/source')
 
-      assertCurrent()
-
       const release = await resolveResumeShareRelease({
         resumeId: renderedShare.resume_id,
         displayName: renderedShare.display_name,

@@ -146,8 +146,6 @@ it('当前版本评论正文不一致先补齐，重新读取版本后用已保�
 
   const pending = publishResumeShareRelease(currentShare, current, scope)
 
-  expect(publishResumeShareRelease(currentShare, current, scope)).toBe(pending)
-
   expect(await pending).toMatchObject({
     allowComments: true,
     showPhone: false,
@@ -172,13 +170,13 @@ it('当前版本评论正文不一致先补齐，重新读取版本后用已保�
   ).rejects.toThrow('正在发布')
 })
 
-it('正文连续变化最多补齐两次，其他失败直接抛出', async () => {
+it('正文连续变化只补齐一次，其他失败直接抛出', async () => {
   resolveRequest.mockReturnValue({
     data: { ...version, snapshot: { text: '旧' } },
   })
 
   await expect(resolveResumeShareRelease(input)).rejects.toThrow('内容正在变化')
-  expect(sync).toHaveBeenCalledTimes(2)
+  expect(sync).toHaveBeenCalledOnce()
   sync.mockRejectedValueOnce(new Error('offline'))
   await expect(resolveResumeShareRelease(input)).rejects.toThrow('offline')
 })
@@ -415,7 +413,7 @@ it.each(['frozen', 'published', 'removed'] as const)(
   },
 )
 
-it('发布超时取消请求，解除同链接的在途锁', async () => {
+it('发布超时取消请求，保留超时分类', async () => {
   vi.useFakeTimers()
   result(version)
 

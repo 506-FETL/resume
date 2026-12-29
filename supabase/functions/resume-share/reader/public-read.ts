@@ -28,7 +28,7 @@ import {
 export async function readPublicShare({
   req,
   admin,
-  serviceRoleKey,
+  commentTokenSecret,
   context,
   json,
   unavailable,
@@ -36,7 +36,7 @@ export async function readPublicShare({
 }: {
   req: Request
   admin: AdminClient
-  serviceRoleKey: string
+  commentTokenSecret: string
   context: ReturnType<typeof createRequestContext>
   json: ShareJson
   unavailable: () => Response
@@ -66,10 +66,6 @@ export async function readPublicShare({
         password_hash,
         expires_at,
         archived_at,
-        allow_comments,
-        purpose,
-        show_phone,
-        show_email,
         version_id,
         current_release_id,
         version:resume_config_versions!resume_shares_version_id_fkey(
@@ -107,9 +103,6 @@ export async function readPublicShare({
   ) as SharedVersionRow | null
 
   if (!version || version.id !== data.version_id) return unavailable()
-
-  const commentTokenSecret =
-    Deno.env.get('RESUME_COMMENT_TOKEN_SECRET') ?? serviceRoleKey
 
   const passwordGeneration = await derivePasswordGeneration(
     data.password_hash,
@@ -245,6 +238,7 @@ export async function readPublicShare({
     sourceKind === 'current'
       ? await loadLiveShareSource({
           admin,
+          shareId: data.id,
           resumeId: data.resume_id,
           ownerUserId: data.user_id,
           ensureScope: ensureShareCommentScope,
@@ -271,22 +265,16 @@ export async function readPublicShare({
             )
           },
         })
-      : await loadReleasedShareSource(admin, currentRelease, version)
+      : await loadReleasedShareSource(admin, data.id, currentRelease, version)
+
+  if (!source) return json({ error: 'temporarily_unavailable' }, 503)
 
   version = source.version
 
   const commentScope = source.commentScope
 
-  // 读取过程中可能发生换版、关分享或改密码；不得签发跨身份的访问凭据。
-  const { data: authorizedShare, error: authorizationError } = await admin
-    .from('resume_shares')
-    .select(
-      'version_id,current_release_id,source_kind,is_active,archived_at,expires_at,password_hash,allow_comments,purpose,show_phone,show_email',
-    )
-    .eq('id', data.id)
-    .single()
+  const authorizedShare = source.policy
 
-  if (authorizationError) throw authorizationError
   if (
     !authorizedShare ||
     !authorizedShare.is_active ||
@@ -333,20 +321,23 @@ export async function readPublicShare({
   const issuedAt = Math.floor(Date.now() / 1_000)
   const expiresAtSeconds = issuedAt + 15 * 60
 
-  const commentAccessToken = await signCommentToken(
-    {
-      version: 1,
-      kind: 'share',
-      issuedAt,
-      expiresAt: expiresAtSeconds,
-      shareId: data.id,
-      versionId: version.id,
-      releaseId: currentRelease.id,
-      scopeId: commentScope.id,
-      passwordGeneration,
-    },
-    commentTokenSecret,
-  )
+  const commentAccessToken =
+    commentsVisible && commentScope
+      ? await signCommentToken(
+          {
+            version: 1,
+            kind: 'share',
+            issuedAt,
+            expiresAt: expiresAtSeconds,
+            shareId: data.id,
+            versionId: version.id,
+            releaseId: currentRelease.id,
+            scopeId: commentScope.id,
+            passwordGeneration,
+          },
+          commentTokenSecret,
+        )
+      : undefined
 
   // 当前链接解析已保存配置；历史链接保留发布快照。相同内容不重复传输大对象。
   return json({
@@ -366,8 +357,10 @@ export async function readPublicShare({
     version_id: version.id,
     document_revision: version.document_revision,
     allow_comments: commentsVisible && authorizedShare.allow_comments,
-    projection_reference_date: commentScope.projectionReferenceDate,
-    comment_scope_id: commentScope.id,
+    projection_reference_date:
+      commentScope?.projectionReferenceDate ??
+      version.projection_reference_date,
+    comment_scope_id: commentsVisible ? commentScope?.id : undefined,
     comment_privacy: commentPrivacy,
     ...(commentsVisible ? { comment_access_token: commentAccessToken } : {}),
     comment_access_expires_at: new Date(expiresAtSeconds * 1_000).toISOString(),

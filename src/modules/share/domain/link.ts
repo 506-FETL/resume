@@ -76,17 +76,9 @@ export function decideLinkChange(
 }
 
 export function confirmsLinkChange(
-  before: ResumeShareRecord,
   saved: ResumeShareRecord,
   command: Exclude<LinkCommand, { kind: 'remove' }>,
 ) {
-  if (
-    saved.id !== before.id ||
-    saved.user_id !== before.user_id ||
-    saved.resume_id !== before.resume_id ||
-    saved.token !== before.token
-  )
-    return false
   if (command.kind === 'archive')
     return Boolean(saved.archivedAt) && !saved.is_active
   if (saved.archivedAt) return false

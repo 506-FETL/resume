@@ -97,8 +97,7 @@ export async function changeShareLink(
 
   const saved = { ...record, ...patch }
 
-  if (!confirmsLinkChange(record, saved, plan))
-    throw new ShareChangeUnconfirmed()
+  if (!confirmsLinkChange(saved, plan)) throw new ShareChangeUnconfirmed()
 
   return saved
 }

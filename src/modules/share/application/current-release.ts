@@ -28,7 +28,14 @@ interface CurrentReleasePorts {
       projectionReferenceDate: string
       expectedDocumentRevision: number
     },
-  ): Promise<void>
+  ): Promise<
+    | {
+        versionId: number
+        documentRevision: number
+        documentHash: string
+      }
+    | undefined
+  >
 }
 
 export function bindCurrentRelease(ports: CurrentReleasePorts) {
@@ -42,38 +49,51 @@ export function bindCurrentRelease(ports: CurrentReleasePorts) {
 
     const source = await getCurrentSource(resumeId)
 
-    for (let attempt = 0; attempt < 3; attempt++) {
-      assertCurrent?.()
+    async function read() {
+      const version = await ports.readVersion(resumeId)
+      const date = version.projectionReferenceDate
+      const anchor = ports.project(source.snapshot, date)
+      const saved = ports.project(version.snapshot, date)
 
-      const { versionId, documentRevision, projectionReferenceDate, snapshot } =
-        await ports.readVersion(resumeId)
-
-      assertCurrent?.()
-
-      const anchor = ports.project(source.snapshot, projectionReferenceDate)
-      const version = ports.project(snapshot, projectionReferenceDate)
-
-      if (anchor.documentHash === version.documentHash) {
-        return {
+      return {
+        matches: saved.documentHash === anchor.documentHash,
+        release: {
           ...source,
-          source: { kind: 'current' },
-          versionId,
-          documentRevision,
-          projectionReferenceDate,
+          source: { kind: 'current' as const },
+          versionId: version.versionId,
+          documentRevision: version.documentRevision,
+          projectionReferenceDate: date,
           commentAnchorDocument: anchor.document,
           commentDocumentHash: anchor.documentHash,
-        }
+        },
       }
+    }
 
-      if (attempt === 2) break
+    const { matches, release } = await read()
 
-      // 列表和管理页可能没有编辑器监听者。只对同一份保存结果补同步。
-      await ports.sync(resumeId, {
-        anchorDocument: anchor.document,
-        documentHash: anchor.documentHash,
-        projectionReferenceDate,
-        expectedDocumentRevision: documentRevision,
-      })
+    if (matches) return release
+
+    assertCurrent?.()
+
+    const receipt = await ports.sync(resumeId, {
+      anchorDocument: release.commentAnchorDocument,
+      documentHash: release.commentDocumentHash,
+      projectionReferenceDate: release.projectionReferenceDate,
+      expectedDocumentRevision: release.documentRevision,
+    })
+
+    if (!receipt) {
+      // 编辑器可能已同步了同一份正文。冲突时只读一次，不用旧正文反复补写。
+      const latest = await read()
+
+      if (latest.matches) return latest.release
+    } else if (
+      receipt.versionId === release.versionId &&
+      receipt.documentHash === release.commentDocumentHash &&
+      Number.isSafeInteger(receipt.documentRevision) &&
+      receipt.documentRevision > 0
+    ) {
+      return { ...release, documentRevision: receipt.documentRevision }
     }
 
     throw new Error('简历内容正在变化，请保存完成后重新发布分享')

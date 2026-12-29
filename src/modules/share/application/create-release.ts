@@ -30,7 +30,6 @@ export interface CreationContext extends PublicationScope {
 }
 
 interface CreateReleasePorts extends RecoveryPorts {
-  currentUser(): Promise<{ id: string } | null>
   readJob(
     jobId: string,
   ): Promise<{ id: string; company: string; resumeId: string | null }>
@@ -123,13 +122,9 @@ export function bindReleaseCreation(ports: CreateReleasePorts) {
     options: CreateShareOptions = {},
     context: CreationContext,
   ): Promise<ResumeShareRecord> {
-    const { assertCurrent } = context
+    const { assertCurrent, ownerId } = context
 
-    const user = await ports.currentUser()
-
-    if (!user) throw new Error('用户未登录')
-
-    assertCurrent(user.id)
+    assertCurrent()
 
     const policy = {
       ...sharePurposeDefaults(options.purpose ?? 'review'),
@@ -140,7 +135,7 @@ export function bindReleaseCreation(ports: CreateReleasePorts) {
 
     const job = options.jobId ? await ports.readJob(options.jobId) : null
 
-    if (job) assertCurrent(user.id)
+    if (job) assertCurrent()
 
     if (job && (job.id !== options.jobId || job.resumeId !== resumeId))
       throw new Error('岗位准备中的简历已更换，请重新打开分享')
@@ -159,15 +154,13 @@ export function bindReleaseCreation(ports: CreateReleasePorts) {
     }
 
     const target: PublicationTarget = {
-      ownerId: user.id,
+      ownerId,
       resumeId,
       jobId: options.jobId,
       ...(freeze ? { kind: 'freeze' as const } : input.selection),
     }
 
     const plan = await selectPublication(ports, context, target, options)
-
-    assertCurrent(user.id)
 
     const { attempt } = plan
 
@@ -179,8 +172,8 @@ export function bindReleaseCreation(ports: CreateReleasePorts) {
         attempt.receipt.phase === 'preparing' &&
         input.getCurrentSource
       ) {
+        assertCurrent()
         await input.getCurrentSource(resumeId)
-        assertCurrent(user.id)
       }
 
       const release =
@@ -204,7 +197,7 @@ export function bindReleaseCreation(ports: CreateReleasePorts) {
       )
         throw new Error('分享版本已变化，请重新选择')
 
-      assertCurrent(user.id)
+      assertCurrent()
 
       const token = ports.issueToken()
 
@@ -221,7 +214,7 @@ export function bindReleaseCreation(ports: CreateReleasePorts) {
         {
           ...settings,
           token,
-          ownerId: user.id,
+          ownerId,
           operationId,
           jobId: target.jobId,
           fromFreeze: plan.kind === 'recover',
@@ -229,12 +222,12 @@ export function bindReleaseCreation(ports: CreateReleasePorts) {
         assertCurrent,
       )
 
-      assertCurrent(record.user_id)
+      assertCurrent()
 
       if (
         attempt.receipt.phase === 'removed' ||
         record.resume_id !== resumeId ||
-        record.user_id !== user.id ||
+        record.user_id !== ownerId ||
         record.token !== token ||
         !record.is_active ||
         record.has_password !== Boolean(settings.password) ||

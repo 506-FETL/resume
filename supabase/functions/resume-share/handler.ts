@@ -106,7 +106,8 @@ export async function handleShareRequest(req: Request) {
     return await readPublicShare({
       req,
       admin,
-      serviceRoleKey,
+      commentTokenSecret:
+        Deno.env.get('RESUME_COMMENT_TOKEN_SECRET') ?? serviceRoleKey,
       context,
       json,
       unavailable,

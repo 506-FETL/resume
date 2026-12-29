@@ -71,7 +71,6 @@ type Ports = Parameters<typeof bindReleaseCreation>[0]
 
 export function creationPorts() {
   return {
-    currentUser: vi.fn(async () => ({ id: 'owner' })),
     readJob: vi.fn(async () => ({
       id: 'job',
       company: '公司',

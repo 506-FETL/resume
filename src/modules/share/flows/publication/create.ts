@@ -1,6 +1,5 @@
 import { resumeReferenceDate } from '@/modules/resume/contracts/history'
 import { readJobContext } from '@/modules/tracker/flows/job-context'
-import { readSessionUser as getCurrentUser } from '@/lib/transport/supabase/session'
 import { buildCommentAnchorDocument } from '@/modules/review/domain/anchors/document.ts'
 import { getResumeVersionForShare } from '@/modules/resume/adapters/history/queries/versions'
 import { bindReleaseCreation } from '@/modules/share/application/create-release'
@@ -20,7 +19,6 @@ import {
 } from './source'
 
 export const createResumeShareRelease = bindReleaseCreation({
-  currentUser: getCurrentUser,
   inspect: inspectShareCreation,
   acknowledge: acknowledgeShareCreation,
   issueOperationId: () => crypto.randomUUID(),

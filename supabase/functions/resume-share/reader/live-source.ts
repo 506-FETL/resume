@@ -1,4 +1,6 @@
+import { canReadShareComments } from '../../shared/privacy/resume-share-privacy.ts'
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
+import { sharePolicyFields } from '../transport/repository.ts'
 import type { ResumeCommentAnchor } from '../../shared/resume-comment-core.ts'
 import {
   buildCommentAnchorDocument,
@@ -101,15 +103,17 @@ function loadTemplateManifest(admin: AdminClient, binding: unknown) {
   return pending
 }
 
-/** 与分享展示同一份已保存配置同步评论投影；并发保存时重新读取，不回写旧正文。 */
+/** 与分享展示同一份已保存配置同步评论投影；修订冲突时交给客户端刷新，不回写旧正文。 */
 export async function loadLiveShareSource({
   admin,
+  shareId,
   resumeId,
   ownerUserId,
   ensureScope,
   onSync,
 }: {
   admin: AdminClient
+  shareId: string
   resumeId: string
   ownerUserId: string
   ensureScope: (
@@ -118,50 +122,57 @@ export async function loadLiveShareSource({
   ) => Promise<ShareCommentScope>
   onSync: (scopeId: string, versionId: number, eventSeq: number) => void
 }) {
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const { data: config, error } = await admin
-      .from('resume_config')
-      .select(
-        `${SNAPSHOT_FIELDS},display_name,updated_at,current_version_id,version:resume_config_versions!resume_config_current_version_id_fkey(id,resume_id,user_id,status,document_revision,projection_reference_date)`,
-      )
-      .eq('resume_id', resumeId)
-      .eq('user_id', ownerUserId)
-      .single()
-
-    if (error || !config) throw error ?? new Error('Current resume unavailable')
-
-    const {
-      display_name: displayName,
-      updated_at: updatedAt,
-      current_version_id: versionId,
-      version: joinedVersion,
-      ...snapshot
-    } = config
-
-    const version = (
-      Array.isArray(joinedVersion) ? joinedVersion[0] : joinedVersion
-    ) as SharedVersionRow | null
-
-    if (
-      !version ||
-      version.id !== versionId ||
-      version.status !== 'active' ||
-      version.user_id !== ownerUserId ||
-      version.resume_id !== resumeId
+  const { data: config, error } = await admin
+    .from('resume_config')
+    .select(
+      `${SNAPSHOT_FIELDS},share:resume_shares!resume_shares_resume_id_fkey!inner(${sharePolicyFields}),display_name,updated_at,current_version_id,version:resume_config_versions!resume_config_current_version_id_fkey(id,resume_id,user_id,status,document_revision,projection_reference_date)`,
     )
-      continue
+    .eq('share.id', shareId)
+    .eq('resume_id', resumeId)
+    .eq('user_id', ownerUserId)
+    .maybeSingle()
 
-    const [manifest, commentScope] = await Promise.all([
-      loadTemplateManifest(admin, snapshot.template_binding),
-      ensureScope(admin, version),
-    ])
+  if (error) throw error
+  if (!config) return null
 
+  const {
+    display_name: displayName,
+    updated_at: updatedAt,
+    current_version_id: versionId,
+    version: joinedVersion,
+    share,
+    ...snapshot
+  } = config
+
+  const version = (
+    Array.isArray(joinedVersion) ? joinedVersion[0] : joinedVersion
+  ) as SharedVersionRow | null
+
+  if (
+    !version ||
+    version.id !== versionId ||
+    version.status !== 'active' ||
+    version.user_id !== ownerUserId ||
+    version.resume_id !== resumeId
+  )
+    return null
+
+  const policy = share[0]
+
+  if (!policy) return null
+
+  const [manifest, commentScope] = await Promise.all([
+    loadTemplateManifest(admin, snapshot.template_binding),
+    canReadShareComments(policy) ? ensureScope(admin, version) : null,
+  ])
+
+  if (commentScope) {
     const { document, documentHash } = buildCommentAnchorDocument(
       snapshot,
       commentScope.projectionReferenceDate,
     )
 
-    if (commentScope.documentRevision !== version.document_revision) continue
+    if (commentScope.documentRevision !== version.document_revision) return null
     if (commentScope.documentHash !== documentHash) {
       const { data: threads, error: threadsError } = await admin
         .from('resume_comment_threads')
@@ -211,7 +222,7 @@ export async function loadLiveShareSource({
       )
 
       if (syncError) {
-        if (['P0409', 'P0002'].includes(syncError.code)) continue
+        if (['P0409', 'P0002'].includes(syncError.code)) return null
 
         throw syncError
       }
@@ -219,22 +230,21 @@ export async function loadLiveShareSource({
       version.document_revision = Number(synced.documentRevision)
       onSync(commentScope.id, version.id, Number(synced.eventSeq))
     }
-
-    const { template_binding: templateBinding, ...publicFields } = snapshot
-
-    return {
-      snapshot: redactHiddenResumeSections({
-        ...publicFields,
-        templateBinding,
-      }),
-      templateManifest: manifest,
-      displayName,
-      version,
-      commentScope,
-    }
   }
 
-  throw new Error('Current resume changed during share read')
+  const { template_binding: templateBinding, ...publicFields } = snapshot
+
+  return {
+    policy,
+    snapshot: redactHiddenResumeSections({
+      ...publicFields,
+      templateBinding,
+    }),
+    templateManifest: manifest,
+    displayName,
+    version,
+    commentScope,
+  }
 }
 
 export function shareContentRevision(value: unknown) {

@@ -280,6 +280,10 @@ test('换版期间拒绝重复提交，列表切走后迟到回执不能重新�
     '操作正在进行中',
   )
 
+  await expect(
+    state().publishRelease(share, { ...frozen, displayName: '其他内容' }),
+  ).rejects.toThrow('操作正在进行中')
+
   expect(state().pendingShareIds).toEqual([id])
   client.clear()
   quick.getState().closeDialog()

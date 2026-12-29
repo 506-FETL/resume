@@ -92,8 +92,6 @@ export async function resolveResumeShareRelease(input: {
     input.selection.versionId,
   )
 
-  input.assertCurrent?.()
-
   return resolveHistoryResumeShareRelease(
     input.selection.versionId,
     version,

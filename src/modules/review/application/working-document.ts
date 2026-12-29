@@ -32,8 +32,9 @@ export function bindOwnerDocumentSync(
   createOwner: (resumeId: string) => DocumentWriter,
 ) {
   return async (resumeId: string, input: CommentDocumentSyncInput) => {
-    // 分享发布会自行重读版本，只有修订冲突可以交给这次读取恢复。
-    await syncAtRevision(createOwner(resumeId), input)
+    const result = await syncAtRevision(createOwner(resumeId), input)
+
+    return result?.data
   }
 }
 

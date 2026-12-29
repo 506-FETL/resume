@@ -3,6 +3,10 @@ import type { SharedVersionRow } from '../reader/live-source.ts'
 import { buildCommentAnchorDocument } from '../../shared/resume-comment-core.ts'
 import { redactHiddenResumeSections } from '../../shared/resume-share-redaction.ts'
 
+// 在读取正文的同一数据库快照内取权限，改密或隐藏联系方式无需再串行查一次。
+export const sharePolicyFields =
+  'version_id,current_release_id,source_kind,is_active,archived_at,expires_at,password_hash,allow_comments,purpose,show_phone,show_email'
+
 export function readCurrentRelease(value: unknown): CurrentReleaseRow | null {
   const release = (
     Array.isArray(value) ? value[0] : value
@@ -116,21 +120,27 @@ export async function ensureShareCommentScope(
 
 export async function loadReleasedShareSource(
   admin: AdminClient,
+  shareId: string,
   release: CurrentReleaseRow,
   version: SharedVersionRow,
 ) {
   const [{ data, error }, commentScope] = await Promise.all([
     admin
       .from('resume_share_releases')
-      .select('snapshot,template_manifest')
+      .select(
+        `snapshot,template_manifest,share:resume_shares!resume_shares_current_release_id_fkey!inner(${sharePolicyFields})`,
+      )
+      .eq('share.id', shareId)
       .eq('id', release.id)
-      .single(),
+      .maybeSingle(),
     ensureShareCommentScope(admin, version),
   ])
 
-  if (error || !data) throw error ?? new Error('Share release unavailable')
+  if (error) throw error
+  if (!data) return null
 
   return {
+    policy: data.share[0],
     snapshot: redactHiddenResumeSections(data.snapshot),
     templateManifest: data.template_manifest,
     displayName: release.display_name,
