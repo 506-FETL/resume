@@ -308,7 +308,7 @@ test('桌面看板给职位详情留出阅读空间，收窄后左侧仍能完�
   await expect.poll(gap).toBeCloseTo(initialGap, 0)
 })
 
-test('看板详情下滑时操作栏覆盖整个可见宽度，关闭后回焦原卡', async ({
+test('看板详情下滑时滚动条与页签保持间距，操作栏固定，关闭后回焦原卡', async ({
   page,
   baseURL,
 }) => {
@@ -332,11 +332,23 @@ test('看板详情下滑时操作栏覆盖整个可见宽度，关闭后回焦�
   const bounds = (await panel.boundingBox())!
   const bar = (await row.boundingBox())!
   const body = (await content.boundingBox())!
+  const tabs = (await panel.getByRole('tablist').first().boundingBox())!
+
+  const scrollEdge = await content.evaluate((el) => {
+    const rect = el.getBoundingClientRect()
+    const x = rect.left + el.clientWidth
+    const target = document.elementFromPoint(x - 1, rect.top + 12)
+
+    return { x, visible: el.contains(target) }
+  })
 
   expect(bar.y).toBeCloseTo(bounds.y, 0)
   expect(bar.x).toBeCloseTo(bounds.x, 0)
   expect(bar.width).toBeCloseTo(bounds.width, 0)
   expect(body.y).toBeCloseTo(bar.y + bar.height, 0)
+  expect(scrollEdge.x - tabs.x - tabs.width).toBeGreaterThanOrEqual(16)
+  expect(scrollEdge.visible).toBe(true)
+  expect(body.x + body.width).toBeGreaterThan(bar.x + bar.width)
 
   await expect(row).toHaveCSS(
     'background-color',

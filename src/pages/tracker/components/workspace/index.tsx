@@ -169,8 +169,8 @@ export function Workspace({
   const fullAdd = add && !quick
   const showDetail = detail && !fullAdd && !selecting
   const split = !firstJob && (fullAdd || showDetail || list)
-  const wide = showDetail && expanded && !list
-  const boardDetail = !list && showDetail && !wide
+  const boardDetail = !list && showDetail
+  const wide = boardDetail && expanded
 
   usePanelFocus()
 
@@ -183,9 +183,12 @@ export function Workspace({
       className={cn(
         'relative flex min-h-0 min-w-0 flex-1 overflow-hidden',
         list && split && '-ml-[7px]',
+        // 让详情滚动条使用页面的右边距，不改变看板和详情的可用宽度。
+        boardDetail &&
+          '-mr-(--detail-gutter) pr-(--detail-gutter) [--detail-gutter:--spacing(5)]',
         !list &&
           split &&
-          (boardDetail
+          (boardDetail && !wide
             ? '@min-[44rem]/workspace:[--tracker-board-inset:12px] @min-[44rem]/workspace:[--tracker-column-gap:10px]'
             : '@min-[44rem]/workspace:[--tracker-board-inset:24px]'),
       )}
@@ -229,6 +232,9 @@ export function Workspace({
               list && 'w-[calc(100%-clamp(300px,29cqi,380px)-7px)]',
               !list && fullAdd && 'w-[clamp(380px,35.75%,468px)] max-w-[63%]',
               boardDetail &&
+                'overflow-visible @max-[44rem]/workspace:pr-(--detail-gutter)',
+              boardDetail &&
+                !wide &&
                 'w-[clamp(408px,41.5%,488px)] max-w-[calc(100%-320px)] @min-[44rem]/workspace:[--tracker-section-gap:24px]',
               wide && 'w-[min(900px,67%)] max-w-[70%]',
               !reduce &&
