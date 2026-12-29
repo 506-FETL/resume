@@ -1,5 +1,4 @@
 import type { ContextCheckpoint } from '../../contracts/history'
-import { captureMessageBranch } from '../../domain/message-branch'
 import { MessageBranchConflict } from '../../contracts/history'
 import type { AiMessage } from '@/modules/assistant/contracts/types'
 import supabase from '@/lib/transport/supabase/client'
@@ -45,12 +44,26 @@ export async function saveContextCheckpoint(
   )
     throw new MessageBranchConflict()
 
+  const revisionSum = messages.reduce((sum, message) => {
+    if (
+      message.conversationId !== conversationId ||
+      message.userId !== user.id ||
+      message.revision === undefined ||
+      !Number.isSafeInteger(message.revision) ||
+      message.revision < 0
+    )
+      throw new MessageBranchConflict()
+
+    return sum + message.revision
+  }, 0)
+
   const { data, error } = await supabase
     .rpc('save_ai_context_checkpoint', {
       p_id: conversationId,
       p_expected: expected,
       p_extend: extend,
-      p_messages: captureMessageBranch(messages, messages[0]),
+      p_count: messages.length,
+      p_revision_sum: revisionSum,
       p_boundary_id: boundary.id,
       p_summary: summary,
       p_fingerprint: sourceFingerprint,

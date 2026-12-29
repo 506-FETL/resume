@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { AiUserReference } from '@/modules/assistant/contracts/types'
 import { resolveActiveResumeId } from '@/modules/assistant/flows/active-resume'
-import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
-import useUserStore from '@/store/user'
-import useAssistantStore from '../../store'
+import { useExperienceSourcesStore } from '@/modules/experience/store'
+import useUserStore from '@/modules/identity/store'
+import useAssistantStore from '@/modules/assistant/store'
 import {
   loadSourceScope,
   peekSourceScope,

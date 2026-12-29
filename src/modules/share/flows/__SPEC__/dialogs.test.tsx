@@ -18,6 +18,7 @@ import {
   creationPorts,
   source,
 } from '@/modules/share/application/__SPEC__/fixtures'
+import QueryProvider from '@/lib/data/query-provider'
 import { clearOptionPages } from '@/modules/resume/flows/options/pages'
 import ArchiveDialog from '../components/archive-dialog'
 import DeleteDialog from '../components/delete-dialog'
@@ -54,7 +55,6 @@ const { state, toast, check, list, resolve } = vi.hoisted(() => ({
     closeDialog: vi.fn(),
     createRelease: vi.fn(),
     loadDialogShares: vi.fn(),
-    pageShares: [] as object[],
     shares: [] as object[],
     pendingShareIds: [] as string[],
     versionDialogOpen: false,
@@ -65,8 +65,7 @@ const { state, toast, check, list, resolve } = vi.hoisted(() => ({
     deleteShareId: 'link',
     versionShareId: 'link',
     settingsShareId: 'link',
-    openForResumeId: 'resume',
-    openForResumeName: '开发简历',
+    target: { resumeId: 'resume', resumeName: '开发简历' },
     dialogLoading: false,
     dialogError: '暂时读取失败',
   },
@@ -76,8 +75,18 @@ const { state, toast, check, list, resolve } = vi.hoisted(() => ({
   resolve: vi.fn(),
 }))
 
-vi.mock('@/modules/share/flows/store', () => ({
+vi.mock('@/modules/share/store/quick-dialog', () => ({
+  default: Object.assign(
+    (select: (value: object) => unknown) => select(state),
+    { getState: () => state },
+  ),
+}))
+
+vi.mock('@/modules/share/store', () => ({
   readShareGeneration: () => 1,
+  useDialogShares: () => state,
+  useCurrentShare: (id: string) =>
+    state.shares.find((row) => (row as { id: string }).id === id) ?? null,
   default: Object.assign(
     (select: (value: object) => unknown) => select(state),
     { getState: () => state },
@@ -97,7 +106,7 @@ vi.mock('@/modules/share/flows/publication/source', () => ({
   resolveResumeShareRelease: resolve,
 }))
 
-vi.mock('@/store/tracker/job-context', () => ({
+vi.mock('@/modules/tracker/store/job-context', () => ({
   useJobContextStore: {
     getState: () => ({ context: { resumeId: 'resume', id: 'job' } }),
   },
@@ -105,7 +114,7 @@ vi.mock('@/store/tracker/job-context', () => ({
 
 vi.mock('sonner', () => ({ toast }))
 
-vi.mock('@/store/user', () => ({
+vi.mock('@/modules/identity/store', () => ({
   default: Object.assign(
     (select: (s: object) => unknown) =>
       select({ currentUser: { id: 'owner' }, accountRevision: 1 }),
@@ -146,6 +155,7 @@ test('快速分享已有链接读取失败可重试，正式投递切换固定�
       <QuickDialog getSnapshot={vi.fn()} />
       <CurrentPath />
     </MemoryRouter>,
+    { wrapper: QueryProvider },
   )
 
   await click('重试')
@@ -278,7 +288,7 @@ test.each(['archive', 'delete'])(
 
     state.pendingShareIds = ['link']
 
-    const { rerender } = render(<Dialog />)
+    const { rerender } = render(<Dialog />, { wrapper: QueryProvider })
 
     expect(screen.getByRole('button', { name: '加载中' + name })).toBeDisabled()
     state.pendingShareIds = []
@@ -394,7 +404,10 @@ test('检查原版本失败可重试，确认已删除后禁用发布，重新�
     { ...version, id: 13, version_no: 5, version_name: '新投递版' },
   ])
 
-  render(<VersionDialog getCurrentSnapshot={vi.fn()} />)
+  render(<VersionDialog getCurrentSnapshot={vi.fn()} />, {
+    wrapper: QueryProvider,
+  })
+
   await click('重试')
   await screen.findByText(/原历史版本已删除/)
   expect(screen.getByRole('button', { name: '发布所选版本' })).toBeDisabled()
@@ -417,7 +430,11 @@ test('提交时版本刚被删除，重新核对后保留对话框并停止重�
   state.versionDialogOpen = true
   check.mockResolvedValueOnce(version).mockResolvedValueOnce(null)
   state.publishRelease.mockRejectedValueOnce(new Error('已删除'))
-  render(<VersionDialog getCurrentSnapshot={vi.fn()} />)
+
+  render(<VersionDialog getCurrentSnapshot={vi.fn()} />, {
+    wrapper: QueryProvider,
+  })
+
   await click('发布所选版本')
 
   await waitFor(() =>
@@ -450,7 +467,7 @@ test('快速分享明确重试原稿时跳过编辑器当前正文，首次和�
   const scope = context()
   const getSnapshot = vi.fn(async () => source)
 
-  ports.freezeSaved
+  ports.insert
     .mockRejectedValueOnce(new Error('回执丢失'))
     .mockRejectedValueOnce(new Error('仍未确认'))
 
@@ -462,19 +479,20 @@ test('快速分享明确重试原稿时跳过编辑器当前正文，首次和�
     <MemoryRouter>
       <QuickDialog getSnapshot={getSnapshot} />
     </MemoryRouter>,
+    { wrapper: QueryProvider },
   )
 
   await click('正式投递', 'radio')
   await click('生成分享链接')
   await click('继续用原稿创建')
-  await waitFor(() => expect(ports.freezeSaved).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(ports.projectFreeze).toHaveBeenCalledTimes(2))
   expect(getSnapshot).toHaveBeenCalledOnce()
 
-  expect(ports.freezeSaved.mock.calls[1][0]).toEqual(
-    ports.freezeSaved.mock.calls[0][0],
+  expect(ports.projectFreeze.mock.calls[1][0]).toEqual(
+    ports.projectFreeze.mock.calls[0][0],
   )
 
-  expect(ports.insert).not.toHaveBeenCalled()
+  expect(ports.insert).toHaveBeenCalledTimes(2)
 
   await click('改用最新云端内容')
   await click('生成分享链接')
@@ -485,9 +503,9 @@ test('快速分享明确重试原稿时跳过编辑器当前正文，首次和�
 
   expect(getSnapshot).toHaveBeenCalledTimes(2)
 
-  expect(ports.freezeSaved.mock.calls[2][0].command.operationId).not.toBe(
-    ports.freezeSaved.mock.calls[0][0].command.operationId,
+  expect(ports.projectFreeze.mock.calls[2][0].command.operationId).not.toBe(
+    ports.projectFreeze.mock.calls[0][0].command.operationId,
   )
 
-  expect(ports.insert).toHaveBeenCalledOnce()
+  expect(ports.insert).toHaveBeenCalledTimes(3)
 })

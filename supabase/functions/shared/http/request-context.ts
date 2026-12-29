@@ -4,8 +4,6 @@ import { buildCorsHeaders } from './cors.ts'
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu
 
-export type RequestOutcome = 'success' | 'client_error' | 'server_error'
-
 export interface StructuredLogEvent {
   level: 'info' | 'warn' | 'error'
   event: string

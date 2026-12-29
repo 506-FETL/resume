@@ -99,6 +99,8 @@ cd resume
 pnpm install --frozen-lockfile
 ```
 
+For frontend-only work, use `pnpm --filter granular-resume install --frozen-lockfile` instead. Local Office previews need the full install because `server/experience-file-view` manages the rendering engine and Chinese fonts separately.
+
 If your Supabase project already has the templates installed, skip `pnpm self-host`. Copy [`.env.example`](./.env.example) to `.env.local`, enter your project URL and publishable key, then run the development server command below.
 
 For a fresh local database, leave the environment file to `pnpm self-host`. It starts Supabase locally, applies the migrations and installs two templates. It verifies that the app can read both templates before writing `.env.local`. It stops if the file already contains different settings.

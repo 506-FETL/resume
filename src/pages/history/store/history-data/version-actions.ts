@@ -14,6 +14,8 @@ import {
   toVersionMutationPayload,
 } from '../../utils'
 import { buildHistoryResumeOption } from '../../utils/versions'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { snapshotQuery } from './queries'
 import { isCurrent } from './readers'
 import { reconcileVersion } from './timeline-changes'
 import type { Get, HistoryDataSlice, HistoryRuntime, Set } from './types'
@@ -32,9 +34,13 @@ export function createVersionActions(
   function addCreatedVersion(created: ResumeHistoryVersionRecord) {
     const { snapshot, ...version } = created
 
-    set((state) => ({
-      snapshotCache: { ...state.snapshotCache, [version.id]: snapshot },
-    }))
+    const { resumeId, snapshotGeneration } = get()
+
+    if (resumeId)
+      client.setQueryData(
+        snapshotQuery(resumeId, snapshotGeneration, version.id).queryKey,
+        snapshot,
+      )
 
     reconcileVersion(runtime, set, get, { after: version, latest: version })
   }
@@ -254,8 +260,8 @@ export function createVersionActions(
         addCreatedVersion(restored)
         toast.success('已恢复至所选版本')
 
-        acknowledgeResumeRestores(ownerId, resumeId, [operationId]).catch(
-          () => undefined,
+        acknowledgeResumeRestores(ownerId, resumeId, [operationId]).catch(() =>
+          console.warn('恢复已完成，未能确认已读标记'),
         )
 
         return restored
@@ -291,13 +297,7 @@ export function createVersionActions(
 
         if (!isCurrent(runtime, get, generation, resumeId)) return false
 
-        runtime.snapshotRequests.delete(versionId)
-
-        const snapshotCache = { ...get().snapshotCache }
-
-        delete snapshotCache[versionId]
-
-        set({ snapshotCache })
+        client.removeQueries(snapshotQuery(resumeId, generation, versionId))
         reconcileVersion(runtime, set, get, { before: targetVersion })
 
         toast.success(`已删除 V${targetVersion.version_no}`)

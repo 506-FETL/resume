@@ -12,7 +12,7 @@ import { ResumeFormSync } from '../shared/resume-form-sync'
 import { selfEvaluationFormSchema } from '@/modules/resume/contracts/schema/form/qualifications/selfEvaluation'
 import { cn } from '@/lib/utils'
 import { RichTextFieldEditor } from '@/pages/resume/editor/components/forms/shared/rich-text-field-editor'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 
 function SelfEvaluationForm({ className }: { className?: string }) {
   const [selfEvaluation] = useState(

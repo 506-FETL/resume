@@ -9,12 +9,12 @@ import {
   listMessages,
 } from '@/modules/assistant/application/conversations-service'
 import { MessageBranchConflict } from '@/modules/assistant/contracts/history'
-import useUserStore from '@/store/user'
-import useAssistantStore from '../store'
+import useUserStore from '@/modules/identity/store'
+import useAssistantStore from '@/modules/assistant/store'
 import {
   getDraftRecoveryEpoch,
   updateConversationDraft,
-} from '@/modules/assistant/flows/sessions'
+} from '@/modules/assistant/store'
 
 function isCurrent(message: AiMessage, epoch: number) {
   return (

@@ -15,11 +15,11 @@ const state = vi.hoisted(() => ({
   save: vi.fn(),
 }))
 
-vi.mock('@/store/resume/form', () => ({
+vi.mock('@/modules/resume/store/form', () => ({
   default: { getState: () => state },
 }))
 
-vi.mock('@/store/user', () => ({
+vi.mock('@/modules/identity/store', () => ({
   default: { getState: () => state },
 }))
 

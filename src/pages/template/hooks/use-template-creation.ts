@@ -4,15 +4,15 @@ import type {
 } from '@/modules/template/contracts/source'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { creationDestination } from '@/modules/creation/contracts/creation'
+import { creationDestination } from '@/modules/resume/creation/contracts/creation'
 import { preparationScope } from '@/lib/data/preparation-database'
 import {
   exampleKey,
   templateKey,
 } from '@/modules/template/contracts/catalog-keys'
-import { useResumeTemplateStore } from '@/store/resume-template'
-import useCurrentResumeStore from '@/store/resume/current'
-import useUserStore from '@/store/user'
+import { useResumeTemplateStore } from '@/modules/template/store'
+import useCurrentResumeStore from '@/modules/resume/store/current'
+import useUserStore from '@/modules/identity/store'
 import { useTemplatePageStore } from '../store'
 import { useTemplateCreationDraftStore } from '../store/creation'
 import { catalogTemplateRef } from '@/modules/template/flows/catalog/utils'

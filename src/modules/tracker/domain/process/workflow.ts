@@ -200,6 +200,8 @@ export function hasRecordedStageHistory(
   })
 }
 
+const reopenedInterviewLabel = '恢复面试'
+
 export function normalizeInterviewSubStages(
   status: ApplicationStatus,
   rounds: readonly InterviewSubStage[],
@@ -209,6 +211,10 @@ export function normalizeInterviewSubStages(
 
   return ordered.map((round, index) => ({
     ...round,
+    label:
+      round.origin === 'workflow_resume' && !round.label
+        ? reopenedInterviewLabel
+        : round.label,
     status: round.is_history
       ? round.status
       : status === 'offer' ||
@@ -395,7 +401,7 @@ export function transitionJobWorkflow<T extends JobWorkflow>(
   ) {
     rounds.push({
       id: createRoundId(),
-      label: '恢复面试',
+      label: reopenedInterviewLabel,
       status: '进行中',
       start_date: date,
       notes: '',

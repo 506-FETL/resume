@@ -7,7 +7,7 @@ import { countJobs } from '../../domain/process/statistics'
 import { trackerQuery } from './job-query'
 
 export function createJobCounts(
-  { get, set, ports, fileCleanup }: PersistenceRuntime,
+  { get, set, ports }: PersistenceRuntime,
   completedBase: (archived: boolean) => Set<string> | undefined,
 ) {
   const {
@@ -123,8 +123,6 @@ export function createJobCounts(
       .then((counts) => {
         if (!isTrackerAccountScopeCurrent(scope) || version !== revision) return
 
-        fileCleanup.onVisit(scope, counts.cleanupPending)
-
         if (prior) counts = { ...counts, ...prior }
 
         history = prior ?? {
@@ -188,7 +186,6 @@ export function createJobCounts(
       }
     },
     resetCounts: () => {
-      fileCleanup.endVisit()
       batch = { depth: 0, dirty: false }
       period = undefined
       cache.clear()

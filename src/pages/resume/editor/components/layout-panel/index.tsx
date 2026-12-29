@@ -21,7 +21,7 @@ import {
   fontFamilyOptions,
   getFontFamilyCSS,
 } from '@/modules/resume/contracts/schema/config/font'
-import useResumeConfigStore from '@/store/resume/config'
+import useResumeConfigStore from '@/modules/resume/store/config'
 import { useResumeReviewStore } from '../../review-store'
 import { SpacingSettings } from '../toolbar/spacing-settings'
 import { FINE_SPACING_FIELDS } from '../toolbar/spacing-settings/fields'

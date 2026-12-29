@@ -89,28 +89,6 @@ it('当前稿投递携带原始保存时间和岗位修订', async () => {
   })
 })
 
-it('只消费清理最终状态，响应不完整时返回未知', async () => {
-  const guard = vi.fn()
-  const cleanup = () => commands.cleanupDeletedSubmissionFiles('owner', guard)
-
-  edge
-    .mockResolvedValueOnce({ data: { pending: true } })
-    .mockResolvedValueOnce({ data: { pending: false } })
-    .mockResolvedValueOnce({ data: { pending: 'true' } })
-
-  await expect(cleanup()).resolves.toBe('pending')
-
-  expect(payload(0)).toEqual({
-    action: 'cleanup-deleted-files',
-    ownerId: 'owner',
-  })
-
-  expect(guard.mock.calls).toEqual([['owner'], ['owner']])
-  await expect(cleanup()).resolves.toBe('cleared')
-  await expect(cleanup()).resolves.toBe('unknown')
-  expect(notify).not.toHaveBeenCalled()
-})
-
 it('列表与单条详情明确区分主投递和未解决的旧记录，详情按需取字段', async () => {
   const guard = vi.fn()
 
@@ -308,14 +286,14 @@ it('新增岗位后，普通字段更新只回读相关列，状态转换保留�
     p_patch: { activities: [activity] },
   })
 
-  result({ id: 'job', cleanupPending: true })
+  result({ id: 'job' })
 
   await expect(
     mutations.deleteCompany(
       { ...saved, scope: { userId: 'owner', generation: 1 } },
       guard,
     ),
-  ).resolves.toEqual({ cleanupPending: true })
+  ).resolves.toBeUndefined()
 
   expect(db.rpc).toHaveBeenLastCalledWith('delete_confirmed_tracker_job', {
     p_job_id: 'job',
@@ -490,7 +468,7 @@ it('保存与更正使用不同动作，文件独立上传，下载保留历史�
     .mockResolvedValueOnce({ data: record })
     .mockResolvedValueOnce({ data: record })
     .mockResolvedValueOnce({
-      data: { ...record, correctionOperationId: 'correct' },
+      data: record,
     })
 
   await commands.recordJobSubmission({
@@ -508,7 +486,6 @@ it('保存与更正使用不同动作，文件独立上传，下载保留历史�
   await commands.correctJobSubmissionMaterial('s', {
     ...material,
     reason: '更正',
-    operationId: 'correct',
     expectedSupplementedAt: null,
   })
 

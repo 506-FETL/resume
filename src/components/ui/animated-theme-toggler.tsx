@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { cn } from '@/lib/utils'
 import { Moon, Sun } from 'lucide-react'
 import { useCallback, useEffect, useRef } from 'react'
@@ -86,7 +87,7 @@ export const AnimatedThemeToggler = ({
             },
           )
         })
-        .catch(() => undefined)
+        .catch(backgroundFailure.render)
     }
   }, [resolvedTheme, duration, reduceMotion, setTheme])
 

@@ -1,4 +1,4 @@
-import { getDatabaseFunctionUrl } from '@/lib/supabase/edge-functions'
+import { getDatabaseFunctionUrl } from '@/lib/transport/supabase/edge-functions'
 
 export interface ShareRequestOptions {
   refresh?: boolean

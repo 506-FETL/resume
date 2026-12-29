@@ -1,6 +1,7 @@
 import type { HistoryDetailPanelState } from './use-detail-panel-state'
 import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
-import { useEffect, useState } from 'react'
+import { useVersionSnapshot } from '../../hooks/use-version-snapshot'
+import { useState } from 'react'
 import { PaperSkeleton } from '@/components/loading-skeleton'
 import DepartingPaper from './departing-paper'
 import useHistoryStore from '../../store'
@@ -29,47 +30,19 @@ export default function HistoryDetailContent({
 
   const currentResume = useHistoryStore((state) => state.currentResume)
 
-  const snapshotGeneration = useHistoryStore(
-    (state) => state.snapshotGeneration,
-  )
-
-  const loadVersionSnapshot = useHistoryStore(
-    (state) => state.loadVersionSnapshot,
-  )
-
   const isCurrent = state.selectedEntry === 'current'
 
   const selectedVersionId = isCurrent
     ? null
     : (state.selectedVersion?.id ?? null)
 
-  // 缓存命中时同步读取，避免先渲染空状态再通过 effect 重建预览。
-  const versionSnapshot = useHistoryStore((state) =>
-    selectedVersionId === null
-      ? null
-      : (state.snapshotCache[selectedVersionId] ?? null),
-  )
+  const {
+    snapshot,
+    error: snapshotError,
+    retry,
+  } = useVersionSnapshot(selectedVersionId)
 
-  const snapshotError = useHistoryStore((state) =>
-    selectedVersionId === null
-      ? null
-      : (state.snapshotErrors[selectedVersionId] ?? null),
-  )
-
-  useEffect(() => {
-    if (selectedVersionId !== null && !versionSnapshot && !snapshotError)
-      loadVersionSnapshot(selectedVersionId)
-  }, [
-    selectedVersionId,
-    versionSnapshot,
-    snapshotError,
-    loadVersionSnapshot,
-    snapshotGeneration,
-  ])
-
-  const resumeSnapshot = isCurrent
-    ? (currentResume?.snapshot ?? null)
-    : versionSnapshot
+  const resumeSnapshot = isCurrent ? currentResume?.snapshot : snapshot
 
   if (isCurrent ? !currentResume : !state.selectedVersion) {
     return null
@@ -113,13 +86,7 @@ export default function HistoryDetailContent({
                   }
                 />
               ) : snapshotError ? (
-                <HistoryLoadError
-                  error={snapshotError}
-                  retry={() => {
-                    if (selectedVersionId !== null)
-                      loadVersionSnapshot(selectedVersionId)
-                  }}
-                />
+                <HistoryLoadError error={snapshotError} retry={retry} />
               ) : (
                 <PaperSkeleton
                   label='正在加载版本预览'

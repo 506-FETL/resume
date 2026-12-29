@@ -1,10 +1,9 @@
 import { useEffect } from 'react'
-import useUserStore from '@/store/user'
-import useShareStore from '@/modules/share/flows/store'
+import useUserStore from '@/modules/identity/store'
+import useShareStore from '@/modules/share/store'
 
-export function useSharePageBootstrap() {
+export function useSharePageBootstrap(nextExpiry?: string | null) {
   const ownerId = useUserStore((state) => state.currentUser?.id)
-  const nextExpiry = useShareStore((state) => state.pageStats?.nextExpiry)
 
   useEffect(() => {
     if (!ownerId) return

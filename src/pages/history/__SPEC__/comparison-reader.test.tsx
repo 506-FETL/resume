@@ -20,14 +20,21 @@ import {
   record,
 } from './records'
 import useHistoryStore from '../store'
-import { resetHistoryOptions } from '../store/options'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { snapshotQuery } from '../store/history-data/queries'
+import {
+  preloadResumeOptions,
+  useResumeOptions,
+  useJobOptions,
+  resetHistoryOptions,
+} from '../store/options'
 import CompareDialog from '../components/compare-dialog'
 import {
   useDefaultBase,
   useComparison,
 } from '../components/compare-dialog/use-comparison'
 import VersionJobPicker from '../components/shared/version-job-picker'
-import { versionOptions } from '../components/compare-dialog/version-options'
+import { useVersionOptions } from '../components/compare-dialog/version-options'
 import { useJobSummaries } from '../hooks/use-job-summaries'
 import TagInput from '../components/shared/tag-input'
 
@@ -52,7 +59,6 @@ beforeEach(async () => {
   setupDB()
   db.from.mockReturnValue(query)
   resetHistoryOptions()
-  state().resetJobOptions()
   await state().init(id)
   Object.assign(Element.prototype, { getAnimations: () => [] })
 })
@@ -152,7 +158,14 @@ test('两边读取分别失败后重试，保留已读回的快照，当前内�
   )
 
   await waitFor(() =>
-    expect(state().snapshotErrors).toEqual({ 3: '左边', 2: '右边' }),
+    expect(
+      [3, 2].map(
+        (v) =>
+          client.getQueryState(
+            snapshotQuery(id, state().snapshotGeneration, v).queryKey,
+          )?.error?.message,
+      ),
+    ).toEqual(['左边', '右边']),
   )
 
   expect(result.current.failed).toBe(true)
@@ -171,24 +184,51 @@ test('两边读取分别失败后重试，保留已读回的快照，当前内�
   expect(db.snapshot).toHaveBeenCalledTimes(4)
 })
 
+test('同一简历刷新后版本总数不变，选择器跟随新时间线更新', async () => {
+  const { result } = renderHook(() => useVersionOptions(id, 3))
+
+  expect(result.current.items.map((item) => item.id)).toEqual([3, 2])
+
+  db.timeline.mockResolvedValueOnce({
+    ...first,
+    items: [version(4), version(2)],
+    latest: version(4),
+  })
+
+  await act(async () => state().reload())
+
+  await waitFor(() =>
+    expect(result.current.items.map((item) => item.id)).toEqual([4, 2]),
+  )
+
+  expect(range).not.toHaveBeenCalled()
+})
+
 test('非默认时间线不能成为全量版本选择器的首页，选项失败可以重新加载', async () => {
   await state().showVersionPage(
     { ...state().versionFilter, keyword: '前端' },
     0,
   )
 
-  const options = versionOptions(id, 3).getState
+  const { result } = renderHook(() => useVersionOptions(id, 3))
 
-  expect(options().items).toHaveLength(0)
+  expect(result.current.items).toHaveLength(0)
 
   range
     .mockResolvedValueOnce({ error: new Error('无法访问') })
     .mockResolvedValueOnce({ data: first.items })
 
-  await options().load('owner', 'open')
-  expect(options().error).toBe('无法访问')
-  await options().load('owner', 'open')
-  expect(options().items).toEqual(first.items)
+  await act(async () => {
+    await result.current.open()
+  })
+
+  await waitFor(() => expect(result.current.error).toBe('无法访问'))
+
+  await act(async () => {
+    await result.current.open()
+  })
+
+  await waitFor(() => expect(result.current.items).toEqual(first.items))
 })
 
 test('岗位摘要失败就地重试，选择列表加载失败独立重试，选择后复用已有摘要', async () => {
@@ -240,4 +280,39 @@ test('标签输入法组字期间不提交，忽略空值和去空格后的重�
   expect(input).toHaveValue('')
   enter(' 前端 ')
   expect(change).toHaveBeenCalledWith(['机器学习', '前端'])
+})
+
+test('简历预读仅探测一条，展开补足一页，岗位列表失败保留错误', async () => {
+  range
+    .mockResolvedValueOnce({ data: [record] })
+    .mockResolvedValueOnce({
+      data: [{ ...record, resume_id: 'other', display_name: ' ' }],
+    })
+    .mockResolvedValueOnce({ error: new Error('未授权') })
+
+  await preloadResumeOptions('owner')
+
+  const resumes = renderHook(() => useResumeOptions())
+
+  await act(async () => {
+    await resumes.result.current.open()
+  })
+
+  expect(range).toHaveBeenNthCalledWith(1, 0, 0)
+  expect(range).toHaveBeenNthCalledWith(2, 1, 10)
+
+  await waitFor(() =>
+    expect(resumes.result.current.items.map((i) => i.displayName)).toEqual([
+      '开发简历',
+      '未命名简历',
+    ]),
+  )
+
+  const jobs = renderHook(() => useJobOptions())
+
+  await act(async () => {
+    await jobs.result.current.open()
+  })
+
+  await waitFor(() => expect(jobs.result.current.error).toBe('未授权'))
 })

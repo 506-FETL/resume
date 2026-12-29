@@ -40,7 +40,7 @@ export function createRemoteTemplateSource({
   now?: () => number
   loader?: ReturnType<typeof createResourceLoader>
 }): TemplateSource {
-  const { read, retainResource } = loader
+  const { read } = loader
 
   const envelope = async (path: string, params: Record<string, string>) => {
     const rows = z
@@ -172,7 +172,6 @@ export function createRemoteTemplateSource({
         options?.force,
       )
     },
-    retainResource,
     getAsset(ref, options) {
       const parsed = assetRefSchema.parse(ref)
 

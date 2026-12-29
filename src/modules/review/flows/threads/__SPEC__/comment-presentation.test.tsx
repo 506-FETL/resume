@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { CommentBody } from '../components/threads/comment-body'
+import { CommentBody } from '../components/comment-body'
 import { CommentSourceSelector } from '../components/composer/comment-source-selector'
 import { ResumeCommentContext } from '../comment-context'
 import { createCommentSession } from '@/modules/review/adapters/comments-service'

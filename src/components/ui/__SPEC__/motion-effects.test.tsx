@@ -2,12 +2,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { MagicCard } from '../magic-card'
 import { AnimatedThemeToggler } from '../animated-theme-toggler'
-import { NumberTicker } from '../number-ticker'
-import { LightRays } from '../light-rays'
-import { BackgroundLines } from '../background-lines'
-import { LineShadowText } from '../line-shadow-text'
 
 const { setTheme } = vi.hoisted(() => ({
   setTheme: vi.fn(),
@@ -21,60 +16,11 @@ vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: vi.fn(() => false),
 }))
 
-vi.mock('motion/react', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('motion/react')>()),
-  useInView: () => true,
-}))
-
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.clearAllMocks()
   vi.mocked(useReducedMotion).mockReturnValue(false)
-})
-
-it('卡片只在鼠标移动或键盘进入时测量，减少动效移除光斑并保留内容', () => {
-  const { container, rerender } = render(
-    <MagicCard mode='orb'>
-      <button>编辑</button>
-    </MagicCard>,
-  )
-
-  const card = container.querySelector<HTMLElement>('[data-slot=magic-card]')!
-
-  const rect = vi
-    .spyOn(card, 'getBoundingClientRect')
-    .mockReturnValue(new DOMRect(0, 0, 200, 120))
-
-  expect(card.querySelector('[data-slot=magic-card-orb]')).toHaveStyle({
-    mixBlendMode: 'screen',
-  })
-
-  fireEvent.pointerMove(card, { pointerType: 'touch' })
-  expect(rect).not.toHaveBeenCalled()
-
-  fireEvent.pointerMove(card, {
-    pointerType: 'mouse',
-    clientX: 30,
-    clientY: 50,
-  })
-
-  fireEvent.focusIn(screen.getByRole('button'))
-  expect(rect).toHaveBeenCalledTimes(2)
-  fireEvent.focusOut(card)
-  fireEvent.pointerOut(card)
-  fireEvent(document, new Event('visibilitychange'))
-  vi.mocked(useReducedMotion).mockReturnValue(true)
-
-  rerender(
-    <MagicCard mode='orb' borderColor='red'>
-      <button>编辑</button>
-    </MagicCard>,
-  )
-
-  expect(card.querySelector('[data-slot=magic-card-orb]')).toBeNull()
-  expect(card.style.borderColor).toBe('red')
-  expect(screen.getByRole('button')).toHaveAccessibleName('编辑')
 })
 
 it('新主题切换会打断旧过渡，卸载时停止扩散动画，减少动效直接切换', async () => {
@@ -139,30 +85,4 @@ it('新主题切换会打断旧过渡，卸载时停止扩散动画，减少动�
       Object.defineProperty(document.documentElement, 'animate', original)
     else Reflect.deleteProperty(document.documentElement, 'animate')
   }
-})
-
-it('减少动效时直接显示格式化终值，光线隐藏，文字不丢失', () => {
-  const view = (count: number) => (
-    <>
-      <LightRays count={count} />
-      <NumberTicker value={1234.56} decimalPlaces={2} />
-      <BackgroundLines>
-        <LineShadowText as='h2'>项目经历</LineShadowText>
-      </BackgroundLines>
-    </>
-  )
-
-  const { container, rerender } = render(view(3))
-
-  expect(container.querySelectorAll('[style*="--ray-left"]')).toHaveLength(3)
-  vi.mocked(useReducedMotion).mockReturnValue(true)
-  rerender(view(3))
-  expect(screen.getByText('1,234.56')).toBeInTheDocument()
-
-  expect(screen.getByRole('heading', { name: '项目经历' })).toHaveAttribute(
-    'data-text',
-    '项目经历',
-  )
-
-  expect(container.querySelectorAll('[style*="--ray-left"]')).toHaveLength(0)
 })

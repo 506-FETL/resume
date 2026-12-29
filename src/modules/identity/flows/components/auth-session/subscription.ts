@@ -1,5 +1,5 @@
 import { watchSessionUser } from '@/modules/identity/adapters/supabase/events'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 
 let subscription: { unsubscribe: () => void } | undefined
 

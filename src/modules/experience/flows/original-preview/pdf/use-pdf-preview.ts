@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { openPdfDocument } from '@/lib/media/pdf-document'
 import { useEffect, useState } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
@@ -33,7 +34,7 @@ export function usePdfPreview(blob: Blob, width: number) {
       const task = openPdfDocument(pdfjs, data, worker)
 
       dispose = () => {
-        task.destroy().catch(() => {})
+        task.destroy().catch(backgroundFailure.cleanup)
         port.terminate()
       }
 

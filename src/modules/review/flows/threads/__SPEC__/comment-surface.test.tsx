@@ -38,7 +38,7 @@ vi.mock('@/lib/transport/supabase/client', () => ({
   },
 }))
 
-vi.mock('@/store/user', () => ({
+vi.mock('@/modules/identity/store', () => ({
   default: { getState: () => ({ currentUser: null }) },
 }))
 

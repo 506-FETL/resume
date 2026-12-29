@@ -1,8 +1,8 @@
 import { Plus, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { WorkspaceIntro } from '@/app/workspace-intro'
-import { StorageNote } from '@/modules/resume/flows/creation/components/storage-note'
-import type { OpenCreation } from '@/modules/resume/flows/creation/types'
+import { StorageNote } from '@/modules/resume/creation/components/storage-note'
+import type { OpenCreation } from '@/modules/resume/creation/types'
 import { resumeIllustration } from './illustration'
 
 export { LibraryHeading } from './library-heading'

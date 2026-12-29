@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { preloadTrackerView } from '../lib/preload-view'
 import { useCallback, useEffect } from 'react'
 import { useShallow } from 'zustand/react/shallow'
@@ -7,7 +8,7 @@ import {
   getTrackerAccountScope,
   finishTrackerVisit,
   isTrackerAccountScopeCurrent,
-} from '@/store/tracker/account-scope'
+} from '@/modules/tracker/store/account-scope'
 import useTrackerStore from '../store'
 import { getTrackerLoadErrorMeta } from '@/modules/tracker/ui/load-error'
 
@@ -31,7 +32,7 @@ export function useTrackerJobs(mode: ViewMode) {
   useEffect(() => {
     if (!scope.userId) return
 
-    preloadTrackerView(mode).catch(() => {})
+    preloadTrackerView(mode).catch(backgroundFailure.script)
   }, [mode, scope])
 
   useEffect(() => {
@@ -43,7 +44,7 @@ export function useTrackerJobs(mode: ViewMode) {
     if (mode === 'board' && store.metricFilter)
       store.locateBoard(store.metricFilter)
 
-    store.ensureJobsView(mode).catch(() => {})
+    store.ensureJobsView(mode).catch(backgroundFailure.request)
   }, [mode, query, scope])
 
   const reload = useCallback(async () => {
@@ -68,7 +69,7 @@ export function useTrackerJobs(mode: ViewMode) {
         useTrackerStore
           .getState()
           .flushPendingWorkflows()
-          .catch(() => {})
+          .catch(backgroundFailure.request)
     }
 
     const handleVisibility = () => {
@@ -97,7 +98,6 @@ export function useTrackerJobs(mode: ViewMode) {
       window.removeEventListener('beforeunload', handleBeforeUnload)
 
       if (isTrackerAccountScopeCurrent(scope)) {
-        useTrackerStore.getState().resetCompanyOptions()
         finishTrackerVisit()
       }
 

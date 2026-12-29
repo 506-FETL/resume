@@ -4,12 +4,13 @@ import type {
   LibraryTasksDialog,
   LibraryVariantDialog,
 } from '../library-dialogs/dialogs'
-import { makeIdleTask } from '@/store/jd-variant'
+import { makeIdleTask } from '@/modules/optimization/store'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Link } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
-import library from '@/store/resume-library'
-import share from '@/modules/share/flows/store'
+import library from '@/modules/resume/library/store'
+import share from '@/modules/share/store'
+import quick, { getQuickResumeId } from '@/modules/share/store/quick-dialog'
 import { LibraryActions } from '../library-dialogs/actions'
 
 vi.mock('../library-dialogs/dialogs', () => ({
@@ -83,6 +84,7 @@ const view = (current = job) => (
 
 afterEach(() => {
   library.setState(library.getInitialState())
+  quick.getState().closeDialog()
   share.setState(share.getInitialState())
 })
 
@@ -93,7 +95,7 @@ test.each(['换岗', '退场', '离页'])(
 
     act(() => {
       library.getState().openDeriveFor('r')
-      share.setState({ openForResumeId: 'r', dialogRequestId: 1 })
+      quick.getState().openDialog('r', null)
       share.getState().openSettingsDialog('existing')
     })
 
@@ -104,7 +106,7 @@ test.each(['换岗', '退场', '离页'])(
     })
 
     expect(library.getState().derivePendingFor).toBeNull()
-    expect(share.getState().openForResumeId).toBeNull()
+    expect(getQuickResumeId()).toBeNull()
     expect(share.getState().settingsDialogOpen).toBe(false)
   },
 )
@@ -116,14 +118,14 @@ test('创建入口带来的定制意图可在首次挂载时接续，旧页不�
 
   await act(async () => {})
   expect(library.getState().derivePendingFor).toBe('r')
-  act(() => share.setState({ openForResumeId: 'r', dialogRequestId: 1 }))
+  act(() => quick.getState().openDialog('r', null))
 
   await act(async () => {
     unmount()
-    share.setState({ openForResumeId: 'r', dialogRequestId: 2 })
+    quick.getState().openDialog('r', null)
   })
 
-  expect(share.getState().openForResumeId).toBe('r')
+  expect(getQuickResumeId()).toBe('r')
 })
 
 test('在其他岗位查看后台进度不会绑定，再换岗位定制时按该岗位的 JD 打开', async () => {

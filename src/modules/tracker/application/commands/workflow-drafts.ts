@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { workflowRevision } from '../../contracts/commands'
 import type { PersistenceRuntime } from '../workflow/runtime'
 import type { Runtime, JobFieldsPatch, WorkflowField } from '../workflow/types'
@@ -161,7 +162,7 @@ export function createWorkflowDrafts(core: PersistenceRuntime) {
     runtime.timer = core.ports.schedule(
       () => {
         runtime.timer = null
-        queueWorkflowSave(id, false).catch(() => {})
+        queueWorkflowSave(id, false).catch(backgroundFailure.save)
       },
       Math.max(0, runtime.saveAfter - core.ports.now()),
     )
@@ -171,7 +172,7 @@ export function createWorkflowDrafts(core: PersistenceRuntime) {
     runtime.saveAfter = core.ports.now() + core.ports.saveDelay
     saveState(id, runtime, 'pending')
 
-    if (immediate) flushWorkflow(id).catch(() => {})
+    if (immediate) flushWorkflow(id).catch(backgroundFailure.save)
     else armTimer(id, runtime)
   }
 

@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import type { VariantTask } from '@/store/jd-variant/types'
+import type { VariantTask } from '@/modules/optimization/store/types'
 import { ResponsiveDialogFooter } from '@/components/ui/responsive-dialog'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 

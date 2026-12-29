@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/dialog'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { ContentSkeleton } from '@/components/loading-skeleton'
-import useResumeListStore from '@/store/resume-library'
+import useResumeListStore from '@/modules/resume/library/store'
 import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { formatDate } from '@/utils/date'
 import { syncResumes } from './sync'

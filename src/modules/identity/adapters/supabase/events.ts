@@ -1,5 +1,5 @@
 import supabase from '@/lib/transport/supabase/client'
-import type { SupabaseUser } from '../account'
+import type { SupabaseUser } from '@/modules/identity/store/account'
 
 export function watchSessionUser(consumer: (user: SupabaseUser) => void) {
   return supabase.auth.onAuthStateChange((_event, session) => {

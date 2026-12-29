@@ -10,7 +10,7 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
 import { cn } from '@/lib/utils'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import { useResumeReviewStore } from '../../../review-store'
 import { useResumeCheckStore } from '../../../store/checks'
 import {

@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { normalizePath, paths } from '../policy'
 import { hasAuthCallback } from '@/modules/identity/adapters/callback'
 
@@ -28,7 +29,7 @@ export function selectShareManagement(active: boolean) {
 
   if (!active || !canPrepare()) return
 
-  import('@/store/user')
+  import('@/modules/identity/store')
     .then(({ default: users }) => {
       if (!selected || !canPrepare() || unsubscribe) return
 
@@ -37,7 +38,7 @@ export function selectShareManagement(active: boolean) {
 
         if (!owner || !canPrepare()) return
 
-        import('@/pages/share').catch(() => {})
+        import('@/pages/share').catch(backgroundFailure.script)
 
         import('@/pages/share/store/management-visit')
           .then(({ prepareManagementVisit }) => {
@@ -48,7 +49,7 @@ export function selectShareManagement(active: boolean) {
             )
               release = prepareManagementVisit()
           })
-          .catch(() => {})
+          .catch(backgroundFailure.request)
       }
 
       unsubscribe = users.subscribe((state, previous) => {
@@ -57,5 +58,5 @@ export function selectShareManagement(active: boolean) {
 
       prepare()
     })
-    .catch(() => {})
+    .catch(backgroundFailure.request)
 }

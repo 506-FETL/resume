@@ -10,11 +10,8 @@ import {
   ResponsiveDialogDescription,
   ResponsiveDialogFooter,
 } from '@/components/ui/responsive-dialog'
-import {
-  ExperienceSourceError,
-  type ExperienceSource,
-} from '@/modules/experience/contracts/types'
-import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
+import { ExperienceSourceError } from '@/modules/experience/contracts/types'
+import { useExperienceSourcesStore } from '@/modules/experience/store'
 
 export function RenameSourceDialog({
   sourceId,
@@ -22,14 +19,12 @@ export function RenameSourceDialog({
   open,
   onOpenChange,
   operation,
-  onRenamed,
 }: {
   sourceId: string
   sourceName: string
   open: boolean
   onOpenChange: (open: boolean) => void
   operation: SourceOperation
-  onRenamed: (source: ExperienceSource) => void
 }) {
   const [draft, setDraft] = useState<{
     sourceId: string
@@ -109,7 +104,7 @@ export function RenameSourceDialog({
               )
 
               try {
-                const updatedSource = await useExperienceSourcesStore
+                await useExperienceSourcesStore
                   .getState()
                   .rename(
                     sourceId,
@@ -120,7 +115,6 @@ export function RenameSourceDialog({
 
                 if (controller.signal.aborted) return
 
-                onRenamed(updatedSource)
                 onOpenChange(false)
               } catch (cause) {
                 if (controller.signal.aborted) return

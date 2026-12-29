@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button'
 import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/resume/contracts/catalog'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCallback, useState, type MouseEvent, type RefObject } from 'react'
-import useResumeListStore from '@/store/resume-library'
+import useResumeListStore from '@/modules/resume/library/store'
 
 function RetrySearchCount({
   resultsRef,

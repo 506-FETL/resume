@@ -1,4 +1,4 @@
-import type { VariantTask } from '@/store/jd-variant'
+import type { VariantTask } from '@/modules/optimization/store'
 import { useDerivedTasks } from './use-derived-tasks'
 import { CircleAlert, GitBranch } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'

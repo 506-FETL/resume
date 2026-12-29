@@ -3,8 +3,8 @@ import type { ExperienceSourceRelation } from '@/modules/experience/contracts/ty
 import type { AiUserReference } from '@/modules/assistant/contracts/types'
 import { readSourceCatalogPage } from '@/modules/experience/adapters/remote/source-catalog'
 import { getExperienceRelations } from '@/modules/experience/adapters/remote/api'
-import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
-import useUserStore from '@/store/user'
+import { useExperienceSourcesStore } from '@/modules/experience/store'
+import useUserStore from '@/modules/identity/store'
 import { restoreFileVersions } from './follow-up-sources'
 import type { AiMessage } from '@/modules/assistant/contracts/types'
 

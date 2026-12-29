@@ -16,8 +16,8 @@ import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { loadComponent } from '@/lib/loading/load-component'
 import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { DURATION, EASE } from '@/lib/motion'
-import useResumeStore from '@/store/resume/form'
-import useUserStore from '@/store/user'
+import useResumeStore from '@/modules/resume/store/form'
+import useUserStore from '@/modules/identity/store'
 import {
   ExportFooter,
   ExportNotes,

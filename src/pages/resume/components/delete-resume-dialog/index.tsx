@@ -1,4 +1,4 @@
-import type { ResumeItem } from '@/store/resume-library/items/item'
+import type { ResumeItem } from '@/modules/resume/library/store/items/item'
 import type { ResumeDeletionTarget } from '@/modules/resume/contracts/deletion'
 import { useDeletionConfirmation } from '../../hooks/use-deletion-confirmation'
 import { useRef } from 'react'

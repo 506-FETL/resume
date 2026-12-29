@@ -2,7 +2,7 @@ import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/te
 import { useEffect, useRef } from 'react'
 import { inView } from 'motion/react'
 import { Skeleton } from '@/components/ui/skeleton'
-import useResumeListStore from '@/store/resume-library'
+import useResumeListStore from '@/modules/resume/library/store'
 
 export default function TemplateLabel({
   binding,

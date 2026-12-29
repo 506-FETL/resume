@@ -11,7 +11,7 @@ import { Spinner } from '@/components/ui/spinner'
 import AnimatedContent from '@/components/motion/animated-content'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { MODEL_CONTEXT_LIMITS } from '@/modules/assistant/application/agent/context/context-budget'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 
 const tokenFormat = new Intl.NumberFormat('en-US', {
   notation: 'compact',

@@ -10,7 +10,7 @@ import { useRemoteCollaborationAction } from '@/pages/resume/editor/hooks/collab
 import { useScrollSync } from '@/pages/resume/editor/hooks/collaboration/use-scroll-sync'
 import { useSectionToggleBroadcast } from '@/pages/resume/editor/hooks/collaboration/use-section-toggle-broadcast'
 import { useTabDrawerBroadcast } from '@/pages/resume/editor/hooks/collaboration/use-tab-drawer-broadcast'
-import useResumeConfigStore from '@/store/resume/config'
+import useResumeConfigStore from '@/modules/resume/store/config'
 import { FollowModeToggle } from './follow-mode-toggle'
 import { OnlineCollaborators } from './online-collaborators'
 

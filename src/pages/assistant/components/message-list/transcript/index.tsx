@@ -21,7 +21,7 @@ import {
   isCurrentMessageView,
   useMessageTarget,
 } from '../../../hooks/conversation/use-message-target'
-import useAssistantStore from '../../../store'
+import useAssistantStore from '@/modules/assistant/store'
 import type { MessageViewSnapshot } from '../types'
 import { MessageRow } from '../message-row'
 

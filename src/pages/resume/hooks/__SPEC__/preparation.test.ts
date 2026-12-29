@@ -3,8 +3,8 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { toast } from 'sonner'
 import { deferred } from '../../../../../tests/support/vitest/deferred'
-import { useJobContextStore as jobs } from '@/store/tracker/job-context'
-import user, { type SupabaseUser } from '@/store/user'
+import { useJobContextStore as jobs } from '@/modules/tracker/store/job-context'
+import user, { type SupabaseUser } from '@/modules/identity/store'
 import { useJobPreparation } from '../use-job-preparation'
 import { useDeriveJd } from '../use-derive-jd'
 
@@ -27,9 +27,9 @@ vi.mock('sonner', () => ({
   toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() },
 }))
 
-vi.mock('@/store/resume-library', () => ({ default: () => api.derive }))
+vi.mock('@/modules/resume/library/store', () => ({ default: () => api.derive }))
 
-vi.mock('@/modules/optimization/flows/variants', () => ({
+vi.mock('@/modules/optimization/store', () => ({
   default: {
     getState: () => ({
       tasks: { r: { phase: 'success' } },
@@ -38,7 +38,7 @@ vi.mock('@/modules/optimization/flows/variants', () => ({
   },
 }))
 
-vi.mock('@/modules/share/flows/store', () => ({
+vi.mock('@/modules/share/store/quick-dialog', () => ({
   default: { getState: () => ({ openDialog: api.share }) },
 }))
 

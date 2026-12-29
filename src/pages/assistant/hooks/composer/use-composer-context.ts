@@ -3,7 +3,7 @@ import { listRecentResumeOptions } from '@/modules/resume/adapters/supabase/prev
 import { readSessionUser as getCurrentUser } from '@/lib/transport/supabase/session'
 import { getOfflineResumeOptions } from '@/modules/resume/adapters/indexeddb/options'
 import { listAssistantJobOverviews } from '@/modules/tracker/adapters/jobs-service'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import type { ComposerContextResult, ComposerReferenceState } from '../../types'
 import { useCanvasResources } from '../canvas/canvas-resources'
 

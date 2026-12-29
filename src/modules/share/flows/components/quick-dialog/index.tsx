@@ -1,8 +1,9 @@
-import { useShallow } from 'zustand/react/shallow'
+import QueryProvider from '@/lib/data/query-provider'
+import useQuickShare from '@/modules/share/store/quick-dialog'
 import { LoadingRegion } from '@/components/loading-skeleton'
 import { Skeleton } from '@/components/ui/skeleton'
-import useUserStore from '@/store/user'
-import { useJobContextStore } from '@/store/tracker/job-context'
+import useUserStore from '@/modules/identity/store'
+import { useJobContextStore } from '@/modules/tracker/store/job-context'
 import type { SnapshotProvider } from '../../types'
 import type {
   CreateShareOptions,
@@ -15,7 +16,10 @@ import { toast } from 'sonner'
 import { createDeferredComponent } from '@/components/deferred-content'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import useShareStore, { readShareGeneration } from '@/modules/share/flows/store'
+import useShareStore, {
+  readShareGeneration,
+  useDialogShares,
+} from '@/modules/share/store'
 import { captureSubmission } from '@/modules/share/flows/publication/guard'
 import { IncompleteShareCreation } from '@/modules/share/contracts/publication'
 import ArchiveDialog from '../archive-dialog'
@@ -51,29 +55,19 @@ interface QuickDialogProps {
   getSnapshot: SnapshotProvider
 }
 
-function QuickDialog({ getSnapshot, returnFocusTo }: QuickDialogProps) {
+function QuickDialogPanel({ getSnapshot, returnFocusTo }: QuickDialogProps) {
   const ownerUserId = useUserStore((state) => state.currentUser?.id ?? null)
 
-  const {
-    openForResumeId,
-    openForResumeName,
-    shares,
-    dialogLoading,
-    dialogError,
-    pendingShareIds,
-  } = useShareStore(
-    useShallow((state) => ({
-      openForResumeId: state.openForResumeId,
-      openForResumeName: state.openForResumeName,
-      shares: state.shares,
-      dialogLoading: state.dialogLoading,
-      dialogError: state.dialogError,
-      pendingShareIds: state.pendingShareIds,
-    })),
-  )
+  const target = useQuickShare((state) => state.target)
+  const openForResumeId = target?.resumeId ?? null
+  const openForResumeName = target?.resumeName ?? null
+  const pendingShareIds = useShareStore((state) => state.pendingShareIds)
+  const { closeDialog } = useQuickShare.getState()
 
-  const { closeDialog, createRelease, loadDialogShares } =
-    useShareStore.getState()
+  const { shares, dialogLoading, dialogError } =
+    useDialogShares(openForResumeId)
+
+  const { createRelease, loadDialogShares } = useShareStore.getState()
 
   const navigate = useNavigate()
   const formId = useId()
@@ -218,4 +212,11 @@ function QuickDialog({ getSnapshot, returnFocusTo }: QuickDialogProps) {
   )
 }
 
-export default memo(QuickDialog)
+// 简历库和编辑器可在本地使用，不经过需要登录的页面入口。
+export default memo(function QuickDialog(props: QuickDialogProps) {
+  return (
+    <QueryProvider>
+      <QuickDialogPanel {...props} />
+    </QueryProvider>
+  )
+})

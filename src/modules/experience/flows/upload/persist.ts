@@ -1,4 +1,4 @@
-import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
+import { useExperienceSourcesStore } from '@/modules/experience/store'
 import { saveExperienceSource } from '@/modules/experience/adapters/remote/save'
 import { prepareExperienceFile } from '@/modules/experience/domain/attachment'
 import { createExperienceUpload } from '@/modules/experience/application/upload'

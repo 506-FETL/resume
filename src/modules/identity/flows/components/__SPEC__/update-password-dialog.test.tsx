@@ -18,9 +18,9 @@ vi.mock('@/lib/transport/supabase/client', () => ({
   default: { auth: { getUser: auth.getUser } },
 }))
 
-vi.mock('@/modules/identity/adapters/account', async (importOriginal) => ({
+vi.mock('@/modules/identity/store/account', async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import('@/modules/identity/adapters/account')
+    typeof import('@/modules/identity/store/account')
   >()),
   accountIdentity: {
     getState: () => ({ userId: 'owner', accountRevision: 1 }),

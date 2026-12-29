@@ -24,7 +24,7 @@ const api = vi.hoisted(() => ({
   update: vi.fn(),
 }))
 
-vi.mock('@/store/user', async () => ({
+vi.mock('@/modules/identity/store', async () => ({
   default: (await import('zustand')).create(() => ({
     currentUser: { id: 'reader' },
   })),

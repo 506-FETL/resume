@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { loadTemplateDefaults } from '@/modules/template/application/lazy-defaults'
 import { createNewResume } from '@/modules/resume/adapters/supabase/form'
 import { findPreparedCloudResume } from '@/modules/resume/adapters/supabase/create-snapshot'
@@ -151,7 +152,7 @@ registerTool({
 
             resumeId = created.resume_id
           } catch (cause) {
-            const existing = await inspect().catch(() => undefined)
+            const existing = await inspect().catch(backgroundFailure.request)
 
             if (existing?.resume_id !== operationId) {
               // 请求超时时首次查询可能早于事务提交，下一次确认仍只核实原目标。

@@ -4,7 +4,7 @@ import { prepareEditor } from '@/routes/resume/editor/entry'
 import { Checkbox } from '@/components/ui/checkbox'
 import { jobContextUrl } from '@/routes/tracker/job-context-url'
 import { toast } from 'sonner'
-import type { ResumeItem } from '@/store/resume-library/items/item'
+import type { ResumeItem } from '@/modules/resume/library/store/items/item'
 import { Check, Cloud, HardDrive, Maximize2, PencilLine } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { memo, useEffect, useState, type CSSProperties } from 'react'
@@ -12,11 +12,11 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { Spinner } from '@/components/ui/spinner'
 import { Button } from '@/components/ui/button'
 import { DURATION } from '@/lib/motion'
-import useResumeListStore from '@/store/resume-library'
-import { downloadBackup } from '@/modules/library/adapters/local-documents'
-import useShareStore from '@/modules/share/flows/store'
-import useCurrentResumeStore from '@/store/resume/current'
-import useUserStore from '@/store/user'
+import useResumeListStore from '@/modules/resume/library/store'
+import { downloadBackup } from '@/modules/resume/library/adapters/local-documents'
+import useQuickShare from '@/modules/share/store/quick-dialog'
+import useCurrentResumeStore from '@/modules/resume/store/current'
+import useUserStore from '@/modules/identity/store'
 import { deferDialog } from '@/components/deferred-dialog'
 import { loadComponent } from '@/lib/loading/load-component'
 import type { CardAction } from './dialogs'
@@ -163,7 +163,7 @@ function ResumeCard({
   const handleShareClick = () => {
     if (resume.isOffline) return
 
-    useShareStore
+    useQuickShare
       .getState()
       .openDialog(resume.resume_id, resume.display_name || '未命名简历')
   }

@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { WORKSPACE_PATH } from '@/lib/workspace-path'
 import { asList, messages } from './stream'
@@ -92,7 +93,7 @@ export function createOpeningTransport(
             cards: lines
               .next()
               .then(({ value }) => asList(value))
-              .catch(() => undefined),
+              .catch(backgroundFailure.request),
           }
 
           // SDK 会持久化认证响应里的全部字段，列表绝不能混入这个对象。

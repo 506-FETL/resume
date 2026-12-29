@@ -9,13 +9,15 @@ vi.mock('@/modules/resume/adapters/supabase/deletion', () => ({
   readResumeDeletionImpact: read,
 }))
 
-vi.mock('@/store/resume-library', () => ({
+vi.mock('@/modules/resume/library/store', () => ({
   default: {
     getState: () => ({ libraryAccountId: 'owner', libraryGeneration: 1 }),
   },
 }))
 
-vi.mock('@/store/resume/current', () => ({ default: { getState: vi.fn() } }))
+vi.mock('@/modules/resume/store/current', () => ({
+  default: { getState: vi.fn() },
+}))
 
 const row = {
   resume_id: 'first',

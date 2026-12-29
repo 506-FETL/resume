@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs'
+import { globSync, readFileSync } from 'node:fs'
 import { posix } from 'node:path'
 import ts from 'typescript'
 
@@ -9,14 +9,10 @@ export type Dependency = {
 }
 
 export function sources(directory: string) {
-  return readdirSync(directory, { recursive: true, encoding: 'utf8' })
-    .map((name) => directory + '/' + name.replaceAll('\\', '/'))
-    .filter(
-      (file) =>
-        /\.(?:tsx?|mjs|js)$/.test(file) &&
-        !file.endsWith('.d.ts') &&
-        !file.includes('/__SPEC__/'),
-    )
+  return globSync('**/*.{ts,tsx,mjs,js}', {
+    cwd: directory,
+    exclude: ['**/node_modules/**', '**/__SPEC__/**', '**/*.d.ts'],
+  }).map((name) => directory + '/' + name.replaceAll('\\', '/'))
 }
 
 function resolve(from: string, specifier: string, files: Set<string>) {

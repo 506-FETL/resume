@@ -19,7 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
-import { guideEnterEase, gsap, useGSAP } from '@/app/onboarding/motion'
+import { guideEnterEase, gsap, useGSAP } from '@/components/onboarding/motion'
 
 interface CommentDemoProps {
   blocked: boolean

@@ -17,6 +17,7 @@ const intent = {
 function setup() {
   const ports = {
     readOwner: vi.fn().mockResolvedValue({ id: 'a' }),
+    discardEmpty: vi.fn(),
     inspect: vi.fn().mockResolvedValue(intent),
     removeWithSources: vi.fn(),
     invalidate: vi.fn(),
@@ -68,4 +69,27 @@ test('删除丢失回执时只核实当前账号，会话已不存在时不重�
   await expect(session.deleteConversation(intent)).rejects.toThrow(
     '登录状态已改变',
   )
+})
+
+test('取消刚创建的会话只提交一次条件删除，不预检也不删除附件', async () => {
+  const session = setup()
+
+  const conversation = {
+    ...intent,
+    createdAt: intent.updatedAt,
+    resumeId: null,
+  }
+
+  await session.discardEmptyConversation(conversation)
+  expect(session.discardEmpty).toHaveBeenCalledExactlyOnceWith(conversation)
+  expect(session.invalidate).toHaveBeenCalledExactlyOnceWith('a', 'c')
+  expect(session.inspect).not.toHaveBeenCalled()
+  expect(session.removeWithSources).not.toHaveBeenCalled()
+
+  await session.discardEmptyConversation({
+    ...conversation,
+    metadataRevision: 1,
+  })
+
+  expect(session.discardEmpty).toHaveBeenCalledTimes(1)
 })

@@ -6,6 +6,7 @@ import {
   getConversation,
   listConversations,
   inspectRemoval,
+  discardEmpty,
 } from '@/modules/assistant/adapters/supabase/conversations'
 import {
   getConversationWithMessages,
@@ -53,6 +54,7 @@ export const {
 } = bindConversationRemoval({
   readOwner: readSessionOwner,
   inspect: inspectRemoval,
+  discardEmpty,
   async removeWithSources({ id, userId, stamp }) {
     const { deleteConversationExperienceSources } =
       await import('@/modules/experience/adapters/remote/api')

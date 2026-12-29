@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
 import { DURATION, EASE } from '@/lib/motion'
-import useShareStore from '@/modules/share/flows/store'
+import useShareStore from '@/modules/share/store'
 import { useShareDialogFocus } from '../../hooks/use-share-dialog-focus'
 import {
   dateToExpiryIso,

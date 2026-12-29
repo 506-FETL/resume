@@ -16,22 +16,16 @@ interface FrozenReceipt {
   frozen: FrozenVersion
 }
 
-type LinkReceipt = { token: string } & (
-  | FrozenReceipt
-  | { operationId: string; frozen?: never }
-) &
-  (
-    | { phase: 'insert-unknown' }
-    | {
-        phase: 'activation-unknown' | 'cleanup-unknown' | 'read-unknown'
-        shareId: string
-      }
-  )
+type LinkReceipt = {
+  phase: 'insert-unknown'
+  token: string
+  operationId: string
+  frozen?: FrozenVersion
+}
 
 export type CreationReceipt =
   | { phase: 'preparing' }
   | { phase: 'freeze-unknown'; pendingFreeze: PendingFreeze; frozen?: never }
-  | { phase: 'freeze-unavailable' }
   | ({ phase: 'frozen'; pendingFreeze?: never } & FrozenReceipt)
   | LinkReceipt
   | { phase: 'completed' | 'removed' }
@@ -122,12 +116,6 @@ export class CreationAttempt {
     return true
   }
 
-  invalidateFreeze() {
-    if (this.#receipt.phase !== 'freeze-unknown') throw this.incomplete()
-
-    this.#move({ phase: 'freeze-unavailable' })
-  }
-
   publish(token: string, operationId: string) {
     const receipt = this.#receipt
 
@@ -142,35 +130,11 @@ export class CreationAttempt {
     this.#move({ ...origin, token, phase: 'insert-unknown' })
   }
 
-  trackLink(
-    phase: 'activation-unknown' | 'cleanup-unknown' | 'read-unknown',
-    shareId: string,
-  ) {
-    const receipt = this.#receipt
-
-    if (
-      !('token' in receipt) ||
-      ('shareId' in receipt && receipt.shareId !== shareId)
-    )
-      throw this.incomplete()
-    if (phase === 'cleanup-unknown' && receipt.phase !== 'activation-unknown')
-      throw this.incomplete()
-    if (phase === 'activation-unknown' && receipt.phase !== 'insert-unknown')
-      throw this.incomplete()
-    if (
-      phase === 'read-unknown' &&
-      receipt.phase !== 'insert-unknown' &&
-      receipt.phase !== 'activation-unknown'
-    )
-      throw this.incomplete()
-
-    this.#move({ ...receipt, phase, shareId })
-  }
-
   // 明确拒绝创建时保留已确认的历史，下一次发布使用新地址。
   rejectLink() {
     const receipt = this.#receipt
 
+    if (receipt.phase === 'freeze-unknown') return this.finish('removed')
     if (receipt.phase !== 'insert-unknown') throw this.incomplete()
     if (receipt.frozen)
       this.#move({
@@ -208,11 +172,7 @@ export function createCreationJournal() {
       return new CreationAttempt(target, (attempt) => {
         const { phase } = attempt.receipt
 
-        if (
-          phase === 'completed' ||
-          phase === 'removed' ||
-          phase === 'freeze-unavailable'
-        )
+        if (phase === 'completed' || phase === 'removed')
           attempts.delete(attempt)
         else attempts.add(attempt)
       })

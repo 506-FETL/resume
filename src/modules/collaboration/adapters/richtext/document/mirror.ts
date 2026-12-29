@@ -3,7 +3,7 @@ import type { FormDataMap } from '@/modules/resume/contracts/fields'
 import type { RichFieldMirrorUpdate } from '../../../contracts/rich-text'
 import { buildFragmentKey } from './fragment-key'
 import { RICH_FIELDS } from './rich-fields'
-import { fragmentToHtml } from './seed'
+import { fragmentToHtml, hashRichHtml } from './seed'
 import type { RichTextCollabSession } from './yjs-doc'
 
 /**
@@ -38,7 +38,7 @@ export function collectHostMirrorUpdates(
       const fragment = session.getFieldFragment(key)
       const nextHtml = fragmentToHtml(fragment, extensions)
 
-      if (nextHtml !== currentHtml) {
+      if (hashRichHtml(nextHtml) !== hashRichHtml(currentHtml)) {
         updates.push({
           sectionKey: entry.sectionKey,
           relativePath,

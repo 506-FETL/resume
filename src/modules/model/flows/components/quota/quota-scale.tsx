@@ -3,7 +3,7 @@ import type { AiQuota } from '@/modules/model/contracts/quota'
 import { Progress } from '@/components/ui/progress'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { cn } from '@/lib/utils'
-import { quotaScaleClass } from './utils'
+import { quotaScaleClass } from './const'
 import './scale.css'
 
 export function QuotaScale({

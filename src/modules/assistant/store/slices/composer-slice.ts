@@ -70,16 +70,31 @@ export interface ComposerSlice {
   setConfirmationFeedback: (text: string) => void
 }
 
-export const createComposerSlice: StateCreator<ComposerSlice> = (set) => ({
+export type Draft = Pick<
+  ComposerSlice,
+  | 'composerDraft'
+  | 'composerReferences'
+  | 'composerSkillIds'
+  | 'composerLibrarySources'
+  | 'queuedMessages'
+  | 'pendingAssistantWrite'
+  | 'pendingMessageUpdates'
+>
+
+export const emptyDraft = (): Draft => ({
   composerDraft: '',
   composerReferences: [],
-  composerUploadCount: 0,
   composerSkillIds: [],
   composerLibrarySources: null,
-  confirmationFeedback: '',
   queuedMessages: [],
   pendingAssistantWrite: null,
   pendingMessageUpdates: [],
+})
+
+export const createComposerSlice: StateCreator<ComposerSlice> = (set) => ({
+  ...emptyDraft(),
+  composerUploadCount: 0,
+  confirmationFeedback: '',
   draftStorageFailed: false,
   queuePaused: true,
   runPhase: 'idle',

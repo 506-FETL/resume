@@ -2,7 +2,7 @@ import { LoadingRegion } from '@/components/loading-skeleton'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { cn } from '@/lib/utils'
-import { quotaScaleClass } from './utils'
+import { quotaScaleClass } from './const'
 import './scale.css'
 
 function ScaleSkeleton({ className }: { className?: string }) {

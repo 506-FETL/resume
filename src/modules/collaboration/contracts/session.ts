@@ -151,6 +151,7 @@ export interface SessionActivationOptions extends CollaborationSessionStoreAcces
 }
 
 export interface CollaborationActivationResult {
+  inbox?: import('./rich-text').RichTextInbox
   activationId: number
   sessionId: string
   resumeId: string

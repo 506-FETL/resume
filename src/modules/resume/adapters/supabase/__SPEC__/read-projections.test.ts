@@ -26,7 +26,7 @@ import {
   readCloudResume,
   readSavedResumePreview,
   readSavedResumeSource,
-} from '@/modules/library/adapters/cloud-documents'
+} from '@/modules/resume/library/adapters/cloud-documents'
 import { resolveTemplateBinding } from '@/modules/template/application/lazy-defaults'
 import { FORM_DATA_KEYS } from '../../../contracts/fields'
 import {

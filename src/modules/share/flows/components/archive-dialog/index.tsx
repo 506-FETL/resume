@@ -15,7 +15,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Spinner } from '@/components/ui/spinner'
-import useShareStore from '@/modules/share/flows/store'
+import useShareStore from '@/modules/share/store'
 import { useShareDialogFocus } from '../../hooks/use-share-dialog-focus'
 import { useShareDialogSnapshot } from '../../hooks/use-share-dialog-snapshot'
 

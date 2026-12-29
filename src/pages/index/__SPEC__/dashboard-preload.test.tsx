@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test, vi } from 'vitest'
 import useIndexStore, { jobPanels } from '../store'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import { ActivityChart, FunnelCard } from '../components/insight-cards/deferred'
 import { loadDashboardInsights } from '../hooks/dashboard-insights/resources'
 

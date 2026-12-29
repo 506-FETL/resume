@@ -177,7 +177,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['src/modules/*/{contracts,domain}/**/*.{ts,tsx}'],
+    files: ['src/modules/**/{contracts,domain}/**/*.{ts,tsx}'],
     ignores: ['**/__SPEC__/**'],
     rules: {
       'no-restricted-globals': [
@@ -232,7 +232,10 @@ export default defineConfig([
     },
   },
   {
-    files: ['src/{pages,components,store}/**/*.{ts,tsx}'],
+    files: [
+      'src/{pages,components,store}/**/*.{ts,tsx}',
+      'src/modules/**/store/**/*.{ts,tsx}',
+    ],
     ignores: ['**/__SPEC__/**'],
     rules: {
       'no-restricted-syntax': [

@@ -1,7 +1,8 @@
+import { useVersionSnapshot } from '../../hooks/use-version-snapshot'
 import { useEffect, useMemo, useState } from 'react'
 import type { ComparisonVersion } from '@/modules/resume/contracts/history-list'
 import { readComparisonNeighbor } from '@/modules/resume/adapters/history/queries/comparison'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import { diffSnapshots, totalChangedFields } from '../../compare'
 import useHistoryStore from '../../store'
 
@@ -102,42 +103,14 @@ export function useComparison(
   const leftId = typeof base === 'object' ? base.id : null
   const rightId = typeof target === 'object' ? target.id : null
 
-  const before = useHistoryStore((s) =>
-    base === 'current'
-      ? s.currentResume?.snapshot
-      : leftId === null
-        ? undefined
-        : s.snapshotCache[leftId],
-  )
-
-  const after = useHistoryStore((s) =>
-    target === 'current'
-      ? s.currentResume?.snapshot
-      : rightId === null
-        ? undefined
-        : s.snapshotCache[rightId],
-  )
-
-  const leftError = useHistoryStore((s) =>
-    base === 'current'
-      ? s.currentResumeError
-      : leftId === null
-        ? undefined
-        : s.snapshotErrors[leftId],
-  )
-
-  const rightError = useHistoryStore((s) =>
-    rightId === null ? s.currentResumeError : s.snapshotErrors[rightId],
-  )
-
-  const load = useHistoryStore((s) => s.loadVersionSnapshot)
-
-  useEffect(() => {
-    if (!open) return
-
-    if (leftId !== null && !before && !leftError) load(leftId)
-    if (rightId !== null && !after && !rightError) load(rightId)
-  }, [open, leftId, rightId, before, after, leftError, rightError, load])
+  const left = useVersionSnapshot(leftId, open)
+  const right = useVersionSnapshot(rightId, open)
+  const current = useHistoryStore((s) => s.currentResume?.snapshot)
+  const currentError = useHistoryStore((s) => s.currentResumeError)
+  const before = base === 'current' ? current : left.snapshot
+  const after = target === 'current' ? current : right.snapshot
+  const leftError = base === 'current' ? currentError : left.error
+  const rightError = target === 'current' ? currentError : right.error
 
   const diffs = useMemo(
     () =>
@@ -148,8 +121,8 @@ export function useComparison(
   const changed = useMemo(() => totalChangedFields(diffs), [diffs])
 
   function retry() {
-    if (leftId !== null && leftError) load(leftId)
-    if (rightId !== null && rightError) load(rightId)
+    if (leftId !== null && leftError) left.retry()
+    if (rightId !== null && rightError) right.retry()
     if (
       (base === 'current' && leftError) ||
       (target === 'current' && rightError)

@@ -4,7 +4,7 @@ import { readOfflineResumeJobDescription } from '@/modules/resume/adapters/index
 import {
   getTrackerAccountScope,
   subscribeTrackerAccountScope,
-} from '@/store/tracker/account-scope'
+} from '@/modules/tracker/store/account-scope'
 
 type JdState = {
   key: string

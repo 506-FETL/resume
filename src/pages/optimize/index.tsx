@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { prepareOptimizeReport } from '@/routes/optimization/prepare'
-import { useJobContextStore } from '@/store/tracker/job-context'
-import { JobContextBar } from '@/modules/tracker/flows/components/job-context/bar'
+import { useJobContextStore } from '@/modules/tracker/store/job-context'
+import { JobContextBar } from '@/app/job-context/bar'
 import { useEffect } from 'react'
 import { PageLayout } from '@/components/layout/page-layout'
 import AdvancedTools from './components/advanced-tools'
@@ -10,7 +10,7 @@ import OptimizeDashboard from './components/dashboard'
 import Header from './components/header'
 import { OptimizeReportSkeleton } from '@/app/page-skeletons/optimize'
 import useAtsStore from './store'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 
 function Optimize() {
   const selected = useAtsStore((s) => s.selectedResumeId)

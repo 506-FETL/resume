@@ -5,7 +5,7 @@ import { normalizeResumeSection } from '@/modules/resume/contracts/schema/normal
 import { useResumeFieldForm } from '@/pages/resume/editor/components/forms/hooks/use-resume-field-form'
 import { applyWriteOpsDefault } from '@/modules/resume/adapters/automerge/document/operations/apply-write-ops'
 import type { WorkingDocument } from '@/modules/resume/adapters/open-document'
-import useResumeStore, { type ResumeState } from '@/store/resume/form'
+import useResumeStore, { type ResumeState } from '@/modules/resume/store/form'
 
 const key = 'work_experience'
 let doc: Automerge.Doc<WorkingDocument>

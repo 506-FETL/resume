@@ -3,10 +3,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 import { corsPreflightResponse, isOriginAllowed } from '../shared/http/cors.ts'
 import { hasValidMaintenanceToken } from '../shared/auth/maintenance-auth.ts'
-import {
-  recordOperationMetric,
-  scheduleBackground,
-} from '../shared/monitor/operation-metrics.ts'
+import { recordOperationMetric } from '../shared/monitor/operation-metrics.ts'
 import { createRequestContext } from '../shared/http/request-context.ts'
 import {
   buildBackendAlertWebhook,
@@ -51,17 +48,15 @@ Deno.serve(async (request) => {
     })
 
     if (admin) {
-      scheduleBackground(
-        recordOperationMetric(admin, {
-          requestId: context.requestId,
-          functionName: 'backend-ops-monitor',
-          operation: 'monitor',
-          outcome,
-          errorCode,
-          status,
-          durationMs: context.durationMs(),
-        }),
-      )
+      recordOperationMetric(admin, {
+        requestId: context.requestId,
+        functionName: 'backend-ops-monitor',
+        operation: 'monitor',
+        outcome,
+        errorCode,
+        status,
+        durationMs: context.durationMs(),
+      })
     }
 
     return context.json(body, status)

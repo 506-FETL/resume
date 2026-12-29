@@ -1,26 +1,32 @@
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
-import { createOptionInvalidation } from '@/modules/library/application/option-pages'
-import { createOptionPages } from '@/lib/data/option-pages'
-import type {
-  ResumeHistoryShareOption,
-  ShareResumeOption,
-} from '@/modules/resume/contracts/catalog-options'
+import { refreshQueries, workspaceQueryClient } from '@/lib/data/query-client'
 
-export const resumeOptionPages = createOptionPages<ShareResumeOption>()
+export const resumeOptionPages = 'resumes'
 
-export const versionOptionPages = createOptionPages<ResumeHistoryShareOption>()
+export const versionOptionPages = 'versions'
 
-const invalidation = createOptionInvalidation(
-  resumeOptionPages,
-  versionOptionPages,
-)
+export type OptionKind = typeof resumeOptionPages | typeof versionOptionPages
 
-export const { clearOptionPages, invalidateVersionPages } = invalidation
+export function clearOptionPages() {
+  workspaceQueryClient.removeQueries({ queryKey: ['resume-options'] })
+}
 
-// 分享和跟进共用一个候选页缓存。仅在首次加载选择器或分享状态时安装监听。
+export function invalidateVersionPages(resumeId?: string) {
+  refreshQueries({
+    queryKey: [
+      'resume-options',
+      versionOptionPages,
+      ...(resumeId ? [resumeId] : []),
+    ],
+  })
+}
+
 useUserStore.subscribe((current, previous) => {
   if (current.accountRevision !== previous.accountRevision) clearOptionPages()
 })
 
-subscribeResumeReadChanges(invalidation.invalidateResumeOptions)
+subscribeResumeReadChanges((id) => {
+  refreshQueries({ queryKey: ['resume-options', resumeOptionPages] })
+  invalidateVersionPages(id)
+})

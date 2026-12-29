@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { warmCatalogValidation } from '@/modules/template/application/validation'
 import { normalizePath, paths } from '../policy'
 
@@ -26,9 +27,11 @@ async function fetchLinkedTemplate(id: string) {
 
   // 明确选用模板时，弹窗代码与上架检查并行。只有命中后才读取模板内容。
   if (window.matchMedia('(max-width: 767px)').matches)
-    import('@/components/ui/drawer').catch(() => {})
+    import('@/components/ui/drawer').catch(backgroundFailure.script)
 
-  import('@/pages/template/components/preview-dialog/content').catch(() => {})
+  import('@/pages/template/components/preview-dialog/content').catch(
+    backgroundFailure.script,
+  )
 
   return entry
 }
@@ -55,7 +58,7 @@ export function readLinkedTemplate(id: string) {
       if (linked?.request === request)
         await prefetchTemplatePreview(entry.item, entry.item.defaultExample)
     })
-    .catch(() => {})
+    .catch(backgroundFailure.request)
 
   return request
 }
@@ -89,10 +92,10 @@ export function selectTemplateGallery(
 
   if (ids.length === 1 && ids[0]) readLinkedTemplate(ids[0])
 
-  preload?.().catch(() => {})
+  preload?.().catch(backgroundFailure.script)
 
   Promise.all([
-    import('@/store/resume-template/gallery-catalog'),
+    import('@/modules/template/store/gallery-catalog'),
     import('@/pages/template/store'),
   ])
     .then(([{ useTemplateGalleryCatalog }, { useTemplatePageStore }]) => {

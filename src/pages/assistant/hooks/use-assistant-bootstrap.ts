@@ -6,14 +6,15 @@ import {
   loadConversationSummary,
 } from '@/modules/assistant/application/conversations-service'
 import { getErrorMessage } from '@/utils/error'
-import useAssistantStore, { cancelActiveAssistantRun } from '../store'
+import useAssistantStore, {
+  cancelActiveAssistantRun,
+} from '@/modules/assistant/store'
 import {
   readLastConversationId,
   writeLastConversationId,
-} from '@/modules/assistant/flows/sessions'
+} from '@/modules/assistant/store'
 import {
   applyAssistantConversationPage,
-  consumeAssistantPreload,
   loadAssistantMessages,
   useConversationReadScope,
 } from './conversation/conversation-reads'
@@ -24,7 +25,6 @@ export function useAssistantBootstrap() {
 
   useEffect(() => {
     const initial = useAssistantStore.getState()
-    const prepared = consumeAssistantPreload()
     const owner = scope.owner
     let live = true
 
@@ -63,7 +63,6 @@ export function useAssistantBootstrap() {
 
     async function readList() {
       if (!owner) throw new Error('用户未登录')
-      if (prepared) await prepared.list
 
       const page = await loadAssistantConversations(owner)
 
@@ -169,9 +168,7 @@ export function useAssistantBootstrap() {
           })
         }
 
-        if (prepared?.target === target) await prepared.messages
-
-        const page = await loadAssistantMessages(target, owner)
+        const page = await loadAssistantMessages(target, true)
 
         if (!ownsView()) return
 

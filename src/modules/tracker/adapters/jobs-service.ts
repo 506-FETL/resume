@@ -16,10 +16,7 @@ import {
   reopenTrackerProcess,
   updateCompany,
 } from '@/modules/tracker/adapters/company/mutations'
-import {
-  cleanupDeletedSubmissionFiles,
-  recordJobSubmission,
-} from '@/modules/tracker/adapters/submissions/commands'
+import { recordJobSubmission } from '@/modules/tracker/adapters/submissions/commands'
 
 export const workflowReads: WorkflowReads = {
   readJobWorkflow,
@@ -31,7 +28,6 @@ export const workflowReads: WorkflowReads = {
 
 export const workflowCommands: WorkflowCommands = {
   deleteCompany,
-  cleanupDeletedSubmissionFiles,
   reopenTrackerProcess,
   updateCompany,
   recordJobSubmission,

@@ -167,6 +167,16 @@ export function createHostConnector(
         })
       }
 
+      await startRichTextSession(runtime, result, options.seedRichText, () =>
+        get().stopSharing({ silent: true, bestEffort: true }),
+      )
+
+      if (!isCurrentHostOperation() || get().phase !== 'connecting') {
+        throw new CollaborationOperationError('协作会话已切换', {
+          code: 'session_changed',
+        })
+      }
+
       set(
         createConnectedSessionState(result, {
           commentAccess: null,
@@ -181,8 +191,6 @@ export function createHostConnector(
         userId: result.self.userId,
         role: 'host',
       })
-
-      startRichTextSession(runtime, result, options.seedRichText)
 
       if (options.pendingAttempt && ownsPendingAttempt()) {
         host.pendingAttempt = null

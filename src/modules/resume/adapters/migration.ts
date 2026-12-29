@@ -1,5 +1,4 @@
 import type { ReadOfflineResume } from './indexeddb/queries'
-import { readSessionOwner } from '@/lib/transport/supabase/session'
 import {
   migrateOfflineResumesToCloud,
   type OnSynced,
@@ -16,12 +15,6 @@ export async function syncOfflineResumesToCloud(
   selectedIds: string[],
   onSynced?: OnSynced,
 ) {
-  const user = await readSessionOwner()
-
-  if (!user) {
-    throw new Error('用户未登录，无法同步简历')
-  }
-
   return migrateOfflineResumesToCloud(
     read,
     async (resume, target, ownerId) => {
@@ -52,7 +45,7 @@ export async function syncOfflineResumesToCloud(
     },
     prepareTarget,
     selectedIds,
-    user.id,
+    undefined,
     onSynced,
   )
 }

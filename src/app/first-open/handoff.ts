@@ -1,3 +1,5 @@
+import { backgroundFailure } from '@/lib/diagnostics'
+
 export function bindOpening(container: HTMLElement) {
   let queued: HTMLButtonElement | undefined
   const events = new AbortController()
@@ -137,9 +139,9 @@ export function bindOpening(container: HTMLElement) {
       queued = button
 
       // 与正式页的创建入口同步准备弹窗和内容，避免接管后再等一轮网络。
-      import('@/modules/resume/flows/creation').catch(() => {})
+      import('@/modules/resume/creation').catch(backgroundFailure.script)
 
-      import('@/modules/resume/flows/creation/components/creation-content').catch(
+      import('@/modules/resume/creation/components/creation-content').catch(
         () => {},
       )
 

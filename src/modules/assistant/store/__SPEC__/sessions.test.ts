@@ -4,17 +4,15 @@ import type {
   AiConversation,
   AiMessage,
 } from '@/modules/assistant/contracts/types'
-import user, { type SupabaseUser } from '@/store/user'
-import store, {
-  cancelActiveAssistantRun,
-} from '@/modules/assistant/flows/sessions'
+import user, { type SupabaseUser } from '@/modules/identity/store'
+import store, { cancelActiveAssistantRun } from '@/modules/assistant/store'
 import {
   clearLastConversationId,
   readLastConversationId,
   writeLastConversationId,
   readStoredBoolean,
   writeStoredBoolean,
-} from '@/modules/assistant/flows/sessions'
+} from '@/modules/assistant/store'
 import {
   ASSISTANT_LAST_CONVERSATION_STORAGE_KEY,
   CANVAS_MAX_WIDTH,
@@ -32,7 +30,7 @@ import {
   getDraftRecoveryEpoch,
   reserveNewConversationDraft,
   updateConversationDraft,
-} from '@/modules/assistant/flows/sessions'
+} from '@/modules/assistant/store'
 
 const state = store.getState
 const ownerId = crypto.randomUUID()
@@ -344,4 +342,23 @@ test('本会话存储失败时保留内存草稿，恢复写入后清除失败�
       sessionStorage.getItem(`assistant-draft-v1:${ownerId}:${target}`)!,
     ),
   ).toMatchObject({ composerDraft: '恢复后待发' })
+})
+
+test('切换画布或更新流式正文不重写输入框，切换会话保留未发送的草稿', () => {
+  state().setConversationView(id, [])
+
+  const writes = vi.spyOn(Storage.prototype, 'setItem')
+  const key = `assistant-draft-v1:${ownerId}:${id}`
+
+  try {
+    state().setComposerDraft('未发送')
+    store.setState({ streamingText: '输出中' })
+    store.setState({ canvasOpen: true })
+    state().setConversationView(crypto.randomUUID(), [])
+    state().setConversationView(id, [])
+    expect(state().composerDraft).toBe('未发送')
+    expect(writes.mock.calls.filter(([k]) => k === key)).toHaveLength(1)
+  } finally {
+    writes.mockRestore()
+  }
 })

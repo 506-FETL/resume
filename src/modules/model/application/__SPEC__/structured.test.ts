@@ -18,7 +18,7 @@ vi.mock('@/lib/transport/supabase/client', () => ({
   default: { auth: { getSession } },
 }))
 
-vi.mock('@/store/ai-quota', () => ({
+vi.mock('@/modules/model/store/ai-quota', () => ({
   captureAiQuotaIdentity: (id: string) => id,
   applyAiQuotaReservation: quota,
 }))

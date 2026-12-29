@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import type { CommentRealtimeAccess } from '../../contracts/protocol'
 import type {
@@ -65,7 +66,7 @@ export class ResumeCommentRealtimeSubscription implements CommentUpdates {
       const channel = this.channel
 
       this.channel = null
-      supabase.removeChannel(channel).catch(() => undefined)
+      supabase.removeChannel(channel).catch(backgroundFailure.cleanup)
     }
 
     this.topic = null
@@ -84,7 +85,7 @@ export class ResumeCommentRealtimeSubscription implements CommentUpdates {
       const channel = this.channel
 
       this.channel = null
-      supabase.removeChannel(channel).catch(() => undefined)
+      supabase.removeChannel(channel).catch(backgroundFailure.cleanup)
     }
 
     this.channelStatus = 'connecting'
@@ -148,7 +149,7 @@ export class ResumeCommentRealtimeSubscription implements CommentUpdates {
     this.refreshTimer = setTimeout(() => {
       this.refreshTimer = null
       // refresh 自行处理失败，并为当前连接安排下一次有界退避。
-      this.refresh(generation).catch(() => undefined)
+      this.refresh(generation).catch(backgroundFailure.request)
     }, refreshInMs)
   }
 

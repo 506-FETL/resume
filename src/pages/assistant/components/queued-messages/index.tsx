@@ -14,7 +14,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { useChatStream } from '../../hooks/use-chat-stream'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 import ReferenceTags from '../reference-tags'
 import { SourceScopeSummary } from '../conversation-sources/source-scope-summary'
 

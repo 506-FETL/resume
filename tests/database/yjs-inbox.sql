@@ -1,0 +1,80 @@
+do $test$
+declare
+  own uuid := gen_random_uuid();
+  guest uuid := gen_random_uuid();
+  outsider uuid := gen_random_uuid();
+  resume uuid := gen_random_uuid();
+  host_lease uuid := gen_random_uuid();
+  guest_lease uuid := gen_random_uuid();
+  scope uuid;
+  room text := 'test-private-room-001';
+  host_box uuid;
+  guest_box uuid;
+  second_box uuid;
+  packet jsonb := '{"kind":"update","part":"test"}';
+begin
+  insert into auth.users(id) values(own),(guest),(outsider);
+  perform set_config('request.jwt.claim.sub',own::text,true);
+  insert into public.resume_config(user_id,resume_id,basics) values (own,resume,'{}');
+  insert into public.resume_comment_scopes(kind,owner_user_id,resume_id,anchor_document,document_hash,projection_reference_date)
+    values('working',own,resume,'{"nodes":[]}',repeat('a',64),current_date) returning id into scope;
+  insert into public.resume_comment_collaboration_sessions(session_id,resume_id,scope_id,owner_user_id,host_lease_id,protocol_version,expires_at)
+    values(room,resume,scope,own,host_lease,2,now()+interval '1 hour');
+  insert into public.resume_comment_collaboration_members(session_id,user_id,role,protocol_version,member_lease_id,expires_at)
+    values(room,guest,'editor',2,guest_lease,now()+interval '1 hour');
+  insert into public.resume_comment_collaboration_member_leases(session_id,user_id,protocol_version,member_lease_id,expires_at)
+    values(room,guest,2,guest_lease,now()+interval '1 hour');
+  assert not has_function_privilege('anon','public.send_resume_yjs_packet(uuid,jsonb)','execute');
+  set local role authenticated;
+  host_box := (public.open_automerge_peer(room,resume,'h',2::smallint,host_lease)->>'inboxId')::uuid;
+  perform public.refresh_automerge_peer(host_box);
+  perform set_config('request.jwt.claim.sub',guest::text,true);
+  guest_box := (public.open_automerge_peer(room,resume,'g',2::smallint,guest_lease)->>'inboxId')::uuid;
+  perform public.refresh_automerge_peer(guest_box);
+  second_box := (public.open_automerge_peer(room,resume,'other-tab',2::smallint,guest_lease,'{"role":"host"}')->>'inboxId')::uuid;
+  perform public.refresh_automerge_peer(second_box);
+  perform public.send_resume_yjs_packet(guest_box,'{"kind":"step1","part":"vector"}');
+  reset role;
+  assert (select count(*) from realtime.messages)=1, '首次同步不向所有成员广播';
+  assert (select topic from realtime.messages)='automerge:inbox:'||host_box, '伪造的房主身份不能改变收件人';
+  update public.resume_comment_collaboration_members set role='viewer' where session_id=room and user_id=guest;
+  set local role authenticated;
+  begin
+    perform public.send_resume_yjs_packet(guest_box,packet);
+    raise exception '只读用户不可写入';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.send_automerge_sync_batch(guest_box,array['{"message":"AQ==","targetId":"h"}'::jsonb]);
+    raise exception '只读用户不可通过 Automerge 回写';
+  exception when insufficient_privilege then null; end;
+  reset role;
+  update public.resume_comment_collaboration_members set role='editor' where session_id=room and user_id=guest;
+  set local role authenticated;
+  perform set_config('p0.topic','automerge:inbox:'||host_box,true);
+  assert not exists(select from realtime.messages);
+  perform set_config('request.jwt.claim.sub',own::text,true);
+  assert (select count(*) from realtime.messages where event='yjs-packet' and private)=1;
+  perform set_config('p0.topic','yjs:resume:test',true);
+  begin
+    insert into realtime.messages(topic,extension) values('yjs:resume:test','broadcast');
+    raise exception '不可在公开旧房间直写';
+  exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claim.sub',outsider::text,true);
+  begin
+    perform public.send_resume_yjs_packet(guest_box,packet);
+    raise exception '不可冒用他人收件箱';
+  exception when insufficient_privilege then null; end;
+  reset role;
+  update public.resume_comment_collaboration_members set revoked_at=now() where session_id=room and user_id=guest;
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub',guest::text,true);
+  begin
+    perform public.send_resume_yjs_packet(guest_box,packet);
+    raise exception '撤权后不可继续发送';
+  exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claim.sub',own::text,true);
+  perform public.send_resume_yjs_packet(host_box,packet);
+  reset role;
+  assert (select count(*) from realtime.messages)=1, '不得向已撤权的旧收件箱广播';
+end
+$test$;

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useAiQuota } from '@/modules/model/flows/components/quota/use-ai-quota'
 import { QuotaScale } from './quota-scale'
 import { cn } from '@/lib/utils'
-import useUpgradeDialogStore from '@/store/upgrade-dialog'
+import useUpgradeDialogStore from '@/modules/model/store/upgrade-dialog'
 import { QuotaCardSkeleton } from './skeleton'
 import { formatResetTime, getPlanBadge, getQuotaTone } from './utils'
 

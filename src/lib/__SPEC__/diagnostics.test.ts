@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { expect, test, vi } from 'vitest'
 import {
+  backgroundFailure,
   startDiagnostics,
   record,
   measureSave,
@@ -41,12 +42,23 @@ test('默认关闭，主动开启后只在本页保留最近一百次结果及�
 
   window.dispatchEvent(new ErrorEvent('error', { error }))
 
+  await Promise.reject(error).catch(backgroundFailure.save)
+
+  await Promise.reject(new DOMException('私人内容', 'AbortError')).catch(
+    backgroundFailure.request,
+  )
+
   const data = read()
+
+  expect(data.slice(-2)).toEqual([
+    { op: 'save', result: 'failed', ms: 0 },
+    { op: 'request', result: 'cancelled', ms: 0 },
+  ])
 
   expect(data).toHaveLength(100)
 
   expect(
-    data.slice(-5).map(({ result }: { result: string }) => result),
+    data.slice(-7, -2).map(({ result }: { result: string }) => result),
   ).toEqual(['failed', 'ok', 'failed', 'cancelled', 'failed'])
 
   expect(JSON.stringify(data)).not.toMatch(/私人|内容|姓名|文件名|demo|密钥/)

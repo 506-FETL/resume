@@ -111,7 +111,7 @@ function SharingContent({
         <Button
           type='button'
           variant='destructive'
-          onClick={() => onStopSharing().catch(() => undefined)}
+          onClick={onStopSharing}
           disabled={isStopping}
         >
           {isStopping && <Spinner className='mr-2 size-4' />}

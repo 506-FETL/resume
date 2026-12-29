@@ -8,8 +8,8 @@ import {
   createCheckPatch,
 } from '@/modules/optimization/application/content-check'
 import { updatePreparation } from '@/modules/optimization/adapters/preparation/storage'
-import useResumeStore from '@/store/resume/form'
-import useUserStore from '@/store/user'
+import useResumeStore from '@/modules/resume/store/form'
+import useUserStore from '@/modules/identity/store'
 import { useResumeReviewStore } from '../review-store'
 import { usePreparationUiStore } from '../preparation-store'
 import { useResumeCheckStore } from '../store/checks'

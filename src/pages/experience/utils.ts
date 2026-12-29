@@ -1,12 +1,23 @@
-import type { ExperienceSource } from '@/modules/experience/contracts/types'
-import { getCachedSourcePage } from '@/store/experience-sources/page-cache'
-import type { ExperienceStore } from '@/store/experience-sources/types'
+import type {
+  ExperienceSource,
+  ExperienceSourceMetadata,
+} from '@/modules/experience/contracts/types'
+import {
+  getCachedSourcePage,
+  pageKey,
+  metadataKey,
+} from '@/modules/experience/store/pages'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import type {
+  SourcePage,
+  ExperienceStore,
+} from '@/modules/experience/store/types'
 import type { ExperienceFilter } from './types'
 
 export { formatSourceDate } from '@/modules/experience/flows/library/utils'
 
 export function getExperienceListSource(
-  data: Pick<ExperienceStore, 'pages' | 'stalePages' | 'metadata'>,
+  data: Pick<ExperienceStore, 'ownerId'>,
   page: { query: string; offset: number; filter: ExperienceFilter },
   sourceId: string | null,
 ) {
@@ -18,19 +29,23 @@ export function getExperienceListSource(
 
   if (fresh) return fresh.items.find((source) => source.id === sourceId)
 
-  const metadata = data.metadata[sourceId]
+  const state = client.getQueryState<ExperienceSourceMetadata | null>(
+    metadataKey(data.ownerId, sourceId),
+  )
 
-  if (metadata?.status !== 'ready') return
+  const metadata = state?.data
+
+  if (!metadata || state.isInvalidated || state.status !== 'success') return
 
   // 搜索结果可以已过期，只有本条的版本和更新时间仍获确认时才采用缓存行。
-  const cached = data.pages[JSON.stringify([query, offset, kind])]?.items.find(
-    (source) => source.id === sourceId,
-  )
+  const cached = client
+    .getQueryData<SourcePage>(pageKey(data.ownerId, query, offset, kind))
+    ?.items.find((source) => source.id === sourceId)
 
   if (
     cached &&
-    cached.currentVersionId === metadata.source.currentVersionId &&
-    cached.updatedAt === metadata.source.updatedAt
+    cached.currentVersionId === metadata.currentVersionId &&
+    cached.updatedAt === metadata.updatedAt
   )
     return cached
 }

@@ -7,7 +7,7 @@ import {
   readExperienceContent,
   type ExperienceContentResult,
 } from '@/modules/experience/flows/read-content'
-import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
+import { useExperienceSourcesStore } from '@/modules/experience/store'
 import ExperienceCitedBlock from '../cited-block'
 import { experienceError } from '../utils'
 

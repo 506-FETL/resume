@@ -1,3 +1,4 @@
+import type { RichTextInbox } from '../../../contracts/rich-text'
 import supabase from '@/lib/transport/supabase/client'
 import type { Message, PeerId, PeerMetadata } from '@automerge/automerge-repo'
 import { NetworkAdapter } from '@automerge/automerge-repo'
@@ -36,6 +37,24 @@ export class SupabaseNetworkAdapter extends NetworkAdapter {
     (generation) => this.failConnection(generation),
   )
   private presenceMetadata: Record<string, unknown> = {}
+  private richTextListener?: Parameters<RichTextInbox['listen']>[0]
+  // 同一租约只打开一个私有收件箱。监听必须在 subscribe 之前注册。
+  readonly richText: RichTextInbox = {
+    topic: () => this.channelName,
+    peerCount: () => this.peers.size,
+    send: (packet) => this.sendQueue.sendRichText(packet),
+    listen: (listener) => {
+      if (!this.ready || !this.inboxId) throw new Error('协作收件箱未就绪')
+
+      this.richTextListener = listener
+      listener.ready()
+
+      return () => {
+        if (this.richTextListener === listener)
+          this.richTextListener = undefined
+      }
+    },
+  }
   private ready = false
   private localDocumentId: string | null = null
   private pendingMessages = new PendingMessageBuffer()
@@ -139,6 +158,19 @@ export class SupabaseNetworkAdapter extends NetworkAdapter {
     })
 
     this.channel = channel
+
+    channel.on('broadcast', { event: 'yjs-packet' }, ({ payload }) => {
+      if (
+        !this.isCurrentConnection(channel, generation) ||
+        payload?.sessionId !== this.sessionId ||
+        typeof payload.senderId !== 'string' ||
+        payload.senderId === this.peerId
+      )
+        return
+
+      this.richTextListener?.packet(payload.senderId, payload.packet)
+    })
+
     this.registerSyncBroadcast(channel, generation)
     this.registerControlBroadcast(channel, generation)
     this.subscribeToChannel(channel, generation)
@@ -167,6 +199,7 @@ export class SupabaseNetworkAdapter extends NetworkAdapter {
     }
 
     this.peers.clear()
+    this.richTextListener = undefined
 
     if (channel) {
       unsubscribe(channel)
@@ -326,6 +359,7 @@ export class SupabaseNetworkAdapter extends NetworkAdapter {
       if (!activePeers.has(peerId)) {
         this.peers.delete(peerId)
         this.emit('peer-disconnected', { peerId: peerId as PeerId })
+        this.richTextListener?.leave(peerId)
         this.callbacks.onPeerLeave?.({ peerId })
       }
     }

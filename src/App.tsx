@@ -5,7 +5,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useLocation, useRoutes } from 'react-router-dom'
 import routes from '~react-pages'
 import { authSession } from '@/modules/identity/flows/components/auth-session/load'
-import { AuthRequired } from '@/modules/identity/flows/components/auth-required'
+import { AuthRequired } from '@/app/auth-required'
 import { PresencePage } from '@/components/motion/presence-item'
 import { MotionProvider } from '@/components/motion/motion-provider'
 import { dashboardShell } from '@/app/layout/workspace/load-dashboard-shell'
@@ -18,11 +18,13 @@ import { hasAuthCallback } from '@/modules/identity/adapters/callback'
 import { ACCOUNT_PAGES } from '@/routes/account/pages'
 import { describeRoute, paths } from '@/routes/policy'
 import { selectWorkspaceVisit } from '@/routes/visit'
-import useUpgradeDialogStore from '@/store/upgrade-dialog'
-import useUserStore from '@/store/user'
+import useUpgradeDialogStore from '@/modules/model/store/upgrade-dialog'
+import useUserStore from '@/modules/identity/store'
+
+const QueryProvider = lazy(() => import('@/lib/data/query-provider'))
 
 const JobContextGate = lazy(() =>
-  import('@/modules/tracker/flows/components/job-context').then((module) => ({
+  import('@/app/job-context').then((module) => ({
     default: module.JobContextGate,
   })),
 )
@@ -84,7 +86,9 @@ function App() {
   )
 
   const page = accountPage ? (
-    <AuthRequired {...accountPage}>{contextualElement}</AuthRequired>
+    <AuthRequired {...accountPage}>
+      <QueryProvider>{contextualElement}</QueryProvider>
+    </AuthRequired>
   ) : (
     contextualElement
   )

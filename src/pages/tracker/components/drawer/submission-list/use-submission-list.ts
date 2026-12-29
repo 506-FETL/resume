@@ -1,18 +1,26 @@
 import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
-import { useEffect, useRef, useState } from 'react'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { useQuery } from '@tanstack/react-query'
+import {
+  submissionsQuery,
+  submissionMaterialQuery,
+  submissionHistoryQuery,
+} from '@/modules/tracker/store/submissions'
+import { useRef, useState } from 'react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { resolveJobSubmission } from '@/modules/tracker/adapters/material-service'
 import {
   createTrackerAccountGuard,
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/store/tracker/account-scope'
+} from '@/modules/tracker/store/account-scope'
 import useTrackerStore from '../../../store'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 export function useSubmissionList(jobId: string, onViewDetails?: () => void) {
   const reduce = useReducedMotion()
-  const resource = useTrackerStore((state) => state.submissionsByJob[jobId])
+  const account = useTrackerStore((state) => state.accountScope)
+  const resource = useQuery(submissionsQuery(account, jobId))
   const sectionRef = useRef<HTMLElement>(null)
   const editTriggerRef = useRef<HTMLButtonElement>(null)
   const historyTriggerRef = useRef<HTMLButtonElement>(null)
@@ -34,29 +42,27 @@ export function useSubmissionList(jobId: string, onViewDetails?: () => void) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    useTrackerStore.getState().loadSubmissions(jobId)
-  }, [jobId, resource?.revision])
+  const readError = resource.error
+    ? getTrackerErrorMessage(resource.error)
+    : null
 
-  const current = resource
-  const data = resource?.data
+  const data = resource.data
   const primary = data?.kind === 'ready' ? data.primary : null
   const legacy = data && data.kind !== 'none' ? data.legacy : []
   const rows = !data ? null : primary ? [primary, ...legacy] : legacy
   const primaryId = primary?.id
   const compact = Boolean(onViewDetails)
 
-  const historyResource = useTrackerStore((state) =>
-    primaryId ? state.submissionHistoriesById[primaryId] : undefined,
-  )
+  const historyQuery = useQuery({
+    ...submissionHistoryQuery(account, primaryId ?? ''),
+    enabled: Boolean(account.userId && !compact && primaryId && historyOpen),
+  })
 
-  const history = historyResource?.data
-  const historyError = historyResource?.error
+  const history = historyQuery.data
 
-  useEffect(() => {
-    if (!compact && primaryId && historyOpen)
-      useTrackerStore.getState().loadSubmissionHistory(primaryId)
-  }, [compact, primaryId, historyResource?.revision, historyOpen])
+  const historyError = historyQuery.error
+    ? getTrackerErrorMessage(historyQuery.error)
+    : null
 
   const choose = async (row: JobSubmission) => {
     const scope = getTrackerAccountScope()
@@ -97,9 +103,9 @@ export function useSubmissionList(jobId: string, onViewDetails?: () => void) {
 
   function openMaterial(target: typeof viewing) {
     if (target)
-      useTrackerStore
-        .getState()
-        .loadSubmissionMaterial(target.record.id, target.revisionId)
+      client.prefetchQuery(
+        submissionMaterialQuery(account, target.record.id, target.revisionId),
+      )
 
     setViewing(target)
   }
@@ -123,7 +129,8 @@ export function useSubmissionList(jobId: string, onViewDetails?: () => void) {
     setLegacyOpen,
     busy,
     error,
-    current,
+    readError,
+    retryHistory: historyQuery.refetch,
     primary,
     legacy,
     rows,

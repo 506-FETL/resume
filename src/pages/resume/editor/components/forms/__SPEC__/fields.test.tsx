@@ -28,7 +28,7 @@ vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => true,
 }))
 
-vi.mock('@/store/resume/form', async () => {
+vi.mock('@/modules/resume/store/form', async () => {
   const [
     { DEFAULT_BASICS },
     { DEFAULT_JOB_INTENT },

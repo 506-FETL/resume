@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { toast } from 'sonner'
 import { pendingCount } from './analysis-rules/suggestions'
 import type { AdvancedToolKey } from '@/modules/optimization/ui/tools/types'
@@ -12,7 +13,7 @@ import {
   TOOL_DEFINITIONS,
 } from '@/modules/optimization/ui/tools/config'
 import { AdvancedToolsModal } from './presentation/modal'
-import { useJobContextStore } from '@/store/tracker/job-context'
+import { useJobContextStore } from '@/modules/tracker/store/job-context'
 import {
   AtsPreviewTool,
   FormatterTool,
@@ -109,7 +110,7 @@ export default function AdvancedTools() {
     } else if (first) setVisited([...visited, tool])
 
     setActiveTool(tool)
-    toolContents[tool].preload().catch(() => {})
+    toolContents[tool].preload().catch(backgroundFailure.script)
 
     if (tool === 'job-description' && first) {
       const job = useJobContextStore.getState().context
@@ -124,7 +125,7 @@ export default function AdvancedTools() {
           ({ readJobContextDescription }) => readJobContextDescription(job),
         )
 
-        description.catch(() => {})
+        description.catch(backgroundFailure.request)
         setInitialJd(description)
       } else setInitialJd(undefined)
     }

@@ -27,7 +27,7 @@ import type {
   ExperienceSourceReference,
   ExperienceSource,
 } from '@/modules/experience/contracts/types'
-import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
+import { useExperienceSourcesStore } from '@/modules/experience/store'
 import { useExperiencePageStore } from '../../../store'
 import { RenameSourceDialog } from '../rename-dialog'
 import { DeleteSourceDialog } from '../delete-dialog'
@@ -45,14 +45,12 @@ export function SourceActions({
   detail,
   versionReady,
   reference,
-  onRenamed,
 }: {
   sourceId: string
   source: ExperienceSource
   detail: ExperienceSourceReadResult
   versionReady: boolean
   reference: ExperienceSourceReference
-  onRenamed: (source: ExperienceSource) => void
 }) {
   const [renameOpen, setRenameOpen] = useState(false)
 
@@ -299,7 +297,6 @@ export function SourceActions({
         sourceName={source.name}
         open={renameOpen}
         onOpenChange={setRenameOpen}
-        onRenamed={onRenamed}
         operation={{ busy, error, perform }}
       />
       <DeleteSourceDialog

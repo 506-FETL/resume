@@ -8,7 +8,7 @@ import {
   isReadOnlyAccess,
 } from '@/modules/review/domain/access'
 import { useCommentRealtime } from './hooks/use-comment-realtime'
-import { createResumeCommentStore } from '@/modules/review/ui/store/create-store.ts'
+import { createResumeCommentStore } from '@/modules/review/ui/store/create-store'
 
 export interface ResumeCommentProviderProps {
   access: CommentAccessContext

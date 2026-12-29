@@ -20,8 +20,8 @@ import ScaledReadonlyPreview from '@/modules/template/flows/components/resume/sc
 import StaticResumePaper from '@/modules/template/flows/components/resume/static-resume-paper'
 import { resolveTemplateReference } from '@/modules/template/domain/binding'
 import { templateKey } from '@/modules/template/contracts/catalog-keys'
-import { useResumeTemplateStore } from '@/store/resume-template'
-import { useTemplateImageStore } from '@/store/resume-template/images'
+import { useResumeTemplateStore } from '@/modules/template/store'
+import { useTemplateImageStore } from '@/modules/template/store/images'
 import { HistoryPaperContext, paperViewport } from './paper'
 
 interface HistoryResumePreviewProps {

@@ -4,7 +4,7 @@ import { WorkspaceReadError } from '@/modules/workspace/contracts/read-error'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 import { getDashboardCloudResumes } from '@/modules/workspace/adapters/dashboard-cards'
 import useIndexStore, { jobPanels } from '../store'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 
 vi.mock('@/modules/workspace/adapters/dashboard-cards', () => ({
   getDashboardCloudResumes: vi.fn(),

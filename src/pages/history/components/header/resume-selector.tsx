@@ -1,8 +1,8 @@
 import { FileText } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { formatRelativeTime } from '@/utils/date'
-import useUserStore from '@/store/user'
-import useCurrentResumeStore from '@/store/resume/current'
+import useUserStore from '@/modules/identity/store'
+import useCurrentResumeStore from '@/modules/resume/store/current'
 import TemplateLabel from '../shared/template-label'
 import { useResumeOptions } from '../../store/options'
 import useHistoryStore from '../../store'
@@ -56,10 +56,10 @@ export default function HistoryResumeSelector({
       itemId={(row) => row.resumeId}
       itemLabel={(row) => row.displayName}
       onOpen={() => {
-        if (owner) data.load(owner, 'open')
+        if (owner) data.open()
       }}
       onMore={() => {
-        if (owner) data.load(owner, 'more')
+        if (owner) data.more()
       }}
       onChange={(id) => {
         const item = data.items.find((row) => row.resumeId === id)

@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { sourceReadQuery } from '@/modules/experience/store/reads'
 import { createDeferredComponent } from '@/components/deferred-content'
 import type { ExperienceSourceReadResult } from '@/modules/experience/contracts/types'
-import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
+import { useExperienceSourcesStore } from '@/modules/experience/store'
 import ExperienceOriginalPreview from '../../original-preview'
 import { OriginalPreviewPlaceholder } from '../../original-preview/placeholder'
 import { needsPagePreview } from '../../original-preview/prepare'
@@ -23,51 +25,30 @@ interface Props {
   onLoaded?: (result: ExperienceSourceReadResult) => void
 }
 
-export default function FileCitationView(props: Props) {
-  const generation = useExperienceSourcesStore((state) => state.generation)
+export default function FileCitationView({
+  sourceId,
+  versionId,
+  page,
+  sheet,
+  onLoaded,
+}: Props) {
+  const owner = useExperienceSourcesStore((state) => state.ownerId)
 
-  return (
-    <FileContent
-      key={JSON.stringify([generation, props.sourceId, props.versionId])}
-      {...props}
-    />
-  )
-}
-
-function FileContent({ sourceId, versionId, page, sheet, onLoaded }: Props) {
-  const [attempt, setAttempt] = useState(0)
-  const [detail, setDetail] = useState<ExperienceSourceReadResult>()
-  const [error, setError] = useState<string>()
+  const {
+    data: detail,
+    error,
+    refetch,
+  } = useQuery(sourceReadQuery(owner, sourceId, versionId))
 
   useEffect(() => {
-    let current = true
+    if (detail) onLoaded?.(detail)
+  }, [detail, onLoaded])
 
-    useExperienceSourcesStore
-      .getState()
-      .read(sourceId, versionId, 0, attempt > 0)
-      .then((result) => {
-        if (!current) return
-
-        onLoaded?.(result)
-        setDetail(result)
-      })
-      .catch((cause) => {
-        if (current) setError(experienceError(cause))
-      })
-
-    return () => {
-      current = false
-    }
-  }, [sourceId, versionId, attempt, onLoaded])
-
-  if (error)
+  if (error && !detail)
     return (
       <PreviewError
-        message={error}
-        onRetry={() => {
-          setError(undefined)
-          setAttempt((value) => value + 1)
-        }}
+        message={experienceError(error)}
+        onRetry={() => refetch()}
       />
     )
   if (!detail) return <OriginalPreviewPlaceholder kind='pdf' />
@@ -79,7 +60,7 @@ function FileContent({ sourceId, versionId, page, sheet, onLoaded }: Props) {
   if (page || sheet || needsPagePreview(fileName, fileMime))
     return (
       <PagePreview
-        key={JSON.stringify([page, sheet])}
+        key={JSON.stringify([owner, sourceId, versionId, page, sheet])}
         sourceId={sourceId}
         versionId={versionId}
         name={fileName}

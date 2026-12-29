@@ -4,14 +4,15 @@ import { renderHook } from '@testing-library/react'
 import { createCollaborationCaret } from '../caret/caret-dom'
 import { Editor } from '@tiptap/core'
 import { afterEach, expect, it, vi } from 'vitest'
+import { wire } from './wire'
 import { createChannel } from '../../__SPEC__/realtime-channel'
 import {
   createDedupeAwarenessFilter,
   type AwarenessLikeState,
 } from '../caret/caret-dedupe'
 import { buildEditorExtensions } from '../binding/collab-extensions'
-import { seedFragmentFromHtml } from '../document/seed'
-import useRichText, { useRichTextCollab } from '../editor-session'
+import { hashRichHtml, seedFragmentFromHtml } from '../document/seed'
+import useRichText, { useRichTextCollab } from '../../../store/editor-session'
 import { SupabaseYjsProvider } from '../transport/supabase-yjs-provider'
 import { RichTextCollabSession } from '../document/yjs-doc'
 
@@ -25,7 +26,18 @@ const { channel, getResumeFormData } = vi.hoisted(() => ({
   })),
 }))
 
-vi.mock('@/lib/transport/supabase/client', () => ({ default: { channel } }))
+vi.mock('@/lib/transport/supabase/client', () => ({
+  default: {
+    channel,
+    rpc: async (name: string) => ({
+      data:
+        name === 'load_resume_yjs_state'
+          ? { revision: 'v1', state: null, field_hashes: {} }
+          : 'v2',
+      error: null,
+    }),
+  },
+}))
 
 const params = {
   readSeed: () =>
@@ -51,11 +63,9 @@ it('两个独立文档完成首次同步，后续增量和光标不回传，离�
   const makeClient = () => {
     const room = createChannel()
 
-    channel.mockReturnValueOnce(room)
-
     const session = new RichTextCollabSession()
     const { doc, awareness } = session
-    const provider = new SupabaseYjsProvider('cv', 'room', doc, awareness)
+    const provider = new SupabaseYjsProvider(wire(room), doc, awareness)
 
     provider.connect()
     provider.connect()
@@ -67,8 +77,8 @@ it('两个独立文档完成首次同步，后续增量和光标不回传，离�
     b = makeClient()
 
   try {
-    expect(channel).toHaveBeenCalledTimes(2)
-    expect(a.provider.getChannelName()).toBe('yjs:resume:cv:room')
+    expect(channel).not.toHaveBeenCalled()
+    expect(a.provider.getChannelName()).toBe('automerge:inbox:box')
     a.room.status('CONNECTING')
     expect(a.provider.isConnected()).toBe(false)
     a.room.status()
@@ -80,7 +90,12 @@ it('两个独立文档完成首次同步，后续增量和光标不回传，离�
     expect(b.doc.getText('field').toString()).toBe('已经存在')
     b.doc.getText('field').insert(4, '！')
     expect(a.doc.getText('field').toString()).toBe('已经存在！')
-    expect(a.room.send).toHaveBeenCalledTimes(1)
+
+    expect(a.room.send.mock.calls.map(([msg]) => msg.payload.kind)).toEqual([
+      'step2',
+      'awareness',
+    ])
+
     a.session.setLocalUser({ id: 'a', name: '青', color: '#fff' })
     expect(b.awareness.getStates().get(a.doc.clientID)?.user.id).toBe('a')
 
@@ -89,7 +104,12 @@ it('两个独立文档完成首次同步，后续增量和光标不回传，离�
     })
 
     expect(b.awareness.getStates().has(a.doc.clientID)).toBe(false)
-    expect(b.room.send).toHaveBeenCalledTimes(2)
+
+    expect(b.room.send.mock.calls.map(([msg]) => msg.payload.kind)).toEqual([
+      'step1',
+      'awareness',
+      'update',
+    ])
   } finally {
     a.room.send.mockReset()
     b.room.send.mockReset()
@@ -108,20 +128,19 @@ it('首次共享按字段注入富文本，重连有同伴时等待同步，提�
 
   const room = createChannel()
 
-  channel.mockReturnValue(room)
-  get().start({ ...params, seed: false })
+  get().start({ ...params, inbox: wire(room), seed: false })
   await vi.advanceTimersByTimeAsync(100)
   room.status('SUBSCRIBED')
   room.emit('sync', {})
   await vi.advanceTimersByTimeAsync(2000)
   expect(getResumeFormData).not.toHaveBeenCalled()
 
-  get().start(params)
+  get().start({ ...params, inbox: wire(createChannel()) })
   get().stop()
   await vi.advanceTimersByTimeAsync(100)
   expect(getResumeFormData).not.toHaveBeenCalled()
 
-  get().start(params)
+  get().start({ ...params, inbox: wire(createChannel()) })
   await vi.advanceTimersByTimeAsync(50)
 
   const session = get().session!
@@ -199,7 +218,7 @@ it('同用户优先保留有光标的连接，再按最近活动和连接编号�
   expect(filter(2, 2, states.get(2)!)).toBe(false)
 })
 
-it('未连接时不绑定协作编辑器，连接后为字段选择独立片段和稳定的用户身份', () => {
+it('未连接时不绑定协作编辑器，连接后为字段选择独立片段和稳定的用户身份', async () => {
   const standalone = renderHook(() =>
     useRichTextCollab('work_experience', 'items.0.workInfo', {
       peerId: null,
@@ -211,8 +230,30 @@ it('未连接时不绑定协作编辑器，连接后为字段选择独立片段�
 
   expect(standalone.result.current).toBeUndefined()
   standalone.unmount()
-  channel.mockReturnValueOnce(createChannel())
-  get().start({ ...params, role: 'guest', seed: false })
+
+  const room = createChannel()
+
+  const ready = get().start({
+    ...params,
+    inbox: wire(room),
+    role: 'guest',
+    seed: false,
+  })
+
+  room.status()
+
+  room.emit('yjs-packet', {
+    payload: {
+      id: 'one',
+      replyTo: room.send.mock.calls[0][0].payload.id,
+      kind: 'ack',
+      index: 0,
+      count: 1,
+      part: JSON.stringify({ kind: 'ack', data: 'AA==', clientId: 1 }),
+    },
+  })
+
+  await ready
 
   const connected = renderHook(() =>
     useRichTextCollab('work_experience', 'items.0.workInfo', {
@@ -244,5 +285,133 @@ it('未连接时不绑定协作编辑器，连接后为字段选择独立片段�
     ).toBe('currentcolor')
   } finally {
     connected.unmount()
+  }
+})
+
+it('编辑器等价的空段落和字符实体使用相同指纹，保留实际内容', () => {
+  expect(hashRichHtml('')).toBe(hashRichHtml('<p></p>'))
+
+  expect(hashRichHtml('<p>甲&amp;乙</p>')).toBe(
+    hashRichHtml('<p>甲&#38;乙</p>'),
+  )
+
+  expect(hashRichHtml('<p><img src="a"></p>')).not.toBe(hashRichHtml(''))
+})
+
+it('大正文乱序分片只合并完整消息，空同步与坏包不冒充初始同步', () => {
+  const room = createChannel()
+  const peer = createChannel()
+  const a = new RichTextCollabSession()
+  const b = new RichTextCollabSession()
+  const host = new SupabaseYjsProvider(wire(room), a.doc, a.awareness)
+  const guest = new SupabaseYjsProvider(wire(peer), b.doc, b.awareness)
+
+  try {
+    host.connect()
+    guest.connect()
+    room.status()
+    peer.status()
+
+    const send = (data: string) =>
+      peer.emit('yjs-packet', {
+        payload: {
+          id: 'x',
+          replyTo: peer.send.mock.calls[0][0].payload.id,
+          kind: 'step2',
+          index: 0,
+          count: 1,
+          part: JSON.stringify({
+            kind: 'step2',
+            data,
+            clientId: a.doc.clientID,
+          }),
+        },
+      })
+
+    send('AAA=')
+    send('not-base64')
+    send('AQ==')
+    expect(guest.hasReceivedRemoteSync()).toBe(false)
+    room.send.mockClear()
+
+    const text = '测试'.repeat(60_000)
+
+    a.doc.getText('body').insert(0, text)
+
+    const chunks = room.send.mock.calls.map(([message]) => message)
+
+    expect(chunks.length).toBeGreaterThan(2)
+
+    for (const chunk of chunks.reverse()) {
+      expect(JSON.stringify(chunk).length).toBeLessThan(200_000)
+      peer.emit(chunk.event, chunk)
+    }
+
+    expect(b.doc.getText('body').toString()).toBe(text)
+  } finally {
+    host.destroy()
+    guest.destroy()
+    a.destroy()
+    b.destroy()
+  }
+})
+
+it('慢速首次同步按新分片延长等待，只接受本次请求的回应', async () => {
+  vi.useFakeTimers()
+
+  const host = new RichTextCollabSession(),
+    guest = new RichTextCollabSession()
+
+  const a = createChannel(),
+    b = createChannel()
+
+  const source = new SupabaseYjsProvider(wire(a), host.doc, host.awareness)
+  const sink = new SupabaseYjsProvider(wire(b), guest.doc, guest.awareness)
+
+  try {
+    host.doc.getText('field').insert(0, '同步'.repeat(65_000))
+    source.connect()
+    sink.connect()
+    a.status()
+    a.send.mockClear()
+    b.status()
+
+    const first = b.send.mock.calls[0][0]
+
+    a.emit(first.event, first)
+
+    const chunks = a.send.mock.calls
+      .map(([msg]) => msg)
+      .filter((msg) => msg.payload.kind === 'step2')
+
+    expect(chunks.length).toBeGreaterThan(3)
+
+    const completed = vi.fn()
+    const waiting = sink.waitForInitialSync(3000, 1500, true).then(completed)
+
+    for (const chunk of chunks)
+      b.emit(chunk.event, {
+        ...chunk,
+        payload: { ...chunk.payload, replyTo: 'old' },
+      })
+    expect(sink.hasHandshake()).toBe(false)
+
+    for (const chunk of chunks) {
+      await vi.advanceTimersByTimeAsync(1050)
+      expect(completed).not.toHaveBeenCalled()
+      b.emit(chunk.event, chunk)
+    }
+
+    await waiting
+    expect(sink.hasReceivedRemoteSync()).toBe(true)
+
+    expect(
+      b.send.mock.calls.filter(([msg]) => msg.payload.kind === 'step1'),
+    ).toHaveLength(1)
+  } finally {
+    source.destroy()
+    sink.destroy()
+    host.destroy()
+    guest.destroy()
   }
 })

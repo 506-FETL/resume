@@ -24,6 +24,8 @@ const migrations = [
   '20261223081000_assistant_conversation_removal',
   '20261223092000_assistant_source_versions',
   '20261223092100_experience_upload_reservations',
+  '20261229113000_checkpoint',
+  '20261229130000_source_row_locks',
 ]
 
 interface Upload {
@@ -420,6 +422,108 @@ async function checkRewrite(
   await write(question, [{ type: 'text', text: '原提问' }])
   await write(answer, [{ type: 'text', text: '原回答' }])
 
+  const empty = randomUUID()
+
+  const created = (
+    await admin.query(
+      'insert into public.ai_conversations(id,user_id) values ($1,$2) returning updated_at::text as stamp',
+      [empty, owner],
+    )
+  ).rows[0]
+
+  const discard = async (id: string, stamp: string) =>
+    (
+      await second.query(
+        'select public.discard_empty_ai_conversation($1,$2,$3) as done',
+        [id, owner, stamp],
+      )
+    ).rows[0].done
+
+  const current = (
+    await admin.query(
+      'select updated_at::text as stamp from public.ai_conversations where id=$1',
+      [conversationId],
+    )
+  ).rows[0]
+
+  assert.equal(await discard(conversationId, current.stamp), false)
+
+  await second.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [
+    other,
+  ])
+
+  await assert.rejects(discard(empty, created.stamp), { code: '42501' })
+
+  await second.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [
+    owner,
+  ])
+
+  assert.equal(await discard(empty, '2020-01-01'), false)
+  assert.equal(await discard(empty, created.stamp), true)
+  assert.equal(await discard(empty, created.stamp), false)
+
+  // 旧回答正在编辑，触发器已清掉当时的摘要。此时不能再用尚未提交的旧视图生成摘要。
+  const laterQuestion = randomUUID()
+
+  await write(laterQuestion, [{ type: 'text', text: '后续提问' }])
+  await admin.query('begin')
+
+  try {
+    await admin.query("select set_config('request.jwt.claim.sub',$1,true)", [
+      owner,
+    ])
+
+    await admin.query('set local role authenticated')
+
+    await admin.query(
+      `select public.edit_assistant_message($1,$2,
+        '[{"type":"text","text":"原回答"}]', '[{"type":"text","text":"已编辑"}]')`,
+      [conversationId, answer],
+    )
+
+    await second.query("set lock_timeout='500ms'")
+
+    await assert.rejects(
+      second.query(
+        "select public.save_ai_context_checkpoint($1,null,false,3,0,$2,'过期摘要','v1',8)",
+        [conversationId, laterQuestion],
+      ),
+      { code: 'PS409' },
+    )
+  } finally {
+    await admin.query('rollback')
+    await second.query('reset lock_timeout')
+
+    await admin.query('delete from public.ai_messages where id=$1', [
+      laterQuestion,
+    ])
+  }
+
+  // 其他操作锁住较早消息时，摘要仍能保存。缺失或修订不符的分支不能落库。
+  const checkpoint = (count: number, revision: number) =>
+    second.query(
+      "select public.save_ai_context_checkpoint($1,null,false,$2,$3,$4,'内容摘要','v1',8) as result",
+      [conversationId, count, revision, answer],
+    )
+
+  await assert.rejects(checkpoint(1, 0), { code: 'PS409' })
+  await assert.rejects(checkpoint(2, 1), { code: 'PS409' })
+  await admin.query('begin')
+
+  try {
+    await admin.query(
+      'select id from public.ai_messages where id=$1 for update',
+      [question],
+    )
+
+    await second.query("set lock_timeout='500ms'")
+    assert.ok((await checkpoint(2, 0)).rows[0].result)
+    await assert.rejects(checkpoint(2, 0), { code: 'PS409' })
+  } finally {
+    await admin.query('rollback')
+    await second.query('reset lock_timeout')
+  }
+
   // 用对话列表与消息页的真实投影读取，并验证另一个账号看不到会话。
   const readConversation = () =>
     second.query(
@@ -599,6 +703,22 @@ export async function checkAssistantSources(
 
     const secondPid = (await second.query('select pg_backend_pid() as pid'))
       .rows[0].pid
+
+    // 不同文件的首次上传不能因为同一账户排队。相同预约的互斥由 checkUploads 验证。
+    await first.query('begin')
+
+    try {
+      await reserve(first, upload())
+      await second.query("set lock_timeout='500ms'")
+
+      const otherFile = upload()
+
+      await reserve(second, otherFile)
+      await finish(second, otherFile)
+    } finally {
+      await first.query('rollback')
+      await second.query('reset lock_timeout')
+    }
 
     const { saved, file } = await checkUploads(
       first,

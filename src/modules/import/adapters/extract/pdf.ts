@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { openPdfDocument } from '@/lib/media/pdf-document'
 import { splitSourceText } from '@/lib/media/text/blocks'
 import { EXPERIENCE_MAX_BLOCK_TEXT } from '@/modules/experience/contracts/limits'
@@ -27,7 +28,7 @@ export async function extractPdf(
   const task = openPdfDocument(pdfjs, data, worker)
 
   const abort = () => {
-    task.destroy().catch(() => {})
+    task.destroy().catch(backgroundFailure.cleanup)
     port.terminate()
   }
 
@@ -89,7 +90,7 @@ export async function extractPdf(
           }
         }
       } finally {
-        await reader.cancel().catch(() => {})
+        await reader.cancel().catch(backgroundFailure.cleanup)
         page.cleanup()
       }
 
@@ -143,7 +144,7 @@ export async function extractPdf(
     )
   } finally {
     signal?.removeEventListener('abort', abort)
-    await task.destroy().catch(() => {})
+    await task.destroy().catch(backgroundFailure.cleanup)
     worker.destroy()
     port.terminate()
   }

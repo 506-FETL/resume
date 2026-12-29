@@ -24,11 +24,11 @@ const io = vi.hoisted(() => ({
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 vi.mock('react-router-dom', () => ({ useNavigate: () => io.navigate }))
 
-vi.mock('@/store/resume/current', () => ({
+vi.mock('@/modules/resume/store/current', () => ({
   default: (select: (s: typeof io.current) => unknown) => select(io.current),
 }))
 
-vi.mock('@/store/resume/form', () => ({
+vi.mock('@/modules/resume/store/form', () => ({
   default: Object.assign(
     (select: (s: typeof io.form) => unknown) => select(io.form),
     { getState: () => io.form },
@@ -39,11 +39,11 @@ vi.mock('@/modules/resume/adapters/history/commands', () => ({
   createNextResumeVersion: io.create,
 }))
 
-vi.mock('@/store/resume-library', () => ({
+vi.mock('@/modules/resume/library/store', () => ({
   default: {
     getState: () => ({
       libraryParents: { parent: { type: 'modern' } },
-      resumes: [],
+      libraryItems: [],
     }),
   },
 }))

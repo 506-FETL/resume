@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import BasicResumeForm from '..'
 
-vi.mock('@/store/resume/form', async () => {
+vi.mock('@/modules/resume/store/form', async () => {
   const { DEFAULT_BASICS } =
     await import('@/modules/resume/contracts/schema/form/identity/basic')
 

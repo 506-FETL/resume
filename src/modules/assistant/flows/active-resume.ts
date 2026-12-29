@@ -1,7 +1,7 @@
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { updateConversation } from '@/modules/assistant/application/conversations-service'
 import { createActiveResume } from '@/modules/assistant/application/active-resume'
-import useAssistantStore from '@/modules/assistant/flows/sessions'
+import useAssistantStore from '@/modules/assistant/store'
 
 export const {
   activeConversationId,

@@ -121,7 +121,7 @@ export async function combinedCoverage(unit, directories, output) {
       ' 行，不再作为全局阻断门槛）。',
   )
 
-  return remaining === 0
+  return summary
 }
 
 if (import.meta.main) {

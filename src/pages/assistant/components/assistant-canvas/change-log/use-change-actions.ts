@@ -2,7 +2,7 @@ import { replayChanges, runCanvasWrite } from './writes'
 import type { CanvasChange, CanvasModel } from '../../../types'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import useAssistantStore from '../../../store'
+import useAssistantStore from '@/modules/assistant/store'
 import { retryToolCall } from '../../../tool-retry'
 
 export function useChangeActions(model: CanvasModel) {

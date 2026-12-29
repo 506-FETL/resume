@@ -1,19 +1,24 @@
-import type { ShareStoreState } from '@/store/share'
+import type {
+  ShareManagementCounts,
+  ShareManagementPage,
+} from '@/modules/share/contracts/management'
+import type { ShareStoreState } from '@/modules/share/store'
 
 export function getShareStart(
   state: Pick<
     ShareStoreState,
-    | 'pageShares'
-    | 'pageStats'
-    | 'pageLoaded'
     | 'pageNumber'
-    | 'statsError'
-    | 'pageError'
     | 'pageKeyword'
     | 'searchKeyword'
     | 'resumeFilters'
     | 'statusFilter'
-  >,
+  > & {
+    pageShares: ShareManagementPage['shares']
+    pageStats: ShareManagementCounts | null
+    pageLoaded: boolean
+    pageError: string | null
+    statsError: string | null
+  },
 ) {
   if (
     !state.pageLoaded ||

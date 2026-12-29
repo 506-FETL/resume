@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import { createResumeEntryId } from '@/modules/resume/adapters/automerge/initialization'
 import { skillSpecialtyFormSchema } from '@/modules/resume/contracts/schema/form/qualifications/skillSpecialty'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 import { useResumeFieldForm } from '../hooks/use-resume-field-form'
 
 export function useSkillSpecialty() {

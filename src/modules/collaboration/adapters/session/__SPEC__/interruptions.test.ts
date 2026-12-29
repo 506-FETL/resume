@@ -12,7 +12,7 @@ import {
   params,
   rich,
 } from './session-fixture'
-import { useCollaborationStore as useStore } from '@/modules/collaboration/flows/session'
+import { useCollaborationStore as useStore } from '@/modules/collaboration/store/session'
 import { connectDocumentSession } from '@/modules/collaboration/adapters/connections'
 import { cleanupSession } from '@/modules/collaboration/store/session/lifecycle/lifecycle'
 import { createHostConnector } from '@/modules/collaboration/store/session/host/host-connection'

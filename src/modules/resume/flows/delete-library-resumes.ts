@@ -1,11 +1,11 @@
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import type { ResumeDeletionTarget } from '@/modules/resume/contracts/deletion'
 import type { DraftRemoval } from '@/modules/resume/contracts/variant-draft'
-import { reserveDeletions } from '@/store/resume-library/actions/delete-resumes'
+import { reserveDeletions } from '@/modules/resume/library/store/actions/delete-resumes'
 import { toast } from 'sonner'
-import library from '@/store/resume-library'
-import current from '@/store/resume/current'
-import { useJobContextStore } from '@/store/tracker/job-context'
+import library from '@/modules/resume/library/store'
+import current from '@/modules/resume/store/current'
+import { useJobContextStore } from '@/modules/tracker/store/job-context'
 
 export async function prepareLibraryDeletion(targets: ResumeDeletionTarget[]) {
   const { libraryGeneration, libraryAccountId } = library.getState()

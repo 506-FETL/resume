@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { mergeCompletedTools } from './completed-tools'
 import { sourceFingerprint } from './reported-usage'
 import type { ContextMessage } from '@/modules/assistant/contracts/model-messages'
@@ -209,7 +210,7 @@ export async function runAgent(
             return output
           })
 
-          toolQueue = execution.catch(() => undefined)
+          toolQueue = execution.catch(backgroundFailure.projection)
 
           return execution
         },

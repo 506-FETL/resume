@@ -110,7 +110,6 @@ export async function deleteCompany(
 
   const revision = storedWorkflowRevision(target.workflow_revision)
   const unknown = '无法确认删除结果，请刷新后核对。'
-  let cleanupPending = false
 
   try {
     const { data, error, status } = await supabase.rpc(
@@ -145,8 +144,6 @@ export async function deleteCompany(
     }
 
     if (data?.id !== target.id) throw new TrackerProcessError(unknown)
-
-    cleanupPending = data.cleanupPending === true
   } catch (cause) {
     assertUser(user.id)
 
@@ -155,8 +152,6 @@ export async function deleteCompany(
 
   assertUser(user.id)
   jobChanges.publish(user.id)
-
-  return { cleanupPending }
 }
 
 export async function reopenTrackerProcess(

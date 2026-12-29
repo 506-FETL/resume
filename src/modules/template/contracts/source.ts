@@ -106,7 +106,6 @@ export interface TemplateSource {
     options?: ResourceOptions,
   ) => Promise<TemplateDefinition>
   getAsset: (ref: TemplateAssetRef, options?: ResourceOptions) => Promise<Blob>
-  retainResource: (key: string) => () => void
   getExample: (
     ref: ExampleRef,
     options?: ResourceOptions,

@@ -1,4 +1,7 @@
-import type { RequestOutcome } from '../http/request-context.ts'
+const runtime = globalThis as typeof globalThis & {
+  EdgeRuntime?: { waitUntil: (promise: Promise<unknown>) => void }
+  Deno?: { env: { get(name: string): string | undefined } }
+}
 
 interface MetricsClient {
   rpc: (
@@ -11,7 +14,7 @@ export interface OperationMetric {
   requestId: string
   functionName: string
   operation: string
-  outcome: RequestOutcome
+  outcome: 'success' | 'client_error' | 'server_error'
   errorCode?: string
   sqlState?: string
   status: number
@@ -32,20 +35,26 @@ export function scheduleBackground(
     )
   })
 
-  const edgeRuntime = (
-    globalThis as typeof globalThis & {
-      EdgeRuntime?: { waitUntil: (promise: Promise<unknown>) => void }
-    }
-  ).EdgeRuntime
-
-  if (edgeRuntime?.waitUntil) edgeRuntime.waitUntil(guarded)
-  else guarded.catch(() => undefined)
+  runtime.EdgeRuntime?.waitUntil(guarded)
 }
 
-export async function recordOperationMetric(
+// 既有 Webhook 继续由数据库汇总。其他部署使用平台日志，仅在主动启用时写指标。
+export function recordOperationMetric(
   client: MetricsClient,
   metric: OperationMetric,
 ) {
+  const env = runtime.Deno?.env
+
+  if (
+    !env?.get('OPS_ALERT_WEBHOOK_URL')?.trim() &&
+    env?.get('BACKEND_DB_METRICS') !== 'true'
+  )
+    return
+
+  scheduleBackground(saveMetric(client, metric), 'operation_metric_failed')
+}
+
+async function saveMetric(client: MetricsClient, metric: OperationMetric) {
   const { error } = await client.rpc('record_backend_operation', {
     p_request_id: metric.requestId,
     p_function_name: metric.functionName,

@@ -7,6 +7,25 @@ function workflow(name) {
   return parse(readFileSync('.github/workflows/' + name + '.yml', 'utf8'))
 }
 
+test('本机、自托管、CI 与发布流程共用 Supabase CLI 固定版本', () => {
+  const { devDependencies } = JSON.parse(readFileSync('package.json', 'utf8'))
+
+  assert.match(devDependencies.supabase, /^\d+\.\d+\.\d+$/)
+
+  for (const name of ['ci', 'self-host', 'release-production'])
+    assert.doesNotMatch(JSON.stringify(workflow(name)), /supabase@\d/)
+
+  const publish = workflow('release-production').jobs['publish-production']
+  const install = publish.steps.find(({ run }) => run?.includes('supabase@'))
+
+  assert.match(
+    install.run,
+    /require\('\.\/package\.json'\)\.devDependencies\.supabase/,
+  )
+
+  assert.match(install.run, /supabase@\$cli/)
+})
+
 test('候选、生产写入、巡检和版本发布依序执行，只有写入持锁', () => {
   const ci = workflow('ci')
   const release = workflow('release-production')

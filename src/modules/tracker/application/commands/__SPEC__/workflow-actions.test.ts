@@ -70,7 +70,6 @@ function setup(initial: Partial<JobApplication> = {}) {
     getCompanyDetailField: vi.fn(),
     getTrackerJobCounts: vi.fn(),
     getTrackerJobPage: vi.fn(),
-    cleanupDeletedSubmissionFiles: vi.fn(),
     reopenTrackerProcess: vi.fn(),
     recordJobSubmission: vi.fn(),
     isTrackerAccountScopeCurrent: vi.fn(),
@@ -440,7 +439,7 @@ test('删除前要求先保存，正在删除时拒绝重复删除和新的流�
 
   actions.editStageContent(id, 'applied', { notes: '' })
 
-  const pending = deferred<{ cleanupPending: boolean }>()
+  const pending = deferred<void>()
 
   actions.deleteCompany.mockReturnValueOnce(pending.promise)
 
@@ -449,7 +448,7 @@ test('删除前要求先保存，正在删除时拒绝重复删除和新的流�
   await expect(actions.deleteJob(target)).rejects.toThrow('正在删除')
   await expect(actions.prepareWorkflowCommand(id)).rejects.toThrow('正在删除')
   expect(actions.deleteCompany).toHaveBeenCalledOnce()
-  pending.resolve({ cleanupPending: false })
+  pending.resolve(undefined)
   await removing
   expect(actions.get().removeJobs).toHaveBeenCalledWith([id])
 })

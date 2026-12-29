@@ -27,9 +27,9 @@ const library = createStore(() => ({
 
 const handoff = vi.fn()
 
-vi.mock('@/store/user', () => ({ default: account }))
+vi.mock('@/modules/identity/store', () => ({ default: account }))
 vi.mock('@/pages/index/store', () => ({ default: dashboard }))
-vi.mock('@/store/resume-library/state', () => ({ default: library }))
+vi.mock('@/modules/resume/library/store', () => ({ default: library }))
 
 vi.mock('@/app/first-open/handoff', () => ({
   bindOpening: () => handoff,

@@ -1,7 +1,10 @@
+import { Skeleton } from '@/components/ui/skeleton'
 import type { ComponentProps } from 'react'
-import { SimpleEditor } from '@/modules/resume/rich-text/rich-text/simple/simple-editor'
-import { useCollaborationStore } from '@/modules/collaboration/flows/session'
-import { useRichTextCollab } from '@/modules/collaboration/adapters/richtext/editor-session'
+import { SimpleEditor } from '@/modules/resume/rich-text/simple/simple-editor'
+import { useCollaborationStore } from '@/modules/collaboration/store/session'
+import useRichTextSession, {
+  useRichTextCollab,
+} from '@/modules/collaboration/store/editor-session'
 
 interface RichTextFieldEditorProps {
   /** store section key，如 `self_evaluation` / `work_experience` */
@@ -34,6 +37,16 @@ export function RichTextFieldEditor({
 }: RichTextFieldEditorProps) {
   const self = useCollaborationStore((state) => state.self)
   const collab = useRichTextCollab(sectionKey, relativePath, self, entryId)
+  const loading = useRichTextSession((s) => !!s.session && !s.ready)
+
+  if (loading)
+    return (
+      <Skeleton
+        aria-busy='true'
+        aria-label='正在同步正文'
+        className='min-h-24'
+      />
+    )
 
   return (
     <SimpleEditor

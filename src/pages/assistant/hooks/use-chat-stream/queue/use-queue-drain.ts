@@ -7,15 +7,15 @@ import {
   getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
   updateConversationDraft,
-} from '@/modules/assistant/flows/sessions'
+} from '@/modules/assistant/store'
 import {
   saveMessageUpdate,
   keepUnsavedReply,
 } from '../../../runtime/message-persistence'
 import { recoverAssistantReply } from '@/modules/assistant/flows/reply'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import { getErrorMessage } from '@/utils/error'
-import useAssistantStore from '../../../store'
+import useAssistantStore from '@/modules/assistant/store'
 
 export function useQueueDrain(runSend: ReturnType<typeof useRunSend>) {
   const drainQueue = useCallback(

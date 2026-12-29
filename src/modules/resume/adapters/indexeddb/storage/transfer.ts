@@ -118,7 +118,7 @@ export async function migrateOfflineResumesToCloud(
       throw new Error('登录状态已改变，请使用发起同步时的账号重试')
   }
 
-  await assertOwner()
+  if (expectedOwner) await assertOwner()
 
   const selected = new Set(selectedIds)
   const pending = new Set(selected)
@@ -129,8 +129,6 @@ export async function migrateOfflineResumesToCloud(
     let confirmed = false
 
     try {
-      await assertOwner()
-
       const resume = await read(id)
 
       if (!resume) return { id, status: 'missing' }
@@ -167,7 +165,6 @@ export async function migrateOfflineResumesToCloud(
       )
         throw new Error('尚未确认云端源简历，请先同步源简历')
 
-      await assertOwner()
       target.assertCurrent?.()
       targetId = target.targetId
 
@@ -186,13 +183,10 @@ export async function migrateOfflineResumesToCloud(
 
       confirmed = true
       await assertOwner()
-      target.assertCurrent?.()
+      // 预留确认、准备数据复制和最终删除各自在事务提交前校验活动账号。
       await target.markConfirmed?.()
-      target.assertCurrent?.()
       await target.copyPreparation()
-      target.assertCurrent?.()
       await receipt.verifyBeforeCleanup()
-      target.assertCurrent?.()
       await target.verifyPreparation?.()
 
       const [removal] = await deleteOfflineResumes({

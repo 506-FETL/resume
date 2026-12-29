@@ -19,12 +19,12 @@ import { getUserDisplayName } from '@/modules/identity/flows/hooks/use-current-u
 import { sanitizeAppRedirect } from '@/modules/identity/application/auth/redirect'
 import { CollaborationOperationError } from '@/modules/collaboration/contracts/errors'
 import { getStoredSessionRole } from '@/modules/collaboration/adapters/connections'
-import { useCollaborationStore } from '@/modules/collaboration/flows/session'
+import { useCollaborationStore } from '@/modules/collaboration/store/session'
 import { isResumeNotFoundError } from '@/modules/resume/contracts/identity'
-import useResumeConfigStore from '@/store/resume/config'
-import useCurrentResumeStore from '@/store/resume/current'
-import useResumeStore from '@/store/resume/form'
-import useUserStore from '@/store/user'
+import useResumeConfigStore from '@/modules/resume/store/config'
+import useCurrentResumeStore from '@/modules/resume/store/current'
+import useResumeStore from '@/modules/resume/store/form'
+import useUserStore from '@/modules/identity/store'
 import { getErrorMessage } from '@/utils/error'
 
 export function useResumeLoader() {

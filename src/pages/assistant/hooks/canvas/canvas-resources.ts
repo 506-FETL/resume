@@ -1,11 +1,10 @@
 import { invalidateCanvasResumes } from './canvas-resume'
 import { create } from 'zustand'
-import { ReadCache } from '@/lib/data/read-cache'
+import { refreshQueries, workspaceQueryClient } from '@/lib/data/query-client'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
-import type { AssistantJobOverview } from '@/modules/tracker/contracts/reads'
 import { listAssistantJobOverviews } from '@/modules/tracker/adapters/jobs-service'
-import useTrackerStore from '@/store/tracker'
-import useUserStore from '@/store/user'
+import useTrackerStore from '@/modules/tracker/store'
+import useUserStore from '@/modules/identity/store'
 
 export const useCanvasResources = create(() => ({
   generation: 0,
@@ -17,16 +16,6 @@ let owner = useUserStore.getState().currentUser?.id ?? null
 
 const BOARD_PAGE_SIZE = 20
 
-type BoardPage = {
-  rows: AssistantJobOverview[]
-  hasMore: boolean
-}
-
-const boardPages = new ReadCache<number, BoardPage>({
-  ttlMs: 30_000,
-  capacity: 8,
-})
-
 export function invalidateCanvasSnapshot(resumeId?: string) {
   invalidateCanvasResumes(resumeId)
 
@@ -36,7 +25,7 @@ export function invalidateCanvasSnapshot(resumeId?: string) {
 }
 
 export function invalidateCanvasBoard() {
-  boardPages.clear()
+  refreshQueries({ queryKey: ['assistant-board', owner] })
 
   useCanvasResources.setState((state) => ({
     boardRevision: state.boardRevision + 1,
@@ -48,6 +37,7 @@ useUserStore.subscribe((state) => {
 
   if (nextOwner === owner) return
 
+  workspaceQueryClient.removeQueries({ queryKey: ['assistant-board'] })
   owner = nextOwner
   invalidateCanvasSnapshot()
   invalidateCanvasBoard()
@@ -60,16 +50,15 @@ useTrackerStore.subscribe((state, previous) => {
   if (state.jobs !== previous.jobs) invalidateCanvasBoard()
 })
 
-export function loadCanvasBoard(page: number) {
-  return boardPages.read(page, async () => {
-    const rows = await listAssistantJobOverviews(
-      BOARD_PAGE_SIZE + 1,
-      page * BOARD_PAGE_SIZE,
-    )
+export async function loadCanvasBoard(page: number) {
+  const rows = await listAssistantJobOverviews(
+    BOARD_PAGE_SIZE + 1,
+    page * BOARD_PAGE_SIZE,
+  )
 
-    return {
-      rows: rows.slice(0, BOARD_PAGE_SIZE),
-      hasMore: rows.length > BOARD_PAGE_SIZE,
-    }
-  })
+  return {
+    page,
+    rows: rows.slice(0, BOARD_PAGE_SIZE),
+    hasMore: rows.length > BOARD_PAGE_SIZE,
+  }
 }

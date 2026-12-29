@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
+import QueryProvider from '@/lib/data/query-provider'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { IncompleteShareCreation } from '@/modules/share/contracts/publication'
 import { fixed, version } from '@/modules/share/flows/__SPEC__/fixtures'
-import { createShareStore } from '@/store/share/state'
+import { createShareStore } from '@/modules/share/store/state'
 import { bindReleaseCreation } from '@/modules/share/application/create-release'
 import {
-  created,
   creationPorts,
   frozen,
   source,
@@ -23,7 +23,7 @@ vi.mock('@/modules/resume/adapters/supabase/catalog/share', () => ({
   listShareVersionOptions: async () => [version],
 }))
 
-vi.mock('@/store/user', () => ({
+vi.mock('@/modules/identity/store', () => ({
   default: Object.assign(
     (select: (s: object) => unknown) =>
       select({ currentUser: { id: 'owner' }, accountRevision: 1 }),
@@ -48,6 +48,7 @@ it('保存历史后遇到超时，保留表单并选择已冻结版本，只在�
       resumeId='resume'
       onCreate={submit}
     />,
+    { wrapper: QueryProvider },
   )
 
   fireEvent.click(screen.getByRole('radio', { name: '正式投递' }))
@@ -93,6 +94,7 @@ it('原投递版本已失效后不能沿用失效的操作，重新选择版本�
       resumeId='resume'
       onCreate={submit}
     />,
+    { wrapper: QueryProvider },
   )
 
   fireEvent.click(screen.getByRole('radio', { name: '正式投递' }))
@@ -152,6 +154,7 @@ it('换设备发现待设密的旧链接，重复提交不新建、不自动确�
       resumeId='resume'
       onCreate={submit}
     />,
+    { wrapper: QueryProvider },
   )
 
   const form = container.querySelector('form')!
@@ -200,6 +203,7 @@ it.each(['frozen', 'freeze-unknown', 'recovered'] as const)(
         resumeId='resume'
         onCreate={submit}
       />,
+      { wrapper: QueryProvider },
     )
 
     fireEvent.click(screen.getByRole('radio', { name: '正式投递' }))
@@ -248,15 +252,14 @@ it.each([
       }),
     )
 
-    ports.freezeSaved
-      .mockRejectedValueOnce(Error('回执丢失'))
-      .mockImplementation(async ({ command, displayName }) => ({
-        ...frozen,
-        snapshot: command.snapshot,
-        displayName,
-      }))
+    ports.insert.mockRejectedValueOnce(Error('回执丢失'))
 
-    ports.read.mockResolvedValue({ ...created, label: '新设置' })
+    ports.projectFreeze.mockImplementation(async (freeze) => ({
+      freeze,
+      ...frozen,
+      snapshot: freeze.command.snapshot,
+      displayName: freeze.displayName,
+    }))
 
     const createResumeShareRelease = bindReleaseCreation(ports)
 
@@ -266,7 +269,6 @@ it.each([
       listResumeShares: vi.fn(),
       readShareManagementPage: vi.fn(),
       readShareManagementCounts: vi.fn(),
-      clearOptionPages: vi.fn(),
       loadCreation: async () => ({ createResumeShareRelease }),
       loadOwnerActions: vi.fn(),
       loadPublication: vi.fn(),
@@ -295,7 +297,7 @@ it.each([
       />
     )
 
-    const { container, rerender } = render(form())
+    const { container, rerender } = render(form(), { wrapper: QueryProvider })
 
     const click = async (role: string, name: string | RegExp) =>
       fireEvent.click(await screen.findByRole(role, { name }))
@@ -337,12 +339,12 @@ it.each([
     submit()
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '上次投递的版本尚未确认',
+      '上次投递结果尚未确认',
     )
 
-    expect(ports.freezeSaved).toHaveBeenCalledOnce()
+    expect(ports.projectFreeze).toHaveBeenCalledOnce()
     expect(ports.prepareFreeze).toHaveBeenCalledOnce()
-    expect(ports.insert).not.toHaveBeenCalled()
+    expect(ports.insert).toHaveBeenCalledOnce()
 
     if (choice === '原稿') {
       await click('button', '继续用原稿创建')
@@ -351,13 +353,13 @@ it.each([
       submit()
     }
 
-    await waitFor(() => expect(ports.insert).toHaveBeenCalledOnce())
+    await waitFor(() => expect(ports.insert).toHaveBeenCalledTimes(2))
 
     await waitFor(() =>
       expect(screen.getByRole('radio', { name: '请人审阅' })).toBeChecked(),
     )
 
-    const [first, next] = ports.freezeSaved.mock.calls.map(
+    const [first, next] = ports.projectFreeze.mock.calls.map(
       ([pending]) => pending.command,
     )
 
@@ -370,6 +372,7 @@ it.each([
         snapshot: expect.objectContaining({ title: choice }),
       }),
       expect.objectContaining({ label: '新设置' }),
+      expect.any(Function),
     )
   },
 )

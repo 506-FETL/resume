@@ -1,14 +1,11 @@
-import { VersionFreezeRejected } from '@/modules/resume/contracts/history'
 import { validateLinkSettings } from '../domain/link'
 import { sharePurposeDefaults } from '../domain/purpose'
 import { confirmsVersion, matchesSettings } from '../domain/receipt'
 import {
   IncompleteShareCreation,
-  ShareActivationRejected,
   ShareInsertRejected,
   ShareOperationChanged,
   type CreationSettings,
-  type FrozenVersion,
   type PublicationScope,
   type PublicationTarget,
   type PublicationWrite,
@@ -19,21 +16,13 @@ import type {
   ResolvedResumeShareRelease,
   ResumeShareRecord,
 } from '../contracts/share.types'
-import type {
-  createCreationJournal,
-  CreationAttempt,
-  PendingFreeze,
-} from './creation-recovery'
-import {
-  acknowledge,
-  selectPublication,
-  type RecoveryPorts,
-} from './publication-recovery'
+import type { createCreationJournal, PendingFreeze } from './creation-recovery'
+import { selectPublication, type RecoveryPorts } from './publication-recovery'
 
-interface FreezeProgress {
-  assertCurrent(ownerId?: string): void
-  onFrozen(version: FrozenVersion): void
-}
+export type PreparedFreeze = Omit<
+  ResolvedResumeShareRelease,
+  'source' | 'versionId' | 'documentRevision'
+> & { freeze: PendingFreeze }
 
 export interface CreationContext extends PublicationScope {
   journal: ReturnType<typeof createCreationJournal>
@@ -50,10 +39,7 @@ interface CreateReleasePorts extends RecoveryPorts {
     versionName: string,
     companyId: string | null,
   ): Promise<PendingFreeze>
-  freezeSaved(
-    pending: PendingFreeze,
-    progress: FreezeProgress,
-  ): Promise<ResolvedResumeShareRelease>
+  projectFreeze(pending: PendingFreeze): Promise<PreparedFreeze>
   resolveSource(
     resumeId: string,
     input: CreateShareReleaseSource,
@@ -63,16 +49,10 @@ interface CreateReleasePorts extends RecoveryPorts {
   issueOperationId(): string
   insert(
     resumeId: string,
-    release: ResolvedResumeShareRelease,
+    release: ResolvedResumeShareRelease | PreparedFreeze,
     settings: CreationSettings & { token: string } & PublicationWrite,
-  ): Promise<string>
-  activate(
-    shareId: string,
-    settings: { activationOperationId: string; password: string },
-    assertCurrent?: PublicationScope['assertCurrent'],
-  ): Promise<number>
-  read(shareId: string): Promise<ResumeShareRecord>
-  cancelPending(shareId: string, operationId: string): Promise<void>
+    assertCurrent: PublicationScope['assertCurrent'],
+  ): Promise<ResumeShareRecord>
 }
 
 type Plan = Awaited<ReturnType<typeof selectPublication>>
@@ -131,197 +111,9 @@ async function resolveFreeze(
       pending = { ...pending, replaceOperationId: plan.replaceOperationId }
       plan.previous?.finish('removed')
     }
-
-    attempt.requestFreeze(pending)
   }
 
-  function onFrozen(version: FrozenVersion) {
-    assertCurrent(target.ownerId)
-
-    // 云端确认后立即释放快照并刷新候选，即使后面模板转换失败也不能重复冻结。
-    if (attempt.confirmFreeze(pending.command.operationId, version))
-      context.invalidateVersions()
-  }
-
-  try {
-    const release = await ports.freezeSaved(pending, {
-      assertCurrent,
-      onFrozen,
-    })
-
-    assertCurrent(target.ownerId)
-
-    if (
-      release.source.kind !== 'history' ||
-      release.source.versionId !== release.versionId
-    )
-      throw new Error('未收到固定版本')
-
-    onFrozen(release.source)
-
-    return release
-  } catch (error) {
-    assertCurrent()
-
-    if (
-      error instanceof VersionFreezeRejected &&
-      attempt.receipt.phase === 'freeze-unknown'
-    ) {
-      if (error.reason === 'removed' || error.reason === 'conflict')
-        attempt.invalidateFreeze()
-      else if (receipt.phase !== 'freeze-unknown') attempt.finish('removed')
-    }
-
-    throw error
-  }
-}
-
-async function activateCreatedLink(
-  ports: CreateReleasePorts,
-  context: CreationContext,
-  attempt: CreationAttempt,
-  shareId: string,
-  password: string,
-) {
-  const { assertCurrent } = context
-  const { receipt, frozen } = attempt
-
-  if (receipt.phase !== 'insert-unknown') throw attempt.incomplete()
-
-  attempt.trackLink('activation-unknown', shareId)
-
-  try {
-    return await ports.activate(
-      shareId,
-      { activationOperationId: receipt.operationId, password },
-      assertCurrent,
-    )
-  } catch (error) {
-    assertCurrent()
-
-    // 只有明确拒绝才允许清理。未确认、切换账户或已由所有者处理时先核实。
-    if (
-      !(error instanceof ShareActivationRejected) ||
-      attempt.receipt.phase !== 'activation-unknown'
-    )
-      throw error
-
-    attempt.trackLink('cleanup-unknown', shareId)
-
-    try {
-      await ports.cancelPending(shareId, receipt.operationId)
-    } catch {
-      throw error
-    }
-
-    assertCurrent()
-    attempt.finish('removed')
-    await acknowledge(ports, context, receipt.operationId, 'removed', null)
-
-    if (frozen) throw new IncompleteShareCreation('frozen', frozen, error)
-
-    throw error
-  }
-}
-
-async function insertLink(
-  ports: CreateReleasePorts,
-  context: CreationContext,
-  attempt: CreationAttempt,
-  release: ResolvedResumeShareRelease,
-  settings: CreationSettings,
-) {
-  const { ownerId, resumeId, jobId } = attempt.target
-  const operationId = attempt.operationId ?? ports.issueOperationId()
-  const token = ports.issueToken()
-  const { assertCurrent } = context
-  const fromFreeze = Boolean(attempt.frozen)
-
-  assertCurrent(ownerId)
-
-  attempt.publish(token, operationId)
-
-  try {
-    return await ports.insert(resumeId, release, {
-      ...settings,
-      token,
-      ownerId,
-      operationId,
-      jobId,
-      fromFreeze,
-    })
-  } catch (error) {
-    assertCurrent()
-
-    if (error instanceof ShareInsertRejected) {
-      if (error instanceof ShareOperationChanged) {
-        attempt.finish('removed')
-
-        throw new IncompleteShareCreation('changed', undefined, error)
-      }
-
-      attempt.rejectLink()
-    }
-
-    throw error
-  }
-}
-
-async function publish(
-  ports: CreateReleasePorts,
-  context: CreationContext,
-  attempt: CreationAttempt,
-  release: ResolvedResumeShareRelease,
-  settings: CreationSettings,
-  password: string | null | undefined,
-) {
-  const { assertCurrent } = context
-  const { target } = attempt
-
-  const shareId = await insertLink(ports, context, attempt, release, settings)
-
-  assertCurrent(target.ownerId)
-
-  const activatedRevision = password
-    ? await activateCreatedLink(ports, context, attempt, shareId, password)
-    : undefined
-
-  assertCurrent(target.ownerId)
-  attempt.trackLink('read-unknown', shareId)
-
-  const record = await ports.read(shareId)
-
-  assertCurrent(record.user_id)
-
-  const { receipt } = attempt
-
-  if (receipt.phase !== 'read-unknown') throw attempt.incomplete()
-
-  if (
-    record.id !== shareId ||
-    record.token !== receipt.token ||
-    !matchesSettings(record, settings) ||
-    record.resume_id !== target.resumeId ||
-    record.user_id !== target.ownerId ||
-    !record.is_active ||
-    record.has_password !== Boolean(password) ||
-    (activatedRevision !== undefined &&
-      record.settings_revision !== activatedRevision) ||
-    !confirmsVersion(record, release)
-  )
-    throw new Error('分享链接与提交版本不一致')
-
-  attempt.finish('completed')
-
-  await acknowledge(
-    ports,
-    context,
-    receipt.operationId,
-    'published',
-    record.settings_revision,
-  )
-
-  return record
+  return ports.projectFreeze(pending)
 }
 
 export function bindReleaseCreation(ports: CreateReleasePorts) {
@@ -332,8 +124,6 @@ export function bindReleaseCreation(ports: CreateReleasePorts) {
     context: CreationContext,
   ): Promise<ResumeShareRecord> {
     const { assertCurrent } = context
-
-    assertCurrent()
 
     const user = await ports.currentUser()
 
@@ -350,7 +140,7 @@ export function bindReleaseCreation(ports: CreateReleasePorts) {
 
     const job = options.jobId ? await ports.readJob(options.jobId) : null
 
-    assertCurrent(user.id)
+    if (job) assertCurrent(user.id)
 
     if (job && (job.id !== options.jobId || job.resumeId !== resumeId))
       throw new Error('岗位准备中的简历已更换，请重新打开分享')
@@ -365,7 +155,7 @@ export function bindReleaseCreation(ports: CreateReleasePorts) {
       showPhone: policy.showPhone,
       showEmail: policy.showEmail,
       allowComments: policy.allowComments,
-      activate: !options.password,
+      password: options.password ?? null,
     }
 
     const target: PublicationTarget = {
@@ -406,38 +196,89 @@ export function bindReleaseCreation(ports: CreateReleasePorts) {
           : await ports.resolveSource(resumeId, input, assertCurrent)
 
       if (
-        (target.kind === 'history' &&
+        !('freeze' in release) &&
+        ((target.kind === 'history' &&
           (release.source.kind !== 'history' ||
-            release.versionId !== target.versionId ||
-            release.source.versionId !== target.versionId)) ||
-        (target.kind === 'current' && release.source.kind !== 'current')
+            release.versionId !== target.versionId)) ||
+          (target.kind === 'current' && release.source.kind !== 'current'))
       )
         throw new Error('分享版本已变化，请重新选择')
 
       assertCurrent(user.id)
 
-      return await publish(
-        ports,
-        context,
-        attempt,
+      const token = ports.issueToken()
+
+      if ('freeze' in release && attempt.receipt.phase === 'preparing')
+        attempt.requestFreeze(release.freeze)
+
+      const operationId = attempt.operationId ?? ports.issueOperationId()
+
+      if (!('freeze' in release)) attempt.publish(token, operationId)
+
+      const record = await ports.insert(
+        resumeId,
         release,
-        settings,
-        options.password,
+        {
+          ...settings,
+          token,
+          ownerId: user.id,
+          operationId,
+          jobId: target.jobId,
+          fromFreeze: plan.kind === 'recover',
+        },
+        assertCurrent,
       )
+
+      assertCurrent(record.user_id)
+
+      if (
+        attempt.receipt.phase === 'removed' ||
+        record.resume_id !== resumeId ||
+        record.user_id !== user.id ||
+        record.token !== token ||
+        !record.is_active ||
+        record.has_password !== Boolean(settings.password) ||
+        !matchesSettings(record, settings) ||
+        ('freeze' in release
+          ? record.source.kind !== 'history' ||
+            record.versionId !== record.source.versionId
+          : !confirmsVersion(record, release))
+      )
+        throw new Error('分享链接与提交版本不一致')
+
+      attempt.finish('completed')
+
+      if ('freeze' in release) context.invalidateVersions()
+
+      // 先交付已确认的链接。若确认通知丢失，下一次发布会收到原操作的检查点。
+      ports
+        .acknowledge(operationId, 'published', record.settings_revision)
+        .catch(() => {
+          console.warn('分享已创建，下次提交时将重新核实')
+        })
+
+      return record
     } catch (error) {
       assertCurrent()
 
       if (
         error instanceof IncompleteShareCreation ||
-        (error instanceof VersionFreezeRejected &&
+        error instanceof ShareOperationChanged
+      ) {
+        attempt.finish('removed')
+
+        if (error instanceof ShareOperationChanged)
+          throw new IncompleteShareCreation('changed', undefined, error)
+
+        throw error
+      }
+      if (
+        error instanceof ShareInsertRejected &&
+        (attempt.receipt.phase === 'insert-unknown' ||
           attempt.receipt.phase === 'freeze-unknown')
       )
-        throw error
-      if (
-        attempt.receipt.phase === 'preparing' ||
-        attempt.receipt.phase === 'removed' ||
-        attempt.receipt.phase === 'completed'
-      )
+        attempt.rejectLink()
+      if (['preparing', 'removed', 'completed'].includes(attempt.receipt.phase))
         throw error
 
       throw attempt.incomplete(error)

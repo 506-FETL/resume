@@ -7,7 +7,7 @@ import {
 } from '@/modules/resume/adapters/indexeddb/__SPEC__/memory-database'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 import * as defaults from '@/modules/template/application/default-selection'
-import { downloadBackup } from '@/modules/library/adapters/local-documents'
+import { downloadBackup } from '@/modules/resume/library/adapters/local-documents'
 
 const link = { href: '', download: '', click: vi.fn() }
 const snapshot = buildResumeSnapshot({ templateBinding: binding })
@@ -55,7 +55,7 @@ it('备份分包加载失败不读取、不补写旧稿，恢复后可以重试'
   vi.resetModules()
 
   const { downloadBackup: coldDownload } =
-    await import('@/modules/library/adapters/local-documents')
+    await import('@/modules/resume/library/adapters/local-documents')
 
   seedLegacy()
 

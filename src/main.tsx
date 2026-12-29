@@ -1,5 +1,5 @@
 import { prepareWorkspaceTransport } from './app/runtime/supabase'
-import { startDiagnostics, record } from './lib/diagnostics'
+import { startDiagnostics, record, backgroundFailure } from './lib/diagnostics'
 import { StrictMode } from 'react'
 import { FinishOpening } from '@/app/first-open/finish-opening'
 import { preload } from 'react-dom'
@@ -46,12 +46,12 @@ if (pathname === '/' && hasAuthCallback) {
 
 // 先发起认证，避免外壳先挂载后访客还要等待身份骨架退出。界面不等待认证结果。
 if (!isPublicHome && !hasAuthCallback) prepareWorkspaceTransport()
-if (!isPublicHome) authSession.load().catch(() => {})
+if (!isPublicHome) authSession.load().catch(backgroundFailure.script)
 
 if (route.startSession) {
   import('./modules/identity/flows/components/auth-session/subscription')
     .then(({ startAuthSession }) => startAuthSession())
-    .catch(() => {})
+    .catch(backgroundFailure.script)
 }
 
 const loadWorkspaceApp = () => import('./workspace-app')
@@ -67,7 +67,7 @@ const preparation =
   !search &&
   !hash &&
   document.getElementById('first-resume')
-    ? import('@/routes/workspace/first-resume').catch(() => undefined)
+    ? import('@/routes/workspace/first-resume').catch(backgroundFailure.script)
     : undefined
 
 async function loadPage() {
@@ -94,7 +94,7 @@ async function loadPage() {
   }
 
   const shell = !route.isShareView
-    ? dashboardShell.load().catch(() => {})
+    ? dashboardShell.load().catch(backgroundFailure.script)
     : undefined
 
   const page = preloadPage(route)

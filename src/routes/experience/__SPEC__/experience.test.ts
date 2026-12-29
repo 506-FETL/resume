@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, test, vi } from 'vitest'
 import { selectExperienceArchive } from '../prepare'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 
 test('慢分包返回前离开又后退，只订阅一次并在离开时释放', async () => {
   const url = window.location.href

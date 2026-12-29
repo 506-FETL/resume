@@ -2,7 +2,7 @@ import type { useQueueDrain } from './use-queue-drain'
 import { interruption } from '../response/interruption'
 import { useCallback } from 'react'
 import { assistantRunner as runner } from '@/modules/assistant/flows/tools/assistant-run'
-import useAssistantStore from '../../../store'
+import useAssistantStore from '@/modules/assistant/store'
 
 export function useQueueActions(drainQueue: ReturnType<typeof useQueueDrain>) {
   const resumeQueue = useCallback(() => {

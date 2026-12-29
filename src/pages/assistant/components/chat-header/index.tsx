@@ -7,7 +7,7 @@ import { SidebarTrigger } from '@/components/ui/sidebar'
 import { SnowflakeIcon } from '@/components/ui/snowflake-icon'
 import { cn } from '@/lib/utils'
 import { useWinterScene } from '../../hooks/use-winter-scene'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 import ConversationNavigation from '../conversation-navigation'
 
 export default function ChatHeader() {

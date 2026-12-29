@@ -13,6 +13,18 @@ async function installSubmissionWorkflow(client: Client) {
       file_size_limit bigint, allowed_mime_types text[]
     );
     CREATE TABLE storage.objects (bucket_id text, name text);
+    -- 用事务内表观察调度，不启动定时任务，也不发出 HTTP 请求。
+    CREATE SCHEMA cron;
+    CREATE SCHEMA vault;
+    CREATE SCHEMA net;
+    CREATE TABLE vault.decrypted_secrets(name text, decrypted_secret text);
+    CREATE TABLE net.requests (endpoint text, payload jsonb);
+    CREATE FUNCTION cron.schedule(text,text,text) RETURNS bigint LANGUAGE sql AS
+      $$ SELECT 1::bigint $$;
+    CREATE FUNCTION net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds integer)
+      RETURNS bigint LANGUAGE sql AS $$
+        INSERT INTO net.requests VALUES (url, body) RETURNING 1::bigint
+      $$;
   `)
 
   for (const name of [
@@ -32,7 +44,11 @@ async function installSubmissionWorkflow(client: Client) {
     '20261223051000_tracker_workflow_integrity',
     '20261223075000_confirmed_tracker_deletion',
     '20261223075100_confirmed_tracker_fields',
+    '20261223075200_submission_detail_corrections',
     '20261223090000_submission_source_revision',
+    '20261229112000_submission_material',
+    '20261229115900_tracker_event_labels',
+    '20261229120000_submission_cleanup',
   ]) {
     const file = new URL(
       `../../supabase/migrations/${name}.sql`,
@@ -41,8 +57,36 @@ async function installSubmissionWorkflow(client: Client) {
 
     const migration = await readFile(file, 'utf8')
 
+    if (name === '20261229112000_submission_material') {
+      await client.query(
+        await readFile(
+          new URL('./submission-upgrade.sql', import.meta.url),
+          'utf8',
+        ),
+      )
+    }
+
     await client.query(migration.replace(/^begin;([\s\S]*)commit;\s*$/i, '$1'))
   }
+
+  await client.query(`do $test$
+    declare
+      old submission_upgrade%rowtype;
+      repeated jsonb;
+    begin
+      select * into strict old from submission_upgrade;
+      assert to_regclass('public.job_submission_correction_receipts') is null;
+      assert not has_table_privilege('service_role','private.retired_submission_corrections','select,insert,update,delete');
+      assert exists (select 1 from private.retired_submission_corrections where operation_id=old.operation_id);
+      set local role service_role;
+      repeated := public.save_job_submission_material(
+        old.owner_id,old.submission_id,old.job_id,old.input,old.material,true,true,'核对原件'
+      );
+      assert repeated->>'correctionOperationId'=old.operation_id::text;
+      reset role;
+      assert (select count(*) from private.retired_submission_corrections)=1;
+    end
+  $test$;`)
 }
 
 export async function checkSubmissionSource(client: Client) {
@@ -191,7 +235,9 @@ export async function checkSubmissionSource(client: Client) {
     const saved = await client.query(
       `SELECT s.id, s.request_payload #>> '{input,sourceUpdatedAt}' AS revision,
               s.snapshot #>> '{basics,name}' AS name, c.status,
-              c.workflow_revision::int AS workflow, jsonb_array_length(c.activities) AS events
+              c.workflow_revision::int AS workflow, jsonb_array_length(c.activities) AS events,
+              c.activities #>> '{-1,from_stage}' AS source, c.activities #>> '{-1,to_stage}' AS target,
+              c.activities #>> '{-1,label}' AS label
        FROM public.job_submissions s JOIN public.company c ON c.id = s.job_id
        WHERE s.user_id = $1`,
       [account],
@@ -205,8 +251,146 @@ export async function checkSubmissionSource(client: Client) {
         status: 'applied',
         workflow: 1,
         events: 1,
+        source: 'saved',
+        target: 'applied',
+        label: '',
       },
     ])
+
+    await client.query('SAVEPOINT reopen')
+    await client.query('RESET ROLE')
+
+    await client.query("SELECT set_config('request.jwt.claim.sub',$1,true)", [
+      account,
+    ])
+
+    await client.query('SET LOCAL ROLE authenticated')
+
+    await client.query(
+      `SELECT public.write_tracker_workflow($1,1,jsonb_build_object(
+        'status','rejected',
+        'stage_details',c.stage_details || '[{"stage":"rejected","status":"已拒绝","notes":"","source_stage":"applied"}]'::jsonb,
+        'interview_sub_stages','[]'::jsonb,
+        'activities',c.activities || jsonb_build_array(jsonb_build_object(
+          'id',gen_random_uuid(),'type','status_change','from_stage','applied','to_stage','rejected','label','旧的结束文字'
+        ))
+      )) FROM public.company c WHERE id=$1`,
+      [job],
+    )
+
+    const event = randomUUID()
+
+    const reopen = () =>
+      client.query(
+        "SELECT activities,interview_sub_stages,workflow_revision::int AS revision FROM public.reopen_tracker_process($1,$2,'interview',current_date,'补面',2,false)",
+        [job, event],
+      )
+
+    const {
+      rows: [resumed],
+    } = await reopen()
+
+    assert.equal(resumed.revision, 3)
+    assert.equal(resumed.activities.at(-2).label, '旧的结束文字')
+    assert.equal(resumed.activities.at(-1).label, '')
+    assert.equal(resumed.activities.at(-1).note, '补面')
+
+    assert.equal(
+      resumed.activities.at(-1).resume_details.source_stage,
+      'applied',
+    )
+
+    assert.equal(resumed.interview_sub_stages.at(-1).origin, 'workflow_resume')
+    assert.deepEqual((await reopen()).rows[0], resumed)
+    await client.query('ROLLBACK TO SAVEPOINT reopen')
+
+    const correct = () =>
+      client.query(
+        "SELECT public.save_job_submission_material($1,$2,$3,$4,$5,true,true,'') AS receipt",
+        [
+          account,
+          submission,
+          job,
+          { expectedSupplementedAt: null, sourceUpdatedAt: revision },
+          material,
+        ],
+      )
+
+    const changed = (await correct()).rows[0].receipt
+
+    assert.ok(changed.supplemented_at)
+    assert.deepEqual((await correct()).rows[0].receipt, changed)
+
+    assert.deepEqual(
+      (
+        await client.query(
+          'select reason from public.job_submission_revisions where submission_id=$1',
+          [submission],
+        )
+      ).rows,
+      [{ reason: null }],
+    )
+
+    const newRevision = (
+      await client.query(
+        `UPDATE public.resume_config SET basics = '{"name":"后续编辑"}' WHERE resume_id = $1
+       RETURNING to_jsonb(updated_at) AS revision`,
+        [resume],
+      )
+    ).rows[0].revision
+
+    await conflict(
+      () =>
+        client.query(
+          "SELECT public.save_job_submission_material($1,$2,$3,$4,$5,true,true,'')",
+          [
+            account,
+            submission,
+            job,
+            { expectedSupplementedAt: null, sourceUpdatedAt: newRevision },
+            material,
+          ],
+        ),
+      'material_correction_stale',
+    )
+
+    const expected = {
+      submittedOn: input.submittedOn,
+      channel: input.channel,
+      note: input.note,
+    }
+
+    const details = (patch: Record<string, unknown>) =>
+      client.query(
+        "SELECT public.update_job_submission_details($1,$2,$3,'') AS saved",
+        [account, submission, { expected, ...expected, ...patch }],
+      )
+
+    await details({ channel: '面试官' })
+
+    const updated = (await details({ note: '已确认' })).rows[0].saved
+
+    assert.equal(updated.channel, '面试官')
+    assert.equal(updated.note, '已确认')
+
+    const dated = await details({ submittedOn: '2026-12-23' })
+
+    assert.equal(dated.rows[0].saved.submitted_on, '2026-12-23')
+    await client.query('savepoint stale_note')
+    await assert.rejects(details({ note: '过期编辑' }), { code: 'PS409' })
+    await client.query('rollback to savepoint stale_note')
+
+    assert.equal(
+      (
+        await client.query(
+          'select count(*)::int as n from public.job_submission_revisions',
+        )
+      ).rows[0].n,
+      1,
+    )
+
+    const uploaded = randomUUID()
+    const live = account + '/' + uploaded + '/a.pdf'
 
     const exempt = await client.query(
       `INSERT INTO public.job_submissions (
@@ -216,12 +400,90 @@ export async function checkSubmissionSource(client: Client) {
        ) VALUES
          (gen_random_uuid(),$1,$2,$3,3,'platform','{}',current_date,'{}','{}',NULL,NULL,NULL,NULL,NULL),
          (gen_random_uuid(),$1,$2,NULL,NULL,'pending','{}',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),
-         (gen_random_uuid(),$1,$2,NULL,NULL,'file','{}',NULL,NULL,NULL,'draft','a.pdf','application/pdf',1,repeat('a',64))`,
-      [account, secondJob, resume],
+         ($4,$1,$2,NULL,NULL,'file','{}',NULL,NULL,NULL,$5,'a.pdf','application/pdf',1,repeat('a',64))`,
+      [account, secondJob, resume, uploaded, live],
     )
 
     assert.equal(exempt.rowCount, 3)
+    await checkSubmissionCleanup(client, account, uploaded, live)
   } finally {
     await client.query('ROLLBACK')
   }
+}
+
+async function checkSubmissionCleanup(
+  client: Client,
+  owner: string,
+  id: string,
+  live: string,
+) {
+  const orphan = owner + '/' + id + '/old.docx'
+
+  await client.query('RESET ROLE')
+
+  await client.query(
+    'INSERT INTO private.deleted_submission_files(owner_id, submission_id, file_path) VALUES ($1,$2,$3),($1,$2,$4)',
+    [owner, id, live, orphan],
+  )
+
+  await client.query(
+    "INSERT INTO storage.objects VALUES ('job-submission-materials',$1),('job-submission-materials',$2)",
+    [live, orphan],
+  )
+
+  const dispatch = async () =>
+    (await client.query('SELECT private.dispatch_submission_cleanup() AS n'))
+      .rows[0].n
+
+  assert.equal(await dispatch(), 0)
+
+  await client.query(`INSERT INTO vault.decrypted_secrets VALUES
+    ('resume_backend_project_url','https://local-fixture.supabase.co'),
+    ('resume_backend_maintenance_token',repeat('a',40))`)
+
+  assert.equal(await dispatch(), 1)
+
+  assert.deepEqual((await client.query('SELECT * FROM net.requests')).rows, [
+    {
+      endpoint:
+        'https://local-fixture.supabase.co/functions/v1/job-submissions/cleanup',
+      payload: { owner },
+    },
+  ])
+
+  await client.query('SET LOCAL ROLE authenticated')
+
+  for (const routine of [
+    'private.dispatch_submission_cleanup()',
+    'public.pending_deleted_submission_files(null)',
+  ]) {
+    await client.query('SAVEPOINT denied')
+    await assert.rejects(client.query('SELECT ' + routine), { code: '42501' })
+    await client.query('ROLLBACK TO SAVEPOINT denied')
+  }
+
+  const queue = async () =>
+    (
+      await client.query(
+        'SELECT public.pending_deleted_submission_files($1) AS paths',
+        [owner],
+      )
+    ).rows[0].paths
+
+  await client.query('SET LOCAL ROLE service_role')
+  assert.deepEqual(await queue(), [orphan])
+  await client.query('RESET ROLE')
+  await client.query('DELETE FROM storage.objects WHERE name=$1', [orphan])
+  await client.query('SET LOCAL ROLE service_role')
+  assert.deepEqual(await queue(), [])
+  await client.query('RESET ROLE')
+
+  assert.deepEqual(
+    (
+      await client.query(
+        'SELECT file_path FROM private.deleted_submission_files',
+      )
+    ).rows,
+    [{ file_path: live }],
+  )
 }

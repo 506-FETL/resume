@@ -29,6 +29,7 @@ export interface InterviewSubStage {
   notes: string
   order: number
   is_history?: boolean
+  origin?: 'workflow_resume'
 }
 
 export interface StageDetail {

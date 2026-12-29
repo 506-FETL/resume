@@ -1,5 +1,6 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { loadComponent } from '@/lib/loading/load-component'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import { createResumePreviewStore } from './preview-cache-state'
 import { readResumePreviewSource } from './preview-source'
 
@@ -40,7 +41,7 @@ export const useResumePreviewStore = createResumePreviewStore(
           ),
         ])
           .then(([row, warmPreviewFont]) => warmPreviewFont(row, fontSignal))
-          .catch(() => {})
+          .catch(backgroundFailure.render)
       },
       ready: Promise.all([snapshotReady, loadRenderer()]).then(
         ([snapshot, { default: generateResumePreview }]) => {

@@ -10,7 +10,7 @@ import {
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
+import { isTrackerAccountScopeError } from '@/modules/tracker/store/account-scope'
 import useTrackerStore from '../../../store'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 

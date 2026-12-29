@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 import { expect, test, vi } from 'vitest'
 import { prepareFirstResume } from '../first-resume'
-import library from '@/store/resume-library/state'
+import library from '@/modules/resume/library/store'
 
-vi.mock('@/store/user', async () => {
+vi.mock('@/modules/identity/store', async () => {
   const { createStore } = await import('zustand/vanilla')
 
   return { default: createStore(() => ({ authStatus: 'anonymous' })) }
 })
 
-vi.mock('@/store/resume-library/state', async () => {
+vi.mock('@/modules/resume/library/store', async () => {
   const { createStore } = await import('zustand/vanilla')
 
   return {

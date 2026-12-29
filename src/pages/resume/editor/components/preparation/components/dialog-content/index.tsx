@@ -1,5 +1,5 @@
 import { Briefcase } from 'lucide-react'
-import type { ResumeProfile } from '@/modules/creation/contracts/drafts'
+import type { ResumeProfile } from '@/modules/resume/creation/contracts/drafts'
 import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { toast } from 'sonner'
@@ -37,7 +37,7 @@ import {
   clearImportedSource,
 } from '@/modules/optimization/flows/preparation/editor'
 import { usePreparationRecord } from '@/modules/optimization/flows/preparation/hooks'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 import { useResumeReviewStore } from '@/pages/resume/editor/review-store'
 
 interface PreparationContentProps {

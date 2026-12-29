@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type { ShareViewResult } from '@/modules/share/contracts/share.types'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useStore } from 'zustand'
@@ -130,7 +131,8 @@ export function useShareView(
     const generation = session.generation
 
     queueMicrotask(() => {
-      if (generation === session.generation) load().catch(() => undefined)
+      if (generation === session.generation)
+        load().catch(backgroundFailure.request)
     })
 
     return () => {
@@ -170,9 +172,7 @@ export function useShareView(
       )
         return
 
-      load(undefined, true)
-        .catch(() => undefined)
-        .finally(schedule)
+      load(undefined, true).catch(backgroundFailure.request).finally(schedule)
     }
 
     const visibility = () => {

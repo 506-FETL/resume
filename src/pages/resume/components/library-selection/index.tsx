@@ -3,7 +3,7 @@ import { ListChecks, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { deferDialog } from '@/components/deferred-dialog'
-import type { ResumeItem } from '@/store/resume-library/items/item'
+import type { ResumeItem } from '@/modules/resume/library/store/items/item'
 import type { LibrarySelection } from '../../hooks/use-library-selection'
 
 const SelectionDialog = deferDialog(

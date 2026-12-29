@@ -6,7 +6,7 @@ import {
   jobTerms,
   keywordPattern,
 } from '@/modules/optimization/domain/checks/job-terms'
-import get from 'lodash/get'
+import get from 'es-toolkit/compat/get'
 import { normalizeMultilineText } from '../analysis-rules/text'
 import { writingSamples } from './utils'
 

@@ -23,11 +23,10 @@ import {
 import useHistoryStore from '../store'
 import { resetHistoryOptions } from '../store/options'
 import History from '../index'
-import useCurrentResumeStore from '@/store/resume/current'
+import useCurrentResumeStore from '@/modules/resume/store/current'
 
 const runtime = vi.hoisted(() => ({
   reduce: true,
-  preload: vi.fn(),
   loadName: vi.fn(),
 }))
 
@@ -41,7 +40,7 @@ vi.mock('@/routes/resume/history', () => ({
   },
 }))
 
-vi.mock('@/store/resume/current', async () => {
+vi.mock('@/modules/resume/store/current', async () => {
   const { create } = await import('zustand')
 
   return {
@@ -59,15 +58,11 @@ vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => runtime.reduce,
 }))
 
-vi.mock('@/modules/tracker/flows/components/job-context/bar', () => ({
+vi.mock('@/app/job-context/bar', () => ({
   JobContextBar: () => null,
 }))
 
-vi.mock('@/store/resume/slices/document/template', () => ({
-  preloadTemplate: runtime.preload,
-}))
-
-vi.mock('@/store/resume-library', () => ({
+vi.mock('@/modules/resume/library/store', () => ({
   default: (read: (s: object) => unknown) =>
     read({
       templateNames: { default: { status: 'ready', name: '简约' } },

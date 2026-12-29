@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { setConfirmHandler } from '@/modules/assistant/flows/confirmation'
 import type { ConfirmDecision } from '@/modules/assistant/contracts/confirmation'
-import useAssistantStore from '../store'
+import useAssistantStore from '@/modules/assistant/store'
 
 export function useWriteConfirmBridge() {
   useEffect(() => {

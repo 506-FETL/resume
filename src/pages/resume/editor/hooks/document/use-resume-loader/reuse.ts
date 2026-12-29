@@ -1,7 +1,7 @@
 import type { CollaborationRoute, LoadedDocumentIdentity } from './route'
-import { useCollaborationStore } from '@/modules/collaboration/flows/session'
-import useResumeStore from '@/store/resume/form'
-import type useUserStore from '@/store/user'
+import { useCollaborationStore } from '@/modules/collaboration/store/session'
+import useResumeStore from '@/modules/resume/store/form'
+import type useUserStore from '@/modules/identity/store'
 
 export function canReuseLoadedDocument(
   route: CollaborationRoute,

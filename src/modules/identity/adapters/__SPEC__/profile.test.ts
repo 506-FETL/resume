@@ -64,11 +64,6 @@ it('只在 Auth 确认替换后清理本账号旧头像，不再读资料投影�
   expect(db.auth.updateUser).toHaveBeenCalledWith({
     data: {
       avatar_url: next,
-      gresume_profile_edit: {
-        field: 'avatar_url',
-        owner: 'owner',
-        expected: base + 'owner/auth.jpg',
-      },
     },
   })
 
@@ -145,11 +140,6 @@ it('会话失效时拒绝读取，修改名称以 Auth 返回值为准', async (
   expect(db.auth.updateUser).toHaveBeenCalledWith({
     data: {
       full_name: '白',
-      gresume_profile_edit: {
-        owner: 'owner',
-        field: 'full_name',
-        expected: '青',
-      },
     },
   })
 

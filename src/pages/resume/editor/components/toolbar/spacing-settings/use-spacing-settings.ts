@@ -8,7 +8,7 @@ import type {
 } from './fields'
 import type { KeyboardEvent } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import useResumeConfigStore from '@/store/resume/config'
+import useResumeConfigStore from '@/modules/resume/store/config'
 
 export function useSpacingSettings() {
   const {

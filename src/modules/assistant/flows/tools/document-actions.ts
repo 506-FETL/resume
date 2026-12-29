@@ -8,10 +8,10 @@ import {
   useCurrentResumeStore,
   useResumeStore,
   applyResumeFieldToDocument,
-} from '@/store/resume'
+} from '@/modules/resume/store'
 import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
 import type { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 
 export function captureResumeAccount() {
   const { currentUser, accountRevision } = useUserStore.getState()

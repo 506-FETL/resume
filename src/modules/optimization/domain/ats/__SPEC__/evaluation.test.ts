@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest'
 import { buildAtsAssessmentInput } from '../assessment-input'
-import { getResumeEvidenceStats } from '../evidence'
 import { buildFieldCatalog } from '../result/field-catalog'
 import { normalizeFindings } from '../result/normalize-findings'
 import { normalizeScores } from '../result/evaluation'
@@ -152,45 +151,6 @@ test('已有一种联系方式时不要求补第二种，空经历过滤后仍�
   expect(catalog.get('skill_specialty.skills[0].label')?.rawValue).toBe(
     'JavaScript',
   )
-})
-
-test('空简历不产生证据，描述占比只统计有正文的经历，方向按岗位匹配', () => {
-  expect(getResumeEvidenceStats(createBlankResume())).toEqual({
-    evidenceCount: 0,
-    substantiveRatio: 0,
-    impactEvidenceRatio: 0,
-    positioningConsistency: 0,
-  })
-
-  const { content } = parseResumeText(
-    [
-      '求职意向：前端开发',
-      '教育背景',
-      '青山大学 | 数学 | 本科',
-      '工作经历',
-      '海风公司 | 前端开发',
-      '负责设计并开发版本对比工具，交付给团队后将复核时间降低了 30%',
-      '项目经历',
-      '项目名称：个人站 | 编辑',
-      '撰写随笔',
-      '校园经历',
-      '社团名称：读书会 | 编辑',
-      '实习经历',
-      '青山公司 | 编辑',
-    ].join('\n'),
-  )
-
-  expect(getResumeEvidenceStats(content)).toEqual({
-    evidenceCount: 5,
-    substantiveRatio: 0.5,
-    impactEvidenceRatio: 0.5,
-    positioningConsistency: 1,
-  })
-
-  content.job_intent.jobIntent = 'Java'
-  expect(getResumeEvidenceStats(content).positioningConsistency).toBe(0)
-  content.job_intent.jobIntent = ''
-  expect(getResumeEvidenceStats(content).positioningConsistency).toBe(0.75)
 })
 
 const locate = {

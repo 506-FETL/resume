@@ -9,7 +9,7 @@ const model = vi.hoisted(() => ({
   libraryGeneration: 0,
   invalidateLibraryUpdate: vi.fn(),
   updateResume: vi.fn(),
-  resumes: [] as { resume_id: string; updated_at: string }[],
+  libraryItems: [] as { resume_id: string; updated_at: string }[],
 }))
 
 const actions = vi.hoisted(() => ({
@@ -18,7 +18,7 @@ const actions = vi.hoisted(() => ({
   close: vi.fn(),
 }))
 
-vi.mock('@/store/resume-library', () => ({
+vi.mock('@/modules/resume/library/store', () => ({
   default: Object.assign(
     (select: (s: typeof model) => unknown) => select(model),
     { getState: () => model },
@@ -57,7 +57,7 @@ const edit = (field: HTMLElement, value: string) =>
 beforeEach(() => {
   vi.resetAllMocks()
 
-  Object.assign(model, { libraryGeneration: 0, resumes: [] })
+  Object.assign(model, { libraryGeneration: 0, libraryItems: [] })
 })
 
 test('本地修改截去多余空格，空名称使用默认值', async () => {
@@ -254,7 +254,7 @@ test.each(['v1', 'v3'])(
 
     const source = { ...local, updated_at: 'v1' }
 
-    model.resumes = [{ ...source, updated_at: version }]
+    model.libraryItems = [{ ...source, updated_at: version }]
 
     const { rerender } = render(<Edit {...props} resume={source} />)
 

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import QueryProvider from '@/lib/data/query-provider'
 import {
   useCompanyFacts,
   useCompanyMembers,
@@ -11,14 +12,17 @@ import {
   getTrackerAccountScope,
   isTrackerAccountScopeError,
   TrackerAccountScopeError,
-} from '@/store/tracker/account-scope'
+} from '@/modules/tracker/store/account-scope'
 import {
   acceptCompanyPolicy,
   companyJobsChanged,
   readCompanyMembers,
-} from '@/store/tracker/company-reads'
+} from '@/modules/tracker/store/company-reads'
 
-const { query, auth } = vi.hoisted(() => ({
+import user, { type SupabaseUser } from '@/modules/identity/store'
+import { beforeEach } from 'vitest'
+
+const { query } = vi.hoisted(() => ({
   query: {
     select: vi.fn().mockReturnThis(),
     eq: vi.fn().mockReturnThis(),
@@ -26,12 +30,13 @@ const { query, auth } = vi.hoisted(() => ({
     in: vi.fn(),
     range: vi.fn(),
   },
-  auth: { getState: () => ({ userId: 'A' }), subscribe: vi.fn() },
 }))
 
-vi.mock('@/modules/identity/adapters/account', () => ({
-  accountIdentity: auth,
-}))
+function login(id: string) {
+  user.getState().setCurrentUser({ id } as SupabaseUser)
+}
+
+beforeEach(() => login('A'))
 
 vi.mock('@/lib/transport/supabase/client', () => ({
   default: { from: () => query },
@@ -39,6 +44,7 @@ vi.mock('@/lib/transport/supabase/client', () => ({
 
 afterEach(() => {
   cleanup()
+  user.getState().setCurrentUser(null)
   finishTrackerVisit()
   query.in.mockReset()
   query.range.mockReset()
@@ -58,22 +64,29 @@ test('同一批公司查询去重，状态仍在流程内时仅更新成员，�
 
   query.range.mockResolvedValue({ data: [{ id: 'job' }] })
 
-  const { result } = renderHook(() => ({
-    first: useCompanyFacts('firm', true),
-    duplicate: useCompanyFacts('firm', true),
-    missing: useCompanyFacts('absent', true),
-    members: useCompanyMembers('firm', true),
-    disabled: useCompanyMembers('absent', false),
-  }))
+  const { result } = renderHook(
+    () => ({
+      first: useCompanyFacts('firm', true),
+      duplicate: useCompanyFacts('firm', true),
+      missing: useCompanyFacts('absent', true),
+      members: useCompanyMembers('firm', true),
+      disabled: useCompanyMembers('absent', false),
+    }),
+    { wrapper: QueryProvider },
+  )
 
   await waitFor(() => expect(result.current.first?.data?.active).toBe(2))
-  expect(result.current.duplicate).toBe(result.current.first)
+  expect(result.current.duplicate?.data).toBe(result.current.first?.data)
   expect(query.in.mock.calls[0]).toEqual(['id', ['firm', 'absent']])
   expect(result.current.missing?.error).toBe('未找到公司档案')
   expect(result.current.disabled).toBeUndefined()
   expect(result.current.members?.data).toEqual([{ id: 'job' }])
   act(() => acceptCompanyPolicy('firm', 'single_active'))
-  expect(result.current.first?.data?.process_policy).toBe('single_active')
+
+  await waitFor(() =>
+    expect(result.current.first?.data?.process_policy).toBe('single_active'),
+  )
+
   act(() => companyJobsChanged('firm', 'applied', 'interview'))
   await waitFor(() => expect(query.range).toHaveBeenCalledTimes(2))
   expect(query.in).toHaveBeenCalledTimes(2)
@@ -102,15 +115,14 @@ test('成员按 200 条分页，切换账户再返回时不能继续读取旧分
 
   const scope = getTrackerAccountScope()
   const guard = createTrackerAccountGuard(scope)
-  const change = auth.subscribe.mock.calls[0][0]
 
-  change({ userId: 'A' })
+  login('A')
   guard('A')
   expect(() => guard('B')).toThrow(TrackerAccountScopeError)
 
   query.range.mockImplementationOnce(async () => {
-    change({ userId: 'B' })
-    change({ userId: 'A' })
+    login('B')
+    login('A')
 
     return { data: page }
   })
@@ -125,7 +137,9 @@ test('成员查询失败时保留失败信息，更新公司后重新查询', as
     .mockResolvedValueOnce({ error: new Error('暂时无法读取') })
     .mockResolvedValueOnce({ data: [] })
 
-  const { result } = renderHook(() => useCompanyMembers('firm', true))
+  const { result } = renderHook(() => useCompanyMembers('firm', true), {
+    wrapper: QueryProvider,
+  })
 
   await waitFor(() => expect(result.current?.error).toBe('暂时无法读取'))
   act(() => companyJobsChanged('firm'))

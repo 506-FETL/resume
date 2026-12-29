@@ -35,10 +35,12 @@ import {
   referenceLabel,
 } from '@/modules/assistant/application/references'
 import { DURATION, EASE } from '@/lib/motion'
-import { useSourceMetadata } from '@/modules/experience/flows/library/use-source-metadata'
-import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
+import {
+  useSourceMetadata,
+  retrySourceMetadata,
+} from '@/modules/experience/flows/library/use-source-metadata'
 import { cn } from '@/lib/utils'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 
 const REFERENCE_COLORS = {
   resume:
@@ -329,11 +331,7 @@ export default function ReferenceTags({
                           <Button
                             variant='outline'
                             size='sm'
-                            onClick={() =>
-                              useExperienceSourcesStore
-                                .getState()
-                                .resolveMetadata([reference.id], true)
-                            }
+                            onClick={() => retrySourceMetadata(reference.id)}
                           >
                             重新读取状态
                           </Button>

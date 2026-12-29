@@ -1,3 +1,4 @@
+import { flushRichTextMirror } from '@/modules/resume/application/document/rich-text-session'
 import { Spinner } from '@/components/ui/spinner'
 import type { FormEvent } from 'react'
 import { useEffect, useRef, useState } from 'react'
@@ -14,7 +15,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { createNextResumeVersion } from '@/modules/resume/adapters/history/commands'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 
 interface QuickSaveVersionDialogProps {
   open: boolean
@@ -63,6 +64,9 @@ export function QuickSaveVersionDialog({
 
     try {
       const normalizedVersionName = versionName.trim()
+
+      flushRichTextMirror()
+
       const resumeState = useResumeStore.getState()
 
       if (resumeState.pendingChanges) {

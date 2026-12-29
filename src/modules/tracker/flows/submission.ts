@@ -4,12 +4,12 @@ import {
   correctJobSubmissionMaterial,
 } from '@/modules/tracker/adapters/material-service'
 import { readOwnedResumeRevision } from '@/modules/resume/adapters/supabase/owned-metadata'
-import useTrackerStore from '@/store/tracker'
+import useTrackerStore from '@/modules/tracker/store'
 import {
   createTrackerAccountGuard,
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/store/tracker/account-scope'
+} from '@/modules/tracker/store/account-scope'
 
 export function openSubmission(
   target: Parameters<typeof createSubmissionSession>[0],

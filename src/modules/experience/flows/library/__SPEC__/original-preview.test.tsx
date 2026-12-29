@@ -17,7 +17,7 @@ vi.mock('@/modules/experience/adapters/files/spreadsheet-session', () => ({
   createSpreadsheetSession: () => session,
 }))
 
-vi.mock('@/modules/experience/flows/sources', () => ({
+vi.mock('@/modules/experience/store', () => ({
   useExperienceSourcesStore: { getState: () => ({ original }) },
 }))
 

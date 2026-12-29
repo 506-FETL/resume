@@ -9,9 +9,11 @@ const auth = vi.hoisted(() => ({
 
 const setCurrentResume = vi.hoisted(() => vi.fn())
 
-vi.mock('@/store/user', () => ({ default: { getState: () => auth } }))
+vi.mock('@/modules/identity/store', () => ({
+  default: { getState: () => auth },
+}))
 
-vi.mock('@/store/resume/current', () => ({
+vi.mock('@/modules/resume/store/current', () => ({
   default: { getState: () => ({ setCurrentResume }) },
 }))
 

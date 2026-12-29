@@ -8,7 +8,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import useCurrentUser from '@/modules/identity/flows/hooks/use-current-user'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CurrentUserAvatar } from '@/modules/identity/flows/components/current-user-avatar'
 import { AccountMenu } from './account-menu'

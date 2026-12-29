@@ -135,7 +135,9 @@ export function SubmissionForm(props: SubmissionFormProps) {
             )}
             {correcting && (
               <div className='space-y-2'>
-                <Label htmlFor='material-correction-reason'>更正原因</Label>
+                <Label htmlFor='material-correction-reason'>
+                  更正原因（选填）
+                </Label>
                 <Textarea
                   id='material-correction-reason'
                   value={reason}
@@ -283,7 +285,9 @@ export function SubmissionForm(props: SubmissionFormProps) {
                 : busy
                   ? '正在保存…'
                   : uncertain
-                    ? '使用原编号重试'
+                    ? correctingRecord
+                      ? '重试更正'
+                      : '使用原编号重试'
                     : correctingRecord
                       ? '保存更正'
                       : '确认已投递'}

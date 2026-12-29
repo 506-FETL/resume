@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePreviewDrawer } from '../../hooks/use-preview-drawer'
 import { X } from 'lucide-react'
@@ -6,7 +7,7 @@ import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import AnimatedContent from '@/components/motion/animated-content'
 import PreviewPlaceholder from '../preview-placeholder'
 import { clearPreviewPaper } from '../../store/preview-paper'
-import { useTemplateGalleryCatalog } from '@/store/resume-template/gallery-catalog'
+import { useTemplateGalleryCatalog } from '@/modules/template/store/gallery-catalog'
 import { Button } from '@/components/ui/button'
 import { createDeferredComponent } from '@/components/deferred-content'
 import {
@@ -84,7 +85,7 @@ export default function TemplatePreviewDialog() {
   useEffect(() => {
     if (!isMobile || !previewOpen || drawer) return
 
-    Content.preload().catch(() => {})
+    Content.preload().catch(backgroundFailure.script)
 
     const cancel = (event: KeyboardEvent) => {
       if (event.key === 'Escape') cancelDrawerOpening()
@@ -107,7 +108,7 @@ export default function TemplatePreviewDialog() {
       useTemplatePageStore.getState().selectedExamples[target.templateId]
         ?.example ?? target.defaultExample
 
-    prefetchTemplatePreview(target, example).catch(() => {})
+    prefetchTemplatePreview(target, example).catch(backgroundFailure.request)
 
     import('@/modules/template/adapters/source')
       .then(({ resumeTemplateSource }) =>

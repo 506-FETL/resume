@@ -1,3 +1,4 @@
+import { currentRichTextSession } from '@/modules/resume/application/document/rich-text-session'
 import {
   planFieldEdits,
   type FieldEditPlan,
@@ -33,6 +34,10 @@ export function createResumeFieldWriter(ports: FieldWritePorts) {
     const plan = planFieldEdits(edits)
 
     if (target.resumeType === 'online') {
+      if (!current()) return
+
+      await currentRichTextSession(target.resumeId)?.end(false)
+
       const sync = await ports.online()
 
       if (!current()) return

@@ -2,7 +2,7 @@ import type { PreparationRecord } from '@/modules/optimization/domain/preparatio
 import type { VariantMetadata } from '@/modules/resume/contracts/schema/variant/types'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { getAccessibleResumeDerivedMetadata } from '@/modules/resume/flows/access'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import {
   flushPendingEvidence,
   getEvidenceRevision,

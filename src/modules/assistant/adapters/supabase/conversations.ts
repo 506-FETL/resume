@@ -91,6 +91,17 @@ export async function getConversation(ownerId: string, id: string) {
   return data ? mapConversation(data) : null
 }
 
+export async function discardEmpty({ id, userId, updatedAt }: AiConversation) {
+  const { data, error } = await supabase.rpc('discard_empty_ai_conversation', {
+    p_id: id,
+    p_owner: userId,
+    p_created_revision: updatedAt,
+  })
+
+  if (error) throw error
+  if (typeof data !== 'boolean') throw new Error('无法确认空会话是否已清理')
+}
+
 export async function inspectRemoval(
   id: string,
 ): Promise<ConversationRemovalIntent | null> {

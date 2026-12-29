@@ -1,7 +1,7 @@
 import { resumeReferenceDate } from '@/modules/resume/contracts/history'
 import { readJobContext } from '@/modules/tracker/flows/job-context'
 import { readSessionUser as getCurrentUser } from '@/lib/transport/supabase/session'
-import { freezeShareVersion } from '@/modules/resume/adapters/history/commands'
+import { buildCommentAnchorDocument } from '@/modules/review/domain/anchors/document.ts'
 import { getResumeVersionForShare } from '@/modules/resume/adapters/history/queries/versions'
 import { bindReleaseCreation } from '@/modules/share/application/create-release'
 import { IncompleteShareCreation } from '@/modules/share/contracts/publication'
@@ -12,14 +12,9 @@ import {
   insertShareRelease,
 } from '@/modules/share/adapters/supabase/create-release'
 import {
-  cancelPendingShare,
-  updateResumeShareSettings,
-} from '@/modules/share/adapters/supabase/owner-actions'
-import { getResumeShareRecord } from '@/modules/share/adapters/supabase/records'
-import {
   getResumeSnapshotById,
   resolveResumeShareRelease,
-  historySource,
+  buildResumeShareSnapshotSource,
   readSavedSnapshot,
   resolveHistoryResumeShareRelease,
 } from './source'
@@ -65,18 +60,23 @@ export const createResumeShareRelease = bindReleaseCreation({
       },
     }
   },
-  async freezeSaved(
-    { command, displayName, replaceOperationId },
-    { assertCurrent, onFrozen },
-  ) {
-    const version = await freezeShareVersion(command, assertCurrent, {
-      displayName,
-      replaceOperationId,
-    })
+  async projectFreeze(freeze) {
+    const { snapshot, projectionReferenceDate } = freeze.command
 
-    onFrozen(historySource(version.id, version))
+    const source = await buildResumeShareSnapshotSource(
+      snapshot,
+      freeze.displayName,
+    )
 
-    return resolveHistoryResumeShareRelease(version.id, version, displayName)
+    const anchor = buildCommentAnchorDocument(snapshot, projectionReferenceDate)
+
+    return {
+      ...source,
+      freeze,
+      projectionReferenceDate,
+      commentAnchorDocument: anchor.document,
+      commentDocumentHash: anchor.documentHash,
+    }
   },
   issueToken: generateToken,
   resolveSource(
@@ -93,7 +93,4 @@ export const createResumeShareRelease = bindReleaseCreation({
     })
   },
   insert: insertShareRelease,
-  activate: updateResumeShareSettings,
-  read: getResumeShareRecord,
-  cancelPending: cancelPendingShare,
 })

@@ -12,7 +12,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
 import useAtsStore from '@/pages/optimize/store'
 import JobDescriptionTool from '..'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import { normalizeJobDescriptionComparisonResult } from '../utils'
 import useSessions, {
   initialSession,
@@ -27,22 +27,22 @@ const api = vi.hoisted(() => ({
   sync: vi.fn(),
 }))
 
-vi.mock('@/store/user', async () => ({
+vi.mock('@/modules/identity/store', async () => ({
   default: (await import('zustand')).create(() => ({
     currentUser: { id: 'reader' },
   })),
 }))
 
-vi.mock('@/store/ai-quota', () => ({
+vi.mock('@/modules/model/store/ai-quota', () => ({
   default: (select: (value: object) => unknown) => select({}),
 }))
 
-vi.mock('@/store/resume/current', () => ({
+vi.mock('@/modules/resume/store/current', () => ({
   default: (select: (value: object) => unknown) =>
     select({ setCurrentResume: api.open }),
 }))
 
-vi.mock('@/store/tracker/job-context', async () => ({
+vi.mock('@/modules/tracker/store/job-context', async () => ({
   useJobContextStore: (await import('zustand')).create(() => ({
     context: {
       userId: 'reader',
@@ -312,7 +312,7 @@ it('编辑经历时阻止空白保存，恢复原文后可重新修改，写入�
     expect.any(Function),
     'resume',
     expect.objectContaining({ keys: ['work_experience'] }),
-    undefined,
+    expect.any(Function),
   )
 
   expect(api.sync.mock.calls[1][2].pending(resume)).toEqual([

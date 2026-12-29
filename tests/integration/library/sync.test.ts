@@ -16,7 +16,7 @@ import {
   verifyTarget,
 } from '@/modules/resume/adapters/indexeddb/__SPEC__/memory-database'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
-import user, { type SupabaseUser } from '@/store/user'
+import user, { type SupabaseUser } from '@/modules/identity/store'
 import { TransferConflict } from '@/modules/resume/domain/transfer'
 import type { TransferInsertStage } from '@/modules/resume/contracts/offline-record'
 import {
@@ -24,12 +24,6 @@ import {
   findPreparation,
 } from '@/modules/optimization/adapters/preparation/storage'
 import { deferred } from '../../support/vitest/deferred'
-
-const cloud = vi.hoisted(() => vi.fn())
-
-vi.mock('@/modules/resume/adapters/supabase/catalog/sync', () => ({
-  getAllResumesFromUser: cloud,
-}))
 
 const page = vi.fn()
 const subscribe = vi.fn()
@@ -58,18 +52,18 @@ vi.doMock('@/modules/resume/adapters/supabase/catalog/library', () => ({
   }),
 }))
 
-const { default: store } = await import('@/store/resume-library')
+const { default: store } = await import('@/modules/resume/library/store')
 
 const { syncResumes } =
   await import('@/modules/resume/flows/offline-transfer/sync')
 
-const { default: current } = await import('@/store/resume/current')
+const { default: current } = await import('@/modules/resume/store/current')
 const { preparationDatabase } = await import('@/lib/data/preparation-database')
 
 const { prepareOfflineTransfer } =
   await import('@/modules/optimization/adapters/preparation/offline-transfer')
 
-const { default: form } = await import('@/store/resume/form')
+const { default: form } = await import('@/modules/resume/store/form')
 
 const { uploadOfflineResumeToCloud } = await vi.importActual<
   typeof import('@/modules/resume/adapters/supabase/form')
@@ -88,7 +82,6 @@ const candidates = () => state().offlineResumes.map((item) => item.resume_id)
 beforeEach(async () => {
   login('u')
   seed(id, { data: snapshot })
-  cloud.mockResolvedValue([])
   online = []
   page.mockImplementation(async () => online)
   subscribe.mockResolvedValue(unsubscribe)
@@ -247,7 +240,7 @@ test.each([400, 401, 403, 409, 504, 0])(
         expect.stringContaining('未找到云端简历'),
       )
 
-      expect(cloud).toHaveBeenCalledOnce()
+      expect(page).not.toHaveBeenCalled()
       expect(supabase.insert).toHaveBeenCalledOnce()
       expect(await local()).toBeDefined()
     }
@@ -392,7 +385,6 @@ test.each(['正常', '第二份失败', '改选其他稿', '切号后切回'])(
       libraryItems: visible,
       libraryOptions: visible,
       libraryParents: mode === '第二份失败' ? {} : { [id]: firstRow },
-      libraryPreviousParents: { [id]: firstRow },
     })
 
     current.getState().setCurrentResume(id, 'default')
@@ -414,11 +406,10 @@ test.each(['正常', '第二份失败', '改选其他稿', '切号后切回'])(
       const second = upload.mock.calls[1][3].resumeId
 
       expect(await local()).toBeUndefined()
-      expect(cloud).not.toHaveBeenCalled()
+      expect(page).not.toHaveBeenCalled()
       expect(state().libraryItems).toEqual([secondRow])
       expect(state().libraryOptions).toEqual([secondRow])
       expect(state().libraryParents[id]).toBeNull()
-      expect(state().libraryPreviousParents[id]).toBeUndefined()
       expect(current.getState().resumeId).toBe(first)
       await current.persist.rehydrate()
       expect(current.getState().resumeId).toBe(first)
@@ -440,7 +431,7 @@ test.each(['正常', '第二份失败', '改选其他稿', '切号后切回'])(
         mode === '改选其他稿' ? 'local-other' : first,
       )
 
-      expect(cloud).toHaveBeenCalledTimes(mode === '切号后切回' ? 0 : 1)
+      expect(page).not.toHaveBeenCalled()
     } finally {
       hold.resolve({ resume_id: 'cancelled' })
       await pending
@@ -498,7 +489,6 @@ test.each([true, false])(
 
     expect(candidates()).toEqual(['local-new'])
     expect(page).toHaveBeenCalledTimes(libraryActive ? 1 : 0)
-    expect(cloud).not.toHaveBeenCalled()
     expect(upload).not.toHaveBeenCalled()
     expect(toast.success).not.toHaveBeenCalled()
     expect(toast.error).not.toHaveBeenCalled()
@@ -606,7 +596,7 @@ test.each(['v', 'u'])(
     expect(toast.success).not.toHaveBeenCalled()
     expect(toast.warning).not.toHaveBeenCalled()
     expect(toast.error).not.toHaveBeenCalled()
-    expect(cloud).not.toHaveBeenCalled()
+    expect(page).not.toHaveBeenCalled()
 
     next.reject(Error('回执丢失'))
     await newer
@@ -627,7 +617,7 @@ test('读取异常不会被当成候选消失，无上传、无刷新且原稿�
   expect(toast.error).toHaveBeenCalledExactlyOnceWith('1 份简历未能上传')
   expect(await local()).toBeDefined()
   expect(upload).not.toHaveBeenCalled()
-  expect(cloud).not.toHaveBeenCalled()
+  expect(page).not.toHaveBeenCalled()
 })
 
 test.each(['复制检查记录失败', '云端回执丢失', '上传中修改原稿'])(
@@ -665,10 +655,6 @@ test.each(['复制检查记录失败', '云端回执丢失', '上传中修改原
       return { resume_id: resumeId }
     })
 
-    cloud.mockImplementation(async () =>
-      Array.from(remote.keys(), (resume_id) => ({ resume_id })),
-    )
-
     await syncResumes([id])
 
     const target = upload.mock.calls[0][3]
@@ -682,7 +668,7 @@ test.each(['复制检查记录失败', '云端回执丢失', '上传中修改原
 
     const lost = mode === '云端回执丢失'
 
-    expect(cloud).toHaveBeenCalledTimes(lost ? 0 : 1)
+    expect(page).not.toHaveBeenCalled()
 
     expect(toast.warning).toHaveBeenCalledExactlyOnceWith(
       expect.stringContaining(lost ? '待核实' : '已上传'),
@@ -708,7 +694,7 @@ test.each(['复制检查记录失败', '云端回执丢失', '上传中修改原
       sourceText: '检查来源',
     })
 
-    expect(cloud).toHaveBeenCalledTimes(lost ? 1 : 2)
+    expect(page).not.toHaveBeenCalled()
 
     if (mode === '上传中修改原稿') {
       expect(await local()).toMatchObject({ data: latest })
@@ -794,7 +780,6 @@ test('上传成功后分页刷新失败保留其他内容，重试仅读列表�
   expect(toast.success).toHaveBeenCalledOnce()
   expect(toast.error).not.toHaveBeenCalled()
   expect(page).toHaveBeenCalledTimes(2)
-  expect(cloud).not.toHaveBeenCalled()
 
   const target = upload.mock.calls[0][3].resumeId
 
@@ -853,7 +838,6 @@ test('上传期间收到新增回声，分页只刷新一次，后续同版本�
   await vi.waitFor(() => expect(state().libraryLoading).toBe(false))
   expect(page).toHaveBeenCalledTimes(3)
   expect(upload).toHaveBeenCalledOnce()
-  expect(cloud).not.toHaveBeenCalled()
   stop()
   expect(unsubscribe).toHaveBeenCalledOnce()
 })
@@ -865,7 +849,7 @@ test.each([
   '加载 %s 失败后保留选项，用户可重试，无提前读取、预留或上传',
   async (entry) => {
     vi.resetModules()
-    vi.doMock('@/store/resume-library', () => ({ default: store }))
+    vi.doMock('@/modules/resume/library/store', () => ({ default: store }))
 
     vi.doMock(entry, () => {
       throw Error('分包暂不可用')
@@ -893,7 +877,7 @@ test.each([
       expect(toast.error).toHaveBeenCalledOnce()
     } finally {
       vi.doUnmock(entry)
-      vi.doUnmock('@/store/resume-library')
+      vi.doUnmock('@/modules/resume/library/store')
     }
 
     await coldSync([id])

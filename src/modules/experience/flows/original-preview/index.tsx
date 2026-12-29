@@ -1,5 +1,8 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { prepareOriginalViewer } from './prepare'
 import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { originalQuery } from '@/modules/experience/store/reads'
 import {
   PdfPreview,
   DocxPreview,
@@ -10,68 +13,65 @@ import { FileText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { OriginalPreviewPlaceholder } from './placeholder'
 import type { ExperienceSourceVersion } from '@/modules/experience/contracts/types'
-import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
+import { useExperienceSourcesStore } from '@/modules/experience/store'
 import { experienceError } from '../library/utils'
 import { experiencePreviewKind } from '../../../../../supabase/functions/shared/experience-file-formats'
 
 export default function ExperienceOriginalPreview({
   sourceId,
   version,
-  preparedOriginal,
 }: {
   sourceId: string
-  preparedOriginal?: Promise<Blob>
   version: ExperienceSourceVersion
 }) {
-  const generation = useExperienceSourcesStore((state) => state.generation)
-  const [blob, setBlob] = useState<Blob | null>(null)
-  const [text, setText] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [attempt, setAttempt] = useState(0)
+  const owner = useExperienceSourcesStore((state) => state.ownerId)
   const kind = experiencePreviewKind(version.fileName ?? '')
-  const isText = kind === 'text'
+
+  const {
+    data: blob,
+    error: readError,
+    refetch,
+  } = useQuery({
+    ...originalQuery(owner, sourceId, version.id),
+    enabled: !!owner && !!kind,
+  })
+
+  const [decoded, setDecoded] = useState<{
+    file: Blob
+    text?: string
+    error?: string
+  }>()
+
+  const text = decoded?.file === blob ? decoded?.text : undefined
+
+  const error = readError
+    ? experienceError(readError)
+    : decoded?.file === blob
+      ? decoded?.error
+      : undefined
 
   useEffect(() => {
-    if (!kind) return
+    if (kind) prepareOriginalViewer(kind)?.catch(backgroundFailure.script)
+  }, [kind])
+
+  useEffect(() => {
+    if (!blob || kind !== 'text') return
 
     let active = true
 
-    prepareOriginalViewer(kind)?.catch(() => {})
-
-    setBlob(null)
-    setText(null)
-    setError(null)
-
-    const request =
-      !attempt && preparedOriginal
-        ? preparedOriginal
-        : useExperienceSourcesStore.getState().original(sourceId, version.id)
-
-    request
-      .then(async (next) => {
-        const originalText = isText ? await next.text() : null
-
-        if (!active) return
-
-        setBlob(next)
-        setText(originalText)
+    blob
+      .text()
+      .then((text) => {
+        if (active) setDecoded({ file: blob, text })
       })
       .catch((cause) => {
-        if (active) setError(experienceError(cause))
+        if (active) setDecoded({ file: blob, error: experienceError(cause) })
       })
 
     return () => {
       active = false
     }
-  }, [
-    sourceId,
-    version.id,
-    generation,
-    kind,
-    isText,
-    attempt,
-    preparedOriginal,
-  ])
+  }, [blob, kind])
 
   if (!kind)
     return (
@@ -102,14 +102,11 @@ export default function ExperienceOriginalPreview({
           className='flex min-h-48 flex-col items-center justify-center gap-3 p-5 text-center text-sm'
         >
           <p className='text-destructive'>{error}</p>
-          <Button
-            variant='outline'
-            onClick={() => setAttempt((value) => value + 1)}
-          >
+          <Button variant='outline' onClick={() => refetch()}>
             重新读取原件
           </Button>
         </div>
-      ) : !blob ? (
+      ) : !blob || (kind === 'text' && text === undefined) ? (
         <OriginalPreviewPlaceholder kind={kind} />
       ) : kind === 'pdf' ? (
         <PdfPreview blob={blob} />

@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { useSharedLayoutId } from '@/hooks/rendering/use-shared-layout-id'
 import { DrawerEditForm, DrawerStageDetail } from './deferred-sections'
 import { useSearchParams } from 'react-router-dom'
@@ -20,7 +21,7 @@ import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
   isTrackerAccountScopeError,
-} from '@/store/tracker/account-scope'
+} from '@/modules/tracker/store/account-scope'
 import useTrackerStore, { getTrackerConflictAction } from '../../store'
 import { selectTrackerDrawerJob } from '../../store/selectors'
 import type { JobDeletionTarget } from '@/modules/tracker/contracts/commands'
@@ -113,12 +114,12 @@ export function useJobDrawer() {
   useEffect(() => {
     if (!drawerOpen) return
 
-    if (isEditing) DrawerEditForm.preload().catch(() => {})
+    if (isEditing) DrawerEditForm.preload().catch(backgroundFailure.script)
     else if (
       activeTab === 'interview' &&
       (viewingStage ?? selectedJob?.status) !== 'applied'
     )
-      DrawerStageDetail.preload().catch(() => {})
+      DrawerStageDetail.preload().catch(backgroundFailure.script)
   }, [activeTab, drawerOpen, isEditing, selectedJob?.status, viewingStage])
 
   const handleOpenChange = (open: boolean) => {

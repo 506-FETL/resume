@@ -174,7 +174,6 @@ it('更正到当前稿沿用同一来源，与冻结版本分开处理', async (
   expect(session.correct).toHaveBeenCalledWith(
     'request',
     expect.objectContaining({
-      operationId: 'correction',
       sourceUpdatedAt: record.created_at,
       expectedSupplementedAt: null,
     }),
@@ -235,7 +234,6 @@ it('更正超时后不能用原记录冒充更正成功，重试发送同一原�
     versionId: 3,
     jobId: 'job',
     reason: '版本更正',
-    operationId: 'correction',
     expectedSupplementedAt: null,
   })
 
@@ -279,11 +277,10 @@ it('切换账户后不更新当前投递，不接受错误目标的回执', asyn
   expect(session.accept).not.toHaveBeenCalled()
 })
 
-it('更正前校验原因与原件，文件类型不携带简历引用', async () => {
+it('更正前只校验原件，支持不填原因，文件类型不携带简历引用', async () => {
   const session = setup(record)
 
   for (const invalid of [
-    { ...fields, reason: ' ' },
     { ...fields, resumeId: '' },
     { ...fields, kind: 'pending' as const },
     { ...fields, kind: 'file' as const },
@@ -293,14 +290,13 @@ it('更正前校验原因与原件，文件类型不携带简历引用', async (
 
   const file = new File(['data'], 'resume.pdf')
 
-  await session.save({ ...fields, kind: 'file', file })
+  await session.save({ ...fields, kind: 'file', file, reason: ' ' })
 
   expect(session.correct).toHaveBeenCalledWith('request', {
     materialKind: 'file',
     file,
     jobId: 'job',
-    reason: '版本更正',
-    operationId: 'correction',
+    reason: '',
     expectedSupplementedAt: null,
   })
 })

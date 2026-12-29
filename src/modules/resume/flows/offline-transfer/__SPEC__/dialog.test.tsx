@@ -16,7 +16,7 @@ const model = vi.hoisted(() => ({
   syncResumes: vi.fn(),
 }))
 
-vi.mock('@/store/resume-library', () => ({
+vi.mock('@/modules/resume/library/store', () => ({
   default: (select: (s: typeof model) => unknown) => select(model),
 }))
 

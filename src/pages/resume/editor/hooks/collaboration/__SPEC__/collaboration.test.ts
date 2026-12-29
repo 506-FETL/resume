@@ -43,14 +43,14 @@ vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => refs.reduced,
 }))
 
-vi.mock('@/store/resume/form', () => ({
+vi.mock('@/modules/resume/store/form', () => ({
   default: Object.assign(
     (selector: (s: typeof refs) => unknown) => selector(refs),
     { getState: () => refs },
   ),
 }))
 
-vi.mock('@/store/resume/config', () => ({
+vi.mock('@/modules/resume/store/config', () => ({
   default: (selector: (s: typeof refs) => unknown) => selector(refs),
 }))
 

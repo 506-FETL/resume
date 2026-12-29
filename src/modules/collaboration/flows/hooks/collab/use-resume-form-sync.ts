@@ -1,14 +1,42 @@
+import { currentRichTextSession } from '@/modules/resume/application/document/rich-text-session'
 import type { FieldValues, UseFormReturn } from 'react-hook-form'
 import type { RemoteFieldArrayAdapters } from '@/modules/resume/application/document/form-remote-sync'
 import type { CaretPreservationConfig } from '../use-form-remote-sync'
 import type { FormDataMap } from '@/modules/resume/contracts/fields'
 import { useEffect } from 'react'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 import { planRemoteFormSync } from '@/modules/resume/application/document/form-remote-sync'
 import { useFormRemoteSync } from '../use-form-remote-sync'
-import { classifyLeaf } from '@/modules/resume/application/document/classify-leaf'
+import {
+  classifyLeaf,
+  RICH_TEXT_FIELDS,
+} from '@/modules/resume/application/document/classify-leaf'
 import { getActiveTextField } from './focus-registry'
 import { buildWriteOps } from '@/modules/resume/application/document/write-plan'
+
+// RHF 的 effect 可能还没收到最新镜像。先按条目身份恢复富文本，再计算 diff 和乐观状态。
+export function preserveRichText(
+  section: string,
+  base: FieldValues,
+  next: FieldValues,
+): FieldValues {
+  const field = RICH_TEXT_FIELDS[section as keyof typeof RICH_TEXT_FIELDS]
+
+  if (!field || !base) return next
+  if (!Array.isArray(base.items) || !Array.isArray(next.items))
+    return { ...next, [field]: base[field] }
+
+  const prior = base.items as FieldValues[]
+  const byId = new Map(prior.map((item) => [item.entryId, item]))
+
+  const items = (next.items as FieldValues[]).map((row, index) => {
+    const current = row.entryId ? byId.get(row.entryId) : prior[index]
+
+    return current ? { ...row, [field]: current[field] } : row
+  })
+
+  return { ...next, items }
+}
 
 const PHOTO_ATOMIC_PATHS = ['photo'] as const
 const NO_ATOMIC_PATHS: readonly string[] = []
@@ -59,11 +87,17 @@ export function useResumeFormSync<T extends FieldValues>(
         }
 
         // 以「变更前的 store 值」为 base 计算最小 diff（实时读取，避免陈旧闭包）。
-        const base = useResumeStore.getState()[sectionKey] as unknown
+        const store = useResumeStore.getState()
+        const base = store[sectionKey]
+        const collaborative = !!currentRichTextSession(store.currentResumeId)
+
+        const next = collaborative
+          ? preserveRichText(sectionKey, base, values)
+          : values
 
         const plan = planRemoteFormSync(
           base,
-          values,
+          next,
           Object.keys(fieldArrays),
           atomicPaths,
           sectionKey,
@@ -78,13 +112,16 @@ export function useResumeFormSync<T extends FieldValues>(
 
         const ops = buildWriteOps(plan, sectionKey as string, classifyLeaf)
 
-        useResumeStore
-          .getState()
-          .updateFormFields(
-            sectionKey,
-            values as unknown as FormDataMap[typeof sectionKey],
-            ops,
-          )
+        useResumeStore.getState().updateFormFields(
+          sectionKey,
+          next as FormDataMap[typeof sectionKey],
+          ops,
+          // 增删条目仍需给 Yjs 植入或移除对应片段。
+          {
+            skipRichTextSync:
+              collaborative && plan.fieldArrayOperations.length === 0,
+          },
+        )
       },
     })
     // fieldArrays 每次渲染重建，用其 key 集合作为稳定依赖

@@ -8,7 +8,19 @@ export interface RichFieldMirrorUpdate {
   html: string
 }
 
+export interface RichTextInbox {
+  send(packet: Record<string, unknown>): void
+  listen(handlers: {
+    packet: (sender: string, packet: unknown) => void
+    leave: (sender: string) => void
+    ready: () => void
+  }): () => void
+  peerCount(): number
+  topic(): string
+}
+
 export interface StartRichTextSession {
+  inbox?: RichTextInbox
   resumeId: string
   sessionId: string
   role: CollaborationRole
@@ -25,8 +37,9 @@ export interface StartRichTextSession {
 
 export interface RichTextSessionStore {
   getState(): {
-    start(params: StartRichTextSession): void
-    stop(): void
+    start(params: StartRichTextSession): Promise<void> | void
+    stop(options?: { skipFlush?: boolean }): void
+    flushMirror?(): void
     syncExternalSection<K extends keyof FormDataMap>(
       resumeId: string,
       sectionKey: K,

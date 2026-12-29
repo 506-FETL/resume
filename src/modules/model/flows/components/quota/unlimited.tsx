@@ -1,6 +1,6 @@
 import { Infinity as InfinityIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { quotaScaleClass } from './utils'
+import { quotaScaleClass } from './const'
 
 export function UnlimitedLabel({ menu = false }: { menu?: boolean }) {
   return (

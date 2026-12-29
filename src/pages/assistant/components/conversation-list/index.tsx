@@ -13,7 +13,7 @@ import {
 } from '../../hooks/conversation/conversation-reads'
 import { getErrorMessage } from '@/utils/error'
 import { useAssistantNavigation } from '../../hooks/use-assistant-navigation'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 import { ConversationItem } from './conversation-item'
 import { readableConversationTitle } from '../../composer-references'
 

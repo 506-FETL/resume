@@ -34,7 +34,7 @@ import {
 import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/store/tracker/account-scope'
+} from '@/modules/tracker/store/account-scope'
 import useTrackerStore from '../../store'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 

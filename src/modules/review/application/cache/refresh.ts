@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type {
   CommentAccessContext,
   CommentBootstrapResult,
@@ -94,18 +95,18 @@ export function bindCommentRefresh(
               { ...data, threadReadStates },
               fence,
             )
-            .catch(() => undefined)
+            .catch(backgroundFailure.projection)
 
         if (!hasServerReadPrincipal(access, authenticatedUserId)) return
 
         // 本机已读游标领先时补报上一次网络中断的回执。
         if (localCursor > data.lastReadEventSeq)
-          client.markRead(localCursor).catch(() => undefined)
+          client.markRead(localCursor).catch(backgroundFailure.save)
 
         for (const state of pending)
           client
             .markThreadRead(state.threadId, state.lastReadEventSeq)
-            .catch(() => undefined)
+            .catch(backgroundFailure.save)
       }
 
       return {

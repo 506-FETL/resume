@@ -12,7 +12,7 @@ import StarterKit from '@tiptap/starter-kit'
 import Image from '@tiptap/extension-image'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ImageUploadButton } from '@/components/rich-text/ui/image-upload-button'
-import { ImageUploadNode } from '@/modules/resume/rich-text/rich-text/image-upload-node-extension'
+import { ImageUploadNode } from '@/modules/resume/rich-text/image-upload-node-extension'
 import { useFileUpload } from '../use-file-upload'
 
 const file = new File(['file'], '头像.原图.png', { type: 'image/png' })

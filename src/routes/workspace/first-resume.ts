@@ -1,7 +1,7 @@
 import { bindOpening } from '@/app/first-open/handoff'
 import type { StoreApi } from 'zustand'
 import { paths } from '@/routes/policy'
-import { isEmptyLibrary } from '@/store/resume-library/selection/empty'
+import { isEmptyLibrary } from '@/modules/resume/library/store/selection/empty'
 
 function firstResult<T>(
   store: StoreApi<T>,
@@ -37,7 +37,7 @@ function firstResult<T>(
 
 async function emptyPage(path: string, signal: AbortSignal) {
   if (path === paths.library) {
-    const { default: library } = await import('@/store/resume-library/state')
+    const { default: library } = await import('@/modules/resume/library/store')
 
     return firstResult(
       library,
@@ -85,7 +85,7 @@ export function prepareFirstResume(container: HTMLElement, path: string) {
   let handoff: ReturnType<typeof bindOpening> | undefined
 
   const ready = Promise.all([
-    import('@/store/user'),
+    import('@/modules/identity/store'),
     emptyPage(path, gate.signal),
   ])
     .then(([{ default: account }, empty]) => {

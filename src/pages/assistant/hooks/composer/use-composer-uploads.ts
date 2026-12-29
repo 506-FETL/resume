@@ -8,15 +8,15 @@ import {
 } from '@/modules/experience/domain/upload-attempt'
 import type { ExtractedExperienceFile } from '@/modules/experience/contracts/types'
 import { createConversation } from '@/modules/assistant/application/conversations-service'
-import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
-import useUserStore from '@/store/user'
+import { useExperienceSourcesStore } from '@/modules/experience/store'
+import useUserStore from '@/modules/identity/store'
 import { DEFAULT_CONVERSATION_TITLE } from '../../const'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 import {
   getDraftRecoveryEpoch,
   reserveNewConversationDraft,
   updateConversationDraft,
-} from '@/modules/assistant/flows/sessions'
+} from '@/modules/assistant/store'
 import { writeLastConversationId } from '../../utils'
 
 type UploadConversation = {

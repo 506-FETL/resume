@@ -11,12 +11,12 @@ import { appendFileAnswer, retryFileAnswer } from './retry-file-answer'
 import { getUserReferences } from '@/modules/assistant/application/references'
 import { readExperienceSourceMetadata } from '@/modules/experience/adapters/remote/read-metadata'
 import { listMessages } from '@/modules/assistant/application/conversations-service'
-import useUserStore from '@/store/user'
-import useAssistantStore from './store'
+import useUserStore from '@/modules/identity/store'
+import useAssistantStore from '@/modules/assistant/store'
 import {
   getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
-} from '@/modules/assistant/flows/sessions'
+} from '@/modules/assistant/store'
 import {
   assistantRunner,
   executeAssistantRun,

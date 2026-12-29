@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 import { useTemplateSwitchStore as picker } from '../../../template-switch/store'
-import { createTemplateSwitchContentKey } from '../../../template-switch/utils'
 import { useResumeReviewStore as review } from '../../../review-store'
 import DialogBody from '../components/dialog-body'
 
@@ -101,11 +100,10 @@ const form = useResumeStore.getState
 const state = picker.getState
 const write = vi.fn()
 
-const key = () =>
-  createTemplateSwitchContentKey(form().getPersistedSnapshot(), candidate)
+const previewSnapshot = () => form().getPersistedSnapshot()
 
-const apply = (contentKey = key()) =>
-  state().applyTemplate({ binding: candidate, contentKey })
+const apply = (snapshot = previewSnapshot()) =>
+  state().applyTemplate({ binding: candidate, snapshot })
 
 const button = (name: string) => screen.getByRole('button', { name })
 
@@ -183,7 +181,7 @@ test('列表请求失败时重试原筛选，取消不写当前模板', () => {
 test('外部更换模板保留预览选择，正文已变动则必须重新预览', () => {
   state().selectTemplate(candidate)
 
-  const preview = key()
+  const preview = previewSnapshot()
   const external = { ...original, templateId: 'modern' }
 
   useResumeStore.setState({
@@ -197,7 +195,7 @@ test('外部更换模板保留预览选择，正文已变动则必须重新预�
   expect(apply(preview)).toBe(false)
   expect(apply()).toBe(true)
   expect(state().undoRecord?.previous).toEqual(external)
-  expect(state().undoTemplate('other')).toBe(false)
+  expect(state().undoTemplate({ ...state().undoRecord! })).toBe(false)
   useResumeStore.setState({ currentResumeId: 'next' })
   expect(state().undoTemplate()).toBe(false)
   expect(state().undoRecord).toBeNull()

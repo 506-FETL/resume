@@ -3,6 +3,7 @@ import type { AiConversation } from '../contracts/types'
 
 interface ConversationRemoval {
   readOwner(): Promise<{ id: string } | null>
+  discardEmpty(created: AiConversation): Promise<void>
   inspect(id: string): Promise<ConversationRemovalIntent | null>
   removeWithSources(intent: ConversationRemovalIntent): Promise<void>
   invalidate(ownerId: string, id: string): void
@@ -43,23 +44,13 @@ export function bindConversationRemoval(ports: ConversationRemoval) {
   }
 
   async function discardEmptyConversation(created: AiConversation) {
-    const intent = await inspectConversationRemoval(created)
+    if (created.metadataRevision !== 0 || created.resumeId !== null) return
 
-    if (
-      !intent ||
-      intent.messageCount ||
-      intent.attachmentCount ||
-      intent.removing ||
-      created.metadataRevision !== 0 ||
-      intent.metadataRevision !== created.metadataRevision ||
-      intent.cloudResumeId !== null ||
-      created.resumeId !== null ||
-      intent.title !== created.title ||
-      intent.updatedAt !== created.updatedAt
-    )
-      return
-
-    await deleteConversation(intent)
+    try {
+      await ports.discardEmpty(created)
+    } finally {
+      ports.invalidate(created.userId, created.id)
+    }
   }
 
   return {

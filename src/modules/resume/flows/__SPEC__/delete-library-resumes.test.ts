@@ -1,4 +1,4 @@
-import { useJobContextStore as jobs } from '@/store/tracker/job-context'
+import { useJobContextStore as jobs } from '@/modules/tracker/store/job-context'
 import { deferred } from '../../../../../tests/support/vitest/deferred'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
@@ -24,11 +24,11 @@ vi.mock('@/modules/tracker/flows/job-context', () => ({
   readJobContext: state.readJob,
 }))
 
-vi.mock('@/store/resume-library', () => ({
+vi.mock('@/modules/resume/library/store', () => ({
   default: { getState: () => state },
 }))
 
-vi.mock('@/store/resume/current', () => ({
+vi.mock('@/modules/resume/store/current', () => ({
   default: { getState: () => state },
 }))
 

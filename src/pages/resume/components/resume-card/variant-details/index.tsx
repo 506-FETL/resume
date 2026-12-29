@@ -4,18 +4,11 @@ import AnimatedContent from '@/components/motion/animated-content'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import useResumeListStore from '@/store/resume-library'
-import type { ResumeListState } from '@/store/resume-library/types'
-import type { ResumeItem } from '@/store/resume-library/items/item'
-import useCurrentResumeStore from '@/store/resume/current'
+import useResumeListStore from '@/modules/resume/library/store'
+import type { ResumeItem } from '@/modules/resume/library/store/items/item'
+import useCurrentResumeStore from '@/modules/resume/store/current'
 import { RESUME_BADGE_COLORS } from '@/modules/template/flows/preview/badge'
 import { VariantBadge } from '../variant-badge'
-
-function readParent(state: ResumeListState, id: string) {
-  return id in state.libraryParents
-    ? state.libraryParents[id]
-    : state.libraryPreviousParents?.[id]
-}
 
 export function VariantDetails({
   resume,
@@ -27,7 +20,7 @@ export function VariantDetails({
   const parentId = resume.parent_resume_id
 
   const parent = useResumeListStore((s) =>
-    parentId ? readParent(s, parentId) : undefined,
+    parentId ? s.libraryParents[parentId] : undefined,
   )
 
   const parentError = useResumeListStore((s) =>
@@ -97,7 +90,7 @@ function VariantSource({
         onClick={() => {
           // 来源链接可能还在退场，先核对当前列表里的原稿。
           const state = useResumeListStore.getState()
-          const source = readParent(state, id)
+          const source = state.libraryParents[id]
 
           if (!source || state.syncingIds.has(id)) return
 

@@ -4,8 +4,8 @@ import { CloudUpload, GitBranch, LayoutTemplate, Plus } from 'lucide-react'
 import { LibraryHeading } from '@/app/first-open/library'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
-import useResumeListStore from '@/store/resume-library'
-import useJdVariantStore from '@/modules/optimization/flows/variants'
+import useResumeListStore from '@/modules/resume/library/store'
+import useJdVariantStore from '@/modules/optimization/store'
 
 export default function HeadBars({
   authPending,

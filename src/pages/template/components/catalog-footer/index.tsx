@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
-import { useTemplateGalleryCatalog } from '@/store/resume-template/gallery-catalog'
+import { useTemplateGalleryCatalog } from '@/modules/template/store/gallery-catalog'
 import {
   TEMPLATE_LOAD_MORE_DISTANCE,
   TEMPLATE_LOAD_MORE_ROOT_MARGIN,

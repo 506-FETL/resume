@@ -23,12 +23,11 @@ for (const width of [375, 1366]) {
             name: '应届生',
             projectionReferenceDate: '2026-12-01',
             content: await page.evaluate(async () => {
-              const path =
-                '/src/modules/resume/flows/creation/profile-example.ts'
+              const path = '/src/modules/resume/creation/profile-example.ts'
 
               const { createProfileExample } = (await import(
                 path
-              )) as typeof import('@/modules/resume/flows/creation/profile-example')
+              )) as typeof import('@/modules/resume/creation/profile-example')
 
               return createProfileExample('graduate')
             }),

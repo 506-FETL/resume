@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type { useTemplateCreation } from '../../hooks/use-template-creation'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -26,7 +27,7 @@ export default function TemplateCreationForm({
       id={formId}
       ref={formRef}
       onFocus={() =>
-        import('../../store/submit-creation').catch(() => undefined)
+        import('../../store/submit-creation').catch(backgroundFailure.script)
       }
       onSubmit={(event) => {
         event.preventDefault()

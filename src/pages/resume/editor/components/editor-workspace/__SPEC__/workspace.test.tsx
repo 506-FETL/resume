@@ -41,25 +41,25 @@ const form = vi.hoisted(() => ({
   getPersistedSnapshot: vi.fn(),
 }))
 
-vi.mock('@/store/resume/form', () => ({
+vi.mock('@/modules/resume/store/form', () => ({
   default: Object.assign(
     (select: (s: typeof form) => unknown) => select(form),
     { getState: () => form },
   ),
 }))
 
-vi.mock('@/modules/collaboration/flows/session', () => ({
+vi.mock('@/modules/collaboration/store/session', () => ({
   useCollaborationStore: Object.assign(
     (select: (s: typeof ui) => unknown) => select(ui),
     { getState: () => ui },
   ),
 }))
 
-vi.mock('@/store/resume/current', () => ({
+vi.mock('@/modules/resume/store/current', () => ({
   default: (select: (s: object) => unknown) => select({ resumeId: 'r' }),
 }))
 
-vi.mock('@/store/resume/export', () => ({
+vi.mock('@/modules/resume/store/export', () => ({
   default: (select: (s: object) => unknown) =>
     select({ ...ui, setHandlePrint: ui.setPrint }),
 }))
@@ -86,13 +86,13 @@ vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
 }))
 
 const library = {
-  resumes: [
-    {
+  libraryParents: {
+    r: {
       resume_id: 'r',
-      display_name: '未分页旧名',
+      display_name: '旧标题',
       updated_at: '2026-12-01T00:00:00Z',
     },
-  ],
+  },
   libraryItems: [
     {
       resume_id: 'r',
@@ -102,7 +102,7 @@ const library = {
   ],
 }
 
-vi.mock('@/store/resume-library', () => ({
+vi.mock('@/modules/resume/library/store', () => ({
   default: (select: (s: typeof library) => unknown) => select(library),
 }))
 

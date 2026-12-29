@@ -8,7 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { beforeEach, afterEach, expect, vi, it } from 'vitest'
-import { useJobContextStore } from '@/store/tracker/job-context'
+import { useJobContextStore } from '@/modules/tracker/store/job-context'
 import store from '../../../store'
 import { report, resume } from '../../../__SPEC__/fixture'
 import AdvancedTools from '..'
@@ -21,7 +21,7 @@ const api = vi.hoisted(() => ({
   preload: vi.fn(),
 }))
 
-vi.mock('@/store/user', async () => ({
+vi.mock('@/modules/identity/store', async () => ({
   default: (await import('zustand')).create(() => ({
     currentUser: { id: 'reader' },
   })),

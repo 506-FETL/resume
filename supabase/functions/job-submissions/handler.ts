@@ -9,7 +9,7 @@ import {
   SupabaseAuthenticationError,
 } from '../shared/auth/supabase-auth.ts'
 import { UUID, BUCKET } from './constants.ts'
-import { cleanupDeletedSubmissionFiles } from './cleanup.ts'
+import { cleanupDeletedSubmissionFiles, readCleanupOwner } from './cleanup.ts'
 import { readSubmissionMaterial } from './read.ts'
 import { validateSubmissionFile } from '../shared/submission/submission-file.ts'
 
@@ -101,6 +101,32 @@ export async function handleSubmissionRequest(request: Request) {
     },
   )
 
+  if (new URL(request.url).pathname.endsWith('/cleanup')) {
+    const owner = await readCleanupOwner(
+      request,
+      Deno.env.get('BACKEND_MAINTENANCE_TOKEN') ?? '',
+    )
+
+    if (!owner) return respond({ error: '请求无效' }, 403)
+
+    const result = await cleanupDeletedSubmissionFiles(
+      owner,
+      async () => {
+        const { data, error } = await admin.rpc(
+          'pending_deleted_submission_files',
+          { p_owner: owner },
+        )
+
+        if (error) throw error
+
+        return data
+      },
+      (paths) => admin.storage.from(BUCKET).remove(paths),
+    )
+
+    return respond(result, result.pending ? 503 : 200)
+  }
+
   try {
     const { userId } = await authenticateSupabaseUser({
       request,
@@ -155,30 +181,6 @@ export async function handleSubmissionRequest(request: Request) {
     const id = String(input.id ?? '')
     const action = input.action
 
-    if (action === 'cleanup-deleted-files') {
-      if (input.ownerId !== userId || form.has('file'))
-        return respond({ error: '请核对当前账号。' }, 403)
-
-      const result = await cleanupDeletedSubmissionFiles(
-        userId,
-        async () => {
-          const { data, error } = await admin.rpc(
-            'pending_deleted_submission_files',
-            {
-              p_owner: userId,
-            },
-          )
-
-          if (error) throw error
-
-          return data
-        },
-        (paths) => admin.storage.from(BUCKET).remove(paths),
-      )
-
-      return respond(result)
-    }
-
     if (!UUID.test(id)) return respond({ error: '记录编号无效' }, 400)
 
     if (action === 'material' || action === 'download')
@@ -222,11 +224,10 @@ export async function handleSubmissionRequest(request: Request) {
 
     if (
       isCorrection &&
-      (typeof input.reason !== 'string' ||
-        !input.reason.trim() ||
-        input.reason.length > 1000)
+      input.reason != null &&
+      (typeof input.reason !== 'string' || input.reason.length > 1000)
     )
-      return respond({ error: '请填写 1000 字以内的更正原因' }, 400)
+      return respond({ error: '更正原因不能超过 1000 字' }, 400)
 
     if (
       action !== 'correct-details' &&
@@ -276,14 +277,11 @@ export async function handleSubmissionRequest(request: Request) {
 
     if (
       action === 'correct-material' &&
-      (typeof input.operationId !== 'string' ||
-        !UUID.test(input.operationId) ||
-        input.operationId.toLowerCase() === id.toLowerCase() ||
-        (input.expectedSupplementedAt !== null &&
-          !isRevisionTime(input.expectedSupplementedAt)) ||
+      ((input.expectedSupplementedAt !== null &&
+        !isRevisionTime(input.expectedSupplementedAt)) ||
         (currentResume && !isRevisionTime(input.sourceUpdatedAt)))
     )
-      return respond({ error: '无法确认更正编号或版本，请刷新页面后重试' }, 409)
+      return respond({ error: '无法确认投递原件版本，请刷新页面后重试' }, 409)
 
     if (action === 'correct-details') {
       const expected = input.expected
@@ -307,7 +305,7 @@ export async function handleSubmissionRequest(request: Request) {
           channel: input.channel ?? null,
           note: input.note ?? null,
         },
-        p_reason: String(input.reason).trim(),
+        p_reason: String(input.reason ?? '').trim(),
       })
 
       if (error) throw error
@@ -399,7 +397,11 @@ export async function handleSubmissionRequest(request: Request) {
       p_input:
         action === 'correct-material'
           ? {
-              operationId: input.operationId,
+              // 升级前打开的旧页面仍以该操作号确认回包。新页面只提交原件修订。
+              ...(typeof input.operationId === 'string' &&
+              UUID.test(input.operationId)
+                ? { operationId: input.operationId }
+                : {}),
               expectedSupplementedAt: input.expectedSupplementedAt,
               sourceUpdatedAt: currentResume ? input.sourceUpdatedAt : null,
             }
@@ -416,7 +418,7 @@ export async function handleSubmissionRequest(request: Request) {
       p_supplement: action === 'correct-material',
       p_replace: action === 'correct-material',
       p_reason:
-        action === 'correct-material' ? String(input.reason).trim() : '',
+        action === 'correct-material' ? String(input.reason ?? '').trim() : '',
     })
 
     if (error ? !DATABASE_REJECTIONS.has(error.code) : !data?.id)
@@ -450,12 +452,7 @@ export async function handleSubmissionRequest(request: Request) {
       submission_needs_resolution: '请先从历史记录中选择本岗位的投递留档。',
       submission_already_selected: '已经选定其他投递留档，请刷新后查看。',
       material_original_missing: '这条投递没有原件可更正。',
-      invalid_correction_operation: '更正编号无效，请刷新页面后重试。',
-      correction_operation_conflict:
-        '该编号已用于其他更正，请刷新页面后核对原件。',
       material_correction_stale: '投递原件已有更新，请刷新页面后核对原件。',
-      material_correction_superseded:
-        '本次更正已保存，此后原件又有更正，请刷新页面核对。',
       material_source_changed: '云端简历已更新，请核对当前内容后重新保存。',
     }
 

@@ -1,5 +1,5 @@
 import { ContentSkeleton } from '@/components/loading-skeleton'
-import type { ResumeProfile } from '@/modules/creation/contracts/drafts'
+import type { ResumeProfile } from '@/modules/resume/creation/contracts/drafts'
 import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { Lightbulb } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/dialog'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 import { useResumeReviewStore } from '../../review-store'
 import { usePreparationUiStore } from '../../preparation-store'
 

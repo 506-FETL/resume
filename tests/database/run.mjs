@@ -182,9 +182,66 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
       checkProfileProjection(admin),
     )
 
-    await t.test('正文和报告联合提交，报告锁等待失败后跨会话确认补记', () =>
-      checkAtsProgress(admin),
+    await t.test(
+      '正文和报告联合提交，锁超时整笔回滚，采纳后清除旧富文本',
+      async () => {
+        await admin.query('BEGIN')
+
+        try {
+          await admin.query(authRole)
+
+          await applyInTransaction(admin, [
+            ...shareMigrations,
+            '20261223072000_restore_resume_version',
+            '20261223083000_ats_report_progress',
+            '20261223093000_ats_progress_receipts',
+            '20261223102000_ats_adoption',
+            '20261229010000_resume_yjs_states',
+          ])
+
+          await checkAtsProgress(admin, (files) =>
+            applyInTransaction(admin, files),
+          )
+        } finally {
+          await admin.query('ROLLBACK')
+        }
+      },
     )
+
+    await t.test('富文本收件箱双向核验租约，撤权后不能发送或接收', async () => {
+      await admin.query('BEGIN')
+
+      try {
+        await admin.query(authRole)
+
+        await admin.query(`
+          CREATE SCHEMA realtime;
+          CREATE TABLE realtime.messages(topic text, extension text, event text, payload jsonb, private boolean);
+          ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;
+          CREATE POLICY broad ON realtime.messages FOR ALL USING(true) WITH CHECK(true);
+          GRANT USAGE ON SCHEMA realtime TO authenticated,anon;
+          GRANT SELECT,INSERT ON realtime.messages TO authenticated,anon;
+          CREATE FUNCTION realtime.topic() RETURNS text LANGUAGE sql AS $$SELECT current_setting('p0.topic',true)$$;
+          CREATE FUNCTION realtime.send(jsonb,text,text,boolean) RETURNS void LANGUAGE sql AS $$
+            INSERT INTO realtime.messages VALUES($3,'broadcast',$2,$1,$4)
+          $$;
+        `)
+
+        await applyInTransaction(admin, [
+          ...shareMigrations,
+          '20260818051900_add_comment_collaboration_member_lease',
+          '20261013092216_secure_automerge_collaboration_transport',
+          '20261104122353_batch_automerge_sync_messages',
+          '20261229030000_yjs_inbox',
+        ])
+
+        await admin.query(
+          await readFile(new URL('./yjs-inbox.sql', import.meta.url), 'utf8'),
+        )
+      } finally {
+        await admin.query('ROLLBACK')
+      }
+    })
 
     await t.test('空库创建公开字体桶，重放迁移保留已有桶的配置', async () => {
       const migration = ['20261224091900_resume_fonts_bucket']
@@ -315,6 +372,15 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
 
           await admin.query(
             await readFile(
+              new URL('./share-upgrade.sql', import.meta.url),
+              'utf8',
+            ),
+          )
+
+          await applyInTransaction(admin, ['20261229114000_share_publish'])
+
+          await admin.query(
+            await readFile(
               new URL('./share-password-handoff.sql', import.meta.url),
               'utf8',
             ),
@@ -356,7 +422,7 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
       }
     })
 
-    await t.test('历史保存回执、活动版本切换与恢复重放', async () => {
+    await t.test('普通快照去重、活动版本切换与恢复重放', async () => {
       await admin.query('BEGIN')
 
       try {
@@ -370,6 +436,20 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
           '20261223072000_restore_resume_version',
           '20261223091000_history_write_receipts',
           '20261223100000_version_write_grants',
+          '20261229010000_resume_yjs_states',
+          '20261229031000_resume_yjs_revision',
+        ])
+
+        await admin.query(
+          await readFile(
+            new URL('./history-upgrade.sql', import.meta.url),
+            'utf8',
+          ),
+        )
+
+        await applyInTransaction(admin, [
+          '20261229111000_history_snapshot',
+          '20261229115000_history_restore_projection',
         ])
 
         await admin.query(

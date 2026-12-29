@@ -27,7 +27,13 @@ async function save(settings: Record<string, unknown>, code?: string) {
       if (name === 'consume_resume_share_owner_write')
         return { data: true, error: null }
 
-      assert.equal(name, 'save_share_settings')
+      assert.equal(
+        name,
+        settings.op === 'create_release'
+          ? 'create_share_once'
+          : 'save_share_settings',
+      )
+
       writes.push(args)
 
       return code
@@ -87,7 +93,7 @@ Deno.test('未核实修订不得改写分享设置，重读后使用服务端修
       },
     ],
     status: 200,
-    body: { ok: true, settingsRevision: 8 },
+    body: { ok: true, settingsRevision: 8, settings: { settings_revision: 8 } },
   })
 })
 
@@ -146,5 +152,39 @@ Deno.test(
       assert.equal(saved.status, status)
       assert.deepEqual(saved.body, { error: result })
     }
+  },
+)
+
+Deno.test(
+  '发布密码分享只向事务提交哈希，不能跨账号或在密码缺失时创建',
+  async () => {
+    const body = {
+      op: 'create_release',
+      ownerId: userId,
+      command: { p_operation_id: crypto.randomUUID() },
+    }
+
+    assert.equal((await save({ ...body })).status, 400)
+    assert.equal((await save({ ...body, password: '' })).status, 400)
+
+    assert.equal(
+      (await save({ ...body, password: null, ownerId: crypto.randomUUID() }))
+        .status,
+      403,
+    )
+
+    const { writes, status } = await save({ ...body, password: 'test-only' })
+
+    assert.equal(status, 200)
+    assert.equal(writes.length, 1)
+    assert.equal(writes[0].p_owner_id, userId)
+    assert.deepEqual(writes[0].p_command, body.command)
+
+    assert.ok(
+      typeof writes[0].p_password_hash === 'string' &&
+        writes[0].p_password_hash !== 'test-only',
+    )
+
+    assert.ok(!JSON.stringify(writes).includes('test-only'))
   },
 )

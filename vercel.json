@@ -37,7 +37,7 @@
     "api/experience-file-view.mjs": {
       "maxDuration": 300,
       "supportsCancellation": true,
-      "includeFiles": "node_modules/.pnpm/{@deepseek-ai+*,@expo-google-fonts+*}/node_modules/{@deepseek-ai/libreoffice-kit-wasm/**,@deepseek-ai/libreoffice-kit/lib/**,@expo-google-fonts/noto-sans-sc/{400Regular/*.ttf,LICENSE_FONT}}",
+      "includeFiles": "node_modules/.pnpm/{@deepseek-ai+*,@yudaocode+univer-pdf-fonts@*}/node_modules/{@deepseek-ai/libreoffice-kit-wasm/**,@deepseek-ai/libreoffice-kit/lib/**,@yudaocode/univer-pdf-fonts/{fonts/NotoSansSC-*.ttf,OFL.txt}}",
       "excludeFiles": "{tests,public,node_modules/.pnpm/@deepseek-ai+libreoffice-kit-{linux,darwin,win32}*,node_modules/.pnpm/koffi*}/**"
     }
   },

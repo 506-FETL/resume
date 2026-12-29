@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type { ModelDelta, StructuredModelRequest } from '../contracts/stream'
 import { QuotaExceededError, type AiQuotaReservation } from '../contracts/quota'
 
@@ -212,7 +213,7 @@ async function* readDeltas(response: Response): AsyncIterable<ModelDelta> {
       if (done) throw new Error('模型响应中断')
     }
   } finally {
-    await reader.cancel().catch(() => {})
+    await reader.cancel().catch(backgroundFailure.cleanup)
     reader.releaseLock()
   }
 }

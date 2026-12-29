@@ -4,12 +4,9 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { bindOpening } from '../handoff'
 import { FinishOpening } from '../finish-opening'
 
-vi.mock('@/modules/resume/flows/creation', () => ({}))
+vi.mock('@/modules/resume/creation', () => ({}))
 
-vi.mock(
-  '@/modules/resume/flows/creation/components/creation-content',
-  () => ({}),
-)
+vi.mock('@/modules/resume/creation/components/creation-content', () => ({}))
 
 afterEach(() => {
   document.body.replaceChildren()

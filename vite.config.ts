@@ -28,13 +28,18 @@ import {
 function experienceFileView(): Plugin {
   let env: Record<string, string>
 
+  // 仅请求预览接口时，才从服务端工作区加载 Office 渲染依赖。
+  const handler = new URL(
+    './server/experience-file-view/handler.mjs',
+    import.meta.url,
+  )
+
   const install = (server: ViteDevServer | PreviewServer) => {
     server.middlewares.use(
       '/api/experience-file-view',
       async (req, res, next) => {
         try {
-          const { handleExperienceFileView } =
-            await import('./server/experience-file-view/handler.mjs')
+          const { handleExperienceFileView } = await import(handler.href)
 
           await handleExperienceFileView(req, res, env)
         } catch (error) {
@@ -238,6 +243,7 @@ export default defineConfig({
   build: {
     cssCodeSplit: true,
     minify: 'terser',
+    terserOptions: { compress: { passes: 2 } },
     modulePreload: {
       // 入口脚本已由 HTML 启动。动态依赖反向引用它时，WebKit 会再次请求。
       resolveDependencies: (_, dependencies) =>
@@ -255,7 +261,7 @@ export default defineConfig({
             : 'assets/[name]-[hash].js',
         onlyExplicitManualChunks: true,
         // 详情与时间线共享预览上下文；重试工作区入口时，两者仍应引用同一份实例。
-        manualChunks(id) {
+        manualChunks(id, graph) {
           if (id === classRulesId) return 'common-ui'
 
           if (id.endsWith('/pages/history/components/workspace/index.tsx'))
@@ -265,7 +271,7 @@ export default defineConfig({
           if (id.endsWith('/pages/resume/editor/components/toolbar/index.tsx'))
             return 'resume-editor-toolbar'
 
-          return workspaceChunk(id)
+          return workspaceChunk(id, graph)
         },
       },
     },
@@ -284,7 +290,6 @@ export default defineConfig({
       'motion',
       'dayjs/plugin/customParseFormat',
       'radix-ui',
-      'shiki/bundle/web',
       'dompurify',
     ],
   },

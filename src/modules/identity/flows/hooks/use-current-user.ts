@@ -1,5 +1,5 @@
 import type { User } from '@supabase/supabase-js'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 
 export default function useCurrentUser() {
   return useUserStore((state) => state.currentUser ?? undefined)

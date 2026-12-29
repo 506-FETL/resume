@@ -1,4 +1,4 @@
-import isEqual from 'lodash/isEqual'
+import isEqual from 'es-toolkit/compat/isEqual'
 import { FORM_DATA_KEYS, type FormDataMap } from '../contracts/fields'
 import { normalizeResumeSection } from '../contracts/schema/normalize'
 import { resumeSchema } from '../contracts/schema/form'

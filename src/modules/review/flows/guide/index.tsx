@@ -1,10 +1,12 @@
 import { useState, type RefObject } from 'react'
 import CommentDemo from '../demo'
-import GuidePresentation from '@/app/onboarding/components/guide-presentation'
-import SelectionDemo, { type GuideSelection } from '@/app/onboarding/selection'
-import { pickGuideSelection } from '@/app/onboarding/selection/geometry'
-import type { GuideStep } from '@/app/onboarding/types'
-import { useFeatureGuide } from '@/app/onboarding/use-feature-guide'
+import GuidePresentation from '@/components/onboarding/components/guide-presentation'
+import SelectionDemo, {
+  type GuideSelection,
+} from '@/components/onboarding/selection'
+import { pickGuideSelection } from '@/components/onboarding/selection/geometry'
+import type { GuideStep } from '@/components/onboarding/types'
+import { useFeatureGuide } from '@/components/onboarding/use-feature-guide'
 
 const steps: GuideStep[] = [
   {

@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type { RefObject } from 'react'
 import type { CommentPageRect } from '@/modules/review/ui/anchors/geometry.ts'
 import type { CommentAnchor } from '@/modules/review/contracts/anchors.ts'
@@ -209,7 +210,7 @@ export function useHighlightGeometry({
 
     window.addEventListener('resize', schedule)
     window.addEventListener('resume:pagination-complete', schedule)
-    document.fonts?.ready.then(schedule).catch(() => undefined)
+    document.fonts?.ready.then(schedule).catch(backgroundFailure.render)
     schedule()
 
     return () => {

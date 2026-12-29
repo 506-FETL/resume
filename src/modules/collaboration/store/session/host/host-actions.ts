@@ -94,9 +94,10 @@ export function createHostActions(
         return activeOperation.promise
       }
 
-      return activeOperation.promise
-        .catch(() => undefined)
-        .then(() => runSerializedHostStart(params))
+      // 上一次请求自行报告失败。它结束后，下一份简历才能复用连接。
+      const startNext = () => runSerializedHostStart(params)
+
+      return activeOperation.promise.then(startNext, startNext)
     }
 
     let operation: ActiveHostStartOperation

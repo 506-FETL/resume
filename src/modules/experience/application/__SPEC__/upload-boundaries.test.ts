@@ -30,7 +30,7 @@ const io = vi.hoisted(() => {
 
 vi.mock('@/lib/transport/supabase/client', () => ({ default: io.query }))
 
-vi.mock('@/modules/experience/flows/sources', () => ({
+vi.mock('@/modules/experience/store', () => ({
   useExperienceSourcesStore: {
     getState: () => ({ generation: 1, ownerId: 'owner' }),
     subscribe: io.subscribe,

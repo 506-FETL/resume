@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type { RefObject } from 'react'
 import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
 import { FileDown } from 'lucide-react'
@@ -25,7 +26,7 @@ export default function PdfExport({
     <Button
       variant='outline'
       disabled={documentState.status !== 'ready'}
-      onClick={() => handlePrint().catch(() => undefined)}
+      onClick={() => handlePrint().catch(backgroundFailure.render)}
     >
       <FileDown data-icon='inline-start' />
       {documentState.status === 'measuring'

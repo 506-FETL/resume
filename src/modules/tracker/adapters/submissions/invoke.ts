@@ -1,6 +1,6 @@
 import { jobChanges } from '../../application/changes'
 import supabase from '@/lib/transport/supabase/client'
-import { getDatabaseFunctionRegion } from '@/lib/supabase/edge-functions'
+import { getDatabaseFunctionRegion } from '@/lib/transport/supabase/edge-functions'
 import {
   SubmissionSaveError,
   WorkflowRevisionConflict,

@@ -1,5 +1,5 @@
-import useUserStore from '@/store/user'
-import useResumeListStore from '@/store/resume-library'
+import useUserStore from '@/modules/identity/store'
+import useResumeListStore from '@/modules/resume/library/store'
 import { preloadCards } from './cards'
 
 export function openLibraryVisit() {

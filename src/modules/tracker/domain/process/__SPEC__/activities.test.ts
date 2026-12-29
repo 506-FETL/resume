@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import type { TrackerActivity } from '../../../contracts/jobs'
 import { changeTimelineNotes, describeTrackerActivity } from '../activities'
+import { normalizeInterviewSubStages } from '../workflow'
 
 const event: TrackerActivity = {
   id: 'state',
@@ -36,6 +37,59 @@ test('结构化活动按真实来源展示，原始事件和旧文案不改写',
   expect(event.label).toBe('推进到「面试中」')
   expect(describeTrackerActivity(old)).toEqual(old)
   expect(describeTrackerActivity(note)).toEqual(note)
+})
+
+test('投递和恢复事件由展示层补齐标题，保留已有记录与自定义轮次', () => {
+  const resumed: TrackerActivity = {
+    id: 'resume',
+    at: event.at,
+    type: 'workflow_resume',
+    label: '',
+    note: '补面',
+    resume_details: {
+      date: '2026-02-03',
+      target: 'interview',
+      source_stage: 'applied',
+      ended_detail: null,
+      history_round_ids: [],
+    },
+  }
+
+  expect(
+    describeTrackerActivity({
+      ...event,
+      from_stage: 'saved',
+      to_stage: 'applied',
+      label: '',
+    }).label,
+  ).toBe('推进到「已投递」')
+
+  expect(describeTrackerActivity(resumed)).toEqual({
+    ...resumed,
+    label: '恢复流程',
+  })
+
+  expect(describeTrackerActivity({ ...resumed, label: '旧标题' }).label).toBe(
+    '旧标题',
+  )
+
+  const round = {
+    id: 'resume',
+    label: '',
+    origin: 'workflow_resume',
+    status: '进行中',
+    start_date: '2026-02-03',
+    notes: '',
+    order: 0,
+  } as const
+
+  const projected = normalizeInterviewSubStages('interview', [
+    round,
+    { ...round, id: 'custom', label: '交叉面', order: 1 },
+  ])
+
+  expect(projected.map((item) => item.label)).toEqual(['恢复面试', '交叉面'])
+  expect(round.label).toBe('')
 })
 
 test('只有新增笔记分配编号和时间，修改和删除均按原文核对', () => {

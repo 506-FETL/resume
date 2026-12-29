@@ -12,7 +12,7 @@ vi.mock('@/app/route-skeleton', () => ({
   RouteSkeleton: () => '加载中',
 }))
 
-vi.mock('@/store/user', () => ({ default: () => true }))
+vi.mock('@/modules/identity/store', () => ({ default: () => true }))
 
 vi.mock('@/pages/changelog/components/changelog-page', () => ({
   default: () => '更新日志正文',

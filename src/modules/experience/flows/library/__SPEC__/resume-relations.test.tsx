@@ -3,7 +3,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
-import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import QueryProvider from '@/lib/data/query-provider'
 import { ExperienceResumeRelations } from '../../relations'
 import { ExperienceSourcePicker } from '../source-picker'
 
@@ -44,7 +45,7 @@ vi.mock('@/modules/experience/flows/upload/persist', () => ({
   persistExperienceUpload: vi.fn(),
 }))
 
-vi.mock('@/store/user', () => ({
+vi.mock('@/modules/identity/store', () => ({
   default: {
     getState: () => ({ currentUser: { id: 'me' } }),
     subscribe: vi.fn(),
@@ -71,7 +72,7 @@ const first = {
 
 afterEach(() => {
   vi.clearAllMocks()
-  useExperienceSourcesStore.setState({ pages: {}, stalePages: {} })
+  workspaceQueryClient.clear()
 })
 
 async function click(name: RegExp | string) {
@@ -187,7 +188,9 @@ test('职业档案选择器保留跨页选择，按名称搜索只提交选中�
 
   render(
     <MemoryRouter>
-      <ExperienceSourcePicker open onOpenChange={close} onSelect={select} />
+      <QueryProvider>
+        <ExperienceSourcePicker open onOpenChange={close} onSelect={select} />
+      </QueryProvider>
     </MemoryRouter>,
   )
 

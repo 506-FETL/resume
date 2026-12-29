@@ -1,7 +1,7 @@
 import { switchLayout } from '../../layout'
 import type { TemplateSwitchPreviewState } from '@/pages/resume/editor/components/template-switch-preview'
 import { Check, FileText, Scan, ZoomIn } from 'lucide-react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -10,7 +10,6 @@ import { useShallow } from 'zustand/react/shallow'
 import { useTemplateCatalogEntry } from '@/pages/resume/editor/hooks/templates/use-template-catalog-entry'
 import { useTemplateSwitchStore } from '@/pages/resume/editor/template-switch/store'
 import {
-  createTemplateSwitchContentKey,
   sameTemplateBinding,
   templateSwitchReferenceDate,
 } from '@/pages/resume/editor/template-switch/utils'
@@ -55,17 +54,18 @@ export default function TemplateSwitchDialogBody() {
 
   const referenceDate = templateSwitchReferenceDate()
 
-  const contentKey = binding
-    ? createTemplateSwitchContentKey(snapshot, binding, referenceDate)
-    : ''
+  const frame = useMemo(
+    () => (binding ? { binding, snapshot, referenceDate } : null),
+    [binding, snapshot, referenceDate],
+  )
 
   const ready =
-    prepared?.contentKey === contentKey &&
+    prepared?.frame === frame &&
     prepared.document.status === 'ready' &&
     !!prepared.document.signature
 
   const previewError =
-    prepared?.contentKey === contentKey && prepared.document.status === 'error'
+    prepared?.frame === frame && prepared.document.status === 'error'
 
   const same = sameTemplateBinding(binding, snapshot.templateBinding)
 
@@ -79,7 +79,7 @@ export default function TemplateSwitchDialogBody() {
 
   const apply = () => {
     if (!ready || !binding) return
-    if (!state.applyTemplate({ binding, contentKey })) {
+    if (!state.applyTemplate({ binding, snapshot })) {
       toast.error('暂未更换模板，请等待最新预览就绪后重试')
 
       return
@@ -97,11 +97,7 @@ export default function TemplateSwitchDialogBody() {
         ? {
             label: '撤销',
             onClick: () => {
-              if (
-                useTemplateSwitchStore
-                  .getState()
-                  .undoTemplate(record.operationId)
-              )
+              if (useTemplateSwitchStore.getState().undoTemplate(record))
                 toast.success('已撤销模板更换')
               else toast.info('简历状态已变化，无法撤销这次更换')
             },
@@ -183,12 +179,9 @@ export default function TemplateSwitchDialogBody() {
                 zoom ? 'max-w-[794px] min-w-[620px]' : switchLayout.fit,
               )}
             >
-              {binding && (
+              {frame && (
                 <TemplateSwitchPreview
-                  snapshot={snapshot}
-                  binding={binding}
-                  contentKey={contentKey}
-                  referenceDate={referenceDate}
+                  frame={frame}
                   onStateChange={setPrepared}
                 />
               )}

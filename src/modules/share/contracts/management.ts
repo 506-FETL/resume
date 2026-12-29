@@ -9,9 +9,10 @@ export interface SettingsPayload {
   allowComments: boolean
 }
 
-export type ShareSettingsWrite =
-  | { expectedRevision: number; changes: Partial<SettingsPayload> }
-  | { activationOperationId: string; password: string }
+export type ShareSettingsWrite = {
+  expectedRevision: number
+  changes: Partial<SettingsPayload>
+}
 
 export const SHARE_PAGE_SIZE = 20
 

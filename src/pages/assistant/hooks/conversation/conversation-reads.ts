@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { create } from 'zustand'
 import type {
   ConversationCursor,
@@ -8,10 +9,12 @@ import {
   readLatestMessages,
   resetConversationReads,
 } from '@/modules/assistant/application/conversations-service'
-import useUserStore from '@/store/user'
-import useAssistantStore, { cancelActiveAssistantRun } from '../../store'
+import useUserStore from '@/modules/identity/store'
+import useAssistantStore, {
+  cancelActiveAssistantRun,
+} from '@/modules/assistant/store'
 import { mergeConversations } from '@/modules/assistant/store/slices/history-slice'
-import { readLastConversationId } from '@/modules/assistant/flows/sessions'
+import { readLastConversationId } from '@/modules/assistant/store'
 
 export const useConversationReadScope = create(() => ({
   owner: useUserStore.getState().currentUser?.id ?? null,
@@ -20,21 +23,11 @@ export const useConversationReadScope = create(() => ({
 
 let appliedPage: ConversationPage | undefined
 
-let preload:
-  | {
-      expires: number
-      list: ReturnType<typeof loadAssistantConversations>
-      target: string | null
-      messages?: ReturnType<typeof readLatestMessages>
-    }
-  | undefined
-
 useUserStore.subscribe((state) => {
   const owner = state.currentUser?.id ?? null
 
   if (owner === useConversationReadScope.getState().owner) return
 
-  preload = undefined
   appliedPage = undefined
   resetConversationReads()
   cancelActiveAssistantRun()
@@ -59,17 +52,21 @@ useUserStore.subscribe((state) => {
 function preloadAssistantText() {
   import('../../components/message-bubble/text-part')
     .then(({ TextPart }) => TextPart.preload())
-    .catch(() => undefined)
+    .catch(backgroundFailure.request)
 }
 
-export function loadAssistantMessages(id: string, restoreOwner?: string) {
-  return readLatestMessages(id, restoreOwner, preloadAssistantText)
+export function loadAssistantMessages(id: string, restore = false) {
+  const owner = useConversationReadScope.getState().owner
+
+  if (!owner) return Promise.reject(new Error('用户未登录'))
+
+  return readLatestMessages(owner, id, restore, preloadAssistantText)
 }
 
 export function preloadAssistantHistory() {
   const { owner } = useConversationReadScope.getState()
 
-  if (!owner || (preload && preload.expires > Date.now())) return
+  if (!owner) return
 
   const active = useAssistantStore.getState()
 
@@ -78,20 +75,10 @@ export function preloadAssistantHistory() {
       ? readLastConversationId()
       : active.activeConversationId
 
-  const list = loadAssistantConversations(owner)
-  const messages = target ? loadAssistantMessages(target, owner) : undefined
-
-  list.catch(() => undefined)
-  messages?.catch(() => undefined)
-  preload = { list, messages, target, expires: Date.now() + 30_000 }
-}
-
-export function consumeAssistantPreload() {
-  const prepared = preload
-
-  preload = undefined
-
-  return prepared && prepared.expires > Date.now() ? prepared : undefined
+  Promise.allSettled([
+    loadAssistantConversations(owner),
+    ...(target ? [loadAssistantMessages(target, true)] : []),
+  ])
 }
 
 export async function loadMoreConversations(cursor: ConversationCursor) {

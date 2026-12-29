@@ -186,6 +186,82 @@ export async function checkPublication(
     await t.test('助手重新生成核对原消息和上传预留', () =>
       checkAssistantSources(admin, { ...options, database }),
     )
+
+    await t.test(
+      '删除仅复核用户确认范围，关联变化拒绝，ATS 进度变化不影响',
+      async () => {
+        await migrate(admin, [
+          '20261125114300_share_management_paging',
+          '20261126075600_share_management_cards',
+          '20261223040000_share_creation_checkpoints',
+          '20261223050000_share_settings_revision',
+          '20261223070000_confirmed_resume_deletion',
+          '20261229131000_confirmed_removal_scope',
+        ])
+
+        const id = randomUUID()
+
+        const {
+          rows: [{ revision }],
+        } = await admin.query(
+          'insert into public.resume_config(user_id,resume_id) values ($1,$2) returning updated_at::text as revision',
+          [owner, id],
+        )
+
+        await admin.query(
+          'insert into public.ats(user_id,resume_id) values ($1,$2)',
+          [owner, id],
+        )
+
+        await signIn(first, owner)
+
+        const read = async () =>
+          (
+            await first.query(
+              'select public.prepare_resume_deletion($1,array[$2::uuid]) as preview',
+              [owner, id],
+            )
+          ).rows[0].preview[id]
+
+        const remove = async (impact: unknown) =>
+          (
+            await first.query(
+              'select public.delete_confirmed_resumes($1,$2) as receipt',
+              [owner, JSON.stringify([{ id, revision, impact }])],
+            )
+          ).rows[0].receipt
+
+        const original = await read()
+
+        assert.equal(original.jobs, 0)
+
+        await admin.query(
+          "insert into public.company(user_id,resume_id,company,position,location) values ($1,$2,'公司','岗位','北京')",
+          [owner, id],
+        )
+
+        assert.deepEqual(await remove(original), [{ id, status: 'changed' }])
+
+        const confirmed = await read()
+
+        assert.equal(confirmed.jobs, 1)
+        await signIn(first, other)
+        assert.equal(await read(), undefined)
+        await assert.rejects(remove(confirmed), { code: '42501' })
+        await signIn(first, owner)
+
+        await admin.query(
+          "update public.ats set summary='{}'::jsonb where resume_id=$1",
+          [id],
+        )
+
+        assert.deepEqual(await remove(confirmed), [{ id, status: 'removed' }])
+
+        assert.deepEqual(await remove(confirmed), [
+          { id, status: 'unavailable' },
+        ])
+      },
+    )
   } finally {
     await Promise.allSettled([first.end(), second.end(), admin.end()])
     await source.query('DROP DATABASE ' + database)

@@ -9,8 +9,8 @@ import {
   usePreparationRecord,
 } from '@/modules/optimization/flows/preparation/hooks'
 import { useEditorSnapshot } from '../document/use-editor-snapshot'
-import useResumeStore from '@/store/resume/form'
-import useUserStore from '@/store/user'
+import useResumeStore from '@/modules/resume/store/form'
+import useUserStore from '@/modules/identity/store'
 import { cancelProofreading } from '../../utils/check-actions'
 import { useResumeCheckStore } from '../../store/checks'
 import { useResumeReviewStore } from '../../review-store'

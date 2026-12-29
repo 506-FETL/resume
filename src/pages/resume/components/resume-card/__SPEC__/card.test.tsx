@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
-import type { ResumeItem } from '@/store/resume-library/items/item'
+import type { ResumeItem } from '@/modules/resume/library/store/items/item'
 import { useJobPreparation } from '../../../hooks/use-job-preparation'
 import { deferred } from '../../../../../../tests/support/vitest/deferred'
 import ResumeCard, { type EditAction } from '..'
@@ -28,13 +28,13 @@ const api = vi.hoisted(() => ({
   select: vi.fn(),
 }))
 
-vi.mock('@/store/resume-library', () => ({
+vi.mock('@/modules/resume/library/store', () => ({
   default: Object.assign((select: (s: typeof api) => unknown) => select(api), {
     getState: () => api,
   }),
 }))
 
-vi.mock('@/store/tracker/account-scope', () => {
+vi.mock('@/modules/tracker/store/account-scope', () => {
   const scope = { userId: 'u', generation: 1 }
 
   return {
@@ -44,21 +44,23 @@ vi.mock('@/store/tracker/account-scope', () => {
   }
 })
 
-vi.mock('@/store/user', () => ({
+vi.mock('@/modules/identity/store', () => ({
   default: (select: (s: typeof api) => unknown) => select(api),
 }))
 
-vi.mock('@/store/resume/current', () => ({ default: { getState: () => api } }))
-
-vi.mock('@/modules/share/flows/store', () => ({
+vi.mock('@/modules/resume/store/current', () => ({
   default: { getState: () => api },
 }))
 
-vi.mock('@/modules/optimization/flows/variants', () => ({
+vi.mock('@/modules/share/store/quick-dialog', () => ({
   default: { getState: () => api },
 }))
 
-vi.mock('@/modules/library/adapters/local-documents', () => ({
+vi.mock('@/modules/optimization/store', () => ({
+  default: { getState: () => api },
+}))
+
+vi.mock('@/modules/resume/library/adapters/local-documents', () => ({
   downloadBackup: api.download,
 }))
 
@@ -66,7 +68,7 @@ vi.mock('@/modules/tracker/flows/job-context', () => ({
   bindJobResume: api.bind,
 }))
 
-vi.mock('@/store/tracker/job-context', () => ({
+vi.mock('@/modules/tracker/store/job-context', () => ({
   useJobContextStore: Object.assign(
     (select: (s: typeof api) => unknown) => select(api),
     { getState: () => api },

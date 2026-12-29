@@ -79,6 +79,9 @@ export function createGuestActions(
           })
         }
 
+        if (authorization.commentAccess.role === 'viewer')
+          throw new Error('当前邀请仅允许查看，请使用只读分享链接')
+
         return { ...params, generation, memberLeaseId, authorization }
       } catch (error) {
         const ownerMustHost =
@@ -163,6 +166,12 @@ export function createGuestActions(
         throw error
       }
 
+      await startRichTextSession(runtime, result, false, () =>
+        get().stopSharing({ silent: true, bestEffort: true }),
+      )
+
+      assertPreparedSession(prepared, runtime.generation, get)
+
       set(
         createConnectedSessionState(result, {
           commentAccess: prepared.authorization.commentAccess,
@@ -181,8 +190,8 @@ export function createGuestActions(
         role: 'guest',
       })
 
-      startRichTextSession(runtime, result, false)
-      startGuestLease(runtime, set, get, prepared)
+      if (prepared.generation === runtime.generation)
+        startGuestLease(runtime, set, get, prepared)
     },
     abortPreparedGuestSession: async (prepared) => {
       const isCurrent = prepared.generation === runtime.generation

@@ -1,9 +1,8 @@
-import { JobContextBar } from '@/modules/tracker/flows/components/job-context/bar'
+import { JobContextBar } from '@/app/job-context/bar'
 import { History as HistoryIcon, RefreshCcw } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { Link } from 'react-router-dom'
-import { useEffect } from 'react'
 import { PageLayout } from '@/components/layout/page-layout'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { Button } from '@/components/ui/button'
@@ -36,8 +35,6 @@ const HistoryWorkspace = createDeferredComponent(
 )
 
 function History() {
-  useEffect(() => () => useHistoryStore.getState().resetJobOptions(), [])
-
   const { activeResumeId, hasOptions, loading, error, reload } =
     useActiveHistoryResumeId()
 

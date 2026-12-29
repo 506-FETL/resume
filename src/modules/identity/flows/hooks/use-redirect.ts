@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useMatch, useNavigate } from 'react-router-dom'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 
 export default function useAlreadyLoggedRedirect(
   authPath: '/login' | '/sign-up',

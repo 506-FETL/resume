@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { CANVAS_MIN_WIDTH, CHAT_MIN_WIDTH } from '../const'
-import useAssistantStore from '../store'
+import useAssistantStore from '@/modules/assistant/store'
 
 export function useAssistantLayout() {
   const rootRef = useRef<HTMLDivElement>(null)

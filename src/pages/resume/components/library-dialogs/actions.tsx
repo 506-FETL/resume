@@ -10,12 +10,12 @@ import { isResumeLibrary } from '@/routes/policy'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { jobContextUrl } from '@/routes/tracker/job-context-url'
-import useResumeListStore from '@/store/resume-library'
-import useShareStore from '@/modules/share/flows/store'
-import useCurrentResumeStore from '@/store/resume/current'
+import useResumeListStore from '@/modules/resume/library/store'
+import useQuickShare from '@/modules/share/store/quick-dialog'
+import useCurrentResumeStore from '@/modules/resume/store/current'
 import { useDeriveJd } from '../../hooks/use-derive-jd'
-import type { JobContext } from '@/store/tracker/job-context'
-import type { ResumeItem } from '@/store/resume-library/items/item'
+import type { JobContext } from '@/modules/tracker/store/job-context'
+import type { ResumeItem } from '@/modules/resume/library/store/items/item'
 import {
   LibraryShareDialog,
   LibrarySyncDialog,
@@ -59,7 +59,7 @@ export function LibraryActions({
   )
 
   const setCurrentResume = useCurrentResumeStore((s) => s.setCurrentResume)
-  const shareOpenForResumeId = useShareStore((s) => s.openForResumeId)
+  const shareOpenForResumeId = useQuickShare((s) => s.target?.resumeId)
   const navigate = useNavigate()
   const location = useLocation()
   const active = isResumeLibrary(location.pathname)
@@ -102,7 +102,7 @@ export function LibraryActions({
     return () => {
       currentVisitRef.current = null
 
-      const share = useShareStore.getState()
+      const share = useQuickShare.getState()
       const library = useResumeListStore.getState()
 
       // StrictMode 会立即重新挂载同一次访问。只收起旧窗口，不中止已提交的任务。
@@ -114,35 +114,8 @@ export function LibraryActions({
         )
           return
 
-        const current = useShareStore.getState()
-
-        if (
-          share.openForResumeId &&
-          share.dialogRequestId === current.dialogRequestId
-        ) {
-          if (
-            share.settingsDialogOpen &&
-            current.settingsShareId === share.settingsShareId
-          )
-            share.closeSettingsDialog()
-          if (
-            share.archiveDialogOpen &&
-            current.archiveShareId === share.archiveShareId
-          )
-            share.closeArchiveDialog()
-          if (
-            share.deleteDialogOpen &&
-            current.deleteShareId === share.deleteShareId
-          )
-            share.closeDeleteDialog()
-          if (
-            share.versionDialogOpen &&
-            current.versionShareId === share.versionShareId
-          )
-            share.closeVersionDialog()
-
+        if (share.target && share.target === useQuickShare.getState().target)
           share.closeDialog()
-        }
 
         // 创建选稿先打开定制，再移除旧链接动作。只交接这次打开，不保留后续换岗前的窗口。
         const next = currentVisitRef.current
@@ -225,7 +198,7 @@ export function LibraryActions({
     <>
       <LibraryShareDialog
         open={Boolean(shareOpenForResumeId)}
-        onClose={() => useShareStore.getState().closeDialog()}
+        onClose={() => useQuickShare.getState().closeDialog()}
       >
         {(QuickDialog, opener) => (
           <QuickDialog

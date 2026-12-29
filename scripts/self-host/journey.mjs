@@ -197,7 +197,6 @@ async function run() {
   assert.deepEqual(current.config[key], work)
 
   const date = '2026-12-24'
-  const operation = randomUUID()
 
   const history = () =>
     query(
@@ -205,7 +204,7 @@ async function run() {
       [
         owner,
         resumeId,
-        operation,
+        null,
         {
           base_updated_at: current.config.updated_at,
           snapshot: saved,
@@ -243,19 +242,45 @@ async function run() {
 
   const token = randomBytes(32).toString('hex')
 
+  // 与 PostgREST 的日期字符串保持一致，避免本机零点转 UTC 后落到前一天。
   const published = await query(
-    `select public.create_resume_share_release_tracked($1,$2,$3,false,c.resume_id,$4,v.id,$5,'{}','岗位简历','current',null,null,null,null,'{"nodes":[]}', $6,v.projection_reference_date,v.document_revision,null,null,'review',true,true,true,true),to_jsonb(c.updated_at) as revision
- from public.resume_config c join public.resume_config_versions v on v.id=c.current_version_id where c.resume_id=$7`,
+    `select v.id,v.projection_reference_date::text,v.document_revision,to_jsonb(c.updated_at) as revision
+ from public.resume_config c join public.resume_config_versions v on v.id=c.current_version_id where c.resume_id=$1`,
+    [target],
+  )
+
+  const working = published.rows[0]
+
+  assert.match(working.projection_reference_date, /^\d{4}-\d{2}-\d{2}$/)
+  await query('set local role service_role')
+
+  const release = await query(
+    'select public.create_share_once($1,$2,null) as created',
     [
       owner,
-      randomUUID(),
-      job,
-      token,
-      variant,
-      hashBytes(JSON.stringify(variant)),
-      target,
+      {
+        p_operation_id: randomUUID(),
+        p_job_id: job,
+        p_resume_id: target,
+        p_token: token,
+        p_version_id: working.id,
+        p_snapshot: variant,
+        p_template_manifest: {},
+        p_display_name: '岗位简历',
+        p_source_kind: 'current',
+        p_anchor_document: { nodes: [] },
+        p_document_hash: hashBytes(JSON.stringify(variant)),
+        p_projection_reference_date: working.projection_reference_date,
+        p_expected_document_revision: working.document_revision,
+        p_purpose: 'review',
+        p_show_phone: true,
+        p_show_email: true,
+        p_allow_comments: true,
+      },
     ],
   )
+
+  assert.equal(release.rows[0].created.record.is_active, true)
 
   const submission = randomUUID()
 
@@ -266,8 +291,6 @@ async function run() {
     expectedWorkflowRevision: 0,
     sourceUpdatedAt: published.rows[0].revision,
   }
-
-  await query('set local role service_role')
 
   const submit = () =>
     query(

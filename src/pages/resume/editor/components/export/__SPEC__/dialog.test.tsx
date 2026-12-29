@@ -22,19 +22,19 @@ const api = vi.hoisted(() => ({
   exportToDoc: vi.fn(),
 }))
 
-vi.mock('@/store/resume/form', () => ({
+vi.mock('@/modules/resume/store/form', () => ({
   default: Object.assign((select: (s: typeof api) => unknown) => select(api), {
     getState: () => api,
   }),
 }))
 
-vi.mock('@/store/resume/export', () => ({
+vi.mock('@/modules/resume/store/export', () => ({
   default: Object.assign((select: (s: typeof api) => unknown) => select(api), {
     getState: () => api,
   }),
 }))
 
-vi.mock('@/store/user', () => ({
+vi.mock('@/modules/identity/store', () => ({
   default: Object.assign((select: (s: typeof api) => unknown) => select(api), {
     getState: () => api,
   }),

@@ -19,7 +19,6 @@ export type JobCard = JobApplication & {
 export type TrackerLane = 'list' | ApplicationStatus
 
 export interface TrackerCounts {
-  cleanupPending?: boolean
   active: Partial<Record<ApplicationStatus, number>>
   archived: Partial<Record<ApplicationStatus, number>>
   archivedTotal: number

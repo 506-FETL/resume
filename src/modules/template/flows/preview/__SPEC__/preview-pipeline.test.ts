@@ -12,7 +12,7 @@ const { read, subscribe, loadDefinition, fallback, generate, warm } =
     warm: vi.fn(),
   }))
 
-vi.mock('@/store/user', () => ({
+vi.mock('@/modules/identity/store', () => ({
   default: { getState: () => ({ currentUser: { id: 'owner' } }), subscribe },
 }))
 
@@ -24,7 +24,7 @@ vi.mock('@/modules/template/adapters/source/default-selection', () => ({
   resolveDefaultTemplateBinding: fallback,
 }))
 
-vi.mock('@/store/resume-template', () => ({
+vi.mock('@/modules/template/store', () => ({
   useResumeTemplateStore: {
     getState: () => ({ loadDefinition, definitions: {} }),
   },

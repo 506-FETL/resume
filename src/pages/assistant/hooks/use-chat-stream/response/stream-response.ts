@@ -17,11 +17,11 @@ import {
   runAssistantReply,
 } from '@/modules/assistant/flows/reply'
 import { QuotaExceededError } from '@/modules/model/contracts/quota'
-import { refetchAiQuota } from '@/store/ai-quota'
-import { openUpgradeDialog } from '@/store/upgrade-dialog'
+import { refetchAiQuota } from '@/modules/model/store/ai-quota'
+import { openUpgradeDialog } from '@/modules/model/store/upgrade-dialog'
 import { getErrorMessage } from '@/utils/error'
 import { CONVERSATION_TITLE_MAX_LEN } from '../../../const'
-import useAssistantStore from '../../../store'
+import useAssistantStore from '@/modules/assistant/store'
 
 export async function streamAssistantResponse(
   execution: AssistantRun,

@@ -17,7 +17,7 @@ import {
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { readableConversationTitle } from '../../composer-references'
 import { useAssistantNavigation } from '../../hooks/use-assistant-navigation'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 import ConversationList from '../conversation-list'
 
 export default function ConversationNavigation({ title }: { title: string }) {

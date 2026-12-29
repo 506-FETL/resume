@@ -109,13 +109,9 @@ test('时间轴快速切换，错误可重试，比较和编辑对应所选存�
     )
 
     return r.fulfill({
-      json: { items: list, total: list.length, latest: items[0] },
+      json: { items: list, total: list.length, latest: items[0], pending: [] },
     })
   })
-
-  await page.route(rest + '/rpc/pending_resume_restores', (route) =>
-    route.fulfill({ json: [] }),
-  )
 
   await page.route(rest + '/rpc/edit_resume_version_metadata?*', (route) => {
     const input = route.request().postDataJSON()

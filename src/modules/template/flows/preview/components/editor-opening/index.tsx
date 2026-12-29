@@ -2,7 +2,7 @@ import type { ResumePreviewRequest } from '../../preview-types'
 import { useLayoutEffect } from 'react'
 import { Spinner } from '@/components/ui/spinner'
 import { PaperSkeleton } from '@/components/loading-skeleton'
-import useCurrentResumeStore from '@/store/resume/current'
+import useCurrentResumeStore from '@/modules/resume/store/current'
 import { useResumePreviewStore } from '../../preview-cache'
 import { PreviewContent } from '../resume-focus-preview'
 

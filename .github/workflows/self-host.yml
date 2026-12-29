@@ -9,7 +9,7 @@ on:
       - 'scripts/self-host/**'
       - 'supabase/migrations/**'
       - 'src/modules/template/**'
-      - 'src/store/resume/**'
+      - 'src/modules/resume/store/**'
       - 'src/pages/resume/**'
       - 'tests/browser/fixtures/peers/**'
       - 'package.json'
@@ -40,11 +40,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - name: 安装中文字体和 Supabase CLI
-        run: |
-          sudo apt-get install -y fonts-noto-cjk
-          npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund supabase@2.115.0
-          echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: 安装中文字体
+        run: sudo apt-get install -y fonts-noto-cjk
       - uses: ./.github/actions/resume-fonts
       - name: 在准备字体期间从空库启动并重复初始化
         run: |

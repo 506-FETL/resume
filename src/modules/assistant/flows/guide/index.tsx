@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import useAssistantStore from '@/modules/assistant/flows/sessions'
-import GuidePresentation from '@/app/onboarding/components/guide-presentation'
-import SelectionDemo, { type GuideSelection } from '@/app/onboarding/selection'
-import { pickGuideSelection } from '@/app/onboarding/selection/geometry'
-import type { GuideStep } from '@/app/onboarding/types'
-import { findGuideTarget } from '@/app/onboarding/use-guide-anchor'
-import { useFeatureGuide } from '@/app/onboarding/use-feature-guide'
+import useAssistantStore from '@/modules/assistant/store'
+import GuidePresentation from '@/components/onboarding/components/guide-presentation'
+import SelectionDemo, {
+  type GuideSelection,
+} from '@/components/onboarding/selection'
+import { pickGuideSelection } from '@/components/onboarding/selection/geometry'
+import type { GuideStep } from '@/components/onboarding/types'
+import { findGuideTarget } from '@/components/onboarding/use-guide-anchor'
+import { useFeatureGuide } from '@/components/onboarding/use-feature-guide'
 import ReferenceDemo from './reference-demo'
 
 const steps: GuideStep[] = [

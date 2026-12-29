@@ -20,8 +20,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
-import useShareStore from '@/modules/share/flows/store'
-import { hasShareOperationDialog } from '@/store/share'
+import useShareStore from '@/modules/share/store'
+import { hasShareOperationDialog } from '@/modules/share/store/selectors'
 import { linkName } from '../../utils'
 import { buildShareUrl } from '@/modules/share/flows/presentation'
 import CopyLinkButton from '../copy-link-button'

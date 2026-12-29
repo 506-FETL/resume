@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { toast } from 'sonner'
-import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
+import { useExperienceSourcesStore } from '@/modules/experience/store'
 import type { ExperienceSourceReference } from '@/modules/experience/contracts/types'
 import type {
   ExperienceFilter,

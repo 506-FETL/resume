@@ -10,19 +10,25 @@ import {
   record,
   oldSnapshot,
   switchAccount,
-  range,
 } from './records'
 import useHistoryStore from '../store'
 import { DEFAULT_VERSION_FILTER as all } from '../filter'
 import { createMetadataDraft } from '../utils/metadata'
 import { ResumeNotFoundError } from '@/modules/resume/contracts/identity'
-import {
-  useJobOptions,
-  useResumeOptions,
-  resetHistoryOptions,
-} from '../store/options'
+import { jobSummaryQuery, resetHistoryOptions } from '../store/options'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { snapshotQuery } from '../store/history-data/queries'
 
 const state = useHistoryStore.getState
+
+const snapshotOptions = (version: number) =>
+  snapshotQuery(id, state().snapshotGeneration, version)
+
+const cachedSnapshot = (version: number) =>
+  client.getQueryData(snapshotOptions(version).queryKey)
+
+const readSnapshot = (version: number) =>
+  client.fetchQuery(snapshotOptions(version))
 
 const draft = () => ({
   ...createMetadataDraft(),
@@ -35,7 +41,6 @@ beforeEach(async () => {
   switchAccount('owner')
   resetHistoryOptions()
   await state().init(null)
-  state().resetJobOptions()
 })
 
 test('本地简历不会查询云端，当前简历与时间线分别失败、重试；检测到目标已删除后移除旧正文', async () => {
@@ -71,7 +76,7 @@ const pendingRestore = {
 }
 
 test('回执核对失败仍能读正文和时间线，刷新后仅确认已完成的恢复，不再次写入', async () => {
-  db.pending.mockRejectedValueOnce(new Error('恢复查询暂不可用'))
+  db.timeline.mockResolvedValueOnce({ ...first, pending: null })
   await state().init(id)
 
   expect(db.toast.error).toHaveBeenCalledExactlyOnceWith(
@@ -82,21 +87,24 @@ test('回执核对失败仍能读正文和时间线，刷新后仅确认已完�
   expect(state().versionTotal).toBe(3)
   expect(db.acknowledge).not.toHaveBeenCalled()
 
-  db.pending.mockResolvedValueOnce([
-    {
-      ...pendingRestore,
-      operation_id: 'second',
-      target_no: 3,
-      restored_id: 5,
-      still_current: false,
-    },
-    pendingRestore,
-  ])
+  db.timeline.mockResolvedValueOnce({
+    ...first,
+    pending: [
+      {
+        ...pendingRestore,
+        operation_id: 'second',
+        target_no: 3,
+        restored_id: 5,
+        still_current: false,
+      },
+      pendingRestore,
+    ],
+  })
 
   db.acknowledge.mockRejectedValueOnce(new Error('确认失败'))
   await state().reload()
 
-  expect(db.pending).toHaveBeenLastCalledWith('owner', id)
+  expect(db.timeline).toHaveBeenCalledTimes(2)
 
   expect(db.toast.info).toHaveBeenCalledWith(
     '此前已完成 2 次恢复，最后一次恢复到 V3。此后简历又有修改。',
@@ -117,9 +125,10 @@ test.each([
 ] as const)(
   '恢复记录仍存在为 %s 时按服务端事实提示并确认',
   async (exists, message) => {
-    db.pending.mockResolvedValueOnce([
-      { ...pendingRestore, version_exists: exists },
-    ])
+    db.timeline.mockResolvedValueOnce({
+      ...first,
+      pending: [{ ...pendingRestore, version_exists: exists }],
+    })
 
     await state().init(id)
 
@@ -138,13 +147,17 @@ test.each([
 test('账号切换再切回原简历时，上一轮回执不能弹提示或被新会话自动确认', async () => {
   const old = delayed<(typeof pendingRestore)[]>()
 
-  db.pending.mockReturnValueOnce(old.promise)
-  await state().init(id)
+  db.timeline.mockReturnValueOnce(
+    old.promise.then((pending) => ({ ...first, pending })),
+  )
+
+  const opening = state().init(id)
+
   switchAccount('other')
   switchAccount('owner')
   await state().init(id)
   old.resolve([pendingRestore])
-  await old.promise
+  await opening
   expect(db.toast.info).not.toHaveBeenCalled()
   expect(db.acknowledge).not.toHaveBeenCalled()
 })
@@ -177,16 +190,15 @@ test('相同筛选去空格忽略大小写合并请求，跨页迟到结果只�
 test('读取正文并发去重，失败允许重试，完成后复用缓存，账户 A → B → A 后丢弃迟到正文、时间线和岗位', async () => {
   await state().init(id)
   db.snapshot.mockRejectedValueOnce(new Error('正文读取失败'))
-  expect(await state().loadVersionSnapshot(2)).toBeNull()
-  expect(state().snapshotErrors[2]).toBe('正文读取失败')
+  await expect(readSnapshot(2)).rejects.toThrow('正文读取失败')
 
-  const a = state().loadVersionSnapshot(2)
-  const b = state().loadVersionSnapshot(2)
+  const a = readSnapshot(2)
+  const b = readSnapshot(2)
 
   expect(await a).toBe(await b)
-  expect(await state().loadVersionSnapshot(2)).toBe(await a)
+  expect(await readSnapshot(2)).toBe(await a)
   expect(db.snapshot).toHaveBeenCalledTimes(2)
-  expect(state().snapshotErrors).toEqual({})
+  expect(client.getQueryState(snapshotOptions(2).queryKey)?.error).toBeNull()
 
   const snapshot = delayed<object>()
   const jobs = delayed<object[]>()
@@ -197,8 +209,8 @@ test('读取正文并发去重，失败允许重试，完成后复用缓存，�
   db.timeline.mockReturnValueOnce(page.promise)
 
   const work = [
-    state().loadVersionSnapshot(3),
-    state().loadJobOptions('x'),
+    client.prefetchQuery(snapshotOptions(3)),
+    client.prefetchQuery(jobSummaryQuery('owner', 'x')),
     state().showVersionPage(all, 1),
   ]
 
@@ -210,15 +222,16 @@ test('读取正文并发去重，失败允许重试，完成后复用缓存，�
   page.resolve(last)
   await Promise.all(work)
 
-  expect(state()).toMatchObject({
-    versionPage: 0,
-    snapshotCache: {},
-    jobOptions: {},
-    snapshotErrors: {},
-  })
+  expect(state().versionPage).toBe(0)
 
-  expect(Object.keys(state().snapshotCache)).toHaveLength(0)
-  expect(state().jobOptions.x).toBeUndefined()
+  expect(
+    client.getQueriesData({ queryKey: ['history', 'snapshot'] }),
+  ).toHaveLength(0)
+
+  expect(
+    client.getQueryData(jobSummaryQuery('owner', 'x').queryKey),
+  ).toBeUndefined()
+
   expect(state().timelineVersions.map((v) => v.id)).toEqual([3, 2])
 })
 
@@ -248,7 +261,7 @@ test('保存失败释放忙碌状态，重试按当前内容和修改时间提�
 
   expect(state().versionTotal).toBe(4)
   expect(state().timelineVersions.map((v) => v.id)).toEqual([4, 3])
-  expect(state().snapshotCache[4]).toBe(result?.snapshot)
+  expect(cachedSnapshot(4)).toBe(result?.snapshot)
   expect(await state().saveCurrentVersion(draft())).toBeNull()
   expect(db.toast.info).toHaveBeenCalledWith('内容没有变化，已是最新版本')
   expect(db.create).toHaveBeenCalledTimes(2)
@@ -350,7 +363,7 @@ test('恢复失败不留下半份备份，按原操作重试只使用原子事�
   expect(result?.version_no).toBe(5)
   expect(state().currentResume?.displayName).toBe('恢复简历')
   expect(state().currentResume?.snapshot.basics.name).toBe('历史姓名')
-  expect(state().snapshotCache[4].basics.name).toBe('当前姓名')
+  expect(cachedSnapshot(4)?.basics.name).toBe('当前姓名')
   expect(state().versionTotal).toBe(5)
   expect(state().timelineVersions.map((v) => v.id)).toEqual([5, 4])
 })
@@ -385,14 +398,14 @@ function removeVersion(no: number) {
 test('删除末页唯一版本后清除该正文，页码回退；删除最新版本时重新确认最新摘要', async () => {
   await state().init(id)
   await state().showVersionPage(all, 1)
-  await state().loadVersionSnapshot(1)
+  await readSnapshot(1)
   db.remove.mockRejectedValueOnce(new Error('删除失败'))
   expect(await removeVersion(1)).toBe(false)
-  expect(state().snapshotCache[1]).toBeTruthy()
+  expect(cachedSnapshot(1)).toBeTruthy()
   db.timeline.mockResolvedValueOnce({ ...last, total: 2, items: [] })
   expect(await removeVersion(1)).toBe(true)
   await vi.waitFor(() => expect(state().versionPage).toBe(0))
-  expect(state().snapshotCache[1]).toBeUndefined()
+  expect(cachedSnapshot(1)).toBeUndefined()
 
   db.timeline.mockResolvedValueOnce({
     total: 1,
@@ -406,37 +419,19 @@ test('删除末页唯一版本后清除该正文，页码回退；删除最新�
   expect(state().deletingVersionId).toBeNull()
 })
 
-test('岗位读取合并在途，失败重试后命中缓存；选项首次探测一项，展开再按偏移读取', async () => {
+test('岗位读取合并在途，失败重试后命中缓存', async () => {
   db.jobs.mockRejectedValueOnce(new Error('读取失败'))
 
-  const pending = state().loadJobOptions('company')
+  const query = jobSummaryQuery('owner', 'company')
 
-  expect(state().loadJobOptions('company')).toBe(pending)
-  await pending
-  expect(state().jobOptions.company?.error).toBe('读取失败')
-  await state().loadJobOptions('company')
-  await state().loadJobOptions('company')
+  await expect(
+    Promise.all([client.fetchQuery(query), client.fetchQuery(query)]),
+  ).rejects.toThrow('读取失败')
+
+  expect(db.jobs).toHaveBeenCalledTimes(1)
+  await client.fetchQuery(query)
+  await client.fetchQuery(query)
   expect(db.jobs).toHaveBeenCalledTimes(2)
-
-  range
-    .mockResolvedValueOnce({ data: [record] })
-    .mockResolvedValueOnce({
-      data: [{ ...record, resume_id: 'other', display_name: ' ' }],
-    })
-    .mockResolvedValueOnce({ error: new Error('未授权') })
-
-  await useResumeOptions.getState().load('owner', 'probe')
-  await useResumeOptions.getState().load('owner', 'open')
-  expect(range).toHaveBeenNthCalledWith(1, 0, 0)
-  expect(range).toHaveBeenNthCalledWith(2, 1, 10)
-
-  expect(useResumeOptions.getState().items.map((i) => i.displayName)).toEqual([
-    '开发简历',
-    '未命名简历',
-  ])
-
-  await useJobOptions.getState().load('owner', 'open')
-  expect(useJobOptions.getState().error).toBe('未授权')
 })
 
 test.each(['target-removed', 'target-edited', 'current-edited'])(

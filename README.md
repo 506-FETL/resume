@@ -99,6 +99,8 @@ cd resume
 pnpm install --frozen-lockfile
 ```
 
+只开发前端时，可将安装命令换成 `pnpm --filter granular-resume install --frozen-lockfile`。本机预览 Office 文件需要完整安装，渲染引擎和中文字体由 `server/experience-file-view` 单独维护。
+
 如果已有配置好模板的 Supabase 项目，可跳过 `pnpm self-host`，将 [`.env.example`](./.env.example) 复制为 `.env.local`，填写项目地址和公开密钥，再运行下方的开发命令。
 
 在本机从空库开始时，无需手动创建环境文件。`pnpm self-host` 会启动本机 Supabase、执行数据库迁移并安装两套模板。脚本核实模板可读后会生成 `.env.local`，不会覆盖内容不同的已有配置。

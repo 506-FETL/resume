@@ -1,4 +1,4 @@
-import { readCloudResume } from '@/modules/library/adapters/cloud-documents'
+import { readCloudResume } from '@/modules/resume/library/adapters/cloud-documents'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { getOfflineResumeSummaries } from '@/modules/resume/adapters/indexeddb/summaries'
 import {
@@ -7,7 +7,7 @@ import {
   readOfflineVariantMetadata,
   readOfflineResumeSection,
 } from '@/modules/resume/adapters/indexeddb/queries'
-import { getOfflineResumeById } from '@/modules/library/adapters/local-documents'
+import { getOfflineResumeById } from '@/modules/resume/library/adapters/local-documents'
 import { getResumeSummaries } from '@/modules/resume/adapters/supabase/catalog/summaries'
 import {
   readCloudResumeMetadata,
@@ -16,14 +16,14 @@ import {
 } from '@/modules/resume/adapters/supabase/cloud-reads'
 import { readSessionUser as getCurrentUser } from '@/lib/transport/supabase/session'
 
-import { createLibraryQueries } from '@/modules/library/application/access'
-import { createLibraryCommands } from '@/modules/library/application/commands'
+import { createLibraryQueries } from '@/modules/resume/library/application/access'
+import { createLibraryCommands } from '@/modules/resume/library/application/commands'
 
 export type {
   AccessibleResumeListItem,
   AccessibleResumeRecord,
   ResumeStorage,
-} from '@/modules/library/application/access'
+} from '@/modules/resume/library/application/access'
 
 export const {
   listAccessibleResumes,

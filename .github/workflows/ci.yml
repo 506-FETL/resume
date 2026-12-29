@@ -37,7 +37,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - &install
-        run: pnpm install --frozen-lockfile
+        run: pnpm --filter granular-resume install --frozen-lockfile
       - run: node --test tests/deployment/*.test.mjs
       - name: 核对 PR 中的版本说明
         if: github.event_name == 'pull_request'
@@ -121,10 +121,7 @@ jobs:
       - name: 从空库重放全部迁移，新增迁移时另验旧数据升级
         env:
           MIGRATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund supabase@3.4.0
-          export PATH="$RUNNER_TEMP/tools/node_modules/.bin:$PATH"
-          node scripts/deployment/rehearse.mjs
+        run: pnpm exec node scripts/deployment/rehearse.mjs
 
   vitest:
     runs-on: ubuntu-24.04

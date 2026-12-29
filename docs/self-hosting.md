@@ -2,7 +2,7 @@
 
 ## 在本机从空库开始
 
-按 [README](../README.md#本地运行与自托管) 安装。验证用的是 Node.js 24、pnpm 10.33.3、Docker 和 Supabase CLI 2.120。CLI 须在 PATH 内。先确认 5173、54321 和 54322 端口可用，清除终端中覆盖本地文件的 `VITE_SUPABASE_*` 变量。Supabase 本地开发栈只用于受信任的本机环境，勿将其端口暴露到公网。
+按 [README](../README.md#本地运行与自托管) 安装。验证用的是 Node.js 24、pnpm 10.33.3、Docker 和 项目依赖中固定的 Supabase CLI 3.4.0。通过 `pnpm exec supabase` 使用同一版本。先确认 5173、54321 和 54322 端口可用，清除终端中覆盖本地文件的 `VITE_SUPABASE_*` 变量。Supabase 本地开发栈只用于受信任的本机环境，勿将其端口暴露到公网。
 
 `pnpm self-host` 使用 `.cache/self-host` 下的独立 CLI 项目，运行迁移，向 Storage 发布预览图，再在同一数据库事务中发布定义与目录。两套模板绑定随迁移安装的示例，保留旧版本。脚本会按哈希核对图片，并使用公开密钥回读上架记录、示例和定义。只有回读通过才写入 `.env.local`。请勿提前复制示例文件，已有 `.env.local` 与目标配置不同时脚本会停止。网络中断后可直接重试，不需要清库。已上传的同内容图片会复用，已修改的目录或同版本的不同定义不会被覆盖。
 
@@ -124,7 +124,9 @@ supabase migration list
 
 升级已有实例时，先应用数据库迁移并核对账本，再部署本次改动涉及的 Edge 函数，最后发布前端。资料同步触发器随数据库迁移安装，客户端改名或上传头像时无需额外查询部署状态。涉及上传预约和投递来源时，数据库与函数应在同一发布窗口切换，等待旧请求结束再恢复相关写入。若版本未对齐，先完成升级，不要让客户端自动改用旧写入方式。
 
-本轮[精简迁移](archive/superpowers/2026-Q4/plans/2026-12-23-simplification.md)还会收回未带回执的历史写入权限，移除工作台七参数统计和评论旧签名。已有站点先确认旧调用方退出，或在维护窗口停止相关流量并等待已发出的请求结束。先备好新配置和发布包，再按顺序更新数据库、函数和前端，核对后恢复流量。新协作会话只用 v2，存量会话保留原期限。不要根据停用状态猜测旧分享是否要设密。
+此前的[精简迁移](archive/superpowers/2026-Q4/plans/2026-12-23-simplification.md)还会收回未带回执的历史写入权限，移除工作台七参数统计和评论旧签名。已有站点先确认旧调用方退出，或在维护窗口停止相关流量并等待已发出的请求结束。先备好新配置和发布包，再按顺序更新数据库、函数和前端，核对后恢复流量。不要根据停用状态猜测旧分享是否要设密。
+
+升级到[私有协作收件箱和单次发布](archive/superpowers/2026-Q4/plans/2026-12-29-review-closure.md)时，先安排维护窗口，让协作者保存并退出。旧客户端若仍在公开频道广播，数据库迁移无法关闭已打开的浏览器连接。切换完毕后让所有端刷新，重新开启协作。旧版 ATS 补记入口保留到历史待办全部核实。
 
 ### 2. 设置服务端密钥
 
@@ -172,6 +174,12 @@ supabase functions deploy experience-sources
 
 部署后用普通用户验证登录、密码恢复、简历保存、分享访问、评论与 AI 请求。再用测试材料分别完成勾选在线辅助识别后导入简历、解析职位描述、保存并重新打开投递材料、在职业档案中上传和读取资料，并检查跨用户数据隔离。仅函数返回 200 或未登录请求被拒绝，不足以确认完整业务可用。
 
+### 投递附件的后台清理
+
+删除岗位时，数据库在同一事务里登记待清理的投递附件。每五分钟，`resume-submission-cleanup` 最多选取十个有积压的账户，调用 `job-submissions/cleanup`。每批清理前，数据库会排除仍被投递或修订记录引用的文件，确认原件已从 Storage 消失后才移除登记。用户退出登录或关闭页面也能继续清理。
+
+这项任务需要下方的维护令牌和项目 URL，使用已部署的 `job-submissions`，无需打开告警或临时数据清理开关。未配置凭据时，待清理附件会留在私有存储中。排查积压可用数据库管理账号执行 `select count(*) from private.deleted_submission_files`。令牌轮换后，更新已有的同名 Vault secret 和 Edge secret。
+
 ## 可选运维任务
 
 GitHub stars 缓存和后端监控不影响核心编辑流程，需要时再部署：
@@ -181,13 +189,16 @@ supabase functions deploy github-stars-refresh
 supabase functions deploy backend-ops-monitor
 ```
 
-| Secret                      | 用途                         |
-| --------------------------- | ---------------------------- |
-| `BACKEND_MAINTENANCE_TOKEN` | 后端维护调用鉴权，至少 32 位 |
-| `GITHUB_TOKEN`              | GitHub stars 缓存刷新        |
-| `OPS_ALERT_WEBHOOK_URL`     | 后端运维告警                 |
+| Secret                      | 用途                          |
+| --------------------------- | ----------------------------- |
+| `BACKEND_MAINTENANCE_TOKEN` | 后端维护调用鉴权，至少 32 位  |
+| `GITHUB_TOKEN`              | GitHub stars 缓存刷新         |
+| `OPS_ALERT_WEBHOOK_URL`     | 后端运维告警                  |
+| `BACKEND_DB_METRICS`        | 只需要数据库指标时设为 `true` |
 
-部署函数不会自动启用定时调用。开启前，将同一个维护令牌配置为 Edge secret 和 Vault secret，再设置项目 URL 与开关：
+通常从平台日志检查请求和错误。配置了 `OPS_ALERT_WEBHOOK_URL` 的项目会继续汇总数据库指标，已有记录会保留。单独配置维护令牌不会让业务请求写入监控表。
+
+先将同一个维护令牌配置为 Edge secret 和 Vault secret，再设置项目 URL。
 
 ```bash
 supabase secrets set BACKEND_MAINTENANCE_TOKEN=replace-with-the-same-long-random-token
@@ -202,10 +213,9 @@ select vault.create_secret(
   'replace-with-the-same-long-random-token',
   'resume_backend_maintenance_token'
 );
-select private.set_backend_maintenance_flags_v1(true, true);
 ```
 
-`cleanup_enabled` 与 `edge_jobs_enabled` 默认均为 `false`。不启用运维时保持默认；轮换凭据或重复配置时更新已有同名 Vault secret，不要重复创建。
+`cleanup_enabled` 与 `edge_jobs_enabled` 默认均为 `false`。需要同时启用临时数据清理和 Edge 运维任务时，再执行 `select private.set_backend_maintenance_flags_v1(true, true)`。
 
 仅需要显示并定时更新 GitHub Stars 时，在部署 `github-stars-refresh` 并配置上述维护令牌和 Vault 后，单独启用刷新即可，无需开启监控或清理任务：
 

@@ -1,7 +1,7 @@
 import type { CanvasModel } from '../../types'
 import { useLayoutEffect, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 import { buildCanvasModel, deriveCanvasChanges } from '../../utils/canvas-model'
 
 export function useCanvasModel(): CanvasModel {

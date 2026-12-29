@@ -1,4 +1,4 @@
-import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
+import { useExperienceSourcesStore } from '@/modules/experience/store'
 import { createContentReader } from '@/modules/experience/application/read-content'
 
 export type { ExperienceContentResult } from '@/modules/experience/application/read-content'

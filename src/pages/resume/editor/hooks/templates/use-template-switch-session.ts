@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 import { useResumeReviewStore } from '../../review-store'
 import { useTemplateSwitchStore } from '../../template-switch/store'
 
@@ -29,6 +29,7 @@ export function useTemplateSwitchSession() {
           useTemplateSwitchStore.setState({
             sessionKey: null,
             open: false,
+            openedWith: null,
             selectedBinding: null,
             conflictBinding: null,
             undoRecord: null,

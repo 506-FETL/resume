@@ -13,7 +13,7 @@ import type {
 } from '@/modules/resume/contracts/schema/template-binding'
 import { takeCreatedResumeInitialization } from './automerge/initialization'
 import { readSessionUser as getCurrentUser } from '@/lib/transport/supabase/session'
-import { accountIdentity } from '@/modules/identity/adapters/account'
+import { accountIdentity } from '@/modules/identity/store/account'
 import {
   prepareCloudDocument,
   projectOpenedDocument,

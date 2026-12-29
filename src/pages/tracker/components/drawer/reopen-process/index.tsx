@@ -32,7 +32,7 @@ import type { ReopenProcessInput } from '@/modules/tracker/contracts/jobs'
 import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/store/tracker/account-scope'
+} from '@/modules/tracker/store/account-scope'
 import { openTrackerTarget } from '../../../store/open-target'
 import WorkflowDateField from '../workflow-date-field'
 

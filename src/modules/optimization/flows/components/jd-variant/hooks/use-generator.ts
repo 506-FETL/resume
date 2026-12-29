@@ -1,9 +1,7 @@
 import type { DerivedStatus, GenerateVariantArgs } from '../types'
 import { useCallback } from 'react'
-import { useUserStore } from '@/modules/identity/adapters/account'
-import useJdVariantStore, {
-  makeIdleTask,
-} from '@/modules/optimization/flows/variants'
+import { useUserStore } from '@/modules/identity/store/account'
+import useJdVariantStore, { makeIdleTask } from '@/modules/optimization/store'
 
 export function isVariantSource(resume: {
   derived_status?: DerivedStatus | null

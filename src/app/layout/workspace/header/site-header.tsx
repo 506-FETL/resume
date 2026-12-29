@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { isWorkspaceHome, afterWorkspaceList } from '@/routes/workspace/home'
 import { StarIcon } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
@@ -8,7 +9,7 @@ import { useLocation } from 'react-router-dom'
 import { HeaderCrumbs, headerRow } from './header-layout'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import { scheduleMobileNavigation } from '@/routes/workspace/mobile-navigation'
 import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar'
 import { DURATION, EASE } from '@/lib/motion'
@@ -151,7 +152,7 @@ function GithubRepositoryLink() {
         .then((data) => {
           if (!cancelled && data) setStars(data.stars)
         })
-        .catch(() => {})
+        .catch(backgroundFailure.script)
     }, 0)
 
     return () => {

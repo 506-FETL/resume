@@ -2,9 +2,9 @@ import type {
   TemplateDefinition,
   TemplateRef,
 } from '@/modules/template/domain/definition-schema'
-import type { ResourceState } from '@/store/resume-template'
+import type { ResourceState } from '@/modules/template/store'
 import { useCallback, useEffect, useMemo } from 'react'
-import { useTemplateImageStore } from '@/store/resume-template/images'
+import { useTemplateImageStore } from '@/modules/template/store/images'
 import { useTemplateAssets } from '@/modules/template/ui/runtime/use-template-assets'
 import { resolveTemplateReference } from '@/modules/template/domain/binding'
 import {
@@ -12,7 +12,7 @@ import {
   parseTemplateDefinition,
 } from '@/modules/template/domain/definition-schema'
 import { templateKey } from '@/modules/template/contracts/catalog-keys'
-import { IDLE_RESOURCE, useResumeTemplateStore } from '@/store/resume-template'
+import { IDLE_RESOURCE, useResumeTemplateStore } from '@/modules/template/store'
 
 export function useResolvedResumeTemplate({
   binding,
@@ -58,19 +58,9 @@ export function useResolvedResumeTemplate({
 
   const loadDefinition = useResumeTemplateStore((state) => state.loadDefinition)
 
-  const retainDefinition = useResumeTemplateStore(
-    (state) => state.retainDefinition,
-  )
-
   useEffect(() => {
-    if (!enabled || !request.ref) return
-
-    const release = retainDefinition(request.ref)
-
-    loadDefinition(request.ref)
-
-    return release
-  }, [enabled, request, loadDefinition, retainDefinition])
+    if (enabled && request.ref) loadDefinition(request.ref)
+  }, [enabled, request, loadDefinition])
 
   const definitionResource = enabled
     ? (request.immediate ?? cached)
@@ -93,7 +83,7 @@ export function useResolvedResumeTemplate({
   const resource = useMemo<ResourceState<TemplateDefinition>>(() => {
     if (definitionResource.status !== 'ready') return definitionResource
     if (assetStatus === 'error') return { status: 'error', error: assetError! }
-    if (assetStatus !== 'ready') return { status: 'loading', requestId: 0 }
+    if (assetStatus !== 'ready') return { status: 'loading' }
 
     return definitionResource
   }, [definitionResource, assetStatus, assetError])

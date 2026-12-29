@@ -23,7 +23,7 @@ function converter() {
     },
     fontDirectories: [
       dirname(
-        require.resolve('@expo-google-fonts/noto-sans-sc/400Regular/NotoSansSC_400Regular.ttf'),
+        require.resolve('@yudaocode/univer-pdf-fonts/fonts/NotoSansSC-Regular.ttf'),
       ),
     ],
     initialFontFamilies: ['Noto Sans SC'],

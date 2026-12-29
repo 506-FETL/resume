@@ -1,7 +1,8 @@
+import { useManagement } from '../../hooks/use-management'
 import { Plus } from 'lucide-react'
 import { PageTitle } from '@/components/layout/page-layout'
 import { Button } from '@/components/ui/button'
-import useShareStore from '@/modules/share/flows/store'
+import useShareStore from '@/modules/share/store'
 import Overview from '../overview'
 import { CreateShareDialog } from '../create-dialog/deferred'
 
@@ -10,10 +11,8 @@ export default function Header({
 }: {
   showManagement: boolean
 }) {
-  const noResumes = useShareStore(
-    (state) =>
-      state.pageStats?.hasResumes === false && state.pageShares.length === 0,
-  )
+  const { pageStats, pageShares } = useManagement()
+  const noResumes = pageStats?.hasResumes === false && pageShares.length === 0
 
   const open = useShareStore((state) => state.setCreateDialogOpen)
 

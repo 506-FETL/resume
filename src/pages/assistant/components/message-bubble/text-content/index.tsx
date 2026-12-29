@@ -24,7 +24,7 @@ import {
   type CitationEvidence,
 } from '@/modules/assistant/application/agent/evidence/citation-evidence'
 import { useSourceMetadata } from '@/modules/experience/flows/library/use-source-metadata'
-import useAssistantStore from '../../../store'
+import useAssistantStore from '@/modules/assistant/store'
 import type { TextPartProps } from './types'
 
 // 从 markdown 的 <pre><code class="language-xxx">...</code></pre> 结构里取出语言与源码

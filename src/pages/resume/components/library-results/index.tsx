@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/empty'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE, SPRING, staggerDelay } from '@/lib/motion'
-import useResumeListStore from '@/store/resume-library'
+import useResumeListStore from '@/modules/resume/library/store'
 import { ErrorBoundary } from 'react-error-boundary'
 import { AnimatePresence } from 'motion/react'
 import {
@@ -23,7 +23,7 @@ import {
 import { libraryCard } from '../../store/cards'
 import { usePreloadedComponent } from '@/hooks/loading/use-preloaded-component'
 import { LibraryRowsSkeleton } from '@/app/first-open/library-skeleton'
-import type { ResumeItem } from '@/store/resume-library/items/item'
+import type { ResumeItem } from '@/modules/resume/library/store/items/item'
 import { useShallow } from 'zustand/react/shallow'
 import type { useJobPreparation } from '../../hooks/use-job-preparation'
 

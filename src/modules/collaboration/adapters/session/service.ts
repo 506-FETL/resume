@@ -6,7 +6,7 @@ import type {
 } from '../../contracts/session'
 import { CollaborationOperationError } from '../../contracts/errors'
 import supabase from '@/lib/transport/supabase/client'
-import { getDatabaseFunctionRegion } from '@/lib/supabase/edge-functions'
+import { getDatabaseFunctionRegion } from '@/lib/transport/supabase/edge-functions'
 
 export const COLLABORATION_EDGE_OPERATION_TIMEOUT_MS = 12_000
 

@@ -1,6 +1,7 @@
+import { useResumePage } from '../../store/resume-options'
 import { Cloud, FileCheck, FileText, HardDrive } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import useAtsStore from '../../store'
 import type { ResumeSource } from '../../store/picker-queries'
 
@@ -16,27 +17,31 @@ export function useResumeManager() {
   )
 
   const selectedRevision = useAtsStore((s) => s.selectedResumeRevision)
-  const revision = useAtsStore((s) => s.resumeOptionsRevision)
-  const pages = useAtsStore((s) => s.resumePages)
-  const loadPage = useAtsStore((s) => s.loadResumePage)
+  const reconcile = useAtsStore((s) => s.reconcileOptionReport)
   const loadSelected = useAtsStore((s) => s.loadSelectedResumeOption)
-  const startVisit = useAtsStore((s) => s.startResumeOptionVisit)
 
   const userId = useUserStore((s) => s.currentUser?.id ?? null)
   const authReady = useUserStore((s) => s.authStatus !== 'unknown')
   const [open, setOpen] = useState(false)
   const previousRevisionRef = useRef(selectedRevision)
 
-  useEffect(() => {
-    startVisit()
-  }, [startVisit, userId])
+  const online = useResumePage('online', userId, open && authReady)
+  const offline = useResumePage('offline', userId, open && authReady)
+  const pages = { online, offline }
+
+  const selected =
+    selectedType &&
+    pages[selectedType].items.find(
+      (item) => item.resume_id === selectedResumeId,
+    )
 
   useEffect(() => {
-    if (!open || !authReady) return
+    if (!open || !selected) return
 
-    loadPage('online', userId)
-    loadPage('offline', userId)
-  }, [open, authReady, userId, loadPage, revision])
+    useAtsStore.setState({ selectedResumeOption: selected })
+
+    if (selectedType === 'online') reconcile(selected)
+  }, [open, selected, selectedType, reconcile])
 
   useEffect(() => {
     if (previousRevisionRef.current === selectedRevision) return
@@ -85,7 +90,7 @@ export function useResumeManager() {
   return {
     pages,
     authReady,
-    loadMore: (source: ResumeSource) => loadPage(source, userId, true),
+    loadMore: (source: ResumeSource) => pages[source].more(),
     open,
     setOpen,
     userId,

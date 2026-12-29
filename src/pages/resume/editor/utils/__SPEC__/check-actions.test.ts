@@ -35,7 +35,7 @@ vi.mock('@/modules/optimization/adapters/checks/targets', () => ({
   createCheckPatch: api.patch,
 }))
 
-vi.mock('@/store/resume/form', () => ({
+vi.mock('@/modules/resume/store/form', () => ({
   default: {
     getState: () => ({
       isInitialized: true,
@@ -46,7 +46,7 @@ vi.mock('@/store/resume/form', () => ({
   },
 }))
 
-vi.mock('@/store/user', () => ({
+vi.mock('@/modules/identity/store', () => ({
   default: { getState: () => ({ currentUser: { id: 'owner' } }) },
 }))
 

@@ -24,7 +24,7 @@ import { APPLICATION_STATUS_CONFIG } from '@/pages/tracker/const'
 import {
   captureJobDeletion,
   isTrackerAccountScopeError,
-} from '@/store/tracker/account-scope'
+} from '@/modules/tracker/store/account-scope'
 import useTrackerStore, {
   getTrackerConflictAction,
 } from '@/pages/tracker/store'

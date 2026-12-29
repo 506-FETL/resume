@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type { PaginationSnapshot, PaginationStatus } from './types'
 import { useEffect, useRef, useState } from 'react'
 import { MAX_STABILITY_FRAMES } from './const'
@@ -120,7 +121,7 @@ export function usePaginationPlan({
       cancelAnimationFrame(scheduledFrame)
 
       scheduledFrame = requestAnimationFrame(() => {
-        measure(requestId).catch(() => undefined)
+        measure(requestId).catch(backgroundFailure.render)
       })
     }
 

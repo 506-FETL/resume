@@ -1,7 +1,7 @@
 import type { ResumeToolContext } from '@/modules/optimization/ui/tools/types'
 import { ArrowDown, ArrowUp, Download, Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import escapeRegExp from 'lodash/escapeRegExp'
+import escapeRegExp from 'es-toolkit/compat/escapeRegExp'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { bracketText } from '../presentation/bracket-text'

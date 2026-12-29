@@ -126,8 +126,8 @@ test('本地库同批搜索顺序扫描名称和描述各一次，写入失效�
 
     const { createLibraryRuntime, getQueryCache, readLocalIndex, clearCache } =
       (await import(
-        src + 'store/resume-library/library/load-cache.ts'
-      )) as typeof import('@/store/resume-library/library/load-cache')
+        src + 'modules/resume/library/store/library/load-cache.ts'
+      )) as typeof import('@/modules/resume/library/store/library/load-cache')
 
     const db = await getDB()
     const tx = db.transaction('resumes', 'readwrite')

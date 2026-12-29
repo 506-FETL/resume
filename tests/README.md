@@ -47,9 +47,9 @@ CI 并行运行 Vitest 和两组 Chromium 用例，每组用 3 个进程。覆�
 | 回溯源码位置与执行次数         | `coverage/frontend/coverage-final.json`   |
 | 单独的 Vitest 报告             | `coverage/index.html`                     |
 
-- 统计 `src` 下的 TS、TSX 和 MJS 可执行代码，包括一次都没有导入的文件。排除类型声明、`__SPEC__` 和暂缓的 `src/pages/assistant`、`src/pages/tracker` 两个页面目录。助手和跟进在 `src/modules/` 与 `src/store/` 的业务代码仍计入，移动路径时同步核对覆盖率配置和报告分母。原有浏览器回归继续运行。
+- 统计 `src` 下的 TS、TSX 和 MJS 可执行代码，包括一次都没有导入的文件。排除类型声明与 `__SPEC__` 测试目录。助手和跟进的页面、业务代码均计入。原有浏览器回归继续运行。
 - [浏览器夹具](support/playwright/test.ts)只在汇总命令中开启 Chromium 的 CDP 采集。记录默认测试页，独立弹窗和手动新建的页面不额外采集。WebKit、生产包冒烟和数据库回归单独验收。
-- [汇总脚本](frontend-coverage/report.mjs)核对浏览器源码映射中的内容，按原文件和唯一源码位置对齐。相同代码只算一次，无法唯一匹配的浏览器命中不会提高覆盖率。达标按实际覆盖行数计算，分支、函数和语句另行报告。
+- [汇总脚本](frontend-coverage/report.mjs)核对浏览器源码映射中的内容，按原文件和唯一源码位置对齐。相同代码只算一次，无法唯一匹配的浏览器命中不会提高覆盖率。95% 仅供对照，分支、函数和语句另行报告。
 - 每次汇总使用独立临时目录。下次运行覆盖率命令会重建 `coverage/`，需保留报告时先另存。跑浏览器测试时保持 4176 端口空闲。
 
 ## 运行方式

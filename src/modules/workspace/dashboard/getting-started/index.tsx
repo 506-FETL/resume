@@ -15,8 +15,8 @@ import {
   EmptyHeader,
   EmptyMedia,
 } from '@/components/ui/empty'
-import { StorageNote } from '@/modules/resume/flows/creation/components/storage-note'
-import type { OpenCreation } from '@/modules/resume/flows/creation/types'
+import { StorageNote } from '@/modules/resume/creation/components/storage-note'
+import type { OpenCreation } from '@/modules/resume/creation/types'
 
 export default function GettingStarted({
   isAuthenticated,

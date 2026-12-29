@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { CancelledError } from '@tanstack/react-query'
 import { afterEach, expect, test, vi } from 'vitest'
 import { deferred } from '../../../../../tests/support/vitest/deferred'
 import type { ListMessagesResult } from '../../contracts/history'
@@ -28,8 +29,8 @@ function history() {
     ...reads,
     queries,
     onText,
-    messages: (id: string, restoreOwner?: string) =>
-      reads.readLatestMessages(id, restoreOwner, onText),
+    messages: (id: string, restore = false) =>
+      reads.readLatestMessages('A', id, restore, onText),
   }
 }
 
@@ -48,7 +49,8 @@ test('会话写入只失效对应列表、详情与消息，旧消息接续新�
   const unaffected = messages('second')
 
   await Promise.all([first, empty, unaffected])
-  expect(detail('A', 'first')).toBe(empty)
+  await detail('A', 'first')
+  expect(queries.getConversation).toHaveBeenCalledOnce()
 
   const pending = messages('first')
 
@@ -59,9 +61,12 @@ test('会话写入只失效对应列表、详情与消息，旧消息接续新�
 
   expect(await pending).toBe(await current)
   expect((await current).hasMore).toBe(true)
-  expect(messages('second')).toBe(unaffected)
-  expect(list('A')).not.toBe(first)
-  expect(detail('A', 'first')).not.toBe(empty)
+  await messages('second')
+  expect(queries.listMessages).toHaveBeenCalledTimes(3)
+  await list('A')
+  expect(queries.listConversations).toHaveBeenCalledTimes(2)
+  await detail('A', 'first')
+  expect(queries.getConversation).toHaveBeenCalledTimes(2)
 })
 
 test('账户 A → B → A 会清理三类会话读取，旧账户不重取也不回填', async () => {
@@ -86,6 +91,8 @@ test('账户 A → B → A 会清理三类会话读取，旧账户不重取也�
   const stale = messages('other')
   const pending = messages('id')
 
+  const previous = Promise.allSettled([pending, stale])
+
   invalidateConversationMessages('other')
   resetConversationReads()
 
@@ -100,12 +107,19 @@ test('账户 A → B → A 会清理三类会话读取，旧账户不重取也�
   expect(current).not.toBe(other)
   await current
   old.resolve({ messages: [], hasMore: true })
-  await Promise.all([pending, stale])
+
+  expect((await previous).map((result) => result.status)).toEqual([
+    'rejected',
+    'rejected',
+  ])
+
   expect(queries.listMessages).toHaveBeenCalledTimes(4)
   expect((await messages('other')).hasMore).toBe(false)
-  expect(messages('id')).toBe(current)
-  expect(list('A')).not.toBe(firstPage)
-  expect(detail('A', 'id')).not.toBe(firstDetail)
+  await messages('id')
+  expect(queries.listMessages).toHaveBeenCalledTimes(5)
+  await Promise.all([list('A'), detail('A', 'id')])
+  expect(queries.getConversation).toHaveBeenCalledTimes(2)
+  expect(queries.listConversations).toHaveBeenCalledTimes(2)
 })
 
 test('恢复会话和首次打开共用在途及已读消息，只为实际加载的助手正文预热一次', async () => {
@@ -114,14 +128,11 @@ test('恢复会话和首次打开共用在途及已读消息，只为实际加�
 
   queries.getConversationWithMessages.mockReturnValueOnce(pending.promise)
 
-  const restoring = messages('id', 'owner')
+  const restoring = messages('id', true)
 
-  expect(messages('id')).toBe(restoring)
+  const opening = messages('id')
 
-  expect(queries.getConversationWithMessages).toHaveBeenCalledWith(
-    'owner',
-    'id',
-  )
+  expect(queries.getConversationWithMessages).toHaveBeenCalledWith('A', 'id')
 
   expect(onText).not.toHaveBeenCalled()
 
@@ -131,7 +142,9 @@ test('恢复会话和首次打开共用在途及已读消息，只为实际加�
   })
 
   await restoring
-  expect(messages('id')).toBe(restoring)
+  expect(await opening).toBe(await restoring)
+  expect(await messages('id')).toBe(await restoring)
+  expect(queries.getConversationWithMessages).toHaveBeenCalledOnce()
   expect(queries.listMessages).not.toHaveBeenCalled()
   expect(onText).toHaveBeenCalledOnce()
 
@@ -163,5 +176,37 @@ test('翻页会传递游标，失败后可重试且不覆盖首屏读取', async
 
   expect(queries.listConversations).toHaveBeenCalledTimes(3)
   expect(queries.listConversations).toHaveBeenLastCalledWith('A', cursor)
-  expect(list('A')).toBe(first)
+  expect(await list('A')).toBe(await first)
+  expect(queries.listConversations).toHaveBeenCalledTimes(3)
+})
+
+test('空列表从读取完成时开始计时，到期并发重读只请求一次，账号之间不复用', async () => {
+  let now = 100
+
+  vi.spyOn(Date, 'now').mockImplementation(() => now)
+
+  const { queries, loadAssistantConversations: list } = history()
+  const opening = list('A')
+
+  now = 500
+  await opening
+  now = 30499
+  await list('A')
+  expect(queries.listConversations).toHaveBeenCalledOnce()
+  now = 30500
+  await Promise.all([list('A'), list('A'), list('B')])
+  expect(queries.listConversations).toHaveBeenCalledTimes(3)
+})
+
+test('读取连续取消时仅接续一次，随后可由用户重新读取', async () => {
+  const { messages, queries } = history()
+  const cancelled = new CancelledError()
+
+  queries.listMessages
+    .mockRejectedValueOnce(cancelled)
+    .mockRejectedValueOnce(cancelled)
+
+  await expect(messages('id')).rejects.toBe(cancelled)
+  expect(queries.listMessages).toHaveBeenCalledTimes(2)
+  expect(await messages('id')).toEqual({ messages: [], hasMore: false })
 })

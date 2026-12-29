@@ -21,7 +21,7 @@ import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import {
   useTrackerOptions,
   type TrackerOption,
-} from '../../../lib/option-pages'
+} from '../../../lib/use-tracker-options'
 
 const currentVersion = { value: '', label: '云端当前已保存内容' }
 

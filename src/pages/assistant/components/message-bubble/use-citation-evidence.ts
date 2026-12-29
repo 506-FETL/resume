@@ -5,8 +5,8 @@ import {
   collectPreviousCitationEvidence,
   type CitationEvidence,
 } from '@/modules/assistant/application/agent/evidence/citation-evidence'
-import useUserStore from '@/store/user'
-import useAssistantStore from '../../store'
+import useUserStore from '@/modules/identity/store'
+import useAssistantStore from '@/modules/assistant/store'
 
 export function useCitationEvidence({
   id,

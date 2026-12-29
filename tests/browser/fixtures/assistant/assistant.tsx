@@ -6,10 +6,8 @@ import { getTool } from '@/modules/assistant/application/agent/tool-registry'
 import '@/modules/assistant/flows/tools/commands/resume'
 import '@/modules/assistant/flows/tools/commands/crud/create-resume'
 import { createOfflineResumeFromSnapshot } from '@/modules/resume/adapters/indexeddb/mutations'
-import {
-  getOfflineResumeById,
-  getAllOfflineResumes,
-} from '@/modules/library/adapters/local-documents'
+import { getOfflineResumeById } from '@/modules/resume/library/adapters/local-documents'
+import { getOrderedOfflineResumeIds } from '@/modules/resume/adapters/indexeddb/library-index'
 import { resolveTemplateBinding } from '@/modules/template/application/lazy-defaults'
 import { loadPreparation } from '@/modules/optimization/adapters/preparation/storage'
 import { readSessionUser as getCurrentUser } from '@/lib/transport/supabase/session'
@@ -17,10 +15,13 @@ import ChangeLog from '@/pages/assistant/components/assistant-canvas/change-log'
 import { useCanvasModel } from '@/pages/assistant/hooks/canvas/use-canvas-model'
 import ConfirmCard from '@/pages/assistant/components/confirm-card'
 import { useWriteConfirmBridge } from '@/pages/assistant/hooks/use-write-confirm-bridge'
-import useAssistantStore from '@/pages/assistant/store'
-import { applyResumeFieldToDocument, useResumeStore } from '@/store/resume'
+import useAssistantStore from '@/modules/assistant/store'
+import {
+  applyResumeFieldToDocument,
+  useResumeStore,
+} from '@/modules/resume/store'
 import { mapSourceToPersistedSnapshot } from '@/modules/resume/domain/snapshot'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 
 const editor = useResumeStore.getState
 
@@ -174,7 +175,12 @@ const fixture = {
   },
   editor,
   createLocal,
-  localRows: getAllOfflineResumes,
+  async localRows() {
+    const ids = await getOrderedOfflineResumeIds()
+    const rows = await Promise.all(ids.map((id) => getOfflineResumeById(id)))
+
+    return rows.filter((row) => row !== undefined)
+  },
   abortNextWrite,
   propose,
   proposeCreate: () => {

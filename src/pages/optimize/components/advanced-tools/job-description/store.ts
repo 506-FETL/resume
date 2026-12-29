@@ -1,6 +1,6 @@
 import type { JobDescriptionToolSession } from './const'
 import { create } from 'zustand'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import { createInitialJobDescriptionToolSession } from './const'
 
 const storageKey = 'optimize-job-description-tool-storage'

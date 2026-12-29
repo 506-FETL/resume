@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { git, checkMain } from '../../scripts/deployment/git.mjs'
@@ -67,8 +67,7 @@ test('项目错误、自动别名开启或部署 SHA 错配均拒绝', () => {
 test('HTTP 200 缺字段、空样本与业务验证失败不能放行', async () => {
   const good = {
     cards: [{ settings_revision: 1 }],
-    history: { items: [{ version_no: 1 }] },
-    receipts: [],
+    history: { items: [{ version_no: 1 }], pending: [] },
     conversations: [{ metadata_revision: 1 }],
     messages: [{ revision: 1 }],
   }
@@ -128,8 +127,7 @@ test('专用账号验证实际 RPC 参数和 Edge 列表，接口异常也释放
         resume_config: [{ resume_id }],
         ai_conversations: [{ id: resume_id, metadata_revision: 1 }],
         get_share_management_cards: [{ resume_id, settings_revision: 0 }],
-        list_history_version_page: { items: [{ version_no: 1 }] },
-        pending_resume_restores: [],
+        list_history_version_page: { items: [{ version_no: 1 }], pending: [] },
         ai_messages: [{ revision: 0 }],
         company: [{ board_rank: '1' }],
         ats: [{ resume_id }],
@@ -391,7 +389,28 @@ test('目录差异覆盖共享变更、多个函数和无改动，不允许静�
   }
 })
 
-test('远端未知迁移、同版异名、预演偏差和迁移未完成均报错，已生效迁移跳过', () => {
+test('远端未知迁移、同版异名、预演偏差和迁移未完成均报错，已生效迁移跳过', (t) => {
+  // 固定一条可增量执行的迁移。工作树末项也可能是只能在维护窗口执行的收权。
+  const original = process.cwd()
+  const fixture = mkdtempSync(join(tmpdir(), 'gresume-ledger-'))
+
+  t.after(() => {
+    process.chdir(original)
+    rmSync(fixture, { recursive: true, force: true })
+  })
+
+  process.chdir(fixture)
+  mkdirSync('supabase/migrations', { recursive: true })
+
+  writeFileSync(
+    'supabase/migrations/20010101000000_base.sql',
+    'create table public.a (id int);',
+  )
+
+  const next = 'supabase/migrations/20010102000000_field.sql'
+
+  writeFileSync(next, 'alter table public.a add column name text;')
+
   const files = migrationFiles()
 
   const rows = files.map((file) => ({
@@ -430,6 +449,9 @@ test('远端未知迁移、同版异名、预演偏差和迁移未完成均报�
 
   assert.equal(pushes, 0)
   assert.throws(() => database(call, () => {}), /迁移未完成/)
+  assert.equal(pushes, 1)
+  writeFileSync(next, 'drop table public.a;')
+  assert.throws(() => database(call, () => {}), /维护窗口/)
   assert.equal(pushes, 1)
   applied = rows
   database(call, () => {})
@@ -497,13 +519,18 @@ test('演练基线取自 Git，只有末尾新增的文件进入旧数据升级'
   const head = git('rev-parse', 'HEAD')
   const files = migrationFiles()
 
-  assert.equal(upgradeBase(head, files), files.length)
+  const committed = git('ls-tree', '--name-only', head + ':supabase/migrations')
+    .split('\n')
+    .filter((file) => file.endsWith('.sql'))
+
+  assert.deepEqual(files.slice(0, committed.length), committed)
+  assert.equal(upgradeBase(head, files), committed.length)
   assert.equal(upgradeBase('0'.repeat(40), files), files.length)
   assert.throws(() => upgradeBase('000', files))
 
   assert.equal(
     upgradeBase(head, [...files, '20990101000000_extra.sql']),
-    files.length,
+    committed.length,
   )
 
   assert.throws(() => upgradeBase(head, files.slice(1)), /末尾追加/)

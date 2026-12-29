@@ -66,23 +66,25 @@ test('新建审阅分享只在提交时读取所选历史版本，重试保留�
     })
   })
 
-  await page.route(
-    rest + '/rpc/create_resume_share_release_tracked',
-    (route) => {
-      writes.push(route.request().postDataJSON())
+  await page.route('https://p0.invalid/functions/v1/resume-share*', (route) => {
+    const { op, ownerId, command } = route.request().postDataJSON()
 
-      if (writes.length === 1)
-        return route.fulfill({
-          status: 400,
-          json: { message: '创建失败，请重试' },
-        })
+    if (op !== 'create_release') return route.fallback()
 
-      created.token = route.request().postDataJSON().p_token
-      links.unshift(created)
+    expect(ownerId).toBe(link.user_id)
+    writes.push(command)
 
-      return route.fulfill({ json: created.id })
-    },
-  )
+    if (writes.length === 1)
+      return route.fulfill({
+        status: 400,
+        json: { message: '创建失败，请重试' },
+      })
+
+    created.token = command.p_token
+    links.unshift(created)
+
+    return route.fulfill({ json: { record: created } })
+  })
 
   await page.route(rest + '/resume_shares?*', (route) =>
     route.fulfill({ json: created }),
@@ -112,7 +114,6 @@ test('新建审阅分享只在提交时读取所选历史版本，重试保留�
 
   expect(writes[0]).toMatchObject({
     p_resume_id: link.resume_id,
-    p_owner_id: link.user_id,
     p_operation_id: expect.any(String),
     p_from_freeze: false,
     p_source_kind: 'history',
@@ -167,7 +168,11 @@ test('编辑分享在小屏保留用途、版本、原密码和精确到期时�
     if ('password' in body) link.has_password = body.password !== null
 
     return route.fulfill({
-      json: { ok: true, settingsRevision: link.settings_revision },
+      json: {
+        ok: true,
+        settingsRevision: link.settings_revision,
+        settings: link,
+      },
     })
   })
 

@@ -1,4 +1,4 @@
-import isEqual from 'lodash/isEqual'
+import isEqual from 'es-toolkit/compat/isEqual'
 import { isEntryCollection } from '../contracts/schema/entry-id'
 
 function isRecord(value: unknown): value is Record<string, unknown> {

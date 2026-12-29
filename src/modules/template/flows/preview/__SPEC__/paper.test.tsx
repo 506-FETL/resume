@@ -23,7 +23,7 @@ const { settings, retryTemplate, preview, release } = vi.hoisted(() => {
   }
 })
 
-vi.mock('@/store/resume/current', () => ({
+vi.mock('@/modules/resume/store/current', () => ({
   default: (select: (s: object) => unknown) => select(settings),
 }))
 

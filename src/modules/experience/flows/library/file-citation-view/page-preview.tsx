@@ -4,7 +4,7 @@ import {
   renderExperienceFileView,
   type RenderedFilePage,
 } from '@/modules/experience/adapters/file-view/render'
-import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
+import { useExperienceSourcesStore } from '@/modules/experience/store'
 import { ContinuousReader } from '../../original-preview/continuous-reader'
 import { Sheet } from '../../original-preview/continuous-reader/sheet'
 import { ZoomableImage } from '../../original-preview/image-preview'

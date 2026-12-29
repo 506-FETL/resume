@@ -7,7 +7,7 @@ import {
   reject,
   user,
 } from '../../../../../lib/transport/supabase/__SPEC__/query-client'
-import { getAllResumesFromUser } from '../catalog/sync'
+import { getResumeLibraryPage } from '../catalog/library'
 import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/schema/config/appearance'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import * as form from '../form'
@@ -15,17 +15,16 @@ import {
   createResumeFromSnapshot,
   findPreparedCloudResume,
 } from '@/modules/resume/adapters/supabase/create-snapshot'
-import { ensureCloudResumeTemplateBinding } from '@/modules/library/adapters/cloud-documents'
+import { ensureCloudResumeTemplateBinding } from '@/modules/resume/library/adapters/cloud-documents'
 import { deleteOwnedResumes } from '../deletion'
-import { resolveTemplateBinding } from '@/modules/template/application/lazy-defaults'
-import { browserResumePersistence } from '@/modules/resume/flows/creation/template/browser-persistence'
+import { browserResumePersistence } from '@/modules/resume/creation/template/browser-persistence'
 import { fetchVariantTree } from '@/modules/optimization/adapters/lineage-service'
 import {
   changeCreationAccount,
   takeCreatedResumeInitialization,
 } from '@/modules/resume/adapters/automerge/initialization'
 
-vi.mock('@/store/user', () => ({
+vi.mock('@/modules/identity/store', () => ({
   default: {
     subscribe: vi.fn(),
     getState: () => ({ currentUser: { id: 'owner' } }),
@@ -203,7 +202,7 @@ it('缺失模板仅按当前旧值补写，并发修改以再次读取为准', a
 
   result([{ resume_id: id, template_binding: templateBinding }])
 
-  expect(await getAllResumesFromUser(resolveTemplateBinding)).toMatchObject([
+  expect(await getResumeLibraryPage('owner', 'pending', 0)).toMatchObject([
     { templateBinding },
   ])
 })

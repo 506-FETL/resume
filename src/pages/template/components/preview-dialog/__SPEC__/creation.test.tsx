@@ -32,7 +32,7 @@ vi.mock('@/modules/template/adapters/source', () => ({
   resumeTemplateSource: { getTemplateCatalogEntry: api.read },
 }))
 
-vi.mock('@/store/resume-template/gallery-catalog', () => ({
+vi.mock('@/modules/template/store/gallery-catalog', () => ({
   useTemplateGalleryCatalog: {
     getState: () => ({ catalogQuery: { offset: 5 }, loadCatalog: api.refresh }),
   },
@@ -54,23 +54,25 @@ vi.mock('../../../hooks/use-preview-drawer', () => ({
   }),
 }))
 
-vi.mock('@/modules/creation/adapters/drafts', async (original) => ({
-  ...(await original<typeof import('@/modules/creation/adapters/drafts')>()),
+vi.mock('@/modules/resume/creation/adapters/drafts', async (original) => ({
+  ...(await original<
+    typeof import('@/modules/resume/creation/adapters/drafts')
+  >()),
   openTemplateCreationDraft: async (key: string) => ({
     draft: await api.load(key),
     save: (draft: unknown) => api.store(key, draft),
   }),
 }))
 
-vi.mock('@/modules/resume/flows/creation/creation-store', () => ({
+vi.mock('@/modules/resume/creation/store', () => ({
   useResumeCreationStore: { getState: () => ({ submit: api.save }) },
 }))
 
-vi.mock('@/modules/resume/flows/creation/template/browser-persistence', () => ({
+vi.mock('@/modules/resume/creation/template/browser-persistence', () => ({
   readCreationResult: api.readResult,
 }))
 
-vi.mock('@/modules/resume/flows/creation/template/prepare', () => ({
+vi.mock('@/modules/resume/creation/template/prepare', () => ({
   prepareTemplateResume: async () => ({ snapshot: {} }),
 }))
 
@@ -79,7 +81,7 @@ vi.mock('@/modules/optimization/adapters/evidence-service', () => ({
   recordPreparationEvidence: api.evidence,
 }))
 
-vi.mock('@/store/resume-library', () => ({
+vi.mock('@/modules/resume/library/store', () => ({
   default: { getState: () => ({ addResume: api.add }) },
 }))
 
@@ -89,14 +91,14 @@ vi.mock('@/modules/template/flows/catalog/hooks/use-template-preview', () => ({
   useTemplatePreview: () => ({ url: null }),
 }))
 
-vi.mock('@/store/resume/current', () => ({
+vi.mock('@/modules/resume/store/current', () => ({
   default: Object.assign(
     (select: (s: object) => unknown) => select({ resumeId: null }),
     { getState: () => ({ setCurrentResume: api.open }) },
   ),
 }))
 
-vi.mock('@/store/user', async () => {
+vi.mock('@/modules/identity/store', async () => {
   const { create } = await import('zustand')
 
   return {
@@ -107,7 +109,7 @@ vi.mock('@/store/user', async () => {
   }
 })
 
-vi.mock('@/store/resume-template', async () => {
+vi.mock('@/modules/template/store', async () => {
   const { create } = await import('zustand')
 
   return {

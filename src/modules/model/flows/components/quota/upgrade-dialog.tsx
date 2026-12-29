@@ -14,7 +14,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { useAiQuota } from '@/modules/model/flows/components/quota/use-ai-quota'
-import useUpgradeDialogStore from '@/store/upgrade-dialog'
+import useUpgradeDialogStore from '@/modules/model/store/upgrade-dialog'
 import { formatResetTime } from './utils'
 
 /**

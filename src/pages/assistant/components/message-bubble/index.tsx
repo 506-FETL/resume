@@ -35,7 +35,7 @@ import type { CitationEvidence } from '@/modules/assistant/application/agent/evi
 import { useCitationEvidence } from './use-citation-evidence'
 import { TextPart } from './text-part'
 import { ToolCallPartGroup } from './tool-call-part'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 
 interface MessageBubbleProps {
   message: AiMessage

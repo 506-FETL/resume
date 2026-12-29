@@ -33,14 +33,17 @@ vi.mock('@/modules/optimization/adapters/preparation/storage', () => ({
   updatePreparation: model.save,
 }))
 
-vi.mock('@/store/resume/form', () => ({
+vi.mock('@/modules/resume/store/form', () => ({
   default: Object.assign(
     (select: (s: typeof model) => unknown) => select(model),
     { getState: () => model },
   ),
 }))
 
-vi.mock('@/store/user', () => ({ default: { getState: () => model } }))
+vi.mock('@/modules/identity/store', () => ({
+  default: { getState: () => model },
+}))
+
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 vi.mock('@/hooks/rendering/use-reduced-motion', () => ({

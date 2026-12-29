@@ -1,4 +1,4 @@
-import type useAssistantStore from '../../store'
+import type useAssistantStore from '@/modules/assistant/store'
 
 export type MessageViewSnapshot = Pick<
   ReturnType<typeof useAssistantStore.getState>,

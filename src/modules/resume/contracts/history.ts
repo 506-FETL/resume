@@ -161,15 +161,6 @@ export interface FreezeShareVersionCommand {
   projectionReferenceDate: string
 }
 
-export class VersionFreezeRejected extends Error {
-  readonly reason: 'conflict' | 'removed' | 'invalid' | 'denied' | 'rolled-back'
-
-  constructor(reason: VersionFreezeRejected['reason'], message: string) {
-    super(message)
-    this.reason = reason
-  }
-}
-
 export interface CreateResumeHistoryVersionInput {
   resume_id: string
   version_name?: string | null

@@ -30,7 +30,7 @@ vi.mock('@/modules/resume/flows/access', () => ({
   getAccessibleResumeDerivedMetadata: io.derived,
 }))
 
-vi.mock('@/store/user', () => ({
+vi.mock('@/modules/identity/store', () => ({
   default: (selector: (value: typeof io.user) => unknown) => selector(io.user),
 }))
 

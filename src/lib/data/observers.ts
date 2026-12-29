@@ -1,5 +1,12 @@
+import { record } from '@/lib/diagnostics'
+
+const reportFailure = () => record('projection', 'failed')
+
 // 观察者只接收已经确认的事实。同步异常与异步拒绝均不能改变调用方的写入结果。
-export function observe(effect: () => unknown, failed: () => void) {
+export function observe(
+  effect: () => unknown,
+  failed: () => void = reportFailure,
+) {
   try {
     Promise.resolve(effect()).catch(failed)
   } catch {
@@ -14,7 +21,9 @@ export function createObservers<Args extends unknown[]>(onError?: () => void) {
   const failures = new Set<() => void>(onError ? [onError] : [])
 
   const failed = () => {
-    for (const listener of failures) observe(listener, () => {})
+    if (!failures.size) return reportFailure()
+
+    for (const listener of failures) observe(listener)
   }
 
   function subscribe(listener: Listener) {

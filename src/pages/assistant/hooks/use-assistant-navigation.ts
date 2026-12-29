@@ -20,12 +20,14 @@ import {
   useConversationReadScope,
 } from './conversation/conversation-reads'
 import { getErrorMessage } from '@/utils/error'
-import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
-import useAssistantStore, { cancelActiveAssistantRun } from '../store'
+import { useExperienceSourcesStore } from '@/modules/experience/store'
+import useAssistantStore, {
+  cancelActiveAssistantRun,
+} from '@/modules/assistant/store'
 import {
   clearLastConversationId,
   writeLastConversationId,
-} from '@/modules/assistant/flows/sessions'
+} from '@/modules/assistant/store'
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false

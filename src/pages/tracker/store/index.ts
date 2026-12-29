@@ -1,3 +1,3 @@
-export { default, showFocusedTrackerJobs } from '@/store/tracker'
+export { default, showFocusedTrackerJobs } from '@/modules/tracker/store'
 
 export { getTrackerConflictAction } from './conflict'

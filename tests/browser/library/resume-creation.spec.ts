@@ -245,11 +245,11 @@ test('登录并开启在线辅助后，合法的 resume.JSON 仍只新增一份�
 
   // 保留同一个页面里的候选读取入口，避免重新进入简历库时顺带刷新缓存。
   const candidateIds = await page.evaluateHandle(async () => {
-    const path = '/src/store/resume-library/state.ts'
+    const path = '/src/modules/resume/library/store/index.ts'
 
     const { default: library } = (await import(
       path
-    )) as typeof import('@/store/resume-library/state')
+    )) as typeof import('@/modules/resume/library/store')
 
     return async () => {
       await library.getState().loadLibraryOptions()
@@ -303,8 +303,8 @@ async function interruptRestore(page: Page, mode: Interruption) {
     const databasePath =
       '/src/modules/resume/adapters/indexeddb/storage/database.ts'
 
-    const currentPath = '/src/store/resume/current.ts'
-    const libraryPath = '/src/store/resume-library/state.ts'
+    const currentPath = '/src/modules/resume/store/current.ts'
+    const libraryPath = '/src/modules/resume/library/store/index.ts'
 
     const { getDB } = (await import(
       databasePath
@@ -312,11 +312,11 @@ async function interruptRestore(page: Page, mode: Interruption) {
 
     const { default: current } = (await import(
       currentPath
-    )) as typeof import('@/store/resume/current')
+    )) as typeof import('@/modules/resume/store/current')
 
     const { default: library } = (await import(
       libraryPath
-    )) as typeof import('@/store/resume-library/state')
+    )) as typeof import('@/modules/resume/library/store')
 
     const db = await getDB()
     const add = db.add.bind(db)
@@ -415,11 +415,11 @@ for (const mode of Object.keys(interruptions) as Interruption[]) {
 
       if (mode === 'switch') {
         const revisions = await page.evaluate(async () => {
-          const path = '/src/store/user.ts'
+          const path = '/src/modules/identity/store/index.ts'
 
           const { default: users } = (await import(
             path
-          )) as typeof import('@/store/user')
+          )) as typeof import('@/modules/identity/store')
 
           const { currentUser, setCurrentUser, accountRevision } =
             users.getState()

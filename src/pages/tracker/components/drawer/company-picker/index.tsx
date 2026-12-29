@@ -3,7 +3,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { Building2, Plus, RotateCcw } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { useShallow } from 'zustand/react/shallow'
+import {
+  useCompanyHints,
+  useCompanyOptions,
+} from '@/modules/tracker/flows/use-company-reads'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import { PresenceDiv } from '@/components/motion/presence-item'
@@ -38,6 +41,8 @@ export function CompanyPicker({
   inputClassName?: string
   feedbackPlacement?: 'below' | 'inline'
 }) {
+  const [open, setOpen] = useState(false)
+
   const {
     companies,
     companiesLoading,
@@ -45,29 +50,16 @@ export function CompanyPicker({
     loadCompanies,
     complete,
     initialized,
-    boundName,
     nextName,
-    hints,
-    loadHints,
-  } = useTrackerStore(
-    useShallow((state) => ({
-      companies: state.companies,
-      companiesLoading: state.companiesLoading,
-      companiesError: state.companiesError,
-      loadCompanies: state.loadCompanies,
-      initialized: state.companiesInitialized,
-      complete: state.companyOptionsComplete,
-      nextName: state.companyNextName,
-      hints: state.companyHints,
-      loadHints: state.loadCompanyHints,
-      boundName: value
-        ? state.jobs.find((job) => job.tracker_company_id === value)?.company
-        : '',
-    })),
+  } = useCompanyOptions(open)
+
+  const boundName = useTrackerStore((state) =>
+    value
+      ? state.jobs.find((job) => job.tracker_company_id === value)?.company
+      : '',
   )
 
   const reduce = useReducedMotion()
-  const [open, setOpen] = useState(false)
   const [search, setSearch] = useState<string | null>(null)
   const query = allowCreate ? name.trim() : (search ?? '')
   const [limit, setLimit] = useState(30)
@@ -130,9 +122,7 @@ export function CompanyPicker({
     [shown, duplicates],
   )
 
-  useEffect(() => {
-    if (open) loadHints(sameNames)
-  }, [open, sameNames, loadHints])
+  const hints = useCompanyHints(sameNames, open)
 
   const inlineFeedback = feedbackPlacement === 'inline'
   const showLoading = useDelayedBusy(companiesLoading)
@@ -146,6 +136,7 @@ export function CompanyPicker({
   useEffect(() => {
     if (
       open &&
+      initialized &&
       !complete &&
       !companiesLoading &&
       !companiesError &&
@@ -154,6 +145,7 @@ export function CompanyPicker({
       loadCompanies()
   }, [
     open,
+    initialized,
     complete,
     companiesLoading,
     companiesError,

@@ -36,7 +36,7 @@ import {
 import {
   captureJobDeletion,
   isTrackerAccountScopeError,
-} from '@/store/tracker/account-scope'
+} from '@/modules/tracker/store/account-scope'
 import useTrackerStore, { getTrackerConflictAction } from '../../store'
 import type { JobDeletionTarget } from '@/modules/tracker/contracts/commands'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'

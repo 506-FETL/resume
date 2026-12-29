@@ -11,7 +11,7 @@ import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
   isTrackerAccountScopeError,
-} from '@/store/tracker/account-scope'
+} from '@/modules/tracker/store/account-scope'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { toast } from 'sonner'
 

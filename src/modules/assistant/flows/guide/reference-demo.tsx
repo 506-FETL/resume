@@ -10,7 +10,7 @@ import {
   guideEnterEase,
   guideExitEase,
   useGSAP,
-} from '@/app/onboarding/motion'
+} from '@/components/onboarding/motion'
 
 export default function ReferenceDemo({
   blocked,

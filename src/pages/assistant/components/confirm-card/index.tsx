@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/item'
 import { DURATION, EASE } from '@/lib/motion'
 import type { ConfirmDecision } from '@/modules/assistant/contracts/confirmation'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 import { JobChangeSummary } from './job-change-summary'
 import { ResumeFieldDiff } from './resume-field-diff'
 

@@ -1,11 +1,15 @@
+import { useManagement } from '../../hooks/use-management'
 import { ShareOverviewSkeleton } from '@/app/page-skeletons/share'
 import { cn } from '@/lib/utils'
-import useShareStore from '@/modules/share/flows/store'
 
 export default function Overview() {
-  const overview = useShareStore((state) => state.overview)
-  const loading = useShareStore((state) => state.statsLoading)
-  const error = useShareStore((state) => state.statsError)
+  const {
+    pageStats,
+    statsLoading: loading,
+    statsError: error,
+  } = useManagement()
+
+  const overview = pageStats?.overview
 
   if (loading && !overview) return <ShareOverviewSkeleton />
 

@@ -1,5 +1,5 @@
 import type { CheckTarget } from '@/modules/optimization/domain/checks/types'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 
 /** 把稳定条目路径解析为当前表单路径，重排后仍定位到同一条经历。 */
 export function checkFormPath(

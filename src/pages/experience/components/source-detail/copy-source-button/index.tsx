@@ -7,7 +7,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { readExperienceSourceText } from '@/modules/experience/adapters/remote/api'
 import { DURATION, EASE } from '@/lib/motion'
-import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
+import { useExperienceSourcesStore } from '@/modules/experience/store'
 import { useExperiencePageStore } from '../../../store'
 
 type CopySourceButtonProps = { sourceId: string; versionId: string }

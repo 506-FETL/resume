@@ -13,11 +13,15 @@ const fixtures = vi.hoisted(() => ({
     { id: 'b73609', name: '青山科技' },
   ],
   companyHints: { a32d08: '前端工程师', b73609: '设计师' },
-  companiesInitialized: true,
-  companyOptionsComplete: true,
-  loadCompanyHints: vi.fn(),
+  initialized: true,
+  complete: true,
   loadCompanies: vi.fn(),
   jobs: [],
+}))
+
+vi.mock('@/modules/tracker/flows/use-company-reads', () => ({
+  useCompanyOptions: () => fixtures,
+  useCompanyHints: () => fixtures.companyHints,
 }))
 
 vi.mock('../../../../store', () => ({

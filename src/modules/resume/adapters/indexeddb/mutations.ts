@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type { ResumeDeletionTarget } from '../../contracts/deletion'
 import { planOfflineDeletion } from '../../domain/offline-deletion'
 import { libraryEdits, type ResumeLabels } from '../../domain/metadata'
@@ -173,7 +174,7 @@ export async function deleteOfflineResumes(removal: OfflineRemoval) {
   const tx = db.transaction('resumes', 'readwrite')
 
   // 读取关联稿失败时，IndexedDB 还会单独拒绝事务的完成回执。
-  tx.done.catch(() => {})
+  tx.done.catch(backgroundFailure.save)
 
   const children = tx.store.index('parent_resume_id')
 

@@ -133,7 +133,10 @@ test('批量修改只写勾选字段，取消不保存，报告失败后重试�
   page,
   baseURL,
 }) => {
-  const { cloud, report, failReport } = await openTools(page, baseURL)
+  const { cloud, report, failReport, expectRolledBack } = await openTools(
+    page,
+    baseURL,
+  )
 
   await page.getByRole('button', { name: /修改建议/ }).click()
 
@@ -158,7 +161,7 @@ test('批量修改只写勾选字段，取消不保存，报告失败后重试�
   await panel.getByText('全选可用项').click()
   await review.click()
   await expect(panel.getByRole('alert')).toBeVisible()
-  expect(cloud.calls).toHaveLength(0)
+  expectRolledBack()
   expect(report.findings.high[0].fix.suggestions[0].fixed).toBe(false)
 
   failReport(false)
@@ -167,6 +170,10 @@ test('批量修改只写勾选字段，取消不保存，报告失败后重试�
   await expect
     .poll(() => report.findings.high[0].fix.suggestions[0].fixed)
     .toBe(true)
+
+  expect(
+    cloud.calls.filter((call) => Object.keys(call.p_config).length),
+  ).toHaveLength(1)
 
   await expect(
     panel.getByRole('checkbox', { name: '选择核对意向岗位' }),

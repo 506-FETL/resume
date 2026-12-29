@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import supabase from '@/lib/transport/supabase/client'
 import {
+  IncompleteShareCreation,
   ShareInsertRejected,
   ShareOperationChanged,
   type PublicationTarget,
@@ -9,6 +10,10 @@ import {
   type CreationSettings,
   type PublicationWrite,
 } from '../../contracts/publication'
+import { getDatabaseFunctionUrl } from '@/lib/transport/supabase/edge-functions'
+import { resumeChanges } from '@/modules/resume/application/changes'
+import type { PreparedFreeze } from '../../application/create-release'
+import { toRecord } from './records'
 import type { ResolvedResumeShareRelease } from '../../contracts/share.types'
 import {
   SHARE_PUBLISH_TIMEOUT_MS,
@@ -59,6 +64,14 @@ export async function inspectShareCreation(
     p_version_id: target.kind === 'history' ? target.versionId : null,
   })
 
+  return readCheckpoint(data, target, error)
+}
+
+function readCheckpoint(
+  data: unknown,
+  target: Pick<PublicationTarget, 'kind'> & { versionId?: number },
+  error?: unknown,
+): PublicationCheckpoint | null {
   const result = checkpointSchema.safeParse(data)
 
   if (error || !result.success)
@@ -103,65 +116,121 @@ export async function acknowledgeShareCreation(
   if (error) throw error
 }
 
+function prepareCommand(release: ResolvedResumeShareRelease | PreparedFreeze) {
+  if (!('freeze' in release)) return toShareReleaseRpcParameters(release)
+
+  const { command, replaceOperationId } = release.freeze
+
+  return {
+    p_source_kind: 'freeze',
+    p_freeze: {
+      snapshot: command.snapshot,
+      versionName: command.versionName,
+      replaceOperationId,
+    },
+    p_snapshot: release.snapshot,
+    p_template_manifest: release.templateManifest,
+    p_display_name: release.displayName,
+    p_anchor_document: release.commentAnchorDocument,
+    p_document_hash: release.commentDocumentHash,
+    p_projection_reference_date: release.projectionReferenceDate,
+  }
+}
+
 export async function insertShareRelease(
   resumeId: string,
-  release: ResolvedResumeShareRelease,
+  release: ResolvedResumeShareRelease | PreparedFreeze,
   policy: CreationSettings & { token: string } & PublicationWrite,
+  assertCurrent: (ownerId?: string) => void,
 ) {
-  if (
-    !policy.ownerId ||
-    !policy.operationId ||
-    typeof policy.fromFreeze !== 'boolean'
-  )
+  if (!policy.ownerId || !policy.operationId)
     throw new ShareInsertRejected('缺少分享操作标识，请重新打开分享')
 
-  const controller = new AbortController()
-  let timedOut = false
+  const {
+    data: { session },
+  } = await supabase.auth.getSession()
 
-  const timeoutId = globalThis.setTimeout(() => {
-    timedOut = true
-    controller.abort()
-  }, SHARE_PUBLISH_TIMEOUT_MS)
+  if (!session?.access_token) throw new ShareInsertRejected('用户未登录')
+
+  assertCurrent(session.user.id)
+
+  const command = {
+    p_operation_id: policy.operationId,
+    p_job_id: policy.jobId ?? null,
+    p_from_freeze: policy.fromFreeze,
+    ...prepareCommand(release),
+    p_resume_id: resumeId,
+    p_token: policy.token,
+    p_label: policy.label,
+    p_expires_at: policy.expiresAt,
+    p_purpose: policy.purpose,
+    p_show_phone: policy.showPhone,
+    p_show_email: policy.showEmail,
+    p_allow_comments: policy.allowComments,
+  }
 
   try {
-    const { data, error, status } = await supabase
-      .rpc('create_resume_share_release_tracked', {
-        p_owner_id: policy.ownerId,
-        p_operation_id: policy.operationId,
-        p_job_id: policy.jobId ?? null,
-        p_from_freeze: policy.fromFreeze,
-        ...toShareReleaseRpcParameters(release),
-        p_resume_id: resumeId,
-        p_token: policy.token,
-        p_label: policy.label,
-        p_expires_at: policy.expiresAt,
-        p_purpose: policy.purpose,
-        p_show_phone: policy.showPhone,
-        p_show_email: policy.showEmail,
-        p_allow_comments: policy.allowComments,
-        p_activate: policy.activate,
-      })
-      .abortSignal(controller.signal)
+    const response = await fetch(getDatabaseFunctionUrl('resume-share'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${session.access_token}`,
+      },
+      body: JSON.stringify({
+        op: 'create_release',
+        ownerId: policy.ownerId,
+        password: policy.password,
+        command,
+      }),
+      signal: AbortSignal.timeout(SHARE_PUBLISH_TIMEOUT_MS),
+    })
 
-    if (status === 408 || status === 504) throw new SharePublishTimeout()
+    if (response.status === 408 || response.status === 504)
+      throw new SharePublishTimeout()
+    if (response.status === 409)
+      throw new ShareOperationChanged('上次分享状态已变化，请重新核实')
+    if (response.status >= 400 && response.status < 500)
+      throw new ShareInsertRejected(
+        response.status === 429
+          ? '操作频繁，请稍后重试'
+          : '未能创建分享，请检查版本和设置后重试',
+      )
+    if (!response.ok) throw new Error('未能确认分享结果')
 
-    if (error) {
-      if (['PS409', '23505'].includes(error.code))
-        throw new ShareOperationChanged('上次分享状态已变化，请重新核实')
-      if (status >= 400 && status < 500 && status !== 409)
-        throw new ShareInsertRejected(toPublishError(error, false).message, {
-          cause: error,
-        })
+    const data = await response.json()
 
-      throw error
+    assertCurrent()
+
+    if (data?.checkpoint) {
+      const pending = readCheckpoint(
+        data.checkpoint,
+        'freeze' in release ? { kind: 'freeze' } : release.source,
+      )
+
+      if (!pending) throw new Error('未能核实分享操作')
+      if (pending.phase === 'frozen')
+        throw new IncompleteShareCreation(
+          'recovered',
+          pending.frozen,
+          undefined,
+          pending.operationId,
+        )
+
+      throw new IncompleteShareCreation(
+        pending.phase === 'published' ? 'existing' : 'removed',
+        undefined,
+        undefined,
+        pending.operationId,
+        pending,
+      )
     }
 
-    if (typeof data !== 'string' || !data) throw new Error('未收到链接编号')
+    const record = toRecord(data.record)
 
-    return data
+    if ('freeze' in release) resumeChanges.publish(policy.ownerId, 'version')
+
+    return record
   } catch (error) {
-    throw toPublishError(error, timedOut)
-  } finally {
-    globalThis.clearTimeout(timeoutId)
+    throw toPublishError(error, false)
   }
 }

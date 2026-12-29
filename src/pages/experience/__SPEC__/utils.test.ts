@@ -1,4 +1,6 @@
-import { test, expect } from 'vitest'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { pageKey, metadataKey } from '@/modules/experience/store/pages'
+import { afterEach, test, expect } from 'vitest'
 import { getExperienceListSource, groupArchiveMonths } from '../utils'
 import type { ExperienceSource } from '@/modules/experience/contracts/types'
 
@@ -14,11 +16,15 @@ const source: ExperienceSource = {
 }
 
 const query = { query: '面试', offset: 0, filter: 'all' as const }
-const key = JSON.stringify(['面试', 0, null])
-const pages = { [key]: { items: [source], total: 1, hasMore: false } }
+const key = pageKey('owner', '面试', 0)
+const page = { items: [source], total: 1, hasMore: false }
+
+afterEach(() => client.clear())
 
 test('列表未过期时只使用当前查询中的目标，支持按资料类别取子集', () => {
-  const state = { pages, stalePages: {}, metadata: {} }
+  const state = { ownerId: 'owner' }
+
+  client.setQueryData(key, page)
 
   expect(getExperienceListSource(state, query, null)).toBeUndefined()
   expect(getExperienceListSource(state, query, 'unknown')).toBeUndefined()
@@ -34,16 +40,17 @@ test('列表未过期时只使用当前查询中的目标，支持按资料类�
 })
 
 test('搜索缓存过期只允许使用版本号和时间仍一致的资料', () => {
-  const stale = { pages, stalePages: { [key]: true as const }, metadata: {} }
+  const stale = { ownerId: 'owner' }
+
+  client.setQueryData(key, page)
+  client.invalidateQueries({ queryKey: key })
 
   expect(getExperienceListSource(stale, query, 'a')).toBeUndefined()
 
   function lookup(next: ExperienceSource) {
-    return getExperienceListSource(
-      { ...stale, metadata: { a: { status: 'ready', source: next } } },
-      query,
-      'a',
-    )
+    client.setQueryData(metadataKey('owner', 'a'), next)
+
+    return getExperienceListSource(stale, query, 'a')
   }
 
   expect(lookup({ ...source })).toBe(source)

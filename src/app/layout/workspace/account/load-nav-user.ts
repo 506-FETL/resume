@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { loadComponent } from '@/lib/loading/load-component'
 import { preloadComponent } from '@/lib/loading/preload-component'
 
@@ -6,5 +7,5 @@ export const navUser = preloadComponent(
 )
 
 export function preloadNavUser() {
-  if (!navUser.ready) navUser.load().catch(() => {})
+  if (!navUser.ready) navUser.load().catch(backgroundFailure.script)
 }

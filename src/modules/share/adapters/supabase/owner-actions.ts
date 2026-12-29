@@ -1,29 +1,27 @@
+import { z } from 'zod'
 import supabase from '@/lib/transport/supabase/client'
 import {
   hasLegacyPasswordIntent,
   clearLegacyPasswordIntent,
 } from './pending-activation'
 import {
-  UnknownActivationResult,
-  ShareActivationRejected,
   SharePasswordRequired,
   ShareChangeUnconfirmed,
   ShareSettingsConflict,
 } from '../../contracts/publication'
 import type { ShareSettingsWrite } from '../../contracts/management'
-import { getDatabaseFunctionUrl } from '@/lib/supabase/edge-functions'
+import { getDatabaseFunctionUrl } from '@/lib/transport/supabase/edge-functions'
 
 async function changeState(
   id: string,
   expectedRevision: number,
-  action: 'enable' | 'disable' | 'archive' | 'delete' | 'cancel_pending',
-  operationId?: string,
+  action: 'enable' | 'disable' | 'archive' | 'delete',
 ) {
   const { data, error, status } = await supabase.rpc('change_share_state', {
     p_share_id: id,
     p_expected_revision: expectedRevision,
     p_action: action,
-    p_operation_id: operationId ?? null,
+    p_operation_id: null,
     p_require_password: action === 'enable' && hasLegacyPasswordIntent(id),
   })
 
@@ -68,13 +66,28 @@ export async function setResumeShareActive(
   return saved
 }
 
+const revision = z.object({
+  settings_revision: z.int().nonnegative(),
+  is_active: z.boolean(),
+  updated_at: z.string(),
+})
+
+const settingsResult = revision.extend({
+  label: z.string().nullable(),
+  expires_at: z.string().nullable(),
+  has_password: z.boolean(),
+  show_email: z.boolean(),
+  show_phone: z.boolean(),
+  allow_comments: z.boolean(),
+})
+
+const archiveResult = revision.extend({ archived_at: z.string() })
+
 export async function updateResumeShareSettings(
   shareId: string,
   command: ShareSettingsWrite,
   assertCurrent?: (ownerId?: string) => void,
-): Promise<number> {
-  const activating = 'activationOperationId' in command
-
+) {
   const {
     data: { session },
   } = await supabase.auth.getSession()
@@ -94,28 +107,14 @@ export async function updateResumeShareSettings(
     body: JSON.stringify({
       op: 'update_settings',
       shareId,
-      ...(activating
-        ? {
-            activate: true,
-            activationOperationId: command.activationOperationId,
-            expectedRevision: 0,
-            password: command.password,
-          }
-        : { expectedRevision: command.expectedRevision, ...command.changes }),
+      expectedRevision: command.expectedRevision,
+      ...command.changes,
     }),
   }).catch((error: unknown) => {
-    if (activating)
-      throw new UnknownActivationResult('尚未确认链接是否启用', {
-        cause: error,
-      })
-
     throw new ShareChangeUnconfirmed(error)
   })
 
   if (!response.ok) {
-    if (activating && (response.status >= 500 || response.status === 408))
-      throw new UnknownActivationResult('尚未确认链接是否启用')
-
     const payload = await response.json().catch(() => null)
 
     if (
@@ -127,47 +126,39 @@ export async function updateResumeShareSettings(
     if (response.status === 409 && payload?.error === 'password_required')
       throw new SharePasswordRequired()
 
-    if (activating) {
-      if (
-        response.status === 400 &&
-        [
-          'label_too_long',
-          'password_too_long',
-          'invalid_expiry',
-          'invalid_activation',
-          'invalid_contact_policy',
-        ].includes(payload?.error)
-      )
-        throw new ShareActivationRejected('分享设置不符合要求，请修改后重试')
-
-      throw new UnknownActivationResult('尚未确认链接是否启用')
-    }
-
     if (response.status >= 500 || response.status === 408)
       throw new ShareChangeUnconfirmed()
 
     throw new Error('更新分享设置失败，请稍后重试')
   }
 
-  assertCurrent?.()
-
   const result = await response.json().catch(() => null)
+  const saved = settingsResult.safeParse(result?.settings)
 
-  assertCurrent?.()
-
-  if (!result?.ok || !Number.isSafeInteger(result.settingsRevision))
-    throw new ShareChangeUnconfirmed()
-  if (!activating && command.changes.password === null)
+  if (!result?.ok || !saved.success) throw new ShareChangeUnconfirmed()
+  if (command.changes.password === null || saved.data.has_password)
     clearLegacyPasswordIntent(shareId)
 
-  return result.settingsRevision as number
+  const { show_email, show_phone, allow_comments, ...patch } = saved.data
+
+  return {
+    ...patch,
+    showEmail: show_email,
+    showPhone: show_phone,
+    allowComments: allow_comments,
+  }
 }
 
-export async function archiveResumeShare(
-  id: string,
-  revision: number,
-): Promise<void> {
-  await changeState(id, revision, 'archive')
+export async function archiveResumeShare(id: string, revision: number) {
+  const result = archiveResult.safeParse(
+    await changeState(id, revision, 'archive'),
+  )
+
+  if (!result.success) throw new ShareChangeUnconfirmed()
+
+  const { archived_at, ...patch } = result.data
+
+  return { ...patch, archivedAt: archived_at }
 }
 
 export async function deleteResumeShare(
@@ -179,13 +170,4 @@ export async function deleteResumeShare(
   if (saved?.id !== id) throw new ShareChangeUnconfirmed()
 
   clearLegacyPasswordIntent(id)
-}
-
-export async function cancelPendingShare(
-  id: string,
-  operationId: string,
-): Promise<void> {
-  const saved = await changeState(id, 0, 'cancel_pending', operationId)
-
-  if (saved?.id !== id) throw new ShareChangeUnconfirmed()
 }

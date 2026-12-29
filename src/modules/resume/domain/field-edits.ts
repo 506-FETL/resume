@@ -1,6 +1,6 @@
-import get from 'lodash/get'
-import isEqual from 'lodash/isEqual'
-import toPath from 'lodash/toPath'
+import get from 'es-toolkit/compat/get'
+import isEqual from 'es-toolkit/compat/isEqual'
+import toPath from 'es-toolkit/compat/toPath'
 import { matchesEntryTarget } from '../contracts/schema/entry-id'
 import { FORM_DATA_KEYS } from '../contracts/fields'
 

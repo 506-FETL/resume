@@ -58,29 +58,26 @@ test('恢复回执暂不可读时仍展示正文，刷新后仅确认原操作�
     return route.abort()
   })
 
-  await page.route(rest + '/rpc/list_history_version_page', (route) =>
-    route.fulfill({ json: { items: [], total: 0, latest: null } }),
-  )
-
-  await page.route(rest + '/rpc/pending_resume_restores', (route) => {
-    expect(route.request().postDataJSON()).toEqual({ p_resume_id: resumeId })
-
-    if (unavailable)
-      return route.fulfill({
-        status: 404,
-        json: { code: 'PGRST202', message: '未找到函数' },
-      })
+  await page.route(rest + '/rpc/list_history_version_page', (route) => {
+    expect(route.request().postDataJSON().p_resume_id).toBe(resumeId)
 
     return route.fulfill({
-      json: [
-        {
-          operation_id: operation,
-          target_no: 3,
-          restored_id: 7,
-          still_current: false,
-          version_exists: false,
-        },
-      ],
+      json: {
+        items: [],
+        total: 0,
+        latest: null,
+        pending: unavailable
+          ? null
+          : [
+              {
+                operation_id: operation,
+                target_no: 3,
+                restored_id: 7,
+                still_current: false,
+                version_exists: false,
+              },
+            ],
+      },
     })
   })
 
@@ -136,12 +133,8 @@ test('历史版本先选云端简历，保存首版后显示版本记录', async
 
   await page.route(rest + '/rpc/list_history_version_page', (route) =>
     route.fulfill({
-      json: { items: [], total: 0, latest: null },
+      json: { items: [], total: 0, latest: null, pending: [] },
     }),
-  )
-
-  await page.route(rest + '/rpc/pending_resume_restores', (route) =>
-    route.fulfill({ json: [] }),
   )
 
   await page.route(rest + '/rpc/save_resume_version_once', (route) => {
@@ -258,7 +251,7 @@ test('历史版本先选云端简历，保存首版后显示版本记录', async
       p_owner: ownerId,
       p_resume_id: resumeId,
       p_kind: 'manual',
-      p_operation: expect.any(String),
+      p_operation: null,
       p_command: expect.objectContaining({
         base_updated_at: cloud.summary.updated_at,
         version_name: '首份投递稿',

@@ -1,4 +1,4 @@
-import { getDatabaseFunctionUrl } from '@/lib/supabase/edge-functions'
+import { getDatabaseFunctionUrl } from '@/lib/transport/supabase/edge-functions'
 import type { CommentErrorCode } from '@/modules/review/contracts/threads.ts'
 import { getCommentAuthToken } from './auth-token'
 import { CommentError } from '../../../../contracts/errors'

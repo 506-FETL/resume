@@ -10,7 +10,7 @@ import { DURATION } from '@/lib/motion'
 import { exampleKey } from '@/modules/template/contracts/catalog-keys'
 import { cn } from '@/lib/utils'
 import { useTemplatePrefetch } from '../../hooks/use-template-prefetch'
-import { useTemplatePageStore } from '../../store.ts'
+import { useTemplatePageStore } from '../../store'
 
 function ExampleChoice({
   item,

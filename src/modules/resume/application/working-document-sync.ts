@@ -39,7 +39,6 @@ export async function notifyWorkingDocumentPersisted(
   if (!state) return
 
   state.current = state.current
-    .catch(() => undefined)
     .then(() => state.listener(snapshot))
     .then(() => {
       state.lastError = null

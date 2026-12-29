@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { parseLlmJsonObject } from '@/modules/model/contracts/parse-json'
 import {
   DraftConflict,
@@ -65,7 +66,7 @@ async function prepareDraft(
   ])
 
   const release = (id: string) =>
-    preparation.release(key, id).catch(() => undefined)
+    preparation.release(key, id).catch(backgroundFailure.cleanup)
 
   // 同步会改变父子编号。明确重试以选中的副本为准，保留它已有的准备记录。
   if (args.retryDraft) {

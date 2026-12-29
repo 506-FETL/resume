@@ -1,5 +1,5 @@
 import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
-import { useResumeTemplateStore } from '@/store/resume-template'
+import { useResumeTemplateStore } from '@/modules/template/store'
 
 export function preloadTemplate(binding?: ResumeTemplateBinding) {
   if (!binding) return

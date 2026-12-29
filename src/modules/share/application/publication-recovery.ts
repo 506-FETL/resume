@@ -42,24 +42,6 @@ type Plan =
     }
   | { kind: 'recover'; attempt: CreationAttempt; checkpoint: FrozenCheckpoint }
 
-export async function acknowledge(
-  ports: RecoveryPorts,
-  scope: PublicationScope,
-  operationId: string,
-  phase: 'published' | 'removed',
-  settingsRevision: number | null,
-) {
-  scope.assertCurrent()
-
-  try {
-    await ports.acknowledge(operationId, phase, settingsRevision)
-  } catch {
-    // 已核实的结果不因确认通知丢失而回退。下一次仍先查服务端回执。
-  }
-
-  scope.assertCurrent()
-}
-
 // 只在同一账户代次中恢复本地命令。跨窗口或设备时必须重新核对服务端，
 // 所有显式选择都绑定用户刚才看到的操作号，查询失败不能当作空结果。
 export async function selectPublication(
@@ -71,6 +53,11 @@ export async function selectPublication(
   const { journal, assertCurrent } = context
   const { recovery } = options
   const prior = journal.find(target)
+
+  // 首次发布由写入事务检查跨设备的未确认操作。仅显式恢复或本机超时需要预读。
+  if (!prior && !recovery)
+    return { kind: 'continue', attempt: journal.begin(target) }
+
   const checkpoint = await ports.inspect(target)
 
   assertCurrent(target.ownerId)

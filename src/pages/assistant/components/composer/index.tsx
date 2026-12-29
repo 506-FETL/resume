@@ -20,7 +20,7 @@ import WinterCompanion from '../winter-scene/companion'
 import { ComposerReferencePicker } from '../composer-tools/reference-picker'
 import { ComposerTools } from '../composer-tools/tool-menu'
 import { COMPOSER_PLACEHOLDER } from '../../const'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 
 export default function Composer() {
   const {

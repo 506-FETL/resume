@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { normalizePath, paths } from '../policy'
 import { hasAuthCallback } from '@/modules/identity/adapters/callback'
 
@@ -17,7 +18,7 @@ export function selectAssistantPage(active: boolean) {
 
   if (!active) return
 
-  import('@/store/user')
+  import('@/modules/identity/store')
     .then(({ default: users }) => {
       if (!selected || !isAssistantPage(window.location.pathname)) return
 
@@ -26,7 +27,7 @@ export function selectAssistantPage(active: boolean) {
 
         if (!owner) return
 
-        import('@/pages/assistant').catch(() => {})
+        import('@/pages/assistant').catch(backgroundFailure.script)
 
         import('@/pages/assistant/hooks/conversation/conversation-reads')
           .then(({ preloadAssistantHistory }) => {
@@ -37,7 +38,7 @@ export function selectAssistantPage(active: boolean) {
             )
               preloadAssistantHistory()
           })
-          .catch(() => {})
+          .catch(backgroundFailure.request)
       }
 
       leave?.()

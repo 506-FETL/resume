@@ -1,7 +1,7 @@
 import type { ExampleRef } from '@/modules/template/contracts/source'
 import { useEffect } from 'react'
 import { exampleKey } from '@/modules/template/contracts/catalog-keys'
-import { useResumeTemplateStore } from '@/store/resume-template'
+import { useResumeTemplateStore } from '@/modules/template/store'
 
 export function useTemplateExample(ref: ExampleRef) {
   const resource = useResumeTemplateStore(
@@ -9,16 +9,11 @@ export function useTemplateExample(ref: ExampleRef) {
   )
 
   const load = useResumeTemplateStore((state) => state.loadExample)
-  const retain = useResumeTemplateStore((state) => state.retainExample)
   const { exampleId, version } = ref
 
   useEffect(() => {
-    const release = retain({ exampleId, version })
-
     load({ exampleId, version })
-
-    return release
-  }, [load, retain, exampleId, version])
+  }, [load, exampleId, version])
 
   return { resource, retry: () => load(ref, true) }
 }

@@ -12,9 +12,9 @@ import { deferred } from '../../../../../../../tests/support/vitest/deferred'
 import {
   useUserStore,
   type SupabaseUser,
-} from '@/modules/identity/adapters/account'
+} from '@/modules/identity/store/account'
 import { useJdVariantGenerator } from '../hooks/use-generator'
-import { makeIdleTask } from '@/store/jd-variant/types'
+import { makeIdleTask } from '@/modules/optimization/store/types'
 import { DerivedJobsDialog } from '../components/tasks-dialog'
 import { useDerivedTasks } from '../components/tasks-dialog/use-derived-tasks'
 import { JdVariantDialog } from '../components/generator-dialog'
@@ -52,7 +52,7 @@ vi.mock('@/modules/tracker/flows/job-context', () => ({
   bindJobResume: actions.bind,
 }))
 
-vi.mock('@/store/tracker/job-context', () => ({
+vi.mock('@/modules/tracker/store/job-context', () => ({
   useJobContextStore: {
     getState: () => ({
       context: actions.context,
@@ -61,13 +61,14 @@ vi.mock('@/store/tracker/job-context', () => ({
   },
 }))
 
-vi.mock('@/modules/optimization/flows/variants', async () => ({
-  makeIdleTask: (await import('@/store/jd-variant/types')).makeIdleTask,
+vi.mock('@/modules/optimization/store', async () => ({
+  makeIdleTask: (await import('@/modules/optimization/store/types'))
+    .makeIdleTask,
   default: (select: (state: unknown) => unknown) =>
     select({ ...actions, tasks }),
 }))
 
-vi.mock('@/store/resume-library', () => ({
+vi.mock('@/modules/resume/library/store', () => ({
   default: Object.assign(
     (select: (state: unknown) => unknown) => select(library),
     {
@@ -93,7 +94,7 @@ const row = (
 
 const library = {
   ...actions,
-  libraryActive: true,
+  libraryActive: false,
   libraryGeneration: 1,
   syncingIds: new Set<string>(),
   _localDeletingIds: new Set<string>(),

@@ -121,8 +121,9 @@ jobs:
           node-version: 24
       - name: 安装固定版本的发布工具
         run: |
+          cli=$(node -p "require('./package.json').devDependencies.supabase")
           parser=$(node -p "require('./package.json').devDependencies['libpg-query']")
-          npm install --prefix scripts/deployment --no-save --no-package-lock --no-audit --no-fund supabase@3.4.0 vercel@69.8.0 "libpg-query@$parser"
+          npm install --prefix scripts/deployment --no-save --no-package-lock --no-audit --no-fund "supabase@$cli" vercel@69.8.0 "libpg-query@$parser"
           echo "$GITHUB_WORKSPACE/scripts/deployment/node_modules/.bin" >> "$GITHUB_PATH"
       - name: 持锁核对 main、候选和当前正式部署
         id: preflight

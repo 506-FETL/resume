@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import {
   historyJobLabel,
   useJobSummaries,
@@ -35,10 +35,10 @@ export default function VersionJobPicker({
             : '不关联'
         }
         onOpen={() => {
-          if (owner) data.load(owner, 'open')
+          if (owner) data.open()
         }}
         onMore={() => {
-          if (owner) data.load(owner, 'more')
+          if (owner) data.more()
         }}
         itemId={(row) => row.id}
         itemLabel={historyJobLabel}

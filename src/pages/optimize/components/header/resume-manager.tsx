@@ -1,8 +1,8 @@
 import { useRef } from 'react'
 import { ChevronDown, FileText } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { useCreationDialog } from '@/modules/resume/flows/creation/hooks/use-creation-dialog'
-import CreateResumeCard from '@/modules/resume/flows/creation'
+import { useCreationDialog } from '@/modules/resume/creation/hooks/use-creation-dialog'
+import CreateResumeCard from '@/modules/resume/creation'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
 import {

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, vi } from 'vitest'
 import type { CollaborationCallbacks } from '@/modules/resume/contracts/collaboration'
-import { useCollaborationStore as useStore } from '@/modules/collaboration/flows/session'
+import { useCollaborationStore as useStore } from '@/modules/collaboration/store/session'
 
 const { invoke, form, rich, adapter } = vi.hoisted(() => {
   const adapter = {
@@ -35,14 +35,16 @@ const { invoke, form, rich, adapter } = vi.hoisted(() => {
   return {
     form,
     adapter,
-    rich: { start: vi.fn(), stop: vi.fn() },
+    rich: { start: vi.fn(), stop: vi.fn(), flushMirror: vi.fn() },
     invoke: vi.fn(),
   }
 })
 
-vi.mock('@/store/resume/form', () => ({ default: { getState: () => form } }))
+vi.mock('@/modules/resume/store/form', () => ({
+  default: { getState: () => form },
+}))
 
-vi.mock('../../richtext/editor-session', () => ({
+vi.mock('../../../store/editor-session', () => ({
   default: { getState: () => rich },
 }))
 

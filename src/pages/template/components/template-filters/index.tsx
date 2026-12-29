@@ -15,7 +15,7 @@ import {
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
-import { useTemplateGalleryCatalog } from '@/store/resume-template/gallery-catalog'
+import { useTemplateGalleryCatalog } from '@/modules/template/store/gallery-catalog'
 import { useTemplatePageStore } from '../../store'
 
 function CategorySelect({

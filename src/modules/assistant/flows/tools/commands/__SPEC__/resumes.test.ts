@@ -57,7 +57,7 @@ vi.mock('@/modules/resume/adapters/supabase/create-snapshot', () => db)
 vi.mock('@/modules/template/application/resume-history', () => db)
 vi.mock('@/modules/resume/adapters/supabase/deletion', () => access)
 
-vi.mock('@/store/resume-library', () => ({
+vi.mock('@/modules/resume/library/store', () => ({
   default: {
     getState: () => ({
       libraryGeneration: 1,
@@ -67,7 +67,7 @@ vi.mock('@/store/resume-library', () => ({
   },
 }))
 
-vi.mock('@/store/resume/current', () => ({
+vi.mock('@/modules/resume/store/current', () => ({
   default: {
     getState: () => ({
       resumeId: 'r',
@@ -94,7 +94,7 @@ vi.mock('@/modules/assistant/application/conversations-service', () => ({
   updateConversation: app.bind,
 }))
 
-vi.mock('@/modules/assistant/flows/sessions', () => ({
+vi.mock('@/modules/assistant/store', () => ({
   default: {
     getState: () => ({
       activeConversationId: 'c',
@@ -106,14 +106,14 @@ vi.mock('@/modules/assistant/flows/sessions', () => ({
   },
 }))
 
-vi.mock('@/store/resume', () => ({
+vi.mock('@/modules/resume/store', () => ({
   useCurrentResumeStore: { getState: () => ({ ...app, resumeId: 'r' }) },
   useResumeStore: { getState: () => ({ basics: {} }) },
   FORM_DATA_KEYS: ['basics', 'skills'],
   applyResumeFieldToDocument: app.write,
 }))
 
-vi.mock('@/store/user', () => ({
+vi.mock('@/modules/identity/store', () => ({
   default: {
     getState: () => ({
       currentUser: { id: 'owner' },

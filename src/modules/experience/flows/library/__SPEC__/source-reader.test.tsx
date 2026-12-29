@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import QueryProvider from '@/lib/data/query-provider'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ExperienceSourceReader } from '../source-reader'
@@ -9,11 +11,16 @@ const { read, content } = vi.hoisted(() => ({
   content: vi.fn(),
 }))
 
-vi.mock('@/modules/experience/flows/sources', () => ({
+vi.mock('@/modules/experience/store', () => ({
   useExperienceSourcesStore: Object.assign(
-    (select: (s: object) => unknown) => select({ generation: 0, revision: 1 }),
+    (select: (s: object) => unknown) =>
+      select({ ownerId: 'owner', generation: 0, revision: 1 }),
     { getState: () => ({ read }) },
   ),
+}))
+
+vi.mock('@/modules/experience/adapters/remote/api', () => ({
+  readExperienceSource: read,
 }))
 
 vi.mock('@/modules/experience/flows/read-content', () => ({
@@ -26,6 +33,7 @@ const second = { id: 'second', text: '第二段经历', page: 3 }
 const initial = { version, blocks: [first], hasMore: true }
 
 afterEach(() => {
+  client.clear()
   content.mockReset()
   read.mockReset()
   vi.unstubAllGlobals()
@@ -144,8 +152,17 @@ test('引用页单独定位段落，失败后刷新定位，正文不重复请�
 test('引用资料读取失败可以重试，纯文字资料沿用原文阅读器', async () => {
   read.mockRejectedValueOnce('failed').mockResolvedValueOnce({ version })
   content.mockResolvedValueOnce({ ...initial, hasMore: false })
-  render(<FileCitationView sourceId='a' versionId='v1' />)
+
+  render(<FileCitationView sourceId='a' versionId='v1' />, {
+    wrapper: QueryProvider,
+  })
+
   fireEvent.click(await screen.findByRole('button', { name: /重试|重新/ }))
-  await waitFor(() => expect(read).toHaveBeenLastCalledWith('a', 'v1', 0, true))
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(2))
+
+  expect(read).toHaveBeenLastCalledWith(
+    expect.objectContaining({ sourceId: 'a', versionId: 'v1' }),
+  )
+
   expect(await screen.findByText(first.text)).toBeVisible()
 })

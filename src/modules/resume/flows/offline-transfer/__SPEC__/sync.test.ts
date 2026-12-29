@@ -1,27 +1,15 @@
 // @vitest-environment jsdom
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
 import { toast } from 'sonner'
-import store from '@/store/resume-library'
+import store from '@/modules/resume/library/store'
 import { syncResumes } from '../sync'
 import { deferred } from '../../../../../../tests/support/vitest/deferred'
 
 const api = vi.hoisted(() => ({
-  user: vi.fn(),
-  cloud: vi.fn(),
-  local: vi.fn(),
   sync: vi.fn(),
 }))
 
-vi.mock('@/lib/transport/supabase/session', () => ({
-  readSessionUser: api.user,
-}))
-
-vi.mock('@/modules/resume/adapters/supabase/catalog/sync', () => ({
-  getAllResumesFromUser: api.cloud,
-}))
-
-vi.mock('@/modules/library/adapters/local-documents', () => ({
-  getAllOfflineResumes: api.local,
+vi.mock('@/modules/resume/library/adapters/local-documents', () => ({
   getOfflineResumeById: vi.fn(),
 }))
 
@@ -49,22 +37,18 @@ const local = {
   isOffline: true,
 }
 
-const cloud = { resume_id: 'cloud', display_name: '在线简历', updated_at: 'v1' }
-const ids = () => state().resumes.map((r) => r.resume_id)
 const refresh = vi.fn()
 
 const synced = [{ id: 'local-a', status: 'synced', targetId: 'remote-a' }]
 
 beforeEach(() => {
   vi.resetAllMocks()
-  api.user.mockResolvedValue({ id: 'owner' })
-  api.cloud.mockResolvedValue([cloud])
-  api.local.mockResolvedValue([local])
   api.sync.mockResolvedValue(synced)
 
   store.setState({
     refreshLibrary: refresh,
     libraryAccountId: 'owner',
+    offlineResumes: [local],
     libraryActive: false,
   })
 })
@@ -74,9 +58,11 @@ afterEach(() => {
   store.setState(store.getInitialState(), true)
 })
 
-test('部分同步成功仅移除成功项，云端重新读取后合并余下的本地项', async () => {
-  api.local.mockResolvedValue([local, { ...local, resume_id: 'local-b' }])
-  await state().loadUnpagedResumes()
+test('部分同步成功仅移除成功项，不打开列表时只使缓存失效', async () => {
+  store.setState({
+    offlineResumes: [local, { ...local, resume_id: 'local-b' }],
+  })
+
   store.setState({ showSyncDialog: true })
 
   api.sync.mockResolvedValueOnce([
@@ -88,7 +74,8 @@ test('部分同步成功仅移除成功项，云端重新读取后合并余下�
 
   expect(state().syncingIds).toEqual(new Set(['local-a', 'local-b']))
   await pending
-  expect(ids()).toEqual(['cloud', 'local-b'])
+  expect(refresh).not.toHaveBeenCalled()
+  expect(state().libraryAuxiliaryRevision).toBe(1)
   expect(state().offlineResumes.map((r) => r.resume_id)).toEqual(['local-b'])
   expect(state()).toMatchObject({ isSyncing: false, showSyncDialog: true })
   expect(toast.success).toHaveBeenCalledOnce()
@@ -96,7 +83,6 @@ test('部分同步成功仅移除成功项，云端重新读取后合并余下�
 })
 
 test('同步失败保留原件，重试成功只刷新活跃的分页视图', async () => {
-  await state().loadUnpagedResumes()
   store.setState({ showSyncDialog: true, libraryActive: true })
   api.sync.mockRejectedValueOnce(Error('网络断开'))
   await syncResumes(['local-a'])
@@ -106,11 +92,9 @@ test('同步失败保留原件，重试成功只刷新活跃的分页视图', as
   expect(state().showSyncDialog).toBe(false)
   expect(state().offlineResumes).toEqual([])
   expect(refresh).toHaveBeenCalledOnce()
-  expect(api.cloud).toHaveBeenCalledOnce()
 })
 
 test('仅确认上传但本地清理未完成时刷新云端，保留原件与同步入口', async () => {
-  await state().loadUnpagedResumes()
   store.setState({ showSyncDialog: true, libraryActive: true })
 
   api.sync.mockResolvedValueOnce([
@@ -135,7 +119,6 @@ test('仅确认上传但本地清理未完成时刷新云端，保留原件与�
 })
 
 test('派生稿仍在生成时保留同步入口，告知用户生成完成后再试', async () => {
-  await state().loadUnpagedResumes()
   store.setState({ showSyncDialog: true, libraryActive: true })
 
   api.sync.mockResolvedValueOnce([{ id: 'local-a', status: 'deferred' }])
@@ -214,7 +197,6 @@ test('七种逐项结果同批返回，只有确认成功项移除并合并为�
   expect(state().libraryItems).toEqual(retained)
   expect(state()).toMatchObject({ isSyncing: false, showSyncDialog: true })
   expect(refresh).toHaveBeenCalledOnce()
-  expect(api.cloud).not.toHaveBeenCalled()
   expect(toast.success).toHaveBeenCalledExactlyOnceWith('已同步 1 个简历到云端')
   expect(toast.error).toHaveBeenCalledExactlyOnceWith('1 份简历未能上传')
   expect(toast.warning).toHaveBeenCalledTimes(4)
@@ -230,32 +212,34 @@ test('迁移等待分包时切换账号，不读取正文或迁移', async () =>
   await pending
   expect(state()).toMatchObject({ isSyncing: false, syncingIds: new Set() })
   expect(api.sync).not.toHaveBeenCalled()
-  expect(api.cloud).not.toHaveBeenCalled()
   expect(toast.error).not.toHaveBeenCalled()
 })
 
-test('未分页同步刷新中增加的本地稿按最新状态合并，刷新失败不重复上传', async () => {
+test('同步中增加的本地稿不被旧快照覆盖，活跃分页刷新失败不重复上传', async () => {
   const read = deferred<unknown>()
 
-  api.cloud.mockReturnValueOnce(read.promise)
-  state().addResume(local)
+  api.sync.mockReturnValueOnce(read.promise)
 
   const pending = syncResumes(['local-a'])
 
-  await vi.waitFor(() => expect(api.cloud).toHaveBeenCalledOnce())
-  state().addResume({ ...local, resume_id: 'local-b' })
-  read.resolve([cloud])
+  await vi.waitFor(() => expect(api.sync).toHaveBeenCalledOnce())
+
+  const extra = { ...local, resume_id: 'local-b' }
+
+  state().addResume(extra)
+  read.resolve(synced)
   await pending
-  expect(ids()).toEqual(['cloud', 'local-b'])
-  expect(api.local).not.toHaveBeenCalled()
-  api.cloud.mockRejectedValueOnce(Error('断线'))
+  expect(state().offlineResumes).toEqual([extra])
+  expect(refresh).not.toHaveBeenCalled()
+  store.setState({ libraryActive: true })
+  refresh.mockRejectedValueOnce(Error('断线'))
 
   api.sync.mockResolvedValueOnce([
     { id: 'local-b', status: 'synced', targetId: 'remote-b' },
   ])
 
   await syncResumes(['local-b'])
-  expect(ids()).toEqual(['cloud'])
+  expect(state().offlineResumes).toEqual([])
   expect(toast.success).toHaveBeenCalledTimes(2)
 
   expect(toast.error).toHaveBeenCalledExactlyOnceWith(

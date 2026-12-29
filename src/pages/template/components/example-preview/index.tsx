@@ -4,7 +4,7 @@ import {
   readPreviewPaper,
   previewViewport,
 } from '../../store/preview-paper'
-import { useTemplateImageStore } from '@/store/resume-template/images'
+import { useTemplateImageStore } from '@/modules/template/store/images'
 import type { ResumeDocumentStateChange } from '@/modules/template/ui/pagination/types'
 import type {
   ExampleRef,

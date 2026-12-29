@@ -1,69 +1,76 @@
-import type { TemplateSwitchState } from './types'
 import { create } from 'zustand'
-import { resolveResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
-import useResumeStore from '@/store/resume/form'
-import { useResumeReviewStore } from '../review-store'
+import { shallow } from 'zustand/shallow'
 import {
-  createTemplateSwitchContentKey,
-  sameTemplateBinding,
-  templateBindingKey,
-} from './utils'
+  resolveResumeTemplateBinding,
+  type ResumeTemplateBinding,
+} from '@/modules/resume/contracts/schema/template-binding'
+import useResumeStore from '@/modules/resume/store/form'
+import { useResumeReviewStore } from '../review-store'
+import type { TemplateSwitchState } from './types'
+import { sameTemplateBinding } from './utils'
 
-function currentSessionKey(): string | null {
+function currentSession() {
   const live = useResumeStore.getState()
 
-  return live.isInitialized &&
-    live.currentResumeId &&
-    !useResumeReviewStore.getState().active
-    ? JSON.stringify([live.currentResumeId, live.documentSessionId, live.mode])
-    : null
+  if (
+    !live.isInitialized ||
+    !live.currentResumeId ||
+    useResumeReviewStore.getState().active
+  )
+    return null
+
+  return [live.currentResumeId, live.documentSessionId, live.mode].join('/')
 }
 
-let observedBindingKey = ''
-let localWrite: { sessionKey: string; bindingKey: string } | null = null
+function applyBinding(binding: ResumeTemplateBinding, session: string) {
+  try {
+    useResumeStore.getState().setTemplateBinding(binding)
+
+    return (
+      currentSession() === session &&
+      sameTemplateBinding(useResumeStore.getState().templateBinding, binding)
+    )
+  } catch {
+    return false
+  }
+}
+
+const closed = {
+  open: false,
+  selectedBinding: null,
+  openedWith: null,
+  conflictBinding: null,
+}
 
 export const useTemplateSwitchStore = create<TemplateSwitchState>(
   (set, get) => ({
+    ...closed,
     sessionKey: null,
-    open: false,
     origin: 'toolbar',
-    selectedBinding: null,
-    conflictBinding: null,
     undoRecord: null,
-    synchronizeSession: () => {
-      const sessionKey = currentSessionKey()
-      const binding = useResumeStore.getState().templateBinding
-      const bindingKey = templateBindingKey(binding)
+    synchronizeSession() {
+      const sessionKey = currentSession()
+      const { open, openedWith, undoRecord, conflictBinding } = get()
 
       if (sessionKey !== get().sessionKey) {
-        observedBindingKey = bindingKey
-
-        set({
-          sessionKey,
-          open: false,
-          selectedBinding: null,
-          conflictBinding: null,
-          undoRecord: null,
-        })
+        set({ ...closed, sessionKey, undoRecord: null })
 
         return
       }
-      if (bindingKey !== observedBindingKey) {
-        observedBindingKey = bindingKey
 
-        if (
-          localWrite?.sessionKey === sessionKey &&
-          localWrite.bindingKey === bindingKey
-        )
-          return
+      const binding = useResumeStore.getState().templateBinding
 
-        set({
-          undoRecord: null,
-          conflictBinding: get().open && binding ? { ...binding } : null,
-        })
-      }
+      if (undoRecord && !sameTemplateBinding(undoRecord.applied, binding))
+        set({ undoRecord: null })
+      if (!open) return
+
+      const conflict =
+        binding && !sameTemplateBinding(openedWith, binding) ? binding : null
+
+      if (!sameTemplateBinding(conflict, conflictBinding))
+        set({ conflictBinding: conflict })
     },
-    openDialog: (origin = 'toolbar') => {
+    openDialog(origin = 'toolbar') {
       get().synchronizeSession()
 
       const binding = useResumeStore.getState().templateBinding
@@ -73,143 +80,66 @@ export const useTemplateSwitchStore = create<TemplateSwitchState>(
       set({
         open: true,
         origin,
-        selectedBinding: { ...binding },
+        openedWith: binding,
+        selectedBinding: binding,
         conflictBinding: null,
       })
 
       return true
     },
-    closeDialog: () => set({ open: false, conflictBinding: null }),
-    selectTemplate: (binding) => {
-      get().synchronizeSession()
-
+    closeDialog: () => set(closed),
+    selectTemplate(binding) {
       if (get().open)
         set({ selectedBinding: resolveResumeTemplateBinding(binding) })
     },
-    applyTemplate: ({ binding, contentKey }) => {
+    applyTemplate({ binding, snapshot }) {
       get().synchronizeSession()
 
-      const state = get()
+      const { sessionKey, selectedBinding, open } = get()
       const live = useResumeStore.getState()
 
       if (
-        !state.open ||
-        !state.sessionKey ||
-        currentSessionKey() !== state.sessionKey ||
-        !sameTemplateBinding(binding, state.selectedBinding) ||
-        sameTemplateBinding(binding, live.templateBinding) ||
-        contentKey !==
-          createTemplateSwitchContentKey(live.getPersistedSnapshot(), binding)
-      ) {
+        !open ||
+        !sessionKey ||
+        !sameTemplateBinding(selectedBinding, binding) ||
+        sameTemplateBinding(live.templateBinding, binding)
+      )
         return false
-      }
 
-      const applied = resolveResumeTemplateBinding(binding)
+      // 表单与外观按不可变引用更新。外部换模板不影响已预览的正文。
+      if (
+        !shallow(
+          { ...snapshot, templateBinding: undefined },
+          { ...live.getPersistedSnapshot(), templateBinding: undefined },
+        )
+      )
+        return false
+
       const previous = resolveResumeTemplateBinding(live.templateBinding)
+      const applied = resolveResumeTemplateBinding(binding)
 
-      localWrite = {
-        sessionKey: state.sessionKey,
-        bindingKey: templateBindingKey(applied),
-      }
+      if (!applyBinding(applied, sessionKey)) return false
 
-      try {
-        live.setTemplateBinding(applied)
+      set({ ...closed, undoRecord: { previous, applied } })
 
-        if (
-          currentSessionKey() !== state.sessionKey ||
-          !sameTemplateBinding(
-            useResumeStore.getState().templateBinding,
-            applied,
-          )
-        )
-          return false
-
-        observedBindingKey = templateBindingKey(applied)
-
-        set({
-          open: false,
-          conflictBinding: null,
-          undoRecord: {
-            operationId: crypto.randomUUID(),
-            sessionKey: state.sessionKey,
-            previous,
-            applied,
-          },
-        })
-
-        return true
-      } catch {
-        get().synchronizeSession()
-
-        if (
-          currentSessionKey() === state.sessionKey &&
-          sameTemplateBinding(
-            useResumeStore.getState().templateBinding,
-            previous,
-          )
-        )
-          set({
-            conflictBinding: state.conflictBinding,
-            undoRecord: state.undoRecord,
-          })
-
-        return false
-      } finally {
-        localWrite = null
-      }
+      return true
     },
-    undoTemplate: (operationId) => {
+    undoTemplate(record = get().undoRecord) {
       get().synchronizeSession()
 
-      const record = get().undoRecord
-      const live = useResumeStore.getState()
+      const { sessionKey, undoRecord } = get()
 
       if (
         !record ||
-        (operationId && operationId !== record.operationId) ||
-        currentSessionKey() !== record.sessionKey ||
-        !sameTemplateBinding(live.templateBinding, record.applied)
-      ) {
+        record !== undoRecord ||
+        !sessionKey ||
+        !applyBinding(record.previous, sessionKey)
+      )
         return false
-      }
 
-      localWrite = {
-        sessionKey: record.sessionKey,
-        bindingKey: templateBindingKey(record.previous),
-      }
+      set({ undoRecord: null })
 
-      try {
-        live.setTemplateBinding(record.previous)
-
-        if (
-          currentSessionKey() !== record.sessionKey ||
-          !sameTemplateBinding(
-            useResumeStore.getState().templateBinding,
-            record.previous,
-          )
-        )
-          return false
-
-        observedBindingKey = templateBindingKey(record.previous)
-        set({ undoRecord: null })
-
-        return true
-      } catch {
-        get().synchronizeSession()
-
-        if (
-          currentSessionKey() === record.sessionKey &&
-          sameTemplateBinding(
-            useResumeStore.getState().templateBinding,
-            record.applied,
-          )
-        )
-          set({ undoRecord: record })
-
-        return false
-      } finally {
-        localWrite = null
-      }
+      return true
     },
   }),
 )

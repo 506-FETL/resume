@@ -1,7 +1,7 @@
 import type { ComponentProps, RefObject } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { useEffect, useRef } from 'react'
-import { CommentBookmark } from '@/modules/review/flows/threads/components/threads/comment-bookmark'
+import { CommentBookmark } from '@/modules/review/flows/threads/components/comment-bookmark'
 import { CommentSurface } from '@/modules/review/flows/threads/components/panel/comment-surface'
 import useCurrentUser from '@/modules/identity/flows/hooks/use-current-user'
 import {

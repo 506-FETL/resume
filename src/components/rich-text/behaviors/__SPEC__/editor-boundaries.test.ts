@@ -9,7 +9,7 @@ import { uploadWithProgress } from '@/modules/resume/adapters/supabase/rich-text
 import {
   handleImageUpload,
   MAX_FILE_SIZE,
-} from '@/modules/resume/rich-text/rich-text/image-upload'
+} from '@/modules/resume/rich-text/image-upload'
 
 const { getSession, getPublicUrl } = vi.hoisted(() => ({
   getSession: vi.fn(),

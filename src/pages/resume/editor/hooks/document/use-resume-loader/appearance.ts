@@ -1,8 +1,8 @@
-import type { ResumeLoadResult } from '@/store/resume/helpers/sync-service'
+import type { ResumeLoadResult } from '@/modules/resume/store/helpers/sync-service'
 import { CollaborationOperationError } from '@/modules/collaboration/contracts/errors'
 import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/schema/config/appearance'
-import useResumeConfigStore from '@/store/resume/config'
-import useResumeStore from '@/store/resume/form'
+import useResumeConfigStore from '@/modules/resume/store/config'
+import useResumeStore from '@/modules/resume/store/form'
 
 export function hydrateLoadedAppearance(
   result: ResumeLoadResult,

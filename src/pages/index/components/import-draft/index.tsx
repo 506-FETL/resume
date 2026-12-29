@@ -1,5 +1,5 @@
 import type { MouseEventHandler } from 'react'
-import type { ImportDraft } from '@/modules/creation/contracts/drafts'
+import type { ImportDraft } from '@/modules/resume/creation/contracts/drafts'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
@@ -10,9 +10,9 @@ import {
   getDraftRevision,
   loadImportDraft,
   subscribeDraft,
-} from '@/modules/creation/adapters/drafts'
+} from '@/modules/resume/creation/adapters/drafts'
 import { preparationScope } from '@/lib/data/preparation-database'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 
 export default function ImportDraftNotice({
   onResume,

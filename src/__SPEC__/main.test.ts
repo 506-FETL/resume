@@ -19,7 +19,8 @@ vi.mock('react-dom/client', () => ({
   hydrateRoot: app.hydrate,
 }))
 
-vi.mock('@/lib/diagnostics', () => ({
+vi.mock('@/lib/diagnostics', async (original) => ({
+  ...(await original<typeof import('@/lib/diagnostics')>()),
   startDiagnostics: vi.fn(),
   measureRequest: vi.fn(),
   record: app.record,

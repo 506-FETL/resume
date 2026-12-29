@@ -533,7 +533,7 @@ test('编辑期间更新让卡片退出搜索结果，保留草稿并在关闭�
   // 与实时 UPDATE 使用同一失效入口，不依赖保存回执是否先到。
   await page.evaluate(async (id) => {
     const dbPath = '/src/modules/resume/adapters/indexeddb/storage/database.ts'
-    const storePath = '/src/store/resume-library/state.ts'
+    const storePath = '/src/modules/resume/library/store/index.ts'
 
     const { getDB } = (await import(
       dbPath
@@ -541,7 +541,7 @@ test('编辑期间更新让卡片退出搜索结果，保留草稿并在关闭�
 
     const { default: library } = (await import(
       storePath
-    )) as typeof import('@/store/resume-library/state')
+    )) as typeof import('@/modules/resume/library/store')
 
     const db = await getDB()
     const original = await db.get('resumes', id!)

@@ -6,7 +6,8 @@ test('原文和问题双向定位，保存失败整笔回滚，重试后正文�
   page,
   baseURL,
 }) => {
-  const { cloud, report, failReport, reads } = await openTools(page, baseURL)
+  const { cloud, report, failReport, expectRolledBack, reads } =
+    await openTools(page, baseURL)
 
   const source = page.getByRole('region', { name: '简历原文' })
   const panel = page.getByRole('region', { name: '修改建议' })
@@ -40,12 +41,16 @@ test('原文和问题双向定位，保存失败整笔回滚，重试后正文�
   await panel.getByRole('button', { name: '应用修改' }).click()
   await expect(panel.getByRole('alert')).toBeVisible()
   await expect(progress).toHaveAttribute('aria-valuenow', '0')
-  expect(cloud.calls).toHaveLength(0)
+  expectRolledBack()
   expect(report.findings.high[0].fix.suggestions[0].fixed).toBe(false)
 
   failReport(false)
   await panel.getByRole('button', { name: '应用修改' }).click()
   await expect(progress).toHaveAttribute('aria-valuenow', '50')
+
+  expect(
+    cloud.calls.filter((call) => Object.keys(call.p_config).length),
+  ).toHaveLength(1)
 
   await expect(
     page.getByRole('heading', { name: '上次检测评分' }),

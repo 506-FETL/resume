@@ -1,6 +1,6 @@
 import type { RefObject } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { CommentBookmark } from '@/modules/review/flows/threads/components/threads/comment-bookmark'
+import { CommentBookmark } from '@/modules/review/flows/threads/components/comment-bookmark'
 import { CommentSurface } from '@/modules/review/flows/threads/components/panel/comment-surface'
 import { useResumeCommentStore } from '@/modules/review/flows/threads/context'
 import { useWorkingDocumentCommentSync } from '../../../hooks/use-comment-review-mode'

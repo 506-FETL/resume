@@ -1,11 +1,11 @@
-import type { CreateTemplateResumeInput } from '@/modules/creation/contracts/creation'
-import { templateOperation } from '@/modules/creation/application/submit'
+import type { CreateTemplateResumeInput } from '@/modules/resume/creation/contracts/creation'
+import { templateOperation } from '@/modules/resume/creation/application/submit'
 import {
   exampleKey,
   templateKey,
 } from '@/modules/template/contracts/catalog-keys'
-import { submitResume } from '@/modules/resume/flows/creation/submit'
-import { useResumeTemplateStore } from '@/store/resume-template'
+import { submitResume } from '@/modules/resume/creation/submit'
+import { useResumeTemplateStore } from '@/modules/template/store'
 import { useTemplateCreationDraftStore } from './creation'
 
 export function saveTemplateResume(

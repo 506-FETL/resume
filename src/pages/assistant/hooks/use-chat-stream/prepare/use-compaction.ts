@@ -12,14 +12,14 @@ import {
 import {
   getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
-} from '@/modules/assistant/flows/sessions'
+} from '@/modules/assistant/store'
 import { prepareConversationContext } from '@/modules/assistant/flows/conversation'
 import { QuotaExceededError } from '@/modules/model/contracts/quota'
-import { refetchAiQuota } from '@/store/ai-quota'
-import { openUpgradeDialog } from '@/store/upgrade-dialog'
-import useUserStore from '@/store/user'
+import { refetchAiQuota } from '@/modules/model/store/ai-quota'
+import { openUpgradeDialog } from '@/modules/model/store/upgrade-dialog'
+import useUserStore from '@/modules/identity/store'
 import { getErrorMessage } from '@/utils/error'
-import useAssistantStore from '../../../store'
+import useAssistantStore from '@/modules/assistant/store'
 
 export function useCompaction(drainQueue: ReturnType<typeof useQueueDrain>) {
   const compactContext = useCallback(() => {

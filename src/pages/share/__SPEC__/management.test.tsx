@@ -13,7 +13,10 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { share, version } from '@/modules/share/flows/__SPEC__/fixtures'
 import useShareStore, {
   clearManagementCache,
-} from '@/modules/share/flows/store'
+  preloadManagement,
+} from '@/modules/share/store'
+import QueryProvider from '@/lib/data/query-provider'
+import { getCurrentPage } from '@/modules/share/store/data/management'
 import Management from '../index'
 
 const {
@@ -42,7 +45,7 @@ const {
   toast: { success: vi.fn(), error: vi.fn() },
 }))
 
-vi.mock('@/store/user', () => {
+vi.mock('@/modules/identity/store', () => {
   const user = { currentUser: { id: 'owner' }, accountRevision: 2 }
 
   return {
@@ -105,7 +108,7 @@ vi.mock('react-use-measure', () => ({
   default: () => [null, { width: width.value }, () => {}],
 }))
 
-vi.mock('@/store/tracker/job-context', () => ({
+vi.mock('@/modules/tracker/store/job-context', () => ({
   useJobContextStore: () => null,
 }))
 
@@ -140,7 +143,7 @@ beforeEach(() => {
   options.mockResolvedValue([{ resume_id: 'resume', display_name: '开发简历' }])
   toggle.mockResolvedValue({ is_active: false, settings_revision: 2 })
 
-  readShare.mockResolvedValue({
+  archive.mockResolvedValue({
     ...row,
     is_active: false,
     archivedAt: row.updated_at,
@@ -182,12 +185,24 @@ async function show() {
     <MemoryRouter>
       <Management />
     </MemoryRouter>,
+    { wrapper: QueryProvider },
   )
 
   await screen.findByRole('article', { name: /开发简历 · 评审/ })
 
   return app
 }
+
+test('预取和挂载共用卡片和统计查询，单独刷新统计不重取卡片', async () => {
+  preloadManagement(state())
+  await show()
+  expect(page).toHaveBeenCalledOnce()
+  expect(counts).toHaveBeenCalledOnce()
+
+  act(() => state().invalidateManagement({ cards: false, stats: true }))
+  await waitFor(() => expect(counts).toHaveBeenCalledTimes(2))
+  expect(page).toHaveBeenCalledOnce()
+})
 
 test('分享管理初次列表和统计可独立重试，刷新失败保留已有链接，离开后停止管理读取', async () => {
   page.mockRejectedValueOnce(new Error('离线'))
@@ -197,6 +212,7 @@ test('分享管理初次列表和统计可独立重试，刷新失败保留已�
     <MemoryRouter>
       <Management />
     </MemoryRouter>,
+    { wrapper: QueryProvider },
   )
 
   await screen.findByText('离线')
@@ -336,6 +352,7 @@ test('折叠行复制失败可重试，展开行可预览、编辑，关闭链�
 
   fireEvent.click(copy)
   await screen.findByRole('button', { name: '链接已复制' })
+  expect(screen.queryByRole('dialog')).toBeNull()
 
   expect(writeText).toHaveBeenCalledWith(
     location.origin + '/share/view/' + row.token,
@@ -401,14 +418,16 @@ test.each(['归档分享', '永久删除', '更换分享版本', '编辑设置']
       )
 
       if (name === '归档分享') {
-        expect(readShare).toHaveBeenCalledWith(row.id)
+        expect(readShare).not.toHaveBeenCalled()
 
         const card = await screen.findByRole('article', { name: /内部/ })
 
         await within(card).findByText('已归档')
 
         expect(
-          state().pageShares.find((item) => item.id === row.id),
+          getCurrentPage('owner', state())?.shares.find(
+            (item) => item.id === row.id,
+          ),
         ).toMatchObject({
           is_active: false,
           archivedAt: row.updated_at,

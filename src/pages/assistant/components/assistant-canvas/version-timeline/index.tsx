@@ -13,8 +13,8 @@ import {
 } from '@/components/ui/empty'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { readCloudResumeType } from '@/modules/resume/adapters/supabase/cloud-reads'
-import useCurrentResumeStore from '@/store/resume/current'
-import useAssistantStore from '../../../store'
+import useCurrentResumeStore from '@/modules/resume/store/current'
+import useAssistantStore from '@/modules/assistant/store'
 
 export default function VersionTimeline() {
   const previewResumeId = useAssistantStore((s) => s.previewResumeId)

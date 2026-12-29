@@ -1,4 +1,4 @@
-import throttle from 'lodash/throttle'
+import { throttle } from '@/lib/throttle'
 import type {
   CallModel,
   StreamUpdate,

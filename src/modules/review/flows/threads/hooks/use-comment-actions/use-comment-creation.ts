@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { useCallback } from 'react'
 import { isCommentError } from '@/modules/review/contracts/errors'
 import { beginCommentPerformance } from '@/modules/review/application/comment-cache-service'
@@ -152,7 +153,7 @@ export function useCommentCreation(
       setErrorMessage(null)
       store.getState().setSelection(null)
       store.getState().clearDraft('new-thread')
-      sendPendingCreation(requestId).catch(() => undefined)
+      sendPendingCreation(requestId).catch(backgroundFailure.save)
 
       return pending
     },
@@ -211,7 +212,7 @@ export function useCommentCreation(
         .getState()
         .clearDraft(`reply:${thread.id}:${parentCommentId ?? 'root'}`)
 
-      sendPendingCreation(requestId).catch(() => undefined)
+      sendPendingCreation(requestId).catch(backgroundFailure.save)
 
       return pending
     },

@@ -6,7 +6,7 @@ import {
   dashboardOrder,
 } from '@/modules/workspace/contracts/dashboard-query'
 import { createWorkspaceFetch } from '@/app/runtime/workspace/start/browser'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 
 const origin = 'https://p0.invalid'

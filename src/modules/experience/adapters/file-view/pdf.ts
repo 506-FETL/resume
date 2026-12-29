@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { openPdfDocument } from '@/lib/media/pdf-document'
 import { loadPdfEngine } from '@/modules/experience/adapters/file-view/pdf-engine'
 
@@ -73,7 +74,7 @@ export async function readPdfPage(
     signal?.removeEventListener('abort', abort)
     port.removeEventListener('error', onError)
 
-    const destroyed = task.destroy().catch(() => {})
+    const destroyed = task.destroy().catch(backgroundFailure.cleanup)
 
     if (!interruptedWorker) await destroyed
 

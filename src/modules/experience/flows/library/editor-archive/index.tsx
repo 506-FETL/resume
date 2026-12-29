@@ -28,7 +28,7 @@ import {
 } from '@/modules/experience/domain/upload-attempt'
 import { persistExperienceUpload } from '@/modules/experience/flows/upload/persist'
 import { DURATION, EASE } from '@/lib/motion'
-import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
+import { useExperienceSourcesStore } from '@/modules/experience/store'
 import { experienceError } from '../utils'
 
 type ArchiveJob = {

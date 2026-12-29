@@ -76,29 +76,29 @@ vi.mock('@/modules/collaboration/adapters/connections', () => ({
   getStoredSessionRole: io.role,
 }))
 
-vi.mock('@/modules/collaboration/flows/session', () => ({
+vi.mock('@/modules/collaboration/store/session', () => ({
   useCollaborationStore: { getState: () => io.session },
 }))
 
-vi.mock('@/store/resume/config', () => ({
+vi.mock('@/modules/resume/store/config', () => ({
   default: { getState: () => io.config },
 }))
 
-vi.mock('@/store/resume/current', () => ({
+vi.mock('@/modules/resume/store/current', () => ({
   default: Object.assign(
     (select: (s: typeof io.current) => unknown) => select(io.current),
     { getState: () => io.current },
   ),
 }))
 
-vi.mock('@/store/resume/form', () => ({
+vi.mock('@/modules/resume/store/form', () => ({
   default: Object.assign(
     (select: (s: typeof io.form) => unknown) => select(io.form),
     { getState: () => io.form },
   ),
 }))
 
-vi.mock('@/store/user', () => ({
+vi.mock('@/modules/identity/store', () => ({
   default: Object.assign(
     (select: (s: typeof io.auth) => unknown) => select(io.auth),
     { getState: () => io.auth },

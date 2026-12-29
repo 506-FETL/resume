@@ -134,15 +134,10 @@ test('用户名原位编辑，取消、失败重试、保存回焦并读回', as
   let saved = ''
 
   await page.route('https://p0.invalid/auth/v1/user*', async (route) => {
-    const { full_name: name, gresume_profile_edit: edit } = route
-      .request()
-      .postDataJSON().data
+    const metadata = route.request().postDataJSON().data
+    const { full_name: name } = metadata
 
-    expect(edit).toEqual({
-      owner: ownerId,
-      expected: testUser.user_metadata.full_name,
-      field: 'full_name',
-    })
+    expect(metadata).toEqual({ full_name: '林青' })
 
     attempts++
 

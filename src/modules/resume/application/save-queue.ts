@@ -20,7 +20,7 @@ export function createResumeSaveQueue() {
       failedRequests.delete(resumeId)
 
       const previous = operations.get(resumeId) ?? Promise.resolve()
-      const request = previous.catch(() => undefined).then(save)
+      const request = previous.then(save, () => save())
 
       operation = request
       operations.set(resumeId, request)

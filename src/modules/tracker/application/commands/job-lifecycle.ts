@@ -179,9 +179,7 @@ export function createJobLifecycle(
         if (runtime.dirty.size)
           throw new Error('职位还有未保存的修改，请保存后再确认删除。')
 
-        const { cleanupPending } = await deleteCompany(target, guard)
-
-        if (cleanupPending) core.fileCleanup.afterDeletion(scope)
+        await deleteCompany(target, guard)
 
         if (isLive(id, runtime)) get().removeJobs([id])
       })

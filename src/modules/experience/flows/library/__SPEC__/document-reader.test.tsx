@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import QueryProvider from '@/lib/data/query-provider'
 import {
   act,
   cleanup,
@@ -8,6 +10,7 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { originalQuery } from '@/modules/experience/store/reads'
 import OriginalPreview from '../../original-preview'
 import { ContinuousReader } from '../../original-preview/continuous-reader'
 import { needsPagePreview } from '../../original-preview/prepare'
@@ -21,11 +24,13 @@ const { original, open, docx, destroy, terminate, worker } = vi.hoisted(() => ({
   worker: vi.fn(),
 }))
 
-vi.mock('@/modules/experience/flows/sources', () => ({
-  useExperienceSourcesStore: Object.assign(
-    (read: (s: object) => unknown) => read({ generation: 1 }),
-    { getState: () => ({ original }) },
-  ),
+vi.mock('@/modules/experience/store', () => ({
+  useExperienceSourcesStore: (read: (s: object) => unknown) =>
+    read({ ownerId: 'owner' }),
+}))
+
+vi.mock('@/modules/experience/adapters/remote/api', () => ({
+  downloadExperienceSource: original,
 }))
 
 vi.mock('@/lib/media/pdf-document', () => ({ openPdfDocument: open }))
@@ -110,6 +115,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  client.clear()
   cleanup()
   css.remove()
   vi.unstubAllGlobals()
@@ -123,6 +129,7 @@ async function click(name: string) {
 function show(name: string) {
   return render(
     <OriginalPreview sourceId='doc' version={{ ...version, fileName: name }} />,
+    { wrapper: QueryProvider },
   )
 }
 
@@ -130,18 +137,18 @@ test('预取失败后按文件版本重新读取，切换文件忽略迟到原�
   const text = (value: string) =>
     Object.assign(new Blob(), { text: async () => value })
 
+  original.mockRejectedValueOnce(new Error('原件暂不可用'))
+  await client.prefetchQuery(originalQuery('owner', 'doc', 'v1'))
+
   const { rerender } = render(
-    <OriginalPreview
-      sourceId='doc'
-      version={version}
-      preparedOriginal={Promise.reject(new Error('原件暂不可用'))}
-    />,
+    <OriginalPreview sourceId='doc' version={version} />,
+    { wrapper: QueryProvider },
   )
 
   original.mockResolvedValueOnce(text('重试成功'))
   await click('重新读取原件')
   await screen.findByText('重试成功')
-  expect(original).toHaveBeenCalledWith('doc', 'v1')
+  expect(original).toHaveBeenCalledWith({ sourceId: 'doc', versionId: 'v1' })
 
   let finish!: (blob: Blob) => void
 
@@ -173,9 +180,10 @@ test('预取失败后按文件版本重新读取，切换文件忽略迟到原�
   expect(screen.getByText(/此格式暂不支持/)).toHaveTextContent('2.0 KB')
 
   expect(original.mock.calls).toEqual([
-    ['doc', 'v1'],
-    ['doc', 'v2'],
-    ['doc', 'v3'],
+    [{ sourceId: 'doc', versionId: 'v1' }],
+    [{ sourceId: 'doc', versionId: 'v1' }],
+    [{ sourceId: 'doc', versionId: 'v2' }],
+    [{ sourceId: 'doc', versionId: 'v3' }],
   ])
 
   expect(needsPagePreview('报告.pdf', null)).toBe(false)

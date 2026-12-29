@@ -1,6 +1,6 @@
 import { ExperienceSourceError } from '../../contracts/types'
 import supabase from '@/lib/transport/supabase/client'
-import { getDatabaseFunctionUrl } from '@/lib/supabase/edge-functions'
+import { getDatabaseFunctionUrl } from '@/lib/transport/supabase/edge-functions'
 
 export async function request<T>(
   input: Record<string, unknown>,

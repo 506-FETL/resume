@@ -2,6 +2,23 @@ import { createClient } from '@supabase/supabase-js'
 import { measureRequest } from '@/lib/diagnostics'
 import { hasAuthorizationCode, openingTransport } from './options'
 
+const transport = openingTransport ?? measureRequest
+
+const send: typeof fetch = (input, init) => {
+  if (
+    init?.headers instanceof Headers &&
+    init.headers.has('x-resume-keepalive')
+  ) {
+    const headers = new Headers(init.headers)
+
+    headers.delete('x-resume-keepalive')
+
+    return transport(input, { ...init, headers, keepalive: true })
+  }
+
+  return transport(input, init)
+}
+
 const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
@@ -15,7 +32,7 @@ const supabase = createClient(
     },
     // 全局配置
     global: {
-      fetch: openingTransport ?? measureRequest,
+      fetch: send,
       headers: {
         'x-client-info': 'resume-app',
       },

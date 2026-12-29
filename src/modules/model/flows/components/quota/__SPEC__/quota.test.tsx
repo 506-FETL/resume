@@ -10,7 +10,7 @@ import { afterEach, it, expect, vi } from 'vitest'
 import { QuotaMeter } from '../quota-meter'
 import { QuotaCard } from '../quota-card'
 import { UpgradeDialog } from '../upgrade-dialog'
-import upgrade from '@/store/upgrade-dialog'
+import upgrade from '@/modules/model/store/upgrade-dialog'
 
 const api = vi.hoisted(() => ({ read: vi.fn(), refetch: vi.fn() }))
 

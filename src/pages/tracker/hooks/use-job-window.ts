@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { useCallback, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import useTrackerStore from '../store'
@@ -39,7 +40,7 @@ export function useJobWindow(
           if (!useTrackerStore.getState().pageErrors[key])
             setLimit(limit + size)
         })
-        .catch(() => {})
+        .catch(backgroundFailure.request)
     }
   }, [key, limit, loading, local, more, size, status])
 

@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { cancelActiveAssistantRun } from '../../store'
+import { cancelActiveAssistantRun } from '@/modules/assistant/store'
 import { interruption } from './response/interruption'
 import { useRunSend } from './send/use-run-send'
 import { useQueueDrain } from './queue/use-queue-drain'

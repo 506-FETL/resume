@@ -1,5 +1,5 @@
 import { it, expect, vi, afterEach } from 'vitest'
-import { utils, write } from 'xlsx'
+import { utils, write } from '@e965/xlsx'
 import { readExperienceFile } from '../../adapters/read-file'
 import { readSpreadsheet } from '../../adapters/read-file/spreadsheet'
 import { createSpreadsheetSession } from '../../adapters/files/spreadsheet-session'

@@ -100,10 +100,7 @@ export function prepareAvatar(owner: string, currentUrl: unknown) {
 
 export async function updateMetadata(edit: MetadataEdit, value: string) {
   const { data, error } = await supabase.auth.updateUser({
-    data: {
-      [edit.field]: value,
-      gresume_profile_edit: edit,
-    },
+    data: { [edit.field]: value },
   })
 
   if (error) throw error

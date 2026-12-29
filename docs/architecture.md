@@ -1,6 +1,6 @@
 # 项目目录与依赖边界
 
-本项目采用三层前端结构（以下路径均相对于 `src/`），配合按风险分级的写入一致性策略与 `@tanstack/react-query` 查询缓存。详细演进记录见[架构瘦身与协作根治规格](superpowers/specs/2026-12-29-architecture-simplification-design.md)。
+本项目采用三层前端结构（以下路径均相对于 `src/`），配合按风险分级的写入一致性策略与 `@tanstack/react-query` 查询缓存。本次调整及本机验证见[复查整改记录](archive/superpowers/2026-Q4/plans/2026-12-29-review-closure.md)。
 
 ## 一、三层结构与落点
 
@@ -8,27 +8,35 @@
 | ------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **1. 领域模块**           | `modules/<领域>/`                                                                          | 按实际需要划分 `contracts/`（跨域协议）、`domain/`（纯规则，禁读宿主全局/时间/随机数与界面框架）、`application/`（应用用例）、`adapters/`（Supabase/IndexedDB/Automerge/Yjs/文件读写）、`flows/`（跨页协作与组件流程）、`store/`（单域业务状态）与 `ui/`（领域复用组件）。**直接按具体文件导入，不建大总出口（barrel `index.ts`），保留按需分包与懒加载边界。** |
 | **2. 页面**               | `pages/<页面>/`                                                                            | 按 `components/`、`hooks/`、`store/`、`utils/`、`types.ts`、`index.tsx` 组织单页交互。页面之间私有实现互相隔离（由 ESLint `architecture/page-boundaries` 强制），页面不直接查询 `resume_config` 等核心表。                                                                                                                                                      |
-| **3. 应用外壳与共享基础** | `app/`、`routes/`、`store/`、`components/`、`hooks/`、`lib/`、`utils/`、`home/`、`guides/` | `app/` 与 `routes/` 管启动、布局、骨架与路由预加载；`store/` 仅保留真正跨页共享状态（用户身份、简历编辑文档、简历库、分享、跟进、档案、模板、岗位定制、AI 额度）；`components/`、`hooks/`、`lib/`、`utils/` 保持业务无关；`home/` 与 `guides/` 为独立公开站，不得引入工作台、编辑器或 WASM。                                                                    |
+| **3. 应用外壳与共享基础** | `app/`、`routes/`、`store/`、`components/`、`hooks/`、`lib/`、`utils/`、`home/`、`guides/` | `app/` 与 `routes/` 负责启动、装配、布局与路由预加载。`store/` 只保留更新日志和功能引导。账号、简历、协作、分享等状态与各自业务放在一起。公开站与指南不加载工作台、编辑器或 WASM。                                                                                                                                                                              |
 
 ## 二、协作引擎分工（Automerge + Yjs）
 
-- **Automerge**（`public.automerge_documents` + `public.resume_config`）：整份简历的持久化真源；普通文本字段按 `updateText` 字符级合并，枚举/日期/结构按原子字段或 `entryId` 合并。
-- **Yjs**（`public.resume_yjs_states` + `yjs:resume:<resumeId>:<sessionId>` 频道）：9 个富文本字段的多人实时协同引擎与远端光标。
-  - **持久化加载与差异重建**：房主开会话或重连时从 `resume_yjs_states` 加载二进制状态与 `field_hashes`，仅对独立修改产生哈希差异的字段原子重建，取消固定定时器竞态。
-  - **两步状态向量同步**：`SupabaseYjsProvider` 采用 `yjs-sync-step-1` / `yjs-sync-step-2` 双向差量补齐，断线重连不丢任一端本地编辑。
-  - **房主文档级单写者镜像**：协作模式下 `SimpleEditor` 不再逐端经 `onChange` 写回 Automerge；房主侧文档观察器统一按 300ms 去抖将变更的 fragment HTML 写回 `useResumeStore` 与 Automerge，并定时落库 `resume_yjs_states`。
-  - **外部写入统一经由 Yjs**：AI 助手、校对建议、准备引导示例经 `registerRichTextExternalWriteHook` 自动同步到活跃 `Y.Doc`；历史恢复（`restore_resume_version`）与 ATS 采纳（`save_resume_with_ats_progress`）在数据库同事务清除 `resume_yjs_states`。
+Automerge 负责完整简历。普通文本按字符合并，日期、枚举等字段按原子值更新，数组条目按 `entryId` 定位。Yjs 负责九处富文本和远端光标。房主每次停笔 300 毫秒后把有变化的字段同步到 Automerge。修改公司名等普通字段时，表单按条目标识保留最新的富文本。增删条目时同步新建或移除对应内容。
+
+- **通道和权限**。两套协议共用 `automerge:inbox:<随机标识>` 私有收件箱。通过 `send_resume_yjs_packet` 发包，服务端逐次核对发送者、收件人、会话和租约。只读成员不加入编辑通道。首次同步只请求一个同伴，差量按请求标识分片重组。空差量只确认状态向量。
+- **初始化和保存**。房主从 `load_resume_yjs_state` 读取快照、字段指纹和修订号。新会话按当前简历重建变化字段，重连优先补齐同伴差量。完成初始化后才开放编辑。房主在停笔 1.5 秒后串行保存快照。数据库同时校验归属、修订号、指纹和 2 MiB 大小限制。无快照时仍有基线，旧标签页的迟到请求无法重建被恢复操作废弃的快照。
+- **文档体积和关页**。超过 32 KiB 后尝试 gzip，解压后达到 1 MiB 的快照在下次新建会话时从正文重建，保留在线文档的结构标识。页面进入后台时提前提交。关页先同步正文，小于 60 KiB 的保存请求启用 `keepalive`，大请求仍可能被浏览器中止。
+- **替换正文**。历史页和助手共用恢复入口，先丢弃旧会话的待写任务。ATS 采纳和经历打磨先同步当前稿再提交变更。成功替换正文后，数据库在同一事务内撤销旧租约、清除快照。恢复回执重放不影响随后新建的会话。
 
 ## 三、写入一致性分级与查询缓存
 
 - **A 档（不可逆、资金与 AI 额度、对外发布与设密、删除、历史恢复、防重复创建）**：保留数据库事务回执/操作号与明确的失败核实。
 - **B 档（普通字段编辑、改名、单行配置、状态切换、ATS 建议采纳）**：使用字段级原值或修订号乐观锁，失败整笔回滚并提示用户刷新重试，不新建回执表或跨会话补记流程。
-- **C 档（纯界面状态与只读视图）**：不做并发防御；分享管理、经历档案与投递公司详情等云端只读缓存与在途去重统一托管给 `@tanstack/react-query`（`src/lib/data/query-client.ts`，独立打入按需 `query-cache` 分包，避免拖累未登录入口、游客简历库与公开分享页首屏），查询键带账户标识以隔离切号。
+- **C 档（纯界面状态与只读视图）** 由组件或 Zustand 保存筛选、页码、选中项和弹窗状态。已迁移的服务端数据只保存在 React Query 中。
+
+### 工作台查询
+
+`App.tsx` 在登录确认后按需挂载 `QueryClientProvider`。本地也能使用的简历库和编辑器从分享弹窗接入同一个客户端。分享管理、职业档案、跟进公司的资料与成员、助手看板，以及分享和跟进共用的简历与版本选择器，通过 `useQuery` 或 `useQueries` 订阅结果。路由预取、助手会话恢复和文件处理等非组件流程通过同一个 `workspaceQueryClient` 读取。
+
+- 查询键包含业务范围、账户、目标和实际查询条件。默认 30 秒内复用成功结果，无订阅的查询保留 5 分钟。切换账户时移除旧账户相关查询。同一关键词可跨入口复用，空搜索按名称和最近使用两种排序分别缓存。
+- 写入成功后用返回值更新对应记录。若排序、筛选或统计可能变化，先取消受影响的在途读取，再让相关查询失效。已显示的视图立即刷新，未打开的页下次访问再读。分享卡片与统计可以分别重试。
+- 公司资料每批最多 60 条，档案元数据每批最多 100 条。合批只合并同一轮、同一账户的请求。发布回执、草稿、上传与删除的确认流程仍由各自的业务逻辑处理。
 
 ## 四、启动、构建与自动化护栏
 
 - **ESLint 护栏**（`eslint.config.js`）：
-  - `architecture/page-boundaries`：禁止跨页私有引用与非懒加载页面入口。
+  - `architecture/page-boundaries`：禁止跨页私有引用与非懒加载页面入口，禁止领域模块反向引用 `app/` 和根目录的 `store/`。
   - 纯领域规则（`src/modules/*/{contracts,domain}/`）：禁止访问 `window`/`document`/`fetch`/`Date.now`/`Math.random` 及 React/Zustand/传输层。
   - 核心表保护：禁止 `src/{pages,components,store}/` 直接 `.from('resume_config'|'resume_config_versions'|'automerge_documents'|'resume_yjs_states')`。
 - **架构与产物契约测试**（`pnpm test:architecture` → `tests/contracts/engineering/architecture.test.ts`）：

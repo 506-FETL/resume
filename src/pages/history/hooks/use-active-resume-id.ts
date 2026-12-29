@@ -2,8 +2,8 @@ import { useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { isCloudResumeId } from '@/modules/resume/contracts/identity'
 import { prepareHistoryTarget } from '@/routes/resume/history'
-import useCurrentResumeStore from '@/store/resume/current'
-import useUserStore from '@/store/user'
+import useCurrentResumeStore from '@/modules/resume/store/current'
+import useUserStore from '@/modules/identity/store'
 import useHistoryStore from '../store'
 import { useResumeOptions } from '../store/options'
 
@@ -19,25 +19,18 @@ export function useActiveHistoryResumeId() {
   )
 
   const activeResumeId = missing ? null : id
-  const hasOptions = useResumeOptions((state) => state.items.length > 0)
-  const ready = useResumeOptions((state) => state.ready)
-  const error = useResumeOptions((state) => state.error)
-  const load = useResumeOptions((state) => state.load)
+  const { items, ready, error, retry } = useResumeOptions(!activeResumeId)
+  const hasOptions = items.length > 0
 
   useEffect(() => {
     if (owner) prepareHistoryTarget(owner, jobId, id)
   }, [owner, jobId, id])
-
-  useEffect(() => {
-    if (owner && !activeResumeId && !ready && !error && !hasOptions)
-      load(owner, 'probe')
-  }, [owner, activeResumeId, ready, error, hasOptions, load])
 
   return {
     activeResumeId,
     hasOptions,
     loading: !activeResumeId && !ready && !hasOptions && !error,
     error: hasOptions ? null : error,
-    reload: () => owner && load(owner, 'probe'),
+    reload: () => retry(),
   }
 }

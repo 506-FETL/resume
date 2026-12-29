@@ -1,3 +1,5 @@
+import { backgroundFailure } from '@/lib/diagnostics'
+
 let selected = false
 let leave: (() => void) | undefined
 
@@ -23,7 +25,7 @@ export function selectResumeLibrary(active: boolean) {
 
       return visit.finally(stop)
     })
-    .catch(() => {})
+    .catch(backgroundFailure.request)
 
   visit
     .then(({ openLibraryVisit }) => {

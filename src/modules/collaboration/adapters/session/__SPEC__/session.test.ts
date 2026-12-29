@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { deferred } from '../../../../../../tests/support/vitest/deferred'
+import { currentRichTextSession } from '@/modules/resume/application/document/rich-text-session'
 import { expect, it, vi } from 'vitest'
 import {
   invoke,
@@ -334,4 +336,49 @@ it('所有者误开邀请时不释放主持会话', async () => {
 
   expect(leave()).toEqual([])
   expect(get().phase).toBe('error')
+})
+
+it('未取得协作正文前不公开邀请，恢复先取消旧写入再撤销租约', async () => {
+  const starting = deferred<void>()
+
+  rich.start.mockReturnValueOnce(starting.promise)
+
+  const start = get().startSharing(params)
+
+  await vi.advanceTimersByTimeAsync(0)
+  expect(rich.start).toHaveBeenCalledOnce()
+  expect(get().phase).toBe('connecting')
+  expect(get().shareUrl).toBeFalsy()
+  starting.resolve()
+  await start
+  expect(get().phase).toBe('connected')
+  expect(currentRichTextSession('other')).toBeUndefined()
+  vi.clearAllMocks()
+  await currentRichTextSession('cv')!.end(true)
+  expect(rich.flushMirror).not.toHaveBeenCalled()
+  expect(rich.stop.mock.calls[0][0]).toEqual({ skipFlush: true })
+
+  expect(rich.stop.mock.invocationCallOrder[0]).toBeLessThan(
+    invoke.mock.invocationCallOrder[0],
+  )
+
+  expect(currentRichTextSession('cv')).toBeUndefined()
+})
+
+it('外部修改要先同步在编正文，未落库时留在原会话并中止覆盖', async () => {
+  await get().startSharing(params)
+  vi.clearAllMocks()
+  form.syncError = '未保存'
+
+  await expect(currentRichTextSession('cv')!.end(false)).rejects.toThrow(
+    '尚未保存',
+  )
+
+  expect(rich.flushMirror).toHaveBeenCalledOnce()
+  expect(form.syncToSupabase).toHaveBeenCalledOnce()
+  expect(rich.stop).not.toHaveBeenCalled()
+  expect(get().phase).toBe('connected')
+  form.syncError = ''
+  await currentRichTextSession('cv')!.end(false)
+  expect(get().phase).toBe('idle')
 })

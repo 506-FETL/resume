@@ -16,12 +16,7 @@ import { readVersionSnapshot } from '@/modules/resume/adapters/history/queries/v
 
 export { createResumeHistoryVersion }
 
-export {
-  acknowledgeResumeRestores,
-  pendingResumeRestores,
-} from '@/modules/resume/adapters/history/restore'
-
-export { freezeShareVersion } from '@/modules/resume/adapters/history/freeze-share-version'
+export { acknowledgeResumeRestores } from '@/modules/resume/adapters/history/restore'
 
 export {
   createNextResumeVersion,

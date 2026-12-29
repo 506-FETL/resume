@@ -100,6 +100,7 @@ export async function connectDocumentSession(
 
     return {
       activationId,
+      inbox: adapter.richText,
       sessionId,
       resumeId,
       role,

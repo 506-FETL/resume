@@ -1,4 +1,4 @@
-import useResumeConfigStore from '@/store/resume/config'
+import useResumeConfigStore from '@/modules/resume/store/config'
 import { Space, SlidersHorizontal } from 'lucide-react'
 import {
   AlertDialog,

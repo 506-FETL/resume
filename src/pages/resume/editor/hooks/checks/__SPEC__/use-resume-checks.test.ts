@@ -28,14 +28,14 @@ const io = vi.hoisted(() => ({
   proofread: vi.fn(),
 }))
 
-vi.mock('@/store/resume/form', () => ({
+vi.mock('@/modules/resume/store/form', () => ({
   default: Object.assign(
     (select: (form: typeof io.form) => unknown) => select(io.form),
     { getState: () => io.form },
   ),
 }))
 
-vi.mock('@/store/user', () => ({
+vi.mock('@/modules/identity/store', () => ({
   default: Object.assign(
     (select: (auth: typeof io.auth) => unknown) => select(io.auth),
     { getState: () => io.auth },

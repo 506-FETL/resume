@@ -1,3 +1,4 @@
+import { currentRichTextSession } from '@/modules/resume/application/document/rich-text-session'
 import { z } from 'zod'
 import supabase from '@/lib/transport/supabase/client'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
@@ -18,16 +19,6 @@ const version = frozenVersion.extend({
   source_type: z.enum(['restore', 'autosave']),
   content_hash: z.string(),
 })
-
-const pending = z.array(
-  z.object({
-    operation_id: z.uuid(),
-    target_no: z.number().int().positive(),
-    restored_id: z.number().int().positive(),
-    still_current: z.boolean(),
-    version_exists: z.boolean(),
-  }),
-)
 
 async function assertOwner(ownerId: string) {
   if ((await readSessionOwner())?.id !== ownerId)
@@ -145,6 +136,7 @@ async function commitRestore(
 ): Promise<RestoreReceipt> {
   const { operationId, target } = command
 
+  await currentRichTextSession(resumeId)?.end(true)
   await assertOwner(ownerId)
 
   // 协作文档已包含照片。恢复投影直接复用锁定版本的照片，避免重复上传。
@@ -238,20 +230,6 @@ async function commitRestore(
       error: cause instanceof Error ? cause : new Error(unknown, { cause }),
     }
   }
-}
-
-export async function pendingResumeRestores(ownerId: string, resumeId: string) {
-  await assertOwner(ownerId)
-
-  const { data, error } = await supabase.rpc('pending_resume_restores', {
-    p_resume_id: resumeId,
-  })
-
-  if (error) throw error
-
-  await assertOwner(ownerId)
-
-  return pending.parse(data)
 }
 
 export async function acknowledgeResumeRestores(

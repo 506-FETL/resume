@@ -23,7 +23,7 @@ import { MessageSquarePlus } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import useAssistantStore from '../../../../store'
+import useAssistantStore from '@/modules/assistant/store'
 import type { resolveCanvasSelection } from '../selection'
 
 export default function AnnotationControls({

@@ -5,7 +5,9 @@ import type {
 import { HISTORY_PAGE_SIZE } from '@/modules/resume/contracts/history-list'
 import { matchesVersionFilter } from '../../filter'
 import type { Get, HistoryRuntime, Set, TimelinePage } from './types'
-import { mergeVersions, pageKey, visiblePage } from './timeline'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { pageKey, timelineKey } from './queries'
+import { mergeVersions, visiblePage } from './timeline'
 
 type Change = {
   before?: Version
@@ -69,17 +71,23 @@ export function reconcileVersion(
 ) {
   const { before, after } = change
   const state = get()
-  const visibleKey = pageKey(state.versionFilter, state.versionPage)
+  const queryKey = timelineKey(runtime, state.resumeId)
+
+  const visibleKey = [
+    ...queryKey,
+    pageKey(state.versionFilter, state.versionPage),
+  ]
+
   const countChange = Number(Boolean(after)) - Number(Boolean(before))
   let latest = state.latestVersion
 
-  runtime.pageRequests.clear()
+  client.cancelQueries({ queryKey })
 
-  for (const [key, page] of runtime.pages) {
-    const next = patchPage(page, change)
+  for (const [key, page] of client.getQueriesData<TimelinePage>({ queryKey })) {
+    const next = page && patchPage(page, change)
 
-    if (next) runtime.pages.set(key, next)
-    else runtime.pages.delete(key)
+    if (next) client.setQueryData(key, next)
+    else client.removeQueries({ queryKey: key, exact: true })
   }
 
   if (
@@ -89,7 +97,7 @@ export function reconcileVersion(
     latest = change.latest
   if (!after && before?.id === latest?.id) latest = null
 
-  const visible = runtime.pages.get(visibleKey)
+  const visible = client.getQueryData<TimelinePage>(visibleKey)
 
   const total =
     state.versionTotal === null ? null : state.versionTotal + countChange
@@ -129,7 +137,7 @@ export function reconcileVersion(
         }),
   })
 
-  if (total && !latest) runtime.pages.delete(visibleKey)
+  if (total && !latest) client.removeQueries({ queryKey: visibleKey })
   if (!visible || (total && !latest))
     get().showVersionPage(state.versionFilter, state.versionPage)
 }

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { isResumeNotFoundError } from '@/modules/resume/contracts/identity'
-import useCurrentResumeStore from '@/store/resume/current'
-import useUserStore from '@/store/user'
-import useAssistantStore from '../../store'
+import useCurrentResumeStore from '@/modules/resume/store/current'
+import useUserStore from '@/modules/identity/store'
+import useAssistantStore from '@/modules/assistant/store'
 import {
   invalidateCanvasSnapshot,
   useCanvasResources,

@@ -7,8 +7,8 @@ import { recordAppliedAiEvidence } from '@/modules/optimization/adapters/evidenc
 import {
   getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
-} from '@/modules/assistant/flows/sessions'
-import useUserStore from '@/store/user'
+} from '@/modules/assistant/store'
+import useUserStore from '@/modules/identity/store'
 import { resolveActiveResumeId } from '@/modules/assistant/flows/active-resume'
 import { persistAssistantMessageUpdate } from '../../../runtime/message-persistence'
 import {
@@ -16,7 +16,7 @@ import {
   executeAssistantRun,
   getAssistantRun,
 } from '@/modules/assistant/flows/tools/assistant-run'
-import useAssistantStore from '../../../store'
+import useAssistantStore from '@/modules/assistant/store'
 
 export function replayChanges(edits: RecordedEdit[], undo: boolean) {
   const run = getAssistantRun()

@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type { Resume } from '../../types'
 import { Cloud, FileCheck2, HardDrive, Pencil } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -10,7 +11,7 @@ import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { loadComponent } from '@/lib/loading/load-component'
 import { preloadComponent } from '@/lib/loading/preload-component'
 import { loadEditor } from '@/routes/resume/editor/load'
-import useCurrentResumeStore from '@/store/resume/current'
+import useCurrentResumeStore from '@/modules/resume/store/current'
 import { formatRelativeTime } from '@/utils/date'
 
 const editor = preloadComponent(
@@ -29,7 +30,7 @@ const placeholder = <PaperSkeleton label='正在加载简历预览' compact />
 // 只有桌面纸页需要预览和编辑器的只读交接，手机列表不下载这两个模块。
 const Preview = createDeferredComponent(
   () => {
-    editor.load().catch(() => {})
+    editor.load().catch(backgroundFailure.script)
 
     return loadPreview()
   },

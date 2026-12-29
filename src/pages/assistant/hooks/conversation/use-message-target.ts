@@ -7,7 +7,7 @@ import {
   MESSAGE_HIGHLIGHT_DURATION_MS,
 } from '../../const'
 import type { MessageViewSnapshot } from '../../components/message-list/types'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 
 export function useMessageTarget(
   snapshot: MessageViewSnapshot,

@@ -2,7 +2,7 @@ import { preloadTemplate } from '@/modules/resume/flows/preload-template'
 import type { RefObject } from 'react'
 import type { LoadedDocumentIdentity } from './route'
 import { hydrateLoadedAppearance } from './appearance'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 
 export function createOwnerResumeLoader(
   loadResumeData: ReturnType<typeof useResumeStore.getState>['loadResumeData'],

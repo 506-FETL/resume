@@ -93,7 +93,7 @@ it('模板名、目录、筛选项和素材按独立引用读取，缺失的精�
   ).rejects.toThrow('指定资源')
 })
 
-it('目录缓存只扫描使用记录，跳过仍被引用的资源，释放后按最老记录淘汰', async () => {
+it('目录缓存只扫描使用记录，按最老记录淘汰', async () => {
   vi.stubGlobal('indexedDB', {})
 
   function table() {
@@ -132,19 +132,13 @@ it('目录缓存只扫描使用记录，跳过仍被引用的资源，释放后�
       expiresAt: Infinity,
     })
 
-  const release = cache.retain!('0')
-  const second = cache.retain!('0')
-
   for (let i = 0; i < 129; i++) await write(i)
-  expect(await cache.get('0')).toMatchObject({ value: '中文' })
-  expect(await cache.get('1')).toBeUndefined()
-  expect(usage.entries.get('0')).toMatchObject({ bytes: resourceBytes('中文') })
-  release()
-  await write(129)
+  expect(await cache.get('1')).toMatchObject({ value: '中文' })
+  expect(await cache.get('0')).toBeUndefined()
+  expect(usage.entries.get('1')).toMatchObject({ bytes: resourceBytes('中文') })
   expect(resources.entries.size).toBe(128)
-  second()
   await write(130)
-  expect(usage.entries.has('0')).toBe(false)
+  expect(usage.entries.has('1')).toBe(false)
   await cache.delete('130')
   expect(resources.entries.has('130')).toBe(false)
   expect(usage.entries.has('130')).toBe(false)
@@ -213,39 +207,18 @@ it('首次建库和旧库升级分别建索引和按 UTF-8 字节回填使用量
   expect(openDB).toHaveBeenCalledTimes(2)
 })
 
-it('达到内存上限时跳过活动模板，释放后允许再次保留新资源', async () => {
-  const release = vi.fn()
-
-  const cache = {
-    get: vi.fn(),
-    set: vi.fn(),
-    delete: vi.fn(),
-    retain: vi.fn(() => release),
-  }
-
+it('内存缓存淘汰旧版本后可重新获取，不影响仍在展示的副本', async () => {
+  const cache = { get: vi.fn(), set: vi.fn(), delete: vi.fn() }
   const loader = createResourceLoader({ cache })
-  const first = loader.retainResource('0')
-  const second = loader.retainResource('0')
   const fetchValue = vi.fn(async () => ({ saved: true }))
   const load = (n: number) => loader.read(String(n), fetchValue, (v) => v)
+  const first = await load(0)
 
-  for (let n = 0; n < 129; n++) await load(n)
-  expect(await load(0)).toEqual({ saved: true })
+  for (let n = 1; n < 129; n++) await load(n)
+  expect(await load(1)).toEqual({ saved: true })
   expect(fetchValue).toHaveBeenCalledTimes(129)
-  await load(1)
+  expect(await load(0)).toEqual(first)
   expect(fetchValue).toHaveBeenCalledTimes(130)
-
-  const others = Array.from({ length: 63 }, (_, i) =>
-    loader.retainResource(String(i + 1)),
-  )
-
-  first()
-  first()
-  expect(() => loader.retainResource('new')).toThrow('同时使用的模板资源过多')
-  second()
-  loader.retainResource('new')()
-  others.forEach((dispose) => dispose())
-  expect(release).toHaveBeenCalledTimes(66)
 })
 
 it('资源字节预算包含多字节文字，内容摘要不匹配时拒绝解析', async () => {

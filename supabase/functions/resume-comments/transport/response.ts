@@ -1,10 +1,7 @@
 import { createRequestContext } from '../../shared/http/request-context.ts'
 import type { BootstrapTimingName } from '../bootstrap/bootstrap-types.ts'
 import type { AdminClient } from '../types.ts'
-import {
-  scheduleBackground,
-  recordOperationMetric,
-} from '../../shared/monitor/operation-metrics.ts'
+import { recordOperationMetric } from '../../shared/monitor/operation-metrics.ts'
 import type { CommentApiError } from '../../shared/review/resume-comment-schema.ts'
 
 let nextRequestIsColdStart = true
@@ -65,19 +62,16 @@ export function createCommentResponses(req: Request) {
             ? ('client_error' as const)
             : ('success' as const)
 
-      scheduleBackground(
-        recordOperationMetric(adminForMetrics, {
-          requestId,
-          functionName: 'resume-comments',
-          operation,
-          outcome,
-          errorCode: responseErrorCode,
-          sqlState: responseSqlState,
-          status: response.status,
-          durationMs: context.durationMs(),
-        }),
-        'operation_metric_failed',
-      )
+      recordOperationMetric(adminForMetrics, {
+        requestId,
+        functionName: 'resume-comments',
+        operation,
+        outcome,
+        errorCode: responseErrorCode,
+        sqlState: responseSqlState,
+        status: response.status,
+        durationMs: context.durationMs(),
+      })
 
       if (response.status >= 500 || responseErrorCode === 'database_deadlock') {
         context.log({

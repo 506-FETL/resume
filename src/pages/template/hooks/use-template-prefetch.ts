@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type { PointerEvent } from 'react'
 import type {
   ExampleRef,
@@ -25,7 +26,8 @@ export function useTemplatePrefetch(
   const prefetch = useCallback(() => {
     cancel()
 
-    if (!disabled) prefetchTemplatePreview(item, example).catch(() => {})
+    if (!disabled)
+      prefetchTemplatePreview(item, example).catch(backgroundFailure.request)
   }, [cancel, disabled, item, example])
 
   const schedule = useCallback(() => {

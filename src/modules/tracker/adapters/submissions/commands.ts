@@ -5,30 +5,7 @@ import type {
 } from '../../contracts/submissions'
 import type { TrackerRequestGuard } from '../../contracts/account'
 import { SubmissionSaveError } from '../../contracts/errors'
-import type { SubmissionCleanupOutcome } from '../../application/workflow/ports'
 import { invokeSubmission } from './invoke'
-
-export async function cleanupDeletedSubmissionFiles(
-  ownerId: string,
-  assertUser: TrackerRequestGuard,
-): Promise<SubmissionCleanupOutcome> {
-  const result: unknown = await invokeSubmission(
-    { action: 'cleanup-deleted-files', ownerId },
-    undefined,
-    assertUser,
-  )
-
-  if (
-    !result ||
-    typeof result !== 'object' ||
-    !('pending' in result) ||
-    typeof result.pending !== 'boolean'
-  )
-    return 'unknown'
-
-  // Edge 只确认当前可清理的路径。仍有引用的对象由服务端继续保护。
-  return result.pending ? 'pending' : 'cleared'
-}
 
 export async function recordJobSubmission(
   input: SubmissionInput,
@@ -114,10 +91,8 @@ export async function correctJobSubmissionMaterial(
     assertUser,
   )
 
-  const { correctionOperationId, ...record } = saved ?? {}
+  if (saved?.id !== id || saved.job_id !== material.jobId || !saved.is_primary)
+    throw new SubmissionSaveError('未能确认投递原件，请重新读取。', 'unknown')
 
-  if (!correctionOperationId || correctionOperationId !== material.operationId)
-    throw new SubmissionSaveError('未收到本次更正的回执', 'unknown')
-
-  return record
+  return saved
 }

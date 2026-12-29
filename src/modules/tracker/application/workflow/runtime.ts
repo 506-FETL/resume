@@ -1,4 +1,4 @@
-import { createSubmissionCleanup } from './submission-cleanup'
+import { backgroundFailure } from '@/lib/diagnostics'
 import type {
   PersistenceGet,
   PersistenceSet,
@@ -181,26 +181,24 @@ export function createWorkflowRuntime(
 
     if (runtime.deleting) return Promise.reject(new Error('该职位正在删除'))
 
-    const task = runtime.tail
-      .catch(() => {})
-      .then(async () => {
+    const task = runtime.tail.catch(backgroundFailure.save).then(async () => {
+      assertTrackerAccountScope(scope)
+
+      if (!isLive(id, runtime)) throw new Error('该职位已删除或不可用')
+
+      try {
+        const result = await operation(runtime)
+
         assertTrackerAccountScope(scope)
 
-        if (!isLive(id, runtime)) throw new Error('该职位已删除或不可用')
+        return result
+      } catch (error) {
+        // 已发出的旧请求可以结束，但不得触发新会话的成功/失败回调。
+        assertTrackerAccountScope(scope)
 
-        try {
-          const result = await operation(runtime)
-
-          assertTrackerAccountScope(scope)
-
-          return result
-        } catch (error) {
-          // 已发出的旧请求可以结束，但不得触发新会话的成功/失败回调。
-          assertTrackerAccountScope(scope)
-
-          throw error
-        }
-      })
+        throw error
+      }
+    })
 
     runtime.tail = task
 
@@ -211,7 +209,6 @@ export function createWorkflowRuntime(
     get,
     set,
     ports,
-    fileCleanup: createSubmissionCleanup(ports),
     runtimes,
     deleted,
     generations,

@@ -1,57 +1,107 @@
 import { decodeBase64ToBytes, encodeBytesToBase64 } from '@/lib/data/base64'
 import supabase from '@/lib/transport/supabase/client'
 
+export const COMPACT_AT = 1024 * 1024
+
+const LIMIT = 2 * COMPACT_AT
+const PACK_AT = 32 * 1024
+// Yjs V1 以结构数量的变长整数开头。压缩包以本地格式标记区分。
+const HEADER = [0xff, 0x59, 0x4a, 0x53, 1]
+
 export interface PersistedYjsState {
-  state: Uint8Array
+  state: Uint8Array | null
   fieldHashes: Record<string, string>
-  updatedAt: string | null
+  revision: string
 }
 
-function normalizeFieldHashes(raw: unknown): Record<string, string> {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return {}
-  }
+export async function unpackYjsState(bytes: Uint8Array): Promise<Uint8Array> {
+  if (!HEADER.every((byte, i) => bytes[i] === byte)) return bytes
 
-  const result: Record<string, string> = {}
+  const stream = new Blob([bytes.slice(HEADER.length)])
+    .stream()
+    .pipeThrough(new DecompressionStream('gzip'))
 
-  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-    if (typeof value === 'string') {
-      result[key] = value
+  const reader = stream.getReader()
+  let length = 0
+  const chunks: Uint8Array[] = []
+
+  for (;;) {
+    const { done, value } = await reader.read()
+
+    if (done) break
+
+    length += value.byteLength
+
+    if (length > 16 * COMPACT_AT) {
+      await reader.cancel()
+
+      throw new Error('协作快照解压后超出限制')
     }
+
+    chunks.push(value)
   }
+
+  const result = new Uint8Array(length)
+  let offset = 0
+
+  for (const chunk of chunks) {
+    result.set(chunk, offset)
+    offset += chunk.length
+  }
+
+  return result
+}
+
+export async function packYjsState(bytes: Uint8Array) {
+  if (bytes.length > 16 * COMPACT_AT)
+    throw new Error('协作内容过大，请保存并重新开启协作')
+  if (bytes.length < PACK_AT || typeof CompressionStream === 'undefined')
+    return bytes
+
+  const compressed = await new Response(
+    new Blob([bytes.slice()])
+      .stream()
+      .pipeThrough(new CompressionStream('gzip')),
+  ).arrayBuffer()
+
+  if (compressed.byteLength + HEADER.length >= bytes.length) return bytes
+
+  const result = new Uint8Array(HEADER.length + compressed.byteLength)
+
+  result.set(HEADER)
+  result.set(new Uint8Array(compressed), HEADER.length)
 
   return result
 }
 
 export async function loadPersistedYjsState(
   resumeId: string,
-): Promise<PersistedYjsState | null> {
-  if (typeof supabase.rpc !== 'function') {
-    return null
-  }
-
-  const { data, error } = await supabase.rpc('get_resume_yjs_state', {
+): Promise<PersistedYjsState> {
+  const { data, error } = await supabase.rpc('load_resume_yjs_state', {
     p_resume_id: resumeId,
   })
 
-  if (error || !Array.isArray(data) || data.length === 0) {
-    return null
-  }
-
-  const row = data[0] as {
-    state?: unknown
-    field_hashes?: unknown
-    updated_at?: unknown
-  }
-
-  if (typeof row?.state !== 'string' || row.state.length === 0) {
-    return null
-  }
+  if (
+    error ||
+    !data ||
+    typeof data.revision !== 'string' ||
+    !data.revision ||
+    (data.state !== null && (typeof data.state !== 'string' || !data.state)) ||
+    !data.field_hashes ||
+    typeof data.field_hashes !== 'object' ||
+    Array.isArray(data.field_hashes) ||
+    !Object.values(data.field_hashes).every(
+      (value) => typeof value === 'string' && /^[a-f0-9]{16}$/.test(value),
+    )
+  )
+    throw new Error('协作快照读取失败，请重新连接')
 
   return {
-    state: decodeBase64ToBytes(row.state),
-    fieldHashes: normalizeFieldHashes(row.field_hashes),
-    updatedAt: typeof row.updated_at === 'string' ? row.updated_at : null,
+    revision: data.revision,
+    state: data.state
+      ? await unpackYjsState(decodeBase64ToBytes(data.state))
+      : null,
+    fieldHashes: data.field_hashes,
   }
 }
 
@@ -59,18 +109,32 @@ export async function savePersistedYjsState(
   resumeId: string,
   state: Uint8Array,
   fieldHashes: Record<string, string>,
-): Promise<void> {
-  if (state.byteLength === 0 || typeof supabase.rpc !== 'function') {
-    return
-  }
+  revision: string,
+  closing = false,
+): Promise<string> {
+  const packed = state.length < PACK_AT ? state : await packYjsState(state)
 
-  const { error } = await supabase.rpc('save_resume_yjs_state', {
+  if (!packed.length || packed.length > LIMIT)
+    throw new Error('协作快照过大，请保存简历后重新开启协作')
+
+  const args = {
     p_resume_id: resumeId,
-    p_state_base64: encodeBytesToBase64(state),
+    p_state_base64: encodeBytesToBase64(packed),
     p_field_hashes: fieldHashes,
-  })
-
-  if (error) {
-    console.warn('[richtext-collab] persist yjs state failed:', error.message)
+    p_expected_revision: revision,
   }
+
+  const request = supabase.rpc('save_resume_yjs_state', args)
+
+  // 浏览器跨页面请求有约 64 KiB 的共享配额，大快照在隐藏时提前提交。
+  if (closing && new Blob([JSON.stringify(args)]).size < 60 * 1024)
+    request.setHeader('x-resume-keepalive', '1')
+
+  const { data, error } = await request
+
+  if (error?.code === '40001') throw new Error('协作快照已更新，请重新连接')
+  if (error || typeof data !== 'string' || !data)
+    throw new Error('协作快照保存失败，请检查网络')
+
+  return data
 }

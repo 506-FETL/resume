@@ -2,7 +2,13 @@ import type { StoreApi } from 'zustand'
 import type { AtsEvaluationResult } from '../types'
 import type { ResumeReportLabel as AtsResumeLabel } from '@/modules/resume/contracts/report-projections'
 import type { AtsResumeOption, ResumeSource } from './picker-queries'
-import type { createAtsResumeOptions } from './resume-options'
+import { isCancelledError } from '@tanstack/react-query'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import {
+  findResumeOption,
+  rememberOptionScore,
+  type createAtsResumeOptions,
+} from './resume-options'
 import { toast } from 'sonner'
 import { bindSuggestionAdoption } from '@/modules/optimization/application/suggestions-service'
 import {
@@ -10,16 +16,12 @@ import {
   readLatestAtsSelection,
   setChecklistProgress,
 } from '@/modules/optimization/adapters/reports-service'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import { getErrorMessage } from '@/utils/error'
 
 export interface AtsReportsState extends Pick<
   ReturnType<typeof createAtsResumeOptions>,
-  | 'findResumeOption'
-  | 'rememberOptionScore'
-  | 'selectedResumeOption'
-  | 'selectedResumeRevision'
-  | 'loadSelectedResumeOption'
+  'selectedResumeOption' | 'selectedResumeRevision' | 'loadSelectedResumeOption'
 > {
   pendingChecklist: ReadonlySet<string>
   currentAtsConfig: AtsEvaluationResult | null
@@ -30,39 +32,40 @@ export interface AtsReportsState extends Pick<
   analysisError: string | null
 }
 
-interface Selection {
-  report: AtsEvaluationResult | null
-  resume: AtsResumeLabel | null
+// 建议的来源和待确认草稿通过 WeakMap 绑定，不能将新旧报告的嵌套对象混用。
+client.setQueryDefaults(['ats-report'], { structuralSharing: false })
+
+const ownerId = () => useUserStore.getState().currentUser?.id
+const reportKey = (id: number) => ['ats-report', ownerId(), id] as const
+
+const cachedReport = (id: number) =>
+  client.getQueryData<AtsEvaluationResult>(reportKey(id))
+
+function guardAccount(owner: string | undefined) {
+  const { accountRevision } = useUserStore.getState()
+
+  return () =>
+    Boolean(owner) &&
+    owner === ownerId() &&
+    accountRevision === useUserStore.getState().accountRevision
+}
+
+function clearReports() {
+  client.removeQueries({ queryKey: ['ats-report'] })
+  client.removeQueries({ queryKey: ['ats-latest'] })
 }
 
 export function createAtsReports(
   set: StoreApi<AtsReportsState>['setState'],
   get: StoreApi<AtsReportsState>['getState'],
 ) {
-  const savedAt = new Map<number, number>()
-  let progressRevision = 0
-
-  let generation = 0
-  let selectionRevision = 0
-  const reports = new Map<number, AtsEvaluationResult>()
-  const requests = new Map<string, Promise<Selection>>()
-
   let currentRequest: { id: string | null; task: Promise<void> } | null = null
-
-  function guardAccount(owner: string | undefined) {
-    const scope = generation
-
-    return () =>
-      Boolean(owner) &&
-      scope === generation &&
-      owner === useUserStore.getState().currentUser?.id
-  }
 
   const { normalizeReport, adoptSuggestions, appliedSuggestionDrafts } =
     bindSuggestionAdoption({
       guard: guardAccount,
       visible: () => get().currentAtsConfig,
-      cachedFindings: (id) => reports.get(id)?.findings,
+      cachedFindings: (id) => cachedReport(id)?.findings,
       confirm: (id, findings) => confirmProgress('findings', findings, id),
     })
 
@@ -73,8 +76,7 @@ export function createAtsReports(
   ): Promise<void> => {
     if (currentRequest?.id === id) return currentRequest.task
 
-    const revision = ++selectionRevision
-    const known = id && source ? get().findResumeOption(id, source) : undefined
+    const known = id && source ? findResumeOption(id, source) : undefined
 
     const { currentAtsConfig, selectedResumeOption, selectedResumeRevision } =
       get()
@@ -84,7 +86,7 @@ export function createAtsReports(
       (selectedResumeOption?.resume_id === id ? selectedResumeOption : null)
 
     const score = latest ? undefined : known?.report
-    const cached = score ? reports.get(score.id) : undefined
+    const cached = score ? cachedReport(score.id) : undefined
 
     const retained =
       !id || currentAtsConfig?.resume_id === id ? currentAtsConfig : null
@@ -104,59 +106,47 @@ export function createAtsReports(
 
     if (source === 'offline' || score === null || cached) {
       if (id && source === 'offline' && !selected)
-        return get().loadSelectedResumeOption(
-          id,
-          source,
-          useUserStore.getState().currentUser?.id ?? null,
-        )
+        return get().loadSelectedResumeOption(id, source, ownerId() ?? null)
 
       return Promise.resolve()
     }
 
-    const key = score ? `report:${score.id}` : `latest:${id ?? ''}`
-    let pending = requests.get(key)
+    const request = score
+      ? client
+          .fetchQuery({
+            queryKey: reportKey(score.id),
+            queryFn: async () => normalizeReport(await getAtsReport(score.id)),
+          })
+          .then((report) => ({ report, resume: selected }))
+      : client
+          .fetchQuery({
+            queryKey: ['ats-latest', ownerId(), id],
+            queryFn: async ({ signal }) => {
+              const { report, resume } = await readLatestAtsSelection(id)
 
-    if (!pending) {
-      const started = progressRevision
+              if (report && !signal.aborted)
+                client.setQueryData(
+                  reportKey(report.id),
+                  normalizeReport(report),
+                )
 
-      const query = score
-        ? getAtsReport(score.id).then((report) => ({
-            report,
-            resume: selected,
+              return { reportId: report?.id, resume }
+            },
+            staleTime: latest ? 0 : undefined,
+          })
+          .then(({ reportId, resume }) => ({
+            report: reportId ? cachedReport(reportId) : null,
+            resume,
           }))
-        : readLatestAtsSelection(id)
 
-      const request = query
-        .then(({ report, resume }) => {
-          if (report && (savedAt.get(report.id) ?? 0) > started) {
-            const cached = reports.get(report.id)
-
-            if (cached) return { report: cached, resume }
-          }
-
-          const normalized = report ? normalizeReport(report) : null
-
-          if (normalized && requests.get(key) === request)
-            reports.set(normalized.id, normalized)
-
-          return { report: normalized, resume }
-        })
-        .finally(() => {
-          if (requests.get(key) === request) requests.delete(key)
-        })
-
-      pending = request
-      requests.set(key, request)
-    }
-
-    const task = pending
+    const task = request
       .then(({ report, resume }) => {
-        if (revision !== selectionRevision) return
+        if (currentRequest?.task !== task) return
 
         const current = get()
 
         set({
-          currentAtsConfig: report ? (reports.get(report.id) ?? report) : null,
+          currentAtsConfig: report ?? null,
           ...(resume &&
           selectedResumeRevision === current.selectedResumeRevision &&
           selected === current.selectedResumeOption
@@ -172,11 +162,17 @@ export function createAtsReports(
         })
       })
       .catch((error) => {
-        if (revision === selectionRevision)
-          set({
-            loading: false,
-            loadError: getErrorMessage(error, '报告加载失败，请重试'),
-          })
+        if (currentRequest?.task !== task) return
+        if (isCancelledError(error)) {
+          set({ loading: false })
+
+          return
+        }
+
+        set({
+          loading: false,
+          loadError: getErrorMessage(error, '报告加载失败，请重试'),
+        })
       })
       .finally(() => {
         if (currentRequest?.task === task) currentRequest = null
@@ -190,18 +186,20 @@ export function createAtsReports(
   const acceptReport = (report: AtsEvaluationResult) => {
     const normalized = normalizeReport(report)
 
-    requests.delete(`latest:${report.resume_id}`)
-    requests.delete('latest:')
-    reports.set(report.id, normalized)
+    client.removeQueries({
+      queryKey: ['ats-latest', ownerId(), report.resume_id],
+    })
 
-    get().rememberOptionScore(report.resume_id, {
+    client.removeQueries({ queryKey: ['ats-latest', ownerId(), null] })
+    client.setQueryData(reportKey(report.id), normalized)
+
+    rememberOptionScore(report.resume_id, {
       id: report.id,
       overall_score: report.summary.overall_score,
     })
 
     if (get().selectedResumeId !== report.resume_id) return
 
-    selectionRevision += 1
     currentRequest = null
     set({ currentAtsConfig: normalized, loading: false, loadError: null })
   }
@@ -212,14 +210,23 @@ export function createAtsReports(
     reportId: number,
   ) {
     const visible = get().currentAtsConfig
-    const current = visible?.id === reportId ? visible : reports.get(reportId)
+    const current = visible?.id === reportId ? visible : cachedReport(reportId)
 
     if (!current) return
 
     const next = { ...current, [key]: value }
 
-    reports.set(reportId, next)
-    savedAt.set(reportId, ++progressRevision)
+    // 清单和采纳回执是已提交事实，停止仍在读取旧进度的同一份报告。
+    client.cancelQueries({ queryKey: reportKey(reportId) })
+
+    client.cancelQueries({
+      queryKey: ['ats-latest', ownerId(), current.resume_id],
+    })
+
+    if (visible?.id === reportId)
+      client.cancelQueries({ queryKey: ['ats-latest', ownerId(), null] })
+
+    client.setQueryData(reportKey(reportId), next)
 
     if (visible?.id === reportId) set({ currentAtsConfig: next })
   }
@@ -227,8 +234,7 @@ export function createAtsReports(
   return {
     init: (force = false, resumeId?: string | null) => {
       if (force) {
-        reports.clear()
-        requests.clear()
+        clearReports()
         currentRequest = null
       }
 
@@ -244,7 +250,6 @@ export function createAtsReports(
       select(get().selectedResumeId, get().selectedResumeType, true),
     setSelectedResume: (id: string, type: ResumeSource) => select(id, type),
     selectUploadedResume: (resume: AtsResumeLabel) => {
-      selectionRevision += 1
       currentRequest = null
 
       set({
@@ -274,7 +279,7 @@ export function createAtsReports(
     appliedSuggestionDrafts,
     adoptSuggestions,
     setChecklistItem: async (id: string, done: boolean) => {
-      const scope = generation
+      const isCurrent = guardAccount(ownerId())
       const current = get().currentAtsConfig
 
       if (!current) throw new Error('当前没有 ATS 配置')
@@ -288,9 +293,13 @@ export function createAtsReports(
       try {
         const saved = await setChecklistProgress(current, id, done)
 
-        if (scope !== generation) return
+        if (!isCurrent()) return
 
-        const latest = reports.get(current.id)
+        const latest =
+          cachedReport(current.id) ??
+          (get().currentAtsConfig?.id === current.id
+            ? get().currentAtsConfig
+            : null)
 
         if (!latest) return
 
@@ -300,10 +309,10 @@ export function createAtsReports(
           current.id,
         )
       } catch (error) {
-        if (scope === generation && get().currentAtsConfig?.id === current.id)
+        if (isCurrent() && get().currentAtsConfig?.id === current.id)
           toast.error(getErrorMessage(error, '清单保存失败，请重试'))
       } finally {
-        if (scope === generation) {
+        if (isCurrent()) {
           const pendingChecklist = new Set(get().pendingChecklist)
 
           pendingChecklist.delete(key)
@@ -312,12 +321,8 @@ export function createAtsReports(
       }
     },
     resetReports: () => {
-      generation += 1
-      savedAt.clear()
-      selectionRevision += 1
       currentRequest = null
-      reports.clear()
-      requests.clear()
+      clearReports()
 
       set({
         currentAtsConfig: null,
@@ -329,7 +334,6 @@ export function createAtsReports(
         analysisError: null,
       })
     },
-    isReportAccountCurrent: () =>
-      guardAccount(useUserStore.getState().currentUser?.id),
+    isReportAccountCurrent: () => guardAccount(ownerId()),
   }
 }

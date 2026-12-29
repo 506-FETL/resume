@@ -4,8 +4,8 @@ import type { UIActionBroadcastPayload } from '@/modules/collaboration/contracts
 import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { useCallback, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
-import useResumeConfigStore from '@/store/resume/config'
-import useResumeStore from '@/store/resume/form'
+import useResumeConfigStore from '@/modules/resume/store/config'
+import useResumeStore from '@/modules/resume/store/form'
 
 interface UseRemoteCollaborationActionOptions {
   followMode: boolean

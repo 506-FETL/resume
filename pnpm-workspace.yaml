@@ -1,0 +1,15 @@
+packages:
+  - server/experience-file-view
+
+overrides:
+  '@tiptap/core': 3.22.3
+  '@tiptap/pm': 3.22.3
+  '@tiptap/react>@tiptap/extension-bubble-menu': '-'
+  '@tiptap/react>@tiptap/extension-floating-menu': '-'
+  '@deepseek-ai/libreoffice-kit>koffi': '-'
+  '@deepseek-ai/libreoffice-kit>@deepseek-ai/libreoffice-kit-darwin-arm64': '-'
+  '@deepseek-ai/libreoffice-kit>@deepseek-ai/libreoffice-kit-darwin-x64': '-'
+  '@deepseek-ai/libreoffice-kit>@deepseek-ai/libreoffice-kit-linux-x64-glibc': '-'
+  '@deepseek-ai/libreoffice-kit>@deepseek-ai/libreoffice-kit-win32-arm64': '-'
+  '@deepseek-ai/libreoffice-kit>@deepseek-ai/libreoffice-kit-win32-x64': '-'
+  '@deepseek-ai/libreoffice-kit>@deepseek-ai/libreoffice-kit-linux-arm64-glibc': '-'

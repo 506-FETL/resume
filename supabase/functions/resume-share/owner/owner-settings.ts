@@ -44,6 +44,50 @@ export async function updateShareSettings({
   })
 
   if (!userId) return json({ error: 'unauthorized' }, 401)
+  if (input.op === 'create_release') {
+    const { ownerId, command } = settingsBody
+
+    if (ownerId !== userId) return json({ error: 'account_changed' }, 403)
+
+    const invalidPassword = passwordError(settingsBody.password, true)
+
+    if (
+      invalidPassword ||
+      !command ||
+      typeof command !== 'object' ||
+      Array.isArray(command)
+    )
+      return json({ error: invalidPassword ?? 'invalid_command' }, 400)
+    if (!(await consumeOwnerWriteLimit(admin, userId)))
+      return json({ error: 'rate_limited' }, 429)
+
+    const { password_hash } = await passwordPatch(password)
+
+    const { data, error } = await admin.rpc('create_share_once', {
+      p_owner_id: userId,
+      p_command: command,
+      p_password_hash: password_hash,
+    })
+
+    if (!error && data) return json(data)
+    if (error?.code === 'PS409' || error?.code === '23505')
+      return json({ error: 'share_changed' }, 409)
+    if (error?.code === '42501' || error?.code === 'P0002')
+      return json({ error: 'not_found' }, 404)
+    if (error?.code.startsWith('22') || error?.code.startsWith('23'))
+      return json({ error: 'invalid_command' }, 400)
+
+    context.log({
+      level: 'error',
+      event: 'database_write_failed',
+      operation,
+      status: 500,
+      errorCode: 'database_unexpected',
+      sqlState: error?.code,
+    })
+
+    return json({ error: 'unexpected' }, 500)
+  }
   if (!shareId) return json({ error: 'missing shareId' }, 400)
 
   const { expectedRevision, activationOperationId, activate } = settingsBody
@@ -186,5 +230,9 @@ export async function updateShareSettings({
     )
   }
 
-  return json({ ok: true, settingsRevision: savedShare.settings_revision })
+  return json({
+    ok: true,
+    settingsRevision: savedShare.settings_revision,
+    settings: savedShare,
+  })
 }

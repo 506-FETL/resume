@@ -17,7 +17,7 @@ import {
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { NEXT_ACTION_TONE_CLASSES } from '../../../const'
-import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
+import { isTrackerAccountScopeError } from '@/modules/tracker/store/account-scope'
 import useTrackerStore from '../../../store'
 import { useTrackerRules } from '../../../utils/current'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'

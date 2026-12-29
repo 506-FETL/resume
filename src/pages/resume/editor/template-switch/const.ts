@@ -2,7 +2,7 @@ import type { TemplateCatalogItem } from '@/modules/template/contracts/source'
 import { create } from 'zustand'
 import { resumeTemplateSource } from '@/modules/template/adapters/source'
 import { CATALOG_TTL_MS } from '@/modules/template/contracts/catalog-keys'
-import { createTemplateResourceStore } from '@/store/resume-template'
+import { createTemplateResourceStore } from '@/modules/template/store'
 
 // 独立维护弹窗的筛选和分页；定义、图片和底层请求仍使用共享缓存。
 export const useTemplateSwitchCatalog =

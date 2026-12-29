@@ -1,5 +1,5 @@
 import { toast } from 'sonner'
-import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
+import { isTrackerAccountScopeError } from '@/modules/tracker/store/account-scope'
 import {
   TrackerProcessError,
   getTrackerErrorMessage,

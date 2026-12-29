@@ -20,7 +20,7 @@ import {
   createTrackerAccountGuard,
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/store/tracker/account-scope'
+} from '@/modules/tracker/store/account-scope'
 import useTrackerStore from '../../../store'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import WorkflowDateField from '../workflow-date-field'
@@ -45,8 +45,6 @@ export default function SubmissionDetails({
   const [saved, setSaved] = useState(false)
 
   const save = async () => {
-    if (!reason.trim()) return setError('请填写更正原因')
-
     if (
       !saved &&
       date === record.submitted_on &&
@@ -161,7 +159,7 @@ export default function SubmissionDetails({
               />
             </div>
             <div className='space-y-2'>
-              <Label htmlFor='edit-submission-reason'>更正原因</Label>
+              <Label htmlFor='edit-submission-reason'>更正原因（选填）</Label>
               <Textarea
                 id='edit-submission-reason'
                 maxLength={1000}

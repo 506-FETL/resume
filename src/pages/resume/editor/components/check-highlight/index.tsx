@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { useShallow } from 'zustand/react/shallow'
 import type { RefObject } from 'react'
 import type { CheckGeometry } from '../../utils/check-geometry'
@@ -131,7 +132,7 @@ export default function CheckHighlight({
   }, [targetKey, locationKey, review, reduced, rootRef, scrollRef])
 
   useEffect(() => {
-    if (enabled) loadOutline().catch(() => {})
+    if (enabled) loadOutline().catch(backgroundFailure.script)
   }, [enabled])
 
   return (

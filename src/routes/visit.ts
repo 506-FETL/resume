@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { setEditorOpening } from './resume/editor/opening'
 import { selectAssistantPage } from './assistant/prepare'
 import { changelogPage } from './updates/changelog'
@@ -17,20 +18,20 @@ export function preloadPage(route: WorkspaceRoute) {
   const { path, isShareView } = route
 
   if (path === paths.home) {
-    return workspaceHomePage.load().catch(() => {})
+    return workspaceHomePage.load().catch(backgroundFailure.script)
   } else if (path === paths.library) {
-    return resumeLibraryPage.load().catch(() => {})
+    return resumeLibraryPage.load().catch(backgroundFailure.script)
   } else if (path === '/login') {
-    import('@/pages/login').catch(() => {})
+    import('@/pages/login').catch(backgroundFailure.script)
   } else if (path === '/sign-up') {
-    import('@/pages/sign-up').catch(() => {})
+    import('@/pages/sign-up').catch(backgroundFailure.script)
   } else if (path === '/changelog') {
-    changelogPage.load().catch(() => {})
+    changelogPage.load().catch(backgroundFailure.script)
   } else if (path === paths.editor) {
-    import('@/pages/resume/editor').catch(() => {})
+    import('@/pages/resume/editor').catch(backgroundFailure.script)
   } else if (isShareView) {
     prepareShareView(route)
-    import('@/pages/share/view/[token]').catch(() => {})
+    import('@/pages/share/view/[token]').catch(backgroundFailure.script)
   }
 }
 

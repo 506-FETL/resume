@@ -34,10 +34,8 @@ export default defineConfig({
         '**/__SPEC__/**',
         'tests/**',
         '**/*.d.ts',
-        'src/pages/{assistant,tracker}/**',
       ],
       thresholds: {
-        'src/lib/data/read-cache.ts': { lines: 100, branches: 100 },
         'src/routes/policy.ts': { lines: 100, branches: 100 },
         'src/modules/assistant/application/conversation-history.ts': {
           lines: 100,
@@ -47,13 +45,11 @@ export default defineConfig({
           lines: 80,
           branches: 60,
         },
-        'src/lib/data/option-pages.ts': { lines: 90, branches: 65 },
         'src/lib/diagnostics.ts': { lines: 80, branches: 65 },
-        'src/modules/resume/flows/creation/hooks/use-creation-flow/profile.ts':
-          {
-            lines: 90,
-            branches: 75,
-          },
+        'src/modules/resume/creation/hooks/use-creation-flow/profile.ts': {
+          lines: 90,
+          branches: 75,
+        },
       },
       reporter: ['text-summary', 'html', 'json-summary', 'json'],
     },

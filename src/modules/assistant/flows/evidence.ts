@@ -11,7 +11,7 @@ export { createFileTurn } from './file-turn'
 import { getAccessibleResumeMetadata } from '@/modules/resume/flows/access'
 import { searchExperienceSources } from '@/modules/experience/adapters/remote/api'
 import { findPreparation } from '@/modules/optimization/adapters/preparation/storage'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 
 const queries: EvidenceQueries = {
   captureAccount() {

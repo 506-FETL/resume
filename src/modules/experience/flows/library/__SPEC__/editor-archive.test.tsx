@@ -15,7 +15,7 @@ const { state, save, toast } = vi.hoisted(() => ({
 
 vi.mock('sonner', () => ({ toast }))
 
-vi.mock('@/modules/experience/flows/sources', () => ({
+vi.mock('@/modules/experience/store', () => ({
   useExperienceSourcesStore: Object.assign(
     (select: (s: object) => unknown) => select(state),
     { getState: () => state },

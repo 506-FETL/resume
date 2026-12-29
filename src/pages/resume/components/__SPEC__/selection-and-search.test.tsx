@@ -36,13 +36,13 @@ const store = create<{
   setLibrarySearchInput: (librarySearchInput) => set({ librarySearchInput }),
 }))
 
-vi.mock('@/store/resume-library', () => ({
+vi.mock('@/modules/resume/library/store', () => ({
   get default() {
     return store
   },
 }))
 
-vi.mock('@/store/resume/current', () => ({
+vi.mock('@/modules/resume/store/current', () => ({
   default: { getState: () => ({ resumeId: null }) },
 }))
 

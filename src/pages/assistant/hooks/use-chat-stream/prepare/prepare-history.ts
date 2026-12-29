@@ -7,9 +7,11 @@ import {
   listMessages,
   insertMessage,
 } from '@/modules/assistant/application/conversations-service'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import { getErrorMessage } from '@/utils/error'
-import useAssistantStore, { cancelActiveAssistantRun } from '../../../store'
+import useAssistantStore, {
+  cancelActiveAssistantRun,
+} from '@/modules/assistant/store'
 
 export async function prepareSendHistory(
   rewrite: HistoryRewrite,

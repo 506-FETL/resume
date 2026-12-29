@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { scheduleMobileNavigation } from './mobile-navigation'
 import { normalizePath, paths } from '../policy'
 
@@ -76,7 +77,7 @@ export function afterWorkspaceList(
       stop = store.subscribe(ready)
       ready()
     })
-    .catch(() => {})
+    .catch(backgroundFailure.request)
 
   return () => {
     cancelled = true

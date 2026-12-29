@@ -8,7 +8,7 @@ import { createSkillReferences } from '@/modules/assistant/skills/references'
 import type { AiUserReference } from '@/modules/assistant/contracts/types'
 import { useSubmissionSources } from '../../hooks/composer/use-source-scope'
 import { useChatStream } from '../../hooks/use-chat-stream'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 import type { ComposerKeyDownEvent, ComposerTool } from '../../types'
 
 export function useComposer() {

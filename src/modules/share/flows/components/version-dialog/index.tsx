@@ -1,9 +1,10 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { ShareSettingsConflict } from '@/modules/share/contracts/publication'
 import type { VersionDialogSelection } from '../../types'
 import type { ResumeHistoryShareOption } from '@/modules/resume/contracts/catalog-options'
 import type { CurrentResumeShareSnapshotProvider } from '@/modules/share/contracts/share.types'
 import { useEffect, useEffectEvent, useLayoutEffect, useState } from 'react'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import { getShareVersionOption } from '@/modules/resume/adapters/supabase/catalog/share'
 import { invalidateVersionPages } from '@/modules/resume/flows/options/pages'
 import { toast } from 'sonner'
@@ -17,7 +18,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
-import useShareStore, { readShareGeneration } from '@/modules/share/flows/store'
+import useShareStore, { readShareGeneration } from '@/modules/share/store'
 import { useShareDialogFocus } from '../../hooks/use-share-dialog-focus'
 import { useShareDialogSnapshot } from '../../hooks/use-share-dialog-snapshot'
 import {
@@ -186,7 +187,7 @@ export default function VersionDialog({
           ownerId,
           renderedShare.resume_id,
           submittedSelection.versionId,
-        ).catch(() => undefined)
+        ).catch(backgroundFailure.request)
 
         if (generation !== readShareGeneration()) return
         if (deleted && existing === null) {

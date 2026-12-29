@@ -23,7 +23,9 @@ export async function readShareRequest(req: Request) {
     settingsBody = body
     op = typeof body.op === 'string' ? body.op : null
     operation =
-      op === 'set_password' || op === 'update_settings'
+      op === 'set_password' ||
+      op === 'update_settings' ||
+      op === 'create_release'
         ? 'owner_write'
         : 'share_access'
 

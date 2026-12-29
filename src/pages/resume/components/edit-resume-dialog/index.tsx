@@ -1,5 +1,5 @@
-import useResumeListStore from '@/store/resume-library'
-import type { ResumeListUpdate } from '@/store/resume-library/actions/resume-changes'
+import useResumeListStore from '@/modules/resume/library/store'
+import type { ResumeListUpdate } from '@/modules/resume/library/store/actions/resume-changes'
 import type { FormEvent } from 'react'
 import type { ResumeListItem } from '@/modules/resume/contracts/catalog'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -124,7 +124,7 @@ export default function EditResumeDialog({
         const closed = originalRef.current !== before
 
         if (closed) {
-          const cached = library.resumes.find(
+          const cached = library.libraryItems.find(
             (item) => item.resume_id === before.resume_id,
           )
 

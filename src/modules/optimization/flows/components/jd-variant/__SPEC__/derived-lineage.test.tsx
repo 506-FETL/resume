@@ -5,7 +5,9 @@ import {
   render,
   renderHook,
   screen,
+  waitFor,
 } from '@testing-library/react'
+import user, { type SupabaseUser } from '@/modules/identity/store'
 import { it, expect, vi } from 'vitest'
 import { useVariantLineage } from '../hooks/use-lineage'
 import { VariantLineageTreeDialog } from '../components/lineage-dialog'
@@ -14,8 +16,6 @@ import type { VariantTreeNode } from '../types'
 
 const api = vi.hoisted(() => ({
   tree: vi.fn(),
-  user: vi.fn(),
-  resumes: vi.fn(),
   change: vi.fn(),
 }))
 
@@ -23,10 +23,9 @@ vi.mock('@/modules/optimization/adapters/lineage-service', () => ({
   fetchVariantTree: api.tree,
 }))
 
-vi.mock('@/store/user', () => ({ default: { subscribe: api.user } }))
-
-vi.mock('@/store/resume-library', () => ({
-  default: { subscribe: api.resumes },
+vi.mock('@/modules/resume/library/store', () => ({
+  default: (select: (state: { libraryAuxiliaryRevision: number }) => unknown) =>
+    select({ libraryAuxiliaryRevision: 0 }),
 }))
 
 vi.mock('@/modules/resume/application/read-events', () => ({
@@ -89,6 +88,7 @@ it('本地关系读取失败后可重试，打开其他版本后关闭弹窗', a
 })
 
 it('同目标复用请求，切换账户后旧响应失效，刷新失败保留最近一次结果', async () => {
+  user.getState().setCurrentUser({ id: 'A' } as SupabaseUser)
   api.tree.mockClear()
 
   let finish!: (result: unknown) => void
@@ -110,27 +110,28 @@ it('同目标复用请求，切换账户后旧响应失效，刷新失败保留�
   expect(api.tree).toHaveBeenCalledOnce()
 
   await act(async () => {
-    api.user.mock.calls[0][0](
-      { currentUser: { id: 'B' } },
-      { currentUser: { id: 'A' } },
-    )
+    user.getState().setCurrentUser({ id: 'B' } as SupabaseUser)
   })
 
   await act(async () => {
     finish({ root: node('A') })
   })
 
-  expect(result.current.map((state) => state.tree?.resumeId)).toEqual([
-    'B',
-    'B',
-  ])
+  await waitFor(() =>
+    expect(result.current.map((state) => state.tree?.resumeId)).toEqual([
+      'B',
+      'B',
+    ]),
+  )
 
   api.tree.mockRejectedValueOnce(new Error('刷新失败'))
   await act(() => result.current[0].refresh())
 
-  expect(result.current[1]).toMatchObject({
-    tree: { resumeId: 'B' },
-    error: '刷新失败',
-    loading: false,
-  })
+  await waitFor(() =>
+    expect(result.current[1]).toMatchObject({
+      tree: { resumeId: 'B' },
+      error: '刷新失败',
+      loading: false,
+    }),
+  )
 })

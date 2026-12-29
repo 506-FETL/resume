@@ -7,14 +7,11 @@ import {
   reject,
   user,
 } from '../../../../../lib/transport/supabase/__SPEC__/query-client'
+import { listHistoryVersionPage } from '../queries/timeline'
 import * as mutations from '../mutations'
 import * as versions from '../queries/versions'
 import { deletionTarget, versionRow } from './fixtures'
-import {
-  acknowledgeResumeRestores,
-  inspectResumeRestore,
-  pendingResumeRestores,
-} from '../restore'
+import { acknowledgeResumeRestores, inspectResumeRestore } from '../restore'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -49,10 +46,7 @@ function respond(replayed: boolean) {
   })
 }
 
-it('快捷保存回执异常时沿用同一活动版本和操作号，确认后新请求另取操作号', async () => {
-  const baseline = { current_version_id: 7, updated_at: original.updated_at }
-
-  result(baseline)
+it('快捷保存在一次事务中冻结活动版本，丢响应后重试同一操作号', async () => {
   result(0)
 
   await expect(
@@ -67,7 +61,7 @@ it('快捷保存回执异常时沿用同一活动版本和操作号，确认后�
     replayed: true,
   })
 
-  expect(db.from).toHaveBeenCalledOnce()
+  expect(db.from).not.toHaveBeenCalled()
   expect(db.rpc.mock.calls[0]).toEqual(db.rpc.mock.calls[1])
 
   expect(db.rpc).toHaveBeenCalledWith('save_resume_version_once', {
@@ -76,13 +70,10 @@ it('快捷保存回执异常时沿用同一活动版本和操作号，确认后�
     p_resume_id: id,
     p_kind: 'quick',
     p_command: {
-      base_updated_at: original.updated_at,
-      active_id: 7,
       version_name: '归档',
     },
   })
 
-  result(baseline)
   respond(false)
   await mutations.createNextResumeVersion(id, '归档')
 
@@ -92,7 +83,7 @@ it('快捷保存回执异常时沿用同一活动版本和操作号，确认后�
 })
 
 it.each(['manual', 'ai_optimize'] as const)(
-  '保存 %s 丢响应后复用原意图，修改标签不能复用，重放成功不阻止下一次保存',
+  '保存 %s 只提交正文摘要和修订用于去重，不保留浏览器操作日志',
   async (source_type) => {
     const save = (name = '初稿') =>
       mutations.createResumeHistoryVersion({
@@ -108,9 +99,8 @@ it.each(['manual', 'ai_optimize'] as const)(
     reject('断网')
     await expect(save('终稿')).rejects.toThrow('未能确认')
 
-    expect(db.rpc.mock.calls[0][1].p_operation).not.toBe(
-      db.rpc.mock.calls[1][1].p_operation,
-    )
+    expect(db.rpc.mock.calls[0][1].p_operation).toBeNull()
+    expect(db.rpc.mock.calls[1][1].p_command.version_name).toBe('终稿')
 
     respond(true)
 
@@ -123,9 +113,8 @@ it.each(['manual', 'ai_optimize'] as const)(
     respond(false)
     await save()
 
-    expect(db.rpc.mock.calls[3][1].p_operation).not.toBe(
-      db.rpc.mock.calls[0][1].p_operation,
-    )
+    expect(db.rpc.mock.calls[3][1].p_operation).toBeNull()
+    expect(db.from).not.toHaveBeenCalled()
   },
 )
 
@@ -179,32 +168,36 @@ it('缺失恢复查询或返回不完整回执均不视为空列表，重新读�
     version_exists: true,
   }
 
-  reject('未找到恢复回执查询', { code: 'PGRST202' })
+  const page = { items: [], total: 0, latest: null }
 
-  await expect(pendingResumeRestores('owner', id)).rejects.toMatchObject({
-    code: 'PGRST202',
-  })
+  const read = () =>
+    listHistoryVersionPage(
+      id,
+      { keyword: '', sort: 'newest', milestoneOnly: false, source: 'all' },
+      0,
+    )
 
-  result([{ ...receipt, still_current: null }])
-  await expect(pendingResumeRestores('owner', id)).rejects.toThrow()
+  reject('未找到时间线查询', { code: 'PGRST202' })
+  await expect(read()).rejects.toMatchObject({ code: 'PGRST202' })
+  result({ ...page, pending: [{ ...receipt, still_current: null }] })
+  await expect(read()).resolves.toMatchObject({ pending: null })
   await acknowledgeResumeRestores('owner', id, [])
+  result({ ...page, pending: [receipt] })
 
-  expect(db.rpc.mock.calls).toEqual([
-    ['pending_resume_restores', { p_resume_id: id }],
-    ['pending_resume_restores', { p_resume_id: id }],
-  ])
-
-  result([receipt])
-
-  const pending = await pendingResumeRestores('owner', id)
+  const { pending } = await read()
 
   expect(pending).toEqual([receipt])
+
+  expect(db.rpc.mock.calls.map(([name]) => name)).toEqual(
+    Array(3).fill('list_history_version_page'),
+  )
+
   result(null)
 
   await acknowledgeResumeRestores(
     'owner',
     id,
-    pending.map((row) => row.operation_id),
+    pending!.map((row) => row.operation_id),
   )
 
   expect(db.rpc).toHaveBeenLastCalledWith('acknowledge_resume_restores', {
@@ -429,7 +422,7 @@ it('分享读取保留版本正文和修订信息，同时限定用户、简历�
   )
 })
 
-it('回执账号、操作或版本不一致时不发布通知，页面只临时保留摘要和操作标记', async () => {
+it('普通保存拒绝无效的结果，浏览器不写入操作日志或正文', async () => {
   const storage = new Map<string, string>()
 
   vi.stubGlobal('sessionStorage', {
@@ -474,7 +467,7 @@ it('回执账号、操作或版本不一致时不发布通知，页面只临时�
     await expect(save()).rejects.toThrow('未能确认')
   }
 
-  expect(storage.size).toBe(1)
+  expect(storage.size).toBe(0)
   expect(JSON.stringify([...storage])).not.toMatch(/待核实的备注|个人正文/)
   expect(notify).not.toHaveBeenCalled()
   reply({})

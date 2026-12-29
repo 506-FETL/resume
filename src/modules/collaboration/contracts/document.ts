@@ -12,6 +12,7 @@ export interface SessionConnection {
     activationId: number
     adapter: {
       readonly peerId?: string
+      readonly richText?: import('./rich-text').RichTextInbox
       whenReady(): Promise<unknown>
       isReady(): boolean
       getPeers(): CollaborationPeer[]

@@ -1,5 +1,5 @@
 import { readAssistantCanvasPreferences } from '@/modules/assistant/store/preferences/canvas-preferences'
-import useAssistantStore from '../../../store'
+import useAssistantStore from '@/modules/assistant/store'
 import type { AiUserReference } from '@/modules/assistant/contracts/types'
 import { Archive, Briefcase, FileText, Plus, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'

@@ -1,3 +1,4 @@
+import { serveTemplate } from '../../support/playwright/template'
 import { expect, test } from '../../support/playwright/test'
 import { waitForAssistant } from '../fixtures/assistant/actions'
 import { makeLink, serveLinks } from './share-center-data'
@@ -12,6 +13,7 @@ for (const width of [390, 1366]) {
       const link = makeLink(1, '历史链接')
 
       await serveLinks(page, baseURL, [link])
+      await serveTemplate(page)
       await page.goto('/tests/browser/fixtures/assistant/assistant.html')
       await waitForAssistant(page)
 
@@ -37,9 +39,16 @@ for (const width of [390, 1366]) {
       })
 
       await page.route(
-        rest + '/rpc/freeze_share_version_tracked?*',
+        'https://p0.invalid/functions/v1/resume-share*',
         (route) => {
-          requests.push(route.request().postDataJSON())
+          const { command, op } = route.request().postDataJSON()
+
+          if (op !== 'create_release') return route.fallback()
+
+          requests.push({
+            p_operation_id: command.p_operation_id,
+            p_snapshot: command.p_freeze.snapshot,
+          })
 
           return route.fulfill({
             status: 504,

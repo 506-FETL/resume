@@ -189,19 +189,8 @@ registerTool({
           if (receipt.status === 'unconfirmed') throw receipt.error
 
           acknowledgeResumeRestores(ownerId, resumeId, [operationId]).catch(
-            () => undefined,
+            () => console.warn('恢复已完成，未能确认已读标记'),
           )
-
-          // 历史版本全量恢复已清空远端 Yjs 持久化态；若该简历当前开着协作会话，同步停用避免旧内存态覆盖。
-          import('@/modules/collaboration/flows/session')
-            .then(({ useCollaborationStore }) => {
-              const collab = useCollaborationStore.getState()
-
-              if (collab.resumeId === resumeId && collab.phase !== 'idle') {
-                return collab.stopSharing({ silent: true, bestEffort: true })
-              }
-            })
-            .catch(() => undefined)
 
           return { ok: true, resumeId, restoredFrom: target.version_no }
         },

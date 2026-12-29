@@ -9,9 +9,9 @@ import {
 } from '@/modules/resume/contracts/schema/config/theme'
 import { templateKey } from '@/modules/template/contracts/catalog-keys'
 import { cn } from '@/lib/utils'
-import useResumeConfigStore from '@/store/resume/config'
-import useResumeStore from '@/store/resume/form'
-import { useResumeTemplateStore } from '@/store/resume-template'
+import useResumeConfigStore from '@/modules/resume/store/config'
+import useResumeStore from '@/modules/resume/store/form'
+import { useResumeTemplateStore } from '@/modules/template/store'
 import { useTemplateCatalogEntry } from '../../hooks/templates/use-template-catalog-entry'
 import { useTemplateCatalogDetails } from '../../template-switch/const'
 import { useTemplateSwitchStore } from '../../template-switch/store'
@@ -159,9 +159,7 @@ export function TemplateRow({ disabled }: { disabled: boolean }) {
           size='sm'
           disabled={disabled}
           onClick={() => {
-            if (
-              useTemplateSwitchStore.getState().undoTemplate(undo.operationId)
-            )
+            if (useTemplateSwitchStore.getState().undoTemplate(undo))
               toast.success('已撤销模板更换')
             else toast.info('简历状态已变化，无法撤销这次更换')
           }}

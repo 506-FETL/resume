@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { CommentClient } from '@/modules/review/contracts/session'
-import type { createResumeCommentStore } from '@/modules/review/ui/store/create-store.ts'
+import type { createResumeCommentStore } from '@/modules/review/ui/store/create-store'
 
 export interface ResumeCommentContextValue {
   client: CommentClient

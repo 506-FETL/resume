@@ -46,7 +46,6 @@ export type SubmissionTarget = {
 export type SubmissionCorrection = {
   jobId: string
   reason: string
-  operationId: string
   expectedSupplementedAt: string | null
 } & SavedMaterial
 
@@ -78,7 +77,7 @@ export interface SubmissionRevision {
   id: string
   submission_id: string
   created_at: string
-  reason: string
+  reason: string | null
 }
 
 export type JobSubmissionMaterial = {

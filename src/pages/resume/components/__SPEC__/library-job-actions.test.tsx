@@ -3,17 +3,18 @@ import { StrictMode, useState, type ComponentProps } from 'react'
 import { Link, MemoryRouter, useLocation } from 'react-router-dom'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { CreationJob } from '@/modules/resume/flows/creation/components/job-step'
-import { JobContextGate } from '@/modules/tracker/flows/components/job-context'
+import { CreationJob } from '@/modules/resume/creation/components/job-step'
+import { JobContextGate } from '@/app/job-context'
 import { JdVariantDialog } from '@/modules/optimization/flows/components/jd-variant/components/generator-dialog'
-import variants from '@/modules/optimization/flows/variants'
+import variants from '@/modules/optimization/store'
 import * as offlineReads from '@/modules/resume/adapters/indexeddb/queries'
-import current from '@/store/resume/current'
+import current from '@/modules/resume/store/current'
 import type { GenerationScope } from '@/modules/optimization/contracts/variant'
-import user, { type SupabaseUser } from '@/store/user'
-import library from '@/store/resume-library'
-import share from '@/modules/share/flows/store'
-import { useJobContextStore } from '@/store/tracker/job-context'
+import user, { type SupabaseUser } from '@/modules/identity/store'
+import library from '@/modules/resume/library/store'
+import share from '@/modules/share/store'
+import quick, { getQuickResumeId } from '@/modules/share/store/quick-dialog'
+import { useJobContextStore } from '@/modules/tracker/store/job-context'
 import { useJobPreparation } from '../../hooks/use-job-preparation'
 import type {
   LibraryShareDialog,
@@ -168,6 +169,7 @@ afterEach(() => {
   for (const id of Object.keys(variants.getState().tasks))
     variants.getState().clearTask(id)
   library.setState(library.getInitialState())
+  quick.getState().closeDialog()
   share.setState(share.getInitialState())
 })
 
@@ -212,7 +214,7 @@ test.each(['customize', 'share'])(
     })
 
     expect(library.getState().derivePendingFor).toBeNull()
-    expect(share.getState().openForResumeId).toBeNull()
+    expect(getQuickResumeId()).toBeNull()
     fireEvent.click(link)
     await closeAction(action)
   },

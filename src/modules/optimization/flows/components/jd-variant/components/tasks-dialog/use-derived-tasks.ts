@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { discardLibraryDraft } from '@/modules/resume/flows/delete-library-resumes'
-import useResumeListStore from '@/store/resume-library'
-import useJdVariantStore from '@/modules/optimization/flows/variants'
+import useResumeListStore from '@/modules/resume/library/store'
+import useJdVariantStore from '@/modules/optimization/store'
 
 type RunningItem =
   | { parentResumeId: string; parentName: string; source: 'store' }
@@ -28,21 +28,17 @@ export function useDerivedTasks(
     loadError,
     loadPending,
     loadParents,
-    libraryActive,
     libraryParents,
     libraryParentErrors,
   } = useResumeListStore(
     useShallow((s) => ({
       libraryGeneration: s.libraryGeneration,
       auxiliaryRevision: s.libraryAuxiliaryRevision,
-      resumes: s.libraryActive ? s.libraryPendingItems : s.resumes,
-      loading: s.libraryActive ? s.libraryPendingLoading : s.loading,
-      loadError: s.libraryActive ? s.libraryPendingError : s.loadError,
-      loadPending: s.libraryActive
-        ? s.loadLibraryPendingItems
-        : s.loadUnpagedResumes,
+      resumes: s.libraryPendingItems,
+      loading: s.libraryPendingLoading,
+      loadError: s.libraryPendingError,
+      loadPending: s.loadLibraryPendingItems,
       loadParents: s.loadLibraryParents,
-      libraryActive: s.libraryActive,
       libraryParents: s.libraryParents,
       libraryParentErrors: s.libraryParentErrors,
     })),
@@ -50,7 +46,7 @@ export function useDerivedTasks(
 
   useEffect(() => {
     if (open) loadPending()
-  }, [open, loadPending, auxiliaryRevision])
+  }, [open, loadPending, auxiliaryRevision, libraryGeneration])
 
   const tasks = useJdVariantStore((s) => s.tasks)
   const clearTask = useJdVariantStore((s) => s.clearTask)
@@ -59,7 +55,7 @@ export function useDerivedTasks(
   const [pendingId, setPendingId] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!open || !libraryActive) return
+    if (!open) return
 
     const activeIds = Object.values(tasks)
       .filter((task) => task.phase === 'parsing' || task.phase === 'rewriting')
@@ -73,18 +69,17 @@ export function useDerivedTasks(
 
     if (activeIds.length || storedIds.length)
       loadParents([...activeIds, ...storedIds])
-  }, [open, libraryActive, resumes, tasks, loadParents, auxiliaryRevision])
+  }, [open, resumes, tasks, loadParents, auxiliaryRevision])
 
   const runningItems = useMemo<RunningItem[]>(() => {
     const resumeNameById = new Map(
-      [...Object.values(libraryActive ? libraryParents : {}), ...resumes]
+      [...Object.values(libraryParents), ...resumes]
         .filter((resume) => resume !== null)
         .map((resume) => [resume.resume_id, resume.display_name]),
     )
 
     function parentName(id: string) {
       if (resumeNameById.has(id)) return resumeNameById.get(id) || '未命名简历'
-      if (!libraryActive) return '未命名简历'
       if (libraryParentErrors[id]) return '来源名称读取失败'
       if (libraryParents[id] === null) return '来源简历已删除'
 
@@ -125,7 +120,7 @@ export function useDerivedTasks(
     }
 
     return [...storeRunning, ...dbRunning]
-  }, [tasks, resumes, libraryActive, libraryParents, libraryParentErrors])
+  }, [tasks, resumes, libraryParents, libraryParentErrors])
 
   const failed = useMemo(
     () => resumes.filter((r) => r.derived_status === 'failed'),
@@ -215,7 +210,7 @@ export function useDerivedTasks(
     runningTabRef,
     pendingId,
     runningItems,
-    parentErrors: libraryActive ? libraryParentErrors : {},
+    parentErrors: libraryParentErrors,
     loadParents,
     failed,
     tasks,

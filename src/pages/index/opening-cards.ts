@@ -1,5 +1,5 @@
-import useCurrentResumeStore from '@/store/resume/current'
-import useUserStore from '@/store/user'
+import useCurrentResumeStore from '@/modules/resume/store/current'
+import useUserStore from '@/modules/identity/store'
 import type { Resume } from './types'
 
 export function latestResumes(cloud: Resume[], local: Resume[]) {

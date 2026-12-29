@@ -1,11 +1,11 @@
-import { isDeletingResume } from '@/store/resume-library/actions/delete-resumes'
-import useCurrentResumeStore from '@/store/resume/current'
-import { hasOfflineActivity } from '@/store/resume/offline-activity'
+import { isDeletingResume } from '@/modules/resume/library/store/actions/delete-resumes'
+import useCurrentResumeStore from '@/modules/resume/store/current'
+import { hasOfflineActivity } from '@/modules/resume/store/offline-activity'
 import { toast } from 'sonner'
-import { getOfflineResumeById } from '@/modules/library/adapters/local-documents'
+import { getOfflineResumeById } from '@/modules/resume/library/adapters/local-documents'
 import { loadComponent } from '@/lib/loading/load-component'
-import library from '@/store/resume-library'
-import type { ResumeItem } from '@/store/resume-library/items/item'
+import library from '@/modules/resume/library/store'
+import type { ResumeItem } from '@/modules/resume/library/store/items/item'
 
 const loadMigration = loadComponent(
   async () => {
@@ -215,17 +215,11 @@ export async function syncResumes(selectedIds: string[]) {
     if (!refreshCloud && !missing) return issues
 
     try {
-      const { libraryActive } = state()
-
       await state().invalidateLibrary()
 
       if (!current()) return
-      if (libraryActive) return issues
-
-      if (missing && state().showSyncDialog)
+      if (!state().libraryActive && missing && state().showSyncDialog)
         await state().loadLibraryOfflineOptions()
-      if (refreshCloud && current())
-        await state().refreshUnpagedCloudResumes(current)
     } catch {
       if (current()) toast.error('云端列表刷新失败，请刷新页面查看已同步简历')
     }

@@ -24,7 +24,7 @@ import {
 } from '@/modules/experience/adapters/remote/api'
 import type { ExperienceSourceReference } from '@/modules/experience/contracts/types'
 import { useResumeOptions } from './use-resume-options'
-import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
+import { useExperienceSourcesStore } from '@/modules/experience/store'
 import { experienceError } from '../library/utils'
 
 export function ExperienceResumeRelations({

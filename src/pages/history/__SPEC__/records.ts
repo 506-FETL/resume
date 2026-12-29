@@ -10,7 +10,6 @@ const db = vi.hoisted(() => ({
   prepareDelete: vi.fn(),
   remove: vi.fn(),
   restore: vi.fn(),
-  pending: vi.fn(),
   acknowledge: vi.fn(),
   jobs: vi.fn(),
   from: vi.fn(),
@@ -19,7 +18,7 @@ const db = vi.hoisted(() => ({
   listeners: new Set<(now: object, previous: object) => void>(),
 }))
 
-vi.mock('@/store/user', () => ({
+vi.mock('@/modules/identity/store', () => ({
   default: Object.assign((read: (s: object) => unknown) => read(db.user), {
     getState: () => db.user,
     subscribe: (listener: (now: object, previous: object) => void) => {
@@ -57,7 +56,6 @@ vi.mock('@/modules/resume/adapters/history/commands', () => ({
   updateResumeHistoryVersion: db.update,
   prepareHistoryVersionDeletion: db.prepareDelete,
   deleteResumeHistoryVersion: db.remove,
-  pendingResumeRestores: db.pending,
   acknowledgeResumeRestores: db.acknowledge,
 }))
 
@@ -111,6 +109,7 @@ export function version(no: number) {
 }
 
 export const first = {
+  pending: [],
   total: 3,
   items: [version(3), version(2)],
   latest: version(3),
@@ -126,7 +125,6 @@ export const oldSnapshot = buildResumeSnapshot({
 export function setupDB() {
   vi.clearAllMocks()
   db.resume.mockResolvedValue(record)
-  db.pending.mockResolvedValue([])
   db.acknowledge.mockResolvedValue(undefined)
 
   db.timeline.mockImplementation(async (_id, _filter, page) =>

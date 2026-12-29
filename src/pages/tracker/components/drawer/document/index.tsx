@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { createDeferredComponent } from '@/components/deferred-content'
 import PreparationActions from './preparation-actions'
 import { jobContextUrl } from '@/routes/tracker/job-context-url'
@@ -47,7 +48,7 @@ export default function DrawerDocument() {
   } = useTrackerResumePreview(resumeId, true)
 
   useEffect(() => {
-    if (resumeId) SharedResumePreview.preload().catch(() => {})
+    if (resumeId) SharedResumePreview.preload().catch(backgroundFailure.script)
   }, [resumeId])
 
   const [binding, setBinding] = useState(false)

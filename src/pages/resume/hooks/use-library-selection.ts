@@ -7,8 +7,8 @@ import {
   useState,
   type RefObject,
 } from 'react'
-import type { ResumeItem } from '@/store/resume-library/items/item'
-import useResumeListStore from '@/store/resume-library'
+import type { ResumeItem } from '@/modules/resume/library/store/items/item'
+import useResumeListStore from '@/modules/resume/library/store'
 import { toast } from 'sonner'
 
 type Selection = Pick<

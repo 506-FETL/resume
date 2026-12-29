@@ -24,7 +24,10 @@ export async function listTrackerCompanies(
   return data
 }
 
-export async function readCompanyPositionHints(owner: string, ids: string[]) {
+export async function readCompanyPositionHints(
+  owner: string,
+  ids: string[],
+): Promise<Record<string, string | null>> {
   const { data, error, status } = await supabase
     .from('tracker_companies')
     .select('id,company(position)')

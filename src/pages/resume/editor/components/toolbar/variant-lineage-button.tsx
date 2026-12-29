@@ -10,9 +10,9 @@ import { ContentSkeleton } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
 import { PopoverContent } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
-import useResumeListStore from '@/store/resume-library'
-import useCurrentResumeStore from '@/store/resume/current'
-import useResumeStore from '@/store/resume/form'
+import useResumeListStore from '@/modules/resume/library/store'
+import useCurrentResumeStore from '@/modules/resume/store/current'
+import useResumeStore from '@/modules/resume/store/form'
 
 export function VariantLineagePopover({
   triggerRef,
@@ -44,8 +44,10 @@ export function VariantLineagePopover({
   )
 
   const handleOpen = (id: string) => {
-    const { libraryParents, resumes } = useResumeListStore.getState()
-    const target = libraryParents[id] ?? resumes.find((r) => r.resume_id === id)
+    const { libraryParents, libraryItems } = useResumeListStore.getState()
+
+    const target =
+      libraryParents[id] ?? libraryItems.find((r) => r.resume_id === id)
 
     setCurrentResume(id, target?.type ?? 'default')
     navigate('/resume/editor')

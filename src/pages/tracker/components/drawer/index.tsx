@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { useJobDrawer } from './use-job-drawer'
 import { DrawerActionMenu } from './action-menu'
@@ -110,7 +111,7 @@ function JobDrawer({ opener }: { opener?: HTMLElement | null }) {
 
     // Radix 在 pointer down 时切换值，早于浏览器默认聚焦，先移出退出面板。
     tabElementsRef.current.get(value)?.focus({ preventScroll: true })
-    flushWorkflow(selectedJob.id).catch(() => {})
+    flushWorkflow(selectedJob.id).catch(backgroundFailure.save)
     setActiveTab(value)
   }
 
@@ -183,7 +184,7 @@ function JobDrawer({ opener }: { opener?: HTMLElement | null }) {
                 <ProgressTimeline
                   viewingStage={viewingStage}
                   onStageClick={(stage) => {
-                    flushWorkflow(selectedJob.id).catch(() => {})
+                    flushWorkflow(selectedJob.id).catch(backgroundFailure.save)
                     setViewingStage(stage === selectedJob.status ? null : stage)
                     handleTabChange('interview')
                   }}

@@ -11,6 +11,7 @@ const sourceBatch = z.array(z.uuid()).max(100)
 export async function readExperienceSourceMetadata(
   sourceIds: string[],
   signal?: AbortSignal,
+  expectedOwner?: string,
 ): Promise<{ items: ExperienceSourceMetadata[]; missingIds: string[] }> {
   if (!sourceIds.length) return { items: [], missingIds: [] }
 
@@ -18,7 +19,7 @@ export async function readExperienceSourceMetadata(
 
   signal?.throwIfAborted()
 
-  if (!owner)
+  if (!owner || (expectedOwner && owner.id !== expectedOwner))
     throw new ExperienceSourceError('请先登录后使用职业档案。', 'unauthorized')
 
   if (!sourceBatch.safeParse(sourceIds).success)

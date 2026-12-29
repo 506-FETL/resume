@@ -6,8 +6,8 @@ import {
 } from '@/modules/optimization/domain/ats/assessment-input'
 import { isAtsFindingPending } from '@/modules/optimization/domain/ats/status'
 import { resumeHtmlToText } from '@/lib/html/resume-text'
-import get from 'lodash/get'
-import toPath from 'lodash/toPath'
+import get from 'es-toolkit/compat/get'
+import toPath from 'es-toolkit/compat/toPath'
 import {
   normalizeDateRange,
   normalizeDateToken,

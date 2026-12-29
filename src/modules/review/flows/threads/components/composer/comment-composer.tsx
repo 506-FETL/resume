@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
@@ -48,7 +49,7 @@ export function CommentComposer({
 
         if (!valid || disabled || submitDisabled || pending) return
 
-        onSubmit(value.trim()).catch(() => undefined)
+        onSubmit(value.trim()).catch(backgroundFailure.save)
       }}
     >
       <Textarea

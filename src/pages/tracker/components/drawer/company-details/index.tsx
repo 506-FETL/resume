@@ -39,11 +39,11 @@ import {
   getTrackerErrorMessage,
 } from '@/modules/tracker/contracts/errors'
 import { APPLICATION_STATUS_CONFIG } from '../../../const'
-import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
+import { isTrackerAccountScopeError } from '@/modules/tracker/store/account-scope'
 import useTrackerStore from '../../../store'
-import { invalidateCompany } from '@/store/tracker/company-reads'
+import { invalidateCompany } from '@/modules/tracker/store/company-reads'
 import { openTrackerTarget } from '../../../store/open-target'
-import { COMPANY_POLICY_LABELS } from '@/store/tracker/companies'
+import { COMPANY_POLICY_LABELS } from '@/modules/tracker/store/companies'
 
 export function CompanyDetails({ job }: { job: JobApplication }) {
   const [open, setOpen] = useState(false)

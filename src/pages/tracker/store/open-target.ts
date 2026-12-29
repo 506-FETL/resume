@@ -1,9 +1,9 @@
 import { toast } from 'sonner'
-import useTrackerStore from '@/store/tracker/state'
+import useTrackerStore from '@/modules/tracker/store'
 import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/store/tracker/account-scope'
+} from '@/modules/tracker/store/account-scope'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 export async function openTrackerTarget(id: string) {

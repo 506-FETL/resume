@@ -73,31 +73,29 @@ export async function business(env) {
 
     assert(uuid.test(conversation), '专用验收账户缺少助手会话')
 
-    const [cards, history, receipts, messages, jobs, reports] =
-      await Promise.all([
-        read('rpc/get_share_management_cards', {
-          p_keyword: '',
-          p_resume_ids: [id],
-          p_status: 'all',
-          p_page: 1,
-        }),
-        read('rpc/list_history_version_page', {
-          p_resume_id: id,
-          p_keyword: '',
-          p_source: 'all',
-          p_milestone_only: false,
-          p_oldest_first: false,
-          p_page: 0,
-        }),
-        read('rpc/pending_resume_restores', { p_resume_id: id }),
-        read(
-          'ai_messages?select=revision&conversation_id=eq.' +
-            conversation +
-            '&limit=1',
-        ),
-        read('company?select=id,board_rank&limit=1'),
-        read('ats?select=id,resume_id&limit=1'),
-      ])
+    const [cards, history, messages, jobs, reports] = await Promise.all([
+      read('rpc/get_share_management_cards', {
+        p_keyword: '',
+        p_resume_ids: [id],
+        p_status: 'all',
+        p_page: 1,
+      }),
+      read('rpc/list_history_version_page', {
+        p_resume_id: id,
+        p_keyword: '',
+        p_source: 'all',
+        p_milestone_only: false,
+        p_oldest_first: false,
+        p_page: 0,
+      }),
+      read(
+        'ai_messages?select=revision&conversation_id=eq.' +
+          conversation +
+          '&limit=1',
+      ),
+      read('company?select=id,board_rank&limit=1'),
+      read('ats?select=id,resume_id&limit=1'),
+    ])
 
     const form = new FormData()
 
@@ -118,7 +116,7 @@ export async function business(env) {
       '职业档案函数未返回有效列表',
     )
 
-    verifyBusiness({ cards, history, receipts, conversations, messages })
+    verifyBusiness({ cards, history, conversations, messages })
 
     assert(
       cards.some((card) => card.resume_id === id) &&
@@ -135,13 +133,7 @@ export async function business(env) {
   }
 }
 
-export function verifyBusiness({
-  cards,
-  history,
-  receipts,
-  conversations,
-  messages,
-}) {
+export function verifyBusiness({ cards, history, conversations, messages }) {
   const one = (items, field) =>
     Array.isArray(items) &&
     items.length > 0 &&
@@ -151,8 +143,8 @@ export function verifyBusiness({
 
   assert(
     one(history?.items, 'version_no') &&
-      Array.isArray(receipts) &&
-      receipts.every(
+      Array.isArray(history.pending) &&
+      history.pending.every(
         (row) =>
           typeof row.operation_id === 'string' &&
           typeof row.still_current === 'boolean',

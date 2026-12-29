@@ -3,9 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useResumePrint } from '@/modules/template/ui/pagination/use-resume-print'
 import { DEFAULT_RESUME_FONT_FAMILY_NAME } from '@/modules/resume/contracts/schema/config/font'
 import { buildResumeShareSnapshotSource } from '@/modules/share/flows/publication/source'
-import useCurrentResumeStore from '@/store/resume/current'
-import useResumeExportStore from '@/store/resume/export'
-import useResumeStore from '@/store/resume/form'
+import useCurrentResumeStore from '@/modules/resume/store/current'
+import useResumeExportStore from '@/modules/resume/store/export'
+import useResumeStore from '@/modules/resume/store/form'
 import { useResumeDisplayName } from '../../hooks/document/use-resume-display-name'
 
 export function useWorkspaceDocument() {

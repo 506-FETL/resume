@@ -1,8 +1,21 @@
+import { z } from 'zod'
 import supabase from '@/lib/transport/supabase/client'
 import type {
   HistoryTimelineFilter,
   HistoryVersionPage,
 } from '../../../contracts/history-list'
+
+const pending = z.array(
+  z.object({
+    operation_id: z.uuid(),
+    target_no: z.number().int().positive(),
+    restored_id: z.number().int().positive(),
+    still_current: z.boolean(),
+    version_exists: z.boolean(),
+  }),
+)
+
+export type PendingRestores = z.infer<typeof pending> | null
 
 export async function listHistoryVersionPage(
   resumeId: string,
@@ -20,5 +33,10 @@ export async function listHistoryVersionPage(
 
   if (error) throw error
 
-  return data as HistoryVersionPage
+  const parsed = pending.safeParse(data?.pending)
+
+  return {
+    ...(data as HistoryVersionPage),
+    pending: parsed.success ? parsed.data : null,
+  }
 }

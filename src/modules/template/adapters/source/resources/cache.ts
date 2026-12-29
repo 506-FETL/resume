@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { MAX_CACHE_BYTES, resourceBytes } from '../../../domain/resource-budget'
 import type { DBSchema, IDBPDatabase } from 'idb'
 import { openDB, unwrap } from 'idb'
@@ -13,7 +14,6 @@ export interface TemplateResourceCache {
   get: (key: string) => Promise<CachedResource | undefined>
   set: (record: CachedResource) => Promise<void>
   delete: (key: string) => Promise<void>
-  retain?: (key: string) => () => void
 }
 
 interface CacheUsage {
@@ -33,27 +33,18 @@ interface TemplateCacheDB extends DBSchema {
 
 export const MAX_CACHE_RECORDS = 128
 
-function cacheEvictions(
-  records: CacheUsage[],
-  retained: ReadonlyMap<string, number>,
-  incoming: string,
-) {
+function cacheEvictions(records: CacheUsage[]) {
   let bytes = records.reduce((total, record) => total + record.bytes, 0)
   let count = records.length
   const removed: string[] = []
 
   for (const record of records.sort((a, b) => a.savedAt - b.savedAt)) {
     if (count <= MAX_CACHE_RECORDS && bytes <= MAX_CACHE_BYTES) break
-    if (retained.has(record.key)) continue
 
     removed.push(record.key)
     bytes -= record.bytes
     count--
   }
-
-  // 全部候选项都在使用时，内存仍持有新资源，磁盘拒绝超额写入。
-  if (count > MAX_CACHE_RECORDS || bytes > MAX_CACHE_BYTES)
-    removed.push(incoming)
 
   return removed
 }
@@ -77,7 +68,6 @@ async function bestEffort<T>(operation: Promise<T>, fallback: T): Promise<T> {
 }
 
 export function createTemplateCache(namespace: string): TemplateResourceCache {
-  const retained = new Map<string, number>()
   let pending: Promise<IDBPDatabase<TemplateCacheDB>> | undefined
 
   const database = () => {
@@ -119,7 +109,7 @@ export function createTemplateCache(namespace: string): TemplateResourceCache {
           }
         },
         blocking() {
-          pending?.then((db) => db.close()).catch(() => {})
+          pending?.then((db) => db.close()).catch(backgroundFailure.cleanup)
           pending = undefined
         },
         terminated() {
@@ -136,16 +126,6 @@ export function createTemplateCache(namespace: string): TemplateResourceCache {
   }
 
   return {
-    retain(key) {
-      retained.set(key, (retained.get(key) ?? 0) + 1)
-
-      return () => {
-        const count = (retained.get(key) ?? 1) - 1
-
-        if (count > 0) retained.set(key, count)
-        else retained.delete(key)
-      }
-    },
     get: (key) =>
       bestEffort(
         database().then((db) => db.get('resources', key)),
@@ -177,11 +157,7 @@ export function createTemplateCache(namespace: string): TemplateResourceCache {
 
           await usage.put({ key: record.key, savedAt: record.savedAt, bytes })
 
-          const evictions = cacheEvictions(
-            await usage.getAll(),
-            retained,
-            record.key,
-          )
+          const evictions = cacheEvictions(await usage.getAll())
 
           const writes = evictions.flatMap((key) => [
             resources.delete(key),

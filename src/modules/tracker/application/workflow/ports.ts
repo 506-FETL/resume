@@ -70,8 +70,6 @@ export interface WorkflowReads {
   ): Promise<JobApplication[]>
 }
 
-export type SubmissionCleanupOutcome = 'cleared' | 'pending' | 'unknown'
-
 export interface WorkflowCommands {
   updateCompany(
     id: string,
@@ -82,11 +80,7 @@ export interface WorkflowCommands {
   deleteCompany(
     target: JobDeletionTarget,
     guard: TrackerRequestGuard,
-  ): Promise<{ cleanupPending: boolean }>
-  cleanupDeletedSubmissionFiles(
-    ownerId: string,
-    guard: TrackerRequestGuard,
-  ): Promise<SubmissionCleanupOutcome>
+  ): Promise<void>
   reopenTrackerProcess(
     input: ReopenProcessInput,
     guard: TrackerRequestGuard,

@@ -1,4 +1,4 @@
-import { getOfflineResumeById } from '@/modules/library/adapters/local-documents'
+import { getOfflineResumeById } from '@/modules/resume/library/adapters/local-documents'
 import { readOfflineResumeRevision } from '@/modules/resume/adapters/indexeddb/queries'
 import { getOrderedOfflineResumeIds } from '@/modules/resume/adapters/indexeddb/library-index'
 import {
@@ -11,7 +11,7 @@ import {
   readResumePreview,
 } from '@/modules/resume/adapters/supabase/preview-options'
 import { readOwnedResumeRevision } from '@/modules/resume/adapters/supabase/owned-metadata'
-import { ensureCloudResumeTemplateBinding } from '@/modules/library/adapters/cloud-documents'
+import { ensureCloudResumeTemplateBinding } from '@/modules/resume/library/adapters/cloud-documents'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 
 export interface CanvasResume {

@@ -4,7 +4,7 @@ import type {
   AiMessage,
 } from '@/modules/assistant/contracts/types'
 import type { ConversationCursor } from '@/modules/assistant/contracts/history'
-import type { AssistantStore } from '../state'
+import type { AssistantStore } from '..'
 
 export interface HistorySlice {
   nextConversationCursor: ConversationCursor | null

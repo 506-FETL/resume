@@ -1,21 +1,21 @@
-import useResumeListStore from '@/store/resume-library'
-import useCurrentResumeStore from '@/store/resume/current'
-import useResumeStore from '@/store/resume/form'
+import useResumeListStore from '@/modules/resume/library/store'
+import useCurrentResumeStore from '@/modules/resume/store/current'
+import useResumeStore from '@/modules/resume/store/form'
 
 export function useResumeDisplayName() {
   const resumeId = useCurrentResumeStore((state) => state.resumeId)
 
   const cached = useResumeListStore((state) => {
     const page = state.libraryItems.find((item) => item.resume_id === resumeId)
-    const all = state.resumes.find((item) => item.resume_id === resumeId)
+    const source = resumeId ? state.libraryParents[resumeId] : null
 
-    if (!page) return all
+    if (!page) return source
     if (
-      all?.updated_at &&
+      source?.updated_at &&
       page.updated_at &&
-      Date.parse(all.updated_at) > Date.parse(page.updated_at)
+      Date.parse(source.updated_at) > Date.parse(page.updated_at)
     )
-      return all
+      return source
 
     return page
   })

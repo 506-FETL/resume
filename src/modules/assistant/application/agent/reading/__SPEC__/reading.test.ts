@@ -23,7 +23,7 @@ const { read, original, view, content } = vi.hoisted(() => ({
   content: vi.fn(),
 }))
 
-vi.mock('@/modules/experience/flows/sources', () => ({
+vi.mock('@/modules/experience/store', () => ({
   useExperienceSourcesStore: { getState: () => ({ read, original }) },
 }))
 

@@ -60,6 +60,13 @@ export function describeTrackerActivity(
   activity: TrackerActivity,
 ): TrackerActivity {
   if (
+    activity.type === 'workflow_resume' &&
+    activity.resume_details &&
+    !activity.label
+  )
+    return { ...activity, label: '恢复流程' }
+
+  if (
     activity.type !== 'status_change' ||
     activity.from_stage === undefined ||
     activity.to_stage === undefined

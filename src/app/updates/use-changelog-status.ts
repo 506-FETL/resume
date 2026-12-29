@@ -1,6 +1,6 @@
 import { LATEST_CHANGELOG_ENTRY } from '@/routes/updates/changelog-release'
 import { useChangelogStore } from '@/store/changelog'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 
 export function useChangelogStatus() {
   const account = useUserStore((state) =>

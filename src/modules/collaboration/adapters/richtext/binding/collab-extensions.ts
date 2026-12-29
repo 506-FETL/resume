@@ -67,11 +67,14 @@ const DedupeCollaborationCaret = CollaborationCaret.extend({
             awareness.states as Map<number, AwarenessLikeState>,
           )
 
-          awareness.on('update', () => {
+          const update = () => {
             this.storage.users = awarenessStatesToArray(
               awareness.states as Map<number, AwarenessLikeState>,
             )
-          })
+          }
+
+          awareness.on('update', update)
+          this.editor.on('destroy', () => awareness.off('update', update))
 
           return awareness
         })(),

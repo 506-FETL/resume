@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { normalizePath, paths } from '../policy'
 import { hasAuthCallback } from '@/modules/identity/adapters/callback'
 import { isCloudResumeId } from '@/modules/resume/contracts/identity'
@@ -34,7 +35,10 @@ export function selectHistoryPage(
 
   visit = current
 
-  Promise.all([import('@/store/user'), import('@/store/resume/current')])
+  Promise.all([
+    import('@/modules/identity/store'),
+    import('@/modules/resume/store/current'),
+  ])
     .then(([{ default: users }, { default: resumes }]) => {
       if (visit !== current) return
 
@@ -47,7 +51,7 @@ export function selectHistoryPage(
           return
         }
 
-        preload?.().catch(() => {})
+        preload?.().catch(backgroundFailure.script)
 
         if (!jobId && !hasAuthCallback)
           prepareHistoryTarget(owner, null, resumes.getState().resumeId)
@@ -59,7 +63,7 @@ export function selectHistoryPage(
 
       prepare()
     })
-    .catch(() => {})
+    .catch(backgroundFailure.script)
 }
 
 export function prepareHistoryTarget(
@@ -90,21 +94,28 @@ export function prepareHistoryTarget(
 
   const active = () => current === visit && current.target === target
 
-  Promise.all([import('@/pages/history/store/options'), import('@/store/user')])
+  Promise.all([
+    import('@/pages/history/store/options'),
+    import('@/modules/identity/store'),
+  ])
     .then(([options, { default: users }]) => {
       if (!active() || users.getState().currentUser?.id !== owner) return
 
       current.releaseOptions = options.resetHistoryOptions
 
-      if (!resumeId)
-        return options.useResumeOptions.getState().load(owner, 'probe')
+      if (!resumeId) return options.preloadResumeOptions(owner)
     })
-    .catch(() => {})
+    .catch(backgroundFailure.request)
 
   if (resumeId) {
-    import('@/pages/history/components/workspace').catch(() => {})
+    import('@/pages/history/components/workspace').catch(
+      backgroundFailure.script,
+    )
 
-    Promise.all([import('@/pages/history/store'), import('@/store/user')])
+    Promise.all([
+      import('@/pages/history/store'),
+      import('@/modules/identity/store'),
+    ])
       .then(([{ default: history }, { default: users }]) => {
         if (!active() || users.getState().currentUser?.id !== owner) return
 

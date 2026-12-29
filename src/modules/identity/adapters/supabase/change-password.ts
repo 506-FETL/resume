@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import supabase from '@/lib/transport/supabase/client'
 import { isolatedAuth } from './isolated-auth'
 
@@ -64,7 +65,8 @@ export async function changePassword(
     return 'updated'
   } finally {
     // 仅结束本次验证创建的临时会话。清理失败不能把已更新的密码报告为失败。
-    if (signedIn) await auth.signOut({ scope: 'local' }).catch(() => undefined)
+    if (signedIn)
+      await auth.signOut({ scope: 'local' }).catch(backgroundFailure.cleanup)
 
     await auth.stopAutoRefresh()
   }

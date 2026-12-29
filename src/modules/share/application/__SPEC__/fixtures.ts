@@ -94,20 +94,21 @@ export function creationPorts() {
         displayName: source.displayName,
       }),
     ),
-    freezeSaved: vi.fn<
-      Parameters<typeof bindReleaseCreation>[0]['freezeSaved']
-    >(async () => frozen),
+    projectFreeze: vi.fn<Ports['projectFreeze']>(async (freeze) => ({
+      ...frozen,
+      freeze,
+    })),
     issueToken: vi.fn(() => 'fixture'),
     issueOperationId: vi.fn(() => crypto.randomUUID()),
     inspect: vi.fn<Ports['inspect']>(async () => null),
     acknowledge: vi.fn<Ports['acknowledge']>(async () => {}),
     recoverFrozen: vi.fn<Ports['recoverFrozen']>(async () => frozen),
     resolveSource: vi.fn<Ports['resolveSource']>(async () => frozen),
-    insert: vi.fn<Parameters<typeof bindReleaseCreation>[0]['insert']>(
-      async () => 'share',
-    ),
-    activate: vi.fn<Ports['activate']>(async () => created.settings_revision),
-    read: vi.fn(async (): Promise<ResumeShareRecord> => created),
-    cancelPending: vi.fn<Ports['cancelPending']>(async () => {}),
+    insert: vi.fn<Ports['insert']>(async (_, __, policy) => ({
+      ...created,
+      token: policy.token,
+      has_password: Boolean(policy.password),
+      label: policy.label,
+    })),
   } satisfies Parameters<typeof bindReleaseCreation>[0]
 }

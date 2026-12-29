@@ -1,5 +1,5 @@
 import type { LinkCheckpoint } from '@/modules/share/contracts/publication'
-import { readShareGeneration } from '../store'
+import { readShareGeneration } from '@/modules/share/store'
 
 // 核实和创建共用提交时的账户代次，切换账户后不能沿用旧结果。
 export function captureSubmission() {

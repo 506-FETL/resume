@@ -7,7 +7,7 @@ import {
   fireEvent,
 } from '@testing-library/react'
 import { afterEach, expect, test } from 'vitest'
-import config from '@/store/resume/config'
+import config from '@/modules/resume/store/config'
 import { useSpacingSettings } from '../use-spacing-settings'
 import { FINE_SPACING_FIELDS } from '../fields'
 

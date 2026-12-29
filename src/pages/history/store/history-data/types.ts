@@ -1,10 +1,10 @@
+import type { PendingRestores } from '@/modules/resume/adapters/history/queries/timeline'
 import type { VersionFilterCriteria } from '../../filter'
 import type {
   LatestHistoryVersion,
   HistoryVersionDeletion,
   ResumeHistoryVersionListItem,
   ResumeHistoryVersionRecord,
-  ResumeSnapshot,
 } from '@/modules/resume/contracts/history'
 import type { StoreApi } from 'zustand'
 import type {
@@ -21,8 +21,6 @@ export interface HistoryDataSlice {
   currentResume: HistoryCurrentResume | null
   versions: ResumeHistoryVersionListItem[]
   snapshotGeneration: number
-  snapshotCache: Record<number, ResumeSnapshot>
-  snapshotErrors: Record<number, string>
   error: string | null
   currentResumeLoading: boolean
   currentResumeError: string | null
@@ -46,7 +44,6 @@ export interface HistoryDataSlice {
   reload: () => Promise<void>
   reloadCurrentResume: () => Promise<void>
   reloadVersions: () => Promise<void>
-  loadVersionSnapshot: (id: number) => Promise<ResumeSnapshot | null>
   saveCurrentVersion: (
     draft: VersionMetadataDraft,
   ) => Promise<ResumeHistoryVersionRecord | null>
@@ -69,6 +66,8 @@ export type Set = StoreApi<HistoryStoreState>['setState']
 export type Get = StoreApi<HistoryStoreState>['getState']
 
 export interface TimelinePage {
+  pending: PendingRestores
+  latest: LatestHistoryVersion | null
   filter: VersionFilterCriteria
   page: number
   total: number
@@ -77,13 +76,6 @@ export interface TimelinePage {
 
 export interface HistoryRuntime {
   replaceKnownVersions: boolean
-  pages: Map<string, TimelinePage>
-  pageRequests: Map<
-    string,
-    Promise<TimelinePage & { latest: LatestHistoryVersion | null }>
-  >
-
   requestId: number
   accountId: string | null
-  snapshotRequests: Map<number, Promise<ResumeSnapshot | null>>
 }

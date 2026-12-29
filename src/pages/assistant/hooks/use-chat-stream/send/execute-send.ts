@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import {
   discardEmptyConversation,
   createConversation,
@@ -16,11 +17,11 @@ import {
   getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
   updateConversationDraft,
-} from '@/modules/assistant/flows/sessions'
-import useUserStore from '@/store/user'
+} from '@/modules/assistant/store'
+import useUserStore from '@/modules/identity/store'
 import { getErrorMessage } from '@/utils/error'
 import { DEFAULT_CONVERSATION_TITLE } from '../../../const'
-import useAssistantStore from '../../../store'
+import useAssistantStore from '@/modules/assistant/store'
 import { writeLastConversationId } from '../../../utils'
 import { TextPart } from '../../../components/message-bubble/text-part'
 
@@ -68,8 +69,11 @@ export async function executeSend(
     return 'paused'
 
   // 正文分包与会话准备并行，失败仍由回复区的重试入口处理。
-  TextPart.preload().catch(() => undefined)
-  import('@/modules/assistant/flows/tools/register').catch(() => undefined)
+  TextPart.preload().catch(backgroundFailure.script)
+
+  import('@/modules/assistant/flows/tools/register').catch(
+    backgroundFailure.script,
+  )
 
   // 1. 同步占用运行锁；重跑保留原消息，普通发送立即上屏。
   const turn = prepareQuestion(
@@ -94,7 +98,9 @@ export async function executeSend(
     }
   })
 
-  execution.completion.finally(unsubscribeIdentity).catch(() => undefined)
+  execution.completion
+    .finally(unsubscribeIdentity)
+    .catch(backgroundFailure.cleanup)
 
   const ownsView = () =>
     !identityChanged &&
@@ -194,7 +200,9 @@ export async function executeSend(
         controller.signal.aborted ||
         useAssistantStore.getState().abortController !== controller
       ) {
-        await discardEmptyConversation(conv).catch(() => undefined)
+        await discardEmptyConversation(conv).catch(() => {
+          console.warn('未能确认空会话是否已清理')
+        })
 
         if (useAssistantStore.getState().abortController === controller) {
           useAssistantStore.getState().removeMessage(localUser.id)

@@ -7,7 +7,7 @@ import {
   changed,
   user,
 } from '../../../../../lib/transport/supabase/__SPEC__/query-client'
-import { getAllResumesFromUser } from '../catalog/sync'
+import { getResumeLibraryPage } from '../catalog/library'
 import { SignOut } from '../../../../identity/adapters/supabase/auth'
 import * as ats from '../../../../optimization/adapters/ats'
 import * as mutations from '../../history/mutations'
@@ -17,7 +17,6 @@ import { fetchVariantTree } from '@/modules/optimization/adapters/lineage-servic
 import { buildResumeSnapshot } from '../../../domain/history/build-snapshot'
 import * as forms from '../form'
 import { deleteOwnedResumes } from '../deletion'
-import { resolveTemplateBinding } from '@/modules/template/application/lazy-defaults'
 import { DEFAULT_RESUME_APPEARANCE } from '../../../contracts/schema/config/appearance'
 import { deletionTarget, versionRow } from '../../history/__SPEC__/fixtures'
 import { getShareVersionOption } from '../catalog/share'
@@ -38,7 +37,7 @@ vi.mock('@/modules/template/application/runtime/resolve-template', () => ({
   resolveTemplate: async () => ({ appearanceDefaults: {} }),
 }))
 
-vi.mock('@/store/user', () => ({
+vi.mock('@/modules/identity/store', () => ({
   default: {
     subscribe: vi.fn(),
     getState: () => ({ currentUser: { id: 'owner' } }),
@@ -206,7 +205,7 @@ it('简历列表与增删失败时保留原错误，拒绝无效云端编号', a
   reject('读取失败')
 
   await expect(
-    getAllResumesFromUser(resolveTemplateBinding),
+    getResumeLibraryPage('owner', 'pending', 0),
   ).rejects.toMatchObject({
     message: '读取失败',
   })

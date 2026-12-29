@@ -1,5 +1,5 @@
 import { getUserDisplayName } from '@/modules/identity/flows/hooks/use-current-user'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import type {
   CommentAuthor,
   CommentThreadCounts,

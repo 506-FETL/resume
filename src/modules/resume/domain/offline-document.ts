@@ -1,5 +1,5 @@
 import { mergeField } from './field-merge'
-import isEqual from 'lodash/isEqual'
+import isEqual from 'es-toolkit/compat/isEqual'
 import type { PersistedResumeSnapshot } from '../contracts/schema/persisted'
 
 type Section = keyof PersistedResumeSnapshot

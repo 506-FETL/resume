@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type { RefObject } from 'react'
 import type { PendingCommentCreationSnapshot } from '@/modules/review/ui/store/types.ts'
 import { resolveCommentPermissions } from '@/modules/review/domain/permissions'
@@ -17,7 +18,7 @@ import { CommentsPanel } from './comments-panel'
 import { HighlightOverlay } from '../selection/highlight-overlay'
 import { RelinkStatusAlert } from '../selection/relink-status-alert'
 import { SelectionAction } from '../selection/selection-action'
-import { ThreadPicker } from '../threads/thread-picker'
+import { ThreadPicker } from '../thread-picker'
 
 export function CommentSurface({
   rootRef,
@@ -323,7 +324,9 @@ export function CommentSurface({
             disabled={!resolvedPermissions.canCreate}
             mode={relinkThreadId ? 'relink' : 'comment'}
             pending={relinking}
-            onComment={() => handleSelectionComment().catch(() => undefined)}
+            onComment={() =>
+              handleSelectionComment().catch(backgroundFailure.projection)
+            }
           />
         ) : null}
       </AnimatePresence>

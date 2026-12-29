@@ -11,7 +11,7 @@ import GalleryLayout from '@/modules/template/flows/catalog/components/gallery-l
 import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
 import { useSharedLayoutId } from '@/hooks/rendering/use-shared-layout-id'
 import { catalogQueryKey } from '@/modules/template/contracts/catalog-keys'
-import { useTemplateGalleryCatalog } from '@/store/resume-template/gallery-catalog'
+import { useTemplateGalleryCatalog } from '@/modules/template/store/gallery-catalog'
 import { useGalleryNavigation } from '../../hooks/use-gallery-navigation'
 import { useTemplatePageStore } from '../../store'
 import CatalogFooter from '../catalog-footer'

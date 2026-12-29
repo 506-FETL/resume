@@ -1,13 +1,14 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type {
   CreateTemplateResumeInput,
   TemplateCreationDraft,
   CreationProgress,
-} from '@/modules/creation/contracts/creation'
+} from '@/modules/resume/creation/contracts/creation'
 import { create } from 'zustand'
 import {
   DraftChanged,
   openTemplateCreationDraft,
-} from '@/modules/creation/adapters/drafts'
+} from '@/modules/resume/creation/adapters/drafts'
 
 interface TemplateCreationState {
   key: string | null
@@ -70,9 +71,7 @@ export const useTemplateCreationDraftStore = create<TemplateCreationState>(
 
       set({ draft: { ...get().draft, ...patch } })
 
-      get()
-        .persist()
-        .catch(() => undefined)
+      get().persist().catch(backgroundFailure.save)
     },
     setOperation: async (operation, progress) => {
       if (!get().ready) throw new Error('草稿尚未读取成功')
@@ -97,7 +96,7 @@ export const useTemplateCreationDraftStore = create<TemplateCreationState>(
 
       const pending = saveQueue.then(() => active.save(draft))
 
-      saveQueue = pending.catch(() => undefined)
+      saveQueue = pending.catch(backgroundFailure.save)
 
       return pending.then(
         () => {
@@ -129,7 +128,7 @@ export const useTemplateCreationDraftStore = create<TemplateCreationState>(
 
       const pending = saveQueue.then(() => active.save(null))
 
-      saveQueue = pending.catch(() => undefined)
+      saveQueue = pending.catch(backgroundFailure.save)
 
       try {
         await pending

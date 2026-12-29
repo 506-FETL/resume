@@ -2,10 +2,10 @@
 import { act, renderHook } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { useEditorSnapshot } from '../use-editor-snapshot'
-import useResumeStore from '@/store/resume/form'
-import useResumeConfigStore from '@/store/resume/config'
+import useResumeStore from '@/modules/resume/store/form'
+import useResumeConfigStore from '@/modules/resume/store/config'
 
-vi.mock('@/store/resume/form', async () => {
+vi.mock('@/modules/resume/store/form', async () => {
   const { create } = await import('zustand')
 
   const { mapSourceToPersistedSnapshot } =

@@ -3,11 +3,11 @@ import { updatePreparation } from '@/modules/optimization/adapters/preparation/s
 import { createResumeEntryId } from '@/modules/resume/adapters/automerge/initialization'
 import { textToResumeHtml } from '@/modules/import/domain/text'
 import { PROFILE_GUIDES } from '@/modules/optimization/domain/preparation/const'
-import type { ResumeProfile } from '@/modules/creation/contracts/drafts'
+import type { ResumeProfile } from '@/modules/resume/creation/contracts/drafts'
 import type { WorkExperienceItem } from '@/modules/resume/contracts/schema/form/experience/workExperience'
 import type { ProjectExperienceItem } from '@/modules/resume/contracts/schema/form/experience/projectExperience'
-import useResumeStore from '@/store/resume/form'
-import useUserStore from '@/store/user'
+import useResumeStore from '@/modules/resume/store/form'
+import useUserStore from '@/modules/identity/store'
 
 type PreparationExample =
   | { section: 'work_experience'; item: WorkExperienceItem }

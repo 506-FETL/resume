@@ -7,6 +7,7 @@ type Operation =
   | 'request'
   | 'save'
   | 'projection'
+  | 'cleanup'
 
 type Result = 'ok' | 'failed' | 'cancelled'
 
@@ -20,6 +21,33 @@ export function record(op: Operation, result: Result, ms = 0) {
   if (samples.length >= 100) samples.shift()
 
   samples.push({ op, result, ms: Math.max(0, Math.round(ms)) })
+}
+
+// 只用于预热、资源回收，或主调用已经单独呈现失败的后台分支。
+function reportFailure(operation: Operation) {
+  return (error: unknown) => {
+    const cancelled =
+      (error instanceof DOMException || error instanceof Error) &&
+      (error.name === 'AbortError' ||
+        error.name === 'CancelledError' ||
+        error.message === 'CancelledError')
+
+    record(operation, cancelled ? 'cancelled' : 'failed')
+
+    if (import.meta.env.DEV && !import.meta.env.TEST && !cancelled)
+      console.warn('后台操作失败', operation)
+
+    return undefined
+  }
+}
+
+export const backgroundFailure = {
+  request: reportFailure('request'),
+  script: reportFailure('script'),
+  render: reportFailure('render'),
+  save: reportFailure('save'),
+  cleanup: reportFailure('cleanup'),
+  projection: reportFailure('projection'),
 }
 
 export function startDiagnostics() {

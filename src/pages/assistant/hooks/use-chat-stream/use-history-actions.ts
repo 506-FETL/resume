@@ -22,9 +22,9 @@ import { resolveActiveResumeId } from '@/modules/assistant/flows/active-resume'
 import { peekSourceScope } from '../../store/source-scope'
 import { freezeSourceScope } from '@/modules/assistant/domain/source-scope'
 import { assistantRunner as runner } from '@/modules/assistant/flows/tools/assistant-run'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import { getErrorMessage } from '@/utils/error'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 
 export function useHistoryActions(
   runSend: ReturnType<typeof useRunSend>,

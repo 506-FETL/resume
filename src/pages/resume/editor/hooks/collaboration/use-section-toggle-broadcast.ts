@@ -1,7 +1,7 @@
 import type { UIAction } from '@/modules/collaboration/contracts/ui'
 import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { useEffect, useRef } from 'react'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 
 interface UseSectionToggleBroadcastOptions {
   isApplyingRemote: { current: boolean }

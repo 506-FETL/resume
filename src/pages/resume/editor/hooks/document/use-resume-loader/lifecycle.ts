@@ -1,18 +1,22 @@
-import type { SupabaseUser } from '@/store/user'
+import { backgroundFailure } from '@/lib/diagnostics'
+import { flushRichTextMirror } from '@/modules/resume/application/document/rich-text-session'
+import type { SupabaseUser } from '@/modules/identity/store'
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { useCollaborationStore } from '@/modules/collaboration/flows/session'
+import { useCollaborationStore } from '@/modules/collaboration/store/session'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { subscribeToResumeConfigUpdates } from '@/modules/resume/adapters/supabase/library-events'
-import useResumeConfigStore from '@/store/resume/config'
-import useResumeStore from '@/store/resume/form'
+import useResumeConfigStore from '@/modules/resume/store/config'
+import useResumeStore from '@/modules/resume/store/form'
 import { getErrorMessage } from '@/utils/error'
 
 export function useResumeLoaderCleanup() {
   // 先发起服务端 leave/revoke，再销毁本地文档，避免卸载时留下幽灵成员。
   useEffect(() => {
     const flushEdits = () => {
+      flushRichTextMirror()
+
       const state = useResumeStore.getState()
 
       if (state.pendingChanges && !state.isSyncing) state.manualSync()
@@ -23,6 +27,8 @@ export function useResumeLoaderCleanup() {
     }
 
     const protectEdits = (event: BeforeUnloadEvent) => {
+      flushRichTextMirror()
+
       if (!useResumeStore.getState().pendingChanges) return
 
       event.preventDefault()
@@ -44,7 +50,7 @@ export function useResumeLoaderCleanup() {
           silent: true,
           bestEffort: true,
         })
-        .catch(() => undefined)
+        .catch(backgroundFailure.cleanup)
 
       useResumeStore.getState().cleanup()
     }

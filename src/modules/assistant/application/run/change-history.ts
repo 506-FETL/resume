@@ -1,4 +1,4 @@
-import isEqual from 'lodash/isEqual'
+import isEqual from 'es-toolkit/compat/isEqual'
 import type { AiMessage, AiMessagePart } from '../../contracts/types'
 import {
   FORM_DATA_KEYS,

@@ -1,5 +1,5 @@
 import { Lock } from 'lucide-react'
-import { accountIdentity } from '@/modules/identity/adapters/account'
+import { accountIdentity } from '@/modules/identity/store/account'
 import React, { useCallback, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'

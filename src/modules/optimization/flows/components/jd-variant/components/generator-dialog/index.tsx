@@ -1,6 +1,6 @@
 import { GeneratorFooter } from './footer'
 import { bindJobResume } from '@/modules/tracker/flows/job-context'
-import { useJobContextStore } from '@/store/tracker/job-context'
+import { useJobContextStore } from '@/modules/tracker/store/job-context'
 import type { RecentJd, StepInputProps } from '../steps/step-input'
 import { AlertCircle } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'

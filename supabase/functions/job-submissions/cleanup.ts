@@ -1,3 +1,20 @@
+import { hasValidMaintenanceToken } from '../shared/auth/maintenance-auth.ts'
+import { UUID } from './constants.ts'
+
+export async function readCleanupOwner(request: Request, token: string) {
+  if (token.length < 32 || !hasValidMaintenanceToken(request, token))
+    return null
+
+  const body = await request.json().catch(() => null)
+
+  return body &&
+    typeof body.owner === 'string' &&
+    UUID.test(body.owner) &&
+    Object.keys(body).length === 1
+    ? (body.owner as string)
+    : null
+}
+
 // 单次请求只接续有限批次。预算只限制开启下一批，已经发出的删除必须回查。
 const MAX_BATCHES = 5
 const BUDGET_MS = 10_000

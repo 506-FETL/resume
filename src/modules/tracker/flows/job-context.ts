@@ -6,7 +6,7 @@ import {
   assertTrackerAccountScope,
   createTrackerAccountGuard,
   getTrackerAccountScope,
-} from '@/store/tracker/account-scope'
+} from '@/modules/tracker/store/account-scope'
 
 export const { readJobContext, readJobContextDescription, bindJobResume } =
   createJobContext({

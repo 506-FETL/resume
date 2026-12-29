@@ -1,10 +1,7 @@
 import { createRequestContext } from '../shared/http/request-context.ts'
 import { corsPreflightResponse } from '../shared/http/cors.ts'
 import { createAdminClient } from './transport/client.ts'
-import {
-  scheduleBackground,
-  recordOperationMetric,
-} from '../shared/monitor/operation-metrics.ts'
+import { recordOperationMetric } from '../shared/monitor/operation-metrics.ts'
 import { readShareRequest } from './transport/input.ts'
 import { updateShareSettings } from './owner/owner-settings.ts'
 import { readPublicShare } from './reader/public-read.ts'
@@ -60,18 +57,15 @@ export async function handleShareRequest(req: Request) {
           ? ('client_error' as const)
           : ('success' as const)
 
-    scheduleBackground(
-      recordOperationMetric(admin, {
-        requestId: context.requestId,
-        functionName: 'resume-share',
-        operation,
-        outcome,
-        errorCode,
-        status,
-        durationMs: context.durationMs(),
-      }),
-      'operation_metric_failed',
-    )
+    recordOperationMetric(admin, {
+      requestId: context.requestId,
+      functionName: 'resume-share',
+      operation,
+      outcome,
+      errorCode,
+      status,
+      durationMs: context.durationMs(),
+    })
 
     if (status >= 500) {
       context.log({
@@ -98,7 +92,7 @@ export async function handleShareRequest(req: Request) {
 
     operation = input.operation
 
-    if (input.op === 'set_password' || input.op === 'update_settings')
+    if (operation === 'owner_write')
       return await updateShareSettings({
         req,
         admin,

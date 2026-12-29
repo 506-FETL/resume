@@ -9,8 +9,8 @@ import {
   captureJobDeletion,
   createTrackerAccountGuard,
   getTrackerAccountScope,
-} from '@/store/tracker/account-scope'
-import useTrackerStore from '@/store/tracker'
+} from '@/modules/tracker/store/account-scope'
+import useTrackerStore from '@/modules/tracker/store'
 import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
 import type {
   CreateJobInput,

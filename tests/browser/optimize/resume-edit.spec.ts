@@ -302,13 +302,17 @@ test('不先跑比对也能定制，只有新简历包含 AI 改写，手动草�
   expect(copy?.data.job_intent?.jobIntent).toBe('前端工程师')
 })
 
-test('单句补充后须勾选才批量保存，报告失败只补同步', async ({
+test('单句补充后须勾选才批量保存，报告失败回滚后重试', async ({
   page,
   baseURL,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
 
-  const { report, cloud, failReport } = await openTools(page, baseURL)
+  const { report, cloud, failReport, expectRolledBack } = await openTools(
+    page,
+    baseURL,
+  )
+
   const issue = report.findings.medium[0]
   const before = cloud.config.work_experience.items[0].workInfo
 
@@ -348,7 +352,8 @@ test('单句补充后须勾选才批量保存，报告失败只补同步', async
   failReport(true)
   await apply.click()
   await expect(panel.getByRole('alert')).toBeVisible()
-  expect(cloud.calls).toHaveLength(0)
+  expectRolledBack()
+  expect(report.findings.medium[0].fix.suggestions[0].fixed).toBe(false)
 
   failReport(false)
   await apply.click()

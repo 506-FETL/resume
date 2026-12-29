@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { WorkspaceReadError } from '@/modules/workspace/contracts/read-error'
 import { showOpeningCards } from './opening-cards'
@@ -11,9 +12,9 @@ import {
 } from './hooks/dashboard-insights/resources'
 import { isOfflineResumeStoreEmpty } from '@/modules/resume/adapters/indexeddb/offline-storage'
 import { getDashboardOfflineResumes } from '@/modules/resume/adapters/indexeddb/dashboard'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import type { Resume } from './types'
-import { clearRecentCards } from '@/modules/library/application/recent-cards'
+import { clearRecentCards } from '@/modules/resume/library/application/recent-cards'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
 import { readDashboardCards, rememberDashboardCards } from './recent-cards'
 
@@ -121,7 +122,7 @@ const useIndexStore = create<IndexStore>()((set, get) => {
 
     // 已有同账号卡片时，概览会展示本周活动。等统计返回才开始下载会与纸页争用带宽。
     if (owner && (cached ?? cloud.items).length)
-      jobPanels.ActivityChart.load().catch(() => {})
+      jobPanels.ActivityChart.load().catch(backgroundFailure.script)
 
     set((state) => ({
       [source]: {

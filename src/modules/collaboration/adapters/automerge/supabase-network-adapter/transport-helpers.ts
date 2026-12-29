@@ -7,15 +7,21 @@ import type { PendingMessageBuffer } from './pending-messages'
 export function closeInbox(inboxId: string) {
   Promise.resolve(
     supabase.rpc('close_automerge_peer', { p_inbox_id: inboxId }),
-  ).catch(() => {
-    // A disconnected inbox expires server-side even if cleanup cannot reach it.
-  })
+  ).then(
+    (result) => {
+      if (result?.error) console.warn('协作收件箱关闭失败，将由租约到期回收')
+    },
+    () => console.warn('协作收件箱关闭失败，将由租约到期回收'),
+  )
 }
 
 export function unsubscribe(channel: RealtimeChannel) {
-  channel.unsubscribe().catch(() => {
-    // 本地状态已隔离，忽略 Supabase 解绑失败。
-  })
+  supabase.removeChannel(channel).then(
+    (status) => {
+      if (status !== 'ok') console.warn('协作频道清理未完成')
+    },
+    () => console.warn('协作频道清理失败'),
+  )
 }
 
 export function decodeSyncMessage(

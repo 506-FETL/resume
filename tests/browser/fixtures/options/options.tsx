@@ -1,3 +1,4 @@
+import QueryProvider from '@/lib/data/query-provider'
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -10,8 +11,8 @@ import type { VersionDialogSelection } from '@/modules/share/flows/types'
 import { updateResumeLibraryMeta } from '@/modules/resume/adapters/supabase/library-events'
 import { readSessionUser as getCurrentUser } from '@/lib/transport/supabase/session'
 import ResumeCommand from '@/pages/share/components/resume-option-command'
-import { useTrackerOptions } from '@/pages/tracker/lib/option-pages'
-import useUserStore from '@/store/user'
+import { useTrackerOptions } from '@/pages/tracker/lib/use-tracker-options'
+import useUserStore from '@/modules/identity/store'
 
 // 求职跟进的正式弹层会锁住外部交互。把同一个 hook 的结果平铺，方便两边同时操作。
 function Candidates({ resumeId }: { resumeId?: string }) {
@@ -71,7 +72,11 @@ async function loadAccount() {
 
 const fixture = {
   show(resumeId?: string) {
-    root.render(<Candidates key={resumeId} resumeId={resumeId} />)
+    root.render(
+      <QueryProvider>
+        <Candidates key={resumeId} resumeId={resumeId} />
+      </QueryProvider>,
+    )
   },
   invalidateVersionPages,
   updateResumeLibraryMeta,

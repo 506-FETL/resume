@@ -24,3 +24,6 @@
 [简历库第二阶段收尾](2026-Q4/specs/2026-12-26-library-cohesion-followup-design.md)的[实施计划](2026-Q4/plans/2026-12-26-library-cohesion-followup.md)、[复测数据](2026-Q4/assets/2026-12-26-library-cohesion-followup.json)和[维护与性能对照](../../postmortems/2026-12-26-library-cohesion.md#收尾复核)保留后续验收结果。
 
 [简历库第二阶段](2026-Q4/specs/2026-12-26-library-cohesion-design.md)的[实施记录](2026-Q4/plans/2026-12-26-library-cohesion.md)和[复审结果](../../postmortems/2026-12-26-library-cohesion.md)附有[逐对数据](2026-Q4/assets/2026-12-26-library-cohesion.csv)、[测量记录](2026-Q4/assets/2026-12-26-library-cohesion.jsonl.gz)和[本机数据库联调](2026-Q4/assets/2026-12-26-library-cohesion-local.json)。
+
+
+[架构瘦身与协作设计](2026-Q4/specs/2026-12-29-architecture-simplification-design.md)及[原计划](2026-Q4/plans/2026-12-29-architecture-simplification.md)保留首轮结果。后续改动见[复查规格](2026-Q4/specs/2026-12-29-review-closure-design.md)和[整改与本机验收](2026-Q4/plans/2026-12-29-review-closure.md)。

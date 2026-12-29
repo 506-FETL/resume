@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { normalizePath, paths } from '../policy'
 import { hasAuthCallback } from '@/modules/identity/adapters/callback'
 
@@ -20,7 +21,7 @@ export function selectTrackerPage(selected: boolean) {
 
   if (!current()) return
 
-  import('@/store/user')
+  import('@/modules/identity/store')
     .then(({ default: users }) => {
       if (!current() || unsubscribe) return
 
@@ -29,7 +30,7 @@ export function selectTrackerPage(selected: boolean) {
 
         if (!owner || !current()) return
 
-        import('@/pages/tracker').catch(() => {})
+        import('@/pages/tracker').catch(backgroundFailure.script)
 
         const mobile = window.matchMedia('(max-width: 767px)').matches
         const view = import('@/pages/tracker/lib/preload-view')
@@ -37,10 +38,10 @@ export function selectTrackerPage(selected: boolean) {
         if (mobile)
           view
             .then(({ preloadTrackerView }) => preloadTrackerView('list'))
-            .catch(() => {})
-        else view.catch(() => {})
+            .catch(backgroundFailure.request)
+        else view.catch(backgroundFailure.request)
 
-        import('@/store/tracker')
+        import('@/modules/tracker/store')
           .then(({ default: tracker, showFocusedTrackerJobs }) => {
             if (!current() || tracker.getState().accountScope.userId !== owner)
               return
@@ -51,15 +52,15 @@ export function selectTrackerPage(selected: boolean) {
             if (!mobile)
               view
                 .then(({ preloadTrackerView }) => preloadTrackerView(mode))
-                .catch(() => {})
+                .catch(backgroundFailure.request)
             if (params.get('focus') === '1') showFocusedTrackerJobs()
 
             tracker
               .getState()
               .ensureJobsView(mode)
-              .catch(() => {})
+              .catch(backgroundFailure.request)
           })
-          .catch(() => {})
+          .catch(backgroundFailure.request)
       }
 
       unsubscribe = users.subscribe((state, previous) => {
@@ -68,5 +69,5 @@ export function selectTrackerPage(selected: boolean) {
 
       prepare()
     })
-    .catch(() => {})
+    .catch(backgroundFailure.request)
 }

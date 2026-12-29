@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import QueryProvider from '@/lib/data/query-provider'
 import {
   act,
   fireEvent,
@@ -9,7 +11,7 @@ import {
 } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useExperienceSourcesStore as sources } from '@/modules/experience/flows/sources'
+import { useExperienceSourcesStore as sources } from '@/modules/experience/store'
 import { ExperienceSourceError } from '@/modules/experience/contracts/types'
 import { useExperiencePageStore as page } from '../../../store'
 import SourceDetail from '..'
@@ -27,16 +29,18 @@ const api = vi.hoisted(() => ({
 
 vi.mock('sonner', () => ({ toast: api.toast }))
 
-vi.mock('@/modules/experience/flows/sources', async () => {
-  const { create } = await import('zustand')
+vi.mock('@/modules/experience/store', async (original) => {
+  const { createSourcesStore } =
+    await original<typeof import('@/modules/experience/store')>()
 
-  return {
-    useExperienceSourcesStore: create(() => ({ ...api, generation: 1 })),
-  }
+  return createSourcesStore('owner', 1)
 })
 
 vi.mock('@/modules/experience/adapters/remote/api', () => ({
   readExperienceSourceText: api.text,
+  readExperienceSource: api.read,
+  renameExperienceSource: api.rename,
+  downloadExperienceSource: api.original,
 }))
 
 vi.mock('@/modules/experience/flows/original-preview/prepare', () => ({
@@ -123,6 +127,7 @@ function mount(search = '', blockId?: string) {
       <Address />
       {reader('v1', blockId)}
     </MemoryRouter>,
+    { wrapper: QueryProvider, reactStrictMode: true },
   )
 }
 
@@ -139,16 +144,43 @@ async function menu(name: string) {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  sources.setState({ remove: api.remove })
   api.read.mockResolvedValue(detail())
   api.original.mockResolvedValue(new Blob(['file']))
   page.getState().select('source', 'v1')
 })
 
 afterEach(() => {
+  client.clear()
   page.setState(page.getInitialState(), true)
   sources.setState(sources.getInitialState(), true)
   vi.unstubAllGlobals()
   vi.useRealTimers()
+})
+
+it('预取和详情读取复用版本查询，后台更新后标题同步变化', async () => {
+  const { sourceReadQuery } = await import('@/modules/experience/store/reads')
+  const query = sourceReadQuery('owner', 'source', 'v1')
+
+  await client.prefetchQuery(query)
+  mount()
+  await screen.findByRole('heading', { name: '项目记录' })
+  expect(api.read).toHaveBeenCalledOnce()
+
+  act(() => {
+    client.setQueryData(
+      query.queryKey,
+      (previous) =>
+        previous && {
+          ...previous,
+          source: { ...previous.source, name: '档案新名称' },
+        },
+    )
+  })
+
+  expect(
+    await screen.findByRole('heading', { name: '档案新名称' }),
+  ).toBeInTheDocument()
 })
 
 it('资料读取失败后强制重试，原件与提取文字可往返切换', async () => {
@@ -156,8 +188,17 @@ it('资料读取失败后强制重试，原件与提取文字可往返切换', a
   mount()
   fireEvent.click(await screen.findByRole('button', { name: '重新读取' }))
   expect(await screen.findByText('原件v1')).toBeInTheDocument()
-  expect(api.read).toHaveBeenLastCalledWith('source', 'v1', 0, true)
-  expect(api.original).toHaveBeenCalledWith('source', 'v1')
+  expect(api.read).toHaveBeenCalledTimes(2)
+
+  expect(api.read).toHaveBeenLastCalledWith(
+    expect.objectContaining({ sourceId: 'source', versionId: 'v1', offset: 0 }),
+  )
+
+  expect(api.original).toHaveBeenCalledWith({
+    sourceId: 'source',
+    versionId: 'v1',
+  })
+
   fireEvent.click(button('提取文字'))
   expect(screen.getByText('正文v1')).toBeInTheDocument()
   fireEvent.click(button('查看原件'))

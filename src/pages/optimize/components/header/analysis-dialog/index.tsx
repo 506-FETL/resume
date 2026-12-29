@@ -5,7 +5,7 @@ import {
   ResponsiveDialogDescription,
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog'
-import useAiQuotaStore from '@/store/ai-quota'
+import useAiQuotaStore from '@/modules/model/store/ai-quota'
 import useAtsStore from '../../../store'
 import { ANALYSIS_COST } from '../../../const'
 import AnalysisProgress from './progress'

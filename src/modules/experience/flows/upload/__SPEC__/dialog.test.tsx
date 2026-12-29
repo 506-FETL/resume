@@ -9,7 +9,7 @@ const { account, persist } = vi.hoisted(() => ({
   persist: vi.fn(),
 }))
 
-vi.mock('@/modules/experience/flows/sources', () => ({
+vi.mock('@/modules/experience/store', () => ({
   useExperienceSourcesStore: Object.assign(
     (select: (state: typeof account) => unknown) => select(account),
     { getState: () => account },

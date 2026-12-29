@@ -11,7 +11,7 @@ import {
   EmptyDescription,
 } from '@/components/ui/empty'
 import { useCanvasPreview } from '../../../hooks/canvas/use-canvas-preview'
-import useAssistantStore from '../../../store'
+import useAssistantStore from '@/modules/assistant/store'
 import { PreviewHeader } from './preview-header'
 
 const LoadedPreview = createDeferredComponent(

@@ -1,19 +1,17 @@
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import { getResumeHistoryVersionSnapshot } from '@/modules/template/application/resume-history'
-import useUserStore from '@/store/user'
-import { isCurrent, readCurrentResume, reportPendingRestores } from './readers'
-import { initialTimeline, pageKey, showVersionPage } from './timeline'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { timelineQuery } from './queries'
+import useUserStore from '@/modules/identity/store'
+import { readCurrentResume } from './readers'
+import { initialTimeline, showVersionPage } from './timeline'
 import type { Get, HistoryDataSlice, HistoryRuntime, Set } from './types'
 import { createVersionActions } from './version-actions'
 
 export function createHistoryDataSlice(set: Set, get: Get): HistoryDataSlice {
   const runtime: HistoryRuntime = {
     replaceKnownVersions: true,
-    pages: new Map(),
-    pageRequests: new Map(),
     requestId: 0,
     accountId: useUserStore.getState().currentUser?.id ?? null,
-    snapshotRequests: new Map(),
   }
 
   return {
@@ -22,10 +20,8 @@ export function createHistoryDataSlice(set: Set, get: Get): HistoryDataSlice {
 
       runtime.accountId = nextAccountId
       runtime.requestId += 1
-      runtime.snapshotRequests.clear()
+      client.removeQueries({ queryKey: ['history'] })
       runtime.replaceKnownVersions = true
-      runtime.pages.clear()
-      runtime.pageRequests.clear()
 
       set({
         snapshotGeneration: runtime.requestId,
@@ -33,8 +29,6 @@ export function createHistoryDataSlice(set: Set, get: Get): HistoryDataSlice {
         currentResume: null,
         saveDialogOpen: false,
         ...initialTimeline,
-        snapshotCache: {},
-        snapshotErrors: {},
         error: null,
         currentResumeLoading: false,
         currentResumeError: null,
@@ -49,70 +43,16 @@ export function createHistoryDataSlice(set: Set, get: Get): HistoryDataSlice {
     currentResume: null,
     ...initialTimeline,
     snapshotGeneration: 0,
-    snapshotCache: {},
-    snapshotErrors: {},
     error: null,
     currentResumeLoading: false,
     currentResumeError: null,
     currentResumeMissing: false,
-    async loadVersionSnapshot(id) {
-      const { snapshotCache, resumeId } = get()
-      const cached = snapshotCache[id]
-
-      if (cached) return cached
-      if (!resumeId) return null
-      if (runtime.snapshotRequests.has(id))
-        return runtime.snapshotRequests.get(id)!
-
-      const generation = runtime.requestId
-      const snapshotErrors = { ...get().snapshotErrors }
-
-      delete snapshotErrors[id]
-      set({ snapshotErrors })
-
-      const current = () =>
-        isCurrent(runtime, get, generation, resumeId) &&
-        runtime.snapshotRequests.get(id) === request
-
-      const request = getResumeHistoryVersionSnapshot(id, resumeId)
-        .then((snapshot) => {
-          if (!current()) return null
-
-          set((state) => ({
-            snapshotCache: { ...state.snapshotCache, [id]: snapshot },
-          }))
-
-          return snapshot
-        })
-        .catch((error: unknown) => {
-          if (current())
-            set((state) => ({
-              snapshotErrors: {
-                ...state.snapshotErrors,
-                [id]:
-                  error instanceof Error ? error.message : '加载版本内容失败',
-              },
-            }))
-
-          return null
-        })
-        .finally(() => {
-          if (runtime.snapshotRequests.get(id) === request)
-            runtime.snapshotRequests.delete(id)
-        })
-
-      runtime.snapshotRequests.set(id, request)
-
-      return request
-    },
     async init(resumeId) {
       const activeRequestId = ++runtime.requestId
       const sameResume = get().resumeId === resumeId
 
-      runtime.snapshotRequests.clear()
+      client.removeQueries({ queryKey: ['history'] })
       runtime.replaceKnownVersions = true
-      runtime.pages.clear()
-      runtime.pageRequests.clear()
 
       set({
         snapshotGeneration: activeRequestId,
@@ -123,8 +63,6 @@ export function createHistoryDataSlice(set: Set, get: Get): HistoryDataSlice {
         deletingVersionId: null,
         error: null,
         versionSummaryReady: false,
-        snapshotCache: {},
-        snapshotErrors: {},
         ...(!sameResume && {
           saveDialogOpen: false,
           currentResume: null,
@@ -147,8 +85,6 @@ export function createHistoryDataSlice(set: Set, get: Get): HistoryDataSlice {
         return
       }
 
-      reportPendingRestores(runtime, get, resumeId, activeRequestId)
-
       await Promise.all([
         readCurrentResume(runtime, set, get, resumeId, activeRequestId),
         showVersionPage(runtime, set, get, initialTimeline.versionFilter, 0),
@@ -167,7 +103,14 @@ export function createHistoryDataSlice(set: Set, get: Get): HistoryDataSlice {
     async reloadVersions() {
       const { versionFilter, versionPage } = get()
 
-      runtime.pages.delete(pageKey(versionFilter, versionPage))
+      const { resumeId } = get()
+
+      if (!resumeId) return
+
+      client.removeQueries(
+        timelineQuery(runtime, resumeId, versionFilter, versionPage),
+      )
+
       await showVersionPage(runtime, set, get, versionFilter, versionPage)
     },
     showVersionPage: (filter, page) =>

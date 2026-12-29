@@ -1,3 +1,5 @@
+import { backgroundFailure } from '@/lib/diagnostics'
+import { useVersionSnapshot } from '../../hooks/use-version-snapshot'
 import { loadComponent } from '@/lib/loading/load-component'
 import { History as HistoryIcon, RefreshCcw } from 'lucide-react'
 import { useEffect } from 'react'
@@ -48,15 +50,17 @@ export default function HistoryWorkspace({
 
   const selected = detailPanelState.selectedEntry
 
-  const binding = useHistoryStore((s) => {
-    if (!detailRequested || s.resumeId !== activeResumeId) return undefined
+  const { snapshot } = useVersionSnapshot(
+    typeof selected === 'number' ? selected : null,
+    detailRequested && !error,
+  )
 
-    return selected === 'current'
-      ? s.currentResume?.snapshot.templateBinding
-      : typeof selected === 'number'
-        ? s.snapshotCache[selected]?.templateBinding
-        : undefined
-  })
+  const currentBinding = useHistoryStore(
+    (s) => s.currentResume?.snapshot.templateBinding,
+  )
+
+  const binding =
+    selected === 'current' ? currentBinding : snapshot?.templateBinding
 
   useEffect(() => {
     if (!detailRequested || error) return
@@ -67,7 +71,7 @@ export default function HistoryWorkspace({
       .then(({ preloadTemplate }) => {
         if (active && binding) preloadTemplate(binding)
       })
-      .catch(() => undefined)
+      .catch(backgroundFailure.script)
 
     return () => {
       active = false
@@ -76,19 +80,10 @@ export default function HistoryWorkspace({
 
   useEffect(() => {
     if (detailRequested && !error) {
-      HistoryDetailPanel.preload().catch(() => undefined)
-      HistoryPreview.preload().catch(() => undefined)
-
-      const selected = detailPanelState.selectedEntry
-
-      if (typeof selected === 'number') {
-        const { loadVersionSnapshot, snapshotErrors } =
-          useHistoryStore.getState()
-
-        if (!snapshotErrors[selected]) loadVersionSnapshot(selected)
-      }
+      HistoryDetailPanel.preload().catch(backgroundFailure.script)
+      HistoryPreview.preload().catch(backgroundFailure.script)
     }
-  }, [detailRequested, detailPanelState.selectedEntry, error])
+  }, [detailRequested, error])
 
   if (error) {
     return (

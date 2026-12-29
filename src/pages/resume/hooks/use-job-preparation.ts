@@ -2,17 +2,17 @@ import { bindJobResume } from '@/modules/tracker/flows/job-context'
 import {
   useJobContextStore,
   type JobContext,
-} from '@/store/tracker/job-context'
-import useResumeListStore from '@/store/resume-library'
-import type { ResumeItem } from '@/store/resume-library/items/item'
+} from '@/modules/tracker/store/job-context'
+import useResumeListStore from '@/modules/resume/library/store'
+import type { ResumeItem } from '@/modules/resume/library/store/items/item'
 import { prepareVariantInput } from '@/modules/optimization/flows/components/jd-variant/hooks/use-generator'
 import { isResumeLibrary } from '@/routes/policy'
-import useShareStore from '@/modules/share/flows/store'
+import useQuickShare from '@/modules/share/store/quick-dialog'
 import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
   subscribeTrackerAccountScope,
-} from '@/store/tracker/account-scope'
+} from '@/modules/tracker/store/account-scope'
 import {
   useCallback,
   useEffect,
@@ -124,7 +124,7 @@ export function useJobPreparation(loading: boolean) {
       else customize(resumeId)
     }
     if (routeAction === 'share')
-      useShareStore.getState().openDialog(resumeId, jobContext.resumeName)
+      useQuickShare.getState().openDialog(resumeId, jobContext.resumeName)
   }, [location, jobContext, routeAction, loading, selection, customize, scope])
 
   useLayoutEffect(() => {

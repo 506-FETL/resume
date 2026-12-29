@@ -11,7 +11,9 @@ const state = vi.hoisted(() => ({
   basics: { name: '读者', nation: '测试' },
 }))
 
-vi.mock('@/store/resume/form', () => ({ default: { getState: () => state } }))
+vi.mock('@/modules/resume/store/form', () => ({
+  default: { getState: () => state },
+}))
 
 const target: CheckTarget = {
   section: 'work_experience',

@@ -127,9 +127,6 @@ export function createSubmissionSession(
 
     const reason = draft.reason.trim()
 
-    if (correctingRecord && !reason)
-      return { kind: 'rejected', message: '请填写更正原因' }
-
     // 首次提交就冻结“当前简历”的来源。回执未知时沿用原命令和数据库的时间精度。
     let material: SubmissionMaterialInput
 
@@ -190,7 +187,6 @@ export function createSubmissionSession(
         ...material,
         jobId,
         reason,
-        operationId: requestId,
         expectedSupplementedAt,
       },
     }
@@ -259,7 +255,7 @@ export function createSubmissionSession(
       }
 
       const hint = correctingRecord
-        ? '输入已保留，可使用原编号重试。'
+        ? '输入已保留，可重试更正。'
         : '输入已保留，请先查询结果，再使用本次编号重试。'
 
       return {
@@ -272,9 +268,9 @@ export function createSubmissionSession(
   async function query(): Promise<SubmissionResult> {
     if (!ports.current()) return stale
     if (confirmed) return refresh()
-    // 更正有独立操作号。仅凭主记录存在无法确认原件已经变更。
+    // 仅凭主记录存在无法确认原件已经变更。
     if (correctingRecord)
-      return { kind: 'uncertain', message: '请使用原编号重试更正。' }
+      return { kind: 'uncertain', message: '请重试更正以核对原件。' }
 
     try {
       const rows = await ports.list(jobId)

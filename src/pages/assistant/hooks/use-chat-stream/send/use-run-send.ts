@@ -8,9 +8,9 @@ import { executeAssistantRun } from '@/modules/assistant/flows/tools/assistant-r
 import {
   getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
-} from '@/modules/assistant/flows/sessions'
-import useUserStore from '@/store/user'
-import useAssistantStore from '../../../store'
+} from '@/modules/assistant/store'
+import useUserStore from '@/modules/identity/store'
+import useAssistantStore from '@/modules/assistant/store'
 
 export function useRunSend() {
   const runSend = useCallback(

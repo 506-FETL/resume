@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isEmptyLibrary } from '@/store/resume-library/selection/empty'
+import { isEmptyLibrary } from '@/modules/resume/library/store/selection/empty'
 
 const empty = {
   libraryHasLoaded: true,

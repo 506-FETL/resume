@@ -7,8 +7,8 @@ import { ESLint } from 'eslint'
 import { test } from 'vitest'
 import {
   workspaceSourceChunk,
-  workspaceSources,
-} from '../../../scripts/workspace/chunks'
+  workspaceGroups,
+} from '../../../scripts/workspace/chunk-sources'
 import {
   cycles,
   imports,
@@ -46,6 +46,11 @@ test('阻止共享层和其他页面直接引用页面私有模块，入口只�
     ],
     ['src/lib/example.ts', "import type { Job } from '@/pages/tracker/types'"],
     ['src/modules/resume/index.ts', "export * from '../../pages/share/store'"],
+    ['src/modules/share/ui/test.ts', "import '@/store/user'"],
+    [
+      'src/modules/share/components/panel.tsx',
+      "const load = () => import('../../../app/dialog')",
+    ],
     ['src/store/demo.ts', "export { state } from '@/pages/index/store'"],
     [
       'src/components/demo/index.tsx',
@@ -84,7 +89,7 @@ test('同页内部、共享模块、路由装配和普通路径均可正常使�
       'src/lib/example.ts',
       "import type { Job } from '@/modules/tracker/contracts/jobs'",
     ],
-    ['src/modules/share/index.ts', "export * from '@/store/share'"],
+    ['src/modules/share/index.ts', "export * from '@/modules/share/store'"],
     ['src/components/example.ts', "import '@/components/ui/button'"],
     [
       'src/routes/share/manage.ts',
@@ -225,6 +230,11 @@ test('公开首页和指南静态渲染不能引入应用状态、业务模块�
   for (const entry of ['src/home/index.tsx', 'src/guides/render.tsx']) {
     assert.ok(files.has(entry))
 
+    assert.ok(
+      !reachable(graph, entry).has('src/lib/data/query-client.ts'),
+      entry,
+    )
+
     const leaks = [...reachable(graph, entry)].filter((name) =>
       /^src\/(pages|store|routes|features|flows|app|modules|components|lib\/transport)\//.test(
         name,
@@ -296,24 +306,19 @@ test('浏览器和服务端只通过显式白名单跨运行环境共享，Edge 
   assert.deepEqual(violations, [])
 })
 
-test('工作台分包映射中的源文件都存在，且首屏入口不带入工作台和移动抽屉分包', () => {
-  const seen = new Set<string>()
+test('工作台分包目录规则有实际调用，首屏入口不带入工作台和移动抽屉分包', () => {
+  const sources = [...files]
+    .filter((file) => file.startsWith('src/') && !file.includes('__SPEC__'))
+    .map((file) => file.slice(4).replace(/(?:\/index)?\.tsx?$/, ''))
 
-  for (const paths of Object.values(workspaceSources))
-    for (const path of paths) {
-      const file = 'src/' + path.split('?')[0]
-
-      assert.ok(!seen.has(file), file)
-      seen.add(file)
-
+  for (const [name, patterns] of Object.entries(workspaceGroups))
+    for (const pattern of patterns)
       assert.ok(
-        ['.ts', '.tsx', '/index.ts', '/index.tsx'].some((suffix) =>
-          files.has(file + suffix),
-        ) ||
-          (/\.(svg|css)$/.test(file) && existsSync(file)),
-        file,
+        sources.some(
+          (file) => pattern.test(file) && workspaceSourceChunk(file) === name,
+        ),
+        name + ' ' + pattern,
       )
-    }
 
   const entry = 'src/main.tsx'
   const loader = 'src/components/ui/sidebar/mobile-sidebar/load.ts'
@@ -332,7 +337,7 @@ test('工作台分包映射中的源文件都存在，且首屏入口不带入�
   )
 })
 
-test('存在构建产物时，公开入口闭包不引入编辑器或 WASM，浏览器产物不泄露服务端凭据', () => {
+test('存在构建产物时，公开入口闭包不引入工作台查询、编辑器或 WASM，浏览器产物不泄露服务端凭据', () => {
   const manifestPath = 'dist/.vite/manifest.json'
 
   if (!existsSync(manifestPath)) return
@@ -364,15 +369,34 @@ test('存在构建产物时，公开入口闭包不引入编辑器或 WASM，浏
   }
 
   for (const publicKey of Object.keys(manifest).filter(
-    (key) => key === 'index.html' || key.startsWith('src/guides/'),
+    (key) =>
+      key === 'index.html' ||
+      key === 'src/home/index.tsx' ||
+      key.startsWith('src/guides/'),
   )) {
     const closure = collectStaticClosure(publicKey)
 
     const bad = closure.filter((k) =>
-      /automerge|tiptap|yjs|pdfjs|workspace-app/i.test(k),
+      /automerge|tiptap|yjs|pdfjs|workspace-app|query-cache/i.test(k),
     )
 
     assert.deepEqual(bad, [], publicKey)
+  }
+
+  for (const guestEntry of [
+    'src/workspace-app.tsx',
+    'src/pages/resume/components/library-page/index.tsx',
+    'src/pages/resume/components/resume-card/index.tsx',
+  ]) {
+    assert.ok(manifest[guestEntry], guestEntry)
+
+    assert.deepEqual(
+      collectStaticClosure(guestEntry).filter((key) =>
+        key.includes('query-cache'),
+      ),
+      [],
+      guestEntry,
+    )
   }
 
   for (const entry of Object.values(manifest)) {

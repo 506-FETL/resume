@@ -1,5 +1,6 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type { PendingCommentCreationSnapshot } from '@/modules/review/ui/store/types.ts'
-import type { CommentThreadFilter } from '../threads/thread-list'
+import type { CommentThreadFilter } from '../thread-list'
 import type { CommentPermissions } from '@/modules/review/contracts/threads'
 import { Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
@@ -11,8 +12,8 @@ import { useResumeCommentContext, useResumeCommentStore } from '../../context'
 import { useCommentActions } from '../../hooks/use-comment-actions'
 import { getUnreadCommentThreadIds } from '@/modules/review/ui/store/read-state.ts'
 import { CommentComposer } from '../composer/comment-composer'
-import { ThreadDetail } from '../threads/thread-detail'
-import { filterCommentThreads, ThreadList } from '../threads/thread-list'
+import { ThreadDetail } from '../thread-detail'
+import { filterCommentThreads, ThreadList } from '../thread-list'
 
 function UnavailableCommentDrafts() {
   const keys = useResumeCommentStore(
@@ -114,7 +115,7 @@ export default function CommentsPanelContent({
 
   const selectThread = (threadId: string) => {
     setActiveThread(threadId)
-    actions.markThreadRead(threadId).catch(() => undefined)
+    actions.markThreadRead(threadId).catch(backgroundFailure.save)
   }
 
   if (activeThread) {
@@ -147,7 +148,9 @@ export default function CommentsPanelContent({
               size='xs'
               variant='ghost'
               disabled={actions.pendingAction === 'comments:mark-all-read'}
-              onClick={() => actions.markAllRead().catch(() => undefined)}
+              onClick={() =>
+                actions.markAllRead().catch(backgroundFailure.save)
+              }
             >
               全部已读
             </Button>

@@ -8,7 +8,12 @@ const rpc = vi.hoisted(() => vi.fn())
 const channel = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/transport/supabase/client', () => ({
-  default: { rpc, channel },
+  default: {
+    rpc,
+    channel,
+    removeChannel: (stream: { unsubscribe: () => Promise<string> }) =>
+      stream.unsubscribe(),
+  },
 }))
 
 const local = 'local' as PeerId
@@ -48,7 +53,9 @@ function transport() {
       subscribe = cb
     },
     emit(event: string, payload: unknown) {
-      listeners.get('automerge-' + event)!({ payload })
+      listeners.get(event === 'yjs-packet' ? event : 'automerge-' + event)!({
+        payload,
+      })
     },
     state(value: string) {
       subscribe(value)
@@ -305,4 +312,39 @@ test('积压队列拒收超出上限的消息，分批读取，过期后只保�
   vi.advanceTimersByTime(30000)
   buffer.enqueue(incoming)
   expect(buffer.drain().map((m) => m.message)).toEqual(['AQID'])
+})
+
+test('富文本复用已授权的私有收件箱，忽略串房及自身回声，拒绝发送时关闭共享连接', async () => {
+  const { adapter, stream, callbacks } = await connect()
+
+  expect(channel).toHaveBeenCalledExactlyOnceWith(opened.data.topic, {
+    config: { private: true, broadcast: { self: false } },
+  })
+
+  const listener = { ready: vi.fn(), leave: vi.fn(), packet: vi.fn() }
+  const detach = adapter.richText.listen(listener)
+
+  expect(listener.ready).toHaveBeenCalledOnce()
+  expect(adapter.richText.peerCount()).toBe(1)
+
+  const packet = { kind: 'update', index: 0, count: 1, part: 'fragment' }
+  const payload = { senderId: other, sessionId: 's', packet }
+
+  stream.emit('yjs-packet', { ...payload, sessionId: 'other' })
+  stream.emit('yjs-packet', { ...payload, senderId: local })
+  stream.emit('yjs-packet', payload)
+  detach()
+  stream.emit('yjs-packet', payload)
+  expect(listener.packet).toHaveBeenCalledExactlyOnceWith(other, packet)
+  rpc.mockResolvedValueOnce({ error: { code: '42501' } })
+  adapter.richText.send(packet)
+  await vi.advanceTimersByTimeAsync(0)
+
+  expect(rpc).toHaveBeenCalledWith('send_resume_yjs_packet', {
+    p_inbox_id: 'box',
+    p_packet: packet,
+  })
+
+  expect(callbacks.onDisconnect).toHaveBeenCalledOnce()
+  expect(stream.unsubscribe).toHaveBeenCalledOnce()
 })

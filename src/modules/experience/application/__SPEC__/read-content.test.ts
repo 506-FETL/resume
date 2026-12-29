@@ -8,7 +8,7 @@ const { store, listeners } = vi.hoisted(() => {
   return { store, listeners }
 })
 
-vi.mock('@/modules/experience/flows/sources', () => ({
+vi.mock('@/modules/experience/store', () => ({
   useExperienceSourcesStore: {
     getState: () => store,
     subscribe: (listener: (state: typeof store) => void) => {

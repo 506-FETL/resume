@@ -8,8 +8,8 @@ import type {
   RenderScope,
 } from '@/modules/template/contracts/definition'
 import { TemplateResolutionError } from '@/modules/template/domain/definition-schema'
-import { useTemplateImageStore } from '@/store/resume-template/images'
-import { useResumeTemplateStore } from '@/store/resume-template'
+import { useTemplateImageStore } from '@/modules/template/store/images'
+import { useResumeTemplateStore } from '@/modules/template/store'
 import { useResolvedResumeTemplate } from '@/modules/template/flows/preview/use-resolved-resume-template'
 import { useTemplateResumeData } from '../context/resume-data-context'
 import { getTemplateProjection } from '../template-projection'
@@ -306,11 +306,9 @@ it('必需图片失败阻止就绪，重试只重读素材；可选图片失败�
 
 it('暂停时不读取模板，启用后引用指定版本，主动刷新强制重读', async () => {
   const loadDefinition = vi.fn()
-  const release = vi.fn()
 
   useResumeTemplateStore.setState({
     loadDefinition,
-    retainDefinition: () => release,
   })
 
   const binding = {
@@ -342,5 +340,4 @@ it('暂停时不读取模板，启用后引用指定版本，主动刷新强制�
   )
 
   unmount()
-  expect(release).toHaveBeenCalledOnce()
 })

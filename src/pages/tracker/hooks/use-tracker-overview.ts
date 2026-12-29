@@ -7,7 +7,7 @@ import type {
   TrackerHistoryCounts,
 } from '@/modules/tracker/contracts/reads'
 import useTrackerStore from '../store'
-import type { TrackerStore } from '@/store/tracker/types'
+import type { TrackerStore } from '@/modules/tracker/store/types'
 import { trackerBaseKey } from '@/modules/tracker/application/queries/job-query'
 import { describeOverview } from '@/modules/tracker/domain/process/statistics'
 

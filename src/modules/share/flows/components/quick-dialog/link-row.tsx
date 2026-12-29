@@ -23,8 +23,8 @@ import { Switch } from '@/components/ui/switch'
 import { formatDateTime } from '@/utils/date'
 import { DURATION, EASE } from '@/lib/motion'
 import { AnimatedContent } from '@/components/motion/animated-content'
-import useShareStore from '@/modules/share/flows/store'
-import { hasShareOperationDialog } from '@/store/share'
+import useShareStore from '@/modules/share/store'
+import { hasShareOperationDialog } from '@/modules/share/store/selectors'
 import {
   buildShareUrl,
   formatShareUrlForDisplay,

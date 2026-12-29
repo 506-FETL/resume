@@ -6,7 +6,7 @@ import type {
 import type { suggestionChanges } from '@/modules/optimization/domain/ats/result/persisted-findings'
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
-import { resumeId, serveCloudResume } from '../fixtures/cloud'
+import { decode, resumeId, serveCloudResume } from '../fixtures/cloud'
 import { openAssistant } from '../fixtures/assistant/actions'
 import { ownerId, signIn } from '../../support/playwright/auth'
 
@@ -98,6 +98,9 @@ export async function openTools(
   }
 
   let fail = false
+  let failedSaves = 0
+  const original = structuredClone(cloud.config)
+  const updatedAt = cloud.summary.updated_at
   let reads = 0
   const rpc = 'https://p0.invalid/rest/v1/rpc/'
 
@@ -165,6 +168,8 @@ export async function openTools(
     })
 
     if (fail) {
+      failedSaves++
+
       return route.fulfill({
         status: 400,
         json: { code: '55P03', message: '报告锁超时，请重试' },
@@ -221,6 +226,22 @@ export async function openTools(
     cloud,
     report,
     reads: () => reads,
+    expectRolledBack() {
+      // 首次打开的旧简历先初始化 Automerge 文档，再提交正文和报告。
+      expect(failedSaves).toBe(1)
+      expect(cloud.calls).toHaveLength(1)
+
+      const [seed] = cloud.calls
+
+      expect(seed.p_config).toEqual({})
+
+      const document = decode(seed)
+
+      expect(document.job_intent).toEqual(original.job_intent)
+      expect(document.work_experience).toEqual(original.work_experience)
+      expect(cloud.config).toEqual(original)
+      expect(cloud.summary.updated_at).toBe(updatedAt)
+    },
     failReport: (value: boolean) => {
       fail = value
     },

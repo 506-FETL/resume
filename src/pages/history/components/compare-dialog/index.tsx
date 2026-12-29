@@ -1,7 +1,7 @@
 import type { ComparisonChoice, VersionOption } from './use-comparison'
 import { ArrowRightLeft, CheckCheck, RefreshCcw, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useLayoutEffect, useMemo, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { Button } from '@/components/ui/button'
 import {
@@ -19,7 +19,7 @@ import { useHistoryDialogMotion } from '../../hooks/use-history-dialog-motion'
 import useHistoryStore from '../../store'
 import { useComparison, useDefaultBase } from './use-comparison'
 import VersionPicker from './version-picker'
-import { versionName, versionOptions } from './version-options'
+import { versionName, useVersionOptions } from './version-options'
 
 interface CompareDialogProps {
   open: boolean
@@ -64,10 +64,7 @@ export default function CompareDialog({
   const failed = (defaultBase.error && !chosenBase) || comparison.failed
   const loading = !failed && comparison.loading
 
-  const pages = useMemo(
-    () => versionOptions(resumeId!, versionTotal),
-    [resumeId, versionTotal],
-  )
+  const pages = useVersionOptions(resumeId!, versionTotal)
 
   const requestKey = [
     typeof base === 'object' ? base.id : base,

@@ -22,12 +22,12 @@ import {
   DrawerTitle,
 } from '@/components/ui/drawer'
 import { createDeferredComponent } from '@/components/deferred-content'
-import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
+import { useExperienceSourcesStore } from '@/modules/experience/store'
 import { Spinner } from '@/components/ui/spinner'
 import { toast } from 'sonner'
 import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 
 const ExperienceSourceReader = createDeferredComponent(
   () =>

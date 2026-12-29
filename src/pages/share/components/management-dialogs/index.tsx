@@ -1,5 +1,5 @@
 import { deferDialog } from '@/components/deferred-dialog'
-import useShareStore from '@/modules/share/flows/store'
+import useShareStore from '@/modules/share/store'
 import { CreateShareDialog } from '../create-dialog/deferred'
 
 const Settings = deferDialog(

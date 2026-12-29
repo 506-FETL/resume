@@ -53,7 +53,8 @@ export default function SubmissionList({
     setLegacyOpen,
     busy,
     error,
-    current,
+    readError,
+    retryHistory,
     primary,
     legacy,
     rows,
@@ -104,7 +105,7 @@ export default function SubmissionList({
               <Pencil aria-hidden className='size-3.5' />
               编辑
             </Button>
-          ) : rows?.length === 0 && !resource?.loading ? (
+          ) : rows?.length === 0 && !resource.isFetching ? (
             <Button
               size='sm'
               onClick={() =>
@@ -121,7 +122,7 @@ export default function SubmissionList({
       )}
       <AnimatedContent
         animationKey={
-          current?.error
+          readError
             ? 'error'
             : !rows
               ? 'loading'
@@ -132,19 +133,19 @@ export default function SubmissionList({
                   : 'empty'
         }
       >
-        {current?.error ? (
+        {readError ? (
           <Alert variant='destructive'>
             <AlertTitle>
               {compact ? '投递原件加载失败' : '投递详情加载失败'}
             </AlertTitle>
-            <AlertDescription>{resource.error}</AlertDescription>
+            <AlertDescription>{readError}</AlertDescription>
             <Button
               size='sm'
               variant='outline'
               className='mt-2 w-fit'
               onClick={() => {
                 sectionRef.current?.focus({ preventScroll: true })
-                useTrackerStore.getState().loadSubmissions(jobId)
+                resource.refetch()
               }}
             >
               重新加载
@@ -185,7 +186,7 @@ export default function SubmissionList({
             )}
             <div className='space-y-2 border-t pt-3'>
               <RecordJd
-                key={`${primary.id}-${resource?.revision ?? 0}`}
+                key={`${primary.id}-${primary.jd_updated_at ?? ''}`}
                 recordId={primary.id}
               />
               <Collapsible
@@ -237,9 +238,7 @@ export default function SubmissionList({
                               preventScroll: true,
                             })
 
-                            useTrackerStore
-                              .getState()
-                              .loadSubmissionHistory(primary.id)
+                            retryHistory()
                           }}
                         >
                           重试
@@ -264,7 +263,7 @@ export default function SubmissionList({
                           >
                             <div className='min-w-0 flex-1 basis-40 space-y-1'>
                               <p className='whitespace-pre-wrap break-words text-sm'>
-                                {entry.reason}
+                                {entry.reason ?? '更换投递原件'}
                               </p>
                               <p className='text-xs text-muted-foreground'>
                                 {new Date(entry.created_at).toLocaleString()}

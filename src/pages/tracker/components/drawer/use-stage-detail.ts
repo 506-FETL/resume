@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
 import useTrackerStore from '../../store'
 
@@ -22,7 +23,7 @@ export function useStageDetail({ displayStage }: UseStageDetailProps) {
       useTrackerStore
         .getState()
         .flushWorkflow(job.id)
-        .catch(() => {})
+        .catch(backgroundFailure.request)
   }
 
   const retry = () => {
@@ -30,7 +31,7 @@ export function useStageDetail({ displayStage }: UseStageDetailProps) {
       useTrackerStore
         .getState()
         .retryWorkflow(job.id)
-        .catch(() => {})
+        .catch(backgroundFailure.request)
   }
 
   const updateStage = (

@@ -12,7 +12,7 @@ import AnimatedContent from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
 import { TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 
 export function CanvasTabs({ model }: { model: CanvasModel }) {
   const canvasTabPinned = useAssistantStore((s) => s.canvasTabPinned)

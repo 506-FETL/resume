@@ -21,7 +21,7 @@ vi.mock('@/modules/resume/adapters/supabase/cloud-reads', () => ({
   ownsCloudResume: owns,
 }))
 
-vi.mock('@/modules/identity/adapters/account', () => ({
+vi.mock('@/modules/identity/store/account', () => ({
   accountIdentity: { getState: () => ({ userId: 'owner' }), subscribe },
 }))
 

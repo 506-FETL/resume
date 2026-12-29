@@ -78,7 +78,7 @@ export const cleanupSession = (
   )
 
   if (remote) {
-    toast.warning('协作已结束', { description: '发起者已关闭实时协作' })
+    toast.warning('协作连接已结束')
   }
 
   return true

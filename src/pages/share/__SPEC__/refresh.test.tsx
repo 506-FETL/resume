@@ -22,13 +22,13 @@ const { state, user } = vi.hoisted(() => ({
   user: { currentUser: { id: 'user' } as { id: string } | null },
 }))
 
-vi.mock('@/modules/share/flows/store', () => ({
+vi.mock('@/modules/share/store', () => ({
   default: Object.assign((read: (s: object) => unknown) => read(state), {
     getState: () => state,
   }),
 }))
 
-vi.mock('@/store/user', () => ({
+vi.mock('@/modules/identity/store', () => ({
   default: (read: (s: object) => unknown) => read(user),
 }))
 
@@ -74,7 +74,9 @@ test('超过浏览器定时器上限的到期时间分段等待，刷新一次�
 
   state.pageStats.nextExpiry = new Date(Date.now() + limit + 2000).toISOString()
 
-  const { rerender, unmount } = renderHook(useSharePageBootstrap)
+  const { rerender, unmount } = renderHook(() =>
+    useSharePageBootstrap(state.pageStats.nextExpiry),
+  )
 
   expect(state.bootstrapPage).toHaveBeenCalledOnce()
 
@@ -100,7 +102,9 @@ test('超过浏览器定时器上限的到期时间分段等待，刷新一次�
 test('切换账户重新初始化管理数据，退出登录不请求', () => {
   user.currentUser = null
 
-  const { rerender } = renderHook(useSharePageBootstrap)
+  const { rerender } = renderHook(() =>
+    useSharePageBootstrap(state.pageStats.nextExpiry),
+  )
 
   expect(state.bootstrapPage).not.toHaveBeenCalled()
   user.currentUser = { id: 'first' }

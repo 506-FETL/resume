@@ -1,6 +1,6 @@
 import { RefreshCcw, Search } from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
-import useAiQuotaStore from '@/store/ai-quota'
+import useAiQuotaStore from '@/modules/model/store/ai-quota'
 import { Button } from '@/components/ui/button'
 import useAtsStore from '../../../store'
 

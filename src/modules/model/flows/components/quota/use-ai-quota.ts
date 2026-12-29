@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import useAiQuotaStore, { setQuotaOwner } from '@/store/ai-quota'
+import useAiQuotaStore, { setQuotaOwner } from '@/modules/model/store/ai-quota'
 import { watchQuotaOwner } from '@/modules/model/adapters/client'
 
 let observing = false
@@ -19,7 +19,7 @@ function observeOwner() {
 /**
  * 读取当前用户的 AI 每日额度。
  *
- * 底层复用全局 zustand store（`@/store/ai-quota`），因此 composer、账户菜单、
+ * 底层复用全局 zustand store（`@/modules/model/store/ai-quota`），因此 composer、账户菜单、
  * 用户中心多处同时挂载时只会发起一次请求，并共享同一份额度数据。
  *
  * 身份由 SDK 订阅确认。第一次展示额度时读取，同一账户的其他展示位复用结果。

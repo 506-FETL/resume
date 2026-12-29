@@ -2,7 +2,7 @@ import type { RefObject } from 'react'
 import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
 import { useEffect } from 'react'
 import { checkResumeLayout } from '@/modules/optimization/application/content-check'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 import { useResumeCheckStore } from '../../store/checks'
 
 export function useCheckLayout(

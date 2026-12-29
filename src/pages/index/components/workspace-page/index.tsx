@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { latestResumes } from '../../opening-cards'
 import type { Resume } from '../../types'
 import { useEffect, useMemo } from 'react'
@@ -10,10 +11,10 @@ import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
 import { RecentResumesSkeleton } from '@/modules/workspace/dashboard/skeleton'
 import { DashboardPageSkeleton } from '@/app/page-skeletons/dashboard'
-import useUserStore from '@/store/user'
-import DeferredCreation from '@/modules/resume/flows/creation/components/deferred-creation'
-import { StorageNote } from '@/modules/resume/flows/creation/components/storage-note'
-import { useCreationDialog } from '@/modules/resume/flows/creation/hooks/use-creation-dialog'
+import useUserStore from '@/modules/identity/store'
+import DeferredCreation from '@/modules/resume/creation/components/deferred-creation'
+import { StorageNote } from '@/modules/resume/creation/components/storage-note'
+import { useCreationDialog } from '@/modules/resume/creation/hooks/use-creation-dialog'
 import RecentResumeCard from '../recent-resume-card'
 import Entry from '../entry'
 import Header from '../header'
@@ -160,7 +161,7 @@ export default function DashboardPage() {
 
   function prepareDistribution() {
     if (extras.funnel.some((item) => item.count > 0))
-      import('../insight-cards/funnel-chart').catch(() => {})
+      import('../insight-cards/funnel-chart').catch(backgroundFailure.script)
   }
 
   return (

@@ -1,4 +1,8 @@
-import { ReadCache } from '@/lib/data/read-cache'
+import { isCancelledError, type QueryKey } from '@tanstack/react-query'
+import {
+  workspaceQueryClient as client,
+  refreshQueries,
+} from '@/lib/data/query-client'
 import type {
   ConversationCursor,
   ConversationPage,
@@ -19,32 +23,51 @@ interface HistoryQueries {
   listMessages(id: string): Promise<ListMessagesResult>
 }
 
-const options = { ttlMs: 30_000, capacity: 8 }
-const firstPages = new ReadCache<string, ConversationPage>(options)
-const summaries = new ReadCache<string, AiConversation | null>(options)
-const latestMessages = new ReadCache<string, ListMessagesResult>(options)
+const root = 'assistant-history'
+
+async function read<T>(
+  queryKey: QueryKey,
+  queryFn: () => Promise<T>,
+): Promise<T> {
+  const request = client.fetchQuery({ queryKey, queryFn })
+  const cache = client.getQueryCache()
+  const query = cache.find({ queryKey })
+
+  try {
+    return await request
+  } catch (error) {
+    // 写入取消了旧请求时，原调用方只接续一次。切号已移除整个查询，不能重发。
+    if (isCancelledError(error) && query && cache.find({ queryKey }) === query)
+      return client.fetchQuery({ queryKey, queryFn })
+
+    throw error
+  }
+}
 
 export function bindConversationHistory(queries: HistoryQueries) {
   return {
     loadAssistantConversations(owner: string, before?: ConversationCursor) {
       if (before) return queries.listConversations(owner, before)
 
-      return firstPages.read(owner, () => queries.listConversations(owner))
+      return read([root, 'list', owner], () => queries.listConversations(owner))
     },
 
     loadConversationSummary(owner: string, id: string) {
-      return summaries.read(id, () => queries.getConversation(owner, id))
+      return read([root, 'summary', owner, id], () =>
+        queries.getConversation(owner, id),
+      )
     },
 
     readLatestMessages(
+      owner: string,
       id: string,
-      restoreOwner: string | undefined,
+      restore: boolean,
       onAssistantText: () => void,
     ) {
       // 预取和首次打开复用同一请求。只有实际取回助手正文时才预热文本组件。
-      return latestMessages.read(id, async () => {
-        const page = restoreOwner
-          ? await queries.getConversationWithMessages(restoreOwner, id)
+      return read([root, 'messages', id, owner], async () => {
+        const page = restore
+          ? await queries.getConversationWithMessages(owner, id)
           : await queries.listMessages(id)
 
         if (
@@ -65,17 +88,15 @@ export function bindConversationHistory(queries: HistoryQueries) {
 }
 
 export function invalidateConversationMessages(id: string) {
-  latestMessages.invalidate(id)
+  refreshQueries({ queryKey: [root, 'messages', id] })
 }
 
 export function invalidateConversationSummary(ownerId: string, id: string) {
-  firstPages.invalidate(ownerId)
-  summaries.invalidate(id)
+  refreshQueries({ queryKey: [root, 'list', ownerId] })
+  refreshQueries({ queryKey: [root, 'summary', ownerId, id] })
   invalidateConversationMessages(id)
 }
 
 export function resetConversationReads() {
-  firstPages.clear()
-  summaries.clear()
-  latestMessages.clear()
+  client.removeQueries({ queryKey: [root] })
 }

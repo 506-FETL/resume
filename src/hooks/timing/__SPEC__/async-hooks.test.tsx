@@ -52,3 +52,27 @@ it('节流回调在首个窗口结束后使用最新回调，卸载后取消', (
   vi.advanceTimersByTime(200)
   expect(next).toHaveBeenCalledOnce()
 })
+
+it('连续输入按固定窗口更新，手动送出与取消都不会留下计时器', () => {
+  vi.useFakeTimers()
+
+  const write = vi.fn()
+
+  const { result } = renderHook(() =>
+    useThrottledCallback(write, 100, [], { leading: true }),
+  )
+
+  result.current(1)
+  vi.advanceTimersByTime(60)
+  result.current(2)
+  vi.advanceTimersByTime(30)
+  result.current(3)
+  vi.advanceTimersByTime(10)
+  expect(write.mock.calls).toEqual([[1], [3]])
+  result.current(4)
+  result.current.flush()
+  result.current(5)
+  result.current.cancel()
+  expect(vi.getTimerCount()).toBe(0)
+  expect(write.mock.calls).toEqual([[1], [3], [4]])
+})

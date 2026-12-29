@@ -14,11 +14,11 @@ import {
   createTrackerAccountGuard,
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
-} from '@/store/tracker/account-scope'
+} from '@/modules/tracker/store/account-scope'
 import { reportWorkflowDialogFailure } from '../../../store/conflict'
 import useTrackerStore, { getTrackerConflictAction } from '../../../store'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
-import { readCompanyMembers } from '@/store/tracker/company-reads'
+import { readCompanyMembers } from '@/modules/tracker/store/company-reads'
 import { INITIAL_FORM_DATA } from './types'
 import { buildJobPayload, validateAddJobForm } from './utils'
 

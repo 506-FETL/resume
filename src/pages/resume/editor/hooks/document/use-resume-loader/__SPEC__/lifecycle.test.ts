@@ -2,7 +2,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { toast } from 'sonner'
-import type { SupabaseUser } from '@/store/user'
+import type { SupabaseUser } from '@/modules/identity/store'
 import { useResumeDeletion, useResumeLoaderCleanup } from '../lifecycle'
 
 const io = vi.hoisted(() => ({
@@ -18,10 +18,15 @@ const io = vi.hoisted(() => ({
   subscribe: vi.fn(),
 }))
 
-vi.mock('@/store/resume/form', () => ({ default: { getState: () => io.form } }))
-vi.mock('@/store/resume/config', () => ({ default: { getState: () => io } }))
+vi.mock('@/modules/resume/store/form', () => ({
+  default: { getState: () => io.form },
+}))
 
-vi.mock('@/modules/collaboration/flows/session', () => ({
+vi.mock('@/modules/resume/store/config', () => ({
+  default: { getState: () => io },
+}))
+
+vi.mock('@/modules/collaboration/store/session', () => ({
   useCollaborationStore: { getState: () => io },
 }))
 

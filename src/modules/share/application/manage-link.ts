@@ -31,10 +31,30 @@ export interface OwnerActions {
     id: string,
     settings: ShareSettingsWrite,
     assertCurrent: PublicationScope['assertCurrent'],
-  ): Promise<number>
-  archiveResumeShare(id: string, revision: number): Promise<void>
+  ): Promise<
+    Pick<
+      ResumeShareRecord,
+      | 'settings_revision'
+      | 'is_active'
+      | 'updated_at'
+      | 'has_password'
+      | 'label'
+      | 'expires_at'
+      | 'showEmail'
+      | 'showPhone'
+      | 'allowComments'
+    >
+  >
+  archiveResumeShare(
+    id: string,
+    revision: number,
+  ): Promise<
+    Pick<
+      ResumeShareRecord,
+      'settings_revision' | 'is_active' | 'updated_at' | 'archivedAt'
+    >
+  >
   deleteResumeShare(id: string, revision: number): Promise<void>
-  getResumeShareRecord(id: string): Promise<ResumeShareRecord>
 }
 
 export async function changeShareLink(
@@ -59,46 +79,23 @@ export async function changeShareLink(
     return null
   }
 
-  let saved: ResumeShareRecord
+  if (plan.kind === 'settings' && !Object.keys(plan.changes).length)
+    return record
 
-  if (plan.kind === 'set-active') {
-    const result = await ports.setResumeShareActive(id, plan.active, revision)
+  const patch =
+    plan.kind === 'set-active'
+      ? await ports.setResumeShareActive(id, plan.active, revision)
+      : plan.kind === 'archive'
+        ? await ports.archiveResumeShare(id, revision)
+        : await ports.updateResumeShareSettings(
+            id,
+            { expectedRevision: revision, changes: plan.changes },
+            assertCurrent,
+          )
 
-    assertCurrent()
-    saved = { ...record, ...result }
-  } else {
-    let savedRevision: number | undefined
+  assertCurrent()
 
-    if (plan.kind === 'archive') await ports.archiveResumeShare(id, revision)
-    else {
-      if (!Object.keys(plan.changes).length) return record
-
-      savedRevision = await ports.updateResumeShareSettings(
-        id,
-        { expectedRevision: revision, changes: plan.changes },
-        assertCurrent,
-      )
-    }
-
-    assertCurrent()
-
-    // 归档时间由数据库生成。设置请求的成功也不能证明回读时密码和可见性仍与请求一致。
-    try {
-      saved = await ports.getResumeShareRecord(id)
-    } catch (cause) {
-      assertCurrent()
-
-      throw new ShareChangeUnconfirmed(cause)
-    }
-
-    assertCurrent(saved.user_id)
-
-    if (
-      savedRevision !== undefined &&
-      saved.settings_revision !== savedRevision
-    )
-      throw new ShareChangeUnconfirmed()
-  }
+  const saved = { ...record, ...patch }
 
   if (!confirmsLinkChange(record, saved, plan))
     throw new ShareChangeUnconfirmed()

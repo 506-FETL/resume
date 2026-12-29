@@ -29,7 +29,7 @@ import {
 import { ResumeFormSync } from '../shared/resume-form-sync'
 import { SPRING } from '@/lib/motion'
 import { cn } from '@/lib/utils'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 
 const dateEntryOptions: DateEntry[] = [
   '不填',

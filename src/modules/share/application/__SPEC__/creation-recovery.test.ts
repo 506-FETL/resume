@@ -8,10 +8,6 @@ import {
   historyInput,
   frozen,
 } from './fixtures'
-import {
-  ShareActivationRejected,
-  UnknownActivationResult,
-} from '../../contracts/publication'
 import type { CreateShareOptions } from '../../contracts/share.types'
 
 const settings = { purpose: 'application' as const }
@@ -30,25 +26,16 @@ function fixture() {
   return { ports, submit, latest, create, scope }
 }
 
-it.each(['read-unknown', 'activation-unknown', 'cleanup-unknown'] as const)(
-  '%s 已取得创建回执，服务端确认已移除时停下来，下次明确新建不再使用已失效地址',
-  async (phase) => {
+it.each([{}, { password: '临时密码' }])(
+  '提交超时，确认已删除后再次创建不复用原链接 %j',
+  async (options) => {
     const { ports, submit } = fixture()
-    const options = phase === 'read-unknown' ? {} : { password: '临时密码' }
 
-    if (phase === 'read-unknown')
-      ports.read.mockRejectedValueOnce(Error('读取超时'))
-    if (phase === 'activation-unknown')
-      ports.activate.mockRejectedValueOnce(new UnknownActivationResult())
-    if (phase === 'cleanup-unknown') {
-      ports.activate.mockRejectedValueOnce(
-        new ShareActivationRejected('密码无效'),
-      )
+    ports.insert.mockRejectedValueOnce(Error('读取超时'))
 
-      ports.cancelPending.mockRejectedValueOnce(Error('清理失败'))
-    }
-
-    await expect(submit(options)).rejects.toMatchObject({ phase })
+    await expect(submit(options)).rejects.toMatchObject({
+      phase: 'insert-unknown',
+    })
 
     const { operationId } = ports.insert.mock.calls[0][2]
 
@@ -59,13 +46,13 @@ it.each(['read-unknown', 'activation-unknown', 'cleanup-unknown'] as const)(
       operationId,
     })
 
-    expect(ports.inspect).toHaveBeenCalledTimes(2)
+    expect(ports.inspect).toHaveBeenCalledOnce()
     expect(ports.acknowledge).not.toHaveBeenCalled()
     expect(ports.insert).toHaveBeenCalledOnce()
 
     ports.issueToken.mockReturnValueOnce('new-address')
 
-    ports.read.mockResolvedValueOnce({
+    ports.insert.mockResolvedValueOnce({
       ...created,
       token: 'new-address',
       has_password: Boolean(options.password),
@@ -125,6 +112,8 @@ it('创建超时之后工作稿的正文修订变化，不能用原令牌发送�
 it('核实失败不能当作没有原操作，发现已发布链接时等待用户核对', async () => {
   const { ports, submit } = fixture()
 
+  ports.insert.mockRejectedValueOnce(Error('中断'))
+  await expect(submit()).rejects.toMatchObject({ phase: 'insert-unknown' })
   ports.inspect.mockRejectedValueOnce(Error('查询超时'))
   await expect(submit()).rejects.toThrow('查询超时')
 
@@ -148,8 +137,8 @@ it('核实失败不能当作没有原操作，发现已发布链接时等待用�
     checkpoint,
   })
 
-  expect(ports.resolveSource).not.toHaveBeenCalled()
-  expect(ports.insert).not.toHaveBeenCalled()
+  expect(ports.resolveSource).toHaveBeenCalledOnce()
+  expect(ports.insert).toHaveBeenCalledOnce()
   expect(ports.acknowledge).not.toHaveBeenCalled()
 })
 
@@ -157,7 +146,7 @@ it('原稿已冻结，用户确认换为最新稿后仅替换刚核对过的操�
   const { ports, latest } = fixture()
 
   ports.insert.mockRejectedValueOnce(Error('创建超时'))
-  await expect(latest()).rejects.toMatchObject({ phase: 'insert-unknown' })
+  await expect(latest()).rejects.toMatchObject({ phase: 'freeze-unknown' })
 
   if (frozen.source.kind !== 'history') throw Error('测试版本无效')
 
@@ -179,19 +168,13 @@ it('原稿已冻结，用户确认换为最新稿后仅替换刚核对过的操�
     latest({ recovery: { kind: 'replace', operationId: 'other' } }),
   ).rejects.toMatchObject({ phase: 'freeze-unavailable' })
 
-  expect(ports.freezeSaved).toHaveBeenCalledOnce()
+  expect(ports.projectFreeze).toHaveBeenCalledOnce()
 
   const next = { ...frozen.source, versionId: 11, versionNo: 3 }
 
-  ports.freezeSaved.mockResolvedValueOnce({
-    ...frozen,
-    source: next,
-    versionId: 11,
-  })
-
   ports.issueToken.mockReturnValueOnce('fresh')
 
-  ports.read.mockResolvedValueOnce({
+  ports.insert.mockResolvedValueOnce({
     ...created,
     source: next,
     versionId: 11,
@@ -205,9 +188,9 @@ it('原稿已冻结，用户确认换为最新稿后仅替换刚核对过的操�
     token: 'fresh',
   })
 
-  expect(ports.freezeSaved).toHaveBeenCalledTimes(2)
+  expect(ports.projectFreeze).toHaveBeenCalledTimes(2)
 
-  expect(ports.freezeSaved.mock.calls[1][0].replaceOperationId).toBe(
+  expect(ports.projectFreeze.mock.calls[1][0].replaceOperationId).toBe(
     operationId,
   )
 
@@ -223,21 +206,21 @@ it.each([
   { purpose: 'review' as const },
   { label: '不同设置' },
 ])(
-  '首次读回与提交意图不一致 %j 时不得误报成功或删除已创建的链接',
+  '返回数据与提交意图不一致 %j 时不得误报成功或删除已创建的链接',
   async (changes) => {
     const { ports, submit } = fixture()
 
-    ports.read.mockResolvedValueOnce({ ...created, ...changes })
+    ports.insert.mockResolvedValueOnce({ ...created, ...changes })
 
-    await expect(submit()).rejects.toMatchObject({ phase: 'read-unknown' })
-    expect(ports.cancelPending).not.toHaveBeenCalled()
+    await expect(submit()).rejects.toMatchObject({ phase: 'insert-unknown' })
+    expect(ports.acknowledge).not.toHaveBeenCalled()
   },
 )
 
 it('到期时刻在不同时区相等时可确认成功', async () => {
   const { ports, submit } = fixture()
 
-  ports.read.mockResolvedValueOnce({
+  ports.insert.mockResolvedValueOnce({
     ...created,
     expires_at: '2027-10-30T09:00:00+08:00',
   })

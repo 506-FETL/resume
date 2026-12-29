@@ -1,3 +1,4 @@
+import user, { type SupabaseUser } from '@/modules/identity/store'
 import { afterEach, expect, it, vi } from 'vitest'
 import { deferred } from '../../../../../tests/support/vitest/deferred'
 import {
@@ -5,7 +6,7 @@ import {
   result,
   resolveRequest,
 } from '@/lib/transport/supabase/__SPEC__/query-client'
-import { createShareRequests } from '@/store/share/data/requests'
+import { createShareRequests } from '@/modules/share/store/data/requests'
 import {
   created,
   frozen,
@@ -16,7 +17,6 @@ import {
 import { bindReleaseCreation } from '../../application/create-release'
 import { changeShareLink } from '../../application/manage-link'
 import { insertShareRelease } from '../supabase/create-release'
-import { getResumeShareRecord } from '../supabase/records'
 import {
   publishResumeShareRelease,
   toPublishError,
@@ -28,7 +28,6 @@ import {
   setResumeShareActive,
 } from '../supabase/owner-actions'
 import {
-  UnknownActivationResult,
   SharePasswordRequired,
   ShareSettingsConflict,
   ShareChangeUnconfirmed,
@@ -59,6 +58,7 @@ const row = {
 }
 
 afterEach(() => {
+  user.getState().setCurrentUser(null)
   vi.unstubAllGlobals()
 })
 
@@ -84,7 +84,9 @@ it('相同请求只发一次，退登后同链接的新版本不能拿到旧发�
     '其他发布',
   )
 
+  user.getState().setCurrentUser({ id: 'other' } as SupabaseUser)
   requests.clear()
+  user.getState().setCurrentUser({ id: 'owner' } as SupabaseUser)
   requests.clear()
 
   const next = {
@@ -159,7 +161,7 @@ it('缺失回执不查询，读回的批次、目标、账户、修订不符均�
   }
 })
 
-it('激活连接中断、服务端异常均保留待核实状态，不删除可能已生效的链接', async () => {
+it('发布连接中断、服务端异常均保留待核实状态，不删除可能已生效的链接', async () => {
   const fetch = vi
     .fn()
     .mockRejectedValueOnce(new Error('网络中断'))
@@ -169,15 +171,12 @@ it('激活连接中断、服务端异常均保留待核实状态，不删除可�
 
   const createResumeShareRelease = bindReleaseCreation({
     ...ports,
-    activate: updateResumeShareSettings,
     insert: insertShareRelease,
   })
 
   vi.stubGlobal('fetch', fetch)
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    result(created.id)
-
     await expect(
       createResumeShareRelease(
         'resume',
@@ -186,17 +185,13 @@ it('激活连接中断、服务端异常均保留待核实状态，不删除可�
         context(),
       ),
     ).rejects.toMatchObject({
-      phase: 'activation-unknown',
-      cause: expect.any(UnknownActivationResult),
+      phase: 'insert-unknown',
     })
   }
 
-  expect(ports.cancelPending).not.toHaveBeenCalled()
-
-  expect(db.rpc.mock.calls.map(([name]) => name)).toEqual([
-    'create_resume_share_release_tracked',
-    'create_resume_share_release_tracked',
-  ])
+  expect(ports.acknowledge).not.toHaveBeenCalled()
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(db.rpc).not.toHaveBeenCalled()
 })
 
 it('取令牌期间切换账户，密码不发往旧链接', async () => {
@@ -209,8 +204,8 @@ it('取令牌期间切换账户，密码不发往旧链接', async () => {
   const pending = updateResumeShareSettings(
     'share',
     {
-      activationOperationId: crypto.randomUUID(),
-      password: '密码',
+      expectedRevision: 0,
+      changes: { password: '密码' },
     },
     assertCurrent,
   )
@@ -306,7 +301,19 @@ it('旧待设密意图只在同一链接已停用并由服务端接管后移除�
   )
 })
 
-it('修改密码后必须读回同一版本且已设密的链接，保留未核实的旧标记', async () => {
+const settingsRow = {
+  settings_revision: row.settings_revision,
+  label: created.label,
+  expires_at: created.expires_at,
+  show_phone: created.showPhone,
+  show_email: created.showEmail,
+  allow_comments: created.allowComments,
+  has_password: false,
+  is_active: true,
+  updated_at: created.updated_at,
+}
+
+it('设置事务未确认密码时保留旧标记，确认后直接使用返回值', async () => {
   const key = 'resume-share:password-required:' + created.id
   const values = new Map([[key, '1']])
 
@@ -315,20 +322,13 @@ it('修改密码后必须读回同一版本且已设密的链接，保留未核�
     removeItem: (key: string) => values.delete(key),
   })
 
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () =>
-      Response.json({
-        ok: true,
-        settingsRevision: row.settings_revision,
-      }),
-    ),
-  )
+  const fetch = vi.fn()
+
+  vi.stubGlobal('fetch', fetch)
 
   const scope = context()
 
   const ports = {
-    getResumeShareRecord,
     archiveResumeShare,
     deleteResumeShare,
     setResumeShareActive,
@@ -346,19 +346,19 @@ it('修改密码后必须读回同一版本且已设密的链接，保留未核�
       },
     })
 
-  const saved = {
-    ...row,
-    resume_id: created.resume_id,
-    token: created.token,
-    label: created.label,
-    expires_at: created.expires_at,
-    allow_comments: created.allowComments,
-  }
+  fetch.mockResolvedValueOnce(
+    Response.json({ ok: true, settings: settingsRow }),
+  )
 
-  result({ ...saved, has_password: false })
   await expect(save()).rejects.toBeInstanceOf(ShareChangeUnconfirmed)
   expect(values.has(key)).toBe(true)
-  result({ ...saved, has_password: true })
+
+  fetch.mockResolvedValueOnce(
+    Response.json({
+      ok: true,
+      settings: { ...settingsRow, has_password: true },
+    }),
+  )
 
   await expect(save()).resolves.toMatchObject({
     has_password: true,
@@ -380,7 +380,7 @@ it('创建需设密链接的回执丢失，刷新后即使没有客户端记录�
   const ports = creationPorts()
   const create = bindReleaseCreation({ ...ports, insert: insertShareRelease })
 
-  resolveRequest.mockRejectedValueOnce(Error('网络中断'))
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(Error('网络中断')))
 
   await expect(
     create(
@@ -412,7 +412,7 @@ it('创建需设密链接的回执丢失，刷新后即使没有客户端记录�
     SharePasswordRequired,
   )
 
-  expect(ports.activate).not.toHaveBeenCalled()
+  expect(ports.acknowledge).not.toHaveBeenCalled()
   result({ is_active: true, has_password: false, settings_revision: 1 })
 
   await expect(setResumeShareActive('regular', true, 0)).resolves.toMatchObject(
@@ -487,7 +487,12 @@ it.each([408, 504])(
   async (status) => {
     const response = { status, error: { message: '网络异常' } }
 
-    resolveRequest.mockReturnValueOnce(response).mockReturnValueOnce(response)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(new Response(null, { status })),
+    )
+
+    resolveRequest.mockReturnValueOnce(response)
 
     const create = bindReleaseCreation({
       ...creationPorts(),
@@ -523,14 +528,27 @@ it('仅在明确移除已有密码且服务器保存成功之后清理旧标记'
     'fetch',
     vi
       .fn()
-      .mockResolvedValueOnce(Response.json({ ok: true, settingsRevision: 3 }))
+      .mockResolvedValueOnce(
+        Response.json({
+          ok: true,
+          settings: { ...settingsRow, settings_revision: 3 },
+        }),
+      )
       .mockResolvedValueOnce(new Response('fail', { status: 500 }))
-      .mockResolvedValueOnce(Response.json({ ok: true, settingsRevision: 4 })),
+      .mockResolvedValueOnce(
+        Response.json({
+          ok: true,
+          settings: { ...settingsRow, settings_revision: 4 },
+        }),
+      ),
   )
 
   const settings = { expectedRevision: 2, changes: { allowComments: false } }
 
-  await expect(updateResumeShareSettings(id, settings)).resolves.toBe(3)
+  await expect(updateResumeShareSettings(id, settings)).resolves.toMatchObject({
+    settings_revision: 3,
+  })
+
   expect(values.size).toBe(1)
 
   const remove = () =>
@@ -541,7 +559,7 @@ it('仅在明确移除已有密码且服务器保存成功之后清理旧标记'
 
   await expect(remove()).rejects.toBeInstanceOf(ShareChangeUnconfirmed)
   expect(values.size).toBe(1)
-  await expect(remove()).resolves.toBe(4)
+  await expect(remove()).resolves.toMatchObject({ settings_revision: 4 })
   expect(values.size).toBe(0)
   result({ is_active: true, has_password: false, settings_revision: 5 })
   await setResumeShareActive(id, true, 4)

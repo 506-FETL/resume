@@ -100,18 +100,19 @@ async function rehearse(files, count) {
       '升级后旧数据不可读',
     )
 
-    await client.query('select * from public.pending_resume_restores($1)', [
-      resume,
-    ])
-
     await client.query(
       "select * from public.get_share_management_cards('',array[$1::uuid],'all',1)",
       [resume],
     )
 
-    await client.query(
-      "select public.list_history_version_page($1,'','all',false,false,0)",
+    const history = await client.query(
+      "select public.list_history_version_page($1,'','all',false,false,0) as page",
       [resume],
+    )
+
+    assert(
+      Array.isArray(history.rows[0].page.pending),
+      '历史时间线缺少待确认恢复记录',
     )
 
     await client.query(

@@ -5,7 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import type { ExperienceSourceReadResult } from '@/modules/experience/contracts/types'
-import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
+import { useExperienceSourcesStore } from '@/modules/experience/store'
 import { readExperienceContent } from '@/modules/experience/flows/read-content'
 import { experienceError } from '../utils'
 

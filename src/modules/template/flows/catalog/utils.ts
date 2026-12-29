@@ -1,4 +1,4 @@
-import { useResumeTemplateStore } from '@/store/resume-template'
+import { useResumeTemplateStore } from '@/modules/template/store'
 import { exampleKey } from '@/modules/template/contracts/catalog-keys'
 import type {
   ExampleRef,

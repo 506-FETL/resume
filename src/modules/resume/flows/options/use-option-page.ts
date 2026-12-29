@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react'
-import { useStore } from 'zustand'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useDebouncedValue } from '@/hooks/timing/use-debounce'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import { SHARE_OPTION_PAGE_SIZE } from '@/modules/resume/contracts/catalog-options'
-import { type createOptionPages, optionPageKey } from '@/lib/data/option-pages'
+import type { OptionKind } from './pages'
 
 export function useOptionPage<T>(
-  pages: ReturnType<typeof createOptionPages<T>>,
+  kind: OptionKind,
   target: string,
   enabled: boolean,
   read: (target: string, keyword: string, offset: number) => Promise<T[]>,
@@ -19,16 +19,23 @@ export function useOptionPage<T>(
   const [page, setPage] = useState(0)
   const keyword = search.trim()
   const settled = useDebouncedValue(keyword, 200)
-  const key = optionPageKey(ownerId, revision, target, keyword, page, order)
-  const result = useStore(pages.store, (entries) => entries.get(key))
   const ready = enabled && !!ownerId && !composing && settled === keyword
 
-  useEffect(() => {
-    if (ready && !result)
-      pages.load(key, () =>
-        read(target, keyword, page * SHARE_OPTION_PAGE_SIZE),
-      )
-  }, [key, ready, result, pages, read, target, keyword, page])
+  // 搜索都按匹配度排序，空搜保留各入口的默认顺序。
+  const result = useQuery({
+    queryKey: [
+      'resume-options',
+      kind,
+      target,
+      ownerId,
+      revision,
+      keyword,
+      page,
+      keyword ? 'match' : order,
+    ],
+    queryFn: () => read(target, keyword, page * SHARE_OPTION_PAGE_SIZE),
+    enabled: ready,
+  })
 
   return {
     search,
@@ -39,17 +46,12 @@ export function useOptionPage<T>(
     setComposing,
     page,
     setPage,
-    items: result?.items?.slice(0, SHARE_OPTION_PAGE_SIZE) ?? [],
-    more: (result?.items?.length ?? 0) > SHARE_OPTION_PAGE_SIZE,
-    loading: !result?.items && !result?.error,
-    error: Boolean(result?.error),
+    items: result.data?.slice(0, SHARE_OPTION_PAGE_SIZE) ?? [],
+    more: (result.data?.length ?? 0) > SHARE_OPTION_PAGE_SIZE,
+    loading: result.isPending,
+    error: result.isError,
     retry() {
-      if (ready)
-        pages.load(
-          key,
-          () => read(target, keyword, page * SHARE_OPTION_PAGE_SIZE),
-          true,
-        )
+      if (ready) result.refetch()
     },
   }
 }

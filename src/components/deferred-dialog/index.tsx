@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type { ComponentType, ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
@@ -111,7 +112,7 @@ export function deferDialog<Props extends object, Key extends string>(
 
   return Object.assign(DeferredDialog, {
     preload: () => {
-      if (!loaded) loadOnce().catch(() => {})
+      if (!loaded) loadOnce().catch(backgroundFailure.script)
     },
   })
 }

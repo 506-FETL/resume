@@ -1,9 +1,10 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { setEditorOpening } from '@/routes/resume/editor/opening'
 import { BasicResumeForm } from '../../const'
 import type { EditorWorkspaceProps } from './types'
 import { useEditorWorkspace } from './use-editor-workspace'
 import { WorkingResumeComments } from './working-resume-comments'
-import { JobContextBar } from '@/modules/tracker/flows/components/job-context'
+import { JobContextBar } from '@/app/job-context'
 import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { Edit, Eye } from 'lucide-react'
@@ -75,7 +76,7 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
   } = useEditorWorkspace(loading)
 
   useEffect(() => {
-    BasicResumeForm.preload().catch(() => {})
+    BasicResumeForm.preload().catch(backgroundFailure.script)
   }, [])
 
   useEffect(() => {
@@ -255,7 +256,9 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
                   sourceLabel={commentReview.sourceLabel}
                   switching={commentReview.switching}
                   onReturn={() =>
-                    handleCommentSourceChange('working').catch(() => undefined)
+                    handleCommentSourceChange('working').catch(
+                      backgroundFailure.request,
+                    )
                   }
                 />
               ) : null}
@@ -297,7 +300,9 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
                   commentReview.sourcesLoading || commentReview.switching
                 }
                 onChange={(value) =>
-                  handleCommentSourceChange(value).catch(() => undefined)
+                  handleCommentSourceChange(value).catch(
+                    backgroundFailure.request,
+                  )
                 }
               />
               {commentReview.error ? (

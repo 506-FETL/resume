@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { normalizePath, paths } from '../policy'
 import { hasAuthCallback } from '@/modules/identity/adapters/callback'
 
@@ -30,7 +31,7 @@ export function selectOptimizePage(
 
   visit = current
 
-  import('@/store/user')
+  import('@/modules/identity/store')
     .then(({ default: users }) => {
       if (visit !== current) return
 
@@ -43,7 +44,7 @@ export function selectOptimizePage(
           return
         }
 
-        preload?.().catch(() => {})
+        preload?.().catch(backgroundFailure.script)
 
         if (jobId === null && !hasAuthCallback)
           prepareOptimizeReport(owner, null)
@@ -55,7 +56,7 @@ export function selectOptimizePage(
 
       prepare()
     })
-    .catch(() => {})
+    .catch(backgroundFailure.request)
 }
 
 export function prepareOptimizeReport(
@@ -81,7 +82,10 @@ export function prepareOptimizeReport(
   current.owner = owner
   current.resumeId = resumeId
 
-  Promise.all([import('@/pages/optimize/store'), import('@/store/user')])
+  Promise.all([
+    import('@/pages/optimize/store'),
+    import('@/modules/identity/store'),
+  ])
     .then(([{ default: store }, { default: users }]) => {
       if (
         visit === current &&

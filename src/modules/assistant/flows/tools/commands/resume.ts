@@ -1,4 +1,4 @@
-import isEqual from 'lodash/isEqual'
+import isEqual from 'es-toolkit/compat/isEqual'
 import { recordAppliedAiEvidence } from '@/modules/optimization/adapters/evidence-service'
 import {
   documentField,

@@ -32,7 +32,7 @@ vi.mock('@/lib/transport/supabase/client', () => ({
   default: { auth: { resetPasswordForEmail: auth.reset } },
 }))
 
-vi.mock('@/store/user', () => ({
+vi.mock('@/modules/identity/store', () => ({
   default: Object.assign(
     (select: (state: typeof auth) => unknown) => select(auth),
     { getState: () => auth },

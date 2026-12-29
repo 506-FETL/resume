@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
 import * as catalog from '@/modules/resume/adapters/supabase/catalog/library'
@@ -9,8 +16,8 @@ import * as events from '@/modules/resume/adapters/supabase/library-events'
 import type { ResumeListItem } from '@/modules/resume/contracts/catalog'
 import ResumePage from '@/pages/resume/components/library-page'
 import { libraryCard } from '@/pages/resume/store/cards'
-import user, { type SupabaseUser } from '@/store/user'
-import store from '@/store/resume-library'
+import user, { type SupabaseUser } from '@/modules/identity/store'
+import store from '@/modules/resume/library/store'
 import { deferred } from '../../support/vitest/deferred'
 
 vi.mock(
@@ -335,7 +342,7 @@ test('翻页重试退回首页时以完整新列表核对原稿，已删除的�
 
   const { page } = await mount(data)
 
-  expect(button('来自 测试1')).toBeVisible()
+  await waitFor(() => expect(button('来自 测试1')).toBeVisible())
   page.mockRejectedValueOnce(Error('读取失败'))
   await click('下一页简历')
   data.pop()
@@ -369,6 +376,7 @@ test('搜索末页回退时单独重读条件外的来源，旧来源请求后�
     .mockReturnValueOnce(fresh.promise)
 
   await mount(data)
+  await waitFor(() => expect(parents).toHaveBeenCalledTimes(1))
 
   await act(async () => {
     state().setLibrarySearchInput('测试')
@@ -377,7 +385,7 @@ test('搜索末页回退时单独重读条件外的来源，旧来源请求后�
 
   data.splice(10, 1)
   await click('下一页简历')
-  expect(parents).toHaveBeenCalledTimes(2)
+  await waitFor(() => expect(parents).toHaveBeenCalledTimes(2))
   await act(async () => old.resolve([parent]))
   expect(state().libraryParents[parent.resume_id]).toBeUndefined()
   await act(async () => fresh.resolve([{ ...parent, display_name: '新原稿' }]))
@@ -425,7 +433,7 @@ test('页外来源只为失败的旧列表保留，同一来源重读确认已�
 
   const { page } = await mount(data)
 
-  expect(button('来自 测试1')).toBeVisible()
+  await waitFor(() => expect(button('来自 测试1')).toBeVisible())
   page.mockRejectedValueOnce(Error('读取失败'))
   await refresh()
   expect(button('来自 测试1')).toBeVisible()
@@ -445,16 +453,20 @@ test('原简历尚在读取时刷新失败，可以单独重试来源，不接�
     derived_status: 'ready',
   }
 
-  vi.spyOn(catalog, 'getResumeLibraryParents')
+  const parents = vi
+    .spyOn(catalog, 'getResumeLibraryParents')
     .mockReturnValueOnce(delayed.promise)
     .mockResolvedValueOnce([data[10]])
 
   const { page } = await mount(data)
 
+  await waitFor(() => expect(parents).toHaveBeenCalledTimes(1))
+
   page.mockRejectedValueOnce(Error('读取失败'))
   await refresh()
   await screen.findByRole('button', { name: '重试读取原简历' })
   await click('重试读取原简历')
+  await waitFor(() => expect(parents).toHaveBeenCalledTimes(2))
   await act(async () => delayed.resolve([]))
 
   expect(

@@ -14,24 +14,24 @@
 
 ## 2. 代码边界
 
-| 职责                 | 位置                                                                | 维护原则                                    |
-| -------------------- | ------------------------------------------------------------------- | ------------------------------------------- |
-| 协议公开入口         | `src/modules/template/domain/definition-schema.ts`                  | 严格解析并输出统一错误                      |
-| 节点、样式与语义校验 | `src/modules/template/domain/declarative/`                          | 白名单、绑定作用域、结构预算、样式解析      |
-| 模板定义             | Supabase `official_resume_template_versions`                        | 按精确版本读取，不在前端保存定义副本        |
-| 目录元数据           | Supabase `official_resume_template_catalog`                         | schema、契约、分类、示例与静态预览精确引用  |
-| 示例内容             | Supabase `official_resume_example_versions`                         | 版本独立，使用现有正文 schema 与虚构信息    |
-| 图片资源             | Supabase `official_resume_assets`                                   | 内容哈希、真实类型、尺寸和体积必须一致      |
-| 数据源与缓存         | `src/modules/template/adapters/source/`                             | 官方精确版本读取、完整性校验和有界缓存      |
-| 内容映射             | `src/modules/template/application/content/`                         | 业务模块转为内容类型，保留字段身份          |
-| 通用解释器           | `src/modules/template/ui/runtime/`                                  | 只按节点类型分派，不按模板身份分派          |
-| 公共字段             | `src/modules/template/ui/fields/`                                   | 复用评论投影、富文本净化与安全链接          |
-| 测量与打印           | `src/modules/template/ui/pagination/`                               | 四边页边距、统一布局签名与资源门禁          |
-| 加载状态             | `src/store/resume-template/`                                        | 目录、定义和示例独立加载，活动资源保留      |
-| 绑定与分享           | `src/modules/template/domain/binding.ts`、`share.ts`                | 精确引用校验；冻结新定义与精确素材清单      |
-| 创建操作             | `src/flows/resume/creation/template/`、`src/store/resume-creation/` | 一次准备、完整插入、同一操作重试            |
-| 模板页面             | `src/pages/template/`                                               | 页面 store 保存预览目标、筛选和示例选择     |
-| 发布与验证           | 受控云端维护通道及真实应用入口                                      | 临时生成目录已清理；新增验证仍放在 tests 下 |
+| 职责                 | 位置                                                                          | 维护原则                                    |
+| -------------------- | ----------------------------------------------------------------------------- | ------------------------------------------- |
+| 协议公开入口         | `src/modules/template/domain/definition-schema.ts`                            | 严格解析并输出统一错误                      |
+| 节点、样式与语义校验 | `src/modules/template/domain/declarative/`                                    | 白名单、绑定作用域、结构预算、样式解析      |
+| 模板定义             | Supabase `official_resume_template_versions`                                  | 按精确版本读取，不在前端保存定义副本        |
+| 目录元数据           | Supabase `official_resume_template_catalog`                                   | schema、契约、分类、示例与静态预览精确引用  |
+| 示例内容             | Supabase `official_resume_example_versions`                                   | 版本独立，使用现有正文 schema 与虚构信息    |
+| 图片资源             | Supabase `official_resume_assets`                                             | 内容哈希、真实类型、尺寸和体积必须一致      |
+| 数据源与缓存         | `src/modules/template/adapters/source/`                                       | 官方精确版本读取、完整性校验和有界缓存      |
+| 内容映射             | `src/modules/template/application/content/`                                   | 业务模块转为内容类型，保留字段身份          |
+| 通用解释器           | `src/modules/template/ui/runtime/`                                            | 只按节点类型分派，不按模板身份分派          |
+| 公共字段             | `src/modules/template/ui/fields/`                                             | 复用评论投影、富文本净化与安全链接          |
+| 测量与打印           | `src/modules/template/ui/pagination/`                                         | 四边页边距、统一布局签名与资源门禁          |
+| 加载状态             | `src/modules/template/store/`                                                 | 目录、定义和示例独立加载，活动资源保留      |
+| 绑定与分享           | `src/modules/template/domain/binding.ts`、`share.ts`                          | 精确引用校验；冻结新定义与精确素材清单      |
+| 创建操作             | `src/modules/resume/creation/template/`、`src/modules/resume/creation/store/` | 一次准备、完整插入、同一操作重试            |
+| 模板页面             | `src/pages/template/`                                                         | 页面 store 保存预览目标、筛选和示例选择     |
+| 发布与验证           | 受控云端维护通道及真实应用入口                                                | 临时生成目录已清理；新增验证仍放在 tests 下 |
 
 模板定义、用户正文、目录和示例各自独立。教育、工作、实习等业务模块共用 `experience` 内容类型；解释器使用模板中的该类配方，不重复实现领域映射。增加经历只增加业务数据，不生成另一份设计。
 

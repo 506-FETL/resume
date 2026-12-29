@@ -125,7 +125,7 @@ export async function serveCloudResume(page: Page) {
   }
 
   await page.route(
-    'https://p0.invalid/rest/v1/rpc/save_resume_document',
+    'https://p0.invalid/rest/v1/rpc/{save_resume_document,save_resume_field_changes}',
     (route) => route.fulfill(saveDocument(route.request().postDataJSON())),
   )
 

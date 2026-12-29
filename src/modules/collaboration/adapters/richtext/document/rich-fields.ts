@@ -1,3 +1,4 @@
+import { RICH_TEXT_FIELDS } from '@/modules/resume/application/document/classify-leaf'
 import type { FormDataMap } from '@/modules/resume/contracts/fields'
 
 /**
@@ -51,14 +52,10 @@ function arrayLevel(
   }
 }
 
-export const RICH_FIELDS: RichFieldEntry[] = [
-  sectionLevel('self_evaluation', 'content'),
-  sectionLevel('hobbies', 'description'),
-  sectionLevel('honors_certificates', 'description'),
-  sectionLevel('skill_specialty', 'description'),
-  arrayLevel('work_experience', 'items', 'workInfo'),
-  arrayLevel('internship_experience', 'items', 'internshipInfo'),
-  arrayLevel('project_experience', 'items', 'projectInfo'),
-  arrayLevel('edu_background', 'items', 'eduInfo'),
-  arrayLevel('campus_experience', 'items', 'campusInfo'),
-]
+export const RICH_FIELDS: RichFieldEntry[] = Object.entries(
+  RICH_TEXT_FIELDS,
+).map(([key, field]) =>
+  key.endsWith('_experience') || key === 'edu_background'
+    ? arrayLevel(key as keyof FormDataMap, 'items', field)
+    : sectionLevel(key as keyof FormDataMap, field),
+)

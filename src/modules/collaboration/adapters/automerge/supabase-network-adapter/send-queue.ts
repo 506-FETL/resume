@@ -71,6 +71,17 @@ export class CollaborationSendQueue {
     })
   }
 
+  sendRichText(packet: Record<string, unknown>) {
+    this.queuedSyncBatch = null
+
+    this.enqueueSend((inboxId) =>
+      supabase.rpc('send_resume_yjs_packet', {
+        p_inbox_id: inboxId,
+        p_packet: packet,
+      }),
+    )
+  }
+
   private enqueueSend(
     send: (inboxId: string) => PromiseLike<{ error: unknown }>,
   ) {

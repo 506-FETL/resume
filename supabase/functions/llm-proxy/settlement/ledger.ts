@@ -5,10 +5,7 @@ import type {
 } from '../protocol/types.ts'
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 import type { RequestContext } from '../../shared/http/request-context.ts'
-import {
-  scheduleBackground,
-  recordOperationMetric,
-} from '../../shared/monitor/operation-metrics.ts'
+import { recordOperationMetric } from '../../shared/monitor/operation-metrics.ts'
 import { FUNCTION_NAME, OPERATION } from '../protocol/constants.ts'
 import { readSqlState } from '../protocol/values.ts'
 
@@ -37,19 +34,16 @@ export function createQuotaLedger(
     errorCode?: string,
     sqlState?: string,
   ) =>
-    scheduleBackground(
-      recordOperationMetric(admin, {
-        requestId: context.requestId,
-        functionName: FUNCTION_NAME,
-        operation: OPERATION,
-        outcome,
-        errorCode,
-        sqlState,
-        status,
-        durationMs: context.durationMs(),
-      }),
-      'operation_metric_failed',
-    )
+    recordOperationMetric(admin, {
+      requestId: context.requestId,
+      functionName: FUNCTION_NAME,
+      operation: OPERATION,
+      outcome,
+      errorCode,
+      sqlState,
+      status,
+      durationMs: context.durationMs(),
+    })
 
   const recordFinalizationFailure = (sqlState?: string) => {
     context.log({
@@ -61,19 +55,16 @@ export function createQuotaLedger(
       sqlState,
     })
 
-    scheduleBackground(
-      recordOperationMetric(admin, {
-        requestId: context.requestId,
-        functionName: FUNCTION_NAME,
-        operation: 'quota_finalization',
-        outcome: 'server_error',
-        errorCode: 'quota_finalization_failed',
-        sqlState,
-        status: 500,
-        durationMs: context.durationMs(),
-      }),
-      'operation_metric_failed',
-    )
+    recordOperationMetric(admin, {
+      requestId: context.requestId,
+      functionName: FUNCTION_NAME,
+      operation: 'quota_finalization',
+      outcome: 'server_error',
+      errorCode: 'quota_finalization_failed',
+      sqlState,
+      status: 500,
+      durationMs: context.durationMs(),
+    })
   }
 
   let userId: string | null = null
