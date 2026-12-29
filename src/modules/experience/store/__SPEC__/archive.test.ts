@@ -142,6 +142,16 @@ test('改名后刷新元数据和精确版本缓存，无筛选首屏置顶，�
   expect(api.readExperienceSource).toHaveBeenCalledOnce()
 })
 
+test('改名过程中其他资料失效，不重读本条正文', async () => {
+  api.renameExperienceSource.mockResolvedValue({ ...source, name: '新名称' })
+
+  const saving = state().rename('file', '新名称', source.name)
+
+  state().invalidate('other')
+  expect((await saving).name).toBe('新名称')
+  expect(api.readExperienceSource).not.toHaveBeenCalled()
+})
+
 test('同一版本原件共享在途请求，失效只清除目标，切号拒绝旧请求', async () => {
   const original = () => state().original('file', 'v1')
 

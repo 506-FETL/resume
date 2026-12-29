@@ -66,74 +66,67 @@ export const createMutationsSlice =
       set((state) => ({ revision: state.revision + 1 }))
     },
     async rename(sourceId, name, expectedName, signal) {
-      const { generation, revision, ownerId } = get()
+      const { generation, ownerId } = get()
 
       if (!ownerId) throw new Error('请先登录后使用职业档案。')
 
-      let source = await renameExperienceSource(
+      const metadata = metadataKey(ownerId, sourceId)
+      const before = client.getQueryState(metadata)
+
+      const source = await renameExperienceSource(
         sourceId,
         name,
         expectedName,
         signal,
       )
 
-      // 上传回执可能先让旧版本失效。此时只接纳当前档案，不用改名回执恢复旧版本。
-      if (get().generation === generation && get().revision !== revision) {
-        const latest = await get().read(
-          sourceId,
-          undefined,
-          0,
-          true,
-          undefined,
-          1,
+      // 只关注同一份资料的更新，其他上传或改名不影响本次回执。
+      if (get().generation !== generation) return source
+
+      const latest = client.getQueryState<ExperienceSourceMetadata | null>(
+        metadata,
+      )
+
+      if (
+        latest !== before &&
+        latest?.data?.currentVersionId !== source.currentVersionId
+      ) {
+        get().invalidate(sourceId)
+
+        return source
+      }
+
+      const queryKey = [...sourceKey(ownerId), 'read', sourceId]
+
+      client.cancelQueries({ queryKey })
+
+      for (const [
+        key,
+        result,
+      ] of client.getQueriesData<ExperienceSourceReadResult>({ queryKey })) {
+        if (
+          !result ||
+          (key[4] === null && result.version.id !== source.currentVersionId)
+        ) {
+          client.invalidateQueries({ queryKey: key, exact: true })
+        } else if (!client.getQueryState(key)?.isInvalidated) {
+          client.setQueryData(key, { ...result, source })
+        }
+      }
+
+      if (source.currentVersionId) {
+        const exact = client.getQueryState<ExperienceSourceReadResult>(
+          contentKey(ownerId, sourceId, source.currentVersionId),
         )
 
-        source = latest.source
-
-        if (source.name !== name)
-          throw new ExperienceSourceError(
-            '资料名称已更改，请确认后再保存。',
-            'source_name_conflict',
-            'rejected',
-            source.name,
-          )
+        if (exact?.data && !exact.isInvalidated)
+          client.setQueryData(contentKey(ownerId, sourceId), exact.data)
       }
 
-      if (get().generation === generation) {
-        const queryKey = [...sourceKey(ownerId), 'read', sourceId]
-
-        client.cancelQueries({ queryKey })
-
-        for (const [
-          key,
-          result,
-        ] of client.getQueriesData<ExperienceSourceReadResult>({ queryKey })) {
-          if (
-            !result ||
-            (key[4] === null && result.version.id !== source.currentVersionId)
-          ) {
-            client.invalidateQueries({ queryKey: key, exact: true })
-          } else if (!client.getQueryState(key)?.isInvalidated) {
-            client.setQueryData(key, { ...result, source })
-          }
-        }
-
-        if (source.currentVersionId) {
-          const exact = client.getQueryState<ExperienceSourceReadResult>(
-            contentKey(ownerId, sourceId, source.currentVersionId),
-          )
-
-          if (exact?.data && !exact.isInvalidated)
-            client.setQueryData(contentKey(ownerId, sourceId), exact.data)
-        }
-
-        const metadata = metadataKey(ownerId, sourceId)
-
-        client.cancelQueries({ queryKey: metadata })
-        client.setQueryData(metadata, source)
-        renameSourcePages(ownerId, source)
-        set((state) => ({ revision: state.revision + 1 }))
-      }
+      client.cancelQueries({ queryKey: metadata })
+      client.setQueryData(metadata, source)
+      renameSourcePages(ownerId, source)
+      set((state) => ({ revision: state.revision + 1 }))
 
       return source
     },
