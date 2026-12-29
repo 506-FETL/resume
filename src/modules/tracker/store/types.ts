@@ -15,25 +15,25 @@ import type { notifySubmissionChanged } from './submissions'
 export interface TrackerStore
   extends TrackerPersistence, TrackerCompanyActions {
   notifySubmissionChanged: typeof notifySubmissionChanged
-  reopenQueue: {
+  reopenRequest: {
     jobId: string
     eventId: string
     expectedRevision: number
     expectedArchived: boolean
     target: ReopenProcessInput['target']
     resolve: () => void
-  }[]
+  } | null
   requestReopen: (
     jobId: string,
     target?: ReopenProcessInput['target'],
   ) => Promise<void>
   finishReopen: () => void
-  submissionQueue: {
+  submissionRequest: {
     id: string
     jobId: string
     expectedWorkflowRevision: number
     resolve: () => void
-  }[]
+  } | null
   requestSubmission: (jobId: string) => Promise<void>
   finishSubmission: () => void
   correctJobStatus: TrackerPersistence['changeJobStatus']

@@ -35,73 +35,55 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
     ...trackerCompanyActions,
     notifySubmissionChanged,
     correctJobStatus: (...args) => get().changeJobStatus(...args),
-    reopenQueue: [],
+    reopenRequest: null,
     requestReopen: async (jobId, target = 'interview') => {
       const scope = getTrackerAccountScope()
       const snapshot = await persistence.prepareWorkflowCommand(jobId)
 
       assertTrackerAccountScope(scope)
 
-      return new Promise<void>((resolve) => {
-        if (
-          snapshot.status !== 'rejected' ||
-          get().reopenQueue.some((request) => request.jobId === jobId)
-        )
-          return resolve()
+      if (snapshot.status !== 'rejected' || get().reopenRequest) return
 
-        set((state) => ({
-          reopenQueue: [
-            ...state.reopenQueue,
-            {
-              jobId,
-              target,
-              eventId: crypto.randomUUID(),
-              expectedRevision: snapshot.revision,
-              expectedArchived: snapshot.archived,
-              resolve,
-            },
-          ],
-        }))
-      })
+      return new Promise<void>((resolve) =>
+        set({
+          reopenRequest: {
+            jobId,
+            target,
+            eventId: crypto.randomUUID(),
+            expectedRevision: snapshot.revision,
+            expectedArchived: snapshot.archived,
+            resolve,
+          },
+        }),
+      )
     },
     finishReopen: () => {
-      const current = get().reopenQueue[0]
-
-      set((state) => ({ reopenQueue: state.reopenQueue.slice(1) }))
-      current?.resolve()
+      get().reopenRequest?.resolve()
+      set({ reopenRequest: null })
     },
-    submissionQueue: [],
+    submissionRequest: null,
     requestSubmission: async (jobId) => {
       const scope = getTrackerAccountScope()
       const snapshot = await persistence.prepareWorkflowCommand(jobId)
 
       assertTrackerAccountScope(scope)
 
-      return new Promise<void>((resolve) => {
-        if (get().submissionQueue.some((request) => request.jobId === jobId))
-          return resolve()
+      if (get().submissionRequest) return
 
-        set((state) => ({
-          submissionQueue: [
-            ...state.submissionQueue,
-            {
-              id: crypto.randomUUID(),
-              jobId,
-              expectedWorkflowRevision: snapshot.revision,
-              resolve,
-            },
-          ],
-        }))
-      })
+      return new Promise<void>((resolve) =>
+        set({
+          submissionRequest: {
+            id: crypto.randomUUID(),
+            jobId,
+            expectedWorkflowRevision: snapshot.revision,
+            resolve,
+          },
+        }),
+      )
     },
     finishSubmission: () => {
-      const current = get().submissionQueue[0]
-
-      set((state) => ({
-        submissionQueue: state.submissionQueue.slice(1),
-      }))
-
-      current?.resolve()
+      get().submissionRequest?.resolve()
+      set({ submissionRequest: null })
     },
     changeJobStatus: async (id, target, fields = {}, expectedRevision) => {
       const scope = getTrackerAccountScope()
@@ -391,21 +373,17 @@ onTrackerVisitEnd(() => useTrackerStore.getState().resetJobPages())
 
 // 即使页面已卸载，身份变化也必须同步终止旧队列；这里不发起网络请求。
 subscribeTrackerAccountScope(() => {
-  useTrackerStore.getState().reopenQueue.forEach((request) => request.resolve())
+  useTrackerStore.getState().reopenRequest?.resolve()
+  useTrackerStore.getState().submissionRequest?.resolve()
 
-  useTrackerStore
-    .getState()
-    .submissionQueue.forEach((request) => request.resolve())
-
-  cancelPendingDrawerOpen()
   useTrackerStore.getState().resetPersistence()
   useTrackerStore.getState().resetJobPages()
 
   useTrackerStore.setState({
     ...emptyTrackerPages,
     accountScope: getTrackerAccountScope(),
-    submissionQueue: [],
-    reopenQueue: [],
+    submissionRequest: null,
+    reopenRequest: null,
     jobs: [],
     drawerWorkflowRead: null,
     selectedJob: null,

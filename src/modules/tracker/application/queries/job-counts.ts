@@ -1,4 +1,6 @@
-import type { TrackerCounts, TrackerHistoryCounts } from '../../contracts/reads'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { isCancelledError } from '@tanstack/react-query'
+import type { TrackerCounts } from '../../contracts/reads'
 import { followUpPeriod, type FollowUpPeriod } from '../../contracts/follow-up'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import type { PersistenceRuntime } from '../workflow/runtime'
@@ -16,151 +18,112 @@ export function createJobCounts(
     isTrackerAccountScopeCurrent,
   } = ports
 
-  const cache = new Map<string, TrackerCounts>()
-  const pending = new Map<string, Promise<void>>()
-
-  let history: TrackerHistoryCounts | undefined
-
   let batch = { depth: 0, dirty: false }
   let period: FollowUpPeriod | undefined
-  let version = 0
-  let localKey: string | undefined
-  let activeKey: string | undefined
 
-  const refreshJobCounts = (force = true): Promise<void> => {
+  const clearCounts = () =>
+    client.removeQueries({ queryKey: ['tracker-counts'] })
+
+  const refreshJobCounts = async (force = true) => {
     const scope = getTrackerAccountScope()
 
-    if (!scope.userId) return Promise.resolve()
+    if (!scope.userId) return
 
     const state = get()
-    const { queryPeriod } = state
+    const newPeriod = state.queryPeriod !== null && period !== state.queryPeriod
 
-    // 单独重试计数或写后刷新沿用原时刻。新一轮不得等待旧统计，也不能接收旧响应。
-    const newPeriod = queryPeriod !== null && period !== queryPeriod
-
-    if (newPeriod) {
-      period = queryPeriod
-      pending.clear()
-      force = true
-    } else if (force && batch.depth) {
+    if (!newPeriod && force && batch.depth) {
       batch.dirty = true
 
-      return Promise.resolve()
+      return
     }
 
-    period ??= followUpPeriod(new Date(ports.now()))
+    period =
+      state.queryPeriod ?? period ?? followUpPeriod(new Date(ports.now()))
+
+    const reset = force || newPeriod
+
+    if (reset) clearCounts()
 
     const { base, baseKey } = trackerQuery(state, 'list')
-
-    if (force) {
-      cache.clear()
-      localKey = undefined
-      history = undefined
-      version++
-    }
-
+    const history = reset ? null : state.historyCounts
+    const queryKey = ['tracker-counts', scope, baseKey]
+    const cached = client.getQueryData<TrackerCounts>(queryKey)
     const globalIds = baseKey !== '{}' && completedBase(state.showArchived)
-    const computedKey = String(state.showArchived) + baseKey
 
-    if (!force && history && globalIds && !cache.has(baseKey)) {
-      if (localKey !== computedKey) {
-        const jobs = state.jobs.filter(
-          (job) =>
-            globalIds.has(job.id) &&
-            (!base.companyId || job.tracker_company_id === base.companyId),
-        )
+    if (history && globalIds && !cached) {
+      const jobs = state.jobs.filter(
+        (job) =>
+          globalIds.has(job.id) &&
+          (!base.companyId || job.tracker_company_id === base.companyId),
+      )
 
-        const counts = countJobs(
+      const counts = countJobs(
+        period,
+        filterJobs(
           period,
-          filterJobs(
-            period,
-            jobs,
-            null,
-            base.keyword ?? '',
-            state.showArchived,
-            null,
-            base.focused,
-          ),
-          history,
-        )
+          jobs,
+          null,
+          base.keyword ?? '',
+          state.showArchived,
+          null,
+          base.focused,
+        ),
+        history,
+      )
 
-        set({ countsKey: baseKey, counts, countsError: null })
-      }
+      set({ countsKey: baseKey, counts, countsError: null })
 
-      localKey = computedKey
-      activeKey = baseKey
-
-      return Promise.resolve()
+      return
     }
 
-    const changed = newPeriod || baseKey !== activeKey || localKey !== undefined
-
-    localKey = undefined
-
-    activeKey = baseKey
-
-    if (changed)
+    if (state.countsKey !== baseKey || reset)
       set({
         countsKey: baseKey,
-        counts: cache.get(baseKey) ?? null,
+        counts: cached ?? (state.countsKey === baseKey ? state.counts : null),
+        countsError: null,
+        historyCounts: history,
+      })
+    else if (state.countsError) return
+    if (cached) return
+
+    try {
+      const counts = await client.fetchQuery({
+        queryKey,
+        queryFn: async () => ({
+          ...(await getTrackerJobCounts(base, !history, period!)),
+          ...history,
+        }),
+      })
+
+      if (!isTrackerAccountScopeCurrent(scope) || get().countsKey !== baseKey)
+        return
+
+      const {
+        historicalApplied,
+        responded,
+        unresolvedSubmissions,
+        archivedTotal,
+      } = counts
+
+      set({
+        counts,
+        historyCounts: history ?? {
+          historicalApplied,
+          responded,
+          unresolvedSubmissions,
+          archivedTotal,
+        },
         countsError: null,
       })
-    if (!force && (cache.has(baseKey) || (!changed && get().countsError)))
-      return Promise.resolve()
-
-    const key = baseKey
-    const previous = pending.get(key)
-
-    if (previous) return previous
-
-    const revision = version
-
-    if (get().countsError) set({ countsError: null })
-
-    const prior = history
-
-    const task = getTrackerJobCounts(base, !prior, period)
-      .then((counts) => {
-        if (!isTrackerAccountScopeCurrent(scope) || version !== revision) return
-
-        if (prior) counts = { ...counts, ...prior }
-
-        history = prior ?? {
-          historicalApplied: counts.historicalApplied,
-          responded: counts.responded,
-          unresolvedSubmissions: counts.unresolvedSubmissions,
-          archivedTotal: counts.archivedTotal,
-        }
-
-        cache.set(baseKey, counts)
-
-        if (activeKey === baseKey)
-          set({ counts, historyCounts: history, countsError: null })
-      })
-      .catch((error) => {
-        if (
-          isTrackerAccountScopeCurrent(scope) &&
-          version === revision &&
-          activeKey === baseKey
-        )
-          set({ countsError: getTrackerErrorMessage(error) })
-      })
-      .finally(() => {
-        if (pending.get(key) !== task) return
-
-        pending.delete(key)
-
-        if (
-          isTrackerAccountScopeCurrent(scope) &&
-          activeKey === baseKey &&
-          version !== revision
-        )
-          return refreshJobCounts(false)
-      })
-
-    pending.set(key, task)
-
-    return task
+    } catch (error) {
+      if (
+        !isCancelledError(error) &&
+        isTrackerAccountScopeCurrent(scope) &&
+        get().countsKey === baseKey
+      )
+        set({ countsError: getTrackerErrorMessage(error) })
+    }
   }
 
   return {
@@ -180,7 +143,7 @@ export function createJobCounts(
 
           if (!current.depth && current.dirty) {
             current.dirty = false
-            refreshJobCounts()
+            await refreshJobCounts()
           }
         }
       }
@@ -188,12 +151,7 @@ export function createJobCounts(
     resetCounts: () => {
       batch = { depth: 0, dirty: false }
       period = undefined
-      cache.clear()
-      pending.clear()
-      history = undefined
-      localKey = undefined
-      activeKey = undefined
-      version++
+      clearCounts()
     },
   }
 }

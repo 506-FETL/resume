@@ -1,6 +1,7 @@
 import { backgroundFailure } from '@/lib/diagnostics'
 import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { useJobDrawer } from './use-job-drawer'
+import useTrackerStore from '../../store'
 import { DrawerActionMenu } from './action-menu'
 import { DrawerHeaderContent } from './header-content'
 import { DrawerConfirmation } from './confirmation'
@@ -74,6 +75,13 @@ function JobDrawer({ opener }: { opener?: HTMLElement | null }) {
     handleArchive,
   } = useJobDrawer()
 
+  const transitioning = useTrackerStore((state) =>
+    Boolean(
+      selectedJob &&
+      state.saveStates[selectedJob.id]?.status === 'transitioning',
+    ),
+  )
+
   if (!selectedJob) return null
 
   // Radix Select 退出时可能将点击重定向到 body，保留底层抽屉。
@@ -142,6 +150,8 @@ function JobDrawer({ opener }: { opener?: HTMLElement | null }) {
 
   const body = (
     <div
+      inert={transitioning}
+      aria-busy={transitioning}
       className={cn(
         'scrollbar-thin-subtle min-h-0 flex-1 overscroll-contain',
         !isEditing

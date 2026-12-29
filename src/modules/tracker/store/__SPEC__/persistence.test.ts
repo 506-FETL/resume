@@ -210,14 +210,15 @@ test('重新投递和恢复各自去重，换号后清空队列且迟到响应�
 
   await state().requestReopen('a')
 
-  expect(state().reopenQueue).toMatchObject([
-    { jobId: 'a', target: 'interview' },
-  ])
+  expect(state().reopenRequest).toMatchObject({
+    jobId: 'a',
+    target: 'interview',
+  })
 
   const submit = state().changeJobStatus('b', 'applied')
 
   await state().requestSubmission('b')
-  expect(state().submissionQueue).toHaveLength(1)
+  expect(state().submissionRequest?.jobId).toBe('b')
   state().finishReopen()
   state().finishSubmission()
   await Promise.all([submit, reopen])
@@ -239,8 +240,8 @@ test('重新投递和恢复各自去重，换号后清空队列且迟到响应�
 
   expect(state()).toMatchObject({
     jobs: [],
-    submissionQueue: [],
-    reopenQueue: [],
+    submissionRequest: null,
+    reopenRequest: null,
     isInitialized: false,
   })
 

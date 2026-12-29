@@ -303,7 +303,7 @@ test('按 ID 加载页外职位，删除后不接受迟到结果', async () => {
   await expect(read).rejects.toThrow(/不可用/)
 })
 
-test('状态变更失败只回滚状态和原提交，同时保留请求期间编辑的备注与轮次', async () => {
+test('状态变更失败不改动原备注和轮次，仅锁住正在切换的岗位', async () => {
   store.setState({
     jobs: [
       job('a', {
@@ -327,10 +327,13 @@ test('状态变更失败只回滚状态和原提交，同时保留请求期间�
           },
         ],
       }),
+      job('b', { status: 'applied' }),
     ],
   })
 
   api.updateCompany.mockImplementationOnce(async () => {
+    expect(state().saveStates.a.status).toBe('transitioning')
+    state().editStageContent('b', 'applied', { notes: '其他职位' })
     state().editStageContent('a', 'interview', { notes: '保留备注' })
 
     state().editInterviewRound('a', 'round', {
@@ -345,11 +348,15 @@ test('状态变更失败只回滚状态和原提交，同时保留请求期间�
 
   expect(state().jobs[0]).toMatchObject({
     status: 'interview',
-    interview_sub_stages: [{ label: '复面', notes: '保留记录' }],
+    interview_sub_stages: [{ label: '初面', notes: '原记录' }],
   })
 
+  expect(state().jobs[1].stage_details).toContainEqual(
+    expect.objectContaining({ stage: 'applied', notes: '其他职位' }),
+  )
+
   expect(state().jobs[0].stage_details).toContainEqual(
-    expect.objectContaining({ stage: 'interview', notes: '保留备注' }),
+    expect.objectContaining({ stage: 'interview', notes: '原备注' }),
   )
 })
 

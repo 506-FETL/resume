@@ -184,7 +184,12 @@ export function createWorkflowDrafts(core: PersistenceRuntime) {
   ) => {
     const runtime = runtimeFor(id)
 
-    if (runtime.deleting || sameValue(find(id)?.[field], value)) return
+    if (
+      runtime.deleting ||
+      core.get().saveStates[id]?.status === 'transitioning' ||
+      sameValue(find(id)?.[field], value)
+    )
+      return
 
     bump(runtime, field)
     merge(id, { [field]: value })

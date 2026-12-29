@@ -17,6 +17,7 @@ export type WorkflowSaveStatus =
   | 'idle'
   | 'pending'
   | 'saving'
+  | 'transitioning'
   | 'saved'
   | 'conflict'
   | 'error'

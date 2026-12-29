@@ -1,7 +1,6 @@
 import { WORKFLOW_FIELDS } from '../../contracts/commands'
 import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import type { PersistenceRuntime } from '../workflow/runtime'
-import type { WorkflowField } from '../workflow/types'
 
 const workflowFields = [
   ...WORKFLOW_FIELDS,
@@ -62,49 +61,40 @@ export function createPageMerge(
               Object.assign(next, { [field]: job[field] })
           }
 
-          // 已打开的正文、尚未保存的草稿以及新于这次请求的流程快照必须整体保留。
-          const preserveWorkflow =
+          const edited = new Set<keyof JobApplication>([
+            ...(runtime?.dirty ?? []),
+            ...(runtime?.inFlight ?? []),
+            ...(start?.inFlight ?? []),
+          ])
+
+          if (runtime) {
+            for (const key of Object.keys(
+              runtime.versions,
+            ) as (keyof JobApplication)[])
+              if (runtime.versions[key] !== start?.versions[key])
+                edited.add(key)
+          }
+          // 服务端只给流程摘要。当前打开或正在编辑的完整流程要和它的修订号一起保留。
+          if (
             job.workflow_revision !== undefined &&
             ((row.workflow_revision !== undefined &&
               job.workflow_revision >= row.workflow_revision) ||
               (core.get().drawerOpen &&
                 core.get().selectedJob?.id === job.id &&
                 job.workflowLoaded !== false) ||
-              Boolean(runtime?.dirty.size) ||
-              workflowFields.some(
-                (field) =>
-                  runtime?.inFlight.has(field) ||
-                  start?.inFlight.has(field) ||
-                  (runtime?.versions[field] ?? 0) !==
-                    (start?.versions[field] ?? 0),
-              ))
-
-          if (preserveWorkflow) {
-            for (const field of workflowFields)
-              Object.assign(next, { [field]: job[field] })
-          }
+              workflowFields.some((field) => edited.has(field)))
+          )
+            for (const field of workflowFields) edited.add(field)
 
           if (runtime) {
-            const baseline = { ...runtime.baseline }
+            const baseline = { ...runtime.baseline, ...next }
 
-            for (const field of Object.keys(next) as (keyof JobApplication)[]) {
-              if (
-                preserveWorkflow &&
-                workflowFields.some((key) => key === field)
-              )
-                continue
-              if (
-                runtime.dirty.has(field as WorkflowField) ||
-                runtime.inFlight.has(field) ||
-                start?.inFlight.has(field) ||
-                (runtime.versions[field] ?? 0) !== (start?.versions[field] ?? 0)
-              )
-                Object.assign(next, { [field]: job[field] })
-              else Object.assign(baseline, { [field]: next[field] })
-            }
-
+            for (const key of edited)
+              Object.assign(baseline, { [key]: runtime.baseline[key] })
             runtime.baseline = baseline
           }
+
+          for (const key of edited) Object.assign(next, { [key]: job[key] })
         }
       }
       if (next.archived === archived) result.add(next.id)

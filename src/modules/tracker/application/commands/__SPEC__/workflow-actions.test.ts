@@ -296,7 +296,7 @@ test('排队中的笔记修改需重新核对原文，禁止覆盖先完成的�
   ])
 })
 
-test('结束失败时保留操作期间的备注和轮次输入，撤销错误的来源和活动', async () => {
+test('状态提交期间只读，失败后恢复编辑并保留原阶段和轮次', async () => {
   const actions = setup({
     status: 'interview',
     interview_sub_stages: [
@@ -315,6 +315,8 @@ test('结束失败时保留操作期间的备注和轮次输入，撤销错误�
   const ending = actions.changeJobStatus(id, 'rejected')
 
   await receipt.started
+  expect(actions.get().saveStates[id]?.status).toBe('transitioning')
+  expect(actions.current().status).toBe('interview')
   actions.editStageContent(id, 'rejected', { notes: '等待反馈' })
 
   actions.editInterviewRound(id, 'round', {
@@ -330,22 +332,19 @@ test('结束失败时保留操作期间的备注和轮次输入，撤销错误�
     status: 'interview',
     activities: [],
     workflow_revision: 4,
-    interview_sub_stages: [
-      { label: '技术面', notes: '沟通顺利', status: '进行中' },
-    ],
+    interview_sub_stages: [{ label: '一面', notes: '', status: '进行中' }],
   })
 
-  expect(actions.current().stage_details).toContainEqual({
-    stage: 'rejected',
-    status: '待处理',
-    start_date: null,
-    notes: '等待反馈',
-  })
+  expect(actions.get().saveStates[id]?.status).toBe('idle')
 
+  expect(
+    actions.current().stage_details.some((d) => d.notes === '等待反馈'),
+  ).toBe(false)
+
+  actions.editStageContent(id, 'interview', { notes: '等待反馈' })
   await actions.flushWorkflow(id)
 
-  expect(Object.keys(actions.updateCompany.mock.calls[1][1]).sort()).toEqual([
-    'interview_sub_stages',
+  expect(Object.keys(actions.updateCompany.mock.calls[1][1])).toEqual([
     'stage_details',
   ])
 })

@@ -31,8 +31,7 @@ export function createWorkflowActions(
   drafts: WorkflowDrafts,
   writes: FieldWrites,
 ) {
-  const { find, runtimeFor, runtimes, isLive, merge, enqueue, requestFlush } =
-    core
+  const { find, runtimeFor, runtimes, isLive, enqueue, requestFlush } = core
 
   const { persistDirty, editWorkflow, flushWorkflow } = drafts
   const { writePatch } = writes
@@ -192,18 +191,6 @@ export function createWorkflowActions(
             at: at.toISOString(),
           }),
         })
-
-        // 请求期间可能继续编辑内容；以成功状态规范化最新草稿。
-        if (isLive(id, runtime)) {
-          const latest = normalizeJobWorkflow(find(id)!)
-
-          merge(id, {
-            stage_details: latest.stage_details,
-            interview_sub_stages: latest.interview_sub_stages,
-          })
-
-          await persistDirty(id, runtime)
-        }
       }),
     editStageContent: (
       id: string,

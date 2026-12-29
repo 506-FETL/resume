@@ -1,3 +1,5 @@
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { isCancelledError } from '@tanstack/react-query'
 import { followUpPeriod, type FollowUpPeriod } from '../../contracts/follow-up'
 import { ALL_APPLICATION_STATUSES } from '@/modules/tracker/domain/process/status'
 import type {
@@ -121,6 +123,7 @@ export function createJobPages(core: PersistenceRuntime) {
     lane?: TrackerLane,
   ): Promise<void> => {
     const key = lane ?? 'initial'
+    // 全选会连续读取多页，重复操作等待整批合并完成。
     const pending = range.pending.get(key)
 
     if (pending) return pending
@@ -128,9 +131,7 @@ export function createJobPages(core: PersistenceRuntime) {
     const scope = getTrackerAccountScope()
 
     const current = () =>
-      isTrackerAccountScopeCurrent(scope) &&
-      active?.period === range.period &&
-      [...ranges.values()].includes(range)
+      isTrackerAccountScopeCurrent(scope) && active?.period === range.period
 
     let replaceOnSuccess = !lane && !range.cursors.size
     const mergePage = createPageMerge(core, scope.userId)
@@ -142,16 +143,34 @@ export function createJobPages(core: PersistenceRuntime) {
     const groups: TrackerLane[] =
       board && !lane ? ALL_APPLICATION_STATUSES : [lane ?? 'list']
 
+    const load = () => {
+      const cursor = range.cursors.get(lane ?? 'list')
+
+      return client.fetchQuery({
+        queryKey: [
+          'tracker-pages',
+          scope,
+          archived,
+          mode,
+          range.filters,
+          key,
+          cursor,
+        ],
+        queryFn: () =>
+          getTrackerJobPage(
+            archived,
+            board,
+            size,
+            lane === 'list' ? undefined : lane,
+            cursor,
+            range.filters,
+          ),
+      })
+    }
+
     const run = async () => {
       do {
-        const rows = await getTrackerJobPage(
-          archived,
-          board,
-          size,
-          lane === 'list' ? undefined : lane,
-          range.cursors.get(lane ?? 'list'),
-          range.filters,
-        )
+        const rows = await load()
 
         if (!current()) return
 
@@ -198,15 +217,14 @@ export function createJobPages(core: PersistenceRuntime) {
 
     const task = run()
       .catch((error) => {
-        if (!current()) return
+        if (!current() || isCancelledError(error)) return
         if (lane) range.errors[lane] = getTrackerErrorMessage(error)
         else range.error = getTrackerErrorMessage(error)
 
         throw error
       })
       .finally(() => {
-        if (range.pending.get(key) === task) range.pending.delete(key)
-
+        range.pending.delete(key)
         sync(range)
       })
 
@@ -214,6 +232,11 @@ export function createJobPages(core: PersistenceRuntime) {
     sync(range)
 
     return task
+  }
+
+  function clearPages() {
+    ranges.clear()
+    client.removeQueries({ queryKey: ['tracker-pages'] })
   }
 
   const ensure = (mode: Mode, force = false) => {
@@ -241,7 +264,7 @@ export function createJobPages(core: PersistenceRuntime) {
         ? active.period
         : followUpPeriod(new Date(core.ports.now()))
 
-    if (force) ranges.clear()
+    if (force) clearPages()
 
     const range =
       (!force && previous) || createRange(archived, query.filters, period)
@@ -279,7 +302,7 @@ export function createJobPages(core: PersistenceRuntime) {
     runJobBatch,
     refreshJobCounts,
     resetJobPages: () => {
-      ranges.clear()
+      clearPages()
       active = undefined
       resetCounts()
       activeKey = ''

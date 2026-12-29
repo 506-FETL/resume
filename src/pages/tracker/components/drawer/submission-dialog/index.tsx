@@ -304,7 +304,7 @@ export default function SubmissionDialog({
 }: {
   opener?: HTMLElement | null
 }) {
-  const current = useTrackerStore((state) => state.submissionQueue[0])
+  const current = useTrackerStore((state) => state.submissionRequest)
 
   if (!current) return null
 

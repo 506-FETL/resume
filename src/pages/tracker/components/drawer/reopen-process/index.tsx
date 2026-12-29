@@ -204,7 +204,7 @@ export default function ReopenProcessDialog({
 }: {
   opener?: HTMLElement | null
 }) {
-  const request = useTrackerStore((state) => state.reopenQueue[0])
+  const request = useTrackerStore((state) => state.reopenRequest)
 
   return request ? (
     <ReopenForm key={request.eventId} request={request} opener={opener} />
