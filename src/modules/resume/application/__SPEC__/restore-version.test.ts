@@ -90,9 +90,7 @@ it('备份和恢复只提交一次，采用实际准备的协作文档和数据�
   const { ports, commit, record } = setup()
   const result = await restoreVersion(ports, input, vi.fn())
 
-  expect(ports.inspectResumeRestore).toHaveBeenCalledBefore(
-    ports.readFrozenVersion,
-  )
+  expect(ports.inspectResumeRestore).not.toHaveBeenCalled()
 
   expect(ports.readFrozenVersion).toHaveBeenCalledWith('owner', 'r', 2)
   expect(ports.prepareRestore).toHaveBeenCalledWith('r', 'owner', target)
@@ -124,7 +122,7 @@ it('已提交后目标被删除、改名或继续编辑，原回执优先且不�
   })
 
   expect(ports.inspectResumeRestore).toHaveBeenCalledWith(input)
-  expect(ports.readFrozenVersion).not.toHaveBeenCalled()
+  expect(ports.readFrozenVersion).toHaveBeenCalledOnce()
   expect(ports.prepareRestore).not.toHaveBeenCalled()
   expect(commit).not.toHaveBeenCalled()
 })
@@ -137,7 +135,9 @@ it('无法确认原操作或账号变化时停止，不获取目标正文', asyn
     error: Error('断网'),
   })
 
-  expect(await restoreVersion(ports, input, vi.fn())).toMatchObject({
+  expect(
+    await restoreVersion(ports, { ...input, verificationOnly: true }, vi.fn()),
+  ).toMatchObject({
     status: 'unconfirmed',
   })
 
@@ -148,7 +148,10 @@ it('无法确认原操作或账号变化时停止，不获取目标正文', asyn
       throw Error('切换')
     })
 
-  await expect(restoreVersion(ports, input, guard)).rejects.toThrow('切换')
+  await expect(
+    restoreVersion(ports, { ...input, verificationOnly: true }, guard),
+  ).rejects.toThrow('切换')
+
   expect(ports.readFrozenVersion).not.toHaveBeenCalled()
 })
 
@@ -254,5 +257,40 @@ it('过期确认页只查询回执，尚未提交时不能准备正文或启动�
 
   expect(ports.readFrozenVersion).not.toHaveBeenCalled()
   expect(ports.prepareRestore).not.toHaveBeenCalled()
+  expect(commit).not.toHaveBeenCalled()
+})
+
+it('读取或准备恢复稿时切换账号，不能发出恢复写入', async () => {
+  const { ports, commit } = setup()
+  let current = true
+
+  const guard = () => {
+    if (!current) throw Error('账号已切换')
+  }
+
+  ports.readFrozenVersion.mockImplementationOnce(async () => {
+    current = false
+
+    return { ...input.targetVersion, snapshot: target }
+  })
+
+  await expect(restoreVersion(ports, input, guard)).rejects.toThrow(
+    '账号已切换',
+  )
+
+  expect(ports.prepareRestore).not.toHaveBeenCalled()
+
+  current = true
+
+  ports.prepareRestore.mockImplementationOnce(async () => {
+    current = false
+
+    return { snapshot: saved, commit }
+  })
+
+  await expect(restoreVersion(ports, input, guard)).rejects.toThrow(
+    '账号已切换',
+  )
+
   expect(commit).not.toHaveBeenCalled()
 })

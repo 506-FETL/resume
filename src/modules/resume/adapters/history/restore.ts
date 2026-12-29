@@ -35,8 +35,6 @@ export async function inspectResumeRestore(input: RestoreIntent) {
     strategy,
   } = input
 
-  await assertOwner(ownerId)
-
   const { data, error } = await supabase.rpc('inspect_resume_restore', {
     p_owner: ownerId,
     p_operation: operationId,
@@ -80,8 +78,6 @@ export async function readFrozenVersion(
   resumeId: string,
   versionId: number,
 ) {
-  await assertOwner(ownerId)
-
   const { data, error } = await supabase
     .from('resume_config_versions')
     .select('id,version_no,updated_at,snapshot')
@@ -92,8 +88,6 @@ export async function readFrozenVersion(
     .maybeSingle()
 
   if (error) throw error
-
-  await assertOwner(ownerId)
 
   if (!data) return null
 

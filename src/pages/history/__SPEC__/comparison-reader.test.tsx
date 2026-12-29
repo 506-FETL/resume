@@ -282,11 +282,10 @@ test('标签输入法组字期间不提交，忽略空值和去空格后的重�
   expect(change).toHaveBeenCalledWith(['机器学习', '前端'])
 })
 
-test('简历预读仅探测一条，展开补足一页，岗位列表失败保留错误', async () => {
+test('简历预读和展开共用第一页，岗位列表失败保留错误', async () => {
   range
-    .mockResolvedValueOnce({ data: [record] })
     .mockResolvedValueOnce({
-      data: [{ ...record, resume_id: 'other', display_name: ' ' }],
+      data: [record, { ...record, resume_id: 'other', display_name: ' ' }],
     })
     .mockResolvedValueOnce({ error: new Error('未授权') })
 
@@ -298,8 +297,7 @@ test('简历预读仅探测一条，展开补足一页，岗位列表失败保�
     await resumes.result.current.open()
   })
 
-  expect(range).toHaveBeenNthCalledWith(1, 0, 0)
-  expect(range).toHaveBeenNthCalledWith(2, 1, 10)
+  expect(range).toHaveBeenCalledExactlyOnceWith(0, 10)
 
   await waitFor(() =>
     expect(resumes.result.current.items.map((i) => i.displayName)).toEqual([

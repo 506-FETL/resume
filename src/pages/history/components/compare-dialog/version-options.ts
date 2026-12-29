@@ -40,7 +40,6 @@ export function useVersionOptions(resumeId: string, total: number | null) {
       owner,
       (id, offset, limit) =>
         listComparisonVersions(id, resumeId, offset, limit),
-      0,
       seed,
     ),
   )

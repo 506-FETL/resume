@@ -199,14 +199,7 @@ test('备份、恢复正文和写入新版本只走一次事务，冲突时没�
     version: 5,
   })
 
-  expect(actions).toEqual([
-    'inspect',
-    'target',
-    'commit',
-    'inspect',
-    'target',
-    'commit',
-  ])
+  expect(actions).toEqual(['target', 'commit', 'target', 'commit'])
 
   expect(cloud.calls).toEqual([])
 })
@@ -228,8 +221,10 @@ test('原事务已提交但回执丢失，后续编辑与目标删除都不能�
 
   await page.route(
     'https://p0.invalid/rest/v1/resume_config_versions?*',
-    () => {
-      throw Error('目标已删除，不应读取')
+    (route) => {
+      actions.push('missing')
+
+      return route.fulfill({ json: [] })
     },
   )
 
@@ -238,7 +233,7 @@ test('原事务已提交但回执丢失，后续编辑与目标删除都不能�
   })
 
   expect(cloud.config.self_evaluation.content).toBe('继续编辑')
-  expect(actions).toEqual(['inspect', 'target', 'commit', 'inspect'])
+  expect(actions).toEqual(['target', 'commit', 'missing', 'inspect'])
   expect(cloud.calls).toEqual([])
 })
 

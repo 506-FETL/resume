@@ -9,16 +9,16 @@ import { optionQuery, useOptionWindow } from './option-window'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
 import useUserStore from '@/modules/identity/store'
 
-const resumeQuery = (owner: string, probe: boolean) =>
-  optionQuery(['resume'], owner, listHistoryResumeOptions, probe ? 'probe' : 0)
+const resumeQuery = (owner: string) =>
+  optionQuery(['resume'], owner, listHistoryResumeOptions)
 
 export const preloadResumeOptions = (owner: string) =>
-  client.prefetchInfiniteQuery(resumeQuery(owner, true))
+  client.prefetchInfiniteQuery(resumeQuery(owner))
 
-export function useResumeOptions(probe = false) {
+export function useResumeOptions(enabled = false) {
   const owner = useUserStore((s) => s.currentUser?.id ?? '')
 
-  return useOptionWindow(resumeQuery(owner, probe), Boolean(owner && probe))
+  return useOptionWindow(resumeQuery(owner), Boolean(owner && enabled))
 }
 
 export function useJobOptions() {

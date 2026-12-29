@@ -169,26 +169,25 @@ async function show() {
   await screen.findByText('当前姓名', {}, { timeout: 1500 })
 }
 
-test('目标缺失时按需读取简历选项，失败重试后只预取一条，展开继续加载，切换后加载版本', async () => {
+test('目标缺失时按需读取简历选项，失败重试后展开复用结果，切换后加载版本', async () => {
   useCurrentResumeStore.setState({ resumeId: null })
 
   range
     .mockResolvedValueOnce({ error: new Error('选项服务失败') })
     .mockResolvedValueOnce({ data: [record] })
-    .mockResolvedValueOnce({ data: [] })
 
   mount()
   await screen.findByText('选项服务失败')
   await click('重新加载')
   await screen.findByText('请选择一份简历')
-  expect(range).toHaveBeenLastCalledWith(0, 0)
+  expect(range).toHaveBeenLastCalledWith(0, 10)
   await menu('选择简历')
   await click(/开发简历/, 'menuitemradio')
   await waitFor(() => expect(state().currentResume?.resumeId).toBe(id))
   // 选中后才加载工作区和预览，先等动态导入完成，再检查实际显示的正文。
   await vi.dynamicImportSettled()
   await screen.findByText('当前姓名')
-  expect(range).toHaveBeenLastCalledWith(1, 10)
+  expect(range).toHaveBeenCalledTimes(2)
   expect(state().resumeId).toBe(id)
   expect(runtime.loadName).toHaveBeenCalledWith('default')
   expect(db.timeline).toHaveBeenCalledOnce()

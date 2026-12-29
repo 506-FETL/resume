@@ -267,7 +267,7 @@ test('保存失败释放忙碌状态，重试按当前内容和修改时间提�
   expect(db.create).toHaveBeenCalledTimes(2)
 })
 
-test('编辑未改变元数据时不写入，失败保留原记录，成功使原记录退出当前搜索并同步未筛选的缓存', async () => {
+test('编辑未改变元数据时不写入，失败保留原记录，成功使原记录退出当前搜索，回到其它筛选按需取数', async () => {
   await state().init(id)
 
   const existing = state().versions[0]
@@ -284,9 +284,16 @@ test('编辑未改变元数据时不写入，失败保留原记录，成功使�
   expect(state().timelineVersions).toEqual([])
   expect(state().matchingVersions).toBe(0)
   expect(state().versionTotal).toBe(3)
+  expect(db.timeline).toHaveBeenCalledTimes(2)
+
+  db.timeline.mockResolvedValueOnce({
+    ...first,
+    items: [{ ...version(3), version_name: '投递版' }, version(2)],
+  })
+
   await state().showVersionPage(all, 0)
   expect(state().timelineVersions[0].version_name).toBe('投递版')
-  expect(db.timeline).toHaveBeenCalledTimes(2)
+  expect(db.timeline).toHaveBeenCalledTimes(3)
 })
 
 test('先前已提交的历史版本只重读时间线，不重复增加版本数', async () => {

@@ -169,7 +169,7 @@ it.each([
   },
 )
 
-it('读取冻结版本只接受当前账号的同一份简历，返回期间换号即停止', async () => {
+it('读取冻结版本按指定账号和简历筛选，不重复读取会话', async () => {
   const row = {
     id: target.id,
     version_no: target.version_no,
@@ -187,13 +187,5 @@ it('读取冻结版本只接受当前账号的同一份简历，返回期间换�
     ['status', 'frozen'],
   ])
 
-  db.auth.getSession
-    .mockResolvedValueOnce(user(owner))
-    .mockResolvedValueOnce(user('another'))
-
-  result(row)
-
-  await expect(readFrozenVersion(owner, resume, target.id)).rejects.toThrow(
-    '账号已切换',
-  )
+  expect(db.auth.getSession).not.toHaveBeenCalled()
 })

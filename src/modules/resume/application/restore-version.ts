@@ -95,19 +95,19 @@ export async function restoreVersion(
 
   assertCurrent()
 
-  // 已提交的恢复可能在回执丢失后被编辑或删除目标版本，先按原意图核实。
-  const previous = await ports.inspectResumeRestore(input)
+  async function inspectPrevious(message: string) {
+    const receipt = await ports.inspectResumeRestore(input)
 
-  assertCurrent()
+    assertCurrent()
 
-  if (previous) return previous
+    return (
+      receipt ?? ({ status: 'rejected', reason: 'conflict', message } as const)
+    )
+  }
 
+  // 旧确认页只能核实，正常恢复由提交事务按操作号处理重放。
   if ('verificationOnly' in input)
-    return {
-      status: 'rejected',
-      reason: 'conflict',
-      message: '当前简历或版本已变化，请关闭弹窗后重新核对',
-    } as const
+    return inspectPrevious('当前简历或版本已变化，请关闭弹窗后重新核对')
 
   const target = await ports.readFrozenVersion(
     ownerId,
@@ -122,21 +122,18 @@ export async function restoreVersion(
     target.id !== targetVersion.id ||
     target.version_no !== targetVersion.version_no ||
     target.updated_at !== targetVersion.updated_at
-  )
-    return {
-      status: 'rejected',
-      reason: 'conflict',
-      message: target
+  ) {
+    return inspectPrevious(
+      target
         ? '目标版本已变化，请刷新后重新确认'
         : '未找到该历史版本，请刷新后重新确认',
-    } as const
+    )
+  }
 
   const targetSnapshot = await resolveVersionSnapshot(
     target.snapshot,
     ports.resolveBinding,
   )
-
-  assertCurrent()
 
   const [prepared, backupHash] = await Promise.all([
     ports.prepareRestore(resumeId, ownerId, targetSnapshot),

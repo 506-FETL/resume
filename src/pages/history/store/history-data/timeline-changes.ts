@@ -15,129 +15,74 @@ type Change = {
   latest?: LatestHistoryVersion
 }
 
-function patchPage(page: TimelinePage, { before, after }: Change) {
-  const wasIncluded = Boolean(
-    before && matchesVersionFilter(before, page.filter),
-  )
-
-  const isIncluded = Boolean(after && matchesVersionFilter(after, page.filter))
-
-  if (wasIncluded === isIncluded) {
-    return {
-      ...page,
-      items: isIncluded
-        ? page.items.map((item) => (item.id === after!.id ? after! : item))
-        : page.items,
-    }
-  }
-
-  const total = page.total + (isIncluded ? 1 : -1)
-  const direction = page.filter.sort === 'newest' ? -1 : 1
-  const changed = isIncluded ? after! : before!
-  const first = page.items[0]
-  const last = page.items.at(-1)
-  const start = page.page * HISTORY_PAGE_SIZE
-
-  // 页首之前新增或删除一项会改变本页边界，需要重新取本页。
-  if (
-    page.page !== 0 &&
-    first &&
-    direction * (changed.version_no - first.version_no) < 0
-  )
-    return null
-
-  if (isIncluded) {
-    const items = [...page.items, changed]
-      .sort((a, b) => direction * (a.version_no - b.version_no))
-      .slice(0, HISTORY_PAGE_SIZE)
-
-    return { ...page, items, total }
-  }
-
-  const items = page.items.filter((item) => item.id !== changed.id)
-
-  if (start >= total && page.page !== 0) return null
-  if (last && items.length < Math.min(HISTORY_PAGE_SIZE, total - start))
-    return null
-
-  return { ...page, items, total }
-}
-
 export function reconcileVersion(
   runtime: HistoryRuntime,
   set: Set,
   get: Get,
-  change: Change,
+  { before, after, latest }: Change,
 ) {
-  const { before, after } = change
   const state = get()
+  const { versionFilter: filter, versionPage: page } = state
   const queryKey = timelineKey(runtime, state.resumeId)
+  const key = [...queryKey, pageKey(filter, page)]
+  const visible = client.getQueryData<TimelinePage>(key)
 
-  const visibleKey = [
-    ...queryKey,
-    pageKey(state.versionFilter, state.versionPage),
-  ]
-
-  const countChange = Number(Boolean(after)) - Number(Boolean(before))
-  let latest = state.latestVersion
-
-  client.cancelQueries({ queryKey })
-
-  for (const [key, page] of client.getQueriesData<TimelinePage>({ queryKey })) {
-    const next = page && patchPage(page, change)
-
-    if (next) client.setQueryData(key, next)
-    else client.removeQueries({ queryKey: key, exact: true })
-  }
-
-  if (
-    change.latest &&
-    (!latest || change.latest.version_no >= latest.version_no)
-  )
-    latest = change.latest
-  if (!after && before?.id === latest?.id) latest = null
-
-  const visible = client.getQueryData<TimelinePage>(visibleKey)
+  // 不为未显示的筛选维护页边界，下次打开时按实际排序取数。
+  client.removeQueries({ queryKey })
 
   const total =
-    state.versionTotal === null ? null : state.versionTotal + countChange
+    state.versionTotal === null
+      ? null
+      : state.versionTotal + Number(!!after) - Number(!!before)
 
-  const deleting = before && !after
+  const deletingLatest = !after && before?.id === state.latestVersion?.id
+  const currentLatest = deletingLatest ? null : (latest ?? state.latestVersion)
 
-  const remaining = deleting
-    ? state.versions.filter((item) => item.id !== before.id)
-    : state.versions
+  const versions = after
+    ? mergeVersions(state.versions, [after])
+    : state.versions.filter((item) => item.id !== before?.id)
 
   set({
-    versions: after ? mergeVersions(remaining, [after]) : remaining,
-    latestVersion: latest,
-    versionSummaryReady:
-      state.versionSummaryReady && (!total || Boolean(latest)),
+    versions,
+    latestVersion: currentLatest,
     versionTotal: total,
-    ...(visible
-      ? visiblePage(visible)
-      : {
-          timelineVersions: state.timelineVersions.filter(
-            (item) => item.id !== before?.id,
-          ),
-          ...(state.matchingVersions !== null && {
-            matchingVersions:
-              state.matchingVersions +
-              Number(
-                Boolean(
-                  after && matchesVersionFilter(after, state.versionFilter),
-                ),
-              ) -
-              Number(
-                Boolean(
-                  before && matchesVersionFilter(before, state.versionFilter),
-                ),
-              ),
-          }),
-        }),
+    versionSummaryReady:
+      state.versionSummaryReady && (!total || !!currentLatest),
   })
 
-  if (total && !latest) client.removeQueries({ queryKey: visibleKey })
-  if (!visible || (total && !latest))
-    get().showVersionPage(state.versionFilter, state.versionPage)
+  // 首页能直接应用写入回执。非首页、删除缺位和最新版本未知交给原查询。
+  if (visible && page === 0 && (!total || currentLatest)) {
+    const was = !!before && matchesVersionFilter(before, filter)
+    const now = !!after && matchesVersionFilter(after, filter)
+    const matching = visible.total + Number(now) - Number(was)
+    const items = visible.items.filter((item) => item.id !== before?.id)
+
+    if (now) items.push(after)
+    if (items.length >= Math.min(matching, HISTORY_PAGE_SIZE)) {
+      const direction = filter.sort === 'newest' ? -1 : 1
+
+      items.sort((a, b) => direction * (a.version_no - b.version_no))
+
+      const updated = {
+        ...visible,
+        items: items.slice(0, HISTORY_PAGE_SIZE),
+        total: matching,
+        latest: currentLatest,
+      }
+
+      client.setQueryData(key, updated)
+      set(visiblePage(updated))
+
+      return
+    }
+  }
+
+  if (before)
+    set({
+      timelineVersions: state.timelineVersions.filter(
+        (item) => item.id !== before.id,
+      ),
+    })
+
+  get().showVersionPage(filter, page)
 }
