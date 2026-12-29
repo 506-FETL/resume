@@ -58,6 +58,7 @@ const snapshot = buildResumeSnapshot({
 })
 
 const clone = {
+  newlyReserved: false,
   assertCurrent: () => {},
   draftId: 'draft',
   expectedOwner: 'owner',

@@ -115,9 +115,10 @@ it('列表与单条详情明确区分主投递和未解决的旧记录，详情�
     unresolved_submissions: false,
   })
 
-  result(job)
+  result({ ...job, interview_sub_stages: null })
 
   expect(await getCompanyProgressById('job', guard)).toMatchObject({
+    interview_sub_stages: [],
     has_submission: false,
     unresolved_submissions: true,
   })

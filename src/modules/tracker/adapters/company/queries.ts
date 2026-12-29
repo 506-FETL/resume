@@ -121,6 +121,7 @@ export async function getCompanyProgressById(
 
   return {
     ...progress,
+    interview_sub_stages: progress.interview_sub_stages ?? [],
     has_submission: Boolean(primary),
     primary_submission_id: primary?.id ?? null,
     material_updated_at: primary?.supplemented_at ?? null,

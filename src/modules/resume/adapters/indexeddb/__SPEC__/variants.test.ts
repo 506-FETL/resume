@@ -138,13 +138,18 @@ it('回收旧任务的重试编号不能误删下一轮目标', async () => {
   const key = '任务'
   const original = await reserveDerivedPreparationId(key, true)
 
-  await completeDerivedPreparation(key, original)
+  await completeDerivedPreparation(key, original.draftId)
 
   const next = await reserveDerivedPreparationId(key, true)
 
-  expect(next).not.toBe(original)
-  await completeDerivedPreparation(key, original)
-  expect(await reserveDerivedPreparationId(key, true)).toEqual(next)
+  expect(next.newlyReserved).toBe(true)
+  expect(next.draftId).not.toBe(original.draftId)
+  await completeDerivedPreparation(key, original.draftId)
+
+  expect(await reserveDerivedPreparationId(key, true)).toEqual({
+    ...next,
+    newlyReserved: false,
+  })
 })
 
 it('可以丢弃本次离线岗位版结果，不能丢弃旧任务的修订', async () => {

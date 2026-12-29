@@ -48,7 +48,7 @@ export async function readQueryPage(
   return {
     page,
     items: stream.pages[page - 1],
-    hasNext: page < stream.pages.length || stream.hasNext,
+    stream,
   }
 
   async function append() {

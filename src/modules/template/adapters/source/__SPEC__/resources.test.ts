@@ -1,3 +1,4 @@
+import { deferred } from '../../../../../../tests/support/vitest/deferred'
 import { afterEach, it, vi, expect } from 'vitest'
 import { createResourceLoader } from '../resources/resource-loader'
 import { decodeResource } from '../resources/resource-envelope'
@@ -242,4 +243,27 @@ it('资源字节预算包含多字节文字，内容摘要不匹配时拒绝解�
   await expect(decodeResource({ content: '{}', content_hash })).rejects.toThrow(
     '完整性校验失败',
   )
+})
+
+it('磁盘缓存写入未完成时，首次读取和内存命中都能返回已校验的模板', async () => {
+  const write = deferred<void>()
+
+  const cache = {
+    get: vi.fn(),
+    set: vi.fn(() => write.promise),
+    delete: vi.fn(),
+  }
+
+  const loader = createResourceLoader({ cache })
+  const fetchValue = vi.fn(async () => '原始模板')
+  const validate = vi.fn(() => ({ name: '已校验的模板' }))
+  const read = () => loader.read('template', fetchValue, validate)
+
+  const first = await read()
+
+  expect(cache.set).toHaveBeenCalledOnce()
+  expect(await read()).toBe(first)
+  expect(validate).toHaveBeenCalledOnce()
+  expect(fetchValue).toHaveBeenCalledOnce()
+  write.resolve()
 })

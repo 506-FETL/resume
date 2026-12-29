@@ -85,6 +85,7 @@ export async function cloneResumeAsDraft(args: {
   jdText: string
   keywords: string[]
   summary?: string
+  newlyReserved: boolean
   retryRevision?: string
   retryAttemptId?: string
   draftId: string
@@ -102,7 +103,7 @@ export async function cloneResumeAsDraft(args: {
     new Date(),
   )
 
-  let prior = await findDraft(owner, draftId)
+  let prior = args.newlyReserved ? null : await findDraft(owner, draftId)
 
   args.assertCurrent()
 
@@ -132,7 +133,7 @@ export async function cloneResumeAsDraft(args: {
   }
 
   if (!prior) {
-    await requireOwner(owner)
+    if (!args.newlyReserved) await requireOwner(owner)
 
     const { data, error } = await supabase
       .from('resume_config')

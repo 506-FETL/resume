@@ -47,9 +47,10 @@ beforeEach(() => {
     return { content }
   })
 
-  io.reserve.mockImplementation(async (_, offline) =>
-    offline ? 'local-draft' : 'draft',
-  )
+  io.reserve.mockImplementation(async (_, offline) => ({
+    draftId: offline ? 'local-draft' : 'draft',
+    newlyReserved: true,
+  }))
 
   io.complete.mockResolvedValue(undefined)
 
@@ -111,6 +112,7 @@ it('云端按账号和来源保留草稿身份，完整校验改写并从落库�
     expect.objectContaining({
       draftId: 'draft',
       expectedOwner: 'owner',
+      newlyReserved: true,
       summary: 'Web',
       keywords,
       parent: expect.objectContaining({

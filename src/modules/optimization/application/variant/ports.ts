@@ -26,6 +26,7 @@ interface DraftRequest {
   parentResumeId: string
   source: SourceResume
   draftId: string
+  newlyReserved: boolean
   retryRevision?: string
   retryAttemptId?: string
   ownerId: string | null
@@ -59,7 +60,10 @@ export interface DraftPort {
 export interface PreparationPort {
   flush(id: string, owner: string | null): Promise<void>
   load(id: string, owner: string | null): Promise<PreparationRecord>
-  reserve(key: string, offline: boolean): Promise<string>
+  reserve(
+    key: string,
+    offline: boolean,
+  ): Promise<Pick<DraftRequest, 'draftId' | 'newlyReserved'>>
   update(
     id: string,
     owner: string | null,

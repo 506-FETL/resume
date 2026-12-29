@@ -11,7 +11,7 @@ import { mergeVersions, visiblePage } from './timeline'
 
 type Change = {
   before?: Version
-  after?: Version
+  after?: Version[]
   latest?: LatestHistoryVersion
 }
 
@@ -19,7 +19,7 @@ export function reconcileVersion(
   runtime: HistoryRuntime,
   set: Set,
   get: Get,
-  { before, after, latest }: Change,
+  { before, after = [], latest }: Change,
 ) {
   const state = get()
   const { versionFilter: filter, versionPage: page } = state
@@ -33,13 +33,13 @@ export function reconcileVersion(
   const total =
     state.versionTotal === null
       ? null
-      : state.versionTotal + Number(!!after) - Number(!!before)
+      : state.versionTotal + after.length - Number(!!before)
 
-  const deletingLatest = !after && before?.id === state.latestVersion?.id
+  const deletingLatest = !after.length && before?.id === state.latestVersion?.id
   const currentLatest = deletingLatest ? null : (latest ?? state.latestVersion)
 
-  const versions = after
-    ? mergeVersions(state.versions, [after])
+  const versions = after.length
+    ? mergeVersions(state.versions, after)
     : state.versions.filter((item) => item.id !== before?.id)
 
   set({
@@ -53,11 +53,12 @@ export function reconcileVersion(
   // 首页能直接应用写入回执。非首页、删除缺位和最新版本未知交给原查询。
   if (visible && page === 0 && (!total || currentLatest)) {
     const was = !!before && matchesVersionFilter(before, filter)
-    const now = !!after && matchesVersionFilter(after, filter)
-    const matching = visible.total + Number(now) - Number(was)
+    const matches = after.filter((item) => matchesVersionFilter(item, filter))
+    const matching = visible.total + matches.length - Number(was)
     const items = visible.items.filter((item) => item.id !== before?.id)
 
-    if (now) items.push(after)
+    items.push(...matches)
+
     if (items.length >= Math.min(matching, HISTORY_PAGE_SIZE)) {
       const direction = filter.sort === 'newest' ? -1 : 1
 

@@ -491,3 +491,44 @@ test.each(['target-removed', 'target-edited', 'current-edited'])(
     expect(state().versionTotal).toBe(3)
   },
 )
+
+test('在第二页恢复并备份，提交后当前页只取一次', async () => {
+  await state().init(id)
+  await state().showVersionPage(all, 1)
+
+  const target = {
+    ...selection(),
+    versionId: 1,
+    targetNo: 1,
+    targetRevision: version(1).updated_at,
+  }
+
+  db.restore.mockImplementationOnce(async (input) => ({
+    status: 'committed',
+    current: record,
+    restored: {
+      ...version(5),
+      snapshot: oldSnapshot,
+      content_hash: 'restored-hash',
+    },
+    backup: { ...version(4), snapshot: input.currentSnapshot },
+    contentHash: 'restored-hash',
+  }))
+
+  db.timeline.mockClear()
+
+  db.timeline.mockResolvedValue({
+    ...first,
+    total: 5,
+    items: [version(3), version(2)],
+    latest: version(5),
+  })
+
+  const result = await state().restoreVersion(target, 'with_backup')
+
+  expect(result?.version_no).toBe(5)
+  expect(db.timeline.mock.calls.map(([, , page]) => page)).toEqual([1])
+  expect(state().versionTotal).toBe(5)
+  expect(cachedSnapshot(4)?.basics.name).toBe('当前姓名')
+  expect(cachedSnapshot(5)?.basics.name).toBe('历史姓名')
+})

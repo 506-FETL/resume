@@ -82,14 +82,18 @@ export async function reserveDerivedPreparationId(
   const tx = db.transaction('drafts', 'readwrite')
   const storageKey = `derived:${key}`
 
-  const targetId: string =
-    (await tx.store.get(storageKey)) ??
-    (offline ? offlineResumeId(crypto.randomUUID()) : crypto.randomUUID())
+  const existing: string | undefined = await tx.store.get(storageKey)
 
-  await tx.store.put(targetId, storageKey)
+  if (existing) return { draftId: existing, newlyReserved: false }
+
+  const draftId = offline
+    ? offlineResumeId(crypto.randomUUID())
+    : crypto.randomUUID()
+
+  await tx.store.put(draftId, storageKey)
   await tx.done
 
-  return targetId
+  return { draftId, newlyReserved: true }
 }
 
 export async function completeDerivedPreparation(key: string, draftId: string) {

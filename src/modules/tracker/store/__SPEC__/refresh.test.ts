@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { deferred } from '../../../../../tests/support/vitest/deferred'
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
 import useUserStore, { type SupabaseUser } from '@/modules/identity/store'
 import { workflowReads } from '@/modules/tracker/adapters/jobs-service'
@@ -17,19 +18,21 @@ const state = store.getState
 const makeRuntime = () => createPersistenceRuntime(state, store.setState)
 const fetchCounts = vi.mocked(workflowReads.getTrackerJobCounts)
 
+const totals = {
+  active: { saved: 4 },
+  archived: {},
+  pending: 0,
+  pendingByStage: {},
+  historicalApplied: 19,
+  responded: 10,
+  unresolvedSubmissions: 1,
+  archivedTotal: 5,
+}
+
 beforeEach(() => {
   useUserStore.getState().setCurrentUser({ id: 'account' } as SupabaseUser)
 
-  fetchCounts.mockReset().mockResolvedValue({
-    active: { saved: 4 },
-    archived: {},
-    pending: 0,
-    pendingByStage: {},
-    historicalApplied: 19,
-    responded: 10,
-    unresolvedSubmissions: 1,
-    archivedTotal: 5,
-  })
+  fetchCounts.mockReset().mockResolvedValue(totals)
 })
 
 afterEach(() => {
@@ -149,5 +152,43 @@ test('嵌套批量保存即使中途出错也只在最外层结束后刷新一�
   ).rejects.toThrow('保存失败')
 
   expect(fetchCounts).toHaveBeenCalledOnce()
+  await vi.waitFor(() => expect(state().counts?.historicalApplied).toBe(19))
+})
+
+test('首屏统计未到时过滤再还原，缓存命中也要还原全局统计', async () => {
+  vi.mocked(workflowReads.getTrackerJobPage).mockResolvedValue([job('a')])
+
+  const first = deferred<Awaited<ReturnType<typeof fetchCounts>>>()
+  const second = deferred<Awaited<ReturnType<typeof fetchCounts>>>()
+
+  fetchCounts
+    .mockReturnValueOnce(first.promise)
+    .mockReturnValueOnce(second.promise)
+
+  await state().ensureJobsView('board')
+  state().setFocusedOnly(true)
+  await state().ensureJobsView('board')
+  first.resolve(totals)
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  state().setFocusedOnly(false)
+  await state().ensureJobsView('board')
+  second.resolve({ ...totals, active: {} })
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(fetchCounts).toHaveBeenCalledTimes(2)
   expect(state().counts?.historicalApplied).toBe(19)
+  expect(state().historyCounts?.historicalApplied).toBe(19)
+})
+
+test('批量写完，统计缓慢时可以结束操作', async () => {
+  const counts = createJobCounts(makeRuntime(), () => undefined)
+  const stats = deferred<Awaited<ReturnType<typeof fetchCounts>>>()
+
+  fetchCounts.mockReturnValueOnce(stats.promise)
+
+  await counts.runJobBatch(() => counts.refreshJobCounts())
+  expect(fetchCounts).toHaveBeenCalledOnce()
+  expect(state().counts).toBeNull()
+
+  stats.resolve(totals)
+  await vi.waitFor(() => expect(state().counts).toEqual(totals))
 })

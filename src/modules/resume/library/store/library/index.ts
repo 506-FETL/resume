@@ -4,12 +4,12 @@ import { normalizeResumeLibraryQuery } from '@/modules/resume/library/domain/sea
 import { readSessionUser as getCurrentUser } from '@/lib/transport/supabase/session'
 import { accountIdentity } from '@/modules/identity/store/account'
 import { getErrorMessage } from '@/utils/error'
+import { getLibraryPageNumber, resumeVersion } from '../listing/queries'
 import {
-  getFilterTotal,
-  getLibraryPageNumber,
-  resumeVersion,
-} from '../listing/queries'
-import { readCachedLibraryItems, readCompleteLibraryItems } from './cache-model'
+  getPageTotal,
+  readCachedLibraryItems,
+  readCompleteLibraryItems,
+} from './cache-model'
 import { createAuxiliaryActions } from './auxiliary'
 import {
   clearCache,
@@ -167,7 +167,7 @@ export function createResumeLibrarySlice(
         set((state) => ({
           libraryCounts: counts,
           ...(!state.libraryQuery && {
-            libraryTotal: getFilterTotal(counts, state.filterMode),
+            libraryTotal: getPageTotal(cache, state.filterMode),
           }),
         }))
       } catch (error) {
@@ -194,7 +194,7 @@ export function createResumeLibrarySlice(
         set({
           librarySearchCountError: null,
           librarySearchCounts: counts,
-          libraryTotal: getFilterTotal(counts, get().filterMode),
+          libraryTotal: getPageTotal(cache, get().filterMode),
         })
       } catch (error) {
         if (current()) set({ librarySearchCountError: getErrorMessage(error) })
@@ -206,7 +206,7 @@ export function createResumeLibrarySlice(
       const request = ++runtime.requestId
       const filter = get().filterMode
       const query = get().libraryQuery
-      const cache = getQueryCache(runtime, query)
+      let cache = getQueryCache(runtime, query)
 
       const current = () => request === runtime.requestId
 
@@ -258,9 +258,7 @@ export function createResumeLibrarySlice(
         if (query && !cache.index && !get().librarySearchCountError)
           get().loadLibrarySearchCount()
 
-        const total = cache.index
-          ? getFilterTotal(cache.index.counts, filter)
-          : null
+        const total = getPageTotal(cache, filter)
 
         const page =
           total === null
@@ -277,7 +275,8 @@ export function createResumeLibrarySlice(
           libraryError: null,
           libraryFailedPage: null,
           librarySearchCounts: query ? (cache.index?.counts ?? null) : null,
-          libraryTotal: total,
+          // 读取缓存后，当前筛选可能已复用另一个筛选的末页。
+          libraryTotal: getPageTotal(cache, filter),
           ...(cached && {
             libraryItems: cached,
             libraryHasLoaded: true,
@@ -292,8 +291,8 @@ export function createResumeLibrarySlice(
           return
         }
 
-        const readPage = (target: number, source = cache) =>
-          readQueryPage(runtime, ownerId, query, filter, target, source)
+        const readPage = (target: number) =>
+          readQueryPage(runtime, ownerId, query, filter, target, cache)
 
         let result = await readPage(page)
 
@@ -309,11 +308,12 @@ export function createResumeLibrarySlice(
           if (!query || !runtime.queries.has('')) get().loadLibraryCounts()
           if (query) get().loadLibrarySearchCount()
 
-          result = await readPage(result.page, getQueryCache(runtime, query))
+          cache = getQueryCache(runtime, query)
+          result = await readPage(result.page)
 
           if (!current() || !result) return
 
-          result.hasNext = false
+          result.stream.hasNext = false
         }
 
         prepareParents(result.items, previousPageExpired)
@@ -322,7 +322,9 @@ export function createResumeLibrarySlice(
           libraryItems: result.items,
           libraryHasLoaded: true,
           libraryPage: result.page,
-          libraryHasNextPage: result.hasNext,
+          libraryTotal: getPageTotal(cache, filter),
+          libraryHasNextPage:
+            result.page < result.stream.pages.length || result.stream.hasNext,
         })
       } catch (error) {
         if (current())

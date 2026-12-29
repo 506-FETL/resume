@@ -87,7 +87,7 @@ export function createResourceLoader({
         const record = { key, savedAt, expiresAt: savedAt + ttl }
 
         remember({ ...record, value })
-        await cache.set({ ...record, value: raw })
+        cache.set({ ...record, value: raw })
       }
 
       return value

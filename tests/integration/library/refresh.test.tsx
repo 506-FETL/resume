@@ -534,3 +534,30 @@ test('重试匹配数量再次失败时保留焦点，按钮允许重新请求',
   expect(screen.getByRole('tabpanel')).toHaveFocus()
   expect(button('下一页简历')).toBeEnabled()
 })
+
+test('末页消失时按实际页数翻页，刷新后可以看到新增简历', async () => {
+  const data = [...rows]
+  const { page, counts } = await mount(data)
+
+  counts.mockResolvedValue({ ...zero, all: 11, roots: 11 })
+  data.pop()
+  await click('下一页简历')
+  expect(state().libraryPage).toBe(1)
+  expect(state().libraryTotal).toBe(10)
+  expect(screen.queryByRole('button', { name: '下一页简历' })).toBeNull()
+  expect(page.mock.calls.map((call) => call[2])).toEqual([0, 10, 0])
+
+  await act(async () => {
+    state().setFilterMode('roots')
+    await state().loadLibraryPage(1)
+  })
+
+  expect(state().libraryTotal).toBe(10)
+  expect(screen.queryByRole('button', { name: '下一页简历' })).toBeNull()
+  expect(page).toHaveBeenCalledTimes(3)
+
+  data.push(rows[10])
+  await refresh()
+  await click('下一页简历')
+  expect(state().libraryItems).toEqual([rows[10]])
+})

@@ -133,6 +133,24 @@ export function readCompleteLibraryItems(cache: LibraryQueryCache) {
   return items
 }
 
+export function getPageTotal(
+  cache: LibraryQueryCache,
+  filter: ResumeFilterMode,
+) {
+  if (!cache.index) return null
+
+  const total = getFilterTotal(cache.index.counts, filter)
+  const stream = cache.streams.get(filter)
+
+  if (!stream || stream.hasNext || !stream.pages.length) return total
+
+  // 统计可能还包含已消失的末页，已读完的列表决定分页边界。
+  return (
+    (stream.pages.length - 1) * RESUME_LIBRARY_PAGE_SIZE +
+    stream.pages.at(-1)!.length
+  )
+}
+
 export function readCachedLibraryItems(
   cache: LibraryQueryCache,
   filter: ResumeFilterMode,

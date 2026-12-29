@@ -70,7 +70,12 @@ async function prepareDraft(
   if (args.retryDraft) {
     const { draftId, revision } = args.retryDraft
 
-    return { draftId, retryRevision: revision, release: () => release(draftId) }
+    return {
+      draftId,
+      newlyReserved: false,
+      retryRevision: revision,
+      release: () => release(draftId),
+    }
   }
 
   await preparation.flush(parentResumeId, ownerId)
@@ -79,7 +84,10 @@ async function prepareDraft(
 
   assertCurrent()
 
-  const draftId = await preparation.reserve(key, source.mode === 'offline')
+  const { draftId, newlyReserved } = await preparation.reserve(
+    key,
+    source.mode === 'offline',
+  )
 
   assertCurrent()
 
@@ -100,6 +108,7 @@ async function prepareDraft(
 
   return {
     draftId,
+    newlyReserved,
     release: () => release(draftId),
   }
 }
@@ -132,7 +141,7 @@ export async function generateVariant(
   assertCurrent()
   report({ stage: 'keywords', keywords })
 
-  const { draftId, retryRevision, release } = await prepareDraft(
+  const { draftId, newlyReserved, retryRevision, release } = await prepareDraft(
     args,
     scope,
     source,
@@ -157,6 +166,7 @@ export async function generateVariant(
       source,
       parentResumeId,
       draftId,
+      newlyReserved,
       retryRevision,
       retryAttemptId: args.retryDraft?.attemptId,
       ownerId,

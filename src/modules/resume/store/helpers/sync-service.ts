@@ -59,6 +59,13 @@ export function ensureSection<T extends keyof AutomergeResumeDocument>(
   }
 }
 
+// DocHandle.change 会同步通知当前表单。乐观更新已经应用过这次写入。
+let localWriter: ResumeState['docManager'] = null
+
+export function isLocalResumeWrite(manager: ResumeState['docManager']) {
+  return localWriter === manager
+}
+
 export function applyResumeChange(
   set: StoreApi<ResumeState>['setState'],
   get: StoreApi<ResumeState>['getState'],
@@ -107,9 +114,8 @@ export function applyResumeChange(
   // 3. 在线模式：更新 Automerge 文档
   if (docUpdate) {
     try {
-      freshState.docManager?.change((doc) => {
-        docUpdate(doc)
-      })
+      localWriter = freshState.docManager
+      localWriter?.change(docUpdate)
     } catch (error) {
       console.error('文档同步失败')
 
@@ -121,6 +127,8 @@ export function applyResumeChange(
       onDocumentError?.(error)
 
       return
+    } finally {
+      localWriter = null
     }
   }
 

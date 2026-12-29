@@ -61,7 +61,7 @@ function fixture() {
 
   const apply = vi.fn(async () => ({ metadata, revision: 'r2' }))
   const release = vi.fn(async () => {})
-  const reserve = vi.fn(async () => 'copy')
+  const reserve = vi.fn(async () => ({ draftId: 'copy', newlyReserved: true }))
 
   const ports: VariantGenerationPorts = {
     model: {

@@ -49,9 +49,33 @@ export function createJobCounts(
     const history = reset ? null : state.historyCounts
     const queryKey = ['tracker-counts', scope, baseKey]
     const cached = client.getQueryData<TrackerCounts>(queryKey)
+
+    function showCounts(counts: TrackerCounts) {
+      const {
+        historicalApplied,
+        responded,
+        unresolvedSubmissions,
+        archivedTotal,
+      } = counts
+
+      set({
+        countsKey: baseKey,
+        counts,
+        historyCounts: history ?? {
+          historicalApplied,
+          responded,
+          unresolvedSubmissions,
+          archivedTotal,
+        },
+        countsError: null,
+      })
+    }
+
+    if (cached) return showCounts(cached)
+
     const globalIds = baseKey !== '{}' && completedBase(state.showArchived)
 
-    if (history && globalIds && !cached) {
+    if (history && globalIds) {
       const jobs = state.jobs.filter(
         (job) =>
           globalIds.has(job.id) &&
@@ -72,20 +96,17 @@ export function createJobCounts(
         history,
       )
 
-      set({ countsKey: baseKey, counts, countsError: null })
-
-      return
+      return showCounts(counts)
     }
 
     if (state.countsKey !== baseKey || reset)
       set({
         countsKey: baseKey,
-        counts: cached ?? (state.countsKey === baseKey ? state.counts : null),
+        counts: state.countsKey === baseKey ? state.counts : null,
         countsError: null,
         historyCounts: history,
       })
     else if (state.countsError) return
-    if (cached) return
 
     try {
       const counts = await client.fetchQuery({
@@ -99,23 +120,7 @@ export function createJobCounts(
       if (!isTrackerAccountScopeCurrent(scope) || get().countsKey !== baseKey)
         return
 
-      const {
-        historicalApplied,
-        responded,
-        unresolvedSubmissions,
-        archivedTotal,
-      } = counts
-
-      set({
-        counts,
-        historyCounts: history ?? {
-          historicalApplied,
-          responded,
-          unresolvedSubmissions,
-          archivedTotal,
-        },
-        countsError: null,
-      })
+      showCounts(counts)
     } catch (error) {
       if (
         !isCancelledError(error) &&
@@ -143,7 +148,7 @@ export function createJobCounts(
 
           if (!current.depth && current.dirty) {
             current.dirty = false
-            await refreshJobCounts()
+            refreshJobCounts()
           }
         }
       }

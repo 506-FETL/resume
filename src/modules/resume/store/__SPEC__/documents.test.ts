@@ -481,3 +481,75 @@ it('条目写入失败不得用旧文档伪造保存成功，重开后解除阻�
   await state().loadResumeData('other')
   expect(state().documentWriteFailed).toBe(false)
 })
+
+it('本地输入只更新一次，外部字段变更保留无关栏目和外观', async () => {
+  const { Repo } = await import('@automerge/automerge-repo')
+
+  const { applyWriteOpsDefault } =
+    await import('@/modules/resume/adapters/automerge/document/operations/apply-write-ops')
+
+  const repo = new Repo({ network: [] })
+
+  const real = repo.create({
+    templateBinding,
+    basics: { name: '原名' },
+    project_experience: state().project_experience,
+    font: { fontSize: 15 },
+    _metadata: { updatedAt: '2026-01-15' },
+  })
+
+  await real.whenReady()
+  manager.initialize.mockResolvedValueOnce(real as unknown as typeof handle)
+  await state().loadResumeData('cloud')
+
+  const original = state()
+  const appearance = config()
+
+  manager.cloneDocument.mockClear()
+  manager.saveToSupabase.mockClear()
+
+  try {
+    for (const name of ['小', '小林', '小林同学']) {
+      manager.change.mockImplementationOnce((fn) => real.change((d) => fn(d)))
+      manager.applyWriteOps.mockImplementationOnce(applyWriteOpsDefault)
+
+      state().updateFormFields('basics', { ...state().basics, name }, [
+        { kind: 'updateText', path: ['basics', 'name'], value: name },
+      ])
+
+      expect(state().project_experience).toBe(original.project_experience)
+    }
+
+    expect(real.doc().basics.name).toBe('小林同学')
+
+    expect(state().documentChangeRevision).toBe(
+      original.documentChangeRevision + 3,
+    )
+
+    expect(manager.cloneDocument).not.toHaveBeenCalled()
+    expect(manager.saveToSupabase).not.toHaveBeenCalled()
+
+    real.change((d) => {
+      d.basics.name = '来自协作'
+    })
+
+    expect(state().basics.name).toBe('来自协作')
+    expect(state().project_experience).toBe(original.project_experience)
+    expect(config()).toBe(appearance)
+
+    real.change((d) => {
+      d.font.fontSize = 18
+    })
+
+    expect(config().font.fontSize).toBe(18)
+    manager.cloneDocument.mockImplementationOnce((d) => Automerge.clone(d))
+    await state().manualSync()
+
+    expect(manager.saveToSupabase.mock.calls[0][1].config.basics.name).toBe(
+      '来自协作',
+    )
+  } finally {
+    clearSyncTimers()
+    await repo.shutdown()
+  }
+})

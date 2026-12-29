@@ -34,6 +34,7 @@ const intent = {
 }
 
 const args = {
+  newlyReserved: false,
   assertCurrent: () => {},
   draftId: intent.draftId,
   jdText: intent.jdText,
@@ -102,9 +103,14 @@ const apply = (assertCurrent: () => void = vi.fn()) =>
 const clone = () => variants.cloneResumeAsDraft(args)
 
 it('首建复用简历持久字段与落库的副本修订，不复制父稿的身份', async () => {
-  result(null)
   result(prior)
-  expect(await clone()).toMatchObject(draft)
+
+  expect(
+    await variants.cloneResumeAsDraft({ ...args, newlyReserved: true }),
+  ).toMatchObject(draft)
+
+  expect(resolveRequest).toHaveBeenCalledOnce()
+  expect(db.auth.getSession).toHaveBeenCalledOnce()
 
   expect(db.insert).toHaveBeenCalledWith(
     expect.objectContaining({

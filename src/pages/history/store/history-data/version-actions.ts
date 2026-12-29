@@ -31,7 +31,7 @@ export function createVersionActions(
   | 'restoreVersion'
   | 'deleteVersion'
 > {
-  function addCreatedVersion(created: ResumeHistoryVersionRecord) {
+  function cacheVersion(created: ResumeHistoryVersionRecord) {
     const { snapshot, ...version } = created
 
     const { resumeId, snapshotGeneration } = get()
@@ -42,7 +42,7 @@ export function createVersionActions(
         snapshot,
       )
 
-    reconcileVersion(runtime, set, get, { after: version, latest: version })
+    return version
   }
 
   return {
@@ -108,7 +108,9 @@ export function createVersionActions(
           return null
         }
 
-        addCreatedVersion(created)
+        const latest = cacheVersion(created)
+
+        reconcileVersion(runtime, set, get, { after: [latest], latest })
 
         toast.success('当前版本已保存')
 
@@ -152,7 +154,7 @@ export function createVersionActions(
 
         reconcileVersion(runtime, set, get, {
           before: targetVersion,
-          after: updated,
+          after: [updated],
         })
 
         toast.success('版本信息已更新')
@@ -246,8 +248,11 @@ export function createVersionActions(
 
         const restored = normalizeHistoryVersion(receipt.restored)
 
+        const latest = cacheVersion(restored)
+        const after = [latest]
+
         if (receipt.backup)
-          addCreatedVersion(normalizeHistoryVersion(receipt.backup))
+          after.push(cacheVersion(normalizeHistoryVersion(receipt.backup)))
 
         set({
           currentResume: {
@@ -257,7 +262,7 @@ export function createVersionActions(
           },
         })
 
-        addCreatedVersion(restored)
+        reconcileVersion(runtime, set, get, { after, latest })
         toast.success('已恢复至所选版本')
 
         acknowledgeResumeRestores(ownerId, resumeId, [operationId]).catch(() =>

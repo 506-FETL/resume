@@ -10,9 +10,12 @@ import {
 } from '@/modules/resume/adapters/open-document'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { OfflineDocumentConflict } from '@/modules/resume/domain/offline-document'
+import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
+import { normalizeResumeSection } from '@/modules/resume/contracts/schema/normalize'
 import { hasCompleteResumeEntryIds } from '@/modules/resume/contracts/schema/entry-id'
 import { toast } from 'sonner'
 import type { StoreApi } from 'zustand'
+import type { DocHandleChangePayload } from '@automerge/automerge-repo'
 import useResumeConfigStore from '@/modules/resume/store/config'
 import type { ResumeState } from '@/modules/resume/store/form'
 import {
@@ -21,11 +24,33 @@ import {
 } from '@/modules/resume/domain/snapshot'
 import {
   getCloudAppearanceSource,
+  isLocalResumeWrite,
   schedulePersist,
 } from '@/modules/resume/store/helpers/sync-service'
 import { documentDefaults, ResumeLoadSupersededError } from './defaults'
 import { loadOfflineDocument } from './offline'
 import type { DocumentSlice, ResumeLoadOptions } from './types'
+
+type DocumentChange = DocHandleChangePayload<WorkingDocument>
+
+function projectDocumentChange({ doc, patches }: DocumentChange) {
+  const keys = new Set(patches?.map((patch) => patch.path[0]))
+
+  keys.delete('_metadata')
+
+  const sections = FORM_DATA_KEYS.filter((key) => keys.has(key))
+
+  if (patches && sections.length === keys.size)
+    return Object.fromEntries(
+      sections.map((key) => [key, normalizeResumeSection(key, doc[key])]),
+    )
+
+  const snapshot = mapSourceToPersistedSnapshot(doc)
+
+  useResumeConfigStore.getState().replaceConfig(snapshot)
+
+  return mapSnapshotToState(snapshot)
+}
 
 export function createDocumentSlice(
   set: StoreApi<ResumeState>['setState'],
@@ -127,31 +152,25 @@ export function createDocumentSlice(
           },
           save: () => get().syncToSupabase(),
           attach({ manager, handle }, view) {
-            const changeHandler = ({
-              doc,
-            }: {
-              doc: WorkingDocument | null
-            }) => {
+            const changeHandler = (change: DocumentChange) => {
+              const { doc } = change
+
               // 新 load 等待旧文档落盘期间，旧文档仍是当前编辑目标。
               // 用实际 manager/handle 身份隔离回调，切换失败后旧文档也能继续编辑。
               if (
                 !doc ||
+                isLocalResumeWrite(manager) ||
                 get().docManager !== manager ||
                 get().docHandle !== handle
               )
                 return
 
               const previous = get()
-              const nextSnapshot = mapSourceToPersistedSnapshot(doc)
-              const canPersist = manager.canPersist() === true
-
-              // 合并后的 Automerge 文档是 owner 与 guest 的共同外观真源。
-              // replaceConfig 仅更新本地 store，不会触发反向写入。
-              useResumeConfigStore.getState().replaceConfig(nextSnapshot)
+              const updates = projectDocumentChange(change)
+              const canPersist = manager.canPersist()
 
               set((prev) => ({
-                ...prev,
-                ...mapSnapshotToState(nextSnapshot),
+                ...updates,
                 isInitialized: true,
                 pendingChanges: canPersist ? true : prev.pendingChanges,
                 documentChangeRevision: canPersist
@@ -168,12 +187,13 @@ export function createDocumentSlice(
                   for (const key of Object.keys(
                     RICH_TEXT_FIELDS,
                   ) as (keyof typeof RICH_TEXT_FIELDS)[])
-                    notifyRichTextExternalWrite(
-                      next.currentResumeId,
-                      key,
-                      previous[key],
-                      next[key],
-                    )
+                    if (previous[key] !== next[key])
+                      notifyRichTextExternalWrite(
+                        next.currentResumeId,
+                        key,
+                        previous[key],
+                        next[key],
+                      )
                 }
 
                 schedulePersist(get)
