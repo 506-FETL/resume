@@ -27,7 +27,7 @@ import {
   recordAssistantRunToolResult,
 } from '../../flows/tools/assistant-run'
 import {
-  getDraftRecoveryEpoch,
+  getAssistantAccountGeneration,
   reserveNewConversationDraft,
   updateConversationDraft,
 } from '@/modules/assistant/store'
@@ -124,7 +124,7 @@ test('从检索结果加载更早消息后清除重复定位，维护最早游�
 
   expect(state().messages[0].parts).toEqual([{ type: 'text', text: '更正' }])
 
-  const epoch = getDraftRecoveryEpoch(ownerId)
+  const epoch = getAssistantAccountGeneration()
 
   updateConversationDraft(
     store,
@@ -226,7 +226,6 @@ test('并发调用共享完成信号，失败释放执行锁', async () => {
 test('运行事件记录工具结果、压缩及最终状态，失败释放当前任务', async () => {
   const identity = {
     ownerId,
-    recoveryEpoch: 0,
     accountGeneration: 1,
     conversationId: id,
     submissionId: 'input',
@@ -271,7 +270,7 @@ test('运行事件记录工具结果、压缩及最终状态，失败释放当�
 test('首条消息分配会话后草稿跟随目标，离开后的回执只改原会话，退出后旧回执失效', () => {
   const target = crypto.randomUUID()
   const next = crypto.randomUUID()
-  const epoch = getDraftRecoveryEpoch(ownerId)
+  const epoch = getAssistantAccountGeneration()
 
   state().setComposerDraft('首次提问')
   reserveNewConversationDraft(store, ownerId, target)
@@ -295,7 +294,7 @@ test('首条消息分配会话后草稿跟随目标，离开后的回执只改�
   expect(state().composerDraft).toBe('仅供重试')
 
   user.getState().setCurrentUser(null)
-  expect(getDraftRecoveryEpoch(ownerId)).toBeGreaterThan(epoch)
+  expect(getAssistantAccountGeneration()).toBeGreaterThan(epoch)
   login(ownerId)
 
   updateConversationDraft(
@@ -308,6 +307,35 @@ test('首条消息分配会话后草稿跟随目标，离开后的回执只改�
 
   state().setConversationView(target, [])
   expect(state().composerDraft).toBe('')
+})
+
+test('连续输入合并写入，页面隐藏前落盘，回复和工具回执仅留在本页', () => {
+  vi.useFakeTimers()
+
+  const write = vi.spyOn(Storage.prototype, 'setItem')
+
+  try {
+    state().setConversationView(id, [])
+    state().setComposerDraft('简')
+    state().setComposerDraft('简历')
+    store.setState({ pendingAssistantWrite: { ...first, role: 'assistant' } })
+    expect(write).not.toHaveBeenCalled()
+    window.dispatchEvent(new Event('pagehide'))
+    expect(write).toHaveBeenCalledOnce()
+
+    const saved = JSON.parse(write.mock.calls[0][1])
+
+    expect(saved).toEqual({ composerDraft: '简历', composerReferences: [] })
+    state().setConversationView(null, [])
+    state().setConversationView(id, [])
+    expect(state().pendingAssistantWrite?.id).toBe(first.id)
+    state().setComposerDraft('简历更新')
+    vi.advanceTimersByTime(500)
+    expect(write).toHaveBeenCalledTimes(2)
+  } finally {
+    write.mockRestore()
+    vi.useRealTimers()
+  }
 })
 
 test('本会话存储失败时保留内存草稿，恢复写入后清除失败提示，其他账号看不到内容', () => {
@@ -323,6 +351,7 @@ test('本会话存储失败时保留内存草稿，恢复写入后清除失败�
 
   try {
     state().setComposerDraft('本地待发')
+    window.dispatchEvent(new Event('pagehide'))
     expect(state().draftStorageFailed).toBe(true)
     login(crypto.randomUUID())
     state().setConversationView(target, [])
@@ -335,6 +364,7 @@ test('本会话存储失败时保留内存草稿，恢复写入后清除失败�
   state().setConversationView(target, [])
   expect(state().composerDraft).toBe('本地待发')
   state().setComposerDraft('恢复后待发')
+  window.dispatchEvent(new Event('pagehide'))
   expect(state().draftStorageFailed).toBe(false)
 
   expect(

@@ -1,4 +1,5 @@
 import type { StoreApi } from 'zustand'
+import { accountIdentity } from '@/modules/identity/store/account'
 import type { AssistantStore } from '..'
 import { emptyDraft, type Draft } from '../slices/composer-slice'
 import {
@@ -11,12 +12,6 @@ import {
 
 let reserved: { ownerId: string; view: number; conversationId: string } | null =
   null
-
-// 切号仍可补写原账号的未确认回执，明确退出后不得恢复已清除的草稿。
-const recoveryEpochs = new Map<string, number>()
-
-export const getDraftRecoveryEpoch = (ownerId: string) =>
-  recoveryEpochs.get(ownerId) ?? 0
 
 export function reserveNewConversationDraft(
   store: StoreApi<AssistantStore>,
@@ -31,20 +26,19 @@ export function reserveNewConversationDraft(
 }
 
 export function updateConversationDraft(
-  currentOwner: () => string | undefined,
   store: StoreApi<AssistantStore>,
   ownerId: string,
   conversationId: string,
   update: (draft: Draft) => Partial<Draft>,
-  recoveryEpoch: number,
+  generation: number,
   options: { pauseQueue?: boolean } = {},
 ) {
-  if (getDraftRecoveryEpoch(ownerId) !== recoveryEpoch) return
+  const account = accountIdentity.getState()
 
-  if (
-    currentOwner() === ownerId &&
-    store.getState().activeConversationId === conversationId
-  ) {
+  if (account.userId !== ownerId || account.accountRevision !== generation)
+    return
+
+  if (store.getState().activeConversationId === conversationId) {
     store.setState({
       ...update(store.getState()),
       ...(options.pauseQueue === false ? {} : { queuePaused: true }),
@@ -95,6 +89,28 @@ export function installComposerSessions(
 
   store.setState(restore(keyFor(store.getState())))
 
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  function flush(state = store.getState()) {
+    if (!timer) return
+
+    clearTimeout(timer)
+    timer = undefined
+
+    const key = keyFor(state)
+
+    writeDraft(key, state)
+
+    const failed = draftStorageFailed(key)
+
+    if (state === store.getState() && state.draftStorageFailed !== failed)
+      store.setState({ draftStorageFailed: failed })
+  }
+
+  const onPageHide = () => flush()
+
+  globalThis.addEventListener?.('pagehide', onPageHide)
+
   const stopDrafts = store.subscribe((state, previous) => {
     if (updating) return
 
@@ -107,6 +123,8 @@ export function installComposerSessions(
 
     try {
       if (key !== previousKey) {
+        flush(previous)
+
         if (
           previous.activeConversationId === null &&
           state.streaming &&
@@ -128,12 +146,8 @@ export function installComposerSessions(
         }
       }
 
-      writeDraft(key, store.getState())
-
-      const failed = draftStorageFailed(key)
-
-      if (state.draftStorageFailed !== failed)
-        store.setState({ draftStorageFailed: failed })
+      clearTimeout(timer)
+      timer = setTimeout(flush, 250)
     } finally {
       updating = false
     }
@@ -142,10 +156,10 @@ export function installComposerSessions(
   const stopOwner = subscribe((nextOwner, signedOut) => {
     if (nextOwner === owner) return
 
+    flush()
     reserved = null
 
     if (owner && !nextOwner && signedOut) {
-      recoveryEpochs.set(owner, getDraftRecoveryEpoch(owner) + 1)
       clearOwnerDrafts(owner)
     }
 
@@ -180,6 +194,8 @@ export function installComposerSessions(
   })
 
   return () => {
+    globalThis.removeEventListener?.('pagehide', onPageHide)
+    flush()
     stopOwner()
     stopDrafts()
   }

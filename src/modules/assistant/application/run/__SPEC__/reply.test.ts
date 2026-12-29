@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import type { AiMessage, AiMessagePart } from '../../../contracts/types'
 import { call, message } from '../../agent/__SPEC__/messages'
-import { completeAssistantReply, persistAssistantReply } from '../reply'
+import { completeAssistantReply } from '../reply'
 
 const generated: AiMessagePart[] = [
   call('save_resume', { saved: true }),
@@ -61,9 +61,7 @@ it('最终保存丢回执时保留完整输出、原编号，恢复只补存，�
 
   expect(session.save).toHaveBeenCalledOnce()
 
-  expect(await persistAssistantReply(result.pending, session.save)).toEqual(
-    final,
-  )
+  expect(await session.save(result.pending)).toEqual(final)
 
   expect(session.save.mock.calls[0]).toEqual(session.save.mock.calls[1])
   expect(session.generate).toHaveBeenCalledOnce()
@@ -145,18 +143,4 @@ it('在首个片段前取消不写空消息，换账户时不向新账户落库'
   switched.currentOwner.mockReturnValue(false)
   expect(await switched.run()).toMatchObject({ kind: 'paused', pending: final })
   expect(switched.save).not.toHaveBeenCalled()
-})
-
-it.each([
-  { id: 'other' },
-  { conversationId: 'other' },
-  { userId: 'other' },
-  { replyTo: 'different-question' },
-  { role: 'user' as const },
-])('不接收目标不匹配的回执 %j', async (patch) => {
-  const session = setup()
-
-  session.save.mockResolvedValueOnce({ ...final, ...patch })
-  expect(await session.run()).toMatchObject({ kind: 'paused', pending: final })
-  expect(session.save).toHaveBeenCalledOnce()
 })

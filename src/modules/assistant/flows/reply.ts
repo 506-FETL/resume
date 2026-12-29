@@ -7,10 +7,7 @@ import type { ExperienceSourceRelation } from '@/modules/experience/contracts/ty
 import type { AgentRunOptions } from '@/modules/assistant/application/agent/agent-loop/types'
 import { MessageBranchConflict } from '@/modules/assistant/contracts/history'
 import { createCitationEvidenceRetainer } from '@/modules/assistant/application/agent/evidence/retain-citation-evidence'
-import {
-  completeAssistantReply,
-  persistAssistantReply,
-} from '@/modules/assistant/application/run/reply'
+import { completeAssistantReply } from '@/modules/assistant/application/run/reply'
 import {
   insertMessage,
   updateConversation,
@@ -20,7 +17,10 @@ import { prepareConversationContext } from './conversation'
 import { prepareRunSources } from './run-sources'
 import { buildUserContext } from './user-context'
 
-function writeReply(message: AiMessage, currentOwner: () => boolean) {
+export function recoverAssistantReply(
+  message: AiMessage,
+  currentOwner: () => boolean,
+) {
   return insertMessage(
     message.conversationId,
     {
@@ -30,15 +30,6 @@ function writeReply(message: AiMessage, currentOwner: () => boolean) {
       parts: message.parts,
     },
     (owner) => owner === message.userId && currentOwner(),
-  )
-}
-
-export function recoverAssistantReply(
-  message: AiMessage,
-  currentOwner: () => boolean,
-) {
-  return persistAssistantReply(message, (pending) =>
-    writeReply(pending, currentOwner),
   )
 }
 
@@ -86,7 +77,7 @@ export function runAssistantReply(request: ReplyRequest, events: ReplyEvents) {
     save(message) {
       events.onSaving()
 
-      return writeReply(message, events.currentOwner)
+      return recoverAssistantReply(message, events.currentOwner)
     },
     async generate(report) {
       const [{ runAgent }, context, prepared] = await Promise.all([

@@ -7,7 +7,6 @@ export interface SendLifecycle {
   ownsView: () => boolean
   ownsCurrentRun: (conversationId?: string) => boolean
   finishConversationRun: () => void
-  recoveryEpoch: number
 }
 
 export interface SentConversation {

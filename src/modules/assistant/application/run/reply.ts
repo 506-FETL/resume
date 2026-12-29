@@ -56,25 +56,6 @@ function interruptedParts(
   return parts
 }
 
-// 首次保存与恢复均核对原消息，切换会话不会把回执归入另一个目标。
-export async function persistAssistantReply(
-  message: AiMessage,
-  save: ReplyPorts['save'],
-) {
-  const saved = await save(message)
-
-  if (
-    saved.id !== message.id ||
-    saved.conversationId !== message.conversationId ||
-    saved.userId !== message.userId ||
-    saved.replyTo !== message.replyTo ||
-    saved.role !== 'assistant'
-  )
-    throw new Error('回复保存回执与本次对话不匹配')
-
-  return saved
-}
-
 export async function completeAssistantReply(
   { ownerId, conversationId, messageId, replyTo, signal }: ReplyTarget,
   ports: ReplyPorts,
@@ -119,7 +100,7 @@ export async function completeAssistantReply(
     }
 
   try {
-    const saved = await persistAssistantReply(pending, ports.save)
+    const saved = await ports.save(pending)
 
     return stopped ? { ...stopped, saved } : { kind: 'complete', saved }
   } catch (error) {

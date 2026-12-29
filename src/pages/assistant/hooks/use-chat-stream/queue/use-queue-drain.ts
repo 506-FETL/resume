@@ -4,7 +4,6 @@ import { useCallback } from 'react'
 import { toast } from 'sonner'
 import { assistantRunner as runner } from '@/modules/assistant/flows/tools/assistant-run'
 import {
-  getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
   updateConversationDraft,
 } from '@/modules/assistant/store'
@@ -33,7 +32,7 @@ export function useQueueDrain(runSend: ReturnType<typeof useRunSend>) {
             const pendingUpdate = state.pendingMessageUpdates[0]
 
             if (pendingUpdate) {
-              const recoveryEpoch = getDraftRecoveryEpoch(ownerId)
+              const accountGeneration = getAssistantAccountGeneration()
 
               useAssistantStore.setState({ runPhase: 'saving' })
 
@@ -46,7 +45,7 @@ export function useQueueDrain(runSend: ReturnType<typeof useRunSend>) {
 
                 const saved = await saveMessageUpdate(
                   pendingUpdate,
-                  recoveryEpoch,
+                  accountGeneration,
                 )
 
                 updateConversationDraft(
@@ -64,7 +63,7 @@ export function useQueueDrain(runSend: ReturnType<typeof useRunSend>) {
                             : message,
                         ),
                   }),
-                  recoveryEpoch,
+                  accountGeneration,
                 )
 
                 if (!saved) break
@@ -96,7 +95,7 @@ export function useQueueDrain(runSend: ReturnType<typeof useRunSend>) {
             }
 
             const pending = state.pendingAssistantWrite
-            const recoveryEpoch = getDraftRecoveryEpoch(ownerId)
+            const accountGeneration = getAssistantAccountGeneration()
 
             if (pending) {
               if (
@@ -107,12 +106,9 @@ export function useQueueDrain(runSend: ReturnType<typeof useRunSend>) {
 
               useAssistantStore.setState({ runPhase: 'saving' })
 
-              const generation = getAssistantAccountGeneration()
-
               const currentOwner = () =>
                 useUserStore.getState().currentUser?.id === ownerId &&
-                getAssistantAccountGeneration() === generation &&
-                getDraftRecoveryEpoch(ownerId) === recoveryEpoch
+                getAssistantAccountGeneration() === accountGeneration
 
               try {
                 const saved = await recoverAssistantReply(pending, currentOwner)
@@ -126,7 +122,7 @@ export function useQueueDrain(runSend: ReturnType<typeof useRunSend>) {
                     ownerId,
                     pending.conversationId,
                     () => ({ pendingAssistantWrite: null }),
-                    recoveryEpoch,
+                    accountGeneration,
                   )
 
                   break
@@ -140,7 +136,7 @@ export function useQueueDrain(runSend: ReturnType<typeof useRunSend>) {
                   current.replaceMessage(pending.id, saved)
                 else current.appendMessage(saved)
               } catch (error) {
-                keepUnsavedReply(pending, error, recoveryEpoch)
+                keepUnsavedReply(pending, error, accountGeneration)
 
                 break
               }

@@ -186,24 +186,14 @@ export async function insertMessage(
     if (error?.code === 'PS409') throw new MessageBranchConflict()
     if (error) throw error
 
-    if (!data) throw new Error('未能确认消息保存结果，请刷新核对。')
-
-    const saved = mapMessage(data)
-
-    if (
-      saved.id !== msg.id ||
-      saved.role !== msg.role ||
-      saved.userId !== owner ||
-      saved.conversationId !== conversationId ||
-      (msg.role === 'assistant' && saved.replyTo !== msg.replyTo)
-    )
-      throw new Error('未能确认消息保存结果，请刷新核对。')
-
-    return saved
+    return data
   }
 
+  let data: MessageRow | null
+  let writeError: unknown
+
   try {
-    return await write(user.id, checkOnly)
+    data = await write(user.id, checkOnly)
   } catch (error) {
     if (
       checkOnly ||
@@ -213,15 +203,30 @@ export async function insertMessage(
     )
       throw error
 
-    // 断线可能发生在提交之后。只核对原操作号，绝不再发一次替换或插入。
+    // 断线可能发生在提交之后，只核对原操作号。
     try {
-      return await write(user.id, true)
+      writeError = error
+      data = await write(user.id, true)
     } catch {
       throw error
     }
   } finally {
     invalidateConversationMessages(conversationId)
   }
+
+  const saved = data && mapMessage(data)
+
+  if (
+    !saved ||
+    saved.id !== msg.id ||
+    saved.role !== msg.role ||
+    saved.userId !== user.id ||
+    saved.conversationId !== conversationId ||
+    (msg.role === 'assistant' && saved.replyTo !== msg.replyTo)
+  )
+    throw writeError ?? new Error('未能确认消息保存结果，请刷新核对。')
+
+  return saved
 }
 
 // null 表示所见消息已变或已不存在。只用实际回执更新页面。

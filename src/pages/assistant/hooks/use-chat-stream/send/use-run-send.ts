@@ -5,10 +5,7 @@ import { useCallback } from 'react'
 import type { AssistantSubmission } from '@/modules/assistant/store/slices/composer-slice'
 import { resolveActiveResumeId } from '@/modules/assistant/flows/active-resume'
 import { executeAssistantRun } from '@/modules/assistant/flows/tools/assistant-run'
-import {
-  getDraftRecoveryEpoch,
-  getAssistantAccountGeneration,
-} from '@/modules/assistant/store'
+import { getAssistantAccountGeneration } from '@/modules/assistant/store'
 import useUserStore from '@/modules/identity/store'
 import useAssistantStore from '@/modules/assistant/store'
 
@@ -28,7 +25,6 @@ export function useRunSend() {
       return executeAssistantRun(
         {
           ownerId,
-          recoveryEpoch: getDraftRecoveryEpoch(ownerId),
           accountGeneration: getAssistantAccountGeneration(),
           conversationId: state.activeConversationId,
           submissionId: submission?.id ?? crypto.randomUUID(),

@@ -3,7 +3,6 @@ import type { AssistantRunPhase } from '@/modules/assistant/contracts/run'
 
 export interface AssistantRunIdentity {
   ownerId: string
-  recoveryEpoch: number
   accountGeneration: number
   conversationId: string | null
   submissionId: string

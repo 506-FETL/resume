@@ -13,10 +13,7 @@ import { readExperienceSourceMetadata } from '@/modules/experience/adapters/remo
 import { listMessages } from '@/modules/assistant/application/conversations-service'
 import useUserStore from '@/modules/identity/store'
 import useAssistantStore from '@/modules/assistant/store'
-import {
-  getDraftRecoveryEpoch,
-  getAssistantAccountGeneration,
-} from '@/modules/assistant/store'
+import { getAssistantAccountGeneration } from '@/modules/assistant/store'
 import {
   assistantRunner,
   executeAssistantRun,
@@ -62,7 +59,7 @@ export async function retryToolCall(toolCallId: string): Promise<boolean> {
   }
 
   const viewVersion = state.conversationViewVersion
-  const recoveryEpoch = getDraftRecoveryEpoch(ownerId)
+  const accountGeneration = getAssistantAccountGeneration()
   let updatedMessage: AiMessage = message
   let replacedAnswer = false
   let canContinue = false
@@ -71,8 +68,7 @@ export async function retryToolCall(toolCallId: string): Promise<boolean> {
     executeAssistantRun(
       {
         ownerId,
-        recoveryEpoch,
-        accountGeneration: getAssistantAccountGeneration(),
+        accountGeneration,
         conversationId: message.conversationId,
         submissionId: toolCallId,
         targetResumeId: part.targetResumeId ?? null,
@@ -85,7 +81,7 @@ export async function retryToolCall(toolCallId: string): Promise<boolean> {
         const ownsView = () =>
           !identityChanged &&
           useUserStore.getState().currentUser?.id === ownerId &&
-          getDraftRecoveryEpoch(ownerId) === recoveryEpoch &&
+          getAssistantAccountGeneration() === accountGeneration &&
           useAssistantStore.getState().conversationViewVersion ===
             viewVersion &&
           useAssistantStore.getState().activeConversationId ===
@@ -298,7 +294,7 @@ export async function retryToolCall(toolCallId: string): Promise<boolean> {
           const saved = await persistAssistantMessageUpdate(
             updatedMessage,
             replacedAnswer ? message.parts : part,
-            recoveryEpoch,
+            accountGeneration,
           )
 
           canContinue = saved && !controller.signal.aborted && ownsView()

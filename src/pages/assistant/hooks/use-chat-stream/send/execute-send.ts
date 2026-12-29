@@ -14,7 +14,6 @@ import { prepareQuestion } from '@/modules/assistant/application/run/question'
 import type { AssistantSubmission } from '@/modules/assistant/store/slices/composer-slice'
 import type { AssistantRun } from '@/modules/assistant/flows/tools/assistant-run'
 import {
-  getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
   updateConversationDraft,
 } from '@/modules/assistant/store'
@@ -48,8 +47,6 @@ export async function executeSend(
     initialConversationId !== execution.conversationId
   )
     return 'paused'
-
-  const recoveryEpoch = getDraftRecoveryEpoch(initialUserId)
 
   if (
     initialState.streaming ||
@@ -105,7 +102,6 @@ export async function executeSend(
   const ownsView = () =>
     !identityChanged &&
     getAssistantAccountGeneration() === execution.accountGeneration &&
-    getDraftRecoveryEpoch(initialUserId) === recoveryEpoch &&
     useUserStore.getState().currentUser?.id === initialUserId
 
   let lockedConversationId = initialConversationId
@@ -158,7 +154,7 @@ export async function executeSend(
       rewrite,
       initialState,
       execution,
-      { ownsView, ownsCurrentRun, finishConversationRun, recoveryEpoch },
+      { ownsView, ownsCurrentRun, finishConversationRun },
       turn,
     )
 
@@ -173,7 +169,7 @@ export async function executeSend(
         assistantMessageId,
         thinking: submission?.thinking ?? initialState.deepThinking,
       },
-      { ownsView, ownsCurrentRun, finishConversationRun, recoveryEpoch },
+      { ownsView, ownsCurrentRun, finishConversationRun },
     )
   }
 
@@ -353,7 +349,7 @@ export async function executeSend(
           ...state.queuedMessages,
         ],
       }),
-      recoveryEpoch,
+      execution.accountGeneration,
     )
 
     if (ownsView())
@@ -379,6 +375,6 @@ export async function executeSend(
       thinking:
         submission?.thinking ?? useAssistantStore.getState().deepThinking,
     },
-    { ownsView, ownsCurrentRun, finishConversationRun, recoveryEpoch },
+    { ownsView, ownsCurrentRun, finishConversationRun },
   )
 }

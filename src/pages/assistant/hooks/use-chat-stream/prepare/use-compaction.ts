@@ -9,10 +9,7 @@ import {
   assistantRunner as runner,
   executeAssistantRun,
 } from '@/modules/assistant/flows/tools/assistant-run'
-import {
-  getDraftRecoveryEpoch,
-  getAssistantAccountGeneration,
-} from '@/modules/assistant/store'
+import { getAssistantAccountGeneration } from '@/modules/assistant/store'
 import { prepareConversationContext } from '@/modules/assistant/flows/conversation'
 import { QuotaExceededError } from '@/modules/model/contracts/quota'
 import { refetchAiQuota } from '@/modules/model/store/ai-quota'
@@ -58,14 +55,12 @@ export function useCompaction(drainQueue: ReturnType<typeof useQueueDrain>) {
 
     const viewVersion = state.conversationViewVersion
     const accountGeneration = getAssistantAccountGeneration()
-    const recoveryEpoch = getDraftRecoveryEpoch(ownerId)
 
     runner
       .start(async () => {
         await executeAssistantRun(
           {
             ownerId,
-            recoveryEpoch,
             accountGeneration,
             conversationId,
             submissionId: crypto.randomUUID(),
@@ -75,7 +70,6 @@ export function useCompaction(drainQueue: ReturnType<typeof useQueueDrain>) {
             const ownsView = () =>
               !controller.signal.aborted &&
               getAssistantAccountGeneration() === accountGeneration &&
-              getDraftRecoveryEpoch(ownerId) === recoveryEpoch &&
               useUserStore.getState().currentUser?.id === ownerId &&
               useAssistantStore.getState().conversationViewVersion ===
                 viewVersion

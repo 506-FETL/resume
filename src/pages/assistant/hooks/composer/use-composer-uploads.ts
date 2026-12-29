@@ -13,7 +13,7 @@ import useUserStore from '@/modules/identity/store'
 import { DEFAULT_CONVERSATION_TITLE } from '../../const'
 import useAssistantStore from '@/modules/assistant/store'
 import {
-  getDraftRecoveryEpoch,
+  getAssistantAccountGeneration,
   reserveNewConversationDraft,
   updateConversationDraft,
 } from '@/modules/assistant/store'
@@ -24,7 +24,7 @@ type UploadConversation = {
   ownerId: string
   generation: number
   view: number
-  recoveryEpoch: number
+  accountGeneration: number
   persisted: boolean
   request?: Promise<void>
   controller?: AbortController
@@ -144,7 +144,7 @@ export function useComposerUploads() {
                 conversationId: target.conversationId,
               })),
             }),
-            target.recoveryEpoch,
+            target.accountGeneration,
             { pauseQueue: false },
           )
         }
@@ -237,7 +237,7 @@ export function useComposerUploads() {
             },
           ]),
         }),
-        target.recoveryEpoch,
+        target.accountGeneration,
         { pauseQueue: false },
       )
     } catch (error) {
@@ -288,7 +288,7 @@ export function useComposerUploads() {
           ownerId,
           generation,
           view: state.conversationViewVersion,
-          recoveryEpoch: getDraftRecoveryEpoch(ownerId),
+          accountGeneration: getAssistantAccountGeneration(),
           persisted: Boolean(state.activeConversationId),
         }
 

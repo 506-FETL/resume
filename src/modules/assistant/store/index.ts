@@ -1,8 +1,5 @@
 import useUserStore from '@/modules/identity/store'
-import {
-  installComposerSessions,
-  updateConversationDraft as updateDraft,
-} from './sessions/composer-sessions'
+import { installComposerSessions } from './sessions/composer-sessions'
 import { createConversationStorage } from './sessions/storage'
 import { createHistorySlice, type HistorySlice } from './slices/history-slice'
 import type {
@@ -396,7 +393,7 @@ useAssistantStore.subscribe((state, previous) => {
 export default useAssistantStore
 
 export {
-  getDraftRecoveryEpoch,
+  updateConversationDraft,
   reserveNewConversationDraft,
 } from './sessions/composer-sessions'
 
@@ -417,8 +414,6 @@ const dispose = installComposerSessions(
 )
 
 if (import.meta.hot) import.meta.hot.dispose(dispose)
-
-export const updateConversationDraft = updateDraft.bind(null, currentOwner)
 
 export const {
   readLastConversationId,

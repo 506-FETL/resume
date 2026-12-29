@@ -34,8 +34,7 @@ export async function streamAssistantResponse(
   const { conversationId, isNewConversation, assistantMessageId, thinking } =
     conversation
 
-  const { ownsView, ownsCurrentRun, finishConversationRun, recoveryEpoch } =
-    lifecycle
+  const { ownsView, ownsCurrentRun, finishConversationRun } = lifecycle
 
   const { controller, ownerId, targetResumeId } = execution
 
@@ -132,7 +131,7 @@ export async function streamAssistantResponse(
   const pending = result.kind === 'complete' ? undefined : result.pending
 
   if (result.kind !== 'complete' && result.pending)
-    keepUnsavedReply(result.pending, result.error, recoveryEpoch)
+    keepUnsavedReply(result.pending, result.error, execution.accountGeneration)
 
   const message = result.saved ?? pending
   const current = useAssistantStore.getState()

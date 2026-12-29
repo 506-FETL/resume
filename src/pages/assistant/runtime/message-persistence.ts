@@ -12,14 +12,14 @@ import { MessageBranchConflict } from '@/modules/assistant/contracts/history'
 import useUserStore from '@/modules/identity/store'
 import useAssistantStore from '@/modules/assistant/store'
 import {
-  getDraftRecoveryEpoch,
+  getAssistantAccountGeneration,
   updateConversationDraft,
 } from '@/modules/assistant/store'
 
 function isCurrent(message: AiMessage, epoch: number) {
   return (
     useUserStore.getState().currentUser?.id === message.userId &&
-    getDraftRecoveryEpoch(message.userId) === epoch &&
+    getAssistantAccountGeneration() === epoch &&
     useAssistantStore.getState().activeConversationId === message.conversationId
   )
 }
@@ -32,7 +32,7 @@ export async function saveMessageUpdate(
   if (pending.conflict) return false
   if (
     useUserStore.getState().currentUser?.id !== pending.userId ||
-    getDraftRecoveryEpoch(pending.userId) !== epoch
+    getAssistantAccountGeneration() !== epoch
   )
     throw new Error('账户已切换，请回到原会话核对保存结果')
 
@@ -47,14 +47,14 @@ export async function saveMessageUpdate(
 export async function persistAssistantMessageUpdate(
   message: AiMessage,
   basis: NonNullable<PendingMessageUpdate['basis']>,
-  recoveryEpoch = getDraftRecoveryEpoch(message.userId),
+  accountGeneration = getAssistantAccountGeneration(),
 ): Promise<boolean> {
   if (message.id.startsWith('local-') || message.id === 'streaming') return true
 
   const pending: PendingMessageUpdate = { ...message, basis }
 
   try {
-    if (await saveMessageUpdate(pending, recoveryEpoch)) return true
+    if (await saveMessageUpdate(pending, accountGeneration)) return true
 
     pending.conflict = true
   } catch {
@@ -71,10 +71,10 @@ export async function persistAssistantMessageUpdate(
         pending,
       ],
     }),
-    recoveryEpoch,
+    accountGeneration,
   )
 
-  if (isCurrent(message, recoveryEpoch))
+  if (isCurrent(message, accountGeneration))
     toast.error(
       pending.conflict
         ? '这条消息已变化，请核对云端记录'
@@ -120,7 +120,7 @@ export function keepUnsavedReply(
 }
 
 export async function acceptCloudMessage(pending: PendingMessageUpdate) {
-  const epoch = getDraftRecoveryEpoch(pending.userId)
+  const epoch = getAssistantAccountGeneration()
 
   const active = () =>
     isCurrent(pending, epoch) &&

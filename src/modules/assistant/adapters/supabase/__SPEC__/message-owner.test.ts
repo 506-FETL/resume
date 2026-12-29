@@ -1,10 +1,10 @@
 import { expect, it, vi } from 'vitest'
 import { insertMessage } from '../messages'
 
-const api = vi.hoisted(() => ({ from: vi.fn(), getCurrentUser: vi.fn() }))
+const api = vi.hoisted(() => ({ rpc: vi.fn(), getCurrentUser: vi.fn() }))
 
 vi.mock('@/lib/transport/supabase/client', () => ({
-  default: { from: api.from },
+  default: { rpc: api.rpc },
 }))
 
 vi.mock('@/lib/transport/supabase/session', () => ({
@@ -22,5 +22,39 @@ it('等待登录态期间已换号的回复不能使用当前身份写入', asyn
     ),
   ).rejects.toThrow('登录状态已变更')
 
-  expect(api.from).not.toHaveBeenCalled()
+  expect(api.rpc).not.toHaveBeenCalled()
+})
+
+it.each([
+  { id: 'other' },
+  { conversation_id: 'other' },
+  { user_id: 'other' },
+  { reply_to: 'different-question' },
+  { role: 'user' },
+])('消息入口拒绝不匹配的回执 %j，不重复请求', async (patch) => {
+  api.getCurrentUser.mockResolvedValue({ id: 'owner' })
+
+  api.rpc.mockClear().mockReturnValue({
+    single: async () => ({
+      data: {
+        id: 'answer',
+        conversation_id: 'thread',
+        user_id: 'owner',
+        role: 'assistant',
+        reply_to: 'question',
+        parts: [],
+        ...patch,
+      },
+    }),
+  })
+
+  await expect(
+    insertMessage(
+      'thread',
+      { id: 'answer', role: 'assistant', parts: [], replyTo: 'question' },
+      (owner) => owner === 'owner',
+    ),
+  ).rejects.toThrow('未能确认消息保存结果')
+
+  expect(api.rpc).toHaveBeenCalledOnce()
 })
