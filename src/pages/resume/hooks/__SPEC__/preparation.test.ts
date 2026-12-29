@@ -19,7 +19,12 @@ const api = vi.hoisted(() => ({
 }))
 
 vi.mock('react-router-dom', () => ({
-  useSearchParams: () => [api.params],
+  useSearchParams: () => [
+    api.params,
+    (next: URLSearchParams) => {
+      api.params = next
+    },
+  ],
   useLocation: () => ({ pathname: '/resume' }),
 }))
 
@@ -448,7 +453,7 @@ test.each([null, 'elsewhere'])(
       resumeId,
     )
 
-    expect(api.derive).toHaveBeenLastCalledWith('chosen')
+    expect(api.derive).toHaveBeenCalledOnce()
   },
 )
 
@@ -470,7 +475,9 @@ test.each([true, false])(
     expect(api.derive).not.toHaveBeenCalled()
     api.bind.mockResolvedValueOnce({ ...context, resumeId: 'chosen' })
     await act(() => result.current.prepareForJob('chosen'))
-    expect(api.derive).toHaveBeenCalledExactlyOnceWith('chosen')
+
+    if (loading) expect(api.derive).toHaveBeenCalledExactlyOnceWith('chosen')
+    else expect(api.derive).not.toHaveBeenCalled()
   },
 )
 

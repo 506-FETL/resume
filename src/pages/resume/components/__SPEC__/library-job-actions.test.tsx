@@ -95,7 +95,7 @@ function login(id: string | null) {
   })
 }
 
-function Body() {
+function Body({ original }: { original: string }) {
   const [selecting, setSelecting] = useState(false)
   const { jobContext } = useJobPreparation(false)
   const owner = user((s) => s.currentUser?.id)
@@ -105,7 +105,7 @@ function Body() {
     <>
       <output>{location.search}</output>
       <div data-testid='path'>{location.pathname + location.search}</div>
-      <Link to={location.pathname + location.search}>再次进入</Link>
+      <Link to={original}>再次进入</Link>
       <button onClick={() => setSelecting(true)}>按岗位改写</button>
       {selecting && <CreationJob onClose={() => setSelecting(false)} />}
       <LibraryActions
@@ -129,10 +129,10 @@ function mount(action?: string) {
     <StrictMode>
       <MemoryRouter initialEntries={[path]}>
         {action === undefined ? (
-          <Body />
+          <Body original={path} />
         ) : (
           <JobContextGate>
-            <Body />
+            <Body original={path} />
           </JobContextGate>
         )}
       </MemoryRouter>
@@ -204,6 +204,11 @@ test.each(['customize', 'share'])(
   async (action) => {
     mount(action)
     await closeAction(action)
+
+    expect(screen.getByTestId('path')).toHaveTextContent(
+      /^\/resume\?jobId=job$/,
+    )
+
     act(() => login('B'))
     await screen.findByText('岗位不存在')
     act(() => login('A'))

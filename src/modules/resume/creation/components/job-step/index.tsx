@@ -86,13 +86,9 @@ export function CreationJob({ onClose }: { onClose: () => void }) {
     prepareVariantInput(id)
     useResumeListStore.getState().openDeriveFor(id)
 
-    const { deriveRequestId } = useResumeListStore.getState()
-
     onClose()
 
-    navigate(jobContext ? jobContextUrl('/resume', jobContext.id) : '/resume', {
-      state: { deriveRequestId },
-    })
+    navigate(jobContext ? jobContextUrl('/resume', jobContext.id) : '/resume')
   }
 
   return (

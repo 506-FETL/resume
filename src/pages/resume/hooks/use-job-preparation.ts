@@ -24,18 +24,6 @@ import {
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
-// 岗位鉴权会卸载页面。只记住原导航，不跨账户保留岗位或职位原文。
-const visitedActions = new WeakSet<ReturnType<typeof useLocation>>()
-
-function bindingQueue() {
-  return {
-    pending: Promise.resolve(),
-    lastBinding: null as JobContext | null,
-    suppressAction: false,
-    operation: 0,
-  }
-}
-
 export function useJobPreparation(loading: boolean) {
   const scope = useSyncExternalStore(
     subscribeTrackerAccountScope,
@@ -55,7 +43,7 @@ export function useJobPreparation(loading: boolean) {
     [scope, openDeriveFor],
   )
 
-  const [routeParams] = useSearchParams()
+  const [routeParams, setRouteParams] = useSearchParams()
   const location = useLocation()
   const active = isResumeLibrary(location.pathname)
   const routeJobId = active ? routeParams.get('jobId') : null
@@ -72,60 +60,72 @@ export function useJobPreparation(loading: boolean) {
     editing: boolean
   } | null>(null)
 
-  const queueRef = useRef<ReturnType<typeof bindingQueue> | null>(null)
+  const queueRef = useRef<{
+    pending: Promise<void>
+    lastBinding: JobContext | null
+    operation: number
+  } | null>(null)
 
-  const jobActionRef = useRef<{
-    intent: string
+  const intentRef = useRef<{
+    key: string
     initial: JobContext
-    generation: number | null
-    handled: string | null
+    generation: number
+    handled: boolean
   } | null>(null)
 
   useEffect(() => {
-    if (!jobContext || !isTrackerAccountScopeCurrent(scope)) return
-
-    const intent = `${location.key}:${jobContext.id}:${routeAction}`
-
-    if (jobActionRef.current?.intent !== intent) {
-      jobActionRef.current = {
-        intent,
-        initial: jobContext,
-        generation: visitedActions.has(location) ? null : scope.generation,
-        handled: null,
-      }
-
-      visitedActions.add(location)
-    }
-
-    const action = jobActionRef.current
-    const { resumeId } = jobContext
-    const queue = queueRef.current
-
-    if (loading || selection || !resumeId) return
-
-    // 只接受进入页面时看到的原稿或本次选稿回执，外部改绑和切回账户都不补开弹窗。
     if (
-      queue?.lastBinding !== jobContext &&
-      (action.initial !== jobContext || action.generation !== scope.generation)
+      !jobContext ||
+      !isTrackerAccountScopeCurrent(scope) ||
+      (routeAction !== 'share' && routeAction !== 'customize')
     )
       return
-    if (queue?.lastBinding === jobContext && queue.suppressAction) {
-      queue.suppressAction = false
-      action.handled = resumeId
 
+    const key = `${location.key}:${jobContext.id}:${routeAction}`
+
+    if (intentRef.current?.key !== key)
+      intentRef.current = {
+        key,
+        initial: jobContext,
+        generation: scope.generation,
+        handled: false,
+      }
+
+    const action = intentRef.current
+    const { resumeId } = jobContext
+
+    if (
+      loading ||
+      selection ||
+      !resumeId ||
+      action.handled ||
+      action.generation !== scope.generation ||
+      action.initial !== jobContext
+    )
       return
-    }
-    if (action.handled === resumeId) return
 
-    action.handled = resumeId
+    action.handled = true
 
-    if (routeAction === 'customize') {
-      if (!jobContext.jdText?.trim()) toast.info('请先返回岗位补充 JD 原文')
-      else customize(resumeId)
-    }
+    const next = new URLSearchParams(routeParams)
+
+    next.delete('action')
+    setRouteParams(next, { replace: true })
+
     if (routeAction === 'share')
       useQuickShare.getState().openDialog(resumeId, jobContext.resumeName)
-  }, [location, jobContext, routeAction, loading, selection, customize, scope])
+    else if (!jobContext.jdText?.trim()) toast.info('请先返回岗位补充 JD 原文')
+    else customize(resumeId)
+  }, [
+    location.key,
+    jobContext,
+    routeAction,
+    routeParams,
+    setRouteParams,
+    loading,
+    selection,
+    customize,
+    scope,
+  ])
 
   useLayoutEffect(() => {
     setSelection(null)
@@ -146,7 +146,12 @@ export function useJobPreparation(loading: boolean) {
       return
     }
 
-    const queue = (queueRef.current ??= bindingQueue())
+    const queue = (queueRef.current ??= {
+      pending: Promise.resolve(),
+      lastBinding: null,
+      operation: 0,
+    })
+
     const operation = ++queue.operation
 
     const active = () =>
@@ -182,13 +187,19 @@ export function useJobPreparation(loading: boolean) {
 
         if (!sameJob()) return
 
-        queue.suppressAction = !latest() || !!openEditor
         queue.lastBinding = context
         useJobContextStore.getState().setContext(context)
 
         if (!latest()) return
         if (openEditor) openEditor(context.id)
-        else toast.success('已设为准备中的简历')
+        else {
+          if (intentRef.current && !intentRef.current.handled) {
+            intentRef.current.initial = context
+            intentRef.current.generation = scope.generation
+          }
+
+          toast.success('已设为准备中的简历')
+        }
       } catch (error) {
         if (!latest() || useJobContextStore.getState().context !== original)
           return

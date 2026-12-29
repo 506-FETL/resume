@@ -69,10 +69,8 @@ export function LibraryActions({
       active,
       jobContext,
       libraryGeneration,
-      navigation: location.key,
-      handoff: location.state?.deriveRequestId,
     }),
-    [active, jobContext, libraryGeneration, location.key, location.state],
+    [active, jobContext, libraryGeneration],
   )
 
   const [otherTask, setOtherTask] = useState<{
@@ -117,16 +115,7 @@ export function LibraryActions({
         if (share.target && share.target === useQuickShare.getState().target)
           share.closeDialog()
 
-        // 创建选稿先打开定制，再移除旧链接动作。只交接这次打开，不保留后续换岗前的窗口。
-        const next = currentVisitRef.current
-
-        const handedOff =
-          next?.navigation !== visit.navigation &&
-          next?.jobContext === visit.jobContext &&
-          next?.handoff === library.deriveRequestId
-
         if (
-          !handedOff &&
           library.derivePendingFor &&
           useResumeListStore.getState().deriveRequestId ===
             library.deriveRequestId
