@@ -170,6 +170,7 @@ export function Workspace({
   const showDetail = detail && !fullAdd && !selecting
   const split = !firstJob && (fullAdd || showDetail || list)
   const wide = showDetail && expanded && !list
+  const boardDetail = !list && showDetail && !wide
 
   usePanelFocus()
 
@@ -182,7 +183,11 @@ export function Workspace({
       className={cn(
         'relative flex min-h-0 min-w-0 flex-1 overflow-hidden',
         list && split && '-ml-[7px]',
-        !list && split && '@min-[44rem]/workspace:[--tracker-board-inset:24px]',
+        !list &&
+          split &&
+          (boardDetail
+            ? '@min-[44rem]/workspace:[--tracker-board-inset:12px] @min-[44rem]/workspace:[--tracker-column-gap:10px]'
+            : '@min-[44rem]/workspace:[--tracker-board-inset:24px]'),
       )}
       onKeyDown={(event) => {
         if (
@@ -221,9 +226,10 @@ export function Workspace({
             }}
             className={cn(
               'min-h-0 min-w-0 shrink-0 overflow-hidden border-l bg-background',
-              list
-                ? 'w-[calc(100%-clamp(300px,29cqi,380px)-7px)]'
-                : 'w-[clamp(380px,35.75%,468px)] max-w-[63%]',
+              list && 'w-[calc(100%-clamp(300px,29cqi,380px)-7px)]',
+              !list && fullAdd && 'w-[clamp(380px,35.75%,468px)] max-w-[63%]',
+              boardDetail &&
+                'w-[clamp(408px,41.5%,488px)] max-w-[calc(100%-320px)] @min-[44rem]/workspace:[--tracker-section-gap:24px]',
               wide && 'w-[min(900px,67%)] max-w-[70%]',
               !reduce &&
                 'transition-[width] duration-(--ui-motion-base) ease-(--ui-motion-enter-ease)',

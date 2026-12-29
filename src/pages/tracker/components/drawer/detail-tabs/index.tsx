@@ -9,6 +9,7 @@ import type {
 } from '@/modules/tracker/contracts/jobs'
 import { getEndedApplicationStage } from '@/modules/tracker/domain/process/workflow'
 import { DURATION, EASE } from '@/lib/motion'
+import { cn } from '@/lib/utils'
 import { APPLICATION_STATUS_CONFIG, DRAWER_TABS } from '../../../const'
 import type { DrawerTab } from '../../../types'
 import ViewTransition from '../../view-transition'
@@ -27,9 +28,13 @@ import DrawerTabPanel from '../tab-panel'
 import type { useJobDrawer } from '../use-job-drawer'
 import WorkflowContent from '../workflow-content'
 
-type Props = { job: JobApplication; model: ReturnType<typeof useJobDrawer> }
+type Props = {
+  job: JobApplication
+  model: ReturnType<typeof useJobDrawer>
+  boardPanel: boolean
+}
 
-export function DetailTabs({ job, model }: Props) {
+export function DetailTabs({ job, model, boardPanel }: Props) {
   const {
     activeTab,
     setActiveTab,
@@ -88,7 +93,11 @@ export function DetailTabs({ job, model }: Props) {
       >
         <TabsList
           variant='line'
-          className='scrollbar-thin-subtle relative w-full justify-between gap-2 overflow-x-auto rounded-none border-b bg-transparent p-0 shadow-none group-data-[orientation=horizontal]/tabs:h-[46px] @min-[29rem]/detail:justify-start @min-[29rem]/detail:gap-9'
+          className={cn(
+            'scrollbar-thin-subtle relative w-full justify-between gap-2 overflow-x-auto rounded-none border-b bg-transparent p-0 shadow-none group-data-[orientation=horizontal]/tabs:h-[46px]',
+            !boardPanel &&
+              '@min-[29rem]/detail:justify-start @min-[29rem]/detail:gap-9',
+          )}
         >
           {DRAWER_TABS.map((tab) => (
             <TabsTrigger
@@ -119,7 +128,7 @@ export function DetailTabs({ job, model }: Props) {
             </TabsTrigger>
           ))}
         </TabsList>
-        <div className='relative mt-5 min-w-0 @min-[43rem]/detail:mt-[26px]'>
+        <div className='relative mt-[var(--tracker-section-gap,20px)] min-w-0 @min-[43rem]/detail:mt-[26px]'>
           <AnimatePresence initial={false} mode='popLayout'>
             <DrawerTabPanel key={activeTab} value={activeTab}>
               {activeTab === 'follow-up' && (

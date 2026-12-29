@@ -145,7 +145,7 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
   }
 
   return (
-    <section className='min-w-0 border-b pb-[18px] @min-[43rem]/detail:pb-[22px]'>
+    <section className='min-w-0 border-b pb-[var(--tracker-section-gap,18px)] @min-[43rem]/detail:pb-[22px]'>
       <h3 className='text-base font-semibold'>下次跟进</h3>
       <Popover open={open} onOpenChange={handleOpenChange}>
         <div className='relative mt-3.5 flex min-w-0 items-center gap-2 @min-[43rem]/detail:mt-[18px]'>

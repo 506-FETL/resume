@@ -1,4 +1,4 @@
-import { expect, test } from '../../support/playwright/test'
+import { expect, test, type Page } from '../../support/playwright/test'
 import { openBoard } from './tracker-board-data'
 
 const slot = '[data-motion-drag-slot]'
@@ -206,10 +206,7 @@ test('从职位标题拖动可让位，取消后保留原卡片且不打开详�
   await expect(title).not.toHaveAttribute('aria-current', 'true')
 })
 
-test('看板详情下滑时操作栏覆盖整个可见宽度，关闭后回焦原卡', async ({
-  page,
-  baseURL,
-}) => {
+async function prepareBoardDetail(page: Page, baseURL?: string) {
   const [job] = await openBoard(page, baseURL)
 
   await page.route('https://p0.invalid/rest/v1/company?*', (route) =>
@@ -225,7 +222,97 @@ test('看板详情下滑时操作栏覆盖整个可见宽度，关闭后回焦�
       ],
     }),
   )
+}
 
+test('桌面看板给职位详情留出阅读空间，收窄后左侧仍能完整显示三列', async ({
+  page,
+  baseURL,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await prepareBoardDetail(page, baseURL)
+  await page.setViewportSize({ width: 1440, height: 900 })
+
+  const panel = page.getByRole('region', { name: '职位详情' })
+  const board = page.getByRole('region', { name: '职位看板' })
+  const columns = board.locator('[data-stage-column]')
+
+  const gap = () =>
+    columns.evaluateAll(
+      ([a, b]) =>
+        b.getBoundingClientRect().left - a.getBoundingClientRect().right,
+    )
+
+  const checkColumns = async (count: number) => {
+    const last = (await columns.nth(count - 1).boundingBox())!
+    const left = (await board.boundingBox())!
+
+    expect(last.x + last.width).toBeCloseTo(left.x + left.width, 0)
+  }
+
+  const initialGap = await gap()
+
+  await page.getByRole('button', { name: /查看 云杉/ }).click()
+  await expect(panel.getByRole('tab', { name: '阶段详情' })).toBeVisible()
+
+  const width = (await panel.boundingBox())!.width
+
+  expect(width).toBeGreaterThanOrEqual(460)
+  await panel.getByRole('button', { name: '展开详情' }).click()
+
+  await expect
+    .poll(async () => (await panel.boundingBox())!.width)
+    .toBeGreaterThan(width)
+
+  await panel.getByRole('button', { name: '收窄详情' }).click()
+
+  await expect
+    .poll(async () => (await panel.boundingBox())!.width)
+    .toBeCloseTo(width, 0)
+
+  const bounds = (await panel.boundingBox())!
+  const body = (await panel.getByRole('tablist').first().boundingBox())!
+  const left = (await board.boundingBox())!
+
+  expect(body.x - bounds.x).toBeGreaterThanOrEqual(28)
+  expect(body.width).toBeGreaterThanOrEqual(420)
+  expect(bounds.x - left.x - left.width).toBeLessThanOrEqual(17)
+  expect(await gap()).toBeLessThan(initialGap)
+  await checkColumns(3)
+  await page.setViewportSize({ width: 1680, height: 900 })
+  await checkColumns(4)
+  await page.setViewportSize({ width: 1260, height: 800 })
+
+  const search = page.getByRole('searchbox', { name: '搜索职位' })
+  const tools = page.getByRole('group', { name: '职位工具' })
+  const field = (await search.boundingBox())!
+  const actions = (await tools.boundingBox())!
+
+  expect(actions.y + actions.height / 2).toBeCloseTo(
+    field.y + field.height / 2,
+    0,
+  )
+
+  const textWidth = await search.evaluate((input) => {
+    const style = getComputedStyle(input)
+
+    return (
+      input.clientWidth -
+      parseFloat(style.paddingLeft) -
+      parseFloat(style.paddingRight)
+    )
+  })
+
+  expect(textWidth).toBeGreaterThanOrEqual(98)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await panel.getByRole('button', { name: '关闭详情' }).click()
+  await expect.poll(gap).toBeCloseTo(initialGap, 0)
+})
+
+test('看板详情下滑时操作栏覆盖整个可见宽度，关闭后回焦原卡', async ({
+  page,
+  baseURL,
+}) => {
+  await prepareBoardDetail(page, baseURL)
   await page.setViewportSize({ width: 1260, height: 650 })
 
   const opener = page.getByRole('button', { name: /查看 云杉/ })

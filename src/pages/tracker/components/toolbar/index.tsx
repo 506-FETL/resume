@@ -50,7 +50,7 @@ export default function TrackerToolbar({
         className={cn(
           'flex min-w-0 items-center gap-2',
           isBoard
-            ? '@container/board-search w-full @min-[570px]/tracker:max-w-[195px] @min-[570px]/tracker:flex-1 @min-[780px]/tracker:max-w-[268px]'
+            ? '@container/board-search w-full @min-[540px]/tracker:max-w-[195px] @min-[540px]/tracker:flex-1 @min-[780px]/tracker:max-w-[268px]'
             : 'mb-3',
         )}
       >

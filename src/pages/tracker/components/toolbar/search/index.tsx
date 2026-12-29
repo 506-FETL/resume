@@ -44,14 +44,14 @@ export function TrackerSearch() {
 
   return (
     <div className='relative min-w-0 flex-1'>
-      <Search className='pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground' />
+      <Search className='pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground @max-[184px]/board-search:hidden' />
       <Input
         id={TRACKER_SEARCH_INPUT_ID}
         type='search'
         aria-label='搜索职位'
         value={draft}
         placeholder='搜索职位或公司'
-        className='h-[34px] rounded-lg border-0 pl-9 pr-9 shadow-none placeholder-shown:pr-1 dark:bg-transparent [&::-webkit-search-cancel-button]:appearance-none'
+        className='h-[34px] rounded-lg border-0 pl-9 pr-9 shadow-none placeholder-shown:pr-1 @max-[184px]/board-search:pl-2 dark:bg-transparent [&::-webkit-search-cancel-button]:appearance-none'
         onChange={(event) => setDraft(event.target.value)}
         onCompositionStart={() => setComposing(true)}
         onCompositionEnd={() => setComposing(false)}

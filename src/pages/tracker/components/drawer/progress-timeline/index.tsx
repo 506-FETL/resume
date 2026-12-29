@@ -78,7 +78,7 @@ export default function ProgressTimeline({
     <section
       ref={viewportRef}
       aria-label='求职流程'
-      className='scrollbar-thin-subtle min-w-0 overflow-x-auto overscroll-x-contain pt-5 pb-3 @min-[43rem]/detail:pt-[18px] @min-[43rem]/detail:pb-[5px]'
+      className='scrollbar-thin-subtle min-w-0 overflow-x-auto overscroll-x-contain pt-[var(--tracker-section-gap,20px)] pb-3 @min-[43rem]/detail:pt-[18px] @min-[43rem]/detail:pb-[5px]'
       style={
         {
           '--stepper-duration': `${reduce ? 0 : DURATION.fast}s`,

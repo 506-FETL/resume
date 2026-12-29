@@ -96,6 +96,8 @@ function JobDrawer({
     />
   )
 
+  const boardPanel = embedded === 'board' && !expanded
+
   const body = isEditing ? (
     <JobDetailContent
       key={selectedJob.id}
@@ -109,7 +111,12 @@ function JobDrawer({
       {() => <DrawerEditForm embedded={embedded} onCancel={finishEditing} />}
     </JobDetailContent>
   ) : (
-    <DetailTabs key={selectedJob.id} job={selectedJob} model={model} />
+    <DetailTabs
+      key={selectedJob.id}
+      job={selectedJob}
+      model={model}
+      boardPanel={boardPanel}
+    />
   )
 
   const confirmation = (
@@ -129,6 +136,11 @@ function JobDrawer({
 
   if (embedded) {
     const ExpandIcon = expanded ? ChevronsRightLeft : ChevronsLeftRight
+
+    const inset = cn(
+      TRACKER_PANEL_INSET,
+      boardPanel && '@min-[44rem]/workspace:pl-6 @min-[65rem]/workspace:pl-8',
+    )
 
     const actions = (
       <>
@@ -172,7 +184,7 @@ function JobDrawer({
             <header
               className={cn(
                 'flex h-14 shrink-0 items-center gap-1 bg-background pb-5',
-                TRACKER_PANEL_INSET,
+                inset,
               )}
             >
               <h2 className='mr-auto text-[15px] font-semibold'>职位详情</h2>
@@ -200,7 +212,7 @@ function JobDrawer({
               data-slot='detail-content'
               className={cn(
                 'scrollbar-thin-subtle min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pb-9',
-                TRACKER_PANEL_INSET,
+                inset,
               )}
             >
               <DetailHeader
