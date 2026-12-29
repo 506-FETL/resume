@@ -1,4 +1,5 @@
 begin;
+-- release: maintenance
 
 -- 直接比较锁定的持久化正文。快捷保存来自配置列，手动快照使用 templateBinding。
 -- 不在 SQL 补新字段、重排条目或推断默认值。2026 旧格式验证器冻结，仅供旧字段和缺省值兼容。

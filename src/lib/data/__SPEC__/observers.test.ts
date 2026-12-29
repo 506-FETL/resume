@@ -59,3 +59,30 @@ it('未订阅异常时记录脱敏故障，订阅异常本身失败也会留下�
     ['projection', 'failed'],
   ])
 })
+
+it('开发模式对同步和异步异常告警，日志不接收监听参数或异常正文', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+  vi.stubEnv('DEV', true)
+  vi.stubEnv('TEST', undefined)
+
+  try {
+    const events = createObservers<[string]>()
+
+    events.subscribe(() => {
+      throw Error('私有正文')
+    })
+
+    events.subscribe(async () => {
+      throw Error('令牌')
+    })
+
+    events.publish('简历')
+    await Promise.resolve()
+    expect(warn).toHaveBeenCalledTimes(2)
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/私有正文|令牌|简历/)
+  } finally {
+    warn.mockRestore()
+    vi.unstubAllEnvs()
+  }
+})

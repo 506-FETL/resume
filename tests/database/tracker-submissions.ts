@@ -19,11 +19,29 @@ async function installSubmissionWorkflow(client: Client) {
     CREATE SCHEMA net;
     CREATE TABLE vault.decrypted_secrets(name text, decrypted_secret text);
     CREATE TABLE net.requests (endpoint text, payload jsonb);
+    CREATE TABLE private.backend_maintenance_runs (
+      id bigint generated always as identity primary key,
+      job_name text, outcome text, error_code text, started_at timestamptz, finished_at timestamptz,
+      duration_ms integer, details jsonb default '{}'
+    );
+    CREATE TABLE private.backend_edge_dispatches (
+      request_id bigint primary key, maintenance_run_id bigint references private.backend_maintenance_runs(id),
+      function_name text constraint backend_edge_dispatches_function_check
+        check (function_name in ('github-stars-refresh','backend-ops-monitor')),
+      dispatched_at timestamptz default now()
+    );
+    CREATE SEQUENCE net.test_request_id;
     CREATE FUNCTION cron.schedule(text,text,text) RETURNS bigint LANGUAGE sql AS
       $$ SELECT 1::bigint $$;
     CREATE FUNCTION net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds integer)
-      RETURNS bigint LANGUAGE sql AS $$
-        INSERT INTO net.requests VALUES (url, body) RETURNING 1::bigint
+      RETURNS bigint LANGUAGE plpgsql AS $$
+      BEGIN
+        IF (body->>'owner') = current_setting('p0.reject_owner',true) THEN
+          RAISE EXCEPTION 'network error with sensitive headers';
+        END IF;
+        INSERT INTO net.requests VALUES (url, body);
+        RETURN nextval('net.test_request_id');
+      END
       $$;
   `)
 
@@ -253,7 +271,7 @@ export async function checkSubmissionSource(client: Client) {
         events: 1,
         source: 'saved',
         target: 'applied',
-        label: '',
+        label: '推进到「已投递」',
       },
     ])
 
@@ -280,11 +298,33 @@ export async function checkSubmissionSource(client: Client) {
 
     const event = randomUUID()
 
-    const reopen = () =>
+    const reopen = (revision = 2) =>
       client.query(
-        "SELECT activities,interview_sub_stages,workflow_revision::int AS revision FROM public.reopen_tracker_process($1,$2,'interview',current_date,'补面',2,false)",
-        [job, event],
+        "SELECT activities,interview_sub_stages,workflow_revision::int AS revision FROM public.reopen_tracker_process($1,$2,'interview',current_date,'补面',$3,false)",
+        [job, event, revision],
       )
+
+    for (const empty of [null, 'null']) {
+      await client.query('SAVEPOINT legacy_rounds')
+      await client.query('RESET ROLE')
+
+      const edited = await client.query(
+        'update public.company set interview_sub_stages=$1::jsonb where id=$2 returning workflow_revision::int as revision',
+        [empty, job],
+      )
+
+      await client.query('SET LOCAL ROLE authenticated')
+
+      const restored = (await reopen(edited.rows[0].revision)).rows[0]
+
+      assert.deepEqual(
+        restored.activities.at(-1).resume_details.history_round_ids,
+        [],
+      )
+
+      assert.equal(restored.interview_sub_stages[0].label, '恢复面试')
+      await client.query('ROLLBACK TO SAVEPOINT legacy_rounds')
+    }
 
     const {
       rows: [resumed],
@@ -292,7 +332,7 @@ export async function checkSubmissionSource(client: Client) {
 
     assert.equal(resumed.revision, 3)
     assert.equal(resumed.activities.at(-2).label, '旧的结束文字')
-    assert.equal(resumed.activities.at(-1).label, '')
+    assert.equal(resumed.activities.at(-1).label, '恢复流程')
     assert.equal(resumed.activities.at(-1).note, '补面')
 
     assert.equal(
@@ -450,6 +490,66 @@ async function checkSubmissionCleanup(
       payload: { owner },
     },
   ])
+
+  const otherOwner = randomUUID()
+
+  const project = (url: string) =>
+    client.query(
+      "UPDATE vault.decrypted_secrets SET decrypted_secret=$1 WHERE name='resume_backend_project_url'",
+      [url],
+    )
+
+  for (const invalid of [
+    'http://example.org',
+    'https://host:secret@example.org',
+    'https://example.org/path',
+    'https://example.org?ref=other',
+    'https://example.org:99999',
+  ]) {
+    await project(invalid)
+    assert.equal(await dispatch(), 0)
+  }
+
+  await project('https://api.resume.example:9443/')
+  await client.query("select set_config('p0.reject_owner',$1,true)", [owner])
+
+  await client.query(
+    'insert into private.deleted_submission_files(owner_id,submission_id,file_path) values($1,$2,$3)',
+    [otherOwner, id, otherOwner + '/' + id + '/orphan.docx'],
+  )
+
+  assert.equal(await dispatch(), 1, '一个账号失败不能回滚另一账号的自托管清理')
+
+  const sent = await client.query('select * from net.requests')
+
+  assert.deepEqual(sent.rows[1], {
+    endpoint:
+      'https://api.resume.example:9443/functions/v1/job-submissions/cleanup',
+    payload: { owner: otherOwner },
+  })
+
+  assert.equal(sent.rowCount, 2)
+
+  assert.equal(
+    (
+      await client.query(
+        "select * from private.backend_edge_dispatches where function_name='job-submissions'",
+      )
+    ).rowCount,
+    2,
+  )
+
+  const failed = await client.query(
+    "select * from private.backend_maintenance_runs where outcome='failed' and error_code='submission_enqueue_failed'",
+  )
+
+  assert.equal(failed.rowCount, 1)
+  assert.doesNotMatch(JSON.stringify(failed.rows), /sensitive|aaaaaaaa|example/)
+
+  await client.query(
+    'delete from private.deleted_submission_files where owner_id=$1',
+    [otherOwner],
+  )
 
   await client.query('SET LOCAL ROLE authenticated')
 

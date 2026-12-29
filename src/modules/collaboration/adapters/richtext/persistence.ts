@@ -8,6 +8,46 @@ const PACK_AT = 32 * 1024
 // Yjs V1 以结构数量的变长整数开头。压缩包以本地格式标记区分。
 const HEADER = [0xff, 0x59, 0x4a, 0x53, 1]
 
+export class YjsSnapshotConflict extends Error {
+  constructor() {
+    super('协作快照已更新，请重新连接')
+  }
+}
+
+const RETRY_DELAYS = [500, 1000] as const
+
+// 重试沿用同一份载荷及 CAS，不能重新取一份新修订号强制覆盖。
+async function requestSnapshot<
+  T extends { status: number; error: { code: string } | null },
+>(
+  request: () => PromiseLike<T>,
+  current: () => boolean,
+  closing = false,
+): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    if (!current()) throw new Error('协作会话已切换')
+
+    const delay = RETRY_DELAYS[attempt]
+    const retry = !closing && delay !== undefined
+
+    try {
+      const result = await request()
+
+      if (
+        !retry ||
+        !result.error ||
+        result.error.code ||
+        ![0, 408, 429, 500, 502, 503, 504].includes(result.status)
+      )
+        return result
+    } catch (error) {
+      if (!retry || !(error instanceof TypeError)) throw error
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, delay))
+  }
+}
+
 export interface PersistedYjsState {
   state: Uint8Array | null
   fieldHashes: Record<string, string>
@@ -76,10 +116,15 @@ export async function packYjsState(bytes: Uint8Array) {
 
 export async function loadPersistedYjsState(
   resumeId: string,
+  current: () => boolean = () => true,
 ): Promise<PersistedYjsState> {
-  const { data, error } = await supabase.rpc('load_resume_yjs_state', {
-    p_resume_id: resumeId,
-  })
+  const { data, error } = await requestSnapshot(
+    () =>
+      supabase.rpc('load_resume_yjs_state', {
+        p_resume_id: resumeId,
+      }),
+    current,
+  )
 
   if (
     error ||
@@ -111,6 +156,7 @@ export async function savePersistedYjsState(
   fieldHashes: Record<string, string>,
   revision: string,
   closing = false,
+  current: () => boolean = () => true,
 ): Promise<string> {
   const packed = state.length < PACK_AT ? state : await packYjsState(state)
 
@@ -124,15 +170,21 @@ export async function savePersistedYjsState(
     p_expected_revision: revision,
   }
 
-  const request = supabase.rpc('save_resume_yjs_state', args)
+  const { data, error } = await requestSnapshot(
+    () => {
+      const request = supabase.rpc('save_resume_yjs_state', args)
 
-  // 浏览器跨页面请求有约 64 KiB 的共享配额，大快照在隐藏时提前提交。
-  if (closing && new Blob([JSON.stringify(args)]).size < 60 * 1024)
-    request.setHeader('x-resume-keepalive', '1')
+      // 浏览器跨页面请求有约 64 KiB 的共享配额，大快照在隐藏时提前提交。
+      if (closing && new Blob([JSON.stringify(args)]).size < 60 * 1024)
+        request.setHeader('x-resume-keepalive', '1')
 
-  const { data, error } = await request
+      return request
+    },
+    current,
+    closing,
+  )
 
-  if (error?.code === '40001') throw new Error('协作快照已更新，请重新连接')
+  if (error?.code === '40001') throw new YjsSnapshotConflict()
   if (error || typeof data !== 'string' || !data)
     throw new Error('协作快照保存失败，请检查网络')
 

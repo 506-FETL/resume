@@ -7,10 +7,17 @@ export function observe(
   effect: () => unknown,
   failed: () => void = reportFailure,
 ) {
-  try {
-    Promise.resolve(effect()).catch(failed)
-  } catch {
+  const report = () => {
+    if (import.meta.env.DEV && !import.meta.env.TEST)
+      console.warn('后台观察者执行失败')
+
     failed()
+  }
+
+  try {
+    Promise.resolve(effect()).catch(report)
+  } catch {
+    report()
   }
 }
 

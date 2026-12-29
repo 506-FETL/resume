@@ -70,11 +70,14 @@ export async function updateShareSettings({
     })
 
     if (!error && data) return json(data)
-    if (error?.code === 'PS409' || error?.code === '23505')
+
+    const code = typeof error?.code === 'string' ? error.code : ''
+
+    if (['P0409', 'PS409', '23505'].includes(code))
       return json({ error: 'share_changed' }, 409)
-    if (error?.code === '42501' || error?.code === 'P0002')
+    if (code === '42501' || code === 'P0002')
       return json({ error: 'not_found' }, 404)
-    if (error?.code.startsWith('22') || error?.code.startsWith('23'))
+    if (code.startsWith('22') || code.startsWith('23'))
       return json({ error: 'invalid_command' }, 400)
 
     context.log({
@@ -83,7 +86,7 @@ export async function updateShareSettings({
       operation,
       status: 500,
       errorCode: 'database_unexpected',
-      sqlState: error?.code,
+      sqlState: code || undefined,
     })
 
     return json({ error: 'unexpected' }, 500)

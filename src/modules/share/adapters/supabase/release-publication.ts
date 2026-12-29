@@ -90,6 +90,8 @@ async function performResumeShareReleasePublish(
       .abortSignal(controller.signal)
 
     if (status === 408 || status === 504) throw new SharePublishTimeout()
+    if (error?.code === 'P0409')
+      throw new ShareSettingsConflict('简历版本已变化，请刷新后重新发布')
     if (error?.code === 'PS409') throw new ShareSettingsConflict()
     if (error) throw error
 

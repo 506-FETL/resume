@@ -160,17 +160,18 @@ export function createGuestActions(
 
       try {
         assertPreparedSession(prepared, runtime.generation, get)
+
+        await startRichTextSession(runtime, result, false, () =>
+          get().stopSharing({ silent: true, bestEffort: true }),
+        )
+
+        assertPreparedSession(prepared, runtime.generation, get)
       } catch (error) {
+        // 等待富文本握手时可能已连接下一份邀请，只释放本次激活。
         docManager.disableCollaboration(result.activationId)
 
         throw error
       }
-
-      await startRichTextSession(runtime, result, false, () =>
-        get().stopSharing({ silent: true, bestEffort: true }),
-      )
-
-      assertPreparedSession(prepared, runtime.generation, get)
 
       set(
         createConnectedSessionState(result, {

@@ -133,6 +133,17 @@ begin
   insert into public.resume_comment_collaboration_sessions(session_id,resume_id,scope_id,owner_user_id,expires_at)
     select 'test-restore-collab-0001',resume,id,own,now()+interval '1 hour' from public.resume_comment_scopes
     where resume_id=resume and kind='working' limit 1;
+  -- 以表所有者直插，确保 CHECK 独立于 RPC 和 RLS 生效。
+  begin
+    insert into public.resume_yjs_states(resume_id,user_id,state,field_hashes)
+      values (resume,own,'a'::bytea,'{"field":1}');
+    raise exception '表应拒绝无效哈希';
+  exception when check_violation then null; end;
+  begin
+    insert into public.resume_yjs_states(resume_id,user_id,state)
+      values (resume,own,repeat('a',2097153)::bytea);
+    raise exception '表应拒绝超过 2 MiB 的快照';
+  exception when check_violation then null; end;
   set local role authenticated;
   assert not has_table_privilege('authenticated','public.resume_yjs_states','insert');
   assert not has_table_privilege('authenticated','public.resume_yjs_states','update');
@@ -173,7 +184,7 @@ begin
   exception when raise_exception then
     if sqlerrm <> 'P0 resume_config' then raise; end if;
   end;
-  assert exists (select from public.get_resume_yjs_state(resume)), '恢复失败须保留原协作状态';
+  assert exists (select from public.resume_yjs_states where resume_id=resume), '恢复失败须保留原协作状态';
   reset role;
   assert exists(select from public.resume_comment_collaboration_sessions where session_id='test-restore-collab-0001' and revoked_at is null),'失败恢复不能撤销他页的租约';
   if exists (select 1 from public.automerge_documents where resume_id = resume)
@@ -186,7 +197,7 @@ begin
   set local role authenticated;
   result := public.restore_resume_version(own,resume,restored,target,target_no,instant,revision,
     true,document,null,projection,repeat('a',64),repeat('b',64));
-  assert not exists (select from public.get_resume_yjs_state(resume)), '恢复成功须清除旧协作状态';
+  assert not exists (select from public.resume_yjs_states where resume_id=resume), '恢复成功须清除旧协作状态';
   reset role;
   assert exists(select from public.resume_comment_collaboration_sessions where session_id='test-restore-collab-0001' and revoked_at is not null),'恢复须关闭其他页的旧会话';
   set local role authenticated;
@@ -234,7 +245,7 @@ begin
   perform public.save_resume_yjs_state(resume, 'BAUG', '{}'::jsonb,public.load_resume_yjs_state(resume)->>'revision');
   repeated := public.restore_resume_version(own,resume,restored,target,target_no,instant,revision,
     true,document,null,projection,repeat('a',64),repeat('b',64));
-  assert exists (select from public.get_resume_yjs_state(resume)), '重放恢复不能删除后续协作状态';
+  assert exists (select from public.resume_yjs_states where resume_id=resume), '重放恢复不能删除后续协作状态';
   reset role;
   if (repeated->>'replayed')::boolean is not true
      or (select basics->>'name' from public.resume_config where resume_id = resume) is distinct from '后续编辑'

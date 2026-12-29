@@ -178,7 +178,17 @@ supabase functions deploy experience-sources
 
 删除岗位时，数据库在同一事务里登记待清理的投递附件。每五分钟，`resume-submission-cleanup` 最多选取十个有积压的账户，调用 `job-submissions/cleanup`。每批清理前，数据库会排除仍被投递或修订记录引用的文件，确认原件已从 Storage 消失后才移除登记。用户退出登录或关闭页面也能继续清理。
 
-这项任务需要下方的维护令牌和项目 URL，使用已部署的 `job-submissions`，无需打开告警或临时数据清理开关。未配置凭据时，待清理附件会留在私有存储中。排查积压可用数据库管理账号执行 `select count(*) from private.deleted_submission_files`。令牌轮换后，更新已有的同名 Vault secret 和 Edge secret。
+这项任务需要下方的维护令牌和项目 URL，使用已部署的 `job-submissions`，无需打开告警或临时数据清理开关。投递清理允许管理员在 Vault 中设置自托管 HTTPS 域名及可选端口，例如 `https://api.example.org:8443`。该地址必须是可信的项目根地址，不能包含账号、密码、路径、查询或片段。任务会将维护令牌发送到该地址。未配置凭据时，待清理附件会留在私有存储中。排查积压可用数据库管理账号执行 `select count(*) from private.deleted_submission_files`。令牌轮换后，更新已有的同名 Vault secret 和 Edge secret。
+
+调度时单个账户入队失败不会中断其余账户。HTTP 失败、超时和响应丢失由既有的每分钟核对任务记录。管理员可按以下方式检查最近结果。配置不完整时会记录 `submission_config_invalid`，入队异常记录 `submission_enqueue_failed`，均不会移除文件登记。
+
+```sql
+select started_at, outcome, error_code
+from private.backend_maintenance_runs
+where job_name = 'submission_cleanup'
+order by started_at desc
+limit 20;
+```
 
 ## 可选运维任务
 

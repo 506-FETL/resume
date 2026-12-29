@@ -1,9 +1,11 @@
 begin;
+-- release: maintenance
 
 -- 普通快照按云端修订、内容摘要和版本说明去重。切换活动版时，只在新版本记录前驱。
 alter table public.resume_config_versions
   add column quick_operation_id uuid,
-  add column quick_predecessor bigint;
+  add column quick_predecessor bigint,
+  add column quick_intent jsonb;
 create unique index version_quick_operation on public.resume_config_versions(user_id, quick_operation_id)
   where quick_operation_id is not null;
 
@@ -33,10 +35,8 @@ begin
     for update;
   if not found then raise exception 'history_unavailable' using errcode = '42501'; end if;
 
-  -- 只处理旧页面尚未确认的保存。新快照不传操作号，新快捷保存不传旧预检基线。
-  -- 旧会话退出后可一并移除此分支和只读归档。
-  if p_operation is not null and p_command ? 'base_updated_at'
-     and to_regclass('private.retired_version_saves') is not null then
+  -- 同一账号的旧操作号也不能被拿到其他简历上重用。旧会话退出后可一起移除只读归档。
+  if p_operation is not null and to_regclass('private.retired_version_saves') is not null then
     select * into legacy from private.retired_version_saves
       where owner_id = p_owner and operation_id = p_operation;
     if found then
@@ -49,30 +49,45 @@ begin
       replayed := true;
     end if;
   end if;
-  if replayed then
-    select * into frozen from public.resume_config_versions
-      where id = predecessor and status = 'frozen' and user_id = p_owner and resume_id = p_resume_id;
-    if not found then raise exception 'saved_version_removed' using errcode = 'PS410'; end if;
-  elsif current_row.derived_status = 'generating' or
+  if not replayed and p_operation is not null then
+    -- 按唯一索引的完整身份查找。名称来自最初的请求，后续重命名不能改变原请求的含义。
+    select id, resume_id, quick_predecessor, quick_intent into legacy
+      from public.resume_config_versions where user_id=p_owner and quick_operation_id=p_operation;
+    if found then
+      if p_kind <> 'quick' or legacy.resume_id <> p_resume_id or legacy.quick_intent is distinct from p_command then
+        raise exception 'save_intent_changed' using errcode = 'PS409';
+      end if;
+      active_id := legacy.id;
+      predecessor := legacy.quick_predecessor;
+      replayed := true;
+    end if;
+  end if;
+  if not replayed and (current_row.derived_status = 'generating' or
      ((p_kind <> 'quick' or p_command ? 'base_updated_at') and
        (not (p_command ? 'base_updated_at') or current_row.updated_at is distinct from
-        (p_command->>'base_updated_at')::timestamptz)) then
+        (p_command->>'base_updated_at')::timestamptz))) then
     raise exception 'save_revision_changed' using errcode = 'PS409';
-  elsif p_kind = 'quick' then
-    if p_operation is null then raise exception 'invalid_operation' using errcode = '22023'; end if;
-    select id, quick_predecessor into active_id, predecessor
-      from public.resume_config_versions
-      where user_id = p_owner and resume_id = p_resume_id and quick_operation_id = p_operation;
-    replayed := found;
-    if not replayed then
-      predecessor := current_row.current_version_id;
-      if p_command ? 'active_id' and predecessor is distinct from (p_command->>'active_id')::bigint then
-        raise exception 'active_version_changed' using errcode = 'PS409';
-      end if;
-      active_id := public.create_next_resume_version(p_resume_id,p_command->>'version_name');
-      update public.resume_config_versions set quick_operation_id = p_operation, quick_predecessor = predecessor
-        where id = active_id;
+  end if;
+  if not replayed and p_kind = 'quick' then
+    if p_operation is null or p_command - array['version_name','active_id','base_updated_at'] <> '{}'
+       or jsonb_typeof(p_command->'version_name') not in ('null','string')
+       or (p_command ? 'active_id') <> (p_command ? 'base_updated_at') then
+      raise exception 'invalid_operation' using errcode = '22023';
     end if;
+    predecessor := current_row.current_version_id;
+    if p_command ? 'active_id' and predecessor is distinct from (p_command->>'active_id')::bigint then
+      raise exception 'active_version_changed' using errcode = 'PS409';
+    end if;
+    active_id := public.create_next_resume_version(p_resume_id,p_command->>'version_name');
+    begin
+      update public.resume_config_versions set quick_operation_id = p_operation,
+        quick_predecessor = predecessor, quick_intent = p_command where id = active_id;
+    exception when unique_violation then
+      -- 两份不同简历并发使用同号时，冲突方连同刚创建的活动版一起回滚。
+      raise exception 'save_intent_changed' using errcode = 'PS409';
+    end;
+  end if;
+  if replayed or p_kind = 'quick' then
     select * into frozen from public.resume_config_versions
       where id = predecessor and status = 'frozen' and user_id = p_owner and resume_id = p_resume_id;
     if not found then raise exception 'saved_version_removed' using errcode = 'PS410'; end if;
@@ -91,6 +106,8 @@ begin
     select * into frozen from public.resume_config_versions
       where resume_id = p_resume_id and user_id = p_owner and status='frozen'
         and source_type = p_kind and base_updated_at is not distinct from current_row.updated_at
+        -- 旧客户端按指定的参考日期确认回包，不能将另一日的投影当作它的保存结果。
+        and (p_operation is null or projection_reference_date = reference_day)
         and content_hash is not distinct from (p_command->>'content_hash')
         and version_name is not distinct from (p_command->>'version_name')
         and description is not distinct from (p_command->>'description')
@@ -113,7 +130,7 @@ begin
     end if;
   end if;
   return jsonb_build_object('operation_id',p_operation,'resume_id',p_resume_id,'kind',p_kind,
-    'replayed',replayed,'version',to_jsonb(frozen) - 'snapshot' - 'quick_operation_id' - 'quick_predecessor',
+    'replayed',replayed,'version',to_jsonb(frozen) - 'snapshot' - 'quick_operation_id' - 'quick_predecessor' - 'quick_intent',
     'active_id',active_id);
 end;
 $$;

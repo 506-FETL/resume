@@ -91,7 +91,7 @@ beforeEach(() => {
   vi.useFakeTimers()
 
   rpc.mockImplementation(async (name: string) => {
-    if (name === 'open_automerge_peer') return opened
+    if (name === 'open_resume_editor_inbox') return opened
     if (name === 'refresh_automerge_peer') return { data: [remote] }
 
     return { error: null }

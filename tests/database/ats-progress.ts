@@ -50,7 +50,23 @@ export async function checkAtsProgress(
   const initial = await read(client, base)
 
   // 与编辑器一致，首次初始化单独提交。后续采纳失败时只保留原稿。
+  const beforeInitialization = await client.query(
+    "select public.load_resume_yjs_state($1)->>'revision' as rev",
+    [base._metadata.resumeId],
+  )
+
   await initializeDocument(client, base)
+
+  const afterInitialization = await client.query(
+    "select public.load_resume_yjs_state($1)->>'revision' as rev",
+    [base._metadata.resumeId],
+  )
+
+  assert.equal(
+    afterInitialization.rows[0].rev,
+    beforeInitialization.rows[0].rev,
+    '常规 Automerge 保存不能作废空的 Yjs 基线',
+  )
 
   const original = await read(client, base)
 
@@ -133,19 +149,13 @@ export async function checkAtsProgress(
     await client.query('set local role authenticated')
   }
 
-  const transition = [
-    '20261229020000_simplify_ats_progress',
-    '20261229031000_resume_yjs_revision',
-  ]
-
-  const repair = '20261229032000_reconcile_ats_progress'
+  const repair = '20261229020000_simplify_ats_progress'
 
   // 在旧协议下实际制造一次报告锁等待，分别升级未补记和已经补记的库。
   await client.query('savepoint old_protocol')
   await client.query("set local p0.ats_failure = 'locked'")
   assert.equal((await save()).rows[0].receipt.ats.status, 'pending')
   await client.query("set local p0.ats_failure = ''")
-  await upgrade(...transition)
 
   const tasks = await pending()
 
@@ -160,12 +170,28 @@ export async function checkAtsProgress(
     ])
 
   await client.query('savepoint pending_ticket')
+  await client.query('reset role')
+
+  await client.query(
+    'create temporary table original_ticket as table private.ats_progress_receipts',
+  )
+
+  await client.query('set local role authenticated')
 
   assert.equal(
     (await recover()).rows[0].result.high[0].fix.suggestions[0].fixed,
     true,
   )
 
+  assert.deepEqual(await pending(), [])
+  // 从 main 直接升级。显式构造早期版本遗留的已补记回执，不执行废弃的中间迁移。
+  await client.query('reset role')
+
+  await client.query(
+    'insert into private.ats_progress_receipts select * from original_ticket',
+  )
+
+  await client.query('set local role authenticated')
   assert.equal((await pending())[0].available, false)
   await client.query('savepoint fixed_report')
   await client.query('reset role')
@@ -199,7 +225,7 @@ export async function checkAtsProgress(
   assert.deepEqual(await pending(), [])
 
   await client.query('rollback to savepoint old_protocol')
-  await upgrade(...transition, repair)
+  await upgrade(repair)
 
   await conflict(confirm)
   await login(other)
@@ -220,9 +246,10 @@ export async function checkAtsProgress(
 
   const yjsRows = async () =>
     (
-      await client.query('select * from public.get_resume_yjs_state($1)', [
-        resume,
-      ])
+      await client.query(
+        'select * from public.resume_yjs_states where resume_id=$1',
+        [resume],
+      )
     ).rows
 
   const before = await yjsRows()

@@ -23,6 +23,7 @@ import {
 import { RichTextCollabSession } from '../adapters/richtext/document/yjs-doc'
 import {
   COMPACT_AT,
+  YjsSnapshotConflict,
   loadPersistedYjsState,
   savePersistedYjsState,
 } from '../adapters/richtext/persistence'
@@ -47,32 +48,60 @@ interface RichTextCollabStore {
 
 const HOST_MIRROR_DEBOUNCE_MS = 300
 const HOST_PERSIST_DEBOUNCE_MS = 1500
+const HOST_STRUCTURE_WAIT_MS = 5000
 
 const INITIAL_LOAD_ORIGIN = 'initial-load'
 const EXTERNAL_SYNC_ORIGIN = 'external-sync'
 
 interface ActiveHostController {
-  schedulePersist: () => void
+  attachEntry: (key: string) => boolean
+  removeEntry: (key: string) => void
   flushMirror: () => void
   dispose: (options?: { skipFlush?: boolean }) => void
 }
 
 let activeHostController: ActiveHostController | null = null
 
+function changedKeys(session: RichTextCollabSession, tr: Transaction) {
+  const keys: string[] = []
+
+  for (const [key, type] of session.doc.share) {
+    if (tr.changed.has(type) || tr.changedParentTypes.has(type)) keys.push(key)
+  }
+
+  return keys
+}
+
+function clearFragment(
+  session: RichTextCollabSession,
+  key: string,
+  origin: string,
+) {
+  const fragment = session.getFieldFragment(key)
+
+  if (!fragment.length) return
+
+  session.doc.transact(() => fragment.delete(0, fragment.length), origin)
+}
+
 function createHostController(params: {
   resumeId: string
   session: RichTextCollabSession
   revision: string
+  remoteKeys: ReadonlySet<string>
+  removedKeys: Set<string>
   readSeed: () => FormDataMap | undefined
   onHostMirror?: (updates: RichFieldMirrorUpdate[]) => void
 }): ActiveHostController {
-  const { resumeId, session, readSeed, onHostMirror } = params
-  const dirtyMirrorKeys = new Set<string>()
+  const { resumeId, session, readSeed, onHostMirror, removedKeys } = params
+  let dirtyMirrorKeys = new Set<string>()
+  let structureDeadline = 0
   let mirrorTimer: ReturnType<typeof setTimeout> | null = null
   let persistTimer: ReturnType<typeof setTimeout> | null = null
   let persistDirty = false
   let revision = params.revision
   let writing: Promise<void> | null = null
+  let conflicted = false
   let discard = false
   let disposed = false
 
@@ -93,49 +122,59 @@ function createHostController(params: {
   const flushMirror = () => {
     clearMirrorTimer()
 
-    if (disposed || dirtyMirrorKeys.size === 0 || !onHostMirror) {
-      dirtyMirrorKeys.clear()
-
-      return
-    }
-
-    const keys = new Set(dirtyMirrorKeys)
-
-    dirtyMirrorKeys.clear()
+    if (disposed || !dirtyMirrorKeys.size || !onHostMirror) return
 
     const currentData = readSeed()
 
-    if (!currentData) {
-      return
-    }
+    if (!currentData) return
+
+    const pending = dirtyMirrorKeys
 
     try {
-      const updates = collectHostMirrorUpdates(
+      const { updates, unmatched } = collectHostMirrorUpdates(
         session,
-        keys,
+        pending,
         currentData,
         buildEditorExtensions(),
       )
 
-      if (updates.length > 0) {
-        onHostMirror(updates)
-      }
+      dirtyMirrorKeys = unmatched
+
+      if (unmatched.size)
+        structureDeadline ||= Date.now() + HOST_STRUCTURE_WAIT_MS
+      else structureDeadline = 0
+
+      if (updates.length > 0) onHostMirror(updates)
     } catch {
-      for (const key of keys) dirtyMirrorKeys.add(key)
+      for (const key of pending) {
+        if (!removedKeys.has(key)) dirtyMirrorKeys.add(key)
+      }
+
       toast.error('协作内容同步失败，请重新连接')
+
+      return false
     }
   }
 
   const flushPersist = (closing = false) => {
     clearPersistTimer()
 
-    if (disposed || !persistDirty || discard) return
+    if (disposed || !persistDirty || discard || conflicted) return
 
-    flushMirror()
+    if (flushMirror() === false) return
 
     const currentData = readSeed()
 
-    if (!currentData || dirtyMirrorKeys.size) return
+    if (!currentData) return
+
+    // 新经历可能已被访客删掉。只限制快照等待时间，结构迟到时仍能补写镜像。
+    const remaining = structureDeadline - Date.now()
+
+    if (!closing && dirtyMirrorKeys.size && remaining > 0) {
+      persistTimer = setTimeout(() => flushPersist(), remaining)
+
+      return
+    }
 
     const state = encodeStateAsUpdate(session.doc)
     const fieldHashes = computeRichFieldHashes(currentData)
@@ -143,7 +182,7 @@ function createHostController(params: {
     persistDirty = false
 
     const write = async () => {
-      if (discard) return
+      if (discard || conflicted) return
 
       try {
         revision = await savePersistedYjsState(
@@ -152,9 +191,11 @@ function createHostController(params: {
           fieldHashes,
           revision,
           closing,
+          () => !discard && !conflicted,
         )
       } catch (error) {
-        if (!disposed) persistDirty = true
+        if (error instanceof YjsSnapshotConflict) conflicted = true
+        if (!disposed && !conflicted) persistDirty = true
         if (!discard)
           toast.error(
             error instanceof Error && error.message.startsWith('协作快照')
@@ -180,9 +221,19 @@ function createHostController(params: {
   }
 
   const schedulePersist = () => {
+    if (conflicted || disposed) return
+
     persistDirty = true
     clearPersistTimer()
     persistTimer = setTimeout(() => flushPersist(), HOST_PERSIST_DEBOUNCE_MS)
+  }
+
+  const rememberChanges = (keys: Iterable<string>) => {
+    for (const key of keys) {
+      if (removedKeys.has(key))
+        clearFragment(session, key, EXTERNAL_SYNC_ORIGIN)
+      else dirtyMirrorKeys.add(key)
+    }
   }
 
   const onAfterTransaction = (tr: Transaction) => {
@@ -190,29 +241,16 @@ function createHostController(params: {
       return
     }
 
-    const touchedKeys: string[] = []
-
-    for (const [key, abstractType] of session.doc.share.entries()) {
-      if (
-        tr.changed.has(abstractType) ||
-        tr.changedParentTypes.has(abstractType)
-      ) {
-        touchedKeys.push(key)
-      }
-    }
+    const touchedKeys = changedKeys(session, tr)
 
     if (touchedKeys.length === 0) {
       return
     }
 
     if (tr.origin !== EXTERNAL_SYNC_ORIGIN) {
-      for (const key of touchedKeys) {
-        dirtyMirrorKeys.add(key)
-      }
+      rememberChanges(touchedKeys)
 
-      if (onHostMirror) {
-        scheduleMirror()
-      }
+      if (onHostMirror) scheduleMirror()
     }
 
     schedulePersist()
@@ -232,15 +270,35 @@ function createHostController(params: {
   window.addEventListener('beforeunload', onPageHide)
   document.addEventListener('visibilitychange', onHide)
 
+  if (params.remoteKeys.size) {
+    rememberChanges(params.remoteKeys)
+    flushMirror()
+    schedulePersist()
+  }
+
   return {
     flushMirror,
-    schedulePersist,
+    attachEntry(key) {
+      removedKeys.delete(key)
+
+      if (!dirtyMirrorKeys.has(key)) return false
+
+      // Automerge 可能仍在分派 change 事件，等当前结构提交完成再写回。
+      queueMicrotask(flushMirror)
+      schedulePersist()
+
+      return true
+    },
+    removeEntry(key) {
+      removedKeys.add(key)
+      dirtyMirrorKeys.delete(key)
+    },
     dispose: ({ skipFlush = false } = {}) => {
       discard = skipFlush
 
       if (!skipFlush) {
         flushMirror()
-        flushPersist()
+        flushPersist(true)
       }
 
       disposed = true
@@ -258,22 +316,32 @@ function reconcile(
   session: RichTextCollabSession,
   data: FormDataMap,
   hashes: Record<string, string>,
+  origin: string,
+  remoteKeys: Set<string>,
 ) {
   const extensions = buildEditorExtensions()
   const fields = computeRichFieldHashes(data)
-  let changed = false
+
+  // 基线中有而当前结构没有的是已删条目，只有新出现的键才需要等待结构。
+  const removedKeys = new Set(
+    Object.keys(hashes).filter((key) => !Object.hasOwn(fields, key)),
+  )
+
+  let changed = removedKeys.size > 0
+
+  for (const key of removedKeys) remoteKeys.delete(key)
 
   for (const entry of RICH_FIELDS) {
     for (const { relativePath, html, entryId } of entry.list(data)) {
       const key = buildFragmentKey(entry.sectionKey, relativePath, entryId)
 
-      if (fields[key] === hashes[key]) continue
+      if (remoteKeys.has(key) || fields[key] === hashes[key]) continue
 
       replaceFragmentFromHtml(
         session.getFieldFragment(key),
         html,
         extensions,
-        INITIAL_LOAD_ORIGIN,
+        origin,
       )
 
       changed = true
@@ -281,21 +349,14 @@ function reconcile(
   }
 
   for (const key of session.doc.share.keys()) {
-    if (Object.hasOwn(fields, key)) continue
-
-    const fragment = session.getFieldFragment(key)
-
-    if (fragment.length) {
-      session.doc.transact(
-        () => fragment.delete(0, fragment.length),
-        INITIAL_LOAD_ORIGIN,
-      )
-
+    if (Object.hasOwn(fields, key) || remoteKeys.has(key)) continue
+    if (session.getFieldFragment(key).length) {
+      clearFragment(session, key, origin)
       changed = true
     }
   }
 
-  return changed
+  return { changed, removedKeys }
 }
 
 const useRichTextCollabStore = create<RichTextCollabStore>()((set, get) => ({
@@ -327,6 +388,7 @@ const useRichTextCollabStore = create<RichTextCollabStore>()((set, get) => ({
       inbox,
       session.doc,
       session.awareness,
+      () => role === 'host' || get().ready,
     )
 
     session.setLocalUser({ name: userName, color, id: userId })
@@ -341,7 +403,8 @@ const useRichTextCollabStore = create<RichTextCollabStore>()((set, get) => ({
         if (!provider.hasHandshake())
           throw new Error('未能同步协作正文，请重新加入')
       } else {
-        const persisted = await loadPersistedYjsState(resumeId)
+        const current = () => get().session === session
+        const persisted = await loadPersistedYjsState(resumeId, current)
 
         if (get().session !== session) return
 
@@ -352,8 +415,16 @@ const useRichTextCollabStore = create<RichTextCollabStore>()((set, get) => ({
           applyUpdate(session.doc, persisted.state, INITIAL_LOAD_ORIGIN)
 
         let revision = persisted.revision
+        const remoteKeys = new Set<string>()
+
+        const rememberRemote = (tr: Transaction) => {
+          if (tr.origin === provider) {
+            for (const key of changedKeys(session, tr)) remoteKeys.add(key)
+          }
+        }
 
         if (!seed) {
+          session.doc.on('afterTransaction', rememberRemote)
           provider.connect()
           await provider.waitForInitialSync()
 
@@ -368,24 +439,31 @@ const useRichTextCollabStore = create<RichTextCollabStore>()((set, get) => ({
         const data = readSeed()
 
         if (!data) throw new Error('未取得当前简历，无法初始化协作')
-        if (seed || !provider.hasReceivedRemoteSync()) {
-          const changed = reconcile(
-            session,
-            data,
-            compact ? {} : persisted.fieldHashes,
+
+        // 访客的增量只代表实际变更的字段。其余字段仍需把断线期间的修改广播出去。
+        const { changed, removedKeys } = reconcile(
+          session,
+          data,
+          compact ? {} : persisted.fieldHashes,
+          seed ? INITIAL_LOAD_ORIGIN : EXTERNAL_SYNC_ORIGIN,
+          remoteKeys,
+        )
+
+        // 远端正文先到时，等结构和镜像齐备后由房主队列携带原修订号首次落库。
+        if (!remoteKeys.size && (changed || !persisted.state || compact)) {
+          revision = await savePersistedYjsState(
+            resumeId,
+            encodeStateAsUpdate(session.doc),
+            computeRichFieldHashes(data),
+            revision,
+            false,
+            current,
           )
 
-          if (changed || !persisted.state || compact) {
-            revision = await savePersistedYjsState(
-              resumeId,
-              encodeStateAsUpdate(session.doc),
-              computeRichFieldHashes(data),
-              revision,
-            )
-
-            if (get().session !== session) return
-          }
+          if (get().session !== session) return
         }
+
+        session.doc.off('afterTransaction', rememberRemote)
 
         activeHostController = createHostController({
           resumeId,
@@ -393,21 +471,11 @@ const useRichTextCollabStore = create<RichTextCollabStore>()((set, get) => ({
           readSeed,
           onHostMirror,
           revision,
+          remoteKeys,
+          removedKeys,
         })
 
         if (seed) provider.connect()
-        else if (provider.hasReceivedRemoteSync() && onHostMirror) {
-          const updates = collectHostMirrorUpdates(
-            session,
-            new Set(session.doc.share.keys()),
-            data,
-            buildEditorExtensions(),
-          )
-
-          if (updates.length) onHostMirror(updates)
-
-          activeHostController.schedulePersist()
-        }
       }
 
       set({ ready: true })
@@ -485,6 +553,9 @@ const useRichTextCollabStore = create<RichTextCollabStore>()((set, get) => ({
         continue
       }
 
+      if (prevHtml === undefined && activeHostController?.attachEntry(key))
+        continue
+
       // 新追加的空经历条目不需要替换空 fragment
       if (prevHtml === undefined && html.trim() === '') {
         continue
@@ -515,13 +586,8 @@ const useRichTextCollabStore = create<RichTextCollabStore>()((set, get) => ({
     }
 
     for (const key of prevMap.keys()) {
-      const fragment = state.session.getFieldFragment(key)
-
-      if (fragment.length)
-        state.session.doc.transact(
-          () => fragment.delete(0, fragment.length),
-          EXTERNAL_SYNC_ORIGIN,
-        )
+      activeHostController?.removeEntry(key)
+      clearFragment(state.session, key, EXTERNAL_SYNC_ORIGIN)
     }
   },
 }))

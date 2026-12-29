@@ -8,7 +8,11 @@ import {
   verifyBusiness,
   verifySite,
 } from '../../scripts/deployment/verify-http.mjs'
-import { checkMigration } from '../../scripts/deployment/migration-policy.mjs'
+import {
+  checkMigration,
+  inspectPending,
+  checkPending,
+} from '../../scripts/deployment/migration-policy.mjs'
 import {
   migrationFiles,
   upgradeBase,
@@ -453,6 +457,37 @@ test('远端未知迁移、同版异名、预演偏差和迁移未完成均报�
   writeFileSync(next, 'drop table public.a;')
   assert.throws(() => database(call, () => {}), /维护窗口/)
   assert.equal(pushes, 1)
+
+  const file = files.at(-1)
+
+  const marked =
+    'begin;\n-- release: maintenance\nrevoke delete on public.a from authenticated;\ncommit;'
+
+  writeFileSync(next, marked)
+
+  const plan = inspectPending([file])
+
+  assert.deepEqual(plan.maintenance, [file])
+  assert.match(plan.digest, /^[a-f0-9]{64}$/)
+  assert.throws(() => database(call, () => {}), /维护窗口/)
+
+  const authorization = sha + ':' + plan.digest
+
+  for (const invalid of ['', sha, 'yes', '0'.repeat(40) + ':' + plan.digest]) {
+    assert.throws(() => checkPending([file], sha, invalid), /维护窗口/)
+  }
+
+  assert.doesNotThrow(() => checkPending([file], sha, authorization))
+  assert.throws(() => checkPending(files, sha, authorization), /维护窗口/)
+  writeFileSync(next, marked.replace('delete', 'update'))
+  assert.throws(() => checkPending([file], sha, authorization), /维护窗口/)
+  writeFileSync(next, marked.replace('commit;', 'commit; drop table public.a;'))
+  assert.throws(() => inspectPending([file]), /事务/)
+  writeFileSync(next, marked.replace('commit;', "select 'bad;"))
+  assert.throws(() => inspectPending([file]), /无法解析/)
+  writeFileSync(next, 'revoke delete on public.a from authenticated;')
+  assert.throws(() => inspectPending([file]), /维护窗口/)
+  assert.equal(pushes, 1)
   applied = rows
   database(call, () => {})
   assert.equal(pushes, 1)
@@ -517,24 +552,36 @@ test('候选站核实发布标记、入口脚本和拒绝响应，不跟随跨�
 
 test('演练基线取自 Git，只有末尾新增的文件进入旧数据升级', () => {
   const head = git('rev-parse', 'HEAD')
-  const files = migrationFiles()
 
-  const committed = git('ls-tree', '--name-only', head + ':supabase/migrations')
+  const files = git('ls-tree', '--name-only', head + ':supabase/migrations')
     .split('\n')
     .filter((file) => file.endsWith('.sql'))
 
-  assert.deepEqual(files.slice(0, committed.length), committed)
-  assert.equal(upgradeBase(head, files), committed.length)
+  assert.equal(upgradeBase(head, files), files.length)
   assert.equal(upgradeBase('0'.repeat(40), files), files.length)
   assert.throws(() => upgradeBase('000', files))
 
   assert.equal(
     upgradeBase(head, [...files, '20990101000000_extra.sql']),
-    committed.length,
+    files.length,
   )
 
   assert.throws(() => upgradeBase(head, files.slice(1)), /末尾追加/)
   assert.throws(() => upgradeBase('not-a-ref', files))
+})
+
+test('协作协议切换需要完整维护批次，普通发布不能自动执行', () => {
+  const files = migrationFiles().filter(
+    (file) =>
+      file.startsWith('20261229') && file.slice(0, 14) <= '20261229131000',
+  )
+
+  const plan = inspectPending(files)
+
+  assert.ok(files.includes('20261229010000_resume_yjs_states.sql'))
+  assert.deepEqual(plan.maintenance, files)
+  assert.throws(() => checkPending(files), /维护窗口/)
+  assert.doesNotThrow(() => checkPending(files, sha, sha + ':' + plan.digest))
 })
 
 test('即使检查已通过，生产写入仍拒绝过期的 main 和非 push 触发', (t) => {

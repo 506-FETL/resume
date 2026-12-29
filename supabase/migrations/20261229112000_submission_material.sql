@@ -1,4 +1,5 @@
 begin;
+-- release: maintenance
 
 alter table public.job_submission_revisions alter column reason drop not null;
 
@@ -159,8 +160,9 @@ begin
       update public.company set status = 'applied',stage_details = v_stages,
         interview_sub_stages = coalesce((select jsonb_agg(
           case when d -> 'is_history' = 'true'::jsonb then d
-            else d || '{"status":"待处理"}'::jsonb end order by (d ->> 'order')::numeric) from jsonb_array_elements(coalesce(v_job.interview_sub_stages,'[]'::jsonb)) d),'[]'::jsonb),
-        activities = coalesce(v_job.activities,'[]'::jsonb) || jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'type','status_change','from_stage',v_job.status,'to_stage','applied','label','','at',clock_timestamp())),updated_at = clock_timestamp()
+            else d || '{"status":"待处理"}'::jsonb end order by (d ->> 'order')::numeric) from jsonb_array_elements(coalesce(nullif(v_job.interview_sub_stages,'null'::jsonb),'[]'::jsonb)) d),'[]'::jsonb),
+        -- 待旧页面退出后可清空 label，由 from_stage 和 to_stage 投影标题。
+        activities = coalesce(v_job.activities,'[]'::jsonb) || jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'type','status_change','from_stage',v_job.status,'to_stage','applied','label','推进到「已投递」','at',clock_timestamp())),updated_at = clock_timestamp()
       where id = p_job_id;
     else
       update public.company set stage_details=stage_details where id=p_job_id;

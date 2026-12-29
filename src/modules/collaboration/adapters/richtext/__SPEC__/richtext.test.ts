@@ -242,6 +242,22 @@ it('未连接时不绑定协作编辑器，连接后为字段选择独立片段�
 
   room.status()
 
+  const request = {
+    payload: {
+      id: 'newcomer',
+      kind: 'step1',
+      index: 0,
+      count: 1,
+      part: JSON.stringify({ kind: 'step1', data: 'AA==', clientId: 2 }),
+    },
+  }
+
+  const replies = () =>
+    room.send.mock.calls.filter(([m]) => m.payload.replyTo === 'newcomer')
+
+  room.emit('yjs-packet', request)
+  expect(replies()).toHaveLength(0)
+
   room.emit('yjs-packet', {
     payload: {
       id: 'one',
@@ -254,6 +270,9 @@ it('未连接时不绑定协作编辑器，连接后为字段选择独立片段�
   })
 
   await ready
+  room.emit('yjs-packet', request)
+  expect(replies()).toHaveLength(1)
+  expect(replies()[0][0].payload.kind).toBe('ack')
 
   const connected = renderHook(() =>
     useRichTextCollab('work_experience', 'items.0.workInfo', {
@@ -413,5 +432,41 @@ it('慢速首次同步按新分片延长等待，只接受本次请求的回应'
     sink.destroy()
     host.destroy()
     guest.destroy()
+  }
+})
+
+it('首次握手超时时只轮换一次接收者，未收到确认仍不可编辑', async () => {
+  vi.useFakeTimers()
+
+  const room = createChannel()
+  const session = new RichTextCollabSession()
+
+  const provider = new SupabaseYjsProvider(
+    wire(room),
+    session.doc,
+    session.awareness,
+  )
+
+  try {
+    provider.connect()
+    room.status()
+
+    const pending = provider.waitForInitialSync(1000, 100, true)
+
+    await vi.advanceTimersByTimeAsync(220)
+    await pending
+
+    const packets = room.send.mock.calls
+      .map(([m]) => m.payload)
+      .filter((p) => p.kind === 'step1')
+
+    expect(packets).toHaveLength(2)
+    expect(packets[0].retry).toBeFalsy()
+    expect(packets[1].id).not.toBe(packets[0].id)
+    expect(packets[1].retry).toBe(true)
+    expect(provider.hasHandshake()).toBe(false)
+  } finally {
+    provider.destroy()
+    session.destroy()
   }
 })

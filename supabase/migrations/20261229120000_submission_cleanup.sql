@@ -1,4 +1,5 @@
 begin;
+-- release: maintenance
 
 -- 岗位、投递记录和附件清理登记仍在同一事务提交。客户端只接收删除结果。
 create or replace function public.delete_confirmed_tracker_job(
@@ -74,8 +75,12 @@ $$;
 revoke all on function private.has_deleted_submission_files()
   from public, anon, authenticated, service_role;
 
--- 只发送有待处理登记的账户。文件列表由服务端 RPC 在每批删除前核对实际引用。
--- 没有配置维护凭据时保留队列。轮询不依赖用户回访，也不依赖可选告警任务。
+-- 复用现有 pg_net 回执核对任务。HTTP 错误和响应丢失均由它记录，文件登记仍由 Edge 核销。
+alter table private.backend_edge_dispatches
+  drop constraint backend_edge_dispatches_function_check,
+  add constraint backend_edge_dispatches_function_check
+    check (function_name in ('github-stars-refresh','backend-ops-monitor','job-submissions'));
+
 create function private.dispatch_submission_cleanup()
 returns integer language plpgsql security invoker set search_path = '' as $$
 declare
@@ -83,32 +88,51 @@ declare
   token text;
   owner uuid;
   sent integer := 0;
+  request_id bigint;
+  run_id bigint;
+  started timestamptz := clock_timestamp();
 begin
   if not exists (select from private.deleted_submission_files) then return 0; end if;
 
-  select decrypted_secret into project_url from vault.decrypted_secrets
+  -- 地址只能由管理员在 Vault 设置。允许自托管 HTTPS 主机与端口，拒绝用户信息、路径和查询串。
+  select rtrim(decrypted_secret,'/') into project_url from vault.decrypted_secrets
     where name = 'resume_backend_project_url';
   select decrypted_secret into token from vault.decrypted_secrets
     where name = 'resume_backend_maintenance_token';
-  if project_url is null or project_url !~ '^https://[a-z0-9-]+[.]supabase[.]co/?$'
+  if project_url is null
+    or project_url !~ '^https://[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?([.][A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*(:[1-9][0-9]{0,4})?$'
+    or substring(project_url from ':([0-9]{1,5})$')::int > 65535
     or token is null or length(token) < 32 then
+    insert into private.backend_maintenance_runs(job_name,outcome,error_code,started_at,finished_at,duration_ms)
+      values ('submission_cleanup','failed','submission_config_invalid',started,clock_timestamp(),0);
     return 0;
   end if;
 
-  -- 随机轮换避免某个账户的异常文件一直占用有限的处理名额。
   for owner in
     select owner_id from private.deleted_submission_files
     group by owner_id order by random() limit 10
   loop
-    perform net.http_post(
-      url => rtrim(project_url, '/') || '/functions/v1/job-submissions/cleanup',
-      body => jsonb_build_object('owner', owner),
-      headers => jsonb_build_object(
-        'Authorization', 'Bearer ' || token, 'Content-Type', 'application/json'
-      ),
-      timeout_milliseconds => 30000
-    );
-    sent := sent + 1;
+    started := clock_timestamp();
+    begin
+      request_id := net.http_post(
+        url => project_url || '/functions/v1/job-submissions/cleanup',
+        body => jsonb_build_object('owner', owner),
+        headers => jsonb_build_object(
+          'Authorization', 'Bearer ' || token, 'Content-Type', 'application/json'
+        ),
+        timeout_milliseconds => 30000
+      );
+      insert into private.backend_maintenance_runs(job_name,outcome,details,started_at,finished_at,duration_ms)
+        values ('submission_cleanup','queued',jsonb_build_object('requestId',request_id),
+          started,clock_timestamp(),0) returning id into run_id;
+      insert into private.backend_edge_dispatches(request_id,maintenance_run_id,function_name,dispatched_at)
+        values (request_id,run_id,'job-submissions',started);
+      sent := sent + 1;
+    exception when others then
+      -- 每位所有者单独回滚，异常文本可能携带请求头和文件路径。
+      insert into private.backend_maintenance_runs(job_name,outcome,error_code,started_at,finished_at,duration_ms)
+        values ('submission_cleanup','failed','submission_enqueue_failed',started,clock_timestamp(),0);
+    end;
   end loop;
 
   return sent;

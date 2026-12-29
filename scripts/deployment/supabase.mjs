@@ -170,7 +170,7 @@ export function database(call = remote, guard = checkMain) {
 
   verifyDryRun(call('db', 'push', '--dry-run', '--skip-vault'), pending)
 
-  checkPending(pending)
+  checkPending(pending, env.GITHUB_SHA, env.SUPABASE_MAINTENANCE_APPROVAL)
 
   process.stdout.write('待执行迁移 ' + pending.length + '\n')
 

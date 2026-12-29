@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto'
 import pg from 'pg'
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
-import { checkPending } from './migration-policy.mjs'
+import { inspectPending } from './migration-policy.mjs'
 import { migrationFiles, upgradeBase } from './migrations.mjs'
 
 async function rehearse(files, count) {
@@ -119,6 +119,28 @@ async function rehearse(files, count) {
       'select metadata_revision from public.ai_conversations limit 1',
     )
 
+    const rights = await client.query(
+      `
+      select has_function_privilege('public.open_resume_editor_inbox(text,uuid,text,smallint,uuid,jsonb)','execute') as inbox,
+        to_regprocedure('public.open_automerge_peer(text,uuid,text,smallint,uuid,jsonb)') is null as retired,
+        has_table_privilege('public.resume_yjs_states','insert,update,delete') as writable,
+        public.load_resume_yjs_state($1)->>'revision' as baseline
+    `,
+      [resume],
+    )
+
+    const { inbox, retired, writable, baseline } = rights.rows[0]
+
+    assert(
+      inbox && retired && !writable && baseline,
+      '升级后的协作入口或快照权限不符',
+    )
+
+    await client.query(
+      "select public.save_resume_yjs_state($1,'AQID','{}',$2)",
+      [resume, baseline],
+    )
+
     await client.query('select revision from public.ai_messages limit 1')
     await client.query('select board_rank from public.company limit 1')
     await client.query('rollback')
@@ -146,7 +168,14 @@ if (import.meta.main) {
   const files = migrationFiles()
   const count = upgradeBase(process.env.MIGRATION_BASE, files)
 
-  checkPending(files.slice(count))
+  const pending = files.slice(count)
+  const { maintenance, digest } = inspectPending(pending)
+
+  if (maintenance.length) {
+    process.stdout.write('需要维护窗口的迁移 ' + maintenance.join(', ') + '\n')
+    process.stdout.write('待执行清单摘要 ' + digest + '\n')
+  }
+
   process.stdout.write('从空库重放全部迁移\n')
   await rehearse(files, files.length)
 

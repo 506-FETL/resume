@@ -1,11 +1,35 @@
 BEGIN;
+-- release: maintenance
 
--- 持久化富文本协作 Yjs 状态与每字段 HTML 哈希，供房主开会话/重连直接加载，消除定时种子化竞态。
+-- 公开频道的旧连接无法靠数据库策略强制退出。维护期间先关闭新开入口，待旧客户端保存并退出。
+DO $drain$
+BEGIN
+  IF EXISTS (
+    SELECT FROM public.resume_comment_collaboration_sessions
+    WHERE revoked_at IS NULL AND expires_at > clock_timestamp()
+  ) THEN
+    RAISE EXCEPTION 'active_collaboration_sessions' USING ERRCODE = '55006';
+  END IF;
+END;
+$drain$;
+
+CREATE FUNCTION private.valid_rich_field_hashes(hashes jsonb) RETURNS boolean
+LANGUAGE sql IMMUTABLE STRICT SET search_path = '' AS $$
+  SELECT CASE WHEN jsonb_typeof(hashes) <> 'object' OR octet_length(hashes::text) > 262144 THEN false
+    ELSE NOT EXISTS (
+      SELECT 1 FROM jsonb_each(hashes) h
+      WHERE length(h.key) NOT BETWEEN 1 AND 512 OR jsonb_typeof(h.value) <> 'string'
+        OR (h.value #>> '{}') !~ '^[a-f0-9]{16}$'
+    ) END
+$$;
+
 CREATE TABLE public.resume_yjs_states (
   resume_id uuid NOT NULL,
   user_id uuid NOT NULL,
-  state bytea NOT NULL,
-  field_hashes jsonb NOT NULL DEFAULT '{}'::jsonb,
+  revision uuid NOT NULL DEFAULT gen_random_uuid(),
+  state bytea NOT NULL CONSTRAINT resume_yjs_payload_size CHECK (octet_length(state) BETWEEN 1 AND 2097152),
+  field_hashes jsonb NOT NULL DEFAULT '{}'::jsonb
+    CONSTRAINT resume_yjs_hashes CHECK (private.valid_rich_field_hashes(field_hashes)),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT resume_yjs_states_pkey PRIMARY KEY (resume_id),
   CONSTRAINT resume_yjs_states_resume_id_fkey
@@ -23,8 +47,8 @@ CREATE TRIGGER update_resume_yjs_states_updated_at
 
 ALTER TABLE public.resume_yjs_states ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON TABLE public.resume_yjs_states FROM PUBLIC, anon;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.resume_yjs_states TO authenticated;
+REVOKE ALL ON TABLE public.resume_yjs_states FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON TABLE public.resume_yjs_states TO authenticated;
 
 CREATE POLICY resume_yjs_states_select_own
   ON public.resume_yjs_states
@@ -34,117 +58,104 @@ CREATE POLICY resume_yjs_states_select_own
     AND private.current_user_owns_resume(resume_id)
   );
 
-CREATE POLICY resume_yjs_states_insert_own
-  ON public.resume_yjs_states
-  FOR INSERT TO authenticated
-  WITH CHECK (
-    (SELECT auth.uid()) = user_id
-    AND private.current_user_owns_resume(resume_id)
-  );
+-- 仅在正文被独立替换时轮换。普通保存更新 updated_at 和 heads，不能作废首个快照。
+-- 数据库中的简历主键也参与空基线，删稿后复用外部 UUID 不会接受旧请求。
+CREATE TABLE private.resume_yjs_resets (
+  resume_id uuid PRIMARY KEY REFERENCES public.resume_config (resume_id) ON DELETE CASCADE,
+  revision uuid NOT NULL DEFAULT gen_random_uuid()
+);
+REVOKE ALL ON TABLE private.resume_yjs_resets FROM PUBLIC,anon,authenticated;
 
-CREATE POLICY resume_yjs_states_update_own
-  ON public.resume_yjs_states
-  FOR UPDATE TO authenticated
-  USING ((SELECT auth.uid()) = user_id)
-  WITH CHECK (
-    (SELECT auth.uid()) = user_id
-    AND private.current_user_owns_resume(resume_id)
-  );
+CREATE FUNCTION private.resume_yjs_baseline(p_resume_id uuid) RETURNS text
+LANGUAGE sql STABLE SET search_path = '' AS $$
+  SELECT coalesce(s.revision::text, 'empty:' || c.id::text || ':' || coalesce(r.revision::text,'0'))
+  FROM public.resume_config c
+  LEFT JOIN private.resume_yjs_resets r USING (resume_id)
+  LEFT JOIN public.resume_yjs_states s ON s.resume_id=c.resume_id AND s.user_id=c.user_id
+  WHERE c.resume_id=p_resume_id AND c.user_id=auth.uid()
+$$;
+REVOKE ALL ON FUNCTION private.resume_yjs_baseline(uuid) FROM PUBLIC,anon,authenticated;
 
-CREATE POLICY resume_yjs_states_delete_own
-  ON public.resume_yjs_states
-  FOR DELETE TO authenticated
-  USING ((SELECT auth.uid()) = user_id);
-
-CREATE FUNCTION public.get_resume_yjs_state(
-  p_resume_id uuid
-)
-RETURNS TABLE (
-  state text,
-  field_hashes jsonb,
-  updated_at timestamptz
-)
-LANGUAGE sql
-STABLE
-SECURITY INVOKER
-SET search_path = ''
-AS $$
-  SELECT encode(s.state, 'base64'), s.field_hashes, s.updated_at
-  FROM public.resume_yjs_states AS s
-  WHERE s.resume_id = p_resume_id
-    AND s.user_id = (SELECT auth.uid());
+CREATE FUNCTION public.load_resume_yjs_state(p_resume_id uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT jsonb_build_object(
+    'revision',private.resume_yjs_baseline(p_resume_id),
+    'state',replace(encode(s.state,'base64'),chr(10),''),
+    'field_hashes',coalesce(s.field_hashes,'{}'::jsonb))
+  FROM public.resume_config c LEFT JOIN public.resume_yjs_states s
+    ON s.resume_id=c.resume_id AND s.user_id=c.user_id
+  WHERE c.resume_id=p_resume_id AND c.user_id=auth.uid()
 $$;
 
 CREATE FUNCTION public.save_resume_yjs_state(
-  p_resume_id uuid,
-  p_state_base64 text,
-  p_field_hashes jsonb DEFAULT '{}'::jsonb
-)
-RETURNS timestamptz
-LANGUAGE plpgsql
-SECURITY INVOKER
-SET search_path = ''
-AS $$
+  p_resume_id uuid,p_state_base64 text,p_field_hashes jsonb,p_expected_revision text
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' SET lock_timeout = '3s' AS $$
 DECLARE
   owner_id uuid := auth.uid();
-  state_bytes bytea;
-  saved_at timestamptz;
+  baseline text;
+  bytes bytea;
+  next_revision uuid := gen_random_uuid();
 BEGIN
-  IF owner_id IS NULL THEN
-    RAISE EXCEPTION '登录状态已失效，请重新登录' USING ERRCODE = '42501';
+  IF owner_id IS NULL THEN RAISE EXCEPTION 'unauthorized' USING ERRCODE = '42501'; END IF;
+  IF p_state_base64 IS NULL OR length(p_state_base64) NOT BETWEEN 1 AND 2796204
+    OR private.valid_rich_field_hashes(p_field_hashes) IS NOT TRUE THEN
+    RAISE EXCEPTION 'invalid_yjs_state' USING ERRCODE = '22023';
   END IF;
-
-  IF p_state_base64 IS NULL
-     OR length(p_state_base64) = 0
-     OR jsonb_typeof(p_field_hashes) IS DISTINCT FROM 'object' THEN
-    RAISE EXCEPTION '协作状态参数无效' USING ERRCODE = '22023';
+  bytes := decode(p_state_base64,'base64');
+  IF octet_length(bytes) NOT BETWEEN 1 AND 2097152 THEN
+    RAISE EXCEPTION 'invalid_yjs_size' USING ERRCODE = '22023';
   END IF;
-
-  state_bytes := decode(p_state_base64, 'base64');
-
-  IF octet_length(state_bytes) = 0
-     OR octet_length(state_bytes) > 2097152 THEN
-    RAISE EXCEPTION '协作状态大小超出限制' USING ERRCODE = '22023';
+  PERFORM 1
+    FROM public.resume_config WHERE resume_id=p_resume_id AND user_id=owner_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'unauthorized' USING ERRCODE = '42501'; END IF;
+  baseline := private.resume_yjs_baseline(p_resume_id);
+  IF baseline IS DISTINCT FROM p_expected_revision OR baseline IS NULL THEN
+    RAISE EXCEPTION 'yjs_snapshot_changed' USING ERRCODE = '40001';
   END IF;
-
-  PERFORM 1 FROM public.resume_config
-  WHERE resume_id = p_resume_id AND user_id = owner_id
-  FOR SHARE;
-
-  IF NOT FOUND THEN
-    RAISE EXCEPTION '找不到可保存的简历' USING ERRCODE = '42501';
-  END IF;
-
-  INSERT INTO public.resume_yjs_states AS s (
-    resume_id, user_id, state, field_hashes
-  ) VALUES (
-    p_resume_id, owner_id, state_bytes, p_field_hashes
-  )
-  ON CONFLICT (resume_id) DO UPDATE SET
-    state = EXCLUDED.state,
-    field_hashes = EXCLUDED.field_hashes
-  WHERE s.user_id = owner_id
-  RETURNING updated_at INTO saved_at;
-
-  IF saved_at IS NULL THEN
-    RAISE EXCEPTION '找不到可保存的简历' USING ERRCODE = '42501';
-  END IF;
-
-  RETURN saved_at;
+  INSERT INTO public.resume_yjs_states AS s (resume_id,user_id,state,field_hashes,revision)
+    VALUES(p_resume_id,owner_id,bytes,p_field_hashes,next_revision)
+    ON CONFLICT (resume_id) DO UPDATE SET state=excluded.state,
+      field_hashes=excluded.field_hashes,revision=excluded.revision
+    WHERE s.user_id=owner_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'unauthorized' USING ERRCODE = '42501'; END IF;
+  RETURN next_revision;
 END;
 $$;
 
-REVOKE ALL ON FUNCTION
-  public.get_resume_yjs_state(uuid),
-  public.save_resume_yjs_state(uuid, text, jsonb)
-  FROM PUBLIC, anon;
+CREATE FUNCTION private.clear_resume_yjs_state(p_resume_id uuid)
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = '' AS $$
+  -- 其他标签页可能仍持有有效的租约，正文替换成功时在同一事务终止这些旧会话。
+  UPDATE public.resume_comment_collaboration_sessions
+    SET revoked_at=clock_timestamp(),updated_at=clock_timestamp()
+    WHERE resume_id=p_resume_id AND owner_user_id=auth.uid() AND revoked_at IS NULL;
+  INSERT INTO private.resume_yjs_resets(resume_id)
+    SELECT resume_id FROM public.resume_config WHERE resume_id=p_resume_id AND user_id=auth.uid()
+    ON CONFLICT (resume_id) DO UPDATE SET revision=excluded.revision;
+  DELETE FROM public.resume_yjs_states WHERE resume_id=p_resume_id AND user_id=auth.uid()
+$$;
 
-GRANT EXECUTE ON FUNCTION
-  public.get_resume_yjs_state(uuid),
-  public.save_resume_yjs_state(uuid, text, jsonb)
-  TO authenticated;
+-- 独立字段修改（经历打磨等）与旧快照失效同事务，编辑器的日常镜像不走这里。
+CREATE FUNCTION public.save_resume_field_changes(
+  p_resume_id uuid,p_user_id uuid,p_document jsonb,p_config jsonb,
+  p_expected_heads text[],p_expected_updated_at timestamptz
+) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE receipt jsonb;
+BEGIN
+  receipt := public.save_resume_document(p_resume_id,p_user_id,p_document,p_config,p_expected_heads,p_expected_updated_at);
+  PERFORM private.clear_resume_yjs_state(p_resume_id);
+  RETURN receipt;
+END;
+$$;
+GRANT USAGE ON SCHEMA private TO authenticated;
+REVOKE ALL ON FUNCTION private.clear_resume_yjs_state(uuid),
+  public.save_resume_field_changes(uuid,uuid,jsonb,jsonb,text[],timestamptz),
+  public.load_resume_yjs_state(uuid),public.save_resume_yjs_state(uuid,text,jsonb,text)
+  FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.clear_resume_yjs_state(uuid),
+  public.save_resume_field_changes(uuid,uuid,jsonb,jsonb,text[],timestamptz),
+  public.load_resume_yjs_state(uuid),public.save_resume_yjs_state(uuid,text,jsonb,text) TO authenticated;
 
--- 历史版本恢复在同一事务内清除旧 Yjs 状态，下次协作会话按恢复后的正文重新建立。
+-- 只在真正恢复后的首次提交清理，回执重放不得终止恢复后新开的协作。
 CREATE OR REPLACE FUNCTION public.restore_resume_version(
   p_owner uuid, p_resume_id uuid, p_operation uuid, p_target_id bigint,
   p_target_no integer, p_target_revision timestamptz,
@@ -241,8 +252,7 @@ BEGIN
 
   saved := public.save_resume_document(p_resume_id, p_owner, p_document, config, p_expected_heads, p_expected_revision);
 
-  DELETE FROM public.resume_yjs_states
-  WHERE resume_id = p_resume_id AND user_id = p_owner;
+  PERFORM private.clear_resume_yjs_state(p_resume_id);
 
   INSERT INTO public.resume_config_versions(
     user_id, resume_id, version_name, description, milestone_name, source_type, tags,
@@ -270,5 +280,4 @@ BEGIN
     'backup', CASE WHEN p_with_backup THEN to_jsonb(backup) - 'snapshot' END);
 END;
 $$;
-
 COMMIT;

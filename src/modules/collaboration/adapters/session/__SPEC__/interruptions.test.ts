@@ -325,3 +325,34 @@ it('共享前同步时同编号文档实例被替换，不能用旧会话继续�
     form.docManager = doc
   }
 })
+
+it('房主富文本启动失败时释放本次激活并撤销租约', async () => {
+  rich.start.mockRejectedValueOnce(new Error('启动失败'))
+  await expect(get().startSharing(params)).rejects.toThrow('启动失败')
+  expect(doc.disableCollaboration).toHaveBeenCalledExactlyOnceWith(7)
+  expect(leave()[0].hostLeaseId).toBe('host-key')
+})
+
+it.each(['房主', '访客'])(
+  '%s等待富文本初始化期间切换邀请，释放旧激活编号且不关闭新会话',
+  async (role) => {
+    const waiting = deferred<void>()
+
+    rich.start.mockReturnValueOnce(waiting.promise)
+
+    const first = role === '房主' ? get().startSharing(params) : connectGuest()
+
+    await vi.waitFor(() => expect(rich.start).toHaveBeenCalledOnce())
+
+    const next = await get().prepareGuestSession({
+      ...invite,
+      sessionId: 'next',
+    })
+
+    waiting.resolve()
+    await expect(first).rejects.toMatchObject({ code: 'session_changed' })
+    expect(doc.disableCollaboration).toHaveBeenCalledExactlyOnceWith(7)
+    expect(get().sessionId).toBe('next')
+    await get().abortPreparedGuestSession(next)
+  },
+)

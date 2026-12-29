@@ -138,8 +138,8 @@ export class IncompleteShareCreation extends Error {
 }
 
 export class ShareSettingsConflict extends Error {
-  constructor() {
-    super('分享设置已变化，请查看最新状态后再操作')
+  constructor(message = '分享设置已变化，请查看最新状态后再操作') {
+    super(message)
   }
 }
 

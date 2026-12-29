@@ -81,3 +81,51 @@ test('读取异常与并发冲突都不能被当作空快照或保存成功', as
     savePersistedYjsState('cv', new Uint8Array([0, 0]), {}, 'old'),
   ).rejects.toThrow('已更新')
 })
+
+test('真实 SDK 断网和网关错误后重试读取，权限错误与关页保存直接失败', async () => {
+  vi.useFakeTimers()
+
+  try {
+    send
+      .mockClear()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(new Response('unavailable', { status: 503 }))
+      .mockResolvedValueOnce(
+        Response.json({
+          revision: 'empty-token',
+          field_hashes: {},
+          state: null,
+        }),
+      )
+
+    const pending = expect(loadPersistedYjsState('cv')).resolves.toMatchObject({
+      revision: 'empty-token',
+      state: null,
+    })
+
+    await vi.advanceTimersByTimeAsync(3000)
+    await pending
+    expect(send).toHaveBeenCalledTimes(3)
+
+    send.mockResolvedValueOnce(
+      Response.json({ code: '42501' }, { status: 403 }),
+    )
+
+    await expect(loadPersistedYjsState('cv')).rejects.toThrow('读取失败')
+    send.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+
+    await expect(
+      savePersistedYjsState(
+        'cv',
+        new Uint8Array([0, 0]),
+        {},
+        'empty-token',
+        true,
+      ),
+    ).rejects.toThrow('保存失败')
+
+    expect(send).toHaveBeenCalledTimes(5)
+  } finally {
+    vi.useRealTimers()
+  }
+})

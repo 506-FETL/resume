@@ -254,6 +254,22 @@ test('单测与两组 Chromium 并行执行，覆盖率必须等到所有报告�
   )
 })
 
+test('Office 预览独立安装服务器工作区并在 PR 检查实际函数包', () => {
+  const job = workflow('ci').jobs['office-preview']
+
+  assert.equal(job.if, undefined)
+  assert.doesNotMatch(JSON.stringify(job), /secrets\./)
+
+  assert.ok(
+    job.steps.some(({ run }) => run === 'pnpm install --frozen-lockfile'),
+  )
+
+  assert.equal(
+    job.steps.at(-1).run,
+    'node --test tests/office/preview.test.mjs',
+  )
+})
+
 test('发布只依赖受保护的 check，自动入口仅限 main push，手动入口只验证', () => {
   const { check, release } = workflow('ci').jobs
 
@@ -262,6 +278,7 @@ test('发布只依赖受保护的 check，自动入口仅限 main push，手动�
     'database',
     'edge-functions',
     'frontend-coverage',
+    'office-preview',
     'smoke',
     'static',
     'webkit',

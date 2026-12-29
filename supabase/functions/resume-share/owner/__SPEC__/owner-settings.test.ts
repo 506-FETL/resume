@@ -6,7 +6,7 @@ const userId = crypto.randomUUID()
 const shareId = crypto.randomUUID()
 const supabaseUrl = 'https://example.invalid'
 
-async function save(settings: Record<string, unknown>, code?: string) {
+async function save(settings: Record<string, unknown>, code?: string | null) {
   const req = new Request(supabaseUrl, {
     method: 'POST',
     headers: { Authorization: 'Bearer fixture.test.only' },
@@ -36,7 +36,7 @@ async function save(settings: Record<string, unknown>, code?: string) {
 
       writes.push(args)
 
-      return code
+      return code !== undefined
         ? { data: null, error: { code, message: 'internal' } }
         : { data: { settings_revision: 8 }, error: null }
     },
@@ -186,5 +186,31 @@ Deno.test(
     )
 
     assert.ok(!JSON.stringify(writes).includes('test-only'))
+  },
+)
+
+Deno.test(
+  '建链时版本已变化属于明确冲突，数据库缺失错误码时结果未知',
+  async () => {
+    const body = {
+      op: 'create_release',
+      ownerId: userId,
+      password: null,
+      command: { p_operation_id: crypto.randomUUID() },
+    }
+
+    for (const code of ['P0409', 'PS409', '23505']) {
+      const { status, body: result } = await save(body, code)
+
+      assert.equal(status, 409)
+      assert.deepEqual(result, { error: 'share_changed' })
+    }
+
+    for (const code of [null, '']) {
+      const { status, body: result } = await save(body, code)
+
+      assert.equal(status, 500)
+      assert.deepEqual(result, { error: 'unexpected' })
+    }
   },
 )

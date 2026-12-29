@@ -140,6 +140,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           BASE_SHA: ${{ steps.preflight.outputs.base_sha }}
+          SUPABASE_MAINTENANCE_APPROVAL: ${{ vars.SUPABASE_MAINTENANCE_APPROVAL }}
         run: node scripts/deployment/supabase.mjs database
       - name: 按目录差异部署函数并核对版本与鉴权
         if: *pending

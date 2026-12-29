@@ -1,4 +1,5 @@
 begin;
+-- release: maintenance
 
 -- 和追加、重写分支、删除一致，编辑先锁一条会话再锁要改的消息。
 -- 否则正文修改已触发摘要失效、但尚未提交时，另一事务仍可能为旧正文写回摘要。
@@ -53,8 +54,6 @@ begin
   return saved;
 end;
 $$;
-
-drop function public.save_ai_context_checkpoint(uuid,timestamptz,boolean,jsonb,uuid,text,text,integer);
 
 -- 分支重写会删除后续消息及其边界。原地编辑只增加 revision。
 -- 对给定边界比较数量与修订总和，无须传输消息目录或锁定历史记录。
@@ -111,4 +110,30 @@ revoke all on function public.save_ai_context_checkpoint(uuid,timestamptz,boolea
   from public, anon, authenticated;
 grant execute on function public.save_ai_context_checkpoint(uuid,timestamptz,boolean,integer,bigint,uuid,text,text,integer)
   to authenticated;
+
+-- 旧页面传入有序的消息 ID 和修订号。保留这组校验，再复用新版提交点，无须锁定历史消息。
+-- 旧页面全部退出后可删除 p_messages jsonb 的八参重载。
+create or replace function public.save_ai_context_checkpoint(
+  p_id uuid, p_expected timestamptz, p_extend boolean, p_messages jsonb,
+  p_boundary_id uuid, p_summary text, p_fingerprint text, p_tokens integer
+) returns timestamptz language plpgsql security definer set search_path = '' as $$
+declare
+  actual jsonb;
+  revisions bigint;
+begin
+  select jsonb_agg(jsonb_build_object('id',m.id,'revision',m.revision) order by m.created_at,m.id),
+    sum(m.revision) into actual,revisions
+  from public.ai_messages m
+  join public.ai_messages b on b.id = p_boundary_id and b.conversation_id = m.conversation_id and b.user_id = m.user_id
+  left join public.ai_context_checkpoints prior on prior.conversation_id = m.conversation_id and prior.user_id = m.user_id
+  where m.conversation_id = p_id and m.user_id = auth.uid()
+    and (not p_extend or (m.created_at,m.id) > (prior.boundary_created_at,prior.boundary_message_id))
+    and (m.created_at,m.id) <= (b.created_at,b.id);
+  if actual is null or actual is distinct from p_messages then
+    raise exception 'branch_changed' using errcode = 'PS409';
+  end if;
+  return public.save_ai_context_checkpoint(p_id,p_expected,p_extend,jsonb_array_length(actual),
+    revisions,p_boundary_id,p_summary,p_fingerprint,p_tokens);
+end;
+$$;
 commit;

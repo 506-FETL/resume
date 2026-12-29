@@ -51,12 +51,19 @@ export class SupabaseYjsProvider {
 
   private readonly inbox: RichTextInbox
   private readonly doc: Doc
+  private readonly canAnswerSync: () => boolean
   readonly awareness: Awareness
 
-  constructor(inbox: RichTextInbox, doc: Doc, awareness: Awareness) {
+  constructor(
+    inbox: RichTextInbox,
+    doc: Doc,
+    awareness: Awareness,
+    canAnswerSync = () => true,
+  ) {
     this.inbox = inbox
     this.doc = doc
     this.awareness = awareness
+    this.canAnswerSync = canAnswerSync
   }
 
   private readonly update = (bytes: Uint8Array, origin: unknown) => {
@@ -71,16 +78,24 @@ export class SupabaseYjsProvider {
     this.send(
       'awareness',
       encodeAwarenessUpdate(this.awareness, [this.doc.clientID]),
-      target,
+      { target },
     )
   }
 
   private send(
     kind: Packet['kind'],
     bytes: Uint8Array,
-    target?: string,
-    vector?: Uint8Array,
-    replyTo?: string,
+    {
+      target,
+      vector,
+      replyTo,
+      retry,
+    }: {
+      target?: string
+      vector?: Uint8Array
+      replyTo?: string
+      retry?: boolean
+    } = {},
   ) {
     if (!this.connected || this.destroyed) return
 
@@ -109,6 +124,7 @@ export class SupabaseYjsProvider {
         kind,
         target,
         replyTo,
+        retry,
         count,
         index,
         part: encoded.slice(index * PART, (index + 1) * PART),
@@ -151,8 +167,8 @@ export class SupabaseYjsProvider {
     })
   }
 
-  private requestSync() {
-    this.send('step1', encodeStateVector(this.doc))
+  private requestSync(retry?: boolean) {
+    this.send('step1', encodeStateVector(this.doc), { retry })
   }
 
   private receive(sender: string, raw: unknown) {
@@ -240,7 +256,7 @@ export class SupabaseYjsProvider {
       return
     }
     if (kind === 'step1') {
-      if (!data.length) return
+      if (!data.length || !this.canAnswerSync()) return
 
       decodeStateVector(data)
 
@@ -248,8 +264,16 @@ export class SupabaseYjsProvider {
 
       // 无差异时只确认向量，不能把空更新当作接收到了远端正文。
       if (empty(diff))
-        this.send('ack', encodeStateVector(this.doc), sender, undefined, id)
-      else this.send('step2', diff, sender, encodeStateVector(this.doc), id)
+        this.send('ack', encodeStateVector(this.doc), {
+          target: sender,
+          replyTo: id,
+        })
+      else
+        this.send('step2', diff, {
+          target: sender,
+          vector: encodeStateVector(this.doc),
+          replyTo: id,
+        })
 
       this.sendCursor(sender)
 
@@ -282,7 +306,7 @@ export class SupabaseYjsProvider {
   private reply(sender: string, vector: Uint8Array) {
     const diff = encodeStateAsUpdate(this.doc, vector)
 
-    if (!empty(diff)) this.send('update', diff, sender)
+    if (!empty(diff)) this.send('update', diff, { target: sender })
   }
 
   private wake() {
@@ -327,7 +351,7 @@ export class SupabaseYjsProvider {
       if (retried) return
 
       retried = true
-      this.requestSync()
+      this.requestSync(true)
     }
   }
 

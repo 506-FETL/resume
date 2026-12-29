@@ -1,6 +1,7 @@
 begin;
+-- release: maintenance
 
--- 活动由前端按事件类型和来源阶段展示。旧文案、用户备注和已有 StageStatus 枚举保持原值。
+-- 旧页面直接读取恢复活动和面试标题。旧会话退出后可让这两处 label 留空，由前端投影。
 create or replace function public.reopen_tracker_process(
   p_job_id uuid, p_event_id uuid, p_target text, p_date date, p_reason text,
   p_expected_revision bigint, p_expected_archived boolean
@@ -13,6 +14,7 @@ declare
   rounds jsonb;
 begin
   job := private.lock_tracker_workflow(p_job_id);
+  job.interview_sub_stages := coalesce(nullif(job.interview_sub_stages,'null'::jsonb),'[]'::jsonb);
 
   -- 响应丢失后重试已提交的恢复命令只读回现状，同号改意图不能冒充成功。
   select e into prior from jsonb_array_elements(job.activities) e
@@ -41,7 +43,7 @@ begin
     from jsonb_array_elements(job.interview_sub_stages) with ordinality e(r,ord);
   if p_target = 'interview' then
     rounds := rounds || jsonb_build_array(jsonb_build_object(
-      'id',p_event_id,'label','','origin','workflow_resume','status','进行中','start_date',p_date,
+      'id',p_event_id,'label','恢复面试','origin','workflow_resume','status','进行中','start_date',p_date,
       'notes','','order',coalesce((select max((r->>'order')::numeric)+1 from jsonb_array_elements(rounds) r),0)
     ));
   end if;
@@ -58,7 +60,7 @@ begin
   update public.company set status = p_target, archived = false, stage_details = stages,
     interview_sub_stages = rounds, updated_at = now(),
     activities = activities || jsonb_build_array(jsonb_build_object(
-      'id',p_event_id,'type','workflow_resume','label','','at',now(),'note',p_reason,
+      'id',p_event_id,'type','workflow_resume','label','恢复流程','at',now(),'note',p_reason,
       'resume_details',jsonb_build_object(
         'date',p_date,'target',p_target,'ended_detail',ended,'source_stage',ended->'source_stage',
         'history_round_ids',coalesce((

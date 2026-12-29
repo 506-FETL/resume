@@ -1,4 +1,5 @@
 begin;
+-- release: maintenance
 
 -- 设置与归档直接返回本次写入的公开字段。口令仅保留在库内。
 CREATE OR REPLACE FUNCTION public.save_share_settings(
@@ -103,16 +104,33 @@ BEGIN
 END;
 $$;
 
--- 未完成的冻结、待激活链接沿用原检查点。旧版单独冻结的回执只保留防重操作号。
-DROP FUNCTION public.create_resume_share_release_tracked;
-DROP FUNCTION public.create_resume_share_release;
-DROP FUNCTION public.freeze_share_version_tracked;
-DROP FUNCTION public.freeze_share_version;
+-- 旧页面的两个 tracked RPC 仍按 auth.uid() 验证账号并绑定检查点，未跟踪的底层入口不对客户端开放。
+-- 旧页面退出、剩余冻结与待设密操作已处理后，移除两个 tracked RPC、对应底层函数及旧冻结回执表。
+REVOKE EXECUTE ON FUNCTION public.create_resume_share_release, public.publish_resume_share_release,
+  public.freeze_share_version FROM PUBLIC, anon, authenticated;
+
+-- 旧页面直接建链。沿用 Edge 的账户计数，在原函数身份校验之后、建链之前限流。
+-- 保留原有的 26 个参数、权限与检查点提交逻辑，核对和确认已完成操作不计次数。
+DO $legacy$
+DECLARE
+  original text := pg_get_functiondef('public.create_resume_share_release_tracked'::regproc);
+  create_link constant text := 'created_id := public.create_resume_share_release(';
+BEGIN
+  IF strpos(original,create_link) = 0 THEN
+    RAISE EXCEPTION 'unexpected legacy share creation function';
+  END IF;
+  EXECUTE replace(original,create_link,$limit$
+  IF public.consume_resume_share_owner_write(actor,30,60,60) IS NOT TRUE THEN
+    RAISE EXCEPTION USING ERRCODE='PT429', MESSAGE='rate_limited';
+  END IF;
+  $limit$ || create_link);
+END
+$legacy$;
+
 INSERT INTO private.share_creation_checkpoints(user_id, operation_id, resume_id, target_kind, acknowledged_at)
 SELECT f.user_id, f.operation_id, f.resume_id, 'freeze', now()
 FROM private.share_freeze_receipts f JOIN public.resume_config c USING(user_id, resume_id)
 ON CONFLICT (user_id, operation_id) DO NOTHING;
-DROP TABLE private.share_freeze_receipts;
 
 -- 两个入口都先验证简历归属。私有函数只读取该用户的待确认操作。
 CREATE FUNCTION private.inspect_share_creation(
@@ -322,7 +340,6 @@ LANGUAGE sql SECURITY DEFINER SET search_path = '' SET lock_timeout = '3s' AS $$
     p_expected_document_revision
   )
 $$;
-DROP FUNCTION public.publish_resume_share_release;
 
 -- 只有已验明用户身份并完成口令哈希的 Edge 可以调用。冻结、发布、设密在同一事务完成。
 CREATE FUNCTION public.create_share_once(p_owner_id uuid, p_command jsonb, p_password_hash text)

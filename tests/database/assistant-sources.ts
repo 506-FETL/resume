@@ -506,6 +506,16 @@ async function checkRewrite(
       [conversationId, count, revision, answer],
     )
 
+  const legacyCheckpoint = (messages: typeof branch) =>
+    second.query(
+      "select public.save_ai_context_checkpoint($1,null,false,$2::jsonb,$3,'旧页面摘要','v1',8) as result",
+      [conversationId, JSON.stringify(messages), answer],
+    )
+
+  await assert.rejects(legacyCheckpoint([...branch].reverse()), {
+    code: 'PS409',
+  })
+
   await assert.rejects(checkpoint(1, 0), { code: 'PS409' })
   await assert.rejects(checkpoint(2, 1), { code: 'PS409' })
   await admin.query('begin')
@@ -517,6 +527,14 @@ async function checkRewrite(
     )
 
     await second.query("set lock_timeout='500ms'")
+    await second.query('begin')
+
+    try {
+      assert.ok((await legacyCheckpoint(branch)).rows[0].result)
+    } finally {
+      await second.query('rollback')
+    }
+
     assert.ok((await checkpoint(2, 0)).rows[0].result)
     await assert.rejects(checkpoint(2, 0), { code: 'PS409' })
   } finally {

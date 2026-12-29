@@ -89,11 +89,33 @@ export async function checkProfileProjection(client: Client) {
       raw_user_meta_data: external,
     })
 
-    const { rows } = await client.query(
-      "select tgname from pg_trigger where tgrelid = 'auth.users'::regclass and tgname = 'guard_profile_edit'",
+    const legacy = {
+      owner,
+      field: 'full_name',
+      expected: '新名称',
+    }
+
+    await change({
+      ...external,
+      avatar_url: '旧头像',
+      full_name: '旧页面已更新',
+      gresume_profile_edit: legacy,
+    })
+
+    assert.deepEqual(await read(), {
+      full_name: '旧页面已更新',
+      avatar_url: external.avatar_url,
+      raw_user_meta_data: { ...external, full_name: '旧页面已更新' },
+    })
+
+    await client.query('savepoint stale')
+
+    await assert.rejects(
+      change({ ...external, gresume_profile_edit: legacy }),
+      /profile_changed/,
     )
 
-    assert.equal(rows.length, 0)
+    await client.query('rollback to savepoint stale')
 
     await change({ ...external, full_name: '已保存' })
 

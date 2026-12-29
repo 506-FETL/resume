@@ -159,22 +159,26 @@ export function createHostConnector(
         },
       })
 
-      if (generation !== runtime.generation) {
+      try {
+        if (generation !== runtime.generation) {
+          throw new CollaborationOperationError('协作会话已切换', {
+            code: 'session_changed',
+          })
+        }
+
+        await startRichTextSession(runtime, result, options.seedRichText, () =>
+          get().stopSharing({ silent: true, bestEffort: true }),
+        )
+
+        if (!isCurrentHostOperation() || get().phase !== 'connecting') {
+          throw new CollaborationOperationError('协作会话已切换', {
+            code: 'session_changed',
+          })
+        }
+      } catch (error) {
         docManager.disableCollaboration(result.activationId)
 
-        throw new CollaborationOperationError('协作会话已切换', {
-          code: 'session_changed',
-        })
-      }
-
-      await startRichTextSession(runtime, result, options.seedRichText, () =>
-        get().stopSharing({ silent: true, bestEffort: true }),
-      )
-
-      if (!isCurrentHostOperation() || get().phase !== 'connecting') {
-        throw new CollaborationOperationError('协作会话已切换', {
-          code: 'session_changed',
-        })
+        throw error
       }
 
       set(

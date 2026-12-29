@@ -46,8 +46,8 @@ export async function saveHistoryVersion(
 
   assertCurrent?.(owner)
 
-  if (['PS409', 'PS410', '42501'].includes(error?.code ?? '')) {
-    if (operation) quickSaves.delete(key)
+  if (['PS409', 'PS410', '23505', '42501'].includes(error?.code ?? '')) {
+    if (operation && quickSaves.get(key) === operation) quickSaves.delete(key)
     if (error?.code === '42501')
       throw new Error('当前账号无法保存这份简历或关联岗位')
 

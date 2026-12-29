@@ -14,11 +14,9 @@ export function collectHostMirrorUpdates(
   dirtyKeys: ReadonlySet<string>,
   currentData: FormDataMap,
   extensions: Extensions,
-): RichFieldMirrorUpdate[] {
-  if (dirtyKeys.size === 0) {
-    return []
-  }
-
+) {
+  // Yjs 与 Automerge 分开传输，尚未收到条目结构的键留给下一次镜像。
+  const unmatched = new Set(dirtyKeys)
   const updates: RichFieldMirrorUpdate[] = []
 
   for (const entry of RICH_FIELDS) {
@@ -35,6 +33,8 @@ export function collectHostMirrorUpdates(
         continue
       }
 
+      unmatched.delete(key)
+
       const fragment = session.getFieldFragment(key)
       const nextHtml = fragmentToHtml(fragment, extensions)
 
@@ -49,5 +49,5 @@ export function collectHostMirrorUpdates(
     }
   }
 
-  return updates
+  return { updates, unmatched }
 }

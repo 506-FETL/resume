@@ -196,8 +196,29 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
             '20261223083000_ats_report_progress',
             '20261223093000_ats_progress_receipts',
             '20261223102000_ats_adoption',
-            '20261229010000_resume_yjs_states',
           ])
+
+          await admin.query('savepoint old_editor')
+
+          await admin.query(`
+            insert into auth.users(id) values ('00000000-0000-4000-8000-000000000899');
+            select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000899',true);
+            insert into public.resume_config(user_id,resume_id) values(auth.uid(),gen_random_uuid());
+            insert into public.resume_comment_scopes(kind,owner_user_id,resume_id,anchor_document,document_hash,projection_reference_date)
+            select 'working',auth.uid(),resume_id,'{"nodes":[]}',repeat('a',64),current_date
+            from public.resume_config where user_id=auth.uid();
+            insert into public.resume_comment_collaboration_sessions(session_id,resume_id,scope_id,owner_user_id,expires_at)
+            select 'running-editor-session', resume_id,id,auth.uid(),now()+interval '10 minutes'
+            from public.resume_comment_scopes where owner_user_id=auth.uid();
+          `)
+
+          await assert.rejects(
+            applyInTransaction(admin, ['20261229010000_resume_yjs_states']),
+            { code: '55006' },
+          )
+
+          await admin.query('rollback to savepoint old_editor')
+          await applyInTransaction(admin, ['20261229010000_resume_yjs_states'])
 
           await checkAtsProgress(admin, (files) =>
             applyInTransaction(admin, files),
@@ -437,7 +458,6 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
           '20261223091000_history_write_receipts',
           '20261223100000_version_write_grants',
           '20261229010000_resume_yjs_states',
-          '20261229031000_resume_yjs_revision',
         ])
 
         await admin.query(
@@ -451,6 +471,13 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
           '20261229111000_history_snapshot',
           '20261229115000_history_restore_projection',
         ])
+
+        await admin.query(
+          await readFile(
+            new URL('./history-quick-replay.sql', import.meta.url),
+            'utf8',
+          ),
+        )
 
         await admin.query(
           await readFile(

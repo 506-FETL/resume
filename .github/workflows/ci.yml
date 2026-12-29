@@ -74,6 +74,22 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  office-preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env: *test-env
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - run: pnpm install --frozen-lockfile
+      - name: 安装 Vercel Node 构建器
+        run: npm install --prefix "$RUNNER_TEMP/office" --ignore-scripts --no-audit --no-fund @vercel/node@33.0.0 @vercel/build-utils@15.6.0
+      - name: 从独立函数包渲染 DOCX 和 XLSX 并核对 PDF 中文正文
+        env:
+          OFFICE_BUILDER_ROOT: ${{ runner.temp }}/office
+        run: node --test tests/office/preview.test.mjs
+
   edge-functions:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -226,6 +242,7 @@ jobs:
       - edge-functions
       - database
       - frontend-coverage
+      - office-preview
       - smoke
       - webkit
     if: always()
@@ -234,7 +251,7 @@ jobs:
     steps:
       - env:
           RESULTS: ${{ join(needs.*.result, ',') }}
-        run: test "$RESULTS" = 'success,success,success,success,success,success,success'
+        run: test "$RESULTS" = 'success,success,success,success,success,success,success,success'
 
   release:
     needs: check

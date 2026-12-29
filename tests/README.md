@@ -73,6 +73,20 @@ docker stop gresume-test-db
 
 需要排查时，在当前站点控制台运行 `sessionStorage.setItem('gresume:diagnostics', '1')` 后刷新。复现后用 `window.gresumeDiagnostics()` 读取本页最新 100 条样本。`request` 是 Supabase 返回响应头的耗时，`save` 是云端简历事务到校验回执的耗时，`lcp` 是浏览器报告的候选值。渲染、脚本、入口和未处理的 Promise 异常仅记类型。无 URL、文本、身份或错误栈，不发送到外部。运行 `sessionStorage.removeItem('gresume:diagnostics')` 后刷新关闭。刷新也会清空样本。
 
+## Office 预览
+
+PR 中的 `office-preview` 作业安装完整工作区依赖，用与部署相同的文件规则打包函数。测试从独立解压目录加载入口、字体和 WASM，读回 DOCX、XLSX 导出 PDF 的中文正文，验证匿名和无权响应，再请求 PNG 与指定工作表。输入由测试生成，不读取用户文件。
+
+本机已安装完整工作区依赖时，可在独立目录安装构建器并复验。
+
+```bash
+office_tools=$(mktemp -d)
+npm install --prefix "$office_tools" --ignore-scripts --no-audit --no-fund @vercel/node@33.0.0 @vercel/build-utils@15.6.0
+OFFICE_BUILDER_ROOT="$office_tools" node --test tests/office/preview.test.mjs
+```
+
+`tests/office/verify-preview.mjs` 只用于有合成下载服务的独立 Preview。将地址设为 `OFFICE_PREVIEW_ORIGIN`，通过标准输入传入临时测试值。不要传入实际项目的登录令牌或使用生产库。
+
 ## 生产发布门禁
 
 执行 `node --test tests/deployment/*.test.mjs`，使用模拟的 GitHub、Vercel 和 Supabase 响应检查发布顺序、故障拦截和恢复。SQL 测试核对注释、函数签名、新对象授权与旧权限保护。版本测试检查巡检失败后的跨提交补发、标签冲突、错误脱敏和回执丢失。执行 `pnpm format:check` 可核对当前仓库的生成结果。完整迁移重放只在隔离环境执行，设置 MIGRATION_BASE 为 Git 基线 SHA 后可验证新增迁移对旧数据的影响。生产配置、域名核对和失败恢复见[生产发布与恢复](../docs/production-deployment.md)。

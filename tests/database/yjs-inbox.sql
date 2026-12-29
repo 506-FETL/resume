@@ -24,19 +24,41 @@ begin
     values(room,guest,'editor',2,guest_lease,now()+interval '1 hour');
   insert into public.resume_comment_collaboration_member_leases(session_id,user_id,protocol_version,member_lease_id,expires_at)
     values(room,guest,2,guest_lease,now()+interval '1 hour');
+  assert to_regprocedure('public.open_automerge_peer(text,uuid,text,smallint,uuid,jsonb)') is null,
+    '旧标签页不能打开公开 Yjs 会话的前置收件箱';
   assert not has_function_privilege('anon','public.send_resume_yjs_packet(uuid,jsonb)','execute');
   set local role authenticated;
-  host_box := (public.open_automerge_peer(room,resume,'h',2::smallint,host_lease)->>'inboxId')::uuid;
+  host_box := (public.open_resume_editor_inbox(room,resume,'h',2::smallint,host_lease)->>'inboxId')::uuid;
   perform public.refresh_automerge_peer(host_box);
   perform set_config('request.jwt.claim.sub',guest::text,true);
-  guest_box := (public.open_automerge_peer(room,resume,'g',2::smallint,guest_lease)->>'inboxId')::uuid;
+  guest_box := (public.open_resume_editor_inbox(room,resume,'g',2::smallint,guest_lease)->>'inboxId')::uuid;
   perform public.refresh_automerge_peer(guest_box);
-  second_box := (public.open_automerge_peer(room,resume,'other-tab',2::smallint,guest_lease,'{"role":"host"}')->>'inboxId')::uuid;
+  second_box := (public.open_resume_editor_inbox(room,resume,'other-tab',2::smallint,guest_lease,'{"role":"host"}')->>'inboxId')::uuid;
   perform public.refresh_automerge_peer(second_box);
   perform public.send_resume_yjs_packet(guest_box,'{"kind":"step1","part":"vector"}');
   reset role;
   assert (select count(*) from realtime.messages)=1, '首次同步不向所有成员广播';
   assert (select topic from realtime.messages)='automerge:inbox:'||host_box, '伪造的房主身份不能改变收件人';
+  delete from realtime.messages;
+  -- 房主仍持有租约但无响应，下一次握手仅向另一名可编辑成员发送。
+  set local role authenticated;
+  perform public.send_resume_yjs_packet(guest_box,'{"kind":"step1","part":"vector","retry":true}');
+  reset role;
+  assert (select count(*) from realtime.messages)=1;
+  assert (select topic from realtime.messages)='automerge:inbox:'||second_box, '重试不能继续发给无响应的房主';
+  delete from realtime.messages;
+  update private.automerge_peers set expires_at=clock_timestamp()+interval '1 second' where inbox_id=guest_box;
+  perform set_config('request.jwt.claim.sub',own::text,true);
+  set local role authenticated;
+  perform public.send_resume_yjs_packet(host_box,'{"kind":"step1","part":"vector"}');
+  reset role;
+  assert (select topic from realtime.messages)='automerge:inbox:'||second_box, '优先选择最近有心跳的可编辑成员';
+  delete from realtime.messages;
+  update private.automerge_peers set expires_at=clock_timestamp()+interval '45 seconds' where inbox_id=guest_box;
+  perform set_config('request.jwt.claim.sub',guest::text,true);
+  set local role authenticated;
+  perform public.send_resume_yjs_packet(guest_box,'{"kind":"step1","part":"vector"}');
+  reset role;
   update public.resume_comment_collaboration_members set role='viewer' where session_id=room and user_id=guest;
   set local role authenticated;
   begin

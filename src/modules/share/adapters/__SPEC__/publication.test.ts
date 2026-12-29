@@ -132,6 +132,16 @@ it('相同请求只发一次，退登后同链接的新版本不能拿到旧发�
   )
 })
 
+it('更新分享时原稿版本已变化，提示重新发布并刷新分享状态', async () => {
+  resolveRequest.mockReturnValueOnce({ error: { code: 'P0409' } })
+
+  const publish = publishResumeShareRelease(created, frozen, context())
+
+  await expect(publish).rejects.toBeInstanceOf(ShareSettingsConflict)
+  await expect(publish).rejects.toThrow('版本已变化')
+  expect(db.from).not.toHaveBeenCalled()
+})
+
 it('缺失回执不查询，读回的批次、目标、账户、修订不符均不报告成功', async () => {
   const publish = () => publishResumeShareRelease(created, frozen, context())
 

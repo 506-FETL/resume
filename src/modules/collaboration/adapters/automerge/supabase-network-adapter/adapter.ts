@@ -128,7 +128,7 @@ export class SupabaseNetworkAdapter extends NetworkAdapter {
       throw new Error('协作租约缺失')
     }
 
-    const { data, error } = await supabase.rpc('open_automerge_peer', {
+    const { data, error } = await supabase.rpc('open_resume_editor_inbox', {
       p_session_id: this.sessionId,
       p_resume_id: this.resumeId,
       p_peer_id: String(this.peerId),

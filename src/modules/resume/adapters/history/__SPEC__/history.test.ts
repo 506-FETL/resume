@@ -82,6 +82,24 @@ it('快捷保存在一次事务中冻结活动版本，丢响应后重试同一�
   )
 })
 
+it.each(['23505', 'PS409'])(
+  '快捷保存遇到 %s 明确冲突后重试采用新操作号',
+  async (code) => {
+    reject('操作号冲突', { code })
+
+    await expect(
+      mutations.createNextResumeVersion(id, '冲突版本'),
+    ).rejects.toThrow('刷新')
+
+    respond(false)
+    await mutations.createNextResumeVersion(id, '冲突版本')
+
+    expect(db.rpc.mock.calls[1][1].p_operation).not.toBe(
+      db.rpc.mock.calls[0][1].p_operation,
+    )
+  },
+)
+
 it.each(['manual', 'ai_optimize'] as const)(
   '保存 %s 只提交正文摘要和修订用于去重，不保留浏览器操作日志',
   async (source_type) => {

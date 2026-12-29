@@ -1,4 +1,8 @@
 BEGIN;
+-- release: maintenance
+
+-- 旧页面只有在打开 Automerge 收件箱后才会启动公开 Yjs。切换入口，避免缓存旧页重新接入。
+ALTER FUNCTION public.open_automerge_peer(text,uuid,text,smallint,uuid,jsonb) RENAME TO open_resume_editor_inbox;
 
 -- 文档和富文本共用已授权的私有收件箱。禁止旧频道通过宽泛的 Realtime 策略。
 CREATE POLICY yjs_legacy_read_guard ON realtime.messages AS RESTRICTIVE
@@ -55,14 +59,19 @@ BEGIN
   END IF;
 
   FOR recipient IN
-    SELECT p.inbox_id FROM private.automerge_peers p
-    WHERE p.session_id = sender.session_id AND p.inbox_id <> sender.inbox_id
-      AND p.ready AND p.expires_at > clock_timestamp()
-      AND (target IS NULL OR p.peer_id = target)
-      AND (kind NOT IN ('step1','step2','ack') OR sender.metadata->>'role'='host' OR p.metadata->>'role'='host')
-      AND private.automerge_lease_valid(p.session_id, p.user_id, p.lease_id)
-    -- 首次同步只向一个成员发请求，优先房主。角色由 open_automerge_peer 填入。
-    ORDER BY (p.metadata->>'role' = 'host') DESC, p.peer_id
+    -- 房主优先，其次按最近心跳。无响应时将第一候选排到末尾，只剩一人时仍可重试。
+    WITH eligible AS (
+      SELECT p.inbox_id, row_number() OVER (
+        ORDER BY (p.metadata->>'role' = 'host') DESC, p.expires_at DESC, p.peer_id
+      ) AS priority
+      FROM private.automerge_peers p
+      WHERE p.session_id = sender.session_id AND p.inbox_id <> sender.inbox_id
+        AND p.ready AND p.expires_at > clock_timestamp()
+        AND (target IS NULL OR p.peer_id = target)
+        AND private.automerge_lease_valid(p.session_id, p.user_id, p.lease_id)
+    )
+    SELECT inbox_id FROM eligible
+    ORDER BY (kind='step1' AND p_packet->'retry' = 'true'::jsonb AND priority=1) IS TRUE, priority
     LIMIT CASE WHEN kind = 'step1' THEN 1 ELSE NULL END
   LOOP
     PERFORM realtime.send(jsonb_build_object(

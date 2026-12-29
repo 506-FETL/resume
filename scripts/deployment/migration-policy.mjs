@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import pg from 'libpg-query'
 
@@ -151,7 +152,7 @@ function additive(stmt, created) {
   )
 }
 
-export function checkMigration(sql, file = 'SQL') {
+function statements(sql, file) {
   let stmts
 
   try {
@@ -160,13 +161,17 @@ export function checkMigration(sql, file = 'SQL') {
     throw new Error(file + ' 无法解析迁移，请检查 PostgreSQL 17 语法')
   }
 
+  return stmts.map(({ stmt }) => stmt)
+}
+
+export function checkMigration(sql, file = 'SQL') {
   const created = {
     functions: new Set(),
     tables: new Map(),
     columns: new Map(),
   }
 
-  for (const { stmt } of stmts)
+  for (const stmt of statements(sql, file))
     assert(
       additive(stmt, created),
       file +
@@ -176,7 +181,49 @@ export function checkMigration(sql, file = 'SQL') {
     )
 }
 
-export function checkPending(files) {
-  for (const file of files)
-    checkMigration(readFileSync('supabase/migrations/' + file, 'utf8'), file)
+// 独立演练可以执行声明过的维护事务。普通增量检查始终拒绝收权、删除等语句。
+export function inspectPending(files) {
+  const maintenance = []
+  const hash = createHash('sha256')
+
+  for (const file of files) {
+    const sql = readFileSync('supabase/migrations/' + file, 'utf8')
+
+    hash.update(file).update('\0').update(sql).update('\0')
+
+    if (!/^begin;\r?\n-- release: maintenance\r?\n/i.test(sql)) {
+      checkMigration(sql, file)
+      continue
+    }
+
+    const stmts = statements(sql, file)
+
+    assert(
+      stmts[0]?.TransactionStmt?.kind === 'TRANS_STMT_BEGIN' &&
+        stmts.at(-1)?.TransactionStmt?.kind === 'TRANS_STMT_COMMIT' &&
+        stmts.slice(1, -1).every((stmt) => !stmt.TransactionStmt),
+      file + ' 必须是单个完整的维护事务',
+    )
+
+    maintenance.push(file)
+  }
+
+  return { maintenance, digest: hash.digest('hex') }
+}
+
+export function checkPending(files, sha, approval) {
+  const { maintenance, digest } = inspectPending(files)
+
+  if (!maintenance.length) return
+
+  // 授权只对应本次 main 提交和实际待执行清单。中途失败、账本变化后重新审核。
+  assert(
+    /^[a-f0-9]{40}$/.test(sha) &&
+      sha !== '0'.repeat(40) &&
+      approval === sha + ':' + digest,
+    '须在独立维护窗口核准当前提交和迁移清单。待执行 ' +
+      files.join(', ') +
+      '。清单摘要 ' +
+      digest,
+  )
 }
