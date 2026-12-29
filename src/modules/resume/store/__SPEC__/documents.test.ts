@@ -135,6 +135,51 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+it('连续输入只在防抖到期时捕获最后一稿，手动保存不重复入队', async () => {
+  vi.useFakeTimers()
+  await state().loadResumeData('cloud')
+  manager.cloneDocument.mockClear()
+  manager.saveToSupabase.mockClear()
+
+  for (const name of ['小', '小林', '小林同学'])
+    state().updateForm('basics', { name })
+
+  expect(manager.cloneDocument).not.toHaveBeenCalled()
+  await vi.runAllTimersAsync()
+  expect(manager.cloneDocument).toHaveBeenCalledOnce()
+
+  expect(manager.saveToSupabase.mock.calls[0][1].config.basics.name).toBe(
+    '小林同学',
+  )
+
+  await state().manualSync()
+  expect(manager.saveToSupabase).toHaveBeenCalledOnce()
+})
+
+it('自动保存中继续输入仍按防抖等待，手动和离开同时提交同一修订只写一次', async () => {
+  vi.useFakeTimers()
+  await state().loadResumeData('cloud')
+  manager.saveToSupabase.mockClear()
+  manager.cloneDocument.mockClear()
+
+  manager.saveToSupabase.mockImplementationOnce(async () => {
+    state().updateForm('basics', { name: '第二稿' })
+  })
+
+  state().updateForm('basics', { name: '第一稿' })
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(manager.saveToSupabase).toHaveBeenCalledOnce()
+  expect(state().pendingChanges).toBe(true)
+  await Promise.all([state().manualSync(), state().flushPendingChanges()])
+  await vi.runAllTimersAsync()
+  expect(manager.saveToSupabase).toHaveBeenCalledTimes(2)
+  expect(manager.cloneDocument).toHaveBeenCalledTimes(2)
+
+  expect(manager.saveToSupabase.mock.calls[1][1].config.basics.name).toBe(
+    '第二稿',
+  )
+})
+
 it('合并表单、显隐和外观到文档，保存时使用更新后的绑定和字段', async () => {
   await state().loadResumeData('cloud')
 

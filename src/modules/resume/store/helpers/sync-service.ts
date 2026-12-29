@@ -18,10 +18,7 @@ import {
   mergeSnapshotAppearance,
 } from '@/modules/resume/domain/snapshot'
 import useResumeConfigStore from '../config'
-import {
-  ONLINE_SYNC_DELAY,
-  SYNC_DELAY,
-} from '@/modules/resume/store/persistence-settings'
+import { SYNC_DELAY } from '@/modules/resume/store/persistence-settings'
 import useCurrentResumeStore from '../current'
 
 export type EditorMode = 'online' | 'offline' | null
@@ -34,45 +31,23 @@ export interface ResumeLoadResult {
 }
 
 let syncTimer: ReturnType<typeof setTimeout> | null = null
-let onlineSyncTimer: ReturnType<typeof setTimeout> | null = null
 
 export function clearSyncTimers() {
-  if (syncTimer) {
-    clearTimeout(syncTimer)
-    syncTimer = null
-  }
-  if (onlineSyncTimer) {
-    clearTimeout(onlineSyncTimer)
-    onlineSyncTimer = null
-  }
+  if (syncTimer) clearTimeout(syncTimer)
+
+  syncTimer = null
 }
 
-export function scheduleOfflinePersist(flushFn: () => Promise<void>) {
-  if (syncTimer) {
-    clearTimeout(syncTimer)
-  }
+export function schedulePersist(get: StoreApi<ResumeState>['getState']) {
+  clearSyncTimers()
 
   syncTimer = setTimeout(() => {
     syncTimer = null
 
-    flushFn().catch((error) =>
-      console.warn('Offline resume persistence failed:', error),
-    )
+    get()
+      .flushPendingChanges('auto')
+      .catch(() => console.warn('简历自动保存失败'))
   }, SYNC_DELAY)
-}
-
-export function scheduleOnlinePersist(flushFn: () => Promise<void>) {
-  if (onlineSyncTimer) {
-    clearTimeout(onlineSyncTimer)
-  }
-
-  onlineSyncTimer = setTimeout(() => {
-    onlineSyncTimer = null
-
-    flushFn().catch((error) =>
-      console.warn('Online resume persistence failed:', error),
-    )
-  }, ONLINE_SYNC_DELAY)
 }
 
 export function ensureSection<T extends keyof AutomergeResumeDocument>(
@@ -124,9 +99,7 @@ export function applyResumeChange(
     freshState.mode === 'offline' ||
     isOfflineResumeId(resumeId)
   ) {
-    const persist = get().capturePersistRequest()
-
-    if (persist) scheduleOfflinePersist(persist)
+    schedulePersist(get)
 
     return
   }
@@ -152,9 +125,7 @@ export function applyResumeChange(
   }
 
   // 4. 在线模式：调度延时自动保存
-  const persist = get().capturePersistRequest()
-
-  if (persist) scheduleOnlinePersist(persist)
+  schedulePersist(get)
 }
 
 export async function getCloudAppearanceSource(resumeId: string): Promise<{
@@ -233,13 +204,15 @@ export function buildResumeConfigPayload(
     ? mapSourceToPersistedSnapshot(source)
     : getPersistedSnapshot(state)
 
-  const snapshot = shouldPersistAppearance(state, source)
+  const withAppearance = shouldPersistAppearance(state, source)
+
+  const snapshot = withAppearance
     ? mergeSnapshotAppearance(baseSnapshot, useResumeConfigStore.getState())
     : baseSnapshot
 
   const { templateBinding, ...payload } = snapshot
 
-  if (shouldPersistAppearance(state, source)) {
+  if (withAppearance) {
     return {
       ...payload,
       template_binding: templateBinding,

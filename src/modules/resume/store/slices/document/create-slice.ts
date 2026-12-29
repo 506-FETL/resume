@@ -21,7 +21,7 @@ import {
 } from '@/modules/resume/domain/snapshot'
 import {
   getCloudAppearanceSource,
-  scheduleOnlinePersist,
+  schedulePersist,
 } from '@/modules/resume/store/helpers/sync-service'
 import { documentDefaults, ResumeLoadSupersededError } from './defaults'
 import { loadOfflineDocument } from './offline'
@@ -51,10 +51,6 @@ export function createDocumentSlice(
         if (!isCurrentRequest()) throw new ResumeLoadSupersededError()
       }
 
-      // 切文档前先落盘；失败时保留旧文档和 pending/error，允许显式重试。
-      await get().flushPendingChanges()
-      assertCurrentRequest()
-
       let conflict: OfflineDocumentConflict | undefined
 
       try {
@@ -71,22 +67,9 @@ export function createDocumentSlice(
 
       assertCurrentRequest()
 
-      // 等待目标旧保存期间，源文档仍会接收协作变更。最后一次稳定 flush
-      // 必须紧邻销毁；await 返回的微任务间隙若又产生变更，则继续落盘。
-      let hasPendingPersistableChanges: boolean
-
-      do {
-        await get().flushPendingChanges()
-        assertCurrentRequest()
-
-        const current = get()
-
-        hasPendingPersistableChanges =
-          current.isInitialized &&
-          current.pendingChanges &&
-          (current.mode === 'offline' ||
-            current.docManager?.canPersist() === true)
-      } while (hasPendingPersistableChanges)
+      // 等待目标旧写入时，原文档仍可编辑。最后统一提交，失败则保留原会话。
+      await get().flushPendingChanges()
+      assertCurrentRequest()
 
       const { docManager, cleanupFns } = get()
 
@@ -193,9 +176,7 @@ export function createDocumentSlice(
                     )
                 }
 
-                const persist = next.capturePersistRequest()
-
-                if (persist) scheduleOnlinePersist(persist)
+                schedulePersist(get)
               }
             }
 

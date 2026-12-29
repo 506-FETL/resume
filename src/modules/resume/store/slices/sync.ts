@@ -1,7 +1,6 @@
 import { registerOfflineActivity } from '../offline-activity'
 import type { StoreApi } from 'zustand'
 import type { ResumeState } from '../form'
-import cloneDeep from 'es-toolkit/compat/cloneDeep'
 import { notifyWorkingDocumentPersisted } from '@/modules/resume/application/working-document-sync'
 import { createResumeSaveQueue } from '@/modules/resume/application/save-queue'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
@@ -21,7 +20,7 @@ export interface SyncSlice {
   pendingChanges: boolean
 
   capturePersistRequest: () => (() => Promise<void>) | null
-  flushPendingChanges: () => Promise<void>
+  flushPendingChanges: (mode?: 'auto') => Promise<void>
   waitForResumePersist: (resumeId: string) => Promise<void>
   syncToSupabase: () => Promise<void>
   manualSync: () => Promise<void>
@@ -69,18 +68,15 @@ export function createSyncSlice(
 
     // doc 的字段视图不可变，但 save() 会读取共享后端的新变化；排队前必须 clone。
     const doc = sourceDoc ? manager!.cloneDocument(sourceDoc) : undefined
-    // 普通表单与外观也必须在切换前深拷贝。
-    const snapshot = offline ? cloneDeep(getPersistedSnapshot(state)) : null
+    const snapshot = offline ? getPersistedSnapshot(state) : null
 
-    const payload = offline
-      ? null
-      : cloneDeep(buildResumeConfigPayload(state, doc))
+    const payload = offline ? null : buildResumeConfigPayload(state, doc)
 
     const isCurrent = (current: ResumeState) =>
       current.currentResumeId === resumeId &&
       current.documentSessionId === session
 
-    const persist = queue.capture(resumeId, async () => {
+    return queue.capture(resumeId, async () => {
       set((current) => (isCurrent(current) ? { isSyncing: true } : {}))
 
       try {
@@ -136,25 +132,17 @@ export function createSyncSlice(
         throw error
       }
     })
-
-    if (!offline) return persist
-
-    return () => {
-      const current = get()
-
-      // 已经入队的保存可在卸载后完成，旧定时器不能再提交已被替代的草稿。
-      if (!isCurrent(current) || current.documentChangeRevision !== revision)
-        return Promise.resolve()
-
-      return persist()
-    }
   }
 
-  return {
-    ...syncDefaults,
-    capturePersistRequest,
+  let saving:
+    | { session: number; revision: number; task: Promise<void> }
+    | undefined
 
-    flushPendingChanges: async () => {
+  async function flushPendingChanges(mode?: 'auto' | 'force') {
+    const session = get().documentSessionId
+
+    // 保存中仍能输入。只在确有新修改时继续提交，切换会话后立即停止。
+    do {
       clearSyncTimers()
 
       const state = get()
@@ -162,41 +150,54 @@ export function createSyncSlice(
       if (state.documentWriteFailed)
         throw new Error(state.syncError ?? '文档同步失败，请重新打开')
 
-      const persist = state.pendingChanges ? capturePersistRequest() : null
+      const revision = state.documentChangeRevision
 
-      await (persist?.() ??
-        (state.currentResumeId ? queue.current(state.currentResumeId) : null))
+      if (saving?.session === session && saving.revision === revision) {
+        await saving.task
+        continue
+      }
 
-      // 切换等待期间仍可能输入；卸载已改变 session 时只保存捕获的旧快照。
-      if (
-        persist &&
-        get().documentSessionId === state.documentSessionId &&
-        get().pendingChanges
-      )
-        await get().flushPendingChanges()
-    },
+      const persist =
+        mode === 'force' || state.pendingChanges
+          ? capturePersistRequest()
+          : null
 
-    waitForResumePersist: queue.waitForResumePersist,
+      if (!persist) {
+        if (state.currentResumeId) await queue.current(state.currentResumeId)
 
-    syncToSupabase: async () => {
-      const session = get().documentSessionId
+        return
+      }
+
+      const task = persist()
+
+      saving = { session, revision, task }
 
       try {
-        do {
-          const persist = capturePersistRequest()
-
-          if (!persist) return
-
-          await persist()
-        } while (get().documentSessionId === session && get().pendingChanges)
-      } catch {
-        // capture request 已保留 pending/error；手动保存沿用状态检查接口。
+        await task
+      } finally {
+        if (saving?.task === task) saving = undefined
       }
-    },
+    } while (
+      mode !== 'auto' &&
+      get().documentSessionId === session &&
+      get().pendingChanges
+    )
+  }
 
-    manualSync: async () => {
-      clearSyncTimers()
-      await get().syncToSupabase()
-    },
+  async function sync(force: boolean) {
+    try {
+      await flushPendingChanges(force ? 'force' : undefined)
+    } catch {
+      // 手动保存和协作入口从 store 读取未保存状态与错误。
+    }
+  }
+
+  return {
+    ...syncDefaults,
+    capturePersistRequest,
+    flushPendingChanges,
+    waitForResumePersist: queue.waitForResumePersist,
+    syncToSupabase: () => sync(true),
+    manualSync: () => sync(false),
   }
 }

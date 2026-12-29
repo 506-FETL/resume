@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-import { shallow } from 'zustand/shallow'
 import {
   resolveResumeTemplateBinding,
   type ResumeTemplateBinding,
@@ -92,7 +91,7 @@ export const useTemplateSwitchStore = create<TemplateSwitchState>(
       if (get().open)
         set({ selectedBinding: resolveResumeTemplateBinding(binding) })
     },
-    applyTemplate({ binding, snapshot }) {
+    applyTemplate(binding) {
       get().synchronizeSession()
 
       const { sessionKey, selectedBinding, open } = get()
@@ -103,15 +102,6 @@ export const useTemplateSwitchStore = create<TemplateSwitchState>(
         !sessionKey ||
         !sameTemplateBinding(selectedBinding, binding) ||
         sameTemplateBinding(live.templateBinding, binding)
-      )
-        return false
-
-      // 表单与外观按不可变引用更新。外部换模板不影响已预览的正文。
-      if (
-        !shallow(
-          { ...snapshot, templateBinding: undefined },
-          { ...live.getPersistedSnapshot(), templateBinding: undefined },
-        )
       )
         return false
 

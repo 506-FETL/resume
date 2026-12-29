@@ -1,4 +1,3 @@
-import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 
 export interface TemplateSwitchUndoRecord {
@@ -17,10 +16,7 @@ export interface TemplateSwitchState {
   openDialog: (origin?: TemplateSwitchState['origin']) => boolean
   closeDialog: () => void
   selectTemplate: (binding: ResumeTemplateBinding) => void
-  applyTemplate: (input: {
-    binding: ResumeTemplateBinding
-    snapshot: PersistedResumeSnapshot
-  }) => boolean
+  applyTemplate: (binding: ResumeTemplateBinding) => boolean
   undoTemplate: (record?: TemplateSwitchUndoRecord | null) => boolean
   synchronizeSession: () => void
 }

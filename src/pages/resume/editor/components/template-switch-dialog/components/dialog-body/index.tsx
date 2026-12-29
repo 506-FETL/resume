@@ -79,7 +79,7 @@ export default function TemplateSwitchDialogBody() {
 
   const apply = () => {
     if (!ready || !binding) return
-    if (!state.applyTemplate({ binding, snapshot })) {
+    if (!state.applyTemplate(binding)) {
       toast.error('暂未更换模板，请等待最新预览就绪后重试')
 
       return

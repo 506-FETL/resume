@@ -100,10 +100,7 @@ const form = useResumeStore.getState
 const state = picker.getState
 const write = vi.fn()
 
-const previewSnapshot = () => form().getPersistedSnapshot()
-
-const apply = (snapshot = previewSnapshot()) =>
-  state().applyTemplate({ binding: candidate, snapshot })
+const apply = () => state().applyTemplate(candidate)
 
 const button = (name: string) => screen.getByRole('button', { name })
 
@@ -178,10 +175,9 @@ test('列表请求失败时重试原筛选，取消不写当前模板', () => {
   expect(write).not.toHaveBeenCalled()
 })
 
-test('外部更换模板保留预览选择，正文已变动则必须重新预览', () => {
+test('外部更换模板保留选择，应用模板保留协作时更新的正文', () => {
   state().selectTemplate(candidate)
 
-  const preview = previewSnapshot()
   const external = { ...original, templateId: 'modern' }
 
   useResumeStore.setState({
@@ -192,8 +188,8 @@ test('外部更换模板保留预览选择，正文已变动则必须重新预�
   state().synchronizeSession()
   expect(state().conflictBinding).toEqual(external)
   expect(state().selectedBinding).toEqual(candidate)
-  expect(apply(preview)).toBe(false)
   expect(apply()).toBe(true)
+  expect(form().basics.name).toBe('新内容')
   expect(state().undoRecord?.previous).toEqual(external)
   expect(state().undoTemplate({ ...state().undoRecord! })).toBe(false)
   useResumeStore.setState({ currentResumeId: 'next' })
