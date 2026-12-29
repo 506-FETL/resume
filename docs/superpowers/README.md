@@ -10,6 +10,8 @@
 
 ## 待核实的交付与验收
 
+[编辑、浏览和写入的简化](../archive/superpowers/2026-Q4/specs/2026-12-29-hot-paths-design.md)的改动、实测和剩余项目见[自检记录](../archive/superpowers/2026-Q4/plans/2026-12-29-hot-paths.md)。前端与 Edge 待审查、发布。数据库清理等旧客户端退出后再做。
+
 [协作与架构复查](../archive/superpowers/2026-Q4/plans/2026-12-29-review-closure.md)的后续结果见[协作重连与升级复验](../archive/superpowers/2026-Q4/plans/2026-12-29-rollout-recheck.md)。已完成本地数据库演练和隔离 Office 预览验证，用户审查与生产发布待进行。
 
 [简历库第二阶段复审](../postmortems/2026-12-27-library-cohesion-recheck.md)的 11 项已完成[修复与复验](../postmortems/2026-12-27-library-cohesion-resolution.md)。[架构复核](../postmortems/2026-12-29-library-closure.md)记录了阅读量从 35 到 31、跨域宿主从 87 到 85 的实际结果。清理提示单题仍比第一阶段多读一份文件。按后台验收要求未重测日常 Dia 的前台交互。等待用户审查，未进入下一阶段。
