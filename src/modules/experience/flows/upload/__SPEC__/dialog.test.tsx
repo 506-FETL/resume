@@ -42,7 +42,7 @@ test('关闭后重开同一档案保留待确认操作，切换目标不沿用�
   )
 
   fireEvent.click(screen.getByRole('button', { name: '保存' }))
-  await screen.findByRole('button', { name: '核对并重试保存' })
+  await screen.findByRole('button', { name: '重试保存' })
   fireEvent.click(screen.getByRole('button', { name: '取消' }))
   expect(change).toHaveBeenCalledWith(false)
 
@@ -50,16 +50,15 @@ test('关闭后重开同一档案保留待确认操作，切换目标不沿用�
   rerender(dialog(true, 'archive'))
 
   expect(await screen.findByLabelText('资料内容')).toHaveValue('项目经历')
-  expect(screen.getByLabelText('资料内容')).toBeDisabled()
+  expect(screen.getByLabelText('资料内容')).toBeEnabled()
   expect(persist).toHaveBeenCalledOnce()
   persist.mockRejectedValueOnce(new Error('确认未写入'))
-  fireEvent.click(await screen.findByRole('button', { name: '核对并重试保存' }))
+  fireEvent.click(await screen.findByRole('button', { name: '重试保存' }))
   await screen.findByText('确认未写入')
 
   expect(persist.mock.calls[1][0]).toMatchObject({
     sourceId: 'archive',
     operationId: persist.mock.calls[0][0].operationId,
-    mode: 'verify',
     target: 'replace',
     expectedRevision: '初始修订',
   })

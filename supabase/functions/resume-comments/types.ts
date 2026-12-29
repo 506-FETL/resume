@@ -36,33 +36,11 @@ export interface ShareRow {
   version_id: number
 }
 
-export interface CollaborationSessionRow {
-  session_id: string
-  resume_id: string
-  scope_id: string
-  owner_user_id: string
-  host_lease_id: string
-  default_role: 'editor' | 'viewer'
-  expires_at: string
-  revoked_at: string | null
-  protocol_version: 1 | 2
-}
-
 export interface CollaborationDocumentRow {
   document_data: string
   heads: string[]
   document_version: number
   updated_at: string
-}
-
-export interface CollaborationMemberRow {
-  session_id: string
-  user_id: string
-  member_lease_id: string
-  role: 'editor' | 'viewer'
-  expires_at: string
-  revoked_at: string | null
-  protocol_version: 1 | 2
 }
 
 export interface ResolvedAccess {

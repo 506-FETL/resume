@@ -56,14 +56,6 @@ export class CollaborationSendQueue {
     this.enqueueSend((inboxId) => {
       if (this.queuedSyncBatch === batch) this.queuedSyncBatch = null
 
-      if (batch.length === 1) {
-        return supabase.rpc('send_automerge_message', {
-          p_inbox_id: inboxId,
-          p_event: 'automerge-sync',
-          p_payload: batch[0],
-        })
-      }
-
       return supabase.rpc('send_automerge_sync_batch', {
         p_inbox_id: inboxId,
         p_payloads: batch,
@@ -104,20 +96,5 @@ export class CollaborationSendQueue {
     })
 
     this.sendQueue = operation.catch(() => this.onFailure(generation))
-
-    return operation
-  }
-
-  async broadcastControl(type: string, data: Record<string, unknown>) {
-    // 后来的正文不能合入排在控制消息之前的批次。
-    this.queuedSyncBatch = null
-
-    await this.enqueueSend((inboxId) =>
-      supabase.rpc('send_automerge_message', {
-        p_inbox_id: inboxId,
-        p_event: 'automerge-control',
-        p_payload: { type, data },
-      }),
-    )
   }
 }

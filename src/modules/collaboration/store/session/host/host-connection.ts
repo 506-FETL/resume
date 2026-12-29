@@ -3,77 +3,44 @@ import {
   connectDocumentSession,
   leaveCollaborationCommentSession,
   registerCollaborationCommentSession,
-  rememberSessionRole,
 } from '@/modules/collaboration/adapters/connections'
 import { createConnectedSessionState } from '@/modules/collaboration/domain/session'
 import type {
-  CollaborationProtocolVersion,
   CollaborationSessionSetState,
   CollaborationSessionStore,
   JoinShareParams,
 } from '@/modules/collaboration/contracts/session'
-import { getErrorMessage, isSamePendingHostAttempt } from '../lifecycle/guards'
+import { getErrorMessage } from '../lifecycle/guards'
 import { cleanupSession, setPhase } from '../lifecycle/lifecycle'
-import { retirePendingGuestMembership } from '../lifecycle/membership'
 import { loadRichTextCollabStore, startRichTextSession } from '../rich-text'
-import type {
-  HostStartRuntime,
-  PendingHostAttemptIdentity,
-  SessionRuntime,
-} from '../types'
+import type { SessionRuntime } from '../types'
 
 export function createHostConnector(
   runtime: SessionRuntime,
-  host: HostStartRuntime,
   set: CollaborationSessionSetState,
   get: () => CollaborationSessionStore,
 ) {
-  const connectHostSession = async (
-    params: JoinShareParams,
-    options: {
-      saveSnapshot: boolean
-      seedRichText: boolean
-      pendingAttempt?: PendingHostAttemptIdentity
-    },
-  ) => {
-    if (runtime.pendingGuestMembership) {
-      retirePendingGuestMembership(runtime, runtime.pendingGuestMembership)
-    }
-
+  return async (params: JoinShareParams, mode: 'start' | 'resume') => {
     const generation = ++runtime.generation
-    let hostLeaseId: string | null = null
-    let hostProtocolVersion: CollaborationProtocolVersion | null = null
     const docManager = runtime.readDocument().docManager
+    let hostLeaseId: string | null = null
 
-    if (options.pendingAttempt) {
-      if (
-        !isSamePendingHostAttempt(host.pendingAttempt, options.pendingAttempt)
-      ) {
+    const isCurrent = () => runtime.generation === generation
+
+    const assertCurrent = () => {
+      if (!isCurrent() || get().phase === 'error') {
         throw new CollaborationOperationError('协作会话已切换', {
           code: 'session_changed',
         })
       }
-
-      host.pendingAttempt = {
-        ...options.pendingAttempt,
-        ownerGeneration: generation,
-        status: 'active',
-      }
     }
 
-    const ownsPendingAttempt = () =>
-      !options.pendingAttempt ||
-      (isSamePendingHostAttempt(host.pendingAttempt, options.pendingAttempt) &&
-        host.pendingAttempt?.ownerGeneration === generation)
-
-    const isCurrentHostOperation = () =>
-      generation === runtime.generation && ownsPendingAttempt()
-
-    setPhase(set, options.saveSnapshot ? 'syncing' : 'authorizing', {
+    setPhase(set, mode === 'start' ? 'syncing' : 'authorizing', {
       role: 'host',
       sessionId: params.sessionId,
       resumeId: params.resumeId,
-      commentProtocolVersion: null,
+      commentAccess: null,
+      commentHostLeaseId: null,
       error: null,
       shareEndedByRemote: false,
     })
@@ -88,22 +55,13 @@ export function createHostConnector(
 
       const loadedRichTextStore = await loadRichTextCollabStore()
 
-      if (!isCurrentHostOperation()) {
-        throw new CollaborationOperationError('协作会话已切换', {
-          code: 'session_changed',
-        })
-      }
-
+      assertCurrent()
       runtime.richTextStore = loadedRichTextStore
 
-      if (options.saveSnapshot) {
+      if (mode === 'start') {
         await runtime.readDocument().syncToSupabase()
 
-        if (generation !== runtime.generation) {
-          throw new CollaborationOperationError('协作会话已切换', {
-            code: 'session_changed',
-          })
-        }
+        assertCurrent()
 
         const resumeState = runtime.readDocument()
 
@@ -128,97 +86,42 @@ export function createHostConnector(
       })
 
       hostLeaseId = registration.hostLeaseId
-      hostProtocolVersion = registration.protocolVersion
-
-      if (generation !== runtime.generation) {
-        throw new CollaborationOperationError('协作会话已切换', {
-          code: 'session_changed',
-        })
-      }
-
-      setPhase(set, 'connecting', {
-        commentHostLeaseId: hostLeaseId,
-        commentProtocolVersion: hostProtocolVersion,
-      })
+      assertCurrent()
+      setPhase(set, 'connecting', { commentHostLeaseId: hostLeaseId })
 
       const result = await connectDocumentSession({
         ...params,
         role: 'host',
         getState: get,
-        setState: set as CollaborationSessionSetState,
+        setState: set,
         getDocumentManager: () => runtime.readDocument().docManager,
-        isCurrentSession: () => {
-          const state = get()
-
-          return (
-            runtime.generation === generation &&
-            state.sessionId === params.sessionId &&
-            state.resumeId === params.resumeId &&
-            state.role === 'host'
-          )
-        },
+        isCurrentSession: isCurrent,
       })
 
       try {
-        if (generation !== runtime.generation) {
-          throw new CollaborationOperationError('协作会话已切换', {
-            code: 'session_changed',
-          })
-        }
+        assertCurrent()
 
-        await startRichTextSession(runtime, result, options.seedRichText, () =>
+        await startRichTextSession(runtime, result, mode === 'start', () =>
           get().stopSharing({ silent: true, bestEffort: true }),
         )
 
-        if (!isCurrentHostOperation() || get().phase !== 'connecting') {
-          throw new CollaborationOperationError('协作会话已切换', {
-            code: 'session_changed',
-          })
-        }
+        assertCurrent()
       } catch (error) {
         docManager.disableCollaboration(result.activationId)
 
         throw error
       }
 
-      set(
-        createConnectedSessionState(result, {
-          commentAccess: null,
-          commentHostLeaseId: hostLeaseId,
-          commentProtocolVersion: hostProtocolVersion,
-        }),
-      )
-
-      rememberSessionRole({
-        sessionId: result.sessionId,
-        resumeId: result.resumeId,
-        userId: result.self.userId,
-        role: 'host',
-      })
-
-      if (options.pendingAttempt && ownsPendingAttempt()) {
-        host.pendingAttempt = null
-      }
+      set(createConnectedSessionState(result))
     } catch (error) {
-      let rollbackRevoked = false
-
-      if (hostLeaseId && hostProtocolVersion && isCurrentHostOperation()) {
-        if (options.pendingAttempt && ownsPendingAttempt()) {
-          host.pendingAttempt = {
-            ...host.pendingAttempt!,
-            status: 'rolling_back',
-          }
-        }
-
+      // 恢复失败时，其他协作者仍可继续使用原会话。
+      if (hostLeaseId && mode === 'start') {
         try {
-          const rollback = await leaveCollaborationCommentSession({
+          await leaveCollaborationCommentSession({
             sessionId: params.sessionId,
             resumeId: params.resumeId,
-            protocolVersion: hostProtocolVersion,
             hostLeaseId,
           })
-
-          rollbackRevoked = rollback.revoked === true
         } catch (revokeError) {
           console.warn(
             '[collaboration] failed to revoke incomplete host session:',
@@ -227,32 +130,13 @@ export function createHostConnector(
         }
       }
 
-      const sessionRetired =
-        error instanceof CollaborationOperationError &&
-        error.code === 'session_id_retired'
-
-      if (options.pendingAttempt && ownsPendingAttempt()) {
-        if (rollbackRevoked || sessionRetired) {
-          host.pendingAttempt = null
-        } else {
-          host.pendingAttempt = {
-            ...host.pendingAttempt!,
-            status: 'retryable',
-          }
-        }
-      }
-
-      if (generation === runtime.generation) {
-        cleanupSession(runtime, set, get, {
-          generation,
-          remote: false,
-          error: getErrorMessage(error, '建立协作会话失败'),
-        })
-      }
+      cleanupSession(runtime, set, get, {
+        generation,
+        remote: false,
+        error: getErrorMessage(error, '建立协作会话失败'),
+      })
 
       throw error
     }
   }
-
-  return connectHostSession
 }

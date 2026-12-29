@@ -6,9 +6,7 @@ DECLARE
   version bigint;
   scope uuid;
   sid text := gen_random_uuid()::text;
-  old_sid text := gen_random_uuid()::text;
-  old_host_lease uuid := gen_random_uuid();
-  old_expiry timestamptz := now() + interval '10 minutes';
+  host_lease uuid;
   member_lease uuid := gen_random_uuid();
   result jsonb;
   signature text;
@@ -65,9 +63,13 @@ BEGIN
     IF SQLERRM <> 'upgrade_required' THEN RAISE; END IF;
   END;
 
-  PERFORM public.claim_resume_comment_collaboration_session_v2(
+  result := public.claim_resume_comment_collaboration_session_v2(
     sid, resume, scope, owner_id, 'editor', now() + interval '8 hours', 2::smallint
   );
+  host_lease := (result ->> 'hostLeaseId')::uuid;
+  ASSERT NOT public.release_resume_comment_collaboration_member_v2(
+    sid, resume, guest_id, member_lease, 2::smallint
+  ), '尚未加入的成员无需预先注销';
   PERFORM public.claim_resume_comment_collaboration_member_v2(
     sid, resume, guest_id, member_lease, 2::smallint
   );
@@ -100,21 +102,33 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
 
-  INSERT INTO public.resume_comment_collaboration_sessions (
-    session_id, resume_id, scope_id, owner_user_id, protocol_version, expires_at, host_lease_id
-  ) VALUES (old_sid, resume, scope, owner_id, 1, old_expiry, old_host_lease);
-
   result := public.claim_resume_comment_collaboration_session_v2(
-    old_sid, resume, scope, owner_id, 'editor', now() + interval '8 hours', 1::smallint
+    sid, resume, scope, owner_id, 'editor', now() + interval '9 hours', 2::smallint
   );
-  IF (result ->> 'expiresAt')::timestamptz IS DISTINCT FROM old_expiry
-     OR (result ->> 'hostLeaseId')::uuid IS DISTINCT FROM old_host_lease THEN
-    RAISE EXCEPTION '恢复旧协作不能换发或延长租约';
-  END IF;
-  IF NOT public.revoke_resume_comment_collaboration_session_v2(
-    old_sid, resume, owner_id, old_host_lease, 1::smallint
-  ) THEN
-    RAISE EXCEPTION '存量会话应可安全退出';
-  END IF;
+  ASSERT (result ->> 'expiresAt')::timestamptz = now() + interval '8 hours'
+     AND (result ->> 'hostLeaseId')::uuid = host_lease, '恢复主持不延长或更换权限';
+  member_lease := gen_random_uuid();
+  PERFORM public.claim_resume_comment_collaboration_member_v2(
+    sid, resume, guest_id, member_lease, 2::smallint
+  );
+  result := public.renew_resume_comment_collaboration_member_v2(
+    sid, resume, guest_id, member_lease, 2::smallint
+  );
+  ASSERT (result ->> 'scopeId')::uuid = scope AND (result ->> 'versionId')::bigint = version
+    AND (result ->> 'expiresAt')::timestamptz <= clock_timestamp() + interval '120 seconds',
+    '续期应返回所属版本与短期成员凭证';
+  ASSERT NOT public.revoke_resume_comment_collaboration_session_v2(
+    sid, resume, guest_id, host_lease, 2::smallint
+  ), '非房主不可关闭会话';
+  ASSERT public.revoke_resume_comment_collaboration_session_v2(
+    sid, resume, owner_id, host_lease, 2::smallint
+  ), '房主可关闭会话';
+  BEGIN
+    PERFORM public.renew_resume_comment_collaboration_member_v2(
+      sid, resume, guest_id, member_lease, 2::smallint
+    );
+    RAISE EXCEPTION '会话被关闭后仍能续期';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
 END;
 $test$;

@@ -132,7 +132,6 @@ export function createScopeActions(
           pendingCreationsByRequestId,
           commentRenderKeys: scopeChanged ? {} : state.commentRenderKeys,
           mutationErrors: scopeChanged ? {} : state.mutationErrors,
-          contentNotice: null,
         }
       }),
     beginScopeSwitch: () =>

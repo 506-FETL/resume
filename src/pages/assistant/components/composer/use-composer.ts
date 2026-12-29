@@ -130,7 +130,7 @@ export function useComposer() {
   )
 
   const sendBlockedReason = uploads.tasks.length
-    ? uploads.tasks.some((task) => ['failed', 'unknown'].includes(task.status))
+    ? uploads.tasks.some((task) => task.status === 'error')
       ? '文件还未准备好，请重试或移除后再发送。'
       : '文件正在上传，完成后就可以发送。'
     : undefined

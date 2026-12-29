@@ -4,7 +4,6 @@ import type { GithubRefreshErrorCode } from './core.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 import { corsPreflightResponse, isOriginAllowed } from '../shared/http/cors.ts'
 import { hasValidMaintenanceToken } from '../shared/auth/maintenance-auth.ts'
-import { recordOperationMetric } from '../shared/monitor/operation-metrics.ts'
 import { createRequestContext } from '../shared/http/request-context.ts'
 import {
   APP_GITHUB_API_URL,
@@ -61,8 +60,6 @@ Deno.serve(async (request) => {
     'allowlist',
   )
 
-  let admin: AdminClient | null = null
-
   const respond = (
     body: unknown,
     status: number,
@@ -81,18 +78,6 @@ Deno.serve(async (request) => {
       status,
       errorCode,
     })
-
-    if (admin) {
-      recordOperationMetric(admin, {
-        requestId: context.requestId,
-        functionName: 'github-stars-refresh',
-        operation: 'refresh',
-        outcome,
-        errorCode,
-        status,
-        durationMs: context.durationMs(),
-      })
-    }
 
     return context.json(body, status)
   }
@@ -163,7 +148,7 @@ Deno.serve(async (request) => {
     )
   }
 
-  admin = createAdminClient(supabaseUrl, serviceRoleKey)
+  const admin = createAdminClient(supabaseUrl, serviceRoleKey)
 
   const { data: currentValue, error: readError } = await admin
     .from('github_stars')

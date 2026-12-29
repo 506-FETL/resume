@@ -52,6 +52,77 @@ const shareMigrations = [
   '20261217110000_independent_share_comments',
 ]
 
+/** @param {Client} admin */
+async function installCollaboration(admin) {
+  await admin.query(authRole)
+
+  await admin.query(`
+  CREATE TABLE public.profiles (id uuid PRIMARY KEY, full_name text, avatar_url text);
+  CREATE SCHEMA realtime;
+  CREATE TABLE realtime.messages(topic text, extension text, event text, payload jsonb, private boolean);
+  ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;
+  CREATE POLICY broad ON realtime.messages FOR ALL USING(true) WITH CHECK(true);
+  GRANT USAGE ON SCHEMA realtime TO authenticated,anon;
+  GRANT SELECT,INSERT ON realtime.messages TO authenticated,anon;
+  CREATE FUNCTION realtime.topic() RETURNS text LANGUAGE sql AS $$SELECT current_setting('p0.topic',true)$$;
+  CREATE FUNCTION realtime.send(jsonb,text,text,boolean) RETURNS void LANGUAGE sql AS $$
+    INSERT INTO realtime.messages VALUES($3,'broadcast',$2,$1,$4)
+  $$;
+`)
+
+  await applyInTransaction(
+    admin,
+    [
+      ...shareMigrations,
+      '20260814060000_optimize_resume_comment_bootstrap',
+      '20260818051900_add_comment_collaboration_member_lease',
+      '20260822075237_optimize_resume_comment_mutations',
+      '20261013092216_secure_automerge_collaboration_transport',
+      '20261102082516_request_path_performance',
+      '20261104122353_batch_automerge_sync_messages',
+      '20261223101000_comment_contracts',
+      '20261229030000_yjs_inbox',
+    ].sort(),
+  )
+
+  await admin.query(`
+    insert into auth.users(id) values ('00000000-0000-4000-8000-000000000898');
+    insert into public.resume_config(user_id,resume_id) values ('00000000-0000-4000-8000-000000000898',gen_random_uuid());
+    insert into public.resume_comment_scopes(kind,owner_user_id,resume_id,anchor_document,document_hash,projection_reference_date)
+      select 'working',user_id,resume_id,'{"nodes":[]}',repeat('a',64),current_date from public.resume_config
+      where user_id='00000000-0000-4000-8000-000000000898';
+    insert into public.resume_comment_collaboration_sessions(session_id,resume_id,scope_id,owner_user_id,expires_at)
+      select 'upgrade-editor-session',resume_id,id,owner_user_id,now()+interval '1 hour'
+      from public.resume_comment_scopes where owner_user_id='00000000-0000-4000-8000-000000000898';
+    savepoint active_session;
+  `)
+
+  const upgrade = () =>
+    applyInTransaction(admin, ['20261230020000_collaboration'])
+
+  await assert.rejects(upgrade(), {
+    code: '55006',
+    message: 'active_collaboration_sessions',
+  })
+
+  await admin.query(`
+    rollback to savepoint active_session;
+    update public.resume_comment_collaboration_sessions
+      set protocol_version=1, created_at=now()-interval '1 day', expires_at=now()-interval '1 hour'
+      where session_id='upgrade-editor-session';
+  `)
+
+  await upgrade()
+  await applyInTransaction(admin, ['20261230070000_yjs_peer_priority'])
+
+  const legacy = await admin.query(`
+    select revoked_at is not null as ended from public.resume_comment_collaboration_sessions
+    where session_id='upgrade-editor-session'
+  `)
+
+  assert.deepEqual(legacy.rows, [{ ended: true }])
+}
+
 const publicationMigrations = [
   '20261223030000_share_password_intent',
   '20261223030100_freeze_share_version',
@@ -229,40 +300,22 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
       },
     )
 
-    await t.test('富文本收件箱双向核验租约，撤权后不能发送或接收', async () => {
-      await admin.query('BEGIN')
+    await t.test(
+      '富文本收件箱双向核验成员身份，撤权后不能发送或接收',
+      async () => {
+        await admin.query('BEGIN')
 
-      try {
-        await admin.query(authRole)
+        try {
+          await installCollaboration(admin)
 
-        await admin.query(`
-          CREATE SCHEMA realtime;
-          CREATE TABLE realtime.messages(topic text, extension text, event text, payload jsonb, private boolean);
-          ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;
-          CREATE POLICY broad ON realtime.messages FOR ALL USING(true) WITH CHECK(true);
-          GRANT USAGE ON SCHEMA realtime TO authenticated,anon;
-          GRANT SELECT,INSERT ON realtime.messages TO authenticated,anon;
-          CREATE FUNCTION realtime.topic() RETURNS text LANGUAGE sql AS $$SELECT current_setting('p0.topic',true)$$;
-          CREATE FUNCTION realtime.send(jsonb,text,text,boolean) RETURNS void LANGUAGE sql AS $$
-            INSERT INTO realtime.messages VALUES($3,'broadcast',$2,$1,$4)
-          $$;
-        `)
-
-        await applyInTransaction(admin, [
-          ...shareMigrations,
-          '20260818051900_add_comment_collaboration_member_lease',
-          '20261013092216_secure_automerge_collaboration_transport',
-          '20261104122353_batch_automerge_sync_messages',
-          '20261229030000_yjs_inbox',
-        ])
-
-        await admin.query(
-          await readFile(new URL('./yjs-inbox.sql', import.meta.url), 'utf8'),
-        )
-      } finally {
-        await admin.query('ROLLBACK')
-      }
-    })
+          await admin.query(
+            await readFile(new URL('./yjs-inbox.sql', import.meta.url), 'utf8'),
+          )
+        } finally {
+          await admin.query('ROLLBACK')
+        }
+      },
+    )
 
     await t.test('空库创建公开字体桶，重放迁移保留已有桶的配置', async () => {
       const migration = ['20261224091900_resume_fonts_bucket']
@@ -406,6 +459,16 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
               'utf8',
             ),
           )
+
+          await admin.query('RESET ROLE')
+          await applyInTransaction(admin, ['20261230010000_share_creation'])
+
+          await admin.query(
+            await readFile(
+              new URL('./share-creation.sql', import.meta.url),
+              'utf8',
+            ),
+          )
         } finally {
           // 保留原保存测试的基线，重跑时仍从相同的表结构应用分享迁移。
           await admin.query('ROLLBACK')
@@ -413,24 +476,11 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
       },
     )
 
-    await t.test('评论授权与协作会话使用当前签名，旧会话可退出', async () => {
+    await t.test('评论授权与协作会话验证成员权限与退出', async () => {
       await admin.query('BEGIN')
 
       try {
-        await admin.query(authRole)
-
-        await admin.query(
-          'CREATE TABLE public.profiles (id uuid PRIMARY KEY, full_name text, avatar_url text)',
-        )
-
-        await applyInTransaction(admin, [
-          ...shareMigrations.slice(0, 5),
-          '20260814060000_optimize_resume_comment_bootstrap',
-          '20260818051900_add_comment_collaboration_member_lease',
-          '20260822075237_optimize_resume_comment_mutations',
-          '20261102082516_request_path_performance',
-          '20261223101000_comment_contracts',
-        ])
+        await installCollaboration(admin)
 
         await admin.query(
           await readFile(

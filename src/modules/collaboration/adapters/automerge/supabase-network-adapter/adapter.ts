@@ -41,7 +41,11 @@ export class SupabaseNetworkAdapter extends NetworkAdapter {
   // 同一租约只打开一个私有收件箱。监听必须在 subscribe 之前注册。
   readonly richText: RichTextInbox = {
     topic: () => this.channelName,
-    peerCount: () => this.peers.size,
+    // 刷新后旧连接会短暂留在成员列表。恢复正文只需等其他用户应答。
+    peerCount: () =>
+      [...this.peers.values()].filter(
+        (peer) => peer.userId !== this.presenceMetadata.userId,
+      ).length,
     send: (packet) => this.sendQueue.sendRichText(packet),
     listen: (listener) => {
       if (!this.ready || !this.inboxId) throw new Error('协作收件箱未就绪')
@@ -234,17 +238,6 @@ export class SupabaseNetworkAdapter extends NetworkAdapter {
 
   getChannelName() {
     return this.channelName
-  }
-
-  async broadcastControlMessage(
-    type: string,
-    data: Record<string, unknown> = {},
-  ) {
-    if (!this.channel || !this.ready) {
-      throw new Error('协作控制频道尚未就绪')
-    }
-
-    await this.sendQueue.broadcastControl(type, data)
   }
 
   private registerSyncBroadcast(channel: RealtimeChannel, generation: number) {

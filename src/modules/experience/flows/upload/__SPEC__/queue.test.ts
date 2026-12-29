@@ -95,7 +95,7 @@ test('同一批最多两份并发，不重复提交，返回选择顺序，重�
   queue.reopen()
 
   expect(state().jobs).toMatchObject([
-    { name: '乙', status: 'failed', error: '保存失败' },
+    { name: '乙', status: 'error', error: '保存失败' },
   ])
 
   persist.mockResolvedValueOnce(saved('乙'))
@@ -105,7 +105,6 @@ test('同一批最多两份并发，不重复提交，返回选择顺序，重�
 
   expect(persist.mock.calls[3][0]).toMatchObject({
     operationId: originalId,
-    mode: 'submit',
     target: 'create',
   })
 
@@ -125,7 +124,7 @@ test('粘贴结果未知时保留名称、正文、操作与提取结果，核�
 
   persist.mockImplementationOnce(async ({ onExtracted, onSaving }) => {
     onExtracted(extracted)
-    onSaving()
+    onSaving?.()
 
     throw new ExperienceSourceError('待核实', 'pending', 'unknown')
   })
@@ -137,13 +136,12 @@ test('粘贴结果未知时保留名称、正文、操作与提取结果，核�
 
   const { operationId } = persist.mock.calls[0][0]
 
-  queue.remove(operationId)
   queue.reopen()
 
   expect(state()).toMatchObject({
     title: '  项目  ',
     text: '经历',
-    jobs: [{ operationId, status: 'unknown', extracted }],
+    jobs: [{ operationId, status: 'error', extracted }],
   })
 
   persist.mockResolvedValueOnce(saved('项目'))
@@ -153,7 +151,6 @@ test('粘贴结果未知时保留名称、正文、操作与提取结果，核�
     name: '项目',
     sourceId: 'archive',
     operationId,
-    mode: 'verify',
     target: 'replace-and-rename',
     expectedRevision: '初始修订',
     expectedName: '原名',
@@ -163,7 +160,7 @@ test('粘贴结果未知时保留名称、正文、操作与提取结果，核�
   expect(state()).toMatchObject({
     title: '项目',
     text: '',
-    jobs: [{ status: 'ready', extracted: undefined, text: undefined }],
+    jobs: [{ status: 'done', extracted: undefined, text: undefined }],
   })
 })
 
@@ -174,7 +171,7 @@ test('已接受写入后不能中途取消，旧回执不清除新草稿', async
   queue.setText('原正文')
 
   persist.mockImplementationOnce(({ onSaving }) => {
-    onSaving()
+    onSaving?.()
 
     return savedDraft.promise
   })
@@ -182,10 +179,10 @@ test('已接受写入后不能中途取消，旧回执不清除新草稿', async
   const request = queue.save('paste')
   const { operationId, controller } = persist.mock.calls[0][0]
 
-  queue.cancel(operationId)
+  expect(state().jobs[0].preparing).toBeUndefined()
   queue.remove(operationId)
   expect(controller.signal.aborted).toBe(false)
-  expect(state().jobs[0].status).toBe('saving')
+  expect(state().jobs[0].status).toBe('uploading')
   queue.setText('另一个草稿')
   savedDraft.resolve(saved('档案'))
 
@@ -199,7 +196,7 @@ test('读取时停止只取消该项，可移除，其他文件照常保存', as
   persist
     .mockImplementationOnce(async ({ onSaving }) => {
       await Promise.resolve()
-      onSaving()
+      onSaving?.()
 
       return saved('甲')
     })
@@ -210,7 +207,7 @@ test('读取时停止只取消该项，可移除，其他文件照常保存', as
   const request = queue.save('files')
   const id = state().jobs[0].operationId
 
-  queue.cancel(id)
+  state().jobs[0].preparing?.abort()
   expect(persist.mock.calls[0][0].controller.signal.aborted).toBe(true)
 
   await expect(request).resolves.toMatchObject({
@@ -218,7 +215,7 @@ test('读取时停止只取消该项，可移除，其他文件照常保存', as
     references: [{ name: '乙' }],
   })
 
-  expect(state().jobs[0].status).toBe('cancelled')
+  expect(state().jobs[0].status).toBe('error')
   queue.remove(id)
   expect(state().jobs.map(({ name }) => name)).toEqual(['乙'])
 })
@@ -238,7 +235,7 @@ test('通知列表失败仍按实际回执完成，不重复提交', async () =>
     references: [{ name: '甲' }],
   })
 
-  expect(state().jobs[0].status).toBe('ready')
+  expect(state().jobs[0].status).toBe('done')
   await expect(queue.save('files')).resolves.toBeUndefined()
   expect(persist).toHaveBeenCalledOnce()
 })
@@ -271,7 +268,7 @@ test('切换账户后丢弃迟到的读写回执，剩余文件不会在新账�
 
   persist
     .mockImplementationOnce(({ onSaving }) => {
-      onSaving()
+      onSaving?.()
 
       return writing.promise
     })
@@ -285,7 +282,6 @@ test('切换账户后丢弃迟到的读写回执，剩余文件不会在新账�
   expect(reading).toMatchObject({
     sourceId: 'source',
     name: '职业档案',
-    mode: 'submit',
     target: 'replace',
     expectedRevision: '初始修订',
   })
@@ -302,44 +298,24 @@ test('切换账户后丢弃迟到的读写回执，剩余文件不会在新账�
   await expect(queue.save('files')).resolves.toBeUndefined()
 })
 
-test('核对时操作已不存在，必须用户明确确认后才允许以新编号新增', async () => {
-  const { queue, persist } = setup()
+test('结果未知仍可重试或移除文件，重试复用原编号', async () => {
+  const { queue, state, persist } = setup()
 
   queue.addFiles(files('作品集'))
 
-  persist
-    .mockRejectedValueOnce(
-      new ExperienceSourceError('等待回执', 'unknown', 'unknown'),
-    )
-    .mockRejectedValueOnce(
-      new ExperienceSourceError('回执已清除', 'operation_missing'),
-    )
-    .mockResolvedValueOnce(saved('作品集'))
+  persist.mockRejectedValue(
+    new ExperienceSourceError('等待回执', 'unknown', 'unknown'),
+  )
 
   await queue.save('files')
+  expect(state().jobs[0].status).toBe('error')
+
+  const { operationId } = persist.mock.calls[0][0]
+
   await queue.save('files')
-
-  const original = persist.mock.calls[0][0].operationId
-
-  expect(persist.mock.calls[1][0]).toMatchObject({
-    operationId: original,
-    mode: 'verify',
-  })
-
-  await expect(queue.save('files')).resolves.toBeUndefined()
-  expect(persist).toHaveBeenCalledTimes(2)
-
-  const intent = queue.confirmation('files')
-
-  expect(intent.kind).toBe('new')
-  await queue.save('files', intent)
-
-  expect(persist.mock.calls[2][0]).toMatchObject({
-    target: 'create',
-    mode: 'submit',
-  })
-
-  expect(persist.mock.calls[2][0].operationId).not.toBe(original)
+  expect(persist.mock.calls[1][0].operationId).toBe(operationId)
+  queue.remove(operationId)
+  expect(state().jobs).toEqual([])
 })
 
 test('换版遇到修订冲突后保留文件与原修订，读取并确认新版后才允许新操作', async () => {
@@ -359,16 +335,9 @@ test('换版遇到修订冲突后保留文件与原修订，读取并确认新�
   await queue.save('files')
   expect(invalidate).toHaveBeenCalledWith('archive')
 
-  expect(queue.confirmation('files', '初始修订')).toEqual({
-    kind: 'wait-for-revision',
-  })
-
+  await expect(queue.save('files', '初始修订')).resolves.toBeUndefined()
   await expect(queue.save('files')).resolves.toBeUndefined()
-
-  const intent = queue.confirmation('files', '新版修订')
-
-  expect(intent.kind).toBe('revision')
-  await queue.save('files', intent)
+  await queue.save('files', '新版修订')
   expect(persist).toHaveBeenCalledTimes(2)
 
   const original = persist.mock.calls[0][0]
@@ -379,9 +348,28 @@ test('换版遇到修订冲突后保留文件与原修订，读取并确认新�
     target: 'replace',
     sourceId: 'archive',
     expectedRevision: '新版修订',
-    mode: 'submit',
     file: original.file,
   })
 
   expect(persist.mock.calls[1][0].operationId).not.toBe(original.operationId)
+})
+
+test('保存失败后编辑粘贴内容发起新操作，不带回旧提取结果', async () => {
+  const { queue, persist } = setup()
+
+  queue.setText('旧内容')
+
+  persist
+    .mockRejectedValueOnce(new Error('保存失败'))
+    .mockResolvedValueOnce(saved('新内容'))
+
+  await queue.save('paste')
+  queue.setText('新内容')
+  await queue.save('paste')
+
+  expect(persist.mock.calls[1][0].operationId).not.toBe(
+    persist.mock.calls[0][0].operationId,
+  )
+
+  expect(persist.mock.calls[1][0].text).toBe('新内容')
 })

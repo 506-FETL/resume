@@ -11,7 +11,7 @@ test('自托管指南按业务与运维列出所有配置的函数，一项不�
     (match) => match[1],
   )
 
-  const optional = ['backend-ops-monitor', 'github-stars-refresh']
+  const optional = ['github-stars-refresh']
   const [core, maintenance] = guide.split('## 可选运维任务')
 
   const deployments = (text: string) =>

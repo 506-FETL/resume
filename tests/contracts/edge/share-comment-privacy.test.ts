@@ -4,7 +4,7 @@ import {
   redactShareContacts,
 } from '../../../supabase/functions/shared/privacy/resume-share-privacy'
 import { buildCommentAnchorDocument } from '../../../supabase/functions/shared/resume-comment-core'
-import { createPrivateCommentView } from '../../../supabase/functions/resume-comments/access/private-view'
+import { createShareCommentView } from '../../../supabase/functions/resume-comments/access/private-view'
 
 const basics = {
   name: '林晓',
@@ -29,7 +29,7 @@ const { document, documentHash } = buildCommentAnchorDocument(
 )
 
 const policy = { show_phone: false, show_email: false, allow_comments: true }
-const view = createPrivateCommentView(policy, document)
+const view = createShareCommentView(policy, document)
 
 function quote(field: string, length: number) {
   const node = document.nodes.find((n) => n.fieldKey === field)!
@@ -80,6 +80,83 @@ const event = {
   sanitized_payload: { body: basics.email, attachment: file },
 }
 
+test('普通分享移除失联引用，保留公开联系方式、用户头像和评论里的普通链接', () => {
+  const ordinary = createShareCommentView(
+    { purpose: 'review', show_phone: true, show_email: true },
+    document,
+  )
+
+  const url = 'https://example.org/demo'
+  const profile = { id: 'u', full_name: '林晓', avatar_url: url }
+  const resolver = { id: 'r', full_name: '苏宁', avatar_url: url }
+
+  const visible = {
+    ...thread,
+    anchor: quote('email', 3),
+    comments: [{ id: 'c', author_user_id: 'u', body: url }],
+    resolved_at: '2026-12-18',
+    resolved_by_kind: 'user',
+    resolved_by_id: 'r',
+  }
+
+  const detached = {
+    ...thread,
+    id: 'old',
+    anchor_status: 'detached',
+    anchor: { ...thread.anchor, exactQuote: '旧原句' },
+  }
+
+  const result = ordinary.project({
+    scope: { anchor_document: document },
+    threads: [visible, detached],
+    profiles: [profile, resolver],
+    threadReadStates: [{ threadId: 't' }, { threadId: 'old' }],
+    events: [{ ...event, type: 'anchor_detached', thread_id: 'old' }],
+  })
+
+  expect(result).toMatchObject({
+    profiles: [profile, resolver],
+    counts: { resolved: 1, unresolved: 0, detached: 0 },
+    threads: [{ anchor: { exactQuote: 'lin' }, comments: [{ body: url }] }],
+    threadReadStates: [{ threadId: 't' }],
+    events: [{ type: 'thread_deleted', event_seq: 5 }],
+  })
+
+  expect(JSON.stringify(result)).not.toMatch(/旧原句|旧上下文|5678/)
+
+  expect(
+    ordinary.project({
+      thread: detached,
+      comment,
+      event: { ...event, thread_id: 'old' },
+    }),
+  ).toMatchObject({
+    thread: null,
+    comment: null,
+    event: { type: 'thread_deleted', event_seq: 5 },
+  })
+})
+
+test('普通分享的已解决评论仍标记在原处时，只显示当前正文中存在的引用', () => {
+  const ordinary = { purpose: 'review', show_phone: true, show_email: true }
+  const resolved = { ...thread, resolved_at: '2026-12-18' }
+
+  const { document: changed } = buildCommentAnchorDocument(
+    { basics: { ...basics, name: '李明' } },
+    '2026-12-17',
+  )
+
+  for (const current of [{ nodes: [] }, changed]) {
+    const result = createShareCommentView(ordinary, current).project({
+      threads: [resolved],
+      thread: resolved,
+    })
+
+    expect(result).toMatchObject({ threads: [], thread: null })
+    expect(JSON.stringify(result)).not.toContain(basics.name)
+  }
+})
+
 test.each(['review', 'application', 'showcase', null])(
   '用途 %s 可独立授权评论，不自动公开此前受限的只读讨论',
   (purpose) => {
@@ -114,7 +191,7 @@ test('仅清洗关闭的联系方式，受限快照不含附件或签名地址�
         expect(JSON.stringify(result)).not.toContain(file)
       }
 
-      const partial = createPrivateCommentView(current, document)
+      const partial = createShareCommentView(current, document)
 
       expect(Boolean(partial.publicAnchor(quote('phone', 3)))).toBe(show_phone)
       expect(Boolean(partial.publicAnchor(quote('email', 2)))).toBe(show_email)
@@ -146,7 +223,7 @@ test('拒绝隐藏项、重复联系方式所在节点、错位选区和旧版�
     suffix: '',
   })
 
-  expect(() => createPrivateCommentView(policy, null)).toThrow()
+  expect(() => createShareCommentView(policy, null)).toThrow()
 })
 
 test('首读、增量和写入回执都不返回隐藏引用、附件和原文，不改变原评论', () => {

@@ -1,9 +1,5 @@
 import { saveExperienceSource } from '../../adapters/remote/save'
 import { afterEach, beforeEach, it, expect, vi } from 'vitest'
-import {
-  hashExperienceRequest,
-  hashExperienceBytes,
-} from '../../../../../supabase/functions/shared/experience-source-contract'
 import * as api from '../../adapters/remote/api'
 import { readExperienceSourceMetadata } from '../../adapters/remote/read-metadata'
 import { extractExperienceText } from '../../domain/extract-text'
@@ -42,7 +38,6 @@ const input = (i = 0) => JSON.parse(request.mock.calls[i][1].body.get('input'))
 
 const options = {
   target: 'create' as const,
-  mode: 'verify' as const,
   ownerId: 'u',
   operationId: 'op',
   name: '简历',
@@ -124,83 +119,72 @@ it('空列表无需请求，未登录和非法编号均在请求前拦截', asyn
   expect(request).not.toHaveBeenCalled()
 })
 
-it.each([true, false])(
-  '重试或首次写入结果未知时按内容确认，避免重复保存（首次 %s）',
-  async (firstAttempt) => {
-    const file = firstAttempt ? new File(['原件'], '原件.txt') : undefined
+it('原件提交只需一次请求，回执丢失时按操作号回查一次，不在浏览器重新读取文件', async () => {
+  const file = new File(['原件'], '原件.txt')
+  const read = vi.spyOn(file, 'arrayBuffer')
+  const result = { versionId: 'v', source: { id: 's' }, reused: false }
 
-    const bytes = file
-      ? await file.arrayBuffer()
-      : new TextEncoder().encode(options.extracted.text).buffer
+  request.mockResolvedValueOnce(Response.json(result))
 
-    const requestHash = await hashExperienceRequest({
-      ...options,
-      contentHash: await hashExperienceBytes(bytes),
-    })
+  await expect(saveExperienceSource({ ...options, file })).resolves.toEqual(
+    result,
+  )
 
-    const result = { versionId: 'v', source: { id: 's' }, reused: false }
+  expect(request).toHaveBeenCalledOnce()
+  expect(input()).toMatchObject({ action: 'save-archive', operationId: 'op' })
+  expect(request.mock.calls[0][1].body.get('file').name).toBe('原件.txt')
 
-    if (firstAttempt) request.mockRejectedValueOnce(new Error('offline'))
+  request
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(Response.json(result))
 
-    request.mockResolvedValueOnce(
-      Response.json({ requestHash, status: 'ready', result }),
-    )
+  await expect(saveExperienceSource({ ...options, file })).resolves.toEqual(
+    result,
+  )
 
-    expect(
-      await saveExperienceSource({
-        ...options,
-        mode: firstAttempt ? 'submit' : 'verify',
-        file,
-      }),
-    ).toEqual(result)
+  expect(request).toHaveBeenCalledTimes(3)
+  expect(input(2)).toEqual({ action: 'operation', operationId: 'op' })
+  expect(read).not.toHaveBeenCalled()
+})
 
-    expect(request).toHaveBeenCalledTimes(firstAttempt ? 2 : 1)
-
-    expect(input(firstAttempt ? 1 : 0)).toEqual({
-      action: 'operation',
-      operationId: 'op',
-    })
-
-    if (file)
-      expect(request.mock.calls[0][1].body.get('file').name).toBe('原件.txt')
-  },
-)
-
-it('操作内容不一致或保存结果仍未知时保留错误分类', async () => {
-  request.mockResolvedValueOnce(Response.json({ requestHash: 'old' }))
-
-  await expect(saveExperienceSource(options)).rejects.toMatchObject({
-    code: 'operation_conflict',
-  })
-
-  request.mockResolvedValueOnce(Response.json(null))
-
-  await expect(saveExperienceSource(options)).rejects.toMatchObject({
-    code: 'operation_missing',
-  })
-
-  expect(request).toHaveBeenCalledTimes(2)
-
+it('结果仍未知时保留错误分类，明确拒绝的写入不回查', async () => {
   request
     .mockResolvedValueOnce(new Response('oops', { status: 500 }))
     .mockResolvedValueOnce(Response.json(null))
 
-  await expect(
-    saveExperienceSource({ ...options, mode: 'submit' }),
-  ).rejects.toMatchObject({
+  await expect(saveExperienceSource(options)).rejects.toMatchObject({
     code: 'save_unknown',
     outcome: 'unknown',
   })
 
   request.mockResolvedValueOnce(
-    Response.json({ code: 'forbidden', error: '拒绝' }, { status: 403 }),
+    Response.json(
+      { code: 'operation_conflict', error: '操作内容已改变' },
+      { status: 409 },
+    ),
   )
 
-  await expect(
-    saveExperienceSource({ ...options, mode: 'submit' }),
-  ).rejects.toMatchObject({ code: 'forbidden', outcome: 'rejected' })
+  await expect(saveExperienceSource(options)).rejects.toMatchObject({
+    code: 'operation_conflict',
+    outcome: 'rejected',
+  })
 
-  expect(request).toHaveBeenCalledTimes(5)
+  expect(request).toHaveBeenCalledTimes(3)
+})
+
+it('不接受其他会话的资料作为保存结果', async () => {
+  request
+    .mockResolvedValueOnce(
+      Response.json({
+        source: { id: 's', conversationId: 'c' },
+        versionId: 'v',
+      }),
+    )
+    .mockResolvedValueOnce(Response.json(null))
+
+  await expect(saveExperienceSource(options)).rejects.toMatchObject({
+    code: 'save_unknown',
+  })
 })
 
 it('原件按版本下载，搜索和关联参数只进请求体，取消与解析失败分别报告', async () => {
@@ -231,7 +215,7 @@ it('原件按版本下载，搜索和关联参数只进请求体，取消与解�
     ['delete-archive', () => api.deleteExperienceSource('u', 's', 'revision')],
     [
       'remove-confirmed-conversation',
-      () => api.deleteConversationExperienceSources('c', 'u', 'stamp'),
+      () => api.deleteConversationExperienceSources('c', 'u'),
     ],
   ] as const
 
@@ -428,92 +412,9 @@ it('响应体读取时中断会直接上报取消，上传和回查同时失败�
     .mockRejectedValueOnce(new Error('断开'))
     .mockRejectedValueOnce(new Error('仍未恢复'))
 
-  await expect(
-    saveExperienceSource({ ...options, mode: 'submit' }),
-  ).rejects.toMatchObject({ outcome: 'unknown' })
-
-  expect(request).toHaveBeenCalledTimes(3)
-})
-
-it('同号上传尚在进行时只查回执，超时后才按原操作重试，已确认的共享版本优先返回', async () => {
-  const file = new File(['资料'], '项目.bin')
-
-  const inputFile = {
-    ...options,
-    file,
-    extracted: {
-      kind: 'file' as const,
-      sourceName: file.name,
-      extractorVersion: 1,
-      text: '',
-      blocks: [],
-    },
-  }
-
-  const requestHash = await hashExperienceRequest({
-    ...inputFile,
-    contentHash: await hashExperienceBytes(await file.arrayBuffer()),
-  })
-
-  const pending = {
-    operationId: options.operationId,
-    status: 'pending',
-    requestHash,
-    inFlight: true,
-    result: null,
-  }
-
-  const saved = { source: { id: 's' }, versionId: 'v', reused: true }
-
-  request.mockResolvedValueOnce(Response.json(pending))
-
-  await expect(saveExperienceSource(inputFile)).rejects.toMatchObject({
-    code: 'operation_pending',
+  await expect(saveExperienceSource(options)).rejects.toMatchObject({
     outcome: 'unknown',
   })
 
-  expect(request).toHaveBeenCalledOnce()
-
-  expect(input()).toEqual({
-    action: 'operation',
-    operationId: options.operationId,
-  })
-
-  expect(request.mock.calls[0][1].body.has('file')).toBe(false)
-
-  request.mockResolvedValueOnce(
-    Response.json({ ...pending, status: 'ready', result: saved }),
-  )
-
-  await expect(saveExperienceSource(inputFile)).resolves.toEqual(saved)
-  expect(request).toHaveBeenCalledTimes(2)
-
-  request
-    .mockResolvedValueOnce(Response.json({ ...pending, inFlight: false }))
-    .mockResolvedValueOnce(Response.json(saved))
-
-  await expect(saveExperienceSource(inputFile)).resolves.toEqual(saved)
-
-  expect(input(3)).toMatchObject({
-    action: 'save-archive',
-    replayOnly: true,
-    operationId: options.operationId,
-  })
-
-  expect(request.mock.calls[3][1].body.get('file').name).toBe(file.name)
-})
-
-it('预约时发现同号上传仍在进行，保留待核对状态，不把另一请求判为失败', async () => {
-  request.mockResolvedValueOnce(
-    Response.json(
-      { code: 'operation_pending', error: '资料仍在保存，请稍后核对。' },
-      { status: 409 },
-    ),
-  )
-
-  await expect(
-    saveExperienceSource({ ...options, mode: 'submit' }),
-  ).rejects.toMatchObject({ code: 'operation_pending', outcome: 'unknown' })
-
-  expect(request).toHaveBeenCalledOnce()
+  expect(request).toHaveBeenCalledTimes(3)
 })

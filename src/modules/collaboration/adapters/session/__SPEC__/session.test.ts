@@ -17,21 +17,19 @@ import {
   leave,
 } from './session-fixture'
 import { toast } from 'sonner'
-import { getStoredSessionRole } from '../storage'
 import { getParticipantCount } from '../../../domain/session'
 
 it('合并重复开启，保留首次发现的成员，多页只提示一次加入和最后一次离开', async () => {
   const start = get().startSharing(params)
 
-  expect(get().startSharing(params)).toBe(start)
-  await start
+  await Promise.all([start, get().startSharing(params)])
 
   const { sessionId, shareUrl, roomName } = get()
 
   expect(form.syncToSupabase).toHaveBeenCalledTimes(1)
   expect(roomName).toBe('resume-collab:cv:' + sessionId)
   expect(new URL(shareUrl!).searchParams.get('docUrl')).toBe('automerge:test')
-  expect(getStoredSessionRole(sessionId!, 'cv', 'u')).toBe('host')
+  expect(get().role).toBe('host')
   expect(getParticipantCount(get().participants)).toBe(2)
 
   const cb = callbacks()
@@ -63,14 +61,14 @@ it('合并重复开启，保留首次发现的成员，多页只提示一次加�
     expect.objectContaining({ hostLeaseId: 'host-key', sessionId }),
   ])
 
-  expect(doc.broadcastCollaborationEvent).toHaveBeenCalledTimes(1)
-  expect(getStoredSessionRole(sessionId!, 'cv', 'u')).toBeNull()
+  expect(invoke).toHaveBeenCalledTimes(1)
+  expect(get().role).toBeNull()
   cb.onPeerJoin?.({ peerId: 'late' })
   cb.onDisconnect?.()
   expect(get()).toMatchObject({ phase: 'idle', participants: {} })
 })
 
-it('保存失败重试沿用会话，已撤销的会话换号重开', async () => {
+it('保存和连接失败后均使用新会话重试', async () => {
   form.syncError = '离线'
 
   const first = get().startSharing(params)
@@ -82,27 +80,34 @@ it('保存失败重试沿用会话，已撤销的会话换号重开', async () =
   adapter.isReady.mockReturnValueOnce(false)
   await expect(get().startSharing(params)).rejects.toThrow('就绪前已断开')
   expect(doc.disableCollaboration).toHaveBeenCalledWith(7)
-  expect(leave()[0].sessionId).toBe(id)
+  expect(leave()[0].sessionId).not.toBe(id)
   await get().startSharing(params)
   expect(get().sessionId).not.toBe(id)
   callbacks().onDisconnect?.()
   expect(get().phase).toBe('error')
 })
 
-it('队列中换简历时忽略旧快照，只有当前文档注册租约', async () => {
+it('切换简历后直接开启新会话，旧授权请求不排队', async () => {
+  const saving = deferred<void>()
+
+  form.syncToSupabase.mockReturnValueOnce(saving.promise)
+
   const first = get().startSharing(params)
 
+  await vi.waitFor(() => expect(form.syncToSupabase).toHaveBeenCalledOnce())
+  await get().stopSharing({ bestEffort: true })
   form.currentResumeId = 'next'
 
   const next = get().startSharing({ ...params, resumeId: 'next' })
 
-  await expect(first).rejects.toMatchObject({ code: 'session_changed' })
   await next
+  saving.resolve()
+  await expect(first).rejects.toMatchObject({ code: 'session_changed' })
   expect(get()).toMatchObject({ resumeId: 'next', phase: 'connected' })
   expect(invoke).toHaveBeenCalledTimes(1)
 })
 
-it('恢复主持时不覆盖远端内容，未确认撤销时允许重试，广播超时仍清理', async () => {
+it('恢复主持不覆盖远端内容，确认撤销后直接清理', async () => {
   get().markInviteAuthenticating()
   await get().resumeHosting(invite)
   expect(form.syncToSupabase).not.toHaveBeenCalled()
@@ -117,13 +122,7 @@ it('恢复主持时不覆盖远端内容，未确认撤销时允许重试，广�
 
   await expect(get().stopSharing()).rejects.toThrow('未确认')
   expect(get().phase).toBe('connected')
-  expect(doc.broadcastCollaborationEvent).not.toHaveBeenCalled()
-  doc.broadcastCollaborationEvent.mockReturnValueOnce(new Promise(() => {}))
-
-  const stop = get().stopSharing()
-
-  await vi.advanceTimersByTimeAsync(2000)
-  await stop
+  await get().stopSharing()
   expect(get().phase).toBe('idle')
   expect(doc.disableCollaboration).toHaveBeenCalled()
 })
@@ -151,7 +150,7 @@ it('阻止访客文档恢复为主持，也阻止本人的持久化文档用作�
   )
 })
 
-it('连接超时回滚注册，回滚失败保留可重试身份', async () => {
+it('连接超时清理失败后重新开启新会话', async () => {
   adapter.whenReady.mockReturnValueOnce(new Promise(() => {}))
 
   invoke
@@ -166,7 +165,7 @@ it('连接超时回滚注册，回滚失败保留可重试身份', async () => {
   await result
   expect(get().phase).toBe('error')
   await get().startSharing(params)
-  expect(get().sessionId).toBe(id)
+  expect(get().sessionId).not.toBe(id)
 })
 
 it('鉴权前取消邀请不会锁住下次开启', async () => {
@@ -213,7 +212,7 @@ it('续期使用同一个成员租约，短暂离线保留连接，撤权后停�
 
   get().acknowledgeRemoteShareEnd()
   expect(get().shareEndedByRemote).toBe(false)
-  expect(getStoredSessionRole('invite', 'cv', 'u')).toBeNull()
+  expect(get().role).toBeNull()
 })
 
 it.each(['disconnect', 'control'])(
@@ -233,7 +232,7 @@ it.each(['disconnect', 'control'])(
 )
 
 it.each([false, true])(
-  '鉴权中离开用本次租约释放，迟到结果不恢复成员（快速离开 %s）',
+  '鉴权中离开无需提前注销，迟到结果不恢复成员（快速离开 %s）',
   async (bestEffort) => {
     let complete!: () => void
 
@@ -258,12 +257,13 @@ it.each([false, true])(
     })
 
     await get().stopSharing({ bestEffort })
+    expect(leave()).toEqual([])
     complete()
     await stale
 
-    expect(leave().map((x) => x.memberLeaseId)).toEqual(
-      Array(2).fill(invoke.mock.calls[0][1].body.memberLeaseId),
-    )
+    expect(leave().map((x) => x.memberLeaseId)).toEqual([
+      invoke.mock.calls[0][1].body.memberLeaseId,
+    ])
 
     expect(get().sessionId).toBeNull()
   },
@@ -287,25 +287,20 @@ it('待连接的原租约在撤销未确认后仍可重试，不显示为已连�
   await get().stopSharing()
 
   expect(leave().map((x) => x.memberLeaseId)).toEqual([
-    pending.memberLeaseId,
-    pending.memberLeaseId,
+    pending.authorization.commentAccess.memberLeaseId,
+    pending.authorization.commentAccess.memberLeaseId,
   ])
 
   expect(get().phase).toBe('idle')
 })
 
-it('加入和释放先后断网，退出时仍使用最初的成员租约', async () => {
-  invoke
-    .mockRejectedValueOnce(Error('加入断网'))
-    .mockRejectedValueOnce(Error('释放断网'))
+it('加入失败后无需注销尚未确认的成员', async () => {
+  invoke.mockRejectedValueOnce(Error('加入断网'))
 
   await expect(get().prepareGuestSession(invite)).rejects.toThrow('加入断网')
   expect(get().phase).toBe('error')
   await get().stopSharing()
-
-  const membership = invoke.mock.calls[0][1].body.memberLeaseId
-
-  expect(leave().map((x) => x.memberLeaseId)).toEqual([membership, membership])
+  expect(leave()).toEqual([])
   expect(get().phase).toBe('idle')
 })
 
@@ -314,16 +309,16 @@ it('重新打开同一邀请时释放旧身份，过期快照不能接管新会�
   const next = await get().prepareGuestSession(invite)
 
   expect(() => get().markGuestSessionHydrating(first)).toThrow('会话已切换')
-  await expect(get().refreshCommentAccess()).rejects.toThrow('权限缺失')
+  expect(get().commentAccess).toBe(next.authorization.commentAccess)
   get().markGuestSessionHydrating(next)
   invoke.mockRejectedValueOnce(new Error('离线'))
   await expect(get().stopSharing()).rejects.toThrow('离线')
   await get().stopSharing()
 
   expect(leave().map((x) => x.memberLeaseId)).toEqual([
-    first.memberLeaseId,
-    next.memberLeaseId,
-    next.memberLeaseId,
+    first.authorization.commentAccess.memberLeaseId,
+    next.authorization.commentAccess.memberLeaseId,
+    next.authorization.commentAccess.memberLeaseId,
   ])
 })
 

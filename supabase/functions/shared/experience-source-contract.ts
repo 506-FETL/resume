@@ -107,14 +107,6 @@ export interface ExperienceSearchMatch extends ExperienceSourceReference {
   context: ExperienceSourceBlock[]
 }
 
-export interface ExperienceOperation {
-  operationId: string
-  requestHash: string
-  inFlight: boolean
-  status: 'pending' | 'ready' | 'failed'
-  result: ExperienceSaveResult | null
-}
-
 export async function hashExperienceBytes(data: BufferSource): Promise<string> {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', data))
 

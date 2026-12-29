@@ -18,10 +18,6 @@ export function readCollaborationSessionId(body: Record<string, unknown>) {
   return sessionId
 }
 
-export function isFutureTimestamp(value: string) {
-  return Number.isFinite(Date.parse(value)) && Date.parse(value) > Date.now()
-}
-
 export function isUuidValue(value: unknown): value is string {
   return typeof value === 'string' && UUID_PATTERN.test(value)
 }

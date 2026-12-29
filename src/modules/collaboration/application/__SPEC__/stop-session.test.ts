@@ -1,16 +1,13 @@
 import { expect, it, vi } from 'vitest'
-import { stopSession } from '../stop-session'
-import type { SessionExit } from '../../domain/session-exit'
+import { stopSession, type SessionExit } from '../stop-session'
 
 const invitation: SessionExit = {
   sessionId: 'invite',
   resumeId: 'r',
   mode: 'confirmed',
   role: 'guest',
-  hostLeaseId: null,
-  hostProtocol: null,
-  guestAccess: null,
-  pendingGuest: { memberLeaseId: 'member', protocolVersion: 2 },
+  leaseId: 'member',
+  connected: false,
 }
 
 function setup() {
@@ -21,16 +18,22 @@ function setup() {
     current: vi.fn(() => true),
     finish: vi.fn(),
     warn: vi.fn(),
-    clearPending: vi.fn(),
   }
 }
 
-it('尚在鉴权时撤销未获确认，保留同一租约直到重试成功', async () => {
+it('尚未收到鉴权结果时只清理本地状态', async () => {
+  const ports = setup()
+
+  await stopSession({ ...invitation, leaseId: null }, ports)
+  expect(ports.revoke).not.toHaveBeenCalled()
+  expect(ports.finish).toHaveBeenCalledWith({ status: 'detached' })
+})
+
+it('鉴权完成后撤销未获确认，保留同一租约直到重试成功', async () => {
   const ports = setup()
 
   ports.revoke.mockResolvedValueOnce({ revoked: false })
   await expect(stopSession(invitation, ports)).rejects.toThrow('未确认')
-  expect(ports.clearPending).not.toHaveBeenCalled()
 
   expect(ports.finish).toHaveBeenCalledWith(
     expect.objectContaining({ status: 'unconfirmed', phase: 'error' }),
@@ -43,7 +46,6 @@ it('尚在鉴权时撤销未获确认，保留同一租约直到重试成功', a
     expect.objectContaining({ memberLeaseId: 'member' }),
   )
 
-  expect(ports.clearPending).toHaveBeenCalledOnce()
   expect(ports.finish).toHaveBeenLastCalledWith({ status: 'revoked' })
 })
 
@@ -58,5 +60,4 @@ it('切到新会话后不消费旧会话的撤销回执', async () => {
 
   await stopSession(invitation, ports)
   expect(ports.finish).not.toHaveBeenCalled()
-  expect(ports.clearPending).not.toHaveBeenCalled()
 })

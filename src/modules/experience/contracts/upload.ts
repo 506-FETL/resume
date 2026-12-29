@@ -12,24 +12,19 @@ interface ExistingSource {
   expectedRevision: string
 }
 
-// 提交后核实同一操作时，仍需携带原始目标和内容以核对回执。
-export interface UploadOperation {
+type UploadRequest = {
   operationId: string
-  mode: 'submit' | 'verify'
-}
-
-type UploadRequest = UploadOperation & {
   name: string
   conversationId?: string
 } & (
-    | NewSource
-    | (ExistingSource & { target: 'replace'; expectedName?: never })
-    | (ExistingSource & {
-        target: 'replace-and-rename'
-        expectedName: string
-        file?: never
-      })
-  )
+  | NewSource
+  | (ExistingSource & { target: 'replace'; expectedName?: never })
+  | (ExistingSource & {
+      target: 'replace-and-rename'
+      expectedName: string
+      file?: never
+    })
+)
 
 export type UploadCommand = UploadRequest &
   ({ text: string; file?: never } | { file: File; text?: never })

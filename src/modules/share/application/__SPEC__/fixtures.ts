@@ -6,7 +6,6 @@ import type {
   ResumeShareSnapshotSource,
 } from '../../contracts/share.types'
 import type { bindReleaseCreation, CreationContext } from '../create-release'
-import { createCreationJournal } from '../creation-recovery'
 
 export const source: ResumeShareSnapshotSource = {
   snapshot: {} as ResumeShareSnapshotSource['snapshot'],
@@ -62,7 +61,7 @@ export function context(): CreationContext {
     ownerId: 'owner',
     generation: 0,
     assertCurrent: vi.fn(),
-    journal: createCreationJournal(),
+    pendingCreations: new Map(),
     invalidateVersions: vi.fn(),
   }
 }
@@ -76,32 +75,12 @@ export function creationPorts() {
       company: '公司',
       resumeId: 'resume',
     })),
-    prepareFreeze: vi.fn(
-      async (
-        resumeId: string,
-        versionName: string,
-        companyId: string | null,
-      ) => ({
-        command: {
-          operationId: crypto.randomUUID(),
-          resumeId,
-          versionName,
-          companyId,
-          snapshot: source.snapshot,
-          projectionReferenceDate: frozen.projectionReferenceDate,
-        },
-        displayName: source.displayName,
-      }),
-    ),
-    projectFreeze: vi.fn<Ports['projectFreeze']>(async (freeze) => ({
+    freeze: vi.fn<Ports['freeze']>(async (_, versionName) => ({
       ...frozen,
-      freeze,
+      freeze: { snapshot: source.snapshot, versionName },
     })),
     issueToken: vi.fn(() => 'fixture'),
     issueOperationId: vi.fn(() => crypto.randomUUID()),
-    inspect: vi.fn<Ports['inspect']>(async () => null),
-    acknowledge: vi.fn<Ports['acknowledge']>(async () => {}),
-    recoverFrozen: vi.fn<Ports['recoverFrozen']>(async () => frozen),
     resolveSource: vi.fn<Ports['resolveSource']>(async () => frozen),
     insert: vi.fn<Ports['insert']>(async (_, __, policy) => ({
       ...created,

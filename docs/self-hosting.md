@@ -122,7 +122,9 @@ supabase migration list
 
 先确认项目和 dry-run 列表，再执行正式迁移。已有数据库还需核对远端迁移记录。
 
-升级已有实例时，先应用数据库迁移并核对账本，再部署本次改动涉及的 Edge 函数，最后发布前端。资料同步触发器随数据库迁移安装，客户端改名或上传头像时无需额外查询部署状态。涉及上传预约和投递来源时，数据库与函数应在同一发布窗口切换，等待旧请求结束再恢复相关写入。若版本未对齐，先完成升级，不要让客户端自动改用旧写入方式。
+升级已有实例时，先应用数据库迁移并核对账本，再部署本次改动涉及的 Edge 函数，最后发布前端。资料同步触发器随数据库迁移安装，客户端改名或上传头像时无需额外查询部署状态。若版本未对齐，先完成升级，不要让客户端自动改用旧写入方式。
+
+执行[第三批数据库简化](archive/superpowers/2026-Q4/plans/2026-12-30-database-simplification.md)前，先等旧客户端退出，在维护窗口内核对未完成的分享、协作、上传和会话删除。按需导出旧监控记录。数据库迁移会移除旧监控任务，已部署的 `backend-ops-monitor` 需单独下线。升级后确认投递附件清理可用，再恢复写入。
 
 此前的[精简迁移](archive/superpowers/2026-Q4/plans/2026-12-23-simplification.md)还会收回未带回执的历史写入权限，移除工作台七参数统计和评论旧签名。已有站点先确认旧调用方退出，或在维护窗口停止相关流量并等待已发出的请求结束。先备好新配置和发布包，再按顺序更新数据库、函数和前端，核对后恢复流量。不要根据停用状态猜测旧分享是否要设密。
 
@@ -178,35 +180,17 @@ supabase functions deploy experience-sources
 
 删除岗位时，数据库在同一事务里登记待清理的投递附件。每五分钟，`resume-submission-cleanup` 最多选取十个有积压的账户，调用 `job-submissions/cleanup`。每批清理前，数据库会排除仍被投递或修订记录引用的文件，确认原件已从 Storage 消失后才移除登记。用户退出登录或关闭页面也能继续清理。
 
-这项任务需要下方的维护令牌和项目 URL，使用已部署的 `job-submissions`，无需打开告警或临时数据清理开关。投递清理允许管理员在 Vault 中设置自托管 HTTPS 域名及可选端口，例如 `https://api.example.org:8443`。该地址必须是可信的项目根地址，不能包含账号、密码、路径、查询或片段。任务会将维护令牌发送到该地址。未配置凭据时，待清理附件会留在私有存储中。排查积压可用数据库管理账号执行 `select count(*) from private.deleted_submission_files`。令牌轮换后，更新已有的同名 Vault secret 和 Edge secret。
+这项任务需要下方的维护令牌和项目 URL，使用已部署的 `job-submissions`。投递清理允许管理员在 Vault 中设置自托管 HTTPS 域名及可选端口，例如 `https://api.example.org:8443`。该地址必须是可信的项目根地址，不能包含账号、密码、路径、查询或片段。任务会将维护令牌发送到该地址。未配置凭据时，待清理附件会留在私有存储中。排查积压可用数据库管理账号执行 `select count(*) from private.deleted_submission_files`。令牌轮换后，更新已有的同名 Vault secret 和 Edge secret。
 
-调度时单个账户入队失败不会中断其余账户。HTTP 失败、超时和响应丢失由既有的每分钟核对任务记录。管理员可按以下方式检查最近结果。配置不完整时会记录 `submission_config_invalid`，入队异常记录 `submission_enqueue_failed`，均不会移除文件登记。
-
-```sql
-select started_at, outcome, error_code
-from private.backend_maintenance_runs
-where job_name = 'submission_cleanup'
-order by started_at desc
-limit 20;
-```
+单个账户入队失败不影响其余账户。清理失败时保留文件登记，下次调度重试。在 Supabase 的 Cron 和 Edge 日志中检查任务结果。AI 额度每五分钟结算过期请求。
 
 ## 可选运维任务
 
-GitHub stars 缓存和后端监控不影响核心编辑流程，需要时再部署：
+部署 GitHub 星数刷新函数时可设置 `GITHUB_TOKEN`。投递附件清理和星数刷新共用至少 32 位的 `BACKEND_MAINTENANCE_TOKEN`。
 
 ```bash
 supabase functions deploy github-stars-refresh
-supabase functions deploy backend-ops-monitor
 ```
-
-| Secret                      | 用途                          |
-| --------------------------- | ----------------------------- |
-| `BACKEND_MAINTENANCE_TOKEN` | 后端维护调用鉴权，至少 32 位  |
-| `GITHUB_TOKEN`              | GitHub stars 缓存刷新         |
-| `OPS_ALERT_WEBHOOK_URL`     | 后端运维告警                  |
-| `BACKEND_DB_METRICS`        | 只需要数据库指标时设为 `true` |
-
-通常从平台日志检查请求和错误。配置了 `OPS_ALERT_WEBHOOK_URL` 的项目会继续汇总数据库指标，已有记录会保留。单独配置维护令牌不会让业务请求写入监控表。
 
 先将同一个维护令牌配置为 Edge secret 和 Vault secret，再设置项目 URL。
 
@@ -225,18 +209,17 @@ select vault.create_secret(
 );
 ```
 
-`cleanup_enabled` 与 `edge_jobs_enabled` 默认均为 `false`。需要同时启用临时数据清理和 Edge 运维任务时，再执行 `select private.set_backend_maintenance_flags_v1(true, true)`。
-
-仅需要显示并定时更新 GitHub Stars 时，在部署 `github-stars-refresh` 并配置上述维护令牌和 Vault 后，单独启用刷新即可，无需开启监控或清理任务：
+新项目的临时数据清理和星数刷新默认关闭。升级会沿用原开关。按需在 Cron 中启用任务，或单独执行对应的 SQL。
 
 ```sql
-update private.backend_maintenance_config
-set github_stars_refresh_enabled = true, updated_at = now()
-where singleton;
-select private.invoke_backend_edge_job_v1('github-stars-refresh');
-```
+-- 每小时回收过期评论请求、限流记录、协作会话和已结算超过 180 天的 AI 请求
+select cron.alter_job(jobid, active := true)
+from cron.job where jobname = 'resume-backend-transient-cleanup';
 
-`github_stars_refresh_enabled` 默认也是 `false`。启用后沿用每 6 小时一次的刷新计划；首次刷新成功前，前端不会显示 Star 数量。原有 `edge_jobs_enabled` 开关仍可同时启用全部 Edge 运维任务。
+-- 每六小时刷新一次 GitHub 星数
+select cron.alter_job(jobid, active := true)
+from cron.job where jobname = 'resume-github-stars-refresh';
+```
 
 ## 开发验证
 

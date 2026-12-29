@@ -117,17 +117,10 @@ export async function inspectRemoval(
     data.id !== id ||
     typeof data.userId !== 'string' ||
     typeof data.title !== 'string' ||
-    typeof data.updatedAt !== 'string' ||
-    !Number.isSafeInteger(data.metadataRevision) ||
-    data.metadataRevision < 0 ||
-    (data.cloudResumeId !== null && typeof data.cloudResumeId !== 'string') ||
     !Number.isSafeInteger(data.messageCount) ||
     data.messageCount < 0 ||
     !Number.isSafeInteger(data.attachmentCount) ||
-    data.attachmentCount < 0 ||
-    typeof data.removing !== 'boolean' ||
-    typeof data.stamp !== 'string' ||
-    !/^[0-9a-f]{64}$/.test(data.stamp)
+    data.attachmentCount < 0
   )
     throw new Error('未能确认会话的删除范围，请重新打开。')
 

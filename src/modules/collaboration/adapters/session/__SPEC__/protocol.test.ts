@@ -6,11 +6,6 @@ import {
   leaveCollaborationCommentSession as leave,
   registerCollaborationCommentSession as register,
 } from '../service'
-import {
-  rememberSessionRole,
-  getStoredSessionRole,
-  clearStoredSession,
-} from '../storage'
 
 const { invoke, getSession } = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -90,58 +85,23 @@ it('拒绝无快照的邀请、错误协议和其他成员的租约', async () =
   await expect(leave(params)).rejects.toThrow('未能确认当前协作会话')
 })
 
-it('新建会话采用 v2，仍可按原协议退出存量会话', async () => {
+it('只发送当前协议，拒绝旧版主持或成员授权', async () => {
   reply({ sessionId: 's', protocolVersion: 2, hostLeaseId: 'h' })
   await register({ sessionId: 's', resumeId: 'r' })
-  expect(invoke.mock.calls.at(-1)?.[1].body.protocolVersion).toBe(2)
-  reply({ sessionId: 's', protocolVersion: 1, revoked: true })
 
-  await expect(
-    leave({
-      sessionId: 's',
-      resumeId: 'r',
-      protocolVersion: 1,
-      hostLeaseId: 'h',
-    }),
-  ).resolves.toMatchObject({ revoked: true })
-})
-
-it('旧协议不沿用客户端或响应中的成员令牌', async () => {
-  const access = { protocolVersion: 1 as const, memberLeaseId: 'ignored' }
-
-  reply({ ...access, bootstrap: { documentData: 'cv' } })
-
-  expect((await join(params)).commentAccess).toEqual({
-    protocolVersion: 1,
-    memberLeaseId: null,
+  expect(invoke.mock.calls.at(-1)?.[1].body).toEqual({
+    op: 'register_collaboration_session',
+    sessionId: 's',
+    resumeId: 'r',
+    protocolVersion: 2,
   })
 
-  reply(access)
-  expect((await renew({ ...params, ...access })).memberLeaseId).toBeNull()
-})
+  const legacy = { ...params, protocolVersion: 1, hostLeaseId: 'h' }
 
-it('损坏缓存降级为空，更新和清理按会话、简历、账户隔离', () => {
-  const key = 'resume:collaboration:sessions'
-  const entry = { sessionId: 's', resumeId: 'r', userId: 'u' }
-
-  for (const value of [
-    '{',
-    '{}',
-    JSON.stringify([null, { ...entry, role: 'bad' }]),
-  ]) {
-    sessionStorage.setItem(key, value)
-    expect(getStoredSessionRole('s', 'r', 'u')).toBeNull()
-  }
-
-  rememberSessionRole({ ...entry, role: 'host' })
-  rememberSessionRole({ ...entry, role: 'guest' })
-  rememberSessionRole({ ...entry, userId: 'v', role: 'host' })
-  expect(getStoredSessionRole('s', 'r', 'u')).toBe('guest')
-  clearStoredSession('s', 'r', 'u')
-
-  expect(JSON.parse(sessionStorage.getItem(key)!)).toEqual([
-    { ...entry, userId: 'v', role: 'host' },
-  ])
-
-  sessionStorage.clear()
+  reply(legacy)
+  await expect(register(params)).rejects.toThrow('协议版本')
+  reply({ ...legacy, bootstrap: { documentData: 'cv' } })
+  await expect(join(params)).rejects.toThrow('协议版本')
+  reply(legacy)
+  await expect(renew(params)).rejects.toThrow('协议版本')
 })

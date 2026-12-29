@@ -33,11 +33,7 @@ export function bindConversationRemoval(ports: ConversationRemoval) {
       await ports.removeWithSources(intent)
     } catch (error) {
       // 只有本人重新核实会话确实不存在，才能确认已完成。不可重放无条件删除。
-      const current = await inspectConversationRemoval(intent)
-
-      if (current?.removing)
-        throw new Error('会话仍在清理，重新选择删除可继续。', { cause: error })
-      if (current) throw error
+      if (await inspectConversationRemoval(intent)) throw error
     } finally {
       ports.invalidate(owner.id, intent.id)
     }

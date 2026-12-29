@@ -71,7 +71,7 @@ function create() {
 
   const callbacks = {
     authorization: { protocolVersion: 2 as const, leaseId: 'lease' },
-    presenceMetadata: { label: 'author' },
+    presenceMetadata: { label: 'author', userId: 'owner' },
     onChannelReady: vi.fn(),
     onDisconnect: vi.fn(),
     onPeerJoin: vi.fn(),
@@ -116,6 +116,21 @@ async function connect() {
 
   return state
 }
+
+test('刷新时不等待本人旧连接应答，仍会等待真正的协作者', async () => {
+  const previous = { peerId: 'previous', metadata: { userId: 'owner' } }
+
+  rpc.mockResolvedValueOnce(opened).mockResolvedValueOnce({ data: [previous] })
+
+  const { adapter } = await connect()
+
+  expect(adapter.richText.peerCount()).toBe(0)
+  expect(adapter.getPeers()).toEqual([previous])
+
+  rpc.mockResolvedValueOnce({ data: [previous, remote] })
+  await vi.advanceTimersByTimeAsync(10000)
+  expect(adapter.richText.peerCount()).toBe(1)
+})
 
 test('订阅后核对成员，心跳能移除离开的协作者，关闭只通知一次', async () => {
   const { adapter, stream, callbacks } = await connect()
@@ -197,7 +212,7 @@ test('只接收同一会话中发给本端的正文，文档加载后按本机�
   expect(callbacks.onControlMessage).toHaveBeenCalledOnce()
 })
 
-test('同一轮正文按 32 条分批，控制消息把前后两批隔开', async () => {
+test('正文每批最多 32 条，剩余单条共用批量授权', async () => {
   const { adapter } = await connect()
 
   adapter.setLocalDocumentId('doc')
@@ -205,23 +220,13 @@ test('同一轮正文按 32 条分批，控制消息把前后两批隔开', asyn
 
   for (let i = 0; i < 33; i++) adapter.send(message)
 
-  const ack = adapter.broadcastControlMessage('commit', { revision: 1 })
-
-  adapter.send(message)
-  await ack
-  await adapter.broadcastControlMessage('end')
+  await vi.advanceTimersByTimeAsync(0)
 
   expect(
-    rpc.mock.calls.map(([name, args]) => [
-      name,
-      args.p_event ?? args.p_payloads.length,
-    ]),
+    rpc.mock.calls.map(([name, args]) => [name, args.p_payloads?.length]),
   ).toEqual([
     ['send_automerge_sync_batch', 32],
-    ['send_automerge_message', 'automerge-sync'],
-    ['send_automerge_message', 'automerge-control'],
-    ['send_automerge_message', 'automerge-sync'],
-    ['send_automerge_message', 'automerge-control'],
+    ['send_automerge_sync_batch', 1],
   ])
 
   expect(rpc.mock.calls[0][1].p_payloads[0]).toMatchObject({
@@ -275,8 +280,11 @@ test.each([
   await ready
   adapter.send(message)
 
-  await expect(adapter.broadcastControlMessage('refresh')).rejects.toThrow(
-    '尚未就绪',
+  await vi.advanceTimersByTimeAsync(0)
+
+  expect(rpc).not.toHaveBeenCalledWith(
+    'send_automerge_sync_batch',
+    expect.anything(),
   )
 
   expect(channel).not.toHaveBeenCalled()
@@ -295,10 +303,9 @@ test('成员信息异常或发送失败时中断当前连接', async () => {
 
   rpc.mockResolvedValueOnce({ error: new Error('offline') })
 
-  await expect(next.adapter.broadcastControlMessage('refresh')).rejects.toThrow(
-    'offline',
-  )
-
+  next.adapter.send(message)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(next.callbacks.onDisconnect).toHaveBeenCalledOnce()
   expect(next.adapter.isReady()).toBe(false)
 })
 

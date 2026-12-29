@@ -5,8 +5,6 @@ import type {
 } from '../protocol/types.ts'
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 import type { RequestContext } from '../../shared/http/request-context.ts'
-import { recordOperationMetric } from '../../shared/monitor/operation-metrics.ts'
-import { FUNCTION_NAME, OPERATION } from '../protocol/constants.ts'
 import { readSqlState } from '../protocol/values.ts'
 
 export function quotaHeaders(reservation: ReservationResult) {
@@ -28,24 +26,7 @@ export function createQuotaLedger(
   admin: SupabaseClient,
   context: RequestContext,
 ) {
-  const record = (
-    outcome: 'success' | 'client_error' | 'server_error',
-    status: number,
-    errorCode?: string,
-    sqlState?: string,
-  ) =>
-    recordOperationMetric(admin, {
-      requestId: context.requestId,
-      functionName: FUNCTION_NAME,
-      operation: OPERATION,
-      outcome,
-      errorCode,
-      sqlState,
-      status,
-      durationMs: context.durationMs(),
-    })
-
-  const recordFinalizationFailure = (sqlState?: string) => {
+  const logFinalizationFailure = (sqlState?: string) => {
     context.log({
       level: 'error',
       event: 'quota_finalization_failed',
@@ -53,17 +34,6 @@ export function createQuotaLedger(
       status: 500,
       errorCode: 'quota_finalization_failed',
       sqlState,
-    })
-
-    recordOperationMetric(admin, {
-      requestId: context.requestId,
-      functionName: FUNCTION_NAME,
-      operation: 'quota_finalization',
-      outcome: 'server_error',
-      errorCode: 'quota_finalization_failed',
-      sqlState,
-      status: 500,
-      durationMs: context.durationMs(),
     })
   }
 
@@ -80,7 +50,7 @@ export function createQuotaLedger(
 
     const ok = !error && Boolean((data as LedgerResult | null)?.ok)
 
-    if (!ok) recordFinalizationFailure(readSqlState(error))
+    if (!ok) logFinalizationFailure(readSqlState(error))
 
     return ok
   }
@@ -108,14 +78,13 @@ export function createQuotaLedger(
 
     const ok = !error && Boolean((data as LedgerResult | null)?.ok)
 
-    if (!ok) recordFinalizationFailure(readSqlState(error))
+    if (!ok) logFinalizationFailure(readSqlState(error))
 
     return ok
   }
 
   return {
-    record,
-    recordFinalizationFailure,
+    logFinalizationFailure,
     release,
     settle,
     set userId(value: string | null) {

@@ -461,15 +461,13 @@ test('版本检查只合并相同账户同目标的在途请求，删除后可�
   expect(getDeletedSelection(99, null, share)).toBeNull()
 })
 
-test('快速分享明确重试原稿时跳过编辑器当前正文，首次和改用最新内容仍需准备快照', async () => {
+test('快速分享超时后重试会准备最新快照，沿用操作号避免重复创建', async () => {
   const ports = creationPorts()
   const create = bindReleaseCreation(ports)
   const scope = context()
   const getSnapshot = vi.fn(async () => source)
 
-  ports.insert
-    .mockRejectedValueOnce(new Error('回执丢失'))
-    .mockRejectedValueOnce(new Error('仍未确认'))
+  ports.insert.mockRejectedValueOnce(new Error('回执丢失'))
 
   state.createRelease.mockImplementation((id, input, options) =>
     create(id, input, options, scope),
@@ -484,17 +482,7 @@ test('快速分享明确重试原稿时跳过编辑器当前正文，首次和�
 
   await click('正式投递', 'radio')
   await click('生成分享链接')
-  await click('继续用原稿创建')
-  await waitFor(() => expect(ports.projectFreeze).toHaveBeenCalledTimes(2))
-  expect(getSnapshot).toHaveBeenCalledOnce()
-
-  expect(ports.projectFreeze.mock.calls[1][0]).toEqual(
-    ports.projectFreeze.mock.calls[0][0],
-  )
-
-  expect(ports.insert).toHaveBeenCalledTimes(2)
-
-  await click('改用最新云端内容')
+  expect(await screen.findByText(/尚未确认创建结果/)).toBeVisible()
   await click('生成分享链接')
 
   await waitFor(() =>
@@ -503,9 +491,9 @@ test('快速分享明确重试原稿时跳过编辑器当前正文，首次和�
 
   expect(getSnapshot).toHaveBeenCalledTimes(2)
 
-  expect(ports.projectFreeze.mock.calls[2][0].command.operationId).not.toBe(
-    ports.projectFreeze.mock.calls[0][0].command.operationId,
-  )
+  expect(ports.insert).toHaveBeenCalledTimes(2)
 
-  expect(ports.insert).toHaveBeenCalledTimes(3)
+  expect(ports.insert.mock.calls[1][2].operationId).toBe(
+    ports.insert.mock.calls[0][2].operationId,
+  )
 })

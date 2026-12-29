@@ -26,39 +26,28 @@ export function UploadTasks({
             }}
             className='mb-2 flex items-center gap-2 text-xs'
           >
-            {['preparing', 'reading', 'saving'].includes(task.status) && (
-              <Spinner className='size-3' />
-            )}
+            {task.status !== 'error' && <Spinner className='size-3' />}
             <span className='min-w-0 flex-1 truncate'>
               {task.file.name} ·{' '}
-              {task.status === 'preparing'
+              {task.status === 'queued'
                 ? '正在准备对话'
-                : task.status === 'reading'
-                  ? '正在读取文件'
-                  : task.status === 'saving'
-                    ? '正在保存原件'
-                    : task.error}
+                : task.status === 'uploading'
+                  ? '正在保存原件'
+                  : task.error}
             </span>
-            {['failed', 'unknown'].includes(task.status) && (
+            {task.status === 'error' && (
               <InputGroupButton
                 type='button'
                 size='sm'
-                onClick={
-                  task.attempt === 'new-required'
-                    ? uploads.retry.bind(null, task, task.operationId)
-                    : () => uploads.retry(task)
-                }
+                onClick={() => uploads.retry(task)}
               >
-                {task.attempt === 'new-required'
-                  ? '确认重新新增'
-                  : task.status === 'unknown'
-                    ? '核对并重试'
-                    : '重试'}
+                重试
               </InputGroupButton>
             )}
             <InputGroupButton
               type='button'
               size='sm'
+              disabled={task.status === 'uploading'}
               onClick={() => uploads.remove(task)}
             >
               移除

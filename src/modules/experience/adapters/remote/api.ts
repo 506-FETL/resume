@@ -114,11 +114,10 @@ export async function deleteExperienceSource(
 export async function deleteConversationExperienceSources(
   conversationId: string,
   ownerId: string,
-  stamp: string,
   signal?: AbortSignal,
 ): Promise<void> {
   const result = await request<{ deleted: boolean }>(
-    { action: 'remove-confirmed-conversation', conversationId, ownerId, stamp },
+    { action: 'remove-confirmed-conversation', conversationId, ownerId },
     { signal },
   )
 

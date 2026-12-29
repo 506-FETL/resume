@@ -27,7 +27,7 @@ export interface ShareDataSlice {
     resumeId: string,
     release: CreateShareReleaseSource,
     options?: CreateShareOptions,
-  ) => Promise<void>
+  ) => Promise<'created' | 'replayed'>
   setActive: (share: ResumeShareRecord, isActive: boolean) => Promise<void>
   updateSettings: (
     share: ResumeShareRecord,

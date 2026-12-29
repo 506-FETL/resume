@@ -1,5 +1,3 @@
-import type { SessionDocumentPort } from '@/modules/collaboration/contracts/document'
-import { COLLABORATION_CONTROL_ACK_TIMEOUT_MS } from '@/modules/collaboration/domain/limits'
 import { toast } from 'sonner'
 import { stopSession } from '@/modules/collaboration/application/stop-session'
 import { leaveCollaborationCommentSession } from '@/modules/collaboration/adapters/connections'
@@ -10,40 +8,11 @@ import type {
 } from '@/modules/collaboration/contracts/session'
 import { getErrorMessage } from './guards'
 import { cleanupSession, setPhase } from './lifecycle'
-import {
-  clearPendingGuestMembership,
-  getCurrentPendingGuestMembership,
-} from './membership'
 import type { ActiveStopOperation, SessionRuntime } from '../types'
 
 const exitWarnings = {
   host: '[collaboration] best-effort leave failed:',
   guest: '[collaboration] failed to release guest membership:',
-  broadcast: '[collaboration] share-ended broadcast was not acknowledged:',
-}
-
-export async function broadcastShareEnded(
-  docManager: Pick<SessionDocumentPort, 'broadcastCollaborationEvent'>,
-) {
-  let timeout: ReturnType<typeof setTimeout> | null = null
-
-  try {
-    await Promise.race([
-      docManager.broadcastCollaborationEvent('share-ended', {
-        reason: 'host_closed',
-      }),
-      new Promise<never>((_, reject) => {
-        timeout = setTimeout(
-          () => reject(new Error('协作结束通知确认超时')),
-          COLLABORATION_CONTROL_ACK_TIMEOUT_MS,
-        )
-      }),
-    ])
-  } finally {
-    if (timeout) {
-      clearTimeout(timeout)
-    }
-  }
 }
 
 export function createStopAction(
@@ -86,15 +55,7 @@ export function createStopAction(
         )
       }
 
-      const docManager = runtime.readDocument().docManager
-
       setPhase(set, 'stopping', { error: null })
-
-      const pendingGuest = getCurrentPendingGuestMembership(
-        runtime,
-        generation,
-        state,
-      )
 
       const stopPromise = stopSession(
         {
@@ -102,20 +63,15 @@ export function createStopAction(
           sessionId,
           resumeId: state.resumeId,
           role: state.role,
-          hostProtocol: state.commentProtocolVersion,
-          hostLeaseId: state.commentHostLeaseId,
-          guestAccess: state.commentAccess,
-          pendingGuest,
+          connected: state.isSharing,
+          leaseId:
+            state.role === 'host'
+              ? state.commentHostLeaseId
+              : state.commentAccess?.memberLeaseId,
         },
         {
           current: isCurrentStop,
           revoke: leaveCollaborationCommentSession,
-          clearPending() {
-            if (pendingGuest) clearPendingGuestMembership(runtime, pendingGuest)
-          },
-          broadcast: docManager
-            ? () => broadcastShareEnded(docManager)
-            : undefined,
           warn: (step, error) => console.warn(exitWarnings[step], error),
           finish(result) {
             if (result.status === 'unconfirmed') {

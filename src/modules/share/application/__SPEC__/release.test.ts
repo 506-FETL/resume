@@ -24,7 +24,7 @@ it('岗位关联已变更时，固化历史版本和创建分享都不执行', a
     ),
   ).rejects.toThrow('简历已更换')
 
-  expect(ports.projectFreeze).not.toHaveBeenCalled()
+  expect(ports.freeze).not.toHaveBeenCalled()
   expect(ports.insert).not.toHaveBeenCalled()
 })
 
@@ -42,21 +42,11 @@ it('冻结和创建共同超时，不重试或清理', async () => {
       { purpose: 'application', jobId: 'job' },
       context(),
     ),
-  ).rejects.toMatchObject({ phase: 'freeze-unknown', cause: timeout })
+  ).rejects.toMatchObject({ cause: timeout })
 
-  expect(ports.prepareFreeze).toHaveBeenCalledExactlyOnceWith(
+  expect(ports.freeze).toHaveBeenCalledExactlyOnceWith(
     'resume',
     '用于投递公司的版本',
-    'job',
-  )
-
-  expect(ports.projectFreeze).toHaveBeenCalledWith(
-    expect.objectContaining({
-      command: expect.objectContaining({
-        companyId: 'job',
-        versionName: '用于投递公司的版本',
-      }),
-    }),
   )
 
   expect(ports.insert).toHaveBeenCalledExactlyOnceWith(
@@ -64,14 +54,12 @@ it('冻结和创建共同超时，不重试或清理', async () => {
     expect.objectContaining({ freeze: expect.any(Object) }),
     expect.objectContaining({
       purpose: 'application',
+      jobId: 'job',
       allowComments: false,
       password: null,
     }),
     expect.any(Function),
   )
-
-  expect(ports.inspect).not.toHaveBeenCalled()
-  expect(ports.acknowledge).not.toHaveBeenCalled()
 })
 
 it('密码和创建命令一起提交，明确拒绝时整笔回滚', async () => {
@@ -101,8 +89,6 @@ it('密码和创建命令一起提交，明确拒绝时整笔回滚', async () =
     }),
     expect.any(Function),
   )
-
-  expect(ports.acknowledge).not.toHaveBeenCalled()
 })
 
 function workingVersions(matchOnRead: number) {

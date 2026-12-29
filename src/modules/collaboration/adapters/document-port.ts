@@ -31,8 +31,6 @@ export function documentPort(manager: Manager): SessionDocumentPort {
       manager.enableCollaboration(id, callbacks, CollaborationSessionManager),
     disableCollaboration: (activationId) =>
       manager.disableCollaboration(activationId),
-    broadcastCollaborationEvent: (event, data) =>
-      manager.broadcastCollaborationEvent(event, data),
   }
 
   documents.set(manager, port)

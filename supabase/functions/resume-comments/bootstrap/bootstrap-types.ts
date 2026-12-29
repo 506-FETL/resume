@@ -12,7 +12,7 @@ export interface BootstrapRpcInput {
   p_password_generation: string | null
   p_session_id: string | null
   p_collaborator_role: 'editor' | 'viewer' | null
-  p_collaboration_protocol_version: 1 | 2 | null
+  p_collaboration_protocol_version: 2 | null
   p_member_lease_id: string | null
   p_anonymous_id: string | null
   p_anonymous_secret_hash: string | null

@@ -272,3 +272,6 @@ begin
   assert result->>'archived_at' is not null and result->>'is_active'='false';
 end
 $test$;
+
+reset role;
+reset "request.jwt.claim.sub";

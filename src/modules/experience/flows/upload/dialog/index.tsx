@@ -70,16 +70,16 @@ function UploadDialogContent({
   const sourceNameRef = useRef(sourceName)
   const revisionRef = useRef(sourceRevision)
 
-  const unresolvedPaste = jobs.some(
-    (job) => job.tab === 'paste' && job.status === 'unknown',
-  )
+  const failed = jobs.find((job) => job.tab === tab && job.status === 'error')
 
-  const confirmation = queue.confirmation(tab, sourceRevision)
+  const waitingForRevision =
+    failed?.revisionConflict &&
+    (!sourceRevision || failed.expectedRevision === sourceRevision)
 
   const canSave =
     tab === 'paste'
       ? !!text.trim()
-      : jobs.some((job) => job.file && job.status !== 'ready')
+      : jobs.some((job) => job.file && job.status !== 'done')
 
   onCompleteRef.current = onComplete
   sourceNameRef.current = sourceName
@@ -106,7 +106,7 @@ function UploadDialogContent({
   }, [open, initialTab, queue])
 
   async function save() {
-    const result = await queue.save(tab, confirmation)
+    const result = await queue.save(tab, sourceRevision)
 
     if (!result) return
     if (result.references.length) onCompleteRef.current?.(result.references)
@@ -185,7 +185,6 @@ function UploadDialogContent({
               <UploadJobList
                 jobs={files}
                 saving={saving}
-                cancel={queue.cancel}
                 remove={queue.remove}
               />
             </TabsContent>
@@ -198,7 +197,6 @@ function UploadDialogContent({
               <UploadJobList
                 jobs={jobs.filter((job) => job.tab === 'paste')}
                 saving={saving}
-                cancel={queue.cancel}
                 remove={queue.remove}
               />
               {conflictingName && (
@@ -211,7 +209,7 @@ function UploadDialogContent({
                 text={text}
                 setTitle={queue.setTitle}
                 setText={queue.setText}
-                disabled={saving || unresolvedPaste}
+                disabled={saving}
               />
             </TabsContent>
           </div>
@@ -232,30 +230,22 @@ function UploadDialogContent({
         </Button>
         <Button
           className='min-w-20'
-          disabled={
-            saving || !canSave || confirmation.kind === 'wait-for-revision'
-          }
+          disabled={saving || !canSave || waitingForRevision}
           onClick={save}
         >
           {saving && <Spinner />}
           {saving
             ? '正在保存'
-            : confirmation.kind === 'revision'
+            : failed?.revisionConflict
               ? '确认基于新版保存'
-              : confirmation.kind === 'new'
-                ? sourceId
-                  ? '确认重新上传'
-                  : '确认重新新增'
-                : (tab === 'paste' && unresolvedPaste) ||
-                    (tab === 'files' &&
-                      files.some((job) => job.status === 'unknown'))
-                  ? '核对并重试保存'
-                  : tab === 'paste' &&
-                      conflictingName &&
-                      title.trim() &&
-                      title.trim() !== conflictingName
-                    ? '确认改名并保存'
-                    : '保存'}
+              : tab === 'paste' &&
+                  conflictingName &&
+                  title.trim() &&
+                  title.trim() !== conflictingName
+                ? '确认改名并保存'
+                : failed
+                  ? '重试保存'
+                  : '保存'}
         </Button>
       </ResponsiveDialogFooter>
     </ResponsiveDialog>

@@ -6,13 +6,23 @@ import { rest } from '../fixtures/mobile-account'
 
 for (const width of [390, 1366]) {
   test(
-    '冻结回执超时后重开窗口必须选择原稿或最新内容 ' + width,
+    '正式投递超时后重开窗口，重试用相同操作号找回原链接 ' + width,
     async ({ page, baseURL }) => {
       await page.setViewportSize({ width, height: 844 })
 
       const link = makeLink(1, '历史链接')
 
-      await serveLinks(page, baseURL, [link])
+      const links = [link]
+
+      const original = {
+        ...makeLink(2, '原始投递链接'),
+        purpose: 'application',
+        version_id: 3,
+        version: { id: 3, document_revision: 1 },
+        allow_comments: false,
+      }
+
+      await serveLinks(page, baseURL, links)
       await serveTemplate(page)
       await page.goto('/tests/browser/fixtures/assistant/assistant.html')
       await waitForAssistant(page)
@@ -50,6 +60,14 @@ for (const width of [390, 1366]) {
             p_snapshot: command.p_freeze.snapshot,
           })
 
+          if (requests.length > 1) {
+            links.unshift(original)
+
+            return route.fulfill({ json: { record: original, replayed: true } })
+          }
+
+          original.token = command.p_token
+
           return route.fulfill({
             status: 504,
             json: { message: 'gateway timeout' },
@@ -61,8 +79,6 @@ for (const width of [390, 1366]) {
 
       const form = page.getByRole('dialog')
       const submit = form.getByRole('button', { name: '创建分享' })
-      const original = form.getByRole('button', { name: '继续用原稿创建' })
-      const latest = form.getByRole('button', { name: '改用最新云端内容' })
 
       async function open() {
         await page.getByRole('button', { name: '新建分享' }).click()
@@ -74,26 +90,24 @@ for (const width of [390, 1366]) {
         await page.getByRole('option', { name: '全栈开发' }).click()
         await form.getByText('正式投递', { exact: true }).click()
         await submit.click()
-        await expect(original).toBeVisible()
-        await expect(latest).toBeVisible()
-        expect(requests).toHaveLength(1)
       }
 
       await open()
+      await expect(form.getByRole('alert')).toContainText('尚未确认创建结果')
+      expect(requests).toHaveLength(1)
       await page.keyboard.press('Escape')
       await expect(form).toHaveCount(0)
       await open()
-      await original.click()
-      await expect.poll(() => requests.length).toBe(2)
-      await expect(latest).toBeEnabled()
-      expect(requests[1]).toEqual(requests[0])
-      expect(reads).toBe(1)
-      await latest.click()
-      await submit.click()
-      await expect.poll(() => requests.length).toBe(3)
-      expect(requests[2].p_operation_id).not.toBe(requests[0].p_operation_id)
+      await expect(form).toHaveCount(0)
+
+      await expect(
+        page.getByText('原始投递链接', { exact: true }),
+      ).toBeVisible()
+
+      expect(requests).toHaveLength(2)
+      expect(requests[1].p_operation_id).toBe(requests[0].p_operation_id)
       expect(JSON.stringify(requests[0].p_snapshot)).toContain('原始投递内容')
-      expect(JSON.stringify(requests[2].p_snapshot)).toContain('后来编辑的内容')
+      expect(JSON.stringify(requests[1].p_snapshot)).toContain('后来编辑的内容')
     },
   )
 }

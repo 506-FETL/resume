@@ -15,9 +15,9 @@ export interface CollaborationSelf extends CollaborationIdentity {
   peerId: string | null
 }
 
-export type CollaborationProtocolVersion = 1 | 2
-
-interface CollaborationCommentAccessBase {
+export interface CollaborationCommentAccess {
+  protocolVersion: 2
+  memberLeaseId: string
   accessToken: string
   expiresAt: string
   sessionId: string
@@ -26,12 +26,6 @@ interface CollaborationCommentAccessBase {
   userId: string
   role: 'editor' | 'viewer'
 }
-
-export type CollaborationCommentAccess = CollaborationCommentAccessBase &
-  (
-    | { protocolVersion: 1; memberLeaseId: null }
-    | { protocolVersion: 2; memberLeaseId: string }
-  )
 
 export interface CollaborationDocumentBootstrap {
   documentData: string
@@ -78,7 +72,6 @@ export type CollaborationPhase =
 
 export interface PreparedGuestSession extends JoinShareParams {
   generation: number
-  memberLeaseId: string
   authorization: CollaborationGuestAuthorization
 }
 
@@ -96,7 +89,6 @@ export interface CollaborationSessionState {
   self: CollaborationSelf | null
   commentAccess: CollaborationCommentAccess | null
   commentHostLeaseId: string | null
-  commentProtocolVersion: CollaborationProtocolVersion | null
   shareEndedByRemote: boolean
 }
 

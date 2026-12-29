@@ -149,13 +149,8 @@ it('会话编辑按所见标题、原绑定和回复编号提交，删除使用�
     id: 'c',
     userId: 'owner',
     title: '原始',
-    updatedAt: summary.updated_at,
-    metadataRevision: 0,
-    cloudResumeId: 'cv',
     messageCount: 1,
     attachmentCount: 1,
-    removing: false,
-    stamp: 'a'.repeat(64),
   }
 
   result(intent)
@@ -166,11 +161,7 @@ it('会话编辑按所见标题、原绑定和回复编号提交，删除使用�
 
   await deleteConversation(inspected)
 
-  expect(deleteConversationExperienceSources).toHaveBeenCalledWith(
-    'c',
-    'owner',
-    intent.stamp,
-  )
+  expect(deleteConversationExperienceSources).toHaveBeenCalledWith('c', 'owner')
 
   expect(vi.mocked(invalidateConversationSummary).mock.calls).toEqual(
     Array(5).fill(['owner', 'c']),

@@ -66,7 +66,7 @@ export async function handleLLMRequest(request: Request) {
   const admin = createAdminClient(supabaseUrl, serviceRoleKey)
 
   const ledger = createQuotaLedger(admin, context)
-  const { record, release } = ledger
+  const { release } = ledger
   let userId: string | null = null
   let reservation: ReservationResult = {}
   let upstreamController: AbortController | null = null
@@ -87,35 +87,23 @@ export async function handleLLMRequest(request: Request) {
 
     const bytes = new TextEncoder().encode(rawBody).byteLength
 
-    if (bytes > MAX_BODY_BYTES + MAX_IMAGE_DATA_BYTES) {
-      record('client_error', 413, 'payload_too_large')
-
+    if (bytes > MAX_BODY_BYTES + MAX_IMAGE_DATA_BYTES)
       return context.json({ error: 'payload_too_large' }, 413)
-    }
 
     let value: unknown
 
     try {
       value = JSON.parse(rawBody)
     } catch {
-      record('client_error', 400, 'invalid_request')
-
       return context.json({ error: 'invalid_request' }, 400)
     }
 
     const validated = validateRequest(value)
 
-    if (!validated.ok) {
-      record('client_error', 400, validated.code)
+    if (!validated.ok) return context.json({ error: validated.code }, 400)
 
-      return context.json({ error: validated.code }, 400)
-    }
-
-    if (bytes - validated.imageBytes > MAX_BODY_BYTES) {
-      record('client_error', 413, 'payload_too_large')
-
+    if (bytes - validated.imageBytes > MAX_BODY_BYTES)
       return context.json({ error: 'payload_too_large' }, 413)
-    }
 
     const profile = modelProfile((name) => Deno.env.get(name))
 
@@ -144,8 +132,6 @@ export async function handleLLMRequest(request: Request) {
         authMode: identity.authMode,
       })
 
-      record('server_error', 503, 'quota_reservation_failed', sqlState)
-
       return context.json({ error: 'quota_reservation_failed' }, 503)
     }
 
@@ -156,8 +142,6 @@ export async function handleLLMRequest(request: Request) {
     if (!reservation.ok) {
       const errorCode = reservation.error ?? 'quota_reservation_failed'
       const status = errorCode === 'quota_exceeded' ? 403 : 409
-
-      record('client_error', status, errorCode)
 
       return context.json(
         {
@@ -206,11 +190,14 @@ export async function handleLLMRequest(request: Request) {
 
         await release(failure.code)
 
-        record(
-          failure.status < 500 ? 'client_error' : 'server_error',
-          failure.status,
-          failure.code,
-        )
+        if (failure.status >= 500)
+          context.log({
+            level: 'error',
+            event: 'file_prepare_failed',
+            operation: OPERATION,
+            status: failure.status,
+            errorCode: failure.code,
+          })
 
         return context.json(
           { error: failure.code, message: failure.message },
@@ -259,7 +246,13 @@ export async function handleLLMRequest(request: Request) {
         ? 'upstream_timeout'
         : 'upstream_unavailable'
 
-      record('server_error', 503, errorCode)
+      context.log({
+        level: 'error',
+        event: 'upstream_failed',
+        operation: OPERATION,
+        status: 503,
+        errorCode,
+      })
 
       return context.json({ error: errorCode }, 503, reservationHeaders)
     }
@@ -283,12 +276,6 @@ export async function handleLLMRequest(request: Request) {
         authMode: identity.authMode,
       })
 
-      record(
-        mapped.status >= 500 ? 'server_error' : 'client_error',
-        mapped.status,
-        mapped.code,
-      )
-
       await upstream.body?.cancel()
 
       return context.json(
@@ -310,7 +297,14 @@ export async function handleLLMRequest(request: Request) {
       clearTimeout(timeoutId)
       request.signal.removeEventListener('abort', abortUpstream)
       await release('upstream_empty_body')
-      record('server_error', 503, 'upstream_unavailable')
+
+      context.log({
+        level: 'error',
+        event: 'upstream_failed',
+        operation: OPERATION,
+        status: 503,
+        errorCode: 'upstream_empty_body',
+      })
 
       return context.json(
         { error: 'upstream_unavailable' },
@@ -357,8 +351,6 @@ export async function handleLLMRequest(request: Request) {
         errorCode: 'auth_invalid',
       })
 
-      record('client_error', 401, 'auth_invalid')
-
       return context.json({ error: 'auth_invalid' }, 401)
     }
 
@@ -374,8 +366,6 @@ export async function handleLLMRequest(request: Request) {
       errorCode: 'unexpected',
       sqlState,
     })
-
-    record('server_error', 500, 'unexpected', sqlState)
 
     return context.json({ error: 'unexpected' }, 500, quotaHeaders(reservation))
   }

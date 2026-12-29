@@ -12,8 +12,11 @@ import { beforeEach, afterEach, expect, test, vi } from 'vitest'
 import { definition } from '../../../../../tests/support/playwright/template'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 import type { useCommentRealtime } from '@/modules/review/flows/threads/hooks/use-comment-realtime'
+import { ResumeCommentRealtimeSubscription } from '@/modules/review/adapters/api/realtime'
 import {
-  bootstrap,
+  network,
+  raw,
+  response,
   selection,
 } from '@/modules/review/flows/threads/__SPEC__/fixtures'
 import ResumeSharePage from '../index'
@@ -120,6 +123,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  realtime.mockReset()
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
   Reflect.deleteProperty(Element.prototype, 'getAnimations')
 })
@@ -197,7 +202,36 @@ test('等当前文档排版就绪才可导出，缩放可切回适宽，访问�
   expect(screen.queryByText('候选人')).toBeNull()
 })
 
-test('评论刷新单独轮换权限，正文已更新时取消旧选区并保留草稿，权限撤销后要求重新验证', async () => {
+test('正文更新后撤下旧评论、刷新选区哈希并保留草稿，权限撤销后要求重新验证', async () => {
+  const hooks = await vi.importActual<
+    typeof import('@/modules/review/flows/threads/hooks/use-comment-realtime')
+  >('@/modules/review/flows/threads/hooks/use-comment-realtime')
+
+  realtime.mockImplementation(hooks.useCommentRealtime)
+
+  vi.spyOn(
+    ResumeCommentRealtimeSubscription.prototype,
+    'connect',
+  ).mockImplementation(() => {})
+
+  const { fetch, body } = network()
+
+  fetch
+    .mockResolvedValueOnce(
+      response({
+        ...raw,
+        scope: { ...raw.scope, document_revision: 1 },
+      }),
+    )
+    .mockResolvedValueOnce(
+      response({
+        ...raw,
+        scope: { ...raw.scope, document_hash: 'new-hash' },
+        threads: [],
+        threadReadStates: [],
+      }),
+    )
+
   fetchShare.mockResolvedValue({ ...view, ...access })
   renderReader()
   await screen.findByRole('button', { name: '展开评论' })
@@ -205,11 +239,18 @@ test('评论刷新单独轮换权限，正文已更新时取消旧选区并保�
   const session = realtime.mock.lastCall![0]
   const state = session.store.getState
 
+  await waitFor(() => expect(state().orderedThreadIds).toEqual(['thread']))
+
   act(() => {
-    state().replaceScope(bootstrap())
     state().setDraft('thread', '未发送评论')
     state().setSelection(selection)
   })
+
+  await act(async () => {
+    await session.refreshAccess!()
+  })
+
+  expect(fetch).toHaveBeenCalledOnce()
 
   fetchShare.mockResolvedValueOnce({
     ...view,
@@ -225,7 +266,15 @@ test('评论刷新单独轮换权限，正文已更新时取消旧选区并保�
     expect(updated).toMatchObject({ accessToken: 'second' })
   })
 
-  await waitFor(() => expect(state().selection).toBeNull())
+  await waitFor(() => expect(state().scope?.documentHash).toBe('new-hash'))
+
+  expect(body(1)).toMatchObject({
+    op: 'bootstrap_scope',
+    accessToken: 'second',
+  })
+
+  expect(state().orderedThreadIds).toEqual([])
+  expect(state().selection).toBeNull()
   expect(state().contentNotice).toContain('内容已更新')
   expect(state().draftsByThreadKey.thread).toBe('未发送评论')
   await click('展开评论')

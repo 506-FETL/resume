@@ -182,12 +182,9 @@ it('发布连接中断、服务端异常均保留待核实状态，不删除可�
         { password: '密码' },
         context(),
       ),
-    ).rejects.toMatchObject({
-      phase: 'insert-unknown',
-    })
+    ).rejects.toBeInstanceOf(IncompleteShareCreation)
   }
 
-  expect(ports.acknowledge).not.toHaveBeenCalled()
   expect(fetch).toHaveBeenCalledTimes(2)
   expect(db.rpc).not.toHaveBeenCalled()
 })
@@ -233,7 +230,6 @@ it('刷新页面后未完成加密的链接只能在服务器确认有密码时�
 
   expect(db.rpc).toHaveBeenCalledWith('change_share_state', {
     p_share_id: id,
-    p_operation_id: null,
     p_action: 'enable',
     p_expected_revision: 3,
     p_require_password: true,
@@ -334,7 +330,7 @@ it('设置事务未确认密码时保留旧标记，确认后直接使用返回�
   }
 
   const save = () =>
-    changeShareLink(ports, scope, scope.journal, created, {
+    changeShareLink(ports, scope, created, {
       kind: 'settings',
       settings: {
         label: created.label,
@@ -385,32 +381,20 @@ it('创建需设密链接的回执丢失，刷新后即使没有客户端记录�
       'resume',
       historyInput,
       { password: '本次设置' },
-      { ...context(), journal: requests.journal },
+      { ...context(), pendingCreations: requests.pendingCreations },
     ),
-  ).rejects.toMatchObject({ phase: 'insert-unknown' })
+  ).rejects.toBeInstanceOf(IncompleteShareCreation)
 
-  const target = {
-    ownerId: 'owner',
-    resumeId: 'resume',
-    kind: 'history' as const,
-    versionId: frozen.versionId,
-  }
-
-  expect(requests.journal.find(target)?.receipt).toMatchObject({
-    phase: 'insert-unknown',
-    operationId: expect.any(String),
-  })
-
+  expect([...requests.pendingCreations.values()]).toEqual([expect.any(String)])
   expect(values.size).toBe(0)
   requests.clear()
-  expect(requests.journal.find(target)).toBeUndefined()
+  expect(requests.pendingCreations.size).toBe(0)
   result(null, { code: 'PS401', message: '另一种语言' })
 
   await expect(setResumeShareActive('missed', true, 0)).rejects.toBeInstanceOf(
     SharePasswordRequired,
   )
 
-  expect(ports.acknowledge).not.toHaveBeenCalled()
   result({ is_active: true, has_password: false, settings_revision: 1 })
 
   await expect(setResumeShareActive('regular', true, 0)).resolves.toMatchObject(
@@ -452,14 +436,11 @@ it('设置接口按稳定错误码提示先设密，其他冲突仍按更新失�
 it('超时分类与显示语言解耦，普通错误即使包含相同字样也不会误报', () => {
   const timeout = new SharePublishTimeout('request timed out')
 
-  expect(
-    new IncompleteShareCreation('insert-unknown', undefined, timeout).message,
-  ).toContain('发布超时')
+  expect(new IncompleteShareCreation(timeout).message).toContain('发布超时')
 
-  expect(
-    new IncompleteShareCreation('insert-unknown', undefined, Error('发布超时'))
-      .message,
-  ).not.toContain('发布超时')
+  expect(new IncompleteShareCreation(Error('发布超时')).message).not.toContain(
+    '发布超时',
+  )
 
   expect(
     toPublishError({ code: 'PGRST003', message: '排队时限已到' }, false),
@@ -500,7 +481,6 @@ it.each([408, 504])(
     await expect(
       create('resume', historyInput, {}, context()),
     ).rejects.toMatchObject({
-      phase: 'insert-unknown',
       cause: expect.any(SharePublishTimeout),
     })
 

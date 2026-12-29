@@ -32,6 +32,3 @@ verify_jwt = false
 
 [functions.github-stars-refresh]
 verify_jwt = false
-
-[functions.backend-ops-monitor]
-verify_jwt = false

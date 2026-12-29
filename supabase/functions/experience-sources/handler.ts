@@ -112,11 +112,7 @@ export async function handleExperienceRequest(request: Request) {
     const code = (error as { message?: string })?.message
 
     const known: Record<string, [number, string]> = {
-      operation_pending: [409, '资料仍在保存，请稍后核对。'],
-      operation_missing: [
-        409,
-        '未找到上次的保存记录，资料可能已删除。确认后可重新新增。',
-      ],
+      operation_missing: [409, '上次的资料已不可用，请重新选择。'],
       source_changed: [409, '资料已变化，请刷新后重新选择要删除的资料。'],
       source_version_conflict: [409, '资料已变化，请核对最新内容后重新上传。'],
       operation_conflict: [409, '本次操作内容已改变，请重新发起保存。'],
@@ -127,7 +123,6 @@ export async function handleExperienceRequest(request: Request) {
       source_unavailable: [409, '资料正在删除，暂时无法读取或更新。'],
       source_scope_mismatch: [409, '这份文件不能改存到其他位置，请重新上传。'],
       target_not_found: [404, '会话或简历不存在。'],
-      upload_in_progress: [409, '资料仍在保存，请稍后重试删除。'],
     }
 
     if (code && known[code])

@@ -67,6 +67,7 @@ async function installSubmissionWorkflow(client: Client) {
     '20261229112000_submission_material',
     '20261229115900_tracker_event_labels',
     '20261229120000_submission_cleanup',
+    '20261230050000_tracker',
   ]) {
     const file = new URL(
       `../../supabase/migrations/${name}.sql`,
@@ -100,7 +101,7 @@ async function installSubmissionWorkflow(client: Client) {
       repeated := public.save_job_submission_material(
         old.owner_id,old.submission_id,old.job_id,old.input,old.material,true,true,'核对原件'
       );
-      assert repeated->>'correctionOperationId'=old.operation_id::text;
+      assert repeated is not null and not (repeated ? 'correctionOperationId');
       reset role;
       assert (select count(*) from private.retired_submission_corrections)=1;
     end
@@ -271,9 +272,54 @@ export async function checkSubmissionSource(client: Client) {
         events: 1,
         source: 'saved',
         target: 'applied',
-        label: '推进到「已投递」',
+        label: '',
       },
     ])
+
+    await client.query('SAVEPOINT rules')
+    await client.query('RESET ROLE')
+
+    await client.query(
+      "UPDATE public.tracker_companies SET process_policy='single_active' WHERE id=$1",
+      [company],
+    )
+
+    await assert.rejects(
+      client.query("UPDATE public.company SET status='interview' WHERE id=$1", [
+        secondJob,
+      ]),
+      { message: 'active_process_conflict', detail: job },
+    )
+
+    await client.query('ROLLBACK TO SAVEPOINT rules')
+
+    await client.query('SAVEPOINT reassign')
+    await client.query('RESET ROLE')
+
+    const destination = randomUUID()
+
+    await client.query(
+      "insert into public.tracker_companies(id,user_id,name) values ($1,$2,'新公司')",
+      [destination, account],
+    )
+
+    await client.query("select set_config('request.jwt.claim.sub',$1,true)", [
+      account,
+    ])
+
+    await client.query('SET LOCAL ROLE authenticated')
+
+    const moved = await client.query(
+      'select workflow_revision::int as rev from public.write_tracker_fields($1,$2,$3)',
+      [
+        job,
+        { tracker_company_id: company },
+        { tracker_company_id: destination },
+      ],
+    )
+
+    assert.equal(moved.rows[0].rev, 1, '更换公司不改变流程修订')
+    await client.query('ROLLBACK TO SAVEPOINT reassign')
 
     await client.query('SAVEPOINT reopen')
     await client.query('RESET ROLE')
@@ -296,6 +342,28 @@ export async function checkSubmissionSource(client: Client) {
       [job],
     )
 
+    const updateNote = (revision: number) =>
+      client.query(
+        `SELECT workflow_revision::int AS rev FROM public.write_tracker_workflow($1,$2,'{"next_action":"跟进"}')`,
+        [job, revision],
+      )
+
+    await client.query('SAVEPOINT edits')
+    assert.equal((await updateNote(2)).rows[0].rev, 3)
+
+    await assert.rejects(updateNote(2), {
+      message: 'workflow_revision_conflict',
+    })
+
+    await client.query('ROLLBACK TO SAVEPOINT edits')
+
+    await client.query("SELECT set_config('request.jwt.claim.sub',$1,true)", [
+      other,
+    ])
+
+    await assert.rejects(updateNote(2), { message: 'job_not_found' })
+    await client.query('ROLLBACK TO SAVEPOINT edits')
+
     const event = randomUUID()
 
     const reopen = (revision = 2) =>
@@ -303,6 +371,24 @@ export async function checkSubmissionSource(client: Client) {
         "SELECT activities,interview_sub_stages,workflow_revision::int AS revision FROM public.reopen_tracker_process($1,$2,'interview',current_date,'补面',$3,false)",
         [job, event, revision],
       )
+
+    await client.query('savepoint legacy_rejection')
+    await client.query('RESET ROLE')
+
+    const legacy = await client.query(
+      `update public.company set stage_details='[{"stage":"interview","status":"已拒绝"}]' where id=$1 returning workflow_revision::int as rev`,
+      [job],
+    )
+
+    await client.query('SET LOCAL ROLE authenticated')
+
+    assert.equal(
+      (await reopen(legacy.rows[0].rev)).rows[0].activities.at(-1)
+        .resume_details.source_stage,
+      'interview',
+    )
+
+    await client.query('rollback to savepoint legacy_rejection')
 
     for (const empty of [null, 'null']) {
       await client.query('SAVEPOINT legacy_rounds')
@@ -322,7 +408,7 @@ export async function checkSubmissionSource(client: Client) {
         [],
       )
 
-      assert.equal(restored.interview_sub_stages[0].label, '恢复面试')
+      assert.equal(restored.interview_sub_stages[0].label, '')
       await client.query('ROLLBACK TO SAVEPOINT legacy_rounds')
     }
 
@@ -332,7 +418,7 @@ export async function checkSubmissionSource(client: Client) {
 
     assert.equal(resumed.revision, 3)
     assert.equal(resumed.activities.at(-2).label, '旧的结束文字')
-    assert.equal(resumed.activities.at(-1).label, '恢复流程')
+    assert.equal(resumed.activities.at(-1).label, '')
     assert.equal(resumed.activities.at(-1).note, '补面')
 
     assert.equal(
@@ -413,9 +499,31 @@ export async function checkSubmissionSource(client: Client) {
     assert.equal(updated.channel, '面试官')
     assert.equal(updated.note, '已确认')
 
+    await client.query('savepoint old_stages')
+
+    await client.query(
+      "update public.company set stage_details='[]' where id=$1",
+      [job],
+    )
+
+    await details({ submittedOn: '2026-12-24' })
+
+    const readDate = async () =>
+      (
+        await client.query(
+          `select d->>'start_date' as date from public.company, lateral jsonb_array_elements(stage_details) d
+        where id=$1 and d->>'stage'='applied'`,
+          [job],
+        )
+      ).rows
+
+    assert.deepEqual(await readDate(), [{ date: '2026-12-24' }])
+    await client.query('rollback to savepoint old_stages')
+
     const dated = await details({ submittedOn: '2026-12-23' })
 
     assert.equal(dated.rows[0].saved.submitted_on, '2026-12-23')
+    assert.deepEqual(await readDate(), [{ date: '2026-12-23' }])
     await client.query('savepoint stale_note')
     await assert.rejects(details({ note: '过期编辑' }), { code: 'PS409' })
     await client.query('rollback to savepoint stale_note')
@@ -531,20 +639,16 @@ async function checkSubmissionCleanup(
   assert.equal(sent.rowCount, 2)
 
   assert.equal(
-    (
-      await client.query(
-        "select * from private.backend_edge_dispatches where function_name='job-submissions'",
-      )
-    ).rowCount,
-    2,
+    (await client.query('select * from private.backend_maintenance_runs'))
+      .rowCount,
+    0,
   )
 
-  const failed = await client.query(
-    "select * from private.backend_maintenance_runs where outcome='failed' and error_code='submission_enqueue_failed'",
+  assert.equal(
+    (await client.query('select * from private.backend_edge_dispatches'))
+      .rowCount,
+    0,
   )
-
-  assert.equal(failed.rowCount, 1)
-  assert.doesNotMatch(JSON.stringify(failed.rows), /sensitive|aaaaaaaa|example/)
 
   await client.query(
     'delete from private.deleted_submission_files where owner_id=$1',

@@ -13,6 +13,8 @@
 
 [简历库第一阶段](2026-Q4/specs/2026-12-26-library-pilot-design.md)的[实施记录](2026-Q4/plans/2026-12-26-library-pilot.md)、[前后对比](../../postmortems/2026-12-26-library-pilot.md)附有[首次试点数据](2026-Q4/assets/2026-12-26-library-pilot.csv)、[最终逐轮表](2026-Q4/assets/2026-12-26-library-pilot-final.csv)和[脱敏测量记录](2026-Q4/assets/2026-12-26-library-pilot-final.jsonl.gz)。
 
+[第三批数据库与调用端简化](2026-Q4/specs/2026-12-30-database-simplification-design.md)的[迁移演练与回归记录](2026-Q4/plans/2026-12-30-database-simplification.md)包含六项改动和待发布事项。
+
 默认搜索会跳过归档。可在仓库根目录运行 `rg --no-ignore '分页断点' docs/archive/superpowers/` 查找历史资料。旧源码已迁移时，历史链接指向对应的 Git 版本。未入库的本机截图只保留位置说明。
 
 回到[进行中的工作](../../superpowers/README.md)或[专题复盘](../../postmortems/README.md)。

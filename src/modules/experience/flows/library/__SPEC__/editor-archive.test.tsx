@@ -92,9 +92,8 @@ test('归档时锁定当前字段正文，未知结果核对复用原请求和�
   editor.getText.mockReturnValue('之后的修改')
 
   save
-    .mockImplementationOnce(async ({ onExtracted, onSaving }) => {
+    .mockImplementationOnce(async ({ onExtracted }) => {
       onExtracted({ text: '已提取' })
-      onSaving()
 
       throw unknown
     })
@@ -102,8 +101,8 @@ test('归档时锁定当前字段正文，未知结果核对复用原请求和�
 
   await click('保存')
   await screen.findByText('保存结果尚未确认')
-  expect(name).toBeDisabled()
-  await click('核对并重试保存')
+  expect(name).toBeEnabled()
+  await click('重试保存')
   await waitFor(() => expect(toast.success).toHaveBeenCalledOnce())
 
   expect(save.mock.calls[1][0]).toMatchObject({
@@ -160,7 +159,7 @@ test('明确失败后修改名称产生新请求，卸载后失败仍可从提�
   )
 })
 
-test('粘贴资料保存结果不明时只能核对原操作，成功后清空已提交正文并返回版本', async () => {
+test('粘贴资料保存结果不明时按原操作重试，成功后清空已提交正文并返回版本', async () => {
   const onComplete = vi.fn()
   const onOpenChange = vi.fn()
 
@@ -186,7 +185,7 @@ test('粘贴资料保存结果不明时只能核对原操作，成功后清空�
     })
 
   await click('保存')
-  await click('核对并重试保存')
+  await click('重试保存')
   await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
 
   expect(onComplete).toHaveBeenCalledWith([
@@ -195,7 +194,6 @@ test('粘贴资料保存结果不明时只能核对原操作，成功后清空�
 
   expect(save.mock.calls[1][0]).toMatchObject({
     operationId: save.mock.calls[0][0].operationId,
-    mode: 'verify',
     target: 'create',
     text: '资料内容一',
   })
@@ -239,13 +237,12 @@ test('多文件只重试失败项，按原选择顺序回传已成功的引用',
   ).toEqual(['甲.txt', '丙.txt'])
 
   expect(onOpenChange).not.toHaveBeenCalled()
-  await click('保存')
+  await click('重试保存')
   await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
   expect(save).toHaveBeenCalledTimes(4)
 
   expect(save.mock.calls[3][0]).toMatchObject({
     name: '乙.txt',
-    mode: 'submit',
     target: 'create',
     extracted: { name: '乙.txt' },
   })

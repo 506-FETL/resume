@@ -7,7 +7,7 @@ import {
   consumeOwnerWriteLimit,
 } from '../transport/repository.ts'
 import { passwordError, passwordPatch } from './owner-password.ts'
-import { scheduleBackground } from '../../shared/monitor/operation-metrics.ts'
+import { scheduleBackground } from '../../shared/http/background.ts'
 import { notifyShareCommentSettings } from './notifications.ts'
 
 export async function updateShareSettings({
@@ -94,7 +94,6 @@ export async function updateShareSettings({
   if (!shareId) return json({ error: 'missing shareId' }, 400)
 
   const { expectedRevision, activationOperationId, activate } = settingsBody
-  const activation = activate === true
   const passwordOnly = input.op === 'set_password'
 
   if (
@@ -104,29 +103,15 @@ export async function updateShareSettings({
   )
     return json({ error: 'revision_required' }, 409)
 
-  const invalidPassword = passwordError(
-    settingsBody.password,
-    passwordOnly || activation,
-  )
+  const invalidPassword = passwordError(settingsBody.password, passwordOnly)
 
   if (invalidPassword) return json({ error: invalidPassword }, 400)
-  if (activation) {
-    if (
-      passwordOnly ||
-      !password ||
-      expectedRevision !== 0 ||
-      typeof activationOperationId !== 'string' ||
-      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(
-        activationOperationId,
-      )
-    )
-      return json({ error: 'invalid_activation' }, 400)
-  } else if (activate !== undefined || activationOperationId !== undefined)
+  if (activate !== undefined || activationOperationId !== undefined)
     return json({ error: 'invalid_activation' }, 400)
 
   const patch: Record<string, unknown> = {}
 
-  if (!passwordOnly && !activation) {
+  if (!passwordOnly) {
     if (Object.hasOwn(settingsBody, 'label')) {
       if (settingsBody.label !== null && typeof settingsBody.label !== 'string')
         return json({ error: 'invalid_label' }, 400)
@@ -186,7 +171,6 @@ export async function updateShareSettings({
     p_share_id: shareId,
     p_expected_revision: expectedRevision,
     p_patch: patch,
-    p_activation_operation_id: activation ? activationOperationId : null,
   })
 
   if (error?.code === 'PS409')

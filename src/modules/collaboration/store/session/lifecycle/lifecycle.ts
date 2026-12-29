@@ -3,15 +3,10 @@ import {
   createCollaborationPhaseState,
   createStoppedSessionState,
 } from '@/modules/collaboration/domain/session'
-import { clearStoredSession } from '@/modules/collaboration/adapters/connections'
 import type {
   CollaborationSessionSetState,
   CollaborationSessionStore,
 } from '@/modules/collaboration/contracts/session'
-import {
-  getCurrentPendingGuestMembership,
-  retirePendingGuestMembership,
-} from './membership'
 import { stopRichTextSession } from '../rich-text'
 import type { CleanupSessionOptions, SessionRuntime } from '../types'
 
@@ -35,16 +30,6 @@ export const cleanupSession = (
 
   const state = get()
 
-  const pendingMembership = getCurrentPendingGuestMembership(
-    runtime,
-    generation,
-    state,
-  )
-
-  if (pendingMembership) {
-    retirePendingGuestMembership(runtime, pendingMembership)
-  }
-
   runtime.generation += 1
   runtime.stopLeaseMonitor?.()
   runtime.stopLeaseMonitor = null
@@ -64,10 +49,6 @@ export const cleanupSession = (
   }
 
   stopRichTextSession(runtime)
-
-  if (state.sessionId && state.resumeId && state.self) {
-    clearStoredSession(state.sessionId, state.resumeId, state.self.userId)
-  }
 
   set(
     createStoppedSessionState({

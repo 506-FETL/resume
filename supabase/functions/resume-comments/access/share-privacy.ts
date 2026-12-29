@@ -5,9 +5,9 @@ import {
 } from '../../shared/review/resume-comment-schema.ts'
 import {
   canReadShareComments,
-  needsPrivateCommentView,
+  type SharePrivacyPolicy,
 } from '../../shared/privacy/resume-share-privacy.ts'
-import { createPrivateCommentView } from './private-view.ts'
+import { createShareCommentView } from './private-view.ts'
 import type { AdminClient } from '../types.ts'
 import type { BootstrapAccessEnvelope } from '../bootstrap/bootstrap-types.ts'
 
@@ -23,15 +23,42 @@ export async function loadShareCommentView(
   op: CommentApiOp,
   body: Record<string, unknown>,
 ) {
-  const { data: policy, error } = await admin
+  const needsDocument = ![
+    'issue_realtime_token',
+    'create_anonymous_identity',
+    'mark_read',
+    'mark_thread_read',
+  ].includes(op)
+
+  // 分享设置和可见正文一次取回。已解决的评论不会跟随正文重新定位。
+  const fields = 'purpose,show_phone,show_email,allow_comments'
+
+  const query = admin
     .from('resume_shares')
-    .select('purpose,show_phone,show_email,allow_comments')
+    .select(
+      needsDocument
+        ? `${fields},
+            version:resume_config_versions!resume_shares_version_id_fkey(
+              scopes:resume_comment_scopes!resume_comment_scopes_version_id_fkey(anchor_document)
+            )`
+        : fields,
+    )
     .eq('id', access.shareId)
     .eq('current_release_id', access.releaseId)
     .eq('version_id', access.versionId)
     .eq('is_active', true)
     .is('archived_at', null)
-    .maybeSingle()
+
+  if (needsDocument)
+    query
+      .eq('version.scopes.id', access.scopeId)
+      .is('version.scopes.archived_at', null)
+
+  const { data: policy, error } = await query.maybeSingle<
+    SharePrivacyPolicy & {
+      version?: { scopes: { anchor_document: unknown }[] }
+    }
+  >()
 
   if (error) throw error
   if (
@@ -55,27 +82,12 @@ export async function loadShareCommentView(
   )
     throw new CommentApiError('comments_disabled', '当前分享已关闭评论', 403)
 
-  if (!needsPrivateCommentView(policy) || op === 'issue_realtime_token')
-    return null
+  if (op === 'issue_realtime_token') return null
 
-  // 已读回执和匿名身份没有正文，仍按允许的字段返回，避免重试时带出其他操作的内容。
-  if (
-    ['create_anonymous_identity', 'mark_read', 'mark_thread_read'].includes(op)
+  const view = createShareCommentView(
+    policy,
+    needsDocument ? policy.version?.scopes[0]?.anchor_document : { nodes: [] },
   )
-    return createPrivateCommentView(policy, { nodes: [] })
-
-  const { data: scope, error: scopeError } = await admin
-    .from('resume_comment_scopes')
-    .select('anchor_document')
-    .eq('id', access.scopeId)
-    .eq('kind', 'version')
-    .eq('version_id', access.versionId)
-    .is('archived_at', null)
-    .maybeSingle()
-
-  if (scopeError) throw scopeError
-
-  const view = createPrivateCommentView(policy, scope?.anchor_document)
 
   if (op === 'create_thread' || op === 'relink_anchor') {
     const anchor = view.publicAnchor(body.anchor)

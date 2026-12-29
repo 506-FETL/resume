@@ -89,7 +89,6 @@ Deno.test('未核实修订不得改写分享设置，重读后使用服务端修
         p_share_id: shareId,
         p_expected_revision: 4,
         p_patch: { label: '展示' },
-        p_activation_operation_id: null,
       },
     ],
     status: 200,
@@ -98,7 +97,7 @@ Deno.test('未核实修订不得改写分享设置，重读后使用服务端修
 })
 
 Deno.test(
-  '激活必须同时提交初始修订、设密操作和密码，写入冲突与服务故障分别提示',
+  '拒绝旧激活命令，正常改密只提交哈希，写入冲突与服务故障分别提示',
   async () => {
     const activationOperationId = crypto.randomUUID()
 
@@ -109,24 +108,21 @@ Deno.test(
       password: 'test-only',
     }
 
-    for (const invalid of [
-      { activationOperationId: undefined },
-      { expectedRevision: 1 },
-      { password: null },
-    ]) {
-      assert.deepEqual(await save({ ...activate, ...invalid }), {
-        writes: [],
-        status: 400,
-        body: { error: 'invalid_activation' },
-      })
-    }
+    assert.deepEqual(await save(activate), {
+      writes: [],
+      status: 400,
+      body: { error: 'invalid_activation' },
+    })
 
     for (const [code, status, result] of [
       ['PS401', 409, 'password_required'],
       ['PS409', 409, 'share_settings_conflict'],
       ['XX000', 500, 'unexpected'],
     ] as const) {
-      const saved = await save(activate, code)
+      const saved = await save(
+        { expectedRevision: 0, password: activate.password },
+        code,
+      )
 
       assert.equal(saved.writes.length, 1)
 
@@ -136,7 +132,6 @@ Deno.test(
         p_owner_id: userId,
         p_share_id: shareId,
         p_expected_revision: 0,
-        p_activation_operation_id: activationOperationId,
       })
 
       const patch = p_patch as Record<string, unknown>

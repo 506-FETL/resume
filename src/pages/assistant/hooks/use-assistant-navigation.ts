@@ -263,7 +263,14 @@ export function useAssistantNavigation(bindShortcuts = false) {
       } catch (error) {
         if (scope !== useConversationReadScope.getState()) return
 
-        toast.error('删除尚未完成', { description: getErrorMessage(error) })
+        if (intent.attachmentCount)
+          useExperienceSourcesStore.getState().invalidate()
+
+        toast.error('删除尚未完成', {
+          description: intent.attachmentCount
+            ? '部分附件可能已删除。' + getErrorMessage(error)
+            : getErrorMessage(error),
+        })
       }
     },
     [openConversation],

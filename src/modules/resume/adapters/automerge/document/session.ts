@@ -9,10 +9,6 @@ interface Connection {
   whenReady(): Promise<unknown>
   isReady(): boolean
   getPeers(): CollaborationPeer[]
-  broadcastControlMessage(
-    type: string,
-    data: Record<string, unknown>,
-  ): Promise<void>
 }
 
 // 文档只保留当前连接，重连、租约与网络适配器由发起协作的一方提供。
@@ -24,10 +20,6 @@ export interface DocumentSession {
   disable(expectedActivationId?: number): boolean
   getChannelName(): string | null
   getSessionId(): string | null
-  broadcastControlMessage(
-    type: string,
-    data: Record<string, unknown>,
-  ): Promise<void>
   syncHandle(handle: Handle): void
 }
 

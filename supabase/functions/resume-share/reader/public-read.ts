@@ -3,6 +3,7 @@ import type { createRequestContext } from '../../shared/http/request-context.ts'
 import type { readShareRequest } from '../transport/input.ts'
 import {
   readCurrentRelease,
+  sharePolicyFields,
   ensureShareCommentScope,
   loadReleasedShareSource,
 } from '../transport/repository.ts'
@@ -14,7 +15,7 @@ import {
   signCommentToken,
 } from '../../shared/review/resume-comment-auth.ts'
 import { sha256, getClientAddress, verifyPassword } from './password.ts'
-import { scheduleBackground } from '../../shared/monitor/operation-metrics.ts'
+import { scheduleBackground } from '../../shared/http/background.ts'
 import {
   deriveScopeRealtimeTopic,
   deriveOwnerRealtimeTopic,
@@ -61,13 +62,7 @@ export async function readPublicShare({
         id,
         resume_id,
         user_id,
-        source_kind,
-        is_active,
-        password_hash,
-        expires_at,
-        archived_at,
-        version_id,
-        current_release_id,
+        ${sharePolicyFields},
         version:resume_config_versions!resume_shares_version_id_fkey(
           id,
           resume_id,
@@ -265,13 +260,11 @@ export async function readPublicShare({
             )
           },
         })
-      : await loadReleasedShareSource(admin, data.id, currentRelease, version)
+      : await loadReleasedShareSource(admin, data, currentRelease, version)
 
   if (!source) return json({ error: 'temporarily_unavailable' }, 503)
 
   version = source.version
-
-  const commentScope = source.commentScope
 
   const authorizedShare = source.policy
 
@@ -306,6 +299,10 @@ export async function readPublicShare({
 
   const commentsVisible = canReadShareComments(authorizedShare)
 
+  const commentScope = commentsVisible
+    ? (source.commentScope ?? (await ensureShareCommentScope(admin, version)))
+    : null
+
   const contentRevision = shareContentRevision({
     snapshot: publicSnapshot,
     templateManifest: source.templateManifest,
@@ -321,23 +318,22 @@ export async function readPublicShare({
   const issuedAt = Math.floor(Date.now() / 1_000)
   const expiresAtSeconds = issuedAt + 15 * 60
 
-  const commentAccessToken =
-    commentsVisible && commentScope
-      ? await signCommentToken(
-          {
-            version: 1,
-            kind: 'share',
-            issuedAt,
-            expiresAt: expiresAtSeconds,
-            shareId: data.id,
-            versionId: version.id,
-            releaseId: currentRelease.id,
-            scopeId: commentScope.id,
-            passwordGeneration,
-          },
-          commentTokenSecret,
-        )
-      : undefined
+  const commentAccessToken = commentScope
+    ? await signCommentToken(
+        {
+          version: 1,
+          kind: 'share',
+          issuedAt,
+          expiresAt: expiresAtSeconds,
+          shareId: data.id,
+          versionId: version.id,
+          releaseId: currentRelease.id,
+          scopeId: commentScope.id,
+          passwordGeneration,
+        },
+        commentTokenSecret,
+      )
+    : undefined
 
   // 当前链接解析已保存配置；历史链接保留发布快照。相同内容不重复传输大对象。
   return json({
@@ -360,7 +356,7 @@ export async function readPublicShare({
     projection_reference_date:
       commentScope?.projectionReferenceDate ??
       version.projection_reference_date,
-    comment_scope_id: commentsVisible ? commentScope?.id : undefined,
+    comment_scope_id: commentScope?.id,
     comment_privacy: commentPrivacy,
     ...(commentsVisible ? { comment_access_token: commentAccessToken } : {}),
     comment_access_expires_at: new Date(expiresAtSeconds * 1_000).toISOString(),

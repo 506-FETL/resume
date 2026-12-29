@@ -1,7 +1,6 @@
 import { createRequestContext } from '../shared/http/request-context.ts'
 import { corsPreflightResponse } from '../shared/http/cors.ts'
 import { createAdminClient } from './transport/client.ts'
-import { recordOperationMetric } from '../shared/monitor/operation-metrics.ts'
 import { readShareRequest } from './transport/input.ts'
 import { updateShareSettings } from './owner/owner-settings.ts'
 import { readPublicShare } from './reader/public-read.ts'
@@ -39,41 +38,22 @@ export async function handleShareRequest(req: Request) {
   const admin = createAdminClient(supabaseUrl, serviceRoleKey)
   let operation = 'share_access'
 
-  const json = (body: unknown, status = 200, metricErrorCode?: string) => {
-    const responseErrorCode =
-      body &&
-      typeof body === 'object' &&
-      'error' in body &&
-      typeof body.error === 'string'
-        ? body.error
-        : undefined
-
-    const errorCode = metricErrorCode ?? responseErrorCode
-
-    const outcome =
-      status >= 500
-        ? ('server_error' as const)
-        : status >= 400
-          ? ('client_error' as const)
-          : ('success' as const)
-
-    recordOperationMetric(admin, {
-      requestId: context.requestId,
-      functionName: 'resume-share',
-      operation,
-      outcome,
-      errorCode,
-      status,
-      durationMs: context.durationMs(),
-    })
-
+  const json = (body: unknown, status = 200) => {
     if (status >= 500) {
+      const errorCode =
+        body &&
+        typeof body === 'object' &&
+        'error' in body &&
+        typeof body.error === 'string'
+          ? body.error
+          : 'unexpected'
+
       context.log({
         level: 'error',
         event: 'request_failed',
         operation,
         status,
-        errorCode: errorCode ?? 'unexpected',
+        errorCode,
       })
     }
 
@@ -84,8 +64,7 @@ export async function handleShareRequest(req: Request) {
   }
 
   // 统一「不可用」文案：不区分不存在、关闭或过期，降低探测。
-  const unavailable = () =>
-    json({ error: 'unavailable' }, 404, 'share_unavailable')
+  const unavailable = () => json({ error: 'unavailable' }, 404)
 
   try {
     const input = await readShareRequest(req)

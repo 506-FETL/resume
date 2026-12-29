@@ -131,8 +131,9 @@ SELECT extensions.ok(
 
 SELECT extensions.ok(
   to_regclass('public.resume_comment_collaboration_sessions') IS NOT NULL
-  AND to_regclass('public.resume_comment_collaboration_members') IS NOT NULL,
-  'realtime collaboration lease tables remain available'
+  AND to_regclass('public.resume_comment_collaboration_members') IS NOT NULL
+  AND to_regclass('public.resume_comment_collaboration_member_leases') IS NULL,
+  'collaboration uses sessions and current members only'
 );
 
 SELECT extensions.ok(

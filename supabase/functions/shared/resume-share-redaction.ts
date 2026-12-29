@@ -48,10 +48,16 @@ function readRecord(value: unknown): Record<string, unknown> {
     : {}
 }
 
-/** 与渲染器一致：整节 true 隐藏，条目 hidden true 隐藏；不修改编辑快照。 */
-export function redactHiddenResumeSections<T>(snapshot: T): T {
-  const publicSnapshot = structuredClone(snapshot)
-  const record = readRecord(publicSnapshot)
+function sectionKey(key: string) {
+  return LEGACY_SECTION_KEYS[key as keyof typeof LEGACY_SECTION_KEYS] ?? key
+}
+
+// 评论定位需要原始条目下标，只统一栏目键，不过滤条目。
+export function normalizeResumeSections(snapshot: unknown) {
+  const record = { ...readRecord(snapshot) }
+
+  // 新建简历也可能使用数据库默认的旧栏目顺序。
+  if (Array.isArray(record.order)) record.order = record.order.map(sectionKey)
 
   const visibility: Record<string, boolean> = Object.fromEntries(
     Object.keys(SECTION_DEFAULTS).map((key) => [
@@ -62,8 +68,7 @@ export function redactHiddenResumeSections<T>(snapshot: T): T {
 
   // 与 migrateVisibility 相同：有效新旧键按原始遍历顺序覆盖默认值。
   for (const [key, value] of Object.entries(readRecord(record.visibility))) {
-    const normalizedKey =
-      LEGACY_SECTION_KEYS[key as keyof typeof LEGACY_SECTION_KEYS] ?? key
+    const normalizedKey = sectionKey(key)
 
     if (
       Object.hasOwn(SECTION_DEFAULTS, normalizedKey) &&
@@ -82,6 +87,14 @@ export function redactHiddenResumeSections<T>(snapshot: T): T {
     // 即便新键存在，也必须删掉可能包含隐藏内容的旧键副本。
     delete record[legacyKey]
   }
+
+  return record
+}
+
+/** 与渲染器一致：整节 true 隐藏，条目 hidden true 隐藏；不修改编辑快照。 */
+export function redactHiddenResumeSections<T>(snapshot: T): T {
+  const record = structuredClone(normalizeResumeSections(snapshot))
+  const visibility = readRecord(record.visibility)
 
   for (const key of Object.keys(
     SECTION_DEFAULTS,
@@ -107,5 +120,5 @@ export function redactHiddenResumeSections<T>(snapshot: T): T {
     }
   }
 
-  return publicSnapshot
+  return record as T
 }

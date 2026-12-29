@@ -11,12 +11,10 @@ import type { UploadJob } from '../../queue'
 export function UploadJobList({
   jobs,
   saving,
-  cancel,
   remove,
 }: {
   jobs: UploadJob[]
   saving: boolean
-  cancel: (id: string) => void
   remove: (id: string) => void
 }) {
   const reduced = useReducedMotion()
@@ -39,7 +37,7 @@ export function UploadJobList({
           className='flex items-center gap-2 py-2'
         >
           <div className='flex w-10 shrink-0 justify-center'>
-            {job.status === 'ready' ? (
+            {job.status === 'done' ? (
               <Check className='size-5 text-emerald-600' />
             ) : (
               <SourceIcon
@@ -54,7 +52,7 @@ export function UploadJobList({
             <p className='wrap-anywhere text-sm font-medium'>{job.name}</p>
             <p
               className={
-                job.status === 'failed' || job.status === 'unknown'
+                job.status === 'error'
                   ? 'text-xs text-destructive'
                   : 'text-xs text-muted-foreground'
               }
@@ -62,27 +60,24 @@ export function UploadJobList({
               {
                 {
                   queued: job.file ? formatBytes(job.file.size) : '待保存',
-                  reading: '正在准备资料',
-                  saving: '正在保存资料',
-                  ready: '已保存',
-                  failed: job.error,
-                  unknown: job.error,
-                  cancelled: '已停止，尚未保存',
+                  uploading: '正在保存资料',
+                  done: '已保存',
+                  error: job.error,
                 }[job.status]
               }
             </p>
           </div>
-          {job.status === 'reading' && (
+          {job.preparing && (
             <Button
               size='icon-sm'
               variant='ghost'
               aria-label={`停止保存${job.name}`}
-              onClick={() => cancel(job.operationId)}
+              onClick={() => job.preparing?.abort()}
             >
               <X />
             </Button>
           )}
-          {!saving && job.status !== 'ready' && job.status !== 'unknown' && (
+          {!saving && job.status !== 'done' && (
             <Button
               size='icon-sm'
               variant='ghost'

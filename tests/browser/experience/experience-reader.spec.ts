@@ -265,7 +265,6 @@ test('短屏键盘上传、超限拒绝与确认保存', async ({ page, baseURL 
     expect.objectContaining({
       action: 'save-archive',
       operationId: expect.any(String),
-      replayOnly: false,
       name: '记录.txt',
     }),
   ])
@@ -321,7 +320,6 @@ test('下载原件、上传新版本与再次打开', async ({ page, baseURL }) 
       action: 'replace-archive',
       sourceId,
       expectedRevision: sourceRevision,
-      replayOnly: false,
       operationId: expect.any(String),
       name,
       extracted: expect.objectContaining({ sourceName: '修订稿.txt' }),

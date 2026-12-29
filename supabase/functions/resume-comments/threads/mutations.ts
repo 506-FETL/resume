@@ -22,7 +22,7 @@ import {
   getClientAddress,
 } from '../access/write-access.ts'
 import { writePayload } from './write-payload.ts'
-import { scheduleBackground } from '../../shared/monitor/operation-metrics.ts'
+import { scheduleBackground } from '../../shared/http/background.ts'
 import { notifyWrite, resolveCommentEventType } from '../transport/events.ts'
 
 export async function executeCommentMutation({

@@ -28,7 +28,6 @@ const { invoke, form, rich, adapter } = vi.hoisted(() => {
       ),
       disableCollaboration: vi.fn(),
       getCollaborationSessionId: vi.fn(() => 'invite'),
-      broadcastCollaborationEvent: vi.fn(async () => undefined),
     },
   }
 
@@ -93,7 +92,6 @@ beforeEach(() => {
 afterEach(async () => {
   await get().stopSharing({ bestEffort: true })
   useStore.setState(useStore.getInitialState(), true)
-  sessionStorage.clear()
   vi.useRealTimers()
 })
 

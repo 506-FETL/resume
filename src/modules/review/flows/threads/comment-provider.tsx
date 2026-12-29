@@ -14,6 +14,7 @@ export interface ResumeCommentProviderProps {
   access: CommentAccessContext
   children: ReactNode
   enabled?: boolean
+  documentRevision?: number
   refreshAccess?: () => Promise<CommentAccessContext>
   onAccessInvalidated?: (reason: 'stale_release' | 'share_unavailable') => void
   beforeWrite?: () => Promise<void>
@@ -24,6 +25,7 @@ export function ResumeCommentProvider({
   access,
   children,
   enabled = true,
+  documentRevision,
   refreshAccess,
   onAccessInvalidated,
   beforeWrite,
@@ -35,12 +37,21 @@ export function ResumeCommentProvider({
     createCommentSession(access),
   )
 
-  const accessIdentityKey = getAccessIdentityKey(access)
+  // 分享正文修订时重新加载可见评论和选区哈希，单独轮换令牌不影响正在输入的内容。
+  const accessIdentityKey = `${getAccessIdentityKey(access)}:${documentRevision ?? ''}`
   const previousAccessIdentityKeyRef = useRef(accessIdentityKey)
 
   useEffect(() => {
     if (previousAccessIdentityKeyRef.current !== accessIdentityKey) {
-      store.getState().beginScopeSwitch()
+      const previous = store.getState()
+
+      previous.beginScopeSwitch()
+
+      if (access.kind === 'share' && previous.selection)
+        previous.setContentNotice(
+          '简历内容已更新，请重新选择文字后发送。已输入的评论草稿仍然保留。',
+        )
+
       previousAccessIdentityKeyRef.current = accessIdentityKey
     }
 

@@ -21,7 +21,6 @@ async function changeState(
     p_share_id: id,
     p_expected_revision: expectedRevision,
     p_action: action,
-    p_operation_id: null,
     p_require_password: action === 'enable' && hasLegacyPasswordIntent(id),
   })
 

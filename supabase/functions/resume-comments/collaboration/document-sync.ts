@@ -17,7 +17,7 @@ import { confirmedWorkingProjection } from './working-projection.ts'
 import { readReplay, enforceRateLimit } from '../access/write-access.ts'
 import { loadThreads, loadThreadCounts } from '../threads/queries.ts'
 import { loadPersistedResumeSnapshot } from '../transport/scope-repository.ts'
-import { scheduleBackground } from '../../shared/monitor/operation-metrics.ts'
+import { scheduleBackground } from '../../shared/http/background.ts'
 import { notifyWrite, resolveCommentEventType } from '../transport/events.ts'
 
 export async function syncCommentDocument({

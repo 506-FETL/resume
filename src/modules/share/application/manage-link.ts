@@ -9,7 +9,6 @@ import {
   confirmsLinkChange,
   type LinkCommand,
 } from '../domain/link'
-import type { createCreationJournal } from './creation-recovery'
 
 export interface OwnerActions {
   setResumeShareActive(
@@ -60,11 +59,10 @@ export interface OwnerActions {
 export async function changeShareLink(
   ports: OwnerActions,
   scope: PublicationScope,
-  journal: ReturnType<typeof createCreationJournal>,
   record: ResumeShareRecord,
   command: LinkCommand,
 ) {
-  const { id, token, settings_revision: revision } = record
+  const { id, settings_revision: revision } = record
   const { assertCurrent } = scope
 
   assertCurrent(record.user_id)
@@ -74,7 +72,6 @@ export async function changeShareLink(
   if (plan.kind === 'remove') {
     await ports.deleteResumeShare(id, revision)
     assertCurrent()
-    journal.removed(token)
 
     return null
   }

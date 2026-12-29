@@ -32,7 +32,9 @@ export interface ContextCheckpoint {
 
 export type MessageBranch = ReadonlyArray<{ id: string; revision: number }>
 
-export class MessageBranchConflict extends Error {
+export class MessageWriteRejected extends Error {}
+
+export class MessageBranchConflict extends MessageWriteRejected {
   constructor() {
     super('对话内容已变化，请先复制未保存的内容，刷新后再操作。')
     this.name = 'MessageBranchConflict'
@@ -43,11 +45,6 @@ export interface ConversationRemovalIntent {
   id: string
   userId: string
   title: string
-  updatedAt: string
-  metadataRevision: number
-  cloudResumeId: string | null
   messageCount: number
   attachmentCount: number
-  removing: boolean
-  stamp: string
 }

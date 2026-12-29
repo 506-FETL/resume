@@ -1,8 +1,20 @@
-import { planSessionExit, type SessionExit } from '../domain/session-exit'
+import type { CollaborationRole } from '../contracts/session'
 
-type ExitPlan = ReturnType<typeof planSessionExit>
+export interface SessionExit {
+  sessionId: string
+  resumeId: string
+  mode: 'best-effort' | 'confirmed'
+  role: CollaborationRole
+  connected: boolean
+  leaseId?: string | null
+}
 
-type Lease = Extract<ExitPlan, { mode: 'confirmed' }>['target']['lease']
+interface Lease {
+  sessionId: string
+  resumeId: string
+  hostLeaseId?: string
+  memberLeaseId?: string
+}
 
 type StopOutcome =
   | { status: 'detached' }
@@ -12,66 +24,47 @@ type StopOutcome =
 interface StopPorts {
   current(): boolean
   revoke(lease: Lease): Promise<{ revoked: boolean }>
-  clearPending(): void
-  broadcast?: () => Promise<void>
-  warn(step: 'host' | 'guest' | 'broadcast', error: unknown): void
+  warn(step: CollaborationRole, error: unknown): void
   finish(result: StopOutcome): void
 }
 
 export async function stopSession(input: SessionExit, ports: StopPorts) {
-  const plan = planSessionExit(input)
+  const { sessionId, resumeId, role, leaseId } = input
 
-  if (plan.mode === 'best-effort') {
-    const { target } = plan
+  if (!leaseId) {
+    ports.finish({ status: 'detached' })
 
-    if (target) {
-      ports
-        .revoke(target.lease)
-        .catch((error) =>
-          ports.warn(target.kind === 'host' ? 'host' : 'guest', error),
-        )
+    return
+  }
 
-      if (target.kind === 'pending-guest') ports.clearPending()
-    }
+  const lease =
+    role === 'host'
+      ? { sessionId, resumeId, hostLeaseId: leaseId }
+      : { sessionId, resumeId, memberLeaseId: leaseId }
 
+  if (input.mode === 'best-effort') {
+    ports.revoke(lease).catch((error) => ports.warn(role, error))
     ports.finish({ status: 'detached' })
 
     return
   }
 
   try {
-    if (plan.mode === 'blocked') throw new Error(plan.reason)
-
-    const result = await ports.revoke(plan.target.lease)
+    const result = await ports.revoke(lease)
 
     if (!ports.current()) return
-    if (result?.revoked !== true)
-      throw new Error('服务端未确认关闭协作，请重试')
-    if (plan.target.kind === 'pending-guest') ports.clearPending()
+    if (!result.revoked) throw new Error('服务端未确认关闭协作，请重试')
   } catch (error) {
     if (!ports.current()) return
 
-    // 待授权成员尚未接入文档，不能在撤销失败后显示为已连接。
-    const pending =
-      plan.mode === 'confirmed' && plan.target.kind === 'pending-guest'
-
     ports.finish({
       status: 'unconfirmed',
-      phase: pending ? 'error' : 'connected',
+      phase: input.connected ? 'connected' : 'error',
       error,
     })
 
     throw error
   }
 
-  // 撤销已确认。通知超时不能恢复已经结束的会话。
-  if (plan.target.kind === 'host' && ports.broadcast && ports.current()) {
-    try {
-      await ports.broadcast()
-    } catch (error) {
-      ports.warn('broadcast', error)
-    }
-  }
-
-  if (ports.current()) ports.finish({ status: 'revoked' })
+  ports.finish({ status: 'revoked' })
 }

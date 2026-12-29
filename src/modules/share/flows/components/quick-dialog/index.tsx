@@ -121,7 +121,7 @@ function QuickDialogPanel({ getSnapshot, returnFocusTo }: QuickDialogProps) {
     const job = useJobContextStore.getState().context
 
     try {
-      await createRelease(
+      const result = await createRelease(
         openForResumeId,
         {
           selection,
@@ -135,7 +135,12 @@ function QuickDialogPanel({ getSnapshot, returnFocusTo }: QuickDialogProps) {
       )
 
       assertCurrent()
-      toast.success('分享链接已生成')
+
+      toast.success(
+        result === 'replayed'
+          ? '已找回上次创建的链接，请核对原有设置'
+          : '分享链接已生成',
+      )
 
       return true
     } catch (error) {

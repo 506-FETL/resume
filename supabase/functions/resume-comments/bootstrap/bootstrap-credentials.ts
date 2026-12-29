@@ -18,17 +18,15 @@ export function validateCollaboratorTokenClaims(
   value: unknown,
   userId: string,
 ): {
-  protocolVersion: 1 | 2
+  protocolVersion: 2
   scopeId: string
   resumeId: string
   userId: string
   sessionId: string
   versionId: number
-  memberLeaseId: string | null
+  memberLeaseId: string
   role: 'editor' | 'viewer'
 } {
-  const protocolVersion = isRecord(value) && value.protocolVersion === 2 ? 2 : 1
-
   if (
     !isRecord(value) ||
     value.kind !== 'collaborator' ||
@@ -40,24 +38,20 @@ export function validateCollaboratorTokenClaims(
     !COLLABORATION_SESSION_PATTERN.test(value.sessionId) ||
     !isPositiveSafeInteger(value.versionId) ||
     (value.role !== 'editor' && value.role !== 'viewer') ||
-    (protocolVersion === 2 && !isUuidValue(value.memberLeaseId)) ||
-    (protocolVersion === 1 &&
-      value.protocolVersion !== undefined &&
-      value.protocolVersion !== 1) ||
-    (protocolVersion === 1 && value.memberLeaseId !== undefined)
+    value.protocolVersion !== 2 ||
+    !isUuidValue(value.memberLeaseId)
   ) {
     return invalidBootstrapCredential('协作评论凭证无效')
   }
 
   return {
-    protocolVersion,
+    protocolVersion: value.protocolVersion,
     scopeId: value.scopeId,
     resumeId: value.resumeId,
     userId: value.userId,
     sessionId: value.sessionId,
     versionId: value.versionId,
-    memberLeaseId:
-      protocolVersion === 2 ? (value.memberLeaseId as string) : null,
+    memberLeaseId: value.memberLeaseId,
     role: value.role === 'editor' ? 'editor' : 'viewer',
   }
 }

@@ -2,6 +2,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { toast } from 'sonner'
+import { CollaborationOperationError } from '@/modules/collaboration/contracts/errors'
 import { ResumeNotFoundError } from '@/modules/resume/contracts/identity'
 import { preloadTemplate } from '@/modules/resume/flows/preload-template'
 import { useResumeLoader } from '../loader'
@@ -12,7 +13,6 @@ const io = vi.hoisted(() => ({
   pathname: '/resume/editor',
   params: new URLSearchParams(),
   navigate: vi.fn(),
-  role: vi.fn(),
   auth: {
     authStatus: 'authenticated',
     currentUser: { id: 'owner' } as { id: string } | null,
@@ -70,10 +70,6 @@ vi.mock('sonner', () => ({ toast: { info: vi.fn(), error: vi.fn() } }))
 
 vi.mock('@/modules/identity/flows/hooks/use-current-user', () => ({
   getUserDisplayName: () => '作者',
-}))
-
-vi.mock('@/modules/collaboration/adapters/connections', () => ({
-  getStoredSessionRole: io.role,
 }))
 
 vi.mock('@/modules/collaboration/store/session', () => ({
@@ -191,22 +187,16 @@ test('访客用授权返回的正文恢复样式，准备完成后再连接，�
   expect(toast.info).toHaveBeenCalledOnce()
 })
 
-test.each(['stored', 'server'])(
-  '发起者按 %s 角色恢复主持，先读取本人文档',
-  async (via) => {
-    io.route = invite
+test.each(['invite', 'host-recovery'] as const)(
+  '发起者通过 %s 打开有效会话，先读取本人文档再恢复主持',
+  async (kind) => {
+    io.route = { ...invite, kind }
 
-    if (via === 'stored') io.role.mockReturnValue('host')
-    else {
-      const { CollaborationOperationError } =
-        await import('@/modules/collaboration/contracts/errors')
-
-      io.session.prepareGuestSession.mockRejectedValue(
-        new CollaborationOperationError('本人简历', {
-          code: 'owner_must_host',
-        }),
-      )
-    }
+    io.session.prepareGuestSession.mockRejectedValue(
+      new CollaborationOperationError('本人简历', {
+        code: 'owner_must_host',
+      }),
+    )
 
     await ready()
 
@@ -217,6 +207,39 @@ test.each(['stored', 'server'])(
 
     expect(io.session.resumeHosting).toHaveBeenCalledOnce()
     expect(io.session.connectPreparedGuestSession).not.toHaveBeenCalled()
+  },
+)
+
+test.each(['invite', 'host-recovery'] as const)(
+  '已清理的 %s 邀请不能凭旧标签页中的主持身份重新开房',
+  async (kind) => {
+    io.route = { ...invite, kind }
+
+    const key = 'resume:collaboration:sessions'
+
+    sessionStorage.setItem(
+      key,
+      JSON.stringify([
+        { resumeId: 'r', sessionId: 'collab', userId: 'owner', role: 'host' },
+      ]),
+    )
+
+    io.session.prepareGuestSession.mockRejectedValue(
+      new CollaborationOperationError('协作会话已结束或不存在', {
+        code: 'unauthorized',
+      }),
+    )
+
+    try {
+      await ready()
+      expect(io.session.resumeHosting).not.toHaveBeenCalled()
+      expect(io.form.loadResumeData).not.toHaveBeenCalled()
+      expect(io.navigate).toHaveBeenCalledWith('/resume', { replace: true })
+      expect(toast.error).toHaveBeenCalledOnce()
+      expect(toast.error).toHaveBeenCalledWith('协作会话已结束或不存在')
+    } finally {
+      sessionStorage.removeItem(key)
+    }
   },
 )
 
@@ -341,7 +364,11 @@ test('协作正文读取期间切换本人文档，迟到的结果仅释放原�
 
 test('主持会话恢复失败时退回列表，保留本人简历并避免重复报错', async () => {
   io.route = { kind: 'host-recovery', resumeId: 'r', sessionId: 's' }
-  io.role.mockReturnValue('host')
+
+  io.session.prepareGuestSession.mockRejectedValue(
+    new CollaborationOperationError('本人简历', { code: 'owner_must_host' }),
+  )
+
   io.session.resumeHosting.mockRejectedValue(new Error('会话结束'))
 
   await ready()

@@ -15,7 +15,6 @@ import {
 import { useCollaborationStore as useStore } from '@/modules/collaboration/store/session'
 import { connectDocumentSession } from '@/modules/collaboration/adapters/connections'
 import { cleanupSession } from '@/modules/collaboration/store/session/lifecycle/lifecycle'
-import { createHostConnector } from '@/modules/collaboration/store/session/host/host-connection'
 import type { SessionRuntime } from '@/modules/collaboration/store/session/types'
 
 function deferred<T>() {
@@ -97,8 +96,7 @@ it('保存过程中关闭，迟到的保存结果不得注册租约', async () =
   await get().stopSharing({ bestEffort: true })
   saved.resolve()
   await expect(start).rejects.toMatchObject({ code: 'session_changed' })
-  expect(invoke.mock.calls).toHaveLength(1)
-  expect(leave()).toHaveLength(1)
+  expect(invoke).not.toHaveBeenCalled()
 })
 
 it('主持鉴权结果迟到，不会重新连接已取消的会话', async () => {
@@ -121,36 +119,20 @@ it('主持鉴权结果迟到，不会重新连接已取消的会话', async () =
   expect(get().phase).toBe('idle')
 })
 
-it('已过期的启动尝试和清理回调都不覆盖当前会话', async () => {
+it('迟到的清理回调不能覆盖当前会话', async () => {
   const runtime: SessionRuntime = {
     readDocument: () =>
       form as unknown as ReturnType<SessionRuntime['readDocument']>,
     generation: 1,
-    pendingGuestMembership: null,
     richTextStore: null,
     stopLeaseMonitor: null,
   }
-
-  const connect = createHostConnector(
-    runtime,
-    { activeOperation: null, pendingAttempt: null },
-    useStore.setState,
-    get,
-  )
-
-  await expect(
-    connect(invite, {
-      saveSnapshot: true,
-      seedRichText: true,
-      pendingAttempt: invite,
-    }),
-  ).rejects.toMatchObject({ code: 'session_changed' })
 
   useStore.setState({ sessionId: 'active' })
 
   expect(
     cleanupSession(runtime, useStore.setState, get, {
-      generation: 1,
+      generation: 0,
       remote: false,
     }),
   ).toBe(false)
@@ -163,7 +145,11 @@ it('已有待连接访客身份时恢复主持会释放该租约，撤销失败�
 
   get().markInviteAuthenticating()
   await get().resumeHosting({ ...invite, sessionId: 'host' })
-  expect(leave()[0].memberLeaseId).toBe(pending.memberLeaseId)
+
+  expect(leave()[0].memberLeaseId).toBe(
+    pending.authorization.commentAccess.memberLeaseId,
+  )
+
   invoke.mockRejectedValueOnce(new Error('断开'))
   await get().stopSharing({ bestEffort: true })
   await vi.advanceTimersByTimeAsync(0)
@@ -175,8 +161,8 @@ it('已有待连接访客身份时恢复主持会释放该租约，撤销失败�
   )
 })
 
-it('待连接时远端结束，释放暂存身份并且忽略清理异常', async () => {
-  const pending = await get().prepareGuestSession(invite)
+it('远端已结束的会话只清理本地状态', async () => {
+  await get().prepareGuestSession(invite)
 
   doc.disableCollaboration.mockImplementationOnce(() => {
     throw new Error('通道已关闭')
@@ -184,7 +170,7 @@ it('待连接时远端结束，释放暂存身份并且忽略清理异常', asyn
 
   get().handleRemoteShareEnd()
   await vi.advanceTimersByTimeAsync(0)
-  expect(leave()[0].memberLeaseId).toBe(pending.memberLeaseId)
+  expect(leave()).toEqual([])
   expect(get().phase).toBe('ended')
 
   expect(console.warn).toHaveBeenCalledWith(
@@ -235,29 +221,18 @@ it.each(['success', 'error'])(
   },
 )
 
-it('丢失必要协议数据时提示重新打开邀请，禁止向服务端发送不完整请求', async () => {
-  useStore.setState({ sessionId: 'invite', resumeId: 'cv', role: 'host' })
-  await expect(get().stopSharing()).rejects.toThrow('协议版本缺失')
-  useStore.setState({ role: 'guest' })
-  await expect(get().stopSharing()).rejects.toThrow('评论权限缺失')
-
-  useStore.setState({
-    commentAccess: {
-      protocolVersion: 2,
-      memberLeaseId: '',
-      accessToken: '',
-      expiresAt: '',
-      sessionId: 'invite',
-      resumeId: 'cv',
-      versionId: 1,
-      userId: 'u',
-      role: 'editor',
-    },
-  })
-
-  await expect(get().refreshCommentAccess()).rejects.toThrow('成员租约缺失')
-  await expect(get().stopSharing()).rejects.toThrow('成员租约缺失')
+it('尚无成员凭证时不发送续期或撤销请求', async () => {
+  useStore.setState({ sessionId: 'invite', resumeId: 'cv', role: 'guest' })
+  await expect(get().refreshCommentAccess()).rejects.toThrow('评论权限缺失')
+  await get().stopSharing()
+  expect(get().phase).toBe('idle')
   expect(invoke).not.toHaveBeenCalled()
+})
+
+it('恢复房主失败时不关闭其他人仍在使用的协作', async () => {
+  rich.start.mockRejectedValueOnce(new Error('启动失败'))
+  await expect(get().resumeHosting(invite)).rejects.toThrow('启动失败')
+  expect(leave()).toEqual([])
 })
 
 it('协作只通过会话端口激活，连接失败仅释放刚建立的租约', async () => {
@@ -272,7 +247,6 @@ it('协作只通过会话端口激活，连接失败仅释放刚建立的租约'
     role: 'host',
     getState: () => ({
       ...get(),
-      commentProtocolVersion: 2,
       commentHostLeaseId: 'lease',
     }),
     setState: useStore.setState,
@@ -349,6 +323,7 @@ it.each(['房主', '访客'])(
       sessionId: 'next',
     })
 
+    doc.disableCollaboration.mockClear()
     waiting.resolve()
     await expect(first).rejects.toMatchObject({ code: 'session_changed' })
     expect(doc.disableCollaboration).toHaveBeenCalledExactlyOnceWith(7)

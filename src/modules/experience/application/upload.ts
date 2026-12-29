@@ -21,7 +21,7 @@ export function createExperienceUpload(ports: UploadPorts) {
       extracted?: ExtractedExperienceFile
       controller: AbortController
       onExtracted: (value: ExtractedExperienceFile) => void
-      onSaving: () => void
+      onSaving?: () => void
     },
   ) {
     const {
@@ -62,7 +62,7 @@ export function createExperienceUpload(ports: UploadPorts) {
       }
 
       signal.throwIfAborted()
-      onSaving()
+      onSaving?.()
 
       return await ports.save({ ...command, ownerId, extracted, signal })
     } finally {

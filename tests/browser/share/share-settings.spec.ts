@@ -115,7 +115,6 @@ test('新建审阅分享只在提交时读取所选历史版本，重试保留�
   expect(writes[0]).toMatchObject({
     p_resume_id: link.resume_id,
     p_operation_id: expect.any(String),
-    p_from_freeze: false,
     p_source_kind: 'history',
     p_source_version_id: history.id,
     p_version_id: history.id,

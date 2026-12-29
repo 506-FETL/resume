@@ -1,40 +1,3 @@
-INSERT INTO private.backend_error_events (
-  request_id,
-  function_name,
-  operation,
-  error_code,
-  status,
-  duration_ms,
-  created_at
-)
-SELECT
-  gen_random_uuid(),
-  'maintenance-test',
-  'cleanup',
-  'maintenance_test_old',
-  500,
-  1,
-  pg_catalog.now() - interval '8 days' - (series.value * interval '1 second')
-FROM pg_catalog.generate_series(1, 101) AS series(value);
-
-INSERT INTO private.backend_error_events (
-  request_id,
-  function_name,
-  operation,
-  error_code,
-  status,
-  duration_ms,
-  created_at
-) VALUES (
-  gen_random_uuid(),
-  'maintenance-test',
-  'cleanup',
-  'maintenance_test_live',
-  500,
-  1,
-  pg_catalog.now()
-);
-
 INSERT INTO auth.users (id, email)
 VALUES ('70000000-0000-4000-8000-000000000001', 'maintenance@example.invalid');
 
@@ -42,7 +5,7 @@ INSERT INTO auth.users (id, email)
 SELECT
   ('72000000-0000-4000-8001-' || pg_catalog.lpad(series.value::text, 12, '0'))::uuid,
   'maintenance-member-' || series.value::text || '@example.invalid'
-FROM pg_catalog.generate_series(1, 101) AS series(value);
+FROM pg_catalog.generate_series(1, 2) AS series(value);
 
 INSERT INTO public.resume_config (
   resume_id, user_id, display_name, basics, "order"
@@ -134,7 +97,7 @@ SELECT
   pg_catalog.now() - interval '2 days',
   pg_catalog.now() - interval '4 days',
   pg_catalog.now() - interval '2 days'
-FROM pg_catalog.generate_series(1, 101) AS series(value);
+FROM pg_catalog.generate_series(1, 2) AS series(value);
 
 INSERT INTO public.resume_comment_rate_limits (
   bucket_key,
@@ -211,4 +174,3 @@ INSERT INTO public.ai_credit_requests (
     pg_catalog.now() - interval '199 days',
     'maintenance_test'
   );
-

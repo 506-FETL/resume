@@ -1,7 +1,10 @@
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 import type { ExperienceInput } from '../protocol/input.ts'
-import { SOURCE_FIELDS, sourceResult } from '../storage/records.ts'
-import { ownedSource } from '../storage/repository.ts'
+import {
+  SOURCE_FIELDS,
+  sourceResult,
+  type SourceRow,
+} from '../storage/records.ts'
 
 export async function loadExperienceMetadata(
   admin: SupabaseClient,
@@ -82,37 +85,21 @@ export async function readExperienceOperation(
   const { data, error } = await admin
     .from('experience_source_operations')
     .select(
-      'operation_id,source_id,version_id,status,reused,request_hash,updated_at',
+      `version_id,reused,source:experience_sources!inner(${SOURCE_FIELDS})`,
     )
     .eq('owner_id', owner)
     .eq('operation_id', input.operationId)
-    .maybeSingle()
+    .eq('status', 'ready')
+    .eq('source.owner_id', owner)
+    .eq('source.status', 'ready')
+    .maybeSingle<{ source: SourceRow; version_id: string; reused: boolean }>()
 
   if (error) throw error
   if (!data) return null
 
-  const source = await ownedSource(admin, owner, data.source_id, false)
-
-  // 同一预约可能已由另一操作提交。读取已保存的版本不释放上传者的删除保护。
-  const shared =
-    data.status === 'pending' && source.current_version_id === data.version_id
-
-  const ready = source.status === 'ready' && (data.status === 'ready' || shared)
-
   return {
-    operationId: data.operation_id,
-    requestHash: data.request_hash,
-    status: ready ? 'ready' : data.status,
-    // 仅用于避免浏览器重复发相同文件。是否能重领仍由数据库在账号锁内判定。
-    inFlight:
-      data.status === 'pending' &&
-      Date.parse(data.updated_at) > Date.now() - 5 * 60_000,
-    result: ready
-      ? {
-          source: sourceResult(source),
-          versionId: data.version_id,
-          reused: data.reused || shared,
-        }
-      : null,
+    source: sourceResult(data.source),
+    versionId: data.version_id,
+    reused: data.reused,
   }
 }

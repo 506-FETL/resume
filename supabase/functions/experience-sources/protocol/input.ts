@@ -33,7 +33,6 @@ export type ExperienceInput =
   | { action: 'operation'; operationId: string }
   | {
       action: 'save'
-      replayOnly: boolean
       expectedRevision?: string
       operationId: string
       sourceId?: string
@@ -58,7 +57,6 @@ export type ExperienceInput =
       action: 'delete-conversation'
       conversationId: string
       ownerId: string
-      stamp: string
     }
   | {
       action: 'search'
@@ -297,7 +295,6 @@ export function parseExperienceInput(value: unknown): ExperienceInput {
     case 'save-archive':
     case 'replace-archive': {
       if (
-        typeof input.replayOnly !== 'boolean' ||
         (action === 'replace-archive') !== (input.sourceId !== undefined) ||
         (input.sourceId !== undefined) !==
           (input.expectedRevision !== undefined)
@@ -314,7 +311,6 @@ export function parseExperienceInput(value: unknown): ExperienceInput {
 
       return {
         action: 'save',
-        replayOnly: input.replayOnly,
         ...(input.expectedRevision === undefined
           ? {}
           : { expectedRevision: sourceRevision(input.expectedRevision) }),
@@ -393,7 +389,6 @@ export function parseExperienceInput(value: unknown): ExperienceInput {
         action: 'delete-conversation',
         ownerId: uuid(input.ownerId),
         conversationId: uuid(input.conversationId),
-        stamp: string(input.stamp, 64),
       }
     case 'search': {
       if (!Array.isArray(input.sourceIds) || input.sourceIds.length > 200)

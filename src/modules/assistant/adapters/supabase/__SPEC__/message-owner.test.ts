@@ -58,3 +58,28 @@ it.each([
 
   expect(api.rpc).toHaveBeenCalledOnce()
 })
+
+it.each([
+  ['42501', '登录状态已变更'],
+  ['22023', '消息内容无效'],
+])('数据库明确拒绝 %s 不应再查消息', async (code, message) => {
+  api.getCurrentUser.mockResolvedValue({ id: 'owner' })
+
+  api.rpc.mockClear().mockReturnValue({
+    single: async () => ({ data: null, error: { code } }),
+  })
+
+  await expect(
+    insertMessage(
+      'thread',
+      {
+        id: 'question',
+        role: 'user',
+        parts: [{ type: 'text', text: '你好' }],
+      },
+      (owner) => owner === 'owner',
+    ),
+  ).rejects.toThrow(message)
+
+  expect(api.rpc.mock.calls.map(([, p]) => p.p_check_only)).toEqual([false])
+})

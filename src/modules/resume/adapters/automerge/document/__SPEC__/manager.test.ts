@@ -26,7 +26,6 @@ vi.mock(
       getChannelName = () => 'channel'
       setCallbacks = vi.fn()
       setLocalDocumentId = vi.fn()
-      broadcastControlMessage = vi.fn()
     },
   }),
 )
@@ -207,7 +206,7 @@ it('访客通过授权快照加载同一文档，拒绝保存、错误身份及�
   expect(db.rpc).toHaveBeenCalledOnce()
 })
 
-it('同会话重新激活后旧连接的清理不能断开新连接，销毁后不可广播', async () => {
+it('同会话重新激活后旧连接的清理不能断开新连接', async () => {
   const add = vi
     .spyOn(repository.networkSubsystem, 'addNetworkAdapter')
     .mockImplementation(() => {})
@@ -220,16 +219,8 @@ it('同会话重新激活后旧连接的清理不能断开新连接，销毁后�
     manager.enableCollaboration('s', {}, CollaborationSessionManager),
   ).rejects.toThrow('未初始化')
 
-  await expect(manager.broadcastCollaborationEvent('ping')).rejects.toThrow(
-    '尚未建立',
-  )
-
   result(record)
   await manager.initialize(null, undefined, { templateBinding: binding })
-
-  await expect(manager.broadcastCollaborationEvent('ping')).rejects.toThrow(
-    '尚未建立',
-  )
 
   const old = await manager.enableCollaboration(
     's',
@@ -248,13 +239,6 @@ it('同会话重新激活后旧连接的清理不能断开新连接，销毁后�
   expect(manager.getCollaborationSessionId()).toBe('s')
   expect(manager.getCollaborationChannelName()).toBe('channel')
   expect(manager.disableCollaboration(old.activationId)).toBe(false)
-  await manager.broadcastCollaborationEvent('ping')
-
-  expect(active.adapter.broadcastControlMessage).toHaveBeenCalledWith(
-    'ping',
-    {},
-  )
-
   expect(manager.disableCollaboration(active.activationId)).toBe(true)
   expect(remove).toHaveBeenCalledOnce()
   manager.destroy()

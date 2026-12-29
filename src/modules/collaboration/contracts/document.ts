@@ -27,8 +27,4 @@ export interface SessionDocumentPort extends SessionConnection {
   canPersist(): boolean
   disableCollaboration(activationId?: number): void
   getCollaborationSessionId(): string | null
-  broadcastCollaborationEvent(
-    event: string,
-    data: Record<string, unknown>,
-  ): Promise<void>
 }

@@ -213,17 +213,6 @@ export class DocumentManager {
     return this.collaboration?.getSessionId() ?? null
   }
 
-  async broadcastCollaborationEvent(
-    type: string,
-    data: Record<string, unknown> = {},
-  ) {
-    if (!this.collaboration) {
-      throw new Error('协作连接尚未建立')
-    }
-
-    return this.collaboration.broadcastControlMessage(type, data)
-  }
-
   onSaveResult(listener: (result: DocumentSaveResult) => void): () => void {
     this.saveListeners.add(listener)
 

@@ -152,15 +152,6 @@ export interface ResumeHistoryVersionSummaryRecord {
   milestone_name: string | null
 }
 
-export interface FreezeShareVersionCommand {
-  operationId: string
-  resumeId: string
-  versionName: string
-  companyId: string | null
-  snapshot: ResumeSnapshot
-  projectionReferenceDate: string
-}
-
 export interface CreateResumeHistoryVersionInput {
   resume_id: string
   version_name?: string | null

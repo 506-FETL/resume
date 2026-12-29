@@ -15,7 +15,6 @@ import {
 import {
   ShareInsertRejected,
   SharePasswordRequired,
-  type PublicationCheckpoint,
 } from '@/modules/share/contracts/publication'
 import type { CreateShareOptions } from '@/modules/share/contracts/share.types'
 import { createShareStore } from '../state'
@@ -87,16 +86,16 @@ function fixture() {
   }
 }
 
-it('冻结时阻止双击，切换 A→B→A 后旧回执不会继续创建、激活或更新版本候选', async () => {
+it('冻结时阻止双击，切换 A→B→A 后旧回执不会继续创建或更新版本候选', async () => {
   const { ports, submit, switchAccounts, invalidateVersionPages } = fixture()
   const started = deferred<void>()
   const result = deferred<void>()
 
-  ports.projectFreeze.mockImplementationOnce(async (freeze) => {
+  ports.freeze.mockImplementationOnce(async (_, versionName) => {
     started.resolve()
     await result.promise
 
-    return { ...frozen, freeze }
+    return { ...frozen, freeze: { versionName, snapshot: frozen.snapshot } }
   })
 
   const pending = submit({ password })
@@ -107,11 +106,10 @@ it('冻结时阻止双击，切换 A→B→A 后旧回执不会继续创建、�
   result.resolve()
   await expect(pending).rejects.toThrow('登录状态')
   expect(ports.insert).not.toHaveBeenCalled()
-  expect(ports.acknowledge).not.toHaveBeenCalled()
   expect(invalidateVersionPages).not.toHaveBeenCalled()
 
   await submit()
-  expect(ports.projectFreeze).toHaveBeenCalledTimes(2)
+  expect(ports.freeze).toHaveBeenCalledTimes(2)
   expect(ports.insert).toHaveBeenCalledOnce()
 })
 
@@ -125,112 +123,53 @@ it('切换账户后不能确认旧请求的结果', async () => {
   })
 
   await expect(submit({ password })).rejects.toThrow('登录状态')
-  expect(ports.acknowledge).not.toHaveBeenCalled()
 })
 
-type Published = Extract<PublicationCheckpoint, { phase: 'published' }>
-
-function published(
-  operationId: string,
-  updates: Partial<Published> = {},
-): Published {
-  return {
-    operationId,
-    phase: 'published',
-    shareId: created.id,
-    label: created.label,
-    createdAt: created.created_at,
-    active: true,
-    archivedAt: null,
-    expiresAt: null,
-    passwordPending: false,
-    settingsRevision: created.settings_revision,
-    ...updates,
-  }
-}
-
-function checkpoint(operationId: string): PublicationCheckpoint {
-  if (frozen.source.kind !== 'history') throw Error('测试版本无效')
-
-  return {
-    phase: 'frozen',
-    operationId,
-    frozen: frozen.source,
-    displayName: frozen.displayName,
-  }
-}
-
-it('密码、冻结和发布一起提交。超时后先核实，不重发或清理已创建链接', async () => {
+it('投递超时后重试沿用操作号，找回已有链接后下一次使用新操作号', async () => {
   const { ports, submit, invalidateVersionPages } = fixture()
 
-  ports.insert.mockRejectedValueOnce(Error('发布超时'))
-
-  await expect(submit({ password })).rejects.toMatchObject({
-    phase: 'freeze-unknown',
-  })
-
-  expect(ports.inspect).not.toHaveBeenCalled()
+  ports.insert.mockRejectedValueOnce(new Error('超时'))
+  await expect(submit({ password })).rejects.toThrow('尚未确认创建结果')
   expect(invalidateVersionPages).not.toHaveBeenCalled()
 
-  const { operationId } = ports.insert.mock.calls[0][2]
-
-  ports.inspect.mockResolvedValueOnce(published(operationId))
-
-  await expect(submit({ password: '另一个密码' })).rejects.toMatchObject({
-    phase: 'existing',
-    operationId,
+  ports.insert.mockResolvedValueOnce({
+    ...created,
+    has_password: true,
+    token: '上次地址',
+    replayed: true,
   })
 
-  expect(ports.insert).toHaveBeenCalledOnce()
-  expect(ports.acknowledge).not.toHaveBeenCalled()
-})
+  await expect(submit()).resolves.toBe('replayed')
+  expect(invalidateVersionPages).toHaveBeenCalledOnce()
+  await expect(submit()).resolves.toBe('created')
 
-it('历史选择提交超时后，不能自动消耗已删除的回执', async () => {
-  const { ports, retry } = fixture()
-
-  ports.insert.mockRejectedValueOnce(Error('网络中断'))
-  await expect(retry()).rejects.toMatchObject({ phase: 'insert-unknown' })
-
-  const { operationId } = ports.insert.mock.calls[0][2]
-
-  ports.inspect.mockResolvedValueOnce({ phase: 'removed', operationId })
-  await expect(retry()).rejects.toMatchObject({ phase: 'removed', operationId })
-  expect(ports.acknowledge).not.toHaveBeenCalled()
-  expect(ports.insert).toHaveBeenCalledOnce()
-})
-
-it('旧冻结检查点需要明确选择，沿用原版本，不重复保存', async () => {
-  const { ports, submit } = fixture()
-  const operationId = crypto.randomUUID()
-
-  ports.inspect.mockResolvedValue(checkpoint(operationId))
-
-  await expect(
-    submit({ recovery: { kind: 'recover', operationId: 'other' } }),
-  ).rejects.toMatchObject({ phase: 'freeze-unavailable' })
-
-  await submit({ recovery: { kind: 'recover', operationId } })
-  expect(ports.recoverFrozen).toHaveBeenCalledOnce()
-  expect(ports.prepareFreeze).not.toHaveBeenCalled()
-
-  expect(ports.insert).toHaveBeenCalledWith(
-    'resume',
-    frozen,
-    expect.objectContaining({ operationId, fromFreeze: true }),
-    expect.any(Function),
+  const [first, retry, next] = ports.insert.mock.calls.map(
+    ([, , policy]) => policy.operationId,
   )
 
-  expect(ports.acknowledge).toHaveBeenCalledWith(
-    operationId,
-    'published',
-    created.settings_revision,
-  )
+  expect(first).toBe(retry)
+  expect(next).not.toBe(first)
+})
+
+it('历史版本、正式投递和不同账号之间不共用未确认的操作号', async () => {
+  const { ports, submit, retry, switchAccounts } = fixture()
+
+  ports.insert.mockRejectedValueOnce(new Error('中断'))
+  await expect(submit()).rejects.toThrow('尚未确认创建结果')
+  await retry()
+  switchAccounts()
+  await submit()
+
+  expect(
+    new Set(ports.insert.mock.calls.map(([, , policy]) => policy.operationId))
+      .size,
+  ).toBe(3)
 })
 
 it('发布明确回滚、模板转换失败都不保留冻结命令或刷新候选', async () => {
   const { ports, submit, invalidateVersionPages } = fixture()
 
-  ports.projectFreeze.mockRejectedValueOnce(Error('模板错误'))
+  ports.freeze.mockRejectedValueOnce(Error('模板错误'))
   await expect(submit()).rejects.toThrow('模板错误')
   expect(ports.insert).not.toHaveBeenCalled()
   ports.insert.mockRejectedValueOnce(new ShareInsertRejected('命令无效'))
@@ -238,7 +177,6 @@ it('发布明确回滚、模板转换失败都不保留冻结命令或刷新候�
   expect(invalidateVersionPages).not.toHaveBeenCalled()
   await submit()
   expect(invalidateVersionPages).toHaveBeenCalledOnce()
-  expect(ports.inspect).not.toHaveBeenCalled()
 })
 
 it('旧客户端未完成的设密链接不能移除密码，更新修订后可手动启用', async () => {
@@ -298,124 +236,4 @@ it('旧客户端未完成的设密链接不能移除密码，更新修订后可�
     has_password: true,
     settings_revision: 3,
   })
-})
-
-it('冻结回执未知只复用同一意图，成功后的下一次正式投递分配新操作号', async () => {
-  const { ports, submit, invalidateVersionPages } = fixture()
-
-  ports.insert.mockRejectedValueOnce(Error('中断'))
-
-  await expect(submit({ label: '首次' })).rejects.toMatchObject({
-    phase: 'freeze-unknown',
-  })
-
-  expect(ports.insert).toHaveBeenCalledOnce()
-  expect(invalidateVersionPages).not.toHaveBeenCalled()
-
-  const operationId = ports.projectFreeze.mock.calls[0][0].command.operationId
-
-  await expect(submit()).rejects.toMatchObject({
-    phase: 'freeze-unknown',
-    operationId,
-  })
-
-  expect(ports.projectFreeze).toHaveBeenCalledOnce()
-  await submit({ recovery: { kind: 'retry', operationId } })
-  await submit()
-
-  const [one, retry, next] = ports.projectFreeze.mock.calls.map(
-    ([p]) => p.command,
-  )
-
-  expect(retry).toEqual(one)
-  expect(retry.versionName).toBe('首次')
-  expect(next.operationId).not.toBe(one.operationId)
-  expect(ports.prepareFreeze).toHaveBeenCalledTimes(2)
-  expect(invalidateVersionPages).toHaveBeenCalledTimes(2)
-})
-
-it('回执未知时主动改用最新内容，放弃旧操作号但不删除可能已写入的版本', async () => {
-  const { ports, submit } = fixture()
-
-  ports.insert.mockRejectedValueOnce(Error('回执丢失'))
-
-  await expect(submit({ label: '原稿' })).rejects.toMatchObject({
-    phase: 'freeze-unknown',
-  })
-
-  const operationId = ports.projectFreeze.mock.calls[0][0].command.operationId
-
-  await submit({ recovery: { kind: 'replace', operationId } })
-
-  expect(ports.projectFreeze.mock.calls[1][0].replaceOperationId).toBe(
-    operationId,
-  )
-
-  const [original, restarted] = ports.projectFreeze.mock.calls.map(
-    ([p]) => p.command,
-  )
-
-  expect(restarted.operationId).not.toBe(original.operationId)
-  expect(restarted.versionName).toBe('用于正式投递的版本')
-  expect(ports.prepareFreeze).toHaveBeenCalledTimes(2)
-  expect(ports.insert).toHaveBeenCalledTimes(2)
-})
-
-it('冻结前读取失败不登记，冻结后切号再返回不接续旧操作', async () => {
-  const { ports, submit, switchAccounts } = fixture()
-
-  ports.prepareFreeze.mockRejectedValueOnce(Error('读取失败'))
-  await expect(submit()).rejects.toThrow('读取失败')
-  expect(ports.projectFreeze).not.toHaveBeenCalled()
-  ports.insert.mockRejectedValueOnce(Error('回执断开'))
-  await expect(submit()).rejects.toMatchObject({ phase: 'freeze-unknown' })
-
-  const operationId = ports.projectFreeze.mock.calls[0][0].command.operationId
-
-  switchAccounts()
-
-  await expect(
-    submit({ recovery: { kind: 'retry', operationId } }),
-  ).rejects.toMatchObject({
-    phase: 'freeze-unavailable',
-  })
-
-  expect(ports.projectFreeze).toHaveBeenCalledOnce()
-  await submit()
-
-  expect(ports.projectFreeze.mock.calls[0][0].command.operationId).not.toEqual(
-    ports.projectFreeze.mock.calls[1][0].command.operationId,
-  )
-})
-
-it('重试标识必须属于当前简历、岗位和来源，不得跨目标或将未确认命令当作已冻结原稿', async () => {
-  const { ports, submit, state } = fixture()
-
-  ports.insert.mockRejectedValueOnce(Error('回执断开'))
-  await expect(submit()).rejects.toMatchObject({ phase: 'freeze-unknown' })
-
-  const operationId = ports.projectFreeze.mock.calls[0][0].command.operationId
-  const recovery = { kind: 'retry' as const, operationId }
-
-  for (const options of [
-    { recovery: { ...recovery, operationId: 'stale' } },
-    { recovery, jobId: 'job' },
-    { recovery: { kind: 'recover' as const, operationId } },
-  ])
-    await expect(submit(options)).rejects.toMatchObject({
-      phase: 'freeze-unavailable',
-    })
-
-  await expect(
-    state().createRelease('other', currentInput, { ...settings, recovery }),
-  ).rejects.toMatchObject({ phase: 'freeze-unavailable' })
-
-  await expect(
-    state().createRelease('resume', historyInput, { ...settings, recovery }),
-  ).rejects.toMatchObject({ phase: 'freeze-unavailable' })
-
-  expect(ports.projectFreeze).toHaveBeenCalledOnce()
-  expect(ports.insert).toHaveBeenCalledOnce()
-  await submit({ recovery })
-  expect(ports.insert).toHaveBeenCalledTimes(2)
 })

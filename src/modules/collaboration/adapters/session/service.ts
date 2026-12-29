@@ -2,16 +2,12 @@ import type {
   CollaborationCommentAccess,
   CollaborationDocumentBootstrap,
   CollaborationGuestAuthorization,
-  CollaborationProtocolVersion,
 } from '../../contracts/session'
 import { CollaborationOperationError } from '../../contracts/errors'
 import supabase from '@/lib/transport/supabase/client'
 import { getDatabaseFunctionRegion } from '@/lib/transport/supabase/edge-functions'
 
 export const COLLABORATION_EDGE_OPERATION_TIMEOUT_MS = 12_000
-
-// 旧会话只能按已有协议恢复或结束，发起新会话固定使用成员租约。
-const COLLABORATION_SUPPORTED_PROTOCOL_VERSIONS = [1, 2] as const
 
 type CollaborationCommentOperation =
   | 'register_collaboration_session'
@@ -56,7 +52,6 @@ async function callCollaborationCommentOperation<T>(
   input: {
     sessionId: string
     resumeId: string
-    protocolVersion?: CollaborationProtocolVersion
     hostLeaseId?: string
     memberLeaseId?: string
   },
@@ -72,8 +67,7 @@ async function callCollaborationCommentOperation<T>(
     body: {
       op,
       ...input,
-      protocolVersion: input.protocolVersion ?? 2,
-      supportedProtocolVersions: COLLABORATION_SUPPORTED_PROTOCOL_VERSIONS,
+      protocolVersion: 2,
     },
     timeout: COLLABORATION_EDGE_OPERATION_TIMEOUT_MS,
   })
@@ -90,6 +84,12 @@ async function callCollaborationCommentOperation<T>(
     )
   }
 
+  if (data.data?.protocolVersion !== 2) {
+    throw new CollaborationOperationError('协作服务协议版本不匹配', {
+      code: 'collaboration_protocol_mismatch',
+    })
+  }
+
   return data.data as T
 }
 
@@ -97,112 +97,66 @@ export async function registerCollaborationCommentSession(input: {
   sessionId: string
   resumeId: string
 }) {
-  const registration = await callCollaborationCommentOperation<{
-    sessionId: string
-    resumeId: string
-    expiresAt: string
-    hostLeaseId: string
-    protocolVersion: CollaborationProtocolVersion
-  }>('register_collaboration_session', input)
-
-  if (
-    !COLLABORATION_SUPPORTED_PROTOCOL_VERSIONS.includes(
-      registration.protocolVersion,
-    )
-  ) {
-    throw new CollaborationOperationError('协作服务协议版本不匹配', {
-      code: 'collaboration_protocol_mismatch',
-    })
-  }
-
-  return registration
+  return callCollaborationCommentOperation<{ hostLeaseId: string }>(
+    'register_collaboration_session',
+    input,
+  )
 }
 
-export async function joinCollaborationCommentSession(input: {
+interface MemberIdentity {
   sessionId: string
   resumeId: string
   memberLeaseId: string
-}): Promise<CollaborationGuestAuthorization> {
-  const result = await callCollaborationCommentOperation<
+}
+
+function requireMember(
+  access: CollaborationCommentAccess,
+  expected: MemberIdentity,
+) {
+  if (access.memberLeaseId !== expected.memberLeaseId) {
+    throw new CollaborationOperationError('协作服务返回的成员租约不匹配', {
+      code: 'collaboration_member_lease_mismatch',
+    })
+  }
+
+  return access
+}
+
+export async function joinCollaborationCommentSession(
+  input: MemberIdentity,
+): Promise<CollaborationGuestAuthorization> {
+  const { bootstrap, ...access } = await callCollaborationCommentOperation<
     CollaborationCommentAccess & { bootstrap: CollaborationDocumentBootstrap }
   >('join_collaboration_session', input)
-
-  const { bootstrap, ...rawCommentAccess } = result
 
   if (!bootstrap?.documentData) {
     throw new CollaborationOperationError('协作服务未返回共享简历快照', {
       code: 'collaboration_snapshot_unavailable',
     })
   }
-  if (
-    !COLLABORATION_SUPPORTED_PROTOCOL_VERSIONS.includes(
-      rawCommentAccess.protocolVersion,
-    ) ||
-    (rawCommentAccess.protocolVersion === 2 &&
-      rawCommentAccess.memberLeaseId !== input.memberLeaseId)
-  ) {
-    throw new CollaborationOperationError('协作服务返回的成员租约不匹配', {
-      code: 'collaboration_member_lease_mismatch',
-    })
-  }
 
-  const commentAccess: CollaborationCommentAccess =
-    rawCommentAccess.protocolVersion === 2
-      ? {
-          ...rawCommentAccess,
-          protocolVersion: 2,
-          memberLeaseId: input.memberLeaseId,
-        }
-      : { ...rawCommentAccess, protocolVersion: 1, memberLeaseId: null }
-
-  return { commentAccess, bootstrap }
+  return { commentAccess: requireMember(access, input), bootstrap }
 }
 
-export async function renewCollaborationCommentSession(input: {
-  sessionId: string
-  resumeId: string
-  protocolVersion: CollaborationProtocolVersion
-  memberLeaseId?: string
-}) {
-  const rawCommentAccess = await callCollaborationCommentOperation<
-    Omit<CollaborationCommentAccess, 'memberLeaseId'> & {
-      memberLeaseId?: string
-    }
-  >('renew_collaboration_session', input)
+export async function renewCollaborationCommentSession(input: MemberIdentity) {
+  const access =
+    await callCollaborationCommentOperation<CollaborationCommentAccess>(
+      'renew_collaboration_session',
+      input,
+    )
 
-  if (
-    rawCommentAccess.protocolVersion !== input.protocolVersion ||
-    (rawCommentAccess.protocolVersion === 2 &&
-      rawCommentAccess.memberLeaseId !== input.memberLeaseId)
-  ) {
-    throw new CollaborationOperationError('协作服务返回的成员租约不匹配', {
-      code: 'collaboration_member_lease_mismatch',
-    })
-  }
-
-  const commentAccess: CollaborationCommentAccess =
-    rawCommentAccess.protocolVersion === 2
-      ? {
-          ...rawCommentAccess,
-          protocolVersion: 2,
-          memberLeaseId: rawCommentAccess.memberLeaseId!,
-        }
-      : { ...rawCommentAccess, protocolVersion: 1, memberLeaseId: null }
-
-  return commentAccess
+  return requireMember(access, input)
 }
 
 export async function leaveCollaborationCommentSession(input: {
   sessionId: string
   resumeId: string
-  protocolVersion?: CollaborationProtocolVersion
   hostLeaseId?: string
   memberLeaseId?: string
 }) {
   const result = await callCollaborationCommentOperation<{
     sessionId: string
     revoked: boolean
-    protocolVersion: CollaborationProtocolVersion
   }>('leave_collaboration_session', input)
 
   if (result?.sessionId !== input.sessionId)
@@ -212,15 +166,6 @@ export async function leaveCollaborationCommentSession(input: {
         code: 'session_changed',
       },
     )
-
-  if (
-    input.protocolVersion !== undefined &&
-    result.protocolVersion !== input.protocolVersion
-  ) {
-    throw new CollaborationOperationError('协作服务协议版本不匹配', {
-      code: 'collaboration_protocol_mismatch',
-    })
-  }
 
   return result
 }

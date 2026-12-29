@@ -2,14 +2,6 @@ import {
   archiveCommand,
   archiveTitle,
 } from '@/modules/experience/domain/archive-write'
-import {
-  confirmUploads,
-  planUpload,
-  type UploadAttempt,
-  type UploadConfirmation,
-  uploadConfirmation,
-  uploadFailure,
-} from '@/modules/experience/domain/upload-attempt'
 import { createStore } from 'zustand/vanilla'
 import { observe } from '@/lib/data/observers'
 import { record } from '@/lib/diagnostics'
@@ -28,20 +20,14 @@ export interface UploadJob {
   operationId: string
   name: string
   archiveName?: string
-  attempt: UploadAttempt
+  preparing?: AbortController
+  revisionConflict?: boolean
   expectedRevision?: string
   expectedName?: string
   file?: File
   text?: string
   extracted?: ExtractedExperienceFile
-  status:
-    | 'queued'
-    | 'reading'
-    | 'saving'
-    | 'ready'
-    | 'failed'
-    | 'unknown'
-    | 'cancelled'
+  status: 'queued' | 'uploading' | 'done' | 'error'
   error?: string
 }
 
@@ -72,7 +58,6 @@ export function createUploadQueue({
 }: UploadQueueOptions) {
   const ownerGeneration = generation()
   const current = () => generation() === ownerGeneration
-  const reading = new Map<string, AbortController>()
 
   const store = createStore<QueueState>()(() => ({
     jobs: [],
@@ -111,7 +96,6 @@ export function createUploadQueue({
         expectedRevision: store.getState().originalRevision,
         file,
         status: 'queued',
-        attempt: 'initial',
       }),
     )
 
@@ -122,12 +106,12 @@ export function createUploadQueue({
     const draft = store.getState()
 
     if (tab === 'files')
-      return draft.jobs.filter((job) => job.file && job.status !== 'ready')
+      return draft.jobs.filter((job) => job.file && job.status !== 'done')
 
     if (!draft.text.trim()) return []
 
     const pending = draft.jobs.find(
-      (job) => job.status !== 'ready' && matchesDraft(job, draft),
+      (job) => job.status !== 'done' && matchesDraft(job, draft),
     )
 
     if (pending) return [pending]
@@ -139,12 +123,9 @@ export function createUploadQueue({
       expectedRevision: draft.originalRevision,
       text: draft.text,
       status: 'queued',
-      attempt: 'initial',
     }
 
-    const retained = draft.jobs.filter(
-      (item) => item.tab !== 'paste' || item.status === 'unknown',
-    )
+    const retained = draft.jobs.filter((item) => item.tab !== 'paste')
 
     store.setState({ jobs: [...retained, job] })
 
@@ -155,9 +136,6 @@ export function createUploadQueue({
     job: UploadJob,
   ): Promise<ExperienceSourceReference | undefined> {
     const { operationId } = job
-    const plan = planUpload(job)
-
-    if (!plan) return
 
     const controller = new AbortController()
     let extracted = job.extracted
@@ -172,21 +150,21 @@ export function createUploadQueue({
       }))
     }
 
-    reading.set(operationId, controller)
-    update({ status: 'reading', error: undefined })
+    update({
+      status: 'uploading',
+      preparing: controller,
+      error: undefined,
+      revisionConflict: false,
+    })
 
     try {
-      const command = archiveCommand(
-        { operationId, mode: plan.mode },
-        sourceId,
-        {
-          name: job.archiveName ?? job.name,
-          expectedRevision: job.expectedRevision,
-          ...(job.file
-            ? { file: job.file }
-            : { text: job.text ?? '', expectedName: job.expectedName }),
-        },
-      )
+      const command = archiveCommand(operationId, sourceId, {
+        name: job.archiveName ?? job.name,
+        expectedRevision: job.expectedRevision,
+        ...(job.file
+          ? { file: job.file }
+          : { text: job.text ?? '', expectedName: job.expectedName }),
+      })
 
       const result = await persist({
         ...command,
@@ -200,8 +178,7 @@ export function createUploadQueue({
 
           controller.signal.throwIfAborted()
           // 写入发出后只能等回执，不能把停止等待当成未保存。
-          reading.delete(operationId)
-          update({ status: 'saving', attempt: 'sent' })
+          update({ preparing: undefined })
         },
       })
 
@@ -219,7 +196,8 @@ export function createUploadQueue({
       }
 
       update({
-        status: 'ready',
+        status: 'done',
+        preparing: undefined,
         file: undefined,
         extracted: undefined,
         text: undefined,
@@ -246,66 +224,52 @@ export function createUploadQueue({
       )
         store.setState({ conflictingName: cause.currentName })
 
-      const failure = uploadFailure(cause)
+      const revisionConflict =
+        cause instanceof ExperienceSourceError &&
+        cause.code === 'source_version_conflict'
 
-      if (current() && sourceId && failure.attempt === 'revision-changed')
+      if (current() && sourceId && revisionConflict)
         observe(
           () => invalidate(sourceId),
           () => record('projection', 'failed'),
         )
 
       update({
-        ...failure,
-        status:
-          cause instanceof DOMException && cause.name === 'AbortError'
-            ? 'cancelled'
-            : failure.status,
+        status: 'error',
+        revisionConflict,
+        preparing: undefined,
         extracted,
-        error: experienceError(cause),
+        error: controller.signal.aborted
+          ? '已停止，尚未保存'
+          : experienceError(cause),
       })
-    } finally {
-      reading.delete(operationId)
     }
   }
 
-  function confirmation(tab: UploadTab, revision?: string | null) {
-    return uploadConfirmation(
-      store.getState().jobs.filter((job) => job.tab === tab),
-      revision,
-    )
-  }
-
-  async function save(tab: UploadTab, confirmed?: UploadConfirmation) {
+  async function save(tab: UploadTab, revision?: string | null) {
     const draft = store.getState()
 
     if (!current() || draft.saving) return
 
-    const next = confirmUploads(
-      draft.jobs.filter((job) => job.tab === tab),
-      confirmed,
+    const conflict = draft.jobs.find(
+      (job) => job.tab === tab && job.revisionConflict,
     )
 
-    if (!next) return
-    if (next.kind !== 'none') {
-      store.setState(({ jobs }) => ({
-        ...(next.kind === 'revision'
-          ? { originalRevision: next.revision }
-          : {}),
-        jobs: jobs.map((job) =>
-          next.operationIds.has(job.operationId)
+    if (conflict) {
+      if (!revision || conflict.expectedRevision === revision) return
+
+      store.setState({
+        originalRevision: revision,
+        jobs: draft.jobs.map((job) =>
+          job === conflict
             ? {
                 ...job,
                 operationId: crypto.randomUUID(),
-                expectedRevision:
-                  next.kind === 'revision'
-                    ? next.revision
-                    : job.expectedRevision,
-                attempt: 'initial' as const,
-                status: 'queued' as const,
+                expectedRevision: revision,
               }
             : job,
         ),
-      }))
+      })
     }
 
     const selected = select(tab)
@@ -346,27 +310,22 @@ export function createUploadQueue({
   return {
     store,
     addFiles,
-    confirmation,
     save,
     setText: (text: string) => store.setState({ text }),
     setTitle: (title: string) => store.setState({ title }),
-    cancel: (id: string) => reading.get(id)?.abort(),
     remove(id: string) {
       if (store.getState().saving) return
 
       store.setState(({ jobs }) => ({
         jobs: jobs.filter(
-          (job) =>
-            job.operationId !== id ||
-            job.status === 'unknown' ||
-            job.status === 'ready',
+          (job) => job.operationId !== id || job.status === 'done',
         ),
       }))
     },
     reopen(nextName = sourceName, revision?: string | null) {
       store.setState(
         ({ jobs, text, title, originalName, originalRevision }) => ({
-          jobs: jobs.filter((job) => job.status !== 'ready'),
+          jobs: jobs.filter((job) => job.status !== 'done'),
           originalRevision:
             text && originalRevision
               ? originalRevision

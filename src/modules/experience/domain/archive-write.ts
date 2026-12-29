@@ -1,4 +1,4 @@
-import type { UploadCommand, UploadOperation } from '../contracts/upload'
+import type { UploadCommand } from '../contracts/upload'
 
 // 换版沿用原名。仅在主动改名时，把用户看到的名称作为写入条件。
 export function archiveTitle(
@@ -15,7 +15,7 @@ export function archiveTitle(
 }
 
 export function archiveCommand(
-  operation: UploadOperation,
+  operationId: string,
   sourceId: string | undefined,
   draft: {
     name: string
@@ -29,11 +29,11 @@ export function archiveCommand(
   const content = draft.file ? { file: draft.file } : { text: draft.text }
 
   if (sourceId === undefined)
-    return { ...operation, ...content, name, target: 'create' }
+    return { operationId, ...content, name, target: 'create' }
   if (!expectedRevision)
     throw new Error('未能确认资料当前版本，请刷新后重新选择。')
 
-  const version = { ...operation, name, sourceId, expectedRevision }
+  const version = { operationId, name, sourceId, expectedRevision }
 
   if (!draft.file && expectedName !== undefined)
     return {

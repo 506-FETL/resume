@@ -50,10 +50,6 @@ export type CommentErrorCode =
   | 'owner_must_host'
   | 'collaboration_session_conflict'
   | 'session_id_retired'
-  | 'member_protocol_conflict'
-  | 'member_lease_conflict'
-  | 'member_lease_retired'
-  | 'attempt_limit'
   | 'upgrade_required'
 
 export interface CommentApiErrorBody {

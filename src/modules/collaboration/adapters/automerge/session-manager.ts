@@ -114,12 +114,4 @@ export class CollaborationSessionManager {
   getSessionId(): string | null {
     return this.currentSessionId
   }
-
-  broadcastControlMessage(type: string, data: Record<string, unknown> = {}) {
-    if (!this.adapter) {
-      throw new Error('协作连接尚未建立')
-    }
-
-    return this.adapter.broadcastControlMessage(type, data)
-  }
 }

@@ -221,7 +221,6 @@ function replyCreatedLink(purpose: 'review' | 'application') {
   })
 
   vi.stubGlobal('fetch', publish)
-  result(null)
 
   return () => JSON.parse(String(publish.mock.calls[0][1].body))
 }
@@ -294,12 +293,10 @@ it('审阅当前稿不预检，不冻结历史版本，不回读链接', async (
   expect(request()).toMatchObject({
     op: 'create_release',
     password: null,
-    command: { p_from_freeze: false, p_source_kind: 'current' },
+    command: { p_source_kind: 'current' },
   })
 
-  expect(db.rpc.mock.calls.map(([name]) => name)).toEqual([
-    'acknowledge_share_creation',
-  ])
+  expect(db.rpc).not.toHaveBeenCalled()
 
   expect(db.from).not.toHaveBeenCalledWith('resume_shares')
 })
@@ -353,65 +350,10 @@ it('投递分享只向 Edge 提交一次，事务冻结已保存正文并设置�
     p_operation_id: expect.any(String),
   })
 
-  expect(db.rpc.mock.calls).toEqual([
-    [
-      'acknowledge_share_creation',
-      {
-        p_operation_id: command.p_operation_id,
-        p_phase: 'published',
-        p_expected_revision: 0,
-      },
-    ],
-  ])
+  expect(db.rpc).not.toHaveBeenCalled()
 
   expect(db.from).not.toHaveBeenCalledWith('resume_shares')
 })
-
-it.each(['frozen', 'published', 'removed'] as const)(
-  '事务检测其他设备未确认的 %s 操作时等待明确选择',
-  async (phase) => {
-    const operationId = crypto.randomUUID()
-
-    const checkpoint = {
-      phase,
-      operationId,
-      displayName: null,
-      versionId: 7,
-      versionNo: 3,
-      versionLabel: '归档',
-      versionCreatedAt: version.created_at,
-      shareId: crypto.randomUUID(),
-      label: null,
-      createdAt: version.created_at,
-      active: false,
-      archivedAt: null,
-      expiresAt: null,
-      passwordPending: true,
-      settingsRevision: 0,
-    }
-
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValueOnce(Response.json({ checkpoint })),
-    )
-
-    result(version)
-
-    await expect(
-      createResumeShareRelease(id, selectedHistory, {}, context()),
-    ).rejects.toMatchObject({
-      phase:
-        phase === 'frozen'
-          ? 'recovered'
-          : phase === 'published'
-            ? 'existing'
-            : 'removed',
-      operationId,
-    })
-
-    expect(db.rpc).not.toHaveBeenCalled()
-  },
-)
 
 it('发布超时取消请求，保留超时分类', async () => {
   vi.useFakeTimers()

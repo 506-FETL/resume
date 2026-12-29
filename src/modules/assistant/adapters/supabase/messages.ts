@@ -8,7 +8,10 @@ import type {
   AiMessagePart,
   PendingMessageUpdate,
 } from '@/modules/assistant/contracts/types'
-import { MessageBranchConflict } from '../../contracts/history'
+import {
+  MessageBranchConflict,
+  MessageWriteRejected,
+} from '../../contracts/history'
 import { normalizeUserParts } from '@/modules/assistant/application/references'
 import { mapConversation, SUMMARY_FIELDS } from './conversation-row'
 import { invalidateConversationMessages } from '../../application/conversation-history'
@@ -142,12 +145,6 @@ function mapMessagePage(rows: MessageRow[], limit: number) {
   return { messages, hasMore }
 }
 
-class UnavailableRewriteSource extends Error {
-  constructor() {
-    super('原提问引用的资料版本已不可用，请重新选择。原对话已保留。')
-  }
-}
-
 type NewMessage = {
   id: string
   parts: AiMessagePart[]
@@ -164,7 +161,7 @@ export async function insertMessage(
   const user = await readSessionOwner()
 
   if (!user || !acceptsOwner(user.id))
-    throw new Error('登录状态已变更，请重新操作')
+    throw new MessageWriteRejected('登录状态已变更，请重新操作')
 
   const checkOnly = msg.role === 'user' ? msg.checkOnly === true : !msg.replyTo
 
@@ -182,7 +179,14 @@ export async function insertMessage(
       })
       .single<MessageRow>()
 
-    if (error?.code === 'PS422') throw new UnavailableRewriteSource()
+    if (error?.code === '42501')
+      throw new MessageWriteRejected('登录状态已变更，请重新登录后发送。')
+    if (error?.code === '22023')
+      throw new MessageWriteRejected('消息内容无效，请修改后发送。')
+    if (error?.code === 'PS422')
+      throw new MessageWriteRejected(
+        '原提问引用的资料版本已不可用，请重新选择。原对话已保留。',
+      )
     if (error?.code === 'PS409') throw new MessageBranchConflict()
     if (error) throw error
 
@@ -197,8 +201,7 @@ export async function insertMessage(
   } catch (error) {
     if (
       checkOnly ||
-      error instanceof MessageBranchConflict ||
-      error instanceof UnavailableRewriteSource ||
+      error instanceof MessageWriteRejected ||
       !acceptsOwner(user.id)
     )
       throw error

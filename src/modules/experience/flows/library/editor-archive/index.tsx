@@ -20,19 +20,16 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Spinner } from '@/components/ui/spinner'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import type { ExtractedExperienceFile } from '@/modules/experience/contracts/types'
 import {
-  planUpload,
-  type UploadAttempt,
-  uploadFailure,
-} from '@/modules/experience/domain/upload-attempt'
+  ExperienceSourceError,
+  type ExtractedExperienceFile,
+} from '@/modules/experience/contracts/types'
 import { persistExperienceUpload } from '@/modules/experience/flows/upload/persist'
 import { DURATION, EASE } from '@/lib/motion'
 import { useExperienceSourcesStore } from '@/modules/experience/store'
 import { experienceError } from '../utils'
 
 type ArchiveJob = {
-  attempt: UploadAttempt
   operationId: string
   generation: number
   fieldLabel: string
@@ -40,8 +37,8 @@ type ArchiveJob = {
   text: string
   extracted?: ExtractedExperienceFile
   controller: AbortController
-  status: 'draft' | 'saving' | 'failed' | 'unknown' | 'ready'
-  error?: string
+  status: 'queued' | 'uploading' | 'error' | 'done'
+  error?: { title: string; message: string }
 }
 
 interface EditorArchiveProps {
@@ -64,8 +61,7 @@ function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
   const nameId = useId()
   const reduced = useReducedMotion()
   const navigate = useNavigate()
-  const saving = draft?.status === 'saving'
-  const unknown = draft?.status === 'unknown'
+  const saving = draft?.status === 'uploading'
 
   openRef.current = open
 
@@ -94,7 +90,7 @@ function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
 
     const previous = jobRef.current
 
-    if (previous?.status === 'saving' || previous?.status === 'unknown') {
+    if (previous?.status === 'uploading') {
       setOpen(true)
 
       return
@@ -103,7 +99,7 @@ function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
     const text = editor.getText({ blockSeparator: '\n' }).trim()
 
     if (
-      previous?.status === 'failed' &&
+      previous?.status === 'error' &&
       previous.text === text &&
       previous.fieldLabel === fieldLabel
     ) {
@@ -120,13 +116,12 @@ function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
 
     const job: ArchiveJob = {
       operationId: crypto.randomUUID(),
-      attempt: 'initial',
       generation: state.generation,
       fieldLabel,
       name: fieldLabel.slice(0, 160),
       text,
       controller: new AbortController(),
-      status: 'draft',
+      status: 'queued',
     }
 
     jobRef.current = job
@@ -139,13 +134,12 @@ function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
 
     if (!job) return
 
-    if (job.status === 'failed' && job.attempt !== 'new-required') {
+    if (job.status === 'error') {
       toast.dismiss(job.operationId)
 
       job.operationId = crypto.randomUUID()
-      job.attempt = 'initial'
       job.extracted = undefined
-      job.status = 'draft'
+      job.status = 'queued'
       job.error = undefined
     }
 
@@ -153,11 +147,11 @@ function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
     setDraft({ ...job })
   }
 
-  async function save(job: ArchiveJob, confirmedId?: string) {
+  async function save(job: ArchiveJob) {
     const sameAccount = () =>
       useExperienceSourcesStore.getState().generation === job.generation
 
-    if (job.status === 'saving' || job.status === 'ready' || !sameAccount())
+    if (job.status === 'uploading' || job.status === 'done' || !sameAccount())
       return
     if (!job.name.trim()) return
 
@@ -168,19 +162,10 @@ function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
         setDraft({ ...job })
     }
 
-    const plan = planUpload(job, confirmedId)
-
-    if (!plan) return
-    if (plan.restart) {
-      toast.dismiss(job.operationId)
-      job.operationId = crypto.randomUUID()
-      job.attempt = 'initial'
-    }
-
     update({
       name: job.name.trim(),
       controller: new AbortController(),
-      status: 'saving',
+      status: 'uploading',
       error: undefined,
     })
 
@@ -188,7 +173,6 @@ function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
       const result = await persistExperienceUpload({
         operationId: job.operationId,
         target: 'create',
-        mode: plan.mode,
         name: job.name,
         text: job.text,
         extracted: job.extracted,
@@ -196,14 +180,11 @@ function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
         onExtracted: (extracted) => {
           job.extracted = extracted
         },
-        onSaving: () => {
-          job.attempt = 'sent'
-        },
       })
 
       if (!sameAccount()) return
 
-      update({ status: 'ready' })
+      update({ status: 'done' })
       useExperienceSourcesStore.getState().invalidate(result.source.id)
 
       if (mountedRef.current && jobRef.current === job) setOpen(false)
@@ -223,33 +204,26 @@ function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
     } catch (error) {
       if (!sameAccount() || job.controller.signal.aborted) return
 
-      const failure = uploadFailure(error)
-      const outcomeUnknown = failure.status === 'unknown'
+      const title =
+        error instanceof ExperienceSourceError && error.outcome === 'unknown'
+          ? '保存结果尚未确认'
+          : '未能存入职业档案'
 
-      update({
-        ...failure,
-        error: experienceError(error),
-      })
+      const message = experienceError(error)
+
+      update({ status: 'error', error: { title, message } })
 
       if (mountedRef.current && jobRef.current === job && openRef.current)
         return
 
-      const confirmedId =
-        failure.attempt === 'new-required' ? job.operationId : undefined
-
-      toast.error(outcomeUnknown ? '保存结果尚未确认' : '未能存入职业档案', {
+      toast.error(title, {
         id: job.operationId,
-        description: experienceError(error),
+        description: message,
         duration: Infinity,
         action: {
-          label:
-            failure.attempt === 'new-required'
-              ? '确认重新新增'
-              : outcomeUnknown
-                ? '核对并重试'
-                : '重试',
+          label: '重试',
           onClick: () => {
-            if (jobRef.current === job) save(job, confirmedId)
+            if (jobRef.current === job) save(job)
           },
         },
       })
@@ -288,13 +262,7 @@ function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
           onSubmit={(event) => {
             event.preventDefault()
 
-            if (jobRef.current)
-              save(
-                jobRef.current,
-                draft?.attempt === 'new-required'
-                  ? draft.operationId
-                  : undefined,
-              )
+            if (jobRef.current) save(jobRef.current)
           }}
         >
           <div className='min-h-0 space-y-4 overflow-y-auto'>
@@ -306,7 +274,7 @@ function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
                 required
                 maxLength={160}
                 value={draft?.name ?? ''}
-                disabled={saving || unknown}
+                disabled={saving}
                 onChange={(event) => changeName(event.target.value)}
               />
             </div>
@@ -345,10 +313,8 @@ function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
                   }}
                 >
                   <Alert variant='destructive'>
-                    <AlertTitle>
-                      {unknown ? '保存结果尚未确认' : '未能存入职业档案'}
-                    </AlertTitle>
-                    <AlertDescription>{draft.error}</AlertDescription>
+                    <AlertTitle>{draft.error.title}</AlertTitle>
+                    <AlertDescription>{draft.error.message}</AlertDescription>
                   </Alert>
                 </motion.div>
               )}
@@ -363,11 +329,9 @@ function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
               {saving && <Spinner />}
               {saving
                 ? '正在保存'
-                : draft?.attempt === 'new-required'
-                  ? '确认重新新增'
-                  : unknown
-                    ? '核对并重试保存'
-                    : '保存'}
+                : draft?.status === 'error'
+                  ? '重试保存'
+                  : '保存'}
             </Button>
           </DialogFooter>
         </form>

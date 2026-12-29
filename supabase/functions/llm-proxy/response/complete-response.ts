@@ -11,7 +11,7 @@ export async function createCompleteResponse({
   ledger,
   cleanupUpstream,
 }: DeliveryContext & { upstream: Response }): Promise<Response> {
-  const { release, settle, record, recordFinalizationFailure } = ledger
+  const { release, settle, logFinalizationFailure } = ledger
 
   let payload: unknown
 
@@ -19,7 +19,6 @@ export async function createCompleteResponse({
     payload = await upstream.json()
   } catch {
     await release('upstream_invalid_response')
-    record('server_error', 502, 'upstream_unavailable')
 
     return context.json(
       { error: 'upstream_unavailable' },
@@ -34,7 +33,6 @@ export async function createCompleteResponse({
 
   if (!event.meaningful) {
     await release('upstream_empty_response')
-    record('server_error', 502, 'upstream_unavailable')
 
     return context.json(
       { error: 'upstream_unavailable' },
@@ -50,9 +48,8 @@ export async function createCompleteResponse({
   })
 
   if (markResult.error || !(markResult.data as LedgerResult | null)?.ok) {
-    recordFinalizationFailure(readSqlState(markResult.error))
+    logFinalizationFailure(readSqlState(markResult.error))
     await release('delivery_mark_failed')
-    record('server_error', 503, 'quota_finalization_failed')
 
     return context.json(
       { error: 'quota_finalization_failed' },
@@ -67,8 +64,6 @@ export async function createCompleteResponse({
     finishReason: event.finishReason,
     upstreamRequestId: event.upstreamRequestId,
   })
-
-  record('success', 200)
 
   return context.json(payload, 200, reservationHeaders)
 }

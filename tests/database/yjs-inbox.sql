@@ -9,6 +9,7 @@ declare
   scope uuid;
   room text := 'test-private-room-001';
   host_box uuid;
+  reloaded_box uuid;
   guest_box uuid;
   second_box uuid;
   packet jsonb := '{"kind":"update","part":"test"}';
@@ -22,8 +23,11 @@ begin
     values(room,resume,scope,own,host_lease,2,now()+interval '1 hour');
   insert into public.resume_comment_collaboration_members(session_id,user_id,role,protocol_version,member_lease_id,expires_at)
     values(room,guest,'editor',2,guest_lease,now()+interval '1 hour');
-  insert into public.resume_comment_collaboration_member_leases(session_id,user_id,protocol_version,member_lease_id,expires_at)
-    values(room,guest,2,guest_lease,now()+interval '1 hour');
+  assert pg_get_functiondef('private.assert_automerge_peer(uuid)'::regprocedure)
+    not ilike '%for update%', '发包鉴权不得排他锁住房间或成员';
+
+  assert to_regprocedure('public.send_automerge_message(uuid,text,jsonb)') is null,
+    '浏览器不能自行发送关闭通知';
   assert to_regprocedure('public.open_automerge_peer(text,uuid,text,smallint,uuid,jsonb)') is null,
     '旧标签页不能打开公开 Yjs 会话的前置收件箱';
   assert not has_function_privilege('anon','public.send_resume_yjs_packet(uuid,jsonb)','execute');
@@ -53,6 +57,15 @@ begin
   perform public.send_resume_yjs_packet(host_box,'{"kind":"step1","part":"vector"}');
   reset role;
   assert (select topic from realtime.messages)='automerge:inbox:'||second_box, '优先选择最近有心跳的可编辑成员';
+  delete from realtime.messages;
+  -- 刷新时旧房主收件箱还没过期。第一次同步就应该发给仍在编辑的访客。
+  set local role authenticated;
+  reloaded_box := (public.open_resume_editor_inbox(room,resume,'reloaded',2::smallint,host_lease)->>'inboxId')::uuid;
+  perform public.refresh_automerge_peer(reloaded_box);
+  perform public.send_resume_yjs_packet(reloaded_box,'{"kind":"step1","part":"vector"}');
+  reset role;
+  assert (select topic from realtime.messages)='automerge:inbox:'||second_box, '房主刷新时不要等自己的旧页面应答';
+  delete from private.automerge_peers where inbox_id=reloaded_box;
   delete from realtime.messages;
   update private.automerge_peers set expires_at=clock_timestamp()+interval '45 seconds' where inbox_id=guest_box;
   perform set_config('request.jwt.claim.sub',guest::text,true);
@@ -98,5 +111,23 @@ begin
   perform public.send_resume_yjs_packet(host_box,packet);
   reset role;
   assert (select count(*) from realtime.messages)=1, '不得向已撤权的旧收件箱广播';
+  delete from realtime.messages;
+  update public.resume_comment_collaboration_members set revoked_at=null where session_id=room and user_id=guest;
+  perform set_config('request.jwt.claim.sub',guest::text,true);
+  set local role authenticated;
+  guest_box := (public.open_resume_editor_inbox(room,resume,'g',2::smallint,guest_lease)->>'inboxId')::uuid;
+  perform public.refresh_automerge_peer(guest_box);
+  perform public.send_automerge_sync_batch(guest_box,array[
+    '{"message":"AQ==","targetId":"h","documentId":"d"}'::jsonb,
+    '{"message":"Ag==","targetId":"h","documentId":"d"}'::jsonb
+  ]);
+  reset role;
+  assert (select count(*) from realtime.messages where event='automerge-sync'
+    and topic='automerge:inbox:'||host_box and payload->>'senderId'='g')=2, '同批正文只送达目标成员';
+  assert public.revoke_resume_comment_collaboration_session_v2(room,resume,own,host_lease,2::smallint);
+  assert (select count(*) from realtime.messages where event='automerge-control'
+    and topic='automerge:inbox:'||guest_box and payload->>'type'='share-ended'
+    and payload->>'sessionId'=room and private)=1, '关闭通知应在注销收件箱前发出';
+  assert not exists(select from private.automerge_peers where session_id=room);
 end
 $test$;

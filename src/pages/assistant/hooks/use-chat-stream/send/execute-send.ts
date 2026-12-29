@@ -4,6 +4,7 @@ import {
   createConversation,
   insertMessage,
 } from '@/modules/assistant/application/conversations-service'
+import { MessageWriteRejected } from '@/modules/assistant/contracts/history'
 import { makeLocalMessage } from '../response/messages'
 import type { HistoryRewrite } from '../types'
 import { prepareSendHistory } from '../prepare/prepare-history'
@@ -327,6 +328,9 @@ export async function executeSend(
       })
     }
 
+    const checking = submission?.status === 'unknown'
+    const rejected = !checking && error instanceof MessageWriteRejected
+
     updateConversationDraft(
       useAssistantStore,
       initialUserId!,
@@ -344,7 +348,7 @@ export async function executeSend(
             targetResumeId: execution.targetResumeId,
             sources: frozenSources,
             proposalId: submission?.proposalId,
-            status: 'unknown' as const,
+            status: rejected ? undefined : ('unknown' as const),
           },
           ...state.queuedMessages,
         ],
@@ -352,13 +356,18 @@ export async function executeSend(
       execution.accountGeneration,
     )
 
-    if (ownsView())
-      toast.error(
-        submission?.status === 'unknown'
-          ? '消息仍未确认。请核对对话并保留原文，移除队列中的消息后可重新发送。'
-          : '暂时无法确认发送结果，消息已留在队列',
-        { description: getErrorMessage(error) },
-      )
+    if (ownsView()) {
+      if (rejected)
+        toast.error('消息未发送，已保留在队列', {
+          description: getErrorMessage(error),
+        })
+      else
+        toast.error(
+          checking
+            ? '消息仍未确认。请核对对话并保留原文，移除队列中的消息后可重新发送。'
+            : '暂时无法确认发送结果，消息已留在队列',
+        )
+    }
 
     finishConversationRun()
 

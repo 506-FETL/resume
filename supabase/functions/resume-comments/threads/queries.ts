@@ -1,4 +1,5 @@
 import type { AdminClient } from '../types.ts'
+import { commentProfileIds } from './profiles.ts'
 
 export async function loadThreads(
   admin: AdminClient,
@@ -53,17 +54,7 @@ export async function loadThreads(
 
   const threads = data ?? []
 
-  const userIds = Array.from(
-    new Set(
-      threads.flatMap((thread) => {
-        const comments = Array.isArray(thread.comments) ? thread.comments : []
-
-        return comments.flatMap((comment) =>
-          comment.author_user_id ? [comment.author_user_id] : [],
-        )
-      }),
-    ),
-  )
+  const userIds = Array.from(commentProfileIds(threads))
 
   const profiles =
     userIds.length > 0

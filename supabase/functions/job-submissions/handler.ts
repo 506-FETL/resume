@@ -397,11 +397,6 @@ export async function handleSubmissionRequest(request: Request) {
       p_input:
         action === 'correct-material'
           ? {
-              // 升级前打开的旧页面仍以该操作号确认回包。新页面只提交原件修订。
-              ...(typeof input.operationId === 'string' &&
-              UUID.test(input.operationId)
-                ? { operationId: input.operationId }
-                : {}),
               expectedSupplementedAt: input.expectedSupplementedAt,
               sourceUpdatedAt: currentResume ? input.sourceUpdatedAt : null,
             }

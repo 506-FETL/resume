@@ -1,7 +1,5 @@
 import { createRequestContext } from '../../shared/http/request-context.ts'
 import type { BootstrapTimingName } from '../bootstrap/bootstrap-types.ts'
-import type { AdminClient } from '../types.ts'
-import { recordOperationMetric } from '../../shared/monitor/operation-metrics.ts'
 import type { CommentApiError } from '../../shared/review/resume-comment-schema.ts'
 
 let nextRequestIsColdStart = true
@@ -18,8 +16,6 @@ export function createCommentResponses(req: Request) {
   let operation = 'comment_request'
   let responseErrorCode: string | undefined
   let responseSqlState: string | undefined
-  let adminForMetrics: AdminClient | null = null
-  let metricRecorded = false
 
   const recordTiming = (name: BootstrapTimingName, duration: number) => {
     operationDurations[name] = (operationDurations[name] ?? 0) + duration
@@ -52,37 +48,15 @@ export function createCommentResponses(req: Request) {
         .join(', '),
     )
 
-    if (adminForMetrics && !metricRecorded) {
-      metricRecorded = true
-
-      const outcome =
-        response.status >= 500
-          ? ('server_error' as const)
-          : response.status >= 400
-            ? ('client_error' as const)
-            : ('success' as const)
-
-      recordOperationMetric(adminForMetrics, {
-        requestId,
-        functionName: 'resume-comments',
+    if (response.status >= 500 || responseErrorCode === 'database_deadlock') {
+      context.log({
+        level: responseErrorCode === 'database_deadlock' ? 'warn' : 'error',
+        event: 'request_failed',
         operation,
-        outcome,
-        errorCode: responseErrorCode,
-        sqlState: responseSqlState,
         status: response.status,
-        durationMs: context.durationMs(),
+        errorCode: responseErrorCode ?? 'unexpected',
+        sqlState: responseSqlState,
       })
-
-      if (response.status >= 500 || responseErrorCode === 'database_deadlock') {
-        context.log({
-          level: responseErrorCode === 'database_deadlock' ? 'warn' : 'error',
-          event: 'request_failed',
-          operation,
-          status: response.status,
-          errorCode: responseErrorCode ?? 'unexpected',
-          sqlState: responseSqlState,
-        })
-      }
     }
 
     return response
@@ -155,12 +129,6 @@ export function createCommentResponses(req: Request) {
     },
     set responseSqlState(value: typeof responseSqlState) {
       responseSqlState = value
-    },
-    get adminForMetrics() {
-      return adminForMetrics
-    },
-    set adminForMetrics(value: typeof adminForMetrics) {
-      adminForMetrics = value
     },
   }
 }

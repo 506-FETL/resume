@@ -10,8 +10,6 @@ const intent = {
   cloudResumeId: null,
   messageCount: 2,
   attachmentCount: 1,
-  removing: false,
-  stamp: 'a'.repeat(64),
 }
 
 function setup() {
@@ -52,13 +50,9 @@ test('删除丢失回执时只核实当前账号，会话已不存在时不重�
 
   session.removeWithSources.mockRejectedValue(Error('offline'))
 
-  session.inspect
-    .mockResolvedValueOnce({ ...intent, removing: true })
-    .mockResolvedValueOnce(null)
-
-  await expect(session.deleteConversation(intent)).rejects.toThrow('仍在清理')
+  session.inspect.mockResolvedValueOnce(null)
   await session.deleteConversation(intent)
-  expect(session.removeWithSources).toHaveBeenCalledTimes(2)
+  expect(session.removeWithSources).toHaveBeenCalledOnce()
 
   session.readOwner
     .mockResolvedValueOnce({ id: 'a' })

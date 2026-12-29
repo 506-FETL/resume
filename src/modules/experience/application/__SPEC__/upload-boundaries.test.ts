@@ -74,7 +74,6 @@ it('末页被删空后只补读总数，补读失败时不伪造空档案', asyn
 
 const upload = () => ({
   target: 'create' as const,
-  mode: 'submit' as const,
   operationId: 'op',
   name: '经历',
   controller: new AbortController(),

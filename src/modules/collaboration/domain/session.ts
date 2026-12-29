@@ -54,7 +54,6 @@ export function createInitialCollaborationSessionState(): CollaborationSessionSt
     self: null,
     commentAccess: null,
     commentHostLeaseId: null,
-    commentProtocolVersion: null,
     shareEndedByRemote: false,
   }
 }
@@ -143,14 +142,6 @@ export function getParticipantCount(
 
 export function createConnectedSessionState(
   result: CollaborationActivationResult,
-  commentAuthorization: Pick<
-    CollaborationSessionState,
-    'commentAccess' | 'commentHostLeaseId' | 'commentProtocolVersion'
-  > = {
-    commentAccess: null,
-    commentHostLeaseId: null,
-    commentProtocolVersion: null,
-  },
 ): Partial<CollaborationSessionState> {
   // 首轮发现早于连接完成，保留已确认的成员，不能只留下自己。
   const participants = Object.fromEntries(
@@ -179,7 +170,6 @@ export function createConnectedSessionState(
       ? addParticipant(participants, selfParticipant)
       : participants,
     self: result.self,
-    ...commentAuthorization,
     error: null,
     shareEndedByRemote: false,
   })

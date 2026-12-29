@@ -55,22 +55,14 @@ export async function connectDocumentSession(
 
   const state = getState()
 
-  const protocolVersion =
+  const leaseId =
     role === 'host'
-      ? state.commentProtocolVersion
-      : state.commentAccess?.protocolVersion
+      ? state.commentHostLeaseId
+      : state.commentAccess?.memberLeaseId
 
-  if (!protocolVersion) {
-    throw new Error('协作租约尚未就绪')
-  }
+  if (!leaseId) throw new Error('协作租约尚未就绪')
 
-  callbacks.authorization = {
-    protocolVersion,
-    leaseId:
-      role === 'host'
-        ? state.commentHostLeaseId
-        : (state.commentAccess?.memberLeaseId ?? null),
-  }
+  callbacks.authorization = { protocolVersion: 2, leaseId }
 
   const { adapter, activationId } = await docManager.enableCollaboration(
     sessionId,

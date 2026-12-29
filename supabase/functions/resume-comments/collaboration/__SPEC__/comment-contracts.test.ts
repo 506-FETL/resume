@@ -1,5 +1,8 @@
 import { strict as assert } from 'node:assert'
-import { signCommentToken } from '../../../shared/review/resume-comment-auth.ts'
+import {
+  signCommentToken,
+  verifyCommentToken,
+} from '../../../shared/review/resume-comment-auth.ts'
 import { createAnonymousCommentIdentity } from '../../access/anonymous-identity.ts'
 import { handleBootstrapScope } from '../../bootstrap/bootstrap-operation.ts'
 import { BootstrapInternalError } from '../../bootstrap/bootstrap-errors.ts'
@@ -86,75 +89,170 @@ Deno.test(
   },
 )
 
-Deno.test(
-  '新会话不再携带旧协议开关，恢复时按原协议交给数据库核实',
-  async () => {
-    const hostLeaseId = crypto.randomUUID()
-    const requested: number[] = []
-    let existing: { protocol_version: 1 } | null = null
+Deno.test('创建或恢复协作不预查会话，拒绝旧协议', async () => {
+  const hostLeaseId = crypto.randomUUID()
+  const requested: number[] = []
 
-    const admin = {
-      from(table: string) {
-        const query = {
-          select(columns: string) {
-            if (table === 'resume_comment_scopes') assert.equal(columns, 'id')
+  const admin = {
+    from(table: string) {
+      assert.ok(['resume_config', 'resume_comment_scopes'].includes(table))
 
-            return query
-          },
-          eq: () => query,
-          is: () => query,
-          maybeSingle: () => ({
-            data:
-              table === 'resume_config'
-                ? { current_version_id: 4 }
-                : table === 'resume_comment_scopes'
-                  ? { id: scopeId }
-                  : existing,
-            error: null,
-          }),
-        }
+      const query = {
+        select(columns: string) {
+          if (table === 'resume_comment_scopes') assert.equal(columns, 'id')
 
-        return query
-      },
-      rpc(name: string, args: Record<string, unknown>) {
-        assert.equal(name, 'claim_resume_comment_collaboration_session_v2')
-        assert.equal(args.p_scope_id, scopeId)
-        assert.ok(!('p_allow_new_legacy_session' in args))
-        requested.push(Number(args.p_protocol_version))
-
-        return {
-          data: {
-            sessionId,
-            resumeId,
-            hostLeaseId,
-            protocolVersion: args.p_protocol_version,
-            expiresAt: args.p_expires_at,
-          },
+          return query
+        },
+        eq: () => query,
+        is: () => query,
+        maybeSingle: () => ({
+          data:
+            table === 'resume_config'
+              ? { current_version_id: 4 }
+              : { id: scopeId },
           error: null,
-        }
-      },
-    } as unknown as AdminClient
+        }),
+      }
 
-    const register = () =>
-      handleCollaborationSessionOperation({
-        admin,
-        userId,
-        collaboratorSecret,
-        op: 'register_collaboration_session',
-        body: {
+      return query
+    },
+    rpc(name: string, args: Record<string, unknown>) {
+      assert.equal(name, 'claim_resume_comment_collaboration_session_v2')
+      assert.equal(args.p_scope_id, scopeId)
+      assert.ok(!('p_allow_new_legacy_session' in args))
+      requested.push(Number(args.p_protocol_version))
+
+      return {
+        data: {
           sessionId,
           resumeId,
-          protocolVersion: 2,
-          supportedProtocolVersions: [1, 2],
+          hostLeaseId,
+          protocolVersion: args.p_protocol_version,
+          expiresAt: args.p_expires_at,
         },
-      })
+        error: null,
+      }
+    },
+  } as unknown as AdminClient
 
-    await register()
-    existing = { protocol_version: 1 }
-    await register()
-    assert.deepEqual(requested, [2, 1])
-  },
-)
+  const register = (protocolVersion = 2) =>
+    handleCollaborationSessionOperation({
+      admin,
+      userId,
+      collaboratorSecret,
+      op: 'register_collaboration_session',
+      body: {
+        sessionId,
+        resumeId,
+        protocolVersion,
+      },
+    })
+
+  await register()
+  await assert.rejects(register(1), { code: 'upgrade_required', status: 426 })
+  assert.deepEqual(requested, [2])
+})
+
+Deno.test('加入只读一次正文，续期和退出各用一次 RPC', async () => {
+  const ownerUserId = crypto.randomUUID()
+  const expiresAt = new Date(Date.now() + 120_000).toISOString()
+  const calls: string[] = []
+
+  const admin = {
+    rpc(name: string, args: Record<string, unknown>) {
+      calls.push(name)
+      assert.equal(args.p_user_id, userId)
+      assert.equal(args.p_member_lease_id, memberLeaseId)
+      assert.equal(args.p_protocol_version, 2)
+
+      return {
+        error: null,
+        data: name.startsWith('release_')
+          ? true
+          : {
+              userId,
+              ownerUserId,
+              sessionId,
+              scopeId,
+              memberLeaseId,
+              versionId: 4,
+              role: 'editor',
+              protocolVersion: 2,
+              expiresAt,
+            },
+      }
+    },
+    from(table: string) {
+      calls.push(table)
+
+      const query = {
+        select: () => query,
+        eq: (column: string, value: string) => {
+          assert.equal(value, column === 'user_id' ? ownerUserId : resumeId)
+
+          return query
+        },
+        maybeSingle: () => ({
+          error: null,
+          data: {
+            document_data: 'cv',
+            heads: [],
+            document_version: 3,
+            updated_at: expiresAt,
+          },
+        }),
+      }
+
+      return query
+    },
+  } as unknown as AdminClient
+
+  const run = (
+    op:
+      | 'join_collaboration_session'
+      | 'renew_collaboration_session'
+      | 'leave_collaboration_session',
+  ) =>
+    handleCollaborationSessionOperation({
+      admin,
+      userId,
+      collaboratorSecret,
+      op,
+      body: { sessionId, resumeId, memberLeaseId, protocolVersion: 2 },
+    })
+
+  const joined = await run('join_collaboration_session')
+
+  assert.ok('bootstrap' in joined)
+  assert.equal(joined.bootstrap.documentData, 'cv')
+
+  const renewed = await run('renew_collaboration_session')
+
+  assert.ok('accessToken' in renewed)
+
+  const token = await verifyCommentToken(
+    renewed.accessToken,
+    'collaborator',
+    collaboratorSecret,
+  )
+
+  assert.equal(token.scopeId, scopeId)
+  assert.equal(token.memberLeaseId, memberLeaseId)
+  assert.equal(token.expiresAt, Math.floor(Date.parse(expiresAt) / 1000))
+
+  assert.deepEqual(await run('leave_collaboration_session'), {
+    sessionId,
+    revoked: true,
+    protocolVersion: 2,
+  })
+
+  assert.deepEqual(calls, [
+    'claim_resume_comment_collaboration_member_v2',
+    'automerge_documents',
+    'renew_resume_comment_collaboration_member_v2',
+    'release_resume_comment_collaboration_member_v2',
+  ])
+})
 
 Deno.test('首次匿名评论经限流创建身份，关闭评论后禁止创建', async () => {
   const requestId = crypto.randomUUID()

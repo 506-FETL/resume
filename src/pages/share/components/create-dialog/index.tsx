@@ -69,7 +69,7 @@ export default function CreateDialog({
     const { generation, assertCurrent } = captureSubmission()
 
     try {
-      await createRelease(
+      const result = await createRelease(
         resumeId,
         { selection, displayName: resume?.display_name ?? null },
         {
@@ -79,7 +79,13 @@ export default function CreateDialog({
       )
 
       assertCurrent()
-      toast.success('分享链接已生成')
+
+      toast.success(
+        result === 'replayed'
+          ? '已找回上次创建的链接，请核对原有设置'
+          : '分享链接已生成',
+      )
+
       onOpenChange(false)
 
       return true

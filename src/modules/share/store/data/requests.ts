@@ -1,14 +1,13 @@
 import { accountIdentity } from '@/modules/identity/store/account'
 import type { PublicationScope } from '@/modules/share/contracts/publication'
 import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
-import { createCreationJournal } from '@/modules/share/application/creation-recovery'
 
 type DialogChanges = Map<string, ResumeShareRecord | null>
 
 export function createShareRequests() {
   let pending: { resumeId: string; changes: DialogChanges } | undefined
   const creating = new Set<string>()
-  let journal = createCreationJournal()
+  let pendingCreations = new Map<string, string>()
 
   return {
     beginDialogRead(resumeId: string) {
@@ -22,8 +21,8 @@ export function createShareRequests() {
       if (pending?.changes === changes) pending = undefined
     },
     creating,
-    get journal() {
-      return journal
+    get pendingCreations() {
+      return pendingCreations
     },
     get generation() {
       return accountIdentity.getState().accountRevision
@@ -34,15 +33,15 @@ export function createShareRequests() {
       if (!ownerId) throw new Error('用户未登录')
 
       const submitted = this.generation
-      const scope = journal
+      const scope = pendingCreations
 
       return {
         ownerId,
         generation: submitted,
         assertCurrent: (id = ownerId) => {
           if (
+            scope !== pendingCreations ||
             this.generation !== submitted ||
-            scope !== journal ||
             currentOwner() !== ownerId ||
             id !== ownerId
           )
@@ -57,7 +56,7 @@ export function createShareRequests() {
     clear() {
       pending = undefined
       creating.clear()
-      journal = createCreationJournal()
+      pendingCreations = new Map()
     },
   }
 }

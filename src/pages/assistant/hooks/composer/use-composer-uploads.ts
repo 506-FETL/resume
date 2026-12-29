@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { uniqueReferences } from '@/modules/assistant/application/references'
 import { persistExperienceUpload } from '@/modules/experience/flows/upload/persist'
-import {
-  planUpload,
-  type UploadAttempt,
-  uploadFailure,
-} from '@/modules/experience/domain/upload-attempt'
 import type { ExtractedExperienceFile } from '@/modules/experience/contracts/types'
 import { createConversation } from '@/modules/assistant/application/conversations-service'
 import { useExperienceSourcesStore } from '@/modules/experience/store'
@@ -31,12 +26,11 @@ type UploadConversation = {
 }
 
 type UploadTask = {
-  attempt: UploadAttempt
   operationId: string
   file: File
   extracted?: ExtractedExperienceFile
   target: UploadConversation
-  status: 'preparing' | 'reading' | 'saving' | 'failed' | 'unknown'
+  status: 'queued' | 'uploading' | 'error'
   error?: string
   controller: AbortController
 }
@@ -160,18 +154,8 @@ export function useComposerUploads() {
     return request
   }
 
-  async function run(task: UploadTask, confirmedId?: string) {
-    const plan = planUpload(task, confirmedId)
-
-    if (!plan) return
-    if (plan.restart) {
-      jobsRef.current.delete(task.operationId)
-      task.operationId = crypto.randomUUID()
-      task.attempt = 'initial'
-      jobsRef.current.set(task.operationId, task)
-    }
-
-    task.status = task.target.persisted ? 'reading' : 'preparing'
+  async function run(task: UploadTask) {
+    task.status = task.target.persisted ? 'uploading' : 'queued'
     task.error = undefined
     task.controller = new AbortController()
     publish()
@@ -193,13 +177,12 @@ export function useComposerUploads() {
       await ensureConversation(target)
       task.controller.signal.throwIfAborted()
 
-      task.status = 'reading'
+      task.status = 'uploading'
       publish()
 
       const result = await persistExperienceUpload({
         operationId: task.operationId,
         target: 'create',
-        mode: plan.mode,
         conversationId: target.conversationId,
         name: task.file.name.slice(0, 160),
         file: task.file,
@@ -207,11 +190,6 @@ export function useComposerUploads() {
         controller: task.controller,
         onExtracted: (extracted) => {
           task.extracted = extracted
-        },
-        onSaving: () => {
-          task.attempt = 'sent'
-          task.status = 'saving'
-          publish()
         },
       })
 
@@ -247,7 +225,7 @@ export function useComposerUploads() {
         return
       }
 
-      Object.assign(task, uploadFailure(error))
+      task.status = 'error'
       task.error = error instanceof Error ? error.message : '文件保存失败'
     } finally {
       unsubscribe()
@@ -305,10 +283,9 @@ export function useComposerUploads() {
       for (const file of files) {
         const task: UploadTask = {
           operationId: crypto.randomUUID(),
-          attempt: 'initial',
           file,
           target,
-          status: target.persisted ? 'reading' : 'preparing',
+          status: 'queued',
           controller: new AbortController(),
         }
 
@@ -316,15 +293,15 @@ export function useComposerUploads() {
         run(task)
       }
     },
-    retry: (task: UploadTask, confirmedId?: string) => {
+    retry: (task: UploadTask) => {
       if (
         jobsRef.current.get(task.operationId) !== task ||
         !isCurrentUpload(task)
       )
         return
-      if (task.status !== 'failed' && task.status !== 'unknown') return
+      if (task.status !== 'error') return
 
-      run(task, confirmedId)
+      run(task)
     },
     remove: (task: UploadTask) => {
       task.controller.abort()

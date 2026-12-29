@@ -1,3 +1,7 @@
+import {
+  canReadShareComments,
+  type SharePrivacyPolicy,
+} from '../../shared/privacy/resume-share-privacy.ts'
 import type { CurrentReleaseRow, AdminClient } from '../types.ts'
 import type { SharedVersionRow } from '../reader/live-source.ts'
 import { buildCommentAnchorDocument } from '../../shared/resume-comment-core.ts'
@@ -120,7 +124,7 @@ export async function ensureShareCommentScope(
 
 export async function loadReleasedShareSource(
   admin: AdminClient,
-  shareId: string,
+  share: SharePrivacyPolicy & { id: string },
   release: CurrentReleaseRow,
   version: SharedVersionRow,
 ) {
@@ -130,10 +134,12 @@ export async function loadReleasedShareSource(
       .select(
         `snapshot,template_manifest,share:resume_shares!resume_shares_current_release_id_fkey!inner(${sharePolicyFields})`,
       )
-      .eq('share.id', shareId)
+      .eq('share.id', share.id)
       .eq('id', release.id)
       .maybeSingle(),
-    ensureShareCommentScope(admin, version),
+    canReadShareComments(share)
+      ? ensureShareCommentScope(admin, version)
+      : null,
   ])
 
   if (error) throw error

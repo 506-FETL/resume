@@ -107,13 +107,7 @@ export const createShareMutations =
       try {
         const actions = await loadOwnerActions()
 
-        const saved = await changeShareLink(
-          actions,
-          scope,
-          requests.journal,
-          previous,
-          command,
-        )
+        const saved = await changeShareLink(actions, scope, previous, command)
 
         scope.assertCurrent()
 
@@ -185,13 +179,13 @@ export const createShareMutations =
         try {
           const { createResumeShareRelease } = await loadCreation()
 
-          const record = await createResumeShareRelease(
+          const { replayed, ...record } = await createResumeShareRelease(
             resumeId,
             release,
             options,
             {
               ...scope,
-              journal: requests.journal,
+              pendingCreations: requests.pendingCreations,
               invalidateVersions: () => invalidateVersionPages(resumeId),
             },
           )
@@ -213,13 +207,12 @@ export const createShareMutations =
             updateCurrentPage(scope.ownerId, state, record, 'create')
 
           get().invalidateManagement()
+
+          return replayed ? 'replayed' : 'created'
         } catch (error) {
           scope.assertCurrent()
 
-          if (
-            error instanceof IncompleteShareCreation &&
-            error.mayHaveChangedLinks
-          ) {
+          if (error instanceof IncompleteShareCreation) {
             get().invalidateManagement()
 
             if (getQuickResumeId() === resumeId)

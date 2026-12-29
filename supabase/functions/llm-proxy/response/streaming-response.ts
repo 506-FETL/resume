@@ -21,7 +21,7 @@ export function createStreamingResponse({
   body: ReadableStream<Uint8Array>
   upstreamController: AbortController
 }): Response {
-  const { release, settle, record, recordFinalizationFailure } = ledger
+  const { release, settle, logFinalizationFailure } = ledger
   const reader = body.getReader()
   const decoder = new TextDecoder()
   const encoder = new TextEncoder()
@@ -94,8 +94,6 @@ export function createStreamingResponse({
           errorCode: code,
         })
 
-        record('server_error', 502, code)
-
         if (!clientCancelled) {
           const message =
             code === 'upstream_timeout'
@@ -156,7 +154,7 @@ export function createStreamingResponse({
                 markResult.error ||
                 !(markResult.data as LedgerResult | null)?.ok
               ) {
-                recordFinalizationFailure(readSqlState(markResult.error))
+                logFinalizationFailure(readSqlState(markResult.error))
                 await failStream('quota_finalization_failed')
 
                 return
@@ -189,7 +187,6 @@ export function createStreamingResponse({
                 return
               }
 
-              record('success', 200)
               controller.enqueue(encoder.encode(rawEvent))
               controller.close()
               await reader.cancel()
@@ -215,7 +212,6 @@ export function createStreamingResponse({
         const finalState = streamFailureDeliveryState(deliveryStarted)
 
         await finishLedger(finalState, 'client_cancelled')
-        record('client_error', 499, 'client_cancelled')
       }
     },
   })

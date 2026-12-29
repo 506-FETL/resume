@@ -17,7 +17,6 @@ export type {
   ExperienceSaveResult,
   ExperienceSourceReadResult,
   ExperienceSearchMatch,
-  ExperienceOperation,
 } from '../../../../supabase/functions/shared/experience-source-contract'
 
 export class ExperienceSourceError extends Error {

@@ -24,7 +24,11 @@ const policy = {
   show_email: true,
 }
 
-async function read(changes: Record<string, unknown>, live = false) {
+async function read(
+  changes: Record<string, unknown>,
+  live = false,
+  initialPolicy: Record<string, unknown> = {},
+) {
   const template = { templateId: 'fixture', templateVersion: 1 }
 
   const content = JSON.stringify({
@@ -40,8 +44,14 @@ async function read(changes: Record<string, unknown>, live = false) {
   const queries = new Map<string, string>()
   const calls: string[] = []
 
+  const sections = {
+    order: ['basics', 'selfEvaluation', 'work_experience'],
+    self_evaluation: { content: '测试正文' },
+  }
+
   const rows: Record<string, unknown> = {
     resume_config: {
+      ...sections,
       basics: { phone: '12345678901', name: '林' },
       template_binding: template,
       share: [storedPolicy],
@@ -56,6 +66,7 @@ async function read(changes: Record<string, unknown>, live = false) {
     resume_comment_threads: [],
     resume_shares: {
       ...policy,
+      ...initialPolicy,
       source_kind,
       user_id: 'owner',
       resume_id: 'resume',
@@ -63,7 +74,7 @@ async function read(changes: Record<string, unknown>, live = false) {
       current_release: { id: 'release', release_no: 1 },
     },
     resume_share_releases: {
-      snapshot: { basics: { phone: '12345678901', name: '林' } },
+      snapshot: { ...sections, basics: { phone: '12345678901', name: '林' } },
       template_manifest: {},
       share: [storedPolicy],
     },
@@ -83,7 +94,14 @@ async function read(changes: Record<string, unknown>, live = false) {
     from(table: string) {
       calls.push(table)
 
-      const result = () => ({ data: rows[table], error: null })
+      const result = () => ({
+        data: rows[table],
+        error:
+          initialPolicy.purpose === 'showcase' &&
+          table === 'resume_comment_scopes'
+            ? new Error('注入评论查询故障')
+            : null,
+      })
 
       const query = {
         select: (columns: string) => {
@@ -131,6 +149,16 @@ async function read(changes: Record<string, unknown>, live = false) {
   return { response, calls }
 }
 
+function assertVisibleSections(snapshot: Record<string, unknown>) {
+  assert.deepEqual(snapshot.order, [
+    'basics',
+    'self_evaluation',
+    'work_experience',
+  ])
+
+  assert.deepEqual(snapshot.self_evaluation, { content: '测试正文' })
+}
+
 Deno.test(
   '固定分享读取与正文同一次查询的联系方式设置，无末尾权限查询',
   async () => {
@@ -147,6 +175,7 @@ Deno.test(
     const result = await response.json()
 
     assert.equal(result.snapshot.basics.name, '林')
+    assertVisibleSections(result.snapshot)
     assert(!JSON.stringify(result).includes('12345678901'))
     assert(!result.comment_access_token)
   },
@@ -179,6 +208,7 @@ Deno.test(
     const result = await response.json()
 
     assert.equal(result.snapshot.basics.name, '林')
+    assertVisibleSections(result.snapshot)
     assert(!JSON.stringify(result).includes('12345678901'))
     assert(!('share' in result.snapshot))
     assert(!result.comment_scope_id)
@@ -207,4 +237,33 @@ Deno.test('实时评论投影发生版本冲突只提交一次，不轮询旧正
   )
 
   assert.equal(calls.filter((name) => name === 'resume_config').length, 1)
+})
+
+Deno.test('评论不可见的固定链接不应依赖评论查询', async () => {
+  const hidden = {
+    purpose: 'showcase',
+    show_phone: false,
+    allow_comments: false,
+  }
+
+  const { response, calls } = await read(hidden, false, hidden)
+
+  assert.equal(response.status, 200)
+  assert(!calls.includes('resume_comment_scopes'))
+})
+
+Deno.test('普通只读分享仍能查看讨论，正文允许评论时才签发读凭证', async () => {
+  for (const initial of [{}, { show_email: false }]) {
+    const { response, calls } = await read({}, false, initial)
+    const result = await response.json()
+
+    assert.equal(response.status, 200)
+    assert.equal(result.comment_scope_id, 'scope')
+    assert(result.comment_access_token)
+
+    assert.equal(
+      calls.filter((table) => table === 'resume_comment_scopes').length,
+      1,
+    )
+  }
 })

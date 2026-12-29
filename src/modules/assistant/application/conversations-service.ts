@@ -55,11 +55,11 @@ export const {
   readOwner: readSessionOwner,
   inspect: inspectRemoval,
   discardEmpty,
-  async removeWithSources({ id, userId, stamp }) {
+  async removeWithSources({ id, userId }) {
     const { deleteConversationExperienceSources } =
       await import('@/modules/experience/adapters/remote/api')
 
-    await deleteConversationExperienceSources(id, userId, stamp)
+    await deleteConversationExperienceSources(id, userId)
   },
   invalidate: invalidateConversationSummary,
 })

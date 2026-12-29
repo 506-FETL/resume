@@ -18,7 +18,6 @@ import { toast } from 'sonner'
 import { getUserDisplayName } from '@/modules/identity/flows/hooks/use-current-user'
 import { sanitizeAppRedirect } from '@/modules/identity/application/auth/redirect'
 import { CollaborationOperationError } from '@/modules/collaboration/contracts/errors'
-import { getStoredSessionRole } from '@/modules/collaboration/adapters/connections'
 import { useCollaborationStore } from '@/modules/collaboration/store/session'
 import { isResumeNotFoundError } from '@/modules/resume/contracts/identity'
 import useResumeConfigStore from '@/modules/resume/store/config'
@@ -214,24 +213,6 @@ export function useResumeLoader() {
       assertCurrentLoad,
     )
 
-    const resumeHost = async (params: {
-      sessionId: string
-      resumeId: string
-      userId: string
-      userName: string
-    }) => {
-      try {
-        await useCollaborationStore.getState().resumeHosting(params)
-      } catch (error) {
-        // session store 会展示恢复 host 失败的唯一一条 toast。
-        sessionActionReportedError = true
-
-        throw error
-      }
-
-      assertCurrentLoad()
-    }
-
     const runLoad = async () => {
       try {
         if (route.kind === 'none') {
@@ -249,31 +230,21 @@ export function useResumeLoader() {
           userName: authenticatedUserName,
         }
 
-        const storedRole = getStoredSessionRole(
-          route.sessionId,
-          route.resumeId,
-          userId,
-        )
-
-        if (storedRole === 'host') {
-          await loadOwnerResume(route.resumeId)
-          assertCurrentLoad()
-          await resumeHost(params)
-
-          return
-        }
-
         try {
           preparedGuest = await useCollaborationStore
             .getState()
             .prepareGuestSession(params)
         } catch (error) {
+          // 主持注册也能新建房间。只有服务端确认邀请仍有效且属于本人时才能恢复。
           if (!isOwnerMustHostError(error)) throw error
 
           assertCurrentLoad()
           await loadOwnerResume(route.resumeId)
           assertCurrentLoad()
-          await resumeHost(params)
+
+          // 恢复失败由会话 store 提示。
+          sessionActionReportedError = true
+          await useCollaborationStore.getState().resumeHosting(params)
 
           return
         }
@@ -349,7 +320,11 @@ export function useResumeLoader() {
 
         runTerminalActionOnce('load-error', () => {
           if (!sessionActionReportedError) {
-            toast.error(`加载简历失败, ${getErrorMessage(error, '未知错误')}`)
+            toast.error(
+              error instanceof CollaborationOperationError
+                ? error.message
+                : `加载简历失败，${getErrorMessage(error, '未知错误')}`,
+            )
           }
 
           navigate('/resume', { replace: true })
@@ -359,7 +334,7 @@ export function useResumeLoader() {
       }
     }
 
-    // StrictMode 会在本轮挂载中立即清理并重开 effect。过期的邀请不能先占用 v1 成员租约。
+    // StrictMode 会立即清理并重开 effect，避免同一邀请重复加入。
     queueMicrotask(() => {
       if (!isCurrentLoad()) return
 

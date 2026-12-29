@@ -69,17 +69,13 @@ export async function handleCommentRequest(req: Request) {
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 
   if (!supabaseUrl || !serviceRoleKey) {
-    context.log({
-      level: 'error',
-      event: 'request_failed',
-      operation: responses.operation,
-      status: 500,
-      errorCode: 'service_not_configured',
-    })
-
-    return finalize(
-      failure(new CommentApiError('unexpected', '评论服务暂时不可用', 500)),
+    const response = failure(
+      new CommentApiError('unexpected', '评论服务暂时不可用', 500),
     )
+
+    responses.responseErrorCode = 'service_not_configured'
+
+    return finalize(response)
   }
 
   const tokenSecret =
@@ -95,8 +91,6 @@ export async function handleCommentRequest(req: Request) {
     Deno.env.get('RESUME_COMMENT_REALTIME_SECRET') ?? tokenSecret
 
   const admin = createAdminClient(supabaseUrl, serviceRoleKey)
-
-  responses.adminForMetrics = admin
 
   try {
     const value = await req.json().catch(() => null)

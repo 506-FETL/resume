@@ -6,9 +6,11 @@ import {
 import { splitCommentGraphemes } from '../../shared/resume-comment-core/projection/text.ts'
 import {
   createContactRedactor,
+  needsPrivateCommentView,
   type SharePrivacyPolicy,
 } from '../../shared/privacy/resume-share-privacy.ts'
 import { isUuidValue } from '../threads/validation.ts'
+import { commentProfileIds } from '../threads/profiles.ts'
 
 type Row = Record<string, unknown>
 
@@ -29,7 +31,14 @@ function pick(row: Row, fields: string[]) {
   )
 }
 
-function projectEvent(event: Row) {
+function projectEvent(event: Row, visibleIds: Set<unknown>) {
+  // 移除访客失去访问权限的旧线程，同时保留事件游标。
+  if (event.thread_id && !visibleIds.has(event.thread_id))
+    return {
+      ...pick(event, ['event_seq', 'thread_id', 'created_at']),
+      type: 'thread_deleted',
+    }
+
   const payload = isRecord(event.sanitized_payload)
     ? event.sanitized_payload
     : {}
@@ -56,10 +65,12 @@ function maskLinks(text: string) {
   )
 }
 
-export function createPrivateCommentView(
+export function createShareCommentView(
   policy: SharePrivacyPolicy,
   document: unknown,
 ) {
+  const restricted = needsPrivateCommentView(policy)
+
   if (!isRecord(document) || !Array.isArray(document.nodes))
     throw new CommentApiError('share_unavailable', '评论暂时不可用', 404)
 
@@ -76,7 +87,7 @@ export function createPrivateCommentView(
     'XXXXXXX',
   )
 
-  const clean = (text: string) => redact(maskLinks(text))
+  const clean = (text: string) => (restricted ? redact(maskLinks(text)) : text)
   const visible = new Map<string, { text: string; hash: string }>()
 
   for (const { nodeKey, text, nodeTextHash } of nodes) {
@@ -100,10 +111,6 @@ export function createPrivateCommentView(
   function publicAnchor(value: unknown) {
     if (!isRecord(value) || typeof value.nodeKey !== 'string') return null
 
-    const node = visible.get(value.nodeKey)
-
-    if (!node || node.hash !== value.nodeTextHash) return null
-
     let anchor
 
     try {
@@ -113,6 +120,10 @@ export function createPrivateCommentView(
 
       throw error
     }
+
+    const node = visible.get(anchor.nodeKey)
+
+    if (!node || node.hash !== anchor.nodeTextHash) return null
 
     const quote = splitCommentGraphemes(node.text)
       .slice(anchor.startGraphemeOffset, anchor.endGraphemeOffset)
@@ -145,9 +156,12 @@ export function createPrivateCommentView(
   }
 
   function thread(row: Row) {
+    // 正文隐藏或删除后，数据库保留原引用供作者重新定位。
+    if (row.anchor_status !== 'anchored') return null
+
     const anchor = publicAnchor(row.anchor)
 
-    if (!anchor || row.anchor_status !== 'anchored') return null
+    if (!anchor) return null
 
     return {
       ...pick(row, [
@@ -223,9 +237,7 @@ export function createPrivateCommentView(
     const shown = single ? [single] : threads
     const ids = new Set(shown.map((item) => item.id))
 
-    const authors = new Set(
-      shown.flatMap((item) => item.comments.map((c) => c.author_user_id)),
-    )
+    const profileIds = commentProfileIds(shown)
 
     if ('threads' in value) result.threads = threads
     if ('thread' in value) result.thread = single
@@ -234,12 +246,15 @@ export function createPrivateCommentView(
         single && isRecord(value.comment) ? comment(value.comment) : null
     if ('profiles' in value)
       result.profiles = rows(value.profiles)
-        .filter((row) => authors.has(row.id))
+        .filter((row) => typeof row.id === 'string' && profileIds.has(row.id))
         .map((row) => ({
           id: row.id,
           full_name:
             typeof row.full_name === 'string' ? clean(row.full_name) : null,
-          avatar_url: null,
+          avatar_url:
+            !restricted && typeof row.avatar_url === 'string'
+              ? row.avatar_url
+              : null,
         }))
     if ('threadReadStates' in value)
       result.threadReadStates = rows(value.threadReadStates)
@@ -287,16 +302,10 @@ export function createPrivateCommentView(
             : null,
       }
     }
-    if (isRecord(value.event)) result.event = projectEvent(value.event)
-    // 引用在本次更新后变成私密内容时，让增量客户端移除旧线程，同时保留事件游标。
+    if (isRecord(value.event)) result.event = projectEvent(value.event, ids)
     if ('events' in value)
       result.events = rows(value.events).map((event) =>
-        event.thread_id && !ids.has(event.thread_id)
-          ? {
-              ...pick(event, ['event_seq', 'thread_id', 'created_at']),
-              type: 'thread_deleted',
-            }
-          : projectEvent(event),
+        projectEvent(event, ids),
       )
 
     return result

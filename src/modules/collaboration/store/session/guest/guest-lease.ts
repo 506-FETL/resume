@@ -23,9 +23,7 @@ export const startGuestLease = (
       const commentAccess = await renewCollaborationCommentSession({
         sessionId: prepared.sessionId,
         resumeId: prepared.resumeId,
-        protocolVersion: prepared.authorization.commentAccess.protocolVersion,
-        memberLeaseId:
-          prepared.authorization.commentAccess.memberLeaseId ?? undefined,
+        memberLeaseId: prepared.authorization.commentAccess.memberLeaseId,
       })
 
       if (
