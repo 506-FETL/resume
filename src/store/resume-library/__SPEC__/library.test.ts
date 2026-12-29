@@ -22,7 +22,12 @@ const api = vi.hoisted(() => ({
   createOfflineResumeSearch: vi.fn(),
 }))
 
-vi.mock('@/modules/resume/public/catalog', () => api)
+vi.mock('@/modules/resume/adapters/supabase/catalog/library', () => api)
+vi.mock('@/modules/resume/adapters/supabase/catalog/history', () => api)
+vi.mock('@/modules/resume/adapters/supabase/ats-projections', () => api)
+vi.mock('@/modules/resume/adapters/supabase/catalog/relations', () => api)
+vi.mock('@/modules/resume/adapters/supabase/catalog/share', () => api)
+vi.mock('@/modules/resume/adapters/supabase/catalog/summaries', () => api)
 
 vi.mock('@/modules/resume/contracts/catalog', () => ({
   RESUME_LIBRARY_PAGE_SIZE: 2,

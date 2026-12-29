@@ -4,8 +4,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   useDerivedMetadata,
   usePreparationRecord,
-} from '../../../../../flows/optimization/preparation/hooks'
-import { sectionFields } from '@/composition/optimization/evidence'
+} from '@/modules/optimization/flows/preparation/hooks'
+import { sectionFields } from '@/modules/optimization/adapters/evidence-service'
 import {
   findPreparation,
   loadPreparation,
@@ -26,7 +26,7 @@ const io = vi.hoisted(() => ({
 
 vi.mock('idb', () => ({ openDB: io.open }))
 
-vi.mock('@/flows/resume/access', () => ({
+vi.mock('@/modules/resume/flows/access', () => ({
   getAccessibleResumeDerivedMetadata: io.derived,
 }))
 

@@ -1,5 +1,5 @@
 import { citationPath } from '@/modules/assistant/contracts/citation'
-import { OriginalPreviewPlaceholder } from '@/flows/experience/original-preview/placeholder'
+import { OriginalPreviewPlaceholder } from '@/modules/experience/flows/original-preview/placeholder'
 import { useCallback, useState } from 'react'
 import type { ExperienceSourceReadResult } from '@/modules/experience/contracts/types'
 import type { CSSProperties } from 'react'
@@ -22,7 +22,7 @@ import {
   DrawerTitle,
 } from '@/components/ui/drawer'
 import { createDeferredComponent } from '@/components/deferred-content'
-import { useExperienceSourcesStore } from '@/flows/experience/sources'
+import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
 import { Spinner } from '@/components/ui/spinner'
 import { toast } from 'sonner'
 import { useIsMobile } from '@/hooks/viewport/use-mobile'
@@ -31,7 +31,7 @@ import useAssistantStore from '../../store'
 
 const ExperienceSourceReader = createDeferredComponent(
   () =>
-    import('@/flows/experience/library/source-reader').then(
+    import('@/modules/experience/flows/library/source-reader').then(
       ({ ExperienceSourceReader }) => ({ default: ExperienceSourceReader }),
     ),
   '资料正文',
@@ -40,7 +40,7 @@ const ExperienceSourceReader = createDeferredComponent(
 )
 
 const FileCitationView = createDeferredComponent(
-  () => import('@/flows/experience/library/file-citation-view'),
+  () => import('@/modules/experience/flows/library/file-citation-view'),
   '文件原件',
   <OriginalPreviewPlaceholder kind='pdf' />,
   { wrapFallback: false },

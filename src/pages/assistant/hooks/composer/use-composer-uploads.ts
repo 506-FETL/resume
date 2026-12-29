@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { uniqueReferences } from '@/modules/assistant/application/references'
-import { persistExperienceUpload } from '@/flows/experience/upload/persist'
+import { persistExperienceUpload } from '@/modules/experience/flows/upload/persist'
 import {
   planUpload,
   type UploadAttempt,
   uploadFailure,
 } from '@/modules/experience/domain/upload-attempt'
 import type { ExtractedExperienceFile } from '@/modules/experience/contracts/types'
-import { createConversation } from '@/composition/assistant/conversations'
-import { useExperienceSourcesStore } from '@/flows/experience/sources'
+import { createConversation } from '@/modules/assistant/application/conversations-service'
+import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
 import useUserStore from '@/store/user'
 import { DEFAULT_CONVERSATION_TITLE } from '../../const'
 import useAssistantStore from '../../store'
@@ -16,7 +16,7 @@ import {
   getDraftRecoveryEpoch,
   reserveNewConversationDraft,
   updateConversationDraft,
-} from '@/flows/assistant/sessions'
+} from '@/modules/assistant/flows/sessions'
 import { writeLastConversationId } from '../../utils'
 
 type UploadConversation = {

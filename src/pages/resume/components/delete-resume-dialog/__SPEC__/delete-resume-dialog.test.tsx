@@ -5,7 +5,7 @@ import DeleteResumeDialog from '..'
 
 const { read } = vi.hoisted(() => ({ read: vi.fn() }))
 
-vi.mock('@/modules/resume/public/cloud-changes', () => ({
+vi.mock('@/modules/resume/adapters/supabase/deletion', () => ({
   readResumeDeletionImpact: read,
 }))
 

@@ -25,13 +25,16 @@ vi.mock('@/lib/diagnostics', () => ({
   record: app.record,
 }))
 
-vi.mock('@/flows/identity/components/auth-session/load', () => ({
+vi.mock('@/modules/identity/flows/components/auth-session/load', () => ({
   authSession: { load: app.auth },
 }))
 
-vi.mock('@/flows/identity/components/auth-session/subscription', () => ({
-  startAuthSession: app.start,
-}))
+vi.mock(
+  '@/modules/identity/flows/components/auth-session/subscription',
+  () => ({
+    startAuthSession: app.start,
+  }),
+)
 
 vi.mock('@/app/layout/workspace/load-dashboard-shell', () => ({
   dashboardShell: { load: app.shell },
@@ -46,11 +49,11 @@ vi.mock('@/routes/workspace/first-resume', () => ({
   prepareFirstResume: app.prepare,
 }))
 
-vi.mock('@/flows/resume/first-open/finish-opening', () => ({
+vi.mock('@/app/first-open/finish-opening', () => ({
   FinishOpening: () => null,
 }))
 
-vi.mock('@/composition/identity/callback', () => ({
+vi.mock('@/modules/identity/adapters/callback', () => ({
   get hasAuthCallback() {
     return app.callback
   },

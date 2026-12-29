@@ -8,8 +8,8 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { share } from '@/flows/share/__SPEC__/fixtures'
-import useShareStore from '@/flows/share/store'
+import { share } from '@/modules/share/flows/__SPEC__/fixtures'
+import useShareStore from '@/modules/share/flows/store'
 import MobileList from '../components/mobile-list'
 
 const { toast, toggle } = vi.hoisted(() => ({

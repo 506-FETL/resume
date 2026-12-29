@@ -5,7 +5,7 @@ import { createResumeChangesSlice } from './actions/resume-changes'
 import { createResumeUiSlice } from './selection/resume-ui'
 import { createTemplateNamesSlice } from './items/template-names'
 import { createResumeLibrarySlice } from './library'
-import { accountIdentity } from '@/modules/identity/public/account'
+import { accountIdentity } from '@/modules/identity/adapters/account'
 
 const useResumeListStore = create<ResumeListState>()((set, get, store) => ({
   ...createResumeListSlice(set, get, store.subscribe),

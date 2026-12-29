@@ -1,6 +1,5 @@
 import type { RefObject } from 'react'
 import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
-import { saveAs } from 'file-saver'
 import { toast } from 'sonner'
 import { create } from 'zustand'
 import {
@@ -110,7 +109,20 @@ const useResumeExportStore = create<ResumeExportState>((set, get) => ({
         type: 'application/msword',
       })
 
-      saveAs(blob, resumeName ? `${resumeName}-简历.doc` : '我的简历.doc')
+      const url = URL.createObjectURL(blob)
+
+      try {
+        const link = document.createElement('a')
+
+        link.href = url
+        link.download = resumeName ? `${resumeName}-简历.doc` : '我的简历.doc'
+        document.body.appendChild(link)
+        link.click()
+        link.remove()
+      } finally {
+        URL.revokeObjectURL(url)
+      }
+
       toast.success('导出成功!')
     } catch (error) {
       toast.error(

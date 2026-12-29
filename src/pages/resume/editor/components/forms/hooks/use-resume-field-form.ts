@@ -11,7 +11,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { createElement, useMemo } from 'react'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { ResumeFormSync } from '../shared/resume-form-sync'
-import { createResumeEntryId } from '@/composition/resume/document/initialization'
+import { createResumeEntryId } from '@/modules/resume/adapters/automerge/initialization'
 
 interface UseResumeFieldFormOptions<
   TFieldValues extends FieldValues,

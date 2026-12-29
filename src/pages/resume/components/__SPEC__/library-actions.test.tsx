@@ -9,7 +9,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Link } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
 import library from '@/store/resume-library'
-import share from '@/flows/share/store'
+import share from '@/modules/share/flows/store'
 import { LibraryActions } from '../library-dialogs/actions'
 
 vi.mock('../library-dialogs/dialogs', () => ({
@@ -143,7 +143,7 @@ test('在其他岗位查看后台进度不会绑定，再换岗位定制时按�
 
 const readJd = vi.hoisted(() => vi.fn())
 
-vi.mock('@/composition/resume/content/cloud-reads', () => ({
+vi.mock('@/modules/resume/adapters/supabase/cloud-reads', () => ({
   readCloudResumeJobDescription: readJd,
 }))
 

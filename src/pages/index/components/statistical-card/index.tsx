@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AtsScoreDial } from '@/modules/optimization/ui/ats-score-dial'
-import { StatSkeleton } from '@/flows/workspace/dashboard/skeleton'
+import { StatSkeleton } from '@/modules/workspace/dashboard/skeleton'
 
 export default function StatisticalCard({
   insights,

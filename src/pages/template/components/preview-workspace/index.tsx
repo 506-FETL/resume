@@ -16,9 +16,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import {
   publishedPreview,
   defaultCardPreview,
-} from '@/flows/template/catalog/utils'
+} from '@/modules/template/flows/catalog/utils'
 import { cn } from '@/lib/utils'
-import { useTemplatePreview } from '@/flows/template/catalog/hooks/use-template-preview'
+import { useTemplatePreview } from '@/modules/template/flows/catalog/hooks/use-template-preview'
 import { useTemplatePageStore } from '../../store'
 import ExamplePicker from '../example-picker'
 import ExamplePreview from '../example-preview'

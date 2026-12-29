@@ -1,9 +1,9 @@
 import { beforeEach, expect, test, vi } from 'vitest'
-import { buildUserContext } from '@/flows/assistant/user-context'
+import { buildUserContext } from '@/modules/assistant/flows/user-context'
 import {
   readResumeOverview,
   readJobOverview,
-} from '@/composition/assistant/account-overview'
+} from '@/modules/assistant/application/account-overview-service'
 
 const api = vi.hoisted(() => ({
   cloud: vi.fn(),
@@ -17,23 +17,23 @@ vi.mock('@/lib/transport/supabase/client', () => ({
   default: { rpc: api.rpc },
 }))
 
-vi.mock('@/composition/resume/content/cloud-reads', () => ({
+vi.mock('@/modules/resume/adapters/supabase/cloud-reads', () => ({
   readCloudResumeOverview: api.cloud,
 }))
 
-vi.mock('@/modules/identity/public/session', () => ({
-  getCurrentUser: api.getUser,
+vi.mock('@/lib/transport/supabase/session', () => ({
+  readSessionUser: api.getUser,
 }))
 
-vi.mock('@/modules/resume/public/offline-storage', () => ({
+vi.mock('@/modules/resume/adapters/indexeddb/offline-storage', () => ({
   countOfflineResumes: api.count,
 }))
 
-vi.mock('@/modules/resume/public/offline-reads', () => ({
+vi.mock('@/modules/resume/adapters/indexeddb/summaries', () => ({
   getOfflineResumeSummaries: api.offline,
 }))
 
-vi.mock('@/flows/assistant/active-resume', () => ({
+vi.mock('@/modules/assistant/flows/active-resume', () => ({
   resolveActiveResumeId: () => 'active',
 }))
 

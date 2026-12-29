@@ -5,9 +5,9 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { readExperienceSourceText } from '@/modules/experience/public/sources'
+import { readExperienceSourceText } from '@/modules/experience/adapters/remote/api'
 import { DURATION, EASE } from '@/lib/motion'
-import { useExperienceSourcesStore } from '@/flows/experience/sources'
+import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
 import { useExperiencePageStore } from '../../../store'
 
 type CopySourceButtonProps = { sourceId: string; versionId: string }

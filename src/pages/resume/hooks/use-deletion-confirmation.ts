@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { prepareLibraryDeletion } from '@/flows/resume/delete-library-resumes'
+import { prepareLibraryDeletion } from '@/modules/resume/flows/delete-library-resumes'
 import { resumeDeletionTarget } from '@/modules/resume/contracts/deletion'
 
 type Row = Parameters<typeof resumeDeletionTarget>[0]

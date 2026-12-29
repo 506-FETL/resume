@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { listArchivePage } from '../../adapters/remote/list-page'
-import { persistExperienceUpload } from '@/flows/experience/upload/persist'
+import { persistExperienceUpload } from '@/modules/experience/flows/upload/persist'
 import { readOfficePage } from '../../adapters/file-view/office'
 import { encodeView } from '../../adapters/file-view/canvas'
 
@@ -30,7 +30,7 @@ const io = vi.hoisted(() => {
 
 vi.mock('@/lib/transport/supabase/client', () => ({ default: io.query }))
 
-vi.mock('@/flows/experience/sources', () => ({
+vi.mock('@/modules/experience/flows/sources', () => ({
   useExperienceSourcesStore: {
     getState: () => ({ generation: 1, ownerId: 'owner' }),
     subscribe: io.subscribe,

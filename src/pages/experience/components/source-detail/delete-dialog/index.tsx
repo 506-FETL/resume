@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/alert-dialog'
 
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { useExperienceSourcesStore } from '@/flows/experience/sources'
+import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
 import { useExperiencePageStore } from '../../../store'
 
 export function DeleteSourceDialog({

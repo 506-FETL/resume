@@ -4,7 +4,7 @@ import {
   asTemplateError,
   TemplateResolutionError,
 } from '@/modules/template/domain/definition-schema'
-import { resumeTemplateSource } from '@/modules/template/public/catalog'
+import { resumeTemplateSource } from '@/modules/template/adapters/source'
 
 import type {
   ImageResources,

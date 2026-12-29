@@ -35,8 +35,8 @@ import {
 import {
   addPreparationExample,
   clearImportedSource,
-} from '@/flows/optimization/preparation/editor'
-import { usePreparationRecord } from '@/flows/optimization/preparation/hooks'
+} from '@/modules/optimization/flows/preparation/editor'
+import { usePreparationRecord } from '@/modules/optimization/flows/preparation/hooks'
 import useResumeStore from '@/store/resume/form'
 import { useResumeReviewStore } from '@/pages/resume/editor/review-store'
 

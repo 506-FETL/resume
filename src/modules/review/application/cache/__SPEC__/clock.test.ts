@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { bootstrap } from '@/flows/review/threads/__SPEC__/fixtures'
+import { bootstrap } from '@/modules/review/flows/threads/__SPEC__/fixtures'
 import type {
   CommentCacheEntry,
   CommentCacheStorage,

@@ -11,7 +11,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { jobContextUrl } from '@/routes/tracker/job-context-url'
 import useResumeListStore from '@/store/resume-library'
-import useShareStore from '@/flows/share/store'
+import useShareStore from '@/modules/share/flows/store'
 import useCurrentResumeStore from '@/store/resume/current'
 import { useDeriveJd } from '../../hooks/use-derive-jd'
 import type { JobContext } from '@/store/tracker/job-context'
@@ -234,7 +234,7 @@ export function LibraryActions({
               if (!shareOpenForResumeId) throw new Error('未选择简历')
 
               const { getResumeSnapshotById } =
-                await import('@/flows/share/publication/source')
+                await import('@/modules/share/flows/publication/source')
 
               return getResumeSnapshotById(shareOpenForResumeId)
             }}

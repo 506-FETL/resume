@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { updateJobSubmissionDetails } from '@/composition/tracker/material'
+import { updateJobSubmissionDetails } from '@/modules/tracker/adapters/material-service'
 import { DURATION } from '@/lib/motion'
 import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
 import {

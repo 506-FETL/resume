@@ -4,13 +4,13 @@ import type {
   PersistedResumeSnapshot,
 } from '@/modules/resume/contracts/schema/persisted'
 import type { ResumeState } from '../form'
-import type { WorkingDocument as AutomergeResumeDocument } from '@/composition/resume/document/open'
+import type { WorkingDocument as AutomergeResumeDocument } from '@/modules/resume/adapters/open-document'
 import type { ResumeAppearancePatch } from '@/modules/resume/contracts/schema/config/appearance'
 import {
   isOfflineResumeId,
   isResumeNotFoundError,
 } from '@/modules/resume/contracts/identity'
-import { readCloudResumeAppearance } from '@/composition/resume/content/cloud-reads'
+import { readCloudResumeAppearance } from '@/modules/resume/adapters/supabase/cloud-reads'
 import {
   getFormPayload,
   hasPersistedAppearance,

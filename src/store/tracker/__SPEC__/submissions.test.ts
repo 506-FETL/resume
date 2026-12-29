@@ -27,13 +27,13 @@ const api = vi.hoisted(() => ({
   getTrackerJobCounts: vi.fn(),
 }))
 
-vi.mock('@/composition/tracker/jobs', () => ({
+vi.mock('@/modules/tracker/adapters/jobs-service', () => ({
   ...api,
   workflowReads: api,
   workflowCommands: api,
 }))
 
-vi.mock('@/composition/tracker/material', () => api)
+vi.mock('@/modules/tracker/adapters/material-service', () => api)
 
 const state = store.getState
 

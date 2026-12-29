@@ -16,7 +16,7 @@ vi.mock('@/routes/resume/template', () => ({
   releaseLinkedTemplate: release,
 }))
 
-vi.mock('@/flows/template/catalog/utils', () => ({
+vi.mock('@/modules/template/flows/catalog/utils', () => ({
   publishedPreview: () => ({}),
 }))
 

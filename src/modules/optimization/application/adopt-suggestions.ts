@@ -27,20 +27,10 @@ export type ProgressReport = Pick<
 
 interface FieldReceipt {
   resume: ResumeSchema
-  progress?:
-    | { status: 'saved'; findings: Record<string, unknown> }
-    | { status: 'pending' }
+  progress?: { status: 'saved'; findings: Record<string, unknown> }
 }
 
 interface AdoptionPorts {
-  readPendingProgress(
-    report: ProgressReport,
-  ): Promise<Array<{ ticket: string; title: string; available: boolean }>>
-  recoverProgress(
-    report: ProgressReport,
-    tickets: string[],
-  ): Promise<Record<string, unknown>>
-
   saveFields(
     target: ResumeTarget,
     changes: Suggestion[],
@@ -66,7 +56,6 @@ type AdoptionOutcome =
   | { status: 'account-changed' }
   | { status: 'report-conflict' | 'sync-conflict' | 'synced' }
   | { status: 'sync-failed'; cause: unknown }
-  | { status: 'report-pending'; cause?: unknown }
 
 export function createSuggestionAdoption(
   session: ReportSession,
@@ -120,10 +109,9 @@ export function createSuggestionAdoption(
 
     const pending = { ...appliedDrafts.get(report.findings), ...edits }
 
-    // 没有联合回执时，正文已在本地保存或由其他窗口同步，只需单独核实报告。
+    // 离线写入或已在其他窗口同步时不会走云端联合事务，此时单独核实报告。
     if (progress?.status !== 'saved')
       appliedDrafts.set(report.findings, pending)
-    if (progress?.status === 'pending') return { status: 'report-pending' }
 
     let saved: Record<string, unknown> | null
 
@@ -134,9 +122,7 @@ export function createSuggestionAdoption(
     } catch (cause) {
       if (!current()) return { status: 'account-changed' }
 
-      return receipt
-        ? { status: 'report-pending', cause }
-        : { status: 'sync-failed', cause }
+      return { status: 'sync-failed', cause }
     }
 
     if (!current()) return { status: 'account-changed' }
@@ -159,44 +145,7 @@ export function createSuggestionAdoption(
       : { status: 'synced' }
   }
 
-  async function inspectProgress(report: AtsEvaluationResult) {
-    const current = session.guard(report.user_id)
-
-    const visible = () =>
-      current() &&
-      session.visible()?.id === report.id &&
-      session.visible()?.findings === report.findings
-
-    if (!visible()) return null
-
-    const pending = await ports.readPendingProgress(report)
-
-    if (!pending.length || !visible()) return null
-
-    const ready = pending.filter((task) => task.available)
-    const tickets = ready.map((task) => task.ticket)
-
-    return {
-      titles: ready.map((task) => task.title),
-      changed: ready.length !== pending.length,
-      async confirm() {
-        if (!tickets.length || !visible())
-          throw new Error('报告已变化，请重新核实。')
-
-        // 只补记用户刚核对的回执。服务端再次比较原报告、条目及现有正文。
-        const saved = await ports.recoverProgress(report, tickets)
-
-        if (visible())
-          session.confirm(
-            report.id,
-            ensureAtsFindingsHaveSuggestions(saved, origins),
-          )
-      },
-    }
-  }
-
   return {
-    inspectProgress,
     normalizeReport,
     adoptSuggestions,
     appliedSuggestionDrafts: (report: AtsEvaluationResult | null) =>

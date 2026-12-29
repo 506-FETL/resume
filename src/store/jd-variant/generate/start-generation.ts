@@ -1,4 +1,4 @@
-import { accountIdentity } from '@/modules/identity/public/account'
+import { accountIdentity } from '@/modules/identity/adapters/account'
 import type {
   GenerateVariantArgs,
   GenerationProgress,

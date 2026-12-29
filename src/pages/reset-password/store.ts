@@ -3,14 +3,14 @@ import { create } from 'zustand'
 import {
   hasAuthCallback,
   recoveryCallback,
-} from '@/composition/identity/callback'
+} from '@/modules/identity/adapters/callback'
 import {
   initializeRecovery,
   verifyRecoveryToken,
   watchRecoverySession,
   updateRecoveryPassword,
   verifyRecoveryIdentity,
-} from '@/modules/identity/public/recovery'
+} from '@/modules/identity/adapters/recovery'
 import { INVALID_RECOVERY_MESSAGE } from './const'
 import { isSameRecovery, validateRecoveryPassword } from './utils'
 

@@ -2,7 +2,7 @@ import {
   discardEmptyConversation,
   createConversation,
   insertMessage,
-} from '@/composition/assistant/conversations'
+} from '@/modules/assistant/application/conversations-service'
 import { makeLocalMessage } from '../response/messages'
 import type { HistoryRewrite } from '../types'
 import { prepareSendHistory } from '../prepare/prepare-history'
@@ -10,13 +10,13 @@ import { streamAssistantResponse } from '../response/stream-response'
 import type { AiUserReference } from '@/modules/assistant/contracts/types'
 import { toast } from 'sonner'
 import { prepareQuestion } from '@/modules/assistant/application/run/question'
-import type { AssistantSubmission } from '@/store/assistant/slices/composer-slice'
-import type { AssistantRun } from '@/flows/assistant/tools/assistant-run'
+import type { AssistantSubmission } from '@/modules/assistant/store/slices/composer-slice'
+import type { AssistantRun } from '@/modules/assistant/flows/tools/assistant-run'
 import {
   getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
   updateConversationDraft,
-} from '@/flows/assistant/sessions'
+} from '@/modules/assistant/flows/sessions'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils/error'
 import { DEFAULT_CONVERSATION_TITLE } from '../../../const'
@@ -69,7 +69,7 @@ export async function executeSend(
 
   // 正文分包与会话准备并行，失败仍由回复区的重试入口处理。
   TextPart.preload().catch(() => undefined)
-  import('@/flows/assistant/tools/register').catch(() => undefined)
+  import('@/modules/assistant/flows/tools/register').catch(() => undefined)
 
   // 1. 同步占用运行锁；重跑保留原消息，普通发送立即上屏。
   const turn = prepareQuestion(

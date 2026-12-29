@@ -11,19 +11,19 @@ const api = vi.hoisted(() => ({
   local: vi.fn(),
 }))
 
-vi.mock('@/modules/resume/public/library-events', () => ({
+vi.mock('@/modules/resume/adapters/supabase/library-events', () => ({
   subscribeToResumeConfigUpdates: api.subscribe,
 }))
 
-vi.mock('@/modules/identity/public/session', () => ({
-  getCurrentUser: api.user,
+vi.mock('@/lib/transport/supabase/session', () => ({
+  readSessionUser: api.user,
 }))
 
 vi.mock('@/modules/resume/adapters/supabase/catalog/sync', () => ({
   getAllResumesFromUser: api.cloud,
 }))
 
-vi.mock('@/composition/library/local-documents', () => ({
+vi.mock('@/modules/library/adapters/local-documents', () => ({
   getAllOfflineResumes: api.local,
 }))
 

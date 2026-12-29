@@ -29,7 +29,7 @@ vi.mock('sonner', () => ({
 
 vi.mock('@/store/resume-library', () => ({ default: () => api.derive }))
 
-vi.mock('@/flows/optimization/variants', () => ({
+vi.mock('@/modules/optimization/flows/variants', () => ({
   default: {
     getState: () => ({
       tasks: { r: { phase: 'success' } },
@@ -38,11 +38,11 @@ vi.mock('@/flows/optimization/variants', () => ({
   },
 }))
 
-vi.mock('@/flows/share/store', () => ({
+vi.mock('@/modules/share/flows/store', () => ({
   default: { getState: () => ({ openDialog: api.share }) },
 }))
 
-vi.mock('@/flows/tracker/job-context', () => ({
+vi.mock('@/modules/tracker/flows/job-context', () => ({
   bindJobResume: api.bind,
 }))
 

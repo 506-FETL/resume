@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import type { WorkspaceInsights } from '@/modules/workspace/contracts/insights'
 import { WorkspaceReadError } from '@/modules/workspace/contracts/read-error'
-import { workspaceQueries } from '@/composition/workspace/insights'
+import { workspaceQueries } from '@/modules/workspace/adapters/insights-service'
 import { createDashboardResource } from '../resource-store'
 import {
   dashboardDayStarts,

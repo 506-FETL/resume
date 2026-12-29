@@ -3,12 +3,12 @@ import { createRoot } from 'react-dom/client'
 import {
   OptionPagination,
   OptionResults,
-} from '@/flows/resume/options/option-results'
-import { invalidateVersionPages } from '@/flows/resume/options/pages'
-import VersionSelector from '@/flows/share/components/version-selector'
-import type { VersionDialogSelection } from '@/flows/share/types'
-import { updateResumeLibraryMeta } from '@/modules/resume/public/library-events'
-import { getCurrentUser } from '@/modules/identity/public/session'
+} from '@/modules/resume/flows/options/option-results'
+import { invalidateVersionPages } from '@/modules/resume/flows/options/pages'
+import VersionSelector from '@/modules/share/flows/components/version-selector'
+import type { VersionDialogSelection } from '@/modules/share/flows/types'
+import { updateResumeLibraryMeta } from '@/modules/resume/adapters/supabase/library-events'
+import { readSessionUser as getCurrentUser } from '@/lib/transport/supabase/session'
 import ResumeCommand from '@/pages/share/components/resume-option-command'
 import { useTrackerOptions } from '@/pages/tracker/lib/option-pages'
 import useUserStore from '@/store/user'

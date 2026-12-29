@@ -4,7 +4,7 @@ import {
   result,
   reject,
 } from '@/lib/transport/supabase/__SPEC__/query-client'
-import { fetchVariantTree } from '@/composition/optimization/lineage'
+import { fetchVariantTree } from '@/modules/optimization/adapters/lineage-service'
 import { assertCloudDerivation, readCloudResumeTree } from '../lineage'
 
 function node(id: string, parent: string | null) {

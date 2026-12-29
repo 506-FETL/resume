@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
-import { readExperienceContent as read } from '@/flows/experience/read-content'
+import { readExperienceContent as read } from '@/modules/experience/flows/read-content'
 
 const { store, listeners } = vi.hoisted(() => {
   const store = { generation: 1, revision: 1, read: vi.fn(), original: vi.fn() }
@@ -8,7 +8,7 @@ const { store, listeners } = vi.hoisted(() => {
   return { store, listeners }
 })
 
-vi.mock('@/flows/experience/sources', () => ({
+vi.mock('@/modules/experience/flows/sources', () => ({
   useExperienceSourcesStore: {
     getState: () => store,
     subscribe: (listener: (state: typeof store) => void) => {

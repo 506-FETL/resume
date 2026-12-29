@@ -8,7 +8,7 @@ import {
 import * as records from '../supabase/records'
 import { readShareManagementPage } from '../supabase/management'
 import * as owner from '../supabase/owner-actions'
-import { createResumeShareRelease } from '../../../../flows/share/publication/create'
+import { createResumeShareRelease } from '../../flows/publication/create'
 import {
   publishResumeShareRelease,
   toPublishError,
@@ -16,9 +16,9 @@ import {
 import {
   getResumeSnapshotById,
   resolveResumeShareRelease,
-} from '../../../../flows/share/publication/source'
+} from '../../flows/publication/source'
 import { context, currentInput } from '../../application/__SPEC__/fixtures'
-import { readJobContext } from '@/flows/tracker/job-context'
+import { readJobContext } from '@/modules/tracker/flows/job-context'
 
 const { sync, saved } = vi.hoisted(() => ({
   sync: vi.fn(),
@@ -29,7 +29,9 @@ const { sync, saved } = vi.hoisted(() => ({
   })),
 }))
 
-vi.mock('@/flows/tracker/job-context', () => ({ readJobContext: vi.fn() }))
+vi.mock('@/modules/tracker/flows/job-context', () => ({
+  readJobContext: vi.fn(),
+}))
 
 vi.mock('@/modules/template/adapters/source', () => ({
   resumeTemplateSource: {},
@@ -55,11 +57,11 @@ vi.mock('@/modules/review/domain/anchors/document.ts', () => ({
   }),
 }))
 
-vi.mock('@/composition/review/comments', () => ({
+vi.mock('@/modules/review/adapters/comments-service', () => ({
   syncOwnerWorkingDocument: sync,
 }))
 
-vi.mock('@/composition/library/cloud-documents', () => ({
+vi.mock('@/modules/library/adapters/cloud-documents', () => ({
   readSavedResumeSource: saved,
 }))
 

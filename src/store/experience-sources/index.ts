@@ -1,7 +1,7 @@
 import { create } from 'zustand'
+import { workspaceQueryClient } from '@/lib/data/query-client'
 import type { ExperienceStore } from './types'
 import {
-  pending,
   metadataQueue,
   unknownDeletions,
   sourceReadKey,
@@ -73,7 +73,11 @@ export function createSourcesStore(ownerId: string | null) {
   function changeOwner(ownerId: string | null) {
     if (ownerId === useExperienceSourcesStore.getState().ownerId) return
 
-    pending.clear()
+    workspaceQueryClient.removeQueries({
+      queryKey: ['experience-sources'],
+      predicate: (query) => query.state.fetchStatus !== 'fetching',
+    })
+
     clearExperiencePreload()
     metadataQueue.clear()
     unknownDeletions.clear()

@@ -3,9 +3,9 @@ import { beforeEach, afterEach, expect, test, vi } from 'vitest'
 import { deferred } from '../../../../tests/support/vitest/deferred'
 import store from '../state'
 import { isDeletingResume } from '../actions/delete-resumes'
-import variants, { makeIdleTask } from '@/flows/optimization/variants'
-import { syncResumes } from '@/flows/resume/offline-transfer/sync'
-import { discardLibraryDraft } from '@/flows/resume/delete-library-resumes'
+import variants, { makeIdleTask } from '@/modules/optimization/flows/variants'
+import { syncResumes } from '@/modules/resume/flows/offline-transfer/sync'
+import { discardLibraryDraft } from '@/modules/resume/flows/delete-library-resumes'
 
 const api = vi.hoisted(() => ({
   remove: vi.fn(),
@@ -16,27 +16,27 @@ const api = vi.hoisted(() => ({
   discardCloud: vi.fn(),
 }))
 
-vi.mock('@/modules/resume/public/migration', () => ({
+vi.mock('@/modules/resume/adapters/migration', () => ({
   syncOfflineResumesToCloud: api.migrate,
 }))
 
-vi.mock('@/composition/optimization/transfer', () => ({
+vi.mock('@/modules/optimization/adapters/transfer-service', () => ({
   prepareTransferTarget: api.prepare,
 }))
 
-vi.mock('@/modules/resume/public/cloud-changes', () => ({
+vi.mock('@/modules/resume/adapters/supabase/deletion', () => ({
   deleteOwnedResumes: api.remove,
 }))
 
-vi.mock('@/modules/resume/public/offline-changes', () => ({
+vi.mock('@/modules/resume/adapters/indexeddb/mutations', () => ({
   deleteOfflineResumes: api.local,
 }))
 
-vi.mock('@/composition/resume/drafts/cloud-drafts', () => ({
+vi.mock('@/modules/resume/adapters/supabase/cloud-drafts', () => ({
   deleteDraftVariant: api.discardCloud,
 }))
 
-vi.mock('@/modules/resume/public/local-drafts', () => ({
+vi.mock('@/modules/resume/adapters/indexeddb/variants', () => ({
   deleteOfflineDraftVariant: api.discardLocal,
 }))
 

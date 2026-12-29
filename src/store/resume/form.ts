@@ -30,6 +30,7 @@ import {
 } from './helpers/sync-service'
 import { createDocumentSlice } from './slices/document'
 import { createSyncSlice } from './slices/sync'
+import { notifyRichTextExternalWrite } from './rich-text-hook'
 
 interface FormSlice extends FormDataMap {
   activeTabId: ORDERType
@@ -60,6 +61,7 @@ interface FormSlice extends FormDataMap {
     key: K,
     nextValue: FormDataMap[K],
     ops: WriteOp[],
+    options?: { skipRichTextSync?: boolean },
   ) => void
   updateOrder: (newOrder: ORDERType[]) => void
   updateAppearanceConfig: (appearance: ResumeAppearancePatch) => void
@@ -125,6 +127,8 @@ const useResumeStore = create<ResumeState>()((set, get) => ({
         applyPatch(doc[key], patch)
       })
 
+      notifyRichTextExternalWrite(get().currentResumeId, key, current, next)
+
       return
     }
 
@@ -133,7 +137,9 @@ const useResumeStore = create<ResumeState>()((set, get) => ({
     get().updateFormFields(key, next, buildWriteOps(plan, key, classifyLeaf))
   },
 
-  updateFormFields: (key, nextValue, ops) => {
+  updateFormFields: (key, nextValue, ops, options) => {
+    const previous = get()[key]
+
     // 乐观本地状态：整段替换该 section 的普通 JS 状态（与 Automerge CRDT 是两套存储）。
     // 文档侧按字段级写操作应用，避免整段覆盖导致的跨字段抢占。
     applyResumeChange(
@@ -159,6 +165,15 @@ const useResumeStore = create<ResumeState>()((set, get) => ({
         get().docManager?.applyWriteOps(doc, ops)
       },
     )
+
+    if (!options?.skipRichTextSync) {
+      notifyRichTextExternalWrite(
+        get().currentResumeId,
+        key,
+        previous,
+        nextValue,
+      )
+    }
   },
 
   updateOrder: (newOrder) => {
@@ -254,10 +269,25 @@ const useResumeStore = create<ResumeState>()((set, get) => ({
       return
     }
 
+    const previous = readFormData(get())
+
     // 已打开的简历沿用当前模板与类型，云端文档和离线保存使用同一份重置结果。
     applyResumeChange(set, get, defaultState, (doc) => {
       Object.assign(doc, getPersistedSnapshot(get()))
     })
+
+    const resumeId = get().currentResumeId
+
+    for (const sectionKey of Object.keys(RESUME_FORM_DEFAULTS) as Array<
+      keyof FormDataMap
+    >) {
+      notifyRichTextExternalWrite(
+        resumeId,
+        sectionKey,
+        previous[sectionKey],
+        RESUME_FORM_DEFAULTS[sectionKey],
+      )
+    }
   },
 }))
 

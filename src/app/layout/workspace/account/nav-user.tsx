@@ -7,10 +7,10 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar'
-import useCurrentUser from '@/flows/identity/hooks/use-current-user'
+import useCurrentUser from '@/modules/identity/flows/hooks/use-current-user'
 import useUserStore from '@/store/user'
 import { Skeleton } from '@/components/ui/skeleton'
-import { CurrentUserAvatar } from '@/flows/identity/components/current-user-avatar'
+import { CurrentUserAvatar } from '@/modules/identity/flows/components/current-user-avatar'
 import { AccountMenu } from './account-menu'
 import { ChangelogIndicator } from './changelog-indicator'
 

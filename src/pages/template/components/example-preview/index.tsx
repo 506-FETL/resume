@@ -12,14 +12,14 @@ import type {
 } from '@/modules/template/contracts/source'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
-import ScaledReadonlyPreview from '@/flows/template/components/resume/scaled-readonly-preview'
+import ScaledReadonlyPreview from '@/modules/template/flows/components/resume/scaled-readonly-preview'
 import TemplateResourceStatus from '@/modules/template/ui/template-resource-status'
-import { useResolvedResumeTemplate } from '@/flows/template/preview/use-resolved-resume-template'
+import { useResolvedResumeTemplate } from '@/modules/template/flows/preview/use-resolved-resume-template'
 import { toTemplateBinding } from '@/modules/template/domain/binding'
 import { useTemplateExample } from '../../hooks/use-template-example'
-import { useTemplatePreview } from '@/flows/template/catalog/hooks/use-template-preview'
+import { useTemplatePreview } from '@/modules/template/flows/catalog/hooks/use-template-preview'
 import { usePreviewReady } from '../../hooks/use-preview-ready'
-import { catalogTemplateRef } from '@/flows/template/catalog/utils.ts'
+import { catalogTemplateRef } from '@/modules/template/flows/catalog/utils'
 
 interface PreviewProps {
   item: TemplateCardSummary

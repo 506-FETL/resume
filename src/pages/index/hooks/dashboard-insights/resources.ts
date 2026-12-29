@@ -2,10 +2,10 @@ import type {
   WorkspaceInsights,
   WorkspaceSection,
 } from '@/modules/workspace/contracts/insights'
-import { subscribeWorkspaceChanges } from '@/modules/workspace/public/changes'
+import { subscribeWorkspaceChanges } from '@/modules/workspace/adapters/changes'
 import { createDashboardResource } from './resource-store'
 import { EMPTY_DASHBOARD_JOBS } from './jobs'
-import { workspaceQueries } from '@/composition/workspace/insights'
+import { workspaceQueries } from '@/modules/workspace/adapters/insights-service'
 import type { DashboardResources } from './types'
 
 const jobs = createDashboardResource(EMPTY_DASHBOARD_JOBS)

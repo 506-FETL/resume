@@ -11,7 +11,7 @@ import {
   getAtsReport,
   readLatestAtsSelection,
   readMissingOptionScores,
-} from '@/composition/optimization/reports'
+} from '@/modules/optimization/adapters/reports-service'
 import { readResumeReportOptions as readCloudAtsResumePage } from '../ats-projections'
 
 const label = {

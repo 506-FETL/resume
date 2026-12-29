@@ -2,7 +2,7 @@ import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import {
   runJobDescriptionStructured,
   parseLlmJsonObject,
-} from '@/flows/model/structured'
+} from '@/modules/model/flows/structured'
 import useJobDescriptionToolStore from '../store'
 import { normalizeJobDescriptionComparisonResult } from '../utils'
 import { comparisonSections } from './keywords'

@@ -1,1 +1,4 @@
-export { default, cancelActiveAssistantRun } from '@/flows/assistant/sessions'
+export {
+  default,
+  cancelActiveAssistantRun,
+} from '@/modules/assistant/flows/sessions'

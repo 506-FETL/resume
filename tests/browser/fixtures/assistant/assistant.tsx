@@ -3,16 +3,16 @@ import { useEffect } from 'react'
 import { Toaster } from 'sonner'
 import { MotionProvider } from '@/components/motion/motion-provider'
 import { getTool } from '@/modules/assistant/application/agent/tool-registry'
-import '@/flows/assistant/tools/commands/resume'
-import '@/flows/assistant/tools/commands/crud/create-resume'
+import '@/modules/assistant/flows/tools/commands/resume'
+import '@/modules/assistant/flows/tools/commands/crud/create-resume'
 import { createOfflineResumeFromSnapshot } from '@/modules/resume/adapters/indexeddb/mutations'
 import {
   getOfflineResumeById,
   getAllOfflineResumes,
-} from '@/composition/library/local-documents'
-import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
+} from '@/modules/library/adapters/local-documents'
+import { resolveTemplateBinding } from '@/modules/template/application/lazy-defaults'
 import { loadPreparation } from '@/modules/optimization/adapters/preparation/storage'
-import { getCurrentUser } from '@/modules/identity/public/session'
+import { readSessionUser as getCurrentUser } from '@/lib/transport/supabase/session'
 import ChangeLog from '@/pages/assistant/components/assistant-canvas/change-log'
 import { useCanvasModel } from '@/pages/assistant/hooks/canvas/use-canvas-model'
 import ConfirmCard from '@/pages/assistant/components/confirm-card'
@@ -158,9 +158,9 @@ const fixture = {
         ),
     }
   },
-  history: () => import('@/composition/template/resume-history'),
-  readHistory: () => import('@/composition/template/resume-history'),
-  comments: () => import('@/flows/review/sync/subscriptions'),
+  history: () => import('@/modules/template/application/resume-history'),
+  readHistory: () => import('@/modules/template/application/resume-history'),
+  comments: () => import('@/modules/review/flows/sync/subscriptions'),
   apply: applyResumeFieldToDocument,
   showChangeLog,
   signOut: () => useUserStore.getState().setCurrentUser(null),

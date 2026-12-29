@@ -1,12 +1,12 @@
 import type { CommentAccessContext } from '@/modules/review/contracts/protocol'
-import type { CommentSourceOption } from '@/flows/review/threads/components/composer/comment-source-selector.tsx'
+import type { CommentSourceOption } from '@/modules/review/flows/threads/components/composer/comment-source-selector'
 import type { TemplateDefinition } from '@/modules/template/domain/definition-schema'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   getResumeVersionForShare,
   listResumeVersions,
-} from '@/modules/resume/public/history'
+} from '@/modules/resume/adapters/history/queries/versions'
 import { mapSourceToPersistedSnapshot } from '@/modules/resume/domain/snapshot'
 
 export interface CommentReviewMode {

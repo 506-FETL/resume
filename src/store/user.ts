@@ -1,16 +1,16 @@
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import { useUserStore } from '@/modules/identity/public/account'
-import { changeCreationAccount } from '@/composition/resume/document/initialization'
+import { useUserStore } from '@/modules/identity/adapters/account'
+import { changeCreationAccount } from '@/modules/resume/adapters/automerge/initialization'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
 import {
   clearRecentCards,
   readRecentCards,
-} from '@/modules/library/public/recent-cards'
+} from '@/modules/library/application/recent-cards'
 
 export type {
   SupabaseUser,
   AuthStatus,
-} from '@/modules/identity/public/account'
+} from '@/modules/identity/adapters/account'
 
 subscribeResumeReadChanges((id) => {
   if (!isOfflineResumeId(id)) clearRecentCards()

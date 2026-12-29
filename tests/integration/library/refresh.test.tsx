@@ -2,9 +2,10 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
-import * as catalog from '@/modules/resume/public/catalog'
-import * as offline from '@/modules/resume/public/offline-reads'
-import * as events from '@/modules/resume/public/library-events'
+import * as catalog from '@/modules/resume/adapters/supabase/catalog/library'
+import * as offline from '@/modules/resume/adapters/indexeddb/library-index'
+import * as offlineSummaries from '@/modules/resume/adapters/indexeddb/summaries'
+import * as events from '@/modules/resume/adapters/supabase/library-events'
 import type { ResumeListItem } from '@/modules/resume/contracts/catalog'
 import ResumePage from '@/pages/resume/components/library-page'
 import { libraryCard } from '@/pages/resume/store/cards'
@@ -12,9 +13,12 @@ import user, { type SupabaseUser } from '@/store/user'
 import store from '@/store/resume-library'
 import { deferred } from '../../support/vitest/deferred'
 
-vi.mock('@/flows/template/preview/components/resume-focus-preview', () => ({
-  default: () => null,
-}))
+vi.mock(
+  '@/modules/template/flows/preview/components/resume-focus-preview',
+  () => ({
+    default: () => null,
+  }),
+)
 
 const originalScroll = HTMLElement.prototype.scrollTo
 const state = store.getState
@@ -171,7 +175,7 @@ test.each([false, true])(
       })
 
     const summaries = vi
-      .spyOn(offline, 'getOfflineResumeSummariesByIds')
+      .spyOn(offlineSummaries, 'getOfflineResumeSummariesByIds')
       .mockImplementation(async (keys) =>
         data.filter((row) => keys.includes(row.resume_id)),
       )

@@ -5,7 +5,7 @@ import type { ResumeLibraryCounts } from '@/store/resume-library/library/cache-m
 import { getFilterTotal } from '@/store/resume-library/listing/queries'
 import type { ResumeFilterMode } from '@/store/resume-library/selection/resume-ui'
 
-import { libraryFilters } from '@/flows/resume/first-open/library-layout'
+import { libraryFilters } from '@/app/first-open/library-layout'
 
 export function LibraryFilters({
   disabled,

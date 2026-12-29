@@ -4,7 +4,7 @@ import {
   exampleKey,
   templateKey,
 } from '@/modules/template/contracts/catalog-keys'
-import { submitResume } from '@/flows/resume/creation/submit'
+import { submitResume } from '@/modules/resume/flows/creation/submit'
 import { useResumeTemplateStore } from '@/store/resume-template'
 import { useTemplateCreationDraftStore } from './creation'
 

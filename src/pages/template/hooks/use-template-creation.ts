@@ -15,7 +15,7 @@ import useCurrentResumeStore from '@/store/resume/current'
 import useUserStore from '@/store/user'
 import { useTemplatePageStore } from '../store'
 import { useTemplateCreationDraftStore } from '../store/creation'
-import { catalogTemplateRef } from '@/flows/template/catalog/utils'
+import { catalogTemplateRef } from '@/modules/template/flows/catalog/utils'
 
 export function useTemplateCreation(
   item: Pick<

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
-import * as contentCheck from '@/composition/optimization/content-check'
+import * as contentCheck from '@/modules/optimization/application/content-check'
 import type { ResumeCheckIssue } from '@/modules/optimization/domain/checks/types'
 import type { PreparationRecord } from '@/modules/optimization/domain/preparation/types'
 import { DEFAULT_BASICS } from '@/modules/resume/contracts/schema/form/identity/basic'
@@ -46,12 +46,12 @@ vi.mock('../../document/use-editor-snapshot', () => ({
   useEditorSnapshot: io.form.getPersistedSnapshot,
 }))
 
-vi.mock('@/flows/optimization/preparation/hooks', () => ({
+vi.mock('@/modules/optimization/flows/preparation/hooks', () => ({
   usePreparationRecord: () => io.preparation,
   useDerivedMetadata: () => io.derived,
 }))
 
-vi.mock('@/flows/optimization/proofread', () => ({
+vi.mock('@/modules/optimization/flows/proofread', () => ({
   proofreadResume: io.proofread,
 }))
 

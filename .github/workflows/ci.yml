@@ -184,7 +184,7 @@ jobs:
         with:
           pattern: coverage-*
           path: coverage/inputs
-      - name: 按源码合并各分片，核对全量行覆盖率达到 95%
+      - name: 按源码合并各分片并输出前端覆盖率报告
         run: >-
           node tests/frontend-coverage/report.mjs
           coverage/inputs/coverage-vitest/coverage-final.json

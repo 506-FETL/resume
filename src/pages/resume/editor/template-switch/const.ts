@@ -1,6 +1,6 @@
 import type { TemplateCatalogItem } from '@/modules/template/contracts/source'
 import { create } from 'zustand'
-import { resumeTemplateSource } from '@/modules/template/public/catalog'
+import { resumeTemplateSource } from '@/modules/template/adapters/source'
 import { CATALOG_TTL_MS } from '@/modules/template/contracts/catalog-keys'
 import { createTemplateResourceStore } from '@/store/resume-template'
 

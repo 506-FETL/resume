@@ -4,7 +4,7 @@ import {
   clearRecentCards,
   readRecentCards,
   writeRecentCards,
-} from '@/modules/library/public/recent-cards'
+} from '@/modules/library/application/recent-cards'
 import type { Resume } from './types'
 
 // 云端列表与本地摘要之间只传递卡片用到的字段，不能直接序列化整份简历。

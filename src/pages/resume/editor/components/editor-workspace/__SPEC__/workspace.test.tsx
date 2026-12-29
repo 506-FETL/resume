@@ -48,7 +48,7 @@ vi.mock('@/store/resume/form', () => ({
   ),
 }))
 
-vi.mock('@/flows/collaboration/session', () => ({
+vi.mock('@/modules/collaboration/flows/session', () => ({
   useCollaborationStore: Object.assign(
     (select: (s: typeof ui) => unknown) => select(ui),
     { getState: () => ui },
@@ -68,7 +68,7 @@ vi.mock('@/modules/template/ui/pagination/use-resume-print', () => ({
   useResumePrint: () => ui.print,
 }))
 
-vi.mock('@/flows/share/publication/source', () => ({
+vi.mock('@/modules/share/flows/publication/source', () => ({
   buildResumeShareSnapshotSource: (body: object, name: string) => ({
     body,
     name,

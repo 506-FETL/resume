@@ -1,11 +1,12 @@
 import {
   deleteExperienceSource,
   renameExperienceSource,
-} from '@/modules/experience/public/changes'
-import { getExperienceSourceMetadata } from '@/modules/experience/public/sources'
+} from '@/modules/experience/adapters/remote/api'
+import { getExperienceSourceMetadata } from '@/modules/experience/adapters/remote/api'
 
 import { ExperienceSourceError } from '@/modules/experience/contracts/types'
 
+import { workspaceQueryClient } from '@/lib/data/query-client'
 import type { ExperienceSlice } from './types'
 import { unknownDeletions, sourceReadKey } from './runtime'
 import { renameSourcePages } from './page-cache'
@@ -14,6 +15,11 @@ export const createMutationsSlice: ExperienceSlice<
   'invalidate' | 'rename' | 'remove'
 > = (set, get) => ({
   invalidate(sourceId) {
+    workspaceQueryClient.removeQueries({
+      queryKey: ['experience-sources'],
+      predicate: (query) => query.state.fetchStatus !== 'fetching',
+    })
+
     set((state) => ({
       metadata: {},
       originals: Object.fromEntries(

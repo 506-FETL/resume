@@ -5,11 +5,11 @@ import { it, expect, afterEach, beforeEach, vi } from 'vitest'
 import * as selection from '../selection'
 import { sanitizeUrl } from '../url'
 import { parseShortcutKeys } from '../shortcuts'
-import { uploadWithProgress } from '@/modules/resume/public/rich-text-image'
+import { uploadWithProgress } from '@/modules/resume/adapters/supabase/rich-text-image'
 import {
   handleImageUpload,
   MAX_FILE_SIZE,
-} from '../../../../flows/editor/rich-text/image-upload'
+} from '@/modules/resume/rich-text/rich-text/image-upload'
 
 const { getSession, getPublicUrl } = vi.hoisted(() => ({
   getSession: vi.fn(),

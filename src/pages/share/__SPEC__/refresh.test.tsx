@@ -22,7 +22,7 @@ const { state, user } = vi.hoisted(() => ({
   user: { currentUser: { id: 'user' } as { id: string } | null },
 }))
 
-vi.mock('@/flows/share/store', () => ({
+vi.mock('@/modules/share/flows/store', () => ({
   default: Object.assign((read: (s: object) => unknown) => read(state), {
     getState: () => state,
   }),

@@ -3,7 +3,7 @@ import type { AvatarCropShape, AvatarPercentCrop } from '../../types'
 import { Camera } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { CurrentUserAvatar } from '@/flows/identity/components/current-user-avatar'
+import { CurrentUserAvatar } from '@/modules/identity/flows/components/current-user-avatar'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { createCroppedImageFile } from '@/lib/media/crop-image'
@@ -11,7 +11,7 @@ import {
   beginProfileEdit,
   changeAvatar,
   isCurrentProfileEdit,
-} from '@/composition/identity/profile'
+} from '@/modules/identity/adapters/profile-service'
 import { MAX_AVATAR_SIZE } from '../../const'
 import { AvatarCropDialog } from '../avatar-crop-dialog'
 

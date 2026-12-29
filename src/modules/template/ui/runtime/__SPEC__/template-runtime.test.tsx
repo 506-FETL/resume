@@ -10,7 +10,7 @@ import type {
 import { TemplateResolutionError } from '@/modules/template/domain/definition-schema'
 import { useTemplateImageStore } from '@/store/resume-template/images'
 import { useResumeTemplateStore } from '@/store/resume-template'
-import { useResolvedResumeTemplate } from '@/flows/template/preview/use-resolved-resume-template'
+import { useResolvedResumeTemplate } from '@/modules/template/flows/preview/use-resolved-resume-template'
 import { useTemplateResumeData } from '../context/resume-data-context'
 import { getTemplateProjection } from '../template-projection'
 import { TemplateRuntimeProviders } from '../TemplateRuntimeProviders'

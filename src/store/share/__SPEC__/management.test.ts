@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { deferred } from '../../../../tests/support/vitest/deferred'
-import { share } from '@/flows/share/__SPEC__/fixtures'
+import { share } from '@/modules/share/flows/__SPEC__/fixtures'
 import type { CreationContext } from '@/modules/share/application/create-release'
 import {
   frozen,
@@ -13,7 +13,7 @@ import {
   ShareSettingsConflict,
 } from '@/modules/share/contracts/publication'
 import user, { type SupabaseUser } from '@/store/user'
-import store from '@/flows/share/store'
+import store from '@/modules/share/flows/store'
 
 const api = vi.hoisted(() => ({
   listResumeShares: vi.fn(),
@@ -30,10 +30,13 @@ const api = vi.hoisted(() => ({
   clearOptionPages: vi.fn(),
 }))
 
-vi.mock('@/modules/share/public/management', () => api)
-vi.mock('@/modules/share/public/commands', () => api)
-vi.mock('@/flows/share/publication/create', () => api)
-vi.mock('@/flows/resume/options/pages', () => api)
+vi.mock('@/modules/share/adapters/supabase/management', () => api)
+vi.mock('@/modules/share/adapters/supabase/records', () => api)
+vi.mock('@/modules/share/adapters/supabase/create-release', () => api)
+vi.mock('@/modules/share/adapters/supabase/owner-actions', () => api)
+vi.mock('@/modules/share/adapters/supabase/release-publication', () => api)
+vi.mock('@/modules/share/flows/publication/create', () => api)
+vi.mock('@/modules/resume/flows/options/pages', () => api)
 
 const { id, resume_id: resumeId } = share
 

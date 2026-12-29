@@ -19,7 +19,7 @@ import { ProfilePageSkeleton } from '@/app/page-skeletons/profile'
 import { ReadingSkeleton, SharePageSkeleton } from '@/app/page-skeletons/share'
 import { TemplatePageSkeleton } from '@/app/page-skeletons/template'
 import { TrackerPageSkeleton } from '@/app/page-skeletons/tracker'
-import { ResumeLibrarySkeleton } from '@/flows/resume/first-open/library-skeleton'
+import { ResumeLibrarySkeleton } from '@/app/first-open/library-skeleton'
 import { normalizePath, paths } from '@/routes/policy'
 
 // 骨架随外壳就绪，避免先显示通用占位、再切换页面骨架。

@@ -26,8 +26,8 @@ import {
   readCloudResume,
   readSavedResumePreview,
   readSavedResumeSource,
-} from '@/composition/library/cloud-documents'
-import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
+} from '@/modules/library/adapters/cloud-documents'
+import { resolveTemplateBinding } from '@/modules/template/application/lazy-defaults'
 import { FORM_DATA_KEYS } from '../../../contracts/fields'
 import {
   RESUME_PERSISTED_SELECTOR,

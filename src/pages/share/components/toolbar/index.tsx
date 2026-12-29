@@ -22,9 +22,9 @@ import { DURATION, EASE } from '@/lib/motion'
 import {
   SHARE_SEARCH_INPUT_ID,
   SHARE_STATUS_FILTERS,
-} from '@/flows/share/const'
+} from '@/modules/share/flows/const'
 import { useShareFilterActions } from '../../hooks/use-share-filter-actions'
-import useShareStore from '@/flows/share/store'
+import useShareStore from '@/modules/share/flows/store'
 import { useDebouncedValue } from '@/hooks/timing/use-debounce'
 
 export default function Toolbar({ fullWidth }: { fullWidth: boolean }) {

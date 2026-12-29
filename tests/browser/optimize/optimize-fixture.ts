@@ -104,8 +104,6 @@ export async function openTools(
   type Changes = ReturnType<typeof suggestionChanges>
 
   const target = { p_report: report.id, p_resume: resumeId }
-  let pending: Array<{ ticket: string; change: Changes[number] }> = []
-  const recoveries: string[][] = []
 
   function applyChanges(changes: Changes) {
     const next: FindingsGroup = structuredClone(report.findings)
@@ -157,35 +155,6 @@ export async function openTools(
     return route.fulfill({ json: [{ ...resume, reports: [details] }] })
   })
 
-  await page.route(rpc + 'pending_ats_progress', (route) => {
-    expect(route.request().postDataJSON()).toEqual(target)
-
-    return route.fulfill({
-      json: pending.map(({ ticket, change }) => ({
-        ticket,
-        title: report.findings[change.severity][change.finding].title,
-        available: true,
-      })),
-    })
-  })
-
-  await page.route(rpc + 'recover_ats_progress', (route) => {
-    const tickets = pending.map(({ ticket }) => ticket)
-
-    expect(tickets.length).toBeGreaterThan(0)
-
-    expect(route.request().postDataJSON()).toEqual({
-      ...target,
-      p_tickets: tickets,
-    })
-
-    recoveries.push(tickets)
-    report.findings = applyChanges(pending.map(({ change }) => change))
-    pending = []
-
-    return route.fulfill({ json: report.findings })
-  })
-
   await page.route(rpc + 'save_resume_with_ats_progress', (route) => {
     const call = route.request().postDataJSON()
 
@@ -195,20 +164,23 @@ export async function openTools(
       p_report: report.id,
     })
 
+    if (fail) {
+      return route.fulfill({
+        status: 400,
+        json: { code: '55P03', message: '报告锁超时，请重试' },
+      })
+    }
+
     const findings = applyChanges(call.p_changes)
     const receipt = cloud.saveDocument(call)
 
     if (receipt.status) return route.fulfill(receipt)
-    if (fail) {
-      pending = call.p_changes.map((change: Changes[number]) => ({
-        ticket: crypto.randomUUID(),
-        change,
-      }))
-    } else report.findings = findings
 
-    const ats = fail ? { status: 'pending' } : { status: 'saved', findings }
+    report.findings = findings
 
-    return route.fulfill({ json: { ...receipt.json, ats } })
+    return route.fulfill({
+      json: { ...receipt.json, ats: { status: 'saved', findings } },
+    })
   })
 
   await page.route(rpc + 'apply_ats_suggestions', (route) => {
@@ -220,7 +192,6 @@ export async function openTools(
       return route.fulfill({ status: 400, json: { message: '报告更新失败' } })
 
     report.findings = applyChanges(call.p_changes)
-    pending = []
 
     return route.fulfill({ json: report.findings })
   })
@@ -249,7 +220,6 @@ export async function openTools(
   return {
     cloud,
     report,
-    recoveries,
     reads: () => reads,
     failReport: (value: boolean) => {
       fail = value

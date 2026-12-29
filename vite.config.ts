@@ -282,7 +282,6 @@ export default defineConfig({
       '@automerge/automerge',
       '@automerge/automerge-repo',
       'motion',
-      'react-markdown',
       'dayjs/plugin/customParseFormat',
       'radix-ui',
       'shiki/bundle/web',

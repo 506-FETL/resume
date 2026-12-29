@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
 import useUserStore, { type SupabaseUser } from '@/store/user'
-import { workflowReads } from '@/composition/tracker/jobs'
+import { workflowReads } from '@/modules/tracker/adapters/jobs-service'
 import { createPageMerge } from '../../../modules/tracker/application/queries/job-page-merge'
 import { createPersistenceRuntime } from '../workflow-save/runtime'
 import { createJobCounts } from '../../../modules/tracker/application/queries/job-counts'
 import store from '../state'
 import { job } from './jobs'
 
-vi.mock('@/composition/tracker/jobs', () => ({
+vi.mock('@/modules/tracker/adapters/jobs-service', () => ({
   workflowReads: { getTrackerJobCounts: vi.fn(), getTrackerJobPage: vi.fn() },
   workflowCommands: {},
 }))

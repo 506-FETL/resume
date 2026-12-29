@@ -1,7 +1,7 @@
-import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
+import { resolveTemplateBinding } from '@/modules/template/application/lazy-defaults'
 import type { ResumeToolContext } from '@/modules/optimization/ui/tools/types'
 import type { Experience } from './experience'
-import { bindResumeFieldWriter } from '@/composition/resume/document/sync-changes'
+import { bindResumeFieldWriter } from '@/modules/resume/adapters/sync-changes'
 import {
   isNonEmptyPlainText,
   valueContainsUserInputPlaceholder,

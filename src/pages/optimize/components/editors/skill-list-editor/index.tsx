@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { DURATION, EASE, SPRING } from '@/lib/motion'
-import { createResumeEntryId } from '@/composition/resume/document/initialization'
+import { createResumeEntryId } from '@/modules/resume/adapters/automerge/initialization'
 import { PROFICIENCY_PERCENTAGE_MAP } from '@/modules/resume/contracts/schema/form/qualifications/skillSpecialty'
 import {
   DISPLAY_TYPES,

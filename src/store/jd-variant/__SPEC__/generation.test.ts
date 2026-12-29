@@ -3,7 +3,7 @@ import { DraftConflict } from '@/modules/resume/contracts/variant-draft'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import user, { type SupabaseUser } from '@/store/user'
 import { deferred } from '../../../../tests/support/vitest/deferred'
-import useJdVariantStore from '@/flows/optimization/variants'
+import useJdVariantStore from '@/modules/optimization/flows/variants'
 
 const state = useJdVariantStore.getState
 

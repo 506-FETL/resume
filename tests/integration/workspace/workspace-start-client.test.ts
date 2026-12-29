@@ -5,7 +5,7 @@ import {
   dashboardFields,
   dashboardOrder,
 } from '@/modules/workspace/contracts/dashboard-query'
-import { createWorkspaceFetch } from '@/flows/workspace/start/browser'
+import { createWorkspaceFetch } from '@/app/runtime/workspace/start/browser'
 import useUserStore from '@/store/user'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 

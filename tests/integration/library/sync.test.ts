@@ -27,7 +27,7 @@ import { deferred } from '../../support/vitest/deferred'
 
 const cloud = vi.hoisted(() => vi.fn())
 
-vi.mock('@/modules/resume/public/sync-list', () => ({
+vi.mock('@/modules/resume/adapters/supabase/catalog/sync', () => ({
   getAllResumesFromUser: cloud,
 }))
 
@@ -42,12 +42,12 @@ let online: {
   isOffline: boolean
 }[] = []
 
-vi.doMock('@/modules/resume/public/library-events', () => ({
+vi.doMock('@/modules/resume/adapters/supabase/library-events', () => ({
   subscribeToResumeConfigUpdates: subscribe,
 }))
 
 // 内存库只提供云端摘要。为真实的分页缓存补上分页及计数读取。
-vi.doMock('@/modules/resume/public/catalog', () => ({
+vi.doMock('@/modules/resume/adapters/supabase/catalog/library', () => ({
   getResumeLibraryPage: page,
   getResumeLibraryCounts: async () => ({
     all: online.length,
@@ -59,7 +59,10 @@ vi.doMock('@/modules/resume/public/catalog', () => ({
 }))
 
 const { default: store } = await import('@/store/resume-library')
-const { syncResumes } = await import('@/flows/resume/offline-transfer/sync')
+
+const { syncResumes } =
+  await import('@/modules/resume/flows/offline-transfer/sync')
+
 const { default: current } = await import('@/store/resume/current')
 const { preparationDatabase } = await import('@/lib/data/preparation-database')
 
@@ -856,8 +859,8 @@ test('上传期间收到新增回声，分页只刷新一次，后续同版本�
 })
 
 test.each([
-  '@/modules/resume/public/migration',
-  '@/composition/optimization/transfer',
+  '@/modules/resume/adapters/migration',
+  '@/modules/optimization/adapters/transfer-service',
 ])(
   '加载 %s 失败后保留选项，用户可重试，无提前读取、预留或上传',
   async (entry) => {
@@ -869,7 +872,7 @@ test.each([
     })
 
     const { syncResumes: coldSync } =
-      await import('@/flows/resume/offline-transfer/sync')
+      await import('@/modules/resume/flows/offline-transfer/sync')
 
     try {
       const read = vi.spyOn(database, 'get')
@@ -905,7 +908,7 @@ test('上传回执等待中关窗，只拒绝删除进行中的云端目标，�
     targets.map(({ id }) => ({ id, status: 'removed' })),
   )
 
-  vi.doMock('@/modules/resume/public/cloud-changes', () => ({
+  vi.doMock('@/modules/resume/adapters/supabase/deletion', () => ({
     deleteOwnedResumes: remove,
   }))
 
@@ -953,7 +956,7 @@ test('上传回执等待中关窗，只拒绝删除进行中的云端目标，�
   } finally {
     hold.resolve({ resume_id: target })
     await pending
-    vi.doUnmock('@/modules/resume/public/cloud-changes')
+    vi.doUnmock('@/modules/resume/adapters/supabase/deletion')
   }
 
   expect(await local()).toBeUndefined()

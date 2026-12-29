@@ -10,7 +10,7 @@ import {
   getDraftRevision,
   loadImportDraft,
   subscribeDraft,
-} from '@/modules/creation/public/drafts'
+} from '@/modules/creation/adapters/drafts'
 import { preparationScope } from '@/lib/data/preparation-database'
 import useUserStore from '@/store/user'
 

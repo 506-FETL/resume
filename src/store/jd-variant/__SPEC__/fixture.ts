@@ -39,13 +39,13 @@ vi.mock('@/store/resume-library', () => {
   }
 })
 
-vi.mock('@/flows/model/structured', () => ({
+vi.mock('@/modules/model/flows/structured', () => ({
   parseLlmJsonObject: JSON.parse,
   runJdVariantParse: io.parse,
   runJdVariantRewrite: io.rewrite,
 }))
 
-vi.mock('@/modules/resume/public/offline-reads', () => ({
+vi.mock('@/modules/resume/adapters/indexeddb/queries', () => ({
   getOfflineResumeById: io.localParent,
 }))
 
@@ -53,7 +53,7 @@ vi.mock('@/modules/resume/adapters/indexeddb/lineage', () => ({
   assertOfflineDerivation: io.localDerivation,
 }))
 
-vi.mock('@/modules/resume/public/local-drafts', () => ({
+vi.mock('@/modules/resume/adapters/indexeddb/variants', () => ({
   cloneOfflineResumeAsDraft: io.localClone,
   applyOfflineVariantChanges: io.localApply,
   markOfflineVariantFailed: io.localFail,
@@ -64,7 +64,7 @@ vi.mock('@/modules/resume/adapters/supabase/lineage', () => ({
   assertCloudDerivation: io.cloudDerivation,
 }))
 
-vi.mock('@/composition/resume/drafts/cloud-drafts', () => ({
+vi.mock('@/modules/resume/adapters/supabase/cloud-drafts', () => ({
   readCloudVariantParent: io.cloudParent,
   cloneResumeAsDraft: io.cloudClone,
   applyVariantChanges: io.cloudApply,

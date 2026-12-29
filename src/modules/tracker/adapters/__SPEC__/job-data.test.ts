@@ -18,8 +18,8 @@ import {
   getCompanySummaryById,
   listAssistantJobs,
   listAssistantJobOverviews,
-} from '@/composition/tracker/jobs'
-import { listJobOptions } from '@/modules/tracker/public/job-options'
+} from '@/modules/tracker/adapters/jobs-service'
+import { listJobOptions } from '@/modules/tracker/adapters/job-options'
 import {
   getTrackerJobCounts,
   getTrackerJobPage,
@@ -29,7 +29,7 @@ import {
   readCompanyPositionHints,
   updateTrackerCompanyPolicy,
 } from '../tracker-companies'
-import { getJobSubmissionMaterial } from '@/composition/tracker/material'
+import { getJobSubmissionMaterial } from '@/modules/tracker/adapters/material-service'
 import * as records from '../submissions/queries'
 import * as commands from '../submissions/commands'
 import { extractJobProfile } from '../job-profile'

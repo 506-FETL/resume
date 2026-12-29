@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import { share } from '@/flows/share/__SPEC__/fixtures'
+import { share } from '@/modules/share/flows/__SPEC__/fixtures'
 import type {
   ResolvedResumeShareRelease,
   ResumeShareRecord,

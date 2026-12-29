@@ -4,7 +4,7 @@ import {
   beginProfileEdit,
   isCurrentProfileEdit,
   updateProfile,
-} from '@/composition/identity/profile'
+} from '@/modules/identity/adapters/profile-service'
 import type { ProfileField } from '../types'
 
 export function useProfileField(field: ProfileField, value: string) {

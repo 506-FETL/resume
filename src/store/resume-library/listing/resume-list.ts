@@ -1,14 +1,14 @@
-import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
+import { resolveTemplateBinding } from '@/modules/template/application/lazy-defaults'
 import type { StoreApi } from 'zustand'
 import type { ResumeItem } from '../items/item'
 import type { ResumeListState } from '../types'
-import { getAllOfflineResumes } from '@/composition/library/local-documents'
+import { getAllOfflineResumes } from '@/modules/library/adapters/local-documents'
 import { readResumeListTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
-import { getCurrentUser } from '@/modules/identity/public/session'
+import { readSessionUser as getCurrentUser } from '@/lib/transport/supabase/session'
 import { getErrorMessage } from '@/utils/error'
 import { toast } from 'sonner'
 import { resumeVersion } from './queries'
-import { subscribeToResumeConfigUpdates } from '@/modules/resume/public/library-events'
+import { subscribeToResumeConfigUpdates } from '@/modules/resume/adapters/supabase/library-events'
 
 export interface ResumeListSlice {
   resumes: ResumeItem[]
@@ -85,7 +85,7 @@ export function createResumeListSlice(
     offlineResumes: [],
     refreshUnpagedCloudResumes: async (current) => {
       const { getAllResumesFromUser } =
-        await import('@/modules/resume/public/sync-list')
+        await import('@/modules/resume/adapters/supabase/catalog/sync')
 
       await readUnpagedSide('cloud', current, async () => {
         const rows = await getAllResumesFromUser(resolveTemplateBinding)

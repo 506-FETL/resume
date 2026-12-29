@@ -29,7 +29,7 @@ vi.mock('@/modules/resume/adapters/indexeddb/mutations', () => ({
   updateOfflineResumeMeta: actions.local,
 }))
 
-vi.mock('@/modules/resume/public/library-events', () => ({
+vi.mock('@/modules/resume/adapters/supabase/library-events', () => ({
   updateResumeLibraryMeta: actions.cloud,
 }))
 

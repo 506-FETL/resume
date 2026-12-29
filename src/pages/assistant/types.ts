@@ -1,4 +1,4 @@
-import type { CanvasTabKey } from '@/store/assistant/preferences/preferences'
+import type { CanvasTabKey } from '@/modules/assistant/store/preferences/preferences'
 import type { AiUserReference } from '@/modules/assistant/contracts/types'
 import type {
   AiConversation,
@@ -104,7 +104,7 @@ export type ConversationSearchStatus =
 export type {
   CanvasTabKey,
   AssistantLayoutMode,
-} from '@/store/assistant/preferences/preferences'
+} from '@/modules/assistant/store/preferences/preferences'
 
 export type CanvasChangeCategory = 'resume' | 'board' | 'version' | 'read'
 

@@ -12,7 +12,7 @@ import {
 import { useEditorContent } from '../../hooks/document/use-editor-snapshot'
 import { useDebouncedValue } from '@/hooks/timing/use-debounce'
 import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
-import ScaledReadonlyPreview from '@/flows/template/components/resume/scaled-readonly-preview'
+import ScaledReadonlyPreview from '@/modules/template/flows/components/resume/scaled-readonly-preview'
 import useResumeConfigStore from '@/store/resume/config'
 import useResumeStore from '@/store/resume/form'
 import useResumeExportStore from '@/store/resume/export'

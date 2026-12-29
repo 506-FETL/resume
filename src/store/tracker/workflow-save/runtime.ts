@@ -3,7 +3,10 @@ import type {
   PersistenceGet,
   PersistenceSet,
 } from '@/modules/tracker/application/workflow/types'
-import { workflowReads, workflowCommands } from '@/composition/tracker/jobs'
+import {
+  workflowReads,
+  workflowCommands,
+} from '@/modules/tracker/adapters/jobs-service'
 import {
   getTrackerAccountScope,
   assertTrackerAccountScope,

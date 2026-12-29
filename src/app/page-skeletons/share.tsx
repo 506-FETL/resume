@@ -1,4 +1,4 @@
-import { readingLayout } from '@/flows/share/reading-layout'
+import { readingLayout } from '@/modules/share/flows/reading-layout'
 import { LoadingRegion, PaperSkeleton } from '@/components/loading-skeleton'
 import { ChevronDown, FileUser, ListFilter, Plus, Search } from 'lucide-react'
 import { PageLayout, PageTitle } from '@/components/layout/page-layout'
@@ -10,7 +10,7 @@ import {
   SHARE_DIRECTORY_CLASS,
   SHARE_RESULTS_CLASS,
   SHARE_WORKSPACE_CLASS,
-} from '@/flows/share/const'
+} from '@/modules/share/flows/const'
 import { cn } from '@/lib/utils'
 
 export function ShareDetailSkeleton() {

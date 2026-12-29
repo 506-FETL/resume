@@ -1,5 +1,5 @@
 import type { LibrarySelection } from '../../hooks/use-library-selection'
-import { libraryLayout } from '@/flows/resume/first-open/library-layout'
+import { libraryLayout } from '@/app/first-open/library-layout'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { Button } from '@/components/ui/button'
 import {
@@ -22,7 +22,7 @@ import {
 } from 'react'
 import { libraryCard } from '../../store/cards'
 import { usePreloadedComponent } from '@/hooks/loading/use-preloaded-component'
-import { LibraryRowsSkeleton } from '@/flows/resume/first-open/library-skeleton'
+import { LibraryRowsSkeleton } from '@/app/first-open/library-skeleton'
 import type { ResumeItem } from '@/store/resume-library/items/item'
 import { useShallow } from 'zustand/react/shallow'
 import type { useJobPreparation } from '../../hooks/use-job-preparation'

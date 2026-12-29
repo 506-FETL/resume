@@ -1,19 +1,19 @@
 import { it, vi, expect } from 'vitest'
 import { db, result, reject } from './query-client'
-import { deleteConversation } from '@/composition/assistant/conversations'
+import { deleteConversation } from '@/modules/assistant/application/conversations-service'
 import * as conversations from '../../../../modules/assistant/adapters/supabase/conversations'
 import * as messages from '../../../../modules/assistant/adapters/supabase/messages'
 import {
   saveContextCheckpoint,
   readContextCheckpoint,
 } from '../../../../modules/assistant/adapters/supabase/context'
-import { deleteConversationExperienceSources } from '@/modules/experience/public/changes'
+import { deleteConversationExperienceSources } from '@/modules/experience/adapters/remote/api'
 import {
   invalidateConversationMessages,
   invalidateConversationSummary,
 } from '@/modules/assistant/application/conversation-history'
 
-vi.mock('@/modules/experience/public/changes', () => ({
+vi.mock('@/modules/experience/adapters/remote/api', () => ({
   deleteConversationExperienceSources: vi.fn(),
 }))
 

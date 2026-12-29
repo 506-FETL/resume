@@ -8,9 +8,9 @@ import {
   TEMPLATE_LOAD_MORE_DISTANCE,
   TEMPLATE_LOAD_MORE_ROOT_MARGIN,
 } from '../../const'
-import { useTemplateIntersection } from '@/flows/template/catalog/hooks/use-template-intersection'
+import { useTemplateIntersection } from '@/modules/template/flows/catalog/hooks/use-template-intersection'
 import { useTemplatePageStore } from '../../store'
-import { templateScrollRoot } from '@/flows/template/catalog/utils'
+import { templateScrollRoot } from '@/modules/template/flows/catalog/utils'
 
 export default function CatalogFooter() {
   const {

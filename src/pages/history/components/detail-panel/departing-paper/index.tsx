@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import StaticResumePaper from '@/flows/template/components/resume/static-resume-paper'
+import StaticResumePaper from '@/modules/template/flows/components/resume/static-resume-paper'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 
 export type OutgoingPaper = ComponentProps<

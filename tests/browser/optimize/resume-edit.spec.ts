@@ -347,9 +347,12 @@ test('单句补充后须勾选才批量保存，报告失败只补同步', async
   await checkbox.check()
   failReport(true)
   await apply.click()
-  await expect(panel.getByRole('alert')).toContainText('报告未同步')
+  await expect(panel.getByRole('alert')).toBeVisible()
+  expect(cloud.calls).toHaveLength(0)
 
-  const writes = cloud.calls.length
+  failReport(false)
+  await apply.click()
+  await expect(panel.getByText(issue.title)).toHaveCount(0)
 
   const patches = cloud.calls.filter(
     (call) => Object.keys(call.p_config).length,
@@ -362,10 +365,6 @@ test('单句补充后须勾选才批量保存，报告失败只补同步', async
     before.replace('组件库。', '组件库，用于商品检索。'),
   )
 
-  failReport(false)
-  await button('同步报告').click()
-  await expect(panel.getByText(issue.title)).toHaveCount(0)
-  expect(cloud.calls).toHaveLength(writes)
   expect(report.findings.medium[0].fix.suggestions[0].fixed).toBe(true)
   expect(report.findings.high[0].fix.suggestions[0].fixed).toBe(false)
 })

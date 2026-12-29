@@ -4,7 +4,7 @@ import { ExperienceSourceError } from '@/modules/experience/contracts/types'
 import {
   getCachedSourcePage,
   useExperienceSourcesStore as store,
-} from '@/flows/experience/sources'
+} from '@/modules/experience/flows/sources'
 
 const api = vi.hoisted(() => ({
   listExperienceSources: vi.fn(),
@@ -17,8 +17,11 @@ const api = vi.hoisted(() => ({
   readExperienceSourceMetadata: vi.fn(),
 }))
 
-vi.mock('@/modules/experience/public/sources', () => api)
-vi.mock('@/modules/experience/public/changes', () => api)
+vi.mock('@/modules/experience/adapters/remote/api', () => api)
+vi.mock('@/modules/experience/adapters/remote/read-metadata', () => api)
+vi.mock('@/modules/experience/adapters/remote/source-catalog', () => api)
+vi.mock('@/modules/experience/adapters/remote/list-page', () => api)
+vi.mock('@/modules/experience/adapters/remote/save', () => api)
 
 const login = (id: string) =>
   user.getState().setCurrentUser({ id } as SupabaseUser)

@@ -7,7 +7,7 @@ import type {
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
-import { openSubmission } from '@/flows/tracker/submission'
+import { openSubmission } from '@/modules/tracker/flows/submission'
 import type { SubmissionResult } from '@/modules/tracker/application/commands/submission-session'
 import { useTrackerResumeName } from '../../../lib/resume-resources'
 import useTrackerStore from '../../../store'

@@ -11,8 +11,11 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
 import { definition } from '../../../../../tests/support/playwright/template'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
-import type { useCommentRealtime } from '@/flows/review/threads/hooks/use-comment-realtime'
-import { bootstrap, selection } from '@/flows/review/threads/__SPEC__/fixtures'
+import type { useCommentRealtime } from '@/modules/review/flows/threads/hooks/use-comment-realtime'
+import {
+  bootstrap,
+  selection,
+} from '@/modules/review/flows/threads/__SPEC__/fixtures'
 import ResumeSharePage from '../index'
 // 这里只验证权限与草稿，提前编译懒加载的评论面板，避免把编译时间计入交互等待。
 import '../components/share-resume-comments'
@@ -24,13 +27,13 @@ const { fetchShare, realtime, print, measured } = vi.hoisted(() => ({
   measured: vi.fn(),
 }))
 
-vi.mock('@/composition/share/view', () => ({
+vi.mock('@/modules/share/adapters/view-service', () => ({
   fetchSharedResume: fetchShare,
 }))
 
 vi.mock('@/routes/share/view', () => ({ takeShareOpening: vi.fn() }))
 
-vi.mock('@/flows/review/threads/hooks/use-comment-realtime', () => ({
+vi.mock('@/modules/review/flows/threads/hooks/use-comment-realtime', () => ({
   useCommentRealtime: realtime,
 }))
 
@@ -43,7 +46,7 @@ vi.mock('@/lib/transport/supabase/client', () => ({
   },
 }))
 
-vi.mock('@/flows/identity/hooks/use-current-user', () => ({
+vi.mock('@/modules/identity/flows/hooks/use-current-user', () => ({
   default: () => null,
 }))
 
@@ -55,16 +58,19 @@ vi.mock('@/modules/template/ui/pagination/use-resume-print', () => ({
   useResumePrint: () => print,
 }))
 
-vi.mock('@/flows/template/components/resume/scaled-readonly-preview', () => ({
-  default: (props: {
-    appearance: { basics: { name: string } }
-    onDocumentStateChange: () => void
-  }) => {
-    measured(props.onDocumentStateChange)
+vi.mock(
+  '@/modules/template/flows/components/resume/scaled-readonly-preview',
+  () => ({
+    default: (props: {
+      appearance: { basics: { name: string } }
+      onDocumentStateChange: () => void
+    }) => {
+      measured(props.onDocumentStateChange)
 
-    return <p>{props.appearance.basics.name}</p>
-  },
-}))
+      return <p>{props.appearance.basics.name}</p>
+    },
+  }),
+)
 
 const view = {
   snapshot: buildResumeSnapshot({

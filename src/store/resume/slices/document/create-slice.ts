@@ -1,10 +1,10 @@
-import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
+import { resolveTemplateBinding } from '@/modules/template/application/lazy-defaults'
 import {
   assertDocumentSource,
   openCloudDocument,
   watchDocumentOwner,
   type WorkingDocument,
-} from '@/composition/resume/document/open'
+} from '@/modules/resume/adapters/open-document'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { OfflineDocumentConflict } from '@/modules/resume/domain/offline-document'
 import { hasCompleteResumeEntryIds } from '@/modules/resume/contracts/schema/entry-id'

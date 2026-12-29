@@ -16,8 +16,8 @@ import {
   useState,
 } from 'react'
 import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
-import ScaledReadonlyPreview from '@/flows/template/components/resume/scaled-readonly-preview'
-import StaticResumePaper from '@/flows/template/components/resume/static-resume-paper'
+import ScaledReadonlyPreview from '@/modules/template/flows/components/resume/scaled-readonly-preview'
+import StaticResumePaper from '@/modules/template/flows/components/resume/static-resume-paper'
 import { resolveTemplateReference } from '@/modules/template/domain/binding'
 import { templateKey } from '@/modules/template/contracts/catalog-keys'
 import { useResumeTemplateStore } from '@/store/resume-template'

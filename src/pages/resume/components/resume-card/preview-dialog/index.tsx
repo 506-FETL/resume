@@ -7,8 +7,8 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog'
-import ResumeFocusPreview from '@/flows/template/preview/components/resume-focus-preview'
-import type { ResumePreviewRequest } from '@/flows/template/preview/preview-types'
+import ResumeFocusPreview from '@/modules/template/flows/preview/components/resume-focus-preview'
+import type { ResumePreviewRequest } from '@/modules/template/flows/preview/preview-types'
 
 export default function PreviewDialog({
   name,

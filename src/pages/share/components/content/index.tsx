@@ -16,8 +16,8 @@ import {
   SHARE_RESULTS_CLASS,
   SHARE_WORKSPACE_CLASS,
   SHARE_SPLIT_WIDTH,
-} from '@/flows/share/const'
-import useShareStore from '@/flows/share/store'
+} from '@/modules/share/flows/const'
+import useShareStore from '@/modules/share/flows/store'
 import { SHARE_LIST_ID } from '../../const'
 import { useLinkSelection } from '../../store'
 import SharePagination from '../pagination'

@@ -7,7 +7,7 @@ import {
 } from '../../../../../lib/transport/supabase/__SPEC__/query-client'
 import { getResumeSummaries } from '../catalog/summaries'
 import * as library from '../catalog/library'
-import { readLatestAtsSelection } from '@/composition/optimization/reports'
+import { readLatestAtsSelection } from '@/modules/optimization/adapters/reports-service'
 import * as ats from '../../../../optimization/adapters/ats'
 import { collectPages } from '../../../../../lib/transport/supabase/pagination'
 

@@ -10,9 +10,12 @@ import {
   recordAssistantRunCompaction,
   recordAssistantRunToolResult,
   type AssistantRun,
-} from '@/flows/assistant/tools/assistant-run'
+} from '@/modules/assistant/flows/tools/assistant-run'
 import { keepUnsavedReply } from '../../../runtime/message-persistence'
-import { refreshConversation, runAssistantReply } from '@/flows/assistant/reply'
+import {
+  refreshConversation,
+  runAssistantReply,
+} from '@/modules/assistant/flows/reply'
 import { QuotaExceededError } from '@/modules/model/contracts/quota'
 import { refetchAiQuota } from '@/store/ai-quota'
 import { openUpgradeDialog } from '@/store/upgrade-dialog'

@@ -1,12 +1,12 @@
 import { prepareWorkspaceTransport } from './app/runtime/supabase'
 import { startDiagnostics, record } from './lib/diagnostics'
 import { StrictMode } from 'react'
-import { FinishOpening } from '@/flows/resume/first-open/finish-opening'
+import { FinishOpening } from '@/app/first-open/finish-opening'
 import { preload } from 'react-dom'
 import type { prepareFirstResume } from '@/routes/workspace/first-resume'
-import { authSession } from '@/flows/identity/components/auth-session/load'
+import { authSession } from '@/modules/identity/flows/components/auth-session/load'
 import { dashboardShell } from '@/app/layout/workspace/load-dashboard-shell'
-import { hasAuthCallback } from '@/composition/identity/callback'
+import { hasAuthCallback } from '@/modules/identity/adapters/callback'
 import { WORKSPACE_PATH } from '@/lib/workspace-path'
 import { describeRoute } from '@/routes/policy'
 import { selectWorkspaceVisit, preloadPage } from '@/routes/visit'
@@ -49,7 +49,7 @@ if (!isPublicHome && !hasAuthCallback) prepareWorkspaceTransport()
 if (!isPublicHome) authSession.load().catch(() => {})
 
 if (route.startSession) {
-  import('./flows/identity/components/auth-session/subscription')
+  import('./modules/identity/flows/components/auth-session/subscription')
     .then(({ startAuthSession }) => startAuthSession())
     .catch(() => {})
 }

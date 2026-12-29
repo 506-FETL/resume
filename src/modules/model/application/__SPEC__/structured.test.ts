@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { requestLLM, callLLM } from '@/flows/model/client'
+import { requestLLM, callLLM } from '@/modules/model/flows/client'
 import {
   parseLlmJsonObject,
   runAtsStructured,
@@ -7,7 +7,7 @@ import {
   runJdVariantParse,
   runJdVariantRewrite,
   runJobDescriptionStructured,
-} from '@/flows/model/structured'
+} from '@/modules/model/flows/structured'
 
 const { quota, getSession } = vi.hoisted(() => ({
   quota: vi.fn(),

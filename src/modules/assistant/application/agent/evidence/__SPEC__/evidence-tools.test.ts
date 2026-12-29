@@ -258,6 +258,6 @@ test('历史资料版本已移除时隐藏原回答，当前文件只保留选�
     expect(text).toContain(key)
 })
 
-vi.mock('@/flows/experience/sources', () => ({
+vi.mock('@/modules/experience/flows/sources', () => ({
   useExperienceSourcesStore: { getState: () => ({}) },
 }))

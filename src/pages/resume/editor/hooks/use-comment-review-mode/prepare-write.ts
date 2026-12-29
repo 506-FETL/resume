@@ -1,6 +1,6 @@
 import { notifyWorkingDocumentPersisted } from '@/modules/resume/application/working-document-sync'
 import { useCallback } from 'react'
-import { assertWorkingDocumentCommentsReady } from '@/flows/review/sync/subscriptions.ts'
+import { assertWorkingDocumentCommentsReady } from '@/modules/review/flows/sync/subscriptions'
 import useResumeStore from '@/store/resume/form'
 import { mapSourceToPersistedSnapshot } from '@/modules/resume/domain/snapshot'
 

@@ -32,7 +32,7 @@ vi.mock('@/lib/transport/supabase/client', () => ({
 }))
 
 vi.mock(
-  import('@/composition/collaboration/connections'),
+  import('@/modules/collaboration/adapters/connections'),
   async (original) => ({
     ...(await original()),
     createRealtimeUserId: () => 1,

@@ -13,14 +13,14 @@ import {
   SHARE_ICON_STYLES,
   SHARE_MOTION,
   SHARE_STATUS_META,
-} from '@/flows/share/const'
+} from '@/modules/share/flows/const'
 import {
   buildShareUrl,
   formatShareUrlForDisplay,
   formatSharedContacts,
-} from '@/flows/share/presentation'
+} from '@/modules/share/flows/presentation'
 import { deriveShareStatus } from '@/modules/share/domain/status'
-import VersionBadge from '@/flows/share/components/version-badge'
+import VersionBadge from '@/modules/share/flows/components/version-badge'
 
 interface MobileItemProps {
   ref?: Ref<HTMLDivElement>

@@ -1,11 +1,11 @@
 import { useEffect } from 'react'
 import { bindEditorDocumentSync } from '@/modules/review/application/working-document'
 import { usePrepareWorkingCommentWrite } from './prepare-write'
-import { registerWorkingDocumentSync } from '@/flows/review/sync/subscriptions.ts'
+import { registerWorkingDocumentSync } from '@/modules/review/flows/sync/subscriptions'
 import {
   useResumeCommentContext,
   useResumeCommentStore,
-} from '@/flows/review/threads/context'
+} from '@/modules/review/flows/threads/context'
 
 export function useWorkingDocumentCommentSync(
   resumeId: string,

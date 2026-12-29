@@ -7,7 +7,7 @@ import type {
   createOfflineResumeSearch,
   OfflineResumeLibraryIndex,
   OfflineResumeLibraryGroups,
-} from '@/modules/resume/public/offline-reads'
+} from '@/modules/resume/adapters/indexeddb/library-index'
 import type { ResumeFilterMode } from '../selection/resume-ui'
 import { getFilterTotal } from '../listing/queries'
 

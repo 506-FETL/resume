@@ -7,14 +7,14 @@ import {
   updateMessage,
   getHistoricalMessage,
   listMessages,
-} from '@/composition/assistant/conversations'
+} from '@/modules/assistant/application/conversations-service'
 import { MessageBranchConflict } from '@/modules/assistant/contracts/history'
 import useUserStore from '@/store/user'
 import useAssistantStore from '../store'
 import {
   getDraftRecoveryEpoch,
   updateConversationDraft,
-} from '@/flows/assistant/sessions'
+} from '@/modules/assistant/flows/sessions'
 
 function isCurrent(message: AiMessage, epoch: number) {
   return (

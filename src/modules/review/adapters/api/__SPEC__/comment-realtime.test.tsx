@@ -5,8 +5,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ResumeCommentClient } from '../client'
 import type { CommentAccessContext } from '../../../contracts/protocol'
 import { ResumeCommentRealtimeSubscription } from '../realtime'
-import { ResumeCommentProvider } from '../../../../../flows/review/threads/comment-provider'
-import { useResumeCommentContext } from '../../../../../flows/review/threads/comment-context'
+import { ResumeCommentProvider } from '@/modules/review/flows/threads/comment-provider'
+import { useResumeCommentContext } from '@/modules/review/flows/threads/comment-context'
 import {
   owner,
   share,
@@ -15,7 +15,7 @@ import {
   network,
   response,
   failure,
-} from '../../../../../flows/review/threads/__SPEC__/fixtures'
+} from '@/modules/review/flows/threads/__SPEC__/fixtures'
 
 const sdk = vi.hoisted(() => ({
   channel: vi.fn(() => ({ on: vi.fn().mockReturnThis(), subscribe: vi.fn() })),

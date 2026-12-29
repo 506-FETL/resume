@@ -2,13 +2,13 @@ import type { HistoryRewrite } from '../types'
 import { executeSend } from './execute-send'
 import type { AiUserReference } from '@/modules/assistant/contracts/types'
 import { useCallback } from 'react'
-import type { AssistantSubmission } from '@/store/assistant/slices/composer-slice'
-import { resolveActiveResumeId } from '@/flows/assistant/active-resume'
-import { executeAssistantRun } from '@/flows/assistant/tools/assistant-run'
+import type { AssistantSubmission } from '@/modules/assistant/store/slices/composer-slice'
+import { resolveActiveResumeId } from '@/modules/assistant/flows/active-resume'
+import { executeAssistantRun } from '@/modules/assistant/flows/tools/assistant-run'
 import {
   getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
-} from '@/flows/assistant/sessions'
+} from '@/modules/assistant/flows/sessions'
 import useUserStore from '@/store/user'
 import useAssistantStore from '../../../store'
 

@@ -1,6 +1,6 @@
 import { Navigate } from 'react-router-dom'
 import { ProfilePageSkeleton } from '@/app/page-skeletons/profile'
-import { QuotaCard } from '@/flows/model/components/quota/quota-card'
+import { QuotaCard } from '@/modules/model/flows/components/quota/quota-card'
 import { PreferencesCard } from '@/modules/identity/ui/profile/preferences-card'
 import { ProfileLayout } from '@/modules/identity/ui/profile/profile-layout'
 import { AccountSettingsCard } from './components/account-settings-card'

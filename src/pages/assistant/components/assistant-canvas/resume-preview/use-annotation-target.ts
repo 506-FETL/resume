@@ -4,7 +4,7 @@ import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { commentAnchorToRange } from '@/flows/review/threads/hooks/use-highlight-geometry'
+import { commentAnchorToRange } from '@/modules/review/flows/threads/hooks/use-highlight-geometry'
 import { rangeToVisiblePageRects } from '@/modules/review/ui/anchors/geometry'
 import {
   COMMENT_MEASUREMENT_SOURCE_SELECTOR,

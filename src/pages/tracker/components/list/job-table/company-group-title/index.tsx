@@ -1,4 +1,4 @@
-import { useCompanyFacts } from '@/flows/tracker/use-company-reads'
+import { useCompanyFacts } from '@/modules/tracker/flows/use-company-reads'
 import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { Skeleton } from '@/components/ui/skeleton'
 import { invalidateCompany } from '@/store/tracker/company-reads'

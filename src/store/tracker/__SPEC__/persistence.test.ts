@@ -6,13 +6,16 @@ import {
   createTrackerAccountGuard,
 } from '@/store/tracker/account-scope'
 import useUserStore, { type SupabaseUser } from '@/store/user'
-import { workflowReads, workflowCommands } from '@/composition/tracker/jobs'
+import {
+  workflowReads,
+  workflowCommands,
+} from '@/modules/tracker/adapters/jobs-service'
 import { job, date } from './jobs'
 import store from '../state'
 import { showFocusedTrackerJobs } from '../focus-route'
 import { WORKFLOW_SAVE_DELAY } from '../workflow-save/values'
 
-vi.mock('@/composition/tracker/jobs', () => ({
+vi.mock('@/modules/tracker/adapters/jobs-service', () => ({
   workflowReads: { getTrackerJobPage: vi.fn(), getTrackerJobCounts: vi.fn() },
   workflowCommands: { updateCompany: vi.fn(), deleteCompany: vi.fn() },
 }))

@@ -13,11 +13,11 @@ const api = vi.hoisted(() => ({
   error: vi.fn(),
 }))
 
-vi.mock('@/flows/identity/hooks/use-current-user', () => ({
+vi.mock('@/modules/identity/flows/hooks/use-current-user', () => ({
   default: api.user,
 }))
 
-vi.mock('@/flows/model/components/quota/use-ai-quota', () => ({
+vi.mock('@/modules/model/flows/components/quota/use-ai-quota', () => ({
   useAiQuota: api.quota,
 }))
 

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
-import { updateProfile } from '@/composition/identity/profile'
+import { updateProfile } from '@/modules/identity/adapters/profile-service'
 import { toast } from 'sonner'
 import { useProfileField } from '../use-profile-field'
 
-vi.mock('@/composition/identity/profile', () => ({
+vi.mock('@/modules/identity/adapters/profile-service', () => ({
   beginProfileEdit: (field: string) => ({
     field,
     owner: 'owner',

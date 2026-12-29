@@ -1,5 +1,5 @@
 import type { User } from '@supabase/supabase-js'
-import { UpdatePasswordDialog } from '@/flows/identity/components/update-password-dialog'
+import { UpdatePasswordDialog } from '@/modules/identity/flows/components/update-password-dialog'
 import {
   LoginRow,
   LoginSection,

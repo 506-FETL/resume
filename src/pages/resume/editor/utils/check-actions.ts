@@ -6,8 +6,8 @@ import { toast } from 'sonner'
 import {
   checkIssueSignature,
   createCheckPatch,
-} from '@/composition/optimization/content-check'
-import { updatePreparation } from '@/modules/optimization/public/preparation'
+} from '@/modules/optimization/application/content-check'
+import { updatePreparation } from '@/modules/optimization/adapters/preparation/storage'
 import useResumeStore from '@/store/resume/form'
 import useUserStore from '@/store/user'
 import { useResumeReviewStore } from '../review-store'
@@ -60,7 +60,9 @@ export async function runProofreading() {
   })
 
   try {
-    const { proofreadResume } = await import('@/flows/optimization/proofread')
+    const { proofreadResume } =
+      await import('@/modules/optimization/flows/proofread')
+
     const issues = await proofreadResume(snapshot, controller)
 
     if (request !== controller || !isCurrent(state.identity)) return

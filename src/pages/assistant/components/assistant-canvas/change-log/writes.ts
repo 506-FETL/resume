@@ -2,20 +2,20 @@ import {
   replayRecordedEdits,
   type RecordedEdit,
 } from '@/modules/assistant/application/run/change-history'
-import { writeField } from '@/flows/assistant/tools/document-actions'
-import { recordAppliedAiEvidence } from '@/composition/optimization/evidence'
+import { writeField } from '@/modules/assistant/flows/tools/document-actions'
+import { recordAppliedAiEvidence } from '@/modules/optimization/adapters/evidence-service'
 import {
   getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
-} from '@/flows/assistant/sessions'
+} from '@/modules/assistant/flows/sessions'
 import useUserStore from '@/store/user'
-import { resolveActiveResumeId } from '@/flows/assistant/active-resume'
+import { resolveActiveResumeId } from '@/modules/assistant/flows/active-resume'
 import { persistAssistantMessageUpdate } from '../../../runtime/message-persistence'
 import {
   assistantRunner,
   executeAssistantRun,
   getAssistantRun,
-} from '@/flows/assistant/tools/assistant-run'
+} from '@/modules/assistant/flows/tools/assistant-run'
 import useAssistantStore from '../../../store'
 
 export function replayChanges(edits: RecordedEdit[], undo: boolean) {

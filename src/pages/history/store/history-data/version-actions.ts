@@ -3,8 +3,8 @@ import {
   createResumeHistoryVersion,
   deleteResumeHistoryVersion,
   updateResumeHistoryVersion,
-} from '@/composition/resume/history/commands'
-import { restoreResumeHistoryVersion } from '@/composition/template/resume-history'
+} from '@/modules/resume/adapters/history/commands'
+import { restoreResumeHistoryVersion } from '@/modules/template/application/resume-history'
 import type { ResumeHistoryVersionRecord } from '@/modules/resume/contracts/history'
 import { toast } from 'sonner'
 import {

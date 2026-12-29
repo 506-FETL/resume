@@ -3,7 +3,7 @@ import { subscribeResumeReadChanges } from '../../application/read-events'
 import { saveResumeDocument } from '../supabase/document'
 import { versionRow } from '../history/__SPEC__/fixtures'
 import { createResumeHistoryVersion } from '../history/mutations'
-import { projectWorkspaceChanges } from '@/flows/workspace/project-changes'
+import { projectWorkspaceChanges } from '@/app/runtime/workspace/project-changes'
 import { listenLocally } from '@/modules/workspace/adapters/changes'
 
 const { rpc, insert } = vi.hoisted(() => ({ rpc: vi.fn(), insert: vi.fn() }))

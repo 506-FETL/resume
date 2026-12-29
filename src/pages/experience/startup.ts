@@ -16,7 +16,10 @@ export function beginExperienceVisit(
 
     experiencePage.load().catch(() => {})
 
-    Promise.all([import('@/flows/experience/sources'), import('./store')])
+    Promise.all([
+      import('@/modules/experience/flows/sources'),
+      import('./store'),
+    ])
       .then(([sources, { useExperiencePageStore }]) => {
         const data = sources.useExperienceSourcesStore.getState()
 

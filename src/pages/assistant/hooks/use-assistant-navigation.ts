@@ -13,19 +13,19 @@ import {
   getHistoricalMessage,
   listMessages,
   loadConversationSummary,
-} from '@/composition/assistant/conversations'
+} from '@/modules/assistant/application/conversations-service'
 import { CONVERSATION_BOTTOM_TARGET } from '../const'
 import {
   loadAssistantMessages,
   useConversationReadScope,
 } from './conversation/conversation-reads'
 import { getErrorMessage } from '@/utils/error'
-import { useExperienceSourcesStore } from '@/flows/experience/sources'
+import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
 import useAssistantStore, { cancelActiveAssistantRun } from '../store'
 import {
   clearLastConversationId,
   writeLastConversationId,
-} from '@/flows/assistant/sessions'
+} from '@/modules/assistant/flows/sessions'
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false

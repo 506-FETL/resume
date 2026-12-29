@@ -15,15 +15,15 @@ import {
   createResumeFromSnapshot,
   findPreparedCloudResume,
 } from '@/modules/resume/adapters/supabase/create-snapshot'
-import { ensureCloudResumeTemplateBinding } from '@/composition/library/cloud-documents'
+import { ensureCloudResumeTemplateBinding } from '@/modules/library/adapters/cloud-documents'
 import { deleteOwnedResumes } from '../deletion'
-import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
-import { browserResumePersistence } from '@/flows/resume/creation/template/browser-persistence'
-import { fetchVariantTree } from '@/composition/optimization/lineage'
+import { resolveTemplateBinding } from '@/modules/template/application/lazy-defaults'
+import { browserResumePersistence } from '@/modules/resume/flows/creation/template/browser-persistence'
+import { fetchVariantTree } from '@/modules/optimization/adapters/lineage-service'
 import {
   changeCreationAccount,
   takeCreatedResumeInitialization,
-} from '@/composition/resume/document/initialization'
+} from '@/modules/resume/adapters/automerge/initialization'
 
 vi.mock('@/store/user', () => ({
   default: {

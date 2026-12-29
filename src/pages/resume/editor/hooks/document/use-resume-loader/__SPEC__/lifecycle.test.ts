@@ -21,11 +21,11 @@ const io = vi.hoisted(() => ({
 vi.mock('@/store/resume/form', () => ({ default: { getState: () => io.form } }))
 vi.mock('@/store/resume/config', () => ({ default: { getState: () => io } }))
 
-vi.mock('@/flows/collaboration/session', () => ({
+vi.mock('@/modules/collaboration/flows/session', () => ({
   useCollaborationStore: { getState: () => io },
 }))
 
-vi.mock('@/modules/resume/public/library-events', () => ({
+vi.mock('@/modules/resume/adapters/supabase/library-events', () => ({
   subscribeToResumeConfigUpdates: io.subscribe,
 }))
 

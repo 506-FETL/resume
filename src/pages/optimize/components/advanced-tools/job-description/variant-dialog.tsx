@@ -1,7 +1,7 @@
-import type { JdVariantDialogProps } from '@/flows/optimization/components/jd-variant/components/generator-dialog'
+import type { JdVariantDialogProps } from '@/modules/optimization/flows/components/jd-variant/components/generator-dialog'
 import { useLayoutEffect } from 'react'
-import { JdVariantDialog } from '@/flows/optimization/components/jd-variant/components/generator-dialog'
-import useJdVariantStore from '@/flows/optimization/variants'
+import { JdVariantDialog } from '@/modules/optimization/flows/components/jd-variant/components/generator-dialog'
+import useJdVariantStore from '@/modules/optimization/flows/variants'
 
 export default function VariantDialog(props: JdVariantDialogProps) {
   const { open, parentResumeId } = props

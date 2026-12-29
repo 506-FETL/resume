@@ -18,9 +18,9 @@ import {
   SidebarMenuItem,
   SidebarTrigger,
 } from '@/components/ui/sidebar'
-import { readAssistantCanvasPreferences } from '@/store/assistant/preferences/canvas-preferences'
-import { CHAT_MIN_WIDTH } from '@/store/assistant/preferences/preferences'
-import { isWinterSeason } from '@/store/assistant/preferences/winter-season'
+import { readAssistantCanvasPreferences } from '@/modules/assistant/store/preferences/canvas-preferences'
+import { CHAT_MIN_WIDTH } from '@/modules/assistant/store/preferences/preferences'
+import { isWinterSeason } from '@/modules/assistant/store/preferences/winter-season'
 
 export function AssistantMessagesSkeleton() {
   return (

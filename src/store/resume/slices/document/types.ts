@@ -1,7 +1,7 @@
 import type {
   OpenedDocument,
   DocumentSource,
-} from '@/composition/resume/document/open'
+} from '@/modules/resume/adapters/open-document'
 import type { EditorMode, ResumeLoadResult } from '../../helpers/sync-service'
 
 export interface DocumentSlice {

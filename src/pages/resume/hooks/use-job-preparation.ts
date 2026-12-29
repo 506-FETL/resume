@@ -1,13 +1,13 @@
-import { bindJobResume } from '@/flows/tracker/job-context'
+import { bindJobResume } from '@/modules/tracker/flows/job-context'
 import {
   useJobContextStore,
   type JobContext,
 } from '@/store/tracker/job-context'
 import useResumeListStore from '@/store/resume-library'
 import type { ResumeItem } from '@/store/resume-library/items/item'
-import { prepareVariantInput } from '@/flows/optimization/components/jd-variant/hooks/use-generator'
+import { prepareVariantInput } from '@/modules/optimization/flows/components/jd-variant/hooks/use-generator'
 import { isResumeLibrary } from '@/routes/policy'
-import useShareStore from '@/flows/share/store'
+import useShareStore from '@/modules/share/flows/store'
 import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,

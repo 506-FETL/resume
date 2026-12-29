@@ -9,7 +9,7 @@ import { planRemoteFormSync } from '@/modules/resume/application/document/form-r
 import { classifyLeaf } from '@/modules/resume/application/document/classify-leaf'
 import { buildWriteOps } from '@/modules/resume/application/document/write-plan'
 import { applyWriteOpsDefault } from '../apply-write-ops'
-import { mapCaretByDiff } from '@/flows/collaboration/hooks/collab/text-caret-diff'
+import { mapCaretByDiff } from '@/modules/collaboration/flows/hooks/collab/text-caret-diff'
 
 it('两份脱机副本并发修改姓名的首尾，合并及重新打开后保留两边输入', () => {
   const basics = { name: '知秋' }

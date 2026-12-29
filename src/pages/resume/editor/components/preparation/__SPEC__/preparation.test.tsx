@@ -25,7 +25,7 @@ const model = vi.hoisted(() => ({
   updateForm: vi.fn(),
 }))
 
-vi.mock('@/flows/optimization/preparation/hooks', () => ({
+vi.mock('@/modules/optimization/flows/preparation/hooks', () => ({
   usePreparationRecord: () => model,
 }))
 

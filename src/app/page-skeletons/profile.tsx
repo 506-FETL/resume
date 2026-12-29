@@ -1,4 +1,4 @@
-import { QuotaCardSkeleton } from '@/flows/model/components/quota/skeleton'
+import { QuotaCardSkeleton } from '@/modules/model/flows/components/quota/skeleton'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   LoginRow,

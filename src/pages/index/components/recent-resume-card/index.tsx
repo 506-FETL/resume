@@ -5,7 +5,7 @@ import { createDeferredComponent } from '@/components/deferred-content'
 import { PaperSkeleton } from '@/components/loading-skeleton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { RESUME_BADGE_COLORS } from '@/flows/template/preview/badge'
+import { RESUME_BADGE_COLORS } from '@/modules/template/flows/preview/badge'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { loadComponent } from '@/lib/loading/load-component'
 import { preloadComponent } from '@/lib/loading/preload-component'
@@ -18,7 +18,8 @@ const editor = preloadComponent(
 )
 
 const loadPreview = loadComponent(
-  () => import('@/flows/template/preview/components/resume-focus-preview'),
+  () =>
+    import('@/modules/template/flows/preview/components/resume-focus-preview'),
   'default',
   'resume-focus-preview',
 )

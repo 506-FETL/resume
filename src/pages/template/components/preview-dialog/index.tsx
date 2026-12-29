@@ -24,7 +24,7 @@ import type {
   TemplateCatalogItem,
 } from '@/modules/template/contracts/source'
 import { useTemplatePageStore } from '../../store'
-import { prefetchTemplatePreview } from '@/flows/template/catalog/utils'
+import { prefetchTemplatePreview } from '@/modules/template/flows/catalog/utils'
 
 const previewSkeleton = <PreviewPlaceholder />
 
@@ -109,7 +109,7 @@ export default function TemplatePreviewDialog() {
 
     prefetchTemplatePreview(target, example).catch(() => {})
 
-    import('@/modules/template/public/catalog')
+    import('@/modules/template/adapters/source')
       .then(({ resumeTemplateSource }) =>
         resumeTemplateSource.getTemplateCatalogEntry(target.templateId, {
           force,

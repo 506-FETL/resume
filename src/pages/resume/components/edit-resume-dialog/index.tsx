@@ -82,7 +82,7 @@ export default function EditResumeDialog({
 
       if (isOfflineResumeId(before.resume_id)) {
         const { updateOfflineResumeMeta } =
-          await import('@/modules/resume/public/offline-changes')
+          await import('@/modules/resume/adapters/indexeddb/mutations')
 
         if (!isCurrent()) return
 
@@ -96,7 +96,7 @@ export default function EditResumeDialog({
         )
       } else {
         const { updateResumeLibraryMeta } =
-          await import('@/modules/resume/public/library-events')
+          await import('@/modules/resume/adapters/supabase/library-events')
 
         if (!isCurrent()) return
 

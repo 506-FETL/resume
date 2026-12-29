@@ -24,11 +24,11 @@ vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: api.reduced,
 }))
 
-vi.mock('@/flows/experience/library/use-source-list', () => ({
+vi.mock('@/modules/experience/flows/library/use-source-list', () => ({
   useSourceList: api.list,
 }))
 
-vi.mock('@/flows/experience/upload/deferred-dialog', () => ({
+vi.mock('@/modules/experience/flows/upload/deferred-dialog', () => ({
   DeferredExperienceUploadDialog: { preload: vi.fn() },
 }))
 
@@ -36,7 +36,7 @@ vi.mock('../../source-detail', () => ({
   default: ({ sourceId }: { sourceId: string }) => <div>正文 {sourceId}</div>,
 }))
 
-vi.mock('@/flows/experience/sources', async () => ({
+vi.mock('@/modules/experience/flows/sources', async () => ({
   useExperienceSourcesStore: (await import('zustand')).create(() => ({
     pages: {},
     stalePages: {},

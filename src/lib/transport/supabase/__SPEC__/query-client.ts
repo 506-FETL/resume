@@ -1,4 +1,4 @@
-import { projectWorkspaceChanges } from '@/flows/workspace/project-changes'
+import { projectWorkspaceChanges } from '@/app/runtime/workspace/project-changes'
 import { beforeEach, vi } from 'vitest'
 
 const { db, bucket, notify, changed, resolveRequest } = vi.hoisted(() => {

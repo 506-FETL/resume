@@ -12,7 +12,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import { readCloudResumeType } from '@/composition/resume/content/cloud-reads'
+import { readCloudResumeType } from '@/modules/resume/adapters/supabase/cloud-reads'
 import useCurrentResumeStore from '@/store/resume/current'
 import useAssistantStore from '../../../store'
 

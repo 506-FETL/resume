@@ -10,7 +10,7 @@ import type { ExperienceSource } from '@/modules/experience/contracts/types'
 import {
   formatSourceDate,
   STATUS_LABEL,
-} from '@/flows/experience/library/utils'
+} from '@/modules/experience/flows/library/utils'
 import { cn } from '@/lib/utils'
 import { fileMark } from '@/modules/experience/ui/source-icon/file-mark'
 import SourceIcon from '@/modules/experience/ui/source-icon'

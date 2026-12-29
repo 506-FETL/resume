@@ -1,11 +1,11 @@
-import { getOfflineResumeSummariesByIds } from '@/modules/resume/public/offline-reads'
+import { getOfflineResumeSummariesByIds } from '@/modules/resume/adapters/indexeddb/summaries'
 import {
   getResumeLibraryOptionsPage,
   getResumeLibraryPage,
-} from '@/modules/resume/public/catalog'
+} from '@/modules/resume/adapters/supabase/catalog/library'
 import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/resume/contracts/catalog'
-import { getCurrentUser } from '@/modules/identity/public/session'
-import { accountIdentity } from '@/modules/identity/public/account'
+import { readSessionUser as getCurrentUser } from '@/lib/transport/supabase/session'
+import { accountIdentity } from '@/modules/identity/adapters/account'
 import { getErrorMessage } from '@/utils/error'
 import type { ResumeItem } from '../items/item'
 import { compareResumes } from '../listing/queries'

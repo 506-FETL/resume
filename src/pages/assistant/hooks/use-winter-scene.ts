@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { isWinterSeason } from '@/store/assistant/preferences/winter-season'
+import { isWinterSeason } from '@/modules/assistant/store/preferences/winter-season'
 import useAssistantStore from '../store'
 
 export function useWinterScene() {

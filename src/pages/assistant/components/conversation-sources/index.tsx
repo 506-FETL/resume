@@ -18,14 +18,14 @@ import {
 } from '@/components/ui/collapsible'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
-import { ExperienceSourcePicker } from '@/flows/experience/library'
+import { ExperienceSourcePicker } from '@/modules/experience/flows/library'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import {
   getExperienceRelations,
   setExperienceRelations,
-} from '@/modules/experience/public/sources'
+} from '@/modules/experience/adapters/remote/api'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import { useExperienceSourcesStore } from '@/flows/experience/sources'
+import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
 import { getErrorMessage } from '@/utils/error'
 import useUserStore from '@/store/user'
 import { useSourceScope } from '../../hooks/composer/use-source-scope'

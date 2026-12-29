@@ -54,7 +54,7 @@ vi.mock('@/store/tracker/job-context', async () => ({
   })),
 }))
 
-vi.mock('@/flows/tracker/job-context', () => ({
+vi.mock('@/modules/tracker/flows/job-context', () => ({
   readJobContextDescription: api.read,
 }))
 

@@ -4,7 +4,7 @@ import type {
 } from '@/modules/assistant/contracts/types'
 import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
 import type { ExperienceFileTurn } from '@/modules/assistant/application/agent/reading/experience-file-input'
-import { prepareConversationContext } from '@/flows/assistant/conversation'
+import { prepareConversationContext } from '@/modules/assistant/flows/conversation'
 
 export async function retryFileAnswer(
   files: ExperienceFileTurn,
@@ -14,7 +14,7 @@ export async function retryFileAnswer(
   resumeId: string | null,
   signal: AbortSignal,
 ) {
-  const { runAgent } = await import('@/flows/assistant/tools/register')
+  const { runAgent } = await import('@/modules/assistant/flows/tools/register')
 
   const { messages, summary } = await prepareConversationContext(
     user.conversationId,

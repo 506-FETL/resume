@@ -20,7 +20,7 @@ const auth = vi.hoisted(() => ({
 }))
 
 vi.mock(
-  import('@/modules/identity/public/session'),
+  import('@/modules/identity/adapters/supabase/auth'),
   async (importOriginal) => ({
     ...(await importOriginal()),
     SignInWithEmailAndPassword: auth.signIn,

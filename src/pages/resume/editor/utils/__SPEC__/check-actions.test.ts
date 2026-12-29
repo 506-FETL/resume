@@ -22,7 +22,7 @@ const api = vi.hoisted(() => ({
   signature: vi.fn(),
 }))
 
-vi.mock('@/flows/optimization/proofread', () => ({
+vi.mock('@/modules/optimization/flows/proofread', () => ({
   proofreadResume: api.proofread,
 }))
 

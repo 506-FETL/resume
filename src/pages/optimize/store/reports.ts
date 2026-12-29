@@ -4,12 +4,12 @@ import type { ResumeReportLabel as AtsResumeLabel } from '@/modules/resume/contr
 import type { AtsResumeOption, ResumeSource } from './picker-queries'
 import type { createAtsResumeOptions } from './resume-options'
 import { toast } from 'sonner'
-import { bindSuggestionAdoption } from '@/composition/optimization/suggestions'
+import { bindSuggestionAdoption } from '@/modules/optimization/application/suggestions-service'
 import {
   getAtsReport,
   readLatestAtsSelection,
   setChecklistProgress,
-} from '@/composition/optimization/reports'
+} from '@/modules/optimization/adapters/reports-service'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils/error'
 
@@ -58,17 +58,13 @@ export function createAtsReports(
       owner === useUserStore.getState().currentUser?.id
   }
 
-  const {
-    normalizeReport,
-    adoptSuggestions,
-    appliedSuggestionDrafts,
-    inspectProgress,
-  } = bindSuggestionAdoption({
-    guard: guardAccount,
-    visible: () => get().currentAtsConfig,
-    cachedFindings: (id) => reports.get(id)?.findings,
-    confirm: (id, findings) => confirmProgress('findings', findings, id),
-  })
+  const { normalizeReport, adoptSuggestions, appliedSuggestionDrafts } =
+    bindSuggestionAdoption({
+      guard: guardAccount,
+      visible: () => get().currentAtsConfig,
+      cachedFindings: (id) => reports.get(id)?.findings,
+      confirm: (id, findings) => confirmProgress('findings', findings, id),
+    })
 
   const select = (
     id: string | null,
@@ -276,7 +272,6 @@ export function createAtsReports(
     },
     acceptReport,
     appliedSuggestionDrafts,
-    inspectProgress,
     adoptSuggestions,
     setChecklistItem: async (id: string, done: boolean) => {
       const scope = generation

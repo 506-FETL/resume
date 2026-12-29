@@ -1,10 +1,10 @@
-import { readAssistantCanvasPreferences } from '@/store/assistant/preferences/canvas-preferences'
+import { readAssistantCanvasPreferences } from '@/modules/assistant/store/preferences/canvas-preferences'
 import useAssistantStore from '../../../store'
 import type { AiUserReference } from '@/modules/assistant/contracts/types'
 import { Archive, Briefcase, FileText, Plus, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { ExperienceSourcePicker } from '@/flows/experience/library/source-picker'
+import { ExperienceSourcePicker } from '@/modules/experience/flows/library/source-picker'
 import { useComposerContext } from '../../../hooks/composer/use-composer-context'
 import type { ExperienceSourceReference } from '@/modules/experience/contracts/types'
 import {

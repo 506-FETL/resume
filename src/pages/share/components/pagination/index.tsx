@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { SHARE_PAGE_SIZE } from '@/modules/share/contracts/management'
-import useShareStore from '@/flows/share/store'
+import useShareStore from '@/modules/share/flows/store'
 import { SHARE_LIST_ID } from '../../const'
 
 export default function SharePagination() {

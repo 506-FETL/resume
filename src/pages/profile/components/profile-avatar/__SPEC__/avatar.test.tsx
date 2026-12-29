@@ -4,14 +4,14 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import { ProfileAvatar } from '..'
 import { MAX_AVATAR_SIZE } from '../../../const'
-import { changeAvatar } from '@/composition/identity/profile'
+import { changeAvatar } from '@/modules/identity/adapters/profile-service'
 import { createCroppedImageFile } from '@/lib/media/crop-image'
 
-vi.mock('@/flows/identity/components/current-user-avatar', () => ({
+vi.mock('@/modules/identity/flows/components/current-user-avatar', () => ({
   CurrentUserAvatar: () => null,
 }))
 
-vi.mock('@/composition/identity/profile', () => ({
+vi.mock('@/modules/identity/adapters/profile-service', () => ({
   beginProfileEdit: (field: string) => ({
     field,
     owner: 'owner',

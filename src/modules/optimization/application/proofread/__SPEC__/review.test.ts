@@ -4,12 +4,12 @@ import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snaps
 import {
   buildProofreadFields,
   proofreadResume,
-} from '@/flows/optimization/proofread'
+} from '@/modules/optimization/flows/proofread'
 import { validateProofreadResponse } from '../../../domain/checks/proofread/response'
 
 const { callLLM } = vi.hoisted(() => ({ callLLM: vi.fn() }))
 
-vi.mock('@/flows/model/client', () => ({ callLLM }))
+vi.mock('@/modules/model/flows/client', () => ({ callLLM }))
 
 const text =
   '前端 团队协做 developement Javscript JS Javscript-x Javscript GitHub github 参与 20'

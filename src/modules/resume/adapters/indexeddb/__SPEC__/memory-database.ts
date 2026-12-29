@@ -127,7 +127,7 @@ vi.mock('@/modules/resume/adapters/supabase/form', () => ({
   verifyOfflineResumeTarget: verifyTarget,
 }))
 
-vi.mock('@/modules/resume/public/catalog', () => ({
+vi.mock('@/modules/resume/adapters/supabase/catalog/summaries', () => ({
   getResumeSummaries: cloud.getResumeSummaries,
 }))
 
@@ -138,11 +138,11 @@ vi.mock('@/modules/resume/adapters/supabase/get-by-id', () => ({
   readCloudResumeSection: cloud.getResumeById,
 }))
 
-vi.mock('@/modules/resume/public/library-events', () => ({
+vi.mock('@/modules/resume/adapters/supabase/library-events', () => ({
   updateResumeLibraryMeta: cloud.updateResumeLibraryMeta,
 }))
 
-vi.mock('@/composition/template/default-selection', () => ({
+vi.mock('@/modules/template/application/default-selection', () => ({
   resolveDefaultTemplateBinding: async () => binding,
 }))
 

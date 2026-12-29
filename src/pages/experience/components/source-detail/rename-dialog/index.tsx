@@ -14,7 +14,7 @@ import {
   ExperienceSourceError,
   type ExperienceSource,
 } from '@/modules/experience/contracts/types'
-import { useExperienceSourcesStore } from '@/flows/experience/sources'
+import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
 
 export function RenameSourceDialog({
   sourceId,

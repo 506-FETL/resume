@@ -7,11 +7,11 @@ import {
   loadAssistantConversations,
   readLatestMessages,
   resetConversationReads,
-} from '@/composition/assistant/conversations'
+} from '@/modules/assistant/application/conversations-service'
 import useUserStore from '@/store/user'
 import useAssistantStore, { cancelActiveAssistantRun } from '../../store'
-import { mergeConversations } from '@/store/assistant/slices/history-slice'
-import { readLastConversationId } from '@/flows/assistant/sessions'
+import { mergeConversations } from '@/modules/assistant/store/slices/history-slice'
+import { readLastConversationId } from '@/modules/assistant/flows/sessions'
 
 export const useConversationReadScope = create(() => ({
   owner: useUserStore.getState().currentUser?.id ?? null,

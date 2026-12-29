@@ -69,7 +69,7 @@ export async function deleteResumes(
     syncing: (id) => get().syncingIds.has(id),
     removeCloud: async (owner, items, active) => {
       const { deleteOwnedResumes } =
-        await import('@/modules/resume/public/cloud-changes')
+        await import('@/modules/resume/adapters/supabase/deletion')
 
       if (!active()) return []
 
@@ -103,7 +103,7 @@ export async function deleteResumes(
     },
     removeLocal: async (targets, available) => {
       const { deleteOfflineResumes } =
-        await import('@/modules/resume/public/offline-changes')
+        await import('@/modules/resume/adapters/indexeddb/mutations')
 
       if (!current()) return []
 
@@ -184,7 +184,7 @@ export async function deleteResumes(
 
   async function undo() {
     const { undoOfflineDeletion } =
-      await import('@/modules/resume/public/offline-changes')
+      await import('@/modules/resume/adapters/indexeddb/mutations')
 
     if (!current()) throw new Error('登录状态已改变')
 

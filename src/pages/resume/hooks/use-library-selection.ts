@@ -1,5 +1,5 @@
 import type { ResumeDeletionTarget } from '@/modules/resume/contracts/deletion'
-import { deleteLibraryResumes } from '@/flows/resume/delete-library-resumes'
+import { deleteLibraryResumes } from '@/modules/resume/flows/delete-library-resumes'
 import {
   useCallback,
   useLayoutEffect,

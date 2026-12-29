@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import { createDashboardResource } from '../resource-store'
 import { EMPTY_DASHBOARD_JOBS } from '../jobs'
-import { workspaceQueries } from '@/composition/workspace/insights'
+import { workspaceQueries } from '@/modules/workspace/adapters/insights-service'
 import type { WorkspaceInsights } from '@/modules/workspace/contracts/insights'
 
 const rpc = vi.hoisted(() => vi.fn())

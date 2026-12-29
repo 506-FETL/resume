@@ -2,12 +2,12 @@ import type { PreparationRecord } from '@/modules/optimization/domain/preparatio
 import type { ResumeCheckResult } from '@/modules/optimization/domain/checks/types'
 import { useEffect, useRef } from 'react'
 import { useDebouncedValue } from '@/hooks/timing/use-debounce'
-import { checkResume } from '@/composition/optimization/content-check'
-import { derivedEvidence } from '@/composition/optimization/evidence'
+import { checkResume } from '@/modules/optimization/application/content-check'
+import { derivedEvidence } from '@/modules/optimization/adapters/evidence-service'
 import {
   useDerivedMetadata,
   usePreparationRecord,
-} from '@/flows/optimization/preparation/hooks'
+} from '@/modules/optimization/flows/preparation/hooks'
 import { useEditorSnapshot } from '../document/use-editor-snapshot'
 import useResumeStore from '@/store/resume/form'
 import useUserStore from '@/store/user'

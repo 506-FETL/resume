@@ -1,7 +1,7 @@
-import { isOfflineResumeStoreEmpty } from '@/modules/resume/public/offline-storage'
+import { isOfflineResumeStoreEmpty } from '@/modules/resume/adapters/indexeddb/offline-storage'
 import { normalizeResumeLibraryQuery } from '@/modules/library/domain/search'
-import { getCurrentUser } from '@/modules/identity/public/session'
-import { accountIdentity } from '@/modules/identity/public/account'
+import { readSessionUser as getCurrentUser } from '@/lib/transport/supabase/session'
+import { accountIdentity } from '@/modules/identity/adapters/account'
 import { getErrorMessage } from '@/utils/error'
 import {
   getFilterTotal,

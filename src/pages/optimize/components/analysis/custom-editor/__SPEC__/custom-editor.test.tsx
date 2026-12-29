@@ -10,7 +10,7 @@ vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => true,
 }))
 
-vi.mock('@/flows/editor/rich-text/simple/simple-editor', () => ({
+vi.mock('@/modules/resume/rich-text/rich-text/simple/simple-editor', () => ({
   SimpleEditor: ({
     content,
     onChange,

@@ -120,7 +120,7 @@ export default function AdvancedTools() {
         job.resumeId === id &&
         job.jdText === undefined
       ) {
-        const description = import('@/flows/tracker/job-context').then(
+        const description = import('@/modules/tracker/flows/job-context').then(
           ({ readJobContextDescription }) => readJobContextDescription(job),
         )
 

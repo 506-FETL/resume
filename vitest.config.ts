@@ -49,10 +49,11 @@ export default defineConfig({
         },
         'src/lib/data/option-pages.ts': { lines: 90, branches: 65 },
         'src/lib/diagnostics.ts': { lines: 80, branches: 65 },
-        'src/flows/resume/creation/hooks/use-creation-flow/profile.ts': {
-          lines: 90,
-          branches: 75,
-        },
+        'src/modules/resume/flows/creation/hooks/use-creation-flow/profile.ts':
+          {
+            lines: 90,
+            branches: 75,
+          },
       },
       reporter: ['text-summary', 'html', 'json-summary', 'json'],
     },

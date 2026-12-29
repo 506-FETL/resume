@@ -9,14 +9,14 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command'
-import { listShareResumeOptions } from '@/modules/resume/public/catalog'
+import { listShareResumeOptions } from '@/modules/resume/adapters/supabase/catalog/share'
 import type { ShareResumeOption } from '@/modules/resume/contracts/catalog-options'
-import { useOptionPage } from '@/flows/resume/options/use-option-page'
-import { resumeOptionPages } from '@/flows/resume/options/pages'
+import { useOptionPage } from '@/modules/resume/flows/options/use-option-page'
+import { resumeOptionPages } from '@/modules/resume/flows/options/pages'
 import {
   OptionPagination,
   OptionResults,
-} from '@/flows/resume/options/option-results'
+} from '@/modules/resume/flows/options/option-results'
 
 function readResumePage(_target: string, keyword: string, offset: number) {
   return listShareResumeOptions(keyword, offset)

@@ -8,7 +8,7 @@ import useResumeListStore from '@/store/resume-library'
 import type { ResumeListState } from '@/store/resume-library/types'
 import type { ResumeItem } from '@/store/resume-library/items/item'
 import useCurrentResumeStore from '@/store/resume/current'
-import { RESUME_BADGE_COLORS } from '@/flows/template/preview/badge'
+import { RESUME_BADGE_COLORS } from '@/modules/template/flows/preview/badge'
 import { VariantBadge } from '../variant-badge'
 
 function readParent(state: ResumeListState, id: string) {

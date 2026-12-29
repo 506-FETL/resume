@@ -4,6 +4,8 @@
 
 ## 当前工作
 
+[架构瘦身与富文本协作根治](specs/2026-12-29-architecture-simplification-design.md)的进度见[实施计划](plans/2026-12-29-architecture-simplification.md)。
+
 [PR 审查与主分支自动发布](specs/2026-12-25-automatic-production-design.md)的进度见[实施记录](plans/2026-12-25-automatic-production.md)。
 
 [工程整理第四阶段](specs/2026-12-24-engineering-phase-4-design.md)只调整文档。范围和验收结果见[实施记录](plans/2026-12-24-engineering-phase-4.md)。

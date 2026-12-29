@@ -7,7 +7,7 @@ const success = vi.hoisted(() => vi.fn())
 
 vi.mock('sonner', () => ({ toast: { success } }))
 
-vi.mock('@/flows/experience/sources', async () => {
+vi.mock('@/modules/experience/flows/sources', async () => {
   const { createStore } = await import('zustand/vanilla')
 
   return {
@@ -15,7 +15,7 @@ vi.mock('@/flows/experience/sources', async () => {
   }
 })
 
-import { useExperienceSourcesStore as sources } from '@/flows/experience/sources'
+import { useExperienceSourcesStore as sources } from '@/modules/experience/flows/sources'
 
 const read = page.getState
 const a = { id: 'a', updatedAt: '2026-12-20T00:00:00Z', name: '笔记' }

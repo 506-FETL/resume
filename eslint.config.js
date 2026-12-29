@@ -177,6 +177,76 @@ export default defineConfig([
     },
   },
   {
+    files: ['src/modules/*/{contracts,domain}/**/*.{ts,tsx}'],
+    ignores: ['**/__SPEC__/**'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        'window',
+        'document',
+        'location',
+        'localStorage',
+        'sessionStorage',
+        'navigator',
+        'indexedDB',
+        'BroadcastChannel',
+        'fetch',
+        'XMLHttpRequest',
+        'WebSocket',
+        'Worker',
+      ],
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'Date',
+          property: 'now',
+          message: '纯领域规则不得直接读取系统时间，请由调用方传入。',
+        },
+        {
+          object: 'Math',
+          property: 'random',
+          message: '纯领域规则不得直接调用随机数，请由调用方传入。',
+        },
+      ],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@/pages/*',
+                '@/store/*',
+                '@/app/*',
+                '@/routes/*',
+                '@/lib/transport/*',
+                'react',
+                'react-dom',
+                'zustand',
+              ],
+              message:
+                '纯契约与领域规则不得依赖界面框架、状态库、路由或网络传输层。',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/{pages,components,store}/**/*.{ts,tsx}'],
+    ignores: ['**/__SPEC__/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.property.name='from'][arguments.0.value=/^(resume_config|resume_config_versions|automerge_documents|resume_yjs_states)$/]",
+          message:
+            '请通过简历模块的具名读写入口访问简历数据表，禁止页面或组件直查。',
+        },
+      ],
+    },
+  },
+  {
     files: codeFiles,
     plugins: { '@stylistic': stylistic },
     rules: {

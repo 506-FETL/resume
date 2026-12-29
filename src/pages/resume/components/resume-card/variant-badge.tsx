@@ -1,7 +1,7 @@
 import { GitBranch } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
-import { RESUME_BADGE_COLORS } from '@/flows/template/preview/badge'
+import { RESUME_BADGE_COLORS } from '@/modules/template/flows/preview/badge'
 
 export interface VariantBadgeProps {
   parentName: string | null

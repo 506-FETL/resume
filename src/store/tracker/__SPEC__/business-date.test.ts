@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
 import user, { type SupabaseUser } from '@/store/user'
-import { workflowCommands } from '@/composition/tracker/jobs'
+import { workflowCommands } from '@/modules/tracker/adapters/jobs-service'
 import { job } from './jobs'
 import store from '../state'
 
-vi.mock('@/composition/tracker/jobs', () => ({
+vi.mock('@/modules/tracker/adapters/jobs-service', () => ({
   workflowCommands: { updateCompany: vi.fn() },
   workflowReads: {
     getTrackerJobCounts: vi.fn(async () => ({

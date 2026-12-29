@@ -12,11 +12,11 @@ import {
   params,
   rich,
 } from './session-fixture'
-import { useCollaborationStore as useStore } from '@/flows/collaboration/session'
-import { connectDocumentSession } from '@/composition/collaboration/connections'
-import { cleanupSession } from '../../../../../store/collaboration/session/lifecycle/lifecycle'
-import { createHostConnector } from '../../../../../store/collaboration/session/host/host-connection'
-import type { SessionRuntime } from '../../../../../store/collaboration/session/types'
+import { useCollaborationStore as useStore } from '@/modules/collaboration/flows/session'
+import { connectDocumentSession } from '@/modules/collaboration/adapters/connections'
+import { cleanupSession } from '@/modules/collaboration/store/session/lifecycle/lifecycle'
+import { createHostConnector } from '@/modules/collaboration/store/session/host/host-connection'
+import type { SessionRuntime } from '@/modules/collaboration/store/session/types'
 
 function deferred<T>() {
   let resolve!: (result: T) => void, reject!: (reason: Error) => void

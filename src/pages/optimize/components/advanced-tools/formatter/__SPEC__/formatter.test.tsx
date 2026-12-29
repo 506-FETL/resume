@@ -30,7 +30,7 @@ vi.mock('@/store/user', async () => ({
   })),
 }))
 
-vi.mock('@/modules/resume/public/offline-changes', () => ({
+vi.mock('@/modules/resume/adapters/indexeddb/mutations', () => ({
   updateOfflineResume: api.offline,
 }))
 
@@ -102,18 +102,12 @@ afterEach(() => {
   vi.resetAllMocks()
 })
 
-it('手动修改后若简历已写而报告失败，重试只同步报告，保留实际写入内容', async () => {
-  api.combined.mockResolvedValueOnce({
-    data: {},
-    error: null,
-    progress: { status: 'pending' },
-  })
+it('手动修改后离线简历已写而报告失败，重试只同步报告，保留实际写入内容', async () => {
+  api.sync.mockImplementationOnce(async () => ({
+    basics: { ...resume.basics, name: '林澄' },
+  }))
 
-  api.sync.mockImplementationOnce(async (_resolve, _id, _plan, commit) => {
-    await commit({ p_user_id: 'reader', p_resume_id: 'resume' })
-
-    return { basics: { ...resume.basics, name: '林澄' } }
-  })
+  api.update.mockRejectedValueOnce(new Error('报告暂不可用'))
 
   show('online')
   fireEvent.click(button('编辑'))
@@ -126,23 +120,8 @@ it('手动修改后若简历已写而报告失败，重试只同步报告，保�
   fireEvent.click(button('保存到简历'))
 
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    '简历已保存，报告未同步',
+    '报告未同步，请核对正文后重试',
   )
-
-  expect(api.sync).toHaveBeenCalledWith(
-    expect.any(Function),
-    'resume',
-    expect.objectContaining({ keys: ['basics'] }),
-    expect.any(Function),
-  )
-
-  expect(api.sync.mock.calls[0][2].pending(resume)).toEqual([
-    expect.objectContaining({
-      path: ['basics', 'name'],
-      before: '林',
-      after: '林澄',
-    }),
-  ])
 
   const read = () =>
     state().currentAtsConfig?.findings.high[0].fix.suggestions[0]
@@ -153,17 +132,12 @@ it('手动修改后若简历已写而报告失败，重试只同步报告，保�
     state().appliedSuggestionDrafts(state().currentAtsConfig)?.['name:0'],
   ).toMatchObject({ after: '林澄', fixed: false })
 
-  expect(api.combined).toHaveBeenCalledOnce()
-  expect(api.update).not.toHaveBeenCalled()
+  expect(api.update).toHaveBeenCalledOnce()
   fireEvent.click(button('同步报告'))
   expect(await screen.findByText('已保存到简历')).toBeInTheDocument()
-  expect(api.update).toHaveBeenCalledOnce()
+  expect(api.update).toHaveBeenCalledTimes(2)
 
-  expect(api.update.mock.calls[0]).toEqual(
-    api.combined.mock.calls[0].slice(1, 3),
-  )
-
-  expect(api.update.mock.calls[0][1]).toEqual([
+  expect(api.update.mock.calls[1][1]).toEqual([
     expect.objectContaining({
       id: 'name',
       after: '林澄',

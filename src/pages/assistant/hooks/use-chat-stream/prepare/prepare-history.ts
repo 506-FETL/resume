@@ -1,12 +1,12 @@
 import type { AssistantSendTurn, HistoryRewrite, SendLifecycle } from '../types'
 import { rewriteHistory } from '@/modules/assistant/application/run/rewrite'
-import { checkRewriteSources } from '@/flows/assistant/run-sources'
+import { checkRewriteSources } from '@/modules/assistant/flows/run-sources'
 import { toast } from 'sonner'
-import type { AssistantRun } from '@/flows/assistant/tools/assistant-run'
+import type { AssistantRun } from '@/modules/assistant/flows/tools/assistant-run'
 import {
   listMessages,
   insertMessage,
-} from '@/composition/assistant/conversations'
+} from '@/modules/assistant/application/conversations-service'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils/error'
 import useAssistantStore, { cancelActiveAssistantRun } from '../../../store'

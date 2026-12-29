@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { prepareOptimizeReport } from '@/routes/optimization/prepare'
 import { useJobContextStore } from '@/store/tracker/job-context'
-import { JobContextBar } from '@/flows/tracker/components/job-context/bar'
+import { JobContextBar } from '@/modules/tracker/flows/components/job-context/bar'
 import { useEffect } from 'react'
 import { PageLayout } from '@/components/layout/page-layout'
 import AdvancedTools from './components/advanced-tools'

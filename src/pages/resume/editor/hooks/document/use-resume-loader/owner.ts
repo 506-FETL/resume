@@ -1,4 +1,4 @@
-import { preloadTemplate } from '@/flows/resume/preload-template'
+import { preloadTemplate } from '@/modules/resume/flows/preload-template'
 import type { RefObject } from 'react'
 import type { LoadedDocumentIdentity } from './route'
 import { hydrateLoadedAppearance } from './appearance'

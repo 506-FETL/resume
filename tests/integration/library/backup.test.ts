@@ -6,8 +6,8 @@ import {
   seed,
 } from '@/modules/resume/adapters/indexeddb/__SPEC__/memory-database'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
-import * as defaults from '@/composition/template/default-selection'
-import { downloadBackup } from '@/composition/library/local-documents'
+import * as defaults from '@/modules/template/application/default-selection'
+import { downloadBackup } from '@/modules/library/adapters/local-documents'
 
 const link = { href: '', download: '', click: vi.fn() }
 const snapshot = buildResumeSnapshot({ templateBinding: binding })
@@ -55,7 +55,7 @@ it('备份分包加载失败不读取、不补写旧稿，恢复后可以重试'
   vi.resetModules()
 
   const { downloadBackup: coldDownload } =
-    await import('@/composition/library/local-documents')
+    await import('@/modules/library/adapters/local-documents')
 
   seedLegacy()
 
@@ -63,7 +63,7 @@ it('备份分包加载失败不读取、不补写旧稿，恢复后可以重试'
   const tx = vi.spyOn(database, 'transaction')
   const resolve = vi.spyOn(defaults, 'resolveDefaultTemplateBinding')
 
-  vi.doMock('@/modules/resume/public/backup', () => {
+  vi.doMock('@/modules/resume/adapters/indexeddb/backup', () => {
     throw Error('分包不可用')
   })
 
@@ -74,7 +74,7 @@ it('备份分包加载失败不读取、不补写旧稿，恢复后可以重试'
     expect(tx).not.toHaveBeenCalled()
     expect(link.click).not.toHaveBeenCalled()
   } finally {
-    vi.doUnmock('@/modules/resume/public/backup')
+    vi.doUnmock('@/modules/resume/adapters/indexeddb/backup')
   }
 
   await coldDownload('old')

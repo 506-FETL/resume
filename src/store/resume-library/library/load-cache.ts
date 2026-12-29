@@ -1,11 +1,11 @@
 import {
   createOfflineResumeSearch,
-  getOfflineResumeLibraryIndex,
   getOfflineResumeLibraryGroups,
-} from '@/modules/resume/public/offline-reads'
+  getOfflineResumeLibraryIndex,
+} from '@/modules/resume/adapters/indexeddb/library-index'
 import { matchesResumeLibraryQuery } from '@/modules/library/domain/search'
 import type { ResumeLibraryCloudCounts } from '@/modules/resume/contracts/catalog'
-import { getResumeLibraryCounts } from '@/modules/resume/public/catalog'
+import { getResumeLibraryCounts } from '@/modules/resume/adapters/supabase/catalog/library'
 import {
   type LibraryQueryCache,
   createCompleteLibraryCache,
@@ -150,12 +150,12 @@ export async function readIndex(
   const request = Promise.all([
     query
       ? readLocalIndex(cache, query, getQueryCache(runtime, '')).then(
-          (local) => ({
-            all: local.all.length,
-            roots: local.roots.length,
-            variants: local.variantCount,
-            readyVariants: local.variants.length,
-            pending: local.pending.length,
+          (found) => ({
+            all: found.all.length,
+            roots: found.roots.length,
+            variants: found.variantCount,
+            readyVariants: found.variants.length,
+            pending: found.pending.length,
           }),
         )
       : getLocalGroups(cache).then((groups) => groups.counts),

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { setConfirmHandler } from '@/flows/assistant/confirmation'
+import { setConfirmHandler } from '@/modules/assistant/flows/confirmation'
 import type { ConfirmDecision } from '@/modules/assistant/contracts/confirmation'
 import useAssistantStore from '../store'
 

@@ -1,6 +1,13 @@
 import type { FormDataMap } from '@/modules/resume/contracts/fields'
 import type { CollaborationRole } from './session'
 
+export interface RichFieldMirrorUpdate {
+  sectionKey: keyof FormDataMap
+  relativePath: string
+  entryId?: string
+  html: string
+}
+
 export interface StartRichTextSession {
   resumeId: string
   sessionId: string
@@ -12,11 +19,19 @@ export interface StartRichTextSession {
   /** 仅全新 host 分享为 true；加入/重连为 false，避免重复种子化 */
   readSeed: () => FormDataMap | undefined
   seed: boolean
+  /** 房主文档级单写者回调：把变更的 Yjs fragment HTML 统一写回表单与 Automerge。 */
+  onHostMirror?: (updates: RichFieldMirrorUpdate[]) => void
 }
 
 export interface RichTextSessionStore {
   getState(): {
     start(params: StartRichTextSession): void
     stop(): void
+    syncExternalSection<K extends keyof FormDataMap>(
+      resumeId: string,
+      sectionKey: K,
+      prevSection: FormDataMap[K],
+      nextSection: FormDataMap[K],
+    ): void
   }
 }

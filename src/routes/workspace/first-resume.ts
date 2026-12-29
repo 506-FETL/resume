@@ -1,4 +1,4 @@
-import { bindOpening } from '@/flows/resume/first-open/handoff'
+import { bindOpening } from '@/app/first-open/handoff'
 import type { StoreApi } from 'zustand'
 import { paths } from '@/routes/policy'
 import { isEmptyLibrary } from '@/store/resume-library/selection/empty'

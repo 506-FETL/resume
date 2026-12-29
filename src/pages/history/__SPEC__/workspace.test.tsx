@@ -59,7 +59,7 @@ vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => runtime.reduce,
 }))
 
-vi.mock('@/flows/tracker/components/job-context/bar', () => ({
+vi.mock('@/modules/tracker/flows/components/job-context/bar', () => ({
   JobContextBar: () => null,
 }))
 
@@ -75,11 +75,14 @@ vi.mock('@/store/resume-library', () => ({
     }),
 }))
 
-vi.mock('@/flows/template/components/resume/scaled-readonly-preview', () => ({
-  default: ({ appearance }: { appearance: { basics: { name: string } } }) => (
-    <p>{appearance.basics.name}</p>
-  ),
-}))
+vi.mock(
+  '@/modules/template/flows/components/resume/scaled-readonly-preview',
+  () => ({
+    default: ({ appearance }: { appearance: { basics: { name: string } } }) => (
+      <p>{appearance.basics.name}</p>
+    ),
+  }),
+)
 
 const state = useHistoryStore.getState
 const scroll = vi.fn()

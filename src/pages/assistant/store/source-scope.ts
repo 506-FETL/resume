@@ -1,11 +1,9 @@
 import { freezeSourceScope } from '@/modules/assistant/domain/source-scope'
 import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
 import type { AiUserReference } from '@/modules/assistant/contracts/types'
-import {
-  readSourceCatalogPage,
-  getExperienceRelations,
-} from '@/modules/experience/public/sources'
-import { useExperienceSourcesStore } from '@/flows/experience/sources'
+import { readSourceCatalogPage } from '@/modules/experience/adapters/remote/source-catalog'
+import { getExperienceRelations } from '@/modules/experience/adapters/remote/api'
+import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
 import useUserStore from '@/store/user'
 import { restoreFileVersions } from './follow-up-sources'
 import type { AiMessage } from '@/modules/assistant/contracts/types'

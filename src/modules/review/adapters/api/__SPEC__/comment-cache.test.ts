@@ -3,13 +3,13 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   deleteCommentCache,
   readCommentCache,
-} from '@/composition/review/comment-cache'
+} from '@/modules/review/application/comment-cache-service'
 import { createCommentCache } from '../../../application/cache'
 import { serializeCommentCacheKey } from '../../../application/cache/keys'
 import type { CommentCacheEntry } from '../../../application/cache/types'
 import { cacheStorage } from '../cache-storage'
 import { ResumeCommentClient } from '../client'
-import { createCommentBootstrap } from '../../../../../flows/review/threads/hooks/use-comment-realtime/bootstrap'
+import { createCommentBootstrap } from '@/modules/review/flows/threads/hooks/use-comment-realtime/bootstrap'
 import { createResumeCommentStore } from '../../../ui/store/create-store'
 import {
   bootstrap,
@@ -18,7 +18,7 @@ import {
   raw,
   response,
   network,
-} from '../../../../../flows/review/threads/__SPEC__/fixtures'
+} from '@/modules/review/flows/threads/__SPEC__/fixtures'
 
 vi.mock('../client/transport/auth-token', () => ({
   getCommentAuthToken: async () => 'session',

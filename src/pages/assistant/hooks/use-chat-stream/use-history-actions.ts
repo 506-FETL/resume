@@ -17,11 +17,11 @@ import {
   getUserReferences,
   uniqueReferences,
 } from '@/modules/assistant/application/references'
-import type { AssistantSubmission } from '@/store/assistant/slices/composer-slice'
-import { resolveActiveResumeId } from '@/flows/assistant/active-resume'
+import type { AssistantSubmission } from '@/modules/assistant/store/slices/composer-slice'
+import { resolveActiveResumeId } from '@/modules/assistant/flows/active-resume'
 import { peekSourceScope } from '../../store/source-scope'
 import { freezeSourceScope } from '@/modules/assistant/domain/source-scope'
-import { assistantRunner as runner } from '@/flows/assistant/tools/assistant-run'
+import { assistantRunner as runner } from '@/modules/assistant/flows/tools/assistant-run'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils/error'
 import useAssistantStore from '../../store'

@@ -2,17 +2,17 @@ import type { useRunSend } from '../send/use-run-send'
 import { interruption } from '../response/interruption'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
-import { assistantRunner as runner } from '@/flows/assistant/tools/assistant-run'
+import { assistantRunner as runner } from '@/modules/assistant/flows/tools/assistant-run'
 import {
   getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
   updateConversationDraft,
-} from '@/flows/assistant/sessions'
+} from '@/modules/assistant/flows/sessions'
 import {
   saveMessageUpdate,
   keepUnsavedReply,
 } from '../../../runtime/message-persistence'
-import { recoverAssistantReply } from '@/flows/assistant/reply'
+import { recoverAssistantReply } from '@/modules/assistant/flows/reply'
 import useUserStore from '@/store/user'
 import { getErrorMessage } from '@/utils/error'
 import useAssistantStore from '../../../store'

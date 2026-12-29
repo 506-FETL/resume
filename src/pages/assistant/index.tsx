@@ -21,7 +21,7 @@ import useUserStore from '@/store/user'
 import { useFeatureGuidesStore } from '@/store/feature-guides'
 import { ErrorBoundary } from 'react-error-boundary'
 
-const AssistantGuide = lazy(() => import('@/flows/assistant/guide'))
+const AssistantGuide = lazy(() => import('@/modules/assistant/flows/guide'))
 
 export default function Assistant() {
   const owner = useUserStore((state) => state.currentUser?.id)

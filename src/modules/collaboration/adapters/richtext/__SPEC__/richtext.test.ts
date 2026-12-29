@@ -11,7 +11,7 @@ import {
 } from '../caret/caret-dedupe'
 import { buildEditorExtensions } from '../binding/collab-extensions'
 import { seedFragmentFromHtml } from '../document/seed'
-import useRichText, { useRichTextCollab } from '../../../public/editor-session'
+import useRichText, { useRichTextCollab } from '../editor-session'
 import { SupabaseYjsProvider } from '../transport/supabase-yjs-provider'
 import { RichTextCollabSession } from '../document/yjs-doc'
 
@@ -103,21 +103,26 @@ it('两个独立文档完成首次同步，后续增量和光标不回传，离�
   }
 })
 
-it('首次共享按字段注入富文本，重连有同伴时等待同步，提前停止取消初始化', () => {
+it('首次共享按字段注入富文本，重连有同伴时等待同步，提前停止取消初始化', async () => {
   vi.useFakeTimers()
 
   const room = createChannel()
 
   channel.mockReturnValue(room)
   get().start({ ...params, seed: false })
-  vi.advanceTimersByTime(800)
+  await vi.advanceTimersByTimeAsync(100)
+  room.status('SUBSCRIBED')
+  room.emit('sync', {})
+  await vi.advanceTimersByTimeAsync(2000)
   expect(getResumeFormData).not.toHaveBeenCalled()
+
   get().start(params)
   get().stop()
-  vi.advanceTimersByTime(800)
+  await vi.advanceTimersByTimeAsync(100)
   expect(getResumeFormData).not.toHaveBeenCalled()
+
   get().start(params)
-  vi.advanceTimersByTime(800)
+  await vi.advanceTimersByTimeAsync(50)
 
   const session = get().session!
   const content = session.getFieldFragment('self_evaluation.content')

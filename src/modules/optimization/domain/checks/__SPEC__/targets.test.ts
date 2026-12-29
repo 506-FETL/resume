@@ -10,7 +10,7 @@ import {
 } from '../../../adapters/checks/targets'
 import type { CheckTarget, ResumeCheckIssue } from '../types'
 import { findCheckTerms } from '../terms'
-import { checkResume } from '@/composition/optimization/content-check'
+import { checkResume } from '@/modules/optimization/application/content-check'
 
 const first = { entryId: 'a', companyName: '甲', workInfo: '开发 Javscript' }
 

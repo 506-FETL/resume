@@ -25,7 +25,7 @@ import {
 import { getSkillToolLabel } from '@/modules/assistant/ui/skills/presentation'
 import { isSkillTool } from '@/modules/assistant/application/skills/runtime'
 import { DURATION, EASE } from '@/lib/motion'
-import { getToolCategoryIcon } from '@/flows/assistant/components/ai/tool-icons'
+import { getToolCategoryIcon } from '@/modules/assistant/flows/components/ai/tool-icons'
 import useAssistantStore from '../../store'
 import { retryToolCall } from '../../tool-retry'
 import { TOOL_CANVAS_META } from '../../utils'

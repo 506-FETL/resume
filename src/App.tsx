@@ -4,8 +4,8 @@ import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useLocation, useRoutes } from 'react-router-dom'
 import routes from '~react-pages'
-import { authSession } from '@/flows/identity/components/auth-session/load'
-import { AuthRequired } from '@/flows/identity/components/auth-required'
+import { authSession } from '@/modules/identity/flows/components/auth-session/load'
+import { AuthRequired } from '@/modules/identity/flows/components/auth-required'
 import { PresencePage } from '@/components/motion/presence-item'
 import { MotionProvider } from '@/components/motion/motion-provider'
 import { dashboardShell } from '@/app/layout/workspace/load-dashboard-shell'
@@ -14,7 +14,7 @@ import { RouteSkeleton } from '@/app/route-skeleton'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
 import { DURATION, EASE } from '@/lib/motion'
-import { hasAuthCallback } from '@/composition/identity/callback'
+import { hasAuthCallback } from '@/modules/identity/adapters/callback'
 import { ACCOUNT_PAGES } from '@/routes/account/pages'
 import { describeRoute, paths } from '@/routes/policy'
 import { selectWorkspaceVisit } from '@/routes/visit'
@@ -22,15 +22,17 @@ import useUpgradeDialogStore from '@/store/upgrade-dialog'
 import useUserStore from '@/store/user'
 
 const JobContextGate = lazy(() =>
-  import('@/flows/tracker/components/job-context').then((module) => ({
+  import('@/modules/tracker/flows/components/job-context').then((module) => ({
     default: module.JobContextGate,
   })),
 )
 
 const UpgradeDialog = lazy(() =>
-  import('@/flows/model/components/quota/upgrade-dialog').then((module) => ({
-    default: module.UpgradeDialog,
-  })),
+  import('@/modules/model/flows/components/quota/upgrade-dialog').then(
+    (module) => ({
+      default: module.UpgradeDialog,
+    }),
+  ),
 )
 
 const loadRecoveryGate = () =>

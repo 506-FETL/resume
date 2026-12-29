@@ -1,12 +1,14 @@
-import { publicPaths } from './public-paths'
 import assert from 'node:assert/strict'
-import { test } from 'vitest'
-import { existsSync } from 'node:fs'
-import {
-  workspaceSources,
-  workspaceSourceChunk,
-} from '../../../scripts/workspace/chunks'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { posix } from 'node:path'
 import { ESLint } from 'eslint'
+import { test } from 'vitest'
+import {
+  workspaceSourceChunk,
+  workspaceSources,
+} from '../../../scripts/workspace/chunks'
 import {
   cycles,
   imports,
@@ -15,6 +17,7 @@ import {
   staticImports,
 } from '../../../scripts/architecture/import-graph'
 import { renderGuides } from '../../../src/guides/render'
+import { publicPaths } from './public-paths'
 
 const eslint = new ESLint()
 const rule = 'architecture/page-boundaries'
@@ -42,7 +45,7 @@ test('阻止共享层和其他页面直接引用页面私有模块，入口只�
       "const pages = import.meta.glob('/src/pages/**/*.tsx', { eager: true })",
     ],
     ['src/lib/example.ts', "import type { Job } from '@/pages/tracker/types'"],
-    ['src/flows/resume/index.ts', "export * from '../../pages/share/store'"],
+    ['src/modules/resume/index.ts', "export * from '../../pages/share/store'"],
     ['src/store/demo.ts', "export { state } from '@/pages/index/store'"],
     [
       'src/components/demo/index.tsx',
@@ -81,7 +84,7 @@ test('同页内部、共享模块、路由装配和普通路径均可正常使�
       'src/lib/example.ts',
       "import type { Job } from '@/modules/tracker/contracts/jobs'",
     ],
-    ['src/flows/share/index.ts', "export * from '@/store/share'"],
+    ['src/modules/share/index.ts', "export * from '@/store/share'"],
     ['src/components/example.ts', "import '@/components/ui/button'"],
     [
       'src/routes/share/manage.ts',
@@ -99,10 +102,88 @@ test('同页内部、共享模块、路由装配和普通路径均可正常使�
     assert.deepEqual(await inspect(file, source), [], source)
 })
 
-const { files, edges, packages } = readGraph()
+const { files, edges, unresolved } = readGraph()
 const graph = staticImports(edges)
 
-test('仅实际运行的静态依赖形成同步加载环，能识别别名和目录入口', () => {
+test('依赖图覆盖全部运行环境，动态和静态资源路径指向实际文件，API 配置不泄露私密环境变量', () => {
+  for (const root of [
+    'src/modules/',
+    'src/app/',
+    'server/',
+    'api/',
+    'supabase/functions/',
+  ])
+    assert.ok(
+      [...files].some((file) => file.startsWith(root)),
+      root,
+    )
+
+  const consumers: string[] = []
+  const generated = 'build/experience-file-view-config.json'
+
+  const runtime = unresolved.filter(({ to }) => to.startsWith('<computed>:'))
+
+  assert.deepEqual(runtime, [
+    {
+      from: 'src/lib/loading/load-component.ts',
+      kind: 'dynamic',
+      to: '<computed>:failedUrl.href',
+    },
+  ])
+
+  for (const { from, to } of unresolved) {
+    if (to.startsWith('<computed>:')) continue
+
+    const [path] = to.split(/[?#]/)
+
+    assert.match(path, /\.(css|scss|svg|md|json)$/, from)
+
+    const file = path.startsWith('@/')
+      ? 'src/' + path.slice(2)
+      : path.startsWith('/')
+        ? 'public' + path
+        : posix.join(posix.dirname(from), path)
+
+    if (file === generated) consumers.push(from)
+    else assert.ok(existsSync(file), from + ' → ' + file)
+  }
+
+  assert.deepEqual(consumers.sort(), [
+    'api/experience-file-view.mjs',
+    'api/workspace-start.ts',
+  ])
+
+  const cwd = mkdtempSync(posix.join(tmpdir(), 'api-config-'))
+
+  try {
+    execFileSync(
+      process.execPath,
+      [posix.resolve('scripts/deployment/build-file-view-config.mjs')],
+      {
+        cwd,
+        env: {
+          VITE_SUPABASE_URL: 'https://fixture.invalid',
+          VITE_SUPABASE_PUBLISHABLE_KEY: 'public',
+          VITE_PRIVATE: 'excluded',
+        },
+      },
+    )
+
+    assert.deepEqual(
+      JSON.parse(readFileSync(posix.join(cwd, generated), 'utf8')),
+      {
+        VITE_SUPABASE_URL: 'https://fixture.invalid',
+        VITE_SUPABASE_PUBLISHABLE_KEY: 'public',
+        VITE_EXPERIENCE_SOURCES_FUNCTION_REGION: null,
+        VITE_SUPABASE_FUNCTION_REGION: null,
+      },
+    )
+  } finally {
+    rmSync(cwd, { recursive: true, force: true })
+  }
+})
+
+test('无静态引用环，路由与页面之间无运行时循环加载', () => {
   const a = 'src/a.ts',
     b = 'src/b/index.ts',
     c = 'src/c.ts'
@@ -120,18 +201,13 @@ test('仅实际运行的静态依赖形成同步加载环，能识别别名和�
     ['static', 'type', 'dynamic'],
   )
 
-  const acyclic = staticImports([...refs, ...imports(c, "import './a'", paths)])
-
-  assert.deepEqual(cycles(acyclic), [])
-  assert.deepEqual([...reachable(acyclic, a)], [a, b])
-
   assert.deepEqual(
     cycles(staticImports([...refs, ...imports(b, "require('../a')", paths)])),
     [[a, b]],
   )
-})
 
-test('路由预加载与异步组件不能循环加载自身的入口', () => {
+  assert.deepEqual(cycles(graph), [])
+
   const runtime = staticImports(
     edges
       .filter(({ kind }) => kind !== 'type')
@@ -145,11 +221,7 @@ test('路由预加载与异步组件不能循环加载自身的入口', () => {
   assert.deepEqual(groups, [])
 })
 
-test('检查仓库的静态引用环', () => {
-  assert.deepEqual(cycles(graph), [])
-})
-
-test('公开首页和指南静态渲染不能引入应用状态或编辑器', () => {
+test('公开首页和指南静态渲染不能引入应用状态、业务模块或编辑器', () => {
   for (const entry of ['src/home/index.tsx', 'src/guides/render.tsx']) {
     assert.ok(files.has(entry))
 
@@ -189,7 +261,7 @@ test('公开页与原有站点地图逐项匹配，增强入口可独立加载',
   }
 })
 
-test('浏览器和服务端只有明确的跨运行环境入口', () => {
+test('浏览器和服务端只通过显式白名单跨运行环境共享，Edge 函数之间不互引私有实现', () => {
   const shared = new Set(
     [
       'model-timeout',
@@ -206,11 +278,11 @@ test('浏览器和服务端只有明确的跨运行环境入口', () => {
     'src/modules/workspace/contracts/dashboard-query.ts',
   ])
 
-  const privateImports: string[] = []
+  const violations: string[] = []
 
   for (const { from, to, kind } of edges) {
     if (from.startsWith('src/') && !to.startsWith('src/') && !shared.has(to))
-      privateImports.push([from, kind, to].join(' '))
+      violations.push([from, kind, to].join(' '))
     if (/^(?:api|server)\//.test(from) && to.startsWith('src/'))
       assert.ok(node.has(to), from + ' → ' + to)
     if (
@@ -218,110 +290,13 @@ test('浏览器和服务端只有明确的跨运行环境入口', () => {
       !to.startsWith('supabase/functions/shared/') &&
       from.split('/')[2] !== to.split('/')[2]
     )
-      privateImports.push([from, kind, to].join(' '))
+      violations.push([from, kind, to].join(' '))
   }
 
-  assert.deepEqual(privateImports, [])
-
-  const validator = 'supabase/functions/shared/submission/submission-file.ts'
-  const experience = 'supabase/functions/experience-sources/storage/files.ts'
-
-  assert.ok(
-    edges.some(
-      (e) =>
-        e.from === experience && e.to === validator && e.kind === 'dynamic',
-    ),
-  )
-
-  assert.ok(!reachable(graph, experience).has(validator))
-
-  assert.ok(
-    reachable(graph, 'supabase/functions/job-submissions/handler.ts').has(
-      validator,
-    ),
-  )
+  assert.deepEqual(violations, [])
 })
 
-test('岗位版规则供两端直接使用，解析响应不启动模型、编辑器或状态', () => {
-  const rule = 'src/modules/resume/domain/variant/apply-changes.ts'
-
-  for (const from of [
-    'src/modules/resume/adapters/supabase/variants.ts',
-    'src/modules/resume/adapters/indexeddb/variants.ts',
-  ])
-    assert.ok(graph.get(from)?.has(rule), from)
-
-  for (const source of files) {
-    if (!source.startsWith('src/modules/optimization/domain/variant/')) continue
-
-    for (const file of reachable(graph, source))
-      assert.doesNotMatch(
-        file,
-        /^src\/(components|hooks|store|flows|pages|app|lib\/transport|modules\/(?:model\/(?!contracts\/(?:parse-json|partial-json)\.ts$)|[^/]+\/adapters))\b/,
-      )
-  }
-
-  const bad = edges.filter(
-    ({ from, to }) =>
-      /^src\/(lib|store)\//.test(from) &&
-      /^src\/flows\/optimization\/components\/(jd-variant|ai-rewrite)\//.test(
-        to,
-      ),
-  )
-
-  assert.deepEqual(bad, [])
-})
-
-test('跟进规则、文档写入和评论锚点独立于页面、React 与状态管理', () => {
-  const pure = [...files].filter((file) =>
-    /^src\/modules\/(?:tracker\/domain\/|resume\/(?:application\/document|adapters\/automerge\/document\/operations)\/|review\/domain\/anchors\/document\.ts|collaboration\/adapters\/richtext\/extensions\/)/.test(
-      file,
-    ),
-  )
-
-  for (const name of [
-    'tracker/domain/process/workflow',
-    'resume/application/document/write-plan',
-    'review/domain/anchors/document',
-    'collaboration/adapters/richtext/extensions/image-upload',
-  ])
-    assert.ok(pure.includes('src/modules/' + name + '.ts'), name)
-
-  const modules = new Set(pure.flatMap((entry) => [...reachable(graph, entry)]))
-
-  for (const file of modules)
-    assert.doesNotMatch(
-      file,
-      /^src\/(?:components|hooks|features|app|flows|pages|routes|store)\//,
-    )
-
-  assert.deepEqual(
-    packages.filter(
-      (e) =>
-        modules.has(e.from) &&
-        e.kind !== 'type' &&
-        /^(?:react|react-dom|@tiptap\/react|zustand)(?:\/|$)/.test(e.to),
-    ),
-    [],
-  )
-
-  assert.deepEqual(
-    edges.filter(
-      ({ from, to }) =>
-        (from.startsWith('src/store/tracker/') &&
-          to.startsWith('src/flows/tracker/')) ||
-        (from.startsWith('src/components/ui/sidebar/') &&
-          to.startsWith('src/routes/')) ||
-        (from.startsWith('src/modules/experience/adapters/') &&
-          to.startsWith('src/flows/experience/library')) ||
-        (from.startsWith('src/modules/collaboration/adapters/richtext') &&
-          to.startsWith('src/components/tiptap-')),
-    ),
-    [],
-  )
-})
-
-test('工作台分包映射中的源文件都存在，每个文件只有一个归属', () => {
+test('工作台分包映射中的源文件都存在，且首屏入口不带入工作台和移动抽屉分包', () => {
   const seen = new Set<string>()
 
   for (const paths of Object.values(workspaceSources))
@@ -339,31 +314,7 @@ test('工作台分包映射中的源文件都存在，每个文件只有一个�
         file,
       )
     }
-})
 
-test('会话与工具模块不会隐式加载助手的注册入口', () => {
-  for (const file of files) {
-    if (
-      !file.startsWith('src/modules/assistant/application/agent/') &&
-      !file.startsWith('src/store/assistant/')
-    )
-      continue
-
-    for (const registration of [
-      'src/flows/assistant/tools/register.ts',
-      'src/flows/assistant/tools/commands/index.ts',
-    ])
-      assert.ok(!reachable(graph, file).has(registration), file)
-  }
-
-  assert.ok(
-    graph
-      .get('src/flows/assistant/tools/register.ts')
-      ?.has('src/flows/assistant/tools/commands/index.ts'),
-  )
-})
-
-test('首屏路由准备只引用手机导航加载器，不能同步带入工作台分包', () => {
   const entry = 'src/main.tsx'
   const loader = 'src/components/ui/sidebar/mobile-sidebar/load.ts'
   const drawer = 'src/components/ui/sidebar/mobile-sidebar/index.tsx'
@@ -379,4 +330,60 @@ test('首屏路由准备只引用手机导航加载器，不能同步带入工�
     ),
     [],
   )
+})
+
+test('存在构建产物时，公开入口闭包不引入编辑器或 WASM，浏览器产物不泄露服务端凭据', () => {
+  const manifestPath = 'dist/.vite/manifest.json'
+
+  if (!existsSync(manifestPath)) return
+
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<
+    string,
+    { file: string; imports?: string[]; dynamicImports?: string[] }
+  >
+
+  const collectStaticClosure = (key: string) => {
+    const visited = new Set<string>()
+    const queue = [key]
+
+    while (queue.length > 0) {
+      const current = queue.shift()!
+
+      if (visited.has(current)) continue
+
+      visited.add(current)
+
+      const entry = manifest[current]
+
+      if (!entry) continue
+
+      for (const next of entry.imports ?? []) queue.push(next)
+    }
+
+    return [...visited]
+  }
+
+  for (const publicKey of Object.keys(manifest).filter(
+    (key) => key === 'index.html' || key.startsWith('src/guides/'),
+  )) {
+    const closure = collectStaticClosure(publicKey)
+
+    const bad = closure.filter((k) =>
+      /automerge|tiptap|yjs|pdfjs|workspace-app/i.test(k),
+    )
+
+    assert.deepEqual(bad, [], publicKey)
+  }
+
+  for (const entry of Object.values(manifest)) {
+    if (!entry.file.endsWith('.js')) continue
+
+    const assetPath = posix.join('dist', entry.file)
+
+    if (!existsSync(assetPath)) continue
+
+    const code = readFileSync(assetPath, 'utf8')
+
+    assert.equal(code.includes('SUPABASE_SERVICE_ROLE_KEY'), false, entry.file)
+  }
 })

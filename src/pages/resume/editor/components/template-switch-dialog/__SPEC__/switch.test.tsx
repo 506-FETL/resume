@@ -42,17 +42,23 @@ vi.mock('../../../hooks/templates/use-template-catalog-entry', () => ({
   useTemplateCatalogEntry: () => ({ item: data.item }),
 }))
 
-vi.mock('@/flows/template/catalog/hooks/use-template-intersection', () => ({
-  useTemplateIntersection: () => ({ inRange: false }),
-}))
+vi.mock(
+  '@/modules/template/flows/catalog/hooks/use-template-intersection',
+  () => ({
+    useTemplateIntersection: () => ({ inRange: false }),
+  }),
+)
 
-vi.mock('@/flows/template/catalog/hooks/use-template-preview', () => ({
+vi.mock('@/modules/template/flows/catalog/hooks/use-template-preview', () => ({
   useTemplatePreview: () => ({ status: 'error', retry: data.retry }),
 }))
 
-vi.mock('@/flows/template/preview/use-resolved-resume-template', () => ({
-  useResolvedResumeTemplate: () => ({ retry: data.retry }),
-}))
+vi.mock(
+  '@/modules/template/flows/preview/use-resolved-resume-template',
+  () => ({
+    useResolvedResumeTemplate: () => ({ retry: data.retry }),
+  }),
+)
 
 vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => true,
@@ -62,24 +68,27 @@ vi.mock('sonner', () => ({
   toast: { success: data.success, error: data.error, info: data.info },
 }))
 
-vi.mock('@/flows/template/components/resume/scaled-readonly-preview', () => ({
-  default: ({
-    onDocumentStateChange: emit,
-  }: {
-    onDocumentStateChange: (state: object) => void
-  }) => (
-    <>
-      <button
-        onClick={() => emit({ status: 'ready', signature: { pages: [1] } })}
-      >
-        排版完成
-      </button>
-      <button onClick={() => emit({ status: 'error', error: '失败' })}>
-        排版失败
-      </button>
-    </>
-  ),
-}))
+vi.mock(
+  '@/modules/template/flows/components/resume/scaled-readonly-preview',
+  () => ({
+    default: ({
+      onDocumentStateChange: emit,
+    }: {
+      onDocumentStateChange: (state: object) => void
+    }) => (
+      <>
+        <button
+          onClick={() => emit({ status: 'ready', signature: { pages: [1] } })}
+        >
+          排版完成
+        </button>
+        <button onClick={() => emit({ status: 'error', error: '失败' })}>
+          排版失败
+        </button>
+      </>
+    ),
+  }),
+)
 
 const original = {
   templateId: 'classic',

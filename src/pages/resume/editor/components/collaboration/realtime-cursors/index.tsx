@@ -3,7 +3,7 @@
 import type { CollaborationIdentity } from '@/modules/collaboration/contracts/session'
 import { memo } from 'react'
 import { Cursor } from '@/components/cursor'
-import { useRealtimeCursors } from '@/composition/collaboration/connections'
+import { useRealtimeCursors } from '@/modules/collaboration/adapters/connections'
 
 const THROTTLE_MS = 12
 

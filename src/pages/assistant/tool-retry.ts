@@ -3,22 +3,25 @@ import type {
   AiMessagePart,
 } from '@/modules/assistant/contracts/types'
 import { toast } from 'sonner'
-import { createFileTurn, createEvidenceTools } from '@/flows/assistant/evidence'
+import {
+  createFileTurn,
+  createEvidenceTools,
+} from '@/modules/assistant/flows/evidence'
 import { appendFileAnswer, retryFileAnswer } from './retry-file-answer'
 import { getUserReferences } from '@/modules/assistant/application/references'
-import { readExperienceSourceMetadata } from '@/modules/experience/public/sources'
-import { listMessages } from '@/composition/assistant/conversations'
+import { readExperienceSourceMetadata } from '@/modules/experience/adapters/remote/read-metadata'
+import { listMessages } from '@/modules/assistant/application/conversations-service'
 import useUserStore from '@/store/user'
 import useAssistantStore from './store'
 import {
   getDraftRecoveryEpoch,
   getAssistantAccountGeneration,
-} from '@/flows/assistant/sessions'
+} from '@/modules/assistant/flows/sessions'
 import {
   assistantRunner,
   executeAssistantRun,
   recordAssistantRunToolResult,
-} from '@/flows/assistant/tools/assistant-run'
+} from '@/modules/assistant/flows/tools/assistant-run'
 import { persistAssistantMessageUpdate } from './runtime/message-persistence'
 import { freezeSourceScope } from '@/modules/assistant/domain/source-scope'
 
@@ -129,7 +132,7 @@ export async function retryToolCall(toolCallId: string): Promise<boolean> {
 
         try {
           const [{ getTool }, { getToolResultState }] = await Promise.all([
-            import('@/flows/assistant/tools/register'),
+            import('@/modules/assistant/flows/tools/register'),
             import('@/modules/assistant/application/agent/messages/to-message-parts'),
           ])
 

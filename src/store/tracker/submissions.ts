@@ -4,7 +4,7 @@ import {
   getJobSubmissionJd,
   getJobSubmissionState,
   listJobSubmissionRevisions,
-} from '@/composition/tracker/material'
+} from '@/modules/tracker/adapters/material-service'
 import {
   createTrackerAccountGuard,
   getTrackerAccountScope,

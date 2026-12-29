@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, test, vi } from 'vitest'
 import { createCitationLinks } from '@/modules/assistant/contracts/citation'
-import { bindAssistantAgent } from '@/composition/assistant/agent'
+import { bindAssistantAgent } from '@/modules/assistant/application/agent/create-agent'
 import { ExperienceFileTurn } from '../reading/experience-file-input'
 import type { AgentTool } from '../tool-registry'
 import { message } from './messages'

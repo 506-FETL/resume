@@ -7,7 +7,7 @@ import { create } from 'zustand'
 import {
   DraftChanged,
   openTemplateCreationDraft,
-} from '@/modules/creation/public/drafts'
+} from '@/modules/creation/adapters/drafts'
 
 interface TemplateCreationState {
   key: string | null

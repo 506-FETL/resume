@@ -1,4 +1,4 @@
-import type { AssistantSubmission } from '@/store/assistant/slices/composer-slice'
+import type { AssistantSubmission } from '@/modules/assistant/store/slices/composer-slice'
 import { acceptCloudMessage } from '../../runtime/message-persistence'
 import { toast } from 'sonner'
 import { ChevronDown, Pencil, Play, Send, X } from 'lucide-react'

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { organizeResumeText } from '@/flows/experience/organize'
+import { organizeResumeText } from '@/modules/experience/flows/organize'
 
 const { getSession } = vi.hoisted(() => ({
   getSession: vi.fn(async () => ({

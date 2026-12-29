@@ -31,7 +31,7 @@ vi.mock('@/store/user', () => ({ default: account }))
 vi.mock('@/pages/index/store', () => ({ default: dashboard }))
 vi.mock('@/store/resume-library/state', () => ({ default: library }))
 
-vi.mock('@/flows/resume/first-open/handoff', () => ({
+vi.mock('@/app/first-open/handoff', () => ({
   bindOpening: () => handoff,
 }))
 

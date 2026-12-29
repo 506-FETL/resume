@@ -25,7 +25,6 @@ for (const width of [1440, 320]) {
       const analysis = gate()
       const saving = gate()
       const newReportId = report.id + 1
-      let inspectedNewReport = false
       let calls = 0
       let writes = 0
 
@@ -64,20 +63,6 @@ for (const width of [1440, 320]) {
 
         if (writes === 1)
           return route.fulfill({ status: 400, json: { message: '写入失败' } })
-
-        await page.route(
-          'https://p0.invalid/rest/v1/rpc/pending_ats_progress',
-          (pending) => {
-            expect(pending.request().postDataJSON()).toEqual({
-              p_report: newReportId,
-              p_resume: report.resume_id,
-            })
-
-            inspectedNewReport = true
-
-            return pending.fulfill({ json: [] })
-          },
-        )
 
         return route.fulfill({
           json: {
@@ -149,7 +134,6 @@ for (const width of [1440, 320]) {
         score!,
       )
 
-      await expect.poll(() => inspectedNewReport).toBe(true)
       await reopen.click()
       await page.keyboard.press('Escape')
       await reopen.evaluate((element) => (element as HTMLButtonElement).click())

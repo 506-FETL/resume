@@ -8,7 +8,7 @@ import {
   listJobOptionPage,
   listJobOptions,
   readReferralPosition,
-} from '@/modules/tracker/public/job-options'
+} from '@/modules/tracker/adapters/job-options'
 
 it('岗位选项沿用当前账号并按更新时间和编号倒序读取指定区间', async () => {
   const row = { id: 'j', company: '公司', position: '工程师' }

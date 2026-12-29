@@ -74,11 +74,6 @@ function example() {
   })
 
   const ports = {
-    readPendingProgress: vi.fn(async () => [
-      { ticket: 'ready', available: true, title: '明确阅读方向' },
-      { ticket: 'changed', available: false, title: '已变化' },
-    ]),
-    recoverProgress: vi.fn(async () => ({ ...saved })),
     saveFields: vi.fn<
       Parameters<typeof createSuggestionAdoption>[1]['saveFields']
     >(async () => ({
@@ -270,116 +265,17 @@ it('已在其他窗口同步相同内容时只核实报告，失败后保留本�
   expect(api.appliedSuggestionDrafts(report)).toEqual(edits)
 })
 
-it('自定义正文已存但报告未确认，同页重试只补记报告，原始定位与用户修改一并传给保存端', async () => {
+it('离线保存正文后同步报告失败，保留草稿以便重试同步报告', async () => {
   const { adopt, resume, ports, api, report, edits } = example()
 
-  ports.saveFields.mockResolvedValueOnce({
-    resume,
-    progress: { status: 'pending' },
-  })
+  ports.saveFields.mockResolvedValueOnce({ resume })
+  ports.saveFindings.mockRejectedValueOnce(Error('报告写入中断'))
 
-  await expect(adopt()).resolves.toMatchObject({ status: 'report-pending' })
-
-  expect(ports.saveFields).toHaveBeenCalledWith(
-    expect.objectContaining({ resumeId: 'resume' }),
-    [edits['H-001:0']],
-    expect.any(Function),
-    report,
-    [
-      expect.objectContaining({
-        severity: 'high',
-        finding: 0,
-        index: 0,
-        after: '阅读历史书籍',
-        expected: expect.objectContaining({ after: '阅读' }),
-      }),
-    ],
-  )
-
+  await expect(adopt()).resolves.toMatchObject({ status: 'sync-failed' })
   expect(api.appliedSuggestionDrafts(report)).toEqual(edits)
-  expect(ports.saveFindings).not.toHaveBeenCalled()
+
   resume.hobbies.hobbies[1].name = '阅读历史书籍'
   await expect(adopt()).resolves.toMatchObject({ status: 'synced' })
   expect(ports.saveFields).toHaveBeenCalledOnce()
-  expect(ports.saveFindings).toHaveBeenCalledOnce()
-})
-
-it('重新进入只显示可恢复的项目，用户确认后按所见回执补记，不再保存正文', async () => {
-  const { api, report, ports, confirm } = example()
-  const pending = await api.inspectProgress(report)
-
-  expect(pending).toMatchObject({ titles: ['明确阅读方向'], changed: true })
-  expect(ports.recoverProgress).not.toHaveBeenCalled()
-  await pending!.confirm()
-
-  expect(ports.recoverProgress).toHaveBeenCalledExactlyOnceWith(report, [
-    'ready',
-  ])
-
-  expect(ports.saveFields).not.toHaveBeenCalled()
-  expect(confirm).toHaveBeenCalledOnce()
-
-  expect(confirm.mock.calls[0][1].high[0].fix.suggestions[0]).toMatchObject({
-    fixed: true,
-    after: '阅读历史书籍',
-  })
-})
-
-it('所有待办原文均已变更时只提示失效，无法提交任何旧回执', async () => {
-  const { api, report, ports, confirm } = example()
-
-  ports.readPendingProgress.mockResolvedValueOnce([
-    { ticket: 'stale', available: false, title: '原文已改' },
-  ])
-
-  const pending = await api.inspectProgress(report)
-
-  expect(pending).toMatchObject({ titles: [], changed: true })
-  await expect(pending!.confirm()).rejects.toThrow('报告已变化')
-  expect(ports.recoverProgress).not.toHaveBeenCalled()
-  expect(ports.saveFields).not.toHaveBeenCalled()
-  expect(confirm).not.toHaveBeenCalled()
-})
-
-it('查询待办期间切换账号或重载报告，迟到的待办不可见', async () => {
-  const { api, report, session, leave, ports } = example()
-  const first = api.inspectProgress(report)
-
-  session.visible = () => ({ ...report, findings: { ...report.findings } })
-  await expect(first).resolves.toBeNull()
-  session.visible = () => report
-
-  const second = api.inspectProgress(report)
-
-  leave()
-  await expect(second).resolves.toBeNull()
-  expect(ports.readPendingProgress).toHaveBeenCalledTimes(2)
-  expect(ports.recoverProgress).not.toHaveBeenCalled()
-})
-
-it('账号离开或同号报告重新读取，旧确认均失效', async () => {
-  const { api, report, ports, session, leave } = example()
-  const pending = await api.inspectProgress(report)
-
-  session.visible = () => ({ ...report, findings: { ...report.findings } })
-  await expect(pending!.confirm()).rejects.toThrow('报告已变化')
-  session.visible = () => report
-  leave()
-  expect(await api.inspectProgress(report)).toBeNull()
-  await expect(pending!.confirm()).rejects.toThrow('报告已变化')
-  expect(ports.recoverProgress).not.toHaveBeenCalled()
-})
-
-it('确认请求失败不报告成功，切换账号后迟到的结果也不能覆盖页面', async () => {
-  const { api, report, ports, confirm, leave } = example()
-  const pending = await api.inspectProgress(report)
-
-  ports.recoverProgress.mockRejectedValueOnce(Error('回执丢失'))
-  await expect(pending!.confirm()).rejects.toThrow('回执丢失')
-
-  const result = pending!.confirm()
-
-  leave()
-  await result
-  expect(confirm).not.toHaveBeenCalled()
+  expect(ports.saveFindings).toHaveBeenCalledTimes(2)
 })

@@ -1,7 +1,7 @@
 import {
   useCompanyFacts,
   useCompanyMembers,
-} from '@/flows/tracker/use-company-reads'
+} from '@/modules/tracker/flows/use-company-reads'
 import type {
   CompanyProcessPolicy,
   JobApplication,

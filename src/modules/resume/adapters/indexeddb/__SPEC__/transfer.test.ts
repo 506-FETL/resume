@@ -11,9 +11,9 @@ import {
   seed,
   transaction,
 } from './memory-database'
-import { prepareTransferTarget } from '@/composition/optimization/transfer'
-import { syncOfflineResumesToCloud } from '@/modules/resume/public/migration'
-import * as access from '@/flows/resume/access'
+import { prepareTransferTarget } from '@/modules/optimization/adapters/transfer-service'
+import { syncOfflineResumesToCloud } from '@/modules/resume/adapters/migration'
+import * as access from '@/modules/resume/flows/access'
 import { prepareOfflineTransfer } from '@/modules/optimization/adapters/preparation/offline-transfer'
 import * as storage from '@/modules/optimization/adapters/preparation/storage'
 import {
@@ -22,11 +22,11 @@ import {
   getEvidenceRevision,
   recordAppliedAiEvidence,
   subscribeEvidence,
-} from '@/composition/optimization/evidence'
+} from '@/modules/optimization/adapters/evidence-service'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 import { mapSourceToPersistedSnapshot } from '../../../domain/snapshot'
 import { migrateOfflineResumesToCloud } from '../storage/transfer'
-import { getOfflineResumeById } from '@/composition/library/local-documents'
+import { getOfflineResumeById } from '@/modules/library/adapters/local-documents'
 import { resumeDeletionTarget } from '../../../contracts/deletion'
 import { TransferConflict } from '../../../domain/transfer'
 import * as edits from '../mutations'

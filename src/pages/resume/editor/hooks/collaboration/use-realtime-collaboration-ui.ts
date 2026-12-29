@@ -10,7 +10,7 @@ import { useThrottledCallback } from '@/hooks/timing/use-throttled-callback'
 import {
   createRealtimeUserId,
   openCollaborationChannel,
-} from '@/composition/collaboration/connections'
+} from '@/modules/collaboration/adapters/connections'
 import {
   mergeRemoteUIState,
   removeRemoteUIUser,

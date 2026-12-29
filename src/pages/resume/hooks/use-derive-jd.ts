@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import { readOfflineResumeJobDescription } from '@/modules/resume/public/offline-reads'
+import { readOfflineResumeJobDescription } from '@/modules/resume/adapters/indexeddb/queries'
 import {
   getTrackerAccountScope,
   subscribeTrackerAccountScope,
@@ -38,7 +38,7 @@ export function useDeriveJd(resumeId: string | null, retryDraft = false) {
 
     const request = isOfflineResumeId(resumeId)
       ? readOfflineResumeJobDescription(resumeId)
-      : import('@/composition/resume/content/cloud-reads').then(
+      : import('@/modules/resume/adapters/supabase/cloud-reads').then(
           ({ readCloudResumeJobDescription }) =>
             readCloudResumeJobDescription(resumeId),
         )

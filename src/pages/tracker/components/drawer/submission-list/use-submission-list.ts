@@ -1,7 +1,7 @@
 import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { resolveJobSubmission } from '@/composition/tracker/material'
+import { resolveJobSubmission } from '@/modules/tracker/adapters/material-service'
 import {
   createTrackerAccountGuard,
   getTrackerAccountScope,

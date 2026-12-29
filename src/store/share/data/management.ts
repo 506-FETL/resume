@@ -1,34 +1,11 @@
+import type { QueryClient } from '@tanstack/react-query'
 import { SHARE_PAGE_SIZE } from '@/modules/share/contracts/management'
 import type {
-  ShareManagementPage,
   ShareManagementCounts,
+  ShareManagementPage,
 } from '@/modules/share/contracts/management'
 import type { ShareDataSlice, ShareSlice, ShareStoreState } from '../types'
 import type { SharePorts } from '../ports'
-
-type ReadCache<T> = Map<string, T | Promise<T>>
-
-function readCached<T>(
-  cache: ReadCache<T>,
-  key: string,
-  read: () => Promise<T>,
-) {
-  const cached = cache.get(key)
-
-  if (cached) return cached
-
-  const request = read().then((result) => {
-    if (cache.get(key) === request) cache.set(key, result)
-
-    return result
-  })
-
-  if (cache.size >= 32) cache.delete(cache.keys().next().value!)
-
-  cache.set(key, request)
-
-  return request
-}
 
 type ManagementActions = Pick<
   ShareDataSlice,
@@ -48,14 +25,35 @@ export function createShareManagement({
   readShareManagementCounts,
   clearOptionPages,
 }: SharePorts) {
-  const cardPages: ReadCache<ShareManagementPage> = new Map()
-  const summaries: ReadCache<ShareManagementCounts> = new Map()
+  let queryClient: QueryClient | null = null
+  let queryClientPromise: Promise<QueryClient> | null = null
+  let cacheGeneration = 0
   let expiresAt = Infinity
 
+  function ensureQueryClient(): Promise<QueryClient> {
+    if (queryClient) return Promise.resolve(queryClient)
+
+    return (queryClientPromise ??= import('@/lib/data/query-client').then(
+      ({ createWorkspaceQueryClient }) => {
+        queryClient = createWorkspaceQueryClient({
+          defaultOptions: {
+            queries: {
+              retry: false,
+              staleTime: Infinity,
+              gcTime: 5 * 60_000,
+            },
+          },
+        })
+
+        return queryClient
+      },
+    ))
+  }
+
   function clearManagementCache() {
+    cacheGeneration += 1
     expiresAt = Infinity
-    cardPages.clear()
-    summaries.clear()
+    queryClient?.clear()
   }
 
   function getQuery(state: ShareStoreState) {
@@ -75,9 +73,14 @@ export function createShareManagement({
       p_page: state.pageNumber,
     }
 
+    const cardsKey = JSON.stringify([owner, query])
+    const statsKey = JSON.stringify([owner, scope])
+
     return {
-      cardsKey: JSON.stringify([owner, query]),
-      statsKey: JSON.stringify([owner, scope]),
+      cardsKey,
+      statsKey,
+      cardsQueryKey: ['share-management', 'cards', owner, cardsKey] as const,
+      statsQueryKey: ['share-management', 'stats', owner, statsKey] as const,
       readCards: () => readShareManagementPage(query),
       readStats: () => readShareManagementCounts(scope),
     }
@@ -88,13 +91,27 @@ export function createShareManagement({
 
     if (!query) return
 
-    Promise.resolve(
-      readCached(cardPages, query.cardsKey, query.readCards),
-    ).catch(() => {})
+    const generation = cacheGeneration
 
-    Promise.resolve(
-      readCached(summaries, query.statsKey, query.readStats),
-    ).catch(() => {})
+    ensureQueryClient()
+      .then((client) => {
+        if (generation !== cacheGeneration) return
+
+        client
+          .prefetchQuery({
+            queryKey: query.cardsQueryKey,
+            queryFn: query.readCards,
+          })
+          .catch(() => {})
+
+        client
+          .prefetchQuery({
+            queryKey: query.statsQueryKey,
+            queryFn: query.readStats,
+          })
+          .catch(() => {})
+      })
+      .catch(() => {})
   }
 
   const createManagementReaders: ShareSlice<ManagementActions> = (set, get) => {
@@ -118,7 +135,6 @@ export function createShareManagement({
       if (!query || !state.managementOpen) return
 
       const key = query.cardsKey
-      const request = readCached(cardPages, key, query.readCards)
       const requestId = state.pageRequestId + 1
 
       const identity = {
@@ -127,10 +143,16 @@ export function createShareManagement({
         pageError: null,
       }
 
-      try {
-        let page
+      const cached = queryClient?.getQueryData<ShareManagementPage>(
+        query.cardsQueryKey,
+      )
 
-        if (request instanceof Promise) {
+      try {
+        let page: ShareManagementPage
+
+        if (cached !== undefined) {
+          page = cached
+        } else {
           set({
             ...identity,
             pageLoading: true,
@@ -142,11 +164,16 @@ export function createShareManagement({
             }),
           })
 
-          page = await request
+          const client = await ensureQueryClient()
 
           if (!get().managementOpen || get().pageRequestId !== requestId) return
-        } else {
-          page = request
+
+          page = await client.fetchQuery({
+            queryKey: query.cardsQueryKey,
+            queryFn: query.readCards,
+          })
+
+          if (!get().managementOpen || get().pageRequestId !== requestId) return
         }
 
         const { shares, groups, total } = page
@@ -162,7 +189,11 @@ export function createShareManagement({
 
         if (!shares.length) clampPage()
       } catch (cause) {
-        if (cardPages.get(key) === request) cardPages.delete(key)
+        queryClient?.removeQueries({
+          queryKey: query.cardsQueryKey,
+          exact: true,
+        })
+
         if (get().managementOpen && get().pageRequestId === requestId)
           set({
             pageError:
@@ -187,24 +218,34 @@ export function createShareManagement({
         statsError: null,
       }
 
-      const request = readCached(summaries, key, query.readStats)
+      const cached = queryClient?.getQueryData<ShareManagementCounts>(
+        query.statsQueryKey,
+      )
 
       try {
-        let stats
+        let stats: ShareManagementCounts
 
-        if (request instanceof Promise) {
+        if (cached !== undefined) {
+          stats = cached
+        } else {
           set({
             ...identity,
             statsLoading: true,
             ...(state.countScope !== key && { statusCounts: null }),
           })
 
-          stats = await request
+          const client = await ensureQueryClient()
 
           if (!get().managementOpen || get().statsRequestId !== requestId)
             return
-        } else {
-          stats = request
+
+          stats = await client.fetchQuery({
+            queryKey: query.statsQueryKey,
+            queryFn: query.readStats,
+          })
+
+          if (!get().managementOpen || get().statsRequestId !== requestId)
+            return
         }
 
         if (stats.nextExpiry)
@@ -220,7 +261,11 @@ export function createShareManagement({
 
         clampPage()
       } catch (cause) {
-        if (summaries.get(key) === request) summaries.delete(key)
+        queryClient?.removeQueries({
+          queryKey: query.statsQueryKey,
+          exact: true,
+        })
+
         if (get().managementOpen && get().statsRequestId === requestId)
           set({
             statsError:
@@ -236,9 +281,12 @@ export function createShareManagement({
 
       if (!query || !state.managementOpen) return
 
+      const hasCachedStats =
+        queryClient?.getQueryData(query.statsQueryKey) !== undefined
+
       const stats =
         state.countScope !== query.statsKey ||
-        (!state.statsError && !summaries.has(query.statsKey))
+        (!state.statsError && !hasCachedStats)
           ? reloadManagementStats()
           : undefined
 
@@ -267,7 +315,6 @@ export function createShareManagement({
       },
       invalidateManagement: ({ cards = true, stats = true } = {}) => {
         const state = get()
-
         const query = getQuery(state)
 
         clearManagementCache()
@@ -280,7 +327,7 @@ export function createShareManagement({
             !state.statsError &&
             !state.statsLoading
           ) {
-            summaries.set(query.statsKey, state.pageStats)
+            queryClient?.setQueryData(query.statsQueryKey, state.pageStats)
 
             if (state.pageStats.nextExpiry)
               expiresAt = Date.parse(state.pageStats.nextExpiry)
@@ -293,7 +340,7 @@ export function createShareManagement({
             !state.pageError &&
             !state.pageLoading
           )
-            cardPages.set(query.cardsKey, {
+            queryClient?.setQueryData(query.cardsQueryKey, {
               shares: state.pageShares,
               groups: state.pageGroups,
               total: state.pageTotal,

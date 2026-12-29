@@ -1,6 +1,6 @@
 import type { ResumeHistoryVersionListItem } from '@/modules/resume/contracts/history'
 import { HISTORY_PAGE_SIZE } from '@/modules/resume/contracts/history-list'
-import { listHistoryVersionPage } from '@/modules/resume/public/history'
+import { listHistoryVersionPage } from '@/modules/resume/adapters/history/queries/timeline'
 import {
   DEFAULT_VERSION_FILTER,
   type VersionFilterCriteria,

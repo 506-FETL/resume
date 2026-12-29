@@ -20,10 +20,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
-import useShareStore from '@/flows/share/store'
+import useShareStore from '@/modules/share/flows/store'
 import { hasShareOperationDialog } from '@/store/share'
 import { linkName } from '../../utils'
-import { buildShareUrl } from '@/flows/share/presentation'
+import { buildShareUrl } from '@/modules/share/flows/presentation'
 import CopyLinkButton from '../copy-link-button'
 
 export default function CardActions({

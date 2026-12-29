@@ -5,7 +5,10 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { useIsMobile } from '@/hooks/viewport/use-mobile'
-import { createCompany, extractJobProfile } from '@/composition/tracker/jobs'
+import {
+  createCompany,
+  extractJobProfile,
+} from '@/modules/tracker/adapters/jobs-service'
 import {
   assertTrackerAccountScope,
   createTrackerAccountGuard,

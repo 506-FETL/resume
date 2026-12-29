@@ -20,7 +20,7 @@ import { DURATION } from '@/lib/motion'
 import { exampleKey } from '@/modules/template/contracts/catalog-keys'
 import { useTemplateCreation } from '../../hooks/use-template-creation'
 import { useTemplatePageStore } from '../../store'
-import { CreationRecovery } from '@/flows/resume/creation/components/recovery'
+import { CreationRecovery } from '@/modules/resume/flows/creation/components/recovery'
 import TemplateCreationForm from '../creation-form'
 import PreviewWorkspace from '../preview-workspace'
 

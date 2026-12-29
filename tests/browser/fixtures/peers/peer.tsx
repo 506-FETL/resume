@@ -4,7 +4,7 @@ import { workExperienceFormSchema } from '@/modules/resume/contracts/schema/form
 import { normalizeResumeSection } from '@/modules/resume/contracts/schema/normalize'
 import { useResumeFieldForm } from '@/pages/resume/editor/components/forms/hooks/use-resume-field-form'
 import { applyWriteOpsDefault } from '@/modules/resume/adapters/automerge/document/operations/apply-write-ops'
-import type { WorkingDocument } from '@/composition/resume/document/open'
+import type { WorkingDocument } from '@/modules/resume/adapters/open-document'
 import useResumeStore, { type ResumeState } from '@/store/resume/form'
 
 const key = 'work_experience'

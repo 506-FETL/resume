@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { formatShareVersionSource } from '@/flows/share/presentation'
+import { formatShareVersionSource } from '@/modules/share/flows/presentation'
 import { getShareStart } from '../start'
 
 const empty = {

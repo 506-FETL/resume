@@ -157,14 +157,12 @@ test('批量修改只写勾选字段，取消不保存，报告失败后重试�
   await multi.click()
   await panel.getByText('全选可用项').click()
   await review.click()
-  await expect(panel.getByRole('alert')).toContainText('报告未同步')
-  expect(cloud.config.job_intent.jobIntent).toBe('前端开发工程师')
+  await expect(panel.getByRole('alert')).toBeVisible()
+  expect(cloud.calls).toHaveLength(0)
   expect(report.findings.high[0].fix.suggestions[0].fixed).toBe(false)
 
-  const saves = cloud.calls.length
-
   failReport(false)
-  await panel.getByRole('button', { name: '同步报告' }).click()
+  await review.click()
 
   await expect
     .poll(() => report.findings.high[0].fix.suggestions[0].fixed)
@@ -174,7 +172,7 @@ test('批量修改只写勾选字段，取消不保存，报告失败后重试�
     panel.getByRole('checkbox', { name: '选择核对意向岗位' }),
   ).toHaveCount(0)
 
-  expect(cloud.calls.length).toBe(saves)
+  expect(cloud.config.job_intent.jobIntent).toBe('前端开发工程师')
   expect(cloud.config.job_intent.intentionalCity).toBe('')
   await expect(multi).toHaveCount(0)
   await panel.getByRole('textbox').fill('苏州')

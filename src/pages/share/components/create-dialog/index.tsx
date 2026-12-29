@@ -3,7 +3,7 @@ import type {
   CreateShareOptions,
   ShareVersionSelection,
 } from '@/modules/share/contracts/share.types'
-import { CreateForm } from '@/flows/share/components/create-form'
+import { CreateForm } from '@/modules/share/flows/components/create-form'
 import { ChevronsUpDown, Plus } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useId, useLayoutEffect, useState } from 'react'
@@ -19,10 +19,10 @@ import {
 } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/spinner'
 import { DURATION, EASE } from '@/lib/motion'
-import useShareStore, { readShareGeneration } from '@/flows/share/store'
-import { captureSubmission } from '@/flows/share/publication/guard'
+import useShareStore, { readShareGeneration } from '@/modules/share/flows/store'
+import { captureSubmission } from '@/modules/share/flows/publication/guard'
 import { IncompleteShareCreation } from '@/modules/share/contracts/publication'
-import ShareDrawer from '@/flows/share/components/share-drawer'
+import ShareDrawer from '@/modules/share/flows/components/share-drawer'
 
 interface CreateDialogProps {
   open: boolean

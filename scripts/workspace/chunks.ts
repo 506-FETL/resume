@@ -43,6 +43,7 @@ function dependencyChunk(id: string) {
     /\/(sonner|react-router|react-error-boundary|react-use-measure)\//.test(id)
   )
     return 'workspace-runtime'
+  if (/\/@tanstack\/(?:react-query|query-core)\//.test(id)) return 'query-cache'
   if (id.includes('/idb/')) return 'offline-resumes'
   if (id.startsWith('/lodash/')) return 'document-utils'
   if (id.startsWith('/zod/')) return 'template-identity'

@@ -14,10 +14,10 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from '@/components/ui/drawer'
-import useShareStore from '@/flows/share/store'
+import useShareStore from '@/modules/share/flows/store'
 import { hasShareOperationDialog } from '@/store/share'
-import { getShareReturnFocus } from '@/flows/share/hooks/use-share-dialog-focus'
-import { buildShareUrl } from '@/flows/share/presentation'
+import { getShareReturnFocus } from '@/modules/share/flows/hooks/use-share-dialog-focus'
+import { buildShareUrl } from '@/modules/share/flows/presentation'
 
 interface ActionDrawerProps {
   open: boolean

@@ -9,7 +9,7 @@ import {
   parseBackup,
   serializeBackup,
 } from '../storage/backup'
-import { backupFiles } from '../../../public/backup'
+import { backupFiles } from '../backup'
 
 const { downloadBackupFile, restoreBackup } = backupFiles
 

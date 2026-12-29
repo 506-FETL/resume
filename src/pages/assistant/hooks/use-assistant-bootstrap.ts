@@ -4,13 +4,13 @@ import type { ListMessagesResult } from '@/modules/assistant/contracts/history'
 import {
   loadAssistantConversations,
   loadConversationSummary,
-} from '@/composition/assistant/conversations'
+} from '@/modules/assistant/application/conversations-service'
 import { getErrorMessage } from '@/utils/error'
 import useAssistantStore, { cancelActiveAssistantRun } from '../store'
 import {
   readLastConversationId,
   writeLastConversationId,
-} from '@/flows/assistant/sessions'
+} from '@/modules/assistant/flows/sessions'
 import {
   applyAssistantConversationPage,
   consumeAssistantPreload,

@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { createDeferredComponent } from '@/components/deferred-content'
 import { Button } from '@/components/ui/button'
-import { SourceDetailSkeleton } from '@/flows/experience/original-preview/placeholder'
-import { prepareOriginalViewer } from '@/flows/experience/original-preview/prepare'
-import { experienceError } from '@/flows/experience/library/utils'
+import { SourceDetailSkeleton } from '@/modules/experience/flows/original-preview/placeholder'
+import { prepareOriginalViewer } from '@/modules/experience/flows/original-preview/prepare'
+import { experienceError } from '@/modules/experience/flows/library/utils'
 import type {
   ExperienceSource,
   ExperienceSourceReadResult,
 } from '@/modules/experience/contracts/types'
-import { useExperienceSourcesStore } from '@/flows/experience/sources'
+import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
 import { experiencePreviewKind } from '../../../../../supabase/functions/shared/experience-file-formats'
 
 const SourceDetailContent = createDeferredComponent(

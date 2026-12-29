@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import { CommentError } from '@/modules/review/contracts/errors'
-import { assertWorkingDocumentCommentsReady } from '@/flows/review/sync/subscriptions'
+import { assertWorkingDocumentCommentsReady } from '@/modules/review/flows/sync/subscriptions'
 import { useCommentReviewMode } from '../review-mode'
 import { useWorkingDocumentCommentSync } from '../document-sync'
 
@@ -25,7 +25,7 @@ const api = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('@/modules/resume/public/history', () => ({
+vi.mock('@/modules/resume/adapters/history/queries/versions', () => ({
   listResumeVersions: api.list,
   getResumeVersionForShare: api.get,
 }))
@@ -45,7 +45,7 @@ vi.mock('../prepare-write', () => ({
   usePrepareWorkingCommentWrite: () => api.prepare,
 }))
 
-vi.mock('@/flows/review/threads/context', () => ({
+vi.mock('@/modules/review/flows/threads/context', () => ({
   useResumeCommentStore: () => api.state.scope.id,
   useResumeCommentContext: () => ({
     client: api.client,

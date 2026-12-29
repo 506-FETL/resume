@@ -54,27 +54,27 @@ vi.mock('../../../hooks/use-preview-drawer', () => ({
   }),
 }))
 
-vi.mock('@/modules/creation/public/drafts', async (original) => ({
-  ...(await original<typeof import('@/modules/creation/public/drafts')>()),
+vi.mock('@/modules/creation/adapters/drafts', async (original) => ({
+  ...(await original<typeof import('@/modules/creation/adapters/drafts')>()),
   openTemplateCreationDraft: async (key: string) => ({
     draft: await api.load(key),
     save: (draft: unknown) => api.store(key, draft),
   }),
 }))
 
-vi.mock('@/flows/resume/creation/creation-store', () => ({
+vi.mock('@/modules/resume/flows/creation/creation-store', () => ({
   useResumeCreationStore: { getState: () => ({ submit: api.save }) },
 }))
 
-vi.mock('@/flows/resume/creation/template/browser-persistence', () => ({
+vi.mock('@/modules/resume/flows/creation/template/browser-persistence', () => ({
   readCreationResult: api.readResult,
 }))
 
-vi.mock('@/flows/resume/creation/template/prepare', () => ({
+vi.mock('@/modules/resume/flows/creation/template/prepare', () => ({
   prepareTemplateResume: async () => ({ snapshot: {} }),
 }))
 
-vi.mock('@/composition/optimization/evidence', () => ({
+vi.mock('@/modules/optimization/adapters/evidence-service', () => ({
   collectSectionEvidence: () => [],
   recordPreparationEvidence: api.evidence,
 }))
@@ -85,7 +85,7 @@ vi.mock('@/store/resume-library', () => ({
 
 vi.mock('../../example-preview', () => ({ default: () => null }))
 
-vi.mock('@/flows/template/catalog/hooks/use-template-preview', () => ({
+vi.mock('@/modules/template/flows/catalog/hooks/use-template-preview', () => ({
   useTemplatePreview: () => ({ url: null }),
 }))
 

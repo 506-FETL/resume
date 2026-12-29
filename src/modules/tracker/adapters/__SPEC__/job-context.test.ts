@@ -10,18 +10,18 @@ import {
   bindJobResume,
   readJobContext,
   readJobContextDescription,
-} from '@/flows/tracker/job-context'
+} from '@/modules/tracker/flows/job-context'
 
 const { subscribe, owns } = vi.hoisted(() => ({
   subscribe: vi.fn(),
   owns: vi.fn(),
 }))
 
-vi.mock('@/composition/resume/content/cloud-reads', () => ({
+vi.mock('@/modules/resume/adapters/supabase/cloud-reads', () => ({
   ownsCloudResume: owns,
 }))
 
-vi.mock('@/modules/identity/public/account', () => ({
+vi.mock('@/modules/identity/adapters/account', () => ({
   accountIdentity: { getState: () => ({ userId: 'owner' }), subscribe },
 }))
 

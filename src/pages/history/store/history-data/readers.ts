@@ -2,9 +2,9 @@ import { toast } from 'sonner'
 import {
   pendingResumeRestores,
   acknowledgeResumeRestores,
-} from '@/composition/resume/history/commands'
+} from '@/modules/resume/adapters/history/commands'
 import { isResumeNotFoundError } from '@/modules/resume/contracts/identity'
-import { getResumeHistoryResume } from '@/composition/template/resume-history'
+import { getResumeHistoryResume } from '@/modules/template/application/resume-history'
 import { buildCurrentResume } from '../../utils/versions'
 import type { Get, HistoryRuntime, Set } from './types'
 

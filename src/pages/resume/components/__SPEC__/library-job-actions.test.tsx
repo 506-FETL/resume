@@ -3,16 +3,16 @@ import { StrictMode, useState, type ComponentProps } from 'react'
 import { Link, MemoryRouter, useLocation } from 'react-router-dom'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { CreationJob } from '@/flows/resume/creation/components/job-step'
-import { JobContextGate } from '@/flows/tracker/components/job-context'
-import { JdVariantDialog } from '@/flows/optimization/components/jd-variant/components/generator-dialog'
-import variants from '@/flows/optimization/variants'
-import * as offlineReads from '@/modules/resume/public/offline-reads'
+import { CreationJob } from '@/modules/resume/flows/creation/components/job-step'
+import { JobContextGate } from '@/modules/tracker/flows/components/job-context'
+import { JdVariantDialog } from '@/modules/optimization/flows/components/jd-variant/components/generator-dialog'
+import variants from '@/modules/optimization/flows/variants'
+import * as offlineReads from '@/modules/resume/adapters/indexeddb/queries'
 import current from '@/store/resume/current'
 import type { GenerationScope } from '@/modules/optimization/contracts/variant'
 import user, { type SupabaseUser } from '@/store/user'
 import library from '@/store/resume-library'
-import share from '@/flows/share/store'
+import share from '@/modules/share/flows/store'
 import { useJobContextStore } from '@/store/tracker/job-context'
 import { useJobPreparation } from '../../hooks/use-job-preparation'
 import type {
@@ -28,20 +28,20 @@ const api = vi.hoisted(() => ({
   markFailed: vi.fn(),
 }))
 
-vi.mock('@/flows/tracker/job-context', () => ({
+vi.mock('@/modules/tracker/flows/job-context', () => ({
   readJobContext: api.readJob,
   bindJobResume: api.bind,
 }))
 
-vi.mock('@/composition/optimization/generate-variant', () => ({
+vi.mock('@/modules/optimization/application/generate-variant', () => ({
   runGeneration: api.generate,
 }))
 
-vi.mock('@/composition/optimization/lineage', () => ({
+vi.mock('@/modules/optimization/adapters/lineage-service', () => ({
   markDraftFailed: api.markFailed,
 }))
 
-vi.mock('@/flows/model/structured', () => ({}))
+vi.mock('@/modules/model/flows/structured', () => ({}))
 vi.mock('@/app/route-skeleton', () => ({ RouteSkeleton: () => null }))
 
 vi.mock('../library-dialogs/dialogs', () => ({

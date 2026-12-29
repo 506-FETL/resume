@@ -49,17 +49,20 @@ vi.mock('@/store/user', () => ({
 }))
 
 vi.mock('@/store/resume/current', () => ({ default: { getState: () => api } }))
-vi.mock('@/flows/share/store', () => ({ default: { getState: () => api } }))
 
-vi.mock('@/flows/optimization/variants', () => ({
+vi.mock('@/modules/share/flows/store', () => ({
   default: { getState: () => api },
 }))
 
-vi.mock('@/composition/library/local-documents', () => ({
+vi.mock('@/modules/optimization/flows/variants', () => ({
+  default: { getState: () => api },
+}))
+
+vi.mock('@/modules/library/adapters/local-documents', () => ({
   downloadBackup: api.download,
 }))
 
-vi.mock('@/flows/tracker/job-context', () => ({
+vi.mock('@/modules/tracker/flows/job-context', () => ({
   bindJobResume: api.bind,
 }))
 
@@ -73,9 +76,12 @@ vi.mock('@/store/tracker/job-context', () => ({
 vi.mock('@/routes/resume/editor/entry', () => ({ prepareEditor: api.prepare }))
 vi.mock('../card-actions/menu', () => ({ libraryMenu: { load: api.menu } }))
 
-vi.mock('@/flows/template/preview/components/resume-focus-preview', () => ({
-  default: () => null,
-}))
+vi.mock(
+  '@/modules/template/flows/preview/components/resume-focus-preview',
+  () => ({
+    default: () => null,
+  }),
+)
 
 vi.mock('../../template-badge', () => ({ default: () => null }))
 

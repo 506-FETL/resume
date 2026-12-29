@@ -16,14 +16,14 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { DURATION, EASE } from '@/lib/motion'
-import { assistantCitations } from '@/flows/assistant/citations'
+import { assistantCitations } from '@/modules/assistant/flows/citations'
 import type { CitationTarget } from '@/modules/assistant/contracts/citation'
 import {
   citationLabel,
   resolveCitationEvidence,
   type CitationEvidence,
 } from '@/modules/assistant/application/agent/evidence/citation-evidence'
-import { useSourceMetadata } from '@/flows/experience/library/use-source-metadata'
+import { useSourceMetadata } from '@/modules/experience/flows/library/use-source-metadata'
 import useAssistantStore from '../../../store'
 import type { TextPartProps } from './types'
 

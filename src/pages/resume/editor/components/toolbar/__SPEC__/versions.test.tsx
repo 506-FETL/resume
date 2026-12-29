@@ -35,7 +35,7 @@ vi.mock('@/store/resume/form', () => ({
   ),
 }))
 
-vi.mock('@/composition/resume/history/commands', () => ({
+vi.mock('@/modules/resume/adapters/history/commands', () => ({
   createNextResumeVersion: io.create,
 }))
 
@@ -48,24 +48,27 @@ vi.mock('@/store/resume-library', () => ({
   },
 }))
 
-vi.mock('@/flows/optimization/components/jd-variant/hooks/use-lineage', () => ({
-  useVariantLineage: () => ({
-    loading: false,
-    error: null,
-    tree: {},
-    refresh: io.refresh,
+vi.mock(
+  '@/modules/optimization/flows/components/jd-variant/hooks/use-lineage',
+  () => ({
+    useVariantLineage: () => ({
+      loading: false,
+      error: null,
+      tree: {},
+      refresh: io.refresh,
+    }),
   }),
-}))
+)
 
 vi.mock(
-  '@/flows/optimization/components/jd-variant/components/lineage-tree',
+  '@/modules/optimization/flows/components/jd-variant/components/lineage-tree',
   () => ({
     VariantLineagePath: () => <div>父版本</div>,
   }),
 )
 
 vi.mock(
-  '@/flows/optimization/components/jd-variant/components/lineage-dialog',
+  '@/modules/optimization/flows/components/jd-variant/components/lineage-dialog',
   () => ({
     VariantLineageTreeDialog: ({
       open,

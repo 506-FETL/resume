@@ -7,7 +7,7 @@ import {
 } from '@/app/page-skeletons/template'
 import TemplateResourceStatus from '@/modules/template/ui/template-resource-status'
 import { Button } from '@/components/ui/button'
-import GalleryLayout from '@/flows/template/catalog/components/gallery-layout'
+import GalleryLayout from '@/modules/template/flows/catalog/components/gallery-layout'
 import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
 import { useSharedLayoutId } from '@/hooks/rendering/use-shared-layout-id'
 import { catalogQueryKey } from '@/modules/template/contracts/catalog-keys'

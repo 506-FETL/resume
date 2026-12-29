@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Spinner } from '@/components/ui/spinner'
 import type { HistoryVersionDeletion } from '@/modules/resume/contracts/history'
-import { prepareHistoryVersionDeletion } from '@/composition/resume/history/commands'
+import { prepareHistoryVersionDeletion } from '@/modules/resume/adapters/history/commands'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import {

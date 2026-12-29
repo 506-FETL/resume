@@ -27,11 +27,11 @@ vi.mock('@/store/user', async () => ({
   })),
 }))
 
-vi.mock('@/composition/optimization/reports', () => ({
+vi.mock('@/modules/optimization/adapters/reports-service', () => ({
   readLatestAtsSelection: api.latest,
 }))
 
-vi.mock('@/flows/tracker/job-context', () => ({
+vi.mock('@/modules/tracker/flows/job-context', () => ({
   readJobContextDescription: api.read,
 }))
 

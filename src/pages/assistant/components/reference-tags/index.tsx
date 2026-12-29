@@ -35,8 +35,8 @@ import {
   referenceLabel,
 } from '@/modules/assistant/application/references'
 import { DURATION, EASE } from '@/lib/motion'
-import { useSourceMetadata } from '@/flows/experience/library/use-source-metadata'
-import { useExperienceSourcesStore } from '@/flows/experience/sources'
+import { useSourceMetadata } from '@/modules/experience/flows/library/use-source-metadata'
+import { useExperienceSourcesStore } from '@/modules/experience/flows/sources'
 import { cn } from '@/lib/utils'
 import useAssistantStore from '../../store'
 

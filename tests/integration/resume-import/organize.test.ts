@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest'
-import { organizeResumeText } from '@/flows/experience/organize'
+import { organizeResumeText } from '@/modules/experience/flows/organize'
 import { mappingSource } from '@/modules/import/domain/__SPEC__/mapping-source'
 
 const { getSession } = vi.hoisted(() => ({

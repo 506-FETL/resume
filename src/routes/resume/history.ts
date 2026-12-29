@@ -1,5 +1,5 @@
 import { normalizePath, paths } from '../policy'
-import { hasAuthCallback } from '@/composition/identity/callback'
+import { hasAuthCallback } from '@/modules/identity/adapters/callback'
 import { isCloudResumeId } from '@/modules/resume/contracts/identity'
 
 export function isHistoryPage(pathname: string) {

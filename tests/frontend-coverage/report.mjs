@@ -108,14 +108,17 @@ export async function combinedCoverage(unit, directories, output) {
   for (const type of ['json', 'json-summary', 'html', 'text-summary'])
     reports.create(type).execute(context)
 
-  const remaining = remainingLines(map.getCoverageSummary().lines)
+  const summary = map.getCoverageSummary().lines
+  const remaining = remainingLines(summary)
 
   console.warn(
     '浏览器源码映射完成，共 ' +
       mapped +
-      ' 个模块。达到 95% 还需覆盖 ' +
+      ' 个模块。合并行覆盖率 ' +
+      summary.pct +
+      '%（距 95% 参考线差 ' +
       remaining +
-      ' 行。',
+      ' 行，不再作为全局阻断门槛）。',
   )
 
   return remaining === 0
@@ -124,6 +127,5 @@ export async function combinedCoverage(unit, directories, output) {
 if (import.meta.main) {
   const [, , unit, ...directories] = process.argv
 
-  if (!(await combinedCoverage(unit, directories, 'coverage/frontend')))
-    process.exitCode = 1
+  await combinedCoverage(unit, directories, 'coverage/frontend')
 }

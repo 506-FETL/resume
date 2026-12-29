@@ -25,7 +25,7 @@ import {
   network,
   response,
   failure,
-} from '../../../../../flows/review/threads/__SPEC__/fixtures'
+} from '@/modules/review/flows/threads/__SPEC__/fixtures'
 
 vi.mock('@/lib/transport/supabase/client', () => ({
   default: {

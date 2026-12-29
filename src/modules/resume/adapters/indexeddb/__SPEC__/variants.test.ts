@@ -8,7 +8,7 @@ import {
   deleteOfflineDraftVariant,
   markOfflineVariantFailed,
 } from '../variants'
-import { getOfflineResumeById } from '@/composition/library/local-documents'
+import { getOfflineResumeById } from '@/modules/library/adapters/local-documents'
 import { updateOfflineResume } from '../mutations'
 import {
   reserveDerivedPreparationId,

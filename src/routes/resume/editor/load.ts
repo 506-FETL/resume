@@ -1,4 +1,4 @@
-import { loadDocumentManager } from '@/modules/resume/public/document-loader'
+import { loadDocumentManager } from '@/modules/resume/adapters/automerge/document-loader'
 import { isCloudResumeId } from '@/modules/resume/contracts/identity'
 
 // 确认导航后再准备编辑器。简历库另有可接续的预览。

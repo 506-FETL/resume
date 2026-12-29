@@ -1,5 +1,5 @@
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import { getResumeHistoryVersionSnapshot } from '@/composition/template/resume-history'
+import { getResumeHistoryVersionSnapshot } from '@/modules/template/application/resume-history'
 import useUserStore from '@/store/user'
 import { isCurrent, readCurrentResume, reportPendingRestores } from './readers'
 import { initialTimeline, pageKey, showVersionPage } from './timeline'

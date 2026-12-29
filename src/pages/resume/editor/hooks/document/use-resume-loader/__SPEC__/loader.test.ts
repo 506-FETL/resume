@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { toast } from 'sonner'
 import { ResumeNotFoundError } from '@/modules/resume/contracts/identity'
-import { preloadTemplate } from '@/flows/resume/preload-template'
+import { preloadTemplate } from '@/modules/resume/flows/preload-template'
 import { useResumeLoader } from '../loader'
 import type { CollaborationRoute } from '../route'
 
@@ -68,15 +68,15 @@ vi.mock('react-router-dom', async (importOriginal) => ({
 
 vi.mock('sonner', () => ({ toast: { info: vi.fn(), error: vi.fn() } }))
 
-vi.mock('@/flows/identity/hooks/use-current-user', () => ({
+vi.mock('@/modules/identity/flows/hooks/use-current-user', () => ({
   getUserDisplayName: () => '作者',
 }))
 
-vi.mock('@/composition/collaboration/connections', () => ({
+vi.mock('@/modules/collaboration/adapters/connections', () => ({
   getStoredSessionRole: io.role,
 }))
 
-vi.mock('@/flows/collaboration/session', () => ({
+vi.mock('@/modules/collaboration/flows/session', () => ({
   useCollaborationStore: { getState: () => io.session },
 }))
 

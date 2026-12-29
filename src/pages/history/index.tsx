@@ -1,4 +1,4 @@
-import { JobContextBar } from '@/flows/tracker/components/job-context/bar'
+import { JobContextBar } from '@/modules/tracker/flows/components/job-context/bar'
 import { History as HistoryIcon, RefreshCcw } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'

@@ -10,8 +10,10 @@ import {
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { share, version } from '@/flows/share/__SPEC__/fixtures'
-import useShareStore, { clearManagementCache } from '@/flows/share/store'
+import { share, version } from '@/modules/share/flows/__SPEC__/fixtures'
+import useShareStore, {
+  clearManagementCache,
+} from '@/modules/share/flows/store'
 import Management from '../index'
 
 const {
@@ -67,13 +69,13 @@ vi.mock('@/modules/resume/contracts/catalog-options', () => ({
   SHARE_OPTION_PAGE_SIZE: 2,
 }))
 
-vi.mock('@/modules/resume/public/catalog', () => ({
+vi.mock('@/modules/resume/adapters/supabase/catalog/share', () => ({
   listShareResumeOptions: options,
   getShareVersionOption: async () => version,
   listShareVersionOptions: async () => [version],
 }))
 
-vi.mock('@/composition/share/view', () => ({
+vi.mock('@/modules/share/adapters/view-service', () => ({
   fetchSharedResume: view,
 }))
 
@@ -82,7 +84,7 @@ vi.mock('@/modules/share/adapters/supabase/records', () => ({
   listResumeShares: vi.fn(),
 }))
 
-vi.mock('@/flows/share/publication/create', () => ({
+vi.mock('@/modules/share/flows/publication/create', () => ({
   createResumeShareRelease: create,
 }))
 

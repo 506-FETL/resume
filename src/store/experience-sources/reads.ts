@@ -1,15 +1,15 @@
 import {
+  downloadExperienceSource,
   listExperienceSources,
   readExperienceSource,
-  downloadExperienceSource,
-  listArchivePage,
-} from '@/modules/experience/public/sources'
+} from '@/modules/experience/adapters/remote/api'
+import { listArchivePage } from '@/modules/experience/adapters/remote/list-page'
 import type { ExperienceSourceReadResult } from '@/modules/experience/contracts/types'
-
-import type { ExperienceSlice, SourcePage } from './types'
-import { pending, sourceReadKey, sourceRequestKey } from './runtime'
+import { workspaceQueryClient } from '@/lib/data/query-client'
 import { getCachedSourcePage } from './page-cache'
 import { takeExperiencePreload } from './preload'
+import { sourceReadKey, sourceRequestKey } from './runtime'
+import type { ExperienceSlice, SourcePage } from './types'
 
 export const createReadsSlice: ExperienceSlice<'load' | 'read' | 'original'> = (
   set,
@@ -30,16 +30,32 @@ export const createReadsSlice: ExperienceSlice<'load' | 'read' | 'original'> = (
 
     if (cached) return cached
     if (!refresh && opening) return opening
-    if (pending.has(requestKey))
-      return pending.get(requestKey) as Promise<SourcePage>
 
-    // 搜索词可能包含私有资料名称，继续放在 POST 正文中。
-    const page = query
-      ? listExperienceSources({ query, offset, limit: 10, kind })
-      : listArchivePage(state.ownerId, offset, kind)
+    const ownerId = state.ownerId
 
-    const request = page
-      .then((result) => {
+    const queryKey = [
+      'experience-sources',
+      ownerId,
+      state.generation,
+      state.revision,
+      'list',
+      key,
+    ] as const
+
+    if (refresh) {
+      workspaceQueryClient.removeQueries({ queryKey, exact: true })
+    }
+
+    return workspaceQueryClient.fetchQuery({
+      queryKey,
+      staleTime: 0,
+      gcTime: 0,
+      queryFn: async () => {
+        // 搜索词可能包含私有资料名称，继续放在 POST 正文中。
+        const result = await (query
+          ? listExperienceSources({ query, offset, limit: 10, kind })
+          : listArchivePage(ownerId, offset, kind))
+
         if (get().generation !== state.generation)
           throw new Error('账户已切换，请重新读取。')
         if (get().revision !== state.revision)
@@ -51,7 +67,6 @@ export const createReadsSlice: ExperienceSlice<'load' | 'read' | 'original'> = (
           const first = current.pages[firstKey]
 
           if (first && !stalePages[firstKey] && first.total !== result.total) {
-            // 外部增删改变了分页边界，回到已有页时需要重新确认其内容。
             for (const cachedKey of Object.keys(current.pages))
               stalePages[cachedKey] = true
           }
@@ -62,12 +77,8 @@ export const createReadsSlice: ExperienceSlice<'load' | 'read' | 'original'> = (
         })
 
         return result
-      })
-      .finally(() => pending.delete(requestKey))
-
-    pending.set(requestKey, request)
-
-    return request
+      },
+    })
   },
   async read(
     sourceId,
@@ -78,7 +89,6 @@ export const createReadsSlice: ExperienceSlice<'load' | 'read' | 'original'> = (
     limit = 20,
   ) {
     const state = get()
-
     const key = sourceReadKey(sourceId, versionId, offset, blockIds, limit)
     const requestKey = sourceRequestKey(state, 'read', key)
 
@@ -89,17 +99,33 @@ export const createReadsSlice: ExperienceSlice<'load' | 'read' | 'original'> = (
     if (!refresh && state.reads[key] && !state.staleReads[key])
       return state.reads[key]
     if (!refresh && opening) return opening
-    if (pending.has(requestKey))
-      return pending.get(requestKey) as Promise<ExperienceSourceReadResult>
 
-    const request = readExperienceSource({
-      sourceId,
-      versionId,
-      offset,
-      blockIds,
-      limit,
-    })
-      .then((result) => {
+    const queryKey = [
+      'experience-sources',
+      state.ownerId,
+      state.generation,
+      state.revision,
+      'read',
+      key,
+    ] as const
+
+    if (refresh) {
+      workspaceQueryClient.removeQueries({ queryKey, exact: true })
+    }
+
+    return workspaceQueryClient.fetchQuery({
+      queryKey,
+      staleTime: 0,
+      gcTime: 0,
+      queryFn: async () => {
+        const result = await readExperienceSource({
+          sourceId,
+          versionId,
+          offset,
+          blockIds,
+          limit,
+        })
+
         if (get().generation !== state.generation)
           throw new Error('账户已切换，请重新读取。')
         if (get().revision !== state.revision)
@@ -128,24 +154,32 @@ export const createReadsSlice: ExperienceSlice<'load' | 'read' | 'original'> = (
         })
 
         return result
-      })
-      .finally(() => pending.delete(requestKey))
-
-    pending.set(requestKey, request)
-
-    return request
+      },
+    })
   },
   async original(sourceId, versionId) {
     const state = get()
     const key = JSON.stringify([sourceId, versionId])
-    const requestKey = `${state.generation}:${state.revision}:original:${key}`
 
     if (!state.ownerId) throw new Error('请先登录后使用职业档案。')
     if (state.originals[key]) return state.originals[key]
-    if (pending.has(requestKey)) return pending.get(requestKey) as Promise<Blob>
 
-    const request = downloadExperienceSource({ sourceId, versionId })
-      .then((blob) => {
+    const queryKey = [
+      'experience-sources',
+      state.ownerId,
+      state.generation,
+      state.revision,
+      'original',
+      key,
+    ] as const
+
+    return workspaceQueryClient.fetchQuery({
+      queryKey,
+      staleTime: 0,
+      gcTime: 0,
+      queryFn: async () => {
+        const blob = await downloadExperienceSource({ sourceId, versionId })
+
         if (
           get().generation !== state.generation ||
           get().revision !== state.revision
@@ -157,11 +191,7 @@ export const createReadsSlice: ExperienceSlice<'load' | 'read' | 'original'> = (
         }))
 
         return blob
-      })
-      .finally(() => pending.delete(requestKey))
-
-    pending.set(requestKey, request)
-
-    return request
+      },
+    })
   },
 })

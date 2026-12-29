@@ -1,5 +1,5 @@
 import { normalizePath, paths } from '../policy'
-import { hasAuthCallback } from '@/composition/identity/callback'
+import { hasAuthCallback } from '@/modules/identity/adapters/callback'
 
 export function isTrackerPage(pathname: string) {
   return normalizePath(pathname) === paths.tracker

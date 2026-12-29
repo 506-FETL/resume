@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState, type RefObject } from 'react'
-import { collectCheckFields } from '@/composition/optimization/content-check'
+import { collectCheckFields } from '@/modules/optimization/application/content-check'
 import useResumeStore from '@/store/resume/form'
 import useResumeConfigStore from '@/store/resume/config'
 import { getFormPayload } from '@/modules/resume/domain/snapshot'

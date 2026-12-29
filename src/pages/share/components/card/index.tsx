@@ -5,13 +5,13 @@ import {
   CollapsibleTrigger,
   CollapsibleContent,
 } from '@/components/ui/collapsible'
-import { SHARE_STATUS_META } from '@/flows/share/const'
+import { SHARE_STATUS_META } from '@/modules/share/flows/const'
 import { deriveShareStatus } from '@/modules/share/domain/status'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { SHARE_PURPOSE_LABELS } from '@/modules/share/domain/purpose'
 import { cn } from '@/lib/utils'
 import { formatRelativeTime, formatDateTime } from '@/utils/date'
-import useShareStore from '@/flows/share/store'
+import useShareStore from '@/modules/share/flows/store'
 import { linkName } from '../../utils'
 import type { Share } from '../../types'
 import CardActions from '../card-actions'

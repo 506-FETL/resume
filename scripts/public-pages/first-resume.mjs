@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { build } from 'vite'
 import { workspaceOpening } from '../workspace/opening.mjs'
 
-const opening = 'src/flows/resume/first-open/opening.tsx'
+const opening = 'src/app/first-open/opening.tsx'
 
 export async function buildFirstResumePages(app, hints, styles, mobileShell) {
   const outDir = 'node_modules/.vite/first-resume'

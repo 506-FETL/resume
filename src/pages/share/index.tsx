@@ -6,13 +6,13 @@ import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { PageLayout } from '@/components/layout/page-layout'
 import Content from './components/content'
 import Header from './components/header'
-import { SHARE_MOTION } from '@/flows/share/const'
-import useShareStore from '@/flows/share/store'
+import { SHARE_MOTION } from '@/modules/share/flows/const'
+import useShareStore from '@/modules/share/flows/store'
 import { getShareStart } from './start'
 import { useSharePageBootstrap } from './hooks/use-share-page-bootstrap'
 
 const JobContextBar = lazy(() =>
-  import('@/flows/tracker/components/job-context').then(
+  import('@/modules/tracker/flows/components/job-context').then(
     ({ JobContextBar }) => ({
       default: JobContextBar,
     }),

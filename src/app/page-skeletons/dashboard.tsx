@@ -7,14 +7,14 @@ import {
   RecentHeading,
   TodayHeading,
   QuickLinks,
-} from '@/flows/workspace/dashboard/layout'
+} from '@/modules/workspace/dashboard/layout'
 import {
   ActivitySkeleton,
   RecentResumesSkeleton,
   StatSkeleton,
   TimelineSkeleton,
   TodoSkeleton,
-} from '@/flows/workspace/dashboard/skeleton'
+} from '@/modules/workspace/dashboard/skeleton'
 
 export function DashboardPriorityContentSkeleton() {
   return (

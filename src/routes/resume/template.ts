@@ -1,4 +1,4 @@
-import { warmCatalogValidation } from '@/modules/template/public/validation'
+import { warmCatalogValidation } from '@/modules/template/application/validation'
 import { normalizePath, paths } from '../policy'
 
 export function isTemplateGallery(pathname: string) {
@@ -18,7 +18,7 @@ async function fetchLinkedTemplate(id: string) {
   warmCatalogValidation()
 
   const { resumeTemplateSource } =
-    await import('@/modules/template/public/catalog')
+    await import('@/modules/template/adapters/source')
 
   const entry = resumeTemplateSource.getTemplateCatalogEntry(id, {
     force: true,
@@ -50,7 +50,7 @@ export function readLinkedTemplate(id: string) {
         return
 
       const { prefetchTemplatePreview } =
-        await import('@/flows/template/catalog/utils')
+        await import('@/modules/template/flows/catalog/utils')
 
       if (linked?.request === request)
         await prefetchTemplatePreview(entry.item, entry.item.defaultExample)

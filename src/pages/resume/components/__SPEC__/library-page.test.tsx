@@ -9,10 +9,10 @@ import {
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
-import * as events from '@/modules/resume/public/library-events'
+import * as events from '@/modules/resume/adapters/supabase/library-events'
 import library from '@/store/resume-library'
 import user, { type SupabaseUser } from '@/store/user'
-import * as creation from '@/flows/resume/creation/components/deferred-creation'
+import * as creation from '@/modules/resume/flows/creation/components/deferred-creation'
 import ResumePage from '../library-page'
 
 const originalScroll = HTMLElement.prototype.scrollTo

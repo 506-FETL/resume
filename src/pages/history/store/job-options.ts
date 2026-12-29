@@ -46,7 +46,7 @@ export function createHistoryJobOptionsSlice(
 
       write({ items: [], loading: true, error: null })
 
-      const request = import('@/modules/tracker/public/job-options')
+      const request = import('@/modules/tracker/adapters/job-options')
         .then(({ listJobOptions }) => listJobOptions(companyId))
         .then(
           (items) => write({ items, loading: false, error: null }),

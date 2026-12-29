@@ -47,10 +47,6 @@ export async function saveChanges(
       )
     }
 
-    case 'report-pending':
-      throw new Error('简历已保存，报告未同步。请重试。', {
-        cause: result.cause,
-      })
     case 'report-conflict':
       throw new Error('简历已保存，报告已变化。请重新读取报告。')
     case 'saved': {

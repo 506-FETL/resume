@@ -3,7 +3,7 @@ import { getCachedSourcePage } from '@/store/experience-sources/page-cache'
 import type { ExperienceStore } from '@/store/experience-sources/types'
 import type { ExperienceFilter } from './types'
 
-export { formatSourceDate } from '@/flows/experience/library/utils'
+export { formatSourceDate } from '@/modules/experience/flows/library/utils'
 
 export function getExperienceListSource(
   data: Pick<ExperienceStore, 'pages' | 'stalePages' | 'metadata'>,

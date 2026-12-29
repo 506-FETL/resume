@@ -1,11 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { posix } from 'node:path'
 import ts from 'typescript'
-import {
-  accessSymbols,
-  forwardedBindings,
-  type Access,
-} from './public-access.ts'
 
 export type Dependency = {
   from: string
@@ -52,11 +47,9 @@ export function imports(
   files: Set<string>,
   packages?: Dependency[],
   unresolved?: Dependency[],
-  access?: Access[],
 ) {
   const source = ts.createSourceFile(from, code, ts.ScriptTarget.Latest, true)
   const result: Dependency[] = []
-  const forwarded = access && forwardedBindings(source)
 
   function add(name: ts.Node | undefined, kind: Dependency['kind']) {
     if (!name || !ts.isStringLiteralLike(name)) {
@@ -73,14 +66,6 @@ export function imports(
 
     if (to) {
       result.push({ from, to, kind })
-
-      access?.push({
-        from,
-        to,
-        kind,
-        symbols: accessSymbols(name, kind, forwarded),
-        line: source.getLineAndCharacterOfPosition(name.getStart()).line + 1,
-      })
     } else if (!/^(?:[./]|@[/])/.test(name.text))
       packages?.push({ from, to: name.text, kind })
     else unresolved?.push({ from, to: name.text, kind })
@@ -88,7 +73,6 @@ export function imports(
 
   function visit(node: ts.Node) {
     if (ts.isImportDeclaration(node)) {
-      // verbatimModuleSyntax 下 import { type T } 仍可能生成带副作用的 import {}。
       add(
         node.moduleSpecifier,
         node.importClause?.isTypeOnly ? 'type' : 'static',
@@ -124,22 +108,14 @@ export function readGraph() {
     ['src', 'server', 'api', 'supabase/functions'].flatMap(sources),
   )
 
-  const access: Access[] = []
   const packages: Dependency[] = []
   const unresolved: Dependency[] = []
 
   const edges = [...files].flatMap((file) =>
-    imports(
-      file,
-      readFileSync(file, 'utf8'),
-      files,
-      packages,
-      unresolved,
-      access,
-    ),
+    imports(file, readFileSync(file, 'utf8'), files, packages, unresolved),
   )
 
-  return { files, edges, packages, unresolved, access }
+  return { files, edges, packages, unresolved }
 }
 
 export function staticImports(edges: Dependency[]) {

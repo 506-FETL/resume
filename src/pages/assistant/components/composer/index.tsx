@@ -2,7 +2,7 @@ import { useComposer } from './use-composer'
 import { SourceScopeFeedback } from '../source-scope-feedback'
 import { UploadTasks } from './upload-tasks'
 import { ArrowUp, Brain, Square, WandSparkles } from 'lucide-react'
-import { QuotaMeter } from '@/flows/model/components/quota/quota-meter'
+import { QuotaMeter } from '@/modules/model/flows/components/quota/quota-meter'
 import {
   InputGroup,
   InputGroupAddon,

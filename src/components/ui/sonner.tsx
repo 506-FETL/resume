@@ -1,7 +1,7 @@
 'use client'
 
 import { Spinner } from '@/components/ui/spinner'
-import { useTheme } from 'next-themes'
+import { useOptionalTheme } from '@/components/theme-provider'
 import { Toaster as Sonner, type ToasterProps } from 'sonner'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import {
@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = 'system' } = useTheme()
+  const theme = useOptionalTheme()?.theme ?? 'system'
   const reduceMotion = useReducedMotion()
 
   return (
