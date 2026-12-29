@@ -11,9 +11,15 @@
 
 ## Vercel Preview 配置
 
-分支预览由 Vercel 的 Git 集成单独构建。在 Preview 环境为目标分支配置 `VITE_SUPABASE_URL`（HTTPS 项目根地址，不带末尾斜杠）和 `VITE_SUPABASE_PUBLISHABLE_KEY`（以 `sb_publishable_` 开头的公开密钥）。优先使用独立测试项目。接入正式项目后，登录用户的操作会影响正式数据。
+分支预览由 Vercel 的 Git 集成单独构建。在项目的 Environment Variables 中选择 **Preview → 所有分支**，不填 Git 分支名。将同一个独立测试项目的 `VITE_SUPABASE_URL`（HTTPS 项目根地址，不带末尾斜杠）和 `VITE_SUPABASE_PUBLISHABLE_KEY`（以 `sb_publishable_` 开头的公开密钥）设为默认值。新分支自动继承这两项，无需逐个配置。Production 保持独立。
 
-修改变量后重新部署该分支，从首页进入工作台并直接刷新 `/workspace`，确认访客能看到“写第一份简历”。构建会检查两项变量的格式。GitHub 的 `verify` 使用隔离测试配置，无法证明 Vercel Preview 已配置正确。
+正式站使用 Supabase 项目 `resume`。分支预览共用 `resume-preview` 的表结构、测试记录和 Edge 函数，只使用测试账号和合成数据。预览环境的 `VITE_SUPABASE_FUNCTION_REGION` 和 `VITE_EXPERIENCE_SOURCES_FUNCTION_REGION` 均与测试库所在区域 `us-east-1` 一致。
+
+构建前端不会自动更新测试库。需要更改后端时，先在本机验证，再核准测试项目的迁移和函数清单。若预览构建成功但后端不可用，先检查[免费项目是否因长时间不活跃而暂停](https://supabase.com/docs/guides/platform/free-project-pausing)。
+
+[指定分支的同名变量优先于默认值](https://vercel.com/docs/environment-variables#preview-environment-variables)。只有需要单独后端的分支才同时覆盖这两项。排查配置错误时先核对作用范围和旧分支覆盖项。修改变量后重新部署受影响的提交，旧部署仍沿用构建时的配置。
+
+从首页进入工作台并直接刷新 `/workspace`，确认访客能看到“写第一份简历”。构建会检查两项变量的格式。GitHub 的检查使用隔离测试配置，无法证明 Vercel Preview 已配置正确。
 
 ## Vercel Production 配置
 
