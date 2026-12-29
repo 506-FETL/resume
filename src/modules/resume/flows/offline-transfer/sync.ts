@@ -1,4 +1,3 @@
-import { isDeletingResume } from '@/modules/resume/library/store/actions/delete-resumes'
 import useCurrentResumeStore from '@/modules/resume/store/current'
 import { hasOfflineActivity } from '@/modules/resume/store/offline-activity'
 import { toast } from 'sonner'
@@ -68,8 +67,7 @@ export async function syncResumes(selectedIds: string[]) {
 
   const ids = new Set(selectedIds)
 
-  const deleting = (id: string) =>
-    state()._localDeletingIds.has(id) || isDeletingResume(id, libraryAccountId)
+  const deleting = (id: string) => state()._localDeletingIds.has(id)
 
   const allowed = new Set([...ids].filter((id) => !deleting(id)))
 

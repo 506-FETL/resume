@@ -13,7 +13,6 @@ import {
   toast,
   transaction,
   upload,
-  verifyTarget,
 } from '@/modules/resume/adapters/indexeddb/__SPEC__/memory-database'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 import user, { type SupabaseUser } from '@/modules/identity/store'
@@ -148,11 +147,30 @@ test.each(['仅旧键', '两键相同', '两键不同'])(
   },
 )
 
+test('首次同步从预留到本地清理只请求一次插入，复制和完成标记只用一个事务', async () => {
+  upload.mockImplementationOnce(uploadOfflineResumeToCloud)
+
+  resolveRequest.mockImplementationOnce(() => ({
+    error: null,
+    data: {
+      resume_id: supabase.insert.mock.calls[0][0].resume_id,
+      updated_at: 'revision',
+    },
+  }))
+
+  await syncResumes([id])
+  expect(await local()).toBeUndefined()
+  expect(supabase.insert).toHaveBeenCalledOnce()
+  expect(supabase.maybeSingle).not.toHaveBeenCalled()
+
+  expect(
+    transaction.mock.calls.filter(([name]) => Array.isArray(name)),
+  ).toEqual([[['drafts', 'records'], 'readwrite']])
+})
+
 test.each(['打开编辑器', '切号后切回'])(
   '发送标记落盘后%s，首次无插入，主动重试仍可使用同一编号',
   async (mode) => {
-    result(null)
-
     upload.mockImplementationOnce((body, info, type, options) =>
       uploadOfflineResumeToCloud(body, info, type, {
         ...options,
@@ -186,7 +204,7 @@ test.each(['打开编辑器', '切号后切回'])(
     const { resumeId } = upload.mock.calls[0][3]
 
     result(null)
-    result({ resume_id: resumeId })
+    result({ resume_id: resumeId, updated_at: 'revision' })
     upload.mockImplementationOnce(uploadOfflineResumeToCloud)
     await syncResumes([id])
 
@@ -201,8 +219,6 @@ test.each(['打开编辑器', '切号后切回'])(
 test.each([400, 401, 403, 409, 504, 0])(
   '插入返回 %s，主动重试仅对明确未写入的拒绝重发原编号',
   async (status) => {
-    result(null)
-
     resolveRequest.mockReturnValueOnce({
       status,
       data: null,
@@ -223,7 +239,7 @@ test.each([400, 401, 403, 409, 504, 0])(
     expect(supabase.insert).toHaveBeenCalledOnce()
     expect(await local()).toBeDefined()
     result(null)
-    result({ resume_id: resumeId })
+    result({ resume_id: resumeId, updated_at: 'revision' })
 
     const retry = await syncResumes([id])
 
@@ -256,8 +272,6 @@ test.each([
 ] as const)(
   '插入返回 %s 后复查%s，仅明确拒绝可在恢复后查空并重发原编号',
   async (status, failure) => {
-    result(null)
-
     resolveRequest.mockReturnValueOnce({
       status,
       data: null,
@@ -282,9 +296,9 @@ test.each([
     expect(supabase.insert).toHaveBeenCalledOnce()
 
     result(null)
-    result({ resume_id: resumeId })
+    result({ resume_id: resumeId, updated_at: 'revision' })
     await syncResumes([id])
-    expect(supabase.maybeSingle).toHaveBeenCalledTimes(3)
+    expect(supabase.maybeSingle).toHaveBeenCalledTimes(2)
     expect(upload.mock.calls[1][3].resumeId).toBe(resumeId)
 
     if (status === 400) {
@@ -305,8 +319,6 @@ test.each([
 ] as const)(
   '插入返回 %s 查到同编号不同正文后目标消失也不能补建（首次复查断网 %s）',
   async (status, interrupted) => {
-    result(null)
-
     resolveRequest.mockReturnValueOnce({
       status,
       data: null,
@@ -348,15 +360,15 @@ test('另一窗口及上一轮请求的拒绝均不能解除当前尝试的插�
   await first.recordInsert('sending')
   await expect(parallel.recordInsert('sending')).rejects.toThrow()
   await parallel.recordInsert('rejected')
-  expect((await prepareOfflineTransfer(id, 'u')).requireExisting).toBe(true)
+  expect((await prepareOfflineTransfer(id, 'u')).mode).toBe('existing')
   await first.recordInsert('rejected')
 
   const next = await prepareOfflineTransfer(id, 'u')
 
-  expect(next.requireExisting).toBe(false)
+  expect(next.mode).toBe('retry')
   await next.recordInsert('sending')
   await first.recordInsert('rejected')
-  expect((await prepareOfflineTransfer(id, 'u')).requireExisting).toBe(true)
+  expect((await prepareOfflineTransfer(id, 'u')).mode).toBe('existing')
 })
 
 test.each(['正常', '第二份失败', '改选其他稿', '切号后切回'])(
@@ -1003,47 +1015,36 @@ test('等待云端回执时重新编辑原稿，保留本地和当前选择', as
   }
 })
 
+function duringUpload(action: () => unknown) {
+  upload.mockImplementationOnce(async (_body, _info, _type, options) => {
+    await action()
+
+    return { resume_id: options.resumeId }
+  })
+}
+
 test.each([null, 'u'])(
-  '等待目标读回时 %s 的检查记录变更，不能清掉原稿或重写目标',
+  '上传期间 %s 补充的检查记录同步到目标',
   async (owner) => {
     const record = (sourceText: string) =>
       updatePreparation(id, owner, (r) => ({ ...r, sourceText }))
 
     await record('同步前')
-    verifyTarget.mockImplementationOnce(() => record('后来补充'))
+    duringUpload(() => record('后来补充'))
     await syncResumes([id])
 
     const target = upload.mock.calls[0][3].resumeId
 
-    expect((await findPreparation(target, 'u'))?.sourceText).toBe('同步前')
-    expect(await local()).toBeDefined()
-    expect(toast.success).not.toHaveBeenCalled()
-
-    await updatePreparation(target, 'u', (r) => ({
-      ...r,
-      sourceText: '目标手动修改',
-    }))
-
-    await syncResumes([id])
-    expect(upload.mock.calls[1][3].resumeId).toBe(target)
-
-    expect((await findPreparation(target, 'u'))?.sourceText).toBe(
-      '目标手动修改',
-    )
-
-    expect((await findPreparation(id, owner))?.sourceText).toBe('后来补充')
-    expect(await local()).toBeDefined()
-    expect(toast.success).not.toHaveBeenCalled()
+    expect((await findPreparation(target, 'u'))?.sourceText).toBe('后来补充')
+    expect(await local()).toBeUndefined()
   },
 )
 
-test('上传回读时改选另一份简历，不改变新的当前选择', async () => {
+test('上传时改选另一份简历，不改变新的当前选择', async () => {
   current.getState().setCurrentResume(id, 'default')
 
   try {
-    verifyTarget.mockImplementationOnce(() =>
-      current.getState().setCurrentResume('other', 'default'),
-    )
+    duringUpload(() => current.getState().setCurrentResume('other', 'default'))
 
     await syncResumes([id])
     expect(current.getState().resumeId).toBe('other')
@@ -1057,7 +1058,7 @@ test('另一窗口已改选时，完成同步不会改写共享的当前简历',
   current.getState().setCurrentResume(id, 'default')
 
   try {
-    verifyTarget.mockImplementationOnce(() =>
+    duringUpload(() =>
       localStorage.setItem(
         'current-resume-storage',
         JSON.stringify({
@@ -1084,7 +1085,7 @@ test('本页仍选乙，另一窗口已选甲，仅替换共享记录中的甲�
   current.getState().setCurrentResume('local-b', 'simple')
 
   try {
-    verifyTarget.mockImplementationOnce(() =>
+    duringUpload(() =>
       localStorage.setItem(
         'current-resume-storage',
         JSON.stringify({
@@ -1124,8 +1125,10 @@ test('旧窗口写入检查记录但没有版本号，重试不能静默清理�
   const db = await preparationDatabase()
 
   await updatePreparation(id, null, (r) => ({ ...r, sourceText: '初稿' }))
-  verifyTarget.mockRejectedValueOnce(Error('断网'))
-  await syncResumes([id])
+
+  const reservation = await prepareOfflineTransfer(id, 'u')
+
+  await reservation.copyPreparation([])
   expect(await local()).toBeDefined()
 
   await db.put(
@@ -1142,23 +1145,23 @@ test('旧窗口写入检查记录但没有版本号，重试不能静默清理�
 test('首次发出后回执未知的预留只允许核对原 ID，明确拒绝后才可再次插入', async () => {
   const first = await prepareOfflineTransfer(id, 'u')
 
-  expect(first.requireExisting).toBe(false)
+  expect(first.mode).toBe('create')
   await first.recordInsert('sending')
 
   const retry = await prepareOfflineTransfer(id, 'u')
 
   expect(retry.targetId).toBe(first.targetId)
-  expect(retry.requireExisting).toBe(true)
+  expect(retry.mode).toBe('existing')
   await expect(retry.recordInsert('sending')).rejects.toThrow()
   await first.recordInsert('rejected')
 
   const known = await prepareOfflineTransfer(id, 'u')
 
-  expect(known.requireExisting).toBe(false)
+  expect(known.mode).toBe('retry')
   await known.recordInsert('sending')
-  await known.markConfirmed()
+  await known.copyPreparation([])
   await known.recordInsert('rejected')
-  expect((await prepareOfflineTransfer(id, 'u')).requireExisting).toBe(true)
+  expect((await prepareOfflineTransfer(id, 'u')).mode).toBe('existing')
 })
 
 test.each(['string', 'id', 'copied'])(
@@ -1180,7 +1183,7 @@ test.each(['string', 'id', 'copied'])(
 
     expect(upload.mock.calls[0][3]).toMatchObject({
       resumeId: original,
-      requireExisting: true,
+      mode: 'existing',
     })
 
     expect(await local()).toBeDefined()

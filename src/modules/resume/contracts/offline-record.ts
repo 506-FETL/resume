@@ -2,6 +2,8 @@ import type { DerivedStatus, VariantMetadata } from './schema/variant/types'
 import type { PersistedResumeSnapshot } from './schema/persisted'
 import type { ResumeType } from './schema/resume-type'
 
+export type TransferMode = 'create' | 'retry' | 'existing'
+
 export type TransferInsertStage = 'sending' | 'rejected' | 'existing'
 
 export interface OfflineResumeRecord {

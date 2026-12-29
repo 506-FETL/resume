@@ -1,5 +1,8 @@
 import { resumeDeletionTarget } from '../../../contracts/deletion'
-import type { TransferInsertStage } from '../../../contracts/offline-record'
+import type {
+  TransferInsertStage,
+  TransferMode,
+} from '../../../contracts/offline-record'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
 import type { OfflineResumeRecord } from './database'
 import { deleteOfflineResumes } from '../mutations'
@@ -67,12 +70,10 @@ function offlineTransferData(source: OfflineResumeRecord['data']) {
 interface TransferTarget {
   targetId: string
   parentTargetId?: string
-  requireExisting?: boolean
+  mode?: TransferMode
   recordInsert?: (stage: TransferInsertStage) => Promise<void>
   assertCurrent?: () => void
-  markConfirmed?: () => Promise<void>
   copyPreparation(): Promise<void>
-  verifyPreparation?(): Promise<void>
 }
 
 export type PrepareTarget = (
@@ -86,7 +87,7 @@ type Upload = (
   resume: OfflineResumeRecord,
   target: TransferTarget,
   ownerId: string,
-) => Promise<{ targetId: string; verifyBeforeCleanup(): Promise<void> }>
+) => Promise<{ targetId: string }>
 
 type TransferResult =
   | { id: string; status: 'missing' }
@@ -135,7 +136,6 @@ export async function migrateOfflineResumesToCloud(
       if (resume.derived_status === 'generating')
         return { id, status: 'deferred' }
 
-      const snapshot = JSON.stringify(resume)
       const data = offlineTransferData(resume.data)
       const parent = resume.parent_resume_id
 
@@ -183,18 +183,13 @@ export async function migrateOfflineResumesToCloud(
 
       confirmed = true
       await assertOwner()
-      // 预留确认、准备数据复制和最终删除各自在事务提交前校验活动账号。
-      await target.markConfirmed?.()
       await target.copyPreparation()
-      await receipt.verifyBeforeCleanup()
-      await target.verifyPreparation?.()
 
       const [removal] = await deleteOfflineResumes({
         source: 'transfer',
         target: resumeDeletionTarget(resume),
         assertOwner,
         assertCurrent: target.assertCurrent,
-        snapshot,
       })
 
       if (removal.status === 'busy')

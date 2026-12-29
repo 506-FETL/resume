@@ -2,7 +2,10 @@ import { resumeChanges } from '@/modules/resume/application/changes'
 import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
 import type { ResumeLabel } from '../../contracts/label'
-import type { TransferInsertStage } from '../../contracts/offline-record'
+import type {
+  TransferInsertStage,
+  TransferMode,
+} from '../../contracts/offline-record'
 import { TransferConflict, TransferRejected } from '../../domain/transfer'
 import {
   DEFAULT_ORDER,
@@ -20,7 +23,7 @@ import {
 } from '../../contracts/persisted-fields'
 import { migrateOrder } from '../../contracts/schema/legacy-fields'
 import type { VariantPersistedFields } from '../../contracts/schema/variant/types'
-import { stableSerialize } from '../../domain/history/snapshot'
+import isEqual from 'es-toolkit/compat/isEqual'
 
 type OfflineUploadInfo = {
   display_name: string
@@ -30,7 +33,7 @@ type OfflineUploadInfo = {
 type SyncUpload = {
   resumeId: string
   expectedOwner: string
-  requireExisting?: boolean
+  mode?: TransferMode
   recordInsert?: (stage: TransferInsertStage) => Promise<void>
   assertCurrent?: () => void
 }
@@ -98,7 +101,7 @@ function matchTarget(
   data: Record<string, unknown> | null,
 ) {
   if (data === null) {
-    if (sync.requireExisting) throw new TransferConflict('missing')
+    if (sync.mode === 'existing') throw new TransferConflict('missing')
 
     return null
   }
@@ -115,33 +118,17 @@ function matchTarget(
       if (
         !Array.isArray(actual) ||
         actual.some((value) => typeof value !== 'string') ||
-        stableSerialize(migrateOrder(actual)) !== stableSerialize(DEFAULT_ORDER)
+        !isEqual(migrateOrder(actual), DEFAULT_ORDER)
       )
         throw new TransferConflict()
 
       continue
     }
 
-    if (stableSerialize(actual ?? null) !== stableSerialize(expected ?? null))
-      throw new TransferConflict()
+    if (!isEqual(actual ?? null, expected ?? null)) throw new TransferConflict()
   }
 
   return { resume_id: sync.resumeId }
-}
-
-export async function verifyOfflineResumeTarget(
-  resumeData: Record<string, unknown>,
-  info: OfflineUploadInfo,
-  type: ResumeType,
-  sync: SyncUpload,
-) {
-  const fields = uploadFields(resumeData, info, type, sync.expectedOwner, sync)
-
-  matchTarget(
-    fields,
-    { ...sync, requireExisting: true },
-    await readTarget(sync),
-  )
 }
 
 async function rejectInsert(sync: SyncUpload, error: unknown): Promise<never> {
@@ -191,17 +178,19 @@ export async function uploadOfflineResumeToCloud(
   const payload = uploadFields(resumeData, info, type, user.id, sync)
 
   if (sync) {
-    const row = await readTarget(sync)
+    // 新预留的 UUID 直接插入。只有重试才需要核对上次结果，不能补建已经删除的目标。
+    if (sync.mode !== 'create') {
+      const row = await readTarget(sync)
 
-    // 重试时一旦见过目标，即使正文不符，也不能在它被删除后重新插入。
-    if (row?.resume_id === sync.resumeId && !sync.requireExisting)
-      await sync.recordInsert?.('existing')
+      if (row?.resume_id === sync.resumeId && sync.mode === 'retry')
+        await sync.recordInsert?.('existing')
 
-    const existing = matchTarget(payload, sync, row)
+      const existing = matchTarget(payload, sync, row)
 
-    if (existing) return existing
-    if ((await readSessionOwner())?.id !== user.id)
-      throw new Error('登录状态已改变')
+      if (existing) return existing
+      if ((await readSessionOwner())?.id !== user.id)
+        throw new Error('登录状态已改变')
+    }
 
     sync.assertCurrent?.()
     await sync.recordInsert?.('sending')

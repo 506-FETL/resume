@@ -2,7 +2,6 @@
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
 import { deferred } from '../../../../../../tests/support/vitest/deferred'
 import store from '..'
-import { isDeletingResume } from '../actions/delete-resumes'
 import variants, { makeIdleTask } from '@/modules/optimization/store'
 import { syncResumes } from '@/modules/resume/flows/offline-transfer/sync'
 import { discardLibraryDraft } from '@/modules/resume/flows/delete-library-resumes'
@@ -137,7 +136,6 @@ test.each(['local-a', 'cloud'])(
     try {
       await vi.waitFor(() => expect(discard).toHaveBeenCalledOnce())
       expect(busy().has(id)).toBe(true)
-      expect(isDeletingResume(id, 'a')).toBe(true)
       await expectBlockedSync()
       await expect(discardLibraryDraft(target)).rejects.toThrow('正在更新')
 
@@ -152,14 +150,13 @@ test.each(['local-a', 'cloud'])(
     }
 
     expect(busy().size).toBe(0)
-    expect(isDeletingResume(id, 'a')).toBe(false)
     await discardLibraryDraft(target)
     expect(discard).toHaveBeenCalledTimes(2)
   },
 )
 
 test.each(['local-a', 'cloud'])(
-  '普通删除 %s 发出后换号再切回，不丢在途占用，也不放掉新代次的其他锁',
+  '换号后只保留共享本机稿的删除占用，旧云端回执不影响新会话 %s',
   async (id) => {
     const send = id === 'cloud' ? api.remove : api.local
     const gate = deferred<unknown[]>()
@@ -171,20 +168,22 @@ test.each(['local-a', 'cloud'])(
     try {
       await vi.waitFor(() => expect(send).toHaveBeenCalledOnce())
       state().resetLibraryAccount('b')
-      expect(isDeletingResume(id, 'b')).toBe(id === 'local-a')
+      expect(busy().has(id)).toBe(id === 'local-a')
       state().resetLibraryAccount('a')
-      expect(isDeletingResume(id, 'a')).toBe(true)
-      await expectBlockedSync()
-      await expect(discardLibraryDraft(draft(id))).rejects.toThrow('正在更新')
-      expect((await state().deleteResumes([removal(id)])).busy).toEqual([id])
-      expect(send).toHaveBeenCalledOnce()
+
+      if (id === 'local-a') {
+        await expectBlockedSync()
+        await expect(discardLibraryDraft(draft(id))).rejects.toThrow('正在更新')
+        expect((await state().deleteResumes([removal(id)])).busy).toEqual([id])
+        expect(send).toHaveBeenCalledOnce()
+      } else expect(busy().size).toBe(0)
+
       store.setState({ _localDeletingIds: new Set([id, 'other']) })
     } finally {
       gate.resolve([{ id, status: 'removed' }])
       await first
     }
 
-    expect(isDeletingResume(id, 'a')).toBe(false)
-    expect(busy()).toEqual(new Set([id, 'other']))
+    expect(busy()).toEqual(new Set(id === 'cloud' ? [id, 'other'] : ['other']))
   },
 )

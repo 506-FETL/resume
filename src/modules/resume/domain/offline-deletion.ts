@@ -9,7 +9,6 @@ interface Candidate {
   target: ResumeDeletionTarget
   row?: OfflineResumeRecord
   available: boolean
-  snapshotChanged: boolean
 }
 
 // 先确定实际可删除的集合，再处理删除父稿会中断的生成任务。
@@ -23,7 +22,7 @@ export function planOfflineDeletion(
   const parents = new Map<string, Set<string>>()
   const blocked: string[] = []
 
-  for (const { target, row, available, snapshotChanged } of candidates) {
+  for (const { target, row, available } of candidates) {
     const { id, revision, generatingFor } = target
     const links = new Set<string>()
 
@@ -46,10 +45,7 @@ export function planOfflineDeletion(
     ) {
       // 上传后的本地清理不代表用户确认了中断派生。父稿和生成中的副本都要保留。
       receipts.set(id, { id, status: 'busy' })
-    } else if (
-      snapshotChanged ||
-      resumeDeletionTarget(row).revision !== revision
-    ) {
+    } else if (resumeDeletionTarget(row).revision !== revision) {
       receipts.set(id, { id, status: 'changed' })
     } else {
       receipts.set(id, { id, status: 'removed', backup: row })

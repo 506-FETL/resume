@@ -148,7 +148,7 @@ test('末页失败后重试读到空页，重新核对数量和前一页，旧�
 })
 
 test.each([false, true])(
-  '另一窗口删除本机搜索末页后重读索引和分组，自动核对最多一次（再次读到旧索引 %s）',
+  '另一窗口删除本机搜索末页后回到上一页，不再探测旧索引（再次读到旧索引 %s）',
   async (staleAgain) => {
     const data = rows.map((row, index) => ({
       ...row,
@@ -204,11 +204,15 @@ test.each([false, true])(
     await click('下一页简历')
 
     if (staleAgain) {
-      expect(state().libraryFailedPage).toBe(2)
+      expect(state().libraryFailedPage).toBeNull()
+      expect(state().libraryItems).toEqual(data)
       expect(search).toHaveBeenCalledTimes(2)
       expect(groups).toHaveBeenCalledTimes(2)
       ids.pop()
-      await click('重试')
+
+      await act(async () => {
+        await state().refreshLibrary()
+      })
     }
 
     expect(state()).toMatchObject({
@@ -233,7 +237,7 @@ test.each([false, true])(
     )
 
     expect(summaries.mock.calls.map(([keys]) => keys.length)).toEqual(
-      staleAgain ? [10, 10, 1, 10, 1, 10] : [10, 10, 1, 10],
+      staleAgain ? [10, 10, 1, 10, 10] : [10, 10, 1, 10],
     )
 
     await act(async () => {

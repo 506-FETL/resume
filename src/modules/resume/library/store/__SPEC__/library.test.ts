@@ -453,48 +453,24 @@ test('搜索末页消失时只核对当前查询，未筛选的首页和总数�
   ])
 })
 
-test('空页与重新读取的统计仍然矛盾时停止自动核对，手动重试从新数据恢复', async () => {
-  const { page, zero } = pagedCloud()
+test('末页消失只刷新上一页，统计暂时滞后不再探测空页或阻断使用', async () => {
+  const { page } = pagedCloud()
 
-  api.getResumeLibraryPage
-    .mockResolvedValueOnce([])
-    .mockResolvedValueOnce(page)
-    .mockResolvedValueOnce([])
-
+  api.getResumeLibraryPage.mockResolvedValueOnce([]).mockResolvedValueOnce(page)
   await state().loadLibraryPage()
   await state().loadLibraryPage(2)
-  expect(api.getResumeLibraryCounts).toHaveBeenCalledTimes(2)
 
   expect(api.getResumeLibraryPage.mock.calls.map((call) => call[2])).toEqual([
-    0, 2, 0, 2,
+    0, 2, 0,
   ])
 
   expect(state()).toMatchObject({
     libraryPage: 1,
     libraryItems: page,
-    libraryTotal: null,
     libraryHasNextPage: false,
-    libraryFailedPage: 2,
-    libraryLoading: false,
-  })
-
-  expect(state().libraryError).toBeTruthy()
-
-  api.getResumeLibraryCounts.mockResolvedValueOnce({
-    ...zero,
-    all: 1,
-    roots: 1,
-  })
-
-  api.getResumeLibraryPage.mockResolvedValueOnce([cloud])
-  await state().loadLibraryPage(state().libraryFailedPage!)
-
-  expect(state()).toMatchObject({
-    libraryPage: 1,
-    libraryItems: [cloud],
-    libraryTotal: 1,
-    libraryError: null,
     libraryFailedPage: null,
+    libraryError: null,
+    libraryLoading: false,
   })
 })
 
@@ -608,7 +584,7 @@ test('重新核对空页时换号又切回，不得用旧统计再读新账户�
   login('owner')
   counts.resolve({ ...zero, all: 2, roots: 2 })
   await next
-  expect(api.getResumeLibraryPage).toHaveBeenCalledTimes(2)
+  expect(api.getResumeLibraryPage).toHaveBeenCalledTimes(3)
 
   expect(state()).toMatchObject({
     libraryItems: [],

@@ -5,49 +5,31 @@ import type { OfflineResumeRecord } from '@/modules/resume/contracts/offline-rec
 import type { LibraryGet, LibrarySet } from '../library/types'
 import { toast } from 'sonner'
 
-// 切号会重置页面的删除标记，已经发出的请求仍需等到返回。离线稿由本机账户共用。
-const deleting = new Set<string>()
-
-function deletionKey(id: string, owner: string) {
-  return isOfflineResumeId(id) ? id : JSON.stringify([owner, id])
-}
-
-export function isDeletingResume(id: string, owner: string) {
-  return deleting.has(deletionKey(id, owner))
-}
-
 export function reserveDeletions(
   set: LibrarySet,
   get: LibraryGet,
   ids: string[],
 ) {
-  const { libraryGeneration, libraryAccountId, syncingIds, _localDeletingIds } =
-    get()
-
-  const owner = libraryAccountId ?? ''
+  const { libraryGeneration, syncingIds, _localDeletingIds } = get()
 
   const reserved = new Set(
-    ids.filter(
-      (id) =>
-        !syncingIds.has(id) &&
-        !_localDeletingIds.has(id) &&
-        !isDeletingResume(id, owner),
-    ),
+    ids.filter((id) => !syncingIds.has(id) && !_localDeletingIds.has(id)),
   )
-
-  for (const id of reserved) deleting.add(deletionKey(id, owner))
 
   if (reserved.size)
     set({ _localDeletingIds: new Set([..._localDeletingIds, ...reserved]) })
 
   function release() {
-    for (const id of reserved) deleting.delete(deletionKey(id, owner))
-
-    if (!reserved.size || libraryGeneration !== get().libraryGeneration) return
-
     const pending = new Set(get()._localDeletingIds)
 
-    for (const id of reserved) pending.delete(id)
+    for (const id of reserved) {
+      if (
+        isOfflineResumeId(id) ||
+        libraryGeneration === get().libraryGeneration
+      )
+        pending.delete(id)
+    }
+
     set({ _localDeletingIds: pending })
   }
 

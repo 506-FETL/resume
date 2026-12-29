@@ -92,10 +92,9 @@ const database = {
     entries('created_at').map((row) => row.primaryKey),
 }
 
-const { session, upload, verifyTarget, cloud, toast } = vi.hoisted(() => ({
+const { session, upload, cloud, toast } = vi.hoisted(() => ({
   session: vi.fn(),
   upload: vi.fn(),
-  verifyTarget: vi.fn(),
   cloud: {
     getResumeSummaries: vi.fn(),
     getResumeById: vi.fn(),
@@ -124,7 +123,6 @@ vi.mock('@/lib/transport/supabase/session', () => ({
 
 vi.mock('@/modules/resume/adapters/supabase/form', () => ({
   uploadOfflineResumeToCloud: upload,
-  verifyOfflineResumeTarget: verifyTarget,
 }))
 
 vi.mock('@/modules/resume/adapters/supabase/catalog/summaries', () => ({
@@ -176,7 +174,6 @@ beforeEach(() => {
   })
 
   session.mockResolvedValue({ id: 'u' })
-  verifyTarget.mockResolvedValue(undefined)
   cloud.getResumeSummaries.mockResolvedValue([{ resume_id: 'cloud' }])
 
   upload.mockImplementation(async (_data, _info, _type, options) => ({
@@ -186,4 +183,4 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
-export { database, session, upload, verifyTarget, cloud, toast }
+export { database, session, upload, cloud, toast }

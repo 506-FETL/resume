@@ -1,3 +1,4 @@
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { isOfflineResumeStoreEmpty } from '@/modules/resume/adapters/indexeddb/offline-storage'
 import { normalizeResumeLibraryQuery } from '@/modules/resume/library/domain/search'
 import { readSessionUser as getCurrentUser } from '@/lib/transport/supabase/session'
@@ -298,48 +299,24 @@ export function createResumeLibrarySlice(
 
         if (!current() || !result) return
 
-        const latestTotal = get().libraryTotal
-        let correctedPage = false
+        const previousPageExpired =
+          result.page < page && result.page <= cachedPages
 
-        // 回退到旧页或统计与游标矛盾时，当前查询的页和数量一起重读，最多核对一次。
-        if (
-          result.page < page &&
-          (result.page <= cachedPages ||
-            latestTotal === null ||
-            getLibraryPageNumber(page, latestTotal) > result.page)
-        ) {
+        // 已缓存的上一页可能也有删除。只取一次实际回退页，统计独立更新。
+        if (previousPageExpired) {
           invalidatePageQuery(query)
 
-          if (query && !runtime.queries.has('')) get().loadLibraryCounts()
+          if (!query || !runtime.queries.has('')) get().loadLibraryCounts()
+          if (query) get().loadLibrarySearchCount()
 
-          await (query
-            ? get().loadLibrarySearchCount()
-            : get().loadLibraryCounts())
-
-          if (!current()) return
-
-          const verified = get().libraryTotal
-
-          const target =
-            verified === null
-              ? result.page
-              : getLibraryPageNumber(page, verified)
-
-          result = await readPage(target, getQueryCache(runtime, query))
+          result = await readPage(result.page, getQueryCache(runtime, query))
 
           if (!current() || !result) return
 
-          if (verified === null) result = { ...result, hasNext: false }
-          else if (result.page < target) {
-            invalidatePageQuery(query)
-
-            throw new Error('简历数量与列表不一致，请重试')
-          }
-
-          correctedPage = true
+          result.hasNext = false
         }
 
-        prepareParents(result.items, correctedPage)
+        prepareParents(result.items, previousPageExpired)
 
         set({
           libraryItems: result.items,
@@ -418,7 +395,10 @@ export function createResumeLibrarySlice(
         showSyncDialog: false,
         derivePendingFor: null,
         derivedJobsOpen: false,
-        _localDeletingIds: new Set(),
+        // 本机简历由各账户共用，云端删除只占用当前会话。
+        _localDeletingIds: new Set(
+          [...state._localDeletingIds].filter(isOfflineResumeId),
+        ),
         removedLocalIds: new Set(),
         libraryGeneration: state.libraryGeneration + 1,
         libraryAccountId: accountId,

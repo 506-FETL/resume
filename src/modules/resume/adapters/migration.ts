@@ -4,10 +4,7 @@ import {
   type OnSynced,
   type PrepareTarget,
 } from './indexeddb/storage/transfer'
-import {
-  uploadOfflineResumeToCloud,
-  verifyOfflineResumeTarget,
-} from './supabase/form'
+import { uploadOfflineResumeToCloud } from './supabase/form'
 
 export async function syncOfflineResumesToCloud(
   read: ReadOfflineResume,
@@ -30,18 +27,19 @@ export async function syncOfflineResumesToCloud(
       const options = {
         resumeId: target.targetId,
         expectedOwner: ownerId,
-        requireExisting: target.requireExisting,
+        mode: target.mode,
         recordInsert: target.recordInsert,
         assertCurrent: target.assertCurrent,
       }
 
-      const args = [resume.data, info, resume.type, options] as const
-      const onlineResume = await uploadOfflineResumeToCloud(...args)
+      const { resume_id } = await uploadOfflineResumeToCloud(
+        resume.data,
+        info,
+        resume.type,
+        options,
+      )
 
-      return {
-        targetId: onlineResume.resume_id,
-        verifyBeforeCleanup: () => verifyOfflineResumeTarget(...args),
-      }
+      return { targetId: resume_id }
     },
     prepareTarget,
     selectedIds,

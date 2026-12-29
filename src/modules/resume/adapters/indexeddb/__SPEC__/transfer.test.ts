@@ -7,7 +7,6 @@ import {
   session,
   toast,
   upload,
-  verifyTarget,
   seed,
   transaction,
 } from './memory-database'
@@ -41,7 +40,7 @@ import { LEGACY_STORAGE_KEY, readLegacyLocalAppearance } from '../appearance'
 const id = 'local-test'
 
 function receipt({ targetId }: { targetId: string }) {
-  return { targetId, verifyBeforeCleanup: verifyTarget }
+  return { targetId }
 }
 
 async function removeLocal(id: string) {
@@ -114,7 +113,6 @@ it('旧稿直接同步保留正文、条目身份、空值、顺序、可见性�
   })
 
   expect(body).not.toHaveProperty('selfEvaluation')
-  expect(verifyTarget.mock.calls[0][0]).toEqual(body)
   expect(result).toMatchObject([{ id: id, status: 'synced' }])
   expect(await database.get('resumes', id)).toBeUndefined()
 })
@@ -420,53 +418,47 @@ it('父稿上传结果未知时不把子稿当成独立简历上传，循环关�
   expect(await database.count('resumes')).toBe(2)
 })
 
-it('复制检查记录后重新读回冲突或中断不清理原稿，重试只认同一个已确认目标', async () => {
+it('复制检查记录失败时保留原稿，重试核对同一编号并只清理一次', async () => {
   seed(id, { data: snapshot })
 
-  const sync = () =>
-    syncOfflineResumesToCloud(getOfflineResumeById, prepareTransferTarget, [id])
+  const copyPreparation = vi.fn(async () => {
+    throw new Error('检查记录写入失败')
+  })
 
-  verifyTarget.mockRejectedValueOnce(new TransferConflict())
-  await expect(sync()).resolves.toMatchObject([{ status: 'conflict' }])
-  expect(await database.get('resumes', id)).toBeDefined()
-  verifyTarget.mockRejectedValueOnce(new Error('断网'))
-  await expect(sync()).resolves.toMatchObject([{ status: 'cleanup-pending' }])
-  expect(await database.get('resumes', id)).toBeDefined()
-  await expect(sync()).resolves.toMatchObject([{ id: id, status: 'synced' }])
+  upload.mockImplementationOnce(async (_body, _info, _type, options) => {
+    await options.recordInsert('sending')
 
-  for (const call of upload.mock.calls.slice(1))
-    expect(call[3]).toMatchObject({
-      requireExisting: true,
-      resumeId: upload.mock.calls[0][3].resumeId,
-    })
-})
-
-it('云端回读期间出现新的检查记录，最终复核失败时保留本地稿', async () => {
-  seed(id, { data: snapshot })
-
-  const verifyPreparation = vi.fn(async () => {
-    expect(verifyTarget).toHaveBeenCalledOnce()
-
-    throw new Error('本地检查记录已更新')
+    return { resume_id: options.resumeId }
   })
 
   const result = await syncOfflineResumesToCloud(
     getOfflineResumeById,
     async (record, owner) => ({
       ...(await prepareTransferTarget(record, owner)),
-      verifyPreparation,
+      copyPreparation,
     }),
     [id],
   )
 
-  expect(verifyPreparation).toHaveBeenCalledOnce()
+  expect(copyPreparation).toHaveBeenCalledOnce()
 
   expect(result[0]).toMatchObject({
     status: 'cleanup-pending',
-    message: '本地检查记录已更新',
+    message: '检查记录写入失败',
   })
 
   expect(await database.get('resumes', id)).toBeDefined()
+
+  await expect(
+    syncOfflineResumesToCloud(getOfflineResumeById, prepareTransferTarget, [
+      id,
+    ]),
+  ).resolves.toMatchObject([{ id, status: 'synced' }])
+
+  expect(upload.mock.calls[1][3]).toMatchObject({
+    mode: 'existing',
+    resumeId: upload.mock.calls[0][3].resumeId,
+  })
 })
 
 it('本地清理事务最后一次关联读取时账号代次已改变，不能发出删除', async () => {
@@ -493,7 +485,6 @@ it('本地清理事务最后一次关联读取时账号代次已改变，不能�
     edits.deleteOfflineResumes({
       source: 'transfer',
       target: resumeDeletionTarget(row),
-      snapshot: JSON.stringify(row),
       assertOwner: async () => {},
       assertCurrent: () => {
         if (!current) throw new Error('账号已变更')
@@ -555,7 +546,7 @@ it('失败后继续编辑再同步只固定目标 ID，成功后才移除本地�
   expect(upload.mock.calls[1][3]).toEqual({
     resumeId: target,
     expectedOwner: 'u',
-    requireExisting: false,
+    mode: 'retry',
     recordInsert: expect.any(Function),
   })
 

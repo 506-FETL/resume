@@ -158,7 +158,6 @@ type OfflineRemoval =
   | {
       source: 'transfer'
       target: ResumeDeletionTarget
-      snapshot: string
       assertOwner: () => Promise<void>
       assertCurrent?: () => void
     }
@@ -189,7 +188,7 @@ export async function deleteOfflineResumes(removal: OfflineRemoval) {
     }),
   )
 
-  // 所有关联读取完成后再检查账号和同步状态。迁移还要覆盖未推进修订的旧格式。
+  // 所有关联读取完成后再检查账号和同步状态。
   if (removal.source === 'transfer') removal.assertCurrent?.()
 
   const { receipts, interrupted } = planOfflineDeletion(
@@ -197,9 +196,6 @@ export async function deleteOfflineResumes(removal: OfflineRemoval) {
       target,
       row,
       available: removal.source === 'transfer' || removal.available(target.id),
-      snapshotChanged:
-        removal.source === 'transfer' &&
-        JSON.stringify(row) !== removal.snapshot,
     })),
     rows.flatMap(({ related }) => related),
     removal.source,

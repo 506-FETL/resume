@@ -1,6 +1,9 @@
 import { sha256Hex } from '../../../../../supabase/functions/shared/resume-comment-core.ts'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import type { TransferInsertStage } from '@/modules/resume/contracts/offline-record'
+import type {
+  TransferInsertStage,
+  TransferMode,
+} from '@/modules/resume/contracts/offline-record'
 import type {
   ContentEvidence,
   PreparationRecord,
@@ -39,7 +42,7 @@ export async function prepareOfflineTransfer(
 
   const sources = [recordKey(resumeId, null), recordKey(resumeId, ownerId)]
 
-  const [, { targetId, parentTargetId, requireExisting }] = await Promise.all([
+  const [, { targetId, parentTargetId, mode }] = await Promise.all([
     tx.done,
     reserve(),
   ])
@@ -70,43 +73,23 @@ export async function prepareOfflineTransfer(
     if (!previous || typeof stored === 'string')
       await store.put({ targetId, mayInsert: !previous }, key)
 
-    return {
-      targetId,
-      parentTargetId,
-      // 旧预留只有 ID，不能区分从未写入与写入后被删除。缺少明确凭据时只读核对。
-      requireExisting:
-        !!previous &&
-        (previous.mayInsert !== true ||
-          !!previous.confirmed ||
-          !!previous.copied),
-    }
-  }
+    // 只有明确未提交的预留可以再次插入。旧预留仅有 ID，按已发出处理。
+    const mode: TransferMode = !previous
+      ? 'create'
+      : previous.mayInsert && !previous.confirmed && !previous.copied
+        ? 'retry'
+        : 'existing'
 
-  // 旧窗口不会写额外的版本键。按实际来源生成摘要，预留中不再存一份用户正文。
-  function checkSource(
-    mapping: TransferReservation | undefined,
-    digest: string,
-  ) {
-    if (
-      mapping?.targetId !== targetId ||
-      !mapping.copied ||
-      mapping.sourceDigest !== digest
-    )
-      throw new Error('本地检查记录已变化，请核对两份简历')
+    return { targetId, parentTargetId, mode }
   }
 
   const readSources = (records: {
     get(key: string): Promise<PreparationRecord | undefined>
   }) => Promise.all(sources.map((id) => records.get(id)))
 
-  let inheritedEvidence: ContentEvidence[] = []
-
-  const digest = (records: (PreparationRecord | undefined)[]) =>
-    sha256Hex(JSON.stringify([records, inheritedEvidence]))
-
   const attemptId = crypto.randomUUID()
 
-  async function updateReservation(stage: TransferInsertStage | 'confirmed') {
+  async function updateReservation(stage: TransferInsertStage) {
     const ack = db.transaction('drafts', 'readwrite')
 
     await Promise.all([ack.done, update()])
@@ -124,7 +107,7 @@ export async function prepareOfflineTransfer(
 
       if (
         stage === 'sending' &&
-        (requireExisting ||
+        (mode === 'existing' ||
           !record.mayInsert ||
           record.confirmed ||
           record.copied)
@@ -137,7 +120,6 @@ export async function prepareOfflineTransfer(
           ...record,
           attemptId: stage === 'sending' ? attemptId : undefined,
           mayInsert: stage === 'rejected',
-          confirmed: stage === 'confirmed',
         },
         key,
       )
@@ -147,24 +129,9 @@ export async function prepareOfflineTransfer(
   return {
     targetId,
     parentTargetId,
-    requireExisting,
-    async verifyPreparation() {
-      const read = db.transaction(['drafts', 'records'])
-
-      const [, mapping, original] = await Promise.all([
-        read.done,
-        read.objectStore('drafts').get(key),
-        readSources(read.objectStore('records')),
-      ])
-
-      checkSource(mapping, digest(original))
-      assertCurrent?.()
-    },
-    recordInsert: (stage: TransferInsertStage) => updateReservation(stage),
-    markConfirmed: () => updateReservation('confirmed'),
+    mode,
+    recordInsert: updateReservation,
     async copyPreparation(inherited: ContentEvidence[]) {
-      inheritedEvidence = inherited
-
       const copy = db.transaction(['drafts', 'records'], 'readwrite')
       const mappings = copy.objectStore('drafts')
       const records = copy.objectStore('records')
@@ -182,10 +149,16 @@ export async function prepareOfflineTransfer(
           throw new Error('同步目标已变化，请重新核对')
 
         const original = await readSources(records)
-        const sourceDigest = digest(original)
+
+        // 只有清理失败后再次同步才需要对比来源，保留旧预留的摘要格式。
+        const sourceDigest =
+          mapping.sourceDigest || original.some(Boolean) || inherited.length
+            ? sha256Hex(JSON.stringify([original, inherited]))
+            : undefined
 
         if (mapping.copied) {
-          checkSource(mapping, sourceDigest)
+          if (mapping.sourceDigest !== sourceDigest)
+            throw new Error('本地检查记录已变化，请核对两份简历')
 
           return false
         }
@@ -221,7 +194,7 @@ export async function prepareOfflineTransfer(
 
         // 第一次写入若中止，后续请求可能同步抛错，必须先接住第一笔的拒绝。
         await records.put(merged, targetKey)
-        await mappings.put({ ...mapping, copied: true, sourceDigest }, key)
+        await mappings.put({ targetId, copied: true, sourceDigest }, key)
 
         return true
       }

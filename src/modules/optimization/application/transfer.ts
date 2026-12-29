@@ -1,5 +1,8 @@
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
-import type { TransferInsertStage } from '@/modules/resume/contracts/offline-record'
+import type {
+  TransferInsertStage,
+  TransferMode,
+} from '@/modules/resume/contracts/offline-record'
 import type { VariantMetadata } from '@/modules/resume/contracts/schema/variant/types'
 
 import type { createEvidenceRecorder } from './evidence'
@@ -17,10 +20,8 @@ interface TransferPorts extends Pick<
   ): Promise<{
     targetId: string
     parentTargetId?: string
-    requireExisting: boolean
+    mode: TransferMode
     recordInsert(stage: TransferInsertStage): Promise<void>
-    markConfirmed(): Promise<void>
-    verifyPreparation(): Promise<void>
     copyPreparation(inherited: ContentEvidence[]): Promise<void>
   }>
 }
