@@ -1,9 +1,8 @@
 import type { CachedResource, TemplateResourceCache } from './cache'
 import { TemplateResolutionError } from '@/modules/template/domain/errors'
-import { record as log } from '@/lib/diagnostics'
+import { MAX_CACHE_RECORDS } from './cache'
 
 const OFFLINE_CATALOG_MAX_AGE = 24 * 60 * 60 * 1000
-const MEMORY_LIMIT = 128
 
 export function createResourceLoader({
   cache,
@@ -12,19 +11,16 @@ export function createResourceLoader({
   cache: TemplateResourceCache
   now?: () => number
 }) {
+  // 磁盘保存原始响应，内存只共享已经校验和解码的只读结果。
   const memory = new Map<string, CachedResource>()
   const pending = new Map<string, Promise<unknown>>()
-  const writes = new Map<string, Promise<void>>()
 
   function remember(record: CachedResource) {
     memory.delete(record.key)
     memory.set(record.key, record)
 
-    if (memory.size > MEMORY_LIMIT) {
-      const oldest = memory.keys().next().value
-
-      if (oldest !== undefined) memory.delete(oldest)
-    }
+    if (memory.size > MAX_CACHE_RECORDS)
+      memory.delete(memory.keys().next().value!)
   }
 
   async function read<T>(
@@ -34,85 +30,78 @@ export function createResourceLoader({
     ttl = Infinity,
     force = false,
   ): Promise<T> {
-    let request = pending.get(key)
+    const cached = memory.get(key)
 
-    if (!request || force) {
-      const job: Promise<unknown> = Promise.resolve()
-        .then(async () => {
-          const saved = memory.get(key) ?? (await cache.get(key))
-          let fallback: T | undefined
+    if (!force) {
+      const request = pending.get(key)
 
-          if (saved) {
-            try {
-              fallback = await validate(saved.value)
+      if (request) return request as Promise<T>
+      if (cached && cached.expiresAt > now()) {
+        remember(cached)
 
-              if (!force && saved.expiresAt > now()) {
-                if (pending.get(key) === job) remember(saved)
-
-                return fallback
-              }
-            } catch {
-              if (pending.get(key) === job) {
-                memory.delete(key)
-                await cache.delete(key)
-              }
-            }
-          }
-
-          let value: unknown
-
-          try {
-            value = await fetchValue()
-          } catch (error) {
-            // 仅网络失败可以复用有限期旧目录；非法资源／缺版本绝不回退。
-            if (
-              !force &&
-              fallback !== undefined &&
-              saved &&
-              now() - saved.savedAt < OFFLINE_CATALOG_MAX_AGE &&
-              error instanceof TemplateResolutionError &&
-              error.code === 'LOAD_FAILED'
-            ) {
-              return fallback
-            }
-
-            throw error
-          }
-
-          const result = await validate(value)
-          const record = { key, value, savedAt: now(), expiresAt: now() + ttl }
-
-          if (pending.get(key) === job) {
-            remember(record)
-
-            const previous = writes.get(key) ?? Promise.resolve()
-
-            const write = previous
-              .catch(() => log('save', 'failed'))
-              .then(async () => {
-                if (pending.get(key) === job) await cache.set(record)
-              })
-
-            writes.set(key, write)
-
-            try {
-              await write
-            } finally {
-              if (writes.get(key) === write) writes.delete(key)
-            }
-          }
-
-          return result
-        })
-        .finally(() => {
-          if (pending.get(key) === job) pending.delete(key)
-        })
-
-      request = job
-      pending.set(key, request)
+        return cached.value as T
+      }
     }
 
-    return structuredClone(await request) as T
+    async function load() {
+      let fallback = cached
+
+      if (!force && !cached) {
+        const saved = await cache.get(key)
+
+        if (saved) {
+          try {
+            const value = await validate(saved.value)
+
+            fallback = { ...saved, value }
+
+            if (pending.get(key) === job) remember(fallback)
+            if (saved.expiresAt > now()) return value
+          } catch {
+            if (pending.get(key) === job) await cache.delete(key)
+          }
+        }
+      }
+
+      let raw: unknown
+
+      try {
+        raw = await fetchValue()
+      } catch (error) {
+        if (
+          !force &&
+          fallback &&
+          now() - fallback.savedAt < OFFLINE_CATALOG_MAX_AGE &&
+          error instanceof TemplateResolutionError &&
+          error.code === 'LOAD_FAILED'
+        )
+          return fallback.value as T
+
+        throw error
+      }
+
+      const value = await validate(raw)
+
+      if (pending.get(key) === job) {
+        const savedAt = now()
+        const record = { key, savedAt, expiresAt: savedAt + ttl }
+
+        remember({ ...record, value })
+        await cache.set({ ...record, value: raw })
+      }
+
+      return value
+    }
+
+    const job: Promise<T> = Promise.resolve().then(load)
+
+    pending.set(key, job)
+
+    try {
+      return await job
+    } finally {
+      if (pending.get(key) === job) pending.delete(key)
+    }
   }
 
   return { read }

@@ -1,5 +1,4 @@
 import { backgroundFailure } from '@/lib/diagnostics'
-import { MAX_CACHE_BYTES, resourceBytes } from '../../../domain/resource-budget'
 import type { DBSchema, IDBPDatabase } from 'idb'
 import { openDB, unwrap } from 'idb'
 
@@ -16,14 +15,7 @@ export interface TemplateResourceCache {
   delete: (key: string) => Promise<void>
 }
 
-interface CacheUsage {
-  key: string
-  savedAt: number
-  bytes: number
-}
-
 interface TemplateCacheDB extends DBSchema {
-  usage: { key: string; value: CacheUsage }
   resources: {
     key: string
     value: CachedResource
@@ -32,22 +24,6 @@ interface TemplateCacheDB extends DBSchema {
 }
 
 export const MAX_CACHE_RECORDS = 128
-
-function cacheEvictions(records: CacheUsage[]) {
-  let bytes = records.reduce((total, record) => total + record.bytes, 0)
-  let count = records.length
-  const removed: string[] = []
-
-  for (const record of records.sort((a, b) => a.savedAt - b.savedAt)) {
-    if (count <= MAX_CACHE_RECORDS && bytes <= MAX_CACHE_BYTES) break
-
-    removed.push(record.key)
-    bytes -= record.bytes
-    count--
-  }
-
-  return removed
-}
 
 const STORAGE_WAIT_MS = 500
 
@@ -76,37 +52,16 @@ export function createTemplateCache(namespace: string): TemplateResourceCache {
 
     pending ??= openDB<TemplateCacheDB>(
       `resume-public-templates-v3:${namespace}`,
-      2,
+      3,
       {
-        upgrade(db, oldVersion, _newVersion, transaction) {
-          const usage = unwrap(
-            db.createObjectStore('usage', { keyPath: 'key' }),
-          )
-
-          if (oldVersion === 0) {
+        upgrade(db, oldVersion) {
+          if (oldVersion === 0)
             db.createObjectStore('resources', { keyPath: 'key' }).createIndex(
               'savedAt',
               'savedAt',
             )
-
-            return
-          }
-
-          // 原缓存仍可离线使用。只在升级事务中逐条补齐大小。
-          const request = unwrap(
-            transaction.objectStore('resources'),
-          ).openCursor()
-
-          request.onsuccess = () => {
-            const cursor = request.result
-
-            if (!cursor) return
-
-            const { key, savedAt, value } = cursor.value
-
-            usage.put({ key, savedAt, bytes: resourceBytes(value) })
-            cursor.continue()
-          }
+          // 保留可离线打开的资源和原索引，只移除旧的用量表。
+          if (oldVersion === 2) unwrap(db).deleteObjectStore('usage')
         },
         blocking() {
           pending?.then((db) => db.close()).catch(backgroundFailure.cleanup)
@@ -133,41 +88,29 @@ export function createTemplateCache(namespace: string): TemplateResourceCache {
       ),
     delete: (key) =>
       bestEffort(
-        database().then(async (db) => {
-          const tx = db.transaction(['resources', 'usage'], 'readwrite')
-
-          await Promise.all([
-            tx.objectStore('resources').delete(key),
-            tx.objectStore('usage').delete(key),
-            tx.done,
-          ])
-        }),
+        database().then((db) => db.delete('resources', key)),
         undefined,
       ),
     set: (record) =>
       bestEffort(
         database().then(async (db) => {
-          const bytes = resourceBytes(record.value)
+          const tx = db.transaction('resources', 'readwrite')
 
-          if (bytes > MAX_CACHE_BYTES) return
+          await Promise.all([tx.done, write()])
 
-          const tx = db.transaction(['resources', 'usage'], 'readwrite')
-          const usage = tx.objectStore('usage')
-          const resources = tx.objectStore('resources')
+          async function write() {
+            await tx.store.put(record)
 
-          await usage.put({ key: record.key, savedAt: record.savedAt, bytes })
+            const excess = (await tx.store.count()) - MAX_CACHE_RECORDS
 
-          const evictions = cacheEvictions(await usage.getAll())
+            if (excess > 0) {
+              const oldest = await tx.store
+                .index('savedAt')
+                .getAllKeys(undefined, excess)
 
-          const writes = evictions.flatMap((key) => [
-            resources.delete(key),
-            usage.delete(key),
-          ])
-
-          if (!evictions.includes(record.key))
-            writes.push(resources.put(record).then(() => undefined))
-
-          await Promise.all([...writes, tx.done])
+              await Promise.all(oldest.map((key) => tx.store.delete(key)))
+            }
+          }
         }),
         undefined,
       ),

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { TemplateResolutionError } from '@/modules/template/domain/errors'
 
-export const resourceEnvelopeSchema = z
+const resourceEnvelopeSchema = z
   .object({
     content: z.string().max(524288),
     content_hash: z.string().regex(/^[a-f0-9]{64}$/),

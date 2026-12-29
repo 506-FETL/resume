@@ -14,7 +14,6 @@ import {
 } from './preview-types'
 
 const MAX_PREVIEWS = 40
-const MAX_PREVIEW_BYTES = 32 * 1024 * 1024
 const MAX_PENDING_PREVIEWS = 2
 const RELEASE_DELAY_MS = 50
 
@@ -61,47 +60,34 @@ export function createResumePreviewStore(
       recent.delete(key)
 
       if (Object.values(entries).some((item) => item.version === entry.version))
-        return 0
-
-      const bytes = preparations.get(entry.version)?.source.bytes ?? 0
+        return
 
       preparations.delete(entry.version)
 
       if (latest.get(entry.request.resumeId) === entry.version)
         latest.delete(entry.request.resumeId)
-
-      return bytes
     }
 
     function prune() {
-      const entries = { ...get().entries }
-      let count = Object.keys(entries).length
-
-      let bytes = Object.values(entries).reduce(
-        (total, entry) =>
-          total + (entry.status === 'ready' ? entry.paper.bytes : 0),
-        0,
-      )
-
-      // 同一版本的正文只占一份缓存预算，两种纸页分别计入。
-      for (const { source } of preparations.values()) bytes += source.bytes
+      const current = get().entries
+      let next: typeof current | undefined
 
       for (const key of recent) {
-        const entry = entries[key]
-
         if (consumers.has(key) || jobs.has(key)) continue
 
-        const superseded = latest.get(entry.request.resumeId) !== entry.version
+        const entry = current[key]
 
-        if (!superseded && count <= MAX_PREVIEWS && bytes <= MAX_PREVIEW_BYTES)
+        if (
+          recent.size <= MAX_PREVIEWS &&
+          latest.get(entry.request.resumeId) === entry.version
+        )
           continue
 
-        bytes -= entry.status === 'ready' ? entry.paper.bytes : 0
-        bytes -= remove(entries, key)
-        count -= 1
+        next ??= { ...current }
+        remove(next, key)
       }
 
-      set({ entries })
+      if (next) set({ entries: next })
     }
 
     function finish(job: PreviewJob) {

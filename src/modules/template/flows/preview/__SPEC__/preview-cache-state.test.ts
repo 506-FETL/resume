@@ -21,7 +21,6 @@ type Prepare = (
 function previewQueue(prepare: Prepare) {
   const store = createResumePreviewStore((...args) => ({
     ready: prepare(...args),
-    bytes: 0,
     warmFont: vi.fn(),
   }))
 
@@ -39,7 +38,7 @@ function previewQueue(prepare: Prepare) {
   }
 }
 
-const paper = { html: '', width: 210, height: 297, bytes: 0, objectUrls: [] }
+const paper = { html: '', width: 210, height: 297, objectUrls: [] }
 
 it('滚过两份慢简历后立即服务新卡片，取消不会留下失败提示', async () => {
   const cancelled: string[] = []
@@ -197,7 +196,6 @@ it('缩略图和放大共用在途正文，卡片离屏后放大继续按原字�
   const render = vi.fn(async () => paper)
 
   const prepare = vi.fn<PrepareResumePreview>((_, signal) => ({
-    bytes: 0,
     warmFont,
     ready: new Promise<RenderResumePreview>((resolve, reject) => {
       signal.addEventListener('abort', () => reject(signal.reason))
@@ -235,7 +233,6 @@ it('两种字体的纸页可分别复用，换版与切换账户后重新取正�
   }))
 
   const prepare = vi.fn(() => ({
-    bytes: 0,
     warmFont: vi.fn(),
     ready: Promise.resolve(render),
   }))
@@ -284,7 +281,6 @@ it('放大失败可独立重试，保留已排好的缩略图', async () => {
     .mockResolvedValueOnce(paper)
 
   const prepare = vi.fn(() => ({
-    bytes: 0,
     warmFont: vi.fn(),
     ready: Promise.resolve(render),
   }))
@@ -312,7 +308,6 @@ it('放大失败可独立重试，保留已排好的缩略图', async () => {
 
 it('两份慢请求占满队列时，已有缩略图可立即用原字体排版', async () => {
   const prepare = vi.fn<PrepareResumePreview>(({ resumeId }) => ({
-    bytes: 0,
     warmFont: vi.fn(),
     ready:
       resumeId === 'A'
@@ -337,9 +332,8 @@ it('两份慢请求占满队列时，已有缩略图可立即用原字体排版'
   expect(prepare).toHaveBeenCalledTimes(3)
 })
 
-it('两种纸页共用一份正文预算，超出总容量时同步淘汰正文', async () => {
+it('两种纸页共用正文，超出 40 张时先淘汰最久未使用的纸页', async () => {
   const prepare = vi.fn(() => ({
-    bytes: 20 * 1024 * 1024,
     warmFont: vi.fn(),
     ready: Promise.resolve(async () => paper),
   }))
@@ -350,20 +344,27 @@ it('两种纸页共用一份正文预算，超出总容量时同步淘汰正文'
   for (const request of [
     thumbnail,
     original,
-    { ...thumbnail, resumeId: 'B' },
+    ...Array.from({ length: 38 }, (_, i) => ({
+      ...thumbnail,
+      resumeId: String(i),
+    })),
+    thumbnail,
+    { ...thumbnail, resumeId: 'new' },
   ]) {
     const release = acquire(request)
 
     await vi.advanceTimersByTimeAsync(1)
     release()
-
-    if (request === original)
-      expect(Object.keys(store.getState().entries)).toHaveLength(2)
   }
 
-  expect(store.getState().entries[resumePreviewKey(thumbnail)]).toBeUndefined()
+  expect(Object.keys(store.getState().entries)).toHaveLength(40)
+
+  expect(store.getState().entries[resumePreviewKey(thumbnail)]?.status).toBe(
+    'ready',
+  )
+
   expect(store.getState().entries[resumePreviewKey(original)]).toBeUndefined()
-  acquire(thumbnail)
+  acquire(original)
   await vi.advanceTimersByTimeAsync(1)
-  expect(prepare).toHaveBeenCalledTimes(3)
+  expect(prepare).toHaveBeenCalledTimes(40)
 })

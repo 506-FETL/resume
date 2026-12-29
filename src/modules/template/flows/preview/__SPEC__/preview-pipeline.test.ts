@@ -60,7 +60,6 @@ const paper = {
   html: '',
   width: 210,
   height: 297,
-  bytes: 100,
   objectUrls: ['blob:preview'],
 }
 
@@ -81,17 +80,16 @@ test('无模板的旧简历先预览缩略图再放大时，只读一次正文�
   const thumb = { ...request, thumbnail: true }
   const releaseThumb = state().acquire(thumb)
 
-  await vi.waitFor(() =>
-    expect(state().entries[resumePreviewKey(thumb)].status).toBe('ready'),
-  )
+  await vi.dynamicImportSettled()
 
+  expect(state().entries[resumePreviewKey(thumb)].status).toBe('ready')
   expect(warm).not.toHaveBeenCalled()
 
   const releaseFull = state().acquire(request)
 
-  await vi.waitFor(() =>
-    expect(state().entries[resumePreviewKey(request)].status).toBe('ready'),
-  )
+  await vi.dynamicImportSettled()
+
+  expect(state().entries[resumePreviewKey(request)].status).toBe('ready')
 
   expect(read).toHaveBeenCalledExactlyOnceWith(
     request.resumeId,
@@ -133,7 +131,8 @@ test('切换账户后旧排版任务迟到只释放图片，未开始的离屏�
   const queued = { ...request, updatedAt: '2026-12-20' }
 
   state().acquire(request)
-  await vi.waitFor(() => expect(generate).toHaveBeenCalledOnce())
+  await vi.dynamicImportSettled()
+  expect(generate).toHaveBeenCalledOnce()
   state().acquire(other)
 
   const release = state().acquire(queued)

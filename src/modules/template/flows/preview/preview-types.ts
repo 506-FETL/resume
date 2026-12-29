@@ -15,7 +15,6 @@ export interface ResumePreviewPaper {
   width: number
   height: number
   objectUrls: string[]
-  bytes: number
 }
 
 export type ResumePreviewEntry = {
@@ -34,7 +33,6 @@ export type RenderResumePreview = (
 ) => Promise<ResumePreviewPaper>
 
 export interface PreviewPreparation {
-  readonly bytes: number
   ready: Promise<RenderResumePreview>
   warmFont: (signal: AbortSignal) => void
 }

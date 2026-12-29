@@ -138,8 +138,6 @@ async function capturePaper(
     ),
   )
 
-  let bytes = 0
-
   try {
     // 模板资源会在引擎卸载后释放；成品持有自己的 URL，直到缓存淘汰。
     for (const url of urls) {
@@ -151,7 +149,6 @@ async function capturePaper(
       const ownedUrl = URL.createObjectURL(blob)
 
       objectUrls.push(ownedUrl)
-      bytes += blob.size
 
       for (const attribute of attributes)
         attribute.value = attribute.value.replaceAll(url, ownedUrl)
@@ -159,15 +156,7 @@ async function capturePaper(
 
     signal.throwIfAborted()
 
-    const html = clone.outerHTML
-
-    bytes += html.length * 2
-
-    page.querySelectorAll('img').forEach((image) => {
-      bytes += image.naturalWidth * image.naturalHeight * 4
-    })
-
-    return { html, width, height, objectUrls, bytes }
+    return { html: clone.outerHTML, width, height, objectUrls }
   } catch (error) {
     objectUrls.forEach((url) => URL.revokeObjectURL(url))
 

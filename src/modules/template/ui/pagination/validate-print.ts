@@ -1,3 +1,4 @@
+import { BOUNDARY_EPSILON } from './const'
 import type { ResumeLayoutSignature } from './types'
 
 /** 检查每页实际裁切几何，不能只相信元素携带的分页标记。 */
@@ -10,7 +11,7 @@ export function validatePrintRegions(
   )
 
   const equal = (actual: number, expected: number) =>
-    Number.isFinite(actual) && Math.abs(actual - expected) <= 0.05
+    Number.isFinite(actual) && Math.abs(actual - expected) <= BOUNDARY_EPSILON
 
   const fail = () => {
     throw new Error('打印区域分页与测量结果不一致')
@@ -68,10 +69,6 @@ export function validatePrintRegions(
       const end = segment?.end ?? 0
 
       if (
-        clip.dataset.startKey !== (segment?.startKey ?? 'start') ||
-        clip.dataset.endKey !== (segment?.endKey ?? 'empty') ||
-        !equal(Number(clip.dataset.regionStart), start) ||
-        !equal(Number(clip.dataset.regionEnd), end) ||
         !equal(viewportRect.left - pageRect.left, geometry.left) ||
         !equal(viewportRect.top - pageRect.top, geometry.top) ||
         !equal(viewportRect.width, geometry.width) ||

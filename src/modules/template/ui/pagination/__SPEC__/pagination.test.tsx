@@ -7,6 +7,7 @@ import {
   waitForResumeFont,
   waitForResumeImages,
 } from '../utils'
+import { validatePrintRegions } from '../validate-print'
 import { useResumePrint } from '../use-resume-print'
 import type { ResumeDocumentState } from '../types'
 
@@ -54,6 +55,33 @@ function layout() {
 afterEach(() => {
   vi.clearAllMocks()
   vi.useRealTimers()
+})
+
+it('打印容许缩放产生的亚像素舍入，实际裁切偏移一像素仍拒绝', () => {
+  const elements = layout()
+  const { signature } = measurePaginationSnapshot(elements)
+  const { page, viewport, source } = elements
+  const clip = document.createElement('div')
+
+  page.dataset.resumePage = ''
+  viewport.dataset.resumeRegionViewport = 'main'
+  source.dataset.resumeRegionSource = 'main'
+  clip.dataset.resumePageClip = 'main'
+  clip.style.overflow = viewport.style.overflow = 'hidden'
+  viewport.getBoundingClientRect = () => new DOMRect(0, 0, 190, 277)
+  clip.getBoundingClientRect = () => new DOMRect(0, 0, 190, 120)
+  source.getBoundingClientRect = () => new DOMRect(0, 0.15, 190, 120)
+  viewport.append(clip)
+  clip.append(source)
+  document.body.append(page)
+
+  try {
+    expect(() => validatePrintRegions(document, signature)).not.toThrow()
+    source.getBoundingClientRect = () => new DOMRect(0, 1, 190, 120)
+    expect(() => validatePrintRegions(document, signature)).toThrow('分页')
+  } finally {
+    page.remove()
+  }
 })
 
 it('连续两帧稳定后发布签名，换版保留上一版预览，模板失败可在资源恢复后再次测量', async () => {

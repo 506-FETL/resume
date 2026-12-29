@@ -3,7 +3,6 @@ import { createResourceLoader } from '../resources/resource-loader'
 import { decodeResource } from '../resources/resource-envelope'
 import { createRemoteTemplateSource } from '../transport/remote'
 import { createTemplateCache } from '../resources/cache'
-import { resourceBytes } from '../../../domain/resource-budget'
 import { decodeAsset } from '../resources/assets'
 import type { TemplateAssetRef } from '../types'
 
@@ -58,6 +57,39 @@ it('素材引用、实际内容与解码尺寸需同时一致，校验失败也�
   expect(close).toHaveBeenCalledTimes(2)
 })
 
+it('同一素材并发和内存命中均复用已校验的 Blob，强制刷新才重解码', async () => {
+  const bitmap = vi
+    .fn()
+    .mockResolvedValue({ close: vi.fn(), width: 16, height: 10 })
+
+  vi.stubGlobal('createImageBitmap', bitmap)
+
+  const transport = vi.fn().mockResolvedValue([envelope])
+
+  const source = createRemoteTemplateSource({
+    transport,
+    cache: { get: vi.fn(), set: vi.fn(), delete: vi.fn() },
+  })
+
+  const [first, second] = await Promise.all([
+    source.getAsset(asset),
+    source.getAsset(asset),
+  ])
+
+  const third = await source.getAsset(asset)
+
+  expect(bitmap).toHaveBeenCalledOnce()
+  expect(first).toBe(second)
+  expect(first).toBe(third)
+
+  await expect(source.getAsset({ ...asset, width: 8 })).rejects.toThrow(
+    '引用不一致',
+  )
+
+  await source.getAsset(asset, { force: true })
+  expect(bitmap).toHaveBeenCalledTimes(2)
+})
+
 it('模板名、目录、筛选项和素材按独立引用读取，缺失的精确版本不回退', async () => {
   const transport = vi.fn().mockResolvedValue([])
 
@@ -93,32 +125,31 @@ it('模板名、目录、筛选项和素材按独立引用读取，缺失的精�
   ).rejects.toThrow('指定资源')
 })
 
-it('目录缓存只扫描使用记录，按最老记录淘汰', async () => {
+it('单表缓存从索引取最老的键淘汰，不扫描资源正文', async () => {
   vi.stubGlobal('indexedDB', {})
 
-  function table() {
-    const entries = new Map<string, { key: string }>()
+  const entries = new Map<string, { key: string; savedAt: number }>()
 
-    return {
-      entries,
-      put: async (row: { key: string }) => entries.set(row.key, row),
-      getAll: async () => Array.from(entries.values()),
-      delete: async (key: string) => entries.delete(key),
-    }
+  const store = {
+    put: async (row: { key: string; savedAt: number }) =>
+      entries.set(row.key, row),
+    count: async () => entries.size,
+    index: () => ({
+      getAllKeys: async (_: unknown, n: number) =>
+        [...entries.values()]
+          .sort((a, b) => a.savedAt - b.savedAt)
+          .slice(0, n)
+          .map((row) => row.key),
+    }),
+    delete: async (key: string) => entries.delete(key),
   }
-
-  const resources = table(),
-    usage = table()
-
-  const objectStore = (name: string) =>
-    name === 'resources' ? resources : usage
 
   const close = vi.fn()
 
   openDB.mockResolvedValue({
-    transaction: () => ({ objectStore }),
-    get: async (name: string, key: string) =>
-      objectStore(name).entries.get(key),
+    transaction: () => ({ store }),
+    get: async (_: string, key: string) => entries.get(key),
+    delete: async (_: string, key: string) => entries.delete(key),
     close,
   })
 
@@ -135,13 +166,11 @@ it('目录缓存只扫描使用记录，按最老记录淘汰', async () => {
   for (let i = 0; i < 129; i++) await write(i)
   expect(await cache.get('1')).toMatchObject({ value: '中文' })
   expect(await cache.get('0')).toBeUndefined()
-  expect(usage.entries.get('1')).toMatchObject({ bytes: resourceBytes('中文') })
-  expect(resources.entries.size).toBe(128)
+  expect(entries.size).toBe(128)
   await write(130)
-  expect(usage.entries.has('1')).toBe(false)
+  expect(entries.has('1')).toBe(false)
   await cache.delete('130')
-  expect(resources.entries.has('130')).toBe(false)
-  expect(usage.entries.has('130')).toBe(false)
+  expect(entries.has('130')).toBe(false)
   openDB.mock.calls[0][2].blocking()
   await Promise.resolve()
   expect(close).toHaveBeenCalledOnce()
@@ -166,42 +195,24 @@ it('旧连接失败后允许重试，缓存阻塞不拖住资源展示', async (
   expect(openDB).toHaveBeenCalledTimes(2)
 })
 
-it('首次建库和旧库升级分别建索引和按 UTF-8 字节回填使用量', async () => {
+it('首次建库创建索引，升级保留离线资源，只移除旧用量表', async () => {
   vi.stubGlobal('indexedDB', {})
 
   const cache = createTemplateCache('upgrade')
-
-  const put = vi.fn(),
-    createIndex = vi.fn(),
-    advance = vi.fn()
-
-  const createObjectStore = vi.fn(() => ({ put, createIndex }))
-
-  const cursor = {
-    value: { key: 'k', value: '中文', savedAt: 9 },
-    continue: advance,
-  }
-
-  const request: { result: typeof cursor | null; onsuccess?: () => void } = {
-    result: cursor,
-  }
-
-  const tx = { objectStore: () => ({ openCursor: () => request }) }
+  const createIndex = vi.fn()
+  const createObjectStore = vi.fn(() => ({ createIndex }))
+  const deleteObjectStore = vi.fn()
 
   openDB.mockResolvedValue({ get: vi.fn() })
   await cache.get('key')
 
   const options = openDB.mock.calls[0][2]
 
-  options.upgrade({ createObjectStore }, 0, 2, tx)
+  for (const version of [0, 1, 2])
+    options.upgrade({ createObjectStore, deleteObjectStore }, version)
   expect(createIndex).toHaveBeenCalledWith('savedAt', 'savedAt')
-  options.upgrade({ createObjectStore }, 1, 2, tx)
-  request.onsuccess?.()
-  expect(put).toHaveBeenCalledWith({ key: 'k', savedAt: 9, bytes: 8 })
-  expect(advance).toHaveBeenCalledOnce()
-  request.result = null
-  request.onsuccess?.()
-  expect(put).toHaveBeenCalledOnce()
+  expect(createObjectStore).toHaveBeenCalledOnce()
+  expect(deleteObjectStore).toHaveBeenCalledExactlyOnceWith('usage')
   options.terminated()
   await cache.get('key')
   expect(openDB).toHaveBeenCalledTimes(2)

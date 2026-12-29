@@ -152,10 +152,6 @@ export default function CanonicalPagedDocument({
           <div
             data-resume-page-clip={pageIndex !== null ? region.id : undefined}
             data-page-index={pageIndex ?? undefined}
-            data-start-key={segment?.startKey ?? 'start'}
-            data-end-key={segment?.endKey ?? (empty ? 'empty' : 'measuring')}
-            data-region-start={segment?.start ?? 0}
-            data-region-end={segment?.end ?? 0}
             style={{
               position: 'relative',
               height:

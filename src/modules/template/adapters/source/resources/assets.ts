@@ -2,7 +2,7 @@ import type { TemplateAssetRef } from '../types'
 import { z } from 'zod'
 import { TemplateResolutionError } from '@/modules/template/domain/errors'
 
-export const assetEnvelopeSchema = z
+const assetEnvelopeSchema = z
   .object({
     content_hash: z.string().regex(/^[a-f0-9]{64}$/),
     mime_type: z.enum(['image/png', 'image/webp', 'image/jpeg']),

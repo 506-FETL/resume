@@ -131,4 +131,4 @@ export const exampleSchema = z
   })
   .strict()
 
-export { decodeResource, resourceEnvelopeSchema } from './resource-envelope'
+export { decodeResource } from './resource-envelope'

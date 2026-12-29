@@ -145,7 +145,6 @@ test('只捕获一次纸张，去掉评论并按原地址去重，缓存独立�
     width: 700,
     height: 990,
     objectUrls: ['blob:owned1', 'blob:owned2'],
-    bytes: paper.html.length * 2 + 6,
   })
 
   expect(paper.html).not.toContain('评论')

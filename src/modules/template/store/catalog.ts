@@ -93,7 +93,6 @@ export function createCatalogActions<T extends CatalogIdentity>(
     }
   }
 
-  let revision = 0
   let facetsSavedAt = 0
   let catalogPending: { key: string; promise: Promise<void> } | undefined
   let facetsPending: Promise<void> | undefined
@@ -140,8 +139,6 @@ export function createCatalogActions<T extends CatalogIdentity>(
       )
         return Promise.resolve()
 
-      const id = ++revision
-
       catalogPending = undefined
 
       if (hit) {
@@ -176,7 +173,7 @@ export function createCatalogActions<T extends CatalogIdentity>(
         .listTemplatePage(normalized, { force })
         .then(
           (page) => {
-            if (id === revision) {
+            if (get().catalogQuery === normalized) {
               remember(key, page)
 
               set({
@@ -187,7 +184,7 @@ export function createCatalogActions<T extends CatalogIdentity>(
             }
           },
           (error: unknown) => {
-            if (id === revision) {
+            if (get().catalogQuery === normalized) {
               const failure = asTemplateError(error)
 
               set({
@@ -204,7 +201,7 @@ export function createCatalogActions<T extends CatalogIdentity>(
           },
         )
         .finally(() => {
-          if (id === revision) catalogPending = undefined
+          if (get().catalogQuery === normalized) catalogPending = undefined
         })
 
       catalogPending = { key, promise }
@@ -223,7 +220,7 @@ export function createCatalogActions<T extends CatalogIdentity>(
       )
         return
 
-      const id = revision
+      const current = () => get().catalogQuery === state.catalogQuery
       const key = catalogQueryKey(state.catalogQuery)
       const startingPage = snapshots.get(key)
 
@@ -235,7 +232,7 @@ export function createCatalogActions<T extends CatalogIdentity>(
 
         // 切走时仍保留成功追加的页；主动刷新或淘汰了这份旧列表后才丢弃结果。
         if (
-          id !== revision &&
+          !current() &&
           (!startingPage || snapshots.get(key) !== startingPage)
         )
           return
@@ -260,10 +257,9 @@ export function createCatalogActions<T extends CatalogIdentity>(
             nextOffset: page.nextOffset,
           })
       } catch (error) {
-        if (id === revision)
-          set({ loadMoreError: asTemplateError(error).message })
+        if (current()) set({ loadMoreError: asTemplateError(error).message })
       } finally {
-        if (id === revision) set({ loadingMore: false })
+        if (current()) set({ loadingMore: false })
       }
     },
     loadFacets(force = false) {

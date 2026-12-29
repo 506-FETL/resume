@@ -7,11 +7,8 @@ import {
   templateRefSchema,
 } from '@/modules/template/contracts/identity'
 import { TemplateResolutionError } from '@/modules/template/domain/errors'
-import {
-  resourceEnvelopeSchema,
-  decodeResource,
-} from '../resources/resource-envelope'
-import { assetEnvelopeSchema, decodeAsset } from '../resources/assets'
+import { decodeResource } from '../resources/resource-envelope'
+import { decodeAsset } from '../resources/assets'
 import { createResourceLoader } from '../resources/resource-loader'
 import {
   assetRefSchema,
@@ -44,7 +41,7 @@ export function createRemoteTemplateSource({
 
   const envelope = async (path: string, params: Record<string, string>) => {
     const rows = z
-      .array(resourceEnvelopeSchema)
+      .array(z.unknown())
       .max(1)
       .parse(
         await transport(path, {
@@ -80,13 +77,13 @@ export function createRemoteTemplateSource({
         if (normalized.style) params.style = `eq.${normalized.style}`
         if (normalized.layout) params.layout = `eq.${normalized.layout}`
 
-        const [{ catalogItemSchema }, response] = await Promise.all([
-          import('../resources/resource-schema'),
-          transport('official_resume_template_catalog', params),
-        ])
+        const response = await transport(
+          'official_resume_template_catalog',
+          params,
+        )
 
         const rows = z
-          .array(z.object({ metadata: catalogItemSchema }))
+          .array(z.object({ metadata: z.unknown() }))
           .max(CATALOG_PAGE_SIZE + 1)
           .parse(response)
 
@@ -115,19 +112,14 @@ export function createRemoteTemplateSource({
         `catalog-entry:${id}`,
         async () => {
           // 当前简历的精确版本可继续使用，即使它已经从候选目录下架。
-          const [{ catalogItemSchema }, response] = await Promise.all([
-            import('../resources/resource-schema'),
-            transport('official_resume_template_catalog', {
-              select: 'metadata,listed',
-              template_id: `eq.${id}`,
-              limit: '1',
-            }),
-          ])
+          const response = await transport('official_resume_template_catalog', {
+            select: 'metadata,listed',
+            template_id: `eq.${id}`,
+            limit: '1',
+          })
 
           const rows = z
-            .array(
-              z.object({ metadata: catalogItemSchema, listed: z.boolean() }),
-            )
+            .array(z.object({ metadata: z.unknown(), listed: z.boolean() }))
             .max(1)
             .parse(response)
 
@@ -172,14 +164,14 @@ export function createRemoteTemplateSource({
         options?.force,
       )
     },
-    getAsset(ref, options) {
+    async getAsset(ref, options) {
       const parsed = assetRefSchema.parse(ref)
 
-      return read(
+      const asset = await read(
         `asset:${parsed.hash}`,
         async () => {
           const rows = z
-            .array(assetEnvelopeSchema)
+            .array(z.unknown())
             .max(1)
             .parse(
               await transport('official_resume_assets', {
@@ -198,10 +190,26 @@ export function createRemoteTemplateSource({
 
           return rows[0]
         },
-        (input) => decodeAsset(input, parsed),
+        async (input) => ({
+          blob: await decodeAsset(input, parsed),
+          ref: parsed,
+        }),
         Infinity,
         options?.force,
       )
+
+      if (
+        asset.ref.width !== parsed.width ||
+        asset.ref.height !== parsed.height ||
+        asset.ref.mimeType !== parsed.mimeType ||
+        asset.ref.byteLength !== parsed.byteLength
+      )
+        throw new TemplateResolutionError(
+          'REFERENCE_MISMATCH',
+          '模板素材与请求的精确引用不一致',
+        )
+
+      return asset.blob
     },
     listTemplatePage: page,
     async listTemplates() {
