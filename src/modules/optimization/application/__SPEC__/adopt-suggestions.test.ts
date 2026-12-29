@@ -223,11 +223,29 @@ it('报告切换后不能用另一份报告的选择提交正文', async () => {
   expect(confirm).not.toHaveBeenCalled()
 })
 
+it('同一报告重新加载后复用建议对象，仍能找到过滤前的原始位置', async () => {
+  const { api, report, session, adopt, ports } = example()
+  const refreshed = structuredClone(report)
+  const suggestions = refreshed.findings.high[0].fix.suggestions
+
+  suggestions.unshift({} as (typeof suggestions)[number])
+
+  const normalized = api.normalizeReport(refreshed)
+
+  Object.assign(report, normalized, { findings: report.findings })
+  session.visible = () => report
+  await expect(adopt()).resolves.toMatchObject({ status: 'saved' })
+  expect(ports.saveFields.mock.calls[0][4][0].index).toBe(1)
+})
+
 it('保存期间报告已经刷新，旧联合回执不能覆盖相同编号的新报告', async () => {
   const { adopt, ports, session, report, confirm } = example()
   const saving = adopt()
 
-  session.cachedFindings = () => structuredClone(report.findings)
+  const updated = structuredClone(report.findings)
+
+  updated.high[0].title = '新的建议'
+  session.cachedFindings = () => updated
 
   await expect(saving).resolves.toEqual({ status: 'report-conflict' })
   expect(ports.saveFields).toHaveBeenCalledOnce()
@@ -278,4 +296,12 @@ it('离线保存正文后同步报告失败，保留草稿以便重试同步报�
   await expect(adopt()).resolves.toMatchObject({ status: 'synced' })
   expect(ports.saveFields).toHaveBeenCalledOnce()
   expect(ports.saveFindings).toHaveBeenCalledTimes(2)
+})
+
+it('重新读取同一报告时相同内容的对象引用变化不妨碍保存', async () => {
+  const { adopt, session, report, confirm } = example()
+
+  session.cachedFindings = () => structuredClone(report.findings)
+  await expect(adopt()).resolves.toMatchObject({ status: 'saved' })
+  expect(confirm).toHaveBeenCalledOnce()
 })

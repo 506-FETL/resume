@@ -1,3 +1,4 @@
+import isEqual from 'es-toolkit/compat/isEqual'
 import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import type {
   AtsEvaluationResult,
@@ -48,7 +49,7 @@ export interface ReportSession {
   guard(owner: string): () => boolean
   visible(): Pick<AtsEvaluationResult, 'id' | 'findings'> | null
   cachedFindings(id: number): FindingsGroup | undefined
-  confirm(id: number, findings: FindingsGroup): void
+  confirm(id: number, findings: FindingsGroup, origins: SuggestionOrigins): void
 }
 
 type AdoptionOutcome =
@@ -61,20 +62,25 @@ export function createSuggestionAdoption(
   session: ReportSession,
   ports: AdoptionPorts,
 ) {
-  const origins: SuggestionOrigins = new WeakMap()
-  // 自定义值只随对应报告的内存实例保留，不能覆盖确认时读取的原建议。
-  const appliedDrafts = new WeakMap<FindingsGroup, SuggestionEdits>()
+  const appliedDrafts = new Map<number, SuggestionEdits>()
 
   function normalizeReport(report: AtsEvaluationResult) {
+    // 来源与报告保存在同一条查询结果里，复用建议对象不会改变原始下标。
+    const suggestionOrigins: SuggestionOrigins = {}
+
     return {
       ...report,
-      findings: ensureAtsFindingsHaveSuggestions(report.findings, origins),
+      findings: ensureAtsFindingsHaveSuggestions(
+        report.findings,
+        suggestionOrigins,
+      ),
+      suggestionOrigins,
     }
   }
 
   async function adoptSuggestions(
     target: ResumeTarget,
-    report: AtsEvaluationResult,
+    report: AtsEvaluationResult & { suggestionOrigins?: SuggestionOrigins },
     selection: SuggestionEdits,
     onResumeSaved: (resume: ResumeSchema) => void,
   ): Promise<AdoptionOutcome> {
@@ -89,9 +95,13 @@ export function createSuggestionAdoption(
       selection,
     )
 
-    const changes = suggestionChanges(report.findings, edits, origins)
+    const changes = suggestionChanges(
+      report.findings,
+      edits,
+      report.suggestionOrigins ?? {},
+    )
 
-    if (!current() || session.visible()?.findings !== report.findings)
+    if (!current() || session.visible()?.id !== report.id)
       throw new Error('报告已切换，请重新读取。')
 
     const receipt: FieldReceipt | undefined = fields.length
@@ -107,11 +117,10 @@ export function createSuggestionAdoption(
       onResumeSaved(receipt.resume)
     if (!current()) return { status: 'account-changed' }
 
-    const pending = { ...appliedDrafts.get(report.findings), ...edits }
+    const pending = { ...appliedDrafts.get(report.id), ...edits }
 
     // 离线写入或已在其他窗口同步时不会走云端联合事务，此时单独核实报告。
-    if (progress?.status !== 'saved')
-      appliedDrafts.set(report.findings, pending)
+    if (progress?.status !== 'saved') appliedDrafts.set(report.id, pending)
 
     let saved: Record<string, unknown> | null
 
@@ -129,16 +138,18 @@ export function createSuggestionAdoption(
 
     const latest = session.cachedFindings(report.id)
 
-    if (saved === null || (latest && latest !== report.findings))
+    if (saved === null || (latest && !isEqual(latest, report.findings)))
       return { status: receipt ? 'report-conflict' : 'sync-conflict' }
 
+    const origins: SuggestionOrigins = {}
     const normalized = ensureAtsFindingsHaveSuggestions(saved, origins)
 
     for (const id of Object.keys(edits)) delete pending[id]
 
-    if (Object.keys(pending).length) appliedDrafts.set(normalized, pending)
+    if (Object.keys(pending).length) appliedDrafts.set(report.id, pending)
+    else appliedDrafts.delete(report.id)
 
-    session.confirm(report.id, normalized)
+    session.confirm(report.id, normalized, origins)
 
     return receipt
       ? { status: 'saved', resume: receipt.resume }
@@ -147,8 +158,9 @@ export function createSuggestionAdoption(
 
   return {
     normalizeReport,
+    clearDrafts: () => appliedDrafts.clear(),
     adoptSuggestions,
     appliedSuggestionDrafts: (report: AtsEvaluationResult | null) =>
-      report && appliedDrafts.get(report.findings),
+      report && appliedDrafts.get(report.id),
   }
 }

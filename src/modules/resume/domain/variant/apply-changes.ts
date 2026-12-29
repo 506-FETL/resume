@@ -1,4 +1,3 @@
-import { stableSerialize } from '../history/snapshot'
 import { assertDraftBody, DraftConflict, type DraftBody } from './draft'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import type {
@@ -55,17 +54,12 @@ export function applyDraftChanges(current: DraftBody, plan: RewritePlan) {
 }
 
 // 网络响应丢失后的重试只核对已保存结果，不再写回整份副本。
-export function confirmCompletedDraft(
+function confirmCompletedDraft(
   parent: DraftBody,
   current: DraftBody,
   metadata?: VariantMetadata | null,
-  expected?: VariantMetadata,
 ) {
-  if (
-    !metadata?.changes?.length ||
-    (expected && stableSerialize(metadata) !== stableSerialize(expected))
-  )
-    throw new DraftConflict()
+  if (!metadata?.changes?.length) throw new DraftConflict()
 
   try {
     assertDraftBody(

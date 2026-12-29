@@ -24,7 +24,7 @@ import type {
 
 async function extractKeywords(
   args: GenerateVariantArgs,
-  { report, assertCurrent }: GenerationScope,
+  { report }: GenerationScope,
   model: VariantGenerationPorts['model'],
 ) {
   if (args.reuseKeywords?.length)
@@ -33,8 +33,6 @@ async function extractKeywords(
   const raw = await model.parse(args.jdText, (update) =>
     report({ stage: 'parse', ...update }),
   )
-
-  assertCurrent()
 
   const parsed = parseLlmJsonObject<{ keywords?: unknown; summary?: unknown }>(
     raw,
@@ -76,7 +74,6 @@ async function prepareDraft(
   }
 
   await preparation.flush(parentResumeId, ownerId)
-  assertCurrent()
 
   const original = await preparation.load(parentResumeId, ownerId)
 
@@ -122,7 +119,6 @@ export async function generateVariant(
 
   // 只查真实父链，展示用的截断树和无权限时的占位节点都不能证明可派生。
   await drafts.assertCanDerive(parentResumeId)
-  assertCurrent()
 
   const source = await drafts.readParent(parentResumeId)
 
@@ -225,7 +221,6 @@ export async function generateVariant(
     )
     .catch(rejectConflict)
 
-  assertCurrent()
   await release()
   assertCurrent()
 

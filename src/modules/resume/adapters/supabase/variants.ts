@@ -6,14 +6,12 @@ import type { CloudDraftBody } from '../../contracts/variant-draft'
 import type { VariantPersistedFields } from '../../contracts/schema/variant/types'
 import {
   applyDraftChanges,
-  confirmCompletedDraft,
   planDraftReuse,
   type RewritePlan,
 } from '../../domain/variant/apply-changes'
 import {
   assertDraftIdentity,
   assertFailedRevision,
-  assertPendingDraft,
   assertDraftBody,
   DraftConflict,
   initialVariantFields,
@@ -106,7 +104,7 @@ export async function cloneResumeAsDraft(args: {
 
   let prior = await findDraft(owner, draftId)
 
-  await requireOwner(owner)
+  args.assertCurrent()
 
   // 只有本次重试已提交但未收到回执时，才允许接续生成中的云端副本。
   async function resumeOwnAttempt(row: DraftRow) {
@@ -121,7 +119,6 @@ export async function cloneResumeAsDraft(args: {
 
     assertDraftBody(resumed.snapshot, parent)
     await assertNoDocument(draftId, owner)
-    await requireOwner(owner)
     args.assertCurrent()
     notifyResumeReadChanged(draftId)
 
@@ -135,7 +132,7 @@ export async function cloneResumeAsDraft(args: {
   }
 
   if (!prior) {
-    args.assertCurrent()
+    await requireOwner(owner)
 
     const { data, error } = await supabase
       .from('resume_config')
@@ -164,7 +161,7 @@ export async function cloneResumeAsDraft(args: {
 
     if (!prior) throw error
 
-    await requireOwner(owner)
+    args.assertCurrent()
   }
 
   const draft = requireDraft(prior, intent, owner)
@@ -183,10 +180,7 @@ export async function cloneResumeAsDraft(args: {
   }
   if (reuse.kind === 'continue') return draft
 
-  args.assertCurrent()
-
   await assertNoDocument(draftId, owner)
-  await requireOwner(owner)
   args.assertCurrent()
 
   // 重试只恢复任务状态，绝不从父稿重新铺写正文。
@@ -237,19 +231,12 @@ export async function applyVariantChanges(
 ) {
   const owner = await requireOwner(draft.ownerId)
 
-  if (owner !== draft.ownerId) throw new Error('登录状态已改变')
-
-  const row = await findDraft(owner, draft.draftId)
-  const current = requireDraft(row, draft, owner)
-
-  assertPendingDraft(row, draft)
-  assertDraftBody(current.snapshot, draft.snapshot)
-
   // 老客户端或曾在失败状态打开的副本可能已持久化独立的编辑文档。
   // 此时只改表单会让编辑器继续展示旧内容，保留原副本并交由用户核对。
   await assertNoDocument(draft.draftId, owner)
 
-  const { snapshot, metadata } = applyDraftChanges(current.snapshot, plan)
+  // 使用送给模型的原稿。提交时 updated_at 和状态条件一起拦截后续编辑。
+  const { snapshot, metadata } = applyDraftChanges(draft.snapshot, plan)
 
   const sections = Object.fromEntries(
     [...new Set(plan.changes.map((c) => c.section))].map((section) => [
@@ -274,35 +261,27 @@ export async function applyVariantChanges(
     .eq('parent_resume_id', draft.parentResumeId)
     .eq('derived_status', 'generating')
     .eq('updated_at', draft.revision)
-    .select(SELECTOR)
+    .select('resume_id,updated_at,derived_status')
     .maybeSingle()
-    .overrideTypes<DraftRow | null, { merge: false }>()
 
   if (error) throw error
-
-  const receipt = requireDraft(data, draft, owner)
-
-  if (data?.derived_status !== 'ready') throw new DraftConflict()
-
-  const confirmed = confirmCompletedDraft(
-    current.snapshot,
-    receipt.snapshot,
-    data.derived_metadata,
-    metadata,
+  if (
+    data?.resume_id !== draft.draftId ||
+    !data.updated_at ||
+    data.derived_status !== 'ready'
   )
+    throw new DraftConflict()
 
   notifyResumeReadChanged(draft.draftId)
 
-  return { metadata: confirmed, revision: receipt.revision }
+  return { metadata, revision: data.updated_at as string }
 }
 
 export async function markVariantFailed(
   draft: DraftRevision,
   errorMessage: string,
 ) {
-  const owner = await requireOwner(draft.ownerId)
-
-  if (owner !== draft.ownerId) throw new Error('登录状态已改变')
+  await requireOwner(draft.ownerId)
 
   const { data, error } = await supabase
     .rpc('transition_resume_variant', {

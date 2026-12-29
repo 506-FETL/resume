@@ -21,7 +21,7 @@ interface SuggestionOrigin {
   expected: unknown
 }
 
-export type SuggestionOrigins = WeakMap<Suggestion, SuggestionOrigin>
+export type SuggestionOrigins = Record<string, SuggestionOrigin>
 
 export function ensureAtsFindingsHaveSuggestions(
   findings: unknown,
@@ -122,22 +122,24 @@ export function ensureAtsFindingsHaveSuggestions(
       .map(normalizeEvidenceEntry)
       .filter((entry): entry is Evidence => entry !== null)
 
-    const suggestions = (
-      Array.isArray(value.fix.suggestions) ? value.fix.suggestions : []
-    )
-      .map((entry, index) => {
+    const suggestions: Suggestion[] = []
+    const entries = value.fix.suggestions
+
+    if (Array.isArray(entries)) {
+      entries.forEach((entry, index) => {
         const suggestion = normalizeSuggestionEntry(entry)
 
-        if (suggestion)
-          origins?.set(suggestion, {
+        if (!suggestion) return
+        if (origins)
+          origins[id + ':' + suggestions.length] = {
             finding: position,
             index,
             expected: entry,
-          })
+          }
 
-        return suggestion
+        suggestions.push(suggestion)
       })
-      .filter((entry): entry is Suggestion => entry !== null)
+    }
 
     const fixSummary = readString(value.fix.summary, title)
 
@@ -163,15 +165,7 @@ export function ensureAtsFindingsHaveSuggestions(
       },
     }
 
-    if (suggestions.length > 0) {
-      return {
-        ...finding,
-        fix: {
-          ...finding.fix,
-          suggestions,
-        },
-      }
-    }
+    if (suggestions.length) return finding
 
     const matchingEvidence = evidence.find(
       (item) => item.locate.path === locate.path,
@@ -189,11 +183,12 @@ export function ensureAtsFindingsHaveSuggestions(
       steps,
     )
 
-    origins?.set(fallback, {
-      finding: position,
-      index: null,
-      expected: value.fix.suggestions ?? null,
-    })
+    if (origins)
+      origins[id + ':0'] = {
+        finding: position,
+        index: null,
+        expected: entries ?? null,
+      }
 
     return { ...finding, fix: { ...finding.fix, suggestions: [fallback] } }
   }
@@ -226,7 +221,7 @@ export function suggestionChanges(
 
         if (!edit) continue
 
-        const basis = origins.get(suggestion)
+        const basis = origins[key]
 
         if (
           !basis ||

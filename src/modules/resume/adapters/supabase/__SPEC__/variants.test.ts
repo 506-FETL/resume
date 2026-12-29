@@ -166,31 +166,18 @@ it('失败草稿只恢复任务字段，插入结果未知时按固定编号找�
   await expect(clone()).rejects.toMatchObject({ message: '创建失败' })
 })
 
-it.each([
-  ['生成中被删', null],
-  ['修订变化', { ...prior, updated_at: 'r2' }],
-  ['原文手改', { ...prior, self_evaluation: { content: '手改' } }],
-  [
-    '栏目内其他属性变化',
-    {
-      ...prior,
-      self_evaluation: { ...snapshot.self_evaluation, hidden: true },
-    },
-  ],
-  ['所有者变化', { ...prior, user_id: 'other' }],
-  ['任务已经完成', ready],
-])('%s时不覆盖副本', async (_, row) => {
-  result(row)
+it('定制期间副本变更，带修订条件的更新没有命中时提示冲突', async () => {
+  result(null)
+  result(null)
   await expect(apply()).rejects.toThrow('副本已更改')
-  expect(db.update).not.toHaveBeenCalled()
+  expect(db.update).toHaveBeenCalledOnce()
+  expect(db.eq).toHaveBeenCalledWith('updated_at', draft.revision)
   expect(changed).not.toHaveBeenCalled()
 })
 
 it('副本已有编辑文档时不能单独改写表单，读取失败也不继续', async () => {
-  result(prior)
   result({ document_data: 'edited' })
   await expect(apply()).rejects.toThrow('副本已更改')
-  result(prior)
   reject('offline')
   await expect(apply()).rejects.toThrow('读取持久化')
   expect(db.update).not.toHaveBeenCalled()
@@ -228,15 +215,13 @@ it.each([
   expect(changed).not.toHaveBeenCalled()
 })
 
-it('重读后仍需检查账户及任务是否有效', async () => {
+it('确认协作文档后检查提交账号和任务状态', async () => {
   db.auth.getSession
     .mockResolvedValueOnce(user())
     .mockResolvedValueOnce(user('other'))
 
-  result(prior)
   result(null)
   await expect(apply()).rejects.toThrow('登录状态已改变')
-  result(prior)
   result(null)
 
   await expect(
@@ -251,10 +236,13 @@ it('重读后仍需检查账户及任务是否有效', async () => {
 })
 
 it('只写变更栏目，正文与完成状态共享修订条件和实际回执', async () => {
-  result(prior)
   result(null)
   result(ready)
   expect(await apply()).toEqual({ metadata, revision: 'r2' })
+
+  expect(db.select).toHaveBeenCalledExactlyOnceWith(
+    'resume_id,updated_at,derived_status',
+  )
 
   expect(db.update).toHaveBeenCalledExactlyOnceWith({
     self_evaluation: ready.self_evaluation,
@@ -277,10 +265,9 @@ it('只写变更栏目，正文与完成状态共享修订条件和实际回执'
 it.each([
   null,
   prior,
-  { ...ready, self_evaluation: { content: '手改' } },
-  { ...ready, derived_metadata: { ...metadata, matchRate: 0 } },
+  { ...ready, resume_id: 'other' },
+  { ...ready, updated_at: null },
 ])('未收到正确的落库回执不报告完成 %#', async (row) => {
-  result(prior)
   result(null)
   result(row)
   await expect(apply()).rejects.toThrow('副本已更改')
@@ -288,7 +275,6 @@ it.each([
 })
 
 it('标记完成失败无法单独提交正文，未知结果不能把已完成副本退回失败', async () => {
-  result(prior)
   result(null)
   reject('完成失败')
   await expect(apply()).rejects.toMatchObject({ message: '完成失败' })

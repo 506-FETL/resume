@@ -32,9 +32,6 @@ export interface AtsReportsState extends Pick<
   analysisError: string | null
 }
 
-// 建议的来源和待确认草稿通过 WeakMap 绑定，不能将新旧报告的嵌套对象混用。
-client.setQueryDefaults(['ats-report'], { structuralSharing: false })
-
 const ownerId = () => useUserStore.getState().currentUser?.id
 const reportKey = (id: number) => ['ats-report', ownerId(), id] as const
 
@@ -61,13 +58,18 @@ export function createAtsReports(
 ) {
   let currentRequest: { id: string | null; task: Promise<void> } | null = null
 
-  const { normalizeReport, adoptSuggestions, appliedSuggestionDrafts } =
-    bindSuggestionAdoption({
-      guard: guardAccount,
-      visible: () => get().currentAtsConfig,
-      cachedFindings: (id) => cachedReport(id)?.findings,
-      confirm: (id, findings) => confirmProgress('findings', findings, id),
-    })
+  const {
+    normalizeReport,
+    adoptSuggestions,
+    appliedSuggestionDrafts,
+    clearDrafts,
+  } = bindSuggestionAdoption({
+    guard: guardAccount,
+    visible: () => get().currentAtsConfig,
+    cachedFindings: (id) => cachedReport(id)?.findings,
+    confirm: (id, findings, suggestionOrigins) =>
+      confirmProgress(id, { findings, suggestionOrigins }),
+  })
 
   const select = (
     id: string | null,
@@ -191,7 +193,12 @@ export function createAtsReports(
     })
 
     client.removeQueries({ queryKey: ['ats-latest', ownerId(), null] })
-    client.setQueryData(reportKey(report.id), normalized)
+
+    const shared =
+      client.setQueryData<AtsEvaluationResult>(
+        reportKey(report.id),
+        normalized,
+      ) ?? normalized
 
     rememberOptionScore(report.resume_id, {
       id: report.id,
@@ -201,20 +208,22 @@ export function createAtsReports(
     if (get().selectedResumeId !== report.resume_id) return
 
     currentRequest = null
-    set({ currentAtsConfig: normalized, loading: false, loadError: null })
+    set({ currentAtsConfig: shared, loading: false, loadError: null })
   }
 
-  function confirmProgress<K extends 'findings' | 'fixChecklist'>(
-    key: K,
-    value: AtsEvaluationResult[K],
+  function confirmProgress(
     reportId: number,
+    patch:
+      | Pick<
+          ReturnType<typeof normalizeReport>,
+          'findings' | 'suggestionOrigins'
+        >
+      | Pick<AtsEvaluationResult, 'fixChecklist'>,
   ) {
     const visible = get().currentAtsConfig
     const current = visible?.id === reportId ? visible : cachedReport(reportId)
 
     if (!current) return
-
-    const next = { ...current, [key]: value }
 
     // 清单和采纳回执是已提交事实，停止仍在读取旧进度的同一份报告。
     client.cancelQueries({ queryKey: reportKey(reportId) })
@@ -226,7 +235,11 @@ export function createAtsReports(
     if (visible?.id === reportId)
       client.cancelQueries({ queryKey: ['ats-latest', ownerId(), null] })
 
-    client.setQueryData(reportKey(reportId), next)
+    const next =
+      client.setQueryData<AtsEvaluationResult>(reportKey(reportId), {
+        ...current,
+        ...patch,
+      }) ?? current
 
     if (visible?.id === reportId) set({ currentAtsConfig: next })
   }
@@ -303,11 +316,11 @@ export function createAtsReports(
 
         if (!latest) return
 
-        confirmProgress(
-          'fixChecklist',
-          latest.fixChecklist.map((item) => (item.id === id ? saved : item)),
-          current.id,
-        )
+        confirmProgress(current.id, {
+          fixChecklist: latest.fixChecklist.map((item) =>
+            item.id === id ? saved : item,
+          ),
+        })
       } catch (error) {
         if (isCurrent() && get().currentAtsConfig?.id === current.id)
           toast.error(getErrorMessage(error, '清单保存失败，请重试'))
@@ -321,6 +334,7 @@ export function createAtsReports(
       }
     },
     resetReports: () => {
+      clearDrafts()
       currentRequest = null
       clearReports()
 

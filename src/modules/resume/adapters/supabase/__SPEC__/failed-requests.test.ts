@@ -191,6 +191,7 @@ it('读谱系及写入草稿失败要传回原错误，不发送记为成功的�
     message: '复制失败',
   })
 
+  result(null)
   reject('改写失败')
 
   await expect(
