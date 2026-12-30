@@ -23,7 +23,7 @@ export function QuickCard({
   model: AddJobController
   quick: ViewMode
 }) {
-  const onKeyDown = useEditorKeys(model, true)
+  const keyHandlers = useEditorKeys(model, true)
   const reduce = useReducedMotion()
 
   return (
@@ -36,7 +36,7 @@ export function QuickCard({
         role='dialog'
         aria-label='新增职位'
         aria-busy={model.submitting}
-        onKeyDown={onKeyDown}
+        {...keyHandlers}
         className={cn(
           '@container/quick min-w-0 gap-3 rounded-lg border px-3 py-3 ring-0',
           quick === 'board'

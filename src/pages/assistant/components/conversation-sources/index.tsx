@@ -23,7 +23,7 @@ import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import {
   getExperienceRelations,
   setExperienceRelations,
-} from '@/composition/experience/relations'
+} from '@/modules/experience/public/sources'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { useExperienceSourcesStore } from '@/flows/experience/sources'
 import { getErrorMessage } from '@/utils/error'

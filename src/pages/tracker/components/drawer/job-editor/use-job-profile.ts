@@ -4,7 +4,7 @@ import {
   getTrackerAccountScope,
   isTrackerAccountScopeCurrent,
 } from '@/store/tracker/account-scope'
-import { extractJobProfile } from '@/composition/tracker/creation'
+import { extractJobProfile } from '@/composition/tracker/jobs'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { fillJobProfile, salaryParts } from './job-profile'
 

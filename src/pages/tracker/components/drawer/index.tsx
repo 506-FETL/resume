@@ -1,5 +1,6 @@
 import { memo, type CSSProperties } from 'react'
 import { ChevronsLeftRight, ChevronsRightLeft, X } from 'lucide-react'
+import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { Button } from '@/components/ui/button'
 import {
   Drawer,
@@ -65,15 +66,17 @@ function JobDrawer({
     handleArchive,
   } = model
 
-  if (!selectedJob)
-    return embedded ? null : (
-      <Drawer
-        open={false}
-        onOpenChange={handleOpenChange}
-        swipeDirection={isMobile ? 'down' : 'right'}
-        showSwipeHandle={isMobile}
-      />
+  if (!selectedJob) return null
+
+  // Radix Select 退出时可能将点击重定向到 body，保留底层抽屉。
+  const keepWhileDialogOpen = (event: Event) => {
+    if (
+      document.querySelector(
+        '[data-slot="dialog-content"], [role="alertdialog"]',
+      )
     )
+      event.preventDefault()
+  }
 
   const actionMenu = (
     <DrawerActionMenu
@@ -234,20 +237,31 @@ function JobDrawer({
 
   return (
     <>
-      <Drawer
-        open={drawerOpen}
-        onOpenChange={handleOpenChange}
-        swipeDirection={isMobile ? 'down' : 'right'}
-        showSwipeHandle={isMobile}
-      >
+      <Drawer open={drawerOpen} onOpenChange={handleOpenChange}>
         <DrawerContent
-          initialFocus={closeButtonRef}
-          finalFocus={() =>
-            opener?.isConnected
-              ? opener
-              : drawerTriggerRef.current?.isConnected
-                ? drawerTriggerRef.current
-                : document.getElementById(TRACKER_SEARCH_INPUT_ID)
+          direction={isMobile ? 'down' : 'right'}
+          showSwipeHandle={isMobile}
+          onPointerDownOutside={keepWhileDialogOpen}
+          onEscapeKeyDown={(event) => {
+            keepWhileDialogOpen(event)
+
+            if (event.defaultPrevented || !isEditing) return
+
+            event.preventDefault()
+            finishEditing()
+          }}
+          onOpenAutoFocus={(event) =>
+            restoreDialogFocus(event, closeButtonRef.current)
+          }
+          onCloseAutoFocus={(event) =>
+            restoreDialogFocus(
+              event,
+              opener?.isConnected
+                ? opener
+                : drawerTriggerRef.current?.isConnected
+                  ? drawerTriggerRef.current
+                  : document.getElementById(TRACKER_SEARCH_INPUT_ID),
+            )
           }
           className='flex min-h-0 flex-col gap-0 overflow-clip p-0'
           style={

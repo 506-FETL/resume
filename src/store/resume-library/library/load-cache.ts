@@ -2,10 +2,10 @@ import {
   createOfflineResumeSearch,
   getOfflineResumeLibraryIndex,
   getOfflineResumeLibraryGroups,
-} from '@/composition/resume/catalog/local-library'
+} from '@/modules/resume/public/offline-reads'
 import { matchesResumeLibraryQuery } from '@/modules/library/domain/search'
 import type { ResumeLibraryCloudCounts } from '@/modules/resume/contracts/catalog'
-import { getResumeLibraryCounts } from '@/composition/resume/catalog/library'
+import { getResumeLibraryCounts } from '@/modules/resume/public/catalog'
 import {
   type LibraryQueryCache,
   createCompleteLibraryCache,

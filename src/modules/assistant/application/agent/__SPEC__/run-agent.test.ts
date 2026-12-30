@@ -119,6 +119,12 @@ test('经过真实 SDK 的多轮工具调用保留目标、结算用量和流式
   )
 
   expect(request).toHaveBeenCalledTimes(2)
+
+  expect(request.mock.calls.map(([body]) => body.thinking)).toEqual([
+    false,
+    false,
+  ])
+
   expect(JSON.stringify(request.mock.calls[1][0])).not.toContain('不发送')
 
   expect(parts).toContainEqual(
@@ -198,4 +204,23 @@ test('已经取消的轮次不发请求', async () => {
   )
 
   expect(request).not.toHaveBeenCalled()
+})
+
+test('开启思考时代理收到布尔开关，思考与最终回复分别展示', async () => {
+  const { options } = setup()
+
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(
+      stream({ reasoning_content: '检查字段', content: '检查完成' }),
+    )
+
+  const parts = await runAgent(
+    { ...options, thinking: true },
+    { request, tools: [] },
+  )
+
+  expect(request.mock.calls[0][0]).toMatchObject({ thinking: true })
+  expect(parts).toContainEqual({ type: 'reasoning', text: '检查字段' })
+  expect(parts).toContainEqual({ type: 'text', text: '检查完成' })
 })

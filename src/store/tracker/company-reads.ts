@@ -2,7 +2,7 @@ import { createStore } from 'zustand/vanilla'
 import {
   readCompanyFacts,
   listCompanyMembers,
-} from '@/composition/tracker/companies'
+} from '@/composition/tracker/jobs'
 import { ACTIVE_COMPANY_STATUSES } from '@/modules/tracker/domain/process/status'
 import type {
   CompanyMember,

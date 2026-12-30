@@ -7,7 +7,7 @@ import { EmptyValue } from './types'
 export function DateRangeValue({
   value,
   variant,
-}: FieldRendererProps<string[]>) {
+}: FieldRendererProps<(string | null)[]>) {
   if (isEmptyValue(value)) return <EmptyValue />
 
   const [start, end] = value

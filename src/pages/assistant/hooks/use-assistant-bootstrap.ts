@@ -4,7 +4,7 @@ import type { ListMessagesResult } from '@/modules/assistant/contracts/history'
 import {
   loadAssistantConversations,
   loadConversationSummary,
-} from '@/composition/assistant/history'
+} from '@/composition/assistant/conversations'
 import { getErrorMessage } from '@/utils/error'
 import useAssistantStore, { cancelActiveAssistantRun } from '../store'
 import {

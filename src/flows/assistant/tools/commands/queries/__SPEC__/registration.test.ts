@@ -8,8 +8,8 @@ vi.mock('@/modules/assistant/application/agent/tool-registry', () => ({
 vi.mock('@/composition/identity/profile', () => ({}))
 vi.mock('@/composition/optimization/lineage', () => ({}))
 vi.mock('@/composition/optimization/reports', () => ({}))
-vi.mock('@/composition/resume/history/versions', () => ({}))
-vi.mock('@/composition/template/catalog', () => ({}))
+vi.mock('@/modules/resume/public/history', () => ({}))
+vi.mock('@/modules/template/public/catalog', () => ({}))
 
 test('导入查询定义不访问数据源，首次装配按顺序注册一次并保留只读权限', async () => {
   await import('../session')

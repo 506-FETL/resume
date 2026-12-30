@@ -3,7 +3,7 @@ import {
   createCollaborationPhaseState,
   createStoppedSessionState,
 } from '@/modules/collaboration/domain/session'
-import { clearStoredSession } from '@/composition/collaboration/membership'
+import { clearStoredSession } from '@/composition/collaboration/connections'
 import type {
   CollaborationSessionSetState,
   CollaborationSessionStore,

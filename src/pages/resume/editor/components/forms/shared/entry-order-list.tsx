@@ -114,7 +114,6 @@ function EntryButton({
         aria-pressed={pressed}
         aria-keyshortcuts='Alt+ArrowLeft Alt+ArrowRight'
         tabIndex={pressed ? 0 : -1}
-        data-base-ui-swipe-ignore=''
         onPointerDown={(event) => {
           if (event.button !== 0 || !event.isPrimary) return
 
@@ -210,7 +209,6 @@ export function EntryOrderList(props: OrderListProps) {
       axis='x'
       values={values}
       onReorder={setDraft}
-      data-base-ui-swipe-ignore=''
       data-reordering={dragging}
       className='flex w-max min-w-full gap-1 py-1'
     >

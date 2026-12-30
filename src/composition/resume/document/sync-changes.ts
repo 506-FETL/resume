@@ -15,7 +15,8 @@ export function bindResumeFieldWriter(
         syncAutomergeDocument(resolveBinding, id, plan, commit)
     },
     async offline() {
-      const { updateOfflineResume } = await import('../offline/local-changes')
+      const { updateOfflineResume } =
+        await import('@/modules/resume/public/offline-changes')
 
       return updateOfflineResume
     },

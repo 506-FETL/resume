@@ -36,7 +36,7 @@ vi.mock('@/modules/resume/adapters/indexeddb/mutations', () => ({
   updateOfflineResumeMeta: actions.local,
 }))
 
-vi.mock('@/modules/resume/adapters/supabase/config', () => ({
+vi.mock('@/modules/resume/public/library-events', () => ({
   updateResumeLibraryMeta: actions.cloud,
 }))
 

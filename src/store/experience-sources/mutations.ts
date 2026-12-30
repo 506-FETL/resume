@@ -1,8 +1,8 @@
 import {
   deleteExperienceSource,
   renameExperienceSource,
-} from '@/composition/experience/changes'
-import { getExperienceSourceMetadata } from '@/composition/experience/sources'
+} from '@/modules/experience/public/changes'
+import { getExperienceSourceMetadata } from '@/modules/experience/public/sources'
 
 import { ExperienceSourceError } from '@/modules/experience/contracts/types'
 

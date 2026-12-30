@@ -1,405 +1,35 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { git, checkMain } from '../../scripts/deployment/git.mjs'
 import {
-  databaseFiles,
-  ledgerDigest,
-  hash,
-  pendingFiles,
-  verifyDryRun,
-  edgePlan,
   verifyBusiness,
+  verifySite,
+} from '../../scripts/deployment/verify-http.mjs'
+import { checkMigration } from '../../scripts/deployment/migration-policy.mjs'
+import {
+  migrationFiles,
+  upgradeBase,
+} from '../../scripts/deployment/migrations.mjs'
+import {
   validateProject,
   checkCandidate,
-  inventory,
-  functionTree,
-} from '../../scripts/deployment/gates.mjs'
-import { release } from '../../scripts/deployment/release.mjs'
-import { backend, verifyLink } from '../../scripts/deployment/supabase.mjs'
+  verifyProductionConfig,
+  agreedDeployment,
+  manifest,
+} from '../../scripts/deployment/vercel.mjs'
+import {
+  verifyLink,
+  edgePlan,
+  checkFunctions,
+  verifyDryRun,
+  database,
+  pendingFiles,
+} from '../../scripts/deployment/supabase.mjs'
 
 const sha = 'd'.repeat(40)
-const first = { id: 'dpl_1', sha: 'c'.repeat(40) }
-const candidate = { id: 'dpl_2', sha, marker: { sha, run: '2' } }
-const base = { count: 1, functions: {} }
-const previous = { phase: 'complete', target: first, backend: base }
-
-function fixture() {
-  let latest = previous
-  let aliases = [first.id, first.id, first.id]
-  const events = []
-
-  const db = {
-    inspect: () => ({ pending: [], functions: [], live: {}, ledger: [{}] }),
-    upgrade: async () => {
-      events.push('upgrade')
-    },
-    verify: async () => base,
-  }
-
-  const ctx = {
-    origin: {
-      sha,
-      ref: 'refs/heads/main',
-      repo: '506-FETL/resume',
-      event: 'push',
-      result: 'success',
-    },
-    mode: 'release',
-    run: '2',
-    approved: sha,
-    git: {
-      head: () => sha,
-      latest: () => latest,
-      record(data) {
-        latest = { ...data, sha }
-        events.push(data.phase)
-      },
-    },
-    site: {
-      project() {},
-      aliases: () => aliases,
-      prepare(marker) {
-        assert.deepEqual(marker, candidate.marker)
-        events.push('build')
-
-        return candidate
-      },
-      candidate: (target) => 'https://' + target.id + '.vercel.app',
-      promote(target) {
-        events.push('promote')
-        aliases = aliases.map(() => target.id)
-      },
-      waitForAliases() {},
-    },
-    database: () => db,
-    checkBusiness() {
-      events.push('business')
-    },
-    checkSite(url) {
-      events.push(url.includes('vercel.app') ? 'preview' : 'live')
-    },
-  }
-
-  function recover(mode = 'resume', target = candidate) {
-    ctx.mode = mode
-    ctx.origin.event = 'workflow_dispatch'
-    ctx.confirm = target.id
-  }
-
-  return {
-    ctx,
-    events,
-    db,
-    recover,
-    setAliases: (value) => {
-      aliases = value
-    },
-    last: () => latest,
-  }
-}
-
-for (const result of [
-  'failure',
-  'cancelled',
-  'skipped',
-  'timed_out',
-  'pending',
-  undefined,
-]) {
-  test('CI ' + result + ' 不得开始生产构建', async () => {
-    const { ctx, events } = fixture()
-
-    ctx.origin.result = result
-    await assert.rejects(release(ctx), /CI/)
-    assert.deepEqual(events, [])
-  })
-}
-
-for (const change of [
-  { ref: 'refs/heads/dev' },
-  { event: 'pull_request' },
-  { event: 'schedule' },
-  { repo: 'some/fork' },
-  { sha: '1'.repeat(40) },
-]) {
-  test('拒绝非目标运行 ' + JSON.stringify(change), async () => {
-    const { ctx, events } = fixture()
-
-    Object.assign(ctx.origin, change)
-    await assert.rejects(release(ctx))
-    assert.deepEqual(events, [])
-  })
-}
-
-test('通过完整验收后仅提升一次，重复执行保持原版本', async () => {
-  const { ctx, events, last } = fixture()
-
-  await release(ctx)
-
-  assert.deepEqual(events, [
-    'build',
-    'prepared',
-    'upgrade',
-    'business',
-    'live',
-    'preview',
-    'promoting',
-    'promote',
-    'live',
-    'business',
-    'complete',
-  ])
-
-  await release(ctx)
-  assert.equal(events.filter((x) => x === 'promote').length, 1)
-  assert.equal(last().target.id, candidate.id)
-})
-
-test('迁移或函数失败，停止并冻结下一次发布', async () => {
-  const { ctx, events, db, last } = fixture()
-
-  db.upgrade = async (_, record) => {
-    await record('edge-resume-share')
-
-    throw Error('函数失败')
-  }
-
-  await assert.rejects(release(ctx), /函数失败/)
-  assert.equal(last().phase, 'edge-resume-share')
-  await assert.rejects(release(ctx), /未决/)
-  assert.ok(!events.includes('promote'))
-})
-
-test('未批准的新增后端内容不能写入', async () => {
-  const { ctx, events, db } = fixture()
-  const plan = db.inspect()
-
-  db.inspect = () => ({ ...plan, pending: ['example.sql'] })
-  ctx.approved = ''
-  await assert.rejects(release(ctx), /兼容性/)
-  assert.ok(!events.includes('upgrade'))
-})
-
-test('旧提交即使完成验收也不能覆盖更新的 main', async () => {
-  const { ctx, events } = fixture()
-
-  ctx.checkSite = () => {
-    ctx.git.head = () => 'f'.repeat(40)
-  }
-
-  await assert.rejects(release(ctx), /CI/)
-  assert.ok(!events.includes('promote'))
-})
-
-test('保存检查点时 main 前移，不能再更新后端或切换生产域名', async () => {
-  for (const phase of ['prepared', 'promoting']) {
-    const { ctx, events, last } = fixture()
-    const save = ctx.git.record
-
-    ctx.git.record = (record) => {
-      save(record)
-
-      if (record.phase === phase) ctx.git.head = () => 'e'.repeat(40)
-    }
-
-    await assert.rejects(release(ctx), /CI/)
-    assert.equal(last().phase, phase)
-
-    if (phase === 'prepared') assert.ok(!events.includes('upgrade'))
-
-    assert.ok(!events.includes('promote'))
-  }
-})
-
-test('提升回执丢失，通过全部域名复核，不能重复提升', async () => {
-  const { ctx, events, last } = fixture()
-  const promote = ctx.site.promote
-
-  ctx.site.promote = (t) => {
-    promote(t)
-
-    throw Error('超时')
-  }
-
-  await release(ctx)
-  assert.equal(last().phase, 'complete')
-  assert.equal(events.filter((x) => x === 'promote').length, 1)
-})
-
-test('提升后中断，恢复只补验收，不重做升级', async () => {
-  const { ctx, events, last, recover } = fixture()
-
-  ctx.site.waitForAliases = () => {
-    throw Error('中断')
-  }
-
-  await assert.rejects(release(ctx), /中断/)
-  assert.equal(last().phase, 'promoting')
-  recover()
-  await release(ctx)
-  assert.equal(last().phase, 'complete')
-
-  for (const e of ['build', 'upgrade', 'promote'])
-    assert.equal(events.filter((x) => x === e).length, 1)
-})
-
-test('混用域名时拒绝推进', async () => {
-  const { ctx, events, setAliases } = fixture()
-
-  ctx.checkBusiness = () => setAliases(['dpl_1', 'dpl_2', 'dpl_1'])
-  await assert.rejects(release(ctx), /域名/)
-  assert.ok(!events.includes('promote'))
-})
-
-test('恢复前端需审批并指定已验收的前版，禁止回写数据库', async () => {
-  const { ctx, recover, events, last } = fixture()
-
-  await release(ctx)
-  recover('rollback')
-  await assert.rejects(release(ctx), /部署 ID/)
-  recover('rollback', first)
-  await release(ctx)
-  assert.equal(last().target.id, first.id)
-  assert.equal(events.filter((x) => x === 'upgrade').length, 1)
-})
-
-test('已变更数据库时不自动回退', async () => {
-  const { ctx, recover, db } = fixture()
-
-  db.verify = () => ({ ...base, count: 2 })
-  await release(ctx)
-  recover('rollback', first)
-  await assert.rejects(release(ctx), /后端已变化/)
-})
-
-const files = databaseFiles()
-const rows = files.map((file) => ({ ...file, digest: hash(file.name) }))
-
-const snapshot = {
-  count: files.length,
-  files: ledgerDigest(files),
-  ledger: ledgerDigest(rows),
-}
-
-test('远端多出、短缺、语句变动、文件改写均阻止发布', () => {
-  assert.deepEqual(pendingFiles(files, rows, snapshot), [])
-
-  for (const db of [
-    [...rows, rows[0]],
-    rows.slice(0, -1),
-    [{ ...rows[0], digest: hash('rewrite') }, ...rows.slice(1)],
-  ]) {
-    assert.throws(() => pendingFiles(files, db, snapshot))
-  }
-
-  assert.throws(() =>
-    pendingFiles(
-      [{ ...files[0], digest: hash('changed') }, ...files.slice(1)],
-      rows,
-      snapshot,
-    ),
-  )
-})
-
-test('重试从已确认的新迁移后开始，预演必须逐项匹配', () => {
-  const partial = rows.slice(0, -1)
-
-  const original = {
-    count: files.length - 2,
-    files: ledgerDigest(files.slice(0, -2)),
-    ledger: ledgerDigest(rows.slice(0, -2)),
-  }
-
-  const pending = pendingFiles(files, partial, original, rows)
-
-  assert.deepEqual(pending, [files.at(-1).file])
-
-  const plan = { migrations: pending, dryRun: true, seeds: [], roles: [] }
-
-  verifyDryRun(plan, pending)
-  assert.throws(() => verifyDryRun({ ...plan, migrations: [] }, pending))
-  assert.throws(() => pendingFiles(files, partial, original, []))
-})
-
-test('共享文件触发实际依赖方，类型和无关函数不误发', () => {
-  const read = (path) => readFileSync(path, 'utf8')
-  const original = inventory(read)
-
-  const changed = inventory(
-    (p) =>
-      read(p) +
-      (p.endsWith('/shared/resume-import-contract.ts') ? '\n// change' : ''),
-  )
-
-  const affected = Object.keys(original).filter(
-    (k) => original[k].tree !== changed[k].tree,
-  )
-
-  assert.ok(affected.includes('resume-import'))
-  assert.ok(!affected.includes('github-stars-refresh'))
-
-  const paths = []
-
-  functionTree('example', (p) => {
-    paths.push(p)
-
-    return "import type { Test } from './only-type.ts'"
-  })
-
-  assert.deepEqual(paths, ['supabase/functions/example/index.ts'])
-})
-
-test('部分函数已生效时只补未完成项，未知版本或鉴权漂移即停', () => {
-  const old = {
-    tree: 'A',
-    jwt: false,
-    status: 'ACTIVE',
-    version: 1,
-    bundle: hash('A'),
-  }
-
-  const current = { ...old, tree: 'B', version: 2, bundle: hash('B') }
-
-  const before = { a: old, b: old },
-    after = { a: current, b: current }
-
-  assert.deepEqual(edgePlan(before, after, { a: current, b: old }), ['b'])
-
-  for (const change of [
-    { status: 'FAILED' },
-    { tree: 'X' },
-    { jwt: true },
-    { version: 1 },
-  ]) {
-    assert.throws(() =>
-      edgePlan(before, after, { a: { ...current, ...change }, b: old }),
-    )
-  }
-})
-
-test('真实后端调度在数据库未完成时禁止部署函数', async () => {
-  const commands = []
-
-  const api = (args) => {
-    commands.push(args[0] + ' ' + args[1])
-
-    if (args[1] === 'query') return { rows }
-    if (args.includes('--dry-run'))
-      return { migrations: [], roles: [], seeds: [], dryRun: true }
-
-    throw Error('意外调用')
-  }
-
-  await assert.rejects(
-    backend(api, snapshot, { rows }).upgrade(
-      { pending: ['missing.sql'], functions: ['resume-share'] },
-      async () => {},
-    ),
-    /预演/,
-  )
-
-  assert.deepEqual(commands, ['db query', 'db push'])
-})
 
 test('项目错误、自动别名开启或部署 SHA 错配均拒绝', () => {
   const config = {
@@ -447,54 +77,11 @@ test('HTTP 200 缺字段、空样本与业务验证失败不能放行', async ()
 
   for (const key of Object.keys(good))
     assert.throws(() => verifyBusiness({ ...good, [key]: [{}] }))
-
-  const { ctx, events } = fixture()
-
-  ctx.checkBusiness = () => verifyBusiness({ ...good, cards: [] })
-  await assert.rejects(release(ctx))
-  assert.ok(!events.includes('promote'))
-})
-
-test('未决发布遇到新 main 时仍须确认旧 ID，并重新构建新提交', async () => {
-  const { ctx, events, db, recover, last } = fixture()
-
-  db.upgrade = () => {
-    throw Error('中断')
-  }
-
-  await assert.rejects(release(ctx), /中断/)
-
-  const newer = 'e'.repeat(40)
-
-  ctx.origin.sha = newer
-  ctx.git.head = () => newer
-  recover()
-  ctx.site.prepare = (marker) => ({ sha: newer, id: 'dpl_new', marker })
-  db.upgrade = () => {}
-
-  await release(ctx)
-  assert.equal(last().target.sha, newer)
-  assert.equal(events.filter((e) => e === 'promote').length, 1)
-})
-
-test('回退后丢失回执不得切回故障版本，也不要求故障版本健康', async () => {
-  const { ctx, recover, last, events } = fixture()
-
-  await release(ctx)
-  recover('rollback', first)
-  ctx.checkSite = (_, marker) => assert.equal(marker, undefined)
-  ctx.site.waitForAliases = () => {
-    throw Error('中断')
-  }
-
-  await assert.rejects(release(ctx), /中断/)
-  await release(ctx)
-  assert.equal(last().target.id, first.id)
-  assert.equal(events.filter((e) => e === 'promote').length, 2)
+  assert.throws(() => verifyBusiness({ ...good, cards: [] }))
 })
 
 test('专用账号验证实际 RPC 参数和 Edge 列表，接口异常也释放测试会话', async (t) => {
-  const { business } = await import('../../scripts/deployment/verify.mjs')
+  const { business } = await import('../../scripts/deployment/verify-http.mjs')
 
   const env = {
     SUPABASE_PROJECT_REF: 'fixture',
@@ -556,50 +143,6 @@ test('专用账号验证实际 RPC 参数和 Edge 列表，接口异常也释放
   assert.equal(logout, 2)
 })
 
-test('回退完成后不能重跑原任务重新发布故障提交', async () => {
-  const { ctx, recover } = fixture()
-
-  await release(ctx)
-  recover('rollback', first)
-  await release(ctx)
-  ctx.mode = 'release'
-  ctx.origin.event = 'push'
-  await assert.rejects(release(ctx), /已回退/)
-})
-
-test('构建失败不得开始后端更新，候选失败不得提升', async () => {
-  for (const stage of ['build', 'preview']) {
-    const { ctx, events } = fixture()
-
-    const stop = () => {
-      throw Error('候选失败')
-    }
-
-    if (stage === 'build') ctx.site.prepare = stop
-    else
-      ctx.checkSite = (url) => {
-        if (url.includes('vercel.app')) stop()
-      }
-
-    await assert.rejects(release(ctx), /候选失败/)
-
-    if (stage === 'build') assert.ok(!events.includes('upgrade'))
-
-    assert.ok(!events.includes('promote'))
-  }
-})
-
-test('验收等待期间后端再次变化时停止切换', async () => {
-  const { ctx, db, events } = fixture()
-
-  ctx.checkSite = () => {
-    db.verify = () => ({ ...base, count: 2 })
-  }
-
-  await assert.rejects(release(ctx), /后端发生变化/)
-  assert.ok(!events.includes('promote'))
-})
-
 test('全新 runner 首次关联后须独立读回生产项目和默认分支', () => {
   const project_ref = 'a'.repeat(20)
   const target = { project_ref, environment: 'production' }
@@ -641,4 +184,363 @@ test('全新 runner 首次关联后须独立读回生产项目和默认分支', 
       project,
     ),
   )
+})
+
+test('正式构建只接受 Production 提供的目标项目和有效公开密钥', async () => {
+  const ref = 'a'.repeat(20)
+  const url = 'https://' + ref + '.supabase.co'
+  const key = 'sb_publishable_test'
+  const config = { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key }
+  const calls = []
+  const get = async (...args) => calls.push(args)
+
+  for (const invalid of [
+    {},
+    { VITE_SUPABASE_URL: url },
+    { ...config, VITE_SUPABASE_URL: 'https://other.invalid' },
+    { ...config, VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_secret_test' },
+  ])
+    await assert.rejects(
+      verifyProductionConfig(invalid, ref, get),
+      /Production/,
+    )
+
+  assert.deepEqual(calls, [])
+
+  await assert.rejects(
+    verifyProductionConfig(config, ref, async () => {
+      throw new Error('HTTP 401')
+    }),
+    /401/,
+  )
+
+  assert.deepEqual(await verifyProductionConfig(config, ref, get), { url, key })
+
+  assert.deepEqual(calls, [
+    [url + '/auth/v1/settings', { headers: { apikey: key } }],
+  ])
+})
+
+test('新迁移允许增量写入，拦截数据清空、改列、收权和鉴权放宽', async () => {
+  for (const sql of [
+    'drop table public.resume_config',
+    'truncate public.company',
+    'delete /* note */ from public.ats',
+    'update public.ats set name = null',
+    'alter table public.company alter column name type int',
+    'alter table public.company rename column name to title',
+    'alter table public.company disable row level security',
+    'revoke execute on function public.test() from anon',
+    'grant all privileges on public.resume_config to anon',
+  ])
+    assert.throws(() => checkMigration(sql), /维护窗口/)
+  checkMigration('alter table public.company add column note text')
+
+  checkMigration(
+    "insert into storage.buckets values ('example') on conflict do nothing",
+  )
+})
+
+const newRpc = `
+  create function public.summary(owner_id uuid, labels text[])
+  returns table(title text) language sql as $body$
+    select '-- drop table public.notes; /*'::text;
+  $body$;
+`
+
+test('注释、字符串和函数定义里的语句不当成迁移时实际执行的命令', () => {
+  checkMigration(`
+    -- 不 drop 旧字段
+    /* 外层 /* 嵌套 */ revoke */
+    insert into public.notes values ('rename', 'delete from public.notes');
+    create function public.clear_note() returns void language sql as $$
+      update public.notes set title = '';
+    $$;
+  `)
+
+  assert.throws(
+    () => checkMigration("select '--'; drop table public.notes"),
+    /维护窗口/,
+  )
+
+  assert.throws(
+    () => checkMigration("select '/*'; delete from public.notes; select '*/'"),
+    /维护窗口/,
+  )
+
+  checkMigration(
+    'with ready as (select 1) insert into public.notes select * from ready',
+  )
+
+  assert.throws(
+    () => checkMigration("select 'private-value", 'new.sql'),
+    (error) => {
+      assert.match(error.message, /new.sql.*无法解析/)
+      assert.doesNotMatch(error.message, /private-value/)
+
+      return true
+    },
+  )
+})
+
+test('同一迁移允许新 RPC 收回默认权限、显式授权和新列单独授权', () => {
+  checkMigration(
+    newRpc +
+      `
+    revoke all on function public.summary(uuid, text[]) from public, anon, authenticated;
+    grant execute on function public.summary(uuid, text[]) to authenticated;
+    alter table public.resume_shares add column settings_revision bigint not null default 0;
+    grant select (settings_revision) on public.resume_shares to authenticated;
+    create table public.notes (title text);
+    alter table public.notes enable row level security;
+    revoke all on public.notes from anon;
+    grant select, insert on public.notes to authenticated;
+  `,
+  )
+})
+
+test('新增对象不能掩盖旧对象、重载、转授权或匿名授权', () => {
+  for (const sql of [
+    'grant execute on function public.summary(uuid, text) to authenticated',
+    'grant execute on function other.summary(uuid, text[]) to authenticated',
+    'grant execute on function public.summary(uuid, text[]), public.old() to authenticated',
+    'grant execute on function public.summary(uuid, text[]) to authenticated, public',
+    'grant execute on function public.summary(uuid, text[]) to anon',
+    'grant execute on function public.summary(uuid, text[]) to authenticated with grant option',
+    'grant execute on all functions in schema public to authenticated',
+    'create table public.logs (id int); grant select on public.logs to authenticated',
+    'grant select on public.resume_config to authenticated',
+    'alter table public.t add column note text; grant select(note,owner) on public.t to authenticated',
+    'alter table public.t add column if not exists note text; grant select(note) on public.t to authenticated',
+    'create table if not exists public.t (id int); revoke all on public.t from authenticated',
+    'create or replace function public.old() returns int language sql as $$select 1$$; revoke all on function public.old() from public',
+    'grant authenticated to anon',
+    'alter default privileges grant execute on functions to public',
+    'with gone as (delete from public.t returning *) select * from gone',
+    'insert into public.t values (1) on conflict (id) do update set id = 2',
+    'do $$begin delete from public.t; end$$',
+  ])
+    assert.throws(() => checkMigration(newRpc + sql), /维护窗口/, sql)
+})
+
+test('正式域名一致才允许继续，记录仅包含四个发布字段', () => {
+  const old = { id: 'dpl_1' }
+  const next = { id: 'dpl_2' }
+
+  assert.equal(agreedDeployment([old, old, old]), old)
+  assert.throws(() => agreedDeployment([next, old, old]))
+  assert.throws(() => agreedDeployment([]))
+
+  const record = manifest(sha, next.id, '1.0.1')
+
+  assert.deepEqual(Object.keys(record), [
+    'sha',
+    'deployment_id',
+    'promoted_at',
+    'version',
+  ])
+
+  assert.equal(record.deployment_id, next.id)
+  assert.equal(record.sha, sha)
+  assert.ok(Date.parse(record.promoted_at))
+})
+
+test('目录差异覆盖共享变更、多个函数和无改动，不允许静默删除函数', () => {
+  const slugs = ['job-profile', 'llm-proxy', 'resume-import']
+
+  const paths = (...paths) =>
+    edgePlan(
+      paths.map((name) => 'supabase/functions/' + name),
+      slugs,
+    )
+
+  assert.deepEqual(paths(), [])
+  assert.deepEqual(paths('llm-proxy/index.ts', 'llm-proxy/a.ts'), ['llm-proxy'])
+
+  assert.deepEqual(paths('resume-import/a.ts', 'job-profile/b.ts'), [
+    'job-profile',
+    'resume-import',
+  ])
+
+  assert.deepEqual(paths('shared/model.ts'), slugs)
+  assert.throws(() => paths('unknown/a.ts'))
+
+  const functions = {
+    slugs,
+    jwt: Object.fromEntries(slugs.map((name) => [name, false])),
+  }
+
+  const list = slugs.map((slug) => ({
+    slug,
+    version: 1,
+    verify_jwt: false,
+    status: 'ACTIVE',
+  }))
+
+  checkFunctions(list, functions)
+
+  for (const bad of [
+    { version: null },
+    { verify_jwt: true },
+    { status: 'ERROR' },
+    { slug: 'another' },
+  ]) {
+    assert.throws(() =>
+      checkFunctions([{ ...list[0], ...bad }, ...list.slice(1)], functions),
+    )
+  }
+})
+
+test('远端未知迁移、同版异名、预演偏差和迁移未完成均报错，已生效迁移跳过', () => {
+  const files = migrationFiles()
+
+  const rows = files.map((file) => ({
+    version: file.slice(0, 14),
+    name: file.slice(15, -4),
+  }))
+
+  const prior = rows.slice(0, -1)
+
+  assert.throws(() => pendingFiles(files, [...prior, { version: 'unknown' }]))
+  assert.throws(() => pendingFiles(files, [{ ...rows[0], name: 'other' }]))
+
+  const preview = { dryRun: true, migrations: [], roles: [], seeds: [] }
+
+  assert.throws(() => verifyDryRun({ ...preview, roles: ['admin'] }, []))
+  assert.throws(() => verifyDryRun(preview, [files.at(-1)]))
+
+  let pushes = 0
+  let applied = prior
+
+  const call = (_db, cmd, ...args) => {
+    if (cmd === 'query') return applied
+    if (args.includes('--dry-run'))
+      return { ...preview, migrations: files.slice(applied.length) }
+
+    pushes++
+  }
+
+  assert.throws(
+    () =>
+      database(call, () => {
+        throw Error('旧提交')
+      }),
+    /旧提交/,
+  )
+
+  assert.equal(pushes, 0)
+  assert.throws(() => database(call, () => {}), /迁移未完成/)
+  assert.equal(pushes, 1)
+  applied = rows
+  database(call, () => {})
+  assert.equal(pushes, 1)
+})
+
+test('候选站核实发布标记、入口脚本和拒绝响应，不跟随跨站重定向', async (t) => {
+  const origin = 'https://candidate.vercel.app'
+  const headers = { 'x-vercel-protection-bypass': 'fixture' }
+
+  const responses = {
+    '/gresume-release.json': () => Response.json({ sha, run: '42' }),
+    '/': () =>
+      new Response('<h1 id="home-title"><script src="/assets/site.js">'),
+    '/workspace': () =>
+      new Response(
+        '<div id="workspace-opening"><script src="/assets/site.js">',
+      ),
+    '/assets/site.js': () =>
+      new Response('js', { headers: { 'content-type': 'text/javascript' } }),
+    '/api/workspace-start': () =>
+      new Response('', {
+        status: 400,
+        headers: { 'cache-control': 'no-store' },
+      }),
+    '/api/experience-file-view': () =>
+      Response.json({ error: '请先登录后查看资料。' }, { status: 401 }),
+  }
+
+  const saved = process.env
+
+  process.env = { ...saved, GITHUB_SHA: sha, GITHUB_RUN_ID: '42' }
+
+  t.after(() => {
+    process.env = saved
+  })
+
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(new URL(url).origin, origin)
+    assert.equal(init.headers['x-vercel-protection-bypass'], 'fixture')
+    assert.equal(init.redirect, 'manual')
+
+    return responses[new URL(url).pathname]()
+  })
+
+  await verifySite(origin, headers)
+
+  for (const [path, failed] of Object.entries({
+    '/': () => new Response('200'),
+    '/workspace': () => Response.redirect('https://wrong.invalid'),
+    '/assets/site.js': () => new Response('html'),
+    '/api/workspace-start': () => new Response('', { status: 400 }),
+    '/api/experience-file-view': () => Response.json({}),
+    '/gresume-release.json': () => Response.json({ sha, run: '41' }),
+  })) {
+    const ok = responses[path]
+
+    responses[path] = failed
+    await assert.rejects(verifySite(origin, headers))
+    responses[path] = ok
+  }
+})
+
+test('演练基线取自 Git，只有末尾新增的文件进入旧数据升级', () => {
+  const head = git('rev-parse', 'HEAD')
+  const files = migrationFiles()
+
+  assert.equal(upgradeBase(head, files), files.length)
+  assert.equal(upgradeBase('0'.repeat(40), files), files.length)
+  assert.throws(() => upgradeBase('000', files))
+
+  assert.equal(
+    upgradeBase(head, [...files, '20990101000000_extra.sql']),
+    files.length,
+  )
+
+  assert.throws(() => upgradeBase(head, files.slice(1)), /末尾追加/)
+  assert.throws(() => upgradeBase('not-a-ref', files))
+})
+
+test('即使检查已通过，生产写入仍拒绝过期的 main 和非 push 触发', (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'gresume-head-'))
+
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+
+  const head = git('rev-parse', 'HEAD')
+
+  const env = {
+    GITHUB_SHA: head,
+    GITHUB_REPOSITORY: '506-FETL/resume',
+    GITHUB_REF: 'refs/heads/main',
+    GITHUB_EVENT_NAME: 'push',
+    GITHUB_REF_PROTECTED: 'true',
+    RUNNER_ENVIRONMENT: 'github-hosted',
+    GH_TOKEN: 'fixture',
+    PATH: home,
+    HOME: home,
+  }
+
+  const reply = (sha) =>
+    writeFileSync(join(home, 'gh'), '#!/bin/sh\necho ' + sha + '\n', {
+      mode: 0o700,
+    })
+
+  reply(head)
+  checkMain(env)
+
+  assert.throws(() =>
+    checkMain({ ...env, GITHUB_EVENT_NAME: 'workflow_dispatch' }),
+  )
+
+  reply('0'.repeat(40))
+  assert.throws(() => checkMain(env), /提交已过期/)
 })

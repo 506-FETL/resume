@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/spinner'
 import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
-import { companyImage } from '@/composition/tracker/company-brand'
+import { companyImage } from '@/modules/tracker/public/company-brand'
 import { parseDomain } from '@/modules/tracker/domain/process/company-brand'
 import {
   getTrackerAccountScope,

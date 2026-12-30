@@ -2,7 +2,7 @@ import type { AgentTool } from '@/modules/assistant/application/agent/tool-regis
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { fetchVariantTree } from '@/composition/optimization/lineage'
 import { getAtsFromUserId } from '@/composition/optimization/reports'
-import { listResumeHistoryVersionSummaries } from '@/composition/resume/history/versions'
+import { listResumeHistoryVersionSummaries } from '@/modules/resume/public/history'
 
 export const atsReports: AgentTool = {
   name: 'get_ats',

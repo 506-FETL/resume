@@ -46,7 +46,7 @@ for (const [path, label, budget, maxBytes] of entries) {
         bytes: scripts.reduce((sum, r) => sum + r.decodedBodySize, 0),
         deferred: scripts
           .filter((r) =>
-            /\/(job-panels|library-card|dropdown-menu|popper|template-definition|template-identity)-/.test(
+            /\/(job-panels|library-card|dropdown-menu|popper|template-definition|template-identity|winter-season|snowflake-icon)-/.test(
               r.name,
             ),
           )

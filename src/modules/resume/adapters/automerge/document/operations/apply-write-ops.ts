@@ -13,6 +13,6 @@ const defaultDeps: WriteDeps = {
 }
 
 /** 在 `docHandle.change` 回调内，用真实依赖应用字段级写操作。 */
-export function applyWriteOpsDefault(doc: any, ops: WriteOp[]): void {
+export function applyWriteOpsDefault(doc: object, ops: WriteOp[]): void {
   applyWriteOps(doc, ops, defaultDeps)
 }

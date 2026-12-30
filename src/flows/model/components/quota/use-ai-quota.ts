@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import useAiQuotaStore, { setQuotaOwner } from '@/store/ai-quota'
-import { watchQuotaOwner } from '@/composition/model/quota'
+import { watchQuotaOwner } from '@/composition/model/client'
 
 let observing = false
 

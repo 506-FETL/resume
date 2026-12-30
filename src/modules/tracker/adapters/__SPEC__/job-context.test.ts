@@ -17,11 +17,11 @@ const { subscribe, owns } = vi.hoisted(() => ({
   owns: vi.fn(),
 }))
 
-vi.mock('@/composition/resume/content/scope-reads', () => ({
+vi.mock('@/composition/resume/content/cloud-reads', () => ({
   ownsCloudResume: owns,
 }))
 
-vi.mock('@/composition/identity/account', () => ({
+vi.mock('@/modules/identity/public/account', () => ({
   accountIdentity: { getState: () => ({ userId: 'owner' }), subscribe },
 }))
 

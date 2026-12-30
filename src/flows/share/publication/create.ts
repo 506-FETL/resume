@@ -1,21 +1,19 @@
 import { resumeReferenceDate } from '@/modules/resume/contracts/history'
 import { readJobContext } from '@/flows/tracker/job-context'
-import { getCurrentUser } from '@/composition/identity/session'
+import { getCurrentUser } from '@/modules/identity/public/session'
 import { freezeShareVersion } from '@/composition/resume/history/commands'
+import { getResumeVersionForShare } from '@/modules/resume/public/history'
 import { bindReleaseCreation } from '@/modules/share/application/create-release'
-import { getResumeVersionForShare } from '@/composition/resume/history/versions'
 import { IncompleteShareCreation } from '@/modules/share/contracts/publication'
 import {
   acknowledgeShareCreation,
   inspectShareCreation,
   generateToken,
   insertShareRelease,
-} from '@/composition/share/creation'
-import {
   cancelPendingShare,
   updateResumeShareSettings,
-} from '@/composition/share/owner-actions'
-import { getResumeShareRecord } from '@/composition/share/management'
+} from '@/modules/share/public/commands'
+import { getResumeShareRecord } from '@/modules/share/public/management'
 import {
   getResumeSnapshotById,
   resolveResumeShareRelease,

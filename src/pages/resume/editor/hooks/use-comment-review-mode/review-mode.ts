@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   getResumeVersionForShare,
   listResumeVersions,
-} from '@/composition/resume/history/versions'
+} from '@/modules/resume/public/history'
 import { mapSourceToPersistedSnapshot } from '@/modules/resume/domain/snapshot'
 
 export interface CommentReviewMode {

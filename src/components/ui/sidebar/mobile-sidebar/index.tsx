@@ -1,3 +1,4 @@
+import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import * as React from 'react'
 import {
   Drawer,
@@ -30,17 +31,14 @@ export default function MobileSidebar({
   if (!openMobile && !mounted) return null
 
   return (
-    <Drawer
-      open={openMobile}
-      onOpenChangeComplete={(open) => {
-        if (!open) setMounted(false)
-      }}
-      onOpenChange={setOpenMobile}
-      swipeDirection={side}
-    >
+    <Drawer open={openMobile} onOpenChange={setOpenMobile}>
       <DrawerContent
         {...props}
-        finalFocus={mobileTriggerRef}
+        direction={side}
+        onCloseAutoFocus={(event) => {
+          restoreDialogFocus(event, mobileTriggerRef.current)
+          setMounted(false)
+        }}
         data-sidebar='sidebar'
         data-mobile='true'
         className={cn(

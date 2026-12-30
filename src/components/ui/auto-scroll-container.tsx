@@ -16,7 +16,7 @@ interface AutoScrollContainerProps extends React.HTMLAttributes<HTMLDivElement> 
   ref?: React.Ref<AutoScrollContainerHandle>
   children: React.ReactNode
   enabled?: boolean
-  dependency?: any // 触发滚动的依赖项
+  dependency?: unknown // 触发滚动的依赖项
   // 覆盖层渲染器：接收当前是否在底部与滚动到底方法，用于渲染"回到底部"按钮等
   renderOverlay?: (state: {
     atBottom: boolean

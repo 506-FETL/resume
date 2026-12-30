@@ -1,5 +1,4 @@
 import { toggleError } from '@/modules/share/contracts/publication'
-import type { ComponentProps } from 'react'
 import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
 import { Archive, Eye, History, Power, Settings2, Trash2 } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -50,30 +49,6 @@ export default function ActionDrawer({
   const operationInDialog = useShareStore((state) =>
     hasShareOperationDialog(state, share?.id ?? null),
   )
-
-  const handleDrawerOpenChange: NonNullable<
-    ComponentProps<typeof Drawer>['onOpenChange']
-  > = (nextOpen, details) => {
-    const nestedEscape =
-      details.reason === 'escape-key' &&
-      details.event
-        .composedPath()
-        .some(
-          (node) =>
-            node instanceof Element &&
-            node.matches(
-              '[data-slot="dialog-content"], [role="alertdialog"], [role="listbox"], [role="menu"], [data-slot="popover-content"]',
-            ),
-        )
-
-    if (!nextOpen && (busy || nestedEscape)) {
-      details.cancel()
-
-      return
-    }
-
-    onOpenChange(nextOpen)
-  }
 
   const handlePreview = () => {
     if (!share) return
@@ -183,10 +158,19 @@ export default function ActionDrawer({
   ]
 
   return (
-    <Drawer open={open} showSwipeHandle onOpenChange={handleDrawerOpenChange}>
+    <Drawer
+      open={open}
+      onOpenChange={(next) => {
+        if (next || !busy) onOpenChange(next)
+      }}
+    >
       <DrawerContent
         data-share-dialog-fallback=''
-        finalFocus={() => getShareReturnFocus(restoreFocusTo) ?? false}
+        showSwipeHandle
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          getShareReturnFocus(restoreFocusTo)?.focus({ preventScroll: true })
+        }}
       >
         <DrawerHeader className='shrink-0 pb-4 text-left'>
           <DrawerTitle className='line-clamp-2 break-words'>

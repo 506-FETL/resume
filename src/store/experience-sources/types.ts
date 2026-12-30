@@ -1,5 +1,5 @@
 import type { StateCreator } from 'zustand'
-import type { listExperienceSources } from '@/composition/experience/sources'
+import type { listExperienceSources } from '@/modules/experience/public/sources'
 import type {
   ExperienceSource,
   ExperienceSourceReadResult,

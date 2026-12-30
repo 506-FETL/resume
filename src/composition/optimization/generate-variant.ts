@@ -17,26 +17,21 @@ import {
   updatePreparation,
 } from '@/modules/optimization/adapters/preparation/storage'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import { getOfflineResumeById } from '@/composition/resume/offline/local-documents'
+import { getOfflineResumeById } from '@/modules/resume/public/offline-reads'
 import {
   applyOfflineVariantChanges,
   cloneOfflineResumeAsDraft,
-} from '@/composition/resume/drafts/local-drafts'
+} from '@/modules/resume/public/local-drafts'
 import {
   applyVariantChanges,
   readCloudVariantParent,
   cloneResumeAsDraft,
 } from '@/composition/resume/drafts/cloud-drafts'
-import { assertCloudDerivation } from '@/composition/resume/drafts/cloud-lineage'
-import { assertOfflineDerivation } from '@/composition/resume/drafts/local-lineage'
-import { readVariantModel } from './variant-timeout'
+import { assertCanDerive } from '@/modules/resume/public/lineage'
+import { readVariantModel } from '@/modules/optimization/adapters/variant-timeout'
 
 const draftStore: DraftPort = {
-  assertCanDerive(id) {
-    return isOfflineResumeId(id)
-      ? assertOfflineDerivation(id)
-      : assertCloudDerivation(id)
-  },
+  assertCanDerive,
   async readParent(id) {
     if (isOfflineResumeId(id)) {
       const record = await getOfflineResumeById(resolveTemplateBinding, id)

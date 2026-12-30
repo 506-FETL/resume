@@ -1,7 +1,7 @@
 import { readShareGeneration } from '@/flows/share/store'
 import type { ResumeHistoryShareOption } from '@/modules/resume/contracts/catalog-options'
 import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
-import { getShareVersionOption } from '@/composition/resume/catalog/share'
+import { getShareVersionOption } from '@/modules/resume/public/catalog'
 import type { VersionDialogSelection } from '../../types'
 
 const checks = new Map<string, ReturnType<typeof getShareVersionOption>>()

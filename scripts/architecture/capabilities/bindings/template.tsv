@@ -1,7 +1,0 @@
-provider	loading	runtime	consumer	symbols
-src/modules/template/adapters/source/catalog/gallery.ts	static	browser	src/composition/template/gallery.ts	export galleryCatalogSource
-src/modules/template/adapters/source/catalog/preview-url.ts	static	browser	src/composition/template/preview.ts	templatePreviewUrl
-src/modules/template/adapters/source/default-selection.ts	static	browser	src/composition/template/default-selection.ts	export getDefaultTemplateSelection,export resolveDefaultTemplateBinding
-src/modules/template/adapters/source/index.ts	static	browser	src/composition/template/catalog.ts	export resumeTemplateSource
-src/modules/template/adapters/source/resources/resource-schema.ts	dynamic	browser	src/composition/template/validation.ts	catalogPageSchema
-src/modules/template/adapters/source/types.ts	type	browser	src/composition/template/preview.ts	type TemplateAssetRef

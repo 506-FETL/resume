@@ -1,4 +1,4 @@
-import { resumeTemplateSource } from '@/composition/template/catalog'
+import { resumeTemplateSource } from '@/modules/template/public/catalog'
 import { createTemplateResourceStore } from './store'
 
 export { createTemplateResourceStore }

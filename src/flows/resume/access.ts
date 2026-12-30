@@ -1,20 +1,20 @@
 import { readCloudResume } from '@/composition/library/cloud-documents'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import { getOfflineResumeSummaries } from '@/composition/resume/catalog/local-library'
-import { getOfflineResumeById } from '@/composition/library/local-documents'
 import {
+  getOfflineResumeSummaries,
   checkOfflineResume,
   readOfflineResumeMetadata,
   readOfflineVariantMetadata,
   readOfflineResumeSection,
-} from '@/composition/resume/offline/local-documents'
-import { getResumeSummaries } from '@/composition/resume/catalog/summaries'
+} from '@/modules/resume/public/offline-reads'
+import { getOfflineResumeById } from '@/composition/library/local-documents'
+import { getResumeSummaries } from '@/modules/resume/public/catalog'
 import {
   readCloudResumeMetadata,
   readCloudVariantMetadata,
   readCloudResumeSection,
 } from '@/composition/resume/content/cloud-reads'
-import { getCurrentUser } from '@/composition/identity/session'
+import { getCurrentUser } from '@/modules/identity/public/session'
 
 import { createLibraryQueries } from '@/modules/library/application/access'
 import { createLibraryCommands } from '@/modules/library/application/commands'
@@ -55,10 +55,10 @@ export const { updateAccessibleResumeMeta } = createLibraryCommands({
   checkLocal: checkOfflineResume,
   updateLocal: async (id, patch, original) =>
     (
-      await import('@/composition/resume/offline/local-changes')
+      await import('@/modules/resume/public/offline-changes')
     ).updateOfflineResumeMeta(id, patch, original),
   updateCloud: async (id, patch, original) =>
     (
-      await import('@/composition/resume/catalog/library-events')
+      await import('@/modules/resume/public/library-events')
     ).updateResumeLibraryMeta(id, patch, original),
 })

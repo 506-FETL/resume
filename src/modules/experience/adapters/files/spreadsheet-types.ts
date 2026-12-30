@@ -8,3 +8,7 @@ export interface SpreadsheetPage {
   pages: number
   range: string
 }
+
+export type SpreadsheetRequest =
+  | ({ mode: 'session'; id: number } & SpreadsheetCommand)
+  | { mode: 'extract'; data: ArrayBuffer; extension: string }

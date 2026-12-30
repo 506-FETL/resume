@@ -4,7 +4,7 @@ import {
   listTrackerCompanies,
   readCompanyPositionHints,
   updateTrackerCompanyPolicy,
-} from '@/composition/tracker/companies'
+} from '@/composition/tracker/jobs'
 import {
   assertTrackerAccountScope,
   getTrackerAccountScope,

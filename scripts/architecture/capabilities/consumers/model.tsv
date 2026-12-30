@@ -1,4 +1,0 @@
-provider	loading	runtime	consumer	symbols
-src/composition/model/client.ts	static	browser	src/flows/model/client.ts	createModelClient
-src/composition/model/quota.ts	static	browser	src/flows/model/components/quota/use-ai-quota.ts	watchQuotaOwner
-src/composition/model/quota.ts	static	browser	src/store/ai-quota.ts	getAiQuota

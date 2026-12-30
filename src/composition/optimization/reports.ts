@@ -1,4 +1,4 @@
-import { readResumeReportSelection } from '@/composition/resume/catalog/ats-projections'
+import { readResumeReportSelection } from '@/modules/resume/public/catalog'
 import { bindLatestAtsSelection } from '@/modules/optimization/adapters/ats'
 
 export {
@@ -13,3 +13,5 @@ export { buildAtsCreatePayload } from '@/modules/optimization/adapters/ats-paylo
 export const readLatestAtsSelection = bindLatestAtsSelection(
   readResumeReportSelection,
 )
+
+export { readMissingOptionScores } from '@/modules/optimization/adapters/ats-picker'

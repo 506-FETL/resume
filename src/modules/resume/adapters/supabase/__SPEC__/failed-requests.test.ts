@@ -24,7 +24,7 @@ import { getShareVersionOption } from '../catalog/share'
 import { readShareManagementPage } from '../../../../share/adapters/supabase/management'
 import { toReleaseSummary } from '../../../../share/adapters/supabase/records'
 import { saveResumeDocument } from '../document'
-import { subscribeToResumeConfigUpdates } from '../config'
+import { subscribeToResumeConfigUpdates } from '../../../public/library-events'
 import {
   createCompany,
   deleteCompany,

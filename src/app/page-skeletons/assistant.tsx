@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/sidebar'
 import { readAssistantCanvasPreferences } from '@/store/assistant/preferences/canvas-preferences'
 import { CHAT_MIN_WIDTH } from '@/store/assistant/preferences/preferences'
+import { isWinterSeason } from '@/store/assistant/preferences/winter-season'
 
 export function AssistantMessagesSkeleton() {
   return (
@@ -90,6 +91,7 @@ export function AssistantPageSkeleton({
   shellPending?: boolean
 }) {
   const [canvas] = useState(readAssistantCanvasPreferences)
+  const [winter] = useState(() => isWinterSeason())
 
   return (
     <div className='@container/assistant flex h-full min-h-0 w-full overflow-hidden bg-background'>
@@ -111,6 +113,7 @@ export function AssistantPageSkeleton({
           <div className='min-w-0 flex-1'>
             <Skeleton className='h-6 w-24' />
           </div>
+          {winter && <Skeleton className='size-9 shrink-0' />}
           <AnimatedThemeToggler aria-label='切换主题' />
           <Button disabled variant='ghost' size='icon-sm' aria-label='打开画布'>
             <PanelRight />

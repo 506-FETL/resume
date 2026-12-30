@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { useResponsiveDialogContext } from '../context'
-import { DrawerFooter, DrawerClose } from '@/components/ui/drawer'
+import { DrawerFooter } from '@/components/ui/drawer'
 import { cn } from '@/lib/utils'
 
 export function ResponsiveDialogFooter({
@@ -14,7 +14,6 @@ export function ResponsiveDialogFooter({
     return (
       <DrawerFooter className={className} {...props}>
         {children}
-        <DrawerClose render={<button className='hidden' />} />
       </DrawerFooter>
     )
   }

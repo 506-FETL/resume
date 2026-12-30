@@ -44,7 +44,7 @@ afterEach(() => {
 })
 
 function renderDrawer(
-  embedded: 'board' | 'list',
+  embedded?: 'board' | 'list',
   status: ApplicationStatus = 'screen',
 ) {
   const user = userEvent.setup()
@@ -84,7 +84,7 @@ function renderDrawer(
   const loadSubmissions = vi.fn().mockResolvedValue(undefined)
 
   store.setState({
-    viewMode: embedded,
+    viewMode: embedded ?? 'list',
     queryPeriod: followUpPeriod(new Date()),
     drawerOpen: true,
     selectedJob,
@@ -377,4 +377,32 @@ test('系统记录保留在时间线，只有手写笔记可编辑、删除和�
   await user.click(screen.getByRole('checkbox', { name: '全选' }))
   expect(screen.getByText('已选 1 条')).toBeVisible()
   expect(screen.getByRole('checkbox', { name: /明天回电/ })).toBeChecked()
+})
+
+test('抽屉按 Esc 依次收起职位候选、退出编辑并回焦，最后关闭详情', async () => {
+  const { user } = renderDrawer()
+
+  await user.click(screen.getByRole('button', { name: '编辑信息' }))
+
+  const position = await screen.findByRole('combobox', { name: /职位名称/ })
+
+  await user.click(position)
+  await user.clear(position)
+  await user.type(position, '设计')
+  expect(position).toHaveAttribute('aria-expanded', 'true')
+
+  await user.keyboard('{Escape}')
+  expect(position).toHaveAttribute('aria-expanded', 'false')
+  expect(position).toHaveValue('设计')
+  expect(store.getState().drawerOpen).toBe(true)
+
+  await user.keyboard('{Escape}')
+
+  const edit = await screen.findByRole('button', { name: '编辑信息' })
+
+  expect(edit).toHaveFocus()
+  expect(store.getState().drawerOpen).toBe(true)
+
+  await user.keyboard('{Escape}')
+  expect(store.getState().drawerOpen).toBe(false)
 })

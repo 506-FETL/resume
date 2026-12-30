@@ -6,7 +6,7 @@ import {
   result,
   reject,
 } from '@/lib/transport/supabase/__SPEC__/query-client'
-import { updateResumeLibraryMeta } from '../config'
+import { updateResumeLibraryMeta } from '../../../public/library-events'
 import { readResumeDeletionImpact } from '../deletion'
 
 const id = crypto.randomUUID()

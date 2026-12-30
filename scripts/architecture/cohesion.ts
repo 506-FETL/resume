@@ -118,7 +118,9 @@ export function describeBoundaries(
       )
 
       if (
-        !/^src\/(?:composition|modules\/[^/]+\/contracts)\//.test(file) &&
+        !/^src\/(?:composition|modules\/[^/]+\/(?:contracts|public))\//.test(
+          file,
+        ) &&
         !forwardingOnly(source)
       )
         return []

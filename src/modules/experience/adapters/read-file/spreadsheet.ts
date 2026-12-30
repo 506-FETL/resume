@@ -1,3 +1,4 @@
+import type { SpreadsheetRequest } from '../files/spreadsheet-types'
 import { checkAbort, createFileContent } from './shared'
 
 export async function readSpreadsheet(
@@ -8,7 +9,7 @@ export async function readSpreadsheet(
   checkAbort(signal)
 
   const worker = new Worker(
-    new URL('./spreadsheet.worker.ts', import.meta.url),
+    new URL('../spreadsheet.worker.ts', import.meta.url),
     {
       type: 'module',
     },
@@ -38,7 +39,11 @@ export async function readSpreadsheet(
       }
 
       signal?.addEventListener('abort', abort, { once: true })
-      worker.postMessage({ data, extension }, [data])
+
+      worker.postMessage(
+        { mode: 'extract', data, extension } satisfies SpreadsheetRequest,
+        [data],
+      )
     })
 
     checkAbort(signal)

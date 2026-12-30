@@ -1,5 +1,5 @@
 import { browserResumePersistence } from '@/flows/resume/creation/template/browser-persistence'
-import { resumeTemplateSource } from '@/composition/template/catalog'
+import { resumeTemplateSource } from '@/modules/template/public/catalog'
 import useUserStore from '@/store/user'
 import { createResumeCreationStore } from '@/store/resume-creation'
 

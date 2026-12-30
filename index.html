@@ -4,6 +4,18 @@
     <meta charset="UTF-8" />
     <script>
       document.documentElement.classList.add('js')
+      // 跨页时视口变化会让浏览器跳过动画。新旧页面都可能在应用启动前收到拒绝。
+      for (const event of ['pageswap', 'pagereveal']) {
+        window.addEventListener(event, ({ viewTransition }) => {
+          viewTransition?.ready.catch((error) => {
+            if (
+              error.name !== 'AbortError' &&
+              error.name !== 'InvalidStateError'
+            )
+              throw error
+          })
+        })
+      }
       if (location.pathname !== '/') {
         let theme
         try {

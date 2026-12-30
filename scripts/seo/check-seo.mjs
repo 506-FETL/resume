@@ -1,8 +1,10 @@
+import assert from 'node:assert/strict'
 import { preview } from 'vite'
 import { site } from './seo-config.mjs'
 import { auditSite, publicUrls } from './seo-audit.mjs'
 
 const local = process.argv.includes('--local')
+const fromSource = process.argv.includes('--from-source')
 
 const server = local
   ? await preview({
@@ -14,7 +16,16 @@ const server = local
 const origin = server?.resolvedUrls.local[0] ?? site.href
 
 try {
-  const expected = await publicUrls()
+  const expected = await publicUrls({ fromSource: fromSource && !local })
+
+  if (local) {
+    assert.deepEqual(
+      await publicUrls({ fromSource: true }),
+      expected,
+      '巡检清单与构建产物中的站点地图不一致',
+    )
+  }
+
   const { issues } = await auditSite(expected, origin, local)
 
   if (issues.length) {

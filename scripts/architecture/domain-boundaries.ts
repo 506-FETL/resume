@@ -1,3 +1,4 @@
+import { isPort } from './public-access.ts'
 import type { Dependency } from './import-graph.ts'
 import { cycles, staticImports } from './import-graph.ts'
 
@@ -7,7 +8,7 @@ const outer = /^src\/(app|pages|flows|features|routes|store|composition)\//
 const technical = /^src\/(lib|components|hooks|utils)\//
 
 const ui =
-  /^src\/(hooks|components|lib\/transport|modules\/[^/]+\/(adapters|ui))\//
+  /^src\/(hooks|components|lib\/transport|modules\/[^/]+\/(adapters|public|ui))\//
 
 const purePackages = new Set([
   'zod',
@@ -20,6 +21,7 @@ const purePackages = new Set([
 ])
 
 const modulePath = /^src\/modules\/([^/]+)\/([^/]+)/
+const host = /^src\/(?:pages|store|flows|routes)\//
 const composition = /^src\/composition\/([^/]+)\//
 
 export function violatesBoundary({ from, to }: Dependency) {
@@ -27,21 +29,28 @@ export function violatesBoundary({ from, to }: Dependency) {
   const provider = modulePath.exec(to)
   const binding = composition.exec(from)
 
-  // 即使登记了符号也不能跨域使用实现，组合入口不能成为业务模块的后门。
+  // 领域之间只依赖契约。跨域装配可以消费另一方的具名公开入口。
   if (provider && consumer?.[1] !== provider[1]) {
     if (consumer && provider[2] !== 'contracts') return true
     if (provider[2] === 'adapters' && binding?.[1] !== provider[1]) return true
-    if (binding && binding[1] !== provider[1] && provider[2] !== 'contracts')
+    if (
+      binding &&
+      binding[1] !== provider[1] &&
+      provider[2] !== 'contracts' &&
+      !isPort(to)
+    )
       return true
   }
 
+  if (
+    !from.startsWith('src/') &&
+    (isPort(to) || (provider && provider[2] !== 'contracts'))
+  )
+    return true
   if (binding && outer.test(to) && !composition.test(to)) return true
   if (consumer && /^src\/(?:home|guides)\//.test(to)) return true
 
-  if (
-    /^src\/(pages|store|flows|routes)\//.test(from) &&
-    to === 'src/lib/transport/supabase/client.ts'
-  )
+  if (host.test(from) && to === 'src/lib/transport/supabase/client.ts')
     return true
   if (from.startsWith('src/store/') && to.startsWith('src/store/')) {
     const storeName = (path: string) =>
@@ -151,18 +160,25 @@ export function moduleCycles(
   return cycles(staticImports(contexts))
 }
 
-// 所有业务文件都作为起点，防止第三方中继把私有实现伪装为宿主公开入口。
+function boundaryGroup(file: string) {
+  if (/^src\/(?:modules|composition|store)\//.test(file))
+    return file.split('/').slice(0, 3).join('/')
+
+  if (host.test(file)) return 'host'
+}
+
+// 用原调用方的身份检查中继文件。宿主遇到公开入口就停止，入口内部单独检查。
 export function privatePaths(edges: Dependency[]) {
   const outgoing = new Map<string, string[]>()
   const roots = new Map<string, Set<string>>()
 
   for (const { from, to } of edges) {
-    const owner = modulePath.exec(from)?.[1]
+    const group = boundaryGroup(from)
 
-    if (owner) {
-      if (!roots.has(owner)) roots.set(owner, new Set())
+    if (group) {
+      if (!roots.has(group)) roots.set(group, new Set())
 
-      roots.get(owner)!.add(from)
+      roots.get(group)!.add(from)
     }
 
     if (!outgoing.has(from)) outgoing.set(from, [])
@@ -172,19 +188,22 @@ export function privatePaths(edges: Dependency[]) {
 
   const violations: string[] = []
 
-  for (const [owner, sources] of roots) {
+  for (const sources of roots.values()) {
     const paths = new Map([...sources].map((file) => [file, [file]]))
 
     for (const [file, path] of paths) {
+      const from = path[0]
+
       for (const to of outgoing.get(file) ?? []) {
         if (paths.has(to)) continue
 
-        const target = modulePath.exec(to)
         const trail = [...path, to]
 
+        if ((host.test(from) || composition.test(from)) && isPort(to)) continue
+
         if (
-          composition.test(to) ||
-          (target && target[1] !== owner && target[2] !== 'contracts')
+          (host.test(from) && to.startsWith('src/lib/transport/')) ||
+          violatesBoundary({ from, to, kind: 'static' })
         ) {
           violations.push(trail.join(' → '))
           continue

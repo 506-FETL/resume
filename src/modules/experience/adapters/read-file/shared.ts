@@ -1,8 +1,5 @@
 import { createExperienceBlocks } from '../../domain/blocks'
-
 import type { ExperienceFileContent } from '../../contracts/content'
-
-export type { ExperienceFileContent } from '../../contracts/content'
 
 export function checkAbort(signal?: AbortSignal) {
   if (signal?.aborted) throw new DOMException('已取消读取文件', 'AbortError')

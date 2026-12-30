@@ -35,22 +35,22 @@ vi.mock('@/flows/model/structured', () => ({
   runJdVariantRewrite: io.rewrite,
 }))
 
-vi.mock('@/composition/resume/drafts/local-lineage', () => ({
-  assertOfflineDerivation: io.localDerivation,
-}))
-
-vi.mock('@/composition/resume/offline/local-documents', () => ({
+vi.mock('@/modules/resume/public/offline-reads', () => ({
   getOfflineResumeById: io.localParent,
 }))
 
-vi.mock('@/composition/resume/drafts/local-drafts', () => ({
+vi.mock('@/modules/resume/adapters/indexeddb/lineage', () => ({
+  assertOfflineDerivation: io.localDerivation,
+}))
+
+vi.mock('@/modules/resume/public/local-drafts', () => ({
   cloneOfflineResumeAsDraft: io.localClone,
   applyOfflineVariantChanges: io.localApply,
   markOfflineVariantFailed: io.localFail,
   deleteOfflineDraftVariant: io.localDelete,
 }))
 
-vi.mock('@/composition/resume/drafts/cloud-lineage', () => ({
+vi.mock('@/modules/resume/adapters/supabase/lineage', () => ({
   assertCloudDerivation: io.cloudDerivation,
 }))
 

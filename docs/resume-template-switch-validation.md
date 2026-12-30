@@ -6,7 +6,7 @@
 
 工具栏「模版设置」增加当前模板、选择模板和撤销上次更换。大弹窗使用当前真实内容预览，只有应用操作写入精确模板绑定。保留所有内容、条目 ID、顺序、显隐、照片及外观配置；候选准备期间保留旧预览。图库每页 12 项，定义、图片和底层目录缓存共享。
 
-规格与任务明细分别见 [设计规格](superpowers/specs/2026-10-23-resume-template-switch-design.md) 和 [实施计划](superpowers/plans/2026-10-23-resume-template-switch.md)。没有数据库或 Edge Functions 变更，没有部署或写入云端用户简历。
+规格与任务明细分别见 [设计规格](archive/superpowers/2026-Q4/specs/2026-10-23-resume-template-switch-design.md) 和 [实施计划](archive/superpowers/2026-Q4/plans/2026-10-23-resume-template-switch.md)。没有数据库或 Edge Functions 变更，没有部署或写入云端用户简历。
 
 ## 自动与浏览器检查
 

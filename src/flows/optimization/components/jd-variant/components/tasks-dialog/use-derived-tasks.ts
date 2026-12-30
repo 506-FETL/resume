@@ -2,7 +2,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import { deleteOfflineDraftVariant } from '@/composition/resume/drafts/local-drafts'
+import { deleteOfflineDraftVariant } from '@/modules/resume/public/local-drafts'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { deleteDraftVariant } from '@/composition/resume/drafts/cloud-drafts'
 import useResumeListStore from '@/store/resume-library'

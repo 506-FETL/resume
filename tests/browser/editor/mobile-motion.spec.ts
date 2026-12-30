@@ -98,6 +98,85 @@ test('编辑与管理栏目抽屉跟手回弹，连续位移不传给表单', as
   await expect(drawers).toHaveCount(0)
 })
 
+test('取消下拖会回弹，拖过四分之一关闭，退出中重开不会丢失焦点', async ({
+  page,
+  baseURL,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', '使用 Chromium CDP 发送触摸中断')
+
+  const cdp = await page.context().newCDPSession(page)
+  const name = await createExample(page, baseURL)
+  const drawer = page.locator('[data-slot=drawer-popup]')
+  const trigger = page.getByRole('button', { name: /^(编辑简历|返回编辑)$/ })
+
+  for (const type of ['touchCancel', 'touchEnd'] as const) {
+    await settle(drawer)
+
+    const top = (await drawerState(drawer)).top
+    const point = (offset: number) => [{ x: 195, y: top + 6 + offset }]
+
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: point(0),
+    })
+
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: point(230),
+    })
+
+    await expect
+      .poll(async () => (await drawerState(drawer)).top)
+      .toBeGreaterThan(top + 200)
+
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [] })
+
+    if (type === 'touchCancel')
+      await expect
+        .poll(async () => (await drawerState(drawer)).top)
+        .toBeCloseTo(top, 0)
+  }
+
+  await expect(drawer).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+  await trigger.tap()
+  await expect(name).toHaveValue('示例用户')
+  await settle(drawer)
+
+  await name.focus()
+
+  // 模拟退出动画结束前来自同一入口的第二次打开请求。
+  await drawer.evaluate((panel) => {
+    const button = document.querySelector<HTMLButtonElement>(
+      'button[aria-controls="' + panel.id + '"]',
+    )!
+
+    const observer = new MutationObserver(() => {
+      if (panel.getAttribute('data-state') === 'closed') {
+        observer.disconnect()
+        panel.setAttribute('data-reopened', 'true')
+        button.click()
+      }
+    })
+
+    observer.observe(panel, {
+      attributes: true,
+      attributeFilter: ['data-state'],
+    })
+  })
+
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveAttribute('data-reopened', 'true')
+  await expect(drawer).toHaveAttribute('data-state', 'open')
+  await settle(drawer)
+  await expect(name).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+  await cdp.detach()
+})
+
 test('手机连续切换排版只留下当前面板，返回编辑保留输入', async ({
   page,
   baseURL,

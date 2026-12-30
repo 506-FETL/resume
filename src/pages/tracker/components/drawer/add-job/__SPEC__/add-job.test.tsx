@@ -11,10 +11,7 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import {
-  createCompany,
-  extractJobProfile,
-} from '@/composition/tracker/creation'
+import { createCompany, extractJobProfile } from '@/composition/tracker/jobs'
 import { readCompanyMembers } from '@/store/tracker/company-reads'
 import type { ViewMode } from '@/modules/tracker/contracts/jobs'
 import useUserStore, { type SupabaseUser } from '@/store/user'
@@ -29,7 +26,8 @@ vi.mock('@/store/tracker/company-reads', async (original) => ({
   readCompanyMembers: vi.fn(),
 }))
 
-vi.mock('@/composition/tracker/creation', () => ({
+vi.mock('@/composition/tracker/jobs', async (original) => ({
+  ...(await original<typeof import('@/composition/tracker/jobs')>()),
   createCompany: vi.fn(),
   extractJobProfile: vi.fn(),
 }))
@@ -196,6 +194,27 @@ it('快记可以等收起的列展开，补充详情、收起和重开均沿用�
   expect(createCompany).not.toHaveBeenCalled()
 })
 
+it('快记职位回车跳到公司，回车选中候选后 Ctrl+Enter 只提交一次', async () => {
+  const user = userEvent.setup()
+
+  get().openQuickAdd()
+  render(<Workspace view='list' />)
+
+  const position = screen.getByLabelText('职位名称')
+  const company = screen.getByLabelText('公司名称')
+
+  await user.type(position, '云杉项目开发工程师')
+  expect(position).toHaveAttribute('aria-expanded', 'false')
+  await user.keyboard('{Enter}')
+  expect(company).toHaveFocus()
+  await user.type(company, ready.company)
+  await user.keyboard('{ArrowDown}{Enter}')
+  expect(get().addDraft).toMatchObject({ companyConfirmed: true })
+  expect(createCompany).not.toHaveBeenCalled()
+  await user.keyboard('{Control>}{Enter}{/Control}')
+  await waitFor(() => expect(createCompany).toHaveBeenCalledTimes(1))
+})
+
 it('列表快记不允许未确认的公司，Esc 收起后可继续填写', async () => {
   const user = userEvent.setup()
 
@@ -288,6 +307,10 @@ it('检查重复岗位与创建失败后保留草稿，再次提交只写一次'
   await act(() => result.current.handleSubmit())
   expect(result.current.duplicateId).toBe(saved.id)
   expect(createCompany).not.toHaveBeenCalled()
+
+  act(() => result.current.handleOpenChange(false))
+  expect(get().addDrawerOpen).toBe(true)
+  expect(get().addDraft?.position).toBe(ready.position)
 
   act(() => {
     result.current.setDuplicateId(null)

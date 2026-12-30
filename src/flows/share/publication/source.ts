@@ -1,9 +1,9 @@
 import { buildCommentAnchorDocument } from '@/modules/review/domain/anchors/document.ts'
-import { syncOwnerWorkingDocument } from '@/composition/review/working-document'
+import { syncOwnerWorkingDocument } from '@/composition/review/comments'
 import { bindCurrentRelease } from '@/modules/share/application/current-release'
 import { resolveTemplate } from '@/modules/template/application/runtime/resolve-template'
 import { serializeTemplateForShare } from '@/modules/template/domain/share'
-import { resumeTemplateSource } from '@/composition/template/catalog'
+import { resumeTemplateSource } from '@/modules/template/public/catalog'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import { mapSourceToPersistedSnapshot } from '@/modules/resume/domain/snapshot'
 import { redactHiddenResumeSections } from '../../../../supabase/functions/shared/resume-share-redaction.ts'
@@ -11,7 +11,7 @@ import { readSavedResumeSource } from '@/composition/library/cloud-documents'
 import {
   getCurrentResumeVersion,
   getResumeVersionForShare,
-} from '@/composition/resume/history/versions'
+} from '@/modules/resume/public/history'
 import type { ResumeHistoryShareReleaseRow } from '@/modules/resume/contracts/history'
 import type {
   CurrentResumeShareSnapshotProvider,

@@ -125,7 +125,7 @@ vi.mock('@/modules/resume/adapters/supabase/form', () => ({
   uploadOfflineResumeToCloud: upload,
 }))
 
-vi.mock('@/composition/resume/catalog/summaries', () => ({
+vi.mock('@/modules/resume/public/catalog', () => ({
   getResumeSummaries: cloud.getResumeSummaries,
 }))
 
@@ -136,7 +136,7 @@ vi.mock('@/modules/resume/adapters/supabase/get-by-id', () => ({
   readCloudResumeSection: cloud.getResumeById,
 }))
 
-vi.mock('@/composition/resume/catalog/library-events', () => ({
+vi.mock('@/modules/resume/public/library-events', () => ({
   updateResumeLibraryMeta: cloud.updateResumeLibraryMeta,
 }))
 

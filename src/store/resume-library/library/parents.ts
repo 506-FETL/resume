@@ -1,6 +1,6 @@
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import { getOfflineResumeSummariesByIds } from '@/composition/resume/catalog/local-library'
-import { getResumeLibraryParents } from '@/composition/resume/catalog/library'
+import { getOfflineResumeSummariesByIds } from '@/modules/resume/public/offline-reads'
+import { getResumeLibraryParents } from '@/modules/resume/public/catalog'
 import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/resume/contracts/catalog'
 import { getErrorMessage } from '@/utils/error'
 import type { ResumeItem } from '../items/item'

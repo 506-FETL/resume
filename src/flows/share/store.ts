@@ -5,7 +5,7 @@ import {
   readShareManagementCounts,
   listResumeShares,
   getResumeShareRecord,
-} from '@/composition/share/management'
+} from '@/modules/share/public/management'
 import {
   clearOptionPages,
   invalidateVersionPages,
@@ -28,11 +28,11 @@ const {
   invalidateVersionPages,
   loadCreation: () => import('./publication/create'),
   loadPublication: () =>
-    import('@/composition/share/publication').then(
+    import('@/modules/share/public/commands').then(
       ({ publishResumeShareRelease }) => ({ publishResumeShareRelease }),
     ),
   loadOwnerActions: () =>
-    import('@/composition/share/owner-actions').then(
+    import('@/modules/share/public/commands').then(
       ({
         setResumeShareActive,
         updateResumeShareSettings,

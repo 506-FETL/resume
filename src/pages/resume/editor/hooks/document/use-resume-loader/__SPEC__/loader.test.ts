@@ -72,7 +72,7 @@ vi.mock('@/flows/identity/hooks/use-current-user', () => ({
   getUserDisplayName: () => '作者',
 }))
 
-vi.mock('@/composition/collaboration/membership', () => ({
+vi.mock('@/composition/collaboration/connections', () => ({
   getStoredSessionRole: io.role,
 }))
 

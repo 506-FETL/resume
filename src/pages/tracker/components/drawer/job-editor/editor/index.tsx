@@ -16,7 +16,7 @@ export function Editor({
   model: EditorModel
   board: boolean
 }) {
-  const onKeyDown = useEditorKeys(model)
+  const keyHandlers = useEditorKeys(model)
 
   const editing = model.mode === 'edit'
   const title = editing ? '编辑职位' : '新增职位'
@@ -32,7 +32,7 @@ export function Editor({
       role='dialog'
       aria-label={title}
       aria-busy={model.submitting}
-      onKeyDown={onKeyDown}
+      {...keyHandlers}
       className='h-full min-h-0 min-w-0 flex-1'
     >
       <EditorLayout

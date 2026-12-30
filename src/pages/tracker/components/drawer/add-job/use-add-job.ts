@@ -1,12 +1,10 @@
 import { isTerminalStatus } from '@/modules/tracker/domain/process/status'
 import { startJobWorkflow } from '@/modules/tracker/domain/process/workflow'
-import type { ComponentProps } from 'react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
-import type { Drawer } from '@/components/ui/drawer'
 import { useIsMobile } from '@/hooks/viewport/use-mobile'
-import { createCompany } from '@/composition/tracker/creation'
+import { createCompany } from '@/composition/tracker/jobs'
 import {
   assertTrackerAccountScope,
   createTrackerAccountGuard,
@@ -146,29 +144,9 @@ export function useAddJob(inline = false, embedded = false) {
     await submitJob()
   }
 
-  const handleOpenChange = (
-    open: boolean,
-    details?: Parameters<
-      NonNullable<ComponentProps<typeof Drawer>['onOpenChange']>
-    >[1],
-  ) => {
-    // 手机端 Base UI 抽屉不在 Radix 确认框的浮层树里；取消确认不能关闭表单。
-    if (
-      !open &&
-      (submitting ||
-        pendingTerminal ||
-        duplicateId !== null ||
-        (details?.reason === 'escape-key' &&
-          details.event.target instanceof Element &&
-          details.event.target.closest(
-            '[role="alertdialog"], [role="listbox"], [data-slot="popover-content"]',
-          )))
-    ) {
-      details?.cancel()
-
-      return
-    }
-    if (!open) closeAddDrawer()
+  const handleOpenChange = (open: boolean) => {
+    if (!open && !submitting && !pendingTerminal && duplicateId === null)
+      closeAddDrawer()
   }
 
   return {

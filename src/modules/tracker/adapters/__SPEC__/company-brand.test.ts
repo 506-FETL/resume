@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { knownDomain, parseDomain } from '../../domain/process/company-brand'
-import { companyImage, searchBrands } from '../company-brand'
+import { companyImage, searchBrands } from '../../public/company-brand'
 
 afterEach(() => {
   vi.unstubAllEnvs()

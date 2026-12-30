@@ -36,7 +36,9 @@
 
 ## 前端覆盖率
 
-安装 Chromium 后运行 `pnpm test:coverage:frontend`。它依次执行 Vitest 和 Chromium 开发服务回归，任一套失败或全量行覆盖率低于 95% 时返回非零状态。CI 也用这条命令。只排查 Vitest 时可用 `pnpm test:coverage`，它保留各关键模块已有的行与分支门槛。
+安装 Chromium 后运行 `pnpm test:coverage:frontend`。本地依次执行 Vitest 和 Chromium 开发服务回归，任一套失败或全量行覆盖率低于 95% 时返回非零状态。只排查 Vitest 时可用 `pnpm test:coverage`，它保留各关键模块已有的行与分支门槛。
+
+CI 并行运行 Vitest 和两组 Chromium 用例，每组用 3 个进程。覆盖率作业读取本次运行的单测报告、两个分片的脚本和命中记录，再按与本地相同的规则汇总。缺少分片、分片为空或用例重复都会失败。WebKit 独立使用开发服务，只有生产包冒烟测试需要先等构建产物。
 
 | 查看内容                       | 报告路径                                  |
 | ------------------------------ | ----------------------------------------- |
@@ -55,7 +57,7 @@
 - Edge 用例独立于 Vitest。和 CI 一样，执行 `deno test --no-config --no-lock --node-modules-dir=none supabase/functions` 自动发现函数目录下的测试。用合成文件和隔离的服务替身检查投递文件类型、经历上传重试、分享设置修订冲突与评论授权，不访问线上项目。
 
 - Node.js 24、仓库指定的 pnpm 和 `pnpm install --frozen-lockfile`。`pnpm test` 与兼容入口 `pnpm test:unit` 都跑全量 Vitest，`pnpm test:architecture` 检查页面边界、静态循环、跨端引用、公开入口和分包映射。`pnpm test:coverage` 使用 V8，HTML 报告在 coverage 目录。`pnpm check` 还包含格式、类型和生产构建。
-- `pnpm exec playwright install chromium` 后运行 `pnpm test:e2e`，由 Playwright 在 4176 启动专用服务。浏览器只访问本地测试站点。编辑器使用真实 IndexedDB，云端访问使用隔离数据和可控的延迟、错误及回执。运行 `pnpm build && pnpm test:smoke` 检查 4177 的生产包。CI 每次推送和合并请求执行，夜间及手动执行另跑 WebKit 核心流程。本机安装 WebKit 后可用 `pnpm test:e2e --browser=webkit tests/browser/journeys/journeys.spec.ts tests/browser/library/drafts.spec.ts` 复现。
+- `pnpm exec playwright install chromium` 后运行 `pnpm test:e2e`，由 Playwright 在 4176 启动专用服务。浏览器只访问本地测试站点。编辑器使用真实 IndexedDB，云端访问使用隔离数据和可控的延迟、错误及回执。运行 `pnpm build && pnpm test:smoke` 检查 4177 的生产包。CI 的 `smoke-and-webkit` 下载前置构建的 `dist/` 运行冒烟测试，再用开发服务执行 WebKit 核心流程。本机安装 WebKit 后可用 `pnpm test:e2e --browser=webkit tests/browser/journeys/journeys.spec.ts tests/browser/library/drafts.spec.ts` 复现。
 - 数据库测试使用一次性空库，覆盖权限、过期写入、回执、两表回滚和并发。分享并发用例需要本机空的 resume_p0 和可创建数据库的测试管理员，在同一隔离实例新建临时库、应用迁移、以两条已登录连接重叠写入，结束后只清理本轮临时库。绝不要指定业务库。每轮使用新的容器，测试后停止本轮容器。此命令不涉及已链接的 Supabase 项目。
 
 ```bash
@@ -73,4 +75,4 @@ docker stop gresume-test-db
 
 ## 生产发布门禁
 
-执行 `node --test tests/deployment/*.test.mjs`，使用模拟的 GitHub、Vercel 和 Supabase 响应检查发布顺序、故障拦截和恢复。完整迁移重放只在隔离 runner 执行。生产配置、检查点和受控恢复见[生产发布与恢复](../docs/production-deployment.md)。
+执行 `node --test tests/deployment/*.test.mjs`，使用模拟的 GitHub、Vercel 和 Supabase 响应检查发布顺序、故障拦截和恢复。SQL 测试核对注释、函数签名、新对象授权与旧权限保护。版本测试检查巡检失败后的跨提交补发、标签冲突、错误脱敏和回执丢失。执行 `pnpm format:check` 可核对当前仓库的生成结果。完整迁移重放只在隔离环境执行，设置 MIGRATION_BASE 为 Git 基线 SHA 后可验证新增迁移对旧数据的影响。生产配置、域名核对和失败恢复见[生产发布与恢复](../docs/production-deployment.md)。

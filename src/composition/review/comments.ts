@@ -10,6 +10,7 @@ import type {
   CommentClient,
   CommentUpdates,
 } from '@/modules/review/contracts/session'
+import { bindOwnerDocumentSync } from '@/modules/review/application/working-document'
 
 interface CommentSession {
   client: CommentClient
@@ -36,3 +37,7 @@ export function createCommentSession(
     createUpdates: () => new ResumeCommentRealtimeSubscription(client),
   }
 }
+
+export const syncOwnerWorkingDocument = bindOwnerDocumentSync(
+  (resumeId) => new ResumeCommentClient({ kind: 'owner', resumeId }),
+)

@@ -1,7 +1,8 @@
 import * as React from 'react'
-import * as SelectPrimitive from '@radix-ui/react-select'
+import { Select as SelectPrimitive } from 'radix-ui'
 
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
+import { usePortalContainer } from './portal-container'
 import { cn } from '@/lib/utils'
 import { getPopperAnimationProps } from '@/lib/motion-behaviors/popper-animation'
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from 'lucide-react'
@@ -88,9 +89,10 @@ function SelectContent({
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Content>) {
   const animation = getPopperAnimationProps(style)
+  const container = usePortalContainer()
 
   return (
-    <SelectPrimitive.Portal>
+    <SelectPrimitive.Portal container={container}>
       <SelectPrimitive.Content
         data-slot='select-content'
         data-align-trigger={position === 'item-aligned'}

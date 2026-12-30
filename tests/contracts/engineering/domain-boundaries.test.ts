@@ -17,12 +17,9 @@ import {
 } from '../../../scripts/architecture/domain-boundaries'
 
 import {
-  relationConsumers,
-  resumeRelations,
-  unapprovedExports,
-  compareAccess,
-  readCapabilities,
-  controlled,
+  invalidExport,
+  crossesBoundary,
+  isPort,
   exposesStorageDetails,
 } from '../../../scripts/architecture/public-access'
 import { hostViolations } from '../../../scripts/architecture/host-access'
@@ -112,8 +109,7 @@ test('依赖图覆盖运行环境，资源路径指向实际文件', () => {
 test('业务内核、状态和技术模块保持单向依赖，注册入口独立', () => {
   expect(edges.filter(violatesBoundary)).toEqual([])
   expect(privatePaths(edges)).toEqual([])
-  expect(access.filter(unapprovedExports)).toEqual([])
-  expect(relationConsumers(access)).toEqual(resumeRelations)
+  expect(access.filter(invalidExport)).toEqual([])
   expect(moduleCycles(edges)).toEqual([])
   expect(moduleCycles(edges, 'runtime')).toEqual([])
   expect(kernelLeaks(files, edges, packages, unresolved)).toEqual([])
@@ -241,17 +237,14 @@ test('规则和数据契约的时钟、标识与宿主环境由外部提供，�
   ])
 })
 
-test('跨域和宿主使用的公开能力按导出名、来源、执行环境与加载方式复核', () => {
-  const allowed = readCapabilities().keys()
-
+test('对外提供具名入口，隐藏私有表、游标和事务', () => {
   expect(
     access
-      .filter(controlled)
+      .filter(crossesBoundary)
       .filter((item) => item.symbols.some((s) => s.includes('*'))),
   ).toEqual([])
 
   expect(access.filter(exposesStorageDetails)).toEqual([])
-  expect(compareAccess(allowed, access)).toEqual({ added: [], unused: [] })
 })
 
 // 扫描需要建立整个模块与装配层的 TypeScript 程序，覆盖率运行时单独计时。
@@ -357,14 +350,42 @@ test('同一调用点不能混用静态与动态入口，文本提取和分享�
   }
 
   for (const { from, to, kind } of access)
-    if (kind === 'dynamic' && to.startsWith('src/composition/'))
+    if (kind === 'dynamic' && isPort(to))
       expect(graph.get(from)?.has(to), from + ' → ' + to).not.toBe(true)
 })
 
-test('文档、模板、准备记录和资料读取不经由无关的写入或存储实现', () => {
+test('首屏和只读入口不提前加载模板、协同、云端连接或写入实现', () => {
   const graph = staticImports(edges)
 
   for (const [entry, blocked] of [
+    [
+      'src/routes/resume/template.ts',
+      'src/modules/resume/contracts/schema/template-binding.ts',
+    ],
+    [
+      'src/routes/resume/template.ts',
+      'src/modules/template/adapters/source/resources/resource-schema.ts',
+    ],
+    [
+      'src/modules/resume/public/offline-storage.ts',
+      'src/modules/resume/adapters/indexeddb/appearance.ts',
+    ],
+    [
+      'src/modules/collaboration/public/editor.ts',
+      'src/modules/collaboration/public/editor-session.ts',
+    ],
+    [
+      'src/modules/resume/public/history.ts',
+      'src/modules/resume/adapters/history/mutations.ts',
+    ],
+    [
+      'src/composition/optimization/lineage.ts',
+      'src/lib/transport/supabase/client.ts',
+    ],
+    [
+      'src/composition/import/mapping.ts',
+      'src/lib/transport/supabase/client.ts',
+    ],
     [
       'src/composition/resume/document/open.ts',
       'src/modules/resume/adapters/indexeddb/storage/backup.ts',
@@ -378,7 +399,7 @@ test('文档、模板、准备记录和资料读取不经由无关的写入或�
       'src/modules/resume/adapters/supabase/variant-parent.ts',
     ],
     [
-      'src/composition/resume/catalog/sync.ts',
+      'src/modules/resume/public/sync-list.ts',
       'src/modules/resume/adapters/supabase/form.ts',
     ],
     [
@@ -386,11 +407,11 @@ test('文档、模板、准备记录和资料读取不经由无关的写入或�
       'src/modules/template/adapters/source/resources/cache.ts',
     ],
     [
-      'src/composition/experience/sources.ts',
+      'src/modules/experience/public/sources.ts',
       'src/modules/experience/adapters/remote/save.ts',
     ],
     [
-      'src/composition/optimization/preparation.ts',
+      'src/modules/optimization/public/preparation.ts',
       'src/modules/optimization/application/evidence.ts',
     ],
   ]) {

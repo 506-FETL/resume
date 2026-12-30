@@ -28,14 +28,23 @@ export function useEditorKeys(model: EditorModel, quick = false) {
     if (!quick) field?.scrollIntoView?.({ block: 'nearest' })
   }, [firstField, quick])
 
-  return (event: KeyboardEvent<HTMLElement>) => {
+  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     const target = event.target
 
     if (
-      event.defaultPrevented ||
       event.nativeEvent.isComposing ||
       !(target instanceof HTMLElement) ||
       !event.currentTarget.contains(target)
+    )
+      return
+
+    // Radix 在候选退场时仍会 preventDefault，此时 Esc 应交回已收起的输入框。
+    if (
+      event.defaultPrevented &&
+      !(
+        event.key === 'Escape' &&
+        target.matches('input[role="combobox"][aria-expanded="false"]')
+      )
     )
       return
 
@@ -83,4 +92,21 @@ export function useEditorKeys(model: EditorModel, quick = false) {
       else document.getElementById(mode + '-location')?.focus()
     }
   }
+
+  // 组合框会处理 Enter。高亮候选时让它选中，其余情况保留表单的回车跳转与提交。
+  function onKeyDownCapture(event: KeyboardEvent<HTMLElement>) {
+    if (
+      event.key !== 'Enter' ||
+      !(event.target instanceof HTMLInputElement) ||
+      event.target.getAttribute('role') !== 'combobox' ||
+      event.target.hasAttribute('aria-activedescendant')
+    )
+      return
+
+    onKeyDown(event)
+
+    if (event.defaultPrevented) event.stopPropagation()
+  }
+
+  return { onKeyDown, onKeyDownCapture }
 }

@@ -10,7 +10,7 @@
 
 ## 配置与数据
 
-项目根目录的 `.env` 设置公开的 `VITE_BRANDFETCH_CLIENT_ID`。同文件中的 `BRANDFETCH_API_KEY` 引用 `BRANDFETCH_LOCAL_API_KEY`，私钥原值仅写入 Git 忽略的 `.env.local`。使用 Vite 的环境变量加载机制解析引用，前端只读取公开 ID。更换凭证后重启开发服务或重新构建。参见 [Brandfetch 鉴权说明](https://docs.brandfetch.com/concepts/authentication)和 [Logo API 加载要求](https://docs.brandfetch.com/logo-api/overview)。
+本地开发可在 Git 忽略的 `.env.local` 中填写公开的 `VITE_BRANDFETCH_CLIENT_ID`。部署时在前端构建环境中提供同名变量。未配置时仍可手动创建公司，缺少标志时显示首字。
 
 手动搜索才向搜索接口发送公司名。已确认域名和本地精确别名直接从 CDN 取图。显式选择的域名保存为 `domain:官网域名`，移除保存为 `none`。本地上传支持 5 MB 以内的 PNG、JPEG、WebP，在浏览器中生成不超过 128 像素且编码后最多 16 KiB 的缩略图。新公司的标志随职位保存，已有公司的更改立即同步到本人名下关联职位。
 

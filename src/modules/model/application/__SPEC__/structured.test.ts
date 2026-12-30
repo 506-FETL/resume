@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { requestLLM } from '@/flows/model/client'
+import { requestLLM, callLLM } from '@/flows/model/client'
 import {
   parseLlmJsonObject,
   runAtsStructured,
@@ -235,4 +235,76 @@ it('缺少余额头的响应不会生成虚假的零余额回执', async () => {
 
   await requestLLM({})
   expect(quota).not.toHaveBeenCalled()
+})
+
+it('逐字节读取跨块 UTF-8、CRLF 和多行数据，忽略注释与用量，收到结束标记就释放连接', async () => {
+  const cancel = vi.fn()
+
+  const body =
+    ': ping\r\n\r\ndata: {"choices":\r\ndata: [{"delta":{"content":"你好"}}]}\r\n\r\ndata: {"choices":[],"usage":{}}\r\rdata: [DONE]\n\n'
+
+  const stream = new ReadableStream({
+    start(controller) {
+      for (const byte of new TextEncoder().encode(body))
+        controller.enqueue(Uint8Array.of(byte))
+    },
+    cancel,
+  })
+
+  request.mockResolvedValueOnce(new Response(stream))
+
+  const deltas = await callLLM({ messages: [] })
+  const values = []
+
+  for await (const delta of deltas) values.push(delta.content)
+  expect(values).toEqual(['你好'])
+  expect(cancel).toHaveBeenCalledOnce()
+  expect(stream.locked).toBe(false)
+})
+
+it.each([
+  ['data: {"choices":[{"delta":{}}]}\n\n', '中断'],
+  ['event: error\ndata: {}\n\n', '错误事件'],
+  ['data: {broken}\n\n', '格式错误'],
+  ['data: {"error":{"message":"机密"}}\n\n', '响应异常'],
+  ['data: {"choices":[{"delta":{"content":4}}]}\n\n', '字段格式错误'],
+])('拒绝异常事件 %s', async (body, reason) => {
+  request.mockResolvedValueOnce(new Response(body))
+  await expect(runJobDescriptionStructured({}, 'JD')).rejects.toThrow(reason)
+})
+
+it.each([true, false])('在代理边界转换思考开关 %s', async (thinking) => {
+  request.mockResolvedValueOnce(new Response())
+  await requestLLM({ thinking })
+
+  expect(JSON.parse(request.mock.calls[0][1].body).thinking).toEqual({
+    type: thinking ? 'enabled' : 'disabled',
+  })
+})
+
+it('消费方提前停止读取会取消底层流并释放读锁', async () => {
+  const cancel = vi.fn()
+
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(
+        new TextEncoder().encode(
+          'data: {"choices":[{"delta":{"content":"片段"}}]}\n\n',
+        ),
+      )
+    },
+    cancel,
+  })
+
+  request.mockResolvedValueOnce(new Response(stream))
+
+  const deltas = await callLLM({ messages: [] })
+
+  for await (const delta of deltas) {
+    expect(delta.content).toBe('片段')
+    break
+  }
+
+  expect(cancel).toHaveBeenCalledOnce()
+  expect(stream.locked).toBe(false)
 })

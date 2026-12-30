@@ -1,4 +1,4 @@
-import { createResumeSnapshotHash } from '@/composition/resume/history/snapshot-hash'
+import { createResumeSnapshotHash } from '@/modules/resume/public/snapshots'
 import { readCloudResumeRevision } from '@/composition/resume/content/cloud-reads'
 import { resolveActiveResumeId } from '@/flows/assistant/active-resume'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
@@ -8,7 +8,7 @@ import {
   deleteResumeHistoryVersion,
   prepareHistoryVersionDeletion,
 } from '@/composition/resume/history/commands'
-import { getFrozenVersionForRestore } from '@/composition/resume/history/versions'
+import { getFrozenVersionForRestore } from '@/modules/resume/public/history'
 import {
   getResumeHistoryResume,
   restoreResumeHistoryVersion,

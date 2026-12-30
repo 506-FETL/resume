@@ -2,11 +2,11 @@ import {
   hasResumeContent,
   mergeImportMapping,
 } from '@/composition/import/mapping'
+import { classifyResumeText } from '@/modules/import/public/files'
 import {
   createResumeOrganizer,
   needsImportHelp as needsHelp,
 } from '@/modules/import/application/organize'
-import { classifyResumeText } from '@/composition/import/classification'
 
 export type { ImportStage } from '@/modules/import/application/organize'
 

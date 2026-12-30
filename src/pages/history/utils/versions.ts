@@ -10,7 +10,7 @@ import type {
 } from '@/modules/resume/contracts/history'
 import dayjs from 'dayjs'
 import { normalizeResumeType } from '@/modules/resume/contracts/schema/resume-type'
-import { createResumeSnapshotHash } from '@/composition/resume/history/snapshot-hash'
+import { createResumeSnapshotHash } from '@/modules/resume/public/snapshots'
 import { normalizeTags } from '@/modules/resume/domain/history/build-snapshot'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 

@@ -17,19 +17,19 @@ vi.mock('@/lib/transport/supabase/client', () => ({
   default: { rpc: api.rpc },
 }))
 
-vi.mock('@/composition/resume/content/scope-reads', () => ({
+vi.mock('@/composition/resume/content/cloud-reads', () => ({
   readCloudResumeOverview: api.cloud,
 }))
 
-vi.mock('@/composition/identity/session', () => ({
+vi.mock('@/modules/identity/public/session', () => ({
   getCurrentUser: api.getUser,
 }))
 
-vi.mock('@/composition/resume/offline/local-availability', () => ({
+vi.mock('@/modules/resume/public/offline-storage', () => ({
   countOfflineResumes: api.count,
 }))
 
-vi.mock('@/composition/resume/catalog/local-library', () => ({
+vi.mock('@/modules/resume/public/offline-reads', () => ({
   getOfflineResumeSummaries: api.offline,
 }))
 

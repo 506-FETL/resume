@@ -12,7 +12,7 @@ import {
 } from '@/composition/library/local-documents'
 import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
 import { loadPreparation } from '@/modules/optimization/adapters/preparation/storage'
-import { getCurrentUser } from '@/composition/identity/session'
+import { getCurrentUser } from '@/modules/identity/public/session'
 import ChangeLog from '@/pages/assistant/components/assistant-canvas/change-log'
 import { useCanvasModel } from '@/pages/assistant/hooks/canvas/use-canvas-model'
 import ConfirmCard from '@/pages/assistant/components/confirm-card'

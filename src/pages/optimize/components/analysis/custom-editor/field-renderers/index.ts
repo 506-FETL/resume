@@ -1,25 +1,16 @@
-import type { ComponentType } from 'react'
-import type { RendererVariant } from './types'
-import { CertificateListValue } from './certificate-list-value'
-import { DateRangeValue } from './date-range-value'
-import { ObjectArrayValue } from './object-array-value'
-import { ObjectValue } from './object-value'
-import { SkillItemValue } from './skill-item-value'
-import { SkillListValue } from './skill-list-value'
-import { StringArrayValue } from './string-array-value'
+export { CertificateListValue } from './certificate-list-value'
 
-export const RENDERER_MAP: Record<
-  string,
-  ComponentType<{ value: any; variant?: RendererVariant }>
-> = {
-  date_range: DateRangeValue,
-  skill_list: SkillListValue,
-  skill_item: SkillItemValue,
-  certificate_list: CertificateListValue,
-  string_array: StringArrayValue,
-  object_array: ObjectArrayValue,
-  object: ObjectValue,
-}
+export { DateRangeValue } from './date-range-value'
+
+export { ObjectArrayValue } from './object-array-value'
+
+export { ObjectValue } from './object-value'
+
+export { SkillItemValue } from './skill-item-value'
+
+export { SkillListValue } from './skill-list-value'
+
+export { StringArrayValue } from './string-array-value'
 
 export { HtmlStringValue } from './html-string-value'
 

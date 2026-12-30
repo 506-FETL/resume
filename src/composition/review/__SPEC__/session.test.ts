@@ -10,8 +10,7 @@ import {
 } from '@/flows/review/threads/__SPEC__/fixtures'
 import { isCommentError } from '@/modules/review/contracts/errors'
 import type { CommentDocumentSyncInput } from '@/modules/review/contracts/session'
-import { createCommentSession } from '../comments'
-import { syncOwnerWorkingDocument } from '../working-document'
+import { createCommentSession, syncOwnerWorkingDocument } from '../comments'
 
 vi.mock('@/lib/transport/supabase/client', () => ({
   default: {

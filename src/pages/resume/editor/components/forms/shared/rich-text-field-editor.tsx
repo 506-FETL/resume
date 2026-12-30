@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react'
 import { SimpleEditor } from '@/flows/editor/rich-text/simple/simple-editor'
 import { useCollaborationStore } from '@/flows/collaboration/session'
-import { useRichTextCollab } from '@/composition/collaboration/editor-binding'
+import { useRichTextCollab } from '@/modules/collaboration/public/editor-session'
 
 interface RichTextFieldEditorProps {
   /** store section key，如 `self_evaluation` / `work_experience` */

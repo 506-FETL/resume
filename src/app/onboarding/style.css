@@ -18,9 +18,7 @@
 }
 
 [data-feature-guide-ui][data-guide-blocked],
-[data-slot='drawer-viewport']:has(
-  [data-feature-guide-demo='comment'][data-guide-blocked]
-) {
+[data-slot='drawer-popup'][data-feature-guide-demo='comment'][data-guide-blocked] {
   display: none;
 }
 

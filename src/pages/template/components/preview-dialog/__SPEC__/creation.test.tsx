@@ -54,8 +54,8 @@ vi.mock('../../../hooks/use-preview-drawer', () => ({
   }),
 }))
 
-vi.mock('@/composition/creation/drafts', async (original) => ({
-  ...(await original<typeof import('@/composition/creation/drafts')>()),
+vi.mock('@/modules/creation/public/drafts', async (original) => ({
+  ...(await original<typeof import('@/modules/creation/public/drafts')>()),
   openTemplateCreationDraft: async (key: string) => ({
     draft: await api.load(key),
     save: (draft: unknown) => api.store(key, draft),

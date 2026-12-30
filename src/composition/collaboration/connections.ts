@@ -16,3 +16,17 @@ export { startCollaborationLeaseMonitor } from '@/modules/collaboration/adapters
 export function connectDocumentSession(options: DocumentSessionOptions) {
   return activate(options, createSessionCallbacks)
 }
+
+export {
+  clearStoredSession,
+  getStoredSessionRole,
+  rememberSessionRole,
+} from '@/modules/collaboration/adapters/session/storage'
+
+export { createCollaborationSessionId } from '@/modules/collaboration/adapters/shared/session'
+
+export { openCollaborationChannel } from '@/modules/collaboration/adapters/realtime-channel'
+
+export { createRealtimeUserId } from '@/modules/collaboration/adapters/shared/realtime-user'
+
+export { useRealtimeCursors } from '@/modules/collaboration/adapters/cursor/hook'

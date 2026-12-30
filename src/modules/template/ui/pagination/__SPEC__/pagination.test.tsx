@@ -16,6 +16,10 @@ const { toast, print, options } = vi.hoisted(() => ({
   options: vi.fn(),
 }))
 
+vi.mock('@/styles/fonts/lxgw-wenkai.css?url', () => ({
+  default: '/assets/lxgw-wenkai.css',
+}))
+
 vi.mock('sonner', () => ({ toast }))
 
 vi.mock('react-to-print', () => ({
@@ -126,6 +130,37 @@ it('几何持续改变时超出稳定帧预算，破损区域不能生成分页�
   expect(() => measurePaginationSnapshot(elements)).toThrow(/没有可用空间/)
 })
 
+it('按选中的字体共享样式请求，失败后重新加载再测量', async () => {
+  const doc = document.implementation.createHTMLDocument()
+  const load = vi.fn().mockResolvedValue([{}])
+
+  Object.assign(doc, {
+    fonts: { load, ready: Promise.resolve(), check: () => true },
+  })
+
+  const prepare = () => waitForResumeFont(doc, 'LXGW WenKai', [500])
+  const requests = Promise.allSettled([prepare(), prepare()])
+  const links = doc.head.getElementsByTagName('link')
+
+  expect(links).toHaveLength(1)
+  expect(links[0].href).toContain('lxgw-wenkai')
+  expect(load).not.toHaveBeenCalled()
+  links[0].dispatchEvent(new Event('error'))
+
+  expect((await requests).map((r) => r.status)).toEqual([
+    'rejected',
+    'rejected',
+  ])
+
+  expect(links).toHaveLength(0)
+
+  const retry = prepare()
+
+  links[0].dispatchEvent(new Event('load'))
+  await retry
+  expect(load).toHaveBeenCalledOnce()
+})
+
 it('字重缺失、解码失败、解码超时都会阻止发布，定时器随请求结束释放', async () => {
   const doc = document.implementation.createHTMLDocument()
   const load = vi.fn().mockResolvedValue([])
@@ -201,4 +236,33 @@ it('未就绪和分页错误均不调用打印，异常副本立即释放并透�
   expect(iframe).not.toBeInTheDocument()
   config.onPrintError('print', new Error('缺字重'))
   expect(toast.error).toHaveBeenLastCalledWith('缺字重')
+})
+
+it('按实际字重核对正文的中文分片，拉丁字体就绪也不能漏掉失败的分片', async () => {
+  const source = document.createElement('div')
+
+  source.style.fontFamily = '示例'
+  source.style.fontWeight = '700'
+  source.textContent = '林知秋'
+  document.body.append(source)
+
+  const load = vi.fn(async (font: string, text: string) => {
+    if (font.startsWith('700') && text.includes('秋'))
+      throw new Error('分片失败')
+
+    return [{}]
+  })
+
+  const doc = document.implementation.createHTMLDocument()
+
+  Object.defineProperties(doc, {
+    fonts: { value: { load, ready: Promise.resolve(), check: () => true } },
+    defaultView: { value: window },
+  })
+
+  await expect(
+    waitForResumeFont(doc, '示例', [400, 700], source),
+  ).rejects.toThrow('分片失败')
+
+  source.remove()
 })

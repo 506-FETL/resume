@@ -97,6 +97,10 @@ for (const width of [1440, 390, 320]) {
     await page.goto('/profile', { waitUntil: 'domcontentloaded' })
     await expect(page.getByLabel('正在加载个人信息')).toBeVisible()
     await expect(sections).toHaveCount(4)
+
+    const systemTheme = page.getByRole('radio', { name: '跟随系统' })
+
+    await expect(systemTheme).toHaveCount(0)
     await page.evaluate(() => document.fonts.ready)
 
     const pending = await measure()
@@ -112,6 +116,11 @@ for (const width of [1440, 390, 320]) {
     ).toHaveAttribute('aria-valuenow', '60')
 
     await expect.poll(measure).toEqual(pending)
+    await expect(systemTheme).toBeEnabled()
+    await page.getByText('深色', { exact: true }).click()
+    await expect(page.getByRole('radio', { name: '深色' })).toBeChecked()
+    await page.getByText('跟随系统', { exact: true }).click()
+    await expect(systemTheme).toBeChecked()
     expect(pending[0][1] === pending[1][1]).toBe(width === 1440)
 
     expect(

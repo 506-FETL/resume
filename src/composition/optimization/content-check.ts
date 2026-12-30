@@ -16,3 +16,5 @@ export function checkResume(
 ) {
   return check(resumeHtmlToText, snapshot, record, now)
 }
+
+export { checkResumeLayout } from '@/modules/optimization/adapters/checks/layout'

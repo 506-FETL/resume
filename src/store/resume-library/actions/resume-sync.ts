@@ -5,7 +5,7 @@ import type { ResumeItem } from '../items/item'
 import type { ResumeListState } from '../types'
 import { toast } from 'sonner'
 import { readResumeListTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
-import { subscribeToResumeConfigUpdates } from '@/composition/resume/catalog/library-events'
+import { subscribeToResumeConfigUpdates } from '@/modules/resume/public/library-events'
 
 export interface ResumeSyncSlice {
   isOnline: boolean
@@ -40,7 +40,7 @@ export function createResumeSyncSlice(
       try {
         const [{ syncOfflineResumesToCloud }, { prepareTransferTarget }] =
           await Promise.all([
-            import('@/composition/resume/offline/migration'),
+            import('@/modules/resume/public/migration'),
             import('@/composition/optimization/transfer'),
           ])
 
@@ -102,7 +102,7 @@ export function createResumeSyncSlice(
             }
 
             const { getAllResumesFromUser } =
-              await import('@/composition/resume/catalog/sync')
+              await import('@/modules/resume/public/sync-list')
 
             const onlineResumes = await getAllResumesFromUser(
               resolveTemplateBinding,
@@ -216,6 +216,9 @@ export function createResumeSyncSlice(
 
           case 'DELETE': {
             const deletedResumeId = payload.old.resume_id
+
+            if (!deletedResumeId) break
+
             const { _localDeletingIds, resumes } = get()
 
             const existsLocally = resumes.some(
@@ -236,7 +239,7 @@ export function createResumeSyncSlice(
 
             const syncPromise = async () => {
               const { getAllResumesFromUser } =
-                await import('@/composition/resume/catalog/sync')
+                await import('@/modules/resume/public/sync-list')
 
               const onlineResumes = await getAllResumesFromUser(
                 resolveTemplateBinding,

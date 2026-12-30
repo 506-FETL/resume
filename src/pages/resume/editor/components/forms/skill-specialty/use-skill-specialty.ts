@@ -2,7 +2,7 @@ import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { useIsMobile } from '@/hooks/viewport/use-mobile'
-import { createResumeEntryId } from '@/composition/resume/document/entry-id'
+import { createResumeEntryId } from '@/composition/resume/document/initialization'
 import { skillSpecialtyFormSchema } from '@/modules/resume/contracts/schema/form/qualifications/skillSpecialty'
 import useResumeStore from '@/store/resume/form'
 import { useResumeFieldForm } from '../hooks/use-resume-field-form'
@@ -52,7 +52,7 @@ export function useSkillSpecialty() {
         label: skillLabel,
         proficiencyLevel: '熟练',
         displayType: 'percentage',
-      } as any)
+      })
     }
   }
 
@@ -80,7 +80,7 @@ export function useSkillSpecialty() {
       label: trimmedLabel,
       proficiencyLevel: '熟练',
       displayType: 'percentage',
-    } as any)
+    })
 
     setCustomSkillInput('')
   }

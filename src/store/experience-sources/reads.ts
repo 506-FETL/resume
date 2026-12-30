@@ -2,8 +2,8 @@ import {
   listExperienceSources,
   readExperienceSource,
   downloadExperienceSource,
-} from '@/composition/experience/sources'
-import { listArchivePage } from '@/composition/experience/catalog'
+  listArchivePage,
+} from '@/modules/experience/public/sources'
 import type { ExperienceSourceReadResult } from '@/modules/experience/contracts/types'
 
 import type { ExperienceSlice, SourcePage } from './types'

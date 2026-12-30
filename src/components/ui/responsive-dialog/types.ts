@@ -5,7 +5,7 @@ interface BaseProps {
 }
 
 interface RootProps extends BaseProps {
-  open?: boolean
+  open: boolean
   onOpenChange?: (open: boolean) => void
 }
 

@@ -2,7 +2,6 @@ import type { JobDeletionTarget } from '@/modules/tracker/contracts/commands'
 import { useSharedLayoutId } from '@/hooks/rendering/use-shared-layout-id'
 import { DrawerEditForm, DrawerStageDetail } from './deferred-sections'
 import { useSearchParams } from 'react-router-dom'
-import type { ComponentProps } from 'react'
 import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
 import type { DrawerTab } from '../../types'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
@@ -15,7 +14,6 @@ import {
 } from 'react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
-import type { Drawer } from '@/components/ui/drawer'
 import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import { APPLICATION_STATUS_ORDER } from '../../const'
 import {
@@ -165,53 +163,8 @@ export function useJobDrawer(embedded?: 'board' | 'list') {
 
   const finishEditing = () => setIsEditing(false)
 
-  const handleOpenChange = (
-    newOpen: boolean,
-    details?: Parameters<
-      NonNullable<ComponentProps<typeof Drawer>['onOpenChange']>
-    >[1],
-  ) => {
-    // Radix Select 可能把后续点击重定向到 body；上层弹窗退出前不能因此关闭抽屉。
-    if (
-      !newOpen &&
-      (details?.reason === 'escape-key' ||
-        details?.reason === 'outside-press') &&
-      document.querySelector(
-        '[data-slot="dialog-content"], [role="alertdialog"]',
-      )
-    ) {
-      details.cancel()
-
-      return
-    }
-
-    // Radix 可能先卸载日历节点，用原始事件路径识别浮层，Esc 只关闭当前层。
-    if (
-      !newOpen &&
-      details?.reason === 'escape-key' &&
-      details.event
-        .composedPath()
-        .some(
-          (node) =>
-            node instanceof Element &&
-            node.matches(
-              '[data-slot="dialog-content"], [role="alertdialog"], [role="listbox"], [role="menu"], [data-slot="popover-content"]',
-            ),
-        )
-    ) {
-      details.cancel()
-
-      return
-    }
-    if (!newOpen && isEditing && details?.reason === 'escape-key') {
-      details.cancel()
-      finishEditing()
-
-      return
-    }
-    if (!newOpen) {
-      closeJobDrawer()
-    }
+  const handleOpenChange = (open: boolean) => {
+    if (!open) closeJobDrawer()
   }
 
   const handleProgressChange = (newStatus: ApplicationStatus) => {

@@ -3,7 +3,8 @@ import type { SessionRuntime } from './types'
 
 export async function loadRichTextCollabStore() {
   try {
-    return (await import('@/composition/collaboration/editor-session')).default
+    return (await import('@/modules/collaboration/public/editor-session'))
+      .default
   } catch (error) {
     throw new Error('协作编辑组件加载失败，请重试', { cause: error })
   }

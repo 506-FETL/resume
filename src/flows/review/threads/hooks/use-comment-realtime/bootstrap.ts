@@ -3,9 +3,9 @@ import {
   captureCommentCacheWriteFence,
   deriveCommentCacheKey,
   readCommentCache,
+  beginCommentPerformance,
 } from '@/composition/review/comment-cache'
 import type { CommentClient } from '@/modules/review/contracts/session'
-import { beginCommentPerformance } from '@/composition/review/performance'
 import {
   commentScopeSnapshot,
   type CommentRealtimeAccess,

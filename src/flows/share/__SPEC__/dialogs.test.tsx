@@ -88,7 +88,7 @@ vi.mock('@/modules/resume/contracts/catalog-options', () => ({
   SHARE_OPTION_PAGE_SIZE: 2,
 }))
 
-vi.mock('@/composition/resume/catalog/share', () => ({
+vi.mock('@/modules/resume/public/catalog', () => ({
   getShareVersionOption: check,
   listShareVersionOptions: list,
 }))

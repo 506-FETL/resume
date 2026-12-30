@@ -16,8 +16,8 @@ vi.mock('@/store/user', () => ({
   default: { getState: () => ({ currentUser: { id: 'owner' } }), subscribe },
 }))
 
-vi.mock('@/modules/resume/adapters/supabase/read-owned-row', () => ({
-  readOwnedResumeRow: read,
+vi.mock('@/modules/resume/public/owned-content', () => ({
+  readOwnedRenderSource: read,
 }))
 
 vi.mock('@/modules/template/adapters/source/default-selection', () => ({
@@ -96,7 +96,6 @@ test('无模板的旧简历先预览缩略图再放大时，只读一次正文�
   expect(read).toHaveBeenCalledExactlyOnceWith(
     request.resumeId,
     'owner',
-    expect.any(String),
     expect.any(AbortSignal),
   )
 

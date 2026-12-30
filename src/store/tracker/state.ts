@@ -165,7 +165,7 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
 
       if (get().drawerOpen) return
 
-      // Base UI 需要先渲染一次关闭态的 Popup，下一帧切换 open 才能应用 starting-style。
+      // 先确定当前职位，再在下一帧打开抽屉，避免快速换选展示上一条记录。
       pendingDrawerOpenFrame = requestAnimationFrame(() => {
         pendingDrawerOpenFrame = null
 

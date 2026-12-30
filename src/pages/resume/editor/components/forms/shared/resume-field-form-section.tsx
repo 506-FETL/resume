@@ -3,6 +3,8 @@ import { AddEntrySlotContext } from '../../sidebar/entry-slot'
 import type { ReactNode } from 'react'
 import type {
   FieldArrayWithId,
+  FieldPath,
+  FieldPathValue,
   FieldValues,
   UseFormReturn,
 } from 'react-hook-form'
@@ -74,8 +76,8 @@ export function ResumeFieldFormSection<T extends FieldValues>({
   const multiple = fields.length > 1
   const rowRef = useRef<HTMLDivElement>(null)
   const focusNewRef = useRef<string | null>(null)
-  const hiddenPath = `items.${index}.hidden`
-  const hidden = form.watch(hiddenPath as any)
+  const hiddenPath = `items.${index}.hidden` as FieldPath<T>
+  const hidden = form.watch(hiddenPath)
 
   const choose = (entryId: string) => {
     select(section, entryId)
@@ -191,9 +193,13 @@ export function ResumeFieldFormSection<T extends FieldValues>({
                 aria-label={(hidden ? '显示' : '隐藏') + title}
                 title={hidden ? '显示' : '隐藏'}
                 onClick={() =>
-                  form.setValue(hiddenPath as any, !hidden as any, {
-                    shouldDirty: true,
-                  })
+                  form.setValue(
+                    hiddenPath,
+                    !hidden as FieldPathValue<T, typeof hiddenPath>,
+                    {
+                      shouldDirty: true,
+                    },
+                  )
                 }
               >
                 {hidden ? <Eye /> : <EyeOff />}

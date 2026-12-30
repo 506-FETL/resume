@@ -13,7 +13,7 @@ import {
 import useResumeListStore from '@/store/resume-library'
 import useCurrentResumeStore from '@/store/resume/current'
 import useUserStore from '@/store/user'
-import { resumeTemplateSource } from '@/composition/template/catalog'
+import { resumeTemplateSource } from '@/modules/template/public/catalog'
 import { prepareTemplateResume } from './template/prepare'
 import { readCreationResult } from './template/browser-persistence'
 import { useResumeCreationStore } from './creation-store'

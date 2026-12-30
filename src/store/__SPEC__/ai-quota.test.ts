@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { deferred } from '../../../tests/support/vitest/deferred'
 import type { AiQuota } from '@/modules/model/contracts/quota'
-import { getAiQuota } from '@/composition/model/quota'
+import { getAiQuota } from '@/composition/model/client'
 import quotaStore, {
   applyAiQuotaReservation,
   captureAiQuotaIdentity,
@@ -9,7 +9,7 @@ import quotaStore, {
   setQuotaOwner,
 } from '../ai-quota'
 
-vi.mock('@/composition/model/quota', () => ({ getAiQuota: vi.fn() }))
+vi.mock('@/composition/model/client', () => ({ getAiQuota: vi.fn() }))
 
 const read = vi.mocked(getAiQuota)
 

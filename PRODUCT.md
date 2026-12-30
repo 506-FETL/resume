@@ -83,7 +83,7 @@ GResume 是以岗位为中心的个人求职工作台。快速制作和导出简
 
 - [README](README.md) 说明产品能力、工作流程和本地运行方式；其中部分分享与投递描述早于最新规格，不能单独作为这些功能的依据。
 - [产品方向](docs/superpowers/specs/2026-10-25-product-roadmap-design.md) 与 [路线图](docs/superpowers/plans/2026-10-25-product-roadmap.md) 记录主定位和分期边界；路线图任务不等于已上线功能。
-- [当前分享契约](docs/superpowers/specs/2026-10-24-live-current-share-design.md)、[公司与岗位流程](docs/superpowers/specs/2026-10-26-company-process-design.md)、[重点关注与投递详情](docs/superpowers/specs/2026-10-28-tracker-focus-layout-design.md) 是上述业务约束的具体来源；后者取代旧的待补材料要求。
+- [当前分享契约](docs/archive/superpowers/2026-Q4/specs/2026-10-24-live-current-share-design.md)、[公司与岗位流程](docs/superpowers/specs/2026-10-26-company-process-design.md)、[重点关注与投递详情](docs/archive/superpowers/2026-Q4/specs/2026-10-28-tracker-focus-layout-design.md) 是上述业务约束的具体来源；后者取代旧的待补材料要求。
 - [模板维护手册](docs/resume-template-maintenance.md) 记录模板资源与导出验收约束。
 - [README 图片与示意图](docs/assets/readme/) 可用于说明已有界面和机制。使用前核对是否仍与当前实现相符，示例截图不作为真实用户业绩或招聘效果证明。
 - 已读取资料没有提供可用于宣传的真实用户证言、招聘效果提升或行业统计证据；不得虚构客户、合作机构、用户数量和效果数字。

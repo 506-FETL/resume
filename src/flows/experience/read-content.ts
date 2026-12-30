@@ -8,7 +8,7 @@ export const readExperienceContent = createContentReader({
   subscribe: (listener) => useExperienceSourcesStore.subscribe(listener),
   async parse(blob, fileName, signal) {
     const { readExperienceFile } =
-      await import('@/composition/experience/read-file')
+      await import('@/modules/experience/public/read-file')
 
     signal.throwIfAborted()
 

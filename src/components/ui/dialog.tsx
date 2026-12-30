@@ -1,5 +1,6 @@
 import * as React from 'react'
-import * as DialogPrimitive from '@radix-ui/react-dialog'
+import { createPortal } from 'react-dom'
+import { Dialog as DialogPrimitive } from 'radix-ui'
 import { cn } from '@/lib/utils'
 import { PortalContainerProvider } from '@/components/ui/portal-container'
 import { Button } from '@/components/ui/button'
@@ -63,8 +64,11 @@ function DialogContent({
   const [contentElement, setContentElement] =
     React.useState<HTMLDivElement | null>(null)
 
-  return (
-    <DialogPortal>
+  if (typeof document === 'undefined') return null
+
+  // 共用一个 Portal，避免重开时先退出的遮罩被追加到面板之后，挡住点击。
+  return createPortal(
+    <>
       <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         data-slot='dialog-content'
@@ -104,7 +108,7 @@ function DialogContent({
 
           if (event.defaultPrevented) return
 
-          // Radix 先在捕获阶段处理 Escape，需把展开的 Base UI 下拉留给自身关闭。
+          // 组合框焦点仍在输入框，Escape 先关闭它的候选列表。
           if (
             event
               .composedPath()
@@ -113,7 +117,7 @@ function DialogContent({
                   node instanceof Element &&
                   contentElement?.contains(node) &&
                   node.matches(
-                    '[role="combobox"][aria-expanded="true"], [data-slot="combobox-content"][data-open]',
+                    '[role="combobox"][aria-expanded="true"], [data-slot="combobox-content"][data-state="open"]',
                   ),
               )
           )
@@ -136,7 +140,8 @@ function DialogContent({
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Content>
-    </DialogPortal>
+    </>,
+    document.body,
   )
 }
 

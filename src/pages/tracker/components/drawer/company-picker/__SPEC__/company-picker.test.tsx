@@ -111,3 +111,70 @@ it('键盘可新建，编辑已选名称会取消确认，失焦保留输入', a
   expect(input).toHaveValue('新公司一')
   expect(screen.getByText(/请选择已有公司/)).toBeTruthy()
 })
+
+it('用键盘主动搜索品牌，回焦后可选中公司和标志', async ({ onTestFinished }) => {
+  const user = userEvent.setup()
+  const onChange = vi.fn()
+
+  const search = vi
+    .fn()
+    .mockResolvedValue(
+      Response.json([{ name: '云杉', domain: 'spruce.example' }]),
+    )
+
+  vi.stubEnv('VITE_BRANDFETCH_CLIENT_ID', 'tracker-test')
+  vi.stubGlobal('fetch', search)
+
+  onTestFinished(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  render(
+    <>
+      <CompanyPicker
+        id='company'
+        compact
+        allowCreate
+        value={null}
+        name='云杉'
+        onChange={onChange}
+      />
+      <button>下一项</button>
+    </>,
+  )
+
+  const input = screen.getByRole('combobox')
+
+  await user.click(input)
+  await user.tab()
+
+  expect(
+    screen.getByRole('button', { name: '用公司名搜索 Brandfetch' }),
+  ).toHaveFocus()
+
+  await user.tab({ shift: true })
+  expect(input).toHaveFocus()
+  await user.tab()
+  await user.tab()
+  expect(screen.getByRole('button', { name: '下一项' })).toHaveFocus()
+  await user.click(input)
+  await user.tab()
+  expect(search).not.toHaveBeenCalled()
+  await user.keyboard('{Enter}')
+
+  expect(
+    await screen.findByRole('option', { name: /spruce.example/ }),
+  ).toBeVisible()
+
+  expect(search).toHaveBeenCalledTimes(1)
+  expect(input).toHaveFocus()
+  await user.keyboard('{ArrowDown}{Enter}')
+
+  expect(onChange).toHaveBeenCalledExactlyOnceWith(
+    null,
+    '云杉',
+    true,
+    'domain:spruce.example',
+  )
+})

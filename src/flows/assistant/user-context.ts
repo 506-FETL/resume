@@ -1,5 +1,5 @@
 import { createUserContextReader } from '@/modules/assistant/application/agent/context/build-context'
-import { getCurrentUser } from '@/composition/identity/session'
+import { getCurrentUser } from '@/modules/identity/public/session'
 import {
   readResumeOverview,
   readJobOverview,

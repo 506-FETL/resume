@@ -10,7 +10,7 @@ export type {
 } from '@/modules/model/contracts/quota'
 
 import { create } from 'zustand'
-import { getAiQuota } from '@/composition/model/quota'
+import { getAiQuota } from '@/composition/model/client'
 import { getErrorMessage } from '@/utils/error'
 
 interface AiQuotaStore {

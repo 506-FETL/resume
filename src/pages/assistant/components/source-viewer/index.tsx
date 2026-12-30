@@ -172,7 +172,10 @@ export default function SourceViewer() {
       <Drawer open={source.open} onOpenChange={setOpen}>
         <DrawerContent
           className='flex-col! gap-0 overflow-hidden p-0'
-          finalFocus={returnFocus}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            returnFocus()?.focus({ preventScroll: true })
+          }}
           style={
             { '--drawer-content-height': 'min(85dvh, 48rem)' } as CSSProperties
           }
@@ -182,17 +185,15 @@ export default function SourceViewer() {
             <DrawerDescription className='sr-only'>
               查看引用的资料原文。
             </DrawerDescription>
-            <DrawerClose
-              render={
-                <Button
-                  variant='ghost'
-                  size='icon-sm'
-                  className='absolute top-3 right-3'
-                  aria-label='关闭资料原文'
-                />
-              }
-            >
-              <X />
+            <DrawerClose asChild>
+              <Button
+                variant='ghost'
+                size='icon-sm'
+                className='absolute top-3 right-3'
+                aria-label='关闭资料原文'
+              >
+                <X />
+              </Button>
             </DrawerClose>
           </DrawerHeader>
           {body}

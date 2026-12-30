@@ -14,7 +14,21 @@ export async function createExample(
   const dialog = page.getByRole('dialog', { name: '创建简历' })
 
   await dialog.getByRole('button', { name: /从示例开始/ }).click()
-  await dialog.getByRole('button', { name: '选择模板' }).click()
+
+  const chooseTemplate = dialog.getByRole('button', { name: '选择模板' })
+
+  await expect(chooseTemplate).toBeVisible()
+
+  // 示例加载后外框还会变高，等按钮移到最终位置再真实点按。
+  await dialog.evaluate(async (element) => {
+    await new Promise(requestAnimationFrame)
+
+    await Promise.allSettled(
+      element.getAnimations().map((animation) => animation.finished),
+    )
+  })
+
+  await chooseTemplate.click()
   await dialog.getByRole('button', { name: '选择验收模板' }).click()
   await dialog.getByRole('button', { name: '下一步' }).click()
   await dialog.getByRole('textbox', { name: '简历名称' }).fill('编辑器验收')

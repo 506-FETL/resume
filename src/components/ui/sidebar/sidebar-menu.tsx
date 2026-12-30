@@ -2,7 +2,7 @@
 'use client'
 
 import type { VariantProps } from 'class-variance-authority'
-import { Slot } from '@radix-ui/react-slot'
+import { Slot } from 'radix-ui'
 import { cva } from 'class-variance-authority'
 import * as React from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -69,7 +69,7 @@ export function SidebarMenuButton({
   asChild?: boolean
   isActive?: boolean
 } & VariantProps<typeof sidebarMenuButtonVariants>) {
-  const Comp = asChild ? Slot : 'button'
+  const Comp = asChild ? Slot.Root : 'button'
 
   return (
     <Comp
@@ -92,7 +92,7 @@ export function SidebarMenuAction({
   asChild?: boolean
   showOnHover?: boolean
 }) {
-  const Comp = asChild ? Slot : 'button'
+  const Comp = asChild ? Slot.Root : 'button'
 
   return (
     <Comp
@@ -216,7 +216,7 @@ export function SidebarMenuSubButton({
   size?: 'sm' | 'md'
   isActive?: boolean
 }) {
-  const Comp = asChild ? Slot : 'a'
+  const Comp = asChild ? Slot.Root : 'a'
 
   return (
     <Comp

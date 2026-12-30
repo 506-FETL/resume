@@ -2,7 +2,7 @@ import { reportWorkflowDialogFailure } from '../../../store/conflict'
 import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { resolveJobSubmission } from '@/composition/tracker/submission-commands'
+import { resolveJobSubmission } from '@/composition/tracker/material'
 import {
   createTrackerAccountGuard,
   getTrackerAccountScope,

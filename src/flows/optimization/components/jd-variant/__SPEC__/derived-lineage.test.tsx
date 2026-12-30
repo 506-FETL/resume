@@ -13,19 +13,14 @@ import { VariantLineagePath } from '../components/lineage-tree'
 import type { VariantTreeNode } from '../types'
 
 const api = vi.hoisted(() => ({
-  local: vi.fn(),
-  cloud: vi.fn(),
+  tree: vi.fn(),
   user: vi.fn(),
   resumes: vi.fn(),
   change: vi.fn(),
 }))
 
-vi.mock('@/composition/optimization/offline-lineage', () => ({
-  fetchOfflineVariantTree: api.local,
-}))
-
 vi.mock('@/composition/optimization/lineage', () => ({
-  fetchVariantTree: api.cloud,
+  fetchVariantTree: api.tree,
 }))
 
 vi.mock('@/store/user', () => ({ default: { subscribe: api.user } }))
@@ -69,7 +64,7 @@ it('路径只展示当前节点的祖先，来源不存在时回退为空状态'
 })
 
 it('本地关系读取失败后可重试，打开其他版本后关闭弹窗', async () => {
-  api.local
+  api.tree
     .mockRejectedValueOnce(new Error('本地读取失败'))
     .mockResolvedValueOnce({ root: node('A', [node('B')]) })
 
@@ -94,11 +89,11 @@ it('本地关系读取失败后可重试，打开其他版本后关闭弹窗', a
 })
 
 it('同目标复用请求，切换账户后旧响应失效，刷新失败保留最近一次结果', async () => {
-  api.cloud.mockClear()
+  api.tree.mockClear()
 
   let finish!: (result: unknown) => void
 
-  api.cloud
+  api.tree
     .mockImplementationOnce(
       () =>
         new Promise((resolve) => {
@@ -112,7 +107,7 @@ it('同目标复用请求，切换账户后旧响应失效，刷新失败保留�
     useVariantLineage('shared'),
   ])
 
-  expect(api.cloud).toHaveBeenCalledOnce()
+  expect(api.tree).toHaveBeenCalledOnce()
 
   await act(async () => {
     api.user.mock.calls[0][0](
@@ -130,7 +125,7 @@ it('同目标复用请求，切换账户后旧响应失效，刷新失败保留�
     'B',
   ])
 
-  api.cloud.mockRejectedValueOnce(new Error('刷新失败'))
+  api.tree.mockRejectedValueOnce(new Error('刷新失败'))
   await act(() => result.current[0].refresh())
 
   expect(result.current[1]).toMatchObject({

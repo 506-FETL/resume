@@ -6,12 +6,12 @@ import type {
   ResumeCreationPersistence,
 } from '@/modules/creation/contracts/creation'
 import { CreationWriteRejected } from '@/modules/creation/contracts/creation'
-import { readStoredResume } from '@/composition/resume/offline/local-availability'
-import { createOfflineResumeFromSnapshot } from '@/composition/resume/offline/local-changes'
+import { readStoredResume } from '@/modules/resume/public/offline-storage'
+import { createOfflineResumeFromSnapshot } from '@/modules/resume/public/offline-changes'
 import {
   createResumeFromSnapshot,
   findPreparedCloudResume,
-} from '@/composition/resume/content/create'
+} from '@/modules/resume/public/creation'
 import { createdResumeResult } from './prepare'
 
 function cloudInsertFailure(reason: unknown): never {

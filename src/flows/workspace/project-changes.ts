@@ -6,7 +6,7 @@ import { analysisChanges } from '@/modules/optimization/application/changes'
 import {
   notifyWorkspaceChanges,
   sections,
-} from '@/composition/workspace/changes'
+} from '@/modules/workspace/public/changes'
 
 export function projectWorkspaceChanges() {
   const failed = () => record('projection', 'failed')

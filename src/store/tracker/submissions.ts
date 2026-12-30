@@ -1,10 +1,10 @@
 import { submissionState } from '@/modules/tracker/domain/process/submissions'
-import { getJobSubmissionMaterial } from '@/composition/tracker/material'
 import {
+  getJobSubmissionMaterial,
   getJobSubmissionJd,
   getJobSubmissionState,
   listJobSubmissionRevisions,
-} from '@/composition/tracker/submissions'
+} from '@/composition/tracker/material'
 import {
   createTrackerAccountGuard,
   getTrackerAccountScope,

@@ -57,7 +57,6 @@ function SectionRow({
       <button
         type='button'
         ref={handleRef}
-        data-base-ui-swipe-ignore=''
         aria-label={'拖动 ' + label}
         aria-keyshortcuts='ArrowUp ArrowDown'
         onPointerDown={(event) => {
@@ -123,7 +122,6 @@ export function SectionOrderList(props: ListProps) {
       axis='y'
       values={props.shown}
       onReorder={props.onReorder}
-      data-base-ui-swipe-ignore=''
       className='rounded-xl bg-background p-1 shadow-xs ring-1 ring-border [&>li+li]:before:absolute [&>li+li]:before:inset-x-3 [&>li+li]:before:top-0 [&>li+li]:before:h-px [&>li+li]:before:bg-border/60'
     >
       {props.shown.map((id, index) => (

@@ -5,29 +5,22 @@ import {
   ResumeNotFoundError,
 } from '@/modules/resume/contracts/identity'
 import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
-import { readOwnedRenderSource } from '@/composition/resume/content/owned-content'
+import { readOwnedRenderSource } from '@/modules/resume/public/owned-content'
 
 export async function readResumePreviewSource(
   { resumeId, accountId }: ResumePreviewRequest,
   signal: AbortSignal,
 ): Promise<Record<string, unknown>> {
   if (isOfflineResumeId(resumeId)) {
-    const [record, { hydrateOfflineResumeData }] = await Promise.all([
-      import('@/composition/resume/offline/local-availability').then(
-        ({ readStoredResume }) => readStoredResume(resumeId, signal),
-      ),
-      import('@/composition/resume/offline/local-appearance'),
-    ])
+    const { readOfflinePreview } =
+      await import('@/modules/resume/public/offline-storage')
 
-    signal.throwIfAborted()
+    const data = await readOfflinePreview(resumeId, signal)
 
-    if (!record) throw new ResumeNotFoundError()
-
-    const data = hydrateOfflineResumeData(record.data)
+    if (!data) throw new ResumeNotFoundError()
 
     return {
       ...data,
-      type: record.type,
       templateBinding: await resolveTemplateBinding(data.templateBinding),
     }
   }

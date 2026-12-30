@@ -1,4 +1,4 @@
-import { accountIdentity } from '@/composition/identity/account'
+import { accountIdentity } from '@/modules/identity/public/account'
 import type { JobDeletionTarget } from '@/modules/tracker/contracts/commands'
 import type { TrackerAccountScope } from '@/modules/tracker/contracts/account'
 

@@ -1,9 +1,13 @@
-export function setLeaf(root: any, path: Array<string | number>, value: any) {
+export function setLeaf(
+  root: object,
+  path: Array<string | number>,
+  value: unknown,
+) {
   if (!path || path.length === 0) {
     return
   }
 
-  let cur = root
+  let cur = root as Record<string, unknown>
 
   for (let i = 0; i < path.length - 1; i++) {
     const key = path[i]
@@ -22,7 +26,7 @@ export function setLeaf(root: any, path: Array<string | number>, value: any) {
       cur[normalizedKey] = isNextKeyNumeric ? [] : {}
     }
 
-    cur = cur[normalizedKey]
+    cur = cur[normalizedKey] as Record<string, unknown>
   }
 
   // 最后一个 key 也需要处理

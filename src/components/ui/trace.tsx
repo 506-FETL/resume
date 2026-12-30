@@ -1,13 +1,13 @@
 import * as React from 'react'
-import { Collapsible as CollapsiblePrimitive } from '@base-ui/react/collapsible'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from './collapsible'
 import { ChevronRightIcon } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { cn } from '@/lib/utils'
 import './trace.css'
-
-const Collapsible = CollapsiblePrimitive.Root
-const CollapsibleContent = CollapsiblePrimitive.Panel
-const CollapsibleTrigger = CollapsiblePrimitive.Trigger
 
 function Trace({ className, ...props }: React.ComponentProps<'div'>) {
   const reducedMotion = useReducedMotion()
@@ -137,7 +137,7 @@ function TraceCollapsibleContent({
   return (
     <CollapsibleContent
       data-slot='trace-collapsible-content'
-      className='h-(--collapsible-panel-height) min-w-0 overflow-hidden transition-[height,opacity] duration-(--ui-motion-base) ease-(--ui-motion-enter-ease) data-ending-style:h-0 data-ending-style:opacity-0 data-ending-style:duration-(--ui-motion-fast) data-ending-style:ease-(--ui-motion-exit-ease) data-starting-style:h-0 data-starting-style:opacity-0'
+      className='min-w-0'
       {...props}
     >
       <div

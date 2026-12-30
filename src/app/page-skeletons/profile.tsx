@@ -1,9 +1,9 @@
 import { QuotaCardSkeleton } from '@/flows/model/components/quota/skeleton'
 import { Skeleton } from '@/components/ui/skeleton'
-import { PreferencesCard } from '@/modules/identity/ui/profile/preferences-card'
 import {
   LoginRow,
   LoginSection,
+  PreferencesLayout,
   ProfileFolder,
   ProfileLayout,
 } from '@/modules/identity/ui/profile/profile-layout'
@@ -55,7 +55,14 @@ export function ProfilePageSkeleton() {
         </div>
         <QuotaCardSkeleton />
       </section>
-      <PreferencesCard />
+      <PreferencesLayout>
+        {[0, 1, 2].map((id) => (
+          <div key={id} className='min-w-0'>
+            <Skeleton className='aspect-[2] w-full rounded-lg' />
+            <Skeleton className='mx-auto mt-3 h-[1lh] w-12 text-xs sm:text-[13px]' />
+          </div>
+        ))}
+      </PreferencesLayout>
     </ProfileLayout>
   )
 }

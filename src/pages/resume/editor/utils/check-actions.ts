@@ -7,7 +7,7 @@ import {
   checkIssueSignature,
   createCheckPatch,
 } from '@/composition/optimization/content-check'
-import { updatePreparation } from '@/composition/optimization/preparation'
+import { updatePreparation } from '@/modules/optimization/public/preparation'
 import useResumeStore from '@/store/resume/form'
 import useUserStore from '@/store/user'
 import { useResumeReviewStore } from '../review-store'

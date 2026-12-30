@@ -4,7 +4,15 @@ export const SUMMARY_FIELDS =
   'id,user_id,title,resume_id,created_at,updated_at,metadata_revision'
 
 // 行 → camelCase 映射
-export function mapConversation(row: any): AiConversation {
+export function mapConversation(row: {
+  id: string
+  metadata_revision: number
+  resume_id: string | null
+  user_id: string
+  title: string
+  created_at: string
+  updated_at: string
+}): AiConversation {
   return {
     id: row.id,
     metadataRevision: row.metadata_revision,

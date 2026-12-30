@@ -6,8 +6,8 @@ import {
   exportOfflineResume,
   importOfflineResume,
   parseBackup,
-  restoreBackup,
 } from '../storage/backup'
+import { restoreBackup } from '../../../public/backup'
 
 const source = 'local-source'
 const snapshot = buildResumeSnapshot({ templateBinding: binding })

@@ -2,7 +2,7 @@ import { loadTemplateDefaults } from '@/composition/template/lazy-defaults'
 import {
   createNewResume,
   findPreparedCloudResume,
-} from '@/composition/resume/content/create'
+} from '@/modules/resume/public/creation'
 import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
 import { captureResumeAccount, openDocument } from '../../document-actions'
 import { requestConfirm } from '@/flows/assistant/confirmation'

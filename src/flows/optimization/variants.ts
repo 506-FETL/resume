@@ -3,7 +3,7 @@ import useUserStore from '@/store/user'
 import {
   markDraftFailed,
   discardDraft,
-} from '@/composition/optimization/variant-actions'
+} from '@/composition/optimization/lineage'
 
 export { makeIdleTask } from '@/store/jd-variant/types'
 

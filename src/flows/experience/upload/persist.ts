@@ -1,5 +1,5 @@
 import { useExperienceSourcesStore } from '@/flows/experience/sources'
-import { saveExperienceSource } from '@/composition/experience/changes'
+import { saveExperienceSource } from '@/modules/experience/public/changes'
 import { prepareExperienceFile } from '@/modules/experience/domain/attachment'
 import { createExperienceUpload } from '@/modules/experience/application/upload'
 

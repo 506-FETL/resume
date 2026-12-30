@@ -7,7 +7,7 @@ import {
   loadAssistantConversations,
   readLatestMessages,
   resetConversationReads,
-} from '@/composition/assistant/history'
+} from '@/composition/assistant/conversations'
 import useUserStore from '@/store/user'
 import useAssistantStore, { cancelActiveAssistantRun } from '../../store'
 import { mergeConversations } from '@/store/assistant/slices/history-slice'

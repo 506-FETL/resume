@@ -98,7 +98,7 @@
 | [Teal](https://help.tealhq.com/en/articles/14435727-how-to-track-your-job-applications) | 表格式追踪日期、进度和所用简历，日常查跟进               | 把日期和事项前置，阶段记录按需查看                         |
 | [Jobscan](https://www.jobscan.co/blog/job-search-spreadsheet-and-job-tracker/)          | 按职位找回投递使用的简历和面试资料                       | 面试前优先看到当时的版本，避免把当前草稿当成投递版本       |
 
-业务依据见[防回归清单第 10、22、50、69 节](../../product-development-guardrails.md)、[日程和看板约定](2026-12-16-tracker-workspace-design.md)、[看板自由排序](2026-12-18-tracker-board-design.md)与[投递留档验收](2026-12-20-tracker-board-submission-acceptance.md)。
+业务依据见[专题复盘原第 10、22、50、69 节](../../postmortems/README.md)、[日程和看板约定](../../archive/superpowers/2026-Q4/specs/2026-12-16-tracker-workspace-design.md)、[看板自由排序](2026-12-18-tracker-board-design.md)与[投递留档验收](2026-12-20-tracker-board-submission-acceptance.md)。
 
 ## 用这五个任务评审草图
 

@@ -39,12 +39,9 @@ vi.mock('@/flows/assistant/conversation', () => ({
   }),
 }))
 
-vi.mock('@/composition/experience/relations', () => ({
+vi.mock('@/modules/experience/public/sources', () => ({
   getExperienceRelations: vi.fn(),
   setExperienceRelations: vi.fn(),
-}))
-
-vi.mock('@/composition/experience/sources', () => ({
   readExperienceSourceMetadata: vi.fn(),
 }))
 

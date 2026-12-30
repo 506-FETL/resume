@@ -1,21 +1,20 @@
-import type { IconSvgElement } from '@hugeicons/react'
+import type { LucideIcon } from 'lucide-react'
 import {
-  AlarmClockIcon,
-  Brain02Icon,
-  CheckListIcon,
-  ComputerProgramming01Icon,
-  File02Icon,
-  HugeiconsIcon,
-  Image02Icon,
-  InformationCircleIcon,
-  Link01Icon,
-  Notification03Icon,
-  PackageOpenIcon,
-  SourceCodeCircleIcon,
-  SquareArrowUpRight02Icon,
-  Target02Icon,
-  ToolsIcon,
-} from '@/components/ui/icons'
+  AlarmClock,
+  Bell,
+  Brain,
+  Code,
+  FileText,
+  Image,
+  Info,
+  Link,
+  ListChecks,
+  PackageOpen,
+  SquareArrowOutUpRight,
+  SquareTerminal,
+  Target,
+  Wrench,
+} from 'lucide-react'
 
 export interface IconProps {
   size?: number
@@ -28,11 +27,10 @@ export interface IconProps {
 
 // Category-specific icons with colors
 export interface IconConfig {
-  icon: IconSvgElement | string
+  icon: LucideIcon | string
   bgColor: string
   bgColorLight?: string // Light mode background
   iconColor: string
-  isImage?: boolean
 }
 
 /**
@@ -66,163 +64,149 @@ const iconConfigs: Record<string, IconConfig> = {
     bgColor: 'bg-zinc-700',
     bgColorLight: 'bg-zinc-200',
     iconColor: 'text-zinc-200',
-    isImage: true,
   },
   google_calendar: {
     icon: '/images/icons/googlecalendar.webp',
     bgColor: 'bg-zinc-700',
     bgColorLight: 'bg-zinc-200',
     iconColor: 'text-zinc-200',
-    isImage: true,
   },
   github: {
     icon: '/images/icons/github.png',
     bgColor: 'bg-zinc-700',
     bgColorLight: 'bg-zinc-200',
     iconColor: 'text-zinc-200',
-    isImage: true,
   },
   linear: {
     icon: '/images/icons/linear.svg',
     bgColor: 'bg-zinc-700',
     bgColorLight: 'bg-zinc-200',
     iconColor: 'text-zinc-200',
-    isImage: true,
   },
   slack: {
     icon: '/images/icons/slack.svg',
     bgColor: 'bg-zinc-700',
     bgColorLight: 'bg-zinc-200',
     iconColor: 'text-zinc-200',
-    isImage: true,
   },
   google_docs: {
     icon: '/images/icons/google_docs.webp',
     bgColor: 'bg-zinc-700',
     bgColorLight: 'bg-zinc-200',
     iconColor: 'text-zinc-200',
-    isImage: true,
   },
   googlesheets: {
     icon: '/images/icons/googlesheets.webp',
     bgColor: 'bg-zinc-700',
     bgColorLight: 'bg-zinc-200',
     iconColor: 'text-zinc-200',
-    isImage: true,
   },
   search: {
     icon: '/images/icons/google.svg',
     bgColor: 'bg-zinc-700',
     bgColorLight: 'bg-zinc-200',
     iconColor: 'text-zinc-200',
-    isImage: true,
   },
   weather: {
     icon: '/images/icons/weather.webp',
     bgColor: 'bg-zinc-700',
     bgColorLight: 'bg-zinc-200',
     iconColor: 'text-zinc-200',
-    isImage: true,
   },
   notion: {
     icon: '/images/icons/notion.webp',
     bgColor: 'bg-zinc-700',
     bgColorLight: 'bg-zinc-200',
     iconColor: 'text-zinc-200',
-    isImage: true,
   },
   twitter: {
     icon: '/images/icons/twitter.webp',
     bgColor: 'bg-zinc-700',
     bgColorLight: 'bg-zinc-200',
     iconColor: 'text-zinc-200',
-    isImage: true,
   },
   linkedin: {
     icon: '/images/icons/linkedin.svg',
     bgColor: 'bg-zinc-700',
     bgColorLight: 'bg-zinc-200',
     iconColor: 'text-zinc-200',
-    isImage: true,
   },
   reddit: {
     icon: '/images/icons/reddit.svg',
     bgColor: 'bg-zinc-700',
     bgColorLight: 'bg-zinc-200',
     iconColor: 'text-zinc-200',
-    isImage: true,
   },
   figma: {
     icon: '/images/icons/figma.svg',
     bgColor: 'bg-zinc-800',
     bgColorLight: 'bg-zinc-200',
     iconColor: 'text-white',
-    isImage: true,
   },
 
-  // Category icons (use HugeIcons components)
+  // Category icons
   todos: {
-    icon: CheckListIcon,
+    icon: ListChecks,
     bgColor: 'bg-emerald-500/20 backdrop-blur',
     bgColorLight: 'bg-emerald-500/20',
     iconColor: 'text-emerald-400',
   },
   reminders: {
-    icon: AlarmClockIcon,
+    icon: AlarmClock,
     bgColor: 'bg-sky-500/20 backdrop-blur',
     bgColorLight: 'bg-sky-500/20',
     iconColor: 'text-blue-400',
   },
   documents: {
-    icon: File02Icon,
+    icon: FileText,
     bgColor: 'bg-orange-500/20 backdrop-blur',
     bgColorLight: 'bg-orange-500/20',
     iconColor: 'text-orange-400',
   },
   development: {
-    icon: SourceCodeCircleIcon,
+    icon: Code,
     bgColor: 'bg-sky-500/20 backdrop-blur',
     bgColorLight: 'bg-sky-500/20',
     iconColor: 'text-cyan-400',
   },
   memory: {
-    icon: Brain02Icon,
+    icon: Brain,
     bgColor: 'bg-indigo-500/20 backdrop-blur',
     bgColorLight: 'bg-indigo-500/20',
     iconColor: 'text-indigo-400',
   },
   creative: {
-    icon: Image02Icon,
+    icon: Image,
     bgColor: 'bg-pink-500/20 backdrop-blur',
     bgColorLight: 'bg-pink-500/20',
     iconColor: 'text-pink-400',
   },
   goal_tracking: {
-    icon: Target02Icon,
+    icon: Target,
     bgColor: 'bg-emerald-500/20 backdrop-blur',
     bgColorLight: 'bg-emerald-500/20',
     iconColor: 'text-emerald-400',
   },
   notifications: {
-    icon: Notification03Icon,
+    icon: Bell,
     bgColor: 'bg-yellow-500/20 backdrop-blur',
     bgColorLight: 'bg-yellow-500/20',
     iconColor: 'text-yellow-400',
   },
   support: {
-    icon: InformationCircleIcon,
+    icon: Info,
     bgColor: 'bg-sky-500/20 backdrop-blur',
     bgColorLight: 'bg-sky-500/20',
     iconColor: 'text-blue-400',
   },
   general: {
-    icon: InformationCircleIcon,
+    icon: Info,
     bgColor: 'bg-gray-500/20 backdrop-blur',
     bgColorLight: 'bg-gray-500/20',
     iconColor: 'text-gray-400',
   },
   integrations: {
-    icon: Link01Icon,
+    icon: Link,
     bgColor: 'bg-zinc-700',
     bgColorLight: 'bg-zinc-200',
     iconColor: 'text-zinc-200',
@@ -230,25 +214,25 @@ const iconConfigs: Record<string, IconConfig> = {
 
   // Agent tool call categories
   handoff: {
-    icon: SquareArrowUpRight02Icon,
+    icon: SquareArrowOutUpRight,
     bgColor: 'bg-sky-500/20 backdrop-blur',
     bgColorLight: 'bg-sky-500/20',
     iconColor: 'text-sky-400',
   },
   retrieve_tools: {
-    icon: PackageOpenIcon,
+    icon: PackageOpen,
     bgColor: 'bg-indigo-500/20 backdrop-blur',
     bgColorLight: 'bg-indigo-500/20',
     iconColor: 'text-indigo-400',
   },
   executor: {
-    icon: ComputerProgramming01Icon,
+    icon: SquareTerminal,
     bgColor: 'bg-teal-500/20 backdrop-blur',
     bgColorLight: 'bg-teal-500/20',
     iconColor: 'text-teal-400',
   },
   unknown: {
-    icon: ToolsIcon,
+    icon: Wrench,
     bgColor: 'bg-zinc-500/20 backdrop-blur',
     bgColorLight: 'bg-zinc-500/20',
     iconColor: 'text-zinc-400',
@@ -326,21 +310,25 @@ export function getToolCategoryIcon(
   }
 
   // Render image or component icon
-  const iconElement = config.isImage ? (
-    <img
-      alt={`${category} Icon`}
-      width={defaultProps.width}
-      height={defaultProps.height}
-      className={`${restProps.className || ''} aspect-square object-contain`}
-      src={config.icon as string}
-    />
-  ) : (
-    <HugeiconsIcon
-      icon={config.icon as IconSvgElement}
-      size={defaultProps.size}
-      className={restProps.className || config.iconColor}
-    />
-  )
+  const Icon = config.icon
+
+  const iconElement =
+    typeof Icon === 'string' ? (
+      <img
+        alt={`${category} Icon`}
+        width={defaultProps.width}
+        height={defaultProps.height}
+        className={`${restProps.className || ''} aspect-square object-contain`}
+        src={Icon}
+      />
+    ) : (
+      <Icon
+        strokeWidth={defaultProps.strokeWidth}
+        color={restProps.color}
+        size={defaultProps.size}
+        className={restProps.className || config.iconColor}
+      />
+    )
 
   // Return with or without background based on showBackground prop
   // Using dark: prefix for proper light/dark mode support

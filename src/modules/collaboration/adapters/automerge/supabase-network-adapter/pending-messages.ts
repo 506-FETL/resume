@@ -6,9 +6,9 @@ import {
 } from '@/modules/collaboration/domain/limits'
 
 interface SyncMessagePayload {
-  targetId: Message['targetId']
+  targetId?: Message['targetId']
   messageType: Message['type']
-  documentId: string | null
+  documentId?: string | null
   message: string
 }
 
@@ -28,7 +28,7 @@ export class PendingMessageBuffer {
     return this.messages.splice(0, PENDING_MESSAGE_FLUSH_LIMIT)
   }
 
-  enqueue(incoming: any) {
+  enqueue(incoming: Omit<PendingSyncMessage, 'timestamp'>) {
     const now = Date.now()
 
     this.messages = this.messages.filter(

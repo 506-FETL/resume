@@ -1,8 +1,7 @@
 import * as React from 'react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
-import { mergeProps } from '@base-ui/react/merge-props'
-import { useRender } from '@base-ui/react/use-render'
+import { Slot } from 'radix-ui'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
@@ -62,27 +61,27 @@ function Item({
   className,
   variant = 'default',
   size = 'default',
-  render,
+  asChild,
+  style,
   ...props
-}: useRender.ComponentProps<'div'> & VariantProps<typeof itemVariants>) {
+}: React.ComponentProps<'div'> &
+  VariantProps<typeof itemVariants> & { asChild?: boolean }) {
   const reduceMotion = useReducedMotion()
+  const Component = asChild ? Slot.Root : 'div'
 
-  return useRender({
-    defaultTagName: 'div',
-    props: mergeProps<'div'>(
-      {
-        className: cn(itemVariants({ variant, size, className })),
-        style: { transitionDuration: `${reduceMotion ? 0 : DURATION.fast}s` },
-      },
-      props,
-    ),
-    render,
-    state: {
-      slot: 'item',
-      variant,
-      size,
-    },
-  })
+  return (
+    <Component
+      data-slot='item'
+      className={cn(itemVariants({ variant, size, className }))}
+      data-variant={variant}
+      data-size={size}
+      style={{
+        transitionDuration: String(reduceMotion ? 0 : DURATION.fast) + 's',
+        ...style,
+      }}
+      {...props}
+    />
+  )
 }
 
 const itemMediaVariants = cva(

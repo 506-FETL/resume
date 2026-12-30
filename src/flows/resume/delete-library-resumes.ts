@@ -15,7 +15,7 @@ export async function prepareLibraryDeletion(targets: ResumeDeletionTarget[]) {
   if (!libraryAccountId) throw new Error('请先登录并重新选择简历。')
 
   const { readResumeDeletionImpact } =
-    await import('@/composition/resume/content/cloud-changes')
+    await import('@/modules/resume/public/cloud-changes')
 
   const impact = await readResumeDeletionImpact(libraryAccountId, ids)
 

@@ -1,11 +1,11 @@
 import { ReactNodeViewRenderer } from '@tiptap/react'
-import { ImageUploadSchema } from '@/composition/collaboration/images'
+import { ImageUploadSchema } from '@/modules/collaboration/public/editor'
 import { ImageUploadNode as ImageUploadNodeComponent } from '@/components/rich-text/node/image-upload-node/image-upload-node'
 
 export type {
   ImageUploadNodeOptions,
   UploadFunction,
-} from '@/composition/collaboration/images'
+} from '@/modules/collaboration/public/editor'
 
 export const ImageUploadNode = ImageUploadSchema.extend({
   addNodeView() {

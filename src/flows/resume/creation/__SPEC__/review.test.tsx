@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { load, save } from './draft-storage'
-import { DraftChanged } from '@/composition/creation/drafts'
+import { DraftChanged } from '@/modules/creation/public/drafts'
 import {
   act,
   cleanup,

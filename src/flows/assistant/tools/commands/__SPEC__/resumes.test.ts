@@ -48,10 +48,9 @@ const app = vi.hoisted(() => ({
   revision: 1,
 }))
 
-vi.mock('@/composition/resume/content/create', () => db)
-vi.mock('@/composition/resume/history/commands', () => db)
+vi.mock('@/modules/resume/public/creation', () => db)
 vi.mock('@/composition/template/resume-history', () => db)
-vi.mock('@/composition/resume/content/cloud-changes', () => access)
+vi.mock('@/modules/resume/public/cloud-changes', () => access)
 
 vi.mock('@/store/resume-library', () => ({
   default: {
@@ -72,8 +71,9 @@ vi.mock('@/store/resume/current', () => ({
   },
 }))
 
-vi.mock('@/composition/resume/history/versions', () => db)
-vi.mock('@/composition/resume/history/snapshot-hash', () => db)
+vi.mock('@/composition/resume/history/commands', () => db)
+vi.mock('@/modules/resume/public/history', () => db)
+vi.mock('@/modules/resume/public/snapshots', () => db)
 vi.mock('@/composition/optimization/lineage', () => db)
 vi.mock('@/composition/optimization/reports', () => db)
 vi.mock('@/flows/resume/access', () => access)
@@ -123,7 +123,7 @@ vi.mock('@/modules/resume/domain/history/build-snapshot', () => ({
   normalizeTags: () => [],
 }))
 
-vi.mock('@/composition/template/catalog', () => ({
+vi.mock('@/modules/template/public/catalog', () => ({
   resumeTemplateSource: { listTemplatePage: app.listTemplatePage },
 }))
 

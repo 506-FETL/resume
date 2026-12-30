@@ -187,7 +187,7 @@ function SkillSpecialtyForm({ className }: { className?: string }) {
                 <div className='grid min-w-0 grid-cols-1 gap-4 @2xl/panel:grid-cols-2 @5xl/panel:grid-cols-3'>
                   <AnimatePresence initial={false} mode='popLayout' propagate>
                     {fields.map((item, index) => {
-                      const hidden = form.watch(`skills.${index}.hidden` as any)
+                      const hidden = form.watch(`skills.${index}.hidden`)
 
                       return (
                         <PresenceDiv
@@ -237,7 +237,7 @@ function SkillSpecialtyForm({ className }: { className?: string }) {
                                   size='sm'
                                   onClick={() => {
                                     form.setValue(
-                                      `skills.${index}.hidden` as any,
+                                      `skills.${index}.hidden`,
                                       !hidden,
                                       { shouldDirty: true },
                                     )

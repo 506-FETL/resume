@@ -13,7 +13,7 @@ export function reportedUsage(stepUsage: LanguageModelUsage) {
 
   const details = stepUsage.raw?.completion_tokens_details
 
-  // DeepSeek SDK 会把缺失的推理用量补为 0，只有上游确实返回时才展示。
+  // SDK 可能把缺失的推理用量补为 0，只有上游确实返回时才展示。
   const reasoningTokens =
     details &&
     typeof details === 'object' &&

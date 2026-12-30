@@ -1,5 +1,8 @@
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
-import { useUserStore, type SupabaseUser } from '@/composition/identity/account'
+import {
+  useUserStore,
+  type SupabaseUser,
+} from '@/modules/identity/public/account'
 import {
   getTool,
   getTools,
@@ -23,8 +26,7 @@ const store = vi.hoisted(() => ({
   changeJobStatus: vi.fn(),
 }))
 
-vi.mock('@/composition/tracker/assistant-jobs', () => api)
-vi.mock('@/composition/tracker/creation', () => api)
+vi.mock('@/composition/tracker/jobs', () => api)
 vi.mock('@/store/tracker', () => ({ default: { getState: () => store } }))
 
 const job = {

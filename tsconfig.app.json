@@ -13,7 +13,7 @@
     "paths": {
       "@/*": ["./src/*"]
     },
-    "types": ["vite/client", "@testing-library/jest-dom/vitest"],
+    "types": ["node", "vite/client", "@testing-library/jest-dom/vitest"],
     "allowImportingTsExtensions": true,
 
     /* Linting */

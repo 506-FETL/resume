@@ -10,7 +10,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { listShareVersionOptions } from '@/composition/resume/catalog/share'
+import { listShareVersionOptions } from '@/modules/resume/public/catalog'
 import { useOptionPage } from '@/flows/resume/options/use-option-page'
 import { versionOptionPages } from '@/flows/resume/options/pages'
 import {

@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { ReadCache } from '@/lib/data/read-cache'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
 import type { AssistantJobOverview } from '@/modules/tracker/contracts/reads'
-import { listAssistantJobOverviews } from '@/composition/tracker/assistant-jobs'
+import { listAssistantJobOverviews } from '@/composition/tracker/jobs'
 import useTrackerStore from '@/store/tracker'
 import useUserStore from '@/store/user'
 

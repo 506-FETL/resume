@@ -76,6 +76,7 @@ test('图片预览缩放有下限，关闭回焦，替换与卸载分别释放�
 
 test('表格读取和分页失败可重试，单元格合并保留，图片和样式移除，切表时不混入上一页', async () => {
   let visible!: () => void
+  const observe = vi.fn()
 
   vi.stubGlobal(
     'IntersectionObserver',
@@ -83,7 +84,7 @@ test('表格读取和分页失败可重试，单元格合并保留，图片和�
       constructor(fn: (entries: unknown[]) => void) {
         visible = () => fn([{ isIntersecting: true }])
       }
-      observe() {}
+      observe = observe
       disconnect() {}
     },
   )
@@ -120,6 +121,7 @@ test('表格读取和分页失败可重试，单元格合并保留，图片和�
   expect(cell).toHaveAttribute('colspan', '2')
   expect(cell).not.toHaveAttribute('style')
   expect(cell.querySelector('img')).toBeNull()
+  await waitFor(() => expect(observe).toHaveBeenCalled())
   act(visible)
   await screen.findByText('第二行')
   expect(session.preview).toHaveBeenLastCalledWith('收入', 1)

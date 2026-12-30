@@ -1,15 +1,6 @@
 import type { ViewMode } from '@/modules/tracker/contracts/jobs'
 import { Building2, MapPin } from 'lucide-react'
-import { useState } from 'react'
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from '@/components/ui/combobox'
-import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { DURATION } from '@/lib/motion'
+import { TrackerCombobox } from '../../tracker-combobox'
 import { cn } from '@/lib/utils'
 import { COMMON_CITIES, COMMON_POSITIONS } from '../../../../const'
 import { CompanyLogo } from '../../../company-logo'
@@ -32,42 +23,18 @@ function JobCombobox({
 }: FieldProps & { field: 'position' | 'location' }) {
   const title = field === 'position'
   const label = title ? '职位名称' : '工作地点'
-  const value = model.formData[field]
-  const reduce = useReducedMotion()
-  const [open, setOpen] = useState(false)
-  const options = title ? COMMON_POSITIONS : COMMON_CITIES
-  const query = value.trim().toLocaleLowerCase()
-
-  const matches = options.filter((item) =>
-    item.toLocaleLowerCase().includes(query),
-  )
 
   return (
-    <Combobox
-      items={options}
-      filteredItems={matches}
-      open={open && matches.length > 0}
-      onOpenChange={setOpen}
-      inputValue={value}
-      value={value || null}
-      onInputValueChange={(input, details) => {
-        if (details.reason === 'input-change') model.handleChange(field, input)
-      }}
-      onValueChange={(next) => {
-        if (next !== null) model.handleChange(field, next)
-      }}
-    >
-      <ComboboxInput
-        onBlur={() => {
-          if (!matches.length) setOpen(false)
-        }}
-        aria-label={label}
-        id={`${model.mode}-${field}`}
-        aria-required={title || undefined}
-        placeholder={label}
-        showTrigger={false}
-        disabled={model.submitting}
-        className={cn(
+    <TrackerCombobox
+      id={field}
+      value={model.formData[field]}
+      options={title ? COMMON_POSITIONS : COMMON_CITIES}
+      placeholder={label}
+      onChange={(value) => model.handleChange(field, value)}
+      compact={{
+        id: `${model.mode}-${field}`,
+        disabled: model.submitting,
+        className: cn(
           fieldStyle,
           '[&>[data-slot=input-group-addon]]:hidden',
           title
@@ -75,21 +42,9 @@ function JobCombobox({
               ? 'h-6 [&>input]:text-[15px]! [&>input]:font-semibold'
               : 'h-8 [&>input]:text-[21px]! [&>input]:font-semibold [&>input]:tracking-tight @min-[43rem]/detail:h-9 @min-[43rem]/detail:[&>input]:text-2xl!'
             : 'h-7 w-36 max-w-full [&>input]:text-[13px]! [&>input]:text-foreground/75',
-        )}
-      />
-      <ComboboxContent
-        className='min-w-52'
-        style={{ animationDuration: `${reduce ? 0 : DURATION.fast}s` }}
-      >
-        <ComboboxList>
-          {(option: string) => (
-            <ComboboxItem key={option} value={option}>
-              {option}
-            </ComboboxItem>
-          )}
-        </ComboboxList>
-      </ComboboxContent>
-    </Combobox>
+        ),
+      }}
+    />
   )
 }
 

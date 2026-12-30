@@ -31,10 +31,13 @@ vi.mock('@/lib/transport/supabase/client', () => ({
   default: { channel: refs.channel },
 }))
 
-vi.mock(import('@/composition/collaboration/channel'), async (original) => ({
-  ...(await original()),
-  createRealtimeUserId: () => 1,
-}))
+vi.mock(
+  import('@/composition/collaboration/connections'),
+  async (original) => ({
+    ...(await original()),
+    createRealtimeUserId: () => 1,
+  }),
+)
 
 vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => refs.reduced,

@@ -4,13 +4,7 @@ import { Building2, MapPin, SlidersHorizontal, X } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from '@/components/ui/combobox'
+import { Combobox } from '@/components/ui/combobox'
 import {
   Popover,
   PopoverAnchor,
@@ -201,28 +195,26 @@ function FilterPanel({ close }: { close: () => void }) {
           地点
         </label>
         <Combobox
-          items={locations}
-          value={location || null}
-          inputValue={location}
-          onInputValueChange={setLocation}
-          onValueChange={(next) => setLocation(next ?? '')}
-        >
-          <ComboboxInput
-            id='tracker-location-filter'
-            className={pickerStyle}
-            placeholder='全部地点'
-            showClear
-          />
-          <ComboboxContent>
-            <ComboboxList>
-              {(item: string) => (
-                <ComboboxItem key={item} value={item}>
-                  {item}
-                </ComboboxItem>
-              )}
-            </ComboboxList>
-          </ComboboxContent>
-        </Combobox>
+          className={pickerStyle}
+          input={{
+            id: 'tracker-location-filter',
+            value: location,
+            placeholder: '全部地点',
+            onChange: (event) => setLocation(event.target.value),
+          }}
+          onClear={() => setLocation('')}
+          empty={null}
+          items={locations
+            .filter((item) =>
+              item.toLowerCase().includes(location.trim().toLowerCase()),
+            )
+            .map((item) => ({
+              value: item,
+              label: item,
+              selected: item === location,
+              onSelect: () => setLocation(item),
+            }))}
+        />
       </div>
       <div className='flex items-center justify-between'>
         <Button
@@ -298,7 +290,11 @@ export default function FilterMenu() {
             event.preventDefault()
         }}
         onEscapeKeyDown={(event) => {
-          if (document.querySelector('[data-slot=combobox-content][data-open]'))
+          if (
+            document.querySelector(
+              '[data-slot=combobox-content][data-state=open]',
+            )
+          )
             event.preventDefault()
         }}
       >

@@ -1,63 +1,31 @@
+import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { isDeepStrictEqual } from 'node:util'
-import {
-  existsSync,
-  readdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-} from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import {
-  databaseFiles,
-  edgePlan,
-  functionTree,
-  inventory,
-  ledgerDigest,
-  pendingFiles,
-  requireState,
-  verifyDryRun,
-} from './gates.mjs'
+import { readFileSync, readdirSync, existsSync } from 'node:fs'
+import { posix } from 'node:path'
+import { checkPending } from './migration-policy.mjs'
+import { migrationFiles } from './migrations.mjs'
+import { checkMain, git } from './git.mjs'
 
-export const ledgerQuery =
-  "select version,name,encode(sha256(convert_to(to_json(statements)::text,'UTF8')),'hex') as digest from supabase_migrations.schema_migrations order by version"
+export function verifyDryRun(plan, pending) {
+  assert(
+    plan.dryRun === true &&
+      Array.isArray(plan.migrations) &&
+      Array.isArray(plan.roles) &&
+      plan.roles.length === 0 &&
+      Array.isArray(plan.seeds) &&
+      plan.seeds.length === 0,
+    '迁移预演异常',
+  )
 
-export function command(binary, args, env = {}, cwd = process.cwd()) {
-  const { PATH, HOME, RUNNER_TEMP } = process.env
-
-  try {
-    return execFileSync(binary, args, {
-      cwd,
-      env: { PATH, HOME, RUNNER_TEMP, CI: 'true', ...env },
-      encoding: 'utf8',
-      timeout: 600000,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      maxBuffer: 32 * 1024 * 1024,
-    }).trim()
-  } catch {
-    // CLI 的 stderr 可能含连接串、临时令牌或数据库记录。
-    throw new Error(
-      binary + ' ' + args.slice(0, 2).join(' ') + ' 未完成，请先核对实际状态',
-    )
-  }
-}
-
-export function linkProduction(env) {
-  const ref = env.SUPABASE_PROJECT_REF
-
-  requireState(/^[a-z]{20}$/.test(ref), '生产 Supabase 目标无效')
-
-  // 首次 link 返回的环境可能仍是 unverified，必须再读取默认分支确认。
-  const linked = JSON.parse(
-    command(
-      'supabase',
-      ['link', '--project-ref', ref, '--yes', '--output-format', 'json'],
-      { SUPABASE_ACCESS_TOKEN: env.SUPABASE_ACCESS_TOKEN },
+  const files = plan.migrations.map((item) =>
+    posix.basename(
+      typeof item === 'string'
+        ? item
+        : (item.path ?? item.file ?? item.name ?? ''),
     ),
   )
 
-  verifyLink(linked, ref, remoteCLI(env)(['branches', 'list']))
+  assert.deepEqual(files, pending, '预演清单与批准的迁移不符')
 }
 
 export function verifyLink(linked, ref, project) {
@@ -65,7 +33,7 @@ export function verifyLink(linked, ref, project) {
     (branch) => branch.is_default === true,
   )
 
-  requireState(
+  assert(
     linked.project_ref === ref &&
       linked.target?.project_ref === ref &&
       ['production', 'unverified'].includes(linked.target.environment) &&
@@ -78,211 +46,174 @@ export function verifyLink(linked, ref, project) {
   )
 }
 
-export function remoteCLI(env) {
-  const ref = env.SUPABASE_PROJECT_REF
+const env = process.env
+const ref = env.SUPABASE_PROJECT_REF
 
-  requireState(/^[a-z]{20}$/.test(ref), '生产 Supabase 目标无效')
+// CLI 的原始错误可能携带数据库连接串或业务记录。
+function cli(...args) {
+  const { PATH, HOME, SUPABASE_ACCESS_TOKEN } = env
 
-  // CLI 用项目令牌申请临时登录角色，不把长期数据库密码交给 runner。
-  const credentials = { SUPABASE_ACCESS_TOKEN: env.SUPABASE_ACCESS_TOKEN }
-
-  return (args, cwd) => {
-    const result = JSON.parse(
-      command(
-        'supabase',
-        [...args, '--remote=' + ref, '--output-format', 'json'],
-        credentials,
-        cwd,
-      ),
-    )
-
-    if (
-      args[1] === 'query' &&
-      args.includes('--read-only') &&
-      Array.isArray(result)
-    )
-      return { rows: result }
-    // 3.4.0 的只读 SQL 仅返回 rows。临时目录下载包会标为 unverified，
-    // 仅接受指向已在原目录确认过的项目的包，并在下载前后重新读取函数版本。
-    if (args[1] === 'query') {
-      requireState(
-        args.includes('--read-only') && Array.isArray(result.rows),
-        '未返回只读查询数据',
-      )
-    } else if (args[1] === 'download') {
-      requireState(
-        result.project_ref === ref && result.target?.project_ref === ref,
-        '下载项目不一致',
-      )
-    } else {
-      requireState(
-        result.target?.project_ref === ref &&
-          result.target.environment === 'production',
-        'Supabase 返回的目标不符',
-      )
-    }
-
-    return result
-  }
-}
-
-export function functionVersions(entries, read) {
-  return Object.fromEntries(
-    entries.map((fn) => {
-      const slug = fn.slug
-
-      requireState(
-        /^[a-z0-9-]+$/.test(slug) &&
-          fn.entrypoint_path?.endsWith('/' + slug + '/index.ts') &&
-          !fn.import_map,
-        'Edge 入口或导入映射异常',
-      )
-
-      return [
-        slug,
-        {
-          tree: functionTree(slug, read),
-          jwt: fn.verify_jwt,
-          version: fn.version,
-          bundle: fn.ezbr_sha256,
-          status: fn.status,
-        },
-      ]
-    }),
-  )
-}
-
-export function readFunctions(remote, only) {
-  const directory = mkdtempSync(join(tmpdir(), 'gresume-verify-'))
+  assert(SUPABASE_ACCESS_TOKEN && /^[a-z]{20}$/.test(ref), '缺少 Supabase 配置')
 
   try {
-    const list = () =>
-      remote(['functions', 'list']).functions.filter(
-        (fn) => !only || fn.slug === only,
-      )
+    const raw = execFileSync('supabase', [...args, '--output-format', 'json'], {
+      env: { PATH, HOME, SUPABASE_ACCESS_TOKEN, CI: 'true' },
+      encoding: 'utf8',
+      stdio: 'pipe',
+    })
 
-    const first = list()
-
-    requireState(first.length > 0, '函数列表为空')
-
-    const live = {}
-
-    for (const fn of first) {
-      requireState(/^[a-z0-9-]+$/.test(fn.slug), '函数名异常')
-
-      const folder = mkdtempSync(join(directory, 'function-'))
-
-      // 同一个 shared 文件在部分成功的两份线上包中可能不是同一版。
-      remote(['functions', 'download', fn.slug, '--use-api'], folder)
-
-      Object.assign(
-        live,
-        functionVersions([fn], (path) =>
-          readFileSync(join(folder, path), 'utf8'),
-        ),
-      )
-    }
-
-    const after = list()
-
-    requireState(
-      after.length === first.length &&
-        after.every(
-          (x) =>
-            live[x.slug]?.version === x.version &&
-            live[x.slug]?.bundle === x.ezbr_sha256 &&
-            x.status === 'ACTIVE',
-        ),
-      '读取期间函数已被替换',
+    return JSON.parse(raw)
+  } catch {
+    throw new Error(
+      'Supabase ' + args.slice(0, 2).join(' ') + ' 失败，请核对生产状态',
     )
-
-    return live
-  } finally {
-    rmSync(directory, { recursive: true, force: true })
   }
 }
 
-export function snapshot(files, rows, functions) {
-  return {
-    count: files.length,
-    latest: files.at(-1).version,
-    files: ledgerDigest(files),
-    ledger: ledgerDigest(rows),
-    functions,
+function remote(...args) {
+  const result = cli(...args, '--remote=' + ref)
+
+  if (args[1] === 'query') {
+    const rows = Array.isArray(result) ? result : result.rows
+
+    assert(Array.isArray(rows), '迁移记录无效')
+
+    return rows
+  }
+
+  assert(
+    result.target?.project_ref === ref &&
+      result.target.environment === 'production',
+    'Supabase 返回的项目不符',
+  )
+
+  return result
+}
+
+export function pendingFiles(files, rows) {
+  assert(
+    rows.length &&
+      rows.length <= files.length &&
+      rows.every(
+        ({ version, name }, i) => files[i] === version + '_' + name + '.sql',
+      ),
+    '线上迁移与仓库分叉，先找回原始 SQL',
+  )
+
+  return files.slice(rows.length)
+}
+
+export function edgePlan(paths, slugs) {
+  const changed = new Set(paths.map((path) => path.split('/')[2]))
+
+  for (const name of changed)
+    assert(name === 'shared' || slugs.includes(name), '函数增删须单独审核')
+
+  return slugs.filter((name) => changed.has('shared') || changed.has(name))
+}
+
+function inventory() {
+  const config = readFileSync('supabase/config.toml', 'utf8')
+
+  const jwt = Object.fromEntries(
+    [
+      ...config.matchAll(
+        /^\[functions\.([a-z0-9-]+)\]\s*\nverify_jwt\s*=\s*(true|false)\s*$/gm,
+      ),
+    ].map(([, slug, value]) => [slug, value === 'true']),
+  )
+
+  const slugs = readdirSync('supabase/functions').filter((slug) =>
+    existsSync('supabase/functions/' + slug + '/index.ts'),
+  )
+
+  assert(
+    slugs.length &&
+      slugs.length === Object.keys(jwt).length &&
+      slugs.every((slug) => slug in jwt),
+    '函数入口与鉴权配置不符',
+  )
+
+  return { slugs, jwt }
+}
+
+export function checkFunctions(list, { slugs, jwt }) {
+  assert(Array.isArray(list) && list.length === slugs.length, '函数清单不符')
+
+  for (const slug of slugs) {
+    const fn = list.find((item) => item.slug === slug)
+
+    assert(
+      fn?.status === 'ACTIVE' &&
+        fn.verify_jwt === jwt[slug] &&
+        Number.isSafeInteger(fn.version) &&
+        fn.version > 0,
+      '函数版本、状态或鉴权不符 ' + slug,
+    )
+
+    process.stdout.write(slug + ' v' + fn.version + '\n')
   }
 }
 
-export function backend(remote, base, rehearsal) {
-  const files = databaseFiles()
-  const target = inventory((path) => readFileSync(path, 'utf8'))
+export function database(call = remote, guard = checkMain) {
+  const files = migrationFiles()
 
-  const entries = readdirSync('supabase/functions').filter((name) =>
-    existsSync('supabase/functions/' + name + '/index.ts'),
-  )
-
-  requireState(
-    isDeepStrictEqual(entries.sort(), Object.keys(target).sort()),
-    '函数目录与 config.toml 不一致',
-  )
-
-  const rows = () => remote(['db', 'query', '--read-only', ledgerQuery]).rows
-
-  const plan = () => {
-    const ledger = rows()
-    const pending = pendingFiles(files, ledger, base, rehearsal.rows)
-
-    verifyDryRun(remote(['db', 'push', '--dry-run', '--skip-vault']), pending)
-
-    return { ledger, pending }
-  }
-
-  function inspect() {
-    const db = plan()
-    const live = readFunctions(remote)
-    const functions = edgePlan(base.functions, target, live)
-
-    return { ...db, functions, live }
-  }
-
-  function verify() {
-    const state = inspect()
-
-    requireState(
-      state.pending.length === 0 && state.functions.length === 0,
-      '数据库或 Edge 仍有未完成变更',
+  const applied = () =>
+    call(
+      'db',
+      'query',
+      '--read-only',
+      'select version,name from supabase_migrations.schema_migrations order by version',
     )
 
-    return snapshot(files, state.ledger, state.live)
-  }
+  const pending = pendingFiles(files, applied())
 
-  async function upgrade(state, checkpoint) {
-    if (state.pending.length) {
-      requireState(
-        JSON.stringify(plan().pending) === JSON.stringify(state.pending),
-        '迁移预演已变化',
-      )
+  verifyDryRun(call('db', 'push', '--dry-run', '--skip-vault'), pending)
 
-      await checkpoint('database')
-      remote(['db', 'push', '--skip-vault', '--yes'])
-      requireState(plan().pending.length === 0, '迁移未完成，禁止更新 Edge')
+  checkPending(pending)
+
+  process.stdout.write('待执行迁移 ' + pending.length + '\n')
+
+  if (!pending.length) return
+
+  guard()
+  call('db', 'push', '--skip-vault', '--yes')
+  assert(!pendingFiles(files, applied()).length, '迁移未完成，停止更新函数')
+}
+
+if (import.meta.main) {
+  const step = process.argv[2]
+  const functions = inventory()
+
+  const inspect = () =>
+    checkFunctions(remote('functions', 'list').functions, functions)
+
+  checkMain()
+
+  if (step === 'database') {
+    verifyLink(
+      cli('link', '--project-ref', ref, '--yes'),
+      ref,
+      remote('branches', 'list'),
+    )
+
+    inspect()
+    database()
+  } else {
+    assert(
+      step === 'edge' && /^[a-f0-9]{40}$/.test(env.BASE_SHA),
+      '缺少正式提交基线',
+    )
+
+    const args = ['--no-renames', '--name-only', '-z', env.BASE_SHA, 'HEAD']
+    const diff = git('diff', ...args, '--', 'supabase/functions/')
+    const names = edgePlan(diff.split('\0').filter(Boolean), functions.slugs)
+
+    process.stdout.write('待部署函数 ' + names.length + '\n')
+
+    if (names.length) {
+      remote('functions', 'deploy', ...names, '--use-api', '--yes')
+      inspect()
     }
-
-    for (const slug of state.functions) {
-      await checkpoint('edge-' + slug)
-      remote(['functions', 'deploy', slug, '--use-api', '--yes'])
-
-      const current = readFunctions(remote, slug)
-
-      requireState(
-        edgePlan(
-          { [slug]: base.functions[slug] },
-          { [slug]: target[slug] },
-          current,
-        ).length === 0,
-        '函数发布未生效 ' + slug,
-      )
-    }
   }
-
-  return { inspect, verify, upgrade }
 }

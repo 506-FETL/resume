@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import type { CommentMutationReceipt } from '@/modules/review/contracts/session'
 import { isCommentError } from '@/modules/review/contracts/errors'
-import { beginCommentPerformance } from '@/composition/review/performance'
+import { beginCommentPerformance } from '@/composition/review/comment-cache'
 import { useResumeCommentContext } from '../../context'
 import type { CommentMutationSnapshot } from '@/modules/review/ui/store/types'
 import { CommentScopeChangedError } from './helpers'

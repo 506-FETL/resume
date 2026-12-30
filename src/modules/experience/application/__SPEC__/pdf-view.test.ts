@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { extractPdf } from '@/modules/import/adapters/extract/pdf'
-import { readExperienceFile } from '../../adapters/read-file'
+import { readExperienceFile } from '../../public/read-file'
 import { renderExperienceFileView as render } from '../../adapters/file-view/render'
 import { readPdfPage } from '../../adapters/file-view/pdf'
 

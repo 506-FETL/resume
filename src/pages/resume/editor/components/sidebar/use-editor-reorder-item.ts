@@ -21,7 +21,6 @@ export function useEditorReorderItem(
     dragControls: drag,
     dragMomentum: false,
     'data-sort-id': id,
-    'data-base-ui-swipe-ignore': '',
     layout: 'position' as const,
     whileDrag: {
       zIndex: 10,

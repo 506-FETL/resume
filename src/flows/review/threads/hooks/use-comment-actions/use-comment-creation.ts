@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { isCommentError } from '@/modules/review/contracts/errors'
-import { beginCommentPerformance } from '@/composition/review/performance'
+import { beginCommentPerformance } from '@/composition/review/comment-cache'
 import { useResumeCommentContext } from '../../context'
 import type {
   PendingCommentCreation,

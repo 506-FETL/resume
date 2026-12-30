@@ -2,16 +2,16 @@
 
 import type { FC } from 'react'
 import {
-  Archive01Icon,
-  Cancel01Icon,
-  DocumentCodeIcon,
-  File01Icon,
-  HugeiconsIcon,
-  Image01Icon,
-  MusicNote01Icon,
-  Txt01Icon,
-  Video01Icon,
-} from '@/components/ui/icons'
+  Archive,
+  File,
+  FileCode,
+  FileSpreadsheet,
+  FileText,
+  Image as ImageIcon,
+  Music,
+  Video,
+  X,
+} from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 
@@ -43,8 +43,7 @@ const getFileIcon = (fileType: string, fileName: string) => {
   // Image files
   if (fileType.startsWith('image/'))
     return (
-      <HugeiconsIcon
-        icon={Image01Icon}
+      <ImageIcon
         size={iconSize}
         className='text-emerald-500 dark:text-emerald-400'
       />
@@ -53,11 +52,7 @@ const getFileIcon = (fileType: string, fileName: string) => {
   // Document files
   if (fileType === 'application/pdf' || extension === 'pdf')
     return (
-      <HugeiconsIcon
-        icon={Txt01Icon}
-        size={iconSize}
-        className='text-red-500 dark:text-red-400'
-      />
+      <FileText size={iconSize} className='text-red-500 dark:text-red-400' />
     )
 
   if (
@@ -66,11 +61,7 @@ const getFileIcon = (fileType: string, fileName: string) => {
     fileType.includes('msword')
   )
     return (
-      <HugeiconsIcon
-        icon={Txt01Icon}
-        size={iconSize}
-        className='text-blue-500 dark:text-blue-400'
-      />
+      <FileText size={iconSize} className='text-blue-500 dark:text-blue-400' />
     )
 
   // Spreadsheet files
@@ -80,8 +71,7 @@ const getFileIcon = (fileType: string, fileName: string) => {
     fileType.includes('excel')
   )
     return (
-      <HugeiconsIcon
-        icon={Txt01Icon}
+      <FileSpreadsheet
         size={iconSize}
         className='text-green-500 dark:text-green-400'
       />
@@ -90,11 +80,7 @@ const getFileIcon = (fileType: string, fileName: string) => {
   // Code/text files
   if (['txt', 'md'].includes(extension) || fileType === 'text/plain')
     return (
-      <HugeiconsIcon
-        icon={Txt01Icon}
-        size={iconSize}
-        className='text-zinc-500 dark:text-zinc-400'
-      />
+      <FileText size={iconSize} className='text-zinc-500 dark:text-zinc-400' />
     )
 
   if (
@@ -114,8 +100,7 @@ const getFileIcon = (fileType: string, fileName: string) => {
     fileType.includes('typescript')
   )
     return (
-      <HugeiconsIcon
-        icon={DocumentCodeIcon}
+      <FileCode
         size={iconSize}
         className='text-yellow-500 dark:text-yellow-400'
       />
@@ -123,11 +108,7 @@ const getFileIcon = (fileType: string, fileName: string) => {
 
   if (['json', 'xml', 'yaml', 'yml'].includes(extension))
     return (
-      <HugeiconsIcon
-        icon={DocumentCodeIcon}
-        size={iconSize}
-        className='text-zinc-500 dark:text-zinc-400'
-      />
+      <FileCode size={iconSize} className='text-zinc-500 dark:text-zinc-400' />
     )
 
   // Media files
@@ -136,11 +117,7 @@ const getFileIcon = (fileType: string, fileName: string) => {
     ['mp4', 'avi', 'mov', 'mkv'].includes(extension)
   )
     return (
-      <HugeiconsIcon
-        icon={Video01Icon}
-        size={iconSize}
-        className='text-purple-500 dark:text-purple-400'
-      />
+      <Video size={iconSize} className='text-purple-500 dark:text-purple-400' />
     )
 
   if (
@@ -148,11 +125,7 @@ const getFileIcon = (fileType: string, fileName: string) => {
     ['mp3', 'wav', 'ogg'].includes(extension)
   )
     return (
-      <HugeiconsIcon
-        icon={MusicNote01Icon}
-        size={iconSize}
-        className='text-pink-500 dark:text-pink-400'
-      />
+      <Music size={iconSize} className='text-pink-500 dark:text-pink-400' />
     )
 
   // Archive files
@@ -162,21 +135,11 @@ const getFileIcon = (fileType: string, fileName: string) => {
     fileType.includes('compressed')
   )
     return (
-      <HugeiconsIcon
-        icon={Archive01Icon}
-        size={iconSize}
-        className='text-amber-500 dark:text-amber-400'
-      />
+      <Archive size={iconSize} className='text-amber-500 dark:text-amber-400' />
     )
 
   // Default fallback
-  return (
-    <HugeiconsIcon
-      icon={File01Icon}
-      size={iconSize}
-      className='text-zinc-500 dark:text-zinc-400'
-    />
-  )
+  return <File size={iconSize} className='text-zinc-500 dark:text-zinc-400' />
 }
 
 const getFormattedFileType = (fileType: string, fileName: string): string => {
@@ -253,11 +216,7 @@ export const FilePreview: FC<FilePreviewProps> = ({
                 )}
                 aria-label={`Remove ${file.name}`}
               >
-                <HugeiconsIcon
-                  icon={Cancel01Icon}
-                  size={10}
-                  className='text-white'
-                />
+                <X size={10} className='text-white' />
               </button>
             )}
 

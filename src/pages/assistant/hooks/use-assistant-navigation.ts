@@ -8,12 +8,12 @@ import {
   resolveAssistantReturnPath,
 } from '@/routes/assistant/navigation'
 import type { ConversationRemovalIntent } from '@/modules/assistant/contracts/history'
-import { deleteConversation } from '@/composition/assistant/delete-conversation'
 import {
+  deleteConversation,
   getHistoricalMessage,
   listMessages,
   loadConversationSummary,
-} from '@/composition/assistant/history'
+} from '@/composition/assistant/conversations'
 import { CONVERSATION_BOTTOM_TARGET } from '../const'
 import {
   loadAssistantMessages,

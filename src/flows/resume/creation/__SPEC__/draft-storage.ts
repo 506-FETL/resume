@@ -7,8 +7,8 @@ const { load, save } = vi.hoisted(() => ({
     .mockResolvedValue(undefined),
 }))
 
-vi.mock('@/composition/creation/drafts', async (original) => ({
-  ...(await original<typeof import('@/composition/creation/drafts')>()),
+vi.mock('@/modules/creation/public/drafts', async (original) => ({
+  ...(await original<typeof import('@/modules/creation/public/drafts')>()),
   openImportDraft: async (scope: string) => ({
     draft: await load(scope),
     save: (value: unknown) => save(scope, value),

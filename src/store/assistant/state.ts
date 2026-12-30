@@ -18,6 +18,7 @@ import {
   ASSISTANT_CANVAS_TAB_STORAGE_KEY,
   ASSISTANT_CANVAS_WIDTH_STORAGE_KEY,
   ASSISTANT_DEEP_THINKING_STORAGE_KEY,
+  ASSISTANT_WINTER_SCENE_STORAGE_KEY,
   CANVAS_MAX_WIDTH,
   CANVAS_MIN_WIDTH,
   CANVAS_TABS,
@@ -70,6 +71,7 @@ export interface AssistantStore extends ComposerSlice, HistorySlice {
   loadingMessages: boolean
   searchOpen: boolean
   deepThinking: boolean
+  winterScene: boolean
   canvasOpen: boolean
   layoutMode: AssistantLayoutMode
   availableWidth: number
@@ -119,6 +121,7 @@ export interface AssistantStore extends ComposerSlice, HistorySlice {
   setLoadingMessages: (value: boolean) => void
   setSearchOpen: (open: boolean) => void
   setDeepThinking: (v: boolean) => void
+  setWinterScene: (v: boolean) => void
   setCanvasOpen: (v: boolean) => void
   setCanvasWidth: (px: number) => void
   setCanvasMobileOpen: (v: boolean) => void
@@ -157,6 +160,7 @@ const useAssistantStore = create<AssistantStore>()((set, get, api) => ({
   loadingMessages: false,
   searchOpen: false,
   deepThinking: readStoredBoolean(ASSISTANT_DEEP_THINKING_STORAGE_KEY, false),
+  winterScene: readStoredBoolean(ASSISTANT_WINTER_SCENE_STORAGE_KEY, true),
   canvasOpen: initialCanvasPreferences.open,
   layoutMode: 'drawer',
   availableWidth: 0,
@@ -268,6 +272,10 @@ const useAssistantStore = create<AssistantStore>()((set, get, api) => ({
   setDeepThinking: (v) => {
     writeStoredBoolean(ASSISTANT_DEEP_THINKING_STORAGE_KEY, v)
     set({ deepThinking: v })
+  },
+  setWinterScene: (v) => {
+    writeStoredBoolean(ASSISTANT_WINTER_SCENE_STORAGE_KEY, v)
+    set({ winterScene: v })
   },
   setCanvasOpen: (v) => {
     writeStoredBoolean(ASSISTANT_CANVAS_STORAGE_KEY, v)

@@ -69,6 +69,7 @@ test('按首次响应锁定版本，下一页失败保留原文，重试按段�
 
 test('连续阅读在底部进入视口时续读，切换资料取消请求并忽略旧结果', async () => {
   let intersect!: () => void
+  const observe = vi.fn()
   const disconnect = vi.fn()
 
   vi.stubGlobal(
@@ -77,7 +78,7 @@ test('连续阅读在底部进入视口时续读，切换资料取消请求并�
       constructor(callback: (entries: unknown[]) => void) {
         intersect = () => callback([{ isIntersecting: true }])
       }
-      observe() {}
+      observe = observe
       disconnect = disconnect
     },
   )
@@ -98,6 +99,10 @@ test('连续阅读在底部进入视口时续读，切换资料取消请求并�
   )
 
   await screen.findByText(first.text)
+
+  const more = await screen.findByRole('button', { name: '继续读取原文' })
+
+  await waitFor(() => expect(observe).toHaveBeenCalledWith(more))
   act(intersect)
   expect(content.mock.calls[1][0].offset).toBe(1)
   rerender(<ExperienceSourceReader sourceId='b' continuous />)

@@ -1,5 +1,5 @@
 import { Lock } from 'lucide-react'
-import { accountIdentity } from '@/composition/identity/account'
+import { accountIdentity } from '@/modules/identity/public/account'
 import React, { useCallback, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { changePassword } from '@/composition/identity/password'
+import { changePassword } from '@/composition/identity/profile'
 import { Spinner } from '@/components/ui/spinner'
 
 export function UpdatePasswordDialog() {

@@ -18,8 +18,8 @@ import {
   getCompanySummaryById,
   listAssistantJobs,
   listAssistantJobOverviews,
-} from '@/composition/tracker/assistant-jobs'
-import { listJobOptions } from '@/composition/tracker/job-options'
+} from '@/composition/tracker/jobs'
+import { listJobOptions } from '@/modules/tracker/public/job-options'
 import {
   getTrackerJobCounts,
   getTrackerJobPage,

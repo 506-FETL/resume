@@ -1,0 +1,182 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import pg from 'libpg-query'
+
+await pg.loadModule()
+
+const names = (parts) => parts.map((part) => part.String.sval)
+const table = (ref) => JSON.stringify([ref.schemaname, ref.relname])
+
+// PostgreSQL 按输入参数类型区分重载。参数名、OUT 列和类型长度不参与匹配。
+function signature(name, types) {
+  return JSON.stringify([
+    names(name),
+    types.map((type) => [names(type.names), !!type.arrayBounds]),
+  ])
+}
+
+function allowedGrant(grant, { functions, tables, columns }) {
+  if (grant.targtype !== 'ACL_TARGET_OBJECT' || grant.grant_option) return false
+
+  const { is_grant: granting, privileges } = grant
+
+  if (
+    granting &&
+    !grant.grantees.every(({ RoleSpec }) =>
+      ['authenticated', 'service_role'].includes(RoleSpec.rolename),
+    )
+  )
+    return false
+
+  return grant.objects.every(({ ObjectWithArgs: fn, RangeVar: ref }) => {
+    if (grant.objtype === 'OBJECT_FUNCTION') {
+      const args = (fn.objargs ?? []).map(({ TypeName }) => TypeName)
+
+      return (
+        !fn.args_unspecified &&
+        functions.has(signature(fn.objname, args)) &&
+        (!granting ||
+          privileges?.every(
+            ({ AccessPriv }) => AccessPriv.priv_name === 'execute',
+          ))
+      )
+    }
+
+    if (grant.objtype !== 'OBJECT_TABLE' || !ref.schemaname) return false
+
+    const key = table(ref)
+
+    if (!granting) return tables.has(key)
+
+    return privileges?.every(({ AccessPriv: { priv_name, cols } }) =>
+      tables.get(key)
+        ? ['select', 'insert', 'update', 'delete'].includes(priv_name)
+        : priv_name === 'select' &&
+          cols &&
+          names(cols).every((col) => columns.get(key)?.has(col)),
+    )
+  })
+}
+
+function additive(stmt, created) {
+  const { functions, tables, columns } = created
+
+  const {
+    CreateFunctionStmt: fn,
+    CreateStmt: relation,
+    AlterTableStmt: alter,
+    GrantStmt: grant,
+  } = stmt
+
+  if (fn) {
+    if (!fn.replace && !fn.is_procedure && fn.funcname.length === 2) {
+      const inputs = (fn.parameters ?? [])
+        .map((p) => p.FunctionParameter)
+        .filter((p) => !['FUNC_PARAM_OUT', 'FUNC_PARAM_TABLE'].includes(p.mode))
+
+      functions.add(
+        signature(
+          fn.funcname,
+          inputs.map((p) => p.argType),
+        ),
+      )
+    }
+
+    return true
+  }
+
+  if (relation) {
+    if (!relation.if_not_exists && relation.relation.schemaname)
+      tables.set(table(relation.relation), false)
+
+    return true
+  }
+
+  if (alter) {
+    const key = table(alter.relation)
+
+    for (const { AlterTableCmd: cmd } of alter.cmds) {
+      if (cmd.subtype === 'AT_EnableRowSecurity') {
+        if (tables.has(key)) tables.set(key, true)
+      } else if (cmd.subtype === 'AT_AddColumn') {
+        if (!cmd.missing_ok && !alter.missing_ok && !tables.has(key)) {
+          if (!columns.has(key)) columns.set(key, new Set())
+
+          columns.get(key).add(cmd.def.ColumnDef.colname)
+        }
+      } else if (
+        ![
+          'AT_AddConstraint',
+          'AT_ValidateConstraint',
+          'AT_ForceRowSecurity',
+        ].includes(cmd.subtype)
+      )
+        return false
+    }
+
+    return true
+  }
+
+  if (grant) return allowedGrant(grant, created)
+  if (stmt.TransactionStmt)
+    return [
+      'TRANS_STMT_BEGIN',
+      'TRANS_STMT_START',
+      'TRANS_STMT_COMMIT',
+    ].includes(stmt.TransactionStmt.kind)
+
+  const query = stmt.InsertStmt ?? stmt.SelectStmt
+
+  if (query) {
+    const ctes = query.withClause?.ctes ?? []
+
+    return (
+      query.onConflictClause?.action !== 'ONCONFLICT_UPDATE' &&
+      ctes.every(({ CommonTableExpr }) =>
+        additive(CommonTableExpr.ctequery, created),
+      )
+    )
+  }
+
+  return !!(
+    stmt.IndexStmt ||
+    stmt.CreateTrigStmt ||
+    stmt.CreatePolicyStmt ||
+    stmt.CreateExtensionStmt ||
+    stmt.ViewStmt ||
+    stmt.CommentStmt ||
+    stmt.CreateEnumStmt ||
+    stmt.CreateSeqStmt ||
+    (stmt.CreateSchemaStmt && !stmt.CreateSchemaStmt.schemaElts)
+  )
+}
+
+export function checkMigration(sql, file = 'SQL') {
+  let stmts
+
+  try {
+    stmts = pg.parseSync(sql).stmts
+  } catch {
+    throw new Error(file + ' 无法解析迁移，请检查 PostgreSQL 17 语法')
+  }
+
+  const created = {
+    functions: new Set(),
+    tables: new Map(),
+    columns: new Map(),
+  }
+
+  for (const { stmt } of stmts)
+    assert(
+      additive(stmt, created),
+      file +
+        ' 的 ' +
+        Object.keys(stmt)[0] +
+        ' 超出增量发布范围，须在独立维护窗口处理',
+    )
+}
+
+export function checkPending(files) {
+  for (const file of files)
+    checkMigration(readFileSync('supabase/migrations/' + file, 'utf8'), file)
+}

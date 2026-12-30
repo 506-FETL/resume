@@ -24,7 +24,7 @@ const io = vi.hoisted(() => ({
   toast: vi.fn(),
 }))
 
-vi.mock('@/modules/resume/adapters/automerge/document/load-manager', () => ({
+vi.mock('@/modules/resume/public/document-loader', () => ({
   loadDocumentManager: io.load,
 }))
 
@@ -36,11 +36,11 @@ vi.mock('@/composition/resume/content/cloud-reads', () => ({
   readCloudResumeAppearance: io.cloud,
 }))
 
-vi.mock('@/composition/identity/session', () => ({
+vi.mock('@/modules/identity/public/session', () => ({
   getCurrentUser: io.user,
 }))
 
-vi.mock('@/composition/resume/offline/local-changes', () => ({
+vi.mock('@/modules/resume/public/offline-changes', () => ({
   updateOfflineResume: io.saveLocal,
 }))
 
@@ -48,7 +48,7 @@ vi.mock('@/modules/resume/adapters/indexeddb/queries', () => ({
   getOfflineResumeById: io.readLocal,
 }))
 
-vi.mock('@/composition/identity/account', () => ({
+vi.mock('@/modules/identity/public/account', () => ({
   accountIdentity: {
     getState: () => ({ userId: 'owner', accountRevision: 1 }),
     subscribe: io.subscribe,

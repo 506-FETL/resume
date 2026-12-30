@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest'
 import { strToU8, zipSync } from 'fflate'
-import { readExperienceFile } from '@/modules/experience/adapters/read-file'
+import { readExperienceFile } from '@/modules/experience/public/read-file'
 import { extractResumeFile } from '../extract-file'
 import { extractDocx } from '../docx'
 import { validateText } from '../file-input'

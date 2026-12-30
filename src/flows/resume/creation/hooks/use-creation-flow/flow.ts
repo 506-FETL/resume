@@ -1,6 +1,6 @@
 import { loadComponent } from '@/lib/loading/load-component'
 import { storeImportResult } from './import-result'
-import { extractResumeFile } from '@/composition/import/extract'
+import { extractResumeFile } from '@/modules/import/public/files'
 import {
   organizeResumeText,
   type ImportStage,

@@ -1,9 +1,9 @@
-import { createCompany } from '@/composition/tracker/creation'
 import {
+  createCompany,
   getCompanyById,
   getCompanySummaryById,
   listAssistantJobs,
-} from '@/composition/tracker/assistant-jobs'
+} from '@/composition/tracker/jobs'
 import {
   assertTrackerAccountScope,
   captureJobDeletion,

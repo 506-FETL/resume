@@ -1,4 +1,4 @@
-/* Keep the standard shadcn animations; share timing across Radix and Base UI. */
+/* Keep the standard shadcn animations; share timing across Radix components. */
 :where(
   [data-slot='dialog-overlay'],
   [data-slot='dialog-content'],
@@ -33,7 +33,7 @@
   [data-slot='combobox-content'],
   [data-slot='accordion-content'],
   [data-slot='collapsible-content']
-):is([data-state='closed'], [data-closed]) {
+)[data-state='closed'] {
   animation-duration: var(--ui-motion-fast);
   animation-timing-function: var(--ui-motion-exit-ease);
   pointer-events: none;
@@ -47,7 +47,9 @@
 :where(
   [data-slot='drawer-popup'],
   [data-slot='drawer-overlay']
-)[data-ending-style] {
+)[data-state='closed'] {
+  animation: drawer-presence var(--ui-motion-fast) linear;
+  pointer-events: none !important;
   transition-duration: var(--ui-motion-fast);
   transition-timing-function: var(--ui-motion-exit-ease);
 }
@@ -110,62 +112,6 @@
   animation-timing-function: var(--ui-popper-animation-easing);
 }
 
-/* Base UI 已隔离原始手势量。派生位移也只供本层使用，否则每次触摸都会更新整棵表单。 */
-@property --drawer-height {
-  syntax: '*';
-  inherits: false;
-}
-@property --drawer-frontmost-height {
-  syntax: '*';
-  inherits: false;
-}
-@property --nested-drawers {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --gr-translate-x {
-  syntax: '<length-percentage>';
-  inherits: false;
-  initial-value: 0;
-}
-@property --gr-translate-y {
-  syntax: '<length-percentage>';
-  inherits: false;
-  initial-value: 0;
-}
-@property --gr-stack-progress {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 0;
-}
-@property --gr-stack-scale-base {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 1;
-}
-@property --gr-stack-scale {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 1;
-}
-@property --gr-stack-shrink {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 0;
-}
-@property --gr-stack-peek-offset {
-  syntax: '<length-percentage>';
-  inherits: false;
-  initial-value: 0;
-}
-@property --gr-stack-height {
-  syntax: '<length-percentage>';
-  inherits: false;
-  initial-value: 0;
-}
-
 /* 只在纯占位区共用一次呼吸，不让标题和可操作的控件一起淡出。 */
 @media (prefers-reduced-motion: no-preference) {
   .skeleton-group {
@@ -197,4 +143,37 @@
   [data-slot='drawer-popup'][data-nested-drawer-open] {
     filter: none;
   }
+}
+
+@keyframes drawer-presence {
+  from {
+    --drawer-presence: 0;
+  }
+  to {
+    --drawer-presence: 1;
+  }
+}
+[data-slot='drawer-popup'][data-state='closed'] {
+  transform: var(--closed-transform);
+}
+[data-slot='drawer-overlay'][data-state='closed'] {
+  opacity: 0;
+}
+[data-slot='drawer-popup'][data-state='open'][data-nested-drawer-open] {
+  transform: scale(0.95);
+}
+@starting-style {
+  [data-slot='drawer-popup'][data-state='open'] {
+    transform: var(--closed-transform);
+  }
+  [data-slot='drawer-overlay'][data-state='open'] {
+    opacity: 0;
+  }
+}
+
+/* 模态抽屉会禁止页面指针事件，仅让当前可见通知的操作按钮继续接收点按。 */
+body:has([data-slot='drawer-popup'][data-state='open'])
+  [data-sonner-toast]:not([data-removed='true'])
+  [data-action='true'] {
+  pointer-events: auto;
 }

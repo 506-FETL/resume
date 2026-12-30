@@ -11,7 +11,7 @@ import {
   isTrackerAccountScopeCurrent,
   isTrackerAccountScopeError,
 } from '@/store/tracker/account-scope'
-import { readReferralPosition } from '@/composition/tracker/job-options'
+import { readReferralPosition } from '@/modules/tracker/public/job-options'
 import type { EditableJobFields } from '@/modules/tracker/contracts/commands'
 import useTrackerStore, { getTrackerConflictAction } from '../../../store'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'

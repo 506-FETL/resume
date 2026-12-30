@@ -1,8 +1,8 @@
 import {
   uploadWithProgress,
   imageUrl,
-} from '@/composition/resume/document/images'
-import { getCurrentUser } from '@/composition/identity/session'
+} from '@/modules/resume/public/rich-text-image'
+import { getCurrentUser } from '@/modules/identity/public/session'
 
 export const MAX_FILE_SIZE = 2 * 1024 * 1024
 

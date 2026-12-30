@@ -36,11 +36,17 @@ function parseMap(xml) {
   return { urls, entries }
 }
 
-export async function publicUrls() {
+export async function publicUrls({ fromSource = false } = {}) {
   // 按待验收版本取公开清单，避免线上漏发页面时只检查剩余的条目。
-  const { urls: expected } = parseMap(
-    await readFile('dist/sitemap.xml', 'utf8'),
-  )
+  let expected
+
+  if (fromSource) {
+    const { sourcePublicUrls } = await import('../public-pages/render.mjs')
+
+    expected = await sourcePublicUrls(site)
+  } else {
+    expected = parseMap(await readFile('dist/sitemap.xml', 'utf8')).urls
+  }
 
   if (
     !expected.includes(site.href) ||
@@ -70,12 +76,16 @@ export async function auditSite(expected, origin = site.href, local = false) {
     if (!ok) issues.push((path === '/' ? '首页' : path) + ' · ' + message)
   }
 
-  async function request(path, status, contentType) {
+  async function request(path, status, contentType, retry = true) {
+    let received = false
+
     try {
       const response = await fetch(new URL(path, origin), {
         redirect: 'manual',
         signal: AbortSignal.timeout(12000),
       })
+
+      received = true
 
       const mime = response.headers.get('content-type')?.toLowerCase() ?? ''
 
@@ -108,6 +118,14 @@ export async function auditSite(expected, origin = site.href, local = false) {
 
       return { headers: response.headers, text: await response.text() }
     } catch (error) {
+      // 仅在只读巡检尚未收到 HTTP 响应时重试一次，保留真实的状态码和正文错误。
+      if (
+        !received &&
+        retry &&
+        ['TimeoutError', 'TypeError'].includes(error.name)
+      )
+        return request(path, status, contentType, false)
+
       check(
         false,
         path,

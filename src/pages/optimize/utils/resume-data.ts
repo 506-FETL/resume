@@ -4,8 +4,8 @@ import {
   ResumeNotFoundError,
 } from '@/modules/resume/contracts/identity'
 import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
-import { readOwnedResumeForm } from '@/composition/resume/content/owned-content'
-import { getCurrentUser } from '@/composition/identity/session'
+import { readOwnedResumeForm } from '@/modules/resume/public/owned-content'
+import { getCurrentUser } from '@/modules/identity/public/session'
 
 export async function fetchResumeDataForAnalysis(
   id: string,
@@ -13,7 +13,7 @@ export async function fetchResumeDataForAnalysis(
 ): Promise<ResumeSchema> {
   if (isOffline) {
     const { readStoredResume } =
-      await import('@/composition/resume/offline/local-availability')
+      await import('@/modules/resume/public/offline-storage')
 
     const offlineResume = await readStoredResume(id)
 

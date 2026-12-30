@@ -5,3 +5,7 @@ export const {
   beginResumeInitialization,
   takeCreatedResumeInitialization,
 } = createInitializationHandoff()
+
+export function createResumeEntryId(): string {
+  return crypto.randomUUID()
+}

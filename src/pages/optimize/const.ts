@@ -4,7 +4,6 @@ import type {
   SeverityConfigVariant,
   SuggestionKind,
 } from './types'
-import type { SkillItem } from '@/modules/resume/contracts/schema/form/qualifications/skillSpecialty'
 import { AlertCircle, AlertTriangle, Info } from 'lucide-react'
 
 // 对应 llm-proxy/pricing.ts 中 ATS 评估的固定费用。
@@ -185,32 +184,6 @@ export const PRESET_CERTIFICATES = [
   '驾驶证',
   '教师资格证',
 ]
-
-// 预览渲染器映射
-export const PREVIEW_RENDERER_MAP: Record<string, (value: any) => string> = {
-  skill_list: (value: SkillItem[]) =>
-    value
-      .map((skill) => `${skill.label}(${skill.proficiencyLevel})`)
-      .join('、'),
-  certificate_list: (value: Array<{ name: string }>) =>
-    value.map((cert) => cert.name).join('、'),
-  date_range: (value: string[]) => {
-    const [start, end] = value
-
-    return `${start || '未填'} 至 ${end || '至今'}`
-  },
-  string_array: (value: string[]) => value.join('、'),
-  object: (value: any) => {
-    const str = JSON.stringify(value)
-
-    return str.slice(0, 100) + (str.length > 100 ? '...' : '')
-  },
-  object_array: (value: any) => {
-    const str = JSON.stringify(value)
-
-    return str.slice(0, 100) + (str.length > 100 ? '...' : '')
-  },
-}
 
 // 初始状态
 export const ANALYSIS_INITIAL_STATE: AnalysisState = {
