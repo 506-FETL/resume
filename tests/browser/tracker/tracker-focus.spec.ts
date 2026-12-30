@@ -112,6 +112,45 @@ test('看板、窄栏都不下载简历，列表宽详情只展示已绑定简�
   expect(reads).toEqual(['GET'])
 })
 
+test('列表详情的滚动条与关闭按钮、页签和简历区保持间距', async ({
+  page,
+  baseURL,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+
+  const { detail, ready } = await openBoundJob(page, baseURL)
+
+  await page.setViewportSize({ width: 1640, height: 650 })
+  await page.getByLabel('切换到列表视图').click()
+  await expect(ready).toHaveCount(1)
+
+  const content = detail.locator('[data-slot=detail-content]')
+
+  const edge = await content.evaluate((el) => {
+    const rect = el.getBoundingClientRect()
+    const target = document.elementFromPoint(rect.right - 2, rect.top + 12)
+
+    return {
+      x: rect.left + el.clientWidth,
+      visible: el.contains(target),
+      scrollable: el.scrollHeight > el.clientHeight,
+    }
+  })
+
+  expect(edge.scrollable).toBe(true)
+  expect(edge.visible).toBe(true)
+
+  for (const part of [
+    detail.getByRole('button', { name: '关闭详情' }),
+    detail.getByRole('tablist').first(),
+    detail.getByRole('heading', { name: '准备中的简历' }).locator('..'),
+  ]) {
+    const right = await part.evaluate((el) => el.getBoundingClientRect().right)
+
+    expect(edge.x - right).toBeGreaterThanOrEqual(16)
+  }
+})
+
 test('简历预览失败时仍可跟进，在侧栏重试后恢复第一页', async ({
   page,
   baseURL,

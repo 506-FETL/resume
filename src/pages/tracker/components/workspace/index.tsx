@@ -183,8 +183,8 @@ export function Workspace({
       className={cn(
         'relative flex min-h-0 min-w-0 flex-1 overflow-hidden',
         list && split && '-ml-[7px]',
-        // 让详情滚动条使用页面的右边距，不改变看板和详情的可用宽度。
-        boardDetail &&
+        // 让详情滚动条使用页面的右边距，保留左右两栏的可用宽度。
+        showDetail &&
           '-mr-(--detail-gutter) pr-(--detail-gutter) [--detail-gutter:--spacing(5)]',
         !list &&
           split &&
@@ -231,7 +231,7 @@ export function Workspace({
               'min-h-0 min-w-0 shrink-0 overflow-hidden border-l bg-background',
               list && 'w-[calc(100%-clamp(300px,29cqi,380px)-7px)]',
               !list && fullAdd && 'w-[clamp(380px,35.75%,468px)] max-w-[63%]',
-              boardDetail &&
+              showDetail &&
                 'overflow-visible @max-[44rem]/workspace:pr-(--detail-gutter)',
               boardDetail &&
                 !wide &&

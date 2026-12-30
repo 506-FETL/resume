@@ -213,8 +213,7 @@ function JobDrawer({
               className={cn(
                 'scrollbar-thin-subtle min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pb-9',
                 inset,
-                embedded === 'board' &&
-                  '-mr-(--detail-gutter) pr-(--detail-gutter) [scrollbar-gutter:stable]',
+                '-mr-(--detail-gutter) pr-(--detail-gutter) [scrollbar-gutter:stable]',
               )}
             >
               <DetailHeader
