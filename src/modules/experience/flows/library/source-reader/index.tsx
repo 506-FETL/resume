@@ -24,7 +24,6 @@ function ReaderContent({
   blockId?: string
   onLoaded?: (result: ExperienceSourceReadResult) => void
 }) {
-  const generation = useExperienceSourcesStore((state) => state.generation)
   const moreRef = useRef<HTMLButtonElement>(null)
   const revision = useExperienceSourcesStore((state) => state.revision)
   const [result, setResult] = useState<ExperienceContentResult | null>(null)
@@ -38,7 +37,7 @@ function ReaderContent({
   useEffect(() => {
     setResult(null)
     setOffset(0)
-  }, [sourceId, versionId, generation])
+  }, [sourceId, versionId])
 
   useEffect(() => {
     let active = true
@@ -91,7 +90,7 @@ function ReaderContent({
       active = false
       controller.abort()
     }
-  }, [sourceId, versionId, offset, generation, revision, attempt, onLoaded])
+  }, [sourceId, versionId, offset, revision, attempt, onLoaded])
 
   useEffect(() => {
     const more = moreRef.current
@@ -170,11 +169,9 @@ function ReaderContent({
 export function ExperienceSourceReader(
   props: Parameters<typeof ReaderContent>[0],
 ) {
-  const generation = useExperienceSourcesStore((state) => state.generation)
-
   return (
     <ReaderContent
-      key={`${generation}:${props.sourceId}:${props.versionId ?? 'current'}:${props.blockId ?? ''}`}
+      key={`${props.sourceId}:${props.versionId ?? 'current'}:${props.blockId ?? ''}`}
       {...props}
     />
   )

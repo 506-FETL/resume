@@ -2,10 +2,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 import { ImportError, readBoundedJson } from '../shared/http/bounded-json.ts'
 import { corsPreflightResponse } from '../shared/http/cors.ts'
-import {
-  verifiedUserId,
-  SupabaseAuthenticationError,
-} from '../shared/auth/supabase-auth.ts'
+import { verifiedUserId } from '../shared/auth/supabase-auth.ts'
+import { cacheRecognition } from '../shared/recognition-cache.ts'
 import { createRequestContext } from '../shared/http/request-context.ts'
 import { modelProfile } from '../shared/model-profile.ts'
 import { validateJobProfile } from './core.ts'
@@ -38,10 +36,8 @@ Deno.serve(async (request: Request) => {
     },
   )
 
-  let lease: { userId: string; hash: string; id: string } | null = null
-
   try {
-    const userId = await verifiedUserId(request, admin, url)
+    const userId = await verifiedUserId(request, admin)
 
     if (!userId) return respond({ error: '请先登录并完成账号验证' }, 401)
 
@@ -75,8 +71,9 @@ Deno.serve(async (request: Request) => {
     ).join('')
 
     const { data: admission, error: admissionError } = await admin.rpc(
-      'reserve_job_profile',
+      'reserve_recognition',
       {
+        p_kind: 'job',
         p_user_id: userId,
         p_content_hash: hash,
         p_version: 1,
@@ -88,16 +85,12 @@ Deno.serve(async (request: Request) => {
     if (admissionError) throw admissionError
     if (admission.state === 'cached')
       return respond({
-        profile: validateJobProfile(admission.mapping, text),
+        profile: admission.mapping,
         cached: true,
       })
-    if (admission.state === 'processing')
-      return respond({ error: '相同 JD 正在识别，请稍后重试' }, 409)
     if (admission.state === 'rate_limited')
       return respond({ error: '今日免费识别次数已用完，可继续手动填写' }, 429)
     if (admission.state !== 'reserved') throw new Error('识别请求未获确认')
-
-    lease = { userId, hash, id: admission.leaseId }
 
     const modelConfig = modelProfile((name) => Deno.env.get(name))
 
@@ -141,35 +134,13 @@ Deno.serve(async (request: Request) => {
       text,
     )
 
-    const { data: finished, error: finishError } = await admin.rpc(
-      'finish_job_profile',
-      {
-        p_user_id: userId,
-        p_content_hash: hash,
-        p_version: 1,
-        p_lease_id: lease.id,
-        p_mapping: profile,
-      },
+    await cacheRecognition(admin, 'job', userId, hash, 1, profile).catch(() =>
+      console.warn('职位识别结果未缓存'),
     )
-
-    if (finishError || !finished) throw new Error('识别结果未能保存')
-
-    lease = null
 
     return respond({ profile, cached: false })
   } catch (error) {
-    if (lease && !signal.aborted)
-      await admin.rpc('finish_job_profile', {
-        p_user_id: lease.userId,
-        p_content_hash: lease.hash,
-        p_version: 1,
-        p_lease_id: lease.id,
-        p_mapping: null,
-      })
-
-    if (error instanceof SupabaseAuthenticationError)
-      return respond({ error: '请重新登录' }, 401)
-    if (!lease && error instanceof ImportError)
+    if (error instanceof ImportError)
       return respond(
         {
           error:

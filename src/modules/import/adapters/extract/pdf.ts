@@ -1,6 +1,6 @@
 import { backgroundFailure } from '@/lib/diagnostics'
 import { openPdfDocument } from '@/lib/media/pdf-document'
-import { splitSourceText } from '@/lib/media/text/blocks'
+import { splitSourceText } from '../../../../../supabase/functions/shared/text-blocks'
 import { EXPERIENCE_MAX_BLOCK_TEXT } from '@/modules/experience/contracts/limits'
 import {
   MAX_RESUME_PDF_PAGES,

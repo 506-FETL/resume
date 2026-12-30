@@ -7,7 +7,6 @@ export interface ExperienceFileContent {
 }
 
 export interface MaterialVersion {
-  generation: number
   revision: number
 }
 

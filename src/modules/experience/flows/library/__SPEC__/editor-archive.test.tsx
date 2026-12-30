@@ -8,7 +8,7 @@ import { EditorArchive } from '../editor-archive'
 import { ExperienceUploadDialog } from '../../upload/dialog'
 
 const { state, save, toast } = vi.hoisted(() => ({
-  state: { generation: 1, ownerId: 'me', invalidate: vi.fn() },
+  state: { ownerId: 'me', invalidate: vi.fn() },
   save: vi.fn(),
   toast: { info: vi.fn(), error: vi.fn(), success: vi.fn(), dismiss: vi.fn() },
 }))
@@ -176,13 +176,9 @@ test('粘贴资料保存结果不明时按原操作重试，成功后清空已�
 
   fireEvent.change(field, { target: { value: '资料内容一' } })
 
-  save
-    .mockRejectedValueOnce(unknown)
-    .mockImplementationOnce(async ({ onSaving }) => {
-      onSaving()
-
-      return saved
-    })
+  save.mockRejectedValueOnce(unknown).mockImplementationOnce(async () => {
+    return saved
+  })
 
   await click('保存')
   await click('重试保存')

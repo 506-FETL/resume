@@ -1,9 +1,12 @@
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 import type { ExperienceInput } from '../protocol/input.ts'
 import {
+  EXPERIENCE_EXTRACTOR_VERSION,
+  EXPERIENCE_MAX_BLOCK_TEXT,
   hashExperienceBytes,
-  hashExperienceRequest,
 } from '../../shared/experience-source-contract.ts'
+import { validateExperienceFile } from '../storage/files.ts'
+import { splitSourceText } from '../../shared/text-blocks.ts'
 import { sourceResult } from '../storage/records.ts'
 import { BUCKET } from '../../shared/experience/experience-source-bucket.ts'
 
@@ -13,25 +16,11 @@ export async function saveExperienceSource(
   input: Extract<ExperienceInput, { action: 'save' }>,
   file: File | null,
 ): Promise<unknown | Response> {
-  const { validateExperienceFile } = await import('../storage/files.ts')
   const extracted = input.extracted
 
-  const { bytes, hash, metadata } = await validateExperienceFile(
-    file,
-    extracted,
-  )
+  const { bytes, metadata } = await validateExperienceFile(file, extracted)
 
-  const contentHash = hash ?? (await hashExperienceBytes(bytes))
-
-  const requestHash = await hashExperienceRequest({
-    sourceId: input.sourceId,
-    conversationId: input.conversationId,
-    name: input.name,
-    expectedName: input.expectedName,
-    expectedRevision: input.expectedRevision,
-    contentHash,
-    extracted,
-  })
+  const contentHash = await hashExperienceBytes(bytes)
 
   const objectKey = file ? owner + '/' + crypto.randomUUID() : null
 
@@ -46,6 +35,16 @@ export async function saveExperienceSource(
     if (error) throw error
   }
 
+  const { text } = extracted
+
+  const ranges = Array.from(
+    text.matchAll(/[^\n]+(?:\n(?![\t ]*\n)[^\n]+)*/g),
+    (match) => ({
+      start: match.index,
+      end: match.index + match[0].length,
+    }),
+  )
+
   const { data, error } = await admin.rpc('save_experience_source', {
     p_owner: owner,
     p_operation: input.operationId,
@@ -55,15 +54,14 @@ export async function saveExperienceSource(
       name: input.name,
       expectedName: input.expectedName,
       expectedRevision: input.expectedRevision,
-      requestHash,
       objectKey,
       kind: extracted.kind,
       sourceName: extracted.sourceName,
       contentHash,
-      text: extracted.text,
-      textLength: extracted.text.length,
-      blocks: extracted.blocks,
-      extractorVersion: extracted.extractorVersion,
+      text,
+      textLength: text.length,
+      blocks: splitSourceText(text, EXPERIENCE_MAX_BLOCK_TEXT, ranges),
+      extractorVersion: EXPERIENCE_EXTRACTOR_VERSION,
       ...metadata,
     },
   })

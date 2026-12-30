@@ -127,13 +127,6 @@ export const useExperiencePageStore = create<ExperiencePageStore>(
 
       if (get().deleting || !targets.length) return
 
-      const generation = useExperienceSourcesStore.getState().generation
-      const controller = new AbortController()
-
-      const unsubscribe = useExperienceSourcesStore.subscribe((state) => {
-        if (state.generation !== generation) controller.abort()
-      })
-
       const queue = targets.values()
       const failures = new Map<string, string>()
 
@@ -145,22 +138,16 @@ export const useExperiencePageStore = create<ExperiencePageStore>(
 
       async function processTargets() {
         for (const target of queue) {
-          if (controller.signal.aborted) return
-
           try {
             await useExperienceSourcesStore
               .getState()
-              .remove(target.id, target.updatedAt, controller.signal)
+              .remove(target.id, target.updatedAt)
           } catch (error) {
-            if (controller.signal.aborted) return
-
             failures.set(
               target.id,
               error instanceof Error ? error.message : '请稍后重试。',
             )
           }
-
-          if (controller.signal.aborted) return
 
           set((state) => ({
             selectedSources: failures.has(target.id)
@@ -179,8 +166,6 @@ export const useExperiencePageStore = create<ExperiencePageStore>(
           Array.from({ length: Math.min(2, targets.length) }, processTargets),
         )
 
-        if (controller.signal.aborted) return
-
         const failed = targets.filter((target) => failures.has(target.id))
         const failureMessage = failed.length ? failures.get(failed[0].id) : ''
         const deleted = targets.length - failed.length
@@ -197,9 +182,7 @@ export const useExperiencePageStore = create<ExperiencePageStore>(
 
         if (!failed.length) toast.success(`已删除 ${deleted} 份资料`)
       } finally {
-        unsubscribe()
-
-        if (!controller.signal.aborted) set({ deleting: false })
+        set({ deleting: false })
       }
     },
     select: (sourceId, versionId, blockId) =>
@@ -246,8 +229,3 @@ export const useExperiencePageStore = create<ExperiencePageStore>(
     },
   }),
 )
-
-useExperienceSourcesStore.subscribe((state, previous) => {
-  if (state.generation !== previous.generation)
-    useExperiencePageStore.setState(initial)
-})

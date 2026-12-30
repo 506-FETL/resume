@@ -72,17 +72,9 @@ export function DeleteSourceDialog({
             disabled={busy}
             onClick={() => {
               perform(async () => {
-                const generation =
-                  useExperienceSourcesStore.getState().generation
-
                 await useExperienceSourcesStore
                   .getState()
                   .remove(sourceId, revision)
-
-                if (
-                  generation !== useExperienceSourcesStore.getState().generation
-                )
-                  return
 
                 deletedRef.current = true
                 onOpenChange(false)

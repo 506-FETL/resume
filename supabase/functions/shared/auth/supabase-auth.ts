@@ -102,20 +102,13 @@ export async function authenticateSupabaseUser(params: {
   return unauthorized()
 }
 
-export async function verifiedUserId(
-  request: Request,
-  client: SupabaseClient,
-  supabaseUrl: string,
-) {
-  const { userId } = await authenticateSupabaseUser({
-    request,
-    client,
-    supabaseUrl,
-  })
+export async function verifiedUserId(request: Request, client: SupabaseClient) {
+  const jwt = request.headers
+    .get('Authorization')
+    ?.trim()
+    .match(/^Bearer\s+(\S+)$/iu)?.[1]
 
-  if (!userId) return null
-
-  const jwt = request.headers.get('Authorization')!.trim().slice(7).trim()
+  if (!jwt) return null
 
   const {
     data: { user },
@@ -125,11 +118,10 @@ export async function verifiedUserId(
   if (
     error ||
     !user ||
-    user.id !== userId ||
     user.is_anonymous ||
     (!user.email_confirmed_at && !user.phone_confirmed_at)
   )
     return null
 
-  return userId
+  return user.id
 }

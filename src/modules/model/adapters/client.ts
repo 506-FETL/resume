@@ -1,10 +1,7 @@
 import { createModelClient as bindClient } from '@/modules/model/adapters/call'
 import supabase from '@/lib/transport/supabase/client'
 
-type ModelConsumer = Pick<
-  Parameters<typeof bindClient>[0],
-  'captureReservation'
->
+type ModelConsumer = Pick<Parameters<typeof bindClient>[0], 'applyReservation'>
 
 export function createModelClient(consumer: ModelConsumer) {
   return bindClient({
@@ -16,5 +13,3 @@ export function createModelClient(consumer: ModelConsumer) {
 }
 
 export { getAiQuota } from '@/modules/model/adapters/quota'
-
-export { watchQuotaOwner } from '@/modules/model/adapters/quota-owner'

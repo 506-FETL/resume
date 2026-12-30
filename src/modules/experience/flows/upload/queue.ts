@@ -20,7 +20,6 @@ export interface UploadJob {
   operationId: string
   name: string
   archiveName?: string
-  preparing?: AbortController
   revisionConflict?: boolean
   expectedRevision?: string
   expectedName?: string
@@ -38,13 +37,11 @@ interface QueueState {
   text: string
   originalName?: string
   originalRevision?: string
-  conflictingName?: string
 }
 
 interface UploadQueueOptions {
   sourceId?: string
   sourceName?: string
-  generation: () => number
   invalidate: (sourceId: string) => void
   persist: typeof persistExperienceUpload
 }
@@ -52,13 +49,9 @@ interface UploadQueueOptions {
 export function createUploadQueue({
   sourceId,
   sourceName,
-  generation,
   invalidate,
   persist,
 }: UploadQueueOptions) {
-  const ownerGeneration = generation()
-  const current = () => generation() === ownerGeneration
-
   const store = createStore<QueueState>()(() => ({
     jobs: [],
     saving: false,
@@ -68,11 +61,7 @@ export function createUploadQueue({
   }))
 
   function pasteTitle(draft: QueueState) {
-    return archiveTitle(
-      sourceId,
-      draft.title,
-      draft.conflictingName ?? draft.originalName,
-    )
+    return archiveTitle(sourceId, draft.title, draft.originalName)
   }
 
   function matchesDraft(job: UploadJob, draft: QueueState) {
@@ -141,12 +130,9 @@ export function createUploadQueue({
   ): Promise<ExperienceSourceReference | undefined> {
     const { operationId } = job
 
-    const controller = new AbortController()
     let extracted = job.extracted
 
     function update(patch: Partial<UploadJob>) {
-      if (!current()) return
-
       store.setState(({ jobs }) => ({
         jobs: jobs.map((item) =>
           item.operationId === operationId ? { ...item, ...patch } : item,
@@ -156,7 +142,6 @@ export function createUploadQueue({
 
     update({
       status: 'uploading',
-      preparing: controller,
       error: undefined,
       revisionConflict: false,
     })
@@ -173,20 +158,10 @@ export function createUploadQueue({
       const result = await persist({
         ...command,
         extracted,
-        controller,
         onExtracted: (value) => {
           extracted = value
         },
-        onSaving: () => {
-          if (!current()) controller.abort()
-
-          controller.signal.throwIfAborted()
-          // 写入发出后只能等回执，不能把停止等待当成未保存。
-          update({ preparing: undefined })
-        },
       })
-
-      if (!current()) return
 
       if (matchesDraft(job, store.getState())) {
         const originalName = sourceId ? result.source.name : undefined
@@ -195,13 +170,11 @@ export function createUploadQueue({
           text: '',
           title: originalName ?? '',
           originalName,
-          conflictingName: undefined,
         })
       }
 
       update({
         status: 'done',
-        preparing: undefined,
         file: undefined,
         extracted: undefined,
         text: undefined,
@@ -219,20 +192,11 @@ export function createUploadQueue({
         name: result.source.name,
       }
     } catch (cause) {
-      if (
-        current() &&
-        job.expectedName &&
-        cause instanceof ExperienceSourceError &&
-        cause.code === 'source_name_conflict' &&
-        cause.currentName
-      )
-        store.setState({ conflictingName: cause.currentName })
-
       const revisionConflict =
         cause instanceof ExperienceSourceError &&
         cause.code === 'source_version_conflict'
 
-      if (current() && sourceId && revisionConflict)
+      if (sourceId && revisionConflict)
         observe(
           () => invalidate(sourceId),
           () => record('projection', 'failed'),
@@ -241,11 +205,8 @@ export function createUploadQueue({
       update({
         status: 'error',
         revisionConflict,
-        preparing: undefined,
         extracted,
-        error: controller.signal.aborted
-          ? '已停止，尚未保存'
-          : experienceError(cause),
+        error: experienceError(cause),
       })
     }
   }
@@ -253,7 +214,7 @@ export function createUploadQueue({
   async function save(tab: UploadTab, revision?: string | null) {
     const draft = store.getState()
 
-    if (!current() || draft.saving) return
+    if (draft.saving) return
 
     const conflict = draft.jobs.find(
       (job) => job.tab === tab && job.revisionConflict,
@@ -288,8 +249,6 @@ export function createUploadQueue({
 
       async function processFiles() {
         for (const [index, job] of queue) {
-          if (!current()) return
-
           completed[index] = await run(job)
         }
       }
@@ -298,8 +257,6 @@ export function createUploadQueue({
       await Promise.all(
         Array.from({ length: Math.min(2, selected.length) }, processFiles),
       )
-
-      if (!current()) return
 
       const references = completed.filter(
         (reference) => reference !== undefined,
@@ -338,7 +295,6 @@ export function createUploadQueue({
             ? {
                 title: nextName ?? '',
                 originalName: nextName,
-                conflictingName: undefined,
               }
             : {}),
         }),

@@ -21,9 +21,8 @@ const io = vi.hoisted(() => {
       overrideTypes: vi.fn(),
       auth: { getSession: vi.fn() },
     },
+    ownerId: 'owner' as string | null,
     save: vi.fn(),
-    unsubscribe: vi.fn(),
-    subscribe: vi.fn(),
     fetch: vi.fn(),
   }
 })
@@ -32,8 +31,7 @@ vi.mock('@/lib/transport/supabase/client', () => ({ default: io.query }))
 
 vi.mock('@/modules/experience/store', () => ({
   useExperienceSourcesStore: {
-    getState: () => ({ generation: 1, ownerId: 'owner' }),
-    subscribe: io.subscribe,
+    getState: () => ({ ownerId: io.ownerId }),
   },
 }))
 
@@ -41,7 +39,7 @@ vi.mock('../../adapters/remote/save', () => ({ saveExperienceSource: io.save }))
 
 beforeEach(() => {
   vi.clearAllMocks()
-  io.subscribe.mockReturnValue(io.unsubscribe)
+  io.ownerId = 'owner'
   vi.stubGlobal('fetch', io.fetch)
 })
 
@@ -76,12 +74,10 @@ const upload = () => ({
   target: 'create' as const,
   operationId: 'op',
   name: '经历',
-  controller: new AbortController(),
   onExtracted: vi.fn(),
-  onSaving: vi.fn(),
 })
 
-it('粘贴文本先提取再保存，账号变化中断在途解析并解除订阅', async () => {
+it('粘贴文本先提取再按当前用户保存', async () => {
   const original = { ...upload(), text: '参与开发' }
 
   io.save.mockResolvedValueOnce({ id: 'source' })
@@ -94,16 +90,21 @@ it('粘贴文本先提取再保存，账号变化中断在途解析并解除订�
     expect.objectContaining({ text: original.text }),
   )
 
-  expect(original.onExtracted).toHaveBeenCalledBefore(original.onSaving)
+  expect(original.onExtracted).toHaveBeenCalledBefore(io.save)
 
-  const next = { ...upload(), text: '参与开发' }
-  const pending = persistExperienceUpload(next)
+  expect(io.save).toHaveBeenCalledWith(
+    expect.objectContaining({ ownerId: 'owner' }),
+  )
+})
 
-  io.subscribe.mock.calls[1][0]({ generation: 2 })
-  await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
-  expect(next.onSaving).not.toHaveBeenCalled()
-  expect(io.save).toHaveBeenCalledOnce()
-  expect(io.unsubscribe).toHaveBeenCalledTimes(2)
+it('未登录不上传也不保存', async () => {
+  io.ownerId = null
+
+  await expect(
+    persistExperienceUpload({ ...upload(), text: '参与开发' }),
+  ).rejects.toThrow('请先登录')
+
+  expect(io.save).not.toHaveBeenCalled()
 })
 
 it('文件超限时不进入保存阶段', async () => {
@@ -116,7 +117,6 @@ it('文件超限时不进入保存阶段', async () => {
   )
 
   expect(io.save).not.toHaveBeenCalled()
-  expect(io.unsubscribe).toHaveBeenCalledOnce()
 })
 
 it('页面读取拒绝未保存的版本和内容类型不符的响应，不透明图片允许 JPEG 降级', async () => {

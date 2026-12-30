@@ -125,7 +125,7 @@ test('候选列表失败时重试加载，选择第二页简历后只增删目�
   expect(setRelations).toHaveBeenCalledExactlyOnceWith({
     target: 'resume',
     targetId: 'r3',
-    changes: [{ sourceId: 'file', expectedVersionId: null, versionId: 'v2' }],
+    changes: [{ sourceId: 'file', versionId: 'v2' }],
     signal,
   })
 
@@ -137,7 +137,7 @@ test('候选列表失败时重试加载，选择第二页简历后只增删目�
   expect(setRelations).toHaveBeenLastCalledWith({
     target: 'resume',
     targetId: 'r3',
-    changes: [{ sourceId: 'file', expectedVersionId: 'v2', versionId: null }],
+    changes: [{ sourceId: 'file', versionId: null }],
     signal,
   })
 

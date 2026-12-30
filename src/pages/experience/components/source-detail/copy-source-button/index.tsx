@@ -7,20 +7,12 @@ import { Spinner } from '@/components/ui/spinner'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { readExperienceSourceText } from '@/modules/experience/adapters/remote/api'
 import { DURATION, EASE } from '@/lib/motion'
-import { useExperienceSourcesStore } from '@/modules/experience/store'
 import { useExperiencePageStore } from '../../../store'
 
 type CopySourceButtonProps = { sourceId: string; versionId: string }
 
 export function CopySourceButton(props: CopySourceButtonProps) {
-  const generation = useExperienceSourcesStore((state) => state.generation)
-
-  return (
-    <CopyButton
-      key={`${generation}:${props.sourceId}:${props.versionId}`}
-      {...props}
-    />
-  )
+  return <CopyButton key={`${props.sourceId}:${props.versionId}`} {...props} />
 }
 
 function CopyButton({ sourceId, versionId }: CopySourceButtonProps) {
@@ -41,15 +33,10 @@ function CopyButton({ sourceId, versionId }: CopySourceButtonProps) {
 
     const controller = new AbortController()
     const signal = controller.signal
-    const generation = useExperienceSourcesStore.getState().generation
     const selection = useExperiencePageStore.getState()
 
     controllerRef.current = controller
     setBusy(true)
-
-    const stopAccount = useExperienceSourcesStore.subscribe((state) => {
-      if (state.generation !== generation) controller.abort()
-    })
 
     const stopSelection = useExperiencePageStore.subscribe((state) => {
       if (
@@ -94,7 +81,6 @@ function CopyButton({ sourceId, versionId }: CopySourceButtonProps) {
     } catch {
       if (!signal.aborted) toast.error('复制失败，请重试或手动选择文字复制。')
     } finally {
-      stopAccount()
       stopSelection()
       controllerRef.current = null
       setBusy(false)

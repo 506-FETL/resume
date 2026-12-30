@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { splitSourceText } from '../blocks'
+import { splitSourceText } from '../../../../../supabase/functions/shared/text-blocks'
 
 it('分块保留页码和原文位置，不能切开代理对或产生空白块', () => {
   const text = '甲\u{1F600}乙  '

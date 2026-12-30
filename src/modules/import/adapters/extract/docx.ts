@@ -1,4 +1,4 @@
-import { splitSourceText } from '@/lib/media/text/blocks'
+import { splitSourceText } from '../../../../../supabase/functions/shared/text-blocks'
 import { EXPERIENCE_MAX_BLOCK_TEXT } from '@/modules/experience/contracts/limits'
 import { MAX_DOCX_EXPANDED_BYTES, MAX_DOCX_XML_BYTES } from '../../domain/const'
 import type { ExtractedResumeFile } from '../../domain/types'

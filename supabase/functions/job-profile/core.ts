@@ -15,26 +15,12 @@ export function validateJobProfile(value: unknown, text: string): JobProfile {
   const record = value as Record<string, unknown>
   const profile = {} as JobProfile
 
-  if (Object.keys(record).some((key) => !(key in JOB_PROFILE_LIMITS)))
-    throw new Error('识别结果包含未知字段')
-
   for (const [key, limit] of Object.entries(JOB_PROFILE_LIMITS)) {
-    const value = record[key]
-    const field = typeof value === 'string' ? value.trim() : value
+    const raw = record[key]
+    const field = typeof raw === 'string' ? raw.trim() : ''
 
-    if (field == null || field === '') {
-      profile[key as keyof JobProfile] = null
-
-      continue
-    }
-    if (
-      typeof field !== 'string' ||
-      field.length > limit ||
-      !text.includes(field)
-    )
-      throw new Error('识别结果缺少原文依据')
-
-    profile[key as keyof JobProfile] = field
+    profile[key as keyof JobProfile] =
+      field && field.length <= limit && text.includes(field) ? field : null
   }
 
   return profile

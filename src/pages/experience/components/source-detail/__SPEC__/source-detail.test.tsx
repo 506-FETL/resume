@@ -33,7 +33,7 @@ vi.mock('@/modules/experience/store', async (original) => {
   const { createSourcesStore } =
     await original<typeof import('@/modules/experience/store')>()
 
-  return createSourcesStore('owner', 1)
+  return createSourcesStore('owner')
 })
 
 vi.mock('@/modules/experience/adapters/remote/api', () => ({
@@ -297,18 +297,17 @@ it('菜单重命名校验空白、保留错误输入，重试成功后显示实�
     'source',
     '新名称',
     '项目记录',
-    expect.any(AbortSignal),
+    undefined,
   )
 })
 
-it('资料已由其他窗口改名，展示现名并保留输入，明确确认后再按现名提交', async () => {
+it('他处改名时提示错误并保留输入，不自动重发', async () => {
   api.rename
     .mockRejectedValueOnce(
       new ExperienceSourceError(
         '资料名称已更改',
         'source_name_conflict',
         'rejected',
-        '他处更新',
       ),
     )
     .mockResolvedValueOnce({ ...detail().source, name: '本地修改' })
@@ -320,25 +319,14 @@ it('资料已由其他窗口改名，展示现名并保留输入，明确确认�
 
   fireEvent.change(field, { target: { value: '本地修改' } })
   fireEvent.click(button('保存名称'))
-  await screen.findByText('资料现名为「他处更新」。')
+  await screen.findByText('资料名称已更改')
   expect(field).toHaveValue('本地修改')
 
   expect(api.rename).toHaveBeenCalledExactlyOnceWith(
     'source',
     '本地修改',
     '项目记录',
-    expect.any(AbortSignal),
-  )
-
-  fireEvent.click(button('确认改名'))
-  await screen.findByRole('heading', { name: '本地修改' })
-  expect(api.rename).toHaveBeenCalledTimes(2)
-
-  expect(api.rename).toHaveBeenLastCalledWith(
-    'source',
-    '本地修改',
-    '他处更新',
-    expect.any(AbortSignal),
+    undefined,
   )
 })
 

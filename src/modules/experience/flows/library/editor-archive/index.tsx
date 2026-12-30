@@ -31,12 +31,10 @@ import { experienceError } from '../utils'
 
 type ArchiveJob = {
   operationId: string
-  generation: number
   fieldLabel: string
   name: string
   text: string
   extracted?: ExtractedExperienceFile
-  controller: AbortController
   status: 'queued' | 'uploading' | 'error' | 'done'
   error?: { title: string; message: string }
 }
@@ -46,13 +44,7 @@ interface EditorArchiveProps {
   fieldLabel: string
 }
 
-export function EditorArchive(props: EditorArchiveProps) {
-  const generation = useExperienceSourcesStore((state) => state.generation)
-
-  return <EditorArchiveDialog key={generation} {...props} />
-}
-
-function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
+export function EditorArchive({ editor, fieldLabel }: EditorArchiveProps) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<ArchiveJob | null>(null)
   const jobRef = useRef<ArchiveJob | null>(null)
@@ -116,11 +108,9 @@ function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
 
     const job: ArchiveJob = {
       operationId: crypto.randomUUID(),
-      generation: state.generation,
       fieldLabel,
       name: fieldLabel.slice(0, 160),
       text,
-      controller: new AbortController(),
       status: 'queued',
     }
 
@@ -148,23 +138,17 @@ function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
   }
 
   async function save(job: ArchiveJob) {
-    const sameAccount = () =>
-      useExperienceSourcesStore.getState().generation === job.generation
-
-    if (job.status === 'uploading' || job.status === 'done' || !sameAccount())
-      return
+    if (job.status === 'uploading' || job.status === 'done') return
     if (!job.name.trim()) return
 
     const update = (patch: Partial<ArchiveJob>) => {
       Object.assign(job, patch)
 
-      if (mountedRef.current && jobRef.current === job && sameAccount())
-        setDraft({ ...job })
+      if (mountedRef.current && jobRef.current === job) setDraft({ ...job })
     }
 
     update({
       name: job.name.trim(),
-      controller: new AbortController(),
       status: 'uploading',
       error: undefined,
     })
@@ -176,13 +160,10 @@ function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
         name: job.name,
         text: job.text,
         extracted: job.extracted,
-        controller: job.controller,
         onExtracted: (extracted) => {
           job.extracted = extracted
         },
       })
-
-      if (!sameAccount()) return
 
       update({ status: 'done' })
       useExperienceSourcesStore.getState().invalidate(result.source.id)
@@ -194,16 +175,13 @@ function EditorArchiveDialog({ editor, fieldLabel }: EditorArchiveProps) {
         action: {
           label: '查看',
           onClick: () => {
-            if (sameAccount())
-              navigate(
-                `/experience?sourceId=${result.source.id}&versionId=${result.versionId}`,
-              )
+            navigate(
+              `/experience?sourceId=${result.source.id}&versionId=${result.versionId}`,
+            )
           },
         },
       })
     } catch (error) {
-      if (!sameAccount() || job.controller.signal.aborted) return
-
       const title =
         error instanceof ExperienceSourceError && error.outcome === 'unknown'
           ? '保存结果尚未确认'

@@ -1,22 +1,12 @@
 import { strict as assert } from 'node:assert'
 import { prepareFileMessages } from '../file-input.ts'
 
-function request(state: 'ready' | 'waiting') {
+function request(conversation?: string) {
   const tables: string[] = []
-  let claims = 0
 
   const rows: Record<string, unknown> = {
-    ai_messages: {
-      parts: [
-        {
-          type: 'reference',
-          kind: 'experience',
-          id: 'source',
-          versionId: 'version',
-        },
-      ],
-    },
-    experience_sources: [{ id: 'source' }],
+    experience_sources: [{ id: 'source', conversation_id: conversation }],
+    experience_model_files: { file_id: 'cached' },
     experience_source_versions: [
       {
         source_id: 'source',
@@ -38,7 +28,7 @@ function request(state: 'ready' | 'waiting') {
         select: chain,
         eq: chain,
         in: chain,
-        order: chain,
+        gt: chain,
         limit: chain,
         abortSignal: chain,
         maybeSingle: chain,
@@ -46,13 +36,6 @@ function request(state: 'ready' | 'waiting') {
       }
 
       return query
-    },
-    rpc() {
-      claims++
-
-      return {
-        data: { state: claims === 1 ? state : 'ready', fileId: 'cached' },
-      }
     },
   }
 
@@ -72,11 +55,11 @@ function request(state: 'ready' | 'waiting') {
       signal: new AbortController().signal,
     })
 
-  return { prepare, tables, claims: () => claims }
+  return { prepare, tables }
 }
 
 Deno.test('命中模型文件缓存只核对一次会话和资料权限', async () => {
-  const { prepare, tables } = request('ready')
+  const { prepare, tables } = request()
   const messages = await prepare()
 
   assert.deepEqual((messages[0].content as unknown[]).at(-1), {
@@ -84,12 +67,16 @@ Deno.test('命中模型文件缓存只核对一次会话和资料权限', async 
     file_id: 'cached',
   })
 
-  assert.equal(tables.length, 3)
+  assert.deepEqual(tables, [
+    'experience_sources',
+    'experience_source_versions',
+    'experience_model_files',
+  ])
 })
 
-Deno.test('其他请求正在上传时提示重试，不在函数内持续轮询', async () => {
-  const { prepare, claims } = request('waiting')
+Deno.test('其他会话的附件不能复用模型缓存', async () => {
+  const { prepare, tables } = request('another')
 
-  await assert.rejects(prepare(), /正在准备/)
-  assert.equal(claims(), 1)
+  await assert.rejects(prepare(), /会话/)
+  assert.equal(tables.includes('experience_model_files'), false)
 })

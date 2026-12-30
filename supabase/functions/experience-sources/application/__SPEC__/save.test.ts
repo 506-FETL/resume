@@ -1,12 +1,10 @@
 import { strict as assert } from 'node:assert'
-import { PDFDocument } from 'npm:pdf-lib@1.17.1'
 import { hashExperienceBytes } from '../../../shared/experience-source-contract.ts'
 import { saveExperienceSource } from '../save.ts'
 
 function upload(
   outcome: 'saved' | 'rejected' | 'unknown' | 'duplicate' = 'saved',
   file = new File(['资料'], '作品集.bin'),
-  kind: 'file' | 'pdf' | 'text' = 'file',
 ) {
   const owner = crypto.randomUUID()
   const operationId = crypto.randomUUID()
@@ -48,7 +46,7 @@ function upload(
       const input = args.p_input as Record<string, unknown>
 
       assert.equal(input.objectKey, uploaded.at(-1))
-      assert.equal(typeof input.requestHash, 'string')
+      assert.equal('requestHash' in input, false)
       contentHash = input.contentHash
       assert.equal(input.fileSize, file.size)
       assert.ok(!('bytes' in input || 'hash' in input))
@@ -86,11 +84,9 @@ function upload(
         name: file.name,
         operationId,
         extracted: {
-          kind,
+          kind: 'file',
           sourceName: file.name,
-          text: kind === 'text' ? '资料' : '',
-          blocks: [],
-          extractorVersion: 1,
+          text: '',
         },
       },
       file,
@@ -117,7 +113,7 @@ Deno.test('文本原件只读取一次，校验通过后直接上传', async () 
     return read()
   }
 
-  const plain = upload('saved', text, 'text')
+  const plain = upload('saved', text)
 
   await plain.save()
   assert.equal(reads, 1)
@@ -125,12 +121,8 @@ Deno.test('文本原件只读取一次，校验通过后直接上传', async () 
 })
 
 Deno.test('PDF 只计算一次原件摘要，上传内容和落库摘要一致', async () => {
-  const document = await PDFDocument.create()
-
-  document.addPage()
-
-  const bytes = new Uint8Array(await document.save({ useObjectStreams: false }))
-  const pdf = upload('saved', new File([bytes], '经历.pdf'), 'pdf')
+  const bytes = new TextEncoder().encode('%PDF-1.7\n\0资料\r\n')
+  const pdf = upload('saved', new File([bytes], '经历.pdf'))
   const digest = crypto.subtle.digest
   let hashes = 0
 
@@ -189,4 +181,53 @@ Deno.test('存储冲突时不重新下载或删除其他原件，也不落库', 
   await assert.rejects(save, { statusCode: '409' })
   assert.deepEqual(commands, [])
   assert.deepEqual(removed, [])
+})
+
+Deno.test('粘贴文字以实际正文分块，保留标点、跨段位置和完整字符', async () => {
+  const first = '一'.repeat(1900) + '。'
+  const text = first + '二'.repeat(2399) + '😀结束\n\n第二段'
+
+  const admin = {
+    rpc(
+      _name: string,
+      {
+        p_input,
+      }: {
+        p_input: {
+          blocks: { text: string; start: number; end: number }[]
+          objectKey: string | null
+        }
+      },
+    ) {
+      assert.equal(p_input.objectKey, null)
+
+      const { blocks } = p_input
+
+      assert.equal(blocks[0].text, first)
+      assert.equal(blocks[2].text, '😀结束')
+      assert.equal(blocks[3].text, '第二段')
+
+      for (const b of blocks) assert.equal(text.slice(b.start, b.end), b.text)
+
+      return {
+        data: {
+          source: { id: crypto.randomUUID() },
+          versionId: crypto.randomUUID(),
+        },
+        error: null,
+      }
+    },
+  }
+
+  await saveExperienceSource(
+    admin as unknown as Parameters<typeof saveExperienceSource>[0],
+    crypto.randomUUID(),
+    {
+      action: 'save',
+      operationId: crypto.randomUUID(),
+      name: '经历',
+      extracted: { kind: 'paste', sourceName: '经历', text },
+    },
+    null,
+  )
 })

@@ -11,14 +11,8 @@ import {
 } from '@/modules/experience/adapters/remote/api'
 import { listArchivePage } from '@/modules/experience/adapters/remote/list-page'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
-import {
-  getCachedSourcePage,
-  pageKey,
-  sourceKey,
-  listsKey,
-  type SourceKind,
-} from './pages'
-import type { ExperienceSlice, SourcePage } from './types'
+import { pageKey, sourceKey, type SourceKind } from './pages'
+import type { ExperienceSlice } from './types'
 
 function requireOwner(owner: string | null) {
   if (!owner) throw new Error('请先登录后使用职业档案。')
@@ -38,36 +32,13 @@ export function sourcePageQuery(
     queryKey,
     enabled: !!ownerId,
     retryOnMount: false,
-    queryFn: async (context) => {
+    queryFn: async () => {
       const owner = requireOwner(ownerId)
 
-      const derived =
-        kind && getCachedSourcePage({ ownerId }, query, offset, kind)
-
-      if (derived) return derived
-
       // 搜索词可能包含私有资料名称，继续放在 POST 正文中。
-      const result = await (query
+      return query
         ? listExperienceSources({ query, offset, limit: 10, kind })
-        : listArchivePage(owner, offset, kind))
-
-      // 请求不支持中止。返回后再检查切号或写入导致的取消，短暂卸载仍复用在途读取。
-      context.signal.throwIfAborted()
-
-      const first = client.getQueryData<SourcePage>(
-        pageKey(owner, query, 0, kind),
-      )
-
-      if (first && first.total !== result.total) {
-        client.invalidateQueries({
-          queryKey: listsKey(owner),
-          predicate: (entry) =>
-            entry.queryKey[3] === query &&
-            (entry.queryKey[4] !== queryKey[4] || entry.queryKey[5] !== offset),
-        })
-      }
-
-      return result
+        : listArchivePage(owner, offset, kind)
     },
   })
 }

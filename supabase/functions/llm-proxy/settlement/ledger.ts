@@ -64,7 +64,7 @@ export function createQuotaLedger(
   }) => {
     if (!userId) return false
 
-    const { data, error } = await admin.rpc('settle_ai_credit_request', {
+    const input = {
       p_request_id: context.requestId,
       p_user_id: userId,
       p_delivery_state: params.deliveryState,
@@ -74,17 +74,23 @@ export function createQuotaLedger(
       p_finish_reason: params.finishReason,
       p_upstream_request_id: params.upstreamRequestId,
       p_failure_code: params.failureCode ?? null,
-    })
+    }
 
-    const ok = !error && Boolean((data as LedgerResult | null)?.ok)
+    // 同一请求的结算可以重复提交，不需要重新预扣或生成回答。
+    let result = await admin.rpc('settle_ai_credit_request', input)
 
-    if (!ok) logFinalizationFailure(readSqlState(error))
+    if (result.error)
+      result = await admin.rpc('settle_ai_credit_request', input)
+
+    const ok =
+      !result.error && Boolean((result.data as LedgerResult | null)?.ok)
+
+    if (!ok) logFinalizationFailure(readSqlState(result.error))
 
     return ok
   }
 
   return {
-    logFinalizationFailure,
     release,
     settle,
     set userId(value: string | null) {

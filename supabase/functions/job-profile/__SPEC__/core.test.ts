@@ -12,8 +12,13 @@ Deno.test('JD 字段去掉首尾空白后仍须匹配原文', () => {
   assert.equal(profile.position, '前端工程师')
   assert.equal(profile.company, null)
 
-  assert.throws(
-    () => validateJobProfile({ position: ' 后端工程师 ' }, text),
-    /原文/,
+  const partial = validateJobProfile(
+    { location: '上海', position: '后端工程师', extra: true, salary: 42 },
+    text,
   )
+
+  assert.equal(partial.location, '上海')
+  assert.equal(partial.position, null)
+  assert.equal(partial.salary, null)
+  assert.throws(() => validateJobProfile([], text))
 })

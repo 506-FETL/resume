@@ -5,9 +5,7 @@ import type {
 } from '../../shared/experience-source-contract.ts'
 import {
   EXPERIENCE_MAX_BLOCKS,
-  EXPERIENCE_MAX_BLOCK_TEXT,
   EXPERIENCE_MAX_TEXT,
-  EXPERIENCE_EXTRACTOR_VERSION,
 } from '../../shared/experience-source-contract.ts'
 
 export class ExperienceRequestError extends Error {
@@ -160,102 +158,31 @@ function relationChanges(value: unknown) {
     const row = object(entry)
     const sourceId = uuid(row.sourceId).toLowerCase()
 
-    const expectedVersionId =
-      row.expectedVersionId === null ? null : uuid(row.expectedVersionId)
-
     const versionId = row.versionId === null ? null : uuid(row.versionId)
 
-    if (seen.has(sourceId) || (!expectedVersionId && !versionId)) invalid()
+    if (seen.has(sourceId)) invalid()
 
     seen.add(sourceId)
 
-    return { sourceId, expectedVersionId, versionId }
+    return { sourceId, versionId }
   })
 }
 
 function extracted(value: unknown): ExtractedExperienceFile {
   const row = object(value)
-  const kind = string(row.kind, 16)
+  const kind = row.kind
+
+  if (kind !== 'file' && kind !== 'paste') invalid()
 
   const text = string(
     row.text,
-    EXPERIENCE_MAX_TEXT,
-    kind === 'image' || kind === 'file',
+    kind === 'file' ? 0 : EXPERIENCE_MAX_TEXT,
+    kind === 'file',
   )
 
   if (text.includes('\0')) invalid('文字包含无法保存的字符，请重新粘贴纯文本。')
 
-  if (
-    ![
-      'file',
-      'pdf',
-      'docx',
-      'text',
-      'markdown',
-      'paste',
-      'image',
-      'spreadsheet',
-    ].includes(kind)
-  )
-    invalid()
-  if (row.extractorVersion !== EXPERIENCE_EXTRACTOR_VERSION)
-    invalid('请刷新页面后重新读取文件。')
-  if (
-    !Array.isArray(row.blocks) ||
-    (!['image', 'file'].includes(kind) && !row.blocks.length) ||
-    row.blocks.length > EXPERIENCE_MAX_BLOCKS
-  )
-    invalid()
-
-  if (
-    ['image', 'file'].includes(kind) &&
-    (text !== '' || row.blocks.length !== 0)
-  )
-    invalid('文件仅保存原件，不能附带提取文字。')
-
-  let previousEnd = 0
-  const ids = new Set<string>()
-
-  const blocks = row.blocks.map((entry) => {
-    const block = object(entry)
-    const id = string(block.id, 80)
-    const content = string(block.text, EXPERIENCE_MAX_BLOCK_TEXT)
-    const start = integer(block.start, -1, 0, text.length)
-    const end = integer(block.end, -1, 1, text.length)
-
-    if (
-      start < previousEnd ||
-      end <= start ||
-      text.slice(start, end) !== content ||
-      ids.has(id)
-    )
-      invalid('提取段落无法对应原文，请重新读取文件。')
-    if (text.slice(previousEnd, start).trim())
-      invalid('提取段落遗漏了原文，请重新读取文件。')
-
-    let page: number | undefined
-
-    if (kind === 'pdf') page = integer(block.page, -1, 1, 30)
-    else if (block.page !== undefined) invalid()
-
-    if (page === -1) invalid('PDF 段落缺少真实页码。')
-
-    previousEnd = end
-    ids.add(id)
-
-    return { id, text: content, start, end, ...(page ? { page } : {}) }
-  })
-
-  if (text.slice(previousEnd).trim())
-    invalid('提取段落遗漏了原文，请重新读取文件。')
-
-  return {
-    text,
-    kind: kind as ExtractedExperienceFile['kind'],
-    sourceName: string(row.sourceName, 255),
-    extractorVersion: EXPERIENCE_EXTRACTOR_VERSION,
-    blocks,
-  }
+  return { kind, text, sourceName: string(row.sourceName, 255) }
 }
 
 export function parseExperienceInput(value: unknown): ExperienceInput {

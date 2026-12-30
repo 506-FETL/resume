@@ -67,16 +67,6 @@ export function UploadJobList({
               }
             </p>
           </div>
-          {job.preparing && (
-            <Button
-              size='icon-sm'
-              variant='ghost'
-              aria-label={`停止保存${job.name}`}
-              onClick={() => job.preparing?.abort()}
-            >
-              <X />
-            </Button>
-          )}
           {!saving && job.status !== 'done' && (
             <Button
               size='icon-sm'

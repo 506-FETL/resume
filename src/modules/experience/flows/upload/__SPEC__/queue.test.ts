@@ -29,8 +29,6 @@ const extracted: ExtractedExperienceFile = {
   kind: 'paste',
   text: '经历',
   sourceName: '项目',
-  blocks: [],
-  extractorVersion: 1,
 }
 
 function files(...names: string[]) {
@@ -40,18 +38,16 @@ function files(...names: string[]) {
 function setup(target: { sourceId?: string; sourceName?: string } = {}) {
   const persist = vi.fn<typeof persistExperienceUpload>()
   const invalidate = vi.fn()
-  const generation = vi.fn(() => 1)
 
   const queue = createUploadQueue({
     ...target,
-    generation,
     invalidate,
     persist,
   })
 
   if (target.sourceId) queue.reopen(target.sourceName, '初始修订')
 
-  return { queue, state: queue.store.getState, persist, invalidate, generation }
+  return { queue, state: queue.store.getState, persist, invalidate }
 }
 
 test('同一批最多两份并发，不重复提交，返回选择顺序，重开只保留失败项', async () => {
@@ -122,9 +118,8 @@ test('粘贴结果未知时保留名称、正文、操作与提取结果，核�
   queue.setTitle('  项目  ')
   queue.setText('经历')
 
-  persist.mockImplementationOnce(async ({ onExtracted, onSaving }) => {
+  persist.mockImplementationOnce(async ({ onExtracted }) => {
     onExtracted(extracted)
-    onSaving?.()
 
     throw new ExperienceSourceError('待核实', 'pending', 'unknown')
   })
@@ -170,54 +165,20 @@ test('已接受写入后不能中途取消，旧回执不清除新草稿', async
 
   queue.setText('原正文')
 
-  persist.mockImplementationOnce(({ onSaving }) => {
-    onSaving?.()
-
+  persist.mockImplementationOnce(() => {
     return savedDraft.promise
   })
 
   const request = queue.save('paste')
-  const { operationId, controller } = persist.mock.calls[0][0]
+  const { operationId } = persist.mock.calls[0][0]
 
-  expect(state().jobs[0].preparing).toBeUndefined()
   queue.remove(operationId)
-  expect(controller.signal.aborted).toBe(false)
   expect(state().jobs[0].status).toBe('uploading')
   queue.setText('另一个草稿')
   savedDraft.resolve(saved('档案'))
 
   await request
   expect(state().text).toBe('另一个草稿')
-})
-
-test('读取时停止只取消该项，可移除，其他文件照常保存', async () => {
-  const { queue, state, persist } = setup()
-
-  persist
-    .mockImplementationOnce(async ({ onSaving }) => {
-      await Promise.resolve()
-      onSaving?.()
-
-      return saved('甲')
-    })
-    .mockResolvedValueOnce(saved('乙'))
-
-  queue.addFiles(files('甲', '乙'))
-
-  const request = queue.save('files')
-  const id = state().jobs[0].operationId
-
-  state().jobs[0].preparing?.abort()
-  expect(persist.mock.calls[0][0].controller.signal.aborted).toBe(true)
-
-  await expect(request).resolves.toMatchObject({
-    complete: false,
-    references: [{ name: '乙' }],
-  })
-
-  expect(state().jobs[0].status).toBe('error')
-  queue.remove(id)
-  expect(state().jobs.map(({ name }) => name)).toEqual(['乙'])
 })
 
 test('通知列表失败仍按实际回执完成，不重复提交', async () => {
@@ -255,47 +216,6 @@ test('档案改名后新选文件使用新名，核对旧操作仍使用提交�
   await queue.save('files')
 
   expect(persist.mock.calls.map(([job]) => job.name)).toEqual(['新名', '新名'])
-})
-
-test('切换账户后丢弃迟到的读写回执，剩余文件不会在新账户下启动', async () => {
-  const { queue, persist, invalidate, generation } = setup({
-    sourceId: 'source',
-    sourceName: '职业档案',
-  })
-
-  const delayed = deferred<ExperienceSaveResult>()
-  const writing = deferred<ExperienceSaveResult>()
-
-  persist
-    .mockImplementationOnce(({ onSaving }) => {
-      onSaving?.()
-
-      return writing.promise
-    })
-    .mockReturnValueOnce(delayed.promise)
-
-  queue.addFiles(files('甲', '乙', '丙'))
-
-  const request = queue.save('files')
-  const reading = persist.mock.calls[1][0]
-
-  expect(reading).toMatchObject({
-    sourceId: 'source',
-    name: '职业档案',
-    target: 'replace',
-    expectedRevision: '初始修订',
-  })
-
-  generation.mockReturnValue(2)
-  expect(reading.onSaving).toThrow()
-  expect(reading.controller.signal.aborted).toBe(true)
-  writing.resolve(saved('迟到'))
-  delayed.reject(new DOMException('已中止', 'AbortError'))
-
-  await expect(request).resolves.toBeUndefined()
-  expect(invalidate).not.toHaveBeenCalled()
-  expect(persist).toHaveBeenCalledTimes(2)
-  await expect(queue.save('files')).resolves.toBeUndefined()
 })
 
 test('结果未知仍可重试或移除文件，重试复用原编号', async () => {

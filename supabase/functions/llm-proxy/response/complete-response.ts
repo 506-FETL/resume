@@ -1,17 +1,15 @@
-import type { DeliveryContext, LedgerResult } from '../protocol/types.ts'
+import type { DeliveryContext } from '../protocol/types.ts'
 import { inspectSseEvent } from './events.ts'
-import { readSqlState } from '../protocol/values.ts'
+import { scheduleBackground } from '../../shared/http/background.ts'
 
 export async function createCompleteResponse({
   upstream,
-  admin,
-  userId,
   context,
   reservationHeaders,
   ledger,
   cleanupUpstream,
 }: DeliveryContext & { upstream: Response }): Promise<Response> {
-  const { release, settle, logFinalizationFailure } = ledger
+  const { release, settle } = ledger
 
   let payload: unknown
 
@@ -41,29 +39,15 @@ export async function createCompleteResponse({
     )
   }
 
-  const markResult = await admin.rpc('mark_ai_request_delivery_started', {
-    p_request_id: context.requestId,
-    p_user_id: userId,
-    p_upstream_request_id: event.upstreamRequestId,
-  })
-
-  if (markResult.error || !(markResult.data as LedgerResult | null)?.ok) {
-    logFinalizationFailure(readSqlState(markResult.error))
-    await release('delivery_mark_failed')
-
-    return context.json(
-      { error: 'quota_finalization_failed' },
-      503,
-      reservationHeaders,
-    )
-  }
-
-  await settle({
-    deliveryState: 'completed',
-    usage: event.usage,
-    finishReason: event.finishReason,
-    upstreamRequestId: event.upstreamRequestId,
-  })
+  scheduleBackground(
+    settle({
+      deliveryState: 'completed',
+      usage: event.usage,
+      finishReason: event.finishReason,
+      upstreamRequestId: event.upstreamRequestId,
+    }),
+    'quota_finalization_failed',
+  )
 
   return context.json(payload, 200, reservationHeaders)
 }

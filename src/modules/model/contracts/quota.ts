@@ -16,12 +16,6 @@ export interface AiQuotaReservation {
   unlimited: boolean
 }
 
-export interface AiQuotaRequestIdentity {
-  userId: string
-  generation: number
-  revision: number
-}
-
 // 额度超限错误：供上层（P3 UI）识别并展示「明日 0 点恢复」等提示。
 // 通过 code 字段稳定识别，避免依赖易变的 message 文案。
 export class QuotaExceededError extends Error {

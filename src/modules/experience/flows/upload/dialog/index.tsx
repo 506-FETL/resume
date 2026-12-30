@@ -24,14 +24,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 export type { ExperienceUploadDialogProps } from './types'
 
 export function ExperienceUploadDialog(props: ExperienceUploadDialogProps) {
-  const generation = useExperienceSourcesStore((state) => state.generation)
-
-  return (
-    <UploadDialogContent
-      key={generation + '/' + (props.sourceId ?? '')}
-      {...props}
-    />
-  )
+  return <UploadDialogContent key={props.sourceId} {...props} />
 }
 
 function UploadDialogContent({
@@ -51,13 +44,12 @@ function UploadDialogContent({
     createUploadQueue({
       sourceId,
       sourceName,
-      generation: () => useExperienceSourcesStore.getState().generation,
       invalidate: (id) => useExperienceSourcesStore.getState().invalidate(id),
       persist: persistExperienceUpload,
     }),
   )
 
-  const { jobs, saving, title, text, conflictingName } = useStore(queue.store)
+  const { jobs, saving, title, text } = useStore(queue.store)
   const [fileError, setFileError] = useState<string | null>(null)
 
   const panelClass = cn(
@@ -201,11 +193,6 @@ function UploadDialogContent({
                 saving={saving}
                 remove={queue.remove}
               />
-              {conflictingName && (
-                <p role='alert' className='wrap-anywhere text-sm'>
-                  资料现名为「{conflictingName}」。清空名称可只保存内容。
-                </p>
-              )}
               <PasteFields
                 title={title}
                 text={text}
@@ -240,14 +227,9 @@ function UploadDialogContent({
             ? '正在保存'
             : failed?.revisionConflict
               ? '确认基于新版保存'
-              : tab === 'paste' &&
-                  conflictingName &&
-                  title.trim() &&
-                  title.trim() !== conflictingName
-                ? '确认改名并保存'
-                : failed
-                  ? '重试保存'
-                  : '保存'}
+              : failed
+                ? '重试保存'
+                : '保存'}
         </Button>
       </ResponsiveDialogFooter>
     </ResponsiveDialog>

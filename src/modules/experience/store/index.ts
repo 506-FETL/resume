@@ -8,19 +8,12 @@ import { sourceKey, type SourceKind } from './pages'
 
 export type { SourceMetadataState } from './types'
 
-export function createSourcesStore(
-  ownerId: string | null,
-  accountRevision: number,
-) {
-  const unknownDeletions = new Set<string>()
-  const mutations = createMutationsSlice(unknownDeletions)
-
+export function createSourcesStore(ownerId: string | null) {
   const useExperienceSourcesStore = create<ExperienceStore>((...args) => ({
     ownerId,
-    generation: accountRevision,
     revision: 0,
     ...createReadsSlice(...args),
-    ...mutations(...args),
+    ...createMutationsSlice(...args),
   }))
 
   function preloadExperienceList(query = '', offset = 0, kind?: SourceKind) {
@@ -43,17 +36,15 @@ export function createSourcesStore(
       )
   }
 
-  function changeOwner(ownerId: string | null, accountRevision: number) {
+  function changeOwner(ownerId: string | null) {
     const current = useExperienceSourcesStore.getState()
 
     if (ownerId === current.ownerId) return
 
     client.removeQueries({ queryKey: sourceKey(current.ownerId) })
-    unknownDeletions.clear()
 
     useExperienceSourcesStore.setState({
       ownerId,
-      generation: accountRevision,
       revision: current.revision + 1,
     })
   }
@@ -68,11 +59,10 @@ export function createSourcesStore(
 
 const sources = createSourcesStore(
   useUserStore.getState().currentUser?.id ?? null,
-  useUserStore.getState().accountRevision,
 )
 
 const dispose = useUserStore.subscribe((state) =>
-  sources.changeOwner(state.currentUser?.id ?? null, state.accountRevision),
+  sources.changeOwner(state.currentUser?.id ?? null),
 )
 
 if (import.meta.hot) import.meta.hot.dispose(dispose)

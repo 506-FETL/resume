@@ -11,7 +11,7 @@ export interface CallLLMExtras {
 
 interface ModelPorts {
   session: () => Promise<{ access_token: string; user: { id: string } } | null>
-  captureReservation: (userId: string) => (receipt: AiQuotaReservation) => void
+  applyReservation: (receipt: AiQuotaReservation, userId: string) => void
 }
 
 export function createModelClient(ports: ModelPorts) {
@@ -59,7 +59,6 @@ export function createModelClient(ports: ModelPorts) {
       throw new Error('用户未登录，无法调用 LLM 服务')
     }
 
-    const applyReservation = ports.captureReservation(session.user.id)
     const requestId = providedRequestId ?? crypto.randomUUID()
 
     const response = await fetch(
@@ -105,12 +104,15 @@ export function createModelClient(ports: ModelPorts) {
       Number.isFinite(quotaDailyLimit) &&
       quotaResetAt
     ) {
-      applyReservation({
-        remaining: quotaRemaining,
-        dailyLimit: quotaDailyLimit,
-        resetAt: quotaResetAt,
-        unlimited: quotaUnlimited,
-      })
+      ports.applyReservation(
+        {
+          remaining: quotaRemaining,
+          dailyLimit: quotaDailyLimit,
+          resetAt: quotaResetAt,
+          unlimited: quotaUnlimited,
+        },
+        session.user.id,
+      )
     }
 
     if (!response.ok) {

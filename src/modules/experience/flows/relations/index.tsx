@@ -106,7 +106,6 @@ export function ExperienceResumeRelations({
         changes: [
           {
             sourceId: reference.sourceId,
-            expectedVersionId: linked?.versionId ?? null,
             versionId: linked ? null : reference.versionId,
           },
         ],

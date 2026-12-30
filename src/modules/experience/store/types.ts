@@ -17,7 +17,6 @@ export type SourceMetadataState =
 export interface ExperienceStore {
   ownerId: string | null
   // 仅供写操作和引用更新识别切号与版本变化。
-  generation: number
   revision: number
   read: (
     sourceId: string,

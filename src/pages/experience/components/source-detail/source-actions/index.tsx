@@ -111,13 +111,9 @@ export function SourceActions({
   }
 
   async function download() {
-    const generation = useExperienceSourcesStore.getState().generation
-
     const blob = await useExperienceSourcesStore
       .getState()
       .original(sourceId, detail.version.id)
-
-    if (generation !== useExperienceSourcesStore.getState().generation) return
 
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')

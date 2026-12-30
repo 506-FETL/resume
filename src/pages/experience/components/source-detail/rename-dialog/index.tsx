@@ -10,7 +10,6 @@ import {
   ResponsiveDialogDescription,
   ResponsiveDialogFooter,
 } from '@/components/ui/responsive-dialog'
-import { ExperienceSourceError } from '@/modules/experience/contracts/types'
 import { useExperienceSourcesStore } from '@/modules/experience/store'
 
 export function RenameSourceDialog({
@@ -30,7 +29,6 @@ export function RenameSourceDialog({
     sourceId: string
     original: string
     name: string
-    conflictingName?: string
   }>()
 
   const { busy, error, perform } = operation
@@ -69,11 +67,6 @@ export function RenameSourceDialog({
             if (draft) setDraft({ ...draft, name: event.target.value })
           }}
         />
-        {draft?.conflictingName && (
-          <p className='wrap-anywhere text-sm'>
-            资料现名为「{draft.conflictingName}」。
-          </p>
-        )}
         {error && (
           <p role='alert' className='text-sm text-destructive'>
             {error}
@@ -94,50 +87,16 @@ export function RenameSourceDialog({
             if (!draft) return
 
             perform(async () => {
-              const generation = useExperienceSourcesStore.getState().generation
-              const controller = new AbortController()
+              await useExperienceSourcesStore
+                .getState()
+                .rename(sourceId, name.trim().slice(0, 160), draft.original)
 
-              const unsubscribe = useExperienceSourcesStore.subscribe(
-                (state) => {
-                  if (state.generation !== generation) controller.abort()
-                },
-              )
-
-              try {
-                await useExperienceSourcesStore
-                  .getState()
-                  .rename(
-                    sourceId,
-                    name.trim().slice(0, 160),
-                    draft.conflictingName ?? draft.original,
-                    controller.signal,
-                  )
-
-                if (controller.signal.aborted) return
-
-                onOpenChange(false)
-              } catch (cause) {
-                if (controller.signal.aborted) return
-
-                if (
-                  cause instanceof ExperienceSourceError &&
-                  cause.code === 'source_name_conflict'
-                )
-                  setDraft((active) =>
-                    active === draft
-                      ? { ...draft, conflictingName: cause.currentName }
-                      : active,
-                  )
-
-                throw cause
-              } finally {
-                unsubscribe()
-              }
+              onOpenChange(false)
             })
           }}
         >
           {busy && <Spinner />}
-          {draft?.conflictingName ? '确认改名' : '保存名称'}
+          保存名称
         </Button>
       </ResponsiveDialogFooter>
     </ResponsiveDialog>

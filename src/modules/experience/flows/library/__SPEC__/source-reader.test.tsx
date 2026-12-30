@@ -14,7 +14,7 @@ const { read, content } = vi.hoisted(() => ({
 vi.mock('@/modules/experience/store', () => ({
   useExperienceSourcesStore: Object.assign(
     (select: (s: object) => unknown) =>
-      select({ ownerId: 'owner', generation: 0, revision: 1 }),
+      select({ ownerId: 'owner', revision: 1 }),
     { getState: () => ({ read }) },
   ),
 }))

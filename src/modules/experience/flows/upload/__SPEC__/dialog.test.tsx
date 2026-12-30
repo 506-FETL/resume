@@ -5,7 +5,7 @@ import { ExperienceSourceError } from '@/modules/experience/contracts/types'
 import { ExperienceUploadDialog } from '../dialog'
 
 const { account, persist } = vi.hoisted(() => ({
-  account: { generation: 1, invalidate: vi.fn() },
+  account: { invalidate: vi.fn() },
   persist: vi.fn(),
 }))
 

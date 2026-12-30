@@ -2,7 +2,6 @@ export type ImportErrorCode =
   | 'unauthorized'
   | 'too_large'
   | 'rate_limited'
-  | 'processing'
   | 'unavailable'
   | 'invalid_request'
 

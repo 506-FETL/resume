@@ -47,11 +47,7 @@ export function createContentReader({
       Promise.race([request, interrupted])
 
     const unsubscribe = subscribe((next) => {
-      if (
-        next.generation !== state.generation ||
-        next.revision !== state.revision
-      )
-        abort()
+      if (next.revision !== state.revision) abort()
     })
 
     options.signal?.addEventListener('abort', abort, { once: true })
@@ -179,11 +175,7 @@ export function createContentReader({
     const controller = new AbortController()
 
     const unsubscribe = subscribe((next) => {
-      if (
-        next.generation !== state.generation ||
-        next.revision !== state.revision
-      )
-        controller.abort()
+      if (next.revision !== state.revision) controller.abort()
     })
 
     // 多个读者共用解析；单个读者退出不取消其他读者，账户或资料变化则共同取消。

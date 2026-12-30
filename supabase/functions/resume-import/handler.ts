@@ -10,7 +10,6 @@ import {
   MAX_IMPORT_AI_CHARACTERS,
   MAX_IMPORT_AI_LINES,
   normalizeImportLines,
-  validateImportMapping,
 } from '../shared/resume-import-contract.ts'
 import {
   hashImportLines,
@@ -22,8 +21,8 @@ import type { ModelProfile } from '../shared/model-profile.ts'
 
 export type ImportReservation =
   | { state: 'cached'; mapping: unknown }
-  | { state: 'reserved'; leaseId: string }
-  | { state: 'rate_limited' | 'processing' }
+  | { state: 'reserved' }
+  | { state: 'rate_limited' }
 
 export interface ImportDependencies {
   apiKey: string
@@ -37,13 +36,12 @@ export interface ImportDependencies {
     contentHash: string
     signal: AbortSignal
   }) => Promise<ImportReservation>
-  finish: (params: {
+  cache: (params: {
     userId: string
     contentHash: string
-    leaseId: string
-    mapping: ImportMapping | null
+    mapping: ImportMapping
     signal: AbortSignal
-  }) => Promise<boolean>
+  }) => Promise<void>
   fetcher: typeof fetch
   timeoutMs?: number
   upstreamTimeoutMs?: number
@@ -53,7 +51,6 @@ const ERROR_STATUS: Record<ImportErrorCode, number> = {
   unauthorized: 401,
   too_large: 413,
   rate_limited: 429,
-  processing: 409,
   unavailable: 503,
   invalid_request: 400,
 }
@@ -129,9 +126,6 @@ export async function handleImportRequest(
     })
 
     if (reservation.state === 'cached') {
-      if (!validateImportMapping(reservation.mapping, lines))
-        return fail('unavailable')
-
       return respond(
         {
           version: IMPORT_MAPPING_VERSION,
@@ -143,42 +137,18 @@ export async function handleImportRequest(
     }
     if (reservation.state !== 'reserved') return fail(reservation.state)
 
-    let mapping: ImportMapping
-
-    try {
-      mapping = await requestImportMapping({
-        lines,
-        apiKey: dependencies.apiKey,
-        profile: dependencies.profile,
-        signal: controller.signal,
-        fetcher: dependencies.fetcher,
-        timeoutMs: dependencies.upstreamTimeoutMs,
-      })
-    } catch {
-      // If the process/connection is gone, the lease expires; the next attempt
-      // still counts the abandoned upstream call against both daily limits.
-      await dependencies
-        .finish({
-          userId,
-          contentHash,
-          leaseId: reservation.leaseId,
-          mapping: null,
-          signal: controller.signal,
-        })
-        .catch(() => undefined)
-
-      return fail('unavailable')
-    }
-
-    const saved = await dependencies.finish({
-      userId,
-      contentHash,
-      leaseId: reservation.leaseId,
-      mapping,
+    const mapping = await requestImportMapping({
+      lines,
+      apiKey: dependencies.apiKey,
+      profile: dependencies.profile,
       signal: controller.signal,
+      fetcher: dependencies.fetcher,
+      timeoutMs: dependencies.upstreamTimeoutMs,
     })
 
-    if (!saved) return fail('unavailable')
+    await dependencies
+      .cache({ userId, contentHash, mapping, signal: controller.signal })
+      .catch(() => console.warn('简历识别结果未缓存'))
 
     return respond(
       { version: IMPORT_MAPPING_VERSION, mapping, cached: false },

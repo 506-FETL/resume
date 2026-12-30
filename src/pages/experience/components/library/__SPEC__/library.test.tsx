@@ -39,7 +39,6 @@ vi.mock('../../source-detail', () => ({
 vi.mock('@/modules/experience/store', async () => ({
   useExperienceSourcesStore: (await import('zustand')).create(() => ({
     ownerId: 'owner',
-    generation: 1,
   })),
 }))
 

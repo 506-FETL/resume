@@ -83,7 +83,7 @@ test.each([
     payload: { version: 1, mapping: { basics: { name: '自造姓名' } } },
     message: '暂时不可用',
   },
-  { payload: { error: 'processing' }, message: '仍在识别' },
+  { payload: { error: 'unknown' }, message: '暂时不可用' },
 ])(
   '无效的模型结果保留本机数据并提示 $message',
   async ({ payload, message }) => {

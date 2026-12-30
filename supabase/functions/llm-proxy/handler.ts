@@ -310,8 +310,6 @@ export async function handleLLMRequest(request: Request) {
     if (!validated.stream)
       return await createCompleteResponse({
         upstream,
-        admin,
-        userId,
         context,
         reservationHeaders,
         ledger,
@@ -321,8 +319,6 @@ export async function handleLLMRequest(request: Request) {
     return createStreamingResponse({
       body: upstream.body,
       upstreamController,
-      admin,
-      userId,
       context,
       reservationHeaders,
       ledger,

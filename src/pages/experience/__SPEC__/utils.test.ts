@@ -21,7 +21,7 @@ const page = { items: [source], total: 1, hasMore: false }
 
 afterEach(() => client.clear())
 
-test('列表未过期时只使用当前查询中的目标，支持按资料类别取子集', () => {
+test('列表未过期时只使用当前查询中的目标，按分类读取独立结果', () => {
   const state = { ownerId: 'owner' }
 
   client.setQueryData(key, page)
@@ -29,6 +29,12 @@ test('列表未过期时只使用当前查询中的目标，支持按资料类�
   expect(getExperienceListSource(state, query, null)).toBeUndefined()
   expect(getExperienceListSource(state, query, 'unknown')).toBeUndefined()
   expect(getExperienceListSource(state, query, 'a')).toBe(source)
+
+  expect(
+    getExperienceListSource(state, { ...query, filter: 'paste' }, 'a'),
+  ).toBeUndefined()
+
+  client.setQueryData(pageKey('owner', '面试', 0, 'paste'), page)
 
   expect(
     getExperienceListSource(state, { ...query, filter: 'paste' }, 'a'),

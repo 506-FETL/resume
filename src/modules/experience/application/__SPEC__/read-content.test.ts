@@ -2,7 +2,7 @@ import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import { readExperienceContent as read } from '@/modules/experience/flows/read-content'
 
 const { store, listeners } = vi.hoisted(() => {
-  const store = { generation: 1, revision: 1, read: vi.fn(), original: vi.fn() }
+  const store = { revision: 1, read: vi.fn(), original: vi.fn() }
   const listeners = new Set<(state: typeof store) => void>()
 
   return { store, listeners }
@@ -133,24 +133,21 @@ it('共享原件解析，一个读者取消不影响另一个，失效段落必�
   expect(bytes).toHaveBeenCalledOnce()
 })
 
-it.each(['generation', 'revision'])(
-  '变化 %s 终止在途原件解析，失败不缓存',
-  async (key) => {
-    store.read.mockResolvedValue(page(0, 0))
+it('资料变化终止在途原件解析，失败不缓存', async () => {
+  store.read.mockResolvedValue(page(0, 0))
 
-    const blob: Blob = await store.original()
+  const blob: Blob = await store.original()
 
-    const bytes = vi
-      .spyOn(blob, 'arrayBuffer')
-      .mockImplementationOnce(async () => {
-        listeners.forEach((fn) => fn({ ...store, [key]: 2 }))
+  const bytes = vi
+    .spyOn(blob, 'arrayBuffer')
+    .mockImplementationOnce(async () => {
+      listeners.forEach((fn) => fn({ ...store, revision: 2 }))
 
-        return new ArrayBuffer(0)
-      })
+      return new ArrayBuffer(0)
+    })
 
-    await expect(read(target)).rejects.toMatchObject({ name: 'AbortError' })
-    await vi.waitFor(() => expect(listeners.size).toBe(0), { interval: 1 })
-    expect((await read(target)).blocks).toHaveLength(3)
-    expect(bytes).toHaveBeenCalledTimes(2)
-  },
-)
+  await expect(read(target)).rejects.toMatchObject({ name: 'AbortError' })
+  await vi.waitFor(() => expect(listeners.size).toBe(0), { interval: 1 })
+  expect((await read(target)).blocks).toHaveLength(3)
+  expect(bytes).toHaveBeenCalledTimes(2)
+})

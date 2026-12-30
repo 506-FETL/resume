@@ -20,7 +20,6 @@ import {
   ResponsiveDialogFooter,
 } from '@/components/ui/responsive-dialog'
 import type { ExperienceSourceReference } from '@/modules/experience/contracts/types'
-import { useExperienceSourcesStore } from '@/modules/experience/store'
 import { useSourceList } from '../use-source-list'
 import { KIND_LABEL, sourceReference } from '../utils'
 import { ExperienceUploadDialog } from '../../upload/dialog'
@@ -32,13 +31,7 @@ export interface ExperienceSourcePickerProps {
   anchorRef?: RefObject<HTMLElement | null>
 }
 
-export function ExperienceSourcePicker(props: ExperienceSourcePickerProps) {
-  const generation = useExperienceSourcesStore((state) => state.generation)
-
-  return <SourcePickerContent key={generation} {...props} />
-}
-
-function SourcePickerContent({
+export function ExperienceSourcePicker({
   open,
   onOpenChange,
   onSelect,

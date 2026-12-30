@@ -19,7 +19,6 @@ vi.mock('@/lib/transport/supabase/client', () => ({
 }))
 
 vi.mock('@/modules/model/store/ai-quota', () => ({
-  captureAiQuotaIdentity: (id: string) => id,
   applyAiQuotaReservation: quota,
 }))
 

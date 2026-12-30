@@ -1,18 +1,12 @@
-import type {
-  DeliveryContext,
-  StreamUsage,
-  LedgerResult,
-} from '../protocol/types.ts'
+import type { DeliveryContext, StreamUsage } from '../protocol/types.ts'
 import { streamFailureDeliveryState } from '../core.ts'
 import { OPERATION } from '../protocol/constants.ts'
 import { nextEventBoundary, inspectSseEvent } from './events.ts'
-import { readSqlState } from '../protocol/values.ts'
+import { scheduleBackground } from '../../shared/http/background.ts'
 
 export function createStreamingResponse({
   body,
   upstreamController,
-  admin,
-  userId,
   context,
   reservationHeaders,
   ledger,
@@ -21,7 +15,7 @@ export function createStreamingResponse({
   body: ReadableStream<Uint8Array>
   upstreamController: AbortController
 }): Response {
-  const { release, settle, logFinalizationFailure } = ledger
+  const { release, settle } = ledger
   const reader = body.getReader()
   const decoder = new TextDecoder()
   const encoder = new TextEncoder()
@@ -56,24 +50,25 @@ export function createStreamingResponse({
     deliveryState: 'completed' | 'partial' | 'none',
     failureCode?: string,
   ) => {
-    if (ledgerFinalized) return true
+    if (ledgerFinalized) return
 
     ledgerFinalized = true
     upstreamController.signal.removeEventListener('abort', cancelReader)
     cleanupUpstream()
 
-    const ok =
-      deliveryState === 'none'
-        ? await release(failureCode ?? 'upstream_stream_failed')
-        : await settle({
-            deliveryState,
-            usage,
-            finishReason,
-            upstreamRequestId,
-            failureCode,
-          })
+    if (deliveryState === 'none') {
+      await release(failureCode ?? 'upstream_stream_failed')
 
-    return ok
+      return
+    }
+
+    await settle({
+      deliveryState,
+      usage,
+      finishReason,
+      upstreamRequestId,
+      failureCode,
+    })
   }
 
   const stream = new ReadableStream<Uint8Array>({
@@ -140,29 +135,6 @@ export function createStreamingResponse({
             finishReason = inspected.finishReason ?? finishReason
             usage = inspected.usage ?? usage
 
-            if (inspected.meaningful && !deliveryStarted) {
-              const markResult = await admin.rpc(
-                'mark_ai_request_delivery_started',
-                {
-                  p_request_id: context.requestId,
-                  p_user_id: userId,
-                  p_upstream_request_id: upstreamRequestId,
-                },
-              )
-
-              if (
-                markResult.error ||
-                !(markResult.data as LedgerResult | null)?.ok
-              ) {
-                logFinalizationFailure(readSqlState(markResult.error))
-                await failStream('quota_finalization_failed')
-
-                return
-              }
-
-              deliveryStarted = true
-            }
-
             if (upstreamController.signal.aborted) {
               if (!clientCancelled) await failStream(failureCode())
 
@@ -170,31 +142,31 @@ export function createStreamingResponse({
             }
 
             if (inspected.done) {
-              if (deliveryStarted && !finishReason) {
-                await failStream('upstream_stream_failed')
-
-                return
-              }
-
-              const finalized = await finishLedger(
-                deliveryStarted ? 'completed' : 'none',
-                deliveryStarted ? undefined : 'upstream_empty_response',
-              )
-
-              if (!finalized) {
-                await failStream('quota_finalization_failed')
+              if (!deliveryStarted || !finishReason) {
+                await failStream(
+                  deliveryStarted
+                    ? 'upstream_stream_failed'
+                    : 'upstream_empty_response',
+                )
 
                 return
               }
 
               controller.enqueue(encoder.encode(rawEvent))
               controller.close()
+
+              scheduleBackground(
+                finishLedger('completed'),
+                'quota_finalization_failed',
+              )
+
               await reader.cancel()
 
               return
             }
 
             controller.enqueue(encoder.encode(rawEvent))
+            deliveryStarted ||= inspected.meaningful
             boundary = nextEventBoundary(buffer)
           }
         }
