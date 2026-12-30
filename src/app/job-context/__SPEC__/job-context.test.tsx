@@ -79,7 +79,7 @@ it.each([
     expect(await screen.findByText('甲 · 研发')).toBeInTheDocument()
     expect(api.load).toHaveBeenCalledWith('job', expect.any(AbortSignal), false)
     expect(api.set).toHaveBeenCalledWith('resume', 'default')
-    expect(prepare).toHaveBeenCalledWith('reader', 'job', 'resume')
+    expect(prepare).toHaveBeenCalledWith('reader', 'resume')
     unmount()
     expect(useJobContextStore.getState().context).toBeNull()
   },

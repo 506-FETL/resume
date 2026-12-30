@@ -129,7 +129,6 @@ export function DashboardOpening({
             </div>
           ))}
         <div
-          data-opening-scroll
           className={
             fullBleed
               ? 'min-h-0 flex-1 overflow-hidden'

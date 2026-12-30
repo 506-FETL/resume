@@ -81,7 +81,7 @@ for (const [path, label, budget, maxBytes] of entries) {
   })
 }
 
-test('手机首次展开时账户分包失败，主导航可用且能就地重试', async ({
+test('手机首次展开时账户分包失败，主导航仍可用，刷新后恢复', async ({
   page,
   baseURL,
 }) => {
@@ -100,7 +100,7 @@ test('手机首次展开时账户分包失败，主导航可用且能就地重�
     if (url.pathname.includes('/nav-user-')) {
       attempts += 1
 
-      if (!url.searchParams.has('component_retry')) {
+      if (attempts === 1) {
         await gate
 
         return route.fulfill({ status: 503, body: '' })
@@ -119,13 +119,15 @@ test('手机首次展开时账户分包失败，主导航可用且能就地重�
 
   await expect(nav.getByRole('link', { name: '我的简历' })).toBeVisible()
   fail()
-  await nav.getByRole('button', { name: '重试加载账户菜单' }).tap()
+  await nav.getByRole('button', { name: '刷新页面加载账户菜单' }).tap()
+  await page.waitForLoadState('networkidle')
+  await page.getByRole('button', { name: '切换导航栏' }).tap()
   await nav.getByRole('button', { name: /未登录/ }).tap()
   await expect(page.getByRole('menuitem', { name: '账户设置' })).toBeVisible()
   expect(attempts).toBe(2)
 })
 
-test('分享阅读器下载失败后可重试，不重复读取简历', async ({
+test('分享阅读器下载失败时显示刷新入口，刷新后正常打开', async ({
   page,
   baseURL,
 }) => {
@@ -177,28 +179,23 @@ test('分享阅读器下载失败后可重试，不重复读取简历', async ({
   await page.goto('/share/view/retry')
   await expect(page.getByRole('alert')).toHaveText('暂时无法加载简历阅读区')
   restored = true
-  await page.getByRole('button', { name: '重试' }).tap()
+  await page.getByRole('button', { name: '刷新页面' }).tap()
 
   await expect(page.getByRole('main', { name: '简历阅读区' })).toContainText(
     '验收读者',
   )
 
   expect(retries).toBe(1)
-  expect(reads).toBe(1)
+  expect(reads).toBe(2)
 })
 
-test('分享页先查访问状态，阅读器慢时密码框仍可用，密码错误后保留焦点', async ({
+test('受保护的分享先验证密码，输错保留焦点且不加载阅读器', async ({
   page,
   baseURL,
 }) => {
   const requests: string[] = []
   let attempts = 0
   let initial = 0
-  let finish!: () => void
-
-  const gate = new Promise<void>((resolve) => {
-    finish = resolve
-  })
 
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url())
@@ -219,7 +216,6 @@ test('分享页先查访问状态，阅读器慢时密码框仍可用，密码�
     if (url.origin !== baseURL) return route.abort()
 
     if (url.pathname.endsWith('.js')) requests.push(url.pathname)
-    if (url.pathname.includes('canonical-paged-document-')) await gate
 
     return route.continue()
   })
@@ -232,26 +228,21 @@ test('分享页先查访问状态，阅读器慢时密码框仍可用，密码�
   expect(initial).toBeLessThanOrEqual(24)
   await input.fill('合成密码')
 
-  await expect
-    .poll(() =>
-      requests.some((url) => url.includes('canonical-paged-document-')),
-    )
-    .toBe(true)
-
   expect(attempts).toBe(1)
   await input.press('Enter')
   await expect(page.getByText('密码错误，请重试。')).toBeVisible()
   await expect(input).toHaveValue('合成密码')
   await expect(input).toBeFocused()
   expect(attempts).toBe(2)
-  finish()
   await page.waitForLoadState('networkidle')
 
   expect(requests.length).toBeLessThanOrEqual(45)
 
   expect(
     requests.filter((url) =>
-      /dashboard-shell-|comment-provider-|editor-workspace-/.test(url),
+      /dashboard-shell-|comment-provider-|editor-workspace-|canonical-paged-document-|share-reader-/.test(
+        url,
+      ),
     ),
   ).toEqual([])
 })

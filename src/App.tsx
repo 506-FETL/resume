@@ -56,14 +56,18 @@ function App() {
 
   const authStatus = useUserStore((state) => state.authStatus)
 
+  const owner = useUserStore((s) =>
+    s.authStatus === 'unknown' ? undefined : (s.currentUser?.id ?? null),
+  )
+
   const route = useMemo(
     () => describeRoute(location.pathname, location.search, hasAuthCallback),
     [location.pathname, location.search],
   )
 
   useEffect(() => {
-    selectWorkspaceVisit(route, location.key)
-  }, [route, location.key])
+    selectWorkspaceVisit(route, owner)
+  }, [route, owner, location.key])
 
   const assistantPage = route.path === paths.assistant
 

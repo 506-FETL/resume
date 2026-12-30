@@ -12,18 +12,6 @@ vi.mock('@/modules/identity/flows/components/current-user-avatar', () => ({
 }))
 
 vi.mock('@/modules/identity/adapters/profile-service', () => ({
-  beginProfileEdit: (field: string) => ({
-    field,
-    owner: 'owner',
-    accountRevision: 1,
-    expected:
-      field === 'email'
-        ? 'old@example.org'
-        : field === 'full_name'
-          ? '原名'
-          : null,
-  }),
-  isCurrentProfileEdit: () => true,
   changeAvatar: vi.fn(),
 }))
 
@@ -126,12 +114,7 @@ test('裁剪完成才可提交，上传失败保留所选形状，重试上传�
     expect.objectContaining({ shape: 'circle' }),
   )
 
-  expect(changeAvatar).toHaveBeenLastCalledWith(avatar, {
-    field: 'avatar_url',
-    owner: 'owner',
-    accountRevision: 1,
-    expected: null,
-  })
+  expect(changeAvatar).toHaveBeenLastCalledWith(avatar)
 
   unmount()
   expect(release).toHaveBeenCalledWith('blob:portrait')

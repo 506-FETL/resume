@@ -29,6 +29,3 @@ verify_jwt = false
 
 [functions.experience-sources]
 verify_jwt = false
-
-[functions.github-stars-refresh]
-verify_jwt = false

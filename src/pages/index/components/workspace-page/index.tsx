@@ -1,5 +1,5 @@
+import { scheduleMobileNavigation } from '@/routes/workspace/mobile-navigation'
 import { backgroundFailure } from '@/lib/diagnostics'
-import { latestResumes } from '../../opening-cards'
 import type { Resume } from '../../types'
 import { lazy, Suspense, useEffect, useMemo } from 'react'
 import { DashboardLayout } from '@/modules/workspace/dashboard/layout'
@@ -36,9 +36,7 @@ import {
   type DashboardResources,
   useDashboardTimeline,
 } from '../../insights'
-import useIndexStore from '../../store'
-import { selectWorkspaceData, isWorkspaceHome } from '@/routes/workspace/home'
-import { hasAuthCallback } from '@/modules/identity/adapters/callback'
+import { useDashboardResumes } from '../../store'
 
 const EMPTY_RESUMES: Resume[] = []
 
@@ -103,18 +101,24 @@ function DashboardContent({ resources }: { resources: DashboardResources }) {
   const authStatus = useUserStore((state) => state.authStatus)
   const { openCreate, dialogProps } = useCreationDialog()
 
-  const retrySource = useIndexStore((s) => s.retrySource)
-  const accountId = useIndexStore((s) => s.accountId)
-  const cloudState = useIndexStore((s) => s.cloud)
-  const localState = useIndexStore((s) => s.local)
+  const accountId = user?.id ?? null
+  const accountMatches = authStatus !== 'unknown'
 
-  const accountMatches =
-    authStatus !== 'unknown' && accountId === (user?.id ?? null)
+  const { cloudState, localState, retrySource } = useDashboardResumes(
+    accountId,
+    accountMatches,
+  )
 
-  const recentResumes = useMemo(() => {
+  const recentResumes = useMemo<Resume[]>(() => {
     if (!accountMatches) return EMPTY_RESUMES
 
-    return latestResumes(cloudState.items, localState.items)
+    return [...cloudState.items, ...localState.items]
+      .sort(
+        (a, b) =>
+          Date.parse(b.updated_at || b.created_at) -
+          Date.parse(a.updated_at || a.created_at),
+      )
+      .slice(0, 2)
   }, [accountMatches, cloudState.items, localState.items])
 
   const isOnline = Boolean(user)
@@ -155,10 +159,9 @@ function DashboardContent({ resources }: { resources: DashboardResources }) {
   const firstResume = resumesReady && resumeCount === 0
 
   useEffect(() => {
-    // 恢复链接等待会话门禁通过后，才从实际首页启动读取。
-    if (hasAuthCallback && isWorkspaceHome(window.location.pathname))
-      selectWorkspaceData(true)
-  }, [])
+    if (mobile && !resumesLoading && (isOnline || resumeCount > 0))
+      return scheduleMobileNavigation()
+  }, [mobile, resumesLoading, isOnline, resumeCount])
 
   const withJobs = mode === 'workspace'
 

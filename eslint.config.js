@@ -241,7 +241,7 @@ export default defineConfig([
         'error',
         {
           selector:
-            "CallExpression[callee.property.name='from'][arguments.0.value=/^(resume_config|resume_config_versions|automerge_documents|resume_yjs_states)$/]",
+            "CallExpression[callee.property.name='from'][arguments.0.value=/^(resume_config|resume_config_versions|automerge_documents)$/]",
           message:
             '请通过简历模块的具名读写入口访问简历数据表，禁止页面或组件直查。',
         },

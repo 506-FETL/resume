@@ -103,7 +103,7 @@ it('额度刷新失败保留已知值和读屏说明，重试不关闭菜单', a
   expect(screen.getByRole('menu')).toBeInTheDocument()
 })
 
-it('额度首读失败可以重试，登出失败保留当前路径，成功后前往登录页', async () => {
+it('额度首读失败可以重试，登出失败保留当前路径，重试成功后由会话监听统一跳转', async () => {
   api.quota.mockReturnValue({ quota: null, refetch: api.retry })
 
   api.logout
@@ -130,7 +130,8 @@ it('额度首读失败可以重试，登出失败保留当前路径，成功后�
   })
 
   fireEvent.click(await screen.findByRole('menuitem', { name: '登出' }))
-  expect(await screen.findByText('/login')).toBeInTheDocument()
+  await waitFor(() => expect(api.logout).toHaveBeenCalledTimes(2))
+  expect(api.error).toHaveBeenCalledOnce()
 })
 
 it('无限额度展示角色标签，不播报百分比', async () => {

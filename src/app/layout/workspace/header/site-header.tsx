@@ -1,5 +1,6 @@
+import { getGithubStars } from '@/app/integrations/github-stars'
 import { backgroundFailure } from '@/lib/diagnostics'
-import { isWorkspaceHome, afterWorkspaceList } from '@/routes/workspace/home'
+import { isWorkspaceHome } from '@/routes/workspace/home'
 import { StarIcon } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
@@ -40,21 +41,17 @@ export function SiteHeader() {
 
   useIdleNavigation(location.pathname)
 
-  const [hasShownStars, setHasShownStars] = useState(
-    () => !isResumeEditor && !isWorkspaceHome(location.pathname),
-  )
+  const [stars, setStars] = useState<number>()
 
-  // 首次离开编辑页才读取星数，之后保留组件以复用结果和已完成的计数动效。
   useEffect(() => {
-    if (isResumeEditor || hasShownStars) return
-    if (!isWorkspaceHome(location.pathname)) {
-      setHasShownStars(true)
+    if (isResumeEditor || stars !== undefined) return
 
-      return
-    }
+    const timer = window.setTimeout(() => {
+      getGithubStars().then(setStars).catch(backgroundFailure.request)
+    }, 500)
 
-    return afterWorkspaceList(() => setHasShownStars(true))
-  }, [location.pathname, isResumeEditor, hasShownStars])
+    return () => window.clearTimeout(timer)
+  }, [isResumeEditor, stars])
 
   return (
     <div className={isResumeEditor ? editorHeaderLayout : headerRow}>
@@ -103,14 +100,14 @@ export function SiteHeader() {
       </AnimatePresence>
 
       <div className='ml-auto flex shrink-0 items-center gap-2'>
-        {hasShownStars && (
+        {stars !== undefined && (
           <div
             className={cn(
               'flex min-w-12 justify-end',
               isResumeEditor && 'hidden',
             )}
           >
-            <GithubRepositoryLink />
+            <GithubRepositoryLink stars={stars} />
           </div>
         )}
         <AnimatedThemeToggler />
@@ -138,30 +135,9 @@ function PlainStarCount({ stars }: { stars: number }) {
   )
 }
 
-function GithubRepositoryLink() {
+function GithubRepositoryLink({ stars }: { stars: number }) {
   const { isMobile } = useSidebar()
   const reduced = useReducedMotion()
-  const [stars, setStars] = useState<number | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-
-    const timer = setTimeout(() => {
-      import('@/app/integrations/github-stars')
-        .then(({ getGithubStars }) => getGithubStars())
-        .then((data) => {
-          if (!cancelled && data) setStars(data.stars)
-        })
-        .catch(backgroundFailure.script)
-    }, 0)
-
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
-  }, [])
-
-  if (stars === null) return null
 
   return (
     <Button

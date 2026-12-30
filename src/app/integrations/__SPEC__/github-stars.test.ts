@@ -1,58 +1,47 @@
-// @vitest-environment jsdom
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { getGithubStars } from '../github-stars'
 
-const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }))
-
-vi.mock('@/lib/transport/supabase/client', () => ({ default: { rpc } }))
-
-const data = {
-  repo: '506-fetl/resume',
-  stars: 14,
-  fetched_at: '2026-12-21',
-  stale: false,
-}
-
 beforeEach(() => {
-  localStorage.clear()
-  rpc.mockReset().mockResolvedValue({ data })
+  vi.stubEnv('VITE_SELF_HOST', 'false')
 })
 
-test('导航星标在五分钟内复用公开计数，过期后重新读取', async () => {
-  vi.useFakeTimers()
-
-  try {
-    expect((await getGithubStars())?.stars).toBe(14)
-    expect((await getGithubStars())?.stars).toBe(14)
-    expect(rpc).toHaveBeenCalledTimes(1)
-    vi.advanceTimersByTime(300000)
-    await getGithubStars()
-    expect(rpc).toHaveBeenCalledTimes(2)
-  } finally {
-    vi.useRealTimers()
-  }
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
 })
 
-test('缺失、失败和无效结果都不缓存', async () => {
-  rpc
-    .mockResolvedValueOnce({ data: null })
-    .mockResolvedValueOnce({ error: Error('接口异常') })
-    .mockResolvedValueOnce({ data: { ...data, stars: -3 } })
+test('读取公开星标数不附带站内凭据或页面来源', async () => {
+  const read = vi.fn(async () => Response.json({ stargazers_count: 14 }))
 
-  expect(await getGithubStars()).toBeNull()
+  vi.stubGlobal('fetch', read)
+  expect(await getGithubStars()).toBe(14)
+
+  expect(read).toHaveBeenCalledExactlyOnceWith(
+    'https://api.github.com/repos/506-fetl/resume',
+    expect.objectContaining({
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+    }),
+  )
+})
+
+test('限流和错误计数不显示，零颗星也可显示', async () => {
+  const read = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(null, { status: 403 }))
+    .mockResolvedValueOnce(Response.json({ stargazers_count: -1 }))
+    .mockResolvedValueOnce(Response.json({ stargazers_count: 0 }))
+
+  vi.stubGlobal('fetch', read)
   await expect(getGithubStars()).rejects.toThrow()
-  expect(await getGithubStars()).toBeNull()
-  expect((await getGithubStars())?.stars).toBe(14)
-  expect(rpc).toHaveBeenCalledTimes(4)
+  await expect(getGithubStars()).rejects.toThrow()
+  expect(await getGithubStars()).toBe(0)
+  expect(read).toHaveBeenCalledTimes(3)
 })
 
-test('只读取展示需要的仓库和计数，零颗星也是有效数据', async () => {
-  rpc
-    .mockResolvedValueOnce({ data: { repo: 'other', stars: 42 } })
-    .mockResolvedValueOnce({ data: { repo: data.repo, stars: 0 } })
-
-  expect(await getGithubStars()).toBeNull()
-  expect(await getGithubStars()).toEqual({ stars: 0 })
-  expect(await getGithubStars()).toEqual({ stars: 0 })
-  expect(rpc).toHaveBeenCalledTimes(2)
+test('自托管页面不会向 GitHub 发请求', async () => {
+  vi.stubEnv('VITE_SELF_HOST', 'true')
+  vi.stubGlobal('fetch', vi.fn())
+  expect(await getGithubStars()).toBeUndefined()
+  expect(fetch).not.toHaveBeenCalled()
 })

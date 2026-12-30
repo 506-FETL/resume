@@ -32,7 +32,6 @@ export function JobContextGate({ children }: { children: ReactNode }) {
   const leaving = pagePath !== location.pathname
   const jobId = params.get('jobId')
   const userId = useUserStore((state) => state.currentUser?.id ?? null)
-  const revision = useUserStore((state) => state.accountRevision)
 
   const [state, setState] = useState<{
     key: string
@@ -45,7 +44,7 @@ export function JobContextGate({ children }: { children: ReactNode }) {
   const historyPage = isHistoryPage(location.pathname)
   const includeDescription = !historyPage && !isOptimizePage(location.pathname)
 
-  const key = `${revision}:${userId}:${jobId}:${location.pathname}:${attempt}`
+  const key = `${userId}:${jobId}:${location.pathname}:${attempt}`
 
   useEffect(() => {
     // 退出中返回原页时也要重新核验，不能沿用上次的就绪状态。
@@ -73,8 +72,9 @@ export function JobContextGate({ children }: { children: ReactNode }) {
 
         if (!includeDescription && context.resumeId) {
           if (historyPage)
-            prepareHistoryTarget(context.userId, jobId, context.resumeId)
-          else prepareOptimizeReport(context.userId, jobId, context.resumeId)
+            prepareHistoryTarget(context.userId, context.resumeId)
+          else if (context.resumeId)
+            prepareOptimizeReport(context.userId, context.resumeId)
         }
 
         setState({ key, error: null, ready: true })

@@ -22,7 +22,6 @@ const loadPreview = loadComponent(
   () =>
     import('@/modules/template/flows/preview/components/resume-focus-preview'),
   'default',
-  'resume-focus-preview',
 )
 
 const placeholder = <PaperSkeleton label='正在加载简历预览' compact />
@@ -38,7 +37,6 @@ const Preview = createDeferredComponent(
   placeholder,
   {
     wrapFallback: false,
-    revealOnLoad: true,
     errorClassName: 'bg-white text-neutral-700',
   },
 )

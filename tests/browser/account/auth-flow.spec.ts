@@ -10,10 +10,6 @@ const query = '?redirect=%2Fresume'
 test.beforeEach(async ({ page, baseURL }) => {
   await setupNetwork(page, baseURL)
 
-  await page.route('https://p0.invalid/rest/v1/rpc/get_app_github_stars', (r) =>
-    r.fulfill({ json: null }),
-  )
-
   await page.setViewportSize({ width: 375, height: 755 })
 })
 

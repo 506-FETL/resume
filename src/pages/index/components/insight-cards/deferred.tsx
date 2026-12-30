@@ -7,7 +7,7 @@ import {
 import { ActivitySkeleton } from '@/modules/workspace/dashboard/skeleton'
 import { jobPanels } from '../../store'
 
-const options = { wrapFallback: false, revealOnLoad: true }
+const options = { wrapFallback: false }
 
 const chartSkeleton = (
   <div className='min-w-0 pt-3'>

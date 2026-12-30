@@ -2,7 +2,7 @@ import { expect, test } from '../../support/playwright/test'
 import { ownerId, signIn } from '../../support/playwright/auth'
 import { setupNetwork } from '../../support/playwright/network'
 
-test('跨标签更新 ATS 只刷新汇总，首轮统计晚到也不能覆盖它', async ({
+test('同账户更新后批量刷新工作台，首轮统计晚到也不能覆盖它', async ({
   page,
   baseURL,
 }) => {
@@ -46,9 +46,9 @@ test('跨标签更新 ATS 只刷新汇总，首轮统计晚到也不能覆盖它
           score_sum: initial ? 50 : 92,
           pending_count: 0,
         },
-        ...(initial
-          ? { trend: [], weeklyEdits: [0, 0, 0, 0, 0, 0, 0], versions: [] }
-          : {}),
+        trend: [],
+        weeklyEdits: [0, 0, 0, 0, 0, 0, 0],
+        versions: [],
       },
     })
   })
@@ -59,12 +59,15 @@ test('跨标签更新 ATS 只刷新汇总，首轮统计晚到也不能覆盖它
     await page.goto('/workspace')
     await expect.poll(() => calls.length).toBe(1)
 
-    await page.evaluate((owner) => {
-      const channel = new BroadcastChannel('gresume:workspace:changed')
+    await page.evaluate(async (owner) => {
+      const src = '/src/'
 
-      channel.postMessage({ owner: 'different', keys: ['jobs'] })
-      channel.postMessage({ owner, keys: ['ats'] })
-      channel.close()
+      const { notifyWorkspaceChanges } = await import(
+        src + 'modules/workspace/adapters/changes.ts'
+      )
+
+      await notifyWorkspaceChanges('different')
+      await notifyWorkspaceChanges(owner)
     }, ownerId)
 
     await expect(meter).toHaveAttribute('aria-valuenow', '92')
@@ -77,6 +80,6 @@ test('跨标签更新 ATS 只刷新汇总，首轮统计晚到也不能覆盖它
 
   expect(calls).toEqual([
     ['jobs', 'ats', 'trend', 'versions', 'weeklyEdits'],
-    ['ats'],
+    ['jobs', 'ats', 'trend', 'versions', 'weeklyEdits'],
   ])
 })

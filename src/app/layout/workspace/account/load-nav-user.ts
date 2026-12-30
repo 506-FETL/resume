@@ -3,7 +3,7 @@ import { loadComponent } from '@/lib/loading/load-component'
 import { preloadComponent } from '@/lib/loading/preload-component'
 
 export const navUser = preloadComponent(
-  loadComponent(() => import('./nav-user'), 'NavUser', 'nav-user'),
+  loadComponent(() => import('./nav-user'), 'NavUser'),
 )
 
 export function preloadNavUser() {

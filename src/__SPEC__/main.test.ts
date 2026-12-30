@@ -10,8 +10,6 @@ const app = vi.hoisted(() => ({
   render: vi.fn(),
   hydrate: vi.fn(),
   record: vi.fn(),
-  prepare: vi.fn(),
-  takeOver: vi.fn(),
 }))
 
 vi.mock('react-dom/client', () => ({
@@ -46,14 +44,6 @@ vi.mock('@/routes/visit', () => ({
   preloadPage: app.page,
 }))
 
-vi.mock('@/routes/workspace/first-resume', () => ({
-  prepareFirstResume: app.prepare,
-}))
-
-vi.mock('@/app/first-open/finish-opening', () => ({
-  FinishOpening: () => null,
-}))
-
 vi.mock('@/modules/identity/adapters/callback', () => ({
   get hasAuthCallback() {
     return app.callback
@@ -69,12 +59,6 @@ beforeEach(() => {
   app.auth.mockResolvedValue(null)
   app.shell.mockResolvedValue(true)
   app.page.mockResolvedValue(true)
-
-  app.prepare.mockReturnValue({
-    visible: true,
-    ready: Promise.resolve(),
-    takeOver: app.takeOver,
-  })
 
   app.callback = false
   document.body.innerHTML = '<main id="root">首屏正文</main>'
@@ -122,25 +106,16 @@ test('旧邮件根路径移交到工作台，保留回调参数和锚点，移�
   expect(app.auth).toHaveBeenCalledOnce()
 })
 
-test('打开首份简历时等待工作区资源，失败后结束占位并明确提示刷新', async () => {
-  document.body.insertAdjacentHTML(
-    'beforeend',
-    '<template id="first-resume"></template>',
-  )
+test('工作台直接挂载，不等简历内容和预取模块完成', async () => {
+  app.page.mockReturnValue(new Promise(() => {}))
 
-  document.head.innerHTML =
-    '<style id="opening-style">body{color:black}</style>'
+  document.body.innerHTML =
+    '<div id="root"><div role="status">正在加载</div></div>'
 
-  app.page.mockResolvedValue(false)
   await import('@/main')
-
-  await vi.waitFor(() =>
-    expect(app.record).toHaveBeenCalledWith('startup', 'failed'),
-  )
-
-  expect(app.takeOver).toHaveBeenCalledOnce()
-  expect(document.querySelector('[role=alert]')?.textContent).toContain('刷新')
-  expect(app.render).not.toHaveBeenCalled()
+  await vi.waitFor(() => expect(app.render).toHaveBeenCalledOnce())
+  expect(app.start).toHaveBeenCalledOnce()
+  expect(app.page).toHaveBeenCalledOnce()
 })
 
 test('预置样式加载失败仍继续渲染真实工作台', async () => {

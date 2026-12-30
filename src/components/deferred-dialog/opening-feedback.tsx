@@ -9,22 +9,22 @@ export function OpeningFeedback({
   title,
   opener,
   onClose,
-  onRetry,
+  failed,
 }: {
   title: string
   opener: HTMLElement | null
   onClose: () => void
-  onRetry?: () => void
+  failed?: boolean
 }) {
   const feedbackRef = useRef<HTMLDivElement>(null)
-  const showPending = useDelayedBusy(!onRetry)
+  const showPending = useDelayedBusy(!failed)
   const cancel = useEffectEvent(onClose)
 
   const parentDialog = opener?.closest<HTMLElement>(
     '[role="dialog"], [role="alertdialog"]',
   )
 
-  const label = onRetry ? `暂时无法打开「${title}」` : `正在打开「${title}」`
+  const label = failed ? `暂时无法打开「${title}」` : `正在打开「${title}」`
 
   function close() {
     if (opener?.isConnected) opener.focus({ preventScroll: true })
@@ -67,7 +67,7 @@ export function OpeningFeedback({
     }
   }, [opener])
 
-  if (!showPending && !onRetry)
+  if (!showPending && !failed)
     return (
       <span className='sr-only' role='status'>
         {label}
@@ -77,16 +77,21 @@ export function OpeningFeedback({
   return createPortal(
     <Alert
       ref={feedbackRef}
-      role={onRetry ? 'alert' : 'status'}
+      role={failed ? 'alert' : 'status'}
       className={cn(
         'inset-x-3 bottom-3 z-50 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] items-center gap-2 px-3 py-2 shadow-sm',
         parentDialog ? 'absolute' : 'fixed',
       )}
     >
       <span>{label}</span>
-      {onRetry && (
-        <Button type='button' variant='outline' size='sm' onClick={onRetry}>
-          重试
+      {failed && (
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          onClick={() => window.location.reload()}
+        >
+          刷新页面
         </Button>
       )}
       <Button type='button' size='sm' variant='ghost' onClick={close}>

@@ -7,16 +7,11 @@ import { CurrentUserAvatar } from '@/modules/identity/flows/components/current-u
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { createCroppedImageFile } from '@/lib/media/crop-image'
-import {
-  beginProfileEdit,
-  changeAvatar,
-  isCurrentProfileEdit,
-} from '@/modules/identity/adapters/profile-service'
+import { changeAvatar } from '@/modules/identity/adapters/profile-service'
 import { MAX_AVATAR_SIZE } from '../../const'
 import { AvatarCropDialog } from '../avatar-crop-dialog'
 
 interface PendingAvatarSelection {
-  edit: NonNullable<ReturnType<typeof beginProfileEdit>>
   name: string
   src: string
 }
@@ -34,12 +29,6 @@ export function ProfileAvatar() {
       if (pendingAvatar?.src) URL.revokeObjectURL(pendingAvatar.src)
     }
   }, [pendingAvatar])
-
-  const clearPendingAvatar = () => {
-    if (pendingAvatar?.src) URL.revokeObjectURL(pendingAvatar.src)
-
-    setPendingAvatar(null)
-  }
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -66,14 +55,7 @@ export function ProfileAvatar() {
       return
     }
 
-    clearPendingAvatar()
-
-    const edit = beginProfileEdit('avatar_url')
-
-    if (!edit) return
-
     setPendingAvatar({
-      edit,
       name: file.name,
       src: URL.createObjectURL(file),
     })
@@ -107,15 +89,11 @@ export function ProfileAvatar() {
         outputSize: 192,
       })
 
-      await changeAvatar(croppedFile, pendingAvatar.edit)
-
-      if (!isCurrentProfileEdit(pendingAvatar.edit)) return
+      await changeAvatar(croppedFile)
 
       toast.success('头像更新成功')
       setCropOpen(false)
     } catch (error) {
-      if (!isCurrentProfileEdit(pendingAvatar.edit)) return
-
       const message = error instanceof Error ? error.message : '未知错误'
 
       toast.error(`头像上传失败，请稍后重试：${message}`)

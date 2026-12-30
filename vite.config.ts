@@ -237,6 +237,7 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
+      'npm:@noble/hashes@1.8.0/sha2.js': '@noble/hashes/sha2.js',
       '@': path.resolve(__dirname, './src'),
     },
   },

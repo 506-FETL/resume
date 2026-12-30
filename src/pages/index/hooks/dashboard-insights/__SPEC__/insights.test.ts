@@ -4,27 +4,26 @@ import {
   useUserStore,
   type SupabaseUser,
 } from '@/modules/identity/store/account'
-import {
-  loadDashboardInsights,
-  disconnectDashboardInsights,
-  useDashboardResources,
-} from '../resources'
+import { loadDashboardInsights, useDashboardResources } from '../resources'
 import { afterEach, expect, test, vi } from 'vitest'
 import { onlineManager } from '@tanstack/react-query'
 import { EMPTY_DASHBOARD_JOBS } from '../jobs'
 import { useDashboardExtras } from '../extras'
-import { workspaceQueries } from '@/modules/workspace/adapters/insights-service'
+import { getWorkspaceInsights } from '@/modules/workspace/adapters/insights-service'
 import {
   dashboardDayStarts,
   localDateKey,
 } from '@/modules/workspace/domain/week'
+
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import { notifyWorkspaceChanges } from '@/modules/workspace/adapters/changes'
 
 const rpc = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/transport/supabase/client', () => ({ default: { rpc } }))
 
 afterEach(() => {
-  disconnectDashboardInsights(true)
+  workspaceQueryClient.clear()
   rpc.mockReset()
   vi.useRealTimers()
 })
@@ -47,22 +46,12 @@ test('五项共用一次 RPC 和同一周的本地午夜，局部失败不伪造
         pending_count: 1,
       },
       trend: [],
-      versions: [{}],
+      versions: null,
       weeklyEdits: counts,
     },
   })
 
-  const batch = workspaceQueries('A')
-
-  vi.setSystemTime(days[7])
-
-  const results = await Promise.allSettled([
-    batch.jobs(),
-    batch.ats(),
-    batch.trend(),
-    batch.versions(),
-    batch.weeklyEdits(),
-  ])
+  const results = await getWorkspaceInsights('A')
 
   expect(rpc).toHaveBeenCalledTimes(1)
 
@@ -77,22 +66,16 @@ test('五项共用一次 RPC 和同一周的本地午夜，局部失败不伪造
     }),
   )
 
-  expect(results).toMatchObject([
-    { status: 'rejected' },
-    {
-      status: 'fulfilled',
-      value: { avgAtsScore: 70, atsResumeCount: 3, scoredResumeCount: 2 },
-    },
-    { status: 'fulfilled', value: [] },
-    { status: 'rejected' },
-    {
-      status: 'fulfilled',
-      value: { [days[3].toISOString()]: 2, [days[6].toISOString()]: 1 },
-    },
-  ])
+  expect(results).toMatchObject({
+    jobs: null,
+    ats: { avgAtsScore: 70, atsResumeCount: 3, scoredResumeCount: 2 },
+    trend: [],
+    versions: null,
+    weeklyEdits: { [days[3].toISOString()]: 2, [days[6].toISOString()]: 1 },
+  })
 })
 
-test('路由预读和组件共用统计，断网保留、撤权撤下，重试只读当前项', async () => {
+test('路由预读和组件共用统计，断网保留、撤权撤下，连续重试复用请求', async () => {
   const trend = [{ created_at: 'today', overall_score: 7 }]
 
   useUserStore.getState().setCurrentUser({ id: 'A' } as SupabaseUser)
@@ -125,12 +108,7 @@ test('路由预读和组件共用统计，断网保留、撤权撤下，重试�
   await waitFor(() => expect(result.current.data).toEqual(trend))
   expect(result.current.error).toBeNull()
 
-  expect(rpc.mock.calls.slice(1).map(([, args]) => args.p_sections)).toEqual([
-    ['trend'],
-    ['trend'],
-    ['trend'],
-  ])
-
+  expect(rpc).toHaveBeenCalledTimes(4)
   unmount()
 })
 
@@ -150,7 +128,7 @@ test('离页和 A → B → A 后旧响应不能覆盖新统计', async () => {
 
   loadDashboardInsights('A')
   await waitFor(() => expect(rpc).toHaveBeenCalledOnce())
-  disconnectDashboardInsights(true)
+  workspaceQueryClient.clear()
   useUserStore.getState().setCurrentUser({ id: 'B' } as SupabaseUser)
   useUserStore.getState().setCurrentUser({ id: 'A' } as SupabaseUser)
   loadDashboardInsights('A')
@@ -168,52 +146,7 @@ test('离页和 A → B → A 后旧响应不能覆盖新统计', async () => {
   unmount()
 })
 
-test('同轮只读取实际消费的统计项，下一轮独立选择', async () => {
-  rpc.mockResolvedValue({
-    data: {
-      trend: [],
-      ats: {
-        assessed_count: 0,
-        scored_count: 0,
-        score_sum: null,
-        pending_count: 0,
-      },
-    },
-  })
-
-  const batch = workspaceQueries('A')
-
-  await Promise.all([batch.ats(), batch.trend(), batch.ats()])
-  await workspaceQueries('A').ats()
-
-  expect(rpc.mock.calls.map(([, args]) => args.p_sections)).toEqual([
-    ['ats', 'trend'],
-    ['ats'],
-  ])
-})
-
-test('迟到写回仅更新同账号的变动项，合并同轮事件，离页不发请求', async () => {
-  const { notifyWorkspaceChanges } =
-    await import('@/modules/workspace/adapters/changes')
-
-  rpc.mockResolvedValue({ data: { trend: [], versions: [] } })
-  loadDashboardInsights('A')
-  await vi.waitFor(() => expect(rpc).toHaveBeenCalledTimes(1))
-  notifyWorkspaceChanges('B', 'jobs')
-  notifyWorkspaceChanges('A', 'ats', 'trend')
-  notifyWorkspaceChanges('A', 'ats')
-  await vi.waitFor(() => expect(rpc).toHaveBeenCalledTimes(2))
-  expect(rpc.mock.calls[1][1].p_sections).toEqual(['ats', 'trend'])
-  notifyWorkspaceChanges('A', 'versions')
-  disconnectDashboardInsights(true)
-  await new Promise((resolve) => setTimeout(resolve, 20))
-  expect(rpc).toHaveBeenCalledTimes(2)
-})
-
 test('跨周后收到单项变更，编辑和投递同时更新，图表使用返回数据所在周', async () => {
-  const { notifyWorkspaceChanges } =
-    await import('@/modules/workspace/adapters/changes')
-
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 2, 8, 23, 59))
   useUserStore.getState().setCurrentUser({ id: 'A' } as SupabaseUser)
@@ -236,7 +169,10 @@ test('跨周后收到单项变更，编辑和投递同时更新，图表使用�
   )
 
   vi.setSystemTime(new Date(2026, 2, 9, 0, 1))
-  notifyWorkspaceChanges('A', 'weeklyEdits')
+
+  await act(async () => {
+    await notifyWorkspaceChanges('A')
+  })
 
   await waitFor(() =>
     expect(result.current[0]).toMatchObject({
@@ -248,14 +184,12 @@ test('跨周后收到单项变更，编辑和投递同时更新，图表使用�
 
   expect(rpc).toHaveBeenCalledTimes(2)
 
-  expect(rpc.mock.calls[1][1].p_sections.sort()).toEqual([
-    'jobs',
-    'weeklyEdits',
-  ])
-
   vi.setSystemTime(new Date(2026, 2, 16, 0, 1))
   rpc.mockResolvedValueOnce({ data: { weeklyEdits: [4, 0, 0, 0, 0, 0, 0] } })
-  notifyWorkspaceChanges('A', 'jobs')
+
+  await act(async () => {
+    await notifyWorkspaceChanges('A')
+  })
 
   await waitFor(() =>
     expect(result.current[0]).toMatchObject({
@@ -268,33 +202,13 @@ test('跨周后收到单项变更，编辑和投递同时更新，图表使用�
   unmount()
 })
 
-test('首页停留到午夜、后台跨周再回来时只刷新日期相关项，离开后停止', async () => {
-  vi.useFakeTimers()
-  vi.setSystemTime(new Date(2026, 2, 7, 23, 59))
-  rpc.mockResolvedValue({ data: {} })
-  loadDashboardInsights('A')
-  await vi.advanceTimersByTimeAsync(60_000)
-
-  expect(rpc.mock.calls[1]?.[1]).toMatchObject({
-    p_sections: ['jobs', 'weeklyEdits'],
-    p_today: '2026-03-08',
-  })
-
-  vi.setSystemTime(new Date(2026, 2, 9, 9))
-  document.dispatchEvent(new Event('visibilitychange'))
-  window.dispatchEvent(new Event('focus'))
-  await vi.advanceTimersByTimeAsync(0)
-
-  expect(rpc.mock.calls[2]?.[1]).toMatchObject({
-    p_sections: ['jobs', 'weeklyEdits'],
-    p_week_start: '2026-03-09',
-  })
-
-  disconnectDashboardInsights(true)
-  await vi.advanceTimersByTimeAsync(24 * 3600_000)
-  document.dispatchEvent(new Event('visibilitychange'))
-  await vi.advanceTimersByTimeAsync(0)
-  expect(rpc).toHaveBeenCalledTimes(3)
+test('离页后写入只标记缓存过期，不触发后台请求', async () => {
+  rpc.mockResolvedValue({ data: { trend: [] } })
+  await loadDashboardInsights('A')
+  await notifyWorkspaceChanges('A')
+  expect(rpc).toHaveBeenCalledOnce()
+  await loadDashboardInsights('A')
+  expect(rpc).toHaveBeenCalledTimes(2)
 })
 
 test('断网时首页允许重试，跨周重试更新本周起点', async () => {

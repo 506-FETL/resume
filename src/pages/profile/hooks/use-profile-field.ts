@@ -1,10 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import {
-  beginProfileEdit,
-  isCurrentProfileEdit,
-  updateProfile,
-} from '@/modules/identity/adapters/profile-service'
+import { updateProfile } from '@/modules/identity/adapters/profile-service'
 import type { ProfileField } from '../types'
 
 export function useProfileField(field: ProfileField, value: string) {
@@ -14,7 +10,6 @@ export function useProfileField(field: ProfileField, value: string) {
   const [draft, setDraft] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const intentRef = useRef<ReturnType<typeof beginProfileEdit>>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const wasEditingRef = useRef(false)
@@ -30,11 +25,6 @@ export function useProfileField(field: ProfileField, value: string) {
   const changeOpen = (open: boolean) => {
     if (saving) return
     if (open) {
-      const edit = beginProfileEdit(isEmail ? 'email' : 'full_name')
-
-      if (!edit || (edit.expected ?? '') !== value) return
-
-      intentRef.current = edit
       setDraft(value)
       setError('')
     }
@@ -43,9 +33,7 @@ export function useProfileField(field: ProfileField, value: string) {
   }
 
   const save = async () => {
-    const edit = intentRef.current
-
-    if (saving || !editing || !edit || !isCurrentProfileEdit(edit)) return
+    if (saving || !editing) return
 
     const next = draft.trim()
 
@@ -66,9 +54,7 @@ export function useProfileField(field: ProfileField, value: string) {
     setError('')
 
     try {
-      await updateProfile(edit, next)
-
-      if (!isCurrentProfileEdit(edit)) return
+      await updateProfile(isEmail ? 'email' : 'full_name', next)
 
       toast.success(
         isEmail ? '请查收验证邮件，按邮件提示完成更换' : '用户名已更新',
@@ -76,8 +62,6 @@ export function useProfileField(field: ProfileField, value: string) {
 
       setEditing(false)
     } catch {
-      if (!isCurrentProfileEdit(edit)) return
-
       setError(
         isEmail
           ? '邮箱更换未确认，请刷新后核对'

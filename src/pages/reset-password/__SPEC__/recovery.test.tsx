@@ -1,33 +1,20 @@
 // @vitest-environment jsdom
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import {
-  updateRecoveryPassword,
-  verifyRecoveryIdentity,
-} from '@/modules/identity/adapters/recovery'
 import { INVALID_RECOVERY_MESSAGE } from '../const'
-import { validateRecoveryPassword, isSameRecovery } from '../utils'
+import { validateRecoveryPassword } from '../utils'
 import { deferred } from '../../../../tests/support/vitest/deferred'
 
 const api = vi.hoisted(() => ({
   initialize: vi.fn(),
-  onAuthStateChange: vi.fn(),
   verifyOtp: vi.fn(),
-  getSession: vi.fn(),
   getClaims: vi.fn(),
-}))
-
-const privateClient = vi.hoisted(() => ({
-  create: vi.fn(),
-  setSession: vi.fn(),
   updateUser: vi.fn(),
-  stopAutoRefresh: vi.fn(),
 }))
 
 vi.mock('@/lib/transport/supabase/client', () => ({ default: { auth: api } }))
-vi.mock('@supabase/supabase-js', () => ({ createClient: privateClient.create }))
 
 const session = {
   access_token: 'reset-session',
@@ -47,12 +34,9 @@ beforeEach(() => {
   vi.resetModules()
   vi.resetAllMocks()
   api.initialize.mockResolvedValue({ error: null })
-  api.getSession.mockResolvedValue(ready)
   api.getClaims.mockResolvedValue({ data: { claims } })
   api.verifyOtp.mockResolvedValue(ready)
-  privateClient.create.mockReturnValue({ auth: privateClient })
-  privateClient.setSession.mockResolvedValue({ data: { user: session.user } })
-  privateClient.updateUser.mockResolvedValue({ error: null })
+  api.updateUser.mockResolvedValue({ error: null })
 })
 
 afterEach(() => {
@@ -82,7 +66,7 @@ test.each([
 
   expect(await read().submit(password, confirm)).toBe(false)
   expect(read().error).toContain(message)
-  expect(privateClient.updateUser).not.toHaveBeenCalled()
+  expect(api.updateUser).not.toHaveBeenCalled()
 })
 
 test('从邮件验证进入重置页，重复挂载只消费一次链接，提交后仍能回到原页面', async () => {
@@ -116,23 +100,9 @@ test('从邮件验证进入重置页，重复挂载只消费一次链接，提�
     await screen.findByRole('link', { name: '完成，返回原页面' }),
   ).toHaveAttribute('href', '/profile')
 
-  expect(privateClient.updateUser).toHaveBeenCalledExactlyOnceWith({
+  expect(api.updateUser).toHaveBeenCalledExactlyOnceWith({
     password: 'sample123',
   })
-
-  expect(privateClient.create).toHaveBeenCalledWith(
-    'https://p0.invalid',
-    expect.any(String),
-    expect.objectContaining({
-      auth: expect.objectContaining({
-        persistSession: false,
-        autoRefreshToken: false,
-      }),
-    }),
-  )
-
-  expect(privateClient.stopAutoRefresh).toHaveBeenCalledOnce()
-  expect(read().identity).toBeNull()
 })
 
 test.each([
@@ -144,7 +114,7 @@ test.each([
 
   expect(read().status).toBe('invalid')
   expect(await read().submit('sample123', 'sample123')).toBe(false)
-  expect(privateClient.create).not.toHaveBeenCalled()
+  expect(api.updateUser).not.toHaveBeenCalled()
 })
 
 test('邮件验证失败时显示重新申请入口，保留原目标', async () => {
@@ -171,100 +141,47 @@ test('邮件验证失败时显示重新申请入口，保留原目标', async ()
   )
 })
 
-test('普通访问不会初始化恢复，密码恢复事件触发核验，退出立即使表单失效', async () => {
-  const read = await open('/login')
-
+test('普通访问不启动恢复，普通登录会话不能借重置页改密码', async () => {
+  await open('/login')
   expect(api.initialize).not.toHaveBeenCalled()
 
-  const notify = api.onAuthStateChange.mock.calls[0][0]
+  api.getClaims.mockResolvedValue({
+    data: { claims: { amr: [{ method: 'password' }] } },
+  })
 
-  notify('PASSWORD_RECOVERY', session)
-  await waitFor(() => expect(read().status).toBe('ready'))
-  notify('SIGNED_IN', session)
-  expect(read().status).toBe('ready')
-  notify('SIGNED_OUT', null)
-  expect(read()).toMatchObject({ status: 'invalid', identity: null })
-})
-
-test.each([
-  [null],
-  [{ ...claims, sub: 'other' }],
-  [{ ...claims, session_id: null }],
-  [{ ...claims, amr: ['recovery'] }],
-  [{ ...claims, amr: [{ method: 'password' }] }],
-])('未核实当前恢复身份时拒绝继续 %#', async (invalid) => {
-  api.getClaims.mockResolvedValueOnce({ data: { claims: invalid } })
-
-  await expect(verifyRecoveryIdentity()).rejects.toThrow(
-    INVALID_RECOVERY_MESSAGE,
-  )
-})
-
-test('非恢复回调不能误弹重置页，恢复页面则明确提示身份失效', async () => {
-  api.getSession.mockResolvedValue({ data: { session: null } })
   expect((await open('/login#access_token=test'))().status).toBe('idle')
   vi.resetModules()
-  expect((await open())().status).toBe('invalid')
+
+  const read = await open()
+
+  expect(read().status).toBe('invalid')
+  expect(await read().submit('sample123', 'sample123')).toBe(false)
+  expect(api.updateUser).not.toHaveBeenCalled()
 })
 
-test('核验期间切换会话或同账户重新登录，之前的授权不再适用', async () => {
-  api.getSession.mockResolvedValueOnce(ready).mockResolvedValueOnce({
-    data: { session: { ...session, access_token: 'changed' } },
-  })
-
-  await expect(verifyRecoveryIdentity()).rejects.toThrow(
-    INVALID_RECOVERY_MESSAGE,
+test('SDK 已消费的旧恢复链接只核对一次会话，重复提交只写一次', async () => {
+  const read = await open(
+    '/reset-password#type=recovery&access_token=recovered',
   )
 
-  const first = await verifyRecoveryIdentity()
+  const pending = deferred<{ error: null }>()
 
-  expect(isSameRecovery(first, { ...first, sessionId: 'second' })).toBe(false)
-  expect(isSameRecovery(first, { ...first, userId: 'bob' })).toBe(false)
-})
+  api.updateUser.mockReturnValueOnce(pending.promise)
 
-test('提交中切换账号时不写入原表单，不允许双击重复提交', async () => {
-  const read = await open()
-  const pending = deferred<typeof ready>()
-
-  api.getSession.mockReturnValueOnce(pending.promise)
-
-  const submit = () => read().submit('newpass', 'newpass')
+  const submit = () => read().submit('sample123', 'sample123')
   const saving = submit()
 
-  expect(read().submitting).toBe(true)
   expect(await submit()).toBe(false)
-  api.onAuthStateChange.mock.calls[0][0]('SIGNED_IN', { access_token: 'bob' })
-  pending.resolve(ready)
-  expect(await saving).toBe(false)
-
-  expect(read()).toMatchObject({
-    identity: null,
-    status: 'invalid',
-    submitting: false,
-  })
-
-  expect(privateClient.updateUser).not.toHaveBeenCalled()
+  pending.resolve({ error: null })
+  expect(await saving).toBe(true)
+  expect(api.updateUser).toHaveBeenCalledOnce()
+  expect(api.getClaims).toHaveBeenCalledOnce()
 })
 
-test('私有会话与请求账户不一致时不更新，仍释放客户端', async () => {
-  const user = await verifyRecoveryIdentity()
-
-  privateClient.setSession.mockResolvedValueOnce({
-    data: { user: { id: 'bob' } },
-  })
-
-  await expect(updateRecoveryPassword(user, 'newpass')).rejects.toThrow(
-    INVALID_RECOVERY_MESSAGE,
-  )
-
-  expect(privateClient.updateUser).not.toHaveBeenCalled()
-  expect(privateClient.stopAutoRefresh).toHaveBeenCalledOnce()
-})
-
-test('写入失败后允许重试，重试成功清除提示并释放两次独立会话', async () => {
+test('写入失败后允许重试，重试成功清除提示', async () => {
   const read = await open()
 
-  privateClient.updateUser.mockResolvedValueOnce({
+  api.updateUser.mockResolvedValueOnce({
     error: new Error('暂时离线'),
   })
 
@@ -272,7 +189,7 @@ test('写入失败后允许重试，重试成功清除提示并释放两次独�
 
   expect(read()).toMatchObject({
     status: 'ready',
-    error: '暂时离线',
+    error: '密码重置失败，请稍后重试。',
     submitting: false,
   })
 
@@ -280,9 +197,6 @@ test('写入失败后允许重试，重试成功清除提示并释放两次独�
 
   expect(read()).toMatchObject({
     status: 'success',
-    identity: null,
     error: null,
   })
-
-  expect(privateClient.stopAutoRefresh).toHaveBeenCalledTimes(2)
 })

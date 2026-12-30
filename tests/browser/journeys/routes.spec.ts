@@ -4,11 +4,9 @@ import { setupNetwork } from '../../support/playwright/network'
 
 const api = 'https://p0.invalid'
 const jobId = '00000000-0000-4000-8000-000000000014'
-const githubStars = '/rest/v1/rpc/get_app_github_stars'
 
 test.beforeEach(async ({ page, baseURL }) => {
   await setupNetwork(page, baseURL)
-  await page.route(api + githubStars, (route) => route.fulfill({ json: null }))
 })
 
 function watchGuestRequests(page: Page) {
@@ -23,7 +21,6 @@ function watchGuestRequests(page: Page) {
       (pathname.startsWith('/rest/v1/') ||
         pathname.startsWith('/functions/v1/')) &&
       !pathname.startsWith('/rest/v1/official_resume_template_') &&
-      pathname !== githubStars &&
       pathname !== '/functions/v1/resume-share'
     )
       privateRequests.push(pathname)

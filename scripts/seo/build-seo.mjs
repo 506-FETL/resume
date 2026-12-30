@@ -2,8 +2,11 @@ import { dirname } from 'node:path'
 import { mkdir, readFile, writeFile, unlink } from 'node:fs/promises'
 import { JSDOM } from 'jsdom'
 import { site, noindex, verification } from './seo-config.mjs'
-import { buildFirstResumePages } from '../public-pages/first-resume.mjs'
-import { workspaceDataFiles, workspaceHints } from '../workspace/opening.mjs'
+import {
+  buildWorkspacePages,
+  workspaceDataFiles,
+  workspaceHints,
+} from '../workspace/opening.mjs'
 import { renderPublicPages } from '../public-pages/render.mjs'
 
 const title = '在线简历平台，简历制作、AI 优化与投递跟进 | GResume'
@@ -66,15 +69,6 @@ const uiFiles = appEntry.imports
     /^assets\/(workspace-ui|ui-core|common-ui|tab-primitives)-/.test(file),
   )
 
-// 只让两个具有访客首屏的入口提前发现这段代码，避免排在整页交互组件之后。
-const starter = Object.values(manifest).find(
-  ({ name }) => name === 'first-resume',
-)
-
-if (!starter) throw new Error('未找到工作台和简历库的首屏模块')
-
-const starterHint = `<link rel="modulepreload" crossorigin href="/${starter.file}">`
-
 // 简历库保留原有移动端预加载，工作台优先启动身份确认和摘要读取。
 const mobileShell = manifest[
   'src/app/layout/workspace/dashboard-shell.tsx'
@@ -83,9 +77,11 @@ const mobileShell = manifest[
   .filter((file) => /^assets\/workspace-(motion|runtime)-/.test(file))
 
 // 简历列表查询依赖共用字段和卡片控制器。卡片本身仍按身份和索引结果加载。
-const libraryHints = manifest['src/pages/resume/store/visit.ts'].imports
+const libraryHints = manifest[
+  'src/pages/resume/components/library-page/index.tsx'
+].imports
   .map((key) => manifest[key].file)
-  .filter((file) => /^assets\/(resume-cards|cards)-/.test(file))
+  .filter((file) => /^assets\/cards-/.test(file))
   .map((file) => `<link rel="modulepreload" crossorigin href="/${file}">`)
   .join('')
 
@@ -284,7 +280,7 @@ for (const path of paths) {
 }
 
 await Promise.all([
-  buildFirstResumePages(
+  buildWorkspacePages(
     app,
     (path) =>
       path === 'workspace'
@@ -292,12 +288,8 @@ await Promise.all([
           preloadModules([
             ...sessionFiles,
             ...workspaceDataFiles(manifest, sessionFiles),
-          ]) +
-          starterHint
-        : starterHint +
-          commonHints +
-          appHints(appEntry.css.slice(1)) +
-          libraryHints,
+          ])
+        : commonHints + appHints(appEntry.css.slice(1)) + libraryHints,
     appEntry.css[0],
     mobileShell,
   ),

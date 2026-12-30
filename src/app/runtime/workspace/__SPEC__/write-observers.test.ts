@@ -4,7 +4,7 @@ import { saveResumeDocument } from '@/modules/resume/adapters/supabase/document'
 import { versionRow } from '@/modules/resume/adapters/history/__SPEC__/fixtures'
 import { createResumeHistoryVersion } from '@/modules/resume/adapters/history/mutations'
 import { projectWorkspaceChanges } from '@/app/runtime/workspace/project-changes'
-import { listenLocally } from '@/modules/workspace/adapters/changes'
+import { resumeChanges } from '@/modules/resume/application/changes'
 
 const { rpc, insert } = vi.hoisted(() => ({ rpc: vi.fn(), insert: vi.fn() }))
 
@@ -86,10 +86,10 @@ it('冻结后工作台监听失败不会吞掉版本号、跳过后续刷新或�
 
   const stop = [
     projectWorkspaceChanges(),
-    listenLocally(() => {
+    resumeChanges.subscribe(() => {
       throw new Error('projection')
     }),
-    listenLocally(next),
+    resumeChanges.subscribe(next),
   ]
 
   try {
@@ -101,7 +101,7 @@ it('冻结后工作台监听失败不会吞掉版本号、跳过后续刷新或�
     expect(saved.id).toBe(7)
     expect(rpc).toHaveBeenCalledOnce()
     expect(insert).not.toHaveBeenCalled()
-    expect(next).toHaveBeenCalledWith('a', ['versions', 'weeklyEdits'])
+    expect(next).toHaveBeenCalledWith('a', 'version')
   } finally {
     stop.forEach((off) => off())
   }

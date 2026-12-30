@@ -216,25 +216,6 @@ export async function verifySite(origin = primary, headers = {}) {
     page(origin, '/workspace', headers),
   ])
 
-  const start = await request(
-    origin + '/api/workspace-start',
-    {
-      method: 'POST',
-      headers: {
-        ...headers,
-        'content-type': 'application/json',
-        'x-workspace-start': '1',
-      },
-      body: '{}',
-    },
-    [400],
-  )
-
-  assert(
-    start.headers.get('cache-control')?.includes('no-store'),
-    '工作台错误响应缓存设置不符',
-  )
-
   const view = await request(
     origin + '/api/experience-file-view',
     { method: 'POST', headers, body: '{}' },

@@ -1,3 +1,4 @@
+import { preloadComponent } from '@/lib/loading/preload-component'
 import { backgroundFailure } from '@/lib/diagnostics'
 import type { ComponentType, ReactNode } from 'react'
 import { useEffect, useState } from 'react'
@@ -36,16 +37,7 @@ export function deferDialog<Props extends object, Key extends string>(
   title: string,
   name: Key = 'default' as Key,
 ) {
-  const loadEntry = loadComponent(load, name)
-  let loaded: ComponentType<Props> | undefined
-
-  function loadOnce() {
-    return loadEntry().then(({ default: Component }) => {
-      loaded = Component
-
-      return Component
-    })
-  }
+  const source = preloadComponent(loadComponent(load, name))
 
   function DeferredDialog({
     open,
@@ -55,10 +47,9 @@ export function deferDialog<Props extends object, Key extends string>(
   }: DeferredDialogProps<Props>) {
     const [Content, setContent] = useState<ComponentType<Props> | null>(null)
     const [failed, setFailed] = useState(false)
-    const [attempt, setAttempt] = useState(0)
     const opener = useDialogOpener(open)
 
-    const ready = loaded
+    const ready = source.ready
 
     if (open && !Content && ready) setContent(() => ready)
 
@@ -69,8 +60,8 @@ export function deferDialog<Props extends object, Key extends string>(
 
       setFailed(false)
 
-      loadOnce().then(
-        (Component) => {
+      source.load().then(
+        ({ default: Component }) => {
           if (active) setContent(() => Component)
         },
         () => {
@@ -81,30 +72,25 @@ export function deferDialog<Props extends object, Key extends string>(
       return () => {
         active = false
       }
-    }, [open, Content, attempt])
+    }, [open, Content])
 
-    function feedback(retry?: () => void) {
+    function feedback(failed: boolean) {
       return (
         open && (
           <OpeningFeedback
             title={loadingTitle}
             opener={opener}
             onClose={onClose}
-            onRetry={retry}
+            failed={failed}
           />
         )
       )
     }
 
-    if (!Content)
-      return feedback(failed ? () => setAttempt((n) => n + 1) : undefined)
+    if (!Content) return feedback(failed)
 
     return (
-      <ErrorBoundary
-        fallbackRender={({ resetErrorBoundary }) =>
-          feedback(resetErrorBoundary)
-        }
-      >
+      <ErrorBoundary fallback={feedback(true)}>
         {children(Content, opener)}
       </ErrorBoundary>
     )
@@ -112,7 +98,7 @@ export function deferDialog<Props extends object, Key extends string>(
 
   return Object.assign(DeferredDialog, {
     preload: () => {
-      if (!loaded) loadOnce().catch(backgroundFailure.script)
+      source.load().catch(backgroundFailure.script)
     },
   })
 }

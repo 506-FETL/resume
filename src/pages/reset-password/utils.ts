@@ -1,5 +1,3 @@
-import type { RecoveryIdentity } from '@/modules/identity/adapters/recovery'
-
 export function validateRecoveryPassword(
   password: string,
   confirmation: string,
@@ -9,11 +7,4 @@ export function validateRecoveryPassword(
   if (password !== confirmation) return '两次输入的新密码不一致'
 
   return null
-}
-
-export function isSameRecovery(
-  left: RecoveryIdentity,
-  right: RecoveryIdentity,
-) {
-  return left.userId === right.userId && left.sessionId === right.sessionId
 }

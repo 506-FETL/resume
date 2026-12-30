@@ -11,9 +11,6 @@ test.beforeEach(async ({ page, baseURL }) => {
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url())
 
-    if (url.pathname.endsWith('/get_app_github_stars'))
-      return route.fulfill({ json: null })
-
     return url.origin === baseURL ? route.continue() : route.abort()
   })
 })

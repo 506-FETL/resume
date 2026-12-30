@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test, vi } from 'vitest'
-import useIndexStore, { jobPanels } from '../store'
+import { preloadDashboard, jobPanels } from '../store'
 import useUserStore from '@/modules/identity/store'
 import { ActivityChart, FunnelCard } from '../components/insight-cards/deferred'
 import { loadDashboardInsights } from '../hooks/dashboard-insights/resources'
@@ -16,7 +16,6 @@ vi.mock('@/modules/workspace/adapters/dashboard-cards', () => ({
 
 vi.mock('../hooks/dashboard-insights/resources', () => ({
   loadDashboardInsights: vi.fn(),
-  disconnectDashboardInsights: vi.fn(),
 }))
 
 vi.mock('../components/insight-cards/job-panels', () => ({
@@ -27,12 +26,11 @@ vi.mock('../components/insight-cards/job-panels', () => ({
 }))
 
 test('游客和登录事件均不预取求职图表，激活后复用同一分包', async () => {
-  const { openPage, leavePage } = useIndexStore.getState()
   const { setCurrentUser } = useUserStore.getState()
   const activity = vi.spyOn(jobPanels.ActivityChart, 'load')
   const funnel = vi.spyOn(jobPanels.FunnelCard, 'load')
 
-  openPage()
+  preloadDashboard(null)
   setCurrentUser(null)
   expect(activity).not.toHaveBeenCalled()
   expect(funnel).not.toHaveBeenCalled()
@@ -45,6 +43,7 @@ test('游客和登录事件均不预取求职图表，激活后复用同一分�
     user_metadata: {},
   })
 
+  preloadDashboard('candidate')
   await vi.dynamicImportSettled()
   expect(loadDashboardInsights).toHaveBeenCalledWith('candidate')
   expect(activity).not.toHaveBeenCalled()
@@ -64,7 +63,6 @@ test('游客和登录事件均不预取求职图表，激活后复用同一分�
     '活跃度图表',
   )
 
-  leavePage()
   setCurrentUser(null)
   vi.restoreAllMocks()
 })

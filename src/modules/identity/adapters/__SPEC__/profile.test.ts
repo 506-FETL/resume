@@ -6,33 +6,15 @@ import {
   result,
 } from '../../../../lib/transport/supabase/__SPEC__/query-client'
 import {
-  readProfileSession,
   getUserProfile,
-  prepareAvatar,
-  updateMetadata,
+  changeAvatar,
+  updateProfile,
 } from '../supabase/profile'
-
-import { createProfileEditor } from '../../application/profile'
-
-function editor(avatarUrl: string | null, revision: () => number = () => 1) {
-  return createProfileEditor({
-    readProfileAccount: () => ({
-      id: 'owner',
-      accountRevision: revision(),
-      full_name: '青',
-      avatar_url: avatarUrl,
-      email: null,
-    }),
-    readProfileSession,
-    prepareAvatar,
-    updateMetadata,
-  })
-}
 
 const file = new File(['img'], 'new.png')
 const base = 'https://example.invalid/avatar/'
 
-function prepare(authUrl: string, revision?: () => number) {
+function prepare(authUrl: string) {
   db.auth.getSession.mockResolvedValue(user('owner', authUrl))
   bucket.upload.mockResolvedValue({})
 
@@ -40,10 +22,7 @@ function prepare(authUrl: string, revision?: () => number) {
     data: { user: { id: 'owner', user_metadata: data } },
   }))
 
-  const session = editor(authUrl, revision)
-  const edit = session.beginProfileEdit('avatar_url')!
-
-  return () => session.changeAvatar(file, edit)
+  return () => changeAvatar(file)
 }
 
 it('只在 Auth 确认替换后清理本账号旧头像，不再读资料投影，清理失败仍返回新地址', async () => {
@@ -101,33 +80,16 @@ it.each(['another', 'owner'])(
   },
 )
 
-it('上传期间换账号再切回来不提交旧头像，也不删除任何文件', async () => {
-  let revision = 1
-  const save = prepare(base + 'owner/old', () => revision)
-
-  bucket.upload.mockImplementationOnce(async () => {
-    revision += 2
-
-    return {}
+it('会话失效时拒绝读取，修改名称以 Auth 返回值为准', async () => {
+  db.auth.getSession.mockResolvedValueOnce({
+    data: { session: null },
+    error: new Error(),
   })
 
-  await expect(save()).rejects.toThrow('账号已切换')
-  expect(db.auth.updateUser).not.toHaveBeenCalled()
-  expect(bucket.remove).not.toHaveBeenCalled()
-})
-
-it('会话失效时拒绝读取，修改名称以 Auth 返回值为准', async () => {
-  db.auth.getSession
-    .mockResolvedValueOnce({ data: { session: null }, error: new Error() })
-    .mockResolvedValueOnce({ data: { session: null } })
-
-  expect(await readProfileSession()).toBeNull()
   await expect(getUserProfile()).rejects.toThrow('未登陆')
   result({ full_name: '青' })
   expect(await getUserProfile()).toEqual({ full_name: '青' })
   expect(db.eq).toHaveBeenCalledWith('id', 'owner')
-
-  const session = editor(null)
 
   db.auth.updateUser.mockResolvedValue({
     data: { user: { id: 'owner', user_metadata: { full_name: '白' } } },
@@ -135,7 +97,7 @@ it('会话失效时拒绝读取，修改名称以 Auth 返回值为准', async (
 
   db.from.mockClear()
 
-  await session.updateProfile(session.beginProfileEdit('full_name')!, ' 白 ')
+  await updateProfile('full_name', '白')
 
   expect(db.auth.updateUser).toHaveBeenCalledWith({
     data: {
@@ -146,4 +108,13 @@ it('会话失效时拒绝读取，修改名称以 Auth 返回值为准', async (
   expect(db.rpc).not.toHaveBeenCalled()
   expect(db.upsert).not.toHaveBeenCalled()
   expect(db.from).not.toHaveBeenCalled()
+})
+
+it('换邮箱直接由当前登录会话发送确认邮件', async () => {
+  db.auth.updateUser.mockResolvedValue({ data: { user: { id: 'owner' } } })
+  await updateProfile('email', 'next@example.invalid')
+
+  expect(db.auth.updateUser).toHaveBeenCalledWith({
+    email: 'next@example.invalid',
+  })
 })

@@ -48,7 +48,7 @@ export default function ImportDraftNotice({
   }, [scope, revision])
 
   const draft = saved?.scope === scope ? saved.draft : null
-  const visible = Boolean(draft?.creation || draft?.sourceText)
+  const visible = Boolean(draft?.sourceText)
 
   return (
     <AnimatePresence initial={false}>
@@ -67,17 +67,13 @@ export default function ImportDraftNotice({
           className='flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4'
         >
           <div className='min-w-0'>
-            <p className='text-sm font-medium'>
-              {draft?.creation ? '简历创建进度待确认' : '导入草稿'}
-            </p>
+            <p className='text-sm font-medium'>导入草稿</p>
             <p className='mt-1 text-xs text-muted-foreground'>
-              {draft?.creation
-                ? '草稿仅保存在此浏览器。'
-                : '仅保存在此浏览器。'}
+              仅保存在此浏览器。
             </p>
           </div>
           <Button variant='outline' size='sm' onClick={onResume}>
-            {draft?.creation ? '继续处理' : '继续导入'}
+            继续导入
           </Button>
         </PresenceDiv>
       )}

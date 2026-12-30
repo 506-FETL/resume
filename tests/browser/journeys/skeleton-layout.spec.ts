@@ -32,7 +32,7 @@ async function openShell(page: Page, path: string) {
 
   await page.goto(path, { waitUntil: 'commit' })
 
-  const heading = page.locator('[data-opening-scroll] h1').first()
+  const heading = page.locator('main h1').first()
 
   await expect(heading).toBeVisible()
 

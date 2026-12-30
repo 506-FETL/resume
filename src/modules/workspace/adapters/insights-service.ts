@@ -1,9 +1,5 @@
-import type { WorkspaceInsights, WorkspaceSection } from '../contracts/insights'
 import { getDashboardCloudResumes as readCards } from '@/modules/workspace/adapters/dashboard-cards'
-import {
-  readWorkspaceRound,
-  workspacePeriod,
-} from '@/modules/workspace/application/insights'
+import { workspacePeriod } from '@/modules/workspace/application/insights'
 import { workspaceInsights } from '@/modules/workspace/adapters/insights'
 import { followUpPeriod } from '@/modules/tracker/contracts/follow-up'
 import {
@@ -16,17 +12,10 @@ const atsRules = {
   valueTypes: PERSISTED_VALUE_TYPES,
 }
 
-export function workspaceQueries(
-  owner: string,
-  now = new Date(),
-): {
-  [K in WorkspaceSection]: () => Promise<WorkspaceInsights[K]>
-} {
+export function getWorkspaceInsights(owner: string, now = new Date()) {
   const period = workspacePeriod(now, followUpPeriod(now))
 
-  return readWorkspaceRound((sections) =>
-    workspaceInsights(owner, period, atsRules, sections),
-  )
+  return workspaceInsights(owner, period, atsRules)
 }
 
 export function getDashboardCloudResumes(owner: string) {

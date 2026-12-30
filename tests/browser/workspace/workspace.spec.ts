@@ -150,7 +150,7 @@ test('同名简历在桌面并排预览、手机逐行显示，编辑与检查�
   }
 })
 
-test('批量统计接口不可用时，五项分别报错，只重试选中的统计', async ({
+test('批量统计不可用时五项分别提示，点一次重试恢复整批数据', async ({
   page,
 }) => {
   const reads: string[] = []
@@ -206,8 +206,8 @@ test('批量统计接口不可用时，五项分别报错，只重试选中的�
     page.getByRole('meter', { name: '平均 ATS 分' }),
   ).toHaveAttribute('aria-valuenow', '84')
 
-  expect((await retry).postDataJSON().p_sections).toEqual(['ats'])
-  await expect(failures).toHaveCount(4)
+  expect((await retry).postDataJSON().p_sections).toEqual(Object.keys(insights))
+  await expect(failures).toHaveCount(0)
   expect(reads).toEqual(['get_workspace_insights', 'get_workspace_insights'])
 })
 
@@ -215,11 +215,7 @@ test('仅有岗位时直接查看面试，ATS 失败不隐藏已到的数据', a
   const reads: string[] = []
 
   page.on('request', (req) => {
-    if (
-      req.url().startsWith(rpc) &&
-      !req.url().endsWith('get_app_github_stars')
-    )
-      reads.push(req.url().slice(rpc.length))
+    if (req.url().startsWith(rpc)) reads.push(req.url().slice(rpc.length))
   })
 
   await page.route(

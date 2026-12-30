@@ -4,5 +4,3 @@ export type RecoveryStatus =
   | 'ready'
   | 'invalid'
   | 'success'
-
-export type { RecoveryIdentity } from '@/modules/identity/adapters/recovery'

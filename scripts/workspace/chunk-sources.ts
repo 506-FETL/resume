@@ -12,14 +12,9 @@ export const workspaceGroups: Record<string, RegExp[]> = {
     /^modules\/share\/store\/quick-dialog$/,
     /^(app\/runtime\/workspace\/project-changes|lib\/data\/observers)$/,
   ],
-  'first-resume': [
-    /^app\/(runtime\/workspace\/start\/|first-open\/handoff$)/,
-    /^modules\/(workspace\/contracts\/dashboard-query|resume\/library\/store\/selection\/empty)$/,
-    /^routes\/workspace\/first-resume$/,
-  ],
   'workspace-session': [
     /^modules\/identity\/flows\/components\/auth-session(\/subscription)?$/,
-    /^modules\/identity\/adapters\/supabase\/(profile|isolated-auth|events)$/,
+    /^modules\/identity\/adapters\/supabase\/(profile|events)$/,
     /^lib\/transport\/supabase\/(client|session)$/,
     /^(app\/integrations\/github-stars|modules\/resume\/adapters\/supabase\/read-owned-row)$/,
   ],
@@ -60,7 +55,7 @@ export const workspaceGroups: Record<string, RegExp[]> = {
   'dashboard-data': [
     /^modules\/workspace\/(adapters\/(?!changes$)|application\/|domain\/week|contracts\/read-error)/,
     /^modules\/resume\/adapters\/indexeddb\/dashboard$/,
-    /^pages\/index\/(store|opening-cards|recent-cards|utils|hooks\/dashboard-insights\/jobs)$/,
+    /^pages\/index\/(store|recent-cards|utils|hooks\/dashboard-insights\/jobs)$/,
   ],
   'ats-summary': [
     /^modules\/tracker\/(contracts\/follow-up|domain\/process\/(business-date|status|follow-up))$/,
@@ -120,7 +115,7 @@ export function workspaceSourceChunk(pathname: string) {
 
   if (file === 'components/ui/sidebar/mobile-sidebar/load') return
   if (
-    file === 'modules/template/store/gallery-catalog' ||
+    file === 'modules/template/store/use-template-name' ||
     file === 'modules/template/store/images'
   )
     return

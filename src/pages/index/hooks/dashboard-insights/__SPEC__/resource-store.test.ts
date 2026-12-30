@@ -5,11 +5,7 @@ import {
   useUserStore,
   type SupabaseUser,
 } from '@/modules/identity/store/account'
-import {
-  disconnectDashboardInsights,
-  loadDashboardInsights,
-  useDashboardResources,
-} from '../resources'
+import { useDashboardResources } from '../resources'
 
 const rpc = vi.hoisted(() => vi.fn())
 
@@ -23,9 +19,6 @@ test('访客不重复读取统计，登录显示数据，退出撤下', async ()
   const { result, unmount } = renderHook(() => useDashboardResources().trend)
   const empty = result.current.data
 
-  loadDashboardInsights(null)
-  disconnectDashboardInsights(false)
-  loadDashboardInsights(null)
   result.current.retry()
   expect(result.current.data).toBe(empty)
   expect(rpc).not.toHaveBeenCalled()
@@ -36,15 +29,12 @@ test('访客不重复读取统计，登录显示数据，退出撤下', async ()
 
   act(() => {
     setUser({ id: 'A' } as SupabaseUser)
-    loadDashboardInsights('A')
   })
 
   await waitFor(() => expect(result.current.data).toEqual(trend))
 
   act(() => {
-    disconnectDashboardInsights(true)
     setUser(null)
-    loadDashboardInsights(null)
   })
 
   expect(result.current.data).toEqual([])

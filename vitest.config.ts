@@ -6,6 +6,7 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
+      'npm:@noble/hashes@1.8.0/sha2.js': '@noble/hashes/sha2.js',
       '@': fileURLToPath(new URL('./src', import.meta.url)),
       // Vitest 会把公共资源的根路径当成本机绝对路径。
       '/favicon.svg?inline':
