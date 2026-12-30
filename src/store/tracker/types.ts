@@ -100,6 +100,7 @@ export interface TrackerStore
   quickAdd: boolean
   openQuickAdd: (status?: ApplicationStatus) => void
   addDraft: AddJobFormData | null
+  pendingAdd: AddJobFormData | null
   setAddDraft: (draft: AddJobFormData | null) => void
   referralSourceId: string | null
   addInitialStatus: ApplicationStatus

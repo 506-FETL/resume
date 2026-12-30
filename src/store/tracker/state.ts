@@ -85,6 +85,7 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
     addDrawerOpen: false,
     quickAdd: false,
     addDraft: null,
+    pendingAdd: null,
     referralSourceId: null,
     addInitialStatus: 'saved',
 
@@ -184,14 +185,16 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
       set({ quickAdd: true })
     },
     openAddDrawer: (sourceJob, status) =>
-      set(({ addDraft }) => {
+      set(({ addDraft, pendingAdd }) => {
         const draft = sourceJob ? null : addDraft
+        const nextStatus = draft && pendingAdd === draft ? undefined : status
 
         return {
           addDrawerOpen: true,
           quickAdd: false,
-          addInitialStatus: status ?? draft?.status ?? 'saved',
-          addDraft: draft && status ? { ...draft, status } : draft,
+          addInitialStatus: nextStatus ?? draft?.status ?? 'saved',
+          addDraft:
+            draft && nextStatus ? { ...draft, status: nextStatus } : draft,
           referralSourceId:
             sourceJob?.id ?? draft?.referred_from_job_id ?? null,
         }
@@ -294,6 +297,7 @@ subscribeTrackerAccountScope(() => {
     addDrawerOpen: false,
     quickAdd: false,
     addDraft: null,
+    pendingAdd: null,
     saveStates: {},
     loading: false,
     error: null,

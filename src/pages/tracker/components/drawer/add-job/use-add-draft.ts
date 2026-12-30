@@ -41,10 +41,18 @@ export function useAddDraft(inline: boolean) {
   }
 
   function clearDraft() {
-    if (inline) setFirstJob(INITIAL_FORM_DATA)
-    else useTrackerStore.getState().setAddDraft(null)
+    const store = useTrackerStore.getState()
 
-    useTrackerStore.getState().closeAddDrawer()
+    if (inline) setFirstJob(INITIAL_FORM_DATA)
+    else {
+      if (store.addDraft !== draft) return false
+
+      store.setAddDraft(null)
+    }
+
+    store.closeAddDrawer()
+
+    return true
   }
 
   return { formData, setFormData, addInitialStatus, clearDraft }

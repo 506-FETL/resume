@@ -37,17 +37,72 @@ export function useAddJob(inline = false, embedded = false) {
   const { formData, setFormData, addInitialStatus, clearDraft } =
     useAddDraft(inline)
 
-  const [submitting, setSubmitting] = useState(false)
+  const submitting = useTrackerStore((state) => Boolean(state.pendingAdd))
   const [pendingTerminal, setPendingTerminal] = useState(false)
   const [duplicateId, setDuplicateId] = useState<string | null>(null)
   const createButtonRef = useRef<HTMLButtonElement>(null)
   const profile = useJobProfile(formData, setFormData, inline || addDrawerOpen)
 
-  const submitJob = async () => {
-    setSubmitting(true)
+  async function canCreateForCompany(companyId: string) {
+    try {
+      const members = await readCompanyMembers(companyId)
+
+      assertTrackerAccountScope(scope)
+
+      const duplicate = members.find(
+        (row) =>
+          (row.recruitment_batch ?? '').trim() ===
+            formData.recruitment_batch.trim() &&
+          row.position.trim().toLocaleLowerCase() ===
+            formData.position.trim().toLocaleLowerCase(),
+      )
+
+      if (duplicate) setDuplicateId(duplicate.id)
+
+      return !duplicate
+    } catch (error) {
+      if (isTrackerAccountScopeCurrent(scope))
+        toast.error('检查已有岗位失败', {
+          description: getTrackerErrorMessage(error),
+        })
+
+      return false
+    }
+  }
+
+  async function submitJob(confirmed: boolean) {
+    if (
+      useTrackerStore.getState().pendingAdd ||
+      profile.extracting ||
+      !isTrackerAccountScopeCurrent(scope)
+    )
+      return
+
+    if (!validateAddJobForm(formData)) {
+      const field = formData.position.trim() ? 'company' : 'position'
+
+      document.getElementById(embedded ? `add-${field}` : field)?.focus()
+
+      return
+    }
+
+    // 收起、换视图都会卸载表单，查重和创建必须共用同一次提交状态。
+    useTrackerStore.setState({ pendingAdd: formData })
 
     try {
-      assertTrackerAccountScope(scope)
+      if (!confirmed) {
+        if (
+          formData.tracker_company_id &&
+          !(await canCreateForCompany(formData.tracker_company_id))
+        )
+          return
+
+        if (isTerminalStatus(formData.status)) {
+          setPendingTerminal(true)
+
+          return
+        }
+      }
 
       const { workflow, needsSubmission } = startJobWorkflow(formData.status)
 
@@ -57,14 +112,15 @@ export function useAddJob(inline = false, embedded = false) {
       )
 
       prependJob(newJob, scope)
-      clearDraft()
+
+      const cleared = clearDraft()
 
       const openJob = () => {
         if (isTrackerAccountScopeCurrent(scope))
           useTrackerStore.getState().openJobDrawer(newJob)
       }
 
-      if (needsSubmission || (embedded && !quickAdd)) openJob()
+      if (cleared && (needsSubmission || (embedded && !quickAdd))) openJob()
       if (needsSubmission)
         useTrackerStore
           .getState()
@@ -87,61 +143,9 @@ export function useAddJob(inline = false, embedded = false) {
         action: getTrackerConflictAction(error, closeAddDrawer),
       })
     } finally {
-      setSubmitting(false)
+      if (useTrackerStore.getState().pendingAdd === formData)
+        useTrackerStore.setState({ pendingAdd: null })
     }
-  }
-
-  const handleSubmit = async () => {
-    if (submitting || profile.extracting) return
-
-    if (!validateAddJobForm(formData)) {
-      const field = formData.position.trim() ? 'company' : 'position'
-
-      document.getElementById(embedded ? `add-${field}` : field)?.focus()
-
-      return
-    }
-
-    if (formData.tracker_company_id) {
-      setSubmitting(true)
-
-      try {
-        const members = await readCompanyMembers(formData.tracker_company_id)
-
-        assertTrackerAccountScope(scope)
-
-        const duplicate = members.find(
-          (row) =>
-            (row.recruitment_batch ?? '').trim() ===
-              formData.recruitment_batch.trim() &&
-            row.position.trim().toLocaleLowerCase() ===
-              formData.position.trim().toLocaleLowerCase(),
-        )
-
-        if (duplicate) {
-          setDuplicateId(duplicate.id)
-
-          return
-        }
-      } catch (error) {
-        if (isTrackerAccountScopeCurrent(scope))
-          toast.error('检查已有岗位失败', {
-            description: getTrackerErrorMessage(error),
-          })
-
-        return
-      } finally {
-        if (isTrackerAccountScopeCurrent(scope)) setSubmitting(false)
-      }
-    }
-
-    if (isTerminalStatus(formData.status)) {
-      setPendingTerminal(true)
-
-      return
-    }
-
-    await submitJob()
   }
 
   const handleOpenChange = (open: boolean) => {
@@ -162,8 +166,8 @@ export function useAddJob(inline = false, embedded = false) {
     duplicateId,
     setDuplicateId,
     createButtonRef,
-    submitJob,
-    handleSubmit,
+    submitJob: () => submitJob(true),
+    handleSubmit: () => submitJob(false),
     handleCancel: clearDraft,
     handleOpenChange,
   }

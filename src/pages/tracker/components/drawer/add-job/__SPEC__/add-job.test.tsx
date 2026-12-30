@@ -290,6 +290,59 @@ it.each([true, false])(
   },
 )
 
+it('查重和创建共用一次提交，切换快记后失败仍能用原草稿重试', async () => {
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+  let release!: () => void
+
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve
+  })
+
+  vi.mocked(readCompanyMembers).mockImplementationOnce(async () => {
+    await waiting
+
+    return []
+  })
+
+  vi.mocked(createCompany).mockRejectedValueOnce(new Error('提交失败'))
+
+  const draft = { ...ready, tracker_company_id: saved.tracker_company_id }
+
+  useTrackerStore.setState({ addDraft: draft })
+  get().openAddDrawer()
+
+  const { result } = renderHook(() => useAddJob(false, true))
+  let requests!: Promise<void[]>
+
+  act(() => {
+    requests = Promise.all([
+      result.current.handleSubmit(),
+      result.current.handleSubmit(),
+    ])
+
+    get().closeAddDrawer()
+    get().openQuickAdd('screen')
+  })
+
+  expect(result.current.submitting).toBe(true)
+  expect(result.current.formData).toEqual(draft)
+  expect(readCompanyMembers).toHaveBeenCalledTimes(1)
+
+  await act(async () => {
+    release()
+    await requests
+  })
+
+  logged.mockRestore()
+  expect(result.current.submitting).toBe(false)
+  expect(get().addDraft).toEqual(draft)
+  expect(get().prependJob).not.toHaveBeenCalled()
+  await act(() => result.current.handleSubmit())
+  expect(createCompany).toHaveBeenCalledTimes(2)
+  expect(get().prependJob).toHaveBeenCalledTimes(1)
+  expect(get().addDraft).toBeNull()
+})
+
 it('检查重复岗位与创建失败后保留草稿，再次提交只写一次', async () => {
   const logged = vi.spyOn(console, 'error').mockImplementationOnce(() => {})
 
