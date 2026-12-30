@@ -23,7 +23,7 @@ function setup() {
   }
 
   const input = {
-    rewrite: { boundary: answer, expected: [{ id: answer.id, revision: 3 }] },
+    rewrite: { boundary: answer, expectedLast: answer.id },
     turn: prepareQuestion('', [], [], null),
     messages: [answer],
     hasMore: true,
@@ -60,22 +60,35 @@ it('分页边界补读原问题，以原先选用的资料版本核对并提交�
     input.signal,
   )
 
-  expect(ports.replace).toHaveBeenCalledExactlyOnceWith(
-    'thread',
-    {
-      id: input.submissionId,
-      role: 'user',
-      parts: user.parts,
-      branch: [
-        { id: user.id, revision: 1 },
-        { id: answer.id, revision: 3 },
-      ],
-    },
-    expect.any(Function),
-  )
+  expect(ports.replace).toHaveBeenCalledExactlyOnceWith('thread', {
+    id: input.submissionId,
+    role: 'user',
+    parts: user.parts,
+    replaceFrom: user.id,
+    expectedLast: answer.id,
+  })
 
   expect(result?.messages.map((m) => m.id)).toEqual([input.submissionId])
   expect(result?.hasMore).toBe(false)
+})
+
+it('回复保存失败后重新生成，以已保存的提问为最后一条消息', async () => {
+  const { input, ports, user, answer } = setup()
+
+  await rewriteHistory(
+    {
+      ...input,
+      rewrite: { boundary: user, expectedLast: answer.id },
+      turn: prepareQuestion('原问题', [ref], [], null),
+      messages: [user, { ...answer, revision: undefined }],
+    },
+    ports,
+  )
+
+  expect(ports.replace.mock.calls[0][1]).toMatchObject({
+    replaceFrom: user.id,
+    expectedLast: user.id,
+  })
 })
 
 it('预检失败或等待预检时切换账号不会发出替换请求', async () => {

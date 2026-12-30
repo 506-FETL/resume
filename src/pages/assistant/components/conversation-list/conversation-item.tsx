@@ -1,8 +1,4 @@
 import type { ConversationRemovalIntent } from '@/modules/assistant/contracts/history'
-import { inspectConversationRemoval } from '@/modules/assistant/application/conversations-service'
-import { toast } from 'sonner'
-import { getErrorMessage } from '@/utils/error'
-import { getAssistantAccountGeneration } from '@/modules/assistant/store'
 import type { AiConversation } from '@/modules/assistant/contracts/types'
 import { Check, X } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -41,28 +37,6 @@ export function ConversationItem({
   const [removal, setRemoval] = useState<ConversationRemovalIntent | null>(null)
   const [deleting, setDeleting] = useState(false)
   const showPending = useDelayedBusy(pending || deleting)
-
-  const requestRemoval = async () => {
-    if (deleting) return
-
-    const generation = getAssistantAccountGeneration()
-
-    setDeleting(true)
-
-    try {
-      const intent = await inspectConversationRemoval(conversation)
-
-      if (generation !== getAssistantAccountGeneration()) return
-      if (!intent) throw new Error('会话已不存在，请刷新列表。')
-
-      setRemoval(intent)
-    } catch (error) {
-      if (generation === getAssistantAccountGeneration())
-        toast.error(getErrorMessage(error))
-    } finally {
-      setDeleting(false)
-    }
-  }
 
   const commitRename = async () => {
     if (saving) return
@@ -164,7 +138,7 @@ export function ConversationItem({
             <ConversationActions
               title={title}
               onRename={startRename}
-              onDelete={requestRemoval}
+              onDelete={() => setRemoval(conversation)}
             />
           )}
         </div>

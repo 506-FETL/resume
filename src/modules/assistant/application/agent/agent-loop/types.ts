@@ -50,10 +50,7 @@ export interface AgentPorts {
   now(): number
   transport: import('./transport').AgentTransport
   skillLoaders: Parameters<typeof createSkillRuntime>[0]['loaders']
-  fileTurn: (
-    conversationId: string,
-    userMessageId: string,
-  ) => ExperienceFileTurn
+  fileTurn: (conversationId: string) => ExperienceFileTurn
   evidenceTools: (
     sources: ExperienceSourceReference[],
     files: ExperienceFileTurn,

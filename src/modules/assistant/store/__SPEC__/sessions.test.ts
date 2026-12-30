@@ -18,13 +18,7 @@ import {
   CANVAS_MAX_WIDTH,
   CANVAS_MIN_WIDTH,
 } from '../preferences/preferences'
-import { createSequentialRunner } from '../../application/run/sequential-runner'
 import { executeAssistantRun } from '../../flows/tools/assistant-run'
-import {
-  getAssistantAccountGeneration,
-  reserveNewConversationDraft,
-  updateConversationDraft,
-} from '@/modules/assistant/store'
 
 const state = store.getState
 const ownerId = crypto.randomUUID()
@@ -35,7 +29,6 @@ const conversation: AiConversation = {
   id,
   userId: ownerId,
   title: '历史',
-  metadataRevision: 0,
   cloudResumeId: null,
   resumeId: null,
   createdAt,
@@ -117,26 +110,6 @@ test('从检索结果加载更早消息后清除重复定位，维护最早游�
   })
 
   expect(state().messages[0].parts).toEqual([{ type: 'text', text: '更正' }])
-
-  const epoch = getAssistantAccountGeneration()
-
-  updateConversationDraft(
-    store,
-    ownerId,
-    id,
-    () => ({ composerDraft: '本轮' }),
-    epoch,
-  )
-
-  updateConversationDraft(
-    store,
-    ownerId,
-    id,
-    () => ({ composerDraft: '旧草稿' }),
-    epoch - 1,
-  )
-
-  expect(state().composerDraft).toBe('本轮')
 })
 
 test('最后一次会话按账号存储，旧版本迁移和条件清除不会覆盖其他会话', () => {
@@ -175,59 +148,33 @@ test('固定的偏好在会话重置后保留，宽度限制在支持范围', ()
   expect(state().canvasActiveTab).toBe('changes')
 })
 
-test('停止生成清空临时输出并暂停队列，其他会话的运行记录不变', () => {
+test('停止生成清空临时输出并暂停队列，中止当前请求', () => {
   const controller = new AbortController()
 
-  state().beginConversationRun('a')
-  state().beginConversationRun('b')
-  state().setAbortController(controller)
+  store.setState({ abortController: controller })
   state().setStreaming(true)
-  state().setStreamingText('输出')
   state().setStreamingParts([{ type: 'text', text: '输出' }])
   cancelActiveAssistantRun()
   expect(controller.signal.aborted).toBe(true)
 
   expect(state()).toMatchObject({
     streaming: false,
-    streamingText: '',
     streamingParts: [],
     queuePaused: true,
     runPhase: 'settling',
   })
-
-  state().finishConversationRun('a')
-  expect(state().inFlightConversationIds).toEqual({ b: true })
-})
-
-test('并发调用共享完成信号，失败释放执行锁', async () => {
-  const runner = createSequentialRunner()
-
-  const work = vi
-    .fn()
-    .mockRejectedValueOnce(Error('失败'))
-    .mockResolvedValue(undefined)
-
-  const initial = runner.start(work)
-
-  expect(runner.start(work)).toBe(initial)
-  expect(runner.busy).toBe(true)
-  await expect(runner.settled()).rejects.toThrow('失败')
-  expect(runner.busy).toBe(false)
-  await runner.start(work)
-  expect(work).toHaveBeenCalledTimes(2)
 })
 
 test('切换账号会中止当前运行，下一次发送获得独立信号', async () => {
   const identity = {
     ownerId,
-    accountGeneration: getAssistantAccountGeneration(),
     conversationId: id,
     submissionId: 'input',
     targetResumeId: null,
   }
 
   await executeAssistantRun(identity, async ({ controller }) => {
-    state().setAbortController(controller)
+    store.setState({ abortController: controller })
     user.getState().setCurrentUser(null)
     expect(controller.signal.aborted).toBe(true)
     expect(state().abortController).toBeNull()
@@ -235,57 +182,22 @@ test('切换账号会中止当前运行，下一次发送获得独立信号', as
 
   user.getState().setCurrentUser({ id: ownerId } as SupabaseUser)
 
-  await executeAssistantRun(
-    { ...identity, accountGeneration: getAssistantAccountGeneration() },
-    async ({ controller }) => {
-      expect(controller.signal.aborted).toBe(false)
-    },
-  )
+  await executeAssistantRun(identity, async ({ controller }) => {
+    expect(controller.signal.aborted).toBe(false)
+  })
 })
 
-test('首条消息分配会话后草稿跟随目标，离开后的回执只改原会话，退出后旧回执失效', () => {
-  const target = crypto.randomUUID()
-  const next = crypto.randomUUID()
-  const epoch = getAssistantAccountGeneration()
-
-  state().setComposerDraft('首次提问')
-  reserveNewConversationDraft(store, ownerId, target)
-  state().setConversationView(target, [])
-  expect(state().composerDraft).toBe('首次提问')
+test('分配会话后保留正在输入的下一条草稿，切回空白会话时隔离', () => {
+  state().setComposerDraft('下一条')
+  state().setActiveConversationId(id)
+  expect(state().composerDraft).toBe('下一条')
   state().setConversationView(null, [])
   expect(state().composerDraft).toBe('')
-  state().setConversationView(next, [])
-  state().setComposerDraft('第二次提问')
-
-  updateConversationDraft(
-    store,
-    ownerId,
-    target,
-    () => ({ composerDraft: '仅供重试' }),
-    epoch,
-  )
-
-  expect(state().composerDraft).toBe('第二次提问')
-  state().setConversationView(target, [])
-  expect(state().composerDraft).toBe('仅供重试')
-
-  user.getState().setCurrentUser(null)
-  expect(getAssistantAccountGeneration()).toBeGreaterThan(epoch)
-  login(ownerId)
-
-  updateConversationDraft(
-    store,
-    ownerId,
-    target,
-    () => ({ composerDraft: '迟到的回执' }),
-    epoch,
-  )
-
-  state().setConversationView(target, [])
-  expect(state().composerDraft).toBe('')
+  state().setConversationView(id, [])
+  expect(state().composerDraft).toBe('下一条')
 })
 
-test('连续输入合并写入，页面隐藏前落盘，回复和工具回执仅留在本页', () => {
+test('连续输入合并写入，页面隐藏前落盘，只存文本和引用', () => {
   vi.useFakeTimers()
 
   const write = vi.spyOn(Storage.prototype, 'setItem')
@@ -294,7 +206,6 @@ test('连续输入合并写入，页面隐藏前落盘，回复和工具回执�
     state().setConversationView(id, [])
     state().setComposerDraft('简')
     state().setComposerDraft('简历')
-    store.setState({ pendingAssistantWrite: { ...first, role: 'assistant' } })
     expect(write).not.toHaveBeenCalled()
     window.dispatchEvent(new Event('pagehide'))
     expect(write).toHaveBeenCalledOnce()
@@ -304,7 +215,6 @@ test('连续输入合并写入，页面隐藏前落盘，回复和工具回执�
     expect(saved).toEqual({ composerDraft: '简历', composerReferences: [] })
     state().setConversationView(null, [])
     state().setConversationView(id, [])
-    expect(state().pendingAssistantWrite?.id).toBe(first.id)
     state().setComposerDraft('简历更新')
     vi.advanceTimersByTime(500)
     expect(write).toHaveBeenCalledTimes(2)
@@ -358,7 +268,7 @@ test('切换画布或更新流式正文不重写输入框，切换会话保留�
 
   try {
     state().setComposerDraft('未发送')
-    store.setState({ streamingText: '输出中' })
+    store.setState({ streamingParts: [{ type: 'text', text: '输出中' }] })
     store.setState({ canvasOpen: true })
     state().setConversationView(crypto.randomUUID(), [])
     state().setConversationView(id, [])

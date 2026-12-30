@@ -49,10 +49,7 @@ export async function runAgent(
 
   const fileTurn =
     dependencies.fileAnswer ??
-    ports.fileTurn(
-      options.conversationId ?? lastUser?.conversationId ?? '',
-      lastUser?.id ?? '',
-    )
+    ports.fileTurn(options.conversationId ?? lastUser?.conversationId ?? '')
 
   const usage: AgentUsage = { input: 0, output: 0, total: 0 }
   const counter = createContextTokenCounter()

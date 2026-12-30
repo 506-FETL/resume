@@ -20,16 +20,16 @@ export function useSubmissionSources(
     (state) => state.activeConversationId,
   )
 
-  const required = needed && !!ownerId && (!explicit || !!conversationId)
+  const required = needed && !!ownerId && !explicit
 
   const query = useQuery({
-    ...sourceScopeQuery({ ownerId: ownerId ?? '', conversationId }, explicit),
+    ...sourceScopeQuery({ ownerId: ownerId ?? '', conversationId }),
     enabled: required,
   })
 
   return {
     explicit,
-    ready: (explicit && !conversationId) || !!query.data,
+    ready: explicit || !!query.data,
     error: required && query.error,
     loading: required && query.isPending,
     retry: () => query.refetch(),

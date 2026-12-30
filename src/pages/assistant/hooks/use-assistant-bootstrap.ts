@@ -33,15 +33,12 @@ export function useAssistantBootstrap() {
     const ownsView = () =>
       ownsAccount() &&
       initial.conversationViewVersion ===
-        useAssistantStore.getState().conversationViewVersion &&
-      initial.conversationLoadRequestId ===
-        useAssistantStore.getState().conversationLoadRequestId
+        useAssistantStore.getState().conversationViewVersion
 
     const preserve =
       initial.bootstrapped &&
       (!initial.loadingMessages ||
-        (initial.pendingConversationId === initial.activeConversationId &&
-          !initial.conversationLoadRequestId)) &&
+        initial.pendingConversationId === initial.activeConversationId) &&
       (!initial.bootstrapError || initial.bootstrapError.preserveView === true)
 
     const retry = initial.bootstrapError?.conversationId

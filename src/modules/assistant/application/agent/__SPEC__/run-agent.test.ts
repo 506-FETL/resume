@@ -7,8 +7,8 @@ import type { AgentTool } from '../tool-registry'
 import { message } from './messages'
 
 const runAgent = bindAssistantAgent({
-  fileTurn: (conversationId: string, userMessageId: string) =>
-    new ExperienceFileTurn(conversationId, userMessageId, {
+  fileTurn: (conversationId: string) =>
+    new ExperienceFileTurn(conversationId, {
       citationUrl: createCitationLinks(location.href).href,
       readVersion: vi.fn(),
       render: vi.fn(),

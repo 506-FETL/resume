@@ -1,6 +1,5 @@
 import type {
   ConversationCursor,
-  ConversationRemovalIntent,
   ConversationPage,
 } from '../../contracts/history'
 import type {
@@ -91,42 +90,6 @@ export async function getConversation(ownerId: string, id: string) {
   return data ? mapConversation(data) : null
 }
 
-export async function discardEmpty({ id, userId, updatedAt }: AiConversation) {
-  const { data, error } = await supabase.rpc('discard_empty_ai_conversation', {
-    p_id: id,
-    p_owner: userId,
-    p_created_revision: updatedAt,
-  })
-
-  if (error) throw error
-  if (typeof data !== 'boolean') throw new Error('无法确认空会话是否已清理')
-}
-
-export async function inspectRemoval(
-  id: string,
-): Promise<ConversationRemovalIntent | null> {
-  const { data, error } = await supabase.rpc(
-    'inspect_ai_conversation_removal',
-    { p_id: id },
-  )
-
-  if (error) throw error
-  if (data === null) return null
-
-  if (
-    data.id !== id ||
-    typeof data.userId !== 'string' ||
-    typeof data.title !== 'string' ||
-    !Number.isSafeInteger(data.messageCount) ||
-    data.messageCount < 0 ||
-    !Number.isSafeInteger(data.attachmentCount) ||
-    data.attachmentCount < 0
-  )
-    throw new Error('未能确认会话的删除范围，请重新打开。')
-
-  return data
-}
-
 export async function createConversation(
   title = '新对话',
   options: { id?: string; ownerId?: string; signal?: AbortSignal } = {},
@@ -182,7 +145,6 @@ export async function createConversation(
 
 type ConversationEdit =
   | { kind: 'rename'; expected: string; title: string }
-  | { kind: 'finish'; replyId: string; title?: string }
   | { kind: 'bind'; expected: string | null; resumeId: string }
 
 export async function updateConversation(
@@ -193,40 +155,30 @@ export async function updateConversation(
 
   if (!user) throw new Error('用户未登录')
 
-  const request =
+  const { data, error } =
     edit.kind === 'rename'
-      ? supabase.rpc('rename_ai_conversation', {
-          p_id: id,
-          p_expected: edit.expected,
-          p_title: edit.title,
-        })
-      : edit.kind === 'finish'
-        ? supabase.rpc('finish_ai_reply', {
-            p_id: id,
-            p_reply_id: edit.replyId,
-            p_title: edit.title ?? null,
-          })
-        : supabase.rpc('bind_ai_conversation_resume', {
+      ? await supabase
+          .from('ai_conversations')
+          .update({ title: edit.title })
+          .eq('user_id', user.id)
+          .eq('id', id)
+          .eq('title', edit.expected)
+          .select(SUMMARY_FIELDS)
+          .maybeSingle()
+      : await supabase
+          .rpc('bind_ai_conversation_resume', {
             p_id: id,
             p_expected: edit.expected,
             p_next: edit.resumeId,
           })
-
-  const { data, error } =
-    await request.single<Parameters<typeof mapConversation>[0]>()
+          .maybeSingle<Parameters<typeof mapConversation>[0]>()
 
   invalidateConversationSummary(user.id, id)
 
-  if (error?.code === 'PS409') throw new Error('会话已变化，请刷新后重新确认。')
   if (error) throw error
-  if (!data) throw new Error('未确认会话更新，请刷新后核对。')
+  if (!data?.id) throw new Error('会话已变化，请刷新后重新确认。')
 
-  const saved = mapConversation(data)
-
-  if (saved.id !== id || saved.userId !== user.id)
-    throw new Error('未确认会话更新，请刷新后核对。')
-
-  return saved
+  return mapConversation(data)
 }
 
 export async function searchConversations({

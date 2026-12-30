@@ -4,21 +4,16 @@ import type {
   AiUserReference,
 } from '../../contracts/types'
 import type {
-  MessageBranch,
   ListMessagesResult,
   MessagePageOptions,
 } from '../../contracts/history'
-import {
-  captureMessageBranch,
-  requireUnchangedBranch,
-  messageText,
-} from '../../domain/message-branch'
+import { messageText } from '../../domain/message-branch'
 import { prepareQuestion, type AssistantSendTurn } from './question'
 import { getUserReferences } from '../references'
 
 export interface HistoryRewrite {
   boundary: AiMessage
-  expected: MessageBranch
+  expectedLast: string
 }
 
 interface RewriteInput {
@@ -26,7 +21,6 @@ interface RewriteInput {
   turn: AssistantSendTurn
   messages: AiMessage[]
   hasMore: boolean
-  ownerId: string
   conversationId: string
   targetResumeId: string | null
   submissionId: string
@@ -50,22 +44,17 @@ interface RewritePorts {
       id: string
       role: 'user'
       parts: AiMessagePart[]
-      branch: MessageBranch
+      replaceFrom: string
+      expectedLast: string
     },
-    current: (owner: string) => boolean,
   ): Promise<AiMessage>
 }
 
 export async function rewriteHistory(input: RewriteInput, ports: RewritePorts) {
   const { rewrite, conversationId, signal, current, messages } = input
-  const { boundary, expected } = rewrite
+  const { boundary, expectedLast } = rewrite
   const missingQuestion = boundary.role === 'assistant'
-
-  let branch = requireUnchangedBranch(
-    messages,
-    missingQuestion ? (messages[0] ?? boundary) : boundary,
-    expected,
-  )
+  let replaceFrom = boundary.id
 
   let { hasMore, turn } = input
 
@@ -89,7 +78,7 @@ export async function rewriteHistory(input: RewriteInput, ports: RewritePorts) {
       throw new Error('请先加载更早的对话并核对原提问。')
 
     hasMore = page.hasMore
-    branch = [...captureMessageBranch([user], user), ...branch]
+    replaceFrom = user.id
 
     turn = prepareQuestion(
       messageText(user).trim(),
@@ -102,16 +91,27 @@ export async function rewriteHistory(input: RewriteInput, ports: RewritePorts) {
   if (!turn.trimmed && !turn.references.length)
     throw new Error('用户消息为空，无法重新生成')
 
-  // 在替换旧分支前核实显式引用。只有替换成功，后续回复才会实际建立关联。
+  // 替换会删除后续消息，先确认模型能读取本次选择的文件。
   await ports.checkSources(turn.references, conversationId, signal)
 
   if (!current()) return null
 
-  const saved = await ports.replace(
-    conversationId,
-    { id: input.submissionId, role: 'user', parts: turn.userParts, branch },
-    (owner) => owner === input.ownerId && current(),
-  )
+  // 未确认保存的回答只在页面展示，不能作为数据库的末条消息。
+  const last = messages.at(-1)
+
+  const saved = await ports.replace(conversationId, {
+    id: input.submissionId,
+    role: 'user',
+    parts: turn.userParts,
+    replaceFrom,
+    expectedLast:
+      last?.id === expectedLast &&
+      last.role === 'assistant' &&
+      last.revision === undefined &&
+      last.replyTo
+        ? last.replyTo
+        : expectedLast,
+  })
 
   const kept = missingQuestion
     ? []

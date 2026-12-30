@@ -36,7 +36,7 @@ function history() {
 
 afterEach(resetConversationReads)
 
-test('会话写入只失效对应列表、详情与消息，旧消息接续新结果', async () => {
+test('会话写入只失效对应列表、详情与消息，旧读取取消后显示新结果', async () => {
   const {
     queries,
     loadAssistantConversations: list,
@@ -59,7 +59,7 @@ test('会话写入只失效对应列表、详情与消息，旧消息接续新�
 
   const current = messages('first')
 
-  expect(await pending).toBe(await current)
+  await expect(pending).rejects.toBeInstanceOf(CancelledError)
   expect((await current).hasMore).toBe(true)
   await messages('second')
   expect(queries.listMessages).toHaveBeenCalledTimes(3)
@@ -198,15 +198,21 @@ test('空列表从读取完成时开始计时，到期并发重读只请求一�
   expect(queries.listConversations).toHaveBeenCalledTimes(3)
 })
 
-test('读取连续取消时仅接续一次，随后可由用户重新读取', async () => {
-  const { messages, queries } = history()
-  const cancelled = new CancelledError()
+test('向上翻页复用同一游标，消息变更后重新读取历史页', async () => {
+  const { readOlderMessages, queries } = history()
+  const before = { id: 'second', createdAt: '2026-12-30T00:00:00Z' }
+  const load = () => readOlderMessages('A', 'one', before)
 
-  queries.listMessages
-    .mockRejectedValueOnce(cancelled)
-    .mockRejectedValueOnce(cancelled)
+  await Promise.all([load(), load()])
 
-  await expect(messages('id')).rejects.toBe(cancelled)
+  expect(queries.listMessages).toHaveBeenCalledExactlyOnceWith('one', {
+    before,
+  })
+
+  await readOlderMessages('A', 'one', { ...before, id: 'first' })
   expect(queries.listMessages).toHaveBeenCalledTimes(2)
-  expect(await messages('id')).toEqual({ messages: [], hasMore: false })
+
+  invalidateConversationMessages('one')
+  await load()
+  expect(queries.listMessages).toHaveBeenCalledTimes(3)
 })

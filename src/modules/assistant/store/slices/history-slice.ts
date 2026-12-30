@@ -30,8 +30,6 @@ export function mergeConversations(
   for (const item of incoming) {
     const previous = byId.get(item.id)
 
-    if (previous && previous.metadataRevision > item.metadataRevision) continue
-
     // 继续沿用设备上的离线选择，直到明确切换或云端绑定发生改变。
     const keepLocal =
       !binding &&

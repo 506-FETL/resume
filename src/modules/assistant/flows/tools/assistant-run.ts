@@ -1,19 +1,31 @@
-import { createSequentialRunner } from '@/modules/assistant/application/run/sequential-runner'
+import useAssistantStore from '@/modules/assistant/store'
 
 export interface AssistantRun {
   ownerId: string
-  accountGeneration: number
   conversationId: string | null
-  submissionId: string
   targetResumeId: string | null
+  submissionId: string
   controller: AbortController
 }
 
-export const assistantRunner = createSequentialRunner()
-
-export function executeAssistantRun<T>(
+export async function executeAssistantRun<T>(
   identity: Omit<AssistantRun, 'controller'>,
   work: (run: AssistantRun) => Promise<T>,
 ) {
-  return work({ ...identity, controller: new AbortController() })
+  const controller = new AbortController()
+
+  useAssistantStore.setState({ abortController: controller })
+
+  try {
+    return await work({ ...identity, controller })
+  } finally {
+    if (useAssistantStore.getState().abortController === controller)
+      useAssistantStore.setState({
+        abortController: null,
+        runPhase: 'idle',
+        streaming: false,
+        streamingParts: [],
+        streamingUsage: null,
+      })
+  }
 }

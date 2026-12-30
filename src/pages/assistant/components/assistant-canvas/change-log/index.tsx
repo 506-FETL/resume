@@ -6,7 +6,6 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   Crosshair,
-  RefreshCw,
   RotateCcw,
   Undo2,
 } from 'lucide-react'
@@ -41,17 +40,13 @@ export default function ChangeLog({ model }: { model: CanvasModel }) {
   const {
     running,
     pendingId,
-    pendingRetryId,
     undoAllPending,
     reapplyPending,
-    retryAllPending,
     isUndoneItem,
     handleUndo,
     handleRedo,
     handleUndoAll,
     handleReapplyAll,
-    handleRetry,
-    handleRetryAll,
   } = useChangeActions(model)
 
   const {
@@ -117,14 +112,10 @@ export default function ChangeLog({ model }: { model: CanvasModel }) {
     (c) => isUndoneItem(c) && c.undo && c.detail?.kind === 'diff',
   )
 
-  const errorChanges = model.writes.filter((c) => c.state === 'error')
   const canCollapseAll = collapsibleIds.length > 0
 
   const showTopBar =
-    undoableChanges.length > 0 ||
-    redoableChanges.length > 0 ||
-    errorChanges.length > 0 ||
-    canCollapseAll
+    undoableChanges.length > 0 || redoableChanges.length > 0 || canCollapseAll
 
   return (
     <ScrollArea className='h-full min-h-0'>
@@ -160,20 +151,6 @@ export default function ChangeLog({ model }: { model: CanvasModel }) {
                   : `全部重做 (${redoableChanges.length})`}
               </Button>
             )}
-            {errorChanges.length > 0 && (
-              <Button
-                variant='outline'
-                size='sm'
-                className='h-7 gap-1 px-2 text-xs'
-                disabled={running || retryAllPending}
-                onClick={handleRetryAll}
-              >
-                <RefreshCw className='size-3.5' />
-                {retryAllPending
-                  ? '重试中…'
-                  : `重试全部失败 (${errorChanges.length})`}
-              </Button>
-            )}
             {canCollapseAll && (
               <Button
                 variant='ghost'
@@ -207,9 +184,8 @@ export default function ChangeLog({ model }: { model: CanvasModel }) {
           const canRedo =
             isUndone && !!change.undo && change.detail?.kind === 'diff'
 
-          const canRetry = change.state === 'error'
           const canLocate = !!change.undo?.sectionKey
-          const showActionRow = canUndo || canRedo || canRetry || canLocate
+          const showActionRow = canUndo || canRedo || canLocate
 
           const stateBadge = isUndone ? (
             <Badge variant='outline'>已撤销</Badge>
@@ -228,18 +204,6 @@ export default function ChangeLog({ model }: { model: CanvasModel }) {
                 >
                   <Crosshair className='size-3.5' />
                   定位
-                </Button>
-              )}
-              {canRetry && (
-                <Button
-                  variant='ghost'
-                  size='sm'
-                  className='h-7 gap-1 px-2 text-xs'
-                  disabled={running || pendingRetryId === change.id}
-                  onClick={() => handleRetry(change)}
-                >
-                  <RefreshCw className='size-3.5' />
-                  {pendingRetryId === change.id ? '重试中…' : '重试'}
                 </Button>
               )}
               {canRedo && (

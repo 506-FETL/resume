@@ -1,5 +1,3 @@
-import type { useQueueDrain } from '../queue/use-queue-drain'
-import { interruption } from '../response/interruption'
 import type { AiUserReference } from '@/modules/assistant/contracts/types'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
@@ -8,12 +6,11 @@ import { uniqueReferences } from '@/modules/assistant/application/references'
 import type { AssistantSubmission } from '@/modules/assistant/store/slices/composer-slice'
 import { resolveActiveResumeId } from '@/modules/assistant/flows/active-resume'
 import { resolveSubmissionScope } from '../../../store/source-scope'
-import { assistantRunner as runner } from '@/modules/assistant/flows/tools/assistant-run'
 import useUserStore from '@/modules/identity/store'
 import { getErrorMessage } from '@/utils/error'
 import useAssistantStore from '@/modules/assistant/store'
 
-export function useSendActions(drainQueue: ReturnType<typeof useQueueDrain>) {
+export function useSendActions(drainQueue: () => Promise<void>) {
   const sendMessage = useCallback(
     (
       text: string,
@@ -94,13 +91,6 @@ export function useSendActions(drainQueue: ReturnType<typeof useQueueDrain>) {
 
         const interrupt = mode === 'interrupt' || Boolean(revising)
 
-        if (
-          runner.busy &&
-          state.runPhase === 'settling' &&
-          !state.abortController
-        )
-          interruption.continueAfterInterruption = true
-
         useAssistantStore.setState((current) => ({
           queuedMessages: interrupt
             ? [submission, ...current.queuedMessages]
@@ -108,8 +98,7 @@ export function useSendActions(drainQueue: ReturnType<typeof useQueueDrain>) {
           queuePaused: false,
         }))
 
-        if (interrupt && runner.busy) {
-          interruption.continueAfterInterruption = true
+        if (interrupt && state.abortController) {
           state.abortController?.abort()
           useAssistantStore.setState({ runPhase: 'settling' })
         }

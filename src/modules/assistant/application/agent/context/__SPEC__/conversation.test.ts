@@ -58,6 +58,7 @@ const options = { sources: [relation], resumeId: 'resume' }
 beforeEach(() => {
   vi.resetAllMocks()
   io.read.mockResolvedValue(null)
+  io.save.mockResolvedValue(undefined)
   io.page.mockResolvedValue({ messages: history(6), hasMore: false })
 
   io.request.mockImplementation(async () =>
@@ -114,17 +115,9 @@ test('分页拼回历史，以完整轮次保存摘要，只有目标及资料�
     'complete',
   ])
 
-  const [id, branch, summary, fingerprint] = io.save.mock.calls[0]
+  const [boundary, summary, fingerprint] = io.save.mock.calls[0]
 
-  expect(id).toBe('c')
-
-  expect(branch).toEqual({
-    expected: null,
-    extend: false,
-    messages: all.slice(0, 4),
-  })
-
-  const boundary = branch.messages.at(-1)
+  expect(boundary).toEqual(all[3])
 
   io.read.mockResolvedValue({
     source_fingerprint: fingerprint,
@@ -146,6 +139,20 @@ test('分页拼回历史，以完整轮次保存摘要，只有目标及资料�
   })
 
   expect(io.page.mock.calls.at(-1)?.[1].after).toBeUndefined()
+})
+
+test('摘要缓存读写失败时本轮仍能使用新摘要继续对话', async () => {
+  io.read.mockRejectedValueOnce(Error('读取失败'))
+  io.save.mockRejectedValueOnce(Error('写入失败'))
+
+  const result = await prepareConversationContext('c', signal, {
+    ...options,
+    forceCompaction: true,
+  })
+
+  expect(result.summary).toBe('摘要')
+  expect(result.messages).toEqual(history(6).slice(4))
+  expect(result.compactionFailed).toBe(false)
 })
 
 test('历史回溯不覆盖当前会话的检查点', async () => {

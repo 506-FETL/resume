@@ -53,7 +53,7 @@ function documentOf(rows = blocks) {
   }
 }
 
-const files = () => createFileTurn('thread', 'q')
+const files = () => createFileTurn('thread')
 
 const execute = () =>
   createExperienceReadTool([source], files(), content).execute
@@ -237,7 +237,6 @@ test('仅将原件和指定页面附到最后一条问题，确认投递后才�
     model: FILE_MODEL,
     experienceFiles: {
       conversationId: 'thread',
-      userMessageId: 'q',
       sources: [input],
     },
     messages: [

@@ -27,8 +27,6 @@ export function useComposer() {
     setDeepThinking,
     activeConversationId,
     queuedMessages,
-    pendingAssistantWrite,
-    pendingMessageUpdates,
   } = useAssistantStore(
     useShallow((state) => ({
       streaming: state.streaming,
@@ -45,8 +43,6 @@ export function useComposer() {
       setDeepThinking: state.setDeepThinking,
       activeConversationId: state.activeConversationId,
       queuedMessages: state.queuedMessages,
-      pendingAssistantWrite: state.pendingAssistantWrite,
-      pendingMessageUpdates: state.pendingMessageUpdates,
     })),
   )
 
@@ -105,9 +101,8 @@ export function useComposer() {
     runPhase !== 'idle' ||
     !activeConversationId ||
     !sourceScope.ready ||
-    Boolean(pendingConfirm || pendingAssistantWrite) ||
-    queuedMessages.length > 0 ||
-    pendingMessageUpdates.length > 0
+    Boolean(pendingConfirm) ||
+    queuedMessages.length > 0
 
   const tools = ASSISTANT_TOOLS.filter((tool) => {
     const searchable = [

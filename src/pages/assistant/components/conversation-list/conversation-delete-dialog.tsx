@@ -42,8 +42,7 @@ export function ConversationDeleteDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>确认删除该会话？</AlertDialogTitle>
           <AlertDialogDescription>
-            {intent &&
-              `「${title}」中的 ${intent.messageCount} 条消息和 ${intent.attachmentCount} 份附件将被永久删除，无法恢复。引用的职业档案会保留。`}
+            「{title}」中的全部消息和附件将被永久删除。引用的职业档案会保留。
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

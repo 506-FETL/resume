@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { uniqueReferences } from '@/modules/assistant/application/references'
 import { persistExperienceUpload } from '@/modules/experience/flows/upload/persist'
 import type { ExtractedExperienceFile } from '@/modules/experience/contracts/types'
 import { createConversation } from '@/modules/assistant/application/conversations-service'
@@ -7,19 +6,13 @@ import { useExperienceSourcesStore } from '@/modules/experience/store'
 import useUserStore from '@/modules/identity/store'
 import { DEFAULT_CONVERSATION_TITLE } from '../../const'
 import useAssistantStore from '@/modules/assistant/store'
-import {
-  getAssistantAccountGeneration,
-  reserveNewConversationDraft,
-  updateConversationDraft,
-} from '@/modules/assistant/store'
+import { attachUploadedFile } from '@/modules/assistant/store'
 import { writeLastConversationId } from '../../utils'
 
 type UploadConversation = {
   conversationId: string
   ownerId: string
-  generation: number
   view: number
-  accountGeneration: number
   persisted: boolean
   request?: Promise<void>
   controller?: AbortController
@@ -45,8 +38,6 @@ export function useComposerUploads() {
   const conversationId = useAssistantStore(
     (state) => state.activeConversationId,
   )
-
-  const generation = useExperienceSourcesStore((state) => state.generation)
 
   const publish = useCallback(() => {
     const tasks = [...jobsRef.current.values()]
@@ -74,7 +65,7 @@ export function useComposerUploads() {
 
   useEffect(() => {
     publish()
-  }, [ownerId, generation, publish])
+  }, [ownerId, publish])
 
   useEffect(
     () => () => {
@@ -97,10 +88,6 @@ export function useComposerUploads() {
 
     target.controller = controller
 
-    const unsubscribe = useExperienceSourcesStore.subscribe((state) => {
-      if (state.generation !== target.generation) controller.abort()
-    })
-
     const request = createConversation(DEFAULT_CONVERSATION_TITLE, {
       id: target.conversationId,
       ownerId: target.ownerId,
@@ -118,34 +105,11 @@ export function useComposerUploads() {
           state.activeConversationId === null &&
           state.conversationViewVersion === target.view
         ) {
-          useAssistantStore.setState({
-            activeConversationId: conversation.id,
-            queuedMessages: state.queuedMessages.map((item) => ({
-              ...item,
-              conversationId: conversation.id,
-            })),
-          })
-
+          state.setActiveConversationId(conversation.id)
           writeLastConversationId(conversation.id)
-        } else {
-          updateConversationDraft(
-            useAssistantStore,
-            target.ownerId,
-            target.conversationId,
-            (draft) => ({
-              queuedMessages: draft.queuedMessages.map((item) => ({
-                ...item,
-                conversationId: target.conversationId,
-              })),
-            }),
-            target.accountGeneration,
-            { pauseQueue: false },
-          )
         }
       })
       .finally(() => {
-        unsubscribe()
-
         if (target.request === request) target.request = undefined
       })
 
@@ -162,18 +126,7 @@ export function useComposerUploads() {
 
     const target = task.target
 
-    const sameOwner = () =>
-      useUserStore.getState().currentUser?.id === target.ownerId &&
-      useExperienceSourcesStore.getState().generation === target.generation
-
-    const unsubscribe = useExperienceSourcesStore.subscribe(() => {
-      if (!sameOwner()) task.controller.abort()
-    })
-
     try {
-      if (!sameOwner()) task.controller.abort()
-
-      task.controller.signal.throwIfAborted()
       await ensureConversation(target)
       task.controller.signal.throwIfAborted()
 
@@ -187,7 +140,7 @@ export function useComposerUploads() {
         name: task.file.name.slice(0, 160),
         file: task.file,
         extracted: task.extracted,
-        controller: task.controller,
+        signal: task.controller.signal,
         onExtracted: (extracted) => {
           task.extracted = extracted
         },
@@ -195,29 +148,19 @@ export function useComposerUploads() {
 
       jobsRef.current.delete(task.operationId)
 
-      if (!sameOwner()) return
-
       useExperienceSourcesStore.getState().invalidate(result.source.id)
 
-      updateConversationDraft(
-        useAssistantStore,
-        target.ownerId,
-        target.conversationId,
-        (draft) => ({
-          composerReferences: uniqueReferences([
-            ...draft.composerReferences,
-            {
-              type: 'reference',
-              kind: 'experience',
-              id: result.source.id,
-              versionId: result.versionId,
-              label: result.source.name,
-            },
-          ]),
-        }),
-        target.accountGeneration,
-        { pauseQueue: false },
-      )
+      const reference = {
+        type: 'reference' as const,
+        kind: 'experience' as const,
+        id: result.source.id,
+        versionId: result.versionId,
+        label: result.source.name,
+      }
+
+      if (isCurrentUpload(task))
+        useAssistantStore.getState().addComposerReferences([reference])
+      else attachUploadedFile(target.ownerId, target.conversationId, reference)
     } catch (error) {
       if (task.controller.signal.aborted) {
         jobsRef.current.delete(task.operationId)
@@ -228,7 +171,6 @@ export function useComposerUploads() {
       task.status = 'error'
       task.error = error instanceof Error ? error.message : '文件保存失败'
     } finally {
-      unsubscribe()
       publish()
     }
   }
@@ -237,7 +179,6 @@ export function useComposerUploads() {
     tasks: tasks.filter(
       (task) =>
         task.target.ownerId === ownerId &&
-        task.target.generation === generation &&
         (conversationId
           ? task.target.conversationId === conversationId
           : task.target.view === view),
@@ -250,11 +191,8 @@ export function useComposerUploads() {
 
       if (!ownerId) return
 
-      const generation = useExperienceSourcesStore.getState().generation
-
       const key = JSON.stringify([
         ownerId,
-        generation,
         state.activeConversationId ?? state.conversationViewVersion,
       ])
 
@@ -264,20 +202,11 @@ export function useComposerUploads() {
         target = {
           conversationId: state.activeConversationId ?? crypto.randomUUID(),
           ownerId,
-          generation,
           view: state.conversationViewVersion,
-          accountGeneration: getAssistantAccountGeneration(),
           persisted: Boolean(state.activeConversationId),
         }
 
         conversationsRef.current.set(key, target)
-
-        if (!state.activeConversationId)
-          reserveNewConversationDraft(
-            useAssistantStore,
-            ownerId,
-            target.conversationId,
-          )
       }
 
       for (const file of files) {
@@ -323,8 +252,6 @@ function isCurrentUpload(task: UploadTask) {
 
   return (
     task.target.ownerId === useUserStore.getState().currentUser?.id &&
-    task.target.generation ===
-      useExperienceSourcesStore.getState().generation &&
     (state.activeConversationId
       ? task.target.conversationId === state.activeConversationId
       : task.target.view === state.conversationViewVersion)

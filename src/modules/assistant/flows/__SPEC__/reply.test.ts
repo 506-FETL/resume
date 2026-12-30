@@ -5,11 +5,7 @@ import type {
   AiMessage,
   AiMessagePart,
 } from '@/modules/assistant/contracts/types'
-import {
-  recoverAssistantReply,
-  refreshConversation,
-  runAssistantReply,
-} from '../reply'
+import { runAssistantReply } from '../reply'
 
 const api = vi.hoisted(() => ({
   runAgent: vi.fn<(options: AgentRunOptions) => Promise<AiMessagePart[]>>(),
@@ -18,10 +14,8 @@ const api = vi.hoisted(() => ({
       (
         id: string,
         row: Pick<AiMessage, 'id' | 'parts' | 'role'>,
-        current: (owner: string) => boolean,
-      ) => Promise<AiMessage>
+      ) => Promise<{ message: AiMessage }>
     >(),
-  updateConversation: vi.fn(),
 }))
 
 vi.mock('@/modules/assistant/application/conversations-service', () => api)
@@ -102,7 +96,7 @@ beforeEach(() => {
     return message.parts
   })
 
-  api.insertMessage.mockResolvedValue(message)
+  api.insertMessage.mockResolvedValue({ message })
 })
 
 it('将本轮目标与上下文反馈交给生成器，用返回的最终消息持久化', async () => {
@@ -123,7 +117,7 @@ it('将本轮目标与上下文反馈交给生成器，用返回的最终消息�
     resumeId: 'resume',
   })
 
-  const [thread, row, accepts] = api.insertMessage.mock.calls[0]
+  const [thread, row] = api.insertMessage.mock.calls[0]
 
   expect(thread).toBe('thread')
 
@@ -134,29 +128,19 @@ it('将本轮目标与上下文反馈交给生成器，用返回的最终消息�
     parts: message.parts,
   })
 
-  expect(accepts('other')).toBe(false)
-  expect(accepts('owner')).toBe(true)
-  events.currentOwner.mockReturnValue(false)
-  expect(accepts('owner')).toBe(false)
+  expect(api.insertMessage).toHaveBeenCalledOnce()
 })
 
-it('恢复时核对原消息，刷新会话标题和排序均不重新生成', async () => {
-  expect(await recoverAssistantReply(message, () => true)).toEqual(message)
-  await refreshConversation('thread', 'answer', '新标题')
-  await refreshConversation('thread', 'answer')
+it('回复保存失败仍展示结果，不自动重跑工具', async () => {
+  api.insertMessage.mockRejectedValueOnce(Error('离线'))
 
-  expect(api.updateConversation).toHaveBeenCalledWith('thread', {
-    title: '新标题',
-    kind: 'finish',
-    replyId: 'answer',
+  const { task } = start()
+
+  await expect(task).resolves.toMatchObject({
+    kind: 'paused',
+    pending: { id: 'answer' },
   })
 
-  expect(api.updateConversation).toHaveBeenLastCalledWith('thread', {
-    kind: 'finish',
-    replyId: 'answer',
-    title: undefined,
-  })
-
-  expect(api.runAgent).not.toHaveBeenCalled()
+  expect(api.runAgent).toHaveBeenCalledOnce()
   expect(api.insertMessage).toHaveBeenCalledOnce()
 })

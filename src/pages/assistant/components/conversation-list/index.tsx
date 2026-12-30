@@ -12,9 +12,7 @@ import {
 } from '../../hooks/conversation/conversation-reads'
 import { getErrorMessage } from '@/utils/error'
 import { useAssistantNavigation } from '../../hooks/use-assistant-navigation'
-import useAssistantStore, {
-  getAssistantAccountGeneration,
-} from '@/modules/assistant/store'
+import useAssistantStore from '@/modules/assistant/store'
 import { ConversationItem } from './conversation-item'
 import { readableConversationTitle } from '../../composer-references'
 
@@ -111,8 +109,6 @@ export default function ConversationList({
   }
 
   const handleRename = async (id: string, expected: string, title: string) => {
-    const generation = getAssistantAccountGeneration()
-
     try {
       const updated = await updateConversation(id, {
         kind: 'rename',
@@ -120,14 +116,11 @@ export default function ConversationList({
         title,
       })
 
-      if (generation !== getAssistantAccountGeneration()) return false
-
       useAssistantStore.getState().upsertConversation(updated, 'metadata')
 
       return true
     } catch (error) {
-      if (generation === getAssistantAccountGeneration())
-        toast.error('重命名失败', { description: getErrorMessage(error) })
+      toast.error('重命名失败', { description: getErrorMessage(error) })
 
       return false
     }

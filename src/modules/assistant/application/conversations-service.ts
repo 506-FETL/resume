@@ -1,3 +1,4 @@
+import type { ConversationRemovalIntent } from '../contracts/history'
 import {
   bindConversationHistory,
   invalidateConversationSummary,
@@ -5,15 +6,11 @@ import {
 import {
   getConversation,
   listConversations,
-  inspectRemoval,
-  discardEmpty,
 } from '@/modules/assistant/adapters/supabase/conversations'
 import {
   getConversationWithMessages,
   listMessages,
 } from '@/modules/assistant/adapters/supabase/messages'
-import { readSessionOwner } from '@/lib/transport/supabase/session'
-import { bindConversationRemoval } from '@/modules/assistant/application/delete-conversation'
 
 export {
   createConversation,
@@ -36,6 +33,7 @@ export const {
   loadAssistantConversations,
   loadConversationSummary,
   readLatestMessages,
+  readOlderMessages,
 } = bindConversationHistory({
   getConversation,
   listConversations,
@@ -47,19 +45,18 @@ export { resetConversationReads } from '@/modules/assistant/application/conversa
 
 export { listMessages }
 
-export const {
-  deleteConversation,
-  inspectConversationRemoval,
-  discardEmptyConversation,
-} = bindConversationRemoval({
-  readOwner: readSessionOwner,
-  inspect: inspectRemoval,
-  discardEmpty,
-  async removeWithSources({ id, userId }) {
-    const { deleteConversationExperienceSources } =
-      await import('@/modules/experience/adapters/remote/api')
+export async function deleteConversation({
+  id,
+  userId,
+}: ConversationRemovalIntent) {
+  const { deleteConversationExperienceSources } =
+    await import('@/modules/experience/adapters/remote/api')
 
+  try {
     await deleteConversationExperienceSources(id, userId)
-  },
-  invalidate: invalidateConversationSummary,
-})
+  } catch (error) {
+    if (await getConversation(userId, id)) throw error
+  } finally {
+    invalidateConversationSummary(userId, id)
+  }
+}

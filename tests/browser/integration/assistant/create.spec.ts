@@ -60,79 +60,40 @@ for (const complete of [false, true]) {
   })
 }
 
-for (const separate of [false, true]) {
-  test(
-    '创建回执丢失后连续查空，刷新后' +
-      (separate ? '主动放弃核实并另建' : '找回迟到的提交'),
-    async ({ page, baseURL }) => {
-      await signIn(page)
-      await openAssistant(page, baseURL)
-      await page.setViewportSize({ width: 360, height: 760 })
+test('助手创建时响应丢失，按同一编号核对已写入的简历，不重复创建', async ({
+  page,
+  baseURL,
+}) => {
+  await signIn(page)
+  await openAssistant(page, baseURL)
+  await page.setViewportSize({ width: 360, height: 760 })
 
-      const ids: string[] = []
-      const reads: string[] = []
-      let visible = false
+  const ids: string[] = []
+  const reads: string[] = []
 
-      await page.route(
-        'https://p0.invalid/rest/v1/resume_config?*',
-        (route) => {
-          const req = route.request()
+  await page.route('https://p0.invalid/rest/v1/resume_config?*', (route) => {
+    const req = route.request()
 
-          if (req.method() === 'GET') {
-            reads.push(new URL(req.url()).searchParams.get('resume_id') ?? '')
+    if (req.method() === 'GET') {
+      const params = new URL(req.url()).searchParams
 
-            return route.fulfill({
-              json: visible ? [{ resume_id: ids[0] }] : [],
-            })
-          }
+      expect(params.get('user_id')).toBe('eq.' + ownerId)
+      reads.push(params.get('resume_id') ?? '')
 
-          const { resume_id } = req.postDataJSON()
+      return route.fulfill({ json: [{ resume_id: ids[0] }] })
+    }
 
-          ids.push(resume_id)
+    ids.push(req.postDataJSON().resume_id)
 
-          return ids.length === 1
-            ? route.abort('failed')
-            : route.fulfill({ status: 201, json: { resume_id } })
-        },
-      )
+    return route.abort('failed')
+  })
 
-      const propose = () =>
-        page.evaluate(() => window.assistant.proposeCreate())
+  await page.evaluate(() => window.assistant.proposeCreate())
+  await page.getByRole('button', { name: '确认应用' }).press('Enter')
 
-      const choose = async (name: string) => {
-        await page.getByRole('button', { name, exact: true }).press('Enter')
+  const result = await page.evaluate(() => window.assistant.result())
 
-        return page.evaluate(() => window.assistant.result())
-      }
-
-      await propose()
-      expect(await choose('确认应用')).toHaveProperty('error')
-      await propose()
-      expect(await choose('继续核实')).toHaveProperty('error')
-      await page.reload()
-
-      await page.waitForFunction(
-        () => typeof window.assistant?.proposeCreate === 'function',
-      )
-
-      await propose()
-      await expect(page.getByText(/上次请求仍可能成功/)).toBeVisible()
-
-      await expect(
-        page.getByText(/另建「创建验收」，预填自我评价/),
-      ).toBeVisible()
-
-      expect(ids).toHaveLength(1)
-      visible = true
-
-      const outcome = await choose(separate ? '放弃核实并另建' : '继续核实')
-
-      expect(outcome).toMatchObject({ ok: true, resumeId: ids.at(-1) })
-      expect(ids).toHaveLength(separate ? 2 : 1)
-
-      if (separate) expect(ids[1]).not.toBe(ids[0])
-
-      expect(reads).toEqual(Array(separate ? 2 : 3).fill('eq.' + ids[0]))
-    },
-  )
-}
+  expect(ids).toHaveLength(1)
+  expect(reads).toEqual(['eq.' + ids[0]])
+  expect(result).toMatchObject({ ok: true, resumeId: ids[0] })
+})

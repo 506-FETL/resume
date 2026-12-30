@@ -12,7 +12,7 @@ import type { ConversationRemovalIntent } from '@/modules/assistant/contracts/hi
 import {
   deleteConversation,
   getHistoricalMessage,
-  listMessages,
+  readOlderMessages,
   loadConversationSummary,
 } from '@/modules/assistant/application/conversations-service'
 import { CONVERSATION_BOTTOM_TARGET } from '../const'
@@ -21,7 +21,6 @@ import { getErrorMessage } from '@/utils/error'
 import { useExperienceSourcesStore } from '@/modules/experience/store'
 import useAssistantStore, {
   cancelActiveAssistantRun,
-  getAssistantAccountGeneration,
 } from '@/modules/assistant/store'
 import {
   clearLastConversationId,
@@ -86,33 +85,24 @@ export function useAssistantNavigation(bindShortcuts = false) {
         if (state.pendingConversationId && state.pendingConversationId !== id)
           useAssistantStore.setState({
             pendingConversationId: null,
-            conversationLoadRequestId: null,
             loadingMessages: false,
           })
         if (options.closeOverlays !== false) closeOverlays()
 
         return true
       }
-      if (state.inFlightConversationIds[id]) {
-        toast.info('正在保存该会话的进展，请稍后打开')
-
-        return false
-      }
 
       cancelActiveAssistantRun()
-
-      const requestId = crypto.randomUUID()
 
       useAssistantStore.setState({
         streaming: false,
         initializing: false,
         bootstrapError: null,
-        streamingText: '',
         streamingParts: [],
         composerSkillIds: [],
         abortController: null,
+        runPhase: 'idle',
         pendingConversationId: id,
-        conversationLoadRequestId: requestId,
         loadingOlder: false,
         olderMessagesError: false,
         conversationViewVersion: state.conversationViewVersion + 1,
@@ -124,7 +114,7 @@ export function useAssistantNavigation(bindShortcuts = false) {
         const sameConversation = state.activeConversationId === id
 
         const ownView = () =>
-          useAssistantStore.getState().conversationLoadRequestId === requestId
+          useAssistantStore.getState().pendingConversationId === id
 
         const [conversation, page] = await Promise.all([
           known ?? loadConversationSummary(owner, id),
@@ -159,7 +149,6 @@ export function useAssistantNavigation(bindShortcuts = false) {
             historicalMatch,
             targetMessageId: target ?? null,
             pendingConversationId: null,
-            conversationLoadRequestId: null,
             loadingMessages: false,
           })
         } else {
@@ -176,12 +165,9 @@ export function useAssistantNavigation(bindShortcuts = false) {
 
         return true
       } catch (error) {
-        if (
-          useAssistantStore.getState().conversationLoadRequestId === requestId
-        ) {
+        if (useAssistantStore.getState().pendingConversationId === id) {
           useAssistantStore.setState({
             pendingConversationId: null,
-            conversationLoadRequestId: null,
             loadingMessages: false,
             ...(state.initializing &&
               !state.activeConversationId && {
@@ -211,9 +197,9 @@ export function useAssistantNavigation(bindShortcuts = false) {
 
     useAssistantStore.setState({
       streaming: false,
-      streamingText: '',
       streamingParts: [],
       abortController: null,
+      runPhase: 'idle',
       searchOpen: false,
     })
 
@@ -223,7 +209,6 @@ export function useAssistantNavigation(bindShortcuts = false) {
   const deleteAndSelectConversation = useCallback(
     async (intent: ConversationRemovalIntent) => {
       const { id } = intent
-      const generation = getAssistantAccountGeneration()
 
       const { conversations, activeConversationId } =
         useAssistantStore.getState()
@@ -242,8 +227,6 @@ export function useAssistantNavigation(bindShortcuts = false) {
 
         await deleteConversation(intent)
 
-        if (generation !== getAssistantAccountGeneration()) return
-
         const stillSelected =
           useAssistantStore.getState().activeConversationId === id
 
@@ -258,16 +241,8 @@ export function useAssistantNavigation(bindShortcuts = false) {
         if (candidate) await openConversation(candidate.id)
         else useAssistantStore.getState().setConversationView(null, [], {})
       } catch (error) {
-        if (generation !== getAssistantAccountGeneration()) return
-
-        if (intent.attachmentCount)
-          useExperienceSourcesStore.getState().invalidate()
-
-        toast.error('删除尚未完成', {
-          description: intent.attachmentCount
-            ? '部分附件可能已删除。' + getErrorMessage(error)
-            : getErrorMessage(error),
-        })
+        useExperienceSourcesStore.getState().invalidate()
+        toast.error('删除尚未完成', { description: getErrorMessage(error) })
       }
     },
     [openConversation],
@@ -290,7 +265,7 @@ export function useAssistantNavigation(bindShortcuts = false) {
       !s.hasMoreMessages ||
       !s.activeConversationId ||
       !s.oldestMessageCursor ||
-      s.inFlightConversationIds[s.activeConversationId]
+      s.streaming
     )
       return
 
@@ -311,10 +286,15 @@ export function useAssistantNavigation(bindShortcuts = false) {
     }
 
     try {
-      const { messages, hasMore } = await listMessages(convId, {
-        limit: 30,
-        before: s.oldestMessageCursor,
-      })
+      const owner = useUserStore.getState().currentUser?.id
+
+      if (!owner) return
+
+      const { messages, hasMore } = await readOlderMessages(
+        owner,
+        convId,
+        s.oldestMessageCursor,
+      )
 
       if (!ownsView()) return
 

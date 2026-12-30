@@ -4,12 +4,10 @@ import {
 } from '@/modules/assistant/application/run/change-history'
 import { writeField } from '@/modules/assistant/flows/tools/document-actions'
 import { recordAppliedAiEvidence } from '@/modules/optimization/adapters/evidence-service'
-import { getAssistantAccountGeneration } from '@/modules/assistant/store'
 import useUserStore from '@/modules/identity/store'
 import { resolveActiveResumeId } from '@/modules/assistant/flows/active-resume'
-import { persistAssistantMessageUpdate } from '../../../runtime/message-persistence'
+import { updateMessage } from '@/modules/assistant/application/conversations-service'
 import {
-  assistantRunner,
   executeAssistantRun,
   type AssistantRun,
 } from '@/modules/assistant/flows/tools/assistant-run'
@@ -29,7 +27,6 @@ export function replayChanges(
       if (
         run.controller.signal.aborted ||
         useUserStore.getState().currentUser?.id !== ownerId ||
-        getAssistantAccountGeneration() !== run.accountGeneration ||
         state.activeConversationId !== conversationId
       )
         throw new Error('会话已切换或操作已停止，请核对变更记录。')
@@ -43,8 +40,14 @@ export function replayChanges(
     apply: writeField,
     recordEvidence: (id, key, next, expected) =>
       recordAppliedAiEvidence(id, ownerId, key, next, expected),
-    save: (message, basis) =>
-      persistAssistantMessageUpdate(message, basis, run.accountGeneration),
+    async save(message) {
+      const saved = await updateMessage(message)
+
+      if (useAssistantStore.getState().activeConversationId === conversationId)
+        useAssistantStore.getState().replaceMessage(saved.id, saved)
+
+      return true
+    },
   })
 }
 
@@ -56,49 +59,19 @@ export async function runCanvasWrite(
   const state = useAssistantStore.getState()
   const ownerId = useUserStore.getState().currentUser?.id
 
-  if (
-    assistantRunner.busy ||
-    !ownerId ||
-    state.pendingAssistantWrite ||
-    state.pendingMessageUpdates.length
-  )
-    return
+  if (!ownerId || state.abortController) return
 
-  await assistantRunner.start(() =>
-    executeAssistantRun(
-      {
-        ownerId,
-        accountGeneration: getAssistantAccountGeneration(),
-        conversationId: state.activeConversationId,
-        submissionId: crypto.randomUUID(),
-        targetResumeId,
-      },
-      async (run) => {
-        if (
-          useUserStore.getState().currentUser?.id !== ownerId ||
-          useAssistantStore.getState().activeConversationId !==
-            state.activeConversationId
-        )
-          return
+  await executeAssistantRun(
+    {
+      ownerId,
+      conversationId: state.activeConversationId,
+      submissionId: crypto.randomUUID(),
+      targetResumeId,
+    },
+    (run) => {
+      useAssistantStore.setState({ runPhase: 'applying' })
 
-        useAssistantStore.setState({
-          runPhase: 'applying',
-          abortController: run.controller,
-        })
-
-        try {
-          await work(run)
-        } finally {
-          if (
-            useAssistantStore.getState().abortController === run.controller ||
-            !useAssistantStore.getState().abortController
-          )
-            useAssistantStore.setState({
-              runPhase: 'idle',
-              abortController: null,
-            })
-        }
-      },
-    ),
+      return work(run)
+    },
   )
 }

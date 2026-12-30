@@ -1,4 +1,3 @@
-import { isCancelledError, type QueryKey } from '@tanstack/react-query'
 import {
   workspaceQueryClient as client,
   refreshQueries,
@@ -7,6 +6,7 @@ import type {
   ConversationCursor,
   ConversationPage,
   ListMessagesResult,
+  MessagePageOptions,
 } from '../contracts/history'
 import type { AiConversation } from '../contracts/types'
 
@@ -20,42 +20,39 @@ interface HistoryQueries {
     owner: string,
     id: string,
   ): Promise<ListMessagesResult>
-  listMessages(id: string): Promise<ListMessagesResult>
+  listMessages(
+    id: string,
+    options?: MessagePageOptions,
+  ): Promise<ListMessagesResult>
 }
 
 const root = 'assistant-history'
 
-async function read<T>(
-  queryKey: QueryKey,
-  queryFn: () => Promise<T>,
-): Promise<T> {
-  const request = client.fetchQuery({ queryKey, queryFn })
-  const cache = client.getQueryCache()
-  const query = cache.find({ queryKey })
-
-  try {
-    return await request
-  } catch (error) {
-    // 写入取消了旧请求时，原调用方只接续一次。切号已移除整个查询，不能重发。
-    if (isCancelledError(error) && query && cache.find({ queryKey }) === query)
-      return client.fetchQuery({ queryKey, queryFn })
-
-    throw error
-  }
-}
-
 export function bindConversationHistory(queries: HistoryQueries) {
   return {
     loadAssistantConversations(owner: string, before?: ConversationCursor) {
-      if (before) return queries.listConversations(owner, before)
-
-      return read([root, 'list', owner], () => queries.listConversations(owner))
+      return client.fetchQuery({
+        queryKey: [root, 'list', owner, before?.updatedAt, before?.id],
+        queryFn: () => queries.listConversations(owner, before),
+      })
     },
 
     loadConversationSummary(owner: string, id: string) {
-      return read([root, 'summary', owner, id], () =>
-        queries.getConversation(owner, id),
-      )
+      return client.fetchQuery({
+        queryKey: [root, 'summary', owner, id],
+        queryFn: () => queries.getConversation(owner, id),
+      })
+    },
+
+    readOlderMessages(
+      owner: string,
+      id: string,
+      before: NonNullable<MessagePageOptions['before']>,
+    ) {
+      return client.fetchQuery({
+        queryKey: [root, 'messages', id, owner, before.createdAt, before.id],
+        queryFn: () => queries.listMessages(id, { before }),
+      })
     },
 
     readLatestMessages(
@@ -65,23 +62,26 @@ export function bindConversationHistory(queries: HistoryQueries) {
       onAssistantText: () => void,
     ) {
       // 预取和首次打开复用同一请求。只有实际取回助手正文时才预热文本组件。
-      return read([root, 'messages', id, owner], async () => {
-        const page = restore
-          ? await queries.getConversationWithMessages(owner, id)
-          : await queries.listMessages(id)
+      return client.fetchQuery({
+        queryKey: [root, 'messages', id, owner],
+        queryFn: async () => {
+          const page = restore
+            ? await queries.getConversationWithMessages(owner, id)
+            : await queries.listMessages(id)
 
-        if (
-          page.messages.some(
-            (message) =>
-              message.role === 'assistant' &&
-              message.parts.some(
-                (part) => part.type === 'text' && part.text.trim(),
-              ),
+          if (
+            page.messages.some(
+              (message) =>
+                message.role === 'assistant' &&
+                message.parts.some(
+                  (part) => part.type === 'text' && part.text.trim(),
+                ),
+            )
           )
-        )
-          onAssistantText()
+            onAssistantText()
 
-        return page
+          return page
+        },
       })
     },
   }

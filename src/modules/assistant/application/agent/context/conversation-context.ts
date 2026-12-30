@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type {
   ContextCheckpoint,
   ListMessagesResult,
@@ -37,13 +38,12 @@ interface ContextReader {
     signal: AbortSignal,
   ) => Promise<ContextCheckpoint | null>
   saveContextCheckpoint: (
-    id: string,
-    input: { expected: string | null; extend: boolean; messages: AiMessage[] },
+    boundary: AiMessage,
     summary: string,
     fingerprint: string,
     tokens: number,
     signal: AbortSignal,
-  ) => Promise<string>
+  ) => Promise<void>
   request: RequestSummary
 }
 
@@ -108,7 +108,13 @@ export function createConversationReader({
         : options.resumeId
 
     const [checkpoint, sources] = await Promise.all([
-      options.before ? null : readContextCheckpoint(conversationId, signal),
+      options.before
+        ? null
+        : readContextCheckpoint(conversationId, signal).catch((error) => {
+            backgroundFailure.request(error)
+
+            return null
+          }),
       options.sources ??
         readConversationSources(conversationId, signal, options),
     ])
@@ -156,8 +162,6 @@ export function createConversationReader({
       before = page.messages[0]
     }
 
-    let expectedCheckpoint = checkpoint?.updated_at ?? null
-    let extend = Boolean(reusable)
     let summary = reusable?.summary
     let compactionFailed = false
     let compactedMessageCount = 0
@@ -287,16 +291,15 @@ export function createConversationReader({
       }
 
       if (!options.before) {
-        expectedCheckpoint = await saveContextCheckpoint(
-          conversationId,
-          { expected: expectedCheckpoint, extend, messages: earlier },
+        await saveContextCheckpoint(
+          boundary,
           summary,
           fingerprint,
           estimateContextTokens(material),
           signal,
-        )
+        ).catch(backgroundFailure.save)
 
-        extend = true
+        signal.throwIfAborted()
       }
 
       messages = messages.slice(end)

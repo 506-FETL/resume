@@ -91,7 +91,6 @@ export async function completeAssistantReply(
     createdAt: ports.now(),
   }
 
-  // 切号后只保留原账户的恢复记录，不以新登录身份继续落库。
   if (!ports.currentOwner())
     return {
       kind: 'paused',
@@ -104,7 +103,6 @@ export async function completeAssistantReply(
 
     return stopped ? { ...stopped, saved } : { kind: 'complete', saved }
   } catch (error) {
-    // 丢回执时冻结已发送的最终载荷，不再写入第二份「中断」消息。
     return { kind: 'paused', pending, error }
   }
 }

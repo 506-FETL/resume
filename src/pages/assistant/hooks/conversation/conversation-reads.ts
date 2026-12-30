@@ -6,7 +6,6 @@ import type {
 import {
   loadAssistantConversations,
   readLatestMessages,
-  resetConversationReads,
 } from '@/modules/assistant/application/conversations-service'
 import useUserStore from '@/modules/identity/store'
 import useAssistantStore from '@/modules/assistant/store'
@@ -14,24 +13,6 @@ import { mergeConversations } from '@/modules/assistant/store/slices/history-sli
 import { readLastConversationId } from '@/modules/assistant/store'
 
 let appliedPage: ConversationPage | undefined
-
-useUserStore.subscribe((state, previous) => {
-  if (state.accountRevision === previous.accountRevision) return
-
-  appliedPage = undefined
-  resetConversationReads()
-  useAssistantStore.getState().setConversations([])
-  useAssistantStore.getState().setConversationView(null, [], {})
-
-  useAssistantStore.setState({
-    bootstrapped: false,
-    initializing: true,
-    nextConversationCursor: null,
-    loadingMoreConversations: false,
-    searchOpen: false,
-    conversationListError: false,
-  })
-})
 
 function preloadAssistantText() {
   import('../../components/message-bubble/text-part')

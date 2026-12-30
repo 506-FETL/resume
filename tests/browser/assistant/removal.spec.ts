@@ -4,7 +4,7 @@ import { setupNetwork } from '../../support/playwright/network'
 
 for (const width of [1280, 390]) {
   test(
-    '会话删除只预览数量，取消后回焦，确认仅提交一次 ' + width,
+    '删除会话说清删除范围，取消后回焦，确认仅提交一次 ' + width,
     async ({ page, baseURL }) => {
       await page.setViewportSize({ width, height: 820 })
 
@@ -31,7 +31,6 @@ for (const width of [1280, 390]) {
                   title,
                   user_id: ownerId,
                   resume_id: null,
-                  metadata_revision: 0,
                   created_at: now,
                   updated_at: now,
                 },
@@ -41,18 +40,6 @@ for (const width of [1280, 390]) {
 
       await page.route(api + 'ai_messages?*', (route) =>
         route.fulfill({ json: [] }),
-      )
-
-      await page.route(api + 'rpc/inspect_ai_conversation_removal', (route) =>
-        route.fulfill({
-          json: {
-            id,
-            title,
-            userId: ownerId,
-            messageCount: 3,
-            attachmentCount: 1,
-          },
-        }),
       )
 
       await page.route(
@@ -80,7 +67,11 @@ for (const width of [1280, 390]) {
       const open = async () => {
         await manage.click()
         await page.getByRole('menuitem', { name: '删除' }).click()
-        await expect(dialog).toContainText('3 条消息和 1 份附件')
+
+        await expect(dialog).toContainText(
+          '「面试准备」中的全部消息和附件将被永久删除。',
+        )
+
         await expect(dialog).toContainText('引用的职业档案会保留')
       }
 

@@ -119,7 +119,6 @@ export type AiMessagePart =
 
 export interface AiConversation {
   id: string
-  metadataRevision: number
   cloudResumeId: string | null
   userId: string
   title: string
@@ -150,11 +149,4 @@ export interface AiMessage {
   replyTo?: string
   parts: AiMessagePart[]
   createdAt: string
-}
-
-// 普通回写的比较单位是一个工具调用，改写文件回答时才需要整条原文。
-// 旧队列缺少依据，只能核实结果，不能重放整条消息。
-export type PendingMessageUpdate = AiMessage & {
-  basis?: Extract<AiMessagePart, { type: 'tool-call' }> | AiMessagePart[]
-  conflict?: boolean
 }

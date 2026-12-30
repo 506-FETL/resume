@@ -17,9 +17,7 @@ export function prepareQuestion(
     ...createUserParts(trimmed, references),
     {
       type: 'source-scope',
-      sources: frozenSources.map(
-        ({ expectedRelationVersionId: _, ...source }) => source,
-      ),
+      sources: frozenSources,
       targetResumeId,
     },
   ]

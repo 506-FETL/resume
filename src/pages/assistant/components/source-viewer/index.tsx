@@ -90,16 +90,12 @@ export default function SourceViewer() {
   async function download() {
     if (!version) return
 
-    const generation = useExperienceSourcesStore.getState().generation
-
     setDownloading(true)
 
     try {
       const blob = await useExperienceSourcesStore
         .getState()
         .original(source!.sourceId, version.id)
-
-      if (useExperienceSourcesStore.getState().generation !== generation) return
 
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement('a')
@@ -109,8 +105,7 @@ export default function SourceViewer() {
       anchor.click()
       URL.revokeObjectURL(url)
     } catch (error) {
-      if (useExperienceSourcesStore.getState().generation === generation)
-        toast.error(error instanceof Error ? error.message : '下载失败，请重试')
+      toast.error(error instanceof Error ? error.message : '下载失败，请重试')
     } finally {
       setDownloading(false)
     }

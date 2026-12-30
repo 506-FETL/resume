@@ -59,11 +59,14 @@ export function captureJobActions() {
       else if (Object.keys(fields).length)
         await useTrackerStore
           .getState()
-          .saveJobFields(id, fields, expectedRevision ?? original)
+          .saveJobFields(id, fields, expectedRevision)
     },
     async remove(job: Omit<JobDeletionTarget, 'scope'>) {
       await prepare(job.id)
-      await useTrackerStore.getState().deleteJob(captureJobDeletion(job, scope))
+
+      await useTrackerStore
+        .getState()
+        .deleteJobs([captureJobDeletion(job, scope)])
     },
   }
 }

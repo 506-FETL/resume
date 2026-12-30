@@ -8,7 +8,6 @@ import '@/modules/assistant/flows/tools/commands/crud/create-resume'
 import { createOfflineResumeFromSnapshot } from '@/modules/resume/adapters/indexeddb/mutations'
 import { getOfflineResumeById } from '@/modules/resume/library/adapters/local-documents'
 import { getOrderedOfflineResumeIds } from '@/modules/resume/adapters/indexeddb/library-index'
-import { resolveTemplateBinding } from '@/modules/template/application/lazy-defaults'
 import { loadPreparation } from '@/modules/optimization/adapters/preparation/storage'
 import { readSessionUser as getCurrentUser } from '@/lib/transport/supabase/session'
 import ChangeLog from '@/pages/assistant/components/assistant-canvas/change-log'
@@ -109,6 +108,7 @@ async function showChangeLog() {
       {
         id: crypto.randomUUID(),
         conversationId: 'test',
+        revision: 0,
         role: 'assistant',
         userId,
         createdAt: new Date().toISOString(),
@@ -146,7 +146,6 @@ const fixture = {
         }[],
       ) =>
         syncAutomergeDocument(
-          resolveTemplateBinding,
           id,
           planFieldEdits(
             changes.map(({ locate, before, after }) => ({
@@ -165,14 +164,6 @@ const fixture = {
   apply: applyResumeFieldToDocument,
   showChangeLog,
   signOut: () => useUserStore.getState().setCurrentUser(null),
-  switchBack: () => {
-    const { currentUser, setCurrentUser } = useUserStore.getState()
-
-    if (!currentUser) throw new Error('缺少测试账户')
-
-    setCurrentUser({ ...currentUser, id: crypto.randomUUID() })
-    setCurrentUser(currentUser)
-  },
   editor,
   createLocal,
   async localRows() {

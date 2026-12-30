@@ -47,7 +47,7 @@ it('只有确认消息落库后才完成整轮', async () => {
   expect(session.save).toHaveBeenCalledWith(final)
 })
 
-it('最终保存丢回执时保留完整输出、原编号，恢复只补存，不重跑工具', async () => {
+it('保存未确认时保留完整输出和原编号，不自动重跑工具或补写', async () => {
   const session = setup()
 
   session.save.mockRejectedValueOnce(Error('timeout'))
@@ -56,14 +56,7 @@ it('最终保存丢回执时保留完整输出、原编号，恢复只补存，�
 
   expect(result).toMatchObject({ kind: 'paused', pending: final })
 
-  if (result.kind === 'complete' || !result.pending)
-    throw Error('应保留待写消息')
-
   expect(session.save).toHaveBeenCalledOnce()
-
-  expect(await session.save(result.pending)).toEqual(final)
-
-  expect(session.save.mock.calls[0]).toEqual(session.save.mock.calls[1])
   expect(session.generate).toHaveBeenCalledOnce()
 })
 

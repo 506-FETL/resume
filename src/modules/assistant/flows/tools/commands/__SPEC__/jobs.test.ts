@@ -21,7 +21,7 @@ const api = vi.hoisted(() => ({
 const store = vi.hoisted(() => ({
   prependJob: vi.fn(),
   ensureJobLoaded: vi.fn(),
-  deleteJob: vi.fn(),
+  deleteJobs: vi.fn(),
   saveJobFields: vi.fn(),
   changeJobStatus: vi.fn(),
 }))
@@ -121,14 +121,13 @@ test('确认后创建职位，终态不臆测来源，删除返回删除前字�
     before: expect.stringContaining('上海'),
   })
 
-  expect(store.deleteJob).toHaveBeenCalledWith(
+  expect(store.deleteJobs).toHaveBeenCalledWith([
     expect.objectContaining({
       id: 'a',
       scope: expect.objectContaining({ userId: 'owner' }),
       user_id: 'owner',
-      workflow_revision: 7,
     }),
-  )
+  ])
 })
 
 test('状态变化与普通字段写入分别走流程和保存队列', async () => {
@@ -168,10 +167,7 @@ test('状态变化与普通字段写入分别走流程和保存队列', async ()
     after: expect.stringContaining('杭州'),
   })
 
-  expect(store.saveJobFields).toHaveBeenCalledWith('a', fields, {
-    ...job,
-    workflow_revision: 7,
-  })
+  expect(store.saveJobFields).toHaveBeenCalledWith('a', fields, undefined)
 
   expect(notify.mock.calls.map(([, s]) => s)).toEqual([
     'applying',

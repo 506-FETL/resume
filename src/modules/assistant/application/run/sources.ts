@@ -66,23 +66,20 @@ export function createRunSources(ports: SourcePorts) {
       signal,
     )
 
-    const sources = frozenSources.flatMap(
-      ({ expectedRelationVersionId: _, ...source }) => {
-        const metadata = available.get(source.sourceId)
+    const sources = frozenSources.flatMap((source) => {
+      const metadata = available.get(source.sourceId)
 
-        return metadata?.status === 'ready' &&
-          (!metadata.conversationId ||
-            metadata.conversationId === conversationId)
-          ? [
-              {
-                ...source,
-                currentVersionId: metadata.currentVersionId,
-                updatedAt: metadata.updatedAt,
-              },
-            ]
-          : []
-      },
-    )
+      return metadata?.status === 'ready' &&
+        (!metadata.conversationId || metadata.conversationId === conversationId)
+        ? [
+            {
+              ...source,
+              currentVersionId: metadata.currentVersionId,
+              updatedAt: metadata.updatedAt,
+            },
+          ]
+        : []
+    })
 
     return { available, sources }
   }
@@ -92,7 +89,6 @@ export function createRunSources(ports: SourcePorts) {
     references: AiUserReference[],
     conversationId: string,
     signal: AbortSignal,
-    onLinked: () => void,
   ) {
     const { available, sources: runSources } = await loadRunSources(
       frozenSources,
@@ -104,34 +100,18 @@ export function createRunSources(ports: SourcePorts) {
 
     requireSelectedSources(selected, available, conversationId)
 
-    const changes = frozenSources.flatMap(
-      ({ sourceId, versionId, expectedRelationVersionId }) =>
-        expectedRelationVersionId !== undefined &&
-        selected.get(sourceId) === versionId
-          ? [
-              {
-                sourceId,
-                expectedVersionId: expectedRelationVersionId,
-                versionId,
-              },
-            ]
-          : [],
-    )
-
-    if (changes.length) {
+    if (selected.size) {
       signal.throwIfAborted()
 
-      try {
-        await ports.link({
-          target: 'conversation',
-          targetId: conversationId,
-          changes,
-          signal,
-        })
-      } finally {
-        // 关联冲突也需要失效原快照，下一次用户提交重新确认。
-        if (!signal.aborted) onLinked()
-      }
+      await ports.link({
+        target: 'conversation',
+        targetId: conversationId,
+        changes: [...selected].map(([sourceId, versionId]) => ({
+          sourceId,
+          versionId,
+        })),
+        signal,
+      })
 
       signal.throwIfAborted()
     }

@@ -6,7 +6,6 @@ import type {
 } from '@/modules/assistant/contracts/types'
 import { freezeSourceScope } from '@/modules/assistant/domain/source-scope'
 import { readSourceCatalogPage } from '@/modules/experience/adapters/remote/source-catalog'
-import { getExperienceRelations } from '@/modules/experience/adapters/remote/api'
 import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
 import { useExperienceSourcesStore } from '@/modules/experience/store'
 import { sourceKey } from '@/modules/experience/store/pages'
@@ -31,10 +30,10 @@ async function readCatalog(ownerId: string, conversationId: string | null) {
   return sources
 }
 
-export function sourceScopeQuery(
-  { ownerId, conversationId }: SourceScopeTarget,
-  explicit = false,
-) {
+export function sourceScopeQuery({
+  ownerId,
+  conversationId,
+}: SourceScopeTarget) {
   const { revision } = useExperienceSourcesStore.getState()
   const root = [...sourceKey(ownerId), 'assistant', revision]
 
@@ -46,14 +45,8 @@ export function sourceScopeQuery(
   if (!conversationId) return library
 
   return queryOptions({
-    queryKey: [...root, conversationId, explicit ? 'links' : 'all'],
+    queryKey: [...root, conversationId],
     queryFn: async () => {
-      if (explicit)
-        return getExperienceRelations({
-          target: 'conversation',
-          targetId: conversationId,
-        })
-
       const [common, attachments] = await Promise.all([
         client.fetchQuery(library),
         readCatalog(ownerId, conversationId),
@@ -64,8 +57,8 @@ export function sourceScopeQuery(
   })
 }
 
-export function peekSourceScope(target: SourceScopeTarget, explicit = false) {
-  return client.getQueryData(sourceScopeQuery(target, explicit).queryKey)
+export function peekSourceScope(target: SourceScopeTarget) {
+  return client.getQueryData(sourceScopeQuery(target).queryKey)
 }
 
 export function resolveSubmissionScope(
@@ -75,20 +68,7 @@ export function resolveSubmissionScope(
 ) {
   const explicit = freezeSourceScope([], references)
 
-  if (explicit.length) {
-    const links = target.conversationId ? peekSourceScope(target, true) : []
-
-    if (!links) return
-
-    const versions = new Map(
-      links.map((link) => [link.sourceId, link.versionId]),
-    )
-
-    return explicit.map((item) => ({
-      ...item,
-      expectedRelationVersionId: versions.get(item.sourceId) ?? null,
-    }))
-  }
+  if (explicit.length) return explicit
 
   const catalog = peekSourceScope(target)
 

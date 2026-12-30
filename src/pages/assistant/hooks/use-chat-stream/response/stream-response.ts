@@ -1,60 +1,36 @@
-import type {
-  AssistantSendTurn,
-  SentConversation,
-  SendLifecycle,
-} from '../types'
+import type { AssistantSendTurn } from '@/modules/assistant/application/run/question'
+import useUserStore from '@/modules/identity/store'
 import type { AiMessagePart } from '@/modules/assistant/contracts/types'
 import { toast } from 'sonner'
-import { workspaceQueryClient } from '@/lib/data/query-client'
-import { sourceScopeQuery } from '../../../store/source-scope'
-import { referenceLabel } from '@/modules/assistant/application/references'
 import type { AssistantRun } from '@/modules/assistant/flows/tools/assistant-run'
-import { keepUnsavedReply } from '../../../runtime/message-persistence'
-import {
-  refreshConversation,
-  runAssistantReply,
-} from '@/modules/assistant/flows/reply'
+import { runAssistantReply } from '@/modules/assistant/flows/reply'
 import { QuotaExceededError } from '@/modules/model/contracts/quota'
 import { refetchAiQuota } from '@/modules/model/store/ai-quota'
 import { openUpgradeDialog } from '@/modules/model/store/upgrade-dialog'
 import { getErrorMessage } from '@/utils/error'
-import { CONVERSATION_TITLE_MAX_LEN } from '../../../const'
 import useAssistantStore from '@/modules/assistant/store'
 
 export async function streamAssistantResponse(
   execution: AssistantRun,
   turn: AssistantSendTurn,
-  conversation: SentConversation,
-  lifecycle: SendLifecycle,
-): Promise<'complete' | 'interrupted' | 'paused'> {
-  const { trimmed, references, frozenSources } = turn
-
-  const { conversationId, isNewConversation, assistantMessageId, thinking } =
-    conversation
-
-  const { ownsView, ownsCurrentRun, finishConversationRun } = lifecycle
-
+  thinking: boolean,
+) {
+  const { references, frozenSources } = turn
+  const conversationId = execution.conversationId!
   const { controller, ownerId, targetResumeId } = execution
 
   let draft: AiMessagePart[] = []
   let rafId: number | null = null
   let finalUsage: { input: number; output: number; total: number } | null = null
 
-  const visible = () => {
-    const state = useAssistantStore.getState()
-
-    return (
-      ownsView() &&
-      state.activeConversationId === conversationId &&
-      (!state.abortController || state.abortController === controller)
-    )
-  }
+  const current = () =>
+    useAssistantStore.getState().abortController === controller
 
   const result = await runAssistantReply(
     {
       conversationId,
       ownerId,
-      messageId: assistantMessageId,
+      messageId: crypto.randomUUID(),
       replyTo: execution.submissionId,
       signal: controller.signal,
       targetResumeId,
@@ -63,24 +39,15 @@ export async function streamAssistantResponse(
       references,
     },
     {
-      currentOwner: ownsView,
+      currentOwner: () => useUserStore.getState().currentUser?.id === ownerId,
       onGenerating() {
-        if (ownsCurrentRun(conversationId))
-          useAssistantStore.setState({ runPhase: 'generating' })
+        if (current()) useAssistantStore.setState({ runPhase: 'generating' })
       },
       onSaving() {
-        if (ownsCurrentRun(conversationId))
-          useAssistantStore.setState({ runPhase: 'saving' })
-      },
-      onLinked() {
-        if (ownsCurrentRun(conversationId))
-          workspaceQueryClient.resetQueries({
-            queryKey: sourceScopeQuery({ ownerId, conversationId }, true)
-              .queryKey,
-          })
+        if (current()) useAssistantStore.setState({ runPhase: 'saving' })
       },
       onCompaction(event) {
-        if (ownsCurrentRun(conversationId))
+        if (current())
           useAssistantStore.setState({
             runPhase: event.phase === 'start' ? 'compacting' : 'generating',
           })
@@ -93,87 +60,48 @@ export async function streamAssistantResponse(
         rafId = requestAnimationFrame(() => {
           rafId = null
 
-          if (useAssistantStore.getState().abortController === controller)
+          if (current())
             useAssistantStore.getState().setStreamingParts([...draft])
         })
       },
       onUsage(usage) {
         finalUsage = usage
 
-        if (useAssistantStore.getState().abortController === controller)
-          useAssistantStore.getState().setStreamingUsage(usage)
+        if (current()) useAssistantStore.getState().setStreamingUsage(usage)
       },
     },
   )
 
   if (rafId !== null) cancelAnimationFrame(rafId)
 
-  const pending = result.kind === 'complete' ? undefined : result.pending
+  if (!current()) return
 
-  if (result.kind !== 'complete' && result.pending)
-    keepUnsavedReply(result.pending, result.error, execution.accountGeneration)
+  const state = useAssistantStore.getState()
+  const unsaved = result.kind === 'complete' ? undefined : result.pending
+  const message = result.saved ?? unsaved
 
-  const message = result.saved ?? pending
-  const current = useAssistantStore.getState()
-  const append = message && visible() ? message : undefined
+  if (message && finalUsage) state.setUsageForMessage(message.id, finalUsage)
 
-  if (append && finalUsage && result.kind === 'complete')
-    current.setUsageForMessage(append.id, finalUsage)
-  if (current.abortController === controller) {
-    // 原子关闭流并放入最终消息，避免同一回复短暂出现两个气泡。
-    useAssistantStore.setState((state) => ({
-      ...(append ? { messages: [...state.messages, append] } : {}),
-      streaming: false,
-      streamingText: '',
-      streamingParts: [],
-      streamingUsage: null,
-      abortController: null,
-    }))
-  } else if (append) current.appendMessage(append)
-
-  finishConversationRun()
-
-  if (!ownsView()) return result.kind
-  if (result.kind !== 'complete') {
-    const { error } = result
-
-    if (error instanceof QuotaExceededError) {
-      openUpgradeDialog({
-        reason: 'quota_exceeded',
-        resetAt: error.resetAt ?? null,
-      })
-
-      refetchAiQuota()
-    } else if ((error as Error)?.name !== 'AbortError' && !pending)
-      toast.error('回复失败', { description: getErrorMessage(error) })
-
-    return result.kind
-  }
+  useAssistantStore.setState((s) => ({
+    messages: message ? [...s.messages, message] : s.messages,
+    streaming: false,
+    streamingParts: [],
+    streamingUsage: null,
+    ...(result.kind === 'paused' ? { queuePaused: true } : {}),
+  }))
 
   refetchAiQuota()
 
-  try {
-    const title = isNewConversation
-      ? (trimmed || references.map(referenceLabel).join('、')).slice(
-          0,
-          CONVERSATION_TITLE_MAX_LEN,
-        )
-      : undefined
+  if (result.kind === 'complete') return
 
-    const updated = await refreshConversation(
-      conversationId,
-      assistantMessageId,
-      title,
-    )
+  const { error } = result
 
-    if (ownsView())
-      useAssistantStore.getState().upsertConversation(updated, 'metadata')
-  } catch (error) {
-    if (ownsView())
-      toast.error('回复已保存，对话列表更新失败', {
-        description: getErrorMessage(error),
-      })
-  }
-
-  return 'complete'
+  if (error instanceof QuotaExceededError) {
+    openUpgradeDialog({
+      reason: 'quota_exceeded',
+      resetAt: error.resetAt ?? null,
+    })
+  } else if (unsaved) toast.error('回复未确认保存，请先复制需要保留的内容。')
+  else if (!controller.signal.aborted)
+    toast.error('回复失败', { description: getErrorMessage(error) })
 }

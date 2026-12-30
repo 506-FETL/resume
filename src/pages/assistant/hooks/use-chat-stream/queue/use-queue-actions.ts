@@ -1,10 +1,7 @@
-import type { useQueueDrain } from './use-queue-drain'
-import { interruption } from '../response/interruption'
 import { useCallback } from 'react'
-import { assistantRunner as runner } from '@/modules/assistant/flows/tools/assistant-run'
 import useAssistantStore from '@/modules/assistant/store'
 
-export function useQueueActions(drainQueue: ReturnType<typeof useQueueDrain>) {
+export function useQueueActions(drainQueue: () => Promise<void>) {
   const resumeQueue = useCallback(() => {
     useAssistantStore.setState({ queuePaused: false })
     drainQueue()
@@ -25,8 +22,7 @@ export function useQueueActions(drainQueue: ReturnType<typeof useQueueDrain>) {
         queuePaused: false,
       })
 
-      if (runner.busy) {
-        interruption.continueAfterInterruption = true
+      if (state.abortController) {
         state.abortController?.abort()
         useAssistantStore.setState({ runPhase: 'settling' })
       }

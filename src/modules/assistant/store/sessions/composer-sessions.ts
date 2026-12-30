@@ -1,56 +1,36 @@
 import type { StoreApi } from 'zustand'
-import { accountIdentity } from '@/modules/identity/store/account'
 import type { AssistantStore } from '..'
-import { emptyDraft, type Draft } from '../slices/composer-slice'
+import { emptyDraft } from '../slices/composer-slice'
 import {
   readDraft,
   writeDraft,
-  draftChanged,
   draftStorageFailed,
   clearOwnerDrafts,
 } from './draft-storage'
+import { uniqueReferences } from '../../application/references'
+import type { AiUserReference } from '../../contracts/types'
 
-let reserved: { ownerId: string; view: number; conversationId: string } | null =
-  null
-
-export function reserveNewConversationDraft(
-  store: StoreApi<AssistantStore>,
-  ownerId: string,
-  conversationId: string,
-) {
-  const state = store.getState()
-
-  reserved = { ownerId, view: state.conversationViewVersion, conversationId }
-  writeDraft(`assistant-draft-v1:${ownerId}:${conversationId}`, state)
-  writeDraft(`assistant-draft-v1:${ownerId}:new`, emptyDraft())
+function key(owner: string | null, conversation: string | null) {
+  return owner
+    ? 'assistant-draft-v1:' + owner + ':' + (conversation ?? 'new')
+    : null
 }
 
-export function updateConversationDraft(
-  store: StoreApi<AssistantStore>,
-  ownerId: string,
-  conversationId: string,
-  update: (draft: Draft) => Partial<Draft>,
-  generation: number,
-  options: { pauseQueue?: boolean } = {},
+export function attachUploadedFile(
+  owner: string,
+  id: string,
+  reference: AiUserReference,
 ) {
-  const account = accountIdentity.getState()
+  const target = key(owner, id)
+  const draft = readDraft(target)
 
-  if (account.userId !== ownerId || account.accountRevision !== generation)
-    return
-
-  if (store.getState().activeConversationId === conversationId) {
-    store.setState({
-      ...update(store.getState()),
-      ...(options.pauseQueue === false ? {} : { queuePaused: true }),
-    })
-
-    return
-  }
-
-  const key = `assistant-draft-v1:${ownerId}:${conversationId}`
-  const draft = readDraft(key)
-
-  writeDraft(key, { ...draft, ...update(draft) })
+  writeDraft(target, {
+    ...draft,
+    composerReferences: uniqueReferences([
+      ...draft.composerReferences,
+      reference,
+    ]),
+  })
 }
 
 export function installComposerSessions(
@@ -61,142 +41,84 @@ export function installComposerSessions(
   ) => () => void,
 ) {
   let owner = initialOwner
-  let updating = false
 
-  function keyFor({
-    activeConversationId,
-    conversationViewVersion,
-  }: AssistantStore) {
-    const reservation =
-      reserved &&
-      reserved.ownerId === owner &&
-      reserved.view === conversationViewVersion
-        ? reserved.conversationId
-        : null
-
-    return owner
-      ? `assistant-draft-v1:${owner}:${activeConversationId ?? reservation ?? 'new'}`
-      : null
-  }
-
-  function restore(key: string | null) {
-    return {
-      ...readDraft(key),
+  const restore = (target: string | null) =>
+    store.setState({
+      ...readDraft(target),
+      draftStorageFailed: draftStorageFailed(target),
       queuePaused: true,
-      draftStorageFailed: draftStorageFailed(key),
-    }
+      confirmationFeedback: '',
+    })
+
+  const flush = () => {
+    const state = store.getState()
+    const target = key(owner, state.activeConversationId)
+
+    writeDraft(target, state)
+    store.setState({ draftStorageFailed: draftStorageFailed(target) })
   }
 
-  store.setState(restore(keyFor(store.getState())))
+  restore(key(owner, store.getState().activeConversationId))
+  globalThis.addEventListener?.('pagehide', flush)
 
-  let timer: ReturnType<typeof setTimeout> | undefined
+  const stop = store.subscribe((state, previous) => {
+    const id = state.activeConversationId
 
-  function flush(state = store.getState()) {
-    if (!timer) return
+    if (id === previous.activeConversationId) return
 
-    clearTimeout(timer)
-    timer = undefined
+    const last = key(owner, previous.activeConversationId)
 
-    const key = keyFor(state)
+    if (
+      id &&
+      !previous.activeConversationId &&
+      state.conversationViewVersion === previous.conversationViewVersion
+    ) {
+      // 首次发送或上传分配了会话 ID，正在输入的内容留在当前窗口。
+      writeDraft(last, emptyDraft())
 
-    writeDraft(key, state)
+      store.setState({
+        queuedMessages: state.queuedMessages.map((item) => ({
+          ...item,
+          conversationId: id,
+        })),
+      })
 
-    const failed = draftStorageFailed(key)
-
-    if (state === store.getState() && state.draftStorageFailed !== failed)
-      store.setState({ draftStorageFailed: failed })
-  }
-
-  const onPageHide = () => flush()
-
-  globalThis.addEventListener?.('pagehide', onPageHide)
-
-  const stopDrafts = store.subscribe((state, previous) => {
-    if (updating) return
-
-    const key = keyFor(state)
-    const previousKey = keyFor(previous)
-
-    if (key === previousKey && !draftChanged(previous, state)) return
-
-    updating = true
-
-    try {
-      if (key !== previousKey) {
-        flush(previous)
-
-        if (
-          previous.activeConversationId === null &&
-          state.streaming &&
-          state.abortController
-        ) {
-          // 首条消息归入新建会话，排队项一并转移。
-          store.setState({
-            queuedMessages: state.queuedMessages.map((item) => ({
-              ...item,
-              conversationId: state.activeConversationId,
-            })),
-          })
-
-          writeDraft(previousKey, emptyDraft())
-        } else {
-          store.setState({ ...restore(key), confirmationFeedback: '' })
-
-          return
-        }
-      }
-
-      clearTimeout(timer)
-      timer = setTimeout(flush, 250)
-    } finally {
-      updating = false
+      return
     }
+
+    writeDraft(last, previous)
+    restore(key(owner, id))
   })
 
-  const stopOwner = subscribe((nextOwner, signedOut) => {
-    if (nextOwner === owner) return
+  const stopOwner = subscribe((next, signedOut) => {
+    if (next === owner) return
 
+    const state = store.getState()
+
+    if (state.pendingConfirm?.status === 'pending')
+      state.pendingConfirm.resolve({ kind: 'reject' })
+
+    state.abortController?.abort()
     flush()
-    reserved = null
-
-    if (owner && !nextOwner && signedOut) {
-      clearOwnerDrafts(owner)
-    }
-
-    owner = nextOwner
-    updating = true
-
-    const current = store.getState()
-
-    if (current.pendingConfirm?.status === 'pending')
-      current.pendingConfirm.resolve({ kind: 'reject' })
-
-    current.abortController?.abort()
 
     store.setState({
-      ...restore(owner ? `assistant-draft-v1:${owner}:new` : null),
       activeConversationId: null,
-      conversationViewVersion: current.conversationViewVersion + 1,
-      contextCompaction: null,
       streaming: false,
       abortController: null,
       pendingConfirm: null,
-      runPhase: current.abortController ? 'settling' : 'idle',
-      confirmationFeedback: '',
-      annotationTarget: null,
-      explicitPreviewResumeId: null,
-      previewResumeId: null,
+      runPhase: 'idle',
       sourceViewer: null,
-      queuePaused: true,
     })
 
-    updating = false
+    if (owner && signedOut) clearOwnerDrafts(owner)
+
+    owner = next
+    restore(key(owner, null))
   })
 
   return () => {
-    globalThis.removeEventListener?.('pagehide', onPageHide)
-    flush()
+    globalThis.removeEventListener?.('pagehide', flush)
+    stop()
     stopOwner()
-    stopDrafts()
   }
 }

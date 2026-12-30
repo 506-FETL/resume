@@ -4,9 +4,8 @@ import { resolveActiveResumeId } from '@/modules/assistant/flows/active-resume'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import {
   createResumeHistoryVersion,
-  acknowledgeResumeRestores,
   deleteResumeHistoryVersion,
-  prepareHistoryVersionDeletion,
+  readHistoryDeletionSummary,
 } from '@/modules/resume/adapters/history/commands'
 import { getFrozenVersionForRestore } from '@/modules/resume/adapters/history/queries/versions'
 import {
@@ -188,10 +187,6 @@ registerTool({
           if (receipt.status === 'rejected') throw new Error(receipt.message)
           if (receipt.status === 'unconfirmed') throw receipt.error
 
-          acknowledgeResumeRestores(ownerId, resumeId, [operationId]).catch(
-            () => console.warn('恢复已完成，未能确认已读标记'),
-          )
-
           return { ok: true, resumeId, restoredFrom: target.version_no }
         },
       },
@@ -225,7 +220,7 @@ registerTool({
     )
       return { error: '账号已切换，请重新选择简历。' }
 
-    const target = await prepareHistoryVersionDeletion(versionId)
+    const target = await readHistoryDeletionSummary(versionId)
 
     if (!account.current() || account.ownerId !== target.ownerId)
       return { error: '账号已切换，请重新选择简历。' }

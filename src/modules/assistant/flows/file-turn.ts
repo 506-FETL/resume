@@ -2,8 +2,8 @@ import { assistantCitations } from './citations'
 import { ExperienceFileTurn } from '@/modules/assistant/application/agent/reading/experience-file-input'
 import { useExperienceSourcesStore } from '@/modules/experience/store'
 
-export function createFileTurn(conversationId: string, userMessageId: string) {
-  return new ExperienceFileTurn(conversationId, userMessageId, {
+export function createFileTurn(conversationId: string) {
+  return new ExperienceFileTurn(conversationId, {
     citationUrl: assistantCitations().href,
     async readVersion({ sourceId, versionId }) {
       const { version } = await useExperienceSourcesStore

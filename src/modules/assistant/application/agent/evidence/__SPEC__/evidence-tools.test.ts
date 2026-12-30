@@ -16,7 +16,7 @@ const mock = vi.hoisted(() => ({
 const tool = (name: string, sources = [source]) =>
   createEvidenceTools(
     sources,
-    new ExperienceFileTurn('thread', 'q', {
+    new ExperienceFileTurn('thread', {
       citationUrl: createCitationLinks(location.href).href,
       readVersion: vi.fn(),
       render: vi.fn(),

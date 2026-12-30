@@ -2,8 +2,6 @@ import type { AssistantRunPhase } from '@/modules/assistant/contracts/run'
 import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
 import type { StateCreator } from 'zustand'
 import type {
-  AiMessage,
-  PendingMessageUpdate,
   AiReferencePart,
   AiUserReference,
 } from '@/modules/assistant/contracts/types'
@@ -20,7 +18,6 @@ export interface AssistantSubmission {
   targetResumeId: string | null
   sources?: ExperienceSourceRelation[]
   proposalId?: string
-  status?: 'unknown'
 }
 
 export type { AssistantRunPhase } from '@/modules/assistant/contracts/run'
@@ -32,8 +29,6 @@ export interface ComposerSlice {
   composerSkillIds: string[]
   confirmationFeedback: string
   queuedMessages: AssistantSubmission[]
-  pendingAssistantWrite: AiMessage | null
-  pendingMessageUpdates: PendingMessageUpdate[]
   draftStorageFailed: boolean
   queuePaused: boolean
   runPhase: AssistantRunPhase
@@ -70,12 +65,7 @@ export interface ComposerSlice {
 
 export type Draft = Pick<
   ComposerSlice,
-  | 'composerDraft'
-  | 'composerReferences'
-  | 'composerSkillIds'
-  | 'queuedMessages'
-  | 'pendingAssistantWrite'
-  | 'pendingMessageUpdates'
+  'composerDraft' | 'composerReferences' | 'composerSkillIds' | 'queuedMessages'
 >
 
 export const emptyDraft = (): Draft => ({
@@ -83,8 +73,6 @@ export const emptyDraft = (): Draft => ({
   composerReferences: [],
   composerSkillIds: [],
   queuedMessages: [],
-  pendingAssistantWrite: null,
-  pendingMessageUpdates: [],
 })
 
 export const createComposerSlice: StateCreator<ComposerSlice> = (set) => ({

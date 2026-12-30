@@ -11,25 +11,10 @@ export { createFileTurn } from './file-turn'
 import { getAccessibleResumeMetadata } from '@/modules/resume/flows/access'
 import { searchExperienceSources } from '@/modules/experience/adapters/remote/api'
 import { findPreparation } from '@/modules/optimization/adapters/preparation/storage'
-import useUserStore from '@/modules/identity/store'
+import { captureResumeAccount } from './tools/document-actions'
 
 const queries: EvidenceQueries = {
-  captureAccount() {
-    const { currentUser, accountRevision } = useUserStore.getState()
-    const ownerId = currentUser?.id
-
-    return {
-      ownerId,
-      current() {
-        const active = useUserStore.getState()
-
-        return (
-          active.currentUser?.id === ownerId &&
-          active.accountRevision === accountRevision
-        )
-      },
-    }
-  },
+  captureAccount: captureResumeAccount,
   verifyAccess: getAccessibleResumeMetadata,
   findPreparation,
   search: searchExperienceSources,

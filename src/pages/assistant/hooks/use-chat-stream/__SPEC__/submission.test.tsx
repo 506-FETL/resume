@@ -5,11 +5,9 @@ import { workspaceQueryClient } from '@/lib/data/query-client'
 import user, { type SupabaseUser } from '@/modules/identity/store'
 import assistant from '@/modules/assistant/store'
 import { readSourceCatalogPage } from '@/modules/experience/adapters/remote/source-catalog'
-import { getExperienceRelations } from '@/modules/experience/adapters/remote/api'
 import { useSubmissionSources } from '../../composer/use-source-scope'
-import { useQueueDrain } from '../queue/use-queue-drain'
+import { drainQueue as drain } from '../queue/drain'
 import { useSendActions } from '../send/use-send-actions'
-import { assistantRunner } from '@/modules/assistant/flows/tools/assistant-run'
 import type { AiUserReference } from '@/modules/assistant/contracts/types'
 import { deferred } from '../../../../../../tests/support/vitest/deferred'
 import QueryProvider from '@/lib/data/query-provider'
@@ -18,12 +16,30 @@ vi.mock('@/modules/experience/adapters/remote/source-catalog', () => ({
   readSourceCatalogPage: vi.fn(),
 }))
 
-vi.mock('@/modules/experience/adapters/remote/api', () => ({
-  getExperienceRelations: vi.fn(),
+vi.mock('@/modules/assistant/flows/run-sources', () => ({
+  checkRewriteSources: vi.fn(),
 }))
 
-vi.mock('@/modules/assistant/flows/reply', () => ({}))
-vi.mock('../../../runtime/message-persistence', () => ({}))
+vi.mock('@/modules/experience/adapters/remote/api', () => ({}))
+
+const { run, insert } = vi.hoisted(() => ({
+  run: vi.fn(),
+  insert: vi.fn(async (thread: string | null, row: { id: string }) => ({
+    conversation: { id: thread ?? row.id, title: '对话' },
+    message: { ...row, conversationId: thread ?? row.id, userId: 'owner' },
+  })),
+}))
+
+vi.mock('@/modules/assistant/application/conversations-service', () => ({
+  insertMessage: insert,
+}))
+
+vi.mock('../response/stream-response', () => ({ streamAssistantResponse: run }))
+vi.mock('@/modules/assistant/flows/tools/register', () => ({}))
+
+vi.mock('../../../components/message-bubble/text-part', () => ({
+  TextPart: { preload: async () => {} },
+}))
 
 const page = vi.mocked(readSourceCatalogPage)
 
@@ -35,13 +51,10 @@ const source = {
   updatedAt: '2026-12-01',
 }
 
-const run = vi.fn().mockResolvedValue('complete')
-
 function setup(refs: AiUserReference[] = []) {
   return renderHook(
     () => {
       const scope = useSubmissionSources(refs, true)
-      const drain = useQueueDrain(run)
       const { sendMessage } = useSendActions(drain)
 
       return { scope, sendMessage, drain }
@@ -75,22 +88,24 @@ it('输入后允许直接发送，队列复用在途目录并带上完整的默�
     next: undefined,
   })
 
+  page.mockResolvedValueOnce({ sources: [], next: undefined })
+
   const view = setup()
 
   expect(view.result.current.sendMessage('你好')).toBe(true)
-  expect(assistant.getState().queuedMessages[0].text).toBe('你好')
+  expect(assistant.getState().streaming).toBe(true)
   expect(run).not.toHaveBeenCalled()
   pending.resolve({ sources: [source], next: 's' })
-  await act(() => assistantRunner.settled())
-  expect(page).toHaveBeenCalledTimes(2)
+  await waitFor(() => expect(run).toHaveBeenCalledTimes(1))
+  expect(page.mock.calls.filter(([, id]) => id === null)).toHaveLength(2)
 
-  expect(run).toHaveBeenCalledWith(
-    '你好',
-    [],
-    undefined,
-    expect.objectContaining({
-      sources: [source, { ...source, sourceId: 's2' }],
-    }),
+  expect(run.mock.calls[0][1]).toMatchObject({
+    trimmed: '你好',
+    frozenSources: [source, { ...source, sourceId: 's2' }],
+  })
+
+  expect(assistant.getState().activeConversationId).toBe(
+    insert.mock.calls[0][1].id,
   )
 })
 
@@ -112,65 +127,28 @@ it('目录失败保留待发消息，恢复后再发送', async () => {
   expect(run).toHaveBeenCalledTimes(1)
 })
 
-it('读取目录期间开始补页，保留队首并在补页结束后发送一次', async () => {
-  const pending = deferred<Awaited<ReturnType<typeof readSourceCatalogPage>>>()
-
-  assistant.setState({ activeConversationId: 'thread' })
-
-  page
-    .mockResolvedValueOnce({ sources: [], next: undefined })
-    .mockReturnValueOnce(pending.promise)
+it('首条消息断线或失败时仍能用原编号继续发送，不留空会话', async () => {
+  page.mockResolvedValue({ sources: [], next: undefined })
+  insert.mockRejectedValueOnce(Error('断线'))
 
   const view = setup()
-
-  expect(view.result.current.sendMessage('保留这条消息')).toBe(true)
-
-  await act(async () => {
-    assistant.getState().setLoadingOlder(true)
-    pending.resolve({ sources: [source], next: undefined })
-  })
 
   await waitFor(() => expect(view.result.current.scope.ready).toBe(true))
-  expect(run).not.toHaveBeenCalled()
-  expect(assistant.getState().queuedMessages[0].text).toBe('保留这条消息')
-  act(() => assistant.getState().setLoadingOlder(false))
-  await waitFor(() => expect(run).toHaveBeenCalledTimes(1))
-  expect(assistant.getState().queuedMessages).toEqual([])
-  expect(assistant.getState().queuePaused).toBe(false)
-})
+  view.result.current.sendMessage('继续')
+  await waitFor(() => expect(assistant.getState().queuePaused).toBe(true))
+  expect(assistant.getState().messages).toEqual([])
+  expect(assistant.getState().activeConversationId).toBeNull()
 
-it('旧会话的目录失败不暂停新会话', async () => {
-  const pending = deferred<Awaited<ReturnType<typeof readSourceCatalogPage>>>()
+  const id = insert.mock.calls[0][1].id
 
-  assistant.setState({ activeConversationId: 'A' })
-
-  page
-    .mockResolvedValueOnce({ sources: [], next: undefined })
-    .mockReturnValueOnce(pending.promise)
-    .mockResolvedValueOnce({ sources: [source], next: undefined })
-
-  const view = setup()
-
-  expect(view.result.current.sendMessage('旧会话')).toBe(true)
-
-  await act(async () => {
-    await Promise.resolve()
-  })
-
-  act(() => assistant.getState().setConversationView('B', []))
-  expect(view.result.current.sendMessage('新会话')).toBe(true)
-  pending.reject(Error('A 目录读取失败'))
-  await waitFor(() => expect(run).toHaveBeenCalledTimes(1))
-  expect(run.mock.calls[0][0]).toBe('新会话')
-  expect(assistant.getState().queuePaused).toBe(false)
+  assistant.setState({ queuePaused: false })
+  await act(() => drain())
+  expect(insert.mock.calls[1][1].id).toBe(id)
+  expect(run).toHaveBeenCalledTimes(1)
 })
 
 it('明确选中的资料只查会话关系，不加载完整目录', async () => {
   assistant.setState({ activeConversationId: 'thread' })
-
-  vi.mocked(getExperienceRelations).mockResolvedValueOnce([
-    { ...source, versionId: 'prior' },
-  ])
 
   const refs: AiUserReference[] = [
     {
@@ -186,21 +164,12 @@ it('明确选中的资料只查会话关系，不加载完整目录', async () =
 
   await waitFor(() => expect(view.result.current.scope.ready).toBe(true))
   expect(view.result.current.sendMessage('用这份', refs)).toBe(true)
-  await act(() => assistantRunner.settled())
+  await waitFor(() => expect(run).toHaveBeenCalledTimes(1))
   expect(page).not.toHaveBeenCalled()
 
-  expect(run).toHaveBeenCalledWith(
-    '用这份',
-    refs,
-    undefined,
-    expect.objectContaining({
-      sources: [
-        expect.objectContaining({
-          sourceId: 's',
-          versionId: 'v',
-          expectedRelationVersionId: 'prior',
-        }),
-      ],
-    }),
-  )
+  expect(run.mock.calls[0][1]).toMatchObject({
+    trimmed: '用这份',
+    references: refs,
+    frozenSources: [expect.objectContaining({ sourceId: 's', versionId: 'v' })],
+  })
 })

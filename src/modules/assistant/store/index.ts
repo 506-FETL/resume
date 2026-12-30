@@ -63,7 +63,6 @@ export interface AssistantStore extends ComposerSlice, HistorySlice {
   bootstrapAttempt: number
   bootstrapped: boolean
   streaming: boolean
-  streamingText: string
   streamingParts: AiMessagePart[]
   pendingConfirm: Confirmation | null
   hasMoreMessages: boolean
@@ -91,11 +90,9 @@ export interface AssistantStore extends ComposerSlice, HistorySlice {
   } | null
   previewResumeId: string | null
   pendingConversationId: string | null
-  conversationLoadRequestId: string | null
   conversationViewVersion: number
   targetMessageId: string | null
   abortController: AbortController | null
-  inFlightConversationIds: Record<string, true>
 
   setActiveConversationId: (id: string | null) => void
   setConversationView: (
@@ -114,7 +111,6 @@ export interface AssistantStore extends ComposerSlice, HistorySlice {
   replaceMessage: (id: string, msg: AiMessage) => void
   removeMessage: (id: string) => void
   setStreaming: (value: boolean) => void
-  setStreamingText: (text: string) => void
   setStreamingParts: (parts: AiMessagePart[]) => void
   setPendingConfirm: (p: AssistantStore['pendingConfirm']) => void
   setInitializing: (value: boolean) => void
@@ -133,9 +129,6 @@ export interface AssistantStore extends ComposerSlice, HistorySlice {
   setStreamingUsage: (usage: TokenUsage | null) => void
   setPreviewResumeId: (id: string | null) => void
   setTargetMessageId: (id: string | null) => void
-  setAbortController: (controller: AbortController | null) => void
-  beginConversationRun: (conversationId: string) => void
-  finishConversationRun: (conversationId: string) => void
   reset: () => void
 }
 
@@ -150,7 +143,6 @@ const useAssistantStore = create<AssistantStore>()((set, get, api) => ({
   bootstrapAttempt: 0,
   bootstrapped: false,
   streaming: false,
-  streamingText: '',
   streamingParts: [],
   pendingConfirm: null,
   hasMoreMessages: false,
@@ -182,11 +174,9 @@ const useAssistantStore = create<AssistantStore>()((set, get, api) => ({
   contextCompaction: null,
   previewResumeId: null,
   pendingConversationId: null,
-  conversationLoadRequestId: null,
   conversationViewVersion: 0,
   targetMessageId: null,
   abortController: null,
-  inFlightConversationIds: {},
 
   setActiveConversationId: (id) =>
     set((state) => ({
@@ -212,7 +202,6 @@ const useAssistantStore = create<AssistantStore>()((set, get, api) => ({
         : null,
       loadingOlder: false,
       pendingConversationId: null,
-      conversationLoadRequestId: null,
       loadingMessages: false,
       composerSkillIds: [],
       conversationViewVersion: state.conversationViewVersion + 1,
@@ -255,7 +244,6 @@ const useAssistantStore = create<AssistantStore>()((set, get, api) => ({
   removeMessage: (id) =>
     set((state) => ({ messages: state.messages.filter((m) => m.id !== id) })),
   setStreaming: (value) => set({ streaming: value }),
-  setStreamingText: (text) => set({ streamingText: text }),
   setStreamingParts: (parts) =>
     set((state) => ({
       streamingParts: parts,
@@ -322,37 +310,17 @@ const useAssistantStore = create<AssistantStore>()((set, get, api) => ({
   setStreamingUsage: (usage) => set({ streamingUsage: usage }),
   setPreviewResumeId: (id) => set({ previewResumeId: id }),
   setTargetMessageId: (id) => set({ targetMessageId: id }),
-  setAbortController: (controller) => set({ abortController: controller }),
-  beginConversationRun: (conversationId) =>
-    set((state) => ({
-      inFlightConversationIds: {
-        ...state.inFlightConversationIds,
-        [conversationId]: true,
-      },
-    })),
-  finishConversationRun: (conversationId) =>
-    set((state) => {
-      if (!state.inFlightConversationIds[conversationId]) return {}
-
-      const inFlightConversationIds = { ...state.inFlightConversationIds }
-
-      delete inFlightConversationIds[conversationId]
-
-      return { inFlightConversationIds }
-    }),
   reset: () =>
     set((state) => ({
       activeConversationId: null,
       bootstrapError: null,
       messages: [],
       streaming: false,
-      streamingText: '',
       streamingParts: [],
       composerSkillIds: [],
       streamingUsage: null,
       contextCompaction: null,
       pendingConversationId: null,
-      conversationLoadRequestId: null,
       targetMessageId: null,
       canvasMobileOpen: false,
       // 固定后保持当前 tab，否则回到默认
@@ -370,10 +338,8 @@ export function cancelActiveAssistantRun(): void {
 
   useAssistantStore.setState({
     streaming: false,
-    streamingText: '',
     streamingParts: [],
     streamingUsage: null,
-    abortController: null,
     queuePaused: true,
     runPhase: state.abortController ? 'settling' : 'idle',
   })
@@ -381,15 +347,9 @@ export function cancelActiveAssistantRun(): void {
 
 export default useAssistantStore
 
-export {
-  updateConversationDraft,
-  reserveNewConversationDraft,
-} from './sessions/composer-sessions'
+export { attachUploadedFile } from './sessions/composer-sessions'
 
 export { readStoredBoolean, writeStoredBoolean }
-
-export const getAssistantAccountGeneration = () =>
-  useUserStore.getState().accountRevision
 
 const currentOwner = () => useUserStore.getState().currentUser?.id
 

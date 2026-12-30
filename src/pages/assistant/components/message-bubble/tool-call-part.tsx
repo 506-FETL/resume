@@ -3,7 +3,6 @@ import {
   CircleAlert,
   CircleMinus,
   PanelRight,
-  RotateCw,
   ShieldQuestion,
 } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -23,11 +22,9 @@ import {
   TraceTitle,
 } from '@/components/ui/trace'
 import { getSkillToolLabel } from '@/modules/assistant/ui/skills/presentation'
-import { isSkillTool } from '@/modules/assistant/application/skills/runtime'
 import { DURATION, EASE } from '@/lib/motion'
 import { getToolCategoryIcon } from '@/modules/assistant/flows/components/ai/tool-icons'
 import useAssistantStore from '@/modules/assistant/store'
-import { retryToolCall } from '../../tool-retry'
 import { TOOL_CANVAS_META } from '../../utils'
 import { fieldDiffStat } from '../diff/compute-field-diff'
 import { DiffStat } from '@/components/diff/diff-view'
@@ -76,7 +73,6 @@ const ToolCallRow = memo(function ToolCallRow({
 
   const stat = statOf(call)
   const targetTab = meta?.targetTab
-  const busy = useAssistantStore((state) => state.runPhase !== 'idle')
   const confirming = useAssistantStore((state) => state.pendingConfirm)
 
   const confirmationStatus =
@@ -96,8 +92,6 @@ const ToolCallRow = memo(function ToolCallRow({
     typeof call.result === 'object' &&
     'revisionRequested' in call.result &&
     call.result.revisionRequested === true
-
-  const canRetry = call.state === 'error' && !isSkillTool(call.toolName)
 
   const status =
     visibleState === 'call'
@@ -175,26 +169,6 @@ const ToolCallRow = memo(function ToolCallRow({
         </TraceCollapsibleContent>
       </TraceCollapsible>
       <div className='flex flex-wrap items-center gap-1 pl-6'>
-        <AnimatedContent animationKey={canRetry ? 'retry' : 'none'}>
-          {canRetry && (
-            <Button
-              variant='ghost'
-              size='sm'
-              className='h-7 gap-1 px-2 text-xs text-destructive'
-              disabled={busy}
-              onClick={(event) => {
-                event.currentTarget
-                  .closest<HTMLElement>('[data-assistant-tool-row]')
-                  ?.focus({ preventScroll: true })
-
-                retryToolCall(call.toolCallId)
-              }}
-            >
-              <RotateCw className='size-3.5' />
-              重试
-            </Button>
-          )}
-        </AnimatedContent>
         {targetTab && (
           <Button
             variant='ghost'

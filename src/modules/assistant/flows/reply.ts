@@ -1,5 +1,4 @@
 import type {
-  AiMessage,
   AiMessagePart,
   AiUserReference,
 } from '@/modules/assistant/contracts/types'
@@ -8,38 +7,11 @@ import type { AgentRunOptions } from '@/modules/assistant/application/agent/agen
 import { MessageBranchConflict } from '@/modules/assistant/contracts/history'
 import { createCitationEvidenceRetainer } from '@/modules/assistant/application/agent/evidence/retain-citation-evidence'
 import { completeAssistantReply } from '@/modules/assistant/application/run/reply'
-import {
-  insertMessage,
-  updateConversation,
-} from '@/modules/assistant/application/conversations-service'
+import { insertMessage } from '@/modules/assistant/application/conversations-service'
 import { assistantCitations } from './citations'
 import { prepareConversationContext } from './conversation'
 import { prepareRunSources } from './run-sources'
 import { buildUserContext } from './user-context'
-
-export function recoverAssistantReply(
-  message: AiMessage,
-  currentOwner: () => boolean,
-) {
-  return insertMessage(
-    message.conversationId,
-    {
-      id: message.id,
-      role: 'assistant',
-      replyTo: message.replyTo,
-      parts: message.parts,
-    },
-    (owner) => owner === message.userId && currentOwner(),
-  )
-}
-
-export function refreshConversation(
-  id: string,
-  replyId: string,
-  title?: string,
-) {
-  return updateConversation(id, { kind: 'finish', replyId, title })
-}
 
 interface ReplyRequest {
   ownerId: string
@@ -55,7 +27,6 @@ interface ReplyRequest {
 
 interface ReplyEvents extends NonNullable<AgentRunOptions['callbacks']> {
   currentOwner(): boolean
-  onLinked(): void
   onGenerating(): void
   onSaving(): void
 }
@@ -74,10 +45,17 @@ export function runAssistantReply(request: ReplyRequest, events: ReplyEvents) {
   return completeAssistantReply(request, {
     currentOwner: events.currentOwner,
     now: () => new Date().toISOString(),
-    save(message) {
+    async save(message) {
       events.onSaving()
 
-      return recoverAssistantReply(message, events.currentOwner)
+      const saved = await insertMessage(conversationId, {
+        id: message.id,
+        role: 'assistant',
+        replyTo: request.replyTo,
+        parts: message.parts,
+      })
+
+      return saved.message
     },
     async generate(report) {
       const [{ runAgent }, context, prepared] = await Promise.all([
@@ -88,7 +66,6 @@ export function runAssistantReply(request: ReplyRequest, events: ReplyEvents) {
           references,
           conversationId,
           signal,
-          events.onLinked,
         ).then((sources) =>
           prepareConversationContext(conversationId, signal, {
             resumeId: targetResumeId,

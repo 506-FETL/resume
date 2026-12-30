@@ -4,10 +4,6 @@ import type {
   AiMessagePart,
   AiUserReference,
 } from '@/modules/assistant/contracts/types'
-import type { MessageBranch } from '@/modules/assistant/contracts/history'
-import { captureMessageBranch } from '@/modules/assistant/domain/message-branch'
-import { toast } from 'sonner'
-import { getErrorMessage } from '@/utils/error'
 import { Brain, Sparkles } from 'lucide-react'
 import { memo, useRef, useState } from 'react'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
@@ -43,7 +39,7 @@ interface MessageBubbleProps {
     messageId: string,
     newText: string,
     references: AiUserReference[],
-    branch: MessageBranch,
+    lastId: string,
   ) => void
   onRegenerate?: (messageId: string) => void
 }
@@ -212,17 +208,11 @@ export const MessageBubble = memo(function MessageBubble({
   onRegenerate,
 }: MessageBubbleProps) {
   const isUser = message.role === 'user'
-  const [editing, setEditing] = useState<MessageBranch | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
   const userMessageRef = useRef<HTMLDivElement>(null)
   const evidence = useCitationEvidence(message)
 
-  const pendingWriteId = useAssistantStore(
-    (state) => state.pendingAssistantWrite?.id,
-  )
-
-  const persistencePending = useAssistantStore((state) =>
-    Boolean(state.pendingAssistantWrite || state.pendingMessageUpdates.length),
-  )
+  const running = useAssistantStore((state) => state.runPhase !== 'idle')
 
   const finishEditing = () => {
     userMessageRef.current?.focus({ preventScroll: true })
@@ -231,9 +221,7 @@ export const MessageBubble = memo(function MessageBubble({
 
   // 本地临时行 / 进行中行不显示操作栏
   const hideActions =
-    message.id.startsWith('local-') ||
-    message.id === 'streaming' ||
-    message.id === pendingWriteId
+    message.id.startsWith('local-') || message.id === 'streaming'
 
   if (isUser) {
     const parts = message.parts
@@ -289,7 +277,7 @@ export const MessageBubble = memo(function MessageBubble({
                 {!hideActions && (
                   <MessageActions
                     message={message}
-                    disabled={persistencePending}
+                    disabled={running}
                     onEdit={
                       onEditSave
                         ? () => {
@@ -297,16 +285,10 @@ export const MessageBubble = memo(function MessageBubble({
                               preventScroll: true,
                             })
 
-                            try {
-                              setEditing(
-                                captureMessageBranch(
-                                  useAssistantStore.getState().messages,
-                                  message,
-                                ),
-                              )
-                            } catch (error) {
-                              toast.error(getErrorMessage(error))
-                            }
+                            setEditing(
+                              useAssistantStore.getState().messages.at(-1)
+                                ?.id ?? message.id,
+                            )
                           }
                         : undefined
                     }
@@ -361,7 +343,7 @@ export const MessageBubble = memo(function MessageBubble({
         ) : (
           <MessageActions
             message={message}
-            disabled={persistencePending}
+            disabled={running}
             onRegenerate={
               onRegenerate ? () => onRegenerate(message.id) : undefined
             }

@@ -8,14 +8,8 @@ const draftSchema = z.object({
   composerReferences: z.array(userReferenceSchema),
 })
 
-const fields = Object.keys(emptyDraft()) as (keyof Draft)[]
-// 排队消息和失败的工具、回复只在本页重试，切换会话时按原账号和会话恢复。
 const sessions = new Map<string, Draft>()
 const failed = new Set<string>()
-
-export function draftChanged(before: Draft, after: Draft) {
-  return fields.some((field) => before[field] !== after[field])
-}
 
 export function readDraft(key: string | null): Draft {
   if (!key) return emptyDraft()
@@ -42,11 +36,19 @@ export function draftStorageFailed(key: string | null) {
 export function writeDraft(key: string | null, state: Draft) {
   if (!key) return
 
-  const draft = Object.fromEntries(
-    fields.map((field) => [field, state[field]]),
-  ) as Draft
+  const {
+    composerDraft,
+    composerReferences,
+    queuedMessages,
+    composerSkillIds,
+  } = state
 
-  const { composerDraft, composerReferences } = draft
+  const draft = {
+    composerDraft,
+    composerReferences,
+    queuedMessages,
+    composerSkillIds,
+  }
 
   try {
     if (composerDraft || composerReferences.length)
@@ -64,8 +66,6 @@ export function writeDraft(key: string | null, state: Draft) {
 
   if (
     failed.has(key) ||
-    draft.pendingAssistantWrite ||
-    draft.pendingMessageUpdates.length ||
     draft.queuedMessages.length ||
     draft.composerSkillIds.length
   )

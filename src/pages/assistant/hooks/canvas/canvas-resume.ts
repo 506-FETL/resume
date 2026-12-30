@@ -11,7 +11,6 @@ import {
   readResumePreview,
 } from '@/modules/resume/adapters/supabase/preview-options'
 import { readOwnedResumeRevision } from '@/modules/resume/adapters/supabase/owned-metadata'
-import { ensureCloudResumeTemplateBinding } from '@/modules/resume/library/adapters/cloud-documents'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 
 export interface CanvasResume {
@@ -29,7 +28,7 @@ export async function readCanvasResume(
   if (!id) {
     const data = await readLatestResumePreview(owner)
 
-    if (data) return cloudPreview(owner, data)
+    if (data) return cloudPreview(data)
 
     const [localId] = await getOrderedOfflineResumeIds(1)
 
@@ -49,23 +48,17 @@ export async function readCanvasResume(
 
   return isOfflineResumeId(id)
     ? localPreview(id)
-    : cloudPreview(owner, await readResumePreview(id, owner))
+    : cloudPreview(await readResumePreview(id, owner))
 }
 
-async function cloudPreview(owner: string, record: Record<string, unknown>) {
+function cloudPreview(record: Record<string, unknown>) {
   const id = record.resume_id as string
-
-  const binding = await ensureCloudResumeTemplateBinding(
-    id,
-    owner,
-    record.template_binding,
-  )
 
   return {
     id,
     name: (record.display_name as string | null) ?? '未命名',
     updatedAt: record.updated_at as string | undefined,
-    snapshot: buildResumeSnapshot({ ...record, template_binding: binding }),
+    snapshot: buildResumeSnapshot(record),
   }
 }
 
