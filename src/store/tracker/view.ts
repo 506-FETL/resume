@@ -32,7 +32,6 @@ export function createTrackerView(
     applyJobFilters: (stages, company, location) =>
       set({
         filterStatus: stages.length === 1 ? stages[0] : null,
-        metricFilter: null,
         filterStages: stages.length > 1 ? stages : [],
         filterCompanyId: company,
         filterLocation: location.trim(),

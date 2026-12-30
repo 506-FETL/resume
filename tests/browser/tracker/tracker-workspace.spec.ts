@@ -17,13 +17,23 @@ async function locate(page: import('@playwright/test').Page, stage: string) {
   await page.getByRole('menuitem', { name: new RegExp('^' + stage) }).click()
 }
 
-async function filter(page: import('@playwright/test').Page, stage: string) {
+async function filter(
+  page: import('@playwright/test').Page,
+  stage: string,
+  preview?: number,
+) {
   await page.getByRole('button', { name: /^筛选职位/ }).click()
 
   const panel = page.getByRole('dialog', { name: '筛选职位' })
 
   await panel.getByRole('checkbox', { name: stage }).click()
-  await panel.getByRole('button', { name: /^查看/ }).click()
+
+  const apply = panel.getByRole('button', { name: /^查看/ })
+
+  if (preview !== undefined)
+    await expect(apply).toHaveText(`查看 ${preview} 个职位`)
+
+  await apply.click()
 }
 
 test('看板按列翻动，拖到录用需确认，取消回焦，结束列可反向收起', async ({
@@ -150,6 +160,30 @@ test('窄屏沿用列表，日程每次显示一项，恢复桌面后仍为看�
     'true',
   )
 })
+
+for (const width of [390, 1440]) {
+  test(`待跟进中筛选已保存，预览和列表均为零，切到全部才显示一个职位 · ${width}`, async ({
+    page,
+  }) => {
+    await visit(page, width)
+
+    if (width === 1440) await page.getByLabel('切换到列表视图').click()
+
+    const pending = page.getByRole('tab', { name: /待跟进/ })
+    const results = page.getByRole('tabpanel')
+
+    await pending.click()
+    await expect(results.getByText('山谷笔记')).toBeVisible()
+    await filter(page, '已保存', 0)
+    await expect(pending).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByText('当前显示 0 个职位')).toHaveCount(1)
+    await expect(results.getByText('没有找到匹配的职位')).toBeVisible()
+
+    await page.getByRole('tab', { name: /^全部/ }).click()
+    await expect(page.getByText('当前显示 1 个职位')).toHaveCount(1)
+    await expect(results.getByText('云杉')).toBeVisible()
+  })
+}
 
 test('仅剩录用与结束职位时，日程显示空态，空阶段仍可定位', async ({ page }) => {
   await visit(page, 1640, 'finished')
