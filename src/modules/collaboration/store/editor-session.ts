@@ -95,7 +95,7 @@ function createHostController(params: {
 }): ActiveHostController {
   const { resumeId, session, readSeed, onHostMirror, removedKeys } = params
   let dirtyMirrorKeys = new Set<string>()
-  let structureDeadline = 0
+  const waitingForStructure = new Map<string, number>()
   let mirrorTimer: ReturnType<typeof setTimeout> | null = null
   let persistTimer: ReturnType<typeof setTimeout> | null = null
   let persistDirty = false
@@ -138,11 +138,14 @@ function createHostController(params: {
         buildEditorExtensions(),
       )
 
-      dirtyMirrorKeys = unmatched
+      dirtyMirrorKeys = new Set()
 
-      if (unmatched.size)
-        structureDeadline ||= Date.now() + HOST_STRUCTURE_WAIT_MS
-      else structureDeadline = 0
+      // 正文留在 Y.Doc，条目结构到达时再唤醒对应的键，其他字段无需反复扫描它。
+      for (const key of pending) {
+        if (!unmatched.has(key)) waitingForStructure.delete(key)
+        else if (!waitingForStructure.has(key))
+          waitingForStructure.set(key, Date.now() + HOST_STRUCTURE_WAIT_MS)
+      }
 
       if (updates.length > 0) onHostMirror(updates)
     } catch {
@@ -168,9 +171,9 @@ function createHostController(params: {
     if (!currentData) return
 
     // 新经历可能已被访客删掉。只限制快照等待时间，结构迟到时仍能补写镜像。
-    const remaining = structureDeadline - Date.now()
+    const remaining = Math.max(0, ...waitingForStructure.values()) - Date.now()
 
-    if (!closing && dirtyMirrorKeys.size && remaining > 0) {
+    if (!closing && remaining > 0) {
       persistTimer = setTimeout(() => flushPersist(), remaining)
 
       return
@@ -281,6 +284,7 @@ function createHostController(params: {
     attachEntry(key) {
       removedKeys.delete(key)
 
+      if (waitingForStructure.delete(key)) dirtyMirrorKeys.add(key)
       if (!dirtyMirrorKeys.has(key)) return false
 
       // Automerge 可能仍在分派 change 事件，等当前结构提交完成再写回。
@@ -291,6 +295,7 @@ function createHostController(params: {
     },
     removeEntry(key) {
       removedKeys.add(key)
+      waitingForStructure.delete(key)
       dirtyMirrorKeys.delete(key)
     },
     dispose: ({ skipFlush = false } = {}) => {
@@ -388,7 +393,7 @@ const useRichTextCollabStore = create<RichTextCollabStore>()((set, get) => ({
       inbox,
       session.doc,
       session.awareness,
-      () => role === 'host' || get().ready,
+      () => get().ready,
     )
 
     session.setLocalUser({ name: userName, color, id: userId })

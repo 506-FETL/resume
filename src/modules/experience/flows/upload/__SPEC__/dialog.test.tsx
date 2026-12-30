@@ -67,3 +67,57 @@ test('关闭后重开同一档案保留待确认操作，切换目标不沿用�
   await waitFor(() => expect(screen.getByLabelText('资料内容')).toHaveValue(''))
   expect(screen.queryByText('确认未写入')).not.toBeInTheDocument()
 })
+
+test('换版冲突后在原弹窗移除失败项，重选文件按新修订提交', async () => {
+  const dialog = (revision: string) => (
+    <ExperienceUploadDialog
+      open
+      onOpenChange={vi.fn()}
+      sourceId='archive'
+      sourceName='作品集'
+      sourceRevision={revision}
+    />
+  )
+
+  const { rerender } = render(dialog('旧修订'))
+
+  async function upload(name: string) {
+    fireEvent.change(await screen.findByLabelText('选择职业档案文件'), {
+      target: { files: [new File(['正文'], name)] },
+    })
+
+    fireEvent.click(await screen.findByRole('button', { name: '保存' }))
+  }
+
+  persist
+    .mockClear()
+    .mockRejectedValueOnce(
+      new ExperienceSourceError('已修改', 'source_version_conflict'),
+    )
+    .mockResolvedValueOnce({
+      source: { id: 'archive', name: '作品集' },
+      versionId: 'v3',
+    })
+
+  await upload('初稿.txt')
+
+  const confirm = await screen.findByRole('button', {
+    name: '确认基于新版保存',
+  })
+
+  expect(confirm).toBeDisabled()
+  rerender(dialog('新修订'))
+  expect(confirm).toBeEnabled()
+  fireEvent.click(screen.getByRole('button', { name: '移除初稿.txt' }))
+  await upload('新稿.txt')
+  await screen.findByText('已保存')
+
+  expect(persist.mock.calls.map(([job]) => job.expectedRevision)).toEqual([
+    '旧修订',
+    '新修订',
+  ])
+
+  expect(persist.mock.calls[1][0].operationId).not.toBe(
+    persist.mock.calls[0][0].operationId,
+  )
+})

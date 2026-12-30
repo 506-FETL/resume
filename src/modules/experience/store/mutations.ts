@@ -66,12 +66,16 @@ export const createMutationsSlice =
       set((state) => ({ revision: state.revision + 1 }))
     },
     async rename(sourceId, name, expectedName, signal) {
-      const { generation, ownerId } = get()
+      const { generation, ownerId, revision } = get()
 
       if (!ownerId) throw new Error('请先登录后使用职业档案。')
 
       const metadata = metadataKey(ownerId, sourceId)
-      const before = client.getQueryState(metadata)
+
+      // 列表改名时可能还没读过元数据。登记查询但不发请求，让本条上传也能使它失效。
+      const before = client
+        .getQueryCache()
+        .build(client, { queryKey: metadata }).state
 
       const source = await renameExperienceSource(
         sourceId,
@@ -80,18 +84,24 @@ export const createMutationsSlice =
         signal,
       )
 
-      // 只关注同一份资料的更新，其他上传或改名不影响本次回执。
       if (get().generation !== generation) return source
 
       const latest = client.getQueryState<ExperienceSourceMetadata | null>(
         metadata,
       )
 
+      // 上传已经刷新了本条资料，不能用旧回执取消仍在读取的新版本。
+      if (
+        latest?.isInvalidated &&
+        (latest.fetchStatus !== 'idle' || get().revision !== revision)
+      )
+        return source
+
       if (
         latest !== before &&
         latest?.data?.currentVersionId !== source.currentVersionId
       ) {
-        get().invalidate(sourceId)
+        if (get().revision === revision) get().invalidate(sourceId)
 
         return source
       }

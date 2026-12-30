@@ -1,29 +1,16 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { toast } from 'sonner'
 import type { SupabaseUser } from '@/modules/identity/store'
+import useResumeConfigStore from '@/modules/resume/store/config'
+import useResumeStore, { type ResumeState } from '@/modules/resume/store/form'
 import { useResumeDeletion, useResumeLoaderCleanup } from '../lifecycle'
 
 const io = vi.hoisted(() => ({
-  form: {
-    pendingChanges: false,
-    isSyncing: false,
-    manualSync: vi.fn(),
-    cleanup: vi.fn(),
-  },
-  discardSpacingPreview: vi.fn(),
   stopSharing: vi.fn(),
   navigate: vi.fn(),
   subscribe: vi.fn(),
-}))
-
-vi.mock('@/modules/resume/store/form', () => ({
-  default: { getState: () => io.form },
-}))
-
-vi.mock('@/modules/resume/store/config', () => ({
-  default: { getState: () => io },
 }))
 
 vi.mock('@/modules/collaboration/store/session', () => ({
@@ -41,12 +28,25 @@ const user = { id: 'owner' } as SupabaseUser
 
 beforeEach(() => {
   vi.resetAllMocks()
-  io.form.pendingChanges = false
-  io.form.isSyncing = false
   io.stopSharing.mockResolvedValue(undefined)
 })
 
+afterEach(() => {
+  useResumeStore.setState(useResumeStore.getInitialState(), true)
+  vi.useRealTimers()
+})
+
 test('隐藏页面只提交未同步修改，卸载前先发起退会再释放文档和事件监听', () => {
+  const manualSync = vi.fn()
+  const cleanup = vi.fn()
+
+  const discard = vi.spyOn(
+    useResumeConfigStore.getState(),
+    'discardSpacingPreview',
+  )
+
+  useResumeStore.setState({ manualSync, cleanup })
+
   const { unmount } = renderHook(useResumeLoaderCleanup)
 
   const leave = () =>
@@ -55,39 +55,91 @@ test('隐藏页面只提交未同步修改，卸载前先发起退会再释放�
   const hide = () => document.dispatchEvent(new Event('visibilitychange'))
 
   expect(leave()).toBe(true)
-  io.form.pendingChanges = true
+  useResumeStore.setState({ pendingChanges: true })
 
   const visibility = vi
     .spyOn(document, 'visibilityState', 'get')
     .mockReturnValue('visible')
 
   hide()
-  expect(io.form.manualSync).not.toHaveBeenCalled()
+  expect(manualSync).not.toHaveBeenCalled()
   visibility.mockReturnValue('hidden')
   hide()
-  expect(io.form.manualSync).toHaveBeenCalledOnce()
-  io.form.isSyncing = true
+  expect(manualSync).toHaveBeenCalledOnce()
   expect(leave()).toBe(false)
-  expect(io.form.manualSync).toHaveBeenCalledOnce()
-  io.form.isSyncing = false
-  expect(leave()).toBe(false)
-  expect(io.form.manualSync).toHaveBeenCalledTimes(2)
+  expect(manualSync).toHaveBeenCalledTimes(2)
 
   unmount()
-  expect(io.discardSpacingPreview).toHaveBeenCalledOnce()
+  expect(discard).toHaveBeenCalledOnce()
 
   expect(io.stopSharing).toHaveBeenCalledWith({
     silent: true,
     bestEffort: true,
   })
 
-  expect(io.stopSharing).toHaveBeenCalledBefore(io.form.cleanup)
-  expect(io.form.cleanup).toHaveBeenCalledOnce()
+  expect(io.stopSharing).toHaveBeenCalledBefore(cleanup)
+  expect(cleanup).toHaveBeenCalledOnce()
   hide()
   expect(leave()).toBe(true)
-  expect(io.form.manualSync).toHaveBeenCalledTimes(2)
+  expect(manualSync).toHaveBeenCalledTimes(2)
   visibility.mockRestore()
 })
+
+test.each(['visibilitychange', 'beforeunload'])(
+  '自动保存期间继续输入，%s 不等防抖结束就把第二稿排入保存队列，重复触发不多写',
+  async (event) => {
+    vi.useFakeTimers()
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+
+    let finish!: () => void
+
+    const save = vi
+      .fn<NonNullable<ResumeState['saveOffline']>>()
+      .mockResolvedValue(undefined)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve
+          }),
+      )
+
+    useResumeStore.setState({
+      currentResumeId: 'local-draft',
+      isInitialized: true,
+      mode: 'offline',
+      templateBinding: {
+        source: 'official',
+        templateId: 'classic',
+        templateVersion: 1,
+      },
+      saveOffline: save,
+    })
+
+    const { unmount } = renderHook(useResumeLoaderCleanup)
+    const state = useResumeStore.getState
+    const target = event === 'beforeunload' ? window : document
+
+    state().updateForm('basics', { name: '第一稿' })
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(state().isSyncing).toBe(true)
+    state().updateForm('basics', { name: '第二稿' })
+    target.dispatchEvent(new Event(event, { cancelable: true }))
+    target.dispatchEvent(new Event(event, { cancelable: true }))
+    expect(save).toHaveBeenCalledOnce()
+    finish()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(save.mock.calls.map(([doc]) => doc.basics.name)).toEqual([
+      '第一稿',
+      '第二稿',
+    ])
+
+    expect(state().pendingChanges).toBe(false)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(save).toHaveBeenCalledTimes(2)
+    unmount()
+  },
+)
 
 test('只有当前云端简历被删除时才退出编辑器，离线文档和匿名访问均不订阅', async () => {
   const unsubscribe = vi.fn()

@@ -24,42 +24,12 @@ function signIn(client: Client, user: string) {
   ])
 }
 
-async function createLink(client: Client, resumeId: string, activate: boolean) {
-  const token = randomBytes(32).toString('hex')
-
-  // 调用方没有消费创建回执。另一个连接只能依靠已提交的记录决定能否启用。
-  await client.query(
-    `SELECT public.create_resume_share_release(
-      c.resume_id, $2, v.id, '{}', '{}', '工作简历',
-      'current', null, null, null, null, '{"nodes":[]}', repeat('a', 64),
-      v.projection_reference_date, v.document_revision,
-      null, null, 'review', true, true, true, $3
-    )
-    FROM public.resume_config c
-    JOIN public.resume_config_versions v ON v.id = c.current_version_id
-    WHERE c.resume_id = $1`,
-    [resumeId, token, activate],
-  )
-
-  return token
-}
-
-async function readLink(client: Client, token: string) {
-  const { rows } = await client.query(
-    'SELECT is_active, has_password FROM public.resume_shares WHERE token = $1',
-    [token],
-  )
-
-  assert.equal(rows.length, 1)
-
-  return rows[0]
-}
-
-function activateLink(client: Client, token: string, active = true) {
-  return client.query(
-    'UPDATE public.resume_shares SET is_active = $2 WHERE token = $1',
-    [token, active],
-  )
+interface CurrentCommand {
+  resumeId: string
+  operationId: string
+  versionId: string
+  revision: string
+  date: string
 }
 
 interface FreezeCommand {
@@ -82,24 +52,61 @@ function command(resumeId: string): FreezeCommand {
   }
 }
 
+async function publish(
+  client: Client,
+  input: FreezeCommand | CurrentCommand,
+  password: string | null = null,
+  actor = owner,
+) {
+  const command = {
+    p_operation_id: input.operationId,
+    p_resume_id: input.resumeId,
+    ...('versionId' in input
+      ? {
+          p_source_kind: 'current',
+          p_version_id: input.versionId,
+          p_expected_document_revision: input.revision,
+          p_purpose: 'review',
+        }
+      : {
+          p_source_kind: 'freeze',
+          p_job_id: input.jobId,
+          p_freeze: { versionName: input.name, snapshot: input.snapshot },
+          p_purpose: 'application',
+        }),
+    p_projection_reference_date: input.date,
+    p_token: randomBytes(32).toString('hex'),
+    p_display_name: '工作简历',
+    p_snapshot: {},
+    p_template_manifest: {},
+    p_anchor_document: { nodes: [] },
+    p_document_hash: 'a'.repeat(64),
+    p_show_phone: false,
+    p_show_email: true,
+    p_allow_comments: false,
+  }
+
+  await client.query('SET ROLE service_role')
+
+  try {
+    const { rows } = await client.query(
+      'SELECT public.create_share_once($1,$2,$3) AS receipt',
+      [actor, command, password],
+    )
+
+    return rows[0].receipt
+  } finally {
+    await client.query('SET ROLE authenticated')
+  }
+}
+
 async function freeze(client: Client, input: FreezeCommand) {
-  const { rows } = await client.query(
-    `SELECT id, resume_id, user_id, company_id, version_no, version_name,
-            document_revision, projection_reference_date::text AS date, status, snapshot
-     FROM public.freeze_share_version($1,$2,$3,$4,$5,$6)`,
-    [
-      input.resumeId,
-      input.operationId,
-      input.name,
-      input.jobId,
-      input.snapshot,
-      input.date,
-    ],
-  )
+  const { record } = await publish(client, input)
 
-  assert.equal(rows.length, 1)
-
-  return rows[0]
+  return {
+    id: String(record.version_id),
+    version_no: record.current_release.source_version_no,
+  }
 }
 
 async function countFrozen(client: Client, resumeId: string) {
@@ -166,13 +173,12 @@ export async function checkPublication(
       await signIn(client, owner)
     }
 
-    const existing = await createLink(first, resumeId, false)
-
+    await admin.query('GRANT USAGE ON SCHEMA private TO authenticated')
     await migrate(admin, migrations.updates)
 
     const connections = { admin, first, second }
 
-    await checkActivation(t, connections, resumeId, existing)
+    await checkActivation(t, connections, resumeId)
     await checkFreeze(t, connections)
 
     await t.test('普通历史已取号，分享冻结等待提交后取得下一号', () =>
@@ -191,10 +197,6 @@ export async function checkPublication(
       '删除仅复核用户确认范围，关联变化拒绝，ATS 进度变化不影响',
       async () => {
         await migrate(admin, [
-          '20261125114300_share_management_paging',
-          '20261126075600_share_management_cards',
-          '20261223040000_share_creation_checkpoints',
-          '20261223050000_share_settings_revision',
           '20261223070000_confirmed_resume_deletion',
           '20261229131000_confirmed_removal_scope',
         ])
@@ -361,108 +363,175 @@ async function checkActivation(
   t: TestContext,
   { admin, first, second }: Connections,
   resumeId: string,
-  existing: string,
 ) {
-  await t.test('已停用旧链接和主动关闭的普通链接仍能启用', async () => {
-    assert.deepEqual(await readLink(second, existing), {
-      is_active: false,
-      has_password: false,
-    })
+  const {
+    rows: [version],
+  } = await first.query(
+    `select v.id,v.document_revision,v.projection_reference_date::text as date
+       from public.resume_config c join public.resume_config_versions v on v.id=c.current_version_id
+       where c.resume_id=$1`,
+    [resumeId],
+  )
 
-    await activateLink(second, existing)
-
-    assert.deepEqual(await readLink(first, existing), {
-      is_active: true,
-      has_password: false,
-    })
-
-    const token = await createLink(first, resumeId, true)
-
-    await activateLink(first, token, false)
-    await activateLink(second, token)
-
-    assert.deepEqual(await readLink(first, token), {
-      is_active: true,
-      has_password: false,
-    })
+  const current = (): CurrentCommand => ({
+    operationId: randomUUID(),
+    resumeId,
+    versionId: version.id,
+    revision: version.document_revision,
+    date: version.date,
   })
 
+  async function savePassword(
+    id: string,
+    revision: number,
+    hash: string | null,
+  ) {
+    await admin.query('SET ROLE service_role')
+
+    try {
+      const { rows } = await admin.query(
+        'select public.save_share_settings($1,$2,$3,$4) as result',
+        [owner, id, revision, { password_hash: hash }],
+      )
+
+      return rows[0].result
+    } finally {
+      await admin.query('RESET ROLE')
+    }
+  }
+
+  const change = async (
+    client: Client,
+    id: string,
+    revision: number,
+    action: string,
+    requirePassword = false,
+  ) =>
+    (
+      await client.query(
+        'select public.change_share_state($1,$2,$3,$4) as result',
+        [id, revision, action, requirePassword],
+      )
+    ).rows[0].result
+
   await t.test(
-    '丢失回执的待设密分享不能跨端启用，单次设密并启用后支持主动移除密码',
+    '当前稿链接跨端停用和启用，过期修订与非所有者不能更改状态',
     async () => {
-      const token = await createLink(first, resumeId, false)
+      const { record } = await publish(first, current())
+      const { id, settings_revision: revision } = record
 
-      await assert.rejects(activateLink(second, token), { code: 'PS401' })
+      assert.equal(String(record.version_id), version.id)
+      assert.equal(await countFrozen(first, resumeId), 0)
 
-      await assert.rejects(
-        second.query(
-          'UPDATE public.resume_shares SET password_pending=false WHERE token=$1',
-          [token],
-        ),
-        { code: '42501' },
-      )
+      const disabled = await change(first, id, revision, 'disable')
 
-      await assert.rejects(
-        admin.query(
-          'UPDATE public.resume_shares SET is_active=true,password_hash=null WHERE token=$1',
-          [token],
-        ),
-        { code: 'PS401' },
-      )
+      assert.equal(disabled.is_active, false)
 
-      assert.deepEqual(await readLink(second, token), {
-        is_active: false,
-        has_password: false,
+      await assert.rejects(change(second, id, revision, 'enable'), {
+        code: 'PS409',
       })
 
-      await admin.query(
-        "UPDATE public.resume_shares SET password_hash='fixture',is_active=true WHERE token=$1",
-        [token],
+      try {
+        await signIn(second, other)
+
+        await assert.rejects(
+          change(second, id, disabled.settings_revision, 'enable'),
+          { code: 'PS409' },
+        )
+      } finally {
+        await signIn(second, owner)
+      }
+
+      const enabled = await change(
+        second,
+        id,
+        disabled.settings_revision,
+        'enable',
       )
 
-      assert.deepEqual(await readLink(second, token), {
-        is_active: true,
-        has_password: true,
-      })
-
-      await admin.query(
-        'UPDATE public.resume_shares SET password_hash=null WHERE token=$1',
-        [token],
-      )
-
-      assert.deepEqual(await readLink(second, token), {
-        is_active: true,
-        has_password: false,
-      })
+      assert.equal(enabled.is_active, true)
+      assert.equal(enabled.has_password, false)
     },
   )
 
-  await t.test('先设密码再启用时仍检查所有者', async () => {
-    const token = await createLink(first, resumeId, false)
+  await t.test(
+    '设密与建链一起生效，重放不清空密码，所有者可显式移除',
+    async () => {
+      const request = current()
+      const { record } = await publish(first, request, 'fixture')
 
-    await admin.query(
-      "UPDATE public.resume_shares SET password_hash='fixture' WHERE token=$1",
-      [token],
+      assert.equal(record.is_active, true)
+      assert.equal(record.has_password, true)
+      assert.equal('password_hash' in record, false)
+
+      const retry = await publish(second, request)
+
+      assert.equal(retry.replayed, true)
+      assert.deepEqual(retry.record, record)
+
+      const updated = await savePassword(
+        record.id,
+        record.settings_revision,
+        null,
+      )
+
+      assert.equal(updated.has_password, false)
+
+      assert.equal(
+        (await publish(second, request, 'fixture')).record.has_password,
+        false,
+      )
+    },
+  )
+
+  await t.test('停用链接选择先设密后，另一端不能绕过待设密状态', async () => {
+    const { record } = await publish(first, current())
+
+    const disabled = await change(
+      first,
+      record.id,
+      record.settings_revision,
+      'disable',
     )
 
-    try {
-      await signIn(second, other)
-      assert.equal((await activateLink(second, token)).rowCount, 0)
-    } finally {
-      await signIn(second, owner)
-    }
+    const pending = await change(
+      first,
+      record.id,
+      disabled.settings_revision,
+      'enable',
+      true,
+    )
 
-    assert.deepEqual(await readLink(second, token), {
-      is_active: false,
-      has_password: true,
-    })
+    assert.equal(pending.password_pending, true)
 
-    await activateLink(second, token)
+    await assert.rejects(
+      change(second, record.id, pending.settings_revision, 'enable'),
+      { code: 'PS401' },
+    )
 
-    assert.deepEqual(await readLink(first, token), {
-      is_active: true,
-      has_password: true,
-    })
+    await assert.rejects(
+      second.query(
+        'UPDATE public.resume_shares SET password_pending=false WHERE id=$1',
+        [record.id],
+      ),
+      { code: '42501' },
+    )
+
+    const updated = await savePassword(
+      record.id,
+      pending.settings_revision,
+      'fixture',
+    )
+
+    const enabled = await change(
+      second,
+      record.id,
+      updated.settings_revision,
+      'enable',
+    )
+
+    assert.equal(enabled.has_password, true)
+    assert.equal(enabled.is_active, true)
   })
 }
 
@@ -488,25 +557,25 @@ async function checkFreeze(
   )
 
   await t.test(
-    '冻结命令拒绝匿名、越权、岗位错绑和非法快照，私有回执不能由客户端改写',
+    '建链拒绝匿名、客户端直调、越权、岗位错绑和非法快照',
     async () => {
       const request = command(resumeId)
 
       assert.equal(
         (
           await admin.query(
-            "SELECT has_function_privilege('anon', 'public.freeze_share_version'::regproc, 'EXECUTE') AS allowed",
+            "SELECT has_function_privilege('anon', 'public.create_share_once'::regproc, 'EXECUTE') AS allowed",
           )
         ).rows[0].allowed,
         false,
       )
 
       await assert.rejects(
-        first.query('DELETE FROM private.share_freeze_receipts'),
+        first.query("select public.create_share_once($1,'{}',null)", [owner]),
         { code: '42501' },
       )
 
-      await assert.rejects(freeze(first, command(foreign)), { code: 'P0002' })
+      await assert.rejects(freeze(first, command(foreign)), { code: '42501' })
       await assert.rejects(saveHistory(first, foreign), { code: '42501' })
 
       const {
@@ -533,7 +602,7 @@ async function checkFreeze(
       })
 
       try {
-        await signIn(first, '')
+        await signIn(first, other)
         await assert.rejects(freeze(first, request), { code: '42501' })
       } finally {
         await signIn(first, owner)
@@ -553,8 +622,8 @@ async function checkFreeze(
       await first.query('BEGIN')
 
       try {
-        const saved = await freeze(first, request)
-        const pending = Promise.allSettled([freeze(second, request)])
+        const saved = await publish(first, request, 'fixture')
+        const pending = Promise.allSettled([publish(second, request)])
 
         await waitForLock(first, rows[0].pid)
         await first.query('COMMIT')
@@ -562,14 +631,34 @@ async function checkFreeze(
         const [retried] = await pending
 
         assert.equal(retried.status, 'fulfilled')
-        assert.deepEqual(retried.value, saved)
-        assert.deepEqual(saved.snapshot, request.snapshot)
-        assert.equal(saved.date, request.date)
-        assert.equal(saved.company_id, job)
-        assert.equal(saved.user_id, owner)
-        assert.equal(saved.status, 'frozen')
-        assert.equal(saved.resume_id, resumeId)
-        assert.equal(saved.version_no, 2)
+        assert.equal(saved.replayed, false)
+        assert.equal(retried.value.replayed, true)
+        assert.deepEqual(retried.value.record, saved.record)
+        assert.equal(saved.record.has_password, true)
+
+        const { rows: versions } = await admin.query(
+          `select v.snapshot,v.projection_reference_date::text as date,v.company_id,v.user_id,v.status,v.resume_id,v.version_no,
+                  s.id as link,r.id as release
+           from public.resume_config_versions v join public.resume_shares s on s.version_id=v.id
+           join public.resume_share_releases r on r.share_id=s.id
+           where v.id=$1`,
+          [saved.record.version_id],
+        )
+
+        assert.deepEqual(versions, [
+          {
+            snapshot: request.snapshot,
+            date: request.date,
+            company_id: job,
+            user_id: owner,
+            status: 'frozen',
+            resume_id: resumeId,
+            version_no: 2,
+            link: saved.record.id,
+            release: saved.record.current_release_id,
+          },
+        ])
+
         assert.equal(await countFrozen(first, resumeId), before + 1)
 
         await first.query(
@@ -577,7 +666,7 @@ async function checkFreeze(
           [resumeId],
         )
 
-        assert.deepEqual(await freeze(second, request), saved)
+        assert.deepEqual((await publish(second, request)).record, saved.record)
       } catch (error) {
         await first.query('ROLLBACK')
 
@@ -586,76 +675,75 @@ async function checkFreeze(
     },
   )
 
-  await t.test(
-    '账号之间的操作号独立，同账号不同意图或已删除版本不得重放',
-    async () => {
-      const original = command(resumeId)
-      const saved = await freeze(first, original)
+  await t.test('操作号按账号隔离，同一简历重试沿用原链接和版本', async () => {
+    const original = command(resumeId)
+    const saved = await publish(first, original)
 
-      for (const patch of [
-        { resumeId: another },
-        { name: '其他投递' },
-        { snapshot: { changed: true } },
-        { date: '2026-12-23' },
-        { jobId: job },
-      ]) {
-        await assert.rejects(freeze(second, { ...original, ...patch }), {
-          code: 'PS409',
-        })
-      }
+    const retried = await publish(second, {
+      ...original,
+      name: '改名',
+      snapshot: { changed: true },
+    })
 
-      const independent = await freeze(second, {
-        ...original,
-        operationId: randomUUID(),
-      })
+    assert.equal(retried.replayed, true)
+    assert.deepEqual(retried.record, saved.record)
 
-      assert.notEqual(independent.id, saved.id)
+    const independent = await publish(second, {
+      ...original,
+      operationId: randomUUID(),
+    })
 
-      try {
-        await signIn(second, other)
-
-        const otherVersion = await freeze(second, {
-          ...original,
-          resumeId: foreign,
-        })
-
-        assert.equal(otherVersion.user_id, other)
-        assert.notEqual(otherVersion.id, saved.id)
-      } finally {
-        await signIn(second, owner)
-      }
-
-      await first.query(
-        'DELETE FROM public.resume_config_versions WHERE id=$1',
-        [saved.id],
-      )
-
-      const before = await countFrozen(first, resumeId)
-
-      await assert.rejects(freeze(second, original), { code: 'PS410' })
-      assert.equal(await countFrozen(first, resumeId), before)
-    },
-  )
-
-  await t.test('回执写入失败回滚版本，同一操作修复后只成功一次', async () => {
-    const request = command(another)
-    const before = await countFrozen(first, another)
-
-    await admin.query(`ALTER TABLE private.share_freeze_receipts
-        ADD CONSTRAINT fail_fixture CHECK (false) NOT VALID`)
+    assert.notEqual(independent.record.version_id, saved.record.version_id)
 
     try {
-      await assert.rejects(freeze(first, request), { code: '23514' })
-      assert.equal(await countFrozen(second, another), before)
-    } finally {
-      await admin.query(
-        'ALTER TABLE private.share_freeze_receipts DROP CONSTRAINT fail_fixture',
+      await signIn(second, other)
+
+      const result = await publish(
+        second,
+        { ...original, resumeId: foreign },
+        null,
+        other,
       )
+
+      assert.equal(result.record.user_id, other)
+      assert.notEqual(result.record.id, saved.record.id)
+    } finally {
+      await signIn(second, owner)
     }
-
-    const saved = await freeze(first, request)
-
-    assert.deepEqual(await freeze(second, request), saved)
-    assert.equal(await countFrozen(second, another), before + 1)
   })
+
+  await t.test(
+    '发布批次写入失败回滚链接和冻结版本，修复后只成功一次',
+    async () => {
+      const request = command(another)
+      const before = await countFrozen(first, another)
+
+      await admin.query(`ALTER TABLE public.resume_share_releases
+        ADD CONSTRAINT fail_fixture CHECK (false) NOT VALID`)
+
+      try {
+        await assert.rejects(freeze(first, request), { code: '23514' })
+        assert.equal(await countFrozen(second, another), before)
+
+        assert.equal(
+          (
+            await admin.query(
+              'select id from public.resume_shares where creation_operation_id=$1',
+              [request.operationId],
+            )
+          ).rowCount,
+          0,
+        )
+      } finally {
+        await admin.query(
+          'ALTER TABLE public.resume_share_releases DROP CONSTRAINT fail_fixture',
+        )
+      }
+
+      const saved = await freeze(first, request)
+
+      assert.deepEqual(await freeze(second, request), saved)
+      assert.equal(await countFrozen(first, another), before + 1)
+    },
+  )
 }

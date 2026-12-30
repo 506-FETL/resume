@@ -71,10 +71,21 @@ $$;
 revoke all on function private.cleanup_expired_data(), private.refresh_github_stars()
   from public, anon, authenticated, service_role;
 
+-- 撤销任务后无法按名称找到旧日志，只清理本次下线的三个任务。
+do $$
+declare
+  retired bigint;
+begin
+  for retired in select jobid from cron.job where jobname in (
+    'resume-backend-edge-dispatch-reconcile','resume-backend-transient-catchup','resume-backend-ops-monitor'
+  ) loop
+    perform cron.unschedule(retired);
+    delete from cron.job_run_details where jobid=retired;
+  end loop;
+end;
+$$;
+
 -- 开关直接交给 pg_cron，升级不会启动原来停用的清理和出站请求。
-select cron.unschedule(jobid) from cron.job where jobname in (
-  'resume-backend-edge-dispatch-reconcile','resume-backend-transient-catchup','resume-backend-ops-monitor'
-);
 select cron.alter_job(jobid, command := 'select public.reconcile_expired_ai_credit_requests(200);')
   from cron.job where jobname='resume-backend-ai-reconcile';
 select cron.alter_job(jobid, command := 'select private.cleanup_expired_data();',

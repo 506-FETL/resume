@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import type { Client } from 'pg'
 
-async function installSubmissionWorkflow(client: Client) {
+export async function installSubmissionWorkflow(client: Client) {
   // 隔离库不安装存储服务，仅提供迁移声明存储策略所需的表。岗位、投递、模板和触发器均用真实迁移。
   await client.query(`
     GRANT USAGE ON SCHEMA private TO authenticated;
@@ -14,25 +14,12 @@ async function installSubmissionWorkflow(client: Client) {
     );
     CREATE TABLE storage.objects (bucket_id text, name text);
     -- 用事务内表观察调度，不启动定时任务，也不发出 HTTP 请求。
-    CREATE SCHEMA cron;
+    CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql AS $$SELECT current_user::text$$;
     CREATE SCHEMA vault;
     CREATE SCHEMA net;
     CREATE TABLE vault.decrypted_secrets(name text, decrypted_secret text);
     CREATE TABLE net.requests (endpoint text, payload jsonb);
-    CREATE TABLE private.backend_maintenance_runs (
-      id bigint generated always as identity primary key,
-      job_name text, outcome text, error_code text, started_at timestamptz, finished_at timestamptz,
-      duration_ms integer, details jsonb default '{}'
-    );
-    CREATE TABLE private.backend_edge_dispatches (
-      request_id bigint primary key, maintenance_run_id bigint references private.backend_maintenance_runs(id),
-      function_name text constraint backend_edge_dispatches_function_check
-        check (function_name in ('github-stars-refresh','backend-ops-monitor')),
-      dispatched_at timestamptz default now()
-    );
     CREATE SEQUENCE net.test_request_id;
-    CREATE FUNCTION cron.schedule(text,text,text) RETURNS bigint LANGUAGE sql AS
-      $$ SELECT 1::bigint $$;
     CREATE FUNCTION net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds integer)
       RETURNS bigint LANGUAGE plpgsql AS $$
       BEGIN
@@ -45,11 +32,25 @@ async function installSubmissionWorkflow(client: Client) {
       $$;
   `)
 
+  await client.query(
+    await readFile(
+      new URL('./maintenance-fixture.sql', import.meta.url),
+      'utf8',
+    ),
+  )
+
   for (const name of [
     '20260728000001_add_company_archived',
     '20260728000002_add_company_next_action',
     '20260728000003_add_company_activities_contacts',
+    '20260807000001_add_ai_credits',
+    '20260813000002_add_resume_comments',
+    '20260814000001_add_version_centric_resume_comments',
+    '20260816073703_add_ai_credit_reservations',
+    '20260816074307_add_backend_operation_metrics',
+    '20260816170453_add_backend_maintenance_jobs',
     '20261014131437_tracker_workflow_stages',
+    '20261018095226_enable_independent_github_stars_refresh',
     '20261022123805_official_resume_template_resources',
     '20261026103110_job_submissions_profile',
     '20261028063058_tracker_company_processes',
@@ -74,7 +75,10 @@ async function installSubmissionWorkflow(client: Client) {
       import.meta.url,
     )
 
-    const migration = await readFile(file, 'utf8')
+    let migration = await readFile(file, 'utf8')
+
+    if (name === '20260816170453_add_backend_maintenance_jobs')
+      migration = migration.replace(/^CREATE EXTENSION .*;$/gm, '')
 
     if (name === '20261229112000_submission_material') {
       await client.query(
@@ -108,7 +112,10 @@ async function installSubmissionWorkflow(client: Client) {
   $test$;`)
 }
 
-export async function checkSubmissionSource(client: Client) {
+export async function checkSubmissionSource(
+  client: Client,
+  upgradeMaintenance: () => Promise<void>,
+) {
   const account = randomUUID()
   const other = randomUUID()
   const resume = randomUUID()
@@ -131,6 +138,7 @@ export async function checkSubmissionSource(client: Client) {
 
   try {
     await installSubmissionWorkflow(client)
+    await upgradeMaintenance()
 
     await client.query('INSERT INTO auth.users (id) VALUES ($1), ($2)', [
       account,
@@ -637,18 +645,6 @@ async function checkSubmissionCleanup(
   })
 
   assert.equal(sent.rowCount, 2)
-
-  assert.equal(
-    (await client.query('select * from private.backend_maintenance_runs'))
-      .rowCount,
-    0,
-  )
-
-  assert.equal(
-    (await client.query('select * from private.backend_edge_dispatches'))
-      .rowCount,
-    0,
-  )
 
   await client.query(
     'delete from private.deleted_submission_files where owner_id=$1',

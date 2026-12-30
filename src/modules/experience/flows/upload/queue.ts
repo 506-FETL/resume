@@ -86,14 +86,18 @@ export function createUploadQueue({
     )
   }
 
-  function addFiles(files: File[], archiveName = sourceName) {
+  function addFiles(
+    files: File[],
+    archiveName = sourceName,
+    revision?: string | null,
+  ) {
     const added = files.map(
       (file): UploadJob => ({
         tab: 'files',
         operationId: crypto.randomUUID(),
         name: file.name.slice(0, 160),
         archiveName,
-        expectedRevision: store.getState().originalRevision,
+        expectedRevision: revision ?? store.getState().originalRevision,
         file,
         status: 'queued',
       }),

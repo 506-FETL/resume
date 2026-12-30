@@ -76,6 +76,8 @@ function setup() {
     }
   })
 
+  const readSeed = vi.fn(() => data)
+
   const start = (seed = true) =>
     get().start({
       inbox: wire(hostRoom),
@@ -84,15 +86,19 @@ function setup() {
       role: 'host',
       userName: '房主',
       color: '#111',
-      readSeed: () => data,
+      readSeed,
       onHostMirror: mirror,
       seed,
     })
 
-  const connect = () => {
+  const attach = () => {
     hostRoom.send.mockImplementation((data) => guestRoom.emit(data.event, data))
     guestRoom.send.mockImplementation((data) => hostRoom.emit(data.event, data))
     provider.connect()
+  }
+
+  const connect = () => {
+    attach()
     guestRoom.status()
     hostRoom.status()
   }
@@ -114,16 +120,25 @@ function setup() {
 
   return {
     data,
+    readSeed,
     mirror,
     start,
     connect,
     structure,
     guest,
-    freezeSnapshot() {
+    joinDuringReconnect() {
+      hostRoom.presenceState.mockReturnValue({ self: [] })
+      attach()
+      hostRoom.status()
+      guestRoom.status()
+
+      return provider
+    },
+    freezeSnapshot(snapshot = guest) {
       rpc.mockResolvedValueOnce({
         data: {
           revision: 'persisted',
-          state: encodeBytesToBase64(encodeStateAsUpdate(guest.doc)),
+          state: encodeBytesToBase64(encodeStateAsUpdate(snapshot.doc)),
           field_hashes: computeRichFieldHashes(data),
         },
         error: null,
@@ -205,6 +220,10 @@ it('经历结构一直未到也会保存快照，后续编辑正常保存，迟�
   expect(rpc).toHaveBeenCalledOnce()
   expect(room.data.work_experience.items).toEqual([])
 
+  room.readSeed.mockClear()
+  get().flushMirror()
+  expect(room.readSeed).not.toHaveBeenCalled()
+
   write(get().session!, selfKey, '<p>正常修改</p>')
   await vi.advanceTimersByTimeAsync(1600)
   expect(room.data.self_evaluation.content).toBe('<p>正常修改</p>')
@@ -217,6 +236,25 @@ it('经历结构一直未到也会保存快照，后续编辑正常保存，迟�
   room.structure('<p>旧值</p>')
   await vi.advanceTimersByTimeAsync(0)
   expect(room.data.work_experience.items[0].workInfo).toBe('<p>先到的正文</p>')
+})
+
+it('前一条经历超时后，新条目仍有自己的结构等待时间', async () => {
+  await room.start()
+  room.connect()
+  rpc.mockClear()
+
+  const orphan = buildFragmentKey('work_experience', 'items.0.workInfo', 'old')
+
+  write(room.guest, orphan, '<p>未收到结构</p>')
+  await vi.advanceTimersByTimeAsync(6000)
+  expect(rpc).toHaveBeenCalledOnce()
+  write(room.guest, workKey, '<p>第二条经历</p>')
+  await vi.advanceTimersByTimeAsync(4500)
+  expect(rpc).toHaveBeenCalledOnce()
+  room.structure('<p>旧副本</p>')
+  await vi.advanceTimersByTimeAsync(1600)
+  expect(room.data.work_experience.items[0].workInfo).toBe('<p>第二条经历</p>')
+  expect(rpc).toHaveBeenCalledTimes(2)
 })
 
 it('关页时不等待缺失的经历结构，立即发送快照', async () => {
@@ -253,6 +291,39 @@ it('经历先删除，远端迟到的正文不会复活，重新添加同一条�
   expect(read(room.guest, workKey)).toBe('<p>重新添加</p>')
   expect(room.mirror).not.toHaveBeenCalled()
 })
+
+it.each(['空快照', '旧快照'])(
+  '房主重连时不以%s回应新访客，访客重试后拿到核对过的正文',
+  async (snapshot) => {
+    if (snapshot === '旧快照') {
+      const prior = new RichTextCollabSession()
+
+      write(prior, selfKey, room.data.self_evaluation.content)
+      room.freezeSnapshot(prior)
+      prior.destroy()
+    }
+
+    room.data.self_evaluation.content = '<p>重连后的正文</p>'
+
+    const reconnecting = room.start(false)
+
+    await vi.advanceTimersByTimeAsync(0)
+
+    const guest = room.joinDuringReconnect()
+
+    expect(get().ready).toBe(false)
+    expect(guest.hasHandshake()).toBe(false)
+
+    const joining = guest.waitForInitialSync(3000, 1500, true)
+
+    await reconnecting
+    expect(get().ready).toBe(true)
+    await vi.advanceTimersByTimeAsync(1500)
+    await joining
+    expect(guest.hasHandshake()).toBe(true)
+    expect(read(room.guest, selfKey)).toBe('<p>重连后的正文</p>')
+  },
+)
 
 it('房主重连收到相同向量的确认后，将本地核对后的变化广播给在线访客', async () => {
   write(room.guest, selfKey, room.data.self_evaluation.content)

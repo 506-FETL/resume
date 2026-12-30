@@ -570,17 +570,28 @@ test('演练基线取自 Git，只有末尾新增的文件进入旧数据升级'
   assert.throws(() => upgradeBase('not-a-ref', files))
 })
 
-test('协作协议切换需要完整维护批次，普通发布不能自动执行', () => {
+test('维护授权覆盖全部 20 条迁移，包括最后的协作同伴优先级调整', () => {
   const files = migrationFiles().filter(
     (file) =>
-      file.startsWith('20261229') && file.slice(0, 14) <= '20261229131000',
+      file.slice(0, 14) > '20261224091900' &&
+      file.slice(0, 14) <= '20261230070000',
   )
 
   const plan = inspectPending(files)
 
-  assert.ok(files.includes('20261229010000_resume_yjs_states.sql'))
-  assert.deepEqual(plan.maintenance, files)
+  assert.equal(files.length, 20)
+  assert.equal(files[0], '20261229010000_resume_yjs_states.sql')
+  assert.equal(files.at(-1), '20261230070000_yjs_peer_priority.sql')
+  assert.deepEqual(plan.maintenance, files.slice(0, -1))
   assert.throws(() => checkPending(files), /维护窗口/)
+
+  const incomplete = inspectPending(plan.maintenance)
+
+  assert.throws(
+    () => checkPending(files, sha, sha + ':' + incomplete.digest),
+    /维护窗口/,
+  )
+
   assert.doesNotThrow(() => checkPending(files, sha, sha + ':' + plan.digest))
 })
 

@@ -19,7 +19,7 @@ export function useResumeLoaderCleanup() {
 
       const state = useResumeStore.getState()
 
-      if (state.pendingChanges && !state.isSyncing) state.manualSync()
+      if (state.pendingChanges) state.manualSync()
     }
 
     const saveOnHide = () => {

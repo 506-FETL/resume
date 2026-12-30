@@ -179,7 +179,9 @@ function UploadDialogContent({
                 jobs={files}
                 single={!!sourceId}
                 saving={saving}
-                onAccept={(files) => queue.addFiles(files, sourceName)}
+                onAccept={(files) =>
+                  queue.addFiles(files, sourceName, sourceRevision)
+                }
                 onError={setFileError}
               />
               <UploadJobList

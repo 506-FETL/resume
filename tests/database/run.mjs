@@ -128,6 +128,14 @@ const publicationMigrations = [
   '20261223030100_freeze_share_version',
 ]
 
+const shareSettingsMigrations = [
+  '20261125114300_share_management_paging',
+  '20261126075600_share_management_cards',
+  '20261223040000_share_creation_checkpoints',
+  '20261223050000_share_settings_revision',
+  '20261223104000_legacy_password_intent',
+]
+
 const authRole = `
   CREATE FUNCTION auth.role() RETURNS text STABLE LANGUAGE sql AS $$
     SELECT current_user::text
@@ -360,8 +368,27 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
       }
     })
 
-    await t.test('投递前核对所选工作稿，已提交的请求可查回原回执', () =>
-      checkSubmissionSource(admin),
+    await t.test(
+      '维护升级后清理过期日志，投递仍核对工作稿并保留回执和附件清理',
+      () =>
+        checkSubmissionSource(admin, async () => {
+          await admin.query(`
+            update private.backend_maintenance_config set github_stars_refresh_enabled=true;
+            select cron.schedule('other-job','* * * * *','select 1');
+            insert into cron.job_run_details(jobid,end_time)
+              select jobid,t from cron.job cross join (values (now()-interval '8 days'),(now()),(null)) times(t);
+            insert into cron.job_run_details values (999, now()-interval '10 days');
+          `)
+
+          await applyInTransaction(admin, ['20261230060000_maintenance'])
+
+          await admin.query(
+            await readFile(
+              new URL('./maintenance.sql', import.meta.url),
+              'utf8',
+            ),
+          )
+        }),
     )
 
     await t.test(
@@ -436,13 +463,7 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
           // 与工作台一致，补齐隔离库未安装的实时协作迁移中的 schema 授权。
           await admin.query('GRANT USAGE ON SCHEMA private TO authenticated')
 
-          await applyInTransaction(admin, [
-            '20261125114300_share_management_paging',
-            '20261126075600_share_management_cards',
-            '20261223040000_share_creation_checkpoints',
-            '20261223050000_share_settings_revision',
-            '20261223104000_legacy_password_intent',
-          ])
+          await applyInTransaction(admin, shareSettingsMigrations)
 
           await admin.query(
             await readFile(
@@ -543,7 +564,12 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
     await checkPublication(t, admin, options, {
       schema: authSchema + authRole,
       base: [...migrations, ...shareMigrations],
-      updates: publicationMigrations,
+      updates: [
+        ...publicationMigrations,
+        ...shareSettingsMigrations,
+        '20261229114000_share_publish',
+        '20261230010000_share_creation',
+      ],
     })
   } finally {
     await admin.end()

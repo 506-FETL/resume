@@ -2,6 +2,7 @@ import {
   copyFileSync,
   mkdtempSync,
   mkdirSync,
+  readFileSync,
   writeFileSync,
   rmSync,
 } from 'node:fs'
@@ -143,6 +144,12 @@ async function rehearse(files, count) {
 
     await client.query('select revision from public.ai_messages limit 1')
     await client.query('select board_rank from public.company limit 1')
+    await client.query('reset role')
+
+    await client.query(
+      readFileSync(new URL('./verify-upgrade.sql', import.meta.url), 'utf8'),
+    )
+
     await client.query('rollback')
 
     const { rows } = await client.query(ledgerQuery)

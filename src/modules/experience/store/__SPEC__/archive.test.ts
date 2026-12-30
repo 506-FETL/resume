@@ -10,6 +10,7 @@ import {
   type SourceKind,
 } from '../pages'
 import { sourcePageQuery } from '../reads'
+import { metadataQuery } from '../metadata'
 import { useSourceMetadata } from '@/modules/experience/flows/library/use-source-metadata'
 import { useSourceList } from '@/modules/experience/flows/library/use-source-list'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -143,13 +144,70 @@ test('改名后刷新元数据和精确版本缓存，无筛选首屏置顶，�
 })
 
 test('改名过程中其他资料失效，不重读本条正文', async () => {
+  await state().read('file')
   api.renameExperienceSource.mockResolvedValue({ ...source, name: '新名称' })
 
   const saving = state().rename('file', '新名称', source.name)
 
   state().invalidate('other')
   expect((await saving).name).toBe('新名称')
-  expect(api.readExperienceSource).not.toHaveBeenCalled()
+  expect((await state().read('file')).source.name).toBe('新名称')
+  expect(api.readExperienceSource).toHaveBeenCalledOnce()
+})
+
+test('仅缓存列表时，迟到的改名回执不能取消新版本列表读取或写回旧元数据', async () => {
+  await load()
+
+  const renamed = { ...source, name: '新名称' }
+  const next = { ...renamed, currentVersionId: 'v2' }
+  const updatedPage = { ...page, items: [next, paste] }
+
+  api.renameExperienceSource.mockResolvedValue(renamed)
+  api.listArchivePage.mockResolvedValueOnce(updatedPage)
+
+  const saving = state().rename('file', renamed.name, source.name)
+
+  state().invalidate('file')
+
+  await expect(Promise.all([saving, load()])).resolves.toEqual([
+    renamed,
+    updatedPage,
+  ])
+
+  expect(metadata()).toBeUndefined()
+  expect(getCachedSourcePage(state(), '', 0)).toEqual(updatedPage)
+})
+
+test('改名回执到达时元数据还在刷新，保留新版本的元数据和正文请求', async () => {
+  client.setQueryData(metadataKey('owner', 'file'), source)
+  await state().read('file')
+
+  const renamed = { ...source, name: '新名称' }
+  const next = { ...renamed, currentVersionId: 'v2' }
+  const updatedRead = { ...read, source: next, version: { id: 'v2' } }
+
+  api.renameExperienceSource.mockResolvedValue(renamed)
+
+  api.readExperienceSourceMetadata.mockResolvedValue({
+    items: [next],
+    missingIds: [],
+  })
+
+  api.readExperienceSource.mockResolvedValueOnce(updatedRead)
+
+  const saving = state().rename('file', renamed.name, source.name)
+
+  state().invalidate('file')
+
+  const refreshing = client.fetchQuery(metadataQuery('owner', 'file'))
+
+  await expect(
+    Promise.all([saving, refreshing, state().read('file')]),
+  ).resolves.toEqual([renamed, next, updatedRead])
+
+  expect(metadata()).toEqual(next)
+  expect(await state().read('file')).toEqual(updatedRead)
+  expect(api.readExperienceSource).toHaveBeenCalledTimes(2)
 })
 
 test('同一版本原件共享在途请求，失效只清除目标，切号拒绝旧请求', async () => {
