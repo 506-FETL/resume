@@ -3,22 +3,27 @@ import { useLayoutEffect, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { getAddDraft } from '@/store/tracker/add-draft'
 import useTrackerStore from '../../../store'
 import { CompanyLogo } from '../../company-logo'
 
 export function DraftRow() {
   const { open, visible, logo, position, company, location } = useTrackerStore(
-    useShallow((state) => ({
-      open: state.addDrawerOpen,
-      visible:
-        !state.quickAdd &&
-        !state.isSelectMode &&
-        (state.addDrawerOpen || Boolean(state.addDraft)),
-      logo: state.addDraft?.company_logo || null,
-      position: state.addDraft?.position.trim() || '新职位',
-      company: state.addDraft?.company.trim() || '',
-      location: state.addDraft?.location.trim(),
-    })),
+    useShallow((state) => {
+      const draft = getAddDraft(state)
+
+      return {
+        open: state.addDrawerOpen,
+        visible:
+          !state.quickAdd &&
+          !state.isSelectMode &&
+          (state.addDrawerOpen || Boolean(draft)),
+        logo: draft?.company_logo || null,
+        position: draft?.position.trim() || '新职位',
+        company: draft?.company.trim() || '',
+        location: draft?.location.trim(),
+      }
+    }),
   )
 
   const buttonRef = useRef<HTMLButtonElement>(null)

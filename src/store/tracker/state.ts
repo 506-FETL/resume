@@ -13,6 +13,7 @@ import { createTrackerView } from './view'
 import { createTrackerCompanies } from './companies'
 import { createTrackerSubmissions } from './submissions'
 import { createTrackerSelection } from './selection'
+import { getAddDraft } from './add-draft'
 import type { TrackerStore } from './types'
 
 let pendingDrawerOpenFrame: number | null = null
@@ -85,6 +86,7 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
     addDrawerOpen: false,
     quickAdd: false,
     addDraft: null,
+    referralDrafts: {},
     pendingAdd: null,
     referralSourceId: null,
     addInitialStatus: 'saved',
@@ -179,26 +181,41 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
       prepareCloseDrawer()
       set({ drawerOpen: false })
     },
-    setAddDraft: (addDraft) => set({ addDraft }),
+    setAddDraft: (draft, sourceId) => {
+      if (!sourceId) {
+        set({ addDraft: draft })
+
+        return
+      }
+
+      const referralDrafts = { ...get().referralDrafts }
+
+      if (draft) referralDrafts[sourceId] = draft
+      else delete referralDrafts[sourceId]
+
+      set({ referralDrafts })
+    },
     openQuickAdd: (status) => {
       get().openAddDrawer(undefined, status)
       set({ quickAdd: true })
     },
-    openAddDrawer: (sourceJob, status) =>
-      set(({ addDraft, pendingAdd }) => {
-        const draft = sourceJob ? null : addDraft
-        const nextStatus = draft && pendingAdd === draft ? undefined : status
+    openAddDrawer: (sourceJob, status) => {
+      const referralSourceId = sourceJob?.id ?? null
+      const draft = getAddDraft(get(), referralSourceId)
 
-        return {
-          addDrawerOpen: true,
-          quickAdd: false,
-          addInitialStatus: nextStatus ?? draft?.status ?? 'saved',
-          addDraft:
-            draft && nextStatus ? { ...draft, status: nextStatus } : draft,
-          referralSourceId:
-            sourceJob?.id ?? draft?.referred_from_job_id ?? null,
-        }
-      }),
+      const nextStatus =
+        draft && get().pendingAdd === draft ? undefined : status
+
+      if (draft && nextStatus && nextStatus !== draft.status)
+        get().setAddDraft({ ...draft, status: nextStatus }, referralSourceId)
+
+      set({
+        addDrawerOpen: true,
+        quickAdd: false,
+        addInitialStatus: nextStatus ?? draft?.status ?? 'saved',
+        referralSourceId,
+      })
+    },
     closeAddDrawer: () =>
       set({
         addDrawerOpen: false,
@@ -297,6 +314,7 @@ subscribeTrackerAccountScope(() => {
     addDrawerOpen: false,
     quickAdd: false,
     addDraft: null,
+    referralDrafts: {},
     pendingAdd: null,
     saveStates: {},
     loading: false,

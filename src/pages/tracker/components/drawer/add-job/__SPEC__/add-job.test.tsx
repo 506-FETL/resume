@@ -424,15 +424,76 @@ it('JD 提取只填空白，保护手填内容与识别期间清空的字段，�
   expect(buildJobPayload(result.current.formData).salary).toBe('22K – 35K')
 })
 
-it('已收起草稿不随账号切换而恢复', () => {
-  useTrackerStore.setState({ addDraft: ready })
-  get().closeAddDrawer()
+it('转岗按来源职位恢复，取消只清空当前转岗的草稿', () => {
+  const other = { ...saved, id: 'job-2' }
 
-  useUserStore.getState().setCurrentUser(null)
-  useUserStore.getState().setCurrentUser(user)
-  get().openAddDrawer()
+  useTrackerStore.setState({ jobs: [saved, other], addDraft: ready })
+  get().openAddDrawer(saved)
+
+  const { result } = renderHook(() => useAddJob(false, true))
+
+  act(() => result.current.handleChange('position', '项目经理'))
+  act(() => get().closeAddDrawer())
+  act(() => get().openAddDrawer(other))
+  expect(result.current.formData.position).toBe('')
+  act(() => result.current.handleChange('position', '测试工程师'))
+  act(() => get().openAddDrawer(saved))
+  expect(result.current.formData.position).toBe('项目经理')
+  act(() => result.current.handleCancel())
+  act(() => get().openAddDrawer(saved))
+  expect(result.current.formData.position).toBe('')
+  act(() => get().openAddDrawer(other))
+  expect(result.current.formData.position).toBe('测试工程师')
+  act(() => get().openAddDrawer())
+  expect(result.current.formData).toEqual(ready)
+})
+
+it('转岗提交完成时只移除原转岗草稿，不关闭已打开的普通新增', async () => {
+  useTrackerStore.setState({ jobs: [saved], addDraft: ready })
+  get().openAddDrawer(saved)
+
+  const { result } = renderHook(() => useAddJob(false, true))
+
+  act(() => result.current.handleChange('position', '项目经理'))
+
+  await act(async () => {
+    const request = result.current.handleSubmit()
+
+    get().closeAddDrawer()
+    get().openAddDrawer()
+    await request
+  })
+
+  expect(vi.mocked(createCompany).mock.calls[0][0]).toMatchObject({
+    position: '项目经理',
+    referred_from_job_id: saved.id,
+  })
+
+  expect(get().openJobDrawer).not.toHaveBeenCalled()
+  expect(get().addDrawerOpen).toBe(true)
+  expect(result.current.formData).toEqual(ready)
+  act(() => get().openAddDrawer(saved))
+  expect(result.current.formData.position).toBe('')
+})
+
+it('已收起草稿不随账号切换而恢复', () => {
+  useTrackerStore.setState({ addDraft: ready, jobs: [saved] })
+  get().openAddDrawer(saved)
+
+  const { result } = renderHook(() => useAddJob(false, true))
+
+  act(() => result.current.handleChange('position', '项目经理'))
+  act(() => get().closeAddDrawer())
+
+  act(() => {
+    useUserStore.getState().setCurrentUser(null)
+    useUserStore.getState().setCurrentUser(user)
+    get().openAddDrawer()
+  })
 
   expect(get().addDraft).toBeNull()
+  act(() => get().openAddDrawer(saved))
+  expect(result.current.formData.position).toBe('')
 })
 
 it('自由填写不在候选里的职位名称时，仍可打开补充详情', async () => {

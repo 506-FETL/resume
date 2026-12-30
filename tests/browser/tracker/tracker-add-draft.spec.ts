@@ -1,5 +1,6 @@
 import { expect, test } from '../../support/playwright/test'
 import { openBoard } from './tracker-board-data'
+import { prepareEditor } from './tracker-edit-data'
 import { api } from './tracker-workspace-data'
 
 test('创建请求返回前收起再打开草稿，只能创建一个职位', async ({
@@ -76,4 +77,30 @@ test('创建请求返回前收起再打开草稿，只能创建一个职位', as
 
   await expect(header).toHaveAccessibleName('新增职位')
   expect(writes).toBe(1)
+})
+
+test('收起未填写的转岗表单，顶部仍可继续原来的新增草稿', async ({
+  page,
+  baseURL,
+}) => {
+  const { detail, writes } = await prepareEditor(page, baseURL)
+  const header = page.locator('#tracker-add-job')
+  const form = page.getByRole('dialog', { name: '新增职位' })
+  const position = form.getByLabel('职位名称')
+
+  await header.click()
+  await position.fill('数据分析师')
+  await header.click()
+  await expect(header).toHaveAccessibleName('继续填写')
+  await page.getByRole('button', { name: '查看 木棉 产品工程师' }).click()
+  await detail.getByRole('button', { name: '更多操作', exact: true }).click()
+  await page.getByRole('menuitem', { name: '转到同公司其他岗位' }).click()
+  await expect(position).toHaveValue('')
+  await expect(form.getByLabel('公司名称')).toHaveValue('木棉')
+  await header.click()
+  await expect(header).toHaveAccessibleName('继续填写')
+  await header.click()
+  await expect(position).toHaveValue('数据分析师')
+  await expect(form.getByLabel('公司名称')).toHaveValue('')
+  expect(writes).toEqual([])
 })
