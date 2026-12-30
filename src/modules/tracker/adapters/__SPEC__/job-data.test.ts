@@ -8,11 +8,7 @@ import {
 } from '../../../../lib/transport/supabase/__SPEC__/query-client'
 import { followUpPeriod } from '../../contracts/follow-up'
 import * as mutations from '../company/mutations'
-import {
-  getCompanyDetailField,
-  getCompanyProgressById,
-  readJobWorkflow,
-} from '../company/queries'
+import { getCompanyProgressById, readJobWorkflow } from '../company/queries'
 import {
   getCompanyById,
   getCompanySummaryById,
@@ -65,31 +61,27 @@ const edge = db.functions.invoke
 const payload = (index: number) =>
   JSON.parse(edge.mock.calls[index][1].body.get('input'))
 
-it('当前稿投递携带原始保存时间和岗位修订', async () => {
-  const sourceUpdatedAt = '2026-12-22T10:10:10.123456+00:00'
-
+it('当前稿投递直接发送简历编号，不预查时间戳', async () => {
   const fields = {
     materialKind: 'platform' as const,
     jobId: 'job',
     resumeId: 'resume',
     id: 's',
-    sourceUpdatedAt,
     submittedOn: null,
     channel: null,
     note: null,
   }
 
   edge.mockResolvedValueOnce({ data: { id: 's' } })
-  await commands.recordJobSubmission({ ...fields, expectedWorkflowRevision: 3 })
+  await commands.recordJobSubmission(fields)
 
   expect(payload(0)).toEqual({
     ...fields,
     action: 'record',
-    expected_workflow_revision: 3,
   })
 })
 
-it('列表与单条详情明确区分主投递和未解决的旧记录，详情按需取字段', async () => {
+it('列表与单条详情明确区分主投递和未解决的旧记录，详情一次取齐岗位说明与联系人', async () => {
   const guard = vi.fn()
 
   result([job])
@@ -105,7 +97,8 @@ it('列表与单条详情明确区分主投递和未解决的旧记录，详情�
   ])
 
   expect(guard.mock.calls).toEqual([['owner'], ['owner']])
-  expect(db.select.mock.calls[0][0]).not.toMatch(/jd_text|contacts/)
+  expect(db.select.mock.calls[0][0]).toContain('jd_text')
+  expect(db.select.mock.calls[0][0]).toContain('contacts')
 
   expect(db.limit).toHaveBeenCalledWith(1)
   result({ ...job, job_submissions: [{ is_primary: true }] })
@@ -125,13 +118,6 @@ it('列表与单条详情明确区分主投递和未解决的旧记录，详情�
 
   result(null)
   expect(await getCompanySummaryById('job')).toBeNull()
-  result({ jd_text: '原文' })
-
-  expect(await getCompanyDetailField('job', 'jd_text', guard)).toEqual({
-    jd_text: '原文',
-  })
-
-  expect(db.select).toHaveBeenLastCalledWith('jd_text,jd_updated_at,source')
   expect(guard).toHaveBeenCalledWith('owner')
 })
 
@@ -234,11 +220,7 @@ it('新增岗位后，普通字段更新只回读相关列，状态转换保留�
     'jd_text,updated_at,jd_updated_at,source',
   )
 
-  expect(db.rpc).toHaveBeenLastCalledWith('write_tracker_fields', {
-    p_job_id: 'job',
-    p_expected: { jd_text: '原文' },
-    p_patch: { jd_text: '原始' },
-  })
+  expect(db.update).toHaveBeenLastCalledWith({ jd_text: '原始' })
 
   const patch = {
     status: 'applied' as const,
@@ -259,11 +241,7 @@ it('新增岗位后，普通字段更新只回读相关列，状态转换保留�
   result(job)
   await mutations.updateCompany('job', { archived: true }, guard, created)
 
-  expect(db.rpc).toHaveBeenLastCalledWith('write_tracker_fields', {
-    p_job_id: 'job',
-    p_expected: { archived: false },
-    p_patch: { archived: true },
-  })
+  expect(db.update).toHaveBeenLastCalledWith({ archived: true })
 
   const activity = {
     id: 'a',
@@ -287,29 +265,23 @@ it('新增岗位后，普通字段更新只回读相关列，状态转换保留�
     p_patch: { activities: [activity] },
   })
 
-  result({ id: 'job' })
+  edge.mockResolvedValueOnce({ data: { deleted: 2 }, error: null })
 
   await expect(
-    mutations.deleteCompany(
-      { ...saved, scope: { userId: 'owner', generation: 1 } },
-      guard,
-    ),
+    mutations.deleteCompany([saved.id, 'other'], guard),
   ).resolves.toBeUndefined()
 
-  expect(db.rpc).toHaveBeenLastCalledWith('delete_confirmed_tracker_job', {
-    p_job_id: 'job',
-    p_company: '公司',
-    p_position: '开发',
-    p_updated_at: job.updated_at,
-    p_workflow_revision: 4,
-    p_submission_id: null,
-    p_material_updated_at: null,
+  const input = edge.mock.calls.at(-1)![1].body.get('input')
+
+  expect(JSON.parse(input)).toEqual({
+    action: 'delete-jobs',
+    ids: ['job', 'other'],
   })
 
   expect(notify).toHaveBeenCalledTimes(6)
 })
 
-it('并行限制冲突保留岗位编号，恢复时提交原事件和阶段', async () => {
+it('并行限制冲突保留岗位编号，恢复时提交原因和阶段', async () => {
   const guard = vi.fn()
 
   const current = {
@@ -340,11 +312,7 @@ it('并行限制冲突保留岗位编号，恢复时提交原事件和阶段', a
     company: '新公司',
   })
 
-  expect(db.rpc).toHaveBeenLastCalledWith('write_tracker_fields', {
-    p_job_id: 'job',
-    p_expected: { tracker_company_id: 'before' },
-    p_patch: { tracker_company_id: 'c' },
-  })
+  expect(db.update).toHaveBeenLastCalledWith({ tracker_company_id: 'c' })
 
   result(job)
 
@@ -352,19 +320,14 @@ it('并行限制冲突保留岗位编号，恢复时提交原事件和阶段', a
     jobId: 'job',
     target: 'screen',
     reason: '恢复',
-    eventId: 'event',
     date: '2026-01-01',
-    expectedRevision: 3,
-    expectedArchived: false,
   })
 
   expect(db.rpc).toHaveBeenLastCalledWith(
     'reopen_tracker_process',
     expect.objectContaining({
-      p_event_id: 'event',
       p_target: 'screen',
-      p_expected_revision: 3,
-      p_expected_archived: false,
+      p_reason: '恢复',
     }),
   )
 
@@ -426,23 +389,24 @@ it('投递状态区分未投递、待选择、已确认和服务不可用', asyn
   ])
 })
 
-it.each([
-  [409, 'rejected'],
-  [408, 'unknown'],
-  [499, 'unknown'],
-  [502, 'unknown'],
-] as const)('投递保存 %i 返回 %s，保留冲突岗位', async (status, outcome) => {
+it('投递失败保留服务端返回的冲突岗位', async () => {
+  const status = 409
+
   edge.mockResolvedValueOnce({
     error: {
       context: Response.json(
-        { conflictJobId: 'other', error: '冲突' },
+        {
+          code: 'active_process_conflict',
+          conflictJobId: 'other',
+          error: '冲突',
+        },
         { status },
       ),
     },
   })
 
   await expect(commands.resolveJobSubmission('j', 's')).rejects.toMatchObject({
-    outcome,
+    message: '冲突',
     conflictJobId: 'other',
   })
 
@@ -475,7 +439,6 @@ it('保存与更正使用不同动作，文件独立上传，下载保留历史�
     ...material,
     ...fields,
     id: 's',
-    expectedWorkflowRevision: 3,
   })
 
   await commands.updateJobSubmissionDetails(record, {
@@ -486,7 +449,6 @@ it('保存与更正使用不同动作，文件独立上传，下载保留历史�
   await commands.correctJobSubmissionMaterial('s', {
     ...material,
     reason: '更正',
-    expectedSupplementedAt: null,
   })
 
   expect([0, 1, 2].map((i) => payload(i).action)).toEqual([

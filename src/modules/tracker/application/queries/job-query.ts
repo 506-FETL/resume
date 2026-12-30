@@ -2,7 +2,7 @@ import type { TrackerFilters } from '../../contracts/reads'
 import type { PersistenceState } from '../workflow/types'
 import type { ViewMode } from '@/modules/tracker/contracts/jobs'
 
-function trackerBase(state: PersistenceState) {
+export function trackerBase(state: PersistenceState) {
   const base: TrackerFilters = {}
   const keyword = state.searchKeyword.trim().toLowerCase()
 
@@ -11,10 +11,6 @@ function trackerBase(state: PersistenceState) {
   if (state.focusedOnly) base.focused = true
 
   return base
-}
-
-export function trackerBaseKey(state: PersistenceState) {
-  return JSON.stringify(trackerBase(state))
 }
 
 export function trackerQuery(state: PersistenceState, view: ViewMode) {
@@ -40,6 +36,5 @@ export function trackerQuery(state: PersistenceState, view: ViewMode) {
     filters,
     localOrder,
     key: JSON.stringify(filters),
-    baseKey: JSON.stringify(base),
   }
 }

@@ -4,7 +4,6 @@ import type {
 } from '@/modules/tracker/application/workflow/ports'
 import {
   readJobWorkflow,
-  getCompanyDetailField,
   getCompanyProgressById,
 } from '@/modules/tracker/adapters/company/queries'
 import {
@@ -20,7 +19,6 @@ import { recordJobSubmission } from '@/modules/tracker/adapters/submissions/comm
 
 export const workflowReads: WorkflowReads = {
   readJobWorkflow,
-  getCompanyDetailField,
   getCompanyProgressById,
   getTrackerJobCounts,
   getTrackerJobPage,

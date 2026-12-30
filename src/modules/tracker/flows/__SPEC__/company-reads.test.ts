@@ -2,6 +2,7 @@
 import QueryProvider from '@/lib/data/query-provider'
 import {
   useCompanyFacts,
+  useCompanyGroups,
   useCompanyMembers,
 } from '@/modules/tracker/flows/use-company-reads'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
@@ -50,7 +51,7 @@ afterEach(() => {
   query.range.mockReset()
 })
 
-test('同一批公司查询去重，状态仍在流程内时仅更新成员，进入终态才重新统计', async () => {
+test('同一公司查询去重，状态仍在流程内时仅更新成员，进入终态才重新统计', async () => {
   const facts = {
     id: 'firm',
     process_policy: 'unknown',
@@ -68,7 +69,7 @@ test('同一批公司查询去重，状态仍在流程内时仅更新成员，�
     () => ({
       first: useCompanyFacts('firm', true),
       duplicate: useCompanyFacts('firm', true),
-      missing: useCompanyFacts('absent', true),
+
       members: useCompanyMembers('firm', true),
       disabled: useCompanyMembers('absent', false),
     }),
@@ -77,8 +78,7 @@ test('同一批公司查询去重，状态仍在流程内时仅更新成员，�
 
   await waitFor(() => expect(result.current.first?.data?.active).toBe(2))
   expect(result.current.duplicate?.data).toBe(result.current.first?.data)
-  expect(query.in.mock.calls[0]).toEqual(['id', ['firm', 'absent']])
-  expect(result.current.missing?.error).toBe('未找到公司档案')
+  expect(query.in.mock.calls[0]).toEqual(['id', ['firm']])
   expect(result.current.disabled).toBeUndefined()
   expect(result.current.members?.data).toEqual([{ id: 'job' }])
   act(() => acceptCompanyPolicy('firm', 'single_active'))
@@ -144,4 +144,25 @@ test('成员查询失败时保留失败信息，更新公司后重新查询', as
   await waitFor(() => expect(result.current?.error).toBe('暂时无法读取'))
   act(() => companyJobsChanged('firm'))
   await waitFor(() => expect(result.current?.data).toEqual([]))
+})
+
+test('分组列表一次查询可见公司，重复公司只读一次，缺失公司单独报错', async () => {
+  query.in.mockReturnValueOnce(query).mockResolvedValueOnce({
+    data: [{ id: 'firm', process_policy: 'unknown', company: [{ count: 1 }] }],
+  })
+
+  const rows = ['firm', 'absent', 'firm'].map((tracker_company_id) => ({
+    tracker_company_id,
+  }))
+
+  const { result } = renderHook(() => useCompanyGroups(rows, true), {
+    wrapper: QueryProvider,
+  })
+
+  await waitFor(() =>
+    expect(result.current.data?.get('firm')?.data?.active).toBe(1),
+  )
+
+  expect(query.in.mock.calls[0]).toEqual(['id', ['firm', 'absent']])
+  expect(result.current.data?.get('absent')?.error).toBe('未找到公司档案')
 })

@@ -1,3 +1,4 @@
+import { useCompanyGroups } from '@/modules/tracker/flows/use-company-reads'
 import { AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { memo } from 'react'
@@ -15,6 +16,7 @@ function ListView({ jobs }: { jobs: JobApplication[] }) {
 
   const { displayJobs, groupByCompany } = useSortedJobs(jobs)
   const { rows, ...page } = useJobWindow(displayJobs)
+  const groups = useCompanyGroups(rows, groupByCompany)
 
   return (
     <div className='grid min-w-0 grid-cols-1 content-start'>
@@ -48,7 +50,12 @@ function ListView({ jobs }: { jobs: JobApplication[] }) {
               displayJobs[index - 1]?.tracker_company_id !==
                 job.tracker_company_id && (
                 <div className='px-1 pt-5 pb-2'>
-                  <CompanyGroupTitle job={job} />
+                  <CompanyGroupTitle
+                    job={job}
+                    facts={groups.data?.get(job.tracker_company_id)}
+                    failed={groups.isError}
+                    onRetry={() => groups.refetch()}
+                  />
                 </div>
               )}
             <JobCard job={job} />

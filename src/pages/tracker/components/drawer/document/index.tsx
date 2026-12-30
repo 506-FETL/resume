@@ -70,7 +70,7 @@ export default function DrawerDocument() {
     try {
       await useTrackerStore
         .getState()
-        .saveJobFields(jobId, { resume_id: value }, { resume_id: resumeId })
+        .saveJobFields(jobId, { resume_id: value })
 
       if (
         version === bindingVersionRef.current &&

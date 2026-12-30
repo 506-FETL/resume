@@ -1,3 +1,5 @@
+import { trackerQuery } from '../application/queries/job-query'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import { backgroundFailure } from '@/lib/diagnostics'
 import { companyJobsChanged } from '@/modules/tracker/store/company-reads'
 import { assertWorkflowRevision } from '@/modules/tracker/contracts/commands'
@@ -49,8 +51,6 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
           reopenRequest: {
             jobId,
             target,
-            eventId: crypto.randomUUID(),
-            expectedRevision: snapshot.revision,
             expectedArchived: snapshot.archived,
             resolve,
           },
@@ -63,11 +63,6 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
     },
     submissionRequest: null,
     requestSubmission: async (jobId) => {
-      const scope = getTrackerAccountScope()
-      const snapshot = await persistence.prepareWorkflowCommand(jobId)
-
-      assertTrackerAccountScope(scope)
-
       if (get().submissionRequest) return
 
       return new Promise<void>((resolve) =>
@@ -75,7 +70,6 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
           submissionRequest: {
             id: crypto.randomUUID(),
             jobId,
-            expectedWorkflowRevision: snapshot.revision,
             resolve,
           },
         }),
@@ -158,7 +152,6 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
     sortDir: 'desc',
 
     // Drawer
-    drawerWorkflowRead: null,
     selectedJob: null,
     drawerOpen: false,
     addDrawerOpen: false,
@@ -168,14 +161,12 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
     ...createTrackerView(set),
     setFocusedOnly: (value) =>
       set({ focusedOnly: value, boardTarget: null, selectedIds: new Set() }),
-    toggleJobFocus: async (id, focused, original) => {
+    toggleJobFocus: async (id, focused) => {
       const scope = getTrackerAccountScope()
 
-      await get().saveJobFields(
-        id,
-        { focused_at: focused ? new Date().toISOString() : null },
-        { focused_at: original },
-      )
+      await get().saveJobFields(id, {
+        focused_at: focused ? new Date().toISOString() : null,
+      })
 
       assertTrackerAccountScope(scope)
 
@@ -231,14 +222,9 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
         !state.isSelectMode ||
         !state.scopeComplete ||
         !state.queryPeriod ||
-        before.queryPeriod !== state.queryPeriod ||
         before.accountScope !== state.accountScope ||
         before.showArchived !== state.showArchived ||
-        before.filterStatus !== state.filterStatus ||
-        before.metricFilter !== state.metricFilter ||
-        before.searchKeyword !== state.searchKeyword ||
-        before.filterCompanyId !== state.filterCompanyId ||
-        before.focusedOnly !== state.focusedOnly
+        trackerQuery(before, 'list').key !== trackerQuery(state, 'list').key
       )
         return
 
@@ -285,10 +271,10 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
       if (previousId && previousId !== job.id)
         get().flushWorkflow(previousId).catch(backgroundFailure.save)
 
-      const drawerWorkflowRead = get().ensureJobLoaded(job.id)
+      set({ selectedJob: current, drawerOpen: false })
 
-      drawerWorkflowRead.catch(backgroundFailure.request)
-      set({ selectedJob: current, drawerOpen: false, drawerWorkflowRead })
+      if (current.workflowLoaded === false)
+        client.prefetchQuery(get().jobDetailQuery(current.id))
 
       // 先确定当前职位，再在下一帧打开抽屉，避免快速换选展示上一条记录。
       pendingDrawerOpenFrame = requestAnimationFrame(() => {
@@ -321,6 +307,7 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
 
       get().resetCompanyOptions()
       get().invalidateJobs(idsSet)
+      client.invalidateQueries({ queryKey: ['tracker-pages'] })
       get().refreshJobCounts()
 
       set((state) => {
@@ -385,7 +372,6 @@ subscribeTrackerAccountScope(() => {
     submissionRequest: null,
     reopenRequest: null,
     jobs: [],
-    drawerWorkflowRead: null,
     selectedJob: null,
     selectedIds: new Set(),
     isSelectMode: false,

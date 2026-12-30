@@ -1,3 +1,4 @@
+import { useTrackerOverview } from '../../hooks/use-tracker-overview'
 import { Archive, CheckSquare, Flag } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useShallow } from 'zustand/react/shallow'
@@ -23,7 +24,6 @@ export default function TrackerToolbar({
   board: HTMLDivElement | null
 }) {
   const {
-    counts,
     error,
     isInitialized,
     viewMode,
@@ -39,7 +39,6 @@ export default function TrackerToolbar({
     setGroupByCompany,
   } = useTrackerStore(
     useShallow((state) => ({
-      counts: state.historyCounts,
       error: state.error,
       isInitialized: state.isInitialized,
       viewMode: state.viewMode,
@@ -60,7 +59,7 @@ export default function TrackerToolbar({
   const isMobile = useIsMobile()
   const effectiveViewMode = isMobile ? 'list' : viewMode
 
-  const archivedCount = counts?.archivedTotal ?? null
+  const { archivedCount } = useTrackerOverview()
 
   const busy = !isInitialized && !error
 

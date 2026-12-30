@@ -1,3 +1,4 @@
+import { invokeSubmission } from '../submissions/invoke'
 import { jobChanges } from '@/modules/tracker/application/changes'
 import type {
   JobApplication,
@@ -12,8 +13,6 @@ import type { TrackerRequestGuard } from '../../contracts/account'
 import {
   isWorkflowWrite,
   workflowRevision,
-  storedWorkflowRevision,
-  type JobDeletionTarget,
   type CreateJobInput,
   type JobFieldsPatch,
 } from '../../contracts/commands'
@@ -78,11 +77,11 @@ export async function updateCompany(
         p_job_id: id,
         p_patch: updates,
       })
-    : supabase.rpc('write_tracker_fields', {
-        p_expected: Object.fromEntries(keys.map((key) => [key, current[key]])),
-        p_job_id: id,
-        p_patch: updates,
-      })
+    : supabase
+        .from('company')
+        .update(updates)
+        .eq('id', id)
+        .eq('user_id', user.id)
 
   const { data, error, status } = await query
     .select(fields)
@@ -99,58 +98,17 @@ export async function updateCompany(
 }
 
 export async function deleteCompany(
-  target: JobDeletionTarget,
+  ids: string[],
   assertUser: TrackerRequestGuard,
 ) {
-  const user = await readSessionOwner()
+  const result = await invokeSubmission(
+    { action: 'delete-jobs', ids },
+    undefined,
+    assertUser,
+  )
 
-  assertUser(user?.id ?? null)
-
-  if (!user || user.id !== target.user_id) throw trackerLoginRequired()
-
-  const revision = storedWorkflowRevision(target.workflow_revision)
-  const unknown = '无法确认删除结果，请刷新后核对。'
-
-  try {
-    const { data, error, status } = await supabase.rpc(
-      'delete_confirmed_tracker_job',
-      {
-        p_job_id: target.id,
-        p_company: target.company,
-        p_position: target.position,
-        p_updated_at: target.updated_at || target.created_at,
-        p_workflow_revision: revision,
-        p_submission_id: target.primary_submission_id ?? null,
-        p_material_updated_at: target.material_updated_at ?? null,
-      },
-    )
-
-    if (error) {
-      if (error.code === '55P03' || error.code === '40P01')
-        throw new TrackerProcessError('职位正在更新，本次未删除，请稍后重试。')
-      if (
-        error.message === 'job_deletion_conflict' ||
-        error.message === 'workflow_revision_conflict'
-      )
-        throw new TrackerProcessError(
-          '职位或投递记录已变化，本次未删除。请刷新后核对。',
-        )
-
-      if (status >= 400 && status < 500 && status !== 408 && status !== 499)
-        throw trackerProcessError(error, status)
-
-      throw trackerProcessError(error, status, unknown)
-    }
-
-    if (data?.id !== target.id) throw new TrackerProcessError(unknown)
-  } catch (cause) {
-    assertUser(user.id)
-
-    throw trackerProcessError(cause, undefined, unknown)
-  }
-
-  assertUser(user.id)
-  jobChanges.publish(user.id)
+  if (result?.deleted !== ids.length)
+    throw new TrackerProcessError('无法确认删除结果，请刷新后核对。')
 }
 
 export async function reopenTrackerProcess(
@@ -166,9 +124,6 @@ export async function reopenTrackerProcess(
   const { data, error, status } = await supabase
     .rpc('reopen_tracker_process', {
       p_job_id: input.jobId,
-      p_event_id: input.eventId,
-      p_expected_revision: input.expectedRevision,
-      p_expected_archived: input.expectedArchived,
       p_target: input.target,
       p_date: input.date,
       p_reason: input.reason,

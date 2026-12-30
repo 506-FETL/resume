@@ -59,7 +59,7 @@ function JobCardComponent({ job }: JobCardProps) {
     openJobDrawer,
     changeJobStatus,
     saveJobFields,
-    deleteJob,
+    deleteJobs,
   } = useTrackerStore(
     useShallow((state) => ({
       isSelectMode: state.isSelectMode,
@@ -68,7 +68,7 @@ function JobCardComponent({ job }: JobCardProps) {
       openJobDrawer: state.openJobDrawer,
       changeJobStatus: state.changeJobStatus,
       saveJobFields: state.saveJobFields,
-      deleteJob: state.deleteJob,
+      deleteJobs: state.deleteJobs,
     })),
   )
 
@@ -93,7 +93,7 @@ function JobCardComponent({ job }: JobCardProps) {
     if (!isPresent || !pendingDelete) return
 
     try {
-      await deleteJob(pendingDelete)
+      await deleteJobs([pendingDelete])
       toast.success('已删除')
     } catch (error) {
       if (isTrackerAccountScopeError(error)) return
@@ -110,7 +110,7 @@ function JobCardComponent({ job }: JobCardProps) {
     if (!isPresent) return
 
     try {
-      await saveJobFields(job.id, { archived: !job.archived }, job)
+      await saveJobFields(job.id, { archived: !job.archived })
     } catch (error) {
       if (isTrackerAccountScopeError(error)) return
 

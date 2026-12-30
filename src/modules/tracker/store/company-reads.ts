@@ -1,5 +1,4 @@
 import { queryOptions } from '@tanstack/react-query'
-import { batchByOwner } from '@/lib/data/batch'
 import { workspaceQueryClient, refreshQueries } from '@/lib/data/query-client'
 import {
   listCompanyMembers,
@@ -18,10 +17,6 @@ import {
   subscribeTrackerAccountScope,
 } from './account-scope'
 
-const batchFacts = batchByOwner(60, (owner, ids) =>
-  readCompanyFacts(owner, ids),
-)
-
 const key = (
   scope: TrackerAccountScope,
   resource: 'facts' | 'members',
@@ -34,12 +29,26 @@ export function companyFactsQuery(scope: TrackerAccountScope, id: string) {
     queryFn: async () => {
       assertTrackerAccountScope(scope)
 
-      const result = await batchFacts(scope.userId!, id)
+      const result = (await readCompanyFacts(scope.userId!, [id])).get(id)
 
-      if (!result.data) throw new Error(result.error ?? '未找到公司档案')
+      if (!result?.data) throw new Error(result?.error ?? '未找到公司档案')
 
       return result.data
     },
+  })
+}
+
+export function groupFactsQuery(scope: TrackerAccountScope, ids: string[]) {
+  return queryOptions({
+    queryKey: ['tracker-company', scope, 'groups', ids],
+    queryFn: () => readCompanyFacts(scope.userId!, ids),
+    enabled: !!scope.userId && ids.length > 0,
+  })
+}
+
+function refreshGroups() {
+  return refreshQueries({
+    queryKey: ['tracker-company', getTrackerAccountScope(), 'groups'],
   })
 }
 
@@ -70,6 +79,8 @@ export async function readCompanyMembers(id: string) {
 }
 
 export function invalidateCompany(id: string, resource: 'facts' | 'members') {
+  if (resource === 'facts') refreshGroups()
+
   refreshQueries({
     queryKey: key(getTrackerAccountScope(), resource, id),
   })
@@ -99,6 +110,7 @@ export function acceptCompanyPolicy(id: string, policy: CompanyProcessPolicy) {
   if (!workspaceQueryClient.getQueryData(queryKey))
     return invalidateCompany(id, 'facts')
 
+  refreshGroups()
   workspaceQueryClient.cancelQueries({ queryKey })
 
   workspaceQueryClient.setQueryData(

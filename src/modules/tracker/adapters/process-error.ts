@@ -1,7 +1,6 @@
 import {
   TrackerProcessError,
   WorkflowRevisionConflict,
-  JobFieldsConflict,
   type TrackerFailure,
 } from '../contracts/errors'
 
@@ -95,8 +94,6 @@ export function trackerProcessError(
     return new TrackerProcessError(
       '相关记录正在更新，本次操作未完成，请稍后重试。',
     )
-  if (error.message === 'job_fields_conflict')
-    return new JobFieldsConflict(cause)
   if (error.message === 'workflow_revision_conflict')
     return new WorkflowRevisionConflict(cause)
 

@@ -4,15 +4,7 @@ import type { JobApplication } from './jobs'
 
 export type JobDeletionTarget = Pick<
   JobApplication,
-  | 'id'
-  | 'user_id'
-  | 'company'
-  | 'position'
-  | 'created_at'
-  | 'updated_at'
-  | 'workflow_revision'
-  | 'primary_submission_id'
-  | 'material_updated_at'
+  'id' | 'user_id' | 'company' | 'position'
 > & { scope: TrackerAccountScope }
 
 export type JobFieldsPatch = Partial<
@@ -40,10 +32,6 @@ export type EditableJobFields = Partial<
   >
 >
 
-export type JobPatchFactory = (
-  job: Readonly<JobApplication>,
-) => EditableJobFields
-
 export type CreateJobInput = Omit<
   JobApplication,
   | 'id'
@@ -60,8 +48,8 @@ export type CreateJobInput = Omit<
 
 export type TimelineNoteCommand =
   | { kind: 'add'; text: string }
-  | { kind: 'edit'; id: string; text: string; original: string }
-  | { kind: 'remove'; notes: ReadonlyMap<string, string> }
+  | { kind: 'edit'; id: string; text: string }
+  | { kind: 'remove'; notes: ReadonlySet<string> }
 
 // 这些字段共同构成一个流程快照。摘要修订只能用于核对来源，不得替换已加载正文的修订。
 export const WORKFLOW_FIELDS = [

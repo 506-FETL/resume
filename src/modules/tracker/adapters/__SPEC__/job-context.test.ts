@@ -53,7 +53,7 @@ it('岗位上下文区分无权限、准备简历不可用、尚未绑定和已�
   expect(await readJobContextDescription(await readJobContext(id))).toBe('')
 })
 
-it('描述延后读取，失败后重试共用同一请求，必须核对绑定简历', async () => {
+it('描述延后读取，失败后可重试，必须核对绑定简历', async () => {
   result(job)
 
   const context = await readJobContext(id, new AbortController().signal, false)
@@ -65,13 +65,7 @@ it('描述延后读取，失败后重试共用同一请求，必须核对绑定�
   await expect(readJobContextDescription(context)).rejects.toThrow('重试')
   result({ jd_text: '原文' })
 
-  expect(
-    await Promise.all([
-      readJobContextDescription(context),
-      readJobContextDescription(context),
-    ]),
-  ).toEqual(['原文', '原文'])
-
+  await expect(readJobContextDescription(context)).resolves.toBe('原文')
   expect(resolveRequest).toHaveBeenCalledTimes(4)
   expect(db.eq).toHaveBeenLastCalledWith('resume_id', id)
 })
@@ -103,7 +97,7 @@ it('关联先校验云端归属，缺行不通知，成功直接读回岗位及�
   })
 
   expect(db.eq).toHaveBeenCalledWith('resume.user_id', 'owner')
-  expect(notify).toHaveBeenCalledWith('owner', 'jobs')
+  expect(notify).toHaveBeenCalledWith('owner')
 })
 
 it('岗位关联的权限状态优先于不稳定的响应消息', async () => {

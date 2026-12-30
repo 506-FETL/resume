@@ -9,12 +9,13 @@ type SavedMaterial =
       file: File
       resumeId?: never
       versionId?: never
-      sourceUpdatedAt?: never
     }
-  | ({ materialKind: 'platform'; resumeId: string; file?: never } & (
-      | { versionId: number; sourceUpdatedAt?: never }
-      | { versionId?: never; sourceUpdatedAt: string }
-    ))
+  | {
+      materialKind: 'platform'
+      resumeId: string
+      file?: never
+      versionId?: number
+    }
 
 export type SubmissionMaterialInput =
   | SavedMaterial
@@ -23,11 +24,9 @@ export type SubmissionMaterialInput =
       file?: never
       resumeId?: never
       versionId?: never
-      sourceUpdatedAt?: never
     }
 
 export type SubmissionInput = SubmissionMaterialInput & {
-  expectedWorkflowRevision: number
   id: string
   jobId: string
   submittedOn: string | null
@@ -38,15 +37,12 @@ export type SubmissionInput = SubmissionMaterialInput & {
 export type SubmissionTarget = {
   jobId: string
   requestId: string
-} & (
-  | { correctingRecord?: undefined; expectedWorkflowRevision: number }
-  | { correctingRecord: JobSubmission; expectedWorkflowRevision?: never }
-)
+  correctingRecord?: JobSubmission
+}
 
 export type SubmissionCorrection = {
   jobId: string
   reason: string
-  expectedSupplementedAt: string | null
 } & SavedMaterial
 
 export interface JobSubmission {

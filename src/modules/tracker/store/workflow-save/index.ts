@@ -7,11 +7,8 @@ import { createWorkflowDrafts } from '@/modules/tracker/application/commands/wor
 import { createFieldWrites } from '@/modules/tracker/application/commands/field-writes'
 import { createSubmissionActions } from '@/modules/tracker/application/commands/submission-actions'
 import { createWorkflowActions } from '@/modules/tracker/application/commands/workflow-actions'
-import { createJobDetails } from '@/modules/tracker/application/queries/job-details'
 import { createJobPages } from '@/modules/tracker/application/queries/job-pages'
 import { createJobLifecycle } from '@/modules/tracker/application/commands/job-lifecycle'
-
-export { SubmissionRefreshError } from '@/modules/tracker/application/workflow/errors'
 
 // 页面级队列不依赖 Drawer 挂载。整行 API 响应只接纳本次提交的字段。
 export function createTrackerPersistence(
@@ -20,13 +17,12 @@ export function createTrackerPersistence(
 ) {
   const core = createPersistenceRuntime(get, set)
   const drafts = createWorkflowDrafts(core)
-  const writes = createFieldWrites(core, drafts)
+  const writes = createFieldWrites(core)
 
   return {
     ...createSubmissionActions(core, drafts, writes),
     ...createWorkflowActions(core, drafts, writes),
     ...createJobPages(core),
-    ...createJobLifecycle(core, drafts),
-    ...createJobDetails(core),
+    ...createJobLifecycle(core),
   }
 }

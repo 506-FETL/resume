@@ -1,3 +1,4 @@
+import { useCompanyGroups } from '@/modules/tracker/flows/use-company-reads'
 import { isTerminalStatus } from '@/modules/tracker/domain/process/status'
 import { MoreJobs } from '../../../more-jobs'
 import { useJobWindow } from '@/pages/tracker/hooks/use-job-window'
@@ -50,7 +51,7 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
     selectAll,
     changeJobStatus,
     saveJobFields,
-    deleteJob,
+    deleteJobs,
     sortBy,
     sortDir,
     setSort,
@@ -63,7 +64,7 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
       selectAll: state.selectAll,
       changeJobStatus: state.changeJobStatus,
       saveJobFields: state.saveJobFields,
-      deleteJob: state.deleteJob,
+      deleteJobs: state.deleteJobs,
       sortBy: state.sortBy,
       sortDir: state.sortDir,
       setSort: state.setSort,
@@ -79,6 +80,7 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
   } | null>(null)
 
   const { rows, ...page } = useJobWindow(jobs)
+  const groups = useCompanyGroups(rows, groupByCompany)
 
   const allSelected =
     scopeComplete &&
@@ -122,7 +124,7 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
 
   const handleDelete = async (job: JobDeletionTarget) => {
     try {
-      await deleteJob(job)
+      await deleteJobs([job])
       toast.success('已删除')
     } catch (error) {
       if (isTrackerAccountScopeError(error)) return
@@ -140,7 +142,7 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
       const next = !job.archived
 
       try {
-        await saveJobFields(job.id, { archived: next }, job)
+        await saveJobFields(job.id, { archived: next })
       } catch (error) {
         if (isTrackerAccountScopeError(error)) return
 
@@ -239,7 +241,12 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
                           colSpan={isSelectMode ? 7 : 6}
                           className='px-4 py-3'
                         >
-                          <CompanyGroupTitle job={job} />
+                          <CompanyGroupTitle
+                            job={job}
+                            facts={groups.data?.get(job.tracker_company_id)}
+                            failed={groups.isError}
+                            onRetry={() => groups.refetch()}
+                          />
                         </td>
                       </PresenceTableRow>,
                     ]

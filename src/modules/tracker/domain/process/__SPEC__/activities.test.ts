@@ -106,7 +106,6 @@ test('只有新增笔记分配编号和时间，修改和删除均按原文核�
     {
       kind: 'edit',
       id: note.id,
-      original: note.label,
       text: ' 明天联系 ',
     },
     stamp,
@@ -120,7 +119,7 @@ test('只有新增笔记分配编号和时间，修改和删除均按原文核�
       edited,
       {
         kind: 'remove',
-        notes: new Map([[note.id, '明天联系']]),
+        notes: new Set([note.id]),
       },
       stamp,
     ),
@@ -129,17 +128,16 @@ test('只有新增笔记分配编号和时间，修改和删除均按原文核�
   expect(stamp).toHaveBeenCalledOnce()
 })
 
-test('拒绝空白、已被修改的笔记和伪装成笔记的流程事件，批删不能部分生效', () => {
+test('拒绝空白、已删除的笔记和伪装成笔记的流程事件，批删不能部分生效', () => {
   const rows = [event, note]
   const stamp = vi.fn()
 
-  const edit = (id: string, original: string) =>
+  const edit = (id: string) =>
     changeTimelineNotes(
       rows,
       {
         kind: 'edit',
         id,
-        original,
         text: '覆盖',
       },
       stamp,
@@ -149,18 +147,10 @@ test('拒绝空白、已被修改的笔记和伪装成笔记的流程事件，�
     changeTimelineNotes(rows, { kind: 'add', text: '  ' }, stamp),
   ).toThrow('请输入笔记内容')
 
-  expect(() => edit(note.id, '旧内容')).toThrow('笔记已变化')
-  expect(() => edit(event.id, event.label)).toThrow('笔记已变化')
-  expect(() => edit('deleted', '已删除')).toThrow('笔记已变化')
+  expect(() => edit(event.id)).toThrow('笔记已变化')
+  expect(() => edit('deleted')).toThrow('笔记已变化')
 
-  for (const notes of [
-    new Map<string, string>(),
-    new Map([[note.id, '旧内容']]),
-    new Map([
-      [note.id, note.label],
-      [event.id, event.label],
-    ]),
-  ]) {
+  for (const notes of [new Set<string>(), new Set([note.id, event.id])]) {
     expect(() =>
       changeTimelineNotes(rows, { kind: 'remove', notes }, stamp),
     ).toThrow('记录已变化')

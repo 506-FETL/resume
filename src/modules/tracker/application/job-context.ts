@@ -1,5 +1,5 @@
 import { TrackerProcessError } from '../contracts/errors'
-import type { AccountGuard, TrackerAccountScope } from '../contracts/account'
+import type { AccountGuard } from '../contracts/account'
 import type { JobContext } from '../contracts/job-reference'
 
 export interface JobContextRepository {
@@ -51,11 +51,6 @@ export function createJobContext({
   jobs,
   jobsChanged,
 }: JobContextPorts) {
-  const descriptions = new WeakMap<
-    JobContext,
-    { scope: TrackerAccountScope; request: Promise<string> }
-  >()
-
   async function readJobContext(
     jobId: string,
     signal?: AbortSignal,
@@ -144,29 +139,15 @@ export function createJobContext({
 
     if (!context.resumeId) throw new Error('还没有准备中的简历')
 
-    const cached = descriptions.get(context)
+    const text = await jobs.description(
+      context.userId,
+      context.id,
+      context.resumeId,
+    )
 
-    if (cached?.scope === scope) return cached.request
+    if (text === null) throw new Error('岗位描述读取失败，请重试。')
 
-    const request: Promise<string> = jobs
-      .description(context.userId, context.id, context.resumeId)
-      .then((text) => {
-        account.assertTrackerAccountScope(scope)
-
-        if (text === null) throw new Error('岗位描述读取失败，请重试。')
-
-        return text
-      })
-      .catch((error: unknown) => {
-        if (descriptions.get(context)?.request === request)
-          descriptions.delete(context)
-
-        throw error
-      })
-
-    descriptions.set(context, { scope, request })
-
-    return request
+    return text
   }
 
   return { readJobContext, bindJobResume, readJobContextDescription }

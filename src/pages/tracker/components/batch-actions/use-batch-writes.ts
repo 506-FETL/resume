@@ -1,7 +1,3 @@
-import {
-  decideJobTransition,
-  jobDeletionBatches,
-} from '@/modules/tracker/domain/process/workflow'
 import { useState } from 'react'
 import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
 import useTrackerStore from '../../store'
@@ -48,101 +44,64 @@ export function useBatchWrites(exit: () => void) {
 
     if (busy || !targets.length) return
 
-    const guided =
-      operation === 'delete' || operation === 'archive'
-        ? []
-        : targets.filter(
-            (job) => decideJobTransition(job, operation).kind !== 'change',
-          )
-
-    const waiting = new Set(guided)
-    const blocked = new Set<string>()
-    const failures = new Map<string, unknown>()
-
-    const write = async (job: (typeof targets)[number]) => {
-      const { id, workflow_revision } = job
-
-      assertTrackerAccountScope(scope)
-
-      try {
-        if (operation === 'delete') {
-          if (blocked.has(id))
-            throw new Error('转岗尚未确认删除，已保留来源职位。')
-
-          await state.deleteJob(captureJobDeletion(job, scope))
-        } else if (operation === 'archive')
-          await state.saveJobFields(id, { archived: true }, job)
-        else await state.changeJobStatus(id, operation, {}, workflow_revision)
-      } catch (error) {
-        if (isTrackerAccountScopeError(error)) throw error
-
-        failures.set(id, error)
-
-        if (job.referred_from_job_id) blocked.add(job.referred_from_job_id)
-      }
-    }
-
     setBusy(true)
 
     try {
+      if (operation === 'delete') {
+        await state.deleteJobs(
+          targets.map((job) => captureJobDeletion(job, scope)),
+        )
+
+        assertTrackerAccountScope(scope)
+        exit()
+        toast.success('已删除 ' + targets.length + ' 个职位')
+
+        return
+      }
+
+      const failed = new Set<string>()
+      let reason: unknown
+
       await state.runJobBatch(async () => {
-        const batches =
-          operation === 'delete'
-            ? jobDeletionBatches(targets)
-            : [targets.filter((job) => !waiting.has(job))]
+        for (const job of targets) {
+          assertTrackerAccountScope(scope)
 
-        for (const batch of batches) {
-          const queue = batch.values()
+          try {
+            if (operation === 'archive')
+              await state.saveJobFields(job.id, { archived: true })
+            else {
+              await state.changeJobStatus(
+                job.id,
+                operation,
+                {},
+                job.workflow_revision,
+              )
 
-          const worker = async () => {
-            for (const job of queue) await write(job)
+              if (
+                useTrackerStore.getState().jobs.find((row) => row.id === job.id)
+                  ?.status !== operation
+              )
+                failed.add(job.id)
+            }
+          } catch (error) {
+            if (isTrackerAccountScopeError(error)) throw error
+
+            reason ??= error
+            failed.add(job.id)
           }
-
-          await Promise.all(
-            Array.from({ length: Math.min(4, batch.length) }, worker),
-          )
         }
-
-        for (const job of guided) await write(job)
       })
 
       assertTrackerAccountScope(scope)
 
-      const latest = useTrackerStore.getState()
+      if (!failed.size) exit()
+      else {
+        useTrackerStore.setState({ isSelectMode: true, selectedIds: failed })
 
-      const remaining = new Set(
-        latest.jobs
-          .filter(
-            (row) =>
-              selectedIds.has(row.id) &&
-              (operation === 'delete'
-                ? true
-                : operation === 'archive'
-                  ? !row.archived
-                  : row.status !== operation),
-          )
-          .map((row) => row.id),
-      )
-
-      if (remaining.size)
-        useTrackerStore.setState({ isSelectMode: true, selectedIds: remaining })
-      else exit()
-
-      if (failures.size)
-        toast.error(`${failures.size} 个职位未确认完成`, {
-          description:
-            operation === 'delete'
-              ? [
-                  ...new Set(
-                    [...failures.values()].map((error) =>
-                      getTrackerErrorMessage(error),
-                    ),
-                  ),
-                ].join(' ')
-              : getTrackerErrorMessage(failures.values().next().value),
+        toast.error(failed.size + ' 个职位未确认完成', {
+          description: getTrackerErrorMessage(reason),
         })
-      else if (operation === 'delete')
-        toast.success(`已删除 ${targets.length} 个职位`)
+      }
     } catch (error) {
       if (isTrackerAccountScopeCurrent(scope))
         toast.error('批量操作失败', {

@@ -15,7 +15,6 @@ import {
 } from '../account-scope'
 import { companyJobsChanged } from '../company-reads'
 import { WORKFLOW_SAVE_DELAY } from './values'
-import { rejectedSubmission } from './errors'
 
 export function createPersistenceRuntime(
   get: PersistenceGet,
@@ -35,7 +34,6 @@ export function createPersistenceRuntime(
     isTrackerAccountScopeCurrent,
     createTrackerAccountGuard,
     companyJobsChanged,
-    rejectedSubmission,
     ...workflowReads,
     ...workflowCommands,
   })

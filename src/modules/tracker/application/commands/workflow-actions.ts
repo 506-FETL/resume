@@ -1,9 +1,7 @@
-import { WorkflowRevisionConflict } from '../../contracts/errors'
 import { trackerBusinessDate } from '../../contracts/follow-up'
 import type { PersistenceRuntime } from '../workflow/runtime'
 import type { WorkflowDrafts } from './workflow-drafts'
 import type { FieldWrites } from './field-writes'
-import type { JobFieldsPatch, JobPatchFactory } from '../workflow/types'
 import type {
   ApplicationStatus,
   InterviewSubStage,
@@ -11,7 +9,6 @@ import type {
 } from '@/modules/tracker/contracts/jobs'
 import {
   assertWorkflowRevision,
-  storedWorkflowRevision,
   type EditableJobFields,
   type TimelineNoteCommand,
 } from '../../contracts/commands'
@@ -31,7 +28,7 @@ export function createWorkflowActions(
   drafts: WorkflowDrafts,
   writes: FieldWrites,
 ) {
-  const { find, runtimeFor, runtimes, isLive, enqueue, requestFlush } = core
+  const { find, runtimeFor, runtimes, enqueue } = core
 
   const { persistDirty, editWorkflow, flushWorkflow } = drafts
   const { writePatch } = writes
@@ -54,15 +51,13 @@ export function createWorkflowActions(
       }),
     saveJobFields: (
       id: string,
-      patch: EditableJobFields | JobPatchFactory,
-      expected: number | JobFieldsPatch | undefined = find(id),
+      changes: EditableJobFields,
+      expected?: number,
     ) =>
       enqueue(id, (runtime) => {
         const job = find(id)!
 
         if (typeof expected === 'number') assertWorkflowRevision(job, expected)
-
-        const changes = typeof patch === 'function' ? patch(job) : patch
 
         if (
           'status' in changes ||
@@ -72,67 +67,31 @@ export function createWorkflowActions(
         )
           throw new Error('流程状态和内容必须使用流程保存动作')
 
-        return writePatch(
-          id,
-          runtime,
-          changes,
-          typeof expected === 'object' ? expected : undefined,
-        )
+        return writePatch(id, runtime, changes)
       }),
-    // 推进、恢复与首次投递都要先确认自己的草稿。弹窗不能占住保存队列。
     prepareWorkflowCommand: async (id: string) => {
-      const scope = core.ports.getTrackerAccountScope()
-      const before = find(id)
+      const runtime = runtimeFor(id)
 
-      if (!before) throw new Error('该职位已删除或不可用')
+      if (runtime.deleting) throw new Error('该职位正在删除')
 
-      const snapshot = {
-        status: before.status,
-        archived: before.archived ?? false,
-        revision: storedWorkflowRevision(before.workflow_revision),
-      }
+      await flushWorkflow(id)
 
-      const runtime = runtimes.get(id)
+      const job = find(id)
 
-      if (runtime?.deleting) throw new Error('该职位正在删除')
-      if (!runtime?.dirty.size) return snapshot
-
-      const receipt = await flushWorkflow(id)
-
-      core.ports.assertTrackerAccountScope(scope)
-
-      const current = find(id)
-
-      if (!current || !isLive(id, runtime) || runtime.deleting)
+      if (!job || !core.isLive(id, runtime))
         throw new Error('该职位已删除或不可用')
-      if (runtime.dirty.size)
-        throw new Error('有新的修改尚未保存，请稍后再操作')
+      if (runtime.draft) throw new Error('有新的修改尚未保存，请稍后再操作')
 
-      // 不采纳列表刷新或另一项操作带来的修订，只有自己的保存回执可以推进本次操作。
-      const revision = receipt ?? snapshot.revision
-
-      assertWorkflowRevision(current, revision)
-
-      if (
-        current.status !== before.status ||
-        (current.archived ?? false) !== snapshot.archived ||
-        current.has_submission !== before.has_submission
-      )
-        throw new WorkflowRevisionConflict()
-
-      return { ...snapshot, revision }
+      return {
+        status: job.status,
+        archived: job.archived ?? false,
+        revision: job.workflow_revision,
+      }
     },
     flushWorkflow,
     retryWorkflow: flushWorkflow,
     hasPendingWorkflow: () =>
-      [...runtimes].some(
-        ([id, runtime]) =>
-          isLive(id, runtime) &&
-          !runtime.deleting &&
-          (runtime.dirty.size > 0 ||
-            runtime.inFlight.has('stage_details') ||
-            runtime.inFlight.has('interview_sub_stages')),
-      ),
+      [...runtimes.values()].some((job) => job.draft || job.saving),
     flushPendingWorkflows: () =>
       Promise.allSettled([...runtimes.keys()].map(flushWorkflow)),
     changeJobStatus: (
@@ -151,11 +110,9 @@ export function createWorkflowActions(
           throw new Error('附加字段不能覆盖流程状态、内容或活动')
 
         // 在同一串行任务内刷新，不能 enqueue 后再 await 自己后面的队列。
-        requestFlush(runtime)
         await persistDirty(id, runtime)
-        runtime.flushVersions = {}
 
-        if (!isLive(id, runtime)) throw new Error('该职位已删除或不可用')
+        if (!core.isLive(id, runtime)) throw new Error('该职位已删除或不可用')
 
         const job = find(id)!
 

@@ -4,18 +4,10 @@ import type { TrackerAccountScope } from '@/modules/tracker/contracts/account'
 
 export type { TrackerAccountScope } from '@/modules/tracker/contracts/account'
 
-function readAccountScope(): TrackerAccountScope {
-  const { userId, accountRevision } = accountIdentity.getState()
+let scope: TrackerAccountScope = { userId: accountIdentity.getState().userId }
 
-  return { userId, generation: accountRevision }
-}
-
-let scope = readAccountScope()
-
-// 同账号刷新令牌继续复用引用，切号使用身份模块的唯一修订号。
 accountIdentity.subscribe((state, previous) => {
-  if (state.accountRevision !== previous.accountRevision)
-    scope = readAccountScope()
+  if (state.userId !== previous.userId) scope = { userId: state.userId }
 })
 
 export const getTrackerAccountScope = () => scope
@@ -30,17 +22,12 @@ export function captureJobDeletion(
     user_id: job.user_id,
     company: job.company,
     position: job.position,
-    created_at: job.created_at,
-    updated_at: job.updated_at,
-    workflow_revision: job.workflow_revision,
-    primary_submission_id: job.primary_submission_id,
-    material_updated_at: job.material_updated_at,
   }
 }
 
 export function subscribeTrackerAccountScope(listener: () => void) {
   return accountIdentity.subscribe((current, previous) => {
-    if (current.accountRevision !== previous.accountRevision) listener()
+    if (current.userId !== previous.userId) listener()
   })
 }
 

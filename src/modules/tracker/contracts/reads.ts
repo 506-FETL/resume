@@ -56,11 +56,6 @@ export interface TrackerCursor {
 
 export type JobDetailField = 'contacts' | 'jd_text'
 
-export type JobDetails = Pick<
-  JobApplication,
-  JobDetailField | 'jd_updated_at' | 'source'
->
-
 export type JobApplicationProgress = Pick<
   JobApplication,
   | 'status'

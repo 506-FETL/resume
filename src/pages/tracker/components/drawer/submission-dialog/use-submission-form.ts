@@ -1,35 +1,27 @@
 import { trackerBusinessDate } from '@/modules/tracker/contracts/follow-up'
 import type { SubmissionFormProps } from './types'
-import type {
-  JobSubmission,
-  SubmissionMaterialKind,
-} from '@/modules/tracker/contracts/submissions'
+import type { SubmissionMaterialKind } from '@/modules/tracker/contracts/submissions'
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
-import { openSubmission } from '@/modules/tracker/flows/submission'
-import type { SubmissionResult } from '@/modules/tracker/application/commands/submission-session'
 import {
-  usePendingSubmissions,
-  type FormDraft,
-} from '../../../store/pending-submissions'
+  saveSubmission,
+  type SubmissionDraft,
+} from '@/modules/tracker/flows/submission'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
+import { toast } from 'sonner'
 import type { TrackerOption } from '../../../lib/use-tracker-options'
 import { useTrackerResumeName } from '../../../lib/resume-resources'
 import useTrackerStore from '../../../store'
 
+type FormDraft = Omit<SubmissionDraft, 'versionId'> & {
+  pickedName: string
+  version?: TrackerOption
+}
+
 export function useSubmissionForm({ onClose, ...target }: SubmissionFormProps) {
   const { jobId, correctingRecord } = target
   const correcting = Boolean(correctingRecord)
-
-  const [previous] = useState(() => {
-    const pending = usePendingSubmissions.getState()[jobId]
-
-    return pending?.target.correctingRecord?.id === correctingRecord?.id
-      ? pending
-      : undefined
-  })
-
-  const [session] = useState(() => previous?.session ?? openSubmission(target))
 
   const reduce = useReducedMotion()
   const returnFocusRef = useRef(document.activeElement)
@@ -49,18 +41,15 @@ export function useSubmissionForm({ onClose, ...target }: SubmissionFormProps) {
     state.jobs.find((row) => row.id === jobId),
   )
 
-  const [draft, setDraft] = useState<FormDraft>(
-    () =>
-      previous?.draft ?? {
-        kind: correcting ? 'platform' : 'pending',
-        resumeId: job?.resume_id ?? '',
-        pickedName: '',
-        date: trackerBusinessDate(new Date()),
-        channel: '',
-        note: '',
-        reason: '',
-      },
-  )
+  const [draft, setDraft] = useState<FormDraft>(() => ({
+    kind: correcting ? 'platform' : 'pending',
+    resumeId: job?.resume_id ?? '',
+    pickedName: '',
+    date: trackerBusinessDate(new Date()),
+    channel: '',
+    note: '',
+    reason: '',
+  }))
 
   const update = (fields: Partial<FormDraft>) =>
     setDraft((current) => ({ ...current, ...fields }))
@@ -71,49 +60,34 @@ export function useSubmissionForm({ onClose, ...target }: SubmissionFormProps) {
   )
 
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(previous?.message ?? null)
+  const [error, setError] = useState<string | null>(null)
 
-  const [issue, setIssue] = useState<'uncertain' | 'revision-conflict' | null>(
-    previous ? 'uncertain' : null,
-  )
-
-  const [savedRecord, setSavedRecord] = useState<JobSubmission | null>(null)
-
-  const run = async (command: () => Promise<SubmissionResult>) => {
+  async function save() {
     if (!job || busy) return
 
     setBusy(true)
     setError(null)
 
     try {
-      const result = await command()
-
-      if (result.kind === 'stale') return
-
-      usePendingSubmissions.setState({
-        [jobId]:
-          result.kind === 'uncertain'
-            ? {
-                target: previous?.target ?? target,
-                session,
-                draft,
-                message: result.message,
-              }
-            : undefined,
+      await saveSubmission(target, {
+        ...draft,
+        versionId: draft.version?.value ?? '',
       })
-
-      setIssue(
-        result.kind === 'uncertain' || result.kind === 'revision-conflict'
-          ? result.kind
-          : null,
-      )
-
-      if ('record' in result) setSavedRecord(result.record)
-      if (result.kind === 'saved') close()
-      else setError(result.message)
-    } finally {
+    } catch (cause) {
+      setError(getTrackerErrorMessage(cause, '保存失败，请重试'))
       setBusy(false)
+
+      return
     }
+
+    close()
+
+    useTrackerStore
+      .getState()
+      .refreshSubmissionJob(jobId)
+      .catch(() => {
+        toast.warning('投递已保存，职位进度读取失败，请刷新查看。')
+      })
   }
 
   return {
@@ -142,14 +116,6 @@ export function useSubmissionForm({ onClose, ...target }: SubmissionFormProps) {
     busy,
     error,
     setError,
-    uncertain: issue === 'uncertain',
-    revisionConflict: issue === 'revision-conflict',
-    savedRecord,
-    refreshSaved: () => run(session.refresh),
-    save: () =>
-      run(() =>
-        session.save({ ...draft, versionId: draft.version?.value ?? '' }),
-      ),
-    query: () => run(session.query),
+    save,
   }
 }

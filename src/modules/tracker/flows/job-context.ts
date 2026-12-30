@@ -17,5 +17,5 @@ export const { readJobContext, readJobContextDescription, bindJobResume } =
       createTrackerAccountGuard,
       getTrackerAccountScope,
     },
-    jobsChanged: (owner) => notifyWorkspaceChanges(owner, 'jobs'),
+    jobsChanged: notifyWorkspaceChanges,
   })

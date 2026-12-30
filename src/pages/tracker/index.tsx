@@ -82,7 +82,7 @@ function TrackerContent() {
 
     const store = useTrackerStore.getState()
     const scope = store.accountScope
-    const key = JSON.stringify([scope.generation, routeJobId, routeTab])
+    const key = JSON.stringify([scope.userId, routeJobId, routeTab])
 
     if (!scope.userId || openedRouteRef.current === key) return
 
@@ -157,9 +157,7 @@ function TrackerContent() {
   const complete = useTrackerStore((state) => state.scopeComplete)
   const overview = useTrackerOverview()
 
-  const noArchives = useTrackerStore(
-    (state) => state.historyCounts?.archivedTotal === 0 && !state.countsError,
-  )
+  const noArchives = overview.archivedCount === 0 && !overview.countsError
 
   const visibleCount = complete
     ? visibleJobs.length
@@ -344,7 +342,7 @@ function Tracker() {
   const scope = useTrackerStore((state) => state.accountScope)
 
   // 账号切换时丢弃局部表单、确认框和退出动画中的旧内容。
-  return <TrackerContent key={scope.generation} />
+  return <TrackerContent key={scope.userId} />
 }
 
 export default memo(Tracker)

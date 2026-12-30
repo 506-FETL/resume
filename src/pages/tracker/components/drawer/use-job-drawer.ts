@@ -36,7 +36,7 @@ export function useJobDrawer() {
     closeJobDrawer,
     changeJobStatus,
     saveJobFields,
-    deleteJob,
+    deleteJobs,
     flushWorkflow,
   } = useTrackerStore(
     useShallow((state) => ({
@@ -45,7 +45,7 @@ export function useJobDrawer() {
       closeJobDrawer: state.closeJobDrawer,
       changeJobStatus: state.changeJobStatus,
       saveJobFields: state.saveJobFields,
-      deleteJob: state.deleteJob,
+      deleteJobs: state.deleteJobs,
       flushWorkflow: state.flushWorkflow,
     })),
   )
@@ -201,7 +201,7 @@ export function useJobDrawer() {
     setConfirmOpen(false)
 
     try {
-      await deleteJob(deleteTarget)
+      await deleteJobs([deleteTarget])
       toast.success('已删除该职位')
     } catch (error) {
       if (isTrackerAccountScopeError(error)) return
@@ -218,7 +218,7 @@ export function useJobDrawer() {
     const next = !selectedJob.archived
 
     try {
-      await saveJobFields(selectedJob.id, { archived: next }, selectedJob)
+      await saveJobFields(selectedJob.id, { archived: next })
     } catch (error) {
       if (isTrackerAccountScopeError(error)) return
 

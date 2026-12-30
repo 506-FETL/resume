@@ -7,7 +7,7 @@ import {
   SearchX,
   TriangleAlert,
 } from 'lucide-react'
-import { useShallow } from 'zustand/react/shallow'
+import { useTrackerOverview } from '../../hooks/use-tracker-overview'
 import { Button } from '@/components/ui/button'
 import { useTrackerFilterActions } from '../../hooks/use-tracker-filter-actions'
 import useTrackerStore from '../../store'
@@ -18,12 +18,8 @@ interface TrackerPageStateProps {
 }
 
 export function TrackerPageState({ mode, onRetry }: TrackerPageStateProps) {
-  const { error, archivedTotal } = useTrackerStore(
-    useShallow((state) => ({
-      error: state.error,
-      archivedTotal: state.historyCounts?.archivedTotal,
-    })),
-  )
+  const error = useTrackerStore((state) => state.error)
+  const { archivedCount: archivedTotal } = useTrackerOverview()
 
   const { focusSearchInput, clearSearchAndFilters, setShowArchived } =
     useTrackerFilterActions()

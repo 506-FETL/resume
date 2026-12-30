@@ -131,9 +131,6 @@ export interface TrackerCompany {
 
 export interface ReopenProcessInput {
   jobId: string
-  eventId: string
-  expectedRevision: number
-  expectedArchived: boolean
   target: 'assessment' | 'screen' | 'written' | 'interview'
   date: string
   reason: string

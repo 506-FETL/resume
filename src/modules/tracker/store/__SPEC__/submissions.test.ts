@@ -29,7 +29,6 @@ const api = vi.hoisted(() => ({
   listJobSubmissionRevisions: vi.fn(),
   recordJobSubmission: vi.fn(),
   readJobWorkflow: vi.fn(),
-  getCompanyDetailField: vi.fn(),
   getCompanyProgressById: vi.fn(),
 
   reopenTrackerProcess: vi.fn(),
@@ -77,7 +76,6 @@ const input: SubmissionInput = {
   channel: null,
   note: null,
   materialKind: 'pending',
-  expectedWorkflowRevision: 1,
 }
 
 beforeEach(() => {
@@ -104,12 +102,73 @@ afterEach(() => {
   store.setState(store.getInitialState(), true)
 })
 
-test('投递写入只刷新流程，不覆盖其他字段，刷新失败返回已经保存的记录', async () => {
-  api.getCompanyProgressById.mockResolvedValueOnce(
-    job('a', { status: 'applied', has_submission: true, position: '旧岗位' }),
+test('从卡片投递后再开抽屉仍能加载岗位说明和联系人', async () => {
+  store.setState({ jobs: [job('a', { workflowLoaded: false })] })
+
+  api.readJobWorkflow.mockResolvedValueOnce(
+    job('a', {
+      status: 'applied',
+      has_submission: true,
+      contacts: [],
+      jd_text: '岗位要求',
+    }),
   )
 
+  await state().recordSubmission(input)
+  await state().refreshSubmissionJob('a')
+  await state().ensureJobLoaded('a')
+  expect(state().jobs[0]).toMatchObject({ contacts: [], jd_text: '岗位要求' })
+})
+
+test('联系人保存后切换筛选再返回，新增联系人保留刚保存的修改', async () => {
+  const old = { id: '1', name: '甲', role: '', channel: '', note: '' }
+  const edited = { ...old, name: '甲改名' }
+  const extra = { ...old, id: '2', name: '乙' }
+  let saved = job('a', { contacts: [old] })
+
+  store.setState({ jobs: [] })
+
+  api.getTrackerJobPage.mockImplementation(async () => [
+    job('a', { workflowLoaded: false, updated_at: saved.updated_at }),
+  ])
+
+  api.readJobWorkflow.mockImplementation(async () => saved)
+
+  api.updateCompany.mockImplementation(
+    async (_, patch) =>
+      (saved = { ...saved, ...patch, updated_at: '2026-11-12T00:00:00Z' }),
+  )
+
+  await state().ensureJobsView('list')
+  await state().ensureJobLoaded('a')
+  await state().saveJobFields('a', { contacts: [edited] })
+
+  for (const keyword of ['工程师', '']) {
+    state().setSearchKeyword(keyword)
+    await state().ensureJobsView('list')
+  }
+
+  await state().ensureJobLoaded('a')
+
+  await state().saveJobFields('a', {
+    contacts: [...state().jobs[0].contacts!, extra],
+  })
+
+  expect(saved.contacts).toEqual([edited, extra])
+})
+
+test('投递写入和刷新分开，刷新失败不重新提交，也不覆盖其他字段', async () => {
+  api.getCompanyProgressById.mockResolvedValueOnce({
+    status: 'applied',
+    has_submission: true,
+    workflow_revision: 2,
+    stage_details: [],
+    activities: [],
+    interview_sub_stages: [],
+  })
+
   expect(await state().recordSubmission(input)).toEqual(record)
+  await state().refreshSubmissionJob('a')
 
   expect(state().jobs[0]).toMatchObject({
     position: '工程师',
@@ -119,13 +178,9 @@ test('投递写入只刷新流程，不覆盖其他字段，刷新失败返回�
 
   api.getCompanyProgressById.mockRejectedValueOnce(Error('读取失败'))
 
-  await expect(state().recordSubmission(input)).rejects.toMatchObject({
-    name: 'SubmissionRefreshError',
-    submission: record,
-  })
-
+  await expect(state().refreshSubmissionJob('a')).rejects.toThrow('读取失败')
   await state().refreshSubmissionJob('a')
-  expect(api.recordJobSubmission).toHaveBeenCalledTimes(2)
+  expect(api.recordJobSubmission).toHaveBeenCalledOnce()
 })
 
 test('保存草稿失败时不提交投递记录', async () => {
@@ -204,7 +259,11 @@ test('岗位说明失败可重试，命中后复用', async () => {
   expect(api.getJobSubmissionJd).toHaveBeenCalledTimes(2)
 })
 
-test('重新分配公司和恢复流程分别接纳事务内的字段', async () => {
+test('重新分配公司和恢复流程只合并返回字段，卡片仍需加载详情', async () => {
+  store.setState({
+    jobs: [job('a', { workflowLoaded: false, status: 'rejected' })],
+  })
+
   api.updateCompany.mockResolvedValue(
     job('a', {
       tracker_company_id: 'new',
@@ -213,11 +272,7 @@ test('重新分配公司和恢复流程分别接纳事务内的字段', async ()
     }),
   )
 
-  await state().saveJobFields(
-    'a',
-    { tracker_company_id: 'new' },
-    { tracker_company_id: 'company' },
-  )
+  await state().saveJobFields('a', { tracker_company_id: 'new' })
 
   expect(api.updateCompany).toHaveBeenCalledWith(
     'a',
@@ -232,59 +287,54 @@ test('重新分配公司和恢复流程分别接纳事务内的字段', async ()
     tracker_company_id: 'new',
   })
 
-  api.reopenTrackerProcess.mockResolvedValue(job('a', { status: 'screen' }))
+  api.reopenTrackerProcess.mockResolvedValue({
+    status: 'screen',
+    workflow_revision: 2,
+  })
 
   await state().reopenProcess({
     jobId: 'a',
-    eventId: 'event',
-    expectedRevision: 1,
-    expectedArchived: false,
     target: 'screen',
     date: '2026-10-02',
     reason: '沟通恢复',
   })
 
-  expect(state().jobs[0]).toMatchObject({ company: '新公司', status: 'screen' })
+  expect(state().jobs[0]).toMatchObject({
+    company: '新公司',
+    status: 'screen',
+    workflowLoaded: false,
+  })
 })
 
-test('摘要按需补齐流程与独立字段，版本变化时丢弃旧字段并重新读取', async () => {
+test('同一抽屉的一次读请求取齐流程、岗位说明和联系人，失败后可以重试', async () => {
   store.setState({ jobs: [job('a', { workflowLoaded: false })] })
 
-  await Promise.all([
-    state().ensureJobLoaded('a'),
-    state().ensureJobLoaded('a'),
-  ])
+  api.readJobWorkflow
+    .mockRejectedValueOnce(Error('断线'))
+    .mockResolvedValueOnce(job('a', { jd_text: '新版本', contacts: [] }))
 
-  expect(api.getCompanyProgressById).toHaveBeenCalledOnce()
+  const load = () => state().ensureJobLoaded('a')
+
+  await expect(load()).rejects.toThrow('断线')
+  await Promise.all([load(), load()])
+  await load()
+  expect(api.readJobWorkflow).toHaveBeenCalledTimes(2)
 
   expect(state().jobs[0]).toMatchObject({
-    status: 'applied',
     workflowLoaded: true,
+    jd_text: '新版本',
+    contacts: [],
   })
-
-  api.getCompanyDetailField
-    .mockResolvedValueOnce({ jd_text: '旧版本' })
-    .mockResolvedValue({ jd_text: '新版本' })
-
-  const read = () => state().loadJobDetail('a', 'jd_text')
-  const requests = [read(), read()]
-
-  store.setState({ jobs: [{ ...state().jobs[0], updated_at: 'v2' }] })
-  await Promise.all(requests)
-  await read()
-  expect(api.getCompanyDetailField).toHaveBeenCalledTimes(2)
-  expect(state().jobs[0].jd_text).toBe('新版本')
 })
 
-test('按 ID 加载页外职位，删除后不接受迟到结果', async () => {
+test('按 ID 加载页外职位，不会重复读取', async () => {
   api.readJobWorkflow
     .mockResolvedValueOnce(job('b'))
     .mockResolvedValueOnce(null)
 
   const pending = state().ensureJobLoaded('b')
 
-  expect(state().ensureJobLoaded('b')).toBe(pending)
-  await pending
+  await Promise.all([pending, state().ensureJobLoaded('b')])
 
   expect(api.readJobWorkflow).toHaveBeenCalledExactlyOnceWith(
     'b',
@@ -295,12 +345,6 @@ test('按 ID 加载页外职位，删除后不接受迟到结果', async () => {
   expect(api.readJobWorkflow).toHaveBeenCalledOnce()
   expect(state().jobs.map((j) => j.id)).toEqual(['b', 'a'])
   await expect(state().ensureJobLoaded('missing')).rejects.toThrow(/不可用/)
-  api.getCompanyDetailField.mockResolvedValue({ contacts: [] })
-
-  const read = state().loadJobDetail('b', 'contacts')
-
-  state().removeJobs(['b'])
-  await expect(read).rejects.toThrow(/不可用/)
 })
 
 test('状态变更失败不改动原备注和轮次，仅锁住正在切换的岗位', async () => {

@@ -4,24 +4,16 @@ import type {
   SubmissionInput,
 } from '../../contracts/submissions'
 import type { TrackerRequestGuard } from '../../contracts/account'
-import { SubmissionSaveError } from '../../contracts/errors'
+import { TrackerProcessError } from '../../contracts/errors'
 import { invokeSubmission } from './invoke'
 
 export async function recordJobSubmission(
   input: SubmissionInput,
   assertUser?: TrackerRequestGuard,
 ): Promise<JobSubmission> {
-  const { file, expectedWorkflowRevision, ...fields } = input
+  const { file, ...fields } = input
 
-  return invokeSubmission(
-    {
-      ...fields,
-      action: 'record',
-      expected_workflow_revision: expectedWorkflowRevision,
-    },
-    file,
-    assertUser,
-  )
+  return invokeSubmission({ ...fields, action: 'record' }, file, assertUser)
 }
 
 export async function resolveJobSubmission(
@@ -49,19 +41,17 @@ export async function updateJobSubmissionDetails(
   },
   assertUser?: TrackerRequestGuard,
 ): Promise<JobSubmission> {
-  const expected = {
-    submittedOn: record.submitted_on,
-    channel: record.channel,
-    note: record.note,
-  }
-
   const saved = await invokeSubmission(
     {
       action: 'correct-details',
       id: record.id,
-      ownerId: record.user_id,
-      expected,
-      ...fields,
+      reason: fields.reason,
+      submittedOn:
+        fields.submittedOn !== record.submitted_on
+          ? fields.submittedOn
+          : undefined,
+      channel: fields.channel !== record.channel ? fields.channel : undefined,
+      note: fields.note !== record.note ? fields.note : undefined,
     },
     undefined,
     assertUser,
@@ -73,7 +63,7 @@ export async function updateJobSubmissionDetails(
     saved.job_id !== record.job_id ||
     !saved.is_primary
   )
-    throw new SubmissionSaveError('无法确认投递详情，请重新读取。', 'unknown')
+    throw new TrackerProcessError('无法确认投递详情，请重新读取。')
 
   return saved
 }
@@ -92,7 +82,7 @@ export async function correctJobSubmissionMaterial(
   )
 
   if (saved?.id !== id || saved.job_id !== material.jobId || !saved.is_primary)
-    throw new SubmissionSaveError('未能确认投递原件，请重新读取。', 'unknown')
+    throw new TrackerProcessError('未能确认投递原件，请重新读取。')
 
   return saved
 }

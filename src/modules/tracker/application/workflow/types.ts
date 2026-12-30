@@ -1,9 +1,6 @@
+import type { JobFieldsPatch } from '../../contracts/commands'
 import type { FollowUpPeriod } from '../../contracts/follow-up'
-import type {
-  TrackerCounts,
-  TrackerHistoryCounts,
-  TrackerLane,
-} from '../../contracts/reads'
+import type { TrackerLane } from '../../contracts/reads'
 import type {
   JobApplication,
   ViewMode,
@@ -27,7 +24,7 @@ export interface WorkflowSaveState {
   error: string | null
 }
 
-export type { JobFieldsPatch, JobPatchFactory } from '../../contracts/commands'
+export type { JobFieldsPatch } from '../../contracts/commands'
 
 export type WorkflowField = 'stage_details' | 'interview_sub_stages'
 
@@ -45,15 +42,10 @@ export interface PersistenceState {
   sortBy: TrackerSortBy
   sortDir: TrackerSortDir
   viewJobIds: Set<string>
-  baseScopeComplete: boolean
   scopeComplete: boolean
   pageMore: Partial<Record<TrackerLane, boolean>>
   pageLoading: Partial<Record<TrackerLane, boolean>>
   pageErrors: Partial<Record<TrackerLane, string>>
-  historyCounts: TrackerHistoryCounts | null
-  countsKey: string | null
-  counts: TrackerCounts | null
-  countsError: string | null
   resetCompanyOptions: () => void
   rememberJob: (job: JobApplication) => void
   refreshJobCounts: () => Promise<void>
@@ -70,13 +62,8 @@ export interface PersistenceState {
 export interface Runtime {
   tail: Promise<unknown>
   timer: (() => void) | null
-  saveAfter: number
-  flushVersions: Partial<Record<WorkflowField, number>>
-  flushTask: Promise<number | undefined> | null
-  versions: Partial<Record<keyof JobApplication, number>>
-  baseline: JobApplication
-  inFlight: Set<keyof JobApplication>
-  dirty: Set<WorkflowField>
+  draft: JobFieldsPatch | null
+  saving: boolean
   deleting: boolean
 }
 

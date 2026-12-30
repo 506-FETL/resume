@@ -47,7 +47,7 @@ export default function PreparationActions() {
       assertTrackerAccountScope(scope)
 
       if (action === 'customize') {
-        await useTrackerStore.getState().loadJobDetail(job.id, 'jd_text')
+        await useTrackerStore.getState().ensureJobLoaded(job.id)
         assertTrackerAccountScope(scope)
       }
 

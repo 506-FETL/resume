@@ -43,7 +43,6 @@ export default function SubmissionList({
     legacyTriggerRef,
     viewing,
     setViewing,
-    pending,
     formTarget,
     setFormTarget,
     details,
@@ -92,20 +91,10 @@ export default function SubmissionList({
       aria-label={compact ? '投递原件' : '投递详情'}
       className='min-w-0 space-y-4 px-1 py-1 outline-none'
     >
-      {(!compact || pending) && (
+      {!compact && (
         <div className='flex items-center justify-between gap-3'>
-          <h3 className='text-base font-semibold'>
-            {compact ? '投递原件' : '投递详情'}
-          </h3>
-          {pending ? (
-            <Button
-              ref={editTriggerRef}
-              size='sm'
-              onClick={() => setFormTarget(pending.target)}
-            >
-              继续核实
-            </Button>
-          ) : primary ? (
+          <h3 className='text-base font-semibold'>投递详情</h3>
+          {primary ? (
             <Button
               ref={editTriggerRef}
               size='sm'
@@ -134,26 +123,18 @@ export default function SubmissionList({
       )}
       <AnimatedContent
         animationKey={
-          pending
-            ? 'pending'
-            : readError
-              ? 'error'
-              : !rows
-                ? 'loading'
-                : primary
-                  ? `primary-${primary.id}`
-                  : rows.length
-                    ? 'resolve'
-                    : 'empty'
+          readError
+            ? 'error'
+            : !rows
+              ? 'loading'
+              : primary
+                ? `primary-${primary.id}`
+                : rows.length
+                  ? 'resolve'
+                  : 'empty'
         }
       >
-        {pending ? (
-          <p role='status' className='text-sm text-muted-foreground'>
-            {pending.target.correctingRecord
-              ? '原件更正结果待核实'
-              : '投递保存结果待核实'}
-          </p>
-        ) : readError ? (
+        {readError ? (
           <Alert variant='destructive'>
             <AlertTitle>
               {compact ? '投递原件加载失败' : '投递详情加载失败'}

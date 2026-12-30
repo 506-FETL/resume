@@ -29,9 +29,7 @@ export function useActivityTimeline(job: JobApplication) {
   const [editDraft, setEditDraft] = useState('')
   const [selectMode, setSelectMode] = useState(false)
 
-  const [selectedIds, setSelectedIds] = useState<Map<string, string>>(
-    () => new Map(),
-  )
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
 
   const [pendingBatchDelete, setPendingBatchDelete] = useState(false)
   const [batchDeleteCount, setBatchDeleteCount] = useState(0)
@@ -49,8 +47,7 @@ export function useActivityTimeline(job: JobApplication) {
   )
 
   const notes = useMemo(
-    () =>
-      new Map(sorted.filter(canEditNote).map((note) => [note.id, note.label])),
+    () => new Set(sorted.filter(canEditNote).map((note) => note.id)),
     [sorted],
   )
 
@@ -110,7 +107,7 @@ export function useActivityTimeline(job: JobApplication) {
     setDeleteOpen(false)
 
     const deleted = await persist(
-      { kind: 'remove', notes: new Map([[note.id, note.label]]) },
+      { kind: 'remove', notes: new Set([note.id]) },
       '已删除记录',
     )
 
@@ -129,10 +126,7 @@ export function useActivityTimeline(job: JobApplication) {
 
     if (
       editing.label === text ||
-      (await persist(
-        { kind: 'edit', id: editing.id, text, original: editing.label },
-        '已更新记录',
-      ))
+      (await persist({ kind: 'edit', id: editing.id, text }, '已更新记录'))
     )
       cancelEdit()
   }
@@ -140,24 +134,22 @@ export function useActivityTimeline(job: JobApplication) {
   const enterSelectMode = () => {
     cancelEdit()
     setSelectMode(true)
-    setSelectedIds(new Map())
+    setSelectedIds(new Set())
   }
 
   const exitSelectMode = () => {
     setSelectMode(false)
-    setSelectedIds(new Map())
+    setSelectedIds(new Set())
   }
 
   const toggleSelected = (id: string) => {
-    const label = notes.get(id)
-
-    if (label === undefined) return
+    if (!notes.has(id)) return
 
     setSelectedIds((prev) => {
-      const next = new Map(prev)
+      const next = new Set(prev)
 
       if (next.has(id)) next.delete(id)
-      else next.set(id, label)
+      else next.add(id)
 
       return next
     })
@@ -169,7 +161,7 @@ export function useActivityTimeline(job: JobApplication) {
     Array.from(notes.keys()).every((id) => selectedIds.has(id))
 
   const toggleSelectAll = () => {
-    setSelectedIds(allSelected ? new Map() : new Map(notes))
+    setSelectedIds(allSelected ? new Set() : new Set(notes))
   }
 
   const handleBatchDelete = async () => {

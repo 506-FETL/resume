@@ -11,10 +11,9 @@ import ResponseRate from '../response-rate'
 
 export default function TrackerHeader() {
   const isMobile = useIsMobile()
-  const { stats, busy, error } = useTrackerOverview()
+  const { stats, busy, error, countsError } = useTrackerOverview()
   const openAddDrawer = useTrackerStore((state) => state.openAddDrawer)
 
-  const countsError = useTrackerStore((state) => state.countsError)
   const retryCounts = useTrackerStore((state) => state.refreshJobCounts)
 
   function addJob(event: MouseEvent<HTMLButtonElement>) {

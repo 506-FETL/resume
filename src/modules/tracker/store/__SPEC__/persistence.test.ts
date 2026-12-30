@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import {
   getTrackerAccountScope,
@@ -92,6 +93,52 @@ test('列表共用在途请求，翻页失败保留首屏，重试沿用最后�
   expect(state().viewJobIds.size).toBe(33)
 })
 
+test('停留超过缓存回收时间后，仍能继续翻页和全选', async () => {
+  vi.useFakeTimers()
+
+  const all = rows(65)
+
+  page.mockImplementation(async (_archived, _board, size, _lane, cursor) => {
+    const start = cursor ? Number(cursor.id) + 1 : 0
+
+    return all.slice(start, start + size + 1)
+  })
+
+  await state().ensureJobsView('list')
+  await vi.advanceTimersByTimeAsync(301_000)
+  await state().loadMoreJobs()
+  expect(state().viewJobIds.size).toBe(64)
+  await vi.advanceTimersByTimeAsync(301_000)
+  state().enterSelectMode()
+  await state().selectAll()
+  expect(state().selectedIds.size).toBe(65)
+})
+
+test('跨天切换待跟进筛选时列表和统计使用同一个新日期', async () => {
+  vi.useFakeTimers()
+  page.mockResolvedValue([])
+  vi.setSystemTime(new Date(2026, 11, 30, 23, 59))
+  await state().ensureJobsView('list')
+  vi.setSystemTime(new Date(2026, 11, 31, 0, 1))
+  state().setMetricFilter('pending')
+  await state().ensureJobsView('list')
+
+  const query = state().jobCountsQuery({})
+
+  await client.fetchQuery(query)
+
+  const period = vi
+    .mocked(workflowReads.getTrackerJobCounts)
+    .mock.calls.at(-1)![2]
+
+  expect(period.today).toBe('2026-12-31')
+
+  expect(page.mock.calls.at(-1)![5]).toMatchObject({
+    today: period.today,
+    staleBefore: period.staleBefore,
+  })
+})
+
 test('按看板列独立分页，切换搜索后不再续取旧列', async () => {
   page
     .mockResolvedValueOnce([...rows(13), job('offer', { status: 'offer' })])
@@ -140,7 +187,7 @@ test('全选续读剩余页，取消选择和重新应用筛选互不干扰', as
   await state().ensureJobsView('list')
   state().enterSelectMode()
   await state().selectAll()
-  expect(page.mock.calls[1][2]).toBe(200)
+  expect(page.mock.calls[1][2]).toBe(32)
   expect(state().selectedIds.size).toBe(33)
   await state().selectAll()
   expect(state().selectedIds.size).toBe(0)
@@ -223,7 +270,8 @@ test('重新投递和恢复各自去重，换号后清空队列且迟到响应�
   state().finishSubmission()
   await Promise.all([submit, reopen])
 
-  const pending = [state().requestReopen('a'), state().requestSubmission('b')]
+  const pending = state().requestReopen('a')
+  const shown = state().requestSubmission('b')
 
   page.mockResolvedValueOnce([job('late')])
 
@@ -232,9 +280,8 @@ test('重新投递和恢复各自去重，换号后清空队列且迟到响应�
   login('second')
   login('account')
 
-  await Promise.all(
-    pending.map((request) => expect(request).rejects.toThrow('登录状态已变更')),
-  )
+  await expect(pending).rejects.toThrow(/登录状态已变更|该职位已删除或不可用/)
+  await expect(shown).resolves.toBeUndefined()
 
   await read
 
@@ -290,11 +337,11 @@ test('仅接纳提交字段及服务端生成的职位描述版本，取消重�
     source: 'import',
   })
 
-  await state().toggleJobFocus('a', true, null)
+  await state().toggleJobFocus('a', true)
   expect(state().jobs[0].focused_at).toBeTruthy()
   state().setFocusedOnly(true)
   state().toggleSelect('a')
-  await state().toggleJobFocus('a', false, state().jobs[0].focused_at)
+  await state().toggleJobFocus('a', false)
   expect(state().selectedIds.size).toBe(0)
   expect(state().jobs[0].focused_at).toBeNull()
 })
@@ -367,12 +414,12 @@ test('删除失败保留数据，成功后清除对应选择和保存状态', as
     Error('offline'),
   )
 
-  await expect(state().deleteJob(target)).rejects.toThrow('offline')
+  await expect(state().deleteJobs([target])).rejects.toThrow('offline')
   expect(state().jobs).toHaveLength(1)
 
   vi.mocked(workflowCommands.deleteCompany).mockResolvedValueOnce(undefined)
 
-  await state().deleteJob(target)
+  await state().deleteJobs([target])
   expect(state().jobs).toEqual([])
   expect(state().selectedIds.size).toBe(0)
   expect(state().saveStates.a).toBeUndefined()
@@ -400,7 +447,7 @@ test('切换抽屉前保存旧职位，取消打开或立即关闭不让过期�
   expect(state().drawerOpen).toBe(false)
   vi.advanceTimersToNextFrame()
   expect(state()).toMatchObject({ drawerOpen: true, selectedJob: { id: 'b' } })
-  expect(load.mock.calls).toEqual([['a'], ['b']])
+  expect(load).not.toHaveBeenCalled()
 
   state().closeJobDrawer()
   expect(flush).toHaveBeenLastCalledWith('b')

@@ -14,14 +14,14 @@ const job: JobContext = {
 }
 
 function setup() {
-  let scope: TrackerAccountScope = { userId: job.userId, generation: 0 }
+  let scope: TrackerAccountScope = { userId: job.userId }
 
   const assertTrackerAccountScope = (request: TrackerAccountScope) => {
     if (request !== scope) throw new Error('账号已切换')
   }
 
   const switchTo = (userId: string) => {
-    scope = { userId, generation: scope.generation + 1 }
+    scope = { userId }
   }
 
   const jobs = {
@@ -96,18 +96,21 @@ it('未登录不发起岗位请求，绑定后账号变化不向新账号发布�
   expect(jobsChanged).not.toHaveBeenCalled()
 })
 
-it('延后读取的描述以当前岗位和账号代次复用，不能返回先前登录的结果', async () => {
-  const { context, jobs, switchTo } = setup()
-  const read = () => context.readJobContextDescription(job)
+it('岗位已带描述就直接显示，否则只读取对应岗位和简历', async () => {
+  const { context, jobs } = setup()
 
-  await expect(Promise.all([read(), read()])).resolves.toEqual(['文本', '文本'])
-  expect(jobs.description).toHaveBeenCalledTimes(1)
-  switchTo('other')
-  await expect(read()).rejects.toThrow('身份无效')
-  switchTo('owner')
-  jobs.description.mockResolvedValueOnce('新文本')
-  await expect(read()).resolves.toBe('新文本')
-  expect(jobs.description).toHaveBeenCalledTimes(2)
+  await expect(
+    context.readJobContextDescription({ ...job, jdText: '随岗位返回' }),
+  ).resolves.toBe('随岗位返回')
+
+  expect(jobs.description).not.toHaveBeenCalled()
+  await expect(context.readJobContextDescription(job)).resolves.toBe('文本')
+
+  expect(jobs.description).toHaveBeenCalledExactlyOnceWith(
+    job.userId,
+    job.id,
+    job.resumeId,
+  )
 })
 
 it('绑定条件不匹配时核实同一条结果，拒绝覆盖后来换上的简历', async () => {

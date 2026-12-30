@@ -23,10 +23,6 @@ const counts = {
 test.beforeEach(async ({ page, baseURL }) => {
   await setupNetwork(page, baseURL)
   await signIn(page)
-
-  await page.route(api + '/rpc/get_app_github_stars', (route) =>
-    route.fulfill({ json: null }),
-  )
 })
 
 for (const width of [390, 1240]) {

@@ -1,10 +1,11 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { companyOptionsQuery, companyHintQuery } from '../store/companies'
-import { useQuery, useInfiniteQuery, useQueries } from '@tanstack/react-query'
+import { useQuery, useInfiniteQuery } from '@tanstack/react-query'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import {
   companyFactsQuery,
   companyMembersQuery,
+  groupFactsQuery,
 } from '@/modules/tracker/store/company-reads'
 import {
   getTrackerAccountScope,
@@ -70,12 +71,21 @@ export function useCompanyOptions(open: boolean) {
 export function useCompanyHints(ids: string[], open: boolean) {
   const scope = useAccount()
 
-  const hints = useQueries({
-    queries: ids.map((id) => ({
-      ...companyHintQuery(scope, id),
-      enabled: open && !!scope.userId,
-    })),
+  const { data } = useQuery({
+    ...companyHintQuery(scope, ids),
+    enabled: open && !!scope.userId && ids.length > 0,
   })
 
-  return Object.fromEntries(ids.map((id, i) => [id, hints[i].data]))
+  return data ?? {}
+}
+
+export function useCompanyGroups(
+  rows: { tracker_company_id: string }[],
+  grouped: boolean,
+) {
+  const ids = grouped
+    ? [...new Set(rows.map((job) => job.tracker_company_id))]
+    : []
+
+  return useQuery(groupFactsQuery(useAccount(), ids))
 }

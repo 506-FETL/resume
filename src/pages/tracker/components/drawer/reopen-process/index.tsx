@@ -43,8 +43,6 @@ function ReopenForm({
   opener?: HTMLElement | null
   request: {
     jobId: string
-    eventId: string
-    expectedRevision: number
     expectedArchived: boolean
     target: ReopenProcessInput['target']
   }
@@ -207,6 +205,6 @@ export default function ReopenProcessDialog({
   const request = useTrackerStore((state) => state.reopenRequest)
 
   return request ? (
-    <ReopenForm key={request.eventId} request={request} opener={opener} />
+    <ReopenForm key={request.jobId} request={request} opener={opener} />
   ) : null
 }

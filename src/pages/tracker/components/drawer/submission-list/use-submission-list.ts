@@ -9,7 +9,7 @@ import {
   submissionMaterialQuery,
   submissionHistoryQuery,
 } from '@/modules/tracker/store/submissions'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { resolveJobSubmission } from '@/modules/tracker/adapters/material-service'
 import {
@@ -18,7 +18,6 @@ import {
   isTrackerAccountScopeCurrent,
 } from '@/modules/tracker/store/account-scope'
 import useTrackerStore from '../../../store'
-import { usePendingSubmissions } from '../../../store/pending-submissions'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
 export function useSubmissionList(jobId: string, compact: boolean) {
@@ -35,7 +34,6 @@ export function useSubmissionList(jobId: string, compact: boolean) {
     revisionId?: string
   } | null>(null)
 
-  const pending = usePendingSubmissions((state) => state[jobId])
   const [formTarget, setFormTarget] = useState<SubmissionTarget | null>(null)
 
   const [details, setDetails] = useState<JobSubmission | null>(null)
@@ -53,16 +51,6 @@ export function useSubmissionList(jobId: string, compact: boolean) {
   const legacy = data && data.kind !== 'none' ? data.legacy : []
   const rows = !data ? null : primary ? [primary, ...legacy] : legacy
   const primaryId = primary?.id
-
-  useEffect(() => {
-    if (!primary || !pending?.session.acceptListed(primary)) return
-
-    usePendingSubmissions.setState({ [jobId]: undefined })
-
-    pending.session.refresh().then((result) => {
-      if (result.kind === 'refresh-required') setError(result.message)
-    })
-  }, [jobId, pending, primary])
 
   const historyQuery = useQuery({
     ...submissionHistoryQuery(account, primaryId ?? ''),
@@ -130,7 +118,6 @@ export function useSubmissionList(jobId: string, compact: boolean) {
     legacyTriggerRef,
     viewing,
     setViewing: openMaterial,
-    pending,
     formTarget,
     setFormTarget,
     details,

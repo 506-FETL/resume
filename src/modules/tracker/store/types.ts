@@ -17,8 +17,6 @@ export interface TrackerStore
   notifySubmissionChanged: typeof notifySubmissionChanged
   reopenRequest: {
     jobId: string
-    eventId: string
-    expectedRevision: number
     expectedArchived: boolean
     target: ReopenProcessInput['target']
     resolve: () => void
@@ -31,7 +29,6 @@ export interface TrackerStore
   submissionRequest: {
     id: string
     jobId: string
-    expectedWorkflowRevision: number
     resolve: () => void
   } | null
   requestSubmission: (jobId: string) => Promise<void>
@@ -61,11 +58,7 @@ export interface TrackerStore
   showArchived: boolean
   filterCompanyId: string | null
   focusedOnly: boolean
-  toggleJobFocus: (
-    id: string,
-    focused: boolean,
-    original: string | null,
-  ) => Promise<void>
+  toggleJobFocus: (id: string, focused: boolean) => Promise<void>
   setFocusedOnly: (value: boolean) => void
   groupByCompany: boolean
 
@@ -74,7 +67,6 @@ export interface TrackerStore
   sortDir: TrackerSortDir
 
   // Drawer
-  drawerWorkflowRead: Promise<void> | null
   selectedJob: JobApplication | null
   drawerOpen: boolean
   addDrawerOpen: boolean

@@ -60,12 +60,7 @@ export function SubmissionForm(props: SubmissionFormProps) {
     busy,
     error,
     setError,
-    uncertain,
-    revisionConflict,
-    savedRecord,
-    refreshSaved,
     save,
-    query,
   } = useSubmissionForm(form)
 
   return (
@@ -102,10 +97,7 @@ export function SubmissionForm(props: SubmissionFormProps) {
           </DialogDescription>
         </DialogHeader>
         <div className='scrollbar-thin-subtle -mx-1 min-h-0 space-y-4 overflow-y-auto px-1'>
-          <fieldset
-            disabled={busy || uncertain || Boolean(savedRecord)}
-            className='space-y-4 disabled:opacity-70'
-          >
+          <fieldset disabled={busy} className='space-y-4 disabled:opacity-70'>
             {!correctingRecord && (
               <>
                 <div className='space-y-2'>
@@ -223,10 +215,7 @@ export function SubmissionForm(props: SubmissionFormProps) {
                   </p>
                 </div>
               )}
-              {kind === 'file' && uncertain && file && (
-                <p className='break-all text-xs'>投递原件：{file.name}</p>
-              )}
-              {kind === 'file' && !uncertain && (
+              {kind === 'file' && (
                 <div className='space-y-2'>
                   <Label htmlFor='submission-file'>
                     PDF / DOCX，每份不超过 10 MB
@@ -267,34 +256,11 @@ export function SubmissionForm(props: SubmissionFormProps) {
         </div>
         <DialogFooter className='shrink-0 border-t pt-4'>
           <Button variant='outline' disabled={busy} onClick={close}>
-            {uncertain
-              ? '暂时关闭'
-              : savedRecord || revisionConflict
-                ? '关闭'
-                : '取消'}
+            取消
           </Button>
-          {uncertain && !correcting && (
-            <Button variant='outline' disabled={busy} onClick={query}>
-              查询保存结果
-            </Button>
-          )}
-          {!revisionConflict && (
-            <Button disabled={busy} onClick={savedRecord ? refreshSaved : save}>
-              {savedRecord
-                ? busy
-                  ? '正在读取…'
-                  : '重新读取职位'
-                : busy
-                  ? '正在保存…'
-                  : uncertain
-                    ? correctingRecord
-                      ? '重试更正'
-                      : '重试保存'
-                    : correctingRecord
-                      ? '保存更正'
-                      : '确认已投递'}
-            </Button>
-          )}
+          <Button disabled={busy} onClick={save}>
+            {busy ? '正在保存…' : correctingRecord ? '保存更正' : '确认已投递'}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -316,7 +282,6 @@ export default function SubmissionDialog({
       opener={opener}
       jobId={current.jobId}
       requestId={current.id}
-      expectedWorkflowRevision={current.expectedWorkflowRevision}
       onClose={() => useTrackerStore.getState().finishSubmission()}
     />
   )

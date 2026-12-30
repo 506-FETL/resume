@@ -131,7 +131,7 @@ export default function DrawerEditForm({
         }),
       }
 
-      await saveJobFields(original.id, patch, original)
+      await saveJobFields(original.id, patch)
 
       onSaved()
     } catch (error) {

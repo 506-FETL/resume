@@ -1,12 +1,10 @@
 import { expect, test } from 'vitest'
 import type { InterviewSubStage, StageDetail } from '../../../contracts/jobs'
 import { suggestedStage } from '../status'
-import { job } from './job'
 import {
   decideJobTransition,
   getApplicationStageProgress,
   getEndedApplicationStage,
-  jobDeletionBatches,
   normalizeInterviewSubStages,
   normalizeJobWorkflow,
   transitionJobWorkflow,
@@ -372,25 +370,4 @@ test('纠正录用结果时以结构化前后态为准，只有缺少字段的�
   ).toBeNull()
 
   expect(correct([])).toBeNull()
-})
-
-test('批量删除先处理转岗再处理来源，互相引用时拒绝生成删除批次', () => {
-  const origin = job('origin')
-  const branch = job('branch', { referred_from_job_id: origin.id })
-  const leaf = job('leaf', { referred_from_job_id: branch.id })
-  const standalone = job('other')
-
-  expect(jobDeletionBatches([origin, branch, leaf, standalone])).toEqual([
-    [leaf, standalone],
-    [branch],
-    [origin],
-  ])
-
-  expect(() =>
-    jobDeletionBatches([
-      { ...origin, referred_from_job_id: leaf.id },
-      branch,
-      leaf,
-    ]),
-  ).toThrow('转岗来源互相引用')
 })

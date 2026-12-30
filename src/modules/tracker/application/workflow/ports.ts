@@ -1,7 +1,4 @@
-import type {
-  JobFieldsPatch,
-  JobDeletionTarget,
-} from '../../contracts/commands'
+import type { JobFieldsPatch } from '../../contracts/commands'
 import type { FollowUpPeriod } from '../../contracts/follow-up'
 import type {
   AccountGuard,
@@ -21,9 +18,7 @@ import type {
   TrackerCounts,
   TrackerCursor,
   TrackerFilters,
-  JobDetailField,
   JobApplicationProgress,
-  JobDetails,
 } from '../../contracts/reads'
 
 export interface WorkflowPorts
@@ -38,7 +33,6 @@ export interface WorkflowPorts
   schedule(task: () => void, delay: number): () => void
   createId(): string
   saveDelay: number
-  rejectedSubmission(message: string): Error
 }
 
 export interface WorkflowReads {
@@ -50,11 +44,6 @@ export interface WorkflowReads {
     id: string,
     guard: TrackerRequestGuard,
   ): Promise<JobApplicationProgress | null>
-  getCompanyDetailField(
-    id: string,
-    field: JobDetailField,
-    guard: TrackerRequestGuard,
-  ): Promise<JobDetails>
   getTrackerJobCounts(
     filters: TrackerFilters,
     includeHistory: boolean,
@@ -77,10 +66,7 @@ export interface WorkflowCommands {
     guard: TrackerRequestGuard,
     current: JobApplication,
   ): Promise<JobApplication>
-  deleteCompany(
-    target: JobDeletionTarget,
-    guard: TrackerRequestGuard,
-  ): Promise<void>
+  deleteCompany(ids: string[], guard: TrackerRequestGuard): Promise<void>
   reopenTrackerProcess(
     input: ReopenProcessInput,
     guard: TrackerRequestGuard,

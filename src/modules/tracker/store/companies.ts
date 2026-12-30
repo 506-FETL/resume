@@ -1,5 +1,4 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
-import { batchByOwner } from '@/lib/data/batch'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import type { CompanyProcessPolicy } from '@/modules/tracker/contracts/jobs'
 import {
@@ -48,16 +47,10 @@ export function companyOptionsQuery(scope: TrackerAccountScope) {
   })
 }
 
-const batchHints = batchByOwner(60, async (owner, ids) => {
-  const hints = await readCompanyPositionHints(owner, ids)
-
-  return new Map(Object.entries(hints))
-})
-
-export function companyHintQuery(scope: TrackerAccountScope, id: string) {
+export function companyHintQuery(scope: TrackerAccountScope, ids: string[]) {
   return queryOptions({
-    queryKey: [...optionKey(scope), 'hint', id],
-    queryFn: () => batchHints(scope.userId!, id),
+    queryKey: [...optionKey(scope), 'hint', ids],
+    queryFn: () => readCompanyPositionHints(scope.userId!, ids),
   })
 }
 

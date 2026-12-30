@@ -63,21 +63,6 @@ export function useTrackerJobs(mode: ViewMode) {
     }
   }, [])
 
-  const period = useTrackerStore((state) => state.queryPeriod)
-
-  useEffect(() => {
-    if (!scope.userId || !period) return
-
-    // 同轮分页共用查询日期。跨本地午夜后连同统计一起刷新。
-    const midnight = new Date(period.now).setHours(24, 0, 0, 0)
-
-    const timer = setTimeout(() => {
-      useTrackerStore.getState().reloadJobs().catch(backgroundFailure.request)
-    }, midnight - Date.now())
-
-    return () => clearTimeout(timer)
-  }, [period, scope])
-
   useEffect(() => {
     const flush = () => {
       if (isTrackerAccountScopeCurrent(scope))
