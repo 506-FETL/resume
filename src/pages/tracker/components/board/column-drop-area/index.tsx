@@ -18,8 +18,43 @@ import {
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { APPLICATION_STATUS_CONFIG } from '../../../const'
+import { projectBoardJob } from '@/modules/tracker/domain/process/board-order'
+import { boardSubmissionWarning } from '../../../utils/workflow'
 import useTrackerStore from '../../../store'
 import { ColumnCard } from '../column-card'
+
+function SubmissionNotice({
+  jobId,
+  keyboard,
+  index,
+}: {
+  jobId?: string
+  keyboard: boolean
+  index: number | null
+}) {
+  const warning = useTrackerStore((state) => {
+    if (!jobId || index === null) return null
+
+    const job = state.jobs.find((row) => row.id === jobId)
+
+    return (
+      job &&
+      boardSubmissionWarning(projectBoardJob(job, state.boardMoves), 'applied')
+    )
+  })
+
+  return (
+    <div
+      role='status'
+      className={cn(
+        'pointer-events-none absolute inset-x-1 z-10 rounded-lg bg-foreground px-2 py-2 text-center text-xs leading-5 text-pretty text-background shadow-sm empty:hidden',
+        index === 0 ? 'bottom-3' : 'top-14',
+      )}
+    >
+      {warning && (keyboard ? '放下后' : '松手后') + warning}
+    </div>
+  )
+}
 
 function EmptyColumnAction({ status }: { status: ApplicationStatus }) {
   const hidden = useTrackerStore(
@@ -224,31 +259,40 @@ export function BoardColumnDropArea({
   }
 
   return (
-    <motion.div
-      layoutScroll
-      ref={setContainerRef}
-      role='list'
-      aria-label={`${APPLICATION_STATUS_CONFIG[status].label}职位`}
-      data-motion-drop-container={status}
-      data-motion-project-rows={drag ? '' : undefined}
-      className='relative flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-y-contain pt-3.5 pb-5 transition-[background-color] [overflow-anchor:none] [scrollbar-width:thin]'
-      style={{
-        transitionDuration: `${reduceMotion ? 0 : DURATION.fast}s`,
-        transitionTimingFunction: `cubic-bezier(${EASE.out.join(',')})`,
-      }}
-    >
-      <div
-        id={`tracker-quick-slot-${status}`}
-        className='shrink-0 empty:hidden'
-      />
-      {cards}
-      {!moving &&
-        !rows.length &&
-        !page.more &&
-        !page.error &&
-        !page.loading && <EmptyColumnAction status={status} />}
-      <MoreJobs {...page} paused={Boolean(moving)} />
-    </motion.div>
+    <>
+      <motion.div
+        layoutScroll
+        ref={setContainerRef}
+        role='list'
+        aria-label={`${APPLICATION_STATUS_CONFIG[status].label}职位`}
+        data-motion-drop-container={status}
+        data-motion-project-rows={drag ? '' : undefined}
+        className='relative flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-y-contain pt-3.5 pb-5 transition-[background-color] [overflow-anchor:none] [scrollbar-width:thin]'
+        style={{
+          transitionDuration: `${reduceMotion ? 0 : DURATION.fast}s`,
+          transitionTimingFunction: `cubic-bezier(${EASE.out.join(',')})`,
+        }}
+      >
+        <div
+          id={`tracker-quick-slot-${status}`}
+          className='shrink-0 empty:hidden'
+        />
+        {cards}
+        {!moving &&
+          !rows.length &&
+          !page.more &&
+          !page.error &&
+          !page.loading && <EmptyColumnAction status={status} />}
+        <MoreJobs {...page} paused={Boolean(moving)} />
+      </motion.div>
+      {status === 'applied' && (
+        <SubmissionNotice
+          jobId={drag?.itemId}
+          index={destinationIndex}
+          keyboard={keyboard}
+        />
+      )}
+    </>
   )
 }
 

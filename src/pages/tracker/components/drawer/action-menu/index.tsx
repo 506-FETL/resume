@@ -29,6 +29,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { APPLICATION_STATUS_ORDER } from '../../../const'
+import { boardSubmissionWarning } from '../../../utils/workflow'
 import { reportWorkflowDialogFailure } from '../../../store/conflict'
 import useTrackerStore from '../../../store'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
@@ -55,12 +56,11 @@ export function DrawerActionMenu({
   const triggerRef = useRef<HTMLButtonElement>(null)
   const afterCloseRef = useRef<(() => void) | null>(null)
 
-  const warnOnBack =
-    board && selectedJob.status === 'assessment' && !selectedJob.has_submission
+  const index = APPLICATION_STATUS_ORDER.indexOf(selectedJob.status)
+  const previous = index > 0 ? APPLICATION_STATUS_ORDER[index - 1] : null
 
-  const canStepBack =
-    APPLICATION_STATUS_ORDER.indexOf(selectedJob.status) > 0 &&
-    selectedJob.status !== 'rejected'
+  const warnOnBack =
+    board && previous && boardSubmissionWarning(selectedJob, previous)
 
   const toggleFocus = () => {
     const scope = getTrackerAccountScope()
@@ -171,7 +171,7 @@ export function DrawerActionMenu({
         )}
         {(includeEdit || board) && <DropdownMenuSeparator />}
         <DropdownMenuItem
-          disabled={!canStepBack}
+          disabled={!previous}
           onSelect={() => {
             afterCloseRef.current = handleStepBack
           }}
@@ -181,7 +181,7 @@ export function DrawerActionMenu({
             回退到上一阶段
             {warnOnBack && (
               <span className='mt-0.5 block text-xs text-muted-foreground'>
-                只记录投递，之后不能补传简历原件
+                {warnOnBack}
               </span>
             )}
           </span>

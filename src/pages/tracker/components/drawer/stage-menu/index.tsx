@@ -22,7 +22,10 @@ import {
   APPLICATION_STATUS_CONFIG,
   TERMINAL_APPLICATION_STATUSES,
 } from '../../../const'
-import { getTrackerNextAction } from '../../../utils'
+import {
+  boardSubmissionWarning,
+  getTrackerNextAction,
+} from '../../../utils/workflow'
 import { STAGE_ICON } from './const'
 
 interface Props {
@@ -51,12 +54,7 @@ export function StageMenu({
     const Icon = stage === next ? ArrowRight : STAGE_ICON[stage]
     const current = stage === status
 
-    const warning =
-      board &&
-      !job.has_submission &&
-      stage === 'applied' &&
-      !current &&
-      status !== 'rejected'
+    const warning = board && boardSubmissionWarning(job, stage)
 
     return (
       <DropdownMenuItem
@@ -76,7 +74,7 @@ export function StageMenu({
           {APPLICATION_STATUS_CONFIG[stage].label}
           {warning && (
             <span className='mt-0.5 block text-xs font-normal text-muted-foreground'>
-              只记录投递，之后不能补传简历原件
+              {warning}
             </span>
           )}
         </span>

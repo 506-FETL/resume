@@ -10,6 +10,7 @@ import { api } from './tracker-workspace-data'
 const submission = 'https://p0.invalid/functions/v1/job-submissions*'
 const details = 'https://p0.invalid/rest/v1/company?*'
 const records = 'https://p0.invalid/rest/v1/job_submissions?*'
+const warning = '只记录投递，之后不能补传简历原件'
 
 async function readRecord(route: Route, revision = 0) {
   return (await readBoardSubmission(route, revision)).record
@@ -20,6 +21,80 @@ async function moveByMenu(page: Page, label: string) {
   await page.getByRole('menuitem', { name: '移动到' }).hover()
   await page.getByRole('menuitem', { name: label }).click()
 }
+
+test('看板首次快捷投递先说明原件限制，可改用记录投递并取消回焦', async ({
+  page,
+  baseURL,
+}) => {
+  const [job] = await openBoard(page, baseURL)
+  const menu = page.getByRole('button', { name: /更多操作：云杉/ })
+  const writes: string[] = []
+
+  page.on('request', (request) => {
+    if (/job-submissions|move_tracker_job/.test(request.url()))
+      writes.push(request.url())
+  })
+
+  await page.setViewportSize({ width: 920, height: 720 })
+  await menu.press('Enter')
+  await page.getByRole('menuitem', { name: '移动到' }).press('ArrowRight')
+
+  const target = page.getByRole('menuitem', { name: '已投递', exact: true })
+
+  await expect(target).toHaveAccessibleDescription(warning)
+  await expect(target.getByText(warning)).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('menuitem', { name: '记录投递' })).toBeFocused()
+  await page.keyboard.press('Enter')
+
+  const form = page.getByRole('dialog', { name: '记录投递' })
+
+  await expect(form).toContainText(job.company)
+  await expect(form.getByLabel('附上投递原件')).toBeVisible()
+  await form.getByRole('button', { name: '取消' }).click()
+  await expect(menu).toBeFocused()
+  expect(writes).toEqual([])
+})
+
+test('键盘拖动只有首次进入已投递时提示原件限制，离开即收起', async ({
+  page,
+  baseURL,
+}) => {
+  const [first, recorded] = await openBoard(page, baseURL, (jobs) => {
+    jobs[1].has_submission = true
+  })
+
+  const column = page.locator('[data-stage-column=applied]')
+  const notice = column.getByText(warning, { exact: false })
+  const slot = column.locator('[data-motion-drag-slot]')
+
+  for (const job of [first, recorded]) {
+    const card = page.locator(`[data-motion-drag-item="${job.id}"]`)
+
+    await card.press('Space')
+    await page.keyboard.press('ArrowRight')
+    await expect(slot).toBeVisible()
+
+    if (job === first) await expect(notice).toBeInViewport({ ratio: 1 })
+    else await expect(notice).toHaveCount(0)
+
+    await page.keyboard.press('ArrowRight')
+    await expect(notice).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(card).toBeFocused()
+  }
+
+  await page.getByRole('button', { name: /更多操作：木棉/ }).click()
+  await page.getByRole('menuitem', { name: '移动到' }).hover()
+
+  await expect(
+    page.getByRole('menuitem', { name: '已投递', exact: true }),
+  ).toBeVisible()
+
+  await expect(page.getByText(warning)).toHaveCount(0)
+  await expect(page.getByRole('menuitem', { name: '记录投递' })).toHaveCount(0)
+})
 
 test('已保存直达测评，刷新后投递仍打勾，查看与补记均不回退', async ({
   page,
@@ -202,7 +277,10 @@ test('拖到已投递即时落位，失败回原位，菜单重试时丢失回�
   await page.mouse.down()
   await page.mouse.move(to.x + 70, to.y + 20, { steps: 12 })
   await expect(target.locator('[data-motion-drag-slot]')).toBeVisible()
+  await expect(page.getByText('松手后' + warning)).toBeInViewport({ ratio: 1 })
+  expect(writes).toEqual([])
   await page.mouse.up()
+  await expect(page.getByText('松手后' + warning)).toHaveCount(0)
   await expect(card).toHaveAttribute('data-motion-drag-container-id', 'applied')
   await expect(page.locator('[data-motion-drag-preview]')).toHaveCount(0)
   await expect(dialog).toHaveCount(0)

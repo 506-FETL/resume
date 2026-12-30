@@ -13,6 +13,8 @@ vi.mock('@/pages/tracker/components/board/column-card', () => ({
 vi.mock('@/pages/tracker/store', () => ({
   default: (selector: (s: unknown) => unknown) =>
     selector({
+      jobs: [{ id: 'a', status: 'saved' }],
+      boardMoves: new Map(),
       pageMore: {},
       pageLoading: {},
       pageErrors: {},

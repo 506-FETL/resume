@@ -330,7 +330,7 @@ function BoardView({
                         else columnElementsRef.current.delete(status)
                       }}
                       className={cn(
-                        '@container/column group/column flex min-h-0 flex-col',
+                        '@container/column group/column relative flex min-h-0 flex-col',
                         BOARD_COLUMN_WIDTH,
                       )}
                     >

@@ -4,9 +4,10 @@ import {
   ArchiveRestore,
   ArrowRightLeft,
   Ellipsis,
+  Paperclip,
   Trash2,
 } from 'lucide-react'
-import { useRef } from 'react'
+import { useId, useRef } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -25,6 +26,9 @@ import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { BOARD_COLUMNS } from '../../../const'
 import useTrackerStore from '../../../store'
+import { reportWorkflowDialogFailure } from '../../../store/conflict'
+import { boardSubmissionWarning } from '../../../utils/workflow'
+import { cn } from '@/lib/utils'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { StageMark } from '../../stage-mark'
 import { useBoardCardActions } from '../card-actions/context'
@@ -38,6 +42,8 @@ export function CardMenu({ job }: { job: JobApplication }) {
   )
 
   const { move, requestDelete } = useBoardCardActions()
+  const warningId = useId()
+  const warning = boardSubmissionWarning(job, 'applied')
   const reduce = useReducedMotion()
 
   const animation = {
@@ -101,7 +107,10 @@ export function CardMenu({ job }: { job: JobApplication }) {
           <DropdownMenuPortal>
             <DropdownMenuSubContent
               data-no-drag
-              className='max-h-(--radix-dropdown-menu-content-available-height) w-36 overflow-y-auto'
+              className={cn(
+                'max-h-(--radix-dropdown-menu-content-available-height) overflow-y-auto',
+                warning ? 'w-60' : 'w-36',
+              )}
               style={animation}
             >
               {BOARD_COLUMNS.map(
@@ -109,6 +118,10 @@ export function CardMenu({ job }: { job: JobApplication }) {
                   status !== job.status && (
                     <DropdownMenuItem
                       key={status}
+                      aria-label={label}
+                      aria-describedby={
+                        status === 'applied' && warning ? warningId : undefined
+                      }
                       onSelect={() => {
                         afterCloseRef.current = () => {
                           // 直接移动会卸载原按钮，需确认的操作由弹窗接管焦点。
@@ -117,13 +130,37 @@ export function CardMenu({ job }: { job: JobApplication }) {
                       }}
                     >
                       <StageMark status={status} />
-                      {label}
+                      <span>
+                        {label}
+                        {status === 'applied' && warning && (
+                          <span
+                            id={warningId}
+                            className='mt-0.5 block text-xs text-muted-foreground'
+                          >
+                            {warning}
+                          </span>
+                        )}
+                      </span>
                     </DropdownMenuItem>
                   ),
               )}
             </DropdownMenuSubContent>
           </DropdownMenuPortal>
         </DropdownMenuSub>
+        {warning && (
+          <DropdownMenuItem
+            onSelect={() => {
+              afterCloseRef.current = () =>
+                useTrackerStore
+                  .getState()
+                  .requestSubmission(job.id)
+                  .catch(reportWorkflowDialogFailure)
+            }}
+          >
+            <Paperclip />
+            记录投递
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           onSelect={() => {
             afterCloseRef.current = toggleArchive
