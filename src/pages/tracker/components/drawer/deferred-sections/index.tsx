@@ -1,5 +1,6 @@
 import { createDeferredComponent } from '@/components/deferred-content'
-import { FormSkeleton } from '@/components/loading-skeleton'
+import { loadComponent } from '@/lib/loading/load-component'
+import { EditPlaceholder } from '../edit-placeholder'
 import type { ComponentProps } from 'react'
 
 export const DrawerStageDetail = createDeferredComponent<
@@ -9,8 +10,8 @@ export const DrawerStageDetail = createDeferredComponent<
 export const DrawerEditForm = createDeferredComponent<
   ComponentProps<typeof import('../edit-form').default>
 >(
-  () => import('../edit-form'),
+  loadComponent(() => import('../edit-form'), 'default'),
   '职位编辑表单',
-  <FormSkeleton label='正在加载职位编辑表单' className='px-0' />,
+  (props) => <EditPlaceholder {...props} />,
   { wrapFallback: false },
 )

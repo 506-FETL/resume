@@ -1,52 +1,58 @@
 import type { ViewMode } from '@/modules/tracker/contracts/jobs'
-import { Kanban, List } from 'lucide-react'
+import { Columns3, List } from 'lucide-react'
 import { useRef } from 'react'
-import { useShallow } from 'zustand/react/shallow'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import useTrackerStore from '../../store'
 
-export function ViewToggle() {
+const tabClass = 'gap-1.5 px-2 text-[13px] @min-[41rem]/actions:px-2.5'
+
+export function ViewToggle({
+  viewMode,
+  onChange,
+}: {
+  viewMode: ViewMode
+  onChange?: (value: ViewMode) => void
+}) {
   const listTriggerRef = useRef<HTMLButtonElement>(null)
   const boardTriggerRef = useRef<HTMLButtonElement>(null)
-
-  const { viewMode, setViewMode } = useTrackerStore(
-    useShallow((state) => ({
-      viewMode: state.viewMode,
-      setViewMode: state.setViewMode,
-    })),
-  )
 
   return (
     <Tabs
       value={viewMode}
       className='shrink-0'
       onValueChange={(value) => {
-        if (!value || value === viewMode) return
+        if (
+          !onChange ||
+          value === viewMode ||
+          (value !== 'list' && value !== 'board')
+        )
+          return
 
         const trigger = value === 'list' ? listTriggerRef : boardTriggerRef
 
         trigger.current?.focus({ preventScroll: true })
-        setViewMode(value as ViewMode)
+        onChange(value)
       }}
     >
-      <TabsList className='h-9 rounded-lg bg-muted/70 p-1'>
+      <TabsList>
         <TabsTrigger
           ref={listTriggerRef}
           value='list'
           aria-label='切换到列表视图'
-          className='gap-1.5'
+          disabled={!onChange}
+          className={tabClass}
         >
           <List data-icon='inline-start' />
-          列表
+          <span className='hidden @min-[33rem]/actions:inline'>列表</span>
         </TabsTrigger>
         <TabsTrigger
           ref={boardTriggerRef}
           value='board'
           aria-label='切换到看板视图'
-          className='gap-1.5'
+          disabled={!onChange}
+          className={tabClass}
         >
-          <Kanban data-icon='inline-start' />
-          看板
+          <Columns3 data-icon='inline-start' />
+          <span className='hidden @min-[33rem]/actions:inline'>看板</span>
         </TabsTrigger>
       </TabsList>
     </Tabs>

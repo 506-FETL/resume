@@ -1,7 +1,13 @@
 import { useActivityTimeline } from './use-activity-timeline'
 import { TimelineEntries } from './timeline-entries'
 import type { JobApplication } from '@/modules/tracker/contracts/jobs'
-import { ListChecks, Plus, Trash2 } from 'lucide-react'
+import { ListChecks, Plus, Trash2, X } from 'lucide-react'
+import { useRef, useState } from 'react'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
 import AnimatedContent from '@/components/motion/animated-content'
 import {
   AlertDialog,
@@ -24,6 +30,15 @@ interface ActivityTimelineProps {
 
 export default function ActivityTimeline({ job }: ActivityTimelineProps) {
   const model = useActivityTimeline(job)
+  const [adding, setAdding] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+
+  const saveNote = async () => {
+    if (await model.handleAdd()) {
+      setAdding(false)
+      triggerRef.current?.focus({ preventScroll: true })
+    }
+  }
 
   const {
     reduce,
@@ -43,8 +58,6 @@ export default function ActivityTimeline({ job }: ActivityTimelineProps) {
     deleteTriggerRef,
     deletingConfirmedRef,
     sorted,
-    notes,
-    handleAdd,
     handleDelete,
     enterSelectMode,
     exitSelectMode,
@@ -59,87 +72,122 @@ export default function ActivityTimeline({ job }: ActivityTimelineProps) {
       ref={sectionRef}
       tabIndex={-1}
       aria-label='跟进记录'
-      className='flex min-h-0 flex-1 flex-col gap-3 overflow-hidden outline-none [@media(max-height:640px)]:overflow-visible'
+      className='group/history flex min-w-0 flex-col gap-[17px] outline-none'
     >
-      <div className='flex shrink-0 items-center justify-between gap-2'>
-        <div className='flex items-center gap-2'>
-          <h3 className='text-sm font-semibold'>跟进记录</h3>
-          <span className='text-xs text-muted-foreground'>
-            {job.activities.length} 条
-          </span>
-        </div>
-        {(notes.size > 0 || selectMode) &&
-          (selectMode ? (
-            <div className='flex items-center gap-3'>
-              <label className='flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground'>
-                <Checkbox
-                  checked={allSelected}
+      <Collapsible open={adding} onOpenChange={setAdding}>
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <div className='flex items-center gap-[9px]'>
+            <h3 className='text-base font-semibold'>跟进记录</h3>
+            <span className='text-xs text-muted-foreground'>
+              {job.activities.length} 条
+            </span>
+          </div>
+          <div className='flex items-center gap-1'>
+            {(model.notes.size > 0 || selectMode) &&
+              (selectMode ? (
+                <div className='flex items-center gap-3'>
+                  <label className='flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground'>
+                    <Checkbox
+                      checked={allSelected}
+                      disabled={saving}
+                      onCheckedChange={toggleSelectAll}
+                      aria-label='全选'
+                    />
+                    全选
+                  </label>
+                  <Button
+                    variant='ghost'
+                    size='sm'
+                    className='h-7 px-2 text-xs'
+                    disabled={saving}
+                    onClick={exitSelectMode}
+                  >
+                    退出
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  variant='ghost'
+                  size='sm'
+                  className='size-8 p-0 text-muted-foreground pointer-fine:opacity-0 pointer-fine:group-hover/history:opacity-100 pointer-fine:group-focus-within/history:opacity-100 [@media(pointer:coarse)]:size-11'
+                  style={{
+                    transitionDuration: `${reduce ? 0 : DURATION.fast}s`,
+                  }}
+                  disabled={saving || adding}
+                  aria-label='批量选择记录'
+                  onClick={enterSelectMode}
+                >
+                  <ListChecks className='size-3.5' />
+                </Button>
+              ))}
+            {!selectMode && (
+              <CollapsibleTrigger asChild>
+                <Button
+                  ref={triggerRef}
+                  size='sm'
+                  variant='ghost'
+                  className='gap-1.5 px-0.5 text-[13px] [@media(pointer:coarse)]:min-h-11'
                   disabled={saving}
-                  onCheckedChange={toggleSelectAll}
-                  aria-label='全选笔记'
-                />
-                全选笔记
-              </label>
-              <Button
-                variant='ghost'
-                size='sm'
-                className='h-7 px-2 text-xs'
-                disabled={saving}
-                onClick={exitSelectMode}
-              >
-                退出
-              </Button>
-            </div>
-          ) : (
-            <Button
-              variant='ghost'
-              size='sm'
-              className='h-7 gap-1.5 px-2 text-xs'
-              disabled={saving}
-              onClick={enterSelectMode}
-            >
-              <ListChecks className='size-3.5' />
-              批量
-            </Button>
-          ))}
-      </div>
-
-      <div className='flex shrink-0 gap-2'>
-        <Input
-          value={draft}
-          placeholder='记一条进展'
-          className='min-w-0 flex-1'
-          disabled={saving || selectMode}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing) handleAdd()
-          }}
-        />
-        <Button
-          size='sm'
-          className='h-9 shrink-0'
-          disabled={!draft.trim() || saving || selectMode}
-          onClick={handleAdd}
+                  aria-label={adding ? '收起添加记录' : '添加跟进记录'}
+                >
+                  {adding ? (
+                    <X aria-hidden className='size-3.5' />
+                  ) : (
+                    <Plus aria-hidden className='size-3.5' />
+                  )}
+                  {adding ? '收起' : '添加'}
+                </Button>
+              </CollapsibleTrigger>
+            )}
+          </div>
+        </div>
+        <CollapsibleContent
+          inert={!adding}
+          className='overflow-hidden motion-reduce:animate-none'
         >
-          <Plus className='size-3.5' />
-          添加
-        </Button>
-      </div>
+          <div className='flex shrink-0 gap-2 p-1 pt-3'>
+            <Input
+              autoFocus
+              aria-label='跟进记录'
+              value={draft}
+              placeholder='记一条进展'
+              className='min-w-0 flex-1'
+              disabled={saving || selectMode}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return
+                if (e.key === 'Enter') saveNote()
+                if (e.key === 'Escape') {
+                  e.preventDefault()
+                  setAdding(false)
+                  triggerRef.current?.focus({ preventScroll: true })
+                }
+              }}
+            />
+            <Button
+              size='sm'
+              className='h-9 shrink-0'
+              disabled={!draft.trim() || saving || selectMode}
+              onClick={saveNote}
+            >
+              保存
+            </Button>
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
 
       <div
         role='region'
         aria-label='跟进记录列表'
         tabIndex={0}
-        className='scrollbar-thin-subtle flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [@media(max-height:640px)]:overflow-visible'
+        className='flex min-w-0 flex-col rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset'
       >
         <AnimatedContent
           animationKey={sorted.length === 0 ? 'empty' : 'activities'}
           className='flex shrink-0 grow flex-col'
         >
           {sorted.length === 0 ? (
-            <p className='flex flex-1 items-center justify-center rounded-lg border border-dashed bg-muted/20 px-3 py-6 text-center text-xs text-muted-foreground'>
-              暂无跟进记录
-            </p>
+            <p className='text-sm text-muted-foreground'>暂无跟进记录</p>
           ) : (
             <TimelineEntries model={model} />
           )}
@@ -147,7 +195,7 @@ export default function ActivityTimeline({ job }: ActivityTimelineProps) {
       </div>
 
       {selectMode && (
-        <div className='flex shrink-0 items-center justify-between gap-2 rounded-lg border bg-background px-3 py-2 shadow-sm [@media(max-height:640px)]:sticky [@media(max-height:640px)]:bottom-0'>
+        <div className='flex shrink-0 items-center justify-between gap-2 rounded-lg border bg-background px-3 py-2 shadow-sm sticky bottom-0'>
           <span className='text-xs text-muted-foreground'>
             已选 {selectedIds.size} 条
           </span>

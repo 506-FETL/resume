@@ -1,3 +1,4 @@
+import { reportWorkflowDialogFailure } from '../../../store/conflict'
 import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
@@ -104,7 +105,20 @@ export function useSubmissionList(jobId: string, onViewDetails?: () => void) {
     setViewing(target)
   }
 
+  const isSaved = useTrackerStore(
+    (state) => state.selectedJob?.status === 'saved',
+  )
+
+  function requestSubmission() {
+    return useTrackerStore
+      .getState()
+      .requestSubmission(jobId)
+      .catch(reportWorkflowDialogFailure)
+  }
+
   return {
+    isSaved,
+    requestSubmission,
     reduce,
     resource,
     sectionRef,

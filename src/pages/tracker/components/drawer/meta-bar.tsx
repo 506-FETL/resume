@@ -1,4 +1,4 @@
-import { Coins, ExternalLink, FileText, MapPin } from 'lucide-react'
+import { Coins, ExternalLink, FileText } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import useTrackerStore from '../../store'
 import { selectTrackerDrawerJob } from '../../store/selectors'
@@ -15,14 +15,12 @@ export default function DrawerMetaBar() {
   if (!selectedJob) return null
 
   const items: {
-    icon: typeof MapPin
+    icon: typeof FileText
     label: string
     muted?: boolean
     href?: string
   }[] = []
 
-  if (selectedJob.location)
-    items.push({ icon: MapPin, label: selectedJob.location })
   if (selectedJob.salary) items.push({ icon: Coins, label: selectedJob.salary })
 
   items.push({
@@ -40,7 +38,7 @@ export default function DrawerMetaBar() {
   }
 
   return (
-    <div className='flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs'>
+    <div className='flex flex-wrap items-center gap-x-3 gap-y-1 text-xs wrap-anywhere'>
       <JobDescription key={selectedJob.id} />
       <CompanyDetails key={`company-${selectedJob.id}`} job={selectedJob} />
       {selectedJob.recruitment_batch && (

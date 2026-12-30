@@ -16,6 +16,7 @@ export function createJobLifecycle(
 ) {
   const {
     deleteCompany,
+    updateCompanyLogo,
     readJobWorkflow,
     getCompanyProgressById,
     assertTrackerAccountScope,
@@ -46,6 +47,8 @@ export function createJobLifecycle(
       deleted.clear()
       generations.clear()
       details.clear()
+
+      if (get().boardMoves.size) set({ boardMoves: new Map() })
     },
     ensureJobLoaded: (id: string): Promise<void> => {
       const job = core.find(id)
@@ -149,6 +152,14 @@ export function createJobLifecycle(
         )
           throw new WorkflowRevisionConflict()
 
+        // 列内排序不改业务时间，迟到的详情不能覆盖刚刚写入的落点。
+        if (
+          !runtime.inFlight.has('board_rank') &&
+          !inFlight.has('board_rank') &&
+          runtime.versions.board_rank === versions.board_rank
+        )
+          patch.board_rank = full.board_rank
+
         runtime.baseline = { ...runtime.baseline, ...patch }
         core.merge(id, patch, true)
       }
@@ -160,6 +171,34 @@ export function createJobLifecycle(
       details.set(id, task)
 
       return task
+    },
+    saveCompanyLogo: async (companyId: string, logo: string) => {
+      const scope = getTrackerAccountScope()
+
+      assertTrackerAccountScope(scope)
+
+      const saved = await updateCompanyLogo(companyId, logo)
+
+      assertTrackerAccountScope(scope)
+
+      for (const job of get().jobs) {
+        if (job.tracker_company_id !== companyId) continue
+
+        const at = saved.changes[job.id]
+
+        const patch = {
+          company_logo: saved.logo,
+          ...(at && { updated_at: at }),
+        }
+
+        const runtime = runtimes.get(job.id)
+
+        if (runtime) runtime.baseline = { ...runtime.baseline, ...patch }
+
+        core.merge(job.id, patch)
+      }
+
+      get().resetCompanyOptions()
     },
     deleteJob: async (target: JobDeletionTarget) => {
       const { id, scope } = target

@@ -228,8 +228,6 @@ function DrawerContent({
         data-swipe-axis={axis}
         data-nested-drawer-open={nested ? '' : undefined}
         onEscapeKeyDown={(event) => {
-          onEscapeKeyDown?.(event)
-
           // 浮层可能先于抽屉响应 Esc 并卸载，仍需按原始事件路径判断层级。
           if (
             event
@@ -243,6 +241,8 @@ function DrawerContent({
               )
           )
             event.preventDefault()
+
+          onEscapeKeyDown?.(event)
         }}
         onInteractOutside={(event) => {
           onInteractOutside?.(event)

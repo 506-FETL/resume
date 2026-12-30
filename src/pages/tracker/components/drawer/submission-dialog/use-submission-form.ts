@@ -49,7 +49,14 @@ export function useSubmissionForm(props: SubmissionFormProps) {
   )
 
   const [file, setFile] = useState<File>()
-  const [date, setDate] = useState(() => trackerBusinessDate(new Date()))
+
+  const [date, setDate] = useState(() =>
+    job?.status === 'saved'
+      ? trackerBusinessDate(new Date())
+      : (job?.stage_details.find((detail) => detail.stage === 'applied')
+          ?.start_date ?? ''),
+  )
+
   const [channel, setChannel] = useState('')
   const [note, setNote] = useState('')
   const [reason, setReason] = useState('')

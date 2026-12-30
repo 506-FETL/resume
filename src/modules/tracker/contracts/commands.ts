@@ -51,6 +51,7 @@ export type CreateJobInput = Omit<
   | 'created_at'
   | 'workflow_revision'
   | 'workflowLoaded'
+  | 'board_rank'
   | 'updated_at'
   | 'user_id'
   | 'tracker_company_id'

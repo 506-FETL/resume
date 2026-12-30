@@ -1,7 +1,7 @@
 import { Spinner } from '@/components/ui/spinner'
 import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import dayjs from 'dayjs'
-import { Bell, CalendarIcon, Check, ChevronDown, X } from 'lucide-react'
+import { CalendarIcon, Check, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useId, useRef, useState } from 'react'
@@ -16,7 +16,6 @@ import {
 } from '@/components/ui/popover'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
-import { NEXT_ACTION_TONE_CLASSES } from '../../../const'
 import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
 import useTrackerStore from '../../../store'
 import { useTrackerRules } from '../../../utils/current'
@@ -61,6 +60,7 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
   const badge = useTrackerRules()?.getNextActionBadge(job)
   const selectedDate = date ? dayjs(date).toDate() : undefined
   const hasSavedAction = Boolean(job.next_action || job.next_action_date)
+  const savedDate = job.next_action_date ? dayjs(job.next_action_date) : null
   const badgeLabel = saving ? '保存中' : isDirty ? '未保存' : badge?.label
 
   const handleOpenChange = (value: boolean) => {
@@ -145,49 +145,68 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
   }
 
   return (
-    <div className='min-w-0 shrink-0'>
+    <section className='min-w-0 border-b pb-[var(--tracker-section-gap,18px)] @min-[43rem]/detail:pb-[22px]'>
+      <h3 className='text-base font-semibold'>下次跟进</h3>
       <Popover open={open} onOpenChange={handleOpenChange}>
-        <PopoverTrigger asChild>
-          <Button
-            ref={triggerRef}
-            variant='outline'
-            size='sm'
-            aria-label='编辑跟进安排'
-            className='h-8 max-w-full min-w-0 gap-1.5 rounded-lg px-2.5 text-xs shadow-none'
-            style={{ transitionDuration: `${reduce ? 0 : DURATION.base}s` }}
-          >
-            <Bell className='size-3.5' />
-            <span className='shrink-0'>跟进安排</span>
-            {job.next_action && (
-              <span className='min-w-0 truncate font-normal text-muted-foreground'>
-                {job.next_action}
+        <div className='relative mt-3.5 flex min-w-0 items-center gap-2 @min-[43rem]/detail:mt-[18px]'>
+          {savedDate && (
+            <time
+              dateTime={job.next_action_date ?? undefined}
+              className='mr-[5px] flex h-[50px] w-[46px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg border bg-background leading-[1.15] tabular-nums'
+            >
+              <span className='text-[11px] text-muted-foreground'>
+                {savedDate.format('M 月')}
               </span>
-            )}
-            <AnimatePresence initial={false} mode='popLayout'>
-              {badgeLabel && (
-                <motion.span
-                  key={badgeLabel}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: reduce ? 0 : DURATION.fast }}
-                  className={cn(
-                    'shrink-0 rounded px-1.5 py-0.5 text-[10px]',
-                    saving || isDirty
-                      ? 'bg-muted text-muted-foreground'
-                      : badge && NEXT_ACTION_TONE_CLASSES[badge.tone],
-                  )}
-                >
-                  {badgeLabel}
-                </motion.span>
+              <span className='text-[20px] font-semibold tracking-[-0.6px]'>
+                {savedDate.date()}
+              </span>
+            </time>
+          )}
+          {(hasSavedAction || badgeLabel) && (
+            <div className='relative min-w-0 flex-1 space-y-1'>
+              {hasSavedAction && (
+                <p className='text-[15px] leading-[22px] font-medium wrap-anywhere'>
+                  {job.next_action || '补充跟进事项'}
+                </p>
               )}
-            </AnimatePresence>
-            <ChevronDown className='size-3 text-muted-foreground' />
-          </Button>
-        </PopoverTrigger>
+              <AnimatePresence initial={false} mode='popLayout'>
+                {badgeLabel && (
+                  <motion.p
+                    key={badgeLabel}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: reduce ? 0 : DURATION.fast }}
+                    className={cn(
+                      'text-xs leading-[17px] text-muted-foreground',
+                      badge?.tone === 'today' &&
+                        'text-amber-700 dark:text-amber-400',
+                      badge?.tone === 'overdue' && 'text-destructive',
+                      (saving || isDirty) && 'text-muted-foreground',
+                    )}
+                  >
+                    {badgeLabel}
+                  </motion.p>
+                )}
+              </AnimatePresence>
+            </div>
+          )}
+          <PopoverTrigger asChild>
+            <Button
+              ref={triggerRef}
+              variant='outline'
+              size='sm'
+              aria-label={hasSavedAction ? '编辑跟进安排' : '安排跟进'}
+              className='gap-1.5 rounded-[7px] text-[13px] after:absolute after:inset-0 [@media(pointer:coarse)]:min-h-11'
+            >
+              <CalendarIcon aria-hidden className='size-3.5' />
+              {hasSavedAction ? '编辑安排' : '安排跟进'}
+            </Button>
+          </PopoverTrigger>
+        </div>
         <PopoverContent
           ref={contentRef}
-          align='start'
+          align={hasSavedAction ? 'end' : 'start'}
           sideOffset={8}
           collisionPadding={16}
           aria-labelledby={titleId}
@@ -228,7 +247,11 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
               placeholder='例如：问问面试结果'
               disabled={saving}
               onChange={(event) =>
-                setDraft({ expectedRevision, action: event.target.value, date })
+                setDraft({
+                  expectedRevision,
+                  action: event.target.value,
+                  date,
+                })
               }
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
@@ -327,6 +350,6 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
           </div>
         </PopoverContent>
       </Popover>
-    </div>
+    </section>
   )
 }

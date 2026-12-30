@@ -9,6 +9,13 @@ import type { DragSession } from '../types'
 import { isInteractiveTarget } from '../geometry'
 import { TOUCH_ACTIVATION_DELAY } from '../constants'
 
+function blocksDrag(target: EventTarget, item: HTMLElement) {
+  if (target instanceof Element && target.closest('button[data-drag-handle]'))
+    return false
+
+  return isInteractiveTarget(target, item)
+}
+
 export function useDragStart({
   sessionRef,
   suppressClickRef,
@@ -32,7 +39,7 @@ export function useDragStart({
         sessionRef.current
       )
         return
-      if (isInteractiveTarget(event.target, event.currentTarget)) return
+      if (blocksDrag(event.target, event.currentTarget)) return
 
       clearPreview()
       suppressClickRef.current = null
@@ -60,7 +67,7 @@ export function useDragStart({
       item: Pick<DragSession, 'itemId' | 'sourceId' | 'sourceIndex'>,
     ) => {
       if (event.touches.length !== 1 || sessionRef.current) return
-      if (isInteractiveTarget(event.target, event.currentTarget)) return
+      if (blocksDrag(event.target, event.currentTarget)) return
 
       clearPreview()
       suppressClickRef.current = null

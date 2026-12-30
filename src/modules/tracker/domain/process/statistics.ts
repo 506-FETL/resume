@@ -6,7 +6,10 @@ import type {
 import type { TrackerCounts, TrackerHistoryCounts } from '../../contracts/reads'
 import type { FollowUpTime } from './business-date'
 import { APPLICATION_STATUS_ORDER, ACTIVE_COMPANY_STATUSES } from './status'
-import { getEndedApplicationStage, hasRecordedStageHistory } from './workflow'
+import {
+  getEndedApplicationStage,
+  hasRecordedStageHistory,
+} from './stage-progress'
 import { filterJobs, matchesStage } from './filtering'
 import { isJobPendingFollowUp } from './follow-up'
 

@@ -19,6 +19,7 @@ export default defineConfig({
     // 本地开发服务可能连接真实项目，测试必须独占端口。
     reuseExistingServer: false,
     env: {
+      VITE_BRANDFETCH_CLIENT_ID: 'tracker-test',
       VITE_SUPABASE_URL: 'https://p0.invalid',
       VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_p0',
     },

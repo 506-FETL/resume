@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { frameSteps } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import {
   CrossListDragProvider,
@@ -62,6 +63,12 @@ function board(
   const scroller = document.createElement('div')
 
   scroller.getBoundingClientRect = () => new DOMRect(0, 0, 300, 200)
+
+  Object.defineProperties(scroller, {
+    clientWidth: { value: 300 },
+    scrollWidth: { value: 400 },
+  })
+
   scroller.scrollBy = vi.fn()
 
   function tree(target = true) {
@@ -103,6 +110,11 @@ function board(
       capture.mock.calls.length > release.mock.calls.length,
     setPointerCapture: capture,
     releasePointerCapture: release,
+  })
+
+  Object.defineProperties(right, {
+    clientHeight: { value: 200 },
+    scrollHeight: { value: 250 },
   })
 
   left.scrollBy = vi.fn()
@@ -149,11 +161,11 @@ it('键盘拖动报告来源和目标，限制插入位置并支持空列表', (
   key('ArrowUp')
   key('ArrowDown')
   key('ArrowDown')
-  expect(screen.getByText('已移动到甲第 2 位')).toBeInTheDocument()
+  expect(screen.getByText('准备移到甲第 2 位')).toBeInTheDocument()
   key('ArrowRight')
   expect(right).toHaveAttribute('data-position', '1')
   key('ArrowRight')
-  expect(screen.getByText('已移动到丙第 1 位')).toBeInTheDocument()
+  expect(screen.getByText('准备移到丙第 1 位')).toBeInTheDocument()
   key('Enter')
 
   expect(onDrop).toHaveBeenCalledExactlyOnceWith({
@@ -164,7 +176,7 @@ it('键盘拖动报告来源和目标，限制插入位置并支持空列表', (
     itemId: 'A',
   })
 
-  expect(screen.getByText('已放置，已移动到丙第 1 位')).toBeInTheDocument()
+  expect(screen.getByText('已放下拖动项目')).toBeInTheDocument()
 })
 
 it('移出焦点、按 Escape 或目标消失时取消，不写入', () => {
@@ -205,7 +217,15 @@ it('越过阈值后捕获主指针，在边缘滚动，按松手坐标落位并�
   fireEvent.pointerMove(window, over)
   expect(capture).toHaveBeenCalledWith(1)
   expect(document.body.style.userSelect).toBe('none')
-  act(() => vi.advanceTimersToNextFrame())
+
+  act(() =>
+    frameSteps.read.process({
+      delta: 1000 / 60,
+      timestamp: 100,
+      isProcessing: true,
+    }),
+  )
+
   expect(right).toHaveAttribute('data-position', '1')
   expect(right.scrollBy).toHaveBeenCalledWith({ top: 18, behavior: 'instant' })
 
@@ -303,9 +323,12 @@ it('异步落位等待保存，失败后回到原位置并清理预览', async (
 
   preview.animate = animate as unknown as HTMLElement['animate']
   fireEvent.pointerUp(window, over)
-  expect(row).toHaveAttribute('data-settling', 'true')
+  expect(row).toHaveAttribute('data-dragging', 'true')
+  expect(row).toHaveAttribute('data-settling', 'false')
   expect(animate).not.toHaveBeenCalled()
   await act(async () => reject())
+  expect(row).toHaveAttribute('data-dragging', 'false')
+  expect(row).toHaveAttribute('data-settling', 'true')
 
   expect(animate).toHaveBeenCalledWith(
     [

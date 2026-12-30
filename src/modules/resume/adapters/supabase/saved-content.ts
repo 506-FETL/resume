@@ -10,11 +10,15 @@ type SavedPreview = Partial<
   Omit<PersistedResumeSnapshot, 'templateBinding'>
 > & {
   display_name?: string
+  updated_at?: string | null
   template_binding?: ResumeTemplateBinding
 }
 
 export function readSavedResumePreview(read: ReadResumeContent, id: string) {
-  return read<SavedPreview>(id, `${RESUME_RENDER_SELECTOR},display_name`)
+  return read<SavedPreview>(
+    id,
+    `${RESUME_RENDER_SELECTOR},display_name,updated_at`,
+  )
 }
 
 export function readSavedResumeSource(read: ReadResumeContent, id: string) {

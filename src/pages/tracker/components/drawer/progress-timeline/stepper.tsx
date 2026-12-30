@@ -64,9 +64,7 @@ export function StepperTrigger({
     const triggers = Array.from(
       event.currentTarget
         .closest('[data-slot="stepper"]')
-        ?.querySelectorAll<HTMLButtonElement>(
-          'button[data-slot="stepper-trigger"]:not(:disabled)',
-        ) ?? [],
+        ?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [],
     )
 
     const current = triggers.indexOf(event.currentTarget)

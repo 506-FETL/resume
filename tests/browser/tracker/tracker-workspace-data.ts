@@ -3,10 +3,22 @@ import { ownerId } from '../../support/playwright/auth'
 
 export const api = 'https://p0.invalid/rest/v1/rpc/'
 
+type Scenario = 'mixed' | 'single' | 'finished'
+
 export async function visit(
   page: Page,
   width = 1640,
-  scenario: 'mixed' | 'single' | 'finished' = 'mixed',
+  scenario: Scenario = 'mixed',
+  countsUnavailable = () => false,
+) {
+  await prepareWorkspace(page, scenario, countsUnavailable)
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/tracker')
+}
+
+export async function prepareWorkspace(
+  page: Page,
+  scenario: Scenario = 'mixed',
   countsUnavailable = () => false,
 ) {
   const now = new Date()
@@ -98,7 +110,4 @@ export async function visit(
   await page.route(api + 'get_tracker_job_page', (r) =>
     r.fulfill({ json: jobs }),
   )
-
-  await page.setViewportSize({ width, height: 900 })
-  await page.goto('/tracker')
 }

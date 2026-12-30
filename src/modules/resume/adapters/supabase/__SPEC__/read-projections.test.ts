@@ -27,6 +27,7 @@ import {
   readSavedResumePreview,
   readSavedResumeSource,
 } from '@/composition/library/cloud-documents'
+import { bindCloudResumeReads } from '@/composition/resume/content/cloud-reads'
 import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
 import { FORM_DATA_KEYS } from '../../../contracts/fields'
 import {
@@ -101,7 +102,10 @@ it('指定用途读取会话内的简历，选择器由简历查询限定并保�
       readCloudResumeAppearance,
     ],
     [`${RESUME_PERSISTED_SELECTOR},display_name`, readSavedResumeSource],
-    [`${RESUME_RENDER_SELECTOR},display_name`, readSavedResumePreview],
+    [
+      `${RESUME_RENDER_SELECTOR},display_name,updated_at`,
+      readSavedResumePreview,
+    ],
     ['basics', (resumeId) => readCloudResumeSection(resumeId, 'basics')],
   ]
 
@@ -222,4 +226,30 @@ it('重试历史派生任务时保留父稿的缺省字段，避免补默认值�
       basics: { ...snapshot.basics!, name: '另一次编辑' },
     }),
   ).toThrow('岗位副本已更改或删除')
+})
+
+it('跟进页预览旧简历时只解析模板，保留已有精确版本且不触发补写', async () => {
+  const fallback = {
+    source: 'official' as const,
+    templateId: 'simple',
+    templateVersion: 1,
+  }
+
+  const binding = {
+    source: 'official',
+    templateId: 'classic',
+    templateVersion: 2,
+  }
+
+  const { readSavedResumePreview: preview } = bindCloudResumeReads(
+    async () => fallback,
+  )
+
+  result({ template_binding: binding })
+  expect((await preview(id)).template_binding).toEqual(binding)
+
+  result({ template_binding: null })
+  expect((await preview(id)).template_binding).toEqual(fallback)
+  expect(db.update).not.toHaveBeenCalled()
+  expect(db.select).toHaveBeenCalledTimes(2)
 })

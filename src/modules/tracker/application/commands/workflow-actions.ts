@@ -1,5 +1,7 @@
 import { WorkflowRevisionConflict } from '../../contracts/errors'
-import { trackerBusinessDate } from '../../contracts/follow-up'
+import type { PendingBoardMove } from '../../domain/process/board-order'
+import { createStatusChange } from './status-change'
+import type { RecordBoardSubmission } from './submission-actions'
 import type { PersistenceRuntime } from '../workflow/runtime'
 import type { WorkflowDrafts } from './workflow-drafts'
 import type { FieldWrites } from './field-writes'
@@ -15,26 +17,21 @@ import {
   type EditableJobFields,
   type TimelineNoteCommand,
 } from '../../contracts/commands'
+import { changeTimelineNotes } from '@/modules/tracker/domain/process/activities'
 import {
-  appendStatusChangeActivity,
-  changeTimelineNotes,
-} from '@/modules/tracker/domain/process/activities'
-import {
-  decideJobTransition,
   normalizeInterviewSubStages,
   normalizeJobWorkflow,
-  transitionJobWorkflow,
 } from '@/modules/tracker/domain/process/workflow'
 
 export function createWorkflowActions(
   core: PersistenceRuntime,
   drafts: WorkflowDrafts,
   writes: FieldWrites,
+  recordBoardSubmission: RecordBoardSubmission,
 ) {
-  const { find, runtimeFor, runtimes, isLive, merge, enqueue, requestFlush } =
-    core
+  const { find, runtimeFor, runtimes, isLive, enqueue } = core
 
-  const { persistDirty, editWorkflow, flushWorkflow } = drafts
+  const { editWorkflow, flushWorkflow } = drafts
   const { writePatch } = writes
 
   return {
@@ -136,75 +133,13 @@ export function createWorkflowActions(
       ),
     flushPendingWorkflows: () =>
       Promise.allSettled([...runtimes.keys()].map(flushWorkflow)),
-    changeJobStatus: (
-      id: string,
-      target: ApplicationStatus,
-      fields: EditableJobFields = {},
-      expectedRevision?: number,
-    ) =>
-      enqueue(id, async (runtime) => {
-        if (
-          'status' in fields ||
-          'stage_details' in fields ||
-          'interview_sub_stages' in fields ||
-          'activities' in fields
-        )
-          throw new Error('附加字段不能覆盖流程状态、内容或活动')
-
-        // 在同一串行任务内刷新，不能 enqueue 后再 await 自己后面的队列。
-        requestFlush(runtime)
-        await persistDirty(id, runtime)
-        runtime.flushVersions = {}
-
-        if (!isLive(id, runtime)) throw new Error('该职位已删除或不可用')
-
-        const job = find(id)!
-
-        if (expectedRevision !== undefined)
-          assertWorkflowRevision(job, expectedRevision)
-
-        if (job.status === target) {
-          if (Object.keys(fields).length) await writePatch(id, runtime, fields)
-
-          return
-        }
-
-        // 队列等待期间，岗位可能已经结束，不能绕过恢复或投递所需的用户输入。
-        if (decideJobTransition(job, target).kind !== 'change')
-          throw new Error('职位状态已变化，请重新选择下一步')
-
-        const at = new Date(core.ports.now())
-
-        const transitioned = transitionJobWorkflow(
-          job,
-          target,
-          trackerBusinessDate(at),
-          core.ports.createId,
-        )
-
-        await writePatch(id, runtime, {
-          ...fields,
-          status: transitioned.status,
-          stage_details: transitioned.stage_details,
-          interview_sub_stages: transitioned.interview_sub_stages,
-          activities: appendStatusChangeActivity(job, target, {
-            id: core.ports.createId(),
-            at: at.toISOString(),
-          }),
-        })
-
-        // 请求期间可能继续编辑内容；以成功状态规范化最新草稿。
-        if (isLive(id, runtime)) {
-          const latest = normalizeJobWorkflow(find(id)!)
-
-          merge(id, {
-            stage_details: latest.stage_details,
-            interview_sub_stages: latest.interview_sub_stages,
-          })
-
-          await persistDirty(id, runtime)
-        }
-      }),
+    boardMoves: new Map<string, PendingBoardMove>(),
+    changeJobStatus: createStatusChange(
+      core,
+      drafts,
+      writes,
+      recordBoardSubmission,
+    ),
     editStageContent: (
       id: string,
       stage: ApplicationStatus,

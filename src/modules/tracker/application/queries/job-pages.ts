@@ -132,7 +132,8 @@ export function createJobPages(core: PersistenceRuntime) {
       active?.period === range.period &&
       [...ranges.values()].includes(range)
 
-    let replaceOnSuccess = !lane && !range.cursors.size
+    // 只有手动重载的旧页需要替换。首次读取期间加入的 ID 都来自本地写入。
+    let replaceOnSuccess = !lane && range.ready && !range.cursors.size
     const mergePage = createPageMerge(core, scope.userId)
     const generation = new Map(core.generations)
 
@@ -176,6 +177,7 @@ export function createJobPages(core: PersistenceRuntime) {
           if (last)
             range.cursors.set(group, {
               id: last.id,
+              rank: last.board_rank,
               time: board ? last.created_at : last.updated_at,
               created: last.created_at,
               status: last.status,
@@ -304,6 +306,14 @@ export function createJobPages(core: PersistenceRuntime) {
 
       return ensure(mode, true)
     },
+    loadBoardColumn: async (status: ApplicationStatus) => {
+      const range = active
+
+      if (!range || view !== 'board') return
+
+      while (range === active && range.more[status])
+        await read(range.archived, 'board', range, status)
+    },
     loadMoreJobs: (status?: ApplicationStatus) => {
       const lane = status ?? 'list'
 
@@ -335,13 +345,15 @@ export function createJobPages(core: PersistenceRuntime) {
             f.focused,
           ).length > 0
 
-        if (match) r.ids.add(job.id)
-        else r.ids.delete(job.id)
+        if (r.ids.has(job.id) === match) continue
 
         r.ids = new Set(r.ids)
+
+        if (match) r.ids.add(job.id)
+        else r.ids.delete(job.id)
       }
 
-      if (active) sync(active)
+      if (active && get().viewJobIds !== active.ids) sync(active)
     },
   }
 }

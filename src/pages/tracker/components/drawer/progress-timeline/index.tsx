@@ -1,24 +1,18 @@
 import type { CSSProperties } from 'react'
+import { useLayoutEffect, useRef } from 'react'
+import { Check, ChevronDown, Minus } from 'lucide-react'
 import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
-import { linkHorizontal } from 'd3-shape'
-import { Check, CircleCheck, CircleMinus, Minus } from 'lucide-react'
-import { motion } from 'motion/react'
+import { getApplicationStageProgress } from '@/modules/tracker/domain/process/workflow'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { useEffect, useRef } from 'react'
-import useMeasure from 'react-use-measure'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import {
   ACTIVE_APPLICATION_STAGES,
-  TERMINAL_APPLICATION_STATUSES,
   APPLICATION_STATUS_CONFIG,
 } from '../../../const'
 import useTrackerStore from '../../../store'
 import { selectTrackerDrawerJob } from '../../../store/selectors'
-import {
-  getApplicationStageProgress,
-  getEndedApplicationStage,
-} from '@/modules/tracker/domain/process/workflow'
+import { StageMenu } from '../stage-menu'
 import {
   Stepper,
   StepperIndicator,
@@ -31,222 +25,167 @@ import {
 interface ProgressTimelineProps {
   viewingStage: ApplicationStatus | null
   onStageClick: (status: ApplicationStatus) => void
+  onChange: (status: ApplicationStatus) => void
 }
 
-const terminalWidth = 140
+const shortLabels = ['已保存', '已投递', '测评', '筛选', '笔试', '面试']
 
-const curve = linkHorizontal<
-  { source: [number, number]; target: [number, number] },
-  [number, number]
->()
+const triggerClass =
+  'w-[clamp(38px,14cqi,40px)] min-w-0 shrink-0 justify-center gap-2 focus-visible:ring-inset focus-visible:ring-offset-0 @min-[43rem]/detail:w-auto @min-[43rem]/detail:flex-row @min-[43rem]/detail:gap-1.5 pointer-coarse:min-w-[min(44px,14cqi)]'
+
+const titleClass =
+  'text-xs leading-[17px] font-normal group-hover/step:text-foreground data-[state=active]:font-semibold @min-[43rem]/detail:text-[13px]'
+
+const indicatorClass =
+  'size-3.5 border-muted-foreground/40 data-[state=active]:size-[15px] data-[state=active]:border-foreground data-[state=active]:ring-0'
 
 export default function ProgressTimeline({
   viewingStage,
   onStageClick,
+  onChange,
 }: ProgressTimelineProps) {
   const job = useTrackerStore(selectTrackerDrawerJob)
   const reduce = useReducedMotion()
-  const [measureRef, bounds] = useMeasure()
-  const scrollRef = useRef<HTMLDivElement>(null)
-  const activeRef = useRef<HTMLButtonElement>(null)
+  const viewportRef = useRef<HTMLElement>(null)
 
-  useEffect(() => {
-    const viewport = scrollRef.current
-    const active = activeRef.current
+  useLayoutEffect(() => {
+    const panel = viewportRef.current
 
-    if (!viewport || !active) return
+    if (!panel || panel.scrollWidth <= panel.clientWidth) return
 
-    const viewportBox = viewport.getBoundingClientRect()
-    const activeBox = active.getBoundingClientRect()
+    const current = panel.querySelector('[aria-current="step"]')
 
-    const outside =
-      activeBox.left < viewportBox.left || activeBox.right > viewportBox.right
+    if (!current) return
 
-    if (outside)
-      viewport.scrollTo({
-        left:
-          viewport.scrollLeft +
-          activeBox.left -
-          viewportBox.left -
-          viewport.clientWidth / 2 +
-          activeBox.width / 2,
-        behavior: reduce ? 'instant' : 'smooth',
-      })
-  }, [job?.id, job?.status, reduce, bounds.width])
+    const bounds = panel.getBoundingClientRect()
+    const step = current.getBoundingClientRect()
+
+    if (step.left < bounds.left || step.right > bounds.right)
+      panel.scrollLeft +=
+        step.left - bounds.left - (bounds.width - step.width) / 2
+  }, [job?.id, job?.status])
 
   if (!job) return null
 
-  const width = bounds.width || 700
-  const mainWidth = width - terminalWidth
-  const source: [number, number] = [mainWidth * (5.5 / 6) + 14, 64]
-  const endedAt = getEndedApplicationStage(job)
-
   const progress = getApplicationStageProgress(job)
+  const ended = job.status === 'offer' || job.status === 'rejected'
+
+  const resultLabel = ended
+    ? APPLICATION_STATUS_CONFIG[job.status].label
+    : '结果'
 
   return (
     <section
+      ref={viewportRef}
       aria-label='求职流程'
-      className='min-w-0'
+      className='scrollbar-thin-subtle min-w-0 overflow-x-auto overscroll-x-contain pt-[var(--tracker-section-gap,20px)] pb-3 @min-[43rem]/detail:pt-[18px] @min-[43rem]/detail:pb-[5px]'
       style={
         {
-          '--stepper-duration': `${reduce ? 0 : DURATION.base}s`,
+          '--stepper-duration': `${reduce ? 0 : DURATION.fast}s`,
           '--stepper-ease': `cubic-bezier(${EASE.out.join(',')})`,
         } as CSSProperties
       }
     >
-      <div className='flex items-center justify-between gap-3'>
-        <h3 className='text-xs font-medium text-muted-foreground'>流程进度</h3>
-        <span className='text-xs text-muted-foreground'>
-          {job.status === 'rejected'
-            ? endedAt
-              ? `结束于：${APPLICATION_STATUS_CONFIG[endedAt].label}`
-              : '流程已结束'
-            : null}
-        </span>
-      </div>
-      <div
-        ref={scrollRef}
-        className='scrollbar-thin-subtle -mx-1 overflow-x-auto px-1 pb-1'
-      >
-        <div ref={measureRef} className='relative flex h-24 min-w-[700px]'>
-          <svg
-            aria-hidden='true'
-            className='pointer-events-none absolute inset-0 size-full overflow-visible'
-            viewBox={`0 0 ${width} 128`}
-            preserveAspectRatio='none'
-          >
-            {TERMINAL_APPLICATION_STATUSES.map((status, index) => (
-              <motion.path
-                key={status}
-                d={
-                  curve({
-                    source,
-                    target: [mainWidth + 54, index === 0 ? 32 : 96],
-                  }) ?? ''
-                }
-                fill='none'
-                stroke='currentColor'
-                strokeWidth={job.status === status ? 1.8 : 1.25}
-                strokeLinecap='round'
-                className={cn(
-                  'transition-colors duration-[var(--stepper-duration)] ease-[var(--stepper-ease)]',
-                  job.status === status
-                    ? status === 'offer'
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-red-600 dark:text-red-400'
-                    : 'text-muted-foreground/25',
-                )}
-                initial={reduce ? false : { opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{
-                  duration: reduce ? 0 : DURATION.base,
-                  ease: EASE.out,
-                }}
-              />
-            ))}
-          </svg>
-          <Stepper className='flex-1 pt-[34px]' aria-label='在办阶段'>
-            {ACTIVE_APPLICATION_STAGES.map((status, index) => {
-              const current = job.status === status
-              const stepState = progress[index]
-              const completed = stepState === 'completed'
-              const skipped = stepState === 'skipped'
+      <Stepper aria-label='求职阶段' className='min-w-[266px] items-center'>
+        {ACTIVE_APPLICATION_STAGES.map((status, index) => {
+          const current = job.status === status
+          const state = progress[index]
+          const completed = state === 'completed'
+          const skipped = state === 'skipped'
+          const label = APPLICATION_STATUS_CONFIG[status].label
 
-              const stateLabel = current
-                ? '当前阶段'
-                : completed
-                  ? '已完成'
-                  : skipped
-                    ? '未进行'
-                    : '尚未开始'
+          const stateLabel = current
+            ? '当前阶段'
+            : completed
+              ? '已完成'
+              : skipped
+                ? '未进行'
+                : '尚未开始'
 
-              return (
-                <StepperItem key={status} state={stepState}>
-                  {index < ACTIVE_APPLICATION_STAGES.length - 1 && (
-                    <StepperSeparator
-                      className={cn(
-                        'top-[14px] left-[calc(50%+0.875rem)] w-[calc(100%-1.75rem)]',
-                        completed &&
-                          ['completed', 'active'].includes(progress[index + 1])
-                          ? 'bg-primary'
-                          : 'bg-muted-foreground/20',
-                      )}
-                    />
-                  )}
-                  <StepperTrigger
-                    ref={current ? activeRef : undefined}
-                    aria-label={`${APPLICATION_STATUS_CONFIG[status].label}，${stateLabel}`}
-                    aria-pressed={(viewingStage ?? job.status) === status}
-                    onClick={() => onStageClick(status)}
-                  >
-                    <StepperIndicator
-                      className={cn(
-                        viewingStage === status &&
-                          !current &&
-                          'ring-2 ring-primary/15',
-                      )}
-                    >
-                      {completed ? (
-                        <Check aria-hidden className='size-3.5' />
-                      ) : skipped ? (
-                        <Minus aria-hidden className='size-3.5' />
-                      ) : (
-                        index + 1
-                      )}
-                    </StepperIndicator>
-                    <StepperTitle>
-                      {APPLICATION_STATUS_CONFIG[status].label}
-                    </StepperTitle>
-                  </StepperTrigger>
-                </StepperItem>
-              )
-            })}
-          </Stepper>
-          <div className='relative w-[140px] shrink-0' aria-label='流程结果'>
-            {TERMINAL_APPLICATION_STATUSES.map((status, index) => {
-              const current = job.status === status
-              const Icon = status === 'offer' ? CircleCheck : CircleMinus
+          const connected =
+            completed &&
+            (index === progress.length - 1
+              ? ended
+              : ['active', 'completed'].includes(progress[index + 1]))
 
-              return (
-                <button
-                  key={status}
-                  ref={current ? activeRef : undefined}
-                  type='button'
-                  aria-label={APPLICATION_STATUS_CONFIG[status].label}
-                  aria-current={current ? 'step' : undefined}
-                  aria-pressed={(viewingStage ?? job.status) === status}
-                  onClick={() => onStageClick(status)}
+          return (
+            <StepperItem
+              key={status}
+              state={state}
+              className='items-center justify-start @min-[43rem]/detail:flex-auto'
+            >
+              <StepperTrigger
+                className={triggerClass}
+                aria-label={`${label}，${stateLabel}`}
+                aria-pressed={(viewingStage ?? job.status) === status}
+                onClick={() => onStageClick(status)}
+              >
+                <StepperIndicator
                   className={cn(
-                    'absolute left-10 z-10 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg text-xs font-medium outline-none transition-colors duration-[var(--stepper-duration)] ease-[var(--stepper-ease)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-                    index === 0 ? 'top-[2px]' : 'top-[50px]',
-                    current
-                      ? status === 'offer'
-                        ? 'text-emerald-700 dark:text-emerald-400'
-                        : 'text-red-700 dark:text-red-400'
-                      : 'text-muted-foreground',
+                    indicatorClass,
+                    viewingStage === status &&
+                      !current &&
+                      'ring-4 ring-foreground/15',
                   )}
                 >
-                  <span
-                    className={cn(
-                      'flex size-7 shrink-0 items-center justify-center rounded-full border bg-background transition-[color,background-color,border-color,box-shadow] duration-[var(--stepper-duration)] ease-[var(--stepper-ease)]',
-                      viewingStage === status &&
-                        !current &&
-                        'ring-2 ring-primary/15',
-                      current &&
-                        (status === 'offer'
-                          ? 'border-emerald-600 bg-emerald-600 text-white ring-4 ring-emerald-500/10'
-                          : 'border-red-600 bg-red-600 text-white ring-4 ring-red-500/10'),
-                    )}
-                  >
-                    <Icon className='size-3.5' />
-                  </span>
-                  {APPLICATION_STATUS_CONFIG[status].label}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      </div>
+                  {completed ? (
+                    <Check aria-hidden className='size-2.5' strokeWidth={2.4} />
+                  ) : skipped ? (
+                    <Minus aria-hidden className='size-3' />
+                  ) : current ? (
+                    <span className='size-[7px] rounded-full bg-foreground' />
+                  ) : null}
+                </StepperIndicator>
+                <StepperTitle className={titleClass}>
+                  {current ? label : shortLabels[index]}
+                </StepperTitle>
+              </StepperTrigger>
+              <StepperSeparator
+                className={cn(
+                  'relative -mx-[9px] h-px flex-1 -translate-y-[13px] @min-[43rem]/detail:mx-2 @min-[43rem]/detail:translate-y-0',
+                  connected && 'bg-foreground/85',
+                )}
+              />
+            </StepperItem>
+          )
+        })}
+        <StepperItem
+          state={ended ? 'active' : 'inactive'}
+          className='flex-none'
+        >
+          <StageMenu
+            job={job}
+            onChange={onChange}
+            resultTrigger={
+              <StepperTrigger
+                aria-label={`${resultLabel}，选择结果`}
+                className={cn(triggerClass, 'group/result')}
+              >
+                <StepperIndicator
+                  className={cn(
+                    indicatorClass,
+                    ended &&
+                      'data-[state=active]:bg-foreground data-[state=active]:text-background',
+                  )}
+                >
+                  {job.status === 'offer' ? (
+                    <Check aria-hidden className='size-2.5' strokeWidth={2.4} />
+                  ) : job.status === 'rejected' ? (
+                    <span className='size-1.5 rounded-[1px] bg-current' />
+                  ) : null}
+                </StepperIndicator>
+                <StepperTitle className={titleClass}>
+                  {resultLabel}
+                </StepperTitle>
+                <ChevronDown
+                  aria-hidden
+                  className='hidden size-3 transition-transform duration-[var(--stepper-duration)] ease-[var(--stepper-ease)] group-aria-expanded/result:rotate-180 @min-[43rem]/detail:block'
+                />
+              </StepperTrigger>
+            }
+          />
+        </StepperItem>
+      </Stepper>
     </section>
   )
 }

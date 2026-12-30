@@ -11,6 +11,8 @@ export function showFocusedTrackerJobs() {
     !state.filterCompanyId &&
     !state.showArchived &&
     !state.filterStatus &&
+    !state.filterStages.length &&
+    !state.filterLocation &&
     !state.selectedIds.size
   )
     return
@@ -19,6 +21,8 @@ export function showFocusedTrackerJobs() {
     showArchived: false,
     filterCompanyId: null,
     filterStatus: null,
+    filterStages: [],
+    filterLocation: '',
     metricFilter: null,
     boardTarget: null,
     searchKeyword: '',

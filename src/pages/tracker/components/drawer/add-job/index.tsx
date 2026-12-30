@@ -1,5 +1,8 @@
+import type { ViewMode } from '@/modules/tracker/contracts/jobs'
+import { DesktopForm } from './desktop-form'
 import { FirstEntry } from '../../first-entry'
 import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
+import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
 import { useAddJob } from './use-add-job'
 import {
   AlertDialog,
@@ -25,7 +28,6 @@ import {
   Drawer,
   DrawerContent,
   DrawerDescription,
-  DrawerFooter,
   DrawerHeader,
   DrawerTitle,
 } from '@/components/ui/drawer'
@@ -33,16 +35,22 @@ import { cn } from '@/lib/utils'
 import { APPLICATION_STATUS_CONFIG } from '../../../const'
 import useTrackerStore from '../../../store'
 import { openTrackerTarget } from '../../../store/open-target'
-import { AddJobForm } from './add-job-form'
-import { AddJobStageSection } from './add-job-stage-section'
+import { StackedForm } from '../job-editor/stacked-form'
+import { MobileEditorLayout } from '../job-editor/editor-layout'
 
 export default function AddJobDrawer({
   opener,
   inline = false,
+  embedded,
+  quick,
 }: {
   opener?: HTMLElement | null
   inline?: boolean
+  embedded?: ViewMode
+  quick?: ViewMode
 }) {
+  const model = useAddJob(inline, Boolean(embedded))
+
   const {
     addDrawerOpen,
     closeAddDrawer,
@@ -54,53 +62,15 @@ export default function AddJobDrawer({
     duplicateId,
     setDuplicateId,
     extracting,
-    extractError,
     createButtonRef,
-    handleChange,
-    extract,
-    handleResumeChange,
-    handleCompanyChange,
     submitJob,
     handleSubmit,
     handleCancel,
     handleOpenChange,
-  } = useAddJob(inline)
+  } = model
 
-  const fields = (
-    <AddJobForm
-      formData={formData}
-      onChange={handleChange}
-      onCompanyChange={handleCompanyChange}
-      inline={inline}
-      extractAction={
-        <div className='space-y-2'>
-          <p className='text-xs leading-5 text-muted-foreground'>
-            提取时会将职位描述发送到在线识别服务。
-          </p>
-          <Button
-            type='button'
-            variant='outline'
-            disabled={submitting || extracting || !formData.jd_text.trim()}
-            onClick={extract}
-          >
-            {extracting && <Spinner data-icon='inline-start' />}
-            {extracting ? '正在提取…' : '提取职位信息'}
-          </Button>
-          {extractError && (
-            <p role='alert' className='text-sm text-destructive'>
-              {extractError}
-            </p>
-          )}
-        </div>
-      }
-    >
-      <AddJobStageSection
-        formData={formData}
-        onChange={handleChange}
-        onResumeChange={handleResumeChange}
-      />
-    </AddJobForm>
-  )
+  const busy = useDelayedBusy(submitting && (!embedded || isMobile))
+  const fields = <StackedForm model={model} inline={inline} />
 
   const actions = (
     <>
@@ -118,17 +88,20 @@ export default function AddJobDrawer({
         ref={createButtonRef}
         className={cn((isMobile || inline) && 'h-11 w-full')}
         onClick={() => handleSubmit()}
+        aria-busy={submitting}
         disabled={submitting || extracting}
       >
-        {submitting && <Spinner data-icon='inline-start' />}
-        {submitting ? '正在添加…' : '添加职位'}
+        {busy && <Spinner aria-hidden data-icon='inline-start' />}
+        {busy ? '正在添加…' : '添加职位'}
       </Button>
     </>
   )
 
   return (
     <>
-      {inline ? (
+      {embedded && !isMobile ? (
+        <DesktopForm model={model} view={embedded} quick={quick} />
+      ) : inline ? (
         <FirstEntry>
           {fields}
           {actions}
@@ -146,12 +119,7 @@ export default function AddJobDrawer({
                 填写职位和公司信息。
               </DrawerDescription>
             </DrawerHeader>
-            <div className='min-h-0 flex-1 overflow-y-auto px-4 py-5'>
-              {fields}
-            </div>
-            <DrawerFooter className='grid grid-cols-2 gap-3 border-t bg-background pt-3 pb-[max(env(safe-area-inset-bottom),1rem)]'>
-              {actions}
-            </DrawerFooter>
+            <MobileEditorLayout actions={actions}>{fields}</MobileEditorLayout>
           </DrawerContent>
         </Drawer>
       ) : (
@@ -185,11 +153,13 @@ export default function AddJobDrawer({
           }}
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>确认新增终态职位？</AlertDialogTitle>
+            <AlertDialogTitle>确认添加职位？</AlertDialogTitle>
             <AlertDialogDescription>
-              将以「
-              {APPLICATION_STATUS_CONFIG[formData.status].label}
-              」创建该职位。
+              「{formData.company} · {formData.position}」会进入
+              <span className='whitespace-nowrap'>
+                「{APPLICATION_STATUS_CONFIG[formData.status].label}
+                」阶段。
+              </span>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -200,7 +170,7 @@ export default function AddJobDrawer({
                 submitJob()
               }}
             >
-              确认
+              确认添加
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -213,9 +183,9 @@ export default function AddJobDrawer({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>已有同名岗位</AlertDialogTitle>
+            <AlertDialogTitle>这个职位已有记录</AlertDialogTitle>
             <AlertDialogDescription>
-              同一公司和职位已存在。可以继续跟进已有岗位，或明确创建新的招聘批次。
+              公司、职位和招聘批次都相同。继续添加会保留两条记录。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -231,7 +201,7 @@ export default function AddJobDrawer({
                 if (id) openTrackerTarget(id)
               }}
             >
-              打开已有岗位
+              查看已有职位
             </Button>
             <AlertDialogAction
               onClick={() => {
@@ -245,7 +215,7 @@ export default function AddJobDrawer({
                 else submitJob()
               }}
             >
-              继续新建批次
+              仍要添加
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

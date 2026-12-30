@@ -16,7 +16,8 @@ import {
 interface ComboboxProps {
   input: React.ComponentProps<'input'> & { value: string }
   className?: string
-  children: React.ReactNode
+  children?: React.ReactNode
+  footer?: React.ReactNode
   items: {
     value: string
     label: React.ReactNode
@@ -35,6 +36,7 @@ export function Combobox({
   input,
   className,
   children,
+  footer,
   items,
   empty,
   onClear,
@@ -46,13 +48,14 @@ export function Combobox({
   const container = usePortalContainer()
   const field = React.useRef<HTMLInputElement>(null)
   const [list, setList] = React.useState<HTMLDivElement | null>(null)
-  const [open, setOpen] = React.useState(false)
+  const [requestedOpen, setOpen] = React.useState(false)
+  const open = requestedOpen && (empty !== null || items.length > 0)
   // 公司须明确选中，不能由 cmdk 自动选中首个同名结果。
   const [highlight, setHighlight] = React.useState('none')
   const clear = !!onClear && !!input.value
 
   function toggle(next: boolean) {
-    if (next === open) return
+    if (next === requestedOpen) return
 
     setOpen(next)
     setHighlight('none')
@@ -95,6 +98,8 @@ export function Combobox({
               aria-expanded={open}
               aria-controls={open ? list?.id : undefined}
               onKeyDown={(event) => {
+                if (event.key === 'Tab' && !event.defaultPrevented)
+                  toggle(false)
                 if (open) return
                 if (
                   ['Home', 'End', 'Enter', 'ArrowDown', 'ArrowUp'].includes(
@@ -115,6 +120,11 @@ export function Combobox({
                 setHighlight('none')
                 input.onChange?.(event)
                 toggle(true)
+              }}
+              onBlur={(event) => {
+                if (!open) toggle(false)
+
+                input.onBlur?.(event)
               }}
               onClick={() => toggle(true)}
             />
@@ -161,6 +171,9 @@ export function Combobox({
           className='pointer-events-auto w-(--radix-popover-trigger-width) max-w-(--radix-popover-content-available-width) gap-0 overflow-hidden p-0'
           style={contentStyle}
           onOpenAutoFocus={(e) => e.preventDefault()}
+          onEscapeKeyDown={(event) => {
+            if (open && event.target === field.current) event.stopPropagation()
+          }}
           onCloseAutoFocus={(e) => e.preventDefault()}
           onInteractOutside={(e) => {
             if (
@@ -200,6 +213,7 @@ export function Combobox({
               </Command.Item>
             ))}
           </Command.List>
+          {footer}
         </PopoverContent>
       </Command>
     </Popover>

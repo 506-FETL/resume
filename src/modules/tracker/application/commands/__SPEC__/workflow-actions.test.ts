@@ -1,123 +1,12 @@
-import { expect, test, vi } from 'vitest'
+import { expect, test } from 'vitest'
 import { deferred } from '../../../../../../tests/support/vitest/deferred'
 import { job } from '../../../domain/process/__SPEC__/job'
-import { normalizeJobWorkflow } from '../../../domain/process/workflow'
 import {
   WorkflowRevisionConflict,
   JobFieldsConflict,
 } from '../../../contracts/errors'
 import type { JobApplication } from '../../../contracts/jobs'
-import { createWorkflowRuntime } from '../../workflow/runtime'
-import type { PersistenceState } from '../../workflow/types'
-import type { WorkflowPorts } from '../../workflow/ports'
-import { createFieldWrites } from '../field-writes'
-import { createJobLifecycle } from '../job-lifecycle'
-import { createSubmissionActions } from '../submission-actions'
-import { createWorkflowDrafts } from '../workflow-drafts'
-import { createWorkflowActions } from '../workflow-actions'
-
-const id = 'job'
-const now = new Date('2026-02-10T00:15:00')
-const scope = { userId: 'me', generation: 1 }
-
-function setup(initial: Partial<JobApplication> = {}) {
-  const current = normalizeJobWorkflow(
-    job(id, { workflow_revision: 4, ...initial }),
-  )
-
-  const state: Partial<PersistenceState> = {
-    jobs: [current],
-    selectedJob: current,
-    saveStates: {},
-    rememberJob: vi.fn(),
-    refreshJobCounts: vi.fn(),
-    resetCompanyOptions: vi.fn(),
-    removeJobs: vi.fn(),
-  }
-
-  const save: WorkflowPorts['updateCompany'] = async (
-    _,
-    patch,
-    _guard,
-    original,
-  ) => ({
-    ...original,
-    ...patch,
-    workflow_revision: original.workflow_revision! + 1,
-    updated_at: now.toISOString(),
-  })
-
-  const updateCompany = vi.fn(save)
-
-  const getCompanyProgressById =
-    vi.fn<WorkflowPorts['getCompanyProgressById']>()
-
-  const deleteCompany = vi.fn<WorkflowPorts['deleteCompany']>()
-
-  const ports = {
-    updateCompany,
-    getCompanyProgressById,
-    deleteCompany,
-    now: () => now.getTime(),
-    saveDelay: 500,
-    schedule: () => vi.fn(),
-    createId: () => 'event-id',
-    getTrackerAccountScope: () => scope,
-    assertTrackerAccountScope: vi.fn(),
-    createTrackerAccountGuard: () => vi.fn(),
-    companyJobsChanged: vi.fn(),
-    readJobWorkflow: vi.fn(),
-    getCompanyDetailField: vi.fn(),
-    getTrackerJobCounts: vi.fn(),
-    getTrackerJobPage: vi.fn(),
-    cleanupDeletedSubmissionFiles: vi.fn(),
-    reopenTrackerProcess: vi.fn(),
-    recordJobSubmission: vi.fn(),
-    isTrackerAccountScopeCurrent: vi.fn(),
-    rejectedSubmission: vi.fn(),
-  } satisfies WorkflowPorts
-
-  const get = () => state as PersistenceState
-
-  const core = createWorkflowRuntime(
-    get,
-    (change) => {
-      Object.assign(
-        state,
-        typeof change === 'function' ? change(get()) : change,
-      )
-    },
-    ports,
-  )
-
-  const drafts = createWorkflowDrafts(core)
-  const writes = createFieldWrites(core, drafts)
-
-  function holdNextSave() {
-    const started = deferred<void>()
-    const receipt = deferred<void>()
-
-    updateCompany.mockImplementationOnce(async (...args) => {
-      started.resolve()
-      await receipt.promise
-
-      return save(...args)
-    })
-
-    return { started: started.promise, ...receipt }
-  }
-
-  return {
-    ...createWorkflowActions(core, drafts, writes),
-    ...createJobLifecycle(core, drafts),
-    ...createSubmissionActions(core, drafts, writes),
-    ...ports,
-    holdNextSave,
-    get,
-    current: () => core.find(id)!,
-    refresh: (patch: Partial<JobApplication>) => core.merge(id, patch, true),
-  }
-}
+import { id, now, scope, setup } from './workflow-setup'
 
 test('草稿保存与推进共用一次写入，下一步使用回执修订、本地阶段日期和 UTC 活动时间', async () => {
   const actions = setup()

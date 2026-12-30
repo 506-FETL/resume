@@ -341,6 +341,16 @@ test('工作台分包映射中的源文件都存在，每个文件只有一个�
     }
 })
 
+test('求职跟进加载骨架的共享界面与工作台同包，避免视图切换反向加载工作台', () => {
+  const skeleton = 'src/app/page-skeletons/tracker.tsx'
+
+  for (const file of graph.get(skeleton) ?? []) {
+    if (!file.startsWith('src/flows/tracker/')) continue
+
+    assert.equal(workspaceSourceChunk(file.slice(4)), 'workspace-ui', file)
+  }
+})
+
 test('会话与工具模块不会隐式加载助手的注册入口', () => {
   for (const file of files) {
     if (

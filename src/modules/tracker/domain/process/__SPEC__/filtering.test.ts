@@ -3,7 +3,12 @@ import {
   appendStatusChangeActivity,
   buildStatusChangeActivity,
 } from '../activities'
-import { filterJobs, matchesMetric, sortJobs } from '../filtering'
+import {
+  filterJobs,
+  filterTrackerJobs,
+  matchesMetric,
+  sortJobs,
+} from '../filtering'
 import {
   comparePendingFollowUpUrgency,
   getDaysInStage,
@@ -153,4 +158,38 @@ test('状态记录保留进入终态前的阶段，不改写历史', () => {
   expect(buildStatusChangeActivity('rejected', 'screen', activity).label).toBe(
     '回退到「筛选中」',
   )
+})
+
+test('看板与列表用本轮时间排序和筛选，未定期待办在今天之后、明天之前', () => {
+  const rows = [
+    job('archived', { archived: true }),
+    job('other', { location: '北京', updated_at: '2026-02-10' }),
+    job('tomorrow', { next_action_date: '2026-02-11' }),
+    job('stale', { location: ' 杭州 ' }),
+    job('today', { next_action_date: '2026-02-10', focused_at: '2026-02-10' }),
+  ]
+
+  expect(sortJobs(now, rows, 'followUp', 'asc').map((row) => row.id)).toEqual([
+    'today',
+    'stale',
+    'tomorrow',
+    'archived',
+    'other',
+  ])
+
+  expect(sortJobs(now, rows, 'focused', 'desc')[0].id).toBe('today')
+
+  const filters = {
+    filterCompanyId: 'company',
+    filterStatus: null,
+    filterStages: ['applied' as const, 'interview' as const],
+    filterLocation: '杭州',
+    searchKeyword: '',
+    showArchived: false,
+    metricFilter: 'pending' as const,
+    focusedOnly: false,
+  }
+
+  expect(filterTrackerJobs(now - 1, rows, filters)).toEqual([rows[4]])
+  expect(filterTrackerJobs(now, rows, filters)).toEqual([rows[3], rows[4]])
 })

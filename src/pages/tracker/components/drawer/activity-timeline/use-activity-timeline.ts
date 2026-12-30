@@ -86,7 +86,11 @@ export function useActivityTimeline(job: JobApplication) {
   const handleAdd = async () => {
     if (!draft.trim() || saving) return
 
-    if (await persist({ kind: 'add', text: draft }, '已添加记录')) setDraft('')
+    const saved = await persist({ kind: 'add', text: draft }, '已添加记录')
+
+    if (saved) setDraft('')
+
+    return saved
   }
 
   const startEdit = (activity: TrackerActivity) => {

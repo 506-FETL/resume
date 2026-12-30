@@ -7,7 +7,12 @@ import type {
 } from '../../contracts/jobs'
 import { ACTIVE_COMPANY_STATUSES, APPLICATION_STATUS_ORDER } from './status'
 import type { FollowUpTime } from './business-date'
-import { getDaysInStage, isJobPendingFollowUp } from './follow-up'
+import {
+  canFollowUp,
+  getDaysInStage,
+  getDaysUntil,
+  isJobPendingFollowUp,
+} from './follow-up'
 
 // 看板统计只有聚合后的阶段数；列表先对单个岗位算出待办，两处共用阶段的业务含义。
 export function matchesStage(
@@ -55,6 +60,55 @@ export function filterJobs(
   })
 }
 
+export interface JobFilters {
+  filterCompanyId: string | null
+  filterStatus: ApplicationStatus | null
+  filterStages: ApplicationStatus[]
+  filterLocation: string
+  searchKeyword: string
+  showArchived: boolean
+  metricFilter: TrackerMetricKey | null
+  focusedOnly: boolean
+}
+
+export function filterTrackerJobs(
+  now: FollowUpTime,
+  jobs: JobApplication[],
+  filters: JobFilters,
+) {
+  const { filterCompanyId, filterStages, filterLocation } = filters
+
+  const rows = filterJobs(
+    now,
+    jobs,
+    filters.filterStatus,
+    filters.searchKeyword,
+    filters.showArchived,
+    filters.metricFilter,
+    filters.focusedOnly,
+  )
+
+  if (!filterCompanyId && !filterStages.length && !filterLocation) return rows
+
+  return rows.filter(
+    (row) =>
+      (!filterCompanyId || row.tracker_company_id === filterCompanyId) &&
+      (!filterStages.length || filterStages.includes(row.status)) &&
+      (!filterLocation || row.location.trim() === filterLocation),
+  )
+}
+
+function followUpRank(now: FollowUpTime, job: JobApplication) {
+  if (!canFollowUp(job)) return null
+
+  const days = getDaysUntil(now, job.next_action_date)
+
+  if (days !== null) return days
+
+  // 未定日期且长期未更新的职位排在今天和明天之间。
+  return isJobPendingFollowUp(now, job) ? 0.5 : null
+}
+
 // 列表排序比较器（返回新数组，不改原数组）
 export function sortJobs(
   now: FollowUpTime,
@@ -63,6 +117,29 @@ export function sortJobs(
   sortDir: TrackerSortDir,
 ): JobApplication[] {
   const dir = sortDir === 'asc' ? 1 : -1
+
+  if (sortBy === 'followUp') {
+    const scheduled = jobs.map((job) => ({ job, rank: followUpRank(now, job) }))
+
+    return scheduled
+      .sort((a, b) => {
+        if (a.rank === null || b.rank === null)
+          return Number(a.rank === null) - Number(b.rank === null)
+
+        return (
+          (a.rank - b.rank) * dir ||
+          a.job.updated_at.localeCompare(b.job.updated_at) ||
+          a.job.id.localeCompare(b.job.id)
+        )
+      })
+      .map(({ job }) => job)
+  }
+
+  if (sortBy === 'focused')
+    return [...jobs].sort(
+      (a, b) =>
+        (Number(Boolean(a.focused_at)) - Number(Boolean(b.focused_at))) * dir,
+    )
 
   if (sortBy === 'company') {
     const collator = new Intl.Collator('zh-Hans-CN')

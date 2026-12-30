@@ -6,13 +6,21 @@ interface MoreJobsProps {
   error?: string
   loading: boolean
   advance: () => void
+  paused?: boolean
 }
 
-export function MoreJobs({ more, error, loading, advance }: MoreJobsProps) {
+export function MoreJobs({
+  more,
+  error,
+  loading,
+  advance,
+  paused,
+}: MoreJobsProps) {
   const targetRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (
+      paused ||
       !more ||
       error ||
       loading ||
@@ -30,7 +38,7 @@ export function MoreJobs({ more, error, loading, advance }: MoreJobsProps) {
     observer.observe(targetRef.current)
 
     return () => observer.disconnect()
-  }, [advance, error, loading, more])
+  }, [advance, error, loading, more, paused])
 
   if (!more && !error) return null
 

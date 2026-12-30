@@ -4,6 +4,8 @@ import {
 } from '@/modules/tracker/domain/process/workflow'
 import { useState } from 'react'
 import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
+import { changeStatusInView } from '../../store/status-change'
+import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import useTrackerStore from '../../store'
 import {
   assertTrackerAccountScope,
@@ -19,6 +21,7 @@ type Operation = ApplicationStatus | 'archive' | 'delete'
 
 export function useBatchWrites(exit: () => void) {
   const [busy, setBusy] = useState(false)
+  const isMobile = useIsMobile()
 
   function captureBatch() {
     const { jobs, selectedIds } = useTrackerStore.getState()
@@ -41,9 +44,12 @@ export function useBatchWrites(exit: () => void) {
     }
 
     const state = useTrackerStore.getState()
+    const archive = !state.showArchived
 
     const targets = jobs.filter((job) =>
-      operation === 'archive' ? !job.archived : operation !== job.status,
+      operation === 'archive'
+        ? job.archived !== archive
+        : operation !== job.status,
     )
 
     if (busy || !targets.length) return
@@ -71,8 +77,9 @@ export function useBatchWrites(exit: () => void) {
 
           await state.deleteJob(captureJobDeletion(job, scope))
         } else if (operation === 'archive')
-          await state.saveJobFields(id, { archived: true }, job)
-        else await state.changeJobStatus(id, operation, {}, workflow_revision)
+          await state.saveJobFields(id, { archived: archive }, job)
+        else
+          await changeStatusInView(id, operation, isMobile, workflow_revision)
       } catch (error) {
         if (isTrackerAccountScopeError(error)) throw error
 
@@ -118,7 +125,7 @@ export function useBatchWrites(exit: () => void) {
               (operation === 'delete'
                 ? true
                 : operation === 'archive'
-                  ? !row.archived
+                  ? row.archived !== archive
                   : row.status !== operation),
           )
           .map((row) => row.id),

@@ -25,6 +25,7 @@ export async function getTrackerJobPage(
   } = await supabase.rpc('get_tracker_job_page', {
     p_filters: {
       ...filters,
+      ...(board && cursor?.rank ? { cursorRank: cursor.rank } : {}),
       ...(cursor && filters.sortBy
         ? { cursorCreated: cursor.created, cursorStatus: cursor.status }
         : {}),

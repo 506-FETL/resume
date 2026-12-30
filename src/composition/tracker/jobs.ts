@@ -1,3 +1,6 @@
+import { updateCompanyLogo } from '@/modules/tracker/adapters/tracker-companies'
+import { moveTrackerJob } from '@/modules/tracker/adapters/company/move-job'
+import { listJobSubmissions } from '@/modules/tracker/adapters/submissions/queries'
 import type {
   WorkflowCommands,
   WorkflowReads,
@@ -22,6 +25,7 @@ import {
 } from '@/modules/tracker/adapters/submissions/commands'
 
 export const workflowReads: WorkflowReads = {
+  listJobSubmissions,
   readJobWorkflow,
   getCompanyDetailField,
   getCompanyProgressById,
@@ -30,6 +34,8 @@ export const workflowReads: WorkflowReads = {
 }
 
 export const workflowCommands: WorkflowCommands = {
+  updateCompanyLogo,
+  moveTrackerJob,
   deleteCompany,
   cleanupDeletedSubmissionFiles,
   reopenTrackerProcess,

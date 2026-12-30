@@ -247,7 +247,7 @@ export function InterviewSubStages({
             ref={panelRef}
             value={selectedRound.id}
             asChild
-            className='min-w-0 space-y-4 rounded-xl border bg-card p-3 sm:p-4'
+            className='@container/round min-w-0 space-y-4'
           >
             <motion.div
               initial={reduce ? false : { opacity: 0, y: 8 }}
@@ -287,7 +287,7 @@ export function InterviewSubStages({
                   </Button>
                 </div>
               </div>
-              <div className='grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto]'>
+              <div className='grid gap-4 @min-[26rem]/round:grid-cols-[minmax(0,1fr)_auto]'>
                 <div className='space-y-2'>
                   <label
                     htmlFor={`round-label-${selectedRound.id}`}

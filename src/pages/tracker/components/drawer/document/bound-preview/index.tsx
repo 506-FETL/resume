@@ -6,8 +6,10 @@ import { normalizeResumePreviewData } from '../../../../utils'
 
 export default function SharedResumePreview({
   data,
+  compact,
 }: {
   data: ResumePreviewData
+  compact?: boolean
 }) {
   const normalizedData = useMemo(
     () => buildTemplateResumeData(normalizeResumePreviewData(data)),
@@ -15,8 +17,18 @@ export default function SharedResumePreview({
   )
 
   return (
-    <div className='p-3 sm:p-4'>
-      <ScaledReadonlyPreview data={normalizedData} appearance={data} />
+    <div
+      className={
+        compact
+          ? 'mx-auto w-[70%] pt-4 has-[[role=alert]]:w-full has-[[role=alert]]:pt-0'
+          : 'p-3 sm:p-4'
+      }
+    >
+      <ScaledReadonlyPreview
+        data={normalizedData}
+        appearance={data}
+        firstPageOnly={compact}
+      />
     </div>
   )
 }

@@ -21,11 +21,18 @@ export function trackerQuery(state: PersistenceState, view: ViewMode) {
   const base = trackerBase(state)
   const filters: TrackerFilters = { ...base }
 
-  if (state.filterStatus) filters.status = state.filterStatus
-  if (state.metricFilter) filters.metric = state.metricFilter
+  const localFilters = Boolean(
+    state.filterStages.length || state.filterLocation,
+  )
+
+  // 多阶段与地点没有对应的远程游标。只在主动应用时补齐当前搜索范围的摘要。
+  if (!localFilters && state.filterStatus) filters.status = state.filterStatus
+  if (!localFilters && state.metricFilter) filters.metric = state.metricFilter
   if (
     view === 'list' &&
     state.sortBy !== 'company' &&
+    state.sortBy !== 'focused' &&
+    state.sortBy !== 'followUp' &&
     (state.sortDir !== 'desc' || state.sortBy !== 'updated')
   ) {
     filters.sortBy = state.sortBy
@@ -33,7 +40,11 @@ export function trackerQuery(state: PersistenceState, view: ViewMode) {
   }
 
   const localOrder =
-    view === 'list' && (state.groupByCompany || state.sortBy === 'company')
+    localFilters ||
+    (view === 'board'
+      ? state.boardSort !== 'manual'
+      : state.groupByCompany ||
+        ['company', 'followUp', 'focused'].includes(state.sortBy))
 
   return {
     base,

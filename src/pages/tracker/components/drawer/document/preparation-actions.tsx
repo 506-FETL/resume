@@ -25,7 +25,11 @@ import { DURATION, EASE } from '@/lib/motion'
 import { jobContextUrl } from '@/routes/tracker/job-context-url'
 import useTrackerStore from '../../../store'
 
-export default function PreparationActions() {
+export default function PreparationActions({
+  onPreview,
+}: {
+  onPreview?: () => void
+}) {
   const job = useTrackerStore((state) => state.selectedJob)
   const navigate = useNavigate()
   const reduce = useReducedMotion()
@@ -76,21 +80,43 @@ export default function PreparationActions() {
     }
   }
 
+  const edit = (
+    <Button
+      variant={onPreview ? 'outline' : 'default'}
+      disabled={busy}
+      size='sm'
+      onClick={() => open('/resume/editor')}
+    >
+      {pendingAction === '/resume/editor' && (
+        <Spinner aria-hidden className={reduce ? 'animate-none' : undefined} />
+      )}
+      {job.resume_id ? '继续编辑' : '选择或创建简历'}
+    </Button>
+  )
+
+  if (onPreview)
+    return (
+      <div className='flex flex-wrap items-center gap-1'>
+        {edit}
+        <Button
+          size='sm'
+          variant='ghost'
+          onClick={onPreview}
+          disabled={busy}
+          aria-label='预览简历'
+        >
+          预览
+        </Button>
+      </div>
+    )
+
   return (
     <div
       ref={toolbarRef}
       tabIndex={-1}
       className='flex flex-wrap items-center gap-2 outline-none'
     >
-      <Button disabled={busy} size='sm' onClick={() => open('/resume/editor')}>
-        {pendingAction === '/resume/editor' && (
-          <Spinner
-            aria-hidden
-            className={reduce ? 'animate-none' : undefined}
-          />
-        )}
-        {job.resume_id ? '继续编辑' : '选择或创建简历'}
-      </Button>
+      {edit}
       <Button
         disabled={busy}
         size='sm'

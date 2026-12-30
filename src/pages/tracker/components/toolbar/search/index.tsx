@@ -6,12 +6,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
-import { cn } from '@/lib/utils'
 import { TRACKER_SEARCH_INPUT_ID } from '../../../const'
 import { useTrackerFilterActions } from '../../../hooks/use-tracker-filter-actions'
 import useTrackerStore from '../../../store'
 
-export function TrackerSearch({ isMobile }: { isMobile: boolean }) {
+export function TrackerSearch() {
   const keyword = useTrackerStore((state) => state.searchKeyword)
   const local = useTrackerStore((state) => state.baseScopeComplete)
   const [draft, setDraft] = useState(keyword)
@@ -45,19 +44,14 @@ export function TrackerSearch({ isMobile }: { isMobile: boolean }) {
 
   return (
     <div className='relative min-w-0 flex-1'>
-      <Search className='pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground' />
+      <Search className='pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground @max-[184px]/board-search:hidden' />
       <Input
         id={TRACKER_SEARCH_INPUT_ID}
         type='search'
         aria-label='搜索职位'
         value={draft}
         placeholder='搜索职位或公司'
-        className={cn(
-          'pl-9 pr-9 placeholder-shown:pr-2 shadow-none [&::-webkit-search-cancel-button]:appearance-none',
-          isMobile
-            ? 'h-10 rounded-lg bg-muted/30 dark:bg-muted/50'
-            : 'rounded-lg',
-        )}
+        className='h-[34px] rounded-lg border-0 pl-9 pr-9 shadow-none placeholder-shown:pr-1 @max-[184px]/board-search:pl-2 dark:bg-transparent [&::-webkit-search-cancel-button]:appearance-none'
         onChange={(event) => setDraft(event.target.value)}
         onCompositionStart={() => setComposing(true)}
         onCompositionEnd={() => setComposing(false)}
@@ -65,7 +59,7 @@ export function TrackerSearch({ isMobile }: { isMobile: boolean }) {
       <AnimatePresence initial={false}>
         {draft && (
           <PresenceDiv
-            className={cn('absolute right-1', isMobile ? 'top-1.5' : 'top-0.5')}
+            className='absolute top-px right-1'
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

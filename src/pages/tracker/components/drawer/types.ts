@@ -8,6 +8,7 @@ import type { VisibilityFormType } from '@/modules/resume/contracts/schema/visib
 export type ResumePreviewData = Partial<ResumeSchema> &
   Pick<Partial<PersistedResumeSnapshot>, 'spacing' | 'font' | 'theme'> & {
     display_name?: string
+    updated_at?: string | null
     type?: ResumeType
     template_binding?: ResumeTemplateBinding
     order?: ORDERType[]
