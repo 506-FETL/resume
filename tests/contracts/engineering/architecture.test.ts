@@ -128,13 +128,7 @@ test('依赖图覆盖全部运行环境，动态和静态资源路径指向实�
 
   const runtime = unresolved.filter(({ to }) => to.startsWith('<computed>:'))
 
-  assert.deepEqual(runtime, [
-    {
-      from: 'src/lib/loading/load-component.ts',
-      kind: 'dynamic',
-      to: '<computed>:failedUrl.href',
-    },
-  ])
+  assert.deepEqual(runtime, [])
 
   for (const { from, to } of unresolved) {
     if (to.startsWith('<computed>:')) continue
@@ -153,10 +147,7 @@ test('依赖图覆盖全部运行环境，动态和静态资源路径指向实�
     else assert.ok(existsSync(file), from + ' → ' + file)
   }
 
-  assert.deepEqual(consumers.sort(), [
-    'api/experience-file-view.mjs',
-    'api/workspace-start.ts',
-  ])
+  assert.deepEqual(consumers.sort(), ['api/experience-file-view.mjs'])
 
   const cwd = mkdtempSync(posix.join(tmpdir(), 'api-config-'))
 
@@ -277,16 +268,14 @@ test('浏览器和服务端只通过显式白名单跨运行环境共享，Edge 
       'model-timeout',
       'experience-file-formats',
       'experience-source-contract',
+      'text-blocks',
       'resume-comment-core',
       'resume-import-contract',
       'resume-share-redaction',
     ].map((name) => 'supabase/functions/shared/' + name + '.ts'),
   )
 
-  const node = new Set([
-    'src/modules/experience/contracts/office-format.mjs',
-    'src/modules/workspace/contracts/dashboard-query.ts',
-  ])
+  const node = new Set(['src/modules/experience/contracts/office-format.mjs'])
 
   const violations: string[] = []
 
@@ -325,7 +314,14 @@ test('工作台分包目录规则有实际调用，首屏入口不带入工作�
   const drawer = 'src/components/ui/sidebar/mobile-sidebar/index.tsx'
   const initial = reachable(graph, entry)
 
-  assert.ok(initial.has(loader))
+  assert.ok(!initial.has(loader))
+
+  assert.ok(
+    reachable(graph, 'src/app/layout/workspace/header/site-header.tsx').has(
+      loader,
+    ),
+  )
+
   assert.ok(!initial.has(drawer))
   assert.equal(workspaceSourceChunk(drawer.slice(4)), 'drawer')
 
@@ -385,9 +381,8 @@ test('存在构建产物时，公开入口闭包不引入工作台查询、编�
 
   for (const guestEntry of [
     'src/workspace-app.tsx',
-    'src/pages/index/components/workspace-page/index.tsx',
-    'src/pages/resume/components/library-page/index.tsx',
-    'src/pages/resume/components/resume-card/index.tsx',
+    'src/pages/login/index.tsx',
+    'src/app/layout/workspace/dashboard-shell.tsx',
   ]) {
     assert.ok(manifest[guestEntry], guestEntry)
 

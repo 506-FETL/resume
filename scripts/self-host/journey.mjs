@@ -244,7 +244,7 @@ async function run() {
 
   // 与 PostgREST 的日期字符串保持一致，避免本机零点转 UTC 后落到前一天。
   const published = await query(
-    `select v.id,v.projection_reference_date::text,v.document_revision,to_jsonb(c.updated_at) as revision
+    `select v.id,v.projection_reference_date::text,v.document_revision
  from public.resume_config c join public.resume_config_versions v on v.id=c.current_version_id where c.resume_id=$1`,
     [target],
   )
@@ -288,13 +288,11 @@ async function run() {
     submittedOn: date,
     channel: '官网',
     note: null,
-    expectedWorkflowRevision: 0,
-    sourceUpdatedAt: published.rows[0].revision,
   }
 
   const submit = () =>
     query(
-      "select public.save_job_submission_material($1,$2,$3,$4,$5,false,false,'') as receipt",
+      "select public.save_job_submission_material($1,$2,$3,$4,$5,false,'') as receipt",
       [
         owner,
         submission,
@@ -304,8 +302,17 @@ async function run() {
       ],
     )
 
-  await submit()
   assert.equal((await submit()).rows[0].receipt.id, submission)
+  await query('savepoint duplicate')
+
+  await assert.rejects(submit(), {
+    code: '23505',
+    message: 'submission_already_recorded',
+    detail: submission,
+  })
+
+  await query('rollback to savepoint duplicate')
+
   // 管理连接只核对落库的内部快照，普通用户另读授权摘要。
   await query('reset role')
 

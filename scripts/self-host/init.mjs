@@ -173,7 +173,6 @@ async function initialize() {
     'VITE_SELF_HOST=true',
     'SEO_SITE_URL=' + site + '/',
     'SEO_NOINDEX=true',
-    'WORKSPACE_START=0',
     '',
   ].join('\n')
 
