@@ -63,6 +63,7 @@ function assessSuggestions(
         const wrongEntry =
           original.locate.entryId !== locate.entryId ||
           original.locate.path !== locate.path ||
+          !deepEqual(original.before, before) ||
           original.locate.fieldLabel !== locate.fieldLabel ||
           !matchesEntryTarget(
             resume,

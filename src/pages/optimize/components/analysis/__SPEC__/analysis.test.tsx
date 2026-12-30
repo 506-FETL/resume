@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import {
   act,
   fireEvent,
@@ -78,7 +79,7 @@ const state = store.getState
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 
 function commitBasics(basics: typeof resume.basics) {
-  api.sync.mockImplementationOnce(async (_resolve, _id, _plan, commit) => {
+  api.sync.mockImplementationOnce(async (_id, _plan, commit) => {
     await commit({ p_user_id: 'reader', p_resume_id: 'resume' })
 
     return { basics }
@@ -106,7 +107,6 @@ beforeEach(() => {
   store.setState({
     selectedResumeId: 'resume',
     selectedResumeType: 'online',
-    loading: false,
   })
 
   state().acceptReport(data)
@@ -126,13 +126,12 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  client.clear()
 
   if (descriptor)
     Object.defineProperty(HTMLElement.prototype, 'scrollTo', descriptor)
   else Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo')
 
-  state().resetReports()
-  state().resetToolContext()
   store.setState(store.getInitialState())
   vi.resetAllMocks()
 })
@@ -170,7 +169,7 @@ it('从原文批注定位对应建议，取消后回焦标题，保存后切到�
     target: { value: 'changed@example.test' },
   })
 
-  api.sync.mockImplementationOnce(async (_resolve, _id, plan, commit) => {
+  api.sync.mockImplementationOnce(async (_id, plan, commit) => {
     expect(plan.keys).toEqual(['basics'])
 
     expect(plan.pending(resume)).toEqual([
@@ -190,7 +189,6 @@ it('从原文批注定位对应建议，取消后回焦标题，保存后切到�
   await waitFor(() => expect(button(/^核对姓名/)).toHaveFocus())
 
   expect(api.sync).toHaveBeenCalledExactlyOnceWith(
-    expect.any(Function),
     'resume',
     expect.objectContaining({ keys: ['basics'] }),
     expect.any(Function),
@@ -200,13 +198,13 @@ it('从原文批注定位对应建议，取消后回焦标题，保存后切到�
     expect.objectContaining({
       id: 'email',
       severity: 'medium',
-      finding: 0,
-      index: 0,
-      after: 'changed@example.test',
-      expected: expect.objectContaining({
-        before: 'old@example.test',
-        after: 'new@example.test',
-      }),
+      suggestions: [
+        expect.objectContaining({
+          before: 'old@example.test',
+          after: 'changed@example.test',
+          fixed: true,
+        }),
+      ],
     }),
   ]
 
@@ -257,7 +255,7 @@ it('窄屏可切换原文和已处理列表，空列表明确提示', async () =
 })
 
 it('缺少原文、原文变化或仍有待补充内容时拒绝写入', async () => {
-  const data = state().currentAtsConfig!
+  const data = state().selection()!.report!
   const [target] = reviewIssues(data.findings)
   const [change] = target.finding.fix.suggestions
   const saved = vi.fn()
@@ -384,13 +382,13 @@ it('同一问题中部分建议已完成，应用剩余建议时保留报告中�
 
   await waitFor(() =>
     expect(
-      state().currentAtsConfig?.findings.high[0].fix.suggestions.map(
-        (s) => s.fixed,
-      ),
+      state()
+        .selection()
+        ?.report?.findings.high[0].fix.suggestions.map((s) => s.fixed),
     ).toEqual([true, true]),
   )
 
-  expect(api.sync.mock.calls[0][2].pending(resume)).toEqual([
+  expect(api.sync.mock.calls[0][1].pending(resume)).toEqual([
     expect.objectContaining({ path: ['basics', 'name'], after: '林云' }),
   ])
 
@@ -402,10 +400,11 @@ it('同一问题中部分建议已完成，应用剩余建议时保留报告中�
     [
       expect.objectContaining({
         severity: 'high',
-        finding: 0,
-        index: 1,
         id: 'name',
-        after: '林云',
+        suggestions: [
+          expect.objectContaining({ fixed: true }),
+          expect.objectContaining({ after: '林云', fixed: true }),
+        ],
       }),
     ],
     expect.any(Function),

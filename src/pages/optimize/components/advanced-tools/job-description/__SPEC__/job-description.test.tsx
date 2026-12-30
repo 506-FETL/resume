@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import {
   act,
   cleanup,
@@ -11,13 +12,11 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
 import useAtsStore from '@/pages/optimize/store'
+import { jobDescriptionQuery } from '../query'
+import { useJobContextStore } from '@/modules/tracker/store/job-context'
 import JobDescriptionTool from '..'
-import useUserStore from '@/modules/identity/store'
 import { normalizeJobDescriptionComparisonResult } from '../utils'
-import useSessions, {
-  initialSession,
-  flushJobDescriptionSessions,
-} from '../store'
+import useSessions, { initialSession } from '../store'
 import { resumeStamp } from '../comparison/keywords'
 
 const api = vi.hoisted(() => ({
@@ -33,8 +32,8 @@ vi.mock('@/modules/identity/store', async () => ({
   })),
 }))
 
-vi.mock('@/modules/model/store/ai-quota', () => ({
-  default: (select: (value: object) => unknown) => select({}),
+vi.mock('@/modules/model/flows/components/quota/use-ai-quota', () => ({
+  useAiQuota: () => ({}),
 }))
 
 vi.mock('@/modules/resume/store/current', () => ({
@@ -123,14 +122,14 @@ function show(initialJobDescription?: Promise<string>) {
 
   useAtsStore.getState().setAdvancedToolResumeContext(context)
 
-  if (initialJobDescription) window.history.replaceState({}, '', '/?jobId=job')
+  if (initialJobDescription) {
+    window.history.replaceState({}, '', '/?jobId=job')
+    api.read.mockImplementationOnce(() => initialJobDescription)
+  }
 
   return render(
     <MemoryRouter>
-      <JobDescriptionTool
-        {...context}
-        initialJobDescription={initialJobDescription}
-      />
+      <JobDescriptionTool {...context} />
       <Location />
     </MemoryRouter>,
   )
@@ -138,9 +137,8 @@ function show(initialJobDescription?: Promise<string>) {
 
 afterEach(() => {
   cleanup()
-  flushJobDescriptionSessions()
+  client.clear()
   useSessions.setState({ sessions: {} })
-  useAtsStore.getState().resetToolContext()
 
   useAtsStore.setState({
     writingDrafts: {},
@@ -150,11 +148,10 @@ afterEach(() => {
 
   window.history.replaceState({}, '', '/')
   localStorage.clear()
-  vi.useRealTimers()
   vi.resetAllMocks()
 })
 
-it('读取岗位期间允许输入，迟到的描述不会覆盖草稿，离开时立即落盘', async () => {
+it('读取岗位期间允许输入，迟到的描述不会覆盖草稿，本地保留手写内容', async () => {
   let finish!: (value: string) => void
 
   const { unmount } = show(
@@ -163,10 +160,20 @@ it('读取岗位期间允许输入，迟到的描述不会覆盖草稿，离开�
     }),
   )
 
+  const preload = client.prefetchQuery(
+    jobDescriptionQuery(useJobContextStore.getState().context),
+  )
+
   expect(textbox()).toHaveAttribute('aria-busy', 'true')
   expect(screen.getByText('甲 · 研发')).toBeInTheDocument()
   fireEvent.change(textbox(), { target: { value: '手动内容' } })
-  await act(async () => finish('远程描述'))
+
+  await act(async () => {
+    finish('远程描述')
+    await preload
+  })
+
+  expect(api.read).toHaveBeenCalledOnce()
   expect(textbox()).toHaveValue('手动内容')
   expect(textbox()).toHaveAttribute('aria-busy', 'false')
   unmount()
@@ -180,8 +187,11 @@ it('读取岗位期间允许输入，迟到的描述不会覆盖草稿，离开�
 })
 
 it('读取失败可以重试，按原岗位和去空格的描述生成副本并打开编辑器', async () => {
+  const failure = Promise.reject(new Error('读取超时'))
+
+  failure.catch(() => {})
+  show(failure)
   api.read.mockResolvedValueOnce('  ' + jd + ' ')
-  show(Promise.reject(new Error('读取超时')))
   fireEvent.click(await screen.findByRole('button', { name: '重试' }))
 
   const generate = await screen.findByRole('button', { name: '生成岗位版简历' })
@@ -272,20 +282,15 @@ it('保留旧版本的比对进度，刷新后将中断的请求标为可重试'
   })
 })
 
-it('损坏的持久化记录可重新编辑，连续修改只保存最新草稿', () => {
-  vi.useFakeTimers()
+it('损坏的持久化记录可重新编辑，保留最后一次编辑的草稿', () => {
   localStorage.setItem(storage + key, '{')
 
   const { load, update } = useSessions.getState()
 
   load(key)
   expect(useSessions.getState().sessions[key]).toEqual(initialSession)
-  update(key, { jobDescription: '初稿' }, 'draft')
-  vi.advanceTimersByTime(200)
-  update(key, { jobDescription: '终稿' }, 'draft')
-  vi.advanceTimersByTime(200)
-  expect(localStorage.getItem(storage + key)).toBe('{')
-  vi.advanceTimersByTime(50)
+  update(key, { jobDescription: '初稿' })
+  update(key, { jobDescription: '终稿' })
 
   expect(JSON.parse(localStorage.getItem(storage + key)!)).toMatchObject({
     jobDescription: '终稿',
@@ -321,13 +326,12 @@ it('编辑经历时阻止空白保存，恢复原文后可重新修改，写入�
   expect(api.sync).toHaveBeenCalledTimes(2)
 
   expect(api.sync).toHaveBeenLastCalledWith(
-    expect.any(Function),
     'resume',
     expect.objectContaining({ keys: ['work_experience'] }),
     expect.any(Function),
   )
 
-  expect(api.sync.mock.calls[1][2].pending(resume)).toEqual([
+  expect(api.sync.mock.calls[1][1].pending(resume)).toEqual([
     expect.objectContaining({
       before: '<p>负责前端研发</p>',
       after,
@@ -338,26 +342,6 @@ it('编辑经历时阻止空白保存，恢复原文后可重新修改，写入�
   expect(
     Object.values(useAtsStore.getState().writingDrafts).filter(Boolean),
   ).toHaveLength(0)
-})
-
-it('账号切换中止原账号未完成的比对，保留其他账号的进度', () => {
-  const original = useUserStore.getState().currentUser
-  const { update } = useSessions.getState()
-
-  update(key, { analyzing: true, analysisOpen: true })
-  update('second:online:resume', { analyzing: true })
-  useUserStore.setState({ currentUser: null })
-
-  const { sessions } = useSessions.getState()
-
-  expect(sessions[key]).toMatchObject({
-    analyzing: false,
-    analysisOpen: false,
-    analysisError: '上次比对已中断，请重试。',
-  })
-
-  expect(sessions['second:online:resume'].analyzing).toBe(true)
-  useUserStore.setState({ currentUser: original })
 })
 
 it('比对只保留含关键词和分析的栏目，关键词去重后按命中数排序', () => {

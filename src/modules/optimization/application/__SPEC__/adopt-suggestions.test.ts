@@ -88,7 +88,6 @@ function example() {
   const session: Parameters<typeof createSuggestionAdoption>[0] = {
     guard: () => () => current,
     visible: vi.fn(),
-    cachedFindings: () => undefined,
     confirm,
   }
 
@@ -173,9 +172,9 @@ it.each(['同值换序', '条目隐藏', '旧报告缺少身份', '改写时替�
 )
 
 it('云端保存直接采用同一回执中的报告，无额外补记和草稿', async () => {
-  const { adopt, ports, confirm, api, report } = example()
+  const { adopt, ports, confirm } = example()
 
-  await expect(adopt()).resolves.toMatchObject({ status: 'saved' })
+  await expect(adopt()).resolves.toBe(true)
   expect(ports.saveFields).toHaveBeenCalledOnce()
   expect(ports.saveFindings).not.toHaveBeenCalled()
   expect(confirm).toHaveBeenCalledOnce()
@@ -184,18 +183,15 @@ it('云端保存直接采用同一回执中的报告，无额外补记和草稿'
     fixed: true,
     after: '阅读历史书籍',
   })
-
-  expect(api.appliedSuggestionDrafts(report)).toBeUndefined()
 })
 
 it('联合保存拒绝或回执无法确认时，不回退到单独写入报告', async () => {
-  const { adopt, ports, api, report, confirm } = example()
+  const { adopt, ports, confirm } = example()
 
   ports.saveFields.mockRejectedValueOnce(Error('保存依据已变化'))
   await expect(adopt()).rejects.toThrow('保存依据已变化')
   expect(ports.saveFindings).not.toHaveBeenCalled()
   expect(confirm).not.toHaveBeenCalled()
-  expect(api.appliedSuggestionDrafts(report)).toBeUndefined()
 })
 
 it('联合保存期间切号，迟到的回执不更新当前账号状态', async () => {
@@ -203,7 +199,7 @@ it('联合保存期间切号，迟到的回执不更新当前账号状态', asyn
   const saving = adopt()
 
   leave()
-  await expect(saving).resolves.toEqual({ status: 'account-changed' })
+  await expect(saving).resolves.toBe(false)
   expect(confirm).not.toHaveBeenCalled()
   expect(ports.saveFindings).not.toHaveBeenCalled()
 })
@@ -223,85 +219,36 @@ it('报告切换后不能用另一份报告的选择提交正文', async () => {
   expect(confirm).not.toHaveBeenCalled()
 })
 
-it('同一报告重新加载后复用建议对象，仍能找到过滤前的原始位置', async () => {
-  const { api, report, session, adopt, ports } = example()
-  const refreshed = structuredClone(report)
-  const suggestions = refreshed.findings.high[0].fix.suggestions
+it('旧报告过滤无效项后，按问题编号仅更新用户确认的建议', async () => {
+  const { api, report, adopt, ports } = example()
+  const suggestions = report.findings.high[0].fix.suggestions
 
   suggestions.unshift({} as (typeof suggestions)[number])
+  suggestions.push({ ...suggestions[1], after: '未选项' })
+  Object.assign(report, api.normalizeReport(report))
+  await expect(adopt()).resolves.toBe(true)
 
-  const normalized = api.normalizeReport(refreshed)
-
-  Object.assign(report, normalized, { findings: report.findings })
-  session.visible = () => report
-  await expect(adopt()).resolves.toMatchObject({ status: 'saved' })
-  expect(ports.saveFields.mock.calls[0][4][0].index).toBe(1)
+  expect(ports.saveFields.mock.calls[0][4]).toEqual([
+    {
+      severity: 'high',
+      id: 'H-001',
+      suggestions: [
+        expect.objectContaining({ after: '阅读历史书籍', fixed: true }),
+        expect.objectContaining({ after: '未选项', fixed: false }),
+      ],
+    },
+  ])
 })
 
-it('保存期间报告已经刷新，旧联合回执不能覆盖相同编号的新报告', async () => {
-  const { adopt, ports, session, report, confirm } = example()
-  const saving = adopt()
-
-  const updated = structuredClone(report.findings)
-
-  updated.high[0].title = '新的建议'
-  session.cachedFindings = () => updated
-
-  await expect(saving).resolves.toEqual({ status: 'report-conflict' })
-  expect(ports.saveFields).toHaveBeenCalledOnce()
-  expect(ports.saveFindings).not.toHaveBeenCalled()
-  expect(confirm).not.toHaveBeenCalled()
-})
-
-it('正文已同步但服务端拒绝补记，不再写正文，也不把冲突显示为成功', async () => {
+it('原文已经改过，报告失败后原位重试不重复提交正文', async () => {
   const { resume, ports, adopt, confirm } = example()
 
   resume.hobbies.hobbies[1].name = '阅读历史书籍'
-  ports.saveFindings.mockResolvedValueOnce(null)
-
-  const saved = vi.fn()
-
-  await expect(adopt(saved)).resolves.toEqual({ status: 'sync-conflict' })
-  expect(saved).not.toHaveBeenCalled()
-  expect(ports.saveFields).not.toHaveBeenCalled()
-  expect(ports.saveFindings).toHaveBeenCalledOnce()
+  ports.saveFindings.mockRejectedValueOnce(new Error('报告暂不可用'))
+  await expect(adopt()).rejects.toThrow('报告暂不可用')
   expect(confirm).not.toHaveBeenCalled()
-})
-
-it('已在其他窗口同步相同内容时只核实报告，失败后保留本页的重试依据', async () => {
-  const { adopt, ports, resume, report, api, edits } = example()
-
-  resume.hobbies.hobbies[1].name = '阅读历史书籍'
-  ports.saveFindings.mockRejectedValueOnce(Error('写入中断'))
-
-  const saved = vi.fn()
-
-  await expect(adopt(saved)).resolves.toMatchObject({ status: 'sync-failed' })
-  expect(saved).not.toHaveBeenCalled()
+  await expect(adopt()).resolves.toBe(true)
   expect(ports.saveFields).not.toHaveBeenCalled()
-  expect(ports.saveFindings).toHaveBeenCalledOnce()
-  expect(api.appliedSuggestionDrafts(report)).toEqual(edits)
-})
-
-it('离线保存正文后同步报告失败，保留草稿以便重试同步报告', async () => {
-  const { adopt, resume, ports, api, report, edits } = example()
-
-  ports.saveFields.mockResolvedValueOnce({ resume })
-  ports.saveFindings.mockRejectedValueOnce(Error('报告写入中断'))
-
-  await expect(adopt()).resolves.toMatchObject({ status: 'sync-failed' })
-  expect(api.appliedSuggestionDrafts(report)).toEqual(edits)
-
-  resume.hobbies.hobbies[1].name = '阅读历史书籍'
-  await expect(adopt()).resolves.toMatchObject({ status: 'synced' })
-  expect(ports.saveFields).toHaveBeenCalledOnce()
   expect(ports.saveFindings).toHaveBeenCalledTimes(2)
-})
-
-it('重新读取同一报告时相同内容的对象引用变化不妨碍保存', async () => {
-  const { adopt, session, report, confirm } = example()
-
-  session.cachedFindings = () => structuredClone(report.findings)
-  await expect(adopt()).resolves.toMatchObject({ status: 'saved' })
   expect(confirm).toHaveBeenCalledOnce()
 })

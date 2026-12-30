@@ -10,16 +10,7 @@ import type { TaskState } from './task-state'
 function progressPatch(progress: GenerationProgress): Partial<VariantTask> {
   switch (progress.stage) {
     case 'keywords':
-      return { keywords: progress.keywords }
-    case 'draft':
-      return {
-        phase: 'rewriting',
-        draftResumeId: progress.draft.draftId,
-        draftRevision: progress.draft,
-        retryDraft: undefined,
-      }
-    case 'conflict':
-      return { draftResumeId: null, draftRevision: undefined, retryDraft: null }
+      return { keywords: progress.keywords, phase: 'rewriting' }
     case 'parse':
     case 'rewrite': {
       const next: Partial<VariantTask> = {}
@@ -42,41 +33,22 @@ function progressPatch(progress: GenerationProgress): Partial<VariantTask> {
 }
 
 export function createStartGenerate(state: TaskState) {
-  const { controllers, patch, ports, refreshDraft } = state
+  const { controllers, patch, ports } = state
 
-  return async (input: GenerateVariantArgs, job?: VariantTask['job']) => {
-    const { parentResumeId, retryDraft } = input
+  return async (args: GenerateVariantArgs, job?: VariantTask['job']) => {
+    const { parentResumeId } = args
 
     // 同一原稿只接续已开始的任务，不因再次打开弹窗中止或重复计费。
     if (controllers.has(parentResumeId)) return
 
-    // 丢失回执时继续同一次请求。用户重新选中失败稿才开始另一次重试。
-    const args =
-      retryDraft && !retryDraft.attemptId
-        ? {
-            ...input,
-            retryDraft: { ...retryDraft, attemptId: crypto.randomUUID() },
-          }
-        : input
-
     const ctrl = new AbortController()
-    const { userId: ownerId, accountRevision } = accountIdentity.getState()
-
-    const assertCurrent = () => {
-      if (
-        ctrl.signal.aborted ||
-        accountIdentity.getState().accountRevision !== accountRevision
-      )
-        throw new Error('登录状态已改变，请重新发起岗位定制')
-    }
+    const { userId: ownerId } = accountIdentity.getState()
 
     controllers.set(parentResumeId, ctrl)
 
     patch(parentResumeId, {
       ...makeIdleTask(parentResumeId),
       submittedJd: args.jdText,
-      retryDraft: args.retryDraft,
-      forkedFrom: args.forkedFrom,
       job,
       phase: 'parsing',
     })
@@ -85,22 +57,18 @@ export function createStartGenerate(state: TaskState) {
       const { draft, metadata } = await ports.generate(args, {
         ownerId,
         signal: ctrl.signal,
-        assertCurrent,
         report(progress) {
           if (controllers.get(parentResumeId) === ctrl && !ctrl.signal.aborted)
             patch(parentResumeId, progressPatch(progress))
-          if (progress.stage === 'draft')
-            refreshDraft(accountRevision, progress.draft)
         },
       })
 
-      refreshDraft(accountRevision, draft)
-      assertCurrent()
+      ports.onDraftWritten(draft)
+      ctrl.signal.throwIfAborted()
 
       patch(parentResumeId, {
         phase: 'success',
         draftResumeId: draft.draftId,
-        draftRevision: draft,
         keywords: metadata.keywords,
         changes: metadata.changes,
         matchRate: metadata.matchRate,
@@ -110,7 +78,6 @@ export function createStartGenerate(state: TaskState) {
 
       const message = err instanceof Error ? err.message : '派生失败'
 
-      state.recordDraftFailure(parentResumeId, message)
       patch(parentResumeId, { phase: 'error', errorMessage: message })
     } finally {
       if (controllers.get(parentResumeId) === ctrl) {

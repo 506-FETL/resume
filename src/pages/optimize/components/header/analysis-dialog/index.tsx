@@ -5,8 +5,8 @@ import {
   ResponsiveDialogDescription,
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog'
-import useAiQuotaStore from '@/modules/model/store/ai-quota'
-import useAtsStore from '../../../store'
+import { useAiQuota } from '@/modules/model/flows/components/quota/use-ai-quota'
+import useAtsStore, { useAtsReport } from '../../../store'
 import { ANALYSIS_COST } from '../../../const'
 import AnalysisProgress from './progress'
 
@@ -25,13 +25,11 @@ export function AnalysisDialog({
 }: AnalysisDialogProps) {
   const progress = useAtsStore((s) => s.analysisState)
   const error = useAtsStore((s) => s.analysisError)
-  const unlimited = useAiQuotaStore((s) => s.quota?.unlimited)
+  const unlimited = useAiQuota().quota?.unlimited
   const local = useAtsStore((s) => s.selectedResumeType === 'offline')
-  const name = useAtsStore((s) => s.selectedResumeOption?.display_name)
-
-  const report = useAtsStore((s) =>
-    s.currentAtsConfig?.id === progress.reportId ? s.currentAtsConfig : null,
-  )
+  const { option, report: current } = useAtsReport()
+  const name = option?.display_name
+  const report = current?.id === progress.reportId ? current : null
 
   return (
     <ResponsiveDialog

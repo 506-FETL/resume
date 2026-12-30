@@ -1,21 +1,13 @@
-import {
-  infiniteQueryOptions,
-  isCancelledError,
-  useInfiniteQuery,
-} from '@tanstack/react-query'
+import { infiniteQueryOptions, useInfiniteQuery } from '@tanstack/react-query'
 import {
   refreshQueries,
   workspaceQueryClient as client,
 } from '@/lib/data/query-client'
-import { record } from '@/lib/diagnostics'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import useUserStore from '@/modules/identity/store'
-import type { StoreApi } from 'zustand'
-import type { ResumeReportLabel as AtsResumeLabel } from '@/modules/resume/contracts/report-projections'
 import { getErrorMessage } from '@/utils/error'
 import {
   readAtsResumePage,
-  readSelectedResumeOption,
   readMissingOptionScores,
   type AtsResumeOption,
   type OptionScore,
@@ -106,105 +98,38 @@ export function rememberOptionScore(id: string, score: OptionScore) {
   )
 }
 
-interface ResumeOptionsState {
-  selectedResumeId: string | null
-  selectedResumeOption: AtsResumeLabel | null
-  selectedResumeRevision: number
-  optionScoresLoading: boolean
-  reconcileOptionReport: (item: AtsResumeOption) => void
+export async function retryOptionScores(owner: string) {
+  const data = client.getQueryData(resumeOptionQuery('online', owner).queryKey)
+
+  if (!data) return
+
+  const ids = data.pages.flatMap((page) =>
+    page.items
+      .filter((item) => item.report === undefined)
+      .map((item) => item.resume_id),
+  )
+
+  for (let i = 0; i < ids.length; i += 10) {
+    const batch = ids.slice(i, i + 10)
+
+    const scores = await client.fetchQuery({
+      queryKey: ['ats-score-retry', owner, batch],
+      queryFn: () => readMissingOptionScores(owner, batch),
+      staleTime: 0,
+    })
+
+    patchScores((item) =>
+      item.report === undefined && batch.includes(item.resume_id)
+        ? { ...item, report: scores.get(item.resume_id) ?? null }
+        : item,
+    )
+  }
 }
 
-export function createAtsResumeOptions(
-  set: StoreApi<ResumeOptionsState>['setState'],
-  get: StoreApi<ResumeOptionsState>['getState'],
-) {
-  const retryOptionScores = async (owner: string) => {
-    const pageQuery = resumeOptionQuery('online', owner)
+export function invalidateResumeOptions(id?: string) {
+  const source = id && (isOfflineResumeId(id) ? 'offline' : 'online')
 
-    const ids = client
-      .getQueryData(pageQuery.queryKey)
-      ?.pages.flatMap((page) =>
-        page.items
-          .filter((item) => item.report === undefined)
-          .map((item) => item.resume_id),
-      )
-
-    if (!ids?.length || get().optionScoresLoading) return
-
-    set({ optionScoresLoading: true })
-
-    try {
-      // 仅补读未知状态，单批不超过一页，避免 URL 过长。
-      for (let i = 0; i < ids.length; i += 10) {
-        const batch = ids.slice(i, i + 10)
-
-        const scores = await client.fetchQuery({
-          queryKey: ['ats-options', 'online', owner, 'scores', batch],
-          queryFn: () => readMissingOptionScores(owner, batch),
-        })
-
-        if (currentOwner() !== owner) return
-
-        patchScores((item) =>
-          item.report === undefined && batch.includes(item.resume_id)
-            ? { ...item, report: scores.get(item.resume_id) ?? null }
-            : item,
-        )
-      }
-
-      const selected = findResumeOption(get().selectedResumeId ?? '', 'online')
-
-      if (selected) get().reconcileOptionReport(selected)
-    } catch (error) {
-      if (!isCancelledError(error)) record('request', 'failed')
-    } finally {
-      if (owner === currentOwner()) set({ optionScoresLoading: false })
-    }
-  }
-
-  return {
-    selectedResumeOption: null as AtsResumeLabel | null,
-    selectedResumeRevision: 0,
-    optionScoresLoading: false,
-    retryOptionScores,
-    loadSelectedResumeOption: async (
-      id: string,
-      source: ResumeSource,
-      owner: string | null,
-    ) => {
-      try {
-        const option =
-          findResumeOption(id, source) ??
-          (await client.fetchQuery({
-            queryKey: ['ats-options', source, owner, 'label', id],
-            networkMode: source === 'offline' ? 'always' : 'online',
-            queryFn: () => readSelectedResumeOption(id, source, owner),
-          }))
-
-        if (get().selectedResumeId === id && owner === currentOwner())
-          set({ selectedResumeOption: option })
-      } catch (error) {
-        if (!isCancelledError(error)) record('request', 'failed')
-      }
-    },
-    invalidateResumeOptions: (id?: string, confirmed?: AtsResumeLabel) => {
-      const source = id && (isOfflineResumeId(id) ? 'offline' : 'online')
-
-      refreshQueries({
-        queryKey: source ? ['ats-options', source] : ['ats-options'],
-      })
-
-      if (id && get().selectedResumeId !== id) return
-      if (confirmed && confirmed.resume_id === id)
-        set({ selectedResumeOption: confirmed })
-      else
-        set((state) => ({
-          selectedResumeRevision: state.selectedResumeRevision + 1,
-        }))
-    },
-    resetResumeOptions: () => {
-      client.removeQueries({ queryKey: ['ats-options'] })
-      set({ selectedResumeOption: null, optionScoresLoading: false })
-    },
-  }
+  refreshQueries({
+    queryKey: source ? ['ats-options', source] : ['ats-options'],
+  })
 }

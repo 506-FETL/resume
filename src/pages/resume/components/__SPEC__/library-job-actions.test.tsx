@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import { StrictMode, useState, type ComponentProps } from 'react'
 import { Link, MemoryRouter, useLocation } from 'react-router-dom'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -27,7 +28,6 @@ const api = vi.hoisted(() => ({
   readJob: vi.fn(),
   bind: vi.fn(),
   generate: vi.fn(),
-  markFailed: vi.fn(),
 }))
 
 vi.mock('@/modules/tracker/flows/job-context', () => ({
@@ -39,9 +39,7 @@ vi.mock('@/modules/optimization/application/generate-variant', () => ({
   runGeneration: api.generate,
 }))
 
-vi.mock('@/modules/optimization/adapters/lineage-service', () => ({
-  markDraftFailed: api.markFailed,
-}))
+vi.mock('@/modules/optimization/adapters/lineage-service', () => ({}))
 
 vi.mock('@/modules/model/flows/structured', () => ({}))
 vi.mock('@/app/route-skeleton', () => ({ RouteSkeleton: () => null }))
@@ -60,6 +58,20 @@ vi.mock('../library-dialogs/dialogs', () => ({
   }: ComponentProps<typeof LibraryVariantDialog>) =>
     open && children(VariantDialog, null),
 }))
+
+import type { ResumeListItem } from '@/modules/resume/contracts/catalog'
+
+vi.mock('@/modules/resume/library/store/library/queries', () => ({
+  libraryQuery: (id: string) => ({
+    queryKey: ['resume-library', id],
+    queryFn: async () => ({ items: options }),
+    initialPageParam: 0,
+    getNextPageParam: () => undefined,
+  }),
+  invalidateLibrary: vi.fn(),
+}))
+
+let options: ResumeListItem[]
 
 const source = {
   resume_id: 'local-source',
@@ -83,17 +95,15 @@ const job = {
 function login(id: string | null) {
   user.getState().setCurrentUser(id ? ({ id } as SupabaseUser) : null)
 
-  library.setState({
-    libraryOptions: [
-      source,
-      {
-        ...source,
-        isOffline: false,
-        resume_id: 'cloud',
-        display_name: job.resumeName,
-      },
-    ],
-  })
+  options = [
+    source,
+    {
+      ...source,
+      isOffline: false,
+      resume_id: 'cloud',
+      display_name: job.resumeName,
+    },
+  ]
 }
 
 function Body({ original }: { original: string }) {
@@ -113,7 +123,7 @@ function Body({ original }: { original: string }) {
         key={owner}
         creationOpener={null}
         resultsRef={{ current: null }}
-        resumes={[]}
+        resumes={options}
         jobContext={jobContext}
       />
     </>
@@ -163,6 +173,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  client.clear()
   vi.restoreAllMocks()
   current.getState().clearCurrentResume()
   user.getState().setCurrentUser(null)
@@ -325,7 +336,7 @@ test('创建选稿只交接给本次导航，原岗位随后变化就关闭定�
   expect(library.getState().derivePendingFor).toBeNull()
 })
 
-test('同一批渲染中换号再回来，重开同一原稿不复用未提交的职位描述', async () => {
+test('切换账户重新进入简历库，不复用上一账户未提交的职位描述', async () => {
   mount()
   await choose(/本机原稿/)
 
@@ -333,13 +344,10 @@ test('同一批渲染中换号再回来，重开同一原稿不复用未提交�
     target: { value: firstText },
   })
 
-  act(() => {
-    login('B')
-    login('A')
-    library.getState().openDeriveFor(source.resume_id)
-  })
-
-  expect(screen.getByRole('textbox')).toHaveValue('')
+  act(() => login('B'))
+  expect(screen.queryByRole('textbox')).toBeNull()
+  await choose(/本机原稿/)
+  expect(await screen.findByRole('textbox')).toHaveValue('')
   expect(api.generate).not.toHaveBeenCalled()
 })
 
@@ -370,16 +378,14 @@ test('换号后从创建选本地完成稿，空白输入且不读取持久化�
       updated_at: 'r2',
     })
 
-  library.setState({
-    libraryOptions: [
-      {
-        ...source,
-        derived_status: 'ready',
-        parent_resume_id: 'local-root',
-        linked_jd_excerpt: '原岗位',
-      },
-    ],
-  })
+  options = [
+    {
+      ...source,
+      derived_status: 'ready',
+      parent_resume_id: 'local-root',
+      linked_jd_excerpt: '原岗位',
+    },
+  ]
 
   mount()
   await choose(/本机原稿/)
@@ -408,22 +414,11 @@ test('带岗位选本地稿可以生成，打开本地结果不触发绑定或�
 })
 
 test.each(['失败', '取消'])(
-  '重试甲改成乙的原文，另存后%s再试仍保留分支来源和同次回执',
+  '编辑岗位原文后%s，再试沿用本次输入',
   async (mode) => {
-    const original = { draftId: 'failed-a', revision: 'r1' }
-
-    const fork = {
-      draftId: 'new-fork',
-      revision: 'r2',
-      parentResumeId: 'cloud',
-      status: 'generating' as const,
-    }
-
-    api.markFailed.mockResolvedValueOnce('r3')
-
     api.generate
       .mockImplementationOnce(async (_, scope: GenerationScope) => {
-        scope.report({ stage: 'draft', draft: fork })
+        scope.report({ stage: 'keywords', keywords: ['测试'] })
 
         if (mode === '取消') {
           await new Promise((resolve) =>
@@ -443,7 +438,6 @@ test.each(['失败', '取消'])(
         parentResumeId='cloud'
         recentJds={[]}
         initialJd={firstText}
-        retryDraft={original}
       />,
     )
 
@@ -453,14 +447,13 @@ test.each(['失败', '取消'])(
 
     await click('生成岗位版本')
 
-    if (mode === '取消') await click('取消生成')
+    await waitFor(() => expect(api.generate).toHaveBeenCalledOnce())
 
-    await waitFor(() => expect(api.markFailed).toHaveBeenCalledOnce())
+    if (mode === '取消') await click('取消生成')
 
     const args = {
       parentResumeId: 'cloud',
       jdText: job.jdText,
-      forkedFrom: original,
     }
 
     expect(api.generate.mock.calls[0][0]).toEqual(args)
@@ -469,15 +462,7 @@ test.each(['失败', '取消'])(
 
     const second = api.generate.mock.calls[1][0]
 
-    expect(second).toEqual({
-      ...args,
-      retryDraft: {
-        draftId: 'new-fork',
-        revision: 'r3',
-        attemptId: expect.any(String),
-      },
-    })
-
+    expect(second).toEqual(args)
     await click('重试')
     await waitFor(() => expect(api.generate).toHaveBeenCalledTimes(3))
     expect(api.generate.mock.calls[2][0]).toEqual(second)

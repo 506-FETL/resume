@@ -1,7 +1,4 @@
-import {
-  isOfflineResumeId,
-  offlineResumeId,
-} from '@/modules/resume/contracts/identity'
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import type { PreparationRecord } from '../../domain/preparation/types'
 import {
   preparationDatabase as database,
@@ -71,38 +68,4 @@ export async function updatePreparation(
 
     await tx.store.put(update(record), key)
   }
-}
-
-/** 未完成的派生使用可恢复的目标身份，刷新或网络结果未知时也不会再克隆。 */
-export async function reserveDerivedPreparationId(
-  key: string,
-  offline: boolean,
-) {
-  const db = await database()
-  const tx = db.transaction('drafts', 'readwrite')
-  const storageKey = `derived:${key}`
-
-  const existing: string | undefined = await tx.store.get(storageKey)
-
-  if (existing) return { draftId: existing, newlyReserved: false }
-
-  const draftId = offline
-    ? offlineResumeId(crypto.randomUUID())
-    : crypto.randomUUID()
-
-  await tx.store.put(draftId, storageKey)
-  await tx.done
-
-  return { draftId, newlyReserved: true }
-}
-
-export async function completeDerivedPreparation(key: string, draftId: string) {
-  const db = await database()
-  const tx = db.transaction('drafts', 'readwrite')
-  const storageKey = `derived:${key}`
-
-  if ((await tx.store.get(storageKey)) === draftId)
-    await tx.store.delete(storageKey)
-
-  await tx.done
 }

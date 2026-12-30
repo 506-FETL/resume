@@ -20,7 +20,6 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { ContentSkeleton } from '@/components/loading-skeleton'
 import { DURATION, EASE } from '@/lib/motion'
 import { MIN_JD_CHARS } from '@/modules/optimization/domain/variant/limits'
-import type { GenerateVariantArgs } from '../../types'
 import { useJdVariantGenerator } from '../../hooks/use-generator'
 import { GeneratorStepIndicator } from '../generator-step-indicator'
 import { StepInput } from '../steps/step-input'
@@ -38,7 +37,6 @@ export interface JdVariantDialogProps {
   recentJds: RecentJd[]
   jobId?: string
   taskJobId?: string
-  retryDraft?: GenerateVariantArgs['retryDraft']
   initialJd?: string
   initialJdLoading?: boolean
   initialJdError?: string | null
@@ -56,7 +54,6 @@ export function JdVariantDialog({
   recentJds,
   jobId,
   taskJobId = jobId,
-  retryDraft,
   initialJd = '',
   skipInputStep = false,
   initialJdLoading = false,
@@ -72,15 +69,11 @@ export function JdVariantDialog({
     generate,
     abort,
     reset,
-    discardDraft,
-    isCurrentAccount,
   } = useJdVariantGenerator(parentResumeId, taskJobId, initialJd)
 
   const [closingState, setClosingState] = useState<typeof currentState | null>(
     null,
   )
-
-  const [discarding, setDiscarding] = useState(false)
 
   const visitRef = useRef<object | null>(null)
 
@@ -89,43 +82,20 @@ export function JdVariantDialog({
 
     visitRef.current = {}
     setOpening(false)
-    setDiscarding(false)
 
     return () => {
       visitRef.current = null
     }
-  }, [open, parentResumeId, jobId, taskJobId, initialJd, isCurrentAccount])
+  }, [open, parentResumeId, jobId, taskJobId, initialJd])
 
-  const state =
-    open && !discarding ? currentState : (closingState ?? currentState)
+  const state = open ? currentState : (closingState ?? currentState)
 
   const shouldReduceMotion = useReducedMotion()
 
   const generationJd = state.submittedJd ?? jd
 
-  const target = state.draftRevision
-
-  const retryingOriginal =
-    state.phase === 'idle' && retryDraft && generationJd === initialJd
-
   function startGenerate() {
-    const retry = retryingOriginal
-      ? retryDraft
-      : target?.status === 'failed'
-        ? { draftId: target.draftId, revision: target.revision }
-        : state.retryDraft
-
-    const forkedFrom =
-      state.phase === 'idle' && generationJd !== initialJd
-        ? retryDraft
-        : state.forkedFrom
-
-    generate({
-      parentResumeId,
-      jdText: generationJd,
-      ...(retry && { retryDraft: retry }),
-      ...(forkedFrom && { forkedFrom }),
-    })
+    generate({ parentResumeId, jdText: generationJd })
   }
 
   // 同一次打开遇到后台任务后，保留输入，等待用户明确提交。
@@ -145,7 +115,6 @@ export function JdVariantDialog({
     }
 
     if (
-      !discarding &&
       !initialJdLoading &&
       !initialJdError &&
       initialJd.trim().length >= MIN_JD_CHARS
@@ -157,7 +126,6 @@ export function JdVariantDialog({
     open,
     skipInputStep,
     busy,
-    discarding,
     initialJdLoading,
     initialJdError,
     currentState.phase,
@@ -173,8 +141,6 @@ export function JdVariantDialog({
   }, [initialJd, open, currentState.phase])
 
   const handleOpenChange = (next: boolean) => {
-    if (!next && discarding) return
-
     if (!next) setClosingState(state)
 
     if (!next && (state.phase === 'parsing' || state.phase === 'rewriting')) {
@@ -202,41 +168,18 @@ export function JdVariantDialog({
 
   const canStart =
     !busy &&
-    target?.status !== 'generating' &&
-    state.retryDraft !== null &&
     (state.submittedJd !== undefined ||
       (!initialJdLoading && !initialJdError)) &&
     generationJd.trim().length >= MIN_JD_CHARS
 
   function currentVisit(visit: object) {
-    return isCurrentAccount() && visitRef.current === visit
-  }
-
-  const handleDiscardTask = async () => {
-    const current = visitRef.current
-
-    if (discarding || !current || !isCurrentAccount()) return
-
-    setClosingState(state)
-    setDiscarding(true)
-
-    try {
-      await discardDraft()
-
-      if (currentVisit(current)) onOpenChange(false)
-    } catch (error) {
-      if (currentVisit(current))
-        toast.error(error instanceof Error ? error.message : '丢弃失败，请重试')
-    } finally {
-      if (currentVisit(current)) setDiscarding(false)
-    }
+    return visitRef.current === visit
   }
 
   const handleOpenResult = async (bindingJobId?: string) => {
     const current = visitRef.current
 
-    if (!state.draftResumeId || opening || !current || !isCurrentAccount())
-      return
+    if (!state.draftResumeId || opening || !current) return
 
     setOpening(true)
 
@@ -387,13 +330,7 @@ export function JdVariantDialog({
                 {state.phase === 'aborted' && (
                   <Alert>
                     <AlertCircle aria-hidden />
-                    <AlertTitle>已取消生成</AlertTitle>
-                    <AlertDescription>
-                      {state.errorMessage ??
-                        (state.draftResumeId
-                          ? '已保留草稿，可以重新生成或丢弃。'
-                          : '可以重新生成。')}
-                    </AlertDescription>
+                    <AlertTitle>已取消生成，原简历不变</AlertTitle>
                   </Alert>
                 )}
               </motion.div>
@@ -407,14 +344,11 @@ export function JdVariantDialog({
           startGenerate={startGenerate}
           abort={abort}
           handleOpenChange={handleOpenChange}
-          discarding={discarding}
-          handleDiscardTask={handleDiscardTask}
           opening={opening}
           handleOpenResult={handleOpenResult}
           jobId={jobId}
           taskJobId={taskJobId}
           busy={busy}
-          retryingOriginal={Boolean(retryingOriginal)}
         />
       </ResponsiveDialogContent>
     </ResponsiveDialog>

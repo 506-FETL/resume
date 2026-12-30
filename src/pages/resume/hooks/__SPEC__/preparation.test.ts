@@ -458,58 +458,27 @@ test.each([null, 'elsewhere'])(
   },
 )
 
-test.each([true, false])(
-  '账户切回时不自动重放原来的深链，允许主动选稿（原页面加载中 %s）',
-  async (loading) => {
-    const { result, rerender } = renderHook(useJobPreparation, {
-      initialProps: loading,
-    })
-
-    api.derive.mockClear()
-
-    act(() => {
-      user.getState().setCurrentUser({ id: 'another' } as SupabaseUser)
-      user.getState().setCurrentUser({ id: 'owner' } as SupabaseUser)
-    })
-
-    rerender(false)
-    expect(api.derive).not.toHaveBeenCalled()
-    api.bind.mockResolvedValueOnce({ ...context, resumeId: 'chosen' })
-    await act(() => result.current.prepareForJob('chosen'))
-
-    if (loading) expect(api.derive).toHaveBeenCalledExactlyOnceWith('chosen')
-    else expect(api.derive).not.toHaveBeenCalled()
-  },
-)
-
-test('重试失败副本必须拿到和原文一起读取的有效修订，切号时立即失效', async () => {
-  api.cloud
-    .mockResolvedValueOnce({ linked_jd_text: '无修订', updated_at: '' })
-    .mockResolvedValueOnce({ linked_jd_text: '原文', updated_at: 'r2' })
-    .mockReturnValueOnce(new Promise(() => {}))
-
-  const { result } = renderHook(() => useDeriveJd('draft', true))
-
-  await waitFor(() => expect(result.current.error).toContain('草稿版本'))
-  expect(result.current.retryDraft).toBeUndefined()
-  act(() => result.current.retry())
-
-  await waitFor(() =>
-    expect(result.current.retryDraft).toEqual({
-      draftId: 'draft',
-      revision: 'r2',
-    }),
-  )
-
-  expect(result.current.text).toBe('原文')
-
-  act(() => {
-    user.getState().setCurrentUser({ id: 'other' } as SupabaseUser)
-    user.getState().setCurrentUser({ id: 'owner' } as SupabaseUser)
+test('原页面加载时切换账号，不再为旧岗位打开定制弹窗', () => {
+  const { result, rerender } = renderHook(useJobPreparation, {
+    initialProps: true,
   })
 
+  act(() => user.getState().setCurrentUser({ id: 'another' } as SupabaseUser))
+  rerender(false)
+  expect(result.current.jobContext).toBeNull()
+  expect(api.derive).not.toHaveBeenCalled()
+})
+
+test('切换账号清空上次读取的职位描述', async () => {
+  api.cloud
+    .mockResolvedValueOnce({ linked_jd_text: '原文' })
+    .mockReturnValueOnce(new Promise(() => {}))
+
+  const { result } = renderHook(() => useDeriveJd('draft'))
+
+  await waitFor(() => expect(result.current.text).toBe('原文'))
+  act(() => user.getState().setCurrentUser({ id: 'other' } as SupabaseUser))
   expect(result.current.text).toBe('')
-  expect(result.current.retryDraft).toBeUndefined()
 })
 
 test('同一份岗位描述并行打开只读一次', async () => {
@@ -530,19 +499,14 @@ test('同一份岗位描述并行打开只读一次', async () => {
   expect(api.cloud).toHaveBeenCalledOnce()
 })
 
-test('断网时本地副本仍能读取岗位描述和重试修订', async () => {
+test('断网时本地副本仍能读取岗位描述', async () => {
   api.local.mockResolvedValue({ linked_jd_text: '本地岗位', updated_at: 'r1' })
   onlineManager.setOnline(false)
 
   try {
-    const { result } = renderHook(() => useDeriveJd('local-draft', true))
+    const { result } = renderHook(() => useDeriveJd('local-draft'))
 
     await waitFor(() => expect(result.current.text).toBe('本地岗位'))
-
-    expect(result.current.retryDraft).toEqual({
-      draftId: 'local-draft',
-      revision: 'r1',
-    })
   } finally {
     onlineManager.setOnline(true)
   }

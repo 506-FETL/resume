@@ -1,3 +1,5 @@
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { jobDescriptionQuery } from './job-description/query'
 import { backgroundFailure } from '@/lib/diagnostics'
 import { toast } from 'sonner'
 import { pendingCount } from './analysis-rules/suggestions'
@@ -8,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { TabsContent } from '@/components/ui/tabs'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { cn } from '@/lib/utils'
-import useAtsStore from '../../store'
+import useAtsStore, { useAtsReport } from '../../store'
 import {
   formatToolError,
   TOOL_DEFINITIONS,
@@ -30,12 +32,16 @@ const toolContents = {
 }
 
 export default function AdvancedTools() {
-  const currentAtsConfig = useAtsStore((s) => s.currentAtsConfig)
+  const {
+    report: currentAtsConfig,
+    option,
+    loading: loadingReport,
+    error: reportError,
+    retry: reloadReport,
+  } = useAtsReport()
+
   const id = useAtsStore((s) => s.selectedResumeId)
   const source = useAtsStore((s) => s.selectedResumeType)
-  const option = useAtsStore((s) => s.selectedResumeOption)
-  const loadingReport = useAtsStore((s) => s.loading)
-  const reportError = useAtsStore((s) => s.loadError)
   const activeTool = useAtsStore((s) => s.advancedToolActiveTool)
   const open = useAtsStore((s) => s.advancedToolOpen)
   const setActiveTool = useAtsStore((s) => s.setAdvancedToolActiveTool)
@@ -43,7 +49,6 @@ export default function AdvancedTools() {
   const setContext = useAtsStore((s) => s.setAdvancedToolResumeContext)
   const [opener, setOpener] = useState<HTMLElement | null>(null)
   const [visited, setVisited] = useState<AdvancedToolKey[]>([])
-  const [initialJd, setInitialJd] = useState<Promise<string>>()
   const reduced = useReducedMotion()
 
   const report = currentAtsConfig?.resume_id === id ? currentAtsConfig : null
@@ -104,13 +109,8 @@ export default function AdvancedTools() {
         job.resumeId === id &&
         job.jdText === undefined
       ) {
-        const description = import('@/modules/tracker/flows/job-context').then(
-          ({ readJobContextDescription }) => readJobContextDescription(job),
-        )
-
-        description.catch(backgroundFailure.request)
-        setInitialJd(description)
-      } else setInitialJd(undefined)
+        client.prefetchQuery(jobDescriptionQuery(job))
+      }
     }
   }
 
@@ -130,7 +130,6 @@ export default function AdvancedTools() {
       return (
         <JobDescriptionTool
           loadFailed={Boolean(error)}
-          initialJobDescription={initialJd}
           resumeId={id}
           resumeType={source}
           resume={context?.resume}
@@ -148,7 +147,7 @@ export default function AdvancedTools() {
           {reportError ? (
             <Button
               onClick={() => {
-                useAtsStore.getState().reloadCurrentReport()
+                reloadReport()
               }}
             >
               重新加载

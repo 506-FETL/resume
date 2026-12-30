@@ -123,19 +123,49 @@ it.each([
   { category: 'rewrite' },
   { quote: '参与', replacement: '主导' },
   { quote: '20', replacement: '30' },
-  { quote: 'JS', replacement: 'JavaScript' },
+  { quote: 'JS', replacement: 'JS' },
   { quote: 'JS', replacement: 'Js', category: 'text_consistency' },
   {
     quote: 'developement',
     replacement: 'development!',
     category: 'english_spelling',
   },
-  { quote: '前端', replacement: '专科', category: 'typo' },
-])('不接受越权改写或无原文依据的输出 %o', (patch) => {
-  expect(() => validate([{ ...issue, ...patch }])).toThrow('安全对应')
+  { quote: '前端', replacement: '专科<>', category: 'typo' },
+  { quote: '', replacement: 'anything' },
+  { replacement: 'x'.repeat(41) },
+])('单条无效建议不影响其他有效结果 %o', (patch) => {
+  expect(validate([{ ...issue, ...patch }, issue])).toEqual(validate([issue]))
 })
 
-it('拒绝畸形 JSON、额外字段、超限结果与只命中代码标识符的建议', () => {
+it('不限定英文错拼及技术术语词典，中文陌生词只提示核对', () => {
+  const result = validate(
+    [
+      {
+        ...issue,
+        category: 'english_spelling',
+        quote: 'schedulling',
+        replacement: 'scheduling',
+      },
+      { ...issue, quote: 'Kafak', replacement: 'Kafka' },
+      {
+        ...issue,
+        quote: '优化算发',
+        replacement: '优化算法',
+        category: 'typo',
+      },
+      null,
+    ],
+    'schedulling Kafak 优化算发',
+  )
+
+  expect(result.map((x) => x.replacement)).toEqual(
+    expect.arrayContaining(['scheduling', 'Kafka']),
+  )
+
+  expect(result).toHaveLength(3)
+})
+
+it('拒绝畸形 JSON、额外字段、超限结果，忽略只命中代码标识符的建议', () => {
   const cv = snapshot()
 
   const parse = (s: string) =>
@@ -152,8 +182,8 @@ it('拒绝畸形 JSON、额外字段、超限结果与只命中代码标识符�
     expect(() => parse(invalid)).toThrow('安全对应')
   }
 
-  expect(() => validate([issue], 'Javscript-x')).toThrow('安全对应')
-  expect(() => validate([issue], 'Javscript '.repeat(61))).toThrow('安全对应')
+  expect(validate([issue], 'Javscript-x')).toEqual([])
+  expect(validate([issue], 'Javscript '.repeat(61))).toEqual([])
 
   expect(() => buildProofreadFields(snapshot('字'.repeat(12001)))).toThrow(
     '分段',

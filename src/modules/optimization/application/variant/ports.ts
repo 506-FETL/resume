@@ -1,12 +1,10 @@
 import type {
   CloudDraftBody,
   DraftBody,
-  VariantDraft,
+  NewVariant,
+  DraftRevision,
 } from '@/modules/resume/contracts/variant-draft'
-import type {
-  VariantChange,
-  VariantMetadata,
-} from '@/modules/resume/contracts/schema/variant/types'
+import type { VariantMetadata } from '@/modules/resume/contracts/schema/variant/types'
 import type { VariantStream } from '../../contracts/variant'
 import type { EditableResumeView } from '../../domain/variant/types'
 import type {
@@ -22,48 +20,19 @@ export type SourceResume = {
   | { mode: 'cloud'; snapshot: CloudDraftBody }
 )
 
-interface DraftRequest {
-  parentResumeId: string
-  source: SourceResume
-  draftId: string
-  newlyReserved: boolean
-  retryRevision?: string
-  retryAttemptId?: string
-  ownerId: string | null
-  jdText: string
-  keywords: string[]
-  summary?: string
-  assertCurrent(): void
-}
-
-interface RewritePlan {
-  changes: VariantChange[]
-  keywords: string[]
-  generatedAt: string
-  matchRate(keywords: string[], snapshot: DraftBody): number
-}
-
 export interface DraftPort {
   assertCanDerive(id: string): Promise<void>
   readParent(id: string): Promise<SourceResume | undefined>
-  clone(request: DraftRequest): Promise<VariantDraft>
-  apply(
-    draft: VariantDraft,
-    plan: RewritePlan,
+  save(
+    input: NewVariant,
+    owner: string | null,
     assertCurrent: () => void,
-  ): Promise<{
-    metadata: VariantMetadata
-    revision: string
-  }>
+  ): Promise<DraftRevision>
 }
 
 export interface PreparationPort {
   flush(id: string, owner: string | null): Promise<void>
   load(id: string, owner: string | null): Promise<PreparationRecord>
-  reserve(
-    key: string,
-    offline: boolean,
-  ): Promise<Pick<DraftRequest, 'draftId' | 'newlyReserved'>>
   update(
     id: string,
     owner: string | null,
@@ -73,7 +42,6 @@ export interface PreparationPort {
     metadata: VariantMetadata | null | undefined,
     body: DraftBody,
   ): ContentEvidence[]
-  release(key: string, draftId: string): Promise<void>
 }
 
 type Emit = (chunk: VariantStream) => void

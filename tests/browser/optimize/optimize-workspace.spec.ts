@@ -1,6 +1,7 @@
 import { expect, test } from '../../support/playwright/test'
 import { openTools } from './optimize-fixture'
 import { decode } from '../fixtures/cloud'
+import { ownerId } from '../../support/playwright/auth'
 
 test('原文和问题双向定位，保存失败整笔回滚，重试后正文与报告一起提交', async ({
   page,
@@ -344,4 +345,41 @@ test('手动勾选清单单独保存，失败时回滚，不改正文和问题�
   expect(report.fixChecklist[0].isDone).toBe(true)
   await expect(progress).toHaveAttribute('aria-valuenow', '0')
   expect(cloud.calls).toHaveLength(0)
+})
+
+test('从岗位进入优化只读关联简历，不额外查询账户最新报告', async ({
+  page,
+  baseURL,
+}) => {
+  const { report } = await openTools(page, baseURL)
+  const id = '00000000-0000-4000-8000-000000000014'
+  const reads: string[] = []
+
+  await page.route('**/rest/v1/company?*', (route) =>
+    route.fulfill({
+      json: {
+        id,
+        user_id: ownerId,
+        company: '青山科技',
+        position: '前端开发',
+        resume_id: report.resume_id,
+        resume: report.resume,
+      },
+    }),
+  )
+
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+
+    if (request.method() !== 'GET') return
+    if (
+      url.pathname === '/rest/v1/ats' ||
+      url.searchParams.has('reports.limit')
+    )
+      reads.push(url.searchParams.get('resume_id') ?? 'latest')
+  })
+
+  await page.goto('/optimize?jobId=' + id)
+  await expect(page.getByRole('button', { name: /修改建议/ })).toBeVisible()
+  expect(reads).toEqual(['eq.' + report.resume_id])
 })

@@ -1,6 +1,6 @@
 import { RefreshCcw, Search } from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
-import useAiQuotaStore from '@/modules/model/store/ai-quota'
+import { useAiQuota } from '@/modules/model/flows/components/quota/use-ai-quota'
 import { Button } from '@/components/ui/button'
 import useAtsStore from '../../../store'
 
@@ -23,7 +23,7 @@ export function AnalysisActions({
 }: AnalysisActionsProps) {
   const selectedResumeId = useAtsStore((s) => s.selectedResumeId)
   const local = useAtsStore((s) => s.selectedResumeType === 'offline')
-  const unlimited = useAiQuotaStore((s) => s.quota?.unlimited)
+  const unlimited = useAiQuota().quota?.unlimited
   const analyzingSelection = isProcessing && hasAnalysis
 
   return (

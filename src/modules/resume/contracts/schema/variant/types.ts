@@ -14,8 +14,6 @@ export interface VariantChange {
 }
 
 export interface VariantMetadata {
-  // 只在重试过渡期间标识这次写入，改写完成后由最终元数据替换。
-  retryAttemptId?: string
   keywords: string[]
   changes: VariantChange[]
   generatedAt: string

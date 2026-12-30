@@ -1,5 +1,7 @@
 import { jobContextUrl } from '@/routes/tracker/job-context-url'
-import { readJobContextDescription } from '@/modules/tracker/flows/job-context'
+import { useQuery } from '@tanstack/react-query'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { jobDescriptionQuery } from './query'
 import { useJobContextStore } from '@/modules/tracker/store/job-context'
 import type { ResumeToolContext } from '@/modules/optimization/ui/tools/types'
 import type { ComponentProps } from 'react'
@@ -14,7 +16,6 @@ import {
   useId,
   useDeferredValue,
   useMemo,
-  useRef,
   useState,
 } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -28,13 +29,10 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import useUserStore from '@/modules/identity/store'
-import useAiQuotaStore from '@/modules/model/store/ai-quota'
+import { useAiQuota } from '@/modules/model/flows/components/quota/use-ai-quota'
 import useCurrentResumeStore from '@/modules/resume/store/current'
 import { getJobDescriptionSessionKey } from './const'
-import useJobDescriptionToolStore, {
-  initialSession,
-  flushJobDescriptionSessions,
-} from './store'
+import useJobDescriptionToolStore, { initialSession } from './store'
 import { hasJobDescriptionAnalysisFlow } from './utils'
 
 const AnalysisTrace = createDeferredComponent<
@@ -54,7 +52,6 @@ interface JobDescriptionToolProps {
   resumeId: string
   resumeType: ResumeToolContext['resumeType']
   resume: ResumeToolContext['resume'] | undefined
-  initialJobDescription?: Promise<string>
   loadFailed?: boolean
 }
 
@@ -62,10 +59,9 @@ function JobDescriptionTool({
   resumeId,
   resumeType,
   resume,
-  initialJobDescription,
   loadFailed,
 }: JobDescriptionToolProps) {
-  const unlimited = useAiQuotaStore((state) => state.quota?.unlimited)
+  const unlimited = useAiQuota().quota?.unlimited
   const owner = useUserStore((state) => state.currentUser?.id ?? 'guest')
 
   const jobContext = useJobContextStore((state) =>
@@ -92,81 +88,24 @@ function JobDescriptionTool({
 
   const { update, load } = useJobDescriptionToolStore.getState()
 
-  const {
-    analysisError,
-    analysisOpen,
-    analysisState,
-    analyzing,
-    jobDescription,
-    result,
-  } = session
-
-  const [jdRetry, setJdRetry] = useState(0)
-
-  const [jdStatus, setJdStatus] = useState<'loading' | 'ready' | 'error'>(
-    'ready',
-  )
-
-  const editedRef = useRef(false)
+  const { analysisError, analysisOpen, analysisState, analyzing, result } =
+    session
 
   useEffect(() => {
     load(sessionKey, legacyKey)
   }, [load, sessionKey, legacyKey])
 
-  useEffect(() => {
-    editedRef.current = false
+  const jd = useQuery(jobDescriptionQuery(jobContext), client)
+  const edited = session.jobDescriptionEdited ?? Boolean(session.jobDescription)
 
-    setJdStatus('ready')
-
-    return flushJobDescriptionSessions
-  }, [sessionKey])
-
-  useEffect(() => {
-    if (!jobContext || jobContext.resumeId !== resumeId) return
-
-    let current = true
-    const existing = useJobDescriptionToolStore.getState().sessions[sessionKey]
-
-    const keepDraft =
-      existing?.jobDescriptionEdited ?? Boolean(existing?.jobDescription)
-
-    setJdStatus('loading')
-
-    const source =
-      jdRetry === 0 && initialJobDescription
-        ? initialJobDescription
-        : Promise.resolve().then(() => readJobContextDescription(jobContext))
-
-    source.then(
-      (description) => {
-        if (!current) return
-
-        if (
-          !editedRef.current &&
-          !keepDraft &&
-          existing?.jobDescription !== description
-        )
-          update(sessionKey, {
-            jobDescription: description,
-            jobDescriptionEdited: false,
-          })
-
-        setJdStatus('ready')
-      },
-      () => {
-        if (current) setJdStatus('error')
-      },
-    )
-
-    return () => {
-      current = false
-    }
-  }, [jobContext, resumeId, sessionKey, initialJobDescription, update, jdRetry])
+  const jobDescription = edited
+    ? session.jobDescription
+    : (jd.data ?? session.jobDescription)
 
   const jobDescriptionLength = jobDescription.trim().length
 
   const fillingDescription =
-    jdStatus === 'loading' && !jobDescription && !session.jobDescriptionEdited
+    jd.isLoading && !jobDescription && !session.jobDescriptionEdited
 
   const hasAnalysisFlow = useMemo(
     () => hasJobDescriptionAnalysisFlow(analysisState, analysisError),
@@ -233,16 +172,10 @@ function JobDescriptionTool({
                 aria-busy={fillingDescription}
                 readOnly={analyzing}
                 onChange={(event) => {
-                  editedRef.current = true
-
-                  update(
-                    sessionKey,
-                    {
-                      jobDescription: event.target.value,
-                      jobDescriptionEdited: true,
-                    },
-                    'draft',
-                  )
+                  update(sessionKey, {
+                    jobDescription: event.target.value,
+                    jobDescriptionEdited: true,
+                  })
                 }}
                 placeholder={
                   fillingDescription ? undefined : '粘贴招聘信息，找出相关经历'
@@ -260,13 +193,13 @@ function JobDescriptionTool({
                 />
               )}
             </div>
-            {jdStatus === 'error' && (
+            {jd.isError && !edited && (
               <div role='alert' className='flex flex-wrap items-center gap-2'>
                 岗位描述读取失败。
                 <Button
                   variant='outline'
                   size='sm'
-                  onClick={() => setJdRetry((count) => count + 1)}
+                  onClick={() => jd.refetch()}
                 >
                   重试
                 </Button>

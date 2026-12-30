@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 import {
   act,
@@ -53,33 +54,29 @@ vi.mock('../tool-modules', () => ({
     preload: api.preload,
   }),
   FormatterTool: Object.assign(() => <p>建议内容</p>, { preload: api.preload }),
-  JobDescriptionTool: Object.assign(
-    ({
-      initialJobDescription,
-    }: {
-      initialJobDescription?: Promise<string>
-    }) => <p>{initialJobDescription ? '岗位读取中' : '手动输入'}</p>,
-    { preload: api.preload },
-  ),
+  JobDescriptionTool: Object.assign(() => <p>岗位工具</p>, {
+    preload: api.preload,
+  }),
   ToolSkeleton: () => <p>准备工具</p>,
 }))
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 
 beforeEach(() => {
+  api.latest.mockResolvedValue({ resume: null, report: null })
+  api.read.mockResolvedValue('招聘描述')
   api.load.mockResolvedValue(resume)
   api.preload.mockResolvedValue(undefined)
 
   store.setState({
     selectedResumeId: 'resume',
     selectedResumeType: 'online',
-    loading: false,
   })
 })
 
 afterEach(() => {
   cleanup()
-  store.getState().resetToolContext()
+  client.clear()
   store.setState(store.getInitialState())
   useJobContextStore.setState({ context: null })
   window.history.replaceState({}, '', '/')
@@ -105,7 +102,7 @@ it('没有目标暂不展示工具，打开后与岗位描述并行准备简历�
   useJobContextStore.setState({ context: job })
   act(() => store.setState({ selectedResumeId: 'resume' }))
   fireEvent.click(button('按岗位改写'))
-  expect(await screen.findByText('岗位读取中')).toBeInTheDocument()
+  expect(await screen.findByText('岗位工具')).toBeInTheDocument()
   await waitFor(() => expect(api.read).toHaveBeenCalledWith(job))
   expect(api.load).toHaveBeenCalledWith('resume', false)
   act(() => store.setState({ selectedResumeId: 'other' }))
@@ -114,10 +111,14 @@ it('没有目标暂不展示工具，打开后与岗位描述并行准备简历�
 })
 
 it('报告加载失败后重试同时读取正文，恢复展示建议', async () => {
-  store.setState({ loadError: '读取失败' })
+  api.latest.mockRejectedValueOnce(new Error('读取失败'))
   api.latest.mockResolvedValueOnce({ report: report(), resume: null })
   render(<AdvancedTools />)
-  fireEvent.click(button(/修改建议，检测报告读取失败/))
+
+  fireEvent.click(
+    await screen.findByRole('button', { name: /修改建议，检测报告读取失败/ }),
+  )
+
   expect(await screen.findByText('暂时无法读取检测报告')).toBeInTheDocument()
   expect(api.load).not.toHaveBeenCalled()
   fireEvent.click(button('重新加载'))

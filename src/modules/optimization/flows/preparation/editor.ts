@@ -58,7 +58,6 @@ export async function addPreparationExample({
   profile: ResumeProfile
   isReviewing: () => boolean
 }) {
-  const { accountRevision } = useUserStore.getState()
   const { docHandle } = useResumeStore.getState()
 
   const canWrite = () => {
@@ -67,7 +66,6 @@ export async function addPreparationExample({
 
     return (
       (user.currentUser?.id ?? null) === ownerId &&
-      user.accountRevision === accountRevision &&
       editor.isInitialized &&
       editor.currentResumeId === resumeId &&
       editor.docHandle === docHandle &&

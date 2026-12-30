@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import type { VariantChange } from '@/modules/resume/contracts/schema/variant/types'
-import { applyVariantChange } from '@/modules/resume/domain/variant/apply-changes'
+import { applyVariantChange } from '../apply-changes'
 import {
   buildEditableView,
   formatJdSnippet,

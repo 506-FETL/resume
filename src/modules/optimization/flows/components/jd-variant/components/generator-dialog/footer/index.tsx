@@ -10,49 +10,37 @@ export function GeneratorFooter({
   startGenerate,
   abort,
   handleOpenChange,
-  discarding,
-  handleDiscardTask,
   opening,
   handleOpenResult,
   jobId: requestedJobId,
   taskJobId,
   busy,
-  retryingOriginal,
 }: {
   state: VariantTask
   canStart: boolean
   startGenerate: () => void
   abort: () => void
   handleOpenChange: (open: boolean) => void
-  discarding: boolean
-  handleDiscardTask: () => void
   opening: boolean
   handleOpenResult: (bindingJobId?: string) => void
   jobId?: string
   taskJobId?: string
   busy: boolean
-  retryingOriginal: boolean
 }) {
   const localResult = isOfflineResumeId(state.draftResumeId ?? undefined)
   const jobId = localResult ? undefined : requestedJobId
 
   function footerHint() {
     if (busy) return '这份简历正在生成其他版本，完成后可继续。'
-    if (discarding) return '正在丢弃草稿，请稍候…'
-    if (state.phase === 'idle')
-      return retryingOriginal
-        ? '更新原草稿，修改职位描述将另存为新简历'
-        : '另存为新简历，原稿不变'
+    if (state.phase === 'idle') return '另存为新简历，原稿不变'
     if (state.phase === 'parsing' || state.phase === 'rewriting')
       return '关闭此窗口后会继续生成'
     if (state.phase === 'success')
       return taskJobId && localResult
         ? '同步到云端后，才能将这份简历用于岗位准备'
         : '新简历已保存，可继续编辑'
-    if (!state.draftResumeId || state.draftRevision?.status === 'generating')
-      return null
 
-    return '可重新生成或丢弃任务'
+    return null
   }
 
   function actions() {
@@ -84,30 +72,14 @@ export function GeneratorFooter({
     if (state.phase === 'error' || state.phase === 'aborted') {
       return (
         <>
-          {state.draftResumeId ? (
-            <Button
-              type='button'
-              variant='outline'
-              disabled={discarding}
-              onClick={handleDiscardTask}
-            >
-              {discarding && <Spinner />}
-              {discarding ? '正在丢弃…' : '丢弃草稿'}
-            </Button>
-          ) : (
-            <Button
-              type='button'
-              variant='outline'
-              onClick={() => handleOpenChange(false)}
-            >
-              关闭窗口
-            </Button>
-          )}
           <Button
             type='button'
-            disabled={!canStart || discarding}
-            onClick={startGenerate}
+            variant='outline'
+            onClick={() => handleOpenChange(false)}
           >
+            关闭窗口
+          </Button>
+          <Button type='button' disabled={!canStart} onClick={startGenerate}>
             {state.phase === 'error' ? '重试' : '重新生成'}
           </Button>
         </>
@@ -119,15 +91,14 @@ export function GeneratorFooter({
         <Button
           type='button'
           variant='outline'
-          disabled={discarding || opening}
-          onClick={handleDiscardTask}
+          disabled={opening}
+          onClick={() => handleOpenChange(false)}
         >
-          {discarding && <Spinner />}
-          {discarding ? '正在丢弃…' : '丢弃'}
+          完成
         </Button>
         <Button
           type='button'
-          disabled={!state.draftResumeId || opening || discarding}
+          disabled={!state.draftResumeId || opening}
           onClick={() => handleOpenResult(jobId)}
         >
           {opening && <Spinner />}
@@ -144,10 +115,7 @@ export function GeneratorFooter({
   }
 
   return (
-    <ResponsiveDialogFooter
-      aria-busy={discarding}
-      className='shrink-0 gap-3 border-t bg-background px-4 py-4 sm:px-6'
-    >
+    <ResponsiveDialogFooter className='shrink-0 gap-3 border-t bg-background px-4 py-4 sm:px-6'>
       <div className='flex w-full flex-wrap items-center justify-between gap-2'>
         <p className='text-xs text-muted-foreground'>{footerHint()}</p>
         <div className='ml-auto flex flex-wrap justify-end gap-2'>

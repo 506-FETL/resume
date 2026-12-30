@@ -1,353 +1,184 @@
-import type { StoreApi } from 'zustand'
-import type { AtsEvaluationResult } from '../types'
-import type { ResumeReportLabel as AtsResumeLabel } from '@/modules/resume/contracts/report-projections'
-import type { AtsResumeOption, ResumeSource } from './picker-queries'
-import { isCancelledError } from '@tanstack/react-query'
-import { workspaceQueryClient as client } from '@/lib/data/query-client'
-import {
-  findResumeOption,
-  rememberOptionScore,
-  type createAtsResumeOptions,
-} from './resume-options'
+import { queryOptions } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import type { StoreApi } from 'zustand'
+import {
+  workspaceQueryClient as client,
+  refreshQueries,
+} from '@/lib/data/query-client'
+import useUserStore from '@/modules/identity/store'
 import { bindSuggestionAdoption } from '@/modules/optimization/application/suggestions-service'
 import {
   getAtsReport,
   readLatestAtsSelection,
   setChecklistProgress,
 } from '@/modules/optimization/adapters/reports-service'
-import useUserStore from '@/modules/identity/store'
+import type { ResumeReportLabel } from '@/modules/resume/contracts/report-projections'
 import { getErrorMessage } from '@/utils/error'
+import type { AtsEvaluationResult } from '../types'
+import { findResumeOption, rememberOptionScore } from './resume-options'
+import { readSelectedResumeOption, type ResumeSource } from './picker-queries'
 
-export interface AtsReportsState extends Pick<
-  ReturnType<typeof createAtsResumeOptions>,
-  'selectedResumeOption' | 'selectedResumeRevision' | 'loadSelectedResumeOption'
-> {
+export interface AtsReportsState {
   pendingChecklist: ReadonlySet<string>
-  currentAtsConfig: AtsEvaluationResult | null
-  loading: boolean
-  loadError: string | null
   selectedResumeId: string | null
   selectedResumeType: ResumeSource | null
   analysisError: string | null
 }
 
-const ownerId = () => useUserStore.getState().currentUser?.id
-const reportKey = (id: number) => ['ats-report', ownerId(), id] as const
+type Selection = Awaited<ReturnType<typeof readLatestAtsSelection>>
 
-const cachedReport = (id: number) =>
-  client.getQueryData<AtsEvaluationResult>(reportKey(id))
+const ownerId = () => useUserStore.getState().currentUser?.id
+const key = (id: string | null) => ['ats-report', ownerId(), id] as const
 
 function guardAccount(owner: string | undefined) {
-  const { accountRevision } = useUserStore.getState()
-
-  return () =>
-    Boolean(owner) &&
-    owner === ownerId() &&
-    accountRevision === useUserStore.getState().accountRevision
+  return () => Boolean(owner) && owner === ownerId()
 }
 
-function clearReports() {
-  client.removeQueries({ queryKey: ['ats-report'] })
-  client.removeQueries({ queryKey: ['ats-latest'] })
+function changeReport(
+  id: number,
+  update: (report: AtsEvaluationResult) => AtsEvaluationResult,
+) {
+  const filter = {
+    queryKey: ['ats-report', ownerId()],
+    predicate: (query: { state: { data: unknown } }) =>
+      (query.state.data as Selection | undefined)?.report?.id === id,
+  }
+
+  client.cancelQueries(filter)
+
+  client.setQueriesData<Selection>(filter, (data) =>
+    data?.report ? { ...data, report: update(data.report) } : data,
+  )
 }
 
 export function createAtsReports(
   set: StoreApi<AtsReportsState>['setState'],
   get: StoreApi<AtsReportsState>['getState'],
 ) {
-  let currentRequest: { id: string | null; task: Promise<void> } | null = null
+  const selection = () =>
+    client.getQueryData<Selection>(key(get().selectedResumeId))
 
-  const {
-    normalizeReport,
-    adoptSuggestions,
-    appliedSuggestionDrafts,
-    clearDrafts,
-  } = bindSuggestionAdoption({
+  const visible = () => selection()?.report ?? null
+
+  const { normalizeReport, adoptSuggestions } = bindSuggestionAdoption({
     guard: guardAccount,
-    visible: () => get().currentAtsConfig,
-    cachedFindings: (id) => cachedReport(id)?.findings,
-    confirm: (id, findings, suggestionOrigins) =>
-      confirmProgress(id, { findings, suggestionOrigins }),
+    visible,
+    confirm: (id, findings) =>
+      changeReport(id, (report) => ({ ...report, findings })),
   })
 
-  const select = (
-    id: string | null,
-    source: ResumeSource | null,
-    latest = false,
-  ): Promise<void> => {
-    if (currentRequest?.id === id) return currentRequest.task
+  function reportQuery(
+    id = get().selectedResumeId,
+    source = get().selectedResumeType,
+  ) {
+    const owner = ownerId()
 
-    const known = id && source ? findResumeOption(id, source) : undefined
+    return queryOptions({
+      queryKey: key(id),
+      networkMode: source === 'offline' ? 'always' : 'online',
+      enabled: !!owner || source === 'offline',
+      queryFn: async (): Promise<Selection> => {
+        const option = id && source ? findResumeOption(id, source) : undefined
 
-    const { currentAtsConfig, selectedResumeOption, selectedResumeRevision } =
-      get()
+        if (id && source === 'offline') {
+          const resume =
+            option ??
+            (await readSelectedResumeOption(id, source, owner ?? null))
 
-    const selected =
-      known ??
-      (selectedResumeOption?.resume_id === id ? selectedResumeOption : null)
-
-    const score = latest ? undefined : known?.report
-    const cached = score ? cachedReport(score.id) : undefined
-
-    const retained =
-      !id || currentAtsConfig?.resume_id === id ? currentAtsConfig : null
-
-    currentRequest = null
-
-    set({
-      selectedResumeId: id,
-      selectedResumeType: source,
-      selectedResumeOption: selected,
-      currentAtsConfig:
-        cached ?? (score === null || source === 'offline' ? null : retained),
-      loadError: null,
-      analysisError: null,
-      loading: !cached && score !== null && source !== 'offline',
-    })
-
-    if (source === 'offline' || score === null || cached) {
-      if (id && source === 'offline' && !selected)
-        return get().loadSelectedResumeOption(id, source, ownerId() ?? null)
-
-      return Promise.resolve()
-    }
-
-    const request = score
-      ? client
-          .fetchQuery({
-            queryKey: reportKey(score.id),
-            queryFn: async () => normalizeReport(await getAtsReport(score.id)),
-          })
-          .then((report) => ({ report, resume: selected }))
-      : client
-          .fetchQuery({
-            queryKey: ['ats-latest', ownerId(), id],
-            queryFn: async ({ signal }) => {
-              const { report, resume } = await readLatestAtsSelection(id)
-
-              if (report && !signal.aborted)
-                client.setQueryData(
-                  reportKey(report.id),
-                  normalizeReport(report),
-                )
-
-              return { reportId: report?.id, resume }
-            },
-            staleTime: latest ? 0 : undefined,
-          })
-          .then(({ reportId, resume }) => ({
-            report: reportId ? cachedReport(reportId) : null,
-            resume,
-          }))
-
-    const task = request
-      .then(({ report, resume }) => {
-        if (currentRequest?.task !== task) return
-
-        const current = get()
-
-        set({
-          currentAtsConfig: report ?? null,
-          ...(resume &&
-          selectedResumeRevision === current.selectedResumeRevision &&
-          selected === current.selectedResumeOption
-            ? { selectedResumeOption: resume }
-            : {}),
-          loading: false,
-          ...(!id && report
-            ? {
-                selectedResumeId: report.resume_id,
-                selectedResumeType: 'online' as const,
-              }
-            : {}),
-        })
-      })
-      .catch((error) => {
-        if (currentRequest?.task !== task) return
-        if (isCancelledError(error)) {
-          set({ loading: false })
-
-          return
+          return { resume, report: null }
+        }
+        if (option?.report !== undefined) {
+          return {
+            resume: option,
+            report: option.report
+              ? normalizeReport(await getAtsReport(option.report.id))
+              : null,
+          }
         }
 
-        set({
-          loading: false,
-          loadError: getErrorMessage(error, '报告加载失败，请重试'),
-        })
-      })
-      .finally(() => {
-        if (currentRequest?.task === task) currentRequest = null
-      })
+        const { resume, report } = await readLatestAtsSelection(id)
 
-    currentRequest = { id, task }
-
-    return task
+        return { resume, report: report ? normalizeReport(report) : null }
+      },
+    })
   }
 
-  const acceptReport = (report: AtsEvaluationResult) => {
-    const normalized = normalizeReport(report)
-
-    client.removeQueries({
-      queryKey: ['ats-latest', ownerId(), report.resume_id],
-    })
-
-    client.removeQueries({ queryKey: ['ats-latest', ownerId(), null] })
-
-    const shared =
-      client.setQueryData<AtsEvaluationResult>(
-        reportKey(report.id),
-        normalized,
-      ) ?? normalized
-
-    rememberOptionScore(report.resume_id, {
-      id: report.id,
-      overall_score: report.summary.overall_score,
-    })
-
-    if (get().selectedResumeId !== report.resume_id) return
-
-    currentRequest = null
-    set({ currentAtsConfig: shared, loading: false, loadError: null })
+  function setSelectedResume(id: string, type: ResumeSource) {
+    set({ selectedResumeId: id, selectedResumeType: type, analysisError: null })
   }
 
-  function confirmProgress(
-    reportId: number,
-    patch:
-      | Pick<
-          ReturnType<typeof normalizeReport>,
-          'findings' | 'suggestionOrigins'
-        >
-      | Pick<AtsEvaluationResult, 'fixChecklist'>,
-  ) {
-    const visible = get().currentAtsConfig
-    const current = visible?.id === reportId ? visible : cachedReport(reportId)
+  function selectReport(data: Selection) {
+    const id = data.resume?.resume_id ?? data.report?.resume_id
 
-    if (!current) return
+    if (!id) return
 
-    // 清单和采纳回执是已提交事实，停止仍在读取旧进度的同一份报告。
-    client.cancelQueries({ queryKey: reportKey(reportId) })
-
-    client.cancelQueries({
-      queryKey: ['ats-latest', ownerId(), current.resume_id],
-    })
-
-    if (visible?.id === reportId)
-      client.cancelQueries({ queryKey: ['ats-latest', ownerId(), null] })
-
-    const next =
-      client.setQueryData<AtsEvaluationResult>(reportKey(reportId), {
-        ...current,
-        ...patch,
-      }) ?? current
-
-    if (visible?.id === reportId) set({ currentAtsConfig: next })
+    client.setQueryData(key(id), data)
+    setSelectedResume(id, 'online')
   }
 
   return {
-    init: (force = false, resumeId?: string | null) => {
-      if (force) {
-        clearReports()
-        currentRequest = null
-      }
+    reportQuery,
+    selection,
+    setSelectedResume,
+    selectReport,
+    adoptSuggestions,
+    acceptReport(report: AtsEvaluationResult) {
+      const id = report.resume_id
+      const queryKey = key(id)
 
-      const { selectedResumeId, selectedResumeType } = get()
+      client.cancelQueries({ queryKey })
 
-      return select(
-        resumeId ?? selectedResumeId,
-        resumeId ? 'online' : selectedResumeType,
-        true,
-      )
-    },
-    reloadCurrentReport: () =>
-      select(get().selectedResumeId, get().selectedResumeType, true),
-    setSelectedResume: (id: string, type: ResumeSource) => select(id, type),
-    selectUploadedResume: (resume: AtsResumeLabel) => {
-      currentRequest = null
+      client.setQueryData<Selection>(queryKey, (current) => ({
+        resume: current?.resume ?? findResumeOption(id, 'online') ?? null,
+        report: normalizeReport(report),
+      }))
 
-      set({
-        selectedResumeId: resume.resume_id,
-        selectedResumeType: 'online',
-        selectedResumeOption: resume,
-        currentAtsConfig: null,
-        loading: false,
-        loadError: null,
-        analysisError: null,
+      client.removeQueries({ queryKey: key(null), type: 'inactive' })
+
+      rememberOptionScore(id, {
+        id: report.id,
+        overall_score: report.summary.overall_score,
       })
     },
-    reconcileOptionReport: (option: AtsResumeOption) => {
-      const { selectedResumeId, currentAtsConfig, loading, loadError } = get()
+    async setChecklistItem(id: string, done: boolean) {
+      const current = visible()
 
-      if (
-        loading ||
-        loadError ||
-        option.report === undefined ||
-        option.resume_id !== selectedResumeId
-      )
-        return
-      if ((option.report?.id ?? null) !== (currentAtsConfig?.id ?? null))
-        return select(selectedResumeId, 'online')
-    },
-    acceptReport,
-    appliedSuggestionDrafts,
-    adoptSuggestions,
-    setChecklistItem: async (id: string, done: boolean) => {
-      const isCurrent = guardAccount(ownerId())
-      const current = get().currentAtsConfig
+      if (!current) return
 
-      if (!current) throw new Error('当前没有 ATS 配置')
+      const itemKey = current.id + ':' + id
 
-      const key = current.id + ':' + id
+      if (get().pendingChecklist.has(itemKey)) return
 
-      if (get().pendingChecklist.has(key)) return
-
-      set({ pendingChecklist: new Set(get().pendingChecklist).add(key) })
+      set({ pendingChecklist: new Set(get().pendingChecklist).add(itemKey) })
 
       try {
         const saved = await setChecklistProgress(current, id, done)
 
-        if (!isCurrent()) return
-
-        const latest =
-          cachedReport(current.id) ??
-          (get().currentAtsConfig?.id === current.id
-            ? get().currentAtsConfig
-            : null)
-
-        if (!latest) return
-
-        confirmProgress(current.id, {
-          fixChecklist: latest.fixChecklist.map((item) =>
+        changeReport(current.id, (report) => ({
+          ...report,
+          fixChecklist: report.fixChecklist.map((item) =>
             item.id === id ? saved : item,
           ),
-        })
+        }))
       } catch (error) {
-        if (isCurrent() && get().currentAtsConfig?.id === current.id)
+        if (visible()?.id === current.id)
           toast.error(getErrorMessage(error, '清单保存失败，请重试'))
       } finally {
-        if (isCurrent()) {
-          const pendingChecklist = new Set(get().pendingChecklist)
+        const pendingChecklist = new Set(get().pendingChecklist)
 
-          pendingChecklist.delete(key)
-          set({ pendingChecklist })
-        }
+        pendingChecklist.delete(itemKey)
+        set({ pendingChecklist })
       }
-    },
-    resetReports: () => {
-      clearDrafts()
-      currentRequest = null
-      clearReports()
-
-      set({
-        currentAtsConfig: null,
-        pendingChecklist: new Set(),
-        selectedResumeId: null,
-        selectedResumeType: null,
-        loading: true,
-        loadError: null,
-        analysisError: null,
-      })
     },
     isReportAccountCurrent: () => guardAccount(ownerId()),
   }
+}
+
+export function updateResumeLabel(id?: string, label?: ResumeReportLabel) {
+  if (id && label?.resume_id === id) {
+    client.setQueryData<Selection>(
+      key(id),
+      (data) => data && { ...data, resume: label },
+    )
+  } else refreshQueries({ queryKey: id ? key(id) : ['ats-report'] })
 }

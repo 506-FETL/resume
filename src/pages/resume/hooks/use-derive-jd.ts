@@ -8,7 +8,7 @@ import {
   subscribeTrackerAccountScope,
 } from '@/modules/tracker/store/account-scope'
 
-export function useDeriveJd(resumeId: string | null, retryDraft = false) {
+export function useDeriveJd(resumeId: string | null) {
   const id = resumeId ?? ''
 
   const scope = useSyncExternalStore(
@@ -18,7 +18,7 @@ export function useDeriveJd(resumeId: string | null, retryDraft = false) {
 
   const { data, error, isLoading, refetch } = useQuery(
     {
-      queryKey: ['derive-jd', scope, resumeId, retryDraft],
+      queryKey: ['derive-jd', scope, resumeId],
       enabled: !!resumeId,
       networkMode: 'always',
       gcTime: 0,
@@ -31,8 +31,6 @@ export function useDeriveJd(resumeId: string | null, retryDraft = false) {
             )
 
         if (!record) throw new Error('未找到这份简历，请刷新后重试')
-        if (retryDraft && !record.updated_at?.trim())
-          throw new Error('未能确认草稿版本，请刷新后重试')
 
         return record
       },
@@ -42,10 +40,6 @@ export function useDeriveJd(resumeId: string | null, retryDraft = false) {
 
   return {
     text: data?.linked_jd_text ?? '',
-    retryDraft:
-      retryDraft && resumeId && data?.updated_at
-        ? { draftId: resumeId, revision: data.updated_at }
-        : undefined,
     loading: isLoading,
     error: error?.message ?? null,
     retry: () => {

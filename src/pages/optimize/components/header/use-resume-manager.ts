@@ -1,29 +1,18 @@
 import { useResumePage } from '../../store/resume-options'
 import { Cloud, FileCheck, FileText, HardDrive } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import useUserStore from '@/modules/identity/store'
-import useAtsStore from '../../store'
+import useAtsStore, { useAtsReport } from '../../store'
 import type { ResumeSource } from '../../store/picker-queries'
 
 export function useResumeManager() {
   const selectedResumeId = useAtsStore((s) => s.selectedResumeId)
   const selectedType = useAtsStore((s) => s.selectedResumeType)
-  const selectedOption = useAtsStore((s) => s.selectedResumeOption)
-
-  const scored = useAtsStore((s) =>
-    Boolean(
-      s.currentAtsConfig && s.currentAtsConfig.resume_id === s.selectedResumeId,
-    ),
-  )
-
-  const selectedRevision = useAtsStore((s) => s.selectedResumeRevision)
-  const reconcile = useAtsStore((s) => s.reconcileOptionReport)
-  const loadSelected = useAtsStore((s) => s.loadSelectedResumeOption)
-
+  const { option, report, loading, error, retry } = useAtsReport()
+  const scored = !!report
   const userId = useUserStore((s) => s.currentUser?.id ?? null)
   const authReady = useUserStore((s) => s.authStatus !== 'unknown')
   const [open, setOpen] = useState(false)
-  const previousRevisionRef = useRef(selectedRevision)
 
   const online = useResumePage('online', userId, open && authReady)
   const offline = useResumePage('offline', userId, open && authReady)
@@ -36,28 +25,12 @@ export function useResumeManager() {
     )
 
   useEffect(() => {
-    if (!open || !selected) return
+    if (!open || !selected || loading || error || selected.report === undefined)
+      return
+    if (selected.report?.id !== report?.id) retry()
+  }, [selected, open, loading, error, report, retry])
 
-    useAtsStore.setState({ selectedResumeOption: selected })
-
-    if (selectedType === 'online') reconcile(selected)
-  }, [open, selected, selectedType, reconcile])
-
-  useEffect(() => {
-    if (previousRevisionRef.current === selectedRevision) return
-
-    previousRevisionRef.current = selectedRevision
-
-    if (authReady && selectedResumeId && selectedType)
-      loadSelected(selectedResumeId, selectedType, userId)
-  }, [
-    authReady,
-    selectedResumeId,
-    selectedType,
-    selectedRevision,
-    userId,
-    loadSelected,
-  ])
+  const selectedOption = selected || option
 
   const ButtonIcon = !selectedResumeId
     ? FileText

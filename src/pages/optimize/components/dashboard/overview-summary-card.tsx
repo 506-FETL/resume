@@ -14,7 +14,7 @@ import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { isAtsFindingPending } from '@/modules/optimization/domain/ats/status'
 import { cn } from '@/lib/utils'
 import { SCORE_LABELS } from '../../const'
-import useAtsStore from '../../store'
+import { useAtsReport } from '../../store'
 import { calculateRating } from '../../utils/values'
 import RepairChecklist from '../repair-checklist'
 import AssessmentBasisCard from './assessment-basis-card'
@@ -60,7 +60,7 @@ function Dimensions({ scores }: { scores: Scores }) {
 }
 
 export default function OverviewSummaryCard() {
-  const report = useAtsStore((s) => s.currentAtsConfig)
+  const { report } = useAtsReport()
   const reduced = useReducedMotion()
   const [open, setOpen] = useState(false)
 

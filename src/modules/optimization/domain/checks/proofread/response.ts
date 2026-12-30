@@ -1,3 +1,4 @@
+import { findCheckTerms } from '../terms'
 import { checkIssueSignature } from '../targets'
 import type { CheckSnapshot, CheckTarget, ResumeCheckIssue } from '../types'
 import type { ModelIssue, ProofreadCategory } from './contract'
@@ -9,9 +10,9 @@ import {
   MAX_OUTPUT_LENGTH,
   MAX_TARGETS,
 } from './contract'
-import { validateCorrection } from './correction'
+import { validCorrection } from './correction'
 
-export function readModelIssue(value: unknown): ModelIssue {
+function readModelIssue(value: unknown): ModelIssue | null {
   const keys = [
     'section',
     'path',
@@ -34,7 +35,7 @@ export function readModelIssue(value: unknown): ModelIssue {
     value.confidence < 0 ||
     value.confidence > 1
   ) {
-    invalidResult()
+    return null
   }
 
   return value as unknown as ModelIssue
@@ -71,16 +72,22 @@ export function validateProofreadResponse(
   for (const value of parsed.issues) {
     const issue = readModelIssue(value)
 
+    if (!issue || issue.confidence < 0.95 || !validCorrection(issue, fields))
+      continue
+
     const field = fields.find(
       (candidate) =>
         candidate.section === issue.section && candidate.path === issue.path,
     )
 
-    if (!field || !issue.quote || !field.quote.includes(issue.quote))
-      invalidResult()
-    if (issue.confidence < 0.95) continue
+    if (!field) continue
 
-    const canReplace = validateCorrection(issue, fields)
+    // 中文事实词（如岗位）仅提示核对，明确的错别字才提供一键替换。
+    const canReplace =
+      issue.category !== 'typo' ||
+      findCheckTerms(issue.quote).some(
+        (term) => term.from === issue.quote && term.to === issue.replacement,
+      )
 
     const targets: CheckTarget[] = []
     let offset = 0
@@ -106,11 +113,9 @@ export function validateProofreadResponse(
       occurrence += 1
     }
 
-    if (!targets.length) invalidResult()
+    if (!targets.length || targetCount + targets.length > MAX_TARGETS) continue
 
     targetCount += targets.length
-
-    if (targetCount > MAX_TARGETS) invalidResult()
 
     const kind =
       issue.category === 'technical_term' ||

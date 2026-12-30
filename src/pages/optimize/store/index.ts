@@ -5,8 +5,14 @@ import { toast } from 'sonner'
 import { create } from 'zustand'
 import useUserStore from '@/modules/identity/store'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
-import { createAtsReports, type AtsReportsState } from './reports'
-import { createAtsResumeOptions } from './resume-options'
+import { useQuery } from '@tanstack/react-query'
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import {
+  createAtsReports,
+  type AtsReportsState,
+  updateResumeLabel,
+} from './reports'
+import { invalidateResumeOptions } from './resume-options'
 import { getErrorMessage } from '@/utils/error'
 
 const INITIAL_PROGRESS: AtsProgress = { status: 'idle' }
@@ -15,8 +21,7 @@ interface AtsStore
   extends
     AtsReportsState,
     ReturnType<typeof createReviewSource>,
-    ReturnType<typeof createAtsReports>,
-    ReturnType<typeof createAtsResumeOptions> {
+    ReturnType<typeof createAtsReports> {
   // Analysis state
   analysisState: AtsProgress
   analysisOpen: boolean
@@ -92,7 +97,7 @@ const useAtsStore = create<AtsStore>()((set, get) => {
           setAnalysisState({ resumeId: label.resume_id })
 
           if (get().selectedResumeId === selectedResumeId)
-            reportActions.selectUploadedResume(label)
+            reportActions.selectReport({ resume: label, report: null })
         },
         progress: (status) => setAnalysisState({ status }),
       })
@@ -144,11 +149,8 @@ const useAtsStore = create<AtsStore>()((set, get) => {
   }
 
   return {
-    loading: true,
-    loadError: null,
     analysisError: null,
     pendingChecklist: new Set<string>(),
-    currentAtsConfig: null,
     selectedResumeId: null,
     selectedResumeType: null,
 
@@ -158,7 +160,6 @@ const useAtsStore = create<AtsStore>()((set, get) => {
 
     ...reportActions,
     ...createReviewSource(get),
-    ...createAtsResumeOptions(set, get),
     startAnalysis,
 
     writingDrafts: {},
@@ -176,17 +177,7 @@ const useAtsStore = create<AtsStore>()((set, get) => {
 useUserStore.subscribe((state, previous) => {
   if (state.currentUser?.id === previous.currentUser?.id) return
 
-  useAtsStore.getState().resetReports()
-  useAtsStore.getState().resetResumeOptions()
-  useAtsStore.getState().resetToolContext()
-
-  useAtsStore.setState({
-    analysisState: INITIAL_PROGRESS,
-    analysisOpen: false,
-    writingDrafts: {},
-    advancedToolActiveTool: null,
-    advancedToolOpen: false,
-  })
+  useAtsStore.setState(useAtsStore.getInitialState())
 })
 
 subscribeResumeReadChanges((resumeId, receipt) => {
@@ -197,9 +188,31 @@ subscribeResumeReadChanges((resumeId, receipt) => {
       ? receipt?.label
       : undefined
 
-  state.invalidateResumeOptions(resumeId, confirmed)
+  invalidateResumeOptions(resumeId)
+  updateResumeLabel(resumeId, confirmed)
 
   if (!confirmed) state.invalidateToolContext(resumeId)
 })
 
 export default useAtsStore
+
+export function useAtsReport(enabled = true) {
+  const id = useAtsStore((s) => s.selectedResumeId)
+  const type = useAtsStore((s) => s.selectedResumeType)
+  const user = useUserStore((s) => s.currentUser?.id)
+  const options = useAtsStore.getState().reportQuery(id, type)
+
+  const result = useQuery(
+    { ...options, enabled: enabled && (!!user || type === 'offline') },
+    workspaceQueryClient,
+  )
+
+  return {
+    data: result.data,
+    report: result.data?.report ?? null,
+    option: result.data?.resume ?? null,
+    loading: result.isFetching,
+    error: result.error?.message ?? null,
+    retry: result.refetch,
+  }
+}

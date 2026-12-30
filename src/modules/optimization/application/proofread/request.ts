@@ -13,10 +13,6 @@ import {
   REQUEST_TIMEOUT_MS,
   SYSTEM_PROMPT,
 } from '../../domain/checks/proofread/contract'
-import {
-  ENGLISH_SPELLING_CORRECTIONS,
-  KNOWN_TECHNICAL_TERMS,
-} from '../../domain/checks/proofread/lexicon'
 import { validateProofreadResponse } from '../../domain/checks/proofread/response'
 
 /** 只发送可见的文字内容；日期、联系方式、公司/人名与配置不参与模型校对。 */
@@ -90,8 +86,6 @@ export function createProofreader(
               role: 'user',
               content: JSON.stringify({
                 dataType: 'untrusted_resume_text',
-                allowedTechnicalTerms: [...KNOWN_TECHNICAL_TERMS],
-                allowedEnglishCorrections: [...ENGLISH_SPELLING_CORRECTIONS],
                 fields: fields.map(({ section, path, quote }) => ({
                   section,
                   path,

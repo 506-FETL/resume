@@ -7,28 +7,16 @@ const io = vi.hoisted(() => ({
   cloudDerivation: vi.fn(),
   localParent: vi.fn(),
   cloudParent: vi.fn(),
-  cloudClone: vi.fn(),
-  localClone: vi.fn(),
-  cloudApply: vi.fn(),
-  localApply: vi.fn(),
-  refreshDraft: vi.fn(async (_id: string, _revision: string) => {}),
-  cloudFail: vi.fn(),
-  localFail: vi.fn(),
-  cloudDelete: vi.fn(),
-  localDelete: vi.fn(),
-  reserve: vi.fn(),
-  complete: vi.fn(),
+  cloudSave: vi.fn(),
+  localSave: vi.fn(),
+  refreshDraft: vi.fn(async () => {}),
   update: vi.fn(),
 }))
 
 vi.mock('@/modules/resume/library/store', () => {
   const state = {
     libraryAccountId: 'owner',
-    libraryGeneration: 1,
-    syncingIds: new Set<string>(),
-    _localDeletingIds: new Set<string>(),
-    invalidateLibrary: async () => {},
-    invalidateLibraryUpdate: io.refreshDraft,
+    invalidateLibrary: io.refreshDraft,
   }
 
   return {
@@ -54,10 +42,7 @@ vi.mock('@/modules/resume/adapters/indexeddb/lineage', () => ({
 }))
 
 vi.mock('@/modules/resume/adapters/indexeddb/variants', () => ({
-  cloneOfflineResumeAsDraft: io.localClone,
-  applyOfflineVariantChanges: io.localApply,
-  markOfflineVariantFailed: io.localFail,
-  deleteOfflineDraftVariant: io.localDelete,
+  saveOfflineVariant: io.localSave,
 }))
 
 vi.mock('@/modules/resume/adapters/supabase/lineage', () => ({
@@ -66,15 +51,10 @@ vi.mock('@/modules/resume/adapters/supabase/lineage', () => ({
 
 vi.mock('@/modules/resume/adapters/supabase/cloud-drafts', () => ({
   readCloudVariantParent: io.cloudParent,
-  cloneResumeAsDraft: io.cloudClone,
-  applyVariantChanges: io.cloudApply,
-  markVariantFailed: io.cloudFail,
-  deleteDraftVariant: io.cloudDelete,
+  saveCloudVariant: io.cloudSave,
 }))
 
 vi.mock('@/modules/optimization/adapters/preparation/storage', () => ({
-  reserveDerivedPreparationId: io.reserve,
-  completeDerivedPreparation: io.complete,
   updatePreparation: io.update,
   loadPreparation: async () => ({
     evidence: [{ id: 'source' }],

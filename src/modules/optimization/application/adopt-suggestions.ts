@@ -1,4 +1,3 @@
-import isEqual from 'es-toolkit/compat/isEqual'
 import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import type {
   AtsEvaluationResult,
@@ -7,7 +6,6 @@ import type {
 } from '../contracts/ats'
 import {
   ensureAtsFindingsHaveSuggestions,
-  type SuggestionOrigins,
   suggestionChanges,
 } from '../domain/ats/result/persisted-findings'
 import {
@@ -42,47 +40,25 @@ interface AdoptionPorts {
   saveFindings(
     report: ProgressReport,
     changes: ReturnType<typeof suggestionChanges>,
-  ): Promise<Record<string, unknown> | null>
+  ): Promise<Record<string, unknown>>
 }
 
 export interface ReportSession {
   guard(owner: string): () => boolean
   visible(): Pick<AtsEvaluationResult, 'id' | 'findings'> | null
-  cachedFindings(id: number): FindingsGroup | undefined
-  confirm(id: number, findings: FindingsGroup, origins: SuggestionOrigins): void
+  confirm(id: number, findings: FindingsGroup): void
 }
-
-type AdoptionOutcome =
-  | { status: 'saved' | 'synced' }
-  | { status: 'account-changed' | 'report-conflict' | 'sync-conflict' }
-  | { status: 'sync-failed'; cause: unknown }
 
 export function createSuggestionAdoption(
   session: ReportSession,
   ports: AdoptionPorts,
 ) {
-  const appliedDrafts = new Map<number, SuggestionEdits>()
-
-  function normalizeReport(report: AtsEvaluationResult) {
-    // 来源与报告保存在同一条查询结果里，复用建议对象不会改变原始下标。
-    const suggestionOrigins: SuggestionOrigins = {}
-
-    return {
-      ...report,
-      findings: ensureAtsFindingsHaveSuggestions(
-        report.findings,
-        suggestionOrigins,
-      ),
-      suggestionOrigins,
-    }
-  }
-
   async function adoptSuggestions(
     target: ResumeTarget,
-    report: AtsEvaluationResult & { suggestionOrigins?: SuggestionOrigins },
+    report: AtsEvaluationResult,
     selection: SuggestionEdits,
     onResumeSaved: (resume: ResumeSchema) => void,
-  ): Promise<AdoptionOutcome> {
+  ) {
     if (report.resume_id !== target.resumeId)
       throw new Error('报告和当前简历不匹配，请重新选择。')
 
@@ -94,70 +70,36 @@ export function createSuggestionAdoption(
       selection,
     )
 
-    const changes = suggestionChanges(
-      report.findings,
-      edits,
-      report.suggestionOrigins ?? {},
-    )
-
     if (!current() || session.visible()?.id !== report.id)
       throw new Error('报告已切换，请重新读取。')
 
-    const receipt: FieldReceipt | undefined = fields.length
+    const changes = suggestionChanges(report.findings, edits)
+
+    const receipt = fields.length
       ? await ports.saveFields(target, fields, current, report, changes)
       : undefined
 
-    if ((fields.length && !receipt) || !current())
-      return { status: 'account-changed' }
-
-    const progress = receipt?.progress
+    if (!current() || (fields.length && !receipt)) return false
 
     if (receipt && session.visible()?.id === report.id)
       onResumeSaved(receipt.resume)
-    if (!current()) return { status: 'account-changed' }
 
-    const pending = { ...appliedDrafts.get(report.id), ...edits }
+    // 云端正文和进度在同一个事务提交。正文已相同或只写本地时，仅更新报告。
+    const saved =
+      receipt?.progress?.findings ?? (await ports.saveFindings(report, changes))
 
-    // 离线写入或已在其他窗口同步时不会走云端联合事务，此时单独核实报告。
-    if (progress?.status !== 'saved') appliedDrafts.set(report.id, pending)
+    if (!current()) return false
 
-    let saved: Record<string, unknown> | null
+    session.confirm(report.id, ensureAtsFindingsHaveSuggestions(saved))
 
-    try {
-      saved = progress
-        ? progress.findings
-        : await ports.saveFindings(report, changes)
-    } catch (cause) {
-      if (!current()) return { status: 'account-changed' }
-
-      return { status: 'sync-failed', cause }
-    }
-
-    if (!current()) return { status: 'account-changed' }
-
-    const latest = session.cachedFindings(report.id)
-
-    if (saved === null || (latest && !isEqual(latest, report.findings)))
-      return { status: receipt ? 'report-conflict' : 'sync-conflict' }
-
-    const origins: SuggestionOrigins = {}
-    const normalized = ensureAtsFindingsHaveSuggestions(saved, origins)
-
-    for (const id of Object.keys(edits)) delete pending[id]
-
-    if (Object.keys(pending).length) appliedDrafts.set(report.id, pending)
-    else appliedDrafts.delete(report.id)
-
-    session.confirm(report.id, normalized, origins)
-
-    return { status: receipt ? 'saved' : 'synced' }
+    return session.visible()?.id === report.id
   }
 
   return {
-    normalizeReport,
-    clearDrafts: () => appliedDrafts.clear(),
+    normalizeReport: (report: AtsEvaluationResult) => ({
+      ...report,
+      findings: ensureAtsFindingsHaveSuggestions(report.findings),
+    }),
     adoptSuggestions,
-    appliedSuggestionDrafts: (report: AtsEvaluationResult | null) =>
-      report && appliedDrafts.get(report.id),
   }
 }

@@ -9,11 +9,12 @@ import {
 } from '@/components/ui/popover'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { cn } from '@/lib/utils'
-import useAtsStore from '../../store'
+import useAtsStore, { useAtsReport } from '../../store'
 
 export default function RepairChecklist() {
-  const items = useAtsStore((s) => s.currentAtsConfig?.fixChecklist)
-  const reportId = useAtsStore((s) => s.currentAtsConfig?.id)
+  const { report } = useAtsReport()
+  const items = report?.fixChecklist
+  const reportId = report?.id
   const pending = useAtsStore((s) => s.pendingChecklist)
   const setDone = useAtsStore((s) => s.setChecklistItem)
   const reduced = useReducedMotion()

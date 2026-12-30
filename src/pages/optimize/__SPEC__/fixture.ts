@@ -86,15 +86,11 @@ export async function appliedFindings(
 ) {
   const next = structuredClone(report.findings)
 
-  for (const { severity, finding, index, id, after, expected } of changes) {
-    const row = next[severity][finding]
+  for (const { severity, id, suggestions } of changes) {
+    const row = next[severity].find((item) => item.id === id)
 
-    if (index === null || row?.id !== id) throw Error('报告位置不一致')
-
-    const before = row.fix.suggestions[index]
-
-    expect(before).toEqual(expected)
-    row.fix.suggestions[index] = { ...before, fixed: true, after }
+    expect(row).toBeDefined()
+    row!.fix.suggestions = suggestions
   }
 
   return next

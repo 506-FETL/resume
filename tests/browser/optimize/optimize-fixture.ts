@@ -113,17 +113,11 @@ export async function openTools(
 
     expect(changes.length).toBeGreaterThan(0)
 
-    for (const { id, severity, finding, index, expected, after } of changes) {
-      const row = next[severity][finding]
+    for (const { severity, id, suggestions } of changes) {
+      const row = next[severity].find((item) => item.id === id)
 
-      expect(row.id).toBe(id)
-      expect(index).not.toBeNull()
-
-      const suggestion = row.fix.suggestions[index!]
-
-      expect(suggestion).toEqual(expected)
-      suggestion.after = after
-      suggestion.fixed = true
+      expect(row).toBeDefined()
+      row!.fix.suggestions = suggestions
     }
 
     return next
@@ -188,7 +182,7 @@ export async function openTools(
     })
   })
 
-  await page.route(rpc + 'apply_ats_suggestions', (route) => {
+  await page.route(rpc + 'set_ats_suggestions', (route) => {
     const call = route.request().postDataJSON()
 
     expect(call).toMatchObject(target)

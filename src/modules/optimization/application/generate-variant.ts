@@ -11,21 +11,15 @@ import {
   flushPendingEvidence,
 } from '@/modules/optimization/adapters/evidence-service'
 import {
-  completeDerivedPreparation,
   loadPreparation,
-  reserveDerivedPreparationId,
   updatePreparation,
 } from '@/modules/optimization/adapters/preparation/storage'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { getOfflineResumeById } from '@/modules/resume/adapters/indexeddb/queries'
+import { saveOfflineVariant } from '@/modules/resume/adapters/indexeddb/variants'
 import {
-  applyOfflineVariantChanges,
-  cloneOfflineResumeAsDraft,
-} from '@/modules/resume/adapters/indexeddb/variants'
-import {
-  applyVariantChanges,
   readCloudVariantParent,
-  cloneResumeAsDraft,
+  saveCloudVariant,
 } from '@/modules/resume/adapters/supabase/cloud-drafts'
 import { assertCanDerive } from '@/modules/resume/adapters/lineage'
 import { readVariantModel } from '@/modules/optimization/adapters/variant-timeout'
@@ -40,41 +34,20 @@ const draftStore: DraftPort = {
 
       return {
         mode: 'offline',
+        displayName: record.display_name,
         snapshot: record.data,
         metadata: record.derived_metadata,
       }
     }
 
-    const source = await readCloudVariantParent(resolveTemplateBinding, id)
+    const source = await readCloudVariantParent(id)
 
     if (source) return { mode: 'cloud', ...source }
   },
-  async clone({ source, parentResumeId, ownerId, ...details }) {
-    if (source.mode === 'offline')
-      return cloneOfflineResumeAsDraft({
-        ...details,
-        parentResumeId,
-        parentSnapshot: source.snapshot,
-      })
-
-    if (!ownerId) throw new Error('请先登录')
-
-    return cloneResumeAsDraft({
-      ...details,
-      expectedOwner: ownerId,
-      parent: {
-        ...source.snapshot,
-        resume_id: parentResumeId,
-        display_name: source.displayName,
-      },
-    })
-  },
-  apply(draft, plan, assertCurrent) {
-    const apply = isOfflineResumeId(draft.draftId)
-      ? applyOfflineVariantChanges
-      : applyVariantChanges
-
-    return apply(draft, plan, assertCurrent)
+  save(input, ownerId, assertCurrent) {
+    return isOfflineResumeId(input.parent_resume_id)
+      ? saveOfflineVariant(input, assertCurrent)
+      : saveCloudVariant(input, ownerId, assertCurrent)
   },
 }
 
@@ -93,10 +66,8 @@ export function runGeneration(
     preparation: {
       flush: flushPendingEvidence,
       load: loadPreparation,
-      reserve: reserveDerivedPreparationId,
       update: updatePreparation,
       derive: derivedEvidence,
-      release: completeDerivedPreparation,
     },
     model: {
       async parse(text, emit) {

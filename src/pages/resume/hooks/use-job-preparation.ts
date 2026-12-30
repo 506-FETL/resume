@@ -69,7 +69,6 @@ export function useJobPreparation(loading: boolean) {
   const intentRef = useRef<{
     key: string
     initial: JobContext
-    generation: number
     handled: boolean
   } | null>(null)
 
@@ -87,7 +86,6 @@ export function useJobPreparation(loading: boolean) {
       intentRef.current = {
         key,
         initial: jobContext,
-        generation: scope.generation,
         handled: false,
       }
 
@@ -99,7 +97,6 @@ export function useJobPreparation(loading: boolean) {
       selection ||
       !resumeId ||
       action.handled ||
-      action.generation !== scope.generation ||
       action.initial !== jobContext
     )
       return
@@ -195,7 +192,6 @@ export function useJobPreparation(loading: boolean) {
         else {
           if (intentRef.current && !intentRef.current.handled) {
             intentRef.current.initial = context
-            intentRef.current.generation = scope.generation
           }
 
           toast.success('已设为准备中的简历')

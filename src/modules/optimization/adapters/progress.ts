@@ -34,7 +34,7 @@ export async function saveWithProgress(
   if (data.ats.status !== 'saved')
     throw new Error('未能确认报告进度，请重新读取。')
 
-  const findings = confirmAppliedFindings(report, changes, data.ats.findings)
+  const findings = confirmAppliedFindings(report, data.ats.findings)
 
   return { data, error, progress: { status: 'saved' as const, findings } }
 }

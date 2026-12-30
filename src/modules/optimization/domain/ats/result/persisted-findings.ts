@@ -12,20 +12,10 @@ import type {
 } from '@/modules/optimization/contracts/ats.ts'
 import { buildFallbackSuggestion } from './fallback-suggestion.ts'
 import { toInternalSuggestionValueType } from './suggestion-readiness.ts'
-import { deepEqual, isRecord, readString, SEVERITIES } from './values.ts'
-
-// 归一化会过滤旧条目，显示下标不能直接作为写入位置。
-interface SuggestionOrigin {
-  finding: number
-  index: number | null
-  expected: unknown
-}
-
-export type SuggestionOrigins = Record<string, SuggestionOrigin>
+import { isRecord, readString, SEVERITIES } from './values.ts'
 
 export function ensureAtsFindingsHaveSuggestions(
   findings: unknown,
-  origins?: SuggestionOrigins,
 ): FindingsGroup {
   const source = isRecord(findings) ? findings : {}
 
@@ -103,7 +93,7 @@ export function ensureAtsFindingsHaveSuggestions(
     }
   }
 
-  const ensureFinding = (value: unknown, position: number): Finding | null => {
+  const ensureFinding = (value: unknown): Finding | null => {
     if (
       !isRecord(value) ||
       !isRecord(value.fix) ||
@@ -126,16 +116,10 @@ export function ensureAtsFindingsHaveSuggestions(
     const entries = value.fix.suggestions
 
     if (Array.isArray(entries)) {
-      entries.forEach((entry, index) => {
+      entries.forEach((entry) => {
         const suggestion = normalizeSuggestionEntry(entry)
 
         if (!suggestion) return
-        if (origins)
-          origins[id + ':' + suggestions.length] = {
-            finding: position,
-            index,
-            expected: entry,
-          }
 
         suggestions.push(suggestion)
       })
@@ -178,13 +162,6 @@ export function ensureAtsFindingsHaveSuggestions(
       steps[0] || fixSummary,
     )
 
-    if (origins)
-      origins[id + ':0'] = {
-        finding: position,
-        index: null,
-        expected: entries ?? null,
-      }
-
     return { ...finding, fix: { ...finding.fix, suggestions: [fallback] } }
   }
 
@@ -200,50 +177,31 @@ export function ensureAtsFindingsHaveSuggestions(
   }
 }
 
+// 旧报告可能缺少建议或含无效项。用问题 ID 更新该组建议，不依赖过滤前的下标。
 export function suggestionChanges(
   findings: FindingsGroup,
   edits: Record<string, Suggestion>,
-  origins: SuggestionOrigins,
 ) {
-  const changes = []
-  const seen = new Set<string>()
+  return SEVERITIES.flatMap((severity) =>
+    findings[severity].flatMap(({ id, fix }) => {
+      let changed = false
 
-  for (const severity of SEVERITIES) {
-    for (const finding of findings[severity]) {
-      for (const [index, suggestion] of finding.fix.suggestions.entries()) {
-        const key = finding.id + ':' + index
-        const edit = edits[key]
+      const suggestions = fix.suggestions.map((item, index) => {
+        const edit = edits[id + ':' + index]
 
-        if (!edit) continue
+        if (!edit) return item
 
-        const basis = origins[key]
+        changed = true
 
-        if (
-          !basis ||
-          seen.has(key) ||
-          suggestion.fixed ||
-          suggestion.locate.path !== edit.locate.path ||
-          suggestion.locate.entryId !== edit.locate.entryId ||
-          !deepEqual(suggestion.before, edit.before) ||
-          edit.after === undefined
-        )
-          throw new Error('报告建议已变化，请重新读取后再操作。')
-
-        seen.add(key)
-
-        changes.push({
-          ...basis,
-          severity,
-          id: finding.id,
+        return {
+          ...item,
           after: edit.after,
-          ...(basis.index === null ? { fallback: suggestion } : {}),
-        })
-      }
-    }
-  }
+          fixed: true,
+          requiresUserInput: false,
+        }
+      })
 
-  if (!changes.length || changes.length !== Object.keys(edits).length)
-    throw new Error('无法定位本次建议，请重新读取报告。')
-
-  return changes
+      return changed ? [{ severity, id, suggestions }] : []
+    }),
+  )
 }

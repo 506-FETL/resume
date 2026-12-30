@@ -5,7 +5,6 @@ import { addPreparationExample } from '../editor'
 
 const state = vi.hoisted(() => ({
   currentUser: { id: 'owner' },
-  accountRevision: 1,
   currentResumeId: 'resume',
   isInitialized: true,
   docHandle: {},
@@ -86,12 +85,6 @@ test.each([
     '切换账号',
     () => {
       state.currentUser.id = 'other'
-    },
-  ],
-  [
-    '切换账号后回到原账号',
-    () => {
-      state.accountRevision += 2
     },
   ],
   [

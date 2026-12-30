@@ -17,7 +17,10 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { LoadingRegion } from '@/components/loading-skeleton'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
-import useAtsStore from '../../store'
+import { useIsFetching } from '@tanstack/react-query'
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import { backgroundFailure } from '@/lib/diagnostics'
+import { retryOptionScores } from '../../store/resume-options'
 import { ResumeItem } from './resume-item'
 import { useResumeManager } from './use-resume-manager'
 
@@ -57,8 +60,13 @@ export function ResumeManager() {
 
   const { openCreate, dialogProps } = useCreationDialog()
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const scoresLoading = useAtsStore((s) => s.optionScoresLoading)
-  const retryScores = useAtsStore((s) => s.retryOptionScores)
+
+  const scoresLoading =
+    useIsFetching(
+      { queryKey: ['ats-score-retry', userId] },
+      workspaceQueryClient,
+    ) > 0
+
   const reduceMotion = useReducedMotion()
 
   const groups = [
@@ -187,7 +195,11 @@ export function ResumeManager() {
                         size='sm'
                         variant='outline'
                         disabled={scoresLoading}
-                        onClick={() => retryScores(userId)}
+                        onClick={() =>
+                          retryOptionScores(userId).catch(
+                            backgroundFailure.request,
+                          )
+                        }
                       >
                         重试检测记录
                       </Button>

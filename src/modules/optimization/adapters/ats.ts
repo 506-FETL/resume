@@ -12,7 +12,7 @@ import type {
 } from '@/modules/optimization/contracts/ats'
 import type { ProgressReport } from '../application/adopt-suggestions'
 import type { suggestionChanges } from '../domain/ats/result/persisted-findings'
-import { deepEqual, isRecord } from '../domain/ats/result/values'
+import { isRecord, SEVERITIES } from '../domain/ats/result/values'
 import { atsReportFields } from '@/lib/transport/supabase/ats-reports'
 import supabase from '@/lib/transport/supabase/client'
 import { collectPages } from '@/lib/transport/supabase/pagination'
@@ -101,43 +101,21 @@ export async function applyAtsSuggestions(
   report: ProgressReport,
   changes: ReturnType<typeof suggestionChanges>,
 ) {
-  const { data, error } = await supabase.rpc('apply_ats_suggestions', {
+  const { data, error } = await supabase.rpc('set_ats_suggestions', {
     ...(await progressTarget(report)),
     p_changes: changes,
   })
 
-  if (error?.code === 'PS409') return null
+  if (error?.code === 'PS409') throw new Error('报告已变化，请重新读取。')
   if (error) throw error
 
-  return confirmAppliedFindings(report, changes, data)
+  return confirmAppliedFindings(report, data)
 }
 
-export function confirmAppliedFindings(
-  report: ProgressReport,
-  changes: ReturnType<typeof suggestionChanges>,
-  data: unknown,
-) {
+export function confirmAppliedFindings(report: ProgressReport, data: unknown) {
   if (
     !isRecord(data) ||
-    !changes.every((change) => {
-      const group = data[change.severity]
-
-      if (!Array.isArray(group)) return false
-
-      const finding = group[change.finding]
-      const suggestions = finding?.fix?.suggestions
-
-      if (
-        typeof finding?.id !== 'string' ||
-        finding.id.trim() !== change.id ||
-        !Array.isArray(suggestions)
-      )
-        return false
-
-      const saved = suggestions[change.index ?? suggestions.length - 1]
-
-      return saved?.fixed === true && deepEqual(saved.after, change.after)
-    })
+    !SEVERITIES.every((group) => Array.isArray(data[group]))
   )
     throw new Error('报告保存结果未确认。')
 

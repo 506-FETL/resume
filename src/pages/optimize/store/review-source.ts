@@ -5,33 +5,23 @@ import {
 } from '@/lib/data/query-client'
 import useUserStore from '@/modules/identity/store'
 import type { ResumeToolContext } from '@/modules/optimization/ui/tools/types'
-import type { AtsReportsState } from './reports'
+import type { AtsReportsState, createAtsReports } from './reports'
 
 type Selection = Pick<
   AtsReportsState,
-  | 'selectedResumeId'
-  | 'selectedResumeType'
-  | 'selectedResumeOption'
-  | 'currentAtsConfig'
+  'selectedResumeId' | 'selectedResumeType'
 >
 
 export function reviewQuery({
   selectedResumeId: id,
   selectedResumeType: type,
-  selectedResumeOption: option,
-}: Omit<Selection, 'currentAtsConfig'>) {
+}: Selection) {
   const owner = useUserStore.getState().currentUser?.id
-  const version = option?.resume_id === id ? option.updated_at : null
   const target = ['ats-tools', owner, id, type]
 
   return queryOptions({
-    queryKey: [...target, version],
+    queryKey: target,
     networkMode: type === 'offline' ? 'always' : 'online',
-    // 保存回执先更新版本。保留同一份简历的内容，避免卸载仍在处理保存结果的工具。
-    placeholderData: (previous, query) =>
-      target.every((part, index) => part === query?.queryKey[index])
-        ? previous
-        : undefined,
     queryFn: async () => {
       if (!id || !type) throw new Error('请先在上方选择要处理的简历')
 
@@ -40,14 +30,13 @@ export function reviewQuery({
 
       return fetchResumeDataForAnalysis(id, type === 'offline')
     },
-    staleTime: version ? Infinity : undefined,
   })
 }
 
 export function reviewContext(
   resumeId: Selection['selectedResumeId'],
   resumeType: Selection['selectedResumeType'],
-  report: Selection['currentAtsConfig'],
+  report: ResumeToolContext['atsConfig'],
   resume: ResumeToolContext['resume'] | undefined,
 ): ResumeToolContext | null {
   if (!resumeId || !resumeType || !resume) return null
@@ -60,7 +49,11 @@ export function reviewContext(
   }
 }
 
-export function createReviewSource(get: () => Selection) {
+export function createReviewSource(
+  get: () => Selection & {
+    selection: ReturnType<typeof createAtsReports>['selection']
+  },
+) {
   return {
     getAdvancedToolResumeContext: () => {
       const state = get()
@@ -68,7 +61,7 @@ export function createReviewSource(get: () => Selection) {
       return reviewContext(
         state.selectedResumeId,
         state.selectedResumeType,
-        state.currentAtsConfig,
+        state.selection()?.report ?? null,
         client.getQueryData(reviewQuery(state).queryKey),
       )
     },
@@ -90,7 +83,6 @@ export function createReviewSource(get: () => Selection) {
     },
     reloadToolContext: () =>
       client.fetchQuery({ ...reviewQuery(get()), staleTime: 0 }),
-    resetToolContext: () => client.removeQueries({ queryKey: ['ats-tools'] }),
     invalidateToolContext: (id?: string) =>
       refreshQueries({
         queryKey: id

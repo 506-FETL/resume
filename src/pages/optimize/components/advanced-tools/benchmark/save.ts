@@ -1,4 +1,3 @@
-import { resolveTemplateBinding } from '@/modules/template/application/lazy-defaults'
 import type { ResumeToolContext } from '@/modules/optimization/ui/tools/types'
 import type { Experience } from './experience'
 import { bindResumeFieldWriter } from '@/modules/resume/adapters/sync-changes'
@@ -9,7 +8,7 @@ import {
 import { resumeHtmlToText } from '@/lib/html/resume-text'
 import useAtsStore from '@/pages/optimize/store'
 
-const writeResumeFields = bindResumeFieldWriter(resolveTemplateBinding)
+const writeResumeFields = bindResumeFieldWriter()
 
 export function validDraft(html: string) {
   const text = resumeHtmlToText(html)

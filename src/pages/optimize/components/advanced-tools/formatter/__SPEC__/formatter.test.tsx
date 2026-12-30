@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 import { fireEvent, render, screen, cleanup } from '@testing-library/react'
 import { useState } from 'react'
@@ -77,7 +78,7 @@ function show(resumeType: 'online' | 'offline', multiple = false) {
       resumeId: data.resume_id,
       resumeType,
       resume,
-      atsConfig: state().currentAtsConfig,
+      atsConfig: state().selection()?.report ?? null,
     }))
 
     return (
@@ -104,8 +105,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  state().resetReports()
-  state().resetToolContext()
+  client.clear()
   useAtsStore.setState(useAtsStore.getInitialState())
   vi.resetAllMocks()
 })
@@ -127,18 +127,12 @@ it('手动修改后离线简历已写而报告失败，重试只同步报告，�
   fireEvent.change(input, { target: { value: '林澄' } })
   fireEvent.click(button('保存到简历'))
 
-  expect(await screen.findByRole('alert')).toHaveTextContent(
-    '报告未同步，请核对正文后重试',
-  )
+  expect(await screen.findByRole('alert')).toHaveTextContent('报告暂不可用')
 
   const read = () =>
-    state().currentAtsConfig?.findings.high[0].fix.suggestions[0]
+    state().selection()?.report?.findings.high[0].fix.suggestions[0]
 
   expect(read()).toMatchObject({ after: '林云', fixed: false })
-
-  expect(
-    state().appliedSuggestionDrafts(state().currentAtsConfig)?.['name:0'],
-  ).toMatchObject({ after: '林澄', fixed: false })
 
   expect(api.update).toHaveBeenCalledOnce()
   fireEvent.click(button('同步报告'))
@@ -148,8 +142,7 @@ it('手动修改后离线简历已写而报告失败，重试只同步报告，�
   expect(api.update.mock.calls[1][1]).toEqual([
     expect.objectContaining({
       id: 'name',
-      after: '林澄',
-      expected: expect.objectContaining({ after: '林云' }),
+      suggestions: [expect.objectContaining({ after: '林澄', fixed: true })],
     }),
   ])
 
@@ -205,7 +198,7 @@ it('离线实际内容已变则中止，不更新报告', async () => {
   expect(api.update).not.toHaveBeenCalled()
 
   expect(
-    state().currentAtsConfig?.findings.high[0].fix.suggestions[0].fixed,
+    state().selection()?.report?.findings.high[0].fix.suggestions[0].fixed,
   ).toBe(false)
 })
 

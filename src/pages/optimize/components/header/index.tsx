@@ -6,7 +6,7 @@ import { WorkspaceIntro } from '@/app/workspace-intro'
 import { PageTitle } from '@/components/layout/page-layout'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
-import useAtsStore from '../../store'
+import useAtsStore, { useAtsReport } from '../../store'
 import { AnalysisActions } from './analysis-actions'
 import { AnalysisDialog } from './analysis-dialog'
 import { ResumeManager } from './resume-manager'
@@ -15,11 +15,16 @@ function Header() {
   const selected = useAtsStore((s) => Boolean(s.selectedResumeId))
   const startAnalysis = useAtsStore((s) => s.startAnalysis)
   const status = useAtsStore((s) => s.analysisState.status)
-  const loadError = useAtsStore((s) => s.loadError)
+
+  const {
+    report: currentAtsConfig,
+    error: loadError,
+    loading,
+    retry: reloadCurrentReport,
+  } = useAtsReport()
+
+  const hasReport = !!currentAtsConfig
   const analysisError = useAtsStore((s) => s.analysisError)
-  const hasReport = useAtsStore((s) => s.currentAtsConfig !== null)
-  const reloadCurrentReport = useAtsStore((s) => s.reloadCurrentReport)
-  const loading = useAtsStore((s) => s.loading)
   const reduceMotion = useReducedMotion()
 
   const isOpen = useAtsStore((s) => s.analysisOpen)
@@ -30,7 +35,7 @@ function Header() {
   const [opener, setOpener] = useState<HTMLElement | null>(null)
 
   const hasAnalysis = useAtsStore(
-    ({ analysisState, selectedResumeId, currentAtsConfig, analysisError }) =>
+    ({ analysisState, selectedResumeId, analysisError }) =>
       analysisState.resumeId === selectedResumeId &&
       (analysisState.status === 'complete'
         ? currentAtsConfig?.id === analysisState.reportId

@@ -2,11 +2,15 @@
 import { it, expect, vi, afterEach } from 'vitest'
 import { onlineManager } from '@tanstack/react-query'
 import useUserStore from '@/modules/identity/store'
-import useAtsStore from '../store'
+import useAtsStore, { useAtsReport } from '../store'
 import { useReviewSource } from '../hooks/use-review-source'
 import { renderHook, waitFor, act, cleanup } from '@testing-library/react'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
-import { findResumeOption, resumeOptionQuery } from '../store/resume-options'
+import {
+  retryOptionScores,
+  findResumeOption,
+  resumeOptionQuery,
+} from '../store/resume-options'
 import { useResumeManager } from '../components/header/use-resume-manager'
 import { resume, report } from './fixture'
 
@@ -26,7 +30,6 @@ const api = vi.hoisted(() => ({
 vi.mock('@/modules/identity/store', async () => ({
   default: (await import('zustand')).create(() => ({
     currentUser: { id: 'reader' },
-    accountRevision: 0,
     authStatus: 'authenticated',
   })),
 }))
@@ -55,7 +58,6 @@ const state = useAtsStore.getState
 
 function account(id?: string) {
   useUserStore.setState({
-    accountRevision: useUserStore.getState().accountRevision + 1,
     currentUser: id
       ? { ...useUserStore.getInitialState().currentUser!, id }
       : null,
@@ -66,7 +68,6 @@ function select() {
   useAtsStore.setState({
     selectedResumeId: 'resume',
     selectedResumeType: 'online',
-    loading: false,
   })
 }
 
@@ -79,11 +80,9 @@ const label = {
 
 afterEach(() => {
   cleanup()
+  client.clear()
   onlineManager.setOnline(true)
   account('reader')
-  state().resetReports()
-  state().resetResumeOptions()
-  state().resetToolContext()
   useAtsStore.setState(useAtsStore.getInitialState())
   vi.resetAllMocks()
 })
@@ -102,12 +101,7 @@ it('断网仍可读取本地简历列表、选中项和正文', async () => {
     selectedResumeType: 'offline',
   })
 
-  const detail = state().loadSelectedResumeOption(
-    local.resume_id,
-    'offline',
-    'reader',
-  )
-
+  const detail = client.fetchQuery(state().reportQuery())
   const list = client.fetchInfiniteQuery(resumeOptionQuery('offline'))
 
   expect(api.list).toHaveBeenCalledOnce()
@@ -138,7 +132,10 @@ it('相同版本复用读取，报告变动只刷新上下文，切换账号丢�
   select()
   api.load.mockResolvedValueOnce(resume)
 
-  useAtsStore.setState({ selectedResumeOption: label })
+  client.setQueryData(state().reportQuery().queryKey, {
+    resume: label,
+    report: null,
+  })
 
   const first = renderHook(() => useReviewSource())
   const duplicate = renderHook(() => useReviewSource())
@@ -152,7 +149,11 @@ it('相同版本复用读取，报告变动只刷新上下文，切换账号丢�
 
   expect(duplicate.result.current.context?.resume).toBe(resume)
   act(() => state().acceptReport(report()))
-  expect(first.result.current.context?.atsConfig?.id).toBe(1)
+
+  await waitFor(() =>
+    expect(first.result.current.context?.atsConfig?.id).toBe(1),
+  )
+
   expect(first.result.current.context?.resume).toBe(resume)
   expect(api.load).toHaveBeenCalledOnce()
 
@@ -166,17 +167,14 @@ it('相同版本复用读取，报告变动只刷新上下文，切换账号丢�
 
   state().setWritingDraft('first', { before: '甲', after: '乙' })
 
-  act(() =>
-    useAtsStore.setState({
-      selectedResumeOption: { ...label, updated_at: 'v2' },
-    }),
-  )
+  act(() => {
+    state().invalidateToolContext('resume')
+  })
 
   await waitFor(() => expect(api.load).toHaveBeenCalledTimes(2))
 
   act(() => {
     account('other')
-    account('reader')
     resolve(resume)
   })
 
@@ -186,7 +184,6 @@ it('相同版本复用读取，报告变动只刷新上下文，切换账号丢�
   expect(state()).toMatchObject({
     selectedResumeId: null,
     writingDrafts: {},
-    currentAtsConfig: null,
   })
 })
 
@@ -196,26 +193,39 @@ it('报告首读失败后可重取，强制刷新期间保留同一份旧报告'
     .mockResolvedValueOnce({ resume: label, report: report() })
     .mockResolvedValueOnce({ resume: label, report: report(2) })
 
-  await state().init(false, 'resume')
-  expect(state().loadError).toBe('暂时离线')
-  await state().reloadCurrentReport()
-  expect(state().currentAtsConfig?.id).toBe(1)
+  select()
 
-  const task = state().init(true)
+  const { result } = renderHook(() => useAtsReport())
 
-  expect(state().currentAtsConfig?.id).toBe(1)
-  expect(state().loading).toBe(true)
+  await waitFor(() => expect(result.current.error).toBe('暂时离线'))
+
+  await act(async () => {
+    await result.current.retry()
+  })
+
+  await waitFor(() => expect(result.current.report?.id).toBe(1))
+
+  const task = result.current.retry()
+
+  expect(result.current.report?.id).toBe(1)
+
+  expect(client.isFetching({ queryKey: state().reportQuery().queryKey })).toBe(
+    1,
+  )
+
   await task
-  expect(state().currentAtsConfig?.id).toBe(2)
-  expect(state().loadError).toBeNull()
+  await waitFor(() => expect(result.current.report?.id).toBe(2))
+  expect(result.current.error).toBeNull()
 })
 
 it('选择离线简历先读名称，在线候选提供更新的报告时按报告编号读取并同步分数', async () => {
   api.label.mockResolvedValueOnce({ ...label, resume_id: 'local-1' })
-  await state().setSelectedResume('local-1', 'offline')
+  state().setSelectedResume('local-1', 'offline')
+  await client.fetchQuery(state().reportQuery())
   expect(api.label).toHaveBeenCalledWith('local-1', 'offline', 'reader')
-  expect(state().selectedResumeOption?.resume_id).toBe('local-1')
+  expect(state().selection()?.resume?.resume_id).toBe('local-1')
   select()
+  state().selectReport({ resume: label, report: null })
 
   api.list.mockResolvedValueOnce({
     items: [{ ...label, report: { id: 3, overall_score: 50 } }],
@@ -228,9 +238,8 @@ it('选择离线简历先读名称，在线候选提供更新的报告时按报�
   const { result } = renderHook(() => useResumeManager())
 
   act(() => result.current.setOpen(true))
-  await waitFor(() => expect(state().currentAtsConfig?.id).toBe(3))
+  await waitFor(() => expect(state().selection()?.report?.id).toBe(3))
   expect(api.get).toHaveBeenCalledWith(3)
-  await state().loadSelectedResumeOption('resume', 'online', 'reader')
   expect(api.label).toHaveBeenCalledOnce()
 
   state().acceptReport({
@@ -256,9 +265,9 @@ it('仅补读未确定的分数，每批十份，已知未检测的记录不重�
 
   await client.fetchInfiniteQuery(resumeOptionQuery('online', 'reader'))
 
-  const retry = state().retryOptionScores('reader')
+  const retry = retryOptionScores('reader')
 
-  await state().retryOptionScores('reader')
+  await retryOptionScores('reader')
   await retry
   expect(api.scores).toHaveBeenCalledTimes(2)
 
@@ -306,7 +315,7 @@ it('切换简历后原检测完成不会覆盖当前报告', async () => {
   })
 
   await state().startAnalysis()
-  expect(state().currentAtsConfig).toBeNull()
+  expect(state().selection()?.report).toBeUndefined()
   expect(api.success).toHaveBeenCalledWith('另一份简历的检测报告已保存')
 })
 
@@ -332,11 +341,11 @@ it('报告写入失败不暴露底层异常，清单提交失败保留原值并�
 
   const pending = state().setChecklistItem('name', true)
 
-  expect(state().currentAtsConfig?.fixChecklist[0].isDone).toBe(false)
+  expect(state().selection()?.report?.fixChecklist[0].isDone).toBe(false)
   expect(state().pendingChecklist.size).toBe(1)
   await pending
   expect(state().pendingChecklist.size).toBe(0)
-  expect(state().currentAtsConfig?.fixChecklist[0].isDone).toBe(false)
+  expect(state().selection()?.report?.fixChecklist[0].isDone).toBe(false)
   expect(api.error).toHaveBeenCalledWith('离线')
 })
 
@@ -366,12 +375,12 @@ it('清单重复点击只发一次，原报告的迟到回执不覆盖新报告'
   state().acceptReport(report(2))
   complete({ ...report().fixChecklist[0], isDone: true })
   await pending
-  expect(state().currentAtsConfig?.id).toBe(2)
-  expect(state().currentAtsConfig?.fixChecklist[0].isDone).toBe(false)
+  expect(state().selection()?.report?.id).toBe(2)
+  expect(state().selection()?.report?.fixChecklist[0].isDone).toBe(false)
   expect(state().pendingChecklist.size).toBe(0)
   api.check.mockResolvedValueOnce({ ...report().fixChecklist[0], isDone: true })
   await state().setChecklistItem('name', true)
-  expect(state().currentAtsConfig?.fixChecklist[0].isDone).toBe(true)
+  expect(state().selection()?.report?.fixChecklist[0].isDone).toBe(true)
 })
 
 it('刷新报告未完成时清单写入成功，旧读取不能回滚已保存的进度', async () => {
@@ -387,12 +396,15 @@ it('刷新报告未完成时清单写入成功，旧读取不能回滚已保存�
       }),
   )
 
-  const loading = state().reloadCurrentReport()
+  const loading = client.prefetchQuery({
+    ...state().reportQuery(),
+    staleTime: 0,
+  })
 
   api.check.mockResolvedValueOnce({ ...report().fixChecklist[0], isDone: true })
   await state().setChecklistItem('name', true)
   deliver({ report: report(1), resume: label })
   await loading
-  expect(state().loading).toBe(false)
-  expect(state().currentAtsConfig?.fixChecklist[0].isDone).toBe(true)
+  expect(client.isFetching()).toBe(0)
+  expect(state().selection()?.report?.fixChecklist[0].isDone).toBe(true)
 })

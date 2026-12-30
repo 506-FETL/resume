@@ -1,7 +1,4 @@
-import type {
-  DraftRemoval,
-  DraftRevision,
-} from '@/modules/resume/contracts/variant-draft'
+import type { DraftRevision } from '@/modules/resume/contracts/variant-draft'
 import type {
   GenerateVariantArgs,
   GeneratorPhase,
@@ -15,12 +12,8 @@ export interface VariantTask {
   parentResumeId: string
   job?: { id: string; jdText: string }
   submittedJd?: string
-  // 收到副本回执前保留明确选择的重试目标。冲突后必须重新选择。
-  retryDraft?: GenerateVariantArgs['retryDraft'] | null
-  forkedFrom?: GenerateVariantArgs['forkedFrom']
   phase: GeneratorPhase
   draftResumeId: string | null
-  draftRevision?: DraftRemoval
   keywords: string[]
   changes: VariantChange[]
   completedSections: Array<keyof ResumeSchema>
@@ -38,7 +31,6 @@ export interface JdVariantStore {
     job?: VariantTask['job'],
   ) => Promise<void>
   abortTask: (parentResumeId: string) => void
-  discardTask: (parentResumeId: string) => Promise<void>
   clearTask: (parentResumeId: string) => void
 }
 
@@ -47,7 +39,6 @@ export function makeIdleTask(parentResumeId: string): VariantTask {
     parentResumeId,
     phase: 'idle',
     draftResumeId: null,
-    draftRevision: undefined,
     keywords: [],
     changes: [],
     completedSections: [],
@@ -65,6 +56,4 @@ export interface VariantPorts {
     scope: GenerationScope,
   ): Promise<GeneratedVariant>
   onDraftWritten(draft: DraftRevision): void
-  markDraftFailed(draft: DraftRevision, message: string): Promise<string>
-  loadDiscardDraft(): Promise<(draft: DraftRemoval) => Promise<void>>
 }

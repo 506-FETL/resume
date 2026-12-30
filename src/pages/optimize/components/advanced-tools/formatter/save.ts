@@ -9,43 +9,9 @@ export async function saveChanges(
   edits: Edits,
   onUpdated: (context: ResumeToolContext) => void,
 ) {
-  const { adoptSuggestions, isReportAccountCurrent } = useAtsStore.getState()
-  const isCurrent = isReportAccountCurrent()
-
-  const result = await adoptSuggestions(context, report, edits, (resume) =>
-    onUpdated({ ...context, resume }),
-  )
-
-  if (!isCurrent()) return false
-
-  switch (result.status) {
-    case 'account-changed':
-      return false
-    case 'saved':
-    case 'synced':
-      return useAtsStore.getState().currentAtsConfig?.id === report.id
-    case 'sync-failed':
-      throw new Error('报告未同步，请核对正文后重试。', { cause: result.cause })
-    case 'sync-conflict': {
-      const state = useAtsStore.getState()
-
-      if (state.currentAtsConfig?.findings !== report.findings) return false
-
-      const reads = await Promise.allSettled([
-        state.reloadCurrentReport(),
-        state.reloadToolContext(),
-      ])
-
-      if (!isCurrent()) return false
-
-      throw new Error(
-        reads.some((r) => r.status === 'rejected')
-          ? '正文或报告已变化，请重新加载。'
-          : '正文或报告已变化，请核对后重试。',
-      )
-    }
-
-    case 'report-conflict':
-      throw new Error('简历已保存，报告已变化。请重新读取报告。')
-  }
+  return useAtsStore
+    .getState()
+    .adoptSuggestions(context, report, edits, (resume) =>
+      onUpdated({ ...context, resume }),
+    )
 }

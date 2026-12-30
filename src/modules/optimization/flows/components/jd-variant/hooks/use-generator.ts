@@ -1,6 +1,5 @@
 import type { DerivedStatus, GenerateVariantArgs } from '../types'
 import { useCallback } from 'react'
-import { useUserStore } from '@/modules/identity/store/account'
 import useJdVariantStore, { makeIdleTask } from '@/modules/optimization/store'
 
 export function isVariantSource(resume: {
@@ -22,17 +21,9 @@ export function useJdVariantGenerator(
   jobId?: string,
   initialJd = '',
 ) {
-  const accountRevision = useUserStore((state) => state.accountRevision)
-
-  const isCurrentAccount = useCallback(
-    () => useUserStore.getState().accountRevision === accountRevision,
-    [accountRevision],
-  )
-
   const task = useJdVariantStore((s) => s.tasks[parentResumeId])
   const startGenerate = useJdVariantStore((s) => s.startGenerate)
   const abortTask = useJdVariantStore((s) => s.abortTask)
-  const discardTask = useJdVariantStore((s) => s.discardTask)
   const clearTask = useJdVariantStore((s) => s.clearTask)
 
   const matches =
@@ -45,26 +36,22 @@ export function useJdVariantGenerator(
 
   const generate = useCallback(
     (args: GenerateVariantArgs) => {
-      if (busy || !isCurrentAccount()) return
+      if (busy) return
 
       return jobId
         ? startGenerate(args, { id: jobId, jdText: initialJd })
         : startGenerate(args)
     },
-    [startGenerate, jobId, initialJd, busy, isCurrentAccount],
+    [startGenerate, jobId, initialJd, busy],
   )
 
   function abort() {
-    if (matches && isCurrentAccount()) abortTask(parentResumeId)
-  }
-
-  function discardDraft() {
-    if (matches && isCurrentAccount()) return discardTask(parentResumeId)
+    if (matches) abortTask(parentResumeId)
   }
 
   function reset() {
-    if (matches && isCurrentAccount()) clearTask(parentResumeId)
+    if (matches) clearTask(parentResumeId)
   }
 
-  return { state, busy, generate, abort, reset, discardDraft, isCurrentAccount }
+  return { state, busy, generate, abort, reset }
 }

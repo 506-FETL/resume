@@ -1,4 +1,3 @@
-import { resolveTemplateBinding } from '@/modules/template/application/lazy-defaults'
 import {
   createSuggestionAdoption,
   type ReportSession,
@@ -14,21 +13,13 @@ export function bindSuggestionAdoption(session: ReportSession) {
 
       let receipt: Awaited<ReturnType<typeof saveWithProgress>>['progress']
 
-      const writeResumeFields = bindResumeFieldWriter(
-        resolveTemplateBinding,
-        async (input) => {
-          const result = await saveWithProgress(
-            input,
-            report,
-            progress,
-            current,
-          )
+      const writeResumeFields = bindResumeFieldWriter(async (input) => {
+        const result = await saveWithProgress(input, report, progress, current)
 
-          receipt = result.progress
+        receipt = result.progress
 
-          return result
-        },
-      )
+        return result
+      })
 
       const resume = await writeResumeFields(
         target,

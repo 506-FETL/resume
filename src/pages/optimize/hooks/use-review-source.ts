@@ -2,20 +2,18 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import { reviewQuery, reviewContext } from '../store/review-source'
-import useAtsStore from '../store'
+import useAtsStore, { useAtsReport } from '../store'
 
 export function useReviewSource(enabled = true) {
   const id = useAtsStore((s) => s.selectedResumeId)
   const type = useAtsStore((s) => s.selectedResumeType)
-  const option = useAtsStore((s) => s.selectedResumeOption)
-  const report = useAtsStore((s) => s.currentAtsConfig)
+  const { report } = useAtsReport()
 
   const query = useQuery(
     {
       ...reviewQuery({
         selectedResumeId: id,
         selectedResumeType: type,
-        selectedResumeOption: option,
       }),
       enabled: enabled && !!id && !!type,
     },
