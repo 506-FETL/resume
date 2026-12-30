@@ -119,10 +119,7 @@ export function useHighlightGeometry({
     }
 
     const active = threads.filter(
-      (thread) =>
-        !thread.localOnly &&
-        !thread.resolvedAt &&
-        thread.anchorStatus !== 'detached',
+      (thread) => !thread.resolvedAt && thread.anchorStatus !== 'detached',
     )
 
     if (!active.length) {

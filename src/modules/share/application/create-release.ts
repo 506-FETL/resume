@@ -1,11 +1,9 @@
 import { validateLinkSettings } from '../domain/link'
 import { sharePurposeDefaults } from '../domain/purpose'
-import { confirmsVersion, matchesSettings } from '../domain/receipt'
 import {
   IncompleteShareCreation,
   ShareInsertRejected,
   type CreationSettings,
-  type PublicationScope,
   type PublicationWrite,
 } from '../contracts/publication'
 import type {
@@ -21,7 +19,8 @@ export type PreparedFreeze = Omit<
   'source' | 'versionId' | 'documentRevision'
 > & { freeze: { snapshot: ResumeSnapshot; versionName: string } }
 
-export interface CreationContext extends PublicationScope {
+export interface CreationContext {
+  ownerId: string
   pendingCreations: Map<string, string>
   invalidateVersions(): void
 }
@@ -36,7 +35,6 @@ interface CreateReleasePorts {
   resolveSource(
     resumeId: string,
     input: CreateShareReleaseSource,
-    assertCurrent: PublicationScope['assertCurrent'],
   ): Promise<ResolvedResumeShareRelease>
   issueToken(): string
   issueOperationId(): string
@@ -44,7 +42,6 @@ interface CreateReleasePorts {
     resumeId: string,
     release: ResolvedResumeShareRelease | PreparedFreeze,
     settings: CreationSettings & { token: string } & PublicationWrite,
-    assertCurrent: PublicationScope['assertCurrent'],
   ): Promise<CreationResult>
 }
 
@@ -55,9 +52,7 @@ export function bindReleaseCreation(ports: CreateReleasePorts) {
     options: CreateShareOptions = {},
     context: CreationContext,
   ): Promise<CreationResult> {
-    const { assertCurrent, ownerId } = context
-
-    assertCurrent()
+    const { ownerId } = context
 
     const policy = {
       ...sharePurposeDefaults(options.purpose ?? 'review'),
@@ -67,8 +62,6 @@ export function bindReleaseCreation(ports: CreateReleasePorts) {
     validateLinkSettings(options)
 
     const job = options.jobId ? await ports.readJob(options.jobId) : null
-
-    if (job) assertCurrent()
 
     if (job && (job.id !== options.jobId || job.resumeId !== resumeId))
       throw new Error('岗位准备中的简历已更换，请重新打开分享')
@@ -95,7 +88,7 @@ export function bindReleaseCreation(ports: CreateReleasePorts) {
             ? `用于投递${job.company}的版本`
             : options.label?.trim() || '用于正式投递的版本',
         )
-      : await ports.resolveSource(resumeId, input, assertCurrent)
+      : await ports.resolveSource(resumeId, input)
 
     const { selection } = input
 
@@ -106,8 +99,6 @@ export function bindReleaseCreation(ports: CreateReleasePorts) {
           selection.versionId !== release.versionId))
     )
       throw new Error('分享版本已变化，请重新选择')
-
-    assertCurrent()
 
     // 只有结果未知的请求需要重用操作号。重试时以服务端返回的原链接和设置为准。
     const target =
@@ -123,29 +114,20 @@ export function bindReleaseCreation(ports: CreateReleasePorts) {
     const token = ports.issueToken()
 
     try {
-      const record = await ports.insert(
-        resumeId,
-        release,
-        { ...settings, token, ownerId, operationId, jobId: options.jobId },
-        assertCurrent,
-      )
-
-      assertCurrent()
+      const record = await ports.insert(resumeId, release, {
+        ...settings,
+        token,
+        ownerId,
+        operationId,
+        jobId: options.jobId,
+      })
 
       if (
-        record.resume_id !== resumeId ||
         record.user_id !== ownerId ||
-        (!record.replayed &&
-          (record.token !== token ||
-            !record.is_active ||
-            record.has_password !== Boolean(settings.password) ||
-            !matchesSettings(record, settings) ||
-            ('freeze' in release
-              ? record.source.kind !== 'history' ||
-                record.versionId !== record.source.versionId
-              : !confirmsVersion(record, release))))
+        record.resume_id !== resumeId ||
+        (!record.replayed && settings.password && !record.has_password)
       )
-        throw new Error('分享链接与提交版本不一致')
+        throw new Error('未确认分享链接和访问保护')
 
       pendingCreations.delete(key)
 
@@ -153,8 +135,6 @@ export function bindReleaseCreation(ports: CreateReleasePorts) {
 
       return record
     } catch (error) {
-      assertCurrent()
-
       if (error instanceof ShareInsertRejected) throw error
 
       pendingCreations.set(key, operationId)

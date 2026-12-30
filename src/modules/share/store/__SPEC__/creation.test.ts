@@ -68,11 +68,6 @@ function fixture() {
 
   const retry = () => state().createRelease('resume', historyInput, settings)
 
-  const switchAccounts = () => {
-    store.resetAccount()
-    store.resetAccount()
-  }
-
   return {
     store,
     listResumeShares,
@@ -81,13 +76,12 @@ function fixture() {
     ports,
     submit,
     retry,
-    switchAccounts,
     invalidateVersionPages,
   }
 }
 
-it('冻结时阻止双击，切换 A→B→A 后旧回执不会继续创建或更新版本候选', async () => {
-  const { ports, submit, switchAccounts, invalidateVersionPages } = fixture()
+it('冻结期间阻止重复创建，成功后只刷新一次版本候选', async () => {
+  const { ports, submit, invalidateVersionPages } = fixture()
   const started = deferred<void>()
   const result = deferred<void>()
 
@@ -102,27 +96,10 @@ it('冻结时阻止双击，切换 A→B→A 后旧回执不会继续创建或�
 
   await started.promise
   await expect(submit()).rejects.toThrow('创建中')
-  switchAccounts()
   result.resolve()
-  await expect(pending).rejects.toThrow('登录状态')
-  expect(ports.insert).not.toHaveBeenCalled()
-  expect(invalidateVersionPages).not.toHaveBeenCalled()
-
-  await submit()
-  expect(ports.freeze).toHaveBeenCalledTimes(2)
+  await pending
+  expect(invalidateVersionPages).toHaveBeenCalledOnce()
   expect(ports.insert).toHaveBeenCalledOnce()
-})
-
-it('切换账户后不能确认旧请求的结果', async () => {
-  const { ports, submit, switchAccounts } = fixture()
-
-  ports.insert.mockImplementationOnce(async () => {
-    switchAccounts()
-
-    return { ...created, has_password: true }
-  })
-
-  await expect(submit({ password })).rejects.toThrow('登录状态')
 })
 
 it('投递超时后重试沿用操作号，找回已有链接后下一次使用新操作号', async () => {
@@ -151,19 +128,17 @@ it('投递超时后重试沿用操作号，找回已有链接后下一次使用�
   expect(next).not.toBe(first)
 })
 
-it('历史版本、正式投递和不同账号之间不共用未确认的操作号', async () => {
-  const { ports, submit, retry, switchAccounts } = fixture()
+it('历史版本与正式投递不共用未确认的操作号', async () => {
+  const { ports, submit, retry } = fixture()
 
   ports.insert.mockRejectedValueOnce(new Error('中断'))
   await expect(submit()).rejects.toThrow('尚未确认创建结果')
   await retry()
-  switchAccounts()
-  await submit()
 
   expect(
     new Set(ports.insert.mock.calls.map(([, , policy]) => policy.operationId))
       .size,
-  ).toBe(3)
+  ).toBe(2)
 })
 
 it('发布明确回滚、模板转换失败都不保留冻结命令或刷新候选', async () => {
@@ -214,7 +189,7 @@ it('旧客户端未完成的设密链接不能移除密码，更新修订后可�
   expect(owner.updateResumeShareSettings).toHaveBeenLastCalledWith(
     created.id,
     { expectedRevision: 1, changes: { password } },
-    expect.any(Function),
+    'owner',
   )
 
   owner.setResumeShareActive.mockResolvedValueOnce({

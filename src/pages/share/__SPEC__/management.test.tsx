@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import {
   act,
   cleanup,
@@ -11,10 +12,7 @@ import {
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { share, version } from '@/modules/share/flows/__SPEC__/fixtures'
-import useShareStore, {
-  clearManagementCache,
-  preloadManagement,
-} from '@/modules/share/store'
+import useShareStore, { preloadManagement } from '@/modules/share/store'
 import QueryProvider from '@/lib/data/query-provider'
 import { getCurrentPage } from '@/modules/share/store/data/management'
 import Management from '../index'
@@ -44,7 +42,7 @@ const {
 }))
 
 vi.mock('@/modules/identity/store', () => {
-  const user = { currentUser: { id: 'owner' }, accountRevision: 2 }
+  const user = { currentUser: { id: 'owner' } }
 
   return {
     default: Object.assign((read: (s: object) => unknown) => read(user), {
@@ -132,7 +130,7 @@ const scroll = vi.fn()
 
 beforeEach(() => {
   vi.clearAllMocks()
-  clearManagementCache()
+  client.clear()
   useShareStore.setState(useShareStore.getInitialState(), true)
   page.mockResolvedValue(cards)
   counts.mockResolvedValue(summary)
@@ -322,7 +320,6 @@ test('创建分享先选云端简历，创建失败保留输入，重试成功�
     expect.objectContaining({ label: '校招', purpose: 'review' }),
     expect.objectContaining({
       ownerId: 'owner',
-      assertCurrent: expect.any(Function),
       invalidateVersions: expect.any(Function),
     }),
   )

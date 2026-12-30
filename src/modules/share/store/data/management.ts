@@ -107,10 +107,6 @@ export function createShareManagement({
     client.prefetchQuery(stats)
   }
 
-  function clearManagementCache() {
-    client.removeQueries({ queryKey: ['share-management'] })
-  }
-
   const createManagementReaders: ShareSlice<
     Pick<
       ShareDataSlice,
@@ -151,7 +147,6 @@ export function createShareManagement({
     createManagementReaders,
     managementQueries,
     preloadManagement,
-    clearManagementCache,
   }
 }
 

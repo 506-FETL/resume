@@ -1,10 +1,9 @@
-import AnimatedContent from '@/components/motion/animated-content'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { cn } from '@/lib/utils'
-import { MessageCircle, RefreshCw, Trash2, X } from 'lucide-react'
+import { MessageCircle, Trash2 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useRef, useState } from 'react'
 import { COMMENT_MOTION } from '@/modules/review/ui/anchors/const'
@@ -43,16 +42,11 @@ export function CommentNode({
   const reduceMotion = useReducedMotion()
   const feedbackRef = useRef<HTMLDivElement>(null)
 
-  const commentRenderKeys = useResumeCommentStore(
-    (state) => state.commentRenderKeys,
-  )
-
   const [deleteRevision, setDeleteRevision] = useState<number | null>(null)
   const confirmingDelete = deleteRevision === thread.revision
   const [refreshing, setRefreshing] = useState(false)
   const [refreshError, setRefreshError] = useState<string | null>(null)
   const comment = node.comment
-  const delivery = comment.delivery
   const draftKey = `edit:${comment.id}`
 
   const target = useResumeCommentStore(
@@ -66,15 +60,11 @@ export function CommentNode({
     target?.threadId === thread.id && target.scopeId === thread.scopeId
 
   const conflict = useResumeCommentStore((state) =>
-    editing
-      ? commentEditConflict(target, state.baseThreadsById[thread.id])
-      : null,
+    editing ? commentEditConflict(target, state.threadsById[thread.id]) : null,
   )
 
   const canManage =
-    !delivery &&
-    !comment.deletedAt &&
-    canManageComment(comment.author, permissions)
+    !comment.deletedAt && canManageComment(comment.author, permissions)
 
   const editKey = `comment:${comment.id}:edit`
   const deleteKey = `comment:${comment.id}:delete`
@@ -137,10 +127,7 @@ export function CommentNode({
           ) : null}
         </>
       ) : null}
-      <article
-        className='group/comment relative flex min-w-0 gap-2.5 py-3'
-        aria-busy={delivery?.state === 'sending'}
-      >
+      <article className='group/comment relative flex min-w-0 gap-2.5 py-3'>
         {hasVisibleContinuation ? (
           <span
             aria-hidden
@@ -240,116 +227,66 @@ export function CommentNode({
               tabIndex={-1}
               className='mt-1 min-h-7 outline-none'
             >
-              <AnimatedContent animationKey={delivery?.state ?? 'actions'}>
-                {delivery ? (
-                  <div
-                    role='status'
-                    className={cn(
-                      'flex min-h-7 flex-wrap items-center gap-1.5 text-xs',
-                      delivery.state === 'failed'
-                        ? 'text-destructive'
-                        : 'text-muted-foreground',
-                    )}
+              <div className='flex min-h-7 items-center gap-1 opacity-100 transition-opacity motion-reduce:transition-none md:opacity-0 md:group-hover/comment:opacity-100 md:group-focus-within/comment:opacity-100'>
+                {permissions.canCreate && !thread.resolvedAt ? (
+                  <Button
+                    size='xs'
+                    variant='ghost'
+                    aria-label={`回复 ${comment.author.displayName}`}
+                    onClick={() =>
+                      onReply({
+                        commentId: comment.id,
+                        displayName: comment.author.displayName,
+                      })
+                    }
                   >
-                    {delivery.state === 'sending' ? (
-                      <>
-                        <Spinner className='size-3.5' />
-                        <span>发送中</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>{delivery.errorMessage || '发送失败'}</span>
-                        <Button
-                          size='xs'
-                          variant='ghost'
-                          className='text-destructive hover:text-destructive'
-                          disabled={!permissions.canCreate}
-                          onClick={() => {
-                            feedbackRef.current?.focus({ preventScroll: true })
-                            actions.retryPendingCreation(delivery.requestId)
-                          }}
-                        >
-                          <RefreshCw />
-                          重试
-                        </Button>
-                        <Button
-                          size='xs'
-                          variant='ghost'
-                          onClick={() =>
-                            actions.discardPendingCreation(delivery.requestId)
-                          }
-                        >
-                          <X />
-                          移除
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                ) : (
-                  <div className='flex min-h-7 items-center gap-1 opacity-100 transition-opacity motion-reduce:transition-none md:opacity-0 md:group-hover/comment:opacity-100 md:group-focus-within/comment:opacity-100'>
-                    {permissions.canCreate && !thread.resolvedAt ? (
-                      <Button
-                        size='xs'
-                        variant='ghost'
-                        aria-label={`回复 ${comment.author.displayName}`}
-                        onClick={() =>
-                          onReply({
-                            commentId: comment.id,
-                            displayName: comment.author.displayName,
-                          })
-                        }
-                      >
-                        <MessageCircle />
-                        回复
-                      </Button>
-                    ) : null}
-                    {canManage && !confirmingDelete ? (
-                      <>
-                        <Button
-                          size='xs'
-                          variant='ghost'
-                          disabled={pending}
-                          onClick={() => {
-                            setRefreshError(null)
-                            beginEdit(thread, comment.id)
-                          }}
-                        >
-                          编辑
-                        </Button>
-                        <Button
-                          size='icon-xs'
-                          variant='ghost'
-                          aria-label='删除评论'
-                          onClick={() => setDeleteRevision(thread.revision)}
-                        >
-                          <Trash2 />
-                        </Button>
-                      </>
-                    ) : null}
-                    {canManage && confirmingDelete ? (
-                      <>
-                        <Button
-                          size='xs'
-                          variant='destructive'
-                          disabled={pending}
-                          onClick={() =>
-                            actions.deleteComment(thread, comment.id)
-                          }
-                        >
-                          确认删除
-                        </Button>
-                        <Button
-                          size='xs'
-                          variant='ghost'
-                          onClick={() => setDeleteRevision(null)}
-                        >
-                          取消
-                        </Button>
-                      </>
-                    ) : null}
-                  </div>
-                )}
-              </AnimatedContent>
+                    <MessageCircle />
+                    回复
+                  </Button>
+                ) : null}
+                {canManage && !confirmingDelete ? (
+                  <>
+                    <Button
+                      size='xs'
+                      variant='ghost'
+                      disabled={pending}
+                      onClick={() => {
+                        setRefreshError(null)
+                        beginEdit(thread, comment.id)
+                      }}
+                    >
+                      编辑
+                    </Button>
+                    <Button
+                      size='icon-xs'
+                      variant='ghost'
+                      aria-label='删除评论'
+                      onClick={() => setDeleteRevision(thread.revision)}
+                    >
+                      <Trash2 />
+                    </Button>
+                  </>
+                ) : null}
+                {canManage && confirmingDelete ? (
+                  <>
+                    <Button
+                      size='xs'
+                      variant='destructive'
+                      disabled={pending}
+                      onClick={() => actions.deleteComment(thread, comment.id)}
+                    >
+                      确认删除
+                    </Button>
+                    <Button
+                      size='xs'
+                      variant='ghost'
+                      onClick={() => setDeleteRevision(null)}
+                    >
+                      取消
+                    </Button>
+                  </>
+                ) : null}
+              </div>
             </div>
           ) : null}
           {error && !conflict ? (
@@ -377,7 +314,7 @@ export function CommentNode({
           <AnimatePresence>
             {visibleChildren.map((child, index) => (
               <CommentNode
-                key={commentRenderKeys[child.comment.id] ?? child.comment.id}
+                key={child.comment.id}
                 node={child}
                 depth={depth + 1}
                 thread={thread}

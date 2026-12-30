@@ -4,7 +4,6 @@ import { ArrowLeft } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { COMMENT_MOTION } from '@/modules/review/ui/anchors/const'
-import { useResumeCommentStore } from '@/modules/review/flows/threads/context'
 import { useCommentActions } from '@/modules/review/flows/threads/hooks/use-comment-actions'
 import type {
   CommentPermissions,
@@ -28,10 +27,6 @@ export function CommentTree({
 }) {
   const actions = useCommentActions()
   const reduceMotion = useReducedMotion()
-
-  const commentRenderKeys = useResumeCommentStore(
-    (state) => state.commentRenderKeys,
-  )
 
   const [detailPath, setDetailPath] = useState<string[]>([])
   const [navigationDirection, setNavigationDirection] = useState<1 | -1>(1)
@@ -97,7 +92,7 @@ export function CommentTree({
           <AnimatePresence>
             {roots.map((node, index) => (
               <CommentNode
-                key={commentRenderKeys[node.comment.id] ?? node.comment.id}
+                key={node.comment.id}
                 node={node}
                 depth={0}
                 thread={thread}

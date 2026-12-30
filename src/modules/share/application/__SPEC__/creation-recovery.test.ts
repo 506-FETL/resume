@@ -48,25 +48,6 @@ it('重试不能把其他账号的分享当作已找回的原链接', async () =
   await expect(submit()).rejects.toThrow('尚未确认创建结果')
 })
 
-it.each([
-  { token: 'other' },
-  { showPhone: false },
-  { showEmail: false },
-  { allowComments: true },
-  { expires_at: '2026-10-30T01:00:00Z' },
-  { purpose: 'review' as const },
-  { label: '不同设置' },
-])(
-  '返回数据与提交意图不一致 %j 时不得误报成功或删除已创建的链接',
-  async (changes) => {
-    const { ports, submit } = fixture()
-
-    ports.insert.mockResolvedValueOnce({ ...created, ...changes })
-
-    await expect(submit()).rejects.toThrow('尚未确认创建结果')
-  },
-)
-
 it('到期时刻在不同时区相等时可确认成功', async () => {
   const { ports, submit } = fixture()
 

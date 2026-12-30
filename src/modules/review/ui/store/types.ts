@@ -2,7 +2,6 @@ import type { StoreApi } from 'zustand/vanilla'
 import type { CommentAnchor } from '../../contracts/anchors.ts'
 import type { CommentEditTarget } from '../../domain/comment-edit'
 import type {
-  CommentAuthor,
   CommentErrorCode,
   CommentScopeSummary,
   AccessibleCommentScopeSummary,
@@ -33,56 +32,12 @@ export interface PendingCommentCreationSnapshot {
   scopeEpoch: number
 }
 
-interface PendingCommentCreationBase {
-  requestId: string
-  scopeId: string
-  scopeEpoch: number
-  commentId: string
-  body: string
-  createdAt: string
-  author?: CommentAuthor
-}
-
-export interface PendingThreadCreation extends PendingCommentCreationBase {
-  kind: 'thread'
-  threadId: string
-  anchor: CommentAnchor
-  originalPageIndex: number | null
-  documentHash: string
-}
-
-export interface PendingReplyCreation extends PendingCommentCreationBase {
-  kind: 'reply'
-  threadId: string
-  parentCommentId: string
-  threadRevision: number
-  documentHash: string
-}
-
-export type PendingCommentCreation =
-  | PendingThreadCreation
-  | PendingReplyCreation
-
 export type CommentConnectionState = 'idle' | 'connecting' | 'live' | 'offline'
 
 export type CommentAccessState = 'active' | 'read_only' | 'unavailable'
 
-export type CommentMutationSnapshot =
-  | { kind: 'pending' }
-  | { kind: 'remove'; threadId: string; revision: number }
-  | {
-      kind: 'comment'
-      threadId: string
-      commentId: string
-      revision: number
-      update:
-        | { body: string; editedAt: string }
-        | { body: ''; deletedAt: string }
-    }
-
 interface ThreadMutation {
   thread: ResumeCommentThread | null
-  removedThreadId?: string | null
   counts: CommentThreadCounts
   event: ResumeCommentEvent
   eventSeq: number
@@ -99,11 +54,8 @@ export interface ResumeCommentStoreState extends CommentDrafts {
   version: CommentVersionReference | null
   counts: CommentThreadCounts
   accessibleScopes: AccessibleCommentScopeSummary[]
-  baseThreadsById: Record<string, ResumeCommentThread>
-  optimisticMutations: Record<string, CommentMutationSnapshot>
   threadsById: Record<string, ResumeCommentThread>
   orderedThreadIds: string[]
-  events: ResumeCommentEvent[]
   activeThreadId: string | null
   hoveredThreadId: string | null
   selection: PendingCommentSelection | null
@@ -119,8 +71,6 @@ export interface ResumeCommentStoreState extends CommentDrafts {
   accessState: CommentAccessState
   lastError: CommentErrorCode | null
   pendingEntities: Record<string, true>
-  pendingCreationsByRequestId: Record<string, PendingCommentCreation>
-  commentRenderKeys: Record<string, string>
   mutationErrors: Record<string, string>
   contentNotice: string | null
 
@@ -130,32 +80,12 @@ export interface ResumeCommentStoreState extends CommentDrafts {
     counts: CommentThreadCounts
     accessibleScopes: AccessibleCommentScopeSummary[]
     threads: ResumeCommentThread[]
-    events?: ResumeCommentEvent[]
     eventSeq: number
     lastReadEventSeq: number
     threadReadStates?: CommentThreadReadState[]
   }) => void
-  replaceThreads: (input: {
-    threads: ResumeCommentThread[]
-    events: ResumeCommentEvent[]
-    eventSeq: number
-  }) => void
   applyMutation: (input: ThreadMutation) => void
-  applyOptimisticMutation: (input: {
-    entityKey: string
-    change?: CommentMutationSnapshot
-  }) => CommentMutationSnapshot
-  commitMutation: (entityKey: string, input: ThreadMutation | null) => void
-  rollbackMutation: (
-    entityKey: string,
-    snapshot: CommentMutationSnapshot,
-    message: string,
-  ) => void
-  applyRealtimePatch: (input: {
-    threads: ResumeCommentThread[]
-    events: ResumeCommentEvent[]
-    eventSeq: number
-  }) => void
+  removeComment: (threadId: string, commentId?: string) => void
   applyDocumentSync: (input: {
     documentHash: string
     documentRevision: number
@@ -164,26 +94,6 @@ export interface ResumeCommentStoreState extends CommentDrafts {
     event: ResumeCommentEvent
     eventSeq: number
   }) => void
-  enqueuePendingThread: (
-    input: Omit<PendingThreadCreation, 'kind' | 'threadId' | 'commentId'>,
-  ) => PendingThreadCreation
-  enqueuePendingReply: (
-    input: Omit<PendingReplyCreation, 'kind' | 'commentId'>,
-  ) => PendingReplyCreation | null
-  markPendingCreationSending: (
-    requestId: string,
-  ) => PendingCommentCreation | null
-  failPendingCreation: (requestId: string, message: string) => void
-  discardPendingCreation: (requestId: string) => void
-  settlePendingCreation: (
-    requestId: string,
-    input: {
-      thread: ResumeCommentThread | null
-      counts: CommentThreadCounts
-      event: ResumeCommentEvent
-      eventSeq: number
-    },
-  ) => void
   beginPending: (entityKey: string) => void
   finishPending: (entityKey: string) => void
   failPending: (entityKey: string, message: string) => void

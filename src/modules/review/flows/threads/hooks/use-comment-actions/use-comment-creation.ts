@@ -1,223 +1,109 @@
-import { backgroundFailure } from '@/lib/diagnostics'
-import { useCallback } from 'react'
-import { isCommentError } from '@/modules/review/contracts/errors'
-import { beginCommentPerformance } from '@/modules/review/application/comment-cache-service'
-import { useResumeCommentContext } from '../../context'
-import type {
-  PendingCommentCreation,
-  PendingCommentCreationSnapshot,
-} from '@/modules/review/ui/store/types.ts'
+import { useRef } from 'react'
+import type { PendingCommentCreationSnapshot } from '@/modules/review/ui/store/types'
 import type { ResumeCommentThread } from '@/modules/review/contracts/threads'
-import { getPendingCommentAuthor } from './helpers'
+import { useResumeCommentContext } from '../../context'
+import type { useCommentMutation } from './use-comment-mutation'
 
 export function useCommentCreation(
-  setErrorMessage: (value: string | null) => void,
+  execute: ReturnType<typeof useCommentMutation>['execute'],
+  setErrorMessage: (message: string | null) => void,
 ) {
-  const { beforeWrite, client, invalidateAccess, prepareActor, store } =
-    useResumeCommentContext()
+  const { client, store } = useResumeCommentContext()
+  const attemptRef = useRef<{ key: string; id: string } | null>(null)
 
-  const sendPendingCreation = useCallback(
-    async (requestId: string) => {
-      const pending = store.getState().markPendingCreationSending(requestId)
+  // 请求已发出但没有收到结果时，在同一草稿重试中沿用操作号。
+  function requestId(key: string) {
+    if (attemptRef.current?.key !== key)
+      attemptRef.current = { key, id: crypto.randomUUID() }
 
-      if (!pending) return
+    return attemptRef.current.id
+  }
 
-      const isPendingScopeCurrent = (creation: PendingCommentCreation) => {
-        const state = store.getState()
+  async function createThread(
+    body: string,
+    snapshot?: PendingCommentCreationSnapshot,
+  ) {
+    const state = store.getState()
+    const selection = snapshot?.selection ?? state.selection
 
-        return (
-          state.scope?.id === creation.scopeId &&
-          state.scopeEpoch === creation.scopeEpoch
-        )
-      }
+    if (!selection || !state.scope) return null
+    if (
+      snapshot &&
+      (snapshot.scopeId !== state.scope.id ||
+        snapshot.scopeEpoch !== state.scopeEpoch)
+    ) {
+      setErrorMessage('评论来源已切换，请在当前版本重新划词后评论')
 
-      const marker = beginCommentPerformance('mutation')
+      return null
+    }
 
-      try {
-        if (pending.kind === 'thread') await beforeWrite?.()
-        if (!isPendingScopeCurrent(pending)) {
-          marker.end({ detail: { status: 'superseded' } })
+    const id = requestId(
+      JSON.stringify([state.scopeEpoch, selection.anchor, body]),
+    )
 
-          return
-        }
+    const response = await execute(
+      'new-thread',
+      () => {
+        const documentHash = store.getState().scope!.documentHash
 
-        await prepareActor()
-
-        if (!isPendingScopeCurrent(pending)) {
-          marker.end({ detail: { status: 'superseded' } })
-
-          return
-        }
-
-        marker.countRequest()
-
-        const response =
-          pending.kind === 'thread'
-            ? await client.createThread({
-                requestId: pending.requestId,
-                anchor: {
-                  ...pending.anchor,
-                  createdAtContentHash: store.getState().scope!.documentHash,
-                },
-                body: pending.body,
-                documentHash: store.getState().scope!.documentHash,
-                originalPageIndex: pending.originalPageIndex,
-              })
-            : await client.createReply(
-                { id: pending.threadId, revision: pending.threadRevision },
-                pending.body,
-                pending.parentCommentId,
-                pending.requestId,
-              )
-
-        if (!isPendingScopeCurrent(pending)) {
-          marker.end({ detail: { status: 'superseded' } })
-
-          return
-        }
-
-        store.getState().settlePendingCreation(requestId, {
-          thread: response.data.thread,
-          counts: response.data.counts,
-          event: response.data.event,
-          eventSeq: response.eventSeq,
+        return client.createThread({
+          requestId: id,
+          anchor: { ...selection.anchor, createdAtContentHash: documentHash },
+          documentHash,
+          body,
+          originalPageIndex: selection.originalPageIndex,
         })
+      },
+      true,
+    )
 
-        if (response.data.event.threadId) {
-          store
-            .getState()
-            .markThreadReadLocally(
-              response.data.event.threadId,
-              response.eventSeq,
-            )
-        }
+    if (response) {
+      attemptRef.current = null
+      state.setSelection(null)
+      state.clearDraft('new-thread')
 
-        marker.end({
-          requestId: response.requestId,
-          serverTiming: response.serverTiming,
-          telemetry: response.telemetry,
-        })
-      } catch (error) {
-        if (
-          isCommentError(error) &&
-          (error.code === 'stale_release' || error.code === 'share_unavailable')
-        ) {
-          invalidateAccess?.(error.code)
-        }
+      if (response.data.thread) state.setActiveThread(response.data.thread.id)
+    }
 
-        const message =
-          error instanceof Error ? error.message : '评论发送失败，请稍后重试'
+    return response
+  }
 
-        if (isPendingScopeCurrent(pending))
-          store.getState().failPendingCreation(requestId, message)
+  async function createReply(
+    thread: ResumeCommentThread,
+    body: string,
+    parentCommentId?: string,
+  ) {
+    const state = store.getState()
 
-        marker.end({ detail: { status: 'failed' } })
-      }
-    },
-    [beforeWrite, client, invalidateAccess, prepareActor, store],
-  )
+    if (!state.scope || thread.scopeId !== state.scope.id) return null
 
-  const createThread = useCallback(
-    async (body: string, creationSnapshot?: PendingCommentCreationSnapshot) => {
-      const state = store.getState()
-      const selection = creationSnapshot?.selection ?? state.selection
+    const parent =
+      parentCommentId ??
+      thread.comments.find((comment) => comment.parentId === null)?.id
 
-      if (!selection || !state.scope) return null
-      if (
-        creationSnapshot &&
-        (creationSnapshot.scopeId !== state.scope.id ||
-          creationSnapshot.scopeEpoch !== state.scopeEpoch)
-      ) {
-        setErrorMessage('评论来源已切换，请在当前版本重新划词后评论')
+    if (!parent) {
+      setErrorMessage('回复目标不存在')
 
-        return null
-      }
+      return null
+    }
 
-      const requestId = crypto.randomUUID()
+    const key = 'reply:' + thread.id + ':' + (parentCommentId ?? 'root')
 
-      const pending = store.getState().enqueuePendingThread({
-        requestId,
-        scopeId: state.scope.id,
-        scopeEpoch: state.scopeEpoch,
-        anchor: {
-          ...selection.anchor,
-          createdAtContentHash: state.scope.documentHash,
-        },
-        body,
-        author: getPendingCommentAuthor(),
-        documentHash: state.scope.documentHash,
-        originalPageIndex: selection.originalPageIndex,
-        createdAt: new Date().toISOString(),
-      })
+    const id = requestId(
+      JSON.stringify([state.scopeEpoch, thread.id, parent, body]),
+    )
 
-      setErrorMessage(null)
-      store.getState().setSelection(null)
-      store.getState().clearDraft('new-thread')
-      sendPendingCreation(requestId).catch(backgroundFailure.save)
+    const response = await execute(key, () =>
+      client.createReply(thread, body, parent, id),
+    )
 
-      return pending
-    },
-    [sendPendingCreation, store, setErrorMessage],
-  )
+    if (response) {
+      attemptRef.current = null
+      state.clearDraft(key)
+    }
 
-  const createReply = useCallback(
-    async (
-      thread: ResumeCommentThread,
-      body: string,
-      parentCommentId?: string,
-    ) => {
-      const state = store.getState()
+    return response
+  }
 
-      if (!state.scope || thread.localOnly) return null
-      if (
-        Object.values(state.pendingCreationsByRequestId).some(
-          (pending) => pending.threadId === thread.id,
-        )
-      ) {
-        return null
-      }
-
-      const resolvedParentCommentId =
-        parentCommentId ??
-        thread.comments.find(
-          (comment) => comment.parentId === null && !comment.delivery,
-        )?.id
-
-      if (!resolvedParentCommentId) {
-        setErrorMessage('回复目标不存在')
-
-        return null
-      }
-
-      const requestId = crypto.randomUUID()
-
-      const pending = store.getState().enqueuePendingReply({
-        requestId,
-        scopeId: state.scope.id,
-        scopeEpoch: state.scopeEpoch,
-        threadId: thread.id,
-        parentCommentId: resolvedParentCommentId,
-        threadRevision: thread.revision,
-        documentHash: state.scope.documentHash,
-        body,
-        author: getPendingCommentAuthor(),
-        createdAt: new Date().toISOString(),
-      })
-
-      if (!pending) return null
-
-      setErrorMessage(null)
-
-      store
-        .getState()
-        .clearDraft(`reply:${thread.id}:${parentCommentId ?? 'root'}`)
-
-      sendPendingCreation(requestId).catch(backgroundFailure.save)
-
-      return pending
-    },
-    [sendPendingCreation, store, setErrorMessage],
-  )
-
-  return { sendPendingCreation, createThread, createReply }
+  return { createThread, createReply }
 }

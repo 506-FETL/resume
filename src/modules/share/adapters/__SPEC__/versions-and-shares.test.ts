@@ -66,7 +66,6 @@ vi.mock('@/modules/resume/library/adapters/cloud-documents', () => ({
 }))
 
 const id = crypto.randomUUID()
-const scope = context()
 
 const version = {
   id: 7,
@@ -143,7 +142,7 @@ it('当前版本评论正文不一致先补齐，重新读取版本后用已保�
 
   result([{ release_id: 'r', release_no: 3, record: share }])
 
-  const pending = publishResumeShareRelease(currentShare, current, scope)
+  const pending = publishResumeShareRelease(currentShare, current)
 
   expect(await pending).toMatchObject({
     allowComments: true,
@@ -165,7 +164,7 @@ it('当前版本评论正文不一致先补齐，重新读取版本后用已保�
   reject('locked', { code: '55P03' })
 
   await expect(
-    publishResumeShareRelease(currentShare, current, scope),
+    publishResumeShareRelease(currentShare, current),
   ).rejects.toThrow('正在发布')
 })
 
@@ -267,8 +266,7 @@ it('历史版本不读当前正文，标签回退里程碑，设置拒绝时没�
     password: 'sample',
     command: {
       p_source_kind: 'history',
-      p_source_version_id: 7,
-      p_source_version_label: '归档',
+      p_version_id: 7,
     },
   })
 
@@ -370,7 +368,7 @@ it('发布超时取消请求，保留超时分类', async () => {
   )
 
   const pending = expect(
-    publishResumeShareRelease(currentShare, current, scope),
+    publishResumeShareRelease(currentShare, current),
   ).rejects.toThrow('发布超时')
 
   await vi.advanceTimersByTimeAsync(15000)
@@ -481,10 +479,14 @@ it('批次、版本和记录一致，归档和停用独立执行，编辑未设�
   vi.stubGlobal('fetch', fetch)
 
   await expect(
-    owner.updateResumeShareSettings('s', {
-      expectedRevision: 5,
-      changes: { label: null, expiresAt: null, allowComments: true },
-    }),
+    owner.updateResumeShareSettings(
+      's',
+      {
+        expectedRevision: 5,
+        changes: { label: null, expiresAt: null, allowComments: true },
+      },
+      'owner',
+    ),
   ).resolves.toMatchObject({ settings_revision: 6 })
 
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({

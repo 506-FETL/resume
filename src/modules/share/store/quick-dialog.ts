@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-import useUserStore from '@/modules/identity/store'
 
 interface QuickShare {
   target: { resumeId: string; resumeName: string | null } | null
@@ -14,11 +13,6 @@ const useQuickShare = create<QuickShare>((set) => ({
     set({ target: { resumeId, resumeName } }),
   closeDialog: () => set({ target: null }),
 }))
-
-useUserStore.subscribe((next, previous) => {
-  if (next.accountRevision !== previous.accountRevision)
-    useQuickShare.getState().closeDialog()
-})
 
 export function getQuickResumeId() {
   return useQuickShare.getState().target?.resumeId ?? null

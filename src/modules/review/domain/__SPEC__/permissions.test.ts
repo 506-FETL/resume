@@ -22,7 +22,8 @@ const member = {
   sessionId: 'session',
   resumeId: 'resume',
   versionId: 5,
-  accessToken: 'token',
+  memberLeaseId: 'member-lease',
+  scopeId: 'scope',
 } as const
 
 const share = {

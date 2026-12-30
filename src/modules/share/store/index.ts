@@ -17,40 +17,33 @@ import { invalidateVersionPages } from '@/modules/resume/flows/options/pages'
 
 const currentOwner = () => useUserStore.getState().currentUser?.id
 
-const {
-  useShareStore,
-  dialogQuery,
-  managementQueries,
-  resetAccount,
-  readShareGeneration,
-  preloadManagement,
-  clearManagementCache,
-} = createShareStore({
-  currentOwner,
-  readShareManagementPage,
-  readShareManagementCounts,
-  listResumeShares,
-  invalidateVersionPages,
-  loadCreation: () => import('../flows/publication/create'),
-  loadPublication: () =>
-    import('@/modules/share/adapters/supabase/release-publication').then(
-      ({ publishResumeShareRelease }) => ({ publishResumeShareRelease }),
-    ),
-  loadOwnerActions: () =>
-    import('@/modules/share/adapters/supabase/owner-actions').then(
-      ({
-        setResumeShareActive,
-        updateResumeShareSettings,
-        archiveResumeShare,
-        deleteResumeShare,
-      }) => ({
-        setResumeShareActive,
-        updateResumeShareSettings,
-        archiveResumeShare,
-        deleteResumeShare,
-      }),
-    ),
-})
+const { useShareStore, dialogQuery, managementQueries, preloadManagement } =
+  createShareStore({
+    currentOwner,
+    readShareManagementPage,
+    readShareManagementCounts,
+    listResumeShares,
+    invalidateVersionPages,
+    loadCreation: () => import('../flows/publication/create'),
+    loadPublication: () =>
+      import('@/modules/share/adapters/supabase/release-publication').then(
+        ({ publishResumeShareRelease }) => ({ publishResumeShareRelease }),
+      ),
+    loadOwnerActions: () =>
+      import('@/modules/share/adapters/supabase/owner-actions').then(
+        ({
+          setResumeShareActive,
+          updateResumeShareSettings,
+          archiveResumeShare,
+          deleteResumeShare,
+        }) => ({
+          setResumeShareActive,
+          updateResumeShareSettings,
+          archiveResumeShare,
+          deleteResumeShare,
+        }),
+      ),
+  })
 
 function preloadDialog() {
   const resumeId = getQuickResumeId()
@@ -80,17 +73,7 @@ useQuickShare.subscribe(({ target }, previous) => {
   if (target) preloadDialog()
 })
 
-useUserStore.subscribe((state, previous) => {
-  if (state.accountRevision !== previous.accountRevision) resetAccount()
-})
-
-export {
-  dialogQuery,
-  managementQueries,
-  readShareGeneration,
-  preloadManagement,
-  clearManagementCache,
-}
+export { dialogQuery, managementQueries, preloadManagement }
 
 const emptyShares: ResumeShareRecord[] = []
 

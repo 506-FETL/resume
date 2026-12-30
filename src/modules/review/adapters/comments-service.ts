@@ -12,6 +12,10 @@ import type {
 } from '@/modules/review/contracts/session'
 import { bindOwnerDocumentSync } from '@/modules/review/application/working-document'
 
+// 旧版只在此库保存从服务端读到的评论正文，不含草稿。
+if (typeof indexedDB !== 'undefined')
+  indexedDB.deleteDatabase('resume-comment-cache-v1')
+
 interface CommentSession {
   client: CommentClient
   updateAccess(access: CommentAccessContext): void
@@ -21,8 +25,9 @@ interface CommentSession {
 
 export function createCommentSession(
   access: CommentAccessContext,
+  refreshAccess?: () => Promise<CommentAccessContext>,
 ): CommentSession {
-  const client = new ResumeCommentClient(access)
+  const client = new ResumeCommentClient(access, refreshAccess)
 
   const { updateAccess, prepareActor } = bindCommentAccess(client, {
     restore: (versionId) =>
@@ -34,7 +39,7 @@ export function createCommentSession(
     client,
     updateAccess,
     prepareActor,
-    createUpdates: () => new ResumeCommentRealtimeSubscription(client),
+    createUpdates: () => new ResumeCommentRealtimeSubscription(),
   }
 }
 

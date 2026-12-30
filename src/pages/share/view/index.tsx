@@ -15,7 +15,6 @@ const ReadingDocument = createDeferredComponent(
   loadComponent(
     () => import('./components/reading-document'),
     'ReadingDocument',
-    'share-reader',
   ),
   '简历阅读区',
   <RouteSkeleton pathname='/share/view/loading' />,
@@ -52,7 +51,11 @@ export default function ResumeSharePage() {
     setSubmitting(true)
 
     try {
-      await load(password.trim()).catch(backgroundFailure.request)
+      const result = await load(password.trim()).catch(
+        backgroundFailure.request,
+      )
+
+      if (result && !result.needPassword) setPassword('')
     } finally {
       setSubmitting(false)
     }

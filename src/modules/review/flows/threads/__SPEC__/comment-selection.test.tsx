@@ -89,7 +89,14 @@ function setup() {
       }),
     {
       wrapper: ({ children }) => (
-        <ResumeCommentContext value={{ client, prepareActor, store }}>
+        <ResumeCommentContext
+          value={{
+            client,
+            prepareActor,
+            store,
+            refreshThreads: async () => {},
+          }}
+        >
           {children}
         </ResumeCommentContext>
       ),
@@ -225,7 +232,7 @@ test.each([
   )
 })
 
-test('拒绝折叠、空白、缺少字段标识与内部定位符冲突的选区，隐藏测量页仅能显式授权解析', () => {
+test('拒绝折叠、空白、缺少字段标识的选区，私用区字符正常定位，隐藏测量页仅能显式授权解析', () => {
   const read = () =>
     resolveCommentSelection(range, { documentHash: 'snapshot' })
 
@@ -237,7 +244,7 @@ test('拒绝折叠、空白、缺少字段标识与内部定位符冲突的选�
   expect(read()).toBeNull()
   paragraph.textContent = '定位符\uE000\uE001\u{F0000}冲突'
   range.selectNodeContents(paragraph)
-  expect(read()).toBeNull()
+  expect(read()?.anchor.exactQuote).toBe(paragraph.textContent)
   paragraph.textContent = '合法选择'
   range.selectNodeContents(paragraph)
   paragraph.dataset.commentBlockOrdinal = '-1'

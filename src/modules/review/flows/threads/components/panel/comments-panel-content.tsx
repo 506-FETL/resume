@@ -20,7 +20,7 @@ function UnavailableCommentDrafts() {
     useShallow((state) =>
       Object.keys(state.editTargetsByKey).filter((key) => {
         const target = state.editTargetsByKey[key]
-        const thread = state.baseThreadsById[target.threadId]
+        const thread = state.threadsById[target.threadId]
         const text = state.draftsByThreadKey[key]
 
         return (
@@ -184,7 +184,7 @@ export default function CommentsPanelContent({
           </div>
         ) : null}
         {panelHeaderContent}
-        {actions.errorMessage ? (
+        {!creationSnapshot && actions.errorMessage ? (
           <p role='alert' className='mt-2 text-xs text-destructive'>
             {actions.errorMessage}
           </p>
@@ -200,15 +200,13 @@ export default function CommentsPanelContent({
             placeholder='写下你的评论…'
             autoFocus
             disabled={!permissions.canCreate}
+            pending={actions.pendingAction === 'new-thread'}
             submitDisabled={actions.pendingAction !== null}
             onCancel={onCancelCreating}
             onSubmit={async (value) => {
-              const pending = await actions.createThread(
-                value,
-                creationSnapshot,
-              )
+              const saved = await actions.createThread(value, creationSnapshot)
 
-              if (!pending) return false
+              if (!saved) return false
 
               onFinishCreating()
 
@@ -216,7 +214,7 @@ export default function CommentsPanelContent({
             }}
           />
           {actions.errorMessage ? (
-            <p className='mt-2 text-xs text-destructive'>
+            <p role='alert' className='mt-2 text-xs text-destructive'>
               {actions.errorMessage}
             </p>
           ) : null}

@@ -15,11 +15,9 @@ export function captureCommentEdit(
   const comment = thread.comments.find((item) => item.id === commentId)
 
   if (
-    thread.localOnly ||
     thread.deletedAt ||
     !comment ||
     comment.threadId !== thread.id ||
-    comment.delivery ||
     comment.deletedAt
   )
     return null

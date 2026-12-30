@@ -1,12 +1,8 @@
-import { canReadShareComments } from '../../shared/privacy/resume-share-privacy.ts'
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
-import { sharePolicyFields } from '../transport/repository.ts'
 import type { ResumeCommentAnchor } from '../../shared/resume-comment-core.ts'
 import {
   buildCommentAnchorDocument,
   relocateResumeCommentAnchor,
-  sha256Hex,
-  stableStringify,
 } from '../../shared/resume-comment-core.ts'
 import { redactHiddenResumeSections } from '../../shared/resume-share-redaction.ts'
 
@@ -55,7 +51,7 @@ function loadTemplateManifest(admin: AdminClient, binding: unknown) {
   const pending = (async () => {
     const { data, error } = await admin
       .from('official_resume_template_versions')
-      .select('content,content_hash')
+      .select('content')
       .eq('template_id', ref.templateId)
       .eq('version', ref.templateVersion)
       .not('published_at', 'is', null)
@@ -63,11 +59,6 @@ function loadTemplateManifest(admin: AdminClient, binding: unknown) {
 
     if (error || !data || typeof data.content !== 'string')
       throw error ?? new Error('Current template is unavailable')
-    if (
-      new TextEncoder().encode(data.content).byteLength > 512 * 1024 ||
-      sha256Hex(data.content) !== data.content_hash
-    )
-      throw new Error('Current template integrity check failed')
 
     const definition = JSON.parse(data.content)
 
@@ -106,28 +97,23 @@ function loadTemplateManifest(admin: AdminClient, binding: unknown) {
 /** 与分享展示同一份已保存配置同步评论投影；修订冲突时交给客户端刷新，不回写旧正文。 */
 export async function loadLiveShareSource({
   admin,
-  shareId,
+  version,
+  commentScope,
   resumeId,
   ownerUserId,
-  ensureScope,
   onSync,
 }: {
   admin: AdminClient
-  shareId: string
+  version: SharedVersionRow
+  commentScope: ShareCommentScope | null
   resumeId: string
   ownerUserId: string
-  ensureScope: (
-    admin: AdminClient,
-    version: SharedVersionRow,
-  ) => Promise<ShareCommentScope>
   onSync: (scopeId: string, versionId: number, eventSeq: number) => void
 }) {
   const { data: config, error } = await admin
     .from('resume_config')
-    .select(
-      `${SNAPSHOT_FIELDS},share:resume_shares!resume_shares_resume_id_fkey!inner(${sharePolicyFields}),display_name,updated_at,current_version_id,version:resume_config_versions!resume_config_current_version_id_fkey(id,resume_id,user_id,status,document_revision,projection_reference_date)`,
-    )
-    .eq('share.id', shareId)
+    .select(`${SNAPSHOT_FIELDS},display_name,updated_at`)
+    .eq('current_version_id', version.id)
     .eq('resume_id', resumeId)
     .eq('user_id', ownerUserId)
     .maybeSingle()
@@ -138,33 +124,10 @@ export async function loadLiveShareSource({
   const {
     display_name: displayName,
     updated_at: updatedAt,
-    current_version_id: versionId,
-    version: joinedVersion,
-    share,
     ...snapshot
   } = config
 
-  const version = (
-    Array.isArray(joinedVersion) ? joinedVersion[0] : joinedVersion
-  ) as SharedVersionRow | null
-
-  if (
-    !version ||
-    version.id !== versionId ||
-    version.status !== 'active' ||
-    version.user_id !== ownerUserId ||
-    version.resume_id !== resumeId
-  )
-    return null
-
-  const policy = share[0]
-
-  if (!policy) return null
-
-  const [manifest, commentScope] = await Promise.all([
-    loadTemplateManifest(admin, snapshot.template_binding),
-    canReadShareComments(policy) ? ensureScope(admin, version) : null,
-  ])
+  const manifest = await loadTemplateManifest(admin, snapshot.template_binding)
 
   if (commentScope) {
     const { document, documentHash } = buildCommentAnchorDocument(
@@ -235,7 +198,6 @@ export async function loadLiveShareSource({
   const { template_binding: templateBinding, ...publicFields } = snapshot
 
   return {
-    policy,
     snapshot: redactHiddenResumeSections({
       ...publicFields,
       templateBinding,
@@ -245,8 +207,4 @@ export async function loadLiveShareSource({
     version,
     commentScope,
   }
-}
-
-export function shareContentRevision(value: unknown) {
-  return sha256Hex(stableStringify(value))
 }

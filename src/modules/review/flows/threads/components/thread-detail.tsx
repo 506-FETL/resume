@@ -108,12 +108,6 @@ export function ThreadDetail({
     (state) => state.mutationErrors[deleteKey],
   )
 
-  const hasPendingCreation = useResumeCommentStore((state) =>
-    Object.values(state.pendingCreationsByRequestId).some(
-      (pending) => pending.threadId === thread.id,
-    ),
-  )
-
   const canResolve = canResolveThread(thread, permissions)
 
   const resolving = actions.pendingAction === `thread:${thread.id}:resolve`
@@ -157,7 +151,7 @@ export function ThreadDetail({
             {reopening ? '重开中…' : '重开'}
           </Button>
         ) : null}
-        {permissions.canModerateAll && !thread.localOnly ? (
+        {permissions.canModerateAll ? (
           deleteTarget?.id === thread.id &&
           deleteTarget.revision === thread.revision ? (
             <div className='flex items-center gap-1'>
@@ -246,7 +240,7 @@ export function ThreadDetail({
           {actions.errorMessage ?? deleteError}
         </p>
       ) : null}
-      {permissions.canCreate && !thread.resolvedAt && !thread.localOnly ? (
+      {permissions.canCreate && !thread.resolvedAt ? (
         <div
           className={cn(
             'shrink-0 border-t bg-popover p-3',
@@ -271,9 +265,8 @@ export function ThreadDetail({
             placeholder={
               replyTarget ? `回复 ${replyTarget.displayName}…` : '回复…'
             }
-            submitDisabled={
-              actions.pendingAction !== null || hasPendingCreation
-            }
+            submitDisabled={actions.pendingAction !== null}
+            pending={actions.pendingAction?.startsWith('reply:')}
             onSubmit={async (value) => {
               const response = await actions.createReply(
                 thread,

@@ -29,7 +29,8 @@ export type CommentAccessContext =
     }
   | {
       kind: 'collaborator'
-      accessToken: string
+      scopeId: string
+      memberLeaseId: string
       sessionId: string
       resumeId: string
       userId: string
@@ -39,6 +40,7 @@ export type CommentAccessContext =
   | {
       kind: 'share'
       accessToken: string
+      expiresAt?: string
       shareId: string
       releaseId: string
       versionId: number
@@ -48,7 +50,6 @@ export type CommentAccessContext =
 
 export interface CommentRealtimeAccess {
   topic: string
-  expiresAt: string
 }
 
 export interface CommentScopeSnapshot {
@@ -65,7 +66,7 @@ export interface CommentBootstrapResult extends CommentScopeSnapshot {
   scopeRealtime: CommentRealtimeAccess
 }
 
-// 只投影可展示和缓存的评论事实，实时订阅凭据由连接持有。
+// 只投影可展示的评论事实，实时订阅凭据由连接持有。
 export function commentScopeSnapshot(
   source: CommentScopeSnapshot,
 ): CommentScopeSnapshot {
@@ -78,11 +79,6 @@ export function commentScopeSnapshot(
     lastReadEventSeq: source.lastReadEventSeq,
     threadReadStates: source.threadReadStates,
   }
-}
-
-export interface CommentThreadListResult {
-  threads: ResumeCommentThread[]
-  events: ResumeCommentEvent[]
 }
 
 export interface CommentMutationResult {
@@ -105,31 +101,8 @@ export interface CommentDocumentSyncResult {
   event: ResumeCommentEvent
 }
 
-export type CommentAuthMode = 'anonymous' | 'local_jwks' | 'legacy_auth'
-
-export type CommentBootstrapClientStage =
-  | 'auth_token'
-  | 'fetch_headers'
-  | 'response_body'
-  | 'normalize'
-  | 'store_commit'
-  | 'realtime_connect'
-
-export interface CommentResponseTelemetry {
-  protocolVersion: 1
-  authMode: CommentAuthMode
-  repair: boolean
-  coldStart: boolean
-  edgeRegion: string | null
-  /** 仅开发环境采集解码后的 UTF-8 字节数。 */
-  responseBytes: number | null
-  clientDurations: Partial<Record<CommentBootstrapClientStage, number>>
-}
-
 export interface CommentApiSuccess<T> {
   data: T
   eventSeq: number
   requestId: string | null
-  serverTiming: string | null
-  telemetry: CommentResponseTelemetry | null
 }

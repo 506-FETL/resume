@@ -1,4 +1,3 @@
-import { mergePendingCreationsIntoThreads } from '../pending-creations.ts'
 import {
   indexCommentThreadReadStates,
   mergeCommentThreadReadStateMaps,
@@ -36,25 +35,14 @@ export function createScopeActions(
       set((state) => {
         const scopeChanged = state.scope?.id !== input.scope.id
 
-        if (
-          !scopeChanged &&
-          input.eventSeq <
-            Math.max(state.lastEventSeq, state.events.at(-1)?.eventSeq ?? 0)
-        )
-          return state
+        if (!scopeChanged && input.eventSeq < state.lastEventSeq) return state
 
         const lastReadEventSeq = scopeChanged
           ? input.lastReadEventSeq
           : Math.max(state.lastReadEventSeq, input.lastReadEventSeq)
 
-        const pendingCreationsByRequestId = scopeChanged
-          ? {}
-          : state.pendingCreationsByRequestId
-
-        const threadsById = mergePendingCreationsIntoThreads(
-          input.threads,
-          state.baseThreadsById,
-          pendingCreationsByRequestId,
+        const threadsById = Object.fromEntries(
+          input.threads.map((thread) => [thread.id, thread]),
         )
 
         const liveThreadIds = new Set(Object.keys(threadsById))
@@ -94,11 +82,7 @@ export function createScopeActions(
                 }
               : scope,
           ),
-          ...threadView(threadsById, {
-            scope: input.scope,
-            optimisticMutations: scopeChanged ? {} : state.optimisticMutations,
-          }),
-          events: input.events ?? [],
+          ...threadView(threadsById, input.scope),
           activeThreadId:
             !scopeChanged &&
             state.activeThreadId &&
@@ -129,8 +113,6 @@ export function createScopeActions(
           threadReadStateById,
           lastError: null,
           pendingEntities: scopeChanged ? {} : state.pendingEntities,
-          pendingCreationsByRequestId,
-          commentRenderKeys: scopeChanged ? {} : state.commentRenderKeys,
           mutationErrors: scopeChanged ? {} : state.mutationErrors,
         }
       }),
@@ -141,10 +123,7 @@ export function createScopeActions(
         version: null,
         counts: { unresolved: 0, resolved: 0, detached: 0 },
         threadsById: {},
-        baseThreadsById: {},
-        optimisticMutations: {},
         orderedThreadIds: [],
-        events: [],
         activeThreadId: null,
         hoveredThreadId: null,
         selection: null,
@@ -158,8 +137,6 @@ export function createScopeActions(
         threadReadStateById: {},
         connection: 'connecting',
         pendingEntities: {},
-        pendingCreationsByRequestId: {},
-        commentRenderKeys: {},
         mutationErrors: {},
         contentNotice: null,
       })),

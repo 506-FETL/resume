@@ -16,27 +16,21 @@ import {
   resolveCurrentVersionId,
   ensureVersionScopeIdForOwner,
 } from '../transport/scope-repository.ts'
-import {
-  issueCollaboratorToken,
-  loadCollaborationDocumentBootstrap,
-} from './collaboration-repository.ts'
+import { loadCollaborationDocumentBootstrap } from './collaboration-repository.ts'
 
 export async function handleCollaborationSessionOperation({
   op,
   userId,
   body,
   admin,
-  collaboratorSecret,
 }: {
   op:
     | 'register_collaboration_session'
     | 'join_collaboration_session'
-    | 'renew_collaboration_session'
     | 'leave_collaboration_session'
   userId: string | null
   body: Record<string, unknown>
   admin: AdminClient
-  collaboratorSecret: string
 }) {
   if (!userId) {
     throw new CommentApiError('unauthorized', '请先登录', 401)
@@ -120,7 +114,6 @@ export async function handleCollaborationSessionOperation({
 
   const rpc = {
     join_collaboration_session: 'claim_resume_comment_collaboration_member_v2',
-    renew_collaboration_session: 'renew_resume_comment_collaboration_member_v2',
     leave_collaboration_session:
       'release_resume_comment_collaboration_member_v2',
   }[op]
@@ -138,19 +131,23 @@ export async function handleCollaborationSessionOperation({
 
   const member = readClaimedMember(data, { sessionId, userId, memberLeaseId })
 
-  const commentAccess = await issueCollaboratorToken(
-    resumeId,
-    member,
-    collaboratorSecret,
-  )
-
-  if (op === 'renew_collaboration_session') return commentAccess
-
   const bootstrap = await loadCollaborationDocumentBootstrap(
     admin,
     resumeId,
     member.ownerUserId,
   )
 
-  return { ...commentAccess, bootstrap }
+  const { scopeId, role, versionId } = member
+
+  return {
+    sessionId,
+    scopeId,
+    userId,
+    memberLeaseId,
+    role,
+    versionId,
+    resumeId,
+    protocolVersion,
+    bootstrap,
+  }
 }

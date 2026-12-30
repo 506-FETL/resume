@@ -1,4 +1,3 @@
-import { z } from 'zod'
 import supabase from '@/lib/transport/supabase/client'
 import {
   hasLegacyPasswordIntent,
@@ -42,12 +41,7 @@ export async function setResumeShareActive(
 
   // 旧客户端只有本机标记。服务端接管后保持停用，用户仍需主动设密。
   if (active && saved?.password_pending === true) {
-    if (
-      saved.id !== id ||
-      saved.is_active !== false ||
-      !Number.isSafeInteger(saved.settings_revision) ||
-      saved.settings_revision < revision
-    )
+    if (saved.id !== id || saved.is_active !== false)
       throw new ShareChangeUnconfirmed()
 
     clearLegacyPasswordIntent(id)
@@ -65,27 +59,10 @@ export async function setResumeShareActive(
   return saved
 }
 
-const revision = z.object({
-  settings_revision: z.int().nonnegative(),
-  is_active: z.boolean(),
-  updated_at: z.string(),
-})
-
-const settingsResult = revision.extend({
-  label: z.string().nullable(),
-  expires_at: z.string().nullable(),
-  has_password: z.boolean(),
-  show_email: z.boolean(),
-  show_phone: z.boolean(),
-  allow_comments: z.boolean(),
-})
-
-const archiveResult = revision.extend({ archived_at: z.string() })
-
 export async function updateResumeShareSettings(
   shareId: string,
   command: ShareSettingsWrite,
-  assertCurrent?: (ownerId?: string) => void,
+  ownerId: string,
 ) {
   const {
     data: { session },
@@ -95,7 +72,7 @@ export async function updateResumeShareSettings(
 
   if (!session || !token) throw new Error('用户未登录')
 
-  assertCurrent?.(session.user.id)
+  if (session.user.id !== ownerId) throw new Error('登录状态已变更，请重新加载')
 
   const response = await fetch(getDatabaseFunctionUrl('resume-share'), {
     method: 'POST',
@@ -132,13 +109,18 @@ export async function updateResumeShareSettings(
   }
 
   const result = await response.json().catch(() => null)
-  const saved = settingsResult.safeParse(result?.settings)
+  const saved = result?.settings
 
-  if (!result?.ok || !saved.success) throw new ShareChangeUnconfirmed()
-  if (command.changes.password === null || saved.data.has_password)
+  if (
+    !result?.ok ||
+    !Number.isSafeInteger(saved?.settings_revision) ||
+    (typeof command.changes.password === 'string' && !saved.has_password)
+  )
+    throw new ShareChangeUnconfirmed()
+  if (command.changes.password === null || saved.has_password)
     clearLegacyPasswordIntent(shareId)
 
-  const { show_email, show_phone, allow_comments, ...patch } = saved.data
+  const { show_email, show_phone, allow_comments, ...patch } = saved
 
   return {
     ...patch,
@@ -149,13 +131,11 @@ export async function updateResumeShareSettings(
 }
 
 export async function archiveResumeShare(id: string, revision: number) {
-  const result = archiveResult.safeParse(
-    await changeState(id, revision, 'archive'),
-  )
+  const result = await changeState(id, revision, 'archive')
 
-  if (!result.success) throw new ShareChangeUnconfirmed()
+  if (!result?.archived_at) throw new ShareChangeUnconfirmed()
 
-  const { archived_at, ...patch } = result.data
+  const { archived_at, ...patch } = result
 
   return { ...patch, archivedAt: archived_at }
 }

@@ -10,7 +10,6 @@ import {
   readRequiredString,
   normalizeCommentBody,
 } from '../../shared/review/resume-comment-schema.ts'
-import type { CommentTimeOperation } from '../bootstrap/bootstrap-types.ts'
 import {
   requireActor,
   requireWrite,
@@ -29,7 +28,6 @@ export async function executeCommentMutation({
   anonymousPepper,
   realtimeSecret,
   success,
-  timeOperation,
 }: {
   req: Request
   admin: AdminClient
@@ -39,7 +37,6 @@ export async function executeCommentMutation({
   anonymousPepper: string
   realtimeSecret: string
   success: (data: unknown, eventSeq: number) => Response
-  timeOperation: CommentTimeOperation
 }): Promise<Response> {
   requireActor(access)
 
@@ -124,19 +121,17 @@ export async function executeCommentMutation({
     anonymousPepper,
   )
 
-  const mutationResult = await timeOperation('mutation_rpc', () =>
-    admin.rpc('execute_resume_comment_mutation_v1', {
-      p_op: op,
-      p_scope_id: access.scope.id,
-      p_actor_kind: access.actorKind,
-      p_actor_id: access.actorId,
-      p_actor_key: access.actorKey,
-      p_request_id: requestId,
-      p_payload: payload,
-      p_network_key: networkKey,
-      p_share_id: access.share?.id ?? null,
-    }),
-  )
+  const mutationResult = await admin.rpc('execute_resume_comment_mutation_v1', {
+    p_op: op,
+    p_scope_id: access.scope.id,
+    p_actor_kind: access.actorKind,
+    p_actor_id: access.actorId,
+    p_actor_key: access.actorKey,
+    p_request_id: requestId,
+    p_payload: payload,
+    p_network_key: networkKey,
+    p_share_id: access.share?.id ?? null,
+  })
 
   if (mutationResult.error) throw mutationResult.error
   if (!isRecord(mutationResult.data))

@@ -21,14 +21,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
-import useShareStore, { readShareGeneration } from '@/modules/share/store'
+import useShareStore from '@/modules/share/store'
 import { useShareDialogFocus } from '../../hooks/use-share-dialog-focus'
 import { useShareDialogSnapshot } from '../../hooks/use-share-dialog-snapshot'
 import {
   isPublishableVersionSelection,
   toVersionDialogSelection,
 } from '@/modules/share/flows/presentation'
-import { captureSubmission } from '../../publication/guard'
 import VersionSelector from '../version-selector'
 import { getDeletedSelection, checkShareVersionOption } from './source-option'
 
@@ -144,7 +143,6 @@ export default function VersionDialog({
     }
 
     const submittedSelection = selection
-    const { generation, assertCurrent } = captureSubmission()
 
     setSubmitting(true)
 
@@ -156,17 +154,13 @@ export default function VersionDialog({
         resumeId: renderedShare.resume_id,
         displayName: renderedShare.display_name,
         selection: submittedSelection,
-        assertCurrent,
         getCurrentSource: getCurrentSnapshot,
       })
 
-      assertCurrent()
       await publishRelease(renderedShare, release)
-      assertCurrent()
       toast.success('已发布所选版本')
       closeVersionDialog()
     } catch (error) {
-      if (generation !== readShareGeneration()) return
       if (
         error instanceof ShareSettingsConflict ||
         error instanceof ShareChangeUnconfirmed
@@ -176,11 +170,7 @@ export default function VersionDialog({
 
         return
       }
-      if (
-        submittedSelection.kind === 'history' &&
-        ownerId &&
-        generation === readShareGeneration()
-      ) {
+      if (submittedSelection.kind === 'history' && ownerId) {
         const deleted = getDeletedSelection(
           submittedSelection.versionId,
           picked,
@@ -193,7 +183,6 @@ export default function VersionDialog({
           submittedSelection.versionId,
         ).catch(backgroundFailure.request)
 
-        if (generation !== readShareGeneration()) return
         if (deleted && existing === null) {
           invalidateVersionPages(renderedShare.resume_id)
           setSelection(deleted)

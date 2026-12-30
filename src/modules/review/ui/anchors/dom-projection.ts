@@ -31,8 +31,6 @@ const EMPTY_COMMENT_DOM_PROJECTION: CommentDomNodeProjection = {
   blocks: [],
 }
 
-const COMMENT_POINT_MARKERS = ['\uE000', '\uE001', '\u{F0000}'] as const
-
 function serializeCommentDom(node: Node): string {
   if (node.nodeType === node.TEXT_NODE) {
     return node.nodeValue ?? ''
@@ -96,26 +94,9 @@ export function commentDomPointToGraphemeOffset(
 }
 
 function projectedOffset(before: string, after: string) {
-  const marker = COMMENT_POINT_MARKERS.find(
-    (value) => !before.includes(value) && !after.includes(value),
-  )
-
-  if (!marker) {
-    return null
-  }
-
-  const markedText = normalizeCommentRichTextBlock(`${before}${marker}${after}`)
-  const markerIndex = markedText.indexOf(marker)
-
-  if (markerIndex < 0) {
-    return null
-  }
-
-  const normalizedBlock = normalizeCommentRichTextBlock(`${before}${after}`)
-
   return countCommonPrefixGraphemes(
-    markedText.slice(0, markerIndex),
-    normalizedBlock,
+    normalizeCommentRichTextBlock(before, true),
+    normalizeCommentRichTextBlock(before + after),
   )
 }
 
@@ -166,10 +147,6 @@ function projectBlock(block: HTMLElement) {
   const normalized = normalizeCommentRichTextBlock(text)
   const boundaries = commentGraphemeBoundaries(normalized)
 
-  const hasMarker = COMMENT_POINT_MARKERS.some(
-    (marker) => !text.includes(marker),
-  )
-
   const only = block.firstChild
   let points: Candidate[] | undefined
   let direct = false
@@ -179,7 +156,6 @@ function projectBlock(block: HTMLElement) {
     affinity: 'start' | 'end',
   ): CommentDomPoint | null {
     if (
-      !hasMarker ||
       !Number.isInteger(targetOffset) ||
       targetOffset < 0 ||
       targetOffset >= boundaries.length
@@ -224,7 +200,6 @@ function projectBlock(block: HTMLElement) {
         ? position
         : projectedOffset(text.slice(0, position), text.slice(position))
 
-      if (current === null) return null
       if (current === target) match = { container, offset }
 
       if (current < target || (current === target && affinity === 'start'))

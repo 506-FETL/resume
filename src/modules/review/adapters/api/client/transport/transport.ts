@@ -2,11 +2,9 @@ import { getDatabaseFunctionUrl } from '@/lib/transport/supabase/edge-functions'
 import type { CommentErrorCode } from '@/modules/review/contracts/threads.ts'
 import { getCommentAuthToken } from './auth-token'
 import { CommentError } from '../../../../contracts/errors'
-import { readBootstrapTelemetry } from '../protocol/normalize-responses'
 import type {
   CommentAccessContext,
   CommentApiSuccess,
-  CommentBootstrapClientStage,
 } from '../../../../contracts/protocol'
 import { asNumber, asRecord, isUuid } from '../protocol/values'
 
@@ -29,7 +27,11 @@ export function buildCommentAccessBody(
   if (access.kind === 'collaborator') {
     return {
       accessKind: 'collaborator',
-      accessToken: access.accessToken,
+      sessionId: access.sessionId,
+      resumeId: access.resumeId,
+      scopeId: access.scopeId,
+      role: access.role,
+      memberLeaseId: access.memberLeaseId,
       versionId: access.versionId,
     }
   }
@@ -58,14 +60,7 @@ export async function requestComment<T>(
   // 请求入口同步冻结作用域；鉴权等待期间切换版本时，旧请求不能借用新 access。
   const accessBody = buildCommentAccessBody(access, resolvedOwnerScopeId)
 
-  const clientDurations: Partial<Record<CommentBootstrapClientStage, number>> =
-    {}
-
-  const authStartedAt = import.meta.env.DEV ? performance.now() : 0
   const authToken = await getCommentAuthToken()
-
-  if (import.meta.env.DEV)
-    clientDurations.auth_token = performance.now() - authStartedAt
 
   const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 
@@ -92,8 +87,6 @@ export async function requestComment<T>(
     ...input,
   })
 
-  const fetchStartedAt = import.meta.env.DEV ? performance.now() : 0
-
   const response = await fetch(url, {
     method: 'POST',
     headers: requestHeaders,
@@ -107,30 +100,13 @@ export async function requestComment<T>(
     )
   })
 
-  if (import.meta.env.DEV)
-    clientDurations.fetch_headers = performance.now() - fetchStartedAt
-
   const responseRequestIdHeader = response.headers.get('x-request-id')
 
   const responseRequestId = isUuid(responseRequestIdHeader)
     ? responseRequestIdHeader
     : requestId
 
-  const responseBodyStartedAt = import.meta.env.DEV ? performance.now() : 0
-  let responseText = ''
-  let payload: unknown = null
-
-  try {
-    responseText = await response.text()
-    payload = JSON.parse(responseText)
-  } catch {
-    payload = null
-  }
-
-  if (import.meta.env.DEV)
-    clientDurations.response_body = performance.now() - responseBodyStartedAt
-
-  const result = asRecord(payload)
+  const result = asRecord(await response.json().catch(() => null))
 
   if (!response.ok || result.ok !== true) {
     const error = asRecord(result.error)
@@ -155,21 +131,9 @@ export async function requestComment<T>(
       responseRequestId,
     )
 
-  const telemetry =
-    import.meta.env.DEV && result.meta
-      ? readBootstrapTelemetry({
-          result,
-          edgeRegion: response.headers.get('x-sb-edge-region')?.trim() || null,
-          responseBytes: new TextEncoder().encode(responseText).byteLength,
-          clientDurations,
-        })
-      : null
-
   return {
     data: result.data as T,
     eventSeq: asNumber(result.eventSeq),
     requestId: responseRequestId,
-    serverTiming: response.headers.get('server-timing'),
-    telemetry,
   }
 }

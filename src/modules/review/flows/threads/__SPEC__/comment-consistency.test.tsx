@@ -5,7 +5,6 @@ import { createCommentSession } from '@/modules/review/adapters/comments-service
 import { ResumeCommentContext } from '../comment-context'
 import { createResumeCommentStore } from '@/modules/review/ui/store/create-store'
 import { useCommentActions } from '../hooks/use-comment-actions'
-import { countsAfterThreadRemoval } from '../hooks/use-comment-actions/helpers'
 import {
   bootstrap,
   date,
@@ -56,6 +55,7 @@ function setup() {
           store,
           client: session.client,
           prepareActor,
+          refreshThreads: async () => {},
           invalidateAccess,
           beforeWrite,
         }}
@@ -116,9 +116,11 @@ test.each(['beforeWrite', 'identity', 'acknowledgement'])(
 
     state().setSelection(selection)
 
-    const pending = await act(() => actions().createThread('仅在原版显示'))
+    let pending!: Promise<unknown>
 
-    expect(pending).not.toBeNull()
+    act(() => {
+      pending = actions().createThread('仅在原版显示')
+    })
 
     await waitFor(() =>
       expect(
@@ -135,12 +137,13 @@ test.each(['beforeWrite', 'identity', 'acknowledgement'])(
     await act(async () => {
       release()
       await waiting
+      await pending
     })
 
     expect(fetch).toHaveBeenCalledTimes(phase === 'acknowledgement' ? 1 : 0)
     expect(state().scope?.id).toBe('other')
     expect(state().orderedThreadIds).toEqual([])
-    expect(state().pendingCreationsByRequestId).toEqual({})
+    expect(state().pendingEntities).toEqual({})
     expect(state().lastEventSeq).toBe(8)
   },
 )
@@ -162,7 +165,7 @@ test('没有根评论时拒绝回复，分享版本失效回滚修改并通知�
   expect(state().pendingEntities).toEqual({})
 })
 
-test('文档同步更新版本、正文标识和锚点；实时事件去重、按序排列，仅保留最新五百条', () => {
+test('文档同步更新版本、正文标识和锚点，完整快照按序号更新', () => {
   const state = createResumeCommentStore().getState
 
   state().replaceScope(bootstrap())
@@ -192,33 +195,10 @@ test('文档同步更新版本、正文标识和锚点；实时事件去重、�
       documentRevision: 3,
     })
   expect(state().threadsById.thread.anchorStatus).toBe('detached')
-  expect(countsAfterThreadRemoval(changed, state().counts).detached).toBe(0)
-
-  expect(
-    countsAfterThreadRemoval({ ...target, resolvedAt: date }, counts).resolved,
-  ).toBe(0)
-
-  const events = Array.from({ length: 505 }, (_, index) => ({
-    ...sync,
-    eventSeq: index + 10,
-  }))
-
-  state().applyRealtimePatch({
-    threads: [],
-    events: [...events.reverse(), sync, events[0]],
-    eventSeq: 514,
-  })
-
-  expect(state().events).toHaveLength(500)
-  expect(state().events[0].eventSeq).toBe(15)
-  expect(state().events.at(-1)?.eventSeq).toBe(514)
-
-  state().applyRealtimePatch({
-    threads: [],
-    events: [events[1]],
-    eventSeq: 513,
-  })
-
+  expect(state().counts.detached).toBe(1)
+  state().replaceScope({ ...bootstrap(), threads: [], eventSeq: 514 })
+  state().replaceScope({ ...bootstrap(), eventSeq: 513 })
+  expect(state().orderedThreadIds).toEqual([])
   expect(state().lastEventSeq).toBe(514)
 })
 

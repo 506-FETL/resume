@@ -19,8 +19,7 @@ import {
 } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/spinner'
 import { DURATION, EASE } from '@/lib/motion'
-import useShareStore, { readShareGeneration } from '@/modules/share/store'
-import { captureSubmission } from '@/modules/share/flows/publication/guard'
+import useShareStore from '@/modules/share/store'
 import { IncompleteShareCreation } from '@/modules/share/contracts/publication'
 import ShareDrawer from '@/modules/share/flows/components/share-drawer'
 
@@ -66,8 +65,6 @@ export default function CreateDialog({
   ) => {
     if (!resumeId) return false
 
-    const { generation, assertCurrent } = captureSubmission()
-
     try {
       const result = await createRelease(
         resumeId,
@@ -77,8 +74,6 @@ export default function CreateDialog({
           jobId: jobContext?.resumeId === resumeId ? jobContext.id : undefined,
         },
       )
-
-      assertCurrent()
 
       toast.success(
         result === 'replayed'
@@ -90,7 +85,6 @@ export default function CreateDialog({
 
       return true
     } catch (error) {
-      if (generation !== readShareGeneration()) return false
       if (error instanceof IncompleteShareCreation) throw error
 
       toast.error(error instanceof Error ? error.message : '创建失败，请重试')

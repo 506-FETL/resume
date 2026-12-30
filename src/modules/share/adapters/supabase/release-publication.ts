@@ -3,16 +3,12 @@ import {
   ShareChangeUnconfirmed,
   SharePublishTimeout,
   ShareSettingsConflict,
-  type PublicationScope,
 } from '../../contracts/publication'
-import { confirmsVersion } from '../../domain/receipt'
-import { toShareVersionSourcePatch } from '../../domain/version-source'
 import type {
   ResolvedResumeShareRelease,
   ResumeShareRecord,
 } from '../../contracts/share.types'
 import { toRecord } from './records'
-import { clearLegacyPasswordIntent } from './pending-activation'
 
 export const SHARE_PUBLISH_TIMEOUT_MS = 15_000
 
@@ -41,18 +37,12 @@ export function toPublishError(error: unknown, timedOut: boolean): Error {
 export function toShareReleaseRpcParameters(
   release: ResolvedResumeShareRelease,
 ) {
-  const source = toShareVersionSourcePatch(release.source)
-
   return {
     p_version_id: release.versionId,
     p_snapshot: release.snapshot,
     p_template_manifest: release.templateManifest,
     p_display_name: release.displayName,
-    p_source_kind: source.source_kind,
-    p_source_version_id: source.source_version_id,
-    p_source_version_no: source.source_version_no,
-    p_source_version_label: source.source_version_label,
-    p_source_version_created_at: source.source_version_created_at,
+    p_source_kind: release.source.kind,
     p_anchor_document: release.commentAnchorDocument,
     p_document_hash: release.commentDocumentHash,
     p_projection_reference_date: release.projectionReferenceDate,
@@ -63,7 +53,6 @@ export function toShareReleaseRpcParameters(
 export async function publishResumeShareRelease(
   share: ResumeShareRecord,
   release: ResolvedResumeShareRelease,
-  scope: PublicationScope,
 ): Promise<ResumeShareRecord> {
   const shareId = share.id
   const controller = new AbortController()
@@ -75,8 +64,6 @@ export async function publishResumeShareRelease(
   }, SHARE_PUBLISH_TIMEOUT_MS)
 
   try {
-    scope.assertCurrent(share.user_id)
-
     const { data, error, status } = await supabase
       .rpc('publish_share_revision', {
         p_expected_revision: share.settings_revision,
@@ -93,41 +80,12 @@ export async function publishResumeShareRelease(
       throw new ShareChangeUnconfirmed(error)
     if (error) throw error
 
-    scope.assertCurrent()
+    const saved = data?.[0]?.record
 
-    const receipt =
-      Array.isArray(data) && data.length === 1 ? data[0] : undefined
-
-    if (
-      !receipt?.record ||
-      !receipt.release_id ||
-      !Number.isSafeInteger(receipt.release_no)
-    )
+    if (!saved || saved.id !== shareId || saved.user_id !== share.user_id)
       throw new ShareChangeUnconfirmed()
 
-    let record: ResumeShareRecord
-
-    try {
-      record = toRecord(receipt.record)
-    } catch (cause) {
-      throw new ShareChangeUnconfirmed(cause)
-    }
-
-    if (record.settings_revision !== share.settings_revision + 1)
-      throw new ShareSettingsConflict()
-
-    if (
-      record.id !== shareId ||
-      record.user_id !== scope.ownerId ||
-      record.currentReleaseId !== receipt.release_id ||
-      record.currentRelease.releaseNo !== receipt.release_no ||
-      !confirmsVersion(record, release)
-    )
-      throw new ShareChangeUnconfirmed()
-
-    if (record.has_password) clearLegacyPasswordIntent(shareId)
-
-    return record
+    return toRecord(saved)
   } catch (error) {
     throw toPublishError(error, timedOut)
   } finally {

@@ -11,8 +11,6 @@ export function orderThreads(
 
   return [...threads]
     .sort((left, right) => {
-      if (left.localOnly !== right.localOnly) return left.localOnly ? -1 : 1
-
       const resolvedDifference =
         Number(Boolean(left.resolvedAt)) - Number(Boolean(right.resolvedAt))
 

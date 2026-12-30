@@ -39,8 +39,6 @@ export function canResolveThread(
   thread: ResumeCommentThread,
   permissions: CommentPermissions,
 ) {
-  if (thread.localOnly) return false
-
   const root = thread.comments.find((comment) => comment.parentId === null)
 
   return canManageComment(root?.author, permissions)

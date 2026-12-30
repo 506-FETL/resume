@@ -8,7 +8,7 @@ import {
   loadReleasedShareSource,
 } from '../transport/repository.ts'
 import type { SharedVersionRow } from './live-source.ts'
-import { loadLiveShareSource, shareContentRevision } from './live-source.ts'
+import { loadLiveShareSource } from './live-source.ts'
 import {
   derivePasswordGeneration,
   verifyCommentToken,
@@ -59,6 +59,7 @@ export async function readPublicShare({
         resume_id,
         user_id,
         ${sharePolicyFields},
+        config:resume_config!resume_shares_resume_id_fkey(updated_at,current_version_id),
         version:resume_config_versions!resume_shares_version_id_fkey(
           id,
           resume_id,
@@ -89,7 +90,7 @@ export async function readPublicShare({
   if (!currentRelease || currentRelease.id !== data.current_release_id)
     return unavailable()
 
-  let version = (
+  const version = (
     Array.isArray(data.version) ? data.version[0] : data.version
   ) as SharedVersionRow | null
 
@@ -106,7 +107,6 @@ export async function readPublicShare({
     try {
       const credential = await verifyCommentToken(
         accessToken,
-        ['share', 'reader'],
         commentTokenSecret,
       )
 
@@ -225,14 +225,43 @@ export async function readPublicShare({
 
   const sourceKind = data.source_kind === 'current' ? 'current' : 'history'
 
-  const source =
-    sourceKind === 'current'
+  const current = sourceKind === 'current'
+  const config = Array.isArray(data.config) ? data.config[0] : data.config
+
+  if (
+    current &&
+    (!config ||
+      config.current_version_id !== version.id ||
+      version.status !== 'active')
+  )
+    return unavailable()
+
+  // 仅切换排版和模板也会更新配置，但未必改变评论正文修订。
+  const revision = () =>
+    [
+      version.id,
+      version.document_revision,
+      data.settings_revision,
+      currentRelease.id,
+      current ? config.updated_at : '',
+    ].join(':')
+
+  const notModified = knownContentRevision === revision()
+  const commentsVisible = canReadShareComments(data)
+
+  const commentScope = commentsVisible
+    ? await ensureShareCommentScope(admin, version)
+    : null
+
+  const source = notModified
+    ? null
+    : sourceKind === 'current'
       ? await loadLiveShareSource({
           admin,
-          shareId: data.id,
+          version,
+          commentScope,
           resumeId: data.resume_id,
           ownerUserId: data.user_id,
-          ensureScope: ensureShareCommentScope,
           onSync: (scopeId, versionId, eventSeq) => {
             scheduleBackground(
               broadcastCommentInvalidation({
@@ -249,61 +278,19 @@ export async function readPublicShare({
             )
           },
         })
-      : await loadReleasedShareSource(admin, data, currentRelease, version)
+      : await loadReleasedShareSource(admin, currentRelease, version)
 
-  if (!source) return json({ error: 'temporarily_unavailable' }, 503)
-
-  version = source.version
-
-  const authorizedShare = source.policy
-
-  if (
-    !authorizedShare ||
-    !authorizedShare.is_active ||
-    authorizedShare.archived_at ||
-    (authorizedShare.expires_at &&
-      new Date(authorizedShare.expires_at).getTime() <= Date.now())
-  ) {
-    return unavailable()
-  }
-  if (authorizedShare.password_hash !== data.password_hash)
-    return json({ needPassword: true } satisfies GetResult)
-  if (
-    authorizedShare.version_id !== version.id ||
-    authorizedShare.current_release_id !== currentRelease.id ||
-    authorizedShare.source_kind !== sourceKind
-  ) {
+  if (!notModified && !source)
     return json({ error: 'temporarily_unavailable' }, 503)
-  }
 
-  const publicSnapshot = redactShareContacts(source.snapshot, authorizedShare)
+  const { displayName, ...snapshot } = source
+    ? redactShareContacts(
+        { ...source.snapshot, displayName: source.displayName },
+        data,
+      )
+    : { displayName: null }
 
-  const publicDisplayName = redactShareContacts(
-    {
-      basics: (source.snapshot as Record<string, unknown> | null)?.basics,
-      displayName: source.displayName,
-    },
-    authorizedShare,
-  ).displayName
-
-  const commentsVisible = canReadShareComments(authorizedShare)
-
-  const commentScope = commentsVisible
-    ? (source.commentScope ?? (await ensureShareCommentScope(admin, version)))
-    : null
-
-  const contentRevision = shareContentRevision({
-    snapshot: publicSnapshot,
-    templateManifest: source.templateManifest,
-    displayName: publicDisplayName,
-    sourceKind,
-    versionId: version.id,
-    documentRevision: version.document_revision,
-  })
-
-  const commentPrivacy = `${authorizedShare.show_phone}:${authorizedShare.show_email}`
-  const privacyRevision = `${contentRevision}:${authorizedShare.purpose ?? 'legacy'}:${commentPrivacy}:${authorizedShare.allow_comments}`
-  const notModified = knownContentRevision === privacyRevision
+  const commentPrivacy = [data.show_phone, data.show_email].join(':')
   const issuedAt = Math.floor(Date.now() / 1_000)
   const expiresAtSeconds = issuedAt + 15 * 60
 
@@ -328,40 +315,26 @@ export async function readPublicShare({
       )
     : undefined
 
-  // 隐藏评论的加密链接只复用密码验证结果，不能用阅读凭据访问评论。
-  const readAccessToken =
-    !commentScope && data.password_hash
-      ? await signCommentToken(
-          { ...credential, kind: 'reader' },
-          commentTokenSecret,
-        )
-      : undefined
-
   // 当前链接解析已保存配置；历史链接保留发布快照。相同内容不重复传输大对象。
   return json({
     source_kind: sourceKind,
-    content_revision: privacyRevision,
+    content_revision: revision(),
     not_modified: notModified,
-    ...(notModified
-      ? {}
-      : {
-          snapshot: publicSnapshot,
-          template_manifest: source.templateManifest,
-        }),
-    display_name: publicDisplayName,
+    snapshot: source ? snapshot : undefined,
+    display_name: source ? displayName : undefined,
+    template_manifest: source?.templateManifest,
     share_id: data.id,
     release_id: currentRelease.id,
     release_no: currentRelease.release_no,
     version_id: version.id,
     document_revision: version.document_revision,
-    allow_comments: commentsVisible && authorizedShare.allow_comments,
+    allow_comments: commentsVisible && data.allow_comments,
     projection_reference_date:
       commentScope?.projectionReferenceDate ??
       version.projection_reference_date,
     comment_scope_id: commentScope?.id,
     comment_privacy: commentPrivacy,
     comment_access_token: commentAccessToken,
-    read_access_token: readAccessToken,
     comment_access_expires_at: new Date(expiresAtSeconds * 1_000).toISOString(),
   } satisfies GetResult)
 }

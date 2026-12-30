@@ -90,7 +90,7 @@ export function createInteractionActions(
         if (threadKey.startsWith('edit:') && !editTargetsByKey[threadKey]) {
           const id = threadKey.slice('edit:'.length)
 
-          const thread = Object.values(state.baseThreadsById).find((item) =>
+          const thread = Object.values(state.threadsById).find((item) =>
             item.comments.some((comment) => comment.id === id),
           )
 
@@ -148,7 +148,7 @@ export function createInteractionActions(
     markThreadReadLocally: (threadId, eventSeq) => {
       const state = get()
 
-      if (!state.baseThreadsById[threadId]) return
+      if (!state.threadsById[threadId]) return
 
       const current = state.threadReadStateById[threadId]
 

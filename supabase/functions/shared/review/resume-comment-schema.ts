@@ -6,13 +6,10 @@ import {
 export const COMMENT_API_OPS = [
   'register_collaboration_session',
   'join_collaboration_session',
-  'renew_collaboration_session',
   'leave_collaboration_session',
   'create_anonymous_identity',
   'bootstrap_scope',
   'sync_working_document',
-  'list_threads',
-  'list_events',
   'create_thread',
   'create_reply',
   'edit_comment',
@@ -23,7 +20,6 @@ export const COMMENT_API_OPS = [
   'relink_anchor',
   'mark_read',
   'mark_thread_read',
-  'issue_realtime_token',
 ] as const
 
 export type CommentApiOp = (typeof COMMENT_API_OPS)[number]

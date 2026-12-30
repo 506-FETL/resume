@@ -4,12 +4,8 @@ import type {
   CommentThreadInput,
   CommentClient,
 } from '../../../contracts/session'
-import type {
-  ResumeCommentEvent,
-  ResumeCommentThread,
-} from '@/modules/review/contracts/threads'
+import type { ResumeCommentThread } from '@/modules/review/contracts/threads'
 import { cachedAuthUserId, getCommentAuthToken } from './transport/auth-token'
-import { CommentError } from '../../../contracts/errors'
 import {
   normalizeBootstrap,
   normalizeEvents,
@@ -24,16 +20,22 @@ import type {
   CommentApiSuccess,
   CommentBootstrapResult,
   CommentDocumentSyncResult,
-  CommentRealtimeAccess,
-  CommentThreadListResult,
 } from '../../../contracts/protocol'
-import { asArray, asNumber } from './protocol/values'
+import { accessChangedVersion } from '../../../domain/access'
+import { CommentError } from '../../../contracts/errors'
+import { asNumber } from './protocol/values'
 
 export class ResumeCommentClient implements CommentClient {
   private access: CommentAccessContext
   private resolvedOwnerScopeId: string | null = null
 
-  constructor(access: CommentAccessContext) {
+  private readonly refreshAccess?: () => Promise<CommentAccessContext>
+
+  constructor(
+    access: CommentAccessContext,
+    refreshAccess?: () => Promise<CommentAccessContext>,
+  ) {
+    this.refreshAccess = refreshAccess
     this.access = access
   }
 
@@ -78,109 +80,15 @@ export class ResumeCommentClient implements CommentClient {
   }
 
   async bootstrapScope(): Promise<CommentApiSuccess<CommentBootstrapResult>> {
+    const access = this.access
     const response = await this.request<unknown>('bootstrap_scope')
 
-    const normalizeStartedAt = import.meta.env.DEV ? performance.now() : 0
     const data = normalizeBootstrap(response.data)
 
-    if (this.access.kind === 'owner') this.resolvedOwnerScopeId = data.scope.id
-
-    if (response.telemetry)
-      response.telemetry.clientDurations.normalize =
-        performance.now() - normalizeStartedAt
+    if (this.access === access && access.kind === 'owner')
+      this.resolvedOwnerScopeId = data.scope.id
 
     return { ...response, data }
-  }
-
-  async listThreads(
-    afterEventSeq: number,
-  ): Promise<CommentApiSuccess<CommentThreadListResult>> {
-    return this.listCommentPages('list_threads', afterEventSeq)
-  }
-
-  async listEvents(
-    afterEventSeq: number,
-  ): Promise<CommentApiSuccess<CommentThreadListResult>> {
-    return this.listCommentPages('list_events', afterEventSeq)
-  }
-
-  private async listCommentPages(
-    op: 'list_threads' | 'list_events',
-    afterEventSeq: number,
-  ): Promise<CommentApiSuccess<CommentThreadListResult>> {
-    // 整轮分页固定访问上下文，避免切换版本时把两个作用域拼在一起。
-    const reader = new ResumeCommentClient(this.access)
-
-    reader.resolvedOwnerScopeId = this.resolvedOwnerScopeId
-
-    const threads = new Map<string, ResumeCommentThread>()
-    const events: ResumeCommentEvent[] = []
-    let cursor = afterEventSeq
-    let throughEventSeq: number | undefined
-    let pageOp = op
-
-    while (true) {
-      const response = await reader.request<Record<string, unknown>>(pageOp, {
-        afterEventSeq: cursor,
-        ...(throughEventSeq === undefined ? {} : { throughEventSeq }),
-      })
-
-      const rawEvents = asArray(response.data.events)
-      const { hasMore, throughEventSeq: upperBound } = response.data
-      const nextCursor = response.eventSeq
-
-      // 游标是服务端实际扫描的位置，访问权限过滤后的事件数不能推导下一页。
-      if (
-        typeof hasMore !== 'boolean' ||
-        !Number.isSafeInteger(nextCursor) ||
-        nextCursor < cursor ||
-        typeof upperBound !== 'number' ||
-        !Number.isSafeInteger(upperBound) ||
-        upperBound < 0 ||
-        nextCursor > Math.max(cursor, upperBound) ||
-        (throughEventSeq !== undefined && upperBound !== throughEventSeq)
-      ) {
-        throw new CommentError('unexpected', '评论分页游标无效')
-      }
-
-      throughEventSeq ??= upperBound
-
-      if (hasMore && nextCursor <= cursor)
-        throw new CommentError('unexpected', '评论分页游标未推进')
-
-      for (const thread of normalizeThreads(
-        response.data.threads,
-        response.data.profiles,
-      ))
-        threads.set(thread.id, thread)
-
-      const pageEvents = normalizeEvents(rawEvents)
-
-      for (const event of pageEvents) {
-        if (event.type === 'thread_deleted' && event.threadId)
-          threads.delete(event.threadId)
-      }
-
-      events.push(...pageEvents)
-      cursor = nextCursor
-
-      // 调用方仅在全部成功后提交游标；任一页失败都能从原位置安全重试。
-      if (!hasMore) {
-        return {
-          ...response,
-          eventSeq: cursor,
-          data: { threads: [...threads.values()], events },
-        }
-      }
-
-      pageOp = 'list_events'
-    }
-  }
-
-  issueRealtimeToken() {
-    return this.request<{ scopeRealtime: CommentRealtimeAccess }>(
-      'issue_realtime_token',
-    )
   }
 
   createAnonymousIdentity(
@@ -327,10 +235,29 @@ export class ResumeCommentClient implements CommentClient {
     })
   }
 
-  private request<T>(
+  private async request<T>(
     op: string,
     input: Record<string, unknown> = {},
   ): Promise<CommentApiSuccess<T>> {
+    const access = this.access
+
+    if (
+      access.kind === 'share' &&
+      access.expiresAt &&
+      Date.parse(access.expiresAt) <= Date.now() &&
+      this.refreshAccess
+    ) {
+      const next = await this.refreshAccess()
+
+      if (accessChangedVersion(access, next))
+        throw new CommentError(
+          'stale_release',
+          '分享版本已更新，请重新确认评论内容',
+        )
+
+      this.setAccessContext(next)
+    }
+
     return requestComment<T>(this.access, this.resolvedOwnerScopeId, op, input)
   }
 }

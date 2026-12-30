@@ -36,7 +36,6 @@ export function createSharedResumeReader(readTemplate: ReadPublishedTemplate) {
       projection_reference_date?: string
       comment_scope_id?: string
       comment_privacy?: string
-      read_access_token?: string
       comment_access_token?: string
       comment_access_expires_at?: string
     } | null
@@ -46,9 +45,6 @@ export function createSharedResumeReader(readTemplate: ReadPublishedTemplate) {
     if (!body) throw new Error('Invalid share response')
 
     if (body.needPassword) {
-      // 密码框不等阅读器，允许粘贴密码后立即提交。
-      options.prepareDocument?.()
-
       return {
         needPassword: true,
         wrongPassword: body.error === 'wrong_password',
@@ -64,7 +60,7 @@ export function createSharedResumeReader(readTemplate: ReadPublishedTemplate) {
     if (!body.not_modified && (!body.snapshot || !body.template_manifest))
       throw new Error('Incomplete share response')
 
-    // 无需密码的链接并行准备阅读器和模板校验。
+    // 拿到正文后并行准备阅读器和校验模板。
     let templateDefinition: ShareViewResult['templateDefinition']
 
     if (body.template_manifest) {
@@ -89,7 +85,6 @@ export function createSharedResumeReader(readTemplate: ReadPublishedTemplate) {
       projectionReferenceDate: body.projection_reference_date,
       commentScopeId: body.comment_scope_id,
       commentPrivacy: body.comment_privacy,
-      readAccessToken: body.read_access_token,
       commentAccessToken: body.comment_access_token,
       commentAccessExpiresAt: body.comment_access_expires_at,
     }

@@ -85,7 +85,6 @@ vi.mock('@/modules/share/store/quick-dialog', () => ({
 }))
 
 vi.mock('@/modules/share/store', () => ({
-  readShareGeneration: () => 1,
   useDialogShares: () => state,
   useCurrentShare: (id: string) =>
     state.shares.find((row) => (row as { id: string }).id === id) ?? null,
@@ -119,7 +118,7 @@ vi.mock('sonner', () => ({ toast }))
 vi.mock('@/modules/identity/store', () => ({
   default: Object.assign(
     (select: (s: object) => unknown) =>
-      select({ currentUser: { id: 'owner' }, accountRevision: 1 }),
+      select({ currentUser: { id: 'owner' } }),
     { subscribe: vi.fn() },
   ),
 }))
@@ -467,9 +466,10 @@ test('提交时版本刚被删除，重新核对后保留对话框并停止重�
 test('版本检查只合并相同账户同目标的在途请求，删除后可用里程碑回退标签', async () => {
   const first = checkShareVersionOption('user', 'resume', 12)
 
-  expect(checkShareVersionOption('user', 'resume', 12)).toBe(first)
+  const second = checkShareVersionOption('user', 'resume', 12)
+
   await checkShareVersionOption('other', 'resume', 12)
-  await first
+  await Promise.all([first, second])
   await checkShareVersionOption('user', 'resume', 12)
   expect(check).toHaveBeenCalledTimes(3)
 

@@ -96,7 +96,9 @@ function setup(
   const onOpenChange = vi.fn()
 
   render(
-    <ResumeCommentContext value={{ client, prepareActor, store }}>
+    <ResumeCommentContext
+      value={{ client, prepareActor, store, refreshThreads: async () => {} }}
+    >
       <CommentSurface
         rootRef={{ current: root }}
         open={open}
@@ -195,7 +197,7 @@ test('重叠高亮只绘制一次，点击后选择目标线程，关闭与删�
   expect(body().threadId).toBe('other')
 })
 
-test('新评论键盘提交检查字数，失败可重试，回执沿用正文节点', async () => {
+test('新评论键盘提交检查字数，失败保留草稿并沿用请求号重试', async () => {
   const { state, fetch, body } = setup()
 
   act(() =>
@@ -216,9 +218,8 @@ test('新评论键盘提交检查字数，失败可重试，回执沿用正文�
   fetch.mockResolvedValueOnce(failure('unexpected', '请再试一次'))
   fireEvent.keyDown(field, { ctrlKey: true, key: 'Enter' })
 
-  const message = await screen.findByText('新的建议')
-
-  await screen.findByText('请再试一次')
+  expect(await screen.findByRole('alert')).toHaveTextContent('请再试一次')
+  expect(field).toHaveValue('  新的建议  ')
 
   fetch.mockResolvedValueOnce(
     response({
@@ -233,11 +234,11 @@ test('新评论键盘提交检查字数，失败可重试，回执沿用正文�
     }),
   )
 
-  await click('重试')
+  await click('发送')
   await waitFor(() => expect(state().activeThreadId).toBe('saved'))
   expect(body().body).toBe('新的建议')
   expect(body(1).requestId).toBe(body().requestId)
-  expect(screen.getByText('新的建议')).toBe(message)
+  expect(screen.getByText('新的建议')).toBeInTheDocument()
 })
 
 test('列表可以标已读、隐藏高亮，失去锚点后可重新选区并取消', async () => {

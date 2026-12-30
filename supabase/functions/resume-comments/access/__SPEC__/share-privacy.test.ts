@@ -41,11 +41,7 @@ Deno.test(
       anchor: { exactQuote: '已隐藏的经历', prefix: '上文', suffix: '下文' },
     }
 
-    for (const op of [
-      'bootstrap_scope',
-      'list_threads',
-      'list_events',
-    ] as const) {
+    for (const op of ['bootstrap_scope'] as const) {
       const view = await loadShareCommentView(admin, access, op, {})
 
       const result = view?.project({

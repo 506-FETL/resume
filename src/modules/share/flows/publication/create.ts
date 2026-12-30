@@ -31,17 +31,12 @@ export const createResumeShareRelease = bindReleaseCreation({
     }
   },
   issueToken: generateToken,
-  resolveSource(
-    resumeId,
-    { selection, displayName, getCurrentSource },
-    assertCurrent,
-  ) {
+  resolveSource(resumeId, { selection, displayName, getCurrentSource }) {
     return resolveResumeShareRelease({
       resumeId,
       selection,
       displayName,
       getCurrentSource: getCurrentSource ?? getResumeSnapshotById,
-      assertCurrent,
     })
   },
   insert: insertShareRelease,

@@ -34,7 +34,7 @@ export function ResumeCommentProvider({
   const [store] = useState(createResumeCommentStore)
 
   const [{ client, updateAccess, prepareActor, createUpdates }] = useState(() =>
-    createCommentSession(access),
+    createCommentSession(access, refreshAccess),
   )
 
   // 分享正文修订时重新加载可见评论和选区哈希，单独轮换令牌不影响正在输入的内容。
@@ -82,7 +82,7 @@ export function ResumeCommentProvider({
     [onAccessInvalidated, store],
   )
 
-  useCommentRealtime({
+  const refreshThreads = useCommentRealtime({
     accessIdentityKey,
     client,
     createUpdates,
@@ -97,6 +97,7 @@ export function ResumeCommentProvider({
       beforeWrite,
       client,
       prepareActor,
+      refreshThreads,
       invalidateAccess: handleAccessInvalidated,
       panelHeaderContent,
       store,
@@ -105,6 +106,7 @@ export function ResumeCommentProvider({
       beforeWrite,
       client,
       prepareActor,
+      refreshThreads,
       handleAccessInvalidated,
       panelHeaderContent,
       store,

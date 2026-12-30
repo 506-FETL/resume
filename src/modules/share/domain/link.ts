@@ -5,7 +5,6 @@ import {
 } from '../contracts/management'
 import { SharePasswordRequired } from '../contracts/publication'
 import type { ResumeShareRecord } from '../contracts/share.types'
-import { matchesSettings } from './receipt'
 
 export type LinkCommand =
   | { kind: 'set-active'; active: boolean }
@@ -73,22 +72,4 @@ export function decideLinkChange(
   if (password !== undefined) changes.password = password
 
   return { ...command, changes }
-}
-
-export function confirmsLinkChange(
-  saved: ResumeShareRecord,
-  command: Exclude<LinkCommand, { kind: 'remove' }>,
-) {
-  if (command.kind === 'archive')
-    return Boolean(saved.archivedAt) && !saved.is_active
-  if (saved.archivedAt) return false
-  if (command.kind === 'set-active') return saved.is_active === command.active
-
-  const { settings } = command
-
-  return (
-    (settings.password === undefined ||
-      saved.has_password === (settings.password !== null)) &&
-    matchesSettings(saved, settings)
-  )
 }

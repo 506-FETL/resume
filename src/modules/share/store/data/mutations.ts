@@ -10,7 +10,6 @@ import type { LinkCommand } from '@/modules/share/domain/link'
 import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
 import type { ShareDataSlice, ShareSlice } from '../types'
 import { addPending, removePending } from './lists'
-import type { ShareRequests } from './requests'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import { getCurrentPage, updateCurrentPage } from './management'
 import { dialogKey, getDialogRows } from './readers'
@@ -22,16 +21,13 @@ import {
 } from '@/modules/share/domain/status'
 
 export const createShareMutations =
-  (
-    {
-      currentOwner,
-      invalidateVersionPages,
-      loadCreation,
-      loadOwnerActions,
-      loadPublication,
-    }: SharePorts,
-    requests: ShareRequests,
-  ): ShareSlice<
+  ({
+    currentOwner,
+    invalidateVersionPages,
+    loadCreation,
+    loadOwnerActions,
+    loadPublication,
+  }: SharePorts): ShareSlice<
     Pick<
       ShareDataSlice,
       | 'createRelease'
@@ -43,6 +39,9 @@ export const createShareMutations =
     >
   > =>
   (set, get) => {
+    const creating = new Set<string>()
+    const pendingCreations = new Map<string, string>()
+
     function applyShareUpdate(
       shareId: string,
       update: (share: ResumeShareRecord) => ResumeShareRecord,
@@ -66,10 +65,9 @@ export const createShareMutations =
 
       const record = update(previous)
 
-      requests.remember(record)
-
       const now = Date.now()
 
+      client.cancelQueries({ queryKey: dialogKey(owner, record.resume_id) })
       updateCurrentPage(owner, state, record, 'update')
 
       client.setQueryData<ResumeShareRecord[]>(
@@ -98,7 +96,10 @@ export const createShareMutations =
       if (get().pendingShareIds.includes(shareId))
         throw new Error('操作正在进行中')
 
-      const scope = requests.capture(currentOwner)
+      const ownerId = currentOwner()
+
+      if (!ownerId || ownerId !== previous.user_id)
+        throw new Error('登录状态已变更，请重新加载')
 
       set((state) => ({
         pendingShareIds: addPending(state.pendingShareIds, shareId),
@@ -107,9 +108,7 @@ export const createShareMutations =
       try {
         const actions = await loadOwnerActions()
 
-        const saved = await changeShareLink(actions, scope, previous, command)
-
-        scope.assertCurrent()
+        const saved = await changeShareLink(actions, previous, command)
 
         if (saved) {
           applyShareUpdate(shareId, () => saved)
@@ -120,12 +119,14 @@ export const createShareMutations =
           return
         }
 
-        requests.remember(previous, true)
+        client.cancelQueries({
+          queryKey: dialogKey(ownerId, previous.resume_id),
+        })
 
-        updateCurrentPage(scope.ownerId, get(), previous, 'delete')
+        updateCurrentPage(ownerId, get(), previous, 'delete')
 
         client.setQueryData<ResumeShareRecord[]>(
-          dialogKey(scope.ownerId, previous.resume_id),
+          dialogKey(ownerId, previous.resume_id),
           (rows) => rows?.filter((row) => row.id !== shareId),
         )
 
@@ -144,8 +145,6 @@ export const createShareMutations =
 
         get().invalidateManagement()
       } catch (error) {
-        scope.assertCurrent()
-
         if (
           error instanceof ShareChangeUnconfirmed ||
           error instanceof ShareSettingsConflict ||
@@ -161,20 +160,21 @@ export const createShareMutations =
 
         throw error
       } finally {
-        if (requests.generation === scope.generation)
-          set((state) => ({
-            pendingShareIds: removePending(state.pendingShareIds, shareId),
-          }))
+        set((state) => ({
+          pendingShareIds: removePending(state.pendingShareIds, shareId),
+        }))
       }
     }
 
     return {
       createRelease: async (resumeId, release, options) => {
-        const scope = requests.capture(currentOwner)
+        const ownerId = currentOwner()
 
-        if (requests.creating.has(resumeId)) throw new Error('分享正在创建中')
+        if (!ownerId) throw new Error('用户未登录')
 
-        requests.creating.add(resumeId)
+        if (creating.has(resumeId)) throw new Error('分享正在创建中')
+
+        creating.add(resumeId)
 
         try {
           const { createResumeShareRelease } = await loadCreation()
@@ -184,34 +184,31 @@ export const createShareMutations =
             release,
             options,
             {
-              ...scope,
-              pendingCreations: requests.pendingCreations,
+              ownerId,
+              pendingCreations,
               invalidateVersions: () => invalidateVersionPages(resumeId),
             },
           )
 
-          scope.assertCurrent(record.user_id)
-          requests.remember(record)
-
           const state = get()
+
+          client.cancelQueries({ queryKey: dialogKey(ownerId, resumeId) })
 
           if (getQuickResumeId() === resumeId)
             client.setQueryData<ResumeShareRecord[]>(
-              dialogKey(scope.ownerId, resumeId),
+              dialogKey(ownerId, resumeId),
               (rows) => [
                 record,
                 ...(rows ?? []).filter((row) => row.id !== record.id),
               ],
             )
           if (state.managementOpen)
-            updateCurrentPage(scope.ownerId, state, record, 'create')
+            updateCurrentPage(ownerId, state, record, 'create')
 
           get().invalidateManagement()
 
           return replayed ? 'replayed' : 'created'
         } catch (error) {
-          scope.assertCurrent()
-
           if (error instanceof IncompleteShareCreation) {
             get().invalidateManagement()
 
@@ -221,8 +218,7 @@ export const createShareMutations =
 
           throw error
         } finally {
-          if (requests.generation === scope.generation)
-            requests.creating.delete(resumeId)
+          creating.delete(resumeId)
         }
       },
       setActive: (share, active) =>
@@ -237,7 +233,8 @@ export const createShareMutations =
         if (get().pendingShareIds.includes(shareId))
           throw new Error('操作正在进行中')
 
-        const scope = requests.capture(currentOwner)
+        if (currentOwner() !== share.user_id)
+          throw new Error('登录状态已变更，请重新加载')
 
         set((state) => ({
           pendingShareIds: addPending(state.pendingShareIds, shareId),
@@ -246,14 +243,10 @@ export const createShareMutations =
         try {
           const { publishResumeShareRelease } = await loadPublication()
 
-          const record = await publishResumeShareRelease(share, release, scope)
-
-          scope.assertCurrent()
+          const record = await publishResumeShareRelease(share, release)
 
           applyShareUpdate(shareId, () => record)
         } catch (error) {
-          scope.assertCurrent()
-
           if (
             error instanceof ShareSettingsConflict ||
             error instanceof ShareChangeUnconfirmed
@@ -267,10 +260,9 @@ export const createShareMutations =
 
           throw error
         } finally {
-          if (requests.generation === scope.generation)
-            set((state) => ({
-              pendingShareIds: removePending(state.pendingShareIds, shareId),
-            }))
+          set((state) => ({
+            pendingShareIds: removePending(state.pendingShareIds, shareId),
+          }))
         }
       },
     }

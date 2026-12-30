@@ -1,14 +1,6 @@
 import type { ShareSettingsWrite } from '../contracts/management'
-import {
-  ShareChangeUnconfirmed,
-  type PublicationScope,
-} from '../contracts/publication'
 import type { ResumeShareRecord } from '../contracts/share.types'
-import {
-  decideLinkChange,
-  confirmsLinkChange,
-  type LinkCommand,
-} from '../domain/link'
+import { decideLinkChange, type LinkCommand } from '../domain/link'
 
 export interface OwnerActions {
   setResumeShareActive(
@@ -29,7 +21,7 @@ export interface OwnerActions {
   updateResumeShareSettings(
     id: string,
     settings: ShareSettingsWrite,
-    assertCurrent: PublicationScope['assertCurrent'],
+    ownerId: string,
   ): Promise<
     Pick<
       ResumeShareRecord,
@@ -58,20 +50,15 @@ export interface OwnerActions {
 
 export async function changeShareLink(
   ports: OwnerActions,
-  scope: PublicationScope,
   record: ResumeShareRecord,
   command: LinkCommand,
 ) {
   const { id, settings_revision: revision } = record
-  const { assertCurrent } = scope
-
-  assertCurrent(record.user_id)
 
   const plan = decideLinkChange(record, command)
 
   if (plan.kind === 'remove') {
     await ports.deleteResumeShare(id, revision)
-    assertCurrent()
 
     return null
   }
@@ -87,14 +74,8 @@ export async function changeShareLink(
         : await ports.updateResumeShareSettings(
             id,
             { expectedRevision: revision, changes: plan.changes },
-            assertCurrent,
+            record.user_id,
           )
 
-  assertCurrent()
-
-  const saved = { ...record, ...patch }
-
-  if (!confirmsLinkChange(saved, plan)) throw new ShareChangeUnconfirmed()
-
-  return saved
+  return { ...record, ...patch }
 }

@@ -182,7 +182,7 @@ test('密码未变沿用旧状态，显式清空时撤销密码，设置失败�
         password: 'example',
       },
     },
-    expect.any(Function),
+    'owner',
   )
 
   await state().updateSettings(state().shares[0], settings)
@@ -209,7 +209,7 @@ test('密码未变沿用旧状态，显式清空时撤销密码，设置失败�
   expect(api.updateResumeShareSettings).toHaveBeenLastCalledWith(
     id,
     { expectedRevision: 2, changes: { password: null } },
-    expect.any(Function),
+    'owner',
   )
 
   expect(state().pageShares[0].has_password).toBe(false)
@@ -241,7 +241,6 @@ test('投递新版本使历史缓存失效，后续发布采用实际返回记�
   expect(api.publishResumeShareRelease).toHaveBeenCalledExactlyOnceWith(
     share,
     frozen,
-    expect.objectContaining({ ownerId: 'owner' }),
   )
 
   expect(state().shares[1].currentReleaseId).toBe('replacement')
@@ -299,24 +298,12 @@ test('换版期间拒绝重复提交，列表切走后迟到回执不能重新�
   })
 })
 
-test('换版时切换账号，不为新账号回读旧链接或显示旧错误', async () => {
-  api.publishResumeShareRelease.mockImplementationOnce(async () => {
-    login('other')
+test('不能对其他账号的链接发布新版本', async () => {
+  await expect(
+    state().publishRelease({ ...share, user_id: 'other' }, frozen),
+  ).rejects.toThrow('登录状态')
 
-    throw new ShareSettingsConflict()
-  })
-
-  await expect(state().publishRelease(share, frozen)).rejects.toThrow(
-    /登录状态/,
-  )
-
-  expect(api.listResumeShares).not.toHaveBeenCalled()
-
-  expect(state()).toMatchObject({
-    shares: [],
-    pageShares: [],
-    pendingShareIds: [],
-  })
+  expect(api.publishResumeShareRelease).not.toHaveBeenCalled()
 })
 
 test('归档停用链接，删除同步移除并关闭关联弹窗', async () => {
@@ -365,7 +352,7 @@ test('归档停用链接，删除同步移除并关闭关联弹窗', async () =>
   expect(invalidate).toHaveBeenCalledTimes(2)
 })
 
-test('筛选与重置回第一页，切换账号终止旧写入并清掉弹窗', async () => {
+test('筛选与重置回第一页，禁止操作其他账号的链接', async () => {
   store.setState({ pageNumber: 4 })
 
   state().setResumeFilters([resumeId], {
@@ -384,23 +371,12 @@ test('筛选与重置回第一页，切换账号终止旧写入并清掉弹窗',
   })
 
   expect(state().pageKeyword).toBe('')
-  state().openSettingsDialog(id)
 
-  api.setResumeShareActive.mockImplementation(async () => {
-    login('next')
+  await expect(
+    state().setActive({ ...share, user_id: 'next' }, false),
+  ).rejects.toThrow('登录状态')
 
-    return { is_active: false }
-  })
-
-  await expect(state().setActive(share, false)).rejects.toThrow(/登录状态/)
-
-  expect(state()).toMatchObject({
-    settingsDialogOpen: false,
-    target: null,
-    shares: [],
-    pageShares: [],
-    pendingShareIds: [],
-  })
+  expect(api.setResumeShareActive).not.toHaveBeenCalled()
 })
 
 test('先创建后读回旧空列表，新链接保留，令牌刷新不影响同一账户请求', async () => {
@@ -425,70 +401,25 @@ test('先创建后读回旧空列表，新链接保留，令牌刷新不影响�
   expect(state().dialogLoading).toBe(false)
 })
 
-test('较早查询保留其他链接，修改不回退，删除不复活，创建不重复', async () => {
-  const list = deferred<(typeof share)[]>()
-  const old = { ...share, id: 'existing' }
+test('创建后立即显示新链接，重开弹窗读取完整列表', async () => {
   const next = { ...share, id: 'new' }
 
-  api.listResumeShares.mockReturnValueOnce(list.promise)
   api.createResumeShareRelease.mockResolvedValueOnce(next)
-  state().closeDialog()
-  state().openDialog(resumeId, '开发简历')
-
-  const pending = state().loadDialogShares(resumeId)
-
   await state().createRelease(resumeId, historyInput)
+  expect(state().shares).toEqual([next, share])
 
-  api.updateResumeShareSettings.mockResolvedValueOnce({
-    ...next,
-    settings_revision: 2,
-    label: settings.label,
-    allowComments: false,
-    showEmail: false,
-  })
-
-  await state().updateSettings(next, settings)
-  await state().remove(share)
-
-  list.resolve([next, old, share])
-  await pending
-
-  expect(state().shares).toEqual([
-    expect.objectContaining({ id: next.id, label: settings.label }),
-    old,
-  ])
+  state().closeDialog()
+  api.listResumeShares.mockResolvedValueOnce([next, share])
+  state().openDialog(resumeId, '开发简历')
+  await state().loadDialogShares(resumeId)
+  expect(state().shares).toEqual([next, share])
 })
 
-test('旧列表失败时保留新链接与重试提示', async () => {
-  const list = deferred<(typeof share)[]>()
-  const next = { ...share, id: 'new' }
+test('设置更新采用服务器实际返回的名称和修订号', async () => {
+  const updated = { ...share, settings_revision: 3, label: '服务端名称' }
 
-  api.listResumeShares.mockReturnValueOnce(list.promise)
-  api.createResumeShareRelease.mockResolvedValueOnce(next)
-  state().closeDialog()
-  state().openDialog(resumeId, '开发简历')
-
-  const pending = state().loadDialogShares(resumeId)
-
-  await state().createRelease(resumeId, historyInput)
-  list.reject(Error('暂时无法读取'))
-  await pending
-  expect(state().shares).toEqual([next])
-  expect(state().dialogError).toBe('暂时无法读取')
-})
-
-test('设置结果与命令不符时刷新服务端设置', async () => {
-  const newer = { ...share, settings_revision: 3, label: '另一个窗口' }
-
-  api.updateResumeShareSettings.mockResolvedValueOnce(newer)
-  api.listResumeShares.mockResolvedValueOnce([newer])
-
-  await expect(state().updateSettings(share, settings)).rejects.toBeInstanceOf(
-    ShareChangeUnconfirmed,
-  )
-
-  await vi.waitFor(() => expect(state().shares).toEqual([newer]))
-  expect(state().pageShares).toEqual([share])
-  expect(invalidate).toHaveBeenCalledOnce()
-  expect(state().pendingShareIds).toEqual([])
+  api.updateResumeShareSettings.mockResolvedValueOnce(updated)
+  await state().updateSettings(share, settings)
+  expect(state().shares).toEqual([updated])
+  expect(state().pageShares).toEqual([updated])
 })

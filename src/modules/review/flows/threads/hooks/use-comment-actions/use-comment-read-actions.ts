@@ -1,8 +1,4 @@
 import { useCallback } from 'react'
-import {
-  persistCommentReadCursor,
-  persistCommentThreadReadCursor,
-} from '@/modules/review/application/comment-cache-service'
 import { useResumeCommentContext } from '../../context'
 import { CommentScopeChangedError } from './helpers'
 import type { useCommentReadContext } from './use-comment-access'
@@ -37,12 +33,9 @@ export function useCommentReadActions(
       setErrorMessage(null)
 
       try {
-        const { cacheKey, hasServerPrincipal, isCurrent } =
-          await resolveReadContext()
+        const { hasServerPrincipal, isCurrent } = await resolveReadContext()
 
         if (!isCurrent()) throw new CommentScopeChangedError()
-        if (cacheKey)
-          persistCommentThreadReadCursor(cacheKey, threadId, eventSeq)
         if (!hasServerPrincipal) return
 
         const response = await client.markThreadRead(threadId, eventSeq)
@@ -53,8 +46,6 @@ export function useCommentReadActions(
 
         if (Number.isSafeInteger(value) && value >= 0) {
           store.getState().markReadLocally(value)
-
-          if (cacheKey) persistCommentReadCursor(cacheKey, value)
         }
       } catch (error) {
         setErrorMessage(
@@ -75,11 +66,9 @@ export function useCommentReadActions(
     setErrorMessage(null)
 
     try {
-      const { cacheKey, hasServerPrincipal, isCurrent } =
-        await resolveReadContext()
+      const { hasServerPrincipal, isCurrent } = await resolveReadContext()
 
       if (!isCurrent()) throw new CommentScopeChangedError()
-      if (cacheKey) persistCommentReadCursor(cacheKey, eventSeq)
       if (hasServerPrincipal) await client.markRead(eventSeq)
     } catch (error) {
       setErrorMessage(

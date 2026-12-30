@@ -116,10 +116,6 @@ export async function serveLinks(
 
   await page.route(rest + '/**', (route) => route.fulfill({ json: [] }))
 
-  await page.route(rest + '/rpc/get_app_github_stars', (route) =>
-    route.fulfill({ json: null }),
-  )
-
   await page.route(rest + '/rpc/get_share_management_summary', (route) => {
     calls.stats++
 

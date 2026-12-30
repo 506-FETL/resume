@@ -2,7 +2,6 @@ import { sha256Hex } from '../../../shared/resume-comment-core.ts'
 import { strict as assert } from 'node:assert'
 import { readPublicShare } from '../public-read.ts'
 import { readShareRequest } from '../../transport/input.ts'
-import { verifyCommentToken } from '../../../shared/review/resume-comment-auth.ts'
 import { hashPassword } from '../password.ts'
 
 const version = {
@@ -30,10 +29,18 @@ async function read(
   changes: Record<string, unknown>,
   live = false,
   initialPolicy: Record<string, unknown> = {},
-  request: { password?: string; accessToken?: string } = {},
+  request: {
+    password?: string
+    accessToken?: string
+    knownContentRevision?: string
+  } = {},
 ) {
   const template = {
-    templateId: initialPolicy.password_hash ? 'protected-fixture' : 'fixture',
+    templateId: initialPolicy.password_hash
+      ? 'protected-fixture'
+      : changes.settings_revision
+        ? 'revision-fixture'
+        : 'fixture',
     templateVersion: 1,
   }
 
@@ -46,7 +53,6 @@ async function read(
   })
 
   const source_kind = live ? 'current' : 'history'
-  const storedPolicy = { ...policy, source_kind, ...changes }
   const queries = new Map<string, string>()
   const calls: string[] = []
 
@@ -60,9 +66,6 @@ async function read(
       ...sections,
       basics: { phone: '12345678901', name: '林' },
       template_binding: template,
-      share: [storedPolicy],
-      version: { ...version, status: 'active' },
-      current_version_id: 1,
       display_name: '简历',
     },
     official_resume_template_versions: {
@@ -72,17 +75,18 @@ async function read(
     resume_comment_threads: [],
     resume_shares: {
       ...policy,
+      ...changes,
       ...initialPolicy,
       source_kind,
       user_id: 'owner',
       resume_id: 'resume',
-      version,
+      version: live ? { ...version, status: 'active' } : version,
+      config: { updated_at: 'time', current_version_id: 1 },
       current_release: { id: 'release', release_no: 1 },
     },
     resume_share_releases: {
       snapshot: { ...sections, basics: { phone: '12345678901', name: '林' } },
       template_manifest: {},
-      share: [storedPolicy],
     },
     resume_comment_scopes: {
       id: 'scope',
@@ -154,7 +158,7 @@ async function read(
   })
 
   if (calls.includes(live ? 'resume_config' : 'resume_share_releases'))
-    assert.match(
+    assert.doesNotMatch(
       queries.get(live ? 'resume_config' : 'resume_share_releases')!,
       /share:resume_shares!.*!inner\(.*show_phone/,
     )
@@ -162,53 +166,56 @@ async function read(
   return { response, calls }
 }
 
+Deno.test('展示链接仅在输入密码后返回正文，不签发阅读或评论凭据', async () => {
+  const password = 'fixture'
+
+  const hidden = {
+    purpose: 'showcase',
+    password_hash: await hashPassword(password),
+  }
+
+  const first = await read(hidden, true, hidden, { password })
+  const body = await first.response.json()
+
+  assert.equal(
+    first.calls.filter(
+      (name) => name === 'consume_resume_share_password_attempt',
+    ).length,
+    2,
+  )
+
+  assert(!body.read_access_token && !body.comment_access_token)
+
+  const next = await read(hidden, true, hidden)
+
+  assert.deepEqual(await next.response.json(), { needPassword: true })
+  assert(!next.calls.includes('resume_config'))
+})
+
 Deno.test(
-  '加密展示链接刷新只验阅读凭据，不占密码额度或授予评论权限，改密后失效',
+  '配置与分享设置未变化时不读取正文或模板，隐藏联系方式立即生效',
   async () => {
-    const password = 'fixture'
+    const hidden = { purpose: 'showcase', settings_revision: 1 }
+    const result = await read(hidden, true)
+    const knownContentRevision = (await result.response.json()).content_revision
 
-    const hidden = {
-      purpose: 'showcase',
-      password_hash: await hashPassword(password),
-    }
+    assert(knownContentRevision)
 
-    const first = await read(hidden, true, hidden, { password })
-    const body = await first.response.json()
-    const accessToken = body.read_access_token
+    const next = await read(hidden, true, {}, { knownContentRevision })
 
-    assert.equal(
-      first.calls.filter(
-        (name) => name === 'consume_resume_share_password_attempt',
-      ).length,
-      2,
-    )
+    assert.deepEqual(next.calls, ['resume_shares'])
+    assert((await next.response.json()).not_modified)
 
-    assert(accessToken)
-    assert(!body.comment_access_token)
-
-    await assert.rejects(
-      verifyCommentToken(accessToken, 'share', 'fixture-only'.repeat(3)),
-    )
-
-    const refresh = await read(hidden, true, hidden, { accessToken })
-
-    assert((await refresh.response.json()).read_access_token)
-    assert(!refresh.calls.includes('consume_resume_share_password_attempt'))
-    assert(!refresh.calls.includes('resume_comment_scopes'))
-
-    const changed = { ...hidden, password_hash: 'changed' }
-    const invalid = await read(changed, true, changed, { accessToken })
-
-    assert.deepEqual(await invalid.response.json(), { needPassword: true })
-
-    const closed = await read(
-      hidden,
+    const changed = await read(
+      { ...hidden, settings_revision: 2, show_phone: false },
       true,
-      { ...hidden, is_active: false },
-      { accessToken },
+      {},
+      { knownContentRevision },
     )
 
-    assert.equal(closed.response.status, 404)
+    assert(
+      !JSON.stringify(await changed.response.json()).includes('12345678901'),
+    )
   },
 )
 
@@ -222,29 +229,22 @@ function assertVisibleSections(snapshot: Record<string, unknown>) {
   assert.deepEqual(snapshot.self_evaluation, { content: '测试正文' })
 }
 
-Deno.test(
-  '固定分享读取与正文同一次查询的联系方式设置，无末尾权限查询',
-  async () => {
-    const { response, calls } = await read({ show_phone: false })
+Deno.test('固定分享只读一次访问策略，按设置隐藏联系方式', async () => {
+  const { response, calls } = await read({ show_phone: false })
 
-    assert.equal(response.status, 200)
+  assert.equal(response.status, 200)
 
-    assert.deepEqual(calls, [
-      'resume_shares',
-      'resume_share_releases',
-      'resume_comment_scopes',
-    ])
+  assert.deepEqual(calls, ['resume_shares', 'resume_share_releases'])
 
-    const result = await response.json()
+  const result = await response.json()
 
-    assert.equal(result.snapshot.basics.name, '林')
-    assertVisibleSections(result.snapshot)
-    assert(!JSON.stringify(result).includes('12345678901'))
-    assert(!result.comment_access_token)
-  },
-)
+  assert.equal(result.snapshot.basics.name, '林')
+  assertVisibleSections(result.snapshot)
+  assert(!JSON.stringify(result).includes('12345678901'))
+  assert(!result.comment_access_token)
+})
 
-Deno.test('分享在读取正文时已关闭、改密或换版时不会返回正文', async () => {
+Deno.test('分享已关闭、设密或版本缺失时不返回正文', async () => {
   const closed = await read({ is_active: false })
 
   assert.equal(closed.response.status, 404)
@@ -255,7 +255,7 @@ Deno.test('分享在读取正文时已关闭、改密或换版时不会返回正
 
   const changed = await read({ version_id: 2 })
 
-  assert.equal(changed.response.status, 503)
+  assert.equal(changed.response.status, 404)
 })
 
 Deno.test(
@@ -321,6 +321,13 @@ Deno.test('普通只读分享仍能查看讨论，正文允许评论时才签发
     const result = await response.json()
 
     assert.equal(response.status, 200)
+
+    if ('show_email' in initial) {
+      assert(!result.comment_scope_id)
+      assert(!result.comment_access_token)
+      continue
+    }
+
     assert.equal(result.comment_scope_id, 'scope')
     assert(result.comment_access_token)
 

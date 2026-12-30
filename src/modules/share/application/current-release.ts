@@ -41,10 +41,8 @@ export function bindCurrentRelease(ports: CurrentReleasePorts) {
   return async (
     resumeId: string,
     getCurrentSource: CurrentResumeShareSnapshotProvider,
-    assertCurrent?: () => void,
   ): Promise<ResolvedResumeShareRelease> => {
     // 当前外观来自保存后的快照。评论正文哈希不包含模板、配色或字体。
-    assertCurrent?.()
 
     const source = await getCurrentSource(resumeId)
 
@@ -71,8 +69,6 @@ export function bindCurrentRelease(ports: CurrentReleasePorts) {
     const { matches, release } = await read()
 
     if (matches) return release
-
-    assertCurrent?.()
 
     const receipt = await ports.sync(resumeId, {
       documentHash: release.commentDocumentHash,

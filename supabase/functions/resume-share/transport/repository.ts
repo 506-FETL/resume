@@ -1,15 +1,10 @@
-import {
-  canReadShareComments,
-  type SharePrivacyPolicy,
-} from '../../shared/privacy/resume-share-privacy.ts'
 import type { CurrentReleaseRow, AdminClient } from '../types.ts'
 import type { SharedVersionRow } from '../reader/live-source.ts'
 import { buildCommentAnchorDocument } from '../../shared/resume-comment-core.ts'
 import { redactHiddenResumeSections } from '../../shared/resume-share-redaction.ts'
 
-// 在读取正文的同一数据库快照内取权限，改密或隐藏联系方式无需再串行查一次。
 export const sharePolicyFields =
-  'version_id,current_release_id,source_kind,is_active,archived_at,expires_at,password_hash,allow_comments,purpose,show_phone,show_email'
+  'settings_revision,version_id,current_release_id,source_kind,is_active,archived_at,expires_at,password_hash,allow_comments,purpose,show_phone,show_email'
 
 export function readCurrentRelease(value: unknown): CurrentReleaseRow | null {
   const release = (
@@ -124,33 +119,22 @@ export async function ensureShareCommentScope(
 
 export async function loadReleasedShareSource(
   admin: AdminClient,
-  share: SharePrivacyPolicy & { id: string },
   release: CurrentReleaseRow,
   version: SharedVersionRow,
 ) {
-  const [{ data, error }, commentScope] = await Promise.all([
-    admin
-      .from('resume_share_releases')
-      .select(
-        `snapshot,template_manifest,share:resume_shares!resume_shares_current_release_id_fkey!inner(${sharePolicyFields})`,
-      )
-      .eq('share.id', share.id)
-      .eq('id', release.id)
-      .maybeSingle(),
-    canReadShareComments(share)
-      ? ensureShareCommentScope(admin, version)
-      : null,
-  ])
+  const { data, error } = await admin
+    .from('resume_share_releases')
+    .select('snapshot,template_manifest')
+    .eq('id', release.id)
+    .maybeSingle()
 
   if (error) throw error
   if (!data) return null
 
   return {
-    policy: data.share[0],
     snapshot: redactHiddenResumeSections(data.snapshot),
     templateManifest: data.template_manifest,
     displayName: release.display_name,
     version,
-    commentScope,
   }
 }

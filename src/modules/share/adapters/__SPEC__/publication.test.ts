@@ -1,12 +1,9 @@
-import user, { type SupabaseUser } from '@/modules/identity/store'
 import { afterEach, expect, it, vi } from 'vitest'
-import { deferred } from '../../../../../tests/support/vitest/deferred'
 import {
   db,
   result,
   resolveRequest,
 } from '@/lib/transport/supabase/__SPEC__/query-client'
-import { createShareRequests } from '@/modules/share/store/data/requests'
 import {
   created,
   frozen,
@@ -60,27 +57,10 @@ const row = {
 }
 
 afterEach(() => {
-  user.getState().setCurrentUser(null)
   vi.unstubAllGlobals()
 })
 
-it('退登再登录可发布同一链接的新版本，之前的回执不会串用', async () => {
-  const pending = deferred<{ data: ReturnType<typeof receipt> }>()
-  const requests = createShareRequests()
-  const capture = () => requests.capture(() => 'owner')
-
-  const publish = (target = frozen) =>
-    publishResumeShareRelease(created, target, capture())
-
-  resolveRequest.mockReturnValueOnce(pending.promise)
-
-  const first = publish()
-
-  user.getState().setCurrentUser({ id: 'other' } as SupabaseUser)
-  requests.clear()
-  user.getState().setCurrentUser({ id: 'owner' } as SupabaseUser)
-  requests.clear()
-
+it('只向指定链接发布所选版本和预期修订', async () => {
   const next = {
     ...frozen,
     versionId: 9,
@@ -106,16 +86,12 @@ it('退登再登录可发布同一链接的新版本，之前的回执不会串�
     }),
   )
 
-  await expect(publish(next)).resolves.toMatchObject({
-    versionId: 9,
-    currentReleaseId: 'batch',
-  })
-
-  pending.resolve({ data: receipt(row) })
-  await expect(first).rejects.toThrow('登录状态已变更')
-  expect(db.from).not.toHaveBeenCalled()
-
-  expect(db.rpc.mock.calls.map(([, p]) => p.p_version_id)).toEqual([8, 9])
+  await expect(publishResumeShareRelease(created, next)).resolves.toMatchObject(
+    {
+      versionId: 9,
+      currentReleaseId: 'batch',
+    },
+  )
 
   expect(db.rpc).toHaveBeenLastCalledWith(
     'publish_share_revision',
@@ -129,7 +105,7 @@ it('退登再登录可发布同一链接的新版本，之前的回执不会串�
 it('更新分享时原稿版本已变化，提示重新发布并刷新分享状态', async () => {
   resolveRequest.mockReturnValueOnce({ error: { code: 'P0409' } })
 
-  const publish = publishResumeShareRelease(created, frozen, context())
+  const publish = publishResumeShareRelease(created, frozen)
 
   await expect(publish).rejects.toBeInstanceOf(ShareSettingsConflict)
   await expect(publish).rejects.toThrow('版本已变化')
@@ -145,37 +121,26 @@ it.each([0, 503])(
     })
 
     await expect(
-      publishResumeShareRelease(created, frozen, context()),
+      publishResumeShareRelease(created, frozen),
     ).rejects.toBeInstanceOf(ShareChangeUnconfirmed)
   },
 )
 
-it('发布一次往返，回执中的批次、目标、账户、修订不符均不报告成功', async () => {
-  const publish = () => publishResumeShareRelease(created, frozen, context())
+it('发布只取服务端修订，缺少结果或归属不符不报告成功', async () => {
+  const publish = () => publishResumeShareRelease(created, frozen)
 
   result([])
   await expect(publish()).rejects.toBeInstanceOf(ShareChangeUnconfirmed)
   expect(db.from).not.toHaveBeenCalled()
 
   result(receipt({ ...row, settings_revision: created.settings_revision + 2 }))
-  await expect(publish()).rejects.toBeInstanceOf(ShareSettingsConflict)
 
-  for (const changes of [
-    { id: 'other' },
-    { user_id: 'other' },
-    { current_release: null },
-    { version: { id: 8, document_revision: 2 } },
-    { version: { id: 9 }, version_id: 9 },
-    {
-      current_release: { ...release, id: 'other' },
-      current_release_id: 'other',
-    },
-    { current_release: { ...release, release_no: 4 } },
-    { current_release: { ...release, source_version_id: 9 } },
-  ]) {
-    result(receipt({ ...row, ...changes }))
-    await expect(publish()).rejects.toBeInstanceOf(ShareChangeUnconfirmed)
-  }
+  expect((await publish()).settings_revision).toBe(
+    created.settings_revision + 2,
+  )
+
+  result(receipt({ ...row, user_id: 'other' }))
+  await expect(publish()).rejects.toBeInstanceOf(ShareChangeUnconfirmed)
 })
 
 it('发布连接中断、服务端异常均保留待核实状态，不删除可能已生效的链接', async () => {
@@ -209,8 +174,6 @@ it('发布连接中断、服务端异常均保留待核实状态，不删除可�
 })
 
 it('取令牌期间切换账户，密码不发往旧链接', async () => {
-  const requests = createShareRequests()
-  const { assertCurrent } = requests.capture(() => 'owner')
   const fetch = vi.fn()
 
   vi.stubGlobal('fetch', fetch)
@@ -221,10 +184,9 @@ it('取令牌期间切换账户，密码不发往旧链接', async () => {
       expectedRevision: 0,
       changes: { password: '密码' },
     },
-    assertCurrent,
+    'other-account',
   )
 
-  requests.clear()
   await expect(pending).rejects.toThrow('登录状态')
   expect(fetch).not.toHaveBeenCalled()
 })
@@ -339,8 +301,6 @@ it('设置事务未确认密码时保留旧标记，确认后直接使用返回�
 
   vi.stubGlobal('fetch', fetch)
 
-  const scope = context()
-
   const ports = {
     archiveResumeShare,
     deleteResumeShare,
@@ -349,7 +309,7 @@ it('设置事务未确认密码时保留旧标记，确认后直接使用返回�
   }
 
   const save = () =>
-    changeShareLink(ports, scope, created, {
+    changeShareLink(ports, created, {
       kind: 'settings',
       settings: {
         label: created.label,
@@ -389,7 +349,7 @@ it('创建需设密链接的回执丢失，刷新后即使没有客户端记录�
     setItem: (key: string, value: string) => values.set(key, value),
   })
 
-  const requests = createShareRequests()
+  const pendingCreations = new Map<string, string>()
   const ports = creationPorts()
   const create = bindReleaseCreation({ ...ports, insert: insertShareRelease })
 
@@ -400,14 +360,12 @@ it('创建需设密链接的回执丢失，刷新后即使没有客户端记录�
       'resume',
       historyInput,
       { password: '本次设置' },
-      { ...context(), pendingCreations: requests.pendingCreations },
+      { ...context(), pendingCreations: pendingCreations },
     ),
   ).rejects.toBeInstanceOf(IncompleteShareCreation)
 
-  expect([...requests.pendingCreations.values()]).toEqual([expect.any(String)])
+  expect([...pendingCreations.values()]).toEqual([expect.any(String)])
   expect(values.size).toBe(0)
-  requests.clear()
-  expect(requests.pendingCreations.size).toBe(0)
   result(null, { code: 'PS401', message: '另一种语言' })
 
   await expect(setResumeShareActive('missed', true, 0)).rejects.toBeInstanceOf(
@@ -440,16 +398,16 @@ it('设置接口按稳定错误码提示先设密，其他冲突仍按更新失�
   const settings = { expectedRevision: 3, changes: { allowComments: true } }
 
   await expect(
-    updateResumeShareSettings('pending', settings),
+    updateResumeShareSettings('pending', settings, 'owner'),
   ).rejects.toBeInstanceOf(SharePasswordRequired)
 
   await expect(
-    updateResumeShareSettings('pending', settings),
+    updateResumeShareSettings('pending', settings, 'owner'),
   ).rejects.toBeInstanceOf(ShareSettingsConflict)
 
-  await expect(updateResumeShareSettings('pending', settings)).rejects.toThrow(
-    '更新分享设置失败',
-  )
+  await expect(
+    updateResumeShareSettings('pending', settings, 'owner'),
+  ).rejects.toThrow('更新分享设置失败')
 })
 
 it('超时分类与显示语言解耦，普通错误即使包含相同字样也不会误报', () => {
@@ -504,7 +462,7 @@ it.each([408, 504])(
     })
 
     await expect(
-      publishResumeShareRelease(created, frozen, context()),
+      publishResumeShareRelease(created, frozen),
     ).rejects.toBeInstanceOf(SharePublishTimeout)
   },
 )
@@ -542,17 +500,23 @@ it('仅在明确移除已有密码且服务器保存成功之后清理旧标记'
 
   const settings = { expectedRevision: 2, changes: { allowComments: false } }
 
-  await expect(updateResumeShareSettings(id, settings)).resolves.toMatchObject({
+  await expect(
+    updateResumeShareSettings(id, settings, 'owner'),
+  ).resolves.toMatchObject({
     settings_revision: 3,
   })
 
   expect(values.size).toBe(1)
 
   const remove = () =>
-    updateResumeShareSettings(id, {
-      expectedRevision: 3,
-      changes: { password: null },
-    })
+    updateResumeShareSettings(
+      id,
+      {
+        expectedRevision: 3,
+        changes: { password: null },
+      },
+      'owner',
+    )
 
   await expect(remove()).rejects.toBeInstanceOf(ShareChangeUnconfirmed)
   expect(values.size).toBe(1)

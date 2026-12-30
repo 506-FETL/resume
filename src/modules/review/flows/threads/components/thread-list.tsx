@@ -87,10 +87,6 @@ export function ThreadList({
   const actions = useCommentActions()
   const reduceMotion = useReducedMotion()
 
-  const commentRenderKeys = useResumeCommentStore(
-    (state) => state.commentRenderKeys,
-  )
-
   const pendingEntities = useResumeCommentStore(
     (state) => state.pendingEntities,
   )
@@ -135,7 +131,7 @@ export function ThreadList({
 
           return (
             <motion.div
-              key={root ? (commentRenderKeys[root.id] ?? root.id) : thread.id}
+              key={thread.id}
               layout
               className='w-full min-w-0'
               initial={reduceMotion ? false : { opacity: 0, y: 6 }}
@@ -153,7 +149,6 @@ export function ThreadList({
               <div
                 className={cn(
                   'group w-full min-w-0 rounded-xl border transition-[background-color,border-color,opacity,filter] hover:border-border hover:bg-muted/60 focus-within:border-border focus-within:ring-2 focus-within:ring-ring/40 motion-reduce:transition-none',
-                  root?.delivery && 'opacity-55 grayscale-[0.35]',
                   unread
                     ? 'border-amber-300 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/25'
                     : 'border-transparent',
@@ -172,12 +167,6 @@ export function ThreadList({
                       {unread ? (
                         <Badge variant='secondary'>新评论</Badge>
                       ) : null}
-                      {root?.delivery?.state === 'sending' ? (
-                        <Badge variant='secondary'>发送中</Badge>
-                      ) : null}
-                      {root?.delivery?.state === 'failed' ? (
-                        <Badge variant='destructive'>发送失败</Badge>
-                      ) : null}
                       {thread.anchorStatus === 'detached' ? (
                         <Badge variant='outline'>已失联</Badge>
                       ) : null}
@@ -188,8 +177,7 @@ export function ThreadList({
                   </span>
                   <ThreadAuthor thread={thread} />
                 </button>
-                {!root?.delivery &&
-                (canResolve || replies > 0 || resolveError) ? (
+                {canResolve || replies > 0 || resolveError ? (
                   <div className='px-3 pb-3'>
                     <CommentStatusBar
                       replyCount={replies}

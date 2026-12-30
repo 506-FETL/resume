@@ -127,7 +127,7 @@ afterEach(() => {
   Reflect.deleteProperty(Element.prototype, 'getAnimations')
 })
 
-test('区分网络失败、空白密码、错误密码和限流，凭据过期可自动验证，取消设密后清除密码', async () => {
+test('区分网络失败、空白密码、错误密码和限流，只读展示链接不在切回时重发密码', async () => {
   fetchShare
     .mockRejectedValueOnce(new Error('离线'))
     .mockResolvedValueOnce({ needPassword: true })
@@ -138,11 +138,7 @@ test('区分网络失败、空白密码、错误密码和限流，凭据过期�
       wrongPassword: true,
       rateLimited: true,
     })
-    .mockResolvedValueOnce({
-      ...view,
-      readAccessToken: 'expired',
-      commentAccessExpiresAt: '2000-01-01',
-    })
+    .mockResolvedValueOnce(view)
 
   renderReader()
   await click('重新加载')
@@ -162,56 +158,19 @@ test('区分网络失败、空白密码、错误密码和限流，凭据过期�
   await screen.findByText('尝试过于频繁，请稍后再试。')
   await click('查看简历')
   await screen.findByText('候选人')
-  fireEvent(window, new Event('online'))
-
-  await waitFor(() =>
-    expect(fetchShare).toHaveBeenLastCalledWith(
-      'local',
-      '本地测试',
-      expect.objectContaining({ refresh: true, knownContentRevision: 'one' }),
-    ),
-  )
-
   fireEvent(window, new Event('focus'))
-
-  await waitFor(() =>
-    expect(fetchShare).toHaveBeenLastCalledWith(
-      'local',
-      undefined,
-      expect.objectContaining({ refresh: true, accessToken: undefined }),
-    ),
-  )
+  fireEvent(window, new Event('online'))
+  expect(fetchShare).toHaveBeenCalledTimes(6)
+  expect(screen.queryByRole('button', { name: '展开评论' })).toBeNull()
 })
 
-test('加密展示链接用短期凭据刷新，不重传密码或打开评论', async () => {
-  fetchShare
-    .mockResolvedValueOnce({ needPassword: true })
-    .mockResolvedValueOnce({
-      ...view,
-      readAccessToken: 'reader',
-      commentAccessExpiresAt: '2030-01-01',
-    })
-    .mockResolvedValueOnce({ needPassword: true })
-
+test('历史版本不会在切回时反复读取', async () => {
+  fetchShare.mockResolvedValueOnce({ ...view, sourceKind: 'history' })
   renderReader()
-
-  fireEvent.change(await screen.findByLabelText('访问密码'), {
-    target: { value: '本地测试' },
-  })
-
-  await click('查看简历')
   await screen.findByText('候选人')
-  expect(screen.queryByRole('button', { name: '展开评论' })).toBeNull()
   fireEvent(window, new Event('focus'))
-  await screen.findByLabelText('访问密码')
-
-  expect(fetchShare).toHaveBeenLastCalledWith(
-    'local',
-    undefined,
-    expect.objectContaining({ refresh: true, accessToken: 'reader' }),
-  )
-
-  expect(screen.queryByText('候选人')).toBeNull()
+  fireEvent(document, new Event('visibilitychange'))
+  expect(fetchShare).toHaveBeenCalledOnce()
 })
 
 test('等当前文档排版就绪才可导出，缩放可切回适宽，访问失效后撤下简历和工具栏', async () => {
@@ -244,6 +203,44 @@ test('等当前文档排版就绪才可导出，缩放可切回适宽，访问�
   fireEvent(window, new Event('focus'))
   await screen.findByText('链接不可用')
   expect(screen.queryByText('候选人')).toBeNull()
+})
+
+test('连续阅读超过十五分钟，首次回复按需刷新凭证并保留草稿', async () => {
+  const { fetch, body } = network()
+  const now = Date.now()
+
+  fetchShare
+    .mockResolvedValueOnce({
+      ...view,
+      ...access,
+      commentAccessExpiresAt: new Date(now + 900_000).toISOString(),
+    })
+    .mockResolvedValue({ ...view, ...access, commentAccessToken: 'renewed' })
+
+  renderReader()
+  await screen.findByRole('button', { name: '展开评论' })
+
+  const { client, store } = realtime.mock.lastCall![0]
+
+  act(() => store.getState().setDraft('thread', '在写的回复'))
+  vi.spyOn(Date, 'now').mockReturnValue(now + 901_000)
+
+  fetch.mockResolvedValueOnce(
+    response({ thread: raw.threads[0], counts: raw.counts }),
+  )
+
+  await act(async () => {
+    await client.createReply(
+      { id: 'thread', revision: 1 },
+      '在写的回复',
+      'parent',
+      crypto.randomUUID(),
+    )
+  })
+
+  expect(body()).toMatchObject({ op: 'create_reply', accessToken: 'renewed' })
+  expect(fetch).toHaveBeenCalledOnce()
+  expect(store.getState().draftsByThreadKey.thread).toBe('在写的回复')
 })
 
 test('令牌轮换保留分享评论草稿，换账号和退出清除草稿与已读状态', async () => {

@@ -58,7 +58,6 @@ it('冻结和创建共同超时，不重试或清理', async () => {
       allowComments: false,
       password: null,
     }),
-    expect.any(Function),
   )
 })
 
@@ -87,7 +86,6 @@ it('密码和创建命令一起提交，明确拒绝时整笔回滚', async () =
       showPhone: false,
       allowComments: false,
     }),
-    expect.any(Function),
   )
 })
 

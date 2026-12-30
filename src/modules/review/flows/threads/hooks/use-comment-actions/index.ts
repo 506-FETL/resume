@@ -1,6 +1,4 @@
 import { useCallback, useState } from 'react'
-import { accountIdentity } from '@/modules/identity/store/account'
-import { invalidateCommentSnapshot } from '@/modules/review/application/comment-cache-service'
 import { useResumeCommentContext } from '../../context'
 import type { ResumeCommentThread } from '@/modules/review/contracts/threads'
 import { commentEditConflict } from '@/modules/review/domain/comment-edit'
@@ -10,7 +8,7 @@ import { useCommentMutation } from './use-comment-mutation'
 import { useCommentReadActions } from './use-comment-read-actions'
 
 export function useCommentActions() {
-  const { client, store } = useResumeCommentContext()
+  const { client, store, refreshThreads } = useResumeCommentContext()
 
   const [pendingAction, setPendingAction] = useState<string | null>(null)
 
@@ -26,27 +24,10 @@ export function useCommentActions() {
 
   const { execute } = useCommentMutation(setPendingAction, setErrorMessage)
 
-  const { sendPendingCreation, createThread, createReply } =
-    useCommentCreation(setErrorMessage)
-
-  const refreshThreads = useCallback(async () => {
-    const { scope, scopeEpoch, lastEventSeq } = store.getState()
-    const access = client.getAccessContext()
-    const response = await client.listEvents(lastEventSeq)
-    const current = store.getState()
-
-    if (current.scope?.id !== scope?.id || current.scopeEpoch !== scopeEpoch)
-      return
-
-    current.applyRealtimePatch({
-      threads: response.data.threads,
-      events: response.data.events,
-      eventSeq: response.eventSeq,
-    })
-
-    if (response.data.events.length > 0)
-      invalidateCommentSnapshot(access, scope)
-  }, [client, store])
+  const { createThread, createReply } = useCommentCreation(
+    execute,
+    setErrorMessage,
+  )
 
   const editComment = useCallback(
     async (thread: ResumeCommentThread, commentId: string, body: string) => {
@@ -54,97 +35,29 @@ export function useCommentActions() {
       const entityKey = `comment:${commentId}:edit`
       const state = store.getState()
 
-      if (state.pendingEntities[entityKey]) return null
-      if (!state.editTargetsByKey[key]) {
-        state.beginCommentEdit(thread, commentId)
+      const target = state.editTargetsByKey[key]
+      const latest = state.threadsById[thread.id]
 
-        if (store.getState().editTargetsByKey[key]) state.setDraft(key, body)
-      }
+      if (target && commentEditConflict(target, latest)) {
+        const message = '这条讨论已更新，请核对后再保存。'
 
-      const target = store.getState().editTargetsByKey[key]
-
-      const message = '这条讨论已更新，请核对后再保存。'
-
-      const canSubmit = () => {
-        const current = store.getState()
-
-        return (
-          current.scope?.id === thread.scopeId &&
-          current.scopeEpoch === state.scopeEpoch &&
-          current.accessState === 'active' &&
-          Boolean(current.threadsById[thread.id]) &&
-          current.editTargetsByKey[key] === target &&
-          current.draftsByThreadKey[key]?.trim() === body &&
-          !commentEditConflict(target, current.baseThreadsById[thread.id])
-        )
-      }
-
-      if (!target || !canSubmit()) {
         state.failPending(entityKey, message)
         setErrorMessage(message)
 
         return null
       }
 
-      const response = await execute(
-        entityKey,
-        async () => {
-          // 准备身份期间也可能收到实时消息。即使尚未收到，服务端仍校验原修订。
-          if (!canSubmit()) throw new Error(message)
-
-          const result = await client.editComment(
-            { id: target.threadId, revision: target.revision },
-            target.commentId,
-            body,
-          )
-
-          const saved = result.data.thread
-
-          if (
-            saved?.id !== target.threadId ||
-            saved.scopeId !== target.scopeId ||
-            (result.data.commentId &&
-              result.data.commentId !== target.commentId) ||
-            !saved.comments.some(
-              (comment) =>
-                comment.id === target.commentId &&
-                comment.threadId === target.threadId &&
-                !comment.deletedAt,
-            )
-          )
-            throw new Error('暂时无法确认保存结果，请刷新讨论后核对。')
-
-          return result
-        },
-        false,
-        {
-          kind: 'comment',
-          threadId: target.threadId,
-          commentId: target.commentId,
-          revision: target.revision,
-          update: { body, editedAt: new Date().toISOString() },
-        },
+      const response = await execute(entityKey, () =>
+        client.editComment(
+          { id: thread.id, revision: target?.revision ?? thread.revision },
+          commentId,
+          body,
+        ),
       )
 
       const current = store.getState()
 
-      const saved = response?.data.thread?.comments.find(
-        (comment) => comment.id === commentId,
-      )
-
-      const latest = current.baseThreadsById[thread.id]?.comments.find(
-        (comment) => comment.id === commentId,
-      )
-
-      if (
-        saved &&
-        latest &&
-        !latest.deletedAt &&
-        saved.body === latest.body &&
-        current.scopeEpoch === state.scopeEpoch &&
-        current.editTargetsByKey[key] === target &&
-        current.draftsByThreadKey[key]?.trim() === body
-      )
+      if (response && current.draftsByThreadKey[key]?.trim() === body)
         current.clearDraft(key)
 
       return response
@@ -152,66 +65,30 @@ export function useCommentActions() {
     [client, execute, store],
   )
 
-  const deleteComment = useCallback(
-    async (thread: ResumeCommentThread, commentId: string) => {
-      if (!thread.comments.some((item) => item.id === commentId)) return null
+  async function remove(thread: ResumeCommentThread, commentId?: string) {
+    const key = commentId
+      ? 'comment:' + commentId + ':delete'
+      : 'thread:' + thread.id + ':delete'
 
-      let alreadyDeleted = false
+    let missing = false
 
-      const { userId } = accountIdentity.getState()
-      const access = client.getAccessContext()
-      const { scope } = store.getState()
+    const response = await execute(
+      key,
+      () =>
+        commentId
+          ? client.deleteComment(thread, commentId)
+          : client.deleteThread(thread),
+      false,
+      () => {
+        missing = true
+      },
+    )
 
-      const response = await execute(
-        `comment:${commentId}:delete`,
-        () => client.deleteComment(thread, commentId),
-        false,
-        {
-          kind: 'comment',
-          threadId: thread.id,
-          commentId,
-          revision: thread.revision,
-          update: { body: '', deletedAt: new Date().toISOString() },
-        },
-        () => {
-          alreadyDeleted = true
-        },
-      )
+    if (missing || (response && !response.data.thread))
+      store.getState().removeComment(thread.id, commentId)
 
-      invalidateCommentSnapshot(access, scope, response ? userId : null)
-
-      return response ?? (alreadyDeleted ? true : null)
-    },
-    [client, execute, store],
-  )
-
-  const deleteThread = useCallback(
-    async (thread: ResumeCommentThread) => {
-      let alreadyDeleted = false
-
-      const access = client.getAccessContext()
-      const { scope } = store.getState()
-
-      const response = await execute(
-        `thread:${thread.id}:delete`,
-        () => client.deleteThread(thread),
-        false,
-        {
-          kind: 'remove',
-          threadId: thread.id,
-          revision: thread.revision,
-        },
-        () => {
-          alreadyDeleted = true
-        },
-      )
-
-      invalidateCommentSnapshot(access, scope)
-
-      return response ?? (alreadyDeleted ? true : null)
-    },
-    [client, execute, store],
-  )
+    return response ?? (missing ? true : null)
+  }
 
   return {
     pendingAction,
@@ -222,15 +99,10 @@ export function useCommentActions() {
     refreshThreads,
     createThread,
     createReply,
-    retryPendingCreation: sendPendingCreation,
-    discardPendingCreation: (requestId: string) =>
-      store.getState().discardPendingCreation(requestId),
     editComment,
-    deleteComment,
-    deleteThread,
-    // 解决 / 重开：不做乐观更新。点击后仅进入 pending（按钮置灰 + loading），
-    // 待服务端确认成功后由 commitMutation 应用（移除 / 恢复简历高亮与计数），
-    // 避免「后端还没响应就先把渲染中的评论去掉」。
+    deleteComment: (thread: ResumeCommentThread, id: string) =>
+      remove(thread, id),
+    deleteThread: (thread: ResumeCommentThread) => remove(thread),
     resolveThread: (thread: ResumeCommentThread) =>
       execute(`thread:${thread.id}:resolve`, () =>
         client.resolveThread(thread),
@@ -244,8 +116,6 @@ export function useCommentActions() {
 
       const selection = state.selection
 
-      // 不做乐观更新：重新关联期间保持 pending（提示栏 + 按钮 loading），
-      // 待服务端确认后由 commitMutation 应用新锚点，避免界面无反馈或提前改状态。
       return execute(
         `thread:${thread.id}:relink`,
         () =>

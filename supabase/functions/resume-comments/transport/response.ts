@@ -1,53 +1,14 @@
 import { createRequestContext } from '../../shared/http/request-context.ts'
-import type { BootstrapTimingName } from '../bootstrap/bootstrap-types.ts'
 import type { CommentApiError } from '../../shared/review/resume-comment-schema.ts'
-
-let nextRequestIsColdStart = true
 
 export function createCommentResponses(req: Request) {
   const context = createRequestContext(req, 'resume-comments')
-  const requestStartedAt = performance.now()
-  const coldStart = nextRequestIsColdStart
-
-  nextRequestIsColdStart = false
-
   const requestId = context.requestId
-  const operationDurations: Partial<Record<BootstrapTimingName, number>> = {}
   let operation = 'comment_request'
   let responseErrorCode: string | undefined
   let responseSqlState: string | undefined
 
-  const recordTiming = (name: BootstrapTimingName, duration: number) => {
-    operationDurations[name] = (operationDurations[name] ?? 0) + duration
-  }
-
-  const timeOperation = async <T>(
-    name: BootstrapTimingName,
-    operation: () => PromiseLike<T>,
-  ) => {
-    const startedAt = performance.now()
-
-    try {
-      return await operation()
-    } finally {
-      recordTiming(name, performance.now() - startedAt)
-    }
-  }
-
   const finalize = (response: Response) => {
-    operationDurations.edge_total = performance.now() - requestStartedAt
-
-    const sharedHeaders = context.responseHeaders()
-
-    sharedHeaders.forEach((value, key) => response.headers.set(key, value))
-
-    response.headers.set(
-      'Server-Timing',
-      Object.entries(operationDurations)
-        .map(([name, duration]) => `${name};dur=${duration.toFixed(1)}`)
-        .join(', '),
-    )
-
     if (response.status >= 500 || responseErrorCode === 'database_deadlock') {
       context.log({
         level: responseErrorCode === 'database_deadlock' ? 'warn' : 'error',
@@ -62,20 +23,7 @@ export function createCommentResponses(req: Request) {
     return response
   }
 
-  const json = (body: unknown, status = 200) => {
-    const serializeStartedAt = performance.now()
-    const serializedBody = JSON.stringify(body)
-
-    recordTiming('serialize', performance.now() - serializeStartedAt)
-
-    return new Response(serializedBody, {
-      status,
-      headers: context.responseHeaders({
-        'Content-Type': 'application/json',
-        'Cache-Control': 'no-store',
-      }),
-    })
-  }
+  const json = context.json
 
   const success = (data: unknown, eventSeq: number) => {
     responseErrorCode = undefined
@@ -104,9 +52,6 @@ export function createCommentResponses(req: Request) {
 
   return {
     requestId,
-    coldStart,
-    recordTiming,
-    timeOperation,
     finalize,
     json,
     success,

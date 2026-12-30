@@ -1,34 +1,19 @@
-import { readShareGeneration } from '@/modules/share/store'
+import { workspaceQueryClient } from '@/lib/data/query-client'
 import type { ResumeHistoryShareOption } from '@/modules/resume/contracts/catalog-options'
 import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
 import { getShareVersionOption } from '@/modules/resume/adapters/supabase/catalog/share'
 import type { VersionDialogSelection } from '../../types'
-
-const checks = new Map<string, ReturnType<typeof getShareVersionOption>>()
 
 export function checkShareVersionOption(
   ownerId: string,
   resumeId: string,
   versionId: number,
 ) {
-  const key = JSON.stringify([
-    readShareGeneration(),
-    ownerId,
-    resumeId,
-    versionId,
-  ])
-
-  const pending = checks.get(key)
-
-  if (pending) return pending
-
-  const request = getShareVersionOption(ownerId, resumeId, versionId).finally(
-    () => checks.delete(key),
-  )
-
-  checks.set(key, request)
-
-  return request
+  return workspaceQueryClient.fetchQuery({
+    queryKey: ['share-version', ownerId, resumeId, versionId],
+    queryFn: () => getShareVersionOption(ownerId, resumeId, versionId),
+    staleTime: 0,
+  })
 }
 
 function getVersionLabel(version: ResumeHistoryShareOption) {

@@ -78,14 +78,9 @@ export async function resolveResumeShareRelease(input: {
   displayName: string | null
   selection: ShareVersionSelection
   getCurrentSource: CurrentResumeShareSnapshotProvider
-  assertCurrent?: () => void
 }): Promise<ResolvedResumeShareRelease> {
   if (input.selection.kind === 'current')
-    return resolveCurrentRelease(
-      input.resumeId,
-      input.getCurrentSource,
-      input.assertCurrent,
-    )
+    return resolveCurrentRelease(input.resumeId, input.getCurrentSource)
 
   const version = await getResumeVersionForShare(
     input.resumeId,

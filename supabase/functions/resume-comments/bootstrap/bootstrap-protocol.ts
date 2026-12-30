@@ -1,89 +1,91 @@
 import type {
   BootstrapRpcInput,
   BootstrapRpcResult,
+  BootstrapAccessEnvelope,
 } from './bootstrap-types.ts'
-import { isRecord } from '../../shared/review/resume-comment-schema.ts'
 import { bootstrapProtocolError } from './bootstrap-errors.ts'
-import {
-  isUuidValue,
-  isPositiveSafeInteger,
-  isDateOnly,
-  isNonNegativeSafeInteger,
-} from '../threads/validation.ts'
-import { validateBootstrapAccess } from './bootstrap-access.ts'
-import { validateBootstrapPayload } from './bootstrap-payload.ts'
+
+export function validateBootstrapAccess(
+  access: BootstrapAccessEnvelope,
+  input: BootstrapRpcInput,
+) {
+  if (
+    access?.kind !== input.p_access_kind ||
+    access.userId !== input.p_user_id ||
+    !access.scopeId ||
+    !access.versionId ||
+    (input.p_version_id !== null && input.p_version_id !== access.versionId) ||
+    (input.p_scope_id !== null && input.p_scope_id !== access.scopeId) ||
+    (access.kind === 'owner' && access.ownerUserId !== input.p_user_id) ||
+    (access.kind === 'share' &&
+      (access.shareId !== input.p_share_id ||
+        access.releaseId !== input.p_release_id ||
+        access.canManageAll))
+  )
+    return bootstrapProtocolError('invalid_access_rpc_protocol')
+
+  return access
+}
 
 export function validateBootstrapRpcResult(
-  value: unknown,
+  value: BootstrapRpcResult,
   input: BootstrapRpcInput,
 ): BootstrapRpcResult {
   if (
-    !isRecord(value) ||
-    value.protocolVersion !== 1 ||
-    (value.status !== 'ok' && value.status !== 'scope_missing')
-  ) {
+    value?.protocolVersion !== 1 ||
+    value.access?.kind !== input.p_access_kind ||
+    (value.status !== 'scope_missing' && value.status !== 'ok')
+  )
     return bootstrapProtocolError('invalid_rpc_protocol')
-  }
+
   if (value.status === 'scope_missing') {
+    const { repair } = value
+
     if (
       input.p_access_kind === 'collaborator' ||
-      !isRecord(value.access) ||
-      value.access.kind !== input.p_access_kind ||
-      (value.access.sharePasswordHash !== null &&
-        typeof value.access.sharePasswordHash !== 'string') ||
-      (input.p_access_kind === 'owner' &&
-        value.access.sharePasswordHash !== null) ||
-      !isRecord(value.repair) ||
-      !isUuidValue(value.repair.ownerUserId) ||
-      !isUuidValue(value.repair.resumeId) ||
-      !isPositiveSafeInteger(value.repair.versionId) ||
-      !isPositiveSafeInteger(value.repair.documentRevision) ||
-      !isRecord(value.repair.snapshot) ||
-      !isDateOnly(value.repair.projectionReferenceDate) ||
+      !repair?.snapshot ||
       (input.p_version_id !== null &&
-        value.repair.versionId !== input.p_version_id) ||
-      (input.p_resume_id !== null &&
-        value.repair.resumeId !== input.p_resume_id) ||
+        input.p_version_id !== repair.versionId) ||
+      (input.p_resume_id !== null && input.p_resume_id !== repair.resumeId) ||
       (input.p_access_kind === 'owner' &&
-        value.repair.ownerUserId !== input.p_user_id)
-    ) {
-      return bootstrapProtocolError('invalid_rpc_protocol')
-    }
+        input.p_user_id !== repair.ownerUserId)
+    )
+      return bootstrapProtocolError('invalid_scope_repair')
 
-    return {
-      protocolVersion: 1,
-      status: 'scope_missing',
-      access: {
-        kind: input.p_access_kind,
-        sharePasswordHash:
-          typeof value.access.sharePasswordHash === 'string'
-            ? value.access.sharePasswordHash
-            : null,
-      },
-      repair: {
-        ownerUserId: value.repair.ownerUserId,
-        resumeId: value.repair.resumeId,
-        versionId: value.repair.versionId,
-        documentRevision: value.repair.documentRevision,
-        snapshot: value.repair.snapshot,
-        projectionReferenceDate: value.repair.projectionReferenceDate,
-      },
-    }
+    return value
   }
-  if (!isNonNegativeSafeInteger(value.eventSeq))
-    return bootstrapProtocolError('invalid_rpc_protocol')
 
+  const { bootstrap, eventSeq } = value
   const access = validateBootstrapAccess(value.access, input)
 
+  if (
+    !Number.isSafeInteger(eventSeq) ||
+    bootstrap?.scope?.id !== access.scopeId ||
+    bootstrap.scope.version_id !== access.versionId ||
+    bootstrap.version?.id !== access.versionId ||
+    !Array.isArray(bootstrap.threads) ||
+    !Array.isArray(bootstrap.threadReadStates)
+  )
+    return bootstrapProtocolError('invalid_rpc_protocol')
+
+  // 评论只需要正文节点顺序，不把锚点文档或其他可访问范围透传出去。
+  const scope = {
+    ...bootstrap.scope,
+    anchor_document: {
+      nodes: bootstrap.scope.anchor_document.nodes.map(({ nodeKey }) => ({
+        nodeKey,
+      })),
+    },
+  }
+
   return {
-    protocolVersion: 1,
-    status: 'ok',
-    access,
-    bootstrap: validateBootstrapPayload(
-      value.bootstrap,
-      access,
-      value.eventSeq,
-    ),
-    eventSeq: value.eventSeq,
+    ...value,
+    bootstrap: {
+      ...bootstrap,
+      scope,
+      accessibleScopes: [
+        { ...scope, last_read_event_seq: bootstrap.lastReadEventSeq },
+      ],
+    },
   }
 }

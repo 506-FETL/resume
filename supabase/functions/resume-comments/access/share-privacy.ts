@@ -24,7 +24,6 @@ export async function loadShareCommentView(
   body: Record<string, unknown>,
 ) {
   const needsDocument = ![
-    'issue_realtime_token',
     'create_anonymous_identity',
     'mark_read',
     'mark_thread_read',
@@ -71,18 +70,9 @@ export async function loadShareCommentView(
 
   if (
     !policy.allow_comments &&
-    ![
-      'bootstrap_scope',
-      'list_events',
-      'list_threads',
-      'issue_realtime_token',
-      'mark_read',
-      'mark_thread_read',
-    ].includes(op)
+    !['bootstrap_scope', 'mark_read', 'mark_thread_read'].includes(op)
   )
     throw new CommentApiError('comments_disabled', '当前分享已关闭评论', 403)
-
-  if (op === 'issue_realtime_token') return null
 
   const view = createShareCommentView(
     policy,

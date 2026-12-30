@@ -58,7 +58,15 @@ function setup(access: CommentAccessContext = owner) {
   const { client, prepareActor } = createCommentSession(access)
   const invalidateAccess = vi.fn()
   const beforeWrite = vi.fn(async () => {})
-  const context = { store, client, prepareActor, invalidateAccess, beforeWrite }
+
+  const context = {
+    store,
+    client,
+    prepareActor,
+    refreshThreads: async () => {},
+    invalidateAccess,
+    beforeWrite,
+  }
 
   const { result } = renderHook(useCommentActions, {
     wrapper: ({ children }) => (
@@ -75,109 +83,83 @@ function setup(access: CommentAccessContext = owner) {
   }
 }
 
-test.each(['http', 'realtime'])(
-  '%s 先确认新线程时，刷新、回声、迟到回执保留唯一正文、头像和渲染标识',
-  async (first) => {
-    const { state, actions, body, fetch, beforeWrite } = setup()
+test('服务端确认前保留选区和草稿，确认后展示一次，旧快照不回退', async () => {
+  const { state, actions, body, fetch, beforeWrite } = setup()
+  let finish!: (r: Response) => void
 
-    const receipt = {
-      thread: created,
-      event,
-      counts: { ...counts, unresolved: 2 },
-    }
+  fetch.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve
+    }),
+  )
 
-    let settle!: (r: Response) => void
+  state().setSelection(selection)
+  state().setDraft('new-thread', comment.body)
 
-    fetch.mockReturnValueOnce(
-      new Promise((resolve) => {
-        settle = resolve
+  let task!: ReturnType<ReturnType<typeof actions>['createThread']>
+
+  act(() => {
+    task = actions().createThread(comment.body)
+  })
+
+  await waitFor(() => expect(fetch).toHaveBeenCalledOnce())
+  expect(beforeWrite).toHaveBeenCalledOnce()
+  expect(state().selection).toBe(selection)
+  expect(state().draftsByThreadKey['new-thread']).toBe(comment.body)
+  expect(state().orderedThreadIds).toEqual(['thread'])
+  expect(state().pendingEntities['new-thread']).toBe(true)
+
+  expect(body()).toMatchObject({
+    op: 'create_thread',
+    requestId: expect.any(String),
+    documentHash: 'doc',
+    anchor: { createdAtContentHash: 'doc' },
+  })
+
+  await act(async () => {
+    finish(
+      response({
+        thread: created,
+        event,
+        counts: { ...counts, unresolved: 2 },
       }),
     )
 
-    state().setSelection(selection)
-    state().setDraft('new-thread', comment.body)
+    await task
+  })
 
-    const pending = (await act(() => actions().createThread(comment.body)))!
-    const { threadId, commentId, requestId } = pending
+  state().replaceScope(bootstrap())
+  expect(state().selection).toBeNull()
+  expect(state().draftsByThreadKey).toEqual({})
+  expect(state().pendingEntities).toEqual({})
+  expect([...state().orderedThreadIds].sort()).toEqual(['new', 'thread'])
+  expect(state().activeThreadId).toBe('new')
+  expect(state().threadReadStateById.new.lastReadEventSeq).toBe(9)
 
-    expect(state().selection).toBeNull()
-    expect(state().draftsByThreadKey).toEqual({})
+  expect(
+    getUnreadCommentThreadIds(
+      state().threadReadStateById,
+      state().lastReadEventSeq,
+    ),
+  ).toEqual(['thread'])
+})
 
-    expect(state().threadsById[threadId].comments[0]).toMatchObject({
-      author: { displayName: '小林', avatarUrl: 'data:,' },
-      delivery: { state: 'sending' },
-    })
-
-    expect(state().orderedThreadIds[0]).toBe(threadId)
-    expect(beforeWrite).toHaveBeenCalledOnce()
-
-    expect(body()).toMatchObject({
-      op: 'create_thread',
-      requestId,
-      documentHash: 'doc',
-      anchor: { createdAtContentHash: 'doc' },
-    })
-
-    state().replaceScope(bootstrap())
-    expect(state().threadsById[threadId]).toBeDefined()
-
-    const echo = async () => {
-      fetch.mockResolvedValueOnce(
-        response({
-          hasMore: false,
-          throughEventSeq: 9,
-          threads: [created],
-          events: [{ ...event, client_request_id: requestId }],
-        }),
-      )
-
-      await act(() => actions().refreshThreads())
-    }
-
-    if (first === 'realtime') await echo()
-
-    settle(response(receipt))
-    await waitFor(() => expect(state().counts.unresolved).toBe(2))
-
-    if (first === 'http') await echo()
-
-    expect(state().pendingCreationsByRequestId).toEqual({})
-    expect(state().events).toHaveLength(1)
-    expect([...state().orderedThreadIds].sort()).toEqual(['new', 'thread'])
-    expect(state().activeThreadId).toBe('new')
-    expect(state().commentRenderKeys[id]).toBe(commentId)
-    expect(state().threadReadStateById.new.lastReadEventSeq).toBe(9)
-
-    expect(
-      getUnreadCommentThreadIds(
-        state().threadReadStateById,
-        state().lastReadEventSeq,
-      ),
-    ).toEqual(['thread'])
-  },
-)
-
-test('回复失败只保留一份可重试正文，重试沿用请求号和原父评论，换版本时清除渲染标识', async () => {
+test('回复失败只保留一份可重试正文，重试沿用请求号和原父评论', async () => {
   const { actions, state, fetch, target, body } = setup()
 
   fetch.mockResolvedValueOnce(failure('unexpected', '稍后重试'))
 
-  const pending = (await act(() => actions().createReply(target, '补充一条')))!
+  const key = 'reply:thread:root'
+
+  state().setDraft(key, '补充一条')
+
   const comments = () => state().threadsById.thread.comments
 
-  await waitFor(() => expect(comments()[1].delivery?.state).toBe('failed'))
-  expect(await actions().createReply(target, '重复')).toBeNull()
-  expect(comments()[1].delivery?.errorMessage).toBe('稍后重试')
-
-  const failed = comments()[1]
-
-  state().replaceThreads({ ...bootstrap(), events: [] })
-  expect(comments()[1]).toEqual(failed)
+  await act(() => actions().createReply(target, '补充一条'))
+  expect(actions().errorMessage).toBe('稍后重试')
   state().replaceScope(bootstrap())
-  expect(comments()[1]).toEqual(failed)
-  expect(fetch).toHaveBeenCalledOnce()
-  expect(comments()).toHaveLength(2)
-  expect(comments()[1].body).toBe('补充一条')
+  expect(state().draftsByThreadKey[key]).toBe('补充一条')
+  expect(comments()).toHaveLength(1)
 
   const reply = { ...comment, id: 'reply', parent_id: id, body: '补充一条' }
 
@@ -195,7 +177,7 @@ test('回复失败只保留一份可重试正文，重试沿用请求号和原�
     }),
   )
 
-  await act(() => actions().retryPendingCreation(pending.requestId))
+  await act(() => actions().createReply(target, '补充一条'))
   expect(body(1)).toEqual(body())
 
   expect(body()).toMatchObject({
@@ -205,12 +187,10 @@ test('回复失败只保留一份可重试正文，重试沿用请求号和原�
   })
 
   expect(comments().map((c) => c.id)).toEqual([id, 'reply'])
-  expect(state().commentRenderKeys.reply).toBe(pending.commentId)
-  state().beginScopeSwitch()
-  expect(state().commentRenderKeys).toEqual({})
+  expect(state().draftsByThreadKey[key]).toBeUndefined()
 })
 
-test('换版后拒绝旧选区，已关闭评论的分享不能发起写请求，失败草稿可放弃', async () => {
+test('换版后拒绝旧选区，已关闭评论的分享不能发起写请求，失败保留原选区', async () => {
   const { state, actions, fetch } = setup({ ...share, commentsEnabled: false })
 
   await act(() =>
@@ -224,13 +204,9 @@ test('换版后拒绝旧选区，已关闭评论的分享不能发起写请求�
   expect(actions().errorMessage).toContain('切换')
   state().setSelection(selection)
 
-  const pending = (await act(() => actions().createThread('不可发送')))!
-
-  expect(
-    state().threadsById[pending.threadId].comments[0].delivery,
-  ).toMatchObject({ state: 'failed', errorMessage: '当前分享已关闭评论' })
-
-  actions().discardPendingCreation(pending.requestId)
+  expect(await act(() => actions().createThread('不可发送'))).toBeNull()
+  expect(actions().errorMessage).toBe('当前分享已关闭评论')
+  expect(state().selection).toBe(selection)
   expect(state().activeThreadId).toBeNull()
   expect(state().orderedThreadIds).toEqual(['thread'])
   expect(fetch).not.toHaveBeenCalled()
@@ -254,7 +230,7 @@ test('匿名首次发送创建身份并携带到后续请求，分享过期通�
   expect(body(1).anonymous).toEqual({ id, secret: body().anonymousSecret })
 })
 
-test('编辑先显示新正文，失败回滚保留草稿，再次提交用回执正文替换并清草稿', async () => {
+test('编辑确认前显示原文，失败保留草稿，再次提交用回执正文替换并清草稿', async () => {
   const { state, actions, fetch, target } = setup()
   const key = 'edit:' + id
 
@@ -267,7 +243,7 @@ test('编辑先显示新正文，失败回滚保留草稿，再次提交用回�
   await act(async () => {
     const edit = actions().editComment(target, id, '本地文字')
 
-    expect(current()).toBe('本地文字')
+    expect(current()).toBe(comment.body)
     await edit
   })
 

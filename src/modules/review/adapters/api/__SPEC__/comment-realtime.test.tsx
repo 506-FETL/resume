@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
+import { onlineManager } from '@tanstack/react-query'
+import { workspaceQueryClient } from '@/lib/data/query-client'
 import type { ReactNode } from 'react'
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { deferred } from '../../../../../../tests/support/vitest/deferred'
 import user, { type SupabaseUser } from '@/modules/identity/store'
-import { ResumeCommentClient } from '../client'
 import type { CommentAccessContext } from '../../../contracts/protocol'
-import { ResumeCommentRealtimeSubscription } from '../realtime'
 import { ResumeCommentProvider } from '@/modules/review/flows/threads/comment-provider'
 import { useResumeCommentContext } from '@/modules/review/flows/threads/comment-context'
 import { useCommentActions } from '@/modules/review/flows/threads/hooks/use-comment-actions'
@@ -16,7 +15,6 @@ import {
   owner,
   share,
   raw,
-  realtime,
   network,
   response,
   failure,
@@ -35,20 +33,6 @@ const sdk = vi.hoisted(() => ({
 
 vi.mock('@/lib/transport/supabase/client', () => ({ default: sdk }))
 
-const cache = vi.hoisted(() => ({
-  remove: vi.fn(),
-  change: vi.fn(),
-  read: vi.fn(),
-}))
-
-vi.mock('../cache-storage', () => ({
-  cacheStorage: {
-    open: async () => cache,
-    now: Date.now,
-    local: () => localStorage,
-  },
-}))
-
 vi.mock('../client/transport/auth-token', () => ({
   getCommentAuthToken: async () =>
     user.getState().currentUser ? 'session' : null,
@@ -60,11 +44,15 @@ vi.mock('../client/transport/auth-token', () => ({
 beforeEach(() => {
   vi.clearAllMocks()
   vi.useFakeTimers()
+  workspaceQueryClient.mount()
   user.getState().setCurrentUser({ id: 'me' } as SupabaseUser)
 })
 
 afterEach(() => {
   user.getState().setCurrentUser(null)
+  workspaceQueryClient.unmount()
+  workspaceQueryClient.clear()
+  onlineManager.setOnline(true)
   vi.useRealTimers()
   vi.unstubAllGlobals()
   localStorage.clear()
@@ -83,7 +71,7 @@ function channel(index = 0) {
   }
 }
 
-async function flush(ms = 0) {
+async function flush(ms = 3) {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(ms)
   })
@@ -130,105 +118,12 @@ async function start(
   }
 }
 
-test.each([{ kind: 'owner', versionId: 3 } as const, share])(
-  '$kind 首次鉴权失败后凭据恢复会重新加载并订阅',
-  async (access) => {
-    const { fetch, body, state, unmount } = await start(
-      access,
-      access.kind === 'share'
-        ? async () => ({ ...share, accessToken: 'new' })
-        : undefined,
-      failure('unauthorized'),
-    )
-
-    expect(state().lastError).toBe('unauthorized')
-    expect(sdk.channel).not.toHaveBeenCalled()
-    expect(cache.read).not.toHaveBeenCalled()
-    fetch.mockResolvedValueOnce(response(raw, 8))
-
-    if (access.kind === 'owner')
-      sdk.auth.onAuthStateChange.mock.calls[0][0]('TOKEN_REFRESHED', {
-        access_token: 'new',
-      })
-
-    await flush(60_000)
-    expect(sdk.channel).toHaveBeenCalledOnce()
-    expect(body(1).op).toBe('bootstrap_scope')
-
-    if (access.kind === 'share') expect(body(1).accessToken).toBe('new')
-
-    expect(state().orderedThreadIds).toEqual(['thread'])
-    expect(state().lastError).toBeNull()
-    unmount()
-  },
-)
-
-test('本地缓存删除失败不阻塞在线增量和后续通知', async () => {
-  const { fetch, state, unmount } = await start(owner)
-
-  cache.remove.mockRejectedValueOnce(new Error('IndexedDB 不可用'))
-
-  fetch.mockResolvedValueOnce(
-    response({
-      hasMore: false,
-      throughEventSeq: 9,
-      events: [{ type: 'thread_deleted', event_seq: 9, thread_id: 'thread' }],
-    }),
-  )
-
-  channel().status('SUBSCRIBED')
-  await flush()
-  expect(cache.remove).toHaveBeenCalledWith('version:3:principal:owner:me')
-  expect(state().orderedThreadIds).toEqual([])
-  expect(state().connection).toBe('live')
-
-  fetch.mockResolvedValueOnce(
-    response(
-      {
-        hasMore: false,
-        throughEventSeq: 10,
-        events: [{ type: 'document_synced', event_seq: 10 }],
-      },
-      10,
-    ),
-  )
-
-  channel().broadcast(10)
-  await flush()
-  expect(state().lastEventSeq).toBe(10)
-  unmount()
-})
-
-test('分享增量刷新和讨论不可见都不清理同账号的协作正文缓存', async () => {
-  const { fetch, state, actions, unmount } = await start()
-
-  fetch
-    .mockResolvedValueOnce(
-      response({
-        hasMore: false,
-        throughEventSeq: 9,
-        events: [{ type: 'document_synced', event_seq: 9 }],
-      }),
-    )
-    .mockResolvedValueOnce(failure('not_found'))
-
-  await act(() => actions.refreshThreads())
-  expect(state().lastEventSeq).toBe(9)
-
-  expect(
-    await act(() => actions.deleteComment(state().threadsById.thread, id)),
-  ).toBe(true)
-
-  expect(cache.remove).not.toHaveBeenCalled()
-  unmount()
-})
-
 test.each([
   { loggedIn: true, anonymous: false },
   { loggedIn: true, anonymous: true },
   { loggedIn: false, anonymous: true },
 ])(
-  '分享确认删除只清理已登录者同版本的协作缓存，登录 $loggedIn，匿名留言 $anonymous',
+  '分享删除留言使用当前身份，登录 $loggedIn，匿名留言 $anonymous',
   async ({ loggedIn, anonymous }) => {
     if (!loggedIn) user.getState().setCurrentUser(null)
     if (anonymous)
@@ -277,118 +172,9 @@ test.each([
 
     await flush()
 
-    if (loggedIn)
-      expect(cache.remove).toHaveBeenCalledExactlyOnceWith(
-        'version:3:principal:user:me',
-      )
-    else expect(cache.remove).not.toHaveBeenCalled()
-
     unmount()
   },
 )
-
-test('删除讨论的回执不等待本地缓存清理', async () => {
-  const { fetch, state, actions, unmount } = await start(owner)
-  const pending = deferred<void>()
-
-  cache.remove.mockReturnValueOnce(pending.promise)
-  fetch.mockResolvedValueOnce(failure('not_found'))
-
-  const confirmed = vi.fn()
-
-  await act(async () => {
-    actions.deleteThread(state().threadsById.thread).then(confirmed)
-    await vi.advanceTimersByTimeAsync(0)
-  })
-
-  pending.resolve()
-  expect(cache.remove).toHaveBeenCalledWith('version:3:principal:owner:me')
-  expect(confirmed).toHaveBeenCalledWith(true)
-  unmount()
-})
-
-test('首次订阅补齐缺口、忽略重复通知，协议变化重新初始化，断线重订阅且旧通知失效', async () => {
-  const { fetch, body, state, unmount } = await start()
-  const live = channel()
-
-  fetch.mockResolvedValueOnce(
-    response({
-      hasMore: false,
-      throughEventSeq: 9,
-      events: [{ type: 'thread_deleted', event_seq: 9, thread_id: 'thread' }],
-    }),
-  )
-
-  live.status('SUBSCRIBED')
-  await flush()
-  expect(body(1)).toMatchObject({ op: 'list_events', afterEventSeq: 8 })
-  expect(state().connection).toBe('live')
-  expect(state().orderedThreadIds).toEqual([])
-  expect(state().threadReadStateById).toEqual({})
-  live.broadcast(9)
-  await flush()
-  expect(fetch).toHaveBeenCalledTimes(2)
-
-  fetch
-    .mockResolvedValueOnce(response(raw, 10))
-    .mockResolvedValueOnce(
-      response({ events: [], hasMore: false, throughEventSeq: 10 }, 10),
-    )
-
-  live.broadcast(10, 'comment_replied', 2)
-  await flush()
-  expect(body(2).op).toBe('bootstrap_scope')
-  expect(sdk.channel).toHaveBeenCalledTimes(1)
-  window.dispatchEvent(new Event('offline'))
-  expect(state().connection).toBe('offline')
-  live.broadcast(12)
-  fetch.mockResolvedValueOnce(response(raw, 12))
-  window.dispatchEvent(new Event('online'))
-  await flush()
-  expect(body(3)).toMatchObject({ op: 'list_events', afterEventSeq: 10 })
-  expect(body(4).op).toBe('bootstrap_scope')
-  expect(sdk.channel).toHaveBeenCalledTimes(2)
-  unmount()
-  expect(sdk.removeChannel).toHaveBeenCalledTimes(2)
-})
-
-test('补齐断线事件失败后延时重试，进入离线状态时取消等待', async () => {
-  const { fetch, state } = await start()
-  const live = channel()
-
-  fetch.mockResolvedValueOnce(failure('unexpected')).mockResolvedValueOnce(
-    response(
-      {
-        hasMore: false,
-        throughEventSeq: 11,
-        events: [{ event_seq: 11, type: 'document_synced' }],
-      },
-      11,
-    ),
-  )
-
-  live.status('SUBSCRIBED')
-  await flush(999)
-  expect(state().connection).toBe('offline')
-  expect(fetch).toHaveBeenCalledTimes(2)
-  await flush(1)
-  expect(state().connection).toBe('live')
-  expect(state().lastEventSeq).toBe(11)
-  live.status('SUBSCRIBED')
-  await flush()
-  live.status('TIMED_OUT')
-  await flush(2000)
-  expect(fetch).toHaveBeenCalledTimes(4)
-})
-
-test('分享或协作已在刷新授权时评论正常连接不会重复续期', async () => {
-  const refresh = vi.fn(async () => share)
-  const { unmount } = await start(share, refresh)
-
-  await flush(61_000)
-  expect(refresh).not.toHaveBeenCalled()
-  unmount()
-})
 
 test('版本更新终止旧连接并保留草稿，后续上线事件不会复活旧分享', async () => {
   const { fetch, invalid, state } = await start(share, async () => ({
@@ -423,11 +209,12 @@ test.each(['comments_disabled', 'share_unavailable'])(
     if (code === 'comments_disabled') {
       expect(state().accessState).toBe('read_only')
 
-      fetch.mockResolvedValueOnce(
-        response({ events: [], hasMore: false, throughEventSeq: 9 }, 9),
-      )
+      fetch.mockResolvedValueOnce(response(raw, 9))
 
       await flush(55000)
+      expect(fetch).toHaveBeenCalledTimes(2)
+      channel().broadcast(9, 'settings_changed')
+      await flush()
       expect(state().accessState).toBe('active')
       expect(fetch).toHaveBeenCalledTimes(3)
     } else {
@@ -442,9 +229,7 @@ test('未授权后仅在用户令牌刷新时恢复，卸载后释放订阅', as
 
   fetch
     .mockResolvedValueOnce(failure('unauthorized'))
-    .mockResolvedValueOnce(
-      response({ events: [], hasMore: false, throughEventSeq: 9 }, 9),
-    )
+    .mockResolvedValueOnce(response(raw, 9))
 
   channel().status('SUBSCRIBED')
   await flush(3000)
@@ -454,7 +239,7 @@ test('未授权后仅在用户令牌刷新时恢复，卸载后释放订阅', as
 
   onAuth.mock.calls[0][0]('TOKEN_REFRESHED', { access_token: 'new' })
   await flush()
-  expect(state().connection).toBe('live')
+  expect(state().connection).toBe('connecting')
   expect(state().lastError).toBeNull()
   unmount()
 
@@ -463,139 +248,91 @@ test('未授权后仅在用户令牌刷新时恢复，卸载后释放订阅', as
   ).toHaveBeenCalledOnce()
 })
 
-test('过期频道按退避续期，同名频道不重复订阅，销毁后忽略迟到的续期结果', async () => {
-  const { fetch } = network()
+test('通知与断线重连重读当前可见范围，不回放旧事件，不覆盖草稿', async () => {
+  const { fetch, body, state, unmount } = await start(owner)
 
-  const subscription = new ResumeCommentRealtimeSubscription(
-    new ResumeCommentClient(owner),
-  )
+  state().setDraft('new-thread', '未发送')
+  fetch.mockResolvedValueOnce(response(raw, 9))
 
-  const callbacks = {
-    onInvalidation: vi.fn(),
-    onProtocolMismatch: vi.fn(),
-    onStatusChange: vi.fn(),
-  }
+  const updates = channel()
 
-  const expired = { ...realtime, expiresAt: new Date(0).toISOString() }
-
-  subscription.connect(expired, callbacks)
-
-  let release!: (r: Response) => void
-
-  fetch
-    .mockResolvedValueOnce(failure('unexpected'))
-    .mockResolvedValueOnce(response({ scopeRealtime: expired }))
-    .mockReturnValueOnce(
-      new Promise((resolve) => {
-        release = resolve
-      }),
-    )
-
-  await flush(1000)
-  expect(callbacks.onStatusChange).toHaveBeenLastCalledWith('offline')
-  await flush(2000)
-  expect(sdk.channel).toHaveBeenCalledOnce()
-  await flush(4000)
-  expect(fetch).toHaveBeenCalledTimes(3)
-  subscription.disconnect()
-  release(response({ scopeRealtime: { ...realtime, topic: 'new' } }))
+  updates.status('SUBSCRIBED')
   await flush()
-  expect(sdk.channel).toHaveBeenCalledOnce()
-  expect(vi.getTimerCount()).toBe(0)
-})
-
-test('协作者权限以会话隔离，资料读取失败后重连时以新访问令牌重新引导', async () => {
-  const access = {
-    kind: 'collaborator',
-    role: 'viewer',
-    userId: 'other',
-    sessionId: 'first',
-    resumeId: 'resume',
-    versionId: 3,
-    accessToken: 'local',
-  } as const
-
-  const { fetch, body } = network()
-
-  fetch.mockResolvedValueOnce(failure('unexpected'))
-
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <ResumeCommentProvider access={access}>{children}</ResumeCommentProvider>
-  )
-
-  const { result, unmount } = renderHook(useResumeCommentContext, { wrapper })
-
-  await flush()
-
-  expect(body()).toMatchObject({
-    accessKind: 'collaborator',
-    accessToken: 'local',
-    versionId: 3,
-  })
-
-  expect(body()).not.toHaveProperty('sessionId')
-  expect(result.current.store.getState().lastError).toBe('unexpected')
-  result.current.client.setAccessContext({ ...access, accessToken: 'rotated' })
-  fetch.mockResolvedValueOnce(response(raw, 8))
-  window.dispatchEvent(new Event('online'))
-  await flush()
-  expect(body(1).accessToken).toBe('rotated')
-  expect(result.current.store.getState().scope?.id).toBe('scope')
-  unmount()
-})
-
-test('频道切换释放旧订阅，拒绝无效序号，旧频道迟到消息不能触发新回调', () => {
-  const subscription = new ResumeCommentRealtimeSubscription(
-    new ResumeCommentClient(owner),
-  )
-
-  const callbacks = {
-    onInvalidation: vi.fn(),
-    onProtocolMismatch: vi.fn(),
-    onStatusChange: vi.fn(),
-  }
-
-  subscription.connect(realtime, callbacks)
-
-  const old = channel()
-
-  old.broadcast(-1)
-  expect(callbacks.onProtocolMismatch).toHaveBeenCalledOnce()
-  subscription.connect({ ...realtime, topic: 'other' }, callbacks)
-  expect(sdk.removeChannel).toHaveBeenCalledOnce()
-  old.broadcast(3)
-  expect(callbacks.onInvalidation).not.toHaveBeenCalled()
-  channel(1).broadcast(5)
-
-  expect(callbacks.onInvalidation).toHaveBeenCalledWith({
-    schemaVersion: 1,
-    type: 'comment_replied',
-    eventSeq: 5,
-  })
-
-  subscription.disconnect()
-})
-
-test('离线首次进入分享不读取缓存，恢复联网后同一轮连续订阅状态合并补齐', async () => {
-  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
-  const { fetch, unmount, state } = await start()
-
-  expect(fetch).not.toHaveBeenCalled()
-  expect(state().connection).toBe('offline')
-  online.mockReturnValue(true)
-  window.dispatchEvent(new Event('online'))
-  await flush()
+  expect(body(1).op).toBe('bootstrap_scope')
+  expect(state().lastEventSeq).toBe(9)
+  updates.broadcast(9)
+  expect(fetch).toHaveBeenCalledTimes(2)
 
   fetch.mockResolvedValueOnce(
-    response({ events: [], hasMore: false, throughEventSeq: 8 }, 8),
+    response({ ...raw, threads: [], threadReadStates: [] }, 519),
   )
 
-  const live = channel()
-
-  live.status('SUBSCRIBED')
-  live.status('SUBSCRIBED')
+  updates.broadcast(519)
   await flush()
-  expect(fetch).toHaveBeenCalledTimes(2)
-  expect(state().connection).toBe('live')
+  expect(state().threadsById).toEqual({})
+  expect(state().draftsByThreadKey['new-thread']).toBe('未发送')
+  updates.status('CHANNEL_ERROR')
+  expect(state().connection).toBe('offline')
+  fetch.mockResolvedValueOnce(response(raw, 520))
+  updates.status('SUBSCRIBED')
+  await flush()
+  expect(state().threadsById.thread).toBeTruthy()
+  expect(fetch).toHaveBeenCalledTimes(4)
   unmount()
+  updates.broadcast(521)
+  expect(fetch).toHaveBeenCalledTimes(4)
+  expect(sdk.removeChannel).toHaveBeenCalledOnce()
+})
+
+test('离线进入不读旧正文，重新联网后加载，长期在线不轮询', async () => {
+  onlineManager.setOnline(false)
+
+  const { fetch, state, unmount } = await start()
+
+  expect(fetch).not.toHaveBeenCalled()
+  expect(state().scope).toBeNull()
+  expect(state().connection).toBe('offline')
+  onlineManager.setOnline(true)
+  await flush()
+  expect(state().scope?.id).toBe('scope')
+  await flush(900_000)
+  expect(fetch).toHaveBeenCalledOnce()
+  unmount()
+})
+
+test('网络故障按查询策略重试，协议异常重新读完整快照', async () => {
+  const { fetch, state, unmount } = await start(
+    owner,
+    undefined,
+    failure('unexpected'),
+  )
+
+  fetch.mockResolvedValueOnce(response(raw, 8))
+  await flush(1200)
+  expect(state().scope?.id).toBe('scope')
+  fetch.mockResolvedValueOnce(response(raw, 9))
+  channel().broadcast(10, 'thread_created', 2)
+  await flush()
+  expect(state().lastEventSeq).toBe(9)
+  unmount()
+})
+
+test('同一版本的不同分享链接不共用评论，两次卸载后不保留正文缓存', async () => {
+  const first = await start(share)
+
+  const second = await start(
+    { ...share, shareId: 'another' },
+    undefined,
+    response({ ...raw, threads: [] }, 8),
+  )
+
+  expect(first.state().threadsById.thread).toBeTruthy()
+  expect(second.state().threadsById).toEqual({})
+  first.unmount()
+  second.unmount()
+  await flush(10)
+
+  expect(
+    workspaceQueryClient.getQueriesData({ queryKey: ['comments'] }),
+  ).toEqual([])
 })

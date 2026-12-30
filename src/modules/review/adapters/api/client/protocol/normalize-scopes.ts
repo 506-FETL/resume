@@ -83,7 +83,6 @@ export function normalizeRealtimeAccess(value: unknown): CommentRealtimeAccess {
 
   return {
     topic: String(access.topic ?? ''),
-    expiresAt: String(access.expiresAt ?? ''),
   }
 }
 

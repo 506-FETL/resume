@@ -10,12 +10,6 @@ export interface CreationSettings {
   password: string | null
 }
 
-export interface PublicationScope {
-  ownerId: string
-  generation: number
-  assertCurrent(ownerId?: string): void
-}
-
 export type PublicationWrite = {
   ownerId: string
   operationId: string

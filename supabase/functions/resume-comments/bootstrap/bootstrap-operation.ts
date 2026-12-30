@@ -1,10 +1,8 @@
 import type { AdminClient } from '../types.ts'
-import type { CommentTimeOperation } from './bootstrap-types.ts'
-import type { SupabaseAuthMode } from '../../shared/auth/supabase-auth.ts'
 import { buildBootstrapInput } from './bootstrap-input.ts'
 import {
   bootstrapResumeComments,
-  assertCurrentSharePasswordGeneration,
+  assertResolvedSharePasswordGeneration,
   repairBootstrapScope,
 } from './bootstrap-rpc.ts'
 import { bootstrapProtocolError } from './bootstrap-errors.ts'
@@ -16,113 +14,72 @@ export async function handleBootstrapScope({
   userId,
   body,
   tokenSecret,
-  collaboratorSecret,
   anonymousPepper,
   realtimeSecret,
-  timeOperation,
   json,
-  coldStart,
-  authMode,
 }: {
   admin: AdminClient
   userId: string | null
   body: Record<string, unknown>
   tokenSecret: string
-  collaboratorSecret: string
   anonymousPepper: string
   realtimeSecret: string
-  timeOperation: CommentTimeOperation
   json: (body: unknown, status?: number) => Response
-  coldStart: boolean
-  authMode: SupabaseAuthMode
 }): Promise<Response> {
-  const bootstrapInput = await timeOperation('access_token', () =>
-    buildBootstrapInput({
-      userId,
-      body,
-      tokenSecret,
-      collaboratorSecret,
-      anonymousPepper,
-    }),
-  )
+  const { rpcInput, shareTokenSecret } = await buildBootstrapInput({
+    userId,
+    body,
+    tokenSecret,
+    anonymousPepper,
+  })
 
-  // 数据库在同一事务内锁定并检查会话、角色和成员租约。
-  let rpcInput = bootstrapInput.rpcInput
-  let repaired = false
+  async function load(input: typeof rpcInput) {
+    const result = await bootstrapResumeComments(admin, input)
 
-  let result = await timeOperation('rpc', () =>
-    bootstrapResumeComments(admin, rpcInput),
-  )
+    await assertResolvedSharePasswordGeneration({
+      input,
+      sharePasswordHash: result.access.sharePasswordHash,
+      tokenSecret: shareTokenSecret,
+    })
 
-  await timeOperation('access_token', () =>
-    assertCurrentSharePasswordGeneration({
-      result,
-      input: rpcInput,
-      tokenSecret: bootstrapInput.shareTokenSecret,
-    }),
-  )
+    return result
+  }
 
-  if (
-    result.status === 'scope_missing' &&
-    (rpcInput.p_access_kind === 'owner' || rpcInput.p_access_kind === 'share')
-  ) {
-    const repairEnvelope = result.repair
+  let result = await load(rpcInput)
 
-    const canonicalScopeId = await timeOperation('repair', () =>
-      repairBootstrapScope(admin, repairEnvelope),
-    )
+  // 历史版本可能还没有评论范围。按该版本快照补建后，重新核实分享权限。
+  if (result.status === 'scope_missing') {
+    const id = await repairBootstrapScope(admin, result.repair)
 
-    repaired = true
-
-    if (rpcInput.p_access_kind === 'share') {
-      rpcInput = { ...rpcInput, p_scope_id: canonicalScopeId }
-    }
-
-    result = await timeOperation('rpc', () =>
-      bootstrapResumeComments(admin, rpcInput),
-    )
-
-    await timeOperation('access_token', () =>
-      assertCurrentSharePasswordGeneration({
-        result,
-        input: rpcInput,
-        tokenSecret: bootstrapInput.shareTokenSecret,
-      }),
+    result = await load(
+      rpcInput.p_access_kind === 'share'
+        ? { ...rpcInput, p_scope_id: id }
+        : rpcInput,
     )
   }
+
   if (result.status !== 'ok')
     return bootstrapProtocolError('scope_missing_after_repair')
 
+  const { bootstrap, access, eventSeq } = result
+
   const view =
-    result.access.kind === 'share'
-      ? await loadShareCommentView(
-          admin,
-          result.access,
-          'bootstrap_scope',
-          body,
-        )
+    access.kind === 'share'
+      ? await loadShareCommentView(admin, access, 'bootstrap_scope', body)
       : null
 
-  const payload = view ? view.project(result.bootstrap) : result.bootstrap
-
-  const scopeRealtime = await timeOperation('realtime_token', () =>
-    deriveScopeRealtimeTopic({
-      scopeId: result.bootstrap.scope.id,
-      versionId: result.access.versionId,
-      secret: realtimeSecret,
-    }),
-  )
-
-  const bootstrapResponse = json({
-    ok: true,
-    protocolVersion: 1,
-    meta: { authMode, repair: repaired, coldStart },
-    data: { ...payload, scopeRealtime },
-    eventSeq: result.eventSeq,
+  const scopeRealtime = await deriveScopeRealtimeTopic({
+    scopeId: bootstrap.scope.id,
+    versionId: access.versionId,
+    secret: realtimeSecret,
   })
 
-  bootstrapResponse.headers.set('X-Comment-Auth-Mode', authMode)
-  bootstrapResponse.headers.set('X-Comment-Scope-Repair', String(repaired))
+  const payload = view ? view.project(bootstrap) : bootstrap
 
-  return bootstrapResponse
+  return json({
+    ok: true,
+    protocolVersion: 1,
+    data: { ...payload, scopeRealtime },
+    eventSeq,
+  })
 }

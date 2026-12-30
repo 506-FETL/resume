@@ -40,7 +40,6 @@ export async function insertShareRelease(
   resumeId: string,
   release: ResolvedResumeShareRelease | PreparedFreeze,
   policy: CreationSettings & { token: string } & PublicationWrite,
-  assertCurrent: (ownerId?: string) => void,
 ) {
   if (!policy.ownerId || !policy.operationId)
     throw new ShareInsertRejected('缺少分享操作标识，请重新打开分享')
@@ -51,7 +50,8 @@ export async function insertShareRelease(
 
   if (!session?.access_token) throw new ShareInsertRejected('用户未登录')
 
-  assertCurrent(session.user.id)
+  if (session.user.id !== policy.ownerId)
+    throw new ShareInsertRejected('登录状态已变更，请重新加载')
 
   const command = {
     p_operation_id: policy.operationId,
@@ -96,8 +96,6 @@ export async function insertShareRelease(
     if (!response.ok) throw new Error('未能确认分享结果')
 
     const data = await response.json()
-
-    assertCurrent()
 
     const record = toRecord(data.record)
 

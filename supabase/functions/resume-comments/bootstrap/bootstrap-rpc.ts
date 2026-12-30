@@ -6,6 +6,7 @@ import type {
 } from '../types.ts'
 import type {
   BootstrapRpcInput,
+  BootstrapAccessEnvelope,
   BootstrapRpcResult,
   BootstrapRepairEnvelope,
 } from './bootstrap-types.ts'
@@ -15,7 +16,11 @@ import {
   mapBootstrapRepairError,
   BootstrapInternalError,
 } from './bootstrap-errors.ts'
-import { validateBootstrapRpcResult } from './bootstrap-protocol.ts'
+import { isUuidValue } from '../threads/validation.ts'
+import {
+  validateBootstrapRpcResult,
+  validateBootstrapAccess,
+} from './bootstrap-protocol.ts'
 import {
   derivePasswordGeneration,
   timingSafeStringEqual,
@@ -24,13 +29,6 @@ import {
   CommentApiError,
   isRecord,
 } from '../../shared/review/resume-comment-schema.ts'
-import { validateBootstrapAccess } from './bootstrap-access.ts'
-import {
-  isUuidValue,
-  isPositiveSafeInteger,
-  isDateOnly,
-  isNonNegativeSafeInteger,
-} from '../threads/validation.ts'
 import { buildCommentAnchorDocument } from '../../shared/resume-comment-core.ts'
 
 export async function bootstrapResumeComments(
@@ -45,33 +43,6 @@ export async function bootstrapResumeComments(
   if (error) throw mapBootstrapRpcError(error)
 
   return validateBootstrapRpcResult(data, input)
-}
-
-export async function assertCurrentSharePasswordGeneration({
-  result,
-  input,
-  tokenSecret,
-}: {
-  result: BootstrapRpcResult
-  input: BootstrapRpcInput
-  tokenSecret: string | null
-}) {
-  if (input.p_access_kind !== 'share') return
-  if (!tokenSecret || input.p_password_generation === null)
-    return bootstrapProtocolError('invalid_share_password_context')
-
-  const currentGeneration = await derivePasswordGeneration(
-    result.access.sharePasswordHash,
-    tokenSecret,
-  )
-
-  if (!timingSafeStringEqual(currentGeneration, input.p_password_generation)) {
-    throw new CommentApiError(
-      'share_unavailable',
-      '分享访问状态已变化，请重新验证',
-      401,
-    )
-  }
 }
 
 export async function resolveCommentAccessRpc(
@@ -95,26 +66,19 @@ export async function resolveCommentAccessRpc(
     return bootstrapProtocolError('invalid_access_rpc_protocol')
   }
 
-  const envelope = validateBootstrapAccess(data.access, input)
-  const scopeValue = data.scope
+  const envelope = validateBootstrapAccess(
+    data.access as BootstrapAccessEnvelope,
+    input,
+  )
+
+  const scope = data.scope as unknown as AccessScopeRow
 
   if (
-    !isUuidValue(scopeValue.id) ||
-    scopeValue.id !== envelope.scopeId ||
-    scopeValue.kind !== 'version' ||
-    scopeValue.owner_user_id !== envelope.ownerUserId ||
-    !isUuidValue(scopeValue.resume_id) ||
-    scopeValue.version_id !== envelope.versionId ||
-    typeof scopeValue.document_hash !== 'string' ||
-    !isPositiveSafeInteger(scopeValue.document_revision) ||
-    !isDateOnly(scopeValue.projection_reference_date) ||
-    !isNonNegativeSafeInteger(scopeValue.next_event_seq) ||
-    scopeValue.archived_at !== null
-  ) {
+    scope.id !== envelope.scopeId ||
+    scope.version_id !== envelope.versionId ||
+    scope.archived_at !== null
+  )
     return bootstrapProtocolError('invalid_access_rpc_protocol')
-  }
-
-  const scope = scopeValue as unknown as AccessScopeRow
 
   const share =
     envelope.kind === 'share'

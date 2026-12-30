@@ -56,7 +56,7 @@ export function CommentComposer({
         autoFocus={autoFocus}
         value={value}
         placeholder={placeholder}
-        disabled={disabled}
+        disabled={disabled || pending}
         aria-invalid={count > COMMENT_BODY_MAX_GRAPHEMES}
         className='max-h-40 min-h-20 resize-y'
         onChange={(event) => setDraft(draftKey, event.target.value)}

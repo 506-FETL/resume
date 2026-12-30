@@ -113,21 +113,3 @@ export type BootstrapRpcResult =
       bootstrap: BootstrapPayload
       eventSeq: number
     }
-
-export type BootstrapTimingName =
-  | 'auth_anonymous'
-  | 'auth_local'
-  | 'auth_legacy'
-  | 'access_token'
-  | 'access_rpc'
-  | 'mutation_rpc'
-  | 'rpc'
-  | 'repair'
-  | 'realtime_token'
-  | 'serialize'
-  | 'edge_total'
-
-export type CommentTimeOperation = <T>(
-  name: BootstrapTimingName,
-  operation: () => PromiseLike<T>,
-) => Promise<T>

@@ -5,7 +5,6 @@ export interface ShareCommentAccess {
   context: Extract<CommentAccessContext, { kind: 'share' }>
   privacyKey: string
   scopeId: string
-  expiresAt: string
 }
 
 export function readShareCommentAccess(
@@ -26,6 +25,7 @@ export function readShareCommentAccess(
     context: {
       kind: 'share',
       accessToken: result.commentAccessToken,
+      expiresAt: result.commentAccessExpiresAt,
       shareId: result.shareId,
       releaseId: result.releaseId,
       versionId: result.versionId,
@@ -33,6 +33,5 @@ export function readShareCommentAccess(
     },
     privacyKey: `${result.shareId}:${result.commentPrivacy ?? 'legacy'}`,
     scopeId: result.commentScopeId,
-    expiresAt: result.commentAccessExpiresAt,
   }
 }

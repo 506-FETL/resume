@@ -1,6 +1,6 @@
 import type { RefObject } from 'react'
 import type { PendingCommentSelection } from '@/modules/review/ui/store/types.ts'
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useEffectEvent } from 'react'
 import { rangeToVisiblePageRects } from '@/modules/review/ui/anchors/geometry.ts'
 import { resolveCommentSelection } from '@/modules/review/ui/anchors/selection.ts'
 import { useResumeCommentContext } from '../context'
@@ -10,13 +10,6 @@ interface UseCommentSelectionOptions {
   documentHash: string
   enabled: boolean
   onInvalidSelection?: () => void
-}
-
-function getEventTargetElement(target: EventTarget | null) {
-  if (target instanceof Element) return target
-  if (target instanceof Node) return target.parentElement
-
-  return null
 }
 
 function toPendingSelection(
@@ -48,48 +41,31 @@ export function useCommentSelection({
   onInvalidSelection,
 }: UseCommentSelectionOptions) {
   const { store, client } = useResumeCommentContext()
-  const pointerSelectingRef = useRef(false)
-  const keyboardSelectingRef = useRef(false)
-  const completionArmedRef = useRef(false)
-  const interactionGenerationRef = useRef(0)
-  const evaluationFrameRef = useRef(0)
-  const stabilizationFrameRef = useRef(0)
-  const evaluationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const hidePendingSelection = useCallback(() => {
-    store.getState().setSelection(null)
-  }, [store])
 
   const clearSelection = useCallback(() => {
-    completionArmedRef.current = false
-    interactionGenerationRef.current += 1
-    hidePendingSelection()
+    store.getState().setSelection(null)
     window.getSelection()?.removeAllRanges()
-  }, [hidePendingSelection])
+  }, [store])
 
-  const evaluate = useCallback(() => {
-    if (
-      !enabled ||
-      !documentHash ||
-      pointerSelectingRef.current ||
-      keyboardSelectingRef.current
-    ) {
-      return
-    }
-
+  const evaluate = useEffectEvent(() => {
     const root = rootRef.current
     const selection = window.getSelection()
 
-    if (!root || !selection || selection.rangeCount !== 1) {
-      hidePendingSelection()
+    if (
+      !root ||
+      !selection ||
+      selection.rangeCount !== 1 ||
+      selection.isCollapsed
+    ) {
+      store.getState().setSelection(null)
 
       return
     }
 
     const range = selection.getRangeAt(0)
 
-    if (range.collapsed) {
-      hidePendingSelection()
+    if (!root.contains(range.commonAncestorContainer)) {
+      store.getState().setSelection(null)
 
       return
     }
@@ -101,233 +77,89 @@ export function useCommentSelection({
       (client.getAccessContext().kind !== 'share' ||
         store.getState().scope?.nodeOrder.includes(resolved.anchor.nodeKey))
 
-    const pending =
-      canQuote && root.contains(resolved.nodeElement)
-        ? toPendingSelection(resolved)
-        : null
-
-    if (!pending) {
-      hidePendingSelection()
-      onInvalidSelection?.()
-
-      return
-    }
+    const pending = canQuote ? toPendingSelection(resolved) : null
 
     store.getState().setSelection(pending)
-  }, [
-    client,
-    documentHash,
-    enabled,
-    hidePendingSelection,
-    onInvalidSelection,
-    rootRef,
-    store,
-  ])
+
+    if (!pending) onInvalidSelection?.()
+  })
 
   useEffect(() => {
-    if (!enabled) return
-
     const root = rootRef.current
 
-    if (!root) return
+    if (!enabled || !documentHash || !root) return
 
-    const cancelScheduledEvaluation = () => {
-      if (evaluationTimerRef.current !== null) {
-        clearTimeout(evaluationTimerRef.current)
-        evaluationTimerRef.current = null
-      }
+    const events = new AbortController()
+    let selecting: 'idle' | 'dragging' | 'done' = 'idle'
+    let timer: ReturnType<typeof setTimeout> | undefined
 
-      cancelAnimationFrame(evaluationFrameRef.current)
-      cancelAnimationFrame(stabilizationFrameRef.current)
+    function cancel() {
+      clearTimeout(timer)
+      selecting = 'idle'
+      store.getState().setSelection(null)
     }
 
-    const scheduleEvaluation = (delay = 0) => {
-      cancelScheduledEvaluation()
+    function schedule() {
+      if (selecting !== 'done') return
 
-      const generation = interactionGenerationRef.current
-
-      evaluationTimerRef.current = setTimeout(() => {
-        evaluationTimerRef.current = null
-
-        evaluationFrameRef.current = requestAnimationFrame(() => {
-          stabilizationFrameRef.current = requestAnimationFrame(() => {
-            if (
-              generation !== interactionGenerationRef.current ||
-              pointerSelectingRef.current ||
-              keyboardSelectingRef.current
-            ) {
-              return
-            }
-
-            evaluate()
-          })
-        })
-      }, delay)
+      clearTimeout(timer)
+      timer = setTimeout(() => evaluate(), 120)
     }
 
-    const beginSelectionInteraction = (kind: 'pointer' | 'keyboard') => {
-      interactionGenerationRef.current += 1
+    function start(event: PointerEvent) {
+      if ((event.target as Element).closest('[data-resume-comment-ui]')) return
 
-      if (kind === 'pointer') pointerSelectingRef.current = true
-      else keyboardSelectingRef.current = true
-
-      completionArmedRef.current = false
-      cancelScheduledEvaluation()
-      hidePendingSelection()
+      cancel()
+      selecting = 'dragging'
     }
 
-    const finishSelectionInteraction = (kind: 'pointer' | 'keyboard') => {
-      const wasSelecting =
-        kind === 'pointer'
-          ? pointerSelectingRef.current
-          : keyboardSelectingRef.current
+    function finish() {
+      if (selecting !== 'dragging') return
 
-      if (!wasSelecting) {
-        return
-      }
-      if (kind === 'pointer') pointerSelectingRef.current = false
-      else keyboardSelectingRef.current = false
-
-      completionArmedRef.current = true
-      interactionGenerationRef.current += 1
-      scheduleEvaluation(120)
+      selecting = 'done'
+      schedule()
     }
 
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = getEventTargetElement(event.target)
-
-      if (
-        !target ||
-        !root.contains(target) ||
-        target.closest('[data-resume-comment-ui]')
+    function keyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') cancel()
+      else if (
+        event.shiftKey ||
+        (event.key.toLowerCase() === 'a' && (event.metaKey || event.ctrlKey))
       ) {
-        return
-      }
-
-      beginSelectionInteraction('pointer')
-    }
-
-    const handleSelectStart = (event: Event) => {
-      const target = getEventTargetElement(event.target)
-
-      if (
-        !target ||
-        !root.contains(target) ||
-        target.closest('[data-resume-comment-ui]') ||
-        pointerSelectingRef.current ||
-        keyboardSelectingRef.current
-      ) {
-        return
-      }
-
-      // 原生选词可能在 pointerup 之后继续派发 selectstart；不能因此
-      // 重新锁定为“正在拖动”，否则再也等不到对应的 pointerup。
-      completionArmedRef.current = true
-      hidePendingSelection()
-      scheduleEvaluation(120)
-    }
-
-    const handlePointerEnd = () => {
-      finishSelectionInteraction('pointer')
-    }
-
-    const selectionKeys = new Set([
-      'ArrowLeft',
-      'ArrowRight',
-      'ArrowUp',
-      'ArrowDown',
-      'Home',
-      'End',
-      'PageUp',
-      'PageDown',
-    ])
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        pointerSelectingRef.current = false
-        keyboardSelectingRef.current = false
-        completionArmedRef.current = false
-        interactionGenerationRef.current += 1
-        cancelScheduledEvaluation()
-        hidePendingSelection()
-
-        return
-      }
-
-      const selectsAll =
-        event.key.toLowerCase() === 'a' && (event.metaKey || event.ctrlKey)
-
-      if (
-        ((event.shiftKey && selectionKeys.has(event.key)) || selectsAll) &&
-        !keyboardSelectingRef.current
-      ) {
-        beginSelectionInteraction('keyboard')
+        cancel()
+        selecting = 'dragging'
       }
     }
 
-    const handleKeyUp = (event: KeyboardEvent) => {
-      if (
-        event.key === 'Shift' ||
-        (keyboardSelectingRef.current && !event.shiftKey)
-      )
-        finishSelectionInteraction('keyboard')
-    }
+    root.addEventListener('pointerdown', start, { signal: events.signal })
 
-    const handleSelectionChange = () => {
-      if (pointerSelectingRef.current || keyboardSelectingRef.current) {
-        cancelScheduledEvaluation()
-        hidePendingSelection()
+    document.addEventListener('pointerup', finish, {
+      signal: events.signal,
+      capture: true,
+    })
 
-        return
-      }
+    document.addEventListener('pointercancel', finish, {
+      signal: events.signal,
+    })
 
-      cancelScheduledEvaluation()
+    root.addEventListener('keydown', keyDown, { signal: events.signal })
+    root.addEventListener('keyup', finish, { signal: events.signal })
 
-      // 同一次已完成选择的后续通知仍需重新读取选区，不能把有效按钮清掉。
-      if (completionArmedRef.current) scheduleEvaluation(120)
-      else hidePendingSelection()
-    }
+    document.addEventListener('selectionchange', schedule, {
+      signal: events.signal,
+    })
 
-    const cancelInteraction = () => {
-      pointerSelectingRef.current = false
-      keyboardSelectingRef.current = false
-      completionArmedRef.current = false
-      interactionGenerationRef.current += 1
-      cancelScheduledEvaluation()
-      hidePendingSelection()
-    }
+    window.addEventListener('blur', cancel, { signal: events.signal })
 
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') cancelInteraction()
-    }
-
-    document.addEventListener('pointerdown', handlePointerDown, true)
-    document.addEventListener('selectstart', handleSelectStart, true)
-    document.addEventListener('pointerup', handlePointerEnd, true)
-    document.addEventListener('pointercancel', handlePointerEnd, true)
-    root.addEventListener('keydown', handleKeyDown)
-    root.addEventListener('keyup', handleKeyUp)
-    document.addEventListener('selectionchange', handleSelectionChange)
-    document.addEventListener('visibilitychange', handleVisibilityChange)
-    window.addEventListener('blur', cancelInteraction)
+    document.addEventListener('visibilitychange', cancel, {
+      signal: events.signal,
+    })
 
     return () => {
-      cancelInteraction()
-      document.removeEventListener('pointerdown', handlePointerDown, true)
-      document.removeEventListener('selectstart', handleSelectStart, true)
-      document.removeEventListener('pointerup', handlePointerEnd, true)
-      document.removeEventListener('pointercancel', handlePointerEnd, true)
-      root.removeEventListener('keydown', handleKeyDown)
-      root.removeEventListener('keyup', handleKeyUp)
-      document.removeEventListener('selectionchange', handleSelectionChange)
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
-      window.removeEventListener('blur', cancelInteraction)
+      events.abort()
+      cancel()
     }
-  }, [enabled, evaluate, hidePendingSelection, rootRef])
+  }, [enabled, documentHash, rootRef, store])
 
-  useEffect(() => {
-    if (!enabled) hidePendingSelection()
-  }, [enabled, hidePendingSelection])
-
-  return { clearSelection, evaluateSelection: evaluate }
+  return { clearSelection }
 }

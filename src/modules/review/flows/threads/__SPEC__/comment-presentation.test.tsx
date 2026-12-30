@@ -108,7 +108,9 @@ test('历史版本未读提示按版本隔离，切换后重新加载期间禁�
 
   function selector(loading: boolean) {
     return (
-      <ResumeCommentContext value={{ client, prepareActor, store }}>
+      <ResumeCommentContext
+        value={{ client, prepareActor, store, refreshThreads: async () => {} }}
+      >
         <CommentSourceSelector
           {...props}
           options={[...props.options]}

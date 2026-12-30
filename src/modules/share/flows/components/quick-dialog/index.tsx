@@ -16,11 +16,7 @@ import { toast } from 'sonner'
 import { createDeferredComponent } from '@/components/deferred-content'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import useShareStore, {
-  readShareGeneration,
-  useDialogShares,
-} from '@/modules/share/store'
-import { captureSubmission } from '@/modules/share/flows/publication/guard'
+import useShareStore, { useDialogShares } from '@/modules/share/store'
 import { IncompleteShareCreation } from '@/modules/share/contracts/publication'
 import ArchiveDialog from '../archive-dialog'
 import DeleteDialog from '../delete-dialog'
@@ -116,8 +112,6 @@ function QuickDialogPanel({ getSnapshot, returnFocusTo }: QuickDialogProps) {
   ) => {
     if (!openForResumeId) return false
 
-    const { generation, assertCurrent } = captureSubmission()
-
     const job = useJobContextStore.getState().context
 
     try {
@@ -134,8 +128,6 @@ function QuickDialogPanel({ getSnapshot, returnFocusTo }: QuickDialogProps) {
         },
       )
 
-      assertCurrent()
-
       toast.success(
         result === 'replayed'
           ? '已找回上次创建的链接，请核对原有设置'
@@ -144,7 +136,6 @@ function QuickDialogPanel({ getSnapshot, returnFocusTo }: QuickDialogProps) {
 
       return true
     } catch (error) {
-      if (generation !== readShareGeneration()) return false
       if (error instanceof IncompleteShareCreation) throw error
 
       toast.error(error instanceof Error ? error.message : '生成失败，请重试')

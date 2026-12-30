@@ -8,7 +8,6 @@ import {
 } from '../../shared/review/resume-comment-schema.ts'
 import {
   invalidBootstrapCredential,
-  validateCollaboratorTokenClaims,
   validateShareTokenClaims,
 } from './bootstrap-credentials.ts'
 import { isPositiveSafeInteger } from '../threads/validation.ts'
@@ -21,13 +20,11 @@ export async function buildBootstrapInput({
   userId,
   body,
   tokenSecret,
-  collaboratorSecret,
   anonymousPepper,
 }: {
   userId: string | null
   body: Record<string, unknown>
   tokenSecret: string
-  collaboratorSecret: string
   anonymousPepper: string
 }): Promise<BootstrapInputContext> {
   const accessKind = readRequiredString(body, 'accessKind', 32)
@@ -91,30 +88,31 @@ export async function buildBootstrapInput({
   if (accessKind === 'collaborator') {
     if (!userId) return invalidBootstrapCredential('请先登录')
 
-    const verifiedToken = await verifyCommentToken(
-      readRequiredString(body, 'accessToken', 4_096),
-      'collaborator',
-      collaboratorSecret,
+    const { role, versionId } = body
+
+    if (
+      (role !== 'editor' && role !== 'viewer') ||
+      !isPositiveSafeInteger(versionId)
     )
+      return invalidBootstrapCredential()
 
-    const token = validateCollaboratorTokenClaims(verifiedToken, userId)
-
+    // 身份来自登录态，会话、角色和成员归属由同一次评论 RPC 校验。
     return {
       shareTokenSecret: null,
       rpcInput: {
         p_protocol_version: 1,
         p_access_kind: 'collaborator',
         p_user_id: userId,
-        p_scope_id: token.scopeId,
-        p_resume_id: token.resumeId,
-        p_version_id: token.versionId,
+        p_scope_id: readUuid(body, 'scopeId'),
+        p_resume_id: readUuid(body, 'resumeId'),
+        p_version_id: versionId,
         p_share_id: null,
         p_release_id: null,
         p_password_generation: null,
-        p_session_id: token.sessionId,
-        p_collaborator_role: token.role,
-        p_collaboration_protocol_version: token.protocolVersion,
-        p_member_lease_id: token.memberLeaseId,
+        p_session_id: readRequiredString(body, 'sessionId', 64),
+        p_collaborator_role: role,
+        p_collaboration_protocol_version: 2,
+        p_member_lease_id: readUuid(body, 'memberLeaseId'),
         p_anonymous_id: null,
         p_anonymous_secret_hash: null,
       },
@@ -126,7 +124,6 @@ export async function buildBootstrapInput({
 
   const verifiedToken = await verifyCommentToken(
     readRequiredString(body, 'accessToken', 4_096),
-    'share',
     tokenSecret,
   )
 

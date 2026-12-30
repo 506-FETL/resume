@@ -59,8 +59,6 @@ export const created: ResumeShareRecord = {
 export function context(): CreationContext {
   return {
     ownerId: 'owner',
-    generation: 0,
-    assertCurrent: vi.fn(),
     pendingCreations: new Map(),
     invalidateVersions: vi.fn(),
   }

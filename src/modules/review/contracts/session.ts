@@ -6,7 +6,6 @@ import type {
   CommentDocumentSyncResult,
   CommentMutationResult,
   CommentRealtimeAccess,
-  CommentThreadListResult,
 } from './protocol'
 import type { ResumeCommentThread } from './threads'
 
@@ -33,9 +32,6 @@ export interface CommentClient {
   setAccessContext(access: CommentAccessContext): void
   getAuthenticatedUserId(): Promise<string | null>
   bootstrapScope(): Promise<CommentApiSuccess<CommentBootstrapResult>>
-  listEvents(
-    afterEventSeq: number,
-  ): Promise<CommentApiSuccess<CommentThreadListResult>>
   syncWorkingDocument(
     input: CommentDocumentSyncInput,
   ): Promise<CommentApiSuccess<CommentDocumentSyncResult>>

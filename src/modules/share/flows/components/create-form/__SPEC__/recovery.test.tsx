@@ -13,10 +13,10 @@ vi.mock('@/modules/resume/adapters/supabase/catalog/share', () => ({
 vi.mock('@/modules/identity/store', () => ({
   default: Object.assign(
     (select: (s: object) => unknown) =>
-      select({ currentUser: { id: 'owner' }, accountRevision: 1 }),
+      select({ currentUser: { id: 'owner' } }),
     {
       subscribe: vi.fn(),
-      getState: () => ({ currentUser: { id: 'owner' }, accountRevision: 1 }),
+      getState: () => ({ currentUser: { id: 'owner' } }),
     },
   ),
 }))

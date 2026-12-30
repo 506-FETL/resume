@@ -12,19 +12,10 @@ import {
 } from './normalize-scopes'
 import { normalizeThreads } from './normalize-threads'
 import type {
-  CommentBootstrapClientStage,
   CommentBootstrapResult,
   CommentMutationResult,
-  CommentResponseTelemetry,
 } from '../../../../contracts/protocol'
-import {
-  asArray,
-  asNullableString,
-  asNumber,
-  asRecord,
-  isCommentAuthMode,
-  isUuid,
-} from './values'
+import { asArray, asNullableString, asNumber, asRecord, isUuid } from './values'
 
 export const COMMENT_EVENT_TYPES = new Set<ResumeCommentEventType>([
   'thread_created',
@@ -72,6 +63,13 @@ export function normalizeEvents(value: unknown): ResumeCommentEvent[] {
 export function normalizeBootstrap(value: unknown): CommentBootstrapResult {
   const data = asRecord(value)
 
+  if (
+    !asRecord(data.scope).id ||
+    !asRecord(data.scopeRealtime).topic ||
+    !Array.isArray(data.threads)
+  )
+    throw new Error('评论服务返回的数据不完整')
+
   return {
     scope: normalizeScope(data.scope),
     version: normalizeVersion(data.version),
@@ -83,38 +81,6 @@ export function normalizeBootstrap(value: unknown): CommentBootstrapResult {
     lastReadEventSeq: asNumber(data.lastReadEventSeq),
     threadReadStates: normalizeThreadReadStates(data.threadReadStates),
     scopeRealtime: normalizeRealtimeAccess(data.scopeRealtime),
-  }
-}
-
-export function readBootstrapTelemetry({
-  result,
-  edgeRegion,
-  responseBytes,
-  clientDurations,
-}: {
-  result: Record<string, unknown>
-  edgeRegion: string | null
-  responseBytes: number | null
-  clientDurations: Partial<Record<CommentBootstrapClientStage, number>>
-}): CommentResponseTelemetry | null {
-  const meta = asRecord(result.meta)
-
-  if (
-    result.protocolVersion !== 1 ||
-    !isCommentAuthMode(meta.authMode) ||
-    typeof meta.repair !== 'boolean' ||
-    typeof meta.coldStart !== 'boolean'
-  )
-    return null
-
-  return {
-    protocolVersion: 1,
-    authMode: meta.authMode,
-    repair: meta.repair,
-    coldStart: meta.coldStart,
-    edgeRegion,
-    responseBytes,
-    clientDurations,
   }
 }
 
